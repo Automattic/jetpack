@@ -29,6 +29,7 @@
 		"@automattic/jetpack-components": "workspace:*",
 		"@automattic/jetpack-script-data": "workspace:*",
 		"@automattic/jetpack-shared-extension-utils": "workspace:*",
+		"@automattic/number-formatters": "workspace:*",
 		"@automattic/request-external-access": "1.0.1",
 		"@wordpress/api-fetch": "8.2.0",
 		"@wordpress/base-styles": "15.1.0",
