@@ -95,7 +95,7 @@ Follow `docs/coding-guidelines.md` § "Deprecating code":
 - Use WordPress data stores (`@wordpress/data`) for state management
 - Use `@wordpress/i18n` for translations with an appropriate unique text domain
 - When using TypeScript with Webpack, use `@babel/preset-typescript` rather than `ts-loader`
-- For UI with `@wordpress/ui` or `@wordpress/components`, follow the `wp-package-ui` skill (`.agents/skills/wp-package-ui/SKILL.md`), including its migration reference
+- For UI with `@wordpress/ui` or `@wordpress/components`, follow the `wp-package-ui` skill (`.agents/skills/wp-package-ui/SKILL.md`, linked from `@wordpress/ui` by `pnpm install`)
 
 ### CSS / SCSS
 

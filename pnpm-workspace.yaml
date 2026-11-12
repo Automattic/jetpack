@@ -69,7 +69,13 @@ permissions:
     build: false
   print-this:
     build: false
+  # Agent skills: link only this one, and list other packages that ship skills as disabled. https://pnpm.io/agent-skills
+  '@wordpress/ui':
+    skills:
+      - wp-package-ui
   # Unaudited.
+  get-tsconfig:
+    skills: false
   tsdown:
     skills: false
 
