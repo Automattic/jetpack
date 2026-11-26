@@ -319,6 +319,13 @@ function get_ai_section_default_layout() {
 			'full',
 			DASHBOARD_TILE_CARD
 		),
+		get_dashboard_default_widget_instance(
+			'default-bot-activity-widget-instance',
+			'ai-traffic/bot-activity',
+			3,
+			1,
+			DASHBOARD_TILE_LIST
+		),
 	);
 }
 

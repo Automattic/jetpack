@@ -71,6 +71,8 @@ export { AI_PROVIDER_UNKNOWN, sanitizeStatsAiProvidersResponse } from './ai-prov
 export type { StatsAiProvider, StatsAiProviderBot, StatsAiProvidersReport } from './ai-providers';
 export { sanitizeStatsTopAiUrlsResponse } from './top-ai-urls';
 export type { StatsTopAiUrl, StatsTopAiUrlsReport } from './top-ai-urls';
+export { sanitizeStatsBotClassesResponse } from './bot-classes';
+export type { StatsBotClassItem, StatsBotClassesReport } from './bot-classes';
 export { EDGE_REQUEST_SOURCES, sanitizeStatsEdgeBotRequestsResponse } from './edge-bot-requests';
 export type {
 	EdgeRequestSource,

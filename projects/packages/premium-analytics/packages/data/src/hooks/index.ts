@@ -130,6 +130,7 @@ export { useStatsTags, type StatsTagsParams, type StatsTagsResponse } from './us
 export { useStatsDevices, useStatsDevicesPeriods } from './use-stats-devices';
 export { isAiProvidersRangeTooLong, useStatsAiProviders } from './use-stats-ai-providers';
 export { isTopAiUrlsRangeTooLong, useStatsTopAiUrls } from './use-stats-top-ai-urls';
+export { isEdgeWindowTooLong, useStatsBotClasses } from './use-stats-bot-classes';
 export {
 	isEdgeBotRequestsRangeTooLong,
 	useStatsEdgeBotRequests,
