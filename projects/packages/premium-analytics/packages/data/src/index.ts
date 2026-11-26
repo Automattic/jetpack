@@ -199,7 +199,7 @@ export type {
 	EdgeRequestSource,
 	StatsAiProvider,
 	StatsTopAiUrl,
-	StatsBotClassItem,
+	StatsBotActivityGroup,
 	StatsFileDownloadsComparisonItem,
 	StatsFileDownloadsItem,
 	StatsFollowersItem,
