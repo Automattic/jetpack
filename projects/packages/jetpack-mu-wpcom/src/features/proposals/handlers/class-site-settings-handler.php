@@ -14,7 +14,7 @@ use WP_Error;
  *
  * Options have no modified time, so conflicts compare live values with the recorded "from".
  */
-class Site_Settings_Handler implements Proposal_Handler {
+class Site_Settings_Handler implements Proposal_Ref_Handler {
 
 	const TYPE = 'site_settings';
 
@@ -58,6 +58,7 @@ class Site_Settings_Handler implements Proposal_Handler {
 	 * {@inheritDoc}
 	 *
 	 * The request takes any of: title, tagline, homepage, posts_page, logo, icon.
+	 * homepage and posts_page also take a ref to a new page.
 	 *
 	 * @param array $request The agent's request for this item.
 	 */
@@ -72,6 +73,21 @@ class Site_Settings_Handler implements Proposal_Handler {
 
 		$change = array();
 		foreach ( $request as $key => $value ) {
+			if ( is_array( $value ) && isset( $value['ref'] ) ) {
+				if ( ! in_array( $key, self::PAGE_KEYS, true ) ) {
+					return new WP_Error( 'proposal_invalid_ref', sprintf( 'The %s cannot refer to new content.', strtolower( self::KEYS[ $key ] ) ) );
+				}
+				if ( 'page' !== ( $value['type'] ?? null ) ) {
+					return new WP_Error( 'proposal_invalid_ref', sprintf( 'The %s must refer to a new page, and "%s" is not one.', strtolower( self::KEYS[ $key ] ), $value['ref'] ) );
+				}
+				// resolve_refs() fills in the page once its draft exists.
+				$change[ $key ] = array(
+					'from' => self::live_value( $key ),
+					'to'   => 0,
+					'ref'  => (string) $value['ref'],
+				);
+				continue;
+			}
 			if ( isset( self::TEXT_OPTIONS[ $key ] ) ) {
 				if ( ! is_string( $value ) ) {
 					return new WP_Error( 'proposal_invalid_setting', sprintf( 'The %s must be text.', strtolower( self::KEYS[ $key ] ) ) );
@@ -98,7 +114,7 @@ class Site_Settings_Handler implements Proposal_Handler {
 
 		$shared = self::shared_page( $change );
 		if ( $shared ) {
-			return new WP_Error( 'proposal_invalid_setting', self::shared_page_reason( $shared ) );
+			return new WP_Error( 'proposal_invalid_setting', $shared );
 		}
 
 		if ( ! $change ) {
@@ -123,7 +139,16 @@ class Site_Settings_Handler implements Proposal_Handler {
 			return false;
 		}
 		foreach ( $change as $key => $key_change ) {
-			if ( ! isset( self::KEYS[ $key ] ) || ! is_array( $key_change ) || array( 'from', 'to' ) !== array_keys( $key_change ) ) {
+			if ( ! isset( self::KEYS[ $key ] ) || ! is_array( $key_change ) ) {
+				return false;
+			}
+			if ( array_key_exists( 'ref', $key_change ) ) {
+				if ( ! in_array( $key, self::PAGE_KEYS, true ) || ! Proposal_Refs::is_slug( $key_change['ref'] ) || ! is_int( $key_change['to'] ?? null ) || $key_change['to'] <= 0 ) {
+					return false;
+				}
+				unset( $key_change['ref'] );
+			}
+			if ( array( 'from', 'to' ) !== array_keys( $key_change ) ) {
 				return false;
 			}
 			$is_text = isset( self::TEXT_OPTIONS[ $key ] );
@@ -168,10 +193,10 @@ class Site_Settings_Handler implements Proposal_Handler {
 					'setting' => $key,
 					'reason'  => sprintf( 'The %s changed.', strtolower( $label ) ),
 				);
-			} elseif ( ! isset( self::TEXT_OPTIONS[ $key ] ) && self::invalid_reference( $key, $key_change['to'] ) ) {
+			} elseif ( ! isset( self::TEXT_OPTIONS[ $key ] ) && self::invalid_reference( $key, $key_change['to'], $key_change['ref'] ?? null ) ) {
 				$conflicts[] = array(
 					'setting' => $key,
-					'reason'  => self::invalid_reference( $key, $key_change['to'] ),
+					'reason'  => self::invalid_reference( $key, $key_change['to'], $key_change['ref'] ?? null ),
 				);
 			}
 		}
@@ -180,10 +205,25 @@ class Site_Settings_Handler implements Proposal_Handler {
 		if ( $shared ) {
 			$conflicts[] = array(
 				'setting' => isset( $item['change']['homepage'] ) ? 'homepage' : 'posts_page',
-				'reason'  => self::shared_page_reason( $shared ),
+				'reason'  => $shared,
 			);
 		}
 		return $conflicts;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array              $item Built item.
+	 * @param array<string, int> $ids  Ref => ID.
+	 */
+	public function resolve_refs( array $item, array $ids ): array {
+		foreach ( $item['change'] as $key => $key_change ) {
+			if ( isset( $key_change['ref'] ) ) {
+				$item['change'][ $key ]['to'] = (int) ( $ids[ $key_change['ref'] ] ?? 0 );
+			}
+		}
+		return $item;
 	}
 
 	/**
@@ -314,7 +354,7 @@ class Site_Settings_Handler implements Proposal_Handler {
 			foreach ( array( 'from', 'to' ) as $side ) {
 				$value = $key_change[ $side ];
 				// Core stores the title and tagline HTML-escaped.
-				$entry[ $side ] = isset( self::TEXT_OPTIONS[ $key ] ) ? wp_specialchars_decode( $value, ENT_QUOTES ) : self::describe_id( $key, $value );
+				$entry[ $side ] = isset( self::TEXT_OPTIONS[ $key ] ) ? wp_specialchars_decode( $value, ENT_QUOTES ) : self::describe_id( $key, $value, 'to' === $side && isset( $key_change['ref'] ) );
 			}
 			$entries[] = $entry;
 		}
@@ -377,34 +417,44 @@ class Site_Settings_Handler implements Proposal_Handler {
 	}
 
 	/**
-	 * The page that would be both the homepage and the posts page, or 0.
+	 * Why the homepage and the posts page would be the same page, or null when they wouldn't.
 	 *
 	 * @param array $change Change by key; a key it doesn't change counts at its live value.
 	 */
-	private static function shared_page( array $change ): int {
+	private static function shared_page( array $change ): ?string {
 		if ( ! isset( $change['homepage'] ) && ! isset( $change['posts_page'] ) ) {
-			return 0;
+			return null;
 		}
-		$homepage = (int) ( $change['homepage']['to'] ?? self::live_value( 'homepage' ) );
-		return $homepage && $homepage === (int) ( $change['posts_page']['to'] ?? self::live_value( 'posts_page' ) ) ? $homepage : 0;
-	}
-
-	/**
-	 * Why a page can't be both.
-	 *
-	 * @param int $page_id Page ID.
-	 */
-	private static function shared_page_reason( int $page_id ): string {
-		return sprintf( 'Page %d cannot be both the homepage and the posts page.', $page_id );
+		// A ref not yet resolved stands for its new page.
+		$page     = static function ( string $key ) use ( $change ) {
+			if ( ! isset( $change[ $key ] ) ) {
+				return self::live_value( $key );
+			}
+			return $change[ $key ]['to'] ? $change[ $key ]['to'] : ( isset( $change[ $key ]['ref'] ) ? 'ref:' . $change[ $key ]['ref'] : 0 );
+		};
+		$homepage = $page( 'homepage' );
+		if ( ! $homepage || $homepage !== $page( 'posts_page' ) ) {
+			return null;
+		}
+		return is_int( $homepage )
+			? sprintf( 'Page %d cannot be both the homepage and the posts page.', $homepage )
+			: sprintf( 'The new page "%s" cannot be both the homepage and the posts page.', substr( $homepage, 4 ) );
 	}
 
 	/**
 	 * Why an ID can't be used for a key, or null when it can. 0 always can.
 	 *
-	 * @param string $key Request key.
-	 * @param int    $id  Proposed ID.
+	 * @param string      $key Request key.
+	 * @param int         $id  Proposed ID.
+	 * @param string|null $ref The ref the ID came from: a new page, a draft until the proposal publishes it first.
 	 */
-	private static function invalid_reference( string $key, int $id ): ?string {
+	private static function invalid_reference( string $key, int $id, ?string $ref = null ): ?string {
+		if ( null !== $ref ) {
+			$page = get_post( $id );
+			return $page && 'page' === $page->post_type && in_array( $page->post_status, array( 'draft', 'publish' ), true )
+				? null
+				: sprintf( 'The new page "%s" for the %s was deleted.', $ref, strtolower( self::KEYS[ $key ] ) );
+		}
 		if ( ! $id ) {
 			return null;
 		}
@@ -422,11 +472,12 @@ class Site_Settings_Handler implements Proposal_Handler {
 	/**
 	 * A page or image ID, readable in chat.
 	 *
-	 * @param string $key Request key.
-	 * @param int    $id  ID, or 0.
+	 * @param string $key    Request key.
+	 * @param int    $id     ID, or 0.
+	 * @param bool   $is_new Whether the proposal creates the page.
 	 * @return string|array
 	 */
-	private static function describe_id( string $key, int $id ) {
+	private static function describe_id( string $key, int $id, bool $is_new = false ) {
 		if ( in_array( $key, self::IMAGE_KEYS, true ) ) {
 			return $id
 				? array(
@@ -439,6 +490,6 @@ class Site_Settings_Handler implements Proposal_Handler {
 		if ( ! $id ) {
 			return 'homepage' === $key ? 'Latest posts' : 'None';
 		}
-		return sprintf( '%s (page %d)', get_post_field( 'post_title', $id, 'raw' ), $id );
+		return sprintf( $is_new ? 'New page "%s" (page %d)' : '%s (page %d)', get_post_field( 'post_title', $id, 'raw' ), $id );
 	}
 }

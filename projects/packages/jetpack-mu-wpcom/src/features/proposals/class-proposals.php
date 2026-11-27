@@ -78,6 +78,7 @@ class Proposals {
 			'jetpack_proposals_handlers',
 			array(
 				Post_Fields_Handler::TYPE   => new Post_Fields_Handler(),
+				New_Post_Handler::TYPE      => new New_Post_Handler(),
 				Site_Settings_Handler::TYPE => new Site_Settings_Handler(),
 			)
 		);
@@ -175,7 +176,8 @@ class Proposals {
 			return $unavailable;
 		}
 
-		$built = self::build_items( $items );
+		$uuid  = wp_generate_uuid4();
+		$built = self::build_items( $items, $uuid );
 		if ( is_wp_error( $built ) ) {
 			return self::nothing_saved( $built );
 		}
@@ -185,12 +187,13 @@ class Proposals {
 				'post_type'    => Proposal_Store::POST_TYPE,
 				'post_status'  => Proposal_Store::STATUSES['pending'],
 				'post_title'   => self::sanitize_label( $title ),
-				'post_name'    => wp_generate_uuid4(),
+				'post_name'    => $uuid,
 				'post_author'  => get_current_user_id(),
 				'post_content' => Proposal_Store::encode( $built['items'] ),
 			)
 		);
 		if ( is_wp_error( $proposal_id ) ) {
+			self::release_items( $built['created'], true );
 			return $proposal_id;
 		}
 
@@ -235,6 +238,7 @@ class Proposals {
 				}
 
 				$warnings = array();
+				$created  = array();
 				$postarr  = array(
 					'ID'          => $proposal_id,
 					'post_status' => Proposal_Store::STATUSES['pending'],
@@ -243,20 +247,26 @@ class Proposals {
 					$postarr['post_title'] = self::sanitize_label( $title );
 				}
 				if ( null !== $items ) {
-					$built = self::build_items( $items );
+					$built = self::build_items( $items, $proposal['uuid'], $proposal['items'] );
 					if ( is_wp_error( $built ) ) {
 						return self::nothing_saved( $built );
 					}
 					$postarr['post_content'] = Proposal_Store::encode( $built['items'] );
 					$warnings                = $built['warnings'];
+					$created                 = $built['created'];
 					if ( 'rejected' === $proposal['status'] && Proposal_Store::hash( $postarr['post_content'] ) === $proposal['hash'] ) {
+						self::release_items( $created, true );
 						return self::rejected_unchanged();
 					}
 				}
 
 				$result = Proposal_Store::write( $postarr );
 				if ( is_wp_error( $result ) ) {
+					self::release_items( $created, true );
 					return $result;
+				}
+				if ( null !== $items ) {
+					self::release_items( self::content_items_not_in( $proposal['items'], $built['items'] ), false );
 				}
 				// A revision clears the reviewer's note and any stopped apply's record.
 				delete_post_meta( $proposal_id, Proposal_Store::REVIEW_META );
@@ -301,7 +311,11 @@ class Proposals {
 						'post_status' => Proposal_Store::STATUSES['discarded'],
 					)
 				);
-				return is_wp_error( $result ) ? $result : Proposal_Store::get( $proposal_id );
+				if ( is_wp_error( $result ) ) {
+					return $result;
+				}
+				self::release_items( $proposal['items'], false );
+				return Proposal_Store::get( $proposal_id );
 			}
 		);
 	}
@@ -438,11 +452,22 @@ class Proposals {
 		foreach ( $proposal['items'] as $item ) {
 			$descriptions[ $item['id'] ] = $handlers[ $item['type'] ]->describe( $item, 'pending' );
 		}
+		$failed = array();
 		foreach ( $proposal['items'] as $item ) {
+			$failed_requirement = array_values( array_intersect( $item['requires'] ?? array(), array_keys( $failed ) ) );
+			$result             = $failed_requirement
+				? array(
+					'changed' => array(),
+					'error'   => sprintf( 'Skipped: %s failed.', $failed_requirement[0] ),
+				)
+				: $handlers[ $item['type'] ]->apply( $item );
+			if ( isset( $result['error'] ) ) {
+				$failed[ $item['id'] ] = true;
+			}
 			$results[] = array(
 				'item' => $item['id'],
 				'type' => $item['type'],
-			) + $handlers[ $item['type'] ]->apply( $item );
+			) + $result;
 		}
 
 		$marked = Proposal_Store::write(
@@ -632,12 +657,16 @@ class Proposals {
 	}
 
 	/**
-	 * Validate and sanitize requested changes as the proposing user, with no side effects.
+	 * Validate and sanitize requested changes as the proposing user, then create the content they add.
 	 *
-	 * @param array $requests Requested changes.
-	 * @return array{items: array<int, array>, warnings: array<int, array>}|WP_Error
+	 * Every item is built before anything is written. If a write fails, the content this call created is deleted.
+	 *
+	 * @param array  $requests Requested changes.
+	 * @param string $uuid     The proposal's uuid.
+	 * @param array  $previous Items of the version being replaced, whose content is reused by ref.
+	 * @return array{items: array<int, array>, warnings: array<int, array>, created: array<int, array>}|WP_Error
 	 */
-	private static function build_items( array $requests ) {
+	private static function build_items( array $requests, string $uuid, array $previous = array() ) {
 		if ( ! $requests ) {
 			return new WP_Error( 'proposal_empty', 'Include at least one change.' );
 		}
@@ -649,6 +678,9 @@ class Proposals {
 		$items    = array();
 		$warnings = array();
 		$targets  = array();
+		// Ref => item id, and => the type of what it refers to.
+		$declared = array();
+		$types    = array();
 
 		foreach ( $requests as $index => $request ) {
 			$type    = is_array( $request ) ? ( $request['type'] ?? Post_Fields_Handler::TYPE ) : null;
@@ -656,41 +688,172 @@ class Proposals {
 			if ( ! $handler ) {
 				return new WP_Error( 'proposal_invalid_item', sprintf( 'Change %d has an unknown type. Known types: %s.', $index + 1, implode( ', ', array_keys( $handlers ) ) ) );
 			}
+			$id  = 'i' . ( $index + 1 );
+			$ref = $request['ref'] ?? null;
+			if ( null !== $ref ) {
+				if ( ! $handler instanceof Proposal_Content_Handler ) {
+					return new WP_Error( 'proposal_invalid_ref', sprintf( 'Change %d cannot declare a ref: only new content can.', $index + 1 ) );
+				}
+				if ( ! Proposal_Refs::is_slug( $ref ) ) {
+					return new WP_Error( 'proposal_invalid_ref', sprintf( 'Change %d has an invalid ref. Use up to %d lowercase letters, digits and dashes.', $index + 1, Proposal_Refs::MAX_LENGTH ) );
+				}
+				if ( isset( $declared[ $ref ] ) ) {
+					return new WP_Error( 'proposal_invalid_ref', sprintf( 'More than one change declares the ref "%s".', $ref ) );
+				}
+			}
 
-			// The engine owns type, so handlers only see their own fields.
-			unset( $request['type'] );
+			// The engine owns type and ref, so handlers only see their own fields.
+			unset( $request['type'], $request['ref'] );
+			$used = Proposal_Refs::used( $request );
+			if ( $used ) {
+				if ( ! $handler instanceof Proposal_Ref_Handler ) {
+					return new WP_Error( 'proposal_invalid_ref', sprintf( 'Change %d cannot refer to new content.', $index + 1 ) );
+				}
+				foreach ( $used as $slug ) {
+					if ( ! isset( $declared[ $slug ] ) ) {
+						return new WP_Error( 'proposal_invalid_ref', sprintf( 'Change %d refers to "%s", which no earlier change declares. Declare new content before the changes that refer to it.', $index + 1, $slug ) );
+					}
+				}
+				$request = Proposal_Refs::describe( $request, $types );
+			}
+
 			$built = $handler->build( $request );
 			if ( is_wp_error( $built ) ) {
 				return $built;
 			}
 
 			$item = array(
-				'id'     => 'i' . ( $index + 1 ),
+				'id'     => $id,
 				'type'   => $type,
 				'target' => $built['target'],
 				'base'   => $built['base'],
 				'change' => $built['change'],
 			);
+			if ( null !== $ref ) {
+				$item['ref']      = $ref;
+				$declared[ $ref ] = $id;
+				$types[ $ref ]    = $handler->ref_type( $item );
+			}
+			if ( $used ) {
+				$item['requires'] = array_values( array_unique( array_map( static fn( $slug ) => $declared[ $slug ], $used ) ) );
+			}
 
-			foreach ( $handler->targets( $item ) as $target ) {
-				if ( isset( $targets[ $target ] ) ) {
-					return new WP_Error( 'proposal_duplicate_item', sprintf( 'More than one change targets %s. Combine them into one.', $target ) );
+			// New content has no ID yet, and each item creates its own.
+			if ( ! $handler instanceof Proposal_Content_Handler ) {
+				foreach ( $handler->targets( $item ) as $target ) {
+					if ( isset( $targets[ $target ] ) ) {
+						return new WP_Error( 'proposal_duplicate_item', sprintf( 'More than one change targets %s. Combine them into one.', $target ) );
+					}
+					$targets[ $target ] = true;
 				}
-				$targets[ $target ] = true;
 			}
 			if ( ! empty( $built['warning'] ) ) {
 				$warnings[] = array(
-					'item'    => $item['id'],
-					'target'  => $item['target'],
+					'item'    => $id,
 					'content' => $built['warning'],
 				);
 			}
 			$items[] = $item;
 		}
 
+		// Writes start here.
+		$previous_by_ref = array();
+		foreach ( $previous as $previous_item ) {
+			if ( isset( $previous_item['ref'] ) ) {
+				$previous_by_ref[ $previous_item['ref'] ] = $previous_item;
+			}
+		}
+		$created = array();
+		$ids     = array();
+		foreach ( $items as $index => $item ) {
+			$handler = $handlers[ $item['type'] ];
+			if ( ! $handler instanceof Proposal_Content_Handler ) {
+				continue;
+			}
+			$reused = isset( $item['ref'] ) ? ( $previous_by_ref[ $item['ref'] ] ?? null ) : null;
+			$reused = $reused && $reused['type'] === $item['type'] ? $reused : null;
+
+			$prepared = $handler->prepare( $item, $reused, $uuid );
+			if ( is_wp_error( $prepared ) ) {
+				self::release_items( $created, true );
+				return $prepared;
+			}
+			if ( ! $reused || $handler->ref_id( $prepared ) !== $handler->ref_id( $reused ) ) {
+				$created[] = $prepared;
+			}
+			$items[ $index ] = $prepared;
+			if ( isset( $item['ref'] ) ) {
+				$ids[ $item['ref'] ] = $handler->ref_id( $prepared );
+			}
+		}
+		foreach ( $items as $index => $item ) {
+			$handler = $handlers[ $item['type'] ];
+			if ( isset( $item['requires'] ) && $handler instanceof Proposal_Ref_Handler ) {
+				$items[ $index ] = $handler->resolve_refs( $item, $ids );
+			}
+		}
+		// Reading the proposal back would drop anything the read checks refuse, so refuse it now.
+		if ( ! Proposal_Store::is_valid_payload( $items ) ) {
+			self::release_items( $created, true );
+			return new WP_Error( 'proposal_invalid_item', 'A change could not be stored as sent. Check that each value has the documented shape; a ref is { "ref": "<name>" } with no other keys.' );
+		}
+
+		$targets_by_id = array_column( $items, 'target', 'id' );
+		foreach ( $warnings as $index => $warning ) {
+			$warnings[ $index ] = array(
+				'item'    => $warning['item'],
+				'target'  => $targets_by_id[ $warning['item'] ],
+				'content' => $warning['content'],
+			);
+		}
+
 		return array(
 			'items'    => $items,
 			'warnings' => $warnings,
+			'created'  => $created,
+		);
+	}
+
+	/**
+	 * Undo the content items' prepare().
+	 *
+	 * @param array $items  Items, of any type.
+	 * @param bool  $delete Delete outright, for content nobody has seen; otherwise trash it.
+	 */
+	private static function release_items( array $items, bool $delete ): void {
+		$handlers = self::handlers();
+		foreach ( $items as $item ) {
+			$handler = $handlers[ $item['type'] ] ?? null;
+			if ( $handler instanceof Proposal_Content_Handler ) {
+				$handler->release( $item, $delete );
+			}
+		}
+	}
+
+	/**
+	 * Content items of a replaced version whose content the new version no longer uses.
+	 *
+	 * @param array $old Items of the replaced version.
+	 * @param array $new Items of the new version.
+	 * @return array
+	 */
+	private static function content_items_not_in( array $old, array $new ): array {
+		$handlers = self::handlers();
+		$kept     = array();
+		foreach ( $new as $item ) {
+			$handler = $handlers[ $item['type'] ];
+			if ( $handler instanceof Proposal_Content_Handler ) {
+				$kept[ $item['type'] . ':' . $handler->ref_id( $item ) ] = true;
+			}
+		}
+		return array_values(
+			array_filter(
+				$old,
+				static function ( $item ) use ( $handlers, $kept ) {
+					$handler = $handlers[ $item['type'] ] ?? null;
+					return $handler instanceof Proposal_Content_Handler && ! isset( $kept[ $item['type'] . ':' . $handler->ref_id( $item ) ] );
+				}
+			)
 		);
 	}
 
