@@ -1,0 +1,15 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/theme.json",
+	"version": 3,
+	"settings": {
+		"color": {
+			"palette": [
+				{ "slug": "primary", "name": "Primary", "color": "#000000" },
+				{ "slug": "base", "name": "Base", "color": "#ffffff" }
+			]
+		}
+	},
+	"styles": {
+		"color": { "background": "var:preset|color|base" }
+	}
+}

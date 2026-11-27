@@ -797,7 +797,7 @@ class Post_Fields_Handler implements Proposal_Handler {
 	 * @param string $from Live content.
 	 * @param string $to   Proposed content.
 	 */
-	private static function content_diff( string $from, string $to ): string {
+	public static function content_diff( string $from, string $to ): string {
 		if ( ! class_exists( 'Text_Diff', false ) ) {
 			require_once ABSPATH . WPINC . '/wp-diff.php';
 		}

@@ -21,6 +21,8 @@ Paths are relative to this directory.
 | `handlers/class-post-fields-handler.php` | Fields on existing published posts and pages |
 | `handlers/class-new-post-handler.php` | New pages and posts, as drafts until applied |
 | `handlers/class-site-settings-handler.php` | Site title, tagline, homepage, posts page, logo and icon |
+| `handlers/class-template-handler.php` | The active theme's templates and template parts |
+| `handlers/class-navigation-handler.php` | Links in existing navigation menus |
 
 The classes are classmapped and side-effect free, so WordPress.com can call them after `switch_to_blog()`, where no loader has run. Post type registration is lazy for the same reason.
 
@@ -33,13 +35,15 @@ While the flag is off, `get()` and `get_by_uuid()` return null, the `current_use
 
 ## What a proposal can change
 
-There are three handlers:
+There are five handlers:
 
 - `post_fields`: up to 20 existing published posts or pages. For each post it can change the title, content, excerpt, slug, featured image, categories, tags and the meta keys in `Post_Fields_Handler::META_ALLOWLIST`, which includes Jetpack's SEO keys.
 - `new_post`: a new page or post, created as a draft when the proposal is stored and published when it is applied. The draft carries `_jetpack_proposal` meta (the proposal's uuid) and a "Proposal" label in wp-admin. Proposing needs the post type's `create_posts`; reviewing needs `edit_post` and `publish_post` on the draft. Editing, publishing or deleting the draft outside the proposal is a conflict. Discard trashes drafts; reject and stale keep them for a revision.
 - `site_settings`: one item with any of `title`, `tagline`, `homepage`, `posts_page`, `logo` and `icon` (`Site_Settings_Handler::KEYS`). Proposing and reviewing need `manage_options`. Options have no modified time, so conflicts compare live values. The preview overlays the options on any page, and links to the home page.
+- `template`: the whole block markup of one template or template part of the active theme, by `template_type` and `slug`. Proposing and reviewing need `edit_theme_options`. Conflicts compare the customised post's ID and a hash of the content, so a theme file template and its first customisation differ. Apply updates the customised post, or creates one, as the site editor does, including marking hooked blocks the markup leaves out as ignored. The preview replaces the content in the template filters and, for customised parts, which the template-part block reads with `WP_Query`, in `posts_results`.
+- `navigation`: the links of one published `wp_navigation` menu, as a list of `{label, post_id | url, children}`, replacing the whole menu (at most 100 links, 3 levels). `post_id` may be `{ref}` to a page or post a `new_post` item creates. Proposing and reviewing need `edit_theme_options`. Markup is built when previewing and applying, so links to new pages get their permalink after publishing. Core reads the menu with `get_post()`, so the preview replaces the rendered links through `block_core_navigation_render_inner_blocks`, with hooked blocks added as core does. The markup is kses-filtered, since saving filters block attributes for users without `unfiltered_html`; `new_post` lets links to its drafts render.
 
-Other types (templates, navigation, global styles) are each a new class implementing `Proposal_Handler`, registered through the `jetpack_proposals_handlers` filter.
+Other types (global styles) are each a new class implementing `Proposal_Handler`, registered through the `jetpack_proposals_handlers` filter.
 
 ### Refs
 
