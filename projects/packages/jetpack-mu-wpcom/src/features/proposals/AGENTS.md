@@ -2,7 +2,7 @@
 
 An agent stages changes to a site as a proposal. It shows the person what will change in the chat, with a link to preview the change on the live site. The person can open the preview or skip it, then tells the agent to apply or reject the proposal. Nothing on the live site changes until the agent applies the version the person approved.
 
-The site-side code lives here. The agent-facing tools (MCP abilities) live on WordPress.com and call `Proposals` directly on Simple sites. Atomic sites will get REST routes that wrap the same methods.
+The site-side code lives here. The agent-facing tools (MCP abilities) live on WordPress.com. They call `Proposals` directly on Simple sites, and reach Atomic sites through REST routes that wrap the same methods.
 
 Paths are relative to this directory.
 
@@ -15,6 +15,7 @@ Paths are relative to this directory.
 | `class-proposal-store.php` | The post type, statuses, payload encoding and validation on read |
 | `class-proposal-lock.php` | Locks held while a proposal changes |
 | `class-proposals-preview.php` | The front-end preview: routing, cache bypass and the preview bar |
+| `class-proposals-rest-controller.php` | The `wpcom/v2/proposals` routes, registered on Atomic sites only. They serve only requests WordPress.com signs with the user's Jetpack token, which keeps out cookie, application password and blog-token callers. Capability checks are the security boundary, as everywhere else |
 | `interface-proposal-handler.php` | The interface each type of change implements |
 | `handlers/class-post-fields-handler.php` | Fields on existing published posts and pages |
 
