@@ -90,7 +90,9 @@ class Post_Fields_Handler implements Proposal_Handler {
 	 */
 	public static function meta_fields(): array {
 		/**
-		 * Filters the post meta keys proposals can change. Added keys need a kind, text or bool, and a label.
+		 * Filters the post meta keys proposals can change. Added keys need a kind, text or bool, and a label. Built-in keys keep their kind.
+		 *
+		 * Stored proposals are checked against the result, so it must not depend on the current user.
 		 *
 		 * Text values are stored with sanitize_text_field(), and bool values as '1' or deleted.
 		 *
@@ -106,8 +108,8 @@ class Post_Fields_Handler implements Proposal_Handler {
 			if ( ! is_string( $key ) || '' === $key || '_thumbnail_id' === $key || str_starts_with( $key, '_jetpack_proposal' ) || ! is_string( $field['label'] ?? null ) ) {
 				continue;
 			}
-			// Only the page template is checked against the theme, whatever kind a filter gives it.
-			$kind = '_wp_page_template' === $key ? 'template' : $kind;
+			// Filters can remove or add keys, not re-kind built-in ones: stored values would stop validating.
+			$kind = self::META_FIELDS[ $key ]['kind'] ?? $kind;
 			if ( ( 'template' === $kind && '_wp_page_template' === $key ) || in_array( $kind, array( 'text', 'bool' ), true ) ) {
 				$valid[ $key ] = array(
 					'kind'  => $kind,
@@ -257,11 +259,11 @@ class Post_Fields_Handler implements Proposal_Handler {
 			if ( ! self::can_edit_meta( (int) $post->ID, $key ) ) {
 				return new WP_Error( 'proposal_forbidden', sprintf( 'You cannot change %s on post %d.', $key, $post->ID ) );
 			}
-			$sanitized = self::sanitize_meta_value( $key, $value, $post );
+			$sanitized = self::sanitize_meta_value( $meta_fields[ $key ]['kind'], $value, $post );
 			if ( is_wp_error( $sanitized ) ) {
 				return $sanitized;
 			}
-			$current = self::get_meta_value( (int) $post->ID, $key );
+			$current = self::get_meta_value( (int) $post->ID, $key, $meta_fields[ $key ]['kind'] );
 			if ( $sanitized !== $current ) {
 				$change['meta'][ $key ] = array(
 					'from' => $current,
@@ -385,19 +387,20 @@ class Post_Fields_Handler implements Proposal_Handler {
 		if ( isset( $change['featured_media'] ) && ( ! is_int( $change['featured_media']['from'] ?? null ) || ! is_int( $change['featured_media']['to'] ?? null ) || $change['featured_media']['to'] < 0 ) ) {
 			return false;
 		}
-		$taxonomies = self::taxonomies( (string) $target['post_type'] );
+		// Only the shape is checked here. Whether a taxonomy or meta key is still allowed is a conflict,
+		// so a configuration change makes a proposal stale and leaves it readable.
+		$is_ids = static fn( $ids ) => is_array( $ids ) && ! array_filter( $ids, static fn( $id ) => ! is_int( $id ) );
 		foreach ( (array) ( $change['terms'] ?? array() ) as $taxonomy => $term_change ) {
-			if ( ! in_array( $taxonomy, $taxonomies, true ) || ! is_array( $term_change['from'] ?? null ) || ! is_array( $term_change['to'] ?? null ) || array_filter( $term_change['to'], static fn( $id ) => ! is_int( $id ) ) ) {
+			if ( ! is_string( $taxonomy ) || '' === $taxonomy || ! is_array( $term_change ) || ! $is_ids( $term_change['from'] ?? null ) || ! $is_ids( $term_change['to'] ?? null ) ) {
 				return false;
 			}
 		}
-		$meta_fields = self::meta_fields();
 		foreach ( (array) ( $change['meta'] ?? array() ) as $key => $meta_change ) {
-			$kind = $meta_fields[ $key ]['kind'] ?? null;
-			if ( ! $kind || ! is_array( $meta_change ) || ! array_key_exists( 'from', $meta_change ) || ! array_key_exists( 'to', $meta_change ) || ( 'bool' === $kind ? ! is_bool( $meta_change['to'] ) : ! is_string( $meta_change['to'] ) ) ) {
+			if ( ! is_string( $key ) || '' === $key || ! is_array( $meta_change ) || ! array_key_exists( 'from', $meta_change ) || ! array_key_exists( 'to', $meta_change ) ) {
 				return false;
 			}
-			if ( 'bool' !== $kind && sanitize_text_field( $meta_change['to'] ) !== $meta_change['to'] ) {
+			$to = $meta_change['to'];
+			if ( ! ( is_bool( $to ) || is_string( $to ) ) || gettype( $to ) !== gettype( $meta_change['from'] ) || ( is_string( $to ) && sanitize_text_field( $to ) !== $to ) ) {
 				return false;
 			}
 		}
@@ -422,13 +425,16 @@ class Post_Fields_Handler implements Proposal_Handler {
 		if ( ! current_user_can( 'edit_post', (int) $item['target']['post_id'] ) ) {
 			return false;
 		}
+		// Taxonomies and meta keys no longer allowed are conflicts, which stop preview and apply.
+		$taxonomies = empty( $item['change']['terms'] ) ? array() : self::taxonomies( (string) get_post_type( (int) $item['target']['post_id'] ) );
 		foreach ( array_keys( $item['change']['terms'] ?? array() ) as $taxonomy ) {
-			if ( ! self::can_assign_terms( (string) $taxonomy ) ) {
+			if ( in_array( $taxonomy, $taxonomies, true ) && ! self::can_assign_terms( (string) $taxonomy ) ) {
 				return false;
 			}
 		}
+		$meta_fields = empty( $item['change']['meta'] ) ? array() : self::meta_fields();
 		foreach ( array_keys( $item['change']['meta'] ?? array() ) as $key ) {
-			if ( ! self::can_edit_meta( (int) $item['target']['post_id'], (string) $key ) ) {
+			if ( isset( $meta_fields[ $key ] ) && ! self::can_edit_meta( (int) $item['target']['post_id'], (string) $key ) ) {
 				return false;
 			}
 		}
@@ -465,14 +471,25 @@ class Post_Fields_Handler implements Proposal_Handler {
 		if ( isset( $change['featured_media'] ) && (int) get_post_thumbnail_id( $post ) !== (int) $change['featured_media']['from'] ) {
 			$conflicts[] = self::conflict( $post_id, 'The featured image changed.' );
 		}
+		$taxonomies = empty( $change['terms'] ) ? array() : self::taxonomies( $post->post_type );
 		foreach ( $change['terms'] ?? array() as $taxonomy => $term_change ) {
-			if ( self::get_term_ids( $post_id, $taxonomy ) !== $term_change['from'] ) {
-				$conflicts[] = self::conflict( $post_id, sprintf( 'The %s changed.', $taxonomy ) );
+			$label = self::taxonomy_label( $taxonomy );
+			if ( ! in_array( $taxonomy, $taxonomies, true ) ) {
+				$conflicts[] = self::conflict( $post_id, sprintf( '%s can no longer be set on this post.', $label ) );
+			} elseif ( array_filter( $term_change['to'], static fn( $term_id ) => ! term_exists( $term_id, $taxonomy ) ) ) {
+				// Core skips a missing ID and still removes the live terms, so this must stop apply.
+				$conflicts[] = self::conflict( $post_id, sprintf( 'Some proposed %s no longer exist.', $label ) );
+			} elseif ( self::get_term_ids( $post_id, $taxonomy ) !== $term_change['from'] ) {
+				$conflicts[] = self::conflict( $post_id, sprintf( 'The %s changed.', $label ) );
 			}
 		}
+		$meta_fields = empty( $change['meta'] ) ? array() : self::meta_fields();
 		foreach ( $change['meta'] ?? array() as $key => $meta_change ) {
-			if ( self::get_meta_value( $post_id, $key ) !== $meta_change['from'] ) {
-				$conflicts[] = self::conflict( $post_id, sprintf( 'The %s setting changed.', $key ) );
+			$kind = $meta_fields[ $key ]['kind'] ?? null;
+			if ( ! $kind || ( 'bool' === $kind ) !== is_bool( $meta_change['to'] ) ) {
+				$conflicts[] = self::conflict( $post_id, sprintf( 'The %s setting can no longer be changed.', $meta_fields[ $key ]['label'] ?? $key ) );
+			} elseif ( self::get_meta_value( $post_id, $key, $kind ) !== $meta_change['from'] ) {
+				$conflicts[] = self::conflict( $post_id, sprintf( 'The %s setting changed.', $meta_fields[ $key ]['label'] ) );
 			}
 		}
 		return $conflicts;
@@ -581,7 +598,14 @@ class Post_Fields_Handler implements Proposal_Handler {
 			}
 		}
 
+		$meta_fields = empty( $change['meta'] ) ? array() : self::meta_fields();
 		foreach ( $change['meta'] ?? array() as $key => $meta_change ) {
+			$kind = $meta_fields[ $key ]['kind'] ?? null;
+			// conflicts() refuses these first; checked again so apply never writes a key that is not allowed.
+			if ( ! $kind || ( 'bool' === $kind ) !== is_bool( $meta_change['to'] ) ) {
+				$failed[] = $key;
+				continue;
+			}
 			// The theme's templates may have changed since the proposal was made.
 			if ( '_wp_page_template' === $key && '' !== $meta_change['to'] && ! isset( wp_get_theme()->get_page_templates( get_post( $post_id ) )[ $meta_change['to'] ] ) ) {
 				$failed[] = $key;
@@ -592,7 +616,7 @@ class Post_Fields_Handler implements Proposal_Handler {
 			} else {
 				update_post_meta( $post_id, $key, wp_slash( $meta_change['to'] ) );
 			}
-			if ( self::get_meta_value( $post_id, $key ) === $meta_change['to'] ) {
+			if ( self::get_meta_value( $post_id, $key, $kind ) === $meta_change['to'] ) {
 				$result['changed'][] = $key;
 			} else {
 				$failed[] = $key;
@@ -654,9 +678,8 @@ class Post_Fields_Handler implements Proposal_Handler {
 		}
 
 		foreach ( $change['terms'] ?? array() as $taxonomy => $term_change ) {
-			$taxonomy_object = get_taxonomy( $taxonomy );
-			$entries[]       = array(
-				'label' => $taxonomy_object ? $taxonomy_object->labels->name : $taxonomy,
+			$entries[] = array(
+				'label' => self::taxonomy_label( $taxonomy ),
 				'kind'  => 'list',
 				'from'  => self::term_names( $term_change['from'], $taxonomy ),
 				'to'    => self::term_names( $term_change['to'], $taxonomy ),
@@ -820,11 +843,12 @@ class Post_Fields_Handler implements Proposal_Handler {
 	 *
 	 * @param int    $post_id Post ID.
 	 * @param string $key     Meta key.
+	 * @param string $kind    Kind from meta_fields().
 	 * @return string|bool
 	 */
-	public static function get_meta_value( int $post_id, string $key ) {
+	public static function get_meta_value( int $post_id, string $key, string $kind ) {
 		$value = get_post_meta( $post_id, $key, true );
-		if ( 'bool' === ( self::meta_fields()[ $key ]['kind'] ?? null ) ) {
+		if ( 'bool' === $kind ) {
 			return (bool) $value;
 		}
 		$value = (string) $value;
@@ -862,15 +886,25 @@ class Post_Fields_Handler implements Proposal_Handler {
 	}
 
 	/**
+	 * A taxonomy's plural label, or its name if it is no longer registered.
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 */
+	private static function taxonomy_label( string $taxonomy ): string {
+		$object = get_taxonomy( $taxonomy );
+		return $object ? $object->labels->name : $taxonomy;
+	}
+
+	/**
 	 * Sanitize a requested meta value.
 	 *
-	 * @param string  $key   Meta key.
+	 * @param string  $kind  Kind from meta_fields().
 	 * @param mixed   $value Requested value.
 	 * @param WP_Post $post  Post.
 	 * @return string|bool|WP_Error
 	 */
-	private static function sanitize_meta_value( string $key, $value, WP_Post $post ) {
-		switch ( self::meta_fields()[ $key ]['kind'] ) {
+	private static function sanitize_meta_value( string $kind, $value, WP_Post $post ) {
+		switch ( $kind ) {
 			case 'bool':
 				return (bool) rest_sanitize_boolean( $value );
 
