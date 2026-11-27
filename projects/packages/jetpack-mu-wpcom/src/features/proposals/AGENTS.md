@@ -18,6 +18,7 @@ Paths are relative to this directory.
 | `interface-proposal-handler.php` | The interface each type of change implements |
 | `handlers/class-post-fields-handler.php` | Fields on existing published posts and pages |
 | `handlers/class-site-settings-handler.php` | Site title, tagline, homepage, posts page, logo and icon |
+| `handlers/class-global-styles-handler.php` | Global styles: theme.json settings and styles, a style variation, or a reset |
 
 The classes are classmapped and side-effect free, so WordPress.com can call them after `switch_to_blog()`, where no loader has run. Post type registration is lazy for the same reason.
 
@@ -34,6 +35,7 @@ There are two handlers:
 
 - `post_fields`: up to 20 existing published posts or pages. For each post it can change the title, content, excerpt, slug, featured image, categories, tags and the meta keys in `Post_Fields_Handler::META_ALLOWLIST`, which includes Jetpack's SEO keys.
 - `site_settings`: one item with any of `title`, `tagline`, `homepage`, `posts_page`, `logo` and `icon` (`Site_Settings_Handler::KEYS`). Proposing and reviewing need `manage_options`. Options have no modified time, so conflicts compare live values. The preview overlays the options on any page, and links to the home page.
+- `global_styles`: one item per theme holding the whole proposed user theme.json, built from `variation` (a title) or `reset: true`, plus partial `settings` and `styles` merged on top, where lists such as a palette replace. Values the sanitizer drops are refused, so the agent never proposes what won't apply. Proposing and reviewing need `edit_theme_options`, plus `edit_css` for custom CSS. The base keeps the live user data, for conflicts and descriptions. The preview replaces the user data through `wp_theme_json_data_user` and blocks writes to `wp_global_styles` posts; apply saves the styles post as the site editor does.
 
 Other types (templates, navigation, global styles) are each a new class implementing `Proposal_Handler`, registered through the `jetpack_proposals_handlers` filter. A type that creates content will need a way to refer to it from other items; none exists yet.
 
