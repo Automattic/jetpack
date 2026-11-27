@@ -17,6 +17,7 @@ Paths are relative to this directory.
 | `class-proposals-preview.php` | The front-end preview: routing, cache bypass and the preview bar |
 | `interface-proposal-handler.php` | The interface each type of change implements |
 | `handlers/class-post-fields-handler.php` | Fields on existing published posts and pages |
+| `handlers/class-site-settings-handler.php` | Site title, tagline, homepage, posts page, logo and icon |
 
 The classes are classmapped and side-effect free, so WordPress.com can call them after `switch_to_blog()`, where no loader has run. Post type registration is lazy for the same reason.
 
@@ -29,9 +30,12 @@ While the flag is off, `get()` and `get_by_uuid()` return null, the `current_use
 
 ## What a proposal can change
 
-This release has one handler, `post_fields`. A proposal can change up to 20 existing published posts or pages. For each post it can change the title, content, excerpt, slug, featured image, categories, tags and the meta keys in `Post_Fields_Handler::META_ALLOWLIST`, which includes Jetpack's SEO keys.
+There are two handlers:
 
-Other types (templates, navigation, global styles, settings) are each a new class implementing `Proposal_Handler`, registered through the `jetpack_proposals_handlers` filter. A type that creates content will need a way to refer to it from other items; none exists yet.
+- `post_fields`: up to 20 existing published posts or pages. For each post it can change the title, content, excerpt, slug, featured image, categories, tags and the meta keys in `Post_Fields_Handler::META_ALLOWLIST`, which includes Jetpack's SEO keys.
+- `site_settings`: one item with any of `title`, `tagline`, `homepage`, `posts_page`, `logo` and `icon` (`Site_Settings_Handler::KEYS`). Proposing and reviewing need `manage_options`. Options have no modified time, so conflicts compare live values. The preview overlays the options on any page, and links to the home page.
+
+Other types (templates, navigation, global styles) are each a new class implementing `Proposal_Handler`, registered through the `jetpack_proposals_handlers` filter. A type that creates content will need a way to refer to it from other items; none exists yet.
 
 ## The API
 
