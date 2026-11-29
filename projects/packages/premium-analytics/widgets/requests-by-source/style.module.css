@@ -52,17 +52,24 @@
 
 .total:focus-visible {
 	outline: var(--wpds-border-width-focus) solid var(--wpds-color-stroke-focus);
-	outline-offset: var(--wpds-dimension-gap-xs);
+	outline-offset: calc(-1 * var(--wpds-border-width-focus));
 }
 
-.isDimmed {
-	opacity: 0.45;
+/* Only the marker fades, so the figures on a working button stay readable. */
+.marker {
+	display: inline-flex;
+}
+
+.marker.isDimmed {
+	opacity: 0.2;
 }
 
 @media not (prefers-reduced-motion) {
 
-	.total {
-		transition: opacity 150ms ease-out;
+	.marker {
+		transition:
+			opacity var(--wpds-motion-duration-md)
+			var(--wpds-motion-easing-subtle);
 	}
 }
 

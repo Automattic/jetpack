@@ -67,16 +67,18 @@ function SourceTotal( {
 		<li className={ styles.totalItem }>
 			<button
 				type="button"
-				className={ clsx( styles.total, { [ styles.isDimmed ]: isDimmed } ) }
+				className={ styles.total }
 				aria-pressed={ isPressed }
 				onClick={ toggle }
 			>
 				<span className={ styles.label }>
 					{ /* A line for the outlined areas, a block for the bars, as the tooltip marks them. */ }
-					<SeriesIndicator
-						indicatorType={ chartType === 'bar' ? 'rect' : 'line' }
-						style={ indicatorStyle }
-					/>
+					<span className={ clsx( styles.marker, { [ styles.isDimmed ]: isDimmed } ) }>
+						<SeriesIndicator
+							indicatorType={ chartType === 'bar' ? 'rect' : 'line' }
+							style={ indicatorStyle }
+						/>
+					</span>
 					{ source.label }
 				</span>
 				<MetricValue value={ source.total } dataFormat={ HEADLINE_COUNT_FORMAT } fontSize="2xl" />

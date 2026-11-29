@@ -6,7 +6,9 @@
 	:global(.visx-bar) {
 
 		@media not (prefers-reduced-motion) {
-			transition: opacity 150ms ease-out;
+			transition:
+				opacity var(--wpds-motion-duration-md)
+				var(--wpds-motion-easing-subtle);
 		}
 	}
 

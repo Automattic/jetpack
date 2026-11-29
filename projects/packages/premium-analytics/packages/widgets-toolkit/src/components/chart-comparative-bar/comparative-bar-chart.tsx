@@ -180,8 +180,7 @@ export function ComparativeBarChart( {
 	const chartName = useChartName( chartTitle );
 	const libraryTickResolution = toTickResolution( tickResolution );
 	const { displayResolution } = getBucketInfo( series, libraryTickResolution );
-	const fallbackChartId = useId();
-	const chartId = providedChartId ?? fallbackChartId;
+	const chartId = providedChartId ?? scope;
 	const { isSeriesVisible } = useGlobalChartsContext();
 	const getBarColors = useBarColors();
 	const overlapLayout = layout === 'overlap' ? layout : undefined;
