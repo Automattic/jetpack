@@ -152,7 +152,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/admin-ui",
-                "reference": "bf4b9fcc4888a4b3a8bcc72d0e878fb970869cd4"
+                "reference": "c9c605ce09a930627d5cf4547a62eb39db5d933e"
             },
             "require": {
                 "automattic/jetpack-feature-flags": "@dev",
@@ -178,7 +178,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-admin-ui/compare/${old}...${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.15.x-dev"
+                    "dev-trunk": "0.16.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -620,7 +620,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "3c1ee1080cbc5f1035282f735539cdb0bedaeb27"
+                "reference": "57f3b192182df773bba1134f7a349c9357bb0a8f"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -657,7 +657,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.18.x-dev"
+                    "dev-trunk": "9.19.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -1245,7 +1245,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/my-jetpack",
-                "reference": "4588a2331708215831069c0c3fe336f5913de333"
+                "reference": "0537c069a3991465a49eea3868a685751a98161d"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1287,7 +1287,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-my-jetpack/compare/${old}...${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "6.19.x-dev"
+                    "dev-trunk": "6.20.x-dev"
                 },
                 "version-constants": {
                     "::PACKAGE_VERSION": "src/class-initializer.php"
@@ -1981,7 +1981,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/sync",
-                "reference": "8445087228e624d0dd71975fb11249796d3f8e60"
+                "reference": "f758b1bc192b195451d9bdd02c6662fb22ba308f"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -2013,7 +2013,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-sync/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "5.6.x-dev"
+                    "dev-trunk": "5.7.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -2109,7 +2109,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/wp-build-polyfills",
-                "reference": "3792c3ad0773b3ff71ddba14ad508da01d600857"
+                "reference": "90cd431b2ec1d4af79e9ab54db33640b46ae88e0"
             },
             "require": {
                 "php": ">=7.4"
@@ -2127,7 +2127,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-wp-build-polyfills/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.7.x-dev"
+                    "dev-trunk": "0.8.x-dev"
                 }
             },
             "autoload": {

@@ -1,4 +1,0 @@
-Significance: patch
-Type: added
-
-Safe Mode: Show the new Safe Mode screen in the admin notice when the connection-idc-screen feature flag is on.

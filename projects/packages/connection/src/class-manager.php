@@ -1090,7 +1090,7 @@ class Manager {
 	 *
 	 * @internal Hooked on `pre_update_jetpack_option_user_tokens`, which fires before the write.
 	 * @since 9.2.0
-	 * @since $$next-version$$ Also drops the saved Tracks ID and the cached user data.
+	 * @since 9.19.0 Also drops the saved Tracks ID and the cached user data.
 	 *
 	 * @param string $name  The option name.
 	 * @param mixed  $value The tokens about to be written.

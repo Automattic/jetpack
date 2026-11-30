@@ -77,7 +77,7 @@ class UI {
 			 *
 			 * A page that shows the Safe Mode screen itself returns false, so the screen doesn't show twice.
 			 *
-			 * @since $$next-version$$
+			 * @since 9.19.0
 			 *
 			 * @param bool $show Whether to show the notice. Default true.
 			 */
