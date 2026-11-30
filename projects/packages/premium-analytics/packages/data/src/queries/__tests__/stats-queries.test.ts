@@ -7,6 +7,7 @@ import { getSettings, setSettings } from '@wordpress/date';
 /**
  * Internal dependencies
  */
+import { isAiProvidersRangeTooLong, statsAiProvidersQuery } from '../stats-ai-providers-query';
 import { statsAppNoticesQuery, updateStatsAppNotice } from '../stats-app-notices-query';
 import { statsAppPurchasesQuery } from '../stats-app-purchases-query';
 import { statsAppProxyQuery } from '../stats-app-query';
@@ -18,7 +19,7 @@ import { statsArchivesQuery } from '../stats-archives-query';
 import { statsAuthorAllTimeOrApproximateQuery, statsAuthorQuery } from '../stats-author-query';
 import { statsClicksQuery } from '../stats-clicks-query';
 import { statsCountryViewsQuery } from '../stats-country-views-query';
-import { statsDevicesQuery } from '../stats-devices-query';
+import { statsDevicesPeriodsQuery, statsDevicesQuery } from '../stats-devices-query';
 import { statsEdgeBotRequestsQuery } from '../stats-edge-bot-requests-query';
 import {
 	statsEmailClicksBreakdownQuery,
@@ -806,6 +807,28 @@ describe( 'Stats query factories', () => {
 		expect( query.queryKey ).toEqual(
 			expect.arrayContaining( [ 'devices-screensize', 'stats/devices/screensize', 'devices' ] )
 		);
+	} );
+
+	// A shared key would hand the semi-circle's totals to the bars, and `summarize` would collapse the buckets.
+	it( 'asks devices for buckets of the interval under a key of their own', () => {
+		const query = statsDevicesPeriodsQuery( {
+			from: '2026-01-01',
+			to: '2026-06-07',
+			interval: 'week',
+			period: 'week',
+		} );
+
+		expect( query.queryKey ).toEqual( [
+			'stats',
+			'devices-screensize-periods',
+			'1.1',
+			'stats/devices/screensize',
+			'GET',
+			{ unit: 'week', date: '2026-06-07', start_date: '2026-01-01' },
+			undefined,
+			'devicesPeriods',
+			'UTC',
+		] );
 	} );
 
 	it( 'keeps list reports day-bucketed when the dashboard interval is coarser', () => {
@@ -1692,6 +1715,32 @@ describe( 'Stats query factories', () => {
 			endpoint: 'stats/referrers/spam/delete',
 			method: 'POST',
 			params: { domain: 'spam.example' },
+		} );
+	} );
+
+	describe( 'statsAiProvidersQuery', () => {
+		it( 'asks the rollup table for the window as whole days with an exclusive end', () => {
+			const query = statsAiProvidersQuery( {
+				from: '2026-11-01T00:00:00+08:00',
+				to: '2026-11-07T23:59:59+08:00',
+				interval: 'day',
+			} );
+
+			expect( query.enabled ).toBe( true );
+			expect( query.queryKey[ 5 ] ).toEqual( {
+				template: 'ai-providers-with-drill',
+				start: '2026-11-01',
+				end: '2026-11-08',
+				table: 'rollup',
+			} );
+		} );
+
+		it( 'sends nothing for a window longer than the table serves', () => {
+			const tooLong = { from: '2025-11-01', to: '2026-11-07', interval: 'day' } as const;
+
+			expect( isAiProvidersRangeTooLong( tooLong ) ).toBe( true );
+			expect( statsAiProvidersQuery( tooLong ).enabled ).toBe( false );
+			expect( isAiProvidersRangeTooLong( { from: '2025-11-08', to: '2026-11-07' } ) ).toBe( false );
 		} );
 	} );
 } );
