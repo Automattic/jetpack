@@ -3825,7 +3825,7 @@ describe( 'BarChart', () => {
 				renderChart( { layout, emphasizedSeries: 'Views' } );
 
 				expect( barsFilled( VIEWS ).map( opacityOf ) ).toEqual( [ null, null ] );
-				expect( barsFilled( VISITORS ).map( opacityOf ) ).toEqual( [ '0.2', '0.2' ] );
+				expect( barsFilled( VISITORS ).map( opacityOf ) ).toEqual( [ '0.25', '0.25' ] );
 				// Grouped draws the shadow in its own layer; overlap slots it; stacked sums it.
 				const shadow = [
 					...shadows(),
@@ -3847,8 +3847,8 @@ describe( 'BarChart', () => {
 				bar => ! [ VIEWS, VISITORS ].includes( bar.getAttribute( 'fill' ) ?? '' )
 			);
 			expect( barsFilled( VISITORS ).map( opacityOf ) ).toEqual( [ null, null ] );
-			expect( barsFilled( VIEWS ).map( opacityOf ) ).toEqual( [ '0.2', '0.2' ] );
-			expect( total.map( opacityOf ) ).toEqual( [ '0.2', '0.2' ] );
+			expect( barsFilled( VIEWS ).map( opacityOf ) ).toEqual( [ '0.25', '0.25' ] );
+			expect( total.map( opacityOf ) ).toEqual( [ '0.25', '0.25' ] );
 		} );
 
 		it.each( [
@@ -3914,7 +3914,7 @@ describe( 'BarChart', () => {
 			);
 
 			expect( bars()[ 0 ] ).toBe( firstBar );
-			expect( barsFilled( VISITORS ).map( opacityOf ) ).toEqual( [ '0.2', '0.2' ] );
+			expect( barsFilled( VISITORS ).map( opacityOf ) ).toEqual( [ '0.25', '0.25' ] );
 		} );
 	} );
 } );

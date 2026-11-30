@@ -11,8 +11,8 @@ export type GetSeriesOpacity = ( label: string ) => number | undefined;
  *
  * @param data             - The chart's series.
  * @param emphasizedSeries - The label to bring out; null or undefined for none.
- * @return An opacity reader. A label no primary series carries dims nothing and warns once, but
- * not before the data has arrived.
+ * @return An opacity reader, where a comparison series reads as the primary it shadows. A label
+ * no primary series carries dims nothing and warns once, but not before the data has arrived.
  */
 export function useSeriesEmphasis(
 	data: SeriesData[],
@@ -30,9 +30,26 @@ export function useSeriesEmphasis(
 		);
 	}
 
+	// A comparison series shadows the primary in its group, or the only primary.
+	const shadowedPrimary = useMemo( () => {
+		const primaries = data.filter( series => series.options?.type !== 'comparison' );
+		const primaryByGroup = new Map( primaries.map( series => [ series.group, series.label ] ) );
+		const onlyPrimary = primaries.length === 1 ? primaries[ 0 ].label : undefined;
+		return new Map(
+			data.flatMap( ( series ): [ string, string ][] => {
+				const primary = primaryByGroup.get( series.group ) ?? onlyPrimary;
+				return series.options?.type === 'comparison' && primary
+					? [ [ series.label, primary ] ]
+					: [];
+			} )
+		);
+	}, [ data ] );
+
 	return useMemo(
 		() => ( label: string ) =>
-			known && label !== emphasizedSeries ? DIMMED_SERIES_OPACITY : undefined,
-		[ emphasizedSeries, known ]
+			known && ( shadowedPrimary.get( label ) ?? label ) !== emphasizedSeries
+				? DIMMED_SERIES_OPACITY
+				: undefined,
+		[ emphasizedSeries, known, shadowedPrimary ]
 	);
 }

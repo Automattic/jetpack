@@ -1098,11 +1098,25 @@ describe( 'AreaChart', () => {
 				renderWithProvider( { ...props, emphasizedSeries: 'Series A' } );
 
 				expect( screen.getByTestId( 'area-chart-series-0' ) ).not.toHaveAttribute( 'opacity' );
-				expect( screen.getByTestId( 'area-chart-series-1' ) ).toHaveAttribute( 'opacity', '0.2' );
+				expect( screen.getByTestId( 'area-chart-series-1' ) ).toHaveAttribute( 'opacity', '0.25' );
 				// eslint-disable-next-line testing-library/no-node-access -- the line shares no test id with its area.
-				expect( document.querySelectorAll( 'path[opacity="0.2"]' ) ).toHaveLength( dimmedPaths );
+				expect( document.querySelectorAll( 'path[opacity="0.25"]' ) ).toHaveLength( dimmedPaths );
 			}
 		);
+
+		it( 'keeps a comparison series with the primary it shadows', () => {
+			const comparison = { ...defaultProps.data[ 0 ], label: 'Series A before' };
+			renderWithProvider( {
+				data: [
+					...defaultProps.data,
+					{ ...comparison, group: 'a', options: { type: 'comparison' as const } },
+				].map( ( series, index ) => ( index === 0 ? { ...series, group: 'a' } : series ) ),
+				emphasizedSeries: 'Series A',
+			} );
+
+			expect( screen.getByTestId( 'area-chart-series-1' ) ).toHaveAttribute( 'opacity', '0.25' );
+			expect( screen.getByTestId( 'area-chart-series-2' ) ).not.toHaveAttribute( 'opacity' );
+		} );
 
 		it( 'dims nothing for a label no series carries, and warns in development', () => {
 			const warn = jest.spyOn( console, 'warn' ).mockImplementation( () => {} );

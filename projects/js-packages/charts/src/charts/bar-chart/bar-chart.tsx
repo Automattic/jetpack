@@ -454,35 +454,19 @@ const BarChartInternal: FC< BarChartProps > = props => {
 
 	const getSeriesOpacity = useSeriesEmphasis( data, emphasizedSeries );
 
-	// A comparison series shadows the primary in its group, or the only primary.
-	const comparisonPrimaryKey = useMemo( () => {
-		const primaryByGroup = new Map< string | undefined, string >(
-			primaryEntries.map( ( { series } ) => [ series.group, series.label ] )
-		);
-		const onlyPrimary = primaryEntries.length === 1 ? primaryEntries[ 0 ].series.label : undefined;
-		return new Map< string, string >(
-			seriesWithVisibility.flatMap( ( { series } ): [ string, string ][] => {
-				const primary = primaryByGroup.get( series.group ) ?? onlyPrimary;
-				return series.options?.type === 'comparison' && primary
-					? [ [ series.label, primary ] ]
-					: [];
-			} )
-		);
-	}, [ primaryEntries, seriesWithVisibility ] );
-
-	// A bar dims with the series it stands for; the stacked total sums every comparison, so it
-	// stays while any of them follows a series at full strength.
+	// The stacked total sums every comparison, so it stays while any of them is at full strength.
 	const getBarOpacity = useCallback< GetSeriesOpacity >(
 		label => {
-			if ( label === COMPARISON_TOTAL_KEY ) {
-				const followsFullSeries = [ ...comparisonPrimaryKey.values() ].some(
-					primary => getSeriesOpacity( primary ) === undefined
-				);
-				return followsFullSeries ? undefined : getSeriesOpacity( label );
+			if ( label !== COMPARISON_TOTAL_KEY ) {
+				return getSeriesOpacity( label );
 			}
-			return getSeriesOpacity( comparisonPrimaryKey.get( label ) ?? label );
+			const hasFullComparison = data.some(
+				series =>
+					series.options?.type === 'comparison' && getSeriesOpacity( series.label ) === undefined
+			);
+			return hasFullComparison ? undefined : getSeriesOpacity( label );
 		},
-		[ getSeriesOpacity, comparisonPrimaryKey ]
+		[ getSeriesOpacity, data ]
 	);
 
 	const getBarBackground = useCallback(
