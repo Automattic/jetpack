@@ -499,9 +499,10 @@ describe( 'Ask your agent', () => {
 		const dialog = within( await openPreview() );
 		fireEvent.click( dialog.getByRole( 'button', { name: 'Copy prompt' } ) );
 		const prompt = dialog.getByRole( 'textbox', { name: 'Prompt' } ) as HTMLTextAreaElement;
-		await waitFor( () => expect( prompt ).toHaveFocus() );
+		// The dialog may already have focused the field on open, so wait for the selection instead.
+		await waitFor( () => expect( prompt.selectionEnd ).toBe( prompt.value.length ) );
 		expect( prompt.selectionStart ).toBe( 0 );
-		expect( prompt.selectionEnd ).toBe( prompt.value.length );
+		expect( prompt ).toHaveFocus();
 		expect( dialog.getByText( 'Your browser blocked copying' ) ).toBeVisible();
 		expect( prompt ).toHaveAccessibleDescription( 'Press Ctrl+C or ⌘C to copy this text.' );
 		expect( speak ).toHaveBeenCalledWith( 'Your browser blocked copying', 'assertive' );
