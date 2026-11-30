@@ -57,7 +57,7 @@ function TopAiCompaniesInner() {
 	const columns = useMemo(
 		() => ( {
 			label: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
-			metric: 'requests' as const,
+			metric: 'crawl-requests' as const,
 		} ),
 		[]
 	);
@@ -67,7 +67,7 @@ function TopAiCompaniesInner() {
 			rowAriaLabel,
 			childColumns: {
 				label: __( 'Bots', 'jetpack-premium-analytics-pkg' ),
-				metric: 'requests' as const,
+				metric: 'crawl-requests' as const,
 			},
 		} ),
 		[]

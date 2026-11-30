@@ -79,6 +79,7 @@ describe( 'TopAiCompanies', () => {
 		expect( within( bots ).getByText( 'ChatGPT-User' ) ).toBeInTheDocument();
 		expect( within( bots ).queryByText( 'ClaudeBot' ) ).not.toBeInTheDocument();
 		expect( screen.getByText( 'Bots' ) ).toBeVisible();
+		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
 		expect( screen.queryByText( 'Companies' ) ).not.toBeInTheDocument();
 
 		await user.click( screen.getByRole( 'button', { name: 'All companies' } ) );
@@ -87,6 +88,7 @@ describe( 'TopAiCompanies', () => {
 			screen.findByRole( 'button', { name: 'View the bots of Anthropic' } )
 		).resolves.toBeInTheDocument();
 		expect( screen.getByText( 'Companies' ) ).toBeVisible();
+		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
 	} );
 
 	it( 'shows the shared empty state rather than an empty list', async () => {
