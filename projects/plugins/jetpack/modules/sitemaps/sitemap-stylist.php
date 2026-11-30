@@ -6,8 +6,6 @@
  * @since 4.8.0
  */
 
-use Automattic\Jetpack\Status\Host;
-
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
@@ -23,7 +21,7 @@ class Jetpack_Sitemap_Stylist {
 	 * Return the static layout followed by optional localized overrides.
 	 *
 	 * @since $$next-version$$
-	 * @return string[] Scheme-relative stylesheet URLs in cascade order.
+	 * @return string[] Stylesheet URLs in cascade order.
 	 */
 	public static function sitemap_stylesheet_urls() {
 		static $asset_version;
@@ -33,46 +31,17 @@ class Jetpack_Sitemap_Stylist {
 		}
 		$home_url = home_url( '/' );
 		$urls     = array(
-			add_query_arg( 'ver', $asset_version, self::layout_stylesheet_url( plugins_url( 'sitemap.css', __FILE__ ), $home_url ) ),
+			add_query_arg( 'ver', $asset_version, plugins_url( 'sitemap.css', __FILE__ ) ),
 			add_query_arg( 'jetpack-sitemap', 'sitemap-labels.css', $home_url ),
 		);
+		/**
+		 * Filters the layout stylesheet followed by optional localized overrides.
+		 *
+		 * @since $$next-version$$
+		 * @param string[] $urls Stylesheet URLs in cascade order, before scheme normalization.
+		 */
+		$urls = (array) apply_filters( 'jetpack_sitemap_stylesheet_urls', $urls );
 		return preg_replace( '/^https?:/', '', $urls );
-	}
-
-	/**
-	 * Resolve local Simple MU-plugin assets independently of the site's content path.
-	 *
-	 * @since $$next-version$$
-	 * @param string $layout_url Plugin asset URL.
-	 * @param string $home_url   Canonical site home URL.
-	 * @return string
-	 */
-	private static function layout_stylesheet_url( $layout_url, $home_url ) {
-		if ( ! ( new Host() )->is_wpcom_simple() ) {
-			return $layout_url;
-		}
-
-		$asset    = wp_parse_url( $layout_url );
-		$is_local = ! isset( $asset['host'] );
-		foreach ( array( $home_url, site_url( '/' ) ) as $local_url ) {
-			$local = wp_parse_url( $local_url );
-			if ( isset( $asset['host'] ) && isset( $local['host'] ) && 0 === strcasecmp( $asset['host'], $local['host'] ) && ( $asset['port'] ?? null ) === ( $local['port'] ?? null ) ) {
-				$is_local = true;
-			}
-		}
-		if ( ! $is_local ) {
-			return $layout_url;
-		}
-
-		$site_path = untrailingslashit( (string) wp_parse_url( $home_url, PHP_URL_PATH ) );
-		$path      = preg_replace( '~^' . preg_quote( $site_path, '~' ) . '(?=/wp-content/mu-plugins/)~', '', wp_make_link_relative( $layout_url ) );
-		if ( 0 !== strpos( $path, '/wp-content/mu-plugins/' ) ) {
-			return $layout_url;
-		}
-
-		// Canonicalize before Simple rewrites stored sitemap hrefs from the alias to the site's home path.
-		$origin = preg_replace( '~^(https?://[^/?#]+).*~', '$1', $home_url );
-		return $origin . $path;
 	}
 
 	/**
