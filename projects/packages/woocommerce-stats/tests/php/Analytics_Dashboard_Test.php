@@ -409,13 +409,14 @@ class Analytics_Dashboard_Test extends BaseTestCase {
 	}
 
 	/**
-	 * The section stays registered, and is available only with a supported WooCommerce and the
-	 * store-reports capability.
+	 * The section stays registered, and is available only with WooCommerce Stats on, a supported
+	 * WooCommerce and the store-reports capability.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 * @dataProvider provide_section_availability
 	 *
+	 * @param bool   $enabled     Whether WooCommerce Stats is on.
 	 * @param string $version     WC_VERSION of the active WooCommerce.
 	 * @param bool   $woocommerce Whether WooCommerce is detected.
 	 * @param string $role        Role of the reader.
@@ -424,9 +425,9 @@ class Analytics_Dashboard_Test extends BaseTestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	#[DataProvider( 'provide_section_availability' )]
-	public function test_section_availability( $version, $woocommerce, $role, $available ) {
+	public function test_section_availability( $enabled, $version, $woocommerce, $role, $available ) {
 		define( 'WC_VERSION', $version );
-		add_filter( self::FLAG_FILTER, '__return_true' );
+		add_filter( self::FLAG_FILTER, $enabled ? '__return_true' : '__return_false' );
 		add_filter( Analytics_Dashboard::WOOCOMMERCE_AVAILABLE_FILTER, $woocommerce ? '__return_true' : '__return_false' );
 		wp_set_current_user(
 			wp_insert_user(
@@ -449,10 +450,11 @@ class Analytics_Dashboard_Test extends BaseTestCase {
 	 */
 	public static function provide_section_availability() {
 		return array(
-			'WooCommerce 7.5.0'           => array( '7.5.0', true, 'administrator', true ),
-			'WooCommerce 7.4.1'           => array( '7.4.1', true, 'administrator', false ),
-			'no WooCommerce'              => array( '7.5.0', false, 'administrator', false ),
-			'no store reports capability' => array( '7.5.0', true, 'editor', false ),
+			'WooCommerce 7.5.0'           => array( true, '7.5.0', true, 'administrator', true ),
+			'WooCommerce 7.4.1'           => array( true, '7.4.1', true, 'administrator', false ),
+			'no WooCommerce'              => array( true, '7.5.0', false, 'administrator', false ),
+			'no store reports capability' => array( true, '7.5.0', true, 'editor', false ),
+			'WooCommerce Stats off'       => array( false, '7.5.0', true, 'administrator', false ),
 		);
 	}
 
@@ -600,19 +602,16 @@ class Analytics_Dashboard_Test extends BaseTestCase {
 		$this->assertTrue( Analytics_Dashboard::is_enabled() );
 	}
 
-	public function test_hides_section_widgets_and_bookings_while_the_flag_is_off() {
+	public function test_hides_widgets_and_bookings_while_the_flag_is_off() {
 		wp_set_current_user( $this->create_admin() );
 		add_filter( Analytics_Dashboard::WOOCOMMERCE_AVAILABLE_FILTER, '__return_true' );
 		$this->activate_bookings();
 		Analytics_Dashboard::init();
 
-		$section  = get_registered_dashboard_section( DASHBOARD_NAME, Analytics_Dashboard::SECTION_ID );
 		$registry = new Widget_Type_Registry();
 		Analytics_Dashboard::register_widget_types( $registry );
 		Analytics_Dashboard::enqueue_store_performance_bookings();
 
-		$this->assertNotNull( $section );
-		$this->assertFalse( $section->is_available() );
 		$this->assertSame( array(), $registry->get_all_registered() );
 		$this->assertNotContains( Analytics_Dashboard::STORE_PERFORMANCE_BOOKINGS_MODULE, wp_script_modules()->get_queue() );
 	}
