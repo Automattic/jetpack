@@ -19,6 +19,7 @@ export {
 	type StackedAreaChartProps,
 	type StackedAreaSeries,
 } from './chart-stacked-area';
+export { DIMMED_SERIES_OPACITY } from './chart-emphasis';
 export {
 	ComparativeBarChart,
 	type ComparativeBarChartProps,
@@ -173,6 +174,7 @@ export {
 	type DetailPageActionsProps,
 	type DetailPageCustomize,
 } from './detail-page';
+export { PromoCard } from './promo-card';
 export { PageEmptyState, type PageEmptyStateProps } from './page-empty-state';
 export { LockedPage, LockedWidget } from './locked-widget';
 export { PageNotice, type PageNoticeProps } from './page-notice';

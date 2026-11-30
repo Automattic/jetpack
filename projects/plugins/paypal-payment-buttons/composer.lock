@@ -65,7 +65,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/admin-ui",
-                "reference": "bf4b9fcc4888a4b3a8bcc72d0e878fb970869cd4"
+                "reference": "c9c605ce09a930627d5cf4547a62eb39db5d933e"
             },
             "require": {
                 "automattic/jetpack-feature-flags": "@dev",
@@ -91,7 +91,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-admin-ui/compare/${old}...${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.15.x-dev"
+                    "dev-trunk": "0.16.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -401,7 +401,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "3c1ee1080cbc5f1035282f735539cdb0bedaeb27"
+                "reference": "57f3b192182df773bba1134f7a349c9357bb0a8f"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -438,7 +438,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.18.x-dev"
+                    "dev-trunk": "9.19.x-dev"
                 },
                 "dependencies": {
                     "test-only": [

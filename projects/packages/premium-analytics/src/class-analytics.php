@@ -24,7 +24,7 @@ use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills;
  */
 class Analytics {
 
-	const PACKAGE_VERSION = '0.19.0';
+	const PACKAGE_VERSION = '0.20.0';
 
 	/**
 	 * Whether the class has been initialized.
@@ -246,10 +246,6 @@ class Analytics {
 
 		self::register_script_data();
 
-		// Registered here, not with the rest of the prompts: a flag must be discoverable through
-		// Feature_Flags::all() on every request, not only the ones that render the dashboard.
-		Parsely_Prompts::register_feature_flag();
-
 		// Stats links elsewhere (post list table, admin bar, action bar) open this dashboard.
 		Stats_Links::register();
 
@@ -393,6 +389,14 @@ class Analytics {
 		// Whether this site and user see the Upgrade to Parse.ly prompts.
 		require_once __DIR__ . '/parsely-prompts.php';
 		configure_parsely_prompts();
+
+		// The promo slot, for the options menu and Settings.
+		require_once __DIR__ . '/promos.php';
+		configure_promos();
+
+		// The Upgrade to Parse.ly prompts, registered into that slot.
+		require_once __DIR__ . '/parsely-promo.php';
+		configure_parsely_promos();
 
 		// The purchase a Stats checkout returned with, for the thank-you notice.
 		require_once __DIR__ . '/purchase-success.php';

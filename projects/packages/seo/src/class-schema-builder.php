@@ -106,7 +106,7 @@ class Schema_Builder {
 					 * Nodes are output as given: pass plain-text names and absolute URLs. For
 					 * WordPress users, reuse {@see self::build_person_node()} for publisher links.
 					 *
-					 * @since $$next-version$$
+					 * @since 0.14.0
 					 *
 					 * @param array[]|array $authors Person nodes, each with an `@id`, or a single node. Defaults to the post author.
 					 * @param \WP_Post      $post    The post the Article describes.
@@ -245,7 +245,7 @@ class Schema_Builder {
 	 * Build the author Person node, wiring `worksFor` to the site Organization's
 	 * stable `@id` when the Organization node resolves.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.14.0
 	 *
 	 * @param \WP_User|int|null $user             User object or ID.
 	 * @param bool              $has_organization Whether an Organization publisher resolves; false for Person publishers.
