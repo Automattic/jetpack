@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Record a Tracks event when someone follows the transaction fee's upgrade link.

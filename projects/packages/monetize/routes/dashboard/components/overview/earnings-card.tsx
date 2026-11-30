@@ -2,8 +2,10 @@ import { formatCurrency } from '@automattic/number-formatters';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _x, sprintf } from '@wordpress/i18n';
 import { Card, Link, Notice, Skeleton, Stack, Text } from '@wordpress/ui';
+import { useCallback } from 'react';
 import { useMembershipsEarnings } from '../../data/memberships';
 import { getPageData } from '../../data/state';
+import { trackFeeUpgradeClick } from '../../data/tracking';
 import { getOverviewState } from './state';
 
 /**
@@ -11,11 +13,22 @@ import { getOverviewState } from './state';
  *
  * @param props            - Component props.
  * @param props.commission - The fee as a fraction.
+ * @param props.tab        - The tab it shows on, for Tracks.
  * @return The note.
  */
-export function CommissionFees( { commission }: { commission: number } ) {
+export function CommissionFees( {
+	commission,
+	tab,
+}: {
+	commission: number;
+	tab: 'overview' | 'payments';
+} ) {
 	const { upgradeUrl } = getPageData();
 	const { upgradeCommission, feeUpgradeUrl } = getOverviewState();
+	const onUpgradeClick = useCallback(
+		() => trackFeeUpgradeClick( tab, commission ),
+		[ tab, commission ]
+	);
 
 	return (
 		<Text variant="body-sm">
@@ -33,7 +46,7 @@ export function CommissionFees( { commission }: { commission: number } ) {
 			{ commission > upgradeCommission && upgradeUrl && (
 				<>
 					{ ' ' }
-					<Link href={ feeUpgradeUrl || upgradeUrl }>
+					<Link href={ feeUpgradeUrl || upgradeUrl } onClick={ onUpgradeClick }>
 						{ __( 'Upgrade to lower it.', 'jetpack-monetize' ) }
 					</Link>
 				</>
@@ -99,7 +112,7 @@ export default function EarningsCard() {
 							) ) }
 						</div>
 						{ earnings && earnings.commission !== null && (
-							<CommissionFees commission={ earnings.commission } />
+							<CommissionFees commission={ earnings.commission } tab="overview" />
 						) }
 					</Stack>
 				) }

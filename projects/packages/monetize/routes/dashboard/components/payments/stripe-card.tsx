@@ -164,7 +164,7 @@ export default function StripeCard() {
 					) }
 					{ content }
 					{ earnings && earnings.commission !== null && (
-						<CommissionFees commission={ earnings.commission } />
+						<CommissionFees commission={ earnings.commission } tab="payments" />
 					) }
 				</Stack>
 			</Card.Content>

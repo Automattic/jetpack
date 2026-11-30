@@ -1,5 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { trackFeeUpgradeClick } from '../../../data/tracking';
 import { wpcomFetch } from '../../../data/wpcom-fetch';
 import EarningsCard, { CommissionFees } from '../earnings-card';
 
@@ -12,6 +14,7 @@ jest.mock( '../../../data/state', () => ( {
 	getPageData: () => ( { upgradeUrl: 'https://example.com/upgrade', tracks: true } ),
 } ) );
 jest.mock( '../../../data/wpcom-fetch', () => ( { wpcomFetch: jest.fn() } ) );
+jest.mock( '../../../data/tracking' );
 
 describe( 'EarningsCard', () => {
 	it( 'shows each WordPress.com figure in its place', async () => {
@@ -51,10 +54,20 @@ describe( 'CommissionFees', () => {
 		],
 	] )( 'with a fee %s the upgrade’s, links to %p', ( _case, commission, feeUpgradeUrl, href ) => {
 		mockFeeUpgradeUrl = feeUpgradeUrl;
-		render( <CommissionFees commission={ commission } /> );
+		render( <CommissionFees commission={ commission } tab="overview" /> );
 
 		expect(
 			screen.queryByRole( 'link', { name: 'Upgrade to lower it.' } )?.getAttribute( 'href' ) ?? null
 		).toBe( href );
+	} );
+
+	it( 'records the upgrade click with the tab and the fee', async () => {
+		// A same-page link, which jsdom can follow.
+		mockFeeUpgradeUrl = '#plans';
+		render( <CommissionFees commission={ 0.08 } tab="payments" /> );
+
+		await userEvent.click( screen.getByRole( 'link', { name: 'Upgrade to lower it.' } ) );
+
+		expect( trackFeeUpgradeClick ).toHaveBeenCalledWith( 'payments', 0.08 );
 	} );
 } );
