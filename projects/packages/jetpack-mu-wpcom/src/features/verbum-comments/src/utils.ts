@@ -197,7 +197,7 @@ export const getUserInfoCookie = () => {
 
 	for ( let i = 0; i < cookies.length; i++ ) {
 		const cookie = cookies[ i ].trim();
-		if ( cookie.startsWith( 'wpc_' ) ) {
+		if ( cookie.startsWith( 'wpc_' ) && ! cookie.startsWith( 'wpc_fbc=' ) ) {
 			const service = cookie.slice( 0, 7 );
 
 			let serviceName = 'guest';
