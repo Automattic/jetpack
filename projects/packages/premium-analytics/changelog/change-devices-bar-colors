@@ -1,5 +1,4 @@
 Significance: patch
 Type: fixed
-Comment: Give each device a fixed color in both Devices views, a fix to the unreleased bar view.
 
-
+Devices: Give each device a fixed color, so it matches between the half ring and the bar chart.
