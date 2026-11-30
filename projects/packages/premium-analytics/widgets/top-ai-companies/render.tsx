@@ -68,12 +68,6 @@ function TopAiCompaniesInner() {
 				rows={ rows }
 				// Placeholder rows from the previous window outlive a failed refetch.
 				status={ { isLoading, isFetching, isError: isError && ! rows.length, refetch } }
-				empty={ {
-					description: __(
-						'No requests from AI bots in this period.',
-						'jetpack-premium-analytics-pkg'
-					),
-				} }
 				columns={ columns }
 				drillDown={ drillDown }
 			/>

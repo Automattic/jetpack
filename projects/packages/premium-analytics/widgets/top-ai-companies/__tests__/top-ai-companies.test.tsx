@@ -82,13 +82,13 @@ describe( 'TopAiCompanies', () => {
 		).resolves.toBeInTheDocument();
 	} );
 
-	it( 'says there were no requests rather than drawing an empty list', async () => {
+	it( 'shows the shared empty state rather than an empty list', async () => {
 		mockApiFetch.mockResolvedValue( [] );
 
 		renderWidget();
 
 		await expect(
-			screen.findByText( 'No requests from AI bots in this period.' )
+			screen.findByText( 'We couldn’t find results for this time period.' )
 		).resolves.toBeInTheDocument();
 	} );
 
