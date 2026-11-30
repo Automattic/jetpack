@@ -42,7 +42,7 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 	const statsPeriod = useStatsPeriod();
 	const owns = ( slug: JetpackModule ) => slugs.includes( slug );
 	const { data: products } = useAllProducts();
-	// A row that is only the account Connect action is left to the connection notice.
+	// A row that is only the account Connect action is left out: the header's connection popover offers it.
 	const showsStatus = ( slug: JetpackModule ) =>
 		owns( slug ) && products?.[ slug ]?.status !== PRODUCT_STATUSES.USER_CONNECTION_ERROR;
 	const protectedItems = [
