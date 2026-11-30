@@ -116,7 +116,8 @@ declare module '@automattic/jetpack-script-data' {
 			// The promos this user is offered, in display order.
 			promos?: Array< {
 				slug: string;
-				placement: 'options-menu' | 'settings';
+				placement: 'section-footer' | 'options-menu' | 'settings';
+				target: string | null;
 				order: number;
 				title: string;
 				description: string;
@@ -125,6 +126,7 @@ declare module '@automattic/jetpack-script-data' {
 				cta_variant: 'primary' | 'secondary';
 				dismissible: boolean;
 				snooze_days: number;
+				render_module: string | null;
 			} >;
 		};
 		newsletter?: {

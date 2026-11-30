@@ -54,6 +54,7 @@ const settingsPromo = {
 	cta_variant: 'primary',
 	dismissible: true,
 	snooze_days: 7,
+	render_module: null,
 };
 
 describe( 'StatsSettingsPanel', () => {

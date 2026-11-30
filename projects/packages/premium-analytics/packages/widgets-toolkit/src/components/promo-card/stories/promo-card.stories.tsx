@@ -5,6 +5,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 const basePromo: Promo = {
 	slug: 'storybook/offer',
 	placement: 'settings',
+	target: null,
 	order: 10,
 	title: 'Grow your audience with Acme',
 	description: 'Turn readers into subscribers with tools that work alongside your dashboard.',
@@ -13,6 +14,7 @@ const basePromo: Promo = {
 	cta_variant: 'primary',
 	dismissible: false,
 	snooze_days: 90,
+	render_module: null,
 };
 
 const meta: Meta< typeof PromoCard > = {

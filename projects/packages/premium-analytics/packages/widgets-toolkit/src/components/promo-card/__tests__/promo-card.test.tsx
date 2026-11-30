@@ -90,6 +90,7 @@ const scrollIntoView = () =>
 const makePromo = ( overrides: Partial< Promo > = {} ): Promo => ( {
 	slug: 'acme/offer',
 	placement: 'settings',
+	target: null,
 	order: 10,
 	title: 'Grow with Acme',
 	description: 'Reach more readers.',
@@ -98,6 +99,7 @@ const makePromo = ( overrides: Partial< Promo > = {} ): Promo => ( {
 	cta_variant: 'primary',
 	dismissible: true,
 	snooze_days: 90,
+	render_module: null,
 	...overrides,
 } );
 
