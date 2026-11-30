@@ -1,7 +1,7 @@
 import { speak } from '@wordpress/a11y';
 import { __ } from '@wordpress/i18n';
 import { Button, Dialog, Notice, Stack, TextareaControl } from '@wordpress/ui';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { recordBoostEvent } from '../../app/assets/src/js/lib/utils/analytics';
 import { copyText } from '../../app/assets/src/js/lib/utils/copy-text';
 import { buildAgentPrompt } from './lib/agent-prompt';
@@ -12,7 +12,6 @@ const COPIED_DURATION_MS = 1600;
 const SURFACE = 'speed_score_card';
 
 type Props = {
-	/** Address of the page the scores were measured on. */
 	url: string;
 	scores: SpeedScoresSet;
 };
@@ -34,10 +33,16 @@ export default function AskAgentDialog( { url, scores }: Props ) {
 	const [ failure, setFailure ] = useState< object | null >( null );
 	const fieldRef = useRef< HTMLTextAreaElement >( null );
 	const timeout = useRef< ReturnType< typeof setTimeout > >( undefined );
-	// Changes on every open and close, so a copy that settles after closing is ignored.
+	// Changes on open, close and unmount, so a copy that settles after any of them leaves the screen unchanged.
 	const openCount = useRef( 0 );
 
-	useEffect( () => () => clearTimeout( timeout.current ), [] );
+	useEffect(
+		() => () => {
+			openCount.current++;
+			clearTimeout( timeout.current );
+		},
+		[]
+	);
 
 	// Select the text so people only need to press the copy shortcut.
 	useEffect( () => {
@@ -65,29 +70,29 @@ export default function AskAgentDialog( { url, scores }: Props ) {
 		}
 	};
 
-	const onCopy = useCallback(
-		async ( event: MouseEvent< HTMLButtonElement > ) => {
-			const trigger = event.currentTarget;
-			const opened = openCount.current;
-			const copied = await copyText( prompt, trigger.ownerDocument );
-			if ( opened !== openCount.current ) {
-				return;
-			}
-			if ( ! copied ) {
-				setFailure( {} );
-				return;
-			}
-			// The execCommand fallback moves focus to its own field.
-			trigger.focus();
-			setFailure( null );
+	const onCopy = async ( event: MouseEvent< HTMLButtonElement > ) => {
+		const trigger = event.currentTarget;
+		const opened = openCount.current;
+		const copied = await copyText( prompt, trigger.ownerDocument );
+		if ( copied ) {
 			recordBoostEvent( 'ask_agent_prompt_copied', { surface: SURFACE } );
-			speak( __( 'Copied', 'jetpack-boost' ) );
-			setIsCopied( true );
-			clearTimeout( timeout.current );
-			timeout.current = setTimeout( () => setIsCopied( false ), COPIED_DURATION_MS );
-		},
-		[ prompt ]
-	);
+		}
+		if ( opened !== openCount.current ) {
+			return;
+		}
+		if ( ! copied ) {
+			setFailure( {} );
+			speak( __( 'Your browser blocked copying', 'jetpack-boost' ), 'assertive' );
+			return;
+		}
+		// The execCommand fallback moves focus to its own field.
+		trigger.focus();
+		setFailure( null );
+		speak( __( 'Copied', 'jetpack-boost' ) );
+		setIsCopied( true );
+		clearTimeout( timeout.current );
+		timeout.current = setTimeout( () => setIsCopied( false ), COPIED_DURATION_MS );
+	};
 
 	return (
 		<Dialog.Root onOpenChange={ onOpenChange }>

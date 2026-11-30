@@ -285,7 +285,7 @@ class Jetpack_Boost {
 	/**
 	 * Register Boost's feature flags.
 	 *
-	 * Runs from the constructor, on `plugins_loaded`, so WP-CLI, REST and admin requests all see them.
+	 * Runs from the constructor, so WP-CLI, REST and admin requests all see them.
 	 */
 	public static function register_feature_flags() {
 		Feature_Flags::register(

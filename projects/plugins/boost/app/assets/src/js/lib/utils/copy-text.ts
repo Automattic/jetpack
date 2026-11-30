@@ -1,6 +1,6 @@
 /**
- * Copy text to the clipboard. Duplicates `copyText()` in
- * projects/plugins/jetpack/_inc/client/ai/mcp/connect-card.jsx, which Boost cannot import; change both together.
+ * Copy text to the clipboard. Based on `copyText()` in
+ * projects/plugins/jetpack/_inc/client/ai/mcp/connect-card.jsx, which Boost cannot import.
  *
  * @param text          - Text to copy.
  * @param ownerDocument - Document of the element that was clicked.
@@ -19,10 +19,12 @@ export async function copyText( text: string, ownerDocument: Document ): Promise
 		field.style.position = 'fixed';
 		field.style.insetInlineStart = '-9999px';
 		ownerDocument.body.appendChild( field );
-		field.select();
-		const copied = ownerDocument.execCommand( 'copy' );
-		field.remove();
-		return copied;
+		try {
+			field.select();
+			return ownerDocument.execCommand( 'copy' );
+		} finally {
+			field.remove();
+		}
 	} catch {
 		return false;
 	}

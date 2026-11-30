@@ -28,6 +28,12 @@ require_once dirname( __DIR__, 2 ) . '/jetpack-boost.php';
  */
 class Jetpack_Boost_Test extends BaseTestCase {
 
+	protected function tear_down() {
+		remove_filter( 'jetpack_feature_flag_enabled_boost-ask-your-agent', '__return_true' );
+		Feature_Flags::reset();
+		parent::tear_down();
+	}
+
 	public function test_activation_runs_enabled_modules_and_skips_disabled_modules() {
 		add_filter( 'jetpack_boost_connection_bypass', '__return_true' );
 		( new Status( Minify_CSS::get_slug() ) )->set( true );
@@ -295,7 +301,7 @@ class Jetpack_Boost_Test extends BaseTestCase {
 
 		$constants = apply_filters( 'jetpack_boost_js_constants', array() );
 
-		Feature_Flags::reset();
+		$this->assertNotNull( Feature_Flags::get( 'boost-ask-your-agent' ) );
 		$this->assertSame( array( 'boost-ask-your-agent' => $forced_on ), $constants['featureFlags'] );
 	}
 

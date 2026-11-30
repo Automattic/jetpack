@@ -16,8 +16,7 @@ function isScore( value: number | null ): value is number {
 /**
  * Build the text a site owner pastes into an AI tool to have their speed score explained.
  *
- * A score of 0 is printed, a missing score leaves its line out, and the without-Boost
- * comparison appears only once it has finished measuring.
+ * A score of 0 is a real score, so it is printed rather than treated as missing.
  *
  * @param input                - The measured page and its scores.
  * @param input.url            - Address of the measured page.
@@ -43,8 +42,9 @@ export function buildAgentPrompt( { url, current, noBoost, noBoostPending }: Age
 		/* translators: %d: desktop speed score, 0 to 100. */
 		lines.push( sprintf( __( 'Desktop score: %d', 'jetpack-boost' ), current.desktop ) );
 	}
-	const mobile = noBoost && ! noBoostPending ? noBoost.mobile : null;
-	const desktop = noBoost && ! noBoostPending ? noBoost.desktop : null;
+	const comparison = noBoostPending ? null : noBoost;
+	const mobile = comparison?.mobile ?? null;
+	const desktop = comparison?.desktop ?? null;
 	if ( isScore( mobile ) && isScore( desktop ) ) {
 		lines.push(
 			sprintf(
