@@ -100,8 +100,6 @@ function RequestsBySourceInner( { chartType }: { chartType: RequestsBySourceChar
 									previousValue={ source.previousTotal }
 									dataFormat={ HEADLINE_COUNT_FORMAT }
 									fontSize="2xl"
-									// The figure's line box is shorter than its glyphs, so baseline alignment would let the delta grow the row.
-									align="end"
 									wrap="wrap"
 								/>
 								{ source.share !== null && (
