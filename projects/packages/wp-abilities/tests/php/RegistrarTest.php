@@ -184,6 +184,44 @@ class RegistrarTest extends TestCase {
 	}
 
 	/**
+	 * Register_category() skips a category that is already registered, for example by another registrar that shares it.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_register_category_skips_an_already_registered_category(): void {
+		Functions\expect( 'wp_has_ability_category' )
+			->once()
+			->with( 'fixture/slug' )
+			->andReturn( true );
+		Functions\expect( 'wp_register_ability_category' )->never();
+
+		TestFixtureRegistrar::register_category();
+	}
+
+	/**
+	 * Register_category() still registers a category that is not registered yet.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_register_category_registers_a_new_category(): void {
+		Functions\expect( 'wp_has_ability_category' )
+			->once()
+			->with( 'fixture/slug' )
+			->andReturn( false );
+		Functions\expect( 'wp_register_ability_category' )
+			->once()
+			->with( 'fixture/slug', \Mockery::type( 'array' ) );
+
+		TestFixtureRegistrar::register_category();
+	}
+
+	/**
 	 * Abilities whose category WordPress doesn't have are skipped instead of rejected.
 	 *
 	 * @runInSeparateProcess
