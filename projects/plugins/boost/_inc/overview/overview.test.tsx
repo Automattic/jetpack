@@ -723,6 +723,22 @@ test( 'loads online scores and regenerates them with refresh tracking and histor
 	);
 } );
 
+test.each( [
+	[ 'absent', undefined, false ],
+	[ 'off', false, false ],
+	[ 'on', true, true ],
+] )(
+	'shows Ask your agent on loaded scores only when its flag is on (flag %s)',
+	async ( _flag, value, shown ) => {
+		if ( value !== undefined ) {
+			window.Jetpack_Boost.featureFlags = { 'boost-ask-your-agent': value };
+		}
+		renderOverview();
+		await expect( screen.findByText( '91' ) ).resolves.toBeTruthy();
+		expect( Boolean( screen.queryByRole( 'button', { name: 'Ask your agent' } ) ) ).toBe( shown );
+	}
+);
+
 test( 'offers Run speed test in the page header only while the Overview is visible', async () => {
 	const client = createQueryClient();
 	const dashboard = ( isVisible: boolean ) => (

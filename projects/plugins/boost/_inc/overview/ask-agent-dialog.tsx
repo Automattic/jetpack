@@ -26,17 +26,16 @@ type Props = {
  * @return The button and its dialog.
  */
 export default function AskAgentDialog( { url, scores }: Props ) {
-	const prompt = buildAgentPrompt( {
-		url,
-		current: scores.current,
-		noBoost: scores.noBoost,
-		noBoostPending: scores.noBoostPending,
-	} );
+	// Built when the dialog opens, so a without-Boost score that finishes measuring meanwhile cannot
+	// change the text shown or copied.
+	const [ prompt, setPrompt ] = useState( '' );
 	const [ isCopied, setIsCopied ] = useState( false );
 	// A new object for each failure, so a repeat failure selects the text again.
 	const [ failure, setFailure ] = useState< object | null >( null );
 	const fieldRef = useRef< HTMLTextAreaElement >( null );
 	const timeout = useRef< ReturnType< typeof setTimeout > >( undefined );
+	// Changes on every open and close, so a copy that settles after closing is ignored.
+	const openCount = useRef( 0 );
 
 	useEffect( () => () => clearTimeout( timeout.current ), [] );
 
@@ -48,18 +47,33 @@ export default function AskAgentDialog( { url, scores }: Props ) {
 		}
 	}, [ failure ] );
 
-	const onOpenChange = useCallback( ( open: boolean ) => {
-		if ( ! open ) {
+	const onOpenChange = ( open: boolean ) => {
+		openCount.current++;
+		if ( open ) {
+			setPrompt(
+				buildAgentPrompt( {
+					url,
+					current: scores.current,
+					noBoost: scores.noBoost,
+					noBoostPending: scores.noBoostPending,
+				} )
+			);
+		} else {
 			clearTimeout( timeout.current );
 			setIsCopied( false );
 			setFailure( null );
 		}
-	}, [] );
+	};
 
 	const onCopy = useCallback(
 		async ( event: MouseEvent< HTMLButtonElement > ) => {
 			const trigger = event.currentTarget;
-			if ( ! ( await copyText( prompt, trigger.ownerDocument ) ) ) {
+			const opened = openCount.current;
+			const copied = await copyText( prompt, trigger.ownerDocument );
+			if ( opened !== openCount.current ) {
+				return;
+			}
+			if ( ! copied ) {
 				setFailure( {} );
 				return;
 			}

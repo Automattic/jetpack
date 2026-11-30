@@ -518,4 +518,71 @@ describe( 'Ask your agent', () => {
 		render( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } { ...props } /> );
 		expect( screen.queryByRole( 'button', { name: 'Ask your agent' } ) ).not.toBeInTheDocument();
 	} );
+
+	test( 'keeps the prompt from when the dialog opened after the without-Boost scores finish measuring', async () => {
+		const { rerender } = render(
+			<ScoreCards scores={ { ...scores, noBoostPending: true } } askAgentUrl={ askAgentUrl } />
+		);
+		const dialog = within( await openPreview() );
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Copy prompt' } ) );
+		await waitFor( () => expect( dialog.getByRole( 'button', { name: 'Copied' } ) ).toBeVisible() );
+		rerender( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
+		const { value } = dialog.getByRole( 'textbox', { name: 'Prompt' } ) as HTMLTextAreaElement;
+		expect( value ).toBe( writeText.mock.calls[ 0 ][ 0 ] );
+		expect( value ).not.toContain( 'Without Jetpack Boost' );
+		fireEvent.keyDown( screen.getByRole( 'dialog' ), { key: 'Escape' } );
+		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+		const reopened = within( await openPreview() );
+		expect(
+			( reopened.getByRole( 'textbox', { name: 'Prompt' } ) as HTMLTextAreaElement ).value
+		).toContain( 'Without Jetpack Boost' );
+	} );
+
+	test.each( [
+		[ 'the dialog is open', 'the Your site speed heading', 'Prompt' ],
+		[ 'the Ask your agent button has focus', 'the Your site speed heading', 'Ask your agent' ],
+		[ 'another card control has focus', 'that control', 'About points' ],
+	] )(
+		'when cached scores start loading while %s, focus ends on %s',
+		async ( _state, end, start ) => {
+			const { rerender } = render( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
+			const focused =
+				start === 'Prompt'
+					? within( await openPreview() ).getByRole( 'textbox', { name: start } )
+					: screen.getAllByRole( 'button', { name: start } )[ 0 ];
+			act( () => focused.focus() );
+			rerender( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } isLoading /> );
+			expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+			expect(
+				end === 'the Your site speed heading'
+					? screen.getByRole( 'heading', { name: 'Your site speed' } )
+					: focused
+			).toHaveFocus();
+		}
+	);
+
+	test.each( [
+		[ 'succeeds', 'Copied' ],
+		[ 'is blocked', 'Your browser blocked copying' ],
+	] )( 'ignores a copy that %s after the dialog closed', async ( _result, staleText ) => {
+		let settle!: () => void;
+		writeText.mockReturnValue(
+			new Promise< void >( ( resolve, reject ) => {
+				settle = staleText === 'Copied' ? resolve : () => reject( new Error( 'Not allowed' ) );
+			} )
+		);
+		render( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
+		const dialog = within( await openPreview() );
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Copy prompt' } ) );
+		fireEvent.keyDown( screen.getByRole( 'dialog' ), { key: 'Escape' } );
+		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+		await act( async () => settle() );
+		const reopened = within( await openPreview() );
+		expect( reopened.getByRole( 'button', { name: 'Copy prompt' } ) ).toBeVisible();
+		expect( reopened.queryByText( staleText ) ).not.toBeInTheDocument();
+		expect( jest.mocked( recordBoostEvent ).mock.calls ).toEqual( [
+			[ 'ask_agent_preview_opened', surface ],
+			[ 'ask_agent_preview_opened', surface ],
+		] );
+	} );
 } );

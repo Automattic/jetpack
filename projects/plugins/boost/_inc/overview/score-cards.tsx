@@ -57,11 +57,21 @@ export default function ScoreCards( {
 	useEffect( () => {
 		setAnnounceCalculating( Boolean( showOverlay ) );
 	}, [ showOverlay ] );
+	const isAskAgentShown = Boolean( askAgentShownUrl );
+	const wasAskAgentShown = useRef( isAskAgentShown );
 	useLayoutEffect( () => {
-		if ( showOverlay && hasFocus.current ) {
-			titleRef.current?.focus();
+		const title = titleRef.current;
+		// If the "Ask your agent" button disappears while it or its dialog has focus, focus falls to
+		// the page body; move it to the heading instead.
+		const lostAskFocus =
+			wasAskAgentShown.current &&
+			! isAskAgentShown &&
+			title?.ownerDocument.activeElement === title?.ownerDocument.body;
+		wasAskAgentShown.current = isAskAgentShown;
+		if ( ( showOverlay || lostAskFocus ) && hasFocus.current ) {
+			title?.focus();
 		}
-	}, [ showOverlay, titleRef ] );
+	}, [ showOverlay, isAskAgentShown, titleRef ] );
 	const { current } = scores;
 	const grade = getScoreLetter( current.mobile, current.desktop );
 	const errorMessage =
