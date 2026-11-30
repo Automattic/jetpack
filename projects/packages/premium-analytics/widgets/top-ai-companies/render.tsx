@@ -6,6 +6,7 @@ import {
 	Leaderboard,
 	WIDGET_ROW_LIMIT,
 	WidgetRoot,
+	describeError,
 	useWidgetRootContext,
 	type LeaderboardRowInput,
 	type ReportParamsFieldAttributes,
@@ -41,7 +42,8 @@ function rowAriaLabel( row: LeaderboardRowInput ) {
 
 function TopAiCompaniesInner() {
 	const { reportParams } = useWidgetRootContext();
-	const { primary, isLoading, isFetching, isError, refetch } = useStatsAiProviders( reportParams );
+	const { primary, isLoading, isFetching, isError, error, refetch } =
+		useStatsAiProviders( reportParams );
 	const isRangeTooLong = isAiProvidersRangeTooLong( reportParams );
 	const providers = primary.data?.data;
 	const rows = useMemo(
@@ -69,6 +71,13 @@ function TopAiCompaniesInner() {
 				rows={ rows }
 				// Placeholder rows from the previous window outlive a failed refetch.
 				status={ { isLoading, isFetching, isError: isError && ! rows.length, refetch } }
+				error={ describeError( error, {
+					retryDescription: __(
+						"We couldn't load the AI companies. Please try again in a moment.",
+						'jetpack-premium-analytics-pkg'
+					),
+					onRetry: refetch,
+				} ) }
 				empty={
 					isRangeTooLong
 						? {

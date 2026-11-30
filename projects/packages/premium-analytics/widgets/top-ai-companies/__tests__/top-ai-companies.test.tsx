@@ -100,13 +100,24 @@ describe( 'TopAiCompanies', () => {
 		expect( mockApiFetch ).not.toHaveBeenCalled();
 	} );
 
-	it( 'offers a retry when the companies cannot be loaded', async () => {
+	it( 'says the data is off limits on a 403, with nothing to retry', async () => {
 		mockApiFetch.mockRejectedValue( { status: 403 } );
+
+		renderWidget();
+
+		await expect(
+			screen.findByText( "You don't have access to this data." )
+		).resolves.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'offers a retry for a failure that can heal, and loads the companies on it', async () => {
+		mockApiFetch.mockRejectedValueOnce( { status: 403, code: 'no_connection' } );
 
 		renderWidget();
 
 		await userEvent.click( await screen.findByRole( 'button', { name: 'Retry' } ) );
 
-		expect( mockApiFetch ).toHaveBeenCalledTimes( 2 );
+		await expect( screen.findByText( 'OpenAI' ) ).resolves.toBeInTheDocument();
 	} );
 } );
