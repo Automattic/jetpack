@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [1.3.3] - 2026-11-30
 ### Fixed
-- Format numbers in the full WordPress locale rather than its language alone, so a Traditional Chinese site reads 萬 instead of 万 and regional conventions such as en_GB or pt_PT apply. [#55479]
+- Format numbers in the full WordPress locale rather than its language alone, so a Traditional Chinese site reads 萬 instead of 万 and regional conventions such as `en_GB` or `pt_PT` apply. [#55479]
 
 ## [1.3.2] - 2026-11-17
 ### Fixed

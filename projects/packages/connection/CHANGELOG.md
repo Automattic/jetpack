@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [9.19.0] - 2026-11-30
 ### Added
 - Safe Mode: Allow consumers to select the authorization source for a separate connection. [#55539]
-- Safe Mode: Show the new Safe Mode screen in the admin notice when the connection-idc-screen feature flag is on. [#55181]
+- Safe Mode: Show the new Safe Mode screen in the admin notice when the `connection-idc-screen` feature flag is on. [#55181]
 
 ### Changed
 - Safe Mode: Attribute the new Safe Mode screen's Tracks events in the admin notice to the viewer, and record a disconnect from it on the Connectors card. [#55183]

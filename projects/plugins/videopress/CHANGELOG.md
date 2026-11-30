@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - Add a Playlists tab to the dashboard to create, edit, publish and delete your video playlists. [#54504]
 - Add camera recording with selectable filters, animated controls, mirrored preview, and trim-and-cut editing before uploading from the dashboard and VideoPress block. [#54233]
-- Channels: Search finds words spoken in videos and opens them at the matching moment. [#54642]
+- Channels: Add search for words spoken in videos, opening each result at the matching moment. [#54642]
 - Connection: Note that moving a Jetpack plan is an additional step when transferring connection ownership, and link to the support doc on transferring a plan. [#54527]
 - Connection: Show connection errors on the Connectors card, and keep showing the connection owner when their account connection breaks. [#53596]
 - Dashboard: Show a notice on every tab while only logged-in users can play your videos. [#55392]
@@ -18,9 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 - Connection: Ask for confirmation before disconnecting your user account, and offer to transfer ownership first when you own the connection. [#53865]
 - Connection: Show a clear message when connecting the site to WordPress.com from the Connectors card fails, instead of WordPress.com's raw error text. [#54035]
+- Connection: Show the terms of service line under the pricing table at the WordPress design system's text size. [#53892]
 - Connection: Use one wording across My Jetpack and the Connectors screen for the consent notice shown before connecting, for Offline Mode, and for the ownership lock. [#54034]
 - Connection: When disconnecting the site from the Connectors card, list the plugins that will stop working and link to help. [#53861]
-- Connection screen: Show the terms of service line under the pricing table at the WordPress design system's text size. [#53892]
 - Dashboard: Load the Library page with fewer requests. [#55210]
 - Dashboard: Load the media library only when uploading a thumbnail, so the dashboard loads less on each visit. [#55121]
 - Dashboard: Show portrait videos in a tall player on the video details page instead of a small letterboxed one. [#55298]

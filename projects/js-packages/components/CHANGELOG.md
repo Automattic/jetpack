@@ -4,8 +4,8 @@
 
 ## [8.0.0] - 2026-11-30
 ### Added
-- Add an optional closeOnClickOutsideExceptRef prop to IconTooltip, for a caller's own field whose clicks shouldn't close the tooltip. Escape still closes the tooltip while focus is in that field. [#54943]
-- Footer: Add a showFeaturesLink prop so a page that already links to Features can leave it out of the footer. [#55266]
+- Add an optional `closeOnClickOutsideExceptRef` prop to `IconTooltip`, for a caller's own field whose clicks shouldn't close the tooltip. Escape still closes the tooltip while focus is in that field. [#54943]
+- Footer: Add a `showFeaturesLink` prop so a page that already links to Features can leave it out of the footer. [#55266]
 
 ### Removed
 - Remove the unused `H2` heading component; use `Text` with `variant="headline-medium"` instead. [#55439]

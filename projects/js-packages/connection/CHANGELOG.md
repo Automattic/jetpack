@@ -8,7 +8,7 @@
 - Safe Mode: Add the "Another address for this same site" answer and its result to the new Safe Mode screen. [#55182]
 - Safe Mode: Record Tracks events when the new Safe Mode screen is seen, when its questions and step-by-step guide are used, and when its actions start, succeed, or fail. [#55183]
 - Safe Mode: Tell the admin when a failed fresh connection has left the site disconnected. [#55384]
-- Safe Mode screen: Leave or reload the page after an action by default, and export onIdentityCrisisActionSuccess for hosts that change one action. [#55181]
+- Safe Mode screen: Leave or reload the page after an action by default, and export `onIdentityCrisisActionSuccess` for hosts that change one action. [#55181]
 
 ### Changed
 - Safe Mode: Improve the design of the new screen, behind a feature flag, and disable a host's own actions while an action runs. [#55460]
