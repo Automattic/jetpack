@@ -356,7 +356,7 @@ class Social_Abilities_Test extends BaseTestCase {
 
 		Social_Abilities::share_post( $input );
 
-		$body = json_decode( $this->requests[1]->get_body(), true );
+		$body = (array) json_decode( $this->requests[1]->get_body(), true );
 		$this->assertArrayHasKey( 'skipped_connections', $body, 'WordPress.com drops the queued share when the list is missing.' );
 		$this->assertSame( $expected, $body['skipped_connections'] );
 	}
