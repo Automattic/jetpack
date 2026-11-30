@@ -320,6 +320,64 @@ class Social_Abilities_Test extends BaseTestCase {
 		}
 	}
 
+	/**
+	 * Inputs the schema accepts, and the skip list each one must send.
+	 *
+	 * @return array<string, array{0: array, 1: int[]}>
+	 */
+	public static function provide_skip_lists(): array {
+		return array(
+			'omitted'         => array( array(), array() ),
+			'empty list'      => array( array( 'skipped_connections' => array() ), array() ),
+			'empty string'    => array( array( 'skipped_connections' => '' ), array() ),
+			'list'            => array( array( 'skipped_connections' => array( 12, 13 ) ), array( 12, 13 ) ),
+			'list of strings' => array( array( 'skipped_connections' => array( '12' ) ), array( 12 ) ),
+			'repeated id'     => array( array( 'skipped_connections' => array( 12, 12, 13 ) ), array( 12, 13 ) ),
+			'list with gaps'  => array( array( 'skipped_connections' => array( 1 => 12 ) ), array( 12 ) ),
+			'integer'         => array( array( 'skipped_connections' => 12 ), array( 12 ) ),
+			'string'          => array( array( 'skipped_connections' => '12' ), array( 12 ) ),
+			'comma list'      => array( array( 'skipped_connections' => '12,13' ), array( 12, 13 ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_skip_lists
+	 *
+	 * @param array $extra    Extra ability input.
+	 * @param int[] $expected Skip list the route must receive.
+	 */
+	#[DataProvider( 'provide_skip_lists' )]
+	public function test_share_post_always_sends_the_skip_list( array $extra, array $expected ): void {
+		$this->login( 'administrator' );
+		$input  = array( 'post_id' => $this->make_post() ) + $extra;
+		$schema = Social_Abilities::get_abilities()['jetpack-social/share-post']['input_schema'];
+		$this->assertTrue( rest_validate_value_from_schema( $input, $schema ) );
+		$this->fake_share_rest( array() );
+
+		Social_Abilities::share_post( $input );
+
+		$body = json_decode( $this->requests[1]->get_body(), true );
+		$this->assertArrayHasKey( 'skipped_connections', $body, 'WordPress.com drops the queued share when the list is missing.' );
+		$this->assertSame( $expected, $body['skipped_connections'] );
+	}
+
+	public function test_share_post_does_not_share_to_the_only_account_when_a_string_skips_it(): void {
+		$this->login( 'administrator' );
+		$post_id = $this->make_post();
+		$this->fake_share_rest( array() );
+
+		$result = Social_Abilities::share_post(
+			array(
+				'post_id'             => $post_id,
+				'skipped_connections' => '11',
+			)
+		);
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'jetpack_social_no_connections', $result->get_error_code() );
+		$this->assertCount( 1, $this->requests, 'Only the connection list is requested.' );
+	}
+
 	public function test_share_post_input_schema_only_requires_the_post(): void {
 		$schema = Social_Abilities::get_abilities()['jetpack-social/share-post']['input_schema'];
 

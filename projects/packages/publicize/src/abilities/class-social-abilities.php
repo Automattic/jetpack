@@ -356,17 +356,18 @@ class Social_Abilities extends Registrar {
 			return new WP_Error( 'jetpack_social_post_type_not_shareable', __( 'Jetpack Social does not share this post type.', 'jetpack-publicize-pkg' ), array( 'status' => 400 ) );
 		}
 
+		// The schema also accepts a single ID or a comma-separated string.
+		$skipped = array_values( wp_parse_id_list( $input['skipped_connections'] ?? array() ) );
+
 		$body = array(
-			'message' => $message,
-			'async'   => true,
+			'message'             => $message,
+			'async'               => true,
+			// Send the list even when it is empty: WordPress.com drops the queued share without it.
+			'skipped_connections' => $skipped,
 		);
-		if ( ! empty( $input['skipped_connections'] ) && is_array( $input['skipped_connections'] ) ) {
-			$body['skipped_connections'] = array_map( 'absint', $input['skipped_connections'] );
-		}
 
 		// Without test_connections the route reports every status as null, so broken accounts would count as working.
-		$skipped = $body['skipped_connections'] ?? array();
-		$list    = new WP_REST_Request( 'GET', self::CONNECTIONS_ROUTE );
+		$list = new WP_REST_Request( 'GET', self::CONNECTIONS_ROUTE );
 		$list->set_param( 'test_connections', true );
 		$items = self::dispatch( $list );
 		if ( is_wp_error( $items ) ) {
