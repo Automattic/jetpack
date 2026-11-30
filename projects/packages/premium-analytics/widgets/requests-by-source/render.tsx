@@ -4,6 +4,7 @@
 import { formatMetricValue } from '@jetpack-premium-analytics/formatters';
 import {
 	ComparativeBarChart,
+	DIMMED_SERIES_OPACITY,
 	HEADLINE_COUNT_FORMAT,
 	MetricWithComparison,
 	SeriesIndicator,
@@ -25,9 +26,11 @@ import styles from './style.module.css';
 import useRequestsBySource from './use-requests-by-source';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { RequestSource } from './use-requests-by-source';
-import type { ComponentProps } from 'react';
+import type { CSSProperties, ComponentProps } from 'react';
 
 export type RequestsBySourceChartType = 'area' | 'bar';
+
+const totalsStyle = { '--dimmed-series-opacity': DIMMED_SERIES_OPACITY } as CSSProperties;
 
 export type RequestsBySourceAttributes = {
 	/** How the sources are drawn over time: stacked areas or stacked bars. */
@@ -155,7 +158,8 @@ function RequestsBySourceInner( { chartType }: { chartType: RequestsBySourceChar
 				}
 			>
 				<div className={ styles.body }>
-					<ul className={ styles.totals }>
+					{ /* The markers fade as far as the chart's series do. */ }
+					<ul className={ styles.totals } style={ totalsStyle }>
 						{ sources.map( ( source, index ) => (
 							<SourceTotal
 								key={ source.key }

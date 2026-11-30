@@ -61,7 +61,7 @@
 }
 
 .marker.isDimmed {
-	opacity: 0.2;
+	opacity: var(--dimmed-series-opacity);
 }
 
 @media not (prefers-reduced-motion) {
