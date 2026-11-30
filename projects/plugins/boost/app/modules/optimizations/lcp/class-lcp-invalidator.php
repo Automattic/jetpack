@@ -102,6 +102,7 @@ class LCP_Invalidator {
 		}
 
 		// Core inserts an empty Global Styles post the first time an editor loads, which changes nothing.
+		// This also skips a rare insert with real styles, e.g. from WP-CLI or an importer.
 		if ( 'wp_global_styles' === $post->post_type && ! $update ) {
 			return;
 		}

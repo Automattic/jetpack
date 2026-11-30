@@ -153,13 +153,13 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	 * @dataProvider saves
 	 */
 	#[DataProvider( 'saves' )]
-	public function test_a_save_schedules_a_reanalysis_only_when_it_can_restyle_every_page( $post_type, $post_status, $is_update, $schedules ) {
+	public function test_a_save_schedules_a_reanalysis_only_when_it_can_restyle_every_page( $post_type, $post_status, $is_update, $schedules, $content = 'img { object-fit: contain; }' ) {
 		$post_id = wp_insert_post(
 			array(
 				'post_type'    => $post_type,
 				'post_status'  => $post_status,
 				'post_title'   => 'Saved',
-				'post_content' => 'img { object-fit: contain; }',
+				'post_content' => $content,
 			)
 		);
 
@@ -177,7 +177,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Post type, status, whether the post is updated after its insert, and whether a re-analysis is scheduled.
+	 * Post type, status, whether the post is updated after its insert, whether a re-analysis is scheduled, and optional content.
 	 *
 	 * @return array[]
 	 */
@@ -186,7 +186,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 			'a template'                     => array( 'wp_template', 'publish', false, true ),
 			'a template part'                => array( 'wp_template_part', 'publish', false, true ),
 			'Global Styles updated'          => array( 'wp_global_styles', 'publish', true, true ),
-			'Global Styles inserted by core' => array( 'wp_global_styles', 'publish', false, false ),
+			'Global Styles inserted by core' => array( 'wp_global_styles', 'publish', false, false, '{"version": 3, "isGlobalStylesUserThemeJSON": true }' ),
 			'Additional CSS: first publish'  => array( 'custom_css', 'publish', false, true ),
 			'a draft template'               => array( 'wp_template', 'draft', false, false ),
 			'a post: its own update'         => array( 'post', 'publish', false, false ),
