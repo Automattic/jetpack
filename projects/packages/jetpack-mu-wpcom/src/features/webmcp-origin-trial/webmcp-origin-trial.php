@@ -16,7 +16,7 @@ add_action(
 		}
 
 		// Chrome validates the third-party token against the origin of this script.
-		wp_print_script_tag( array( 'src' => 'https://s0.wp.com/wp-content/js/webmcp-origin-trial.js' ) );
+		wp_print_script_tag( array( 'src' => 'https://s0.wp.com/wp-content/js/webmcp-origin-trial-2027-03-30.js' ) );
 	},
 	0
 );
