@@ -16,7 +16,7 @@ const promo: Promo = {
 	order: 10,
 	title: 'Parse.ly',
 	description:
-		'Grow with Parse.ly, the favorite analytics provider for professional brands and media companies.',
+		'Grow with Parse.ly, the favorite analytics provider for professional brands and media companies. See which stories hold attention, not just which ones get clicks.',
 	cta_label: 'Upgrade to Parse.ly',
 	cta_url: 'https://dash.parsely.com/self-serve?utm_source=jetpack',
 	cta_variant: 'primary',

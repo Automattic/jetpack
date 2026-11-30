@@ -119,17 +119,6 @@ class Parsely_Promo_Test extends BaseTestCase {
 		$this->assertSame( 90, $promo->snooze_days );
 	}
 
-	public function test_traffic_promo_is_gated_on_offers_parsely_prompts() {
-		$promo = $this->register( 'parsely/traffic-upgrade' );
-
-		add_filter( OFFERS_PARSELY_PROMPTS_FILTER, '__return_false' );
-		$this->assertFalse( $promo->is_available() );
-
-		remove_filter( OFFERS_PARSELY_PROMPTS_FILTER, '__return_false' );
-		add_filter( OFFERS_PARSELY_PROMPTS_FILTER, '__return_true' );
-		$this->assertTrue( $promo->is_available() );
-	}
-
 	public function test_traffic_promo_links_to_the_signup_url() {
 		$promo = $this->register( 'parsely/traffic-upgrade' );
 
@@ -159,6 +148,7 @@ class Parsely_Promo_Test extends BaseTestCase {
 		return array(
 			'settings card' => array( 'parsely/settings-upgrade' ),
 			'menu item'     => array( 'parsely/menu-upgrade' ),
+			'traffic card'  => array( 'parsely/traffic-upgrade' ),
 		);
 	}
 }

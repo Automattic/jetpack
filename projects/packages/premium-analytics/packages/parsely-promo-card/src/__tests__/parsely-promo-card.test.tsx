@@ -30,7 +30,8 @@ const promo: Promo = {
 	target: 'traffic',
 	order: 10,
 	title: 'Parse.ly',
-	description: 'Grow with Parse.ly.',
+	description:
+		'Grow with Parse.ly, the favorite analytics provider for professional brands and media companies. See which stories hold attention, not just which ones get clicks.',
 	cta_label: 'Upgrade to Parse.ly',
 	cta_url: 'https://dash.parsely.com/self-serve?utm_source=jetpack',
 	cta_variant: 'primary',
@@ -47,11 +48,7 @@ describe( 'ParselyPromoCard', () => {
 		expect(
 			screen.getByRole( 'heading', { name: 'You’ve outgrown counting.' } )
 		).toBeInTheDocument();
-		expect(
-			screen.getByText(
-				'Grow with Parse.ly, the favorite analytics provider for professional brands and media companies. See which stories hold attention, not just which ones get clicks.'
-			)
-		).toBeInTheDocument();
+		expect( screen.getByText( promo.description ) ).toBeInTheDocument();
 		expect( screen.getByText( '30+ audience metrics' ) ).toBeInTheDocument();
 		expect(
 			screen.getByText( /to understand your audience and optimize for them/ )
@@ -85,6 +82,18 @@ describe( 'ParselyPromoCard', () => {
 
 		expect( link ).toHaveAttribute( 'href', promo.cta_url );
 		expect( link ).toHaveAttribute( 'data-variant', 'outline' );
+	} );
+
+	it( 'takes the body paragraph from the promo', () => {
+		render(
+			<ParselyPromoCard
+				promo={ { ...promo, description: 'A different pitch.' } }
+				trackClick={ jest.fn() }
+			/>
+		);
+
+		expect( screen.getByText( 'A different pitch.' ) ).toBeInTheDocument();
+		expect( screen.queryByText( promo.description ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'calls trackClick with the cta label when the button is clicked', async () => {

@@ -46,12 +46,7 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 			<Text variant="heading-lg" render={ <h4 /> }>
 				{ __( 'You’ve outgrown counting.', 'jetpack-premium-analytics-pkg' ) }
 			</Text>
-			<Text variant="body-md">
-				{ __(
-					'Grow with Parse.ly, the favorite analytics provider for professional brands and media companies. See which stories hold attention, not just which ones get clicks.',
-					'jetpack-premium-analytics-pkg'
-				) }
-			</Text>
+			<Text variant="body-md">{ promo.description }</Text>
 			<Text variant="body-md">
 				{ createInterpolateElement(
 					__(
