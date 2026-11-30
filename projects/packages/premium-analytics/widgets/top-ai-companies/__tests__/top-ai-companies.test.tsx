@@ -68,7 +68,7 @@ describe( 'TopAiCompanies', () => {
 		);
 	} );
 
-	it( 'opens a company onto its bots and comes back to the companies', async () => {
+	it( 'opens a company onto its bots, headed as bots, and comes back to the companies', async () => {
 		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		renderWidget();
 
@@ -78,12 +78,15 @@ describe( 'TopAiCompanies', () => {
 		expect( within( bots ).getByText( 'GPTBot' ) ).toBeInTheDocument();
 		expect( within( bots ).getByText( 'ChatGPT-User' ) ).toBeInTheDocument();
 		expect( within( bots ).queryByText( 'ClaudeBot' ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Bots' ) ).toBeVisible();
+		expect( screen.queryByText( 'Companies' ) ).not.toBeInTheDocument();
 
 		await user.click( screen.getByRole( 'button', { name: 'All companies' } ) );
 
 		await expect(
 			screen.findByRole( 'button', { name: 'View the bots of Anthropic' } )
 		).resolves.toBeInTheDocument();
+		expect( screen.getByText( 'Companies' ) ).toBeVisible();
 	} );
 
 	it( 'shows the shared empty state rather than an empty list', async () => {

@@ -56,6 +56,10 @@ export type LeaderboardDrillDown = {
 	 * Accessible name of a row that drills down, e.g. "View clicked links for %s".
 	 */
 	rowAriaLabel: ( row: LeaderboardRowInput ) => string;
+	/**
+	 * Column headings once a row is opened, e.g. "Bots" under "Companies". Defaults to `columns`.
+	 */
+	childColumns?: LeaderboardColumns;
 };
 
 export type LeaderboardProps = {
@@ -244,7 +248,7 @@ export function Leaderboard( {
 						showLegend={ !! legendLabels }
 						legendLabels={ legendLabels }
 						dataFormat={ format }
-						columns={ columns }
+						columns={ parent ? ( drillDown?.childColumns ?? columns ) : columns }
 						chartTitle={ chartTitle }
 					/>
 				</WidgetState>
