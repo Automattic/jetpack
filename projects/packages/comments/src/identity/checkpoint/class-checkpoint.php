@@ -273,6 +273,7 @@ class Checkpoint {
 				self::refuse( $identity );
 			}
 
+			// Ahead of core's checks. The code is spent, so a rejected comment must not cost the sign-in.
 			Passport::issue( $identity );
 		} else {
 			$identity = Passport::read();
@@ -282,6 +283,16 @@ class Checkpoint {
 			if ( null === $identity ) {
 				self::refuse( new WP_Error( 'code_expired', '', array( 'status' => 403 ) ) );
 			}
+
+			// Core fires this only once the submitted comment saves, so the passport lapses after LIFETIME without one.
+			add_action(
+				'set_comment_cookies',
+				static function ( $comment ) use ( $identity ) {
+					if ( $comment instanceof \WP_Comment && ! in_array( $comment->comment_approved, array( 'spam', 'trash' ), true ) ) {
+						Passport::issue( $identity );
+					}
+				}
+			);
 		}
 
 		$this->identity = $identity;
@@ -348,7 +359,7 @@ class Checkpoint {
 	 * Turn the comment away. Does not return.
 	 *
 	 * @param WP_Error $error From exchange().
-	 * @return void
+	 * @return never
 	 */
 	private static function refuse( WP_Error $error ) {
 		$data   = (array) $error->get_error_data();

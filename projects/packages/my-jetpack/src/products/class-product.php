@@ -12,6 +12,7 @@ use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Plugins_Installer;
 use Automattic\Jetpack\Status;
+use Automattic\Jetpack\Status\Host;
 use Jetpack_Options;
 use WP_Error;
 
@@ -443,6 +444,11 @@ abstract class Product {
 			return false;
 		}
 
+		// Simple runs the API call in-process, which 404s for the v1.1 features route, so ask WordPress.com's own check.
+		if ( ( new Host() )->is_wpcom_simple() && function_exists( 'wpcom_site_has_feature' ) ) {
+			return \wpcom_site_has_feature( $feature );
+		}
+
 		$features = self::get_site_features_from_wpcom();
 		if ( is_wp_error( $features ) ) {
 			return false;
@@ -560,7 +566,7 @@ abstract class Product {
 	 *
 	 * @since 6.19.0
 	 *
-	 * @return ?string Null when no host sells it or the site already has it.
+	 * @return ?string Null when no host sells it or the site already has it; '' when the host sells nothing here.
 	 */
 	public static function get_host_purchase_url() {
 		if ( isset( self::$host_purchase_urls[ static::$slug ] ) ) {

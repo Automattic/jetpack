@@ -57,6 +57,7 @@ src/default-dashboard-sections.php      # the package's own sections, registered
 docs/dashboard-sections.md              # how a section is registered, served and rendered (diagrams)
 src/widget-types.php                    # widget type API: registry helpers, metadata, availability filters
 docs/dashboard-widgets.md               # how a widget type is registered, served and imported (diagram)
+src/promos.php                          # promos: internal registry, availability gates, promo script data
 docs/whats-new-channels.md              # which page shows a What's new announcement: channels by route
 src/REST/class-api-proxy-controller.php # the WPCOM data proxy (PREFIX_CONFIG)
 src/REST/class-notices-controller.php   # /notices route
@@ -102,6 +103,10 @@ compare `WIDGET_API_VERSION`, and call `register_widget_types_from_manifest()` t
 manifest that plugin's wp-build generates. A renamed type declares `former_names`, and one that
 shows a paid Stats feature declares `plan_feature`; `docs/dashboard-widgets.md` covers both.
 
+Promos are internal to this package for now: `register_promo()` takes a placement, the copy, a CTA
+and an `is_available` rule, and `src/promos.php` gates and publishes them. It is not an extension
+point other plugins register through, so it carries no version to compare.
+
 ### Timing-dependent JS tests use fake timers
 
 Any Jest test that waits on time — `waitFor`, React Query updates, debounces, `setTimeout` — must
@@ -144,7 +149,8 @@ under `wpcom/v2` (see "Choosing a REST namespace" below).
 | `analytics` (Woo store reports)                          | `view_woocommerce_reports`                  | —                               |
 | `stats`                                                  | `view_stats`                                | `stats/referrers/spam/`         |
 | `wordads`                                                | `activate_wordads` (no role has it: admins) | —                               |
-| `subscribers` / `site-has-never-published-post`          | `view_stats`                                | —                               |
+| `subscribers` (only `counts`)                            | `view_stats`                                | —                               |
+| `site-has-never-published-post`                          | `view_stats`                                | —                               |
 | `jetpack-stats`                                          | `view_stats`                                | `jetpack-stats/user-feedback`   |
 | `jetpack-stats-dashboard`                                | `view_stats`                                | whole prefix (busts read cache) |
 | `commercial-classification`                              | `view_stats`                                | exact path                      |
@@ -180,9 +186,9 @@ under `packages/data/src/api/`.
 Simple has no local proxy, notices, sync, or dashboard support routes — WPCOM serves the dashboard
 and reaches `public-api.wordpress.com` directly. The `wpcom` repo's
 `wp-content/mu-plugins/jetpack/wpcom-premium-analytics.php` boots the package via
-`Analytics::init_wpcom_simple()`, behind the site's own `jetpack_premium_analytics_enabled`
-opt-in or the `jetpack-premium-analytics` blog sticker, whichever says yes. Both answer the
-shared `jetpack_premium_analytics_enabled` filter, as they do on the other platforms.
+`Analytics::init_wpcom_simple()` when the shared `jetpack_premium_analytics_enabled` filter says
+yes, over the same default as the other platforms: the site's own opt-in, or classic Stats
+being retired.
 
 ### Route guards must use the shared site-readiness helpers
 

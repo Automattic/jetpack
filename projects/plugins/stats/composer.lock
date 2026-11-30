@@ -127,7 +127,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/admin-ui",
-                "reference": "bf4b9fcc4888a4b3a8bcc72d0e878fb970869cd4"
+                "reference": "c9c605ce09a930627d5cf4547a62eb39db5d933e"
             },
             "require": {
                 "automattic/jetpack-feature-flags": "@dev",
@@ -153,7 +153,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-admin-ui/compare/${old}...${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.15.x-dev"
+                    "dev-trunk": "0.16.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -671,7 +671,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "3c1ee1080cbc5f1035282f735539cdb0bedaeb27"
+                "reference": "57f3b192182df773bba1134f7a349c9357bb0a8f"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -708,7 +708,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.18.x-dev"
+                    "dev-trunk": "9.19.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -1296,7 +1296,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/my-jetpack",
-                "reference": "4588a2331708215831069c0c3fe336f5913de333"
+                "reference": "0537c069a3991465a49eea3868a685751a98161d"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1338,7 +1338,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-my-jetpack/compare/${old}...${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "6.19.x-dev"
+                    "dev-trunk": "6.20.x-dev"
                 },
                 "version-constants": {
                     "::PACKAGE_VERSION": "src/class-initializer.php"
@@ -1578,7 +1578,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/premium-analytics",
-                "reference": "9f0f71573c0753451bdc3db35fe7d8f58dc8715e"
+                "reference": "40866c411b346ca33493dba8a2e0ba5898b59f9a"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1592,7 +1592,6 @@
                 "automattic/jetpack-status": "@dev",
                 "automattic/jetpack-sync": "@dev",
                 "automattic/jetpack-wp-build-polyfills": "@dev",
-                "automattic/woocommerce-analytics": "^0.18",
                 "php": ">=7.4"
             },
             "require-dev": {
@@ -2105,7 +2104,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/sync",
-                "reference": "8445087228e624d0dd71975fb11249796d3f8e60"
+                "reference": "f758b1bc192b195451d9bdd02c6662fb22ba308f"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -2137,7 +2136,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-sync/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "5.6.x-dev"
+                    "dev-trunk": "5.7.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -2176,13 +2175,14 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/woocommerce-stats",
-                "reference": "79af2a3f0f04ba82dc7d9aea7eff3f66a3443e13"
+                "reference": "1f24cb4b2f80fa934cdb3341ab00174d9fc6b5a4"
             },
             "require": {
                 "automattic/jetpack-config": "@dev",
                 "automattic/jetpack-connection": "@dev",
                 "automattic/jetpack-premium-analytics": "@dev",
                 "automattic/jetpack-sync": "@dev",
+                "automattic/woocommerce-analytics": "^0.19",
                 "php": ">=7.4"
             },
             "require-dev": {
@@ -2311,7 +2311,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/wp-build-polyfills",
-                "reference": "3792c3ad0773b3ff71ddba14ad508da01d600857"
+                "reference": "90cd431b2ec1d4af79e9ab54db33640b46ae88e0"
             },
             "require": {
                 "php": ">=7.4"
@@ -2329,7 +2329,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-wp-build-polyfills/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.7.x-dev"
+                    "dev-trunk": "0.8.x-dev"
                 }
             },
             "autoload": {
@@ -2416,16 +2416,16 @@
         },
         {
             "name": "automattic/woocommerce-analytics",
-            "version": "0.18.1",
+            "version": "0.19.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/woocommerce-analytics.git",
-                "reference": "a44c05a613964d8a43190147be94a11938815e6e"
+                "reference": "cc7c6418d3faa889909ee13b0ecdd467b995c7af"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/woocommerce-analytics/zipball/a44c05a613964d8a43190147be94a11938815e6e",
-                "reference": "a44c05a613964d8a43190147be94a11938815e6e",
+                "url": "https://api.github.com/repos/Automattic/woocommerce-analytics/zipball/cc7c6418d3faa889909ee13b0ecdd467b995c7af",
+                "reference": "cc7c6418d3faa889909ee13b0ecdd467b995c7af",
                 "shasum": ""
             },
             "require": {
@@ -2463,9 +2463,10 @@
             ],
             "description": "Enhanced analytics for WooCommerce users.",
             "support": {
-                "source": "https://github.com/Automattic/woocommerce-analytics/tree/v0.18.1"
+                "source": "https://github.com/Automattic/woocommerce-analytics/tree/v0.19.1"
             },
-            "time": "2026-10-21T06:12:56+00:00"
+            "time": "2026-11-27T06:41:49+00:00",
+            "published-time": "2026-11-27T06:42:04+00:00"
         }
     ],
     "packages-dev": [
