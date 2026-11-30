@@ -3,7 +3,7 @@ import { docUrl, getKey, getSourceKey } from '../utils.js';
 
 // @see https://github.com/composer/composer/blob/c4899ab08f9e05c3a2d99843221704fcc71739b2/src/Composer/Repository/PlatformRepository.php#L39
 const platformPackageRegex =
-	/^(?:php(?:-64bit|-ipv6|-zts|-debug)?|hhvm|(?:ext|lib)-[a-z0-9](?:[_.-]?[a-z0-9]+)*|composer(?:-(?:plugin|runtime)-api)?)$/i;
+	/^(?:php(?:-64bit|-ipv6|-zts|-debug)?|hhvm|(?:ext|lib)-[a-z0-9]+(?:[_.-][a-z0-9]+)*|composer(?:-(?:plugin|runtime)-api)?)$/i;
 
 /**
  * Composer's `sort-packages` option treats certain things specially.
