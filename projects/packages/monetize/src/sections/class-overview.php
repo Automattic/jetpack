@@ -74,9 +74,11 @@ class Overview implements Dashboard_Section {
 	private static function get_referral_state() {
 		$plan = class_exists( '\WPCOM_Store_API' ) ? \WPCOM_Store_API::get_current_plan( get_current_blog_id() ) : Current_Plan::get();
 		$slug = is_array( $plan ) ? (string) ( $plan['product_slug'] ?? '' ) : '';
+		// `jetpack_free` is Current_Plan's default when no plan is stored, and Jetpack plans aren't WordPress.com ones.
+		$is_paid_wpcom_plan = '' !== $slug && ! in_array( $slug, array( 'free_plan', 'vip' ), true ) && ! str_starts_with( $slug, 'jetpack_' );
 
 		return array(
-			'eligible'   => '' !== $slug && 'free_plan' !== $slug && ! str_contains( $slug, 'monthly' ),
+			'eligible'   => $is_paid_wpcom_plan && ! str_contains( $slug, 'monthly' ),
 			'upgradeUrl' => 'https://wordpress.com/plans/yearly/' . ( new Status() )->get_site_suffix(),
 		);
 	}

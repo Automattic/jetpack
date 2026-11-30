@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Monetize;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Traits\WPCOM_REST_API_Proxy_Request;
+use Automattic\Jetpack\Status\Visitor;
 use WP_Error;
 use WP_REST_Request;
 
@@ -132,7 +133,10 @@ class WPCOM_Proxy {
 			$version,
 			array(
 				'method'  => $forwarded->get_method(),
-				'headers' => array( 'Content-Type' => 'application/json' ),
+				'headers' => array(
+					'Content-Type'    => 'application/json',
+					'X-Forwarded-For' => ( new Visitor() )->get_ip( true ),
+				),
 			),
 			$forwarded->get_body() ? $forwarded->get_body() : null,
 			$base_api_path

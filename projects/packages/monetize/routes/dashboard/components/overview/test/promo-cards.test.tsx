@@ -9,7 +9,6 @@ import type { OverviewState } from '../state';
 
 const mockState = jest.fn< OverviewState, [] >();
 let mockSimple = false;
-let referralLink = '';
 const ENABLED_LINK = 'https://wordpress.com/refer/abc';
 
 jest.mock( '@wordpress/api-fetch', () => ( { __esModule: true, default: jest.fn() } ) );
@@ -41,13 +40,15 @@ const base: OverviewState = {
  * @param features - The active features.
  * @param account  - WordPress.com's Ads account, which makes the site a Simple one.
  * @param stored   - Whether ads are on in the Settings tab's cache, once it has loaded.
+ * @param link     - The user's referral link, or '' before they turn referrals on.
  * @return The openTab mock.
  */
 function setup(
 	state: Partial< OverviewState > = {},
 	features: string[] = [],
 	account?: Account | Promise< Account >,
-	stored?: boolean
+	stored?: boolean,
+	link = ''
 ) {
 	mockSimple = Boolean( account );
 	mockState.mockReturnValue( { ...base, ...state } );
@@ -56,7 +57,7 @@ function setup(
 			return Promise.resolve( ENABLED_LINK );
 		}
 		if ( path.includes( 'peer-referral-link' ) ) {
-			return Promise.resolve( referralLink );
+			return Promise.resolve( link );
 		}
 		return Promise.resolve(
 			path.includes( 'wordads/account' )
@@ -205,13 +206,17 @@ describe( 'PromoCards', () => {
 	} );
 
 	it( 'with an annual plan and a link already, Refer a friend shows it straight away', async () => {
-		referralLink = ENABLED_LINK;
-		setup( { referral: { eligible: true, upgradeUrl: '' } } );
+		setup(
+			{ referral: { eligible: true, upgradeUrl: '' } },
+			[],
+			undefined,
+			undefined,
+			ENABLED_LINK
+		);
 
 		await expect(
 			screen.findByRole( 'textbox', { name: 'Your referral link' } )
 		).resolves.toHaveValue( ENABLED_LINK );
 		expect( screen.queryByRole( 'button', { name: 'Earn free credits' } ) ).not.toBeInTheDocument();
-		referralLink = '';
 	} );
 } );
