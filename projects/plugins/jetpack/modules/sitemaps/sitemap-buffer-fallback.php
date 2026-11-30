@@ -128,7 +128,7 @@ abstract class Jetpack_Sitemap_Buffer_Fallback extends Jetpack_Sitemap_Buffer {
 			} elseif ( $value === null ) {
 				$string .= "<$tag />";
 			} else {
-				$string .= "<$tag>" . htmlspecialchars( $value, ENT_COMPAT ) . "</$tag>";
+				$string .= "<$tag>" . htmlspecialchars( jetpack_sitemap_strip_invalid_xml_chars( $value ), ENT_COMPAT ) . "</$tag>";
 			}
 		}
 

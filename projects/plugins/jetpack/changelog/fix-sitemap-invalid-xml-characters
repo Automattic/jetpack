@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Sitemaps: Remove characters that aren't allowed in XML, so one bad filename or title no longer makes a whole sitemap file unreadable to search engines.

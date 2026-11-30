@@ -234,3 +234,24 @@ function jp_sitemap_datetime( $datetime ) {
 		return $datetime;
 	}
 }
+
+/**
+ * Make a value safe to write as text in a UTF-8 XML 1.0 document.
+ *
+ * Escaping can't make invalid characters valid, and a single one invalidates the whole sitemap file.
+ *
+ * @link https://www.w3.org/TR/xml/#charsets
+ * @since $$next-version$$
+ *
+ * @param string|int|float|null $value The value to write.
+ *
+ * @return string The value without invalid XML characters, and with malformed UTF-8 replaced by U+FFFD.
+ */
+function jetpack_sitemap_strip_invalid_xml_chars( $value ) {
+	// Scrub first: with the `u` modifier, preg_replace() returns null for malformed UTF-8.
+	return preg_replace(
+		'/[^\x09\x0A\x0D\x20-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u',
+		'',
+		wp_scrub_utf8( (string) $value )
+	);
+}

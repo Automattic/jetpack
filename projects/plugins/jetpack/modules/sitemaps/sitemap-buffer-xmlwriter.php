@@ -288,8 +288,8 @@ abstract class Jetpack_Sitemap_Buffer_XMLWriter {
 				$this->array_to_xml( $value );
 				$this->writer->endElement();
 			} else {
-				// Write raw text; XMLWriter will escape XML-reserved chars, matching DOMDocument behavior.
-				$this->writer->writeElement( $tag, (string) $value );
+				// XMLWriter escapes XML-reserved chars, matching DOMDocument behavior.
+				$this->writer->writeElement( $tag, jetpack_sitemap_strip_invalid_xml_chars( $value ) );
 			}
 		}
 	}

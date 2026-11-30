@@ -295,12 +295,12 @@ abstract class Jetpack_Sitemap_Buffer {
 					}
 				} else {
 					$element->appendChild(
-						$root->createTextNode( $value )
+						$root->createTextNode( jetpack_sitemap_strip_invalid_xml_chars( $value ) )
 					);
 				}
 			}
 		} else {
-			$element = $root->createTextNode( $array );
+			$element = $root->createTextNode( jetpack_sitemap_strip_invalid_xml_chars( $array ) );
 			$parent->appendChild( $element );
 		}
 
