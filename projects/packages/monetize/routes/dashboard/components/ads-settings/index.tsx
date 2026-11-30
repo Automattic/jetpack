@@ -17,7 +17,7 @@ import { getDocUrl } from '../overview/docs';
 import { LearnMore, OptionSwitch } from './option-switch';
 import { PayoutCard } from './payout-card';
 import { AdsPrompt, HostOverrideNotice, JoinPrompt } from './prompt';
-import { AdsTerms, useAdsSwitch } from './terms';
+import { AdsTerms, AdsTermsError, useAdsSwitch } from './terms';
 import { TextOption } from './text-option';
 import type { Help } from './option-switch';
 import type { AdsSettingsData } from '../../data/ads-settings-data';
@@ -43,7 +43,7 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 	const requestSync = useWpcomAdsSync( canUseWpcom );
 	const { values, loadError, saveError, saving, setOption, setModuleActive } =
 		useAdsSettings( requestSync );
-	const { setActive: onAdsToggle, isReady, isSigningTerms } = useAdsSwitch( setModuleActive );
+	const { setActive: onAdsToggle, isSigningTerms, termsError } = useAdsSwitch( setModuleActive );
 
 	const openEarnings = useCallback(
 		( event: MouseEvent ) => {
@@ -102,6 +102,7 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 					</Notice.Description>
 				</Notice.Root>
 			) }
+			{ termsError && <AdsTermsError /> }
 
 			<Card.Root>
 				<Card.Header>
@@ -127,10 +128,7 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 							details={ <LearnMore href={ getDocUrl( 'ads' ) } /> }
 							checked={ isActive }
 							disabled={
-								saving.has( 'wordads' ) ||
-								! isReady ||
-								isSigningTerms ||
-								Boolean( data.moduleOverride )
+								saving.has( 'wordads' ) || isSigningTerms || Boolean( data.moduleOverride )
 							}
 							onCheckedChange={ onAdsToggle }
 						/>

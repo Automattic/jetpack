@@ -10,7 +10,7 @@ import { useWpcomAdsSync } from '../../data/use-wpcom-ads-settings';
 import useWpcomConnection from '../../data/use-wpcom-connection';
 import { useAdsAccount } from '../../data/wordads';
 import { HostOverrideNotice, JoinPrompt } from '../ads-settings/prompt';
-import { AdsTerms, useAdsSwitch } from '../ads-settings/terms';
+import { AdsTerms, AdsTermsError, useAdsSwitch } from '../ads-settings/terms';
 import { PromptCard, START_TEXT } from './status';
 
 /**
@@ -22,7 +22,7 @@ function EnableCard() {
 	const { canUseWpcom } = useWpcomConnection();
 	const requestSync = useWpcomAdsSync( canUseWpcom );
 	const { values, loadError, saveError, saving, setModuleActive } = useAdsSettings( requestSync );
-	const { setActive, isReady, isSigningTerms } = useAdsSwitch( setModuleActive );
+	const { setActive, isSigningTerms, termsError } = useAdsSwitch( setModuleActive );
 	const isPending = saving.has( 'wordads' ) || isSigningTerms;
 
 	const onEnable = useCallback( async () => {
@@ -47,6 +47,7 @@ function EnableCard() {
 							</Notice.Description>
 						</Notice.Root>
 					) }
+					{ termsError && <AdsTermsError /> }
 					{ saveError && (
 						<Notice.Root intent="error">
 							<Notice.Description>
@@ -58,7 +59,7 @@ function EnableCard() {
 						variant="solid"
 						onClick={ onEnable }
 						loading={ isPending }
-						disabled={ ! values || ! isReady || isPending }
+						disabled={ ! values || isPending }
 					>
 						{ __( 'Enable ads', 'jetpack-monetize' ) }
 					</Button>

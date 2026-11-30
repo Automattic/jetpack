@@ -131,8 +131,7 @@ describe( 'AdsSettings', () => {
 		( useAdsEarnings as jest.Mock ).mockReturnValue( { data: undefined } );
 		( usePayout as jest.Mock ).mockReturnValue( {
 			data: { paypal: '', tosSigned: false },
-			isFetched: true,
-			isError: false,
+			refetch: jest.fn(),
 		} );
 		( useSavePayout as jest.Mock ).mockReturnValue( {
 			mutateAsync: acceptTerms,
@@ -142,23 +141,60 @@ describe( 'AdsSettings', () => {
 	} );
 
 	it.each( [
-		[ 'accepts the terms before turning ads on', { tosSigned: false }, true, false, 1 ],
-		[ 'turns ads on when the terms cannot be accepted', { tosSigned: false }, false, false, 1 ],
-		[ 'turns ads on straight away once the terms are signed', { tosSigned: true }, true, false, 0 ],
-		[ 'signs the terms when the payout details fail to load', undefined, true, false, 1 ],
+		[ 'accepts the terms before turning ads on', { tosSigned: false }, null, true, false, 1, true ],
+		[
+			'keeps ads off when the terms cannot be accepted',
+			{ tosSigned: false },
+			null,
+			false,
+			false,
+			1,
+			false,
+		],
+		[
+			'turns ads on straight away once the terms are signed',
+			{ tosSigned: true },
+			null,
+			true,
+			false,
+			0,
+			true,
+		],
+		[
+			'reads the payout details again before signing',
+			undefined,
+			{ tosSigned: false },
+			true,
+			false,
+			1,
+			true,
+		],
+		[
+			'keeps ads off when the payout details still cannot load',
+			undefined,
+			undefined,
+			true,
+			false,
+			0,
+			false,
+		],
 		[
 			'turns ads on and signs the terms in one save on Simple',
 			{ tosSigned: false },
+			null,
 			true,
 			true,
 			0,
+			true,
 		],
-	] )( '%s', async ( _name, payout, accepted, simple, signs ) => {
+	] )( '%s', async ( _name, payout, refetched, accepted, simple, signs, turnsOn ) => {
 		mockSimple = simple;
+		const refetch = jest
+			.fn()
+			.mockResolvedValue( { data: refetched && { paypal: '', ...refetched } } );
 		( usePayout as jest.Mock ).mockReturnValue( {
 			data: payout && { paypal: '', ...payout },
-			isFetched: true,
-			isError: ! payout,
+			refetch,
 		} );
 		if ( ! accepted ) {
 			acceptTerms.mockRejectedValue( new Error() );
@@ -169,19 +205,19 @@ describe( 'AdsSettings', () => {
 		await userEvent.click( screen.getByRole( 'switch', { name: SWITCH } ) );
 		await act( () => Promise.resolve() );
 
+		expect( refetch ).toHaveBeenCalledTimes( refetched === null ? 0 : 1 );
 		expect( acceptTerms ).toHaveBeenCalledTimes( signs );
-		expect( setModuleActive ).toHaveBeenCalledWith( true );
+		expect( setModuleActive.mock.calls ).toEqual( turnsOn ? [ [ true ] ] : [] );
+		expect( screen.queryByText( /Terms of Service could not be accepted/ ) !== null ).toBe(
+			! turnsOn
+		);
 	} );
 
-	it( 'waits for the payout details before the Ads switch can turn on', () => {
-		( usePayout as jest.Mock ).mockReturnValue( {
-			data: undefined,
-			isFetched: false,
-			isError: false,
-		} );
-		renderTab( {}, { wordads: false } );
+	it( 'turns ads off without waiting for the payout details', () => {
+		( usePayout as jest.Mock ).mockReturnValue( { data: undefined, refetch: jest.fn() } );
+		renderTab( {}, { wordads: true } );
 
-		expect( screen.getByRole( 'switch', { name: SWITCH } ) ).toHaveAttribute(
+		expect( screen.getByRole( 'switch', { name: SWITCH } ) ).not.toHaveAttribute(
 			'aria-disabled',
 			'true'
 		);
