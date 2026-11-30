@@ -15,6 +15,8 @@ export {
 	MetricWithComparison,
 	ComparativeLineChart,
 	type ComparativeLineChartSeries,
+	StackedAreaChart,
+	type StackedAreaSeries,
 	ComparativeBarChart,
 	type ComparativeBarChartProps,
 	type ComparativeBarChartSeries,
@@ -136,6 +138,7 @@ export {
 	LockedWidget,
 	PageNotice,
 	type PageNoticeProps,
+	PromoCard,
 	StatsOptionsMenu,
 	ResetLayoutAction,
 	type ResetLayoutActionProps,
@@ -191,6 +194,7 @@ export {
 	SkeletonRoot,
 	type SkeletonRootProps,
 } from './components';
+export { SeriesIndicator } from './components/chart-tooltip';
 
 /**
  * Report CSV exports
@@ -226,6 +230,8 @@ export {
 	getPostsReportQueryParams,
 	getReferrerSpamDomain,
 	getSummarizedReportQueryParams,
+	getTagColumnLabel,
+	getTagsReportSection,
 	getUtmDimensionLabel,
 	getUtmReportQueryParams,
 	getUtmReportSection,
@@ -237,7 +243,9 @@ export {
 	searchTermsCsvExporter,
 	supportsLocationsCountryFilter,
 	TAGS_REPORT_ROW_LIMIT,
+	TAGS_TERM_TYPES,
 	tagsCsvExporter,
+	tagsCsvExportersByType,
 	toCommentRows,
 	utmCsvExporters,
 	videosCsvExporter,
@@ -249,6 +257,7 @@ export {
 	type LocationsScope,
 	type ReferrerRecord,
 	type SearchTermRow,
+	type TagsReportSection,
 	type UtmReportRow,
 	type UtmReportSection,
 } from './report-exports';
@@ -284,8 +293,11 @@ export {
 	getPostTypeCopy,
 	summaryCount,
 	toDay,
+	toDayRange,
 	defaultPeriodForInterval,
 	buildMetricTab,
+	formatComparisonSeriesLabel,
+	getComparisonPeriodLabel,
 	metricTabsToCsv,
 	pairComparisonBuckets,
 	type ComparisonPeriodStarts,
@@ -330,6 +342,7 @@ export {
 	type ElementSize,
 	useHostLinkSearch,
 	useMapName,
+	usePromoSlot,
 	useReportNavigationSearch,
 	useOpenChartBucket,
 	useWidgetNavigationSearch,
