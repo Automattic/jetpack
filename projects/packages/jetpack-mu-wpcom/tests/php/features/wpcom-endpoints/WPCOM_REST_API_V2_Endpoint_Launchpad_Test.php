@@ -361,6 +361,43 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Test extends \WorDBless\BaseTestCase 
 	}
 
 	/**
+	 * Provide test cases for {@see test_update_with_scalar_body_updates_nothing()}.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_scalar_body_test_cases() {
+		return array(
+			'String'  => array( 'abc' ),
+			'Integer' => array( 5 ),
+			'True'    => array( true ),
+			'False'   => array( false ),
+		);
+	}
+
+	/**
+	 * A JSON body that is not an object has no keys to update.
+	 *
+	 * @dataProvider provide_scalar_body_test_cases()
+	 * @param mixed $body The scalar to send as the JSON body.
+	 */
+	#[DataProvider( 'provide_scalar_body_test_cases' )]
+	public function test_update_with_scalar_body_updates_nothing( $body ) {
+		wp_set_current_user( $this->admin_id );
+
+		// WP_REST_Request::sanitize_params() raises a foreach warning on a scalar JSON body before the handler runs.
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler
+		set_error_handler( '__return_true', E_WARNING );
+		try {
+			$result = $this->call_launchpad_api( Requests::POST, $body );
+		} finally {
+			restore_error_handler();
+		}
+
+		$this->assertSame( 200, $result->get_status() );
+		$this->assertSame( array( 'updated' => array() ), $result->get_data() );
+	}
+
+	/**
 	 * Provide test cases for {@see test_set_hide_fse_next_steps_modal()}.
 	 *
 	 * @return array[]

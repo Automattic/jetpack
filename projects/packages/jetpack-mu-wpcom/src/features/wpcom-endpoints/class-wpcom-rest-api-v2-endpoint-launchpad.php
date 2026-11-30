@@ -240,7 +240,8 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 	 */
 	public function update_site_options( $request ) {
 		$updated = array();
-		$input   = $request->get_json_params() ?? array();
+		$input   = $request->get_json_params();
+		$input   = is_array( $input ) ? $input : array();
 
 		$undeclared_keys = array_keys( array_diff_key( $input, $request->get_attributes()['args'] ) );
 		if ( $undeclared_keys ) {
