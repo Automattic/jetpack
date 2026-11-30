@@ -859,9 +859,9 @@ class WooCommerce_Analytics extends Module {
 			)
 		);
 
-		// Core leaves the column out when the fulfillments feature or column is missing.
+		// Core leaves the status out when the store lacks the column, but the hosted table has one.
 		if ( ! array_key_exists( 'fulfillment_status', $data ) ) {
-			$data['fulfillment_status'] = null;
+			$data['fulfillment_status'] = $order instanceof WC_Order ? self::get_order_fulfillment_status( $order ) : null;
 		}
 
 		// The WooCommerce Analytics plugin rewrites a stored refund's status after the write, and older
