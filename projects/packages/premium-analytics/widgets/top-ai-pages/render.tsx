@@ -43,7 +43,8 @@ function TopAiPagesInner() {
 	);
 	const { primary, isLoading, isFetching, isError, error, refetch } = useStatsTopAiUrls( params );
 	const isRangeTooLong = isTopAiUrlsRangeTooLong( reportParams );
-	const urls = primary.data?.data;
+	// A window too long to request still holds the previous window's rows as placeholder data.
+	const urls = isRangeTooLong ? undefined : primary.data?.data;
 	const rows = useMemo( () => buildPageRows( urls ?? [], homeUrl ), [ urls, homeUrl ] );
 	const columns = useMemo(
 		() => ( {
