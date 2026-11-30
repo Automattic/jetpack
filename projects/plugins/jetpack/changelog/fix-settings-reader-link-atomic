@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
+Comment: Send old Reader links to Features without a search on WoA, where the Reader row is hidden.
 
-Settings: Open My Jetpack Features without an empty search when an old Reader link is followed on WordPress.com sites.

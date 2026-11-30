@@ -1,6 +1,6 @@
-import { getAdminUrl, isWoASite } from '@automattic/jetpack-script-data';
+import { getAdminUrl } from '@automattic/jetpack-script-data';
 import { render, screen } from '@testing-library/react';
-import { isSettingsConsolidationEnabled } from 'lib/settings-consolidation';
+import { isMovedOut, isSettingsConsolidationEnabled } from 'lib/settings-consolidation';
 import { Main } from '../main';
 import { openProtectSettings } from '../security/protect-page';
 
@@ -12,12 +12,12 @@ jest.mock( '../security/protect-page', () => ( {
 jest.mock( '@automattic/jetpack-script-data', () => ( {
 	...jest.requireActual( '@automattic/jetpack-script-data' ),
 	getAdminUrl: jest.fn( path => `https://example.com/wp-admin/${ path }` ),
-	isWoASite: jest.fn( () => false ),
 } ) );
 
 jest.mock( 'lib/settings-consolidation', () => ( {
 	...jest.requireActual( 'lib/settings-consolidation' ),
 	isSettingsConsolidationEnabled: jest.fn( () => false ),
+	isMovedOut: jest.fn( () => false ),
 } ) );
 
 jest.mock( 'components/settings-admin-page', () => ( {
@@ -72,7 +72,7 @@ describe( 'Main #/security route', () => {
 describe( 'Main routes that leave Settings once settings move out', () => {
 	afterEach( () => {
 		isSettingsConsolidationEnabled.mockReturnValue( false );
-		isWoASite.mockReturnValue( false );
+		isMovedOut.mockReturnValue( false );
 		jest.clearAllMocks();
 	} );
 
@@ -111,7 +111,7 @@ describe( 'Main routes that leave Settings once settings move out', () => {
 
 	it( 'sends #/reader to Features without a search on WoA, where the Reader row is hidden', () => {
 		isSettingsConsolidationEnabled.mockReturnValue( true );
-		isWoASite.mockReturnValue( true );
+		isMovedOut.mockImplementation( module => 'wpcom-reader' === module );
 		renderAt( '/reader', false, { remainingTabs: [] } );
 
 		expect( getAdminUrl ).toHaveBeenCalledWith( 'admin.php?page=my-jetpack#/features' );
