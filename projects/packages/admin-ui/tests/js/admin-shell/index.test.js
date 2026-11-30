@@ -778,6 +778,61 @@ describe( 'admin shell loader', () => {
 
 		expect( loaders() ).toEqual( [] );
 	} );
+
+	it.each( [
+		[ 'the menu', () => open( 'guest-a' ) ],
+		[ 'Back', () => popTo( '/wp-admin/admin.php?page=guest-a' ) ],
+	] )(
+		'shows the loader again when %s returns to a page still booting, until it renders',
+		async ( _, goBack ) => {
+			const { applyGuestAssets } = require( '../../../src/admin-shell/guest-assets' );
+			const { whenRendered } = require( '../../../src/admin-shell/app' );
+			let download, render;
+			applyGuestAssets.mockImplementationOnce(
+				() => new Promise( resolve => ( download = resolve ) )
+			);
+			whenRendered.mockImplementationOnce( () => new Promise( resolve => ( render = resolve ) ) );
+			open( 'guest-a' );
+			await settle();
+			open( 'host' );
+			await settle();
+			expect( loaders() ).toEqual( [] );
+
+			jest.useFakeTimers();
+			goBack();
+			await jest.advanceTimersByTimeAsync( 120 );
+			jest.useRealTimers();
+			expect( stateOf( 'guest-a' ) ).toBe( 'loading' );
+			expect( loaders() ).toEqual( [ 'guest-a' ] );
+			expect( document.querySelector( '[data-shell-loader]' ) ).toHaveClass( 'is-shown' );
+
+			download( {} );
+			await settle();
+			expect( loaders() ).toEqual( [ 'guest-a' ] );
+
+			render();
+			await settle();
+			expect( stateOf( 'guest-a' ) ).toBe( 'visible' );
+			expect( loaders() ).toEqual( [] );
+		}
+	);
+
+	it( 'shows no loader on a return to a host page that never rendered', async () => {
+		document.addEventListener.mock.calls.forEach( args => document.removeEventListener( ...args ) );
+		jest.resetModules();
+		const { whenRendered } = require( '../../../src/admin-shell/app' );
+		whenRendered.mockRejectedValueOnce( new Error( 'Did not render' ) );
+		require( '../../../src/admin-shell/index' );
+		await settle();
+		open( 'guest-a' );
+		await settle();
+
+		open( 'host' );
+		await settle();
+
+		expect( stateOf( 'host' ) ).toBe( 'loading' );
+		expect( loaders() ).toEqual( [] );
+	} );
 } );
 
 describe( 'admin shell live-app limit', () => {
