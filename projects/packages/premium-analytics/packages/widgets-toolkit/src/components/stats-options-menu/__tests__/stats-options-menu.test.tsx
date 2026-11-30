@@ -46,6 +46,7 @@ const PROMO: Promo = {
 	placement: 'options-menu',
 	target: null,
 	order: 10,
+	eyebrow: '',
 	title: 'Grow with Acme',
 	description: 'Reach more readers.',
 	cta_label: 'Try Acme',

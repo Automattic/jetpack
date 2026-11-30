@@ -219,6 +219,8 @@ export type PromoRecord = {
 	// The dashboard section a `section-footer` promo attaches to.
 	target: string | null;
 	order: number;
+	// Kicker the card's header draws beside the dismiss control, above the content region.
+	eyebrow: string;
 	title: string;
 	description: string;
 	cta_label: string;

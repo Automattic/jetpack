@@ -1,11 +1,10 @@
 /**
  * External dependencies
  */
-import { Badge, Icon, Link, Stack, Text } from '@jetpack-premium-analytics/externals';
+import { Badge, Link, Stack, Text } from '@jetpack-premium-analytics/externals';
 import { PromoCta } from '@jetpack-premium-analytics/widgets-toolkit';
 import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { arrowUpRight } from '@wordpress/icons';
 import { useCallback } from 'react';
 /**
  * Internal dependencies
@@ -40,12 +39,6 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 
 	return (
 		<div className={ styles.root }>
-			<Stack direction="row" gap="xs" align="center" className={ styles.eyebrow }>
-				<Icon icon={ arrowUpRight } size={ 18 } />
-				<Text variant="body-sm">
-					{ __( 'The next step after Stats', 'jetpack-premium-analytics-pkg' ) }
-				</Text>
-			</Stack>
 			<div className={ styles.layout }>
 				<Stack direction="column" gap="xs" className={ styles.pitch }>
 					<Text variant="heading-lg" render={ <h3 /> }>

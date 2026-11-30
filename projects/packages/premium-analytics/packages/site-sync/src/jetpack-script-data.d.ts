@@ -119,6 +119,7 @@ declare module '@automattic/jetpack-script-data' {
 				placement: 'section-footer' | 'options-menu' | 'settings';
 				target: string | null;
 				order: number;
+				eyebrow: string;
 				title: string;
 				description: string;
 				cta_label: string;

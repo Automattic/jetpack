@@ -29,7 +29,6 @@ describe( 'ParselyPromoCard', () => {
 	it( 'renders the heading, the metrics headline, every feature and the CTA', () => {
 		render( <ParselyPromoCard promo={ promo } trackClick={ jest.fn() } /> );
 
-		expect( screen.getByText( 'The next step after Stats' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'heading', { name: promo.title } ) ).toBeInTheDocument();
 		expect( screen.getByText( promo.description ) ).toBeInTheDocument();
 		expect( screen.getByText( '30+ audience metrics' ) ).toBeInTheDocument();
@@ -146,6 +145,7 @@ describe( 'ParselyPromoCard in the promo card', () => {
 
 		expect( screen.getAllByRole( 'heading', { name: promo.title } ) ).toHaveLength( 1 );
 		expect( screen.getByRole( 'complementary' ) ).toHaveAccessibleName( promo.title );
+		expect( screen.getByText( promo.eyebrow ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Dismiss' } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: promo.cta_label } ) ).toHaveAttribute(
 			'href',

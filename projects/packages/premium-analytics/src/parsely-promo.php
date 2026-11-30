@@ -75,6 +75,7 @@ function register_parsely_promos() {
 		array(
 			'placement'     => 'section-footer',
 			'target'        => 'analytics/traffic',
+			'eyebrow'       => __( 'The next step after Stats', 'jetpack-premium-analytics-pkg' ),
 			'title'         => __( 'You’ve outgrown counting.', 'jetpack-premium-analytics-pkg' ),
 			'description'   => __( 'Grow with Parse.ly, the favorite analytics provider for professional brands and media companies. See which stories hold attention, not just which ones get clicks.', 'jetpack-premium-analytics-pkg' ),
 			'cta_label'     => __( 'Upgrade to Parse.ly', 'jetpack-premium-analytics-pkg' ),

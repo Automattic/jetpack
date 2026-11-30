@@ -11,6 +11,7 @@ export const makePromo = ( overrides: Partial< Promo > = {} ): Promo => ( {
 	placement: 'settings',
 	target: null,
 	order: 10,
+	eyebrow: '',
 	title: 'Grow with Acme',
 	description: 'Reach more readers.',
 	cta_label: 'Try Acme',

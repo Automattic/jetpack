@@ -109,6 +109,12 @@ class Promo_Test extends BaseTestCase {
 		$this->assertSame( 'analytics/traffic', $promo->to_array()['target'] );
 	}
 
+	public function test_eyebrow_is_trimmed() {
+		$promo = new Promo( 'acme/offer', array( 'eyebrow' => '  The next step  ' ) );
+
+		$this->assertSame( 'The next step', $promo->eyebrow );
+	}
+
 	public function test_render_module_defaults_to_null() {
 		$promo = new Promo( 'acme/offer', array( 'placement' => 'section-footer' ) );
 
@@ -153,6 +159,7 @@ class Promo_Test extends BaseTestCase {
 				'target'        => null,
 				'render_module' => null,
 				'order'         => 5,
+				'eyebrow'       => '',
 				'title'         => 'Acme',
 				'description'   => 'Grow with Acme.',
 				'cta_label'     => 'Upgrade to Acme',

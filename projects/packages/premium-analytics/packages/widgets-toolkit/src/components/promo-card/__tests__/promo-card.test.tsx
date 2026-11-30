@@ -140,6 +140,14 @@ describe( 'PromoCard', () => {
 		expect( link ).toHaveAttribute( 'data-opens-in-new-tab', 'true' );
 	} );
 
+	it( 'gives the header row to an eyebrow and leaves the title to the content region', () => {
+		render( <PromoCard promo={ makePromo( { eyebrow: 'The next step' } ) } /> );
+
+		expect( screen.getByText( 'The next step' ) ).toBeInTheDocument();
+		expect( screen.getAllByRole( 'heading', { name: 'Grow with Acme' } ) ).toHaveLength( 1 );
+		expect( screen.getByRole( 'complementary' ) ).toHaveAccessibleName( 'Grow with Acme' );
+	} );
+
 	it( 'renders a filled call to action by default', () => {
 		render( <PromoCard promo={ makePromo() } /> );
 

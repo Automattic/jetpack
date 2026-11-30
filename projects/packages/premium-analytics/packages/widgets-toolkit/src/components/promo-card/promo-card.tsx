@@ -1,9 +1,9 @@
 /**
  * External dependencies
  */
-import { Card, IconButton, Stack, Text } from '@jetpack-premium-analytics/externals';
+import { Card, Icon, IconButton, Stack, Text } from '@jetpack-premium-analytics/externals';
 import { __ } from '@wordpress/i18n';
-import { close } from '@wordpress/icons';
+import { arrowUpRight, close } from '@wordpress/icons';
 import {
 	Component,
 	lazy,
@@ -18,6 +18,7 @@ import {
  * Internal dependencies
  */
 import { promoSlotKey, usePromoDismissal, useTrackEvent } from '../../hooks';
+import styles from './promo-card.module.scss';
 import { PromoCta } from './promo-cta';
 import type { PromoRenderProps } from './types';
 import type { Promo } from '@jetpack-premium-analytics/data';
@@ -73,7 +74,7 @@ export function resetPromoViewsForTesting() {
  * @return The card, or null once the promo is dismissed.
  */
 export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCardProps ) {
-	const { slug, placement, dismissible, render_module: renderModule } = promo;
+	const { slug, placement, dismissible, eyebrow, render_module: renderModule } = promo;
 	const { isDismissed, willBeFinal, dismiss } = usePromoDismissal( promo );
 	const trackEvent = useTrackEvent();
 
@@ -147,11 +148,13 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 		return null;
 	}
 
-	// The heading moves into the content region behind a module, which draws its own, so every
-	// state the module leaves on screen still carries one.
+	// An eyebrow takes the header row the title would have had, and so does a module, which draws
+	// its own heading. Whichever of them is absent leaves the title to the header.
+	const headerShowsTitle = ! ModuleContent && ! eyebrow;
+
 	const promoCopy = (
 		<Stack direction="column" gap="md" align="flex-start">
-			{ ModuleContent && (
+			{ ! headerShowsTitle && (
 				<Text variant="heading-lg" render={ <h3 /> }>
 					{ promo.title }
 				</Text>
@@ -166,6 +169,19 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 		</Stack>
 	);
 
+	let headerLeading = null;
+
+	if ( eyebrow ) {
+		headerLeading = (
+			<Stack direction="row" gap="xs" align="center" className={ styles.eyebrow }>
+				<Icon icon={ arrowUpRight } size={ 18 } />
+				<Text variant="body-sm">{ eyebrow }</Text>
+			</Stack>
+		);
+	} else if ( headerShowsTitle ) {
+		headerLeading = <Card.Title render={ <h3 /> }>{ promo.title }</Card.Title>;
+	}
+
 	// Named from the title rather than from the heading element, which a module owns.
 	return (
 		<Card.Root
@@ -178,11 +194,11 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 			<Card.Header>
 				<Stack
 					direction="row"
-					justify={ ModuleContent ? 'flex-end' : 'space-between' }
+					justify={ headerLeading ? 'space-between' : 'flex-end' }
 					align="center"
 					gap="md"
 				>
-					{ ! ModuleContent && <Card.Title render={ <h3 /> }>{ promo.title }</Card.Title> }
+					{ headerLeading }
 					{ dismissible && (
 						<IconButton
 							icon={ close }

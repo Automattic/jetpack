@@ -17,6 +17,7 @@ export type Promo = {
 	placement: PromoPlacement;
 	target: string | null;
 	order: number;
+	eyebrow: string;
 	title: string;
 	description: string;
 	cta_label: string;
