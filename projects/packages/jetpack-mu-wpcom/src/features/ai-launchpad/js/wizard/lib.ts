@@ -574,7 +574,7 @@ export function pickPlaceholder( variants: string[], pick: () => number = Math.r
  * The `integration` "Go to my dashboard" reports.
  *
  * @param connected    - The AI tools shown as connected, in the order they connected.
- * @param promptCopied - Whether the prompt for another AI tool was copied.
+ * @param promptCopied - Whether the prompt for another AI tool was copied, or that tool connected.
  * @return The integration.
  */
 export function dashboardIntegration(
