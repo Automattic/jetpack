@@ -40,14 +40,19 @@ class Environment_Change_Detector {
 
 	public function register_hooks() {
 		add_action( 'after_switch_theme', array( $this, 'handle_theme_change' ) );
-		add_action( 'save_post', array( $this, 'handle_post_change' ), 10, 2 );
+		add_action( 'save_post', array( $this, 'handle_post_change' ), 10, 3 );
 		add_action( 'activated_plugin', array( $this, 'handle_plugin_change' ) );
 		add_action( 'deactivated_plugin', array( $this, 'handle_plugin_change' ) );
 	}
 
-	public function handle_post_change( $post_id, $post ) {
+	public function handle_post_change( $post_id, $post, $update = false ) {
 		// Ignore changes to any post which is not published.
 		if ( 'publish' !== $post->post_status ) {
+			return;
+		}
+
+		// Core inserts an empty Global Styles post the first time an editor loads, so only updates are saves.
+		if ( ! $update && 'wp_global_styles' === $post->post_type ) {
 			return;
 		}
 

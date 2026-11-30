@@ -45,14 +45,23 @@ class Environment_Change_Detector_Test extends BaseTestCase {
 	 * @dataProvider saves
 	 */
 	#[DataProvider( 'saves' )]
-	public function test_a_save_reports_its_change_type( $post_type, $post_status, $expected ) {
-		wp_insert_post(
+	public function test_a_save_reports_its_change_type( $post_type, $post_status, $is_update, $expected ) {
+		$id = wp_insert_post(
 			array(
 				'post_type'   => $post_type,
-				'post_status' => $post_status,
+				'post_status' => $is_update ? 'draft' : $post_status,
 				'post_title'  => 'Saved',
 			)
 		);
+
+		if ( $is_update ) {
+			wp_update_post(
+				array(
+					'ID'          => $id,
+					'post_status' => $post_status,
+				)
+			);
+		}
 
 		$this->assertSame( $expected, $this->change_type );
 	}
@@ -62,12 +71,13 @@ class Environment_Change_Detector_Test extends BaseTestCase {
 	 */
 	public static function saves() {
 		return array(
-			'Global Styles'        => array( 'wp_global_styles', 'publish', Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
-			'Additional CSS'       => array( 'custom_css', 'publish', Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
-			'a template'           => array( 'wp_template', 'publish', Environment_Change_Detector::ENV_CHANGE_POST_SAVED ),
-			'a page'               => array( 'page', 'publish', Environment_Change_Detector::ENV_CHANGE_PAGE_SAVED ),
-			'draft Additional CSS' => array( 'custom_css', 'draft', null ),
-			'a navigation menu'    => array( 'wp_navigation', 'publish', null ),
+			'Global Styles'                 => array( 'wp_global_styles', 'publish', true, Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
+			'Global Styles created by core' => array( 'wp_global_styles', 'publish', false, null ),
+			'the first Additional CSS'      => array( 'custom_css', 'publish', false, Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
+			'a template'                    => array( 'wp_template', 'publish', false, Environment_Change_Detector::ENV_CHANGE_POST_SAVED ),
+			'a page'                        => array( 'page', 'publish', false, Environment_Change_Detector::ENV_CHANGE_PAGE_SAVED ),
+			'draft Additional CSS'          => array( 'custom_css', 'draft', false, null ),
+			'a navigation menu'             => array( 'wp_navigation', 'publish', false, null ),
 		);
 	}
 }
