@@ -23,7 +23,7 @@ class LCP_Invalidator {
 		add_action( 'update_option_jetpack_boost_ds_cornerstone_pages_list', array( self::class, 'reset_and_analyze' ) );
 		add_action( 'jetpack_boost_environment_changed', array( self::class, 'handle_environment_change' ) );
 		add_action( 'post_updated', array( self::class, 'handle_post_update' ) );
-		add_action( 'save_post', array( self::class, 'handle_style_save' ), 10, 2 );
+		add_action( 'save_post', array( self::class, 'handle_style_save' ), 10, 3 );
 		add_action( self::STYLE_REANALYSIS_HOOK, array( self::class, 'reanalyze_cornerstone_pages' ) );
 	}
 
@@ -93,10 +93,16 @@ class LCP_Invalidator {
 	 * @since 4.8.2
 	 * @param int      $post_id The ID of the saved post.
 	 * @param \WP_Post $post    The saved post.
+	 * @param bool     $update  Whether this is an existing post being updated.
 	 * @return void
 	 */
-	public static function handle_style_save( $post_id, $post ) {
+	public static function handle_style_save( $post_id, $post, $update = true ) {
 		if ( 'publish' !== $post->post_status || ! in_array( $post->post_type, self::STYLE_POST_TYPES, true ) ) {
+			return;
+		}
+
+		// Core inserts an empty Global Styles post the first time an editor loads, which changes nothing.
+		if ( 'wp_global_styles' === $post->post_type && ! $update ) {
 			return;
 		}
 
