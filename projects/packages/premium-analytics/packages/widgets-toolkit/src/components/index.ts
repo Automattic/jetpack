@@ -19,6 +19,7 @@ export {
 	type StackedAreaChartProps,
 	type StackedAreaSeries,
 } from './chart-stacked-area';
+export { DIMMED_SERIES_OPACITY } from './chart-emphasis';
 export {
 	ComparativeBarChart,
 	type ComparativeBarChartProps,
