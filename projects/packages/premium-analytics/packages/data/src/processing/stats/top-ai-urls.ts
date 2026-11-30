@@ -5,7 +5,7 @@ import { safeParseFloat } from '../../utils/parsing';
 import { coerceStatsArray, coerceStatsRecord } from './utils';
 
 export type StatsTopAiUrl = {
-	/** The requested URL as the edge logs keep it, without its query string. */
+	/** The requested path as the template returns it; only tracking parameters are stripped from its query string. */
 	url: string;
 	requests: number;
 };
