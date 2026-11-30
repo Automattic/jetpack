@@ -288,7 +288,7 @@ class Checkpoint {
 			add_action(
 				'set_comment_cookies',
 				static function ( $comment ) use ( $identity ) {
-					if ( ! in_array( $comment->comment_approved, array( 'spam', 'trash' ), true ) ) {
+					if ( $comment instanceof \WP_Comment && ! in_array( $comment->comment_approved, array( 'spam', 'trash' ), true ) ) {
 						Passport::issue( $identity );
 					}
 				}
