@@ -337,6 +337,7 @@ class Social_Abilities_Test extends BaseTestCase {
 			'integer'         => array( array( 'skipped_connections' => 12 ), array( 12 ) ),
 			'string'          => array( array( 'skipped_connections' => '12' ), array( 12 ) ),
 			'comma list'      => array( array( 'skipped_connections' => '12,13' ), array( 12, 13 ) ),
+			'spaced list'     => array( array( 'skipped_connections' => ' 12 , 13 ' ), array( 12, 13 ) ),
 		);
 	}
 
@@ -359,6 +360,39 @@ class Social_Abilities_Test extends BaseTestCase {
 		$body = (array) json_decode( $this->requests[1]->get_body(), true );
 		$this->assertArrayHasKey( 'skipped_connections', $body, 'WordPress.com drops the queued share when the list is missing.' );
 		$this->assertSame( $expected, $body['skipped_connections'] );
+	}
+
+	/**
+	 * IDs below the schema minimum; absint() would turn -1 into connection 1.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function provide_invalid_skip_lists(): array {
+		return array(
+			'zero'     => array( '0' ),
+			'negative' => array( '-1' ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_invalid_skip_lists
+	 *
+	 * @param string $skipped Skip list the schema must reject.
+	 */
+	#[DataProvider( 'provide_invalid_skip_lists' )]
+	public function test_share_post_input_schema_rejects_invalid_skip_lists( string $skipped ): void {
+		$schema = Social_Abilities::get_abilities()['jetpack-social/share-post']['input_schema'];
+
+		$this->assertInstanceOf(
+			WP_Error::class,
+			rest_validate_value_from_schema(
+				array(
+					'post_id'             => 1,
+					'skipped_connections' => $skipped,
+				),
+				$schema
+			)
+		);
 	}
 
 	public function test_share_post_does_not_share_to_the_only_account_when_a_string_skips_it(): void {

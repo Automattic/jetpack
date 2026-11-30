@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Abilities: Share the post when the share-post ability is called with no connections to skip.
+Allow AI agents to share a post when no connections are skipped.
