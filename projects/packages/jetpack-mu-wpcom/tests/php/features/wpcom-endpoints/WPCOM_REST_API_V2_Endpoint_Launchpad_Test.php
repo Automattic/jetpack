@@ -114,6 +114,20 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Test extends \WorDBless\BaseTestCase 
 	}
 
 	/**
+	 * Test that dismissing a checklist without a slug is rejected.
+	 */
+	public function test_dismissing_without_a_slug_is_rejected() {
+		wp_set_current_user( $this->admin_id );
+
+		$result = $this->call_launchpad_api(
+			Requests::POST,
+			array( 'is_checklist_dismissed' => array( 'is_dismissed' => true ) )
+		);
+
+		$this->assertEquals( 400, $result->get_status() );
+	}
+
+	/**
 	 * Test can_access.
 	 */
 	public function test_can_access() {

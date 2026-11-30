@@ -88,6 +88,7 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 									'description' => 'Checklist slug',
 									'type'        => 'string',
 									'enum'        => $this->get_checklist_slug_enums(),
+									'required'    => true,
 								),
 								'is_dismissed' => array(
 									'type'     => 'boolean',
@@ -243,7 +244,7 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad extends WP_REST_Controller {
 		$input   = $request->get_json_params();
 		$input   = is_array( $input ) ? $input : array();
 
-		$undeclared_keys = array_keys( array_diff_key( $input, $request->get_attributes()['args'] ) );
+		$undeclared_keys = array_keys( array_diff_key( $input, $request->get_attributes()['args'] ?? array() ) );
 		if ( $undeclared_keys ) {
 			return new WP_Error(
 				'rest_invalid_param',
