@@ -476,6 +476,51 @@
 			"cde   ": "nomatch"
 		}
 	},
+	// Trailing spaces are only quoted by an odd number of backslashes; an even number is just escaped backslashes.
+	// Expectations here were verified against `git check-ignore`.
+	"Trailing space after an escaped backslash (`\\\\`) is ignored": {
+		"rules": [ "trailing 1 \\\\ " ],
+		"expects": {
+			"trailing 1 \\": "ignored",
+			"trailing 1 \\ ": "nomatch",
+			"trailing 1 \\\\": "nomatch",
+			"trailing 1 ": "nomatch"
+		}
+	},
+	"Trailing space after an escaped backslash then a quoted backslash (`\\\\\\`) is quoted": {
+		"rules": [ "trailing 2 \\\\\\ " ],
+		"expects": {
+			"trailing 2 \\ ": "ignored",
+			"trailing 2 \\": "nomatch",
+			"trailing 2 \\\\": "nomatch",
+			"trailing 2 \\\\ ": "nomatch"
+		}
+	},
+	"Trailing space after two escaped backslashes (`\\\\\\\\`) is ignored": {
+		"rules": [ "trailing 3 \\\\\\\\ " ],
+		"expects": {
+			"trailing 3 \\\\": "ignored",
+			"trailing 3 \\\\ ": "nomatch",
+			"trailing 3 \\\\\\\\": "nomatch",
+			"trailing 3 \\ ": "nomatch"
+		}
+	},
+	"Multiple trailing spaces after two escaped backslashes (`\\\\\\\\`) are all ignored": {
+		"rules": [ "trailing 4 \\\\\\\\   " ],
+		"expects": {
+			"trailing 4 \\\\": "ignored",
+			"trailing 4 \\\\ ": "nomatch",
+			"trailing 4 \\\\   ": "nomatch"
+		}
+	},
+	"Multiple trailing spaces after a quoted backslash (`\\\\\\`): only the first is quoted": {
+		"rules": [ "trailing 5 \\\\\\  " ],
+		"expects": {
+			"trailing 5 \\ ": "ignored",
+			"trailing 5 \\  ": "nomatch",
+			"trailing 5 \\": "nomatch"
+		}
+	},
 	"An optional prefix `!` which negates the pattern; any matching file excluded by a previous pattern will become included again": {
 		"rules": [ "abc", "!abc" ],
 		"expects": {
