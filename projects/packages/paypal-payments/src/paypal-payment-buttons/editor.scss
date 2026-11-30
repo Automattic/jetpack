@@ -51,21 +51,11 @@
 // Not connected: the canvas placeholder, and the wizard in the sidebar
 // ---------------------------------------------------------------
 
-.jetpack-paypal-payment-buttons__placeholder {
-	padding: 24px;
-	border: 1px dashed #c3c4c7;
-	border-radius: 4px;
-	background: #f9f9f9;
-	text-align: center;
-
-	h4 {
-		margin: 0 0 8px;
-	}
-
-	p {
-		margin: 0;
-		color: #757575;
-	}
+// Dashed border in place of core's solid outline, until PayPal is connected.
+// Three classes beat core's doubled .components-placeholder in any load order.
+.jetpack-paypal-payment-buttons__placeholder.components-placeholder.components-placeholder {
+	box-shadow: none;
+	border: variables.$border-width dashed var(--wpds-color-stroke-surface-neutral-strong);
 }
 
 .jetpack-paypal-payment-buttons__connect {
@@ -195,25 +185,59 @@
 }
 
 .jetpack-paypal-wizard__logo {
-	display: block;
-	width: 140px;
-	height: auto;
-	margin: 12px 0 16px;
+	display: flex;
+	justify-content: center;
+	margin: 16px 0;
+
+	// The block icon is drawn at 24px. The design shows it at 48 here.
+	svg {
+		width: 48px;
+		height: 48px;
+	}
 }
 
 .jetpack-paypal-wizard__welcome,
 .jetpack-paypal-wizard__dashboard,
-.jetpack-paypal-wizard__credentials,
-.jetpack-paypal-wizard__success {
+.jetpack-paypal-wizard__credentials {
 
 	h3 {
 		margin-top: 0;
 		margin-bottom: 8px;
+		// Core's .interface-complementary-area h3 rule would otherwise show "PAYPAL".
+		text-transform: none;
 	}
 
 	p {
 		color: #757575;
 		margin-bottom: 12px;
+	}
+}
+
+// Design: centered, with the button the full width.
+.jetpack-paypal-wizard__welcome {
+	text-align: center;
+
+	// Core's .interface-complementary-area h3 rule would otherwise make it 11px.
+	h3 {
+		font-size: variables.$font-size-medium;
+		line-height: variables.$font-line-height-small;
+	}
+
+	// Plus the toggle's own 12px, the design's 20px down to the button.
+	p {
+		color: inherit;
+		margin-bottom: 8px;
+	}
+
+	.jetpack-paypal-wizard__actions .components-button {
+		justify-content: center;
+		width: 100%;
+	}
+
+	// Keep the toggle and the error notice left-aligned.
+	.jetpack-paypal-wizard__env-toggle,
+	.components-notice {
+		text-align: start;
 	}
 }
 
@@ -276,23 +300,6 @@
 	.components-button.is-link {
 		font-size: 12px;
 	}
-}
-
-.jetpack-paypal-wizard__success {
-	text-align: center;
-}
-
-.jetpack-paypal-wizard__success-icon {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 48px;
-	height: 48px;
-	border-radius: 50%;
-	background: #00a32a;
-	color: #fff;
-	font-size: 24px;
-	margin-bottom: 12px;
 }
 
 // Field warning (soft validation — yellow instead of red).
@@ -360,13 +367,12 @@
 	@extend %field-error-row;
 }
 
-// An amount field can show a hint too, so its error gets a span of its own
-// below the hint.
-.jetpack-paypal-payment-buttons__has-error .jetpack-paypal-payment-buttons__field-error {
+// The error goes below the field.
+.jetpack-paypal-payment-buttons__field-error {
 
 	@extend %field-error-row;
 
-	// Only when a hint sits above it.
+	// Only when a hint or a select is above it.
 	&:not(:first-child) {
 		margin-top: 8px;
 	}
@@ -547,33 +553,15 @@
 	}
 }
 
-// Image upload field in the create/edit form.
-.jetpack-paypal-payment-buttons__image-field {
-	margin-bottom: 16px;
-}
+// The form's own save, under its last panel. Padded like a panel, so it does
+// not read as the footer of the one above it.
+.jetpack-paypal-payment-buttons__form-footer {
+	padding: 16px;
 
-.jetpack-paypal-payment-buttons__image-preview {
-
-	img {
-		display: block;
-		max-width: 100%;
-		max-height: 200px;
-		width: auto;
-		height: auto;
-		border-radius: 4px;
-		border: 1px solid #e0e0e0;
-		margin-bottom: 8px;
+	.components-button {
+		inline-size: 100%;
+		justify-content: center;
 	}
-}
-
-.jetpack-paypal-payment-buttons__image-actions {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-
-.jetpack-paypal-payment-buttons__upload-button {
-	margin-bottom: 4px;
 }
 
 // ---------------------------------------------------------------
@@ -625,6 +613,19 @@
 	cursor: default;
 }
 
+// Gray until the block has a link. Repeated on hover, focus and active to
+// override the theme's button colors.
+.jetpack-paypal-button-preview__checkout-button.is-disabled {
+
+	&,
+	&:hover,
+	&:focus,
+	&:active {
+		background: #edf0f2;
+		color: rgba(0, 0, 0, 0.6);
+	}
+}
+
 // ---------------------------------------------------------------
 // Legacy Block Indicator
 // ---------------------------------------------------------------
@@ -640,6 +641,112 @@
 	p {
 		margin: 4px 0;
 	}
+}
+
+// Product images: the list under Details, and the one image a variant
+// option carries.
+.jetpack-paypal-images {
+	margin-bottom: 16px;
+}
+
+.jetpack-paypal-images--option {
+	margin-bottom: 0;
+}
+
+.jetpack-paypal-images__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 24px;
+	margin-bottom: 8px;
+
+	.components-base-control__label {
+		margin-bottom: 0;
+	}
+}
+
+.jetpack-paypal-images__errors {
+	margin: 0 0 8px;
+}
+
+.jetpack-paypal-images__list {
+	list-style: none;
+	margin: 0 0 8px;
+	padding: 0;
+	border: 1px solid rgba(0, 0, 0, 0.16);
+	border-radius: 2px;
+}
+
+.jetpack-paypal-images__row {
+	margin: 0;
+	padding: 8px;
+	border-block-end: 1px solid rgba(0, 0, 0, 0.16);
+
+	&:last-child {
+		border-block-end: 0;
+	}
+}
+
+.jetpack-paypal-images__item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.jetpack-paypal-images__thumb {
+	flex-shrink: 0;
+	width: 44px;
+	height: 44px;
+	object-fit: cover;
+	border-radius: 2px;
+	background: #f0f0f0;
+}
+
+.jetpack-paypal-images__thumb--empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #757575;
+}
+
+.jetpack-paypal-images__name {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 13px;
+	font-weight: 500;
+}
+
+.jetpack-paypal-images__badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-block-start: 8px;
+}
+
+.jetpack-paypal-images__badge {
+	display: inline-flex;
+	align-items: center;
+	min-height: 24px;
+	padding-inline: 8px;
+	border-radius: 2px;
+	background: #f0f0f0;
+	font-size: 12px;
+	line-height: 16px;
+}
+
+.jetpack-paypal-images__add.components-button {
+	width: 100%;
+	justify-content: center;
+}
+
+.jetpack-paypal-images__help {
+	margin: 8px 0 0;
+	font-size: 12px;
+	color: #757575;
 }
 
 // Variant builder.
@@ -710,18 +817,6 @@
 	}
 }
 
-.jetpack-paypal-payment-buttons__destructive-actions {
-	display: flex;
-	gap: 8px;
-	margin-top: 12px;
-}
-
-.jetpack-paypal-payment-buttons__manage-links {
-	margin-block: 16px 0;
-	padding-block-start: 16px;
-	border-block-start: 1px solid #ddd;
-}
-
 .jetpack-paypal-onboarding-frame {
 	position: fixed;
 	inset: 0;
@@ -777,28 +872,6 @@
 	margin-block-start: 24px;
 }
 
-.jetpack-paypal-payment-buttons__confirm-body {
-
-	p {
-		margin: 0 0 12px;
-	}
-
-	ul {
-		margin: 0;
-		padding-inline-start: 20px;
-		list-style: disc;
-	}
-
-	li {
-		margin-bottom: 6px;
-		color: #757575;
-
-		&:last-child {
-			margin-bottom: 0;
-		}
-	}
-}
-
 // Checkout options.
 // 16px between rows and 16px below the group. The gap above comes from
 // the toggle's own margin.
@@ -818,7 +891,7 @@
 }
 
 // ---------------------------------------------------------------
-// Styles tab — the inspector's own copy of the QR code
+// Style controls: the inspector's own copy of the QR code
 // ---------------------------------------------------------------
 
 .jetpack-paypal-payment-buttons__qr-inspector-preview {
@@ -901,13 +974,10 @@
 	}
 }
 
-// The link details view — the sidebar's default for a saved link. A plain
-// section with a divider, like the format section, not a collapsible panel.
+// The link's name and price, a plain section. The format section below has its
+// own top padding.
 .jetpack-paypal-payment-buttons__details {
-	padding: variables.$grid-unit-10 variables.$grid-unit-15 variables.$grid-unit-15;
-	// `.components-panel__body` draws its own borders with this gray, so the
-	// section sits flush with the panels stacked under it.
-	border-block-end: variables.$border-width solid colors.$gray-200;
+	padding: variables.$grid-unit-10 variables.$grid-unit-15 0;
 }
 
 .jetpack-paypal-payment-buttons__details-header {
@@ -936,19 +1006,15 @@
 	line-height: variables.$font-line-height-x-small;
 }
 
-// The rows step one unit further in than the title. The rule above them is this
-// list's own top border, since core styles every `hr` inside
-// `.interface-complementary-area` and that outranks a single class.
+// The rows are in a title-less panel, which adds the padding and the divider
+// above.
 .jetpack-paypal-payment-buttons__details-list {
 	display: grid;
 	// A fixed label column, so the values line up down the panel.
 	grid-template-columns: (variables.$grid-unit * 12) 1fr;
 	column-gap: variables.$grid-unit-10;
 	row-gap: 0;
-	margin-block: variables.$grid-unit-20 0;
-	margin-inline: variables.$grid-unit-15;
-	border-block-start: variables.$border-width solid colors.$gray-200;
-	padding-block-start: variables.$grid-unit-20;
+	margin: 0;
 	font-size: variables.$font-size-medium;
 	line-height: variables.$font-line-height-small;
 

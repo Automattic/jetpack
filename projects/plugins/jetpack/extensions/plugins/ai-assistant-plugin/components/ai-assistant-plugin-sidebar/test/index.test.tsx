@@ -183,10 +183,10 @@ jest.mock( '@wordpress/ui', () => ( {
 		),
 		{ Icon: () => <span data-testid="button-icon" /> }
 	),
-	Link: ( { children, href }: { children: React.ReactNode; href: string } ) => (
+	ButtonLink: ( { children, href }: { children: React.ReactNode; href: string } ) => (
 		<a href={ href }>{ children }</a>
 	),
-	LinkButton: ( { children, href }: { children: React.ReactNode; href: string } ) => (
+	Link: ( { children, href }: { children: React.ReactNode; href: string } ) => (
 		<a href={ href }>{ children }</a>
 	),
 	Notice: {
@@ -203,7 +203,7 @@ jest.mock( '@wordpress/ui', () => ( {
 		ActionLink: ( { children, href }: { children: React.ReactNode; href: string } ) => (
 			<a href={ href }>{ children }</a>
 		),
-		CloseIcon: ( { onClick }: { onClick?: () => void } ) => (
+		CloseIconButton: ( { onClick }: { onClick?: () => void } ) => (
 			<button onClick={ onClick }>Dismiss</button>
 		),
 	},
@@ -250,6 +250,7 @@ jest.mock( '../upgrade', () => ( {
 jest.mock( '../style.scss', () => ( {} ) );
 
 const AGENT_NOTICE_FEATURE = 'ai-sidebar-agent-notice';
+const AGENT_ENABLE_FEATURE = 'ai-sidebar-agent-enable';
 // What a site with AI on, the writing assistant and the image editor exposes.
 const DEFAULT_FEATURES = [
 	'ai-assistant-usage-panel',
@@ -288,7 +289,9 @@ describe( 'AiAssistantPluginSidebar', () => {
 		beforeEach( () => {
 			jest
 				.mocked( getFeatureAvailability )
-				.mockImplementation( feature => feature === AGENT_NOTICE_FEATURE );
+				.mockImplementation(
+					feature => feature === AGENT_NOTICE_FEATURE || feature === AGENT_ENABLE_FEATURE
+				);
 			( window as unknown as { agentsManagerData?: unknown } ).agentsManagerData = {
 				jetpackAiSidebar: { agentNoticeActionAvailable: true },
 			};

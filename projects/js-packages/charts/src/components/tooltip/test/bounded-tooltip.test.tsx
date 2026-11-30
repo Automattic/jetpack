@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { BoundedTooltip, getBoundedPosition } from '../private/bounded-tooltip';
+import type { BoundedTooltipProps } from '../private/bounded-tooltip';
 
 const BOX = { width: 208, height: 36 };
 const OFFSETS = { offsetLeft: 10, offsetTop: 10 };
@@ -63,6 +65,20 @@ describe( 'getBoundedPosition', () => {
 		).toEqual( { x: 138, y: 60 } );
 	} );
 
+	test( 'rounds a box pinned to a fractional edge inward, so it never pokes past it', () => {
+		// Rounded to the nearest pixel, 85.59 would end the box 0.41px past the edge and scroll the card.
+		expect(
+			getBoundedPosition( {
+				left: 100,
+				top: 50,
+				...OFFSETS,
+				box: { width: 302.59, height: 100 },
+				wrapper: { left: 0, top: 0, right: 388.18, bottom: 300 },
+				bounds: { left: 0, top: 0, right: 388.18, bottom: 300 },
+			} )
+		).toEqual( { x: 85, y: 60 } );
+	} );
+
 	test( 'may leave the wrapper as long as it stays inside the clipping ancestor', () => {
 		// Neither side fits the 346px wrapper, and the clipping card ends 14px
 		// past its right edge, so the box keeps the near side and stops there.
@@ -124,6 +140,87 @@ const rect = ( left: number, top: number, width: number, height: number ) =>
 describe( 'BoundedTooltip', () => {
 	afterEach( () => {
 		jest.restoreAllMocks();
+	} );
+
+	test( 'draws the package surface, not the visx default box', () => {
+		render(
+			<BoundedTooltip left={ 10 } top={ 10 } data-testid="box">
+				content
+			</BoundedTooltip>
+		);
+		const box = screen.getByTestId( 'box' );
+		expect( box ).toHaveClass( 'surface' );
+		expect( box ).not.toHaveStyle( { backgroundColor: 'white' } );
+		// toHaveStyle can't assert an absent inline style; box.style reads the empty string directly.
+		// eslint-disable-next-line jest-dom/prefer-to-have-style
+		expect( box.style.boxShadow ).toBe( '' );
+		// eslint-disable-next-line jest-dom/prefer-to-have-style
+		expect( box.style.padding ).toBe( '' );
+	} );
+
+	test( 'keeps a caller class beside the surface', () => {
+		render(
+			<BoundedTooltip left={ 10 } top={ 10 } className="extra" data-testid="box">
+				content
+			</BoundedTooltip>
+		);
+		expect( screen.getByTestId( 'box' ) ).toHaveClass( 'surface', 'extra' );
+	} );
+
+	test( 'drops the surface when unstyled', () => {
+		render(
+			<BoundedTooltip left={ 10 } top={ 10 } unstyled data-testid="box">
+				content
+			</BoundedTooltip>
+		);
+		expect( screen.getByTestId( 'box' ) ).not.toHaveClass( 'surface' );
+		expect( screen.getByTestId( 'box' ) ).not.toHaveClass( 'a8c-charts-tooltip-scope' );
+	} );
+
+	test( 're-declares the chart catalog on a styled box under its own class, out of reach of page-wide chart overrides', () => {
+		render(
+			<BoundedTooltip left={ 10 } top={ 10 } data-testid="box">
+				content
+			</BoundedTooltip>
+		);
+		const box = screen.getByTestId( 'box' );
+		expect( box ).toHaveClass( 'a8c-charts-tooltip-scope', 'surface' );
+		expect( box ).not.toHaveClass( 'a8c-charts-scope' );
+	} );
+
+	test( 'measures against the positioned wrapper past a display: contents element', () => {
+		jest.spyOn( Element.prototype, 'getBoundingClientRect' ).mockImplementation( function (
+			this: Element
+		) {
+			if ( this.classList.contains( 'visx-tooltip' ) ) {
+				return rect( 0, 0, 208, 36 );
+			}
+			return this.getAttribute( 'data-testid' ) === 'contents'
+				? rect( 0, 0, 0, 0 )
+				: rect( 0, 0, 600, 200 );
+		} );
+
+		render(
+			<div style={ { position: 'relative', overflow: 'hidden' } }>
+				<div data-testid="contents" style={ { display: 'contents' } }>
+					<BoundedTooltip left={ 300 } top={ 50 } unstyled data-testid="box">
+						content
+					</BoundedTooltip>
+				</div>
+			</div>
+		);
+
+		// Measured against the zero-size contents element, the box would flip to (82, 4).
+		expect( screen.getByTestId( 'box' ) ).toHaveStyle( { transform: 'translate(310px, 60px)' } );
+	} );
+
+	test( 'lets an inline style override the surface', () => {
+		render(
+			<BoundedTooltip left={ 10 } top={ 10 } style={ { background: 'red' } } data-testid="box">
+				content
+			</BoundedTooltip>
+		);
+		expect( screen.getByTestId( 'box' ) ).toHaveStyle( { background: 'rgb(255, 0, 0)' } );
 	} );
 
 	test( 'keeps the box inside an overflow-hidden ancestor that is wider than the wrapper', () => {
@@ -209,12 +306,59 @@ describe( 'BoundedTooltip', () => {
 				left: `${ pointerLeft }px`,
 				top: '-6px',
 				width: '12px',
-				height: '6px',
+				height: '7px',
 			} );
 			expect( screen.getByTestId( 'tooltip-axis-pointer' ) ).toHaveAttribute(
 				'aria-hidden',
 				'true'
 			);
+		}
+	);
+
+	// A box left where older inputs fit can overflow a scrolling card and flash a scrollbar under the chart.
+	test.each( [
+		[ 'content', { children: 'November 18' }, 'translate(110px, 60px)' ],
+		[ 'left', { left: 140 }, 'translate(150px, 60px)' ],
+		[ 'top', { top: 70 }, 'translate(110px, 80px)' ],
+		[ 'offsetLeft', { offsetLeft: 20 }, 'translate(120px, 60px)' ],
+		[ 'offsetTop', { offsetTop: 20 }, 'translate(110px, 70px)' ],
+		[ 'placement', { placement: 'beside' as const }, 'translate(110px, 50px)' ],
+	] )(
+		'keeps the box hidden at the wrapper origin until it is placed for its current %s',
+		( _input, change, placedAt ) => {
+			const seen: string[] = [];
+			// Lays out before the box is placed, as another part's layout effect can.
+			const Probe = () => {
+				useLayoutEffect( () => {
+					const box = screen.getByTestId( 'box' );
+					seen.push( `${ box.style.transform } ${ box.style.visibility }` );
+				} );
+				return null;
+			};
+			jest.spyOn( Element.prototype, 'getBoundingClientRect' ).mockImplementation( function (
+				this: Element
+			) {
+				return this.classList.contains( 'visx-tooltip' )
+					? rect( 0, 0, 208, 36 )
+					: rect( 0, 0, 400, 200 );
+			} );
+			const tooltip = ( props: BoundedTooltipProps ) => (
+				<div style={ { overflow: 'auto' } }>
+					<div style={ { position: 'relative' } }>
+						<BoundedTooltip left={ 100 } top={ 50 } data-testid="box" { ...props }>
+							{ props.children ?? 'November 10' }
+						</BoundedTooltip>
+						<Probe />
+					</div>
+				</div>
+			);
+
+			const { rerender } = render( tooltip( {} ) );
+			rerender( tooltip( change ) );
+
+			expect( seen ).toEqual( [ 'translate(0px) hidden', 'translate(0px) hidden' ] );
+			expect( screen.getByTestId( 'box' ) ).toHaveStyle( { transform: placedAt } );
+			expect( screen.getByTestId( 'box' ) ).not.toHaveStyle( { visibility: 'hidden' } );
 		}
 	);
 

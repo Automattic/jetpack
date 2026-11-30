@@ -6,16 +6,13 @@ import { useSectionTab } from '@jetpack-premium-analytics/routing';
 import {
 	ExporterCsvAction,
 	ReportDrilldownTable,
-	ReportErrorState,
 	ReportRecordsTable,
-	archivesCsvExporter,
-	postsPagesCsvExporter,
 } from '@jetpack-premium-analytics/widgets-toolkit';
-import { act, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, render, screen } from '@testing-library/react';
 /**
  * Internal dependencies
  */
+import { VIEW_LIVE_ACTION_ID } from '../view-live-action';
 import { usePostsReportRecords } from './config';
 import PostsReportPage from './page';
 import type { ReactNode } from 'react';
@@ -39,8 +36,9 @@ jest.mock( '@jetpack-premium-analytics/routing', () => ( {
 
 jest.mock( '@jetpack-premium-analytics/ui', () => ( {
 	DateFiltersPanel: () => null,
+	ROW_BATCH_SIZE: jest.requireActual( '@jetpack-premium-analytics/ui' ).ROW_BATCH_SIZE,
+	safeHttpUrl: jest.requireActual( '@jetpack-premium-analytics/ui' ).safeHttpUrl,
 	StatsBreadcrumbs: () => null,
-	StatsPageIcon: () => null,
 } ) );
 
 jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
@@ -49,51 +47,51 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 		return {
 			archivesCsvExporter: actual.archivesCsvExporter,
 			postsPagesCsvExporter: actual.postsPagesCsvExporter,
+			toViewLiveUrl: actual.toViewLiveUrl,
 		};
 	} )(),
 	formatLegendLabels: () => [],
-	ReportErrorState: jest.fn( ( { title, onRetry }: { title: string; onRetry: () => void } ) => (
-		<div data-testid="report-error-state">
-			<span>{ title }</span>
-			<button onClick={ onRetry }>Retry</button>
-		</div>
-	) ),
+	ReportErrorState: jest.requireActual( '@jetpack-premium-analytics/widgets-toolkit' )
+		.ReportErrorState,
+	StatsOptionsMenu: () => null,
 	ReportPageLayout: ( { children }: { children: ReactNode } ) => <>{ children }</>,
-	ReportPageShell: ( { actions, children }: { actions?: ReactNode; children: ReactNode } ) => (
+	ReportPageTabs: () => null,
+	ReportDrilldownTable: jest.fn( () => null ),
+	ReportRecordsTable: jest.fn( () => null ),
+	ReportThumbnail: ( { thumbnailUrl }: { thumbnailUrl?: string } ) =>
+		thumbnailUrl ? <img alt="" src={ thumbnailUrl } /> : null,
+	ExporterCsvAction: jest.fn( () => <button>Download</button> ),
+} ) );
+
+jest.mock( '@wordpress/admin-ui', () => ( {
+	Page: ( { actions, children }: { actions?: ReactNode; children: ReactNode } ) => (
 		<>
 			{ actions ? <div data-testid="page-actions">{ actions }</div> : null }
 			{ children }
 		</>
 	),
-	ReportPageTabs: () => null,
-	ReportDrilldownTable: jest.fn( () => null ),
-	ReportRecordsTable: jest.fn( () => null ),
-	ExporterCsvAction: jest.fn( () => <button>Download</button> ),
-	useReportRetry: ( refetch: () => unknown ) => () => {
-		void refetch();
-	},
-} ) );
-
-jest.mock( '@wordpress/admin-ui', () => ( {
 	Breadcrumbs: () => null,
 } ) );
 
-jest.mock( '@wordpress/route', () => ( {
-	Link: ( { children }: { children: ReactNode } ) => <a href="/post">{ children }</a>,
-	useNavigate: () => jest.fn(),
-	useSearch: () => ( {
+jest.mock( '@wordpress/route', () => {
+	// One object, as the router hands back while the search is unchanged.
+	const search = {
 		from: '2026-06-01T00:00:00+02:00',
 		to: '2026-06-30T23:59:59+02:00',
 		interval: 'day',
-	} ),
-} ) );
+	};
+	return {
+		Link: ( { children }: { children: ReactNode } ) => <a href="/post">{ children }</a>,
+		useNavigate: () => jest.fn(),
+		useSearch: () => search,
+	};
+} );
 
 const useRecordsMock = jest.mocked( usePostsReportRecords );
 const usePostThumbnailsMock = jest.mocked( usePostThumbnails );
 const useSectionTabMock = jest.mocked( useSectionTab );
 const exporterCsvActionMock = jest.mocked( ExporterCsvAction );
 const reportDrilldownTableMock = jest.mocked( ReportDrilldownTable );
-const reportErrorStateMock = jest.mocked( ReportErrorState );
 const reportRecordsTableMock = jest.mocked( ReportRecordsTable );
 
 /**
@@ -102,20 +100,18 @@ const reportRecordsTableMock = jest.mocked( ReportRecordsTable );
  * @param options            - Active report request state.
  * @param options.isFetching - Whether the active report is currently refetching.
  * @param options.isLoading  - Whether the active report is initially loading.
- * @param options.isError    - Whether the active report request failed.
  * @return The mocked records hook result.
  */
 function buildRecords( {
 	isFetching = false,
 	isLoading = false,
-	isError = false,
 }: {
 	isFetching?: boolean;
 	isLoading?: boolean;
-	isError?: boolean;
 } = {} ) {
 	return {
-		isError,
+		isError: false,
+		error: null,
 		refetch: jest.fn(),
 		posts: {
 			rows: [
@@ -130,7 +126,7 @@ function buildRecords( {
 			hasComparison: false,
 			isLoading,
 			isFetching,
-			isError,
+			isError: false,
 		},
 		archives: {
 			items: [],
@@ -147,29 +143,28 @@ describe( 'PostsReportPage', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
 		usePostThumbnailsMock.mockReturnValue( {} );
+		reportRecordsTableMock.mockImplementation( () => null );
 		useSectionTabMock.mockReturnValue( [ 'posts-pages', jest.fn() ] );
 	} );
 
-	it( 'wires the Posts & pages export into the page actions area', () => {
+	it( 'offers the live post from the row menu', () => {
 		const records = buildRecords();
 		useRecordsMock.mockReturnValue( records );
 
 		render( <PostsReportPage /> );
 
-		expect(
-			within( screen.getByTestId( 'page-actions' ) ).getByRole( 'button' )
-		).toHaveTextContent( 'Download' );
-		expect( exporterCsvActionMock.mock.calls[ 0 ][ 0 ] ).toEqual(
-			expect.objectContaining( {
-				exporter: postsPagesCsvExporter,
-				items: records.posts.rows,
-				status: records.posts,
-				reportParams: expect.objectContaining( {
-					from: '2026-06-01T00:00:00+02:00',
-					to: '2026-06-30T23:59:59+02:00',
-				} ),
-			} )
-		);
+		const action = reportRecordsTableMock.mock.calls[ 0 ][ 0 ].actions?.[ 0 ];
+		expect( action?.id ).toBe( VIEW_LIVE_ACTION_ID );
+		expect( action?.isEligible?.( records.posts.rows[ 0 ] ) ).toBe( true );
+	} );
+
+	it( 'gives the Posts & pages export the posts request status', () => {
+		const records = buildRecords();
+		useRecordsMock.mockReturnValue( records );
+
+		render( <PostsReportPage /> );
+
+		expect( exporterCsvActionMock.mock.calls[ 0 ][ 0 ].status ).toBe( records.posts );
 	} );
 
 	it( 'shows the Posts table loading while the active report is fetching', () => {
@@ -180,19 +175,20 @@ describe( 'PostsReportPage', () => {
 		expect( reportRecordsTableMock.mock.calls[ 0 ][ 0 ].isFetching ).toBe( true );
 	} );
 
-	it( 'resolves thumbnails for the visible posts page', () => {
+	it( 'resolves thumbnails for the rows the table has mounted', () => {
 		const records = buildRecords();
 		useRecordsMock.mockReturnValue( records );
 
 		render( <PostsReportPage /> );
 
-		expect( usePostThumbnailsMock ).toHaveBeenCalledWith( [] );
+		expect( usePostThumbnailsMock ).toHaveBeenCalledWith( [], 50 );
 
 		act( () => {
 			reportRecordsTableMock.mock.calls[ 0 ][ 0 ].onChangePageItems?.( records.posts.rows );
 		} );
 
-		expect( usePostThumbnailsMock ).toHaveBeenLastCalledWith( records.posts.rows );
+		expect( usePostThumbnailsMock ).toHaveBeenLastCalledWith( records.posts.rows, 50 );
+		expect( reportRecordsTableMock ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'draws each post thumbnail beside its title', () => {
@@ -200,30 +196,39 @@ describe( 'PostsReportPage', () => {
 
 		render( <PostsReportPage /> );
 
-		const { fields, initialView } = reportRecordsTableMock.mock.calls[ 0 ][ 0 ];
-		expect( initialView ).toMatchObject( { titleField: 'title', mediaField: 'thumbnail' } );
-		expect( fields.map( field => field.id ) ).toEqual(
-			expect.arrayContaining( [ 'title', 'thumbnail' ] )
+		expect( reportRecordsTableMock.mock.calls[ 0 ][ 0 ].initialView ).toMatchObject( {
+			titleField: 'title',
+			mediaField: 'thumbnail',
+		} );
+	} );
+
+	it( "hands each resolved thumbnail to its row's thumbnail cell", () => {
+		const records = buildRecords();
+		useRecordsMock.mockReturnValue( records );
+		usePostThumbnailsMock.mockReturnValue( { 42: 'https://example.com/42.jpg' } );
+		reportRecordsTableMock.mockImplementation( ( { data, fields } ) => {
+			const thumbnail = fields.find( field => field.id === 'thumbnail' );
+			// eslint-disable-next-line testing-library/render-result-naming-convention -- `render` here is the DataViews field render component, not RTL's render result.
+			const Cell = thumbnail?.render;
+			return Cell ? <Cell item={ data[ 0 ] } field={ thumbnail as never } /> : null;
+		} );
+
+		render( <PostsReportPage /> );
+
+		expect( screen.getByRole( 'presentation' ) ).toHaveAttribute(
+			'src',
+			'https://example.com/42.jpg'
 		);
 	} );
 
-	it( 'wires the Archives export to the archives tree', () => {
+	it( 'gives the Archives export the archives request status', () => {
 		const records = buildRecords();
-		records.archives.items = [
-			{ label: 'cat', value: 8, link: 'https://example.com/category/news', children: null },
-		] as typeof records.archives.items;
 		useSectionTabMock.mockReturnValue( [ 'archives', jest.fn() ] );
 		useRecordsMock.mockReturnValue( records );
 
 		render( <PostsReportPage /> );
 
-		expect( exporterCsvActionMock.mock.calls[ 0 ][ 0 ] ).toEqual(
-			expect.objectContaining( {
-				exporter: archivesCsvExporter,
-				items: records.archives.items,
-				status: records.archives,
-			} )
-		);
+		expect( exporterCsvActionMock.mock.calls[ 0 ][ 0 ].status ).toBe( records.archives );
 	} );
 
 	it( 'renders Archives through the nested drilldown table', () => {
@@ -255,6 +260,8 @@ describe( 'PostsReportPage', () => {
 			expect.objectContaining( {
 				data: records.archives.rows,
 				hideLevelMarkers: true,
+				collapsible: true,
+				defaultExpanded: 'none',
 				isFetching: true,
 				searchLabel: 'Search archives',
 			} )
@@ -262,28 +269,5 @@ describe( 'PostsReportPage', () => {
 		expect( drilldownProps.getItemParentId?.( records.archives.rows[ 1 ] ) ).toBe( 'tags-0' );
 		expect( drilldownProps.getItemId( records.archives.rows[ 1 ] ) ).toBe( 'tags-0-0' );
 		expect( reportRecordsTableMock ).not.toHaveBeenCalled();
-	} );
-
-	it( 'renders the error state instead of the records table', () => {
-		useRecordsMock.mockReturnValue( buildRecords( { isError: true } ) );
-
-		render( <PostsReportPage /> );
-
-		expect( screen.getByTestId( 'report-error-state' ) ).toHaveTextContent(
-			'Unable to load posts'
-		);
-		expect( reportErrorStateMock ).toHaveBeenCalled();
-		expect( reportRecordsTableMock ).not.toHaveBeenCalled();
-		expect( reportDrilldownTableMock ).not.toHaveBeenCalled();
-	} );
-
-	it( 'refetches the report when Retry is clicked', async () => {
-		const records = buildRecords( { isError: true } );
-		useRecordsMock.mockReturnValue( records );
-
-		render( <PostsReportPage /> );
-		await userEvent.setup().click( screen.getByRole( 'button', { name: 'Retry' } ) );
-
-		expect( records.refetch ).toHaveBeenCalledTimes( 1 );
 	} );
 } );

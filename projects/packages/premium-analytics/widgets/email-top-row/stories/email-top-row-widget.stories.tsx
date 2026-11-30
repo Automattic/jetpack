@@ -122,8 +122,7 @@ export const Error: Story = {
 };
 
 /**
- * Resolved with no stats for the email: the widget shows its empty state (the
- * envelope glyph and "No stats are available for this email yet.").
+ * Resolved with no stats for the email: the widget shows its empty state.
  */
 export const Empty: Story = {
 	render: args => renderEmailTopRow( args, 2003 ),
@@ -167,6 +166,7 @@ function EmailTopRowDashboardStory( { metric, ...dashboardArgs }: EmailTopRowDas
 }
 
 export const WidgetDashboardWithWidget: StoryObj< EmailTopRowDashboardStoryProps > = {
+	tags: [ 'widget-dashboard' ],
 	render: args => <EmailTopRowDashboardStory { ...args } />,
 	args: {
 		...DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,

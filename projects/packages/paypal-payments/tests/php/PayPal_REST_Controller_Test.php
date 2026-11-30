@@ -32,6 +32,18 @@ class PayPal_REST_Controller_Test extends TestCase {
 	use PayPal_Tracks_Events;
 
 	/**
+	 * Every OAuth scope a seller grants when they accept the referral.
+	 */
+	private const SCOPES = array(
+		'https://uri.paypal.com/services/payments/realtimepayment',
+		'https://uri.paypal.com/services/payments/partnerfee',
+		'https://uri.paypal.com/services/payments/refund',
+		'https://uri.paypal.com/services/customer/merchant-integrations/read',
+		'https://uri.paypal.com/services/payments/payment/authcapture',
+		'https://uri.paypal.com/services/checkout/payment-resources/readwrite',
+	);
+
+	/**
 	 * Clean up after each test.
 	 */
 	protected function tearDown(): void {
@@ -113,6 +125,22 @@ class PayPal_REST_Controller_Test extends TestCase {
 				'message' => 'OK',
 			),
 			'body'     => wp_json_encode( $body, JSON_UNESCAPED_SLASHES ),
+		);
+	}
+
+	/**
+	 * The OAuth integrations on a merchant integration record.
+	 *
+	 * @param array $scopes Scope URIs the seller granted.
+	 * @return array
+	 */
+	private function oauth_integrations( array $scopes = self::SCOPES ) {
+		return array(
+			array(
+				'oauth_third_party' => array(
+					array( 'scopes' => $scopes ),
+				),
+			),
 		);
 	}
 
@@ -703,9 +731,10 @@ class PayPal_REST_Controller_Test extends TestCase {
 				'/paypal/platform/merchant-integration' => $this->http_response(
 					200,
 					array(
-						'merchant_id'   => 'MERCHANT1',
-						'tracking_id'   => 'woo-ncps-1234-1',
-						'primary_email' => 'junior@sports.com',
+						'merchant_id'        => 'MERCHANT1',
+						'tracking_id'        => 'woo-ncps-1234-1',
+						'primary_email'      => 'junior@sports.com',
+						'oauth_integrations' => $this->oauth_integrations(),
 					)
 				),
 				'/paypal/platform/request'              => $this->http_response(
@@ -727,6 +756,61 @@ class PayPal_REST_Controller_Test extends TestCase {
 		$this->assertSame( 'MERCHANT1', $result->get_data()['merchant_id'] );
 		$this->assertSame( 'junior@sports.com', $result->get_data()['account_email'] );
 		$this->assertSame( 'partner_referrals', $result->get_data()['method'] );
+	}
+
+	/**
+	 * Test that empty scopes return the permissions error and record a failed connection.
+	 */
+	public function test_onboarding_complete_returns_the_permissions_error_for_empty_scopes() {
+		wp_set_current_user( self::factory_create_admin_user() );
+		$this->set_up_blog_connection();
+		PayPal_OAuth::set_environment( 'sandbox' );
+		set_transient( PayPal_Partner_Onboarding::TRACKING_ID_TRANSIENT_KEY, 'woo-ncps-1234-1', 1800 );
+		$this->mock_http_routes(
+			array(
+				'/paypal/platform/merchant-integration' => $this->http_response(
+					200,
+					array(
+						'merchant_id'        => 'MERCHANT1',
+						'tracking_id'        => 'woo-ncps-1234-1',
+						'oauth_integrations' => $this->oauth_integrations( array() ),
+					)
+				),
+				'/paypal/platform/request'              => $this->http_response(
+					200,
+					array(
+						'status' => 200,
+						'body'   => wp_json_encode( array( 'resources' => array() ), JSON_UNESCAPED_SLASHES ),
+					)
+				),
+			)
+		);
+
+		$result = PayPal_REST_Controller::handle_onboarding_complete(
+			new \WP_REST_Request( 'POST', '/wpcom/v2/paypal/onboarding/complete' )
+		);
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'paypal_onboarding_missing_scopes', $result->get_error_code() );
+		$this->assertSame(
+			"PayPal didn't grant the permissions this block needs. Connect again and approve all permissions.",
+			$result->get_error_message()
+		);
+		$this->assertSame( 403, $result->get_error_data()['status'] );
+		$this->assertEmpty( PayPal_Partner_Onboarding::get_merchant_id() );
+		$this->assertSame(
+			array(
+				array(
+					'event_name' => 'jetpack_paypal_connection_failed',
+					'properties' => array(
+						'environment' => 'sandbox',
+						'method'      => 'partner_referrals',
+						'error_code'  => 'paypal_onboarding_missing_scopes',
+					),
+				),
+			),
+			$this->recorded_events()
+		);
 	}
 
 	/**
@@ -774,6 +858,49 @@ class PayPal_REST_Controller_Test extends TestCase {
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertEquals( 'paypal_no_merchant_info', $result->get_error_code() );
+	}
+
+	/**
+	 * Test that merchant status returns PayPal's notice for an unconfirmed email.
+	 */
+	public function test_merchant_status_returns_the_email_notice() {
+		wp_set_current_user( self::factory_create_admin_user() );
+		$this->set_up_blog_connection();
+		PayPal_OAuth::set_environment( 'sandbox' );
+		update_option( PayPal_Partner_Onboarding::MERCHANT_ID_OPTION_KEY, 'MERCHANT1', false );
+		update_option( PayPal_Partner_Onboarding::ONBOARDING_METHOD_OPTION_KEY, PayPal_Partner_Onboarding::ONBOARDING_METHOD, false );
+		$this->mock_http_routes(
+			array(
+				'/paypal/platform/merchant-integration' => $this->http_response(
+					200,
+					array(
+						'merchant_id'             => 'MERCHANT1',
+						'primary_email'           => 'junior@sports.com',
+						'payments_receivable'     => true,
+						'primary_email_confirmed' => false,
+						'products'                => array( array( 'name' => 'EXPRESS_CHECKOUT' ) ),
+						'oauth_integrations'      => $this->oauth_integrations(),
+					)
+				),
+			)
+		);
+		$this->register_paypal_routes();
+
+		$response = rest_get_server()->dispatch( new \WP_REST_Request( 'GET', '/wpcom/v2/paypal/onboarding/status' ) );
+
+		$this->assertSame( 200, $response->get_status(), wp_json_encode( $response->get_data(), JSON_UNESCAPED_SLASHES ) );
+		$this->assertSame(
+			array(
+				'merchant_id'             => 'MERCHANT1',
+				'payments_receivable'     => true,
+				'primary_email_confirmed' => false,
+				'products'                => array( array( 'name' => 'EXPRESS_CHECKOUT' ) ),
+				'notices'                 => array(
+					'Attention: Please confirm your email address on https://www.sandbox.paypal.com/businessprofile/settings in order to receive payments! You currently cannot receive payments.',
+				),
+			),
+			$response->get_data()
+		);
 	}
 
 	// --- Button read routes ---
@@ -1124,6 +1251,51 @@ class PayPal_REST_Controller_Test extends TestCase {
 		);
 	}
 
+	/**
+	 * The payment holding that line item, as a GET returns it.
+	 *
+	 * @return array
+	 */
+	private function one_line_item_payment() {
+		return array(
+			'id'               => 'PLB-42',
+			'status'           => 'ACTIVE',
+			'type'             => 'BUY_NOW',
+			'integration_mode' => 'LINK',
+			'reusable'         => 'MULTIPLE',
+			'line_items'       => $this->one_line_item(),
+		);
+	}
+
+	/**
+	 * Stand in for PayPal on an update: the GET hands back $current, the PUT answers 204.
+	 *
+	 * @param array $current  The payment as PayPal holds it.
+	 * @param array $requests Optional. Collected by reference as [ method, body ] pairs.
+	 */
+	private function mock_update_round_trip( array $current, &$requests = null ) {
+		$requests = array();
+		add_filter(
+			'pre_http_request',
+			function ( $preempt, $args, $url ) use ( $current, &$requests ) {
+				if ( false === strpos( $url, '/v1/checkout/payment-resources' ) ) {
+					return $preempt;
+				}
+				$method     = $args['method'] ?? '';
+				$requests[] = array(
+					'method' => $method,
+					'body'   => (array) json_decode( (string) ( $args['body'] ?? '' ), true ),
+				);
+				if ( 'PUT' === $method ) {
+					return $this->http_response( 204, array() );
+				}
+				return $this->http_response( 200, $current );
+			},
+			10,
+			3
+		);
+	}
+
 	public function test_create_button_returns_the_block_attributes_with_the_sdk_url() {
 		// Otherwise a new stacked block saves an empty scriptSrc and stays that way:
 		// the mount GET comes after the post is serialized.
@@ -1196,23 +1368,20 @@ class PayPal_REST_Controller_Test extends TestCase {
 	}
 
 	/**
-	 * Test that an update makes one round trip in either mode while the snippets flag
+	 * Test that an update skips the re-read in either mode while the snippets flag
 	 * is absent.
 	 *
 	 * A link or QR block sharing a stacked block's payment sends BUTTON too, and only ever
-	 * wants the echo. The flag alone buys the read.
+	 * wants the echo. The flag alone buys the re-read; the read before the write is not it.
 	 *
 	 * @param string $integration_mode The mode the update sends.
 	 * @dataProvider integration_modes_provider
 	 */
 	#[DataProvider( 'integration_modes_provider' )]
-	public function test_update_button_keeps_its_single_round_trip_without_the_snippets_flag( $integration_mode ) {
+	public function test_update_button_skips_the_re_read_without_the_snippets_flag( $integration_mode ) {
 		$this->set_up_connected_admin_state();
 		$requests = array();
-		$this->mock_http_routes(
-			array( '/v1/checkout/payment-resources' => $this->http_response( 204, array() ) ),
-			$requests
-		);
+		$this->mock_update_round_trip( $this->one_line_item_payment(), $requests );
 
 		$request = new \WP_REST_Request( 'PUT', '/wpcom/v2/paypal/buttons/PLB-43' );
 		$request->set_param( 'resource_id', 'PLB-43' );
@@ -1222,8 +1391,8 @@ class PayPal_REST_Controller_Test extends TestCase {
 
 		$data = PayPal_REST_Controller::handle_update_button( $request )->get_data();
 
-		$this->assertCount( 1, $requests );
-		// The echo has no `id`, so mapping it would blank the block's resourceId.
+		$this->assertSame( array( 'GET', 'PUT' ), array_column( $requests, 'method' ) );
+		// The echo has no code_snippets, so mapping it would blank a stacked block's scriptSrc.
 		$this->assertArrayNotHasKey( 'attributes', $data );
 	}
 
@@ -1249,6 +1418,10 @@ class PayPal_REST_Controller_Test extends TestCase {
 				if ( 'PUT' === ( $args['method'] ?? '' ) ) {
 					return $this->http_response( 204, array() );
 				}
+				// The read before the write succeeds; only the re-read fails.
+				if ( 1 === count( array_keys( $methods, 'GET', true ) ) ) {
+					return $this->http_response( 200, $this->one_line_item_payment() );
+				}
 				return new \WP_Error( 'http_request_failed', 'Connection timed out' );
 			},
 			10,
@@ -1269,10 +1442,89 @@ class PayPal_REST_Controller_Test extends TestCase {
 		$this->assertArrayNotHasKey( 'attributes', $result->get_data() );
 		// The save goes out once, whatever the re-read does.
 		$this->assertCount( 1, array_keys( $methods, 'PUT', true ) );
-		$this->assertNotEmpty(
-			array_keys( $methods, 'GET', true ),
+		$this->assertSame( array( 'GET', 'PUT' ), array_slice( $methods, 0, 2 ) );
+		$this->assertContains(
+			'GET',
+			array_slice( $methods, 2 ),
 			'The echo is the fallback -- the re-read still has to be attempted.'
 		);
+	}
+
+	/**
+	 * The PUT body is the block laid over a fresh read, not over the cached copy.
+	 *
+	 * A link made through PayPal's API can carry keys the block has no control for, and
+	 * the cached copy may predate a change made the same way.
+	 */
+	public function test_update_lays_the_block_over_a_fresh_read() {
+		$this->set_up_connected_admin_state();
+		set_transient(
+			'paypal_resource_plb-42',
+			array_merge( $this->one_line_item_payment(), array( 'from_cache' => true ) ),
+			300
+		);
+		$current                                   = $this->one_line_item_payment();
+		$current['future_field']                   = 'kept';
+		$current['line_items'][0]['future_detail'] = 'kept';
+		$current['line_items'][0]['taxes']         = array(
+			array(
+				'type'  => 'PERCENTAGE',
+				'value' => '7.5',
+			),
+		);
+		$requests                                  = array();
+		$this->mock_update_round_trip( $current, $requests );
+
+		$request = new \WP_REST_Request( 'PUT', '/wpcom/v2/paypal/buttons/PLB-42' );
+		$request->set_param( 'resource_id', 'PLB-42' );
+		$request->set_param( 'type', 'BUY_NOW' );
+		$request->set_param( 'integration_mode', 'LINK' );
+		$request->set_param( 'line_items', $this->one_line_item() );
+
+		$result = PayPal_REST_Controller::handle_update_button( $request );
+
+		$this->assertInstanceOf( \WP_REST_Response::class, $result );
+		$put = (array) $requests[1]['body'];
+		$this->assertSame( 'kept', $put['future_field'] );
+		$this->assertSame( 'kept', $put['line_items'][0]['future_detail'] );
+		$this->assertArrayNotHasKey( 'taxes', $put['line_items'][0], 'A tax the block turned off came back from the read.' );
+		$this->assertArrayNotHasKey( 'from_cache', $put, 'The merge used the cached copy instead of a fresh read.' );
+		$this->assertArrayNotHasKey( 'status', $put );
+	}
+
+	/**
+	 * A read that fails stops the save, so a PUT never goes out without the keys it would drop.
+	 */
+	public function test_update_sends_no_put_when_the_read_fails() {
+		$this->set_up_connected_admin_state();
+		$methods = array();
+		add_filter(
+			'pre_http_request',
+			function ( $preempt, $args ) use ( &$methods ) {
+				$methods[] = $args['method'] ?? '';
+				return $this->http_response(
+					404,
+					array(
+						'name'    => 'RESOURCE_NOT_FOUND',
+						'message' => 'The specified resource does not exist.',
+					)
+				);
+			},
+			10,
+			3
+		);
+
+		$request = new \WP_REST_Request( 'PUT', '/wpcom/v2/paypal/buttons/PLB-42' );
+		$request->set_param( 'resource_id', 'PLB-42' );
+		$request->set_param( 'type', 'BUY_NOW' );
+		$request->set_param( 'integration_mode', 'LINK' );
+		$request->set_param( 'line_items', $this->one_line_item() );
+
+		$result = PayPal_REST_Controller::handle_update_button( $request );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 404, $result->get_error_data()['status'] );
+		$this->assertSame( array( 'GET' ), $methods );
 	}
 
 	/**
@@ -1283,7 +1535,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_keeps_an_unknown_amount_type() {
 		$this->set_up_connected_admin_state();
-		$this->mock_http_response( 204, '' );
+		$this->mock_update_round_trip( $this->one_line_item_payment() );
 
 		$request = new \WP_REST_Request( 'PUT', '/wpcom/v2/paypal/buttons/PLB-42' );
 		$request->set_param( 'resource_id', 'PLB-42' );
@@ -1330,7 +1582,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_keeps_fields_set_outside_the_form() {
 		$this->set_up_connected_admin_state();
-		$this->mock_http_response( 204, '' );
+		$this->mock_update_round_trip( $this->one_line_item_payment() );
 
 		$request = new \WP_REST_Request( 'PUT', '/wpcom/v2/paypal/buttons/PLB-42' );
 		$request->set_param( 'resource_id', 'PLB-42' );
@@ -1493,7 +1745,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_sends_address_collection_when_on() {
 		$this->set_up_connected_admin_state();
-		$this->mock_http_response( 204, '' );
+		$this->mock_update_round_trip( $this->one_line_item_payment() );
 
 		$request = new \WP_REST_Request( 'PUT', '/wpcom/v2/paypal/buttons/PLB-42' );
 		$request->set_param( 'resource_id', 'PLB-42' );
@@ -1524,7 +1776,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_drops_a_whitespace_only_product_id() {
 		$this->set_up_connected_admin_state();
-		$this->mock_http_response( 204, '' );
+		$this->mock_update_round_trip( $this->one_line_item_payment() );
 
 		$request = new \WP_REST_Request( 'PUT', '/wpcom/v2/paypal/buttons/PLB-42' );
 		$request->set_param( 'resource_id', 'PLB-42' );
@@ -1558,7 +1810,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_keeps_a_zero_amount() {
 		$this->set_up_connected_admin_state();
-		$this->mock_http_response( 204, '' );
+		$this->mock_update_round_trip( $this->one_line_item_payment() );
 
 		$request = new \WP_REST_Request( 'PUT', '/wpcom/v2/paypal/buttons/PLB-42' );
 		$request->set_param( 'resource_id', 'PLB-42' );
@@ -1600,7 +1852,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_keeps_a_tax_without_a_name() {
 		$this->set_up_connected_admin_state();
-		$this->mock_http_response( 204, '' );
+		$this->mock_update_round_trip( $this->one_line_item_payment() );
 
 		$request = new \WP_REST_Request( 'PUT', '/wpcom/v2/paypal/buttons/PLB-42' );
 		$request->set_param( 'resource_id', 'PLB-42' );
@@ -1647,7 +1899,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_keeps_a_tax_name_the_payment_already_has() {
 		$this->set_up_connected_admin_state();
-		$this->mock_http_response( 204, '' );
+		$this->mock_update_round_trip( $this->one_line_item_payment() );
 
 		$request = new \WP_REST_Request( 'PUT', '/wpcom/v2/paypal/buttons/PLB-42' );
 		$request->set_param( 'resource_id', 'PLB-42' );
@@ -1695,7 +1947,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_keeps_a_paypal_profile_tax_without_a_name() {
 		$this->set_up_connected_admin_state();
-		$this->mock_http_response( 204, '' );
+		$this->mock_update_round_trip( $this->one_line_item_payment() );
 
 		$request = new \WP_REST_Request( 'PUT', '/wpcom/v2/paypal/buttons/PLB-42' );
 		$request->set_param( 'resource_id', 'PLB-42' );
@@ -1776,6 +2028,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 			'/environment'                               => array( 'POST' ),
 			'/buttons'                                   => array( 'GET', 'POST' ),
 			'/buttons/(?P<resource_id>PLB-[A-Za-z0-9]+)' => array( 'DELETE', 'GET', 'PUT' ),
+			'/images'                                    => array( 'DELETE', 'POST' ),
 		);
 	}
 
@@ -2230,8 +2483,9 @@ class PayPal_REST_Controller_Test extends TestCase {
 				'/paypal/platform/merchant-integration' => $this->http_response(
 					200,
 					array(
-						'merchant_id' => 'MERCHANT1',
-						'tracking_id' => 'woo-ncps-1234-1',
+						'merchant_id'        => 'MERCHANT1',
+						'tracking_id'        => 'woo-ncps-1234-1',
+						'oauth_integrations' => $this->oauth_integrations(),
 					)
 				),
 				'/paypal/platform/request'              => $this->http_response(
@@ -2492,6 +2746,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 						'integration_mode' => 'BUTTON',
 						'currency'         => 'EUR',
 						'has_variants'     => false,
+						'image_count'      => 0,
 					),
 				),
 			),
@@ -2661,7 +2916,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 		$this->assertSame( 'jetpack_paypal_button_created', $events[0]['event_name'] );
 		$this->assertSame( get_current_user_id(), $events[0]['user']->ID );
 		$this->assertSame(
-			array( 'environment', 'integration_mode', 'currency', 'has_variants', 'blog_id', 'platform' ),
+			array( 'environment', 'integration_mode', 'currency', 'has_variants', 'image_count', 'blog_id', 'platform' ),
 			array_keys( $events[0]['properties'] )
 		);
 		$this->assertSame( 1234, $events[0]['properties']['blog_id'] );
@@ -2738,6 +2993,509 @@ class PayPal_REST_Controller_Test extends TestCase {
 		$request->set_param( 'line_items', array( $line_item ) );
 
 		return $request;
+	}
+
+	// --- Product images ---
+
+	/**
+	 * A small PNG in the media library, as the media modal leaves one.
+	 *
+	 * @param string $mime  The attachment's MIME type.
+	 * @param int    $width The width kept in its metadata.
+	 * @return int The attachment id.
+	 */
+	private function create_image_attachment( $mime = 'image/png', $width = 20 ) {
+		$path = tempnam( sys_get_temp_dir(), 'ppimg' );
+		imagepng( imagecreatetruecolor( 20, 20 ), $path );
+
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_mime_type' => $mime,
+				'post_title'     => 'photo',
+				'post_status'    => 'inherit',
+			),
+			$path
+		);
+		wp_update_attachment_metadata(
+			$attachment_id,
+			array(
+				'width'  => $width,
+				'height' => 20,
+				'file'   => $path,
+			)
+		);
+
+		return $attachment_id;
+	}
+
+	/**
+	 * An upload request for the given attachments.
+	 *
+	 * @param int[] $attachment_ids The attachments.
+	 * @return \WP_REST_Request
+	 */
+	private function upload_request( array $attachment_ids ) {
+		$request = new \WP_REST_Request( 'POST', '/wpcom/v2/paypal/images' );
+		$request->set_param( 'attachment_ids', $attachment_ids );
+
+		return $request;
+	}
+
+	/**
+	 * PayPal's 207 answer to an upload.
+	 *
+	 * @param array $rows One row per file.
+	 * @return array
+	 */
+	private function upload_response( array $rows ) {
+		return $this->http_response( 207, array( 'images' => $rows ) );
+	}
+
+	public function test_upload_images_sends_the_files_and_reports_each_row() {
+		$this->set_up_connected_admin_state();
+		$first    = $this->create_image_attachment();
+		$second   = $this->create_image_attachment();
+		$requests = array();
+		$this->mock_http_routes(
+			array(
+				PayPal_API_Client::IMAGES_ENDPOINT => $this->upload_response(
+					array(
+						array(
+							'asset_id' => 'ASSET-1',
+							'status'   => 'APPROVED',
+							'sizes'    => array(
+								array(
+									'type' => 'thumbnail',
+									'url'  => 'https://pics.sandbox.paypal.com/t.jpg',
+								),
+								array(
+									'type' => 'medium',
+									'url'  => 'https://pics.sandbox.paypal.com/m.jpg',
+								),
+							),
+						),
+						array(
+							'error'       => array(
+								'name'    => 'IMAGE_REJECTED',
+								'message' => 'Rejected',
+							),
+							'input_index' => 1,
+						),
+					)
+				),
+			),
+			$requests
+		);
+
+		$response = PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $first, $second ) ) );
+
+		$this->assertInstanceOf( \WP_REST_Response::class, $response );
+		$this->assertCount( 1, $requests );
+		$this->assertStringStartsWith( 'multipart/form-data; boundary=', $requests[0]['args']['headers']['Content-Type'] );
+		$this->assertSame( 2, substr_count( $requests[0]['args']['body'], 'name="files"' ) );
+		$this->assertStringContainsString( 'Content-Type: image/png', $requests[0]['args']['body'] );
+
+		$rows = $response->get_data()['images'];
+		$this->assertSame(
+			array(
+				'attachment_id' => $first,
+				'asset_id'      => 'ASSET-1',
+				'status'        => 'APPROVED',
+				'url'           => 'https://pics.sandbox.paypal.com/m.jpg',
+				'thumbnail_url' => 'https://pics.sandbox.paypal.com/t.jpg',
+			),
+			$rows[0]
+		);
+		$this->assertSame( $second, $rows[1]['attachment_id'] );
+		$this->assertSame( 'IMAGE_REJECTED', $rows[1]['error']['name'] );
+		$this->assertStringContainsString( 'content check', $rows[1]['error']['message'] );
+	}
+
+	/**
+	 * A file PayPal would refuse never goes, and does not hold the others back.
+	 */
+	public function test_upload_images_refuses_an_unsupported_file_and_sends_the_rest() {
+		$this->set_up_connected_admin_state();
+		$gif      = $this->create_image_attachment( 'image/gif' );
+		$png      = $this->create_image_attachment();
+		$requests = array();
+		$this->mock_http_routes(
+			array(
+				PayPal_API_Client::IMAGES_ENDPOINT => $this->upload_response(
+					array(
+						array(
+							'asset_id' => 'ASSET-2',
+							'status'   => 'IN_REVIEW',
+						),
+					)
+				),
+			),
+			$requests
+		);
+
+		$rows = PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $gif, $png ) ) )->get_data()['images'];
+
+		$this->assertSame( 1, substr_count( $requests[0]['args']['body'], 'name="files"' ) );
+		$this->assertSame( 'UNSUPPORTED_FORMAT', $rows[0]['error']['name'] );
+		$this->assertSame(
+			array(
+				'attachment_id' => $png,
+				'asset_id'      => 'ASSET-2',
+				'status'        => 'IN_REVIEW',
+				'url'           => '',
+				'thumbnail_url' => '',
+			),
+			$rows[1]
+		);
+	}
+
+	public function test_upload_images_calls_paypal_with_nothing_when_every_file_is_refused() {
+		$this->set_up_connected_admin_state();
+		$wide     = $this->create_image_attachment( 'image/png', 9001 );
+		$requests = array();
+		$this->mock_http_routes( array(), $requests );
+
+		$rows = PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $wide, 999999 ) ) )->get_data()['images'];
+
+		$this->assertSame( array(), $requests );
+		$this->assertSame( 'DIMENSION_OUT_OF_RANGE', $rows[0]['error']['name'] );
+		$this->assertSame( 'IMAGE_NOT_FOUND', $rows[1]['error']['name'] );
+	}
+
+	/**
+	 * An attachment whose file is not on this server's disk, as on a site that keeps media on a CDN.
+	 *
+	 * @param array $meta Its metadata.
+	 * @return int The attachment id.
+	 */
+	private function create_cdn_attachment( array $meta = array() ) {
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_mime_type' => 'image/png',
+				'post_title'     => 'photo',
+				'post_status'    => 'inherit',
+			),
+			'cdn/photo-cdn.png'
+		);
+		wp_update_attachment_metadata( $attachment_id, $meta );
+
+		return $attachment_id;
+	}
+
+	public function test_upload_images_fetches_a_file_that_is_not_on_disk() {
+		$this->set_up_connected_admin_state();
+		$requests = array();
+		$this->mock_http_routes(
+			array(
+				'photo-cdn.png'                    => array(
+					'response' => array(
+						'code'    => 200,
+						'message' => 'OK',
+					),
+					'body'     => 'cdn-bytes',
+				),
+				PayPal_API_Client::IMAGES_ENDPOINT => $this->upload_response( array( array( 'asset_id' => 'ASSET-3' ) ) ),
+			),
+			$requests
+		);
+
+		$rows = PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $this->create_cdn_attachment() ) ) )->get_data()['images'];
+
+		$this->assertSame( 'ASSET-3', $rows[0]['asset_id'] );
+		$this->assertStringContainsString( "filename=\"photo-cdn.png\"\r\nContent-Type: image/png\r\n\r\ncdn-bytes\r\n", $requests[1]['args']['body'] );
+	}
+
+	/**
+	 * @param array  $meta       The attachment's metadata.
+	 * @param string $error_name The error its row carries.
+	 * @param string $message    Part of the message for the merchant.
+	 * @dataProvider unsendable_files_provider
+	 */
+	#[DataProvider( 'unsendable_files_provider' )]
+	public function test_upload_images_refuses_a_file_it_cannot_send( array $meta, $error_name, $message ) {
+		$this->set_up_connected_admin_state();
+		$requests = array();
+		$this->mock_http_routes( array( 'photo-cdn.png' => $this->http_response( 404, array() ) ), $requests );
+
+		$rows = PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $this->create_cdn_attachment( $meta ) ) ) )->get_data()['images'];
+
+		$this->assertSame( $error_name, $rows[0]['error']['name'] );
+		$this->assertStringContainsString( $message, $rows[0]['error']['message'] );
+		foreach ( $requests as $request ) {
+			$this->assertStringNotContainsString( PayPal_API_Client::IMAGES_ENDPOINT, $request['url'] );
+		}
+	}
+
+	public static function unsendable_files_provider() {
+		return array(
+			'over 12 MB'     => array( array( 'filesize' => PayPal_API_Client::MAX_IMAGE_BYTES + 1 ), 'FILE_TOO_LARGE', 'photo-cdn.png is over 12 MB' ),
+			'nowhere to get' => array( array(), 'IMAGE_UNREADABLE', 'photo-cdn.png could not be read' ),
+		);
+	}
+
+	/**
+	 * A file PayPal says nothing usable about is reported, not left looking uploaded.
+	 */
+	public function test_upload_images_reports_a_file_paypal_did_not_answer_for() {
+		$this->set_up_connected_admin_state();
+		$first  = $this->create_image_attachment();
+		$second = $this->create_image_attachment();
+		$this->mock_http_routes(
+			array(
+				PayPal_API_Client::IMAGES_ENDPOINT => $this->upload_response(
+					array(
+						array(
+							'error'       => array( 'name' => 'SOMETHING_NEW' ),
+							'input_index' => 0,
+						),
+						'not a row',
+						array(
+							'asset_id'    => 'ASSET-FOR-NO-FILE',
+							'input_index' => 9,
+						),
+					)
+				),
+			)
+		);
+
+		$rows = PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $first, $second ) ) )->get_data()['images'];
+
+		$this->assertSame( 'SOMETHING_NEW', $rows[0]['error']['name'] );
+		$this->assertStringContainsString( 'PayPal did not accept', $rows[0]['error']['message'] );
+		$this->assertSame( 'NO_RESPONSE', $rows[1]['error']['name'] );
+		$this->assertStringContainsString( 'Please try again', $rows[1]['error']['message'] );
+	}
+
+	public function test_upload_images_converts_a_failed_call_to_a_rest_error() {
+		$this->set_up_connected_admin_state();
+		$png = $this->create_image_attachment();
+		$this->mock_http_response( 500, array( 'message' => 'down' ) );
+
+		$result = PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $png ) ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 500, $result->get_error_data()['status'] );
+	}
+
+	/**
+	 * @param int  $status  What PayPal answers the delete with.
+	 * @param bool $deleted Whether the route reports the image gone.
+	 * @dataProvider delete_image_statuses_provider
+	 */
+	#[DataProvider( 'delete_image_statuses_provider' )]
+	public function test_delete_image_reports_gone_for_a_404_too( $status, $deleted ) {
+		$this->set_up_connected_admin_state();
+		$requests = array();
+		$this->mock_http_routes(
+			array( PayPal_API_Client::IMAGES_ENDPOINT => $this->http_response( $status, array( 'name' => 'IMAGE_NOT_FOUND' ) ) ),
+			$requests
+		);
+
+		$request = new \WP_REST_Request( 'DELETE', '/wpcom/v2/paypal/images' );
+		$request->set_param( 'asset_id', 'ASSET/1=' );
+		$result = PayPal_REST_Controller::handle_delete_image( $request );
+
+		$this->assertStringEndsWith( PayPal_API_Client::IMAGES_ENDPOINT . '/ASSET%2F1%3D', $requests[0]['url'] );
+		$this->assertSame( 'DELETE', $requests[0]['args']['method'] );
+		if ( $deleted ) {
+			$this->assertSame(
+				array(
+					'deleted'  => true,
+					'asset_id' => 'ASSET/1=',
+				),
+				$result->get_data()
+			);
+		} else {
+			$this->assertInstanceOf( \WP_Error::class, $result );
+		}
+	}
+
+	/**
+	 * @return array<string, array{0: int, 1: bool}>
+	 */
+	public static function delete_image_statuses_provider() {
+		return array(
+			'deleted'        => array( 204, true ),
+			'already gone'   => array( 404, true ),
+			'still attached' => array( 422, false ),
+		);
+	}
+
+	/**
+	 * PayPal takes five images with exactly one primary: the one flagged, or the first.
+	 */
+	public function test_create_button_caps_images_at_five_with_one_primary() {
+		$this->set_up_connected_admin_state();
+		$store = array();
+		$this->mock_paypal_store( $store );
+
+		// An image that never got an asset id is left out, and does not count toward the five.
+		$images = array( array( 'asset_id' => '' ) );
+		foreach ( range( 1, 6 ) as $i ) {
+			$images[] = array( 'asset_id' => "ASSET-$i" ) + ( 2 === $i ? array( 'is_primary' => true ) : array() );
+		}
+		PayPal_REST_Controller::handle_create_button(
+			$this->create_request(
+				array(
+					'name'        => 'Widget',
+					'unit_amount' => array(
+						'currency_code' => 'USD',
+						'value'         => '10.00',
+					),
+					'images'      => $images,
+				)
+			)
+		);
+
+		$this->assertSame(
+			array(
+				array(
+					'asset_id'   => 'ASSET-1',
+					'is_primary' => false,
+				),
+				array(
+					'asset_id'   => 'ASSET-2',
+					'is_primary' => true,
+				),
+				array(
+					'asset_id'   => 'ASSET-3',
+					'is_primary' => false,
+				),
+				array(
+					'asset_id'   => 'ASSET-4',
+					'is_primary' => false,
+				),
+				array(
+					'asset_id'   => 'ASSET-5',
+					'is_primary' => false,
+				),
+			),
+			$store['line_items'][0]['images']
+		);
+	}
+
+	/**
+	 * PayPal rejects an image on an option of a non-primary group, and more than one per option.
+	 */
+	public function test_create_button_keeps_one_option_image_on_the_primary_group_only() {
+		$this->set_up_connected_admin_state();
+		$store = array();
+		$this->mock_paypal_store( $store );
+
+		PayPal_REST_Controller::handle_create_button(
+			$this->create_request(
+				array(
+					'name'     => 'Widget',
+					'variants' => array(
+						'dimensions' => array(
+							array(
+								'name'    => 'Size',
+								'primary' => true,
+								'options' => array(
+									array(
+										'label'       => 'S',
+										'unit_amount' => array(
+											'currency_code' => 'USD',
+											'value' => '10.00',
+										),
+										'images'      => array(
+											array( 'asset_id' => 'ASSET-S' ),
+											array( 'asset_id' => 'ASSET-S2' ),
+										),
+									),
+								),
+							),
+							array(
+								'name'    => 'Color',
+								'primary' => false,
+								'options' => array(
+									array(
+										'label'  => 'Red',
+										'images' => array( array( 'asset_id' => 'ASSET-RED' ) ),
+									),
+								),
+							),
+						),
+					),
+				)
+			)
+		);
+
+		list( $size, $color ) = $store['line_items'][0]['variants']['dimensions'];
+		$this->assertSame( array( array( 'asset_id' => 'ASSET-S' ) ), $size['options'][0]['images'] );
+		$this->assertArrayNotHasKey( 'images', $color['options'][0] );
+	}
+
+	/**
+	 * A PUT detaches the images it leaves out but keeps them in the account, so the
+	 * route deletes them once the PUT has gone through.
+	 */
+	public function test_update_button_deletes_the_images_it_took_off_the_payment() {
+		$this->set_up_connected_admin_state();
+		$current                              = $this->one_line_item_payment();
+		$current['line_items'][0]['images']   = array(
+			array(
+				'asset_id'   => 'KEEP',
+				'is_primary' => true,
+			),
+			array( 'asset_id' => 'GONE' ),
+		);
+		$current['line_items'][0]['variants'] = array(
+			'dimensions' => array(
+				array(
+					'name'    => 'Color',
+					'primary' => true,
+					'options' => array(
+						array(
+							'label'  => 'Red',
+							'images' => array( array( 'asset_id' => 'GONE-RED' ) ),
+						),
+					),
+				),
+			),
+		);
+		$calls                                = array();
+		add_filter(
+			'pre_http_request',
+			function ( $preempt, $args, $url ) use ( $current, &$calls ) {
+				if ( false === strpos( $url, '/v1/checkout/payment-resources' ) ) {
+					return $preempt;
+				}
+				$calls[] = $args['method'] . ' ' . wp_parse_url( $url, PHP_URL_PATH );
+				if ( 'GET' === $args['method'] ) {
+					return $this->http_response( 200, $current );
+				}
+				return $this->http_response( 204, array() );
+			},
+			10,
+			3
+		);
+
+		$line_items              = $this->one_line_item();
+		$line_items[0]['images'] = array(
+			array(
+				'asset_id'   => 'KEEP',
+				'is_primary' => true,
+			),
+		);
+		$request                 = new \WP_REST_Request( 'PUT', '/wpcom/v2/paypal/buttons/PLB-42' );
+		$request->set_param( 'resource_id', 'PLB-42' );
+		$request->set_param( 'type', 'BUY_NOW' );
+		$request->set_param( 'integration_mode', 'LINK' );
+		$request->set_param( 'line_items', $line_items );
+
+		$result = PayPal_REST_Controller::handle_update_button( $request );
+
+		$this->assertInstanceOf( \WP_REST_Response::class, $result );
+		$this->assertSame(
+			array(
+				'GET /v1/checkout/payment-resources/PLB-42',
+				'PUT /v1/checkout/payment-resources/PLB-42',
+				'DELETE ' . PayPal_API_Client::IMAGES_ENDPOINT . '/GONE',
+				'DELETE ' . PayPal_API_Client::IMAGES_ENDPOINT . '/GONE-RED',
+			),
+			$calls
+		);
 	}
 
 	/**
@@ -3156,7 +3914,15 @@ class PayPal_REST_Controller_Test extends TestCase {
 		);
 		$this->assertNotEmpty( $requests, 'No request was sent to PayPal.' );
 
-		$body = (array) json_decode( (string) $requests[0]['args']['body'], true );
+		$write = null;
+		foreach ( $requests as $sent ) {
+			if ( $method === ( $sent['args']['method'] ?? '' ) ) {
+				$write = $sent;
+			}
+		}
+		$this->assertNotNull( $write, 'No ' . $method . ' was sent to PayPal.' );
+
+		$body = (array) json_decode( (string) $write['args']['body'], true );
 		$this->assertArrayHasKey( 'line_items', $body );
 
 		$line_item = $body['line_items'][0];

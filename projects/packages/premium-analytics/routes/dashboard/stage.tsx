@@ -1,12 +1,21 @@
+import { currentUserCan } from '@automattic/jetpack-script-data';
 import {
-	GlobalErrorProvider,
+	DASHBOARD_PREFERENCES_SCOPE,
+	isPlanDateLimitedSection,
+	orderSections,
 	PeriodChangeSignalProvider,
 	queryClient,
 	ReportScopeProvider,
-	useSettlePeriodChange,
 } from '@jetpack-premium-analytics/data';
-import { Stack } from '@jetpack-premium-analytics/externals';
-import { useReportDateFilters } from '@jetpack-premium-analytics/routing';
+import { PRESET_CUSTOM } from '@jetpack-premium-analytics/datetime';
+import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
+import { Icon, JetpackFooter, Stack, VisuallyHidden } from '@jetpack-premium-analytics/externals';
+import { jetpack } from '@jetpack-premium-analytics/icons';
+import {
+	DashboardWidgetHostProvider,
+	usePeriodHost,
+	useReportDateFilters,
+} from '@jetpack-premium-analytics/routing';
 import { useSyncStatus } from '@jetpack-premium-analytics/site-sync';
 import {
 	DateFiltersPanel,
@@ -17,34 +26,49 @@ import {
 	SectionHeader,
 	SectionTabPanel,
 	StatsBreadcrumbs,
-	StatsPageIcon,
 } from '@jetpack-premium-analytics/ui';
 import {
+	canSendFeedback,
 	DashboardSectionProvider,
-	PageOptionsMenu,
+	StatsOptionsMenu,
 	ResetLayoutAction,
+	useHostLinkSearch,
 	useTrackCustomize,
 	useTrackedDateRangeApply,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { Page } from '@wordpress/admin-ui';
 import { Spinner } from '@wordpress/components';
+import { useViewportMatch } from '@wordpress/compose';
 import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
 import { WidgetDashboard } from '@wordpress/widget-dashboard';
-import { isPremiumAnalyticsInitialSyncFinished } from '../site-readiness';
+import clsx from 'clsx';
+import { useDateWindowNotice } from '../date-window-notice';
+import {
+	getConnectionlessSectionSlugs,
+	isPremiumAnalyticsInitialSyncFinished,
+	isPremiumAnalyticsSiteConnected,
+} from '../site-readiness';
+import { useStatsDateLimits } from '../use-stats-date-limits';
 import { useWidgetModules } from '../use-widget-modules';
 import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../widget-module-i18n';
 import {
+	ConnectSection,
+	DashboardNotices,
 	DashboardSections,
 	FeedbackBanner,
 	OnboardingTour,
 	onboardingTourSteps,
+	LockedSection,
 	RefreshFailureNotice,
+	SectionNotice,
 	SectionSyncNotice,
 } from './components';
 import {
 	buildWidgetTypeRenames,
+	DASHBOARD_GRID,
 	DATE_FILTER_YEAR,
 	getInsertableWidgetTypeNames,
+	hasStoreSection,
 	isSectionAwaitingSync,
 	offersDateComparison,
 	resolveSectionHeading,
@@ -52,15 +76,19 @@ import {
 } from './config';
 import {
 	useActiveSection,
-	useDashboardGridSettings,
 	useDashboardPolicy,
 	useDashboardSectionLayout,
 	useDashboardSections,
+	useLockedSectionLayout,
 	useOnboarding,
+	useRememberAppliedPreset,
 	useSectionDateFilter,
 } from './hooks';
 import './overlay-focus-ring.scss';
+import { dateWindowForSectionSwitch } from './section-date-window';
 import styles from './stage.module.scss';
+import type { OnboardingTourStep } from './components/onboarding-tour';
+import type { OnboardingFlow } from './hooks/use-onboarding';
 import type { DateRange, YearSurfacePresetId } from '@jetpack-premium-analytics/datetime';
 import type { DashboardWidget } from '@wordpress/widget-dashboard';
 import type { JSX } from 'react';
@@ -72,7 +100,26 @@ import type { JSX } from 'react';
  */
 function Dashboard(): JSX.Element {
 	const { sections, hasResolved: hasResolvedSections } = useDashboardSections();
-	const [ activeSection, setActiveSection ] = useActiveSection( sections );
+	const [ editMode, setEditMode ] = useState( false );
+	// At 480px and under there is no room for the title lockup beside a full row of
+	// actions: the actions hold their width and the page icon cannot shrink, so the
+	// lockup stands down rather than being painted over (STATS-630). Only while
+	// customizing, since at rest the actions leave it room.
+	const isCrowdedHeader = useViewportMatch( 'mobile', '<' );
+	const hasTightHeader = isCrowdedHeader && editMode;
+	const switchSearch = useCallback(
+		( id: string, search: Record< string, unknown > ) =>
+			dateWindowForSectionSwitch(
+				id,
+				sections.find( section => section.slug === id ),
+				search
+			),
+		[ sections ]
+	);
+	const [ activeSection, setActiveSection, isSectionCommitted ] = useActiveSection(
+		sections,
+		switchSearch
+	);
 	const widgetModules = useWidgetModules();
 	const widgetTypeRenames = useMemo(
 		() => buildWidgetTypeRenames( widgetModules ),
@@ -83,35 +130,50 @@ function Dashboard(): JSX.Element {
 		sections,
 		widgetTypeRenames
 	);
-	const [ gridSettings ] = useDashboardGridSettings();
-
 	const activeSectionRecord = sections.find( section => section.slug === activeSection );
+	// The order the reader is trying in the Arrange tabs dialog: the tab bar alone follows it.
+	const [ previewOrder, setPreviewOrder ] = useState< string[] >();
+	const tabBarSections = useMemo(
+		() => orderSections( sections, previewOrder ?? [] ),
+		[ sections, previewOrder ]
+	);
+	const arrangeableTabs = useMemo(
+		() => ( {
+			scope: DASHBOARD_PREFERENCES_SCOPE,
+			items: sections.map( ( { slug, label } ) => ( { slug, label } ) ),
+			onPreview: setPreviewOrder,
+		} ),
+		[ sections ]
+	);
 
-	/**
-	 * The widget types the inserter offers, for now, are:
-	 * - those that are already in the layout
-	 * - those that are the active section's default layout
-	 */
+	// The inserter offers the active section's default layout types plus those it declares insertable.
 	const insertableWidgetTypes = useMemo(
 		() => getInsertableWidgetTypeNames( activeSectionRecord ? [ activeSectionRecord ] : [] ),
 		[ activeSectionRecord ]
 	);
-	const canPerform = useDashboardPolicy( { insertableWidgetTypes } );
 
 	/*
 	 * The watcher runs at the dashboard level, not inside the notice below, so the
 	 * sync starts as soon as the dashboard opens rather than when the section is visited.
 	 */
 	const isSyncFinished = isPremiumAnalyticsInitialSyncFinished();
-	const sectionsAwaitSync = sections.some( section =>
-		isSectionAwaitingSync( section, isSyncFinished )
-	);
+	// While disconnected, a tab that needs the connection shows a connect prompt, and the Stats chrome stays off.
+	const isSiteConnected = isPremiumAnalyticsSiteConnected();
+	const connectionlessSections = getConnectionlessSectionSlugs();
+	const needsConnection = ( slug: string ) =>
+		! isSiteConnected && ! connectionlessSections.includes( slug );
+	// Sync needs the connection, so a disconnected site neither watches it nor waits on it.
+	const isAwaitingSync = ( section: ( typeof sections )[ number ] ) =>
+		isSiteConnected && isSectionAwaitingSync( section, isSyncFinished );
+	const sectionsAwaitSync = sections.some( isAwaitingSync );
+	// The sync routes take manage_options; anyone else would only collect 403s.
+	const canRunSync = currentUserCan( 'manage_options' );
 	const {
 		data: syncStatus,
 		error: syncError,
 		isComplete: isSyncComplete,
 		triggerSync,
-	} = useSyncStatus( { enabled: sectionsAwaitSync, autoStart: true } );
+	} = useSyncStatus( { enabled: sectionsAwaitSync && canRunSync, autoStart: true } );
 
 	const [ isRetryingSync, setIsRetryingSync ] = useState( false );
 	const retrySync = useCallback( async () => {
@@ -132,7 +194,6 @@ function Dashboard(): JSX.Element {
 
 	const resolveWidgetModule = useWidgetModuleResolver( widgetModules );
 
-	const [ editMode, setEditMode ] = useState( false );
 	const trackCustomize = useTrackCustomize( 'dashboard', activeSection );
 	// Every way into and out of edit mode arrives here: the menu below, the command
 	// palette, an empty layout, and the dashboard's own Cancel and Done.
@@ -155,73 +216,135 @@ function Dashboard(): JSX.Element {
 		},
 		[ layout, setLayout, trackCustomize ]
 	);
+	const { lockedSection, visibleLayout, onVisibleLayoutChange, isHiddenWidget } =
+		useLockedSectionLayout( activeSection, layout, onLayoutChange );
+	const isSectionLocked = !! lockedSection;
+	const dashboardPolicy = useDashboardPolicy( {
+		insertableWidgetTypes,
+		lockedLayout: isSectionLocked ? visibleLayout : undefined,
+		needsConnection: needsConnection( activeSection ),
+	} );
+	const canCustomizeSection = dashboardPolicy( { operation: 'customize' } );
+	// Edit mode survives a tab switch, so leave it on arriving at a section that cannot be arranged.
+	// The exit is recorded against the section arrived at, as Done after any tab switch is.
+	useEffect( () => {
+		if ( editMode && ! canCustomizeSection ) {
+			onEditChange( false );
+		}
+	}, [ editMode, canCustomizeSection, onEditChange ] );
+
 	const resetToDefault = useCallback( () => {
 		trackCustomize.reset();
-		resetLayout();
+		// A locked section resets only what it shows, so an upgrade brings back the rest as arranged.
+		resetLayout( isHiddenWidget );
 		setEditMode( false );
-	}, [ resetLayout, trackCustomize ] );
+	}, [ isHiddenWidget, resetLayout, trackCustomize ] );
+
+	// Only the widgets this section renders need metadata at boot; the full registry
+	// waits for edit mode. `null` until sections resolve, since the layout is empty until then.
+	const [ widgetTypes, isResolvingWidgetTypes ] = useWidgetTypesWithI18n( widgetModules, {
+		visibleNames: hasResolvedSections ? visibleLayout.map( widget => widget.type ) : null,
+		includeAll: editMode,
+	} );
+
+	const { dateLimits, offersComparison: planOffersComparison } = useStatsDateLimits(
+		isPlanDateLimitedSection( activeSection )
+	);
+
+	useDateWindowNotice();
+	const lockedIntervals = dateLimits?.lockedIntervals;
+
+	/*
+	 * Date-range state lives in the URL search params; the controller stages edits
+	 * locally and commits on Apply, so widgets re-fetch only on commit.
+	 */
+	const dateFilters = useReportDateFilters( '/', { dateLimits } );
+
+	/*
+	 * Also reconciles the preset in the URL with the resolved surface, so a section
+	 * switch never leaves the visible control unable to represent the selection.
+	 */
+	const dateFilterSurface = useSectionDateFilter(
+		activeSectionRecord,
+		dateFilters,
+		isSectionCommitted
+	);
+
+	// Server-driven, like the surface above, and only where the plan has room for one.
+	const offersComparison =
+		offersDateComparison( dateFilterSurface, activeSectionRecord?.date_filter_options ) &&
+		planOffersComparison;
 
 	// The tour's anchors, handed in by the elements below once they mount.
 	const [ optionsMenuFrame, setOptionsMenuFrame ] = useState< HTMLDivElement | null >( null );
 	const [ controlsAnchor, setControlsAnchor ] = useState< HTMLDivElement | null >( null );
 	const [ widgetsFrame, setWidgetsFrame ] = useState< HTMLDivElement | null >( null );
-	// A step without its anchor is left out, so the counter counts what is on the page.
-	const tourSteps = onboardingTourSteps( {
+	const [ tabListFrame, setTabListFrame ] = useState< HTMLDivElement | null >( null );
+	const tourAnchors = {
 		// Every tile is a section; the grid draws them in layout order.
 		firstWidget: widgetsFrame?.querySelector( 'section' ) ?? null,
 		dateControls: controlsAnchor,
 		optionsMenu: optionsMenuFrame?.querySelector( 'button' ) ?? null,
-	} ).filter( step => step.anchor );
+		sectionTabs: tabListFrame?.querySelector( '[role="tablist"]' ) ?? null,
+	};
+	// A step without its anchor is left out, so the counter counts what is on the page.
+	const tourStepsFor = ( flow: OnboardingFlow ) =>
+		onboardingTourSteps( tourAnchors, {
+			withFeedback: canSendFeedback(),
+			flow,
+			withCustomize: canCustomizeSection,
+			withComparison: offersComparison,
+		} ).filter( step => step.anchor );
+	// Built every render rather than memoized: the anchors are looked up fresh, since the
+	// first widget mounts after its frame.
+	const tourStepsByFlow: Record< OnboardingFlow, OnboardingTourStep[] > = {
+		stats: tourStepsFor( 'stats' ),
+		store: tourStepsFor( 'store' ),
+		'stats-and-store': tourStepsFor( 'stats-and-store' ),
+	};
 
 	const defaultSection = resolveSectionId( undefined, sections );
 
 	// The journey introduces the default section at rest: not another tab, and
 	// not while the reader is already customizing.
 	const onboarding = useOnboarding( {
-		enabled: hasResolvedSections && ! editMode && activeSection === defaultSection,
-		stepCount: tourSteps.length,
+		enabled:
+			isSiteConnected && hasResolvedSections && ! editMode && activeSection === defaultSection,
+		hasStoreSection: hasStoreSection( sections ),
+		stepCounts: {
+			stats: tourStepsByFlow.stats.length,
+			store: tourStepsByFlow.store.length,
+			'stats-and-store': tourStepsByFlow[ 'stats-and-store' ].length,
+		},
 	} );
-
-	// Only the widgets this section renders need metadata at boot; the full registry
-	// waits for edit mode. `null` until sections resolve, since the layout is empty until then.
-	const [ widgetTypes, isResolvingWidgetTypes ] = useWidgetTypesWithI18n( widgetModules, {
-		visibleNames: hasResolvedSections ? layout.map( widget => widget.type ) : null,
-		includeAll: editMode,
-	} );
-
-	/*
-	 * Date-range state lives in the URL search params; the controller stages edits
-	 * locally and commits on Apply, so widgets re-fetch only on commit.
-	 */
-	const dateFilters = useReportDateFilters( '/' );
-
-	/*
-	 * Also reconciles the preset in the URL with the resolved surface, so a section
-	 * switch never leaves the visible control unable to represent the selection.
-	 */
-	const dateFilterSurface = useSectionDateFilter( activeSectionRecord, dateFilters );
-
-	// Server-driven, like the surface above.
-	const showComparison = offersDateComparison(
-		dateFilterSurface,
-		activeSectionRecord?.date_filter_options
-	);
+	const tourSteps = tourStepsByFlow[ onboarding.flow ];
 
 	// Placement only: the date state is the same either way.
 	const showHeaderDateControl =
 		activeSectionRecord?.date_filter_options?.with_header_date_control ?? true;
+	const showHeaderIntervalControl =
+		activeSectionRecord?.date_filter_options?.with_header_interval_control ?? true;
 
-	// A widget can open another section over a month (WOOA7S-2036); once that
-	// section shows the period control, it draws attention to the new period.
+	// A widget can set the period, here or on another section (WOOA7S-2036); once
+	// the section shows the period control, it draws attention to the new period.
 	const showsPeriodControl =
 		showHeaderDateControl && ! editMode && dateFilterSurface !== DATE_FILTER_YEAR;
-	const attentionId = useSettlePeriodChange(
+	const { openPeriod, attention } = usePeriodHost(
 		activeSection,
 		dateFilters.appliedRange,
-		showsPeriodControl
+		showsPeriodControl,
+		dateLimits,
+		{ withZoomOut: true }
 	);
 
-	const { onChange: changeDateRange, onApply: applyDateRange } = dateFilters;
+	const {
+		onChange: changeDateRange,
+		onComparisonChange: changeComparison,
+		onApply: applyDateRange,
+		stepping,
+		zoomOut,
+	} = dateFilters;
+
 	const { trackedOnChange, trackedOnApply } = useTrackedDateRangeApply(
 		{
 			presetId: dateFilters.presetId,
@@ -230,19 +353,90 @@ function Dashboard(): JSX.Element {
 			comparisonPresetId: dateFilters.comparisonPresetId,
 			appliedComparisonRange: dateFilters.appliedComparisonRange,
 		},
-		{ surface: 'dashboard', section: activeSection, offersComparison: showComparison }
+		{
+			surface: 'dashboard',
+			section: activeSection,
+			offersComparison,
+			lockedIntervals,
+		}
 	);
+	const {
+		onChange: rememberOnChange,
+		onComparisonChange: rememberOnComparisonChange,
+		onApply: rememberOnApply,
+	} = useRememberAppliedPreset();
 	const onDateChange = useCallback< typeof changeDateRange >(
 		( ...args ) => {
 			changeDateRange( ...args );
 			trackedOnChange( ...args );
+			rememberOnChange( ...args );
 		},
-		[ changeDateRange, trackedOnChange ]
+		[ changeDateRange, trackedOnChange, rememberOnChange ]
 	);
 	const onDateApply = useCallback( () => {
 		applyDateRange();
 		trackedOnApply();
-	}, [ applyDateRange, trackedOnApply ] );
+		rememberOnApply();
+	}, [ applyDateRange, trackedOnApply, rememberOnApply ] );
+
+	const onComparisonChange = useCallback< typeof changeComparison >(
+		( range, presetId ) => {
+			changeComparison( range, presetId );
+			rememberOnComparisonChange( range, presetId );
+		},
+		[ changeComparison, rememberOnComparisonChange ]
+	);
+	// A step applies at once and is tracked like a range the reader picked. It
+	// never changes the remembered preset: turning the page is not picking one.
+	const stepDateRange = stepping.onStep;
+	const onDateStep = useCallback< typeof stepDateRange >(
+		direction => {
+			const stepped = stepDateRange( direction );
+
+			if ( stepped ) {
+				trackedOnChange( stepped.range, stepped.presetId, {
+					exactRange: true,
+					interval: stepped.interval,
+					trigger: 'arrow',
+				} );
+				trackedOnApply();
+			}
+
+			return stepped;
+		},
+		[ stepDateRange, trackedOnChange, trackedOnApply ]
+	);
+	const dateStepping = useMemo(
+		() => ( { ...stepping, onStep: onDateStep } ),
+		[ stepping, onDateStep ]
+	);
+	// Zooming back out applies at once too, and is tracked the same way.
+	const zoomOutOfPeriod = zoomOut?.onZoomOut;
+	const onDateZoomOut = useCallback( () => {
+		const zoomed = zoomOutOfPeriod?.();
+
+		if ( zoomed ) {
+			trackedOnChange( zoomed.range, zoomed.presetId, {
+				exactRange: true,
+				interval: zoomed.interval,
+				trigger: 'zoom_out',
+			} );
+			trackedOnApply();
+		}
+	}, [ zoomOutOfPeriod, trackedOnChange, trackedOnApply ] );
+	const dateZoomOut = useMemo(
+		() => zoomOut && { ...zoomOut, onZoomOut: onDateZoomOut },
+		[ zoomOut, onDateZoomOut ]
+	);
+	// A period a widget opens applies at once as well, as the custom range it commits.
+	const onOpenPeriod = useCallback< typeof openPeriod >(
+		( range, options ) => {
+			openPeriod( range, options );
+			trackedOnChange( range, PRESET_CUSTOM, { exactRange: true, trigger: 'widget' } );
+			trackedOnApply();
+		},
+		[ openPeriod, trackedOnChange, trackedOnApply ]
+	);
 
 	/*
 	 * The year surface applies on click — no Apply step of its own — so stage and
@@ -294,8 +488,8 @@ function Dashboard(): JSX.Element {
 				 */
 				<Stack direction="row" align="center" gap="sm">
 					{ /*
-					 * `startYear` is omitted: `getStoreInfo()` is still a stub, so nothing here
-					 * knows how far back data goes; the surface falls back to `DEFAULT_YEAR_SURFACE_COUNT`.
+					 * `startYear` is omitted: nothing here knows how far back data goes, so the
+					 * surface falls back to `DEFAULT_YEAR_SURFACE_COUNT`.
 					 */ }
 					<DateYearFilter
 						value={ dateFilters.appliedPresetId }
@@ -304,11 +498,15 @@ function Dashboard(): JSX.Element {
 						containerElement={ headerElement }
 					/>
 
-					<DateIntervalDropdown
-						options={ dateFilters.intervalOptions }
-						value={ dateFilters.interval }
-						onChange={ dateFilters.onIntervalChange }
-					/>
+					{ showHeaderIntervalControl && (
+						<DateIntervalDropdown
+							options={ dateFilters.intervalOptions }
+							lockedOptions={ dateFilters.lockedIntervalOptions }
+							lockUpsell={ dateLimits?.intervalUpsell }
+							value={ dateFilters.interval }
+							onChange={ dateFilters.onIntervalChange }
+						/>
+					) }
 				</Stack>
 			) : (
 				/*
@@ -318,131 +516,171 @@ function Dashboard(): JSX.Element {
 				<DateFiltersPanel
 					{ ...dateFilters }
 					onChange={ onDateChange }
+					onComparisonChange={ onComparisonChange }
 					onApply={ onDateApply }
-					withIntervalControl
-					attentionId={ attentionId }
+					stepping={ dateStepping }
+					zoomOut={ dateZoomOut }
+					withIntervalControl={ showHeaderIntervalControl }
+					attentionId={ attention?.id }
 				/>
 			);
 	}
 
 	return (
-		<GlobalErrorProvider>
-			<PeriodChangeStatus
-				attentionId={ attentionId }
-				appliedPresetId={ dateFilters.appliedPresetId }
-				appliedRange={ dateFilters.appliedRange }
-			/>
+		<>
+			<PeriodChangeStatus periodChange={ attention } />
 			{ /*
 			 * Declared once for widgets below: hiding the control doesn't strip the params,
 			 * so a widget reading them off the URL could show a comparison the reader can't see.
 			 */ }
-			<ReportScopeProvider offersComparison={ showComparison }>
+			<ReportScopeProvider
+				offersComparison={ offersComparison }
+				openPeriod={ onOpenPeriod }
+				dateLimits={ dateLimits }
+			>
 				{ /* Outside the dashboard: the inserter mounts beyond `children`. */ }
-				<WidgetDashboard.Policy canPerform={ canPerform }>
-					<WidgetDashboard
-						widgetTypes={ widgetTypes }
-						isResolvingWidgetTypes={ isResolvingWidgetTypes }
-						resolveWidgetModule={ resolveWidgetModule }
-						layout={ layout }
-						onLayoutChange={ onLayoutChange }
-						onLayoutReset={ resetLayout }
-						gridSettings={ gridSettings }
-						editMode={ editMode }
-						onEditChange={ onEditChange }
-					>
-						<Page
-							visual={ <StatsPageIcon /> }
-							breadcrumbs={ <StatsBreadcrumbs isRoot /> }
-							actions={
-								<Stack direction="row" gap="sm">
-									{ /* At rest these would add a second Customize beside the menu's. */ }
-									{ editMode && (
-										<>
-											<WidgetDashboard.Actions />
-											<ResetLayoutAction onReset={ resetToDefault } />
-										</>
-									) }
-									<Stack ref={ setOptionsMenuFrame } direction="row">
-										<PageOptionsMenu onCustomize={ editMode ? undefined : startCustomizing } />
-									</Stack>
-								</Stack>
-							}
-							className={ styles.dashboard }
+				<DashboardWidgetHostProvider useLinkSearch={ useHostLinkSearch }>
+					<WidgetDashboard.Policy canPerform={ dashboardPolicy }>
+						<WidgetDashboard
+							widgetTypes={ widgetTypes }
+							isResolvingWidgetTypes={ isResolvingWidgetTypes }
+							resolveWidgetModule={ resolveWidgetModule }
+							layout={ visibleLayout }
+							onLayoutChange={ onVisibleLayoutChange }
+							onLayoutReset={ resetLayout }
+							gridSettings={ DASHBOARD_GRID }
+							editMode={ editMode }
+							onEditChange={ onEditChange }
 						>
-							<DashboardSections
-								sections={ sections }
-								value={ activeSection }
-								onChange={ setActiveSection }
-							>
-								{ sections.map( section => (
-									<SectionTabPanel
-										key={ section.slug }
-										value={ section.slug }
-										className={ styles.content }
-									>
-										<SectionHeader
-											ref={ setHeaderRef }
-											title={ resolveSectionHeading( section ) }
-											pinned
-											notice={ <RefreshFailureNotice /> }
-											controlsRef={ setControlsAnchor }
-										>
-											{ dateControls }
-										</SectionHeader>
-
-										{ activeSection === section.slug ? (
-											<div className={ styles.body }>
-												{ /* Behind the onboarding journey: it introduces the tabs
-												     the banner asks about. */ }
-												<FeedbackBanner
-													enabled={
-														! editMode &&
-														section.slug === defaultSection &&
-														onboarding.phase === 'closed'
+							<Page
+								visual={ hasTightHeader ? undefined : <Icon icon={ jetpack } /> }
+								breadcrumbs={
+									hasTightHeader ? (
+										<VisuallyHidden>
+											<StatsBreadcrumbs isRoot />
+										</VisuallyHidden>
+									) : (
+										<StatsBreadcrumbs isRoot />
+									)
+								}
+								actions={
+									<Stack direction="row" gap={ isCrowdedHeader ? 'xs' : 'sm' }>
+										{ /* At rest these would add a second Customize beside the menu's. */ }
+										{ editMode && (
+											<>
+												<WidgetDashboard.Actions />
+												<ResetLayoutAction onReset={ resetToDefault } />
+											</>
+										) }
+										<Stack ref={ setOptionsMenuFrame } direction="row">
+											{ /* Outside the section panels, so the menu's links name the tab to return to. */ }
+											<DashboardSectionProvider section={ activeSection }>
+												<StatsOptionsMenu
+													isSiteConnected={ isSiteConnected }
+													onCustomize={
+														editMode || ! canCustomizeSection ? undefined : startCustomizing
 													}
+													tabs={ arrangeableTabs }
 												/>
+											</DashboardSectionProvider>
+										</Stack>
+									</Stack>
+								}
+								className={ clsx( styles.dashboard, hasTightHeader && styles.tightHeader ) }
+							>
+								<DashboardSections
+									sections={ tabBarSections }
+									value={ activeSection }
+									onChange={ setActiveSection }
+									tabListRef={ setTabListFrame }
+								>
+									{ sections.map( section => (
+										<SectionTabPanel
+											key={ section.slug }
+											value={ section.slug }
+											className={ styles.content }
+										>
+											<SectionHeader
+												ref={ setHeaderRef }
+												title={ resolveSectionHeading( section ) }
+												pinned
+												controlsRef={ setControlsAnchor }
+											>
+												{ needsConnection( section.slug ) ? null : dateControls }
+											</SectionHeader>
 
-												{ isSectionAwaitingSync( section, isSyncFinished ) && ! isSyncComplete ? (
-													<SectionSyncNotice
-														percentage={ syncStatus?.percentage ?? 0 }
-														hasError={ !! syncError }
-														onRetry={ retrySync }
-														isRetrying={ isRetryingSync }
-													/>
-												) : null }
+											{ /* Widgets query the committed URL, which keeps the last tab's window until a switch lands. */ }
+											{ activeSection === section.slug && needsConnection( section.slug ) && (
+												<ConnectSection />
+											) }
+											{ activeSection === section.slug &&
+											isSectionCommitted &&
+											! needsConnection( section.slug ) ? (
+												<DashboardSectionProvider section={ section.slug }>
+													<div className={ styles.body }>
+														<RefreshFailureNotice />
+														{ ! editMode && isSiteConnected && <DashboardNotices /> }
 
-												<WidgetDashboard.NoWidgetsState />
-												<div ref={ setWidgetsFrame }>
-													<DashboardSectionProvider section={ section.slug }>
-														<WidgetDashboard.Widgets className={ styles.widgets } />
-													</DashboardSectionProvider>
-												</div>
-											</div>
-										) : null }
-									</SectionTabPanel>
-								) ) }
-							</DashboardSections>
+														{ /* Behind the onboarding journey: it introduces the tabs
+														     the banner asks about. */ }
+														<FeedbackBanner
+															enabled={
+																isSiteConnected &&
+																canSendFeedback() &&
+																! editMode &&
+																section.slug === defaultSection &&
+																onboarding.phase === 'closed'
+															}
+														/>
 
-							<WidgetDashboard.Commands />
+														{ isAwaitingSync( section ) && ! isSyncComplete ? (
+															<SectionSyncNotice
+																canRunSync={ canRunSync }
+																percentage={ syncStatus?.percentage ?? 0 }
+																hasError={ !! syncError }
+																onRetry={ retrySync }
+																isRetrying={ isRetryingSync }
+															/>
+														) : (
+															section.notice && <SectionNotice message={ section.notice } />
+														) }
 
-							<OnboardingWelcomeModal
-								open={ onboarding.phase === 'modal' }
-								onStart={ onboarding.start }
-								onDismiss={ onboarding.dismiss }
-							/>
-							{ onboarding.phase === 'tour' && (
-								<OnboardingTour
-									steps={ tourSteps }
-									current={ onboarding.step }
-									onNext={ onboarding.next }
+														{ ! isSectionLocked && <WidgetDashboard.NoWidgetsState /> }
+														<div ref={ setWidgetsFrame }>
+															<WidgetDashboard.Widgets className={ styles.widgets } />
+														</div>
+														{ isSectionLocked && <LockedSection section={ section.slug } /> }
+													</div>
+												</DashboardSectionProvider>
+											) : null }
+										</SectionTabPanel>
+									) ) }
+
+									<JetpackFooter />
+								</DashboardSections>
+
+								<WidgetDashboard.Commands />
+
+								<OnboardingWelcomeModal
+									open={ onboarding.phase === 'modal' }
+									variant={ onboarding.flow }
+									onStart={ onboarding.start }
 									onDismiss={ onboarding.dismiss }
 								/>
-							) }
-						</Page>
-					</WidgetDashboard>
-				</WidgetDashboard.Policy>
+								{ onboarding.phase === 'tour' && (
+									<OnboardingTour
+										steps={ tourSteps }
+										current={ onboarding.step }
+										onNext={ onboarding.next }
+										onDismiss={ onboarding.dismiss }
+									/>
+								) }
+							</Page>
+						</WidgetDashboard>
+					</WidgetDashboard.Policy>
+				</DashboardWidgetHostProvider>
 			</ReportScopeProvider>
-		</GlobalErrorProvider>
+		</>
 	);
 }
 
@@ -454,8 +692,10 @@ function Dashboard(): JSX.Element {
  */
 export function stage(): JSX.Element {
 	return (
-		<PeriodChangeSignalProvider>
-			<Dashboard />
-		</PeriodChangeSignalProvider>
+		<StatsErrorBoundary>
+			<PeriodChangeSignalProvider>
+				<Dashboard />
+			</PeriodChangeSignalProvider>
+		</StatsErrorBoundary>
 	);
 }

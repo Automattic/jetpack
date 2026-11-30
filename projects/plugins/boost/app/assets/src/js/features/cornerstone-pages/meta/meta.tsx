@@ -1,4 +1,3 @@
-import { useModuleSurface } from '$features/module/surface';
 import { isCriticalCssEnabled } from '$features/critical-css/lib/is-critical-css-enabled';
 import { useRegenerateCriticalCssAction } from '$features/critical-css/lib/stores/critical-css-state';
 import { useRegenerationReason } from '$features/critical-css/lib/stores/suggest-regenerate';
@@ -12,13 +11,12 @@ import getSupportLink from '$lib/utils/get-support-link';
 import { isSameSiteUrl } from '$lib/utils/is-same-site-url';
 import { Button, getRedirectUrl } from '@automattic/jetpack-components';
 import SaveButton from '$features/ui/save-button/save-button';
-import { Tooltip } from '@wordpress/components';
 import clsx from 'clsx';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { Notice, Link } from '@wordpress/ui';
+import { Notice, Link, Tooltip, VisuallyHidden } from '@wordpress/ui';
 import type { FC, ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
 	useCornerstonePagesProperties,
 	useCustomCornerstonePages,
@@ -61,8 +59,6 @@ const CornerstonePagesContent = () => {
 	const [ { refetch: refetchRegenerationReason } ] = useRegenerationReason();
 	const [ lcpState ] = useLcpState( { enabled: false } );
 	const { setNotice } = useNotices();
-	const isModern = useModuleSurface() === 'row';
-	const listInputRows = isPremium && ! isModern ? 10 : 5;
 	const [ { data: modulesState } ] = useModulesState();
 
 	const updateCornerstonePages = ( newValue: string ) => {
@@ -107,7 +103,7 @@ const CornerstonePagesContent = () => {
 				setItems={ updateCornerstonePages }
 				maxItems={ cornerstonePagesProperties.max_pages }
 				defaultValue={ cornerstonePagesProperties.default_pages.join( '\n' ) }
-				inputRows={ listInputRows }
+				inputRows={ 5 }
 				description={
 					<>
 						{ createInterpolateElement(
@@ -131,18 +127,13 @@ const CornerstonePagesContent = () => {
 };
 
 export const CornerstonePagesDescription = () => {
-	const legacyDescription = __(
-		'List the most important pages of your site. These pages will receive specially tailored optimizations, including targeted critical CSS. The Page Speed scores are based on your homepage, which is automatically included. <b><link>Learn More</link></b>',
-		'jetpack-boost'
-	);
-	const modernDescription = __(
+	const description = __(
 		'Add your most important pages for targeted optimizations, including Critical CSS. Your homepage is included automatically for PageSpeed scoring. <link>Learn more</link>',
 		'jetpack-boost'
 	);
-	const isModern = useModuleSurface() === 'row';
 	const cornerstonePagesSupportLink = getRedirectUrl( 'jetpack-boost-cornerstone-pages' );
 
-	return createInterpolateElement( isModern ? modernDescription : legacyDescription, {
+	return createInterpolateElement( description, {
 		link: (
 			<Link
 				openInNewTab
@@ -152,29 +143,18 @@ export const CornerstonePagesDescription = () => {
 				} }
 			/>
 		),
-		b: <b />,
 	} );
 };
 
 export const CornerstonePagesEditor = () => {
 	const cornerstonePagesProperties = useCornerstonePagesProperties();
-	const isModern = useModuleSurface() === 'row';
 
 	return (
-		<div className={ clsx( styles.body, isModern && styles[ 'is-modern' ] ) }>
+		<div className={ styles.body }>
 			{ cornerstonePagesProperties ? <CornerstonePagesContent /> : <MetaError /> }
 		</div>
 	);
 };
-
-const Meta = () => (
-	<div className={ styles.wrapper } data-testid="cornerstone-pages-meta">
-		<p>
-			<CornerstonePagesDescription />
-		</p>
-		<CornerstonePagesEditor />
-	</div>
-);
 
 type ListProps = {
 	items: string;
@@ -186,7 +166,6 @@ type ListProps = {
 };
 
 export const CornerstonePagesUpgradeCTA = () => {
-	const isModern = useModuleSurface() === 'row';
 	const cornerstonePagesProperties = useCornerstonePagesProperties();
 	const premiumFeatures = usePremiumFeatures();
 	const isPremium = premiumFeatures.includes( 'cornerstone-10-pages' );
@@ -199,19 +178,11 @@ export const CornerstonePagesUpgradeCTA = () => {
 		<div className={ styles.wrapper }>
 			<UpgradeNotice
 				identifier="cornerstone-10-pages"
-				description={
-					isModern
-						? sprintf(
-								/* translators: %d is the number of cornerstone pages. */
-								__( 'Add up to %d Cornerstone Pages.', 'jetpack-boost' ),
-								cornerstonePagesProperties.max_pages_premium
-							)
-						: sprintf(
-								/* translators: %d is the number of cornerstone pages. */
-								__( 'Premium users can add up to %d Cornerstone Pages.', 'jetpack-boost' ),
-								cornerstonePagesProperties.max_pages_premium
-							)
-				}
+				description={ sprintf(
+					/* translators: %d is the number of cornerstone pages. */
+					__( 'Add up to %d Cornerstone Pages.', 'jetpack-boost' ),
+					cornerstonePagesProperties.max_pages_premium
+				) }
 			/>
 		</div>
 	);
@@ -373,20 +344,27 @@ const LoadDefaultsButton: FC< LoadDefaultsButtonProps > = ( {
 	};
 
 	const buttonState = getButtonState();
+	const descriptionId = useId();
 
 	return (
-		<Tooltip text={ buttonState.title } delay={ 0 }>
-			<div>
+		<Tooltip.Root>
+			<Tooltip.Trigger render={ <div /> }>
 				<Button
 					disabled={ buttonState.disabled }
 					onClick={ loadDefaultValue }
 					className={ clsx( styles[ 'load-defaults' ], className ) }
 					variant="link"
+					aria-describedby={ descriptionId }
 				>
 					{ __( 'Include default pages', 'jetpack-boost' ) }
 				</Button>
-			</div>
-		</Tooltip>
+				<VisuallyHidden id={ descriptionId } render={ <span /> }>
+					{ buttonState.title }
+				</VisuallyHidden>
+			</Tooltip.Trigger>
+			{ /* Base UI leaves the popup without a role; the e2e suite finds it by this one. */ }
+			<Tooltip.Popup role="tooltip">{ buttonState.title }</Tooltip.Popup>
+		</Tooltip.Root>
 	);
 };
 
@@ -400,7 +378,7 @@ const List: FC< ListProps > = ( {
 } ) => {
 	const [ inputValue, setInputValue ] = useState( items );
 	const [ validationError, setValidationError ] = useState< Error | null >( null );
-	const inputInvalid = useMemo( () => validationError, [ validationError ] );
+	const inputInvalid = validationError !== null;
 
 	useEffect( () => {
 		setInputValue( items );
@@ -524,5 +502,3 @@ const List: FC< ListProps > = ( {
 		</div>
 	);
 };
-
-export default Meta;

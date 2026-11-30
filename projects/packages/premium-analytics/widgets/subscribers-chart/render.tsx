@@ -1,13 +1,19 @@
 /**
  * External dependencies
  */
-import { ReportScopeProvider, chartInterval } from '@jetpack-premium-analytics/data';
 import {
-	ChartEmptyState,
+	ReportScopeProvider,
+	chartInterval,
+	useStatsSubscribersCounts,
+} from '@jetpack-premium-analytics/data';
+import {
+	HEADLINE_COUNT_FORMAT,
 	MetricTabsChart,
 	MetricTabsChartSkeleton,
 	WidgetRoot,
 	WidgetState,
+	metricTabsToCsv,
+	useReportActions,
 	useWidgetRootContext,
 	type MetricTab,
 } from '@jetpack-premium-analytics/widgets-toolkit';
@@ -16,7 +22,7 @@ import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */
-import { DEFAULT_REPORT_PARAMS } from './default-report-params';
+import { defaultReportParams } from './default-report-params';
 import { SUBSCRIBERS_GRAIN } from './grain';
 import styles from './style.module.css';
 import useSubscribersChart, {
@@ -38,11 +44,6 @@ type SubscribersChartWidgetProps = WidgetRenderProps< SubscribersChartAttributes
 	 * Host callback to surface a widget error in the dashboard frame.
 	 */
 	setError?: ComponentProps< typeof WidgetRoot >[ 'setError' ];
-};
-
-const DATA_FORMAT = {
-	type: 'number' as const,
-	options: { useMultipliers: true, decimals: 0 },
 };
 
 /**
@@ -82,7 +83,11 @@ function buildMetrics( state: SubscribersChartState ): MetricTab[] {
 				label,
 				countLabel,
 				value: latest( state.current, accessor ),
-				current: state.current.map( point => ( { date: point.date, value: accessor( point ) } ) ),
+				current: state.current.map( point => ( {
+					date: point.date,
+					endDate: point.endDate,
+					value: accessor( point ),
+				} ) ),
 			};
 		}
 	);
@@ -106,20 +111,46 @@ function SubscribersChartInner( { chartType }: SubscribersChartInnerProps ) {
 	const period: SubscribersPeriod = chartInterval( reportParams, SUBSCRIBERS_GRAIN.periods );
 
 	const state = useSubscribersChart( reportParams, period );
+	// Paid subscribers are a subset, so no subscriber in the range empties every tab.
+	const isChartEmpty =
+		! state.isLoading && ! state.isError && state.current.every( point => ! point.subscribers );
+	const counts = useStatsSubscribersCounts( undefined, { enabled: isChartEmpty } );
+	// An unread total says nothing about the site, so only a known zero changes the copy.
+	const hasNoSubscribers = counts.data?.total_subscribers === 0;
 	const metricTabs = useMemo( () => buildMetrics( state ), [ state ] );
+	const csv = useMemo(
+		() =>
+			metricTabsToCsv( isChartEmpty ? [] : metricTabs, {
+				zone: state.timezone,
+				withTime: false,
+				dateLabel: __( 'Date', 'jetpack-premium-analytics-pkg' ),
+			} ),
+		[ isChartEmpty, metricTabs, state.timezone ]
+	);
+	useReportActions( {
+		csv: {
+			...csv,
+			filenamePrefix: 'subscriber-summary',
+			hasDateRange: true,
+			status: {
+				isLoading: state.isLoading,
+				isError: state.csvIsError,
+				isPlaceholderData: state.csvIsPlaceholderData,
+			},
+		},
+	} );
 	const groupLabel = __( 'Subscriber metric', 'jetpack-premium-analytics-pkg' );
 
 	return (
 		<div className={ styles.root }>
 			<WidgetState
-				isLoading={ state.isLoading }
+				isLoading={ state.isLoading || ( isChartEmpty && counts.isLoading ) }
 				isFetching={ state.isFetching }
 				// The query keeps prior data via `placeholderData`, so a transient
 				// refetch failure keeps the chart visible; only surface the error
 				// when there is nothing to show.
 				isError={ state.current.length === 0 && state.isError }
-				// `stats/subscribers` answers a window before the site had any with `null` rows, so emptiness is judged per metric inside the chart, where the tabs keep showing their zeros.
-				isEmpty={ false }
+				isEmpty={ isChartEmpty }
 				error={ {
 					description: __(
 						"We couldn't load subscriber data. Please try again in a moment.",
@@ -129,15 +160,30 @@ function SubscribersChartInner( { chartType }: SubscribersChartInnerProps ) {
 						{ label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: state.refetch },
 					],
 				} }
+				empty={
+					hasNoSubscribers
+						? {
+								description: __(
+									'You don’t have subscribers yet. Newsletter can help you turn readers into an audience.',
+									'jetpack-premium-analytics-pkg'
+								),
+								action: {
+									label: __( 'Learn more', 'jetpack-premium-analytics-pkg' ),
+									href: 'https://jetpack.com/support/newsletter/',
+									openInNewTab: true,
+								},
+							}
+						: undefined
+				}
 				renderLoading={ <MetricTabsChartSkeleton /> }
 			>
 				<MetricTabsChart
 					metrics={ metricTabs }
-					dataFormat={ DATA_FORMAT }
+					dataFormat={ HEADLINE_COUNT_FORMAT }
 					chartType={ chartType }
+					tickResolution={ period }
 					groupLabel={ groupLabel }
 					baseline="padded"
-					empty={ <ChartEmptyState /> }
 				/>
 			</WidgetState>
 		</div>
@@ -148,7 +194,7 @@ export default function SubscribersChart( {
 	attributes = {},
 	setError,
 }: SubscribersChartWidgetProps ) {
-	const reportParams = attributes.reportParams ?? DEFAULT_REPORT_PARAMS;
+	const reportParams = attributes.reportParams ?? defaultReportParams();
 
 	return (
 		<ReportScopeProvider offersComparison={ false }>

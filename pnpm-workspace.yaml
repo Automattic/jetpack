@@ -10,16 +10,15 @@ packages:
   - tools/port-verification
   - .github/files/coverage-munger
 
+autoDedupe: true
 engineStrict: true
+lockfile:
+  includeResolutionSettings: true
 pmOnFail: ignore
 preferWorkspacePackages: true
 
-# Feature is buggy in pnpm 11.5, e.g. https://github.com/pnpm/pnpm/issues/12100.
-optimisticRepeatInstall: false
-
 # Be strict about peer deps
 autoInstallPeers: false
-dedupePeerDependents: false
 dedupePeers: false
 strictPeerDependencies: true
 
@@ -34,12 +33,11 @@ minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   # Packages we often want to immediately update after releasing them.
   - '@automattic/*'
+  - '@gravatar-com/*'
   - '@woocommerce/*'
   - '@wordpress/*'
   - 'gridicons'
   - 'wpcom-proxy-request'
-  # Renovate security update: moment@2.31.0
-  - moment@2.31.0
 
 trustPolicy: no-downgrade
 trustPolicyExclude:
@@ -47,25 +45,30 @@ trustPolicyExclude:
   - chokidar@4.0.3
 
   # Packages where newer majors have provenance but we're still on an older one.
-  - rollup@3.30.0
   - rxjs@7.8.2
-  - semver@6.3.1
 
 # Package compromise avoidance: require dep build script approval.
 strictDepBuilds: true
 verifyDepsBeforeRun: install
-allowBuilds:
+permissions:
   # Tries to download/install stuff if optional deps weren't installed.
-  esbuild: false
-  unrs-resolver: false
+  esbuild:
+    build: false
+  unrs-resolver:
+    build: false
   # Tries to rebuild itself if an environment variable is set.
-  '@parcel/watcher': false
-  # Attempt to show "remember to install other stuff" spam.
-  svelte-preprocess: false
+  '@parcel/watcher':
+    build: false
   # Attempt to show "support me" spam.
-  core-js: false
-  core-js-pure: false
-  print-this: false
+  core-js:
+    build: false
+  core-js-pure:
+    build: false
+  print-this:
+    build: false
+  # Unaudited.
+  tsdown:
+    skills: false
 
 # Package compromise avoidance: Block odd protocols in subdeps
 blockExoticSubdeps: true
@@ -75,12 +78,16 @@ ignoredOptionalDependencies:
   - sass-embedded-all-unknown # Brings in `sass`; platforms we support should have a binary package instead of this.
   - sass-embedded-unknown-all # Brings in `sass`; platforms we support should have a binary package instead of this.
 
+audit:
+  ignore:
+    # Maintainer of various eslint plugins seems unwilling to upgrade from minimatch v3, and this one isn't going to be backported. Sigh.
+    # https://github.com/import-js/eslint-plugin-import/issues/3249
+    # https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues/1054
+    # https://github.com/jsx-eslint/eslint-plugin-react/issues/4066
+    - GHSA-g3hv-75wg-m249
+
 # Dependencies needing patching.
 patchedDependencies:
-
-  # Vite/esbuild doesn't like the `__esModule` + `exports["default"]` pattern, it winds up double-wrapping the default.
-  # See also https://github.com/WordPress/gutenberg/issues/39619
-  react-autosize-textarea: .pnpm-patches/react-autosize-textarea.patch
 
   # The wp-admin page template delegates boot init modules to initSinglePage(),
   # but WordPress cores bundling an older @wordpress/boot (e.g. WP 7.0) ignore

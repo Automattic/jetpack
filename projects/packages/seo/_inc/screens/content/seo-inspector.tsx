@@ -1,7 +1,9 @@
 /* eslint-disable react/jsx-no-bind */
 
+import SidebarFooter from '@automattic/jetpack-components/sidebar-footer';
+import { Page } from '@wordpress/admin-ui';
 import apiFetch from '@wordpress/api-fetch';
-import { SelectControl, TextControl, TextareaControl, ToggleControl } from '@wordpress/components';
+import { SelectControl } from '@wordpress/components';
 import { store as coreStore, useEntityRecord } from '@wordpress/core-data';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
@@ -9,7 +11,14 @@ import { decodeEntities } from '@wordpress/html-entities';
 import { __ } from '@wordpress/i18n';
 import { close } from '@wordpress/icons';
 import { store as noticesStore } from '@wordpress/notices';
-import { Button, IconButton, Stack, Text } from '@wordpress/ui';
+import {
+	Button,
+	IconButton,
+	InputControl,
+	Stack,
+	SwitchControl,
+	TextareaControl,
+} from '@wordpress/ui';
 import { coverageStore } from '../../data/coverage-store';
 import SerpPreview from './serp-preview';
 import styles from './style.module.scss';
@@ -29,6 +38,15 @@ const SCHEMA_OPTIONS: Array< { value: SchemaType; label: string } > = [
 	{ value: 'faq', label: __( 'FAQ', 'jetpack-seo' ) },
 ];
 
+// Pre-resolved for the same reason as SCHEMA_OPTIONS.
+const LLMS_TXT_ALWAYS_INCLUDE_HELP = {
+	shown: __(
+		'While llms.txt is on, always lists this content, ahead of the rest of its section.',
+		'jetpack-seo'
+	),
+	hidden: __( 'Content hidden from search engines is left out of llms.txt.', 'jetpack-seo' ),
+};
+
 interface Props {
 	// The selected post id (from the Content route's `?postId`).
 	postId: number;
@@ -45,6 +63,7 @@ type EditableMeta = Pick<
 	| 'jetpack_seo_html_title'
 	| 'jetpack_seo_noindex'
 	| 'jetpack_seo_schema_type'
+	| 'jetpack_seo_llms_txt_always_include'
 >;
 
 const EMPTY_META: EditableMeta = {
@@ -52,18 +71,18 @@ const EMPTY_META: EditableMeta = {
 	jetpack_seo_html_title: '',
 	jetpack_seo_noindex: false,
 	jetpack_seo_schema_type: '',
+	jetpack_seo_llms_txt_always_include: false,
 };
 
 /**
- * Narrow a record's raw `meta` to the four SEO keys this inspector owns,
- * defaulting anything missing or unrecognised. Used both to seed the form from
- * the live record and to snapshot the pre-save values we roll back to.
+ * Normalize the editable SEO fields for initialization and rollback.
  *
  * @param meta - The record's `meta`, if it has resolved.
  * @return The editable SEO meta.
  */
 function toEditableMeta( meta: Partial< SeoPostMeta > | undefined ): EditableMeta {
 	return {
+		jetpack_seo_llms_txt_always_include: !! meta?.jetpack_seo_llms_txt_always_include,
 		advanced_seo_description: meta?.advanced_seo_description ?? '',
 		jetpack_seo_html_title: meta?.jetpack_seo_html_title ?? '',
 		jetpack_seo_noindex: !! meta?.jetpack_seo_noindex,
@@ -120,6 +139,7 @@ const SeoInspector: FC< Props > = ( { postId, postType, onClose } ) => {
 	// a background refetch changing `editedMeta` identity can't overwrite edits.
 	const hasSeeded = useRef( false );
 	const editedMeta = ( editedRecord as { meta?: Partial< SeoPostMeta > } | undefined )?.meta;
+	const isRecordUnavailable = isResolving || ! editedMeta;
 	useEffect( () => {
 		if ( ! editedMeta || hasSeeded.current ) {
 			return;
@@ -157,7 +177,7 @@ const SeoInspector: FC< Props > = ( { postId, postType, onClose } ) => {
 			// these edits onto the fetched records, which is what updates the row.
 			//
 			// core-data merges `meta` edits (the postType entity declares it in
-			// `mergedEdits`), so we only send the four SEO keys and leave any other
+			// `mergedEdits`), so we only send the SEO keys and leave any other
 			// post meta untouched.
 			editEntityRecord( 'postType', postType, postId, { meta: local } );
 			// `apiFetch` rejects on a failed request, so a save that fails can't fall
@@ -226,67 +246,79 @@ const SeoInspector: FC< Props > = ( { postId, postType, onClose } ) => {
 	const permalink = ( editedRecord as { link?: string } | undefined )?.link ?? '';
 
 	return (
-		<Stack
-			direction="column"
-			gap="lg"
+		<Page
 			className={ styles.inspector }
-			aria-label={ __( 'Edit SEO', 'jetpack-seo' ) }
-		>
-			<Stack direction="row" align="center" justify="space-between" gap="sm">
-				<Text variant="heading-lg" render={ <h2 /> }>
-					{ __( 'Edit SEO', 'jetpack-seo' ) }
-				</Text>
+			headingLevel={ 2 }
+			hasPadding={ false }
+			title={ __( 'Edit SEO', 'jetpack-seo' ) }
+			actions={
 				<IconButton
 					icon={ close }
 					label={ __( 'Close', 'jetpack-seo' ) }
 					onClick={ onClose }
 					disabled={ isSaving }
-					size="small"
 					variant="minimal"
 					tone="neutral"
 				/>
-			</Stack>
-			<Stack direction="column" gap="lg">
-				<TextControl
+			}
+		>
+			<Stack direction="column" gap="lg" className={ styles.inspectorBody }>
+				<InputControl
 					label={ __( 'SEO title', 'jetpack-seo' ) }
-					help={ __(
+					description={ __(
 						'Overrides the title search engines show. Leave blank to use the post title.',
 						'jetpack-seo'
 					) }
 					value={ local.jetpack_seo_html_title }
-					onChange={ next => setField( { jetpack_seo_html_title: next } ) }
-					disabled={ isResolving }
-					__next40pxDefaultSize
-					__nextHasNoMarginBottom
+					onValueChange={ next => setField( { jetpack_seo_html_title: next } ) }
+					disabled={ isRecordUnavailable }
 				/>
 				<TextareaControl
 					label={ __( 'Meta description', 'jetpack-seo' ) }
-					help={ __( 'The summary search engines may show under the title.', 'jetpack-seo' ) }
+					description={ __(
+						'The summary search engines may show under the title.',
+						'jetpack-seo'
+					) }
 					value={ local.advanced_seo_description }
-					onChange={ next => setField( { advanced_seo_description: next } ) }
+					onValueChange={ next => setField( { advanced_seo_description: next } ) }
 					rows={ 3 }
-					disabled={ isResolving }
-					__nextHasNoMarginBottom
+					disabled={ isRecordUnavailable }
 				/>
 				<SelectControl
 					label={ __( 'Schema type', 'jetpack-seo' ) }
 					value={ local.jetpack_seo_schema_type }
 					options={ SCHEMA_OPTIONS }
 					onChange={ next => setField( { jetpack_seo_schema_type: next as SchemaType } ) }
-					disabled={ isResolving }
+					disabled={ isRecordUnavailable }
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
 				/>
-				<ToggleControl
+				<SwitchControl
 					label={ __( 'Hide from search engines', 'jetpack-seo' ) }
-					help={ __(
+					description={ __(
 						'Adds a noindex directive and excludes this content from the sitemap.',
 						'jetpack-seo'
 					) }
 					checked={ local.jetpack_seo_noindex }
-					onChange={ next => setField( { jetpack_seo_noindex: next } ) }
-					disabled={ isResolving }
-					__nextHasNoMarginBottom
+					// Hiding content also clears its explicit inclusion in llms.txt.
+					onCheckedChange={ next =>
+						setField( {
+							jetpack_seo_noindex: next,
+							...( next && { jetpack_seo_llms_txt_always_include: false } ),
+						} )
+					}
+					disabled={ isRecordUnavailable }
+				/>
+				<SwitchControl
+					label={ __( 'Always include in llms.txt', 'jetpack-seo' ) }
+					description={
+						local.jetpack_seo_noindex
+							? LLMS_TXT_ALWAYS_INCLUDE_HELP.hidden
+							: LLMS_TXT_ALWAYS_INCLUDE_HELP.shown
+					}
+					checked={ !! local.jetpack_seo_llms_txt_always_include && ! local.jetpack_seo_noindex }
+					onCheckedChange={ next => setField( { jetpack_seo_llms_txt_always_include: next } ) }
+					disabled={ isRecordUnavailable || local.jetpack_seo_noindex }
 				/>
 				<SerpPreview
 					link={ permalink }
@@ -295,7 +327,7 @@ const SeoInspector: FC< Props > = ( { postId, postType, onClose } ) => {
 					description={ local.advanced_seo_description }
 				/>
 			</Stack>
-			<Stack direction="row" justify="flex-end" gap="sm">
+			<SidebarFooter>
 				<Button variant="minimal" tone="neutral" onClick={ onClose } disabled={ isSaving }>
 					{ __( 'Cancel', 'jetpack-seo' ) }
 				</Button>
@@ -306,12 +338,12 @@ const SeoInspector: FC< Props > = ( { postId, postType, onClose } ) => {
 					// resolved): the form still holds EMPTY_META, and saving that would
 					// wipe the post's existing SEO meta. And when the entity config hasn't
 					// resolved, since `baseURL` is the route we save through.
-					disabled={ isSaving || isResolving || ! editedMeta || ! baseURL }
+					disabled={ isSaving || isRecordUnavailable || ! baseURL }
 				>
 					{ __( 'Save', 'jetpack-seo' ) }
 				</Button>
-			</Stack>
-		</Stack>
+			</SidebarFooter>
+		</Page>
 	);
 };
 

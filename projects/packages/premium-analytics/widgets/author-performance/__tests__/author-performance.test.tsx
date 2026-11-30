@@ -2,7 +2,8 @@
  * External dependencies
  */
 import { getDefaultQueryParams, queryClient } from '@jetpack-premium-analytics/data';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import type { ReactNode } from 'react';
 /**
@@ -19,21 +20,26 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	MetricTabsChart: ( {
 		metrics,
 		chartType,
+		tickResolution,
 		empty,
 	}: {
 		metrics: {
 			key: string;
 			label: string;
 			value: number;
-			current: { date: Date; value: number }[];
+			current: { date: Date; endDate?: Date; value: number }[];
 			countLabel?: ( count: number ) => string;
+			unavailable?: string;
+			seriesUnavailable?: string;
 		}[];
 		chartType?: string;
+		tickResolution?: string;
 		empty?: ReactNode;
 	} ) => (
 		<div
 			data-testid="metric-tabs-chart"
 			data-chart-type={ String( chartType ) }
+			data-tick-resolution={ tickResolution }
 			data-metrics={ JSON.stringify(
 				metrics.map( metric => ( {
 					label: metric.label,
@@ -41,6 +47,13 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 					value: metric.value,
 					values: metric.current.map( point => point.value ),
 					dates: metric.current.map( point => point.date.toISOString().slice( 0, 10 ) ),
+					spans: metric.current.map( point =>
+						[ point.date, point.endDate ]
+							.map( day => day?.toISOString().slice( 0, 10 ) )
+							.join( '/' )
+					),
+					hasReason: !! metric.seriesUnavailable,
+					unavailable: !! metric.unavailable,
 				} ) )
 			) }
 		>
@@ -62,6 +75,9 @@ function chartedMetrics( chart: HTMLElement ) {
 		value: number;
 		values: number[];
 		dates: string[];
+		spans: string[];
+		hasReason: boolean;
+		unavailable: boolean;
 	}[];
 }
 
@@ -76,21 +92,20 @@ const WINDOW_PARAMS = {
 	author_id: 7,
 };
 
-// Raw `stats/top-authors` with `summarize=0`: one bucket per day, every author
-// in each. Author 7 is absent on the 2nd, which is a genuine zero.
-const TOP_AUTHORS_DAYS = {
+// `stats/author/7`: one bucket per period over the window, plus window totals.
+const AUTHOR_DAYS = {
 	date: '2026-07-03',
+	start_date: '2026-07-01',
 	period: 'day',
-	days: {
-		'2026-07-03': {
-			authors: [
-				{ name: 'Priya', author_id: 7, views: 5, posts: [] },
-				{ name: 'Other', author_id: 3, views: 9, posts: [] },
-			],
-		},
-		'2026-07-02': { authors: [ { name: 'Other', author_id: 3, views: 4, posts: [] } ] },
-		'2026-07-01': { authors: [ { name: 'Priya', author_id: 7, views: 2, posts: [] } ] },
-	},
+	views: 7,
+	fields: [ 'period', 'views' ],
+	data: [
+		[ '2026-07-01', 2 ],
+		[ '2026-07-02', 0 ],
+		[ '2026-07-03', 5 ],
+	],
+	likes: 3,
+	comments: 4,
 };
 
 describe( 'AuthorPerformanceWidget', () => {
@@ -99,130 +114,160 @@ describe( 'AuthorPerformanceWidget', () => {
 		mockApiFetch.mockReset();
 	} );
 
-	it( 'charts the author’s views per bucket, oldest first, and totals them', async () => {
-		mockApiFetch.mockResolvedValue( TOP_AUTHORS_DAYS );
+	it( 'charts the author’s views per bucket and totals likes and comments without a series', async () => {
+		mockApiFetch.mockResolvedValue( AUTHOR_DAYS );
 
 		render( <AuthorPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } /> );
 
 		const chart = await screen.findByTestId( 'metric-tabs-chart' );
-		const [ metric ] = chartedMetrics( chart );
-		expect( metric.label ).toBe( 'Views' );
-		expect( metric.countLabels ).toEqual( [ '%s View', '%s Views' ] );
-		expect( metric.dates ).toEqual( [ '2026-07-01', '2026-07-02', '2026-07-03' ] );
-		expect( metric.values ).toEqual( [ 2, 0, 5 ] );
-		expect( metric.value ).toBe( 7 );
+		const [ views, likes, comments ] = chartedMetrics( chart );
+		expect( views ).toMatchObject( {
+			label: 'Views',
+			countLabels: [ '%s View', '%s Views' ],
+			dates: [ '2026-07-01', '2026-07-02', '2026-07-03' ],
+			values: [ 2, 0, 5 ],
+			value: 7,
+		} );
+		expect( likes ).toMatchObject( { label: 'Likes', value: 3, values: [], hasReason: true } );
+		expect( comments ).toMatchObject( {
+			label: 'Comments',
+			value: 4,
+			values: [],
+			hasReason: true,
+		} );
 		expect( chart ).toHaveAttribute( 'data-chart-type', 'bar' );
 
 		const requestedPath = decodeURIComponent( mockApiFetch.mock.calls[ 0 ][ 0 ].path as string );
-		expect( requestedPath ).toContain( 'stats/top-authors' );
-		expect( requestedPath ).toContain( 'summarize=0' );
-		expect( requestedPath ).toContain( 'max=0' );
+		expect( requestedPath ).toContain( 'stats/author/7' );
 		expect( requestedPath ).toContain( 'period=day' );
+		expect( requestedPath ).toContain( 'start_date=2026-07-01' );
+		expect( requestedPath ).toContain( 'date=2026-07-03' );
+		expect( requestedPath ).not.toContain( 'days=' );
 	} );
 
-	it( 'asks the endpoint for the page’s chart bucket and keeps a partial first week', async () => {
-		// Week buckets are keyed at the calendar Monday, so the first one starts
-		// before a window that opens on a Thursday.
-		mockApiFetch.mockResolvedValue( {
-			...TOP_AUTHORS_DAYS,
+	// Buckets are keyed at the calendar Monday or the 1st, so the first one starts
+	// before a window that opens midway.
+	it.each( [
+		{
 			period: 'week',
-			days: {
-				'2026-06-22': { authors: [ { name: 'Priya', author_id: 7, views: 3, posts: [] } ] },
-				'2026-06-15': { authors: [ { name: 'Priya', author_id: 7, views: 6, posts: [] } ] },
-			},
-		} );
+			from: '2026-06-18',
+			to: '2026-07-15',
+			keys: [ '2026-06-15', '2026-06-22' ],
+			spans: [ '2026-06-18/2026-06-21', '2026-06-22/2026-06-28' ],
+		},
+		{
+			period: 'month',
+			from: '2026-06-20',
+			to: '2026-10-10',
+			keys: [ '2026-06-01', '2026-07-01', '2026-10-01' ],
+			spans: [ '2026-06-20/2026-06-30', '2026-07-01/2026-07-31', '2026-10-01/2026-10-10' ],
+		},
+	] )(
+		'asks the endpoint for $period buckets and carries the days of each that fall in the window',
+		async ( { period, from, to, keys, spans } ) => {
+			mockApiFetch.mockResolvedValue( {
+				...AUTHOR_DAYS,
+				period,
+				views: 9,
+				data: keys.map( ( key, index ) => [ key, 3 * ( index + 1 ) ] ),
+			} );
 
-		// 28 days from a Thursday: the shortest window that keeps a weekly interval.
-		render(
-			<AuthorPerformanceWidget
-				attributes={ {
-					reportParams: {
-						...WINDOW_PARAMS,
-						from: '2026-06-18T00:00:00.000+00:00',
-						to: '2026-07-15T23:59:59.999+00:00',
-						interval: 'week',
-					},
-				} }
-			/>
-		);
+			render(
+				<AuthorPerformanceWidget
+					attributes={ {
+						reportParams: {
+							...WINDOW_PARAMS,
+							from: `${ from }T00:00:00.000+00:00`,
+							to: `${ to }T23:59:59.999+00:00`,
+							interval: period,
+						},
+					} }
+				/>
+			);
 
-		const chart = await screen.findByTestId( 'metric-tabs-chart' );
-		const [ metric ] = chartedMetrics( chart );
-		expect( metric.dates ).toEqual( [ '2026-06-15', '2026-06-22' ] );
-		expect( metric.values ).toEqual( [ 6, 3 ] );
-		expect( metric.value ).toBe( 9 );
-		expect( decodeURIComponent( mockApiFetch.mock.calls[ 0 ][ 0 ].path as string ) ).toContain(
-			'period=week'
-		);
-	} );
+			const chart = await screen.findByTestId( 'metric-tabs-chart' );
+			const [ metric ] = chartedMetrics( chart );
+			expect( metric.spans ).toEqual( spans );
+			// Declared, since a cut first bucket no longer sits a whole bucket from the next.
+			expect( chart ).toHaveAttribute( 'data-tick-resolution', period );
+			expect( metric.values ).toEqual( keys.map( ( _key, index ) => 3 * ( index + 1 ) ) );
+			expect( metric.value ).toBe( 9 );
+			expect( decodeURIComponent( mockApiFetch.mock.calls[ 0 ][ 0 ].path as string ) ).toContain(
+				`period=${ period }`
+			);
+		}
+	);
 
 	it( 'drops a bucket keyed by an impossible calendar day', async () => {
-		// Shaped like a date, so it survives the window filter; not one, so it cannot chart.
 		mockApiFetch.mockResolvedValue( {
-			...TOP_AUTHORS_DAYS,
-			days: {
-				...TOP_AUTHORS_DAYS.days,
-				'2026-06-31': { authors: [ { name: 'Priya', author_id: 7, views: 99, posts: [] } ] },
-			},
+			...AUTHOR_DAYS,
+			data: [ [ '2026-06-31', 99 ], ...AUTHOR_DAYS.data ],
 		} );
 
-		render(
-			<AuthorPerformanceWidget
-				attributes={ { reportParams: { ...WINDOW_PARAMS, from: '2026-06-01T00:00:00.000+00:00' } } }
-			/>
-		);
+		render( <AuthorPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } /> );
 
 		const [ metric ] = chartedMetrics( await screen.findByTestId( 'metric-tabs-chart' ) );
 		expect( metric.dates ).toEqual( [ '2026-07-01', '2026-07-02', '2026-07-03' ] );
-		expect( metric.value ).toBe( 7 );
 	} );
 
-	it( 'draws a line when the chartType attribute says so', async () => {
-		mockApiFetch.mockResolvedValue( TOP_AUTHORS_DAYS );
+	it( 'marks likes and comments unavailable when the response carries no count', async () => {
+		mockApiFetch.mockResolvedValue( { ...AUTHOR_DAYS, likes: undefined, comments: undefined } );
 
-		render(
-			<AuthorPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS, chartType: 'line' } } />
-		);
+		render( <AuthorPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } /> );
 
-		await expect( screen.findByTestId( 'metric-tabs-chart' ) ).resolves.toHaveAttribute(
-			'data-chart-type',
-			'line'
+		const [ , likes, comments ] = chartedMetrics(
+			await screen.findByTestId( 'metric-tabs-chart' )
 		);
+		expect( likes.unavailable ).toBe( true );
+		expect( comments.unavailable ).toBe( true );
 	} );
 
-	it( 'falls back to a bar for a persisted chartType it does not know', async () => {
-		mockApiFetch.mockResolvedValue( TOP_AUTHORS_DAYS );
-
-		render(
-			<AuthorPerformanceWidget
-				attributes={ { reportParams: WINDOW_PARAMS, chartType: 'pie' as never } }
-			/>
-		);
-
-		await expect( screen.findByTestId( 'metric-tabs-chart' ) ).resolves.toHaveAttribute(
-			'data-chart-type',
-			'bar'
-		);
-	} );
-
-	it( 'shows the no-results message in the chart for a window without views', async () => {
-		mockApiFetch.mockResolvedValue( {
-			...TOP_AUTHORS_DAYS,
-			days: { '2026-07-02': TOP_AUTHORS_DAYS.days[ '2026-07-02' ] },
-		} );
+	it( 'names an author past the endpoint’s post limit without offering Retry', async () => {
+		mockApiFetch.mockRejectedValue( { error: 'too_many_posts', status: 400 } );
 
 		render( <AuthorPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } /> );
 
 		await expect(
-			screen.findByText( 'We couldn’t find results for this time period.' )
+			screen.findByText( 'This author has too many posts to count their stats here.' )
 		).resolves.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
+		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it.each( [
+		[ 'line', 'line' ],
+		[ 'pie', 'bar' ],
+	] )( 'draws a chartType attribute of %s as a %s chart', async ( chartType, drawn ) => {
+		mockApiFetch.mockResolvedValue( AUTHOR_DAYS );
+
+		render(
+			<AuthorPerformanceWidget
+				attributes={ { reportParams: WINDOW_PARAMS, chartType: chartType as never } }
+			/>
+		);
+
+		await expect( screen.findByTestId( 'metric-tabs-chart' ) ).resolves.toHaveAttribute(
+			'data-chart-type',
+			drawn
+		);
+	} );
+
+	it( 'hands the chart the no-results message as its empty state', async () => {
+		mockApiFetch.mockResolvedValue( AUTHOR_DAYS );
+
+		render( <AuthorPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } /> );
+
+		const chart = await screen.findByTestId( 'metric-tabs-chart' );
+		expect(
+			within( chart ).getByText( 'We couldn’t find results for this time period.' )
+		).toBeInTheDocument();
 	} );
 
 	it( 'renders the scopeless empty state and makes no request without an author scope', async () => {
 		render( <AuthorPerformanceWidget attributes={ { reportParams: DEFAULT_PARAMS } } /> );
 
 		await expect(
-			screen.findByText( 'Open an author to see their views here.' )
+			screen.findByText( 'Open an author to see their stats here.' )
 		).resolves.toBeInTheDocument();
 		expect( mockApiFetch ).not.toHaveBeenCalled();
 	} );
@@ -238,15 +283,19 @@ describe( 'AuthorPerformanceWidget', () => {
 		expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'offers a retry for a failure that can heal', async () => {
+	it( 'refetches from the Retry action for a failure that can heal', async () => {
 		// The proxy's `no_connection` 403 heals on reconnect and skips React Query's retry backoff.
 		mockApiFetch.mockRejectedValue( { status: 403, code: 'no_connection' } );
 
 		render( <AuthorPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } /> );
 
 		await expect(
-			screen.findByText( "We couldn't load this author's views. Please try again in a moment." )
+			screen.findByText( "We couldn't load this author's stats. Please try again in a moment." )
 		).resolves.toBeInTheDocument();
-		expect( screen.getByRole( 'button', { name: 'Retry' } ) ).toBeInTheDocument();
+
+		mockApiFetch.mockResolvedValue( AUTHOR_DAYS );
+		await userEvent.click( screen.getByRole( 'button', { name: 'Retry' } ) );
+
+		await expect( screen.findByTestId( 'metric-tabs-chart' ) ).resolves.toBeInTheDocument();
 	} );
 } );

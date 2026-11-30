@@ -30,20 +30,15 @@ class Footer_Links {
 	}
 
 	/**
-	 * Get the slug and label of My Jetpack's products tab, for footer links to it.
+	 * Whether the Jetpack admin header and footers link to My Jetpack: its page is available and the host shows it.
 	 *
-	 * @since 16.3
+	 * @since 16.5
 	 *
-	 * @return array{slug: string, label: string}
+	 * @return bool
 	 */
-	public static function get_my_jetpack_products_section() {
-		$products_section = method_exists( My_Jetpack_Initializer::class, 'get_products_section' )
-			? My_Jetpack_Initializer::get_products_section()
-			: null;
-
-		return $products_section ?? array(
-			'slug'  => 'products',
-			'label' => _x( 'Products', 'Navigation item', 'jetpack' ),
-		);
+	public static function shows_my_jetpack_links() {
+		return self::is_my_jetpack_available()
+			/** This filter is documented in projects/packages/my-jetpack/src/class-initializer.php */
+			&& (bool) apply_filters( 'jetpack_my_jetpack_modules_management_available', true );
 	}
 }

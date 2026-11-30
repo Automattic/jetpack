@@ -2,13 +2,8 @@
 	isolation: isolate;
 }
 
-:global(.jb-dashboard) .pricing-table h2 {
+.page .pricing-table h2 {
 	font-size: 36px;
 	font-weight: 700;
 	line-height: 40px;
-}
-
-.license-key-link {
-	margin-block-start: 16px;
-	text-align: center;
 }

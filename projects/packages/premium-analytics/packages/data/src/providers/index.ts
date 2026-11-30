@@ -1,10 +1,11 @@
 export { queryClient, AnalyticsQueryClientProvider } from './query-client-provider';
 
-export { GlobalErrorProvider, useGlobalError } from './global-error-context';
-
-export { globalErrorManager, type GlobalErrorType } from './global-error-manager';
-
-export { ReportScopeProvider, useReportScope, type ReportScope } from './report-scope';
+export {
+	ReportScopeProvider,
+	useReportScope,
+	type OpenPeriodOptions,
+	type ReportScope,
+} from './report-scope';
 
 export {
 	PERIOD_CHANGE_ATTENTION_MS,
@@ -12,4 +13,5 @@ export {
 	postSurface,
 	useRaisePeriodChange,
 	useSettlePeriodChange,
+	type PeriodChange,
 } from './period-change-signal';

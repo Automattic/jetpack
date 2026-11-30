@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import useAnalytics from '../../../../hooks/use-analytics';
-import { reloadPage } from '../../products/reload-page';
+import { leavePageFor, reloadPage } from '../../../../utils/reload-page';
 import { FeaturesContent } from '../content';
 import { FeaturesEmptyState } from '../empty-state';
 import { FeatureAction } from '../feature-action';
@@ -15,12 +15,18 @@ import type { FeatureFilter } from '../use-feature-filter';
 import type { MoreFeaturesGroup } from '../use-more-features';
 import type { ReactNode } from 'react';
 
-const mockRun = jest.fn();
+const mockRun = jest.fn< Promise< boolean >, [ unknown ] >( () => Promise.resolve( true ) );
 const mockSetModuleActive = jest.fn();
 const recordEvent = jest.fn();
 
-jest.mock( '../../../../hooks/use-analytics' );
-jest.mock( '../../products/reload-page', () => ( { reloadPage: jest.fn() } ) );
+jest.mock( '../../../../utils/reload-page', () => ( {
+	reloadPage: jest.fn(),
+	leavePageFor: jest.fn(),
+} ) );
+
+jest.mock( '../use-all-jetpack-modules', () => ( {
+	useAllJetpackModules: () => ( { modules: {}, isLoading: false, hasLoaded: true } ),
+} ) );
 
 jest.mock( '../use-main-features', () => ( {
 	useMainFeatures: () => ( {
@@ -34,22 +40,23 @@ jest.mock( '../use-main-features', () => ( {
 	} ),
 } ) );
 
-// The real switch calls this; that it does is covered by the module-toggle tests, so here
-// it is held onto and called directly.
-const mockModuleSwitch: { onSwitch?: ( active: boolean ) => void } = {};
+// The real switch calls these; that it does is covered by the module-toggle tests, so here
+// they are held onto and called directly.
+type MockModuleSwitch = { onSwitch?: ( active: boolean ) => void; onManageClick?: () => void };
+const mockModuleSwitch: MockModuleSwitch = {};
 
 jest.mock( '../../../module-toggle', () => ( {
-	ModuleToggle: ( { onSwitch }: { onSwitch?: ( active: boolean ) => void } ) => {
-		mockModuleSwitch.onSwitch = onSwitch;
+	ModuleToggle: ( { onSwitch, onManageClick }: MockModuleSwitch ) => {
+		Object.assign( mockModuleSwitch, { onSwitch, onManageClick } );
 
 		// ds-allow: input -- stands in for the real ModuleToggle, which reaches the modules store.
-		return <input type="checkbox" aria-label="Module toggle" readOnly />;
+		return <input type="checkbox" role="switch" aria-label="Module toggle" readOnly />;
 	},
-	useModuleActivation: () => ( {
-		setModuleActive: mockSetModuleActive,
-		isUpdating: false,
-		isActive: false,
-	} ),
+	useModuleActivation: ( _module: unknown, { onSwitch, onManageClick }: MockModuleSwitch ) => {
+		Object.assign( mockModuleSwitch, { onSwitch, onManageClick } );
+
+		return { setModuleActive: mockSetModuleActive, isUpdating: false, isActive: false };
+	},
 } ) );
 
 const mockStates = [
@@ -59,13 +66,20 @@ const mockStates = [
 			name: 'Stats',
 			description: '',
 			plans: [ { slug: 'complete' } ],
+			groups: [],
 			essential: true,
 		},
 		status: 'active',
 		control: { kind: 'none' },
 	},
 	{
-		feature: { slug: 'boost', name: 'Boost', description: '', plans: [ { slug: 'complete' } ] },
+		feature: {
+			slug: 'boost',
+			name: 'Boost',
+			description: '',
+			plans: [ { slug: 'complete' } ],
+			groups: [],
+		},
 		status: 'inactive',
 		control: { kind: 'none' },
 	},
@@ -83,6 +97,11 @@ jest.mock( '../feature-state', () => ( {
 	} ),
 	// Nothing here is forced by a host, which is what leaves the switches on show.
 	getForcedReason: () => null,
+	useAccountConnected: () => false,
+	isPlanExpired: () => false,
+	getFeatureManageUrl: ( state: FeatureState ) => state.feature.manage_url || '',
+	offersConnect: jest.requireActual( '../feature-state' ).offersConnect,
+	needsAccountWithoutConnect: jest.requireActual( '../feature-state' ).needsAccountWithoutConnect,
 } ) );
 
 // The card's own click target is covered elsewhere; here the handler is held onto.
@@ -107,23 +126,19 @@ jest.mock( '../use-more-features', () => ( {
 	...jest.requireActual( '../use-more-features' ),
 	useMoreFeatures: () => mockMoreFeatures,
 } ) );
-// The plan badges live inside the real modal; here the handler is held onto and called.
+// The real modal is not under test; its step handler is held onto and called.
 const mockModal: {
-	onFilterByPlan?: ( plan: string ) => void;
 	onStep?: ( slug: string ) => void;
 } = {};
 
 jest.mock( '../feature-modal', () => ( {
 	FeatureModal: ( {
 		onClose,
-		onFilterByPlan,
 		onStep,
 	}: {
 		onClose: () => void;
-		onFilterByPlan: ( plan: string ) => void;
 		onStep: ( slug: string ) => void;
 	} ) => {
-		mockModal.onFilterByPlan = onFilterByPlan;
 		mockModal.onStep = onStep;
 
 		// ds-allow: button -- stands in for the real modal, which is not under test.
@@ -151,7 +166,7 @@ const buildState = ( control: FeatureState[ 'control' ], overrides = {} ): Featu
 // A row as the More Features section builds one: a module, carrying no plan.
 const moduleRow = ( slug: string, name: string ): FeatureState =>
 	( {
-		feature: { slug, name, description: '', plans: [], essential: false },
+		feature: { slug, name, description: '', plans: [], groups: [], essential: false },
 		status: 'inactive',
 		control: { kind: 'module', module: { module: slug, name, description: '' } },
 	} ) as unknown as FeatureState;
@@ -191,15 +206,22 @@ const eventNames = () => recordEvent.mock.calls.map( ( [ name ] ) => name );
 const lastEvent = ( name: string ) =>
 	recordEvent.mock.calls.filter( ( [ event ] ) => event === name ).at( -1 )?.[ 1 ];
 
+const setAccountConnectFlag = ( accountConnect: boolean ) => {
+	window.myJetpackInitialState.myJetpackFlags = {
+		accountConnect,
+	} as typeof window.myJetpackInitialState.myJetpackFlags;
+};
+
 beforeEach( () => {
 	jest.clearAllMocks();
 	mockMoreFeatures = [];
 	mockPending = false;
 	mockModuleSwitch.onSwitch = undefined;
-	mockModal.onFilterByPlan = undefined;
+	mockModuleSwitch.onManageClick = undefined;
 	mockModal.onStep = undefined;
 	mockGrid.onOpen = undefined;
 	mockUseAnalytics.mockReturnValue( { recordEvent } );
+	setAccountConnectFlag( false );
 } );
 
 describe( 'Features tab toolbar tracking', () => {
@@ -335,6 +357,43 @@ describe( 'Features tab modal tracking', () => {
 } );
 
 describe( 'Feature action tracking', () => {
+	beforeEach( () => setAccountConnectFlag( true ) );
+
+	it.each( [
+		[ 'an install from the card, then one connection start', 'card', 'install' ],
+		[ 'Connect as a connection start alone', 'more_features', 'connect' ],
+	] as const )( 'records %s, never an activation', async ( _, origin, action ) => {
+		const state = buildState(
+			action === 'connect'
+				? { kind: 'module', module: { module: 'monitor', activated: false } as never }
+				: { kind: 'install-plugin', plugin: 'jetpack-boost' },
+			{ accountNeeded: true }
+		);
+		state.feature.product = 'boost';
+		renderTracked( <FeatureAction state={ state } origin={ origin } /> );
+
+		await userEvent.click(
+			screen.getByRole( 'button', { name: action === 'connect' ? /^Connect account/ : 'Install' } )
+		);
+
+		await waitFor( () => expect( leavePageFor ).toHaveBeenCalledTimes( 1 ) );
+		expect( recordEvent.mock.calls.map( ( [ name ] ) => name ) ).toEqual( [
+			...( action === 'install' ? [ 'jetpack_myjetpack_feature_action' ] : [] ),
+			'jetpack_myjetpack_feature_connection_start',
+		] );
+		expect( lastEvent( 'jetpack_myjetpack_feature_connection_start' ) ).toMatchObject( {
+			action,
+			origin,
+			from: 'my_jetpack_features_boost',
+			product: 'boost',
+			feature_slug: 'boost',
+			account_needed: true,
+			current_filter: 'all',
+			view: 'grid',
+			event_version: 1,
+		} );
+	} );
+
 	it( 'records an install from the card, and says it came from the card', async () => {
 		renderTracked(
 			<FeatureAction state={ buildState( { kind: 'install-plugin', plugin: 'jetpack-boost' } ) } />
@@ -375,7 +434,7 @@ describe( 'Feature action tracking', () => {
 			/>
 		);
 
-		await userEvent.click( screen.getByRole( 'checkbox' ) );
+		await userEvent.click( screen.getByRole( 'switch' ) );
 
 		expect( lastEvent( 'jetpack_myjetpack_feature_action' ) ).toMatchObject( {
 			action: 'deactivate',
@@ -525,6 +584,20 @@ describe( 'The grid every event is measured against', () => {
 		} );
 	} );
 
+	it.each( [
+		[ 'sends', true, false ],
+		[ 'leaves out', false, undefined ],
+	] )( '%s account_needed as the account-connect flag says', async ( _, flagOn, sent ) => {
+		setAccountConnectFlag( flagOn );
+		renderTracked(
+			<FeatureAction state={ buildState( { kind: 'install-plugin', plugin: 'jetpack-boost' } ) } />
+		);
+
+		await userEvent.click( screen.getByRole( 'button', { name: 'Install' } ) );
+
+		expect( lastEvent( 'jetpack_myjetpack_feature_action' )?.account_needed ).toBe( sent );
+	} );
+
 	it( 'leaves out a search term there is none of, rather than sending it empty', async () => {
 		renderTracked(
 			<FeatureAction state={ buildState( { kind: 'install-plugin', plugin: 'jetpack-boost' } ) } />
@@ -620,6 +693,16 @@ describe( 'What is not worth an event', () => {
 		expect( eventNames() ).not.toContain( 'jetpack_myjetpack_features_filter_change' );
 	} );
 
+	it( 'reports that same pick while a search is running, which the search was hiding', async () => {
+		renderAt( '/features?filter=active&search=boost' );
+
+		await userEvent.click( screen.getByRole( 'button', { name: /^Active/ } ) );
+
+		expect( lastEvent( 'jetpack_myjetpack_features_filter_change' ) ).toMatchObject( {
+			filter: 'active',
+		} );
+	} );
+
 	it( 'says nothing when the layout already in play is picked again', async () => {
 		renderAt( '/features?view=list' );
 
@@ -669,26 +752,6 @@ describe( 'What is not worth an event', () => {
 } );
 
 describe( 'How many a filter would show', () => {
-	it( 'counts a plan the pills do not offer', async () => {
-		renderAt( '/features?feature=stats' );
-
-		await waitFor( () =>
-			expect( eventNames() ).toContain( 'jetpack_myjetpack_feature_modal_view' )
-		);
-		act( () => mockModal.onFilterByPlan?.( 'complete' ) );
-
-		// Both fixtures are on the Complete plan; `counts` never holds that filter unless it
-		// is already in play, which is what made this read as 0.
-		expect( lastEvent( 'jetpack_myjetpack_features_filter_change' ) ).toMatchObject( {
-			filter: 'complete',
-			count: 2,
-		} );
-		// The badge also steps out of the modal, which is a close.
-		expect( lastEvent( 'jetpack_myjetpack_feature_modal_close' ) ).toMatchObject( {
-			feature_slug: 'stats',
-		} );
-	} );
-
 	it( 'counts the More Features rows the pill counts, not the grid alone', async () => {
 		mockMoreFeatures = [ { label: 'Engagement', states: [ moduleRow( 'monitor', 'Monitor' ) ] } ];
 		renderAt( '/features' );
@@ -774,7 +837,7 @@ describe( 'A search left behind', () => {
 describe( 'Which list a module was switched from', () => {
 	const moduleState = () =>
 		( {
-			feature: { slug: 'monitor', name: 'Monitor', plans: [] },
+			feature: { slug: 'monitor', name: 'Monitor', plans: [], groups: [] },
 			status: 'inactive',
 			control: { kind: 'module', module: { module: 'monitor', activated: false } },
 		} ) as unknown as FeatureState;
@@ -802,6 +865,23 @@ describe( 'Which list a module was switched from', () => {
 			origin: 'card',
 		} );
 	} );
+
+	it.each( [
+		[ 'card', FeatureAction ],
+		[ 'details window', FeatureModalActions ],
+	] as const )(
+		"records leaving for Blaze's campaigns from the warning the %s switch opened",
+		( _origin, Control ) => {
+			renderTracked( <Control state={ { ...moduleState(), status: 'active' } } /> );
+
+			act( () => mockModuleSwitch.onManageClick?.() );
+
+			expect( lastEvent( 'jetpack_myjetpack_feature_manage_click' ) ).toMatchObject( {
+				source: 'campaigns_warning',
+				feature_slug: 'monitor',
+			} );
+		}
+	);
 } );
 
 describe( "The modal's own switches", () => {
@@ -816,6 +896,7 @@ describe( "The modal's own switches", () => {
 		);
 
 		await userEvent.click( screen.getByRole( 'button', { name: /Activate/ } ) );
+		act( () => mockModuleSwitch.onSwitch?.( true ) );
 
 		expect( lastEvent( 'jetpack_myjetpack_feature_action' ) ).toMatchObject( {
 			action: 'activate',

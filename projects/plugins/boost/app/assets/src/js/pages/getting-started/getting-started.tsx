@@ -3,15 +3,16 @@ import { Snackbar } from '@wordpress/components';
 import { getUpgradeURL, useConnection } from '$lib/stores/connection';
 import { recordBoostEvent } from '$lib/utils/analytics';
 import { BoostPricingTable } from '$features/boost-pricing-table/boost-pricing-table';
-import { detectMode } from '$lib/modern/mode';
-import LicenseKeyLink from '$features/upgrade-cta/license-key-link';
 import BoostAdminPage from '$layout/boost-admin-page/boost-admin-page';
+import PageFrame from '$layout/page-frame/page-frame';
 import styles from './getting-started.module.scss';
 import { useGettingStarted } from '$lib/stores/getting-started';
 import { useBoostNavigation } from '$lib/navigation/navigation-context';
 import { __ } from '@wordpress/i18n';
 import { usePremiumFeatures } from '$lib/stores/premium-features';
 import { useSingleModuleState } from '$features/module/lib/stores';
+import { upgradeHref } from '../../../../../../_inc/overview/lib/upgrade-bridge';
+import { canOfferUpgrade } from '../../../../../../_inc/overview/lib/use-modules-state';
 import type { FC } from 'react';
 
 const GettingStarted: FC = () => {
@@ -35,11 +36,9 @@ const GettingStarted: FC = () => {
 		if ( ! shouldGetStarted && selectedPlan ) {
 			// Go to the purchase flow if the user doesn't have a premium plan.
 			if ( ! isPremium && selectedPlan === 'premium' ) {
-				window.location.href = getUpgradeURL(
-					domain,
-					userConnected,
-					wpcomBlogId ? wpcomBlogId.toString() : null
-				);
+				window.location.href = canOfferUpgrade()
+					? upgradeHref
+					: getUpgradeURL( domain, userConnected, wpcomBlogId ? wpcomBlogId.toString() : null );
 			} else {
 				if ( ! isPremium ) {
 					setCriticalCssState( true );
@@ -82,8 +81,8 @@ const GettingStarted: FC = () => {
 	}
 
 	return (
-		<BoostAdminPage showActivateLicense={ detectMode() !== 'modern' }>
-			<div id="jb-dashboard" className="jb-dashboard jb-dashboard--main">
+		<BoostAdminPage>
+			<PageFrame className={ styles.page } white>
 				<div className="jb-section jb-section--alt">
 					<div className="jb-container">
 						<div className={ styles[ 'pricing-table' ] }>
@@ -93,7 +92,6 @@ const GettingStarted: FC = () => {
 								chosenFreePlan={ selectedPlan === 'free' }
 								chosenPaidPlan={ selectedPlan === 'premium' }
 							/>
-							<LicenseKeyLink className={ styles[ 'license-key-link' ] } />
 							{ snackbarMessage !== '' && (
 								<Snackbar
 									children={ snackbarMessage }
@@ -103,7 +101,7 @@ const GettingStarted: FC = () => {
 						</div>
 					</div>
 				</div>
-			</div>
+			</PageFrame>
 		</BoostAdminPage>
 	);
 };

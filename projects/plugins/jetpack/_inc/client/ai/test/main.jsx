@@ -116,8 +116,8 @@ function mockApiFetch( { featureGet = enabledSettings(), mcpGet = {}, featurePos
 	} );
 }
 
-// The design-system Notice mirrors its text into a hidden wp.a11y.speak live
-// region, so a bare text query matches twice. Ignore that region.
+// The page notice mirrors its text into a hidden wp.a11y.speak live region,
+// so a bare text query matches twice. Ignore that region.
 const IGNORE_A11Y = { ignore: 'script, style, .a11y-speak-region' };
 
 // An MCP payload for a connected site with MCP enabled: account tools make
@@ -257,6 +257,56 @@ describe( 'AI admin page (main.jsx)', () => {
 			expect( hubViews() ).toHaveLength( 5 );
 		} );
 
+		test( 'records the tab again when the admin shell shows the page again, not on its first show', async () => {
+			window.history.replaceState( null, '', '#/features' );
+			render( <App /> );
+			await waitFor( () => expect( viewedTabs() ).toEqual( [ 'features' ] ) );
+			const shown = ( page, firstShow ) =>
+				window.dispatchEvent(
+					new CustomEvent( 'jetpack-admin-shell:page-shown', { detail: { page, firstShow } } )
+				);
+
+			shown( 'jetpack-ai', true );
+			shown( 'my-jetpack', false );
+			shown( 'jetpack-ai', false );
+
+			expect( viewedTabs() ).toEqual( [ 'features', 'features' ] );
+		} );
+
+		test.each( [
+			[ 'another tab', 'features', 'mcp', [ 'features', 'mcp' ] ],
+			[ 'the same tab at another view', 'mcp', 'mcp/read', [ 'mcp', 'mcp' ] ],
+		] )(
+			'records one view when the admin shell shows the page again at %s',
+			async ( _, from, view, tabs ) => {
+				window.history.replaceState( null, '', '#/' + from );
+				render( <App /> );
+				await waitFor( () => expect( viewedTabs() ).toEqual( [ tabs[ 0 ] ] ) );
+
+				window.dispatchEvent(
+					new CustomEvent( 'jetpack-admin-shell:page-hidden', {
+						detail: { page: 'jetpack-ai', next: 'my-jetpack' },
+					} )
+				);
+				await act( async () => {
+					window.history.replaceState( null, '', '#/' + view );
+					window.dispatchEvent( new Event( 'popstate' ) );
+				} );
+				window.dispatchEvent(
+					new CustomEvent( 'jetpack-admin-shell:page-shown', {
+						detail: {
+							page: 'jetpack-ai',
+							firstShow: false,
+							routeChanged: true,
+							url: window.location.href,
+						},
+					} )
+				);
+
+				expect( viewedTabs() ).toEqual( tabs );
+			}
+		);
+
 		test( 'records hash and history navigation without counting MCP sub-view changes', async () => {
 			window.history.replaceState( null, '', '#/features' );
 			render( <App /> );
@@ -367,11 +417,13 @@ describe( 'AI admin page (main.jsx)', () => {
 			).resolves.toBeInTheDocument();
 			expect( screen.getByRole( 'link', { name: 'Manage in My Jetpack' } ) ).toHaveAttribute(
 				'href',
-				'admin.php?page=my-jetpack#/products'
+				'admin.php?page=my-jetpack#/features'
 			);
 			// One page-level notice — AiFeatures must not render a second copy.
 			expect( screen.getAllByText( MASTER_OFF_TITLE, IGNORE_A11Y ) ).toHaveLength( 1 );
-			expect( screen.getByRole( 'checkbox', { name: /Writing Assistant/ } ) ).toBeDisabled();
+			await expect(
+				screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
+			).resolves.toBeDisabled();
 		} );
 
 		test( 'a host without My Jetpack is sent to the modules page instead', async () => {
@@ -695,7 +747,7 @@ describe( 'AI admin page (main.jsx)', () => {
 			render( <App /> );
 
 			await expect(
-				screen.findByText( 'Jetpack AI is not available in offline mode.', IGNORE_A11Y )
+				screen.findByText( 'Jetpack AI is not available in Offline Mode.', IGNORE_A11Y )
 			).resolves.toBeInTheDocument();
 			expect(
 				screen.queryByText( 'This site is not connected to WordPress.com.', IGNORE_A11Y )
@@ -790,7 +842,10 @@ describe( 'AI admin page (main.jsx)', () => {
 			'href',
 			'admin.php?page=my-jetpack#/connection'
 		);
-		expect( screen.getByRole( 'checkbox', { name: /Writing Assistant/ } ) ).toBeDisabled();
+		// The notice needs no fetch; the switches do, so wait for them.
+		await expect(
+			screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
+		).resolves.toBeDisabled();
 	} );
 
 	test( 'save-confirmation: a successful AI-settings save shows a success snackbar', async () => {
@@ -1312,6 +1367,34 @@ describe( 'AI admin page (main.jsx)', () => {
 		const row = await screen.findByRole( 'link', { name: /Activity log/ } );
 		expect( row ).toHaveAttribute( 'href', 'https://example.com/activity' );
 		expect( screen.getAllByRole( 'link', { name: /Activity log/ } ) ).toHaveLength( 1 );
+	} );
+
+	test( 'activity log row: promises AI agent actions when the page data says the link is filtered', async () => {
+		window.jetpackAiSettings = {
+			blogId: 1,
+			activityLogUrl: 'https://example.com/activity',
+			activityLogFiltered: true,
+		};
+		window.location.hash = '';
+		mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+		render( <App /> );
+
+		await expect(
+			screen.findByText( 'Review recent actions taken by AI agents on your site.' )
+		).resolves.toBeInTheDocument();
+	} );
+
+	test( 'activity log row: describes all actions when the page data has no filtered flag', async () => {
+		window.jetpackAiSettings = { blogId: 1, activityLogUrl: 'https://example.com/activity' };
+		window.location.hash = '';
+		mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+		render( <App /> );
+
+		await expect(
+			screen.findByText( 'Review recent actions on your site.' )
+		).resolves.toBeInTheDocument();
 	} );
 
 	test( 'activity log row: absent from the MCP hub without an activityLogUrl', async () => {

@@ -1,10 +1,16 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useDispatch } from '@wordpress/data';
 import { __, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import useAnalytics from '../../hooks/use-analytics';
-import { REST_API_SITE_PRODUCTS_ENDPOINT, QUERY_ACTIVATE_PRODUCT_KEY } from '../constants';
+import {
+	REST_API_SITE_PRODUCTS_ENDPOINT,
+	QUERY_ACTIVATE_PRODUCT_KEY,
+	QUERY_PRODUCT_BY_OWNERSHIP_KEY,
+} from '../constants';
 import useSimpleMutation from '../use-simple-mutation';
 import { getMyJetpackWindowInitialState } from '../utils/get-my-jetpack-window-state';
+import { setPluginsActiveInPageState } from '../utils/page-state-products';
 import useProducts from './use-products';
 import type { ProductCamelCase, ProductSnakeCase } from '../types';
 
@@ -39,6 +45,7 @@ const useActivatePlugins = ( productSlugs: string | string[] ) => {
 	const { products, refetch } = useProducts( productIds );
 	const { recordEvent } = useAnalytics();
 	const { createSuccessNotice } = useDispatch( noticesStore );
+	const queryClient = useQueryClient();
 
 	const {
 		mutate: activate,
@@ -53,6 +60,9 @@ const useActivatePlugins = ( productSlugs: string | string[] ) => {
 		},
 		options: {
 			onSuccess: () => {
+				setPluginsActiveInPageState( productIds );
+				// Activation can move a product into the owned group.
+				queryClient.invalidateQueries( { queryKey: [ QUERY_PRODUCT_BY_OWNERSHIP_KEY ] } );
 				products?.forEach( product => {
 					if ( ! getIsPluginAlreadyActive( product ) ) {
 						recordEvent( 'jetpack_myjetpack_product_activated', {

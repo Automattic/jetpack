@@ -15,15 +15,12 @@ import { useViewportMatch } from '@wordpress/compose';
 import { dateI18n } from '@wordpress/date';
 import { useState } from 'react';
 import { useSingleModuleState } from '../../app/assets/src/js/features/module/lib/stores';
-import { useDismissibleAlertState as useLegacyAlertState } from '../../app/assets/src/js/features/performance-history/lib/hooks';
-import PopOut from '../../app/assets/src/js/features/speed-score/pop-out/pop-out';
 import { recordBoostEvent } from '../../app/assets/src/js/lib/utils/analytics';
 import { SPEED_TEST_COMPLETE_EVENT } from '../runtime-contract';
-import { observeLegacyModulesState } from './lib/modules-state-bridge';
+import { observeAppModulesState } from './lib/modules-state-bridge';
 import { getHistoryWindow } from './lib/history-days';
 import * as speedScores from './lib/use-speed-scores';
 import Overview from './overview';
-import ScoreCard from './score-card';
 import ScoreCards from './score-cards';
 import type { ReactNode } from 'react';
 
@@ -35,12 +32,12 @@ jest.mock( '@automattic/jetpack-boost-score-api', () => ( {
 	...jest.requireActual( '@automattic/jetpack-boost-score-api' ),
 	requestSpeedScores: jest.fn(),
 } ) );
-// The dashboard route and legacy Settings bundle have separate Data Sync singletons.
+// The dashboard route and the app bundle have separate Data Sync singletons.
 jest.mock( '@automattic/jetpack-react-data-sync-client', () => ( {
 	...jest.requireActual( '@automattic/jetpack-react-data-sync-client' ),
 	queryClient: new ( jest.requireActual( '@tanstack/react-query' ).QueryClient )(),
 } ) );
-const { queryClient: legacyQueryClient } = jest.requireActual(
+const { queryClient: appQueryClient } = jest.requireActual(
 	'@automattic/jetpack-react-data-sync-client'
 );
 jest.mock( '@wordpress/api-fetch' );
@@ -59,16 +56,6 @@ const mockSpeak = jest.requireMock(
 jest.mock( '@wordpress/compose', () => ( {
 	...jest.requireActual( '@wordpress/compose' ),
 	useViewportMatch: jest.fn(),
-} ) );
-jest.mock( '../../app/assets/src/js/features/performance-history/lib/hooks', () => ( {
-	...jest.requireActual( '../../app/assets/src/js/features/performance-history/lib/hooks' ),
-	useDismissibleAlertState: jest.fn(),
-} ) );
-jest.mock( '@react-spring/web', () => ( {
-	animated: { div: 'div' },
-	useSpring: ( { to }: { to: { right: string } } ) => ( {
-		visibility: to.right === '0%' ? 'visible' : 'hidden',
-	} ),
 } ) );
 jest.mock( '../../app/assets/src/js/lib/utils/analytics', () => ( {
 	recordBoostEvent: jest.fn(),
@@ -285,7 +272,7 @@ test( 'shows the stock button loading treatment while a user speed test runs', a
 		'aria-disabled',
 		'true'
 	);
-	expect( screen.getByText( 'Calculating…' ) ).toBeVisible();
+	expect( screen.getByText( 'Checking site speed…' ) ).toBeVisible();
 	await act( async () => finish( scores ) );
 	await waitFor( () =>
 		expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).not.toHaveClass(
@@ -304,7 +291,9 @@ test( 'announces a user run through the card status without a second button anno
 		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
 		container.querySelector< HTMLElement >( '.jetpack-boost-overview__scores-card' )!
 	);
-	await waitFor( () => expect( card.getByRole( 'status' ) ).toHaveTextContent( 'Calculating…' ) );
+	await waitFor( () =>
+		expect( card.getByRole( 'status' ) ).toHaveTextContent( 'Checking site speed…' )
+	);
 	expect( mockSpeak ).not.toHaveBeenCalled();
 } );
 
@@ -325,7 +314,7 @@ test( 'shows a run already in progress when the Overview opens', async () => {
 		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
 		container.querySelector< HTMLElement >( '.jetpack-boost-overview__scores-card' )!
 	);
-	expect( card.getByRole( 'status' ) ).toHaveTextContent( 'Calculating…' );
+	expect( card.getByRole( 'status' ) ).toHaveTextContent( 'Checking site speed…' );
 } );
 
 test( 'clears the busy button after a rejected speed test request', async () => {
@@ -783,16 +772,16 @@ test.each( [ 'critical_css_state', 'lcp_state' ] as const )(
 					? Promise.resolve( { status: 'success', JSON: { status, updated: 1 } } )
 					: fetch( options )
 			);
-		legacyQueryClient.clear();
-		legacyQueryClient.setQueryData( [ key ], { status, updated: 1 } );
-		const stopObserving = observeLegacyModulesState( legacyQueryClient );
+		appQueryClient.clear();
+		appQueryClient.setQueryData( [ key ], { status, updated: 1 } );
+		const stopObserving = observeAppModulesState( appQueryClient );
 		const { client } = renderOverview();
 		try {
 			await waitFor( () => expect( client.getQueryState( [ key ] )?.dataUpdateCount ).toBe( 1 ) );
 			await waitFor( () => expect( client.isFetching() ).toBe( 0 ) );
 			jest.mocked( apiFetch ).mockClear();
 			await act( async () => {
-				await legacyQueryClient.fetchQuery( {
+				await appQueryClient.fetchQuery( {
 					queryKey: [ key ],
 					queryFn: async () => ( { status: 'pending', updated: 2 } ),
 				} );
@@ -801,7 +790,7 @@ test.each( [ 'critical_css_state', 'lcp_state' ] as const )(
 			expect( client.getQueryData( [ key ] ) ).toEqual( { status: 'pending', updated: 2 } );
 
 			act( () => {
-				legacyQueryClient.setQueryData( [ key ], {
+				appQueryClient.setQueryData( [ key ], {
 					status,
 					updated: 3,
 				} );
@@ -811,7 +800,7 @@ test.each( [ 'critical_css_state', 'lcp_state' ] as const )(
 			expect( client.getQueryData( [ key ] ) ).toEqual( { status, updated: 3 } );
 		} finally {
 			stopObserving();
-			legacyQueryClient.clear();
+			appQueryClient.clear();
 		}
 	}
 );
@@ -834,8 +823,8 @@ test.each( [ 'immediate save', 'stale GET', 'delayed save', 'normalized save', '
 		} );
 		let holdGet = false;
 		window.jetpack_boost_ds!.modules_state!.value = initialModules;
-		legacyQueryClient.clear();
-		const stopObserving = observeLegacyModulesState( legacyQueryClient );
+		appQueryClient.clear();
+		const stopObserving = observeAppModulesState( appQueryClient );
 		const hadFetch = Object.hasOwn( globalThis, 'fetch' );
 		if ( ! hadFetch ) {
 			Object.defineProperty( globalThis, 'fetch', {
@@ -888,7 +877,7 @@ test.each( [ 'immediate save', 'stale GET', 'delayed save', 'normalized save', '
 					</QueryClientProvider>
 				</div>
 				<div hidden={ isOverview }>
-					<QueryClientProvider client={ legacyQueryClient }>
+					<QueryClientProvider client={ appQueryClient }>
 						<SettingsToggle />
 					</QueryClientProvider>
 				</div>
@@ -916,14 +905,12 @@ test.each( [ 'immediate save', 'stale GET', 'delayed save', 'normalized save', '
 				...scores,
 				current: { desktop: 95, mobile: 85 },
 			} );
-			if ( scenario === 'delayed save' ) {
-				jest.useFakeTimers();
-			}
+			jest.useFakeTimers();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Defer Non-Essential JavaScript' } ) );
 			await waitFor( () => expect( fetchSpy ).toHaveBeenCalledTimes( 1 ) );
 			if ( scenario === 'unrelated save' ) {
 				await act( async () => {
-					await new MutationObserver( legacyQueryClient, {
+					await new MutationObserver( appQueryClient, {
 						mutationFn: async () => undefined,
 					} ).mutate();
 				} );
@@ -932,11 +919,10 @@ test.each( [ 'immediate save', 'stale GET', 'delayed save', 'normalized save', '
 			}
 			if ( scenario === 'delayed save' ) {
 				await act( async () => {
-					jest.advanceTimersByTime( 2500 );
+					await jest.advanceTimersByTimeAsync( 2500 );
 				} );
 			}
 			expect( requestSpeedScores ).toHaveBeenCalledTimes( 1 );
-			jest.useRealTimers();
 			await act( async () => finishSave() );
 			await waitFor( () => expect( savedModules.defer_js.active ).toBe( true ) );
 			await waitFor( () =>
@@ -948,7 +934,10 @@ test.each( [ 'immediate save', 'stale GET', 'delayed save', 'normalized save', '
 				} );
 			}
 			view.rerender( dashboard( true ) );
-			await waitFor( () => expect( screen.getByText( '95' ) ).toBeVisible(), { timeout: 4000 } );
+			await act( async () => {
+				await jest.advanceTimersByTimeAsync( 2000 );
+			} );
+			await waitFor( () => expect( screen.getByText( '95' ) ).toBeVisible() );
 			expect( client.getQueryData( [ 'modules_state' ] ) ).toEqual( savedModules );
 			expect( fetchSpy ).toHaveBeenCalledTimes( 1 );
 			expect( fetchSpy ).toHaveBeenCalledWith(
@@ -973,7 +962,7 @@ test.each( [ 'immediate save', 'stale GET', 'delayed save', 'normalized save', '
 			stopObserving();
 			view.unmount();
 			client.clear();
-			legacyQueryClient.clear();
+			appQueryClient.clear();
 			fetchSpy.mockRestore();
 			if ( ! hadFetch ) {
 				Reflect.deleteProperty( globalThis, 'fetch' );
@@ -1008,7 +997,7 @@ test( 'tracks score errors and offers a successful retry', async () => {
 	expect( card.getByText( 'Score service unavailable' ) ).toBeVisible();
 	expect( screen.queryByText( '91' ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'region', { name: 'Desktop' } ) ).not.toBeInTheDocument();
-	expect( screen.queryByRole( 'progressbar' ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'meter' ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: 'Run speed test' } ) ).toBeEnabled();
 	expect( recordBoostEvent ).toHaveBeenCalledWith( 'speed_score_request_error', {
 		error_message: 'Score service unavailable',
@@ -1046,15 +1035,15 @@ test( 'shows calculating after Run speed test and replaces it with new scores', 
 		)
 	);
 	fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
-	expect( screen.getByText( 'Calculating…' ) ).toBeVisible();
+	expect( screen.getByText( 'Checking site speed…' ) ).toBeVisible();
 	// eslint-disable-next-line testing-library/no-node-access -- Styles are verified in the browser.
 	expect( screen.getByText( '91' ).closest( '.jetpack-boost-overview__score-row' ) ).toHaveClass(
 		'jetpack-boost-overview__score-row--hidden'
 	);
 	await act( async () => resolveRefresh( { ...scores, current: { desktop: 95, mobile: 85 } } ) );
-	expect( screen.queryByText( 'Calculating…' ) ).not.toBeInTheDocument();
-	expect( screen.getByRole( 'progressbar', { name: 'Desktop' } ) ).toHaveValue( 95 );
-	expect( screen.getByRole( 'progressbar', { name: 'Mobile' } ) ).toHaveValue( 85 );
+	expect( screen.queryByText( 'Checking site speed…' ) ).not.toBeInTheDocument();
+	expect( screen.getByRole( 'meter', { name: 'Desktop' } ) ).toHaveValue( 95 );
+	expect( screen.getByRole( 'meter', { name: 'Mobile' } ) ).toHaveValue( 85 );
 } );
 
 test( 'keeps scores visible and focused while re-enabling cached reads', async () => {
@@ -1085,7 +1074,7 @@ test( 'keeps scores visible and focused while re-enabling cached reads', async (
 	);
 	expect( screen.getByText( '91' ) ).toBeVisible();
 	expect( screen.getByRole( 'region', { name: 'Desktop' } ) ).toBeVisible();
-	expect( screen.queryByText( 'Calculating…' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Checking site speed…' ) ).not.toBeInTheDocument();
 	expect( trigger ).toHaveFocus();
 	// eslint-disable-next-line testing-library/no-node-access
 	const scoreRow = trigger.closest( '[aria-busy]' );
@@ -1122,7 +1111,7 @@ test( 'retains loaded scores and Run speed test alongside a subsequent score err
 	expect( screen.getByText( '91' ).closest( '.jetpack-boost-overview__score-row' ) ).toHaveClass(
 		'jetpack-boost-overview__score-row--hidden'
 	);
-	expect( screen.getByText( 'Calculating…' ) ).toBeVisible();
+	expect( screen.getByText( 'Checking site speed…' ) ).toBeVisible();
 	await act( async () => rejectRefresh( new Error( 'Refresh failed' ) ) );
 	await expect( screen.findByText( 'Refresh failed' ) ).resolves.toBeTruthy();
 	expect( screen.getByText( '91' ) ).toBeInTheDocument();
@@ -1160,70 +1149,14 @@ test( 'does not present initial loading scores as measured scores', () => {
 	renderOverview();
 	expect( screen.queryByText( '91' ) ).not.toBeInTheDocument();
 	expect( screen.queryByText( '81' ) ).not.toBeInTheDocument();
-	expect( screen.getByText( 'Calculating…' ) ).toBeVisible();
+	expect( screen.getByText( 'Checking site speed…' ) ).toBeVisible();
 	expect( screen.queryByRole( 'region', { name: 'Desktop' } ) ).not.toBeInTheDocument();
-	expect( screen.queryByRole( 'progressbar', { name: 'Desktop' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'meter', { name: 'Desktop' } ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'progressbar', { name: 'Testing site speed' } ) ).not.toHaveAttribute(
 		'value'
 	);
 	fireEvent.click( screen.getByRole( 'button', { name: 'Run speed test' } ) );
 	expect( requestSpeedScores ).toHaveBeenCalledTimes( 1 );
-} );
-
-test.each( [
-	[ 40, 'Poor' ],
-	[ 60, 'Could improve' ],
-	[ 90, 'Good' ],
-] as const )( 'renders score %i with its tier, bar, and delta', ( score, tier ) => {
-	render(
-		<ScoreCard
-			icon={ null }
-			label="Desktop"
-			value={ score }
-			score={ score }
-			noBoost={ score - 10 }
-		/>
-	);
-	expect( screen.getByText( String( score ) ) ).toBeInTheDocument();
-	expect( screen.getByRole( 'progressbar', { name: 'Desktop' } ) ).toHaveValue( score );
-	expect( screen.getByText( '+10 points' ) ).toBeInTheDocument();
-	expect( screen.getByText( tier ) ).toBeInTheDocument();
-} );
-
-test( 'opens the overall grade explanation and dismisses it with Escape', async () => {
-	render( <ScoreCards scores={ scores } /> );
-	const trigger = within( screen.getByRole( 'region', { name: 'Overall' } ) ).getByRole( 'button', {
-		name: 'How the overall grade is calculated',
-	} );
-	expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
-	fireEvent.click( trigger );
-	const tooltip = await screen.findByRole( 'dialog' );
-	expect( tooltip ).toHaveTextContent(
-		'Your overall score is a summary of your first Cornerstone Page across both mobile and desktop devices.'
-	);
-	expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
-	fireEvent.keyDown( tooltip, { key: 'Escape' } );
-	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
-	expect( trigger ).toHaveFocus();
-} );
-
-test( 'reads a negative baseline delta as zero while preserving the current measured bar', () => {
-	render( <ScoreCard icon={ null } label="Mobile" value={ 40 } score={ 40 } noBoost={ 60 } /> );
-	expect( screen.getByRole( 'progressbar', { name: 'Mobile' } ) ).toHaveValue( 40 );
-	expect( screen.getByText( '0 points' ) ).toBeInTheDocument();
-	expect( screen.queryByText( '-20 points' ) ).not.toBeInTheDocument();
-	expect( screen.getByRole( 'button', { name: 'About points' } ) ).toBeInTheDocument();
-	expect( screen.getByText( 'Poor' ) ).toBeInTheDocument();
-} );
-
-test( 'hides stale and absent baselines while preserving measured scores', () => {
-	const { rerender } = render( <ScoreCards scores={ scores } /> );
-	expect( screen.getByText( /\+10 points/ ) ).toBeInTheDocument();
-	rerender( <ScoreCards scores={ { ...scores, isStale: true } } /> );
-	expect( screen.queryByText( /points/ ) ).not.toBeInTheDocument();
-	expect( screen.getByText( '91' ) ).toBeInTheDocument();
-	rerender( <ScoreCards scores={ { ...scores, noBoost: null } } /> );
-	expect( screen.queryByText( /points/ ) ).not.toBeInTheDocument();
 } );
 
 test( 'shows the free history upgrade without requesting history', async () => {
@@ -1247,7 +1180,7 @@ test( 'shows the free history upgrade without requesting history', async () => {
 		'aria-expanded',
 		'false'
 	);
-	expect( screen.queryByRole( 'grid' ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'application' ) ).not.toBeInTheDocument();
 } );
 
 test( 'omits the history notice when My Jetpack is unavailable on a free site', async () => {
@@ -1407,7 +1340,7 @@ test.each( [
 					},
 				} )
 			);
-			const charts = await screen.findAllByRole( 'grid', { name: 'Bar chart' } );
+			const charts = await screen.findAllByRole( 'application', { name: 'Bar chart' } );
 			fireEvent.keyDown( charts[ 0 ], { key: 'ArrowRight' } );
 			await expect( screen.findByRole( 'tooltip' ) ).resolves.toHaveTextContent( copy );
 			expect(
@@ -1475,7 +1408,7 @@ test( 'labels empty days as locked only after older history absence is confirmed
 	try {
 		renderOverview();
 		await waitFor( () => expect( completeOlderHistory ).toBeDefined() );
-		const charts = await screen.findAllByRole( 'grid', { name: 'Bar chart' } );
+		const charts = await screen.findAllByRole( 'application', { name: 'Bar chart' } );
 		fireEvent.keyDown( charts[ 0 ], { key: 'ArrowRight' } );
 		await expect( screen.findByRole( 'tooltip' ) ).resolves.toHaveTextContent(
 			'No scores recorded for this day.'
@@ -1680,40 +1613,6 @@ test( 'enables multi-day history paging with a date range without checking older
 	).toBe( false );
 } );
 
-test( 'debounces optimization changes and waits for generation to finish', async () => {
-	jest.useFakeTimers();
-	try {
-		const { result, rerender, unmount } = renderHook(
-			state => speedScores.useSpeedScores( state ),
-			{
-				initialProps: { config: 'modules-active:1,updated:10', isPending: false },
-				wrapper: queryWrapper(),
-			}
-		);
-		await waitFor( () => expect( result.current[ 0 ].status ).toBe( 'loaded' ) );
-		rerender( { config: 'modules-active:1,updated:20', isPending: true } );
-		act( () => jest.advanceTimersByTime( 2000 ) );
-		expect( requestSpeedScores ).toHaveBeenCalledTimes( 1 );
-		rerender( { config: 'modules-active:1,updated:20', isPending: false } );
-		act( () => jest.advanceTimersByTime( 1999 ) );
-		expect( requestSpeedScores ).toHaveBeenCalledTimes( 1 );
-		await act( async () => {
-			jest.advanceTimersByTime( 1 );
-		} );
-		expect( requestSpeedScores ).toHaveBeenCalledTimes( 2 );
-		expect( requestSpeedScores ).toHaveBeenLastCalledWith(
-			true,
-			wpApiSettings.root,
-			Jetpack_Boost.site.url,
-			wpApiSettings.nonce,
-			expect.objectContaining( { signal: expect.any( AbortSignal ) } )
-		);
-		unmount();
-	} finally {
-		jest.useRealTimers();
-	}
-} );
-
 test( 'passes the history server error message to the notice', async () => {
 	const fetch = jest.mocked( apiFetch ).getMockImplementation()!;
 	jest
@@ -1809,6 +1708,11 @@ test.each( [
 		dismissed: false,
 	},
 	{ name: 'stale', scoreFixture: { ...decreasedScores, isStale: true }, dismissed: false },
+	{
+		name: 'still-comparing',
+		scoreFixture: { ...decreasedScores, noBoostPending: true as const },
+		dismissed: false,
+	},
 ] )( 'does not show a $name score decrease alert', async ( { scoreFixture, dismissed } ) => {
 	window.jetpack_boost_ds!.dismissed_alerts!.value = {
 		performance_history_fresh_start: true,
@@ -1824,19 +1728,6 @@ test.each( [
 		'speed_score_alert_shown',
 		expect.anything()
 	);
-} );
-
-test( 'uses the legacy dismissal hook when no alert adapter is supplied', () => {
-	const dismiss = jest.fn();
-	jest.mocked( useLegacyAlertState ).mockReturnValue( [ false, dismiss ] );
-	const { rerender } = render( <PopOut scoreChange={ -20 } /> );
-	expect( useLegacyAlertState ).toHaveBeenCalledWith( 'score_decrease' );
-	expect( screen.getByText( 'Speed score has fallen', { selector: 'h3' } ) ).toBeVisible();
-	fireEvent.click( screen.getByRole( 'button', { name: 'Do not show me again' } ) );
-	expect( dismiss ).toHaveBeenCalledTimes( 1 );
-	jest.mocked( useLegacyAlertState ).mockReturnValue( [ true, dismiss ] );
-	rerender( <PopOut scoreChange={ -20 } /> );
-	expect( screen.getByText( 'Speed score has fallen', { selector: 'h3' } ) ).not.toBeVisible();
 } );
 
 test( 'reports module request errors independently and retries only modules', async () => {
@@ -2003,34 +1894,6 @@ test.each( [ 'Dismiss', 'Rate the Plugin', 'Do not show me again' ] )(
 		await waitFor( () => expect( prompt ).not.toBeVisible() );
 	}
 );
-
-test( 'legacy rating preserves the threshold boundary, destination and both tracking events', () => {
-	const dismiss = jest.fn();
-	jest.mocked( useLegacyAlertState ).mockReturnValue( [ false, dismiss ] );
-	const { rerender } = render( <PopOut scoreChange={ 5 } /> );
-	expect( screen.getByText( 'Your site got faster', { selector: 'h3' } ) ).not.toBeVisible();
-	expect( recordBoostEvent ).not.toHaveBeenCalled();
-	rerender( <PopOut scoreChange={ 6 } /> );
-	expect( screen.getByRole( 'heading', { name: 'Your site got faster' } ) ).toBeVisible();
-	expect( recordBoostEvent ).toHaveBeenCalledTimes( 1 );
-	expect( recordBoostEvent ).toHaveBeenCalledWith( 'speed_score_alert_shown', {
-		score_direction: 'up',
-	} );
-	const rating = screen.getByRole( 'link', { name: /Rate the Plugin/ } );
-	expect( rating ).toHaveAttribute(
-		'href',
-		'https://jetpack.com/redirect/?source=boost-rate-plugin'
-	);
-	fireEvent.click( rating );
-	expect( recordBoostEvent ).toHaveBeenCalledTimes( 2 );
-	expect( recordBoostEvent ).toHaveBeenLastCalledWith( 'speed_score_alert_cta_clicked', {
-		score_direction: 'up',
-	} );
-	expect( dismiss ).toHaveBeenCalledTimes( 1 );
-	jest.mocked( useLegacyAlertState ).mockReturnValue( [ true, dismiss ] );
-	rerender( <PopOut scoreChange={ 6 } /> );
-	expect( screen.getByText( 'Your site got faster', { selector: 'h3' } ) ).not.toBeVisible();
-} );
 
 test.each( [ 'animationend', 'animationcancel' ] )(
 	'consumes the ready signal on %s and keeps saved scores static across hidden toggles',

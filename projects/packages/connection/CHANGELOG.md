@@ -5,6 +5,157 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [9.18.3] - 2026-11-23
+### Added
+- Safe Mode: Add a feature flag for the shared Safe Mode screen, and include Safe Mode state in the connection initial state. [#55014]
+- Safe Mode: Let a fresh connection from Safe Mode report where it started, for WordPress.com's connection tracking. [#55099]
+- Safe Mode: Show the new Safe Mode screen on the Connectors card behind a feature flag. [#55167]
+
+### Changed
+- Abilities: Mark abilities as public with the `meta.public` flag. [#55104]
+- Safe Mode: Show the Jetpack Safe Mode admin bar item while the choice is still pending, style it on the front end of the site too, and have it open My Jetpack from Jetpack pages that can't show the Safe Mode screen. [#55024]
+
+### Fixed
+- Abilities: validate an unexpected input key on a no-argument ability as an error instead of a PHP error. [#55136]
+- Safe Mode: Keep showing the WordPress.com address correctly after Safe Mode checks the connection again. [#55142]
+- Safe Mode: Show an error when starting a fresh connection fails to get a connection address, instead of sending the browser to a broken one. [#55077]
+- Safe Mode: Stop showing the Safe Mode screen to non-admins once an admin has chosen to stay in Safe Mode. [#55015]
+
+## [9.18.2] - 2026-11-17
+### Changed
+- Connection abilities: Describe the connection status without calling it a zero-argument call, since MCP servers may add a site argument. [#54953]
+
+## [9.18.1] - 2026-11-16
+### Changed
+- Internal updates.
+
+## [9.18.0] - 2026-11-16
+### Added
+- SSO: Add SSO::init_standalone() so plugins other than Jetpack can offer SSO. [#53685]
+
+### Changed
+- Update package dependencies. [#54703]
+
+### Fixed
+- Check permissions before retrying site registration. [#54673]
+- Identity Crisis: Treat site URLs whose domains differ only in capitalization as the same site. [#54647]
+- Make an administrator who connects their own account while the connection owner's connection is broken the new connection owner, and offer them "Connect your account" instead of "Restore Connection". [#54469]
+- Stop showing a connection error notice for a request signature mismatch, which reconnecting rarely fixes. [#54469]
+
+## [9.17.2] - 2026-11-09
+### Fixed
+- Avoid a PHP 8.6 deprecation warning about `http_build_query()` being passed an object. [#54660]
+
+## [9.17.1] - 2026-11-06
+### Changed
+- SSO: Call Secure Sign On "WordPress.com login" in its settings section, the Users screens and the Force 2FA notice.
+
+### Fixed
+- SSO: Ignore a non-string `redirect_to` query parameter instead of failing with a fatal error.
+
+## [9.17.0] - 2026-11-06
+### Added
+- Connectors card: Note that moving a Jetpack plan is an additional step when transferring connection ownership, and link to the support doc on transferring a plan.
+- Site Health: Add the Jetpack Connection section to the Info tab for every plugin using the connection.
+
+## [9.16.2] - 2026-11-04
+### Changed
+- Update package dependencies. [#54512]
+
+## [9.16.1] - 2026-11-03
+### Changed
+- Update package dependencies. [#54391]
+
+### Fixed
+- Check the user's capability before requesting a user token, so a user without it can retry the connection instead of being left half-connected on WordPress.com. [#54401]
+
+## [9.16.0] - 2026-11-02
+### Added
+- Connectors: Open the Jetpack Connection card with its details expanded when a link to the Connectors screen asks for it. [#54276]
+
+### Changed
+- Update package dependencies. [#53869] [#54382]
+
+### Fixed
+- Keep the path and query parameters of requests proxied to WordPress.com unchanged when they are signed. [#54419]
+- Safe Mode: Fix the window in My Jetpack opening empty, with no choices. [#54030]
+- Tracking: Identify a connected user by their WordPress.com ID when it has not been saved yet, instead of falling back to an anonymous ID. [#53932]
+
+## [9.15.0] - 2026-10-28
+### Added
+- Connectors: Record Tracks events for the card's views, connect clicks, details, Safe Mode resolutions, ownership transfer and protected owner actions. [#54059]
+
+### Changed
+- Connectors: Show the Automattic symbol in black in the connector logos. [#54208]
+- Update package dependencies. [#54118]
+
+## [9.14.0] - 2026-10-26
+### Added
+- Connectors: Show connection errors on the Connectors card, and keep showing the connection owner when their account connection breaks. [#53596]
+
+### Changed
+- Ask for confirmation before disconnecting your user account, and offer to transfer ownership first when you own the connection. [#53865]
+- Connectors: Show the same connection consent notice as the rest of Jetpack before a first connection, and describe the ownership lock and connection failures in the shared wording. [#54034]
+- Connectors: Use the shared disconnect dialog for site disconnect on the card, and load the Tracks script so its events are recorded. [#53861]
+- Connectors card: Show a clear message when connecting the site fails, instead of WordPress.com's raw error text. [#54035]
+- Registration: Report a missing PHP XML extension with its own error code, so the connect screens can name the cause. [#53289]
+
+### Deprecated
+- Deprecate `Urls::maybe_add_origin_site_id()`; it now returns the URL unchanged. [#53920]
+
+## [9.13.0] - 2026-10-20
+### Added
+- Add `isInSafeMode` to the connection status and the local `displayName` and `email` to the current user's connection data. [#53785]
+
+### Changed
+- Connectors: Read the card's shared connection state from the Jetpack Connection store, and link the connection owner to their profile. [#53785]
+
+## [9.12.1] - 2026-10-19
+### Changed
+- Connectors: Load the card's dependencies from its asset file instead of reading them from globals. [#53713]
+
+## [9.12.0] - 2026-10-15
+### Added
+- Transfer connection ownership to another connected administrator from the Connectors page. [#53581]
+
+### Changed
+- Update package dependencies. [#53004]
+
+## [9.11.0] - 2026-10-14
+### Added
+- Add a REST endpoint listing the connected administrators who could take over the connection. [#53359]
+- Skip WordPress.com registration in offline mode, and hold back automatic retries after a failed attempt: daily for errors that describe the site's environment, on a backoff schedule otherwise, and never before a Retry-After window has elapsed. [#51177]
+
+### Deprecated
+- Deprecate the `jetpack_connection_ownership_transferable` filter, which can no longer stop the protected owner from transferring ownership. [#53465]
+
+### Fixed
+- Connectors: Translate the Connectors card's text on sites that don't use English. [#53179]
+
+## [9.10.0] - 2026-10-12
+### Added
+- Add a Connected view to the Users page, and a link to it from the Connectors card. [#53150]
+
+### Changed
+- SSO: When a site requires two-step authentication and the WordPress.com account doesn't have it, name the logged-in account and make setting up two-step authentication the main action on the login screen. [#52403]
+
+## [9.9.1] - 2026-10-06
+### Security
+- Limit the data returned by the site data endpoint. [#53240]
+
+## [9.9.0] - 2026-10-05
+### Added
+- Connectors: Show when the connection owner is protected or still needs confirming. [#52980] [#53025]
+- Connectors card: Let the confirmed owner release ownership, so another administrator can confirm it instead. [#53028]
+- Let a connected administrator confirm they are the protected owner from the Connectors card. [#52980]
+- Owner: Let the confirmed owner hand the site to another administrator, which releases the site's protected ownership. [#53028]
+
+### Changed
+- Update package dependencies. [#52999]
+
+### Fixed
+- Site Health: Stop reporting false connection failures, and stop prompting a reconnect when the WordPress.com connection test is inconclusive. [#52916]
+
 ## [9.8.1] - 2026-09-29
 ### Changed
 - Protected owner: Ask WordPress.com over the REST API rather than XML-RPC. [#52928]
@@ -73,7 +224,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [9.1.2] - 2026-09-09
 ### Changed
-- Update dependencies. [#50674]
+- Update dependencies.
 
 ## [9.1.1] - 2026-09-08
 ### Changed
@@ -155,7 +306,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [8.8.2] - 2026-08-03
 ### Changed
-- Update dependencies. [#50674]
+- Update dependencies.
 
 ## [8.8.1] - 2026-07-31
 ### Added
@@ -176,7 +327,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [8.7.10] - 2026-07-22
 ### Changed
-- Update dependencies. [#50674]
+- Update dependencies.
 
 ## [8.7.9] - 2026-07-20
 ### Changed
@@ -244,7 +395,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [8.5.6] - 2026-06-08
 ### Changed
-- Update dependencies. [#48834]
+- Update dependencies.
 
 ## [8.5.5] - 2026-06-08
 ### Changed
@@ -260,7 +411,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [8.5.2] - 2026-06-02
 ### Changed
-- Update dependencies. [#48834]
+- Update dependencies.
 
 ## [8.5.1] - 2026-06-01
 ### Changed
@@ -309,7 +460,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [8.3.4] - 2026-05-11
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [8.3.3] - 2026-05-04
 ### Added
@@ -347,7 +498,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [8.2.2] - 2026-04-10
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [8.2.1] - 2026-04-09
 ### Changed
@@ -389,7 +540,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [8.0.2] - 2026-03-02
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [8.0.1] - 2026-02-26
 ### Changed
@@ -421,7 +572,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [7.0.1] - 2026-02-03
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [7.0.0] - 2026-02-02
 ### Changed
@@ -430,7 +581,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [6.20.5] - 2026-01-26
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [6.20.4] - 2026-01-23
 ### Added
@@ -498,11 +649,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [6.19.3] - 2025-11-03
 ### Changed
-- Update dependencies. [#45493]
+- Update dependencies.
 
 ## [6.19.2] - 2025-10-28
 ### Changed
-- Update dependencies. [#45493]
+- Update dependencies.
 
 ## [6.19.1] - 2025-10-27
 ### Changed
@@ -530,7 +681,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [6.18.10] - 2025-09-22
 ### Changed
-- Update dependencies. [#44300]
+- Update dependencies.
 
 ## [6.18.9] - 2025-09-19
 ### Changed
@@ -554,7 +705,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [6.18.4] - 2025-08-25
 ### Changed
-- Update dependencies. [#44300]
+- Update dependencies.
 
 ## [6.18.3] - 2025-08-25
 ### Fixed
@@ -1172,8 +1323,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add rate limiter to the package versions endpoint calls. [#35379]
 
 ### Changed
-- Adjust 'get_site_id()' method to return null if there's no blog ID. [#35004]
-- Adjust 'get_site_id()' method to return null if there's no blog ID. [#35006]
+- Adjust 'get_site_id()' method to return null if there's no blog ID. [#35004] [#35006]
 - Jetpack Connection: Add jetpack_package_versions to Sync [#35409]
 - Updated package dependencies. [#35384]
 
@@ -2122,6 +2272,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Separate the connection library into its own package.
 
+[9.18.3]: https://github.com/Automattic/jetpack-connection/compare/v9.18.2...v9.18.3
+[9.18.2]: https://github.com/Automattic/jetpack-connection/compare/v9.18.1...v9.18.2
+[9.18.1]: https://github.com/Automattic/jetpack-connection/compare/v9.18.0...v9.18.1
+[9.18.0]: https://github.com/Automattic/jetpack-connection/compare/v9.17.2...v9.18.0
+[9.17.2]: https://github.com/Automattic/jetpack-connection/compare/v9.17.1...v9.17.2
+[9.17.1]: https://github.com/Automattic/jetpack-connection/compare/v9.17.0...v9.17.1
+[9.17.0]: https://github.com/Automattic/jetpack-connection/compare/v9.16.2...v9.17.0
+[9.16.2]: https://github.com/Automattic/jetpack-connection/compare/v9.16.1...v9.16.2
+[9.16.1]: https://github.com/Automattic/jetpack-connection/compare/v9.16.0...v9.16.1
+[9.16.0]: https://github.com/Automattic/jetpack-connection/compare/v9.15.0...v9.16.0
+[9.15.0]: https://github.com/Automattic/jetpack-connection/compare/v9.14.0...v9.15.0
+[9.14.0]: https://github.com/Automattic/jetpack-connection/compare/v9.13.0...v9.14.0
+[9.13.0]: https://github.com/Automattic/jetpack-connection/compare/v9.12.1...v9.13.0
+[9.12.1]: https://github.com/Automattic/jetpack-connection/compare/v9.12.0...v9.12.1
+[9.12.0]: https://github.com/Automattic/jetpack-connection/compare/v9.11.0...v9.12.0
+[9.11.0]: https://github.com/Automattic/jetpack-connection/compare/v9.10.0...v9.11.0
+[9.10.0]: https://github.com/Automattic/jetpack-connection/compare/v9.9.1...v9.10.0
+[9.9.1]: https://github.com/Automattic/jetpack-connection/compare/v9.9.0...v9.9.1
+[9.9.0]: https://github.com/Automattic/jetpack-connection/compare/v9.8.1...v9.9.0
 [9.8.1]: https://github.com/Automattic/jetpack-connection/compare/v9.8.0...v9.8.1
 [9.8.0]: https://github.com/Automattic/jetpack-connection/compare/v9.7.0...v9.8.0
 [9.7.0]: https://github.com/Automattic/jetpack-connection/compare/v9.6.0...v9.7.0

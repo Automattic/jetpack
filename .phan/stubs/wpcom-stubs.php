@@ -4,7 +4,7 @@
  * `bin/teamcity-builds/jetpack-stubs/stub-defs.php` and regenerate the stubs
  * by triggering the Jetpack Staging → Update WPCOM Stubs job in TeamCity.
  *
- * Stubs automatically generated from WordPress.com commit 3dc13e3af3c4dcd37bb5da40e8ae1ec3f15adf35.
+ * Stubs automatically generated from WordPress.com commit 16e72d2db93aa2d2c628fcf03c22c916da38563b.
  */
 
 namespace {
@@ -274,6 +274,29 @@ namespace {
      * @return WP_Ability[]
      */
     function wp_get_abilities(): array
+    {
+    }
+    /**
+     * @param int $blog_id
+     * @param bool $non_error
+     * @return object|WP_Error
+     */
+    function woa_get_latest_transfer($blog_id, $non_error = \false)
+    {
+    }
+    /**
+     * @param int $transfer_id
+     * @param string $meta_key
+     * @return mixed|WP_Error
+     */
+    function woa_get_transfer_meta($transfer_id, $meta_key = \null)
+    {
+    }
+    /**
+     * @param integer $transfer_id
+     * @return boolean
+     */
+    function woa_is_revert_for_expired_plan($transfer_id)
     {
     }
     class WPCOM_External_Connections
@@ -677,9 +700,10 @@ namespace {
     /**
      * @param int $user
      * @param bool $ignore_user_blogs
+     * @param bool $include_feeds
      * @return array
      */
-    function get_user_followed_blogs($user, $ignore_user_blogs)
+    function get_user_followed_blogs($user, $ignore_user_blogs, $include_feeds = \false)
     {
     }
     /**
@@ -961,9 +985,13 @@ namespace {
         }
         /**
          * @param mixed $my_posts
+         * @param Blog_Subscription|null $subscription
+         * @param string $extra_text
+         * @param bool $automattcher
+         * @param array $send_args
          * @return void
          **/
-        public function send_post($my_posts, ?\Blog_Subscription $subscription = \null, $extra_text = '', $automattcher = \false)
+        public function send_post($my_posts, ?\Blog_Subscription $subscription = \null, $extra_text = '', $automattcher = \false, array $send_args = [])
         {
         }
     }
@@ -1722,6 +1750,33 @@ namespace {
     {
     }
 }
+namespace A8C\Atomic {
+    /**
+     * @param  int $blog_id
+     * @param  bool $include_incomplete
+     * @return bool
+     */
+    function is_wpcom_atomic($blog_id, $include_incomplete = false)
+    {
+    }
+    /**
+     * @param int $blog_id
+     * @return bool
+     */
+    function has_site_pending_automated_transfer($blog_id)
+    {
+    }
+}
+namespace A8C\Atomic\Eligibility {
+    /**
+     * @param int $blog_id
+     * @param int $user_id
+     * @return array
+     */
+    function get_status_for_site($blog_id, $user_id)
+    {
+    }
+}
 namespace A8C\Billingdaddy\Users {
     /**
      * @param int $user_id
@@ -1999,7 +2054,12 @@ namespace WPCOM\Jetpack_AI\Usage {
         public static function get_costs()
         {
         }
-        public static function get_upgrade_url($blog_id)
+        /**
+         * @param int $blog_id
+         * @param string $source
+         * @return string|null
+         */
+        public static function get_upgrade_url($blog_id, string $source = '')
         {
         }
     }

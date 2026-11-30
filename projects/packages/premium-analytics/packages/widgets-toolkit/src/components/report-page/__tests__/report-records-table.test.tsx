@@ -6,9 +6,11 @@ import userEvent from '@testing-library/user-event';
 /**
  * Internal dependencies
  */
-import { ReportPageLayout } from '../report-page-layout';
+import { mockRowLayout, scrollRowsToEnd } from '../../../../../../tests/js/row-batches-test-utils';
+import { ReportDrilldownTable } from '../report-drilldown-table';
 import { ReportRecordsTable } from '../report-records-table';
 import type { Field, View } from '@jetpack-premium-analytics/externals';
+import type { ReactElement } from 'react';
 
 interface Row {
 	id: string;
@@ -140,146 +142,54 @@ function numberedRows( count: number ): NumberedRow[] {
 	} ) );
 }
 
-const numberedTable = ( count: number ) => (
-	<ReportRecordsTable< NumberedRow >
-		data={ numberedRows( count ) }
-		fields={ NUMBERED_FIELDS }
-		getItemId={ item => item.id }
-		perPageSizes={ [ 10 ] }
-	/>
-);
+describe( 'ReportRecordsTable paging', () => {
+	beforeEach( mockRowLayout );
+	afterEach( () => jest.restoreAllMocks() );
 
-const goToPage = async ( user: ReturnType< typeof userEvent.setup >, page: number ) => {
-	for ( let step = 1; step < page; step++ ) {
-		await user.click( screen.getByRole( 'button', { name: /next page/i } ) );
-	}
-};
-
-describe( 'ReportRecordsTable pagination', () => {
-	it( 'falls back to the last page when a refetch leaves the current one out of range', async () => {
-		// The report page keys this table by tab, not by date range, so the
-		// reader's page survives a range change. A smaller result would otherwise
-		// slice to nothing and DataViews would render its "no results" state over
-		// rows that exist, with the pagination hidden so there is no way back.
-		const user = userEvent.setup();
-		const { rerender } = render( numberedTable( 25 ) );
-
-		await goToPage( user, 2 );
-		expect( screen.getByText( 'Row 11' ) ).toBeInTheDocument();
-
-		rerender( numberedTable( 8 ) );
-
-		expect( screen.getByText( 'Row 1' ) ).toBeInTheDocument();
-		expect( screen.getByText( 'Row 8' ) ).toBeInTheDocument();
-	} );
-
-	it( 'keeps the pagination controls agreeing with the rows it fell back to', async () => {
-		const user = userEvent.setup();
-		const { rerender } = render( numberedTable( 25 ) );
-
-		await goToPage( user, 3 );
-		expect( screen.getByText( 'Row 21' ) ).toBeInTheDocument();
-
-		rerender( numberedTable( 12 ) );
-
-		expect( screen.getByText( 'Row 11' ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'combobox', { name: /page/i } ) ).toHaveValue( '2' );
-	} );
-
-	it( 'reports the page it fell back to outwards', async () => {
-		// The page mirrors this view into its data request, so a clamp it never
-		// hears about would leave it requesting a page that is not on screen.
-		const user = userEvent.setup();
-		const reportedViews = jest.fn();
-		const withSpy = ( count: number ) => (
-			<ReportRecordsTable< NumberedRow >
-				data={ numberedRows( count ) }
-				fields={ NUMBERED_FIELDS }
+	it( 'reports only the rows it has mounted', async () => {
+		const onMountedRows = jest.fn();
+		render(
+			<ReportRecordsTable< Row >
+				data={ longReport() }
+				fields={ fields }
 				getItemId={ item => item.id }
-				perPageSizes={ [ 10 ] }
-				onChangeView={ reportedViews }
+				initialView={ INITIAL_VIEW }
+				onChangePageItems={ onMountedRows }
 			/>
 		);
-		const { rerender } = render( withSpy( 25 ) );
+		expect( onMountedRows ).toHaveBeenLastCalledWith( longReport().slice( 0, 50 ) );
 
-		await goToPage( user, 3 );
-		rerender( withSpy( 12 ) );
+		scrollRowsToEnd();
 
-		expect( reportedViews.mock.calls.at( -1 )?.[ 0 ] ).toMatchObject( { page: 2 } );
+		await waitFor( () =>
+			expect( onMountedRows ).toHaveBeenLastCalledWith( longReport().slice( 0, 100 ) )
+		);
 	} );
 
-	it( 'reports the new visible rows after pagination', async () => {
-		const user = userEvent.setup();
-		const reportedItems = jest.fn();
+	it( 'offers no pager or page size menu', async () => {
 		render(
 			<ReportRecordsTable< NumberedRow >
-				data={ numberedRows( 25 ) }
+				data={ numberedRows( 120 ) }
 				fields={ NUMBERED_FIELDS }
 				getItemId={ item => item.id }
-				perPageSizes={ [ 10 ] }
-				onChangePageItems={ reportedItems }
 			/>
 		);
 
-		await waitFor( () =>
-			expect( reportedItems ).toHaveBeenLastCalledWith(
-				expect.arrayContaining( [ expect.objectContaining( { id: '1' } ) ] )
-			)
-		);
+		expect( screen.queryByRole( 'button', { name: /next page/i } ) ).not.toBeInTheDocument();
 
-		await goToPage( user, 2 );
-
-		await waitFor( () =>
-			expect( reportedItems ).toHaveBeenLastCalledWith(
-				expect.arrayContaining( [ expect.objectContaining( { id: '11' } ) ] )
-			)
-		);
-	} );
-
-	it( 'stays where it fell back to when a later result grows again', async () => {
-		const user = userEvent.setup();
-		const { rerender } = render( numberedTable( 25 ) );
-
-		await goToPage( user, 3 );
-		rerender( numberedTable( 8 ) );
-		expect( screen.getByText( 'Row 1' ) ).toBeInTheDocument();
-
-		rerender( numberedTable( 25 ) );
-
-		expect( screen.getByText( 'Row 1' ) ).toBeInTheDocument();
-		expect( screen.queryByText( 'Row 21' ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'leaves a page that is still in range alone', async () => {
-		const user = userEvent.setup();
-		const { rerender } = render( numberedTable( 25 ) );
-
-		await goToPage( user, 2 );
-		expect( screen.getByText( 'Row 11' ) ).toBeInTheDocument();
-
-		rerender( numberedTable( 22 ) );
-
-		expect( screen.getByText( 'Row 11' ) ).toBeInTheDocument();
-		expect( screen.queryByText( 'Row 1' ) ).not.toBeInTheDocument();
+		await userEvent.setup().click( screen.getByRole( 'button', { name: 'View options' } ) );
+		await expect( screen.findByText( 'Sort by' ) ).resolves.toBeInTheDocument();
+		expect( screen.queryByText( 'Items per page' ) ).not.toBeInTheDocument();
 	} );
 } );
 
-describe( 'ReportRecordsTable with no rows', () => {
-	afterEach( () => {
-		jest.useRealTimers();
-	} );
+type TableProps = { isLoading?: boolean; isFetching?: boolean };
 
-	/**
-	 * Mount the table over `data`.
-	 *
-	 * @param data             - The report rows.
-	 * @param props            - Other table props for the case under test.
-	 * @param props.isLoading  - Whether the rows are still loading.
-	 * @param props.isFetching - Whether the rows on screen are revalidating.
-	 * @return The render result.
-	 */
-	function mountRows( data: Row[], props: { isLoading?: boolean; isFetching?: boolean } = {} ) {
-		return render(
+// Each table wires its own empty-state and revalidation guards, so both run the same cases.
+const TABLES: [ string, ( data: Row[], props?: TableProps ) => ReactElement ][] = [
+	[
+		'ReportRecordsTable',
+		( data, props ) => (
 			<ReportRecordsTable< Row >
 				data={ data }
 				fields={ fields }
@@ -287,11 +197,26 @@ describe( 'ReportRecordsTable with no rows', () => {
 				initialView={ INITIAL_VIEW }
 				{ ...props }
 			/>
-		);
-	}
+		),
+	],
+	[
+		'ReportDrilldownTable',
+		( data, props ) => (
+			<ReportDrilldownTable< Row >
+				data={ data }
+				fields={ fields }
+				getItemId={ item => item.id }
+				getItemParentId={ () => null }
+				initialView={ INITIAL_VIEW }
+				{ ...props }
+			/>
+		),
+	],
+];
 
+describe.each( TABLES )( '%s with no rows', ( _name, table ) => {
 	it( 'replaces the table with the empty state when the report has no rows', () => {
-		mountRows( [] );
+		render( table( [] ) );
 
 		expect( screen.getByRole( 'heading', { name: 'No data found' } ) ).toBeInTheDocument();
 		expect( screen.getByText( 'We couldn’t find any results.' ) ).toBeInTheDocument();
@@ -299,39 +224,37 @@ describe( 'ReportRecordsTable with no rows', () => {
 	} );
 
 	it( 'shows no search box or empty state while the first rows load', () => {
-		mountRows( [], { isLoading: true } );
+		render( table( [], { isLoading: true } ) );
 
 		expect( screen.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'heading', { name: 'No data found' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'keeps the empty state while the same period revalidates', () => {
-		mountRows( [], { isFetching: true } );
+		render( table( [], { isFetching: true } ) );
 
 		expect( screen.getByRole( 'heading', { name: 'No data found' } ) ).toBeInTheDocument();
 	} );
 
 	it( 'shows cached rows that mount already revalidating', () => {
-		mountRows( rows, { isFetching: true } );
+		render( table( rows, { isFetching: true } ) );
 
 		expect( screen.getByText( 'Maharashtra' ) ).toBeInTheDocument();
 	} );
 
 	it( 'keeps the rows on screen and marks the table busy while they revalidate', () => {
-		const { rerender } = mountRows( rows );
+		const { rerender } = render( table( rows ) );
 
-		rerender(
-			<ReportRecordsTable< Row >
-				data={ rows }
-				fields={ fields }
-				getItemId={ item => item.id }
-				initialView={ INITIAL_VIEW }
-				isFetching
-			/>
-		);
+		rerender( table( rows, { isFetching: true } ) );
 
 		expect( screen.getByText( 'Maharashtra' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'table' ) ).toHaveAttribute( 'aria-busy', 'true' );
+	} );
+} );
+
+describe( 'ReportRecordsTable with no rows', () => {
+	afterEach( () => {
+		jest.useRealTimers();
 	} );
 
 	it( 'keeps the table while a filter has scoped the rows to none', () => {
@@ -354,26 +277,95 @@ describe( 'ReportRecordsTable with no rows', () => {
 	it( 'keeps the table and its "No results" when a search matches no rows', async () => {
 		jest.useFakeTimers();
 		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
-		mountRows( rows );
+		render(
+			<ReportRecordsTable< Row >
+				data={ rows }
+				fields={ fields }
+				getItemId={ item => item.id }
+				initialView={ INITIAL_VIEW }
+			/>
+		);
 
 		await user.type( screen.getByRole( 'searchbox' ), 'no such place' );
 
 		await expect( screen.findByText( 'No results' ) ).resolves.toBeInTheDocument();
 		expect( screen.queryByRole( 'heading', { name: 'No data found' } ) ).not.toBeInTheDocument();
 	} );
+} );
 
-	it( 'does not mention a time period on a report without date filters', () => {
-		render(
-			<ReportPageLayout title="Tags & categories report">
-				<ReportRecordsTable< Row >
-					data={ [] }
-					fields={ fields }
-					getItemId={ item => item.id }
-					initialView={ INITIAL_VIEW }
-				/>
-			</ReportPageLayout>
-		);
+/** A long report: `Row 1`…`Row n`, views falling from the first row down. */
+function longReport( count = 120 ): Row[] {
+	return Array.from( { length: count }, ( _, index ) => ( {
+		id: `row-${ index + 1 }`,
+		label: `Row ${ index + 1 }`,
+		country: 'IN',
+		views: 1000 - index,
+	} ) );
+}
 
-		expect( screen.getByText( 'We couldn’t find any results.' ) ).toBeInTheDocument();
+describe.each( TABLES )( '%s with a long report', ( _name, table ) => {
+	beforeEach( mockRowLayout );
+	afterEach( () => jest.restoreAllMocks() );
+
+	it( 'mounts one batch, then the next as the table scrolls', async () => {
+		render( table( longReport() ) );
+
+		expect( screen.getByText( 'Row 50' ) ).toBeInTheDocument();
+		expect( screen.queryByText( 'Row 51' ) ).not.toBeInTheDocument();
+
+		scrollRowsToEnd();
+
+		await expect( screen.findByText( 'Row 100' ) ).resolves.toBeInTheDocument();
+		expect( screen.queryByText( 'Row 101' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'starts over from the first batch of a new sort order', async () => {
+		render( table( longReport() ) );
+		scrollRowsToEnd();
+		await expect( screen.findByText( 'Row 100' ) ).resolves.toBeInTheDocument();
+
+		const user = userEvent.setup();
+		await user.click( screen.getByRole( 'button', { name: /^Views/ } ) );
+		await user.click( await screen.findByRole( 'menuitemradio', { name: /Sort ascending/i } ) );
+
+		await expect( screen.findByText( 'Row 120' ) ).resolves.toBeInTheDocument();
+		expect( screen.queryByText( 'Row 70' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'starts over from the first batch of a new search', async () => {
+		render( table( longReport() ) );
+		scrollRowsToEnd();
+		await expect( screen.findByText( 'Row 100' ) ).resolves.toBeInTheDocument();
+
+		const user = userEvent.setup();
+		await user.type( screen.getByRole( 'searchbox' ), 'Row' );
+		await waitFor( () => expect( screen.queryByText( 'Row 1' ) ).not.toBeInTheDocument() );
+		await user.clear( screen.getByRole( 'searchbox' ) );
+
+		await expect( screen.findByText( 'Row 50' ) ).resolves.toBeInTheDocument();
+		expect( screen.queryByText( 'Row 51' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'keeps the mounted rows through a background refetch', async () => {
+		const { rerender } = render( table( longReport() ) );
+		scrollRowsToEnd();
+		await expect( screen.findByText( 'Row 100' ) ).resolves.toBeInTheDocument();
+
+		rerender( table( longReport(), { isFetching: true } ) );
+		rerender( table( longReport() ) );
+
+		expect( screen.getByText( 'Row 100' ) ).toBeInTheDocument();
+	} );
+
+	it( 'holds the next batch while the rows on screen revalidate', () => {
+		const { rerender } = render( table( longReport() ) );
+		rerender( table( longReport(), { isFetching: true } ) );
+
+		scrollRowsToEnd();
+		expect( screen.queryByText( 'Row 51' ) ).not.toBeInTheDocument();
+
+		rerender( table( longReport() ) );
+		expect( screen.getByText( 'Row 100' ) ).toBeInTheDocument();
+		expect( screen.queryByText( 'Row 101' ) ).not.toBeInTheDocument();
 	} );
 } );

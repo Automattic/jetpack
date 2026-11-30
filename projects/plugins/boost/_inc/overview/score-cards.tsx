@@ -1,5 +1,5 @@
 import { getScoreLetter } from '@automattic/jetpack-boost-score-api';
-import { CardDivider } from '@wordpress/components';
+import { speak } from '@wordpress/a11y';
 import { __, _x } from '@wordpress/i18n';
 import { Icon, dashboard, desktop, info, mobile } from '@wordpress/icons';
 import { Button, Card, Notice, Popover, VisuallyHidden } from '@wordpress/ui';
@@ -7,9 +7,11 @@ import clsx from 'clsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import IndeterminateProgress from '../../app/assets/src/js/features/ui/indeterminate-progress/indeterminate-progress';
 import GradeExplanation from './grade-explanation';
+import { getProgressMessage } from './lib/progress-message';
 import { getOverallScoreTier, getScoreDisplayState } from './lib/score-utils';
+import { useEstimatedPercent } from './lib/use-estimated-percent';
 import ScoreCard from './score-card';
-import type { SpeedScoresSet } from './lib/use-speed-scores';
+import type { SpeedScoreProgress, SpeedScoresSet } from './lib/use-speed-scores';
 import type { ReactNode, RefObject } from 'react';
 import './score-ready.scss';
 
@@ -18,6 +20,7 @@ type Props = {
 	isLoading?: boolean;
 	isRunning?: boolean;
 	hasScores?: boolean;
+	progress?: SpeedScoreProgress;
 	error?: Error | null;
 	onRetry?: () => void;
 	isVisible?: boolean;
@@ -30,6 +33,7 @@ export default function ScoreCards( {
 	isLoading,
 	isRunning,
 	hasScores = true,
+	progress,
 	error,
 	onRetry,
 	isVisible = true,
@@ -41,6 +45,7 @@ export default function ScoreCards( {
 	const hasFocus = useRef( false );
 	const displayState = getScoreDisplayState( { isRunning, hasScores, error } );
 	const showOverlay = displayState === 'generating';
+	const percent = useEstimatedPercent( showOverlay ? progress : undefined );
 	const [ announceCalculating, setAnnounceCalculating ] = useState( false );
 	useEffect( () => {
 		setAnnounceCalculating( Boolean( showOverlay ) );
@@ -52,12 +57,16 @@ export default function ScoreCards( {
 	}, [ showOverlay, titleRef ] );
 	const { current } = scores;
 	const grade = getScoreLetter( current.mobile, current.desktop );
+	const errorMessage =
+		error && isVisible ? __( 'Failed to load speed scores', 'jetpack-boost' ) : '';
+	useEffect( () => {
+		if ( errorMessage ) {
+			speak( errorMessage, 'assertive' );
+		}
+	}, [ errorMessage ] );
 	const notice = error && (
 		<Card.Content className="jetpack-boost-overview__scores-error">
-			<Notice.Root
-				intent="error"
-				spokenMessage={ isVisible ? __( 'Failed to load speed scores', 'jetpack-boost' ) : '' }
-			>
+			<Notice.Root intent="error">
 				<Notice.Title>{ __( 'Failed to load speed scores', 'jetpack-boost' ) }</Notice.Title>
 				<Notice.Description>{ error.message }</Notice.Description>
 				<Notice.Actions>
@@ -78,8 +87,11 @@ export default function ScoreCards( {
 				label={ __( 'Testing site speed', 'jetpack-boost' ) }
 				isGenerating={ showOverlay }
 				live
+				value={ percent }
 			>
-				{ showOverlay && announceCalculating && __( 'Calculating…', 'jetpack-boost' ) }
+				{ showOverlay &&
+					announceCalculating &&
+					getProgressMessage( progress, percent, <span aria-hidden="true" /> ) }
 			</IndeterminateProgress>
 		</Card.Content>
 	);
@@ -178,7 +190,6 @@ export default function ScoreCards( {
 					{ __( 'Your site speed', 'jetpack-boost' ) }
 				</Card.Title>
 			</Card.Header>
-			<CardDivider className="jetpack-boost-overview__scores-divider" />
 			{ body }
 		</Card.Root>
 	);

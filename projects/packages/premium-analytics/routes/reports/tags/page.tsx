@@ -1,26 +1,43 @@
 /**
  * External dependencies
  */
-import { StatsBreadcrumbs, StatsPageIcon } from '@jetpack-premium-analytics/ui';
+import { Icon } from '@jetpack-premium-analytics/externals';
+import { jetpack } from '@jetpack-premium-analytics/icons';
+import { useReportDateFilters, useSectionTab } from '@jetpack-premium-analytics/routing';
+import { StatsBreadcrumbs } from '@jetpack-premium-analytics/ui';
 import {
-	ReportErrorState,
+	ExporterCsvAction,
 	ReportPageLayout,
-	ReportPageShell,
+	ReportPageTabs,
+	ReportErrorState,
 	ReportRecordsTable,
-	ReportCsvAction,
-	useReportCsvExport,
-	useReportRetry,
-	type CsvColumn,
+	StatsOptionsMenu,
+	TAGS_TERM_TYPES,
+	tagsCsvExporter,
+	tagsCsvExportersByType,
 } from '@jetpack-premium-analytics/widgets-toolkit';
+import { Page } from '@wordpress/admin-ui';
 import { useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */
+import { route } from '../package.json';
+import reportPageStyles from '../page.module.scss';
 import { REPORTS } from '../registry';
-import { getTagRowId, getTagsFields, useTagsReportRecords } from './config';
-import type { StatsTagsItem } from '@jetpack-premium-analytics/data';
+import { useReportParams } from '../use-report-params';
+import {
+	getReportTagsTabs,
+	getTabLabel,
+	getTagRowId,
+	getTagsFields,
+	resolveSection,
+	useTagsReportRecords,
+} from './config';
+import type { StatsTagsItem, StatsTagsTermType } from '@jetpack-premium-analytics/data';
 import type { JSX } from 'react';
+
+const ROUTE_FROM = route.path;
 
 /**
  * Initial records-table view: views sort descending, the label column absorbs
@@ -36,74 +53,87 @@ const RECORDS_VIEW = {
 	},
 };
 
-const sortTagCsvRows = ( a: StatsTagsItem, b: StatsTagsItem ) => b.value - a.value;
+/**
+ * The table's search label for the rows on show.
+ *
+ * @param termType - The taxonomy the rows are narrowed to, if any.
+ * @return The search label.
+ */
+function getSearchLabel( termType?: StatsTagsTermType ): string {
+	if ( termType === 'tag' ) {
+		return __( 'Search tags', 'jetpack-premium-analytics-pkg' );
+	}
+
+	if ( termType === 'category' ) {
+		return __( 'Search categories', 'jetpack-premium-analytics-pkg' );
+	}
+
+	return __( 'Search tags and categories', 'jetpack-premium-analytics-pkg' );
+}
 
 /**
  * Premium Analytics Tags & categories report page component.
  *
- * `stats/tags` returns one flat list over the seven days ending yesterday and ignores
- * date-window params, so this page has no date filters, tabs, or performance chart —
- * just the header and records table.
+ * `stats/tags` returns one flat list ranked over the report window and reports no
+ * comparison, so there is no performance chart; the tabs narrow that list.
  *
  * @return The Tags & categories report page.
  */
 function TagsReport(): JSX.Element {
-	const records = useTagsReportRecords();
-	const fields = useMemo( () => getTagsFields(), [] );
-	const csvColumns = useMemo< CsvColumn< StatsTagsItem >[] >(
-		() => [
-			{
-				label: __( 'Tag or category', 'jetpack-premium-analytics-pkg' ),
-				getValue: row => row.labelText,
-			},
-			{ label: __( 'Views', 'jetpack-premium-analytics-pkg' ), getValue: row => row.value },
-			{ label: __( 'URL', 'jetpack-premium-analytics-pkg' ), getValue: row => row.link ?? '' },
-		],
-		[]
-	);
-	const {
-		canExport,
-		rows: csvRows,
-		filename: csvFilename,
-	} = useReportCsvExport( {
-		rows: records.rows,
-		filenamePrefix: 'tags-and-categories',
-		status: records,
-		sort: sortTagCsvRows,
-	} );
-	const retry = useReportRetry( records.refetch );
+	const reportParams = useReportParams();
+	const tabs = useMemo( () => getReportTagsTabs(), [] );
+	const [ activeTab, setActiveTab ] = useSectionTab( ROUTE_FROM, resolveSection );
+	const termType = TAGS_TERM_TYPES[ activeTab ];
+	const records = useTagsReportRecords( reportParams, termType );
+	const fields = useMemo( () => getTagsFields( termType ), [ termType ] );
+	const dateFilters = useReportDateFilters( ROUTE_FROM );
 
 	const { getLabel } = REPORTS.tags;
 
 	return (
-		<ReportPageShell
-			visual={ <StatsPageIcon /> }
+		<Page
+			className={ reportPageStyles.page }
+			visual={ <Icon icon={ jetpack } /> }
 			breadcrumbs={ <StatsBreadcrumbs items={ [ { label: getLabel() } ] } /> }
 			actions={
-				canExport ? (
-					<ReportCsvAction columns={ csvColumns } rows={ csvRows } filename={ csvFilename } />
-				) : undefined
+				<>
+					<ExporterCsvAction
+						exporter={ termType ? tagsCsvExportersByType[ termType ] : tagsCsvExporter }
+						items={ records.rows }
+						status={ records }
+						reportParams={ reportParams }
+					/>
+					<StatsOptionsMenu />
+				</>
 			}
 		>
-			<ReportPageLayout title={ getLabel() }>
-				{ records.isError ? (
-					<ReportErrorState
-						title={ __( 'Unable to load tags and categories', 'jetpack-premium-analytics-pkg' ) }
-						onRetry={ retry }
-					/>
-				) : (
+			<ReportPageLayout
+				// "All" would be a bare heading, so that tab keeps the report's name.
+				title={ activeTab === 'all' ? getLabel() : getTabLabel( activeTab ) }
+				tabs={ <ReportPageTabs tabs={ tabs } value={ activeTab } onChange={ setActiveTab } /> }
+				dateFilters={ dateFilters }
+			>
+				<ReportErrorState
+					status={ records }
+					retryDescription={ __(
+						"We couldn't load tags and categories. Please try again in a moment.",
+						'jetpack-premium-analytics-pkg'
+					) }
+				>
+					{ /* Keyed by tab so search, sort and page reset with the row set. */ }
 					<ReportRecordsTable< StatsTagsItem >
+						key={ activeTab }
 						data={ records.rows }
 						fields={ fields }
 						getItemId={ getTagRowId }
 						isLoading={ records.isLoading }
 						isFetching={ records.isFetching }
 						initialView={ RECORDS_VIEW }
-						searchLabel={ __( 'Search tags and categories', 'jetpack-premium-analytics-pkg' ) }
+						searchLabel={ getSearchLabel( termType ) }
 					/>
-				) }
+				</ReportErrorState>
 			</ReportPageLayout>
-		</ReportPageShell>
+		</Page>
 	);
 }
 

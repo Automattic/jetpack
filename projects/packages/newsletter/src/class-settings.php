@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Newsletter;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
+use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Assets;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
@@ -22,7 +23,7 @@ use Jetpack_Tracks_Client;
  */
 class Settings {
 
-	const PACKAGE_VERSION = '0.17.1';
+	const PACKAGE_VERSION = '0.19.1';
 
 	const ADMIN_PAGE_SLUG = 'jetpack-newsletter';
 
@@ -57,6 +58,13 @@ class Settings {
 	private static $initialized = false;
 
 	/**
+	 * Overrides the generated entry point path. Test seam, null in production.
+	 *
+	 * @var string|null
+	 */
+	private static $wp_build_index = null;
+
+	/**
 	 * The screen ID alias_screen_id_for_wp_build() replaced, until it is restored.
 	 *
 	 * @var string|null
@@ -72,7 +80,7 @@ class Settings {
 		Feature_Flags::register(
 			self::OVERVIEW_FEATURE_FLAG,
 			array(
-				'default'     => false,
+				'default'     => true,
 				'description' => 'Enable the Newsletter Overview and Stats tabs.',
 				'owner'       => 'jetpack-newsletter',
 			)
@@ -123,6 +131,21 @@ class Settings {
 	}
 
 	/**
+	 * Whether the menu code registers the Newsletter page, and so whether the admin shell may serve it.
+	 *
+	 * @return bool
+	 */
+	private function should_add_menu() {
+		// Simple sites need no Jetpack connection.
+		if ( ! ( new Host() )->is_wpcom_simple() && ! ( new Connection_Manager() )->is_connected() ) {
+			return false;
+		}
+
+		// The modernized screen is only useful while the subscriptions module is on; the legacy one keeps its page.
+		return ! self::is_modernized() || $this->is_subscriptions_active();
+	}
+
+	/**
 	 * Subscribe to necessary hooks.
 	 */
 	public function init_hooks() {
@@ -154,6 +177,10 @@ class Settings {
 		// plugin-file-include time — before any plugins_loaded callback fires —
 		// so an inline check here would always see the unfiltered default.
 		add_action( 'admin_menu', array( __CLASS__, 'maybe_load_wp_build' ), 1 );
+
+		if ( class_exists( Admin_Shell::class ) ) {
+			add_filter( 'jetpack_admin_shell_members', array( $this, 'add_admin_shell_member' ) );
+		}
 
 		// Priority 20 runs after add_script_data(), which replaces the whole `newsletter` key on the Newsletter page.
 		add_filter( 'jetpack_admin_js_script_data', array( __CLASS__, 'add_subscribers_url_script_data' ), 20 );
@@ -210,13 +237,6 @@ class Settings {
 		}
 
 		self::load_wp_build_with_screen_alias();
-
-		// wp-build registers standalone modules (e.g. the init module) on
-		// wp_default_scripts, which has already fired by admin_menu. Register them
-		// directly so the init module makes it into the import map.
-		if ( function_exists( 'jetpack_newsletter_register_script_modules' ) ) {
-			jetpack_newsletter_register_script_modules(); // @phan-suppress-current-line PhanUndeclaredFunction -- Checked with function_exists(); defined in the generated build/modules.php, which Phan excludes.
-		}
 	}
 
 	/**
@@ -226,15 +246,7 @@ class Settings {
 	 * add_wp_admin_submenu() called from wpcom-admin-menu.php instead.
 	 */
 	public function add_wp_admin_menu() {
-		// On sites using Jetpack, only show the menu if the site is connected.
-		if ( ! ( new Connection_Manager() )->is_connected() ) {
-			return;
-		}
-
-		// On the modernized dashboard, the Newsletter screen is only useful when the
-		// subscriptions module is active, so skip registering the menu entirely when it
-		// is off. Gated on the modernization flag to leave legacy behavior unchanged.
-		if ( self::is_modernized() && ! $this->is_subscriptions_active() ) {
+		if ( ! $this->should_add_menu() ) {
 			return;
 		}
 
@@ -290,10 +302,7 @@ class Settings {
 	 * (999999) when the Jetpack menu already exists.
 	 */
 	public function add_wp_admin_submenu() {
-		// On the modernized dashboard, the Newsletter screen is only useful when the
-		// subscriptions module is active, so skip registering the menu entirely when it
-		// is off. Gated on the modernization flag to leave legacy behavior unchanged.
-		if ( self::is_modernized() && ! $this->is_subscriptions_active() ) {
+		if ( ! $this->should_add_menu() ) {
 			return;
 		}
 
@@ -314,6 +323,68 @@ class Settings {
 		if ( $page_suffix ) {
 			add_action( 'load-' . $page_suffix, array( $this, 'admin_init' ) );
 		}
+	}
+
+	/**
+	 * Register Newsletter with the admin shell, which switches between Jetpack dashboards without a page load.
+	 *
+	 * @since 0.19.0
+	 *
+	 * @param array $members Shell members keyed by admin page slug.
+	 * @return array
+	 */
+	public function add_admin_shell_member( $members ) {
+		if (
+			! file_exists( self::wp_build_index_path() )
+			|| ! self::is_modernized()
+			|| ! $this->should_show_menu_item()
+			|| ! $this->should_add_menu()
+		) {
+			return $members;
+		}
+
+		$members[ self::ADMIN_PAGE_SLUG ] = array(
+			'build_prefix' => 'jetpack_newsletter',
+			'build_page'   => 'jetpack-newsletter-dashboard',
+			'init_modules' => array( '@jetpack-newsletter/init' ),
+			/** "Newsletter" is a product name, do not translate. */
+			'title'        => 'Newsletter',
+			'header'       => array(
+				'title'    => 'Newsletter',
+				'subtitle' => self::landing_subtitle(),
+			),
+			'capability'   => 'manage_options',
+			'handles'      => array( 'jetpack-script-data', 'jp-tracks', 'wp-jp-i18n-loader' ),
+			'load'         => array( $this, 'load_as_admin_shell_guest' ),
+		);
+		return $members;
+	}
+
+	/**
+	 * The subtitle of the tab a bare dashboard URL opens, as the dashboard renders it.
+	 *
+	 * @return string
+	 */
+	private static function landing_subtitle() {
+		if ( ! self::is_wp_admin_subscriber_management_enabled() ) {
+			return __( 'Configure how your newsletter looks, behaves, and reaches subscribers.', 'jetpack-newsletter' );
+		}
+		if ( Feature_Flags::is_enabled( self::OVERVIEW_FEATURE_FLAG ) ) {
+			return __( 'View a summary of your newsletter.', 'jetpack-newsletter' );
+		}
+		return __( 'Manage everyone subscribed to your site.', 'jetpack-newsletter' );
+	}
+
+	/**
+	 * Ready the Newsletter routes and page data while another dashboard's page is open, without the screen ID alias.
+	 *
+	 * @since 0.19.0
+	 *
+	 * @return void
+	 */
+	public function load_as_admin_shell_guest() {
+		self::load_wp_build();
+		$this->admin_init();
 	}
 
 	/**
@@ -379,6 +450,14 @@ class Settings {
 		// only queues events into `window._tkq`; without `jp-tracks` loaded, no
 		// pixel.gif requests fire and the queue grows forever.
 		wp_enqueue_script( 'jp-tracks', '//stats.wp.com/w.js', array(), gmdate( 'YW' ), true );
+		wp_add_inline_script(
+			'jp-tracks',
+			sprintf(
+				'window.jpTracksContext = window.jpTracksContext || {}; window.jpTracksContext.blog_id = %s;',
+				absint( Connection_Manager::get_site_id( true ) )
+			),
+			'before'
+		);
 
 		if ( self::is_modernized() ) {
 			// The i18n loader is registered on every admin page by jetpack-assets but
@@ -542,6 +621,15 @@ class Settings {
 	}
 
 	/**
+	 * Absolute path to the entry point generated by the WP build script.
+	 *
+	 * @return string
+	 */
+	private static function wp_build_index_path() {
+		return self::$wp_build_index ?? dirname( __DIR__ ) . '/build/build.php';
+	}
+
+	/**
 	 * Load the wp-build entry file and register its polyfills.
 	 *
 	 * Only called on `?page=jetpack-newsletter` admin requests when the
@@ -550,7 +638,7 @@ class Settings {
 	 * @return void
 	 */
 	private static function load_wp_build() {
-		$build_index = dirname( __DIR__ ) . '/build/build.php';
+		$build_index = self::wp_build_index_path();
 
 		if ( ! file_exists( $build_index ) ) {
 			return;
@@ -558,11 +646,25 @@ class Settings {
 
 		require_once $build_index;
 
+		// wp-build registers standalone modules (e.g. the init module) on
+		// wp_default_scripts, which has already fired by admin_menu. Register them
+		// directly so the init module makes it into the import map.
+		if ( function_exists( 'jetpack_newsletter_register_script_modules' ) ) {
+			jetpack_newsletter_register_script_modules(); // @phan-suppress-current-line PhanUndeclaredFunction -- Checked with function_exists(); defined in the generated build/modules.php, which Phan excludes.
+		}
+
 		\Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills::register(
 			'jetpack-newsletter',
 			array_merge(
 				\Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills::SCRIPT_HANDLES,
 				\Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills::MODULE_IDS
+			),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_newsletter',
+					'slug'   => 'jetpack-newsletter-dashboard',
+				),
 			)
 		);
 	}

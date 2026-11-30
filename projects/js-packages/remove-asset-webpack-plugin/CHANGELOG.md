@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.48] - 2026-11-23
+### Fixed
+- Use the compilation's `webpack` instance rather than requiring our own copy. This reduces the risk of duplicate classes and such with pnpm-style peer dependencies. [#54066]
+
+## [1.0.47] - 2026-10-28
+### Changed
+- Update package dependencies. [#54118]
+
+## [1.0.46] - 2026-10-26
+### Changed
+- Internal updates.
+
+## [1.0.45] - 2026-10-19
+### Changed
+- Update package dependencies. [#53806]
+
+## [1.0.44] - 2026-10-05
+### Changed
+- Update package dependencies. [#52999]
+
 ## [1.0.43] - 2026-09-15
 ### Changed
 - Update package dependencies. [#52297]
@@ -72,7 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.0.27] - 2025-02-24
 ### Changed
-- Update dependencies. [#40231]
+- Update dependencies.
 
 ## [1.0.26] - 2025-02-03
 ### Changed
@@ -188,6 +208,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial release.
 
+[1.0.48]: https://github.com/Automattic/remove-asset-webpack-plugin/compare/v1.0.47...v1.0.48
+[1.0.47]: https://github.com/Automattic/remove-asset-webpack-plugin/compare/v1.0.46...v1.0.47
+[1.0.46]: https://github.com/Automattic/remove-asset-webpack-plugin/compare/v1.0.45...v1.0.46
+[1.0.45]: https://github.com/Automattic/remove-asset-webpack-plugin/compare/v1.0.44...v1.0.45
+[1.0.44]: https://github.com/Automattic/remove-asset-webpack-plugin/compare/v1.0.43...v1.0.44
 [1.0.43]: https://github.com/Automattic/remove-asset-webpack-plugin/compare/v1.0.42...v1.0.43
 [1.0.42]: https://github.com/Automattic/remove-asset-webpack-plugin/compare/v1.0.41...v1.0.42
 [1.0.41]: https://github.com/Automattic/remove-asset-webpack-plugin/compare/v1.0.40...v1.0.41

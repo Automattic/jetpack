@@ -11,6 +11,7 @@ use Automattic\Jetpack\Blocks;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service;
 use Automattic\Jetpack\Modules;
+use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Request;
 use Jetpack_Gutenberg;
@@ -23,6 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/class-jetpack-subscription-site.php';
 require_once __DIR__ . '/constants.php';
+require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-jetpack-subscriber-data.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 
 /**
@@ -53,6 +55,7 @@ function register_block() {
 	 * Do not proceed if the newsletter feature (Subscriptions module) is not enabled
 	 */
 	if ( ! ( new Modules() )->is_active( 'subscriptions' ) ) {
+		Jetpack_Gutenberg::set_extension_unavailable( 'subscriptions', 'missing_module', array( 'module' => 'subscriptions' ) );
 		return;
 	}
 
@@ -82,6 +85,8 @@ function register_block() {
 			'show_in_rest'      => true,
 			'single'            => true,
 			'type'              => 'string',
+			/* translators: Keep the quoted values, block names and meta keys in English. */
+			'description'       => __( 'Who can read the post on the site: "everybody" (the default, also when empty), "subscribers" (free and paid) or "paid_subscribers" (paid only). Anyone without access sees a subscribe prompt instead. "everybody" and "subscribers" posts are emailed to all subscribers, "paid_subscribers" posts only to paid ones; with newsletter categories on, only to those subscribed to one of its categories or to all content. To show a free preview, add a Paywall block (jetpack/paywall) where it should end: everything above it stays public, the post is emailed to all subscribers and cut off at the paywall for anyone without access, and an "everybody" post becomes subscribers-only below the block. "paid_subscribers" works only on sites that already have a paid newsletter tier. Without one, the owner first connects Stripe and adds a tier under Monetize > Payment Settings in the WordPress.com dashboard (Jetpack Cloud on self-hosted sites). If unsure a tier exists, check with the site owner first.', 'jetpack' ),
 			// The REST schema already rejects non-strings, but non-REST writers
 			// (importers, XML-RPC, WP-CLI, direct update_post_meta, sync) only pass
 			// through sanitize_meta(). Coerce anything that isn't a string to ''
@@ -107,6 +112,8 @@ function register_block() {
 			'show_in_rest'  => true,
 			'single'        => true,
 			'type'          => 'boolean',
+			/* translators: Keep the quoted values, block names and meta keys in English. */
+			'description'   => __( 'Set to true to publish without emailing the post to subscribers. The email is sent once, when the post goes live, so this has to be set in the request that publishes it, or any time before the date of a scheduled post. Once the post is published, changing it neither sends nor recalls the email. The default comes from the site\'s newsletter settings and can be either value, so send it explicitly when the email matters.', 'jetpack' ),
 			'auth_callback' => function () {
 				return wp_get_current_user()->has_cap( 'edit_posts' );
 			},
@@ -120,6 +127,8 @@ function register_block() {
 			'show_in_rest'  => true,
 			'single'        => true,
 			'type'          => 'integer',
+			/* translators: Keep the quoted values, block names and meta keys in English. */
+			'description'   => __( 'Only applies when _jetpack_newsletter_access is "paid_subscribers": the ID of the monthly paid newsletter tier a reader needs. Subscribers on that tier, its yearly plan or a plan priced the same or higher in the same currency can read the post and get the email. Unset or 0 lets every paid subscriber in, which is the right value unless the site owner names a specific tier. An ID that matches no tier is ignored.', 'jetpack' ),
 			'auth_callback' => function () {
 				return wp_get_current_user()->has_cap( 'edit_posts' );
 			},
@@ -133,6 +142,8 @@ function register_block() {
 			'show_in_rest'  => true,
 			'single'        => true,
 			'type'          => 'boolean',
+			/* translators: Keep the quoted values, block names and meta keys in English. */
+			'description'   => __( 'Computed on every save: true when the post has a Paywall block or its _jetpack_newsletter_access is "subscribers" or "paid_subscribers". Any value sent here is overwritten; change _jetpack_newsletter_access or the content instead.', 'jetpack' ),
 			'auth_callback' => function () {
 				return wp_get_current_user()->has_cap( 'edit_posts' );
 			},
@@ -176,7 +187,11 @@ function register_block() {
 
 	add_action( 'init', __NAMESPACE__ . '\maybe_prevent_super_cache_caching' );
 
+	add_action( 'wp_head', __NAMESPACE__ . '\print_silent_subscriber_check_cleanup', 1 );
+
 	add_action( 'wp_after_insert_post', __NAMESPACE__ . '\add_paywalled_content_post_meta', 99, 2 );
+
+	add_filter( 'rest_pre_insert_post', __NAMESPACE__ . '\reject_unknown_access_level', 10, 2 );
 
 	add_filter(
 		'jetpack_options_whitelist',
@@ -188,8 +203,8 @@ function register_block() {
 		}
 	);
 
-	// If called via REST API, we need to register later in the lifecycle
-	if ( ( new Host() )->is_wpcom_platform() && ! Request::is_frontend() ) {
+	// The WordPress.com Simple JSON API loads the theme late and replays `init` as `restapi_theme_init`.
+	if ( ( new Host() )->is_wpcom_simple() && ! Request::is_frontend() ) {
 		add_action(
 			'restapi_theme_init',
 			function () {
@@ -209,6 +224,65 @@ add_action( 'init', __NAMESPACE__ . '\register_block', 9 );
  */
 function is_wpcom() {
 	return defined( 'IS_WPCOM' ) && IS_WPCOM;
+}
+
+/**
+ * Rejects a REST request that sets an unknown access level, before the post is saved.
+ *
+ * The access check treats an unknown value as "everybody", so a typo like "paid"
+ * would publish a paid post to everyone. This runs here rather than as a schema
+ * enum because core checks meta against the schema only after the post is saved.
+ *
+ * @param \stdClass|\WP_Error $prepared_post Post about to be saved.
+ * @param \WP_REST_Request    $request       Request being handled.
+ * @return \stdClass|\WP_Error
+ */
+function reject_unknown_access_level( $prepared_post, $request ) {
+	// A missing value is left alone, and null deletes the meta, which core handles.
+	if (
+		is_wp_error( $prepared_post )
+		|| ! $request instanceof \WP_REST_Request
+		|| ! isset( $request['meta'][ META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS ] )
+	) {
+		return $prepared_post;
+	}
+
+	// Autosaves never store this meta, and the autosaves controller doesn't check
+	// for an error here, so rejecting would drop the author's autosaved edits.
+	if ( str_ends_with( strtolower( $request->get_route() ), '/autosaves' ) ) {
+		return $prepared_post;
+	}
+
+	// PAID_SUBSCRIBERS_ALL_TIERS is left out: no editor or API client sets it, and
+	// WordPress.com would email such a post to every subscriber.
+	$allowed      = array(
+		Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY,
+		Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS,
+		Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
+	);
+	$access_level = $request['meta'][ META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS ];
+	// REST returns '' for a post with no value set and the editor sends it back on
+	// save; the access check reads '' as "everybody".
+	if ( '' === $access_level || in_array( $access_level, $allowed, true ) ) {
+		return $prepared_post;
+	}
+
+	// The editor sends every meta value back on save, so a post that already holds an
+	// unknown value must still save as long as the request doesn't change it.
+	if ( ! empty( $prepared_post->ID ) && get_post_meta( $prepared_post->ID, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, true ) === $access_level ) {
+		return $prepared_post;
+	}
+
+	return new \WP_Error(
+		'rest_invalid_param',
+		sprintf(
+			/* translators: 1: meta key, 2: comma-separated list of allowed values. Both are displayed in English. */
+			__( '%1$s must be one of %2$s.', 'jetpack' ),
+			META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS,
+			'"' . implode( '", "', $allowed ) . '"'
+		),
+		array( 'status' => 400 )
+	);
 }
 
 /**
@@ -301,40 +375,7 @@ function newsletter_access_column_styles() {
  * @return array containing ['value' => ['total_subscribers' => 0, 'email_subscribers' => 0, 'paid_subscribers' => 0, 'social_followers' => 0]]
  */
 function fetch_subscriber_counts() {
-	$subs_count = 0;
-	if ( is_wpcom() ) {
-		$subs_count = array(
-			'value' => \wpcom_fetch_subs_counts( true ),
-		);
-	} else {
-		$cache_key  = 'wpcom_subscribers_totals';
-		$subs_count = get_transient( $cache_key );
-		if ( false === $subs_count || 'failed' === $subs_count['status'] ) {
-			$xml = new \Jetpack_IXR_Client();
-			$xml->query( 'jetpack.fetchSubscriberCounts' );
-
-			if ( $xml->isError() ) { // If we get an error from .com, set the status to failed so that we will try again next time the data is requested.
-				$subs_count = array(
-					'status'  => 'failed',
-					'code'    => $xml->getErrorCode(),
-					'message' => $xml->getErrorMessage(),
-					'value'   => $subs_count['value'] ?? array(
-						'total_subscribers' => 0,
-						'email_subscribers' => 0,
-						'social_followers'  => 0,
-						'paid_subscribers'  => 0,
-					),
-				);
-			} else {
-				$subs_count = array(
-					'status' => 'success',
-					'value'  => $xml->getResponse(),
-				);
-			}
-			set_transient( $cache_key, $subs_count, 3600 ); // Try to cache the result for at least 1 hour.
-		}
-	}
-	return $subs_count;
+	return \Jetpack_Subscriber_Data::get_counts();
 }
 
 /**
@@ -832,7 +873,7 @@ function render_for_website( $data, $classes, $styles ) {
 							<?php
 							printf(
 								'<input
-									required="required"
+									aria-required="true"
 									type="email"
 									name="email"
 									autocomplete="email"
@@ -856,7 +897,7 @@ function render_for_website( $data, $classes, $styles ) {
 								esc_attr( $subscribe_field_id ),
 								( ! empty( $data['subscribe_email'] )
 									? 'disabled title="' . esc_attr__( "You're logged in with this email", 'jetpack' ) . '"'
-									: 'title="' . esc_attr__( 'Please fill in this field.', 'jetpack' ) . '"'
+									: ''
 								)
 							);
 							?>
@@ -1241,6 +1282,8 @@ function get_paywall_blocks() {
 <!-- /wp:paragraph -->';
 		}
 	} else {
+		add_action( 'wp_footer', __NAMESPACE__ . '\print_silent_subscriber_check' );
+
 		$access_question = $is_paid_post ? esc_html__( 'Already a paid subscriber?', 'jetpack' ) : esc_html__( 'Already a subscriber?', 'jetpack' );
 		$login_block     = '<!-- wp:group {"style":{"typography":{"fontSize":"14px"}},"layout":{"type":"flex","justifyContent":"center"}} -->
 <div class="wp-block-group" style="font-size:14px">
@@ -1292,6 +1335,127 @@ function is_user_auth(): bool {
 		}
 	}
 	return false;
+}
+
+/**
+ * Prints a script that checks once a day whether a paywalled visitor already subscribes through WordPress.com.
+ *
+ * A custom domain can't see the WordPress.com login, so the script sends the visitor there and back (NL-267).
+ *
+ * @since 16.5
+ */
+function print_silent_subscriber_check() {
+	// The visitor is on the way back from a check, so never send them round again.
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only checks that the marker is present.
+	if ( isset( $_GET['jp_sub_check'] ) ) {
+		return;
+	}
+
+	/**
+	 * Filters whether the paywall checks for a WordPress.com subscriber without a click.
+	 *
+	 * @since 16.5
+	 *
+	 * @param bool $enabled Whether to run the check. Default true.
+	 */
+	if ( ! apply_filters( 'jetpack_subscriptions_silent_subscriber_check', true ) ) {
+		return;
+	}
+
+	$home = wp_parse_url( home_url( '/' ) );
+	// WordPress.com only issues a silent token over https.
+	if ( 'https' !== ( $home['scheme'] ?? '' ) ) {
+		return;
+	}
+	$home_host = $home['host'] ?? '';
+
+	if ( ( new Host() )->is_wpcom_simple() ) {
+		// A *.wordpress.com address already shares the WordPress.com login.
+		if ( str_ends_with( $home_host, '.wordpress.com' ) ) {
+			return;
+		}
+		$site_id   = get_current_blog_id();
+		$auth_base = '';
+	} else {
+		$site_id = (int) \Jetpack_Options::get_option( 'id' );
+		$status  = new Status();
+		// A staging copy or a site with a mismatched address would send visitors to the wrong host.
+		if ( ! $site_id || $status->is_offline_mode() || $status->in_safe_mode() || Status::is_development_site() ) {
+			return;
+		}
+		$auth_base = add_query_arg( 'silent', '1', rest_url( 'jetpack/v4/subscribers/auth' ) );
+	}
+
+	$config = array(
+		'host'        => $home_host,
+		'tokenCookie' => Abstract_Token_Subscription_Service::JWT_AUTH_TOKEN_COOKIE_NAME,
+		'pauseCookie' => Abstract_Token_Subscription_Service::SILENT_SUBSCRIBER_CHECK_COOKIE,
+		'jwtBase'     => add_query_arg(
+			array(
+				'site_id' => $site_id,
+				'silent'  => '1',
+			),
+			Abstract_Token_Subscription_Service::REST_URL_ORIGIN . 'memberships/jwt/'
+		),
+		'authBase'    => $auth_base,
+	);
+
+	$script = <<<'JS'
+( function ( c ) {
+	try {
+		if ( window.top !== window.self || document.prerendering || navigator.webdriver || location.hostname !== c.host ) {
+			return;
+		}
+		if ( /bot|crawl|spider|slurp|facebookexternalhit|lighthouse|preview/i.test( navigator.userAgent ) ) {
+			return;
+		}
+		var hasCookie = function ( name ) {
+			return new RegExp( '(^|; )' + name + '=' ).test( document.cookie );
+		};
+		if ( hasCookie( c.tokenCookie ) || hasCookie( c.pauseCookie ) ) {
+			return;
+		}
+		document.cookie = c.pauseCookie + '=1; max-age=86400; path=/; SameSite=Lax; secure';
+		if ( ! hasCookie( c.pauseCookie ) ) {
+			return;
+		}
+		var back = new URL( location.href );
+		back.searchParams.set( 'jp_sub_check', '1' );
+		var url = back.toString();
+		if ( c.authBase ) {
+			url = c.authBase + '&redirect_url=' + encodeURIComponent( url );
+		}
+		location.replace( c.jwtBase + '&redirect_url=' + encodeURIComponent( url ) );
+	} catch ( e ) {}
+} )( %s );
+JS;
+
+	wp_print_inline_script_tag( sprintf( $script, wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) );
+}
+
+/**
+ * Removes the silent check's marker and token from the address bar after the visitor comes back.
+ *
+ * @since 16.5
+ */
+function print_silent_subscriber_check_cleanup() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only checks that the marker is present.
+	if ( ! isset( $_GET['jp_sub_check'] ) ) {
+		return;
+	}
+
+	$script = <<<'JS'
+( function () {
+	try {
+		var u = new URL( location.href );
+		u.searchParams.delete( 'jp_sub_check' );
+		u.searchParams.delete( 'token' );
+		history.replaceState( history.state, '', u.toString() );
+	} catch ( e ) {}
+} )();
+JS;
+
+	wp_print_inline_script_tag( $script );
 }
 
 /**

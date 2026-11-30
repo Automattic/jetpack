@@ -1,27 +1,30 @@
 /**
  * External dependencies
  */
+import { Icon } from '@jetpack-premium-analytics/externals';
+import { jetpack } from '@jetpack-premium-analytics/icons';
 import { useReportDateFilters } from '@jetpack-premium-analytics/routing';
-import { StatsBreadcrumbs, StatsPageIcon } from '@jetpack-premium-analytics/ui';
+import { StatsBreadcrumbs } from '@jetpack-premium-analytics/ui';
 import {
 	ReportDrilldownTable,
-	ReportErrorState,
 	ReportPageLayout,
-	ReportPageShell,
+	ReportErrorState,
 	ExporterCsvAction,
+	StatsOptionsMenu,
 	referrersCsvExporter,
-	useReportRetry,
 	type ReferrerRecord,
 } from '@jetpack-premium-analytics/widgets-toolkit';
+import { Page } from '@wordpress/admin-ui';
 import { useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */
 import { route } from '../package.json';
+import reportPageStyles from '../page.module.scss';
 import { REPORTS } from '../registry';
 import { useReportParams } from '../use-report-params';
-import { getReferrerFields, useReferrersReportRecords } from './config';
+import { getReferrerFields, useMarkAsSpamAction, useReferrersReportRecords } from './config';
 import type { JSX } from 'react';
 
 const ROUTE_FROM = route.path;
@@ -67,44 +70,45 @@ const RECORDS_VIEW = {
 function ReferrersReport(): JSX.Element {
 	const reportParams = useReportParams();
 
-	const records = useReferrersReportRecords( reportParams );
-	const retry = useReportRetry( records.refetch );
+	const { action: markAsSpamAction, spammedDomains } = useMarkAsSpamAction();
+	const actions = useMemo( () => [ markAsSpamAction ], [ markAsSpamAction ] );
+	const records = useReferrersReportRecords( reportParams, spammedDomains );
 	const fields = useMemo( () => getReferrerFields(), [] );
 
 	const dateFilters = useReportDateFilters( ROUTE_FROM );
 	const { getLabel } = REPORTS.referrers;
 
-	let tableReplacement: JSX.Element | undefined;
-
-	if ( records.isError ) {
-		tableReplacement = (
-			<ReportErrorState
-				title={ __( 'Unable to load referrers', 'jetpack-premium-analytics-pkg' ) }
-				onRetry={ retry }
-			/>
-		);
-	}
-
 	return (
-		<ReportPageShell
-			visual={ <StatsPageIcon /> }
+		<Page
+			className={ reportPageStyles.page }
+			visual={ <Icon icon={ jetpack } /> }
 			breadcrumbs={ <StatsBreadcrumbs items={ [ { label: getLabel() } ] } /> }
 			actions={
-				<ExporterCsvAction
-					exporter={ referrersCsvExporter }
-					items={ records.rows }
-					status={ records }
-					reportParams={ reportParams }
-				/>
+				<>
+					<ExporterCsvAction
+						exporter={ referrersCsvExporter }
+						items={ records.rows }
+						status={ records }
+						reportParams={ reportParams }
+					/>
+					<StatsOptionsMenu />
+				</>
 			}
 		>
-			<ReportPageLayout title={ getLabel() } dateFilters={ dateFilters }>
-				{ tableReplacement ?? (
+			<ReportPageLayout title={ getLabel() } dateFilters={ dateFilters } withAllTime>
+				<ReportErrorState
+					status={ records }
+					retryDescription={ __(
+						"We couldn't load referrers. Please try again in a moment.",
+						'jetpack-premium-analytics-pkg'
+					) }
+				>
 					<ReportDrilldownTable< ReferrerRecord >
 						data={ records.rows }
 						fields={ fields }
 						getItemId={ getReferrerRowId }
 						getItemParentId={ getReferrerParentId }
+						actions={ actions }
 						hideLevelMarkers
 						collapsible
 						defaultExpanded="none"
@@ -113,9 +117,9 @@ function ReferrersReport(): JSX.Element {
 						initialView={ RECORDS_VIEW }
 						searchLabel={ __( 'Search referrers', 'jetpack-premium-analytics-pkg' ) }
 					/>
-				) }
+				</ReportErrorState>
 			</ReportPageLayout>
-		</ReportPageShell>
+		</Page>
 	);
 }
 

@@ -8,20 +8,18 @@ not a bespoke page per module.
 ```tsx
 const label = __( 'All pages' );
 
-<ReportPageShell
-	visual={ <StatsPageIcon /> }
+<Page
+	className={ reportPageStyles.page }
+	visual={ <Icon icon={ jetpack } /> }
 	breadcrumbs={ <StatsBreadcrumbs items={ [ { label } ] } /> }
-	actions={ downloadButton }
+	actions={
+		<>
+			{ downloadButton }
+			<StatsOptionsMenu />
+		</>
+	}
 >
 	<ReportPageLayout title={ getTabLabel( activeTab ) } dateFilters={ dateFilters }>
-		<ReportPerformanceChart
-			primary={ visits.primary.data }
-			comparison={ visits.hasComparison ? visits.comparison.data : undefined }
-			isLoading={ visits.isLoading }
-			timezone={ visits.timezone }
-			interval={ interval }
-			onIntervalChange={ setInterval }
-		/>
 		<ReportRecordsTable
 			data={ rows }
 			fields={ fields }
@@ -30,11 +28,9 @@ const label = __( 'All pages' );
 			initialView={ { sort: { field: 'views', direction: 'desc' } } }
 		/>
 	</ReportPageLayout>
-</ReportPageShell>;
+</Page>;
 ```
 
-- **`ReportPageShell`** — the outer `Page` shell: the shared Jetpack visual,
-  Stats breadcrumbs and page-level actions.
 - **`ReportPageLayout`** — the scroll area below the page header: optional
   internal tabs, the section header pinned at its top, and stacked sections.
   `ReportPageSection` is the bordered card each section renders in.
@@ -46,23 +42,19 @@ const label = __( 'All pages' );
   state lasts as long as the section stays mounted: hiding a chart is a per-visit
   preference, not a stored one. The chart stays mounted while collapsed so the
   card animates shut, and the stylesheet takes it out of the tab order.
-- **`ReportPerformanceChart`** — the multi-metric visits chart
-  (Views/Visitors/Comments/Likes via `useStatsVisits` `stat_fields`), with a
-  metric show/hide menu and the time-bucket selector (owned by the page — it
-  changes the query). With exactly one visible metric and comparison data, the
-  previous period draws as a dashed overlay.
 - **`ReportLocationsMap`** — the Locations report's map of views by location,
   over the rows the records table already fetched. It renders the shared
   `LocationsGeoChart`, which the Locations dashboard widget also uses.
-- **`ReportRecordsTable`** — a Core DataViews table over the module's
-  summarized rows; search, sorting, column config, and pagination run
+- **`ReportRecordsTable`** — a Core DataViews table over every one of the
+  module's summarized rows, with no pager: it mounts them in batches as the page
+  scrolls (`useRowBatches`). Search, sorting, and column config run
   client-side via `filterSortAndPaginate`.
 - **`ReportThumbnail`** — a records-table row thumbnail for the view's
   `mediaField`, falling back to `fallbackIcon` when there is none or it fails
   to load. DataViews draws it beside the `titleField` in its fixed 32px box.
 - **`REPORT_TITLE_LINK_CLASS_NAMES`** — the `classNames` to pass a
   `PostTitleLink` or `VideoTitleLink` rendered in a records table's
-  `titleField`, so a long title ellipsizes and keeps its outbound marker.
+  `titleField`, so a long title wraps and keeps its outbound marker.
 - **`ReportEmptyState`** — replaces the records table when the report returned
   no rows. `ReportRecordsTable` and `ReportDrilldownTable` render it
   themselves, from the `data` they get before their own search, so a search
@@ -100,17 +92,16 @@ alone. It pins at the top of the layout's scroll area and condenses on scroll,
 as the dashboard's does: the layout only declares the timeline scope the
 header's own pin marker publishes into.
 
-Pass `StatsBreadcrumbs` from `@jetpack-premium-analytics/ui` to the shell's
+Pass `StatsBreadcrumbs` from `@jetpack-premium-analytics/ui` to Core's `Page`
 `breadcrumbs` slot. It owns the leading `Stats` crumb and links it back to the
 dashboard through `useDashboardLink()`, carrying the shared date range and
 comparison so Back returns to the same view. The trailing item carries no `to`
-and renders as the page's `h1`, so the shell takes no separate title prop.
-Pair it with `StatsPageIcon` in the shell's `visual` slot so every Stats page
-uses the same header treatment.
+and renders as the page's `h1`, so `Page` takes no separate title prop. Render
+the shared Jetpack icon through `Page`'s `visual` slot.
 
 `StatsBreadcrumbs` renders router links, so it needs a mounted router. That is
-why the shell receives it as a plain `ReactNode` (as on Core's own `Page`) and
-the route, not `ReportPageLayout`, builds it. The content layout can still render
+why `Page` receives it as a plain `ReactNode` and the route, not
+`ReportPageLayout`, builds it. The content layout can still render
 outside a router, which is what lets its story compose it independently.
 
 These components do not fetch: the page owns the data hooks and the
@@ -118,7 +109,7 @@ These components do not fetch: the page owns the data hooks and the
 results in as props.
 
 They also mount no providers. The `/reports/$report` stage provides the
-surface's context once — React Query, global errors, and the chart theme
+surface's context once — React Query and the chart theme
 (`GlobalChartsProvider`). That is why a page can compose a chart the same way a
 widget does: `useSeriesStyles` plus `ComparativeLineChart`, nothing else.
 Outside the stage (Storybook), mount `GlobalChartsProvider` with

@@ -142,7 +142,7 @@ export const ErrorDetails = () => {
 	);
 
 	return (
-		<Notice.Root intent="warning">
+		<Notice.Root intent="warning" className={ styles.notice }>
 			<Notice.Title>{ __( 'LCP Optimization issues', 'jetpack-boost' ) }</Notice.Title>
 			<Notice.Description>
 				<div className={ styles.summary }>

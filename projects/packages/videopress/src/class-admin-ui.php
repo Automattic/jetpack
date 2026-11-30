@@ -8,16 +8,11 @@
 namespace Automattic\Jetpack\VideoPress;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
-use Automattic\Jetpack\Assets;
-use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
+use Automattic\Jetpack\Admin_UI\Admin_Shell;
+use Automattic\Jetpack\Admin_UI\Media_Library;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
-use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
-use Automattic\Jetpack\My_Jetpack\Products as My_Jetpack_Products;
-use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
-use Automattic\Jetpack\Terms_Of_Service;
-use Automattic\Jetpack\Tracking;
 use Automattic\Jetpack\VideoPress\Status as VideoPress_Status;
 
 /**
@@ -49,8 +44,7 @@ class Admin_UI {
 	/**
 	 * Filter name that gates the wp-build–based dashboard.
 	 *
-	 * When this filter returns true, "Jetpack > VideoPress" renders the new
-	 * wp-build dashboard instead of the legacy React app.
+	 * When this filter returns false, no "Jetpack > VideoPress" menu is registered.
 	 */
 	const MODERNIZATION_FILTER = 'rsm_jetpack_ui_modernization_videopress';
 
@@ -98,6 +92,15 @@ class Admin_UI {
 		// to the VideoPress admin request, so it's inert on every other page.
 		add_action( 'admin_menu', array( __CLASS__, 'maybe_load_wp_build' ), 1 );
 
+		if ( class_exists( Admin_Shell::class ) ) {
+			add_filter( 'jetpack_admin_shell_members', array( __CLASS__, 'add_admin_shell_member' ) );
+		}
+
+		// The thumbnail picker loads the media library from this endpoint.
+		if ( method_exists( Media_Library::class, 'init' ) ) {
+			Media_Library::init();
+		}
+
 		// On WordPress.com Simple the standalone menu system (Admin_Menu) is not used:
 		// the Jetpack parent menu is created late (admin_menu priority 999999) by
 		// wpcom-admin-menu.php, which registers the VideoPress submenu directly via
@@ -118,6 +121,39 @@ class Admin_UI {
 		add_filter( 'get_edit_post_link', array( __CLASS__, 'edit_video_link' ), 10, 3 );
 
 		add_action( 'admin_init', array( __CLASS__, 'remove_jetpack_hooks' ) );
+
+		add_filter( 'jetpack_jitm_received_envelopes', array( __CLASS__, 'remove_license_activation_jitms' ), 10, 2 );
+	}
+
+	/**
+	 * Drops the license activation JITMs from the VideoPress page on free-plan sites.
+	 *
+	 * The dashboard's free-plan notice offers the license there, so the JITM would be a second upsell.
+	 *
+	 * @param array  $envelopes    The received JITMs.
+	 * @param string $message_path The message path the JITMs were requested for.
+	 * @return array The JITMs to show.
+	 */
+	public static function remove_license_activation_jitms( $envelopes, $message_path ) {
+		if (
+			! is_array( $envelopes )
+			|| ! is_string( $message_path )
+			|| ! str_contains( $message_path, 'jetpack_page_jetpack-videopress' )
+			|| false !== Initial_State::has_videopress_access()
+		) {
+			return $envelopes;
+		}
+
+		$license_jitm_ids = array( 'single_licensing_activation_notice', 'multiple_licensing_activation_notice' );
+
+		return array_values(
+			array_filter(
+				$envelopes,
+				function ( $envelope ) use ( $license_jitm_ids ) {
+					return ! is_object( $envelope ) || ! isset( $envelope->id ) || ! in_array( $envelope->id, $license_jitm_ids, true );
+				}
+			)
+		);
 	}
 
 	/**
@@ -137,27 +173,28 @@ class Admin_UI {
 		}
 
 		self::load_wp_build_with_screen_alias();
-
-		// wp-build registers standalone modules (e.g. the init module) on
-		// wp_default_scripts, which has already fired by admin_menu. Register them
-		// directly so the init module makes it into the import map.
-		if ( function_exists( 'jetpack_videopress_register_script_modules' ) ) {
-			jetpack_videopress_register_script_modules(); // @phan-suppress-current-line PhanUndeclaredFunction -- Checked with function_exists(); defined in the generated build/modules.php, which Phan excludes.
-		}
 	}
 
 	/**
-	 * Select the dashboard render callback: the modernized wp-build render function
-	 * when modernization is on and it's available (loaded by maybe_load_wp_build()),
-	 * otherwise the legacy React root. Shared by enable_menu() (standalone/Atomic)
-	 * and add_wp_admin_submenu() (wpcom Simple).
+	 * Select the dashboard render callback, or null when the dashboard can't render.
 	 *
-	 * @return string|array Callback for Admin_Menu::add_menu()/add_submenu_page().
+	 * The wp-build render function is only loaded on the VideoPress page itself (see
+	 * maybe_load_wp_build()), so it is only checked there; other admin pages still
+	 * register the menu item.
+	 *
+	 * @return string|null Callback for Admin_Menu::add_menu()/add_submenu_page().
 	 */
 	private static function get_dashboard_render_callback() {
-		return self::is_modernized() && function_exists( 'jetpack_videopress_jetpack_videopress_dashboard_wp_admin_render_page' )
-			? 'jetpack_videopress_jetpack_videopress_dashboard_wp_admin_render_page'
-			: array( __CLASS__, 'plugin_settings_page' );
+		if ( ! self::is_modernized() ) {
+			return null;
+		}
+
+		$callback = 'jetpack_videopress_jetpack_videopress_dashboard_wp_admin_render_page';
+		if ( self::is_videopress_admin_request() && ! function_exists( $callback ) ) {
+			return null;
+		}
+
+		return $callback;
 	}
 
 	/**
@@ -189,7 +226,9 @@ class Admin_UI {
 	 * @return void
 	 */
 	private static function enable_dashboard_menu() {
-		$callback = self::get_dashboard_render_callback();
+		if ( ! self::should_add_dashboard_menu() ) {
+			return;
+		}
 
 		$page_suffix = Admin_Menu::add_menu(
 			// "VideoPress" is a product name, do not translate.
@@ -197,7 +236,7 @@ class Admin_UI {
 			'VideoPress',
 			'manage_options',
 			self::ADMIN_PAGE_SLUG,
-			$callback,
+			self::get_dashboard_render_callback(),
 			null,
 			array(
 				'product' => 'videopress',
@@ -205,6 +244,26 @@ class Admin_UI {
 			)
 		);
 		add_action( 'load-' . $page_suffix, array( __CLASS__, 'admin_init' ) );
+	}
+
+	/**
+	 * Whether enable_dashboard_menu() registers the dashboard page, and so whether the admin shell may serve it.
+	 *
+	 * @return bool
+	 */
+	private static function should_add_dashboard_menu() {
+		return VideoPress_Status::is_active() && null !== self::get_dashboard_render_callback();
+	}
+
+	/**
+	 * Whether wpcom-admin-menu.php registers the dashboard page on Simple, and so whether the admin shell may serve it there.
+	 *
+	 * @return bool
+	 */
+	private static function should_add_wp_admin_submenu() {
+		return function_exists( 'wpcom_site_has_feature' )
+			&& wpcom_site_has_feature( 'videopress' )
+			&& null !== self::get_dashboard_render_callback();
 	}
 
 	/**
@@ -275,24 +334,16 @@ class Admin_UI {
 	 * Called from wpcom-admin-menu.php at a late priority (999999), once the Jetpack
 	 * parent menu exists. On Simple enable_menu() is skipped (see init()), so this is
 	 * the only place the submenu is registered there. The callback mirrors enable_menu():
-	 * the wp-build render function when modernized and available (loaded by
-	 * maybe_load_wp_build() at admin_menu:1, which runs first), otherwise the legacy root.
+	 * the wp-build render function (loaded by maybe_load_wp_build() at admin_menu:1,
+	 * which runs first), and no menu when the dashboard can't render.
 	 *
 	 * @return void
 	 */
 	public static function add_wp_admin_submenu() {
-		// Unlike standalone/Atomic, Simple has no working fallback: the legacy
-		// React dashboard's data layer rides videopress/v1, which never reaches
-		// the REST dispatcher there. With modernization off (e.g. a site outside
-		// the staged rollout), register no menu rather than a dead page. The
-		// function_exists half of the callback selection can't gate this — the
-		// wp-build render function is only loaded on the VideoPress page itself,
-		// and the menu must register on every admin page.
-		if ( ! self::is_modernized() ) {
+		$callback = self::get_dashboard_render_callback();
+		if ( null === $callback ) {
 			return;
 		}
-
-		$callback = self::get_dashboard_render_callback();
 
 		$page_suffix = add_submenu_page(
 			'jetpack',
@@ -349,12 +400,57 @@ class Admin_UI {
 	}
 
 	/**
-	 * Main plugin settings page.
+	 * Register VideoPress with the admin shell, which switches between Jetpack dashboards without a page load.
+	 *
+	 * @since 0.63.0
+	 *
+	 * @param array $members Shell members keyed by admin page slug.
+	 * @return array
 	 */
-	public static function plugin_settings_page() {
-		?>
-			<div id="jetpack-videopress-root"></div>
-		<?php
+	public static function add_admin_shell_member( $members ) {
+		$registers_page = ( new Host() )->is_wpcom_simple() ? self::should_add_wp_admin_submenu() : self::should_add_dashboard_menu();
+		if ( ! $registers_page || ! file_exists( dirname( __DIR__ ) . '/build/build.php' ) ) {
+			return $members;
+		}
+
+		$members[ self::ADMIN_PAGE_SLUG ] = array(
+			'build_prefix' => 'jetpack_videopress',
+			'build_page'   => 'jetpack-videopress-dashboard',
+			'init_modules' => array( '@jetpack-videopress/init' ),
+			// "VideoPress" is a product name, do not translate.
+			'title'        => 'Jetpack VideoPress',
+			'header'       => array(
+				'title'    => 'VideoPress',
+				'subtitle' => self::shell_header_subtitle(),
+			),
+			'capability'   => 'manage_options',
+			'handles'      => array( 'jetpack-videopress-dashboard-shell', Admin_Menu::DESIGN_TOKENS_HANDLE, 'jetpack-script-data', 'wp-jp-i18n-loader' ),
+			'data'         => array( Initial_State::class, 'get_script' ),
+			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
+		);
+		return $members;
+	}
+
+	/**
+	 * The dashboard's subtitle without its "Learn more" link, and the full stop after it in any script.
+	 *
+	 * @return string
+	 */
+	private static function shell_header_subtitle() {
+		$subtitle = __( 'Host, manage, customize, and track your videos — all in one place. <link>Learn more</link>.', 'jetpack-videopress-pkg' );
+		return trim( wp_strip_all_tags( (string) preg_replace( '#\s*<link>.*?</link>[.。．]?\s*#u', '', $subtitle ) ) );
+	}
+
+	/**
+	 * Ready the VideoPress routes and page data while another dashboard's page is open, without the screen ID alias.
+	 *
+	 * @since 0.63.0
+	 *
+	 * @return void
+	 */
+	public static function load_as_admin_shell_guest() {
+		self::load_wp_build();
+		self::admin_init();
 	}
 
 	/**
@@ -371,130 +467,47 @@ class Admin_UI {
 	}
 
 	/**
-	 * Returns whether we are in condition to track to use
-	 * Analytics functionality like Tracks, MC, or GA.
-	 */
-	public static function can_use_analytics() {
-		$status     = new Status();
-		$connection = new Connection_Manager();
-		$tracking   = new Tracking( 'jetpack', $connection );
-
-		return $tracking->should_enable_tracking( new Terms_Of_Service(), $status );
-	}
-
-	/**
 	 * Enqueue plugin admin scripts and styles.
 	 */
 	public static function enqueue_admin_scripts() {
 		// This callback is registered via `load-{$page_suffix}` in `enable_menu()`,
 		// so it only fires on the VideoPress admin page — no need to re-check the page here.
-		if ( self::is_modernized() ) {
-			Admin_Menu::enqueue_design_tokens();
+		Admin_Menu::enqueue_design_tokens();
 
-			// Page-level shell stylesheet: scopes the shared `jetpack-admin-page-layout`
-			// mixin to the dashboard body so every route inherits the proper
-			// scrollable chrome (fixed `#wpbody-content`, scrollable middle, pinned
-			// footer) regardless of whether it uses DashboardLayout. Without this,
-			// non-tabbed routes (e.g. Video details) would only get the layout
-			// after a sibling route's chunk happened to inject the same CSS.
-			// Pick the flipped build ourselves on RTL locales rather than leaning on
-			// `wp_style_add_data( …, 'rtl', 'replace' )`: core resolves that by
-			// rewriting `index.css` to `index-rtl.css` (hyphenated) *and* dropping
-			// the LTR tag, but webpack emits the flipped file as `index.rtl.css`
-			// (dotted, the same convention `Assets::register_script()`'s `css_path`
-			// follows). The hyphenated file never exists, so RTL sites used to load
-			// no shell stylesheet at all — the layout flex chain never formed and
-			// the dashboard rendered as a blank page.
-			$shell_dir  = dirname( __DIR__ ) . '/build/dashboard-shell/';
-			$shell_file = is_rtl() && file_exists( $shell_dir . 'index.rtl.css' ) ? 'index.rtl.css' : 'index.css';
-			if ( file_exists( $shell_dir . $shell_file ) ) {
-				wp_register_style(
-					'jetpack-videopress-dashboard-shell',
-					plugins_url( 'build/dashboard-shell/' . $shell_file, __DIR__ ),
-					array(),
-					(string) filemtime( $shell_dir . $shell_file )
-				);
-				wp_enqueue_style( 'jetpack-videopress-dashboard-shell' );
-			}
-
-			// The Video details screen's thumbnail editor opens the WordPress
-			// media library (via window.wp.media) for the "Upload image"
-			// action, so the media scripts must be present here too.
-			wp_enqueue_media();
-
-			// The i18n loader is registered on every admin page by jetpack-assets but
-			// only enqueued when depended on; the esbuild bundles don't pull it in.
-			if ( wp_script_is( 'wp-jp-i18n-loader', 'registered' ) ) {
-				wp_enqueue_script( 'wp-jp-i18n-loader' );
-			}
-
-			// Beyond the shell stylesheet and the media library, wp-build
-			// manages its own enqueue pipeline. The legacy script, initial
-			// state, and tracking are all intentionally skipped for the
-			// wp-build dashboard.
-			return;
+		// Page-level shell stylesheet: scopes the shared `jetpack-admin-page-layout`
+		// mixin to the dashboard body so every route inherits the proper
+		// scrollable chrome (fixed `#wpbody-content`, scrollable middle, pinned
+		// footer) regardless of whether it uses DashboardLayout. Without this,
+		// non-tabbed routes (e.g. Video details) would only get the layout
+		// after a sibling route's chunk happened to inject the same CSS.
+		// Pick the flipped build ourselves on RTL locales rather than leaning on
+		// `wp_style_add_data( …, 'rtl', 'replace' )`: core resolves that by
+		// rewriting `index.css` to `index-rtl.css` (hyphenated) *and* dropping
+		// the LTR tag, but webpack emits the flipped file as `index.rtl.css`
+		// (dotted, the same convention `Assets::register_script()`'s `css_path`
+		// follows). The hyphenated file never exists, so RTL sites used to load
+		// no shell stylesheet at all — the layout flex chain never formed and
+		// the dashboard rendered as a blank page.
+		$shell_dir  = dirname( __DIR__ ) . '/build/dashboard-shell/';
+		$shell_file = is_rtl() && file_exists( $shell_dir . 'index.rtl.css' ) ? 'index.rtl.css' : 'index.css';
+		if ( file_exists( $shell_dir . $shell_file ) ) {
+			wp_register_style(
+				'jetpack-videopress-dashboard-shell',
+				plugins_url( 'build/dashboard-shell/' . $shell_file, __DIR__ ),
+				array(),
+				(string) filemtime( $shell_dir . $shell_file )
+			);
+			wp_enqueue_style( 'jetpack-videopress-dashboard-shell' );
 		}
 
-		Assets::register_script(
-			self::JETPACK_VIDEOPRESS_PKG_NAMESPACE,
-			'../build/admin/index.js',
-			__FILE__,
-			array(
-				'in_footer'  => true,
-				'textdomain' => 'jetpack-videopress-pkg',
-			)
-		);
-		Assets::enqueue_script( self::JETPACK_VIDEOPRESS_PKG_NAMESPACE );
-
-		// Required for Media Library access
-		wp_enqueue_media();
-
-		// Required for Analytics.
-		if ( self::can_use_analytics() ) {
-			Tracking::register_tracks_functions_scripts( true );
+		// The i18n loader is registered on every admin page by jetpack-assets but
+		// only enqueued when depended on; the esbuild bundles don't pull it in.
+		if ( wp_script_is( 'wp-jp-i18n-loader', 'registered' ) ) {
+			wp_enqueue_script( 'wp-jp-i18n-loader' );
 		}
 
-		// Initial JS state including JP Connection data.
-		Connection_Initial_State::render_script( self::JETPACK_VIDEOPRESS_PKG_NAMESPACE );
-		wp_add_inline_script( self::JETPACK_VIDEOPRESS_PKG_NAMESPACE, self::render_initial_state(), 'before' );
-	}
-
-	/**
-	 * Render the initial state into a JavaScript variable.
-	 *
-	 * @return string
-	 */
-	public static function render_initial_state() {
-		return 'var jetpackVideoPressInitialState=' . wp_json_encode( self::initial_state(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) . ';';
-	}
-
-	/**
-	 * Get the initial state data for hydrating the React UI.
-	 *
-	 * @return array
-	 */
-	public static function initial_state() {
-		return array(
-			'apiRoot'                => esc_url_raw( rest_url() ),
-			'apiNonce'               => wp_create_nonce( 'wp_rest' ),
-			'registrationNonce'      => wp_create_nonce( 'jetpack-registration-nonce' ),
-			'adminUrl'               => self::get_admin_page_url(),
-			'adminUri'               => 'admin.php?page=' . self::ADMIN_PAGE_SLUG,
-			'paidFeatures'           => array(
-				'isVideoPressSupported'          => Current_Plan::supports( 'videopress' ),
-				// Check videopress-1tb-storage (Jetpack) or videopress (WordPress.com).
-				'isVideoPress1TBSupported'       => Current_Plan::supports( 'videopress-1tb-storage' )
-					|| ( ( new Host() )->is_wpcom_platform() && wpcom_site_has_feature( 'videopress' ) ),
-				'isVideoPressUnlimitedSupported' => Current_Plan::supports( 'videopress-unlimited-storage' ),
-			),
-			'siteSuffix'             => ( new Status() )->get_site_suffix(),
-			'productData'            => Plan::get_product(),
-			'productPrice'           => Plan::get_product_price(),
-			'siteProductData'        => My_Jetpack_Products::get_product( 'videopress' ),
-			'allowedVideoExtensions' => self::get_allowed_video_extensions(),
-			'initialState'           => Data::get_initial_state(),
-			'contentNonce'           => wp_create_nonce( 'videopress-content-nonce' ),
-		);
+		// Beyond the shell stylesheet, wp-build
+		// manages its own enqueue pipeline.
 	}
 
 	/**
@@ -581,6 +594,7 @@ class Admin_UI {
 					TwoColumn.prototype.initialize = function() {
 						if ( 'video' === this.model.attributes.type && 'videopress' === this.model.attributes.subtype ) {
 							this.template = wp.template( 'attachment-details-two-column-videopress' );
+							this.listenTo( this.model, 'change:videopress_status', this.render );
 						} else {
 							this.template = wp.template( 'attachment-details-two-column' );
 						}
@@ -596,7 +610,10 @@ class Admin_UI {
 
 						// Now our stuff!
 						if ( 'video' === this.model.get('type') ) {
-							if ( this.model.get('videopress_guid') ) {
+							if ( 'failed' === this.model.get('videopress_status') ) {
+								// The legacy Jetpack renderer can insert a player during old_render.
+								this.$('.attachment-media-view .thumbnail-video').empty();
+							} else if ( this.model.get('videopress_guid') ) {
 								this.$('.attachment-media-view .thumbnail-video').html( vp_template( {
 									guid   : this.model.get('videopress_guid'),
 									width  : this.model.get('width') > 0 ? this.model.get('width') : '100%',
@@ -623,6 +640,11 @@ class Admin_UI {
 	 */
 	public static function attachment_details_template() {
 		?>
+		<style>
+			.attachment-details.videopress-attachment-details ~ .compat-item .compat-field-videopress_conversion_error {
+				display: none;
+			}
+		</style>
 		<script type="text/html" id="tmpl-videopress_iframe_vnext">
 			<iframe class="videopress-iframe" style="display: block; max-width: 100%; max-height: 180px;" width="{{ data.width }}" height="{{ data.height }}" src="https://videopress.com/embed/{{ data.guid }}?{{ data.urlargs }}" frameborder='0' allowfullscreen></iframe>
 		</script>
@@ -646,6 +668,8 @@ class Admin_UI {
 						DetailsTemplate.prototype.initialize = function() {
 							if ( 'video' === this.model.attributes.type && 'videopress' === this.model.attributes.subtype ) {
 								this.template = wp.template( 'attachment-details-videopress' );
+								this.$el.addClass( 'videopress-attachment-details' );
+								this.listenTo( this.model, 'change:videopress_status', this.render );
 							} else {
 								this.template = wp.template( 'attachment-details' );
 							}
@@ -667,7 +691,7 @@ class Admin_UI {
 
 							// Now our stuff!
 							if ( 'video' === this.model.get('type') ) {
-								if ( this.model.get('videopress_guid') ) {
+								if ( this.model.get('videopress_guid') && 'failed' !== this.model.get('videopress_status') ) {
 									this.$('.attachment-info .wp-video').html( vp_template( {
 										guid   : this.model.get('videopress_guid'),
 										// width  : this.model.get('width') > 0 ? this.model.get('width') : '100%',
@@ -689,6 +713,11 @@ class Admin_UI {
 	 */
 	protected static function attachment_info_template_part() {
 		?>
+		<# if ( 'failed' === data.videopress_status ) { #>
+			<div class="notice notice-error" role="alert">
+				<p><?php esc_html_e( 'Conversion failed. Delete this video and upload it again.', 'jetpack-videopress-pkg' ); ?></p>
+			</div>
+		<# } #>
 		<span class="setting" data-setting="title">
 			<label for="attachment-details-title" class="name"><?php _e( 'Title', 'jetpack-videopress-pkg' ); ?></label>
 			<input type="text" id="attachment-details-title" value="{{ data.title }}" readonly />
@@ -728,6 +757,13 @@ class Admin_UI {
 
 		require_once $build_index;
 
+		// wp-build registers standalone modules (e.g. the init module) on
+		// wp_default_scripts, which has already fired by admin_menu. Register them
+		// directly so the init module makes it into the import map.
+		if ( function_exists( 'jetpack_videopress_register_script_modules' ) ) {
+			jetpack_videopress_register_script_modules(); // @phan-suppress-current-line PhanUndeclaredFunction -- Checked with function_exists(); defined in the generated build/modules.php, which Phan excludes.
+		}
+
 		// Defer the chapters-editor route stripping to the page init actions, at a
 		// priority ahead of the `build/routes.php` readers (default 10). Those
 		// actions fire from the page's `admin_enqueue_scripts` callback, one
@@ -743,6 +779,13 @@ class Admin_UI {
 			array_merge(
 				\Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills::SCRIPT_HANDLES,
 				\Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills::MODULE_IDS
+			),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_videopress',
+					'slug'   => 'jetpack-videopress-dashboard',
+				),
 			)
 		);
 	}
@@ -887,12 +930,12 @@ class Admin_UI {
 	 */
 	public static function is_trim_cut_enabled() {
 		/**
-		 * Enable trim and cut after the video editing service is available for this site.
+		 * Whether the trim and cut editor is available for this site.
 		 *
 		 * @since 0.53.0
-		 * @param bool $enabled Whether trim and cut is enabled. Default false.
+		 * @param bool $enabled Whether trim and cut is enabled. Default true.
 		 */
-		return (bool) apply_filters( 'jetpack_videopress_trim_cut', false );
+		return (bool) apply_filters( 'jetpack_videopress_trim_cut', true );
 	}
 
 	/**

@@ -2,12 +2,16 @@
  * External dependencies
  */
 import { getDefaultQueryParams, queryClient } from '@jetpack-premium-analytics/data';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
+import { getSettings, setSettings } from '@wordpress/date';
 import type { ReactNode } from 'react';
 /**
  * Internal dependencies
  */
+import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
+import { captureCsvDownloads } from '../../test-utils';
 import VideoDetailViewsPerformanceWidget from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -19,22 +23,31 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	MetricTabsChart: ( {
 		metrics,
 		chartType,
+		tickResolution,
+		chartTitle,
 		empty,
+		hideSingleMetricLabel,
 	}: {
 		metrics: {
 			key: string;
 			label: string;
 			value: number;
-			current: { date: Date; value: number }[];
+			current: { date: Date; endDate?: Date; value: number }[];
 			countLabel?: ( count: number ) => string;
 			dataFormat?: { type: string };
 		}[];
 		chartType?: string;
+		tickResolution?: string;
+		chartTitle?: string;
 		empty?: ReactNode;
+		hideSingleMetricLabel?: boolean;
 	} ) => (
 		<div
 			data-testid="metric-tabs-chart"
 			data-chart-type={ String( chartType ) }
+			data-tick-resolution={ tickResolution }
+			data-chart-title={ chartTitle }
+			data-hide-single-metric-label={ String( hideSingleMetricLabel ) }
 			data-metrics={ JSON.stringify(
 				metrics.map( metric => ( {
 					key: metric.key,
@@ -45,6 +58,11 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 					values: metric.current.map( point => point.value ),
 					firstDate: metric.current[ 0 ]?.date.toISOString(),
 					days: metric.current.map( point => point.date.getDate() ),
+					spans: metric.current.map( point =>
+						[ point.date, point.endDate ]
+							.map( day => day?.toISOString().slice( 0, 10 ) )
+							.join( '/' )
+					),
 				} ) )
 			) }
 		>
@@ -68,6 +86,7 @@ type ChartedMetric = {
 	values: number[];
 	firstDate?: string;
 	days: number[];
+	spans: string[];
 };
 
 /**
@@ -211,33 +230,16 @@ describe( 'VideoDetailViewsPerformanceWidget', () => {
 		expect( requestedParams.get( 'date' ) ).toBe( WINDOW_PARAMS.to );
 	} );
 
-	// Pinned west of UTC: under a UTC runner the site and runner readings coincide,
-	// so this would pass either way. `TZ` isn't on the typed env shape.
+	// Passes under UTC either way; the `test-tz` pass west of UTC is what can fail it.
 	it( 'builds bucket points on the bucket days the site names', async () => {
-		const env = process.env as Record< string, string | undefined >;
-		const runnerTimeZone = env.TZ;
-		env.TZ = 'America/Los_Angeles';
+		mockApiFetch.mockImplementation( respondByWindow( { '2026-07-01': PRIMARY_WINDOW_RESPONSE } ) );
 
-		try {
-			mockApiFetch.mockImplementation(
-				respondByWindow( { '2026-07-01': PRIMARY_WINDOW_RESPONSE } )
-			);
+		render( <VideoDetailViewsPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } /> );
 
-			render(
-				<VideoDetailViewsPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } />
-			);
-
-			const chart = await screen.findByTestId( 'metric-tabs-chart' );
-			// Reading this UTC+8 window's midnights in Los Angeles would report the
-			// previous day.
-			expect( chartedMetrics( chart )[ 0 ].days ).toEqual( [ 1, 2, 3, 4, 5, 6, 7 ] );
-		} finally {
-			if ( runnerTimeZone === undefined ) {
-				delete env.TZ;
-			} else {
-				env.TZ = runnerTimeZone;
-			}
-		}
+		const chart = await screen.findByTestId( 'metric-tabs-chart' );
+		// Reading this UTC+8 window's midnights in Los Angeles would report the
+		// previous day.
+		expect( chartedMetrics( chart )[ 0 ].days ).toEqual( [ 1, 2, 3, 4, 5, 6, 7 ] );
 	} );
 
 	it( 'buckets each metric into ISO weeks when the page interval is weekly, play-weighting the retention rate', async () => {
@@ -256,6 +258,36 @@ describe( 'VideoDetailViewsPerformanceWidget', () => {
 		// days, not their raw average; the empty weeks have no measured retention.
 		expect( retention.values[ 1 ] ).toBeCloseTo( ( 5 * 40 + 7 * 60 ) / 12 / 100, 10 );
 		expect( retention.values[ 2 ] ).toBe( 0 );
+	} );
+
+	it( 'carries the days of a month the window cuts, so its tooltip does not name the whole month', async () => {
+		mockApiFetch.mockImplementation( respondByWindow( { '2026-06-20': WEEKLY_WINDOW_RESPONSE } ) );
+
+		render(
+			<VideoDetailViewsPerformanceWidget
+				attributes={ {
+					reportParams: {
+						...DEFAULT_PARAMS,
+						from: '2026-06-20T00:00:00.000+00:00',
+						to: '2026-10-10T23:59:59.999+00:00',
+						interval: 'month',
+						post_id: 105,
+					},
+				} }
+			/>
+		);
+
+		const chart = await screen.findByTestId( 'metric-tabs-chart' );
+		const [ views ] = chartedMetrics( chart );
+		// Declared, since a cut first bucket no longer sits a month from the next.
+		expect( chart ).toHaveAttribute( 'data-tick-resolution', 'month' );
+		expect( views.spans ).toEqual( [
+			'2026-06-20/2026-06-30',
+			'2026-07-01/2026-07-31',
+			'2026-08-01/2026-08-31',
+			'2026-09-01/2026-09-30',
+			'2026-10-01/2026-10-10',
+		] );
 	} );
 
 	it( 'draws a line when the chartType attribute says so', async () => {
@@ -326,14 +358,15 @@ describe( 'VideoDetailViewsPerformanceWidget', () => {
 		expect( metrics[ 0 ].value ).toBe( 12 );
 	} );
 
-	it( 'shows the no-results message in the chart for a window without views', async () => {
-		mockApiFetch.mockImplementation( respondByWindow( {} ) );
+	it( 'hands the chart the no-results message as its empty state', async () => {
+		mockApiFetch.mockImplementation( respondByWindow( { '2026-07-01': PRIMARY_WINDOW_RESPONSE } ) );
 
 		render( <VideoDetailViewsPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } /> );
 
-		await expect(
-			screen.findByText( 'We couldn’t find results for this time period.' )
-		).resolves.toBeInTheDocument();
+		const chart = await screen.findByTestId( 'metric-tabs-chart' );
+		expect(
+			within( chart ).getByText( 'We couldn’t find results for this time period.' )
+		).toBeInTheDocument();
 	} );
 
 	it( 'renders the scopeless empty state and makes no request without a video scope', async () => {
@@ -349,7 +382,7 @@ describe( 'VideoDetailViewsPerformanceWidget', () => {
 		).toHaveLength( 0 );
 	} );
 
-	it( 'shows the error state with a Retry action when the fetch fails', async () => {
+	it( 'shows the error state and refetches from the Retry action when the fetch fails', async () => {
 		// A 403 skips React Query's retry backoff so the error surfaces immediately;
 		// `no_connection` keeps `describeError` on the retryable branch.
 		mockApiFetch.mockRejectedValue( { status: 403, code: 'no_connection', message: 'Forbidden' } );
@@ -359,7 +392,11 @@ describe( 'VideoDetailViewsPerformanceWidget', () => {
 		await expect(
 			screen.findByText( /couldn't load this video's performance/ )
 		).resolves.toBeInTheDocument();
-		expect( screen.getByRole( 'button', { name: 'Retry' } ) ).toBeInTheDocument();
+
+		mockApiFetch.mockImplementation( respondByWindow( { '2026-07-01': PRIMARY_WINDOW_RESPONSE } ) );
+		await userEvent.click( screen.getByRole( 'button', { name: 'Retry' } ) );
+
+		await expect( screen.findByTestId( 'metric-tabs-chart' ) ).resolves.toBeInTheDocument();
 	} );
 
 	it( 'shows the permission error without a Retry action on a plain 403', async () => {
@@ -371,5 +408,62 @@ describe( 'VideoDetailViewsPerformanceWidget', () => {
 			screen.findByText( "You don't have access to this data." )
 		).resolves.toBeInTheDocument();
 		expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
+	} );
+	describe( 'CSV download', () => {
+		let downloads: ReturnType< typeof captureCsvDownloads > | undefined;
+		let defaultSettings: ReturnType< typeof getSettings >;
+
+		beforeEach( () => {
+			defaultSettings = getSettings();
+			setSettings( {
+				...defaultSettings,
+				timezone: { string: 'Pacific/Kiritimati', offset: 14, offsetFormatted: '14', abbr: '' },
+			} );
+		} );
+
+		afterEach( () => {
+			downloads?.restore();
+			downloads = undefined;
+			setSettings( defaultSettings );
+		} );
+
+		it( 'saves every tab per bucket, with retention as a percentage', async () => {
+			downloads = captureCsvDownloads();
+			mockApiFetch.mockImplementation(
+				respondByWindow( {
+					'2026-07-01': buildSingleVideoResponse( [
+						[ '2026-07-02', 5, 51.3 ],
+						[ '2026-07-04', 7, 60 ],
+					] ),
+				} )
+			);
+
+			const { findDeclaredAction } = renderWithActionsHost(
+				<VideoDetailViewsPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } />
+			);
+			await downloads.runAndSave( await findDeclaredAction( 'download-csv' ) );
+			const lines = await downloads.lines();
+
+			expect( downloads.files[ 0 ].filename ).toBe(
+				'video-105-performance-2026-07-01_2026-07-07.csv'
+			);
+			expect( lines.slice( 0, 3 ) ).toEqual( [
+				'"Date","Views","Impressions","Hours watched","Retention rate (%)"',
+				'"2026-07-01","0","0","0","0"',
+				'"2026-07-02","5","10","1.25","51.3"',
+			] );
+			expect( lines ).toHaveLength( 8 );
+		} );
+
+		it( 'offers no download for a window without plays', async () => {
+			mockApiFetch.mockImplementation( respondByWindow( {} ) );
+
+			const { declaredAction } = renderWithActionsHost(
+				<VideoDetailViewsPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } />
+			);
+			await expect( screen.findByTestId( 'metric-tabs-chart' ) ).resolves.toBeInTheDocument();
+
+			expect( declaredAction( 'download-csv' ) ).toBeUndefined();
+		} );
 	} );
 } );

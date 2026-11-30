@@ -59,6 +59,7 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 		\WP_Block_Supports::$block_to_render = null;
 
 		remove_all_filters( self::FLAG_FILTER );
+		remove_all_filters( self::SANDBOX_FLAG_FILTER );
 		remove_all_filters( PayPal_Payment_Buttons::SANDBOX_PARTNER_ATTRIBUTION_FILTER );
 		delete_option( PayPal_OAuth::ENVIRONMENT_OPTION_KEY );
 		wp_set_current_user( 0 );
@@ -93,6 +94,8 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 	 * Per-flag filter that forces the API-managed buttons on.
 	 */
 	private const FLAG_FILTER = 'jetpack_feature_flag_enabled_' . PayPal_Payment_Buttons::API_MANAGED_BUTTONS_FLAG;
+
+	private const SANDBOX_FLAG_FILTER = 'jetpack_feature_flag_enabled_' . PayPal_Payment_Buttons::SANDBOX_FLAG;
 
 	/**
 	 * The three formats that draw styled text, and the attributes each one reads.
@@ -149,6 +152,18 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 		$this->assertIsArray( $definition );
 		$this->assertFalse( $definition['default'] );
 		$this->assertFalse( PayPal_Payment_Buttons::is_api_managed_enabled() );
+
+		$sandbox = Feature_Flags::get( PayPal_Payment_Buttons::SANDBOX_FLAG );
+		$this->assertIsArray( $sandbox );
+		$this->assertFalse( $sandbox['default'] );
+		$this->assertFalse( PayPal_Payment_Buttons::is_sandbox_enabled() );
+	}
+
+	public function test_is_sandbox_enabled_honours_the_flag_filter() {
+		PayPal_Payment_Buttons::register_feature_flags();
+		add_filter( self::SANDBOX_FLAG_FILTER, '__return_true' );
+
+		$this->assertTrue( PayPal_Payment_Buttons::is_sandbox_enabled() );
 	}
 
 	public function test_is_api_managed_enabled_honours_the_flag_filter() {
@@ -164,16 +179,19 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 		$flags = PayPal_Payment_Buttons::add_editor_feature_flags( array( 'other-flag' => true ) );
 		$this->assertSame(
 			array(
-				'other-flag' => true,
+				'other-flag'                         => true,
 				PayPal_Payment_Buttons::API_MANAGED_BUTTONS_FLAG => false,
+				PayPal_Payment_Buttons::SANDBOX_FLAG => false,
 			),
 			$flags
 		);
 
 		add_filter( self::FLAG_FILTER, '__return_true' );
+		add_filter( self::SANDBOX_FLAG_FILTER, '__return_true' );
 
 		$flags = PayPal_Payment_Buttons::add_editor_feature_flags( array() );
 		$this->assertTrue( $flags[ PayPal_Payment_Buttons::API_MANAGED_BUTTONS_FLAG ] );
+		$this->assertTrue( $flags[ PayPal_Payment_Buttons::SANDBOX_FLAG ] );
 	}
 
 	public function test_register_rest_routes_registers_nothing_while_the_flag_is_off() {
@@ -538,8 +556,8 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 	}
 
 	/**
-	 * Any editor user loads the editor script data, so it has only the SDK host URL. The
-	 * client id comes with an admin's read of a payment.
+	 * Any editor user loads the editor script data, so it has only URLs. The client id
+	 * comes with an admin's read of a payment.
 	 *
 	 * @dataProvider provide_flag_states
 	 *
@@ -558,11 +576,17 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 					array(
 						'sdkHostUrl'          => PayPal_Payment_Buttons::get_sdk_host_url(),
 						'onboardingReturnUrl' => PayPal_Payment_Buttons::get_onboarding_return_url(),
+						'assetsUrl'           => PayPal_Payment_Buttons::get_assets_url(),
 					),
 					JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
 				) . ';',
 			),
 			array_values( array_filter( (array) wp_scripts()->get_data( 'jp-paypal-payments-ncps-blocks', 'before' ) ) )
+		);
+		// The bundle appends `images/...` to the assets URL, so it must be the build dir, one level above the script's dir.
+		$this->assertSame(
+			PayPal_Payment_Buttons::get_assets_url() . 'paypal-payment-buttons/editor.js',
+			strtok( wp_scripts()->registered['jp-paypal-payments-ncps-blocks']->src, '?' )
 		);
 	}
 
@@ -628,6 +652,20 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 		// channel is the delivery that counts.
 		$this->assertStringContainsString( 'new BroadcastChannel( "' . PayPal_Payment_Buttons::ONBOARDING_RETURN_MESSAGE . '" )', $markup );
 		$this->assertStringNotContainsString( 'stored-client', $markup );
+	}
+
+	/**
+	 * The note is for a popup that cannot close itself; in the editor's frame it
+	 * shows over the post while onboarding is completed.
+	 */
+	public function test_onboarding_return_page_hides_its_note_inside_the_editor_frame() {
+		$markup = PayPal_Payment_Buttons::onboarding_return_markup();
+
+		$this->assertStringContainsString( '<p id="note">', $markup );
+		$this->assertMatchesRegularExpression(
+			'/if \( framed \) \{\s*(?:\/\/[^\n]*\n\s*)?document\.getElementById\( "note" \)\.hidden = true;/',
+			$markup
+		);
 	}
 
 	/**
@@ -1142,16 +1180,25 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 
 	/**
 	 * Test that buttonShowPoweredBy draws "Powered by" and the PayPal wordmark.
-	 *
-	 * The word PayPal stays as text for screen readers, and style.scss draws it
-	 * as the wordmark.
 	 */
 	public function test_render_button_shows_the_attribution_when_asked() {
 		$result = $this->render_button_format( array( 'buttonShowPoweredBy' => true ) );
 
-		$this->assertStringContainsString(
-			'<p class="jetpack-paypal-button__attribution">Powered by <span class="jetpack-paypal-button__logo">PayPal</span></p>',
+		$this->assertMatchesRegularExpression(
+			'#<p class="jetpack-paypal-button__attribution">Powered by <img class="jetpack-paypal-button__logo" src="[^"]+/paypal-payment-buttons/images/paypal-wordmark-color\.svg" alt="PayPal" width="42" height="15" /></p>#',
 			$result
+		);
+	}
+
+	/**
+	 * Test that the bundled wordmark is PayPal's file, unmodified.
+	 *
+	 * The hash is of https://www.paypalobjects.com/paypal-ui/logos/svg/paypal-wordmark-color.svg.
+	 */
+	public function test_bundled_wordmark_is_paypals_file() {
+		$this->assertSame(
+			'f766ba6d9471acc787c0808b8c30f38494d12b287ccfb2ff610fd617cfa2a432',
+			hash_file( 'sha256', dirname( __DIR__, 2 ) . '/src/paypal-payment-buttons/images/paypal-wordmark-color.svg' )
 		);
 	}
 
@@ -2682,6 +2729,171 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 		$this->assertStringContainsString( 'jetpack-paypal-button__variant-price">$29.50</span>', $result );
 		$this->assertStringContainsString( 'jetpack-paypal-button__variant-price">$34.50</span>', $result );
 		$this->assertSame( 3, substr_count( $result, 'jetpack-paypal-button__variant-price' ) );
+	}
+
+	// --- Discount ---
+
+	/**
+	 * Small and large options, priced 20.00 and 30.00, with no product price.
+	 *
+	 * @param array $extra Attributes to add or override.
+	 * @return array
+	 */
+	private static function sized_attributes( array $extra = array() ) {
+		return array_merge(
+			array(
+				'price'           => '',
+				'currencyCode'    => 'USD',
+				'variantsEnabled' => true,
+				'variants'        => array(
+					'dimensions' => array(
+						array(
+							'name'    => 'size',
+							'primary' => true,
+							'options' => array(
+								array(
+									'label'       => 'small',
+									'unit_amount' => array( 'value' => '20.00' ),
+								),
+								array(
+									'label'       => 'large',
+									'unit_amount' => array( 'value' => '30.00' ),
+								),
+							),
+						),
+					),
+				),
+			),
+			$extra
+		);
+	}
+
+	/**
+	 * Test that each option price shows struck through, with its discounted price after it.
+	 *
+	 * The parity cases cover the headline price. This covers the option prices.
+	 */
+	public function test_render_block_discounts_each_option_price() {
+		$result = $this->render_button_format(
+			self::sized_attributes(
+				array(
+					'discountEnabled' => true,
+					'discountType'    => 'PERCENTAGE',
+					'discountValue'   => '10',
+				)
+			)
+		);
+
+		$this->assertStringContainsString(
+			'<span class="jetpack-paypal-button__variant-option">small <span class="jetpack-paypal-button__variant-price"><s class="jetpack-paypal-button__original-price">$20.00</s> $18.00</span></span>',
+			$result
+		);
+		$this->assertStringContainsString(
+			'<span class="jetpack-paypal-button__variant-option">large <span class="jetpack-paypal-button__variant-price"><s class="jetpack-paypal-button__original-price">$30.00</s> $27.00</span></span>',
+			$result
+		);
+	}
+
+	/**
+	 * Test that a STACKED block falling back to the card shows the discount.
+	 */
+	public function test_render_block_stacked_fallback_shows_the_discount() {
+		$attributes = $this->stacked_attributes(
+			array(
+				'scriptSrc'       => '',
+				'price'           => '1.00',
+				'discountEnabled' => true,
+				'discountType'    => 'PERCENTAGE',
+				'discountValue'   => '10',
+			)
+		);
+		$this->set_up_block_render_context( $attributes );
+
+		$html = PayPal_Payment_Buttons::render_block( $attributes, '' );
+
+		$this->assertStringContainsString(
+			'<span class="jetpack-paypal-button__product-price"><s class="jetpack-paypal-button__original-price">$1.00</s> $0.90</span><span class="jetpack-paypal-button__discount">10% discount</span></div>',
+			$html
+		);
+	}
+
+	/**
+	 * Test that a discount turned off, with a value saved, leaves the block as it renders with none.
+	 */
+	public function test_render_block_shows_the_plain_card_for_a_discount_turned_off() {
+		$attributes    = self::sized_attributes(
+			array(
+				'discountEnabled' => false,
+				'discountType'    => 'PERCENTAGE',
+				'discountValue'   => '10',
+			)
+		);
+		$with_discount = $this->render_button_format( $attributes );
+
+		unset( $attributes['discountEnabled'], $attributes['discountType'], $attributes['discountValue'] );
+
+		// Positive control: there is a price for a discount to change.
+		$this->assertStringContainsString( 'jetpack-paypal-button__product-price">', $with_discount );
+		$this->assertSame( $this->render_button_format( $attributes ), $with_discount );
+	}
+
+	/**
+	 * Test that the struck price, the discounted price, the tag and a translated From are escaped.
+	 */
+	public function test_render_block_escapes_the_discounted_card() {
+		$translate = static function ( $translation, $text ) {
+			return 'From %s' === $text ? '<b>From</b> %s' : $translation;
+		};
+		add_filter( 'gettext', $translate, 10, 2 );
+
+		try {
+			$result = $this->render_button_format(
+				self::sized_attributes(
+					array(
+						'currencyCode'    => '<b>',
+						'discountEnabled' => true,
+						'discountType'    => 'FLAT',
+						'discountValue'   => '2.00',
+					)
+				)
+			);
+
+			$this->assertStringNotContainsString( '<b>', $result );
+			$this->assertStringContainsString( '&lt;b&gt;From&lt;/b&gt; <s class="jetpack-paypal-button__original-price">&lt;b&gt;20.00</s> &lt;b&gt;18.00</span>', $result );
+			$this->assertStringContainsString( '<s class="jetpack-paypal-button__original-price">&lt;b&gt;30.00</s> &lt;b&gt;28.00</span>', $result );
+			$this->assertStringContainsString( 'jetpack-paypal-button__discount">&lt;b&gt;2.00 discount</span>', $result );
+		} finally {
+			remove_filter( 'gettext', $translate, 10 );
+		}
+	}
+
+	/**
+	 * Test that a plain option price is escaped.
+	 */
+	public function test_render_block_escapes_a_plain_option_price() {
+		$result = $this->render_button_format( self::sized_attributes( array( 'currencyCode' => '<b>' ) ) );
+
+		$this->assertStringNotContainsString( '<b>', $result );
+		$this->assertStringContainsString( 'jetpack-paypal-button__variant-price">&lt;b&gt;20.00</span>', $result );
+	}
+
+	/**
+	 * Test that discounted prices show in dollars with no currency saved.
+	 */
+	public function test_render_block_shows_discounted_prices_in_dollars_with_no_currency_saved() {
+		$attributes = self::sized_attributes(
+			array(
+				'discountEnabled' => true,
+				'discountType'    => 'FLAT',
+				'discountValue'   => '2.00',
+			)
+		);
+		unset( $attributes['currencyCode'] );
+
+		$this->assertStringContainsString(
+			'large <span class="jetpack-paypal-button__variant-price"><s class="jetpack-paypal-button__original-price">$30.00</s> $28.00</span>',
+			$this->render_button_format( $attributes )
+		);
 	}
 
 	// --- format_price ---

@@ -2,24 +2,30 @@
  * External dependencies
  */
 import {
-	findAuthorRow,
-	useStatsTopAuthors,
+	useStatsAuthor,
 	type ReportParams,
 	type StatsChartBucketPeriod,
 } from '@jetpack-premium-analytics/data';
-import { parseSiteDateTime } from '@jetpack-premium-analytics/datetime';
+import { clipBucketToRange, parseSiteDateTime } from '@jetpack-premium-analytics/datetime';
+import { toDayRange } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useMemo } from '@wordpress/element';
 
 /**
- * One chart point: a bucket-start date and the author's views in the bucket.
+ * One chart point: the first and last day of the bucket that fall in the range,
+ * and the author's views in it.
  */
 export type AuthorPerformancePoint = {
 	date: Date;
+	endDate?: Date;
 	value: number;
 };
 
 export interface AuthorPerformanceState {
 	current: AuthorPerformancePoint[];
+	views: number;
+	/** Window totals; `null` until loaded or when the endpoint has none. */
+	likes: number | null;
+	comments: number | null;
 	isLoading: boolean;
 	isFetching: boolean;
 	isError: boolean;
@@ -29,53 +35,57 @@ export interface AuthorPerformanceState {
 }
 
 /**
- * Fetch the author's views per chart bucket over the report window. The endpoint
- * has no author filter, so the author is read out of each bucket's ranking and
- * counts as zero where absent (see `useStatsTopAuthors` for the ranking cap).
+ * Fetch the author's views per chart bucket, and their likes and comments, over
+ * the report window.
  *
  * @param authorId     - The author's user ID; `0` disables the request.
  * @param reportParams - The page's report params.
  * @param period       - The chart bucket the endpoint groups by.
- * @return The view series and request state.
+ * @return The view series, the window totals and request state.
  */
 export default function useAuthorPerformance(
 	authorId: number,
 	reportParams: ReportParams,
 	period: StatsChartBucketPeriod
 ): AuthorPerformanceState {
-	const statsParams = useMemo(
-		() => ( { ...reportParams, period, summarize: 0, max: 0 } ),
-		[ reportParams, period ]
+	const params = useMemo(
+		() => ( { from: reportParams.from, to: reportParams.to, period } ),
+		[ reportParams.from, reportParams.to, period ]
 	);
 
-	const { primary, isLoading, isFetching, isError, error, refetch } = useStatsTopAuthors(
-		statsParams,
-		{ enabled: authorId > 0 }
+	const { data, isLoading, isFetching, isError, error, refetch } = useStatsAuthor(
+		authorId,
+		params
 	);
 
 	const current = useMemo( () => {
-		const points = primary.data?.data ?? [];
+		const range = toDayRange( reportParams.from, reportParams.to );
 
-		return points
-			.flatMap( point => {
-				const date = parseSiteDateTime( point.time_interval );
-				if ( ! date ) {
-					return [];
-				}
-				const author = findAuthorRow( point.items, authorId );
+		return ( data?.data ?? [] ).flatMap( point => {
+			const start = parseSiteDateTime( point.period );
+			if ( ! start ) {
+				return [];
+			}
 
-				return [ { date, value: author?.views ?? 0 } ];
-			} )
-			.sort( ( a, b ) => a.date.getTime() - b.date.getTime() );
-	}, [ primary.data, authorId ] );
+			const bounds = range && clipBucketToRange( point.period, period, range );
+			const date = parseSiteDateTime( bounds?.from ) ?? start;
+			const endDate = parseSiteDateTime( bounds?.to );
+			const value = point.views;
+
+			return [ endDate ? { date, endDate, value } : { date, value } ];
+		} );
+	}, [ data, period, reportParams.from, reportParams.to ] );
 
 	return {
 		current,
+		views: data?.views ?? 0,
+		likes: data?.likes ?? null,
+		comments: data?.comments ?? null,
 		isLoading,
 		isFetching,
 		isError,
 		error,
-		hasData: !! primary.data,
+		hasData: !! data,
 		refetch,
 	};
 }

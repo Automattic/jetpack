@@ -781,7 +781,7 @@ const MOCK_UTM_MEDIUM_COMPARISON = createUtmMock( {
 
 const MOCK_UTM_CAMPAIGN = createUtmMock( {
 	spring_sale: 5200,
-	newsletter_q2: 1800,
+	black_friday_early_access_wordpress_hosting_bundle_2026: 1800,
 	brand_awareness: 950,
 	retargeting: 720,
 	product_launch: 380,
@@ -789,7 +789,7 @@ const MOCK_UTM_CAMPAIGN = createUtmMock( {
 
 const MOCK_UTM_CAMPAIGN_COMPARISON = createUtmMock( {
 	spring_sale: 4700,
-	newsletter_q2: 2100,
+	black_friday_early_access_wordpress_hosting_bundle_2026: 2100,
 	brand_awareness: 780,
 	retargeting: 810,
 	product_launch: 330,
@@ -1119,7 +1119,7 @@ const MOCK_DEVICES_PLATFORM_COMPARISON = {
 };
 
 // Heuristic: a `date` more than 1 day old is the comparison request — works for
-// the default last-30-days preset but would misclassify a `today` preset (fine here).
+// the default last-7-days preset but would misclassify a `today` preset (fine here).
 function isComparisonRequest( path: string ): boolean {
 	const queryString = path.split( '?' )[ 1 ];
 	const requestDate = queryString ? new URLSearchParams( queryString ).get( 'date' ) : null;
@@ -1134,6 +1134,72 @@ function isComparisonRequest( path: string ): boolean {
 	);
 
 	return daysFromToday > 1;
+}
+
+/**
+ * The first day of the `unit` bucket a day falls in, as `stats/devices` keys its `days`.
+ *
+ * @param day  - A UTC date.
+ * @param unit - The bucket size.
+ * @return The bucket's first day, Y-m-d.
+ */
+function devicesBucketStart( day: Date, unit: string ): string {
+	const start = new Date( day );
+	if ( unit === 'week' ) {
+		start.setUTCDate( start.getUTCDate() - ( ( start.getUTCDay() + 6 ) % 7 ) );
+	} else if ( unit === 'month' || unit === 'quarter' || unit === 'year' ) {
+		const month = {
+			month: start.getUTCMonth(),
+			quarter: start.getUTCMonth() - ( start.getUTCMonth() % 3 ),
+			year: 0,
+		}[ unit ];
+		start.setUTCMonth( month, 1 );
+	}
+	return start.toISOString().slice( 0, 10 );
+}
+
+/**
+ * A `stats/devices/screensize?unit=` response: views per screen size in each bucket of the window.
+ *
+ * @param query        - The request's query.
+ * @param isComparison - Whether this is the previous period's request.
+ * @return The response.
+ */
+function buildDevicesPeriodsResponse( query: URLSearchParams, isComparison: boolean ) {
+	const unit = query.get( 'unit' ) || 'day';
+	// The dashboard sends offset-bearing timestamps; the endpoint reads their calendar day.
+	const dayOf = ( value: string ) => new Date( `${ value.slice( 0, 10 ) }T00:00:00Z` );
+	const end = dayOf( getRequestDate( query ) );
+	const start = dayOf( query.get( 'start_date' ) || getRequestDate( query ) );
+	const views: Record< string, Record< string, number > > = {};
+
+	for (
+		let day = new Date( start ), index = 0;
+		day <= end;
+		day.setUTCDate( day.getUTCDate() + 1 ), index++
+	) {
+		const bucket = ( views[ devicesBucketStart( day, unit ) ] ??= {
+			desktop: 0,
+			mobile: 0,
+			tablet: 0,
+		} );
+		const scale = isComparison ? 0.85 : 1;
+		bucket.desktop += Math.round( ( 1800 + ( ( index * 137 ) % 600 ) ) * scale );
+		bucket.mobile += Math.round( ( 1400 + ( ( index * 89 ) % 500 ) ) * scale );
+		bucket.tablet += Math.round( ( 200 + ( ( index * 53 ) % 150 ) ) * scale );
+	}
+	const days = Object.fromEntries(
+		Object.entries( views ).map( ( [ period, counts ] ) => [
+			period,
+			{
+				views: counts,
+				other_views: 0,
+				total_views: counts.desktop + counts.mobile + counts.tablet,
+			},
+		] )
+	);
+
+	return { date: getRequestDate( query ).slice( 0, 10 ), unit, days, utc_offset: 0 };
 }
 
 function getRequestDate( query: URLSearchParams ) {
@@ -1209,6 +1275,64 @@ function buildStatsLocationViewsResponse(
 	};
 }
 
+/** One row per bot, as the `ai-providers-with-drill` template answers, counts as strings. */
+const MOCK_AI_PROVIDERS = [
+	[ 'OpenAI', 'GPTBot', 'AI Crawler', 18420 ],
+	[ 'OpenAI', 'ChatGPT-User', 'AI Assistant', 6310 ],
+	[ 'OpenAI', 'OAI-SearchBot', 'AI Search', 2204 ],
+	[ 'Anthropic', 'ClaudeBot', 'AI Crawler', 12950 ],
+	[ 'Anthropic', 'Claude-User', 'AI Assistant', 1876 ],
+	[ 'Meta', 'meta-externalagent', 'AI Crawler', 9480 ],
+	[ 'Perplexity', 'PerplexityBot', 'AI Search', 5120 ],
+	[ 'Perplexity', 'Perplexity-User', 'AI Assistant', 940 ],
+	[ 'Amazon', 'Amazonbot', 'AI Crawler', 4730 ],
+	[ 'ByteDance', 'Bytespider', 'AI Crawler', 3890 ],
+	[ 'Google', 'Google-Extended', 'AI Crawler', 3105 ],
+	[ 'Apple', 'Applebot-Extended', 'AI Crawler', 2260 ],
+	[ 'Mistral', 'MistralAI-User', 'AI Assistant', 1430 ],
+	[ 'Cohere', 'cohere-ai', 'AI Crawler', 870 ],
+	[ 'DuckDuckGo', 'DuckAssistBot', 'AI Assistant', 612 ],
+	[ 'You.com', 'YouBot', 'AI Search', 405 ],
+	[ 'Unknown', 'Unknown', 'AI Crawler', 1290 ],
+].map( ( [ bot_owner, bot_name, bot_type, total ] ) => ( {
+	bot_owner,
+	bot_name,
+	bot_type,
+	total: String( total ),
+} ) );
+
+/**
+ * One row per bucket of the requested window, as ClickHouse answers: counts as
+ * strings, and no row for a bucket without requests (every seventh here). The
+ * counts follow the bucket's date, so a comparison window reads its own.
+ *
+ * @param query - The request's query string.
+ * @return The `edge-bot-requests` rows.
+ */
+function buildEdgeBotRequestsResponse( query: URLSearchParams ) {
+	const step = ( query.get( 'granularity' ) === 'hour' ? 1 : 24 ) * 60 * 60 * 1000;
+	const start = Date.parse( `${ query.get( 'start' ) }T00:00:00Z` );
+	const end = Date.parse( `${ query.get( 'end' ) }T00:00:00Z` );
+	const rows = [];
+
+	for ( let time = start; time < end; time += step ) {
+		const bucket = Math.floor( time / step );
+		if ( bucket % 7 === 6 ) {
+			continue;
+		}
+		const wave = 1 + 0.4 * Math.sin( bucket / 2 );
+		rows.push( {
+			ts: new Date( time ).toISOString().slice( 0, 19 ).replace( 'T', ' ' ),
+			human_requests: String( Math.round( 5200 * wave ) ),
+			ai_requests: String( Math.round( 1400 * ( 2 - wave ) ) ),
+			other_requests: String( Math.round( 900 * wave ) ),
+			blocked_requests: String( Math.round( 320 * ( 2 - wave ) ) ),
+		} );
+	}
+
+	return rows;
+}
+
 export function getStatsMock( path: string ): unknown | null {
 	const withoutBase = path.slice( STATS_BASE.length );
 	const queryIndex = withoutBase.indexOf( '?' );
@@ -1257,6 +1381,17 @@ export function getStatsMock( path: string ): unknown | null {
 		return { top_utm_values: {}, top_posts: {} };
 	}
 
+	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'ai-providers-with-drill' ) {
+		return MOCK_AI_PROVIDERS;
+	}
+
+	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'edge-bot-requests' ) {
+		return buildEdgeBotRequestsResponse( query );
+	}
+
+	if ( subPath.startsWith( '/devices/screensize' ) && query.get( 'unit' ) ) {
+		return buildDevicesPeriodsResponse( query, isComparison );
+	}
 	if ( subPath.startsWith( '/devices/screensize' ) ) {
 		return isComparison ? MOCK_DEVICES_SCREENSIZE_COMPARISON : MOCK_DEVICES_SCREENSIZE;
 	}

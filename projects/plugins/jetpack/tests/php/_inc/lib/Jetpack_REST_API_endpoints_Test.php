@@ -6,7 +6,9 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\REST_Connector;
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Status\Cache as StatusCache;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -50,6 +52,8 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 	 * @since 4.4.0
 	 */
 	public function tear_down() {
+		Constants::clear_constants();
+		StatusCache::clear();
 		parent::tear_down();
 
 		global $wp_rest_server;
@@ -298,6 +302,56 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 
 		remove_filter( 'jetpack_offline_mode', '__return_true' );
 		StatusCache::clear();
+	}
+
+	/**
+	 * Only administrators can read the Scan state.
+	 *
+	 * @dataProvider provider_scan_state_roles
+	 *
+	 * @param string $role     Role of the current user.
+	 * @param int    $expected Expected response status.
+	 */
+	#[DataProvider( 'provider_scan_state_roles' )]
+	public function test_scan_state_requires_manage_options( $role, $expected ) {
+		set_transient( 'jetpack_scan_state', (object) array( 'state' => 'idle' ) );
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$this->assertResponseStatus( $expected, $this->create_and_get_request( 'scan' ) );
+	}
+
+	/**
+	 * Roles and the status they get from the Scan state endpoint.
+	 *
+	 * @return array[]
+	 */
+	public static function provider_scan_state_roles() {
+		return array(
+			'editor'        => array( 'editor', 403 ),
+			'administrator' => array( 'administrator', 200 ),
+		);
+	}
+
+	/**
+	 * WoA lists Scan threats like any other host; only the announcements are turned off there.
+	 */
+	public function test_scan_state_returns_threats_on_woa() {
+		Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+		Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
+		Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/wpcomsh/wpcomsh.php' );
+		StatusCache::clear();
+		set_transient(
+			'jetpack_scan_state',
+			(object) array(
+				'state'   => 'idle',
+				'threats' => array( (object) array( 'id' => 1 ) ),
+			)
+		);
+		wp_set_current_user( $this->create_and_get_user( 'administrator' )->ID );
+
+		$response = $this->create_and_get_request( 'scan' );
+
+		$this->assertCount( 1, json_decode( $response->get_data()['data'] )->threats );
 	}
 
 	/**
@@ -792,6 +846,21 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 		$this->assertResponseStatus( 200, $response );
 	}
 
+	public function test_saving_the_button_style_keeps_the_sharing_label_backslashes() {
+		$user = $this->create_and_get_user( 'administrator' );
+		wp_set_current_user( $user->ID );
+
+		Jetpack::update_active_modules( array( 'sharedaddy' ) );
+
+		$response = $this->create_and_get_request( 'settings', array( 'sharing_label' => 'Share \o/' ), 'POST' );
+		$this->assertResponseStatus( 200, $response );
+
+		$response = $this->create_and_get_request( 'settings', array( 'button_style' => 'icon' ), 'POST' );
+		$this->assertResponseStatus( 200, $response );
+
+		$this->assertSame( 'Share \o/', get_option( 'sharing-options' )['global']['sharing_label'] );
+	}
+
 	/**
 	 * The Stats role settings reject values that are not a list of role slugs.
 	 *
@@ -940,6 +1009,41 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Switching the site language to English answers like any other setting, whether
+	 * or not a language was set, and still saves the settings sent with it.
+	 *
+	 * @return void
+	 */
+	public function test_settings_lang_id_en_us_returns_the_settings_response() {
+		$user = $this->create_and_get_user( 'administrator' );
+		$user->add_cap( 'jetpack_configure_modules' );
+		if ( is_multisite() ) {
+			// Only super admins can install languages on multisite.
+			grant_super_admin( $user->ID );
+		}
+		wp_set_current_user( $user->ID );
+
+		foreach ( array( 'fr_FR', '' ) as $current ) {
+			update_option( 'WPLANG', $current );
+			update_option( 'jetpack_portfolio', 0 );
+
+			$response = $this->create_and_get_request(
+				'settings',
+				array(
+					'lang_id'           => 'en_US',
+					'jetpack_portfolio' => true,
+				),
+				'POST'
+			);
+
+			$this->assertResponseStatus( 200, $response );
+			$this->assertSame( 'success', $response->get_data()['code'], $current );
+			$this->assertSame( '', get_option( 'WPLANG', '' ), $current );
+			$this->assertSame( '1', (string) get_option( 'jetpack_portfolio' ), $current );
+		}
+	}
+
+	/**
 	 * Regression for NL-618: re-posting newsletter categories with the same selection the option
 	 * already holds must return 200, not a `some_updated` 400. The previous code left `$updated`
 	 * false on the "values equal" short-circuit, so any save without an actual change blew up.
@@ -1035,6 +1139,114 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 
 		$this->assertArrayHasKey( 'carousel', $response_data );
 		$this->assertTrue( $response_data['carousel'] );
+	}
+
+	/**
+	 * Each admin reads their own Monitor email choice, not the one another admin saved.
+	 */
+	public function test_settings_retrieve_monitor_notifications_per_user() {
+		$subscribed   = $this->create_and_get_user( 'administrator' );
+		$unsubscribed = $this->create_and_get_user( 'administrator' );
+		update_option( 'monitor_receive_notifications' . $subscribed->ID, 1 );
+		update_option( 'monitor_receive_notifications' . $unsubscribed->ID, 0 );
+
+		wp_set_current_user( $subscribed->ID );
+		$this->assertTrue( $this->create_and_get_request( 'settings' )->get_data()['monitor_receive_notifications'] );
+
+		wp_set_current_user( $unsubscribed->ID );
+		$this->assertFalse( $this->create_and_get_request( 'settings' )->get_data()['monitor_receive_notifications'] );
+	}
+
+	/**
+	 * A first read saves what WordPress.com answered, and saves nothing when the lookup fails.
+	 *
+	 * @dataProvider provider_monitor_notification_lookups
+	 *
+	 * @param string|null $answer   XML-RPC boolean WordPress.com answers with, or null for a failed request.
+	 * @param string      $expected The saved copy afterwards.
+	 */
+	#[DataProvider( 'provider_monitor_notification_lookups' )]
+	public function test_settings_retrieve_monitor_notifications_remote_lookup( $answer, $expected ) {
+		$user = $this->create_and_get_user( 'administrator' );
+		wp_set_current_user( $user->ID );
+		Jetpack_Options::update_option( 'id', 1234 );
+		Jetpack_Options::update_option( 'blog_token', 'asd.qwe.1' );
+		Jetpack_Options::update_option( 'user_tokens', array( $user->ID => "honey.badger.$user->ID" ) );
+
+		add_filter(
+			'pre_http_request',
+			static function () use ( $answer ) {
+				if ( null === $answer ) {
+					return new WP_Error( 'http_request_failed', 'Could not connect.' );
+				}
+				return array(
+					'body'     => "<methodResponse><params><param><value><boolean>$answer</boolean></value></param></params></methodResponse>",
+					'response' => array( 'code' => 200 ),
+				);
+			}
+		);
+
+		$this->assertSame( '1' === $answer, $this->create_and_get_request( 'settings' )->get_data()['monitor_receive_notifications'] );
+		$this->assertSame( $expected, (string) get_option( 'monitor_receive_notifications' . $user->ID, 'not saved' ) );
+	}
+
+	public static function provider_monitor_notification_lookups() {
+		return array(
+			'subscribed'    => array( '1', '1' ),
+			'unsubscribed'  => array( '0', '0' ),
+			'failed lookup' => array( null, 'not saved' ),
+		);
+	}
+
+	/**
+	 * Unlinking or deleting a user forgets their saved Monitor email choice.
+	 *
+	 * @dataProvider provider_monitor_forgetting_hooks
+	 *
+	 * @param string $hook Action that fires with the user ID.
+	 */
+	#[DataProvider( 'provider_monitor_forgetting_hooks' )]
+	public function test_monitor_notifications_copy_is_forgotten( $hook ) {
+		require_once JETPACK__PLUGIN_DIR . 'modules/monitor.php';
+		new Jetpack_Monitor();
+		$user = $this->create_and_get_user( 'administrator' );
+		update_option( 'monitor_receive_notifications' . $user->ID, 1 );
+
+		// Core's `deleted_user` passes three arguments, and its own multisite callback requires them.
+		do_action( $hook, $user->ID, null, $user );
+
+		$this->assertFalse( get_option( 'monitor_receive_notifications' . $user->ID ) );
+	}
+
+	public static function provider_monitor_forgetting_hooks() {
+		return array(
+			'unlinked' => array( 'jetpack_unlinked_user' ),
+			'deleted'  => array( 'deleted_user' ),
+		);
+	}
+
+	/**
+	 * Disconnecting the site forgets the saved Monitor email choice of every linked user.
+	 */
+	public function test_monitor_notifications_copies_are_forgotten_on_site_disconnect() {
+		require_once JETPACK__PLUGIN_DIR . 'modules/monitor.php';
+		new Jetpack_Monitor();
+		$first  = $this->create_and_get_user( 'administrator' );
+		$second = $this->create_and_get_user( 'administrator' );
+		Jetpack_Options::update_option(
+			'user_tokens',
+			array(
+				$first->ID  => "honey.badger.$first->ID",
+				$second->ID => "honey.badger.$second->ID",
+			)
+		);
+		update_option( 'monitor_receive_notifications' . $first->ID, 1 );
+		update_option( 'monitor_receive_notifications' . $second->ID, 0 );
+
+		( new Connection_Manager( 'jetpack' ) )->disconnect_site( false );
+
+		$this->assertFalse( get_option( 'monitor_receive_notifications' . $first->ID ) );
+		$this->assertFalse( get_option( 'monitor_receive_notifications' . $second->ID ) );
 	}
 
 	/**
@@ -1363,8 +1575,8 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 		$user = $this->create_and_get_user();
 		wp_set_current_user( $user->ID );
 
-		// Fetch the purchase token.
-		$response = $this->create_and_get_request( 'purchase-token', array(), 'GET' );
+		// Delete the purchase token.
+		$response = $this->create_and_get_request( 'purchase-token', array(), 'POST' );
 
 		// Request fails because the user doesn't have the `manage_options` permission.
 		$this->assertResponseStatus( 403, $response );
@@ -1485,16 +1697,23 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 	 * Register a subscription service that reports a valid subscriber token, so
 	 * set_subscriber_cookie_and_redirect() reaches its redirect logic without a
 	 * live Jetpack connection. Filter is removed automatically at tear_down.
+	 *
+	 * @param string|null $token The token found on the request. Null means none.
 	 */
-	private function mock_valid_subscriber_token() {
+	private function mock_valid_subscriber_token( $token = 'valid-token' ) {
 		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 
 		add_filter(
 			'earn_premium_content_subscription_service',
-			static function () {
-				return new class() extends \Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service {
+			function () use ( $token ) {
+				return new class( $token ) extends \Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service {
+					private $token;
+					public function __construct( $token ) {
+						parent::__construct();
+						$this->token = $token;
+					}
 					public function get_and_set_token_from_request() {
-						return 'valid-token';
+						return $this->token;
 					}
 					public function decode_token( $token ) {
 						return 'valid-token' === $token
@@ -1620,5 +1839,41 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 		$this->assertSame( 'invalid-token', $response->get_error_code() );
 		$error_data = $response->get_error_data();
 		$this->assertSame( 403, $error_data['status'], 'An invalid token must surface as an HTTP 403.' );
+	}
+
+	/**
+	 * A silent paywall check that comes back without a token returns the visitor to the post.
+	 */
+	public function test_subscriber_auth_silent_without_token_redirects_back() {
+		$this->load_rest_endpoints_direct();
+		$this->mock_valid_subscriber_token( null );
+
+		$redirect_url = home_url( '/?p=123&jp_sub_check=1' );
+		$request      = new WP_REST_Request( 'GET', '/jetpack/v4/subscribers/auth' );
+		$request->set_param( 'redirect_url', $redirect_url );
+		$request->set_param( 'silent', true );
+
+		$response = Jetpack_Core_Json_Api_Endpoints::set_subscriber_cookie_and_redirect( $request );
+
+		$this->assertInstanceOf( 'WP_REST_Response', $response, 'A silent check without a token must not fail.' );
+		$this->assertSame( 302, $response->get_status() );
+		$this->assertSame( $redirect_url, $response->get_headers()['location'] );
+	}
+
+	/**
+	 * A silent check without a token still never redirects to another host.
+	 */
+	public function test_subscriber_auth_silent_without_token_rejects_external_redirect() {
+		$this->load_rest_endpoints_direct();
+		$this->mock_valid_subscriber_token( null );
+
+		$request = new WP_REST_Request( 'GET', '/jetpack/v4/subscribers/auth' );
+		$request->set_param( 'redirect_url', 'https://attacker.example/phishing' );
+		$request->set_param( 'silent', true );
+
+		$response = Jetpack_Core_Json_Api_Endpoints::set_subscriber_cookie_and_redirect( $request );
+
+		$this->assertInstanceOf( 'WP_Error', $response );
+		$this->assertSame( 'invalid-redirect', $response->get_error_code() );
 	}
 } // class end

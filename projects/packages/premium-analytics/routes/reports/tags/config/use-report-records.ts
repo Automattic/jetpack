@@ -1,7 +1,14 @@
 /**
  * External dependencies
  */
-import { useStatsTags, type StatsTagsItem } from '@jetpack-premium-analytics/data';
+import {
+	selectStatsTagsItemsByType,
+	useStatsTags,
+	type ReportParams,
+	type StatsTagsItem,
+	type StatsTagsTermType,
+} from '@jetpack-premium-analytics/data';
+import { TAGS_REPORT_ROW_LIMIT } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useMemo } from '@wordpress/element';
 
 /**
@@ -15,31 +22,26 @@ export function getTagRowId( item: StatsTagsItem ): string {
 }
 
 /**
- * `stats/tags` has no "all rows" value (see `StatsTagsParams`), so unlike the
- * sibling reports that send `max: 0` this one has to name a ceiling. The endpoint
- * ranks over at most ~51 posts per day across its seven days, so a thousand groups
- * is past what a real site produces — but it is a ceiling all the same, and the
- * table reports whatever arrives as the total.
- */
-const TAGS_REPORT_ROW_LIMIT = 1000;
-
-/**
- * Fetch the Tags & categories rows.
+ * Fetch the Tags & categories rows for the report window.
  *
+ * @param reportParams - The report's date window.
+ * @param termType     - Narrow the rows to tags or to categories, as the widget does; omit for both.
  * @return Table rows and fetch state.
  */
-export function useTagsReportRecords() {
-	const tags = useStatsTags( { max: TAGS_REPORT_ROW_LIMIT } );
-	const rows = useMemo< StatsTagsItem[] >(
-		() => tags.data?.data?.[ 0 ]?.items ?? [],
-		[ tags.data ]
-	);
+export function useTagsReportRecords( reportParams: ReportParams, termType?: StatsTagsTermType ) {
+	const tags = useStatsTags( { ...reportParams, max: TAGS_REPORT_ROW_LIMIT } );
+	const rows = useMemo< StatsTagsItem[] >( () => {
+		const items = tags.data?.data?.[ 0 ]?.items ?? [];
+
+		return termType ? selectStatsTagsItemsByType( items, termType ) : items;
+	}, [ tags.data, termType ] );
 
 	return {
 		rows,
 		isLoading: tags.isLoading,
 		isFetching: tags.isFetching,
 		isError: tags.isError,
+		error: tags.error,
 		refetch: tags.refetch,
 	};
 }

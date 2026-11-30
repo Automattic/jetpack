@@ -12,7 +12,7 @@
  * routes via Client::wpcom_json_api_request_as_blog().
  *
  * @package automattic/jetpack-mu-wpcom
- * @since $$next-version$$
+ * @since 6.11.0
  * @see https://developer.paypal.com/docs/multiparty/seller-onboarding/build-onboarding/
  */
 
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * PayPal platform: Partner Referrals signup links, merchant lookups, and
  * Payment Links & Buttons calls made on a referred seller's behalf.
  *
- * @since $$next-version$$
+ * @since 6.11.0
  */
 class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 
@@ -74,6 +74,29 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 	const PAYPAL_PAYMENT_RESOURCES_ENDPOINT = '/v1/checkout/payment-resources';
 
 	/**
+	 * The one path that takes files: product images, sent as multipart/form-data.
+	 *
+	 * @var string
+	 */
+	const PAYPAL_IMAGES_ENDPOINT = '/v1/checkout/payment-resources/images';
+
+	/**
+	 * Files PayPal takes in one image upload.
+	 *
+	 * @var int
+	 */
+	const MAX_FILES_PER_UPLOAD = 15;
+
+	/**
+	 * The partner attribution (BN) code the calling site resolved, sent on every PayPal call it caused.
+	 *
+	 * The site resolves it, since only it knows whether a sandbox override applies.
+	 *
+	 * @var string
+	 */
+	private $partner_attribution_id = '';
+
+	/**
 	 * Products to request during onboarding.
 	 *
 	 * @var array
@@ -112,6 +135,16 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 	 * @var int
 	 */
 	const TOKEN_EXPIRY_BUFFER = 300;
+
+	/**
+	 * Feature flag that opens the production environment; the sandbox is always open.
+	 *
+	 * Hard-coded: mu-wpcom cannot reach PayPal_Payment_Buttons::API_MANAGED_BUTTONS_FLAG.
+	 * Unregistered on WordPress.com, so only a `jetpack_feature_flag_enabled_*` filter flips it.
+	 *
+	 * @var string
+	 */
+	const PRODUCTION_FLAG = 'paypal-payments-api-managed-buttons';
 
 	/**
 	 * Names of the constants holding Automattic's PayPal platform credentials, by environment.
@@ -178,12 +211,6 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 	 * Register REST API routes.
 	 */
 	public function register_routes() {
-		// Hard-coded: mu-wpcom cannot reach PayPal_Payment_Buttons::API_MANAGED_BUTTONS_FLAG.
-		// Unregistered here, so only a `jetpack_feature_flag_enabled_*` filter flips it on wpcom.
-		if ( ! Feature_Flags::is_enabled( 'paypal-payments-api-managed-buttons' ) ) {
-			return;
-		}
-
 		$environment_arg = array(
 			'required'          => true,
 			'type'              => 'string',
@@ -196,6 +223,12 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 			'type'              => 'string',
 			'sanitize_callback' => 'sanitize_text_field',
 			'description'       => 'The seller\'s PayPal merchant ID.',
+		);
+
+		$partner_attribution_arg = array(
+			'type'              => 'string',
+			'sanitize_callback' => array( $this, 'sanitize_partner_attribution_id' ),
+			'description'       => 'The partner attribution (BN) code the site resolved for its environment.',
 		);
 
 		register_rest_route(
@@ -215,11 +248,7 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 							'sanitize_callback' => 'esc_url_raw',
 							'description'       => 'The site page PayPal sends the seller back to.',
 						),
-						'partner_attribution_id' => array(
-							'type'              => 'string',
-							'sanitize_callback' => array( $this, 'sanitize_partner_attribution_id' ),
-							'description'       => 'The partner attribution (BN) code the site resolved for its environment.',
-						),
+						'partner_attribution_id' => $partner_attribution_arg,
 					),
 				),
 			)
@@ -234,13 +263,14 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 					'callback'            => array( $this, 'get_merchant_integration_status' ),
 					'permission_callback' => array( $this, 'permission_check' ),
 					'args'                => array(
-						'environment' => $environment_arg,
-						'merchant_id' => $merchant_id_arg,
-						'tracking_id' => array(
+						'environment'            => $environment_arg,
+						'merchant_id'            => $merchant_id_arg,
+						'tracking_id'            => array(
 							'type'              => 'string',
 							'sanitize_callback' => 'sanitize_text_field',
-							'description'       => 'The tracking ID the referral was created with, to find a seller who just finished onboarding.',
+							'description'       => 'The tracking ID the referral was created with: to find a seller who just finished onboarding, or with a merchant ID, as proof the blog referred them.',
 						),
+						'partner_attribution_id' => $partner_attribution_arg,
 					),
 				),
 			)
@@ -255,31 +285,52 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 					'callback'            => array( $this, 'forward_request' ),
 					'permission_callback' => array( $this, 'permission_check' ),
 					'args'                => array(
-						'environment' => $environment_arg,
-						'merchant_id' => array_merge( $merchant_id_arg, array( 'required' => true ) ),
-						'method'      => array(
+						'environment'            => $environment_arg,
+						'merchant_id'            => array_merge( $merchant_id_arg, array( 'required' => true ) ),
+						'tracking_id'            => array(
+							'type'              => 'string',
+							'default'           => '',
+							'sanitize_callback' => 'sanitize_text_field',
+							'description'       => 'The tracking ID the blog onboarded the seller with, as proof it referred them.',
+						),
+						'method'                 => array(
 							'required'    => true,
 							'type'        => 'string',
 							'enum'        => array( 'GET', 'POST', 'PUT', 'DELETE' ),
 							'description' => 'HTTP method of the PayPal call.',
 						),
-						'path'        => array(
+						'path'                   => array(
 							'required'          => true,
 							'type'              => 'string',
 							'validate_callback' => array( $this, 'validate_path' ),
 							'description'       => 'PayPal API path, with any query string. Payment Links & Buttons only.',
 						),
-						'body'        => array(
+						'body'                   => array(
 							'type'        => array( 'object', 'null' ),
 							'default'     => null,
 							'description' => 'JSON body for POST and PUT.',
 						),
-						'request_id'  => array(
+						'files'                  => array(
+							'type'        => 'array',
+							'default'     => array(),
+							'maxItems'    => self::MAX_FILES_PER_UPLOAD,
+							'items'       => array(
+								'type'       => 'object',
+								'properties' => array(
+									'name'    => array( 'type' => 'string' ),
+									'type'    => array( 'type' => 'string' ),
+									'content' => array( 'type' => 'string' ),
+								),
+							),
+							'description' => 'Images for a POST to the images path, each with name, type and base64 content. Sent as multipart/form-data in place of the body.',
+						),
+						'request_id'             => array(
 							'type'              => 'string',
 							'default'           => '',
 							'sanitize_callback' => 'sanitize_text_field',
 							'description'       => 'PayPal-Request-Id idempotency key.',
 						),
+						'partner_attribution_id' => $partner_attribution_arg,
 					),
 				),
 			)
@@ -380,7 +431,7 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 	 */
 	public function validate_path( $value ) {
 		return is_string( $value )
-			&& 1 === preg_match( '#^' . preg_quote( self::PAYPAL_PAYMENT_RESOURCES_ENDPOINT, '#' ) . '(/[A-Za-z0-9-]+)?(\?[^\s]*)?\z#', $value );
+			&& 1 === preg_match( '#^' . preg_quote( self::PAYPAL_PAYMENT_RESOURCES_ENDPOINT, '#' ) . '(/[A-Za-z0-9-]+|/images/(?!\.{1,2}(\?|\z))[A-Za-z0-9%._~-]+)?(\?[^\s]*)?\z#', $value );
 	}
 
 	/**
@@ -404,20 +455,14 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 		// The tracking ID is what later ties the seller back to this blog.
 		$tracking_id = self::TRACKING_ID_PREFIX . $this->site_id() . '-' . time();
 
-		// The site resolves the BN code, since only it knows whether a sandbox override applies.
-		$headers                = array();
-		$partner_attribution_id = (string) $request->get_param( 'partner_attribution_id' );
-		if ( '' !== $partner_attribution_id ) {
-			$headers['PayPal-Partner-Attribution-Id'] = $partner_attribution_id;
-		}
+		$this->partner_attribution_id = (string) $request->get_param( 'partner_attribution_id' );
 
 		$response = $this->paypal_request(
 			$environment,
 			$credentials,
 			'POST',
 			self::PAYPAL_REFERRALS_ENDPOINT,
-			self::build_referral( $tracking_id, (string) $request->get_param( 'return_url' ) ),
-			$headers
+			self::build_referral( $tracking_id, (string) $request->get_param( 'return_url' ) )
 		);
 
 		if ( is_wp_error( $response ) ) {
@@ -533,6 +578,8 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 		$tracking_id = (string) $request->get_param( 'tracking_id' );
 		$site_id     = $this->site_id();
 
+		$this->partner_attribution_id = (string) $request->get_param( 'partner_attribution_id' );
+
 		$credentials = $this->get_platform_credentials( $environment );
 		if ( is_wp_error( $credentials ) ) {
 			return $credentials;
@@ -556,6 +603,11 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 			if ( is_wp_error( $merchant_id ) ) {
 				return $merchant_id;
 			}
+		} elseif ( '' !== $tracking_id ) {
+			$bound = $this->assert_merchant_belongs_to_site( $environment, $credentials, $merchant_id, $site_id, $tracking_id );
+			if ( is_wp_error( $bound ) ) {
+				return $bound;
+			}
 		}
 
 		$integration = $this->get_merchant_integration( $environment, $credentials, $merchant_id );
@@ -563,7 +615,8 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 			return $integration;
 		}
 
-		if ( ! $this->tracking_id_belongs_to_site( $integration['tracking_id'] ?? '', $site_id ) ) {
+		// With no tracking ID of its own, a blog proves itself by PayPal's latest record.
+		if ( '' === $tracking_id && ! $this->tracking_id_belongs_to_site( $integration['tracking_id'] ?? '', $site_id ) ) {
 			return $this->merchant_not_for_site_error();
 		}
 
@@ -587,12 +640,25 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 		$merchant_id = (string) $request->get_param( 'merchant_id' );
 		$site_id     = $this->site_id();
 
+		$this->partner_attribution_id = (string) $request->get_param( 'partner_attribution_id' );
+
+		$files = $this->decode_files( $request );
+		if ( is_wp_error( $files ) ) {
+			return $files;
+		}
+
 		$credentials = $this->get_platform_credentials( $environment );
 		if ( is_wp_error( $credentials ) ) {
 			return $credentials;
 		}
 
-		$bound = $this->assert_merchant_belongs_to_site( $environment, $credentials, $merchant_id, $site_id );
+		$bound = $this->assert_merchant_belongs_to_site(
+			$environment,
+			$credentials,
+			$merchant_id,
+			$site_id,
+			(string) $request->get_param( 'tracking_id' )
+		);
 		if ( is_wp_error( $bound ) ) {
 			return $bound;
 		}
@@ -612,7 +678,9 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 			$request->get_param( 'method' ),
 			$request->get_param( 'path' ),
 			$request->get_param( 'body' ),
-			$headers
+			$headers,
+			array(),
+			$files
 		);
 
 		if ( is_wp_error( $response ) ) {
@@ -625,6 +693,48 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 				'body'   => (string) wp_remote_retrieve_body( $response ),
 			)
 		);
+	}
+
+	/**
+	 * The files of an image upload, decoded from the base64 the site sent them as.
+	 *
+	 * @param WP_REST_Request $request The REST request.
+	 * @return array|WP_Error Files with name, type and content, or WP_Error (400) for ones that cannot be sent.
+	 */
+	private function decode_files( WP_REST_Request $request ) {
+		$raw = $request->get_param( 'files' );
+		if ( empty( $raw ) || ! is_array( $raw ) ) {
+			return array();
+		}
+
+		$invalid = new WP_Error(
+			'paypal_invalid_files',
+			'Files can only be images, base64-encoded, in a POST to the images path.',
+			array( 'status' => 400 )
+		);
+
+		if ( 'POST' !== $request->get_param( 'method' ) || self::PAYPAL_IMAGES_ENDPOINT !== $request->get_param( 'path' ) || count( $raw ) > self::MAX_FILES_PER_UPLOAD ) {
+			return $invalid;
+		}
+
+		$files = array();
+		foreach ( $raw as $file ) {
+			$type = is_array( $file ) ? (string) ( $file['type'] ?? '' ) : '';
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Binary file bytes from a JSON body.
+			$content = is_array( $file ) ? base64_decode( (string) ( $file['content'] ?? '' ), true ) : false;
+			if ( false === $content || '' === $content || 1 !== preg_match( '#^image/[a-z0-9.+-]+\z#', $type ) ) {
+				return $invalid;
+			}
+
+			$name    = str_replace( array( '"', "\r", "\n" ), '', (string) ( $file['name'] ?? '' ) );
+			$files[] = array(
+				'name'    => '' === $name ? 'image' : $name,
+				'type'    => $type,
+				'content' => $content,
+			);
+		}
+
+		return $files;
 	}
 
 	/**
@@ -682,17 +792,20 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 	 * Refuse to act for a seller this blog did not refer.
 	 *
 	 * The blog token proves which site is calling, not which seller it may act
-	 * for, so the seller's integration record is checked for this blog's tracking
-	 * ID. A verified pair is remembered so the check is not a PayPal call on every
-	 * button operation.
+	 * for. A blog that sends the tracking ID it onboarded the seller with is
+	 * checked by resolving that ID at PayPal; one that sends none is checked
+	 * against the seller's integration record, which names only the latest
+	 * referral. A verified pair is remembered so the check is not a PayPal call
+	 * on every button operation.
 	 *
 	 * @param string $environment 'sandbox' or 'production'.
 	 * @param array  $credentials Platform credentials.
 	 * @param string $merchant_id The seller's PayPal merchant ID.
 	 * @param int    $site_id     The calling blog's ID.
+	 * @param string $tracking_id The tracking ID the blog onboarded the seller with, when it has one.
 	 * @return true|WP_Error
 	 */
-	private function assert_merchant_belongs_to_site( $environment, $credentials, $merchant_id, $site_id ) {
+	private function assert_merchant_belongs_to_site( $environment, $credentials, $merchant_id, $site_id, $tracking_id = '' ) {
 		if ( '' === $merchant_id ) {
 			return $this->merchant_not_for_site_error();
 		}
@@ -701,16 +814,58 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 			return true;
 		}
 
-		$integration = $this->get_merchant_integration( $environment, $credentials, $merchant_id );
-		if ( is_wp_error( $integration ) ) {
-			return $integration;
-		}
+		if ( '' !== $tracking_id ) {
+			$named = $this->tracking_id_names_merchant( $environment, $credentials, $tracking_id, $merchant_id, $site_id );
+			if ( is_wp_error( $named ) ) {
+				return $named;
+			}
+		} else {
+			$integration = $this->get_merchant_integration( $environment, $credentials, $merchant_id );
+			if ( is_wp_error( $integration ) ) {
+				return $integration;
+			}
 
-		if ( ! $this->tracking_id_belongs_to_site( $integration['tracking_id'] ?? '', $site_id ) ) {
-			return $this->merchant_not_for_site_error();
+			if ( ! $this->tracking_id_belongs_to_site( $integration['tracking_id'] ?? '', $site_id ) ) {
+				return $this->merchant_not_for_site_error();
+			}
 		}
 
 		$this->remember_merchant_binding( $environment, $site_id, $merchant_id );
+
+		return true;
+	}
+
+	/**
+	 * Whether a blog's own tracking ID resolves to the seller at PayPal.
+	 *
+	 * PayPal keeps every tracking ID a seller ever onboarded with, so a blog's ID
+	 * stays valid after the seller connects another site, which only moves the
+	 * record's latest ID. Only WordPress.com mints these, for the blog named in
+	 * them, so one that resolves proves the referral.
+	 *
+	 * @param string $environment 'sandbox' or 'production'.
+	 * @param array  $credentials Platform credentials.
+	 * @param string $tracking_id The tracking ID the blog presents.
+	 * @param string $merchant_id The seller the blog wants to act for.
+	 * @param int    $site_id     The calling blog's ID.
+	 * @return true|WP_Error
+	 */
+	private function tracking_id_names_merchant( $environment, $credentials, $tracking_id, $merchant_id, $site_id ) {
+		if ( ! $this->tracking_id_belongs_to_site( $tracking_id, $site_id ) ) {
+			return $this->merchant_not_for_site_error();
+		}
+
+		$found = $this->find_merchant_id_by_tracking_id( $environment, $credentials, $tracking_id );
+		if ( is_wp_error( $found ) ) {
+			// No such referral at PayPal: the blog never onboarded a seller with it.
+			return 'paypal_merchant_not_found' === $found->get_error_code()
+				? $this->merchant_not_for_site_error()
+				: $found;
+		}
+
+		if ( $found !== $merchant_id ) {
+			return $this->merchant_not_for_site_error();
+		}
 
 		return true;
 	}
@@ -751,7 +906,11 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 			$environment,
 			$credentials,
 			'GET',
-			sprintf( self::PAYPAL_MERCHANT_INTEGRATIONS_ENDPOINT, $credentials['partner_merchant_id'] ) . '?tracking_id=' . rawurlencode( $tracking_id )
+			sprintf( self::PAYPAL_MERCHANT_INTEGRATIONS_ENDPOINT, $credentials['partner_merchant_id'] ) . '?tracking_id=' . rawurlencode( $tracking_id ),
+			null,
+			array(),
+			// Skip logging the 404 PayPal answers until the seller finishes onboarding.
+			array( 404 )
 		);
 
 		if ( is_wp_error( $response ) ) {
@@ -845,15 +1004,17 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 	/**
 	 * Make one authenticated call to PayPal with the platform token.
 	 *
-	 * @param string     $environment   'sandbox' or 'production'.
-	 * @param array      $credentials   Platform credentials.
-	 * @param string     $method        HTTP method.
-	 * @param string     $path          API path, with any query string.
-	 * @param array|null $body          JSON body for POST and PUT.
-	 * @param array      $extra_headers Headers added to the standard set.
+	 * @param string     $environment       'sandbox' or 'production'.
+	 * @param array      $credentials       Platform credentials.
+	 * @param string     $method            HTTP method.
+	 * @param string     $path              API path, with any query string.
+	 * @param array|null $body              JSON body for POST and PUT.
+	 * @param array      $extra_headers     Headers added to the standard set.
+	 * @param int[]      $unlogged_statuses Expected error statuses to skip logging.
+	 * @param array      $files             Decoded files, sent as multipart/form-data in place of the body.
 	 * @return array|WP_Error The wp_remote_request() response, or WP_Error (502) when PayPal was unreachable.
 	 */
-	private function paypal_request( $environment, $credentials, $method, $path, $body = null, $extra_headers = array() ) {
+	private function paypal_request( $environment, $credentials, $method, $path, $body = null, $extra_headers = array(), $unlogged_statuses = array(), $files = array() ) {
 		$base_url = $this->base_url( $environment );
 
 		$token = $this->get_paypal_access_token( $environment, $base_url, $credentials['client_id'], $credentials['client_secret'] );
@@ -861,20 +1022,34 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 			return $token;
 		}
 
+		$headers = array(
+			'Authorization' => 'Bearer ' . $token,
+			'Content-Type'  => 'application/json',
+			'Accept'        => 'application/json',
+		);
+		if ( '' !== $this->partner_attribution_id ) {
+			$headers['PayPal-Partner-Attribution-Id'] = $this->partner_attribution_id;
+		}
+
 		$args = array(
 			'method'  => $method,
 			'timeout' => 30,
-			'headers' => array_merge(
-				array(
-					'Authorization' => 'Bearer ' . $token,
-					'Content-Type'  => 'application/json',
-					'Accept'        => 'application/json',
-				),
-				$extra_headers
-			),
+			'headers' => array_merge( $headers, $extra_headers ),
 		);
 
-		if ( null !== $body && in_array( $method, array( 'POST', 'PUT' ), true ) ) {
+		if ( ! empty( $files ) ) {
+			// One part named `files` per image, as PayPal_API_Client::multipart_body() sends a direct upload.
+			$boundary     = wp_generate_password( 24, false );
+			$args['body'] = '';
+			foreach ( $files as $file ) {
+				$args['body'] .= '--' . $boundary . "\r\n";
+				$args['body'] .= 'Content-Disposition: form-data; name="files"; filename="' . $file['name'] . "\"\r\n";
+				$args['body'] .= 'Content-Type: ' . $file['type'] . "\r\n\r\n";
+				$args['body'] .= $file['content'] . "\r\n";
+			}
+			$args['body']                   .= '--' . $boundary . "--\r\n";
+			$args['headers']['Content-Type'] = 'multipart/form-data; boundary=' . $boundary;
+		} elseif ( null !== $body && in_array( $method, array( 'POST', 'PUT' ), true ) ) {
 			$args['body'] = wp_json_encode( $body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 		}
 
@@ -888,7 +1063,54 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 			);
 		}
 
+		$status_code = (int) wp_remote_retrieve_response_code( $response );
+		if ( ( $status_code < 200 || $status_code >= 300 ) && ! in_array( $status_code, $unlogged_statuses, true ) ) {
+			$this->log_paypal_error( $response, $status_code, $method, $path );
+		}
+
 		return $response;
+	}
+
+	/**
+	 * Log a PayPal error with its debug ID, which PayPal support uses to trace the call.
+	 * Logging errors are caught so the PayPal call still returns.
+	 *
+	 * @param array  $response    The wp_remote_request() response.
+	 * @param int    $status_code PayPal's HTTP status.
+	 * @param string $method      HTTP method.
+	 * @param string $path        API path, with any query string.
+	 */
+	private function log_paypal_error( $response, $status_code, $method, $path ) {
+		try {
+			// A 401 has the debug ID only in the header. Fall back to the body.
+			$debug_id = wp_remote_retrieve_header( $response, 'paypal-debug-id' );
+			if ( ! is_string( $debug_id ) || '' === $debug_id ) {
+				$debug_id = self::decode_body( $response )['debug_id'] ?? '';
+			}
+
+			// Use site_id(). For a self-hosted caller the current blog is public-api's.
+			$extra = array(
+				'debug_id' => $debug_id,
+				'status'   => $status_code,
+				'method'   => $method,
+				'path'     => $path,
+				'site_id'  => $this->site_id(),
+			);
+
+			/**
+			 * Filters whether to send PayPal API errors to logstash.
+			 *
+			 * @param bool  $enabled Whether to send the entry. Default true.
+			 * @param array $extra   The entry's data.
+			 */
+			if ( ! (bool) apply_filters( 'wpcom_paypal_payment_buttons_log_enabled', true, $extra ) ) {
+				return;
+			}
+
+			\Automattic\Jetpack\Jetpack_Mu_Wpcom::log2logstash( 'paypal_payment_buttons', 'api_error', $extra );
+		} catch ( \Throwable $e ) {
+			unset( $e );
+		}
 	}
 
 	/**
@@ -910,6 +1132,14 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 	 * @return array|WP_Error Array with 'client_id', 'client_secret' and 'partner_merchant_id', or WP_Error.
 	 */
 	private function get_platform_credentials( $environment ) {
+		if ( 'production' === $environment && ! Feature_Flags::is_enabled( self::PRODUCTION_FLAG ) ) {
+			return new WP_Error(
+				'platform_production_not_enabled',
+				'PayPal production is not enabled on WordPress.com yet. Connect to the sandbox instead.',
+				array( 'status' => 403 )
+			);
+		}
+
 		$constants = self::PLATFORM_CREDENTIAL_CONSTANTS[ $environment ] ?? array();
 
 		$credentials = array();
@@ -1034,8 +1264,12 @@ class WPCOM_REST_API_V2_Endpoint_PayPal_Onboarding extends WP_REST_Controller {
 			);
 		}
 
-		$status_code = wp_remote_retrieve_response_code( $response );
+		$status_code = (int) wp_remote_retrieve_response_code( $response );
 		$data        = self::decode_body( $response );
+
+		if ( 200 !== $status_code ) {
+			$this->log_paypal_error( $response, $status_code, 'POST', self::PAYPAL_TOKEN_ENDPOINT );
+		}
 
 		if ( 200 !== $status_code || empty( $data['access_token'] ) ) {
 			return new WP_Error(

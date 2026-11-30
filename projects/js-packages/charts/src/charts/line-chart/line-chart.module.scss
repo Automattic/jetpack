@@ -17,7 +17,6 @@
 		overflow: visible;
 	}
 
-	&__tooltip,
 	&__annotation-label-popover {
 		background: var(--a8c-charts-color-surface);
 		color: var(--a8c-charts-color-label);
@@ -29,10 +28,6 @@
 		padding-bottom: var(--wpds-dimension-padding-md);
 	}
 
-	&__tooltip-row {
-		padding: var(--wpds-dimension-padding-xs) 0;
-	}
-
 	&__tooltip-label {
 		font-weight: var(--wpds-typography-font-weight-emphasis);
 		padding-right: var(--wpds-dimension-padding-lg);
@@ -40,6 +35,8 @@
 
 	&__annotations-overlay {
 		position: absolute;
+		// Ties with `.xy-plot`; coming after it in the DOM keeps it on top.
+		z-index: 1;
 		left: 0;
 		top: 0;
 		overflow: visible;

@@ -10,7 +10,7 @@
  * 1. Add an entry to the SCENARIOS array below.
  * 2. To measure another PAGE on an existing WordPress instance, reuse that instance's
  * dockerService/wpPath/envVar/defaultUrl and set `path` + `waitForSelector` (see formsResponses),
- * plus the optional `expectUrlIncludes`, `minResourceCount` and `loadState` guards;
+ * plus the optional `expectUrlIncludes`, `expectUrlHash`, `minResourceCount` and `loadState` guards;
  * no new Docker service or setup is needed.
  * 3. Only when introducing a NEW WordPress instance, add the Docker service in
  * docker/docker-compose.yml and its setup in docker/setup-wordpress.sh.
@@ -71,8 +71,9 @@ export const SCENARIOS = [
 		postToCodeVitals: true,
 		// Scenario failure policy, read by measure-lcp.js (computeRunOutcome):
 		//   optional: false — a failure here fails the build (exit 1) and suppresses ALL
-		//     posting. Retry-safety: a red build has posted nothing, so re-running it cannot
+		//     posting. Retry-safety: a required failure posts nothing, so re-running it cannot
 		//     append duplicate points to the append-only, dedup-off CodeVitals store.
+		//     After the POST, invalid counts and counts below the expected count fail. Higher counts warn.
 		//   optional: true — a failure here must neither fail the build nor block the other
 		//     scenarios from posting; this scenario's own keys simply skip that build.
 		// Default NEW scenarios to optional: true; promoting one to required is a deliberate
@@ -116,7 +117,7 @@ export const SCENARIOS = [
 		// even though the dashboard rendered fine ("locator resolved to hidden"). `.boot-layout` is
 		// the positioned surface that actually fills the viewport (a stable, non-hashed BEM class
 		// from the wp-build boot framework), so it reflects the rendered page. Scoped by the app id
-		// so it can only match this dashboard's layout. See FORMS-729.
+		// so it can only match this dashboard's layout.
 		waitForSelector: '#jetpack-forms-responses-wp-admin-app .boot-layout',
 		expectUrlIncludes: '/responses/inbox',
 		// Don't gate the measurement on `networkidle`. The wp-build dashboard framework fires a
@@ -129,7 +130,7 @@ export const SCENARIOS = [
 		// completeness for decodedBytesKB is then guarded by an in-flight-aware resource settle in
 		// measure-lcp.js (networkidle's quiet + nothing-in-flight guarantee minus only that one
 		// stuck probe, failing the iteration at its deadline) plus the `minResourceCount` floor
-		// below. Other scenarios keep the default 'networkidle'. See FORMS-729.
+		// below. Other scenarios keep the default 'networkidle'.
 		loadState: 'load',
 		// A healthy load of this page fetches ~91 resources (stable across iterations locally);
 		// measure-lcp.js fails the run if it captures fewer than this floor, so a truncated/partial
@@ -144,8 +145,8 @@ export const SCENARIOS = [
 		// lazy-loading the editor removes a few large files, not the bulk of the count (see the
 		// assertCaptureComplete docblock), so this does not clip that legitimate drop.
 		minResourceCount: 64,
-		// The four browser metrics use production keys under the existing staging waiver.
-		// The three backend metrics remain staging candidates.
+		// The first four metrics retain their waiver of the staging window (owner decision).
+		// TBT and backend metrics keep the staging window; see README Safeguards for the waiver's substitute guards.
 		metrics: [
 			{
 				field: 'lcp',
@@ -190,6 +191,12 @@ export const SCENARIOS = [
 				type: 'wpDbQueries',
 				unit: 'count',
 			},
+			{
+				field: 'tbt',
+				codevitalsKey: 'forms-responses-connection-sim-loadBlockingTime-staging',
+				type: 'tbt',
+				unit: 'ms',
+			},
 		],
 		postToCodeVitals: true,
 		// A failure here logs loudly and skips this scenario's keys for the build, but never
@@ -217,10 +224,9 @@ export const SCENARIOS = [
 		// (the async product cards can settle after a quiet gap). The minResourceCount floor below
 		// is the backstop against gross truncation.
 		//
-		// Requires offline mode OFF (Status::is_offline_mode() gates
-		// Initializer::should_initialize(); localhost has no dot so the fixture is "local" =
-		// offline by default): the simulate-wpcom-connection mu-plugin flips it. See the README
-		// offline-mode attribution note.
+		// Localhost defaults to offline mode, which blocks My Jetpack initialization.
+		// connection-simulation/class-jetpack-wpcom-connection-simulator.php disables it;
+		// see the README offline-mode attribution note.
 		path: '/wp-admin/admin.php?page=my-jetpack',
 		waitForSelector:
 			'#my-jetpack-container .jp-admin-page, #my-jetpack-dashboard-wp-admin-app .jp-admin-page',
@@ -230,8 +236,8 @@ export const SCENARIOS = [
 		// capture can't post an in-range but undercounted decodedBytesKB. Set to ~70% of the observed
 		// count (count-based, not asset-based) so it only catches gross capture truncation.
 		minResourceCount: 64,
-		// The four browser metrics use production keys under the existing staging waiver.
-		// The three backend metrics remain staging candidates.
+		// The first four metrics retain their waiver of the staging window (owner decision).
+		// TBT and backend metrics keep the staging window; see README Safeguards for the waiver's substitute guards.
 		metrics: [
 			{
 				field: 'lcp',
@@ -274,10 +280,103 @@ export const SCENARIOS = [
 				type: 'wpDbQueries',
 				unit: 'count',
 			},
+			{
+				field: 'tbt',
+				codevitalsKey: 'my-jetpack-connection-sim-loadBlockingTime-staging',
+				type: 'tbt',
+				unit: 'ms',
+			},
 		],
 		postToCodeVitals: true,
 		// A failure here logs loudly and skips this scenario's keys for the build, but never
 		// blocks the required Dashboard scenario from posting (see the flag's docs above).
+		optional: true,
+	},
+	{
+		key: 'jetpackConnected-noJetpack',
+		name: 'Dashboard (Jetpack deactivated)',
+		cliName: 'no-jetpack',
+		dockerService: 'wordpress-no-jetpack',
+		wpPath: '/var/www/html/no-jetpack',
+		envVar: 'WP_NO_JETPACK_URL',
+		defaultUrl: 'http://localhost:8084',
+		header: 'Dashboard Control (Jetpack Present but Deactivated)',
+		metrics: [
+			{
+				field: 'lcp',
+				codevitalsKey: 'wp-admin-dashboard-noJetpack-largestContentfulPaint-staging',
+				type: 'lcp',
+			},
+			{
+				field: 'ttfb',
+				codevitalsKey: 'wp-admin-dashboard-noJetpack-timeToFirstByte-staging',
+				type: 'ttfb',
+			},
+			{
+				field: 'fcp',
+				codevitalsKey: 'wp-admin-dashboard-noJetpack-firstContentfulPaint-staging',
+				type: 'fcp',
+			},
+			{
+				field: 'wpTotal',
+				codevitalsKey: 'wp-admin-dashboard-noJetpack-wp-total-staging',
+				type: 'wpTotal',
+				unit: 'ms',
+			},
+			{
+				field: 'wpMemoryUsage',
+				codevitalsKey: 'wp-admin-dashboard-noJetpack-wp-memory-usage-staging',
+				type: 'wpMemoryUsage',
+				unit: 'bytes',
+			},
+			{
+				field: 'wpDbQueries',
+				codevitalsKey: 'wp-admin-dashboard-noJetpack-wp-db-queries-staging',
+				type: 'wpDbQueries',
+				unit: 'count',
+			},
+		],
+		postToCodeVitals: true,
+		optional: true,
+	},
+	{
+		key: 'jetpackSettings',
+		name: 'Jetpack Settings (connection sim)',
+		cliName: 'jetpack-settings',
+		dockerService: 'wordpress-jetpack-connected',
+		wpPath: '/var/www/html/jetpack-connected',
+		envVar: 'WP_JETPACK_CONNECTED_URL',
+		defaultUrl: 'http://localhost:8083',
+		header: 'Jetpack Settings (simulated WP.com connection)',
+		path: '/wp-admin/admin.php?page=jetpack-settings#/settings',
+		waitForSelector: '.jp-settings-container .jp-form-settings-card:has(input[type="checkbox"])',
+		expectUrlIncludes: 'page=jetpack-settings',
+		expectUrlHash: '#/settings',
+		// Observed 105–106 resources; 74 retains about 70% of the minimum rendered load.
+		minResourceCount: 74,
+		metrics: [
+			{
+				field: 'lcp',
+				codevitalsKey: 'jetpack-settings-connection-sim-largestContentfulPaint-staging',
+				type: 'lcp',
+			},
+			{
+				field: 'ttfb',
+				codevitalsKey: 'jetpack-settings-connection-sim-timeToFirstByte-staging',
+				type: 'ttfb',
+			},
+			{
+				field: 'fcp',
+				codevitalsKey: 'jetpack-settings-connection-sim-firstContentfulPaint-staging',
+				type: 'fcp',
+			},
+			{
+				field: 'decodedBytesKB',
+				codevitalsKey: 'jetpack-settings-connection-sim-decodedBytesKB-staging',
+				type: 'decodedBytesKB',
+			},
+		],
+		postToCodeVitals: true,
 		optional: true,
 	},
 ];
@@ -301,14 +400,28 @@ export const SANITY_RANGES = {
 	wpDbQueries: { min: 1, max: 10000 },
 	tbt: { min: 0, max: 10000 }, // Can legitimately be 0; >10s is catastrophic.
 	cls: { min: 0, max: 5 }, // >5 would mean the page is unusable.
-	// Summed per-resource decodedBodySize, in KB. This row now guards two scenarios: the Forms
-	// responses wp-build dashboard (~8200 KB) and My Jetpack (~5860 KB), so do not tighten it to
-	// either page's profile. These are guardrails against a broken measurement, NOT a trend clip:
-	// min 1000 catches a page that failed to load its wp-build shell (a real dashboard is always
-	// well over 1MB decoded); max 51200 (50MB) catches a bytes-vs-KB scale error while staying
-	// clear of any legitimate regression, which the trend should record rather than reject.
+	// Summed per-resource decodedBodySize, in KB, shared across rendered admin pages.
+	// Keep broad bounds: 1MB catches an unloaded app; 50MB catches a bytes-vs-KB scale error
+	// without clipping legitimate changes in any one page's bundle size.
 	decodedBytesKB: { min: 1000, max: 51200 },
+	// The core-only Dashboard control can be smaller than the rendered apps above.
+	dashboardDecodedBytesKB: { min: 1, max: 51200 },
 };
+
+export const DASHBOARD_DELTA_METRICS = [
+	[ 'lcp', 'largestContentfulPaint' ],
+	[ 'ttfb', 'timeToFirstByte' ],
+	[ 'fcp', 'firstContentfulPaint' ],
+	[ 'decodedBytesKB', 'decodedBytesKB' ],
+	[ 'tbt', 'loadBlockingTime' ],
+	[ 'wpTotal', 'wp-total' ],
+	[ 'wpMemoryUsage', 'wp-memory-usage' ],
+	[ 'wpDbQueries', 'wp-db-queries' ],
+].map( ( [ field, suffix ] ) => ( {
+	field,
+	codevitalsKey: `wp-admin-dashboard-jetpackOverhead-${ suffix }-staging`,
+	type: field,
+} ) );
 
 /**
  * Get the URL for a scenario from environment or default

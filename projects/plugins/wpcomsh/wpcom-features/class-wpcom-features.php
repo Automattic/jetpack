@@ -37,6 +37,12 @@ class WPCOM_Features {
 	public const STICKER_GATING_BUSINESS_Q1 = 'gating-business-q1';
 
 	/**
+	 * Sticker marking a site in the Woo bundle pricing experiment. Its paid Business or Commerce
+	 * plan then includes the bundled Woo extensions.
+	 */
+	public const STICKER_WOO_BUNDLE_EXPERIMENT = 'woo-bundle-experiment';
+
+	/**
 	 * First blog ID guaranteed to carry `gating-business-q1` from creation, after the universal
 	 * creation hook was deployed. Using blog ID since we can't get
 	 * the blog creation date on WPCloud sites.
@@ -123,6 +129,9 @@ class WPCOM_Features {
 	private const JETPACK_COMPLETE_BI_YEARLY                  = 'jetpack_complete_bi_yearly'; // 2035
 	private const JETPACK_COMPLETE                            = 'jetpack_complete'; // 2014
 	private const JETPACK_COMPLETE_MONTHLY                    = 'jetpack_complete_monthly'; // 2015
+	private const JETPACK_PRO_BI_YEARLY                       = 'jetpack_pro_bi_yearly'; // 2026
+	private const JETPACK_PRO_YEARLY                          = 'jetpack_pro_yearly'; // 2025
+	private const JETPACK_PRO_MONTHLY                         = 'jetpack_pro_monthly'; // 2024
 	private const JETPACK_SECURITY_T0_YEARLY                  = 'jetpack_security_t0_yearly'; // 10237
 	private const JETPACK_SECURITY_T0_MONTHLY                 = 'jetpack_security_t0_monthly'; // 10238
 	private const JETPACK_SECURITY_T1_BI_YEARLY               = 'jetpack_security_t1_bi_yearly'; // 2034
@@ -297,6 +306,8 @@ class WPCOM_Features {
 	private const WPCOM_PREMIUM_AND_HIGHER_PLANS  = array( self::WPCOM_PREMIUM_PLANS, self::WPCOM_PRO_PLANS, self::WPCOM_BUSINESS_PLANS, self::WPCOM_ECOMMERCE_PLANS, self::WPCOM_ECOMMERCE_TRIAL_PLANS, self::WPCOM_WOOEXPRESS_PLANS );
 	private const WPCOM_BUSINESS_AND_HIGHER_PLANS = array( self::WPCOM_BUSINESS_PLANS, self::WPCOM_ECOMMERCE_PLANS, self::WPCOM_ECOMMERCE_TRIAL_PLANS, self::WPCOM_WOOEXPRESS_PLANS );
 	private const WPCOM_WOOEXPRESS_PLANS          = array( self::WPCOM_WOOEXPRESS_MEDIUM_PLANS, self::WPCOM_WOOEXPRESS_SMALL_PLANS );
+	// Business terms are listed one by one because WPCOM_BUSINESS_PLANS also nests the trial, Student, A4A and hundred-year plans.
+	private const WPCOM_PAID_BUSINESS_AND_COMMERCE_PLANS = array( self::BUSINESS_BUNDLE, self::BUSINESS_BUNDLE_MONTHLY, self::BUSINESS_BUNDLE_2Y, self::BUSINESS_BUNDLE_3Y, self::WPCOM_ECOMMERCE_PLANS );
 
 	// WPCOM "Level 3" C: Misc product groupings unrelated to free plan trials.
 	private const WPCOM_EMAIL_PRODUCTS = array( self::GOOGLE_WORKSPACE_PRODUCTS, self::GSUITE_PRODUCTS, self::WPCOM_TITAN_MAIL_PRODUCTS );
@@ -308,6 +319,7 @@ class WPCOM_Features {
 	private const JETPACK_GROWTH_PLANS   = array( self::JETPACK_GROWTH_BI_YEARLY, self::JETPACK_GROWTH_YEARLY, self::JETPACK_GROWTH_MONTHLY );
 	private const JETPACK_COMPLETE_PLANS = array( self::JETPACK_COMPLETE_BI_YEARLY, self::JETPACK_COMPLETE, self::JETPACK_COMPLETE_MONTHLY, self::A4A_JETPACK_COMPLETE_YEARLY, self::A4A_JETPACK_COMPLETE_MONTHLY );
 	private const JETPACK_STARTER_PLANS  = array( self::JETPACK_STARTER_YEARLY, self::JETPACK_STARTER_MONTHLY );
+	private const JETPACK_PRO_PLANS      = array( self::JETPACK_PRO_BI_YEARLY, self::JETPACK_PRO_YEARLY, self::JETPACK_PRO_MONTHLY );
 
 	private const JETPACK_SECURITY_DAILY_PLANS    = array( self::JETPACK_SECURITY_DAILY, self::JETPACK_SECURITY_DAILY_MONTHLY );
 	private const JETPACK_SECURITY_REALTIME_PLANS = array( self::JETPACK_SECURITY_REALTIME, self::JETPACK_SECURITY_REALTIME_MONTHLY );
@@ -345,6 +357,7 @@ class WPCOM_Features {
 		self::JETPACK_PREMIUM_PLANS,
 		self::JETPACK_BUSINESS_PLANS,
 		self::JETPACK_COMPLETE_PLANS,
+		self::JETPACK_PRO_PLANS,
 		self::JETPACK_SECURITY_DAILY_PLANS,
 		self::JETPACK_SECURITY_REALTIME_PLANS,
 		self::JETPACK_SECURITY_T0_PLANS,
@@ -356,6 +369,7 @@ class WPCOM_Features {
 		self::JETPACK_PREMIUM_PLANS,
 		self::JETPACK_BUSINESS_PLANS,
 		self::JETPACK_COMPLETE_PLANS,
+		self::JETPACK_PRO_PLANS,
 		self::JETPACK_SECURITY_DAILY_PLANS,
 		self::JETPACK_SECURITY_REALTIME_PLANS,
 		self::JETPACK_SECURITY_T0_PLANS,
@@ -408,6 +422,10 @@ class WPCOM_Features {
 	 * Public const for every mapped feature, sorted alphabetically.
 	 */
 	public const AI_ASSISTANT                      = 'ai-assistant';
+	public const AI_CREDITS_WPCOM_BUSINESS         = 'ai-credits-wpcom-business';
+	public const AI_CREDITS_WPCOM_COMMERCE         = 'ai-credits-wpcom-commerce';
+	public const AI_CREDITS_WPCOM_PERSONAL         = 'ai-credits-wpcom-personal';
+	public const AI_CREDITS_WPCOM_PREMIUM          = 'ai-credits-wpcom-premium';
 	public const AI_SEO_ENHANCER                   = 'ai-seo-enhancer';
 	public const AD_CREDIT_VOUCHERS                = 'ad-credit';
 	public const ADVANCED_SEO                      = 'advanced-seo';
@@ -445,6 +463,7 @@ class WPCOM_Features {
 	public const ECOMMERCE_MANAGED_PLUGINS_SMALL   = 'ecommerce-managed-plugins-small';
 	public const ECOMMERCE_MANAGED_PLUGINS_MEDIUM  = 'ecommerce-managed-plugins-medium';
 	public const ECOMMERCE_MANAGED_PLUGINS_TRIAL   = 'ecommerce-managed-plugins-trial';
+	public const EDGE_RULES                        = 'edge-rules';
 	public const EDIT_PLUGINS                      = 'edit-plugins';
 	public const EDIT_THEMES                       = 'edit-themes';
 	public const EMAIL_PROFESSIONAL                = 'email-professional';
@@ -564,6 +583,7 @@ class WPCOM_Features {
 	public const VIDEOPRESS_VIDEO                  = 'videopress/video';
 	public const VIDEOPRESS_UNLIMITED_STORAGE      = 'videopress-unlimited-storage';
 	public const WHATSAPP_BUTTON                   = 'whatsapp-button';
+	public const WOO_BUNDLE_EXTENSIONS             = 'woo-bundle-extensions';
 	public const WOOP                              = 'woop';
 	public const WORDADS                           = 'wordads';
 	public const WORDADS_JETPACK                   = 'wordads-jetpack';
@@ -576,11 +596,33 @@ class WPCOM_Features {
 			self::JETPACK_AI_PLANS,
 			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
+		),
+		// AI_CREDITS_WPCOM_* - the WordPress Agent's monthly AI credit allowance tier. Trials get no credits.
+		self::AI_CREDITS_WPCOM_BUSINESS         => array(
+			self::WPCOM_BUSINESS_PLANS,
+			self::EXCLUDE_PLANS => array(
+				self::WPCOM_MIGRATION_TRIAL_PLANS,
+				self::WPCOM_HOSTING_TRIAL_PLANS,
+			),
+		),
+		self::AI_CREDITS_WPCOM_COMMERCE         => array(
+			self::WPCOM_ECOMMERCE_PLANS,
+		),
+		self::AI_CREDITS_WPCOM_PERSONAL         => array(
+			self::WPCOM_BLOGGER_PLANS,
+			self::WPCOM_PERSONAL_PLANS,
+			self::WPCOM_STARTER_PLANS,
+		),
+		self::AI_CREDITS_WPCOM_PREMIUM          => array(
+			self::WPCOM_PREMIUM_PLANS,
+			self::WPCOM_PRO_PLANS,
 		),
 		self::AI_SEO_ENHANCER                   => array(
 			self::WPCOM_PREMIUM_PLANS,
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::AD_CREDIT_VOUCHERS                => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
@@ -636,6 +678,7 @@ class WPCOM_Features {
 			self::JETPACK_BACKUP_T1_PLANS,
 			self::JETPACK_BACKUP_T2_PLANS,
 			self::JETPACK_PERSONAL_AND_HIGHER,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_GOLDEN_TOKEN,
 			self::WPCOM_PRO_PLANS,
 			self::WPCOM_STAGING_PRODUCT,
@@ -661,6 +704,7 @@ class WPCOM_Features {
 			self::JETPACK_BACKUP_T1_PLANS,
 			self::JETPACK_BACKUP_T2_PLANS,
 			self::JETPACK_PERSONAL_AND_HIGHER,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_GOLDEN_TOKEN,
 			self::WPCOM_PRO_PLANS,
 			self::WPCOM_STAGING_PRODUCT,
@@ -715,6 +759,7 @@ class WPCOM_Features {
 			self::WPCOM_PRO_PLANS,
 			self::JETPACK_SEARCH_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_BUSINESS_PLANS,
 			self::WPCOM_SEARCH,
 			self::WPCOM_SEARCH_MONTHLY,
@@ -723,10 +768,12 @@ class WPCOM_Features {
 		self::CLOUD_CRITICAL_CSS                => array(
 			self::JETPACK_BOOST_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::CORNERSTONE_TEN_PAGES             => array(
 			self::JETPACK_BOOST_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::CLOUDFLARE_ANALYTICS              => array(
 			self::JETPACK_PREMIUM_AND_HIGHER,
@@ -826,6 +873,9 @@ class WPCOM_Features {
 		self::ECOMMERCE_MANAGED_PLUGINS_TRIAL   => array(
 			self::WPCOM_ECOMMERCE_TRIAL_PLANS,
 		),
+		self::EDGE_RULES                        => array(
+			self::WPCOM_PAID_BUSINESS_AND_COMMERCE_PLANS,
+		),
 		// EDIT_PLUGINS - Provides the edit_plugins capability on atomic sites, does nothing on simple sites.
 		self::EDIT_PLUGINS                      => array(
 			self::WPCOM_PRO_PLANS,
@@ -868,6 +918,7 @@ class WPCOM_Features {
 			self::WPCOM_PRO_PLANS,
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::FORM_CONDITIONAL_LOGIC            => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
@@ -902,6 +953,8 @@ class WPCOM_Features {
 		),
 		self::GITHUB_DEPLOYMENTS                => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::WPCOM_PERSONAL_AND_PREMIUM_PLANS,
+			self::WPCOM_PRO_PLANS,
 			self::EXCLUDE_PLANS => array(
 				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
 			),
@@ -919,20 +972,24 @@ class WPCOM_Features {
 			self::JETPACK_BUSINESS_PLANS,
 			self::JETPACK_SECURITY_REALTIME_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_SECURITY_T1_PLANS,
 			self::JETPACK_SECURITY_T2_PLANS,
 		),
 		self::IMAGE_CDN_LIAR                    => array(
 			self::JETPACK_BOOST_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::IMAGE_CDN_QUALITY                 => array(
 			self::JETPACK_BOOST_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::IMAGE_SIZE_ANALYSIS               => array(
 			self::JETPACK_BOOST_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::INSTALL_PLUGINS                   => array(
 			self::WPCOM_PRO_PLANS,
@@ -969,6 +1026,7 @@ class WPCOM_Features {
 			self::WP_P2_PLUS_MONTHLY,
 			self::JETPACK_SEARCH_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::JETPACK_DASHBOARD                 => array(
 			self::WPCOM_PRO_PLANS,
@@ -1129,6 +1187,7 @@ class WPCOM_Features {
 		self::PERFORMANCE_HISTORY               => array(
 			self::JETPACK_BOOST_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 		),
 		self::PODCASTING                        => array(
 			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
@@ -1166,7 +1225,7 @@ class WPCOM_Features {
 			self::WPCOM_UNLIMITED_THEMES,
 			self::BUNDLE_ENTERPRISE,
 			self::WPCOM_PRO_PLANS,
-			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
+			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
 			self::JETPACK_BUSINESS_PLANS,
 		),
 		self::PARTNER_THEMES                    => array(
@@ -1219,6 +1278,7 @@ class WPCOM_Features {
 			self::JETPACK_BACKUP_T2_PLANS,
 			self::JETPACK_BUSINESS_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_SECURITY_REALTIME_PLANS,
 			self::JETPACK_SECURITY_T0_PLANS,
 			self::JETPACK_SECURITY_T1_PLANS,
@@ -1352,6 +1412,7 @@ class WPCOM_Features {
 		// Hosting Configuration.
 		self::SFTP                              => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::WPCOM_PERSONAL_AND_PREMIUM_PLANS,
 			self::WPCOM_PRO_PLANS,
 			self::EXCLUDE_PLANS => array(
 				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
@@ -1361,6 +1422,8 @@ class WPCOM_Features {
 
 		self::SSH                               => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
+			self::WPCOM_PERSONAL_AND_PREMIUM_PLANS,
+			self::WPCOM_PRO_PLANS,
 			self::EXCLUDE_PLANS => array(
 				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
 			),
@@ -1388,6 +1451,7 @@ class WPCOM_Features {
 		self::SOCIAL_ENHANCED_PUBLISHING        => array(
 			self::JETPACK_SOCIAL_ADVANCED_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::BUNDLE_ENTERPRISE,
 			self::JETPACK_SOCIAL_V1_PLANS,
 			self::JETPACK_SOCIAL_PLANS,
@@ -1411,6 +1475,7 @@ class WPCOM_Features {
 		self::SOCIAL_IMAGE_GENERATOR            => array(
 			self::JETPACK_SOCIAL_ADVANCED_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::BUNDLE_ENTERPRISE,
 			self::JETPACK_SOCIAL_V1_PLANS,
 			self::JETPACK_SOCIAL_PLANS,
@@ -1421,6 +1486,7 @@ class WPCOM_Features {
 			// Gated on the paid social plans, matching SOCIAL_ENHANCED_PUBLISHING.
 			self::JETPACK_SOCIAL_ADVANCED_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::BUNDLE_ENTERPRISE,
 			self::JETPACK_SOCIAL_V1_PLANS,
 			self::JETPACK_SOCIAL_PLANS,
@@ -1493,6 +1559,7 @@ class WPCOM_Features {
 			self::JETPACK_STATS_BI_YEARLY,
 			self::JETPACK_STATS_YEARLY,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_BUSINESS_PLANS,
 			self::JETPACK_GROWTH_PLANS,
 		),
@@ -1504,6 +1571,7 @@ class WPCOM_Features {
 			self::JETPACK_STATS_BI_YEARLY,
 			self::JETPACK_STATS_YEARLY,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_BUSINESS_PLANS,
 			self::JETPACK_GROWTH_PLANS,
 			// A4A Jetpack Stats plans
@@ -1555,6 +1623,13 @@ class WPCOM_Features {
 			array(
 				self::WPCOM_BUSINESS_PLANS,
 				self::WPCOM_ECOMMERCE_PLANS,
+			),
+			self::EXCLUDE_PLANS => array(
+				self::BUSINESS_BUNDLE_MONTHLY,
+				self::ECOMMERCE_BUNDLE_MONTHLY,
+				self::A4A_WPCOM_BUSINESS_BUNDLE_MONTHLY,
+				self::WPCOM_MIGRATION_TRIAL_PLANS,
+				self::WPCOM_HOSTING_TRIAL_PLANS,
 			),
 		),
 		self::UPGRADED_UPLOAD_FILETYPES         => array(
@@ -1682,11 +1757,17 @@ class WPCOM_Features {
 		self::VIDEOPRESS                        => array(
 			self::JETPACK_BUSINESS_PLANS,
 			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
 			self::JETPACK_PERSONAL_PLANS,
 			self::JETPACK_PREMIUM_PLANS,
 			self::JETPACK_VIDEOPRESS_PLANS,
 			array(
 				'before_feature_gating_2026' => true,
+				self::WPCOM_PREMIUM_PLANS,
+			),
+			// Provisioned VideoPress channels keep VideoPress on current Premium plans.
+			array(
+				'required_sticker' => 'videopress-channel',
 				self::WPCOM_PREMIUM_PLANS,
 			),
 			self::WPCOM_PRO_PLANS,
@@ -1716,6 +1797,7 @@ class WPCOM_Features {
 		self::VIDEOPRESS_1TB_STORAGE            => array(
 			array(
 				self::JETPACK_COMPLETE_PLANS,
+				self::JETPACK_PRO_PLANS,
 				self::JETPACK_VIDEOPRESS_PLANS,
 				self::JETPACK_PREMIUM_PLANS,
 				self::JETPACK_BUSINESS_PLANS,
@@ -1752,6 +1834,13 @@ class WPCOM_Features {
 		self::WHATSAPP_BUTTON                   => array(
 			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
 			self::JETPACK_ALL_SITES,
+		),
+		// Woo bundle pricing experiment: the sticker is required on every plan, Commerce included.
+		self::WOO_BUNDLE_EXTENSIONS             => array(
+			array(
+				'required_sticker' => self::STICKER_WOO_BUNDLE_EXPERIMENT,
+				self::WPCOM_PAID_BUSINESS_AND_COMMERCE_PLANS,
+			),
 		),
 
 		/*

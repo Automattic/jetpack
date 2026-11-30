@@ -1,5 +1,4 @@
 export {
-	combineStatsNormalizedReports,
 	flattenStatsLeaves,
 	getStatsReportItems,
 	mergeStatsComparisonRows,
@@ -44,13 +43,11 @@ export { sanitizeStatsHighlightsResponse } from './highlights';
 export { mergeStatsLocationsComparisonRows, sanitizeStatsLocationsResponse } from './locations';
 export { mergeStatsVideoPlaysComparisonRows, sanitizeStatsVideoPlaysResponse } from './video-plays';
 export {
-	isStatsTimeSeriesPayload,
 	sanitizeStatsTimeSeriesResponse,
 	sanitizeStatsEmailTimeSeriesResponse,
 } from './time-series';
 export { toStatsBucketWindowParams, windowEndHour, type StatsBucketFilter } from './bucket-window';
 export { sanitizeStatsVisitsResponse } from './visits';
-export { sanitizeStatsHourOfDayResponse } from './hour-of-day';
 export { sanitizeStatsInsightsResponse } from './insights';
 export { mergeStatsUtmComparisonRows, sanitizeStatsUtmResponse } from './utm';
 export { sanitizeStatsEmailSummaryResponse } from './email-summary';
@@ -64,13 +61,24 @@ export {
 	sanitizeStatsSubscribersCountsResponse,
 } from './subscribers';
 export { sanitizeStatsStreakResponse } from './streak';
-export { sanitizeStatsTagsResponse } from './tags';
-export { mergeStatsDevicesComparisonRows, sanitizeStatsDevicesResponse } from './devices';
+export { sanitizeStatsTagsResponse, selectStatsTagsItemsByType } from './tags';
+export {
+	mergeStatsDevicesComparisonRows,
+	sanitizeStatsDevicesPeriodsResponse,
+	sanitizeStatsDevicesResponse,
+} from './devices';
+export { AI_PROVIDER_UNKNOWN, sanitizeStatsAiProvidersResponse } from './ai-providers';
+export type { StatsAiProvider, StatsAiProviderBot, StatsAiProvidersReport } from './ai-providers';
+export { EDGE_REQUEST_SOURCES, sanitizeStatsEdgeBotRequestsResponse } from './edge-bot-requests';
+export type {
+	EdgeRequestSource,
+	StatsEdgeBotRequestsDataPoint,
+	StatsEdgeBotRequestsReport,
+} from './edge-bot-requests';
 export { sanitizeStatsWordAdsStatsResponse, sanitizeStatsWordAdsEarningsResponse } from './wordads';
 export { sanitizeStatsSingleVideoResponse } from './single-video';
-export { sanitizeStatsSummaryResponse } from './summary';
+export { sanitizeStatsAuthorResponse } from './author';
 export type { StatsTopPostsComparisonItem, StatsTopPostsItem } from './top-posts';
-export type { StatsSummaryResponse } from './summary';
 export type {
 	StatsPostDay,
 	StatsPostMeta,
@@ -167,6 +175,7 @@ export type {
 	StatsTagsRawItem,
 	StatsTagsRawResponse,
 	StatsTagsRawTag,
+	StatsTagsTermType,
 } from './tags';
 export type {
 	StatsWordAdsEarnings,
@@ -197,4 +206,3 @@ export type {
 	StatsNormalizedReport,
 	StatsNormalizedSummary,
 } from './types';
-export type { StatsHourOfDayBucket, StatsHourOfDayReport } from './hour-of-day';

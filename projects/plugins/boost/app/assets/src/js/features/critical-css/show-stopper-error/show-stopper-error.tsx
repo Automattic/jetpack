@@ -29,7 +29,7 @@ const ShowStopperError: FC< ShowStopperErrorTypes > = ( {
 	const showLearnSection = primaryErrorSet && cssState.status === 'generated';
 
 	return (
-		<Notice.Root intent="error">
+		<Notice.Root intent="error" className={ styles.notice }>
 			<Notice.Title>{ __( 'Failed to generate Critical CSS', 'jetpack-boost' ) }</Notice.Title>
 			<Notice.Description>
 				{ showLearnSection ? (

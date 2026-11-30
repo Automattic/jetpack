@@ -40,7 +40,8 @@
 		"automattic/phpunit-select-config": "@dev",
 		"automattic/jetpack-premium-analytics": "@dev",
 		"automattic/jetpack-ads": "@dev",
-		"automattic/jetpack-videopress": "@dev"
+		"automattic/jetpack-videopress": "@dev",
+		"automattic/jetpack-monetize": "@dev"
 	},
 	"suggest": {
 		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
@@ -88,9 +89,8 @@
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-mu-wpcom/compare/v${old}...v${new}"
 		},
-		"autotagger": true,
 		"branch-alias": {
-			"dev-trunk": "6.10.x-dev"
+			"dev-trunk": "6.11.x-dev"
 		},
 		"textdomain": "jetpack-mu-wpcom",
 		"version-constants": {

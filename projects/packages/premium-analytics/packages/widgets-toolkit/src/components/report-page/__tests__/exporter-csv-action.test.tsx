@@ -7,23 +7,24 @@ import { render } from '@testing-library/react';
  * Internal dependencies
  */
 import { ExporterCsvAction } from '../exporter-csv-action';
-import { ReportCsvAction } from '../report-csv-action';
+import * as reportCsvActionModule from '../report-csv-action';
 import type { ReportCsvExporter } from '../../../report-exports/types';
 import type { ReportParams } from '@jetpack-premium-analytics/data';
 
-jest.mock( '@automattic/jetpack-script-data', () => ( {
-	getScriptData: jest.fn(),
+jest.mock(
+	'@automattic/jetpack-script-data',
+	() =>
+		jest.requireActual( '../../../../../../tests/js/script-data-test-utils' ).mockJetpackScriptData
+);
+jest.mock( '@jetpack-premium-analytics/data', () => ( {
+	...jest.requireActual( '@jetpack-premium-analytics/data' ),
+	downloadReport: jest.fn(),
 } ) );
-jest.mock( '../report-csv-action', () => ( {
-	ReportCsvAction: jest.fn( () => null ),
-} ) );
-
-const reportCsvActionMock = jest.mocked( ReportCsvAction );
 
 type Item = { name: string; count: number };
 
 const REPORT_PARAMS = { from: '2026-03-01', to: '2026-03-10', interval: 'day' } as ReportParams;
-const SETTLED = { isLoading: false, isFetching: false, isError: false };
+const SETTLED = { isLoading: false, isError: false };
 const ITEMS: Item[] = [
 	{ name: 'b', count: 1 },
 	{ name: 'a', count: 2 },
@@ -40,9 +41,18 @@ function buildExporter(): ReportCsvExporter< Item, Item > {
 }
 
 describe( 'ExporterCsvAction', () => {
+	let reportCsvActionMock: jest.SpiedFunction< typeof reportCsvActionModule.ReportCsvAction >;
+
 	beforeEach( () => {
 		jest.clearAllMocks();
 		jest.mocked( getScriptData ).mockReturnValue( undefined );
+		reportCsvActionMock = jest
+			.spyOn( reportCsvActionModule, 'ReportCsvAction' )
+			.mockImplementation( () => null );
+	} );
+
+	afterEach( () => {
+		reportCsvActionMock.mockRestore();
 	} );
 
 	it( 'exports the loaded items through the exporter, with a dated filename', () => {
@@ -61,9 +71,23 @@ describe( 'ExporterCsvAction', () => {
 		expect( filename ).toBe( 'things-2026-03-01_2026-03-10' );
 	} );
 
+	it( 'keeps the download while the same period refreshes', () => {
+		const refreshing = { ...SETTLED, isFetching: true };
+
+		render(
+			<ExporterCsvAction
+				exporter={ buildExporter() }
+				items={ ITEMS }
+				status={ refreshing }
+				reportParams={ REPORT_PARAMS }
+			/>
+		);
+
+		expect( reportCsvActionMock ).toHaveBeenCalled();
+	} );
+
 	it.each( [
 		[ 'no rows', SETTLED, [] ],
-		[ 'fetching', { ...SETTLED, isFetching: true }, ITEMS ],
 		[ 'failed', { ...SETTLED, isError: true }, ITEMS ],
 	] )( 'renders nothing while the report has %s', ( _state, status, items ) => {
 		render(

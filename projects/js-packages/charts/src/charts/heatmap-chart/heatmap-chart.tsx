@@ -1,10 +1,10 @@
 import { formatNumber, formatNumberCompact } from '@automattic/number-formatters';
-import { defaultStyles as visxTooltipStyles, useTooltip } from '@visx/tooltip';
-import { __ } from '@wordpress/i18n';
+import { useTooltip } from '@visx/tooltip';
+import { __, sprintf } from '@wordpress/i18n';
 import clsx from 'clsx';
 import isEqual from 'fast-deep-equal';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import tooltipStyles from '../../components/tooltip/base-tooltip.module.scss';
+import { flushSync } from 'react-dom';
 import { BoundedTooltip, TOOLTIP_Z_INDEX } from '../../components/tooltip/private/bounded-tooltip';
 import { useIsomorphicLayoutEffect } from '../../hooks';
 import {
@@ -14,12 +14,17 @@ import {
 	useGlobalChartsContext,
 	GlobalChartsContext,
 } from '../../providers';
-import { CATALOG_POINTERS } from '../../providers/chart-context/private/catalog-pointers';
+import {
+	BACKGROUND_FALLBACK,
+	CATALOG_POINTERS,
+} from '../../providers/chart-context/private/catalog-pointers';
 import { blendRgb, hexToRgb } from '../../providers/chart-context/private/perceptual-color';
+import { resolveOpaqueHex } from '../../providers/chart-context/private/resolve-opaque-hex';
 import { useStandaloneScopeClass } from '../../providers/chart-scope';
 import { attachSubComponents } from '../../utils';
 import { isValidHexColor, normalizeColorToHex } from '../../utils/color-utils';
-import { createCssVariableResolver, resolveCssVariable } from '../../utils/resolve-css-var';
+import { createCssVariableResolver } from '../../utils/resolve-css-var';
+import { warnOnce } from '../../utils/warn-once';
 import { Center } from '../private/center';
 import { useChartChildren } from '../private/chart-composition';
 import { ChartInstanceContext } from '../private/chart-instance-context';
@@ -28,12 +33,22 @@ import { pickLabelTextColorForFill, resolveLabelRoles } from '../private/label-t
 import { withResponsive } from '../private/with-responsive';
 import styles from './heatmap-chart.module.scss';
 import {
-	getValueExtent,
+	canPlaceOnLogScale,
+	fitCompactCells,
+	getBucketedValue,
+	getExtentOf,
+	getLogValue,
 	getNormalizedValue,
+	getHeatmapScale,
+	getValueBuckets,
+	HEATMAP_SCALE_STEPS,
 	HeatmapContext,
 	HeatmapLegend,
+	isEmptyValue,
 	isPresent,
 	resolveColumnGroups,
+	scaleValues,
+	wrapColumnGroups,
 } from './private';
 import {
 	firstCalendarCell,
@@ -42,16 +57,12 @@ import {
 	stepCalendarCell,
 	stepGridCell,
 } from './private/keyboard-navigation';
-import type { HeatmapContextValue } from './private';
+import type { CompactCellFit, HeatmapContextValue } from './private';
 import type { CellBlock, CellPosition } from './private/keyboard-navigation';
 import type { HeatmapChartProps, HeatmapTooltipData } from './types';
 import type { LabelRoles, LabelTextColor } from '../private/label-text-color';
 import type { ResponsiveConfig } from '../private/with-responsive';
 import type { CSSProperties, FC } from 'react';
-
-// Mirrors the color-mix floor in heatmap-chart.module.scss (.heatmap-chart__cell--filled):
-// the rendered fill is the primary mixed over the chart background at 0.15 + 0.85 * intensity.
-const CELL_MIX_FLOOR = 0.15;
 
 // `label` is the stylesheet's default, so it needs no modifier.
 const CELL_VALUE_MODIFIER: Record< LabelTextColor, string | undefined > = {
@@ -65,16 +76,42 @@ const CELL_VALUE_MODIFIER: Record< LabelTextColor, string | undefined > = {
 // it, and a fresh array per render re-ran the keyboard tooltip effect endlessly.
 const NO_ROW_LABELS: string[] = [];
 
-// The dark variant is painted by the `.surface` class, so its style carries no box.
-const TOOLTIP_BOX_STYLES: Record< 'light' | 'dark', CSSProperties > = {
-	light: { ...visxTooltipStyles, zIndex: TOOLTIP_Z_INDEX },
-	dark: { zIndex: TOOLTIP_Z_INDEX },
+const TOOLTIP_BOX_STYLE: CSSProperties = { zIndex: TOOLTIP_Z_INDEX };
+
+const largest = ( root: Element, selector: string, size: 'offsetWidth' | 'offsetHeight' ) =>
+	Math.max(
+		0,
+		...Array.from( root.querySelectorAll< HTMLElement >( selector ), el => el[ size ] )
+	);
+
+// The box the grid may fill: the chart's own box less its other in-flow children
+// (the legend, say) and the gaps between them.
+const gridBox = ( chart: HTMLElement, grid: HTMLElement ) => {
+	let height = chart.clientHeight;
+	const rowGap = parseFloat( getComputedStyle( chart ).rowGap ) || 0;
+	Array.from( chart.children ).forEach( child => {
+		const { display, position } = getComputedStyle( child );
+		if ( child === grid || display === 'none' || position === 'absolute' || position === 'fixed' ) {
+			return;
+		}
+		height -= ( child as HTMLElement ).offsetHeight + rowGap;
+	} );
+	return { width: chart.clientWidth, height };
 };
 
 // The cell's own label wins; otherwise the group, column and row labels name it.
 const cellName = ( info: HeatmapTooltipData ) =>
 	info.cellLabel ||
 	[ info.groupLabel, info.columnLabel, info.rowLabel ].filter( Boolean ).join( ' ' );
+
+const withIncompleteNote = ( text: string, partial?: boolean ) =>
+	partial
+		? sprintf(
+				/* translators: %s: a heatmap cell's name, or its name and value, whose period is unfinished. */
+				__( '%s (incomplete)', 'jetpack-charts' ),
+				text
+			)
+		: text;
 
 const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 	data,
@@ -83,6 +120,7 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 	height = 0,
 	className,
 	compact = false,
+	fitCells = false,
 	showValues,
 	maxCellWidth,
 	maxCellHeight,
@@ -93,17 +131,17 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 	keyboardNavigation = 'grid',
 	ariaLabel,
 	primaryColor,
+	scale: valueScale = 'linear',
 	gap = 'md',
 	withTooltips = false,
 	renderTooltip,
-	tooltipVariant = 'light',
 	tooltipStyle,
 	children,
 } ) => {
 	const chartId = useChartId( providedChartId );
 	const tooltipBoxStyle = tooltipStyle
-		? { ...TOOLTIP_BOX_STYLES[ tooltipVariant ], ...tooltipStyle }
-		: TOOLTIP_BOX_STYLES[ tooltipVariant ];
+		? { ...TOOLTIP_BOX_STYLE, ...tooltipStyle }
+		: TOOLTIP_BOX_STYLE;
 	const { getElementStyles, theme } = useGlobalChartsContext();
 	const scopeElement = useChartScopeElement();
 	const { heatmapChart: heatmapChartSettings } = theme;
@@ -114,16 +152,11 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 		useTooltip< HeatmapTooltipData >();
 	const standaloneScopeClass = useStandaloneScopeClass();
 	const containerRef = useRef< HTMLDivElement >( null );
+	const chartRef = useRef< HTMLDivElement >( null );
 	const [ labelRoles, setLabelRoles ] = useState< LabelRoles | null >( null );
-	// The chart root positions the tooltip, so pointer and cell coordinates are
-	// measured against it — found by its id rather than by walking up, so
-	// whatever ChartLayout wraps the grid in cannot shift the origin.
 	const getTooltipOrigin = useCallback(
-		() =>
-			containerRef.current
-				?.closest( `[data-chart-id="heatmap-chart-${ chartId }"]` )
-				?.getBoundingClientRect() ?? null,
-		[ chartId ]
+		() => chartRef.current?.getBoundingClientRect() ?? null,
+		[]
 	);
 
 	const { color: primaryColorHex } = getElementStyles( {
@@ -131,29 +164,37 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 		overrideColor: primaryColor,
 	} );
 
-	// The cell blend substitutes this role at the cell; this read happens at the scope
-	// element, so an override on the chart's own class makes the two disagree. CHARTS-255.
-	const chartBackgroundHex = normalizeColorToHex(
-		CATALOG_POINTERS.background,
-		scopeElement,
-		resolveCssVariable
-	);
+	// Both read at the scope element, so an override on the chart's own class reaches neither the
+	// fill scale nor the text color (CHARTS-255). See-through counts as white, as for the palette.
+	const resolveAtScope = createCssVariableResolver( scopeElement );
+	const chartBackgroundHex =
+		resolveOpaqueHex( CATALOG_POINTERS.background, resolveAtScope ) ?? BACKGROUND_FALLBACK;
+	const emptyCellHex = resolveOpaqueHex( CATALOG_POINTERS.track, resolveAtScope );
 
-	// Choose text color from the blended fill, not the raw value.
-	// If either color cannot resolve to hex, keep the stylesheet's default role.
+	// If the primary cannot resolve to hex, the stylesheet falls back to its own blend.
 	const primaryHex = normalizeColorToHex( primaryColorHex );
-	const cellMix =
-		isValidHexColor( primaryHex ) && isValidHexColor( chartBackgroundHex )
-			? { primary: hexToRgb( primaryHex ), background: hexToRgb( chartBackgroundHex ) }
-			: null;
+	const scale = useMemo(
+		() =>
+			isValidHexColor( primaryHex )
+				? getHeatmapScale( primaryHex, chartBackgroundHex, emptyCellHex )
+				: null,
+		[ primaryHex, chartBackgroundHex, emptyCellHex ]
+	);
+	const fillVars = useMemo(
+		() => ( {
+			'--a8c-charts-color-heatmap-primary': primaryColorHex,
+			...( scale && {
+				'--a8c-charts-color-heatmap-low': scale.low,
+				'--a8c-charts-color-heatmap-high': scale.high,
+			} ),
+		} ),
+		[ primaryColorHex, scale ]
+	);
+	// Choose text color from the fill the cell paints, mirroring .heatmap-chart__cell--filled.
 	const cellTextColor = ( intensity: number ): LabelTextColor =>
-		cellMix
+		scale
 			? pickLabelTextColorForFill(
-					blendRgb(
-						cellMix.primary,
-						cellMix.background,
-						CELL_MIX_FLOOR + ( 1 - CELL_MIX_FLOOR ) * intensity
-					),
+					blendRgb( hexToRgb( scale.high ), hexToRgb( scale.low ), intensity ),
 					labelRoles,
 					'label'
 				)
@@ -169,10 +210,35 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 		setLabelRoles( previous => ( isEqual( previous, next ) ? previous : next ) );
 	}, [ data, className, primaryColorHex, chartBackgroundHex ] );
 
-	const extent = useMemo( () => getValueExtent( data ), [ data ] );
+	const values = useMemo( () => scaleValues( data ), [ data ] );
+	const extent = useMemo( () => getExtentOf( values ), [ values ] );
+	const buckets = useMemo(
+		() => getValueBuckets( values, extent, HEATMAP_SCALE_STEPS ),
+		[ values, extent ]
+	);
+	const logUnusable = valueScale === 'log' && ! canPlaceOnLogScale( extent );
+	if ( logUnusable ) {
+		warnOnce(
+			'heatmap:logScale',
+			'The log scale needs every value above zero, so the cells keep their placement by distance.'
+		);
+	}
+	const effectiveScale = logUnusable ? 'linear' : valueScale;
+	const placeOnScale = useCallback(
+		( value: number ) => {
+			if ( effectiveScale === 'buckets' ) {
+				return getBucketedValue( value, buckets );
+			}
+			if ( effectiveScale === 'log' ) {
+				return getLogValue( value, extent, HEATMAP_SCALE_STEPS );
+			}
+			return getNormalizedValue( value, extent );
+		},
+		[ effectiveScale, extent, buckets ]
+	);
 	const heatmapContext = useMemo< HeatmapContextValue >(
-		() => ( { extent, primaryColorHex } ),
-		[ extent, primaryColorHex ]
+		() => ( { extent, buckets, scale: effectiveScale, fillVars } ),
+		[ extent, buckets, effectiveScale, fillVars ]
 	);
 
 	const columns = data.length;
@@ -185,6 +251,67 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 
 	const { compactCellGap, compactCellSize, groupGap } = heatmapChartSettings;
 	const drawValues = showValues ?? ! compact;
+	const hasColumnLabels = data.some( column => Boolean( column.label ) );
+	const hasGroups = groupLayout.groups.length > 0;
+
+	const [ fit, setFit ] = useState< CompactCellFit | null >( null );
+	// A summary track is as wide as its figure, which the fit cannot size as a cell.
+	const hasSummary = data.some( column => column.summary );
+	const fitting = compact && fitCells && ! hasSummary;
+	if ( fitCells && ! fitting ) {
+		warnOnce(
+			'heatmap:fitCells',
+			'fitCells applies only in compact mode without summary columns, so the cells keep their size.'
+		);
+	}
+	useIsomorphicLayoutEffect( () => {
+		const chart = chartRef.current;
+		const grid = containerRef.current;
+		if ( ! fitting || ! chart || ! grid ) {
+			setFit( null );
+			return;
+		}
+		const measure = () => {
+			const next = fitCompactCells( {
+				...gridBox( chart, grid ),
+				layout: groupLayout,
+				rows,
+				cellGap: compactCellGap,
+				groupGap,
+				rowLabelWidth: largest( grid, `.${ styles[ 'heatmap-chart__row-label' ] }`, 'offsetWidth' ),
+				columnLabelHeight: hasColumnLabels
+					? largest( grid, `.${ styles[ 'heatmap-chart__col-label' ] }`, 'offsetHeight' )
+					: null,
+				groupLabelHeight: hasGroups
+					? largest( grid, `.${ styles[ 'heatmap-chart__group-label' ] }`, 'offsetHeight' )
+					: null,
+				minCellSize: compactCellSize,
+			} );
+			setFit( previous => ( isEqual( previous, next ) ? previous : next ) );
+		};
+		measure();
+		if ( typeof ResizeObserver === 'undefined' ) {
+			return;
+		}
+		// Commit before later observers in this delivery read the grid, or they see the
+		// old cells at the new width, and before paint, so that frame is never drawn.
+		const observer = new ResizeObserver( () => flushSync( measure ) );
+		observer.observe( chart );
+		return () => observer.disconnect();
+	}, [
+		fitting,
+		groupLayout,
+		rows,
+		hasColumnLabels,
+		hasGroups,
+		compactCellGap,
+		compactCellSize,
+		groupGap,
+	] );
+	const wrapped = useMemo(
+		() => ( fit ? wrapColumnGroups( groupLayout, fit.bands ) : null ),
+		[ fit, groupLayout ]
+	);
 
 	const buildTooltipData = useCallback(
 		( columnIndex: number, rowIndex: number ): HeatmapTooltipData => {
@@ -196,6 +323,7 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 				columnLabel: data[ columnIndex ]?.label,
 				groupLabel: group === undefined ? undefined : groupLayout.groups[ group ]?.label,
 				cellLabel: cell?.label,
+				partial: cell?.partial === true && ! data[ columnIndex ]?.summary,
 				row: rowIndex,
 				column: columnIndex,
 			};
@@ -339,7 +467,7 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 	const defaultRenderTooltip = useCallback(
 		( info: HeatmapTooltipData ) => (
 			<div>
-				<strong>{ cellName( info ) }</strong>
+				<strong>{ withIncompleteNote( cellName( info ), info.partial ) }</strong>
 				<div>
 					{ info.value === null ? __( 'No data', 'jetpack-charts' ) : formatNumber( info.value ) }
 				</div>
@@ -372,12 +500,18 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 	const rowTrack = compact
 		? 'var(--a8c-charts-dimension-heatmap-cell-size)'
 		: `minmax(${ minCellHeight ?? 0 }px, ${ maxCellHeight ? `${ maxCellHeight }px` : '1fr' })`;
-	const hasColumnLabels = data.some( column => Boolean( column.label ) );
-	const hasGroups = groupLayout.groups.length > 0;
 	// Every item is placed by hand rather than auto-flowed, so the template can
 	// carry gap tracks that hold no cell.
-	const columnLine = ( columnIndex: number ) => groupLayout.columns[ columnIndex ].line;
-	const firstDataRow = hasColumnLabels ? 2 : 1;
+	const placed = wrapped ?? groupLayout;
+	const columnLine = ( columnIndex: number ) => placed.columns[ columnIndex ].line;
+	const bandOf = ( columnIndex: number ) => placed.columns[ columnIndex ].band;
+	const { bands } = placed;
+	// Each band repeats the label row, the data rows and the group-label row, and
+	// the next starts one group gap below.
+	const bandRowCount = ( hasColumnLabels ? 1 : 0 ) + rows + ( hasGroups ? 1 : 0 ) + 1;
+	const labelRowOf = ( band: number ) => 1 + band * bandRowCount;
+	const dataRowOf = ( band: number, rowIndex: number ) =>
+		labelRowOf( band ) + ( hasColumnLabels ? 1 : 0 ) + rowIndex;
 	// A summary column takes a content-sized track: a roll-up is wider than a
 	// cell, and a shared track would stretch every cell to fit it. `max-content`
 	// as the max keeps the leftover width out of it once the data tracks hit
@@ -388,23 +522,33 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 	// minmax track the way it widens the summary's auto track. Compact cells
 	// are fixed, so there the gaps share the leftover width instead.
 	const gapTrack = compact ? `minmax(${ groupGap }px, 1fr)` : `${ groupGap }px`;
-	const columnTracks = data
-		.map( ( column, columnIndex ) =>
-			groupLayout.columns[ columnIndex ].gapBefore
-				? `${ gapTrack } ${ dataTrack( column ) }`
-				: dataTrack( column )
-		)
-		.join( ' ' );
+	// Wrapped bands share one set of slots, each as wide as its widest group.
+	const columnTracks = wrapped
+		? wrapped.slotSpans
+				.map( ( span, slot ) =>
+					[ ...( slot > 0 ? [ gapTrack ] : [] ), ...Array( span ).fill( columnTrack ) ].join( ' ' )
+				)
+				.join( ' ' )
+		: data
+				.map( ( column, columnIndex ) =>
+					groupLayout.columns[ columnIndex ].gapBefore
+						? `${ gapTrack } ${ dataTrack( column ) }`
+						: dataTrack( column )
+				)
+				.join( ' ' );
+	const bandTracks = `${ hasColumnLabels ? 'auto ' : '' }repeat(${ rows }, ${ rowTrack })${
+		hasGroups ? ' auto' : ''
+	}`;
 	const gridStyle: Record< string, string | number > = {
-		'--a8c-charts-color-heatmap-primary': primaryColorHex,
+		...fillVars,
 		gridTemplateColumns: `auto ${ columnTracks }`,
-		gridTemplateRows: `${ hasColumnLabels ? 'auto ' : '' }repeat(${ rows }, ${ rowTrack })${
-			hasGroups ? ' auto' : ''
-		}`,
+		gridTemplateRows: Array( bands ).fill( bandTracks ).join( ` ${ groupGap }px ` ),
 	};
 	if ( compact ) {
 		gridStyle[ '--a8c-charts-dimension-heatmap-cell-gap' ] = `${ compactCellGap }px`;
-		gridStyle[ '--a8c-charts-dimension-heatmap-cell-size' ] = `${ compactCellSize }px`;
+		gridStyle[ '--a8c-charts-dimension-heatmap-cell-size' ] = `${
+			fit?.cellSize ?? compactCellSize
+		}px`;
 	}
 
 	// A summary column sits one gap apart from the data on either side; two
@@ -441,6 +585,7 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 					legendChildren={ [] }
 					trailingContent={ nonLegendChildren }
 					gap={ gap }
+					rootRef={ chartRef }
 					className={ clsx( 'heatmap-chart', styles[ 'heatmap-chart' ], className, {
 						[ styles[ 'heatmap-chart--height-capped' ] ]: heightCapped,
 					} ) }
@@ -471,11 +616,14 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 						{ /* Decorative: cell aria-labels already carry the column name. */ }
 						{ hasColumnLabels && (
 							<div role="row" aria-hidden="true" className={ styles[ 'heatmap-chart__row' ] }>
-								<span style={ { gridColumn: 1, gridRow: 1 } } />
+								<span style={ { gridColumn: 1, gridRow: labelRowOf( 0 ) } } />
 								{ data.map( ( column, columnIndex ) => (
 									<span
 										key={ `col-${ columnIndex }` }
-										style={ { gridColumn: columnLine( columnIndex ), gridRow: 1 } }
+										style={ {
+											gridColumn: columnLine( columnIndex ),
+											gridRow: labelRowOf( bandOf( columnIndex ) ),
+										} }
 										className={ clsx( styles[ 'heatmap-chart__col-label' ], {
 											[ styles[ 'heatmap-chart__col-label--summary' ] ]: column.summary,
 											...summaryGaps( columnIndex ),
@@ -489,7 +637,6 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 
 						{ Array.from( { length: rows } ).map( ( _row, rowIndex ) => {
 							const labelVisible = ! compact || rowIndex % 2 === 0;
-							const gridRow = firstDataRow + rowIndex;
 							return (
 								<div
 									key={ `row-${ rowIndex }` }
@@ -497,16 +644,22 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 									aria-rowindex={ rowIndex + 1 }
 									className={ styles[ 'heatmap-chart__row' ] }
 								>
-									<span
-										aria-hidden="true"
-										className={ styles[ 'heatmap-chart__row-label' ] }
-										style={ { gridColumn: 1, gridRow } }
-									>
-										{ labelVisible ? ( rowLabels[ rowIndex ] ?? '' ) : '' }
-									</span>
+									{ Array.from( { length: bands } ).map( ( _band, band ) => (
+										<span
+											key={ `row-label-${ band }` }
+											aria-hidden="true"
+											className={ styles[ 'heatmap-chart__row-label' ] }
+											style={ { gridColumn: 1, gridRow: dataRowOf( band, rowIndex ) } }
+										>
+											{ labelVisible ? ( rowLabels[ rowIndex ] ?? '' ) : '' }
+										</span>
+									) ) }
 									{ data.map( ( column, columnIndex ) => {
 										const cell = column.data[ rowIndex ];
-										const placement = { gridColumn: columnLine( columnIndex ), gridRow };
+										const placement = {
+											gridColumn: columnLine( columnIndex ),
+											gridRow: dataRowOf( bandOf( columnIndex ), rowIndex ),
+										};
 
 										// A hidden cell keeps its grid slot (so the rest of the
 										// column doesn't shift) but paints nothing and takes no
@@ -547,21 +700,32 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 
 										const value = cell?.value ?? null;
 										const present = isPresent( value );
-										// A summary cell is on another scale, so it takes no fill.
-										const filled = present && ! column.summary;
-										const normalized = filled ? getNormalizedValue( value, extent ) : 0;
 										const info = buildTooltipData( columnIndex, rowIndex );
-										const accessibleLabel = `${ cellName( info ) }: ${
+										// A summary cell is on another scale, so it takes no fill.
+										const partial = info.partial === true;
+										let testId = 'heatmap-cell';
+										if ( column.summary ) {
+											testId = 'heatmap-cell-summary';
+										} else if ( partial ) {
+											testId = 'heatmap-cell-partial';
+										}
+										const filled =
+											present && ! partial && ! column.summary && ! isEmptyValue( value, extent );
+										const normalized = filled ? placeOnScale( value ) : 0;
+										const valueLabel =
 											info.value === null
 												? __( 'No data', 'jetpack-charts' )
-												: formatNumber( info.value )
-										}`;
+												: formatNumber( info.value );
+										const accessibleLabel = withIncompleteNote(
+											`${ cellName( info ) }: ${ valueLabel }`,
+											partial
+										);
 
 										return (
 											<div
 												key={ `cell-${ columnIndex }-${ rowIndex }` }
 												id={ `${ chartId }-cell-${ columnIndex }-${ rowIndex }` }
-												data-testid={ column.summary ? 'heatmap-cell-summary' : 'heatmap-cell' }
+												data-testid={ testId }
 												role="gridcell"
 												// Focus stays on the grid (aria-activedescendant); cells are
 												// focusable but out of the tab order.
@@ -573,6 +737,7 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 												className={ clsx( styles[ 'heatmap-chart__cell' ], {
 													[ styles[ 'heatmap-chart__cell--filled' ] ]: filled,
 													[ styles[ 'heatmap-chart__cell--summary' ] ]: column.summary,
+													[ styles[ 'heatmap-chart__cell--partial' ] ]: partial,
 													...summaryGaps( columnIndex ),
 													[ styles[ 'heatmap-chart__cell--selected' ] ]:
 														selected?.column === columnIndex && selected?.row === rowIndex,
@@ -592,7 +757,10 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 													<span
 														className={ clsx(
 															styles[ 'heatmap-chart__cell-value' ],
-															filled && CELL_VALUE_MODIFIER[ cellTextColor( normalized ) ]
+															// A hatch stripes the lowest fill tone over the empty one, so its
+															// figure takes the pick that tone gets as the scale's lowest step.
+															( filled || partial ) &&
+																CELL_VALUE_MODIFIER[ cellTextColor( normalized ) ]
 														) }
 													>
 														{ /* Compact display; tooltip and aria-label keep full precision. */ }
@@ -607,14 +775,14 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 						} ) }
 						{ hasGroups && (
 							<div role="row" aria-hidden="true" className={ styles[ 'heatmap-chart__row' ] }>
-								{ groupLayout.groups.map( ( group, groupIndex ) => (
+								{ placed.groups.map( ( group, groupIndex ) => (
 									<span
 										key={ `group-${ groupIndex }` }
 										data-testid="heatmap-group-label"
 										className={ styles[ 'heatmap-chart__group-label' ] }
 										style={ {
 											gridColumn: `${ group.line } / span ${ group.span }`,
-											gridRow: firstDataRow + rows,
+											gridRow: dataRowOf( group.band, rows ),
 										} }
 									>
 										{ group.label }
@@ -624,12 +792,7 @@ const HeatmapChartInternal: FC< HeatmapChartProps > = ( {
 						) }
 					</div>
 					{ withTooltips && tooltipOpen && tooltipData && (
-						<BoundedTooltip
-							top={ tooltipTop }
-							left={ tooltipLeft }
-							className={ tooltipVariant === 'dark' ? tooltipStyles.surface : undefined }
-							style={ tooltipBoxStyle }
-						>
+						<BoundedTooltip top={ tooltipTop } left={ tooltipLeft } style={ tooltipBoxStyle }>
 							<div className={ standaloneScopeClass } role="tooltip" tabIndex={ -1 }>
 								{ ( renderTooltip ?? defaultRenderTooltip )( tooltipData ) }
 							</div>
@@ -672,7 +835,9 @@ const HeatmapChartResponsiveInner: FC< HeatmapChartProps > = props => (
 HeatmapChartResponsiveInner.displayName = 'HeatmapChart';
 
 const HeatmapChartResponsive = attachSubComponents(
-	withResponsive< HeatmapChartProps >( HeatmapChartResponsiveInner ),
+	withResponsive< HeatmapChartProps >( HeatmapChartResponsiveInner, {
+		waitForSize: false,
+	} ),
 	{ Legend: HeatmapLegend }
 ) as FC< HeatmapChartProps & ResponsiveConfig > & HeatmapChartSubComponents;
 

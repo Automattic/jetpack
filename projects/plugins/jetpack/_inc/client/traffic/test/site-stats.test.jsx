@@ -49,13 +49,19 @@ const isOffline = () => true;
  * @param {object}  _                       - Options.
  * @param {boolean} _.isOdysseyStatsEnabled - Whether the site uses the Stats dashboard.
  * @param {boolean} _.offline               - Whether Stats is unavailable in offline mode.
+ * @param {boolean} _.settingsOnStatsPage   - Whether the Traffic page says the settings left for a Stats page.
  */
-function renderSiteStats( { isOdysseyStatsEnabled, offline = false } ) {
+function renderSiteStats( {
+	isOdysseyStatsEnabled,
+	offline = false,
+	settingsOnStatsPage = false,
+} ) {
 	render(
 		<SiteStats
 			getModule={ getModule }
 			getModuleOverride={ getModuleOverride }
 			isUnavailableInOfflineMode={ offline ? isOffline : isOnline }
+			settingsOnStatsPage={ settingsOnStatsPage }
 		/>,
 		{ initialState: buildInitialState( { isOdysseyStatsEnabled } ), reducer: rootReducer }
 	);
@@ -68,6 +74,28 @@ describe( 'SiteStats', () => {
 		expect( screen.getByRole( 'link', { name: LINK_NAME } ) ).toHaveAttribute(
 			'href',
 			'admin.php?page=stats#!/stats/settings'
+		);
+	} );
+
+	it.each( [
+		[ 'the site uses the Stats dashboard', true, false ],
+		[ 'the classic Stats settings moved there', false, true ],
+	] )( 'links to the Stats v2 Settings page when %s', ( _when, odyssey, settingsOnStatsPage ) => {
+		window.JetpackScriptData = {
+			site: { admin_url: 'https://example.com/wp-admin/' },
+			analytics: {
+				enabled: true,
+				page_slug: 'jetpack-premium-analytics-wp-admin',
+				can_view: true,
+				timezone: 'UTC',
+			},
+		};
+		renderSiteStats( { isOdysseyStatsEnabled: odyssey, settingsOnStatsPage } );
+		delete window.JetpackScriptData;
+
+		expect( screen.getByRole( 'link', { name: LINK_NAME } ) ).toHaveAttribute(
+			'href',
+			'https://example.com/wp-admin/admin.php?page=jetpack-premium-analytics-wp-admin&p=%2Fsettings'
 		);
 	} );
 

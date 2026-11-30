@@ -18,7 +18,7 @@ export const REST_API_DISMISS_FEATURES_BANNER = '/wpcom/v2/my-jetpack/site/featu
 export const REST_API_RED_BUBBLE_ALERTS = `${ REST_API_NAMESPACE }/red-bubble-notifications`;
 export const REST_API_GET_PROTECT_DATA = `${ REST_API_NAMESPACE }/site/protect/data`;
 export const REST_API_GET_VIDEOPRESS_DATA = `${ REST_API_NAMESPACE }/site/videopress/data`;
-export const REST_API_SEO_OPT_IN_ENDPOINT = 'jetpack/v4/seo/opt-in';
+export const REST_API_BLOG_POSTS_ENDPOINT = `${ REST_API_NAMESPACE }/blog-posts`;
 
 export const getStatsHighlightsEndpoint = ( blogId: string ) =>
 	`${ ODYSSEY_STATS_API_NAMESPACE }/sites/${ blogId }/stats/highlights`;
@@ -32,6 +32,7 @@ export const QUERY_PRODUCT_KEY = 'product';
 export const QUERY_PRODUCT_BY_OWNERSHIP_KEY = 'product ownership';
 export const QUERY_PRODUCT_INTERSTITIALS_KEY = 'product interstitials';
 export const QUERY_ACTIVATE_PRODUCT_KEY = 'activate product';
+export const QUERY_ACTIVATE_SEARCH_FREE_KEY = 'activate search free';
 export const QUERY_INSTALL_PRODUCT_KEY = 'install product';
 export const QUERY_VIDEOPRESS_STATS_KEY = 'videopress stats';
 export const QUERY_LICENSES_KEY = 'available licenses';
@@ -50,7 +51,7 @@ export const QUERY_RED_BUBBLE_ALERTS_KEY = 'red bubble alerts';
 export const QUERY_GET_PROTECT_DATA_KEY = 'get protect data';
 export const QUERY_GET_VIDEOPRESS_DATA_KEY = 'get videopress data';
 export const QUERY_GET_OAUTH_AUTHORIZE_URL_KEY = 'get oauth authorize url';
-export const QUERY_SEO_OPT_IN_KEY = 'seo opt-in';
+export const QUERY_BLOG_POSTS_KEY = 'blog posts';
 
 // Query key for stats visits (time series data)
 export const QUERY_STATS_VISITS_KEY = 'stats visits';

@@ -6,9 +6,12 @@ use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Assets;
 use Automattic\Jetpack\JITMS\JITM;
 use Automattic\Jetpack\Menu_Badges\Notification_Counts;
+use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
 use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills;
+use Automattic\Jetpack\WP_JS_Data_Sync\Data_Sync;
 use Automattic\Jetpack_Boost\Admin\Admin;
 use Automattic\Jetpack_Boost\Admin\Config;
+use Automattic\Jetpack_Boost\Data_Sync\Getting_Started_Entry;
 use Automattic\Jetpack_Boost\Lib\Debug;
 use Automattic\Jetpack_Boost\Tests\Base_TestCase;
 use Brain\Monkey\Functions;
@@ -46,11 +49,13 @@ class Admin_Test extends Base_TestCase {
 		}
 
 		Functions\when( '__' )->returnArg();
+		Functions\when( 'sanitize_text_field' )->returnArg();
 
 		// Boost only reports its count to users who can reach the menu; default the
 		// capability to true so the registration path runs. Overridden per-test below.
 		Functions\when( 'current_user_can' )->justReturn( true );
 		Functions\when( 'is_admin' )->justReturn( true );
+		Functions\when( 'wp_doing_ajax' )->justReturn( false );
 
 		// Start each test with a clean registry; other suites registering
 		// under different ids don't matter here since we only assert on
@@ -102,7 +107,6 @@ class Admin_Test extends Base_TestCase {
 
 	public function test_modern_dashboard_defaults_on() {
 		$_GET['page'] = JETPACK_BOOST_SLUG;
-		Functions\when( 'sanitize_text_field' )->returnArg();
 		\Patchwork\redefine( Admin::class . '::dashboard_build_is_available', \Patchwork\always( true ) );
 		\Patchwork\redefine( WP_Build_Polyfills::class . '::register', \Patchwork\always( null ) );
 		Functions\expect( 'jetpack_boost_register_script_modules' )->once();
@@ -112,41 +116,19 @@ class Admin_Test extends Base_TestCase {
 		$this->assertSame( 'jetpack_boost_jetpack_boost_dashboard_wp_admin_render_page', $this->last_menu_callback() );
 	}
 
-	public function test_modern_dashboard_can_be_filtered_off() {
-		Functions\when( 'apply_filters' )->alias(
-			function ( $hook, $value = null ) {
-				return 'rsm_jetpack_ui_modernization_boost' === $hook ? false : $value;
-			}
-		);
-		$_GET['page'] = JETPACK_BOOST_SLUG;
-		// set_up() stubs is_admin(), and Brain Monkey ignores expect()->never() on a stubbed function.
-		Functions\when( 'is_admin' )->alias(
-			function () {
-				$this->fail( 'is_admin() must not be evaluated when the modernization filter returns false.' );
-			}
-		);
-		$admin = new Admin();
-
-		$admin->handle_admin_menu();
-
-		$this->assertSame( array( $admin, 'render_settings' ), $this->last_menu_callback() );
-		$this->assert_screen_id_not_aliased( $admin );
-	}
-
 	public function test_modern_dashboard_does_not_load_off_page() {
-		$this->enable_modern_dashboard();
 		$_GET['page'] = 'another-plugin';
 		Functions\expect( 'Automattic\\Jetpack_Boost\\Admin\\file_exists' )->never();
 		$admin = new Admin();
 
 		$admin->handle_admin_menu();
 
-		$this->assertSame( array( $admin, 'render_settings' ), $this->last_menu_callback() );
+		$this->assertSame( array( $admin, 'render_missing_build_notice' ), $this->last_menu_callback() );
 		$this->assert_screen_id_not_aliased( $admin );
 	}
 
-	public function test_missing_modern_build_logs_and_keeps_legacy_page() {
-		$this->enable_modern_dashboard();
+	public function test_missing_build_logs_and_shows_notice() {
+		$this->open_boost_page();
 		Functions\expect( 'Automattic\\Jetpack_Boost\\Admin\\file_exists' )
 			->once()->with( JETPACK_BOOST_DIR_PATH . '/build/build.php' )->andReturn( false );
 		$messages = array();
@@ -160,13 +142,13 @@ class Admin_Test extends Base_TestCase {
 
 		$admin->handle_admin_menu();
 
-		$this->assertSame( array( $admin, 'render_settings' ), $this->last_menu_callback() );
-		$this->assertSame( array( 'Modern dashboard build is missing; loading the legacy dashboard.' ), $messages );
+		$this->assertSame( array( $admin, 'render_missing_build_notice' ), $this->last_menu_callback() );
+		$this->assertSame( array( 'Dashboard build is missing; showing the missing-build notice.' ), $messages );
 		$this->assert_screen_id_not_aliased( $admin );
 	}
 
 	public function test_modern_build_registers_polyfills_and_modules() {
-		$this->enable_modern_dashboard();
+		$this->open_boost_page();
 		$events = array();
 		\Patchwork\redefine(
 			Admin::class . '::dashboard_build_is_available',
@@ -263,7 +245,7 @@ class Admin_Test extends Base_TestCase {
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_existing_build_without_generated_functions_keeps_legacy_page() {
+	public function test_existing_build_without_generated_functions_shows_notice() {
 		$fixture = JETPACK_BOOST_DIR_PATH . '/.cache/admin-build-' . uniqid();
 		mkdir( $fixture . '/build', 0777, true );
 		$build_file = $fixture . '/build/build.php';
@@ -271,13 +253,13 @@ class Admin_Test extends Base_TestCase {
 		define( 'Automattic\\Jetpack_Boost\\Admin\\JETPACK_BOOST_DIR_PATH', $fixture );
 
 		try {
-			$this->enable_modern_dashboard();
+			$this->open_boost_page();
 			$admin = new Admin();
 
 			$admin->handle_admin_menu();
 
 			$this->assertContains( realpath( $build_file ), get_included_files() );
-			$this->assertSame( array( $admin, 'render_settings' ), $this->last_menu_callback() );
+			$this->assertSame( array( $admin, 'render_missing_build_notice' ), $this->last_menu_callback() );
 			$this->assert_screen_id_not_aliased( $admin );
 		} finally {
 			unlink( $build_file );
@@ -300,36 +282,17 @@ class Admin_Test extends Base_TestCase {
 		$this->assertSame( $constants, $this->localized['jetpack-boost-admin']['Jetpack_Boost'] );
 	}
 
-	/**
-	 * @dataProvider dashboard_modes
-	 */
-	#[DataProvider( 'dashboard_modes' )]
-	public function test_legacy_and_modern_dashboard_localize_api_settings( $modern ) {
-		$admin = $this->prepare_enqueue_scripts( $modern );
+	public function test_dashboard_localizes_api_settings() {
+		$admin = $this->prepare_enqueue_scripts( true );
 
-		if ( $modern ) {
-			$admin->enqueue_scripts();
-		} else {
-			ob_start();
-			try {
-				$admin->render_settings();
-			} finally {
-				ob_end_clean();
-			}
-		}
+		$admin->enqueue_scripts();
+
 		$this->assertSame(
 			array(
 				'root'  => 'https://example.org/wp-json/',
 				'nonce' => 'wp_rest',
 			),
 			$this->localized['jetpack-boost-admin']['wpApiSettings']
-		);
-	}
-
-	public static function dashboard_modes() {
-		return array(
-			'legacy' => array( false ),
-			'modern' => array( true ),
 		);
 	}
 
@@ -386,14 +349,13 @@ class Admin_Test extends Base_TestCase {
 	}
 
 	public function test_modern_dashboard_does_not_load_without_a_page() {
-		$this->enable_modern_dashboard();
 		unset( $_GET['page'] );
 		Functions\expect( 'Automattic\\Jetpack_Boost\\Admin\\file_exists' )->never();
 		$admin = new Admin();
 
 		$admin->handle_admin_menu();
 
-		$this->assertSame( array( $admin, 'render_settings' ), $this->last_menu_callback() );
+		$this->assertSame( array( $admin, 'render_missing_build_notice' ), $this->last_menu_callback() );
 		$this->assert_screen_id_not_aliased( $admin );
 	}
 
@@ -405,11 +367,11 @@ class Admin_Test extends Base_TestCase {
 
 		$admin->handle_admin_menu();
 
-		$this->assertSame( array( $admin, 'render_settings' ), $this->last_menu_callback() );
+		$this->assertSame( array( $admin, 'render_missing_build_notice' ), $this->last_menu_callback() );
 		$this->assert_screen_id_not_aliased( $admin );
 	}
 
-	public function test_legacy_enqueue_keeps_existing_assets_and_localization() {
+	public function test_enqueue_without_dashboard_build_skips_modern_bootstrap() {
 		$constants = array( 'site' => array( 'online' => true ) );
 		Functions\expect( 'wp_scripts' )->never();
 		Functions\expect( 'wp_enqueue_script' )->never();
@@ -514,6 +476,69 @@ class Admin_Test extends Base_TestCase {
 		$this->assertNotEmpty( $data['dismissed_alerts']['nonce'] );
 	}
 
+	/**
+	 * @dataProvider admin_shell_member_cases
+	 */
+	#[DataProvider( 'admin_shell_member_cases' )]
+	public function test_admin_shell_member_follows_dashboard_build( $build_exists, $joins, $getting_started = false ) {
+		\Patchwork\redefine( Getting_Started_Entry::class . '::get', \Patchwork\always( $getting_started ) );
+		Functions\when( 'Automattic\\Jetpack_Boost\\Admin\\file_exists' )->justReturn( $build_exists );
+		$admin = new Admin();
+
+		$members = $admin->add_admin_shell_member( array( 'my-jetpack' => array() ) );
+
+		$this->assertSame( $joins, isset( $members[ JETPACK_BOOST_SLUG ] ) );
+		$this->assertArrayHasKey( 'my-jetpack', $members );
+		if ( $joins ) {
+			$this->assertSame( array( $admin, 'load_as_admin_shell_guest' ), $members[ JETPACK_BOOST_SLUG ]['load'] );
+			$this->assertContains( 'my-jetpack-header-controls', $members[ JETPACK_BOOST_SLUG ]['handles'] );
+			// Getting Started hides the page header, so the shell shows no stand-in for it.
+			$this->assertSame( ! $getting_started, is_array( $members[ JETPACK_BOOST_SLUG ]['header'] ) );
+			$this->assertSame( $getting_started, false === $members[ JETPACK_BOOST_SLUG ]['header'] );
+		}
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_admin_shell_guest_loads_build_and_page_data_without_screen_alias() {
+		require_once JETPACK_BOOST_DIR_PATH . '/wp-js-data-sync.php';
+		$fixture = JETPACK_BOOST_DIR_PATH . '/.cache/admin-build-' . uniqid();
+		mkdir( $fixture . '/build', 0777, true );
+		$build_file = $fixture . '/build/build.php';
+		file_put_contents( $build_file, '<?php function jetpack_boost_register_script_modules() { $GLOBALS["boost_fixture_modules"] = true; }' );
+		define( 'Automattic\\Jetpack_Boost\\Admin\\JETPACK_BOOST_DIR_PATH', $fixture );
+
+		try {
+			\Patchwork\redefine( WP_Build_Polyfills::class . '::register', \Patchwork\always( null ) );
+			$admin = new Admin();
+
+			$admin->load_as_admin_shell_guest();
+
+			$this->assertTrue( $GLOBALS['boost_fixture_modules'] ?? false );
+			$this->assert_screen_id_not_aliased( $admin );
+			$this->assertNotFalse( has_action( 'admin_enqueue_scripts', array( $admin, 'enqueue_scripts' ) ) );
+			$this->assertNotFalse( has_action( 'admin_enqueue_scripts', array( My_Jetpack_Initializer::class, 'enqueue_scripts' ) ) );
+			$data_sync = Data_Sync::get_instance( JETPACK_BOOST_DATASYNC_NAMESPACE );
+			$this->assertNotFalse( has_action( 'admin_enqueue_scripts', array( $data_sync, '_print_options_script_tag' ) ) );
+		} finally {
+			unlink( $build_file );
+			rmdir( $fixture . '/build' );
+			rmdir( $fixture );
+		}
+	}
+
+	public static function admin_shell_member_cases() {
+		return array(
+			'build present'           => array( true, true ),
+			'build not present'       => array( false, false ),
+			'getting started pending' => array( true, true, true ),
+		);
+	}
+
 	private function assert_screen_id_not_aliased( $admin ) {
 		$this->assertFalse( has_action( 'admin_enqueue_scripts', array( $admin, 'alias_screen_id_for_wp_build' ) ) );
 		$this->assertFalse( has_action( 'admin_enqueue_scripts', array( $admin, 'restore_screen_id_after_wp_build' ) ) );
@@ -541,7 +566,7 @@ class Admin_Test extends Base_TestCase {
 		define( 'Automattic\\Jetpack_Boost\\Admin\\JETPACK_BOOST_DIR_PATH', $fixture );
 
 		try {
-			$this->enable_modern_dashboard();
+			$this->open_boost_page();
 			\Patchwork\redefine( WP_Build_Polyfills::class . '::register', \Patchwork\always( null ) );
 			Functions\when( 'get_current_screen' )->justReturn( (object) array( 'id' => self::SCREEN_ID ) );
 			$registered = array();
@@ -580,7 +605,7 @@ class Admin_Test extends Base_TestCase {
 
 	private function prepare_enqueue_scripts( $modern = false ) {
 		$admin  = new Admin();
-		$loaded = new \ReflectionProperty( Admin::class, 'modern_dashboard_loaded' );
+		$loaded = new \ReflectionProperty( Admin::class, 'dashboard_build_loaded' );
 		if ( PHP_VERSION_ID < 80100 ) {
 			$loaded->setAccessible( true );
 		}
@@ -641,13 +666,7 @@ class Admin_Test extends Base_TestCase {
 		return $prerequisites;
 	}
 
-	private function enable_modern_dashboard() {
-		Functions\when( 'apply_filters' )->alias(
-			function ( $hook, $value = null ) {
-				return 'rsm_jetpack_ui_modernization_boost' === $hook ? true : $value;
-			}
-		);
-		Functions\when( 'sanitize_text_field' )->returnArg();
+	private function open_boost_page() {
 		$_GET['page'] = JETPACK_BOOST_SLUG;
 	}
 

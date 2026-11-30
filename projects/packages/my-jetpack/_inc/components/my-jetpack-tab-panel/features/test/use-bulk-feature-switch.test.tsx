@@ -13,15 +13,16 @@ const mockFetchModules = jest.fn();
 
 jest.mock( '@wordpress/api-fetch' );
 
-jest.mock( '@automattic/jetpack-components', () => ( {
-	useGlobalNotices: () => ( { createSuccessNotice: mockSuccess, createErrorNotice: mockError } ),
-} ) );
-
 jest.mock( '@automattic/jetpack-shared-stores', () => ( { store: 'modules-store' } ) );
 jest.mock( '@wordpress/notices', () => ( { store: 'core/notices' } ) );
 
 jest.mock( '@wordpress/data', () => ( {
-	useDispatch: () => ( { fetchModules: mockFetchModules } ),
+	select: () => ( { hasFinishedResolution: () => false } ),
+	useDispatch: () => ( {
+		fetchModules: mockFetchModules,
+		createSuccessNotice: mockSuccess,
+		createErrorNotice: mockError,
+	} ),
 } ) );
 
 const mockApiFetch = apiFetch as unknown as jest.Mock;
@@ -56,7 +57,8 @@ const renderBulk = () => {
 	);
 };
 
-const settled = ( failed: unknown[] = [] ) => Promise.resolve( { state: {}, failed } );
+const settled = ( failed: unknown[] = [] ) =>
+	Promise.resolve( { state: { features: [] }, failed } );
 
 beforeEach( () => {
 	jest.clearAllMocks();
@@ -65,9 +67,21 @@ beforeEach( () => {
 } );
 
 describe( 'isBulkSwitchable', () => {
+	beforeAll( () => {
+		window.myJetpackInitialState = {
+			protectPageModuleUrls: { waf: 'admin.php?page=jetpack-protect' },
+		} as unknown as Window[ 'myJetpackInitialState' ];
+	} );
+
+	afterAll( () => {
+		delete window.myJetpackInitialState;
+	} );
+
 	it.each( [
 		[ 'a module with a plain switch', moduleState( 'stats', 'inactive' ), true ],
+		[ 'a module whose settings are on the Protect page', moduleState( 'waf', 'inactive' ), false ],
 		[ 'a plugin switch', pluginState( 'akismet', 'active' ), true ],
+		[ 'an unavailable module', moduleState( 'stats', 'inactive', { available: false } ), false ],
 		[ 'a forced module', moduleState( 'stats', 'active', { override: 'active' } ), false ],
 		[
 			'a forced plugin',
@@ -85,6 +99,11 @@ describe( 'isBulkSwitchable', () => {
 		[
 			'a feature already switching',
 			{ ...pluginState( 'akismet', 'active' ), isSwitching: true } as FeatureState,
+			false,
+		],
+		[
+			'a plugin waiting for an account',
+			{ ...pluginState( 'jetpack-social', 'active' ), accountNeeded: true } as FeatureState,
 			false,
 		],
 		[
@@ -123,8 +142,27 @@ describe( 'useBulkFeatureSwitch', () => {
 			method: 'POST',
 			data: { active: true, modules: [ 'stats' ], plugins: [ 'akismet' ] },
 		} );
-		expect( mockSuccess ).toHaveBeenCalledWith( '2 features activated.' );
+		expect( mockSuccess ).toHaveBeenCalledWith( '2 features activated.', { type: 'snackbar' } );
 		expect( mockError ).not.toHaveBeenCalled();
+	} );
+
+	it( 'records the plugins the batch switched on in the page state, for readers outside the Features tab', async () => {
+		window.myJetpackInitialState = {
+			products: { items: { videopress: { is_plugin_active: false } } },
+		} as unknown as Window[ 'myJetpackInitialState' ];
+		mockApiFetch.mockImplementation( () =>
+			Promise.resolve( {
+				state: { features: [ { product: 'videopress', plugin_status: 'active' } ] },
+				failed: [],
+			} )
+		);
+		const { result } = renderBulk();
+
+		await act( () =>
+			result.current.bulk.run( [ pluginState( 'jetpack-videopress', 'inactive' ) ], true )
+		);
+
+		expect( window.myJetpackInitialState.products.items.videopress.is_plugin_active ).toBe( true );
 	} );
 
 	it( 'holds every row at the asked-for value until the batch and the modules have landed', async () => {
@@ -138,7 +176,11 @@ describe( 'useBulkFeatureSwitch', () => {
 		let run: Promise< BulkOutcome > = Promise.resolve( { attempted: 0, failed: [] } );
 		act( () => {
 			run = result.current.bulk.run(
-				[ moduleState( 'stats', 'active' ), pluginState( 'akismet', 'active' ) ],
+				[
+					moduleState( 'stats', 'active' ),
+					pluginState( 'akismet', 'active' ),
+					moduleState( 'monitor', 'active', { available: false } ),
+				],
 				false
 			);
 		} );
@@ -149,7 +191,7 @@ describe( 'useBulkFeatureSwitch', () => {
 		expect( result.current.bulk.isRunning ).toBe( true );
 
 		await waitFor( () => expect( mockApiFetch ).toHaveBeenCalled() );
-		await act( async () => answer( { state: {}, failed: [] } ) );
+		await act( async () => answer( { state: { features: [] }, failed: [] } ) );
 
 		// The response is in, but the modules store has not caught up yet.
 		expect( result.current.requested ).toEqual( bothHeld );
@@ -177,8 +219,10 @@ describe( 'useBulkFeatureSwitch', () => {
 			)
 		);
 
-		expect( mockSuccess ).toHaveBeenCalledWith( '1 feature deactivated.' );
-		expect( mockError ).toHaveBeenCalledWith( 'akismet feature: This plugin runs the page.' );
+		expect( mockSuccess ).toHaveBeenCalledWith( '1 feature deactivated.', { type: 'snackbar' } );
+		expect( mockError ).toHaveBeenCalledWith( 'akismet feature: This plugin runs the page.', {
+			type: 'snackbar',
+		} );
 	} );
 
 	it( 'resolves to the features that failed, so they can be kept for a retry', async () => {
@@ -198,6 +242,11 @@ describe( 'useBulkFeatureSwitch', () => {
 
 		// Both were sent, so the one that came back failed leaves one that did not.
 		expect( outcome ).toEqual( { attempted: 2, failed: [ 'akismet' ] } );
+		expect( mockApiFetch ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				data: { active: false, modules: [ 'stats' ], plugins: [ 'akismet' ] },
+			} )
+		);
 	} );
 
 	it( 'gives features held back for the same reason one notice between them', async () => {
@@ -219,7 +268,9 @@ describe( 'useBulkFeatureSwitch', () => {
 		);
 
 		expect( mockError ).toHaveBeenCalledTimes( 1 );
-		expect( mockError ).toHaveBeenCalledWith( `akismet feature, boost feature: ${ reason }` );
+		expect( mockError ).toHaveBeenCalledWith( `akismet feature, boost feature: ${ reason }`, {
+			type: 'snackbar',
+		} );
 		expect( mockSuccess ).not.toHaveBeenCalled();
 	} );
 
@@ -230,9 +281,24 @@ describe( 'useBulkFeatureSwitch', () => {
 
 		await act( () => result.current.bulk.run( [ moduleState( 'stats', 'inactive' ) ], true ) );
 
-		expect( mockError ).toHaveBeenCalledWith( 'Server error.' );
+		expect( mockError ).toHaveBeenCalledWith( 'Server error.', { type: 'snackbar' } );
 		expect( mockSuccess ).not.toHaveBeenCalled();
 		expect( result.current.requested ).toEqual( {} );
+	} );
+
+	it.each( [
+		[ 'succeeds', () => settled() ],
+		[ 'fails', () => Promise.reject( new Error( 'Server error.' ) ) ],
+	] )( 'marks product ownership stale when the run %s', async ( _, post ) => {
+		mockApiFetch.mockImplementation( post );
+		const invalidate = jest.spyOn( QueryClient.prototype, 'invalidateQueries' );
+
+		const { result } = renderBulk();
+
+		await act( () => result.current.bulk.run( [ pluginState( 'akismet', 'inactive' ) ], true ) );
+
+		expect( invalidate ).toHaveBeenCalledWith( { queryKey: [ 'product ownership' ] } );
+		invalidate.mockRestore();
 	} );
 
 	it( 'does nothing when every feature is already in the asked-for state', async () => {

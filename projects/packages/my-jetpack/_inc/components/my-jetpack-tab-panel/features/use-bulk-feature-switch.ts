@@ -1,10 +1,11 @@
-import { useGlobalNotices } from '@automattic/jetpack-components';
 import { store as modulesStore } from '@automattic/jetpack-shared-stores';
 import { useQueryClient } from '@tanstack/react-query';
 import apiFetch from '@wordpress/api-fetch';
 import { useDispatch } from '@wordpress/data';
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { store as noticesStore } from '@wordpress/notices';
 import { useCallback, useState } from 'react';
+import { QUERY_PRODUCT_BY_OWNERSHIP_KEY } from '../../../data/constants';
 import { hasPlainSwitch } from '../../../data/module-switch';
 import { queueActivationRequest } from '../../../data/queue-activation-request';
 import {
@@ -13,7 +14,8 @@ import {
 	pluginSwitchKey,
 	setRequestedSwitch,
 } from '../../../data/requested-switch-state';
-import { getModuleStatus } from '../../modules-list/utils';
+import { syncPageStateWithFeatures } from '../../../data/utils/page-state-products';
+import { getModuleStatus } from './module-availability';
 import { QUERY_KEY } from './use-main-features';
 import type { FeatureState } from './feature-state';
 
@@ -31,7 +33,8 @@ type BulkResponse = { state: MainFeaturesState; failed: BulkFailure[] };
  * @return Whether the feature can be switched in bulk.
  */
 export function isBulkSwitchable( state: FeatureState ): boolean {
-	if ( state.pending || state.isSwitching ) {
+	// A feature waiting for an account connects one from its own control, which a batch cannot do.
+	if ( state.pending || state.isSwitching || state.accountNeeded ) {
 		return false;
 	}
 
@@ -74,7 +77,7 @@ export type BulkOutcome = {
 export function useBulkFeatureSwitch() {
 	const queryClient = useQueryClient();
 	const { fetchModules } = useDispatch( modulesStore );
-	const { createSuccessNotice, createErrorNotice } = useGlobalNotices();
+	const { createSuccessNotice, createErrorNotice } = useDispatch( noticesStore );
 	const [ isRunning, setIsRunning ] = useState( false );
 
 	const run = useCallback(
@@ -114,6 +117,7 @@ export function useBulkFeatureSwitch() {
 				);
 
 				queryClient.setQueryData( QUERY_KEY, state );
+				syncPageStateWithFeatures( state );
 				// Modules are read from their own store, which has to catch up before the rows
 				// let go of the asked-for value, or they flicker back to the old one first.
 				await fetchModules();
@@ -141,7 +145,7 @@ export function useBulkFeatureSwitch() {
 						),
 						succeeded
 					);
-					createSuccessNotice( active ? activated : deactivated );
+					createSuccessNotice( active ? activated : deactivated, { type: 'snackbar' } );
 				}
 
 				// One notice per reason, naming every feature it held back.
@@ -159,19 +163,24 @@ export function useBulkFeatureSwitch() {
 							__( '%1$s: %2$s', 'jetpack-my-jetpack' ),
 							names.join( ', ' ),
 							message
-						)
+						),
+						{ type: 'snackbar' }
 					)
 				);
 			} catch ( error ) {
 				// The request as a whole failed, so the site may have switched some, all or none.
 				failedSlugs = targets.map( state => state.feature.slug );
-				queryClient.invalidateQueries( { queryKey: QUERY_KEY } );
-				await fetchModules();
 				createErrorNotice(
 					( error as { message?: string } )?.message ||
-						__( 'Could not change the selected features. Please try again.', 'jetpack-my-jetpack' )
+						__( 'Could not change the selected features. Please try again.', 'jetpack-my-jetpack' ),
+					{ type: 'snackbar' }
 				);
+				// The run stays busy until this lands.
+				await queryClient.invalidateQueries( { queryKey: QUERY_KEY } );
+				await fetchModules();
 			} finally {
+				// Even a failed run may have switched some, which can move products between ownership groups.
+				queryClient.invalidateQueries( { queryKey: [ QUERY_PRODUCT_BY_OWNERSHIP_KEY ] } );
 				held.forEach( ( { key, token } ) => clearRequestedSwitch( key, token ) );
 				setIsRunning( false );
 			}

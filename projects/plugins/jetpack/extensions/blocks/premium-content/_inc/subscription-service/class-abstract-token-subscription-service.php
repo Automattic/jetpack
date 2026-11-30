@@ -25,6 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 abstract class Abstract_Token_Subscription_Service implements Subscription_Service {
 
 	const JWT_AUTH_TOKEN_COOKIE_NAME                   = 'wp-jp-premium-content-session'; // wp prefix helps with skipping batcache
+	const SILENT_SUBSCRIBER_CHECK_COOKIE               = 'jp-sub-check';
 	const DECODE_EXCEPTION_FEATURE                     = 'memberships';
 	const DECODE_EXCEPTION_MESSAGE                     = 'Problem decoding provided token';
 	const REST_URL_ORIGIN                              = 'https://subscribe.wordpress.com/';
@@ -41,6 +42,13 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 	 * @var int|null
 	 */
 	protected $user_id = null;
+
+	/**
+	 * Whether editorial permissions satisfy subscription requirements.
+	 *
+	 * @var bool
+	 */
+	private $allow_editor_access = true;
 
 	/**
 	 * Constructor
@@ -286,12 +294,13 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 	 *
 	 * @inheritDoc
 	 *
-	 * @param array $valid_plan_ids List of valid plan IDs.
-	 * @param array $access_level Access level for content.
+	 * @param array    $valid_plan_ids List of valid plan IDs.
+	 * @param string   $access_level Access level for content.
+	 * @param int|null $post_id Post to gate against. Defaults to the loop post, which is only right while rendering it.
 	 *
 	 * @return bool Whether the user can view the content
 	 */
-	public function visitor_can_view_content( $valid_plan_ids, $access_level ) {
+	public function visitor_can_view_content( $valid_plan_ids, $access_level, $post_id = null ) {
 		global $current_user;
 		$old_user = $current_user; // backup the current user so we can set the current user to the token user for paywall purposes
 
@@ -344,10 +353,30 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 			}
 		}
 
-		$has_access = $this->user_has_access( $access_level, $is_blog_subscriber, $is_paid_subscriber, get_the_ID(), $subscriptions );
+		$has_access = $this->user_has_access( $access_level, $is_blog_subscriber, $is_paid_subscriber, null === $post_id ? get_the_ID() : $post_id, $subscriptions );
 		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$current_user = $old_user;
 		return $has_access;
+	}
+
+	/**
+	 * Check subscription entitlement without granting access for editing the post.
+	 *
+	 * @since 16.4
+	 *
+	 * @param array    $valid_plan_ids Required subscription plan IDs.
+	 * @param string   $access_level   Required access level.
+	 * @param int|null $post_id        Post to check, or the loop post when omitted.
+	 * @return bool Whether the visitor meets the subscription requirement.
+	 */
+	public function visitor_has_subscription_access( $valid_plan_ids, $access_level, $post_id = null ) {
+		$allow_editor_access       = $this->allow_editor_access;
+		$this->allow_editor_access = false;
+		try {
+			return $this->visitor_can_view_content( $valid_plan_ids, $access_level, $post_id );
+		} finally {
+			$this->allow_editor_access = $allow_editor_access;
+		}
 	}
 
 	/**
@@ -392,7 +421,7 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 	 */
 	protected function user_has_access( $access_level, $is_blog_subscriber, $is_paid_subscriber, $post_id, $user_abbreviated_subscriptions ) {
 
-		if ( is_user_logged_in() && current_user_can( 'edit_post', $post_id ) ) {
+		if ( $this->allow_editor_access && is_user_logged_in() && current_user_can( 'edit_post', $post_id ) ) {
 			// Admin has access
 			$has_access = true;
 		} else {
@@ -783,6 +812,26 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 		if ( ! headers_sent() ) {
 			// phpcs:ignore Jetpack.Functions.SetCookie.FoundNonHTTPOnlyFalse
 			setcookie( self::JWT_AUTH_TOKEN_COOKIE_NAME, '', 1, '/', '', is_ssl(), false );
+		}
+	}
+
+	/**
+	 * Pause the paywall's silent subscriber check for a month, so a subscriber who logs out
+	 * isn't signed straight back in from their WordPress.com session. The check's script
+	 * reads this cookie, so it can't be httponly.
+	 *
+	 * @since 16.5
+	 */
+	public static function pause_silent_subscriber_check() {
+		$_COOKIE[ self::SILENT_SUBSCRIBER_CHECK_COOKIE ] = '1';
+
+		if ( defined( 'TESTING_IN_JETPACK' ) && TESTING_IN_JETPACK ) {
+			return;
+		}
+
+		if ( ! headers_sent() ) {
+			// phpcs:ignore Jetpack.Functions.SetCookie.FoundNonHTTPOnlyFalse
+			setcookie( self::SILENT_SUBSCRIBER_CHECK_COOKIE, '1', strtotime( '+1 month' ), '/', '', is_ssl(), false );
 		}
 	}
 

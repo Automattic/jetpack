@@ -1,34 +1,39 @@
 /**
  * External dependencies
  */
-import { usePrefetchViewerCountry } from '@jetpack-premium-analytics/data';
+import { isStatsFeatureLocked, usePrefetchViewerCountry } from '@jetpack-premium-analytics/data';
 import {
 	LeaderboardChart,
+	LOCATIONS_GEO_MODES,
 	LocationsGeoChart,
-	ReportLink,
+	LockedWidget,
 	WIDGET_ROW_LIMIT,
 	WidgetBackLink,
-	WidgetFooter,
 	WidgetRoot,
 	WidgetState,
 	buildLeaderboardRow,
-	calculateDelta,
 	flagUrl,
-	getCombinedPeriodMax,
-	sharePercentage,
+	getLocationsReportSection,
+	getLocationsSectionLabel,
+	locationsCsvExporter,
 	useWidgetDrillDown,
 	useWidgetRootContext,
 	type LeaderboardChartData,
 	type LocationsGeoRow,
+	type LocationsScope,
 	type ReportParamsFieldAttributes,
+	useReportActions,
 } from '@jetpack-premium-analytics/widgets-toolkit';
+import { Disabled } from '@wordpress/components';
 import { useCallback, useMemo } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Stack } from '@jetpack-premium-analytics/externals';
 /**
  * Internal dependencies
  */
+import { useNoViewsEmptyState } from '../use-no-views-empty-state';
 import styles from './style.module.css';
+import useHeldLevel from './use-held-level';
 import useLocationViews, { type GeoMode, type LocationView } from './use-location-views';
 import { type LocationsAttributes } from './widget';
 /**
@@ -47,20 +52,16 @@ type LocationsDrillDown = {
 	region?: string;
 };
 
-// Tab ids owned by the Locations report; `ReportLink` takes a bare string, so
-// naming them here is what catches a typo at build time.
-type LocationsReportSection = 'countries' | 'regions' | 'cities';
-
-const REPORT_SECTIONS: Record< GeoGranularity, LocationsReportSection > = {
-	country: 'countries',
-	region: 'regions',
-	city: 'cities',
-};
 const DEFAULT_GEO_GRANULARITY: GeoGranularity = 'country';
 
 type LocationsInnerProps = {
 	geoGranularity: NonNullable< LocationsAttributes[ 'geoGranularity' ] >;
 };
+
+/** The level a drill-down depth lists: depth 1 is a country's regions, depth 2 a region's cities. */
+function getLevelMode( depth: number, geoGranularity: GeoGranularity ): GeoMode {
+	return depth === 0 ? geoGranularity : ( [ 'region', 'city' ] as const )[ depth - 1 ];
+}
 
 /**
  * Locations widget inner component. Reads report params from WidgetRoot
@@ -79,23 +80,51 @@ function LocationsInner( { geoGranularity }: LocationsInnerProps ) {
 	} = useWidgetDrillDown< LocationsDrillDown >();
 
 	const focusCountry = drillDownPath?.country;
-	let geoMode: GeoMode = geoGranularity;
+	let drillDepth = 0;
 	if ( drillDownPath ) {
-		geoMode = drillDownPath.region ? 'city' : 'region';
+		drillDepth = drillDownPath.region ? 2 : 1;
 	}
+	const geoMode = getLevelMode( drillDepth, geoGranularity );
 
-	const { data, hasComparison, isLoading, isFetching, isError, refetch } = useLocationViews( {
+	const scope = useMemo(
+		(): LocationsScope | undefined =>
+			drillDownPath
+				? { country: drillDownPath.country.code, region: drillDownPath.region }
+				: undefined,
+		[ drillDownPath ]
+	);
+
+	const views = useLocationViews( {
 		reportParams,
 		max: WIDGET_ROW_LIMIT,
 		geoMode,
-		filter: drillDownPath
-			? { country: drillDownPath.country.code, region: drillDownPath.region }
-			: undefined,
+		filter: scope,
 	} );
 
+	const { isLoading, isFetching, isError, refetch } = views;
+	const {
+		data,
+		hasComparison,
+		isHeld,
+		drillDepth: shownDepth,
+	} = useHeldLevel( { ...views, drillDepth, reportParams } );
+	const rowsLabel = getLocationsSectionLabel(
+		getLocationsReportSection( getLevelMode( shownDepth, geoGranularity ) )
+	);
+	const emptyState = useNoViewsEmptyState(
+		{ isLoading: isLoading && ! isHeld, isError, isEmpty: data.length === 0 },
+		__( 'You don’t have locations recorded yet.', 'jetpack-premium-analytics-pkg' )
+	);
+
+	const csvExporter = useMemo(
+		() => locationsCsvExporter( getLocationsReportSection( geoMode ), scope ),
+		[ geoMode, scope ]
+	);
+
+	// The held level's rows would land on the wrong map, so the map waits empty for the new ones.
 	const geoRows = useMemo(
 		(): LocationsGeoRow[] =>
-			data
+			( isHeld ? [] : data )
 				.filter( location => location.countryCode )
 				.map( location => ( {
 					label: location.label,
@@ -104,12 +133,16 @@ function LocationsInner( { geoGranularity }: LocationsInnerProps ) {
 					countryFull: location.countryFull,
 					coordinates: location.coordinates,
 				} ) ),
-		[ data ]
+		[ data, isHeld ]
 	);
+
+	const regionsLocked = isStatsFeatureLocked( 'regions-cities' );
 
 	const leaderboardData = useMemo( () => {
 		const getDrillDownAction = ( location: LocationView ) => {
-			if ( ! location.countryCode ) {
+			// The previous level's rows would drill with the new level's mode. Dropping the
+			// buttons also unmounts a focused one, which `WidgetState` catches.
+			if ( isHeld || ! location.countryCode || regionsLocked ) {
 				return { kind: 'static' as const };
 			}
 
@@ -142,14 +175,8 @@ function LocationsInner( { geoGranularity }: LocationsInnerProps ) {
 			return { kind: 'static' as const };
 		};
 
-		const maxValue = getCombinedPeriodMax(
-			data.map( location => location.value ),
-			hasComparison ? data.map( location => location.previousValue ) : []
-		);
-
 		return data.map( location => {
 			const imageUrl = flagUrl( location.countryCode );
-			const previousValue = location.previousValue;
 
 			return {
 				id: location.key,
@@ -163,19 +190,10 @@ function LocationsInner( { geoGranularity }: LocationsInnerProps ) {
 					action: getDrillDownAction( location ),
 				} ),
 				currentValue: location.value,
-				previousValue,
-				currentShare: sharePercentage( location.value, maxValue ),
-				previousShare:
-					hasComparison && previousValue !== undefined
-						? sharePercentage( previousValue, maxValue )
-						: undefined,
-				delta:
-					hasComparison && previousValue !== undefined
-						? calculateDelta( location.value, previousValue )
-						: undefined,
+				previousValue: location.previousValue,
 			};
 		} ) as LeaderboardChartData;
-	}, [ data, geoMode, hasComparison, setDrillDownPath ] );
+	}, [ data, geoMode, isHeld, regionsLocked, setDrillDownPath ] );
 
 	// From a Countries-mode region, Back returns to that country's regions.
 	const parentCountry =
@@ -214,6 +232,17 @@ function LocationsInner( { geoGranularity }: LocationsInnerProps ) {
 		</Stack>
 	) : null;
 
+	// View all opens the whole tab; only the download follows the drill-down.
+	useReportActions( {
+		report: 'locations',
+		section: getLocationsReportSection( geoGranularity ),
+		csv: {
+			exporter: csvExporter,
+			status: { isLoading, isError },
+			rowCount: data.length,
+		},
+	} );
+
 	// The back link stays a sibling of <WidgetState> so users can drill back up
 	// from an empty or failed drilled view.
 	return (
@@ -221,7 +250,7 @@ function LocationsInner( { geoGranularity }: LocationsInnerProps ) {
 			{ bodyHeader }
 			<div className={ styles.stateArea }>
 				<WidgetState
-					isLoading={ isLoading }
+					isLoading={ emptyState.isLoading }
 					isFetching={ isFetching }
 					isError={ isError }
 					isEmpty={ data.length === 0 }
@@ -234,21 +263,24 @@ function LocationsInner( { geoGranularity }: LocationsInnerProps ) {
 							{ label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch },
 						],
 					} }
+					empty={ emptyState.empty }
 				>
 					<div className={ styles.chartArea }>
-						<div className={ styles.leaderboardPanel }>
+						<Disabled isDisabled={ isHeld } className={ styles.leaderboardPanel }>
 							<LeaderboardChart
 								data={ leaderboardData }
+								loading={ isHeld }
 								withOverlayLabel
 								withComparison={ hasComparison }
 								showLegend={ false }
+								columns={ { label: rowsLabel, metric: 'views' } }
 								dataFormat={ {
 									type: 'number',
 									options: { useMultipliers: true, decimals: 0 },
 								} }
 								className={ styles.leaderboard }
 							/>
-						</div>
+						</Disabled>
 						<div className={ styles.geoChart }>
 							<LocationsGeoChart
 								rows={ geoRows }
@@ -273,20 +305,26 @@ export default function Locations( { attributes = {} }: LocationsWidgetProps ) {
 	// A persisted layout can carry a granularity this widget no longer knows, and
 	// it becomes both an endpoint path segment and a report tab.
 	const storedGranularity = attributes?.geoGranularity ?? DEFAULT_GEO_GRANULARITY;
-	// `in` would also accept inherited keys such as `toString`, which would then
-	// reach the endpoint as a path segment.
-	const geoGranularity = Object.prototype.hasOwnProperty.call( REPORT_SECTIONS, storedGranularity )
+	const geoGranularity = ( Object.values( LOCATIONS_GEO_MODES ) as string[] ).includes(
+		storedGranularity
+	)
 		? storedGranularity
 		: DEFAULT_GEO_GRANULARITY;
+
+	// Regions and cities are paid on plans that keep countries; without countries the whole widget locks.
+	if ( geoGranularity !== 'country' && isStatsFeatureLocked( 'regions-cities' ) ) {
+		return (
+			<WidgetRoot attributes={ attributes }>
+				<LockedWidget feature="regions-cities" />
+			</WidgetRoot>
+		);
+	}
 
 	return (
 		<WidgetRoot attributes={ attributes }>
 			<div className={ styles.root }>
 				{ /* Keyed so a drill-down picked in one mode never outlives a switch to another. */ }
 				<LocationsInner key={ geoGranularity } geoGranularity={ geoGranularity } />
-				<WidgetFooter>
-					<ReportLink report="locations" section={ REPORT_SECTIONS[ geoGranularity ] } />
-				</WidgetFooter>
 			</div>
 		</WidgetRoot>
 	);

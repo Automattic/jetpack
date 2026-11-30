@@ -31,8 +31,27 @@
 	text-decoration: none;
 }
 
+/* `@wordpress/ui`'s Link zeroes `border-radius` on hover, outranking
+ * DataViews' media radius; the element selector outranks it back. */
+.root :global(a.dataviews-column-primary__media) {
+	border-radius: var(--wpds-border-radius-md);
+}
+
 .root :global(.dataviews-view-table tbody a:any-link:hover),
 .root :global(.dataviews-view-table tbody a:any-link:focus-visible) {
 	color: var(--wpds-color-foreground-interactive-brand);
 	text-decoration: underline;
+}
+
+/* DataViews holds every column at 15ch, more than a number needs, and the
+ * title pays for it on a phone. Remove with WordPress/gutenberg#87226. */
+.root :global(.dataviews-view-table tbody .dataviews-view-table__cell-content-wrapper.dataviews-view-table__cell-align-end) {
+	min-inline-size: 0;
+}
+
+/* DataViews holds the title column at 15ch too, which a phone cannot
+ * afford once the numbers give way. Remove with WordPress/gutenberg#87408. */
+.root :global(.dataviews-view-table tbody .dataviews-view-table__primary-column-content:not(.dataviews-column-primary__media)),
+.root :global(.dataviews-view-table tbody .dataviews-view-table__primary-column-content .dataviews-view-table__cell-content-wrapper:not(.dataviews-column-primary__media)) {
+	min-inline-size: 8ch;
 }

@@ -28,8 +28,20 @@ const LABELS = {
 };
 
 describe( 'MonthlyHeatmap', () => {
+	const originalResizeObserver = globalThis.ResizeObserver;
+
 	beforeAll( () => {
 		( globalThis as { ResizeObserver?: unknown } ).ResizeObserver = ResizeObserverStub;
+	} );
+
+	afterAll( () => {
+		globalThis.ResizeObserver = originalResizeObserver;
+	} );
+
+	it( 'names the chart from chartTitle', () => {
+		render( <MonthlyHeatmap rows={ ROWS } { ...LABELS } chartTitle="Views over years" /> );
+
+		expect( screen.getByRole( 'grid', { name: 'Chart: Views over years' } ) ).toBeInTheDocument();
 	} );
 
 	it( 'lays the years out newest first under the month names and a Totals column', () => {
@@ -67,6 +79,48 @@ describe( 'MonthlyHeatmap', () => {
 
 		expect( screen.getByRole( 'gridcell', { name: 'Mar 2026: 40' } ) ).toBeInTheDocument();
 		expect( screen.queryByRole( 'gridcell', { name: /Dec 2026/ } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'marks a listed month as incomplete and keeps its figure', async () => {
+		const user = userEvent.setup();
+		render(
+			<MonthlyHeatmap rows={ ROWS } { ...LABELS } partialMonths={ [ { year: 2026, month: 2 } ] } />
+		);
+
+		const partial = screen.getByTestId( 'heatmap-cell-partial' );
+		expect( partial ).toHaveAccessibleName( /^Mar 2026: 40/ );
+		expect( screen.getAllByTestId( 'heatmap-cell-partial' ) ).toHaveLength( 1 );
+		expect( screen.getByRole( 'gridcell', { name: 'Feb 2026: 0' } ) ).not.toHaveAttribute(
+			'data-testid',
+			'heatmap-cell-partial'
+		);
+
+		await user.hover( partial );
+		expect( screen.getByRole( 'tooltip' ) ).toHaveTextContent( 'Mar 2026 (incomplete month)' );
+	} );
+
+	it( 'colors the months on the scale it is handed', () => {
+		render( <MonthlyHeatmap rows={ ROWS } { ...LABELS } scale="log" /> );
+
+		// 10 of a 5-to-40 series: a quarter of the way up in log space, a seventh of it by distance.
+		expect(
+			screen
+				.getByRole( 'gridcell', { name: 'Nov 2025: 10' } )
+				.style.getPropertyValue( '--a8c-charts-heatmap-cell-intensity' )
+		).toBe( '0.25' );
+	} );
+
+	it( 'ignores a target without a month, and a month outside the covered span', () => {
+		render(
+			<MonthlyHeatmap
+				rows={ ROWS }
+				{ ...LABELS }
+				partialMonths={ [ { year: 2026 }, { year: 2025, month: 0 } ] }
+			/>
+		);
+
+		expect( screen.queryByTestId( 'heatmap-cell-partial' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'gridcell', { name: 'Totals 2026: 45' } ) ).toBeInTheDocument();
 	} );
 
 	it( 'names a hovered month by month and year, and a hovered roll-up by the year alone', async () => {

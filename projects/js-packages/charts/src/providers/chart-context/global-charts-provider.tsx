@@ -1,4 +1,3 @@
-import { color as d3Color } from '@visx/vendor/d3-color';
 import {
 	createContext,
 	useCallback,
@@ -14,6 +13,7 @@ import {
 import '../../styles/chart-scope.scss';
 import { CHART_SCOPE_CLASS } from '../../styles/chart-scope-class';
 import {
+	createCssVariableResolver,
 	getItemShapeStyles,
 	getSeriesBarStyles,
 	getSeriesLineStyles,
@@ -28,10 +28,12 @@ import { ChartScopeContext } from '../chart-scope/chart-scope-context';
 import {
 	BACKGROUND_FALLBACK,
 	CATALOG_POINTERS,
+	COMPARISON_FALLBACK,
 	LABEL_FALLBACK,
 	LABEL_INVERSE_FALLBACK,
 } from './private/catalog-pointers';
 import { createPaletteGenerator } from './private/palette-generator';
+import { resolveOpaqueHex } from './private/resolve-opaque-hex';
 import { SERIES_PALETTE_POINTERS, SERIES_SLOT_1_FALLBACK } from './private/series-palette';
 import { defaultTheme } from './themes';
 import type { GlobalChartsContextValue, ChartRegistration } from './types';
@@ -41,20 +43,10 @@ import type { FC, ReactNode } from 'react';
 interface ColorCache {
 	colors: string[];
 	background: string;
+	comparison: string;
 	labelColors: string[];
 	colorAt: ( index: number ) => string;
 }
-
-// A see-through color (transparent, or any alpha below 1) says nothing about what it will look like
-// over the chart, so it resolves to null rather than let its RGB leak into the palette.
-const resolveOpaqueHex = ( pointer: string, element: HTMLElement | null ): string | null => {
-	const raw = resolveCssVariable( pointer, element );
-	if ( ! raw || d3Color( raw )?.opacity !== 1 ) {
-		return null;
-	}
-	const hex = normalizeColorToHex( pointer, element, resolveCssVariable );
-	return isValidHexColor( hex ) ? hex : null;
-};
 
 const PLACEHOLDER_LABEL_COLORS = [ LABEL_FALLBACK, LABEL_INVERSE_FALLBACK ];
 
@@ -113,6 +105,7 @@ export const GlobalChartsProvider: FC< GlobalChartsProviderProps > = ( {
 	const [ colorCache, setColorCache ] = useState< ColorCache >( () => ( {
 		colors: [],
 		background: BACKGROUND_FALLBACK,
+		comparison: COMPARISON_FALLBACK,
 		labelColors: PLACEHOLDER_LABEL_COLORS,
 		colorAt: createPaletteGenerator(
 			[ SERIES_SLOT_1_FALLBACK ],
@@ -143,16 +136,19 @@ export const GlobalChartsProvider: FC< GlobalChartsProviderProps > = ( {
 			}
 		}
 
+		const resolveAtWrapper = createCssVariableResolver( wrapperRef.current );
 		const backgroundHex =
-			resolveOpaqueHex( CATALOG_POINTERS.background, wrapperRef.current ) ?? BACKGROUND_FALLBACK;
+			resolveOpaqueHex( CATALOG_POINTERS.background, resolveAtWrapper ) ?? BACKGROUND_FALLBACK;
 		// The two roles pie labels choose between on a fill; one left see-through is never painted there.
 		const labelColors = [ CATALOG_POINTERS.label, CATALOG_POINTERS.labelInverse ]
-			.map( pointer => resolveOpaqueHex( pointer, wrapperRef.current ) )
+			.map( pointer => resolveOpaqueHex( pointer, resolveAtWrapper ) )
 			.filter( ( hex ): hex is string => hex !== null );
 
 		setColorCache( {
 			colors: resolvedColors,
 			background: backgroundHex,
+			comparison:
+				resolveOpaqueHex( CATALOG_POINTERS.comparison, resolveAtWrapper ) ?? COMPARISON_FALLBACK,
 			labelColors,
 			colorAt: createPaletteGenerator( resolvedColors, backgroundHex, labelColors ),
 		} );
@@ -380,6 +376,8 @@ export const GlobalChartsProvider: FC< GlobalChartsProviderProps > = ( {
 			theme: providerTheme,
 			formatting,
 			getElementStyles,
+			backgroundColor: colorCache.background,
+			comparisonColor: colorCache.comparison,
 			toggleSeriesVisibility,
 			setSeriesVisibility,
 			setChartHiddenSeries,
@@ -397,6 +395,8 @@ export const GlobalChartsProvider: FC< GlobalChartsProviderProps > = ( {
 			providerTheme,
 			formatting,
 			getElementStyles,
+			colorCache.background,
+			colorCache.comparison,
 			toggleSeriesVisibility,
 			setSeriesVisibility,
 			setChartHiddenSeries,

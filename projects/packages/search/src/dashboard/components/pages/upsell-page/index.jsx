@@ -22,9 +22,11 @@ import { useDispatch, useSelect } from '@wordpress/data';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useMemo } from 'react';
+import NoticesList from 'components/global-notices';
 import Loading from 'components/loading';
 import Price from 'components/price';
 import SearchPromotionBlock from 'components/search-promotion';
+import useActivateSearchFree from 'hooks/use-activate-search-free';
 import useProductCheckoutWorkflow from 'hooks/use-product-checkout-workflow';
 import { STORE_ID } from 'store';
 
@@ -40,8 +42,10 @@ import './styles.scss';
 export default function UpsellPage( { isLoading = false } ) {
 	// Introduce the gate for new pricing with URL parameter `new_pricing_202208=1`
 	const APINonce = useSelect( select => select( STORE_ID ).getAPINonce(), [] );
+	const APIRoot = useSelect( select => select( STORE_ID ).getAPIRootUrl(), [] );
 	const isNewPricing = useSelect( select => select( STORE_ID ).isNewPricing202208(), [] );
 	const isWpcom = useSelect( select => select( STORE_ID ).isWpcom(), [] );
+	const canAddLicense = useSelect( select => select( STORE_ID ).canAddLicense(), [] );
 	const activateLicenseUrl = useSelect(
 		select => `${ select( STORE_ID ).getSiteAdminUrl() }admin.php?page=my-jetpack#/add-license`
 	);
@@ -80,14 +84,22 @@ export default function UpsellPage( { isLoading = false } ) {
 			isWpcom,
 		} );
 
+	const { run: activateFree, isActivating: isActivatingFree } = useActivateSearchFree( {
+		sendToCheckout: sendToCartFree,
+	} );
+
+	const notices = useSelect( select => select( STORE_ID ).getNotices(), [] );
+	const handleLocalNoticeDismissClick = useDispatch( STORE_ID ).removeNotice;
+
 	const isPageLoading = useSelect(
 		select =>
 			select( STORE_ID ).isResolving( 'getSearchPricing' ) ||
 			! select( STORE_ID ).hasStartedResolution( 'getSearchPricing' ) ||
 			hasCheckoutStartedPaid ||
 			hasCheckoutStartedFree ||
+			isActivatingFree ||
 			isLoading,
-		[ isLoading, hasCheckoutStartedPaid, hasCheckoutStartedFree ]
+		[ isLoading, hasCheckoutStartedPaid, hasCheckoutStartedFree, isActivatingFree ]
 	);
 
 	return (
@@ -95,19 +107,26 @@ export default function UpsellPage( { isLoading = false } ) {
 			{ isPageLoading && <Loading /> }
 			{ ! isPageLoading && (
 				<AdminPage
+					apiRoot={ APIRoot }
+					apiNonce={ APINonce }
 					title={ 'Search' /** "Search" is a product name, do not translate. */ }
 					subTitle={ __(
 						'Help your visitors find exactly what they are looking for.',
 						'jetpack-search-pkg'
 					) }
 					actions={
-						! isWpcom && (
+						! isWpcom &&
+						canAddLicense && (
 							<Button size="compact" variant="secondary" href={ activateLicenseUrl }>
 								{ __( 'Use license key', 'jetpack-search-pkg' ) }
 							</Button>
 						)
 					}
 				>
+					<NoticesList
+						notices={ notices }
+						handleLocalNoticeDismissClick={ handleLocalNoticeDismissClick }
+					/>
 					{ /*
 					 * `<AdminSectionHero>` has `overflow: hidden` (BFC for margin
 					 * collapse), which under the shared admin-page-layout mixin's
@@ -124,7 +143,7 @@ export default function UpsellPage( { isLoading = false } ) {
 							{ isNewPricing ? (
 								<NewPricingComponent
 									sendToCartPaid={ sendToCartPaid }
-									sendToCartFree={ sendToCartFree }
+									activateFree={ activateFree }
 								/>
 							) : (
 								<OldPricingComponent sendToCart={ sendToCartPaid } />
@@ -177,7 +196,7 @@ const OldPricingComponent = ( { sendToCart } ) => {
 	);
 };
 
-const NewPricingComponent = ( { sendToCartPaid, sendToCartFree } ) => {
+const NewPricingComponent = ( { sendToCartPaid, activateFree } ) => {
 	const siteDomain = useSelect( select => select( STORE_ID ).getCalypsoSlug(), [] );
 	const localeSlug = getUserLocale();
 	const priceBefore = useSelect( select => select( STORE_ID ).getPriceBefore() / 12, [] );
@@ -347,7 +366,7 @@ const NewPricingComponent = ( { sendToCartPaid, sendToCartFree } ) => {
 									currency={ priceCurrencyCode }
 									hidePriceFraction
 								/>
-								<JetpackButton onClick={ sendToCartFree } variant="secondary" fullWidth>
+								<JetpackButton onClick={ activateFree } variant="secondary" fullWidth>
 									{ __( 'Start for free', 'jetpack-search-pkg' ) }
 								</JetpackButton>
 							</PricingTableHeader>

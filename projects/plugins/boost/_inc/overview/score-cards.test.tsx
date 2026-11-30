@@ -1,9 +1,8 @@
 /* eslint-disable testing-library/prefer-user-event */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import GradeExplanation from './grade-explanation';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ScoreCards from './score-cards';
 
-test( 'the Overall information popover shows the summary sentence and every grade range', async () => {
+test( 'the Overall popover shows its summary and grade ranges, closes on Escape, and returns focus', async () => {
 	render(
 		<ScoreCards
 			scores={ {
@@ -23,7 +22,11 @@ test( 'the Overall information popover shows the summary sentence and every grad
 		);
 	}
 	expect( screen.queryByRole( 'table' ) ).not.toBeInTheDocument();
-	fireEvent.click( screen.getByRole( 'button', { name: 'How the overall grade is calculated' } ) );
+	expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+	const trigger = within( screen.getByRole( 'region', { name: 'Overall' } ) ).getByRole( 'button', {
+		name: 'How the overall grade is calculated',
+	} );
+	fireEvent.click( trigger );
 	const dialog = await screen.findByRole( 'dialog', { name: 'Overall grade' } );
 	const popover = within( dialog );
 	expect(
@@ -31,28 +34,22 @@ test( 'the Overall information popover shows the summary sentence and every grad
 			'Your overall score is a summary of your first Cornerstone Page across both mobile and desktop devices.'
 		)
 	).toBeVisible();
-	expect( dialog ).not.toHaveTextContent( /general idea/ );
 	expect( popover.getAllByRole( 'table' ) ).toHaveLength( 2 );
 	for ( const [ grade, range ] of [
-		[ 'A', '90+' ],
-		[ 'B', '75 - 90' ],
-		[ 'C', '50 - 75' ],
-		[ 'D', '35 - 50' ],
-		[ 'E', '25 - 35' ],
-		[ 'F', '0 - 25' ],
+		[ 'A', 'Over 90' ],
+		[ 'B', 'Over 75 to 90' ],
+		[ 'C', 'Over 50 to 75' ],
+		[ 'D', 'Over 35 to 50' ],
+		[ 'E', 'Over 25 to 35' ],
+		[ 'F', '25 or below' ],
 	] ) {
 		const row = within( popover.getByRole( 'row', { name: `${ grade } ${ range }` } ) );
 		expect( row.getByRole( 'cell', { name: range } ) ).toBeVisible();
 	}
-} );
-
-test( 'the legacy grade explanation keeps its full default description', () => {
-	render( <GradeExplanation /> );
-	expect(
-		screen.getByText(
-			"Your overall score is a summary of your first Cornerstone Page across both mobile and desktop devices. It gives a general idea of your site's overall performance."
-		)
-	).toBeInTheDocument();
+	expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
+	fireEvent.keyDown( dialog, { key: 'Escape' } );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( trigger ).toHaveFocus();
 } );
 
 test.each( [
@@ -76,20 +73,20 @@ test.each( [
 		expect( overall.getByText( String( label ) ) ).toHaveClass(
 			`jetpack-boost-overview__tier--${ tier }`
 		);
-		expect( overall.queryByRole( 'progressbar' ) ).not.toBeInTheDocument();
+		expect( overall.queryByRole( 'meter' ) ).not.toBeInTheDocument();
 	}
 );
 
 test.each( [
-	[ 75, 'Good', 'good' ],
+	[ 90, 'Good', 'good' ],
 	[ 60, 'Could improve', 'medium' ],
 	[ 40, 'Poor', 'poor' ],
-] )( 'renders device score %s with its tier and progress color', ( score, label, tier ) => {
+] )( 'renders device score %s with its tier and delta', ( score, label, tier ) => {
 	render(
 		<ScoreCards
 			scores={ {
 				current: { mobile: Number( score ), desktop: Number( score ) },
-				noBoost: null,
+				noBoost: { mobile: Number( score ) - 10, desktop: Number( score ) - 10 },
 				isStale: false,
 			} }
 		/>
@@ -99,48 +96,65 @@ test.each( [
 		expect( card.getByText( String( label ) ) ).toHaveClass(
 			`jetpack-boost-overview__tier--${ tier }`
 		);
-		const progress = card.getByRole( 'progressbar', { name: device } );
+		expect( card.getByText( String( score ) ) ).toBeVisible();
+		expect( card.getByText( '+10 points' ) ).toBeVisible();
+		const progress = card.getByRole( 'meter', { name: device } );
 		expect( progress ).toHaveValue( Number( score ) );
-		// eslint-disable-next-line testing-library/no-node-access -- ProgressBar applies color classes to its wrapper.
-		expect( progress.parentElement ).toHaveClass(
-			'jetpack-boost-overview__progress',
-			`jetpack-boost-overview__progress--${ tier }`
-		);
 	}
 } );
 
-test.each( [
-	[ 'positive', 70, '+10 points', 'informational' ],
-	[ 'zero', 80, '0 points', 'none' ],
-	[ 'negative', 90, '0 points', 'none' ],
-] )( 'shows a %s delta badge', ( _description, baseline, label, intent ) => {
-	render(
-		<ScoreCards
-			scores={ {
-				current: { desktop: 80, mobile: 80 },
-				noBoost: { desktop: Number( baseline ), mobile: Number( baseline ) },
-				isStale: false,
-			} }
-		/>
-	);
-	const card = within( screen.getByRole( 'region', { name: 'Desktop' } ) );
-	expect( card.getByText( label ) ).toBeVisible();
-	expect( card.getByText( label ) ).toHaveClass( new RegExp( `__is-${ intent }-intent$` ) );
-} );
+test.each< [ string, number, string, string, number, string, string[] ] >( [
+	[ 'positive', 70, '+10 points', 'informational', 80, 'Good', [] ],
+	[ 'zero', 80, '0 points', 'none', 80, 'Good', [] ],
+	[ 'negative', 60, '0 points', 'none', 40, 'Poor', [ '-20 points' ] ],
+] )(
+	'shows a %s delta badge with its score and tier',
+	( _description, baseline, label, intent, score, tierLabel, absentLabels ) => {
+		render(
+			<ScoreCards
+				scores={ {
+					current: { desktop: Number( score ), mobile: Number( score ) },
+					noBoost: { desktop: Number( baseline ), mobile: Number( baseline ) },
+					isStale: false,
+				} }
+			/>
+		);
+		const card = within( screen.getByRole( 'region', { name: 'Desktop' } ) );
+		expect( card.getByText( label ) ).toBeVisible();
+		expect( card.getByText( label ) ).toHaveClass( new RegExp( `__is-${ intent }-intent$` ) );
+		expect( card.getByRole( 'meter', { name: 'Desktop' } ) ).toHaveValue( Number( score ) );
+		expect( card.getByText( tierLabel ) ).toBeVisible();
+		expect( card.getByRole( 'button', { name: 'About points' } ) ).toBeVisible();
+		for ( const absentLabel of absentLabels ) {
+			expect( card.queryByText( absentLabel ) ).not.toBeInTheDocument();
+		}
+	}
+);
 
-test( 'hides unknown and stale deltas', () => {
+test( 'hides unknown and stale deltas while retaining measured scores', () => {
 	const scores = {
-		current: { desktop: 80, mobile: 60 },
-		noBoost: null,
+		current: { desktop: 91, mobile: 61 },
+		noBoost: { desktop: 81, mobile: 61 },
 		isStale: false,
 	};
 	const { rerender } = render( <ScoreCards scores={ scores } /> );
-	expect( screen.queryByText( /points/ ) ).not.toBeInTheDocument();
-	expect( screen.queryByRole( 'button', { name: 'About points' } ) ).not.toBeInTheDocument();
-	rerender(
-		<ScoreCards scores={ { ...scores, noBoost: { desktop: 70, mobile: 50 }, isStale: true } } />
-	);
-	expect( screen.queryByText( /points/ ) ).not.toBeInTheDocument();
+	expect( screen.getByText( '+10 points' ) ).toBeVisible();
+	for ( const unavailable of [
+		{ ...scores, isStale: true },
+		{ ...scores, noBoost: null },
+	] ) {
+		rerender( <ScoreCards scores={ unavailable } /> );
+		expect( screen.queryByText( /points/ ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'About points' } ) ).not.toBeInTheDocument();
+		for ( const [ device, score ] of [
+			[ 'Desktop', 91 ],
+			[ 'Mobile', 61 ],
+		] as const ) {
+			const card = within( screen.getByRole( 'region', { name: device } ) );
+			expect( card.getByText( String( score ) ) ).toBeVisible();
+			expect( card.getByRole( 'meter', { name: device } ) ).toHaveValue( score );
+		}
+	}
 } );
 
 test( 'opens the points explanation beside the badge', async () => {
@@ -226,7 +240,7 @@ test( 'shows one calculating status instead of the score sections before scores 
 		/>
 	);
 	expect( screen.getByRole( 'heading', { level: 2, name: 'Your site speed' } ) ).toBeVisible();
-	expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Calculating…' );
+	expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Checking site speed…' );
 	const progress = screen.getByRole( 'progressbar', { name: 'Testing site speed' } );
 	expect( progress ).not.toHaveAttribute( 'value' );
 	expect( progress ).not.toHaveAttribute( 'aria-valuenow' );
@@ -237,6 +251,62 @@ test( 'shows one calculating status instead of the score sections before scores 
 	expect( screen.queryByText( '80' ) ).not.toBeInTheDocument();
 } );
 
+test( 'advances the estimated percentage between polls without changing the announcement', () => {
+	jest.useFakeTimers();
+	try {
+		render(
+			<ScoreCards
+				scores={ { current: { desktop: 80, mobile: 60 }, noBoost: null, isStale: false } }
+				isRunning
+				progress={ { elapsed: 20, expected: 40, receivedAt: Date.now() } }
+			/>
+		);
+		const progress = screen.getByRole( 'progressbar', { name: 'Testing site speed' } );
+		expect( progress ).toHaveValue( 45 );
+		expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Checking site speed… 45%' );
+		act( () => jest.advanceTimersByTime( 4000 ) );
+		expect( progress ).toHaveValue( 54 );
+		expect( screen.getByText( '54%', { exact: false } ) ).toHaveAttribute( 'aria-hidden', 'true' );
+	} finally {
+		jest.useRealTimers();
+	}
+} );
+
+test.each( [
+	[ 'queued', 'Waiting to start…' ],
+	[ 'mobile', 'Testing mobile…' ],
+	[ 'desktop', 'Testing desktop…' ],
+] as const )( 'names the %s step the cloud reports', ( stage, message ) => {
+	render(
+		<ScoreCards
+			scores={ { current: { desktop: 80, mobile: 60 }, noBoost: null, isStale: false } }
+			isRunning
+			progress={ { elapsed: 0, expected: 40, stage, receivedAt: Date.now() } }
+		/>
+	);
+	expect( screen.getByRole( 'status' ) ).toHaveTextContent( message );
+} );
+
+test( 'shows a device score as soon as the cloud has measured it', () => {
+	render(
+		<ScoreCards
+			scores={ { current: { desktop: 80, mobile: 60 }, noBoost: null, isStale: false } }
+			isRunning
+			progress={ {
+				elapsed: 20,
+				expected: 40,
+				stage: 'desktop',
+				scores: { mobile: 71 },
+				receivedAt: Date.now(),
+			} }
+		/>
+	);
+	expect( within( screen.getByRole( 'status' ) ).getByText( 'Mobile: 71' ) ).toHaveClass(
+		'jetpack-boost-overview__tier--good'
+	);
+	expect( screen.queryByText( 'Desktop:', { exact: false } ) ).not.toBeInTheDocument();
+} );
+
 test( 'keeps the live region mounted before adding the calculating message', () => {
 	const scores = { current: { desktop: 80, mobile: 60 }, noBoost: null, isStale: false };
 	const { rerender } = render( <ScoreCards scores={ scores } /> );
@@ -244,7 +314,7 @@ test( 'keeps the live region mounted before adding the calculating message', () 
 	expect( status ).toBeEmptyDOMElement();
 	rerender( <ScoreCards scores={ scores } isLoading isRunning /> );
 	expect( screen.getByRole( 'status' ) ).toBe( status );
-	expect( status ).toHaveTextContent( 'Calculating…' );
+	expect( status ).toHaveTextContent( 'Checking site speed…' );
 	rerender( <ScoreCards scores={ scores } /> );
 	expect( screen.getByRole( 'status' ) ).toBe( status );
 	expect( status ).toBeEmptyDOMElement();
@@ -253,9 +323,9 @@ test( 'keeps the live region mounted before adding the calculating message', () 
 test( 'overlays calculating while retaining hidden scores and restores the row on completion', () => {
 	const scores = { current: { desktop: 80, mobile: 60 }, noBoost: null, isStale: false };
 	const { rerender } = render( <ScoreCards scores={ scores } /> );
-	const desktop = screen.getByRole( 'progressbar', { name: 'Desktop' } );
+	const desktop = screen.getByRole( 'meter', { name: 'Desktop' } );
 	rerender( <ScoreCards scores={ scores } isLoading isRunning /> );
-	expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Calculating…' );
+	expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Checking site speed…' );
 	expect( desktop ).toBeInTheDocument();
 	// eslint-disable-next-line testing-library/no-node-access -- Styles are verified in the browser.
 	const row = desktop.closest( '.jetpack-boost-overview__score-row' );
@@ -265,7 +335,7 @@ test( 'overlays calculating while retaining hidden scores and restores the row o
 		<ScoreCards scores={ { ...scores, current: { desktop: 90, mobile: 70 } } } isScoreReady />
 	);
 	expect( row ).toHaveClass( 'jetpack-boost-score-ready' );
-	expect( screen.getByRole( 'progressbar', { name: 'Desktop' } ) ).toBe( desktop );
+	expect( screen.getByRole( 'meter', { name: 'Desktop' } ) ).toBe( desktop );
 	expect( desktop ).toBeVisible();
 	expect( desktop ).toHaveValue( 90 );
 	expect( screen.getByRole( 'status' ) ).toBeEmptyDOMElement();
@@ -287,7 +357,7 @@ test( 'shows a failure without scores inside the card and retries from it', () =
 	expect( card.getByText( 'Failed to load speed scores' ) ).toBeVisible();
 	expect( card.getByText( 'Timed out while waiting for speed-score.' ) ).toBeVisible();
 	expect( screen.queryByRole( 'region' ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( 'Calculating…' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Checking site speed…' ) ).not.toBeInTheDocument();
 	fireEvent.click( card.getByRole( 'button', { name: 'Try again' } ) );
 	expect( onRetry ).toHaveBeenCalledTimes( 1 );
 } );
@@ -303,7 +373,7 @@ test( 'shows a failed refresh inside the card above the retained scores', () => 
 	const card = within( container.querySelector( '.jetpack-boost-overview__scores-card' )! );
 	const notice = card.getByText( 'Failed to load speed scores' );
 	const desktop = card.getByRole( 'region', { name: 'Desktop' } );
-	expect( within( desktop ).getByRole( 'progressbar' ) ).toHaveValue( 80 );
+	expect( within( desktop ).getByRole( 'meter' ) ).toHaveValue( 80 );
 	expect( notice.compareDocumentPosition( desktop ) ).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
 } );
 
@@ -314,11 +384,11 @@ test( 'retains scores with a busy state during a cached read', () => {
 			isLoading
 		/>
 	);
-	const desktop = screen.getByRole( 'progressbar', { name: 'Desktop' } );
+	const desktop = screen.getByRole( 'meter', { name: 'Desktop' } );
 	expect( desktop ).toHaveValue( 80 );
 	// eslint-disable-next-line testing-library/no-node-access -- Assert the rendered busy ancestor of the score.
 	expect( desktop.closest( '[aria-busy]' ) ).toHaveAttribute( 'aria-busy', 'true' );
-	expect( screen.queryByText( 'Calculating…' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Checking site speed…' ) ).not.toBeInTheDocument();
 } );
 
 test.each< [ string, number, boolean ] >( [

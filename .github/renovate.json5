@@ -51,6 +51,8 @@
 			extends: [ 'monorepo:wordpress' ],
 			separateMajorMinor: false,
 			prPriority: 1,
+			// Gutenberg releases every two weeks; open the PR as soon as updates are available.
+			schedule: [ 'at any time' ],
 			// Teams that can help test the bundled packages (dataviews, ui, build, the widget
 			// dashboard...), which are not externalized to WordPress and can change product UIs.
 			additionalReviewers: [
@@ -60,6 +62,11 @@
 				'team:jetpack-newsletter', // Newsletter dashboard & subscriber management
 				'team:jetpack-forms', // Forms and related component work
 				'team:jetpack-stats', // Premium Analytics
+				'team:jetpack-backup', // Backup and Activity Log
+				'team:videopress', // VideoPress
+				'team:jetpack-podcast', // Podcast
+				'team:jetpack-boost', // Boost
+				'team:jetpack-search', // Search
 			],
 		},
 		{
@@ -71,6 +78,16 @@
 			matchPackageNames: [
 				// Let this go to the Storybook monorepo group instead. It has a tightly tied peer dep.
 				'!eslint-plugin-storybook',
+				// Same for the WordPress group.
+				'!@wordpress/eslint-plugin',
+			],
+		},
+		{
+			extends: [ 'packages:stylelint' ],
+			groupName: 'Stylelint packages',
+			matchPackageNames: [
+				// Add this too.
+				'@stylistic/stylelint-plugin',
 			],
 		},
 		{
@@ -133,12 +150,20 @@
 				'progress-event',
 				'q-flat',
 				'qss',
-				'strip',
 				'uuid',
 				'@testing-library/preact',
 			],
 			additionalReviewers: [ 'team:jetpack-search' ],
 			addLabels: [ '[Feature] Search', 'Instant Search' ],
+		},
+
+		// Review updates that could shift performance measurements without delaying other projects.
+		{
+			matchFileNames: [ 'tools/performance/**' ],
+			matchUpdateTypes: [ '!lockFileMaintenance', '!lockfileUpdate' ],
+			groupName: 'Performance tool dependencies',
+			dependencyDashboardApproval: true,
+			additionalReviewers: [ 'team:jetpack-performance' ],
 		},
 	],
 
@@ -148,17 +173,6 @@
 	},
 
 	customManagers: [
-		// Update the renovate-version in the action itself.
-		// See also https://github.com/renovatebot/github-action/issues/756
-		{
-			customType: 'regex',
-			managerFilePatterns: [ '.github/workflows/renovate.yml' ],
-			matchStrings: [ 'renovate-version: (?<currentValue>[^\\s]+)' ],
-			datasourceTemplate: 'docker',
-			depNameTemplate: 'renovate',
-			packageNameTemplate: 'ghcr.io/renovatebot/renovate',
-		},
-
 		// wpcomsh's wordpress/classic-editor-plugin fake-package.
 		{
 			customType: 'regex',
@@ -192,7 +206,9 @@
 		enabled: true,
 		schedule: [ '* 0-2 7-13 * 1' ],
 	},
-	dependencyDashboardTitle: 'Renovate Dependency Updates',
-	dependencyDashboardLabels: [ 'Primary Issue', 'Task' ],
-	dependencyDashboardFooter: 'The bot runs every two hours, and may be monitored or triggered ahead of schedule [here](https://github.com/Automattic/jetpack/actions/workflows/renovate.yml).',
+	dependencyDashboard: {
+		title: 'Renovate Dependency Updates',
+		labels: [ 'Primary Issue', 'Task' ],
+		footer: 'The bot runs every two hours, and may be monitored or triggered ahead of schedule [here](https://github.com/Automattic/jetpack/actions/workflows/renovate.yml).',
+	},
 }

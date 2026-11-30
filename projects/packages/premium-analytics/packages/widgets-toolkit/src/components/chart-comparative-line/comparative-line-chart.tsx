@@ -6,34 +6,37 @@ import {
 	Stack,
 	getBucketInfo,
 	useGlobalChartsContext,
-	type TickResolution,
 } from '@jetpack-premium-analytics/externals';
 import { formatDate, type DateFormatName } from '@jetpack-premium-analytics/formatters';
-import { useResizeObserver } from '@wordpress/compose';
 import clsx from 'clsx';
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo } from 'react';
 import { type ComponentProps } from 'react';
 /**
  * Internal dependencies
  */
 import { RESIZE_DEBOUNCE_MS } from '../../constants';
 import {
-	appendTooltipExtras,
-	formatTooltipPointLabel,
 	isEmptyChartData,
 	getFixedYAxis,
 	getPaddedYAxis,
 	getPinnedYTicks,
+	getYTickDecimals,
 	getYTickFormat,
-	dateFormatForResolution,
-	resolveTooltipUnits,
+	formatBucketTooltipDate,
+	toTickResolution,
 } from '../../helpers';
-import { useLockedPrimaryLegendItems } from '../../hooks/use-locked-primary-legend-items';
-import { ChartTooltip } from '../chart-tooltip';
+import { useChartName } from '../../hooks/use-chart-name';
+import { useComparativeLegend } from '../../hooks/use-comparative-legend';
+import { DatedTooltip, buildDatedTooltipModel } from '../chart-tooltip';
 import styles from './comparative-line-chart.module.scss';
 import { alignSeriesDates } from './utils';
-import type { ComparativeLineChartSeries, SeriesStyle, TooltipExtraSeries } from './types';
-import type { ChartBaseline } from '../../helpers';
+import type {
+	ComparativeLineChartSeries,
+	SeriesStyle,
+	TooltipExtraSeries,
+	ComparativeDatePointDate,
+} from './types';
+import type { BucketResolution, ChartBaseline, TooltipDateForm } from '../../helpers';
 import type { DataFormat } from '../../types';
 
 /** Series styles, with the explicit `styles` prop taking priority over `series[].options`. */
@@ -58,12 +61,6 @@ function resolveSeriesStyles(
 		};
 	} );
 }
-
-/**
- * Chart-area height (px) below which `compactWhenShort` degrades the chart to
- * a sparkline (no y-axis, grid, or legend).
- */
-const COMPACT_CHART_HEIGHT = 140;
 
 function applyStylesToSeries(
 	series: ComparativeLineChartSeries[],
@@ -100,6 +97,9 @@ export type ComparativeLineChartProps = {
 
 	className?: string;
 
+	/** What the chart shows, when that is not the widget title; the chart is named "Chart: <title>". */
+	chartTitle?: string;
+
 	dataFormat: DataFormat;
 
 	/** Named date format for the X-axis ticks. Uses the chart default when omitted. */
@@ -110,17 +110,12 @@ export type ComparativeLineChartProps = {
 	 * regime from a known granularity rather than the gaps between points, which a
 	 * single-bucket or DST-shortened series makes unreadable.
 	 */
-	tickResolution?: TickResolution;
+	tickResolution?: BucketResolution;
 
 	/**
-	 * Renders a point's date for a tooltip row, in the named format this chart
-	 * picked for it. Defaults to `formatDate`.
-	 */
-	formatTooltipDate?: ( date: Date, format: DateFormatName ) => string;
-
-	/**
-	 * Degrade to a sparkline (no y-axis, grid, or legend) when the chart area is too
-	 * short for readable axis labels.
+	 * Drop the axes, grid and legend while the chart is shorter than
+	 * `theme.compactWhenShort.below`.
+	 * Forwarded to `LineChart`.
 	 */
 	compactWhenShort?: boolean;
 
@@ -130,6 +125,12 @@ export type ComparativeLineChartProps = {
 	 * has nothing to compare.
 	 */
 	legendInteractive?: boolean;
+
+	/**
+	 * Names the comparison in each metric's previous-period legend item, e.g.
+	 * "Prev. 30 days". Defaults to "Previous period".
+	 */
+	comparisonLabel?: string;
 
 	/**
 	 * Series the tooltip reads out but the chart does not draw; see
@@ -155,6 +156,7 @@ export type ComparativeLineChartProps = {
 	| 'resizeDebounceTime'
 	| 'withTooltips'
 	| 'renderTooltip'
+	| 'ariaLabel'
 >;
 
 export function ComparativeLineChart( {
@@ -162,97 +164,53 @@ export function ComparativeLineChart( {
 	styles: stylesProp,
 	className,
 	chartId,
+	chartTitle,
 	dataFormat,
 	tickFormat: xTickFormatType,
 	tickResolution,
-	formatTooltipDate = formatDate,
 	maxWidth = Infinity,
 	compactWhenShort = false,
 	defaultHiddenSeries,
 	legendInteractive = false,
+	comparisonLabel,
 	tooltipExtras,
 	baseline = 'zero',
 	onPointerDown,
 	onPointerUp,
 	onDatumActivate,
 }: ComparativeLineChartProps ) {
-	const tooltipDateFormat = dateFormatForResolution(
-		getBucketInfo( series, tickResolution ).displayResolution
-	);
+	const chartName = useChartName( chartTitle );
+	const libraryTickResolution = toTickResolution( tickResolution );
+	const { displayResolution } = getBucketInfo( series, libraryTickResolution );
 	const fallbackChartId = useId();
 	const resolvedChartId = chartId ?? fallbackChartId;
 	const { getHiddenSeries } = useGlobalChartsContext();
-	// The measured Stack fills its container (flex), so its height is independent
-	// of whether the axis/legend are shown — no measure/hide feedback loop.
-	const [ chartAreaHeight, setChartAreaHeight ] = useState( Infinity );
-	const measureRef = useResizeObserver< HTMLDivElement >( entries => {
-		const rect = entries[ 0 ]?.contentRect;
-		if ( rect ) {
-			setChartAreaHeight( rect.height );
-		}
-	} );
-	const isCompact = compactWhenShort && chartAreaHeight < COMPACT_CHART_HEIGHT;
 	// Also used for tooltip styling, not only to decorate the series data.
 	const resolvedStyles = useMemo< SeriesStyle[] >(
 		() => resolveSeriesStyles( stylesProp, series ),
 		[ stylesProp, series ]
 	);
 
-	// A metric's two periods collapse into one item; a single static Comparison period
-	// item explains the dashed overlay instead.
-	const legendConfig = useMemo(
-		() => ( { collapseGroups: true, comparisonItem: true, interactive: legendInteractive } ),
-		[ legendInteractive ]
+	const formatTooltipBucket = useCallback(
+		( point: ComparativeDatePointDate, form?: TooltipDateForm ) =>
+			formatBucketTooltipDate( point, displayResolution, tickResolution, form ),
+		[ displayResolution, tickResolution ]
 	);
-
-	const tooltipUnits = useMemo(
-		() => resolveTooltipUnits( series, tooltipExtras ),
-		[ series, tooltipExtras ]
-	);
-
-	// Comparison points share the primary series' dates, so the tooltip reads back
-	// `realDate`.
-	const getTooltipLabel = useCallback(
-		(
-			datum: { date: Date; realDate?: Date },
-			_index: number,
-			key: string,
-			value: string | null,
-			rawValue: number | null
-		): string => {
-			const displayDate = datum.realDate ?? datum.date;
-			const date = formatTooltipDate( displayDate, tooltipDateFormat );
-			const unit = tooltipUnits.get( key );
-			return formatTooltipPointLabel( value, unit?.name ?? key, date, rawValue, unit?.countLabel );
-		},
-		[ tooltipUnits, formatTooltipDate, tooltipDateFormat ]
-	);
-
-	// `resolvedStyles` follows `series`; the tooltip's rows need not, so pair them
-	// by key (see `ChartTooltip`'s `seriesKeys`).
-	const seriesKeys = useMemo( () => series.map( item => item.label ), [ series ] );
 
 	const renderTooltip = useCallback(
 		( params: RenderTooltipParams ) => {
-			const { tooltipData, supplementaryRows } = appendTooltipExtras(
-				params.tooltipData,
-				tooltipExtras
-			);
+			const model = buildDatedTooltipModel( {
+				tooltipData: params.tooltipData,
+				series,
+				seriesStyles: resolvedStyles,
+				extras: tooltipExtras,
+				dataFormat,
+				formatDate: formatTooltipBucket,
+			} );
 
-			return (
-				<ChartTooltip
-					tooltipData={ tooltipData }
-					dataFormat={ dataFormat }
-					seriesStyles={ resolvedStyles }
-					seriesKeys={ seriesKeys }
-					indicatorType="line"
-					layout="inline"
-					supplementaryRows={ supplementaryRows }
-					getLabel={ getTooltipLabel }
-				/>
-			);
+			return model && <DatedTooltip model={ model } indicatorType="line" />;
 		},
-		[ dataFormat, resolvedStyles, seriesKeys, getTooltipLabel, tooltipExtras ]
+		[ dataFormat, resolvedStyles, series, tooltipExtras, formatTooltipBucket ]
 	);
 
 	const alignedSeries = useMemo( () => alignSeriesDates( series ), [ series ] );
@@ -265,7 +223,12 @@ export function ComparativeLineChart( {
 		return applyStylesToSeries( alignedSeries, resolvedStyles );
 	}, [ stylesProp, alignedSeries, resolvedStyles ] );
 
-	const legendItems = useLockedPrimaryLegendItems( styledSeries, legendConfig, 'line' );
+	const { config: legendConfig, items: legendItems } = useComparativeLegend(
+		styledSeries,
+		legendInteractive,
+		comparisonLabel,
+		'line'
+	);
 
 	const isEmptyData = useMemo( () => isEmptyChartData( styledSeries ), [ styledSeries ] );
 	// An all-zero selected metric must not hide the extras that do have data.
@@ -275,15 +238,16 @@ export function ComparativeLineChart( {
 	);
 
 	// A percentage metric or an all-zero period pins its own axis; otherwise a
-	// padded baseline pads what the legend leaves visible. Null lets the chart fit
-	// the data above zero.
+	// padded baseline pads the data. Both read what the legend leaves visible.
+	// Null lets the chart fit the data above zero.
 	const pinnedYAxis = useMemo( () => {
-		const fixedYAxis = getFixedYAxis( dataFormat.type, isEmptyData );
+		const hiddenSeries = getHiddenSeries( resolvedChartId );
+		const visibleSeries = styledSeries.filter( s => ! hiddenSeries.has( s.label ) );
+		const fixedYAxis = getFixedYAxis( dataFormat.type, isEmptyData, visibleSeries );
 		if ( fixedYAxis || baseline !== 'padded' ) {
 			return fixedYAxis;
 		}
-		const hiddenSeries = getHiddenSeries( resolvedChartId );
-		return getPaddedYAxis( styledSeries.filter( s => ! hiddenSeries.has( s.label ) ) );
+		return getPaddedYAxis( visibleSeries );
 	}, [ dataFormat.type, isEmptyData, baseline, styledSeries, getHiddenSeries, resolvedChartId ] );
 
 	// Pinned ticks let the label format see exactly what the axis draws.
@@ -291,10 +255,12 @@ export function ComparativeLineChart( {
 		() => ( pinnedYAxis ? getPinnedYTicks( pinnedYAxis.domain ) : undefined ),
 		[ pinnedYAxis ]
 	);
+	const currencyCode = dataFormat.options?.currencyCode;
 	const yTickFormat = useMemo(
-		() => getYTickFormat( dataFormat.type, yTicks ),
-		[ dataFormat.type, yTicks ]
+		() => getYTickFormat( dataFormat.type, yTicks, currencyCode ),
+		[ dataFormat.type, yTicks, currencyCode ]
 	);
+	const yTickDecimals = getYTickDecimals( dataFormat.type, currencyCode );
 
 	const xTickFormat = useCallback(
 		( date: number ) => formatDate( date, xTickFormatType ),
@@ -308,13 +274,12 @@ export function ComparativeLineChart( {
 					// Must stay conditional: `formatDate` defaults to `medium`, so passing
 					// `xTickFormat` unconditionally puts full dates on every tick.
 					tickFormat: xTickFormatType ? xTickFormat : undefined,
-					tickResolution,
+					tickResolution: libraryTickResolution,
 				},
 				y: {
 					tickFormat: yTickFormat,
+					tickDecimals: yTickDecimals,
 					...( yTicks ? { tickValues: yTicks } : {} ),
-					// Hide the y-axis on short tiles; its labels would otherwise overlap.
-					...( isCompact ? { display: false } : {} ),
 				},
 			},
 		};
@@ -328,24 +293,25 @@ export function ComparativeLineChart( {
 	}, [
 		xTickFormat,
 		xTickFormatType,
-		tickResolution,
+		libraryTickResolution,
 		yTickFormat,
+		yTickDecimals,
 		yTicks,
 		pinnedYAxis,
-		isCompact,
 	] );
 
 	return (
-		<Stack ref={ measureRef } direction="column" className={ clsx( styles.chart, className ) }>
+		<Stack direction="column" className={ clsx( styles.chart, className ) }>
 			<LineChart
 				chartId={ resolvedChartId }
+				ariaLabel={ chartName }
 				className={ styles.chartContent }
 				data={ styledSeries }
 				options={ chartOptions }
 				defaultHiddenSeries={ defaultHiddenSeries }
 				legend={ legendConfig }
 				maxWidth={ maxWidth }
-				gridVisibility={ isCompact ? 'none' : undefined }
+				compactWhenShort={ compactWhenShort }
 				resizeDebounceTime={ RESIZE_DEBOUNCE_MS }
 				withLegendGlyph={ false }
 				showLegend={ false }
@@ -357,25 +323,23 @@ export function ComparativeLineChart( {
 				onPointerUp={ onPointerUp }
 				onDatumActivate={ onDatumActivate }
 			>
-				{ ! isCompact && (
-					<LineChart.Legend
-						items={ legendItems }
-						interactive={ legendInteractive }
-						shape="line"
-						className={ styles.legend }
-						itemClassName={ styles.legendItem }
-						itemStyles={ {
-							margin: 0,
-						} }
-						labelClassName={ styles.legendLabel }
-						labelStyles={ {
-							maxWidth: '100%',
-							textOverflow: 'ellipsis',
-							margin: 0,
-						} }
-						shapeStyles={ { margin: 0 } }
-					/>
-				) }
+				<LineChart.Legend
+					items={ legendItems }
+					interactive={ legendInteractive }
+					shape="line"
+					className={ styles.legend }
+					itemClassName={ styles.legendItem }
+					itemStyles={ {
+						margin: 0,
+					} }
+					labelClassName={ styles.legendLabel }
+					labelStyles={ {
+						maxWidth: '100%',
+						textOverflow: 'ellipsis',
+						margin: 0,
+					} }
+					shapeStyles={ { margin: 0 } }
+				/>
 			</LineChart>
 		</Stack>
 	);

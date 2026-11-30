@@ -1,23 +1,26 @@
 /**
  * External dependencies
  */
-import { StatsBreadcrumbs, StatsPageIcon } from '@jetpack-premium-analytics/ui';
+import { Icon } from '@jetpack-premium-analytics/externals';
+import { jetpack } from '@jetpack-premium-analytics/icons';
+import { StatsBreadcrumbs } from '@jetpack-premium-analytics/ui';
 import {
-	ReportErrorState,
+	ExporterCsvAction,
 	ReportPageLayout,
-	ReportPageShell,
+	ReportErrorState,
 	ReportRecordsTable,
-	ReportCsvAction,
-	useReportCsvExport,
-	useReportRetry,
-	type CsvColumn,
+	StatsOptionsMenu,
+	annualInsightsCsvExporter,
 } from '@jetpack-premium-analytics/widgets-toolkit';
+import { Page } from '@wordpress/admin-ui';
 import { useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */
+import reportPageStyles from '../page.module.scss';
 import { REPORTS } from '../registry';
+import { useReportParams } from '../use-report-params';
 import { getAnnualInsightsFields, useAnnualInsightsReportRecords } from './config';
 import type { StatsInsightsYear } from '@jetpack-premium-analytics/data';
 import type { JSX } from 'react';
@@ -40,9 +43,6 @@ const RECORDS_VIEW = {
 	},
 };
 
-const sortAnnualInsightsCsvRows = ( a: StatsInsightsYear, b: StatsInsightsYear ) =>
-	Number( b.year ) - Number( a.year );
-
 /**
  * Get the DataViews row id for an Annual insights row.
  *
@@ -60,80 +60,36 @@ function getAnnualInsightRowId( item: StatsInsightsYear ): string {
  */
 function AnnualInsightsReport(): JSX.Element {
 	const records = useAnnualInsightsReportRecords();
+	const reportParams = useReportParams();
 	const fields = useMemo( () => getAnnualInsightsFields(), [] );
-	const csvColumns = useMemo< CsvColumn< StatsInsightsYear >[] >(
-		() => [
-			{ label: __( 'Year', 'jetpack-premium-analytics-pkg' ), getValue: row => row.year },
-			{
-				label: __( 'Total posts', 'jetpack-premium-analytics-pkg' ),
-				getValue: row => row.total_posts,
-			},
-			{
-				label: __( 'Total comments', 'jetpack-premium-analytics-pkg' ),
-				getValue: row => row.total_comments,
-			},
-			{
-				label: __( 'Avg comments per post', 'jetpack-premium-analytics-pkg' ),
-				getValue: row => row.avg_comments,
-			},
-			{
-				label: __( 'Total likes', 'jetpack-premium-analytics-pkg' ),
-				getValue: row => row.total_likes,
-			},
-			{
-				label: __( 'Avg likes per post', 'jetpack-premium-analytics-pkg' ),
-				getValue: row => row.avg_likes,
-			},
-			{
-				label: __( 'Total words', 'jetpack-premium-analytics-pkg' ),
-				getValue: row => row.total_words,
-			},
-			{
-				label: __( 'Avg words per post', 'jetpack-premium-analytics-pkg' ),
-				getValue: row => row.avg_words,
-			},
-			{
-				label: __( 'Total images', 'jetpack-premium-analytics-pkg' ),
-				getValue: row => row.total_images,
-			},
-			{
-				label: __( 'Avg images per post', 'jetpack-premium-analytics-pkg' ),
-				getValue: row => row.avg_images,
-			},
-		],
-		[]
-	);
-	const {
-		canExport,
-		rows: csvRows,
-		filename: csvFilename,
-	} = useReportCsvExport( {
-		rows: records.rows,
-		filenamePrefix: 'annual-insights',
-		status: records,
-		sort: sortAnnualInsightsCsvRows,
-	} );
-	const retry = useReportRetry( records.refetch );
 
 	const { getLabel } = REPORTS[ 'annual-insights' ];
 
 	return (
-		<ReportPageShell
-			visual={ <StatsPageIcon /> }
+		<Page
+			className={ reportPageStyles.page }
+			visual={ <Icon icon={ jetpack } /> }
 			breadcrumbs={ <StatsBreadcrumbs items={ [ { label: getLabel() } ] } /> }
 			actions={
-				canExport ? (
-					<ReportCsvAction columns={ csvColumns } rows={ csvRows } filename={ csvFilename } />
-				) : undefined
+				<>
+					<ExporterCsvAction
+						exporter={ annualInsightsCsvExporter }
+						items={ records.rows }
+						status={ records }
+						reportParams={ reportParams }
+					/>
+					<StatsOptionsMenu />
+				</>
 			}
 		>
 			<ReportPageLayout title={ getLabel() }>
-				{ records.isError ? (
-					<ReportErrorState
-						title={ __( 'Unable to load annual insights', 'jetpack-premium-analytics-pkg' ) }
-						onRetry={ retry }
-					/>
-				) : (
+				<ReportErrorState
+					status={ records }
+					retryDescription={ __(
+						"We couldn't load annual insights. Please try again in a moment.",
+						'jetpack-premium-analytics-pkg'
+					) }
+				>
 					<ReportRecordsTable< StatsInsightsYear >
 						data={ records.rows }
 						fields={ fields }
@@ -143,9 +99,9 @@ function AnnualInsightsReport(): JSX.Element {
 						initialView={ RECORDS_VIEW }
 						searchLabel={ __( 'Search annual insights', 'jetpack-premium-analytics-pkg' ) }
 					/>
-				) }
+				</ReportErrorState>
 			</ReportPageLayout>
-		</ReportPageShell>
+		</Page>
 	);
 }
 

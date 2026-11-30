@@ -2,20 +2,24 @@
  * External dependencies
  */
 import { useStatsStreak } from '@jetpack-premium-analytics/data';
-import { render, screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getSettings, setSettings } from '@wordpress/date';
 /**
  * Internal dependencies
  */
+import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
+import { captureCsvDownloads } from '../../test-utils';
 import PostingActivityRender from '../render';
 import type { ReportParams } from '@jetpack-premium-analytics/data';
 
 jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mockWordPressRoute );
 
+// Spread the real module: `WidgetRoot` and the toolkit helpers import from it too.
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/data' ),
 	useStatsStreak: jest.fn(),
+	useStatsVisits: jest.fn(),
 } ) );
 
 const mockUseStatsStreak = jest.mocked( useStatsStreak );
@@ -51,11 +55,14 @@ function streakResult( overrides: Record< string, unknown > = {} ) {
 }
 
 function renderWidget() {
-	return render( <PostingActivityRender attributes={ { reportParams: HOST_REPORT_PARAMS } } /> );
+	return renderWithActionsHost(
+		<PostingActivityRender attributes={ { reportParams: HOST_REPORT_PARAMS } } />
+	);
 }
 
 describe( 'PostingActivityWidget', () => {
 	let defaultSettings: ReturnType< typeof getSettings >;
+	let downloads: ReturnType< typeof captureCsvDownloads > | undefined;
 
 	beforeEach( () => {
 		mockUseStatsStreak.mockReset();
@@ -67,6 +74,8 @@ describe( 'PostingActivityWidget', () => {
 	} );
 
 	afterEach( () => {
+		downloads?.restore();
+		downloads = undefined;
 		jest.useRealTimers();
 		setSettings( defaultSettings );
 	} );
@@ -84,7 +93,7 @@ describe( 'PostingActivityWidget', () => {
 	it( 'draws those months as one calendar grid, current month last, weeks from Monday', () => {
 		renderWidget();
 
-		expect( screen.getByRole( 'grid', { name: 'Monthly posting activity' } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'grid' ) ).toBeInTheDocument();
 		const months = screen.getAllByTestId( 'heatmap-group-label' ).map( el => el.textContent );
 		expect( months ).toHaveLength( 12 );
 		expect( months[ 0 ] ).toBe( 'Oct' );
@@ -92,25 +101,6 @@ describe( 'PostingActivityWidget', () => {
 		expect( screen.getByRole( 'gridcell', { name: 'Tue, Sep 15, 2026: 1' } ) ).toBeInTheDocument();
 		expect( screen.queryByRole( 'gridcell', { name: /Sep 16, 2026/ } ) ).not.toBeInTheDocument();
 		expect( screen.getByText( 'Fewer posts' ) ).toBeInTheDocument();
-	} );
-
-	it( 'steps the arrow keys day by day across a month boundary', async () => {
-		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
-		renderWidget();
-		const grid = screen.getByRole( 'grid', { name: 'Monthly posting activity' } );
-		const selectedName = () =>
-			within( grid )
-				.getAllByRole( 'gridcell' )
-				.find( cell => cell.id === grid.getAttribute( 'aria-activedescendant' ) )
-				?.getAttribute( 'aria-label' );
-
-		grid.focus();
-		await user.keyboard( '{ArrowRight}' );
-		expect( selectedName() ).toBe( 'Wed, Oct 1, 2025: No data' );
-		await user.keyboard( '{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowRight}{ArrowRight}' );
-		expect( selectedName() ).toBe( 'Fri, Oct 31, 2025: No data' );
-		await user.keyboard( '{ArrowRight}' );
-		expect( selectedName() ).toBe( 'Sat, Nov 1, 2025: No data' );
 	} );
 
 	it( 'keeps the post wording and titles the tooltip with the date', async () => {
@@ -131,7 +121,7 @@ describe( 'PostingActivityWidget', () => {
 		mockUseStatsStreak.mockReturnValue( streakResult( { data: {} } ) );
 		renderWidget();
 
-		expect( screen.getByRole( 'grid', { name: 'Monthly posting activity' } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'grid' ) ).toBeInTheDocument();
 		expect(
 			screen.getByRole( 'gridcell', { name: 'Fri, Oct 3, 2025: No data' } )
 		).toBeInTheDocument();
@@ -143,7 +133,7 @@ describe( 'PostingActivityWidget', () => {
 		);
 		renderWidget();
 
-		expect( screen.getByRole( 'grid', { name: 'Monthly posting activity' } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'grid' ) ).toBeInTheDocument();
 	} );
 
 	it( 'shows the month blocks while loading', () => {
@@ -165,5 +155,37 @@ describe( 'PostingActivityWidget', () => {
 
 		expect( screen.getByText( "You don't have access to this data." ) ).toBeInTheDocument();
 		expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
+	} );
+	it( 'saves every day of its own window, whatever range the host injects', async () => {
+		downloads = captureCsvDownloads();
+		const { findDeclaredAction } = renderWidget();
+
+		await downloads.runAndSave( await findDeclaredAction( 'download-csv' ) );
+		const lines = await downloads.lines();
+
+		expect( downloads.files[ 0 ].filename ).toBe( 'posting-activity-2025-10-01_2026-09-15.csv' );
+		expect( lines ).toHaveLength( 351 );
+		expect( lines.slice( 0, 4 ) ).toEqual( [
+			'"Date","Posts"',
+			'"2025-10-01","0"',
+			'"2025-10-02","0"',
+			'"2025-10-03","2"',
+		] );
+		expect( lines.at( -1 ) ).toBe( '"2026-09-15","1"' );
+	} );
+
+	it.each( [
+		[ 'no post was published in the window', streakResult( { data: {} } ) ],
+		[
+			'a refetch failed behind the calendar on screen',
+			streakResult( { isError: true, error: new Error( 'boom' ) } ),
+		],
+		[ "the calendar is a previous request's", streakResult( { isPlaceholderData: true } ) ],
+	] )( 'offers no download when %s', ( _, result ) => {
+		mockUseStatsStreak.mockReturnValue( result );
+
+		const { declaredAction } = renderWidget();
+
+		expect( declaredAction( 'download-csv' ) ).toBeUndefined();
 	} );
 } );

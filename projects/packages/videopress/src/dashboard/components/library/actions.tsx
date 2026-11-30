@@ -2,21 +2,21 @@ import { __ } from '@wordpress/i18n';
 import DeleteVideoConfirmationModal, {
 	getDeleteVideoConfirmationTitle,
 } from '../delete-video-confirmation-modal';
+import type { VideoDeletionItem } from '../../hooks/use-delete-video';
+import type { VideoPrivacyItem } from '../../hooks/use-set-privacy';
 import type { LibraryItem, LibraryItemPrivacy } from '../../types/library';
 import type { Action } from '@wordpress/dataviews';
 
 type Api = {
 	promoteLocal: ( id: string ) => void;
 	retryUpload: ( id: string ) => void;
-	deleteItems: ( ids: string[] ) => void;
-	setPrivacy: ( ids: string[], privacy: LibraryItemPrivacy ) => void;
+	deleteItems: ( items: VideoDeletionItem[] ) => void;
+	setPrivacy: ( items: VideoPrivacyItem[], privacy: LibraryItemPrivacy ) => void;
 	openVideoDetails: ( id: string ) => void;
 	manageCaptions: ( item: LibraryItem ) => void;
 };
 
-// Allowlist on 'idle' (matching TitleText and ThumbnailField) rather than a
-// blocklist of known in-flight statuses, so any future status is excluded
-// from row actions by default instead of silently slipping through.
+// Server actions require a completed video; upload drafts only support editing and retrying.
 const isVideoPressIdle = ( item: LibraryItem ) =>
 	item.type === 'videopress' && item.upload.status === 'idle';
 
@@ -78,7 +78,7 @@ export function buildLibraryActions( api: Api ): Action< LibraryItem >[] {
 			label: __( 'Edit details', 'jetpack-videopress-pkg' ),
 			isPrimary: true,
 			supportsBulk: false,
-			isEligible: isVideoPressIdle,
+			isEligible: item => item.id.startsWith( 'upload-' ) || isVideoPressIdle( item ),
 			callback: items => {
 				const [ item ] = items;
 				if ( item ) {
@@ -105,7 +105,7 @@ export function buildLibraryActions( api: Api ): Action< LibraryItem >[] {
 			isEligible: isPrivacyChangeEligible( privacy ),
 			callback: ( items: LibraryItem[] ) => {
 				api.setPrivacy(
-					items.map( i => i.id ),
+					items.map( ( { id, type, privacy: from } ) => ( { id, type, privacy: from } ) ),
 					privacy
 				);
 			},
@@ -123,7 +123,7 @@ export function buildLibraryActions( api: Api ): Action< LibraryItem >[] {
 				<DeleteVideoConfirmationModal
 					onCancel={ () => closeModal?.() }
 					onConfirm={ () => {
-						api.deleteItems( items.map( i => i.id ) );
+						api.deleteItems( items.map( ( { id, type } ) => ( { id, type } ) ) );
 						closeModal?.();
 					} }
 				/>
@@ -132,7 +132,7 @@ export function buildLibraryActions( api: Api ): Action< LibraryItem >[] {
 		{
 			id: 'upload-to-vp',
 			label: __( 'Upload to VideoPress', 'jetpack-videopress-pkg' ),
-			isPrimary: true,
+			// Not primary: both layouts show an always-visible button for it instead.
 			supportsBulk: true,
 			// On WordPress.com Simple the promote mutation routes through
 			// wpcom/v2/videopress/promote (in-process — the file is already on

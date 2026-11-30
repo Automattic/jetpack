@@ -25,7 +25,7 @@ export type CsvDownloadAction = {
 	callback: () => Promise< void >;
 };
 
-function useCsvDownloadAction(
+export function useCsvDownloadAction(
 	startDownload: ( () => Promise< unknown > ) | null
 ): CsvDownloadAction | null {
 	const callback = useDownloadWithErrorNotice( () => startDownload?.() );
@@ -51,7 +51,7 @@ export type UseExporterCsvActionOptions< TItem, TRow > = {
 	rowCount: number;
 };
 
-/** The linked report's full CSV download, or null until the widget's rows settle. */
+/** The linked report's full CSV download, or null until the widget has rows. */
 export function useExporterCsvAction< TItem, TRow >( {
 	exporter,
 	status,

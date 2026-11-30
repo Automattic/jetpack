@@ -1,36 +1,54 @@
-import { Tooltip, defaultStyles } from '@visx/tooltip';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { TooltipBox } from '../tooltip-box';
 import type { TooltipPlacement } from '../../../visx/types';
-import type { TooltipProps } from '@visx/tooltip';
+import type { TooltipBoxProps } from '../tooltip-box';
+import type { ReactNode } from 'react';
 
 type Bounds = { left: number; top: number; right: number; bottom: number };
+type PlacementInputs = readonly [ number, number, number, number, ReactNode, TooltipPlacement ];
 type Size = { width: number; height: number };
 
-export type BoundedTooltipProps = Omit< TooltipProps, 'left' | 'top' | 'applyPositionStyle' > & {
+export type BoundedTooltipProps = Omit< TooltipBoxProps, 'children' > & {
+	children?: ReactNode;
 	/** Anchor, in the coordinates of the positioned wrapper the box renders into. */
 	left?: number;
 	top?: number;
+	offsetLeft?: number;
+	offsetTop?: number;
 	placement?: TooltipPlacement;
 };
 
-const DEFAULT_OFFSET = 10;
+export const DEFAULT_OFFSET = 10;
 // Above anything else layered inside a chart, such as the zoom reset button (2).
 // Chart wrappers isolate their stacking context, so it never reaches page chrome.
 export const TOOLTIP_Z_INDEX = 3;
 const POINTER_HEIGHT = 6;
 
+// Whole pixels, rounded inward: rounding out by a fraction is enough to scroll a card the box sits flush in.
 const clamp = ( position: number, min: number, max: number, size: number ) =>
-	Math.min( Math.max( position, min ), Math.max( min, max - size ) );
+	Math.min(
+		Math.max( Math.round( position ), Math.ceil( min ) ),
+		Math.max( Math.ceil( min ), Math.floor( max - size ) )
+	);
 
 const isClipping = ( element: Element ) => {
 	const { overflow, overflowX, overflowY } = getComputedStyle( element );
 	return [ overflow, overflowX, overflowY ].some( value => value && value !== 'visible' );
 };
 
+// The positioned wrapper the box renders into, past the tooltip theme's `display: contents` element, which has no box to measure.
+const findLayoutParent = ( node: Element ): Element | null => {
+	let element = node.parentElement;
+	while ( element && getComputedStyle( element ).display === 'contents' ) {
+		element = element.parentElement;
+	}
+	return element;
+};
+
 // The first ancestor that cuts its overflow off. The box may leave the chart
 // wrapper but never this element, which is what a body-level portal used to
 // guarantee by never being inside one.
-const findClippingAncestor = ( wrapper: Element ): Element | null => {
+export const findClippingAncestor = ( wrapper: Element ): Element | null => {
 	let element = wrapper.parentElement;
 	while ( element && element !== document.body ) {
 		if ( isClipping( element ) ) {
@@ -84,7 +102,7 @@ export const getBoundedPosition = ( {
 } ) => {
 	if ( placement === 'below-axis' ) {
 		return {
-			x: Math.round( clamp( left - box.width / 2, bounds.left, bounds.right, box.width ) ),
+			x: clamp( left - box.width / 2, bounds.left, bounds.right, box.width ),
 			y: top + POINTER_HEIGHT,
 		};
 	}
@@ -101,7 +119,7 @@ export const getBoundedPosition = ( {
 	const leftX = left - offsetLeft - box.width;
 	const rightOverflow = rightX + box.width - fit.right;
 	const leftOverflow = fit.left - leftX;
-	let x = rightOverflow > 0 && rightOverflow > leftOverflow ? leftX : rightX;
+	const x = rightOverflow > 0 && rightOverflow > leftOverflow ? leftX : rightX;
 
 	const downY = top + offsetTop;
 	const upY = top - offsetTop - box.height;
@@ -112,17 +130,14 @@ export const getBoundedPosition = ( {
 		y = downOverflow > 0 && downOverflow > upOverflow ? upY : downY;
 	}
 
-	x = clamp( x, bounds.left, bounds.right, box.width );
-	y = clamp( y, bounds.top, bounds.bottom, box.height );
-
 	return {
-		x: Math.round( x ),
-		y: Math.round( y ),
+		x: clamp( x, bounds.left, bounds.right, box.width ),
+		y: clamp( y, bounds.top, bounds.bottom, box.height ),
 	};
 };
 
 /**
- * visx's `Tooltip`, positioned like its `TooltipWithBounds` but kept inside the
+ * A `TooltipBox`, positioned like visx's `TooltipWithBounds` but kept inside the
  * nearest clipping ancestor — or the viewport when there is none — rather than
  * inside its own parent. Rendered in-tree, a tooltip's parent is the chart
  * wrapper, which is often narrower than the box; measuring against the parent
@@ -131,13 +146,14 @@ export const getBoundedPosition = ( {
  * Re-measures on every render, so a box whose content changes width between
  * two hovers is placed for its current size.
  *
- * @param props            - visx `Tooltip` props.
+ * @param props            - `TooltipBox` props plus placement.
  * @param props.left       - Anchor x, in wrapper coordinates.
  * @param props.top        - Anchor y, in wrapper coordinates.
  * @param props.offsetLeft - Gap between the anchor and the box, horizontally.
  * @param props.offsetTop  - Gap between the anchor and the box, vertically.
- * @param props.style      - Box styles; visx's defaults unless `unstyled`.
- * @param props.unstyled   - Skip `style` and leave the box bare.
+ * @param props.style      - Inline overrides on the surface; ignored when `unstyled`.
+ * @param props.unstyled   - Drop the surface and `style`, leaving the box bare.
+ * @param props.className  - Extra classes beside the surface.
  * @param props.children   - Box content.
  * @param props.placement  - Below-axis, beside without vertical flipping, or automatic flipping.
  * @return The tooltip box.
@@ -147,19 +163,30 @@ export const BoundedTooltip = ( {
 	top = 0,
 	offsetLeft = DEFAULT_OFFSET,
 	offsetTop = DEFAULT_OFFSET,
-	style = defaultStyles,
+	style,
 	unstyled = false,
+	className,
 	children,
 	placement = 'auto',
 	...rest
 }: BoundedTooltipProps ) => {
 	const nodeRef = useRef< HTMLDivElement >( null );
 	const clipRef = useRef< { wrapper: Element; clip: Element | null } | null >( null );
-	const [ position, setPosition ] = useState< { x: number; y: number } | null >( null );
+	const [ position, setPosition ] = useState< {
+		x: number;
+		y: number;
+		inputs: PlacementInputs;
+	} | null >( null );
+	const inputs: PlacementInputs = [ left, top, offsetLeft, offsetTop, children, placement ];
+	// A position fits only the content and anchor it was measured for; left in place, newer content can overflow a scrolling card.
+	const placed =
+		position && position.inputs.every( ( input, index ) => Object.is( input, inputs[ index ] ) )
+			? position
+			: null;
 
 	useLayoutEffect( () => {
 		const node = nodeRef.current;
-		const wrapper = node?.parentElement;
+		const wrapper = node && findLayoutParent( node );
 		if ( ! node || ! wrapper ) {
 			return;
 		}
@@ -189,24 +216,27 @@ export const BoundedTooltip = ( {
 				bottom: clipRect.bottom - wrapperRect.top,
 			},
 		} );
-		setPosition( current =>
-			current && current.x === next.x && current.y === next.y ? current : next
-		);
+		setPosition( { ...next, inputs: [ left, top, offsetLeft, offsetTop, children, placement ] } );
 		// `children` re-runs the measurement when the content, and so the box size, changes.
 	}, [ left, top, offsetLeft, offsetTop, children, placement ] );
 
-	const x = position?.x ?? left + offsetLeft;
-	const y = position?.y ?? top + ( placement === 'below-axis' ? POINTER_HEIGHT : offsetTop );
+	// Unplaced, the box waits hidden at the origin, which is also where the effect above measures it.
+	const x = placed?.x ?? 0;
+	const y = placed?.y ?? 0;
 
 	return (
-		<Tooltip
+		<TooltipBox
 			ref={ nodeRef }
+			role="presentation"
 			data-testid="bounded-tooltip"
+			unstyled={ unstyled }
+			className={ className }
 			style={ {
 				position: 'absolute',
 				left: 0,
 				top: 0,
 				transform: `translate(${ x }px, ${ y }px)`,
+				...( ! placed && { visibility: 'hidden' } ),
 				...( ! unstyled && style ),
 			} }
 			{ ...rest }
@@ -220,14 +250,15 @@ export const BoundedTooltip = ( {
 						left: left - x - POINTER_HEIGHT,
 						top: -POINTER_HEIGHT,
 						width: POINTER_HEIGHT * 2,
-						height: POINTER_HEIGHT,
+						// One extra pixel overlaps the box, so anti-aliasing leaves no seam between them.
+						height: POINTER_HEIGHT + 1,
 						background: 'inherit',
-						clipPath: 'polygon(50% 0, 100% 100%, 0 100%)',
+						clipPath: `polygon(50% 0, 100% ${ POINTER_HEIGHT }px, 100% 100%, 0 100%, 0 ${ POINTER_HEIGHT }px)`,
 						pointerEvents: 'none',
 					} }
 				/>
 			) }
 			{ children }
-		</Tooltip>
+		</TooltipBox>
 	);
 };
