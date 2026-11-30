@@ -180,6 +180,7 @@
 				{
 					"when": { "host": "atomic" },
 					"destination": "admin.php?page=my-jetpack#/features",
+					"alreadyRedirects": true,
 					"note": "wpcomsh keeps the Reader module on for WoA sites, so its Features row has no control, and JETPACK-3940 hides that row, after which a search for reader finds nothing."
 				},
 				{
