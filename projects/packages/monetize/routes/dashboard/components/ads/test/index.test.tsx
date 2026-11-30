@@ -167,9 +167,11 @@ describe( 'Ads', () => {
 		( wpcomFetch as jest.Mock ).mockClear();
 		( apiFetch as unknown as jest.Mock ).mockClear();
 		renderTab( { hasWordAds: true, active: false, tos } );
-		await screen.findByText( /Terms of Service/ );
+		await expect( screen.findByText( /Terms of Service/ ) ).resolves.toBeInTheDocument();
 		// The payout details decide whether the terms need signing.
-		await screen.findByRole( 'button', { name: 'Enable ads' } );
+		await expect(
+			screen.findByRole( 'button', { name: 'Enable ads' } )
+		).resolves.toBeInTheDocument();
 		await new Promise( resolve => setTimeout( resolve ) );
 
 		await userEvent.click( screen.getByRole( 'button', { name: 'Enable ads' } ) );
