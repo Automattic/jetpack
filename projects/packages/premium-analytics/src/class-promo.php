@@ -39,6 +39,14 @@ final class Promo {
 	public $target = null;
 
 	/**
+	 * Script module that draws the card's content region; the card keeps the frame.
+	 *
+	 * @since $$next-version$$
+	 * @var string|null
+	 */
+	public $render_module = null;
+
+	/**
 	 * Sort order.
 	 *
 	 * @since 0.20.0
@@ -162,17 +170,18 @@ final class Promo {
 	 */
 	public function to_array() {
 		return array(
-			'slug'        => $this->slug,
-			'placement'   => $this->placement,
-			'target'      => $this->target,
-			'order'       => (int) $this->order,
-			'title'       => $this->title,
-			'description' => $this->description,
-			'cta_label'   => $this->cta_label,
-			'cta_url'     => $this->cta_url,
-			'cta_variant' => $this->cta_variant,
-			'dismissible' => $this->dismissible,
-			'snooze_days' => $this->snooze_days,
+			'slug'          => $this->slug,
+			'placement'     => $this->placement,
+			'target'        => $this->target,
+			'render_module' => $this->render_module,
+			'order'         => (int) $this->order,
+			'title'         => $this->title,
+			'description'   => $this->description,
+			'cta_label'     => $this->cta_label,
+			'cta_url'       => $this->cta_url,
+			'cta_variant'   => $this->cta_variant,
+			'dismissible'   => $this->dismissible,
+			'snooze_days'   => $this->snooze_days,
 		);
 	}
 
@@ -193,6 +202,10 @@ final class Promo {
 
 		if ( isset( $args['target'] ) ) {
 			$this->target = (string) $args['target'];
+		}
+
+		if ( isset( $args['render_module'] ) ) {
+			$this->render_module = trim( (string) $args['render_module'] );
 		}
 
 		if ( isset( $args['order'] ) ) {

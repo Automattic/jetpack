@@ -109,6 +109,24 @@ class Promo_Test extends BaseTestCase {
 		$this->assertSame( 'analytics/traffic', $promo->to_array()['target'] );
 	}
 
+	public function test_render_module_defaults_to_null() {
+		$promo = new Promo( 'acme/offer', array( 'placement' => 'section-footer' ) );
+
+		$this->assertNull( $promo->render_module );
+	}
+
+	public function test_to_array_carries_the_render_module() {
+		$promo = new Promo(
+			'acme/offer',
+			array(
+				'placement'     => 'section-footer',
+				'render_module' => 'acme/offer-card',
+			)
+		);
+
+		$this->assertSame( 'acme/offer-card', $promo->to_array()['render_module'] );
+	}
+
 	/**
 	 * The array form carries the registered fields and omits the server-side rule.
 	 */
@@ -130,17 +148,18 @@ class Promo_Test extends BaseTestCase {
 
 		$this->assertSame(
 			array(
-				'slug'        => 'acme/offer',
-				'placement'   => 'settings',
-				'target'      => null,
-				'order'       => 5,
-				'title'       => 'Acme',
-				'description' => 'Grow with Acme.',
-				'cta_label'   => 'Upgrade to Acme',
-				'cta_url'     => 'https://example.com/acme',
-				'cta_variant' => 'primary',
-				'dismissible' => true,
-				'snooze_days' => 30,
+				'slug'          => 'acme/offer',
+				'placement'     => 'settings',
+				'target'        => null,
+				'render_module' => null,
+				'order'         => 5,
+				'title'         => 'Acme',
+				'description'   => 'Grow with Acme.',
+				'cta_label'     => 'Upgrade to Acme',
+				'cta_url'       => 'https://example.com/acme',
+				'cta_variant'   => 'primary',
+				'dismissible'   => true,
+				'snooze_days'   => 30,
 			),
 			$promo->to_array()
 		);

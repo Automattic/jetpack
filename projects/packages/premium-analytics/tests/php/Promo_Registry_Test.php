@@ -227,6 +227,19 @@ class Promo_Registry_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_a_render_module_promo_still_needs_its_card_copy() {
+		$args = array(
+			'placement'     => 'section-footer',
+			'target'        => 'analytics/traffic',
+			'render_module' => 'acme/offer-card',
+		);
+
+		$promo = ( new Promo_Registry() )->register( 'acme/offer', $args + array( 'title' => 'Offer' ) );
+		$this->assertInstanceOf( Promo::class, $promo );
+
+		$this->assert_refused( 'acme/other', $args );
+	}
+
 	public function test_the_gated_list_is_computed_once_per_request() {
 		$registry = new Promo_Registry();
 		$calls    = 0;
