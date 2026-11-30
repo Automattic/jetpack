@@ -108,8 +108,11 @@ describe( 'TopAiPages', () => {
 		mockApiFetch.mockRejectedValue( { status: 403 } );
 		await act( async () => {
 			await queryClient.refetchQueries();
+			// React Query notifies observers on the next tick, so wait one before reading the screen.
+			await new Promise( resolve => setTimeout( resolve, 0 ) );
 		} );
 
+		expect( mockApiFetch ).toHaveBeenCalledTimes( 2 );
 		expect( screen.getByText( '/robots.txt' ) ).toBeInTheDocument();
 		expect( screen.queryByText( "You don't have access to this data." ) ).not.toBeInTheDocument();
 	} );
