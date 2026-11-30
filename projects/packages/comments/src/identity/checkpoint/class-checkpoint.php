@@ -349,7 +349,7 @@ class Checkpoint {
 	 * Turn the comment away. Does not return.
 	 *
 	 * @param WP_Error $error From exchange().
-	 * @return void
+	 * @return never
 	 */
 	private static function refuse( WP_Error $error ) {
 		$data   = (array) $error->get_error_data();
