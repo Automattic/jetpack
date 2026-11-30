@@ -92,6 +92,24 @@ describe( 'TopAiCompanies', () => {
 		).resolves.toBeInTheDocument();
 	} );
 
+	it( 'names the folded row by what it opens', async () => {
+		mockApiFetch.mockResolvedValue(
+			Array.from( { length: 12 }, ( _, index ) => ( {
+				bot_owner: `Company ${ index }`,
+				bot_name: `Bot ${ index }`,
+				bot_type: 'AI Crawler',
+				total: String( 120 - index ),
+			} ) )
+		);
+
+		renderWidget();
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the other companies' } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'View the bots of Company 0' } ) ).toBeVisible();
+	} );
+
 	it( 'asks for a shorter period instead of a request the table refuses', () => {
 		// No preset: the widget root would read the range back from it.
 		renderWidget( { from: '2023-11-08', to: '2026-11-07', interval: 'month' } as ReportParams );

@@ -16,7 +16,7 @@ import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import { buildCompanyRows } from './build-company-rows';
+import { OTHER_COMPANIES_ID, buildCompanyRows } from './build-company-rows';
 import styles from './style.module.css';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { ComponentProps } from 'react';
@@ -33,8 +33,11 @@ type TopAiCompaniesProps = WidgetRenderProps< TopAiCompaniesRenderAttributes > &
 };
 
 function rowAriaLabel( row: LeaderboardRowInput ) {
+	if ( row.id === OTHER_COMPANIES_ID ) {
+		return __( 'View the other companies', 'jetpack-premium-analytics-pkg' );
+	}
 	return sprintf(
-		/* translators: %s: an AI company, or a group of them. */
+		/* translators: %s: an AI company. */
 		__( 'View the bots of %s', 'jetpack-premium-analytics-pkg' ),
 		row.label
 	);
