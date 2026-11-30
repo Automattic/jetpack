@@ -105,7 +105,7 @@ const CoverageRing: FC< RingProps > = ( { label, action, segment, total, need, o
 
 	return (
 		<Tooltip.Root>
-			<Tooltip.Trigger className={ styles.ringTrigger } onClick={ handleFilter }>
+			<Tooltip.Trigger className={ styles.ringTrigger } tabIndex={ 0 } onClick={ handleFilter }>
 				<Stack direction="column" align="center" gap="xs" className={ styles.ring }>
 					{ inner }
 					<VisuallyHidden>{ action }</VisuallyHidden>
