@@ -97,6 +97,8 @@ export declare const Donut: ComponentType< DonutProps >;
 export type DonutSegmentInput = {
 	// Unique within the breakdown: the chart identifies a segment by its label.
 	label: string;
+	// Keys the segment's color, so another chart in the widget naming the same key matches it. Defaults to the label.
+	key?: string;
 	value: number;
 	// Undefined when the segment has no match in the comparison period.
 	previousValue?: number;

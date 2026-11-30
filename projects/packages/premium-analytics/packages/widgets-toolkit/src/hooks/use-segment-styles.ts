@@ -9,6 +9,7 @@ import { useMemo } from 'react';
 import type { SegmentStyle } from '../helpers';
 
 type ChartSegment = {
+	key?: string;
 	label: string;
 	value: number;
 	percentage?: number;
@@ -29,7 +30,7 @@ export function useSegmentStyles( chartData: readonly ChartSegment[] ): SegmentS
 				const { color } = getElementStyles( {
 					data: {
 						...segment,
-						group: segment.label, // Use label as group for stable color assignment
+						group: segment.key ?? segment.label,
 					} as Parameters< typeof getElementStyles >[ 0 ][ 'data' ],
 					index,
 				} );

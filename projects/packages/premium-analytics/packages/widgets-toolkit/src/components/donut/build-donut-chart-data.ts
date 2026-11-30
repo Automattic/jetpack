@@ -19,6 +19,10 @@ export type DonutSegmentInput = {
 	 */
 	label: string;
 	/**
+	 * Stable identity the segment's color is keyed on, so another chart in the widget naming the same key gets the same color. Defaults to the label.
+	 */
+	key?: string;
+	/**
 	 * Value for the selected period.
 	 */
 	value: number;

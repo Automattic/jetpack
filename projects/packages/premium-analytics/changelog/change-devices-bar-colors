@@ -1,0 +1,5 @@
+Significance: patch
+Type: fixed
+Comment: Keep device colors when the Devices widget switches views, a fix to the unreleased bar view; Donut segments gain a color key.
+
+

@@ -92,6 +92,8 @@ function DevicesInner() {
 	const segments = useMemo< DonutSegmentInput[] >(
 		() =>
 			data.map( item => ( {
+				// The bar chart keys its series on the same device key, so a device keeps its color across views.
+				key: item.label,
 				label: item.displayLabel,
 				value: toRatio( item.percentage ),
 				previousValue:
