@@ -284,12 +284,18 @@ class Checkpoint {
 				self::refuse( new WP_Error( 'code_expired', '', array( 'status' => 403 ) ) );
 			}
 
-			// Renewed only once the comment saves, so the passport lapses after LIFETIME without one.
+			// Renewed only once this reader's comment saves, so the passport lapses after LIFETIME without one.
 			add_action(
 				'comment_post',
-				static function () use ( $identity ) {
-					Passport::issue( $identity );
-				}
+				static function ( $comment_id, $approved, $commentdata ) use ( $identity ) {
+					$id = $commentdata['comment_meta'][ self::META_ID ] ?? '';
+
+					if ( $id === $identity['site_commenter_id'] && ! in_array( $approved, array( 'spam', 'trash' ), true ) ) {
+						Passport::issue( $identity );
+					}
+				},
+				10,
+				3
 			);
 		}
 
