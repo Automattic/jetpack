@@ -3,10 +3,7 @@ import { currencyDollar } from '@wordpress/icons';
 import { useMemo } from 'react';
 import { HostingFeaturePage } from '../../wpcom-hosting-feature-page/js/page.tsx';
 import { monetizeCalloutIllustration } from './illustration.ts';
-import type {
-	BaseFeatureConfig,
-	InitialState,
-} from '../../wpcom-hosting-feature-page/js/types.ts';
+import type { BaseFeatureConfig, InitialState } from '../../wpcom-hosting-feature-page/js/types.ts';
 
 declare global {
 	interface Window {
