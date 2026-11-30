@@ -1,25 +1,17 @@
 import { Stack, Text } from '@jetpack-premium-analytics/externals';
+import { makePromo } from '../../../../../../tests/js/promo-test-utils';
 import { PromoCard } from '../promo-card';
 import { PromoCta } from '../promo-cta';
 import type { PromoRenderProps } from '../types';
-import type { Promo } from '@jetpack-premium-analytics/data';
 import type { Meta, StoryObj } from '@storybook/react';
 import type { JSX } from 'react';
 
-const basePromo: Promo = {
+const basePromo = makePromo( {
 	slug: 'storybook/offer',
-	placement: 'settings',
-	target: null,
-	order: 10,
 	title: 'Grow your audience with Acme',
 	description: 'Turn readers into subscribers with tools that work alongside your dashboard.',
-	cta_label: 'Try Acme',
-	cta_url: 'https://example.com/acme',
-	cta_variant: 'primary',
 	dismissible: false,
-	snooze_days: 90,
-	render_module: null,
-};
+} );
 
 const meta: Meta< typeof PromoCard > = {
 	title: 'Packages/Premium Analytics/Widgets Toolkit/Components/PromoCard',

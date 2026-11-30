@@ -5,6 +5,7 @@ import { getScriptData } from '@automattic/jetpack-script-data';
 /**
  * Internal dependencies
  */
+import { makePromo } from '../../../../../tests/js/promo-test-utils';
 import { getPromosForPlacement, isPromoDismissed, pickPromo, type Promo } from '../promos';
 
 jest.mock(
@@ -16,22 +17,6 @@ const DAY = 86400000;
 const now = Date.parse( '2026-06-01T00:00:00Z' );
 const iso = ( time: number ) => new Date( time ).toISOString();
 const daysAgo = ( days: number ) => now - days * DAY;
-
-const makePromo = ( overrides: Partial< Promo > = {} ): Promo => ( {
-	slug: 'acme/offer',
-	placement: 'settings',
-	target: null,
-	order: 10,
-	title: 'Offer',
-	description: 'An offer.',
-	cta_label: 'Get it',
-	cta_url: 'https://example.com',
-	cta_variant: 'primary',
-	dismissible: true,
-	snooze_days: 90,
-	render_module: null,
-	...overrides,
-} );
 
 const mockPromos = ( promos: Promo[] ) =>
 	( getScriptData as jest.Mock ).mockReturnValue( { premium_analytics: { promos } } );

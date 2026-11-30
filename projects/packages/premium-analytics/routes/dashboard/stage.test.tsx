@@ -19,6 +19,7 @@ import { useCallback } from 'react';
  * Internal dependencies
  */
 import { resetPromoDismissalForTesting } from '../../packages/widgets-toolkit/src/hooks/use-promo-slot';
+import { makePromo } from '../../tests/js/promo-test-utils';
 import { useStatsDateLimits } from '../use-stats-date-limits';
 import { useWidgetTypesWithI18n } from '../widget-module-i18n';
 import { onboardingTourSteps } from './components';
@@ -33,7 +34,7 @@ import {
 	useSectionDateFilter,
 } from './hooks';
 import { stage as Dashboard } from './stage';
-import type { LockedSectionGate } from '@jetpack-premium-analytics/data';
+import type { LockedSectionGate, Promo } from '@jetpack-premium-analytics/data';
 import type { SyncStatus } from '@jetpack-premium-analytics/site-sync';
 import type { ForwardedRef, ReactNode } from 'react';
 
@@ -1757,21 +1758,13 @@ describe( 'Dashboard locked section', () => {
 } );
 
 describe( 'Dashboard section-footer promo', () => {
-	const promo = {
+	const promo = makePromo( {
 		slug: 'upgrade',
 		placement: 'section-footer',
 		target: 'traffic',
-		order: 0,
-		title: 'Upgrade',
-		description: '',
-		cta_label: 'Go',
-		cta_url: 'https://example.com',
-		dismissible: true,
-		snooze_days: 7,
-		render_module: null,
-	};
+	} );
 
-	const registerPromos = ( ...promos: Array< Record< string, unknown > > ) => {
+	const registerPromos = ( ...promos: Promo[] ) => {
 		window.JetpackScriptData = {
 			premium_analytics: { promos },
 		} as unknown as typeof window.JetpackScriptData;
@@ -1786,6 +1779,10 @@ describe( 'Dashboard section-footer promo', () => {
 		mockSection( { slug: 'traffic', date_filter: DATE_FILTER_RANGE } );
 		useLockedSectionLayoutMock.mockImplementation( passThroughLockedLayout );
 		registerPromos( promo );
+	} );
+
+	afterEach( () => {
+		delete window.JetpackScriptData;
 	} );
 
 	it( 'renders the section-footer promo under the widgets for its target section', () => {
