@@ -8,7 +8,10 @@ import type { StatsTopAiUrlsReport } from '../processing/stats';
 import type { StatsReportParams } from '../queries/stats-query';
 import type { StatsTopAiUrlsParams } from '../queries/stats-top-ai-urls-query';
 
-export type { StatsTopAiUrlsParams } from '../queries/stats-top-ai-urls-query';
+export {
+	isTopAiUrlsRangeTooLong,
+	type StatsTopAiUrlsParams,
+} from '../queries/stats-top-ai-urls-query';
 
 export function useStatsTopAiUrls( params: StatsTopAiUrlsParams, options?: UseStatsOptions ) {
 	return useStatsReport< StatsReportParams & StatsTopAiUrlsParams, StatsTopAiUrlsReport >(

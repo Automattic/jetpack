@@ -1,0 +1,103 @@
+/**
+ * External dependencies
+ */
+import {
+	getDefaultQueryParams,
+	queryClient,
+	type ReportParams,
+} from '@jetpack-premium-analytics/data';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import apiFetch from '@wordpress/api-fetch';
+/**
+ * Internal dependencies
+ */
+import TopAiPages from '../render';
+
+jest.mock( '@wordpress/api-fetch', () => jest.fn() );
+
+jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mockWordPressRoute );
+
+// The site address comes from the core store, which has nothing to answer here.
+jest.mock( '@jetpack-premium-analytics/data', () => ( {
+	...jest.requireActual( '@jetpack-premium-analytics/data' ),
+	useSiteHomeUrl: () => 'https://example.com',
+} ) );
+
+const mockApiFetch = apiFetch as unknown as jest.Mock;
+
+// One row per URL, as the `top-ai-urls` template answers.
+const URLS_RESPONSE = [
+	{ url: '/blog/caf%C3%A9', ai_requests: '300' },
+	{ url: 'https://example.com/about', ai_requests: '120' },
+	{ url: '/robots.txt', ai_requests: '40' },
+];
+
+function renderWidget( reportParams = getDefaultQueryParams( false, 'last-7-days' ) ) {
+	return render( <TopAiPages attributes={ { reportParams } } /> );
+}
+
+describe( 'TopAiPages', () => {
+	beforeEach( () => {
+		queryClient.clear();
+		mockApiFetch.mockReset();
+		mockApiFetch.mockResolvedValue( URLS_RESPONSE );
+	} );
+
+	it( 'lists the pages by requests, each linking to the site with its path readable', async () => {
+		renderWidget();
+
+		const first = await screen.findByRole( 'link', { name: /\/blog\/café/ } );
+		expect( first ).toHaveAttribute( 'href', 'https://example.com/blog/caf%C3%A9' );
+		expect( screen.getByRole( 'link', { name: /\/about/ } ) ).toHaveAttribute(
+			'href',
+			'https://example.com/about'
+		);
+		expect( mockApiFetch ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				path: expect.stringMatching(
+					/template=top-ai-urls.*table=rollup|table=rollup.*template=top-ai-urls/
+				),
+			} )
+		);
+	} );
+
+	it( 'shows the shared empty state rather than an empty list', async () => {
+		mockApiFetch.mockResolvedValue( [] );
+
+		renderWidget();
+
+		await expect(
+			screen.findByText( 'We couldn’t find results for this time period.' )
+		).resolves.toBeInTheDocument();
+	} );
+
+	it( 'asks for a shorter period instead of a request the table refuses', () => {
+		// No preset: the widget root would read the range back from it.
+		renderWidget( { from: '2023-11-08', to: '2026-11-07', interval: 'month' } as ReportParams );
+
+		expect( screen.getByText( /Choose a shorter period\./ ) ).toBeVisible();
+		expect( mockApiFetch ).not.toHaveBeenCalled();
+	} );
+
+	it( 'says the data is off limits on a 403, with nothing to retry', async () => {
+		mockApiFetch.mockRejectedValue( { status: 403 } );
+
+		renderWidget();
+
+		await expect(
+			screen.findByText( "You don't have access to this data." )
+		).resolves.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'offers a retry for a failure that can heal, and loads the pages on it', async () => {
+		mockApiFetch.mockRejectedValueOnce( { status: 403, code: 'no_connection' } );
+
+		renderWidget();
+
+		await userEvent.click( await screen.findByRole( 'button', { name: 'Retry' } ) );
+
+		await expect( screen.findByText( '/robots.txt' ) ).resolves.toBeInTheDocument();
+	} );
+} );

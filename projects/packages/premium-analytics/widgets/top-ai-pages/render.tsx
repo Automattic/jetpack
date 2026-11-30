@@ -1,11 +1,16 @@
 /**
  * External dependencies
  */
-import { useSiteHomeUrl, useStatsTopAiUrls } from '@jetpack-premium-analytics/data';
+import {
+	isTopAiUrlsRangeTooLong,
+	useSiteHomeUrl,
+	useStatsTopAiUrls,
+} from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
 	WIDGET_ROW_LIMIT,
 	WidgetRoot,
+	describeError,
 	useWidgetRootContext,
 	type ReportParamsFieldAttributes,
 } from '@jetpack-premium-analytics/widgets-toolkit';
@@ -36,7 +41,8 @@ function TopAiPagesInner() {
 		() => ( { ...reportParams, limit: WIDGET_ROW_LIMIT } ),
 		[ reportParams ]
 	);
-	const { primary, isLoading, isFetching, isError, refetch } = useStatsTopAiUrls( params );
+	const { primary, isLoading, isFetching, isError, error, refetch } = useStatsTopAiUrls( params );
+	const isRangeTooLong = isTopAiUrlsRangeTooLong( reportParams );
 	const urls = primary.data?.data;
 	const rows = useMemo( () => buildPageRows( urls ?? [], homeUrl ), [ urls, homeUrl ] );
 	const columns = useMemo(
@@ -53,12 +59,23 @@ function TopAiPagesInner() {
 				rows={ rows }
 				// Placeholder rows from the previous window outlive a failed refetch.
 				status={ { isLoading, isFetching, isError: isError && ! rows.length, refetch } }
-				empty={ {
-					description: __(
-						'No requests from AI bots in this period.',
+				error={ describeError( error, {
+					retryDescription: __(
+						"We couldn't load the pages. Please try again in a moment.",
 						'jetpack-premium-analytics-pkg'
 					),
-				} }
+					onRetry: refetch,
+				} ) }
+				empty={
+					isRangeTooLong
+						? {
+								description: __(
+									'Requests are available for up to a year at a time. Choose a shorter period.',
+									'jetpack-premium-analytics-pkg'
+								),
+							}
+						: undefined
+				}
 				columns={ columns }
 			/>
 		</div>

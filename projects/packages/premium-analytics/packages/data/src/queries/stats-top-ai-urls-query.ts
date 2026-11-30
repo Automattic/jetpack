@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { edgeWindow } from './edge-window';
+import { edgeWindow, isEdgeWindowTooLong } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { ReportParams } from '../utils/search';
 
@@ -27,7 +27,17 @@ export const statsTopAiUrlsQuery = (
 		endpoint: 'stats/ua-queries',
 		params: { template: 'top-ai-urls', start, end, table: 'rollup', limit: params.limit },
 		sanitizer: 'topAiUrls',
-		enabled: !! ( start && end ),
+		enabled: !! ( start && end ) && ! isTopAiUrlsRangeTooLong( params ),
 		windowEnd: params.to || null,
 	} );
 };
+
+/**
+ * Whether the window is longer than the pre-aggregated table serves, so no request is worth sending.
+ *
+ * @param params - The report window.
+ * @return True when the endpoint would refuse the range.
+ */
+export function isTopAiUrlsRangeTooLong( params: Pick< ReportParams, 'from' | 'to' > ): boolean {
+	return isEdgeWindowTooLong( params );
+}
