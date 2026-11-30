@@ -1,4 +1,4 @@
 Significance: patch
 Type: added
 
-Proposals: Fire an action when a person opens a proposal's preview.
+Proposals: Fire actions when a proposal changes status and when a person opens its preview.

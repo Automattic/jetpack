@@ -1197,6 +1197,45 @@ class Proposals_Test extends Proposals_TestCase {
 		$this->assertStringContainsString( 'already applied', $again->get_error_message(), 'MCP clients see only the message, not the code.' );
 	}
 
+	/**
+	 * Hosts count transitions from this action, so a retry that changes nothing must report nothing.
+	 */
+	public function test_each_status_change_is_reported_once(): void {
+		$changes  = array();
+		$recorder = static function ( $proposal, $from ) use ( &$changes ) {
+			$changes[] = array( $proposal['id'], $from, $proposal['status'] );
+		};
+		add_action( 'jetpack_proposals_status_changed', $recorder, 10, 2 );
+
+		$page_id    = $this->create_post();
+		$other_page = $this->create_post();
+		$applied    = $this->create_proposal( array( array( 'post_id' => $page_id, 'title' => 'Applied' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$other      = $this->create_proposal( array( array( 'post_id' => $page_id, 'title' => 'Other' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$rejected   = $this->create_proposal( array( array( 'post_id' => $other_page, 'title' => 'Rejected' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assert_not_wp_error( Proposals::apply( $applied['id'], $applied['hash'] ) );
+		$this->assert_wp_error_code( 'proposal_closed', Proposals::apply( $applied['id'], $applied['hash'] ), 'a retried apply changes nothing' );
+		$this->assert_not_wp_error( Proposals::reject( $rejected['id'], $rejected['hash'] ) );
+		$this->assert_not_wp_error( Proposals::update( $rejected['id'], null, array( array( 'post_id' => $other_page, 'title' => 'Revised' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assert_not_wp_error( Proposals::update( $rejected['id'], 'Renamed', null ), 'a pending proposal stays pending' );
+		$this->assert_not_wp_error( Proposals::discard( $other['id'] ) );
+		$this->assertSame( 'discarded', Proposals::discard( $other['id'] )['status'], 'a retried discard changes nothing' );
+		remove_action( 'jetpack_proposals_status_changed', $recorder );
+
+		$this->assertSame(
+			array(
+				array( $applied['id'], '', 'pending' ),
+				array( $other['id'], '', 'pending' ),
+				array( $rejected['id'], '', 'pending' ),
+				array( $applied['id'], 'pending', 'applied' ),
+				array( $other['id'], 'pending', 'stale' ),
+				array( $rejected['id'], 'pending', 'rejected' ),
+				array( $rejected['id'], 'rejected', 'pending' ),
+				array( $other['id'], 'stale', 'discarded' ),
+			),
+			$changes
+		);
+	}
+
 	public function test_query_lists_visible_proposals_by_status_and_target_newest_first(): void {
 		$page_id  = $this->create_post();
 		$other_id = $this->create_post( array( 'post_title' => 'Other' ) );

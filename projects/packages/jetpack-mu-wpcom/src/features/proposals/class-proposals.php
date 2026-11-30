@@ -190,6 +190,7 @@ class Proposals {
 		if ( is_wp_error( $proposal_id ) ) {
 			return $proposal_id;
 		}
+		self::status_changed( (int) $proposal_id, '' );
 
 		return array(
 			// @phan-suppress-next-line PhanTypeMismatchReturn -- write() just stored it, so get() finds it.
@@ -257,6 +258,9 @@ class Proposals {
 				}
 				// A revision clears the reviewer's note and any stopped apply's record.
 				delete_post_meta( $proposal_id, Proposal_Store::REVIEW_META );
+				if ( 'pending' !== $proposal['status'] ) {
+					self::status_changed( $proposal_id, $proposal['status'] );
+				}
 
 				return array(
 					'proposal' => Proposal_Store::get( $proposal_id ),
@@ -298,7 +302,11 @@ class Proposals {
 						'post_status' => Proposal_Store::STATUSES['discarded'],
 					)
 				);
-				return is_wp_error( $result ) ? $result : Proposal_Store::get( $proposal_id );
+				if ( is_wp_error( $result ) ) {
+					return $result;
+				}
+				self::status_changed( $proposal_id, $proposal['status'] );
+				return Proposal_Store::get( $proposal_id );
 			}
 		);
 	}
@@ -341,6 +349,7 @@ class Proposals {
 				}
 
 				self::write_review( $proposal_id, self::review_record( 'rejected', $hash, $context ) + array( 'note' => sanitize_textarea_field( $note ) ) );
+				self::status_changed( $proposal_id, 'pending' );
 				return true;
 			}
 		);
@@ -418,6 +427,7 @@ class Proposals {
 			if ( is_wp_error( $marked ) ) {
 				return $marked;
 			}
+			self::status_changed( $proposal_id, 'pending' );
 			return new WP_Error(
 				'proposal_stale',
 				'Nothing was applied: the live content changed after this proposal was made, so it is now stale. Read the proposal to see what changed, revise it against the current content, then show the person the new version.',
@@ -459,6 +469,7 @@ class Proposals {
 				'descriptions' => $descriptions,
 			)
 		);
+		self::status_changed( $proposal_id, 'pending' );
 		self::mark_overlapping_proposals_stale( $proposal );
 
 		return array( 'results' => $results );
@@ -798,17 +809,42 @@ class Proposals {
 			try {
 				$other = Proposal_Store::get( (int) $post->ID );
 				if ( $other && 'pending' === $other['status'] && self::find_conflicts( $other ) ) {
-					Proposal_Store::write(
+					$marked = Proposal_Store::write(
 						array(
 							'ID'          => $other['id'],
 							'post_status' => Proposal_Store::STATUSES['stale'],
 						)
 					);
+					if ( ! is_wp_error( $marked ) ) {
+						self::status_changed( $other['id'], 'pending' );
+					}
 				}
 			} finally {
 				Proposal_Lock::release( (int) $post->ID );
 			}
 		}
+	}
+
+	/**
+	 * Report a status change. Callers make one call per transition, so retries that change nothing report nothing.
+	 *
+	 * @param int    $proposal_id Proposal ID.
+	 * @param string $from        The previous status, or '' for a new proposal.
+	 */
+	private static function status_changed( int $proposal_id, string $from ): void {
+		$proposal = Proposal_Store::get( $proposal_id );
+		if ( ! $proposal ) {
+			return;
+		}
+		/**
+		 * Fires once when a proposal is created or its status changes, including when it goes stale because another proposal was applied.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param array  $proposal The proposal, with its new status.
+		 * @param string $from     The previous status, or '' for a new proposal.
+		 */
+		do_action( 'jetpack_proposals_status_changed', $proposal, $from );
 	}
 
 	/**

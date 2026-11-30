@@ -85,8 +85,8 @@ class Proposals_Preview_Test extends Proposals_TestCase {
 		};
 		add_filter( 'wp_redirect', $redirector );
 		$previewed = array();
-		$recorder  = static function ( $proposal, $outdated ) use ( &$previewed ) {
-			$previewed[] = array( $proposal['id'], $outdated );
+		$recorder  = static function ( $proposal, $rendered ) use ( &$previewed ) {
+			$previewed[] = array( $proposal['id'], $rendered );
 		};
 		add_action( 'jetpack_proposals_previewed', $recorder, 10, 2 );
 
@@ -131,8 +131,10 @@ class Proposals_Preview_Test extends Proposals_TestCase {
 			)
 		);
 
-		$overlay = self::overlay( $this->boot_preview( array( Proposals::QUERY_VAR => $proposal['uuid'] ) ) );
+		$state   = $this->boot_preview( array( Proposals::QUERY_VAR => $proposal['uuid'] ) );
+		$overlay = self::overlay( $state );
 
+		$this->assertSame( array( array( $proposal['id'], true ) ), $state['previewed'], 'the view is reported as rendered' );
 		$posts = $overlay->filter_posts_results( array( get_post( $page_id ), get_post( $other_id ) ) );
 		$this->assertSame( 'Proposed title', $posts[0]->post_title );
 		$this->assertSame( 'Other', $posts[1]->post_title );
@@ -205,7 +207,7 @@ class Proposals_Preview_Test extends Proposals_TestCase {
 
 		$this->assertTrue( $state['outdated'] );
 		$this->assertSame( array(), $state['handlers'] );
-		$this->assertSame( array( array( $proposal['id'], true ) ), $state['previewed'], 'the view is reported as outdated' );
+		$this->assertSame( array( array( $proposal['id'], false ) ), $state['previewed'], 'the view is reported as not rendered' );
 		ob_start();
 		Proposals_Preview::render_bar();
 		$this->assertStringContainsString( 'This proposal is out of date', ob_get_clean() );
@@ -321,7 +323,7 @@ class Proposals_Preview_Test extends Proposals_TestCase {
 
 		$this->assertSame( 'applied', $preview['proposal']['status'] );
 		$this->assertNull( self::overlay( $preview ) );
-		$this->assertSame( array(), $preview['previewed'], 'only pending proposals report a preview' );
+		$this->assertSame( array( array( $proposal['id'], false ) ), $preview['previewed'], 'the view is reported as not rendered' );
 	}
 
 	public function test_preview_marks_only_the_main_query_as_a_preview(): void {

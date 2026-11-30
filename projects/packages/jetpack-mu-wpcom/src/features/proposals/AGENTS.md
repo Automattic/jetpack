@@ -66,6 +66,7 @@ Proposals are a review workflow, not a containment boundary. The agent acts with
 - The UUID in `post_name` is the preview token. Numeric IDs are never accepted in preview URLs.
 - `post_content` holds a version 2 JSON payload of typed items: `{ id, type, target, base, change }`. `base` is the live state the item was built against.
 - The statuses are `jpp-pending`, `jpp-applied`, `jpp-rejected`, `jpp-stale` and `jpp-discarded`.
+- Creating a proposal and each status change fire `jetpack_proposals_status_changed` once, with the proposal and the status it left (`''` when new), including proposals another apply made stale. A retry that changes nothing fires nothing. Hosts use it to count transitions; nothing in the engine listens.
 - The SHA-256 hash of `post_content` identifies the version a person approves.
 
 ## Safeguards
@@ -77,7 +78,7 @@ Proposals are a review workflow, not a containment boundary. The agent acts with
   - Previews need a logged-in user who can review every item, and they bypass page caches.
   - While a preview renders, writes to the previewed posts and their meta are blocked. Term writes and direct database writes are not.
   - An outdated proposal shows the live site, with a notice.
-  - Opening the preview of a pending proposal fires `jetpack_proposals_previewed` with the proposal and whether it is outdated. Hosts use it to count previews; nothing in the engine listens.
+  - Opening the preview of a proposal the person can review fires `jetpack_proposals_previewed` with the proposal and whether its changes rendered (not for a closed or outdated proposal). Hosts use it to count previews; nothing in the engine listens.
 - **Revisions.** Title, content and excerpt changes go through `wp_update_post()`, so they create a revision credited to the person applying. Slug, featured image, term and meta changes create none.
 - **Jetpack Sync.** Proposals add their post type to Sync's post type denylist, through its option filters, while the flag is on.
 
