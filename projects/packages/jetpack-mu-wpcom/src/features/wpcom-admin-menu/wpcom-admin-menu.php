@@ -59,7 +59,7 @@ function wpcom_register_my_jetpack_all_atomic_plans_flag() {
 	Feature_Flags::register(
 		WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG,
 		array(
-			'default'     => false,
+			'default'     => true,
 			'description' => 'Show My Jetpack and Jetpack Settings on Atomic Personal and Premium plans and drop the Calypso Traffic menu item, instead of redirecting My Jetpack to Stats.',
 			'owner'       => 'jetpack-mu-wpcom',
 		)
