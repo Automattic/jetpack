@@ -3,7 +3,7 @@
  */
 import { useCopyToClipboard } from '@wordpress/compose';
 import { useEffect, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, _x } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
 /**
  * Internal dependencies
@@ -78,7 +78,11 @@ export default function PreviewError( {
 					</Notice.ActionButton>
 					<Notice.ActionButton variant="minimal" ref={ copyRef }>
 						{ hasCopied
-							? __( 'Copied!', 'jetpack-videopress-pkg' )
+							? _x(
+									'Copied!',
+									'Button label after the error message was copied',
+									'jetpack-videopress-pkg'
+								)
 							: __( 'Copy error', 'jetpack-videopress-pkg' ) }
 					</Notice.ActionButton>
 				</Notice.Actions>
