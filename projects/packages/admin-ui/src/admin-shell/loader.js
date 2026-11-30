@@ -35,7 +35,7 @@ const LOADER_CSS = `
 	position: absolute;
 	inset: 0;
 	border-radius: inherit;
-	background-color: var(--wpds-color-background-thumb-neutral, #1e1e1e);
+	background-color: var(--wpds-color-background-indicator-neutral, #1e1e1e);
 	transform-origin: left center;
 	transform: scaleX(var(--jetpack-admin-shell-progress, 0));
 	transition: transform var(--wpds-motion-duration-xl, 400ms) ease-in-out;
