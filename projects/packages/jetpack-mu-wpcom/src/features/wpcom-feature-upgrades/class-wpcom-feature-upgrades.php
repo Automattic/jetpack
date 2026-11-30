@@ -40,6 +40,13 @@ class WPCOM_Feature_Upgrades {
 	);
 
 	/**
+	 * My Jetpack features that no WordPress.com plan includes, so they get no upgrade.
+	 *
+	 * @var string[]
+	 */
+	const UNSOLD_FEATURES = array( 'boost', 'crm' );
+
+	/**
 	 * The slug the Monetize page's upgrade links pass to `jetpack_feature_upgrade`.
 	 *
 	 * @var string
@@ -77,9 +84,9 @@ class WPCOM_Feature_Upgrades {
 	);
 
 	/**
-	 * Send a feature's upgrade to the WordPress.com plans that include it; a site that has it keeps Jetpack's own manage link.
+	 * Send a feature's upgrade to the WordPress.com plans that include it, or offer none when no plan does.
 	 *
-	 * A site that can't buy a plan gets an empty `url`, which offers nothing.
+	 * A site that has the feature keeps Jetpack's own manage link; a site that can't buy a plan gets an empty `url`, which offers nothing.
 	 *
 	 * @param array  $upgrade          Where the upgrade goes: `path`, `name`, `back_url`, and optionally `url` and the caller's `source`.
 	 * @param string $slug             The My Jetpack feature slug.
@@ -87,7 +94,15 @@ class WPCOM_Feature_Upgrades {
 	 * @return array
 	 */
 	public static function filter_feature_upgrade( $upgrade, $slug, $site_has_feature ) {
-		if ( $site_has_feature || ( ! isset( self::PAGES[ $slug ] ) && ! isset( self::PLAN_FEATURES[ $slug ] ) ) ) {
+		if ( $site_has_feature ) {
+			return $upgrade;
+		}
+
+		if ( in_array( $slug, self::UNSOLD_FEATURES, true ) ) {
+			return array( 'url' => '' ) + $upgrade;
+		}
+
+		if ( ! isset( self::PAGES[ $slug ] ) && ! isset( self::PLAN_FEATURES[ $slug ] ) ) {
 			return $upgrade;
 		}
 
