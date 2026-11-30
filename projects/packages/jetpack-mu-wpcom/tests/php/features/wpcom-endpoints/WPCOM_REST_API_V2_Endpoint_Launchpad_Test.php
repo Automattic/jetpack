@@ -305,6 +305,62 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Test extends \WorDBless\BaseTestCase 
 	}
 
 	/**
+	 * Provide test cases for {@see test_update_rejects_undeclared_keys()}.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_undeclared_keys_test_cases() {
+		return array(
+			'Core option'                 => array( 'admin_email', 'attacker@example.com' ),
+			'Array option'                => array( 'active_plugins', array( 'evil/evil.php' ) ),
+			'Launchpad option, not a key' => array( 'launchpad_checklist_tasks_statuses', array( 'site_launched' => true ) ),
+			'Read-only response key'      => array( 'site_intent', 'build' ),
+		);
+	}
+
+	/**
+	 * A key the route doesn't declare must not be written as a site option.
+	 *
+	 * @dataProvider provide_undeclared_keys_test_cases()
+	 * @param string $key   The undeclared key to send.
+	 * @param mixed  $value The value to send for it.
+	 */
+	#[DataProvider( 'provide_undeclared_keys_test_cases' )]
+	public function test_update_rejects_undeclared_keys( $key, $value ) {
+		wp_set_current_user( $this->admin_id );
+
+		$initial_value = get_option( $key );
+
+		$result = $this->call_launchpad_api( Requests::POST, array( $key => $value ) );
+
+		$this->assertSame( 400, $result->get_status() );
+		$this->assertSame( 'rest_invalid_param', $result->get_data()['code'] );
+		$this->assertSame( $initial_value, get_option( $key ) );
+	}
+
+	/**
+	 * An undeclared key rejects the whole request, so the declared keys sent
+	 * alongside it are not applied either.
+	 */
+	public function test_update_with_undeclared_key_changes_nothing() {
+		wp_set_current_user( $this->admin_id );
+
+		$result = $this->call_launchpad_api(
+			Requests::POST,
+			array(
+				'launchpad_screen'   => 'off',
+				'checklist_statuses' => array( 'site_launched' => true ),
+				'admin_email'        => 'attacker@example.com',
+			)
+		);
+
+		$this->assertSame( 400, $result->get_status() );
+		$this->assertFalse( get_option( 'launchpad_screen' ) );
+		$this->assertFalse( get_option( 'launchpad_checklist_tasks_statuses' ) );
+		$this->assertNotSame( 'attacker@example.com', get_option( 'admin_email' ) );
+	}
+
+	/**
 	 * Provide test cases for {@see test_set_hide_fse_next_steps_modal()}.
 	 *
 	 * @return array[]
