@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { category, tag } from '@wordpress/icons';
 /**
@@ -510,11 +510,35 @@ describe( 'buildLeaderboardRow', () => {
 		const title = screen.getByRole( 'link', { name: /^Hello/ } );
 		expect( title ).toHaveAttribute( 'href', href );
 		expect( title ).toHaveAccessibleDescription( 'Published in this period' );
-		// The mark moves the row chrome to a wrapper, as a "View" action does, and the wrapper draws it.
+		// The mark moves the row chrome to a wrapper, as a "View" action does.
 		// eslint-disable-next-line testing-library/no-node-access -- The wrapper has no accessible query target.
 		const wrapper = title.parentElement;
-		expect( wrapper ).toHaveClass( 'row', 'indicated' );
+		expect( wrapper ).toHaveClass( 'row' );
+		expect( wrapper ).toContainElement( screen.getByTestId( 'leaderboard-row-mark' ) );
 		expect( title ).toHaveClass( 'titleLink' );
+	} );
+
+	it( 'names the mark in a tooltip on hover, hidden from assistive tech', async () => {
+		jest.useFakeTimers();
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+		render(
+			buildLeaderboardRow( {
+				label: 'Hello',
+				media: { kind: 'none' },
+				action: { kind: 'postLink', id: 5, href: null, search: {} },
+				indicator: 'Published in this period',
+			} ).label
+		);
+
+		expect( screen.queryByTestId( 'leaderboard-row-mark-tooltip' ) ).not.toBeInTheDocument();
+
+		await user.hover( screen.getByTestId( 'leaderboard-row-mark' ) );
+		await act( () => jest.runAllTimersAsync() );
+
+		const tooltip = screen.getByTestId( 'leaderboard-row-mark-tooltip' );
+		expect( tooltip ).toHaveTextContent( 'Published in this period' );
+		expect( tooltip ).toHaveAttribute( 'aria-hidden', 'true' );
+		jest.useRealTimers();
 	} );
 
 	it( 'returns chart button props for a drill-down without nesting an action', () => {

@@ -165,8 +165,17 @@
 }
 
 /* A mark at the row's start, as classic Stats drew a post published in the
- * period. */
-.indicated::before {
+ * period. It takes the pointer across the label's inset, above the stretched
+ * title. */
+.mark {
+	position: absolute;
+	z-index: 1;
+	inset-block: 0;
+	inset-inline-start: 0;
+	inline-size: var(--a8c-charts-dimension-leaderboard-label-inset);
+}
+
+.mark::before {
 	content: "";
 	position: absolute;
 	inset-block: 0;
