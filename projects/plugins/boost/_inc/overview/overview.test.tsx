@@ -15,11 +15,9 @@ import { useViewportMatch } from '@wordpress/compose';
 import { dateI18n } from '@wordpress/date';
 import { useState } from 'react';
 import { useSingleModuleState } from '../../app/assets/src/js/features/module/lib/stores';
-import { useDismissibleAlertState as useLegacyAlertState } from '../../app/assets/src/js/features/performance-history/lib/hooks';
-import PopOut from '../../app/assets/src/js/features/speed-score/pop-out/pop-out';
 import { recordBoostEvent } from '../../app/assets/src/js/lib/utils/analytics';
 import { SPEED_TEST_COMPLETE_EVENT } from '../runtime-contract';
-import { observeLegacyModulesState } from './lib/modules-state-bridge';
+import { observeAppModulesState } from './lib/modules-state-bridge';
 import { getHistoryWindow } from './lib/history-days';
 import * as speedScores from './lib/use-speed-scores';
 import Overview from './overview';
@@ -34,12 +32,12 @@ jest.mock( '@automattic/jetpack-boost-score-api', () => ( {
 	...jest.requireActual( '@automattic/jetpack-boost-score-api' ),
 	requestSpeedScores: jest.fn(),
 } ) );
-// The dashboard route and legacy Settings bundle have separate Data Sync singletons.
+// The dashboard route and the app bundle have separate Data Sync singletons.
 jest.mock( '@automattic/jetpack-react-data-sync-client', () => ( {
 	...jest.requireActual( '@automattic/jetpack-react-data-sync-client' ),
 	queryClient: new ( jest.requireActual( '@tanstack/react-query' ).QueryClient )(),
 } ) );
-const { queryClient: legacyQueryClient } = jest.requireActual(
+const { queryClient: appQueryClient } = jest.requireActual(
 	'@automattic/jetpack-react-data-sync-client'
 );
 jest.mock( '@wordpress/api-fetch' );
@@ -58,16 +56,6 @@ const mockSpeak = jest.requireMock(
 jest.mock( '@wordpress/compose', () => ( {
 	...jest.requireActual( '@wordpress/compose' ),
 	useViewportMatch: jest.fn(),
-} ) );
-jest.mock( '../../app/assets/src/js/features/performance-history/lib/hooks', () => ( {
-	...jest.requireActual( '../../app/assets/src/js/features/performance-history/lib/hooks' ),
-	useDismissibleAlertState: jest.fn(),
-} ) );
-jest.mock( '@react-spring/web', () => ( {
-	animated: { div: 'div' },
-	useSpring: ( { to }: { to: { right: string } } ) => ( {
-		visibility: to.right === '0%' ? 'visible' : 'hidden',
-	} ),
 } ) );
 jest.mock( '../../app/assets/src/js/lib/utils/analytics', () => ( {
 	recordBoostEvent: jest.fn(),
@@ -784,16 +772,16 @@ test.each( [ 'critical_css_state', 'lcp_state' ] as const )(
 					? Promise.resolve( { status: 'success', JSON: { status, updated: 1 } } )
 					: fetch( options )
 			);
-		legacyQueryClient.clear();
-		legacyQueryClient.setQueryData( [ key ], { status, updated: 1 } );
-		const stopObserving = observeLegacyModulesState( legacyQueryClient );
+		appQueryClient.clear();
+		appQueryClient.setQueryData( [ key ], { status, updated: 1 } );
+		const stopObserving = observeAppModulesState( appQueryClient );
 		const { client } = renderOverview();
 		try {
 			await waitFor( () => expect( client.getQueryState( [ key ] )?.dataUpdateCount ).toBe( 1 ) );
 			await waitFor( () => expect( client.isFetching() ).toBe( 0 ) );
 			jest.mocked( apiFetch ).mockClear();
 			await act( async () => {
-				await legacyQueryClient.fetchQuery( {
+				await appQueryClient.fetchQuery( {
 					queryKey: [ key ],
 					queryFn: async () => ( { status: 'pending', updated: 2 } ),
 				} );
@@ -802,7 +790,7 @@ test.each( [ 'critical_css_state', 'lcp_state' ] as const )(
 			expect( client.getQueryData( [ key ] ) ).toEqual( { status: 'pending', updated: 2 } );
 
 			act( () => {
-				legacyQueryClient.setQueryData( [ key ], {
+				appQueryClient.setQueryData( [ key ], {
 					status,
 					updated: 3,
 				} );
@@ -812,7 +800,7 @@ test.each( [ 'critical_css_state', 'lcp_state' ] as const )(
 			expect( client.getQueryData( [ key ] ) ).toEqual( { status, updated: 3 } );
 		} finally {
 			stopObserving();
-			legacyQueryClient.clear();
+			appQueryClient.clear();
 		}
 	}
 );
@@ -835,8 +823,8 @@ test.each( [ 'immediate save', 'stale GET', 'delayed save', 'normalized save', '
 		} );
 		let holdGet = false;
 		window.jetpack_boost_ds!.modules_state!.value = initialModules;
-		legacyQueryClient.clear();
-		const stopObserving = observeLegacyModulesState( legacyQueryClient );
+		appQueryClient.clear();
+		const stopObserving = observeAppModulesState( appQueryClient );
 		const hadFetch = Object.hasOwn( globalThis, 'fetch' );
 		if ( ! hadFetch ) {
 			Object.defineProperty( globalThis, 'fetch', {
@@ -889,7 +877,7 @@ test.each( [ 'immediate save', 'stale GET', 'delayed save', 'normalized save', '
 					</QueryClientProvider>
 				</div>
 				<div hidden={ isOverview }>
-					<QueryClientProvider client={ legacyQueryClient }>
+					<QueryClientProvider client={ appQueryClient }>
 						<SettingsToggle />
 					</QueryClientProvider>
 				</div>
@@ -922,7 +910,7 @@ test.each( [ 'immediate save', 'stale GET', 'delayed save', 'normalized save', '
 			await waitFor( () => expect( fetchSpy ).toHaveBeenCalledTimes( 1 ) );
 			if ( scenario === 'unrelated save' ) {
 				await act( async () => {
-					await new MutationObserver( legacyQueryClient, {
+					await new MutationObserver( appQueryClient, {
 						mutationFn: async () => undefined,
 					} ).mutate();
 				} );
@@ -974,7 +962,7 @@ test.each( [ 'immediate save', 'stale GET', 'delayed save', 'normalized save', '
 			stopObserving();
 			view.unmount();
 			client.clear();
-			legacyQueryClient.clear();
+			appQueryClient.clear();
 			fetchSpy.mockRestore();
 			if ( ! hadFetch ) {
 				Reflect.deleteProperty( globalThis, 'fetch' );
@@ -1742,19 +1730,6 @@ test.each( [
 	);
 } );
 
-test( 'uses the legacy dismissal hook when no alert adapter is supplied', () => {
-	const dismiss = jest.fn();
-	jest.mocked( useLegacyAlertState ).mockReturnValue( [ false, dismiss ] );
-	const { rerender } = render( <PopOut scoreChange={ -20 } /> );
-	expect( useLegacyAlertState ).toHaveBeenCalledWith( 'score_decrease' );
-	expect( screen.getByText( 'Speed score has fallen', { selector: 'h3' } ) ).toBeVisible();
-	fireEvent.click( screen.getByRole( 'button', { name: 'Do not show me again' } ) );
-	expect( dismiss ).toHaveBeenCalledTimes( 1 );
-	jest.mocked( useLegacyAlertState ).mockReturnValue( [ true, dismiss ] );
-	rerender( <PopOut scoreChange={ -20 } /> );
-	expect( screen.getByText( 'Speed score has fallen', { selector: 'h3' } ) ).not.toBeVisible();
-} );
-
 test( 'reports module request errors independently and retries only modules', async () => {
 	window.jetpack_boost_ds!.modules_state!.value = undefined;
 	jest.mocked( apiFetch ).mockImplementation( async ( { url } ) => {
@@ -1919,34 +1894,6 @@ test.each( [ 'Dismiss', 'Rate the Plugin', 'Do not show me again' ] )(
 		await waitFor( () => expect( prompt ).not.toBeVisible() );
 	}
 );
-
-test( 'legacy rating preserves the threshold boundary, destination and both tracking events', () => {
-	const dismiss = jest.fn();
-	jest.mocked( useLegacyAlertState ).mockReturnValue( [ false, dismiss ] );
-	const { rerender } = render( <PopOut scoreChange={ 5 } /> );
-	expect( screen.getByText( 'Your site got faster', { selector: 'h3' } ) ).not.toBeVisible();
-	expect( recordBoostEvent ).not.toHaveBeenCalled();
-	rerender( <PopOut scoreChange={ 6 } /> );
-	expect( screen.getByRole( 'heading', { name: 'Your site got faster' } ) ).toBeVisible();
-	expect( recordBoostEvent ).toHaveBeenCalledTimes( 1 );
-	expect( recordBoostEvent ).toHaveBeenCalledWith( 'speed_score_alert_shown', {
-		score_direction: 'up',
-	} );
-	const rating = screen.getByRole( 'link', { name: /Rate the Plugin/ } );
-	expect( rating ).toHaveAttribute(
-		'href',
-		'https://jetpack.com/redirect/?source=boost-rate-plugin'
-	);
-	fireEvent.click( rating );
-	expect( recordBoostEvent ).toHaveBeenCalledTimes( 2 );
-	expect( recordBoostEvent ).toHaveBeenLastCalledWith( 'speed_score_alert_cta_clicked', {
-		score_direction: 'up',
-	} );
-	expect( dismiss ).toHaveBeenCalledTimes( 1 );
-	jest.mocked( useLegacyAlertState ).mockReturnValue( [ true, dismiss ] );
-	rerender( <PopOut scoreChange={ 6 } /> );
-	expect( screen.getByText( 'Your site got faster', { selector: 'h3' } ) ).not.toBeVisible();
-} );
 
 test.each( [ 'animationend', 'animationcancel' ] )(
 	'consumes the ready signal on %s and keeps saved scores static across hidden toggles',

@@ -12,7 +12,7 @@ const PARSELY_SIGNUP_URL = 'https://dash.parsely.com/self-serve';
 /**
  * Build the Parse.ly self-serve signup URL with this site filled in.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return string
  */

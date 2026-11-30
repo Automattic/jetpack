@@ -194,7 +194,7 @@ class Jetpack_Connector {
 	 * @since 8.2.0
 	 * @since 9.13.0 Shared connection state moved to the jetpack-connection store.
 	 * @since 9.14.0 Adds `connectorsUrl`; sends `connectedUsersUrl` whenever there are account rows, including while the owner's token is broken.
-	 * @since $$next-version$$ Leaves out `pluginLogos` in Safe Mode.
+	 * @since 9.19.0 Leaves out `pluginLogos` in Safe Mode.
 	 *
 	 * @param array $data Existing script module data.
 	 * @return array Filtered script module data.
@@ -389,7 +389,7 @@ class Jetpack_Connector {
 	/**
 	 * Hide the Safe Mode notice where the card shows, since the card shows the same screen.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.19.0
 	 *
 	 * @param bool $show Whether to show the notice.
 	 * @return bool
@@ -495,7 +495,7 @@ class Jetpack_Connector {
 	/**
 	 * Get the connected plugins' logo URLs.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.19.0
 	 *
 	 * @return array<string,string> Logo URL by slug, for plugins that have one.
 	 */

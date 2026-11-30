@@ -69,7 +69,7 @@ const PARSELY_PROMPTS_USAGE_RETRY_TTL = HOUR_IN_SECONDS;
 /**
  * Configures the Upgrade to Parse.ly prompts.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return void
  */
@@ -80,7 +80,7 @@ function configure_parsely_prompts() {
 /**
  * Injects whether the prompts are offered into JetpackScriptData.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @param array $data The script data passed by the assets package.
  * @return array
@@ -102,7 +102,7 @@ function inject_parsely_prompts_script_data( array $data ): array {
 /**
  * Whether this site and user see the Upgrade to Parse.ly prompts.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return bool
  */
@@ -120,7 +120,7 @@ function offers_parsely_prompts() {
 	 * Filters whether the site and user see the Upgrade to Parse.ly prompts. It runs after every
 	 * condition, so returning true shows them to a site WordPress.com has not opened them for.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 *
 	 * @param bool $offers Whether every condition passed.
 	 */
@@ -132,7 +132,7 @@ function offers_parsely_prompts() {
  * for itself wherever it can; the option is where it keeps that Site ID, and what it leaves
  * behind once deactivated.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return bool
  */
@@ -151,7 +151,7 @@ function has_parsely_integration() {
 /**
  * The site's views for a month, or null when WordPress.com does not say.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return int|null
  */
@@ -162,7 +162,7 @@ function get_monthly_stats_views() {
 /**
  * Whether WordPress.com opens the prompts for this site.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return bool
  */
@@ -176,7 +176,7 @@ function prompts_enabled_by_wordpress_com() {
  * What the Stats usage payload says, kept for the rest of the TTL so the two conditions that read
  * it cost one request between them.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return array{views: int|null, enabled: bool}
  */
@@ -206,7 +206,7 @@ function get_parsely_prompts_usage() {
 /**
  * Ask WordPress.com for the site's views for a month, and whether it opens the prompts.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return array{views: int|null, enabled: bool}
  */
@@ -247,7 +247,7 @@ function fetch_parsely_prompts_usage() {
  * for to reach `billable_monthly_views`, so a site provisioned for its own traffic reports 0 there
  * and would never qualify.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @param array $usage The Stats usage payload.
  * @return int|null

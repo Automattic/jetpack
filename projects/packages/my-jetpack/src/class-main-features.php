@@ -670,7 +670,7 @@ class Main_Features {
 		 * @since 6.14.0
 		 * @since 6.16.0 No longer reads `manage_url`; a feature's manage link is always My Jetpack's own.
 		 * @since 6.19.0 Also asked for the purchase links of the feature's product, with the Overview as `back_url`.
-		 * @since $$next-version$$ An empty `url` offers nothing to buy.
+		 * @since 6.20.0 An empty `url` offers nothing to buy.
 		 *
 		 * @param array  $upgrade          `path` (a My Jetpack route) and `name` (the product sold), both empty when nothing is,
 		 *                                 and `back_url`, the admin page the link is on, for a host flow to return to.
@@ -714,7 +714,7 @@ class Main_Features {
 	 * Where a host sells the feature a product delivers, for the purchase links outside the Features tab.
 	 *
 	 * @since 6.19.0
-	 * @since $$next-version$$ Returns '' when the host sells nothing here.
+	 * @since 6.20.0 Returns '' when the host sells nothing here.
 	 *
 	 * @param string $product_slug A My Jetpack product slug, matched to the catalog's `product` key.
 	 * @return ?string Null when the host names no address, the site has the feature, or no feature is the product's;

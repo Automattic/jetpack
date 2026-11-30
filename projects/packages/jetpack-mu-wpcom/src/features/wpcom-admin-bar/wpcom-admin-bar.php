@@ -217,16 +217,18 @@ function wpcom_add_shopping_cart( $wp_admin_bar ) {
 		return;
 	}
 
+	$icon = function_exists( 'wp_is_valid_icon_name' ) ? 'core-admin/cart' : false;
+
 	// Add the cart menu item to the WordPress admin bar.
 	$wp_admin_bar->add_menu(
 		array(
 			'id'     => 'cart', // Unique ID for the cart menu item.
-			'title'  => '<span class="ab-item cart-icon" aria-hidden="true"></span>' .
-						'<div class="cart-icon__dot"></div>' .
+			'title'  => ( $icon ? '' : '<span class="ab-item cart-icon" aria-hidden="true"></span><div class="cart-icon__dot"></div>' ) .
 						'<span class="screen-reader-text">' .
 						/* translators: Hidden accessibility text. */
 						__( 'Cart', 'jetpack-mu-wpcom' ) .
 						'</span>',
+			'icon'   => $icon,
 			'href'   => 'https://wordpress.com/checkout/' . esc_attr( $calypso_site_slug ), // Link to the checkout page.
 			'meta'   => array(
 				'class' => 'wp-admin-bar-cart', // Custom class for styling the cart menu item.
