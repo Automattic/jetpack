@@ -805,6 +805,10 @@ describe( 'admin shell loader', () => {
 			expect( stateOf( 'guest-a' ) ).toBe( 'loading' );
 			expect( loaders() ).toEqual( [ 'guest-a' ] );
 			expect( document.querySelector( '[data-shell-loader]' ) ).toHaveClass( 'is-shown' );
+			// Once for each visit.
+			expect( mockShowHeader.mock.calls.filter( ( [ slug ] ) => slug === 'guest-a' ) ).toHaveLength(
+				2
+			);
 
 			download( {} );
 			await settle();
