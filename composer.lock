@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4bd694bc71b9ddac978e20d736af2a58",
+    "content-hash": "8157ba225e03b6f0773e411c384e2425",
     "packages": [],
     "packages-dev": [
         {
@@ -3199,8 +3199,7 @@
     "stability-flags": {
         "automattic/jetpack-codesniffer": 20,
         "automattic/jetpack-phan-plugins": 20,
-        "automattic/jetpack-phpcs-filter": 20,
-        "php-stubs/wp-cli-stubs": 20
+        "automattic/jetpack-phpcs-filter": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,
