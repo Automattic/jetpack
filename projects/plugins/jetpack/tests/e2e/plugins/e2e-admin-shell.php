@@ -16,7 +16,7 @@ if ( ! get_option( 'e2e_admin_shell_off' ) ) {
 	add_filter( 'jetpack_feature_flag_enabled_jetpack-admin-shell', '__return_true' );
 }
 
-// Stats joins as a default site has it: in place of the classic page. Do not move: it's read on plugins_loaded.
+// Put the new Stats in place of the classic page. Do not move: it's read on plugins_loaded.
 add_filter( 'jetpack_feature_flag_enabled_jetpack-stats-classic-page-retired', '__return_true' );
 
 // Most members need a connection: keep Jetpack out of localhost's offline mode and stub one on activation.

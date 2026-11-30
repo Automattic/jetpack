@@ -37,7 +37,7 @@ echo "::group::Shell on"
 "${WP[@]}" plugin activate e2e-admin-shell || exit 1
 # Jetpack AI's sidebar item shows only with the ai module on, and it needs the stubbed connection to activate.
 "${WP[@]}" jetpack module activate ai || exit 1
-# Answers Stats requests with fixtures. Do not move above e2e-admin-shell: its fixtures need the site ID it sets.
+# Answers Stats requests with fixtures. Do not move above e2e-admin-shell, which would replace the site ID the fixtures use.
 "${WP[@]}" plugin activate e2e-premium-analytics-helper || exit 1
 # Newsletter, Protect and Stats are members only with these modules on, which need the stubbed connection too.
 for module in subscriptions protect-dashboard stats; do

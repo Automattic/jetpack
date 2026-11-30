@@ -52,12 +52,14 @@ test.describe( 'Admin shell: settings saved after switching to a dashboard', () 
 	/**
 	 * Save known values for a test to change, and have its cleanup put back the site's own.
 	 *
-	 * @param page   - Page under test, on a wp-admin screen.
+	 * @param page   - Page under test, for its session.
 	 * @param route  - REST route of the settings.
 	 * @param values - Values to start from.
 	 */
 	async function startFrom( page: Page, route: string, values: Record< string, unknown > ) {
 		const current = await siteRest( page, route );
+		// A missing key would be left out of the restore.
+		expect( Object.keys( current ) ).toEqual( expect.arrayContaining( Object.keys( values ) ) );
 		const own = Object.fromEntries( Object.keys( values ).map( key => [ key, current[ key ] ] ) );
 		restore = () => siteRest( page, route, own );
 		await siteRest( page, route, values );
@@ -81,6 +83,12 @@ test.describe( 'Admin shell: settings saved after switching to a dashboard', () 
 		const excerpt = page.getByRole( 'radio', { name: 'Excerpt', exact: true } );
 		await expect( excerpt ).not.toBeChecked();
 		await save( page, NEWSLETTER_SETTINGS, () => excerpt.check() );
+		// Newsletter asks before a reload until it has handled the save; then it says so.
+		await expect(
+			page
+				.locator( `[data-shell-page="${ NEWSLETTER }"] .components-snackbar` )
+				.filter( { hasText: 'Email content saved' } )
+		).toBeVisible();
 
 		await page.reload();
 		await waitForShown( page, NEWSLETTER );

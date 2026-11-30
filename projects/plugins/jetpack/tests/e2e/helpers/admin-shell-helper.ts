@@ -114,7 +114,7 @@ export const MEMBERS: Member[] = [
 		heading: 'Stats',
 		landing: /^\?page=jetpack-premium-analytics-wp-admin&p=/,
 		topLevel: true,
-		// Needs the stats module, classic Stats retired (the default), and its welcome dialog dismissed.
+		// Needs the stats module, the `jetpack-stats-classic-page-retired` flag, and its welcome dialog dismissed.
 		optional: OUTSIDE_CI,
 	},
 	/* Activity Log and VideoPress are members too, but CI leaves their modules off,
@@ -566,8 +566,9 @@ export async function switchTo( page: Page, slug: string ): Promise< void > {
 
 /**
  * Call the site's REST API from the signed-in session, failing the test unless it answers with JSON.
+ * It needs no working page, so a failed test can still clean up.
  *
- * @param page  - Page under test, on a wp-admin screen.
+ * @param page  - Page under test, for its session.
  * @param route - REST route, such as `/jetpack/v4/settings`.
  * @param data  - JSON body to POST, or nothing to GET.
  * @return The answer.
@@ -577,22 +578,19 @@ export async function siteRest(
 	route: string,
 	data?: Record< string, unknown >
 ): Promise< Record< string, unknown > > {
-	const answer = await page.evaluate(
-		async ( { path, body } ) => {
-			const nonce = await ( await fetch( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text();
-			// `rest_route`: the e2e site has no pretty permalinks, and there `/wp-json/` serves the home page with a 200.
-			const response = await fetch( `/?rest_route=${ path }`, {
-				method: body ? 'POST' : 'GET',
-				headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'application/json' },
-				body,
-			} );
-			const type = response.headers.get( 'content-type' ) ?? '';
-			return { ok: response.ok && type.includes( 'json' ), text: await response.text() };
-		},
-		{ path: route, body: data && JSON.stringify( data ) }
-	);
-	expect( answer.ok, `${ route } answered: ${ answer.text.slice( 0, 300 ) }` ).toBe( true );
-	return JSON.parse( answer.text );
+	const nonce = await page.request.get( '/wp-admin/admin-ajax.php?action=rest-nonce' );
+	// `rest_route`: the e2e site has no pretty permalinks, and there `/wp-json/` serves the home page with a 200.
+	const answer = await page.request.fetch( `/?rest_route=${ route }`, {
+		method: data ? 'POST' : 'GET',
+		headers: { 'X-WP-Nonce': await nonce.text() },
+		data,
+	} );
+	const isJson = ( answer.headers()[ 'content-type' ] ?? '' ).includes( 'json' );
+	expect(
+		answer.ok() && isJson,
+		`${ route } answered: ${ ( await answer.text() ).slice( 0, 300 ) }`
+	).toBe( true );
+	return answer.json();
 }
 
 /**
