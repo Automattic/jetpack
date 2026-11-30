@@ -332,6 +332,24 @@ class Boost_Cache {
 	}
 
 	/**
+	 * Whether a Global Styles post holds only the keys core writes into an empty one.
+	 *
+	 * @param WP_Post $post - The Global Styles post.
+	 * @return bool
+	 */
+	private function is_empty_global_styles( $post ) {
+		$styles = json_decode( $post->post_content, true );
+
+		return is_array( $styles ) && array() === array_diff_key(
+			$styles,
+			array(
+				'version'                     => true,
+				'isGlobalStylesUserThemeJSON' => true,
+			)
+		);
+	}
+
+	/**
 	 * Delete the cached post if it transitioned from one state to another.
 	 *
 	 * @param string  $new_status - The new status of the post.
@@ -343,7 +361,7 @@ class Boost_Cache {
 		$special_post_types = array( 'wp_template', 'wp_template_part', 'wp_global_styles' );
 		if ( in_array( $post->post_type, $special_post_types, true ) ) {
 			// Core inserts an empty Global Styles post the first time the editor loads for a theme.
-			if ( 'wp_global_styles' === $post->post_type && 'new' === $old_status ) {
+			if ( 'wp_global_styles' === $post->post_type && 'new' === $old_status && $this->is_empty_global_styles( $post ) ) {
 				return;
 			}
 

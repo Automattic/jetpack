@@ -30,22 +30,30 @@ class Boost_Cache_Test extends TestCase {
 	 * @dataProvider site_wide_transitions
 	 */
 	#[DataProvider( 'site_wide_transitions' )]
-	public function test_site_wide_post_transitions_rebuild_the_whole_cache( $post_type, $old_status, $rebuilds ) {
+	public function test_site_wide_post_transitions_rebuild_only_when_styles_can_change( $post_type, $old_status, $post_content, $rebuilds ) {
 		$cache = $this->createPartialMock( Boost_Cache::class, array( 'rebuild_all' ) );
 		$cache->expects( $rebuilds ? $this->once() : $this->never() )->method( 'rebuild_all' );
 
-		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal -- The unit suite has no WP_Post; only post_type is read.
-		$cache->invalidate_on_post_transition( 'publish', $old_status, (object) array( 'post_type' => $post_type ) );
+		$post = (object) array(
+			'post_type'    => $post_type,
+			'post_content' => $post_content,
+		);
+		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal -- The unit suite has no WP_Post; only post_type and post_content are read.
+		$cache->invalidate_on_post_transition( 'publish', $old_status, $post );
 	}
 
 	/**
 	 * @return array[]
 	 */
 	public static function site_wide_transitions() {
+		$empty_styles = '{"version": 3, "isGlobalStylesUserThemeJSON": true }';
+		$real_styles  = '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }';
+
 		return array(
-			'the Global Styles post core inserts' => array( 'wp_global_styles', 'new', false ),
-			'a Global Styles update'              => array( 'wp_global_styles', 'publish', true ),
-			'a new template'                      => array( 'wp_template', 'new', true ),
+			'the Global Styles post core inserts' => array( 'wp_global_styles', 'new', $empty_styles, false ),
+			'a Global Styles insert with styles'  => array( 'wp_global_styles', 'new', $real_styles, true ),
+			'a Global Styles update'              => array( 'wp_global_styles', 'publish', $empty_styles, true ),
+			'a new template'                      => array( 'wp_template', 'new', '', true ),
 		);
 	}
 }
