@@ -848,7 +848,8 @@ describe( 'LeaderboardChart', () => {
 	describe( 'figureColumns', () => {
 		const withFigures: LeaderboardEntry[] = [
 			{ ...mockData[ 0 ], figures: { blocked: { value: 62, previousValue: 21 } } },
-			{ ...mockData[ 1 ], figures: { blocked: { value: 6 } } },
+			{ ...mockData[ 1 ], figures: { blocked: { value: 6, delta: 40 } } },
+			{ id: 'referral', label: 'Referral', currentValue: 100, previousValue: 50 },
 		];
 		const grid = () => screen.getByRole( 'list' );
 		const chart = ( props: Partial< ComponentProps< typeof LeaderboardChart > > = {} ) => (
@@ -862,7 +863,7 @@ describe( 'LeaderboardChart', () => {
 			</GlobalChartsProvider>
 		);
 
-		it( 'draws a figure and its change under the column name', () => {
+		it( 'draws a figure and its change under the column name, and blank cells for a row without it', () => {
 			render( chart( { withComparison: true } ) );
 
 			expect( grid() ).toHaveClass( 'grid--comparison', 'grid--figures' );
@@ -870,17 +871,20 @@ describe( 'LeaderboardChart', () => {
 			expect( screen.getByText( '62$' ) ).toHaveTextContent( 'Blocked 62$' );
 			expect( screen.getByText( '+195%' ) ).toHaveTextContent( 'Blocked +195%' );
 			expect( screen.getByText( '+195%' ) ).toHaveClass( 'deltaValue--up' );
-			// The second row has no previous figure, so its change is a placeholder.
-			expect( screen.getByText( 'No comparison data' ) ).toBeInTheDocument();
+			// A passed delta needs a previous value to show, as the value's own does.
+			expect( screen.queryByText( '+40%' ) ).not.toBeInTheDocument();
+			// Only the row that has the figure and no previous one gets a placeholder.
+			expect( screen.getAllByText( 'No comparison data' ) ).toHaveLength( 1 );
 		} );
 
-		it( 'formats a figure with its column over the value formatter', () => {
+		it( 'draws no change when not comparing, and formats a figure with its column over the value formatter', () => {
 			const { rerender } = render( chart() );
 
 			expect( grid() ).toHaveClass( 'grid--figures' );
 			expect( grid() ).not.toHaveClass( 'grid--comparison' );
 			expect( grid() ).toHaveStyle( { '--a8c-charts-leaderboard-value-tracks': '2' } );
 			expect( screen.getByText( '62$' ) ).toBeInTheDocument();
+			expect( screen.queryByText( '+195%' ) ).not.toBeInTheDocument();
 
 			rerender(
 				chart( {

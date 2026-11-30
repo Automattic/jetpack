@@ -67,7 +67,7 @@ An entry that omits `currentShare`, `previousShare` or `delta` gets them from `c
 
 - **Shares**: `value / max * 100`, where `max` is the largest absolute value across all rows. Previous values count toward `max` only when comparison bars draw (`withComparison` without `withOverlayLabel`). A `max` of `0` gives a share of `0`. `previousShare` is derived only when the entry has a `previousValue`. With `negativeBars="clamp"`, `max` is the largest positive value and every share, passed or derived, is at least `0`.
 - **Delta**: `(currentValue - previousValue) / abs(previousValue) * 100`. It stays unset when the entry has no `previousValue`, or when `previousValue` is `0` and `currentValue` is not. Both values `0` gives `0`.
-- **Figure delta**: the same rule over each figure's `value` and `previousValue`.
+- **Figure delta**: the same rule over each figure's `value` and `previousValue`. As with the value's own, a figure's change shows only when it has a `previousValue`.
 
 ## CustomProperties Type
 

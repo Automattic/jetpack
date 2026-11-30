@@ -606,6 +606,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 
 											{ shownFigureColumns.map( column => {
 												const figure = entry.figures?.[ column.id ];
+												const hasPreviousFigure = figure?.previousValue != null;
 
 												return (
 													<Fragment key={ column.id }>
@@ -620,14 +621,18 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 															) }
 														</Text>
 
-														{ showComparisonColumn && (
-															<DeltaCell
-																delta={ figure?.delta }
-																hasPreviousValue={ figure?.previousValue != null }
-																deltaFormatter={ deltaFormatter }
-																label={ column.label }
-															/>
-														) }
+														{ /* An entry without the figure keeps both of its cells blank. */ }
+														{ showComparisonColumn &&
+															( figure ? (
+																<DeltaCell
+																	delta={ hasPreviousFigure ? figure.delta : undefined }
+																	hasPreviousValue={ hasPreviousFigure }
+																	deltaFormatter={ deltaFormatter }
+																	label={ column.label }
+																/>
+															) : (
+																<span />
+															) ) }
 													</Fragment>
 												);
 											} ) }
