@@ -1660,7 +1660,7 @@ class Stats_Abilities extends Registrar {
 
 		if ( ! in_array( $type, self::UNDATED_TYPES, true ) ) {
 			$outside = self::check_plan_window( self::window_first_day( $period, $num, $date ) );
-			if ( is_wp_error( $outside ) ) {
+			if ( $outside instanceof WP_Error ) {
 				return $outside;
 			}
 		}
@@ -1773,7 +1773,7 @@ class Stats_Abilities extends Registrar {
 			return $date;
 		}
 		$outside = self::check_plan_window( self::window_first_day( $period, $num, $date ) );
-		if ( is_wp_error( $outside ) ) {
+		if ( $outside instanceof WP_Error ) {
 			return $outside;
 		}
 
@@ -2004,7 +2004,7 @@ class Stats_Abilities extends Registrar {
 			return $compare_date;
 		}
 		$outside = self::check_plan_window( self::window_first_day( $period, $num, $compare_date ?? $date ) );
-		if ( is_wp_error( $outside ) ) {
+		if ( $outside instanceof WP_Error ) {
 			return $outside;
 		}
 
@@ -2078,7 +2078,7 @@ class Stats_Abilities extends Registrar {
 		if ( null !== $period ) {
 			$num     = self::clamp_int( $input['num'] ?? 30, 1, 90, 30 );
 			$outside = self::check_plan_window( self::window_first_day( $period, $num, $date ) );
-			if ( is_wp_error( $outside ) ) {
+			if ( $outside instanceof WP_Error ) {
 				return $outside;
 			}
 			$calls['subscriber_history'] = $stats->get_subscriber_history(
@@ -2176,7 +2176,7 @@ class Stats_Abilities extends Registrar {
 			return $date;
 		}
 		$outside = self::check_plan_window( self::window_first_day( $period, $num, $date ) );
-		if ( is_wp_error( $outside ) ) {
+		if ( $outside instanceof WP_Error ) {
 			return $outside;
 		}
 
@@ -2661,7 +2661,7 @@ class Stats_Abilities extends Registrar {
 			return $date;
 		}
 		$outside = self::check_plan_window( self::window_first_day( $period, $num, $date ) );
-		if ( is_wp_error( $outside ) ) {
+		if ( $outside instanceof WP_Error ) {
 			return $outside;
 		}
 		$video = get_post( $video_id );
@@ -2800,7 +2800,7 @@ class Stats_Abilities extends Registrar {
 			return $date;
 		}
 		$outside = self::check_plan_window( self::window_first_day( $period, $num, $date ) );
-		if ( is_wp_error( $outside ) ) {
+		if ( $outside instanceof WP_Error ) {
 			return $outside;
 		}
 
