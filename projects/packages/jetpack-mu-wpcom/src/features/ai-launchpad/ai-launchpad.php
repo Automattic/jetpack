@@ -111,9 +111,24 @@ class AI_Launchpad {
 		return ! get_option( \AI_Launchpad_REST::OPTION_WIZARD )
 			// A list without wizard answers never gets them, and a finished one hides Site Setup: both would loop.
 			&& ! get_option( \AI_Launchpad_REST::OPTION_AI_OUTPUT )
+			&& ! self::launched_before_setup()
 			&& current_user_can( 'manage_options' )
 			&& self::is_eligible()
 			&& wpcom_ai_launchpad_is_ai_built();
+	}
+
+	/**
+	 * Whether the site was launched before Site Setup was started (no wizard answers and no list).
+	 *
+	 * Site Setup is a path to launch, so such a site has no use for it. A site public since creation has no
+	 * `launch-status` and keeps Site Setup.
+	 *
+	 * @return bool
+	 */
+	public static function launched_before_setup() {
+		return 'launched' === get_option( 'launch-status' )
+			&& ! get_option( \AI_Launchpad_REST::OPTION_WIZARD )
+			&& ! get_option( \AI_Launchpad_REST::OPTION_AI_OUTPUT );
 	}
 
 	/**
@@ -165,6 +180,11 @@ class AI_Launchpad {
 		// Once every task is done, drop the launchpad from the sidebar. Separate from eligibility on purpose — the
 		// enable option stays set, so re-tailoring or a reset brings it back. Reads the latched flag, no rebuild.
 		if ( get_option( \AI_Launchpad_REST::OPTION_COMPLETED ) ) {
+			return;
+		}
+
+		// Without the menu item, a visit to the page goes to the Dashboard (see redirect_to_dashboard()).
+		if ( self::launched_before_setup() ) {
 			return;
 		}
 
