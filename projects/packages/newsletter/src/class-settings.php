@@ -405,13 +405,24 @@ class Settings {
 		$current_user = wp_get_current_user();
 		$theme        = wp_get_theme();
 
-		$host                   = new Host();
-		$status                 = new Status();
-		$site_suffix            = $status->get_site_suffix();
-		$blog_id                = (int) $host->get_wpcom_site_id();
-		$is_wpcom               = $host->is_wpcom_platform();
-		$is_block_theme         = wp_is_block_theme();
-		$setup_payment_plan_url = ( $is_wpcom ? 'https://wordpress.com/earn/payments/' : 'https://cloud.jetpack.com/monetize/payments/' ) . $site_suffix;
+		$host           = new Host();
+		$status         = new Status();
+		$site_suffix    = $status->get_site_suffix();
+		$blog_id        = (int) $host->get_wpcom_site_id();
+		$is_wpcom       = $host->is_wpcom_platform();
+		$is_block_theme = wp_is_block_theme();
+
+		/**
+		 * Filters where the Paid newsletter card's "Add plans" and "Manage plans" buttons go.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param string $url The site's Payments page on WordPress.com or Jetpack Cloud.
+		 */
+		$setup_payment_plan_url = apply_filters(
+			'jetpack_newsletter_payment_plans_url',
+			( $is_wpcom ? 'https://wordpress.com/earn/payments/' : 'https://cloud.jetpack.com/monetize/payments/' ) . $site_suffix
+		);
 
 		$wp_admin_subscriber_management_enabled = self::is_wp_admin_subscriber_management_enabled();
 

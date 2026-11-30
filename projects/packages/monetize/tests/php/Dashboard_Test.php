@@ -43,6 +43,7 @@ class Dashboard_Test extends BaseTestCase {
 		remove_all_actions( 'admin_menu' );
 		remove_all_actions( 'admin_enqueue_scripts' );
 		remove_all_filters( 'jetpack_admin_shell_members' );
+		remove_all_filters( 'jetpack_newsletter_payment_plans_url' );
 		unset( $GLOBALS['submenu']['jetpack'] );
 		wp_set_current_user( 0 );
 		Constants::clear_constants();
@@ -309,6 +310,12 @@ class Dashboard_Test extends BaseTestCase {
 	#[DataProvider( 'provide_tab_urls' )]
 	public function test_get_tab_url_opens_the_tab( $tab, $path ) {
 		$this->assertSame( admin_url( $path ), Dashboard::get_tab_url( $tab ) );
+	}
+
+	public function test_init_points_newsletter_plans_at_the_payments_tab() {
+		Dashboard::init();
+
+		$this->assertSame( Dashboard::get_tab_url( 'payments' ), apply_filters( 'jetpack_newsletter_payment_plans_url', 'https://wordpress.com/earn/payments/example.com' ) );
 	}
 
 	public function test_init_registers_each_section_once() {

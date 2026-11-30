@@ -451,6 +451,21 @@ class Settings_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_add_script_data_payment_url_is_filterable() {
+		$url = admin_url( 'admin.php?page=jetpack-monetize' );
+		add_filter(
+			'jetpack_newsletter_payment_plans_url',
+			static function () use ( $url ) {
+				return $url;
+			}
+		);
+
+		$data = ( new Settings() )->add_script_data( array() );
+		remove_all_filters( 'jetpack_newsletter_payment_plans_url' );
+
+		$this->assertSame( $url, $data['newsletter']['setupPaymentPlansUrl'] );
+	}
+
 	/**
 	 * Mock `site_url` for a subdirectory install (WordPress lives in `/pages`).
 	 *

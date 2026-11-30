@@ -46,6 +46,10 @@ export function PaidNewsletterSection( {
 	const addPlansText = __( 'Add plans', 'jetpack-newsletter' );
 	const managePlansText = __( 'Manage plans', 'jetpack-newsletter' );
 	const buttonText = hasActivePlan ? managePlansText : addPlansText;
+	// Both Calypso and the Monetize dashboard open their add-tier dialog on this hash.
+	const href =
+		newsletterScriptData.setupPaymentPlansUrl + ( hasActivePlan ? '' : '#add-tier-plan' );
+	const isExternal = new URL( href, window.location.href ).origin !== window.location.origin;
 
 	return (
 		<Card.Root>
@@ -63,8 +67,8 @@ export function PaidNewsletterSection( {
 					{ isNewsletterEnabled ? (
 						<ButtonLink
 							variant="solid"
-							href={ newsletterScriptData.setupPaymentPlansUrl }
-							openInNewTab
+							href={ href }
+							openInNewTab={ isExternal }
 							onClick={ handlePaidPlansClick }
 						>
 							{ buttonText }

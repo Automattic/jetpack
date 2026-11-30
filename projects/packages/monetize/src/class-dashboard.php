@@ -158,6 +158,7 @@ class Dashboard {
 		}
 
 		add_filter( 'jetpack_admin_js_script_data', array( __CLASS__, 'add_script_data' ) );
+		add_filter( 'jetpack_newsletter_payment_plans_url', array( __CLASS__, 'get_payment_plans_url' ) );
 		add_action( 'admin_enqueue_scripts', array( Tracks::class, 'enqueue_transport' ) );
 
 		self::register_sections();
@@ -371,6 +372,17 @@ class Dashboard {
 		// An older admin-ui under the jetpack-autoloader may predate requested_guest().
 		return method_exists( Admin_Shell::class, 'requested_guest' )
 			&& self::MENU_SLUG === Admin_Shell::requested_guest();
+	}
+
+	/**
+	 * Send Newsletter's paid plan buttons to the Payments tab.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return string
+	 */
+	public static function get_payment_plans_url() {
+		return self::get_tab_url( 'payments' );
 	}
 
 	/**
