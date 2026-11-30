@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Stats\Abilities;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Stats\Main;
 use Automattic\Jetpack\Stats\Options;
+use Automattic\Jetpack\Stats\Plan_Window;
 use Automattic\Jetpack\Stats\Settings;
 use Automattic\Jetpack\Stats\StatsBaseTestCase;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
@@ -25,9 +26,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
  *
  * @covers \Automattic\Jetpack\Stats\Abilities\Stats_Abilities
  * @covers \Automattic\Jetpack\Stats\Settings
+ * @covers \Automattic\Jetpack\Stats\Plan_Window
  */
 #[CoversClass( Stats_Abilities::class )]
 #[CoversClass( Settings::class )]
+#[CoversClass( Plan_Window::class )]
 class Stats_Abilities_Test extends StatsBaseTestCase {
 
 	/**
@@ -1760,6 +1763,49 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			$result->get_error_data()
 		);
 		$this->assertStringContainsString( $earliest, $result->get_error_message() );
+	}
+
+	/**
+	 * Each dated reader, with a window that starts before a limited plan's 30 days.
+	 *
+	 * @return array<string, array{0: string, 1: array}> Reader method, input.
+	 */
+	public static function dated_reader_cases(): array {
+		$long = array(
+			'period' => 'day',
+			'num'    => 31,
+		);
+		return array(
+			'top content'  => array( 'get_top_content', array( 'type' => 'posts' ) + $long ),
+			'post views'   => array( 'get_post_views', array( 'post_id' => 1 ) + $long ),
+			'followers'    => array( 'get_followers', $long ),
+			'author views' => array( 'get_author_views', array( 'author_id' => 1 ) + $long ),
+			'video stats'  => array( 'get_video_stats', array( 'video_id' => 1 ) + $long ),
+			'ad stats'     => array( 'get_ad_stats', $long ),
+		);
+	}
+
+	/**
+	 * @dataProvider dated_reader_cases
+	 */
+	#[DataProvider( 'dated_reader_cases' )]
+	public function test_dated_readers_refuse_days_before_the_plan_window( string $method, array $input ): void {
+		add_filter(
+			'jetpack_stats_plan_window_start',
+			static function () {
+				return '2026-01-01';
+			}
+		);
+		set_transient( 'jetpack_assumed_site_creation_date', '2026-05-01 10:00:00' );
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => array( 'akismet' ) ) ) );
+
+		$result = Stats_Abilities::$method( $input );
+
+		remove_all_filters( 'jetpack_stats_plan_window_start' );
+		delete_transient( 'jetpack_assumed_site_creation_date' );
+		delete_option( 'jetpack_active_plan' );
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
 	}
 
 	public function test_get_top_content_names_a_type_the_plan_lacks(): void {
