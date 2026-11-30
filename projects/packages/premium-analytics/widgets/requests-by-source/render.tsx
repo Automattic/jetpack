@@ -5,7 +5,7 @@ import { formatMetricValue } from '@jetpack-premium-analytics/formatters';
 import {
 	ComparativeBarChart,
 	HEADLINE_COUNT_FORMAT,
-	MetricValue,
+	MetricWithComparison,
 	SeriesIndicator,
 	StackedAreaChart,
 	WidgetRoot,
@@ -81,7 +81,13 @@ function SourceTotal( {
 					</span>
 					{ source.label }
 				</span>
-				<MetricValue value={ source.total } dataFormat={ HEADLINE_COUNT_FORMAT } fontSize="2xl" />
+				<MetricWithComparison
+					value={ source.total }
+					previousValue={ source.previousTotal }
+					dataFormat={ HEADLINE_COUNT_FORMAT }
+					fontSize="2xl"
+					wrap="wrap"
+				/>
 				{ source.share !== null && (
 					<span className={ styles.share }>
 						{ sprintf(
