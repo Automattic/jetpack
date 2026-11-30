@@ -29,7 +29,7 @@ const mockApiFetch = apiFetch as unknown as jest.Mock;
 // One row per URL, as the `top-ai-urls` template answers.
 const URLS_RESPONSE = [
 	{ url: '/blog/caf%C3%A9', ai_requests: '300' },
-	{ url: 'https://example.com/about', ai_requests: '120' },
+	{ url: '/about', ai_requests: '120' },
 	{ url: '/robots.txt', ai_requests: '40' },
 ];
 

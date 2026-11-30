@@ -6,11 +6,7 @@ import { buildPageRows } from '../build-page-rows';
 describe( 'buildPageRows', () => {
 	it.each( [
 		[ 'a path, opened on the site', '/2026/11/hello/', 'https://example.com/2026/11/hello/' ],
-		[
-			'a whole address, opened as it is',
-			'https://example.com/about/',
-			'https://example.com/about/',
-		],
+		[ 'a whole address, not linked', 'https://example.com/about/', undefined ],
 		[ 'a path that would leave the site, not linked', '//evil.example/x', undefined ],
 	] )( 'reads %s', ( _, url, href ) => {
 		const [ row ] = buildPageRows( [ { url, requests: 12 } ], 'https://example.com' );

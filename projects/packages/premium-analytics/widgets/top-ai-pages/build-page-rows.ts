@@ -5,18 +5,15 @@ import { safeHttpUrl, type LeaderboardRowInput } from '@jetpack-premium-analytic
 import type { StatsTopAiUrl } from '@jetpack-premium-analytics/data';
 
 /**
- * Where a requested URL opens: itself when the logs kept it whole, else its path on the site.
+ * Where a requested path opens on the site. The template returns paths with no scheme or
+ * host, so anything else stays unlinked rather than leaving the site.
  *
- * @param url     - The URL as the edge logs keep it.
+ * @param url     - The path as the template returns it.
  * @param homeUrl - The site's address, when known.
  * @return The address, or undefined when there is none safe to link.
  */
 function pageHref( url: string, homeUrl?: string ): string | undefined {
-	const absolute = safeHttpUrl( url );
-	if ( absolute ) {
-		return absolute;
-	}
-	if ( ! homeUrl || ! safeHttpUrl( url, { allowRelative: true } ) ) {
+	if ( ! homeUrl || ! url.startsWith( '/' ) || ! safeHttpUrl( url, { allowRelative: true } ) ) {
 		return undefined;
 	}
 	try {
@@ -38,8 +35,8 @@ function pageLabel( url: string ): string {
 /**
  * The rows of the Top pages by AI bot requests list.
  *
- * @param urls    - The requested URLs, most requests first.
- * @param homeUrl - The site's address, for the URLs logged as paths.
+ * @param urls    - The requested paths, most requests first.
+ * @param homeUrl - The site's address, to link them.
  * @return One row per URL, linking to the page where it can.
  */
 export function buildPageRows(
