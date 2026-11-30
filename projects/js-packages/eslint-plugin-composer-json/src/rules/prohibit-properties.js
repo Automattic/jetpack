@@ -1,4 +1,4 @@
-import { docUrl, getKey } from '../utils.js';
+import { docUrl, getKey, removeObjectMember } from '../utils.js';
 
 /**
  * All the rules are basically the same.
@@ -45,14 +45,7 @@ function makeRule( property, options ) {
 								fix: notFixable
 									? undefined
 									: function* ( fixer ) {
-											const t1 = sourceCode.getTokenAfter( m );
-											const t2 = sourceCode.getTokenBefore( m );
-											yield fixer.remove( m );
-											if ( t1?.type === 'Comma' ) {
-												yield fixer.remove( t1 );
-											} else if ( t2?.type === 'Comma' ) {
-												yield fixer.remove( t2 );
-											}
+											yield* removeObjectMember( fixer, sourceCode, m );
 										},
 							} );
 						}

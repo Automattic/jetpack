@@ -35,3 +35,22 @@ export function getKey( node ) {
 export function getSourceKey( node, sourceCode ) {
 	return sourceCode.getText( node.name, -1, -1 );
 }
+
+/**
+ * Remove a member from an object, including an adjacent comma.
+ *
+ * @param {import('eslint').RuleFixer}        fixer      - The eslint fixer.
+ * @param {import('@eslint/json').SourceCode} sourceCode - The source code to get tokens from.
+ * @param {import('@eslint/json').MemberNode} member     - The member to remove.
+ * @yield {import('eslint').Fix} - Eslint fixes.
+ */
+export function* removeObjectMember( fixer, sourceCode, member ) {
+	const t1 = sourceCode.getTokenAfter( member );
+	const t2 = sourceCode.getTokenBefore( member );
+	yield fixer.remove( member );
+	if ( t1?.type === 'Comma' ) {
+		yield fixer.remove( t1 );
+	} else if ( t2?.type === 'Comma' ) {
+		yield fixer.remove( t2 );
+	}
+}

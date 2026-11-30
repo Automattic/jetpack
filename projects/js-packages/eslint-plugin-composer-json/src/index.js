@@ -4,8 +4,15 @@ import orderProperties from './rules/order-properties.js';
 import prohibitProperties from './rules/prohibit-properties.js';
 import requireProperties from './rules/require-properties.js';
 import sortCollections from './rules/sort-collections.js';
+import uniqueDependencies from './rules/unique-dependencies.js';
 
-const rules = [ orderProperties, sortCollections, ...requireProperties, ...prohibitProperties ];
+const rules = [
+	orderProperties,
+	sortCollections,
+	uniqueDependencies,
+	...requireProperties,
+	...prohibitProperties,
+];
 
 const plugin = {
 	meta: {
