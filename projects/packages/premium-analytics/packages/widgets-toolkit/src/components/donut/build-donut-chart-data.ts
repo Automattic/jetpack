@@ -19,10 +19,6 @@ export type DonutSegmentInput = {
 	 */
 	label: string;
 	/**
-	 * Stable identity the segment's color is keyed on, so another chart in the widget naming the same key gets the same color. Defaults to the label.
-	 */
-	key?: string;
-	/**
 	 * Value for the selected period.
 	 */
 	value: number;
@@ -34,6 +30,10 @@ export type DonutSegmentInput = {
 	 * Drawn in the neutral tone instead of a palette color, e.g. a cancelled status.
 	 */
 	muted?: boolean;
+	/**
+	 * Drawn in this color instead of the next palette color, e.g. to match the item in another chart.
+	 */
+	color?: string;
 };
 
 export type DonutChartDataOptions = {
@@ -82,7 +82,7 @@ export function buildDonutChartData(
 ): DonutChartDataResult {
 	const { hasComparison, format, styles, mutedColor } = options;
 	const colors = segments.map( ( segment, index ) =>
-		segment.muted ? mutedColor : styles[ index ]?.color
+		segment.muted ? mutedColor : ( segment.color ?? styles[ index ]?.color )
 	);
 
 	return {

@@ -6,7 +6,7 @@ import {
 	useStatsDevicesPeriods,
 	useStatsSite,
 } from '@jetpack-premium-analytics/data';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 /**
  * Internal dependencies
  */
@@ -207,33 +207,50 @@ describe( 'DevicesWidget bar chart', () => {
 		expect( declaredAction( 'download-csv' ) ).toBeUndefined();
 	} );
 
-	it( 'keeps each screen size in its half-ring color after switching to bars', async () => {
-		mockUseStatsDevices.mockReturnValue( devicesResult( ROWS ) );
+	it( 'colors each screen size the same in both views, whichever loads first', async () => {
+		// Tablet leads with no Mobile at all, so neither view's order matches the devices' fixed slots.
+		mockUseStatsDevices.mockReturnValue(
+			devicesResult( [
+				{ label: 'tablet', value: 62.5 },
+				{ label: 'desktop', value: 37.5 },
+			] )
+		);
 		jest.mocked( useStatsDevicesPeriods ).mockReturnValue(
 			devicesPeriodsResult( {
-				summary: { desktop: 40, mobile: 20, ...RANGE },
-				data: [ { ...BUCKET, desktop: 40, mobile: 20 } ],
+				summary: { desktop: 20, tablet: 40, ...RANGE },
+				data: [ { ...BUCKET, desktop: 20, tablet: 40 } ],
 			} )
 		);
-		const { rerender } = renderWidget();
-		await act( async () => jest.runOnlyPendingTimers() );
-		const ringColors = [ 'Desktop', 'Mobile' ].map( label => {
-			const slice = screen.getByLabelText( new RegExp( `^${ label }:` ) );
-			// eslint-disable-next-line testing-library/no-node-access -- visx draws the slice without a hook to target.
-			return slice.querySelector( 'path' )?.getAttribute( 'fill' );
-		} );
+		const ringColors = () =>
+			[ 'Desktop', 'Tablet' ].map( label => {
+				const slice = screen.getByLabelText( new RegExp( `^${ label }:` ) );
+				// eslint-disable-next-line testing-library/no-node-access -- visx draws the slice without a hook to target.
+				return slice.querySelector( 'path' )?.getAttribute( 'fill' );
+			} );
+		const barColors = () =>
+			[ 'Desktop', 'Tablet' ].map( label => {
+				const item = screen
+					.getAllByTestId( 'legend-item' )
+					.find( element => element.textContent?.includes( label ) );
+				// eslint-disable-next-line testing-library/no-node-access -- visx renders the legend swatch unlabeled.
+				const swatch = item?.querySelector( '.visx-legend-shape div' ) as HTMLElement | null;
+				return toHex( swatch?.style.background );
+			} );
 
+		const { rerender, unmount } = renderWidget();
+		await act( async () => jest.runOnlyPendingTimers() );
+		const ring = ringColors();
 		rerender( <DevicesWidget attributes={ { chartType: 'bar', reportParams: REPORT_PARAMS } } /> );
 		await act( async () => jest.runOnlyPendingTimers() );
+		const switchedToBars = barColors();
+		unmount();
+		renderWidget( { chartType: 'bar' } );
+		await act( async () => jest.runOnlyPendingTimers() );
 
-		const barColors = [ 'Desktop', 'Mobile' ].map( label => {
-			const item = screen
-				.getAllByTestId( 'legend-item' )
-				.find( element => within( element ).queryByText( label ) );
-			// eslint-disable-next-line testing-library/no-node-access -- visx renders the legend swatch unlabeled.
-			return ( item?.querySelector( '.visx-legend-shape div' ) as HTMLElement )?.style.background;
+		expect( { switchedToBars, loadedAsBars: barColors() } ).toEqual( {
+			switchedToBars: ring,
+			loadedAsBars: ring,
 		} );
-		expect( barColors.map( color => toHex( color ) ) ).toEqual( ringColors );
 	} );
 
 	it.each( [

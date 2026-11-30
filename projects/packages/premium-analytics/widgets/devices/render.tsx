@@ -32,6 +32,7 @@ import { useMemo } from 'react';
  */
 import { useNoViewsEmptyState } from '../use-no-views-empty-state';
 import { usePreviousPeriodShown } from '../use-previous-period-shown';
+import useDeviceColors from './use-device-colors';
 import useDeviceViews, { type DeviceView } from './use-device-views';
 import useDeviceViewsOverTime from './use-device-views-over-time';
 import type { DevicesAttributes, DevicesChartGranularity } from './widget';
@@ -89,17 +90,18 @@ function DevicesInner() {
 		deviceProperty: 'screensize',
 	} );
 
+	const deviceKeys = useMemo( () => data.map( item => item.label ), [ data ] );
+	const colors = useDeviceColors( deviceKeys );
 	const segments = useMemo< DonutSegmentInput[] >(
 		() =>
 			data.map( item => ( {
-				// The bar chart keys its series on the same device key, so a device keeps its color across views.
-				key: item.label,
 				label: item.displayLabel,
+				color: colors.get( item.label ),
 				value: toRatio( item.percentage ),
 				previousValue:
 					item.previousPercentage === undefined ? undefined : toRatio( item.previousPercentage ),
 			} ) ),
-		[ data ]
+		[ data, colors ]
 	);
 	const isEmpty = segments.every( segment => ! segment.value );
 	const emptyState = useNoViewsEmptyState( { isLoading, isError, isEmpty }, NO_VIEWS() );
@@ -167,10 +169,17 @@ function DevicesBarChart( { interval }: { interval?: DevicesChartGranularity } )
 		refetch,
 	} = useDeviceViewsOverTime( reportParams, period );
 
+	const deviceKeys = useMemo( () => devices.map( device => device.key ), [ devices ] );
+	const colors = useDeviceColors( deviceKeys );
 	const series = useMemo< ComparativeBarChartSeries[] >(
 		() =>
 			devices.flatMap( device => [
-				{ label: device.label, group: device.key, data: device.current },
+				{
+					label: device.label,
+					group: device.key,
+					data: device.current,
+					options: { stroke: colors.get( device.key ) },
+				},
 				...( device.previous?.length
 					? [
 							{
@@ -183,7 +192,7 @@ function DevicesBarChart( { interval }: { interval?: DevicesChartGranularity } )
 						]
 					: [] ),
 			] ),
-		[ devices ]
+		[ devices, colors ]
 	);
 	const isEmpty = devices.every( device => ! device.value && ! device.previousValue );
 	const emptyState = useNoViewsEmptyState( { isLoading, isError, isEmpty }, NO_VIEWS() );
