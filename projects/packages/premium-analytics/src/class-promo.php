@@ -31,6 +31,14 @@ final class Promo {
 	public $placement = '';
 
 	/**
+	 * Namespaced ID of the dashboard section a `section-footer` promo attaches to.
+	 *
+	 * @since $$next-version$$
+	 * @var string|null
+	 */
+	public $target = null;
+
+	/**
 	 * Sort order.
 	 *
 	 * @since 0.20.0
@@ -156,6 +164,7 @@ final class Promo {
 		return array(
 			'slug'        => $this->slug,
 			'placement'   => $this->placement,
+			'target'      => $this->target,
 			'order'       => (int) $this->order,
 			'title'       => $this->title,
 			'description' => $this->description,
@@ -180,6 +189,10 @@ final class Promo {
 
 		if ( isset( $args['placement'] ) ) {
 			$this->placement = (string) $args['placement'];
+		}
+
+		if ( isset( $args['target'] ) ) {
+			$this->target = (string) $args['target'];
 		}
 
 		if ( isset( $args['order'] ) ) {

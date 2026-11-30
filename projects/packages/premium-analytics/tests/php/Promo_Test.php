@@ -85,6 +85,30 @@ class Promo_Test extends BaseTestCase {
 		$this->assertSame( 'secondary', $promo->to_array()['cta_variant'] );
 	}
 
+	public function test_target_defaults_to_null() {
+		$promo = new Promo( 'acme/offer', array( 'placement' => 'section-footer' ) );
+
+		$this->assertNull( $promo->target );
+	}
+
+	public function test_target_is_cast_to_string() {
+		$promo = new Promo( 'acme/offer', array( 'target' => 42 ) );
+
+		$this->assertSame( '42', $promo->target );
+	}
+
+	public function test_to_array_carries_the_target() {
+		$promo = new Promo(
+			'acme/offer',
+			array(
+				'placement' => 'section-footer',
+				'target'    => 'analytics/traffic',
+			)
+		);
+
+		$this->assertSame( 'analytics/traffic', $promo->to_array()['target'] );
+	}
+
 	/**
 	 * The array form carries the registered fields and omits the server-side rule.
 	 */
@@ -108,6 +132,7 @@ class Promo_Test extends BaseTestCase {
 			array(
 				'slug'        => 'acme/offer',
 				'placement'   => 'settings',
+				'target'      => null,
 				'order'       => 5,
 				'title'       => 'Acme',
 				'description' => 'Grow with Acme.',

@@ -183,6 +183,50 @@ class Promo_Registry_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_section_footer_promo_registers_with_a_namespaced_target() {
+		$promo = ( new Promo_Registry() )->register(
+			'acme/offer',
+			array(
+				'placement' => 'section-footer',
+				'target'    => 'analytics/traffic',
+				'title'     => 'Offer',
+			)
+		);
+
+		$this->assertInstanceOf( Promo::class, $promo );
+	}
+
+	public function test_section_footer_promo_without_a_target_is_refused() {
+		$this->assert_refused(
+			'acme/offer',
+			array(
+				'placement' => 'section-footer',
+				'title'     => 'Offer',
+			)
+		);
+	}
+
+	public function test_section_footer_promo_with_a_bare_slug_target_is_refused() {
+		$this->assert_refused(
+			'acme/offer',
+			array(
+				'placement' => 'section-footer',
+				'target'    => 'traffic',
+				'title'     => 'Offer',
+			)
+		);
+	}
+
+	public function test_section_footer_promo_without_a_title_is_refused() {
+		$this->assert_refused(
+			'acme/offer',
+			array(
+				'placement' => 'section-footer',
+				'target'    => 'analytics/traffic',
+			)
+		);
+	}
+
 	public function test_the_gated_list_is_computed_once_per_request() {
 		$registry = new Promo_Registry();
 		$calls    = 0;
