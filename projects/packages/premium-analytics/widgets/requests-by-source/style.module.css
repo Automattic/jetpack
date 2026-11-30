@@ -67,14 +67,27 @@
 	color: var(--wpds-color-foreground-content-neutral-weak);
 }
 
-.chart {
+.chartArea {
 	flex: 1 1 auto;
 	min-block-size: 0;
+	container-type: size;
+}
+
+.chart {
+	block-size: 100%;
 }
 
 @container (max-inline-size: 480px) {
 
 	.totals {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* Too short for legible axes; the totals above carry the figures. */
+@container (max-block-size: 80px) {
+
+	.chart {
+		display: none;
 	}
 }

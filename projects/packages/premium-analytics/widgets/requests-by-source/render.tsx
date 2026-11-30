@@ -169,25 +169,27 @@ function RequestsBySourceInner( { chartType, interval }: RequestsBySourceInnerPr
 							/>
 						) ) }
 					</ul>
-					{ chartType === 'bar' ? (
-						<ComparativeBarChart
-							className={ styles.chart }
-							series={ series }
-							layout="stacked"
-							showLegend={ false }
-							emphasizedSeries={ emphasizedLabel }
-							dataFormat={ HEADLINE_COUNT_FORMAT }
-							tickResolution={ period }
-						/>
-					) : (
-						<StackedAreaChart
-							className={ styles.chart }
-							series={ series }
-							dataFormat={ HEADLINE_COUNT_FORMAT }
-							tickResolution={ period }
-							emphasizedSeries={ emphasizedLabel }
-						/>
-					) }
+					<div className={ styles.chartArea }>
+						{ chartType === 'bar' ? (
+							<ComparativeBarChart
+								className={ styles.chart }
+								series={ series }
+								layout="stacked"
+								showLegend={ false }
+								emphasizedSeries={ emphasizedLabel }
+								dataFormat={ HEADLINE_COUNT_FORMAT }
+								tickResolution={ period }
+							/>
+						) : (
+							<StackedAreaChart
+								className={ styles.chart }
+								series={ series }
+								dataFormat={ HEADLINE_COUNT_FORMAT }
+								tickResolution={ period }
+								emphasizedSeries={ emphasizedLabel }
+							/>
+						) }
+					</div>
 				</div>
 			</WidgetState>
 		</div>
