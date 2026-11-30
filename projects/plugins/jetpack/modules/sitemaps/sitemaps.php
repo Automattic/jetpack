@@ -725,7 +725,7 @@ class Jetpack_Sitemap_Manager {
 	/**
 	 * Invalidate news when an included post enters, leaves, or updates publication.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 * @param string  $new_status New post status.
 	 * @param string  $old_status Previous post status.
 	 * @param WP_Post $post Updated post.
@@ -744,7 +744,7 @@ class Jetpack_Sitemap_Manager {
 	/**
 	 * Invalidate news after an included published post is permanently deleted.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 * @param int     $post_id Deleted post ID.
 	 * @param WP_Post $post Deleted post.
 	 */
