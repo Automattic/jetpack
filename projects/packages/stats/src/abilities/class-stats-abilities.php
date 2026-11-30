@@ -9,6 +9,7 @@
 
 namespace Automattic\Jetpack\Stats\Abilities;
 
+use Automattic\Jetpack\Stats\Plan_Window;
 use Automattic\Jetpack\Stats\Settings;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use Automattic\Jetpack\Status\Host;
@@ -356,7 +357,7 @@ class Stats_Abilities extends Registrar {
 	private static function spec_get_top_content(): array {
 		return array(
 			'label'               => __( 'Get top stats content', 'jetpack-stats-pkg' ),
-			'description'         => 'Return the top items for a chosen content type in one filtered call: posts, referrers, search terms, outbound clicks, tags/categories, authors, countries, regions, cities, browsers, platforms (operating systems), screen sizes, UTM campaign values, commenters, commented posts, downloads, or video plays. Every type returns the same item shape. `label` is human-readable (post title, referrer host, search term, place name, browser, etc.); a tags item names every tag and category it groups, and countries WordPress.com cannot place share one item. `value` is the count for that item: views for most types, clicks, comments, downloads or plays where the type says so, and for `screen-sizes` the percent of views. `country` is the ISO country code of a region or city item. `max` caps the items; `max=0` returns every item. With `expand=true`, an item that groups other rows lists them in `children`. Referrers group the pages that sent views (and the Search Engines item each engine), clicks group the links under one domain, authors group their posts, a UTM value lists the posts its views went to, and a tags item lists each tag and category (`type`), which share its views so carry no `value` of their own. Each UTM value\'s posts are a separate WordPress.com read, so with `type=utm` and `expand=true`, `max` must be 1 to 20; if some of those reads fail, those items have no `children`, `partial` is true and `errors` lists `children`. `max` caps each item\'s children too, as WordPress.com does at every level; `max=0` returns them all. `truncated` is true when more items exist than `max` returned; WordPress.com ranks at most 20 authors, so a full authors list is flagged too. `href` is present only when the item has a canonical URL, and is where a link leads rather than WordPress.com\'s href.li redirect. `id` is the post ID on posts and commented-posts items other than the home page / archives row (pass it to jetpack-stats/get-post-views); the author\'s user ID on authors items; the video\'s ID on video-plays items; and the post ID on the posts a UTM value lists. With `num` above 1, items are totals across the `num` periods ending with the one containing `date` (e.g. period=day, num=7 is the last seven days). `utm` groups views by `utm_param`. `tags` ignores `period`, `date` and `num` and covers the seven days ending yesterday; `commenters` and `commented-posts` ignore them too and count every comment ever approved. Regions, cities, browsers, platforms, screen sizes and UTM values need a Stats plan that includes them; on other sites WordPress.com refuses with `stats_error` and says so. `downloads` only works on WordPress.com sites that do not use Jetpack; elsewhere it returns `jetpack_stats_invalid_type`. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. Precondition: site must be connected to WordPress.com.',
+			'description'         => 'Return the top items for a chosen content type in one filtered call: posts, referrers, search terms, outbound clicks, tags/categories, authors, countries, regions, cities, browsers, platforms (operating systems), screen sizes, UTM campaign values, commenters, commented posts, downloads, or video plays. Every type returns the same item shape. `label` is human-readable (post title, referrer host, search term, place name, browser, etc.); a tags item names every tag and category it groups, and countries WordPress.com cannot place share one item. `value` is the count for that item: views for most types, clicks, comments, downloads or plays where the type says so, and for `screen-sizes` the percent of views. `country` is the ISO country code of a region or city item. `max` caps the items; `max=0` returns every item. With `expand=true`, an item that groups other rows lists them in `children`. Referrers group the pages that sent views (and the Search Engines item each engine), clicks group the links under one domain, authors group their posts, a UTM value lists the posts its views went to, and a tags item lists each tag and category (`type`), which share its views so carry no `value` of their own. Each UTM value\'s posts are a separate WordPress.com read, so with `type=utm` and `expand=true`, `max` must be 1 to 20; if some of those reads fail, those items have no `children`, `partial` is true and `errors` lists `children`. `max` caps each item\'s children too, as WordPress.com does at every level; `max=0` returns them all. `truncated` is true when more items exist than `max` returned; WordPress.com ranks at most 20 authors, so a full authors list is flagged too. `href` is present only when the item has a canonical URL, and is where a link leads rather than WordPress.com\'s href.li redirect. `id` is the post ID on posts and commented-posts items other than the home page / archives row (pass it to jetpack-stats/get-post-views); the author\'s user ID on authors items; the video\'s ID on video-plays items; and the post ID on the posts a UTM value lists. With `num` above 1, items are totals across the `num` periods ending with the one containing `date` (e.g. period=day, num=7 is the last seven days). `utm` groups views by `utm_param`. `tags` ignores `period`, `date` and `num` and covers the seven days ending yesterday; `commenters` and `commented-posts` ignore them too and count every comment ever approved. Regions, cities, browsers, platforms, screen sizes and UTM values need a Stats plan that includes them; on other sites the call returns `jetpack_stats_requires_plan`, naming the type. `downloads` only works on WordPress.com sites that do not use Jetpack; elsewhere it returns `jetpack_stats_invalid_type`. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. On a site whose plan covers only the last 30 days, a window that starts earlier returns `jetpack_stats_requires_plan`, naming the first day the plan covers. Precondition: site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'type' ),
@@ -586,7 +587,7 @@ class Stats_Abilities extends Registrar {
 	private static function spec_get_post_views(): array {
 		return array(
 			'label'               => __( 'Get views for a post', 'jetpack-stats-pkg' ),
-			'description'         => 'Return views history for a single post: total views, timeseries of per-period views, and the period metadata. `total_views` is the post\'s all-time view count; when WordPress.com does not report it, it and every `series` value are null. `series` always has `num` rows, oldest first, ending with the period that contains `date`; each row\'s `date` is the first day of its period (weeks start on Monday) and periods with no views are 0. Returns `jetpack_stats_post_not_found` when no post has that ID. Accepts post_id as integer or numeric string (the literal "0" is rejected only because WordPress has no post 0 — any positive numeric value is legal). `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. Precondition: site must be connected to WordPress.com. Related: call jetpack-stats/get-top-content with type=posts first and pass an item\'s `id` as `post_id`.',
+			'description'         => 'Return views history for a single post: total views, timeseries of per-period views, and the period metadata. `total_views` is the post\'s all-time view count; when WordPress.com does not report it, it and every `series` value are null. `series` always has `num` rows, oldest first, ending with the period that contains `date`; each row\'s `date` is the first day of its period (weeks start on Monday) and periods with no views are 0. Returns `jetpack_stats_post_not_found` when no post has that ID. Accepts post_id as integer or numeric string (the literal "0" is rejected only because WordPress has no post 0 — any positive numeric value is legal). `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. On a site whose plan covers only the last 30 days, a window that starts earlier returns `jetpack_stats_requires_plan`, naming the first day the plan covers. Precondition: site must be connected to WordPress.com. Related: call jetpack-stats/get-top-content with type=posts first and pass an item\'s `id` as `post_id`.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'post_id' ),
@@ -650,7 +651,7 @@ class Stats_Abilities extends Registrar {
 	private static function spec_get_visits(): array {
 		return array(
 			'label'               => __( 'Get site visits timeseries', 'jetpack-stats-pkg' ),
-			'description'         => 'Return a site-level views/visitors/likes/comments timeseries — answers "is traffic trending up?". With `compare`, `comparison.series` holds the same rows for an earlier window, row for row, as in the Stats dashboard\'s Compare menu: `previous-period` (the `num` periods before), `previous-period-match-day-of-week` (daily rows shifted back by whole weeks), `previous-year` (a year earlier; weeks shift 52 weeks), `previous-year-match-day-of-week` (52 weeks earlier). The weekday presets accept only day and week periods. If WordPress.com cannot read the compared window, `comparison.series` is null, `partial` is true and `errors` lists `comparison`. Each row\'s `date` is the first day of its period (weeks start on Monday). Every series row always includes every field listed in the request (no per-row omission); a value WordPress.com did not report, or reported as negative, is null rather than 0. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. Precondition: site must be connected to WordPress.com.',
+			'description'         => 'Return a site-level views/visitors/likes/comments timeseries — answers "is traffic trending up?". With `compare`, `comparison.series` holds the same rows for an earlier window, row for row, as in the Stats dashboard\'s Compare menu: `previous-period` (the `num` periods before), `previous-period-match-day-of-week` (daily rows shifted back by whole weeks), `previous-year` (a year earlier; weeks shift 52 weeks), `previous-year-match-day-of-week` (52 weeks earlier). The weekday presets accept only day and week periods. If WordPress.com cannot read the compared window, `comparison.series` is null, `partial` is true and `errors` lists `comparison`. Each row\'s `date` is the first day of its period (weeks start on Monday). Every series row always includes every field listed in the request (no per-row omission); a value WordPress.com did not report, or reported as negative, is null rather than 0. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. On a site whose plan covers only the last 30 days, a window that starts earlier returns `jetpack_stats_requires_plan`, naming the first day the plan covers. Precondition: site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'default'              => array(),
@@ -726,7 +727,7 @@ class Stats_Abilities extends Registrar {
 	private static function spec_get_followers(): array {
 		return array(
 			'label'               => __( 'Get follower counts', 'jetpack-stats-pkg' ),
-			'description'         => 'Return the site\'s follower counts by source — answers "how is my audience growing?" in one call. `email` and `wpcom` are the site\'s email subscribers and WordPress.com followers; `comment` counts people following the comments on every post (following one post\'s comments is not counted), and is reported as unknown through `errors` when WordPress.com does not list that count on its first page; `publicize` is an object, empty when no social connection reports followers. Composes three WPCOM endpoints — if any sub-call fails, `partial` is true and `errors` lists the failed sub-calls: `followers` (`email` and `wpcom`), `comment_followers`, and `publicize_followers`. Counts fed by a failed sub-call are null, `publicize` included, and `total` is null whenever any count is, so a 0 is a value WordPress.com reported. `paid` counts paid subscribers, who are also in `email` or `wpcom`, and is null when the `subscriber_counts` sub-call fails. With `period`, `series` tracks the subscriber count over the last `num` periods, as the Stats dashboard\'s Subscribers chart does; it is null when the `subscriber_history` sub-call fails. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. Precondition: site must be connected to WordPress.com.',
+			'description'         => 'Return the site\'s follower counts by source — answers "how is my audience growing?" in one call. `email` and `wpcom` are the site\'s email subscribers and WordPress.com followers; `comment` counts people following the comments on every post (following one post\'s comments is not counted), and is reported as unknown through `errors` when WordPress.com does not list that count on its first page; `publicize` is an object, empty when no social connection reports followers. Composes three WPCOM endpoints — if any sub-call fails, `partial` is true and `errors` lists the failed sub-calls: `followers` (`email` and `wpcom`), `comment_followers`, and `publicize_followers`. Counts fed by a failed sub-call are null, `publicize` included, and `total` is null whenever any count is, so a 0 is a value WordPress.com reported. `paid` counts paid subscribers, who are also in `email` or `wpcom`, and is null when the `subscriber_counts` sub-call fails. With `period`, `series` tracks the subscriber count over the last `num` periods, as the Stats dashboard\'s Subscribers chart does; it is null when the `subscriber_history` sub-call fails. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. On a site whose plan covers only the last 30 days, a window that starts earlier returns `jetpack_stats_requires_plan`, naming the first day the plan covers. Precondition: site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'default'              => array(),
@@ -789,7 +790,7 @@ class Stats_Abilities extends Registrar {
 	private static function spec_get_author_views(): array {
 		return array(
 			'label'               => __( 'Get views for an author', 'jetpack-stats-pkg' ),
-			'description'         => 'Report one author\'s views over time, with the likes and comments their content received in the same window. `series` has one row per period, oldest first; `views`, `likes` and `comments` are totals for the whole window. `views` counts every post and page the author wrote, so it can exceed their authors item, which counts only the site\'s most-viewed posts each day. `content_counts` is the author\'s published content by post type, and `first_content_date` when they first published, in GMT. An author with 50,000 or more posts returns `stats_error`. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. Precondition: site must be connected to WordPress.com.',
+			'description'         => 'Report one author\'s views over time, with the likes and comments their content received in the same window. `series` has one row per period, oldest first; `views`, `likes` and `comments` are totals for the whole window. `views` counts every post and page the author wrote, so it can exceed their authors item, which counts only the site\'s most-viewed posts each day. `content_counts` is the author\'s published content by post type, and `first_content_date` when they first published, in GMT. An author with 50,000 or more posts returns `stats_error`. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. On a site whose plan covers only the last 30 days, a window that starts earlier returns `jetpack_stats_requires_plan`, naming the first day the plan covers. Precondition: site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'author_id' ),
@@ -1153,7 +1154,7 @@ class Stats_Abilities extends Registrar {
 
 		return array(
 			'label'               => __( 'Get stats for a video', 'jetpack-stats-pkg' ),
-			'description'         => 'Read how often one video was loaded, played and watched over time, and where, as on the Stats dashboard\'s page for that video. Each `series` row and the window `total` hold `plays`, `impressions`, `hours_watched` and `retention_rate`; `retention_rate` is null when the video\'s length is unknown. `pages` lists up to 20 pages the video was played on; a page on this site carries its `post_id` and `title`, and one elsewhere has them null. `series` has one row per period, oldest first, ending with the period that contains `date`; each row\'s `date` is the first day of its period (weeks start on Monday). Returns `jetpack_stats_video_not_found` when no video has that ID. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. Precondition: site must be connected to WordPress.com.',
+			'description'         => 'Read how often one video was loaded, played and watched over time, and where, as on the Stats dashboard\'s page for that video. Each `series` row and the window `total` hold `plays`, `impressions`, `hours_watched` and `retention_rate`; `retention_rate` is null when the video\'s length is unknown. `pages` lists up to 20 pages the video was played on; a page on this site carries its `post_id` and `title`, and one elsewhere has them null. `series` has one row per period, oldest first, ending with the period that contains `date`; each row\'s `date` is the first day of its period (weeks start on Monday). Returns `jetpack_stats_video_not_found` when no video has that ID. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. On a site whose plan covers only the last 30 days, a window that starts earlier returns `jetpack_stats_requires_plan`, naming the first day the plan covers. Precondition: site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'video_id' ),
@@ -1309,7 +1310,7 @@ class Stats_Abilities extends Registrar {
 	private static function spec_get_ad_stats(): array {
 		return array(
 			'label'               => __( 'Get ad stats', 'jetpack-stats-pkg' ),
-			'description'         => 'Report the site\'s WordAds performance, as on the Stats dashboard\'s Ads page: ad impressions, revenue and CPM per period, and the earnings WordAds has recorded by month. `series` has one row per period, oldest first, ending with the one containing `date`; `revenue` is in US dollars and `cpm` is revenue per thousand impressions. `earnings.total` is everything the site has earned, `earnings.owed` the part not yet paid out, and `earnings.months` each month\'s amount, newest first. Composes two WPCOM endpoints — if one fails, `partial` is true, `errors` names it (`stats` or `earnings`), and what it feeds is null; if both fail, returns `jetpack_stats_data_unavailable`. A site not in WordAds reports empty figures. Only users who can manage the site or its ads may read them. `site` is the WordPress.com blog ID and home URL of the site whose ads were read. Precondition: site must be connected to WordPress.com.',
+			'description'         => 'Report the site\'s WordAds performance, as on the Stats dashboard\'s Ads page: ad impressions, revenue and CPM per period, and the earnings WordAds has recorded by month. `series` has one row per period, oldest first, ending with the one containing `date`; `revenue` is in US dollars and `cpm` is revenue per thousand impressions. `earnings.total` is everything the site has earned, `earnings.owed` the part not yet paid out, and `earnings.months` each month\'s amount, newest first. Composes two WPCOM endpoints — if one fails, `partial` is true, `errors` names it (`stats` or `earnings`), and what it feeds is null; if both fail, returns `jetpack_stats_data_unavailable`. A site not in WordAds reports empty figures. Only users who can manage the site or its ads may read them. `site` is the WordPress.com blog ID and home URL of the site whose ads were read. On a site whose plan covers only the last 30 days, a window that starts earlier returns `jetpack_stats_requires_plan`, naming the first day the plan covers. Precondition: site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'default'              => array(),
@@ -1657,6 +1658,13 @@ class Stats_Abilities extends Registrar {
 			return $date;
 		}
 
+		if ( ! in_array( $type, self::UNDATED_TYPES, true ) ) {
+			$outside = self::check_plan_window( self::window_first_day( $period, $num, $date ) );
+			if ( $outside instanceof WP_Error ) {
+				return $outside;
+			}
+		}
+
 		$utm_param = isset( $input['utm_param'] ) && in_array( $input['utm_param'], self::UTM_PARAMS, true ) ? $input['utm_param'] : self::UTM_PARAMS[0];
 		// Each UTM value's posts are a separate read, so an expanded list stays short.
 		$utm_posts = 'utm' === $type && $expand;
@@ -1694,7 +1702,9 @@ class Stats_Abilities extends Registrar {
 		$stats = self::get_wpcom_stats();
 		$raw   = self::fetch_top_content_raw( $stats, $type, $args, $utm_param );
 		if ( is_wp_error( $raw ) ) {
-			return $raw;
+			$is_plan_refusal = 'stats_error' === $raw->get_error_code() && 403 === ( $raw->get_error_data()['status'] ?? null )
+				&& ( isset( self::DAYS_WINDOW_TYPES[ $type ] ) || isset( self::LOCATION_TYPES[ $type ] ) );
+			return $is_plan_refusal ? self::requires_plan_error( $type ) : $raw;
 		}
 
 		$summarized = isset( $args['summarize'] );
@@ -1761,6 +1771,10 @@ class Stats_Abilities extends Registrar {
 		$date    = self::resolve_date( $input['date'] ?? null );
 		if ( is_wp_error( $date ) ) {
 			return $date;
+		}
+		$outside = self::check_plan_window( self::window_first_day( $period, $num, $date ) );
+		if ( $outside instanceof WP_Error ) {
+			return $outside;
 		}
 
 		// WPCOM answers an unknown post with the same generic failure as an outage.
@@ -1989,6 +2003,10 @@ class Stats_Abilities extends Registrar {
 		if ( is_wp_error( $compare_date ) ) {
 			return $compare_date;
 		}
+		$outside = self::check_plan_window( self::window_first_day( $period, $num, $compare_date ?? $date ) );
+		if ( $outside instanceof WP_Error ) {
+			return $outside;
+		}
 
 		$args = array(
 			'unit'        => $period,
@@ -2058,10 +2076,15 @@ class Stats_Abilities extends Registrar {
 			'subscriber_counts'   => $stats->get_subscriber_counts(),
 		);
 		if ( null !== $period ) {
+			$num     = self::clamp_int( $input['num'] ?? 30, 1, 90, 30 );
+			$outside = self::check_plan_window( self::window_first_day( $period, $num, $date ) );
+			if ( $outside instanceof WP_Error ) {
+				return $outside;
+			}
 			$calls['subscriber_history'] = $stats->get_subscriber_history(
 				array(
 					'unit'     => $period,
-					'quantity' => self::clamp_int( $input['num'] ?? 30, 1, 90, 30 ),
+					'quantity' => $num,
 					'date'     => $date,
 				)
 			);
@@ -2151,6 +2174,10 @@ class Stats_Abilities extends Registrar {
 		$date      = self::resolve_date( $input['date'] ?? null );
 		if ( is_wp_error( $date ) ) {
 			return $date;
+		}
+		$outside = self::check_plan_window( self::window_first_day( $period, $num, $date ) );
+		if ( $outside instanceof WP_Error ) {
+			return $outside;
 		}
 
 		$raw = self::get_wpcom_stats()->get_author_views(
@@ -2633,6 +2660,10 @@ class Stats_Abilities extends Registrar {
 		if ( is_wp_error( $date ) ) {
 			return $date;
 		}
+		$outside = self::check_plan_window( self::window_first_day( $period, $num, $date ) );
+		if ( $outside instanceof WP_Error ) {
+			return $outside;
+		}
 		$video = get_post( $video_id );
 		if ( ! $video || 'attachment' !== $video->post_type ) {
 			return new WP_Error(
@@ -2767,6 +2798,10 @@ class Stats_Abilities extends Registrar {
 		$date   = self::resolve_date( $input['date'] ?? null );
 		if ( is_wp_error( $date ) ) {
 			return $date;
+		}
+		$outside = self::check_plan_window( self::window_first_day( $period, $num, $date ) );
+		if ( $outside instanceof WP_Error ) {
+			return $outside;
 		}
 
 		$stats    = self::get_wpcom_stats();
@@ -3846,6 +3881,73 @@ class Stats_Abilities extends Registrar {
 	 */
 	private static function period_start_date( string $label ): string {
 		return (string) preg_replace( '/^(\d{4})W(\d{2})W(\d{2})$/', '$1-$2-$3', $label );
+	}
+
+	/**
+	 * First day of `$num` periods ending with the one containing `$date`.
+	 *
+	 * @param string $period One of self::PERIODS.
+	 * @param int    $num    Number of periods.
+	 * @param string $date   YYYY-MM-DD.
+	 * @return string YYYY-MM-DD.
+	 */
+	private static function window_first_day( string $period, int $num, string $date ): string {
+		// PHP has no quarter unit.
+		$step = 'quarter' === $period ? ( 3 * ( $num - 1 ) ) . ' month' : ( $num - 1 ) . ' ' . $period;
+		return self::period_start( $date, $period )->modify( '-' . $step )->format( 'Y-m-d' );
+	}
+
+	/**
+	 * Refuse a request that starts before the days the site's plan covers.
+	 *
+	 * @param string $first_day YYYY-MM-DD, the earliest day the request reads.
+	 * @return WP_Error|null jetpack_stats_requires_plan, or null when the plan covers the day.
+	 */
+	private static function check_plan_window( string $first_day ): ?WP_Error {
+		$days = Plan_Window::get_days();
+		if ( null === $days ) {
+			return null;
+		}
+		$earliest = gmdate( 'Y-m-d', strtotime( self::today() . ' -' . ( $days - 1 ) . ' days' ) );
+		if ( $first_day >= $earliest ) {
+			return null;
+		}
+		return self::requires_plan_error( 'history', $earliest );
+	}
+
+	/**
+	 * The refusal for data the site's plan does not include.
+	 *
+	 * @param string      $feature  `history` for days before the plan's window, or the top-content type the plan lacks.
+	 * @param string|null $earliest YYYY-MM-DD, the first day the plan covers, for `history`.
+	 * @return WP_Error jetpack_stats_requires_plan, with `feature` (and `earliest_date`) in its data.
+	 */
+	private static function requires_plan_error( string $feature, ?string $earliest = null ): WP_Error {
+		if ( null !== $earliest ) {
+			return new WP_Error(
+				self::ERROR_PREFIX . 'requires_plan',
+				sprintf(
+					/* translators: 1: number of days, 2: YYYY-MM-DD date. */
+					__( 'This site\'s plan covers the last %1$d days of Stats, from %2$s. Full history needs a paid Jetpack Stats plan.', 'jetpack-stats-pkg' ),
+					Plan_Window::DAYS,
+					$earliest
+				),
+				array(
+					'status'        => 403,
+					'feature'       => $feature,
+					'earliest_date' => $earliest,
+				)
+			);
+		}
+		return new WP_Error(
+			self::ERROR_PREFIX . 'requires_plan',
+			/* translators: %s: top-content type, such as regions or utm. */
+			sprintf( __( 'This site\'s plan does not include %s stats. They need a Jetpack Stats plan that includes them.', 'jetpack-stats-pkg' ), $feature ),
+			array(
+				'status'  => 403,
+				'feature' => $feature,
+			)
+		);
 	}
 
 	/**
