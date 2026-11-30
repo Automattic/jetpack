@@ -32,6 +32,9 @@ export const config = {
 	tracksUserData: raw.tracksUserData ?? null,
 	/** Whether backups are checked for known threats; only WoA sites are, for now. */
 	knownThreatsAvailable: raw.knownThreatsAvailable === true,
-	/** Activity groups sent as `not_group`, e.g. backup events on a Simple site without backups. */
+	/** Activity groups sent as `not_group`, e.g. backup events on a WordPress.com plan without backups. */
 	hiddenGroups: Array.isArray( raw.hiddenGroups ) ? raw.hiddenGroups : [],
 };
+
+/** Whether the site's plan keeps its owner from backups, so no restore point is offered. */
+export const backupsHidden = config.hiddenGroups.includes( 'rewind' );
