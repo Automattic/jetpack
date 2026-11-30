@@ -23,7 +23,7 @@ export function CommissionFees( { commission }: { commission: number } ) {
 				sprintf(
 					/* translators: %d: the transaction fee, as a percentage. */
 					__(
-						'With your current plan, the transaction fee for payments is %d%% (+ <link>Stripe fees</link>).',
+						'With your current plan, the transaction fee for payments is %d%% (+ <link>Stripe fees</link>; currency exchange fees can apply).',
 						'jetpack-monetize'
 					),
 					Math.round( commission * 100 )
@@ -61,7 +61,7 @@ export default function EarningsCard() {
 		},
 		{
 			label: _x(
-				'Next month',
+				'Projected earnings (next 30 days)',
 				'Forecast for the subscriptions due in the next 30 days',
 				'jetpack-monetize'
 			),
