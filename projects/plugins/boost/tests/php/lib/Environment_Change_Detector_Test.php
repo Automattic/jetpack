@@ -1,0 +1,73 @@
+<?php
+/**
+ * Tests for Environment_Change_Detector class
+ *
+ * @package automattic/jetpack-boost
+ */
+
+namespace Automattic\Jetpack_Boost\Tests\Lib;
+
+use Automattic\Jetpack_Boost\Lib\Environment_Change_Detector;
+use PHPUnit\Framework\Attributes\DataProvider;
+use WorDBless\BaseTestCase;
+
+/**
+ * Class Environment_Change_Detector_Test
+ */
+class Environment_Change_Detector_Test extends BaseTestCase {
+
+	/**
+	 * The change type of the last `jetpack_boost_environment_changed`, if any fired.
+	 *
+	 * @var string|null
+	 */
+	private $change_type;
+
+	/**
+	 * Set up test environment
+	 */
+	public function set_up() {
+		parent::set_up();
+
+		Environment_Change_Detector::init();
+
+		add_action(
+			'jetpack_boost_environment_changed',
+			function ( $is_major_change, $change_type ) {
+				$this->change_type = $change_type;
+			},
+			10,
+			2
+		);
+	}
+
+	/**
+	 * @dataProvider saves
+	 */
+	#[DataProvider( 'saves' )]
+	public function test_a_save_reports_its_change_type( $post_type, $post_status, $expected ) {
+		wp_insert_post(
+			array(
+				'post_type'   => $post_type,
+				'post_status' => $post_status,
+				'post_title'  => 'Saved',
+			)
+		);
+
+		$this->assertSame( $expected, $this->change_type );
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public static function saves() {
+		return array(
+			'Global Styles'        => array( 'wp_global_styles', 'publish', Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
+			'Additional CSS'       => array( 'custom_css', 'publish', Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
+			'a template'           => array( 'wp_template', 'publish', Environment_Change_Detector::ENV_CHANGE_POST_SAVED ),
+			'a page'               => array( 'page', 'publish', Environment_Change_Detector::ENV_CHANGE_PAGE_SAVED ),
+			'draft Additional CSS' => array( 'custom_css', 'draft', null ),
+			'a navigation menu'    => array( 'wp_navigation', 'publish', null ),
+		);
+	}
+}

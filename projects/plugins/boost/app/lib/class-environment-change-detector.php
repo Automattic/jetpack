@@ -23,6 +23,12 @@ class Environment_Change_Detector {
 	const ENV_CHANGE_PLUGIN_CHANGE                  = 'plugin_change';
 	const ENV_CHANGE_CORNERSTONE_PAGE_SAVED         = 'cornerstone_page_saved';
 	const ENV_CHANGE_CORNERSTONE_PAGES_LIST_UPDATED = 'cornerstone_pages_list_updated';
+	const ENV_CHANGE_STYLES_SAVED                   = 'styles_saved';
+
+	/**
+	 * Post types that hold site-wide styles: Global Styles and Additional CSS.
+	 */
+	const STYLE_POST_TYPES = array( 'wp_global_styles', 'custom_css' );
 
 	/**
 	 * Initialize the change detection hooks.
@@ -90,6 +96,7 @@ class Environment_Change_Detector {
 			self::ENV_CHANGE_PLUGIN_CHANGE,
 			self::ENV_CHANGE_CORNERSTONE_PAGE_SAVED,
 			self::ENV_CHANGE_CORNERSTONE_PAGES_LIST_UPDATED,
+			self::ENV_CHANGE_STYLES_SAVED,
 		);
 	}
 
@@ -102,7 +109,7 @@ class Environment_Change_Detector {
 	 */
 	private function is_post_type_invalidating( $post_type ) {
 		// Special cases: items which are not viewable, but affect the UI.
-		if ( in_array( $post_type, array( 'wp_template', 'wp_template_part' ), true ) ) {
+		if ( in_array( $post_type, array( 'wp_template', 'wp_template_part' ), true ) || in_array( $post_type, self::STYLE_POST_TYPES, true ) ) {
 			return true;
 		}
 
@@ -118,6 +125,10 @@ class Environment_Change_Detector {
 	 * @return string The change type.
 	 */
 	private function get_post_change_type( $post ) {
+		if ( in_array( $post->post_type, self::STYLE_POST_TYPES, true ) ) {
+			return $this::ENV_CHANGE_STYLES_SAVED;
+		}
+
 		if ( Cornerstone_Utils::is_cornerstone_page( $post->ID ) ) {
 			return $this::ENV_CHANGE_CORNERSTONE_PAGE_SAVED;
 		}
