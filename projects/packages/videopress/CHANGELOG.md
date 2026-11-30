@@ -5,6 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.64.0] - 2026-11-30
+### Added
+- Dashboard: Show a notice on every tab while only logged-in users can play your videos. [#55392]
+
+### Changed
+- Admin shell: Decide whether the dashboard joins the shell with the same check that registers its page. [#55310]
+- Admin shell: Open VideoPress on WordPress.com Simple sites from the Jetpack menu without a page load. [#55523]
+- Admin shell: Pass the dashboard page data through the shell member `data` key. [#55309]
+- Library: Always show the Upload to VideoPress button on local videos, in both grid and table layouts. [#55394]
+
+### Fixed
+- Dashboard: Offer an unused license in the free-plan notice instead of a second, separate license banner. [#55397]
+- Dashboard: Tell an administrator whose own WordPress.com account is not connected that only their account is missing, instead of asking them to set up VideoPress. [#55393]
+- Play private videos in block templates on views without a post, such as a 404 page. [#55496]
+- Video block: Keep the post from being saved or published while a video is still uploading, so the video is not lost. [#55492]
+
+## [0.63.1] - 2026-11-23
+### Changed
+- Admin shell: Record the page view again when the shell shows the VideoPress page again. [#55078]
+- Dashboard: Load the media library when a thumbnail upload opens it, instead of on every page load. [#55121]
+- Dashboard: Show portrait videos in a tall player on the video details page instead of a small letterboxed one. [#55298]
+- Dashboard: Skip the library count requests the Library page can answer without them. [#55210]
+- Dashboard: Tell free-plan users on the Overview tab that they have used their one video, not that one upload is allowed. [#55247]
+- Update dependencies. [#55058]
+
+### Fixed
+- Admin shell: Don't ask a second time about unsaved edits when the shell already asked before loading the page. [#55111]
+- Channel: Only match and quote private videos' transcripts in playlist searches for site members. [#55157]
+- Dashboard: Match the "Record a video" button height to the upload buttons beside it. [#55081]
+- Media Library: Delete selected VideoPress videos a few at a time, with progress and per-item errors, and stop reporting a video as deleted when WordPress.com did not confirm it. [#55197]
+- Private videos: Apply the post's password check to video access. [#55287]
+- Video block: Validate preview-on-hover timing values so incomplete block attributes no longer emit PHP warnings or invalid player data. [#55198]
+
 ## [0.63.0] - 2026-11-16
 ### Added
 - Channels: Find videos by words spoken in them, show the matching passage with its time, and open the video at that moment. [#54642]
@@ -2436,6 +2469,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created empty package [#24952]
 
+[0.64.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.63.1...v0.64.0
+[0.63.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.63.0...v0.63.1
 [0.63.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.62.0...v0.63.0
 [0.62.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.61.0...v0.62.0
 [0.61.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.60.1...v0.61.0

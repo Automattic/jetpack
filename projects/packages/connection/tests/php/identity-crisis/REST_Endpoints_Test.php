@@ -7,6 +7,7 @@ use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authent
 use Automattic\Jetpack\Connection\REST_Connector;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Identity_Crisis;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -97,6 +98,7 @@ class REST_Endpoints_Test extends TestCase {
 
 		Connection_Rest_Authentication::init()->reset_saved_auth_state();
 		$this->reset_connection_status();
+		Status_Cache::clear();
 
 		// Static on Manager, so a `from` would otherwise reach every later registration in the run.
 		$extra_params = new \ReflectionProperty( Manager::class, 'extra_register_params' );
@@ -106,6 +108,9 @@ class REST_Endpoints_Test extends TestCase {
 		}
 		$extra_params->setValue( null, array() );
 		$this->register_body = null;
+
+		remove_all_filters( 'jetpack_idc_authorization_url' );
+		remove_all_filters( 'jetpack_is_in_safe_mode' );
 	}
 
 	/**
@@ -216,25 +221,13 @@ class REST_Endpoints_Test extends TestCase {
 	 */
 	#[DataProvider( 'provide_start_fresh_from' )]
 	public function test_start_fresh_returns_authorize_url( $from ) {
-		add_filter( 'pre_http_request', array( $this, 'intercept_register_request' ), 10, 3 );
-
-		$user = wp_get_current_user();
-		$user->add_cap( 'jetpack_disconnect' );
-
 		$body = array( 'redirect_uri' => 'admin.php?page=my-jetpack' );
 		if ( null !== $from ) {
 			$body['from'] = $from;
 		}
 
-		$request = new WP_REST_Request( 'POST', '/jetpack/v4/identity-crisis/start-fresh' );
-		$request->set_header( 'Content-Type', 'application/json' );
-		$request->set_body( wp_json_encode( $body, JSON_UNESCAPED_SLASHES ) );
-
-		$response = $this->server->dispatch( $request );
+		$response = $this->dispatch_start_fresh( array( $this, 'intercept_register_request' ), $body );
 		$data     = $response->get_data();
-
-		$user->remove_cap( 'jetpack_disconnect' );
-		remove_filter( 'pre_http_request', array( $this, 'intercept_register_request' ), 10 );
 
 		$this->assertEquals( 200, $response->get_status() );
 		$this->assertIsString( $data );
@@ -262,23 +255,127 @@ class REST_Endpoints_Test extends TestCase {
 	}
 
 	/**
-	 * A failed registration must come back as an error, or the screens would follow a URL that isn't one.
+	 * A failed registration comes back as an error that says the site is now disconnected, keeping its own code.
+	 *
+	 * @dataProvider provide_registration_failures
+	 *
+	 * @param string $register      Name of this class's `pre_http_request` callback that answers the registration request.
+	 * @param string $expected_code Error code the endpoint returns.
 	 */
-	public function test_start_fresh_registration_failure() {
-		add_filter( 'pre_http_request', array( $this, 'fail_register_request' ), 10, 3 );
+	#[DataProvider( 'provide_registration_failures' )]
+	public function test_start_fresh_registration_failure( $register, $expected_code ) {
+		$response = $this->dispatch_start_fresh( array( $this, $register ) );
 
+		$this->assertTrue( $response->is_error() );
+		$this->assertSame( $expected_code, $response->get_data()['code'] );
+		$this->assertTrue( $response->get_data()['data']['disconnected'] );
+	}
+
+	/**
+	 * A connected site starts fresh only while in Safe Mode, so a screen left open, e.g. in another tab, can't disconnect it.
+	 *
+	 * @dataProvider provide_connected_safe_mode_states
+	 *
+	 * @param bool     $in_safe_mode    Whether the site is in Safe Mode.
+	 * @param int      $expected_status HTTP status the endpoint returns.
+	 * @param int|null $expected_code   Error code the endpoint returns, or null on success.
+	 */
+	#[DataProvider( 'provide_connected_safe_mode_states' )]
+	public function test_start_fresh_on_a_connected_site( $in_safe_mode, $expected_status, $expected_code ) {
+		Jetpack_Options::update_option( 'blog_token', 'new.blogtoken' );
+		Jetpack_Options::update_option( 'id', 42 );
+		$this->reset_connection_status();
+		add_filter( 'jetpack_is_in_safe_mode', $in_safe_mode ? '__return_true' : '__return_false' );
+
+		$response = $this->dispatch_start_fresh( array( $this, 'intercept_register_request' ) );
+
+		$this->assertSame( $expected_status, $response->get_status() );
+		$this->assertSame( $expected_code, $response->get_data()['code'] ?? null );
+	}
+
+	/**
+	 * Whether a connected site is in Safe Mode, and what start-fresh returns.
+	 *
+	 * @return array
+	 */
+	public static function provide_connected_safe_mode_states() {
+		return array(
+			'in Safe Mode'     => array( true, 200, null ),
+			'not in Safe Mode' => array( false, 409, 'start_fresh_not_in_safe_mode' ),
+		);
+	}
+
+	/**
+	 * Registration failures whose error data is empty, or the HTTP code rather than an array.
+	 *
+	 * @return array
+	 */
+	public static function provide_registration_failures() {
+		return array(
+			'request failed'      => array( 'fail_register_request', 'register_http_request_failed' ),
+			'WordPress.com error' => array( 'reject_register_request', 'site_inaccessible' ),
+		);
+	}
+
+	/**
+	 * A filtered connection URL that isn't a web address comes back as an error, not as somewhere to send the browser.
+	 *
+	 * @dataProvider provide_invalid_connection_urls
+	 *
+	 * @param mixed  $filtered      What the `jetpack_idc_authorization_url` filter returns.
+	 * @param string $expected_code Error code the endpoint returns.
+	 */
+	#[DataProvider( 'provide_invalid_connection_urls' )]
+	public function test_start_fresh_invalid_connection_url( $filtered, $expected_code ) {
+		add_filter(
+			'jetpack_idc_authorization_url',
+			function () use ( $filtered ) {
+				return $filtered;
+			}
+		);
+
+		$response = $this->dispatch_start_fresh( array( $this, 'intercept_register_request' ) );
+
+		$this->assertSame( 500, $response->get_status() );
+		$this->assertSame( $expected_code, $response->get_data()['code'] );
+	}
+
+	/**
+	 * Filter results that aren't a web address.
+	 *
+	 * @return array
+	 */
+	public static function provide_invalid_connection_urls() {
+		return array(
+			'no URL'        => array( new \WP_REST_Response( false ), 'start_fresh_missing_connection_url' ),
+			'not a web URL' => array( 'false&from=idc-notice', 'start_fresh_missing_connection_url' ),
+			'script URL'    => array( 'javascript:alert(1)', 'start_fresh_missing_connection_url' ),
+			'filter error'  => array( new \WP_Error( 'filter_error' ), 'filter_error' ),
+		);
+	}
+
+	/**
+	 * Calls the start-fresh endpoint as a user allowed to use it.
+	 *
+	 * @param callable $register `pre_http_request` callback that answers the registration request.
+	 * @param array    $body     Request body.
+	 * @return \WP_REST_Response
+	 */
+	private function dispatch_start_fresh( $register, $body = array() ) {
+		add_filter( 'pre_http_request', $register, 10, 3 );
 		$user = wp_get_current_user();
 		$user->add_cap( 'jetpack_disconnect' );
 
 		$request = new WP_REST_Request( 'POST', '/jetpack/v4/identity-crisis/start-fresh' );
 		$request->set_header( 'Content-Type', 'application/json' );
+		$request->set_body( wp_json_encode( $body, JSON_UNESCAPED_SLASHES ) );
 
-		$response = $this->server->dispatch( $request );
-
-		$user->remove_cap( 'jetpack_disconnect' );
-		remove_filter( 'pre_http_request', array( $this, 'fail_register_request' ), 10 );
-
-		$this->assertTrue( $response->is_error() );
+		try {
+			return $this->server->dispatch( $request );
+		} finally {
+			$user->remove_cap( 'jetpack_disconnect' );
+			remove_filter( 'pre_http_request', $register, 10 );
+		}
 	}
 
 	/**
@@ -369,6 +466,30 @@ class REST_Endpoints_Test extends TestCase {
 		}
 
 		return new WP_Error( 'http_request_failed', 'Connection timed out.' );
+	}
+
+	/**
+	 * Answer the `jetpack.register` request to WordPress.com with an error.
+	 *
+	 * @param bool|array $response The existing response.
+	 * @param array      $args     The request arguments.
+	 * @param string     $url      The request URL.
+	 *
+	 * @return bool|array
+	 */
+	public function reject_register_request( $response, $args, $url ) {
+		if ( ! str_contains( $url, 'jetpack.register' ) ) {
+			return $response;
+		}
+
+		return array(
+			'headers'  => new CaseInsensitiveDictionary( array( 'content-type' => 'application/json' ) ),
+			'body'     => wp_json_encode( array( 'error' => 'site_inaccessible' ), JSON_UNESCAPED_SLASHES ),
+			'response' => array(
+				'code'    => 400,
+				'message' => 'Bad Request',
+			),
+		);
 	}
 
 	/**

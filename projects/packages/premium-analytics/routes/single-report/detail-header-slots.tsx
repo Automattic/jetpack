@@ -6,10 +6,8 @@ import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */
-import { performanceSentence } from './detail-header';
 import placeholders from './detail-header.module.scss';
 import type { EntitySummary, SingleReportHeaderSlots } from './pages/adapter';
-import type { DateRange } from '@jetpack-premium-analytics/datetime';
 import type { ReactNode } from 'react';
 
 /**
@@ -29,9 +27,9 @@ export type DetailHeaderParts = {
 	sentence?: string;
 
 	/*
-	 * The committed report range, stated as the performance window.
+	 * The window the page reports over, such as "Performance from Jul 9, 2026 to Jul 15, 2026".
 	 */
-	performanceRange?: DateRange;
+	windowSentence?: string;
 
 	/*
 	 * The title of a missing or failed entity; absent, `title`.
@@ -51,7 +49,7 @@ export function detailHeaderSlots(
 	state: Pick< EntitySummary, 'isLoading' | 'isError' | 'isNotFound' >,
 	parts: DetailHeaderParts
 ): SingleReportHeaderSlots {
-	const { visual, title, sentence, performanceRange, failedTitle } = parts;
+	const { visual, title, sentence, windowSentence, failedTitle } = parts;
 
 	// The title lands on its own request, so the header would otherwise read as
 	// blank until well after the grid has drawn (WOOA7S-2059).
@@ -74,9 +72,7 @@ export function detailHeaderSlots(
 		return { visual, title: failedTitle ?? title };
 	}
 
-	const subTitle = [ sentence, performanceSentence( performanceRange ) ]
-		.filter( Boolean )
-		.join( ' ' );
+	const subTitle = [ sentence, windowSentence ].filter( Boolean ).join( ' ' );
 
 	return { visual, title, subTitle: subTitle || undefined };
 }

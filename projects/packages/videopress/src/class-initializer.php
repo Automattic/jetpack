@@ -194,6 +194,23 @@ class Initializer {
 	}
 
 	/**
+	 * Read a preview-on-hover time ( milliseconds ) from the poster data, falling back for missing or invalid values.
+	 *
+	 * @param mixed  $poster_data   The block's posterData attribute.
+	 * @param string $key           Attribute key.
+	 * @param int    $default_value Value used when the attribute is missing or not a non-negative number.
+	 * @return int
+	 */
+	private static function get_preview_on_hover_time( $poster_data, $key, $default_value ) {
+		$value = is_array( $poster_data ) && isset( $poster_data[ $key ] ) ? $poster_data[ $key ] : null;
+		if ( ! is_numeric( $value ) || ! is_finite( (float) $value ) || (float) $value < 0 ) {
+			return $default_value;
+		}
+
+		return (int) $value;
+	}
+
+	/**
 	 * Initialize VideoPress features that should be initialized only when the module is active
 	 *
 	 * @return void
@@ -333,11 +350,11 @@ class Initializer {
 		// and record the GUID actually being rendered: by render time WordPress has expanded
 		// synced patterns, templates, and template parts, so this covers embedding contexts
 		// the static content scan cannot see.
-		$post_id = $block->context['postId'] ?? get_the_ID();
-		if ( ! empty( $post_id ) && isset( $block_attributes['guid'] ) && is_string( $block_attributes['guid'] ) ) {
-			Access_Control::ensure_post_guids_cached( absint( $post_id ), $block_attributes['guid'] );
-		} elseif ( ! empty( $post_id ) ) {
-			Access_Control::build_and_cache_post_guids( absint( $post_id ) );
+		$post_id = Access_Control::get_embedding_post_id( $block );
+		if ( $post_id && isset( $block_attributes['guid'] ) && is_string( $block_attributes['guid'] ) ) {
+			Access_Control::ensure_post_guids_cached( $post_id, $block_attributes['guid'] );
+		} elseif ( $post_id ) {
+			Access_Control::build_and_cache_post_guids( $post_id );
 		}
 
 		// CSS classes.
@@ -412,10 +429,10 @@ class Initializer {
 
 		if ( $is_poh_enabled ) {
 			$preview_on_hover = array(
-				'previewAtTime'       => $block_attributes['posterData']['previewAtTime'],
-				'previewLoopDuration' => $block_attributes['posterData']['previewLoopDuration'],
-				'autoplay'            => $autoplay,
-				'showControls'        => $controls,
+				'previewAtTime'       => self::get_preview_on_hover_time( $block_attributes['posterData'], 'previewAtTime', 0 ),
+				'previewLoopDuration' => self::get_preview_on_hover_time( $block_attributes['posterData'], 'previewLoopDuration', 5000 ),
+				'autoplay'            => (bool) $autoplay,
+				'showControls'        => (bool) $controls,
 			);
 
 			// Create inline style in case video has a custom poster.
@@ -1095,9 +1112,9 @@ class Initializer {
 		// Record the rendered GUIDs in the post's cached GUID list so private playlist
 		// entries pass the playback authorization check, including when the playlist
 		// sits inside a synced pattern, template, or template part.
-		$post_id = $block->context['postId'] ?? get_the_ID();
-		if ( ! empty( $post_id ) ) {
-			Access_Control::ensure_post_guids_cached( absint( $post_id ), array_column( $entries, 'guid' ) );
+		$post_id = Access_Control::get_embedding_post_id( $block );
+		if ( $post_id ) {
+			Access_Control::ensure_post_guids_cached( $post_id, array_column( $entries, 'guid' ) );
 		}
 
 		$enabled = function ( $key, $default_value = true ) use ( $block_attributes ) {

@@ -1,10 +1,10 @@
 /* global wpcomGlobalStyles */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { store as blockEditorStore } from '@wordpress/block-editor';
-import { Notice } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { createRoot, useCallback, useEffect } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { ButtonLink, Notice } from '@wordpress/ui';
 import { wpcomTrackEvent } from '../../common/tracks';
 import { useCanvas } from './use-canvas';
 import { useGlobalStylesConfig } from './use-global-styles-config';
@@ -27,7 +27,7 @@ const trackEvent = ( eventName, isSiteEditor = true ) =>
  * @return {import('react').JSX.Element} The component to render.
  */
 function GlobalStylesWarningNotice() {
-	const { upgrade, reset, learnMore } = useGlobalStyleNoticeActions( {
+	const { trackUpgradeClick, reset, learnMore } = useGlobalStyleNoticeActions( {
 		isSiteEditor: true,
 		context: 'view_canvas',
 	} );
@@ -39,21 +39,38 @@ function GlobalStylesWarningNotice() {
 	const planName = wpcomGlobalStyles.planName;
 
 	return (
-		<Notice
-			actions={ [ upgrade, reset, learnMore ] }
-			status="warning"
-			isDismissible={ false }
-			className="wpcom-global-styles-notice"
-		>
-			{ sprintf(
-				/* translators: %s is the short-form Premium plan name */
-				__(
-					'Your site includes premium styles that are only visible to visitors after upgrading to the %s plan or higher.',
-					'jetpack-mu-wpcom'
-				),
-				planName
-			) }
-		</Notice>
+		<div className="wpcom-global-styles-notice-surround">
+			<Notice.Root intent="warning" icon={ null } className="wpcom-global-styles-notice">
+				<Notice.Description>
+					{ sprintf(
+						/* translators: %s is the short-form name of the plan that unlocks sitewide styles. The Styles panel is the Global Styles sidebar of the Site Editor. */
+						__(
+							'Your sitewide styles (changes made in the Styles panel) are only visible to visitors after upgrading to the %s plan or higher.',
+							'jetpack-mu-wpcom'
+						),
+						planName
+					) }
+				</Notice.Description>
+				<Notice.Actions>
+					{ /* Workaround: switch once https://github.com/WordPress/gutenberg/pull/86959 is available. */ }
+					<ButtonLink
+						variant="solid"
+						size="compact"
+						href={ wpcomGlobalStyles.upgradeUrl }
+						onClick={ trackUpgradeClick }
+						openInNewTab
+					>
+						{ __( 'Upgrade now', 'jetpack-mu-wpcom' ) }
+					</ButtonLink>
+					<Notice.ActionButton variant="outline" onClick={ reset.onClick }>
+						{ reset.label }
+					</Notice.ActionButton>
+					<Notice.ActionButton variant="minimal" onClick={ learnMore.onClick }>
+						{ learnMore.label }
+					</Notice.ActionButton>
+				</Notice.Actions>
+			</Notice.Root>
+		</div>
 	);
 }
 
@@ -129,11 +146,11 @@ function GlobalStylesEditNotice() {
 
 		if ( isPostEditor && canPreviewPost ) {
 			actions.push( {
-				label: __( 'Preview without premium styles', 'jetpack-mu-wpcom' ),
+				/* translators: Opens a preview of the post without the site styles. Site styles are the sitewide changes made in the Styles panel (Global Styles). Visitors only see them on a paid plan. */
+				label: __( 'Preview without site styles', 'jetpack-mu-wpcom' ),
 				onClick: previewPost,
 				variant: 'secondary',
 				noDefaultClasses: true,
-				className: 'wpcom-global-styles-action-has-icon wpcom-global-styles-action-is-external',
 			} );
 		}
 
@@ -146,9 +163,9 @@ function GlobalStylesEditNotice() {
 		const planName = wpcomGlobalStyles.planName;
 		createWarningNotice(
 			sprintf(
-				/* translators: %s is the short-form Premium plan name */
+				/* translators: %s is the short-form name of the plan that unlocks sitewide styles. The Styles panel is the Global Styles sidebar of the Site Editor. */
 				__(
-					'Your site includes premium styles that are only visible to visitors after upgrading to the %s plan or higher.',
+					'Your sitewide styles (changes made in the Styles panel) are only visible to visitors after upgrading to the %s plan or higher.',
 					'jetpack-mu-wpcom'
 				),
 				planName

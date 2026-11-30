@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { publishedSentence } from '../../detail-header';
+import { performanceSentence, publishedSentence } from '../../detail-header';
 import { detailHeaderSlots } from '../../detail-header-slots';
 import type { EntityRecordSummary } from './use-entity-summary';
 import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
@@ -27,7 +27,7 @@ export function entityHeaderSlots(
 		) : undefined,
 		title: context.title,
 		sentence: publishedSentence( context.label, summary.publishedDate ),
-		performanceRange: context.performanceRange,
+		windowSentence: performanceSentence( context.performanceRange ),
 		failedTitle,
 	} );
 }

@@ -12,7 +12,6 @@ use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Status;
-use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Tracking;
 use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills;
 use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Screen_Id;
@@ -87,6 +86,13 @@ class Dashboard {
 	protected $search_menu_priority = 1;
 
 	/**
+	 * Whether the admin shell's hover request is readying Search behind another dashboard, where nothing may be saved.
+	 *
+	 * @var bool
+	 */
+	private $is_admin_shell_guest = false;
+
+	/**
 	 * Contructor
 	 *
 	 * @param \Automattic\Jetpack\Search\Plan           $plan - Plan instance.
@@ -136,7 +142,7 @@ class Dashboard {
 	 * @return array
 	 */
 	public function add_admin_shell_member( $members ) {
-		if ( ( new Host() )->is_wpcom_simple() || ! file_exists( $this->wp_build_index() ) ) {
+		if ( ! file_exists( $this->wp_build_index() ) ) {
 			return $members;
 		}
 
@@ -165,9 +171,21 @@ class Dashboard {
 	 * @return void
 	 */
 	public function load_as_admin_shell_guest() {
+		// The shell also runs this on other dashboards' pages, to ready Search for a switch.
+		$this->is_admin_shell_guest = self::is_admin_shell_guest_request();
 		if ( $this->load_wp_build( false ) ) {
 			$this->admin_init();
 		}
+	}
+
+	/**
+	 * Whether this is the admin shell's hover request, which readies Search behind another dashboard.
+	 *
+	 * @return bool
+	 */
+	private static function is_admin_shell_guest_request() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared only; the shell checks the nonce.
+		return wp_doing_ajax() && isset( $_GET['action'] ) && Admin_Shell::GUEST_ACTION === wp_unslash( $_GET['action'] );
 	}
 
 	/**
@@ -211,7 +229,14 @@ class Dashboard {
 
 		WP_Build_Polyfills::register(
 			'jetpack-search',
-			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS )
+			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS ),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_search',
+					'slug'   => self::WP_BUILD_PAGE_ID,
+				),
+			)
 		);
 		return true;
 	}
@@ -408,7 +433,7 @@ class Dashboard {
 		// Use wp_add_inline_script instead of wp_localize_script, see https://core.trac.wordpress.org/ticket/25280.
 		wp_add_inline_script(
 			self::DATA_SCRIPT_HANDLE,
-			( new Initial_State() )->render(),
+			( new Initial_State( null, null, $this->is_admin_shell_guest ) )->render(),
 			'before'
 		);
 

@@ -2,25 +2,22 @@ import { render, screen } from '@testing-library/react';
 import IdentityCrisisAddresses from '../addresses';
 
 describe( 'IdentityCrisisAddresses', () => {
-	it.each( [
-		[ 'move', 'From old.example to new.example' ],
-		[ 'separate', 'old.example and new.example, connected separately' ],
-	] as const )( 'names the WordPress.com address first for %s', ( variant, label ) => {
+	it( 'shows the WordPress.com address before the one the site now loads at', () => {
 		render(
-			<IdentityCrisisAddresses
-				wpcomHomeUrl="old.example/"
-				currentUrl="new.example/"
-				variant={ variant }
-			/>
+			<IdentityCrisisAddresses wpcomHomeUrl="old.example/" currentUrl="new.example/" isStore />
 		);
+		const labels = screen.getAllByRole( 'term' ).map( term => term.textContent );
+		const addresses = screen.getAllByRole( 'definition' ).map( address => address.textContent );
 
-		expect( screen.getByRole( 'img', { name: label } ) ).toBeInTheDocument();
+		expect( labels ).toEqual( [
+			'This store is registered with WordPress.com at',
+			'It now loads at',
+		] );
+		expect( addresses ).toEqual( [ 'old.example', 'new.example' ] );
 	} );
 
 	it( 'renders nothing without both addresses', () => {
-		const { container } = render(
-			<IdentityCrisisAddresses wpcomHomeUrl="old.example/" variant="move" />
-		);
+		const { container } = render( <IdentityCrisisAddresses wpcomHomeUrl="old.example/" /> );
 
 		expect( container ).toBeEmptyDOMElement();
 	} );

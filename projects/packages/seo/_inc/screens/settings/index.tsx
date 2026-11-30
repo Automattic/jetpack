@@ -1,23 +1,34 @@
 /* eslint-disable react/jsx-no-bind */
 
 import { getScriptData, isSimpleSite } from '@automattic/jetpack-script-data';
-import { TextareaControl, ToggleControl } from '@wordpress/components';
 import { useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { home, link, seen } from '@wordpress/icons';
 import { useSearch } from '@wordpress/route';
-import { Button, Card, CollapsibleCard, Link, Notice, Stack, Text, Tooltip } from '@wordpress/ui';
+import {
+	Button,
+	Card,
+	CollapsibleCard,
+	Link,
+	Notice,
+	Stack,
+	SwitchControl,
+	Text,
+	TextareaControl,
+	Tooltip,
+} from '@wordpress/ui';
 import clsx from 'clsx';
 import CardTitleIcon from '../../components/card-title-icon';
 import PausedNote from '../../components/paused-note';
-import SeoPausedBanner from '../../components/seo-paused-banner';
 import StatusIndicator from '../../components/status-indicator';
-import UpsellBanner from '../../components/upsell-banner';
 import getOutput from '../../data/get-output';
-import { isGated } from '../../data/is-gated';
 import isVerificationSwitchable from '../../data/is-verification-switchable';
 import AuthorProfileCard from './author-profile-card';
+import DataSharingSettings from './data-sharing-settings';
+import IndexnowSettings from './indexnow-settings';
 import SchemaCard from './schema-card';
+import SeoToolsCard from './seo-tools-card';
+import SeoToolsOffNotice from './seo-tools-off-notice';
 import SocialPreviewsCard from './social-previews-card';
 import styles from './style.module.scss';
 import TitleStructureField from './title-structure-field';
@@ -88,10 +99,11 @@ const descriptionMaxLength = 300;
 
 interface Props {
 	form: SettingsForm;
+	independentOnly?: boolean;
 }
 
 interface SeoHostingData {
-	seo?: { hosting_options_url?: string };
+	seo?: { hosting_options_url?: string; indexnow_available?: boolean };
 }
 
 type SettingsSearch = Record< string, unknown > & { focus?: string };
@@ -103,14 +115,17 @@ type SettingsSearch = Record< string, unknown > & { focus?: string };
  * sections (title structure, front-page description) edit local state while
  * typing and persist on an explicit per-section Save button.
  *
- * @param props      - Component props.
- * @param props.form - The settings form controller from `useSettingsForm`.
+ * @param props                 - Component props.
+ * @param props.form            - The settings form controller from `useSettingsForm`.
+ * @param props.independentOnly - Show only the controls that work while SEO Tools is off.
  * @return The Settings tab content.
  */
-const SettingsScreen: FC< Props > = ( { form } ) => {
+const SettingsScreen: FC< Props > = ( { form, independentOnly = false } ) => {
+	const [ sharingSaving, setSharingSaving ] = useState( false );
+	const [ indexnowSaving, setIndexnowSaving ] = useState( false );
 	const {
 		local,
-		isSaving,
+		isSaving: formSaving,
 		setField,
 		setSchemaSettings,
 		setVerification,
@@ -121,6 +136,7 @@ const SettingsScreen: FC< Props > = ( { form } ) => {
 		commitTitleFormat,
 		isTitleFormatDirty,
 	} = form;
+	const isSaving = formSaving || sharingSaving;
 
 	// Overview deep links (`?focus=visibility|verification`) scroll the matching
 	// section to its top. `scroll-margin-block-start` on the section's module clears
@@ -215,17 +231,8 @@ const SettingsScreen: FC< Props > = ( { form } ) => {
 		? canonicalHelp
 		: platformManagedHelp;
 
-	// On plan-gated sites (below-Premium WordPress.com) the Settings tab keeps only
-	// the two always-valid sections (site visibility + verification, both backed by
-	// core WordPress options) topped with the upsell banner. Schema, author profile,
-	// canonical URLs, title structure and social previews are paid surfaces, hidden
-	// here. The front-page description is the one exception: a site that set it back
-	// when it was free for all WordPress.com Simple sites keeps editing it even when
-	// gated (the value stays live), so its card is shown below in that case too.
-	const gated = isGated();
-
 	// Jetpack's SEO output is paused, so the fields that feed it are locked. That
-	// includes a gated site's grandfathered description: Jetpack stops printing it too.
+	// includes the legacy description: Jetpack stops printing it too.
 	const outputLocked = getOutput().paused;
 	if ( outputLocked ) {
 		frontPageStatus = 'paused';
@@ -249,19 +256,18 @@ const SettingsScreen: FC< Props > = ( { form } ) => {
 					<TextareaControl
 						// Short label: the design system renders control labels as 11px
 						// all-caps, which a sentence-length label is unreadable in. The
-						// explanation belongs in `help`, which renders in sentence case.
+						// explanation belongs in `description`, which renders in sentence case.
 						// Named for the home page rather than just "Description", which
 						// would collide with the Organization/Person description field
 						// also on this tab and leave two controls indistinguishable to a
 						// screen reader.
 						label={ __( 'Home page description', 'jetpack-seo' ) }
-						help={ frontPageHelp }
+						description={ frontPageHelp }
 						value={ local.front_page_description }
-						onChange={ next => setField( { front_page_description: next } ) }
+						onValueChange={ next => setField( { front_page_description: next } ) }
 						maxLength={ descriptionMaxLength }
 						rows={ 3 }
 						disabled={ isSaving || outputLocked }
-						__nextHasNoMarginBottom
 					/>
 					{ /* Count and Save share a row, matching the title-structure footer. */ }
 					<Stack direction="row" justify="space-between" align="center" gap="sm">
@@ -295,7 +301,14 @@ const SettingsScreen: FC< Props > = ( { form } ) => {
 
 	return (
 		<Stack direction="column" gap="lg" className={ styles.root }>
-			<SeoPausedBanner />
+			{ independentOnly && (
+				<SeoToolsOffNotice
+					onTurnOn={ () => commit( { seo_tools_active: true } ) }
+					disabled={ isSaving || indexnowSaving }
+					loading={ isSaving && local.seo_tools_active }
+				/>
+			) }
+
 			<div id="visibility" className={ styles.section }>
 				<CollapsibleCard.Root defaultOpen>
 					<CollapsibleCard.Header render={ <h2 /> }>
@@ -316,15 +329,14 @@ const SettingsScreen: FC< Props > = ( { form } ) => {
 								{ /* A div trigger: the default button can't wrap the toggle's input. */ }
 								<Tooltip.Root disabled={ ! local.site_is_private }>
 									<Tooltip.Trigger render={ <div /> }>
-										<ToggleControl
+										<SwitchControl
 											label={ __( 'Allow search engines to index this site', 'jetpack-seo' ) }
-											help={ indexingHelpText }
+											description={ indexingHelpText }
 											checked={ local.search_engines_visible }
-											onChange={ next => commit( { search_engines_visible: next } ) }
+											onCheckedChange={ next => commit( { search_engines_visible: next } ) }
 											// A private site is unpublished, not de-indexed. Turning this on would
 											// have to publish it, which is not this surface's decision to make.
-											disabled={ isSaving || local.site_is_private }
-											__nextHasNoMarginBottom
+											disabled={ isSaving || indexnowSaving || local.site_is_private }
 										/>
 									</Tooltip.Trigger>
 									<Tooltip.Popup positioner={ <Tooltip.Positioner align="start" /> }>
@@ -338,19 +350,19 @@ const SettingsScreen: FC< Props > = ( { form } ) => {
 								) }
 							</Stack>
 							<Stack direction="column" gap="xs">
-								<ToggleControl
+								<SwitchControl
 									label={ __( 'Generate an XML sitemap', 'jetpack-seo' ) }
-									help={ sitemapHelpText }
+									description={ sitemapHelpText }
 									// Off while indexing is blocked. Outside Simple, the saved preference is kept.
 									checked={ sitemapEffectivelyOn }
-									onChange={ next => commit( { sitemap_active: next } ) }
+									onCheckedChange={ next => commit( { sitemap_active: next } ) }
 									disabled={
 										simpleSite ||
 										isSaving ||
+										indexnowSaving ||
 										! local.search_engines_visible ||
 										! local.sitemap_switchable
 									}
-									__nextHasNoMarginBottom
 								/>
 								{ hostingOptionsUrl && (
 									<Link
@@ -373,10 +385,21 @@ const SettingsScreen: FC< Props > = ( { form } ) => {
 									</Link>
 								) }
 							</Stack>
+							{ ( getScriptData() as SeoHostingData )?.seo?.indexnow_available === true && (
+								<IndexnowSettings isSaving={ isSaving } onSavingChange={ setIndexnowSaving } />
+							) }
 						</Stack>
 					</CollapsibleCard.Content>
 				</CollapsibleCard.Root>
 			</div>
+
+			{ local.data_sharing_available && (
+				<DataSharingSettings
+					disabled={ formSaving }
+					onSavingChange={ setSharingSaving }
+					visibility={ `${ local.search_engines_visible }:${ local.site_is_private }:${ local.site_is_coming_soon }` }
+				/>
+			) }
 
 			<div id="verification" className={ styles.section }>
 				<VerificationCard
@@ -399,10 +422,10 @@ const SettingsScreen: FC< Props > = ( { form } ) => {
 				/>
 			</div>
 
-			{ ! gated && (
+			{ ! independentOnly && (
 				<>
 					{ /* Container for the site-level schema controls delivered by later
-				   issues. Own `id` so it can be deep-linked like `#verification`. */ }
+					   issues. Own `id` so it can be deep-linked like `#verification`. */ }
 					<div id="schema" className={ styles.section }>
 						<SchemaCard
 							initialSettings={ local.schema }
@@ -412,39 +435,40 @@ const SettingsScreen: FC< Props > = ( { form } ) => {
 					</div>
 
 					{ /* The signed-in user's Person / ProfilePage schema source — per-user,
-				   unlike the site-level Schema card above. */ }
+					   unlike the site-level Schema card above. */ }
 					<div id="author-profile" className={ styles.section }>
 						<AuthorProfileCard disabled={ outputLocked } />
 					</div>
+				</>
+			) }
 
-					<CollapsibleCard.Root defaultOpen={ false }>
-						<CollapsibleCard.Header render={ <h2 /> }>
-							<Stack direction="row" justify="space-between" align="center" gap="sm">
-								<Card.Title>
-									<CardTitleIcon icon={ link } title={ __( 'Canonical URLs', 'jetpack-seo' ) } />
-								</Card.Title>
-								<CollapsibleCard.HeaderDescription>
-									<StatusIndicator status={ canonicalStatus } />
-								</CollapsibleCard.HeaderDescription>
-							</Stack>
-						</CollapsibleCard.Header>
-						<CollapsibleCard.Content>
-							<Stack direction="column" gap="md">
-								{ local.canonical_conflicted && <PausedNote /> }
-								<ToggleControl
-									label={ __( 'Add canonical URLs to archive pages', 'jetpack-seo' ) }
-									help={ canonicalHelpText }
-									checked={ local.canonical_active }
-									onChange={ next => commit( { canonical_active: next } ) }
-									disabled={
-										isSaving || ! local.canonical_switchable || local.canonical_conflicted
-									}
-									__nextHasNoMarginBottom
-								/>
-							</Stack>
-						</CollapsibleCard.Content>
-					</CollapsibleCard.Root>
+			<CollapsibleCard.Root defaultOpen={ false }>
+				<CollapsibleCard.Header render={ <h2 /> }>
+					<Stack direction="row" justify="space-between" align="center" gap="sm">
+						<Card.Title>
+							<CardTitleIcon icon={ link } title={ __( 'Canonical URLs', 'jetpack-seo' ) } />
+						</Card.Title>
+						<CollapsibleCard.HeaderDescription>
+							<StatusIndicator status={ canonicalStatus } />
+						</CollapsibleCard.HeaderDescription>
+					</Stack>
+				</CollapsibleCard.Header>
+				<CollapsibleCard.Content>
+					<Stack direction="column" gap="md">
+						{ local.canonical_conflicted && <PausedNote /> }
+						<SwitchControl
+							label={ __( 'Add canonical URLs to archive pages', 'jetpack-seo' ) }
+							description={ canonicalHelpText }
+							checked={ local.canonical_active }
+							onCheckedChange={ next => commit( { canonical_active: next } ) }
+							disabled={ isSaving || ! local.canonical_switchable || local.canonical_conflicted }
+						/>
+					</Stack>
+				</CollapsibleCard.Content>
+			</CollapsibleCard.Root>
 
+			{ ! independentOnly && (
+				<>
 					<TitleStructureField
 						formats={ local.title_formats }
 						onChange={ ( pageType, next ) =>
@@ -458,32 +482,28 @@ const SettingsScreen: FC< Props > = ( { form } ) => {
 					/>
 
 					{ frontPageDescriptionCard }
+
+					<SocialPreviewsCard
+						description={ local.front_page_description }
+						frontPageTitleFormat={ local.title_formats.front_page ?? [] }
+						titleSeparator={ local.title_separator }
+						paused={ outputLocked }
+						defaultImage={ local.default_share_image }
+						resolvedImage={ local.share_image_preview }
+						onImageChange={ image => commit( { default_share_image: image } ) }
+						disabled={ isSaving || outputLocked }
+					/>
 				</>
 			) }
 
-			<SocialPreviewsCard
-				description={ local.front_page_description }
-				frontPageTitleFormat={ local.title_formats.front_page ?? [] }
-				titleSeparator={ local.title_separator }
-				paused={ outputLocked }
-				defaultImage={ local.default_share_image }
-				resolvedImage={ local.share_image_preview }
-				onImageChange={ image => commit( { default_share_image: image } ) }
-				disabled={ isSaving || outputLocked }
-			/>
-
-			{ /* Grandfathered exception: a gated site that kept a front-page description
-			   from the era it was free for all Simple sites keeps editing that one
-			   field — the value is still live, and the platform still reads/writes it. */ }
-			{ gated && local.has_legacy_front_page_meta && (
-				<div id="front-page-description" className={ styles.section }>
-					{ frontPageDescriptionCard }
-				</div>
+			{ /* Simple has no modules to switch: it reports SEO Tools on, and always will. */ }
+			{ ! simpleSite && (
+				<SeoToolsCard
+					active={ local.seo_tools_active ?? ! independentOnly }
+					onChange={ next => commit( { seo_tools_active: next } ) }
+					disabled={ isSaving || indexnowSaving }
+				/>
 			) }
-
-			{ /* Not dismissible, so it sits below the settings rather than pushing them
-			   down; the Stack's lg gap keeps space between it and the last section. */ }
-			{ gated && <UpsellBanner /> }
 		</Stack>
 	);
 };

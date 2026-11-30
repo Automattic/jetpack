@@ -24,46 +24,238 @@ export const AI_TOOL_URLS = {
 
 export type AiTool = keyof typeof AI_TOOL_URLS;
 
-/** How often the AI tool view checks for a connection while waiting. */
+/** How often the AI tool view checks for a connection while waiting, when checks are local. */
 export const MCP_POLL_INTERVAL_MS = 4000;
 
-/** How long after a Connect click the AI tool view keeps checking. */
+/** How long a wait after a Connect click or a prompt copy keeps checking before it times out. */
 export const MCP_POLL_TIMEOUT_MS = 10 * 60 * 1000;
 
+/** How often the AI tool view checks while waiting when each check asks WordPress.com over the network. */
+export const MCP_REMOTE_POLL_INTERVAL_MS = 30000;
+
 /**
- * The newly connected AI tools: tools the user clicked Connect on, not yet shown as connected, that have an active
- * connection. An existing connection counts, because a user who already connected is not sent through a new
- * approval. The most recently clicked tool comes last, so it is the latest connection.
+ * When the AI tool view checks while waiting, besides on return to the tab. A remote check is a WordPress.com
+ * request, so it runs rarely and only while the tab shows, plus as the wait starts and on window focus.
  *
- * @param connections - The connected integrations the endpoint returned.
- * @param clicked     - The tools the user clicked Connect on.
- * @param latest      - The tool clicked most recently.
- * @param connected   - The tools already shown as connected.
- * @return The newly connected tools.
+ * @param remote - Whether each check asks WordPress.com over the network.
+ * @return The interval, whether it runs in a hidden tab, and whether to check as the wait starts and on focus.
  */
-export function findNewConnections(
-	connections: string[],
-	clicked: AiTool[],
-	latest: AiTool,
-	connected: AiTool[]
-): AiTool[] {
-	const matches = ( connections as AiTool[] ).filter(
-		tool => clicked.includes( tool ) && ! connected.includes( tool )
+export function mcpPollSchedule( remote: boolean ): {
+	intervalMs: number;
+	whileHidden: boolean;
+	onStart: boolean;
+	onFocus: boolean;
+} {
+	return remote
+		? { intervalMs: MCP_REMOTE_POLL_INTERVAL_MS, whileHidden: false, onStart: true, onFocus: true }
+		: { intervalMs: MCP_POLL_INTERVAL_MS, whileHidden: true, onStart: false, onFocus: false };
+}
+
+/**
+ * The tool to wait for again on return to the tab once a wait has ended: while read-only, so allowing full access
+ * shows, and on remote checks after a timeout, since nothing checked while the tab was hidden.
+ *
+ * @param state               - The view's state.
+ * @param state.readOnly      - Whether a connected tool has only read-only access.
+ * @param state.connected     - The AI tools shown as connected, in the order they connected.
+ * @param state.timedOut      - The tool whose wait last timed out, if any.
+ * @param state.pollsRemotely - Whether each check asks WordPress.com over the network.
+ * @return The tool to wait for, or null to stay as is.
+ */
+export function rewaitOnReturn( {
+	readOnly,
+	connected,
+	timedOut,
+	pollsRemotely,
+}: {
+	readOnly: boolean;
+	connected: AiTool[];
+	timedOut: AiTool | null;
+	pollsRemotely: boolean;
+} ): AiTool | null {
+	if ( readOnly && connected.length ) {
+		return connected[ connected.length - 1 ];
+	}
+	return pollsRemotely && timedOut && ! connected.includes( timedOut ) ? timedOut : null;
+}
+
+/**
+ * Whether to check for connections once on return to the tab: only while a tool can still connect and no wait
+ * runs or is about to restart, since a wait checks by itself.
+ *
+ * @param state                 - The view's state.
+ * @param state.waitingFor      - The tool waited for, if any.
+ * @param state.waitingForOther - Whether a copy is waiting for another AI tool.
+ * @param state.otherConnected  - Whether another AI tool shows as connected.
+ * @param state.readOnly        - Whether a connected tool has only read-only access.
+ * @param state.connected       - The AI tools shown as connected, in the order they connected.
+ * @param state.timedOut        - The tool whose wait last timed out, if any.
+ * @param state.otherTimedOut   - The count the last timed-out wait for another AI tool started from, if any.
+ * @param state.pollsRemotely   - Whether each check asks WordPress.com over the network.
+ * @return True to check on return.
+ */
+export function checkOnReturn( {
+	waitingFor,
+	waitingForOther,
+	otherConnected,
+	readOnly,
+	connected,
+	timedOut,
+	otherTimedOut,
+	pollsRemotely,
+}: {
+	waitingFor: AiTool | null;
+	waitingForOther: boolean;
+	otherConnected: boolean;
+	readOnly: boolean;
+	connected: AiTool[];
+	timedOut: AiTool | null;
+	otherTimedOut: number | null;
+	pollsRemotely: boolean;
+} ): boolean {
+	if ( waitingFor || ( waitingForOther && ! otherConnected ) || connected.length === 2 ) {
+		return false;
+	}
+	return (
+		! rewaitOnReturn( { readOnly, connected, timedOut, pollsRemotely } ) &&
+		rewaitOtherOnReturn( { timedOut: otherTimedOut, otherConnected, pollsRemotely } ) === null
 	);
-	return matches.includes( latest )
-		? [ ...matches.filter( tool => tool !== latest ), latest ]
+}
+
+/**
+ * The ChatGPT and Claude connections the endpoint returned, oldest first.
+ *
+ * @param connections - The connected integrations, newest first as the endpoint returns them.
+ * @return The AI tools.
+ */
+function aiTools( connections: string[] ): AiTool[] {
+	return connections
+		.filter( ( tool ): tool is AiTool => Object.hasOwn( AI_TOOL_URLS, tool ) )
+		.reverse();
+}
+
+/**
+ * The newly connected AI tools: any ChatGPT or Claude connection not yet shown, the tool waited for last.
+ * Until the tools connected before the view opened are known, only clicked tools count, so those don't read as new.
+ *
+ * @param state               - The check's state.
+ * @param state.connections   - The connected integrations the endpoint returned, newest first.
+ * @param state.clicked       - The tools the user clicked Connect on.
+ * @param state.waitingFor    - The tool waited for, if any.
+ * @param state.connected     - The tools already shown as connected.
+ * @param state.existingKnown - Whether the tools connected before the view opened are known.
+ * @return The newly connected tools, oldest first and the tool waited for last.
+ */
+export function findNewConnections( {
+	connections,
+	clicked,
+	waitingFor,
+	connected,
+	existingKnown,
+}: {
+	connections: string[];
+	clicked: AiTool[];
+	waitingFor: AiTool | null;
+	connected: AiTool[];
+	existingKnown: boolean;
+} ): AiTool[] {
+	const matches = aiTools( connections ).filter(
+		tool => ( existingKnown || clicked.includes( tool ) ) && ! connected.includes( tool )
+	);
+	return waitingFor && matches.includes( waitingFor )
+		? [ ...matches.filter( tool => tool !== waitingFor ), waitingFor ]
 		: matches;
 }
 
 /**
- * Whether the account's MCP access level leaves AI tools unable to build. Only `full` allows every write tool;
- * `read_only`, and null for an account whose settings match neither level, may not.
+ * The tools to record as connected before the view opened. A clicked tool counts as new instead, and a tool already
+ * shown stays as it is.
+ *
+ * @param state             - The read's state.
+ * @param state.connections - The connected integrations the endpoint returned, newest first.
+ * @param state.clicked     - The tools the user clicked Connect on.
+ * @param state.connected   - The tools already shown as connected.
+ * @return The tools, oldest first.
+ */
+export function existingConnections( {
+	connections,
+	clicked,
+	connected,
+}: {
+	connections: string[];
+	clicked: AiTool[];
+	connected: AiTool[];
+} ): AiTool[] {
+	return aiTools( connections ).filter(
+		tool => ! clicked.includes( tool ) && ! connected.includes( tool )
+	);
+}
+
+/**
+ * The count of other AI tools connected, from the endpoint's `other_connections`.
+ *
+ * @param value - The field as the endpoint returned it.
+ * @return The count, or null when the endpoint can't tell.
+ */
+export function otherConnectionCount( value: unknown ): number | null {
+	return Number.isInteger( value ) && ( value as number ) >= 0 ? ( value as number ) : null;
+}
+
+/**
+ * Whether another AI tool connected since Copy prompt. Only a rise counts, so a tool connected earlier doesn't.
+ *
+ * @param baseline - The count to beat, or null while no count has been read.
+ * @param count    - The latest count, or null when unknown.
+ * @return True once the count is above the baseline.
+ */
+export function otherToolConnected( baseline: number | null, count: number | null ): boolean {
+	return baseline !== null && count !== null && count > baseline;
+}
+
+/**
+ * The count to wait from: the first known count, lowered when the count drops so a reconnect still counts as a rise.
+ *
+ * @param baseline - The count the wait started from, or null while no count has been read.
+ * @param count    - The latest count, or null when unknown.
+ * @return The count to wait from, or null when still unknown.
+ */
+export function otherWaitBaseline( baseline: number | null, count: number | null ): number | null {
+	if ( baseline === null || count === null ) {
+		return baseline ?? count;
+	}
+	return Math.min( baseline, count );
+}
+
+/**
+ * The count to wait from again on return to the tab, after waiting for another AI tool timed out on remote checks.
+ *
+ * @param state                - The view's state.
+ * @param state.timedOut       - The count the timed-out wait started from, if any.
+ * @param state.otherConnected - Whether another AI tool shows as connected.
+ * @param state.pollsRemotely  - Whether each check asks WordPress.com over the network.
+ * @return The count to wait from, or null to stay as is.
+ */
+export function rewaitOtherOnReturn( {
+	timedOut,
+	otherConnected,
+	pollsRemotely,
+}: {
+	timedOut: number | null;
+	otherConnected: boolean;
+	pollsRemotely: boolean;
+} ): number | null {
+	return pollsRemotely && ! otherConnected ? timedOut : null;
+}
+
+/**
+ * Whether the account is gated as read only; only a clean Read only account is. Null means a fresh account or
+ * one tuned per tool, and we don't override per-tool settings.
  *
  * @param level - The `access_level` the endpoint returned.
- * @return True unless the level is full.
+ * @return True only when the level is `read_only`.
  */
 export function isReadOnlyAccess( level: string | null | undefined ): boolean {
-	return level !== 'full';
+	return level === 'read_only';
 }
 
 /** Which version of the "Which AI do you use?" view to show, which picks its title and subtitle. */
@@ -116,23 +308,26 @@ export function aiToolRowStatus(
 }
 
 /**
- * The step a `viewed` event reports for the current screen, or null for the AI tool view, which records its own.
+ * The step a `viewed` event reports for the current screen. The AI tool view reports `ai_tool` only when the page
+ * opened on it; otherwise `mcp_screen_viewed` alone covers it.
  *
- * @param step       - The current step index.
- * @param choosing   - Whether the setup choice is shown.
- * @param showAiTool - Whether the AI tool view is shown.
+ * @param step          - The current step index.
+ * @param choosing      - Whether the setup choice is shown.
+ * @param showAiTool    - Whether the AI tool view is shown.
+ * @param startOnAiTool - Whether the wizard opened on the AI tool view.
  * @return The viewed step.
  */
 export function viewedStep(
 	step: WizardStep,
 	choosing: boolean,
-	showAiTool: boolean
+	showAiTool: boolean,
+	startOnAiTool = false
 ): ViewedStep | null {
 	if ( choosing ) {
 		return 'setup_choice';
 	}
 	if ( showAiTool ) {
-		return null;
+		return startOnAiTool ? 'ai_tool' : null;
 	}
 	return 0 === step ? 'goal' : 'site_details';
 }
@@ -155,7 +350,41 @@ export const AI_TOOL_CHAT_URLS: Record< AiTool, string > = {
 	claude: 'https://claude.ai/new',
 };
 
+/**
+ * The tool the AI tool view's footer opens once something connects, or the dashboard when there's no single tool to
+ * open; read-only access overrides it.
+ *
+ * @param connected      - The AI tools shown as connected.
+ * @param otherConnected - Whether another AI tool shows as connected.
+ * @return The tool to open, `dashboard`, or null while nothing is connected.
+ */
+export function connectedFooterLead(
+	connected: AiTool[],
+	otherConnected: boolean
+): AiTool | 'dashboard' | null {
+	if ( connected.length === 1 ) {
+		return connected[ 0 ];
+	}
+	return connected.length || otherConnected ? 'dashboard' : null;
+}
+
 export const TOTAL_STEPS = 2;
+
+/**
+ * How full the progress bar is. The AI tool view fills it only once a tool connects.
+ *
+ * @param step         - The current step index.
+ * @param showAiTool   - Whether the AI tool view is shown.
+ * @param anyConnected - Whether any AI tool shows as connected.
+ * @return A fraction from 0 to 1.
+ */
+export function progressFraction(
+	step: WizardStep,
+	showAiTool: boolean,
+	anyConnected: boolean
+): number {
+	return showAiTool && anyConnected ? 1 : ( step + 1 ) / TOTAL_STEPS;
+}
 
 export type WizardStep = 0 | 1;
 
@@ -199,6 +428,57 @@ export function canContinue( step: WizardStep, state: WizardState ): boolean {
 	return step === 0 ? state.goal !== null : true;
 }
 
+/** The screen the wizard opens on. */
+export type FirstScreen = 'setup_choice' | 'ai_tool' | 'goal';
+
+/**
+ * The screen the wizard opens on: the AI tool view when the URL asks for it, else the setup choice in the treatment.
+ *
+ * @param variation     - The goals step's variation.
+ * @param startOnAiTool - Whether the URL asks to open on the AI tool view.
+ * @return The first screen.
+ */
+export function firstScreen( variation: GoalsVariation, startOnAiTool: boolean ): FirstScreen {
+	if ( startOnAiTool ) {
+		return 'ai_tool';
+	}
+	return showsSetupChoice( variation ) ? 'setup_choice' : 'goal';
+}
+
+/** The footer's way out, or null for none. */
+export type FooterExit = 'back' | 'skip' | null;
+
+/**
+ * The footer's way out: Back towards the setup choice once the treatment has left it, else Skip. An AI tool view the
+ * URL opened offers Back only with a URL out of Site Setup, since Skip would dismiss Site Setup.
+ *
+ * @param state               - The wizard's state.
+ * @param state.variation     - The goals step's variation.
+ * @param state.choosing      - Whether the setup choice is shown.
+ * @param state.showAiTool    - Whether the AI tool view is shown.
+ * @param state.startOnAiTool - Whether the wizard opened on the AI tool view.
+ * @param state.hasBackUrl    - Whether Back has a URL to leave for.
+ * @return The footer's exit.
+ */
+export function footerExit( {
+	variation,
+	choosing,
+	showAiTool,
+	startOnAiTool,
+	hasBackUrl,
+}: {
+	variation: GoalsVariation;
+	choosing: boolean;
+	showAiTool: boolean;
+	startOnAiTool: boolean;
+	hasBackUrl: boolean;
+} ): FooterExit {
+	if ( startOnAiTool && showAiTool ) {
+		return hasBackUrl ? 'back' : null;
+	}
+	return showAiTool || ( showsSetupChoice( variation ) && ! choosing ) ? 'back' : 'skip';
+}
+
 /**
  * Whether the given step is the final one.
  *
@@ -239,4 +519,45 @@ export function buildWizardPayload( goal: GoalSlug, state: WizardState ): Wizard
  */
 export function pickPlaceholder( variants: string[], pick: () => number = Math.random ): string {
 	return variants[ Math.floor( pick() * variants.length ) ];
+}
+
+/**
+ * The `integration` "Go to my dashboard" reports.
+ *
+ * @param connected    - The AI tools shown as connected, in the order they connected.
+ * @param promptCopied - Whether the prompt for another AI tool was copied.
+ * @return The integration.
+ */
+export function dashboardIntegration(
+	connected: AiTool[],
+	promptCopied: boolean
+): AiTool | 'other' | 'none' {
+	return connected[ connected.length - 1 ] ?? ( promptCopied ? 'other' : 'none' );
+}
+
+/**
+ * Whether the AI tool view's footer offers "Go to my dashboard" before any tool connects. Without another exit it is
+ * the only way out, since the wizard cannot be dismissed.
+ *
+ * @param promptCopied - Whether the prompt for another AI tool was copied.
+ * @param exit         - The footer's other way out.
+ * @return True when the footer shows the button.
+ */
+export function footerShowsDashboard( promptCopied: boolean, exit: FooterExit ): boolean {
+	return promptCopied || exit === null;
+}
+
+/**
+ * The `goals_variation` the AI tool view's events report: none when the URL opened it, since that read assigns no
+ * variation and reporting `control` would count these visits in the experiment's control group.
+ *
+ * @param variation     - The goals step's variation.
+ * @param startOnAiTool - Whether the wizard opened on the AI tool view.
+ * @return The variation to report, or null to leave it out.
+ */
+export function trackedVariation(
+	variation: GoalsVariation,
+	startOnAiTool: boolean
+): GoalsVariation | null {
+	return startOnAiTool ? null : variation;
 }

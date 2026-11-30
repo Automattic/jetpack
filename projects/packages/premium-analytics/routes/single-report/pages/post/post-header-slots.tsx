@@ -10,7 +10,9 @@ import { envelope as envelopeIcon } from '@wordpress/icons';
  */
 import {
 	DETAIL_HEADER_GLYPH_SIZE,
+	chartWindowSentence,
 	formatPublishedDate,
+	performanceSentence,
 	publishedSentence,
 } from '../../detail-header';
 import { detailHeaderSlots } from '../../detail-header-slots';
@@ -58,6 +60,11 @@ export function postHeaderSlots(
 			: undefined;
 	}
 
+	const windowSentence =
+		variant === 'email'
+			? chartWindowSentence( performanceRange )
+			: performanceSentence( performanceRange );
+
 	// Email variant always shows the envelope tile, even with a featured
 	// image, so email tabs read as the newsletter send, not the post.
 	let visual;
@@ -79,7 +86,7 @@ export function postHeaderSlots(
 			visual,
 			title,
 			sentence,
-			performanceRange,
+			windowSentence,
 			failedTitle: summary.isNotFound
 				? __( 'Post not found', 'jetpack-premium-analytics-pkg' )
 				: copy.unavailable,
