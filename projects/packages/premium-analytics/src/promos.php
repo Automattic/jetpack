@@ -136,7 +136,8 @@ function inject_promos_script_data( array $data ): array {
 			$section = get_registered_dashboard_section( DASHBOARD_NAME, $promo->target );
 
 			if ( null === $section ) {
-				_doing_it_wrong( __FUNCTION__, esc_html( sprintf( 'Promo "%1$s" targets the unregistered dashboard section "%2$s".', $promo->slug, $promo->target ) ), 'jetpack-premium-analytics-$$next-version$$' );
+				/* translators: 1: Promo slug. 2: Namespaced dashboard section ID. */
+				_doing_it_wrong( __FUNCTION__, esc_html( sprintf( __( 'Promo "%1$s" targets the unregistered dashboard section "%2$s".', 'jetpack-premium-analytics-pkg' ), $promo->slug, $promo->target ) ), 'jetpack-premium-analytics-$$next-version$$' );
 				continue;
 			}
 

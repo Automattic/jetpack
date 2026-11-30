@@ -201,7 +201,7 @@ final class Promo {
 		}
 
 		if ( isset( $args['target'] ) ) {
-			$this->target = (string) $args['target'];
+			$this->target = trim( (string) $args['target'] );
 		}
 
 		if ( isset( $args['render_module'] ) ) {
