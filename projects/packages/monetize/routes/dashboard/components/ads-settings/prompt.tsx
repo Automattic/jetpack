@@ -13,6 +13,25 @@ const trackConnectClick = () => trackBannerClick( 'connect' );
 const trackUpgradeClick = () => trackBannerClick( 'upgrade' );
 
 /**
+ * Says the host forces ads on or off, so the Ads switch can't change.
+ *
+ * @param props          - Component props.
+ * @param props.override - Which way the host forces them.
+ * @return The notice.
+ */
+export function HostOverrideNotice( { override }: { override: 'active' | 'inactive' } ) {
+	return (
+		<Notice.Root intent="info">
+			<Notice.Description>
+				{ override === 'active'
+					? __( 'Enabled by your host or site administrator.', 'jetpack-monetize' )
+					: __( 'Disabled by your host or site administrator.', 'jetpack-monetize' ) }
+			</Notice.Description>
+		</Notice.Root>
+	);
+}
+
+/**
  * What Settings shows instead of the Ads options without a WordAds plan, matching the Ads tab.
  *
  * @param props      - Component props.
@@ -22,13 +41,7 @@ const trackUpgradeClick = () => trackBannerClick( 'upgrade' );
 export function AdsPrompt( { data }: { data: AdsSettingsData } ) {
 	// An upgrade can't turn on ads the host keeps off.
 	if ( data.moduleOverride === 'inactive' ) {
-		return (
-			<Notice.Root intent="info">
-				<Notice.Description>
-					{ __( 'Disabled by your host or site administrator.', 'jetpack-monetize' ) }
-				</Notice.Description>
-			</Notice.Root>
-		);
+		return <HostOverrideNotice override="inactive" />;
 	}
 
 	if ( data.hasConnectedOwner ) {

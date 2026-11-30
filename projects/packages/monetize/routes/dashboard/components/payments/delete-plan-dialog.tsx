@@ -68,23 +68,20 @@ export default function DeletePlanDialog( {
 			<AlertDialog.Popup
 				intent="irreversible"
 				title={ __( 'Delete plan?', 'jetpack-monetize' ) }
-				description={ [
-					sprintf(
-						/* translators: %s: the plan's name. */
-						__(
-							'Deleting “%s” won’t affect existing subscribers, who will continue to be charged unless you cancel their subscriptions too.',
-							'jetpack-monetize'
-						),
-						plan.product.title
-					),
-					hidesFreeTier &&
-						__(
-							'It’s your last paid newsletter tier, so the Free tier will be removed too. Add a tier again to bring it back.',
-							'jetpack-monetize'
-						),
-				]
-					.filter( Boolean )
-					.join( ' ' ) }
+				description={ sprintf(
+					hidesFreeTier
+						? /* translators: %s: the plan's name. */
+							__(
+								'Deleting “%s” won’t affect existing subscribers, who will continue to be charged unless you cancel their subscriptions too. It’s your last paid newsletter tier, so the Free tier will be removed too. Add a tier again to bring it back.',
+								'jetpack-monetize'
+							)
+						: /* translators: %s: the plan's name. */
+							__(
+								'Deleting “%s” won’t affect existing subscribers, who will continue to be charged unless you cancel their subscriptions too.',
+								'jetpack-monetize'
+							),
+					plan.product.title
+				) }
 				confirmButtonText={ __( 'Delete', 'jetpack-monetize' ) }
 			>
 				<div className="jp-monetize-payments__delete-options jp-monetize-payments__checkbox-row">

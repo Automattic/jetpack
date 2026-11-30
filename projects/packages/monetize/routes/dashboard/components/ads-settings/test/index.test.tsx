@@ -129,7 +129,11 @@ describe( 'AdsSettings', () => {
 		setOption.mockReset();
 		( showSuccessSnackbar as jest.Mock ).mockReset();
 		( useAdsEarnings as jest.Mock ).mockReturnValue( { data: undefined } );
-		( usePayout as jest.Mock ).mockReturnValue( { data: { paypal: '', tosSigned: false } } );
+		( usePayout as jest.Mock ).mockReturnValue( {
+			data: { paypal: '', tosSigned: false },
+			isFetched: true,
+			isError: false,
+		} );
 		( useSavePayout as jest.Mock ).mockReturnValue( {
 			mutateAsync: acceptTerms,
 			isPending: false,
@@ -141,7 +145,7 @@ describe( 'AdsSettings', () => {
 		[ 'accepts the terms before turning ads on', { tosSigned: false }, true, false, 1 ],
 		[ 'turns ads on when the terms cannot be accepted', { tosSigned: false }, false, false, 1 ],
 		[ 'turns ads on straight away once the terms are signed', { tosSigned: true }, true, false, 0 ],
-		[ 'turns ads on before the payout details load', undefined, true, false, 0 ],
+		[ 'signs the terms when the payout details fail to load', undefined, true, false, 1 ],
 		[
 			'turns ads on and signs the terms in one save on Simple',
 			{ tosSigned: false },
@@ -151,7 +155,11 @@ describe( 'AdsSettings', () => {
 		],
 	] )( '%s', async ( _name, payout, accepted, simple, signs ) => {
 		mockSimple = simple;
-		( usePayout as jest.Mock ).mockReturnValue( { data: payout && { paypal: '', ...payout } } );
+		( usePayout as jest.Mock ).mockReturnValue( {
+			data: payout && { paypal: '', ...payout },
+			isFetched: true,
+			isError: ! payout,
+		} );
 		if ( ! accepted ) {
 			acceptTerms.mockRejectedValue( new Error() );
 		}
@@ -163,6 +171,20 @@ describe( 'AdsSettings', () => {
 
 		expect( acceptTerms ).toHaveBeenCalledTimes( signs );
 		expect( setModuleActive ).toHaveBeenCalledWith( true );
+	} );
+
+	it( 'waits for the payout details before the Ads switch can turn on', () => {
+		( usePayout as jest.Mock ).mockReturnValue( {
+			data: undefined,
+			isFetched: false,
+			isError: false,
+		} );
+		renderTab( {}, { wordads: false } );
+
+		expect( screen.getByRole( 'switch', { name: SWITCH } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
 	} );
 
 	it.each( [

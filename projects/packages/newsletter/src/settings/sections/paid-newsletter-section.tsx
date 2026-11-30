@@ -49,7 +49,12 @@ export function PaidNewsletterSection( {
 	// Both Calypso and the Monetize dashboard open their add-tier dialog on this hash.
 	const href =
 		newsletterScriptData.setupPaymentPlansUrl + ( hasActivePlan ? '' : '#add-tier-plan' );
-	const isExternal = new URL( href, window.location.href ).origin !== window.location.origin;
+	let isExternal = true;
+	try {
+		isExternal = new URL( href, window.location.href ).origin !== window.location.origin;
+	} catch {
+		// A filtered URL the browser can't parse still renders, in a new tab.
+	}
 
 	return (
 		<Card.Root>

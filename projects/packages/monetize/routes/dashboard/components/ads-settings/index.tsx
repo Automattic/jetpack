@@ -16,7 +16,7 @@ import ConnectionGate from '../connection-gate';
 import { getDocUrl } from '../overview/docs';
 import { LearnMore, OptionSwitch } from './option-switch';
 import { PayoutCard } from './payout-card';
-import { AdsPrompt, JoinPrompt } from './prompt';
+import { AdsPrompt, HostOverrideNotice, JoinPrompt } from './prompt';
 import { AdsTerms, useAdsSwitch } from './terms';
 import { TextOption } from './text-option';
 import type { Help } from './option-switch';
@@ -43,7 +43,7 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 	const requestSync = useWpcomAdsSync( canUseWpcom );
 	const { values, loadError, saveError, saving, setOption, setModuleActive } =
 		useAdsSettings( requestSync );
-	const { setActive: onAdsToggle, isSigningTerms } = useAdsSwitch( setModuleActive );
+	const { setActive: onAdsToggle, isReady, isSigningTerms } = useAdsSwitch( setModuleActive );
 
 	const openEarnings = useCallback(
 		( event: MouseEvent ) => {
@@ -127,7 +127,10 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 							details={ <LearnMore href={ getDocUrl( 'ads' ) } /> }
 							checked={ isActive }
 							disabled={
-								saving.has( 'wordads' ) || isSigningTerms || Boolean( data.moduleOverride )
+								saving.has( 'wordads' ) ||
+								! isReady ||
+								isSigningTerms ||
+								Boolean( data.moduleOverride )
 							}
 							onCheckedChange={ onAdsToggle }
 						/>
@@ -136,15 +139,7 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 								'logged_out_only',
 								__( 'Only show ads to logged-out visitors', 'jetpack-monetize' )
 							) }
-						{ data.moduleOverride && (
-							<Notice.Root intent="info">
-								<Notice.Description>
-									{ data.moduleOverride === 'active'
-										? __( 'Enabled by your host or site administrator.', 'jetpack-monetize' )
-										: __( 'Disabled by your host or site administrator.', 'jetpack-monetize' ) }
-								</Notice.Description>
-							</Notice.Root>
-						) }
+						{ data.moduleOverride && <HostOverrideNotice override={ data.moduleOverride } /> }
 						<Fieldset.Root>
 							<Fieldset.Legend>
 								{ __( 'Display ads below posts on', 'jetpack-monetize' ) }

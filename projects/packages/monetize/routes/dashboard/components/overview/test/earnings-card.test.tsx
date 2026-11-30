@@ -61,6 +61,24 @@ describe( 'CommissionFees', () => {
 		).toBe( href );
 	} );
 
+	it.each( [
+		[ 'overview', 'https://example.com/wp-admin/admin.php?page=jetpack-monetize' ],
+		[
+			'payments',
+			'https://example.com/wp-admin/admin.php?page=jetpack-monetize&p=%2F%3Ftab%3Dpayments',
+		],
+	] as const )( 'returns a WordPress.com upgrade from %s to that tab', ( tab, back ) => {
+		mockFeeUpgradeUrl =
+			'https://wordpress.com/plans/example.com?redirect_to=' +
+			encodeURIComponent( 'https://example.com/wp-admin/admin.php?page=jetpack-monetize' );
+		render( <CommissionFees commission={ 0.08 } tab={ tab } /> );
+
+		const href = screen
+			.getByRole( 'link', { name: 'Upgrade to lower it.' } )
+			.getAttribute( 'href' );
+		expect( new URL( href ?? '' ).searchParams.get( 'redirect_to' ) ).toBe( back );
+	} );
+
 	it( 'records the upgrade click with the tab and the fee', async () => {
 		// A same-page link, which jsdom can follow.
 		mockFeeUpgradeUrl = '#plans';

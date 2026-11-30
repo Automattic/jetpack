@@ -138,7 +138,7 @@ export default function StripeCard() {
 							<Badge intent="medium">{ __( 'Sandbox', 'jetpack-monetize' ) }</Badge>
 						) }
 					</Stack>
-					{ status && ! status.isConnected && status.connectUrl && (
+					{ ! isError && status && ! status.isConnected && status.connectUrl && (
 						<ButtonLink size="compact" href={ status.connectUrl } onClick={ onConnectClick }>
 							{ __( 'Connect Stripe', 'jetpack-monetize' ) }
 						</ButtonLink>

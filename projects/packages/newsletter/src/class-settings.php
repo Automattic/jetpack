@@ -412,6 +412,7 @@ class Settings {
 		$is_wpcom       = $host->is_wpcom_platform();
 		$is_block_theme = wp_is_block_theme();
 
+		$default_payment_plan_url = ( $is_wpcom ? 'https://wordpress.com/earn/payments/' : 'https://cloud.jetpack.com/monetize/payments/' ) . $site_suffix;
 		/**
 		 * Filters where the Paid newsletter card's "Add plans" and "Manage plans" buttons go.
 		 *
@@ -419,10 +420,11 @@ class Settings {
 		 *
 		 * @param string $url The site's Payments page on WordPress.com or Jetpack Cloud.
 		 */
-		$setup_payment_plan_url = apply_filters(
-			'jetpack_newsletter_payment_plans_url',
-			( $is_wpcom ? 'https://wordpress.com/earn/payments/' : 'https://cloud.jetpack.com/monetize/payments/' ) . $site_suffix
-		);
+		$filtered_payment_plan_url = apply_filters( 'jetpack_newsletter_payment_plans_url', $default_payment_plan_url );
+		$setup_payment_plan_url    = is_string( $filtered_payment_plan_url ) ? esc_url_raw( $filtered_payment_plan_url ) : '';
+		if ( '' === $setup_payment_plan_url ) {
+			$setup_payment_plan_url = $default_payment_plan_url;
+		}
 
 		$wp_admin_subscriber_management_enabled = self::is_wp_admin_subscriber_management_enabled();
 

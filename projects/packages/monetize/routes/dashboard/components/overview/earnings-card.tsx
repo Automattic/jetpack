@@ -5,8 +5,30 @@ import { Card, Link, Notice, Skeleton, Stack, Text } from '@wordpress/ui';
 import { useCallback } from 'react';
 import { useMembershipsEarnings } from '../../data/memberships';
 import { getPageData } from '../../data/state';
+import { getTabHref } from '../../data/tabs';
 import { trackFeeUpgradeClick } from '../../data/tracking';
 import { getOverviewState } from './state';
+import type { TabValue } from '../../data/tabs';
+
+/**
+ * The fee upgrade URL, returning to the tab it was opened from rather than Overview.
+ *
+ * @param url - The URL, whose `redirect_to` opens Overview.
+ * @param tab - The tab the link shows on.
+ * @return The URL.
+ */
+function returnToTab( url: string, tab: TabValue ): string {
+	try {
+		const parsed = new URL( url );
+		const back = parsed.searchParams.get( 'redirect_to' );
+		if ( back && tab !== 'overview' ) {
+			parsed.searchParams.set( 'redirect_to', new URL( getTabHref( tab ), back ).href );
+		}
+		return parsed.href;
+	} catch {
+		return url;
+	}
+}
 
 /**
  * The fee the plan takes from each payment, and where to lower it.
@@ -46,7 +68,10 @@ export function CommissionFees( {
 			{ commission > upgradeCommission && upgradeUrl && (
 				<>
 					{ ' ' }
-					<Link href={ feeUpgradeUrl || upgradeUrl } onClick={ onUpgradeClick }>
+					<Link
+						href={ feeUpgradeUrl ? returnToTab( feeUpgradeUrl, tab ) : upgradeUrl }
+						onClick={ onUpgradeClick }
+					>
 						{ __( 'Upgrade to lower it.', 'jetpack-monetize' ) }
 					</Link>
 				</>

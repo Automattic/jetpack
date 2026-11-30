@@ -451,19 +451,40 @@ class Settings_Test extends BaseTestCase {
 		);
 	}
 
-	public function test_add_script_data_payment_url_is_filterable() {
-		$url = admin_url( 'admin.php?page=jetpack-monetize' );
+	/**
+	 * What the payment plans filter returns, and the URL the page should get.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_filtered_payment_urls() {
+		$monetize = 'http://example.org/wp-admin/admin.php?page=jetpack-monetize';
+		$default  = 'https://cloud.jetpack.com/monetize/payments/example.org';
+		return array(
+			'a URL'     => array( $monetize, $monetize ),
+			'no string' => array( array( 'nope' ), $default ),
+			'a script'  => array( 'javascript:alert(1)', $default ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_filtered_payment_urls
+	 *
+	 * @param mixed  $filtered What the filter returns.
+	 * @param string $expected The URL the page gets.
+	 */
+	#[DataProvider( 'provide_filtered_payment_urls' )]
+	public function test_add_script_data_payment_url_is_filterable( $filtered, $expected ) {
 		add_filter(
 			'jetpack_newsletter_payment_plans_url',
-			static function () use ( $url ) {
-				return $url;
+			static function () use ( $filtered ) {
+				return $filtered;
 			}
 		);
 
 		$data = ( new Settings() )->add_script_data( array() );
 		remove_all_filters( 'jetpack_newsletter_payment_plans_url' );
 
-		$this->assertSame( $url, $data['newsletter']['setupPaymentPlansUrl'] );
+		$this->assertSame( $expected, $data['newsletter']['setupPaymentPlansUrl'] );
 	}
 
 	/**

@@ -9,7 +9,7 @@ import { useAdsSettings } from '../../data/use-ads-settings';
 import { useWpcomAdsSync } from '../../data/use-wpcom-ads-settings';
 import useWpcomConnection from '../../data/use-wpcom-connection';
 import { useAdsAccount } from '../../data/wordads';
-import { JoinPrompt } from '../ads-settings/prompt';
+import { HostOverrideNotice, JoinPrompt } from '../ads-settings/prompt';
 import { AdsTerms, useAdsSwitch } from '../ads-settings/terms';
 import { PromptCard, START_TEXT } from './status';
 
@@ -21,8 +21,8 @@ import { PromptCard, START_TEXT } from './status';
 function EnableCard() {
 	const { canUseWpcom } = useWpcomConnection();
 	const requestSync = useWpcomAdsSync( canUseWpcom );
-	const { values, saveError, saving, setModuleActive } = useAdsSettings( requestSync );
-	const { setActive, isSigningTerms } = useAdsSwitch( setModuleActive );
+	const { values, loadError, saveError, saving, setModuleActive } = useAdsSettings( requestSync );
+	const { setActive, isReady, isSigningTerms } = useAdsSwitch( setModuleActive );
 	const isPending = saving.has( 'wordads' ) || isSigningTerms;
 
 	const onEnable = useCallback( async () => {
@@ -36,10 +36,17 @@ function EnableCard() {
 		<PromptCard title={ __( 'Start earning from ads', 'jetpack-monetize' ) }>
 			<Text>{ START_TEXT() }</Text>
 			{ getAdsSettingsData()?.moduleOverride === 'inactive' ? (
-				<Text>{ __( 'Disabled by your host or site administrator.', 'jetpack-monetize' ) }</Text>
+				<HostOverrideNotice override="inactive" />
 			) : (
 				<>
 					<AdsTerms />
+					{ loadError && (
+						<Notice.Root intent="error">
+							<Notice.Description>
+								{ __( 'The Ads settings could not be loaded.', 'jetpack-monetize' ) }
+							</Notice.Description>
+						</Notice.Root>
+					) }
 					{ saveError && (
 						<Notice.Root intent="error">
 							<Notice.Description>
@@ -51,7 +58,7 @@ function EnableCard() {
 						variant="solid"
 						onClick={ onEnable }
 						loading={ isPending }
-						disabled={ ! values || isPending }
+						disabled={ ! values || ! isReady || isPending }
 					>
 						{ __( 'Enable ads', 'jetpack-monetize' ) }
 					</Button>

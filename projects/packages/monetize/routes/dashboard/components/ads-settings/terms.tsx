@@ -42,27 +42,32 @@ export function AdsTerms() {
  * Switches ads on or off, first agreeing to the terms, which only WordPress.com records.
  *
  * @param setModuleActive - Saves the Ads switch, resolving to whether it saved.
- * @return The switch, and whether the terms are being signed.
+ * @return The switch, whether it can run yet, and whether the terms are being signed.
  */
 export function useAdsSwitch( setModuleActive: ( active: boolean ) => Promise< boolean > ) {
-	const simple = isSimpleSite();
 	const { canUseWpcom } = useWpcomConnection();
-	const payout = usePayout( canUseWpcom );
+	// Simple's switch saves the terms with it.
+	const signsTerms = canUseWpcom && ! isSimpleSite();
+	const payout = usePayout( signsTerms );
 	const { mutateAsync: signTerms, isPending } = useSavePayout();
-	// False until the payout details load, so terms already on file aren't signed again.
-	const tosUnsigned = payout.data ? ! payout.data.tosSigned : false;
+	// Signed terms aren't signed again; when the details can't load, sign to be sure.
+	const tosUnsigned = payout.data ? ! payout.data.tosSigned : payout.isError;
 
 	const setActive = useCallback(
 		async ( active: boolean ) => {
-			// Simple's switch saves both at once.
-			if ( active && canUseWpcom && tosUnsigned && ! simple ) {
+			if ( active && signsTerms && tosUnsigned ) {
 				// On failure, ads still turn on and the payout card records the terms on its next save.
 				await signTerms( { tos: true } ).catch( () => undefined );
 			}
 			return setModuleActive( active );
 		},
-		[ simple, canUseWpcom, tosUnsigned, signTerms, setModuleActive ]
+		[ signsTerms, tosUnsigned, signTerms, setModuleActive ]
 	);
 
-	return { setActive, isSigningTerms: isPending };
+	return {
+		setActive,
+		// Until the payout details settle, turning ads on can't tell whether to sign.
+		isReady: ! signsTerms || payout.isFetched,
+		isSigningTerms: isPending,
+	};
 }
