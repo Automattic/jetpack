@@ -18,6 +18,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Jetpack_Protect_Dashboard_Feature_Flags {
 
+	/**
+	 * The removed feature flag's name, kept so code that still names it does not fatal.
+	 *
+	 * @deprecated $$next-version$$ The flag is gone, so filtering it has no effect.
+	 */
+	const DASHBOARD = 'jetpack-protect-dashboard';
+
 	const MODULE = 'protect-dashboard';
 
 	/**
