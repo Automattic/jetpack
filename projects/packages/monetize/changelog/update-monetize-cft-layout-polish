@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Use the 660px settings column on the Settings tab, show Learn more as links on Overview, put Connect Stripe in the Stripe card header, and note that ad earnings are paid in US dollars.

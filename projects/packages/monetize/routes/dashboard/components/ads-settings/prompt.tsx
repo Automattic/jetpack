@@ -64,9 +64,11 @@ export function AdsPrompt( { data }: { data: AdsSettingsData } ) {
 /**
  * Simple's way to join WordAds, which the site must do before it can switch ads on.
  *
+ * @param props                  - Component props.
+ * @param props.withUnsafeNotice - Show why WordPress.com won't serve ads, unless the page already does.
  * @return The prompt.
  */
-export function JoinPrompt() {
+export function JoinPrompt( { withUnsafeNotice = true }: { withUnsafeNotice?: boolean } ) {
 	const { data: account } = useAdsAccount();
 	const join = useJoinWordAds();
 	const { mutate } = join;
@@ -77,7 +79,7 @@ export function JoinPrompt() {
 
 	return (
 		<PromptCard title={ __( 'Join WordAds', 'jetpack-monetize' ) }>
-			<UnsafeNotice />
+			{ withUnsafeNotice && <UnsafeNotice /> }
 			<Text>{ START_TEXT() }</Text>
 			{ join.isError && (
 				<Notice.Root intent="error">

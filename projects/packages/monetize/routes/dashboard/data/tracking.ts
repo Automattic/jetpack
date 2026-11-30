@@ -152,6 +152,8 @@ export function trackSubscribersEvent(
  *
  * @param action - What was done, e.g. `upgrade_click`.
  */
-export function trackAdsEvent( action: 'upgrade_click' | 'setup_click' | 'join' | 'payout_click' ) {
+export function trackAdsEvent(
+	action: 'upgrade_click' | 'enable_click' | 'join' | 'payout_click'
+) {
 	record( `jetpack_monetize_ads_${ action }`, {} );
 }

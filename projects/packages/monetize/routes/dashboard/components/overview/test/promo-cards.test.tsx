@@ -30,6 +30,7 @@ const base: OverviewState = {
 	isWordAdsActive: false,
 	hasSimplePayments: true,
 	upgradeCommission: 0.02,
+	feeUpgradeUrl: '',
 };
 
 /**

@@ -9,7 +9,7 @@ import { getTabHref, isPlainClick } from '../../data/tabs';
 import { trackClick } from '../../data/tracking';
 import { useAdsSettings } from '../../data/use-ads-settings';
 import { useSiteHasFeature } from '../../data/use-site-feature';
-import { usePayout, useSavePayout, useWpcomAdsSync } from '../../data/use-wpcom-ads-settings';
+import { useWpcomAdsSync } from '../../data/use-wpcom-ads-settings';
 import useWpcomConnection from '../../data/use-wpcom-connection';
 import { useAdsAccount, useAdsEarnings } from '../../data/wordads';
 import ConnectionGate from '../connection-gate';
@@ -17,6 +17,7 @@ import { getDocUrl } from '../overview/docs';
 import { LearnMore, OptionSwitch } from './option-switch';
 import { PayoutCard } from './payout-card';
 import { AdsPrompt, JoinPrompt } from './prompt';
+import { AdsTerms, useAdsSwitch } from './terms';
 import { TextOption } from './text-option';
 import type { Help } from './option-switch';
 import type { AdsSettingsData } from '../../data/ads-settings-data';
@@ -26,7 +27,6 @@ import type { MouseEvent } from 'react';
 
 type OpenTab = ( tab: TabValue ) => void;
 
-const trackTermsClick = () => trackClick( 'place_ad_widget' );
 const trackEarningsClick = () => trackClick( 'view-earnings' );
 
 /**
@@ -43,23 +43,7 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 	const requestSync = useWpcomAdsSync( canUseWpcom );
 	const { values, loadError, saveError, saving, setOption, setModuleActive } =
 		useAdsSettings( requestSync );
-	const payout = usePayout( canUseWpcom );
-	const acceptTerms = useSavePayout();
-
-	// False until the payout details load, so terms already on file aren't signed again.
-	const tosUnsigned = payout.data ? ! payout.data.tosSigned : false;
-	const { mutateAsync: signTerms } = acceptTerms;
-	const onAdsToggle = useCallback(
-		async ( active: boolean ) => {
-			// Turning ads on agrees to the terms, which only WordPress.com records; Simple's switch saves both at once.
-			if ( active && canUseWpcom && tosUnsigned && ! simple ) {
-				// On failure, ads still turn on and the payout card records the terms on its next save.
-				await signTerms( { tos: true } ).catch( () => undefined );
-			}
-			await setModuleActive( active );
-		},
-		[ simple, canUseWpcom, tosUnsigned, signTerms, setModuleActive ]
-	);
+	const { setActive: onAdsToggle, isSigningTerms } = useAdsSwitch( setModuleActive );
 
 	const openEarnings = useCallback(
 		( event: MouseEvent ) => {
@@ -132,26 +116,7 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 									'jetpack-monetize'
 								) }
 							</Text>
-							<Text variant="body-sm" className="jp-monetize-ads__terms">
-								{ createInterpolateElement(
-									__(
-										'By activating ads, you agree to the Automattic Ads <link>Terms of Service</link>, to post only <family>family-friendly content</family>, and not to purchase non-human traffic.',
-										'jetpack-monetize'
-									),
-									{
-										link: (
-											<Link
-												href={ getRedirectUrl( 'wpcom-automattic-ads-tos' ) }
-												openInNewTab
-												onClick={ trackTermsClick }
-											/>
-										),
-										family: (
-											<Link href={ getRedirectUrl( 'wordads-family-safe-sites' ) } openInNewTab />
-										),
-									}
-								) }
-							</Text>
+							<AdsTerms />
 						</Stack>
 						<SwitchControl
 							label={ __( 'Enable ads and display an ad below each post', 'jetpack-monetize' ) }
@@ -162,7 +127,7 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 							details={ <LearnMore href={ getDocUrl( 'ads' ) } /> }
 							checked={ isActive }
 							disabled={
-								saving.has( 'wordads' ) || acceptTerms.isPending || Boolean( data.moduleOverride )
+								saving.has( 'wordads' ) || isSigningTerms || Boolean( data.moduleOverride )
 							}
 							onCheckedChange={ onAdsToggle }
 						/>
