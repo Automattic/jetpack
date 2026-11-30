@@ -102,6 +102,40 @@ class Parsely_Promo_Test extends BaseTestCase {
 		$this->assertFalse( $promo->dismissible );
 	}
 
+	public function test_traffic_promo_is_registered_for_the_traffic_section_footer() {
+		$promo = $this->register( 'parsely/traffic-upgrade' );
+
+		$this->assertInstanceOf( Promo::class, $promo );
+		$this->assertSame( 'section-footer', $promo->placement );
+		$this->assertSame( 'analytics/traffic', $promo->target );
+		$this->assertSame( PARSELY_PROMO_CARD_MODULE_ID, $promo->render_module );
+		$this->assertTrue( $promo->dismissible );
+		$this->assertSame( 'Upgrade to Parse.ly', $promo->cta_label );
+	}
+
+	public function test_traffic_promo_snoozes_for_ninety_days() {
+		$promo = $this->register( 'parsely/traffic-upgrade' );
+
+		$this->assertSame( 90, $promo->snooze_days );
+	}
+
+	public function test_traffic_promo_is_gated_on_offers_parsely_prompts() {
+		$promo = $this->register( 'parsely/traffic-upgrade' );
+
+		add_filter( OFFERS_PARSELY_PROMPTS_FILTER, '__return_false' );
+		$this->assertFalse( $promo->is_available() );
+
+		remove_filter( OFFERS_PARSELY_PROMPTS_FILTER, '__return_false' );
+		add_filter( OFFERS_PARSELY_PROMPTS_FILTER, '__return_true' );
+		$this->assertTrue( $promo->is_available() );
+	}
+
+	public function test_traffic_promo_links_to_the_signup_url() {
+		$promo = $this->register( 'parsely/traffic-upgrade' );
+
+		$this->assertStringStartsWith( PARSELY_SIGNUP_URL, $promo->cta_url );
+	}
+
 	/**
 	 * @param string $slug Promo identifier.
 	 * @dataProvider provide_prompt_slugs
