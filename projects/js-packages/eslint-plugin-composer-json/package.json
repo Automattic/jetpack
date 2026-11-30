@@ -1,6 +1,6 @@
 {
 	"name": "eslint-plugin-composer-json",
-	"version": "0.0.1",
+	"version": "0.1.0-alpha",
 	"description": "Rules for consistent composer.json formatting.",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/js-packages/eslint-plugin-composer-json/#readme",
 	"bugs": {
