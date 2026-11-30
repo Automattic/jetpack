@@ -25,8 +25,13 @@ export interface Member {
 	/** `search + hash` a fresh load lands on with the shell off. */
 	landing: RegExp;
 	/** Needs site setup; tests that use it skip on a site whose admin menu lacks it. */
-	optional?: true;
+	optional?: boolean;
+	/** Its menu item is top-level, not in the Jetpack submenu. */
+	topLevel?: true;
 }
+
+/* The CI site has these members, so a missing one must fail there. Other sites may not. */
+const OUTSIDE_CI = ! process.env.CI;
 
 /* Members registered on the test site. Titles and landings are from shell-off full loads. */
 export const MEMBERS: Member[] = [
@@ -84,7 +89,35 @@ export const MEMBERS: Member[] = [
 		// Needs the Boost plugin.
 		optional: true,
 	},
-	/* Activity Log, Newsletter, Protect and VideoPress are members too, but CI leaves their modules off,
+	{
+		slug: 'jetpack-newsletter',
+		mountId: 'jetpack-newsletter-dashboard-wp-admin-app',
+		title: 'Newsletter',
+		heading: 'Newsletter',
+		landing: /^\?page=jetpack-newsletter$/,
+		// Needs the subscriptions module.
+		optional: OUTSIDE_CI,
+	},
+	{
+		slug: 'jetpack-protect',
+		mountId: 'jetpack-protect-dashboard-wp-admin-app',
+		title: 'Protect',
+		heading: 'Protect',
+		landing: /^\?page=jetpack-protect$/,
+		// Needs the protect-dashboard module.
+		optional: OUTSIDE_CI,
+	},
+	{
+		slug: 'jetpack-premium-analytics-wp-admin',
+		mountId: 'jetpack-premium-analytics-wp-admin-app',
+		title: 'Stats',
+		heading: 'Stats',
+		landing: /^\?page=jetpack-premium-analytics-wp-admin&p=/,
+		topLevel: true,
+		// Needs the stats module, classic Stats retired (the default), and its welcome dialog dismissed.
+		optional: OUTSIDE_CI,
+	},
+	/* Activity Log and VideoPress are members too, but CI leaves their modules off,
 	 * and its stubbed WordPress.com connection can't fetch the data their pages show. */
 ];
 
@@ -99,17 +132,17 @@ export const member = ( slug: string ): Member => {
 const menuSlugs = new Map< string, Promise< Set< string > > >();
 
 /**
- * The page slugs the Jetpack submenu links to, read in a page of its own so the test's page stays put.
+ * The page slugs the admin menu links to, read in a page of its own so the test's page stays put.
  *
  * @param page - Page under test, for its session.
- * @return Submenu page slugs.
+ * @return Page slugs.
  */
 async function readMenuSlugs( page: Page ): Promise< Set< string > > {
 	const probe = await page.context().newPage();
 	try {
 		await probe.goto( '/wp-admin/admin.php?page=my-jetpack&jetpack_admin_shell=0' );
 		const hrefs = await probe
-			.locator( '#adminmenu .wp-submenu a' )
+			.locator( '#adminmenu a[href]' )
 			.evaluateAll( links => links.map( a => a.getAttribute( 'href' ) ?? '' ) );
 		return new Set( hrefs.map( href => /[?&]page=([^&]+)/.exec( href )?.[ 1 ] ?? '' ) );
 	} finally {
@@ -209,7 +242,9 @@ function shellProbe( mountIds: Record< string, string > ) {
 
 		/* No shell (shell off, or ?jetpack_admin_shell=0): the body class names the page and its
 		 * mount is the app. A poll can land before <body> exists. */
-		const slug = /(?:^|\s)jetpack_page_(\S+)/.exec( document.body?.className ?? '' )?.[ 1 ];
+		const slug = /(?:^|\s)(?:jetpack|toplevel)_page_(\S+)/.exec(
+			document.body?.className ?? ''
+		)?.[ 1 ];
 		const state = slug && slug in mountIds ? mountState( slug ) : null;
 		const apps: Record< string, string > = state ? { [ slug! ]: state } : {};
 		return { visible: state === 'visible' ? slug! : null, apps, source: 'page' };
@@ -461,7 +496,27 @@ export function sameDocument( page: Page ): Promise< boolean > {
  * @return Link locator.
  */
 export function menuLink( page: Page, slug: string ): Locator {
-	return page.locator( `#adminmenu .wp-submenu a[href$="page=${ slug }"]` ).first();
+	// Scoped, since the top-level Jetpack item can link to the same page as its first submenu item.
+	const scope = MEMBERS.find( m => m.slug === slug )?.topLevel ? 'li.menu-top >' : '.wp-submenu';
+	return page.locator( `#adminmenu ${ scope } a[href$="page=${ slug }"]` ).first();
+}
+
+/**
+ * Click the sidebar link for a page as a user would, first opening its submenu's flyout when it's closed.
+ *
+ * @param page - Page under test.
+ * @param slug - Admin page slug.
+ */
+export async function clickMenuLink( page: Page, slug: string ): Promise< void > {
+	const link = menuLink( page, slug );
+	const closed = link.locator(
+		'xpath=ancestor::li[contains(@class, "wp-has-submenu") and contains(@class, "wp-not-current-submenu")]'
+	);
+	// Only then: hovering an open menu's top-level item could prewarm another dashboard.
+	if ( await closed.count() ) {
+		await closed.locator( '> a' ).hover();
+	}
+	await link.click();
 }
 
 /**
@@ -504,9 +559,40 @@ export async function withinDocument(
  */
 export async function switchTo( page: Page, slug: string ): Promise< void > {
 	await withinDocument( page, `switching to ${ slug }`, async () => {
-		await menuLink( page, slug ).click();
+		await clickMenuLink( page, slug );
 		await waitForShown( page, slug );
 	} );
+}
+
+/**
+ * Call the site's REST API from the signed-in session, failing the test unless it answers with JSON.
+ *
+ * @param page  - Page under test, on a wp-admin screen.
+ * @param route - REST route, such as `/jetpack/v4/settings`.
+ * @param data  - JSON body to POST, or nothing to GET.
+ * @return The answer.
+ */
+export async function siteRest(
+	page: Page,
+	route: string,
+	data?: Record< string, unknown >
+): Promise< Record< string, unknown > > {
+	const answer = await page.evaluate(
+		async ( { path, body } ) => {
+			const nonce = await ( await fetch( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text();
+			// `rest_route`: the e2e site has no pretty permalinks, and there `/wp-json/` serves the home page with a 200.
+			const response = await fetch( `/?rest_route=${ path }`, {
+				method: body ? 'POST' : 'GET',
+				headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'application/json' },
+				body,
+			} );
+			const type = response.headers.get( 'content-type' ) ?? '';
+			return { ok: response.ok && type.includes( 'json' ), text: await response.text() };
+		},
+		{ path: route, body: data && JSON.stringify( data ) }
+	);
+	expect( answer.ok, `${ route } answered: ${ answer.text.slice( 0, 300 ) }` ).toBe( true );
+	return JSON.parse( answer.text );
 }
 
 /**
@@ -635,18 +721,20 @@ export async function expectShown(
 	).toBeVisible();
 	const facts = await page.evaluate( () => ( {
 		title: document.title.split( ' ‹' )[ 0 ].trim(),
-		current: [ ...document.querySelectorAll( '#adminmenu .wp-submenu li.current > a' ) ].map( a =>
+		current: [ ...document.querySelectorAll( '#adminmenu li.current > a' ) ].map( a =>
 			new URL( ( a as HTMLAnchorElement ).href ).searchParams.get( 'page' )
 		),
 		pageClasses: document.body.className
 			.split( /\s+/ )
-			.filter( c => c.startsWith( 'jetpack_page_' ) ),
+			.filter( c => /^(jetpack|toplevel)_page_/.test( c ) ),
 	} ) );
 	expect( facts.title, 'document.title' ).toBe( m.title );
 	if ( sidebar ) {
 		expect( facts.current, 'highlighted sidebar item' ).toEqual( [ slug ] );
 	}
-	expect( facts.pageClasses, 'body page class' ).toEqual( [ `jetpack_page_${ slug }` ] );
+	expect( facts.pageClasses, 'body page class' ).toEqual( [
+		`${ m.topLevel ? 'toplevel' : 'jetpack' }_page_${ slug }`,
+	] );
 }
 
 /**

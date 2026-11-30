@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
 import {
 	MEMBERS,
+	clickMenuLink,
 	expectShown,
 	installShellProbe,
 	isShellActive,
-	menuLink,
 	onSite,
 	waitForShown,
 	where,
@@ -28,7 +28,7 @@ test.describe( 'Admin shell off: smoke', () => {
 		await expectShown( page, first.slug );
 		const present = await Promise.all( rest.map( m => onSite( page, m.slug ) ) );
 		for ( const m of rest.filter( ( _, i ) => present[ i ] ) ) {
-			await menuLink( page, m.slug ).click();
+			await clickMenuLink( page, m.slug );
 			await waitForShown( page, m.slug );
 			expect( await isShellActive( page ), 'shell is off' ).toBe( false );
 			await expectShown( page, m.slug );

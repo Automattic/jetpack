@@ -16,6 +16,9 @@ if ( ! get_option( 'e2e_admin_shell_off' ) ) {
 	add_filter( 'jetpack_feature_flag_enabled_jetpack-admin-shell', '__return_true' );
 }
 
+// Stats joins as a default site has it: in place of the classic page. Do not move: it's read on plugins_loaded.
+add_filter( 'jetpack_feature_flag_enabled_jetpack-stats-classic-page-retired', '__return_true' );
+
 // Most members need a connection: keep Jetpack out of localhost's offline mode and stub one on activation.
 add_filter( 'jetpack_offline_mode', '__return_false', 99 );
 
@@ -50,17 +53,23 @@ register_deactivation_hook(
 	}
 );
 
-// The stubbed tokens can't sign requests, so fail WordPress.com calls at once instead of waiting on them.
+/*
+ * The stubbed tokens can't sign requests, so fail WordPress.com calls at once instead of waiting on them.
+ * Priority 20 runs after the other e2e helper plugins, and keeps the answers they have fixtures for.
+ */
 add_filter(
 	'pre_http_request',
 	function ( $response, $args, $url ) {
+		if ( false !== $response ) {
+			return $response;
+		}
 		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
 		if ( preg_match( '/(^|\.)(wordpress|wp)\.com$/', $host ) ) { // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- Hostname pattern.
 			return new WP_Error( 'e2e_admin_shell_offline', 'WordPress.com is unreachable from the admin shell e2e site.' );
 		}
 		return $response;
 	},
-	10,
+	20,
 	3
 );
 

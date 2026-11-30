@@ -37,6 +37,15 @@ echo "::group::Shell on"
 "${WP[@]}" plugin activate e2e-admin-shell || exit 1
 # Jetpack AI's sidebar item shows only with the ai module on, and it needs the stubbed connection to activate.
 "${WP[@]}" jetpack module activate ai || exit 1
+# Answers Stats requests with fixtures. Do not move above e2e-admin-shell: its fixtures need the site ID it sets.
+"${WP[@]}" plugin activate e2e-premium-analytics-helper || exit 1
+# Newsletter, Protect and Stats are members only with these modules on, which need the stubbed connection too.
+for module in subscriptions protect-dashboard stats; do
+	"${WP[@]}" jetpack module activate "$module" || exit 1
+done
+# Stats opens a welcome dialog on a user's first visit, so start past it.
+"${WP[@]}" user meta update "$ADMIN_SHELL_USER" wp_persisted_preferences --format=json \
+	'{"jetpack-premium-analytics/dashboard":{"onboardingCompletedAt":"2026-01-01T00:00:00.000Z"},"_modified":"2026-01-01T00:00:00.000Z"}' || exit 1
 "${WP[@]}" option delete e2e_admin_shell_off >/dev/null 2>&1
 # The specs that need the site to themselves (ALONE in the config), first and one at a time.
 if [[ "${ADMIN_SHELL_SMOKE:-}" != 1 ]]; then

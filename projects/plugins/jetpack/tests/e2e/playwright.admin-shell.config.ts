@@ -49,7 +49,8 @@ const smoke = process.env.ADMIN_SHELL_SMOKE === '1' ? { grep: /@smoke/ } : {};
 
 /* Specs that change or watch site-wide state, so they need the site to themselves. They run only with
  * ADMIN_SHELL_ALONE=1, which bin/admin-shell-ci.sh sets for a one-worker run of their own. */
-const ALONE = [ 'feature-off.test.ts', 'hover-side-effects.test.ts' ];
+const ALONE_IN_EACH_BROWSER = [ 'feature-off.test.ts', 'saved-settings.test.ts' ];
+const ALONE = [ ...ALONE_IN_EACH_BROWSER, 'hover-side-effects.test.ts' ];
 const alone = process.env.ADMIN_SHELL_ALONE === '1';
 
 export default defineConfig( {
@@ -89,7 +90,7 @@ export default defineConfig( {
 		...browsers.map( browser => ( {
 			name: `shell on: ${ browser.name }`,
 			...( alone
-				? { testMatch: 'feature-off.test.ts' }
+				? { testMatch: ALONE_IN_EACH_BROWSER }
 				: {
 						testIgnore: [ 'auth.setup.ts', 'shell-off.test.ts', 'standalone.test.ts', ...ALONE ],
 					} ),
