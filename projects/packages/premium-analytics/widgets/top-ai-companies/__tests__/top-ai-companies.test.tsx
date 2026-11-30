@@ -1,7 +1,11 @@
 /**
  * External dependencies
  */
-import { getDefaultQueryParams, queryClient } from '@jetpack-premium-analytics/data';
+import {
+	getDefaultQueryParams,
+	queryClient,
+	type ReportParams,
+} from '@jetpack-premium-analytics/data';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -24,12 +28,8 @@ const PROVIDERS_RESPONSE = [
 	{ bot_owner: '', bot_name: 'Unknown', bot_type: '', total: '50' },
 ];
 
-function renderWidget() {
-	return render(
-		<TopAiCompanies
-			attributes={ { reportParams: getDefaultQueryParams( false, 'last-7-days' ) } }
-		/>
-	);
+function renderWidget( reportParams = getDefaultQueryParams( false, 'last-7-days' ) ) {
+	return render( <TopAiCompanies attributes={ { reportParams } } /> );
 }
 
 describe( 'TopAiCompanies', () => {
@@ -90,6 +90,14 @@ describe( 'TopAiCompanies', () => {
 		await expect(
 			screen.findByText( 'We couldn’t find results for this time period.' )
 		).resolves.toBeInTheDocument();
+	} );
+
+	it( 'asks for a shorter period instead of a request the table refuses', () => {
+		// No preset: the widget root would read the range back from it.
+		renderWidget( { from: '2023-11-08', to: '2026-11-07', interval: 'month' } as ReportParams );
+
+		expect( screen.getByText( /Choose a shorter period\./ ) ).toBeVisible();
+		expect( mockApiFetch ).not.toHaveBeenCalled();
 	} );
 
 	it( 'offers a retry when the companies cannot be loaded', async () => {

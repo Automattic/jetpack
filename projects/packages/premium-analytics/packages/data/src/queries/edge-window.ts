@@ -25,3 +25,18 @@ export function edgeWindow( params: Pick< ReportParams, 'from' | 'to' > ) {
 
 	return { start, end };
 }
+
+/**
+ * Whether a window is longer than the pre-aggregated table serves, so no request is worth sending.
+ *
+ * @param params - The report window.
+ * @return True when the endpoint would refuse the range.
+ */
+export function isEdgeWindowTooLong( params: Pick< ReportParams, 'from' | 'to' > ): boolean {
+	const { start, end } = edgeWindow( params );
+	return (
+		!! start &&
+		!! end &&
+		( Date.parse( end ) - Date.parse( start ) ) / MS_PER_DAY > EDGE_ROLLUP_MAX_DAYS
+	);
+}
