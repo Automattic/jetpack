@@ -101,14 +101,31 @@ class LCP_Invalidator {
 			return;
 		}
 
-		// Core inserts an empty Global Styles post the first time an editor loads, which changes nothing.
-		// This also skips a rare insert with real styles, e.g. from WP-CLI or an importer.
-		if ( 'wp_global_styles' === $post->post_type && ! $update ) {
+		// Core inserts an empty Global Styles post the first time the editor loads for a theme.
+		if ( 'wp_global_styles' === $post->post_type && ! $update && self::is_empty_global_styles( $post ) ) {
 			return;
 		}
 
 		// One Site Editor save writes several of these, and the cloud caps LCP URLs per hour, so wait for the last.
 		self::schedule_style_reanalysis();
+	}
+
+	/**
+	 * Whether a Global Styles post holds only the keys core writes into an empty one.
+	 *
+	 * @param \WP_Post $post The Global Styles post.
+	 * @return bool
+	 */
+	private static function is_empty_global_styles( $post ) {
+		$styles = json_decode( $post->post_content, true );
+
+		return is_array( $styles ) && array() === array_diff_key(
+			$styles,
+			array(
+				'version'                     => true,
+				'isGlobalStylesUserThemeJSON' => true,
+			)
+		);
 	}
 
 	/**
