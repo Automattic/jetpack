@@ -211,7 +211,8 @@ export type LocationsProps = {
 };
 
 // Promos: a promo card whose content region a script module draws. The card keeps the frame, the
-// dismiss control, the snooze rule and the Tracks events, so a module draws content only.
+// dismiss control, the snooze rule and the Tracks events; the module draws the heading from `promo.title`
+// as well as the body, because the frame renders none then.
 export type PromoRecord = {
 	slug: string;
 	placement: 'section-footer' | 'options-menu' | 'settings';

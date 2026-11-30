@@ -7,8 +7,8 @@ import userEvent from '@testing-library/user-event';
 /**
  * Internal dependencies
  */
-import { parselyTrafficPromo } from '../../../../tests/js/promo-test-utils';
 import ParselyPromoCard from '../index';
+import { parselyTrafficPromo } from '../stories/parsely-traffic-promo';
 
 jest.mock(
 	'@automattic/jetpack-script-data',
@@ -117,6 +117,10 @@ describe( 'ParselyPromoCard in the promo card', () => {
 	beforeEach( () => {
 		window.IntersectionObserver =
 			NoopIntersectionObserver as unknown as typeof window.IntersectionObserver;
+	} );
+
+	afterEach( () => {
+		delete ( window as Partial< typeof window > ).IntersectionObserver;
 	} );
 
 	// The one place the module and the frame meet: the title is registered in PHP and drawn here,

@@ -5,8 +5,8 @@ import { PromoCard } from '@jetpack-premium-analytics/widgets-toolkit';
 /**
  * Internal dependencies
  */
-import { parselyTrafficPromo as promo } from '../../../../tests/js/promo-test-utils';
 import ParselyPromoCard from '../index';
+import { parselyTrafficPromo as promo } from './parsely-traffic-promo';
 import type { Meta, StoryObj } from '@storybook/react';
 
 const resolveThisModule = () => Promise.resolve( { default: ParselyPromoCard } );

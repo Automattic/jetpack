@@ -89,7 +89,7 @@ export function usePromoSlot( placement: PromoPlacement, target?: string ): Prom
  * One promo's dismissal state. A first close snoozes it, a second is final.
  *
  * @param promo - The promo the card shows.
- * @return `isDismissed` includes the per-load placement latch, not only a stored dismissal. `willBeFinal` is whether the next close is final. `dismiss` closes the promo.
+ * @return `isDismissed` includes the per-load latch on this promo's placement and target, not only a stored dismissal. `willBeFinal` is whether the next close is final. `dismiss` closes the promo.
  */
 export function usePromoDismissal( promo: Promo ): {
 	isDismissed: boolean;

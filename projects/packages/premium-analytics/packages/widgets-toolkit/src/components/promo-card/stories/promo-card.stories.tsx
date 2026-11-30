@@ -1,5 +1,5 @@
 import { Stack, Text } from '@jetpack-premium-analytics/externals';
-import { makePromo } from '../../../../../../tests/js/promo-test-utils';
+import { makePromo } from '../../../stories/promo-fixtures';
 import { PromoCard } from '../promo-card';
 import { PromoCta } from '../promo-cta';
 import type { PromoRenderProps } from '../types';
