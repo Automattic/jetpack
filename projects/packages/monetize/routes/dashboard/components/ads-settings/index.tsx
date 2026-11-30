@@ -276,6 +276,7 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 									<TextOption
 										{ ...text( 'wordads_ccpa_privacy_policy_url' ) }
 										label={ __( 'Privacy Policy URL', 'jetpack-monetize' ) }
+										savedMessage={ __( 'Privacy policy URL saved.', 'jetpack-monetize' ) }
 										placeholder="https://"
 										description={ __(
 											'Adds a link to your privacy policy to the notice popup triggered by the do not sell link (optional).',
@@ -345,6 +346,7 @@ function AdsOptions( { data, openTab }: { data: AdsSettingsData; openTab: OpenTa
 									<TextOption
 										{ ...text( 'wordads_custom_adstxt' ) }
 										label={ __( 'Additional ads.txt entries', 'jetpack-monetize' ) }
+										savedMessage={ __( 'ads.txt entries saved.', 'jetpack-monetize' ) }
 										hideLabelFromVision
 										multiline
 									/>

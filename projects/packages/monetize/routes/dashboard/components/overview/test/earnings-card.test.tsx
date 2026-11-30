@@ -3,7 +3,11 @@ import { render, screen } from '@testing-library/react';
 import { wpcomFetch } from '../../../data/wpcom-fetch';
 import EarningsCard, { CommissionFees } from '../earnings-card';
 
-jest.mock( '../state', () => ( { getOverviewState: () => ( { upgradeCommission: 0.02 } ) } ) );
+let mockFeeUpgradeUrl = '';
+
+jest.mock( '../state', () => ( {
+	getOverviewState: () => ( { upgradeCommission: 0.02, feeUpgradeUrl: mockFeeUpgradeUrl } ),
+} ) );
 jest.mock( '../../../data/state', () => ( {
 	getPageData: () => ( { upgradeUrl: 'https://example.com/upgrade', tracks: true } ),
 } ) );
@@ -37,13 +41,20 @@ describe( 'EarningsCard', () => {
 
 describe( 'CommissionFees', () => {
 	it.each( [
-		[ 'above', 0.04, true ],
-		[ 'equal to', 0.02, false ],
-	] )( 'with a fee %s the upgrade’s, offers the upgrade: %p', ( _case, commission, offers ) => {
+		[ 'above', 0.04, '', 'https://example.com/upgrade' ],
+		[ 'equal to', 0.02, '', null ],
+		[
+			'above, with a fee upgrade of its own,',
+			0.04,
+			'https://example.com/plans',
+			'https://example.com/plans',
+		],
+	] )( 'with a fee %s the upgrade’s, links to %p', ( _case, commission, feeUpgradeUrl, href ) => {
+		mockFeeUpgradeUrl = feeUpgradeUrl;
 		render( <CommissionFees commission={ commission } /> );
 
-		expect( Boolean( screen.queryByRole( 'link', { name: 'Upgrade to lower it.' } ) ) ).toBe(
-			offers
-		);
+		expect(
+			screen.queryByRole( 'link', { name: 'Upgrade to lower it.' } )?.getAttribute( 'href' ) ?? null
+		).toBe( href );
 	} );
 } );

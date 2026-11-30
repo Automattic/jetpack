@@ -15,7 +15,7 @@ import { getOverviewState } from './state';
  */
 export function CommissionFees( { commission }: { commission: number } ) {
 	const { upgradeUrl } = getPageData();
-	const { upgradeCommission } = getOverviewState();
+	const { upgradeCommission, feeUpgradeUrl } = getOverviewState();
 
 	return (
 		<Text variant="body-sm">
@@ -33,7 +33,9 @@ export function CommissionFees( { commission }: { commission: number } ) {
 			{ commission > upgradeCommission && upgradeUrl && (
 				<>
 					{ ' ' }
-					<Link href={ upgradeUrl }>{ __( 'Upgrade to lower it.', 'jetpack-monetize' ) }</Link>
+					<Link href={ feeUpgradeUrl || upgradeUrl }>
+						{ __( 'Upgrade to lower it.', 'jetpack-monetize' ) }
+					</Link>
 				</>
 			) }
 		</Text>

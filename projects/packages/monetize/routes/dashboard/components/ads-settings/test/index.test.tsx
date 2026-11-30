@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import { getAdsSettingsData } from '../../../data/ads-settings-data';
+import { showSuccessSnackbar } from '../../../data/notices';
 import { useAdsSettings } from '../../../data/use-ads-settings';
 import { usePayout, useSavePayout } from '../../../data/use-wpcom-ads-settings';
 import { useAdsAccount, useAdsEarnings } from '../../../data/wordads';
@@ -99,7 +100,7 @@ function renderTab(
 		loadError: false,
 		saveError: false,
 		saving: new Set(),
-		setOption: jest.fn(),
+		setOption,
 		setModuleActive: jest.fn(),
 	} );
 	render(
@@ -111,6 +112,7 @@ function renderTab(
 
 const SWITCH = 'Enable ads and display an ad below each post';
 const acceptTerms = jest.fn();
+const setOption = jest.fn();
 const openTab = jest.fn();
 
 describe( 'AdsSettings', () => {
@@ -124,6 +126,8 @@ describe( 'AdsSettings', () => {
 		mockedApiFetch.mockReset();
 		openTab.mockReset();
 		acceptTerms.mockReset().mockResolvedValue( {} );
+		setOption.mockReset();
+		( showSuccessSnackbar as jest.Mock ).mockReset();
 		( useAdsEarnings as jest.Mock ).mockReturnValue( { data: undefined } );
 		( usePayout as jest.Mock ).mockReturnValue( { data: { paypal: '', tosSigned: false } } );
 		( useSavePayout as jest.Mock ).mockReturnValue( {
@@ -207,6 +211,23 @@ describe( 'AdsSettings', () => {
 			expect( screen.queryByText( 'Payout card' ) !== null ).toBe( shown );
 		}
 	);
+
+	it.each( [
+		[ 'confirms a text option once it saves', true, 1 ],
+		[ 'confirms nothing when a text option fails to save', false, 0 ],
+	] )( '%s', async ( _, saved, snackbars ) => {
+		setOption.mockResolvedValue( saved );
+		renderTab( {}, { wordads_ccpa_enabled: true } );
+
+		await userEvent.type( screen.getByLabelText( 'Privacy Policy URL' ), 'https://example.com/p' );
+		await userEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+
+		expect( setOption ).toHaveBeenCalledWith(
+			'wordads_ccpa_privacy_policy_url',
+			'https://example.com/p'
+		);
+		expect( showSuccessSnackbar ).toHaveBeenCalledTimes( snackbars );
+	} );
 
 	it( 'asks WordPress.com only when the cached plan lacks WordAds', async () => {
 		renderTab();

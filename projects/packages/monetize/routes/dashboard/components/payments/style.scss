@@ -15,6 +15,11 @@
 		margin-block-start: var(--wpds-dimension-gap-lg);
 	}
 
+	// Room for the checkbox's 24px hit area, which overflows a dialog's 3px bottom padding into a scrollbar.
+	&__checkbox-row {
+		padding-block-end: var(--wpds-dimension-padding-xs);
+	}
+
 	// The slot shrinks to fit by default, which wraps the button's label.
 	&__input-action {
 		flex-shrink: 0;

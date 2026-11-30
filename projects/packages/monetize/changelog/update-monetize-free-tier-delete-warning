@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Warn that deleting the last paid newsletter tier removes the Free tier too.

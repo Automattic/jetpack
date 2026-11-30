@@ -9,7 +9,9 @@ namespace Automattic\Jetpack\Monetize\Sections;
 
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Modules;
+use Automattic\Jetpack\Monetize\Dashboard;
 use Automattic\Jetpack\Monetize\Dashboard_Section;
+use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -38,12 +40,29 @@ class Overview implements Dashboard_Section {
 	 * @return array
 	 */
 	public function get_state() {
+		$is_wpcom = ( new Host() )->is_wpcom_platform();
+
 		return array(
 			'hasWordAds'        => Current_Plan::supports( 'wordads' ),
 			'isWordAdsActive'   => ( new Modules() )->is_active( 'wordads' ),
 			'hasSimplePayments' => Current_Plan::supports( 'simple-payments' ),
 			// The payments fee the upgrade brings: Jetpack Pro's 2%, or 0% on WordPress.com's top plans.
-			'upgradeCommission' => ( new Host() )->is_wpcom_platform() ? 0 : 0.02,
+			'upgradeCommission' => $is_wpcom ? 0 : 0.02,
+			// WordPress.com's own plans page, since the shared upgrade link asks for the Ads feature.
+			'feeUpgradeUrl'     => $is_wpcom ? self::get_wpcom_plans_url() : '',
+		);
+	}
+
+	/**
+	 * WordPress.com's plans page for the site, returning here.
+	 *
+	 * @return string
+	 */
+	private static function get_wpcom_plans_url() {
+		return add_query_arg(
+			'redirect_to',
+			rawurlencode( Dashboard::get_tab_url( 'overview' ) ),
+			'https://wordpress.com/plans/' . ( new Status() )->get_site_suffix()
 		);
 	}
 
