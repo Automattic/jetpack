@@ -48,7 +48,8 @@ function TopAiCompaniesInner() {
 	const { primary, isLoading, isFetching, isError, error, refetch } =
 		useStatsAiProviders( reportParams );
 	const isRangeTooLong = isAiProvidersRangeTooLong( reportParams );
-	const providers = primary.data?.data;
+	// A window too long to request still holds the previous window's rows as placeholder data.
+	const providers = isRangeTooLong ? undefined : primary.data?.data;
 	const rows = useMemo(
 		() => buildCompanyRows( providers ?? [], WIDGET_ROW_LIMIT ),
 		[ providers ]

@@ -118,6 +118,27 @@ describe( 'TopAiCompanies', () => {
 		expect( mockApiFetch ).not.toHaveBeenCalled();
 	} );
 
+	it( 'drops the previous companies when the period grows past what the table serves', async () => {
+		const { rerender } = renderWidget( {
+			from: '2026-11-01',
+			to: '2026-11-07',
+			interval: 'day',
+		} as ReportParams );
+		await expect( screen.findByText( 'OpenAI' ) ).resolves.toBeInTheDocument();
+
+		rerender(
+			<TopAiCompanies
+				attributes={ {
+					reportParams: { from: '2023-11-08', to: '2026-11-07', interval: 'month' } as ReportParams,
+				} }
+			/>
+		);
+
+		await expect( screen.findByText( /Choose a shorter period\./ ) ).resolves.toBeVisible();
+		expect( screen.queryByText( 'OpenAI' ) ).not.toBeInTheDocument();
+		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'says the data is off limits on a 403, with nothing to retry', async () => {
 		mockApiFetch.mockRejectedValue( { status: 403 } );
 
