@@ -92,7 +92,7 @@ Retrying an apply that died is safe: anything it wrote shows up as a conflict, s
 
 - **Apply has no transaction.** If one item fails, the others are still applied and the proposal is marked applied. Each item's outcome is in `applied`. An apply that dies partway is reported as `apply_stopped`, without saying which items were written.
 - **Some writes are not guarded.** The write guard cannot stop term writes or direct `$wpdb` writes.
-- **The stale scan is capped.** It only checks the newest 100 pending proposals. Older ones that overlap stay pending, but apply still refuses them.
+- **The stale scan is capped.** It only checks the newest 100 pending proposals. A site can hold at most 50 pending proposals (`jetpack_proposals_max_pending`, never above 100), so the scan sees every one; creating another, or revising a stale or rejected one, fails with `proposal_limit_reached`. Nothing expires them yet, so abandoned proposals count until someone discards them.
 
 ## Tests
 
