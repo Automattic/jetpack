@@ -734,11 +734,7 @@ class WooCommerce_Analytics extends Module {
 			$order_stats_item         = $this->get_order_stats_item( $order->get_id() );
 			$order_fulfillment_status = $order_stats_item['fulfillment_status'] ?? null;
 		} elseif ( $order instanceof WC_Order ) {
-			$get_fulfillment_status = self::get_fulfillment_status_callback();
-			if ( $get_fulfillment_status ) {
-				$fulfillment_status       = call_user_func( $get_fulfillment_status, $order );
-				$order_fulfillment_status = 'no_fulfillments' !== $fulfillment_status ? $fulfillment_status : null;
-			}
+			$order_fulfillment_status = self::get_order_fulfillment_status( $order );
 		}
 
 		$order_stats_data = array(
@@ -852,18 +848,25 @@ class WooCommerce_Analytics extends Module {
 	}
 
 	/**
-	 * Get WooCommerce's order fulfillment status function, which moved namespace in WooCommerce 10.7.
+	 * Get the fulfillment status WooCommerce would store for the order, or null for none.
 	 *
-	 * @return callable|null
+	 * @param WC_Order $order The order.
+	 * @return string|null
 	 */
-	private static function get_fulfillment_status_callback() {
+	private static function get_order_fulfillment_status( $order ) {
+		if ( ! FeaturesUtil::feature_is_enabled( 'fulfillments' ) ) {
+			return null;
+		}
+
+		// FulfillmentUtils moved namespace in WooCommerce 10.7.
 		$classes = array(
 			'Automattic\WooCommerce\Admin\Features\Fulfillments\FulfillmentUtils',
 			'Automattic\WooCommerce\Internal\Fulfillments\FulfillmentUtils',
 		);
 		foreach ( $classes as $class ) {
 			if ( is_callable( array( $class, 'get_order_fulfillment_status' ) ) ) {
-				return array( $class, 'get_order_fulfillment_status' );
+				$status = call_user_func( array( $class, 'get_order_fulfillment_status' ), $order );
+				return 'no_fulfillments' !== $status ? $status : null;
 			}
 		}
 

@@ -316,15 +316,16 @@ class Jetpack_Sync_WooCommerce_Analytics_Test extends Jetpack_Sync_TestBase {
 	 * Without the stats table's fulfillment column, the fulfillment status comes from the order.
 	 *
 	 * @dataProvider provide_fulfillment_status_meta
+	 * @param string      $feature  Whether the fulfillments feature is enabled, 'yes' or 'no'.
 	 * @param string|null $meta     The order's `_fulfillment_status` meta, or null for none.
 	 * @param string|null $expected The synced fulfillment status.
 	 */
 	#[DataProvider( 'provide_fulfillment_status_meta' )]
-	#[DataProvider( 'provide_fulfillment_status_meta' )]
-	public function test_fulfillment_status_syncs_without_the_stats_column( $meta, $expected ) {
+	public function test_fulfillment_status_syncs_without_the_stats_column( $feature, $meta, $expected ) {
 		$this->skip_before_woocommerce( '10.1' );
 
 		update_option( 'woocommerce_order_stats_has_fulfillment_column', 'no' );
+		update_option( 'woocommerce_feature_fulfillments_enabled', $feature );
 		$order = $this->create_refundable_order();
 		if ( null !== $meta ) {
 			$order->update_meta_data( '_fulfillment_status', $meta );
@@ -343,8 +344,9 @@ class Jetpack_Sync_WooCommerce_Analytics_Test extends Jetpack_Sync_TestBase {
 	 */
 	public static function provide_fulfillment_status_meta() {
 		return array(
-			array( 'partially_fulfilled', 'partially_fulfilled' ),
-			array( null, null ),
+			'feature on, status set'     => array( 'yes', 'partially_fulfilled', 'partially_fulfilled' ),
+			'feature on, no fulfillment' => array( 'yes', null, null ),
+			'feature off, stale status'  => array( 'no', 'partially_fulfilled', null ),
 		);
 	}
 
