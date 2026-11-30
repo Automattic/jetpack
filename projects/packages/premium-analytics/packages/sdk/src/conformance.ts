@@ -40,3 +40,6 @@ export const columnsConforms: typeof Api.Columns = null as unknown as typeof Fac
 
 // And when the facade's `Locations` stops accepting the props the contract declares.
 export const locationsConforms: typeof Api.Locations = null as unknown as typeof Facade.Locations;
+
+// And when the facade's `PromoCta` stops accepting the props the contract declares.
+export const promoCtaConforms: typeof Api.PromoCta = null as unknown as typeof Facade.PromoCta;
