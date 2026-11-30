@@ -13,6 +13,7 @@ import {
 	trackWizardMcpAllowFullAccessClicked,
 	trackWizardMcpConnectedViewed,
 	trackWizardMcpGoToDashboardClicked,
+	trackWizardMcpOpenToolClicked,
 	trackWizardMcpReadOnlyViewed,
 	trackWizardMcpScreenViewed,
 	trackWizardSetupChoiceSelected,
@@ -523,7 +524,11 @@ export function Wizard( {
 																integration: connectedTools[ connectedTools.length - 1 ],
 																result: 'settings_link',
 															} )
-													: undefined
+													: () =>
+															trackWizardMcpOpenToolClicked( {
+																goals_variation: reportedVariation,
+																integration: connectedTools[ 0 ],
+															} )
 											}
 										>
 											{ readOnly ? aiCopy.allowFullAccess : aiCopy.openTool( connectedTools[ 0 ] ) }

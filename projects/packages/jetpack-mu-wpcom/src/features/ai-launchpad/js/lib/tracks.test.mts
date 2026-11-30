@@ -19,6 +19,7 @@ import {
 	trackWizardMcpConnectedViewed,
 	trackWizardMcpGoToDashboardClicked,
 	trackWizardMcpLinkClicked,
+	trackWizardMcpOpenToolClicked,
 	trackWizardMcpPromptCopied,
 	trackWizardMcpReadOnlyViewed,
 	trackWizardMcpWaitingViewed,
@@ -154,6 +155,13 @@ describe( 'ai-launchpad tracks', () => {
 				goals_variation: 'bring_your_ai_tool',
 				integration: 'chatgpt',
 				result: 'settings_link',
+			} ),
+		],
+		[
+			'wizard_mcp_open_tool_clicked',
+			fire( trackWizardMcpOpenToolClicked, {
+				goals_variation: 'bring_your_ai_tool',
+				integration: 'chatgpt',
 			} ),
 		],
 		[

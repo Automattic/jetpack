@@ -321,6 +321,15 @@ export function trackWizardMcpAllowFullAccessClicked(
 }
 
 /**
+ * Records a click on "Open ChatGPT" or "Open Claude" in the footer once that AI tool is connected.
+ *
+ * @param props - The event properties.
+ */
+export function trackWizardMcpOpenToolClicked( props: McpConnectedProps ): void {
+	record( 'jetpack_ai_launchpad_wizard_mcp_open_tool_clicked', props );
+}
+
+/**
  * Records a click on "Go to my dashboard" in the AI tool view, with `integration` `none` when nothing was connected or
  * copied.
  *
