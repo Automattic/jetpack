@@ -118,10 +118,20 @@ class REST_Endpoints {
 	 *
 	 * @since 0.2.0
 	 * @since-jetpack 4.4.0
+	 * @since $$next-version$$ Refuses with `confirm_safe_mode_not_in_safe_mode` when the site is no longer in Safe Mode.
 	 *
 	 * @return bool | WP_Error True if option is properly set.
 	 */
 	public static function confirm_safe_mode() {
+		// A screen left open after Safe Mode ended would otherwise confirm the next one in advance.
+		if ( ! ( new Status() )->in_safe_mode() ) {
+			return new WP_Error(
+				'confirm_safe_mode_not_in_safe_mode',
+				esc_html__( 'This site is no longer in Safe Mode. Reload the page.', 'jetpack-connection' ),
+				array( 'status' => 409 )
+			);
+		}
+
 		// Read the option's true DB state, not a stale cached copy: on sites with
 		// a persistent object cache, a prior un-confirm (the admin-bar "clear
 		// confirmation" action deletes jetpack_safe_mode_confirmed) can leave a

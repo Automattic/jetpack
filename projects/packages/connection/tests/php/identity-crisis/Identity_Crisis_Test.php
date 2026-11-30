@@ -23,7 +23,7 @@ class Identity_Crisis_Test extends BaseTestCase {
 	const TEST_URL = 'https://www.example.org/test';
 
 	/**
-	 * Requests the remote validation made since set_up_checked_crisis().
+	 * Remote validation requests made since set_up_checked_crisis().
 	 *
 	 * @var int
 	 */
@@ -1949,39 +1949,45 @@ class Identity_Crisis_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Clearing a confirmation from the admin bar runs the check it paused, with the backoff restarted.
+	 * The admin bar item runs one check with the backoff restarted, and an unconfirmed click does so at most once per initial delay.
 	 *
 	 * @dataProvider provide_admin_bar_clicks
 	 *
 	 * @param bool $was_confirmed    Whether Safe Mode was confirmed before the click.
+	 * @param int  $checked_ago      Seconds since the last check.
 	 * @param int  $next_check_delay The wait the last check left.
+	 * @param bool $checks           Whether the click's page load checks with WordPress.com.
 	 */
 	#[DataProvider( 'provide_admin_bar_clicks' )]
-	public function test_wordpress_init_clearing_confirmation_restarts_the_check( $was_confirmed, $next_check_delay ) {
-		$this->set_up_checked_crisis( $next_check_delay, false );
+	public function test_wordpress_init_admin_bar_click_restarts_the_check( $was_confirmed, $checked_ago, $next_check_delay, $checks ) {
+		$this->set_up_checked_crisis( $next_check_delay, false, $checked_ago );
 		Jetpack_Options::update_option( 'safe_mode_confirmed', $was_confirmed );
 		$this->set_current_user( true );
 		$this->set_clear_confirmation_request();
 
 		Identity_Crisis::init()->wordpress_init();
 
-		$this->assertSame( $was_confirmed ? 1 : 0, $this->check_requests );
+		$this->assertSame( $checks ? 1 : 0, $this->check_requests );
 		$this->assertSame(
-			$was_confirmed ? 2 * Identity_Crisis::IDC_VALIDATION_INITIAL_DELAY : $next_check_delay,
+			$checks ? 2 * Identity_Crisis::IDC_VALIDATION_INITIAL_DELAY : $next_check_delay,
 			Jetpack_Options::get_option( 'sync_error_idc' )['next_check_delay']
 		);
 	}
 
 	/**
-	 * Data provider for test_wordpress_init_clearing_confirmation_restarts_the_check.
+	 * Data provider for test_wordpress_init_admin_bar_click_restarts_the_check.
 	 *
 	 * @return array
 	 */
 	public static function provide_admin_bar_clicks() {
+		$hour = Identity_Crisis::IDC_VALIDATION_INITIAL_DELAY;
+		$max  = Identity_Crisis::IDC_VALIDATION_MAX_DELAY;
 		return array(
-			'confirmed, before the wait is over'  => array( true, 4 * Identity_Crisis::IDC_VALIDATION_INITIAL_DELAY ),
-			'confirmed, after the checks stopped' => array( true, Identity_Crisis::IDC_VALIDATION_MAX_DELAY ),
-			'not confirmed, keeps its schedule'   => array( false, 4 * Identity_Crisis::IDC_VALIDATION_INITIAL_DELAY ),
+			'confirmed, before the wait is over'         => array( true, MINUTE_IN_SECONDS, 4 * $hour, true ),
+			'confirmed, after the checks stopped'        => array( true, MINUTE_IN_SECONDS, $max, true ),
+			'not confirmed, checked within the hour'     => array( false, MINUTE_IN_SECONDS, 4 * $hour, false ),
+			'not confirmed, after the checks stopped'    => array( false, 2 * $hour, $max, true ),
+			'not confirmed, the scheduled check was due' => array( false, 2 * $hour, $hour, true ),
 		);
 	}
 
@@ -2329,12 +2335,13 @@ class Identity_Crisis_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Put the connected site in an identity crisis a check found a minute ago, and answer the checks that follow.
+	 * Put the connected site in an identity crisis a check found earlier, and answer the checks that follow.
 	 *
 	 * @param int  $next_check_delay The wait that check left.
 	 * @param bool $resolved         Whether WordPress.com answers that the crisis is over.
+	 * @param int  $checked_ago      Seconds since that check.
 	 */
-	private function set_up_checked_crisis( $next_check_delay, $resolved ) {
+	private function set_up_checked_crisis( $next_check_delay, $resolved, $checked_ago = MINUTE_IN_SECONDS ) {
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
 		Jetpack_Options::update_option( 'id', 12345 );
 		Jetpack_Options::update_option( 'blog_token', 'test.token' );
@@ -2346,7 +2353,7 @@ class Identity_Crisis_Test extends BaseTestCase {
 			'wpcom_siteurl' => 'https://wpcom.example.com',
 		);
 		$sync_error                     = Identity_Crisis::get_sync_error_idc_option( $idc_detected );
-		$sync_error['last_checked']     = time() - MINUTE_IN_SECONDS;
+		$sync_error['last_checked']     = time() - $checked_ago;
 		$sync_error['next_check_delay'] = $next_check_delay;
 		Jetpack_Options::update_option( 'sync_error_idc', $sync_error );
 

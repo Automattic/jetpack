@@ -193,8 +193,7 @@ class Identity_Crisis {
 			Jetpack_Options::delete_option( 'safe_mode_confirmed' );
 			self::$is_safe_mode_confirmed = false;
 
-			// Unconfirmed, the check is still on its schedule, and restarting it would call WordPress.com on every click.
-			if ( $was_confirmed ) {
+			if ( self::should_restart_remote_validation( $was_confirmed ) ) {
 				self::restart_remote_validation();
 				if ( false === self::check_identity_crisis() ) {
 					return; // The check passed, so Safe Mode is over and there is nothing to show.
@@ -780,6 +779,23 @@ class Identity_Crisis {
 		delete_transient( $lock_key );
 		$is_validating = false;
 		return false;
+	}
+
+	/**
+	 * Whether the admin bar item should restart the remote validation.
+	 *
+	 * @param bool $was_confirmed Whether the click cleared a confirmation.
+	 * @return bool
+	 */
+	private static function should_restart_remote_validation( $was_confirmed ) {
+		if ( $was_confirmed ) {
+			return true;
+		}
+
+		// The item also shows before anyone confirms, so those clicks check at most once per initial delay.
+		$sync_error   = Jetpack_Options::get_option( 'sync_error_idc' );
+		$last_checked = is_array( $sync_error ) ? (int) ( $sync_error['last_checked'] ?? 0 ) : 0;
+		return time() - $last_checked >= self::IDC_VALIDATION_INITIAL_DELAY;
 	}
 
 	/**
