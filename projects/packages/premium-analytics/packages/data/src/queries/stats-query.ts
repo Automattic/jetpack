@@ -5,6 +5,7 @@ import {
 	type StatsProxyVersion,
 } from '../api';
 import {
+	sanitizeStatsAiProvidersResponse,
 	sanitizeStatsClicksResponse,
 	sanitizeStatsDevicesPeriodsResponse,
 	sanitizeStatsDevicesResponse,
@@ -74,6 +75,7 @@ type StatsReportQuerySettings = {
 
 const statsSanitizers = {
 	passthrough: sanitizeStatsPassthroughResponse,
+	aiProviders: sanitizeStatsAiProvidersResponse,
 	author: sanitizeStatsAuthorResponse,
 	post: sanitizeStatsPostResponse,
 	postComments: sanitizeStatsPostCommentsResponse,
