@@ -132,7 +132,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/activity-log",
-                "reference": "121fbd059f13ba50ea880b51a5e56916bb985b2f"
+                "reference": "af15611525dfbba9b733319c7fec38322a00c4ab"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -219,7 +219,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/admin-ui",
-                "reference": "c9c605ce09a930627d5cf4547a62eb39db5d933e"
+                "reference": "325ea326ecebcf040949343d78fcf0c411d341e5"
             },
             "require": {
                 "automattic/jetpack-feature-flags": "@dev",
@@ -441,7 +441,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/backup-helper-script-manager",
-                "reference": "94566aecee1ae6029158ecd086bc146fa72138ae"
+                "reference": "e41aa13ee89c9b6b8c114a6a4c76037a2ecbd4a0"
             },
             "require": {
                 "php": ">=7.4"
@@ -740,7 +740,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "57f3b192182df773bba1134f7a349c9357bb0a8f"
+                "reference": "665809e456fac351490d541d7ceb969e28625c07"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -1197,7 +1197,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/licensing",
-                "reference": "6d294046ef0130ea965f151663029cfd1bca5002"
+                "reference": "a2cd90e3e5407a4e3dd516701affc0fa76490262"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -1307,7 +1307,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/menu-badges",
-                "reference": "ed85e65d559eb3d70270e3ecaa2afbbee9999de8"
+                "reference": "869a4c17957158912f4734f761d2babb6fa706f1"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -1429,7 +1429,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/my-jetpack",
-                "reference": "0537c069a3991465a49eea3868a685751a98161d"
+                "reference": "2ed420de32afb176c7f4eab117821b4039e9e029"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1540,7 +1540,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/password-checker",
-                "reference": "7850956ffe95c26160b933636952768333894876"
+                "reference": "6de1902705364f57e3121d4b7ea267cf2c5d4747"
             },
             "require": {
                 "php": ">=7.4"
@@ -1594,7 +1594,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/plans",
-                "reference": "b74c720cb1219e83a385c0c81430525407b8b948"
+                "reference": "a08d9764d597fb8988b9931e5edb9a119c96e68d"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -1711,7 +1711,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/protect",
-                "reference": "a008d3e96eeb37561c7c3ecc625bb072d1bed816"
+                "reference": "c46b675d97152f1814554428a64a9ab2fc82cacf"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1795,7 +1795,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/protect-models",
-                "reference": "e2a312f7dc4e7438f6fc348160e68d0d5be7c3da"
+                "reference": "a889b32a7de200d1c12fd517ae3f229c27318696"
             },
             "require": {
                 "automattic/jetpack-redirect": "@dev",
@@ -1859,7 +1859,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/protect-status",
-                "reference": "3c844eac092dce8bed3a0f2ec6d12cfe28cac57f"
+                "reference": "511a46724362981b37a4fc3bbd80c43d64c2c252"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -2097,7 +2097,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/sync",
-                "reference": "f758b1bc192b195451d9bdd02c6662fb22ba308f"
+                "reference": "f52e328a8fc6e7b418af58623e1180b9d2f833dd"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -2168,7 +2168,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/transport-helper",
-                "reference": "b13af95111fca98ac2ba310c4e8e258211f9f370"
+                "reference": "8b3aa8a700cd107cba98176a633e79bd2f3a5352"
             },
             "require": {
                 "automattic/jetpack-backup-helper-script-manager": "@dev",
@@ -2236,7 +2236,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/waf",
-                "reference": "dc488bebab78955eb9bb30eb4982b29ad3dc712b"
+                "reference": "e9374355142e33173510c96374cdf4488b523637"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -2310,7 +2310,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/wp-build-polyfills",
-                "reference": "90cd431b2ec1d4af79e9ab54db33640b46ae88e0"
+                "reference": "91bb265827eb5ead9735dc6a625d46958462fe44"
             },
             "require": {
                 "php": ">=7.4"
@@ -2428,7 +2428,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/test-environment",
-                "reference": "e9a187ef89c4e2ea3716948128cce7a450e51a22"
+                "reference": "5f0ed323eaec2ea23ed43b1fa6fa22bb2bfc4ff3"
             },
             "require": {
                 "php": ">=7.4"
