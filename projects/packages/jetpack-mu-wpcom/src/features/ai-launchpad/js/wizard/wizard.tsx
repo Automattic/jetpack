@@ -364,6 +364,9 @@ export function Wizard( {
 
 	const handleBack = () => {
 		if ( showAiTool || step === 0 ) {
+			if ( showAiTool ) {
+				trackWizardBackClicked( { step: 'ai_tool' } );
+			}
 			setShowAiTool( false );
 			setPromptCopied( false );
 			setChoosing( true );

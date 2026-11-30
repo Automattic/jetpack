@@ -366,7 +366,7 @@ export function trackWizardStepSkipped( props: { step: WizardStepName } ): void 
  * @param props      - The event properties.
  * @param props.step - The step the user clicked Back from.
  */
-export function trackWizardBackClicked( props: { step: WizardStepName } ): void {
+export function trackWizardBackClicked( props: { step: WizardStepName | 'ai_tool' } ): void {
 	record( 'jetpack_ai_launchpad_wizard_back_clicked', props );
 }
 
