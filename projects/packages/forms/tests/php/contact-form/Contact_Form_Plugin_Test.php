@@ -1986,16 +1986,20 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Comment queries leave notes out unless they ask for them, so wp-admin's Comments screens never list or count them.
+	 * Comment queries leave notes out unless they ask for them, and the Comments screen never lists them.
 	 *
 	 * @dataProvider provide_note_query_cases
 	 *
-	 * @param array $args     Comment query arguments.
-	 * @param bool  $excluded Whether notes should be excluded.
+	 * @param array $args            Comment query arguments.
+	 * @param bool  $excluded        Whether notes should be excluded.
+	 * @param bool  $comments_screen Whether the query comes from wp-admin's Comments screen.
 	 */
 	#[DataProvider( 'provide_note_query_cases' )]
-	public function test_comment_queries_exclude_feedback_notes( $args, $excluded ) {
+	public function test_comment_queries_exclude_feedback_notes( $args, $excluded, $comments_screen = false ) {
 		Contact_Form_Plugin::init();
+		if ( $comments_screen ) {
+			$args = apply_filters( 'comments_list_table_query_args', $args );
+		}
 		$query = new \WP_Comment_Query();
 		$query->parse_query( $args );
 
@@ -2011,18 +2015,19 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	 */
 	public static function provide_note_query_cases() {
 		return array(
-			'default query'           => array( array(), true ),
-			'pending comments count'  => array(
+			'default query'                        => array( array(), true ),
+			'pending comments count'               => array(
 				array(
 					'status' => 'hold',
 					'count'  => true,
 				),
 				true,
 			),
-			'other excluded types'    => array( array( 'type__not_in' => array( 'pings' ) ), true ),
-			'notes requested by type' => array( array( 'type' => Feedback::NOTE_COMMENT_TYPE ), false ),
-			'notes in type__in'       => array( array( 'type__in' => array( Feedback::NOTE_COMMENT_TYPE ) ), false ),
-			'all types requested'     => array( array( 'type' => 'all' ), false ),
+			'other excluded types'                 => array( array( 'type__not_in' => array( 'pings' ) ), true ),
+			'notes requested by type'              => array( array( 'type' => Feedback::NOTE_COMMENT_TYPE ), false ),
+			'notes in type__in'                    => array( array( 'type__in' => array( Feedback::NOTE_COMMENT_TYPE ) ), false ),
+			'all types requested'                  => array( array( 'type' => 'all' ), false ),
+			'Comments screen URL asking for notes' => array( array( 'type' => Feedback::NOTE_COMMENT_TYPE ), true, true ),
 		);
 	}
 

@@ -253,6 +253,7 @@ class Contact_Form_Plugin {
 		add_filter( 'rest_pre_insert_comment', array( $this, 'prepare_feedback_note' ), 20 );
 		add_action( 'transition_comment_status', array( $this, 'keep_feedback_notes_out_of_spam' ), 20, 3 );
 		add_action( 'pre_get_comments', array( $this, 'exclude_feedback_notes_from_comment_queries' ) );
+		add_filter( 'comments_list_table_query_args', array( $this, 'exclude_feedback_notes_from_comments_screen' ) );
 		add_filter( 'notify_moderator', array( $this, 'skip_moderation_email_for_feedback_notes' ), 10, 2 );
 
 		// custom post type we'll use to keep copies of the feedback items
@@ -4105,6 +4106,20 @@ class Contact_Form_Plugin {
 		}
 
 		$query->query_vars['type__not_in'] = array_merge( (array) $query->query_vars['type__not_in'], array( Feedback::NOTE_COMMENT_TYPE ) );
+	}
+
+	/**
+	 * Keep notes off the Comments screen even when its URL asks for their type, as core does for its `note` type.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $args Comments list table query arguments.
+	 * @return array
+	 */
+	public function exclude_feedback_notes_from_comments_screen( $args ) {
+		$args['type__not_in'] = array_merge( (array) ( $args['type__not_in'] ?? array() ), array( Feedback::NOTE_COMMENT_TYPE ) );
+
+		return $args;
 	}
 
 	/**
