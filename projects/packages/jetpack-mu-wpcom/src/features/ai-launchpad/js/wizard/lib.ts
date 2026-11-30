@@ -300,20 +300,22 @@ export type AiToolView =
 	'choose' | 'waiting' | 'stuck' | 'connected' | 'both_connected' | 'read_only';
 
 /**
- * The version of the AI tool view to show. Read-only access wins, then both tools connected, then a stuck tool, which
- * keeps the connected title once the other tool is connected, then a wait.
+ * The version of the AI tool view to show. Read-only access wins, then both tools connected, then a stuck tool, whose
+ * title gives way once another tool or another AI tool is connected, then a wait.
  *
- * @param connected  - The AI tools shown as connected.
- * @param waitingFor - The tool waiting for a connection, if any.
- * @param readOnly   - Whether a connected tool has only read-only access.
- * @param stuck      - The tool offering Try again, if any.
+ * @param connected      - The AI tools shown as connected.
+ * @param waitingFor     - The tool waiting for a connection, if any.
+ * @param readOnly       - Whether a connected tool has only read-only access.
+ * @param stuck          - The tool offering Try again, if any.
+ * @param otherConnected - Whether another AI tool connected since its prompt was copied.
  * @return The view.
  */
 export function aiToolView(
 	connected: AiTool[],
 	waitingFor: AiTool | null,
 	readOnly: boolean,
-	stuck: AiTool | null
+	stuck: AiTool | null,
+	otherConnected: boolean
 ): AiToolView {
 	if ( readOnly ) {
 		return 'read_only';
@@ -322,7 +324,10 @@ export function aiToolView(
 		return 'both_connected';
 	}
 	if ( stuck ) {
-		return connected.length ? 'connected' : 'stuck';
+		if ( connected.length ) {
+			return 'connected';
+		}
+		return otherConnected ? 'choose' : 'stuck';
 	}
 	if ( waitingFor ) {
 		return 'waiting';

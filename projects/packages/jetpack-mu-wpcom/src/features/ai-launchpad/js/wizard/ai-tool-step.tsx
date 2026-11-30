@@ -138,7 +138,7 @@ export default function AiToolStep( {
 		{ tool: 'chatgpt' as const, icon: chatGptIcon },
 		{ tool: 'claude' as const, icon: claudeIcon },
 	];
-	const view = aiToolView( connected, waitingFor, readOnly, stuck );
+	const view = aiToolView( connected, waitingFor, readOnly, stuck, otherConnected );
 	let title: string = copy.viewTitle;
 	let subtitle: string = copy.viewSubtitle;
 	if ( view === 'read_only' && connected.length === 2 ) {

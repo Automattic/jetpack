@@ -444,34 +444,41 @@ describe( 'rotating placeholder', () => {
 
 describe( 'AI tool view', () => {
 	it( 'starts on the choice of AI tool', () => {
-		assert.equal( aiToolView( [], null, false, null ), 'choose' );
+		assert.equal( aiToolView( [], null, false, null, false ), 'choose' );
 	} );
 
 	it( 'waits after a Connect click', () => {
-		assert.equal( aiToolView( [], 'claude', false, null ), 'waiting' );
+		assert.equal( aiToolView( [], 'claude', false, null, false ), 'waiting' );
 	} );
 
 	it( 'shows one tool as connected, even while waiting on the other', () => {
-		assert.equal( aiToolView( [ 'chatgpt' ], null, false, null ), 'connected' );
-		assert.equal( aiToolView( [ 'chatgpt' ], 'claude', false, null ), 'waiting' );
+		assert.equal( aiToolView( [ 'chatgpt' ], null, false, null, false ), 'connected' );
+		assert.equal( aiToolView( [ 'chatgpt' ], 'claude', false, null, false ), 'waiting' );
 	} );
 
 	it( 'says a stuck tool isn’t connected, even while a wait for it runs again', () => {
-		assert.equal( aiToolView( [], null, false, 'claude' ), 'stuck' );
-		assert.equal( aiToolView( [], 'claude', false, 'claude' ), 'stuck' );
+		assert.equal( aiToolView( [], null, false, 'claude', false ), 'stuck' );
+		assert.equal( aiToolView( [], 'claude', false, 'claude', false ), 'stuck' );
+	} );
+
+	it( 'drops the stuck title once another AI tool connects', () => {
+		assert.equal( aiToolView( [], null, false, 'claude', true ), 'choose' );
 	} );
 
 	it( 'keeps the connected title while the other tool is stuck', () => {
-		assert.equal( aiToolView( [ 'chatgpt' ], 'claude', false, 'claude' ), 'connected' );
+		assert.equal( aiToolView( [ 'chatgpt' ], 'claude', false, 'claude', false ), 'connected' );
 	} );
 
 	it( 'shows both tools as connected once each one is', () => {
-		assert.equal( aiToolView( [ 'chatgpt', 'claude' ], null, false, 'claude' ), 'both_connected' );
+		assert.equal(
+			aiToolView( [ 'chatgpt', 'claude' ], null, false, 'claude', false ),
+			'both_connected'
+		);
 	} );
 
 	it( 'puts read-only access ahead of every other state', () => {
-		assert.equal( aiToolView( [ 'claude' ], 'claude', true, 'claude' ), 'read_only' );
-		assert.equal( aiToolView( [ 'chatgpt', 'claude' ], null, true, null ), 'read_only' );
+		assert.equal( aiToolView( [ 'claude' ], 'claude', true, 'claude', false ), 'read_only' );
+		assert.equal( aiToolView( [ 'chatgpt', 'claude' ], null, true, null, false ), 'read_only' );
 	} );
 } );
 
