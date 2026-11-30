@@ -42,7 +42,7 @@ class Overview implements Dashboard_Section {
 			'hasWordAds'        => Current_Plan::supports( 'wordads' ),
 			'isWordAdsActive'   => ( new Modules() )->is_active( 'wordads' ),
 			'hasSimplePayments' => Current_Plan::supports( 'simple-payments' ),
-			// The payments fee the upgrade brings: Jetpack Creator's 2%, or 0% on WordPress.com's top plans.
+			// The payments fee the upgrade brings: Jetpack Pro's 2%, or 0% on WordPress.com's top plans.
 			'upgradeCommission' => ( new Host() )->is_wpcom_platform() ? 0 : 0.02,
 		);
 	}

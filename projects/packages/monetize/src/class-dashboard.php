@@ -248,7 +248,7 @@ class Dashboard {
 	}
 
 	/**
-	 * Where the page's upgrade links go: Jetpack Creator, unless a host sends them to its own plans.
+	 * Where the page's upgrade links go: Jetpack Pro, unless a host sends them to its own plans.
 	 *
 	 * A host that sets `url` to an empty string offers no upgrade, and the page hides its links.
 	 *
@@ -262,7 +262,7 @@ class Dashboard {
 			'jetpack_feature_upgrade',
 			array(
 				'path'     => '',
-				'name'     => 'Jetpack Creator', // Product name, do not translate.
+				'name'     => 'Jetpack Pro', // Product name, do not translate.
 				'back_url' => admin_url( 'admin.php?page=' . self::MENU_SLUG ),
 			),
 			self::UPGRADE_SLUG,
@@ -275,15 +275,15 @@ class Dashboard {
 
 		$url = is_array( $upgrade ) ? esc_url_raw( (string) ( $upgrade['url'] ?? '' ) ) : '';
 
-		return $url ? $url : self::get_jetpack_creator_url();
+		return $url ? $url : self::get_jetpack_pro_url();
 	}
 
 	/**
-	 * Jetpack Creator's checkout, with the arguments Jetpack's other upgrade links carry.
+	 * Jetpack Pro's checkout, with the arguments Jetpack's other upgrade links carry.
 	 *
 	 * @return string
 	 */
-	private static function get_jetpack_creator_url() {
+	private static function get_jetpack_pro_url() {
 		$connection = new Connection_Manager();
 		$blog_id    = Jetpack_Options::get_option( 'id' );
 		$partner    = Partner::init();
@@ -300,7 +300,7 @@ class Dashboard {
 		$query['redirect_to'] = admin_url( 'admin.php?page=' . self::MENU_SLUG );
 
 		return Redirect::get_url(
-			'jetpack-creator-cta',
+			'jetpack-monetize-pro-cta',
 			array(
 				'site'         => $blog_id ? (string) $blog_id : ( new Status() )->get_site_suffix(),
 				'aff'          => $partner->get_partner_code( Partner::AFFILIATE_CODE ),

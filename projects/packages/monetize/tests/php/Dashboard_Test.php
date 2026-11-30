@@ -402,8 +402,8 @@ class Dashboard_Test extends BaseTestCase {
 		}
 	}
 
-	public function test_upgrade_url_defaults_to_jetpack_creator() {
-		$this->assertStringContainsString( 'source=jetpack-creator-cta', Dashboard::get_upgrade_url() );
+	public function test_upgrade_url_defaults_to_jetpack_pro() {
+		$this->assertStringContainsString( 'source=jetpack-monetize-pro-cta', Dashboard::get_upgrade_url() );
 	}
 
 	/**

@@ -152,7 +152,7 @@ describe( 'PromoCards', () => {
 			'https://example.com/upgrade'
 		);
 		expect(
-			screen.getByText( 'Available with Jetpack Creator, or a bundled plan.' )
+			screen.getByText( 'Available with Jetpack Pro and other paid plans.' )
 		).toBeVisible();
 	} );
 } );

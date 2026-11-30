@@ -49,7 +49,7 @@ jest.mock( '@automattic/jetpack-connection/get-user-connection-url', () => ( {
 	getUserConnectionUrl: () => '#connect',
 } ) );
 
-const MOCK_UPGRADE_URL = 'https://jetpack.com/redirect/?source=jetpack-creator-cta&site=1';
+const MOCK_UPGRADE_URL = 'https://jetpack.com/redirect/?source=jetpack-monetize-pro-cta&site=1';
 
 const DATA: AdsSettingsData = {
 	hasWordAds: true,

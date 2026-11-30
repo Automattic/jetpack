@@ -166,7 +166,7 @@ function AdsCard( { openTab }: { openTab: ( tab: TabValue ) => void } ) {
 							<em>
 								{ isWpcomPlatformSite()
 									? __( 'Available with an upgraded plan.', 'jetpack-monetize' )
-									: __( 'Available with Jetpack Creator, or a bundled plan.', 'jetpack-monetize' ) }
+									: __( 'Available with Jetpack Pro and other paid plans.', 'jetpack-monetize' ) }
 							</em>
 						</>
 					) }
