@@ -89,6 +89,8 @@ const scores = {
 
 beforeEach( () => {
 	jest.clearAllMocks();
+	// clearAllMocks() keeps responses queued with mockReturnValueOnce() and similar calls.
+	// One left behind by a failed test would hang the next test's first score load.
 	jest.mocked( requestSpeedScores ).mockReset();
 	jest.mocked( useViewportMatch ).mockReturnValue( false );
 	Object.assign( window, {
@@ -160,8 +162,11 @@ function OverviewWithHeader( {
 // The header button stays disabled for one render after new scores or an error appear, and ignores clicks then.
 // The button marks this only with aria-disabled, which toBeEnabled() does not check.
 async function clickRunSpeedTest() {
-	const button = screen.getByRole( 'button', { name: 'Run speed test' } );
-	await waitFor( () => expect( button ).toHaveAttribute( 'aria-disabled', 'false' ) );
+	const button = await waitFor( () => {
+		const node = screen.getByRole( 'button', { name: 'Run speed test' } );
+		expect( node ).toHaveAttribute( 'aria-disabled', 'false' );
+		return node;
+	} );
 	fireEvent.click( button );
 }
 
