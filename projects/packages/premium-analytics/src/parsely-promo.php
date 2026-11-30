@@ -12,6 +12,11 @@ require_once __DIR__ . '/parsely-prompts.php';
 require_once __DIR__ . '/parsely-signup-url.php';
 
 /**
+ * Id of the script module that draws the Upgrade to Parse.ly card's content region.
+ */
+const PARSELY_PROMO_CARD_MODULE_ID = '@jetpack-premium-analytics/parsely-promo-card';
+
+/**
  * Arranges for the Upgrade to Parse.ly prompts to be registered.
  *
  * Their copy is translated, and the package boots on `plugins_loaded`, before the textdomain

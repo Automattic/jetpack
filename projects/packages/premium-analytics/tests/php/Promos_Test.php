@@ -13,11 +13,13 @@ use WorDBless\BaseTestCase;
 require_once dirname( __DIR__, 2 ) . '/src/promos.php';
 
 /**
+ * @covers ::Automattic\Jetpack\PremiumAnalytics\add_promo_modules_to_boot_deps
  * @covers ::Automattic\Jetpack\PremiumAnalytics\configure_promos
  * @covers ::Automattic\Jetpack\PremiumAnalytics\get_available_promos
  * @covers ::Automattic\Jetpack\PremiumAnalytics\inject_promos_script_data
  * @covers ::Automattic\Jetpack\PremiumAnalytics\register_promo
  */
+#[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\add_promo_modules_to_boot_deps' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\configure_promos' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\get_available_promos' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\inject_promos_script_data' )]
@@ -49,6 +51,7 @@ class Promos_Test extends BaseTestCase {
 		unset( $_GET['page'], $GLOBALS['current_screen'] );
 		remove_all_filters( 'jetpack_admin_js_script_data' );
 		remove_all_filters( 'jetpack_show_promotions' );
+		remove_all_filters( 'jetpack-premium-analytics-wp-admin_boot_dependencies' );
 
 		foreach ( array( Promo_Registry::class, Dashboard_Section_Registry::class ) as $registry_class ) {
 			$instance = new \ReflectionProperty( $registry_class, 'instance' );
@@ -318,6 +321,53 @@ class Promos_Test extends BaseTestCase {
 		configure_promos();
 
 		$this->assertSame( 20, has_filter( 'jetpack_admin_js_script_data', __NAMESPACE__ . '\\inject_promos_script_data' ) );
+	}
+
+	public function test_configure_registers_the_boot_dependency_filter() {
+		configure_promos();
+
+		$this->assertNotFalse( has_filter( 'jetpack-premium-analytics-wp-admin_boot_dependencies', __NAMESPACE__ . '\\add_promo_modules_to_boot_deps' ) );
+	}
+
+	public function test_boot_dependencies_gain_a_dynamic_import_per_render_module() {
+		$this->register_fixture_promos(
+			array(
+				'slug'          => 'acme/offer',
+				'placement'     => 'section-footer',
+				'target'        => 'analytics/traffic',
+				'render_module' => '@acme/offer-card',
+				'is_available'  => true,
+			),
+			array(
+				'slug'         => 'acme/copy-only',
+				'placement'    => 'section-footer',
+				'target'       => 'analytics/traffic',
+				'is_available' => true,
+			)
+		);
+
+		$boot_dependencies = add_promo_modules_to_boot_deps(
+			array(
+				array(
+					'import' => 'static',
+					'id'     => '@jpa/init',
+				),
+			)
+		);
+
+		$this->assertSame(
+			array(
+				array(
+					'import' => 'static',
+					'id'     => '@jpa/init',
+				),
+				array(
+					'import' => 'dynamic',
+					'id'     => '@acme/offer-card',
+				),
+			),
+			$boot_dependencies
+		);
 	}
 
 	public function test_a_promos_rule_runs_once_however_many_callers_ask() {

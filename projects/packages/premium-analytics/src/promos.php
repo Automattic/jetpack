@@ -85,6 +85,29 @@ function compute_available_promos() {
  */
 function configure_promos() {
 	add_filter( 'jetpack_admin_js_script_data', __NAMESPACE__ . '\\inject_promos_script_data', 20 );
+	add_filter( 'jetpack-premium-analytics-wp-admin_boot_dependencies', __NAMESPACE__ . '\\add_promo_modules_to_boot_deps' );
+}
+
+/**
+ * Adds the render module of each available promo to the page import map as a dynamic dependency,
+ * so the card can `import()` it. Without this the card falls back to the promo's own copy.
+ *
+ * @since $$next-version$$
+ *
+ * @param array $boot_dependencies Boot dependencies for the page.
+ * @return array Updated boot dependencies.
+ */
+function add_promo_modules_to_boot_deps( $boot_dependencies ) {
+	foreach ( get_available_promos() as $promo ) {
+		if ( ! empty( $promo->render_module ) ) {
+			$boot_dependencies[] = array(
+				'import' => 'dynamic',
+				'id'     => $promo->render_module,
+			);
+		}
+	}
+
+	return $boot_dependencies;
 }
 
 /**
