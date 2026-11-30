@@ -41,14 +41,12 @@ $hover-reserve: var(--wpds-dimension-gap-2xl);
 		grid-template-columns: minmax(0, 1fr) auto auto;
 	}
 
-	// A second figure takes a track after the value, and its change one more
-	// after the delta.
-	&--secondary {
-		grid-template-columns: minmax(0, 1fr) auto auto;
-	}
-
-	&--comparison#{&}--secondary {
-		grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+	// Each further figure takes a track after the value's, and one more for its
+	// change when comparing.
+	&--figures {
+		grid-template-columns:
+			minmax(0, 1fr)
+			repeat(var(--a8c-charts-leaderboard-value-tracks), auto);
 	}
 }
 
@@ -179,8 +177,8 @@ $hover-reserve: var(--wpds-dimension-gap-2xl);
 	text-align: center;
 }
 
-// Set apart from the first figure's pair, so the two columns read as two.
-.secondaryValue {
+// Set apart from the pair before it, so the columns read as separate figures.
+.figureValue {
 	margin-inline-start: var(--wpds-dimension-gap-md);
 	font-variant-numeric: tabular-nums;
 }

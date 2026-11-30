@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Icon, chevronRight } from '@wordpress/icons';
 import { Stack, Text, VisuallyHidden } from '@wordpress/ui';
 import clsx from 'clsx';
-import { useContext, useMemo, type FC, type MouseEvent } from 'react';
+import { Fragment, useContext, useMemo, type CSSProperties, type FC, type MouseEvent } from 'react';
 import { Legend } from '../../components/legend';
 import { usePrefersReducedMotion } from '../../hooks';
 import {
@@ -25,7 +25,7 @@ import {
 	resolveLeaderboardEntries,
 	type ResolvedLeaderboardEntry,
 } from './private/resolve-leaderboard-entries';
-import type { LeaderboardChartProps } from './types';
+import type { LeaderboardChartProps, LeaderboardFigureColumn } from './types';
 import type { LeaderboardEntry } from '../../types';
 
 /** Indexed by `Math.sign( delta ) + 1`, so [negative, neutral, positive]. */
@@ -70,6 +70,8 @@ const defaultDeltaFormatter = ( value: number ): string => {
 const getBarWidth = ( share: number ): string =>
 	`calc(${ share }% - var(--a8c-charts-dimension-leaderboard-bar-hover-inset, 0px) * ${ share } / 100)`;
 
+const NO_FIGURE_COLUMNS: LeaderboardFigureColumn[] = [];
+
 const hasPreviousValue = (
 	entry: ResolvedLeaderboardEntry
 ): entry is ResolvedLeaderboardEntry & {
@@ -92,17 +94,22 @@ const hasDeltaValue = (
  * @param props.delta            - The percentage change, or undefined when there is none to show.
  * @param props.hasPreviousValue - Whether the figure had a previous value, which tells the two placeholders apart.
  * @param props.deltaFormatter   - Formats the change.
+ * @param props.label            - The figure's name, read out before its change.
  * @return The cell.
  */
 const DeltaCell = ( {
 	delta,
 	hasPreviousValue: hasPrevious,
 	deltaFormatter,
+	label,
 }: {
 	delta: number | undefined;
 	hasPreviousValue: boolean;
 	deltaFormatter: ( value: number ) => string;
+	label?: string;
 } ) => {
+	const name = label && <VisuallyHidden render={ <span /> }>{ label } </VisuallyHidden>;
+
 	if ( delta !== undefined ) {
 		// Math.sign gives -1/0/1.
 		return (
@@ -112,6 +119,7 @@ const DeltaCell = ( {
 					styles[ DELTA_TREND_CLASS[ Math.sign( delta ) + 1 ] ]
 				) }
 			>
+				{ name }
 				{ deltaFormatter( delta ) }
 			</Text>
 		);
@@ -124,6 +132,7 @@ const DeltaCell = ( {
 				styles[ DELTA_TREND_CLASS[ 1 ] ]
 			) }
 		>
+			{ name }
 			<span aria-hidden="true">—</span>
 			<VisuallyHidden render={ <span /> }>
 				{ hasPrevious
@@ -278,30 +287,30 @@ const BarWithLabel = ( {
  * LeaderboardChart component displays a ranked list of data with progress bars
  * and optional comparison values.
  *
- * @param props                         - Component props
- * @param props.data                    - Array of leaderboard entries to display
- * @param props.chartId                 - Optional unique identifier for the chart
- * @param props.width                   - Optional width of the chart container in pixels
- * @param props.height                  - Optional height of the chart container in pixels
- * @param props.withComparison          - Whether to show comparison data
- * @param props.withOverlayLabel        - Whether to overlay the label on top of the bar
- * @param props.negativeBars            - How a negative value draws: from a shared zero point, or as an empty bar
- * @param props.primaryColor            - Primary color for current period bars
- * @param props.secondaryColor          - Secondary color for comparison period bars
- * @param props.valueFormatter          - Custom formatter for values
- * @param props.deltaFormatter          - Custom formatter for delta values
- * @param props.secondaryValueFormatter - Formats the second figure; defaults to `valueFormatter`
- * @param props.loading                 - Whether the chart is in loading state
- * @param props.fitRows                 - Whether to show only the rows that fit the chart's height
- * @param props.animation               - Whether the chart should animate on load
- * @param props.showLegend              - Whether to show legend
- * @param props.legend                  - Legend configuration (orientation, position, alignment, shape, shapeStyles, interactive)
- * @param props.legendLabels            - Custom labels for legend items
- * @param props.gap                     - Spacing between legend and chart content
- * @param props.children                - Child components for composition API
- * @param props.className               - Additional CSS class name
- * @param props.style                   - Custom styling for the chart container
- * @param props.ariaLabel               - Accessible name for the list, defaulting to "Leaderboard chart"
+ * @param props                  - Component props
+ * @param props.data             - Array of leaderboard entries to display
+ * @param props.chartId          - Optional unique identifier for the chart
+ * @param props.width            - Optional width of the chart container in pixels
+ * @param props.height           - Optional height of the chart container in pixels
+ * @param props.withComparison   - Whether to show comparison data
+ * @param props.withOverlayLabel - Whether to overlay the label on top of the bar
+ * @param props.negativeBars     - How a negative value draws: from a shared zero point, or as an empty bar
+ * @param props.primaryColor     - Primary color for current period bars
+ * @param props.secondaryColor   - Secondary color for comparison period bars
+ * @param props.valueFormatter   - Custom formatter for values
+ * @param props.deltaFormatter   - Custom formatter for delta values
+ * @param props.figureColumns    - Columns of further figures, drawn after the value
+ * @param props.loading          - Whether the chart is in loading state
+ * @param props.fitRows          - Whether to show only the rows that fit the chart's height
+ * @param props.animation        - Whether the chart should animate on load
+ * @param props.showLegend       - Whether to show legend
+ * @param props.legend           - Legend configuration (orientation, position, alignment, shape, shapeStyles, interactive)
+ * @param props.legendLabels     - Custom labels for legend items
+ * @param props.gap              - Spacing between legend and chart content
+ * @param props.children         - Child components for composition API
+ * @param props.className        - Additional CSS class name
+ * @param props.style            - Custom styling for the chart container
+ * @param props.ariaLabel        - Accessible name for the list, defaulting to "Leaderboard chart"
  * @return JSX element representing the leaderboard chart
  */
 const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
@@ -316,7 +325,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 	secondaryColor,
 	valueFormatter = defaultValueFormatter,
 	deltaFormatter = defaultDeltaFormatter,
-	secondaryValueFormatter = valueFormatter,
+	figureColumns,
 	animation,
 	loading = false,
 	fitRows = false,
@@ -446,9 +455,9 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 	// of their own; with either series hidden the grid keeps its two tracks.
 	const showComparisonColumn = withComparison && isComparisonVisible;
 	const hasDeltaColumn = showComparisonColumn && isPrimaryVisible;
-	// A second figure adds a track of its own, and another for its change when comparing.
-	const hasSecondaryColumn =
-		isPrimaryVisible && resolvedData.some( entry => entry.secondaryValue != null );
+	// The figure columns belong to the current period, so they leave with it.
+	const shownFigureColumns = ( isPrimaryVisible && figureColumns ) || NO_FIGURE_COLUMNS;
+	const valueTracks = ( 1 + shownFigureColumns.length ) * ( hasDeltaColumn ? 2 : 1 );
 
 	// Handle empty or undefined data
 	if ( ! data || data.length === 0 ) {
@@ -545,8 +554,13 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 							data-leaderboard-grid
 							className={ clsx( styles.grid, {
 								[ styles[ 'grid--comparison' ] ]: hasDeltaColumn,
-								[ styles[ 'grid--secondary' ] ]: hasSecondaryColumn,
+								[ styles[ 'grid--figures' ] ]: shownFigureColumns.length > 0,
 							} ) }
+							style={
+								shownFigureColumns.length > 0
+									? ( { '--a8c-charts-leaderboard-value-tracks': valueTracks } as CSSProperties )
+									: undefined
+							}
 						>
 							{ resolvedData.map( ( entry, rowIndex ) => {
 								// visibility, not clipping: hidden rows keep their geometry (so a
@@ -590,20 +604,33 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 												/>
 											) }
 
-											{ hasSecondaryColumn && (
-												<Text className={ styles.secondaryValue }>
-													{ entry.secondaryValue != null &&
-														secondaryValueFormatter( entry.secondaryValue ) }
-												</Text>
-											) }
+											{ shownFigureColumns.map( column => {
+												const figure = entry.figures?.[ column.id ];
 
-											{ hasSecondaryColumn && showComparisonColumn && (
-												<DeltaCell
-													delta={ entry.secondaryDelta }
-													hasPreviousValue={ entry.secondaryPreviousValue != null }
-													deltaFormatter={ deltaFormatter }
-												/>
-											) }
+												return (
+													<Fragment key={ column.id }>
+														<Text className={ styles.figureValue }>
+															{ figure && (
+																<>
+																	<VisuallyHidden render={ <span /> }>
+																		{ column.label }{ ' ' }
+																	</VisuallyHidden>
+																	{ ( column.format ?? valueFormatter )( figure.value ) }
+																</>
+															) }
+														</Text>
+
+														{ showComparisonColumn && (
+															<DeltaCell
+																delta={ figure?.delta }
+																hasPreviousValue={ figure?.previousValue != null }
+																deltaFormatter={ deltaFormatter }
+																label={ column.label }
+															/>
+														) }
+													</Fragment>
+												);
+											} ) }
 										</div>
 									</>
 								);

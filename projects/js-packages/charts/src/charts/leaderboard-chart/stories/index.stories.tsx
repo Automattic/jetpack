@@ -187,21 +187,22 @@ const blockedBySource: Record< string, [ number, number ] > = {
 	email: [ 5, 1 ],
 };
 
-export const WithSecondaryFigure: Story = {
+export const WithFigureColumns: Story = {
 	args: {
 		...Default.args,
 		data: sampleData.map( entry => {
-			const [ secondaryValue, secondaryPreviousValue ] = blockedBySource[ entry.id ] ?? [];
-			return secondaryValue === undefined
+			const [ value, previousValue ] = blockedBySource[ entry.id ] ?? [];
+			return value === undefined
 				? entry
-				: { ...entry, secondaryValue, secondaryPreviousValue };
+				: { ...entry, figures: { blocked: { value, previousValue } } };
 		} ),
+		figureColumns: [ { id: 'blocked', label: 'Blocked' } ],
 	},
 	parameters: {
 		docs: {
 			description: {
 				story:
-					'Entries with a `secondaryValue` get a column after the value, and its change after the delta when comparing. "Referral" carries none, so its cells stay blank.',
+					'A `figureColumns` entry draws the figure each row carries under its `id` in a column after the value, and its change after that when comparing. "Referral" carries none, so its cells stay blank.',
 			},
 		},
 	},

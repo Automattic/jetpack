@@ -191,6 +191,18 @@ export type DataPointDate = {
 	color?: string;
 };
 
+export type LeaderboardFigure = {
+	value: number;
+	/**
+	 * The figure in the previous period. Omit when the row has no match there.
+	 */
+	previousValue?: number;
+	/**
+	 * Percentage change. Derived from the values when omitted; a passed value wins.
+	 */
+	delta?: number;
+};
+
 type LeaderboardEntryFields = {
 	/**
 	 * Unique internal key (e.g., 'key-direct')
@@ -229,19 +241,10 @@ type LeaderboardEntryFields = {
 	 */
 	delta?: number;
 	/**
-	 * A second figure, drawn in a column after the value, e.g. the requests blocked next to the
-	 * requests served. Rows without one leave the column blank.
+	 * Further figures of the entry, keyed by the `id` of the column in `figureColumns` that
+	 * draws them, e.g. the requests blocked next to the requests served.
 	 */
-	secondaryValue?: number;
-	/**
-	 * The second figure in the previous period. Omit when the row has no match there.
-	 */
-	secondaryPreviousValue?: number;
-	/**
-	 * Percentage change of the second figure. Derived from its values when omitted; a passed
-	 * value wins.
-	 */
-	secondaryDelta?: number;
+	figures?: Record< string, LeaderboardFigure >;
 
 	/**
 	 * Optional color for the entry's image/icon

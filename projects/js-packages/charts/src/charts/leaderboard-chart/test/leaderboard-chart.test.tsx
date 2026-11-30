@@ -5,6 +5,7 @@ import { useGlobalChartsContext } from '../../../providers/chart-context/hooks/u
 import LeaderboardChart from '../leaderboard-chart';
 import type { GlobalChartsContextValue } from '../../../providers/chart-context/types';
 import type { LeaderboardEntry } from '../../../types';
+import type { ComponentProps } from 'react';
 
 const mockDefaultParentSize = () => ( {
 	parentRef: { current: null },
@@ -53,8 +54,6 @@ const testValueFormatter = ( value: number ) => `${ value }$`;
  * @return Formatted delta value
  */
 const testDeltaFormatter = ( value: number ) => `${ value }delta`;
-
-const testSecondaryValueFormatter = ( value: number ) => `${ value } blocked`;
 
 describe( 'LeaderboardChart', () => {
 	afterEach( () => {
@@ -846,64 +845,60 @@ describe( 'LeaderboardChart', () => {
 			}
 		);
 	} );
-	describe( 'secondaryValue', () => {
-		const withSecondary: LeaderboardEntry[] = [
-			{ ...mockData[ 0 ], secondaryValue: 62, secondaryPreviousValue: 21 },
-			{ ...mockData[ 1 ], secondaryValue: 6 },
+	describe( 'figureColumns', () => {
+		const withFigures: LeaderboardEntry[] = [
+			{ ...mockData[ 0 ], figures: { blocked: { value: 62, previousValue: 21 } } },
+			{ ...mockData[ 1 ], figures: { blocked: { value: 6 } } },
 		];
 		const grid = () => screen.getByRole( 'list' );
+		const chart = ( props: Partial< ComponentProps< typeof LeaderboardChart > > = {} ) => (
+			<GlobalChartsProvider>
+				<LeaderboardChart
+					data={ withFigures }
+					valueFormatter={ testValueFormatter }
+					figureColumns={ [ { id: 'blocked', label: 'Blocked' } ] }
+					{ ...props }
+				/>
+			</GlobalChartsProvider>
+		);
 
-		it( 'draws the second figure in a column of its own, with its change when comparing', () => {
-			render(
-				<GlobalChartsProvider>
-					<LeaderboardChart
-						data={ withSecondary }
-						withComparison
-						valueFormatter={ testValueFormatter }
-					/>
-				</GlobalChartsProvider>
-			);
+		it( 'draws a figure and its change under the column name', () => {
+			render( chart( { withComparison: true } ) );
 
-			expect( grid() ).toHaveClass( 'grid--comparison', 'grid--secondary' );
-			expect( screen.getByText( '62$' ) ).toBeInTheDocument();
+			expect( grid() ).toHaveClass( 'grid--comparison', 'grid--figures' );
+			expect( grid() ).toHaveStyle( { '--a8c-charts-leaderboard-value-tracks': '4' } );
+			expect( screen.getByText( '62$' ) ).toHaveTextContent( 'Blocked 62$' );
+			expect( screen.getByText( '+195%' ) ).toHaveTextContent( 'Blocked +195%' );
 			expect( screen.getByText( '+195%' ) ).toHaveClass( 'deltaValue--up' );
-			// The second row has no previous second figure, so its change is a placeholder.
-			expect( screen.getByText( '6$' ) ).toBeInTheDocument();
+			// The second row has no previous figure, so its change is a placeholder.
 			expect( screen.getByText( 'No comparison data' ) ).toBeInTheDocument();
 		} );
 
-		it( 'formats the second figure with its own formatter, and the value formatter otherwise', () => {
-			const { rerender } = render(
-				<GlobalChartsProvider>
-					<LeaderboardChart
-						data={ withSecondary }
-						valueFormatter={ testValueFormatter }
-						secondaryValueFormatter={ testSecondaryValueFormatter }
-					/>
-				</GlobalChartsProvider>
-			);
-			expect( screen.getByText( '62 blocked' ) ).toBeInTheDocument();
-			expect( screen.getByText( '12500$' ) ).toBeInTheDocument();
+		it( 'formats a figure with its column over the value formatter', () => {
+			const { rerender } = render( chart() );
+
+			expect( grid() ).toHaveClass( 'grid--figures' );
+			expect( grid() ).not.toHaveClass( 'grid--comparison' );
+			expect( grid() ).toHaveStyle( { '--a8c-charts-leaderboard-value-tracks': '2' } );
+			expect( screen.getByText( '62$' ) ).toBeInTheDocument();
 
 			rerender(
-				<GlobalChartsProvider>
-					<LeaderboardChart data={ withSecondary } valueFormatter={ testValueFormatter } />
-				</GlobalChartsProvider>
+				chart( {
+					figureColumns: [
+						{ id: 'blocked', label: 'Blocked', format: value => `${ value } hits` },
+					],
+				} )
 			);
-			expect( screen.getByText( '62$' ) ).toBeInTheDocument();
-			expect( grid() ).toHaveClass( 'grid--secondary' );
-			expect( grid() ).not.toHaveClass( 'grid--comparison' );
+			expect( screen.getByText( '62 hits' ) ).toBeInTheDocument();
+			expect( screen.getByText( '12500$' ) ).toBeInTheDocument();
 		} );
 
-		it( 'adds no column while no entry carries a second figure', () => {
-			render(
-				<GlobalChartsProvider>
-					<LeaderboardChart data={ mockData } withComparison />
-				</GlobalChartsProvider>
-			);
+		it( 'draws no figure without a column for it', () => {
+			render( chart( { withComparison: true, figureColumns: undefined } ) );
 
 			expect( grid() ).toHaveClass( 'grid--comparison' );
-			expect( grid() ).not.toHaveClass( 'grid--secondary' );
+			expect( grid() ).not.toHaveClass( 'grid--figures' );
+			expect( screen.queryByText( '62$' ) ).not.toBeInTheDocument();
 		} );
 	} );
 } );

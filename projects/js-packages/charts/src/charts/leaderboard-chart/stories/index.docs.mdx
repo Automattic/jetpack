@@ -155,20 +155,22 @@ Customize how values are displayed using the `valueFormatter` prop:
 	/>` }
 />
 
-### Second Figure
+### Figure Columns
 
-Give entries a `secondaryValue` to draw a second figure in a column after the value, with `secondaryPreviousValue` for its change after the delta when comparing. The columns line up on the grid like the value and delta, so the figures stay in a column whatever width each takes. Rows without a second figure leave their cells blank. `secondaryValueFormatter` formats it; it falls back to `valueFormatter`.
+Pass `figureColumns` to draw further figures in columns after the value, each with its change when comparing. A column draws the figure every entry carries under the column's `id` in `figures`, and an entry without one leaves its cells blank. The columns line up on the grid like the value and delta.
 
-<Canvas of={ LeaderboardChartStories.WithSecondaryFigure } />
+A column's `label` is read out before its figure and its change, so `format` should return the figure without its name.
+
+<Canvas of={ LeaderboardChartStories.WithFigureColumns } />
 
 <Source
 	language="tsx"
 	code={ `<LeaderboardChart
 		data={ [
-			{ id: 'google', label: 'Google', currentValue: 3200000, previousValue: 2540000, secondaryValue: 62, secondaryPreviousValue: 21 },
+			{ id: 'google', label: 'Google', currentValue: 3200000, previousValue: 2540000, figures: { blocked: { value: 62, previousValue: 21 } } },
 		] }
 		withComparison
-		secondaryValueFormatter={ value => formatMetricValue( value, 'number', { useMultipliers: true } ) }
+		figureColumns={ [ { id: 'blocked', label: 'Blocked' } ] }
 	/>` }
 />
 
