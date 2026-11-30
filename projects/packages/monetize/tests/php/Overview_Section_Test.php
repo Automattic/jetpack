@@ -14,6 +14,7 @@ use Closure;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
+use WP_REST_Server;
 
 /**
  * @covers \Automattic\Jetpack\Monetize\Sections\Overview
@@ -104,5 +105,50 @@ class Overview_Section_Test extends BaseTestCase {
 			return;
 		}
 		$this->assertSame( $eligible, $state['referral']['eligible'] );
+	}
+
+	/**
+	 * Whether each host gets the referral routes; Simple calls WordPress.com directly.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_hosts() {
+		return array(
+			'self-hosted' => array( array(), false ),
+			'Simple'      => array( array( 'IS_WPCOM' => true ), false ),
+			'WoA'         => array(
+				array(
+					'ATOMIC_SITE_ID'       => 1,
+					'ATOMIC_CLIENT_ID'     => 2,
+					'WPCOMSH__PLUGIN_FILE' => 'wpcomsh.php',
+				),
+				true,
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_hosts
+	 *
+	 * @param array $constants  Host constants to set.
+	 * @param bool  $registered Whether the referral routes should exist.
+	 */
+	#[DataProvider( 'provide_hosts' )]
+	public function test_registers_the_referral_routes_only_on_woa( $constants, $registered ) {
+		foreach ( $constants as $name => $value ) {
+			Constants::set_constant( $name, $value );
+		}
+		global $wp_rest_server;
+		$wp_rest_server = new WP_REST_Server();
+		$register       = array( new Overview(), 'register_routes' );
+		add_action( 'rest_api_init', $register );
+		do_action( 'rest_api_init', $wp_rest_server );
+		remove_action( 'rest_api_init', $register );
+
+		$routes         = $wp_rest_server->get_routes();
+		$wp_rest_server = null;
+
+		$this->assertSame( $registered, isset( $routes['/jetpack/v4/monetize/wpcom/v2/me/peer-referral-link'] ) );
+		$this->assertSame( $registered, isset( $routes['/jetpack/v4/monetize/wpcom/v2/me/peer-referral-link-enable'] ) );
 	}
 }

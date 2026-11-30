@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import { ADS_SETTINGS_KEY } from '../../../data/ads-keys';
+import { showSuccessSnackbar } from '../../../data/notices';
 import { trackOverviewClick } from '../../../data/tracking';
 import PromoCards from '../promo-cards';
 import type { OverviewState } from '../state';
@@ -21,6 +22,7 @@ jest.mock( '../../../data/state', () => ( {
 	getPageData: () => ( { upgradeUrl: 'https://example.com/upgrade', tracks: true } ),
 } ) );
 jest.mock( '../../../data/tracking', () => ( { trackOverviewClick: jest.fn() } ) );
+jest.mock( '../../../data/notices' );
 
 const mockedApiFetch = apiFetch as unknown as jest.Mock;
 
@@ -218,5 +220,39 @@ describe( 'PromoCards', () => {
 			screen.findByRole( 'textbox', { name: 'Your referral link' } )
 		).resolves.toHaveValue( ENABLED_LINK );
 		expect( screen.queryByRole( 'button', { name: 'Earn free credits' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'Copy puts the referral link on the clipboard', async () => {
+		const user = userEvent.setup();
+		setup(
+			{ referral: { eligible: true, upgradeUrl: '' } },
+			[],
+			undefined,
+			undefined,
+			ENABLED_LINK
+		);
+
+		await user.click( await screen.findByRole( 'button', { name: 'Copy' } ) );
+
+		await expect( navigator.clipboard.readText() ).resolves.toBe( ENABLED_LINK );
+		expect( showSuccessSnackbar ).toHaveBeenCalledWith( 'Referral link copied.' );
+	} );
+
+	it( 'when WordPress.com refuses to turn referrals on, Refer a friend says why', async () => {
+		setup( { referral: { eligible: true, upgradeUrl: '' } } );
+		const respond = mockedApiFetch.getMockImplementation();
+		mockedApiFetch.mockImplementation( ( options: { path: string } ) =>
+			options.path.includes( 'peer-referral-link-enable' )
+				? Promise.reject( { code: 'not_allowed', message: 'Referrals are paused.' } )
+				: respond( options )
+		);
+
+		await userEvent.click( await screen.findByRole( 'button', { name: 'Earn free credits' } ) );
+
+		await expect( screen.findByText( 'Referrals are paused.' ) ).resolves.toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'Earn free credits' } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
 	} );
 } );
