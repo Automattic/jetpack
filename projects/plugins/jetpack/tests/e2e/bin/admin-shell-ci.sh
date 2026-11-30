@@ -45,6 +45,8 @@ if [[ "${ADMIN_SHELL_SMOKE:-}" != 1 ]]; then
 	[[ " ${BROWSERS[*]} " == *" chromium "* ]] && ALONE_PROJECTS+=( --project='hover side effects' )
 	ADMIN_SHELL_RUN=alone ADMIN_SHELL_ALONE=1 PLAYWRIGHT_WORKERS=1 \
 		playwright test -c playwright.admin-shell.config.ts "${ALONE_PROJECTS[@]}" "$@" || STATUS=1
+	# feature-off switches Forms off. If its cleanup failed, every later Forms test would fail too.
+	"${WP[@]}" jetpack module activate contact-form || exit 1
 fi
 ADMIN_SHELL_RUN=shell-on playwright test -c playwright.admin-shell.config.ts --project='shell on: *' "$@" || STATUS=1
 echo "::endgroup::"

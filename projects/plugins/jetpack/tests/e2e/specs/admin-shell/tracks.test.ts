@@ -50,7 +50,7 @@ async function waitForViews(
 const any = ( views: string[] ) => views.length > 0;
 
 /**
- * View events a full load of `slug` records, skipping the test when there are none.
+ * View events a full load of `slug` records. When there are none, the test fails in CI and skips elsewhere.
  *
  * @param page - Page under test.
  * @param slug - Member page slug.
@@ -59,7 +59,12 @@ const any = ( views: string[] ) => views.length > 0;
 async function fullLoadViews( page: Page, slug: string ): Promise< string[] > {
 	await openMember( page, slug );
 	const views = [ ...new Set( await waitForViews( page, 0, any ) ) ];
-	test.skip( ! views.length, `${ slug } records no page view on a full load either` );
+	// The CI site always records views. Another site may not, for example with Tracks off.
+	test.skip(
+		! views.length && ! process.env.CI,
+		`${ slug } records no page view on a full load either`
+	);
+	expect( views, `${ slug } records a page view on a full load` ).not.toEqual( [] );
 	return views;
 }
 

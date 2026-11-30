@@ -31,21 +31,25 @@ test.describe( 'Admin shell: history', () => {
 		await installShellProbe( page );
 	} );
 
-	test( 'Back and Forward step through members one click at a time', async ( { page } ) => {
-		await openMember( page, 'my-jetpack' );
-		const start = await historyLength( page );
-		await switchTo( page, FORMS );
-		await switchTo( page, 'my-jetpack' );
-		expect( await historyLength( page ), 'one entry per click' ).toBe( start + 2 );
+	test(
+		'Back and Forward step through members one click at a time',
+		{ tag: '@smoke' },
+		async ( { page } ) => {
+			await openMember( page, 'my-jetpack' );
+			const start = await historyLength( page );
+			await switchTo( page, FORMS );
+			await switchTo( page, 'my-jetpack' );
+			expect( await historyLength( page ), 'one entry per click' ).toBe( start + 2 );
 
-		await back( page, FORMS );
-		await expectShown( page, FORMS );
-		await back( page, 'my-jetpack' );
-		expect( await where( page ) ).toMatch( /^\?page=my-jetpack/ );
-		await forward( page, FORMS );
-		await forward( page, 'my-jetpack' );
-		await expectShown( page, 'my-jetpack' );
-	} );
+			await back( page, FORMS );
+			await expectShown( page, FORMS );
+			await back( page, 'my-jetpack' );
+			expect( await where( page ) ).toMatch( /^\?page=my-jetpack/ );
+			await forward( page, FORMS );
+			await forward( page, 'my-jetpack' );
+			await expectShown( page, 'my-jetpack' );
+		}
+	);
 
 	/* `p` routes inside a product: each tab is a history entry, in and out of the shell. */
 	const tabRoutes = [

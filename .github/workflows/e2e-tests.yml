@@ -7,6 +7,9 @@ on:
       - '**/changelog/**'
   repository_dispatch:
     types: [ 'e2e tests**' ]
+  schedule:
+    # Daily, for the projects marked `scheduled` in e2e-matrix.js.
+    - cron: '43 4 * * *'
   workflow_dispatch:
     inputs:
       wp_version:
@@ -16,6 +19,7 @@ on:
 
 concurrency:
   # wp_version keeps concurrent dispatches for different WordPress versions from cancelling each other.
+  # The event name keeps pushes, which arrive as repository_dispatch, from cancelling scheduled runs.
   group: e2e-tests-${{ github.event_name }}-${{ github.ref }}-${{ case( github.event_name == 'repository_dispatch', github.event.action, '' ) }}-${{ inputs.wp_version }}
   cancel-in-progress: true
 
@@ -35,7 +39,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5  # 2025-11-20: The pnpm install may take a few minutes on cache miss.
     # Only run tests in the main repository
-    if: github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name
+    if: >
+      github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name &&
+      ( github.event_name != 'schedule' || github.repository == 'Automattic/jetpack' )
     outputs:
       matrix: ${{ steps.evaluate.outputs.matrix }}
       build-matrix: ${{ steps.evaluate.outputs.build-matrix }}
@@ -61,6 +67,8 @@ jobs:
         id: evaluate
         env:
           DISPATCH_REPO: ${{ github.event.client_payload.repository }}
+          DISPATCH_REF_NAME: ${{ github.event.client_payload.ref_name }}
+          DISPATCH_REF_TYPE: ${{ github.event.client_payload.ref_type }}
           WP_VERSION: ${{ inputs.wp_version }}
         run: |
           MATRIX="$(node .github/files/e2e-tests/e2e-matrix.js)"
@@ -165,8 +173,8 @@ jobs:
       # Used in tests for enhanced reporting of global projects. The WordPress version is part of the
       # name so the two runs of a project are distinguishable in the report.
       PROJECT_NAME: '${{ matrix.project }} WP ${{ matrix.wpVersion }}'
-      # Admin shell suite: Chromium on pull requests, every browser after merge and on manual runs.
-      ADMIN_SHELL_BROWSERS: ${{ case( github.event_name == 'repository_dispatch' || github.event_name == 'workflow_dispatch', 'chromium,firefox,webkit', 'chromium' ) }}
+      # Admin shell suite: every browser, unless e2e-matrix.js narrows it.
+      ADMIN_SHELL_BROWSERS: ${{ matrix.browsers || 'chromium,firefox,webkit' }}
     strategy:
       fail-fast: false
       matrix:
@@ -343,9 +351,14 @@ jobs:
       actions: read
       # actions/checkout, actions/download-artifact
       contents: read
-    # Only mirror-repo dispatches notify. PR feedback is already in the GitHub Checks UI, and a manual
-    # dispatch has a human watching it who doesn't need the channel told.
-    if: ${{ always() && needs.e2e-tests.result != 'cancelled' && github.event_name == 'repository_dispatch' }}
+    # Only mirror-repo dispatches and scheduled runs notify. PR feedback is already in the GitHub Checks UI,
+    # and a manual dispatch has a human watching it who doesn't need the channel told.
+    # A timed-out job counts as cancelled. No push replaces a scheduled run, so there that's worth reporting.
+    if: >
+      always() && (
+        github.event_name == 'repository_dispatch' && needs.e2e-tests.result != 'cancelled' ||
+        github.event_name == 'schedule' && github.repository == 'Automattic/jetpack'
+      )
     needs: [e2e-tests]
 
     steps:

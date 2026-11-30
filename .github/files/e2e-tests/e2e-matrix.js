@@ -47,6 +47,7 @@ const projects = [
 		// On pull requests: WordPress latest only, and only the @smoke tests unless the PR itself changes one of these projects or files.
 		pullRequest: {
 			wpVersions: [ 'latest' ],
+			browsers: 'chromium',
 			fullSuiteFor: [
 				'packages/admin-ui',
 				'packages/my-jetpack',
@@ -61,6 +62,10 @@ const projects = [
 				'packages/newsletter',
 				'packages/seo',
 				'packages/videopress',
+				'packages/monetize',
+				'packages/premium-analytics',
+				// The shell imports its view transitions.
+				'packages/wp-build-polyfills',
 			],
 			// The suite itself, and its CI files (when the PR also reaches the plugin).
 			fullSuiteForFiles: new RegExp(
@@ -70,6 +75,9 @@ const projects = [
 				].join( '|' )
 			),
 		},
+		// On pushes to the mirror's trunk. The scheduled run covers the other browsers and WordPress version.
+		mirrorTrunk: { wpVersions: [ 'latest' ], browsers: 'chromium' },
+		scheduled: true,
 	},
 	{
 		project: 'Jetpack sync',
@@ -289,13 +297,13 @@ switch ( process.env.GITHUB_EVENT_NAME ) {
 				pushBothVersions( project );
 				continue;
 			}
-			const { fullSuiteFor, fullSuiteForFiles } = project.pullRequest;
+			const { wpVersions, browsers, fullSuiteFor, fullSuiteForFiles } = project.pullRequest;
 			const direct = directlyChangedProjects();
 			const smoke =
 				! fullSuiteFor.some( slug => direct.has( slug ) ) &&
 				! changedFiles().some( file => fullSuiteForFiles.test( file ) );
-			for ( const wpVersion of project.pullRequest.wpVersions ) {
-				matrix.push( { ...project, wpVersion, smoke } );
+			for ( const wpVersion of wpVersions ) {
+				matrix.push( { ...project, wpVersion, browsers, smoke } );
 			}
 		}
 		break;
@@ -323,17 +331,32 @@ switch ( process.env.GITHUB_EVENT_NAME ) {
 		}
 		break;
 	}
+	case 'schedule':
+		for ( const project of projects.filter( ( { scheduled } ) => scheduled ) ) {
+			pushBothVersions( project );
+		}
+		break;
 	case 'repository_dispatch':
 		if ( process.env.DISPATCH_REPO ) {
 			const repoName = process.env.DISPATCH_REPO.split( '/' )[ 1 ];
+			const isTrunk =
+				process.env.DISPATCH_REF_TYPE === 'branch' && process.env.DISPATCH_REF_NAME === 'trunk';
 
 			for ( const project of projects ) {
 				const packageJson = JSON.parse(
 					fs.readFileSync( `${ project.path }/package.json`, 'utf8' )
 				);
 
-				if ( packageJson?.ci?.mirrorName === repoName ) {
+				if ( packageJson?.ci?.mirrorName !== repoName ) {
+					continue;
+				}
+				if ( ! isTrunk || ! project.mirrorTrunk ) {
 					pushBothVersions( project );
+					continue;
+				}
+				const { wpVersions, browsers } = project.mirrorTrunk;
+				for ( const wpVersion of wpVersions ) {
+					matrix.push( { ...project, wpVersion, browsers } );
 				}
 			}
 		} else {
@@ -344,5 +367,7 @@ switch ( process.env.GITHUB_EVENT_NAME ) {
 		console.error( `Unsupported GITHUB_EVENT_NAME ${ process.env.GITHUB_EVENT_NAME }.` );
 }
 
-// `pullRequest` is input for this script, not for the workflow.
-console.log( JSON.stringify( matrix.map( ( { pullRequest, ...entry } ) => entry ) ) );
+// These are input for this script, not for the workflow.
+console.log(
+	JSON.stringify( matrix.map( ( { pullRequest, mirrorTrunk, scheduled, ...entry } ) => entry ) )
+);
