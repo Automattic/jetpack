@@ -34,9 +34,14 @@ function renderWidget( reportParams = getDefaultQueryParams( false, 'last-7-days
 
 describe( 'TopAiCompanies', () => {
 	beforeEach( () => {
+		jest.useFakeTimers();
 		queryClient.clear();
 		mockApiFetch.mockReset();
 		mockApiFetch.mockResolvedValue( PROVIDERS_RESPONSE );
+	} );
+
+	afterEach( () => {
+		jest.useRealTimers();
 	} );
 
 	it( 'ranks the companies by requests, with the bots nobody owns last', async () => {
@@ -64,18 +69,17 @@ describe( 'TopAiCompanies', () => {
 	} );
 
 	it( 'opens a company onto its bots and comes back to the companies', async () => {
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		renderWidget();
 
-		await userEvent.click(
-			await screen.findByRole( 'button', { name: 'View the bots of OpenAI' } )
-		);
+		await user.click( await screen.findByRole( 'button', { name: 'View the bots of OpenAI' } ) );
 
 		const bots = await screen.findByRole( 'list' );
 		expect( within( bots ).getByText( 'GPTBot' ) ).toBeInTheDocument();
 		expect( within( bots ).getByText( 'ChatGPT-User' ) ).toBeInTheDocument();
 		expect( within( bots ).queryByText( 'ClaudeBot' ) ).not.toBeInTheDocument();
 
-		await userEvent.click( screen.getByRole( 'button', { name: 'All companies' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'All companies' } ) );
 
 		await expect(
 			screen.findByRole( 'button', { name: 'View the bots of Anthropic' } )
@@ -151,11 +155,12 @@ describe( 'TopAiCompanies', () => {
 	} );
 
 	it( 'offers a retry for a failure that can heal, and loads the companies on it', async () => {
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		mockApiFetch.mockRejectedValueOnce( { status: 403, code: 'no_connection' } );
 
 		renderWidget();
 
-		await userEvent.click( await screen.findByRole( 'button', { name: 'Retry' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Retry' } ) );
 
 		await expect( screen.findByText( 'OpenAI' ) ).resolves.toBeInTheDocument();
 	} );
