@@ -272,8 +272,6 @@ class Checkpoint {
 			if ( is_wp_error( $identity ) ) {
 				self::refuse( $identity );
 			}
-
-			Passport::issue( $identity );
 		} else {
 			$identity = Passport::read();
 
@@ -283,6 +281,9 @@ class Checkpoint {
 				self::refuse( new WP_Error( 'code_expired', '', array( 'status' => 403 ) ) );
 			}
 		}
+
+		// Reissued on every comment, so the passport lapses only after LIFETIME without one.
+		Passport::issue( $identity );
 
 		$this->identity = $identity;
 
