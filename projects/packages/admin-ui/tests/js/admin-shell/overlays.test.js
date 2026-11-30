@@ -125,6 +125,49 @@ describe( 'overlays', () => {
 		expect( gone ).toHaveBeenCalled();
 	} );
 
+	const LIVE_REGION = '<div class="a11y-speak-region"></div>';
+	const WRAP = '<div id="wpwrap"></div>';
+
+	// Exits past the 500 ms to start closing, so the wait for the document can't share that clock.
+	it.each( [
+		[ 'until a closed modal gives the live regions back', LIVE_REGION, 800, 900, 900 ],
+		[ 'only 500 ms more when something else keeps the page hidden', WRAP, 800, null, 1300 ],
+		[ 'no longer for the page when a dialog stays open', WRAP, null, null, 500 ],
+	] )( 'waits %s', async ( _, html, exitAfter, releaseAfter, settlesAt ) => {
+		const wrap = await addToBody( html );
+		wrap.setAttribute( 'aria-hidden', 'true' );
+		const modal = await addToBody( '<div><div role="dialog"></div></div>' );
+		modal.addEventListener( 'keydown', event => {
+			if ( exitAfter ) {
+				animatingOut( event.target );
+				setTimeout( () => modal.remove(), exitAfter );
+			}
+			if ( releaseAfter ) {
+				setTimeout( () => wrap.removeAttribute( 'aria-hidden' ), releaseAfter );
+			}
+		} );
+		jest.useFakeTimers();
+
+		const done = jest.fn();
+		closeDialogsOf( 'my-jetpack' ).then( done );
+		await jest.advanceTimersByTimeAsync( settlesAt - 50 );
+		expect( done ).not.toHaveBeenCalled();
+		await jest.advanceTimersByTimeAsync( 100 );
+
+		expect( done ).toHaveBeenCalled();
+	} );
+
+	it( 'does not wait for a hidden page when no dialog was open', async () => {
+		( await addToBody( WRAP ) ).setAttribute( 'aria-hidden', 'true' );
+		jest.useFakeTimers();
+
+		const done = jest.fn();
+		closeDialogsOf( 'my-jetpack' ).then( done );
+		await jest.advanceTimersByTimeAsync( 0 );
+
+		expect( done ).toHaveBeenCalled();
+	} );
+
 	it( 'does not press Escape again on a dialog a link already closed', async () => {
 		const modal = await addToBody( '<div role="dialog"><a href="#">Open</a></div>' );
 		// Still in the document while it animates out, as when the switch reaches it.
