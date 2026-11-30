@@ -229,15 +229,16 @@ export function trackWizardSetupChoiceSelected( props: {
 }
 
 /**
- * Records a click on an AI tool's Set up link in the "Which AI do you use?" view.
+ * Records a click on an AI tool's Connect or Try again link in the "Which AI do you use?" view.
  *
  * @param tool                  - The agent whose link was clicked.
  * @param props                 - The event properties.
  * @param props.goals_variation - The goals step's experiment variation.
+ * @param props.try_again       - Whether the link was Try again, on a tool still not connected.
  */
 export function trackWizardMcpLinkClicked(
 	tool: 'chatgpt' | 'claude',
-	props: { goals_variation: string | null }
+	props: { goals_variation: string | null; try_again: 'true' | 'false' }
 ): void {
 	record( `jetpack_ai_launchpad_wizard_mcp_${ tool }_clicked`, props );
 }
@@ -253,7 +254,7 @@ export function trackWizardMcpScreenViewed( props: { goals_variation: string | n
 }
 
 /**
- * Records the "Which AI do you use?" view waiting for a connection after a Set up click.
+ * Records the "Which AI do you use?" view starting to wait for a connection after a Connect or Try again click.
  *
  * @param props                 - The event properties.
  * @param props.goals_variation - The goals step's experiment variation.

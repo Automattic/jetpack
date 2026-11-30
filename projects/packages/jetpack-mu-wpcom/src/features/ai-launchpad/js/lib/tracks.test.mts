@@ -122,12 +122,14 @@ describe( 'ai-launchpad tracks', () => {
 			'wizard_mcp_chatgpt_clicked',
 			fire( props => trackWizardMcpLinkClicked( 'chatgpt', props ), {
 				goals_variation: 'bring_your_ai_tool',
+				try_again: 'false' as const,
 			} ),
 		],
 		[
 			'wizard_mcp_claude_clicked',
 			fire( props => trackWizardMcpLinkClicked( 'claude', props ), {
 				goals_variation: 'bring_your_ai_tool',
+				try_again: 'true' as const,
 			} ),
 		],
 		[
