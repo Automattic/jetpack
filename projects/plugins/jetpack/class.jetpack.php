@@ -958,7 +958,7 @@ class Jetpack {
 	/**
 	 * Keep Stats v2 from starting WooCommerce Analytics store tracking while that module is off.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param bool $enabled Whether store tracking is on.
 	 * @return bool

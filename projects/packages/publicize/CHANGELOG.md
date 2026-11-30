@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.90.1] - 2026-11-30
+### Changed
+- Admin shell: Decide whether the dashboard joins the shell with the same check that registers its page. [#55310]
+- Admin shell: Pass the dashboard page data through the shell member `data` key. [#55309]
+
 ## [0.90.0] - 2026-11-23
 ### Added
 - Social: Add abilities to list connections, share a published post and delete a connection. [#54547]
@@ -1770,6 +1775,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Update package.json metadata.
 
+[0.90.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.90.0...v0.90.1
 [0.90.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.89.0...v0.90.0
 [0.89.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.10...v0.89.0
 [0.88.10]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.9...v0.88.10

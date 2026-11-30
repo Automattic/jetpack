@@ -14,7 +14,7 @@ use WP_REST_Request;
  * status on WooCommerce › Analytics › Settings shows it.
  *
  * @internal
- * @since $$next-version$$
+ * @since 0.6.0
  */
 class Local_Data_Status {
 

@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.65.0] - 2026-11-30
+### Changed
+- VideoPress block and shortcode: play videos in the page on iPhones by default, instead of opening the system fullscreen player. Turning "Play Inline" off still gets the fullscreen player. [#55068]
+
 ## [0.64.0] - 2026-11-30
 ### Added
 - Dashboard: Show a notice on every tab while only logged-in users can play your videos. [#55392]
@@ -2469,6 +2473,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created empty package [#24952]
 
+[0.65.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.63.1...v0.64.0
 [0.63.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.63.0...v0.63.1
 [0.63.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.62.0...v0.63.0

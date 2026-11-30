@@ -1961,7 +1961,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/stats",
-                "reference": "8be3916958abc43d38cb99f1b4941d7cd1c60433"
+                "reference": "45dbcb9023697b1ef0bcf4b2765c57bfb6dc4dbb"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -1989,7 +1989,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-stats/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.25.x-dev"
+                    "dev-trunk": "0.26.x-dev"
                 },
                 "textdomain": "jetpack-stats-pkg"
             },
