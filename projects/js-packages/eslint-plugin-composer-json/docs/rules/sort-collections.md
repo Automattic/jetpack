@@ -71,6 +71,15 @@ Several collections are sorted by default. The effective configuration works sim
 	"extra": "natural",
 	"provide": "packages",
 	"replace": "packages",
+	"repositories.[]": [
+		"name",
+		"type",
+		"url",
+		"canonical",
+		"only",
+		"exclude",
+		"options"
+	],
 	"require": "packages",
 	"require-dev": "packages",
 	"scripts": [

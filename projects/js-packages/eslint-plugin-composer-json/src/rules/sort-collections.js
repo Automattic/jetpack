@@ -71,6 +71,7 @@ export const defaultCollections = {
 	extra: 'natural',
 	provide: 'packages',
 	replace: 'packages',
+	'repositories.[]': [ 'name', 'type', 'url', 'canonical', 'only', 'exclude', 'options' ],
 	require: 'packages',
 	'require-dev': 'packages',
 	scripts: [
