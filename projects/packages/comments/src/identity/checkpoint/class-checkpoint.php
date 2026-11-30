@@ -272,6 +272,9 @@ class Checkpoint {
 			if ( is_wp_error( $identity ) ) {
 				self::refuse( $identity );
 			}
+
+			// Ahead of core's checks. The code is spent, so a rejected comment must not cost the sign-in.
+			Passport::issue( $identity );
 		} else {
 			$identity = Passport::read();
 
@@ -280,10 +283,15 @@ class Checkpoint {
 			if ( null === $identity ) {
 				self::refuse( new WP_Error( 'code_expired', '', array( 'status' => 403 ) ) );
 			}
-		}
 
-		// Reissued on every comment, so the passport lapses only after LIFETIME without one.
-		Passport::issue( $identity );
+			// Renewed only once the comment saves, so the passport lapses after LIFETIME without one.
+			add_action(
+				'comment_post',
+				static function () use ( $identity ) {
+					Passport::issue( $identity );
+				}
+			);
+		}
 
 		$this->identity = $identity;
 
