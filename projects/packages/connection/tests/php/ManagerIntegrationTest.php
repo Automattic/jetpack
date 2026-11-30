@@ -1001,6 +1001,68 @@ class ManagerIntegrationTest extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Test that a signed multipart POST verifies whatever the host's `arg_separator.output` is.
+	 *
+	 * @dataProvider arg_separator_provider
+	 *
+	 * @param string $arg_separator The host's `arg_separator.output` setting.
+	 */
+	#[DataProvider( 'arg_separator_provider' )]
+	public function test_verify_xml_rpc_signature_accepts_multipart_body( $arg_separator ) {
+		$original_server = $_SERVER;
+		$original_get    = $_GET;
+		$original_post   = $_POST;
+
+		Constants::set_constant( 'JETPACK__API_VERSION', 1 );
+		\Jetpack_Options::update_option( 'blog_token', 'blogkey.blogsecret' );
+
+		$_POST = array(
+			'_jetpack_is_multipart' => '1',
+			'action'                => 'jetpack_upload_file',
+			'title'                 => 'A photo',
+		);
+
+		$signed_body = http_build_query( $_POST, '', '&' ); // As WordPress.com signs it.
+
+		$_GET['token']     = 'blogkey:1:0';
+		$_GET['timestamp'] = (string) time();
+		$_GET['nonce']     = wp_generate_password( 10, false );
+		$_GET['body-hash'] = $this->manager->sha1_base64( $signed_body );
+
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$_SERVER['HTTP_HOST']      = 'example.org';
+		$_SERVER['REQUEST_URI']    = '/wp-admin/admin-ajax.php';
+
+		$_GET['signature'] = ( new \Jetpack_Signature( 'blogkey.blogsecret' ) )->sign_current_request( array( 'body' => $signed_body ) );
+
+		ini_set( 'arg_separator.output', $arg_separator ); // phpcs:ignore WordPress.PHP.IniSet.Risky
+		$result = $this->manager->verify_xml_rpc_signature();
+
+		// Clean up before asserting, so a failed assertion cannot leak state into other tests.
+		ini_restore( 'arg_separator.output' );
+		$_SERVER = $original_server;
+		$_GET    = $original_get;
+		$_POST   = $original_post;
+		Error_Handler::get_instance()->delete_all_errors();
+		\Jetpack_Options::delete_option( 'blog_token' );
+
+		$this->assertIsArray( $result );
+		$this->assertSame( 'blogkey', $result['token_key'] );
+	}
+
+	/**
+	 * Data provider for test_verify_xml_rpc_signature_accepts_multipart_body.
+	 *
+	 * @return array
+	 */
+	public static function arg_separator_provider() {
+		return array(
+			'PHP default'       => array( '&' ),
+			'php.ini hardening' => array( '&amp;' ),
+		);
+	}
+
+	/**
 	 * Data provider for test_remote_request_labels_outgoing_errors.
 	 *
 	 * @return array

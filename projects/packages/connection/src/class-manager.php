@@ -603,7 +603,8 @@ class Manager {
 
 			ksort( $post_data );
 
-			$body = http_build_query( stripslashes_deep( $post_data ) );
+			// WordPress.com signs with '&'; without it, a host's arg_separator.output breaks the body hash.
+			$body = http_build_query( stripslashes_deep( $post_data ), '', '&' );
 		} elseif ( $this->raw_post_data === null ) {
 			$body = file_get_contents( 'php://input' );
 		} else {
