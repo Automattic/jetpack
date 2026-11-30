@@ -4,6 +4,11 @@
 import { getDatePart } from '@jetpack-premium-analytics/datetime';
 import type { ReportParams } from '../utils/search';
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** Days the pre-aggregated edge table serves at once; a longer window gets a 400 no retry fixes. */
+export const EDGE_ROLLUP_MAX_DAYS = 366;
+
 /**
  * A report window as the edge templates of `stats/ua-queries` take it: whole
  * days, with an exclusive `end`.
@@ -15,7 +20,7 @@ export function edgeWindow( params: Pick< ReportParams, 'from' | 'to' > ) {
 	const start = getDatePart( params.from ) || undefined;
 	const lastDay = Date.parse( `${ getDatePart( params.to ) }T00:00:00Z` );
 	const end = Number.isFinite( lastDay )
-		? new Date( lastDay + 24 * 60 * 60 * 1000 ).toISOString().slice( 0, 10 )
+		? new Date( lastDay + MS_PER_DAY ).toISOString().slice( 0, 10 )
 		: undefined;
 
 	return { start, end };
