@@ -82,7 +82,7 @@ describe( 'TopAiCompanies', () => {
 		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
 		expect( screen.queryByText( 'Companies' ) ).not.toBeInTheDocument();
 
-		await user.click( screen.getByRole( 'button', { name: 'All companies' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'All AI companies' } ) );
 
 		await expect(
 			screen.findByRole( 'button', { name: 'View the bots of Anthropic' } )
