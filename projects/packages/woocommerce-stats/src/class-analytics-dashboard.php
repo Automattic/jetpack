@@ -119,6 +119,7 @@ class Analytics_Dashboard {
 
 	/**
 	 * Filter through which WooCommerce detection is resolved, for hosts and tests without the plugin.
+	 * The WooCommerce tab also needs WooCommerce 7.5 or later loaded, which the filter cannot fake.
 	 */
 	const WOOCOMMERCE_AVAILABLE_FILTER = 'jetpack_woocommerce_stats_woocommerce_available';
 

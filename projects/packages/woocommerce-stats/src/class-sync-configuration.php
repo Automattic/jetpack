@@ -107,6 +107,8 @@ class Sync_Configuration {
 	/**
 	 * Whether the active WooCommerce is one the shared WooCommerce Analytics module supports.
 	 *
+	 * @internal Called only by Analytics_Dashboard; other plugins should use the Sync module's check.
+	 *
 	 * @return bool
 	 */
 	public static function is_woocommerce_supported(): bool {
