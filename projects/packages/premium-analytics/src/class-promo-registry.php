@@ -10,14 +10,14 @@ namespace Automattic\Jetpack\PremiumAnalytics;
 /**
  * Stores Promo instances keyed by slug.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  */
 final class Promo_Registry {
 
 	/**
 	 * Placements a promo may render in.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string[]
 	 */
 	const PLACEMENTS = array( 'options-menu', 'settings' );
@@ -25,7 +25,7 @@ final class Promo_Registry {
 	/**
 	 * Call-to-action variants a promo may use.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string[]
 	 */
 	const CTA_VARIANTS = array( 'primary', 'secondary' );
@@ -54,7 +54,7 @@ final class Promo_Registry {
 	/**
 	 * Registers a promo.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 *
 	 * @param string $slug Promo identifier, namespaced like `acme/offer`.
 	 * @param array  $args Optional. Promo arguments.
@@ -102,7 +102,7 @@ final class Promo_Registry {
 	 *
 	 * @internal
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 *
 	 * @param callable $compute Applies the gates to the registered promos.
 	 * @return Promo[] The gated promos.
@@ -118,7 +118,7 @@ final class Promo_Registry {
 	/**
 	 * Retrieves all registered promos.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 *
 	 * @return Promo[] Map of `$slug => $promo` pairs.
 	 */
@@ -129,7 +129,7 @@ final class Promo_Registry {
 	/**
 	 * Checks if a promo is registered.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 *
 	 * @param string $slug Promo identifier.
 	 * @return bool True if registered.
@@ -141,7 +141,7 @@ final class Promo_Registry {
 	/**
 	 * Utility method to retrieve the main instance of the class.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 *
 	 * @return Promo_Registry The main instance.
 	 */
@@ -189,7 +189,7 @@ final class Promo_Registry {
 	 */
 	private function refuse( $message ) {
 		// One line: tools/replace-next-version-tag.sh only rewrites the token in a single-line call.
-		_doing_it_wrong( __CLASS__ . '::register', esc_html( $message ), 'jetpack-premium-analytics-$$next-version$$' );
+		_doing_it_wrong( __CLASS__ . '::register', esc_html( $message ), 'jetpack-premium-analytics-0.20.0' );
 		return false;
 	}
 }

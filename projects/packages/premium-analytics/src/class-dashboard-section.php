@@ -130,7 +130,7 @@ final class Dashboard_Section {
 	 * Whether the section needs the site's Jetpack connection. On a disconnected site, a section that
 	 * does not keeps working, and the others show a prompt to connect it.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var bool
 	 */
 	public $requires_connection = true;
