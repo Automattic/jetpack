@@ -152,6 +152,16 @@ class Proposals_Preview {
 		}
 		// Checked before the overlay, whose filters would report the proposed values as live.
 		self::$outdated = (bool) Proposals::find_conflicts( $proposal );
+
+		/**
+		 * Fires when a person opens the preview of a pending proposal.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param array $proposal The proposal.
+		 * @param bool  $outdated Whether the live content changed, so the preview shows the live site.
+		 */
+		do_action( 'jetpack_proposals_previewed', $proposal, self::$outdated );
 		if ( self::$outdated ) {
 			return;
 		}

@@ -84,6 +84,11 @@ class Proposals_Preview_Test extends Proposals_TestCase {
 			throw new RuntimeException( 'redirected' );
 		};
 		add_filter( 'wp_redirect', $redirector );
+		$previewed = array();
+		$recorder  = static function ( $proposal, $outdated ) use ( &$previewed ) {
+			$previewed[] = array( $proposal['id'], $outdated );
+		};
+		add_action( 'jetpack_proposals_previewed', $recorder, 10, 2 );
 
 		$_GET = $get; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		try {
@@ -93,12 +98,14 @@ class Proposals_Preview_Test extends Proposals_TestCase {
 		} finally {
 			remove_filter( 'wp_die_handler', $handler );
 			remove_filter( 'wp_redirect', $redirector );
+			remove_action( 'jetpack_proposals_previewed', $recorder );
 			$_GET = array(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		}
 
 		return Proposals_Preview::state() + array(
-			'died'     => $died,
-			'redirect' => $redirect,
+			'died'      => $died,
+			'redirect'  => $redirect,
+			'previewed' => $previewed,
 		);
 	}
 
@@ -198,6 +205,7 @@ class Proposals_Preview_Test extends Proposals_TestCase {
 
 		$this->assertTrue( $state['outdated'] );
 		$this->assertSame( array(), $state['handlers'] );
+		$this->assertSame( array( array( $proposal['id'], true ) ), $state['previewed'], 'the view is reported as outdated' );
 		ob_start();
 		Proposals_Preview::render_bar();
 		$this->assertStringContainsString( 'This proposal is out of date', ob_get_clean() );
@@ -313,6 +321,7 @@ class Proposals_Preview_Test extends Proposals_TestCase {
 
 		$this->assertSame( 'applied', $preview['proposal']['status'] );
 		$this->assertNull( self::overlay( $preview ) );
+		$this->assertSame( array(), $preview['previewed'], 'only pending proposals report a preview' );
 	}
 
 	public function test_preview_marks_only_the_main_query_as_a_preview(): void {
