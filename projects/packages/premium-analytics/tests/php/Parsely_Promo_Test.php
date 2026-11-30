@@ -110,6 +110,8 @@ class Parsely_Promo_Test extends BaseTestCase {
 		$this->assertSame( 'analytics/traffic', $promo->target );
 		$this->assertSame( PARSELY_PROMO_CARD_MODULE_ID, $promo->render_module );
 		$this->assertTrue( $promo->dismissible );
+		// The card's only heading: the module draws this string, so a change here is a copy change.
+		$this->assertSame( 'You’ve outgrown counting.', $promo->title );
 		$this->assertSame( 'Upgrade to Parse.ly', $promo->cta_label );
 	}
 

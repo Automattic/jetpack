@@ -1,13 +1,7 @@
 /**
  * External dependencies
  */
-import {
-	Card,
-	IconButton,
-	Stack,
-	Text,
-	VisuallyHidden,
-} from '@jetpack-premium-analytics/externals';
+import { Card, IconButton, Stack, Text } from '@jetpack-premium-analytics/externals';
 import { __ } from '@wordpress/i18n';
 import { close } from '@wordpress/icons';
 import {
@@ -16,7 +10,6 @@ import {
 	Suspense,
 	useCallback,
 	useEffect,
-	useId,
 	useMemo,
 	useRef,
 	useState,
@@ -24,10 +17,10 @@ import {
 /**
  * Internal dependencies
  */
-import { usePromoDismissal, useTrackEvent } from '../../hooks';
+import { promoSlotKey, usePromoDismissal, useTrackEvent } from '../../hooks';
 import { PromoCta } from './promo-cta';
 import type { PromoRenderProps } from './types';
-import type { Promo, PromoPlacement } from '@jetpack-premium-analytics/data';
+import type { Promo } from '@jetpack-premium-analytics/data';
 import type { ComponentType, ReactNode } from 'react';
 
 export type PromoCardProps = {
@@ -61,13 +54,13 @@ class PromoModuleBoundary extends Component< PromoModuleBoundaryProps, { failed:
 	}
 }
 
-const viewedPlacements = new Set< PromoPlacement >();
+const viewedSlots = new Set< string >();
 
 /**
- * Forget the placements whose view was recorded this load. Test-only.
+ * Forget the slots whose view was recorded this load. Test-only.
  */
 export function resetPromoViewsForTesting() {
-	viewedPlacements.clear();
+	viewedSlots.clear();
 }
 
 /**
@@ -85,14 +78,14 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 	const trackEvent = useTrackEvent();
 
 	const cardRef = useRef< HTMLDivElement >( null );
-	const titleId = useId();
+	const slotKey = promoSlotKey( placement, promo.target );
 
 	// On its first intersection, not on mount: the Settings card is the last thing on the page, so a
 	// view recorded on load would report an impression that nobody had.
 	useEffect( () => {
 		const card = cardRef.current;
 
-		if ( isDismissed || ! card || viewedPlacements.has( placement ) ) {
+		if ( isDismissed || ! card || viewedSlots.has( slotKey ) ) {
 			return;
 		}
 
@@ -103,8 +96,8 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 
 			observer.disconnect();
 
-			if ( ! viewedPlacements.has( placement ) ) {
-				viewedPlacements.add( placement );
+			if ( ! viewedSlots.has( slotKey ) ) {
+				viewedSlots.add( slotKey );
 				trackEvent( 'jetpack_premium_analytics_promo_view', { slug, placement } );
 			}
 		} );
@@ -112,7 +105,7 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 		observer.observe( card );
 
 		return () => observer.disconnect();
-	}, [ isDismissed, placement, slug, trackEvent ] );
+	}, [ isDismissed, slotKey, placement, slug, trackEvent ] );
 
 	const trackClick = useCallback(
 		( label: string ) =>
@@ -154,8 +147,15 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 		return null;
 	}
 
+	// The heading moves into the content region behind a module, which draws its own, so every
+	// state the module leaves on screen still carries one.
 	const promoCopy = (
 		<Stack direction="column" gap="md" align="flex-start">
+			{ ModuleContent && (
+				<Text variant="heading-lg" render={ <h3 /> }>
+					{ promo.title }
+				</Text>
+			) }
 			<Text variant="body-md">{ promo.description }</Text>
 			<PromoCta
 				href={ promo.cta_url }
@@ -166,11 +166,12 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 		</Stack>
 	);
 
+	// Named from the title rather than from the heading element, which a module owns.
 	return (
 		<Card.Root
 			ref={ cardRef }
 			role="complementary"
-			aria-labelledby={ titleId }
+			aria-label={ promo.title }
 			data-testid="promo-card"
 		>
 			{ /* Keep this the card's first child: Card.Root gives a later one different padding. */ }
@@ -181,13 +182,7 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 					align="center"
 					gap="md"
 				>
-					{ /* Hidden rather than dropped behind a module, so the card keeps its place in the heading outline and its name. */ }
-					<Card.Title
-						id={ titleId }
-						render={ ModuleContent ? <VisuallyHidden render={ <h3 /> } /> : <h3 /> }
-					>
-						{ promo.title }
-					</Card.Title>
+					{ ! ModuleContent && <Card.Title render={ <h3 /> }>{ promo.title }</Card.Title> }
 					{ dismissible && (
 						<IconButton
 							icon={ close }

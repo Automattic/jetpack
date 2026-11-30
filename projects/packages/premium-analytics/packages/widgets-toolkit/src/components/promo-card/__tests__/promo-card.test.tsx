@@ -2,7 +2,7 @@
  * External dependencies
  */
 import jetpackAnalytics from '@automattic/jetpack-analytics';
-import { DASHBOARD_PREFERENCES_SCOPE, type Promo } from '@jetpack-premium-analytics/data';
+import { DASHBOARD_PREFERENCES_SCOPE } from '@jetpack-premium-analytics/data';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { dispatch } from '@wordpress/data';
@@ -10,10 +10,11 @@ import { store as preferencesStore } from '@wordpress/preferences';
 /**
  * Internal dependencies
  */
+import { makePromo } from '../../../../../../tests/js/promo-test-utils';
 import { resetPromoDismissalForTesting } from '../../../hooks';
 import { PromoCard, resetPromoViewsForTesting, type PromoCardProps } from '../promo-card';
 import type { PromoRenderProps } from '../types';
-import type { ComponentProps, ComponentType, JSX } from 'react';
+import type { ComponentType, JSX } from 'react';
 
 jest.mock(
 	'@automattic/jetpack-script-data',
@@ -27,21 +28,7 @@ jest.mock(
 
 jest.mock( '@jetpack-premium-analytics/externals', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/externals' ),
-	ButtonLink: ( {
-		variant,
-		openInNewTab,
-		children,
-		...props
-	}: ComponentProps< 'a' > & { variant: string; openInNewTab?: boolean } ) => (
-		<a
-			data-variant={ variant }
-			data-opens-in-new-tab={ openInNewTab ? 'true' : undefined }
-			target={ openInNewTab ? '_blank' : undefined }
-			{ ...props }
-		>
-			{ children }
-		</a>
-	),
+	...jest.requireActual( '../../../../../../tests/js/promo-test-utils' ).mockPromoExternals,
 } ) );
 
 const recordEvent = jest.mocked( jetpackAnalytics.tracks.recordEvent );
@@ -88,22 +75,6 @@ const scrollIntoView = () =>
 			);
 	} );
 
-const makePromo = ( overrides: Partial< Promo > = {} ): Promo => ( {
-	slug: 'acme/offer',
-	placement: 'settings',
-	target: null,
-	order: 10,
-	title: 'Grow with Acme',
-	description: 'Reach more readers.',
-	cta_label: 'Try Acme',
-	cta_url: 'https://example.com/acme',
-	cta_variant: 'primary',
-	dismissible: true,
-	snooze_days: 90,
-	render_module: null,
-	...overrides,
-} );
-
 const seed = ( value: unknown ) =>
 	dispatch( preferencesStore ).set(
 		DASHBOARD_PREFERENCES_SCOPE,
@@ -116,6 +87,7 @@ const setupUser = () => userEvent.setup( { advanceTimers: jest.advanceTimersByTi
 function OfferModule( { promo, trackClick }: PromoRenderProps ): JSX.Element {
 	return (
 		<div>
+			<h3>{ promo.title }</h3>
 			<p>{ `Traffic from ${ promo.slug }` }</p>
 			<button type="button" onClick={ () => trackClick( 'learn-more' ) }>
 				Learn more
@@ -160,7 +132,8 @@ describe( 'PromoCard', () => {
 	it( 'renders the title, the description and the CTA for a data-only promo', () => {
 		render( <PromoCard promo={ makePromo() } /> );
 
-		expect( screen.getByText( 'Grow with Acme' ) ).toBeInTheDocument();
+		expect( screen.getAllByRole( 'heading', { name: 'Grow with Acme' } ) ).toHaveLength( 1 );
+		expect( screen.getByRole( 'complementary' ) ).toHaveAccessibleName( 'Grow with Acme' );
 		expect( screen.getByText( 'Reach more readers.' ) ).toBeInTheDocument();
 		const link = screen.getByRole( 'link', { name: /Try Acme/ } );
 		expect( link ).toHaveAttribute( 'href', 'https://example.com/acme' );
@@ -224,6 +197,37 @@ describe( 'PromoCard', () => {
 		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_promo_view', {
 			slug: 'acme/offer',
 			placement: 'settings',
+		} );
+	} );
+
+	it( 'records a view for each section footer, not one for the placement', () => {
+		const traffic = makePromo( {
+			slug: 'acme/traffic',
+			placement: 'section-footer',
+			target: 'traffic',
+		} );
+		const subscribers = makePromo( {
+			slug: 'acme/subscribers',
+			placement: 'section-footer',
+			target: 'subscribers',
+		} );
+		render(
+			<>
+				<PromoCard promo={ traffic } />
+				<PromoCard promo={ subscribers } />
+			</>
+		);
+
+		scrollIntoView();
+
+		expect( recordEvent ).toHaveBeenCalledTimes( 2 );
+		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_promo_view', {
+			slug: 'acme/traffic',
+			placement: 'section-footer',
+		} );
+		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_promo_view', {
+			slug: 'acme/subscribers',
+			placement: 'section-footer',
 		} );
 	} );
 
@@ -293,11 +297,18 @@ describe( 'PromoCard', () => {
 		expect( screen.queryByRole( 'link', { name: /Try Acme/ } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'keeps the promo title as the heading naming the card with a module', async () => {
+	it( 'leaves the heading to the module and keeps the card named', async () => {
 		renderWithModule( resolveTo( OfferModule ) );
 		await settleModule();
 
-		expect( screen.getByRole( 'heading', { name: 'Grow with Acme' } ) ).toBeInTheDocument();
+		expect( screen.getAllByRole( 'heading', { name: 'Grow with Acme' } ) ).toHaveLength( 1 );
+		expect( screen.getByRole( 'complementary' ) ).toHaveAccessibleName( 'Grow with Acme' );
+	} );
+
+	it( 'carries a heading in the instant before the module draws', () => {
+		renderWithModule( () => new Promise( () => {} ) );
+
+		expect( screen.getAllByRole( 'heading', { name: 'Grow with Acme' } ) ).toHaveLength( 1 );
 		expect( screen.getByRole( 'complementary' ) ).toHaveAccessibleName( 'Grow with Acme' );
 	} );
 
@@ -305,7 +316,7 @@ describe( 'PromoCard', () => {
 		renderWithModule( () => Promise.reject( new Error( 'The module is not there.' ) ) );
 		await settleModule();
 
-		expect( screen.getByText( 'Grow with Acme' ) ).toBeInTheDocument();
+		expect( screen.getAllByRole( 'heading', { name: 'Grow with Acme' } ) ).toHaveLength( 1 );
 		expect( screen.getByText( 'Reach more readers.' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /Try Acme/ } ) ).toBeInTheDocument();
 		expect( console ).toHaveErrored();
@@ -315,7 +326,7 @@ describe( 'PromoCard', () => {
 		renderWithModule( resolveTo( BrokenModule ) );
 		await settleModule();
 
-		expect( screen.getByText( 'Grow with Acme' ) ).toBeInTheDocument();
+		expect( screen.getAllByRole( 'heading', { name: 'Grow with Acme' } ) ).toHaveLength( 1 );
 		expect( screen.getByText( 'Reach more readers.' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /Try Acme/ } ) ).toBeInTheDocument();
 		expect( console ).toHaveErrored();

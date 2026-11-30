@@ -16,7 +16,7 @@ import type { JSX } from 'react';
 
 /**
  * The content region of the Upgrade to Parse.ly card: what Parse.ly measures that Stats does not,
- * and where to buy it. The card's frame draws the title and the dismiss control.
+ * and where to buy it. The card's frame draws the dismiss control.
  *
  * @param props            - The component props.
  * @param props.promo      - The promo the card draws, which carries the call to action.
@@ -43,17 +43,17 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 					{ __( 'The next step after Stats', 'jetpack-premium-analytics-pkg' ) }
 				</Text>
 			</Stack>
-			<Text variant="heading-lg" render={ <h4 /> }>
-				{ __( 'You’ve outgrown counting.', 'jetpack-premium-analytics-pkg' ) }
+			<Text variant="heading-lg" render={ <h3 /> }>
+				{ promo.title }
 			</Text>
 			<Text variant="body-md">{ promo.description }</Text>
 			<Text variant="body-md">
 				{ createInterpolateElement(
 					__(
-						'<em>30+ audience metrics</em> to understand your audience and optimize for them',
+						'<strong>30+ audience metrics</strong> to understand your audience and optimize for them',
 						'jetpack-premium-analytics-pkg'
 					),
-					{ em: <strong className={ styles.metricsCount } /> }
+					{ strong: <strong className={ styles.metricsCount } /> }
 				) }
 			</Text>
 			<Text variant="body-md" className={ styles.features } render={ <ul /> }>

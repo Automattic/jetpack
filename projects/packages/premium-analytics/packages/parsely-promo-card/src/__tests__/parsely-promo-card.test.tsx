@@ -1,53 +1,36 @@
 /**
  * External dependencies
  */
-import { render, screen } from '@testing-library/react';
+import { PromoCard } from '@jetpack-premium-analytics/widgets-toolkit';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 /**
  * Internal dependencies
  */
+import { parselyTrafficPromo } from '../../../../tests/js/promo-test-utils';
 import ParselyPromoCard from '../index';
-import type { Promo } from '@jetpack-premium-analytics/data';
-import type { ComponentProps } from 'react';
 
+jest.mock(
+	'@automattic/jetpack-script-data',
+	() => jest.requireActual( '../../../../tests/js/script-data-test-utils' ).mockJetpackScriptData
+);
+jest.mock(
+	'@automattic/jetpack-analytics',
+	() => jest.requireActual( '../../../../tests/js/analytics-test-utils' ).mockJetpackAnalytics
+);
 jest.mock( '@jetpack-premium-analytics/externals', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/externals' ),
-	ButtonLink: ( {
-		variant,
-		openInNewTab,
-		children,
-		...props
-	}: ComponentProps< 'a' > & { variant: string; openInNewTab?: boolean } ) => (
-		<a data-variant={ variant } target={ openInNewTab ? '_blank' : undefined } { ...props }>
-			{ children }
-		</a>
-	),
+	...jest.requireActual( '../../../../tests/js/promo-test-utils' ).mockPromoExternals,
 } ) );
 
-const promo: Promo = {
-	slug: 'parsely/section-upgrade',
-	placement: 'section-footer',
-	target: 'traffic',
-	order: 10,
-	title: 'Parse.ly',
-	description:
-		'Grow with Parse.ly, the favorite analytics provider for professional brands and media companies. See which stories hold attention, not just which ones get clicks.',
-	cta_label: 'Upgrade to Parse.ly',
-	cta_url: 'https://dash.parsely.com/self-serve?utm_source=jetpack',
-	cta_variant: 'primary',
-	dismissible: true,
-	snooze_days: 90,
-	render_module: '@jetpack-premium-analytics/parsely-promo-card',
-};
+const promo = parselyTrafficPromo;
 
 describe( 'ParselyPromoCard', () => {
 	it( 'renders the heading, the metrics headline, every feature and the CTA', () => {
 		render( <ParselyPromoCard promo={ promo } trackClick={ jest.fn() } /> );
 
 		expect( screen.getByText( 'The next step after Stats' ) ).toBeInTheDocument();
-		expect(
-			screen.getByRole( 'heading', { name: 'You’ve outgrown counting.' } )
-		).toBeInTheDocument();
+		expect( screen.getByRole( 'heading', { name: promo.title } ) ).toBeInTheDocument();
 		expect( screen.getByText( promo.description ) ).toBeInTheDocument();
 		expect( screen.getByText( '30+ audience metrics' ) ).toBeInTheDocument();
 		expect(
@@ -68,6 +51,18 @@ describe( 'ParselyPromoCard', () => {
 			'href',
 			promo.cta_url
 		);
+	} );
+
+	it( 'takes the heading from the promo', () => {
+		render(
+			<ParselyPromoCard
+				promo={ { ...promo, title: 'A different headline.' } }
+				trackClick={ jest.fn() }
+			/>
+		);
+
+		expect( screen.getByRole( 'heading', { name: 'A different headline.' } ) ).toBeInTheDocument();
+		expect( screen.queryByText( promo.title ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'takes the whole call to action from the promo', () => {
@@ -104,5 +99,38 @@ describe( 'ParselyPromoCard', () => {
 		await user.click( screen.getByRole( 'link', { name: 'Upgrade to Parse.ly' } ) );
 
 		expect( trackClick ).toHaveBeenCalledWith( 'cta' );
+	} );
+} );
+
+class NoopIntersectionObserver {
+	observe() {}
+	disconnect() {}
+	unobserve() {}
+	takeRecords(): IntersectionObserverEntry[] {
+		return [];
+	}
+}
+
+const resolveThisModule = () => Promise.resolve( { default: ParselyPromoCard } );
+
+describe( 'ParselyPromoCard in the promo card', () => {
+	beforeEach( () => {
+		window.IntersectionObserver =
+			NoopIntersectionObserver as unknown as typeof window.IntersectionObserver;
+	} );
+
+	// The one place the module and the frame meet: the title is registered in PHP and drawn here,
+	// so a copy of it on either side would be announced twice.
+	it( 'announces the registered title exactly once', async () => {
+		render( <PromoCard promo={ promo } resolveModule={ resolveThisModule } /> );
+		await act( async () => undefined );
+
+		expect( screen.getAllByRole( 'heading', { name: promo.title } ) ).toHaveLength( 1 );
+		expect( screen.getByRole( 'complementary' ) ).toHaveAccessibleName( promo.title );
+		expect( screen.getByRole( 'button', { name: 'Dismiss' } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: promo.cta_label } ) ).toHaveAttribute(
+			'href',
+			promo.cta_url
+		);
 	} );
 } );

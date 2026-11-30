@@ -21,7 +21,7 @@ const meta: Meta< typeof ParselyPromoCard > = {
 		docs: {
 			description: {
 				component:
-					'The content region of the Upgrade to Parse.ly card: what Parse.ly measures that Stats does not, and where to buy it. The promo slot draws the frame, the title and the dismiss control around it.',
+					'The content region of the Upgrade to Parse.ly card: what Parse.ly measures that Stats does not, and where to buy it. The promo slot draws the frame and the dismiss control around it.',
 			},
 		},
 	},
