@@ -1,12 +1,49 @@
+.root {
+	display: grid;
+	gap: var(--wpds-dimension-gap-lg);
+	container-type: inline-size;
+}
+
 .eyebrow {
 	color: var(--wpds-color-foreground-content-neutral-weak);
 }
 
+.layout {
+	display: grid;
+	gap: var(--wpds-dimension-gap-xl);
+	align-items: start;
+}
+
+@container (min-inline-size: 60rem) {
+
+	.layout {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+	}
+}
+
+.pitch {
+	max-inline-size: 25rem;
+}
+
 .metricsCount {
-	font-weight: var(--wpds-typography-font-weight-emphasis);
+	color: var(--wpds-color-foreground-interactive-brand);
 }
 
 .features {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--wpds-dimension-gap-sm);
+	align-items: center;
 	margin-block: 0;
-	padding-inline-start: var(--wpds-dimension-padding-lg);
+	padding-inline-start: 0;
+	list-style: none;
+}
+
+.feature {
+	border-color: transparent;
+	background-color: var(--wpds-color-background-surface-neutral-weak);
+}
+
+.action {
+	justify-self: start;
 }
