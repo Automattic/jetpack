@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Speed score: Add a feature flag, off by default, for an "Ask your agent" button that previews and copies a prompt about the scores.

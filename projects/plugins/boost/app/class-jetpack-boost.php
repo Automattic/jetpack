@@ -16,6 +16,7 @@ use Automattic\Jetpack\Activity_Log\Jetpack_Activity_Log;
 use Automattic\Jetpack\Boost_Core\Lib\Transient;
 use Automattic\Jetpack\Boost_Speed_Score\Speed_Score_History;
 use Automattic\Jetpack\Config as Jetpack_Config;
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Image_CDN\Image_CDN_Core;
 use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
 use Automattic\Jetpack\Plugin_Deactivation\Deactivation_Handler;
@@ -68,6 +69,11 @@ use Automattic\Jetpack_Boost\REST_API\REST_API;
 class Jetpack_Boost {
 
 	/**
+	 * Feature flag for the "Ask your agent" button on the speed score card.
+	 */
+	const ASK_AGENT_FLAG = 'boost-ask-your-agent';
+
+	/**
 	 * The unique identifier of this plugin.
 	 *
 	 * @since    1.0.0
@@ -104,6 +110,9 @@ class Jetpack_Boost {
 	public function __construct() {
 		$this->version     = JETPACK_BOOST_VERSION;
 		$this->plugin_name = 'jetpack-boost';
+
+		self::register_feature_flags();
+		add_filter( 'jetpack_boost_js_constants', array( self::class, 'add_feature_flags_constant' ) );
 
 		$this->connection = new Connection();
 		$this->connection->init();
@@ -271,6 +280,44 @@ class Jetpack_Boost {
 		$allowed_query_args[] = Generator::GENERATE_QUERY_ACTION;
 		$allowed_query_args[] = Module::DISABLE_MODULE_QUERY_VAR;
 		return $allowed_query_args;
+	}
+
+	/**
+	 * Register Boost's feature flags.
+	 *
+	 * Runs from the constructor, on `plugins_loaded`, so WP-CLI, REST and admin requests all see them.
+	 */
+	public static function register_feature_flags() {
+		Feature_Flags::register(
+			self::ASK_AGENT_FLAG,
+			array(
+				'default'     => false,
+				'description' => 'Show an "Ask your agent" button on the speed score card that previews and copies a prompt about the scores.',
+				'owner'       => 'jetpack-boost',
+			)
+		);
+	}
+
+	/**
+	 * Whether the "Ask your agent" button is enabled on this site.
+	 *
+	 * @return bool
+	 */
+	public static function is_ask_agent_enabled() {
+		return Feature_Flags::is_enabled( self::ASK_AGENT_FLAG );
+	}
+
+	/**
+	 * Hand the feature flags to the dashboard script.
+	 *
+	 * @param array $constants The constants passed to the dashboard script.
+	 * @return array
+	 */
+	public static function add_feature_flags_constant( $constants ) {
+		$constants['featureFlags'] = array(
+			self::ASK_AGENT_FLAG => self::is_ask_agent_enabled(),
+		);
+		return $constants;
 	}
 
 	/**

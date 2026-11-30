@@ -6,6 +6,7 @@ import { Button, Card, Notice, Popover, VisuallyHidden } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import IndeterminateProgress from '../../app/assets/src/js/features/ui/indeterminate-progress/indeterminate-progress';
+import AskAgentDialog from './ask-agent-dialog';
 import GradeExplanation from './grade-explanation';
 import { getProgressMessage } from './lib/progress-message';
 import { getOverallScoreTier, getScoreDisplayState } from './lib/score-utils';
@@ -26,6 +27,8 @@ type Props = {
 	isVisible?: boolean;
 	isScoreReady?: boolean;
 	headingRef?: RefObject< HTMLHeadingElement >;
+	/** Measured page for the "Ask your agent" prompt; leave unset to hide the button. */
+	askAgentUrl?: string;
 };
 
 export default function ScoreCards( {
@@ -39,12 +42,16 @@ export default function ScoreCards( {
 	isVisible = true,
 	isScoreReady = false,
 	headingRef,
+	askAgentUrl,
 }: Props ) {
 	const internalTitleRef = useRef< HTMLHeadingElement >( null );
 	const titleRef = headingRef ?? internalTitleRef;
 	const hasFocus = useRef( false );
 	const displayState = getScoreDisplayState( { isRunning, hasScores, error } );
 	const showOverlay = displayState === 'generating';
+	// Only a settled, current score is worth asking about.
+	const askAgentShownUrl =
+		displayState === 'scores' && ! isLoading && ! scores.isStale ? askAgentUrl : undefined;
 	const percent = useEstimatedPercent( showOverlay ? progress : undefined );
 	const [ announceCalculating, setAnnounceCalculating ] = useState( false );
 	useEffect( () => {
@@ -185,10 +192,15 @@ export default function ScoreCards( {
 				hasFocus.current = false;
 			} }
 		>
-			<Card.Header className="jetpack-boost-overview__scores-header">
+			<Card.Header
+				className={ clsx( 'jetpack-boost-overview__scores-header', {
+					'jetpack-boost-overview__scores-header--with-action': askAgentShownUrl,
+				} ) }
+			>
 				<Card.Title render={ <h2 ref={ titleRef } tabIndex={ -1 } /> }>
 					{ __( 'Your site speed', 'jetpack-boost' ) }
 				</Card.Title>
+				{ askAgentShownUrl && <AskAgentDialog url={ askAgentShownUrl } scores={ scores } /> }
 			</Card.Header>
 			{ body }
 		</Card.Root>

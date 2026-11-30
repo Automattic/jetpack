@@ -17,6 +17,9 @@ export type SpeedScoreState = {
 	isRunning: boolean;
 	progress?: SpeedScoreProgress;
 	scores: SpeedScoresSet;
+	// Address of the page these scores were measured on, stored with them so a change to the first
+	// Cornerstone Page during a request never pairs the new address with the old scores.
+	measuredUrl?: string;
 };
 
 const cornerstonePagesSchema = z.object( { predefined_pages: z.array( z.string() ) } );
@@ -104,7 +107,13 @@ export function useSpeedScores(
 				if ( id === requestId.current && scores ) {
 					const completedUserRun = ( regenerate && userStarted ) || acceptedUserRun.current === url;
 					acceptedUserRun.current = undefined;
-					setState( { status: 'loaded', hasScores: true, isRunning: false, scores } );
+					setState( {
+						status: 'loaded',
+						hasScores: true,
+						isRunning: false,
+						scores,
+						measuredUrl: url,
+					} );
 					if ( completedUserRun ) {
 						onUserRunComplete?.();
 					}

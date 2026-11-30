@@ -3,6 +3,7 @@
 namespace Automattic\Jetpack_Boost\Tests;
 
 use Automattic\Jetpack\Boost_Speed_Score\Speed_Score_History;
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack_Boost\Jetpack_Boost;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_State;
 use Automattic\Jetpack_Boost\Lib\Minify\Config;
@@ -279,5 +280,29 @@ class Jetpack_Boost_Test extends BaseTestCase {
 		// State callables return the same data as direct access.
 		$this->assertEquals( ( new Critical_CSS_State() )->get(), call_user_func( $whitelist['critical_css_state'] ) );
 		$this->assertEquals( ( new LCP_State() )->get(), call_user_func( $whitelist['lcp_state'] ) );
+	}
+
+	/**
+	 * @dataProvider provide_ask_agent_flag_states
+	 * @param bool $forced_on Whether a filter turns the flag on.
+	 */
+	#[DataProvider( 'provide_ask_agent_flag_states' )]
+	public function test_dashboard_constants_carry_the_ask_agent_flag( $forced_on ) {
+		if ( $forced_on ) {
+			add_filter( 'jetpack_feature_flag_enabled_boost-ask-your-agent', '__return_true' );
+		}
+		new Jetpack_Boost();
+
+		$constants = apply_filters( 'jetpack_boost_js_constants', array() );
+
+		Feature_Flags::reset();
+		$this->assertSame( array( 'boost-ask-your-agent' => $forced_on ), $constants['featureFlags'] );
+	}
+
+	public static function provide_ask_agent_flag_states() {
+		return array(
+			'off by default'      => array( false ),
+			'forced on by filter' => array( true ),
+		);
 	}
 }
