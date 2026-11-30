@@ -295,12 +295,22 @@ class Jetpack_Sitemap_Buffer_Test extends WP_UnitTestCase {
 				new Jetpack_Sitemap_Buffer_Page_XMLWriter( JP_SITEMAP_MAX_ITEMS, JP_SITEMAP_MAX_BYTES, $time ),
 			) as $buffer
 		) {
-			$buffer->append( array( 'url' => array( 'loc' => $value ) ) );
+			// Image, video and news values are nested, which the DOMDocument buffer writes separately.
+			$buffer->append(
+				array(
+					'url' => array(
+						'loc'    => $value,
+						'nested' => array( 'title' => $value ),
+					),
+				)
+			);
 
 			$doc = new DOMDocument();
 			$this->assertTrue( @$doc->loadXML( $buffer->contents() ), get_class( $buffer ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The assertion reports parse failures.
 			// Compare values, not just validity: newer libxml2 versions replace control characters themselves.
-			$this->assertSame( $expected, $doc->getElementsByTagName( 'loc' )->item( 0 )->textContent, get_class( $buffer ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			foreach ( array( 'loc', 'title' ) as $tag ) {
+				$this->assertSame( $expected, $doc->getElementsByTagName( $tag )->item( 0 )->textContent, get_class( $buffer ) . ": $tag" ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			}
 		}
 	}
 
