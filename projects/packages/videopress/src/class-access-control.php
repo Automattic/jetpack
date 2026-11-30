@@ -380,7 +380,7 @@ class Access_Control {
 	 *
 	 * Falls back to the current block template on views without a post, such as a 404 page.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.64.0
 	 *
 	 * @param \WP_Block|null $block The block being rendered.
 	 * @return int The post ID, or 0 when there is none.
@@ -398,7 +398,7 @@ class Access_Control {
 	 *
 	 * Templates still served from theme files have no post, so they return 0.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.64.0
 	 *
 	 * @return int The wp_template post ID, or 0.
 	 */
