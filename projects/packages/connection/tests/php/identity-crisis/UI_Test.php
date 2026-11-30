@@ -272,6 +272,7 @@ class UI_Test extends TestCase {
 
 	/** A standalone plugin cannot claim a connection initiated on Plugins. */
 	public function test_single_connected_consumer_keeps_default_on_shared_page() {
+		// Recreate the removed sole-connected-plugin fallback so restoring it makes this regression test fail.
 		$storage = new ReflectionClass( Plugin_Storage::class );
 		$saved   = array();
 		foreach ( array(
