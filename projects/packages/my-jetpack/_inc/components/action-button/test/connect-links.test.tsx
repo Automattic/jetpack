@@ -40,9 +40,9 @@ jest.mock( '../../../hooks/use-my-jetpack-navigate', () => ( {
 	default: ( route: string ) => () => mockNavigate( route ),
 } ) );
 
-const withStatus = ( status: string, isActivated = false ) =>
+const withStatus = ( status: string, isActivated = false, isUpgradable = false ) =>
 	mockUseProduct.mockReturnValue( {
-		detail: { status, isActivated, requiresUserConnection: true },
+		detail: { status, isActivated, isUpgradable, requiresUserConnection: true },
 		isLoading: false,
 		isRefetching: false,
 	} );
@@ -90,14 +90,15 @@ describe( 'useProductStatusAction connect links', () => {
 
 describe( 'useProductStatusAction without an account', () => {
 	it.each( [
-		[ 'search', true, true, 'View' ],
-		[ 'videopress', false, true, 'Activate' ],
-		[ 'backup', true, true, 'Connect' ],
-		[ 'search', true, false, 'Connect' ],
+		[ 'search', true, false, true, 'View' ],
+		[ 'videopress', true, true, true, 'Upgrade' ],
+		[ 'videopress', false, false, true, 'Activate' ],
+		[ 'backup', true, false, true, 'Connect' ],
+		[ 'search', true, false, false, 'Connect' ],
 	] )(
-		'%s, switched on: %s, showing its state: %s, offers %s',
-		( slug, isActivated, showStateWithoutAccount, label ) => {
-			withStatus( PRODUCT_STATUSES.USER_CONNECTION_ERROR, isActivated );
+		'%s, switched on: %s, upgradable: %s, showing its state: %s, offers %s',
+		( slug, isActivated, isUpgradable, showStateWithoutAccount, label ) => {
+			withStatus( PRODUCT_STATUSES.USER_CONNECTION_ERROR, isActivated, isUpgradable );
 			const { result } = renderHook( () =>
 				useProductStatusAction( slug as JetpackModule, { showStateWithoutAccount } )
 			);

@@ -23,13 +23,17 @@ export const isAccountOptional = ( slug: string ): boolean =>
  */
 export const getStatusWithoutAccount = (
 	slug: string,
-	detail?: Pick< ProductCamelCase, 'status' | 'isActivated' >
+	detail?: Pick< ProductCamelCase, 'status' | 'isActivated' | 'isUpgradable' >
 ): ProductStatus | undefined => {
 	if ( detail?.status !== PRODUCT_STATUSES.USER_CONNECTION_ERROR || ! isAccountOptional( slug ) ) {
 		return detail?.status;
 	}
 
+	if ( ! detail.isActivated ) {
+		return PRODUCT_STATUSES.MODULE_DISABLED as ProductStatus;
+	}
+
 	return (
-		detail.isActivated ? PRODUCT_STATUSES.ACTIVE : PRODUCT_STATUSES.MODULE_DISABLED
+		detail.isUpgradable ? PRODUCT_STATUSES.CAN_UPGRADE : PRODUCT_STATUSES.ACTIVE
 	) as ProductStatus;
 };
