@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Trim trailing spaces after an escaped backslash (for example `foo\\ `), the same way git does.

@@ -93,7 +93,9 @@ class IgnoreFile {
 			$orig = $pat;
 
 			// Trailing spaces are ignored unless they are quoted with backslash ("\").
-			$pat = preg_replace( '/(?<!\\\\) +$/', '', $pat );
+			// A space is quoted only if an odd number of backslashes comes before it:
+			// in `foo\\ ` the backslash is escaped, so the space is not.
+			$pat = preg_replace( '/(?<!\\\\)((?:\\\\\\\\)*) +$/', '$1', $pat );
 
 			// A prefix "!" negates the pattern.
 			$negate = '!' === $pat[0];

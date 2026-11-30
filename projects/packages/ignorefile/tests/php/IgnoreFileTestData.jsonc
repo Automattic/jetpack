@@ -476,6 +476,24 @@
 			"cde   ": "nomatch"
 		}
 	},
+	"Trailing spaces after an escaped backslash are ignored": {
+		"rules": [
+			// escaped backslash, then a space -> (abc\)
+			"abc\\\\ ",
+			// escaped backslash, then an escaped space -> (bcd\ )
+			"bcd\\\\\\ ",
+			// two escaped backslashes, then spaces -> (cde\\)
+			"cde\\\\\\\\  "
+		],
+		"expects": {
+			"abc\\": "ignored",
+			"abc\\ ": "nomatch",
+			"bcd\\ ": "ignored",
+			"bcd\\": "nomatch",
+			"cde\\\\": "ignored",
+			"cde\\\\ ": "nomatch"
+		}
+	},
 	"An optional prefix `!` which negates the pattern; any matching file excluded by a previous pattern will become included again": {
 		"rules": [ "abc", "!abc" ],
 		"expects": {
