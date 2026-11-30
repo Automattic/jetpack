@@ -1,7 +1,11 @@
 /**
  * External dependencies
  */
-import { AI_PROVIDER_UNKNOWN, type StatsAiProvider } from '@jetpack-premium-analytics/data';
+import {
+	AI_PROVIDER_UNKNOWN,
+	AI_PROVIDER_UNKNOWN_KEY,
+	type StatsAiProvider,
+} from '@jetpack-premium-analytics/data';
 import { __ } from '@wordpress/i18n';
 import type { LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-toolkit';
 
@@ -10,11 +14,11 @@ export const OTHER_COMPANIES_ID = 'other-companies';
 
 function toCompanyRow( provider: StatsAiProvider ): LeaderboardRowInput {
 	return {
-		id: provider.name,
+		id: provider.key,
 		label: provider.name,
 		value: provider.requests,
 		children: provider.bots.map( bot => ( {
-			id: `${ provider.name }/${ bot.name }`,
+			id: `${ provider.key }/${ bot.name }`,
 			label:
 				bot.name === AI_PROVIDER_UNKNOWN
 					? __( 'Unnamed bots', 'jetpack-premium-analytics-pkg' )
@@ -36,7 +40,7 @@ export function buildCompanyRows(
 	providers: readonly StatsAiProvider[],
 	maxRows: number
 ): LeaderboardRowInput[] {
-	const unattributed = providers.find( provider => provider.name === AI_PROVIDER_UNKNOWN );
+	const unattributed = providers.find( provider => provider.key === AI_PROVIDER_UNKNOWN_KEY );
 	const companies = providers.filter( provider => provider !== unattributed );
 	const slots = maxRows - ( unattributed ? 1 : 0 );
 	const folds = companies.length > slots;

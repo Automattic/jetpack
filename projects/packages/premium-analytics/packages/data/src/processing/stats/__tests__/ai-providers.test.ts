@@ -4,32 +4,38 @@
 import { sanitizeStatsAiProvidersResponse } from '../ai-providers';
 
 describe( 'sanitizeStatsAiProvidersResponse', () => {
-	it( 'groups the bots under their company and ranks both by requests', () => {
+	it( 'reads each company with its bots, served and blocked apart', () => {
 		const report = sanitizeStatsAiProvidersResponse( [
-			{ bot_owner: 'Anthropic', bot_name: 'Claude-User', bot_type: 'AI Assistant', total: '5' },
-			{ bot_owner: 'Anthropic', bot_name: 'ClaudeBot', bot_type: 'AI Crawler', total: '20' },
-			{ bot_owner: 'OpenAI', bot_name: 'GPTBot', bot_type: 'AI Crawler', total: 40 },
-			{ bot_owner: 'Unknown', bot_name: 'Unknown', bot_type: 'AI Crawler', total: '3' },
+			{
+				company_key: 'openai',
+				company: 'OpenAI',
+				crawl_requests: '40',
+				blocked: '7',
+				bots: [ { bot_name: 'GPTBot', bot_type: 'ai_training', crawl_requests: 40, blocked: '7' } ],
+			},
+			{
+				company_key: 'unknown',
+				company: 'Unknown',
+				crawl_requests: '3',
+				blocked: '0',
+				bots: [ { bot_name: '', bot_type: '', crawl_requests: '3', blocked: '0' } ],
+			},
 		] );
 
 		expect( report.data ).toEqual( [
 			{
+				key: 'openai',
 				name: 'OpenAI',
 				requests: 40,
-				bots: [ { name: 'GPTBot', type: 'AI Crawler', requests: 40 } ],
+				blocked: 7,
+				bots: [ { name: 'GPTBot', type: 'ai_training', requests: 40, blocked: 7 } ],
 			},
 			{
-				name: 'Anthropic',
-				requests: 25,
-				bots: [
-					{ name: 'ClaudeBot', type: 'AI Crawler', requests: 20 },
-					{ name: 'Claude-User', type: 'AI Assistant', requests: 5 },
-				],
-			},
-			{
+				key: 'unknown',
 				name: 'Unknown',
 				requests: 3,
-				bots: [ { name: 'Unknown', type: 'AI Crawler', requests: 3 } ],
+				blocked: 0,
+				bots: [ { name: 'Unknown', type: '', requests: 3, blocked: 0 } ],
 			},
 		] );
 	} );

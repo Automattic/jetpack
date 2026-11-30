@@ -1728,10 +1728,11 @@ describe( 'Stats query factories', () => {
 
 			expect( query.enabled ).toBe( true );
 			expect( query.queryKey[ 5 ] ).toEqual( {
-				template: 'ai-providers-with-drill',
+				template: 'ai-companies',
 				start: '2026-11-01',
 				end: '2026-11-08',
 				table: 'rollup',
+				limit: 100,
 			} );
 		} );
 

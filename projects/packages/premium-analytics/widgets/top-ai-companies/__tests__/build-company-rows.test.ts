@@ -5,7 +5,13 @@ import { buildCompanyRows } from '../build-company-rows';
 import type { StatsAiProvider } from '@jetpack-premium-analytics/data';
 
 function company( name: string, requests: number ): StatsAiProvider {
-	return { name, requests, bots: [ { name: `${ name }Bot`, type: 'AI Crawler', requests } ] };
+	return {
+		key: name.toLowerCase(),
+		name,
+		requests,
+		blocked: 0,
+		bots: [ { name: `${ name }Bot`, type: 'ai_training', requests, blocked: 0 } ],
+	};
 }
 
 describe( 'buildCompanyRows', () => {
@@ -17,7 +23,7 @@ describe( 'buildCompanyRows', () => {
 			[ 'Anthropic', 25 ],
 		] );
 		expect( rows[ 0 ].children ).toEqual( [
-			{ id: 'OpenAI/OpenAIBot', label: 'OpenAIBot', value: 40 },
+			{ id: 'openai/OpenAIBot', label: 'OpenAIBot', value: 40 },
 		] );
 	} );
 
