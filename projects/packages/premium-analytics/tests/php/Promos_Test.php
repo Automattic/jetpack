@@ -241,6 +241,63 @@ class Promos_Test extends BaseTestCase {
 		$this->assertSame( 'acme/offer', $data['premium_analytics']['promos'][0]['slug'] );
 	}
 
+	public function test_section_footer_promo_is_published_with_the_section_slug() {
+		$this->register_fixture_promos(
+			array(
+				'slug'         => 'acme/offer',
+				'placement'    => 'section-footer',
+				'target'       => 'analytics/traffic',
+				'is_available' => true,
+			)
+		);
+		$this->open_dashboard();
+
+		$data = inject_promos_script_data( array() );
+
+		$this->assertCount( 1, $data['premium_analytics']['promos'] );
+		$this->assertSame( 'traffic', $data['premium_analytics']['promos'][0]['target'] );
+	}
+
+	public function test_promo_targeting_an_unregistered_section_is_not_published() {
+		$doing_it_wrong = array();
+		add_filter( 'doing_it_wrong_trigger_error', '__return_false' );
+		add_action(
+			'doing_it_wrong_run',
+			static function ( $function_name ) use ( &$doing_it_wrong ) {
+				$doing_it_wrong[] = $function_name;
+			}
+		);
+		$this->register_fixture_promos(
+			array(
+				'slug'         => 'acme/offer',
+				'placement'    => 'section-footer',
+				'target'       => 'acme/missing',
+				'is_available' => true,
+			)
+		);
+		$this->open_dashboard();
+
+		$data = inject_promos_script_data( array() );
+
+		$this->assertSame( array(), $data['premium_analytics']['promos'] );
+		$this->assertSame( array( __NAMESPACE__ . '\\inject_promos_script_data' ), $doing_it_wrong );
+	}
+
+	public function test_a_promo_for_another_placement_keeps_its_null_target() {
+		$this->register_fixture_promos(
+			array(
+				'slug'         => 'acme/offer',
+				'placement'    => 'settings',
+				'is_available' => true,
+			)
+		);
+		$this->open_dashboard();
+
+		$data = inject_promos_script_data( array() );
+
+		$this->assertNull( $data['premium_analytics']['promos'][0]['target'] );
+	}
+
 	public function test_script_data_is_left_alone_off_the_dashboard() {
 		$this->register_fixture_promos(
 			array(

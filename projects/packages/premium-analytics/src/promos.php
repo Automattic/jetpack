@@ -12,6 +12,8 @@ namespace Automattic\Jetpack\PremiumAnalytics;
 
 require_once __DIR__ . '/class-promo.php';
 require_once __DIR__ . '/class-promo-registry.php';
+require_once __DIR__ . '/dashboard-layout.php';
+require_once __DIR__ . '/dashboard-sections.php';
 
 /**
  * Registers a promo.
@@ -102,12 +104,26 @@ function inject_promos_script_data( array $data ): array {
 		$data['premium_analytics'] = array();
 	}
 
-	$data['premium_analytics']['promos'] = array_map(
-		static function ( Promo $promo ) {
-			return $promo->to_array();
-		},
-		get_available_promos()
-	);
+	$promos = array();
+
+	foreach ( get_available_promos() as $promo ) {
+		$payload = $promo->to_array();
+
+		if ( 'section-footer' === $promo->placement ) {
+			$section = get_registered_dashboard_section( DASHBOARD_NAME, $promo->target );
+
+			if ( null === $section ) {
+				_doing_it_wrong( __FUNCTION__, esc_html( sprintf( 'Promo "%1$s" targets the unregistered dashboard section "%2$s".', $promo->slug, $promo->target ) ), 'jetpack-premium-analytics-$$next-version$$' );
+				continue;
+			}
+
+			$payload['target'] = $section->slug;
+		}
+
+		$promos[] = $payload;
+	}
+
+	$data['premium_analytics']['promos'] = $promos;
 
 	return $data;
 }
