@@ -110,7 +110,7 @@ describe( 'RequestsBySource', () => {
 		expect( screen.getAllByRole( 'listitem' )[ 0 ] ).toHaveTextContent( 'Human0-100%' );
 	} );
 
-	// The page interval is always `day`, so a widget reading it instead of its own would ask for days.
+	// The page interval stays `day`, so a widget reading it instead of its own bucket misses the saved one.
 	it.each( [
 		[ 'a single day by the hour', '2026-11-01', undefined, { period: 'hour' } ],
 		[ 'a week by the day', '2026-11-07', undefined, { period: 'day' } ],

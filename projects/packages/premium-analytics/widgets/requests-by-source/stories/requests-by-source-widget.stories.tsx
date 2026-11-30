@@ -11,6 +11,7 @@ import { registerReportMocks } from '../../../packages/widgets-toolkit/src/stori
 import { registerStatsMocks } from '../../../packages/widgets-toolkit/src/stories/mocks/register-stats-mocks';
 import { forceStatsMockState } from '../../stories/force-stats-mock-state';
 import RequestsBySourceRender from '../render';
+import widgetDefinition from '../widget';
 import widgetManifest from '../widget.json';
 import type { Meta, StoryObj } from '@storybook/react';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
@@ -22,7 +23,7 @@ registerStatsMocks();
 const RENDER_MODULE = 'storybook/requests-by-source';
 const ENDPOINT = 'stats/ua-queries';
 
-const storyWidgetType = createStoryWidgetType( widgetManifest );
+const storyWidgetType = createStoryWidgetType( widgetManifest, widgetDefinition );
 
 interface RequestsBySourceStoryControls {
 	withComparison: boolean;
