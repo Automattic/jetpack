@@ -24,6 +24,26 @@ const debug = debugFactory( 'videopress:get-media-token' );
 const TOKEN_LIFETIME = 1000 * 60 * 60 * 24; // 24 hours
 
 /**
+ * Return GutenbergKit's authenticated `wp.apiFetch`, if any. The token bridge
+ * runs in the player's sandbox, so it also checks the same-origin parent window.
+ *
+ * @return {WpGlobal['apiFetch']} GutenbergKit's apiFetch, or undefined outside GutenbergKit.
+ */
+function getGutenbergKitApiFetch(): WpGlobal[ 'apiFetch' ] {
+	for ( const win of [ window, window.parent ] ) {
+		try {
+			const apiFetch = ( win.wp as WpGlobal | undefined )?.apiFetch;
+			if ( win.GBKit && typeof apiFetch === 'function' ) {
+				return apiFetch;
+			}
+		} catch {
+			// A cross-origin parent throws on access; fall back to plain fetch.
+		}
+	}
+	return undefined;
+}
+
+/**
  * Request media token data hiting the admin-ajax endpoint.
  *
  * @param {MediaTokenScopeProps}   scope - The scope of the token to request.
@@ -80,12 +100,9 @@ const requestMediaToken = function (
 				break;
 		}
 
-		// Use apiFetch when running inside GutenbergKit (for app password auth
-		// middleware), but fall back to native fetch everywhere else — including
-		// the block editor, token-bridge.js, and the front-end — where
-		// wp.apiFetch may not be enqueued.
-		const useApiFetch =
-			!! window?.GBKit && typeof ( window.wp as WpGlobal | undefined )?.apiFetch === 'function';
+		// GutenbergKit's apiFetch carries the app's credentials, which cookie-only
+		// fetch lacks; everywhere else, wp.apiFetch may not be enqueued.
+		const apiFetch = getGutenbergKitApiFetch();
 
 		const body = new URLSearchParams();
 		for ( const [ key, value ] of Object.entries( fetchData ) ) {
@@ -100,8 +117,8 @@ const requestMediaToken = function (
 			body,
 		};
 
-		const fetchPromise: Promise< Response > = useApiFetch
-			? ( window.wp as Required< WpGlobal > ).apiFetch( {
+		const fetchPromise: Promise< Response > = apiFetch
+			? apiFetch( {
 					url: adminAjaxAPI,
 					...fetchOptions,
 					parse: false,
