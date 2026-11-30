@@ -342,6 +342,11 @@ class Boost_Cache {
 		// Special case: Delete cache if the post type can effect the whole site.
 		$special_post_types = array( 'wp_template', 'wp_template_part', 'wp_global_styles' );
 		if ( in_array( $post->post_type, $special_post_types, true ) ) {
+			// Core inserts an empty Global Styles post the first time the editor loads for a theme.
+			if ( 'wp_global_styles' === $post->post_type && 'new' === $old_status ) {
+				return;
+			}
+
 			Logger::debug( 'invalidate_on_post_transition: special post type ' . $post->post_type );
 			$this->rebuild_all();
 			return;
