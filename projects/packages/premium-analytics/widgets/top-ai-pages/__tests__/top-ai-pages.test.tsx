@@ -6,7 +6,7 @@ import {
 	queryClient,
 	type ReportParams,
 } from '@jetpack-premium-analytics/data';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 /**
@@ -99,6 +99,19 @@ describe( 'TopAiPages', () => {
 		await expect( screen.findByText( /Choose a shorter period\./ ) ).resolves.toBeVisible();
 		expect( screen.queryByText( '/robots.txt' ) ).not.toBeInTheDocument();
 		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'keeps the pages on screen when a refetch fails', async () => {
+		renderWidget();
+		await expect( screen.findByText( '/robots.txt' ) ).resolves.toBeInTheDocument();
+
+		mockApiFetch.mockRejectedValue( { status: 403 } );
+		await act( async () => {
+			await queryClient.refetchQueries();
+		} );
+
+		expect( screen.getByText( '/robots.txt' ) ).toBeInTheDocument();
+		expect( screen.queryByText( "You don't have access to this data." ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'says the data is off limits on a 403, with nothing to retry', async () => {
