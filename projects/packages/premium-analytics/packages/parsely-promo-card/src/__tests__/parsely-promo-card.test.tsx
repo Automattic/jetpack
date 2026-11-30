@@ -100,6 +100,21 @@ describe( 'ParselyPromoCard', () => {
 
 		expect( trackClick ).toHaveBeenCalledWith( 'cta' );
 	} );
+
+	it( 'links the last feature to the Parse.ly features page and tracks the click', async () => {
+		const trackClick = jest.fn();
+		const user = userEvent.setup();
+		render( <ParselyPromoCard promo={ promo } trackClick={ trackClick } /> );
+
+		const link = screen.getByRole( 'link', { name: /and much more/ } );
+
+		expect( link ).toHaveAttribute( 'href', 'https://www.parse.ly/get-started-jetpack/' );
+		expect( link ).toHaveAttribute( 'target', '_blank' );
+
+		await user.click( link );
+
+		expect( trackClick ).toHaveBeenCalledWith( 'features' );
+	} );
 } );
 
 class NoopIntersectionObserver {

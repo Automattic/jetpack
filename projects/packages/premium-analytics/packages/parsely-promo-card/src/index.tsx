@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { Icon, Stack, Text } from '@jetpack-premium-analytics/externals';
+import { Icon, Link, Stack, Text } from '@jetpack-premium-analytics/externals';
 import { PromoCta } from '@jetpack-premium-analytics/widgets-toolkit';
 import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
@@ -14,6 +14,8 @@ import styles from './styles/parsely-promo-card.module.scss';
 import type { PromoRenderProps } from '@jetpack-premium-analytics/widgets-toolkit';
 import type { JSX } from 'react';
 
+const PARSELY_FEATURES_URL = 'https://www.parse.ly/get-started-jetpack/';
+
 /**
  * The content region of the Upgrade to Parse.ly card: what Parse.ly measures that Stats does not,
  * and where to buy it. The card's frame draws the dismiss control.
@@ -25,6 +27,7 @@ import type { JSX } from 'react';
  */
 export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProps ): JSX.Element {
 	const trackCtaClick = useCallback( () => trackClick( 'cta' ), [ trackClick ] );
+	const trackFeaturesClick = useCallback( () => trackClick( 'features' ), [ trackClick ] );
 
 	const features = [
 		__( 'Real-time analytics', 'jetpack-premium-analytics-pkg' ),
@@ -60,7 +63,11 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 				{ features.map( feature => (
 					<li key={ feature }>{ feature }</li>
 				) ) }
-				<li>{ __( 'and much more', 'jetpack-premium-analytics-pkg' ) }</li>
+				<li>
+					<Link href={ PARSELY_FEATURES_URL } openInNewTab onClick={ trackFeaturesClick }>
+						{ __( 'and much more', 'jetpack-premium-analytics-pkg' ) }
+					</Link>
+				</li>
 			</Text>
 			<PromoCta
 				href={ promo.cta_url }
