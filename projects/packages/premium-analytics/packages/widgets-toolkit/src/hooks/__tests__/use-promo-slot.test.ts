@@ -135,6 +135,24 @@ describe( 'usePromoSlot', () => {
 		expect( result.current.promo ).toBe( menu );
 	} );
 
+	it( 'picks only a promo whose target is the section asked for', () => {
+		const traffic = makePromo( {
+			slug: 'acme/traffic',
+			placement: 'section-footer',
+			target: 'traffic',
+		} );
+		const insights = makePromo( {
+			slug: 'acme/insights',
+			placement: 'section-footer',
+			target: 'insights',
+		} );
+		registerPromos( [ traffic, insights ] );
+
+		const { result } = renderHook( () => usePromoSlot( 'section-footer', 'insights' ) );
+
+		expect( result.current ).toBe( insights );
+	} );
+
 	it( 'offers the next promo from that placement on the following load', () => {
 		seed( { 'acme/first': { count: 1, at: new Date().toISOString() } } );
 		resetPromoDismissalForTesting();
