@@ -30,6 +30,11 @@ class WPCOM_Monetize extends WPCOM_Hosting_Feature_Page {
 	const WP_BUILD_PAGE = 'wpcom-monetize';
 
 	/**
+	 * Its own global, as the admin shell can hold several hosting feature pages in one document.
+	 */
+	const INITIAL_STATE_VAR = 'wpcomMonetizeInitialState';
+
+	/**
 	 * The admin-post action, and nonce action, that turns the Monetize dashboard back on.
 	 */
 	const ENABLE_ACTION = 'wpcom_enable_monetize_dashboard';

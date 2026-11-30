@@ -3,7 +3,17 @@ import { currencyDollar } from '@wordpress/icons';
 import { useMemo } from 'react';
 import { HostingFeaturePage } from '../../wpcom-hosting-feature-page/js/page.tsx';
 import { monetizeCalloutIllustration } from './illustration.ts';
-import type { BaseFeatureConfig } from '../../wpcom-hosting-feature-page/js/types.ts';
+import type {
+	BaseFeatureConfig,
+	InitialState,
+} from '../../wpcom-hosting-feature-page/js/types.ts';
+
+declare global {
+	interface Window {
+		/** WPCOM_Monetize::INITIAL_STATE_VAR. */
+		wpcomMonetizeInitialState?: InitialState;
+	}
+}
 
 /**
  * The Monetize page's copy, imagery and Tracks IDs.
@@ -48,5 +58,5 @@ function getMonetizeConfig(): BaseFeatureConfig {
 export function App() {
 	const config = useMemo( getMonetizeConfig, [] );
 
-	return <HostingFeaturePage config={ config } />;
+	return <HostingFeaturePage config={ config } initialState={ window.wpcomMonetizeInitialState } />;
 }

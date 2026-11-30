@@ -140,9 +140,3 @@ export type FeatureConfig = BaseFeatureConfig & {
 		holdsHeading: string;
 	};
 };
-
-declare global {
-	interface Window {
-		wpcomHostingFeatureInitialState?: InitialState;
-	}
-}
