@@ -403,12 +403,11 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Test extends \WorDBless\BaseTestCase 
 		set_error_handler( '__return_true', E_WARNING );
 		try {
 			$result = $this->call_launchpad_api( Requests::POST, $body );
+			$this->assertSame( 200, $result->get_status() );
+			$this->assertSame( array( 'updated' => array() ), $result->get_data() );
 		} finally {
 			restore_error_handler();
 		}
-
-		$this->assertSame( 200, $result->get_status() );
-		$this->assertSame( array( 'updated' => array() ), $result->get_data() );
 	}
 
 	/**
