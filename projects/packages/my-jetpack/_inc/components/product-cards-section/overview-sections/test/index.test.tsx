@@ -2,7 +2,7 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import OverviewSections from '..';
 
-let mockProducts: Record< string, { status: string } >;
+let mockProducts: Record< string, { status: string; isActivated?: boolean } >;
 
 jest.mock( '../../../../hooks/use-filtered-products', () => () => ( {
 	filteredOwnedProducts: Object.keys( mockProducts ),
@@ -23,6 +23,12 @@ describe( 'OverviewSections status section', () => {
 	it.each( [
 		[ 'hides when its only row is the account Connect action', {}, [] ],
 		[ 'keeps the rows that have a state', { boost: { status: 'active' } }, [ 'boost' ] ],
+		[ 'hides Social, which needs an account', { social: { status: 'user_connection_error' } }, [] ],
+		[
+			'keeps Search, which runs without an account',
+			{ search: { status: 'user_connection_error', isActivated: false } },
+			[ 'search' ],
+		],
 	] )( '%s', ( _, otherProducts, rows ) => {
 		mockProducts = { 'jetpack-ai': { status: 'user_connection_error' }, ...otherProducts };
 		render( <OverviewSections /> );
