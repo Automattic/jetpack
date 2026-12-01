@@ -35,7 +35,7 @@ import userEvent from '@testing-library/user-event';
 import { ANNOUNCE_WINDOW_MS, resetAnnouncerForTesting } from '../src/dashboard/data/announce';
 import { KNOWN_THREATS_TIMEOUT_MS } from '../src/dashboard/data/api/known-threats';
 import { formatDateTime } from '../src/dashboard/data/date-format';
-import { queryClient } from '../src/dashboard/data/query-client';
+import { keys, queryClient } from '../src/dashboard/data/query-client';
 import QueryClientProvider from '../src/dashboard/providers/query-client-provider';
 import RestoreScreen from '../src/dashboard/screens/restore';
 
@@ -142,6 +142,28 @@ function arrange(
 }
 
 /**
+ * Route as `arrange()` does, with the restore point in a flagged backup whose period is earlier,
+ * and a threats route that answers only by period.
+ */
+function arrangeByPeriod() {
+	arrange( () => Promise.resolve( FLAGGED ) );
+	const route = mockApiFetch.getMockImplementation() as ( options: Options ) => unknown;
+	mockApiFetch.mockImplementation( ( options: Options ) => {
+		const path = options?.path ?? '';
+		if ( path.includes( '/rewind/backups/known-threats' ) ) {
+			return Promise.resolve( {
+				backups: [ { period: 1786663500, known_threats: FLAGGED.summary } ],
+				latest_without_known_threats: 1786600000,
+			} );
+		}
+		if ( path.includes( '/threats' ) && ! path.includes( '/rewind/backups/1786663500/threats' ) ) {
+			return Promise.reject( { code: 'known_threats_fetch_failed', data: { status: 404 } } );
+		}
+		return route( options );
+	} );
+}
+
+/**
  * The bodies of every restore POST so far.
  *
  * @return The request bodies.
@@ -243,25 +265,7 @@ describe( 'known threats on the Restore screen', () => {
 	} );
 
 	it( 'asks for the threats by the period of the backup the restore point is in', async () => {
-		arrange( () => Promise.resolve( FLAGGED ) );
-		const route = mockApiFetch.getMockImplementation() as ( options: Options ) => unknown;
-		mockApiFetch.mockImplementation( ( options: Options ) => {
-			const path = options?.path ?? '';
-			if ( path.includes( '/rewind/backups/known-threats' ) ) {
-				return Promise.resolve( {
-					backups: [ { period: 1786663500, known_threats: FLAGGED.summary } ],
-					latest_without_known_threats: 1786600000,
-				} );
-			}
-			// WordPress.com finds no backup by the later "Backup complete" rewind id.
-			if (
-				path.includes( '/threats' ) &&
-				! path.includes( '/rewind/backups/1786663500/threats' )
-			) {
-				return Promise.reject( { code: 'known_threats_fetch_failed', data: { status: 404 } } );
-			}
-			return route( options );
-		} );
+		arrangeByPeriod();
 		const view = within( renderScreen() );
 
 		await expect( view.findByText( WARNING ) ).resolves.toBeInTheDocument();
@@ -269,6 +273,21 @@ describe( 'known threats on the Restore screen', () => {
 			'aria-disabled',
 			'true'
 		);
+	} );
+
+	it( 'reads the backups again when they were read before the restore point', async () => {
+		arrangeByPeriod();
+		queryClient.setQueryData(
+			keys.backupsKnownThreats(),
+			{
+				backups: [ { period: 1786600000, known_threats: CLEAN.summary } ],
+				latest_without_known_threats: 1786600000,
+			},
+			{ updatedAt: 1786663000 * 1000 }
+		);
+		const view = within( renderScreen() );
+
+		await expect( view.findByText( WARNING ) ).resolves.toBeInTheDocument();
 	} );
 
 	it.each( [
@@ -453,6 +472,25 @@ describe( 'known threats on the Restore screen', () => {
 
 			await waitFor( () => expect( postedBodies() ).toHaveLength( 1 ) );
 			expect( postedBodies()[ 0 ] ).not.toHaveProperty( 'acknowledge_threats' );
+		} );
+
+		it( 'enables Confirm after the timeout when finding the backup never answers', async () => {
+			arrangeByPeriod();
+			const route = mockApiFetch.getMockImplementation() as ( options: Options ) => unknown;
+			mockApiFetch.mockImplementation( ( options: Options ) =>
+				options?.path?.includes( '/rewind/backups/known-threats' )
+					? new Promise( () => {} )
+					: route( options )
+			);
+			const view = within( renderScreen() );
+
+			const confirm = await view.findByRole( 'button', { name: CONFIRM } );
+			expect( confirm ).toHaveAttribute( 'aria-disabled', 'true' );
+
+			await act( async () => {
+				await jest.advanceTimersByTimeAsync( KNOWN_THREATS_TIMEOUT_MS );
+			} );
+			await enabled( await view.findByRole( 'button', { name: CONFIRM } ) );
 		} );
 	} );
 } );

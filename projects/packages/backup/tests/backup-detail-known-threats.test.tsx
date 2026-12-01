@@ -81,9 +81,8 @@ beforeEach( () => {
 					: null,
 			} );
 		}
-		// WordPress.com finds a backup's threats only by its period.
 		if ( path.includes( '/threats' ) ) {
-			if ( ! /\/rewind\/backups\/(1792244301|1790000000\.1)\/threats/.test( path ) ) {
+			if ( ! path.includes( '/rewind/backups/1792244301/threats' ) ) {
 				return Promise.reject( { code: 'known_threats_fetch_failed', data: { status: 404 } } );
 			}
 			return Promise.resolve( {
@@ -163,20 +162,21 @@ describe( 'Backup detail for a backup with known threats', () => {
 		);
 	} );
 
-	it( 'checks a backup older than the newest 100 on its own', async () => {
+	it( 'restores a backup older than the newest 100 as before, since its threats cannot be read', async () => {
 		render(
 			<QueryClientProvider>
 				<BackupDetail item={ { ...ITEM, rewindId: '1790000000.1' } } />
 			</QueryClientProvider>
 		);
 
-		await expect(
-			screen.findByRole( 'checkbox', {
-				name: 'I understand this backup contains known threats and want to restore it anyway.',
-			} )
-		).resolves.toBeInTheDocument();
-		expect( mockApiFetch ).toHaveBeenCalledWith(
-			expect.objectContaining( { path: expect.stringContaining( '/1790000000.1/threats' ) } )
+		await waitFor( () =>
+			expect( mockApiFetch ).toHaveBeenCalledWith(
+				expect.objectContaining( { path: expect.stringContaining( '/1790000000.1/threats' ) } )
+			)
 		);
+		await expect(
+			screen.findByRole( 'link', { name: /Restore to this point/ } )
+		).resolves.toBeInTheDocument();
+		expect( screen.queryByRole( 'checkbox', { name: /known threats/ } ) ).not.toBeInTheDocument();
 	} );
 } );
