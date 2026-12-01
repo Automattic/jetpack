@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4bd694bc71b9ddac978e20d736af2a58",
+    "content-hash": "8157ba225e03b6f0773e411c384e2425",
     "packages": [],
     "packages-dev": [
         {
@@ -1209,7 +1209,7 @@
         },
         {
             "name": "php-stubs/wp-cli-stubs",
-            "version": "dev-master",
+            "version": "v2.12.0.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/php-stubs/wp-cli-stubs.git",
@@ -1232,7 +1232,6 @@
                 "symfony/polyfill-php73": "Symfony polyfill backporting some PHP 7.3+ features to lower PHP versions",
                 "szepeviktor/phpstan-wordpress": "WordPress extensions for PHPStan"
             },
-            "default-branch": true,
             "type": "library",
             "notification-url": "https://packagist.org/downloads/",
             "license": [
@@ -1248,10 +1247,10 @@
             ],
             "support": {
                 "issues": "https://github.com/php-stubs/wp-cli-stubs/issues",
-                "source": "https://github.com/php-stubs/wp-cli-stubs/tree/master"
+                "source": "https://github.com/php-stubs/wp-cli-stubs/tree/v2.12.0.1"
             },
             "time": "2026-05-26T12:27:53+00:00",
-            "published-time": "2026-05-26T12:27:58+00:00"
+            "published-time": "2026-11-25T06:52:50+00:00"
         },
         {
             "name": "phpcompatibility/php-compatibility",
@@ -3200,8 +3199,7 @@
     "stability-flags": {
         "automattic/jetpack-codesniffer": 20,
         "automattic/jetpack-phan-plugins": 20,
-        "automattic/jetpack-phpcs-filter": 20,
-        "php-stubs/wp-cli-stubs": 20
+        "automattic/jetpack-phpcs-filter": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,

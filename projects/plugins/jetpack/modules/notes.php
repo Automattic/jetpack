@@ -187,9 +187,11 @@ class Jetpack_Notifications {
 			array(
 				'id'     => 'notes',
 				'title'  => $title,
+				'icon'   => 'core-admin/bell',
 				'meta'   => array(
 					'html'  => '<div id="' . esc_attr( $panel_id ) . '" class="intrinsic-ignore" style="display:none" lang="' . esc_attr( $user_locale ) . '" dir="' . ( is_rtl() ? 'rtl' : 'ltr' ) . '"><div class="wpnt-notes-panel-header"><span class="wpnt-notes-header">' . __( 'Notifications', 'jetpack' ) . '</span><span class="wpnt-notes-panel-link"></span></div></div>' . $third_party_cookie_check_iframe,
 					'class' => 'menupop',
+					'title' => __( 'Manage your notifications', 'jetpack' ),
 				),
 				'parent' => 'top-secondary',
 				'href'   => 'https://wordpress.com/reader/notifications',

@@ -742,6 +742,16 @@ export interface CompactWhenShortProps {
 	compactWhenShort?: boolean;
 }
 
+export interface SeriesEmphasisProps {
+	/**
+	 * Label of the primary series to bring out. Every other series dims to
+	 * `DIMMED_SERIES_OPACITY`, a comparison series along with the primary it shadows. Null
+	 * leaves every series at full strength, as does a label no primary carries, which warns in
+	 * development.
+	 */
+	emphasizedSeries?: string | null;
+}
+
 /**
  * Base properties shared across all chart components
  */

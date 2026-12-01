@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { edgeWindow, isEdgeWindowTooLong } from './edge-window';
+import { edgeWindow, isEdgeWindowTooLong, type EdgeScopeParams } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { ReportParams } from '../utils/search';
 
@@ -13,11 +13,11 @@ const AI_COMPANIES_LIMIT = 100;
  *
  * Read from the pre-aggregated table, the one that serves a year.
  *
- * @param params - The report window.
+ * @param params - The report window, and the page's path when it is scoped to one.
  * @return The query options.
  */
 export const statsAiProvidersQuery = (
-	params: ReportParams
+	params: EdgeScopeParams
 ): StatsReportQueryOptions< 'aiProviders' > => {
 	const { start, end } = edgeWindow( params );
 
@@ -31,6 +31,7 @@ export const statsAiProvidersQuery = (
 			end,
 			table: 'rollup',
 			limit: AI_COMPANIES_LIMIT,
+			...( params.url ? { url: params.url } : {} ),
 		},
 		sanitizer: 'aiProviders',
 		enabled: !! ( start && end ) && ! isAiProvidersRangeTooLong( params ),

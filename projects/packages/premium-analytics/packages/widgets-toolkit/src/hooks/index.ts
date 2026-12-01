@@ -17,6 +17,7 @@ export {
 	type ReportCsvActionOptions,
 } from './use-report-actions';
 export { useWidgetNavigationSearch } from './use-widget-navigation-search';
+export { usePaletteColor } from './use-palette-color';
 export { useSegmentStyles } from './use-segment-styles';
 export { useSeriesStyles } from './use-series-styles';
 export { useStoredDetailLayout } from './use-stored-detail-layout';
