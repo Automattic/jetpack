@@ -253,6 +253,10 @@ The component renders only the controls its own steps need: `Continue`, `Back` b
 
 If the site has no other connected administrator, the component explains why rather than offering an action that cannot succeed, so a host should not assume a transfer is always possible.
 
+Any connected administrator may transfer, not only the owner, and the copy follows the viewer: only the owner is told they stay connected as a regular user or warned about protected ownership, and an administrator who picks themselves is told they will become the owner. A host offering the flow to non-owners should check `Manager::current_user_can_transfer_ownership()` first, as the Users screen notice does.
+
+The button rows carry the `jp-connection__transfer-ownership__actions` class and are right-aligned, which suits a dialog footer. A host can realign them, as the Users screen notice does to match wp-admin.
+
 ### Basic Usage
 ```jsx
 import { TransferConnectionOwnership } from '@automattic/jetpack-connection';
