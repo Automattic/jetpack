@@ -20,6 +20,8 @@ import { WidgetRoot, WidgetState } from '@automattic/jetpack-premium-analytics-s
 
 With wp-build, add the `automattic` scope to `wpPlugin.externalNamespaces`. wp-build finds the package installed, sees it declared as a script module (`wpScriptModuleExports`), and leaves the import external; the page import map resolves it to the dashboard's module.
 
+A widget on a single-report page reads the entity it reports on from its report params: see [Single-report pages](../../packages/premium-analytics/docs/single-report-pages.md#the-widgets).
+
 ## Field types
 
 The dashboard registers field types for widget attributes under `jpa/`, the namespace its widget type names use. A name stands for a DataViews type plus the control that edits it, what `type` and `Edit` say on a DataViews field; the widget manifest keeps `type` and drops `Edit`, so the registered name is how a widget picks a control. The widget declares the rest of the field as data, `elements` included.
