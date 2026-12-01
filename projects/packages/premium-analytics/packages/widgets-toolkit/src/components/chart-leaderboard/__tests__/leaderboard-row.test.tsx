@@ -171,6 +171,10 @@ describe( 'resolveLeaderboardRowAction', () => {
 } );
 
 describe( 'buildLeaderboardRow', () => {
+	afterEach( () => {
+		jest.useRealTimers();
+	} );
+
 	it( 'wraps links and makes their media decorative', () => {
 		const row = buildLeaderboardRow( {
 			label: 'Alice',
@@ -555,7 +559,6 @@ describe( 'buildLeaderboardRow', () => {
 		const tooltip = screen.getByTestId( 'leaderboard-row-mark-tooltip' );
 		expect( tooltip ).toHaveTextContent( 'Published in this period' );
 		expect( tooltip ).toHaveAttribute( 'aria-hidden', 'true' );
-		jest.useRealTimers();
 	} );
 
 	it( 'returns chart button props for a drill-down without nesting an action', () => {
