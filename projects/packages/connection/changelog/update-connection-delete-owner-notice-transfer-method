@@ -1,4 +1,0 @@
-Significance: minor
-Type: added
-
-Add Manager::current_user_can_transfer_ownership() to tell whether the site's screens may offer the current user an ownership transfer.
