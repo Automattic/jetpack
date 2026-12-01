@@ -13,8 +13,18 @@ import type { ReportParams } from '@jetpack-premium-analytics/data';
 
 jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mockWordPressRoute );
 
-// The shared stub empties every stylesheet; the fading is only observable through these.
-jest.mock( '../style.module.css', () => ( { marker: 'marker', isDimmed: 'isDimmed' } ) );
+const mockAreaCharts: { emphasizedSeries?: string | null }[] = [];
+
+// What the widget hands the chart is read from the real chart's props.
+jest.mock( '@jetpack-premium-analytics/externals', () => {
+	const actual = jest.requireActual( '@jetpack-premium-analytics/externals' );
+	const { createElement } = jest.requireActual( 'react' );
+	const AreaChart = ( props: Record< string, unknown > ) => {
+		mockAreaCharts.push( props as { emphasizedSeries?: string | null } );
+		return createElement( actual.AreaChart, props );
+	};
+	return { ...actual, AreaChart };
+} );
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/data' ),
@@ -54,6 +64,7 @@ function renderWidget( reportParams: Partial< ReportParams > ) {
 describe( 'RequestsBySource', () => {
 	beforeEach( () => {
 		mockUseStatsEdgeBotRequests.mockReset();
+		mockAreaCharts.length = 0;
 	} );
 
 	it( 'shows each source with its total and its share of every request', () => {
@@ -131,6 +142,7 @@ describe( 'RequestsBySource', () => {
 		await userEvent.click( aiBots );
 		expect( aiBots ).toHaveAttribute( 'aria-pressed', 'true' );
 		expect( blocked ).toHaveAttribute( 'aria-pressed', 'false' );
+		expect( mockAreaCharts.at( -1 )?.emphasizedSeries ).toBe( 'AI bots' );
 
 		await userEvent.click( blocked );
 		expect( aiBots ).toHaveAttribute( 'aria-pressed', 'false' );
@@ -138,6 +150,7 @@ describe( 'RequestsBySource', () => {
 
 		await userEvent.click( blocked );
 		expect( screen.queryByRole( 'button', { pressed: true } ) ).not.toBeInTheDocument();
+		expect( mockAreaCharts.at( -1 )?.emphasizedSeries ).toBeNull();
 	} );
 
 	it( 'fades the other sources’ markers while one is out, and no total itself', async () => {
@@ -145,17 +158,19 @@ describe( 'RequestsBySource', () => {
 			requestsResult( { human: 600, ai: 250, other: 100, blocked: 50 } )
 		);
 		renderWidget( { from: '2026-11-01', to: '2026-11-07', interval: 'day' } );
-		const markerOf = ( name: RegExp ) =>
+		const markerOf = ( name: string ) =>
 			// eslint-disable-next-line testing-library/no-node-access -- the marker is a swatch with no role or text, so the DOM is the only place to reach it.
-			screen.getByRole( 'button', { name } ).querySelector( '.marker' );
+			screen.getByText( name ).firstElementChild;
 
-		expect( markerOf( /Human/ ) ).not.toHaveClass( 'isDimmed' );
+		expect( markerOf( 'Human' ) ).not.toHaveStyle( { opacity: '0.25' } );
 
 		await userEvent.click( screen.getByRole( 'button', { name: /AI bots/ } ) );
-		expect( markerOf( /AI bots/ ) ).not.toHaveClass( 'isDimmed' );
-		expect( markerOf( /Human/ ) ).toHaveClass( 'isDimmed' );
-		expect( markerOf( /Blocked/ ) ).toHaveClass( 'isDimmed' );
-		expect( screen.getByRole( 'button', { name: /Human/ } ) ).not.toHaveClass( 'isDimmed' );
+		expect( markerOf( 'AI bots' ) ).not.toHaveStyle( { opacity: '0.25' } );
+		expect( markerOf( 'Human' ) ).toHaveStyle( { opacity: '0.25' } );
+		expect( markerOf( 'Blocked' ) ).toHaveStyle( { opacity: '0.25' } );
+		expect( screen.getByRole( 'button', { name: /Human/ } ) ).not.toHaveStyle( {
+			opacity: '0.25',
+		} );
 	} );
 
 	it( 'shows the shared empty state rather than an empty chart', () => {
