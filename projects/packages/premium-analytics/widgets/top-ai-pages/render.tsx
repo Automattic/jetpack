@@ -51,7 +51,7 @@ function TopAiPagesInner() {
 	const columns = useMemo(
 		() => ( {
 			label: __( 'Pages', 'jetpack-premium-analytics-pkg' ),
-			metric: 'requests' as const,
+			metric: 'crawl-requests' as const,
 		} ),
 		[]
 	);
