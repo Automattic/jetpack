@@ -446,16 +446,10 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 	}
 
 	/**
-	 * The owner email routes forward to their WP.com endpoints and return the body unchanged.
-	 *
-	 * @dataProvider provide_owner_email_routes
-	 *
-	 * @param string $method   Local request method.
-	 * @param string $route    Local route.
-	 * @param string $upstream Expected WP.com path, with `%d` for the blog id.
+	 * `/subscribers/owner-email-status` forwards to the wpcom
+	 * `/sites/{blog_id}/subscribers/owner-email-status` (v2) endpoint and returns its body unchanged.
 	 */
-	#[DataProvider( 'provide_owner_email_routes' )]
-	public function test_owner_email_routes_forward_to_wpcom( $method, $route, $upstream ) {
+	public function test_owner_email_status_forwards_to_wpcom() {
 		$body         = array(
 			'owner_email_unverified' => true,
 			'owner_email'            => 'owner@example.com',
@@ -469,24 +463,15 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 		};
 		add_filter( 'pre_http_request', $filter, 10, 3 );
 
-		$response = $this->server->dispatch( new WP_REST_Request( $method, $route ) );
+		$response = $this->server->dispatch( new WP_REST_Request( Requests::GET, '/wpcom/v2/subscribers/owner-email-status' ) );
 
 		remove_filter( 'pre_http_request', $filter, 10 );
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( $body, $response->get_data() );
-		$this->assertStringContainsString( sprintf( $upstream, static::$blog_id ), $captured_url );
-	}
-
-	/**
-	 * Owner email routes and the WP.com paths they forward to.
-	 *
-	 * @return array[]
-	 */
-	public static function provide_owner_email_routes() {
-		return array(
-			'status' => array( Requests::GET, '/wpcom/v2/subscribers/owner-email-status', '/wpcom/v2/sites/%d/subscribers/owner-email-status' ),
-			'resend' => array( Requests::POST, '/wpcom/v2/subscribers/owner-email-status/resend', '/rest/v1.1/me/send-verification-email' ),
+		$this->assertStringContainsString(
+			'/wpcom/v2/sites/' . static::$blog_id . '/subscribers/owner-email-status',
+			$captured_url
 		);
 	}
 

@@ -1,6 +1,5 @@
-/* eslint-disable testing-library/prefer-user-event -- user-event is not a dependency of this package. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import OwnerEmailNotice from '../_inc/components/owner-email-notice';
 
 const mockApiFetch = jest.fn();
@@ -10,25 +9,13 @@ jest.mock( '@wordpress/api-fetch', () => ( {
 	default: ( ...args: unknown[] ) => mockApiFetch( ...args ),
 } ) );
 
-jest.mock( '@automattic/jetpack-script-data', () => ( {
-	isSimpleSite: () => false,
-} ) );
-
 const renderNotice = ( isCurrentUserOwner: boolean, ownerEmailUnverified = true ) => {
-	mockApiFetch.mockImplementation( ( { path } ) =>
-		Promise.resolve(
-			path === '/wpcom/v2/subscribers/owner-email-status'
-				? {
-						owner_email_unverified: ownerEmailUnverified,
-						owner_email: ownerEmailUnverified ? 'owner@example.com' : null,
-						is_current_user_owner: isCurrentUserOwner,
-					}
-				: {}
-		)
-	);
-	const queryClient = new QueryClient( {
-		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+	mockApiFetch.mockResolvedValue( {
+		owner_email_unverified: ownerEmailUnverified,
+		owner_email: ownerEmailUnverified ? 'owner@example.com' : null,
+		is_current_user_owner: isCurrentUserOwner,
 	} );
+	const queryClient = new QueryClient( { defaultOptions: { queries: { retry: false } } } );
 	render(
 		<QueryClientProvider client={ queryClient }>
 			<OwnerEmailNotice />
@@ -42,24 +29,22 @@ beforeEach( () => {
 } );
 
 describe( 'OwnerEmailNotice', () => {
-	it( 'lets the owner resend the confirmation email', async () => {
+	it( 'sends the owner to confirm their email on WordPress.com', async () => {
 		renderNotice( true );
 
 		expect( await screen.findByText( /owner@example\.com/ ) ).toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Resend confirmation email' } ) );
-
-		expect( await screen.findByText( /Confirmation email sent/ ) ).toBeInTheDocument();
-		expect( mockApiFetch ).toHaveBeenCalledWith( {
-			path: '/wpcom/v2/subscribers/owner-email-status/resend',
-			method: 'POST',
-		} );
+		expect( screen.getByRole( 'link', { name: /Confirm your email address/ } ) ).toHaveAttribute(
+			'href',
+			'https://wordpress.com/me/account'
+		);
+		expect( screen.queryByText( /Ask the site owner/ ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'tells anyone else to ask the owner', async () => {
 		renderNotice( false );
 
 		expect( await screen.findByText( /Ask the site owner/ ) ).toBeInTheDocument();
-		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'stays hidden once the owner has confirmed their email', async () => {
@@ -69,6 +54,5 @@ describe( 'OwnerEmailNotice', () => {
 			expect( queryClient.getQueryState( [ 'owner-email-status' ] )?.status ).toBe( 'success' )
 		);
 		expect( screen.queryByText( /Visitors can’t subscribe/ ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
 	} );
 } );
