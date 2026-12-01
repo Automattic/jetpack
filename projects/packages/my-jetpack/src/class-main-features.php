@@ -311,22 +311,34 @@ class Main_Features {
 				'info_url'                 => 'https://jetpack.com/forms/',
 				'docs_url'                 => 'https://jetpack.com/support/jetpack-blocks/contact-form/',
 				'name'                     => __( 'Forms', 'jetpack-my-jetpack' ),
-				'description'              => __( 'From quick contact forms to multistep surveys, everything you need is included.', 'jetpack-my-jetpack' ),
-				'long_description'         => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. Upgrade to add secure file uploads that keep harmful files off your server.', 'jetpack-my-jetpack' ),
+				// WordPress.com plans sell multi-step forms, conditional logic and integrations with file uploads; self-hosted Jetpack gives them away.
+				'description'              => $is_wpcom_platform
+					? __( 'Build contact forms and get every response by email and in your dashboard.', 'jetpack-my-jetpack' )
+					: __( 'From quick contact forms to multistep surveys, everything you need is included.', 'jetpack-my-jetpack' ),
+				'long_description'         => $is_wpcom_platform
+					? __( 'Get every response by email and in your dashboard, with no limit on responses. Upgrade your plan to add file uploads, multi-step forms, conditional logic and integrations.', 'jetpack-my-jetpack' )
+					: __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. Upgrade to add secure file uploads that keep harmful files off your server.', 'jetpack-my-jetpack' ),
 				'offline_long_description' => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. File uploads, AI, Google Sheets and push notifications need a WordPress.com connection.', 'jetpack-my-jetpack' ),
 				'icon'                     => 'list-bullets',
 				'product'                  => 'jetpack-forms',
 				'off_pages'                => array( 'jetpack-forms-responses-wp-admin', 'jetpack-forms-admin' ),
 				'essential'                => true,
-				'free_highlights'          => array(
-					__( 'Unlimited responses, by email and in your dashboard', 'jetpack-my-jetpack' ),
-					__( 'Multi-step forms with a progress bar', 'jetpack-my-jetpack' ),
+				'free_highlights'          => array_merge(
+					array( __( 'Unlimited responses, by email and in your dashboard', 'jetpack-my-jetpack' ) ),
+					$is_wpcom_platform ? array() : array( __( 'Multi-step forms with a progress bar', 'jetpack-my-jetpack' ) )
 				),
-				'paid_highlights'          => array(
-					__( 'Secure file uploads that keep harmful files off your server', 'jetpack-my-jetpack' ),
-					__( 'Visitors’ files stay private, visible only to you and your editors', 'jetpack-my-jetpack' ),
-					__( 'Up to 10 files per field, 20 MB each', 'jetpack-my-jetpack' ),
-				),
+				'paid_highlights'          => $is_wpcom_platform
+					? array(
+						__( 'Secure file uploads that keep harmful files off your server', 'jetpack-my-jetpack' ),
+						__( 'Multi-step forms with a progress bar', 'jetpack-my-jetpack' ),
+						__( 'Fields that show or hide based on earlier answers', 'jetpack-my-jetpack' ),
+						__( 'Send responses to Google Sheets, Salesforce and other apps, or to a webhook', 'jetpack-my-jetpack' ),
+					)
+					: array(
+						__( 'Secure file uploads that keep harmful files off your server', 'jetpack-my-jetpack' ),
+						__( 'Visitors’ files stay private, visible only to you and your editors', 'jetpack-my-jetpack' ),
+						__( 'Up to 10 files per field, 20 MB each', 'jetpack-my-jetpack' ),
+					),
 				'delivery'                 => array(
 					'jetpack' => true,
 					'plugin'  => '',
