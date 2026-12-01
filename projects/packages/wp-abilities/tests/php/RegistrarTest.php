@@ -184,38 +184,37 @@ class RegistrarTest extends TestCase {
 	}
 
 	/**
-	 * Register_category() skips a category that is already registered, for example by another registrar that shares it.
+	 * Whether WordPress already has the category, and how many times register_category() should register it.
 	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
+	 * @return array<string, array{0: bool, 1: int}>
 	 */
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
-	public function test_register_category_skips_an_already_registered_category(): void {
-		Functions\expect( 'wp_has_ability_category' )
-			->once()
-			->with( 'fixture/slug' )
-			->andReturn( true );
-		Functions\expect( 'wp_register_ability_category' )->never();
-
-		TestFixtureRegistrar::register_category();
+	public static function provide_category_registration_state(): array {
+		return array(
+			'already registered' => array( true, 0 ),
+			'new category'       => array( false, 1 ),
+		);
 	}
 
 	/**
-	 * Register_category() still registers a category that is not registered yet.
+	 * Register_category() skips a category that is already registered.
 	 *
+	 * @dataProvider provide_category_registration_state
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
+	 *
+	 * @param bool $already_registered Whether WordPress already has the category.
+	 * @param int  $expected           How many times wp_register_ability_category() should be called.
 	 */
+	#[DataProvider( 'provide_category_registration_state' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_register_category_registers_a_new_category(): void {
+	public function test_register_category_skips_an_already_registered_category( bool $already_registered, int $expected ): void {
 		Functions\expect( 'wp_has_ability_category' )
 			->once()
 			->with( 'fixture/slug' )
-			->andReturn( false );
+			->andReturn( $already_registered );
 		Functions\expect( 'wp_register_ability_category' )
-			->once()
+			->times( $expected )
 			->with( 'fixture/slug', \Mockery::type( 'array' ) );
 
 		TestFixtureRegistrar::register_category();
