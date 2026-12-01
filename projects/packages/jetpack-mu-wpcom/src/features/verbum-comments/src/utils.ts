@@ -1,5 +1,5 @@
 import { translate } from './i18n';
-import { Facebook, Mail, WordPress } from './images';
+import { Mail, WordPress } from './images';
 import type { UserInfo } from './types';
 
 export const serviceData = {
@@ -9,13 +9,6 @@ export const serviceData = {
 		popup: ',height=980,width=500',
 		icon: WordPress,
 		class: 'wordpress-login',
-	},
-	facebook: {
-		cookieName: 'wpc_fbc',
-		name: 'Facebook',
-		popup: ',height=650,width=750',
-		icon: Facebook,
-		class: 'facebook-login',
 	},
 	mail: {
 		name: translate( 'Email' ),
@@ -173,8 +166,6 @@ export const setUserInfoCookie = ( userData: UserInfo ) => {
 
 	if ( service === 'wordpress' ) {
 		cookieName = 'wpc_wpc';
-	} else if ( service === 'facebook' ) {
-		cookieName = 'wpc_fbc';
 	} else if ( service === 'guest' ) {
 		cookieName = 'wpc_guest';
 	}
@@ -206,14 +197,12 @@ export const getUserInfoCookie = () => {
 
 	for ( let i = 0; i < cookies.length; i++ ) {
 		const cookie = cookies[ i ].trim();
-		if ( cookie.startsWith( 'wpc_' ) ) {
+		if ( cookie.startsWith( 'wpc_' ) && ! cookie.startsWith( 'wpc_fbc=' ) ) {
 			const service = cookie.slice( 0, 7 );
 
 			let serviceName = 'guest';
 			if ( service === 'wpc_wpc' ) {
 				serviceName = 'wordpress';
-			} else if ( service === 'wpc_fbc' ) {
-				serviceName = 'facebook';
 			}
 
 			const data = cookie.slice( 8 );
