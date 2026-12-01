@@ -231,6 +231,7 @@ export function deduplicateCss( css: string ): string {
 			const boundary =
 				node.type === 'Atrule'
 					? ( node.block && positionRegistrations( node.block.children ) ) ||
+						// A boundary inside the block makes this at-rule a boundary too.
 						isRegistrationBoundary( node )
 					: csstree.find( node, isRegistrationBoundary );
 			if ( boundary ) {

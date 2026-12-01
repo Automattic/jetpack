@@ -268,18 +268,21 @@ describe( 'Generate Critical CSS', () => {
 				);
 				try {
 					const isolatedDedupe = require( '../../build/deduplicate-css.js' );
-					const depth = 64;
-					const open = '@media screen{'.repeat( depth );
-					const close = '}'.repeat( depth );
 					const red = '.top{color:red}';
 					const blueAndTheme = '.top{color:blue}@layer theme{.top{color:green}}';
-					const input = `${ open }${ red }@layer base;${ blueAndTheme }${ close }.top{color:black}@layer overrides;`;
+					const [ shallowVisits, deepVisits ] = [ 32, 64 ].map( depth => {
+						const open = '@media screen{'.repeat( depth );
+						const close = '}'.repeat( depth );
+						const input = `${ open }${ red }@layer base;${ blueAndTheme }${ close }.top{color:black}@layer overrides;`;
 
-					expect( isolatedDedupe.deduplicateCss( input ) ).toBe(
-						`${ open }@layer base;@layer theme;${ red }${ blueAndTheme }${ close }@layer overrides;.top{color:black}`
-					);
-					expect( visits ).toBeGreaterThan( 0 );
-					expect( visits ).toBeLessThan( depth * 10 );
+						visits = 0;
+						expect( isolatedDedupe.deduplicateCss( input ) ).toBe(
+							`${ open }@layer base;@layer theme;${ red }${ blueAndTheme }${ close }@layer overrides;.top{color:black}`
+						);
+						return visits;
+					} );
+					expect( shallowVisits ).toBeGreaterThan( 0 );
+					expect( deepVisits ).toBeLessThan( shallowVisits * 2.5 );
 				} finally {
 					find.mockRestore();
 				}
