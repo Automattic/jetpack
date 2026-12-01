@@ -1,6 +1,6 @@
 /* eslint-disable testing-library/prefer-user-event -- user-event is not a dependency of this package. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import OwnerEmailNotice from '../_inc/components/owner-email-notice';
 
 const mockApiFetch = jest.fn();
@@ -14,13 +14,13 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 	isSimpleSite: () => false,
 } ) );
 
-const renderNotice = ( isCurrentUserOwner: boolean ) => {
+const renderNotice = ( isCurrentUserOwner: boolean, ownerEmailUnverified = true ) => {
 	mockApiFetch.mockImplementation( ( { path } ) =>
 		Promise.resolve(
 			path === '/wpcom/v2/subscribers/owner-email-status'
 				? {
-						owner_email_unverified: true,
-						owner_email: 'owner@example.com',
+						owner_email_unverified: ownerEmailUnverified,
+						owner_email: ownerEmailUnverified ? 'owner@example.com' : null,
 						is_current_user_owner: isCurrentUserOwner,
 					}
 				: {}
@@ -29,11 +29,12 @@ const renderNotice = ( isCurrentUserOwner: boolean ) => {
 	const queryClient = new QueryClient( {
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	} );
-	render(
+	const { container } = render(
 		<QueryClientProvider client={ queryClient }>
 			<OwnerEmailNotice />
 		</QueryClientProvider>
 	);
+	return { container, queryClient };
 };
 
 beforeEach( () => {
@@ -59,5 +60,14 @@ describe( 'OwnerEmailNotice', () => {
 
 		expect( await screen.findByText( /Ask the site owner/ ) ).toBeInTheDocument();
 		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'stays hidden once the owner has confirmed their email', async () => {
+		const { container, queryClient } = renderNotice( true, false );
+
+		await waitFor( () =>
+			expect( queryClient.getQueryState( [ 'owner-email-status' ] )?.status ).toBe( 'success' )
+		);
+		expect( container ).toBeEmptyDOMElement();
 	} );
 } );
