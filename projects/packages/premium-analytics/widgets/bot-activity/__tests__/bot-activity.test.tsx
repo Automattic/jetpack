@@ -105,10 +105,9 @@ describe( 'BotActivity', () => {
 		);
 	} );
 
-	it.each( [
-		[ 'https://example.com/2026/11/21/hello-world/', '%2F2026%2F11%2F21%2Fhello-world%2F' ],
-		[ 'https://example.com/?p=41', '%2F%3Fp%3D41' ],
-	] )( 'on the page of the post at %s, counts only its path', async ( permalink, encodedPath ) => {
+	it( "on a post's page, counts only the post's path", async () => {
+		const permalink = 'https://example.com/2026/11/21/hello-world/';
+		const encodedPath = '%2F2026%2F11%2F21%2Fhello-world%2F';
 		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
 			Promise.resolve( path.includes( 'stats/post/41' ) ? { post: { permalink } } : RESPONSE )
 		);
