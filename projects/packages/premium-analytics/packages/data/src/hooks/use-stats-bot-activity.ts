@@ -1,8 +1,4 @@
 /**
- * External dependencies
- */
-import { useMemo } from 'react';
-/**
  * Internal dependencies
  */
 import { mergeStatsBotActivityComparisonRows } from '../processing/stats';
@@ -19,12 +15,11 @@ export { isEdgeWindowTooLong } from '../queries/edge-window';
 
 export function useStatsBotActivity( params: ReportParams, options?: UseStatsOptions ) {
 	const scope = useEdgeScope( params );
-	const reportParams = useMemo( () => withEdgeComparisonWindow( scope.params ), [ scope.params ] );
 	const report = useStatsReport<
 		StatsReportParams,
 		StatsBotActivityReport,
 		StatsBotActivityComparisonGroup
-	>( statsBotActivityQuery, reportParams, 'bot-activity', {
+	>( statsBotActivityQuery, withEdgeComparisonWindow( scope.params ), 'bot-activity', {
 		...options,
 		enabled: options?.enabled !== false && scope.isReady,
 		mergeComparisonRows: mergeStatsBotActivityComparisonRows,
