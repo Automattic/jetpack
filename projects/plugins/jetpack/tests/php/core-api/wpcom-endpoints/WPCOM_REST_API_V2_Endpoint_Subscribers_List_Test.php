@@ -446,6 +446,51 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 	}
 
 	/**
+	 * The owner email routes forward to their WP.com endpoints and return the body unchanged.
+	 *
+	 * @dataProvider provide_owner_email_routes
+	 *
+	 * @param string $method   Local request method.
+	 * @param string $route    Local route.
+	 * @param string $upstream Expected WP.com path, with `%d` for the blog id.
+	 */
+	#[DataProvider( 'provide_owner_email_routes' )]
+	public function test_owner_email_routes_forward_to_wpcom( $method, $route, $upstream ) {
+		$body         = array(
+			'owner_email_unverified' => true,
+			'owner_email'            => 'owner@example.com',
+			'is_current_user_owner'  => true,
+		);
+		$captured_url = '';
+		$filter       = function ( $preempt, $parsed_args, $url ) use ( &$captured_url, $body ) {
+			$captured_url = $url;
+
+			return $this->fake_wpcom_response( 200, $body );
+		};
+		add_filter( 'pre_http_request', $filter, 10, 3 );
+
+		$response = $this->server->dispatch( new WP_REST_Request( $method, $route ) );
+
+		remove_filter( 'pre_http_request', $filter, 10 );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $body, $response->get_data() );
+		$this->assertStringContainsString( sprintf( $upstream, static::$blog_id ), $captured_url );
+	}
+
+	/**
+	 * Owner email routes and the WP.com paths they forward to.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_owner_email_routes() {
+		return array(
+			'status' => array( Requests::GET, '/wpcom/v2/subscribers/owner-email-status', '/wpcom/v2/sites/%d/subscribers/owner-email-status' ),
+			'resend' => array( Requests::POST, '/wpcom/v2/subscribers/owner-email-status/resend', '/rest/v1.1/me/send-verification-email' ),
+		);
+	}
+
+	/**
 	 * `/subscribers/bulk-remove` forwards the filters, search and expected count to the wpcom
 	 * `/sites/{blog_id}/subscribers/bulk-remove` (v2) endpoint as JSON, always asks it to cancel
 	 * paid subscriptions, and returns the started job unchanged.

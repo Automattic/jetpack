@@ -258,6 +258,30 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 
 		register_rest_route(
 			$this->namespace,
+			'/subscribers/owner-email-status',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_owner_email_status' ),
+					'permission_callback' => array( $this, 'permission_check' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/subscribers/owner-email-status/resend',
+			array(
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'resend_owner_verification_email' ),
+					'permission_callback' => array( $this, 'permission_check' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
 			'/' . $this->rest_base,
 			array(
 				array(
@@ -479,6 +503,55 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 			return new WP_Error(
 				'subscribers_totals_failed',
 				is_array( $body ) && isset( $body['message'] ) ? $body['message'] : __( 'Could not fetch subscriber totals.', 'jetpack' ),
+				array( 'status' => $status )
+			);
+		}
+
+		return rest_ensure_response( $body );
+	}
+
+	/**
+	 * Proxy GET /wpcom/v2/sites/{blog_id}/subscribers/owner-email-status: whether the site owner's
+	 * WordPress.com account email is unconfirmed, which blocks every new subscriber.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function get_owner_email_status() {
+		$blog_id = Connection_Manager::get_site_id();
+
+		if ( is_wp_error( $blog_id ) ) {
+			return $blog_id;
+		}
+
+		return $this->wpcom_get( sprintf( '/sites/%d/subscribers/owner-email-status', (int) $blog_id ) );
+	}
+
+	/**
+	 * Proxy POST /rest/v1.1/me/send-verification-email, which resends the confirmation email to the
+	 * current user's WordPress.com account.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function resend_owner_verification_email() {
+		$response = Client::wpcom_json_api_request_as_user(
+			'/me/send-verification-email',
+			'1.1',
+			array( 'method' => 'POST' ),
+			null,
+			'rest'
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		$status = (int) wp_remote_retrieve_response_code( $response );
+		$body   = json_decode( wp_remote_retrieve_body( $response ), true );
+
+		if ( $status >= 400 ) {
+			return new WP_Error(
+				'subscribers_owner_email_resend_failed',
+				$this->get_wpcom_error_message( $body, __( 'Could not send the confirmation email.', 'jetpack' ) ),
 				array( 'status' => $status )
 			);
 		}

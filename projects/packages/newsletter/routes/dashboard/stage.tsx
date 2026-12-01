@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/el
 import { useSearch } from '@wordpress/route';
 import { Tabs } from '@wordpress/ui';
 import NewsletterPage, { type NewsletterTab } from '../../_inc/components/newsletter-page';
+import OwnerEmailNotice from '../../_inc/components/owner-email-notice';
 import ConnectionGate from '../../_inc/subscribers/components/connection-gate';
 import SubscribersBody from '../../_inc/subscribers/components/subscribers-body';
 import { queryClient } from '../../_inc/subscribers/lib/query-client';
@@ -108,6 +109,7 @@ const Stage = () => {
 	const canManageSubscribers =
 		isSimpleSite() || ( isRegistered && hasConnectedOwner && isUserConnected );
 
+	const ownerEmailNotice = canManageSubscribers ? <OwnerEmailNotice /> : null;
 	const settingsHasConnectedOwner = isSimpleSite() || hasConnectedOwner;
 	const connectUrl = useMemo(
 		() =>
@@ -219,26 +221,37 @@ const Stage = () => {
 										</Tabs.Panel>
 									) : null }
 									<Tabs.Panel value="subscribers">
-										{ activeTab === 'subscribers' ? subscribersPanel : null }
+										{ activeTab === 'subscribers' ? (
+											<>
+												{ ownerEmailNotice }
+												{ subscribersPanel }
+											</>
+										) : null }
 									</Tabs.Panel>
 									<Tabs.Panel value="settings">
 										{ activeTab === 'settings' ? (
-											<NewsletterSettingsBody
-												isModernized
-												hasConnectedOwner={ settingsHasConnectedOwner }
-												connectUrl={ connectUrl }
-												onDirtyChange={ setHasUnsavedChanges }
-											/>
+											<>
+												{ ownerEmailNotice }
+												<NewsletterSettingsBody
+													isModernized
+													hasConnectedOwner={ settingsHasConnectedOwner }
+													connectUrl={ connectUrl }
+													onDirtyChange={ setHasUnsavedChanges }
+												/>
+											</>
 										) : null }
 									</Tabs.Panel>
 								</>
 							) : (
-								<NewsletterSettingsBody
-									isModernized
-									hasConnectedOwner={ settingsHasConnectedOwner }
-									connectUrl={ connectUrl }
-									onDirtyChange={ setHasUnsavedChanges }
-								/>
+								<>
+									{ ownerEmailNotice }
+									<NewsletterSettingsBody
+										isModernized
+										hasConnectedOwner={ settingsHasConnectedOwner }
+										connectUrl={ connectUrl }
+										onDirtyChange={ setHasUnsavedChanges }
+									/>
+								</>
 							) }
 						</NewsletterPage>
 					);
