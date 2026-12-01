@@ -1,6 +1,8 @@
 import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
+import { useCallback } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
 import type { JSX } from 'react';
@@ -20,8 +22,7 @@ function resendVerificationEmail(): Promise< unknown > {
 	// Simple sites reach WordPress.com directly; Jetpack sites go through their own proxy route.
 	if ( isSimpleSite() ) {
 		return apiFetch( {
-			path: '/me/send-verification-email',
-			apiNamespace: 'rest/v1.1',
+			path: '/rest/v1.1/me/send-verification-email',
 			global: true,
 			method: 'POST',
 		} as Parameters< typeof apiFetch >[ 0 ] );
@@ -38,9 +39,20 @@ export default function OwnerEmailNotice(): JSX.Element | null {
 	const { data } = useQuery< OwnerEmailStatus >( {
 		queryKey: [ 'owner-email-status' ],
 		queryFn: () => apiFetch( { path: '/wpcom/v2/subscribers/owner-email-status' } ),
-		staleTime: Infinity,
+		retry: false,
 	} );
-	const resend = useMutation( { mutationFn: resendVerificationEmail } );
+	const sentMessage = __( 'Confirmation email sent. Check your inbox.', 'jetpack-newsletter' );
+	const failedMessage = __(
+		'The confirmation email could not be sent. Try again.',
+		'jetpack-newsletter'
+	);
+	const resend = useMutation( {
+		mutationFn: resendVerificationEmail,
+		onSuccess: () => speak( sentMessage ),
+		onError: () => speak( failedMessage, 'assertive' ),
+	} );
+	const { mutate } = resend;
+	const handleResend = useCallback( () => mutate(), [ mutate ] );
 
 	if ( ! data?.owner_email_unverified ) {
 		return null;
@@ -50,28 +62,38 @@ export default function OwnerEmailNotice(): JSX.Element | null {
 	if ( data.is_current_user_owner ) {
 		followUp = '';
 		if ( resend.isSuccess ) {
-			followUp = __( 'Confirmation email sent. Check your inbox.', 'jetpack-newsletter' );
+			followUp = sentMessage;
 		} else if ( resend.isError ) {
-			followUp = __( 'The confirmation email could not be sent. Try again.', 'jetpack-newsletter' );
+			followUp = failedMessage;
 		}
 	}
 
 	return (
 		<Notice.Root intent="warning" className="jetpack-newsletter__owner-email-notice">
 			<Notice.Description>
-				{ sprintf(
-					// translators: %s: the site owner's account email address.
-					__(
-						'Visitors can’t subscribe to this site until the site owner confirms their account email address (%s).',
-						'jetpack-newsletter'
-					),
-					data.owner_email
-				) }
-				{ followUp ? ` ${ followUp }` : null }
+				{ data.owner_email
+					? sprintf(
+							// translators: %s: the site owner's account email address.
+							__(
+								'Visitors can’t subscribe to this site until the site owner confirms their account email address (%s).',
+								'jetpack-newsletter'
+							),
+							data.owner_email
+						)
+					: __(
+							'Visitors can’t subscribe to this site until the site owner confirms their account email address.',
+							'jetpack-newsletter'
+						) }
+				{ followUp ? (
+					<>
+						<br />
+						{ followUp }
+					</>
+				) : null }
 			</Notice.Description>
-			{ data.is_current_user_owner && ! resend.isSuccess ? (
+			{ data.is_current_user_owner ? (
 				<Notice.Actions>
-					<Notice.ActionButton onClick={ () => resend.mutate() } disabled={ resend.isPending }>
+					<Notice.ActionButton onClick={ handleResend } loading={ resend.isPending }>
 						{ __( 'Resend confirmation email', 'jetpack-newsletter' ) }
 					</Notice.ActionButton>
 				</Notice.Actions>

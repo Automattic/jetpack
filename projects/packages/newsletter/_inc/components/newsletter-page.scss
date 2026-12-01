@@ -24,10 +24,10 @@ body.jetpack_page_jetpack-newsletter {
 
 	.jetpack-newsletter-page__content--padded {
 		padding: $jetpack-newsletter-inset;
+	}
 
-		.jetpack-newsletter__owner-email-notice {
-			margin-block-end: $jetpack-newsletter-inset;
-		}
+	.jetpack-newsletter__owner-email-notice {
+		margin-block-end: $jetpack-newsletter-inset;
 	}
 
 	// `AdminPage` wraps its children in `<Container><Col>`; the layout mixin
