@@ -22,7 +22,7 @@ import styles from './promo-card.module.scss';
 import { PromoCta } from './promo-cta';
 import type { PromoRenderProps } from './types';
 import type { Promo } from '@jetpack-premium-analytics/data';
-import type { ComponentType, ReactNode } from 'react';
+import type { ComponentType, JSX, ReactNode } from 'react';
 
 export type PromoCardProps = {
 	promo: Promo;
@@ -55,6 +55,11 @@ class PromoModuleBoundary extends Component< PromoModuleBoundaryProps, { failed:
 	}
 }
 
+// A promo is registered in PHP, so it names its icon rather than carrying one.
+const TITLE_ICONS: Record< string, JSX.Element > = {
+	'arrow-up-right': arrowUpRight,
+};
+
 const viewedSlots = new Set< string >();
 
 /**
@@ -74,7 +79,7 @@ export function resetPromoViewsForTesting() {
  * @return The card, or null once the promo is dismissed.
  */
 export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCardProps ) {
-	const { slug, placement, dismissible, eyebrow, render_module: renderModule } = promo;
+	const { slug, placement, dismissible, render_module: renderModule } = promo;
 	const { isDismissed, willBeFinal, dismiss } = usePromoDismissal( promo );
 	const trackEvent = useTrackEvent();
 
@@ -148,17 +153,8 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 		return null;
 	}
 
-	// An eyebrow takes the header row the title would have had, and so does a module, which draws
-	// its own heading. Whichever of them is absent leaves the title to the header.
-	const headerShowsTitle = ! ModuleContent && ! eyebrow;
-
 	const promoCopy = (
 		<Stack direction="column" gap="md" align="flex-start">
-			{ ! headerShowsTitle && (
-				<Text variant="heading-lg" render={ <h3 /> }>
-					{ promo.title }
-				</Text>
-			) }
 			<Text variant="body-md">{ promo.description }</Text>
 			<PromoCta
 				href={ promo.cta_url }
@@ -169,22 +165,15 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 		</Stack>
 	);
 
-	let headerLeading = null;
+	const titleIcon = promo.title_icon ? TITLE_ICONS[ promo.title_icon ] : undefined;
 
-	if ( eyebrow ) {
-		headerLeading = (
-			<Stack direction="row" gap="sm" align="center" className={ styles.eyebrow }>
-				<Icon icon={ arrowUpRight } size={ 20 } />
-				<Text variant="heading-lg" render={ <h2 /> }>
-					{ eyebrow }
-				</Text>
-			</Stack>
-		);
-	} else if ( headerShowsTitle ) {
-		headerLeading = <Card.Title render={ <h2 /> }>{ promo.title }</Card.Title>;
-	}
+	const title = promo.title ? (
+		<Stack direction="row" gap="sm" align="center" className={ styles.title }>
+			{ titleIcon && <Icon icon={ titleIcon } size={ 20 } data-testid="promo-card-title-icon" /> }
+			<Card.Title render={ <h2 /> }>{ promo.title }</Card.Title>
+		</Stack>
+	) : null;
 
-	// Named from the title rather than from the heading element, which a module owns.
 	return (
 		<Card.Root
 			ref={ cardRef }
@@ -196,11 +185,11 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 			<Card.Header>
 				<Stack
 					direction="row"
-					justify={ headerLeading ? 'space-between' : 'flex-end' }
+					justify={ title ? 'space-between' : 'flex-end' }
 					align="center"
 					gap="md"
 				>
-					{ headerLeading }
+					{ title }
 					{ dismissible && (
 						<IconButton
 							icon={ close }

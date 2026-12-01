@@ -87,7 +87,6 @@ const setupUser = () => userEvent.setup( { advanceTimers: jest.advanceTimersByTi
 function OfferModule( { promo, trackClick }: PromoRenderProps ): JSX.Element {
 	return (
 		<div>
-			<h3>{ promo.title }</h3>
 			<p>{ `Traffic from ${ promo.slug }` }</p>
 			<button type="button" onClick={ () => trackClick( 'learn-more' ) }>
 				Learn more
@@ -140,12 +139,16 @@ describe( 'PromoCard', () => {
 		expect( link ).toHaveAttribute( 'data-opens-in-new-tab', 'true' );
 	} );
 
-	it( 'gives the header row to an eyebrow and leaves the title to the content region', () => {
-		render( <PromoCard promo={ makePromo( { eyebrow: 'The next step' } ) } /> );
+	it( 'draws the icon the promo names beside the title', () => {
+		render( <PromoCard promo={ makePromo( { title_icon: 'arrow-up-right' } ) } /> );
 
-		expect( screen.getByText( 'The next step' ) ).toBeInTheDocument();
-		expect( screen.getAllByRole( 'heading', { name: 'Grow with Acme' } ) ).toHaveLength( 1 );
-		expect( screen.getByRole( 'complementary' ) ).toHaveAccessibleName( 'Grow with Acme' );
+		expect( screen.getByTestId( 'promo-card-title-icon' ) ).toBeInTheDocument();
+	} );
+
+	it( 'draws no icon for a name it does not know', () => {
+		render( <PromoCard promo={ makePromo( { title_icon: 'sparkle' } ) } /> );
+
+		expect( screen.queryByTestId( 'promo-card-title-icon' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'renders a filled call to action by default', () => {
@@ -305,7 +308,7 @@ describe( 'PromoCard', () => {
 		expect( screen.queryByRole( 'link', { name: /Try Acme/ } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'leaves the heading to the module and keeps the card named', async () => {
+	it( 'keeps the heading in the header when a module draws the body', async () => {
 		renderWithModule( resolveTo( OfferModule ) );
 		await settleModule();
 

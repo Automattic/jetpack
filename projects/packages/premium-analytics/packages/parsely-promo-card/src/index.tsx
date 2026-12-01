@@ -42,7 +42,7 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 			<div className={ styles.layout }>
 				<Stack direction="column" gap="xs" className={ styles.pitch }>
 					<Text variant="heading-xl" render={ <h3 /> }>
-						{ promo.title }
+						{ __( 'You’ve outgrown counting.', 'jetpack-premium-analytics-pkg' ) }
 					</Text>
 					<Text variant="body-md">{ promo.description }</Text>
 				</Stack>
@@ -56,7 +56,7 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 							{
 								strong: (
 									<Text
-										variant="heading-lg"
+										variant="heading-xl"
 										render={ <strong /> }
 										className={ styles.metricsCount }
 									/>

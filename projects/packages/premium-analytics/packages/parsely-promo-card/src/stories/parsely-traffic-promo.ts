@@ -9,8 +9,8 @@ export const parselyTrafficPromo: PromoRenderProps[ 'promo' ] = {
 	placement: 'section-footer',
 	target: 'traffic',
 	order: 10,
-	eyebrow: 'The next step after Stats',
-	title: 'You’ve outgrown counting.',
+	title: 'The next step after Stats',
+	title_icon: 'arrow-up-right',
 	description:
 		'Grow with Parse.ly, the favorite analytics provider for professional brands and media companies. See which stories hold attention, not just which ones get clicks.',
 	cta_label: 'Upgrade to Parse.ly',

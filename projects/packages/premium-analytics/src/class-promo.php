@@ -55,20 +55,20 @@ final class Promo {
 	public $order = 10;
 
 	/**
-	 * Kicker above the card title, drawn in the card's header beside the dismiss control.
-	 *
-	 * @since $$next-version$$
-	 * @var string
-	 */
-	public $eyebrow = '';
-
-	/**
 	 * Card title.
 	 *
 	 * @since 0.20.0
 	 * @var string
 	 */
 	public $title = '';
+
+	/**
+	 * Name of the icon the card draws beside the title, from the set the card knows.
+	 *
+	 * @since $$next-version$$
+	 * @var string|null
+	 */
+	public $title_icon = null;
 
 	/**
 	 * Card description.
@@ -183,8 +183,8 @@ final class Promo {
 			'target'        => $this->target,
 			'render_module' => $this->render_module,
 			'order'         => (int) $this->order,
-			'eyebrow'       => $this->eyebrow,
 			'title'         => $this->title,
+			'title_icon'    => $this->title_icon,
 			'description'   => $this->description,
 			'cta_label'     => $this->cta_label,
 			'cta_url'       => $this->cta_url,
@@ -221,13 +221,13 @@ final class Promo {
 			$this->order = (int) $args['order'];
 		}
 
-		if ( isset( $args['eyebrow'] ) ) {
-			$this->eyebrow = trim( (string) $args['eyebrow'] );
-		}
-
 		// Trimmed: whitespace alone would satisfy the required-field checks and render as an empty card.
 		if ( isset( $args['title'] ) ) {
 			$this->title = trim( (string) $args['title'] );
+		}
+
+		if ( isset( $args['title_icon'] ) ) {
+			$this->title_icon = trim( (string) $args['title_icon'] );
 		}
 
 		if ( isset( $args['description'] ) ) {

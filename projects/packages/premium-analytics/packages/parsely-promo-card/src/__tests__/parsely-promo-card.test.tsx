@@ -26,10 +26,10 @@ jest.mock( '@jetpack-premium-analytics/externals', () => ( {
 const promo = parselyTrafficPromo;
 
 describe( 'ParselyPromoCard', () => {
-	it( 'renders the heading, the metrics headline, every feature and the CTA', () => {
+	it( 'renders its headline, the metrics headline, every feature and the CTA', () => {
 		render( <ParselyPromoCard promo={ promo } trackClick={ jest.fn() } /> );
 
-		expect( screen.getByRole( 'heading', { name: promo.title } ) ).toBeInTheDocument();
+		expect( screen.getByText( 'You’ve outgrown counting.' ) ).toBeInTheDocument();
 		expect( screen.getByText( promo.description ) ).toBeInTheDocument();
 		expect( screen.getByText( '30+ audience metrics' ) ).toBeInTheDocument();
 		expect(
@@ -50,18 +50,6 @@ describe( 'ParselyPromoCard', () => {
 			'href',
 			promo.cta_url
 		);
-	} );
-
-	it( 'takes the heading from the promo', () => {
-		render(
-			<ParselyPromoCard
-				promo={ { ...promo, title: 'A different headline.' } }
-				trackClick={ jest.fn() }
-			/>
-		);
-
-		expect( screen.getByRole( 'heading', { name: 'A different headline.' } ) ).toBeInTheDocument();
-		expect( screen.queryByText( promo.title ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'takes the whole call to action from the promo', () => {
@@ -137,15 +125,13 @@ describe( 'ParselyPromoCard in the promo card', () => {
 		delete ( window as Partial< typeof window > ).IntersectionObserver;
 	} );
 
-	// The one place the module and the frame meet: the title is registered in PHP and drawn here,
-	// so a copy of it on either side would be announced twice.
-	it( 'announces the registered title exactly once', async () => {
+	it( 'takes its heading from the frame and its headline from the module', async () => {
 		render( <PromoCard promo={ promo } resolveModule={ resolveThisModule } /> );
 		await act( async () => undefined );
 
-		expect( screen.getAllByRole( 'heading', { name: promo.title } ) ).toHaveLength( 1 );
+		expect( screen.getByRole( 'heading', { name: promo.title } ) ).toBeInTheDocument();
+		expect( screen.getByText( 'You’ve outgrown counting.' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'complementary' ) ).toHaveAccessibleName( promo.title );
-		expect( screen.getByText( promo.eyebrow ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Dismiss' } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: promo.cta_label } ) ).toHaveAttribute(
 			'href',
