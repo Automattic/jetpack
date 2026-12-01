@@ -205,12 +205,21 @@ export function Leaderboard( {
 
 	const errorState = useMemo( () => resolveWidgetStateError( error, refetch ), [ error, refetch ] );
 
-	// An opened row names its children; the metric heading stays.
-	const activeColumns = useMemo(
-		() =>
-			parent?.childrenLabel && columns ? { ...columns, label: parent.childrenLabel } : columns,
-		[ parent, columns ]
-	);
+	// An opened row names its children; the metric heading stays. A figure none of the level's
+	// rows carry loses its column, so the bots of a company are not headed by a Blocked they lack.
+	const activeColumns = useMemo( () => {
+		if ( ! columns ) {
+			return columns;
+		}
+		const figures = columns.figures?.filter( metric =>
+			activeRows.some( row => row.figures?.[ metric ] )
+		);
+		return {
+			...columns,
+			label: parent?.childrenLabel ?? columns.label,
+			figures: figures?.length ? figures : undefined,
+		};
+	}, [ parent, columns, activeRows ] );
 
 	// Labelled after the list it returns to: the parent row, or the top level.
 	const grandparent = trail.length > 1 ? trail[ trail.length - 2 ] : null;

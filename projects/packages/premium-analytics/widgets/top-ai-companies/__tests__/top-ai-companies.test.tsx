@@ -135,6 +135,8 @@ describe( 'TopAiCompanies', () => {
 		expect( screen.getByText( 'Bots' ) ).toBeVisible();
 		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
 		expect( screen.queryByText( 'Companies' ) ).not.toBeInTheDocument();
+		// The template has no blocked count per bot, so the bots are not headed by one.
+		expect( screen.queryByText( 'Blocked' ) ).not.toBeInTheDocument();
 
 		await user.click( screen.getByRole( 'button', { name: 'All AI companies' } ) );
 
@@ -143,6 +145,9 @@ describe( 'TopAiCompanies', () => {
 		).resolves.toBeInTheDocument();
 		expect( screen.getByText( 'Companies' ) ).toBeVisible();
 		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
+		expect(
+			screen.getByText( 'Blocked', { selector: 'span:not([data-visually-hidden])' } )
+		).toBeVisible();
 	} );
 
 	it( 'shows the shared empty state rather than an empty list', async () => {
