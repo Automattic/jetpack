@@ -36,7 +36,8 @@ class Modules_State_Entry implements Entry_Can_Get, Entry_Can_Merge {
 
 	public function set( $value ) {
 		foreach ( $value as $module_slug => $module_state ) {
-			if ( ! isset( $this->modules[ $module_slug ] ) ) {
+			// Preserve the saved setting while an unavailable module is reported as inactive.
+			if ( ! isset( $this->modules[ $module_slug ] ) || ! $this->modules[ $module_slug ]->is_available() ) {
 				continue;
 			}
 

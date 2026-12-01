@@ -110,10 +110,10 @@ class Premium_Features {
 		if ( ! is_array( $available_features ) ) {
 			$available_features = Boost_API::get( 'features' );
 			$verified           = is_array( $available_features );
-			if ( ! is_array( $available_features ) ) {
+			if ( ! $verified ) {
 				$available_features = array();
 			}
-			Transient::set( self::TRANSIENT_KEY, $available_features, 3 * DAY_IN_SECONDS );
+			Transient::set( self::TRANSIENT_KEY, $available_features, $verified ? 3 * DAY_IN_SECONDS : 5 * MINUTE_IN_SECONDS );
 		}
 
 		$features = array();

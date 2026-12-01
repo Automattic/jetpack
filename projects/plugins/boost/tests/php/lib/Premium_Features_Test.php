@@ -42,6 +42,9 @@ class Premium_Features_Test extends Base_TestCase {
 		if ( ! defined( 'DAY_IN_SECONDS' ) ) {
 			define( 'DAY_IN_SECONDS', 86400 );
 		}
+		if ( ! defined( 'MINUTE_IN_SECONDS' ) ) {
+			define( 'MINUTE_IN_SECONDS', 60 );
+		}
 		\Patchwork\redefine(
 			Boost_API::class . '::get',
 			function () {
@@ -220,7 +223,7 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->assertFalse( get_option( 'jetpack_boost_ds_cloud_css_upgrade_notice' ) );
 	}
 
-	public function test_failed_fetch_is_cached_without_recording_a_baseline() {
+	public function test_failed_fetch_is_cached_briefly_without_recording_a_baseline() {
 		$this->api_response = false;
 		Premium_Features::clear_cache();
 		Premium_Features::enable_cloud_css_after_upgrade();
@@ -231,8 +234,11 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->assertSame( 1, $this->api_calls );
 		$this->assertFalse( get_option( Premium_Features::CLOUD_CSS_BASELINE_OPTION ) );
 		$this->api_response = array( Premium_Features::CLOUD_CSS );
-		Premium_Features::clear_cache();
+		$key                = Transient::key( Premium_Features::TRANSIENT_KEY );
+		// Move the cache deadline back to simulate five minutes and one second passing.
+		$this->options[ $key ]['expire'] -= 5 * MINUTE_IN_SECONDS + 1;
 		Premium_Features::enable_cloud_css_after_upgrade();
+		$this->assertTrue( Premium_Features::has_feature( Premium_Features::CLOUD_CSS ) );
 		$this->assertFalse( ( new Status( 'cloud_css' ) )->get() );
 	}
 
@@ -335,6 +341,20 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->observe_plan( array( Premium_Features::CLOUD_CSS ) );
 		$this->assertTrue( ( new Status( Cloud_CSS::get_slug() ) )->get() );
 		$this->assertTrue( get_option( 'jetpack_boost_ds_cloud_css_upgrade_notice' ) );
+	}
+
+	public function test_saving_another_module_preserves_unavailable_cloud_css() {
+		$status = new Status( Cloud_CSS::get_slug() );
+		$status->set( true );
+		Premium_Features::clear_cache();
+		$this->api_response = false;
+
+		$entry                         = new Modules_State_Entry( array( Cloud_CSS::class, Minify_JS::class ) );
+		$states                        = $entry->get();
+		$states['minify_js']['active'] = true;
+		$entry->set( $states );
+
+		$this->assertTrue( $status->get() );
 	}
 
 	/**
