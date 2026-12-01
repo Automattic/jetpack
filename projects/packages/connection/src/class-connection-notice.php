@@ -126,8 +126,25 @@ class Connection_Notice {
 		$is_locked_for_viewer = ! $connection_manager->is_ownership_transferable()
 			&& ! $connection_manager->resolve_protected_owner_state()['is_current_user_the_po'];
 
-		if ( $host->is_woa_site() || $host->is_vip_site() || $is_locked_for_viewer ) {
-			echo '<p>' . esc_html__( 'The connection owner cannot be changed from this page. Please contact our support team before deleting this user.', 'jetpack-connection' ) . '</p>';
+		$cannot_transfer = $host->is_woa_site() || $host->is_vip_site() || $is_locked_for_viewer;
+
+		if ( $cannot_transfer ) {
+			echo '<p>';
+			printf(
+				wp_kses(
+				/* translators: URL to contact Jetpack support. */
+					__( 'The connection owner cannot be changed from this page. Please <a href="%s" target="_blank" rel="noopener noreferrer">contact our support team</a> before deleting this user.', 'jetpack-connection' ),
+					array(
+						'a' => array(
+							'href'   => true,
+							'target' => true,
+							'rel'    => true,
+						),
+					)
+				),
+				esc_url( Redirect::get_url( 'jetpack-contact-support' ) )
+			);
+			echo '</p>';
 		} elseif ( ! $connection_manager->is_user_connected( get_current_user_id() ) ) {
 			echo '<p>' . esc_html__( 'Every Jetpack site needs at least one connected admin for the features to work properly. Connect your WordPress.com account to transfer the connection to another admin. You will return to the Users screen, where you can delete this user again.', 'jetpack-connection' ) . '</p>';
 			// Back to the list rather than here: this screen's `bulk-users` nonce must not travel through WordPress.com.
@@ -154,22 +171,26 @@ class Connection_Notice {
 			esc_url( Redirect::get_url( 'jetpack-support-primary-user' ) )
 		);
 		echo '</p>';
-		echo '<p>';
-		printf(
-			wp_kses(
-			/* translators: URL to contact Jetpack support. */
-				__( 'As always, feel free to <a href="%s" target="_blank" rel="noopener noreferrer">contact our support team</a> if you have any questions.', 'jetpack-connection' ),
-				array(
-					'a' => array(
-						'href'   => true,
-						'target' => true,
-						'rel'    => true,
-					),
-				)
-			),
-			esc_url( Redirect::get_url( 'jetpack-contact-support' ) )
-		);
-		echo '</p>';
+
+		// The body above already sends them to support.
+		if ( ! $cannot_transfer ) {
+			echo '<p>';
+			printf(
+				wp_kses(
+				/* translators: URL to contact Jetpack support. */
+					__( 'As always, feel free to <a href="%s" target="_blank" rel="noopener noreferrer">contact our support team</a> if you have any questions.', 'jetpack-connection' ),
+					array(
+						'a' => array(
+							'href'   => true,
+							'target' => true,
+							'rel'    => true,
+						),
+					)
+				),
+				esc_url( Redirect::get_url( 'jetpack-contact-support' ) )
+			);
+			echo '</p>';
+		}
 		echo '</div>';
 	}
 

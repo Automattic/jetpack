@@ -115,6 +115,7 @@ class Connection_Notice_Test extends TestCase {
 		$output = $this->render_notice();
 
 		$this->assertStringContainsString( self::CANNOT_TRANSFER_TEXT, $output );
+		$this->assertSame( 1, substr_count( $output, 'contact our support team' ) );
 		$this->assertStringNotContainsString( 'jetpack-delete-owner-notice-transfer', $output );
 		$this->assertStringNotContainsString( 'Connect to WordPress.com', $output );
 		$this->assertFalse( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
