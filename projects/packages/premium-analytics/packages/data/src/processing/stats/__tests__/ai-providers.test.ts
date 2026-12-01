@@ -11,7 +11,24 @@ describe( 'sanitizeStatsAiProvidersResponse', () => {
 				company: 'OpenAI',
 				crawl_requests: '40',
 				blocked: '7',
-				bots: [ { bot_name: 'GPTBot', bot_type: 'ai_training', crawl_requests: 40, blocked: '7' } ],
+				bots: [
+					{ bot_name: 'GPTBot', bot_type: 'ai_training', crawl_requests: 30, blocked: '5' },
+					{
+						bot_name: 'ChatGPT-User',
+						bot_type: 'ai_assistants_agents',
+						crawl_requests: '10',
+						blocked: '2',
+					},
+				],
+			},
+			{
+				company_key: 'bytedance',
+				company: 'ByteDance',
+				crawl_requests: '0',
+				blocked: '12',
+				bots: [
+					{ bot_name: 'Bytespider', bot_type: 'ai_training', crawl_requests: '0', blocked: '12' },
+				],
 			},
 			{
 				company_key: 'unknown',
@@ -28,7 +45,17 @@ describe( 'sanitizeStatsAiProvidersResponse', () => {
 				name: 'OpenAI',
 				requests: 40,
 				blocked: 7,
-				bots: [ { name: 'GPTBot', type: 'ai_training', requests: 40, blocked: 7 } ],
+				bots: [
+					{ name: 'GPTBot', type: 'ai_training', requests: 30, blocked: 5 },
+					{ name: 'ChatGPT-User', type: 'ai_assistants_agents', requests: 10, blocked: 2 },
+				],
+			},
+			{
+				key: 'bytedance',
+				name: 'ByteDance',
+				requests: 0,
+				blocked: 12,
+				bots: [ { name: 'Bytespider', type: 'ai_training', requests: 0, blocked: 12 } ],
 			},
 			{
 				key: 'unknown',
