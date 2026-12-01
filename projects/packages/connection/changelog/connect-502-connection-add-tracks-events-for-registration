@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Track failed connection attempts on the Connectors card, and record the connection entry point when site registration starts.
