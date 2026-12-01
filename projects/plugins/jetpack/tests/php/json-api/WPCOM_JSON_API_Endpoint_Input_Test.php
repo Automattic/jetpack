@@ -1,7 +1,7 @@
 <?php
 /**
  * Tests for WPCOM_JSON_API_Endpoint::input() with form-encoded bodies near max_input_vars.
- * Run this test with command: jetpack docker phpunit jetpack -- --filter=Jetpack_Json_Api_Input_Max_Input_Vars_Test
+ * Run this test with command: jetpack docker phpunit jetpack -- --filter=WPCOM_JSON_API_Endpoint_Input_Test
  *
  * @package automattic/jetpack
  *
@@ -19,7 +19,7 @@ require_once JETPACK__PLUGIN_DIR . 'class.json-api-endpoints.php';
  * @covers \WPCOM_JSON_API_Endpoint
  */
 #[CoversClass( WPCOM_JSON_API_Endpoint::class )]
-class Jetpack_Json_Api_Input_Max_Input_Vars_Test extends WP_UnitTestCase {
+class WPCOM_JSON_API_Endpoint_Input_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
 	/**
