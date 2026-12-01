@@ -62,6 +62,22 @@ class Podcast {
 	}
 
 	/**
+	 * Mark posts in the podcast category in the Posts list.
+	 *
+	 * @param string[] $post_states Post states.
+	 * @param \WP_Post $post        Post object.
+	 * @return string[]
+	 */
+	public static function add_episode_post_state( $post_states, $post ) {
+		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+		if ( $category_id > 0 && has_category( $category_id, $post ) ) {
+			$post_states['jetpack_podcast_episode'] = __( 'Podcast episode', 'jetpack-podcast' );
+		}
+
+		return $post_states;
+	}
+
+	/**
 	 * Initialize the package. Loads unconditionally; callers decide whether to.
 	 */
 	public static function init() {
@@ -91,6 +107,7 @@ class Podcast {
 
 		if ( is_admin() ) {
 			New_Episode_Prefill::init();
+			add_filter( 'display_post_states', array( __CLASS__, 'add_episode_post_state' ), 10, 2 );
 		}
 
 		$host = new Host();
