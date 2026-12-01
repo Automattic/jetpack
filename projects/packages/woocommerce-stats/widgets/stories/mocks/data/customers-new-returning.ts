@@ -1,14 +1,15 @@
 /**
  * Internal dependencies
  */
-import { bucketsForWindow, count, dailyTrend, money } from './interval-buckets';
+import { ANCHOR_DAY, bucketsForWindow, count, dailyTrend, money } from './interval-buckets';
 import { requestedProductTypes } from './products';
 
 const netSalesPerDay = dailyTrend( { base: 700, growth: 6, amplitude: 60 } );
 
 const AVERAGE_ORDER_VALUE = 46;
 
-const returningShare = ( dayIndex: number ) => 0.62 + 0.04 * Math.sin( dayIndex / 23 );
+// Falls slowly, so new customers grow faster than returning ones and both read lower in an earlier window.
+const returningShare = ( dayIndex: number ) => 0.66 - 0.0002 * ( dayIndex - ANCHOR_DAY );
 
 /**
  * The new-against-returning customers report of a window: one row per customer type, with the
