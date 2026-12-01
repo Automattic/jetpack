@@ -2,7 +2,7 @@
 	"name": "ai-traffic/top-ai-companies",
 	"icon": "jpa/cloud",
 	"title": "Top AI companies",
-	"description": "The AI companies whose bots requested your site the most.",
+	"description": "The AI companies whose bots were served the most requests on your site.",
 	"help": {
 		"content": "The AI companies whose bots were served the most requests on your site. Requests we blocked are not counted. Open a company to see its bots."
 	},
