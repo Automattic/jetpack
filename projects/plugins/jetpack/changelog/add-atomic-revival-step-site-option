@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+Site endpoint: Expose the atomic_revival_step site option.

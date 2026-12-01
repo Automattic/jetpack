@@ -1828,6 +1828,17 @@ abstract class SAL_Site {
 	}
 
 	/**
+	 * Returns where an Atomic site reverted for an expired plan is in being revived.
+	 *
+	 * Only WordPress.com overrides this; other contexts have nothing to report.
+	 *
+	 * @return string|null 'reverted', 'revived' or null.
+	 */
+	public function get_atomic_revival_step() {
+		return null;
+	}
+
+	/**
 	 * Get Zendesk site meta.
 	 *
 	 * @return array|null

@@ -251,6 +251,7 @@ class WPCOM_JSON_API_GET_Site_Endpoint extends WPCOM_JSON_API_Endpoint {
 		'wpcom_ai_launchpad_dismissed',
 		'wpcom_ai_launchpad_completed',
 		'wpcom_ai_launchpad_no_guidance',
+		'atomic_revival_step',
 	);
 
 	/**
@@ -325,6 +326,7 @@ class WPCOM_JSON_API_GET_Site_Endpoint extends WPCOM_JSON_API_Endpoint {
 		'jetpack_recovery_mode_status',
 		'jetpack_sso_require_two_step',
 		'apm_enabled',
+		'atomic_revival_step',
 	);
 
 	/**
@@ -1035,6 +1037,9 @@ class WPCOM_JSON_API_GET_Site_Endpoint extends WPCOM_JSON_API_Endpoint {
 				case 'apm_enabled':
 					$options[ $key ] = $site->get_apm_enabled();
 					break;
+				case 'atomic_revival_step':
+					$options[ $key ] = $site->get_atomic_revival_step();
+					break;
 				case 'wpcom_ai_launchpad_enabled':
 					$options[ $key ] = $site->is_ai_launchpad_enabled();
 					break;
@@ -1126,7 +1131,12 @@ class WPCOM_JSON_API_GET_Site_Endpoint extends WPCOM_JSON_API_Endpoint {
 
 		// render additional options.
 		if ( isset( $response->options ) && $response->options ) {
-			$wpcom_options_response = $this->render_option_keys( self::$jetpack_response_option_additions );
+			$option_additions = self::$jetpack_response_option_additions;
+			// Only compute atomic_revival_step when it was requested (or all options were).
+			if ( is_array( $this->options_to_include ) && ! in_array( 'atomic_revival_step', $this->options_to_include, true ) ) {
+				$option_additions = array_diff( $option_additions, array( 'atomic_revival_step' ) );
+			}
+			$wpcom_options_response = $this->render_option_keys( $option_additions );
 
 			// Remove heic from jetpack (and atomic) sites so that the iOS app know to convert the file format into a JPEG.
 			// heic fromat is currently not supported by for uploading.
