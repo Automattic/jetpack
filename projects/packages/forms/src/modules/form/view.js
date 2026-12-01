@@ -481,7 +481,6 @@ const { state, actions } = store( NAMESPACE, {
 		},
 
 		get getFormErrorMessage() {
-			// `isFormEmpty` is never true for a multistep form, so only single-step forms get this message.
 			if ( state.isFormEmpty ) {
 				return config.error_types.invalid_form_empty;
 			}
