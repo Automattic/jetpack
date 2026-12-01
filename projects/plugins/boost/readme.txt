@@ -191,24 +191,46 @@ If you run into compatibility issues, please do let us know. You can drop us a l
 4. Historical performance tracking with the upgraded plan.
 
 == Changelog ==
-### 4.9.0 - 2026-11-19
+### 4.10.0-beta - 2026-12-01
 #### Added
-- Dashboard: Open Boost from other Jetpack dashboards without a page load when the Jetpack admin shell is on.
-- Dashboard: Show how far along a speed test is and which step it is on, show scores as meters, and show each new score as soon as it is measured instead of waiting for the comparison test that runs without Boost.
+- Add a Defer Web Fonts module that loads theme fonts after the rest of the page, so text and images appear sooner.
 
 #### Changed
-- Connection: Show the WordPress.com connection screen made for your site's plugins when you connect your account from the Boost dashboard header, "Activate a license" or the Features tab, and return to the Boost dashboard or the license screen afterwards.
-- Dashboard: Remove the "Jetpack" link to My Jetpack from the page header.
-- My Jetpack: Highlight expiring and expired plans with a renew link in the account panel under your avatar, offer "Upgrade to Complete" straight to checkout on sites with Jetpack Pro, and remember the grid or list layout you last picked on the Features tab.
+- Abilities: Make Boost's abilities available to AI agents by default. Return false from the jetpack_wp_abilities_enabled filter to turn them off.
+- Abilities: write ability and schema descriptions as plain English for agents, and keep only labels translated.
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on.
+- Admin shell: Record one page view, not two, when the shell reopens Boost at another page.
+- Admin shell: Record the page view again when the shell shows the Boost page again.
+- Call the header's connection panel and its button "Jetpack Connection", without repeating it in the button's name during a connection error.
+- Dashboard: Load the Boost page faster by skipping the plan features lookup when your plan hasn't changed.
+- Dashboard: Switch between My Jetpack and the Boost dashboard without a page load.
+- My Jetpack: Remove the Features link from the footer, since the header already links to it.
+- Safe Mode: Show the Jetpack Safe Mode admin bar item while the choice is still pending, style it on the front end of the site too, and have it open My Jetpack from Jetpack pages that can't show the Safe Mode screen.
 - Update package dependencies.
 
+#### Removed
+- Dashboard: Remove the legacy dashboard and the deprecated filter that restored it.
+
 #### Fixed
-- Abilities: Set up the page cache when the set-module-status ability turns it on, report a setup failure, and pass on its notices, such as WP Super Cache being switched off.
-- Concatenate CSS: Keep styles applied when another plugin stops one stylesheet in a bundle from loading as a stylesheet, as Trustindex review widgets 15.0 do.
-- Connection: Let a second administrator fix a broken connection owner by connecting their own account, keep the progress indicator on screen after clicking Restore Connection, and stop showing a connection error notice for a request signature mismatch, which reconnecting rarely fixes.
-- Dashboard: Show the account control in Boost's header when you open Boost from My Jetpack with the Jetpack admin shell on.
-- My Jetpack: Fix the Security and Growth filters on the Features tab showing no features, the Overview showing a product's old status after a feature switch, and the Features list's checkbox colors and doubled focus rings.
-- My Jetpack: Show what went wrong and let users retry when the onboarding connection to WordPress.com fails, keep the Jetpack Pro card inside phone screens, and stop the upgrade screen from briefly offering Jetpack Complete before Jetpack Pro.
+- Announce the same connection status on the header's account button as in its panel, and read that status first when the panel opens from the keyboard.
+- Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode.
+- Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response.
+- Cornerstone Pages: Fix prerendering on sites that use a custom port.
+- Critical CSS: Speed up local generation for deeply nested stylesheets without cascade layers.
+- Critical CSS: Suggest regenerating after saving Global Styles or Additional CSS.
+- Format numbers in the site's full locale, so Traditional Chinese sites read 萬 instead of 万.
+- Keep disabled modules off when reactivating Boost.
+- My Jetpack: Don't install a product's plugin when plugin installs are turned off or the user can't install plugins.
+- My Jetpack: Explain why a Jetpack Pro license can't be activated on a site.
+- My Jetpack: Fix oversized text and buttons in notices.
+- My Jetpack: Fix the Learn more, Manage and Connect buttons on recommendation cards, which did nothing.
+- My Jetpack: Show the manual-install notice and disable the install buttons on product pricing pages when the site cannot install plugins.
+- Optimize LCP Images: Avoid re-analyzing cornerstone pages when the editor first loads for a theme.
+- Page Cache: Fix the Exceptions examples popover not closing with Escape or a click outside it.
+- Page Cache: Stop caching when disabled with WP-CLI and report deactivation failures.
+- Safe Mode: Show the WordPress.com address correctly instead of reversed after Safe Mode checks the connection again.
+- Safe Mode: Stop showing the Safe Mode screen to non-admins once an admin has chosen to stay in Safe Mode.
+- Send module status changes to WordPress.com right away.
 
 --------
 
