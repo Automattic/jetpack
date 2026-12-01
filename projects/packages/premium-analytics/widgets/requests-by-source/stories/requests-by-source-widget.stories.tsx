@@ -94,7 +94,7 @@ export const WithComparison: StoryObj< RequestsBySourceStoryControls > = {
 	decorators: [ withWidgetCanvas ],
 };
 
-/** A window of two days or fewer is drawn by the hour. */
+/** A single day is drawn by the hour, the only bucket it allows. */
 export const Hourly: Story = {
 	render: () => renderOnPreset( 'today' ),
 	decorators: [ withWidgetCanvas ],
