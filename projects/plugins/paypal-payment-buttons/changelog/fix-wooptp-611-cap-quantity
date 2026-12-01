@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Limit a payment button's maximum quantity to 100, PayPal's limit.

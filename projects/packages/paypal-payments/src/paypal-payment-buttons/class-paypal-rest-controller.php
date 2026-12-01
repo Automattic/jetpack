@@ -1330,6 +1330,11 @@ class PayPal_REST_Controller {
 			$attributes['productId'] = $first_item['product_id'];
 		}
 
+		if ( ! empty( $first_item['adjustable_quantity'] ) && is_array( $first_item['adjustable_quantity'] ) ) {
+			$attributes['adjustableQuantity'] = true;
+			$attributes['maxQuantity']        = $first_item['adjustable_quantity']['maximum'] ?? 0;
+		}
+
 		if ( ! empty( $first_item['description'] ) ) {
 			$attributes['productDescription'] = $first_item['description'];
 		}

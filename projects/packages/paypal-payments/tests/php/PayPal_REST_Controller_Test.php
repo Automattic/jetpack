@@ -489,6 +489,41 @@ class PayPal_REST_Controller_Test extends TestCase {
 	}
 
 	/**
+	 * Test that create and update reject a maximum quantity over 100 before calling PayPal.
+	 *
+	 * @param string $method HTTP method.
+	 * @param string $route  Route to dispatch against.
+	 * @dataProvider write_endpoints_provider
+	 */
+	#[DataProvider( 'write_endpoints_provider' )]
+	public function test_create_and_update_reject_max_quantity_over_100_before_calling_paypal( $method, $route ) {
+		$this->set_up_connected_admin_state();
+		$this->register_paypal_routes();
+		$requests = array();
+		$this->mock_http_routes( array(), $requests );
+		$line_item                        = $this->one_line_item()[0];
+		$line_item['adjustable_quantity'] = array( 'maximum' => 101 );
+
+		$response = $this->dispatch_json( $method, $route, array( 'line_items' => array( $line_item ) ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'max_quantity_too_high', $response->get_data()['code'] );
+		$this->assertSame( array(), $requests, 'The request reached PayPal.' );
+	}
+
+	/**
+	 * Create and update, for tests that stop before calling PayPal.
+	 *
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function write_endpoints_provider() {
+		return array(
+			'create' => array( 'POST', '/wpcom/v2/paypal/buttons' ),
+			'update' => array( 'PUT', '/wpcom/v2/paypal/buttons/PLB-CREATED123' ),
+		);
+	}
+
+	/**
 	 * Test that a valid create button request passes validation and proceeds to API call.
 	 */
 	public function test_create_button_valid_request_calls_api() {

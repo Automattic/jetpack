@@ -128,6 +128,16 @@ class PayPal_Attribute_Mapper {
 	const MAX_PRODUCT_ID_LENGTH = 50;
 
 	/**
+	 * Maximum quantity a buyer can pick.
+	 *
+	 * Anything higher is a 400 `INVALID_INTEGER_MAX_VALUE` from PayPal. Mirrored in
+	 * `utils/validation.js`; change both together.
+	 *
+	 * @var int
+	 */
+	const MAX_QUANTITY = 100;
+
+	/**
 	 * Keys a GET returns that a PUT must not send back.
 	 *
 	 * `payment_link` is this package's own copy of the HATEOAS link.
@@ -686,6 +696,16 @@ class PayPal_Attribute_Mapper {
 					array( 'status' => 400 )
 				);
 			}
+		}
+
+		// Optional: maximum quantity. absint() so -101 is checked as the 101 the sanitizer sends PayPal.
+		if ( ! empty( $attributes['adjustableQuantity'] ) && absint( $attributes['maxQuantity'] ?? 0 ) > self::MAX_QUANTITY ) {
+			return new WP_Error(
+				'max_quantity_too_high',
+				/* translators: %d: the largest maximum quantity allowed */
+				sprintf( __( 'Maximum quantity must be %d or less.', 'jetpack-paypal-payments' ), self::MAX_QUANTITY ),
+				array( 'status' => 400 )
+			);
 		}
 
 		// Optional: button text length.

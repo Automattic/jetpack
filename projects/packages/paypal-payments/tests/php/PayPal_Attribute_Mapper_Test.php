@@ -462,6 +462,57 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 	}
 
 	/**
+	 * Test that a maximum quantity over 100 is rejected.
+	 *
+	 * @param int $max_quantity The maximum quantity to test.
+	 * @dataProvider rejected_max_quantity_provider
+	 */
+	#[DataProvider( 'rejected_max_quantity_provider' )]
+	public function test_validate_rejects_max_quantity_over_100( $max_quantity ) {
+		$result = PayPal_Attribute_Mapper::validate_attributes(
+			array(
+				'productName'        => 'Widget',
+				'price'              => '10.00',
+				'currencyCode'       => 'USD',
+				'adjustableQuantity' => true,
+				'maxQuantity'        => $max_quantity,
+			)
+		);
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertEquals( 'max_quantity_too_high', $result->get_error_code() );
+	}
+
+	/**
+	 * Data provider for maximum quantities that are rejected.
+	 *
+	 * @return array[] Test cases.
+	 */
+	public static function rejected_max_quantity_provider(): array {
+		return array(
+			'over the limit'        => array( 101 ),
+			'negative, sent as 101' => array( -101 ),
+		);
+	}
+
+	/**
+	 * Test that a maximum quantity at the 100 limit is accepted.
+	 */
+	public function test_validate_accepts_max_quantity_at_100() {
+		$result = PayPal_Attribute_Mapper::validate_attributes(
+			array(
+				'productName'        => 'Widget',
+				'price'              => '10.00',
+				'currencyCode'       => 'USD',
+				'adjustableQuantity' => true,
+				'maxQuantity'        => 100,
+			)
+		);
+
+		$this->assertTrue( $result );
+	}
+
+	/**
 	 * Test that button text exceeding 50 characters is rejected.
 	 */
 	public function test_validate_rejects_button_text_too_long() {
