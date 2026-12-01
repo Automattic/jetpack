@@ -1,10 +1,11 @@
-import { currentUserCan, getScriptData } from '@automattic/jetpack-script-data';
+import { currentUserCan } from '@automattic/jetpack-script-data';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __, sprintf } from '@wordpress/i18n';
 import { Text } from '@wordpress/ui';
 import clsx from 'clsx';
 import useSitePurchases from '../../../data/use-site-purchases';
 import { getMyJetpackWindowInitialState } from '../../../data/utils/get-my-jetpack-window-state';
+import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
 import { isHeaderControlsEnabled } from '../../header-controls/slot';
 import OverviewBlogPosts from '../../overview-blog-posts';
 import ProductCardsSection from '../../product-cards-section';
@@ -27,14 +28,13 @@ export function OverviewContent( { beforeContent }: { beforeContent?: ReactNode 
 	const { overviewV1 = false } = getMyJetpackWindowInitialState( 'myJetpackFlags' );
 	// Loads the plans the header's plan summary shows, so they're ready when it opens.
 	useSitePurchases( { enabled: isHeaderControlsEnabled() } );
-	// WordPress stores display names HTML-escaped.
-	const name =
-		getMyJetpackWindowInitialState()?.userFirstName ||
-		decodeEntities( getScriptData()?.user?.current_user?.display_name ?? '' );
+	const { userConnectionData } = useMyJetpackConnection();
+	// WordPress.com stores display names HTML-escaped.
+	const name = decodeEntities( userConnectionData?.currentUser?.wpcomUser?.display_name ?? '' );
 	const { animate, onPlayed } = useOverviewLoadAnimation();
 	const welcome = name
 		? sprintf(
-				/* translators: %s: The current user's first name, or their display name. */
+				/* translators: %s: The display name of the current user's WordPress.com account. */
 				__( 'Welcome to Jetpack, %s!', 'jetpack-my-jetpack' ),
 				name
 			)
