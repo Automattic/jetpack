@@ -111,7 +111,7 @@ class Api_Proxy_Controller {
 		// Read as the dashboard's proxy reads it, so a query-string `endpoint` cannot name another group.
 		$is_store_group = is_string( $endpoint ) && 'analytics' === strtolower( explode( '/', $endpoint )[0] );
 
-		if ( self::DASHBOARD_CSV_EXPORT_ROUTE !== $route && ! ( $is_store_group && str_starts_with( $route, self::DASHBOARD_PROXY_PREFIX ) ) ) {
+		if ( ! str_starts_with( $route, self::DASHBOARD_CSV_EXPORT_ROUTE ) && ! ( $is_store_group && str_starts_with( $route, self::DASHBOARD_PROXY_PREFIX ) ) ) {
 			return $response;
 		}
 
