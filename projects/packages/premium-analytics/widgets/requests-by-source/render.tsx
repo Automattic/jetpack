@@ -83,6 +83,7 @@ function SourceTotal( {
 					dataFormat={ HEADLINE_COUNT_FORMAT }
 					fontSize="2xl"
 					wrap="wrap"
+					className={ styles.figure }
 				/>
 				{ source.share !== null && (
 					<span className={ styles.share }>
@@ -179,6 +180,7 @@ function RequestsBySourceInner( { chartType, interval }: RequestsBySourceInnerPr
 								emphasizedSeries={ emphasizedLabel }
 								dataFormat={ HEADLINE_COUNT_FORMAT }
 								tickResolution={ period }
+								compactWhenShort
 							/>
 						) : (
 							<StackedAreaChart
@@ -187,6 +189,7 @@ function RequestsBySourceInner( { chartType, interval }: RequestsBySourceInnerPr
 								dataFormat={ HEADLINE_COUNT_FORMAT }
 								tickResolution={ period }
 								emphasizedSeries={ emphasizedLabel }
+								compactWhenShort
 							/>
 						) }
 					</div>
