@@ -73,7 +73,7 @@ export function usePostSummary( id: string ): PostSummary {
 	const postId = Number( id );
 	// The header only needs the post row, so scope the query to the `post` field
 	// instead of pulling the full stats payload.
-	const { data, isLoading, isPending, isPaused, isError, error, refetch } = useStatsPost( {
+	const { data, isLoading, isError, error, refetch } = useStatsPost( {
 		postId,
 		fields: [ 'post' ],
 	} );
@@ -130,8 +130,7 @@ export function usePostSummary( id: string ): PostSummary {
 		// The entity permalink is authoritative; the carried URL only covers the
 		// post types core data cannot resolve.
 		url: url ?? carriedUrl,
-		// React Query calls a first load paused offline or in a hidden tab not loading.
-		isLoading: isLoading || ( isPending && isPaused ),
+		isLoading,
 		isError: hasFailed,
 		error: hasFailed ? error : null,
 		isNotFound,
