@@ -35,6 +35,13 @@ class Connection_Notice_Test extends TestCase {
 	private $users_query_filter;
 
 	/**
+	 * Filters added by a test, keyed by hook.
+	 *
+	 * @var callable[]
+	 */
+	private $filters = array();
+
+	/**
 	 * Fake users created by the tests.
 	 *
 	 * @var array
@@ -101,11 +108,16 @@ class Connection_Notice_Test extends TestCase {
 	 *
 	 * @param array    $constants    Constants that describe the host.
 	 * @param int|null $anchor_wpcom The WordPress.com user ID ownership is locked to, if any.
+	 * @param array    $filters      Callbacks to add, keyed by hook.
 	 */
 	#[DataProvider( 'provide_untransferable_sites' )]
-	public function test_delete_user_cannot_transfer_notice( $constants, $anchor_wpcom ) {
+	public function test_delete_user_cannot_transfer_notice( $constants, $anchor_wpcom, $filters = array() ) {
 		foreach ( $constants as $name => $value ) {
 			Constants::set_constant( $name, $value );
+		}
+		foreach ( $filters as $hook => $callback ) {
+			add_filter( $hook, $callback );
+			$this->filters[ $hook ] = $callback;
 		}
 		if ( $anchor_wpcom ) {
 			Protected_Owner::set( $anchor_wpcom, $this->fake_users[0] );
@@ -138,6 +150,23 @@ class Connection_Notice_Test extends TestCase {
 			),
 			'VIP'                       => array( array( 'WPCOM_IS_VIP_ENV' => true ), null ),
 			'locked to another account' => array( array(), 555 ),
+			'offline mode'              => array( array(), null, array( 'jetpack_offline_mode' => '__return_true' ) ),
+			'no permission to transfer' => array(
+				array(),
+				null,
+				array(
+					'user_has_cap' => static function ( $allcaps ) {
+						// jetpack_disconnect maps to manage_options where the package's caps are hooked.
+						return array_merge(
+							$allcaps,
+							array(
+								'jetpack_disconnect' => false,
+								'manage_options'     => false,
+							)
+						);
+					},
+				),
+			),
 		);
 	}
 
@@ -200,6 +229,10 @@ class Connection_Notice_Test extends TestCase {
 		\Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
 		\Jetpack_Options::update_option( 'id', '12345' );
 
+		// Before the users exist, so the current user's capabilities include it.
+		$admin_role = get_role( 'administrator' );
+		$admin_role->add_cap( 'jetpack_disconnect', true );
+
 		$id_admin           = wp_insert_user(
 			array(
 				'user_login' => 'admin',
@@ -226,9 +259,6 @@ class Connection_Notice_Test extends TestCase {
 
 		$_REQUEST['action'] = 'delete';
 		$_REQUEST['user']   = $id_admin;
-
-		$admin_role = get_role( 'administrator' );
-		$admin_role->add_cap( 'jetpack_disconnect', true );
 
 		Constants::set_constant( 'JETPACK__API_BASE', 'https://jetpack.wordpress.com/jetpack.' );
 		Constants::set_constant( 'JETPACK__API_VERSION', '1' );
@@ -285,6 +315,10 @@ class Connection_Notice_Test extends TestCase {
 		\Jetpack_Options::delete_option( Protected_Owner::OPTION );
 
 		remove_filter( 'wordbless_wpdb_query_results', $this->users_query_filter, 10 );
+		foreach ( $this->filters as $hook => $callback ) {
+			remove_filter( $hook, $callback );
+		}
+		$this->filters = array();
 
 		Constants::clear_constants();
 		StatusCache::clear();

@@ -126,7 +126,11 @@ class Connection_Notice {
 		$is_locked_for_viewer = ! $connection_manager->is_ownership_transferable()
 			&& ! $connection_manager->resolve_protected_owner_state()['is_current_user_the_po'];
 
-		$cannot_transfer = $host->is_woa_site() || $host->is_vip_site() || $is_locked_for_viewer;
+		$cannot_transfer = ! current_user_can( 'jetpack_disconnect' )
+			|| ( new Status() )->is_offline_mode()
+			|| $host->is_woa_site()
+			|| $host->is_vip_site()
+			|| $is_locked_for_viewer;
 
 		if ( $cannot_transfer ) {
 			echo '<p>';
