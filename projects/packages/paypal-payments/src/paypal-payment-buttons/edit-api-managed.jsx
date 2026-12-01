@@ -996,6 +996,7 @@ export default function ApiManagedEdit( {
 					icon={ pencil }
 					label={ __( 'Edit', 'jetpack-paypal-payments' ) }
 					onClick={ openForm }
+					disabled={ ! isConnected }
 				/>
 				<ToolbarButton
 					icon={ update }
@@ -1128,6 +1129,7 @@ export default function ApiManagedEdit( {
 				attributes={ attributes }
 				notices={ paymentChangedNotice }
 				onEdit={ () => setIsEditing( true ) }
+				canEdit={ isConnected }
 				onChangeLink={ () => setIsSwitching( true ) }
 				canChangeLink={ canChangeLink }
 				onDelete={ handleDeleteButton }
