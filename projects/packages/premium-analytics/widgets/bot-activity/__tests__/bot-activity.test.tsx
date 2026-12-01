@@ -131,8 +131,12 @@ describe( 'BotActivity', () => {
 		expect( groupRows() ).toHaveLength( 3 );
 	} );
 
-	it( 'requests the comparison period when the host passes comparison dates', async () => {
+	it( 'keeps the whole comparison period when the selected window reads the raw table', async () => {
 		const reportParams = getDefaultQueryParams( true, 'last-7-days' );
+		const lastCompareDay = Date.parse( `${ reportParams.compare_to?.slice( 0, 10 ) }T00:00:00Z` );
+		const comparisonEnd = new Date( lastCompareDay + 24 * 60 * 60 * 1000 )
+			.toISOString()
+			.slice( 0, 10 );
 
 		renderWidget( reportParams );
 
@@ -141,7 +145,11 @@ describe( 'BotActivity', () => {
 		).resolves.toBeInTheDocument();
 		expect( mockApiFetch ).toHaveBeenCalledWith(
 			expect.objectContaining( {
-				path: expect.stringContaining( `start=${ reportParams.compare_from?.slice( 0, 10 ) }` ),
+				path: expect.stringMatching(
+					new RegExp(
+						`start=${ reportParams.compare_from?.slice( 0, 10 ) }.*end=${ comparisonEnd }`
+					)
+				),
 			} )
 		);
 	} );
