@@ -262,6 +262,28 @@ class Jetpack_Sitemap_Buffer_Test extends WP_UnitTestCase {
 			);
 		}
 	}
+
+	/**
+	 * Control characters XML 1.0 forbids are removed, so the buffer contents stay parseable.
+	 *
+	 * @group jetpack-sitemap
+	 */
+	#[Group( 'jetpack-sitemap' )]
+	public function test_control_characters_are_stripped() {
+		foreach (
+			array(
+				new Jetpack_Sitemap_Buffer_Dummy( JP_SITEMAP_MAX_ITEMS, JP_SITEMAP_MAX_BYTES, '1970-01-01 00:00:00' ),
+				new Jetpack_Sitemap_Buffer_Fallback_Dummy( JP_SITEMAP_MAX_ITEMS, JP_SITEMAP_MAX_BYTES, '1970-01-01 00:00:00' ),
+			) as $buffer
+		) {
+			$buffer->append( array( 'url' => array( 'loc' => "https://example.com/a\x01\x1Fb\t.jpg" ) ) );
+
+			$xml = simplexml_load_string( $buffer->contents() );
+
+			$this->assertNotFalse( $xml, get_class( $buffer ) );
+			$this->assertSame( "https://example.com/ab\t.jpg", (string) $xml->url->loc, get_class( $buffer ) );
+		}
+	}
 }
 
 /**

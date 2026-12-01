@@ -397,4 +397,31 @@ class Jetpack_Sitemap_Buffer_XMLWriter_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<loc>https://example.com/first</loc>', $xml );
 		$this->assertStringContainsString( '<loc>https://example.com/second</loc>', $xml );
 	}
+
+	/**
+	 * Control characters XML 1.0 forbids are removed, so the sitemap stays parseable.
+	 *
+	 * @group jetpack-sitemap
+	 */
+	#[Group( 'jetpack-sitemap' )]
+	public function test_control_characters_are_stripped() {
+		$buffer = new Jetpack_Sitemap_Buffer_Image_XMLWriter( JP_SITEMAP_MAX_ITEMS, JP_SITEMAP_MAX_BYTES, '1970-01-01 00:00:00' );
+
+		$buffer->append(
+			array(
+				'url' => array(
+					'loc'         => 'https://example.com/post',
+					'image:image' => array( 'image:loc' => "https://example.com/a\x01\x1Fb\t.jpg" ),
+				),
+			)
+		);
+
+		$xml = simplexml_load_string( $buffer->contents() );
+
+		$this->assertNotFalse( $xml );
+		$this->assertSame(
+			"https://example.com/ab\t.jpg",
+			(string) $xml->url->children( 'http://www.google.com/schemas/sitemap-image/1.1' )->image->loc
+		);
+	}
 }

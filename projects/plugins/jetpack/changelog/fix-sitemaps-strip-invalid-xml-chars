@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Sitemaps: Remove control characters that XML does not allow from sitemap values, so one bad title or filename no longer makes a whole sitemap file invalid.

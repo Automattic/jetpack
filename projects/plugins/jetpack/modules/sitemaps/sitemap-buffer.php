@@ -295,12 +295,12 @@ abstract class Jetpack_Sitemap_Buffer {
 					}
 				} else {
 					$element->appendChild(
-						$root->createTextNode( $value )
+						$root->createTextNode( self::strip_invalid_xml_chars( $value ) )
 					);
 				}
 			}
 		} else {
-			$element = $root->createTextNode( $array );
+			$element = $root->createTextNode( self::strip_invalid_xml_chars( $array ) );
 			$parent->appendChild( $element );
 		}
 
@@ -309,5 +309,20 @@ abstract class Jetpack_Sitemap_Buffer {
 		} else {
 			return $element;
 		}
+	}
+
+	/**
+	 * Remove control characters that XML 1.0 forbids even when escaped, keeping tab, LF and CR.
+	 *
+	 * One such byte makes the whole sitemap file unparseable. The pattern is byte-based, which is
+	 * UTF-8 safe because these bytes never occur inside a multibyte sequence.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string|null $value Text to be written into the sitemap.
+	 * @return string
+	 */
+	public static function strip_invalid_xml_chars( $value ) {
+		return preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', (string) $value );
 	}
 }
