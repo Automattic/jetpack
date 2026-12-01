@@ -240,6 +240,7 @@ class Premium_Features_Test extends Base_TestCase {
 		Premium_Features::enable_cloud_css_after_upgrade();
 		$this->assertTrue( Premium_Features::has_feature( Premium_Features::CLOUD_CSS ) );
 		$this->assertFalse( ( new Status( 'cloud_css' ) )->get() );
+		$this->assertEqualsWithDelta( 3 * DAY_IN_SECONDS, $this->options[ $key ]['expire'] - time(), 5 );
 	}
 
 	public function test_force_disabled_module_keeps_the_upgrade_unclaimed() {
@@ -343,18 +344,42 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->assertTrue( get_option( 'jetpack_boost_ds_cloud_css_upgrade_notice' ) );
 	}
 
-	public function test_saving_another_module_preserves_unavailable_cloud_css() {
+	/**
+	 * @dataProvider provide_unavailable_cloud_css_saves
+	 * @param bool $stored_active    Saved Cloud CSS setting before the request.
+	 * @param bool $submitted_active Cloud CSS setting sent by the client.
+	 * @param bool $plan_recovers    Whether the plan becomes available before the save.
+	 */
+	#[DataProvider( 'provide_unavailable_cloud_css_saves' )]
+	public function test_saving_module_state_with_unavailable_cloud_css( $stored_active, $submitted_active, $plan_recovers ) {
 		$status = new Status( Cloud_CSS::get_slug() );
-		$status->set( true );
+		$status->set( $stored_active );
 		Premium_Features::clear_cache();
 		$this->api_response = false;
 
-		$entry                         = new Modules_State_Entry( array( Cloud_CSS::class, Minify_JS::class ) );
-		$states                        = $entry->get();
-		$states['minify_js']['active'] = true;
+		$entry  = new Modules_State_Entry( array( Cloud_CSS::class, Minify_JS::class ) );
+		$states = $entry->get();
+		if ( $submitted_active ) {
+			$states['cloud_css']['active'] = true;
+		} else {
+			$states['minify_js']['active'] = true;
+		}
+		if ( $plan_recovers ) {
+			$this->api_response              = array( Premium_Features::CLOUD_CSS );
+			$key                             = Transient::key( Premium_Features::TRANSIENT_KEY );
+			$this->options[ $key ]['expire'] = time() - 1;
+		}
 		$entry->set( $states );
 
 		$this->assertTrue( $status->get() );
+	}
+
+	public static function provide_unavailable_cloud_css_saves() {
+		return array(
+			'settings during a failed plan check' => array( true, false, false ),
+			'stale settings after plan recovery'  => array( true, false, true ),
+			'explicit enable after purchase'      => array( false, true, false ),
+		);
 	}
 
 	/**

@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Retry failed plan checks sooner and keep the settings for temporarily unavailable features.
+Restore paid features sooner after failed plan checks and preserve settings for unavailable modules when you save other changes.
