@@ -49,6 +49,7 @@ import {
 	getSkillParam,
 	getViewHref,
 	isDiscoverEnabled,
+	isSkillsHash,
 	openSkillPanel,
 	useOpenSkillSlug,
 } from './discover/skill-panel-state';
@@ -203,7 +204,7 @@ const syncSkillPanelUrl = ( { isNavigation = false } = {} ) => {
 		openSkillPanel( legacySkill.slug, { replace: true } );
 		return;
 	}
-	if ( getSkillParam() && ( getRawHash() !== 'skills' || ! getPanelSkill( getSkillParam() ) ) ) {
+	if ( getSkillParam() && ( ! isSkillsHash() || ! getPanelSkill( getSkillParam() ) ) ) {
 		closeSkillPanel( { replace: true } );
 	}
 };

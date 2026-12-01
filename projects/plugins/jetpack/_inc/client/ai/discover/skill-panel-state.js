@@ -36,6 +36,9 @@ const ROUTE_BASE = 'https://route.invalid';
 
 const DISCOVER_HASH = '#/skills';
 
+// The tab's hash before it was renamed; a link spelled that way still opens the tab.
+const LEGACY_DISCOVER_HASH = '#/discover';
+
 // Skills had pages of their own at #/discover/<slug> before they opened in the
 // side panel. An old link like that names the open skill in the hash instead.
 const LEGACY_SKILL_HASH_PREFIX = '#/discover/';
@@ -47,6 +50,14 @@ const LEGACY_SKILL_HASH_PREFIX = '#/discover/';
  */
 export const isDiscoverEnabled = () =>
 	!! window?.jetpackAiSettings?.featureFlags?.[ 'ai-hub-discover' ];
+
+/**
+ * Whether the hash names the Skills tab itself, by either of its names.
+ *
+ * @return {boolean} True on #/skills or the old #/discover.
+ */
+export const isSkillsHash = () =>
+	[ DISCOVER_HASH, LEGACY_DISCOVER_HASH ].includes( window.location.hash );
 
 /**
  * The page URL and boot's route inside it.
@@ -125,7 +136,7 @@ export function getOpenSkillSlug() {
 	if ( legacySlug ) {
 		return getPanelSkill( legacySlug )?.slug ?? '';
 	}
-	if ( window.location.hash !== DISCOVER_HASH ) {
+	if ( ! isSkillsHash() ) {
 		return '';
 	}
 	return getPanelSkill( getSkillParam() )?.slug ?? '';
@@ -145,7 +156,7 @@ export function isSkillPanelOpen( search ) {
 	if ( legacySlug ) {
 		return !! getPanelSkill( legacySlug );
 	}
-	return window.location.hash === DISCOVER_HASH && !! getPanelSkill( search?.[ SKILL_PARAM ] );
+	return isSkillsHash() && !! getPanelSkill( search?.[ SKILL_PARAM ] );
 }
 
 const listeners = new Set();

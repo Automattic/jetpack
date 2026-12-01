@@ -412,6 +412,9 @@ describe( 'Skill panel gate', () => {
 		expect( isSkillPanelOpen( { skill: 'site-seo-audit' } ) ).toBe( true );
 		expect( isSkillPanelOpen( {} ) ).toBe( false );
 		expect( isSkillPanelOpen( undefined ) ).toBe( false );
+
+		window.history.replaceState( null, '', PAGE + '#/discover' );
+		expect( isSkillPanelOpen( { skill: 'site-seo-audit' } ) ).toBe( true );
 	} );
 
 	test( 'stays shut on other tabs, for unknown skills, and without the flag', () => {

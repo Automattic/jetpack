@@ -1858,6 +1858,16 @@ describe( 'Discover tab (main.jsx)', () => {
 		}
 	} );
 
+	test( 'a skill link on the tab’s old #/discover hash keeps its panel', async () => {
+		window.history.replaceState( null, '', withSkill( 'site-seo-audit', '#/discover' ) );
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'heading', { name: 'Skills for your AI agent' } )
+		).resolves.toBeInTheDocument();
+		expect( routeSearch().get( 'skill' ) ).toBe( 'site-seo-audit' );
+	} );
+
 	test( 'a panel left in the address of another tab is dropped', async () => {
 		window.history.replaceState( null, '', withSkill( 'site-seo-audit', '#/mcp' ) );
 		render( <App /> );
