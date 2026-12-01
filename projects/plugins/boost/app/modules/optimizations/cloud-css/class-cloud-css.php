@@ -209,7 +209,7 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	 * @param bool     $update  Whether this is an update of an existing post.
 	 * @return void
 	 */
-	public function handle_style_save( $post_id, $post, $update ) {
+	public function handle_style_save( $post_id, $post, $update = true ) {
 		$restyles_every_page = in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) || in_array( $post->post_type, Environment_Change_Detector::STYLE_POST_TYPES, true );
 		if ( 'publish' !== $post->post_status || ! $restyles_every_page ) {
 			return;
@@ -238,6 +238,11 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	}
 
 	public function regenerate_cloud_css( $reason, $providers ) {
+		// Every other reason regenerates every provider, which makes a pending style regeneration redundant.
+		if ( self::REGENERATE_REASON_SAVE_POST !== $reason ) {
+			wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
+		}
+
 		$result = $this->generate_cloud_css( $reason, $providers );
 		if ( is_wp_error( $result ) ) {
 			$state = new Critical_CSS_State();

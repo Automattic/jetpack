@@ -130,6 +130,46 @@ class Cloud_CSS_Test extends BaseTestCase {
 		$this->assertGreaterThanOrEqual( time() + 5 * MINUTE_IN_SECONDS - 1, wp_next_scheduled( Cloud_CSS::STYLE_REGENERATION_HOOK ) );
 	}
 
+	public function test_a_save_post_fired_with_two_arguments_still_schedules() {
+		$post_id = wp_insert_post(
+			array(
+				'post_type'   => 'custom_css',
+				'post_status' => 'publish',
+				'post_title'  => 'Saved',
+			)
+		);
+		wp_clear_scheduled_hook( Cloud_CSS::STYLE_REGENERATION_HOOK );
+
+		do_action( 'save_post', $post_id, get_post( $post_id ) );
+
+		$this->assertNotFalse( wp_next_scheduled( Cloud_CSS::STYLE_REGENERATION_HOOK ) );
+	}
+
+	/**
+	 * @dataProvider requests
+	 */
+	#[DataProvider( 'requests' )]
+	public function test_a_full_regeneration_cancels_the_pending_style_regeneration( $reason, $keeps_pending ) {
+		wp_schedule_single_event( time() + MINUTE_IN_SECONDS, Cloud_CSS::STYLE_REGENERATION_HOOK );
+
+		( new Cloud_CSS() )->regenerate_cloud_css( $reason, array() );
+
+		$this->assertSame( $keeps_pending, (bool) wp_next_scheduled( Cloud_CSS::STYLE_REGENERATION_HOOK ) );
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public static function requests() {
+		return array(
+			'a theme switch'         => array( Cloud_CSS::REGENERATE_REASON_INVALIDATED, false ),
+			'a manual regeneration'  => array( Cloud_CSS::REGENERATE_REASON_USER_REQUEST, false ),
+			'a cornerstone update'   => array( Cloud_CSS::REGENERATE_REASON_CORNERSTONE_UPDATE, false ),
+			'a follow-up retry'      => array( Cloud_CSS::REGENERATE_REASON_FOLLOWUP, false ),
+			'one post\'s own update' => array( Cloud_CSS::REGENERATE_REASON_SAVE_POST, true ),
+		);
+	}
+
 	public function test_the_scheduled_regeneration_requests_every_provider_as_a_full_regeneration() {
 		$cloud_css = new Cloud_CSS();
 
