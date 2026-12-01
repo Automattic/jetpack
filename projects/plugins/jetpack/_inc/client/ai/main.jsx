@@ -44,6 +44,7 @@ import { GATED_VIEWS } from './constants';
 import Discover from './discover';
 import {
 	IN_APP_HISTORY_KEY,
+	SKILLS_TITLE_ID,
 	closeSkillPanel,
 	getPanelSkill,
 	getSkillParam,
@@ -370,6 +371,7 @@ export default function App() {
 	// users. An effect below restores it. Flag-based so browser Back/Forward
 	// never has its focus hijacked when focus wasn't about to be lost.
 	const restoreFocusRef = useRef( false );
+	const contentRef = useRef( null );
 	// Set when a control on the Settings view opens a sub-view; the same
 	// effect lands focus on the sub-view's name in the breadcrumb.
 	const focusSubViewRef = useRef( false );
@@ -433,10 +435,12 @@ export default function App() {
 			const nextRoute = getRouteFromHash();
 			// Back from a skill's panel to another tab unmounts the panel with
 			// Discover, and the focus in it with them. The view's tab takes it.
+			// A link in the view being left (Browse all skills) goes the same way.
 			const { activeElement } = document;
 			if (
 				nextRoute.view !== viewRef.current &&
-				activeElement?.closest?.( SKILL_PANEL_SELECTOR )
+				( activeElement?.closest?.( SKILL_PANEL_SELECTOR ) ||
+					contentRef.current?.contains( activeElement ) )
 			) {
 				restoreFocusRef.current = true;
 			}
@@ -462,7 +466,6 @@ export default function App() {
 	// a scroller with nothing focusable left inside takes a Tab stop of its
 	// own. Snackbars and the speak region sit outside it.
 	const isPanelCovering = useViewportMatch( 'medium', '<' ) && isPanelOpen;
-	const contentRef = useRef( null );
 	useEffect( () => {
 		const content = contentRef.current;
 		// Boot 0.21+ hashes its class names (see wp-build-polyfills' class-contract test).
@@ -658,7 +661,11 @@ export default function App() {
 		}
 		const { activeElement, body } = tabsElement.ownerDocument;
 		if ( activeElement === body || activeElement?.closest( SKILL_PANEL_SELECTOR ) ) {
-			tabsElement.querySelector( '[role="tab"][aria-selected="true"]' )?.focus();
+			// Skills has a heading to land on, so the next Tab starts in the list.
+			const landing =
+				( view === 'skills' && tabsElement.ownerDocument.getElementById( SKILLS_TITLE_ID ) ) ||
+				tabsElement.querySelector( '[role="tab"][aria-selected="true"]' );
+			landing?.focus();
 		}
 	}, [ view ] );
 

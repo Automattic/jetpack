@@ -23,7 +23,12 @@ import { EVENTS, recordAiHubEvent } from '../tracks';
 import CategoryFilter, { ALL } from './category-filter';
 import CategoryRow, { CategoryHeading } from './category-row';
 import SkillCard from './skill-card';
-import { PANEL_TITLE_ID, openSkillPanel, useOpenSkillSlug } from './skill-panel-state';
+import {
+	PANEL_TITLE_ID,
+	SKILLS_TITLE_ID,
+	openSkillPanel,
+	useOpenSkillSlug,
+} from './skill-panel-state';
 import {
 	LEADING_SKILL_SLUGS,
 	getCatalog,
@@ -206,7 +211,7 @@ export default function Discover() {
 		<div className="jetpack-ai-discover" ref={ rootRef }>
 			<div className="jetpack-ai-discover__intro">
 				<div className="jetpack-ai-discover__intro-text">
-					<Text render={ <h2 /> } variant="heading-xl">
+					<Text render={ <h2 id={ SKILLS_TITLE_ID } tabIndex={ -1 } /> } variant="heading-xl">
 						{ __( 'Skills for your AI agent', 'jetpack' ) }
 					</Text>
 					<Text render={ <p /> } variant="body-md" className="jetpack-ai-discover__muted">

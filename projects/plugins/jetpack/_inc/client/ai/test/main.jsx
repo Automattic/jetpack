@@ -1858,6 +1858,17 @@ describe( 'Discover tab (main.jsx)', () => {
 		}
 	} );
 
+	test( 'Browse all skills lands focus on the Skills heading', async () => {
+		window.history.replaceState( null, '', PAGE + '#/overview' );
+		render( <App /> );
+
+		await userEvent.click( await screen.findByRole( 'link', { name: 'Browse all skills' } ) );
+
+		await waitFor( () =>
+			expect( screen.getByRole( 'heading', { name: 'Skills for your AI agent' } ) ).toHaveFocus()
+		);
+	} );
+
 	test( 'a skill link on the tab’s old #/discover hash keeps its panel', async () => {
 		window.history.replaceState( null, '', withSkill( 'site-seo-audit', '#/discover' ) );
 		render( <App /> );

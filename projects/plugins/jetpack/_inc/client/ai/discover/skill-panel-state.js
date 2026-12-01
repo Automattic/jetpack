@@ -21,6 +21,9 @@ import { getSkill } from './skills';
 /** The panel's heading, which takes focus when a skill opens. */
 export const PANEL_TITLE_ID = 'jetpack-ai-skill-panel-title';
 
+/** The Skills tab's heading, which takes focus when a link from another tab lands there. */
+export const SKILLS_TITLE_ID = 'jetpack-ai-skills-title';
+
 /** The route search param that names the open skill. */
 export const SKILL_PARAM = 'skill';
 
