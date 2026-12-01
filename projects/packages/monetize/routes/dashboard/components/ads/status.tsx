@@ -1,17 +1,11 @@
 import getRedirectUrl from '@automattic/jetpack-components/tools/jp-redirect';
-import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { __ } from '@wordpress/i18n';
-import { ButtonLink, Card, Link, Notice, Stack, Text } from '@wordpress/ui';
-import { useCallback } from 'react';
-import { getPageData, getSectionState } from '../../data/state';
-import { getTabHref, isPlainClick } from '../../data/tabs';
+import { ButtonLink, Card, Notice, Stack, Text } from '@wordpress/ui';
+import { getPageData } from '../../data/state';
 import { trackAdsEvent } from '../../data/tracking';
 import { useAdsAccount } from '../../data/wordads';
-import type { TabValue } from '../../data/tabs';
 import type { UnsafeReason } from '../../data/wordads';
-import type { MouseEvent, ReactNode } from 'react';
-
-type OpenTab = ( next: TabValue ) => void;
+import type { ReactNode } from 'react';
 
 const UNSAFE_MESSAGES: Record< UnsafeReason, () => string > = {
 	mature: () =>
@@ -120,56 +114,6 @@ export function UpsellCard( {
 				<ButtonLink variant="solid" href={ upgradeUrl } onClick={ onUpgradeClick }>
 					{ __( 'Upgrade', 'jetpack-monetize' ) }
 				</ButtonLink>
-			) }
-		</PromptCard>
-	);
-}
-
-/**
- * The way to start showing ads with a plan that includes them, which Settings holds: joining on Simple (owner only), then the switch.
- *
- * @param props         - Component props.
- * @param props.openTab - Opens another of the page's tabs.
- * @return The card.
- */
-export function StartCard( { openTab }: { openTab: OpenTab } ) {
-	const canJoin = Boolean(
-		getSectionState< { canJoinWordAds?: boolean } >( 'ads' )?.canJoinWordAds
-	);
-	const { data: account } = useAdsAccount();
-	// A Simple site that joined and then switched ads off only needs the switch.
-	const mustJoin = isSimpleSite() && ! account?.approved;
-
-	const onSetUp = useCallback(
-		( event: MouseEvent ) => {
-			trackAdsEvent( 'setup_click' );
-			if ( isPlainClick( event ) ) {
-				event.preventDefault();
-				openTab( 'settings' );
-			}
-		},
-		[ openTab ]
-	);
-
-	return (
-		<PromptCard
-			title={
-				mustJoin
-					? __( 'Join WordAds', 'jetpack-monetize' )
-					: __( 'Start earning from ads', 'jetpack-monetize' )
-			}
-		>
-			<Text>{ START_TEXT() }</Text>
-			{ mustJoin && ! canJoin && (
-				<Text>{ __( 'Only the site owner can join WordAds.', 'jetpack-monetize' ) }</Text>
-			) }
-			{ /* An unsafe site can't join, and UnsafeNotice above says why. */ }
-			{ ( ! mustJoin || ( canJoin && ! account?.unsafe ) ) && (
-				<Link href={ getTabHref( 'settings' ) } onClick={ onSetUp }>
-					{ mustJoin
-						? __( 'Join WordAds in Settings', 'jetpack-monetize' )
-						: __( 'Turn on ads in Settings', 'jetpack-monetize' ) }
-				</Link>
 			) }
 		</PromptCard>
 	);
