@@ -244,15 +244,15 @@ class Widget_Availability_Test extends BaseTestCase {
 	}
 
 	/**
-	 * The AI widgets are available exactly where the AI and bot traffic surfaces are.
+	 * Every type in the `ai-traffic` namespace, including one added later, is available exactly where the AI and bot traffic surfaces are.
 	 *
 	 * @dataProvider provide_ai_traffic_support
 	 *
 	 * @param bool     $has_ai_traffic Whether the site and reader get the AI traffic surfaces.
-	 * @param string[] $expected       The AI widget types left available.
+	 * @param string[] $expected       The widget types left available.
 	 */
 	#[DataProvider( 'provide_ai_traffic_support' )]
-	public function test_type_policy_gates_ai_widgets_on_ai_traffic( $has_ai_traffic, $expected ) {
+	public function test_type_policy_gates_the_ai_traffic_namespace( $has_ai_traffic, $expected ) {
 		$candidates = array_map(
 			static function ( $name ) {
 				return array(
@@ -260,7 +260,7 @@ class Widget_Availability_Test extends BaseTestCase {
 					'category' => 'traffic',
 				);
 			},
-			AI_TRAFFIC_WIDGET_TYPES
+			array( 'ai-traffic/top-ai-companies', 'ai-traffic/not-yet-listed', 'jpa/top-posts' )
 		);
 
 		$this->assertSame(
@@ -281,35 +281,15 @@ class Widget_Availability_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Data provider for test_type_policy_gates_ai_widgets_on_ai_traffic.
+	 * Data provider for test_type_policy_gates_the_ai_traffic_namespace.
 	 *
 	 * @return array
 	 */
 	public static function provide_ai_traffic_support() {
 		return array(
-			'with the AI traffic surfaces'    => array( true, AI_TRAFFIC_WIDGET_TYPES ),
-			'without the AI traffic surfaces' => array( false, array() ),
+			'with the AI traffic surfaces'    => array( true, array( 'ai-traffic/top-ai-companies', 'ai-traffic/not-yet-listed', 'jpa/top-posts' ) ),
+			'without the AI traffic surfaces' => array( false, array( 'jpa/top-posts' ) ),
 		);
-	}
-
-	/**
-	 * Every widget in the `ai-traffic` namespace is gated, so a new one can't reach sites without edge data.
-	 */
-	public function test_ai_traffic_widget_types_match_the_manifest() {
-		$ai_names = array_values(
-			array_filter(
-				$this->manifest_widget_names(),
-				static function ( $name ) {
-					return str_starts_with( $name, 'ai-traffic/' );
-				}
-			)
-		);
-
-		$gated = AI_TRAFFIC_WIDGET_TYPES;
-		sort( $gated );
-		sort( $ai_names );
-
-		$this->assertSame( $gated, $ai_names, 'Every ai-traffic widget must be listed in AI_TRAFFIC_WIDGET_TYPES.' );
 	}
 
 	/**

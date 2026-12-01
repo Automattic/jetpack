@@ -24,12 +24,9 @@ const VIDEOPRESS_WIDGET_TYPES = array(
 );
 
 /**
- * Widget types that read edge request data, which only exists where the AI and bot traffic surfaces are available.
+ * Namespace of the widget types that read edge request data, which only exists where the AI and bot traffic surfaces are available.
  */
-const AI_TRAFFIC_WIDGET_TYPES = array(
-	'ai-traffic/requests-by-source',
-	'ai-traffic/top-ai-companies',
-);
+const AI_TRAFFIC_WIDGET_NAMESPACE = 'ai-traffic/';
 
 /**
  * Returns the current widget support context.
@@ -45,7 +42,7 @@ function get_widget_support_context() {
 }
 
 /**
- * Returns unsupported widget types for a context.
+ * Returns the widget type names a context cannot serve. A namespace gated as a whole is checked in remove_unsupported_widget_items().
  *
  * @param array{is_wpcom_simple?:bool,has_videopress?:bool,has_ai_traffic?:bool} $context Widget support context; a missing key reads as false.
  * @return string[] Unsupported widget type names.
@@ -69,10 +66,6 @@ function get_unsupported_widget_types( $context ) {
 		$unsupported = array_merge( $unsupported, VIDEOPRESS_WIDGET_TYPES );
 	}
 
-	if ( empty( $context['has_ai_traffic'] ) ) {
-		$unsupported = array_merge( $unsupported, AI_TRAFFIC_WIDGET_TYPES );
-	}
-
 	return $unsupported;
 }
 
@@ -85,18 +78,28 @@ function get_unsupported_widget_types( $context ) {
  * @return array Filtered and re-indexed widget records.
  */
 function remove_unsupported_widget_items( $items, $type_key, $context ) {
-	$unsupported = get_unsupported_widget_types( $context );
+	$unsupported      = get_unsupported_widget_types( $context );
+	$gates_ai_traffic = empty( $context['has_ai_traffic'] );
 
-	if ( empty( $unsupported ) ) {
+	if ( empty( $unsupported ) && ! $gates_ai_traffic ) {
 		return $items;
 	}
 
 	return array_values(
 		array_filter(
 			$items,
-			static function ( $item ) use ( $type_key, $unsupported ) {
-				return ! is_array( $item )
-					|| ! in_array( $item[ $type_key ] ?? '', $unsupported, true );
+			static function ( $item ) use ( $type_key, $unsupported, $gates_ai_traffic ) {
+				if ( ! is_array( $item ) ) {
+					return true;
+				}
+
+				$type = $item[ $type_key ] ?? '';
+
+				if ( $gates_ai_traffic && is_string( $type ) && str_starts_with( $type, AI_TRAFFIC_WIDGET_NAMESPACE ) ) {
+					return false;
+				}
+
+				return ! in_array( $type, $unsupported, true );
 			}
 		)
 	);
