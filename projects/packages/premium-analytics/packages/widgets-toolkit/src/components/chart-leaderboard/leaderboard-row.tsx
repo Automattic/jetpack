@@ -21,14 +21,26 @@ import type { MouseEvent, ReactElement } from 'react';
 const MARK_TOOLTIP_DELAY = 100;
 
 /**
- * The mark sits above the stretched title, so a click on it still opens the title.
+ * The mark sits above the stretched title, so a click on it still opens the title, in a
+ * new tab when the reader held a modifier key.
  *
  * @param event - The click on the mark.
  */
 function forwardMarkClickToTitle( event: MouseEvent< HTMLSpanElement > ) {
+	const { ctrlKey, metaKey, shiftKey, altKey } = event;
 	event.currentTarget.parentElement
 		?.querySelector< HTMLElement >( `:scope > .${ styles.titleLink }` )
-		?.click();
+		?.dispatchEvent(
+			new window.MouseEvent( 'click', {
+				bubbles: true,
+				cancelable: true,
+				view: window,
+				ctrlKey,
+				metaKey,
+				shiftKey,
+				altKey,
+			} )
+		);
 }
 
 type LeaderboardRowLabelLink = Pick< InternalLinkProps, 'to' | 'params' | 'search' >;

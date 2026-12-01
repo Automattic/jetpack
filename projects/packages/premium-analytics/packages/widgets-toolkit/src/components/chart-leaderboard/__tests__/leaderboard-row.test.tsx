@@ -522,8 +522,8 @@ describe( 'buildLeaderboardRow', () => {
 		expect( title ).toHaveClass( 'titleLink' );
 	} );
 
-	it( 'opens the title when the mark over it is clicked', async () => {
-		const opened = jest.fn( ( event: Event ) => event.preventDefault() );
+	it( 'opens the title when the mark over it is clicked, keeping a held modifier key', async () => {
+		const opened = jest.fn( ( event: MouseEvent ) => event.preventDefault() );
 		render(
 			buildLeaderboardRow( {
 				label: 'Hello',
@@ -534,9 +534,12 @@ describe( 'buildLeaderboardRow', () => {
 		);
 		screen.getByRole( 'link', { name: /^Hello/ } ).addEventListener( 'click', opened );
 
-		await userEvent.click( screen.getByTestId( 'leaderboard-row-mark' ) );
+		const user = userEvent.setup();
+		await user.click( screen.getByTestId( 'leaderboard-row-mark' ) );
+		await user.keyboard( '{Meta>}' );
+		await user.click( screen.getByTestId( 'leaderboard-row-mark' ) );
 
-		expect( opened ).toHaveBeenCalledTimes( 1 );
+		expect( opened.mock.calls.map( ( [ event ] ) => event.metaKey ) ).toEqual( [ false, true ] );
 	} );
 
 	it( 'names the mark in a tooltip on hover, hidden from assistive tech', async () => {
