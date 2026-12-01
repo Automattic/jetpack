@@ -808,7 +808,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 			'categories' => array(),
 			'skills'     => array( array( 'slug' => 'site-seo-audit' ) ),
 		);
-		set_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT, $index );
+		set_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT, $index );
 
 		$settings = $this->get_injected_settings();
 		$this->assertFalse( $settings['featureFlags'][ Jetpack_AI_Feature_Flags::DISCOVER ] );
@@ -819,7 +819,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		$this->assertTrue( $settings['featureFlags'][ Jetpack_AI_Feature_Flags::DISCOVER ] );
 		$this->assertSame( $index, $settings['skills'] );
 
-		delete_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		delete_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
 	}
 
 	/**

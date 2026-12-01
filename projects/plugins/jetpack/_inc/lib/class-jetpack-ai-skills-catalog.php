@@ -24,14 +24,14 @@ class Jetpack_AI_Skills_Catalog {
 	const API_BASE = 'https://public-api.wordpress.com/wpcom/v2/agent-skills';
 
 	/**
-	 * Transient holding the index. Bump the suffix when its shape changes.
+	 * Site transient holding the index, shared across a network. Bump the suffix when its shape changes.
 	 *
 	 * @var string
 	 */
 	const INDEX_TRANSIENT = 'jetpack_ai_skills_index_v5';
 
 	/**
-	 * Transient prefix for one skill's body.
+	 * Site transient prefix for one skill's body.
 	 *
 	 * @var string
 	 */
@@ -68,7 +68,7 @@ class Jetpack_AI_Skills_Catalog {
 	 * }
 	 */
 	public static function get_index() {
-		$cached = get_transient( self::INDEX_TRANSIENT );
+		$cached = get_site_transient( self::INDEX_TRANSIENT );
 		if ( is_array( $cached ) ) {
 			return $cached;
 		}
@@ -78,7 +78,7 @@ class Jetpack_AI_Skills_Catalog {
 		$failed = null === $index;
 
 		$index ??= self::empty_index();
-		set_transient( self::INDEX_TRANSIENT, $index, $failed ? self::FAILURE_CACHE_TTL : self::CACHE_TTL );
+		set_site_transient( self::INDEX_TRANSIENT, $index, $failed ? self::FAILURE_CACHE_TTL : self::CACHE_TTL );
 
 		return $index;
 	}
@@ -96,7 +96,7 @@ class Jetpack_AI_Skills_Catalog {
 		}
 
 		$transient = self::BODY_TRANSIENT_PREFIX . $slug;
-		$cached    = get_transient( $transient );
+		$cached    = get_site_transient( $transient );
 		if ( is_string( $cached ) && self::UNAVAILABLE !== $cached ) {
 			return $cached;
 		}
@@ -104,12 +104,12 @@ class Jetpack_AI_Skills_Catalog {
 		$body = self::UNAVAILABLE === $cached ? null : self::fetch_body( $slug );
 		if ( null === $body ) {
 			if ( false === $cached ) {
-				set_transient( $transient, self::UNAVAILABLE, self::FAILURE_CACHE_TTL );
+				set_site_transient( $transient, self::UNAVAILABLE, self::FAILURE_CACHE_TTL );
 			}
 			return new WP_Error( 'jetpack_ai_skill_unavailable', __( 'The skill’s instructions could not be loaded.', 'jetpack' ), array( 'status' => 502 ) );
 		}
 
-		set_transient( $transient, $body, self::CACHE_TTL );
+		set_site_transient( $transient, $body, self::CACHE_TTL );
 		return $body;
 	}
 

@@ -92,8 +92,8 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 	public function tear_down() {
 		remove_filter( 'pre_http_request', array( $this, 'stub_http' ), 10 );
 		Constants::clear_constants();
-		delete_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
-		delete_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'site-seo-audit' );
+		delete_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		delete_site_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'site-seo-audit' );
 		parent::tear_down();
 	}
 
@@ -200,7 +200,7 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 		Jetpack_AI_Skills_Catalog::get_index();
 
 		$this->assertCount( 1, $this->requests );
-		$expires = (int) get_option( '_transient_timeout_' . Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		$expires = (int) get_site_option( '_site_transient_timeout_' . Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
 		$this->assertLessThanOrEqual( time() + Jetpack_AI_Skills_Catalog::FAILURE_CACHE_TTL, $expires );
 	}
 

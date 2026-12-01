@@ -24,24 +24,24 @@ class WPCOM_REST_API_V2_Endpoint_AI_Skills_Test extends Jetpack_REST_TestCase {
 	public function set_up() {
 		parent::set_up();
 		add_filter( 'jetpack_feature_flag_enabled_ai-hub-discover', '__return_true' );
-		set_transient(
+		set_site_transient(
 			Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT,
 			array(
 				'categories' => array(),
 				'skills'     => array( array( 'slug' => 'site-seo-audit' ), array( 'slug' => 'check_site' ) ),
 			)
 		);
-		set_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'site-seo-audit', '## Steps' );
-		set_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'check_site', '## Check' );
+		set_site_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'site-seo-audit', '## Steps' );
+		set_site_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'check_site', '## Check' );
 	}
 
 	/**
 	 * Clear the seeded cache.
 	 */
 	public function tear_down() {
-		delete_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
-		delete_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'site-seo-audit' );
-		delete_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'check_site' );
+		delete_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		delete_site_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'site-seo-audit' );
+		delete_site_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . 'check_site' );
 		remove_filter( 'jetpack_feature_flag_enabled_ai-hub-discover', '__return_true' );
 		wp_set_current_user( 0 );
 		parent::tear_down();
@@ -84,7 +84,7 @@ class WPCOM_REST_API_V2_Endpoint_AI_Skills_Test extends Jetpack_REST_TestCase {
 		$this->assertSame( $status, $response->get_status() );
 		if ( 200 === $status ) {
 			$this->assertSame( $slug, $response->get_data()['slug'] );
-			$this->assertSame( get_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . $slug ), $response->get_data()['body'] );
+			$this->assertSame( get_site_transient( Jetpack_AI_Skills_Catalog::BODY_TRANSIENT_PREFIX . $slug ), $response->get_data()['body'] );
 		}
 	}
 }
