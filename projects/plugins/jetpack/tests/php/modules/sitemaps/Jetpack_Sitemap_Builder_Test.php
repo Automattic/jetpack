@@ -220,7 +220,9 @@ class Jetpack_Sitemap_Builder_Test extends WP_UnitTestCase {
 		update_post_meta( $attachment_id, '_wp_attached_file', "2019/07/te\x01st.jpg" );
 
 		$method = new ReflectionMethod( Jetpack_Sitemap_Builder::class, 'image_post_to_sitemap_item' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 		$item = $method->invoke( $this->builder, get_post( $attachment_id ) );
 
 		$this->assertStringEndsWith( '/2019/07/te%01st.jpg', $item['xml']['url']['image:image']['image:loc'] );
