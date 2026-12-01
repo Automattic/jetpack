@@ -1828,7 +1828,7 @@ abstract class SAL_Site {
 	}
 
 	/**
-	 * Get the revival step of an Atomic site reverted to Simple. Overridden on WordPress.com.
+	 * Get the revival step of an Atomic site reverted to Simple; null unless WordPress.com supplies it and the user is an admin.
 	 *
 	 * @return string|null
 	 */
