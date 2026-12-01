@@ -52,7 +52,7 @@ function health_check() {
 	local max_attempts=20
 	local attempt=1
 	local dns_wait_time=5
-	local retry_interval=3
+	local retry_interval=10
 	
 	log "Checking tunnel at: $url"
 	
