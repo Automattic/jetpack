@@ -115,16 +115,6 @@ class Backup extends Hybrid_Product {
 	 */
 	public static function register_endpoints(): void {
 		parent::register_endpoints();
-		// Deprecated: kept for outside callers, since My Jetpack no longer reads it.
-		register_rest_route(
-			'my-jetpack/v1',
-			'/site/backup/undo-event',
-			array(
-				'methods'             => \WP_REST_Server::READABLE,
-				'callback'            => __CLASS__ . '::get_site_backup_undo_event',
-				'permission_callback' => __CLASS__ . '::permissions_callback',
-			)
-		);
 		register_rest_route(
 			'my-jetpack/v1',
 			'/site/backup/latest',
@@ -243,7 +233,7 @@ class Backup extends Hybrid_Product {
 	 * This will fetch the last rewindable event from the Activity Log and
 	 * the last rewind_id prior to that.
 	 *
-	 * @deprecated $$next-version$$ The Backup card reads `site/backup/latest` instead.
+	 * @deprecated $$next-version$$ Its REST route is gone; use get_site_backup_latest() for the Backup card's data.
 	 *
 	 * @return array|WP_Error|null
 	 */
