@@ -159,16 +159,19 @@ export function SkillPanel( {
 				/>
 			</Stack>
 			<Stack direction="column" gap="lg" className="jetpack-ai-skill-panel__body">
-				<PanelSection title={ __( 'Prerequisites', 'jetpack' ) }>
-					<Stack direction="column" gap="sm">
-						<Text render={ <p /> } variant="body-md">
-							{ skill.prerequisites }
-						</Text>
-						<Text render={ <p /> } variant="body-sm" className="jetpack-ai-discover__muted">
-							{ __( 'Your agent checks these first and tells you what’s missing.', 'jetpack' ) }
-						</Text>
-					</Stack>
-				</PanelSection>
+				{ /* The catalog can leave a skill's prerequisites out. */ }
+				{ skill.prerequisites && (
+					<PanelSection title={ __( 'Prerequisites', 'jetpack' ) }>
+						<Stack direction="column" gap="sm">
+							<Text render={ <p /> } variant="body-md">
+								{ skill.prerequisites }
+							</Text>
+							<Text render={ <p /> } variant="body-sm" className="jetpack-ai-discover__muted">
+								{ __( 'Your agent checks these first and tells you what’s missing.', 'jetpack' ) }
+							</Text>
+						</Stack>
+					</PanelSection>
+				) }
 
 				<PanelSection
 					title={ __( 'Try it prompt', 'jetpack' ) }

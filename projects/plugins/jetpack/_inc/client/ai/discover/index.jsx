@@ -107,6 +107,13 @@ export default function Discover() {
 		searchRef.current?.focus();
 	}, [] );
 
+	// Firefox leaves a search box's text on Escape; clear it as other browsers do.
+	const handleSearchKeyDown = useCallback( event => {
+		if ( event.key === 'Escape' && event.currentTarget.value ) {
+			setQuery( '' );
+		}
+	}, [] );
+
 	// The skill open in the side panel, which its card marks.
 	const openSlug = useOpenSkillSlug();
 
@@ -180,9 +187,15 @@ export default function Discover() {
 	// A category's leading skills head it, as a row or filtered; a search
 	// keeps catalog order.
 	const isNarrowed = category !== ALL || !! needle;
+	// The summary too: it is the text the card shows.
 	const searched = catalog.filter(
 		item =>
-			! needle || ( item.title + ' ' + item.description ).toLocaleLowerCase().includes( needle )
+			! needle ||
+			[ item.title, item.summary, item.description ]
+				.filter( Boolean )
+				.join( ' ' )
+				.toLocaleLowerCase()
+				.includes( needle )
 	);
 	let matching = searched;
 	if ( category !== ALL ) {
@@ -256,6 +269,7 @@ export default function Discover() {
 					placeholder={ __( 'Search skills', 'jetpack' ) }
 					value={ query }
 					onValueChange={ setQuery }
+					onKeyDown={ handleSearchKeyDown }
 					prefix={
 						<InputLayout.Slot className="jetpack-ai-discover__search-icon">
 							<Icon icon={ search } size={ 20 } />

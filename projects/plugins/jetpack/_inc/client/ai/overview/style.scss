@@ -263,6 +263,11 @@
 		}
 	}
 
+	// The usage card's "Available requests" label; only the colour is ours.
+	&__eyebrow {
+		color: var(--wpds-color-foreground-content-neutral-weak);
+	}
+
 	// The small muted label over a list ("Start with a skill",
 	// "Documentation"). Doubled class beats the Text runtime margin reset.
 	&__section-label#{&}__section-label {

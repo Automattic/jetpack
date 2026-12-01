@@ -120,7 +120,7 @@ class Jetpack_AI_Page {
 			'title'        => 'Jetpack AI',
 			'header'       => array(
 				'title'    => 'Jetpack AI',
-				'subtitle' => __( 'Create, connect, and automate with Jetpack AI.', 'jetpack' ),
+				'subtitle' => __( 'Connect your AI agent, give it skills, and decide what it can do.', 'jetpack' ),
 			),
 			'capability'   => 'manage_options',
 			'handles'      => array( 'jetpack-ai-admin', 'jetpack-script-data', 'jp-tracks-functions', 'wp-jp-i18n-loader' ),

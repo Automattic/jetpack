@@ -171,6 +171,10 @@ class Jetpack_AI_Skills_Catalog {
 			}
 
 			$skill_categories = array_values( array_filter( array_map( 'sanitize_title', (array) ( $skill['categories'] ?? array() ) ) ) );
+			if ( ! $skill_categories ) {
+				// The Skills tab lists skills by category, so one without any would never show.
+				$skill_categories = array( 'general' );
+			}
 			foreach ( $skill_categories as $category_slug ) {
 				// TODO: Drop once the endpoint lists every category its skills use (it misses setup-launch and writing).
 				$categories[ $category_slug ] ??= array(
