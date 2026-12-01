@@ -3251,17 +3251,19 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 		/**
 		 * Run the save sync on one block.
 		 *
-		 * @param {string} clientId   - The block's client id.
-		 * @param {object} attributes - The block's attributes.
+		 * @param {string}   clientId         - The block's client id.
+		 * @param {object}   attributes       - The block's attributes.
+		 * @param {Function} [reportHeldBack] - Told when the block is held back.
 		 * @return {Promise<Function>} The request mock.
 		 */
-		const saveBlock = async ( clientId, attributes ) => {
+		const saveBlock = async ( clientId, attributes, reportHeldBack ) => {
 			const request = jest.fn( () => Promise.resolve( { id: 'PLB-NEW' } ) );
 			await act( () =>
 				syncBlocksBeforeSave( [ { clientId, attributes } ], {
 					request,
 					updateBlockAttributes: jest.fn(),
 					reportError: jest.fn(),
+					reportHeldBack,
 				} )
 			);
 			return request;
@@ -3808,6 +3810,94 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				expect( screen.queryByRole( 'button', { name: /Croissant/ } ) ).not.toBeInTheDocument()
 			);
 			expect( screen.getByRole( 'button', { name: /Baguette/ } ) ).toBeInTheDocument();
+		} );
+
+		const croissant = {
+			isApiManaged: true,
+			resourceId: 'PLB-A1',
+			paymentLink: 'https://www.paypal.com/ncp/payment/PLB-A1',
+			productName: 'Croissant',
+			price: '12.00',
+			currencyCode: 'USD',
+		};
+
+		/**
+		 * Delete the block's link from the toolbar, then rerender the block with the
+		 * setAttributes payload that turned off isApiManaged.
+		 *
+		 * @param {object}   user     - userEvent instance.
+		 * @param {Function} rerender - The render result's rerender.
+		 * @return {Promise<object>} The payload.
+		 */
+		const deleteFromToolbar = async ( user, rerender ) => {
+			await user.click( await screen.findByTestId( 'toolbar-Delete payment button' ) );
+			await user.click( screen.getByLabelText( 'I understand this cannot be undone.' ) );
+			await user.click( screen.getByRole( 'button', { name: 'Delete permanently' } ) );
+			await waitFor( () =>
+				expect( mockToast ).toHaveBeenCalledWith( 'success', 'Payment button deleted.' )
+			);
+			const reset = letGoCall();
+			rerender(
+				<Edit
+					attributes={ { ...croissant, ...reset } }
+					setAttributes={ setAttributes }
+					clientId="a"
+					isSelected
+				/>
+			);
+			return reset;
+		};
+
+		it( 'goes back to the list of the other links after a delete', async () => {
+			const user = userEvent.setup();
+			mockLinks(
+				[ resource( 'PLB-A1', 'Croissant' ), resource( 'PLB-B2', 'Baguette' ) ],
+				croissant
+			);
+			const { rerender } = render(
+				<Edit attributes={ croissant } setAttributes={ setAttributes } clientId="a" isSelected />
+			);
+
+			await deleteFromToolbar( user, rerender );
+
+			await expect(
+				screen.findByRole( 'button', { name: 'Create new' } )
+			).resolves.toBeInTheDocument();
+			expect( screen.getByRole( 'button', { name: /Baguette/ } ) ).toBeInTheDocument();
+			expect( screen.queryByRole( 'button', { name: /Croissant/ } ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'opens the empty form after deleting the last link', async () => {
+			const user = userEvent.setup();
+			mockLinks( [ resource( 'PLB-A1', 'Croissant' ) ], croissant );
+			const { rerender } = render(
+				<Edit attributes={ croissant } setAttributes={ setAttributes } clientId="a" isSelected />
+			);
+
+			await deleteFromToolbar( user, rerender );
+
+			await expect( screen.findByLabelText( 'Product Name' ) ).resolves.toHaveValue( '' );
+			expect( screen.getByLabelText( 'Price' ) ).toHaveValue( null );
+			expect( screen.getByLabelText( 'Product Name' ) ).toBeEnabled();
+		} );
+
+		it( 'holds the next save back for a missing product name after a delete', async () => {
+			const user = userEvent.setup();
+			forgetSyncedRequests();
+			mockLinks( [ resource( 'PLB-A1', 'Croissant' ) ], croissant );
+			const { rerender } = render(
+				<Edit attributes={ croissant } setAttributes={ setAttributes } clientId="a" isSelected />
+			);
+			const reportHeldBack = jest.fn();
+
+			const reset = await deleteFromToolbar( user, rerender );
+			const request = await saveBlock( 'a', { ...croissant, ...reset }, reportHeldBack );
+
+			expect( reportHeldBack ).toHaveBeenCalledWith(
+				expect.objectContaining( { clientId: 'a' } ),
+				'Product name is required.'
+			);
+			expect( request ).not.toHaveBeenCalled();
 		} );
 
 		it( 'drops a link from the list when another block finds it deleted at PayPal', async () => {
@@ -7377,7 +7467,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 		} );
 
 		// PayPal 404s a link already deleted from the admin page or another block.
-		it( 'clears the payment and reports success when PayPal already deleted the link', async () => {
+		it( 'resets the block and reports success when PayPal already deleted the link', async () => {
 			const user = userEvent.setup();
 			apiFetch.mockImplementation( request => {
 				if ( request.path.endsWith( '/connection' ) ) {
@@ -7391,8 +7481,15 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				}
 				return Promise.resolve( {} );
 			} );
+			const product = {
+				productDescription: 'Hand made',
+				taxEnabled: true,
+				taxValue: '7.5',
+				imageUrl: 'https://example.com/widget.png',
+				imageId: 7,
+			};
 
-			const { unmount } = renderForm( saved );
+			renderForm( { ...saved, ...product } );
 
 			await user.click( await screen.findByTestId( 'toolbar-Delete payment button' ) );
 			await user.click( screen.getByLabelText( 'I understand this cannot be undone.' ) );
@@ -7404,24 +7501,24 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 					'The payment button was already removed from PayPal.'
 				)
 			);
-
-			const cleared = setAttributes.mock.calls.at( -1 )[ 0 ];
-			expect( cleared ).toStrictEqual( {
+			const [ reset ] = setAttributes.mock.lastCall;
+			expect( reset ).toMatchObject( {
 				isApiManaged: false,
-				resourceId: undefined,
-				paymentLink: undefined,
-				scriptSrc: undefined,
-				integrationMode: undefined,
+				resourceId: '',
+				paymentLink: '',
+				scriptSrc: '',
+				integrationMode: '',
+				productName: '',
+				price: '',
+				productDescription: '',
+				taxEnabled: false,
+				taxValue: '',
 			} );
-
-			// The block reopens on the V2 form.
-			unmount();
-			renderForm( { ...saved, ...cleared } );
-			await expect( screen.findByLabelText( 'Product Name' ) ).resolves.toBeInTheDocument();
-			expect( screen.queryByText( /legacy paste-code format/ ) ).not.toBeInTheDocument();
+			expect( reset ).toHaveProperty( 'imageUrl', undefined );
+			expect( reset ).toHaveProperty( 'imageId', undefined );
 		} );
 
-		it( 'cancelling closes the dialog without deleting', async () => {
+		it( 'cancelling closes the dialog and keeps the block as it was', async () => {
 			const user = userEvent.setup();
 			mockConnectedRoutes();
 			renderForm( saved );
@@ -7434,9 +7531,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				screen.queryByRole( 'dialog', { name: 'Delete payment button' } )
 			).not.toBeInTheDocument();
 			expect( deleteRequests() ).toHaveLength( 0 );
-			expect( setAttributes ).not.toHaveBeenCalledWith(
-				expect.objectContaining( { resourceId: undefined } )
-			);
+			expect( setAttributes ).not.toHaveBeenCalled();
 		} );
 
 		// The acknowledgement is for this delete, not the next one.
@@ -7673,6 +7768,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 
 			await waitFor( () => expect( mockToast ).toHaveBeenCalledWith( 'error', refused ) );
 
+			expect( setAttributes ).not.toHaveBeenCalled();
 			expect( screen.getByTestId( 'paypal-button-preview' ) ).toBeInTheDocument();
 			// A refused delete is reported in the snackbar alone - the sidebar
 			// carries no notice of its own for it.

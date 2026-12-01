@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+PayPal Payment Buttons: Reset the block after its payment button is deleted, so saving the post keeps the button deleted.

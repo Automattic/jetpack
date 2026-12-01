@@ -837,6 +837,15 @@ export default function ApiManagedEdit( {
 	}, [ setAttributes ] );
 
 	/**
+	 * Delete the payment button at PayPal, then reset the block the way the New payment
+	 * button does, so the next save keeps it deleted.
+	 */
+	const deleteButton = useCallback(
+		() => executeDeleteButton().then( deleted => deleted && returnToPicker() ),
+		[ executeDeleteButton, returnToPicker ]
+	);
+
+	/**
 	 * Leave the picker for an empty form. A pick read back with an empty link still
 	 * sets resourceId, so clear the payment first.
 	 */
@@ -1024,7 +1033,7 @@ export default function ApiManagedEdit( {
 			setShowDeleteConfirm={ setShowDeleteConfirm }
 			showLogOutConfirm={ showLogOutConfirm }
 			setShowLogOutConfirm={ setShowLogOutConfirm }
-			executeDeleteButton={ executeDeleteButton }
+			executeDeleteButton={ deleteButton }
 			executeDisconnect={ executeDisconnect }
 		/>
 	);

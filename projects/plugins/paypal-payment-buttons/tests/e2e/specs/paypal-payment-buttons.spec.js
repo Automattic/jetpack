@@ -856,7 +856,7 @@ test.describe( 'PayPal Payment Buttons Block', () => {
 			await expect( sidebar.locator( '.jetpack-paypal-payment-buttons__connect' ) ).toBeVisible();
 		} );
 
-		test( 'deleting from the link details menu removes the link and keeps the form values', async ( {
+		test( 'deleting from the link details menu removes the link and empties the form', async ( {
 			page,
 		} ) => {
 			await setupPayPalMocks( page );
@@ -895,16 +895,12 @@ test.describe( 'PayPal Payment Buttons Block', () => {
 			await deleteConfirmDialog.getByLabel( 'I understand this cannot be undone.' ).check();
 			await deletePermanently.click();
 
-			// The link is gone: the checkout button is disabled and the form keeps its values.
+			// The link is gone: the checkout button is disabled and the form is empty.
 			await expect( checkoutButton ).toHaveClass( /is-disabled/, { timeout: 5000 } );
-			await expect( sidebar.getByLabel( 'Product Name', { exact: true } ) ).toHaveValue(
-				'Test Product'
-			);
+			await expect( sidebar.getByLabel( 'Product Name', { exact: true } ) ).toHaveValue( '' );
 		} );
 
-		test( 'deleting from the toolbar removes the link and keeps the form values', async ( {
-			page,
-		} ) => {
+		test( 'deleting from the toolbar removes the link and empties the form', async ( { page } ) => {
 			await setupPayPalMocks( page );
 			await goToNewPost( page );
 			const canvas = await insertPayPalBlock( page );
@@ -938,12 +934,10 @@ test.describe( 'PayPal Payment Buttons Block', () => {
 				.getByRole( 'button', { name: 'Delete permanently', exact: true } )
 				.click();
 
-			// The link is gone: the checkout button is disabled and the form keeps its values.
+			// The link is gone: the checkout button is disabled and the form is empty.
 			await expect( checkoutButton ).toHaveClass( /is-disabled/, { timeout: 5000 } );
 			const sidebar = await openBlockSidebar( page, block );
-			await expect( sidebar.getByLabel( 'Product Name', { exact: true } ) ).toHaveValue(
-				'Test Product'
-			);
+			await expect( sidebar.getByLabel( 'Product Name', { exact: true } ) ).toHaveValue( '' );
 		} );
 	} );
 
