@@ -105,7 +105,10 @@ describe( 'ParselyPromoCard', () => {
 
 		const link = screen.getByRole( 'link', { name: /and much more/ } );
 
-		expect( link ).toHaveAttribute( 'href', 'https://www.parse.ly/get-started-jetpack/' );
+		expect( link ).toHaveAttribute(
+			'href',
+			'https://www.parse.ly/get-started-jetpack/?utm_source=jetpack'
+		);
 		expect( link ).toHaveAttribute( 'target', '_blank' );
 
 		await user.click( link );

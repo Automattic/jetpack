@@ -12,7 +12,7 @@ import styles from './styles/parsely-promo-card.module.scss';
 import type { PromoRenderProps } from '@jetpack-premium-analytics/widgets-toolkit';
 import type { JSX } from 'react';
 
-const PARSELY_FEATURES_URL = 'https://www.parse.ly/get-started-jetpack/';
+const PARSELY_FEATURES_URL = 'https://www.parse.ly/get-started-jetpack/?utm_source=jetpack';
 
 /**
  * The content region of the Upgrade to Parse.ly card: what Parse.ly measures that Stats does not,
