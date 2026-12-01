@@ -1,6 +1,17 @@
+@use "@wordpress/base-styles/breakpoints";
+
+// Two sections to a row; a wide one takes the whole row.
 .sections {
-	display: flex;
-	flex-direction: column;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: calc(var(--spacing-base) * 3); // 24px
 	margin-block-end: calc(var(--spacing-base) * 3);
+
+	@media (max-width: breakpoints.$break-medium) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.wide {
+	grid-column: 1 / -1;
 }

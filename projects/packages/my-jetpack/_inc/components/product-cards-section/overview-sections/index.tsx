@@ -99,15 +99,39 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 		),
 	].filter( Boolean );
 
+	// A section whose partner is hidden takes the whole row.
+	const paired = protectedItems.length > 0 && statusItems.length > 0;
+
 	if ( ! isLoading && ! showStats && ! protectedItems.length && ! statusItems.length ) {
 		return null;
 	}
+
+	const protection = protectedItems.length > 0 && (
+		<OverviewSection
+			icon={ shield }
+			title={ __( 'How well is my site protected?', 'jetpack-my-jetpack' ) }
+			className={ clsx( { [ styles.wide ]: ! paired } ) }
+		>
+			{ protectedItems }
+		</OverviewSection>
+	);
+	const status = statusItems.length > 0 && (
+		<OverviewSection
+			icon={ dashboard }
+			title={ __( 'What is my site status?', 'jetpack-my-jetpack' ) }
+			className={ clsx( { [ styles.wide ]: ! paired } ) }
+		>
+			{ statusItems }
+		</OverviewSection>
+	);
 
 	return (
 		<div className={ clsx( styles.sections, { [ className ]: ! isLoading } ) }>
 			{ isLoading ? (
 				<>
-					<LoadingBlock width="100%" height="350px" />
+					<div className={ styles.wide }>
+						<LoadingBlock width="100%" height="350px" />
+					</div>
 					<LoadingBlock width="100%" height="150px" />
 					<LoadingBlock width="100%" height="150px" />
 				</>
@@ -118,26 +142,13 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 							icon={ trendingUp }
 							title={ __( 'How is your site growing?', 'jetpack-my-jetpack' ) }
 							headerEnd={ isStatsActive && <StatsPeriodControl period={ statsPeriod } /> }
+							className={ styles.wide }
 						>
 							<StatsOverviewItem admin={ admin } period={ statsPeriod } />
 						</OverviewSection>
 					) }
-					{ protectedItems.length > 0 && (
-						<OverviewSection
-							icon={ shield }
-							title={ __( 'How well is my site protected?', 'jetpack-my-jetpack' ) }
-						>
-							{ protectedItems }
-						</OverviewSection>
-					) }
-					{ statusItems.length > 0 && (
-						<OverviewSection
-							icon={ dashboard }
-							title={ __( 'What is my site status?', 'jetpack-my-jetpack' ) }
-						>
-							{ statusItems }
-						</OverviewSection>
-					) }
+					{ protection }
+					{ status }
 				</>
 			) }
 		</div>
