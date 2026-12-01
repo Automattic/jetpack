@@ -904,7 +904,8 @@ describe( 'LeaderboardChart', () => {
 
 			await user.click( screen.getByRole( 'button', { name: /Current period/ } ) );
 
-			expect( grid() ).not.toHaveAttribute( 'style' );
+			// React leaves an empty style attribute behind, so read the track rule itself.
+			expect( grid() ).not.toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(4, auto)' } );
 			expect( screen.queryByText( '62$' ) ).not.toBeInTheDocument();
 			expect( screen.queryByText( '+195%' ) ).not.toBeInTheDocument();
 		} );
