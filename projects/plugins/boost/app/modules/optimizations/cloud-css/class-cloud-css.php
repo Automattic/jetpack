@@ -38,6 +38,13 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	/** Requesting a regeneration because the previous request had failed and this is a followup attempt to regenerate Critical CSS. */
 	const REGENERATE_REASON_FOLLOWUP = 'followup';
 
+	const STYLE_REGENERATION_HOOK = 'jetpack_boost_cloud_css_style_regeneration';
+
+	/**
+	 * Post types whose saves can restyle every page.
+	 */
+	const STYLE_POST_TYPES = array( 'wp_template', 'wp_template_part', 'wp_global_styles', 'custom_css' );
+
 	/**
 	 * Critical CSS storage class instance.
 	 *
@@ -60,6 +67,8 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	public function setup() {
 		add_action( 'wp', array( $this, 'display_critical_css' ) );
 		add_action( 'save_post', array( $this, 'handle_save_post' ), 10, 2 );
+		add_action( 'save_post', array( $this, 'handle_style_save' ), 10, 3 );
+		add_action( self::STYLE_REGENERATION_HOOK, array( $this, 'regenerate_after_style_save' ) );
 		add_action( 'jetpack_boost_critical_css_invalidated', array( $this, 'handle_critical_css_invalidated' ) );
 		add_filter( 'jetpack_boost_total_problem_count', array( $this, 'update_total_problem_count' ) );
 
@@ -192,6 +201,43 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 		if ( $this->is_post_in_latest_providers_list( $post ) ) {
 			$this->regenerate_cloud_css( self::REGENERATE_REASON_SAVE_POST, $this->get_all_providers( array( $post ) ) );
 		}
+	}
+
+	/**
+	 * Schedule a regeneration of every provider after a template or site-wide style is saved.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int      $post_id The ID of the saved post.
+	 * @param \WP_Post $post    The saved post.
+	 * @param bool     $update  Whether this is an update of an existing post.
+	 * @return void
+	 */
+	public function handle_style_save( $post_id, $post, $update ) {
+		if ( 'publish' !== $post->post_status || ! in_array( $post->post_type, self::STYLE_POST_TYPES, true ) ) {
+			return;
+		}
+
+		// Core inserts an empty Global Styles post when an editor first loads; that changes nothing.
+		if ( ! $update && 'wp_global_styles' === $post->post_type ) {
+			return;
+		}
+
+		// One Site Editor save writes several of these posts, so wait for the last.
+		wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
+		wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, self::STYLE_REGENERATION_HOOK );
+	}
+
+	/**
+	 * Regenerate every provider, serving the current Cloud CSS until the new one arrives.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	public function regenerate_after_style_save() {
+		// Boost Cloud batches `save_post` requests for hours but runs this one promptly.
+		$this->regenerate_cloud_css( self::REGENERATE_REASON_INVALIDATED, $this->get_all_providers() );
 	}
 
 	public function regenerate_cloud_css( $reason, $providers ) {
