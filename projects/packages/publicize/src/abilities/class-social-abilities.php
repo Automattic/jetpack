@@ -168,7 +168,7 @@ class Social_Abilities extends Registrar {
 			),
 			'jetpack-social/share-post'        => array(
 				'label'               => __( 'Share a post to social networks', 'jetpack-publicize-pkg' ),
-				'description'         => 'Share one published post to the site\'s connected social networks right now, as a new public post on each network. `connections` in the result counts the working accounts the share goes to. Each connection is checked against its network first, and the call returns an error when no working connection would receive the share. The shares are queued and go out in the background, so the call returns before they are posted. Each call publishes again, so repeating it posts a duplicate. Only published posts without a password can be shared, and only post types that Jetpack Social supports (posts by default). `message` is optional text posted with the link. Connections listed in `skipped_connections` are left out. Requires at least one working connection. Works on posts the user can edit. On a Jetpack site the current user must be connected to WordPress.com.',
+				'description'         => 'Share one published post to the site\'s connected social networks right now, as a new public post on each network. `connections` in the result counts the working accounts the share goes to. Each connection is checked against its network first, and the call returns an error when no working connection would receive the share. The shares are queued and go out in the background, so the call returns before they are posted. Each call publishes again, so repeating it posts a duplicate. Publishing a post can already share it to the connections switched on for it, so calling this right after publishing can post duplicates. Only published posts without a password can be shared, and only post types that Jetpack Social supports (posts by default). `message` is optional text posted with the link. Connections listed in `skipped_connections` are left out. The sharing toggles in the post editor have no effect on this share, so pass a connection here to leave it out. Requires at least one working connection. Works on posts the user can edit. On a Jetpack site the current user must be connected to WordPress.com.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'required'             => array( 'post_id' ),
@@ -347,17 +347,18 @@ class Social_Abilities extends Registrar {
 			return new WP_Error( 'jetpack_social_post_type_not_shareable', __( 'Jetpack Social does not share this post type.', 'jetpack-publicize-pkg' ), array( 'status' => 400 ) );
 		}
 
+		// REST array validation also accepts a single ID or a comma-separated string, and abilities get the input unsanitized.
+		$skipped = array_values( wp_parse_id_list( $input['skipped_connections'] ?? array() ) );
+
 		$body = array(
-			'message' => $message,
-			'async'   => true,
+			'message'             => $message,
+			'async'               => true,
+			// Send the list even when it is empty: WordPress.com drops the queued share without it.
+			'skipped_connections' => $skipped,
 		);
-		if ( ! empty( $input['skipped_connections'] ) && is_array( $input['skipped_connections'] ) ) {
-			$body['skipped_connections'] = array_map( 'absint', $input['skipped_connections'] );
-		}
 
 		// Without test_connections the route reports every status as null, so broken accounts would count as working.
-		$skipped = $body['skipped_connections'] ?? array();
-		$list    = new WP_REST_Request( 'GET', self::CONNECTIONS_ROUTE );
+		$list = new WP_REST_Request( 'GET', self::CONNECTIONS_ROUTE );
 		$list->set_param( 'test_connections', true );
 		$items = self::dispatch( $list );
 		if ( is_wp_error( $items ) ) {
