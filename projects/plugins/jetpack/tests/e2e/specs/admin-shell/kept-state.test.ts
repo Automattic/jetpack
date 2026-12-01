@@ -3,12 +3,14 @@ import {
 	installShellProbe,
 	menuLink,
 	openMember,
+	skipUnlessOnSite,
 	switchTo,
 	waitForQuiet,
 	where,
 } from '../../helpers/admin-shell-helper';
 
 const FORMS = 'jetpack-forms-responses-wp-admin';
+const NEWSLETTER = 'jetpack-newsletter';
 
 test.describe( 'Admin shell: state survives a round trip', () => {
 	test.beforeEach( async ( { page } ) => {
@@ -49,6 +51,35 @@ test.describe( 'Admin shell: state survives a round trip', () => {
 		await expect( responses ).toHaveAttribute( 'aria-selected', 'true' );
 		await expect( search ).toHaveValue( 'shell-regression' );
 		expect( await where( page ) ).toBe( url );
+	} );
+
+	test( 'Newsletter keeps an unsaved Settings edit without asking', async ( { page } ) => {
+		const edit = 'Admin shell unsaved edit';
+		const dialogs: string[] = [];
+		page.on( 'dialog', dialog => {
+			dialogs.push( dialog.type() );
+			return dialog.accept();
+		} );
+		await skipUnlessOnSite( page, NEWSLETTER );
+		await openMember( page, 'my-jetpack' );
+		await switchTo( page, NEWSLETTER );
+		const settings = page
+			.getByRole( 'tab', { name: 'Settings', exact: true } )
+			.filter( { visible: true } );
+		// Development React loads the settings twice, and a late answer would replace the edit.
+		await Promise.all( [ waitForQuiet( page, 8000 ), settings.click() ] );
+		const form = page.getByRole( 'form', { name: 'Sender settings' } );
+		const sender = form.getByRole( 'textbox', { name: 'Sender name' } );
+		const save = form.getByRole( 'button', { name: 'Save', exact: true } );
+		await sender.fill( edit );
+		await expect( save ).toBeEnabled();
+
+		await switchTo( page, 'my-jetpack' );
+		await switchTo( page, NEWSLETTER );
+		await expect( sender ).toHaveValue( edit );
+		// A remounted Settings can briefly show the edit from its cache, but with Save disabled.
+		await expect( save ).toBeEnabled();
+		expect( dialogs ).toEqual( [] );
 	} );
 
 	test( 'scroll position survives a round trip', async ( { page } ) => {
