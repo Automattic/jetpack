@@ -1,11 +1,5 @@
 export type PodcatcherId =
-	| 'pocketcasts'
-	| 'apple'
-	| 'spotify'
-	| 'youtube'
-	| 'amazon'
-	| 'iheartradio'
-	| 'podcastindex';
+	'pocketcasts' | 'apple' | 'spotify' | 'youtube' | 'amazon' | 'iheartradio' | 'podcastindex';
 
 export type PodcastShowUrls = Record< PodcatcherId, string >;
 
