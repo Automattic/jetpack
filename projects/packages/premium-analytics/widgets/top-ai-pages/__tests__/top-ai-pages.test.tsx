@@ -39,9 +39,14 @@ function renderWidget( reportParams = getDefaultQueryParams( false, 'last-7-days
 
 describe( 'TopAiPages', () => {
 	beforeEach( () => {
+		jest.useFakeTimers();
 		queryClient.clear();
 		mockApiFetch.mockReset();
 		mockApiFetch.mockResolvedValue( URLS_RESPONSE );
+	} );
+
+	afterEach( () => {
+		jest.useRealTimers();
 	} );
 
 	it( 'lists the pages by requests, each linking to the site with its path readable', async () => {
@@ -108,8 +113,8 @@ describe( 'TopAiPages', () => {
 		mockApiFetch.mockRejectedValue( { status: 403 } );
 		await act( async () => {
 			await queryClient.refetchQueries();
-			// React Query notifies observers on the next tick, so wait one before reading the screen.
-			await new Promise( resolve => setTimeout( resolve, 0 ) );
+			// React Query notifies observers on the next tick, so run it before reading the screen.
+			jest.runOnlyPendingTimers();
 		} );
 
 		expect( mockApiFetch ).toHaveBeenCalledTimes( 2 );
@@ -129,11 +134,12 @@ describe( 'TopAiPages', () => {
 	} );
 
 	it( 'offers a retry for a failure that can heal, and loads the pages on it', async () => {
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		mockApiFetch.mockRejectedValueOnce( { status: 403, code: 'no_connection' } );
 
 		renderWidget();
 
-		await userEvent.click( await screen.findByRole( 'button', { name: 'Retry' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Retry' } ) );
 
 		await expect( screen.findByText( '/robots.txt' ) ).resolves.toBeInTheDocument();
 	} );
