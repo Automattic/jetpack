@@ -233,7 +233,7 @@ class Settings {
 			'podcasting_copyright'   => (string) get_option( 'podcasting_copyright', '' ),
 			'podcasting_explicit'    => self::sanitize_explicit( get_option( 'podcasting_explicit', false ) ),
 			'podcasting_show_type'   => self::show_type(),
-			'podcasting_image'      => self::raw_show_image_url(),
+			'podcasting_image'       => self::raw_show_image_url(),
 			'podcasting_image_id'    => (int) get_option( 'podcasting_image_id', 0 ),
 			'podcasting_category_1'  => (string) get_option( 'podcasting_category_1', '' ),
 			'podcasting_category_2'  => (string) get_option( 'podcasting_category_2', '' ),
