@@ -1363,6 +1363,50 @@ class PayPal_Admin_Page_Test extends TestCase {
 	}
 
 	/**
+	 * Test detail view shows the handling fee in the link's currency.
+	 */
+	public function test_detail_view_shows_handling_in_the_link_currency() {
+		$output = $this->render_detail_view( self::get_per_option_yen_resource() );
+
+		$this->assertStringContainsString( '<tr><th scope="row">Handling</th><td>¥400</td></tr>', $output );
+	}
+
+	/**
+	 * Test detail view shows the Configuration card for a link whose only setting is a handling fee.
+	 */
+	public function test_detail_view_shows_the_configuration_card_for_a_handling_only_link() {
+		$resource                              = $this->get_sample_resource();
+		$resource['line_items'][0]['handling'] = array(
+			array(
+				'type'  => 'FLAT',
+				'value' => '4.00',
+			),
+		);
+
+		$output = $this->render_detail_view( $resource );
+
+		$this->assertStringContainsString( '<tr><th scope="row">Handling</th><td>$4.00</td></tr>', $output );
+	}
+
+	/**
+	 * Test detail view omits the Configuration card for a blank handling fee.
+	 */
+	public function test_detail_view_omits_configuration_card_for_a_blank_handling_fee() {
+		$resource                              = $this->get_sample_resource();
+		$resource['line_items'][0]['handling'] = array(
+			array(
+				'type'  => 'FLAT',
+				'value' => ' ',
+			),
+		);
+
+		$output = $this->render_detail_view( $resource );
+
+		$this->assertStringContainsString( '<tr><th scope="row">Product Name</th><td>Premium Widget</td></tr>', $output );
+		$this->assertStringNotContainsString( 'Configuration', $output );
+	}
+
+	/**
 	 * Test detail view omits configuration card when no config fields are present.
 	 */
 	public function test_detail_view_omits_configuration_card_when_empty() {
