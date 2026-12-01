@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] - 2026-11-30
+### Changed
+- Admin shell: Pass the dashboard page data through the shell member `data` key. [#55309]
+
 ## [0.7.1] - 2026-11-23
 ### Changed
 - Admin shell: Record one page view, not two, when the shell reopens Protect at another tab. [#55088]
@@ -149,6 +153,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial version. [#53298]
 - Protect dashboard: Add a Scan history tab for sites with Jetpack Scan, show threat actions on row hover, and offer to delete unused plugins and themes that have threats. [#53196]
 
+[0.7.2]: https://github.com/Automattic/jetpack-protect/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/Automattic/jetpack-protect/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Automattic/jetpack-protect/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Automattic/jetpack-protect/compare/v0.5.0...v0.6.0

@@ -65,7 +65,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/admin-ui",
-                "reference": "c9c605ce09a930627d5cf4547a62eb39db5d933e"
+                "reference": "325ea326ecebcf040949343d78fcf0c411d341e5"
             },
             "require": {
                 "automattic/jetpack-feature-flags": "@dev",
@@ -420,7 +420,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "57f3b192182df773bba1134f7a349c9357bb0a8f"
+                "reference": "665809e456fac351490d541d7ceb969e28625c07"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
