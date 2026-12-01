@@ -28,6 +28,7 @@ jest.mock( '@automattic/jetpack-connection', () => {
 	return {
 		...jest.requireActual( '@automattic/jetpack-connection' ),
 		trackConnectionEvent: jest.fn(),
+		trackIdentityCrisisEvent: jest.fn(),
 		bumpConnectionStat: jest.fn(),
 		initializeTracksIdentity: jest.fn(),
 		useConnectionErrorNotice: jest.fn( () => ( { hasConnectionError: false } ) ),
@@ -37,6 +38,10 @@ jest.mock( '@automattic/jetpack-connection', () => {
 		TransferConnectionOwnership: stub( 'transfer-ownership' ),
 		ProtectedOwnerConfirmation: stub( 'protected-owner-confirmation' ),
 		ProtectedOwnerRelease: stub( 'protected-owner-release' ),
+		IdentityCrisis: jest.fn( ( { hostActions } ) =>
+			createElement( 'div', { 'data-testid': 'identity-crisis' }, hostActions )
+		),
+		onIdentityCrisisActionSuccess: jest.fn(),
 	};
 } );
 
@@ -96,7 +101,7 @@ const brokenOwner = {
  * @param {object} options.data        - The card's script module data.
  * @param {string} options.search      - The page's query string.
  * @param {object} options.errorNotice - What useConnectionErrorNotice() returns.
- * @return {object} A user-event instance, this load's mocked connection package and its decorateAuthUrl spy.
+ * @return {object} A user-event instance, this load's mocked connection package and the card-state URL spies.
  */
 function renderCard( { state = connectedAsOwner, data = {}, search = '', errorNotice } = {} ) {
 	window.JP_CONNECTION_INITIAL_STATE = state;
@@ -112,7 +117,11 @@ function renderCard( { state = connectedAsOwner, data = {}, search = '', errorNo
 	jest.doMock( 'react', () => React );
 	jest.doMock( '../card-state.mjs', () => {
 		const actual = jest.requireActual( '../card-state.mjs' );
-		return { ...actual, decorateAuthUrl: jest.fn( actual.decorateAuthUrl ) };
+		return {
+			...actual,
+			decorateAuthUrl: jest.fn( actual.decorateAuthUrl ),
+			withSkipPricing: jest.fn( actual.withSkipPricing ),
+		};
 	} );
 	const connection = require( '@automattic/jetpack-connection' );
 	if ( errorNotice ) {
@@ -123,8 +132,13 @@ function renderCard( { state = connectedAsOwner, data = {}, search = '', errorNo
 	const { render: Card, ...props } = registerConnector.mock.calls[ 0 ][ 1 ];
 
 	render( React.createElement( Card, props ) );
-	const { decorateAuthUrl } = require( '../card-state.mjs' );
-	return { user: userEvent.setup(), connection, decorateAuthUrl };
+	const { decorateAuthUrl, withSkipPricing } = require( '../card-state.mjs' );
+	return {
+		user: userEvent.setup(),
+		connection,
+		decorateAuthUrl,
+		withSkipPricing,
+	};
 }
 
 /**
@@ -375,6 +389,22 @@ describe( 'Connectors card', () => {
 			expect( decorateAuthUrl ).toHaveBeenCalledWith( AUTH_URL );
 		} );
 
+		it.each( [
+			[ 'offers the owner slot', true, /you can become the new connection owner/ ],
+			[ 'does not offer an owner slot it cannot take', false, /You can still connect/ ],
+		] )( '%s to an admin connecting past a broken owner', ( _, transferable, copy ) => {
+			renderCard( {
+				state: {
+					...unlinkedAdmin,
+					connectionStatus: { isRegistered: true, hasConnectedOwner: false },
+					canTakeOwnerSlot: transferable,
+				},
+				search: '?connector=wordpress_com',
+			} );
+
+			expect( screen.getByText( copy ) ).toBeInTheDocument();
+		} );
+
 		it( 'shows why registration failed and lets the admin retry', async () => {
 			const { user } = renderCard( { state: neverConnected } );
 			respondWith( { code: 'unknown_code', message: 'The site said no.' }, false );
@@ -619,6 +649,163 @@ describe( 'Connectors card', () => {
 			expect( connection.bumpConnectionStat.mock.calls ).toEqual(
 				bumped ? [ [ 'jetpack-idc', 'migrate' ] ] : []
 			);
+		} );
+	} );
+
+	describe( 'new Safe Mode screen', () => {
+		const newScreen = {
+			...connectedAsOwner,
+			connectionStatus: { ...connectedStatus, isInSafeMode: true },
+			identityCrisis: { useNewScreen: true, isSafeModeConfirmed: false, canResolve: true },
+		};
+
+		/**
+		 * Open the card's Safe Mode screen.
+		 *
+		 * @param {object} data   - The card's script module data.
+		 * @param {string} search - The page's query string.
+		 * @return {Promise<object>} The user-event instance, the props the screen got and the card-state URL spies.
+		 */
+		async function openScreen( data = {}, search = '' ) {
+			const { user, connection, ...spies } = renderCard( {
+				state: newScreen,
+				data,
+				search,
+			} );
+			await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
+			return {
+				user,
+				connection,
+				props: connection.IdentityCrisis.mock.calls.at( -1 )[ 0 ],
+				...spies,
+			};
+		}
+
+		it.each( [
+			[ 'offers', {}, true ],
+			[ 'does not offer on WoA', { isWoaSite: true }, false ],
+		] )( 'replaces the Safe Mode panel, and %s Disconnect', async ( _, data, hasDisconnect ) => {
+			const { props } = await openScreen( { redirectUri: 'options-connectors.php', ...data } );
+
+			expect( props ).toMatchObject( {
+				context: 'connectors',
+				showHeader: false,
+				redirectUri: 'options-connectors.php',
+				from: 'connection_safe_mode_connectors',
+			} );
+			expect( screen.queryByRole( 'button', { name: 'Update address' } ) ).not.toBeInTheDocument();
+			expect( Boolean( screen.queryByRole( 'button', { name: 'Disconnect site' } ) ) ).toBe(
+				hasDisconnect
+			);
+		} );
+
+		it( 'after a fresh connection, goes to the connect URL with only skip_pricing added', async () => {
+			const { props, connection, decorateAuthUrl, withSkipPricing } = await openScreen();
+
+			act( () => props.onActionSuccess( { action: 'start-fresh', connectUrl: AUTH_URL } ) );
+
+			await expectNavigation();
+			// The endpoint already put `from` in the URL.
+			expect( decorateAuthUrl ).not.toHaveBeenCalled();
+			expect( withSkipPricing ).toHaveBeenCalledWith( AUTH_URL );
+			expect( connection.onIdentityCrisisActionSuccess ).not.toHaveBeenCalled();
+		} );
+
+		it.each( [ 'confirm-safe-mode', 'migrate' ] )(
+			"hands %s to the screen's default, and keeps its default done button",
+			async action => {
+				const { props, connection } = await openScreen();
+
+				props.onActionSuccess( { action } );
+
+				expect( connection.onIdentityCrisisActionSuccess ).toHaveBeenCalledWith( { action } );
+				expect( props.onMigratedDone ).toBeUndefined();
+			}
+		);
+
+		it( 'reloads on Close after a migrate', async () => {
+			const { user, props } = await openScreen();
+
+			act( () => props.onActionSuccess( { action: 'migrate' } ) );
+			await user.click( screen.getByRole( 'button', { name: 'Close' } ) );
+
+			await expectNavigation();
+			expect( screen.getByTestId( 'identity-crisis' ) ).toBeInTheDocument();
+		} );
+
+		it( 'reloads on Close without the link that opened the card', async () => {
+			const { user, connection } = renderCard( {
+				state: newScreen,
+				search: '?page=other&connector=wordpress_com',
+			} );
+			const props = connection.IdentityCrisis.mock.calls.at( -1 )[ 0 ];
+
+			act( () => props.onActionSuccess( { action: 'migrate' } ) );
+			await user.click( screen.getByRole( 'button', { name: 'Close' } ) );
+
+			await expectNavigation();
+			expect( window.location.search ).toBe( '?page=other' );
+		} );
+
+		it( 'reloads on Resolve when a migrate succeeds after Close', async () => {
+			const { user, props } = await openScreen();
+
+			await user.click( screen.getByRole( 'button', { name: 'Close' } ) );
+			act( () => props.onActionSuccess( { action: 'migrate' } ) );
+			await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
+
+			await expectNavigation();
+			expect( screen.getByTestId( 'identity-crisis' ) ).not.toBeVisible();
+		} );
+
+		it( 'keeps the same screen, hidden, while closed', async () => {
+			const { user } = await openScreen();
+			const identityCrisis = screen.getByTestId( 'identity-crisis' );
+
+			await user.click( screen.getByRole( 'button', { name: 'Close' } ) );
+			expect( identityCrisis ).not.toBeVisible();
+
+			await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
+			expect( identityCrisis ).toBeVisible();
+		} );
+
+		it( 'only closes on Close after another action', async () => {
+			const { user, props } = await openScreen();
+
+			act( () => props.onActionSuccess( { action: 'confirm-safe-mode' } ) );
+			await user.click( screen.getByRole( 'button', { name: 'Close' } ) );
+
+			// A reload would also fail here, through the console error jsdom reports for it.
+			expect( screen.getByRole( 'button', { name: 'Resolve' } ) ).toBeInTheDocument();
+		} );
+
+		it( "opens the card's own disconnect dialog, and records a Safe Mode disconnect once it succeeds", async () => {
+			const { user, connection } = await openScreen();
+			const {
+				CONNECTION_EVENTS,
+				DisconnectDialog,
+				trackConnectionEvent,
+				trackIdentityCrisisEvent,
+			} = connection;
+
+			await user.click( screen.getByRole( 'button', { name: 'Disconnect site' } ) );
+
+			expect( screen.getByTestId( 'disconnect-dialog' ) ).toBeInTheDocument();
+			expect( trackConnectionEvent ).toHaveBeenLastCalledWith(
+				CONNECTION_EVENTS.cardActionClick,
+				'connectors',
+				{ action: 'safe_mode_disconnect_site', viewer_connection_type: 'owner' }
+			);
+			expect( trackIdentityCrisisEvent ).not.toHaveBeenCalled();
+
+			act( () => DisconnectDialog.mock.calls.at( -1 )[ 0 ].onDisconnected() );
+
+			expect( trackIdentityCrisisEvent ).toHaveBeenCalledWith(
+				CONNECTION_EVENTS.idcDisconnectSite,
+				'connectors',
+				{ use_beacon: true }
+			);
+			await expectNavigation();
 		} );
 	} );
 

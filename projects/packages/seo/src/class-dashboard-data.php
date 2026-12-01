@@ -17,7 +17,6 @@ namespace Automattic\Jetpack\SEO;
 use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
-use Jetpack_SEO_Utils;
 use WP_Error;
 use WP_REST_Request;
 
@@ -69,14 +68,13 @@ class Dashboard_Data {
 	/**
 	 * Option holding the front page meta description.
 	 *
-	 * Mirrors `Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION`, which the package can't
-	 * rely on being loaded. Doubles as the REST key for the setting, which stays
+	 * Doubles as the REST key for the setting, which stays
 	 * stable even when the value is stored in the legacy option instead
 	 * ({@see self::front_page_description_option()}).
 	 *
 	 * @var string
 	 */
-	const FRONT_PAGE_META_OPTION = 'advanced_seo_front_page_description';
+	const FRONT_PAGE_META_OPTION = Seo_Tools::FRONT_PAGE_META_OPTION;
 
 	/**
 	 * Option holding the AI SEO Enhancer's on/off state.
@@ -87,12 +85,11 @@ class Dashboard_Data {
 
 	/**
 	 * Legacy option the front page meta description is stored in on WordPress.com
-	 * sites that set one while SEO tools were free for every Simple site. Mirrors
-	 * `Jetpack_SEO_Utils::LEGACY_META_OPTION`.
+	 * sites that set one while SEO tools were free for every Simple site.
 	 *
 	 * @var string
 	 */
-	const LEGACY_FRONT_PAGE_META_OPTION = 'seo_meta_description';
+	const LEGACY_FRONT_PAGE_META_OPTION = Seo_Tools::LEGACY_FRONT_PAGE_META_OPTION;
 
 	/**
 	 * Map of read-only dashboard routes: tab slug => data-builder callable. The
@@ -172,9 +169,9 @@ class Dashboard_Data {
 	 * `manage_options` capability, so it works on every platform with one code path.
 	 *
 	 * Only settings registered with `show_in_rest` round-trip through that
-	 * endpoint, and it silently ignores keys that aren't registered — which is why
-	 * this runs behind the same `seo-tools` gate as the rest of the settings
-	 * surface, and why the dashboard hides its controls when that module is off.
+	 * endpoint, and it silently ignores keys that aren't registered. Independent
+	 * settings must stay registered while SEO Tools is off; the dashboard hides the
+	 * SEO-dependent editors until that module is active.
 	 *
 	 * Hooked on `rest_api_init`, not earlier: which option the front page description is
 	 * stored in depends on `jetpack_disable_seo_tools`, and a conflicting SEO plugin can
@@ -204,6 +201,7 @@ class Dashboard_Data {
 		// rest of the request — including the site's own visibility control, which must
 		// stay able to change it.
 		add_filter( 'rest_pre_update_setting', array( __CLASS__, 'block_publishing_a_private_site' ), 10, 3 );
+		add_filter( 'rest_pre_update_setting', array( __CLASS__, 'save_verification_codes' ), 10, 3 );
 
 		foreach ( self::settings_definitions() as $option => $args ) {
 			register_setting( self::SETTINGS_GROUP, $option, $args );
@@ -237,8 +235,8 @@ class Dashboard_Data {
 	 * and description still describe its own surface, and leaving its `sanitize_callback`
 	 * in place is what keeps the verification-tools module's `jetpack_verification_validate`
 	 * attached — and with it the `jetpack_site_verification_validate` action its consumers
-	 * listen for. Our own sanitizer is attached by our own `register_setting()` call and
-	 * stays attached alongside it, since sanitize filters accumulate.
+	 * listen for. Dashboard verification normalization runs only on core REST writes, leaving
+	 * the legacy module and API's own normalization intact.
 	 *
 	 * @param array  $args     Arguments the caller passed to `register_setting()`.
 	 * @param array  $defaults Default arguments.
@@ -249,8 +247,7 @@ class Dashboard_Data {
 	public static function force_setting_args( $args, $defaults, $group, $option ) {
 		// Cheap membership test first. This filter fires for every `register_setting()`
 		// call in the request — core alone registers ~20 — and building the definitions
-		// rebuilds the title-format schemas and re-decides which option the front page
-		// description lives in, which on WordPress.com Simple is a plan lookup.
+		// rebuilds the title-format schemas and re-decides which description option is live.
 		if ( ! in_array( $option, self::option_names(), true ) ) {
 			return $args;
 		}
@@ -260,13 +257,14 @@ class Dashboard_Data {
 			return $args;
 		}
 
+		if ( array_key_exists( 'default', $ours[ $option ] ) ) {
+			$args['default'] = $ours[ $option ]['default'];
+		}
+
 		return array_merge(
 			$args,
 			array(
 				'type'         => $ours[ $option ]['type'],
-				// `filter_default_option()` reads this key unconditionally once the option
-				// is registered, so it has to survive a caller that didn't set one.
-				'default'      => $ours[ $option ]['default'],
 				'show_in_rest' => $ours[ $option ]['show_in_rest'],
 			)
 		);
@@ -377,10 +375,9 @@ class Dashboard_Data {
 				),
 			),
 			self::VERIFICATION_CODES_OPTION       => array(
-				'type'              => 'object',
-				'default'           => array(),
-				'sanitize_callback' => array( __CLASS__, 'sanitize_verification_codes' ),
-				'show_in_rest'      => array(
+				'type'         => 'object',
+				'default'      => array(),
+				'show_in_rest' => array(
 					'schema' => array(
 						'type'       => 'object',
 						'properties' => array_fill_keys(
@@ -392,27 +389,28 @@ class Dashboard_Data {
 			),
 			self::front_page_description_option() => array(
 				'type'              => 'string',
-				'default'           => '',
 				'sanitize_callback' => array( __CLASS__, 'sanitize_front_page_description' ),
 				// The REST key stays the modern option name even when the value lives in
 				// the legacy one, so the client never has to know which is in play.
-				'show_in_rest'      => array( 'name' => self::FRONT_PAGE_META_OPTION ),
+				// Keep the default in REST only: legacy writers distinguish an absent option
+				// from an empty description when the legacy backing option is in use.
+				'show_in_rest'      => array(
+					'name'   => self::FRONT_PAGE_META_OPTION,
+					'schema' => array( 'default' => '' ),
+				),
 			),
 		);
 	}
 
 	/**
-	 * Per-page-type schema for a title structure, restoring the contract
-	 * `Jetpack_SEO_Titles::are_valid_title_formats()` enforced on the Jetpack settings
-	 * endpoint: both keys are required (the renderer reads `type` on every public
+	 * Per-page-type schema for a title structure, restoring the contract the Jetpack
+	 * settings endpoint enforced: both keys are required (the renderer reads `type` on every public
 	 * request), and a token has to be one this page type actually offers.
 	 *
 	 * @return array<string, array>
 	 */
 	private static function title_format_schemas() {
-		// Mirrors `Jetpack_SEO_Titles::get_allowed_tokens()`. Duplicated rather than
-		// called: that class ships with the Jetpack plugin, and the schema has to hold
-		// wherever the package runs.
+		// Mirrors the Jetpack plugin's title-token list, so the schema holds wherever the package runs.
 		$allowed_tokens = array(
 			'front_page' => array( 'site_name', 'tagline' ),
 			'posts'      => array( 'site_name', 'tagline', 'post_title' ),
@@ -472,122 +470,14 @@ class Dashboard_Data {
 	}
 
 	/**
-	 * The option the front page meta description is stored in for this site.
-	 *
-	 * A WordPress.com site that set a description while SEO tools were free for every
-	 * Simple site keeps editing that legacy option while it's plan-gated, because the
-	 * front end still reads the description from there. Decided from the site's own
-	 * state — the gate and the stored value — rather than from `Jetpack_SEO_Utils`,
-	 * which ships with the Jetpack plugin: reading it through `class_exists()` would
-	 * quietly answer "modern" wherever the plugin's SEO files aren't loaded, and the
-	 * save would then overwrite the wrong option and drop a live legacy description.
+	 * Select the description option that the site currently reads for output.
 	 *
 	 * @return string
 	 */
 	private static function front_page_description_option() {
-		return self::has_legacy_front_page_meta()
+		return Seo_Tools::has_legacy_front_page_meta()
 			? self::LEGACY_FRONT_PAGE_META_OPTION
 			: self::FRONT_PAGE_META_OPTION;
-	}
-
-	/**
-	 * Whether the front page description still lives in the legacy option — Jetpack's
-	 * SEO output is off for this site and a description is stored there, so that's what
-	 * the front end reads and what an edit has to write back to.
-	 *
-	 * The rule `Jetpack_SEO_Utils::has_legacy_front_page_meta()` applies, evaluated from
-	 * the site's own state so that the read path, the write path and the front end can't
-	 * disagree on a site where that class isn't loaded.
-	 *
-	 * @return bool
-	 */
-	private static function has_legacy_front_page_meta() {
-		return ! self::is_jetpack_seo_enabled() && (bool) get_option( self::LEGACY_FRONT_PAGE_META_OPTION );
-	}
-
-	/**
-	 * The front page meta description this site's front end actually emits.
-	 *
-	 * `Jetpack_SEO_Utils::get_front_page_meta_description()` reproduced for sites that
-	 * don't load it — which includes WordPress.com Simple, where reading it through
-	 * `class_exists()` returned `''` for every site and left the Settings field blank
-	 * over a live description. Same shape as {@see self::is_jetpack_seo_enabled()}:
-	 * defer to the helper wherever it's loaded, reproduce it exactly everywhere else,
-	 * so the field the user edits is the value the front end reads.
-	 *
-	 * @return string
-	 */
-	private static function get_front_page_meta_description() {
-		if ( class_exists( 'Jetpack_SEO_Utils' ) ) {
-			// @phan-suppress-next-line PhanUndeclaredClassMethod -- Jetpack_SEO_Utils lives in plugins/jetpack and is guarded by class_exists.
-			return (string) Jetpack_SEO_Utils::get_front_page_meta_description();
-		}
-
-		return self::get_front_page_meta_description_without_helper();
-	}
-
-	/**
-	 * `Jetpack_SEO_Utils::get_front_page_meta_description()` reproduced for sites that
-	 * don't load it — which includes WordPress.com Simple.
-	 *
-	 * Split out from {@see self::get_front_page_meta_description()} so this branch is
-	 * reachable from a test even where the helper class is loaded, the same way
-	 * {@see self::is_jetpack_seo_enabled_without_helper()} is.
-	 *
-	 * @return string
-	 */
-	private static function get_front_page_meta_description_without_helper() {
-		if ( self::is_jetpack_seo_enabled_without_helper() ) {
-			$modern = get_option( self::FRONT_PAGE_META_OPTION );
-			return (string) ( $modern ? $modern : get_option( self::LEGACY_FRONT_PAGE_META_OPTION, '' ) );
-		}
-
-		return (string) get_option( self::LEGACY_FRONT_PAGE_META_OPTION, '' );
-	}
-
-	/**
-	 * Whether Jetpack's SEO output is live for this site, which is what decides
-	 * where the front page description is stored and read from.
-	 *
-	 * Defers to `Jetpack_SEO_Utils` wherever it's loaded, because that helper is what the
-	 * front end reads the description by and the two must not disagree. Everywhere else
-	 * {@see self::is_jetpack_seo_enabled_without_helper()} reproduces it.
-	 *
-	 * @return bool
-	 */
-	private static function is_jetpack_seo_enabled() {
-		if ( class_exists( 'Jetpack_SEO_Utils' ) ) {
-			// @phan-suppress-next-line PhanUndeclaredClassMethod -- Jetpack_SEO_Utils lives in plugins/jetpack and is guarded by class_exists.
-			return (bool) Jetpack_SEO_Utils::is_enabled_jetpack_seo();
-		}
-
-		return self::is_jetpack_seo_enabled_without_helper();
-	}
-
-	/**
-	 * `Jetpack_SEO_Utils::is_enabled_jetpack_seo()` reproduced for sites that don't load
-	 * it — which includes WordPress.com Simple, where this decides which option a save
-	 * targets.
-	 *
-	 * Exactly, not approximately: the conflicting-plugin filter, then the plan gate on
-	 * WordPress.com **Simple only**. The helper plan-gates behind `IS_WPCOM`, so an
-	 * Atomic site is never gated by it even without `advanced-seo`, and a wider copy
-	 * would send that site's edits to the legacy option while its front end kept reading
-	 * the modern one.
-	 *
-	 * Split out from {@see self::is_jetpack_seo_enabled()} so this branch is reachable
-	 * from a test even where the helper class is loaded.
-	 *
-	 * @return bool
-	 */
-	private static function is_jetpack_seo_enabled_without_helper() {
-		if ( Seo_Tools::is_disabled() ) {
-			return false;
-		}
-
-		// `Initializer::is_gated()` on Simple reduces to the helper's own
-		// `wpcom_site_has_feature( 'advanced-seo' )` check.
-		return ( new Host() )->is_wpcom_simple() ? ! Initializer::is_gated() : true;
 	}
 
 	/**
@@ -597,7 +487,7 @@ class Dashboard_Data {
 	 * empty, so leaving it in place would let a cleared description resurrect text the
 	 * site set years ago. Matches what the Jetpack settings endpoint did on the same
 	 * write, including its condition: only where Jetpack's SEO output is actually live,
-	 * so a gated site's legacy description is never touched.
+	 * so a site with disabled output keeps its legacy description.
 	 *
 	 * Hooked to the option-scoped `add_option_*` / `update_option_*` actions rather
 	 * than the site-wide ones, so it fires on a real change to this one option instead
@@ -606,7 +496,7 @@ class Dashboard_Data {
 	 * @return void
 	 */
 	public static function after_setting_write() {
-		if ( self::is_jetpack_seo_enabled() ) {
+		if ( Seo_Tools::is_enabled() ) {
 			delete_option( self::LEGACY_FRONT_PAGE_META_OPTION );
 		}
 	}
@@ -809,6 +699,27 @@ class Dashboard_Data {
 	}
 
 	/**
+	 * Normalize dashboard verification writes without changing legacy option writers.
+	 *
+	 * A register_setting sanitizer would also intercept the legacy API and Sync.
+	 * Core has already validated the REST shape here; leave null resets to core.
+	 * Existing module sanitizers and their notification hooks still run on the write.
+	 *
+	 * @param bool   $updated Whether another filter handled the setting.
+	 * @param string $name    REST setting name.
+	 * @param mixed  $value   Validated submitted value.
+	 * @return bool
+	 */
+	public static function save_verification_codes( $updated, $name, $value ) {
+		if ( $updated || self::VERIFICATION_CODES_OPTION !== $name || null === $value ) {
+			return $updated;
+		}
+
+		update_option( self::VERIFICATION_CODES_OPTION, self::sanitize_verification_codes( $value ) );
+		return true;
+	}
+
+	/**
 	 * Reduce each submitted verification entry to the bare code, merged over the
 	 * codes already stored.
 	 *
@@ -831,26 +742,26 @@ class Dashboard_Data {
 		}
 
 		foreach ( $value as $service => $code ) {
+			if ( ! is_scalar( $code ) ) {
+				continue;
+			}
 			$service = sanitize_key( $service );
-			$code    = (string) $code;
+			$code    = trim( (string) $code );
 
-			// Anything that isn't already a bare code has to yield one, by unwrapping the
-			// whole `<meta …>` tag a service hands out. A value that yields no code at
-			// all is not a verification code, and the stored one is kept rather than
-			// overwritten: the old `/jetpack/v4/settings` route rejected that input with
-			// a 400 and left the saved code intact, and silently destroying it is the
-			// worse of the two failures. (Keeping it also survives the verification-tools
-			// module's own sanitizer running after ours, which sees a valid bare code.)
-			// An empty string is a deliberate clear, not a failed parse, so it passes.
-			if ( '' !== $code && ! preg_match( '/^[a-z0-9_-]+$/i', $code ) ) {
-				if ( ! preg_match( '/content=["\']?([^"\' ]*)["\' ]/i', $code, $matches ) ) {
+			// Match Jetpack's verification-tools validator, including punctuation in
+			// real provider tokens. Preserve literal plus signs when decoding a meta tag.
+			$pattern = '/^(?!.*[<>"\'])[!-~]+$/';
+			if ( '' !== $code && ! preg_match( $pattern, $code ) ) {
+				if ( ! preg_match( '/content=["\']?([^"\' ]*)["\' ]/is', $code, $matches ) ) {
 					continue;
 				}
-				$code = urldecode( $matches[1] );
+				$code = trim( rawurldecode( $matches[1] ) );
+				if ( '' === $code || ! preg_match( $pattern, $code ) ) {
+					continue;
+				}
 			}
 
-			// 100 chars is the cap the verification-tools module stores by.
-			$stored[ $service ] = substr( sanitize_text_field( trim( $code ) ), 0, 100 );
+			$stored[ $service ] = substr( $code, 0, 100 );
 		}
 
 		return $stored;
@@ -873,6 +784,7 @@ class Dashboard_Data {
 			'sitemap_active'            => 'sitemaps',
 			'canonical_active'          => 'canonical-urls',
 			'verification_tools_active' => 'verification-tools',
+			'seo_tools_active'          => 'seo-tools',
 		);
 	}
 
@@ -1058,8 +970,8 @@ class Dashboard_Data {
 	 *
 	 * Read-only bootstrap only. Writes go to core's `/wp/v2/settings` for every field
 	 * backed by an option alone ({@see self::register_rest_settings()}), and to the
-	 * package's own routes for the three settings whose write switches a Jetpack module
-	 * — sitemap, canonical URLs and site verification ({@see self::module_settings()})
+	 * package's own routes for the settings whose write switches a Jetpack module
+	 * — sitemap, canonical URLs, site verification and SEO tools ({@see self::module_settings()})
 	 * — and for the nested Schema container; bootstrapping them all here keeps the
 	 * Settings UI hydrated without a second request.
 	 *
@@ -1068,12 +980,12 @@ class Dashboard_Data {
 	public static function get_settings_data() {
 		$modules = new Modules();
 
-		// Read the stored values directly: Jetpack_SEO_Titles::get_custom_title_formats()
+		// Read the stored values directly: the Jetpack plugin's title helper
 		// intentionally hides them while another SEO plugin controls output, but the
 		// dashboard must still show the saved values without allowing edits.
 		$title_formats          = self::normalize_title_formats( get_option( 'advanced_seo_title_formats', array() ) );
-		$title_formats_editable = self::is_jetpack_seo_enabled();
-		$front_page_desc        = self::get_front_page_meta_description();
+		$title_formats_editable = Seo_Tools::is_enabled();
+		$front_page_desc        = Seo_Tools::get_front_page_meta_description();
 
 		if ( Seo_Tools::is_disabled() ) {
 			// Same for the description, which the helper swaps for the legacy fallback while
@@ -1082,11 +994,8 @@ class Dashboard_Data {
 			$front_page_desc = $modern ? $modern : get_option( self::LEGACY_FRONT_PAGE_META_OPTION, '' );
 		}
 
-		// A site that set a front-page description back when it was free for all
-		// WordPress.com Simple sites keeps editing it, even when otherwise plan-gated:
-		// the value stays live in the legacy option. The gated Settings uses this to keep
-		// that one field editable, and it's the same rule the save writes by.
-		$has_legacy_front_page_meta = self::has_legacy_front_page_meta();
+		// Keep the description source consistent with the option selected for saves.
+		$has_legacy_front_page_meta = Seo_Tools::has_legacy_front_page_meta();
 
 		$codes = get_option( 'verification_services_codes', array() );
 		if ( ! is_array( $codes ) ) {
@@ -1107,6 +1016,7 @@ class Dashboard_Data {
 			'site_is_private'            => self::is_site_private(),
 			'site_is_coming_soon'        => self::is_site_coming_soon(),
 			'site_visibility_url'        => Ai_Crawlers::privacy_settings_url(),
+			'data_sharing_available'     => ( new Host() )->is_wpcom_platform(),
 			'sitemap_active'             => $sitemap_active,
 			'sitemap_switchable'         => self::has_module( 'sitemaps' ),
 			// The reachable sitemap URL (Jetpack serves a valid sitemap here as soon as
@@ -1130,6 +1040,7 @@ class Dashboard_Data {
 			'front_page_description'     => (string) $front_page_desc,
 			'has_legacy_front_page_meta' => $has_legacy_front_page_meta,
 			'verification_tools_active'  => $modules->is_active( 'verification-tools' ),
+			'seo_tools_active'           => $modules->is_active( 'seo-tools' ),
 			'verification'               => array(
 				'google'    => isset( $codes['google'] ) ? (string) $codes['google'] : '',
 				'bing'      => isset( $codes['bing'] ) ? (string) $codes['bing'] : '',
@@ -1151,8 +1062,7 @@ class Dashboard_Data {
 	 * (a wpcom round-trip we don't want to make on every page load).
 	 *
 	 * Both `Keyring_Helper` (Publicize package) and the connection `Manager` are provided
-	 * by the host Jetpack plugin, so they're guarded with `class_exists` like the
-	 * `Jetpack_SEO_*` helpers. On a disconnected self-hosted site `is_connected` is false
+	 * by the host Jetpack plugin, so they're guarded with `class_exists`. On a disconnected self-hosted site `is_connected` is false
 	 * and the UI falls back to manual code entry only.
 	 *
 	 * @return array

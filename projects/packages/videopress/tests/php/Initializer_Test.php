@@ -127,6 +127,15 @@ class Initializer_Test extends BaseTestCase {
 		$this->assertStringNotContainsString( 'preloadContent=metadata', $html );
 	}
 
+	/** Tests that a block plays in the page unless its "Play inline" switch is off. */
+	public function test_block_embed_plays_inline_unless_told_not_to() {
+		$this->assertStringContainsString( 'playsinline=1', $this->render() );
+
+		$html = $this->render( array( 'playsinline' => false ) );
+		$this->assertStringContainsString( 'playsinline=0', $html );
+		$this->assertStringNotContainsString( 'playsinline=1', $html );
+	}
+
 	/**
 	 * Tests that the inline player replaces the iframe when the site turns it on.
 	 *
@@ -540,6 +549,70 @@ class Initializer_Test extends BaseTestCase {
 		return array(
 			'disallowed protocol' => array( 'javascript:alert(1)' ),
 			'non-string value'    => array( array( 'https://example.test/x.jpg' ) ),
+		);
+	}
+
+	/**
+	 * Preview-on-hover timing values reach the view script only as non-negative integers.
+	 *
+	 * @dataProvider data_preview_on_hover_times
+	 *
+	 * @param array $poster_data Extra posterData attributes.
+	 * @param int   $at_time     Expected previewAtTime.
+	 * @param int   $duration    Expected previewLoopDuration.
+	 */
+	#[DataProvider( 'data_preview_on_hover_times' )]
+	public function test_preview_on_hover_times_are_sanitized( $poster_data, $at_time, $duration ) {
+		$html = $this->render(
+			array(
+				'posterData' => array_merge( array( 'previewOnHover' => true ), $poster_data ),
+			)
+		);
+
+		$this->assertSame( 1, preg_match( '#<script type="application/json">(.*?)</script>#', $html, $matches ) );
+		$this->assertSame(
+			array(
+				'previewAtTime'       => $at_time,
+				'previewLoopDuration' => $duration,
+				'autoplay'            => false,
+				'showControls'        => true,
+			),
+			json_decode( $matches[1], true )
+		);
+	}
+
+	/**
+	 * Preview-on-hover timing values and the times they render as.
+	 *
+	 * @return array[] Test cases.
+	 */
+	public static function data_preview_on_hover_times() {
+		return array(
+			'valid values'    => array(
+				array(
+					'previewAtTime'       => 1500,
+					'previewLoopDuration' => 3000,
+				),
+				1500,
+				3000,
+			),
+			'numeric strings' => array(
+				array(
+					'previewAtTime'       => '1500',
+					'previewLoopDuration' => '3000',
+				),
+				1500,
+				3000,
+			),
+			'missing values'  => array( array(), 0, 5000 ),
+			'invalid values'  => array(
+				array(
+					'previewAtTime'       => -1,
+					'previewLoopDuration' => array( 'x' ),
+				),
+				0,
+				5000,
+			),
 		);
 	}
 

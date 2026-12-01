@@ -28,7 +28,12 @@ export { INTERVAL_TYPES, isIntervalType, type IntervalType } from './interval';
 
 export { getDateRangeSpan, type DateRangeSpan, type DateRangeSpanUnit } from './date-range-span';
 
-export { parseDateStepId, type DateStepId, type StepDirection } from './step-date-range';
+export {
+	bucketStepId,
+	parseDateStepId,
+	type DateStepId,
+	type StepDirection,
+} from './step-date-range';
 export { planDateStep, type DateStep, type DateStepContext } from './plan-date-step';
 
 export { drillDateRange, isDrillableInterval, type DrillableInterval } from './drill-date-range';
@@ -36,6 +41,14 @@ export { drillDateRange, isDrillableInterval, type DrillableInterval } from './d
 export { toBucketStamp, resolveBucketStamp } from './bucket-stamp';
 
 export { isRepeatedHour } from './repeated-hour';
+
+export {
+	clipBucketToRange,
+	getRangeBuckets,
+	type DayRange,
+	type RangeBucket,
+	type RangeBucketPeriod,
+} from './range-buckets';
 
 export { parseSiteDateTime } from './site-datetime';
 

@@ -38,6 +38,9 @@
 		"phpunit": [
 			"phpunit-select-config phpunit.#.xml.dist --colors=always"
 		],
+		"test-js": [
+			"pnpm run test"
+		],
 		"test-php": [
 			"@composer phpunit"
 		],
@@ -73,11 +76,6 @@
 			"test-only": [
 				"packages/my-jetpack"
 			]
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

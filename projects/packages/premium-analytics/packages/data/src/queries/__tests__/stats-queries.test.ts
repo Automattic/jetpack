@@ -7,6 +7,7 @@ import { getSettings, setSettings } from '@wordpress/date';
 /**
  * Internal dependencies
  */
+import { isAiProvidersRangeTooLong, statsAiProvidersQuery } from '../stats-ai-providers-query';
 import { statsAppNoticesQuery, updateStatsAppNotice } from '../stats-app-notices-query';
 import { statsAppPurchasesQuery } from '../stats-app-purchases-query';
 import { statsAppProxyQuery } from '../stats-app-query';
@@ -18,7 +19,8 @@ import { statsArchivesQuery } from '../stats-archives-query';
 import { statsAuthorAllTimeOrApproximateQuery, statsAuthorQuery } from '../stats-author-query';
 import { statsClicksQuery } from '../stats-clicks-query';
 import { statsCountryViewsQuery } from '../stats-country-views-query';
-import { statsDevicesQuery } from '../stats-devices-query';
+import { statsDevicesPeriodsQuery, statsDevicesQuery } from '../stats-devices-query';
+import { statsEdgeBotRequestsQuery } from '../stats-edge-bot-requests-query';
 import {
 	statsEmailClicksBreakdownQuery,
 	statsEmailOpensBreakdownQuery,
@@ -41,6 +43,7 @@ import { statsSingleVideoQuery } from '../stats-single-video-query';
 import { statsStreakQuery } from '../stats-streak-query';
 import { statsSubscribersQuery, statsSubscribersReportQuery } from '../stats-subscribers-query';
 import { statsTagsQuery } from '../stats-tags-query';
+import { isTopAiUrlsRangeTooLong, statsTopAiUrlsQuery } from '../stats-top-ai-urls-query';
 import { statsTopAuthorsQuery } from '../stats-top-authors-query';
 import { statsTopPostsQuery } from '../stats-top-posts-query';
 import { statsUtmQuery } from '../stats-utm-query';
@@ -326,14 +329,47 @@ describe( 'Stats query factories', () => {
 		] );
 	} );
 
-	it( 'clamps coarser intervals to daily over the full requested span', () => {
+	it( 'clamps a weekly interval to daily over the full requested span', () => {
 		expect(
 			statsEmailClicksTimeSeriesQuery( 41, {
 				from: '2026-06-01',
 				to: '2026-06-30',
-				interval: 'month',
+				interval: 'week',
 			} ).queryKey[ 5 ]
 		).toEqual( { period: 'day', quantity: 30, date: '2026-06-01', stats_fields: 'timeline' } );
+	} );
+
+	it( 'asks for monthly buckets from the first of the start month, and hands the window to the sanitizer', () => {
+		const { queryKey } = statsEmailClicksTimeSeriesQuery( 41, {
+			from: '2026-06-22T00:00:00.000+00:00',
+			to: '2026-08-28T23:59:59.999+00:00',
+			interval: 'month',
+		} );
+
+		expect( queryKey[ 5 ] ).toEqual( {
+			period: 'month',
+			quantity: 3,
+			date: '2026-06-01',
+			stats_fields: 'timeline',
+		} );
+		// The edge months are clipped to the window, so the sanitizer needs both ends;
+		// `date` alone would clip every month to the first one.
+		expect( queryKey[ 8 ] ).toEqual( {
+			window_start: '2026-06-22T00:00:00.000+00:00',
+			window_end: '2026-08-28T23:59:59.999+00:00',
+			start_date: '2026-06-22T00:00:00.000+00:00',
+			end_date: '2026-08-28T23:59:59.999+00:00',
+		} );
+	} );
+
+	it( 'asks for at most 120 monthly buckets, past which the endpoint would answer its default', () => {
+		expect(
+			statsEmailClicksTimeSeriesQuery( 41, {
+				from: '2010-01-15',
+				to: '2026-08-28',
+				interval: 'month',
+			} ).queryKey[ 5 ]
+		).toMatchObject( { period: 'month', quantity: 120, date: '2010-01-01' } );
 	} );
 
 	it( 'keeps a same-day pinned window on daily buckets', () => {
@@ -772,6 +808,28 @@ describe( 'Stats query factories', () => {
 		expect( query.queryKey ).toEqual(
 			expect.arrayContaining( [ 'devices-screensize', 'stats/devices/screensize', 'devices' ] )
 		);
+	} );
+
+	// A shared key would hand the semi-circle's totals to the bars, and `summarize` would collapse the buckets.
+	it( 'asks devices for buckets of the interval under a key of their own', () => {
+		const query = statsDevicesPeriodsQuery( {
+			from: '2026-01-01',
+			to: '2026-06-07',
+			interval: 'week',
+			period: 'week',
+		} );
+
+		expect( query.queryKey ).toEqual( [
+			'stats',
+			'devices-screensize-periods',
+			'1.1',
+			'stats/devices/screensize',
+			'GET',
+			{ unit: 'week', date: '2026-06-07', start_date: '2026-01-01' },
+			undefined,
+			'devicesPeriods',
+			'UTC',
+		] );
 	} );
 
 	it( 'keeps list reports day-bucketed when the dashboard interval is coarser', () => {
@@ -1402,6 +1460,69 @@ describe( 'Stats query factories', () => {
 		} );
 	} );
 
+	// The endpoint's `end` is exclusive. Days go out as the site's own; hours go
+	// out as the UTC days around the site's window, from the raw table.
+	it.each( [
+		[ 'day', 'rollup', '2026-11-01' ],
+		[ 'hour', 'raw', '2026-10-31' ],
+	] as const )( 'asks for edge requests by %s from the %s table', ( granularity, table, start ) => {
+		const query = statsEdgeBotRequestsQuery( {
+			from: '2026-11-01T00:00:00+08:00',
+			to: '2026-11-07T23:59:59+08:00',
+			interval: 'day',
+			period: granularity,
+		} );
+
+		expect( query.queryKey[ 3 ] ).toBe( 'stats/ua-queries' );
+		expect( query.queryKey[ 5 ] ).toEqual( {
+			template: 'edge-bot-requests',
+			start,
+			end: '2026-11-08',
+			granularity,
+			table,
+		} );
+	} );
+
+	it( 'closes an hourly window with a bare `to` at the end of that day', () => {
+		const query = statsEdgeBotRequestsQuery( {
+			from: '2026-11-01',
+			to: '2026-11-01',
+			interval: 'hour',
+			period: 'hour',
+			timezone: 'Asia/Taipei',
+		} );
+
+		expect( query.queryKey[ 8 ] ).toEqual( {
+			window_start: '2026-10-31T16:00:00.000Z',
+			window_end: '2026-11-01T15:59:59.999Z',
+		} );
+	} );
+
+	it.each( [ 'week', 'month' ] as const )(
+		'asks for days and hands the %s bucket to the sanitizer',
+		period => {
+			const query = statsEdgeBotRequestsQuery( {
+				from: '2026-11-01',
+				to: '2026-11-07',
+				interval: 'day',
+				period,
+			} );
+
+			expect( query.queryKey[ 5 ] ).toMatchObject( { granularity: 'day', table: 'rollup' } );
+			expect( query.queryKey[ 5 ] ).not.toHaveProperty( 'bucket' );
+			expect( query.queryKey[ 8 ] ).toEqual( { bucket: period } );
+		}
+	);
+
+	it.each( [
+		[ 'a year', '2025-11-08', true ],
+		[ 'more than the rollup table serves', '2023-11-08', false ],
+	] )( 'sends an edge request for %s: %s', ( _, from, enabled ) => {
+		const query = statsEdgeBotRequestsQuery( { from, to: '2026-11-07', interval: 'day' } );
+
+		expect( query.enabled ).toBe( enabled );
+	} );
+
 	it( 'asks visits for quarters, not months, when the interval is a quarter', () => {
 		const query = statsVisitsQuery( {
 			from: '2025-07-01',
@@ -1595,6 +1716,61 @@ describe( 'Stats query factories', () => {
 			endpoint: 'stats/referrers/spam/delete',
 			method: 'POST',
 			params: { domain: 'spam.example' },
+		} );
+	} );
+
+	describe( 'statsAiProvidersQuery', () => {
+		it( 'asks the rollup table for the window as whole days with an exclusive end', () => {
+			const query = statsAiProvidersQuery( {
+				from: '2026-11-01T00:00:00+08:00',
+				to: '2026-11-07T23:59:59+08:00',
+				interval: 'day',
+			} );
+
+			expect( query.enabled ).toBe( true );
+			expect( query.queryKey[ 5 ] ).toEqual( {
+				template: 'ai-companies',
+				start: '2026-11-01',
+				end: '2026-11-08',
+				table: 'rollup',
+				limit: 100,
+			} );
+		} );
+
+		it( 'sends nothing for a window longer than the table serves', () => {
+			const tooLong = { from: '2025-11-01', to: '2026-11-07', interval: 'day' } as const;
+
+			expect( isAiProvidersRangeTooLong( tooLong ) ).toBe( true );
+			expect( statsAiProvidersQuery( tooLong ).enabled ).toBe( false );
+			expect( isAiProvidersRangeTooLong( { from: '2025-11-08', to: '2026-11-07' } ) ).toBe( false );
+		} );
+	} );
+
+	describe( 'statsTopAiUrlsQuery', () => {
+		it( 'asks the rollup table for the window as whole days, with the row count', () => {
+			const query = statsTopAiUrlsQuery( {
+				from: '2026-11-01T00:00:00+08:00',
+				to: '2026-11-07T23:59:59+08:00',
+				interval: 'day',
+				limit: 10,
+			} );
+
+			expect( query.enabled ).toBe( true );
+			expect( query.queryKey[ 5 ] ).toEqual( {
+				template: 'top-ai-urls',
+				start: '2026-11-01',
+				end: '2026-11-08',
+				table: 'rollup',
+				limit: 10,
+			} );
+		} );
+
+		it( 'sends nothing for a window longer than the table serves', () => {
+			const tooLong = { from: '2025-11-01', to: '2026-11-07', interval: 'day' } as const;
+
+			expect( isTopAiUrlsRangeTooLong( tooLong ) ).toBe( true );
+			expect( statsTopAiUrlsQuery( tooLong ).enabled ).toBe( false );
+			expect( isTopAiUrlsRangeTooLong( { from: '2025-11-08', to: '2026-11-07' } ) ).toBe( false );
 		} );
 	} );
 } );

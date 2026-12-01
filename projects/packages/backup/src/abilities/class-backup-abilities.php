@@ -37,6 +37,13 @@ class Backup_Abilities extends Registrar {
 	const PER_PAGE_MAX     = 100;
 
 	/**
+	 * {@inheritDoc}
+	 */
+	protected static function enabled_by_default(): bool {
+		return true;
+	}
+
+	/**
 	 * Return the ability category slug.
 	 *
 	 * @return string
@@ -56,7 +63,7 @@ class Backup_Abilities extends Registrar {
 	public static function get_category_definition(): array {
 		return array(
 			'label'       => __( 'Site', 'jetpack-backup-pkg' ),
-			'description' => __( 'Site-wide management abilities (registered upstream).', 'jetpack-backup-pkg' ),
+			'description' => 'Site-wide management abilities (registered upstream).',
 		);
 	}
 
@@ -166,10 +173,7 @@ class Backup_Abilities extends Registrar {
 		return array(
 			'jetpack-backup/get-backup-overview' => array(
 				'label'               => __( 'Get backup overview', 'jetpack-backup-pkg' ),
-				'description'         => __(
-					'Return a single-call snapshot of the site backup state: { last_backup, recent_backup_count, schedule, storage }. Use this to answer "is my site protected?" before deciding whether to call list-backups, list-restores, or request-backup. Read-only and idempotent. Fields whose backing service is unreachable come back as null rather than failing the call. Requires the manage_options capability.',
-					'jetpack-backup-pkg'
-				),
+				'description'         => 'Return a single-call snapshot of the site backup state: { last_backup, recent_backup_count, schedule, storage }. Use this to answer "is my site protected?" before deciding whether to call list-backups, list-restores, or request-backup. Read-only and idempotent. Fields whose backing service is unreachable come back as null rather than failing the call. Requires the manage_options capability.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -215,6 +219,7 @@ class Backup_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'mcp'          => array(
 						'public' => true,
 						'type'   => 'tool',
@@ -225,57 +230,54 @@ class Backup_Abilities extends Registrar {
 
 			'jetpack-backup/list-backups'        => array(
 				'label'               => __( 'List backups', 'jetpack-backup-pkg' ),
-				'description'         => __(
-					'Return zero or more backups as an array. Each item summarises one backup: { id, rewind_id, started, last_updated, status, period, is_rewindable, has_warnings }. Combine filters to narrow the result without making multiple calls. `id` returns a 0- or 1-element array for a single rewind_id. `date_from` and `date_to` window the results (ISO 8601 datetimes; server-side filter). `date` + `match` ("on_or_before" default, "on_or_after", "closest") pick a single backup near a target datetime — useful for "find a restore point near this incident"; the response stays a 0- or 1-element array. `status` filters by mapped status (e.g. "finished", "error"). `page` + `per_page` paginate the result; iterate `page=1,2,...` until you get an empty array. A page may come back with fewer than `per_page` items even when more pages exist — `status` is applied client-side, and non-backup events are filtered out — so only an empty page reliably signals end of history. Read-only and idempotent. Backed by the wpcom activity-log feed.',
-					'jetpack-backup-pkg'
-				),
+				'description'         => 'Return zero or more backups as an array. Each item summarises one backup: { id, rewind_id, started, last_updated, status, period, is_rewindable, has_warnings }. Combine filters to narrow the result without making multiple calls. `id` returns a 0- or 1-element array for a single rewind_id. `date_from` and `date_to` window the results (ISO 8601 datetimes; server-side filter). `date` + `match` ("on_or_before" default, "on_or_after", "closest") pick a single backup near a target datetime — useful for "find a restore point near this incident"; the response stays a 0- or 1-element array. `status` filters by mapped status (e.g. "finished", "error"). `page` + `per_page` paginate the result; iterate `page=1,2,...` until you get an empty array. A page may come back with fewer than `per_page` items even when more pages exist — `status` is applied client-side, and non-backup events are filtered out — so only an empty page reliably signals end of history. Read-only and idempotent. Backed by the wpcom activity-log feed.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
 					'properties'           => array(
 						'id'        => array(
 							'type'        => 'string',
-							'description' => __( 'Return only the backup with this rewind_id. Unknown ids yield an empty array.', 'jetpack-backup-pkg' ),
+							'description' => 'Return only the backup with this rewind_id. Unknown ids yield an empty array.',
 							'minLength'   => 1,
 						),
 						'date_from' => array(
 							'type'        => 'string',
 							'format'      => 'date-time',
-							'description' => __( 'Lower bound (inclusive) on backup `started` time. ISO 8601 datetime, e.g. "2026-04-01T00:00:00Z".', 'jetpack-backup-pkg' ),
+							'description' => 'Lower bound (inclusive) on backup `started` time. ISO 8601 datetime, e.g. "2026-04-01T00:00:00Z".',
 							'minLength'   => 1,
 						),
 						'date_to'   => array(
 							'type'        => 'string',
 							'format'      => 'date-time',
-							'description' => __( 'Upper bound (inclusive) on backup `started` time. ISO 8601 datetime, e.g. "2026-04-30T23:59:59Z".', 'jetpack-backup-pkg' ),
+							'description' => 'Upper bound (inclusive) on backup `started` time. ISO 8601 datetime, e.g. "2026-04-30T23:59:59Z".',
 							'minLength'   => 1,
 						),
 						'date'      => array(
 							'type'        => 'string',
 							'format'      => 'date-time',
-							'description' => __( 'Target datetime to find a single matching backup. When set, the response is a 0- or 1-element array. Pair with `match` to choose direction.', 'jetpack-backup-pkg' ),
+							'description' => 'Target datetime to find a single matching backup. When set, the response is a 0- or 1-element array. Pair with `match` to choose direction.',
 							'minLength'   => 1,
 						),
 						'match'     => array(
 							'type'        => 'string',
 							'enum'        => array( 'on_or_before', 'on_or_after', 'closest' ),
 							'default'     => 'on_or_before',
-							'description' => __( 'How to interpret `date`. "on_or_before" (default; the latest backup at or before the target — typical for restores), "on_or_after" (earliest backup at or after), or "closest" (smallest absolute time difference). Ignored when `date` is not set.', 'jetpack-backup-pkg' ),
+							'description' => 'How to interpret `date`. "on_or_before" (default; the latest backup at or before the target — typical for restores), "on_or_after" (earliest backup at or after), or "closest" (smallest absolute time difference). Ignored when `date` is not set.',
 						),
 						'status'    => array(
 							'type'        => 'string',
-							'description' => __( 'Filter by mapped status string (e.g. "finished", "error"). Applied client-side after the server query.', 'jetpack-backup-pkg' ),
+							'description' => 'Filter by mapped status string (e.g. "finished", "error"). Applied client-side after the server query.',
 							'minLength'   => 1,
 						),
 						'page'      => array(
 							'type'        => 'integer',
-							'description' => __( '1-based page number. Ignored when `id` or `date` is set (those are single-result lookups).', 'jetpack-backup-pkg' ),
+							'description' => '1-based page number. Ignored when `id` or `date` is set (those are single-result lookups).',
 							'default'     => 1,
 							'minimum'     => 1,
 						),
 						'per_page'  => array(
 							'type'        => 'integer',
-							'description' => __( 'Cap on items returned per page (default 20, max 100). Also bounds the server-side query window the date filters are evaluated against.', 'jetpack-backup-pkg' ),
+							'description' => 'Cap on items returned per page (default 20, max 100). Also bounds the server-side query window the date filters are evaluated against.',
 							'default'     => self::PER_PAGE_DEFAULT,
 							'minimum'     => 1,
 							'maximum'     => self::PER_PAGE_MAX,
@@ -295,6 +297,7 @@ class Backup_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'mcp'          => array(
 						'public' => true,
 						'type'   => 'tool',
@@ -305,28 +308,25 @@ class Backup_Abilities extends Registrar {
 
 			'jetpack-backup/list-restores'       => array(
 				'label'               => __( 'List restores', 'jetpack-backup-pkg' ),
-				'description'         => __(
-					'Return zero or more recent restore operations as an array. Each item: { id, rewind_id, started, last_updated, status, progress }. Pass id to fetch a single restore (returns 0- or 1-element array). Otherwise paginate with page and per_page (default 20, max 100). Read-only and idempotent.',
-					'jetpack-backup-pkg'
-				),
+				'description'         => 'Return zero or more recent restore operations as an array. Each item: { id, rewind_id, started, last_updated, status, progress }. Pass id to fetch a single restore (returns 0- or 1-element array). Otherwise paginate with page and per_page (default 20, max 100). Read-only and idempotent.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
 					'properties'           => array(
 						'id'       => array(
 							'type'        => 'string',
-							'description' => __( 'Return only the restore with this id. Unknown ids yield an empty array.', 'jetpack-backup-pkg' ),
+							'description' => 'Return only the restore with this id. Unknown ids yield an empty array.',
 							'minLength'   => 1,
 						),
 						'page'     => array(
 							'type'        => 'integer',
-							'description' => __( 'Page number, 1-based.', 'jetpack-backup-pkg' ),
+							'description' => 'Page number, 1-based.',
 							'default'     => 1,
 							'minimum'     => 1,
 						),
 						'per_page' => array(
 							'type'        => 'integer',
-							'description' => __( 'Items per page (default 20, max 100).', 'jetpack-backup-pkg' ),
+							'description' => 'Items per page (default 20, max 100).',
 							'default'     => self::PER_PAGE_DEFAULT,
 							'minimum'     => 1,
 							'maximum'     => self::PER_PAGE_MAX,
@@ -346,6 +346,7 @@ class Backup_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'mcp'          => array(
 						'public' => true,
 						'type'   => 'tool',
@@ -356,10 +357,7 @@ class Backup_Abilities extends Registrar {
 
 			'jetpack-backup/request-backup'      => array(
 				'label'               => __( 'Request a backup', 'jetpack-backup-pkg' ),
-				'description'         => __(
-					'Enqueue an on-demand backup of this site. Returns { enqueued: bool, message: string }. Each successful call queues a new backup job; this is a state-changing write, not idempotent. Use get-backup-overview or list-backups afterwards to track progress. Requires the manage_options capability. Returns jetpack_backup_data_unavailable when the upstream service rejects the request.',
-					'jetpack-backup-pkg'
-				),
+				'description'         => 'Enqueue an on-demand backup of this site. Returns { enqueued: bool, message: string }. Each successful call queues a new backup job; this is a state-changing write, not idempotent. Use get-backup-overview or list-backups afterwards to track progress. Requires the manage_options capability. Returns jetpack_backup_data_unavailable when the upstream service rejects the request.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -381,6 +379,7 @@ class Backup_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => false,
 					),
+					'public'       => true,
 					'mcp'          => array(
 						'public' => true,
 						'type'   => 'tool',

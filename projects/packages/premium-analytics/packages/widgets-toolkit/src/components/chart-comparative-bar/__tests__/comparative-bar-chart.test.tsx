@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { getSettings, setSettings } from '@wordpress/date';
 /**
  * Internal dependencies
@@ -206,6 +206,14 @@ describe( 'ComparativeBarChart', () => {
 		expect( mockBarChartSpy ).toHaveBeenLastCalledWith(
 			expect.objectContaining( { ariaLabel: 'Chart: Traffic summary' } )
 		);
+	} );
+
+	it( 'leaves the legend out when the widget names the series itself', () => {
+		render(
+			<ComparativeBarChart series={ SERIES } dataFormat={ DATA_FORMAT } showLegend={ false } />
+		);
+
+		expect( screen.queryByTestId( 'bar-chart-legend' ) ).not.toBeInTheDocument();
 	} );
 
 	it( "holds store money ticks to the store's decimals", () => {
@@ -534,6 +542,33 @@ describe( 'ComparativeBarChart', () => {
 			);
 
 			// Scaling to the data would make a 3% bar fill the plot.
+			expect( recordedOptions().yScale?.domain ).toEqual( [ 0, 1 ] );
+		} );
+
+		it( 'scales a percentage metric to the data once a value passes 100%', () => {
+			render(
+				<ComparativeBarChart
+					series={ [ { label: 'July', group: 'rate', data: [ { date: JULY_1, value: 32.5 } ] } ] }
+					dataFormat={ { type: 'percentage' } }
+				/>
+			);
+
+			// Pinned at 100%, a 3,250% bar would run off the top of the plot.
+			expect( recordedOptions() ).not.toHaveProperty( 'yScale' );
+		} );
+
+		it( 'pins the rates left on 0-100% when the legend hides the one past 100%', () => {
+			setMockHiddenSeries( [ 'Retention' ] );
+			render(
+				<ComparativeBarChart
+					series={ [
+						{ label: 'Rate', group: 'rate', data: [ { date: JULY_1, value: 0.4 } ] },
+						{ label: 'Retention', group: 'retention', data: [ { date: JULY_1, value: 32.5 } ] },
+					] }
+					dataFormat={ { type: 'percentage' } }
+				/>
+			);
+
 			expect( recordedOptions().yScale?.domain ).toEqual( [ 0, 1 ] );
 		} );
 

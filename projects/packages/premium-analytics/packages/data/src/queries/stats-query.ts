@@ -5,8 +5,11 @@ import {
 	type StatsProxyVersion,
 } from '../api';
 import {
+	sanitizeStatsAiProvidersResponse,
 	sanitizeStatsClicksResponse,
+	sanitizeStatsDevicesPeriodsResponse,
 	sanitizeStatsDevicesResponse,
+	sanitizeStatsEdgeBotRequestsResponse,
 	sanitizeStatsFileDownloadsResponse,
 	sanitizeStatsHighlightsResponse,
 	sanitizeStatsLocationsResponse,
@@ -33,6 +36,7 @@ import {
 	sanitizeStatsSiteResponse,
 	sanitizeStatsSubscribersCountsResponse,
 	sanitizeStatsSubscribersResponse,
+	sanitizeStatsTopAiUrlsResponse,
 	sanitizeStatsTopAuthorsResponse,
 	sanitizeStatsTopPostsResponse,
 	sanitizeStatsUtmResponse,
@@ -72,6 +76,8 @@ type StatsReportQuerySettings = {
 
 const statsSanitizers = {
 	passthrough: sanitizeStatsPassthroughResponse,
+	aiProviders: sanitizeStatsAiProvidersResponse,
+	topAiUrls: sanitizeStatsTopAiUrlsResponse,
 	author: sanitizeStatsAuthorResponse,
 	post: sanitizeStatsPostResponse,
 	postComments: sanitizeStatsPostCommentsResponse,
@@ -91,6 +97,8 @@ const statsSanitizers = {
 	followers: sanitizeStatsFollowersResponse,
 	comments: sanitizeStatsCommentsResponse,
 	devices: sanitizeStatsDevicesResponse,
+	devicesPeriods: sanitizeStatsDevicesPeriodsResponse,
+	edgeBotRequests: sanitizeStatsEdgeBotRequestsResponse,
 	insights: sanitizeStatsInsightsResponse,
 	streak: sanitizeStatsStreakResponse,
 	tags: sanitizeStatsTagsResponse,

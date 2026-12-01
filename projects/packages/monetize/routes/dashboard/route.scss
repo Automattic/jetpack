@@ -14,6 +14,12 @@ body.jetpack_page_jetpack-monetize {
 	padding: 24px;
 }
 
+// The 660px column of the other Jetpack settings screens.
+.jp-monetize-dashboard__settings {
+	max-inline-size: 660px;
+	margin-inline: auto;
+}
+
 .jp-monetize-connection-gate {
 	align-items: center;
 	text-align: center;
@@ -25,4 +31,10 @@ body.jetpack_page_jetpack-monetize {
 
 .jp-monetize-loading {
 	padding-block: 48px;
+}
+
+// Matches the terms note under the Ads description on Jetpack's Settings card.
+.jp-monetize-ads__terms {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+	font-style: italic;
 }

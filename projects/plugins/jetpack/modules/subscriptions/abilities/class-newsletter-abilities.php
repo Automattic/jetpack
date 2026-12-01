@@ -10,11 +10,9 @@
 
 namespace Automattic\Jetpack\Plugin\Abilities;
 
-use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Modules\Subscriptions\Settings as Subscriptions_Settings;
 use Automattic\Jetpack\WP_Abilities\Registrar;
-use Jetpack;
-use Jetpack_Options;
+use Jetpack_Subscriber_Data;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -24,6 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // in here so `Subscriptions_Settings::$default_reply_to` and
 // `is_valid_reply_to()` are resolvable when the abilities run.
 require_once __DIR__ . '/../class-settings.php';
+require_once __DIR__ . '/../class-jetpack-subscriber-data.php';
 
 /**
  * Registers Jetpack Newsletter abilities with the WordPress Abilities API.
@@ -50,6 +49,13 @@ class Newsletter_Abilities extends Registrar {
 	private const REPLY_TO_VALUES = array( 'comment', 'author', 'no-reply' );
 
 	/**
+	 * {@inheritDoc}
+	 */
+	protected static function enabled_by_default(): bool {
+		return true;
+	}
+
+	/**
 	 * Returns the abilities category, definition, or registered abilities.
 	 *
 	 * @inheritDoc
@@ -67,7 +73,7 @@ class Newsletter_Abilities extends Registrar {
 		return array(
 			// "Jetpack" and "Newsletter" are product names and should not be translated.
 			'label'       => 'Jetpack Newsletter',
-			'description' => __( 'Abilities for reading and updating Jetpack Newsletter settings.', 'jetpack' ),
+			'description' => 'Abilities for reading and updating Jetpack Newsletter settings.',
 		);
 	}
 
@@ -83,24 +89,24 @@ class Newsletter_Abilities extends Registrar {
 			'properties'           => array(
 				'subscribe_post_end_enabled' => array(
 					'type'        => 'boolean',
-					'description' => __( 'Show a "subscribe to blog" checkbox at the end of every post. Default true.', 'jetpack' ),
+					'description' => 'Add a Subscribe block at the end of every post. Default false.',
 				),
 				'subscribe_comments_enabled' => array(
 					'type'        => 'boolean',
-					'description' => __( 'Show a "notify me of new comments" checkbox in the comment form. Default true.', 'jetpack' ),
+					'description' => 'Show a "notify me of new comments" checkbox in the comment form. Default true.',
 				),
 				'notify_admin_on_subscribe'  => array(
 					'type'        => 'boolean',
-					'description' => __( 'Email the site admin whenever a new subscriber signs up. Default true.', 'jetpack' ),
+					'description' => 'Email the site admin whenever a new subscriber signs up. Default true.',
 				),
 				'reply_to'                   => array(
 					'type'        => 'string',
 					'enum'        => self::REPLY_TO_VALUES,
-					'description' => __( 'Reply-to address for newsletter emails. "comment" routes to the post comment author, "author" to the post author, "no-reply" disables replies. Default "comment".', 'jetpack' ),
+					'description' => 'Reply-to address for newsletter emails. "comment" routes to the post comment author, "author" to the post author, "no-reply" disables replies. Default "comment".',
 				),
 				'from_name'                  => array(
 					'type'        => 'string',
-					'description' => __( 'Sender name shown on newsletter emails. Empty string falls back to the site name.', 'jetpack' ),
+					'description' => 'Sender name shown on newsletter emails. Empty string falls back to the site name.',
 					'maxLength'   => 200,
 				),
 			),
@@ -109,10 +115,7 @@ class Newsletter_Abilities extends Registrar {
 		return array(
 			'jetpack-newsletter/get-settings'         => array(
 				'label'               => __( 'Get Newsletter settings', 'jetpack' ),
-				'description'         => __(
-					'Return the current Jetpack Newsletter settings as a flat object. Always returns the same five fields: subscribe_post_end_enabled (bool), subscribe_comments_enabled (bool), notify_admin_on_subscribe (bool), reply_to ("comment"|"author"|"no-reply"), and from_name (string). Read-only and idempotent. To change any value, call jetpack-newsletter/update-settings.',
-					'jetpack'
-				),
+				'description'         => 'Return the current Jetpack Newsletter settings as a flat object. Always returns the same five fields: subscribe_post_end_enabled (bool), subscribe_comments_enabled (bool), notify_admin_on_subscribe (bool), reply_to ("comment"|"author"|"no-reply"), and from_name (string). Read-only and idempotent. To change any value, call jetpack-newsletter/update-settings.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -128,6 +131,7 @@ class Newsletter_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'show_in_rest' => true,
 					'mcp'          => array(
 						'public' => true,
@@ -138,10 +142,7 @@ class Newsletter_Abilities extends Registrar {
 
 			'jetpack-newsletter/update-settings'      => array(
 				'label'               => __( 'Update Newsletter settings', 'jetpack' ),
-				'description'         => __(
-					'Update one or more Jetpack Newsletter settings. Any subset of the five fields may be supplied; omitted fields are left untouched. Idempotent — fields whose desired value already matches the current value are not rewritten. Returns { settings: <full current state after the update>, changed: <array of field names that actually transitioned> }. An empty input or input matching the current state returns changed = [].',
-					'jetpack'
-				),
+				'description'         => 'Update one or more Jetpack Newsletter settings. Any subset of the five fields may be supplied; omitted fields are left untouched. Idempotent — fields whose desired value already matches the current value are not rewritten. Returns { settings: <full current state after the update>, changed: <array of field names that actually transitioned> }. An empty input or input matching the current state returns changed = [].',
 				'input_schema'        => $settings_object_schema,
 				'output_schema'       => array(
 					'type'       => 'object',
@@ -150,7 +151,7 @@ class Newsletter_Abilities extends Registrar {
 						'changed'  => array(
 							'type'        => 'array',
 							'items'       => array( 'type' => 'string' ),
-							'description' => __( 'Names of the fields that actually changed during this call. Empty when the call was a no-op.', 'jetpack' ),
+							'description' => 'Names of the fields that actually changed during this call. Empty when the call was a no-op.',
 						),
 					),
 				),
@@ -162,6 +163,7 @@ class Newsletter_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'show_in_rest' => true,
 					'mcp'          => array(
 						'public' => true,
@@ -172,10 +174,7 @@ class Newsletter_Abilities extends Registrar {
 
 			'jetpack-newsletter/get-subscriber-stats' => array(
 				'label'               => __( 'Get Newsletter subscriber stats', 'jetpack' ),
-				'description'         => __(
-					'Return aggregate subscriber counts for the site. Always returns { all: int, email: int, paid: int }: all is the total subscriber count (email + WordPress.com followers); email is the subset that receives email; paid is the subset on a paid newsletter plan. Numbers are fetched from WordPress.com and cached locally for one hour, so transient network errors yield a stale-but-non-zero response when one is available. Requires an active Jetpack connection — sites without one return jetpack_newsletter_not_connected.',
-					'jetpack'
-				),
+				'description'         => 'Return aggregate subscriber counts for the site. Always returns { all: int, email: int, paid: int }: all is the total subscriber count (email + WordPress.com followers); email is the subset that receives email; paid is the subset on a paid newsletter plan. Numbers are fetched from WordPress.com and cached locally for one hour, so transient network errors yield a stale-but-non-zero response when one is available. Requires an active Jetpack connection — sites without one return jetpack_newsletter_not_connected.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -198,6 +197,7 @@ class Newsletter_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'show_in_rest' => true,
 					'mcp'          => array(
 						'public' => true,
@@ -236,19 +236,6 @@ class Newsletter_Abilities extends Registrar {
 	}
 
 	/**
-	 * Transient key for the wpcom subscriber-stats response.
-	 */
-	private const SUBSCRIBER_STATS_CACHE_KEY = 'jetpack_newsletter_subscriber_stats';
-
-	/**
-	 * Transient TTL for subscriber-stats responses, in seconds.
-	 *
-	 * Matches the existing legacy widget pattern of an hour-long cache so
-	 * agents calling this ability repeatedly don't fan out to wpcom.
-	 */
-	private const SUBSCRIBER_STATS_CACHE_TTL = HOUR_IN_SECONDS;
-
-	/**
 	 * Execute: fetch (and cache) aggregate subscriber counts from WordPress.com.
 	 *
 	 * @param array|null $input Unused — input schema accepts no parameters.
@@ -257,62 +244,17 @@ class Newsletter_Abilities extends Registrar {
 	public static function get_subscriber_stats( $input = null ) {
 		unset( $input );
 
-		$cached = get_transient( self::SUBSCRIBER_STATS_CACHE_KEY );
-		if ( is_array( $cached ) ) {
-			return $cached;
+		$data = Jetpack_Subscriber_Data::get_stats();
+		if ( is_wp_error( $data ) ) {
+			return $data;
 		}
 
-		if ( ! class_exists( 'Jetpack' ) || ! Jetpack::is_connection_ready() ) {
-			return new \WP_Error(
-				'jetpack_newsletter_not_connected',
-				__( 'Subscriber stats are only available on Jetpack-connected sites. Connect Jetpack and retry.', 'jetpack' )
-			);
-		}
-
-		$site_id = (int) Jetpack_Options::get_option( 'id' );
-		if ( $site_id <= 0 ) {
-			return new \WP_Error(
-				'jetpack_newsletter_not_connected',
-				__( 'No Jetpack site ID is registered. Connect Jetpack and retry.', 'jetpack' )
-			);
-		}
-
-		$response = Client::wpcom_json_api_request_as_blog(
-			sprintf( '/sites/%d/subscribers/stats', $site_id ),
-			'2',
-			array(),
-			null,
-			'wpcom'
-		);
-
-		if ( is_wp_error( $response ) ) {
-			return new \WP_Error(
-				'jetpack_newsletter_subscriber_stats_unavailable',
-				$response->get_error_message()
-			);
-		}
-
-		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
-			return new \WP_Error(
-				'jetpack_newsletter_subscriber_stats_unavailable',
-				__( 'WordPress.com did not return subscriber stats. Retry shortly.', 'jetpack' )
-			);
-		}
-
-		$body   = json_decode( wp_remote_retrieve_body( $response ), true );
-		$counts = is_array( $body ) && isset( $body['counts'] ) && is_array( $body['counts'] )
-			? $body['counts']
-			: array();
-
-		$stats = array(
+		$counts = $data['counts'];
+		return array(
 			'all'   => isset( $counts['all_subscribers'] ) ? (int) $counts['all_subscribers'] : 0,
 			'email' => isset( $counts['email_subscribers'] ) ? (int) $counts['email_subscribers'] : 0,
 			'paid'  => isset( $counts['paid_subscribers'] ) ? (int) $counts['paid_subscribers'] : 0,
 		);
-
-		set_transient( self::SUBSCRIBER_STATS_CACHE_KEY, $stats, self::SUBSCRIBER_STATS_CACHE_TTL );
-
-		return $stats;
 	}
 
 	/**
@@ -390,9 +332,9 @@ class Newsletter_Abilities extends Registrar {
 	private static function settings_map(): array {
 		return array(
 			'subscribe_post_end_enabled' => array(
-				'option'  => 'stb_enabled',
+				'option'  => 'jetpack_subscriptions_subscribe_post_end_enabled',
 				'type'    => self::TYPE_BOOL,
-				'default' => 1,
+				'default' => 0,
 			),
 			'subscribe_comments_enabled' => array(
 				'option'  => 'stc_enabled',

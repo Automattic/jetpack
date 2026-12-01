@@ -470,13 +470,15 @@ class Help_Center {
 		}
 
 		/*
-		* Atomic sites have the WP.com blog ID stored as a Jetpack option. This code deliberately
-		* doesn't use `Jetpack_Options::get_option` so it works even when Jetpack has not been loaded.
-		*/
-		$jetpack_options = get_option( 'jetpack_options' );
-		if ( is_array( $jetpack_options ) && isset( $jetpack_options['id'] ) ) {
-			$site = (int) $jetpack_options['id'];
-		} else {
+		 * Use the WP.com blog ID of wpcomsh or WP.com when it is loaded. Otherwise, read it through
+		 * `Jetpack_Options`, which reads the platform's external storage before the `jetpack_options`
+		 * row. After a site migration onto Atomic, the row can lack the ID.
+		 */
+		$site = function_exists( '_wpcom_get_current_blog_id' ) ? (int) \_wpcom_get_current_blog_id() : 0;
+		if ( ! $site && class_exists( 'Jetpack_Options' ) ) {
+			$site = (int) \Jetpack_Options::get_option( 'id' );
+		}
+		if ( ! $site ) {
 			$site = get_current_blog_id();
 		}
 
@@ -882,12 +884,14 @@ class Help_Center {
 			'html'       => '<div id="help-center-masterbar" />',
 			'class'      => 'menupop',
 			'target'     => '_blank',
+			'title'      => $tooltip,
 		);
 		if ( $show_label ) {
 			$meta['class'] .= ' has-help-entry-label';
 		}
 
-		$title = '<span title="' . esc_attr( $tooltip ) . '">' . self::get_admin_bar_icons() . '</span>';
+		$icon  = function_exists( 'wp_is_valid_icon_name' ) ? 'core-admin/help' : false;
+		$title = $icon ? '' : '<span>' . self::get_admin_bar_icons() . '</span>';
 		if ( $show_label ) {
 			$title .= '<span class="help-center-entry-label" aria-hidden="true"><span>' . esc_html( $menu_title ) . '</span></span>';
 		}
@@ -896,6 +900,7 @@ class Help_Center {
 			array(
 				'id'     => 'help-center',
 				'title'  => $title,
+				'icon'   => $icon,
 				'parent' => 'top-secondary',
 				'href'   => $this->get_help_center_url(),
 				'meta'   => $meta,

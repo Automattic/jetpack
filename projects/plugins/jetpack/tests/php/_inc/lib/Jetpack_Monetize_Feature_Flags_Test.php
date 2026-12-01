@@ -52,8 +52,9 @@ class Jetpack_Monetize_Feature_Flags_Test extends WP_UnitTestCase {
 					'ATOMIC_CLIENT_ID'     => 2,
 					'WPCOMSH__PLUGIN_FILE' => 'wpcomsh.php',
 				),
-				false,
+				true,
 			),
+			'flag turned on, Simple'   => array( true, array( 'IS_WPCOM' => true ), false ),
 		);
 	}
 
@@ -62,10 +63,10 @@ class Jetpack_Monetize_Feature_Flags_Test extends WP_UnitTestCase {
 	 *
 	 * @param bool  $flag_on   Whether to turn the flag on.
 	 * @param array $constants Host constants to set.
-	 * @param bool  $available Whether the module should be available.
+	 * @param bool  $available Whether the module, and the Monetize plans link, should be available.
 	 */
 	#[DataProvider( 'provide_flag_states' )]
-	public function test_module_is_available_only_with_the_flag_on_off_the_wpcom_platform( $flag_on, $constants, $available ) {
+	public function test_module_and_newsletter_plans_link_need_the_flag_on_off_simple( $flag_on, $constants, $available ) {
 		if ( $flag_on ) {
 			add_filter( 'jetpack_feature_flag_enabled_' . Dashboard::FEATURE_FLAG, '__return_true' );
 		}
@@ -74,5 +75,8 @@ class Jetpack_Monetize_Feature_Flags_Test extends WP_UnitTestCase {
 		}
 
 		$this->assertSame( $available, in_array( Jetpack_Monetize_Feature_Flags::MODULE, Jetpack::get_available_modules(), true ) );
+		// The module is never activated here, so this is the link a switched-off module gets.
+		$default = 'https://cloud.jetpack.com/monetize/payments/example.org';
+		$this->assertSame( $available ? Dashboard::get_tab_url( 'payments' ) : $default, apply_filters( 'jetpack_newsletter_payment_plans_url', $default ) );
 	}
 }
