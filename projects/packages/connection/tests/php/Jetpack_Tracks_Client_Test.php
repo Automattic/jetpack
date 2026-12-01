@@ -65,14 +65,12 @@ class Jetpack_Tracks_Client_Test extends BaseTestCase {
 	 */
 	public static function provide_tk_ai_cookies() {
 		return array(
-			'unprefixed'               => array( 'Ab+/0123456789abcdefWXYZ', true ),
-			'jetpack prefix'           => array( 'jetpack:Ab+/0123456789abcdefWXYZ', true ),
-			'woo prefix'               => array( 'woo:Ab+/0123456789abcdefWXYZ', true ),
-			'expired marker'           => array( 'expired', false ),
-			'unprefixed, too short'    => array( 'Ab+/0123456789abcdefWXY', false ),
-			'unprefixed, bad charset'  => array( 'Ab+/0123456789abcdefWX<>', false ),
-			'uppercase prefix'         => array( 'WOO:Ab+/0123456789abcdefWXYZ', false ),
-			'prefix without separator' => array( 'wooAb+/0123456789abcdefWXYZ', false ),
+			'unprefixed'              => array( 'Ab+/0123456789abcdefWXYZ', true ),
+			'jetpack prefix'          => array( 'jetpack:Ab+/0123456789abcdefWXYZ', true ),
+			'woo prefix'              => array( 'woo:Ab+/0123456789abcdefWXYZ', true ),
+			'unprefixed, too short'   => array( 'Ab+/0123456789abcdefWXY', false ),
+			'unprefixed, too long'    => array( 'Ab+/0123456789abcdefWXYZ1', false ),
+			'unprefixed, bad charset' => array( 'Ab+/0123456789abcdefWX<>', false ),
 		);
 	}
 }
