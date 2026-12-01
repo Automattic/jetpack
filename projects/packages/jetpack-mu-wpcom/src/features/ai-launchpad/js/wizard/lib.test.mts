@@ -27,6 +27,7 @@ import {
 	rewaitOnReturn,
 	rewaitOtherOnReturn,
 	showsSetupChoice,
+	stuckTool,
 	viewedStep,
 	type WizardState,
 } from './lib.ts';
@@ -120,19 +121,19 @@ describe( 'opening on the AI tool view', () => {
 } );
 
 describe( 'waiting again on return to the tab', () => {
-	for ( const [ readOnly, connected, timedOut, remote, tool ] of [
+	for ( const [ readOnly, connected, stuck, remote, tool ] of [
 		[ true, [ 'chatgpt' ], null, false, 'chatgpt' ],
 		[ false, [], 'claude', true, 'claude' ],
 		[ false, [], 'claude', false, null ],
 		[ false, [ 'claude' ], 'claude', true, null ],
 		[ false, [], null, true, null ],
 	] as const ) {
-		it( `waits for ${ tool } (read-only ${ readOnly }, connected ${ connected.join( '+' ) || 'nothing' }, timed out ${ timedOut }, remote ${ remote })`, () => {
+		it( `waits for ${ tool } (read-only ${ readOnly }, connected ${ connected.join( '+' ) || 'nothing' }, stuck ${ stuck }, remote ${ remote })`, () => {
 			assert.equal(
 				rewaitOnReturn( {
 					readOnly,
 					connected: [ ...connected ],
-					timedOut,
+					stuck,
 					pollsRemotely: remote,
 				} ),
 				tool
@@ -164,19 +165,19 @@ describe( 'checking once on return to the tab', () => {
 		otherConnected: false,
 		readOnly: false,
 		connected: [],
-		timedOut: null,
+		stuck: null,
 		otherTimedOut: null,
 		pollsRemotely: false,
 	};
 	for ( const [ name, state, checks ] of [
 		[ 'with nothing waited for', {}, true ],
-		[ 'after a local wait timed out', { timedOut: 'claude' }, true ],
+		[ 'after a local wait timed out', { stuck: 'claude' }, true ],
 		[ 'once another AI tool connected', { waitingForOther: true, otherConnected: true }, true ],
 		[ 'while waiting for a tool', { waitingFor: 'claude' }, false ],
 		[ 'once both tools connected', { connected: [ 'chatgpt', 'claude' ] }, false ],
 		[ 'while waiting for another AI tool', { waitingForOther: true }, false ],
 		[ 'while read-only waits again', { readOnly: true, connected: [ 'chatgpt' ] }, false ],
-		[ 'when a remote wait waits again', { timedOut: 'claude', pollsRemotely: true }, false ],
+		[ 'when a remote wait waits again', { stuck: 'claude', pollsRemotely: true }, false ],
 		[ 'after a local wait for another AI tool timed out', { otherTimedOut: 1 }, true ],
 		[
 			'when a remote wait for another AI tool waits again',
@@ -188,6 +189,33 @@ describe( 'checking once on return to the tab', () => {
 			assert.equal(
 				checkOnReturn( { ...idle, ...state, connected: [ ...( state.connected ?? [] ) ] } ),
 				checks
+			);
+		} );
+	}
+} );
+
+describe( 'Try again', () => {
+	const clickedAt = 1_000_000;
+	const back = {
+		waitingFor: 'claude',
+		connected: [],
+		waitStartedAt: clickedAt,
+		now: clickedAt + 30_000,
+		backOnTab: true,
+		timedOut: false,
+	} as const;
+	for ( const [ name, state, stuck ] of [
+		[ 'back on the tab 30 seconds after the click', {}, 'claude' ],
+		[ 'back on the tab under 30 seconds after the click', { now: clickedAt + 29_999 }, null ],
+		[ 'while the tab hasn’t been shown again', { backOnTab: false }, null ],
+		[ 'once the check finds the tool connected', { connected: [ 'claude' ] }, null ],
+		[ 'when the wait times out', { backOnTab: false, now: clickedAt, timedOut: true }, 'claude' ],
+		[ 'when a read-only wait times out', { connected: [ 'claude' ], timedOut: true }, null ],
+	] as const ) {
+		it( `${ stuck ? 'offers' : 'does not offer' } Try again ${ name }`, () => {
+			assert.equal(
+				stuckTool( { ...back, ...state, connected: [ ...( state.connected ?? [] ) ] } ),
+				stuck
 			);
 		} );
 	}
@@ -416,41 +444,73 @@ describe( 'rotating placeholder', () => {
 
 describe( 'AI tool view', () => {
 	it( 'starts on the choice of AI tool', () => {
-		assert.equal( aiToolView( [], null, false ), 'choose' );
+		assert.equal( aiToolView( [], null, false, null, false ), 'choose' );
 	} );
 
 	it( 'waits after a Connect click', () => {
-		assert.equal( aiToolView( [], 'claude', false ), 'waiting' );
+		assert.equal( aiToolView( [], 'claude', false, null, false ), 'waiting' );
 	} );
 
 	it( 'shows one tool as connected, even while waiting on the other', () => {
-		assert.equal( aiToolView( [ 'chatgpt' ], null, false ), 'connected' );
-		assert.equal( aiToolView( [ 'chatgpt' ], 'claude', false ), 'waiting' );
+		assert.equal( aiToolView( [ 'chatgpt' ], null, false, null, false ), 'connected' );
+		assert.equal( aiToolView( [ 'chatgpt' ], 'claude', false, null, false ), 'waiting' );
+	} );
+
+	it( 'says a stuck tool isn’t connected, even while a wait for it runs again', () => {
+		assert.equal( aiToolView( [], null, false, 'claude', false ), 'stuck' );
+		assert.equal( aiToolView( [], 'claude', false, 'claude', false ), 'stuck' );
+	} );
+
+	it( 'drops the stuck title once another AI tool connects', () => {
+		assert.equal( aiToolView( [], null, false, 'claude', true ), 'choose' );
+	} );
+
+	it( 'keeps the connected title while the other tool is stuck', () => {
+		assert.equal( aiToolView( [ 'chatgpt' ], 'claude', false, 'claude', false ), 'connected' );
 	} );
 
 	it( 'shows both tools as connected once each one is', () => {
-		assert.equal( aiToolView( [ 'chatgpt', 'claude' ], null, false ), 'both_connected' );
+		assert.equal(
+			aiToolView( [ 'chatgpt', 'claude' ], null, false, 'claude', false ),
+			'both_connected'
+		);
 	} );
 
 	it( 'puts read-only access ahead of every other state', () => {
-		assert.equal( aiToolView( [ 'claude' ], 'claude', true ), 'read_only' );
-		assert.equal( aiToolView( [ 'chatgpt', 'claude' ], null, true ), 'read_only' );
+		assert.equal( aiToolView( [ 'claude' ], 'claude', true, 'claude', false ), 'read_only' );
+		assert.equal( aiToolView( [ 'chatgpt', 'claude' ], null, true, null, false ), 'read_only' );
 	} );
 } );
 
 describe( 'AI tool row status', () => {
 	it( 'shows Connect on a tool that is neither connected nor waiting', () => {
-		assert.equal( aiToolRowStatus( 'chatgpt', [], null, false ), null );
-		assert.equal( aiToolRowStatus( 'chatgpt', [], 'claude', false ), null );
+		assert.equal( aiToolRowStatus( 'chatgpt', [], null, false, null ), null );
+		assert.equal( aiToolRowStatus( 'chatgpt', [], 'claude', false, null ), null );
 	} );
 
 	it( 'shows Waiting only on the tool being waited for', () => {
-		assert.equal( aiToolRowStatus( 'claude', [], 'claude', false ), 'waiting' );
+		assert.equal( aiToolRowStatus( 'claude', [], 'claude', false, null ), 'waiting' );
 	} );
 
+	for ( const [ name, connected, waitingFor ] of [
+		[ 'once its wait timed out', [], null ],
+		[ 'while a wait for it runs again', [], 'claude' ],
+		[ 'while the other tool is connected', [ 'chatgpt' ], null ],
+	] as const ) {
+		it( `offers Try again on a stuck tool ${ name }`, () => {
+			assert.equal(
+				aiToolRowStatus( 'claude', [ ...connected ], waitingFor, false, 'claude' ),
+				'stuck'
+			);
+		} );
+	}
+
 	it( 'shows Connected, or Read only with read-only access', () => {
-		assert.equal( aiToolRowStatus( 'claude', [ 'claude' ], 'claude', false ), 'connected' );
-		assert.equal( aiToolRowStatus( 'claude', [ 'claude' ], null, true ), 'read_only' );
+		assert.equal(
+			aiToolRowStatus( 'claude', [ 'claude' ], 'claude', false, 'claude' ),
+			'connected'
+		);
+		assert.equal( aiToolRowStatus( 'claude', [ 'claude' ], null, true, null ), 'read_only' );
 	} );
 } );
 
