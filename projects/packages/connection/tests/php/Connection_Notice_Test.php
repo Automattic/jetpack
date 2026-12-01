@@ -87,6 +87,7 @@ class Connection_Notice_Test extends TestCase {
 		$output = $this->render_notice();
 
 		$this->assertStringContainsString( 'id="jetpack-delete-owner-notice-transfer"', $output );
+		$this->assertStringContainsString( 'window.jpTracksContext.blog_id = 12345;', implode( '', (array) wp_scripts()->get_data( self::OWNER_SCRIPT_HANDLE, 'before' ) ) );
 		$this->assertStringNotContainsString( self::CANNOT_TRANSFER_TEXT, $output );
 		$this->assertTrue( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
 	}
