@@ -896,6 +896,19 @@ describe( 'LeaderboardChart', () => {
 			expect( screen.getByText( '12500$' ) ).toBeInTheDocument();
 		} );
 
+		it( 'drops the figure columns with the current period, so the rows keep two tracks', async () => {
+			const user = userEvent.setup();
+			render( chart( { withComparison: true, showLegend: true, legend: { interactive: true } } ) );
+
+			expect( grid() ).toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(4, auto)' } );
+
+			await user.click( screen.getByRole( 'button', { name: /Current period/ } ) );
+
+			expect( grid() ).not.toHaveAttribute( 'style' );
+			expect( screen.queryByText( '62$' ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( '+195%' ) ).not.toBeInTheDocument();
+		} );
+
 		it( 'draws no figure without a column for it', () => {
 			render( chart( { withComparison: true, figureColumns: undefined } ) );
 
