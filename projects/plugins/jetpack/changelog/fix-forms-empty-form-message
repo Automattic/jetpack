@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Forms: Show "The form you are trying to submit is empty." when a single-step form is submitted with every field blank.
