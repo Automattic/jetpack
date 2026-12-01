@@ -13,16 +13,18 @@ import type { TabValue } from '../../data/tabs';
 /**
  * The fee upgrade URL, returning to the tab it was opened from rather than Overview.
  *
- * @param url - The URL, whose `redirect_to` opens Overview.
+ * @param url - The URL, whose `redirect_to` and `back_to` open Overview.
  * @param tab - The tab the link shows on.
  * @return The URL.
  */
 function returnToTab( url: string, tab: TabValue ): string {
 	try {
 		const parsed = new URL( url );
-		const back = parsed.searchParams.get( 'redirect_to' );
-		if ( back && tab !== 'overview' ) {
-			parsed.searchParams.set( 'redirect_to', new URL( getTabHref( tab ), back ).href );
+		for ( const param of [ 'redirect_to', 'back_to' ] ) {
+			const back = parsed.searchParams.get( param );
+			if ( back && tab !== 'overview' ) {
+				parsed.searchParams.set( param, new URL( getTabHref( tab ), back ).href );
+			}
 		}
 		return parsed.href;
 	} catch {

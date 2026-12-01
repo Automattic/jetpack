@@ -30,11 +30,12 @@ class Overview_Section_Test extends BaseTestCase {
 		$this->assertSame( '', ( new Overview() )->get_state()['feeUpgradeUrl'] );
 	}
 
-	public function test_fee_upgrade_opens_wpcom_plans_on_wpcom() {
+	public function test_fee_upgrade_opens_the_wpcom_upgrade_flow_on_wpcom() {
 		Constants::set_constant( 'IS_WPCOM', true );
+		$back = rawurlencode( Dashboard::get_tab_url( 'overview' ) );
 
 		$this->assertSame(
-			'https://wordpress.com/plans/example.org?redirect_to=' . rawurlencode( Dashboard::get_tab_url( 'overview' ) ),
+			'https://wordpress.com/setup/plan-upgrade?siteSlug=example.org&back_to=' . $back . '&redirect_to=' . $back,
 			( new Overview() )->get_state()['feeUpgradeUrl']
 		);
 	}

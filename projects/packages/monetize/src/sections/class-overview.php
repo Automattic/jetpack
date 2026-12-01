@@ -48,21 +48,26 @@ class Overview implements Dashboard_Section {
 			'hasSimplePayments' => Current_Plan::supports( 'simple-payments' ),
 			// The payments fee the upgrade brings: Jetpack Pro's 2%, or 0% on WordPress.com's top plans.
 			'upgradeCommission' => $is_wpcom ? 0 : 0.02,
-			// WordPress.com's own plans page, since the shared upgrade link asks for the Ads feature.
-			'feeUpgradeUrl'     => $is_wpcom ? self::get_wpcom_plans_url() : '',
+			// WordPress.com's upgrade flow with every higher plan, since the shared upgrade link asks for the Ads feature.
+			'feeUpgradeUrl'     => $is_wpcom ? self::get_wpcom_upgrade_url() : '',
 		);
 	}
 
 	/**
-	 * WordPress.com's plans page for the site, returning here.
+	 * WordPress.com's plan upgrade flow for the site, which comes back here after checkout or Back.
 	 *
 	 * @return string
 	 */
-	private static function get_wpcom_plans_url() {
+	private static function get_wpcom_upgrade_url() {
+		$back = rawurlencode( Dashboard::get_tab_url( 'overview' ) );
+
 		return add_query_arg(
-			'redirect_to',
-			rawurlencode( Dashboard::get_tab_url( 'overview' ) ),
-			'https://wordpress.com/plans/' . ( new Status() )->get_site_suffix()
+			array(
+				'siteSlug'    => rawurlencode( ( new Status() )->get_site_suffix() ),
+				'back_to'     => $back,
+				'redirect_to' => $back,
+			),
+			'https://wordpress.com/setup/plan-upgrade'
 		);
 	}
 
