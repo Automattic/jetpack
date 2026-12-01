@@ -57,6 +57,7 @@ src/default-dashboard-sections.php      # the package's own sections, registered
 docs/dashboard-sections.md              # how a section is registered, served and rendered (diagrams)
 src/widget-types.php                    # widget type API: registry helpers, metadata, availability filters
 docs/dashboard-widgets.md               # how a widget type is registered, served and imported (diagram)
+src/promos.php                          # promos: internal registry, availability gates, promo script data
 docs/whats-new-channels.md              # which page shows a What's new announcement: channels by route
 src/REST/class-api-proxy-controller.php # the WPCOM data proxy (PREFIX_CONFIG)
 src/REST/class-notices-controller.php   # /notices route
@@ -102,6 +103,10 @@ compare `WIDGET_API_VERSION`, and call `register_widget_types_from_manifest()` t
 manifest that plugin's wp-build generates. A renamed type declares `former_names`, and one that
 shows a paid Stats feature declares `plan_feature`; `docs/dashboard-widgets.md` covers both.
 
+Promos are internal to this package for now: `register_promo()` takes a placement, the copy, a CTA
+and an `is_available` rule, and `src/promos.php` gates and publishes them. It is not an extension
+point other plugins register through, so it carries no version to compare.
+
 ### Timing-dependent JS tests use fake timers
 
 Any Jest test that waits on time — `waitFor`, React Query updates, debounces, `setTimeout` — must
@@ -144,7 +149,8 @@ under `wpcom/v2` (see "Choosing a REST namespace" below).
 | `analytics` (Woo store reports)                          | `view_woocommerce_reports`                  | —                               |
 | `stats`                                                  | `view_stats`                                | `stats/referrers/spam/`         |
 | `wordads`                                                | `activate_wordads` (no role has it: admins) | —                               |
-| `subscribers` / `site-has-never-published-post`          | `view_stats`                                | —                               |
+| `subscribers` (only `counts`)                            | `view_stats`                                | —                               |
+| `site-has-never-published-post`                          | `view_stats`                                | —                               |
 | `jetpack-stats`                                          | `view_stats`                                | `jetpack-stats/user-feedback`   |
 | `jetpack-stats-dashboard`                                | `view_stats`                                | whole prefix (busts read cache) |
 | `commercial-classification`                              | `view_stats`                                | exact path                      |
@@ -661,7 +667,8 @@ return href ? <Link href={ href }>{ label }</Link> : <span>{ label }</span>;
 ```
 
 Pass `{ allowRelative: true }` only where the endpoint is known to return a root-relative path
-— currently just the file-download sinks, whose `relative_url` fallback has no scheme.
+on the site itself, such as the file-download sinks' `relative_url` fallback or the paths the edge
+logs keep for a page.
 
 Guard in the widget or route layer, either where the row is mapped or at the link itself, but
 never in `packages/data/`: some modules key comparison rows on the raw URL. Locally constructed

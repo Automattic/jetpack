@@ -16,7 +16,7 @@ use Automattic\Jetpack\Status\Host;
  */
 class Podcast {
 
-	const PACKAGE_VERSION = '2.2.8';
+	const PACKAGE_VERSION = '2.2.9';
 
 	/**
 	 * Whether the class has been initialized.
@@ -24,6 +24,58 @@ class Podcast {
 	 * @var bool
 	 */
 	private static $initialized = false;
+
+	/**
+	 * Limit a posts REST query to posts with an audio or podcast episode block
+	 * when the episode dashboard asks for it.
+	 *
+	 * @param array            $args    WP_Query args.
+	 * @param \WP_REST_Request $request REST request.
+	 * @return array
+	 */
+	public static function limit_episode_query( $args, $request ) {
+		if ( ! rest_sanitize_boolean( $request->get_param( 'jetpack_podcast_episodes' ) ) ) {
+			return $args;
+		}
+
+		$args['jetpack_podcast_episodes'] = true;
+		return $args;
+	}
+
+	/**
+	 * Restrict a flagged query to posts whose content has an audio or podcast episode block.
+	 *
+	 * @param string    $where WHERE clause.
+	 * @param \WP_Query $query Query.
+	 * @return string
+	 */
+	public static function limit_episode_where( $where, $query ) {
+		if ( ! $query->get( 'jetpack_podcast_episodes' ) ) {
+			return $where;
+		}
+
+		global $wpdb;
+		$audio   = '%' . $wpdb->esc_like( '<!-- wp:audio ' ) . '%';
+		$episode = '%' . $wpdb->esc_like( '<!-- wp:jetpack/podcast-episode ' ) . '%';
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared below.
+		return $where . $wpdb->prepare( " AND ( {$wpdb->posts}.post_content LIKE %s OR {$wpdb->posts}.post_content LIKE %s )", $audio, $episode );
+	}
+
+	/**
+	 * Mark posts in the podcast category in the Posts list.
+	 *
+	 * @param string[] $post_states Post states.
+	 * @param \WP_Post $post        Post object.
+	 * @return string[]
+	 */
+	public static function add_episode_post_state( $post_states, $post ) {
+		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+		if ( $category_id > 0 && has_category( $category_id, $post ) ) {
+			$post_states['jetpack_podcast_episode'] = __( 'Podcast episode', 'jetpack-podcast' );
+		}
+
+		return $post_states;
+	}
 
 	/**
 	 * Initialize the package. Loads unconditionally; callers decide whether to.
@@ -46,12 +98,16 @@ class Podcast {
 		// stats-tracked enclosure URLs) for the configured podcast category.
 		Customize_Feed::init();
 
+		add_filter( 'rest_post_query', array( __CLASS__, 'limit_episode_query' ), 10, 2 );
+		add_filter( 'posts_where', array( __CLASS__, 'limit_episode_where' ), 10, 2 );
+
 		Tracks::init();
 
 		Admin_Page::init();
 
 		if ( is_admin() ) {
 			New_Episode_Prefill::init();
+			add_filter( 'display_post_states', array( __CLASS__, 'add_episode_post_state' ), 10, 2 );
 		}
 
 		$host = new Host();

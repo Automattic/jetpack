@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+AI tab: Read Top AI companies from the grouped companies query, which counts served and blocked requests apart.

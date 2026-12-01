@@ -199,7 +199,11 @@ export function useAdsSettings( onSaved?: () => void ) {
 	}
 
 	const save = useCallback(
-		async ( key: AdsKey, value: boolean | string, request: () => Promise< unknown > ) => {
+		async (
+			key: AdsKey,
+			value: boolean | string,
+			request: () => Promise< unknown >
+		): Promise< boolean > => {
 			setRequested( prev => ( { ...prev, [ key ]: value } ) );
 			setSaveError( false );
 			try {
@@ -217,8 +221,10 @@ export function useAdsSettings( onSaved?: () => void ) {
 					queryClient.invalidateQueries( { queryKey: ADS_ACCOUNT_KEY } );
 				}
 				onSaved?.();
+				return true;
 			} catch {
 				setSaveError( true );
+				return false;
 			} finally {
 				setRequested( prev => {
 					const next = { ...prev };

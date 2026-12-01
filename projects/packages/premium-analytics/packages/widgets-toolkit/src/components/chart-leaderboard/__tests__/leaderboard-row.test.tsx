@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { category, tag } from '@wordpress/icons';
 /**
@@ -171,6 +171,10 @@ describe( 'resolveLeaderboardRowAction', () => {
 } );
 
 describe( 'buildLeaderboardRow', () => {
+	afterEach( () => {
+		jest.useRealTimers();
+	} );
+
 	it( 'wraps links and makes their media decorative', () => {
 		const row = buildLeaderboardRow( {
 			label: 'Alice',
@@ -336,6 +340,34 @@ describe( 'buildLeaderboardRow', () => {
 		expect( screen.getByTitle( 'Hello' ) ).toContainElement( screen.getByRole( 'presentation' ) );
 	} );
 
+	it( 'opens the report page of the row post type', () => {
+		Object.defineProperty( window, 'JetpackScriptData', {
+			configurable: true,
+			value: {
+				premium_analytics: {
+					single_report_pages: [ { path: 'page', entity: { kind: 'postType', name: 'page' } } ],
+				},
+			},
+		} );
+
+		try {
+			const row = buildLeaderboardRow( {
+				label: 'About',
+				media: { kind: 'none' },
+				action: { kind: 'postLink', id: 7, postType: 'page', search: {} },
+			} );
+
+			render( row.label );
+
+			expect( screen.getByRole( 'link', { name: 'About' } ) ).toHaveAttribute(
+				'href',
+				expect.stringMatching( /^\/report\/page\/7/ )
+			);
+		} finally {
+			delete window.JetpackScriptData;
+		}
+	} );
+
 	it( 'adds a "View" action beside the title when a post row also has a public URL', () => {
 		const row = buildLeaderboardRow( {
 			label: 'Hello',
@@ -482,11 +514,54 @@ describe( 'buildLeaderboardRow', () => {
 		const title = screen.getByRole( 'link', { name: /^Hello/ } );
 		expect( title ).toHaveAttribute( 'href', href );
 		expect( title ).toHaveAccessibleDescription( 'Published in this period' );
-		// The mark moves the row chrome to a wrapper, as a "View" action does, and the wrapper draws it.
+		// The mark moves the row chrome to a wrapper, as a "View" action does.
 		// eslint-disable-next-line testing-library/no-node-access -- The wrapper has no accessible query target.
 		const wrapper = title.parentElement;
-		expect( wrapper ).toHaveClass( 'row', 'indicated' );
+		expect( wrapper ).toHaveClass( 'row' );
+		expect( wrapper ).toContainElement( screen.getByTestId( 'leaderboard-row-mark' ) );
 		expect( title ).toHaveClass( 'titleLink' );
+	} );
+
+	it( 'opens the title when the mark over it is clicked, keeping a held modifier key', async () => {
+		const opened = jest.fn( ( event: MouseEvent ) => event.preventDefault() );
+		render(
+			buildLeaderboardRow( {
+				label: 'Hello',
+				media: { kind: 'none' },
+				action: { kind: 'postLink', id: 5, href: 'https://example.com/hello/', search: {} },
+				indicator: 'Published in this period',
+			} ).label
+		);
+		screen.getByRole( 'link', { name: /^Hello/ } ).addEventListener( 'click', opened );
+
+		const user = userEvent.setup();
+		await user.click( screen.getByTestId( 'leaderboard-row-mark' ) );
+		await user.keyboard( '{Meta>}' );
+		await user.click( screen.getByTestId( 'leaderboard-row-mark' ) );
+
+		expect( opened.mock.calls.map( ( [ event ] ) => event.metaKey ) ).toEqual( [ false, true ] );
+	} );
+
+	it( 'names the mark in a tooltip on hover, hidden from assistive tech', async () => {
+		jest.useFakeTimers();
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+		render(
+			buildLeaderboardRow( {
+				label: 'Hello',
+				media: { kind: 'none' },
+				action: { kind: 'postLink', id: 5, href: null, search: {} },
+				indicator: 'Published in this period',
+			} ).label
+		);
+
+		expect( screen.queryByTestId( 'leaderboard-row-mark-tooltip' ) ).not.toBeInTheDocument();
+
+		await user.hover( screen.getByTestId( 'leaderboard-row-mark' ) );
+		await act( () => jest.runAllTimersAsync() );
+
+		const tooltip = screen.getByTestId( 'leaderboard-row-mark-tooltip' );
+		expect( tooltip ).toHaveTextContent( 'Published in this period' );
+		expect( tooltip ).toHaveAttribute( 'aria-hidden', 'true' );
 	} );
 
 	it( 'returns chart button props for a drill-down without nesting an action', () => {

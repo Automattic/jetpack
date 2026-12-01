@@ -59,11 +59,12 @@ function waitForContainer( containerId ) {
  */
 function getNewScreenScript() {
 	const connection = window.JetpackConnection;
-	// An older shared script has neither the screen nor its selector.
+	// An older shared script has no screen.
 	if ( typeof connection?.IdentityCrisis !== 'function' ) {
 		return null;
 	}
-	const state = select( connection.CONNECTION_STORE_ID ).getIdentityCrisis();
+	// Another script can register an older store first, without the selector; the old screen shows then.
+	const state = select( connection.CONNECTION_STORE_ID )?.getIdentityCrisis?.();
 	return true === state?.useNewScreen ? connection : null;
 }
 
@@ -95,15 +96,19 @@ function renderInto( container, isNotice ) {
 
 	const root = WPElement.createRoot( container );
 	const newScreenScript = isNotice ? getNewScreenScript() : null;
+	const from = typeof consumerData.from === 'string' ? consumerData.from : undefined;
 
 	if ( newScreenScript ) {
-		const { IdentityCrisis, CONNECTION_FROM } = newScreenScript;
+		const { IdentityCrisis, CONNECTION_FROM, CONNECTION_STORE_ID, initializeTracksIdentity } =
+			newScreenScript;
+		// The new screen leaves identifying the viewer to Tracks to its host; the old one did it itself.
+		initializeTracksIdentity( select( CONNECTION_STORE_ID ).getUserConnectionData()?.currentUser );
 		root.render(
 			<div className="jp-identity-crisis-notice">
 				<IdentityCrisis
 					context="notice"
 					redirectUri={ redirectUri }
-					from={ CONNECTION_FROM.connectionSafeModeNotice }
+					from={ from || CONNECTION_FROM.connectionSafeModeNotice }
 				/>
 			</div>
 		);
@@ -117,6 +122,7 @@ function renderInto( container, isNotice ) {
 			apiRoot={ WP_API_root }
 			apiNonce={ WP_API_nonce }
 			redirectUri={ redirectUri }
+			from={ from }
 			tracksUserData={ tracksUserData || {} }
 			tracksEventData={ tracksEventData }
 			customContent={

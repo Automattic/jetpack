@@ -127,7 +127,13 @@ export { useStatsUtm, type StatsUtmParams, type StatsUtmResponse } from './use-s
 export { useStatsHighlights } from './use-stats-highlights';
 export type { StatsHighlightsParams, StatsHighlightsResponse } from './use-stats-highlights';
 export { useStatsTags, type StatsTagsParams, type StatsTagsResponse } from './use-stats-tags';
-export { useStatsDevices } from './use-stats-devices';
+export { useStatsDevices, useStatsDevicesPeriods } from './use-stats-devices';
+export { isAiProvidersRangeTooLong, useStatsAiProviders } from './use-stats-ai-providers';
+export { isTopAiUrlsRangeTooLong, useStatsTopAiUrls } from './use-stats-top-ai-urls';
+export {
+	isEdgeBotRequestsRangeTooLong,
+	useStatsEdgeBotRequests,
+} from './use-stats-edge-bot-requests';
 export {
 	useStatsAppSiteHasNeverPublishedPost,
 	type StatsAppSiteHasNeverPublishedPostParams,

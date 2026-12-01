@@ -9,7 +9,8 @@ import { usePayout } from '../../data/use-wpcom-ads-settings';
 import { useAdsAccount, useAdsEarnings } from '../../data/wordads';
 import EarningsCard from './earnings-card';
 import PaymentsCard from './payments-card';
-import { StartCard, UnsafeNotice, UpsellCard } from './status';
+import StartCard from './start-card';
+import { UnsafeNotice, UpsellCard } from './status';
 import './style.scss';
 
 const trackUpgradeClick = () => trackAdsEvent( 'upgrade_click' );
@@ -57,7 +58,7 @@ export default function Ads( { openTab }: { openTab: ( next: string ) => void } 
 
 	let start = null;
 	if ( ! active ) {
-		start = hasWordAds ? <StartCard openTab={ openTab } /> : <UpsellCard />;
+		start = hasWordAds ? <StartCard /> : <UpsellCard />;
 	}
 
 	return (

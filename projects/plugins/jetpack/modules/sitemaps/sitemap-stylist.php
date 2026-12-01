@@ -21,7 +21,7 @@ class Jetpack_Sitemap_Stylist {
 	 * Return the static layout followed by optional localized overrides.
 	 *
 	 * @since $$next-version$$
-	 * @return string[] Scheme-relative stylesheet URLs in cascade order.
+	 * @return string[] Stylesheet URLs in cascade order.
 	 */
 	public static function sitemap_stylesheet_urls() {
 		static $asset_version;
@@ -29,10 +29,18 @@ class Jetpack_Sitemap_Stylist {
 			// Hosted generators can have a fixed version, so version the asset independently.
 			$asset_version = md5_file( __DIR__ . '/sitemap.css' );
 		}
-		$urls = array(
+		$home_url = home_url( '/' );
+		$urls     = array(
 			add_query_arg( 'ver', $asset_version, plugins_url( 'sitemap.css', __FILE__ ) ),
-			add_query_arg( 'jetpack-sitemap', 'sitemap-labels.css', home_url( '/' ) ),
+			add_query_arg( 'jetpack-sitemap', 'sitemap-labels.css', $home_url ),
 		);
+		/**
+		 * Filters the layout stylesheet followed by optional localized overrides.
+		 *
+		 * @since $$next-version$$
+		 * @param string[] $urls Stylesheet URLs in cascade order, before scheme normalization.
+		 */
+		$urls = (array) apply_filters( 'jetpack_sitemap_stylesheet_urls', $urls );
 		return preg_replace( '/^https?:/', '', $urls );
 	}
 
