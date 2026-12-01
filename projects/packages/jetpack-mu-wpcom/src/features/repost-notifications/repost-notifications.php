@@ -9,7 +9,7 @@
  * Register the repost email setting and its field.
  */
 function wpcom_repost_notifications_settings_init() {
-	// Simple's social-notifications.php registers it too, until it is removed there.
+	// Simple's social-notifications.php registers it at priority 10, until it is removed there.
 	if ( isset( get_registered_settings()['social_notifications_reblog'] ) ) {
 		return;
 	}
@@ -25,7 +25,7 @@ add_action( 'admin_init', 'wpcom_repost_notifications_settings_init', 20 );
  */
 function wpcom_repost_notifications_settings_section() {
 	?>
-	<script type="text/javascript">
+	<script>
 	jQuery( function ( $ ) {
 		var label = $( '#social_notifications_reblog' ).parent( 'label' ),
 			table = label.closest( 'table' ),
