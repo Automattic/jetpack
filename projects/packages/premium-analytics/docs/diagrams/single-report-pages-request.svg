@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 440" width="1120" height="440" role="img" aria-label="Opening /report/book/42: the route guard finds the record with path book in the script data, checks the id and writes it into the URL; the header is drawn from the entity's REST record, and every widget of the layout receives the id in its report params and requests its own data.">
+  <style>
+    text { font: 12px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1f2328; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+    .title { font-weight: 600; }
+    .muted { fill: #57606a; }
+    .box { fill: #ffffff; stroke: #1f2328; stroke-width: 1.2; }
+    .box-accent { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.4; }
+    .lane { fill: #f6f8fa; stroke: #d0d7de; stroke-width: 1; }
+    .edge { stroke: #1f2328; stroke-width: 1.3; fill: none; }
+    .edge-dashed { stroke-dasharray: 5 4; }
+    .arrowhead { fill: #1f2328; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e6edf3; }
+      .muted { fill: #8b949e; }
+      .box { fill: #0d1117; stroke: #e6edf3; }
+      .box-accent { fill: #0c2d6b; stroke: #58a6ff; }
+      .lane { fill: #161b22; stroke: #30363d; }
+      .edge { stroke: #e6edf3; }
+      .arrowhead { fill: #e6edf3; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="arrowhead" d="M 0 0 L 10 5 L 0 10 z"/>
+    </marker>
+  </defs>
+  <rect class="lane" x="15" y="20" width="1090" height="235" rx="6"/>
+  <text class="title" x="25" y="42" text-anchor="start">Client (SPA)</text>
+  <rect class="lane" x="15" y="295" width="1090" height="130" rx="6"/>
+  <text class="title" x="25" y="317" text-anchor="start">Server</text>
+  <rect class="box" x="30" y="95" width="150" height="90" rx="4"/>
+  <text class="title" x="105" y="132" text-anchor="middle">A link opens</text>
+  <text class="mono" x="105" y="152" text-anchor="middle">/report/book/42</text>
+  <rect class="box" x="205" y="70" width="250" height="140" rx="4"/>
+  <text class="title" x="330" y="98" text-anchor="middle">Route guard</text>
+  <text class="muted" x="330" y="120" text-anchor="middle">finds the record with path book</text>
+  <text class="muted" x="330" y="138" text-anchor="middle">checks 42 against id_pattern</text>
+  <text class="muted" x="330" y="156" text-anchor="middle">writes post_id=42 and the</text>
+  <text class="muted" x="330" y="174" text-anchor="middle">date range into the URL</text>
+  <text class="muted" x="330" y="196" text-anchor="middle">else: back to the dashboard</text>
+  <rect class="box-accent" x="480" y="70" width="290" height="140" rx="4"/>
+  <text class="title" x="625" y="98" text-anchor="middle">Header</text>
+  <text class="mono" x="625" y="122" text-anchor="middle">getEntityRecord( 'postType',</text>
+  <text class="mono" x="625" y="138" text-anchor="middle">'book', 42, { context: 'view' } )</text>
+  <text class="muted" x="625" y="164" text-anchor="middle">title, image, publish date</text>
+  <text class="muted" x="625" y="182" text-anchor="middle">and the View button</text>
+  <rect class="box-accent" x="795" y="70" width="295" height="140" rx="4"/>
+  <text class="title" x="942" y="98" text-anchor="middle">Widgets</text>
+  <text class="muted" x="942" y="122" text-anchor="middle">the reader's arrangement,</text>
+  <text class="muted" x="942" y="140" text-anchor="middle">else default_layout</text>
+  <text class="mono" x="942" y="166" text-anchor="middle">reportParams.post_id = 42</text>
+  <text class="muted" x="942" y="184" text-anchor="middle">in every widget</text>
+  <polyline class="edge" points="180,140 205,140" marker-end="url(#arrow)"/>
+  <polyline class="edge" points="455,140 480,140" marker-end="url(#arrow)"/>
+  <polyline class="edge" points="330,70 330,52 942,52 942,70" marker-end="url(#arrow)"/>
+  <line class="edge edge-dashed" x1="15" y1="275" x2="1105" y2="275"/>
+  <text class="muted" x="25" y="271" text-anchor="start">HTTP</text>
+  <rect class="box" x="205" y="335" width="250" height="75" rx="4"/>
+  <text class="title" x="330" y="360" text-anchor="middle">The page record</text>
+  <text class="mono" x="330" y="378" text-anchor="middle">premium_analytics.</text>
+  <text class="mono" x="330" y="394" text-anchor="middle">single_report_pages</text>
+  <rect class="box" x="480" y="335" width="290" height="75" rx="4"/>
+  <text class="title" x="625" y="360" text-anchor="middle">The entity's REST record</text>
+  <text class="mono" x="625" y="378" text-anchor="middle">title.rendered, featured_media,</text>
+  <text class="mono" x="625" y="394" text-anchor="middle">date, link</text>
+  <rect class="box" x="795" y="335" width="295" height="75" rx="4"/>
+  <text class="title" x="942" y="360" text-anchor="middle">The widgets' data</text>
+  <text class="muted" x="942" y="378" text-anchor="middle">each widget requests its own,</text>
+  <text class="muted" x="942" y="394" text-anchor="middle">scoped to that id</text>
+  <polyline class="edge edge-dashed" points="330,335 330,210" marker-end="url(#arrow)"/>
+  <text class="muted" x="356" y="289" text-anchor="middle">inline</text>
+  <polyline class="edge" points="625,335 625,210" marker-end="url(#arrow)"/>
+  <polyline class="edge" points="942,335 942,210" marker-end="url(#arrow)"/>
+</svg>
