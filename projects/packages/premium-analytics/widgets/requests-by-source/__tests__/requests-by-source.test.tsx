@@ -2,6 +2,7 @@
  * External dependencies
  */
 import { useStatsEdgeBotRequests } from '@jetpack-premium-analytics/data';
+import { DIMMED_SERIES_OPACITY } from '@jetpack-premium-analytics/externals';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 /**
@@ -162,12 +163,12 @@ describe( 'RequestsBySource', () => {
 			// eslint-disable-next-line testing-library/no-node-access -- the marker is a swatch with no role or text, so the DOM is the only place to reach it.
 			screen.getByText( name ).firstElementChild;
 
-		expect( markerOf( 'Human' ) ).not.toHaveStyle( { opacity: '0.25' } );
+		expect( markerOf( 'Human' ) ).not.toHaveAttribute( 'style' );
 
 		await userEvent.click( screen.getByRole( 'button', { name: /AI bots/ } ) );
-		expect( markerOf( 'AI bots' ) ).not.toHaveStyle( { opacity: '0.25' } );
-		expect( markerOf( 'Human' ) ).toHaveStyle( { opacity: '0.25' } );
-		expect( markerOf( 'Blocked' ) ).toHaveStyle( { opacity: '0.25' } );
+		expect( markerOf( 'AI bots' ) ).not.toHaveAttribute( 'style' );
+		expect( markerOf( 'Human' ) ).toHaveStyle( { opacity: String( DIMMED_SERIES_OPACITY ) } );
+		expect( markerOf( 'Blocked' ) ).toHaveStyle( { opacity: String( DIMMED_SERIES_OPACITY ) } );
 		expect( screen.getByRole( 'button', { name: /Human/ } ) ).not.toHaveStyle( {
 			opacity: '0.25',
 		} );
