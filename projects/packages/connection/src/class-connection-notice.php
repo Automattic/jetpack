@@ -121,6 +121,13 @@ class Connection_Notice {
 		) . '</p>';
 
 		$cannot_transfer = ! $connection_manager->current_user_can_transfer_ownership();
+		$link_html       = array(
+			'a' => array(
+				'href'   => true,
+				'target' => true,
+				'rel'    => true,
+			),
+		);
 
 		if ( $cannot_transfer ) {
 			echo '<p>';
@@ -128,13 +135,7 @@ class Connection_Notice {
 				wp_kses(
 				/* translators: URL to contact Jetpack support. */
 					__( 'The connection owner cannot be changed from this page. Please <a href="%s" target="_blank" rel="noopener noreferrer">contact our support team</a> before deleting this user.', 'jetpack-connection' ),
-					array(
-						'a' => array(
-							'href'   => true,
-							'target' => true,
-							'rel'    => true,
-						),
-					)
+					$link_html
 				),
 				esc_url( Redirect::get_url( 'jetpack-contact-support' ) )
 			);
@@ -154,13 +155,7 @@ class Connection_Notice {
 			wp_kses(
 			/* translators: URL to Jetpack support doc regarding the primary user. */
 				__( "<a href='%s' target='_blank' rel='noopener noreferrer'>Learn more</a> about the connection owner and what will break if you do not have one.", 'jetpack-connection' ),
-				array(
-					'a' => array(
-						'href'   => true,
-						'target' => true,
-						'rel'    => true,
-					),
-				)
+				$link_html
 			),
 			esc_url( Redirect::get_url( 'jetpack-support-primary-user' ) )
 		);
@@ -173,13 +168,7 @@ class Connection_Notice {
 				wp_kses(
 				/* translators: URL to contact Jetpack support. */
 					__( 'As always, feel free to <a href="%s" target="_blank" rel="noopener noreferrer">contact our support team</a> if you have any questions.', 'jetpack-connection' ),
-					array(
-						'a' => array(
-							'href'   => true,
-							'target' => true,
-							'rel'    => true,
-						),
-					)
+					$link_html
 				),
 				esc_url( Redirect::get_url( 'jetpack-contact-support' ) )
 			);
