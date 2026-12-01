@@ -17,6 +17,7 @@ use Automattic\Jetpack_Boost\Lib\Critical_CSS\Display_Critical_CSS;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Generator;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Regenerate;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Source_Providers\Source_Providers;
+use Automattic\Jetpack_Boost\Lib\Environment_Change_Detector;
 use Automattic\Jetpack_Boost\Lib\Premium_Features;
 use Automattic\Jetpack_Boost\REST_API\Contracts\Has_Always_Available_Endpoints;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\Update_Cloud_CSS;
@@ -39,11 +40,6 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	const REGENERATE_REASON_FOLLOWUP = 'followup';
 
 	const STYLE_REGENERATION_HOOK = 'jetpack_boost_cloud_css_style_regeneration';
-
-	/**
-	 * Post types whose saves can restyle every page.
-	 */
-	const STYLE_POST_TYPES = array( 'wp_template', 'wp_template_part', 'wp_global_styles', 'custom_css' );
 
 	/**
 	 * Critical CSS storage class instance.
@@ -214,11 +210,12 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	 * @return void
 	 */
 	public function handle_style_save( $post_id, $post, $update ) {
-		if ( 'publish' !== $post->post_status || ! in_array( $post->post_type, self::STYLE_POST_TYPES, true ) ) {
+		$restyles_every_page = in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) || in_array( $post->post_type, Environment_Change_Detector::STYLE_POST_TYPES, true );
+		if ( 'publish' !== $post->post_status || ! $restyles_every_page ) {
 			return;
 		}
 
-		// Core inserts an empty Global Styles post when an editor first loads; that changes nothing.
+		// Core inserts an empty Global Styles post the first time an editor loads, so only updates are saves.
 		if ( ! $update && 'wp_global_styles' === $post->post_type ) {
 			return;
 		}
