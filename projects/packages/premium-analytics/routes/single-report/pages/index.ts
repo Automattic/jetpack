@@ -4,7 +4,7 @@
 import { authorAdapter } from './author';
 import { postAdapter } from './post';
 import { videoAdapter } from './video';
-import type { SingleReportAdapter } from './adapter';
+import type { SingleReportAdapter } from '../../components';
 import type { SingleReportPageRecord } from '../registry';
 
 // The adapters by record `path`.
@@ -30,13 +30,3 @@ export function getSingleReportAdapter(
 
 	return page.entity?.kind === 'postType' ? ADAPTERS.post : undefined;
 }
-
-export type {
-	EntitySummary,
-	HeaderContext,
-	SectionScope,
-	SectionState,
-	SectionsContext,
-	SingleReportAdapter,
-	SingleReportHeaderSlots,
-} from './adapter';

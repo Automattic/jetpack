@@ -18,7 +18,7 @@ import placeholders from '../../detail-header.module.scss';
 import { isEmailSection } from './config';
 import styles from './post-header-slots.module.scss';
 import type { PostSummary } from './use-post-summary';
-import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
+import type { HeaderContext, SingleReportHeaderSlots } from '../../../components';
 
 /**
  * The post/page identity for the page header: featured-image thumbnail (or a

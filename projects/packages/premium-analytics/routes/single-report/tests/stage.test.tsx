@@ -8,7 +8,7 @@ import { useCallback } from '@wordpress/element';
 import { getNoticeAnnouncement, getNoticeText } from '../../../tests/js/notice-test-utils';
 import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../../widget-module-i18n';
 import { stage } from '../stage';
-import type { EntitySummary, SingleReportAdapter } from '../pages';
+import type { EntitySummary, SingleReportAdapter } from '../../components';
 import type { PeriodChange } from '@jetpack-premium-analytics/data';
 import type { DataFormControlProps } from '@jetpack-premium-analytics/externals';
 import type { ReactNode } from 'react';

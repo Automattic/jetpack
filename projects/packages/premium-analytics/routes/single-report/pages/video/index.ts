@@ -7,8 +7,8 @@ import { __ } from '@wordpress/i18n';
  */
 import { useVideoSummary } from './use-video-summary';
 import { videoHeaderSlots } from './video-header-slots';
-import type { SingleReportAdapter } from '../adapter';
 import type { VideoSummary } from './use-video-summary';
+import type { SingleReportAdapter } from '../../../components';
 
 /**
  * The video page: the VideoPress attachment's title, poster and upload date, from the

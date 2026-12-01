@@ -1,14 +1,18 @@
 /**
  * External dependencies
  */
-import { ReportScopeProvider } from '@jetpack-premium-analytics/data';
 import { useMemo } from '@wordpress/element';
+import { ReportScopeProvider } from '@jetpack-premium-analytics/data';
 /**
  * Internal dependencies
  */
-import { applyFixtureSiteSettings } from '../../../../../packages/widgets-toolkit/src/stories/fixture-site';
+import { applyFixtureSiteSettings } from '../../../../../../packages/widgets-toolkit/src/stories/fixture-site';
+import {
+	videoAdapter,
+	videoHeaderSlots,
+	type VideoSummary,
+} from '../../../../../single-report/pages/video';
 import { buildControlFields } from '../../../controls';
-import { videoAdapter, videoHeaderSlots, type VideoSummary } from '../../../pages/video';
 import { SinglePageLayout } from '../single-page-layout';
 import { POSTER, UPLOAD_DATE } from './fixtures';
 import styles from './single-page-layout.stories.module.scss';

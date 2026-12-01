@@ -1,6 +1,11 @@
 /**
  * External dependencies
  */
+import { Page } from '@wordpress/admin-ui';
+import { useCallback, useEffect, useMemo } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
+import { Link, useSearch } from '@wordpress/route';
+import { WidgetDashboard, type DashboardWidget } from '@wordpress/widget-dashboard';
 import { ReportScopeProvider, isPlanDateLimitedSection } from '@jetpack-premium-analytics/data';
 import { PRESET_CUSTOM, type PrimaryPresetId } from '@jetpack-premium-analytics/datetime';
 import { Icon } from '@jetpack-premium-analytics/externals';
@@ -26,31 +31,26 @@ import {
 	useTrackedDateRangeApply,
 	type PageNoticeProps,
 } from '@jetpack-premium-analytics/widgets-toolkit';
-import { Page } from '@wordpress/admin-ui';
-import { useCallback, useEffect, useMemo } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
-import { Link, useSearch } from '@wordpress/route';
-import { WidgetDashboard, type DashboardWidget } from '@wordpress/widget-dashboard';
 /**
  * Internal dependencies
  */
-import { useDateWindowNotice } from '../../../date-window-notice';
-import { DETAIL_GRID } from '../../../grid';
-import { getReportDefinition } from '../../../reports/registry';
-import { useStatsDateLimits } from '../../../use-stats-date-limits';
-import { useWidgetModules } from '../../../use-widget-modules';
-import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../../../widget-module-i18n';
-import { buildControlFields, type ControlsItem } from '../../controls';
-import { useActiveSection, useDetailBreadcrumbs, useDetailDateControls } from '../../hooks';
+import { useDateWindowNotice } from '../../date-window-notice';
+import { DETAIL_GRID } from '../../grid';
+import { getReportDefinition } from '../../reports/registry';
+import { useStatsDateLimits } from '../../use-stats-date-limits';
+import { useWidgetModules } from '../../use-widget-modules';
+import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../../widget-module-i18n';
+import { SinglePageLayout } from './components';
+import { buildControlFields, type ControlsItem } from './controls';
+import { useActiveSection, useDetailBreadcrumbs, useDetailDateControls } from './hooks';
 import {
 	getSingleReportLayout,
 	resolveSingleReportControls,
 	type ReportPageRecord,
 	type SingleReportPageSection,
-} from '../../registry';
-import { SinglePageLayout } from '../single-page-layout';
+} from './record';
 import styles from './report-page.module.scss';
-import type { EntitySummary, SectionState, SingleReportAdapter } from '../../pages';
+import type { EntitySummary, SectionState, SingleReportAdapter } from './adapter';
 import type { WidgetType } from '@wordpress/widget-primitives';
 import type { JSX } from 'react';
 

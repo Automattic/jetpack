@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import type { SingleReportPageSection } from '../registry';
+import type { SingleReportPageSection } from '../record';
 import type { DateRange } from '@jetpack-premium-analytics/datetime';
 import type { PageEmptyStateProps } from '@jetpack-premium-analytics/widgets-toolkit';
 import type { WidgetType } from '@wordpress/widget-primitives';

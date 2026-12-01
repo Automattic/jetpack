@@ -1,12 +1,12 @@
 /**
  * External dependencies
  */
-import { computePrimaryRange, parseSiteDateTime } from '@jetpack-premium-analytics/datetime';
 import { useCallback, useMemo, useState } from '@wordpress/element';
+import { computePrimaryRange, parseSiteDateTime } from '@jetpack-premium-analytics/datetime';
 /**
  * Internal dependencies
  */
-import { FIXTURE_SITE_TIME_ZONE } from '../../../../../packages/widgets-toolkit/src/__fixtures__/wp-date-settings';
+import { FIXTURE_SITE_TIME_ZONE } from '../../../../../../packages/widgets-toolkit/src/__fixtures__/wp-date-settings';
 
 export type StoryWindowArgs = {
 	/*

@@ -1,15 +1,15 @@
 /**
  * External dependencies
  */
-import { DataForm, JetpackFooter } from '@jetpack-premium-analytics/externals';
-import { SectionHeader } from '@jetpack-premium-analytics/ui';
 import { useReducedMotion } from '@wordpress/compose';
 import { useEffect, useMemo, useRef } from '@wordpress/element';
+import { DataForm, JetpackFooter } from '@jetpack-premium-analytics/externals';
+import { SectionHeader } from '@jetpack-premium-analytics/ui';
 /**
  * Internal dependencies
  */
 import styles from './single-page-layout.module.scss';
-import type { SingleReportHeaderSlots } from '../../pages';
+import type { SingleReportHeaderSlots } from '../../adapter';
 import type { Field } from '@jetpack-premium-analytics/externals';
 import type { JSX, ReactNode } from 'react';
 

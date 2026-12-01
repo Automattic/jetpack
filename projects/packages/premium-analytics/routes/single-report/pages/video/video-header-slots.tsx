@@ -16,7 +16,7 @@ import {
 import placeholders from '../../detail-header.module.scss';
 import styles from './video-header-slots.module.scss';
 import type { VideoSummary } from './use-video-summary';
-import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
+import type { HeaderContext, SingleReportHeaderSlots } from '../../../components';
 
 /**
  * The video's poster. Poster URLs can be tokenless and 404 for private videos,

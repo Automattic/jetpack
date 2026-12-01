@@ -7,8 +7,8 @@ import { __ } from '@wordpress/i18n';
  */
 import { authorHeaderSlots } from './author-header-slots';
 import { useAuthorSummary } from './use-author-summary';
-import type { SingleReportAdapter } from '../adapter';
 import type { AuthorSummary } from './use-author-summary';
+import type { SingleReportAdapter } from '../../../components';
 
 /**
  * The author page: the author's name, avatar and first content from `stats/author`, the

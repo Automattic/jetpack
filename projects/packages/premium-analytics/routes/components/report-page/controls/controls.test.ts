@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { ReportParamsField } from '../../packages/fields/src/field-report-params';
+import { ReportParamsField } from '../../../../packages/fields/src/field-report-params';
 import { buildControlFields } from './controls';
 
 describe( 'buildControlFields', () => {

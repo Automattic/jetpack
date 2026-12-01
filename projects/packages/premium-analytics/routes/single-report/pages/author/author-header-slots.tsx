@@ -14,7 +14,7 @@ import { DETAIL_HEADER_GLYPH_SIZE } from '../../detail-header';
 import placeholders from '../../detail-header.module.scss';
 import styles from './author-header-slots.module.scss';
 import type { AuthorSummary } from './use-author-summary';
-import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
+import type { HeaderContext, SingleReportHeaderSlots } from '../../../components';
 
 /**
  * The author's avatar. Gravatar URLs can 404 for a deleted account, so a

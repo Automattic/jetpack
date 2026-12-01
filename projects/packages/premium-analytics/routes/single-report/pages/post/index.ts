@@ -11,8 +11,8 @@ import { postHeaderSlots } from './post-header-slots';
 import { usePostWidgetTypes } from './post-type-titles';
 import { usePostSections } from './use-post-sections';
 import { usePostSummary } from './use-post-summary';
-import type { SingleReportAdapter } from '../adapter';
 import type { PostSummary } from './use-post-summary';
+import type { SingleReportAdapter } from '../../../components';
 
 /**
  * The post page: the post's identity from the Stats `post` payload and core-data, the View

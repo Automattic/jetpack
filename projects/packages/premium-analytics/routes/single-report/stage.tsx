@@ -11,9 +11,9 @@ import { useParams } from '@wordpress/route';
 /**
  * Internal dependencies
  */
-import { READY_SUMMARY, ReportPage } from './components';
+import { READY_SUMMARY, ReportPage, type SingleReportAdapter } from '../components';
 import { route } from './package.json';
-import { getSingleReportAdapter, type SingleReportAdapter } from './pages';
+import { getSingleReportAdapter } from './pages';
 import { getSingleReportPage } from './registry';
 import type { JSX } from 'react';
 
