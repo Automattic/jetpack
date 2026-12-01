@@ -10,7 +10,7 @@ import {
 	where,
 } from '../../helpers/admin-shell-helper';
 
-/* The default path: the same pages with the shell off, each sidebar click a full load. */
+/* The same pages with the shell off, each sidebar click a full load. */
 test.describe( 'Admin shell off: smoke', () => {
 	test.skip(
 		! process.env.ADMIN_SHELL_OFF_URL,
