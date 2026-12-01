@@ -7,8 +7,6 @@ jest.mock( '@wordpress/route', () => {
 /**
  * External dependencies
  */
-import { renderHook } from '@testing-library/react';
-import { getSettings, setSettings } from '@wordpress/date';
 import {
 	MENU_SURFACE_PRESETS_WITH_ALL_TIME,
 	PRESET_ALL_TIME,
@@ -16,6 +14,8 @@ import {
 	dateToISOStringWithTZ,
 } from '@jetpack-premium-analytics/datetime';
 import { useReportDateFilters } from '@jetpack-premium-analytics/routing';
+import { renderHook } from '@testing-library/react';
+import { getSettings, setSettings } from '@wordpress/date';
 /**
  * Internal dependencies
  */

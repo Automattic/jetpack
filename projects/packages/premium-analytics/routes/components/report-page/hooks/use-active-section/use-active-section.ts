@@ -1,8 +1,8 @@
 /**
  * External dependencies
  */
-import { useCallback } from '@wordpress/element';
 import { useStagedSearch } from '@jetpack-premium-analytics/routing';
+import { useCallback } from '@wordpress/element';
 
 type SectionSearch = {
 	section?: string;

@@ -1,9 +1,9 @@
 /**
  * External dependencies
  */
-import { __ } from '@wordpress/i18n';
 import { MENU_SURFACE_PRESETS_WITH_ALL_TIME } from '@jetpack-premium-analytics/datetime';
 import { resolveFieldTypes } from '@jetpack-premium-analytics/fields';
+import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */

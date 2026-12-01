@@ -1,8 +1,8 @@
 /**
  * External dependencies
  */
-import { useMemo } from '@wordpress/element';
 import { ReportScopeProvider } from '@jetpack-premium-analytics/data';
+import { useMemo } from '@wordpress/element';
 /**
  * Internal dependencies
  */

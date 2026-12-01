@@ -1,10 +1,10 @@
 /**
  * External dependencies
  */
-import { useReducedMotion } from '@wordpress/compose';
-import { useEffect, useMemo, useRef } from '@wordpress/element';
 import { DataForm, JetpackFooter } from '@jetpack-premium-analytics/externals';
 import { SectionHeader } from '@jetpack-premium-analytics/ui';
+import { useReducedMotion } from '@wordpress/compose';
+import { useEffect, useMemo, useRef } from '@wordpress/element';
 /**
  * Internal dependencies
  */
