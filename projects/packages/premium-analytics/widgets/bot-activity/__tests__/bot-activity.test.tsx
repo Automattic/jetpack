@@ -132,6 +132,25 @@ describe( 'BotActivity', () => {
 		).toBe( true );
 	} );
 
+	it( "shows no bots on a post's page whose path cannot be read, though the site's are cached", async () => {
+		const reportParams = getDefaultQueryParams( false );
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve( path.includes( 'stats/post/41' ) ? { post: { permalink: '' } } : RESPONSE )
+		);
+		const { unmount } = renderWidget( reportParams );
+		await expect(
+			screen.findByRole( 'button', { name: 'View the bots in AI training' } )
+		).resolves.toBeInTheDocument();
+		unmount();
+
+		renderWidget( { ...reportParams, post_id: 41 } );
+
+		await expect(
+			screen.findByText( 'We couldn’t find results for this time period.' )
+		).resolves.toBeInTheDocument();
+		expect( groupRows() ).toEqual( [] );
+	} );
+
 	it( 'shows that the reader has no access instead of offering a retry', async () => {
 		mockApiFetch.mockRejectedValue( ACCESS_DENIED );
 
