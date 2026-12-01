@@ -145,7 +145,7 @@ class Connection_Notice {
 			$connect_url = $connection_manager->get_authorization_url( null, admin_url( 'users.php' ), 'delete_connection_owner_notice' );
 			echo "<a href='" . esc_url( $connect_url ) . "' class='button-primary'>" . esc_html__( 'Connect to WordPress.com', 'jetpack-connection' ) . '</a>';
 		} else {
-			echo '<div id="jetpack-delete-owner-notice-transfer" class="jetpack-delete-owner-notice__transfer"></div>';
+			echo '<div id="jetpack-delete-owner-notice-transfer" class="jetpack-notice-switch-connection-owner__transfer"></div>';
 			$this->enqueue_transfer_script();
 		}
 
