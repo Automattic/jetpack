@@ -78,8 +78,6 @@ class Connection_Notice_Test extends TestCase {
 		wp_parse_str( (string) wp_parse_url( html_entity_decode( $matches[1], ENT_QUOTES | ENT_HTML5 ), PHP_URL_QUERY ), $authorize_args );
 		wp_parse_str( (string) wp_parse_url( $authorize_args['redirect_uri'], PHP_URL_QUERY ), $return_args );
 		$this->assertSame( admin_url( 'users.php' ), $return_args['redirect'] );
-
-		\Jetpack_Options::update_option( 'user_tokens', $tokens );
 	}
 
 	/**
@@ -202,8 +200,11 @@ class Connection_Notice_Test extends TestCase {
 
 		global $current_screen;
 
-		wp_dequeue_script( self::OWNER_SCRIPT_HANDLE );
+		foreach ( array( self::OWNER_SCRIPT_HANDLE, 'jetpack-connection', 'jp-tracks', 'jp-tracks-functions' ) as $handle ) {
+			wp_dequeue_script( $handle );
+		}
 		wp_deregister_script( self::OWNER_SCRIPT_HANDLE );
+		wp_dequeue_style( 'jetpack-connection' );
 
 		delete_transient( 'jetpack_connected_user_data_' . get_current_user_id() );
 
