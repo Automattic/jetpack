@@ -40,14 +40,6 @@ $hover-reserve: var(--wpds-dimension-gap-2xl);
 	&--comparison {
 		grid-template-columns: minmax(0, 1fr) auto auto;
 	}
-
-	// Each further figure takes a track after the value's, and one more for its
-	// change when comparing.
-	&--figures {
-		grid-template-columns:
-			minmax(0, 1fr)
-			repeat(var(--a8c-charts-leaderboard-value-tracks), auto);
-	}
 }
 
 .barWithLabelContainer {

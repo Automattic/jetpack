@@ -866,8 +866,8 @@ describe( 'LeaderboardChart', () => {
 		it( 'draws a figure and its change under the column name, and blank cells for a row without it', () => {
 			render( chart( { withComparison: true } ) );
 
-			expect( grid() ).toHaveClass( 'grid--comparison', 'grid--figures' );
-			expect( grid() ).toHaveStyle( { '--a8c-charts-leaderboard-value-tracks': '4' } );
+			expect( grid() ).toHaveClass( 'grid--comparison' );
+			expect( grid() ).toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(4, auto)' } );
 			expect( screen.getByText( '62$' ) ).toHaveTextContent( 'Blocked 62$' );
 			expect( screen.getByText( '+195%' ) ).toHaveTextContent( 'Blocked +195%' );
 			expect( screen.getByText( '+195%' ) ).toHaveClass( 'deltaValue--up' );
@@ -880,9 +880,8 @@ describe( 'LeaderboardChart', () => {
 		it( 'draws no change when not comparing, and formats a figure with its column over the value formatter', () => {
 			const { rerender } = render( chart() );
 
-			expect( grid() ).toHaveClass( 'grid--figures' );
 			expect( grid() ).not.toHaveClass( 'grid--comparison' );
-			expect( grid() ).toHaveStyle( { '--a8c-charts-leaderboard-value-tracks': '2' } );
+			expect( grid() ).toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(2, auto)' } );
 			expect( screen.getByText( '62$' ) ).toBeInTheDocument();
 			expect( screen.queryByText( '+195%' ) ).not.toBeInTheDocument();
 
@@ -901,7 +900,7 @@ describe( 'LeaderboardChart', () => {
 			render( chart( { withComparison: true, figureColumns: undefined } ) );
 
 			expect( grid() ).toHaveClass( 'grid--comparison' );
-			expect( grid() ).not.toHaveClass( 'grid--figures' );
+			expect( grid() ).not.toHaveAttribute( 'style' );
 			expect( screen.queryByText( '62$' ) ).not.toBeInTheDocument();
 		} );
 	} );

@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Icon, chevronRight } from '@wordpress/icons';
 import { Stack, Text, VisuallyHidden } from '@wordpress/ui';
 import clsx from 'clsx';
-import { Fragment, useContext, useMemo, type CSSProperties, type FC, type MouseEvent } from 'react';
+import { Fragment, useContext, useMemo, type FC, type MouseEvent } from 'react';
 import { Legend } from '../../components/legend';
 import { usePrefersReducedMotion } from '../../hooks';
 import {
@@ -554,11 +554,12 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 							data-leaderboard-grid
 							className={ clsx( styles.grid, {
 								[ styles[ 'grid--comparison' ] ]: hasDeltaColumn,
-								[ styles[ 'grid--figures' ] ]: shownFigureColumns.length > 0,
 							} ) }
+							// Each further figure takes a track after the value's, and one more for its
+							// change when comparing.
 							style={
 								shownFigureColumns.length > 0
-									? ( { '--a8c-charts-leaderboard-value-tracks': valueTracks } as CSSProperties )
+									? { gridTemplateColumns: `minmax(0, 1fr) repeat(${ valueTracks }, auto)` }
 									: undefined
 							}
 						>
