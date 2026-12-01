@@ -193,13 +193,6 @@ abstract class Publicize_Base {
 	public $GLOBAL_CAP = 'publish_posts';
 
 	/**
-	 * Arguments for the post_meta, set when `register_post_meta()` runs.
-	 *
-	 * @var array|null
-	 */
-	private $post_meta_args = null;
-
-	/**
 	 * Sets up the basics of Publicize.
 	 */
 	public function __construct() {
@@ -279,9 +272,6 @@ abstract class Publicize_Base {
 		// Custom priority to ensure post type support is added prior to thumbnail support being added to the theme.
 		add_action( 'init', array( $this, 'add_post_type_support' ), 8 );
 		add_action( 'init', array( $this, 'register_post_meta' ), 20 );
-		// Post types registered, or given `publicize` support, after the `init` pass above.
-		add_action( 'registered_post_type', array( $this, 'register_post_meta_for_late_post_type' ) );
-		add_action( 'rest_api_init', array( $this, 'register_post_meta_for_late_post_type_support' ), 0 );
 		// Last, so a veto from another filter is respected before any row changes.
 		add_filter( 'update_post_metadata', array( $this, 'collapse_duplicate_post_meta' ), PHP_INT_MAX, 5 );
 
@@ -1125,74 +1115,6 @@ abstract class Publicize_Base {
 	 * Registers for each post type that with `publicize` feature support.
 	 */
 	public function register_post_meta() {
-		$this->post_meta_args = $this->build_post_meta_args();
-
-		foreach ( get_post_types() as $post_type ) {
-			$this->register_post_meta_for_post_type( $post_type );
-		}
-
-		// The focal point lives on the image (attachment), not the post, so it is shared
-		// by every post that uses the image. Registered once, not per publicizeable type.
-		register_post_meta( 'attachment', self::ATTACHMENT_IMAGE_FOCAL_POINT, $this->post_meta_args['image_focal_point'] );
-	}
-
-	/**
-	 * Registers the post_meta for a post type registered after `register_post_meta()` ran.
-	 *
-	 * Attached to the `registered_post_type` action. Post types registered earlier are
-	 * left to `register_post_meta()`, and post types that already have the meta are skipped.
-	 *
-	 * @param string $post_type The post type.
-	 */
-	public function register_post_meta_for_late_post_type( $post_type ) {
-		if ( registered_meta_key_exists( 'post', $this->POST_MESS, $post_type ) ) {
-			return;
-		}
-
-		$this->register_post_meta_for_post_type( $post_type );
-	}
-
-	/**
-	 * Registers the post_meta for post types given `publicize` support after `register_post_meta()` ran.
-	 *
-	 * Attached to the `rest_api_init` action, so the meta is in place before the REST API builds its schemas.
-	 */
-	public function register_post_meta_for_late_post_type_support() {
-		foreach ( get_post_types() as $post_type ) {
-			$this->register_post_meta_for_late_post_type( $post_type );
-		}
-	}
-
-	/**
-	 * Registers the post_meta for a single post type, if it is publicizeable.
-	 *
-	 * @param string $post_type The post type.
-	 */
-	private function register_post_meta_for_post_type( $post_type ) {
-		if ( null === $this->post_meta_args || ! $this->post_type_is_publicizeable( $post_type ) ) {
-			return;
-		}
-
-		$meta_keys = array(
-			$this->POST_MESS                     => 'message',
-			self::POST_PUBLICIZE_FEATURE_ENABLED => 'feature_enabled',
-			$this->POST_DONE . 'all'             => 'already_shared',
-			self::POST_JETPACK_SOCIAL_OPTIONS    => 'jetpack_social_options',
-			self::POST_CONNECTION_OVERRIDES      => 'connection_overrides',
-			self::POST_CUSTOMIZE_PER_NETWORK     => 'customize_per_network',
-		);
-
-		foreach ( $meta_keys as $meta_key => $args_key ) {
-			register_meta( 'post', $meta_key, array_merge( $this->post_meta_args[ $args_key ], array( 'object_subtype' => $post_type ) ) );
-		}
-	}
-
-	/**
-	 * Builds the arguments for the post_meta, keyed by meta.
-	 *
-	 * @return array
-	 */
-	private function build_post_meta_args() {
 		/*
 		 * Default the share-message meta to the saved global template
 		 */
@@ -1362,15 +1284,29 @@ abstract class Publicize_Base {
 			'auth_callback' => array( $this, 'message_meta_auth_callback' ),
 		);
 
-		return array(
-			'message'                => $message_args,
-			'feature_enabled'        => $publicize_feature_enable_args,
-			'already_shared'         => $already_shared_flag_args,
-			'jetpack_social_options' => $jetpack_social_options_args,
-			'connection_overrides'   => $connection_overrides_args,
-			'customize_per_network'  => $customize_per_network_args,
-			'image_focal_point'      => $image_focal_point_args,
-		);
+		foreach ( get_post_types() as $post_type ) {
+			if ( ! $this->post_type_is_publicizeable( $post_type ) ) {
+				continue;
+			}
+
+			$message_args['object_subtype']                  = $post_type;
+			$publicize_feature_enable_args['object_subtype'] = $post_type;
+			$already_shared_flag_args['object_subtype']      = $post_type;
+			$jetpack_social_options_args['object_subtype']   = $post_type;
+			$connection_overrides_args['object_subtype']     = $post_type;
+			$customize_per_network_args['object_subtype']    = $post_type;
+
+			register_meta( 'post', $this->POST_MESS, $message_args );
+			register_meta( 'post', self::POST_PUBLICIZE_FEATURE_ENABLED, $publicize_feature_enable_args );
+			register_meta( 'post', $this->POST_DONE . 'all', $already_shared_flag_args );
+			register_meta( 'post', self::POST_JETPACK_SOCIAL_OPTIONS, $jetpack_social_options_args );
+			register_meta( 'post', self::POST_CONNECTION_OVERRIDES, $connection_overrides_args );
+			register_meta( 'post', self::POST_CUSTOMIZE_PER_NETWORK, $customize_per_network_args );
+		}
+
+		// The focal point lives on the image (attachment), not the post, so it is shared
+		// by every post that uses the image. Registered once, not per publicizeable type.
+		register_post_meta( 'attachment', self::ATTACHMENT_IMAGE_FOCAL_POINT, $image_focal_point_args );
 	}
 
 	/**
