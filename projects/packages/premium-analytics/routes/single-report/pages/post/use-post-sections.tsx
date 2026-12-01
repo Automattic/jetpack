@@ -16,7 +16,7 @@ import { __ } from '@wordpress/i18n';
 import { TRAFFIC_SECTION_SLUG, isEmailSection } from './config';
 import { useEmailTabScope } from './use-email-tab-scope';
 import type { PostSummary } from './use-post-summary';
-import type { SectionState, SectionsContext, SingleReportPageSection } from '../../../components';
+import type { ReportPageSection, SectionState, SectionsContext } from '../../../components';
 import type { PageEmptyStateProps } from '@jetpack-premium-analytics/widgets-toolkit';
 
 /**
@@ -80,7 +80,7 @@ function notSentEmptyState(): PageEmptyStateProps {
  */
 export function usePostSections(
 	summary: PostSummary,
-	sections: SingleReportPageSection[],
+	sections: ReportPageSection[],
 	{ entityId, activeSlug, timeZone }: SectionsContext
 ): SectionState[] {
 	const postId = Number( entityId );

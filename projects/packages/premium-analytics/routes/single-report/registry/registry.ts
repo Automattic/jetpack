@@ -6,7 +6,7 @@ import { isDashboardSectionAvailable } from '@jetpack-premium-analytics/data';
 /**
  * Internal dependencies
  */
-import type { ReportPageRecord, SingleReportPageSection } from '../../components';
+import type { ReportPageRecord, ReportPageSection } from '../../components';
 
 /**
  * A single-report page as the server publishes it in `premium_analytics.single_report_pages`:
@@ -93,7 +93,7 @@ export function isValidEntityId(
 export function resolveSingleReportSection(
 	page: ReportPageRecord,
 	value: string | undefined
-): SingleReportPageSection | undefined {
+): ReportPageSection | undefined {
 	const sections = page.sections ?? [];
 	if ( ! sections.length ) {
 		return undefined;

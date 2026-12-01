@@ -16,7 +16,7 @@ import {
 import placeholders from '../../detail-header.module.scss';
 import styles from './video-header-slots.module.scss';
 import type { VideoSummary } from './use-video-summary';
-import type { HeaderContext, SingleReportHeaderSlots } from '../../../components';
+import type { HeaderContext, ReportPageHeaderSlots } from '../../../components';
 
 /**
  * The video's poster. Poster URLs can be tokenless and 404 for private videos,
@@ -57,7 +57,7 @@ function VideoPoster( { posterUrl }: { posterUrl?: string } ) {
 export function videoHeaderSlots(
 	summary: VideoSummary,
 	{ title, performanceRange }: HeaderContext
-): SingleReportHeaderSlots {
+): ReportPageHeaderSlots {
 	const glyph = <Icon icon={ video } size={ DETAIL_HEADER_GLYPH_SIZE } />;
 
 	// The title lands on its own request, so the header would otherwise read as

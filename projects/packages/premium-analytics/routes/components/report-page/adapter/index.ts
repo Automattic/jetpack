@@ -1,9 +1,9 @@
 export type {
 	EntitySummary,
 	HeaderContext,
+	ReportPageAdapter,
+	ReportPageHeaderSlots,
 	SectionState,
 	SectionsContext,
 	SectionWidget,
-	SingleReportAdapter,
-	SingleReportHeaderSlots,
 } from './adapter';

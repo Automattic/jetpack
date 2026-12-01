@@ -44,13 +44,13 @@ import { SinglePageLayout } from './components';
 import { buildControlFields, type ControlsItem } from './controls';
 import { useActiveSection, useDetailBreadcrumbs, useDetailDateControls } from './hooks';
 import {
-	getSingleReportLayout,
-	resolveSingleReportControls,
+	getReportPageLayout,
+	resolveReportPageControls,
 	type ReportPageRecord,
-	type SingleReportPageSection,
+	type ReportPageSection,
 } from './record';
 import styles from './report-page.module.scss';
-import type { EntitySummary, SectionState, SingleReportAdapter } from './adapter';
+import type { EntitySummary, ReportPageAdapter, SectionState } from './adapter';
 import type { WidgetType } from '@wordpress/widget-primitives';
 import type { JSX } from 'react';
 
@@ -79,7 +79,7 @@ export const READY_SUMMARY: EntitySummary = {
  */
 function useRecordSections(
 	_summary: EntitySummary,
-	sections: SingleReportPageSection[]
+	sections: ReportPageSection[]
 ): SectionState[] {
 	return useMemo( () => sections.map( section => ( { section } ) ), [ sections ] );
 }
@@ -118,7 +118,7 @@ export type ReportPageProps = {
 	/*
 	 * The code the page needs beyond its record.
 	 */
-	adapter: SingleReportAdapter;
+	adapter: ReportPageAdapter;
 };
 
 /**
@@ -179,7 +179,7 @@ export function ReportPage( {
 	const isPinned = pinnedScope !== undefined;
 	const emptyState = activeState?.emptyState;
 
-	const defaultLayout = getSingleReportLayout( page, section );
+	const defaultLayout = getReportPageLayout( page, section );
 	// A pinned window reaches every widget as its own report params, which `WidgetRoot` prefers to the URL's.
 	const sectionLayout = useMemo( () => {
 		if ( pinnedScope === 'pending' ) {
@@ -233,7 +233,7 @@ export function ReportPage( {
 	);
 
 	// A pinned section offers no window to choose.
-	const controls = resolveSingleReportControls( page, section );
+	const controls = resolveReportPageControls( page, section );
 	const controlFields = useMemo(
 		() => ( isPinned ? [] : buildControlFields( controls ) ),
 		[ isPinned, controls ]

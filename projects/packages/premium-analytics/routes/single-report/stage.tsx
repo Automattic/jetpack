@@ -11,7 +11,7 @@ import { useParams } from '@wordpress/route';
 /**
  * Internal dependencies
  */
-import { READY_SUMMARY, ReportPage, type SingleReportAdapter } from '../components';
+import { READY_SUMMARY, ReportPage, type ReportPageAdapter } from '../components';
 import { route } from './package.json';
 import { getSingleReportAdapter } from './pages';
 import { getSingleReportPage } from './registry';
@@ -20,7 +20,7 @@ import type { JSX } from 'react';
 const ROUTE_FROM = route.path;
 
 // A page the route ships no adapter for renders from its record: the label titles it.
-const RECORD_ADAPTER: SingleReportAdapter = {
+const RECORD_ADAPTER: ReportPageAdapter = {
 	useSummary: () => READY_SUMMARY,
 	headerSlots: ( summary, { title } ) => ( { title } ),
 };

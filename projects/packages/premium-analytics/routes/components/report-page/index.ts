@@ -2,10 +2,10 @@ export { READY_SUMMARY, ReportPage } from './report-page';
 export type {
 	EntitySummary,
 	HeaderContext,
+	ReportPageAdapter,
+	ReportPageHeaderSlots,
 	SectionState,
 	SectionsContext,
 	SectionWidget,
-	SingleReportAdapter,
-	SingleReportHeaderSlots,
 } from './adapter';
-export type { ReportPageRecord, SingleReportPageSection } from './record';
+export type { ReportPageRecord, ReportPageSection } from './record';

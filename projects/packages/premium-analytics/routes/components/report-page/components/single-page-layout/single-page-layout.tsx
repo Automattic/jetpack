@@ -9,7 +9,7 @@ import { SectionHeader } from '@jetpack-premium-analytics/ui';
  * Internal dependencies
  */
 import styles from './single-page-layout.module.scss';
-import type { SingleReportHeaderSlots } from '../../adapter';
+import type { ReportPageHeaderSlots } from '../../adapter';
 import type { Field } from '@jetpack-premium-analytics/externals';
 import type { JSX, ReactNode } from 'react';
 
@@ -21,7 +21,7 @@ export type SinglePageLayoutProps = {
 	/*
 	 * The entity's header slots; omit for a page-level state that stands in for the entity.
 	 */
-	header?: SingleReportHeaderSlots;
+	header?: ReportPageHeaderSlots;
 
 	/*
 	 * The section tabs of a page with inner navigation. They scroll away; the header pins.

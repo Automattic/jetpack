@@ -1,8 +1,4 @@
-import {
-	getSingleReportLayout,
-	resolveSingleReportControls,
-	type ReportPageRecord,
-} from './record';
+import { getReportPageLayout, resolveReportPageControls, type ReportPageRecord } from './record';
 
 const VIDEO_PAGE: ReportPageRecord = {
 	id: 'analytics/video',
@@ -40,19 +36,19 @@ const POST_PAGE: ReportPageRecord = {
 	],
 };
 
-describe( 'getSingleReportLayout', () => {
+describe( 'getReportPageLayout', () => {
 	it( 'answers the page layout for a page with one layout', () => {
-		expect( getSingleReportLayout( VIDEO_PAGE, undefined ) ).toBe( VIDEO_PAGE.default_layout );
+		expect( getReportPageLayout( VIDEO_PAGE, undefined ) ).toBe( VIDEO_PAGE.default_layout );
 	} );
 
 	it( 'answers the layout of the active section', () => {
-		expect( getSingleReportLayout( POST_PAGE, POST_PAGE.sections[ 1 ] ) ).toBe(
+		expect( getReportPageLayout( POST_PAGE, POST_PAGE.sections[ 1 ] ) ).toBe(
 			POST_PAGE.sections[ 1 ].default_layout
 		);
 	} );
 } );
 
-describe( 'resolveSingleReportControls', () => {
+describe( 'resolveReportPageControls', () => {
 	const page = {
 		...POST_PAGE,
 		controls: [
@@ -65,8 +61,8 @@ describe( 'resolveSingleReportControls', () => {
 	};
 
 	it( 'lets a section override the page, and inherit it with null', () => {
-		expect( resolveSingleReportControls( page, page.sections[ 1 ] ) ).toEqual( [] );
-		expect( resolveSingleReportControls( page, page.sections[ 0 ] ) ).toBe( page.controls );
-		expect( resolveSingleReportControls( VIDEO_PAGE, undefined ) ).toBeNull();
+		expect( resolveReportPageControls( page, page.sections[ 1 ] ) ).toEqual( [] );
+		expect( resolveReportPageControls( page, page.sections[ 0 ] ) ).toBe( page.controls );
+		expect( resolveReportPageControls( VIDEO_PAGE, undefined ) ).toBeNull();
 	} );
 } );

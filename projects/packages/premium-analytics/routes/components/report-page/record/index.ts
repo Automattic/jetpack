@@ -1,8 +1,8 @@
 export {
-	getSingleReportLayout,
-	resolveSingleReportControls,
+	getReportPageLayout,
+	resolveReportPageControls,
+	type ReportPageControlField,
+	type ReportPageControls,
 	type ReportPageRecord,
-	type SingleReportControlField,
-	type SingleReportControls,
-	type SingleReportPageSection,
+	type ReportPageSection,
 } from './record';

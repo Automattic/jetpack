@@ -7,7 +7,7 @@ import type { DashboardWidget } from '@wordpress/widget-dashboard';
  * A header control a page or a section declares: a DataViews field of a type the stage binds
  * to the page state, `jpa/report-params` today.
  */
-export type SingleReportControlField = {
+export type ReportPageControlField = {
 	id: string;
 	type: string;
 	label?: string;
@@ -19,12 +19,12 @@ export type SingleReportControlField = {
  * The header controls a page or a section declares: field declarations, empty for none,
  * null for the default date control.
  */
-export type SingleReportControls = SingleReportControlField[] | null;
+export type ReportPageControls = ReportPageControlField[] | null;
 
 /**
- * An inner section of a single-report page, with its own layout.
+ * An inner section of a report page, with its own layout.
  */
-export type SingleReportPageSection = {
+export type ReportPageSection = {
 	/*
 	 * The `?section=` value and the stored layout id.
 	 */
@@ -43,7 +43,7 @@ export type SingleReportPageSection = {
 	/*
 	 * The section's header controls; null inherits the page's.
 	 */
-	controls: SingleReportControls;
+	controls: ReportPageControls;
 };
 
 /**
@@ -93,7 +93,7 @@ export type ReportPageRecord = {
 	/*
 	 * The page's header controls; null for the default date control.
 	 */
-	controls: SingleReportControls;
+	controls: ReportPageControls;
 
 	/*
 	 * Where the stage persists the arrangement.
@@ -108,7 +108,7 @@ export type ReportPageRecord = {
 	/*
 	 * The inner sections, each with its own layout; empty for a page with one layout.
 	 */
-	sections: SingleReportPageSection[];
+	sections: ReportPageSection[];
 };
 
 /**
@@ -118,9 +118,9 @@ export type ReportPageRecord = {
  * @param section - The active inner section, if any.
  * @return The default layout.
  */
-export function getSingleReportLayout(
+export function getReportPageLayout(
 	page: ReportPageRecord,
-	section: SingleReportPageSection | undefined
+	section: ReportPageSection | undefined
 ): DashboardWidget[] {
 	return section ? section.default_layout : page.default_layout;
 }
@@ -132,9 +132,9 @@ export function getSingleReportLayout(
  * @param section - The active inner section, if any.
  * @return The field declarations, empty for none, null for the default date control.
  */
-export function resolveSingleReportControls(
+export function resolveReportPageControls(
 	page: ReportPageRecord,
-	section: SingleReportPageSection | undefined
-): SingleReportControls {
+	section: ReportPageSection | undefined
+): ReportPageControls {
 	return section && section.controls !== null ? section.controls : page.controls;
 }

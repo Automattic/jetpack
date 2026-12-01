@@ -7,7 +7,7 @@ import { resolveFieldTypes } from '@jetpack-premium-analytics/fields';
 /**
  * Internal dependencies
  */
-import type { SingleReportControlField, SingleReportControls } from '../record';
+import type { ReportPageControlField, ReportPageControls } from '../record';
 import type { Field } from '@jetpack-premium-analytics/externals';
 
 /**
@@ -24,7 +24,7 @@ export type ControlsItem = {
  *
  * @return The field declaration.
  */
-function defaultDateControl(): SingleReportControlField {
+function defaultDateControl(): ReportPageControlField {
 	return {
 		id: 'reportParams',
 		type: 'jpa/report-params',
@@ -40,7 +40,7 @@ function defaultDateControl(): SingleReportControlField {
  * @param controls - The record's controls for the active section.
  * @return The resolved fields, empty for a page without controls.
  */
-export function buildControlFields( controls: SingleReportControls ): Field< ControlsItem >[] {
+export function buildControlFields( controls: ReportPageControls ): Field< ControlsItem >[] {
 	const declarations = controls ?? [ defaultDateControl() ];
 
 	return resolveFieldTypes( declarations ) as unknown as Field< ControlsItem >[];

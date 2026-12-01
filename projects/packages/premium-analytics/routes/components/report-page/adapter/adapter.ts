@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import type { SingleReportPageSection } from '../record';
+import type { ReportPageSection } from '../record';
 import type { DateRange } from '@jetpack-premium-analytics/datetime';
 import type { PageEmptyStateProps } from '@jetpack-premium-analytics/widgets-toolkit';
 import type { WidgetType } from '@wordpress/widget-primitives';
@@ -47,7 +47,7 @@ export type EntitySummary = {
 /**
  * The slots of the page header, as `SectionHeader` takes them.
  */
-export type SingleReportHeaderSlots = {
+export type ReportPageHeaderSlots = {
 	visual?: ReactNode;
 	title: ReactNode;
 	subTitle?: ReactNode;
@@ -75,7 +75,7 @@ export type SectionWidget = { type: string; attributes?: unknown };
  * What an adapter says about one of the record's sections for the current entity.
  */
 export type SectionState = {
-	section: SingleReportPageSection;
+	section: ReportPageSection;
 
 	/*
 	 * The tab is absent: the section does not apply to this entity.
@@ -152,7 +152,7 @@ export type HeaderContext = {
  * The code a page needs beyond its record, keyed by the record's `path`. Method
  * signatures, so an adapter over a narrower summary fits the lookup table.
  */
-export type SingleReportAdapter< Summary extends EntitySummary = EntitySummary > = {
+export type ReportPageAdapter< Summary extends EntitySummary = EntitySummary > = {
 	/*
 	 * The entity's summary request, over the id as the URL carries it.
 	 */
@@ -166,7 +166,7 @@ export type SingleReportAdapter< Summary extends EntitySummary = EntitySummary >
 	/*
 	 * The header slots for a summary in any state.
 	 */
-	headerSlots( summary: Summary, context: HeaderContext ): SingleReportHeaderSlots;
+	headerSlots( summary: Summary, context: HeaderContext ): ReportPageHeaderSlots;
 
 	/*
 	 * Actions beside the Stats options, such as View post.
@@ -183,7 +183,7 @@ export type SingleReportAdapter< Summary extends EntitySummary = EntitySummary >
 	 */
 	useSections?(
 		summary: Summary,
-		sections: SingleReportPageSection[],
+		sections: ReportPageSection[],
 		context: SectionsContext
 	): SectionState[];
 
