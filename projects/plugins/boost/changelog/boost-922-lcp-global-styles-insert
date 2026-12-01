@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Optimize LCP Images: Avoid re-analyzing cornerstone pages when the editor first loads for a theme.

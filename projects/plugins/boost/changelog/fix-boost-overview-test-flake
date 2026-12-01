@@ -1,4 +1,0 @@
-Significance: patch
-Type: changed
-Comment: Overview tests: wait until the Run speed test button has aria-disabled="false" before clicking it, and reset the requestSpeedScores mock before each test, to fix an intermittent failure under React 18.
-
