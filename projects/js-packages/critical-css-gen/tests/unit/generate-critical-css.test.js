@@ -231,6 +231,36 @@ describe( 'Generate Critical CSS', () => {
 			).toBe( '@media screen{@layer alpha;.top{color:red}.top{color:blue}}' );
 		} );
 
+		it( 'Keeps layer order without repeatedly searching nested groups', () => {
+			jest.isolateModules( () => {
+				const tree = require( 'css-tree' );
+				const originalFind = tree.find;
+				let visits = 0;
+				const find = jest.spyOn( tree, 'find' ).mockImplementation( ( node, predicate ) =>
+					originalFind( node, child => {
+						++visits;
+						return predicate( child );
+					} )
+				);
+				try {
+					const isolatedDedupe = require( '../../build/deduplicate-css.js' );
+					const depth = 64;
+					const open = '@media screen{'.repeat( depth );
+					const close = '}'.repeat( depth );
+					const red = '.top{color:red}';
+					const blueAndTheme = '.top{color:blue}@layer theme{.top{color:green}}';
+					const input = `${ open }${ red }@layer base;${ blueAndTheme }${ close }.top{color:black}@layer overrides;`;
+
+					expect( isolatedDedupe.deduplicateCss( input ) ).toBe(
+						`${ open }@layer base;@layer theme;${ red }${ blueAndTheme }${ close }@layer overrides;.top{color:black}`
+					);
+					expect( visits ).toBeLessThan( depth * 10 );
+				} finally {
+					find.mockRestore();
+				}
+			} );
+		} );
+
 		it( 'Handles long layer names and conditional preludes without repeating context keys per rule', () => {
 			const rules = Array.from( { length: 5000 }, ( _, i ) => `.x${ i }{color:red}` ).join( '' );
 			for ( const context of [
