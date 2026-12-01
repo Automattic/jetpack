@@ -235,7 +235,8 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->assertFalse( get_option( Premium_Features::CLOUD_CSS_BASELINE_OPTION ) );
 		$this->api_response = array( Premium_Features::CLOUD_CSS );
 		$key                = Transient::key( Premium_Features::TRANSIENT_KEY );
-		// Move the cache deadline back to simulate five minutes and one second passing.
+		$this->assertEqualsWithDelta( 5 * MINUTE_IN_SECONDS, $this->options[ $key ]['expire'] - time(), 5 );
+		// Expiry uses expire < time(), so step one second past the five-minute lifetime.
 		$this->options[ $key ]['expire'] -= 5 * MINUTE_IN_SECONDS + 1;
 		Premium_Features::enable_cloud_css_after_upgrade();
 		$this->assertTrue( Premium_Features::has_feature( Premium_Features::CLOUD_CSS ) );
