@@ -9,7 +9,6 @@ use Automattic\Jetpack\Podcast\Podcast;
 use WorDBless\BaseTestCase;
 use WP_Query;
 use WP_REST_Request;
-use WP_Term;
 
 /**
  * The episode dashboard reads core's posts endpoint and opts in to the audio or
@@ -17,32 +16,14 @@ use WP_Term;
  */
 class Episode_Query_Test extends BaseTestCase {
 
-	const CATEGORY_ID = 7;
-
 	protected function setUp(): void {
 		parent::setUp();
-		$term = new WP_Term(
-			(object) array(
-				'term_id'          => self::CATEGORY_ID,
-				'name'             => 'Podcast',
-				'slug'             => 'podcast',
-				'taxonomy'         => 'category',
-				'term_taxonomy_id' => self::CATEGORY_ID,
-			)
-		);
-		wp_cache_set( self::CATEGORY_ID, $term, 'terms' );
-		update_option( 'podcasting_category_id', self::CATEGORY_ID );
 		add_filter( 'rest_post_query', array( Podcast::class, 'limit_episode_query' ), 10, 2 );
-	}
-
-	protected function tearDown(): void {
-		delete_option( 'podcasting_category_id' );
-		parent::tearDown();
 	}
 
 	private function query_for( bool $flag ): array {
 		$request = new WP_REST_Request( 'GET', '/wp/v2/posts' );
-		$request->set_param( 'categories', self::CATEGORY_ID );
+		$request->set_param( 'categories', 7 );
 		$request->set_param( 'status', 'any' );
 		if ( $flag ) {
 			$request->set_param( 'jetpack_podcast_episodes', 'true' );
