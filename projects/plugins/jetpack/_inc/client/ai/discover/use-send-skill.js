@@ -78,7 +78,8 @@ export default function useSendSkill( { location } ) {
 
 	const send = useCallback(
 		( skill, agent, where = location ) => {
-			const prompt = buildPrompt( skill, siteName );
+			// A hand-off that isn't a catalog skill (Suggest a skill) brings its own prompt.
+			const prompt = skill.prompt ?? buildPrompt( skill, siteName );
 			const record = outcome =>
 				recordAiHubEvent( EVENTS.DISCOVER_SKILL_SENT, {
 					skill: skill.slug,

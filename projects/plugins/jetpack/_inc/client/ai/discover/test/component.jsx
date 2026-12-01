@@ -116,17 +116,26 @@ describe( 'Discover', () => {
 		expect( cards() ).toContain( 'SEO audit' );
 	} );
 
-	// In document order: the title, the suggest link, then the toolbar's search.
-	test( 'Suggest a skill sits beside the page title, not in the toolbar', () => {
+	test( 'Suggest a skill, beside the page title, asks an agent to send the suggestion as feedback', async () => {
 		renderDiscover();
-
-		const suggest = screen.getByRole( 'link', { name: /Suggest a skill/ } );
+		const suggest = screen.getByRole( 'button', { name: /Suggest a skill/ } );
 		const title = screen.getByRole( 'heading', { name: 'Skills for your AI agent', level: 2 } );
-		const search = screen.getByRole( 'searchbox', { name: 'Search skills' } );
-		expect( suggest ).toHaveAttribute( 'href', 'https://jetpack.com/contact-support/' );
-		expect( suggest ).toHaveAttribute( 'target', '_blank' );
 		expect( title.compareDocumentPosition( suggest ) ).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
-		expect( suggest.compareDocumentPosition( search ) ).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
+
+		await user.click( suggest );
+		await user.click( await screen.findByRole( 'menuitem', { name: /Open in Claude/ } ) );
+
+		const prompt = writeText.mock.calls[ 0 ][ 0 ];
+		expect( prompt ).toMatch( /suggest a new skill.*send feedback tool/ );
+		expect( window.open ).toHaveBeenCalledWith(
+			'https://claude.ai/new?q=' + encodeURIComponent( prompt ),
+			'_blank',
+			'noopener,noreferrer'
+		);
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_ai_hub_discover_skill_sent',
+			expect.objectContaining( { skill: 'suggest-a-skill', agent: 'claude', location: 'suggest' } )
+		);
 	} );
 
 	test( 'each card ends with View skill, then the Send to agent menu', () => {

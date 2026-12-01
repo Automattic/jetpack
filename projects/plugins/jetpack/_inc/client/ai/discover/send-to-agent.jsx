@@ -74,6 +74,7 @@ function AgentItem( { agent, icon, label, suffix, opensInNewTab = false, onSend 
  * @param {string}   [props.size]             - Trigger button size.
  * @param {string}   [props.className]        - Extra class for the trigger.
  * @param {string}   [props.label]            - Accessible name for the trigger, naming the skill.
+ * @param {string}   [props.triggerText]      - The trigger's text, when it isn't "Send to agent".
  * @return {object} Component markup.
  */
 export default function SendToAgentMenu( {
@@ -83,6 +84,7 @@ export default function SendToAgentMenu( {
 	size = 'compact',
 	className,
 	label,
+	triggerText,
 } ) {
 	// Claude and ChatGPT open in a new tab, which the icon says on screen and
 	// each item's label says to assistive tech.
@@ -105,7 +107,7 @@ export default function SendToAgentMenu( {
 					/>
 				}
 			>
-				{ __( 'Send to agent', 'jetpack' ) }
+				{ triggerText ?? __( 'Send to agent', 'jetpack' ) }
 				<Icon icon={ chevronDown } size={ 18 } />
 			</Menu.Trigger>
 			<Menu.Popup>

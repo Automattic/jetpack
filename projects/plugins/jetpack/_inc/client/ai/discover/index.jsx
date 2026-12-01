@@ -16,13 +16,13 @@ import {
 	IconButton,
 	InputControl,
 	InputLayout,
-	Link,
 	Text,
 } from '@wordpress/ui';
 import LoadingSpinner from '../components/loading-spinner';
 import { EVENTS, recordAiHubEvent } from '../tracks';
 import CategoryFilter, { ALL } from './category-filter';
 import CategoryRow, { CategoryHeading } from './category-row';
+import SendToAgentMenu from './send-to-agent';
 import SkillCard from './skill-card';
 import {
 	PANEL_TITLE_ID,
@@ -46,7 +46,14 @@ import './style.scss';
 
 // TODO: swap in the real suggestion form through the redirect service before
 // this leaves the feature flag.
-export const SUGGEST_SKILL_URL = 'https://jetpack.com/contact-support/';
+// Suggest a skill is a hand-off too: the agent files it through the connector's feedback tool.
+const getSuggestion = () => ( {
+	slug: 'suggest-a-skill',
+	prompt: __(
+		'I’d like to suggest a new skill for the WordPress.com skills catalog. Ask me what I’d like the skill to do, then use the WordPress.com connector’s send feedback tool to submit my suggestion.',
+		'jetpack'
+	),
+} );
 export const CATALOG_URL = 'https://agentskills.wordpress.com/';
 
 /**
@@ -207,6 +214,12 @@ export default function Discover() {
 		/>
 	);
 
+	const suggest = useCallback( agent => send( getSuggestion(), agent, 'suggest' ), [ send ] );
+	const suggestFromEmpty = useCallback(
+		agent => send( getSuggestion(), agent, 'suggest_empty' ),
+		[ send ]
+	);
+
 	const recordLink = link => () =>
 		recordAiHubEvent( EVENTS.LINK_CLICK, { link_type: 'discover', link } );
 
@@ -221,14 +234,13 @@ export default function Discover() {
 						{ __( 'Give your agent the expertise to run your site.', 'jetpack' ) }
 					</Text>
 				</div>
-				<Link
-					href={ SUGGEST_SKILL_URL }
-					openInNewTab
+				<SendToAgentMenu
+					variant="minimal"
 					className="jetpack-ai-discover__suggest"
-					onClick={ recordLink( 'suggest_skill' ) }
-				>
-					{ __( 'Suggest a skill', 'jetpack' ) }
-				</Link>
+					triggerText={ __( 'Suggest a skill', 'jetpack' ) }
+					onSend={ suggest }
+					showWordPressAgent={ false }
+				/>
 			</div>
 
 			<SkillsBanner />
@@ -307,13 +319,13 @@ export default function Discover() {
 								) }
 					</EmptyState.Description>
 					<EmptyState.Actions>
-						<ButtonLink
-							href={ SUGGEST_SKILL_URL }
-							openInNewTab
-							onClick={ recordLink( 'suggest_skill_empty' ) }
-						>
-							{ __( 'Suggest a skill', 'jetpack' ) }
-						</ButtonLink>
+						<SendToAgentMenu
+							variant="solid"
+							size="default"
+							triggerText={ __( 'Suggest a skill', 'jetpack' ) }
+							onSend={ suggestFromEmpty }
+							showWordPressAgent={ false }
+						/>
 						<ButtonLink
 							href={ CATALOG_URL }
 							openInNewTab
