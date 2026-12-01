@@ -29,12 +29,12 @@ const renderNotice = ( isCurrentUserOwner: boolean, ownerEmailUnverified = true 
 	const queryClient = new QueryClient( {
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	} );
-	const { container } = render(
+	render(
 		<QueryClientProvider client={ queryClient }>
 			<OwnerEmailNotice />
 		</QueryClientProvider>
 	);
-	return { container, queryClient };
+	return { queryClient };
 };
 
 beforeEach( () => {
@@ -63,11 +63,12 @@ describe( 'OwnerEmailNotice', () => {
 	} );
 
 	it( 'stays hidden once the owner has confirmed their email', async () => {
-		const { container, queryClient } = renderNotice( true, false );
+		const { queryClient } = renderNotice( true, false );
 
 		await waitFor( () =>
 			expect( queryClient.getQueryState( [ 'owner-email-status' ] )?.status ).toBe( 'success' )
 		);
-		expect( container ).toBeEmptyDOMElement();
+		expect( screen.queryByText( /Visitors can’t subscribe/ ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
 	} );
 } );

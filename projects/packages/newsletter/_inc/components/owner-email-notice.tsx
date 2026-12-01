@@ -33,9 +33,9 @@ function resendVerificationEmail(): Promise< unknown > {
 /**
  * Warn that nobody new can subscribe while the site owner's account email is unconfirmed.
  *
- * @return Notice, or null when the owner's email is confirmed or the status is unknown.
+ * @return Notice list, empty when the owner's email is confirmed or the status is unknown.
  */
-export default function OwnerEmailNotice(): JSX.Element | null {
+export default function OwnerEmailNotice(): JSX.Element {
 	const { data } = useQuery< OwnerEmailStatus >( {
 		queryKey: [ 'owner-email-status' ],
 		queryFn: () => apiFetch( { path: '/wpcom/v2/subscribers/owner-email-status' } ),
@@ -54,8 +54,9 @@ export default function OwnerEmailNotice(): JSX.Element | null {
 	const { mutate } = resend;
 	const handleResend = useCallback( () => mutate(), [ mutate ] );
 
+	// Always mounted, so screen readers hear the notice appear.
 	if ( ! data?.owner_email_unverified ) {
-		return null;
+		return <Notice.List />;
 	}
 
 	let followUp = __( 'Ask the site owner to confirm their email address.', 'jetpack-newsletter' );
@@ -69,35 +70,37 @@ export default function OwnerEmailNotice(): JSX.Element | null {
 	}
 
 	return (
-		<Notice.Root intent="warning" className="jetpack-newsletter__owner-email-notice">
-			<Notice.Description>
-				{ data.owner_email
-					? sprintf(
-							// translators: %s: the site owner's account email address.
-							__(
-								'Visitors can’t subscribe to this site until the site owner confirms their account email address (%s).',
+		<Notice.List>
+			<Notice.Root intent="warning" className="jetpack-newsletter__owner-email-notice">
+				<Notice.Description>
+					{ data.owner_email
+						? sprintf(
+								// translators: %s: the site owner's account email address.
+								__(
+									'Visitors can’t subscribe to this site until the site owner confirms their account email address (%s).',
+									'jetpack-newsletter'
+								),
+								data.owner_email
+							)
+						: __(
+								'Visitors can’t subscribe to this site until the site owner confirms their account email address.',
 								'jetpack-newsletter'
-							),
-							data.owner_email
-						)
-					: __(
-							'Visitors can’t subscribe to this site until the site owner confirms their account email address.',
-							'jetpack-newsletter'
-						) }
-				{ followUp ? (
-					<>
-						<br />
-						{ followUp }
-					</>
+							) }
+					{ followUp ? (
+						<>
+							<br />
+							{ followUp }
+						</>
+					) : null }
+				</Notice.Description>
+				{ data.is_current_user_owner ? (
+					<Notice.Actions>
+						<Notice.ActionButton onClick={ handleResend } loading={ resend.isPending }>
+							{ __( 'Resend confirmation email', 'jetpack-newsletter' ) }
+						</Notice.ActionButton>
+					</Notice.Actions>
 				) : null }
-			</Notice.Description>
-			{ data.is_current_user_owner ? (
-				<Notice.Actions>
-					<Notice.ActionButton onClick={ handleResend } loading={ resend.isPending }>
-						{ __( 'Resend confirmation email', 'jetpack-newsletter' ) }
-					</Notice.ActionButton>
-				</Notice.Actions>
-			) : null }
-		</Notice.Root>
+			</Notice.Root>
+		</Notice.List>
 	);
 }
