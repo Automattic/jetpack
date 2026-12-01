@@ -52,7 +52,8 @@ export const KNOWN_THREATS_TIMEOUT_MS = 12000;
 /**
  * Read the known threats, or null when they cannot be read.
  *
- * @param backupId - The backup's period. WordPress.com rounds anything else down and finds no backup unless that is the period.
+ * @param backupId - The backup's period. WordPress.com finds a backup only by its period, and a restore
+ *                 point's rewind id (when the backup finished) is usually later.
  * @return The known threats, or null.
  */
 async function readKnownThreats( backupId: string ): Promise< KnownThreats | null > {
@@ -70,22 +71,30 @@ async function readKnownThreats( backupId: string ): Promise< KnownThreats | nul
 }
 
 /**
- * The known Scan threats in a backup, or null when they cannot be read.
+ * The known Scan threats in a restore point's backup, or null when they cannot be read.
  *
  * Fails open and never rejects: a site without Scan (`threats_unavailable`), an
- * outage, an unreadable body or no answer within `KNOWN_THREATS_TIMEOUT_MS` all
- * resolve to null, and the screen restores as it always has.
+ * outage, an unreadable body or no answer within `KNOWN_THREATS_TIMEOUT_MS`, finding
+ * the backup included, all resolve to null, and the screen restores as it always has.
  *
- * @param backupId - The backup's period; see `readKnownThreats()`.
+ * @param rewindId   - The restore point's rewind id, in full.
+ * @param findPeriod - Finds the period of the backup the restore point is in, or null; the rewind id is asked for then.
  * @return The known threats, or null.
  */
-export async function fetchKnownThreats( backupId: string ): Promise< KnownThreats | null > {
+export async function fetchKnownThreats(
+	rewindId: string,
+	findPeriod: () => Promise< number | null >
+): Promise< KnownThreats | null > {
 	let timer: ReturnType< typeof setTimeout > | undefined;
 	const timeout = new Promise< null >( resolve => {
 		timer = setTimeout( () => resolve( null ), KNOWN_THREATS_TIMEOUT_MS );
 	} );
+	const read = async () => {
+		const period = await findPeriod().catch( () => null );
+		return readKnownThreats( String( period ?? rewindId ) );
+	};
 	try {
-		return await Promise.race( [ readKnownThreats( backupId ), timeout ] );
+		return await Promise.race( [ read(), timeout ] );
 	} finally {
 		clearTimeout( timer );
 	}

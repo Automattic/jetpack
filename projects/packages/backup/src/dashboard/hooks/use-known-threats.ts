@@ -1,11 +1,12 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
 	containingBackup,
 	fetchBackupsKnownThreats,
 	fetchKnownThreats,
 } from '../data/api/known-threats';
 import { keys } from '../data/query-client';
-import type { KnownThreats } from '../data/api/known-threats';
+import type { BackupsKnownThreats, KnownThreats } from '../data/api/known-threats';
+import type { QueryClient } from '@tanstack/react-query';
 
 /**
  * Whether this site checks backups for known threats. Elsewhere the routes can only answer
@@ -18,32 +19,51 @@ function knownThreatsAvailable(): boolean {
 }
 
 /**
- * The known Scan threats in a backup; `data` is null when they are unavailable.
+ * The period of the backup a restore point is in, from the known-threat counts, or null.
  *
- * WordPress.com finds a backup's threats by its period, and a restore point's rewind id is
- * usually later than that (when the backup finished), so the period comes from the counts.
- * A backup older than the counts cover is asked for by its rewind id.
+ * Counts read before the restore point existed may not list its backup yet, so those are read again.
+ *
+ * @param client   - The query client.
+ * @param rewindId - The restore point's rewind id, in full.
+ * @return The backup's period, or null.
+ */
+async function findBackupPeriod( client: QueryClient, rewindId: string ): Promise< number | null > {
+	const pointMs = Number( rewindId ) * 1000;
+	const current = [ false, true ]
+		.map( withCleanRewindId =>
+			client.getQueryState< BackupsKnownThreats | null >(
+				keys.backupsKnownThreats( withCleanRewindId )
+			)
+		)
+		.find( state => state?.data && state.dataUpdatedAt >= pointMs );
+	const data =
+		current?.data ??
+		( await client.fetchQuery( {
+			queryKey: keys.backupsKnownThreats( false ),
+			queryFn: () => fetchBackupsKnownThreats( false ),
+			staleTime: 0,
+		} ) );
+	return containingBackup( data, rewindId )?.period ?? null;
+}
+
+/**
+ * The known Scan threats in a restore point's backup; `data` is null when they are unavailable.
  *
  * A later read that fails keeps the threats already shown, so a warning never disappears.
  *
  * @param rewindId - The restore point's rewind id, in full.
  * @param enabled  - False to leave the query idle.
- * @return The threats, a refetch, and whether they are loading, which includes finding the backup.
+ * @return The known-threats query.
  */
 export function useKnownThreats( rewindId: string, enabled = true ) {
-	const client = useQueryClient();
-	const active = enabled && knownThreatsAvailable();
-	const { data: backups, isPending: findingBackup } = useBackupsKnownThreats( { enabled } );
-	const backupId = String( containingBackup( backups, rewindId )?.period ?? rewindId );
-	const { data, refetch, isLoading } = useQuery( {
-		queryKey: keys.knownThreats( backupId ),
-		queryFn: async () =>
-			( await fetchKnownThreats( backupId ) ) ??
-			client.getQueryData< KnownThreats | null >( keys.knownThreats( backupId ) ) ??
+	return useQuery( {
+		queryKey: keys.knownThreats( rewindId ),
+		queryFn: async ( { client } ) =>
+			( await fetchKnownThreats( rewindId, () => findBackupPeriod( client, rewindId ) ) ) ??
+			client.getQueryData< KnownThreats | null >( keys.knownThreats( rewindId ) ) ??
 			null,
-		enabled: active && ! findingBackup,
+		enabled: enabled && knownThreatsAvailable(),
 	} );
-	return { data, refetch, isLoading: isLoading || ( active && findingBackup ) };
 }
 
 /**
