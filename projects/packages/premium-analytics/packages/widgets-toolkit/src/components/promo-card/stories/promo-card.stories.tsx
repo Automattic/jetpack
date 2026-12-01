@@ -21,7 +21,7 @@ const meta: Meta< typeof PromoCard > = {
 		docs: {
 			description: {
 				component:
-					'A promo drawn as a card: the frame, the title, the close control when it is dismissible, and the registered description and call to action. A promo that names a render module keeps the frame and the close control, and the module draws the content region, the heading included.',
+					'A promo drawn as a card: the frame, the title, the close control when it is dismissible, and the registered description and call to action. A promo that names a render module keeps the frame, the title and the close control, and the module draws the content region below them.',
 			},
 		},
 	},

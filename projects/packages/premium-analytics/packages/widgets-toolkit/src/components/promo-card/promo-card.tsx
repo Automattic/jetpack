@@ -27,6 +27,7 @@ import type { ComponentType, ErrorInfo, JSX, ReactNode } from 'react';
 
 export type PromoCardProps = {
 	promo: Promo;
+	// Pass one stable function: a new one each render starts the import again and never settles.
 	resolveModule?: ( id: string ) => Promise< { default: ComponentType< PromoRenderProps > } >;
 };
 
@@ -39,8 +40,6 @@ type PromoModuleBoundaryProps = {
 	children: ReactNode;
 };
 
-// Reports the failure as well as catching it, so the card can take its whole data-only tier back,
-// title and all, rather than leave a frame labelled for a module that never drew.
 class PromoModuleBoundary extends Component< PromoModuleBoundaryProps, { failed: boolean } > {
 	state = { failed: false };
 
@@ -185,7 +184,7 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 		<Card.Root
 			ref={ cardRef }
 			role="complementary"
-			aria-label={ promo.title }
+			aria-label={ promo.title || undefined }
 			data-testid="promo-card"
 		>
 			{ /* Keep this the card's first child: Card.Root gives a later one different padding. */ }
