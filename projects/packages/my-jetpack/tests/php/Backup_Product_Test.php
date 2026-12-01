@@ -662,6 +662,7 @@ class Backup_Product_Test extends TestCase {
 	 * @return array|null
 	 */
 	private function undo_event() {
+		// @phan-suppress-next-line PhanDeprecatedFunction -- The deprecated method is the subject under test.
 		$response = Backup::get_site_backup_undo_event();
 		return $response instanceof \WP_REST_Response ? $response->get_data() : $response;
 	}
