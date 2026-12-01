@@ -1,5 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchBackupsKnownThreats, fetchKnownThreats } from '../data/api/known-threats';
+import {
+	containingBackup,
+	fetchBackupsKnownThreats,
+	fetchKnownThreats,
+} from '../data/api/known-threats';
 import { keys } from '../data/query-client';
 import type { KnownThreats } from '../data/api/known-threats';
 
@@ -16,22 +20,30 @@ function knownThreatsAvailable(): boolean {
 /**
  * The known Scan threats in a backup; `data` is null when they are unavailable.
  *
+ * WordPress.com finds a backup's threats by its period, and a restore point's rewind id is
+ * usually later than that (when the backup finished), so the period comes from the counts.
+ * A backup older than the counts cover is asked for by its rewind id.
+ *
  * A later read that fails keeps the threats already shown, so a warning never disappears.
  *
- * @param rewindId - The backup's rewind id, in full.
+ * @param rewindId - The restore point's rewind id, in full.
  * @param enabled  - False to leave the query idle.
- * @return The known-threats query.
+ * @return The threats, a refetch, and whether they are loading, which includes finding the backup.
  */
 export function useKnownThreats( rewindId: string, enabled = true ) {
 	const client = useQueryClient();
-	return useQuery( {
-		queryKey: keys.knownThreats( rewindId ),
+	const active = enabled && knownThreatsAvailable();
+	const { data: backups, isPending: findingBackup } = useBackupsKnownThreats( { enabled } );
+	const backupId = String( containingBackup( backups, rewindId )?.period ?? rewindId );
+	const { data, refetch, isLoading } = useQuery( {
+		queryKey: keys.knownThreats( backupId ),
 		queryFn: async () =>
-			( await fetchKnownThreats( rewindId ) ) ??
-			client.getQueryData< KnownThreats | null >( keys.knownThreats( rewindId ) ) ??
+			( await fetchKnownThreats( backupId ) ) ??
+			client.getQueryData< KnownThreats | null >( keys.knownThreats( backupId ) ) ??
 			null,
-		enabled: enabled && knownThreatsAvailable(),
+		enabled: active && ! findingBackup,
 	} );
+	return { data, refetch, isLoading: isLoading || ( active && findingBackup ) };
 }
 
 /**

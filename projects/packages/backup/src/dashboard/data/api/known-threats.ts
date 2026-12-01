@@ -52,13 +52,13 @@ export const KNOWN_THREATS_TIMEOUT_MS = 12000;
 /**
  * Read the known threats, or null when they cannot be read.
  *
- * @param rewindId - The backup's rewind id, in full.
+ * @param backupId - The backup's period. WordPress.com rounds anything else down and finds no backup unless that is the period.
  * @return The known threats, or null.
  */
-async function readKnownThreats( rewindId: string ): Promise< KnownThreats | null > {
+async function readKnownThreats( backupId: string ): Promise< KnownThreats | null > {
 	try {
 		const data = await apiCall< KnownThreats >( {
-			path: apiPath( `/rewind/backups/${ rewindId }/threats` ),
+			path: apiPath( `/rewind/backups/${ backupId }/threats` ),
 		} );
 		if ( typeof data?.summary?.flagged !== 'number' ) {
 			return null;
@@ -76,16 +76,16 @@ async function readKnownThreats( rewindId: string ): Promise< KnownThreats | nul
  * outage, an unreadable body or no answer within `KNOWN_THREATS_TIMEOUT_MS` all
  * resolve to null, and the screen restores as it always has.
  *
- * @param rewindId - The backup's rewind id, in full.
+ * @param backupId - The backup's period; see `readKnownThreats()`.
  * @return The known threats, or null.
  */
-export async function fetchKnownThreats( rewindId: string ): Promise< KnownThreats | null > {
+export async function fetchKnownThreats( backupId: string ): Promise< KnownThreats | null > {
 	let timer: ReturnType< typeof setTimeout > | undefined;
 	const timeout = new Promise< null >( resolve => {
 		timer = setTimeout( () => resolve( null ), KNOWN_THREATS_TIMEOUT_MS );
 	} );
 	try {
-		return await Promise.race( [ readKnownThreats( rewindId ), timeout ] );
+		return await Promise.race( [ readKnownThreats( backupId ), timeout ] );
 	} finally {
 		clearTimeout( timer );
 	}
