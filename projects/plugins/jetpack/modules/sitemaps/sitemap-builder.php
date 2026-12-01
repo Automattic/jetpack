@@ -1522,7 +1522,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 				'loc'         => $parent_url,
 				'lastmod'     => jp_sitemap_datetime( $post->post_modified_gmt ),
 				'image:image' => array(
-					'image:loc' => $url,
+					'image:loc' => Jetpack_Sitemap_Buffer::encode_url_control_chars( $url ),
 				),
 			),
 		);
