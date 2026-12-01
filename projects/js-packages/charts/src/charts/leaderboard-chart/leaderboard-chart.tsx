@@ -108,7 +108,8 @@ const DeltaCell = ( {
 	deltaFormatter: ( value: number ) => string;
 	label?: string;
 } ) => {
-	const name = label && <VisuallyHidden render={ <span /> }>{ label } </VisuallyHidden>;
+	// The space keeps the name apart from the figure in the read-out; a literal one is easy to lose.
+	const name = label && <VisuallyHidden render={ <span /> }>{ `${ label } ` }</VisuallyHidden>;
 
 	if ( delta !== undefined ) {
 		// Math.sign gives -1/0/1.
