@@ -195,6 +195,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 			'a template reset'                   => array( 'wp_template', 'publish', 'delete', true ),
 			'a template part'                    => array( 'wp_template_part', 'publish', 'insert', true ),
 			'Global Styles updated'              => array( 'wp_global_styles', 'publish', 'update', true ),
+			'Global Styles deleted'              => array( 'wp_global_styles', 'publish', 'delete', false ),
 			'Global Styles inserted by core'     => array( 'wp_global_styles', 'publish', 'insert', false, '{"version": 3, "isGlobalStylesUserThemeJSON": true }' ),
 			'Global Styles inserted with styles' => array( 'wp_global_styles', 'publish', 'insert', true, '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }' ),
 			'Additional CSS: first publish'      => array( 'custom_css', 'publish', 'insert', true ),
