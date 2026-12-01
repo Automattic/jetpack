@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Connection: Point to support instead of offering a connection owner transfer when deleting the connection owner from the Users screen.
