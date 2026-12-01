@@ -169,9 +169,7 @@ describe( 'RequestsBySource', () => {
 		expect( markerOf( 'AI bots' ) ).not.toHaveAttribute( 'style' );
 		expect( markerOf( 'Human' ) ).toHaveStyle( { opacity: String( DIMMED_SERIES_OPACITY ) } );
 		expect( markerOf( 'Blocked' ) ).toHaveStyle( { opacity: String( DIMMED_SERIES_OPACITY ) } );
-		expect( screen.getByRole( 'button', { name: /Human/ } ) ).not.toHaveStyle( {
-			opacity: '0.25',
-		} );
+		expect( screen.getByRole( 'button', { name: /Human/ } ) ).not.toHaveAttribute( 'style' );
 	} );
 
 	it( 'shows the shared empty state rather than an empty chart', () => {
