@@ -215,9 +215,13 @@ const WithBackupsValueSection = props => {
 
 	// Worded like the Backup dashboard, which reads the same backup states.
 	const statusText = {
-		in_progress: __( 'Backup in progress', 'jetpack-my-jetpack' ),
+		in_progress: __( 'Generating backup…', 'jetpack-my-jetpack' ),
 		no_backups: __( 'Waiting on first backup', 'jetpack-my-jetpack' ),
-		no_good_backups: __( 'We’re having trouble backing up your site', 'jetpack-my-jetpack' ),
+		will_retry: __(
+			'Your latest backup didn’t complete. We’ll try again shortly.',
+			'jetpack-my-jetpack'
+		),
+		no_good_backups: __( 'We are having trouble backing up your site.', 'jetpack-my-jetpack' ),
 	}[ data?.state ];
 
 	const WithBackupsDescription = () => (

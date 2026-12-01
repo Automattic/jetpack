@@ -89,14 +89,18 @@ describe( 'BackupCard error icon', () => {
 describe( 'BackupCard with backups running', () => {
 	it.each( [
 		[ { state: 'no_backups', last_backup_time: null }, [ 'Waiting on first backup' ] ],
-		[ { state: 'in_progress', last_backup_time: null }, [ 'Backup in progress' ] ],
+		[ { state: 'in_progress', last_backup_time: null }, [ 'Generating backup…' ] ],
 		[
 			{ state: 'in_progress', last_backup_time: '2026-09-08T14:05:00+00:00' },
-			[ 'Backup in progress', 'Last backup: September 8, 2026 2:05 pm' ],
+			[ 'Generating backup…', 'Last backup: September 8, 2026 2:05 pm' ],
+		],
+		[
+			{ state: 'will_retry', last_backup_time: null },
+			[ 'Your latest backup didn’t complete. We’ll try again shortly.' ],
 		],
 		[
 			{ state: 'no_good_backups', last_backup_time: null },
-			[ 'We’re having trouble backing up your site' ],
+			[ 'We are having trouble backing up your site.' ],
 		],
 		[
 			{ state: 'complete', last_backup_time: '2026-09-08T14:05:00+00:00' },

@@ -762,6 +762,38 @@ class Backup_Product_Test extends TestCase {
 	}
 
 	/**
+	 * Queueing a backup clears the cached summary, and other requests leave it alone.
+	 *
+	 * @param string $route  The REST route.
+	 * @param int    $status The response status.
+	 * @param bool   $kept   Whether the summary stays cached.
+	 * @dataProvider provide_requests_after_a_cached_summary
+	 */
+	#[DataProvider( 'provide_requests_after_a_cached_summary' )]
+	public function test_queueing_a_backup_forgets_the_summary( $route, $status, $kept ) {
+		Jetpack_Options::update_option( 'id', 123 );
+		$key = Backup::LATEST_BACKUP_TRANSIENT_PREFIX . '123';
+		set_transient( $key, array( 'state' => 'complete' ) );
+
+		Backup::forget_latest_backup_after_enqueue( new \WP_REST_Response( null, $status ), rest_get_server(), new \WP_REST_Request( 'POST', $route ) );
+
+		$this->assertSame( $kept, false !== get_transient( $key ) );
+	}
+
+	/**
+	 * Data provider for test_queueing_a_backup_forgets_the_summary.
+	 *
+	 * @return array
+	 */
+	public static function provide_requests_after_a_cached_summary() {
+		return array(
+			'backup queued'      => array( '/jetpack/v4/site/backup/enqueue', 200, false ),
+			'queueing failed'    => array( '/jetpack/v4/site/backup/enqueue', 500, true ),
+			'some other request' => array( '/jetpack/v4/backups', 200, true ),
+		);
+	}
+
+	/**
 	 * Fails any HTTP request.
 	 *
 	 * @return \WP_Error
@@ -796,31 +828,43 @@ class Backup_Product_Test extends TestCase {
 	 */
 	public static function provide_latest_backups() {
 		$good      = (object) array(
+			'is_backup'    => '1',
 			'status'       => 'finished',
 			'stats'        => (object) array( 'prefix' => 'wp_' ),
 			'discarded'    => '0',
 			'last_updated' => '2026-09-08 14:05:00',
 		);
 		$started   = (object) array(
-			'is_backup' => '0',
+			'is_backup' => '1',
 			'status'    => 'started',
 		);
-		$discarded = (object) array(
-			'status'       => 'finished',
-			'stats'        => (object) array( 'prefix' => 'wp_' ),
-			'discarded'    => '1',
-			'last_updated' => '2026-09-09 14:05:00',
+		$scan      = (object) array(
+			'is_backup' => '0',
+			'is_scan'   => '1',
+			'status'    => 'started',
 		);
-		$retry     = (object) array( 'status' => 'error-will-retry' );
+		$discarded = (object) array_merge( (array) $good, array( 'discarded' => '1' ) );
+		$no_stats  = (object) array_merge( (array) $good, array( 'stats' => (object) array() ) );
+		$retry     = (object) array(
+			'is_backup' => '1',
+			'status'    => 'not-accessible-will-retry',
+		);
+		$error     = (object) array(
+			'is_backup' => '1',
+			'status'    => 'error',
+		);
+		$time      = '2026-09-08T14:05:00+00:00';
 
 		return array(
 			'no backups yet'                    => array( array(), 'no_backups', null ),
-			'first backup will retry'           => array( array( $retry ), 'no_backups', null ),
+			'only a scan record'                => array( array( $scan ), 'no_backups', null ),
 			'first backup running'              => array( array( $started ), 'in_progress', null ),
-			'running before it is a backup'     => array( array( $started, $good ), 'in_progress', '2026-09-08T14:05:00+00:00' ),
-			'newest finished backup discarded'  => array( array( $discarded, $good ), 'complete', '2026-09-08T14:05:00+00:00' ),
-			'only discarded and failed backups' => array( array( $retry, $discarded ), 'no_good_backups', null ),
-			'finished after a retry'            => array( array( $retry, $good ), 'complete', '2026-09-08T14:05:00+00:00' ),
+			'running after a good backup'       => array( array( $started, $good ), 'in_progress', $time ),
+			'running scan ahead of a backup'    => array( array( $scan, $good ), 'complete', $time ),
+			'any will-retry status, no restore' => array( array( $retry, $error ), 'will_retry', null ),
+			'retry ahead of a good backup'      => array( array( $retry, $good ), 'complete', $time ),
+			'discarded and stat-less skipped'   => array( array( $discarded, $no_stats, $good ), 'complete', $time ),
+			'nothing usable'                    => array( array( $error, $discarded ), 'no_good_backups', null ),
 		);
 	}
 }
