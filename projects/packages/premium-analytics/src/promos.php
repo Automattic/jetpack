@@ -89,8 +89,11 @@ function configure_promos() {
 }
 
 /**
- * Adds the render module of each available promo to the page import map as a dynamic dependency,
+ * Adds the render module of each registered promo to the page import map as a dynamic dependency,
  * so the card can `import()` it. Without this the card falls back to the promo's own copy.
+ *
+ * Every registered promo, not every available one: an import map entry downloads nothing, and the
+ * admin shell builds this map on pages where a promo's availability rule has no business running.
  *
  * @since $$next-version$$
  *
@@ -98,7 +101,7 @@ function configure_promos() {
  * @return array Updated boot dependencies.
  */
 function add_promo_modules_to_boot_deps( $boot_dependencies ) {
-	foreach ( get_available_promos() as $promo ) {
+	foreach ( Promo_Registry::get_instance()->get_all_registered() as $promo ) {
 		if ( ! empty( $promo->render_module ) ) {
 			$boot_dependencies[] = array(
 				'import' => 'dynamic',

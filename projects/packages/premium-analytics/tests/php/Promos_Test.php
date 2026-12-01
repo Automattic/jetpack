@@ -51,7 +51,7 @@ class Promos_Test extends BaseTestCase {
 		unset( $_GET['page'], $GLOBALS['current_screen'] );
 		remove_all_filters( 'jetpack_admin_js_script_data' );
 		remove_all_filters( 'jetpack_show_promotions' );
-		remove_all_filters( 'jetpack-premium-analytics-wp-admin_boot_dependencies' );
+		remove_filter( 'jetpack-premium-analytics-wp-admin_boot_dependencies', __NAMESPACE__ . '\\add_promo_modules_to_boot_deps' );
 
 		foreach ( array( Promo_Registry::class, Dashboard_Section_Registry::class ) as $registry_class ) {
 			$instance = new \ReflectionProperty( $registry_class, 'instance' );
@@ -368,6 +368,27 @@ class Promos_Test extends BaseTestCase {
 			),
 			$boot_dependencies
 		);
+	}
+
+	public function test_boot_dependencies_do_not_run_a_promos_availability_rule() {
+		$calls = 0;
+		$this->register_fixture_promos(
+			array(
+				'slug'          => 'acme/offer',
+				'placement'     => 'section-footer',
+				'target'        => 'analytics/traffic',
+				'render_module' => '@acme/offer-card',
+				'is_available'  => function () use ( &$calls ) {
+					++$calls;
+					return false;
+				},
+			)
+		);
+
+		$boot_dependencies = add_promo_modules_to_boot_deps( array() );
+
+		$this->assertSame( 0, $calls );
+		$this->assertSame( array( '@acme/offer-card' ), array_column( $boot_dependencies, 'id' ) );
 	}
 
 	public function test_a_promos_rule_runs_once_however_many_callers_ask() {
