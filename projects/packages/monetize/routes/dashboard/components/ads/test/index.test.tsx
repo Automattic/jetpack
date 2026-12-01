@@ -16,10 +16,19 @@ jest.mock( '../../../data/state', () => ( {
 } ) );
 jest.mock( '../../../data/wpcom-fetch', () => ( { wpcomFetch: jest.fn() } ) );
 jest.mock( '../../../data/tracking' );
+jest.mock( '../../../data/notices' );
+jest.mock( '../../../data/ads-settings-data', () => ( {
+	getAdsSettingsData: () => ( { moduleOverride: mockOverride } ),
+} ) );
+jest.mock( '../../../data/use-wpcom-connection', () => ( {
+	__esModule: true,
+	default: () => ( { canUseWpcom: true } ),
+} ) );
 
 let mockHasWordAds = false;
 let mockSimple = false;
 let mockCanJoin = false;
+let mockOverride: string | false = false;
 
 const renderTab = ( {
 	hasWordAds,
@@ -32,6 +41,8 @@ const renderTab = ( {
 	simple = false,
 	canJoin = false,
 	unsafe = false,
+	override = false,
+	tos = 'signed',
 }: {
 	hasWordAds: boolean;
 	active: boolean;
@@ -43,14 +54,20 @@ const renderTab = ( {
 	simple?: boolean;
 	canJoin?: boolean;
 	unsafe?: string | false;
+	override?: string | false;
+	tos?: string;
 } ) => {
 	mockHasWordAds = hasWordAds;
 	mockSimple = simple;
 	mockCanJoin = canJoin;
-	// Only the settings read answers, so the plan stays what PHP printed.
-	( apiFetch as unknown as jest.Mock ).mockImplementation( ( { path } ) =>
-		path === '/jetpack/v4/settings' ? Promise.resolve( { wordads: active } ) : Promise.reject()
-	);
+	mockOverride = override;
+	// Only the settings read and the Ads switch answer, so the plan stays what PHP printed.
+	( apiFetch as unknown as jest.Mock ).mockImplementation( ( { path } ) => {
+		if ( path === '/jetpack/v4/settings' ) {
+			return Promise.resolve( { wordads: active } );
+		}
+		return path === '/jetpack/v4/module/wordads/active' ? Promise.resolve( {} ) : Promise.reject();
+	} );
 	( wpcomFetch as jest.Mock ).mockImplementation( ( { path } ) => {
 		const responses: Record< string, unknown > = {
 			'wordads/account': { approved, active, unsafe, status },
@@ -58,7 +75,7 @@ const renderTab = ( {
 				earnings: { total_earnings: totalEarnings, total_amount_owed: owed },
 			},
 			'wordads/payments': { payments: [] },
-			'wordads/settings': { settings: { paypal } },
+			'wordads/settings': { settings: { paypal, tos } },
 		};
 		return Promise.resolve( responses[ path ] );
 	} );
@@ -100,16 +117,16 @@ describe( 'Ads', () => {
 			null,
 		],
 		[
-			'Simple, the owner',
-			{ hasWordAds: true, active: false, simple: true, canJoin: true },
-			'Join WordAds in Settings',
-			null,
-		],
-		[
 			'Simple, joined, ads off',
 			{ hasWordAds: true, active: false, approved: true, simple: true },
-			'Turn on ads in Settings',
-			null,
+			'Enable ads',
+			'Join WordAds',
+		],
+		[
+			'ads forced off by the host',
+			{ hasWordAds: true, active: false, override: 'inactive' },
+			'Disabled by your host or site administrator.',
+			'Enable ads',
 		],
 		[
 			'ads off, owed earnings',
@@ -124,13 +141,16 @@ describe( 'Ads', () => {
 		expect( hidden ? screen.queryByText( hidden ) : null ).toBeNull();
 	} );
 
-	it( 'offers no way to join for a Simple site WordPress.com reports unsafe', async () => {
-		renderTab( { hasWordAds: true, active: false, simple: true, canJoin: true, unsafe: 'spam' } );
+	it.each< [ string, string | false, boolean ] >( [
+		[ 'lets the owner join', false, false ],
+		[ 'offers no way to join for a site WordPress.com reports unsafe', 'spam', true ],
+	] )( 'on Simple, %s in place', async ( _case, unsafe, disabled ) => {
+		renderTab( { hasWordAds: true, active: false, simple: true, canJoin: true, unsafe } );
 
-		await expect( screen.findByText( 'Join WordAds' ) ).resolves.toBeVisible();
+		const join = await screen.findByRole( 'button', { name: 'Join WordAds' } );
 		expect(
-			screen.queryByRole( 'link', { name: 'Join WordAds in Settings' } )
-		).not.toBeInTheDocument();
+			join.hasAttribute( 'disabled' ) || join.getAttribute( 'aria-disabled' ) === 'true'
+		).toBe( disabled );
 	} );
 
 	it( 'keeps quiet about the plan for a site WordPress.com still serves ads on', async () => {
@@ -140,11 +160,30 @@ describe( 'Ads', () => {
 		expect( screen.queryByText( /no longer includes ads/ ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'opens Settings in place to turn on ads', async () => {
-		const { openTab } = renderTab( { hasWordAds: true, active: false } );
+	it.each( [
+		[ 'agreeing to the terms first', 'unsigned', 1 ],
+		[ 'without signing terms already on file', 'signed', 0 ],
+	] )( 'turns ads on in place, %s', async ( _case, tos, signs ) => {
+		( wpcomFetch as jest.Mock ).mockClear();
+		( apiFetch as unknown as jest.Mock ).mockClear();
+		renderTab( { hasWordAds: true, active: false, tos } );
+		await expect( screen.findByText( /Terms of Service/ ) ).resolves.toBeInTheDocument();
+		// The payout details decide whether the terms need signing.
+		await expect(
+			screen.findByRole( 'button', { name: 'Enable ads' } )
+		).resolves.toBeInTheDocument();
+		await new Promise( resolve => setTimeout( resolve ) );
 
-		await userEvent.click( await screen.findByRole( 'link', { name: 'Turn on ads in Settings' } ) );
+		await userEvent.click( screen.getByRole( 'button', { name: 'Enable ads' } ) );
 
-		expect( openTab ).toHaveBeenCalledWith( 'settings' );
+		expect( apiFetch ).toHaveBeenCalledWith( {
+			path: '/jetpack/v4/module/wordads/active',
+			method: 'POST',
+			data: { active: true },
+		} );
+		const termsPosts = ( wpcomFetch as jest.Mock ).mock.calls.filter(
+			( [ request ] ) => request.method === 'POST' && request.path === 'wordads/settings'
+		);
+		expect( termsPosts ).toHaveLength( signs );
 	} );
 } );

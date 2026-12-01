@@ -10,11 +10,12 @@ jest.mock( '../../../data/tracking', () => ( { trackPaymentsEvent: jest.fn() } )
 
 const product = ( id: number ) => ( { id, title: 'Gold' } ) as MembershipProduct;
 
-const renderDialog = ( onClose: () => void ) =>
+const renderDialog = ( onClose: () => void, hidesFreeTier = false ) =>
 	render(
 		<QueryClientProvider client={ new QueryClient() }>
 			<DeletePlanDialog
 				plan={ { product: product( 1 ), annual: product( 2 ) } }
+				hidesFreeTier={ hidesFreeTier }
 				onClose={ onClose }
 			/>
 		</QueryClientProvider>
@@ -68,5 +69,13 @@ describe( 'DeletePlanDialog', () => {
 			'memberships/product/2',
 			'memberships/product/2',
 		] );
+	} );
+
+	it.each( [ true, false ] )( 'mentions the Free tier only when it goes too: %p', hidesFreeTier => {
+		renderDialog( jest.fn(), hidesFreeTier );
+
+		expect( screen.queryByText( /also remove the free newsletter tier/ ) !== null ).toBe(
+			hidesFreeTier
+		);
 	} );
 } );

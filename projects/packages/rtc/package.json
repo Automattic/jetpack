@@ -44,7 +44,7 @@
 		"@babel/core": "7.29.13",
 		"@jest/globals": "30.5.2",
 		"@types/jest": "30.0.0",
-		"@types/react": "19.3.0",
+		"@types/react": "19.3.3",
 		"@wordpress/base-styles": "15.0.0",
 		"@wordpress/browserslist-config": "7.1.0",
 		"jest": "30.5.2",

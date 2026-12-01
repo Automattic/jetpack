@@ -9,7 +9,7 @@ on:
     types: [ 'e2e tests**' ]
   schedule:
     # Daily, for the projects marked `scheduled` in e2e-matrix.js.
-    - cron: '43 4 * * *'
+    - cron: '43 15 * * *'
   workflow_dispatch:
     inputs:
       wp_version:
