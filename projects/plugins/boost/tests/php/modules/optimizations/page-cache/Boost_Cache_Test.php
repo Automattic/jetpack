@@ -50,10 +50,34 @@ class Boost_Cache_Test extends TestCase {
 		$real_styles  = '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }';
 
 		return array(
-			'the Global Styles post core inserts' => array( 'wp_global_styles', 'new', $empty_styles, false ),
-			'a Global Styles insert with styles'  => array( 'wp_global_styles', 'new', $real_styles, true ),
-			'a Global Styles update'              => array( 'wp_global_styles', 'publish', $empty_styles, true ),
-			'a new template'                      => array( 'wp_template', 'new', '', true ),
+			'the Global Styles post core inserts'      => array( 'wp_global_styles', 'new', $empty_styles, false ),
+			'a Global Styles insert with styles'       => array( 'wp_global_styles', 'new', $real_styles, true ),
+			'a Global Styles insert with invalid JSON' => array( 'wp_global_styles', 'new', '{"version": 3,', true ),
+			'a Global Styles update'                   => array( 'wp_global_styles', 'publish', $empty_styles, true ),
+			'a new template'                           => array( 'wp_template', 'new', '', true ),
+		);
+	}
+
+	/**
+	 * @dataProvider deleted_posts
+	 */
+	#[DataProvider( 'deleted_posts' )]
+	public function test_deleting_a_site_wide_post_rebuilds_the_whole_cache( $post_type, $rebuilds ) {
+		$cache = $this->createPartialMock( Boost_Cache::class, array( 'rebuild_all' ) );
+		$cache->expects( $rebuilds ? $this->once() : $this->never() )->method( 'rebuild_all' );
+
+		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal -- The unit suite has no WP_Post; only post_type is read.
+		$cache->rebuild_on_site_wide_post_delete( 1, (object) array( 'post_type' => $post_type ) );
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public static function deleted_posts() {
+		return array(
+			'Global Styles'   => array( 'wp_global_styles', true ),
+			'a template part' => array( 'wp_template_part', true ),
+			'a post'          => array( 'post', false ),
 		);
 	}
 }

@@ -38,6 +38,11 @@ if ( ! defined( 'JETPACK_BOOST_CACHE_REBUILD_DURATION' ) ) {
 
 class Boost_Cache {
 	/**
+	 * Post types whose changes can affect every page on the site.
+	 */
+	const SITE_WIDE_POST_TYPES = array( 'wp_template', 'wp_template_part', 'wp_global_styles' );
+
+	/**
 	 * @var Boost_Cache_Settings - The settings for the page cache.
 	 */
 	private $settings;
@@ -92,6 +97,7 @@ class Boost_Cache {
 		add_action( 'edit_comment', array( $this, 'rebuild_on_comment_edit' ), 10, 2 );
 		add_action( 'switch_theme', array( $this, 'rebuild_all' ) );
 		add_action( 'wp_trash_post', array( $this, 'delete_on_post_trash' ), 10, 2 );
+		add_action( 'deleted_post', array( $this, 'rebuild_on_site_wide_post_delete' ), 10, 2 );
 		add_filter( 'wp_php_error_message', array( $this, 'disable_caching_on_error' ) );
 		add_filter( 'init', array( $this, 'init_do_cache' ) );
 		add_filter( 'jetpack_boost_cache_parameters', array( $this, 'ignore_cookies' ) );
@@ -358,8 +364,7 @@ class Boost_Cache {
 	 */
 	public function invalidate_on_post_transition( $new_status, $old_status, $post ) {
 		// Special case: Delete cache if the post type can effect the whole site.
-		$special_post_types = array( 'wp_template', 'wp_template_part', 'wp_global_styles' );
-		if ( in_array( $post->post_type, $special_post_types, true ) ) {
+		if ( in_array( $post->post_type, self::SITE_WIDE_POST_TYPES, true ) ) {
 			// Core inserts an empty Global Styles post the first time the editor loads for a theme.
 			if ( 'wp_global_styles' === $post->post_type && 'new' === $old_status && $this->is_empty_global_styles( $post ) ) {
 				return;
@@ -398,6 +403,18 @@ class Boost_Cache {
 		$this->rebuild_post_terms_cache( $post );
 		$this->rebuild_front_page();
 		$this->rebuild_author_page( (int) $post->post_author );
+	}
+
+	/**
+	 * Rebuild the whole cache when a site-wide post is deleted, which skips transition_post_status.
+	 *
+	 * @param int     $post_id - The id of the deleted post.
+	 * @param WP_Post $post - The deleted post.
+	 */
+	public function rebuild_on_site_wide_post_delete( $post_id, $post ) {
+		if ( in_array( $post->post_type, self::SITE_WIDE_POST_TYPES, true ) ) {
+			$this->rebuild_all();
+		}
 	}
 
 	/**
