@@ -1013,7 +1013,9 @@ class PayPal_Admin_Page {
 				foreach ( $line_item['variants']['dimensions'] as $dim ) {
 					$options = array();
 					foreach ( $dim['options'] ?? array() as $opt ) {
-						$options[] = $opt['label'] ?? '';
+						// The option's price before the discount. Unpriced options show the label alone.
+						$opt_price = PayPal_Payment_Buttons::format_price( $opt['unit_amount']['value'] ?? '', $link_attributes['currencyCode'] ?? 'USD' );
+						$options[] = trim( sprintf( '%s %s', $opt['label'] ?? '', $opt_price ) );
 					}
 					$variant_parts[] = sprintf( '%s: %s', $dim['name'] ?? '', implode( ', ', $options ) );
 				}
