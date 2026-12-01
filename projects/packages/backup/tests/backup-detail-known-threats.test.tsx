@@ -81,7 +81,11 @@ beforeEach( () => {
 					: null,
 			} );
 		}
+		// WordPress.com finds a backup's threats only by its period.
 		if ( path.includes( '/threats' ) ) {
+			if ( ! /\/rewind\/backups\/(1792244301|1790000000\.1)\/threats/.test( path ) ) {
+				return Promise.reject( { code: 'known_threats_fetch_failed', data: { status: 404 } } );
+			}
 			return Promise.resolve( {
 				backup_id: '1792244301',
 				cutoff: '2026-10-17 13:45:00',

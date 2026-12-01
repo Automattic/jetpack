@@ -242,6 +242,35 @@ describe( 'known threats on the Restore screen', () => {
 		expect( confirm ).not.toHaveAttribute( 'aria-disabled', 'true' );
 	} );
 
+	it( 'asks for the threats by the period of the backup the restore point is in', async () => {
+		arrange( () => Promise.resolve( FLAGGED ) );
+		const route = mockApiFetch.getMockImplementation() as ( options: Options ) => unknown;
+		mockApiFetch.mockImplementation( ( options: Options ) => {
+			const path = options?.path ?? '';
+			if ( path.includes( '/rewind/backups/known-threats' ) ) {
+				return Promise.resolve( {
+					backups: [ { period: 1786663500, known_threats: FLAGGED.summary } ],
+					latest_without_known_threats: 1786600000,
+				} );
+			}
+			// WordPress.com finds no backup by the later "Backup complete" rewind id.
+			if (
+				path.includes( '/threats' ) &&
+				! path.includes( '/rewind/backups/1786663500/threats' )
+			) {
+				return Promise.reject( { code: 'known_threats_fetch_failed', data: { status: 404 } } );
+			}
+			return route( options );
+		} );
+		const view = within( renderScreen() );
+
+		await expect( view.findByText( WARNING ) ).resolves.toBeInTheDocument();
+		expect( view.getByRole( 'button', { name: CONFIRM } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+	} );
+
 	it.each( [
 		[ 'a flagged backup, ticked', FLAGGED, true ],
 		[ 'a clean backup', CLEAN, false ],
