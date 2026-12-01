@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+WooCommerce Analytics: Keep a shopper's anonymous ID when they place an order, so they are not counted as a new visitor.
