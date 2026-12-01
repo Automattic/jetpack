@@ -213,12 +213,12 @@ const WithBackupsValueSection = props => {
 	} );
 	const lastBackupTime = data?.last_backup_time;
 
-	let statusText = null;
-	if ( data?.is_backing_up ) {
-		statusText = __( 'Backing up now…', 'jetpack-my-jetpack' );
-	} else if ( ! lastBackupTime ) {
-		statusText = __( 'Waiting on first backup', 'jetpack-my-jetpack' );
-	}
+	// Worded like the Backup dashboard, which reads the same backup states.
+	const statusText = {
+		in_progress: __( 'Backup in progress', 'jetpack-my-jetpack' ),
+		no_backups: __( 'Waiting on first backup', 'jetpack-my-jetpack' ),
+		no_good_backups: __( 'We’re having trouble backing up your site', 'jetpack-my-jetpack' ),
+	}[ data?.state ];
 
 	const WithBackupsDescription = () => (
 		<Text variant="body-sm" className={ styles.description }>

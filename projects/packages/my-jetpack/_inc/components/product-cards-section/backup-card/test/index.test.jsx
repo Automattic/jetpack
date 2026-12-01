@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 
 let mockStatus = 'active';
-let mockLatestBackup = { is_backing_up: false, last_backup_time: '2026-09-08T14:05:00+00:00' };
+let mockLatestBackup = { state: 'complete', last_backup_time: '2026-09-08T14:05:00+00:00' };
 
 jest.mock( '../../../connected-product-card', () => {
 	const { createElement } = jest.requireActual( 'react' );
@@ -88,14 +88,18 @@ describe( 'BackupCard error icon', () => {
 
 describe( 'BackupCard with backups running', () => {
 	it.each( [
-		[ { is_backing_up: false, last_backup_time: null }, [ 'Waiting on first backup' ] ],
-		[ { is_backing_up: true, last_backup_time: null }, [ 'Backing up now…' ] ],
+		[ { state: 'no_backups', last_backup_time: null }, [ 'Waiting on first backup' ] ],
+		[ { state: 'in_progress', last_backup_time: null }, [ 'Backup in progress' ] ],
 		[
-			{ is_backing_up: true, last_backup_time: '2026-09-08T14:05:00+00:00' },
-			[ 'Backing up now…', 'Last backup: September 8, 2026 2:05 pm' ],
+			{ state: 'in_progress', last_backup_time: '2026-09-08T14:05:00+00:00' },
+			[ 'Backup in progress', 'Last backup: September 8, 2026 2:05 pm' ],
 		],
 		[
-			{ is_backing_up: false, last_backup_time: '2026-09-08T14:05:00+00:00' },
+			{ state: 'no_good_backups', last_backup_time: null },
+			[ 'We’re having trouble backing up your site' ],
+		],
+		[
+			{ state: 'complete', last_backup_time: '2026-09-08T14:05:00+00:00' },
 			[ 'Last backup: September 8, 2026 2:05 pm' ],
 		],
 	] )( 'describes %o', ( latestBackup, texts ) => {

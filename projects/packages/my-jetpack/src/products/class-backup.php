@@ -115,7 +115,7 @@ class Backup extends Hybrid_Product {
 	 */
 	public static function register_endpoints(): void {
 		parent::register_endpoints();
-		// Get backup undo event
+		// Deprecated: kept for outside callers, since My Jetpack no longer reads it.
 		register_rest_route(
 			'my-jetpack/v1',
 			'/site/backup/undo-event',
@@ -243,9 +243,13 @@ class Backup extends Hybrid_Product {
 	 * This will fetch the last rewindable event from the Activity Log and
 	 * the last rewind_id prior to that.
 	 *
+	 * @deprecated $$next-version$$ The Backup card reads `site/backup/latest` instead.
+	 *
 	 * @return array|WP_Error|null
 	 */
 	public static function get_site_backup_undo_event() {
+		_deprecated_function( __METHOD__, 'jetpack-my-jetpack-$$next-version$$', __CLASS__ . '::get_site_backup_latest' );
+
 		$blog_id       = \Jetpack_Options::get_option( 'id' );
 		$transient_key = self::UNDO_EVENT_TRANSIENT_PREFIX . (int) $blog_id . '-' . get_current_user_id();
 
@@ -330,38 +334,47 @@ class Backup extends Hybrid_Product {
 	}
 
 	/**
-	 * Summarize the backup records WordPress.com lists, newest first.
+	 * Summarize the backup records WordPress.com lists, newest first, the way the Backup dashboard reads them.
 	 *
 	 * @param array $backups Backup records from `/sites/%d/rewind/backups`.
-	 * @return array{is_backing_up: bool, last_backup_time: ?string} The time is ISO 8601.
+	 * @return array{state: string, last_backup_time: ?string} The state is one of `no_backups`,
+	 *               `in_progress`, `no_good_backups` or `complete`; the time is ISO 8601.
 	 */
 	public static function summarize_latest_backups( array $backups ) {
-		$is_backing_up = null;
-		$last_finished = null;
+		$backups = array_map(
+			function ( $backup ) {
+				return (object) $backup;
+			},
+			array_values( $backups )
+		);
 
+		$last_good = null;
 		foreach ( $backups as $backup ) {
-			$backup = (object) $backup;
-			if ( empty( $backup->is_backup ) ) {
-				continue;
-			}
-
-			$status = $backup->status ?? '';
-			if ( null === $is_backing_up ) {
-				$is_backing_up = 'started' === $status;
-			}
-
-			if ( 'finished' === $status ) {
-				$last_finished = $backup;
+			// Mirrors useBackupsState.js in the Backup package, which skips discarded and stat-less backups.
+			if ( 'finished' === ( $backup->status ?? '' ) && ! empty( $backup->stats ) && '0' === (string) ( $backup->discarded ?? '' ) ) {
+				$last_good = $backup;
 				break;
 			}
 		}
 
 		// WordPress.com reports times in UTC without saying so.
-		$finished_at = isset( $last_finished->last_updated ) ? strtotime( $last_finished->last_updated . ' UTC' ) : false;
+		$finished_at = isset( $last_good->last_updated ) ? strtotime( $last_good->last_updated . ' UTC' ) : false;
+		$last_time   = $finished_at ? gmdate( 'c', $finished_at ) : null;
+		$newest      = $backups[0]->status ?? '';
+
+		if ( ! $backups || ( 1 === count( $backups ) && 'error-will-retry' === $newest ) ) {
+			$state = 'no_backups';
+		} elseif ( 'started' === $newest ) {
+			$state = 'in_progress';
+		} elseif ( ! $last_good ) {
+			$state = 'no_good_backups';
+		} else {
+			$state = 'complete';
+		}
 
 		return array(
-			'is_backing_up'    => (bool) $is_backing_up,
-			'last_backup_time' => $finished_at ? gmdate( 'c', $finished_at ) : null,
+			'state'            => $state,
+			'last_backup_time' => $last_time,
 		);
 	}
 

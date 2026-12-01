@@ -729,13 +729,20 @@ class Backup_Product_Test extends TestCase {
 	/**
 	 * Tests summarize_latest_backups() reads the newest backup records.
 	 *
-	 * @param array $backups  Backup records, newest first.
-	 * @param array $expected The summary.
+	 * @param array   $backups Backup records, newest first.
+	 * @param string  $state   The expected state.
+	 * @param ?string $time    The expected last backup time.
 	 * @dataProvider provide_latest_backups
 	 */
 	#[DataProvider( 'provide_latest_backups' )]
-	public function test_summarize_latest_backups( $backups, $expected ) {
-		$this->assertSame( $expected, Backup::summarize_latest_backups( $backups ) );
+	public function test_summarize_latest_backups( $backups, $state, $time ) {
+		$this->assertSame(
+			array(
+				'state'            => $state,
+				'last_backup_time' => $time,
+			),
+			Backup::summarize_latest_backups( $backups )
+		);
 	}
 
 	/**
@@ -744,62 +751,32 @@ class Backup_Product_Test extends TestCase {
 	 * @return array
 	 */
 	public static function provide_latest_backups() {
-		$finished = (object) array(
-			'is_backup'    => '1',
+		$good      = (object) array(
 			'status'       => 'finished',
+			'stats'        => (object) array( 'prefix' => 'wp_' ),
+			'discarded'    => '0',
 			'last_updated' => '2026-09-08 14:05:00',
 		);
+		$started   = (object) array(
+			'is_backup' => '0',
+			'status'    => 'started',
+		);
+		$discarded = (object) array(
+			'status'       => 'finished',
+			'stats'        => (object) array( 'prefix' => 'wp_' ),
+			'discarded'    => '1',
+			'last_updated' => '2026-09-09 14:05:00',
+		);
+		$retry     = (object) array( 'status' => 'error-will-retry' );
 
 		return array(
-			'no backups yet'           => array(
-				array(),
-				array(
-					'is_backing_up'    => false,
-					'last_backup_time' => null,
-				),
-			),
-			'first backup running'     => array(
-				array(
-					(object) array(
-						'is_backup' => '1',
-						'status'    => 'started',
-					),
-				),
-				array(
-					'is_backing_up'    => true,
-					'last_backup_time' => null,
-				),
-			),
-			'running after a finished' => array(
-				array(
-					(object) array(
-						'is_backup' => '1',
-						'status'    => 'started',
-					),
-					(object) array(
-						'is_backup' => '0',
-						'status'    => 'finished',
-					),
-					$finished,
-				),
-				array(
-					'is_backing_up'    => true,
-					'last_backup_time' => '2026-09-08T14:05:00+00:00',
-				),
-			),
-			'finished after a failure' => array(
-				array(
-					(object) array(
-						'is_backup' => '1',
-						'status'    => 'error',
-					),
-					$finished,
-				),
-				array(
-					'is_backing_up'    => false,
-					'last_backup_time' => '2026-09-08T14:05:00+00:00',
-				),
-			),
+			'no backups yet'                    => array( array(), 'no_backups', null ),
+			'first backup will retry'           => array( array( $retry ), 'no_backups', null ),
+			'first backup running'              => array( array( $started ), 'in_progress', null ),
+			'running before it is a backup'     => array( array( $started, $good ), 'in_progress', '2026-09-08T14:05:00+00:00' ),
+			'newest finished backup discarded'  => array( array( $discarded, $good ), 'complete', '2026-09-08T14:05:00+00:00' ),
+			'only discarded and failed backups' => array( array( $retry, $discarded ), 'no_good_backups', null ),
+			'finished after a retry'            => array( array( $retry, $good ), 'complete', '2026-09-08T14:05:00+00:00' ),
 		);
 	}
 }
