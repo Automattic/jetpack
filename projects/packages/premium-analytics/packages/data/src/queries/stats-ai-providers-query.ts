@@ -5,6 +5,9 @@ import { edgeWindow, isEdgeWindowTooLong, type EdgeScopeParams } from './edge-wi
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { ReportParams } from '../utils/search';
 
+/** The template's most companies; past it the rest come summed, with no company to open. */
+const AI_COMPANIES_LIMIT = 100;
+
 /**
  * The AI companies whose bots requested the site, each with its bots.
  *
@@ -23,10 +26,11 @@ export const statsAiProvidersQuery = (
 		version: '1.1',
 		endpoint: 'stats/ua-queries',
 		params: {
-			template: 'ai-providers-with-drill',
+			template: 'ai-companies',
 			start,
 			end,
 			table: 'rollup',
+			limit: AI_COMPANIES_LIMIT,
 			...( params.url ? { url: params.url } : {} ),
 		},
 		sanitizer: 'aiProviders',

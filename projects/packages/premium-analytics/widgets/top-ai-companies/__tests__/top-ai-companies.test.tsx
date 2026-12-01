@@ -20,12 +20,39 @@ jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mo
 
 const mockApiFetch = apiFetch as unknown as jest.Mock;
 
-// One row per bot, as the `ai-providers-with-drill` template answers.
+// One row per company, as the `ai-companies` template answers.
 const PROVIDERS_RESPONSE = [
-	{ bot_owner: 'OpenAI', bot_name: 'GPTBot', bot_type: 'AI Crawler', total: '300' },
-	{ bot_owner: 'OpenAI', bot_name: 'ChatGPT-User', bot_type: 'AI Assistant', total: '100' },
-	{ bot_owner: 'Anthropic', bot_name: 'ClaudeBot', bot_type: 'AI Crawler', total: '250' },
-	{ bot_owner: '', bot_name: 'Unknown', bot_type: '', total: '50' },
+	{
+		company_key: 'openai',
+		company: 'OpenAI',
+		crawl_requests: '400',
+		blocked: '12',
+		bots: [
+			{ bot_name: 'GPTBot', bot_type: 'ai_training', crawl_requests: '300', blocked: '12' },
+			{
+				bot_name: 'ChatGPT-User',
+				bot_type: 'ai_assistants_agents',
+				crawl_requests: '100',
+				blocked: '0',
+			},
+		],
+	},
+	{
+		company_key: 'anthropic',
+		company: 'Anthropic',
+		crawl_requests: '250',
+		blocked: '0',
+		bots: [
+			{ bot_name: 'ClaudeBot', bot_type: 'ai_training', crawl_requests: '250', blocked: '0' },
+		],
+	},
+	{
+		company_key: 'unknown',
+		company: 'Unknown',
+		crawl_requests: '50',
+		blocked: '0',
+		bots: [ { bot_name: 'Unknown', bot_type: '', crawl_requests: '50', blocked: '0' } ],
+	},
 ];
 
 function renderWidget( reportParams = getDefaultQueryParams( false, 'last-7-days' ) ) {
@@ -34,9 +61,14 @@ function renderWidget( reportParams = getDefaultQueryParams( false, 'last-7-days
 
 describe( 'TopAiCompanies', () => {
 	beforeEach( () => {
+		jest.useFakeTimers();
 		queryClient.clear();
 		mockApiFetch.mockReset();
 		mockApiFetch.mockResolvedValue( PROVIDERS_RESPONSE );
+	} );
+
+	afterEach( () => {
+		jest.useRealTimers();
 	} );
 
 	it( 'ranks the companies by requests, with the bots nobody owns last', async () => {
@@ -56,9 +88,7 @@ describe( 'TopAiCompanies', () => {
 		] );
 		expect( mockApiFetch ).toHaveBeenCalledWith(
 			expect.objectContaining( {
-				path: expect.stringMatching(
-					/template=ai-providers-with-drill.*table=rollup|table=rollup.*template=ai-providers-with-drill/
-				),
+				path: expect.stringMatching( /template=ai-companies/ ),
 			} )
 		);
 	} );
@@ -88,23 +118,27 @@ describe( 'TopAiCompanies', () => {
 		).toBe( true );
 	} );
 
-	it( 'opens a company onto its bots and comes back to the companies', async () => {
+	it( 'opens a company onto its bots, headed as bots, and comes back to the companies', async () => {
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		renderWidget();
 
-		await userEvent.click(
-			await screen.findByRole( 'button', { name: 'View the bots of OpenAI' } )
-		);
+		await user.click( await screen.findByRole( 'button', { name: 'View the bots of OpenAI' } ) );
 
 		const bots = await screen.findByRole( 'list' );
 		expect( within( bots ).getByText( 'GPTBot' ) ).toBeInTheDocument();
 		expect( within( bots ).getByText( 'ChatGPT-User' ) ).toBeInTheDocument();
 		expect( within( bots ).queryByText( 'ClaudeBot' ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Bots' ) ).toBeVisible();
+		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
+		expect( screen.queryByText( 'Companies' ) ).not.toBeInTheDocument();
 
-		await userEvent.click( screen.getByRole( 'button', { name: 'All companies' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'All AI companies' } ) );
 
 		await expect(
 			screen.findByRole( 'button', { name: 'View the bots of Anthropic' } )
 		).resolves.toBeInTheDocument();
+		expect( screen.getByText( 'Companies' ) ).toBeVisible();
+		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
 	} );
 
 	it( 'shows the shared empty state rather than an empty list', async () => {
@@ -117,14 +151,18 @@ describe( 'TopAiCompanies', () => {
 		).resolves.toBeInTheDocument();
 	} );
 
-	it( 'names the folded row by what it opens', async () => {
+	it( 'names the folded row by what it opens, and keeps the companies heading inside it', async () => {
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		mockApiFetch.mockResolvedValue(
-			Array.from( { length: 12 }, ( _, index ) => ( {
-				bot_owner: `Company ${ index }`,
-				bot_name: `Bot ${ index }`,
-				bot_type: 'AI Crawler',
-				total: String( 120 - index ),
-			} ) )
+			Array.from( { length: 12 }, ( _, index ) => {
+				const count = { crawl_requests: String( 120 - index ), blocked: '0' };
+				return {
+					company_key: `company-${ index }`,
+					company: `Company ${ index }`,
+					...count,
+					bots: [ { bot_name: `Bot ${ index }`, bot_type: 'ai_training', ...count } ],
+				};
+			} )
 		);
 
 		renderWidget();
@@ -133,6 +171,14 @@ describe( 'TopAiCompanies', () => {
 			screen.findByRole( 'button', { name: 'View the other companies' } )
 		).resolves.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'View the bots of Company 0' } ) ).toBeVisible();
+
+		await user.click( screen.getByRole( 'button', { name: 'View the other companies' } ) );
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the bots of Company 9' } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByText( 'Companies' ) ).toBeVisible();
+		expect( screen.queryByText( 'Bots' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'asks for a shorter period instead of a request the table refuses', () => {
@@ -176,11 +222,12 @@ describe( 'TopAiCompanies', () => {
 	} );
 
 	it( 'offers a retry for a failure that can heal, and loads the companies on it', async () => {
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		mockApiFetch.mockRejectedValueOnce( { status: 403, code: 'no_connection' } );
 
 		renderWidget();
 
-		await userEvent.click( await screen.findByRole( 'button', { name: 'Retry' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Retry' } ) );
 
 		await expect( screen.findByText( 'OpenAI' ) ).resolves.toBeInTheDocument();
 	} );

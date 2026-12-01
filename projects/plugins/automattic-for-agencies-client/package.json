@@ -47,7 +47,7 @@
 		"@babel/runtime": "7.29.13",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",
-		"@types/react": "19.3.0",
+		"@types/react": "19.3.3",
 		"@wordpress/browserslist-config": "7.1.0",
 		"@wordpress/components": "44.0.0",
 		"concurrently": "10.0.5",
