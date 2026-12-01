@@ -270,7 +270,11 @@ function UsageCard( { upgradeUrl, planName } ) {
 							<Text render={ <h2 /> } variant="heading-lg">
 								{ isDepleted
 									? __( 'You’ve used all your requests', 'jetpack' )
-									: __( 'Upgrade Jetpack AI', 'jetpack' ) }
+									: __(
+											'Upgrade Jetpack AI',
+											'jetpack',
+											/* dummy arg to avoid bad minification */ 0
+										) }
 							</Text>
 							<Text render={ <p /> } variant="body-md" className="jetpack-ai-overview__muted">
 								{ isDepleted

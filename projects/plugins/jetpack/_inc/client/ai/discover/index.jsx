@@ -291,7 +291,11 @@ export default function Discover() {
 									'Tell us what you need, or browse everything in the public catalog.',
 									'jetpack'
 								)
-							: __( 'Try again later, or browse everything in the public catalog.', 'jetpack' ) }
+							: __(
+									'Try again later, or browse everything in the public catalog.',
+									'jetpack',
+									/* dummy arg to avoid bad minification */ 0
+								) }
 					</EmptyState.Description>
 					<EmptyState.Actions>
 						<ButtonLink

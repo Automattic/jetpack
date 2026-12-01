@@ -138,7 +138,7 @@ export default function useSendSkill( { location } ) {
 							)
 						: sprintf(
 								/* translators: %s: an AI agent's name, e.g. "Claude". */
-								__( 'Opening %s…', 'jetpack' ),
+								__( 'Opening %s…', 'jetpack', /* dummy arg to avoid bad minification */ 0 ),
 								name
 							)
 				);
