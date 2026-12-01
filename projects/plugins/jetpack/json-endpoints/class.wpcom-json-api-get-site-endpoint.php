@@ -1132,7 +1132,7 @@ class WPCOM_JSON_API_GET_Site_Endpoint extends WPCOM_JSON_API_Endpoint {
 		// render additional options.
 		if ( isset( $response->options ) && $response->options ) {
 			$option_additions = self::$jetpack_response_option_additions;
-			// Only compute atomic_revival_step when it was requested (or all options were).
+			// Skip atomic_revival_step unless requested.
 			if ( is_array( $this->options_to_include ) && ! in_array( 'atomic_revival_step', $this->options_to_include, true ) ) {
 				$option_additions = array_diff( $option_additions, array( 'atomic_revival_step' ) );
 			}
