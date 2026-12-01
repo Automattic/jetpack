@@ -1125,13 +1125,19 @@ function IDCPanel() {
 		setError( null );
 		try {
 			await postIdcAction( 'confirm-safe-mode' );
-			window.location.reload();
 		} catch ( err ) {
-			setError(
-				err?.message || __( 'Failed to confirm Safe Mode. Please try again.', 'jetpack-connection' )
-			);
-			setBusyAction( null );
+			// Refused because Safe Mode ended after this page loaded: reloading shows that.
+			if ( err?.response?.code !== 'confirm_safe_mode_not_in_safe_mode' ) {
+				setError(
+					err?.message ||
+						__( 'Failed to confirm Safe Mode. Please try again.', 'jetpack-connection' )
+				);
+				setBusyAction( null );
+				return;
+			}
 		}
+		// Not a bare reload: the admin bar link's arguments would clear the confirmation again.
+		onIdentityCrisisActionSuccess( { action: 'confirm-safe-mode' } );
 	};
 
 	const executeDisconnect = async () => {

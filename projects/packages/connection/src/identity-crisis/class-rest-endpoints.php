@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\IdentityCrisis;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Rest_Authentication;
+use Automattic\Jetpack\Identity_Crisis;
 use Automattic\Jetpack\Status;
 use Jetpack_Options;
 use Jetpack_XMLRPC_Server;
@@ -203,7 +204,7 @@ class REST_Endpoints {
 		self::flush_sync_error_idc_cache();
 
 		if ( Jetpack_Options::get_option( 'sync_error_idc' ) ) {
-			Jetpack_Options::delete_option( array( 'sync_error_idc', 'safe_mode_confirmed' ) );
+			Identity_Crisis::clear_sync_error_idc();
 
 			// delete_option() returns false both when the write fails and when
 			// there is nothing to delete, so re-read (cache-busted) and only treat

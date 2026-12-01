@@ -400,6 +400,11 @@ class Identity_Crisis {
 			);
 
 			if ( in_array( $error_code, $allowed_idc_error_codes, true ) ) {
+				// A confirmation with no crisis stored was left behind by an older release or an outside deletion, so it must not confirm this one.
+				if ( ! Jetpack_Options::get_option( 'sync_error_idc' ) ) {
+					Jetpack_Options::delete_option( 'safe_mode_confirmed' );
+				}
+
 				// This is a defensive fallback.
 				$new_idc_data = self::get_idc_option_with_preserved_timing( $response );
 				Jetpack_Options::update_option( 'sync_error_idc', $new_idc_data );
@@ -523,6 +528,17 @@ class Identity_Crisis {
 	}
 
 	/**
+	 * Ends Safe Mode by deleting the stored crisis, with its confirmation: one left behind would confirm the next crisis.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	public static function clear_sync_error_idc() {
+		Jetpack_Options::delete_option( array( 'sync_error_idc', 'safe_mode_confirmed' ) );
+	}
+
+	/**
 	 * Checks whether the sync_error_idc option is valid or not, and if not, will do cleanup.
 	 *
 	 * @return bool
@@ -551,10 +567,12 @@ class Identity_Crisis {
 
 			$local_options = self::get_sync_error_idc_option();
 
-			// Ensure all values are set.
-			if ( isset( $sync_error['home'] ) && isset( $local_options['home'] ) && isset( $sync_error['siteurl'] ) && isset( $local_options['siteurl'] ) ) {
-				// If the WP.com expected home and siteurl match local home and siteurl it is not valid IDC.
-				if (
+			if ( isset( $sync_error['home'] ) && isset( $sync_error['siteurl'] ) ) {
+				if ( ! isset( $local_options['home'] ) || ! isset( $local_options['siteurl'] ) ) {
+					// No usable address, as on a CLI run when WP_HOME is built from HTTP_HOST: this request can't tell whether the site moved.
+					$is_valid = true;
+				} elseif (
+					// If the WP.com expected home and siteurl match local home and siteurl it is not valid IDC.
 					isset( $sync_error['wpcom_home'] ) &&
 					isset( $sync_error['wpcom_siteurl'] ) &&
 					$sync_error['wpcom_home'] === $local_options['home'] &&
@@ -590,8 +608,8 @@ class Identity_Crisis {
 		$is_valid = (bool) apply_filters( 'jetpack_sync_error_idc_validation', $is_valid );
 
 		if ( ! $is_valid && $sync_error ) {
-			// Since the option exists, and did not validate, delete it. A confirmation left behind would confirm the next crisis.
-			Jetpack_Options::delete_option( array( 'sync_error_idc', 'safe_mode_confirmed' ) );
+			// Since the option exists, and did not validate, delete it.
+			self::clear_sync_error_idc();
 		}
 
 		return $is_valid;
@@ -676,7 +694,7 @@ class Identity_Crisis {
 			// Site not registered - IDC state is invalid without a connection to WordPress.com.
 			// Clear the IDC since there's nothing to validate against, and the site can't
 			// restore the blog_id while in IDC anyway (connection flow is blocked).
-			Jetpack_Options::delete_option( array( 'sync_error_idc', 'safe_mode_confirmed' ) );
+			self::clear_sync_error_idc();
 			return true; // Return true to indicate IDC was cleared.
 		}
 
@@ -749,7 +767,7 @@ class Identity_Crisis {
 
 		// Check for success: valid response with no idc_detected means IDC is resolved.
 		if ( is_array( $body ) && empty( $body['idc_detected'] ) ) {
-			Jetpack_Options::delete_option( array( 'sync_error_idc', 'safe_mode_confirmed' ) );
+			self::clear_sync_error_idc();
 			delete_transient( $lock_key );
 			$is_validating = false;
 			return true;
@@ -814,6 +832,8 @@ class Identity_Crisis {
 		$sync_error['next_check_delay'] = self::IDC_VALIDATION_INITIAL_DELAY;
 		Jetpack_Options::update_option( 'sync_error_idc', self::get_sync_error_for_storage( $sync_error ) );
 		self::invalidate_idc_option_cache();
+		// Only a check that died mid-request leaves this lock, and it would skip the check the click asked for.
+		delete_transient( 'jetpack_idc_validation_lock' );
 	}
 
 	/**
@@ -905,7 +925,11 @@ class Identity_Crisis {
 				'home'    => Urls::home_url(),
 				'siteurl' => Urls::site_url(),
 			);
-			set_transient( 'jetpack_idc_local', $local_options, MINUTE_IN_SECONDS );
+			// The transient is shared by every host, so an address with no host must not stand in for the next minute's requests.
+			if ( ! is_wp_error( self::normalize_url_protocol_agnostic( $local_options['home'] ) )
+				&& ! is_wp_error( self::normalize_url_protocol_agnostic( $local_options['siteurl'] ) ) ) {
+				set_transient( 'jetpack_idc_local', $local_options, MINUTE_IN_SECONDS );
+			}
 		}
 
 		$options = array_merge( $local_options, $response );

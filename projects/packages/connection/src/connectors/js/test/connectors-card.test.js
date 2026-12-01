@@ -597,18 +597,51 @@ describe( 'Connectors card', () => {
 			expect( screen.getByRole( 'button', { name: 'Connect separately' } ) ).toBeEnabled();
 		} );
 
-		it( 'confirms Safe Mode, then reloads', async () => {
-			const { user } = renderCard( { state: safeMode, data: { apiRoot: '/wp-json/' } } );
+		it.each( [
+			[ 'confirms Safe Mode', {}, true ],
+			[
+				'finds Safe Mode already ended',
+				{ code: 'confirm_safe_mode_not_in_safe_mode', message: 'Reload the page.' },
+				false,
+			],
+		] )(
+			"%s, then reloads through the screen's default, which drops the admin bar link",
+			async ( _, body, ok ) => {
+				const { user, connection } = renderCard( {
+					state: safeMode,
+					data: { apiRoot: '/wp-json/' },
+				} );
+				await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
+				respondWith( body, ok );
+
+				await user.click( screen.getByRole( 'button', { name: 'Not sure? Stay in Safe Mode' } ) );
+
+				expect( window.fetch ).toHaveBeenCalledWith(
+					'/wp-json/jetpack/v4/identity-crisis/confirm-safe-mode',
+					expect.objectContaining( { method: 'POST' } )
+				);
+				await waitFor( () =>
+					expect( connection.onIdentityCrisisActionSuccess ).toHaveBeenCalledWith( {
+						action: 'confirm-safe-mode',
+					} )
+				);
+			}
+		);
+
+		it( 'shows any other refusal to stay in Safe Mode', async () => {
+			const { user, connection } = renderCard( {
+				state: safeMode,
+				data: { apiRoot: '/wp-json/' },
+			} );
 			await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
-			respondWith( {} );
+			respondWith( { code: 'rest_forbidden', message: 'Sorry, you are not allowed.' }, false );
 
 			await user.click( screen.getByRole( 'button', { name: 'Not sure? Stay in Safe Mode' } ) );
 
-			expect( window.fetch ).toHaveBeenCalledWith(
-				'/wp-json/jetpack/v4/identity-crisis/confirm-safe-mode',
-				expect.objectContaining( { method: 'POST' } )
-			);
-			await expectNavigation();
+			await expect(
+				screen.findByText( 'Sorry, you are not allowed.' )
+			).resolves.toBeInTheDocument();
+			expect( connection.onIdentityCrisisActionSuccess ).not.toHaveBeenCalled();
 		} );
 
 		it( 'asks before disconnecting the site', async () => {
