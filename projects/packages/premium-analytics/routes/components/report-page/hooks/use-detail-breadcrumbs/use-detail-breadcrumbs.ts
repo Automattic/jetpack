@@ -1,8 +1,8 @@
 /**
  * External dependencies
  */
-import { useSearch } from '@wordpress/route';
 import { buildReportLink, readReportOriginSearch } from '@jetpack-premium-analytics/routing';
+import { useSearch } from '@wordpress/route';
 /**
  * Internal dependencies
  */

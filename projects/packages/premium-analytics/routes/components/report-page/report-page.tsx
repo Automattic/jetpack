@@ -1,11 +1,6 @@
 /**
  * External dependencies
  */
-import { Page } from '@wordpress/admin-ui';
-import { useCallback, useEffect, useMemo } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
-import { Link, useSearch } from '@wordpress/route';
-import { WidgetDashboard, type DashboardWidget } from '@wordpress/widget-dashboard';
 import { ReportScopeProvider, isPlanDateLimitedSection } from '@jetpack-premium-analytics/data';
 import { PRESET_CUSTOM, type PrimaryPresetId } from '@jetpack-premium-analytics/datetime';
 import { Icon } from '@jetpack-premium-analytics/externals';
@@ -31,6 +26,11 @@ import {
 	useTrackedDateRangeApply,
 	type PageNoticeProps,
 } from '@jetpack-premium-analytics/widgets-toolkit';
+import { Page } from '@wordpress/admin-ui';
+import { useCallback, useEffect, useMemo } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
+import { Link, useSearch } from '@wordpress/route';
+import { WidgetDashboard, type DashboardWidget } from '@wordpress/widget-dashboard';
 /**
  * Internal dependencies
  */
