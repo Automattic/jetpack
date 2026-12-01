@@ -211,17 +211,16 @@ export type LocationsProps = {
 };
 
 // Promos: a promo card whose content region a script module draws. The card keeps the frame, the
-// dismiss control, the snooze rule and the Tracks events; the module draws the heading from `promo.title`
-// as well as the body, because the frame renders none then.
+// heading it draws from `promo.title`, the dismiss control, the snooze rule and the Tracks events.
 export type PromoRecord = {
 	slug: string;
 	placement: 'section-footer' | 'options-menu' | 'settings';
 	// The dashboard section a `section-footer` promo attaches to.
 	target: string | null;
 	order: number;
-	// Kicker the card's header draws beside the dismiss control, above the content region.
-	eyebrow: string;
 	title: string;
+	// Names the icon the card draws before the title, from the set the card knows.
+	title_icon: string | null;
 	description: string;
 	cta_label: string;
 	cta_url: string;
