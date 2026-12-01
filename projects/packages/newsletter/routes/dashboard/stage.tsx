@@ -109,7 +109,6 @@ const Stage = () => {
 	const canManageSubscribers =
 		isSimpleSite() || ( isRegistered && hasConnectedOwner && isUserConnected );
 
-	const ownerEmailNotice = canManageSubscribers ? <OwnerEmailNotice /> : null;
 	const settingsHasConnectedOwner = isSimpleSite() || hasConnectedOwner;
 	const connectUrl = useMemo(
 		() =>
@@ -213,6 +212,7 @@ const Stage = () => {
 							contentHasPadding={ activeTab !== 'subscribers' }
 							hideFooter={ activeTab === 'subscribers' }
 						>
+							{ canManageSubscribers && activeTab !== 'overview' ? <OwnerEmailNotice /> : null }
 							{ subscribersEnabled ? (
 								<>
 									{ overviewEnabled ? (
@@ -221,37 +221,26 @@ const Stage = () => {
 										</Tabs.Panel>
 									) : null }
 									<Tabs.Panel value="subscribers">
-										{ activeTab === 'subscribers' ? (
-											<>
-												{ ownerEmailNotice }
-												{ subscribersPanel }
-											</>
-										) : null }
+										{ activeTab === 'subscribers' ? subscribersPanel : null }
 									</Tabs.Panel>
 									<Tabs.Panel value="settings">
 										{ activeTab === 'settings' ? (
-											<>
-												{ ownerEmailNotice }
-												<NewsletterSettingsBody
-													isModernized
-													hasConnectedOwner={ settingsHasConnectedOwner }
-													connectUrl={ connectUrl }
-													onDirtyChange={ setHasUnsavedChanges }
-												/>
-											</>
+											<NewsletterSettingsBody
+												isModernized
+												hasConnectedOwner={ settingsHasConnectedOwner }
+												connectUrl={ connectUrl }
+												onDirtyChange={ setHasUnsavedChanges }
+											/>
 										) : null }
 									</Tabs.Panel>
 								</>
 							) : (
-								<>
-									{ ownerEmailNotice }
-									<NewsletterSettingsBody
-										isModernized
-										hasConnectedOwner={ settingsHasConnectedOwner }
-										connectUrl={ connectUrl }
-										onDirtyChange={ setHasUnsavedChanges }
-									/>
-								</>
+								<NewsletterSettingsBody
+									isModernized
+									hasConnectedOwner={ settingsHasConnectedOwner }
+									connectUrl={ connectUrl }
+									onDirtyChange={ setHasUnsavedChanges }
+								/>
 							) }
 						</NewsletterPage>
 					);
