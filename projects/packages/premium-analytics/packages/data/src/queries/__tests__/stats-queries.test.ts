@@ -7,7 +7,7 @@ import { getSettings, setSettings } from '@wordpress/date';
 /**
  * Internal dependencies
  */
-import { statsAiProvidersQuery } from '../stats-ai-providers-query';
+import { statsAiCompaniesQuery } from '../stats-ai-companies-query';
 import { statsAppNoticesQuery, updateStatsAppNotice } from '../stats-app-notices-query';
 import { statsAppPurchasesQuery } from '../stats-app-purchases-query';
 import { statsAppProxyQuery } from '../stats-app-query';
@@ -1734,9 +1734,9 @@ describe( 'Stats query factories', () => {
 		} );
 	} );
 
-	describe( 'statsAiProvidersQuery', () => {
+	describe( 'statsAiCompaniesQuery', () => {
 		it( 'asks the rollup table for the window as whole days with an exclusive end', () => {
-			const query = statsAiProvidersQuery( {
+			const query = statsAiCompaniesQuery( {
 				from: '2026-11-01T00:00:00+08:00',
 				to: '2026-11-07T23:59:59+08:00',
 				interval: 'day',
@@ -1755,7 +1755,7 @@ describe( 'Stats query factories', () => {
 		it( 'sends nothing for a window longer than the table serves', () => {
 			const tooLong = { from: '2025-11-01', to: '2026-11-07', interval: 'day' } as const;
 
-			expect( statsAiProvidersQuery( tooLong ).enabled ).toBe( false );
+			expect( statsAiCompaniesQuery( tooLong ).enabled ).toBe( false );
 		} );
 	} );
 

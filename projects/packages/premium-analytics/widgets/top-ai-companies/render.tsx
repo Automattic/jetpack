@@ -3,14 +3,17 @@
  */
 import {
 	isEdgeWindowTooLong,
-	useStatsAiProviders,
+	toPostId,
+	useStatsAiCompanies,
 	withoutComparison,
 } from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
 	WIDGET_ROW_LIMIT,
 	WidgetRoot,
+	aiCompaniesCsvExporter,
 	describeError,
+	useReportActions,
 	useWidgetRootContext,
 	type LeaderboardRowInput,
 	type ReportParamsFieldAttributes,
@@ -51,14 +54,30 @@ function TopAiCompaniesInner() {
 	const { reportParams } = useWidgetRootContext();
 	// The widget shows no comparison yet, so the comparison period is not requested.
 	const params = useMemo( () => withoutComparison( reportParams ), [ reportParams ] );
-	const { primary, isLoading, isFetching, isError, error, refetch } = useStatsAiProviders( params );
+	const { primary, isLoading, isFetching, isError, error, refetch } = useStatsAiCompanies( params );
 	const isRangeTooLong = isEdgeWindowTooLong( reportParams );
 	// A window too long to request still holds the previous window's rows as placeholder data.
-	const providers = isRangeTooLong ? undefined : primary.data?.data;
+	const companies = isRangeTooLong ? undefined : primary.data?.data;
 	const rows = useMemo(
-		() => buildCompanyRows( providers ?? [], WIDGET_ROW_LIMIT ),
-		[ providers ]
+		() => buildCompanyRows( companies ?? [], WIDGET_ROW_LIMIT ),
+		[ companies ]
 	);
+
+	// On a post's page the rows count that post, and the report and its CSV would count the site.
+	const isPostScoped = toPostId( reportParams.post_id ) > 0;
+	useReportActions(
+		isPostScoped
+			? {}
+			: {
+					report: 'ai-companies',
+					csv: {
+						exporter: aiCompaniesCsvExporter,
+						status: { isLoading, isError },
+						rowCount: rows.length,
+					},
+				}
+	);
+
 	const columns = useMemo(
 		() => ( {
 			label: __( 'Companies', 'jetpack-premium-analytics-pkg' ),

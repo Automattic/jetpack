@@ -12,6 +12,7 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
 import TopAiCompanies from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -21,7 +22,7 @@ jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mo
 const mockApiFetch = apiFetch as unknown as jest.Mock;
 
 // One row per company, as the `ai-companies` template answers.
-const PROVIDERS_RESPONSE = [
+const COMPANIES_RESPONSE = [
 	{
 		company_key: 'openai',
 		company: 'OpenAI',
@@ -38,6 +39,13 @@ const PROVIDERS_RESPONSE = [
 		],
 	},
 	{
+		company_key: 'unknown',
+		company: 'Unknown',
+		crawl_requests: '300',
+		blocked: '0',
+		bots: [ { bot_name: 'Unknown', bot_type: '', crawl_requests: '300', blocked: '0' } ],
+	},
+	{
 		company_key: 'anthropic',
 		company: 'Anthropic',
 		crawl_requests: '250',
@@ -45,13 +53,6 @@ const PROVIDERS_RESPONSE = [
 		bots: [
 			{ bot_name: 'ClaudeBot', bot_type: 'ai_training', crawl_requests: '250', blocked: '0' },
 		],
-	},
-	{
-		company_key: 'unknown',
-		company: 'Unknown',
-		crawl_requests: '50',
-		blocked: '0',
-		bots: [ { bot_name: 'Unknown', bot_type: '', crawl_requests: '50', blocked: '0' } ],
 	},
 ];
 
@@ -64,7 +65,7 @@ describe( 'TopAiCompanies', () => {
 		jest.useFakeTimers();
 		queryClient.clear();
 		mockApiFetch.mockReset();
-		mockApiFetch.mockResolvedValue( PROVIDERS_RESPONSE );
+		mockApiFetch.mockResolvedValue( COMPANIES_RESPONSE );
 	} );
 
 	afterEach( () => {
@@ -101,7 +102,7 @@ describe( 'TopAiCompanies', () => {
 	] )( 'on the page of the post at %s, counts only its path', async ( permalink, encodedPath ) => {
 		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
 			Promise.resolve(
-				path.includes( 'stats/post/41' ) ? { post: { permalink } } : PROVIDERS_RESPONSE
+				path.includes( 'stats/post/41' ) ? { post: { permalink } } : COMPANIES_RESPONSE
 			)
 		);
 
@@ -141,6 +142,26 @@ describe( 'TopAiCompanies', () => {
 		).resolves.toBeInTheDocument();
 		expect( screen.getByText( 'Companies' ) ).toBeVisible();
 		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
+	} );
+
+	it( 'links its footer to the AI companies report', () => {
+		const { declaredLink } = renderWithActionsHost(
+			<TopAiCompanies attributes={ { reportParams: getDefaultQueryParams() } } />
+		);
+
+		expect( decodeURIComponent( declaredLink( 'view-all' )?.href ?? '' ) ).toContain(
+			'/reports/ai-companies'
+		);
+	} );
+
+	it( 'on a post page, offers no link to the site-wide report', () => {
+		const { declaredLink } = renderWithActionsHost(
+			<TopAiCompanies
+				attributes={ { reportParams: { ...getDefaultQueryParams(), post_id: 41 } } }
+			/>
+		);
+
+		expect( declaredLink( 'view-all' ) ).toBeUndefined();
 	} );
 
 	it( 'shows the shared empty state rather than an empty list', async () => {

@@ -1294,7 +1294,7 @@ const MOCK_TOP_AI_URLS = [
 ].map( ( [ url, ai_requests ] ) => ( { url, ai_requests: String( ai_requests ) } ) );
 
 /** One row per company, as the `ai-companies` template answers, counts as strings. */
-const MOCK_AI_PROVIDERS = (
+const MOCK_AI_COMPANIES = (
 	[
 		[
 			'OpenAI',
@@ -1471,7 +1471,7 @@ export function getStatsMock( path: string ): unknown | null {
 	}
 
 	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'ai-companies' ) {
-		return MOCK_AI_PROVIDERS;
+		return MOCK_AI_COMPANIES;
 	}
 
 	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'bot-activity' ) {

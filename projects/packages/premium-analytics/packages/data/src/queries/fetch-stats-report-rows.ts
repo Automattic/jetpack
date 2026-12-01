@@ -11,6 +11,7 @@ import {
 	mergeStatsTopPostsComparisonRows,
 	mergeStatsUtmComparisonRows,
 	mergeStatsVideoPlaysComparisonRows,
+	type StatsAiCompany,
 	type StatsArchivesComparisonItem,
 	type StatsClicksComparisonItem,
 	type StatsCommentsResponse,
@@ -29,6 +30,7 @@ import {
 } from '../processing/stats';
 import { queryClient } from '../providers/query-client-provider';
 import { withoutComparison } from '../utils/without-comparison';
+import { statsAiCompaniesQuery } from './stats-ai-companies-query';
 import { statsArchivesQuery } from './stats-archives-query';
 import { statsClicksQuery } from './stats-clicks-query';
 import { statsCommentsQuery } from './stats-comments-query';
@@ -105,6 +107,14 @@ export async function fetchStatsClicksRows(
 ): Promise< StatsClicksComparisonItem[] > {
 	const report = await fetchReport( statsClicksQuery( withoutComparison( params ) ) );
 	return mergeStatsClicksComparisonRows( report, undefined ).rows;
+}
+
+/** Fetch every AI company, with its bots, for a report window. */
+export async function fetchStatsAiCompanies(
+	params: StatsReportParams
+): Promise< StatsAiCompany[] > {
+	const report = await fetchReport( statsAiCompaniesQuery( withoutComparison( params ) ) );
+	return report.data;
 }
 
 /** Fetch the referrer tree for a report window. */

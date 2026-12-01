@@ -8,18 +8,18 @@ import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 const AI_COMPANIES_LIMIT = 100;
 
 /**
- * The AI companies whose bots requested the site, each with its bots.
+ * The AI companies whose bots requested the site, each with its bots, served and blocked apart.
  *
  * @param params - The report window, and the page's path when it is scoped to one.
  * @return The query options.
  */
-export const statsAiProvidersQuery = (
+export const statsAiCompaniesQuery = (
 	params: EdgeScopeParams
-): StatsReportQueryOptions< 'aiProviders' > => {
+): StatsReportQueryOptions< 'aiCompanies' > => {
 	const { start, end } = edgeWindow( params );
 
 	return statsProxyQuery( {
-		name: 'ai-providers',
+		name: 'ai-companies',
 		version: '1.1',
 		endpoint: 'stats/ua-queries',
 		params: {
@@ -30,7 +30,7 @@ export const statsAiProvidersQuery = (
 			limit: AI_COMPANIES_LIMIT,
 			...( params.url ? { url: params.url } : {} ),
 		},
-		sanitizer: 'aiProviders',
+		sanitizer: 'aiCompanies',
 		enabled: !! ( start && end ) && ! isEdgeWindowTooLong( params ),
 		windowEnd: params.to || null,
 	} );

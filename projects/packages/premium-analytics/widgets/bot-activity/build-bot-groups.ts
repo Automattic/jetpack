@@ -2,7 +2,7 @@
  * External dependencies
  */
 import {
-	AI_PROVIDER_UNKNOWN,
+	AI_BOT_UNKNOWN,
 	type StatsBotActivityComparisonGroup,
 } from '@jetpack-premium-analytics/data';
 import { __ } from '@wordpress/i18n';
@@ -47,7 +47,7 @@ export function buildBotGroupRows(
 		children: group.bots.map( bot => ( {
 			id: `${ group.key }/${ bot.name }`,
 			label:
-				bot.name === AI_PROVIDER_UNKNOWN
+				bot.name === AI_BOT_UNKNOWN
 					? __( 'Unnamed bots', 'jetpack-premium-analytics-pkg' )
 					: bot.name,
 			value: bot.requests,

@@ -1,11 +1,11 @@
 /**
  * Internal dependencies
  */
-import { sanitizeStatsAiProvidersResponse } from '../ai-providers';
+import { sanitizeStatsAiCompaniesResponse } from '../ai-companies';
 
-describe( 'sanitizeStatsAiProvidersResponse', () => {
+describe( 'sanitizeStatsAiCompaniesResponse', () => {
 	it( 'reads each company with its bots, served and blocked apart', () => {
-		const report = sanitizeStatsAiProvidersResponse( [
+		const report = sanitizeStatsAiCompaniesResponse( [
 			{
 				company_key: 'openai',
 				company: 'OpenAI',
