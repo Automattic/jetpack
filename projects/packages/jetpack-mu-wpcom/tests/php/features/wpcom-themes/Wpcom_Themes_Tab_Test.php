@@ -686,6 +686,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		// The theme lists its monthly product first, and the one to quote is still the yearly one.
 		$this->assertSame( 'theme_stax_yearly', $theme->price_product );
 		$this->assertSame( '', $theme->required_plan );
+		$this->assertFalse( isset( $theme->wpcom_owned ) );
 		$this->assertStringContainsString( 'theme_stax_yearly', $theme->purchase_url );
 		$this->assertStringContainsString(
 			'redirect_to=' . rawurlencode( admin_url( 'theme-install.php?theme=organic-stax' ) ),
@@ -728,15 +729,16 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A theme the site already subscribes to is core's to install, so it is not sold again.
+	 * A theme the site already subscribes to is flagged as owned, so it is not sold again.
 	 */
-	public function test_a_subscribed_partner_theme_claims_nothing() {
+	public function test_a_subscribed_partner_theme_is_owned_and_not_sold() {
 		$this->answer_with_partner_prices();
 		// Matched on the billing slug, so the monthly subscription answers for the yearly product.
 		$GLOBALS['wpcom_get_site_purchases_test_value'] = array( (object) array( 'billing_product_slug' => 'theme-stax' ) );
 
 		$theme = $this->add_plan_to_partner_theme();
 
+		$this->assertTrue( $theme->wpcom_owned );
 		$this->assertFalse( isset( $theme->price_product ) );
 		$this->assertFalse( isset( $theme->purchase_url ) );
 	}
@@ -751,6 +753,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertFalse( isset( $theme->price_product ) );
 		$this->assertFalse( isset( $theme->purchase_url ) );
+		$this->assertFalse( isset( $theme->wpcom_owned ) );
 	}
 
 	/**
