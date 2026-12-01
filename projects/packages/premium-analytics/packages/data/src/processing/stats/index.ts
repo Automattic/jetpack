@@ -67,7 +67,11 @@ export {
 	sanitizeStatsDevicesPeriodsResponse,
 	sanitizeStatsDevicesResponse,
 } from './devices';
-export { AI_PROVIDER_UNKNOWN, sanitizeStatsAiProvidersResponse } from './ai-providers';
+export {
+	AI_PROVIDER_UNKNOWN,
+	AI_PROVIDER_UNKNOWN_KEY,
+	sanitizeStatsAiProvidersResponse,
+} from './ai-providers';
 export type { StatsAiProvider, StatsAiProviderBot, StatsAiProvidersReport } from './ai-providers';
 export { sanitizeStatsTopAiUrlsResponse } from './top-ai-urls';
 export type { StatsTopAiUrl, StatsTopAiUrlsReport } from './top-ai-urls';

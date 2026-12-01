@@ -20,12 +20,39 @@ jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mo
 
 const mockApiFetch = apiFetch as unknown as jest.Mock;
 
-// One row per bot, as the `ai-providers-with-drill` template answers.
+// One row per company, as the `ai-companies` template answers.
 const PROVIDERS_RESPONSE = [
-	{ bot_owner: 'OpenAI', bot_name: 'GPTBot', bot_type: 'AI Crawler', total: '300' },
-	{ bot_owner: 'OpenAI', bot_name: 'ChatGPT-User', bot_type: 'AI Assistant', total: '100' },
-	{ bot_owner: 'Anthropic', bot_name: 'ClaudeBot', bot_type: 'AI Crawler', total: '250' },
-	{ bot_owner: '', bot_name: 'Unknown', bot_type: '', total: '50' },
+	{
+		company_key: 'openai',
+		company: 'OpenAI',
+		crawl_requests: '400',
+		blocked: '12',
+		bots: [
+			{ bot_name: 'GPTBot', bot_type: 'ai_training', crawl_requests: '300', blocked: '12' },
+			{
+				bot_name: 'ChatGPT-User',
+				bot_type: 'ai_assistants_agents',
+				crawl_requests: '100',
+				blocked: '0',
+			},
+		],
+	},
+	{
+		company_key: 'anthropic',
+		company: 'Anthropic',
+		crawl_requests: '250',
+		blocked: '0',
+		bots: [
+			{ bot_name: 'ClaudeBot', bot_type: 'ai_training', crawl_requests: '250', blocked: '0' },
+		],
+	},
+	{
+		company_key: 'unknown',
+		company: 'Unknown',
+		crawl_requests: '50',
+		blocked: '0',
+		bots: [ { bot_name: 'Unknown', bot_type: '', crawl_requests: '50', blocked: '0' } ],
+	},
 ];
 
 function renderWidget( reportParams = getDefaultQueryParams( false, 'last-7-days' ) ) {
@@ -61,9 +88,7 @@ describe( 'TopAiCompanies', () => {
 		] );
 		expect( mockApiFetch ).toHaveBeenCalledWith(
 			expect.objectContaining( {
-				path: expect.stringMatching(
-					/template=ai-providers-with-drill.*table=rollup|table=rollup.*template=ai-providers-with-drill/
-				),
+				path: expect.stringMatching( /template=ai-companies/ ),
 			} )
 		);
 	} );
@@ -129,12 +154,15 @@ describe( 'TopAiCompanies', () => {
 	it( 'names the folded row by what it opens, and keeps the companies heading inside it', async () => {
 		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		mockApiFetch.mockResolvedValue(
-			Array.from( { length: 12 }, ( _, index ) => ( {
-				bot_owner: `Company ${ index }`,
-				bot_name: `Bot ${ index }`,
-				bot_type: 'AI Crawler',
-				total: String( 120 - index ),
-			} ) )
+			Array.from( { length: 12 }, ( _, index ) => {
+				const count = { crawl_requests: String( 120 - index ), blocked: '0' };
+				return {
+					company_key: `company-${ index }`,
+					company: `Company ${ index }`,
+					...count,
+					bots: [ { bot_name: `Bot ${ index }`, bot_type: 'ai_training', ...count } ],
+				};
+			} )
 		);
 
 		renderWidget();
