@@ -12,9 +12,7 @@ import './delete-owner-notice.scss';
  */
 function onTransferred() {
 	const notice = document.getElementById( 'jetpack-notice-switch-connection-owner' );
-	notice
-		.querySelectorAll( '.jetpack-notice-switch-connection-owner__warning' )
-		.forEach( warning => warning.remove() );
+	notice.querySelector( '.jetpack-notice-switch-connection-owner__warning' )?.remove();
 	notice.classList.replace( 'notice-warning', 'notice-success' );
 }
 
