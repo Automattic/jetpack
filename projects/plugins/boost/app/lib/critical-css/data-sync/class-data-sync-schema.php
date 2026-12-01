@@ -79,6 +79,7 @@ class Data_Sync_Schema {
 				'plugin_change',
 				'cornerstone_page_saved',
 				'cornerstone_pages_list_updated',
+				'styles_saved',
 			)
 		)->nullable();
 	}

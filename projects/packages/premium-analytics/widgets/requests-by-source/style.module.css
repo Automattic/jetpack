@@ -24,15 +24,53 @@
 	list-style: none;
 }
 
+.totalItem {
+	min-inline-size: 0;
+}
+
 .total {
 	display: flex;
 	flex-direction: column;
+	align-items: flex-start;
 	gap: var(--wpds-dimension-gap-xs);
+	inline-size: 100%;
 	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--wpds-border-radius-sm);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
 
 	/* The nearest clip box: a figure that no longer fits shortens
 	   instead of running into its neighbour. */
 	overflow: hidden;
+}
+
+.total:focus-visible {
+	outline: var(--wpds-border-width-focus) solid var(--wpds-color-stroke-focus);
+	outline-offset: calc(-1 * var(--wpds-border-width-focus));
+}
+
+/* Only the marker fades, so the figures on a working button stay readable. */
+.marker {
+	display: inline-flex;
+}
+
+.marker.isDimmed {
+	opacity: var(--dimmed-series-opacity);
+}
+
+@media not (prefers-reduced-motion) {
+
+	.marker {
+		transition:
+			opacity var(--wpds-motion-duration-md)
+			var(--wpds-motion-easing-subtle);
+	}
 }
 
 .label {

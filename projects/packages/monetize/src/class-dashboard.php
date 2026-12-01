@@ -33,7 +33,7 @@ class Dashboard {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.3.0';
+	const PACKAGE_VERSION = '0.4.0';
 
 	/**
 	 * Feature flag that makes the dashboard available while it is built.
@@ -360,7 +360,7 @@ class Dashboard {
 	/**
 	 * Whether the request prints the dashboard's page data: its own page, or the admin shell loading it into another dashboard's page.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.4.0
 	 *
 	 * @return bool
 	 */
@@ -452,7 +452,7 @@ class Dashboard {
 	/**
 	 * Register Monetize with the admin shell, which switches between Jetpack dashboards without a page load.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.4.0
 	 *
 	 * @param array $members Shell members keyed by admin page slug.
 	 * @return array
@@ -483,7 +483,7 @@ class Dashboard {
 	/**
 	 * Ready the Monetize routes and page data while another dashboard's page is open, without the screen ID alias.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.4.0
 	 *
 	 * @return void
 	 */

@@ -13,6 +13,7 @@ function toCompanyRow( provider: StatsAiProvider ): LeaderboardRowInput {
 		id: provider.name,
 		label: provider.name,
 		value: provider.requests,
+		childrenLabel: __( 'Bots', 'jetpack-premium-analytics-pkg' ),
 		children: provider.bots.map( bot => ( {
 			id: `${ provider.name }/${ bot.name }`,
 			label:
@@ -48,6 +49,7 @@ export function buildCompanyRows(
 			id: OTHER_COMPANIES_ID,
 			label: __( 'Other companies', 'jetpack-premium-analytics-pkg' ),
 			value: rest.reduce( ( sum, provider ) => sum + provider.requests, 0 ),
+			childrenLabel: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
 			children: rest.map( toCompanyRow ),
 		} );
 	}

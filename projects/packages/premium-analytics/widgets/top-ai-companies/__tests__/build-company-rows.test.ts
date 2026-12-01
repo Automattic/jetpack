@@ -41,4 +41,16 @@ describe( 'buildCompanyRows', () => {
 		] );
 		expect( rows[ 2 ].children?.map( row => row.label ) ).toEqual( [ 'Meta', 'Amazon' ] );
 	} );
+
+	it( 'heads the bots of a company Bots, and the companies of the folded row Companies', () => {
+		const rows = buildCompanyRows(
+			Array.from( { length: 12 }, ( _, index ) => company( `Company ${ index }`, 120 - index ) ),
+			10
+		);
+
+		expect( rows[ 0 ].childrenLabel ).toBe( 'Bots' );
+		expect( rows[ 9 ].id ).toBe( 'other-companies' );
+		expect( rows[ 9 ].childrenLabel ).toBe( 'Companies' );
+		expect( rows[ 9 ].children?.[ 0 ].childrenLabel ).toBe( 'Bots' );
+	} );
 } );
