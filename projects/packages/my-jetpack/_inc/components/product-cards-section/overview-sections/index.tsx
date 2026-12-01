@@ -106,25 +106,6 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 		return null;
 	}
 
-	const protection = protectedItems.length > 0 && (
-		<OverviewSection
-			icon={ shield }
-			title={ __( 'How well is my site protected?', 'jetpack-my-jetpack' ) }
-			className={ clsx( { [ styles.wide ]: ! paired } ) }
-		>
-			{ protectedItems }
-		</OverviewSection>
-	);
-	const status = statusItems.length > 0 && (
-		<OverviewSection
-			icon={ dashboard }
-			title={ __( 'What is my site status?', 'jetpack-my-jetpack' ) }
-			className={ clsx( { [ styles.wide ]: ! paired } ) }
-		>
-			{ statusItems }
-		</OverviewSection>
-	);
-
 	return (
 		<div className={ clsx( styles.sections, { [ className ]: ! isLoading } ) }>
 			{ isLoading ? (
@@ -147,8 +128,24 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 							<StatsOverviewItem admin={ admin } period={ statsPeriod } />
 						</OverviewSection>
 					) }
-					{ protection }
-					{ status }
+					{ protectedItems.length > 0 && (
+						<OverviewSection
+							icon={ shield }
+							title={ __( 'How well is my site protected?', 'jetpack-my-jetpack' ) }
+							className={ clsx( { [ styles.wide ]: ! paired } ) }
+						>
+							{ protectedItems }
+						</OverviewSection>
+					) }
+					{ statusItems.length > 0 && (
+						<OverviewSection
+							icon={ dashboard }
+							title={ __( 'What is my site status?', 'jetpack-my-jetpack' ) }
+							className={ clsx( { [ styles.wide ]: ! paired } ) }
+						>
+							{ statusItems }
+						</OverviewSection>
+					) }
 				</>
 			) }
 		</div>
