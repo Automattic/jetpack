@@ -1,6 +1,6 @@
 ---
 description: Review a Jetpack pull request for bugs, security, performance, convention compliance, and test coverage
-allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr list:*), Bash(gh auth:*), Bash(jp test:*), Bash(jp docker:*), Bash(jp phan:*), Bash(jp build:*), Bash(jp install:*), Bash(git fetch:*), Bash(git worktree:*), Bash(git branch:*), Bash(git log:*), Bash(git diff:*), Bash(git rev-parse:*), Bash(grep:*), Bash(awk:*), Bash(timeout:*), Bash(mktemp:*), Read, Glob, Grep, Agent
+allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr list:*), Bash(gh auth:*), Bash(jp test:*), Bash(jp docker:*), Bash(jp phan:*), Bash(jp build:*), Bash(jp install:*), Bash(jp dependencies:*), Bash(git fetch:*), Bash(git worktree:*), Bash(git branch:*), Bash(git log:*), Bash(git diff:*), Bash(git rev-parse:*), Bash(grep:*), Bash(awk:*), Bash(timeout:*), Bash(mktemp:*), Read, Glob, Grep, Agent
 ---
 
 Review a Jetpack pull request for code quality, bugs, security, performance, Jetpack conventions, and test adequacy.
@@ -34,7 +34,7 @@ User overrides are always respected without question, including downgrades.
 
 **A) Fetch metadata and diff in parallel** (all depths):
 ```bash
-gh pr view <PR> --json number,title,body,headRefName,baseRefName,files,additions,deletions,author,state,isDraft
+gh pr view <PR> --json number,title,body,headRefName,baseRefName,files,additions,deletions,author,state,isDraft,isCrossRepository
 gh pr diff <PR>
 gh pr view <PR> --json headRefOid --jq '.headRefOid'
 ```
@@ -128,6 +128,7 @@ Note: `AGENTS.md` is already loaded in your context via the CLAUDE.md `@AGENTS.m
 | Security threat model | no | if security files | yes |
 | Backward compat | yes | yes | yes |
 | Cross-package version skew (optional-sibling calls) | yes | yes | yes |
+| WordPress.com runtime (untested on WordPress.com) | yes | yes | yes |
 | Phan suppressions / baseline growth (from diff) | yes | yes | yes |
 | Comment repetition / provenance rot (from diff) | yes | yes | yes |
 | Error handling | no | yes | yes |
@@ -194,6 +195,22 @@ A monorepo package may call into another package it does NOT list in its own `co
     || echo "OPTIONAL sibling — any method/constant/property access needs a symbol-level guard"
   ```
 - Precedent: SOCIAL-515 (`SEO\Initializer::is_optin_available()` fatal on Social 9.0.2 standalone), MYJP-308 (Search product fatal on plugins not bundling jetpack-search). Both: `class_exists()` passed, the method was absent from the bundled copy.
+
+*WordPress.com runtime — code that ships to WordPress.com without being tested there* (all depths — this catches fatal errors):
+
+A change reaches WordPress.com when `plugins/jetpack`, `plugins/mu-wpcom-plugin` or `plugins/wpcomsh` is among the projects it builds, which includes every package those plugins bundle. WordPress.com runs that code next to its own, including subclasses that override package methods and REST loaders that register post types and taxonomies outside the normal `init` flow. Neither Jetpack CI nor the green **WordPress.com Tests** check exercises those paths.
+
+The only safeguard is the bot comment with the WordPress.com test script, and `build.yml` posts it only for branches in this repository. **A fork PR (`isCrossRepository: true`) never gets it**, so nobody is prompted to test on WordPress.com.
+
+- Find out whether the change reaches WordPress.com:
+  ```bash
+  jp dependencies list <project> --add-dependents --extra build --no-dev | grep -E '^plugins/(jetpack|mu-wpcom-plugin|wpcomsh)$'
+  ```
+- If it does, look for evidence that someone tested it on WordPress.com: the description's "tested your changes on WordPress.com" box ticked, a review or comment saying so, or the bot's test comment with a result. A self-hosted or Jurassic Ninja test does not count.
+- `[blocker]`: the change reaches WordPress.com, nobody tested it there, and the diff adds a callback on a core action or filter (`registered_post_type`, `registered_taxonomy`, `rest_api_init`, `init`, `plugins_loaded`, …) or newly calls an overridable public method from a new call site. Ask for a WordPress.com sandbox test. On a fork PR, say the reviewer has to run it, since the author can't.
+- `[suggestion]`: any other untested PHP change that reaches WordPress.com, especially on a fork PR.
+- If you can search the WordPress.com codebase, grep it for subclasses of every class whose methods the diff calls, and for overrides of those methods. An override that reads or writes globals (`$wp_post_types`, `$wp_taxonomies`, `$wp_filter`) is a `[blocker]` until someone tests it on WordPress.com.
+- Precedent: #55627 hooked `registered_post_type` to call `post_type_is_publicizeable()`. WordPress.com overrides that method for Jetpack sites and replaces the just-registered `WP_Post_Type` with a `stdClass`, so every REST request that loaded the site's post types fatalled. It was a fork PR, tested only on self-hosted sites, and was reverted in #55670.
 
 *Static analysis suppressions — don't silence Phan instead of fixing it* (all depths — diff-visible, can hide fatals):
 
@@ -509,6 +526,7 @@ Review depth: **<depth>** (<lines> lines, <N> projects)
 - PHP: <status — always note runner needed, e.g., "Skipped (requires jp docker phpunit wpcomsh)">
 - JS: <status>
 - Phan: <status>
+- WordPress.com: <"Not reached", "Tested by <who>", or "Untested — reaches WordPress.com via <plugin>"; add "(fork PR, no test reminder)" when it applies>
 
 ### Verdict
 <verdict>
@@ -547,6 +565,7 @@ Review depth: **<depth>** (<lines> lines, <N> projects)
 ### Data / Privacy
 ### Backward Compatibility / Removed Public API
 ### Cross-Package Version Skew
+### WordPress.com Runtime
 ### Phan Suppressions
 ### Cross-Project Impact
 ### Test Results
