@@ -7,6 +7,7 @@
  * External dependencies
  */
 import apiFetch from '@wordpress/api-fetch';
+import { format, subDays } from 'date-fns';
 import type { APIFetchMiddleware, APIFetchOptions } from '@wordpress/api-fetch';
 
 const STATS_BASE = '/jetpack-premium-analytics/v1/proxy/v1.1/stats';
@@ -215,8 +216,7 @@ const MOCK_CLICKS_COMPARISON = {
 };
 
 // Two posts fall inside the default range, so the stories draw the published-in-period mark.
-const daysAgo = ( days: number ) =>
-	new Date( Date.now() - days * 86_400_000 ).toISOString().slice( 0, 10 );
+const daysAgo = ( days: number ) => format( subDays( new Date(), days ), 'yyyy-MM-dd' );
 
 const MOCK_TOP_POSTS_POSTVIEWS = [
 	{
