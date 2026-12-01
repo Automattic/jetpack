@@ -29,11 +29,11 @@ describe( 'ParselyPromoCard', () => {
 	it( 'renders its headline, the metrics headline, every feature and the CTA', () => {
 		render( <ParselyPromoCard promo={ promo } trackClick={ jest.fn() } /> );
 
-		expect( screen.getByText( 'You’ve outgrown counting.' ) ).toBeInTheDocument();
+		expect( screen.getByText( 'You’ve outgrown counting' ) ).toBeInTheDocument();
 		expect( screen.getByText( promo.description ) ).toBeInTheDocument();
 		expect( screen.getByText( '30+ audience metrics' ) ).toBeInTheDocument();
 		expect(
-			screen.getByText( /to understand your audience and optimize for them/ )
+			screen.getByText( 'Understand your audience and optimize for them.' )
 		).toBeInTheDocument();
 
 		expect( screen.getAllByRole( 'listitem' ).map( item => item.textContent ) ).toStrictEqual( [
@@ -130,7 +130,7 @@ describe( 'ParselyPromoCard in the promo card', () => {
 		await act( async () => undefined );
 
 		expect( screen.getByRole( 'heading', { name: promo.title } ) ).toBeInTheDocument();
-		expect( screen.getByText( 'You’ve outgrown counting.' ) ).toBeInTheDocument();
+		expect( screen.getByText( 'You’ve outgrown counting' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'complementary' ) ).toHaveAccessibleName( promo.title );
 		expect( screen.getByRole( 'button', { name: 'Dismiss' } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: promo.cta_label } ) ).toHaveAttribute(

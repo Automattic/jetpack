@@ -3,7 +3,6 @@
  */
 import { Badge, Link, Stack, Text } from '@jetpack-premium-analytics/externals';
 import { PromoCta } from '@jetpack-premium-analytics/widgets-toolkit';
-import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { useCallback } from 'react';
 /**
@@ -40,30 +39,24 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 	return (
 		<div className={ styles.root }>
 			<div className={ styles.layout }>
-				<Stack direction="column" gap="xs" className={ styles.pitch }>
+				<Stack direction="column" gap="xs">
 					<Text variant="heading-xl" render={ <h3 /> }>
-						{ __( 'You’ve outgrown counting.', 'jetpack-premium-analytics-pkg' ) }
+						{ __( 'You’ve outgrown counting', 'jetpack-premium-analytics-pkg' ) }
 					</Text>
 					<Text variant="body-md">{ promo.description }</Text>
 				</Stack>
 				<Stack direction="column" gap="md" align="flex-start">
-					<Text variant="body-md">
-						{ createInterpolateElement(
-							__(
-								'<strong>30+ audience metrics</strong> to understand your audience and optimize for them',
+					<Stack direction="column" gap="xs">
+						<Text variant="heading-xl" render={ <h3 /> }>
+							{ __( '30+ audience metrics', 'jetpack-premium-analytics-pkg' ) }
+						</Text>
+						<Text variant="body-md">
+							{ __(
+								'Understand your audience and optimize for them.',
 								'jetpack-premium-analytics-pkg'
-							),
-							{
-								strong: (
-									<Text
-										variant="heading-xl"
-										render={ <strong /> }
-										className={ styles.metricsCount }
-									/>
-								),
-							}
-						) }
-					</Text>
+							) }
+						</Text>
+					</Stack>
 					<ul className={ styles.features }>
 						{ features.map( feature => (
 							<li key={ feature }>
