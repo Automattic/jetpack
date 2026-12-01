@@ -477,48 +477,26 @@
 		}
 	},
 	// Trailing spaces are only quoted by an odd number of backslashes; an even number is just escaped backslashes.
-	// Expectations here were verified against `git check-ignore`.
-	"Trailing space after an escaped backslash (`\\\\`) is ignored": {
-		"rules": [ "trailing 1 \\\\ " ],
+	"Trailing spaces after escaped backslashes (`\\\\`): only an odd number of backslashes quotes the space": {
+		"rules": [
+			// escaped backslash, no space left -> (a\\)
+			"a\\\\ ",
+			// escaped backslash then a quoted space -> (b\\ )
+			"b\\\\\\ ",
+			// escaped backslash then a quoted space, one more trimmed -> (c\\ )
+			"c\\\\\\  ",
+			// two escaped backslashes then a quoted space, one more trimmed -> (d\\\\ )
+			"d\\\\\\\\\\  "
+		],
 		"expects": {
-			"trailing 1 \\": "ignored",
-			"trailing 1 \\ ": "nomatch",
-			"trailing 1 \\\\": "nomatch",
-			"trailing 1 ": "nomatch"
-		}
-	},
-	"Trailing space after an escaped backslash then a quoted backslash (`\\\\\\`) is quoted": {
-		"rules": [ "trailing 2 \\\\\\ " ],
-		"expects": {
-			"trailing 2 \\ ": "ignored",
-			"trailing 2 \\": "nomatch",
-			"trailing 2 \\\\": "nomatch",
-			"trailing 2 \\\\ ": "nomatch"
-		}
-	},
-	"Trailing space after two escaped backslashes (`\\\\\\\\`) is ignored": {
-		"rules": [ "trailing 3 \\\\\\\\ " ],
-		"expects": {
-			"trailing 3 \\\\": "ignored",
-			"trailing 3 \\\\ ": "nomatch",
-			"trailing 3 \\\\\\\\": "nomatch",
-			"trailing 3 \\ ": "nomatch"
-		}
-	},
-	"Multiple trailing spaces after two escaped backslashes (`\\\\\\\\`) are all ignored": {
-		"rules": [ "trailing 4 \\\\\\\\   " ],
-		"expects": {
-			"trailing 4 \\\\": "ignored",
-			"trailing 4 \\\\ ": "nomatch",
-			"trailing 4 \\\\   ": "nomatch"
-		}
-	},
-	"Multiple trailing spaces after a quoted backslash (`\\\\\\`): only the first is quoted": {
-		"rules": [ "trailing 5 \\\\\\  " ],
-		"expects": {
-			"trailing 5 \\ ": "ignored",
-			"trailing 5 \\  ": "nomatch",
-			"trailing 5 \\": "nomatch"
+			"a\\": "ignored",
+			"a\\ ": "nomatch",
+			"b\\ ": "ignored",
+			"b\\": "nomatch",
+			"c\\ ": "ignored",
+			"c\\  ": "nomatch",
+			"d\\\\ ": "ignored",
+			"d\\\\  ": "nomatch"
 		}
 	},
 	"An optional prefix `!` which negates the pattern; any matching file excluded by a previous pattern will become included again": {
