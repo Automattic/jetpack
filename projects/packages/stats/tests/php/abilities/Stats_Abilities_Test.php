@@ -637,6 +637,8 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			'emails empty end' => array( 'get_email_stats', array( 'end_date' => '' ), 'jetpack_stats_invalid_date' ),
 			'email missing'    => array( 'get_email_detail', array(), 'jetpack_stats_missing_post_id' ),
 			'email no post'    => array( 'get_email_detail', array( 'post_id' => 999999 ), 'jetpack_stats_post_not_found' ),
+			'email draft'      => array( 'get_email_detail', array( 'post_id' => 'draft' ), 'jetpack_stats_post_not_found' ),
+			'views private'    => array( 'get_post_views', array( 'post_id' => 'private' ), 'jetpack_stats_post_not_found' ),
 			'detail missing'   => array( 'get_post_detail', array( 'post_id' => '0' ), 'jetpack_stats_missing_post_id' ),
 			'detail no post'   => array( 'get_post_detail', array( 'post_id' => 999999 ), 'jetpack_stats_post_not_found' ),
 			'detail private'   => array( 'get_post_detail', array( 'post_id' => 'private' ), 'jetpack_stats_post_not_found' ),
@@ -651,6 +653,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'jetpack_stats_invalid_date',
 			),
 			'video no video'   => array( 'get_video_stats', array( 'video_id' => 999999 ), 'jetpack_stats_video_not_found' ),
+			'video private'    => array( 'get_video_stats', array( 'video_id' => 'private' ), 'jetpack_stats_video_not_found' ),
 			'ads date'         => array( 'get_ad_stats', array( 'date' => $bad_day ), 'jetpack_stats_invalid_date' ),
 		);
 	}
@@ -666,12 +669,14 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	#[DataProvider( 'provide_invalid_reader_input' )]
 	public function test_reader_refuses_invalid_input( string $reader, array $input, string $code ): void {
-		// A post the subscriber cannot open on the site, named by its status.
-		if ( in_array( $input['post_id'] ?? null, array( 'private', 'draft' ), true ) ) {
-			$input['post_id'] = wp_insert_post(
+		// A post or video the subscriber cannot open on the site, named by its status.
+		$key = isset( $input['video_id'] ) ? 'video_id' : 'post_id';
+		if ( in_array( $input[ $key ] ?? null, array( 'private', 'draft' ), true ) ) {
+			$input[ $key ] = wp_insert_post(
 				array(
 					'post_title'  => 'Unannounced',
-					'post_status' => $input['post_id'],
+					'post_type'   => 'video_id' === $key ? 'attachment' : 'post',
+					'post_status' => $input[ $key ],
 				)
 			);
 			wp_set_current_user( self::$subscriber_id );
@@ -1483,7 +1488,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_get_post_views_accepts_numeric_string(): void {
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats(
 			array(
 				'get_post_views' => array(
@@ -1555,7 +1565,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	#[DataProvider( 'provide_post_view_periods' )]
 	public function test_get_post_views_totals_days_into_the_requested_periods( string $period, array $daily, array $expected ): void {
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats(
 			array(
 				'get_post_views' => array(
@@ -1579,7 +1594,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_get_post_views_reports_unknown_views_without_a_total(): void {
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats( array( 'get_post_views' => array( 'data' => array() ) ) );
 
 		$result = Stats_Abilities::get_post_views(
@@ -2696,7 +2716,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_get_email_detail_breaks_one_email_down(): void {
-		$post_id   = wp_insert_post( array( 'post_title' => 'Launch' ) );
+		$post_id   = wp_insert_post(
+			array(
+				'post_title'  => 'Launch',
+				'post_status' => 'publish',
+			)
+		);
 		$responses = array(
 			'opens/rate'               => array(
 				'total_sends'  => 200,
@@ -3022,6 +3047,41 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$this->assertSame( $errors, $result['errors'] ?? array() );
 	}
 
+	public function test_get_post_detail_keeps_comments_behind_the_post_password(): void {
+		$post_id = wp_insert_post(
+			array(
+				'post_title'    => 'Members only',
+				'post_status'   => 'publish',
+				'post_password' => 'opensesame',
+			)
+		);
+		$this->stub_post_detail_stats( null );
+		add_filter(
+			'comments_pre_query',
+			static function () {
+				return array(
+					new \WP_Comment(
+						(object) array(
+							'comment_ID'      => 1,
+							'comment_author'  => 'Reader',
+							'comment_content' => 'Between us',
+							'comment_date'    => '2026-11-03 10:00:00',
+						)
+					),
+				);
+			}
+		);
+
+		wp_set_current_user( self::$subscriber_id );
+		$reader = Stats_Abilities::get_post_detail( array( 'post_id' => $post_id ) );
+		wp_set_current_user( self::$admin_id );
+		$editor = Stats_Abilities::get_post_detail( array( 'post_id' => $post_id ) );
+
+		$this->assertSame( 'Members only', $reader['post']['title'] );
+		$this->assertSame( array(), $reader['comments']['recent'] );
+		$this->assertSame( array( 'Between us' ), array_column( $editor['comments']['recent'], 'excerpt' ) );
+	}
+
 	public function test_get_post_detail_asks_nothing_about_email_for_a_page(): void {
 		// Someone who can open a private page on the site can read its report.
 		wp_set_current_user( self::$admin_id );
@@ -3249,7 +3309,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 
 	public function test_every_reader_names_the_site_it_read(): void {
 		\Jetpack_Options::update_option( 'id', 1234 );
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats(
 			self::overview_responses() + array(
 				'get_post_views'          => array( 'views' => 5 ),
@@ -3275,7 +3340,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_every_reader_defines_the_metrics_it_returns(): void {
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats(
 			self::overview_responses() + array(
 				'get_clicks'              => self::days_fixture( 'clicks', array() ),

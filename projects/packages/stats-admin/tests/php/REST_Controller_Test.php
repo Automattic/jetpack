@@ -425,6 +425,41 @@ class REST_Controller_Test extends Stats_TestCase {
 		$this->assertSame( array( 'administrator' ), Stats_Options::get_option( 'roles' ) );
 	}
 
+	public function test_single_post_reads_as_missing_to_a_stats_viewer_who_cannot_open_it() {
+		$reader_id = wp_insert_user(
+			array(
+				'user_login' => 'stats_reader',
+				'user_pass'  => 'pass',
+				'role'       => 'subscriber',
+			)
+		);
+		wp_set_current_user( $reader_id );
+		$grant_view_stats = static function ( $caps ) {
+			$caps['view_stats'] = true;
+			return $caps;
+		};
+		add_filter( 'user_has_cap', $grant_view_stats );
+		$read = function ( string $status ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_status' => $status,
+					'post_author' => $this->admin_id,
+				)
+			);
+			return $this->server->dispatch( new WP_REST_Request( 'GET', "/jetpack/v4/stats-app/sites/999/posts/$post_id" ) )->get_data();
+		};
+
+		$private = $read( 'private' );
+		$draft   = $read( 'draft' );
+		$public  = $read( 'publish' );
+		remove_filter( 'user_has_cap', $grant_view_stats );
+
+		$this->assertNull( $private );
+		$this->assertNull( $draft );
+		$this->assertSame( 'Plans', $public['title'] );
+	}
+
 	public function test_settings_read_leaves_out_roles_hidden_from_editable_roles() {
 		wp_set_current_user( $this->admin_id );
 		$hide_editor = static function ( $roles ) {
