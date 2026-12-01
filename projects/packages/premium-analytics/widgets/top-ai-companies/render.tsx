@@ -62,13 +62,13 @@ function TopAiCompaniesInner() {
 	const columns = useMemo(
 		() => ( {
 			label: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
-			metric: 'requests' as const,
+			metric: 'crawl-requests' as const,
 		} ),
 		[]
 	);
 	const drillDown = useMemo(
 		() => ( {
-			backLabel: __( 'All companies', 'jetpack-premium-analytics-pkg' ),
+			backLabel: __( 'All AI companies', 'jetpack-premium-analytics-pkg' ),
 			rowAriaLabel,
 		} ),
 		[]

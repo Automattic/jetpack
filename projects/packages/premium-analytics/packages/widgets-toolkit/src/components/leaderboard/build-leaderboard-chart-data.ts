@@ -56,6 +56,11 @@ export type LeaderboardRowInput = {
 	 */
 	action?: LeaderboardRowInputAction;
 	/**
+	 * Heading over its children once opened, e.g. "Bots" under "Companies". Omit to keep
+	 * the top-level heading.
+	 */
+	childrenLabel?: string;
+	/**
 	 * Rows one level down, shown when the row is selected.
 	 */
 	children?: readonly LeaderboardRowInput[];
