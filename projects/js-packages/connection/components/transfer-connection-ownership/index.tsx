@@ -87,7 +87,7 @@ const TransferConnectionOwnership = ( {
 	);
 	// Settled on mount: a completed transfer moves isMaster, and the done step describes the viewer as they were.
 	const [ isViewerOwner ] = useState( () => !! currentUser?.isMaster );
-	// Read as the viewer's own state, hence "you're": the store answers it for the site.
+	// The store answers for the site; the copy says "you're", so only the owner gets it.
 	const hasProtectedOwner = useSelect(
 		( select: StoreSelector ) => !! select( STORE_ID ).getHasProtectedOwner(),
 		[]
