@@ -46,8 +46,8 @@ final class File_Paths extends Cacheable {
 			$this->set_cache_id( $id );
 		}
 
-		// Add the existing lifetime to the next UTC midnight so repeat renders share one expiry.
 		$today = intdiv( time(), DAY_IN_SECONDS ) * DAY_IN_SECONDS;
+		// Mirror Transient::set() without rereading time() so one value all UTC day lets update_option() skip writes.
 		update_option(
 			Transient::key( self::cache_prefix() . $id ),
 			array(

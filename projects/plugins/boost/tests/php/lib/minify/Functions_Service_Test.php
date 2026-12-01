@@ -342,7 +342,7 @@ class Functions_Service_Test extends Base_TestCase {
 	public function test_stored_paths_option_renews_at_midnight_utc() {
 		$this->write_fixture( 'one.css', 'a{color:red}' );
 		$midnight = 20000 * DAY_IN_SECONDS;
-		$now      = $midnight;
+		$now      = 0;
 		\Patchwork\redefine(
 			'time',
 			static function () use ( &$now ) {
@@ -351,7 +351,8 @@ class Functions_Service_Test extends Base_TestCase {
 		);
 
 		$options = array();
-		foreach ( array( $midnight + 1, $midnight + DAY_IN_SECONDS - 1, $midnight + DAY_IN_SECONDS ) as $now ) {
+		foreach ( array( $midnight + 1, $midnight + DAY_IN_SECONDS - 1, $midnight + DAY_IN_SECONDS ) as $time ) {
+			$now       = $time;
 			$id        = $this->store_list( array( '/one.css' ) );
 			$options[] = get_option( 'jb_transient_concat_paths_' . $id );
 		}
