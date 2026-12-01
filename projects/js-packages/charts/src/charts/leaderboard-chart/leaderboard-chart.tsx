@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Icon, chevronRight } from '@wordpress/icons';
 import { Stack, Text, VisuallyHidden } from '@wordpress/ui';
 import clsx from 'clsx';
-import { Fragment, useContext, useMemo, type FC, type MouseEvent } from 'react';
+import { Fragment, useContext, useEffect, useMemo, type FC, type MouseEvent } from 'react';
 import { Legend } from '../../components/legend';
 import { usePrefersReducedMotion } from '../../hooks';
 import {
@@ -288,30 +288,31 @@ const BarWithLabel = ( {
  * LeaderboardChart component displays a ranked list of data with progress bars
  * and optional comparison values.
  *
- * @param props                  - Component props
- * @param props.data             - Array of leaderboard entries to display
- * @param props.chartId          - Optional unique identifier for the chart
- * @param props.width            - Optional width of the chart container in pixels
- * @param props.height           - Optional height of the chart container in pixels
- * @param props.withComparison   - Whether to show comparison data
- * @param props.withOverlayLabel - Whether to overlay the label on top of the bar
- * @param props.negativeBars     - How a negative value draws: from a shared zero point, or as an empty bar
- * @param props.primaryColor     - Primary color for current period bars
- * @param props.secondaryColor   - Secondary color for comparison period bars
- * @param props.valueFormatter   - Custom formatter for values
- * @param props.deltaFormatter   - Custom formatter for delta values
- * @param props.figureColumns    - Columns of further figures, drawn after the value
- * @param props.loading          - Whether the chart is in loading state
- * @param props.fitRows          - Whether to show only the rows that fit the chart's height
- * @param props.animation        - Whether the chart should animate on load
- * @param props.showLegend       - Whether to show legend
- * @param props.legend           - Legend configuration (orientation, position, alignment, shape, shapeStyles, interactive)
- * @param props.legendLabels     - Custom labels for legend items
- * @param props.gap              - Spacing between legend and chart content
- * @param props.children         - Child components for composition API
- * @param props.className        - Additional CSS class name
- * @param props.style            - Custom styling for the chart container
- * @param props.ariaLabel        - Accessible name for the list, defaulting to "Leaderboard chart"
+ * @param props                     - Component props
+ * @param props.data                - Array of leaderboard entries to display
+ * @param props.chartId             - Optional unique identifier for the chart
+ * @param props.width               - Optional width of the chart container in pixels
+ * @param props.height              - Optional height of the chart container in pixels
+ * @param props.withComparison      - Whether to show comparison data
+ * @param props.withOverlayLabel    - Whether to overlay the label on top of the bar
+ * @param props.negativeBars        - How a negative value draws: from a shared zero point, or as an empty bar
+ * @param props.primaryColor        - Primary color for current period bars
+ * @param props.secondaryColor      - Secondary color for comparison period bars
+ * @param props.valueFormatter      - Custom formatter for values
+ * @param props.deltaFormatter      - Custom formatter for delta values
+ * @param props.figureColumns       - Columns of further figures, drawn after the value
+ * @param props.loading             - Whether the chart is in loading state
+ * @param props.fitRows             - Whether to show only the rows that fit the chart's height
+ * @param props.onRowCapacityChange - Called with how many rows the fitted chart has room for
+ * @param props.animation           - Whether the chart should animate on load
+ * @param props.showLegend          - Whether to show legend
+ * @param props.legend              - Legend configuration (orientation, position, alignment, shape, shapeStyles, interactive)
+ * @param props.legendLabels        - Custom labels for legend items
+ * @param props.gap                 - Spacing between legend and chart content
+ * @param props.children            - Child components for composition API
+ * @param props.className           - Additional CSS class name
+ * @param props.style               - Custom styling for the chart container
+ * @param props.ariaLabel           - Accessible name for the list, defaulting to "Leaderboard chart"
  * @return JSX element representing the leaderboard chart
  */
 const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
@@ -330,6 +331,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 	animation,
 	loading = false,
 	fitRows = false,
+	onRowCapacityChange,
 	showLegend = false,
 	legend = {},
 	legendLabels,
@@ -446,12 +448,18 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 	// interactive legend click or a programmatic toggle. Pausing fitting restores
 	// the full row count and, when a series is shown again, re-runs the effect
 	// against the newly mounted grid.
-	const { contentRef, fittedCount, isMeasurable } = useFittedRowCount(
+	const { contentRef, fittedCount, capacity, isMeasurable } = useFittedRowCount(
 		fitRows && ! allSeriesHidden,
 		data?.length ?? 0,
 		data
 	);
 	const shouldFitRows = fitRows && isMeasurable;
+	// Reported only while the rows are being fitted: without that, every row fits by definition.
+	useEffect( () => {
+		if ( shouldFitRows ) {
+			onRowCapacityChange?.( capacity );
+		}
+	}, [ shouldFitRows, capacity, onRowCapacityChange ] );
 	// Comparing adds a delta track so the values and the deltas each line up in a column
 	// of their own; with either series hidden the grid keeps its two tracks.
 	const showComparisonColumn = withComparison && isComparisonVisible;

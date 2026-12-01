@@ -92,6 +92,13 @@ export interface LeaderboardChartProps extends Pick<
 	fitRows?: boolean;
 
 	/**
+	 * Called while `fitRows` is on, with how many rows of the measured size the content has
+	 * room for, whenever that changes. A caller that folds its own tail can build that many
+	 * rows instead of leaving the chart to hide the last ones.
+	 */
+	onRowCapacityChange?: ( capacity: number ) => void;
+
+	/**
 	 * Custom styling for the chart container
 	 */
 	style?: React.CSSProperties & {

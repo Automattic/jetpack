@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Leaderboard chart: Add `onRowCapacityChange`, which reports how many rows a fitted chart has room for.

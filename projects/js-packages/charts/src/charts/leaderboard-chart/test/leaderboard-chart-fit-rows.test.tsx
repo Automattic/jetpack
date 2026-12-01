@@ -163,6 +163,38 @@ describe( 'LeaderboardChart fitRows', () => {
 		expect( screen.getByText( 'Row 0' ) ).not.toBeVisible();
 	} );
 
+	it( 'reports how many rows the content has room for, and again when that changes', () => {
+		const onRowCapacityChange = jest.fn();
+		// 100px holds two 40px rows; five are rendered, so the report is about room, not count.
+		layout = mockLayout( 100 );
+
+		render(
+			<LeaderboardChart
+				data={ makeData( 5 ) }
+				fitRows
+				onRowCapacityChange={ onRowCapacityChange }
+			/>
+		);
+
+		expect( onRowCapacityChange ).toHaveBeenLastCalledWith( 2 );
+
+		// Grown past the rendered rows: the room counts rows that are not there yet.
+		layout.resizeTo( 7 * ROW_HEIGHT );
+
+		expect( onRowCapacityChange ).toHaveBeenLastCalledWith( 7 );
+	} );
+
+	it( 'reports no capacity while fitRows is off', () => {
+		const onRowCapacityChange = jest.fn();
+		layout = mockLayout( 100 );
+
+		render(
+			<LeaderboardChart data={ makeData( 5 ) } onRowCapacityChange={ onRowCapacityChange } />
+		);
+
+		expect( onRowCapacityChange ).not.toHaveBeenCalled();
+	} );
+
 	it( 'leaves every row visible when fitRows is off', () => {
 		// Default behaviour: a standalone chart scrolls rather than dropping rows.
 		layout = mockLayout( 100 );

@@ -22,11 +22,12 @@ export const SUBPIXEL_TOLERANCE = 0.5;
  * @param enabled  - Whether to measure at all. When false every row fits.
  * @param rowCount - Total number of rows rendered.
  * @param data     - Rendered row data, whose geometry may change without changing the count.
- * @return Ref for the content container and the number of leading rows that fit.
+ * @return Ref for the content container, the rows that fit, and the rows there is room for.
  */
 export function useFittedRowCount( enabled: boolean, rowCount: number, data: unknown ) {
 	const contentRef = useRef< HTMLDivElement | null >( null );
 	const [ fittedCount, setFittedCount ] = useState( rowCount );
+	const [ capacity, setCapacity ] = useState( rowCount );
 	const [ isMeasurable, setIsMeasurable ] = useState( true );
 
 	const measure = useCallback( () => {
@@ -44,6 +45,7 @@ export function useFittedRowCount( enabled: boolean, rowCount: number, data: unk
 		);
 
 		const rowBottoms: number[] = [];
+		let firstTop = Infinity;
 		rows.forEach( row => {
 			const index = Number( row.getAttribute( 'data-row-index' ) );
 			// An unparseable index would write a non-numeric key, leaving a hole
@@ -51,8 +53,11 @@ export function useFittedRowCount( enabled: boolean, rowCount: number, data: unk
 			if ( ! Number.isInteger( index ) || index < 0 || index >= rowCount ) {
 				return;
 			}
-			const { bottom } = row.getBoundingClientRect();
+			const { top, bottom } = row.getBoundingClientRect();
 			rowBottoms[ index ] = Math.max( rowBottoms[ index ] ?? -Infinity, bottom );
+			if ( index === 0 ) {
+				firstTop = Math.min( firstTop, top );
+			}
 		} );
 
 		// Fail open. If the rows cannot be measured at all — a changed DOM shape,
@@ -61,6 +66,7 @@ export function useFittedRowCount( enabled: boolean, rowCount: number, data: unk
 		if ( rowBottoms.length === 0 ) {
 			setIsMeasurable( false );
 			setFittedCount( rowCount );
+			setCapacity( rowCount );
 			return;
 		}
 		setIsMeasurable( true );
@@ -72,9 +78,18 @@ export function useFittedRowCount( enabled: boolean, rowCount: number, data: unk
 			fits++;
 		}
 
+		// How many rows of this size the container has room for, past the ones rendered: the
+		// rows' average pitch, from the first row's top to the last row's bottom, measured against
+		// the content height. A caller that folds its own tail reads it to decide how many rows
+		// to build.
+		const measured = rowBottoms.length;
+		const pitch = ( rowBottoms[ measured - 1 ] - firstTop ) / measured;
+		const room = pitch > 0 ? Math.floor( ( contentBottom - firstTop ) / pitch ) : fits;
+
 		// Bail before setState: setState inside a ResizeObserver callback is the
 		// usual way this grows a render loop.
 		setFittedCount( current => ( current === fits ? current : fits ) );
+		setCapacity( current => ( current === room ? current : room ) );
 	}, [ rowCount ] );
 
 	// Measure after row data changes so geometry updates are caught even when the
@@ -83,6 +98,7 @@ export function useFittedRowCount( enabled: boolean, rowCount: number, data: unk
 	useLayoutEffect( () => {
 		if ( ! enabled ) {
 			setFittedCount( rowCount );
+			setCapacity( rowCount );
 			return;
 		}
 
@@ -111,5 +127,10 @@ export function useFittedRowCount( enabled: boolean, rowCount: number, data: unk
 		return () => observer.disconnect();
 	}, [ enabled, rowCount, measure ] );
 
-	return { contentRef, fittedCount: enabled ? fittedCount : rowCount, isMeasurable };
+	return {
+		contentRef,
+		fittedCount: enabled ? fittedCount : rowCount,
+		capacity: enabled ? capacity : rowCount,
+		isMeasurable,
+	};
 }
