@@ -46,7 +46,7 @@ class Overview implements Dashboard_Section {
 			'hasWordAds'        => Current_Plan::supports( 'wordads' ),
 			'isWordAdsActive'   => ( new Modules() )->is_active( 'wordads' ),
 			'hasSimplePayments' => Current_Plan::supports( 'simple-payments' ),
-			// The payments fee the upgrade brings: Jetpack Pro's 2%, or 0% on WordPress.com's top plans, which the 100-Year plan isn't offered.
+			// The payments fee the upgrade brings: Jetpack Pro's 2%, or 0% on WordPress.com's top plans, which aren't offered to the 100-Year plan.
 			'upgradeCommission' => $is_wpcom && ! self::has_hundred_year_plan() ? 0 : 0.02,
 			// WordPress.com's upgrade flow with every higher plan, since the shared upgrade link asks for the Ads feature.
 			'feeUpgradeUrl'     => $is_wpcom ? self::get_wpcom_upgrade_url() : '',
