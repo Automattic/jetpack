@@ -36,7 +36,7 @@ function DashboardRender( props: WidgetRenderProps< unknown > ) {
 }
 
 const meta = {
-	title: 'Packages/Premium Analytics/Widgets/Top pages by AI bot requests',
+	title: 'Packages/Premium Analytics/Widgets/TopAiPages',
 	component: TopAiPagesRender,
 	tags: [ 'autodocs' ],
 	parameters: {
