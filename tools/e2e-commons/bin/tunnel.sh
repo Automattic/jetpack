@@ -49,10 +49,10 @@ debug_log "TUNNEL_CLI_COMMAND: $TUNNEL_CLI_COMMAND"
 
 function health_check() {
 	local url="$1"
-	local max_attempts=20
+	local max_attempts=60
 	local attempt=1
-	local dns_wait_time=20
-	local retry_interval=10
+	local dns_wait_time=5
+	local retry_interval=3
 	
 	log "Checking tunnel at: $url"
 	
