@@ -5,6 +5,7 @@ import {
 	isTopAiUrlsRangeTooLong,
 	useSiteHomeUrl,
 	useStatsTopAiUrls,
+	withoutComparison,
 } from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
@@ -37,8 +38,9 @@ type TopAiPagesProps = WidgetRenderProps< TopAiPagesRenderAttributes > & {
 function TopAiPagesInner() {
 	const { reportParams } = useWidgetRootContext();
 	const homeUrl = useSiteHomeUrl();
+	// The widget shows no comparison yet, so the comparison period is not requested.
 	const params = useMemo(
-		() => ( { ...reportParams, limit: WIDGET_ROW_LIMIT } ),
+		() => ( { ...withoutComparison( reportParams ), limit: WIDGET_ROW_LIMIT } ),
 		[ reportParams ]
 	);
 	const { primary, isLoading, isFetching, isError, error, refetch } = useStatsTopAiUrls( params );
