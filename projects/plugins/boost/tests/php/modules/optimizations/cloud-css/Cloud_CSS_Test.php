@@ -135,7 +135,6 @@ class Cloud_CSS_Test extends BaseTestCase {
 
 		do_action( Cloud_CSS::STYLE_REGENERATION_HOOK );
 
-		fwrite( STDERR, print_r( $this->requests, true ) );
 		$this->assertCount( 1, $this->requests );
 		$this->assertSame( Cloud_CSS::REGENERATE_REASON_INVALIDATED, $this->requests[0]['reason'] );
 		$this->assertSame( array_column( $cloud_css->get_all_providers(), 'urls', 'key' ), $this->requests[0]['providers'] );
