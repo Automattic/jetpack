@@ -58,6 +58,22 @@ describe( 'resolveFeatureState', () => {
 			).toBe( 'module' );
 		} );
 
+		it( 'switches by the plugin when only that plugin holds the module on', () => {
+			const feature = buildFeature( {
+				in_jetpack: true,
+				module: 'videopress',
+				plugin: 'jetpack-videopress',
+				plugin_status: 'active',
+			} );
+			const state = resolve( feature, 'active', {
+				videopress: buildModule( { module: 'videopress', heldOnByPlugin: true } ),
+			} );
+
+			expect( state.control ).toEqual( { kind: 'plugin', plugin: 'jetpack-videopress' } );
+			expect( state.status ).toBe( 'active' );
+			expect( getForcedReason( state ) ).toBeNull();
+		} );
+
 		it( 'offers Install for a feature only its standalone plugin provides', () => {
 			const state = resolve( buildFeature( { plugin: 'jetpack-protect' } ), 'active' );
 
