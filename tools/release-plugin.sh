@@ -101,40 +101,28 @@ function verify_on_branch {
 
 # Find the existing release branch on which to base the new release.
 # On a normal run, it'll return `trunk`.
-# On a -R run, it'll detect the branch to start from. For example:
-#  - 16.4.X: jetpack/branch-16.4.W or jetpack/branch-16.4
-#  - 16.4: jetpack/branch-16.4-beta.X or jetpack/branch-16.4-beta
-#  - 16.4-beta.X: jetpack/branch-16.4-beta.W or jetpack/branch-16.4-beta
-#  - 16.4-a.x: trunk
-# Semver plugins work the same way, with x.y.0 in place of x.y.
+# On a -R run, it'll return the highest release branch below VERSION. For example:
+#  - 16.4.X: my-plugin/branch-16.4.W or my-plugin/branch-16.4
+#  - 16.4: my-plugin/branch-16.4-beta.X or my-plugin/branch-16.4-beta
+#  - 16.4-beta.X: my-plugin/branch-16.4-beta.W or my-plugin/branch-16.4-beta
 #
 # Uses FROM_RELEASE_BRANCH, PLUGIN, and VERSION, and sets BASE_BRANCH.
 function find_base_branch {
-	local prefix stable suffix potential_base_branch branch_ver
+	local prefix stable potential_base_branch branch_ver base_ver
 	if ! $FROM_RELEASE_BRANCH; then
 		BASE_BRANCH=trunk
 		return
 	fi
 	prefix=$(jq -r '.extra["release-branch-prefix"]' "$BASE/projects/$PLUGIN/composer.json")
 	stable=$(grep -oE '^[0-9]+\.[0-9]+' <<<"$VERSION")
-	if [[ $(jq -r '.extra.changelogger.versioning // "semver"' "$BASE/projects/$PLUGIN/composer.json") == semver && ${VERSION%%-*} == "$stable.0" ]]; then
-		stable+=.0
-	fi
-	# We only fetch the subset of branches needed, as no one sort order fits both: branch-x.y must sort below
-	# x.y-beta.N for stable and beta releases, but above it for point releases.
-	if [[ ${VERSION%%-*} == "$stable" ]]; then
-		suffix='-beta'
-	else
-		suffix='.'
-	fi
 	BASE_BRANCH=
 	while read -r potential_base_branch; do
 		branch_ver=${potential_base_branch#"$prefix/branch-"}
-		if ! version_compare "$branch_ver" "$VERSION"; then
+		if ! version_compare "$branch_ver" "$VERSION" && { [[ -z $BASE_BRANCH ]] || version_compare "$branch_ver" "$base_ver" 1; }; then
 			BASE_BRANCH=$potential_base_branch
-			break
+			base_ver=$branch_ver
 		fi
-	done < <(git ls-remote --heads origin "refs/heads/$prefix/branch-$stable" "refs/heads/$prefix/branch-$stable$suffix*" | sed 's|.*refs/heads/||' | sort -rV)
+	done < <(git ls-remote --heads origin "refs/heads/$prefix/branch-$stable" "refs/heads/$prefix/branch-${stable}[.-]*" | sed 's|.*refs/heads/||' | grep -vE -- '-(vip|a\.)')
 	[[ -n $BASE_BRANCH ]] || die "No release branch found for $PLUGIN $VERSION."
 	echo "Found base release branch: $BASE_BRANCH"
 }
