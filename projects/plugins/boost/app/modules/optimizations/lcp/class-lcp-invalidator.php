@@ -8,15 +8,11 @@
 namespace Automattic\Jetpack_Boost\Modules\Optimizations\Lcp;
 
 use Automattic\Jetpack_Boost\Lib\Cornerstone\Cornerstone_Utils;
+use Automattic\Jetpack_Boost\Lib\Environment_Change_Detector;
 
 class LCP_Invalidator {
 
 	const STYLE_REANALYSIS_HOOK = 'jetpack_boost_lcp_style_reanalysis';
-
-	/**
-	 * Post types whose saves can restyle the LCP image on every cornerstone page.
-	 */
-	const STYLE_POST_TYPES = array( 'wp_template', 'wp_template_part', 'wp_global_styles', 'custom_css' );
 
 	public static function init() {
 		add_action( 'jetpack_boost_deactivate', array( self::class, 'reset_data' ) );
@@ -97,35 +93,12 @@ class LCP_Invalidator {
 	 * @return void
 	 */
 	public static function handle_style_save( $post_id, $post, $update = true ) {
-		if ( 'publish' !== $post->post_status || ! in_array( $post->post_type, self::STYLE_POST_TYPES, true ) ) {
-			return;
-		}
-
-		// Core inserts an empty Global Styles post the first time the editor loads for a theme.
-		if ( 'wp_global_styles' === $post->post_type && ! $update && self::is_empty_global_styles( $post ) ) {
+		if ( ! Environment_Change_Detector::is_site_style_save( $post, $update ) ) {
 			return;
 		}
 
 		// One Site Editor save writes several of these, and the cloud caps LCP URLs per hour, so wait for the last.
 		self::schedule_style_reanalysis();
-	}
-
-	/**
-	 * Whether a Global Styles post holds only the keys core writes into an empty one.
-	 *
-	 * @param \WP_Post $post The Global Styles post.
-	 * @return bool
-	 */
-	private static function is_empty_global_styles( $post ) {
-		$styles = json_decode( $post->post_content, true );
-
-		return is_array( $styles ) && array() === array_diff_key(
-			$styles,
-			array(
-				'version'                     => true,
-				'isGlobalStylesUserThemeJSON' => true,
-			)
-		);
 	}
 
 	/**

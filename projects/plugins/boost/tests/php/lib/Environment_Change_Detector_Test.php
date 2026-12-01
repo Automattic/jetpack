@@ -48,12 +48,16 @@ class Environment_Change_Detector_Test extends BaseTestCase {
 	 * @dataProvider saves
 	 */
 	#[DataProvider( 'saves' )]
-	public function test_a_save_reports_its_change_type( $post_type, $post_status, $is_update, $expected ) {
+	public function test_a_save_reports_its_change_type( $post_type, $post_status, $is_update, $expected, $content = '' ) {
+		// WorDBless stores posts before core unslashes them, so kses's re-slashed Global Styles JSON would reach the hook.
+		kses_remove_filters();
+
 		$id = wp_insert_post(
 			array(
-				'post_type'   => $post_type,
-				'post_status' => $is_update ? 'draft' : $post_status,
-				'post_title'  => 'Saved',
+				'post_type'    => $post_type,
+				'post_status'  => $is_update ? 'draft' : $post_status,
+				'post_title'   => 'Saved',
+				'post_content' => $content,
 			)
 		);
 
@@ -70,17 +74,20 @@ class Environment_Change_Detector_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Post type, status, whether the post is updated after its insert, the change type reported, and optional content.
+	 *
 	 * @return array[]
 	 */
 	public static function saves() {
 		return array(
-			'Global Styles'                 => array( 'wp_global_styles', 'publish', true, Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
-			'Global Styles created by core' => array( 'wp_global_styles', 'publish', false, null ),
-			'the first Additional CSS'      => array( 'custom_css', 'publish', false, Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
-			'a template'                    => array( 'wp_template', 'publish', false, Environment_Change_Detector::ENV_CHANGE_POST_SAVED ),
-			'a page'                        => array( 'page', 'publish', false, Environment_Change_Detector::ENV_CHANGE_PAGE_SAVED ),
-			'draft Additional CSS'          => array( 'custom_css', 'draft', false, null ),
-			'a navigation menu'             => array( 'wp_navigation', 'publish', false, null ),
+			'Global Styles'                      => array( 'wp_global_styles', 'publish', true, Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
+			'Global Styles created by core'      => array( 'wp_global_styles', 'publish', false, null, '{"version": 3, "isGlobalStylesUserThemeJSON": true }' ),
+			'Global Styles inserted with styles' => array( 'wp_global_styles', 'publish', false, Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED, '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }' ),
+			'the first Additional CSS'           => array( 'custom_css', 'publish', false, Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
+			'a template'                         => array( 'wp_template', 'publish', false, Environment_Change_Detector::ENV_CHANGE_POST_SAVED ),
+			'a page'                             => array( 'page', 'publish', false, Environment_Change_Detector::ENV_CHANGE_PAGE_SAVED ),
+			'draft Additional CSS'               => array( 'custom_css', 'draft', false, null ),
+			'a navigation menu'                  => array( 'wp_navigation', 'publish', false, null ),
 		);
 	}
 
