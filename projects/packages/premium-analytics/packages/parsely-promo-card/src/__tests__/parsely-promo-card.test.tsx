@@ -25,7 +25,17 @@ jest.mock( '@jetpack-premium-analytics/externals', () => ( {
 
 const promo = parselyTrafficPromo;
 
+const setupUser = () => userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+
 describe( 'ParselyPromoCard', () => {
+	beforeEach( () => {
+		jest.useFakeTimers();
+	} );
+
+	afterEach( () => {
+		jest.useRealTimers();
+	} );
+
 	it( 'renders its headline, the metrics headline, every feature and the CTA', () => {
 		render( <ParselyPromoCard promo={ promo } trackClick={ jest.fn() } /> );
 
@@ -80,7 +90,7 @@ describe( 'ParselyPromoCard', () => {
 
 	it( 'calls trackClick with the cta label when the button is clicked', async () => {
 		const trackClick = jest.fn();
-		const user = userEvent.setup();
+		const user = setupUser();
 		render( <ParselyPromoCard promo={ promo } trackClick={ trackClick } /> );
 
 		await user.click( screen.getByRole( 'link', { name: 'Upgrade to Parse.ly' } ) );
@@ -90,7 +100,7 @@ describe( 'ParselyPromoCard', () => {
 
 	it( 'links the last feature to the Parse.ly features page and tracks the click', async () => {
 		const trackClick = jest.fn();
-		const user = userEvent.setup();
+		const user = setupUser();
 		render( <ParselyPromoCard promo={ promo } trackClick={ trackClick } /> );
 
 		const link = screen.getByRole( 'link', { name: /and much more/ } );
