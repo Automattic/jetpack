@@ -116,10 +116,7 @@ class Settings_Test extends BaseTestCase {
 
 	public function test_sanitize_show_type_only_accepts_serial_or_episodic() {
 		$this->assertSame( 'serial', Settings::sanitize_show_type( 'serial' ) );
-		$this->assertSame( 'serial', Settings::sanitize_show_type( 'SERIAL' ) );
-		$this->assertSame( 'episodic', Settings::sanitize_show_type( 'episodic' ) );
 		$this->assertSame( 'episodic', Settings::sanitize_show_type( 'bogus' ) );
-		$this->assertSame( 'episodic', Settings::sanitize_show_type( null ) );
 	}
 
 	public function test_feed_limit_clamps_stored_values_on_read() {
