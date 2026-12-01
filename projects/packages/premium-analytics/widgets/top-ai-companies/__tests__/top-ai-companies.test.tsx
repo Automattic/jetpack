@@ -101,7 +101,8 @@ describe( 'TopAiCompanies', () => {
 		).resolves.toBeInTheDocument();
 	} );
 
-	it( 'names the folded row by what it opens', async () => {
+	it( 'names the folded row by what it opens, and keeps the companies heading inside it', async () => {
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		mockApiFetch.mockResolvedValue(
 			Array.from( { length: 12 }, ( _, index ) => ( {
 				bot_owner: `Company ${ index }`,
@@ -117,6 +118,14 @@ describe( 'TopAiCompanies', () => {
 			screen.findByRole( 'button', { name: 'View the other companies' } )
 		).resolves.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'View the bots of Company 0' } ) ).toBeVisible();
+
+		await user.click( screen.getByRole( 'button', { name: 'View the other companies' } ) );
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the bots of Company 9' } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByText( 'Companies' ) ).toBeVisible();
+		expect( screen.queryByText( 'Bots' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'asks for a shorter period instead of a request the table refuses', () => {

@@ -56,10 +56,6 @@ export type LeaderboardDrillDown = {
 	 * Accessible name of a row that drills down, e.g. "View clicked links for %s".
 	 */
 	rowAriaLabel: ( row: LeaderboardRowInput ) => string;
-	/**
-	 * Column headings once a row is opened, e.g. "Bots" under "Companies". Defaults to `columns`.
-	 */
-	childColumns?: LeaderboardColumns;
 };
 
 export type LeaderboardProps = {
@@ -209,6 +205,13 @@ export function Leaderboard( {
 
 	const errorState = useMemo( () => resolveWidgetStateError( error, refetch ), [ error, refetch ] );
 
+	// An opened row names its children; the metric heading stays.
+	const activeColumns = useMemo(
+		() =>
+			parent?.childrenLabel && columns ? { ...columns, label: parent.childrenLabel } : columns,
+		[ parent, columns ]
+	);
+
 	// Labelled after the list it returns to: the parent row, or the top level.
 	const grandparent = trail.length > 1 ? trail[ trail.length - 2 ] : null;
 	const backLink =
@@ -248,7 +251,7 @@ export function Leaderboard( {
 						showLegend={ !! legendLabels }
 						legendLabels={ legendLabels }
 						dataFormat={ format }
-						columns={ parent ? ( drillDown?.childColumns ?? columns ) : columns }
+						columns={ activeColumns }
 						chartTitle={ chartTitle }
 					/>
 				</WidgetState>

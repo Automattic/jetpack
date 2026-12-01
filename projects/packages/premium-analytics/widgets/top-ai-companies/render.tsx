@@ -65,10 +65,6 @@ function TopAiCompaniesInner() {
 		() => ( {
 			backLabel: __( 'All AI companies', 'jetpack-premium-analytics-pkg' ),
 			rowAriaLabel,
-			childColumns: {
-				label: __( 'Bots', 'jetpack-premium-analytics-pkg' ),
-				metric: 'crawl-requests' as const,
-			},
 		} ),
 		[]
 	);
