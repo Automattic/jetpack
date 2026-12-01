@@ -40,20 +40,44 @@ describe( 'OverviewBlogPosts', () => {
 		expect( screen.queryByRole( 'presentation' ) ).not.toBeInTheDocument();
 	} );
 
-	it.each( [
-		[ 'keeps a thumbnail that loads', 'load', 'IMG' ],
-		[ 'swaps a thumbnail that fails to load for the empty tile', 'error', 'SPAN' ],
-	] )( '%s', ( _, event: 'load' | 'error', thumbnailTag ) => {
+	describe( 'thumbnails', () => {
 		const thumbnail = 'https://jetpack.com/thumb.png';
-		mockUseSimpleQuery.mockReturnValue( {
-			data: [ { ...post, thumbnail } ],
-		} as ReturnType< typeof useSimpleQuery > );
+		const mockThumbnails = ( ...thumbnails: ( string | null )[] ) =>
+			mockUseSimpleQuery.mockReturnValue( {
+				data: thumbnails.map( ( src, i ) => ( {
+					...post,
+					link: `${ post.link }${ i }`,
+					thumbnail: src,
+				} ) ),
+			} as ReturnType< typeof useSimpleQuery > );
 
-		render( <OverviewBlogPosts /> );
-		const image = screen.getByRole( 'presentation' );
-		expect( image ).toHaveAttribute( 'src', thumbnail );
-		fireEvent[ event ]( image );
+		it( 'keeps a thumbnail that loads', () => {
+			mockThumbnails( thumbnail );
+			render( <OverviewBlogPosts /> );
+			fireEvent.load( screen.getByRole( 'presentation' ) );
 
-		expect( screen.getByRole( 'listitem' ).firstElementChild?.tagName ).toBe( thumbnailTag );
+			expect( screen.getByRole( 'presentation' ) ).toHaveAttribute( 'src', thumbnail );
+		} );
+
+		it( 'shows a thumbnail that fails to load as the empty tile a post without a thumbnail gets', () => {
+			mockThumbnails( null, thumbnail );
+			render( <OverviewBlogPosts /> );
+			fireEvent.error( screen.getByRole( 'presentation' ) );
+
+			const [ withoutThumbnail, failed ] = screen.getAllByRole( 'listitem' );
+			expect( failed.firstElementChild?.outerHTML ).toBe(
+				withoutThumbnail.firstElementChild?.outerHTML
+			);
+		} );
+
+		it( 'tries a new thumbnail URL after an earlier one failed', () => {
+			mockThumbnails( thumbnail );
+			const { rerender } = render( <OverviewBlogPosts /> );
+			fireEvent.error( screen.getByRole( 'presentation' ) );
+			mockThumbnails( `${ thumbnail }?v=2` );
+			rerender( <OverviewBlogPosts /> );
+
+			expect( screen.getByRole( 'presentation' ) ).toHaveAttribute( 'src', `${ thumbnail }?v=2` );
+		} );
 	} );
 } );
