@@ -115,6 +115,7 @@ export {
 	VideoTitleLink,
 	type VideoTitleLinkProps,
 	ViewLiveLink,
+	createViewLiveAction,
 	toViewLiveUrl,
 	type ViewLiveContent,
 	type ViewLiveLinkProps,

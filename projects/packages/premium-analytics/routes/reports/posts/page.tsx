@@ -18,6 +18,7 @@ import {
 	ExporterCsvAction,
 	StatsOptionsMenu,
 	archivesCsvExporter,
+	createViewLiveAction,
 	postsPagesCsvExporter,
 	toViewLiveUrl,
 	type ArchiveRow,
@@ -32,7 +33,6 @@ import { route } from '../package.json';
 import reportPageStyles from '../page.module.scss';
 import { REPORTS } from '../registry';
 import { useReportParams } from '../use-report-params';
-import { createViewLiveAction } from '../view-live-action';
 import {
 	getArchivesFields,
 	getPostsFields,

@@ -12,7 +12,7 @@ import { act, render, screen } from '@testing-library/react';
 /**
  * Internal dependencies
  */
-import { VIEW_LIVE_ACTION_ID } from '../view-live-action';
+import { VIEW_LIVE_ACTION_ID } from '../../../packages/widgets-toolkit/src/components/view-live-link/view-live-action';
 import { usePostsReportRecords } from './config';
 import PostsReportPage from './page';
 import type { ReactNode } from 'react';
@@ -46,6 +46,7 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 		const actual = jest.requireActual( '@jetpack-premium-analytics/widgets-toolkit' );
 		return {
 			archivesCsvExporter: actual.archivesCsvExporter,
+			createViewLiveAction: actual.createViewLiveAction,
 			postsPagesCsvExporter: actual.postsPagesCsvExporter,
 			toViewLiveUrl: actual.toViewLiveUrl,
 		};
