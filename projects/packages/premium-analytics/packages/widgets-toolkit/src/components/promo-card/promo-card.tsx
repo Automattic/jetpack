@@ -173,13 +173,15 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 
 	if ( eyebrow ) {
 		headerLeading = (
-			<Stack direction="row" gap="xs" align="center" className={ styles.eyebrow }>
+			<Stack direction="row" gap="sm" align="center" className={ styles.eyebrow }>
 				<Icon icon={ arrowUpRight } size={ 20 } />
-				<Text variant="heading-lg">{ eyebrow }</Text>
+				<Text variant="heading-lg" render={ <h2 /> }>
+					{ eyebrow }
+				</Text>
 			</Stack>
 		);
 	} else if ( headerShowsTitle ) {
-		headerLeading = <Card.Title render={ <h3 /> }>{ promo.title }</Card.Title>;
+		headerLeading = <Card.Title render={ <h2 /> }>{ promo.title }</Card.Title>;
 	}
 
 	// Named from the title rather than from the heading element, which a module owns.
