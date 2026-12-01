@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Register the Jetpack Social post meta for post types registered, or given `publicize` support, after `init` priority 20.
