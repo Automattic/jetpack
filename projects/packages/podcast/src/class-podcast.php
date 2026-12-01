@@ -26,16 +26,15 @@ class Podcast {
 	private static $initialized = false;
 
 	/**
-	 * Limit a posts REST query for the podcast category to posts with an audio
-	 * or podcast episode block.
+	 * Limit a posts REST query to posts with an audio or podcast episode block
+	 * when the episode dashboard asks for it.
 	 *
 	 * @param array            $args    WP_Query args.
 	 * @param \WP_REST_Request $request REST request.
 	 * @return array
 	 */
 	public static function limit_episode_query( $args, $request ) {
-		$requested = array_map( 'intval', (array) $request->get_param( 'categories' ) );
-		if ( 1 !== count( $requested ) || 0 === $requested[0] || Customize_Feed::resolve_category_id() !== $requested[0] ) {
+		if ( ! rest_sanitize_boolean( $request->get_param( 'jetpack_podcast_episodes' ) ) ) {
 			return $args;
 		}
 

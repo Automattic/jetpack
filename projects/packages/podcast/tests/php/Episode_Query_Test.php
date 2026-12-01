@@ -40,22 +40,25 @@ class Episode_Query_Test extends BaseTestCase {
 		parent::tearDown();
 	}
 
-	private function query_for( int $category_id, string $status = 'any' ): array {
+	private function query_for( int $category_id, bool $flag, string $status = 'any' ): array {
 		$request = new WP_REST_Request( 'GET', '/wp/v2/posts' );
 		$request->set_param( 'categories', $category_id );
 		$request->set_param( 'status', $status );
+		if ( $flag ) {
+			$request->set_param( 'jetpack_podcast_episodes', 'true' );
+		}
 		return apply_filters( 'rest_post_query', array( 'post_status' => $status ), $request );
 	}
 
-	public function test_podcast_category_query_is_flagged_and_keeps_its_status() {
-		$args = $this->query_for( self::CATEGORY_ID );
+	public function test_flagged_request_is_flagged_and_keeps_its_status() {
+		$args = $this->query_for( self::CATEGORY_ID, true );
 
 		$this->assertTrue( $args['jetpack_podcast_episodes'] );
 		$this->assertSame( 'any', $args['post_status'] );
 	}
 
-	public function test_other_category_query_is_untouched() {
-		$this->assertArrayNotHasKey( 'jetpack_podcast_episodes', $this->query_for( 99 ) );
+	public function test_podcast_category_query_without_the_param_is_untouched() {
+		$this->assertArrayNotHasKey( 'jetpack_podcast_episodes', $this->query_for( self::CATEGORY_ID, false ) );
 	}
 
 	public function test_flagged_query_requires_an_audio_or_episode_block() {
