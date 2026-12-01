@@ -33,6 +33,8 @@ export interface TransferConnectionOwnershipProps {
 	trackingContext?: string;
 	/** Where on the page the flow sits, e.g. 'header'. Sent as `placement` when set. */
 	trackingPlacement?: ConnectionPlacement;
+	/** Local user IDs to leave out of the candidates, such as users the page is about to delete. */
+	excludeCandidateIds?: number[];
 }
 
 /**
@@ -50,6 +52,7 @@ const TransferConnectionOwnership = ( {
 	onBusyChange,
 	trackingContext,
 	trackingPlacement,
+	excludeCandidateIds,
 }: TransferConnectionOwnershipProps ) => {
 	const {
 		candidates,
@@ -68,6 +71,7 @@ const TransferConnectionOwnership = ( {
 		onTransferred,
 		trackingContext,
 		trackingPlacement,
+		excludeCandidateIds,
 	} );
 
 	// Null only while the request is in flight: a failure resolves to an empty list.

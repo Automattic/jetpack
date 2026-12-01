@@ -105,6 +105,18 @@ describe( 'TransferConnectionOwnership', () => {
 		);
 	} );
 
+	it( 'leaves out the administrators the host excludes', async () => {
+		const user = userEvent.setup();
+		render( <TransferConnectionOwnership { ...props } excludeCandidateIds={ [ 9 ] } /> );
+
+		await user.click( await screen.findByRole( 'combobox', { name: /New connection owner/ } ) );
+
+		await expect(
+			screen.findByRole( 'option', { name: 'Kazz (kazz@example.com)' } )
+		).resolves.toBeInTheDocument();
+		expect( screen.queryByRole( 'option', { name: /Alex Moreno/ } ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'cannot continue until somebody is chosen', async () => {
 		render( <TransferConnectionOwnership { ...props } /> );
 		await expect(

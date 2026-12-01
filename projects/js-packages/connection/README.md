@@ -247,6 +247,7 @@ On success it updates the package store with the new owner, so surfaces reading 
 - *onBusyChange* - callback, called with whether a transfer is in flight, so a host can hold its own exits shut while it runs.
 - *trackingContext* - string, the surface to report Tracks events as (`jetpack_connection_owner_transfer_attempt`, `_success` and `_error` with a `reason`). Sent as `context`, or `null` when omitted.
 - *trackingPlacement* - `ConnectionPlacement`, where on the page the flow sits. Sent as `placement` only when set.
+- *excludeCandidateIds* - number[], local user IDs to leave out of the candidates, such as the users a delete screen is about to remove. Read once, when the list loads.
 
 ### Important Notes
 The component renders only the controls its own steps need: `Continue`, `Back` between steps, and the transfer itself. Leaving the flow is the host surface's business, so there is no Cancel, Close or Done button — add one in your own chrome if the surface needs it.
