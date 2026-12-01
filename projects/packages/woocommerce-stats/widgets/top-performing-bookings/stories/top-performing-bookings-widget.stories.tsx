@@ -22,6 +22,8 @@ import type { ComponentProps, ComponentType } from 'react';
 registerWooReportMocks();
 
 const TOP_PERFORMING_BOOKINGS_RENDER_MODULE = 'storybook/top-performing-bookings';
+const PRODUCTS_REPORT_PATH = WOO_REPORT_PATHS.products;
+
 const storyWidgetType = createStoryWidgetType( widgetManifest );
 
 interface TopPerformingBookingsStoryControls {
@@ -138,7 +140,7 @@ export const Loading: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( WOO_REPORT_PATHS.products, 'loading' ),
+	beforeEach: forceWooReportState( PRODUCTS_REPORT_PATH, 'loading' ),
 };
 
 export const Empty: Story = {
@@ -146,7 +148,7 @@ export const Empty: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( WOO_REPORT_PATHS.products, 'empty' ),
+	beforeEach: forceWooReportState( PRODUCTS_REPORT_PATH, 'empty' ),
 };
 
 export const ErrorState: Story = {
@@ -154,7 +156,7 @@ export const ErrorState: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( WOO_REPORT_PATHS.products, 'error' ),
+	beforeEach: forceWooReportState( PRODUCTS_REPORT_PATH, 'error' ),
 };
 
 export const ErrorRetryable: Story = {
@@ -162,7 +164,7 @@ export const ErrorRetryable: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( WOO_REPORT_PATHS.products, 'error-retryable' ),
+	beforeEach: forceWooReportState( PRODUCTS_REPORT_PATH, 'error-retryable' ),
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {

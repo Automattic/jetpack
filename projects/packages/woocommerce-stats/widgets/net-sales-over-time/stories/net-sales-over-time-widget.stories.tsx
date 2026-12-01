@@ -21,6 +21,8 @@ import type { ComponentProps, ComponentType } from 'react';
 registerWooReportMocks();
 
 const NET_SALES_OVER_TIME_RENDER_MODULE = 'storybook/net-sales-over-time';
+const ORDERS_REPORT_PATH = WOO_REPORT_PATHS.ordersByDate;
+
 const storyWidgetType = createStoryWidgetType( widgetManifest );
 
 interface NetSalesOverTimeStoryControls {
@@ -128,7 +130,7 @@ export const Loading: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( WOO_REPORT_PATHS.ordersByDate, 'loading' ),
+	beforeEach: forceWooReportState( ORDERS_REPORT_PATH, 'loading' ),
 };
 
 export const Empty: Story = {
@@ -136,7 +138,7 @@ export const Empty: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( WOO_REPORT_PATHS.ordersByDate, 'empty' ),
+	beforeEach: forceWooReportState( ORDERS_REPORT_PATH, 'empty' ),
 };
 
 export const ErrorState: Story = {
@@ -144,7 +146,7 @@ export const ErrorState: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( WOO_REPORT_PATHS.ordersByDate, 'error' ),
+	beforeEach: forceWooReportState( ORDERS_REPORT_PATH, 'error' ),
 };
 
 export const ErrorRetryable: Story = {
@@ -152,7 +154,7 @@ export const ErrorRetryable: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( WOO_REPORT_PATHS.ordersByDate, 'error-retryable' ),
+	beforeEach: forceWooReportState( ORDERS_REPORT_PATH, 'error-retryable' ),
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {
