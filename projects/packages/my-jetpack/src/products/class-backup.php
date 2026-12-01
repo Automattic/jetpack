@@ -53,7 +53,7 @@ class Backup extends Hybrid_Product {
 	 *
 	 * @var int
 	 */
-	public const LATEST_BACKUP_CACHE_DURATION = MINUTE_IN_SECONDS;
+	public const LATEST_BACKUP_CACHE_DURATION = 30;
 
 	/**
 	 * The product slug
@@ -129,7 +129,6 @@ class Backup extends Hybrid_Product {
 	 */
 	public static function register_endpoints(): void {
 		parent::register_endpoints();
-		add_filter( 'rest_post_dispatch', array( __CLASS__, 'forget_latest_backup_after_enqueue' ), 10, 3 );
 		register_rest_route(
 			'my-jetpack/v1',
 			'/site/backup/latest',
@@ -325,7 +324,7 @@ class Backup extends Hybrid_Product {
 	 * @return \WP_REST_Response|WP_Error
 	 */
 	public static function get_site_backup_latest() {
-		$transient_key = self::get_latest_backup_transient_key();
+		$transient_key = self::LATEST_BACKUP_TRANSIENT_PREFIX . (int) \Jetpack_Options::get_option( 'id' );
 
 		$cached = get_transient( $transient_key );
 		if ( is_array( $cached ) ) {
@@ -349,36 +348,6 @@ class Backup extends Hybrid_Product {
 	}
 
 	/**
-	 * Drop the cached backup summary once the Backup dashboard queues a backup, so My Jetpack shows it running.
-	 *
-	 * @param \WP_HTTP_Response $response The REST response.
-	 * @param \WP_REST_Server   $server   The REST server.
-	 * @param \WP_REST_Request  $request  The REST request.
-	 * @return \WP_HTTP_Response The response, unchanged.
-	 */
-	public static function forget_latest_backup_after_enqueue( $response, $server, $request ) {
-		if (
-			$request instanceof \WP_REST_Request
-			&& '/jetpack/v4/site/backup/enqueue' === $request->get_route()
-			&& $response instanceof \WP_HTTP_Response
-			&& $response->get_status() < 400
-		) {
-			delete_transient( self::get_latest_backup_transient_key() );
-		}
-
-		return $response;
-	}
-
-	/**
-	 * The transient that keeps this site's backup summary.
-	 *
-	 * @return string
-	 */
-	private static function get_latest_backup_transient_key() {
-		return self::LATEST_BACKUP_TRANSIENT_PREFIX . (int) \Jetpack_Options::get_option( 'id' );
-	}
-
-	/**
 	 * Summarize the backup records WordPress.com lists, newest first, as the Backup dashboard's summarizeBackups() does.
 	 *
 	 * @param array $backups Backup records from `/sites/%d/rewind/backups`.
@@ -386,7 +355,7 @@ class Backup extends Hybrid_Product {
 	 *               `will_retry`, `no_good_backups` or `complete`; the time is ISO 8601.
 	 */
 	public static function summarize_latest_backups( array $backups ) {
-		// Scan records share the list; WordPress.com sends its flags as "1" and "0".
+		// Scan records share the list.
 		$backups = array_values(
 			array_filter(
 				array_map(
@@ -396,14 +365,14 @@ class Backup extends Hybrid_Product {
 					$backups
 				),
 				function ( $backup ) {
-					return self::is_truthy_flag( $backup->is_backup ?? null );
+					return ! empty( $backup->is_backup );
 				}
 			)
 		);
 
 		$usable = null;
 		foreach ( $backups as $backup ) {
-			if ( 'finished' === ( $backup->status ?? '' ) && ! empty( (array) ( $backup->stats ?? array() ) ) && ! self::is_truthy_flag( $backup->discarded ?? null ) ) {
+			if ( 'finished' === ( $backup->status ?? '' ) && ! empty( (array) ( $backup->stats ?? array() ) ) && empty( $backup->discarded ) ) {
 				$usable = $backup;
 				break;
 			}
@@ -429,16 +398,6 @@ class Backup extends Hybrid_Product {
 			'state'            => $state,
 			'last_backup_time' => $finished_at ? gmdate( 'c', $finished_at ) : null,
 		);
-	}
-
-	/**
-	 * Read one of WordPress.com's "1"/"0" flags, where a plain truthiness check would take "0" as true.
-	 *
-	 * @param mixed $value The flag.
-	 * @return bool
-	 */
-	private static function is_truthy_flag( $value ) {
-		return is_string( $value ) ? '' !== $value && '0' !== $value : (bool) $value;
 	}
 
 	/**
@@ -491,7 +450,7 @@ class Backup extends Hybrid_Product {
 		$response = Client::wpcom_json_api_request_as_blog(
 			sprintf( '/sites/%d/rewind/backups', $site_id ) . '?force=wpcom',
 			'2',
-			array( 'timeout' => 2 ),
+			array( 'timeout' => 5 ),
 			null,
 			'wpcom'
 		);

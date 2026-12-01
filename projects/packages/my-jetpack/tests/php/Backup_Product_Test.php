@@ -762,38 +762,6 @@ class Backup_Product_Test extends TestCase {
 	}
 
 	/**
-	 * Queueing a backup clears the cached summary, and other requests leave it alone.
-	 *
-	 * @param string $route  The REST route.
-	 * @param int    $status The response status.
-	 * @param bool   $kept   Whether the summary stays cached.
-	 * @dataProvider provide_requests_after_a_cached_summary
-	 */
-	#[DataProvider( 'provide_requests_after_a_cached_summary' )]
-	public function test_queueing_a_backup_forgets_the_summary( $route, $status, $kept ) {
-		Jetpack_Options::update_option( 'id', 123 );
-		$key = Backup::LATEST_BACKUP_TRANSIENT_PREFIX . '123';
-		set_transient( $key, array( 'state' => 'complete' ) );
-
-		Backup::forget_latest_backup_after_enqueue( new \WP_REST_Response( null, $status ), rest_get_server(), new \WP_REST_Request( 'POST', $route ) );
-
-		$this->assertSame( $kept, false !== get_transient( $key ) );
-	}
-
-	/**
-	 * Data provider for test_queueing_a_backup_forgets_the_summary.
-	 *
-	 * @return array
-	 */
-	public static function provide_requests_after_a_cached_summary() {
-		return array(
-			'backup queued'      => array( '/jetpack/v4/site/backup/enqueue', 200, false ),
-			'queueing failed'    => array( '/jetpack/v4/site/backup/enqueue', 500, true ),
-			'some other request' => array( '/jetpack/v4/backups', 200, true ),
-		);
-	}
-
-	/**
 	 * Fails any HTTP request.
 	 *
 	 * @return \WP_Error

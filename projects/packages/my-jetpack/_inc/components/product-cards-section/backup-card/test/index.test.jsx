@@ -88,7 +88,7 @@ describe( 'BackupCard error icon', () => {
 
 describe( 'BackupCard with backups running', () => {
 	it.each( [
-		[ { state: 'no_backups', last_backup_time: null }, [ 'Waiting on first backup' ] ],
+		[ { state: 'no_backups', last_backup_time: null }, [ 'Generating backup…' ] ],
 		[ { state: 'in_progress', last_backup_time: null }, [ 'Generating backup…' ] ],
 		[
 			{ state: 'in_progress', last_backup_time: '2026-09-08T14:05:00+00:00' },

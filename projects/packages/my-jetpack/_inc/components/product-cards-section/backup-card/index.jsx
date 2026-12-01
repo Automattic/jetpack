@@ -213,10 +213,11 @@ const WithBackupsValueSection = props => {
 	} );
 	const lastBackupTime = data?.last_backup_time;
 
-	// Worded like the Backup dashboard, which reads the same backup states.
+	// Worded like the Backup dashboard, which also shows its first backup as generating.
+	const generating = __( 'Generating backup…', 'jetpack-my-jetpack' );
 	const statusText = {
-		in_progress: __( 'Generating backup…', 'jetpack-my-jetpack' ),
-		no_backups: __( 'Waiting on first backup', 'jetpack-my-jetpack' ),
+		in_progress: generating,
+		no_backups: generating,
 		will_retry: __(
 			'Your latest backup didn’t complete. We’ll try again shortly.',
 			'jetpack-my-jetpack'
