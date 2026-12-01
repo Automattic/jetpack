@@ -25,7 +25,7 @@ const AGENT_BUTTONS = [
 /**
  * Record a click on one of the card's links.
  *
- * @param {string} link - 'claude' | 'chatgpt' | 'other'.
+ * @param {string} link - 'claude' | 'chatgpt' | 'other' | 'settings'.
  */
 function recordConnectClick( link ) {
 	recordAiHubEvent( EVENTS.LINK_CLICK, { link_type: 'overview_connect', link } );
@@ -103,9 +103,17 @@ export function ConnectAgentsActions( {
 		[ handleSettingsClick ]
 	);
 
+	const handleTurnOnClick = useCallback(
+		event => {
+			recordConnectClick( 'settings' );
+			handleSettingsClick( event );
+		},
+		[ handleSettingsClick ]
+	);
+
 	const offCopy = createInterpolateElement(
 		__( 'Turn on MCP access in <link>Settings</link>, then connect your agent.', 'jetpack' ),
-		{ link: <Link href={ getViewHref( 'mcp' ) } onClick={ handleSettingsClick } /> }
+		{ link: <Link href={ getViewHref( 'mcp' ) } onClick={ handleTurnOnClick } /> }
 	);
 
 	return (

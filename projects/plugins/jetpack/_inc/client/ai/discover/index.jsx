@@ -56,6 +56,9 @@ const getSuggestion = () => ( {
 } );
 export const CATALOG_URL = 'https://agentskills.wordpress.com/';
 
+// How long the search box must sit still before a search is recorded.
+const SEARCH_SETTLE_MS = 1000;
+
 /**
  * Scroll the page back to its top: AdminPage's scrolling middle, or the window.
  *
@@ -203,6 +206,26 @@ export default function Discover() {
 			? searched.filter( item => isInCategory( item, category ) )
 			: inCategory( searched, category );
 	}
+
+	// One event per search, once typing settles; the text itself is never sent.
+	const resultCount = matching.length;
+	useEffect( () => {
+		if ( ! needle ) {
+			return;
+		}
+		const timer = setTimeout(
+			() => recordAiHubEvent( EVENTS.DISCOVER_SEARCHED, { results: resultCount, category } ),
+			SEARCH_SETTLE_MS
+		);
+		return () => clearTimeout( timer );
+	}, [ needle, resultCount, category ] );
+
+	const hasFailed = ! isLoading && ! catalog.length;
+	useEffect( () => {
+		if ( hasFailed ) {
+			recordAiHubEvent( EVENTS.DISCOVER_LOAD_FAILED );
+		}
+	}, [ hasFailed ] );
 
 	let emptyTitle = __( 'No skills match', 'jetpack' );
 	if ( ! catalog.length ) {

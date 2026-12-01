@@ -100,10 +100,15 @@ describe( 'McpConnectAgents', () => {
 		expect( onNavigate ).not.toHaveBeenCalled();
 	} );
 
-	test( 'with MCP access off, it points at the access switch first', () => {
-		renderCard( { isMcpEnabled: false } );
+	test( 'with MCP access off, it points at the access switch first, and the click is recorded', async () => {
+		const { onNavigate } = renderCard( { isMcpEnabled: false } );
 
-		expect( screen.getByRole( 'link', { name: 'Settings' } ) ).toBeInTheDocument();
+		await userEvent.click( screen.getByRole( 'link', { name: 'Settings' } ) );
+		expect( onNavigate ).toHaveBeenCalled();
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_ai_hub_link_click',
+			expect.objectContaining( { link_type: 'overview_connect', link: 'settings' } )
+		);
 		// The buttons stay: connecting works before access is on.
 		expect( screen.getByRole( 'link', { name: /^Connect Claude/ } ) ).toBeInTheDocument();
 	} );

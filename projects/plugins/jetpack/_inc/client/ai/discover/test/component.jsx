@@ -168,13 +168,17 @@ describe( 'Discover', () => {
 		expect( apiFetch ).toHaveBeenCalledWith( { path: '/wpcom/v2/jetpack-ai/skills' } );
 	} );
 
-	test( 'says so when the catalog couldn’t be loaded', () => {
+	test( 'says so when the catalog couldn’t be loaded, and reports it', () => {
 		window.jetpackAiSettings.skills = { categories: [], skills: [] };
 		renderDiscover();
 
 		expect( cards() ).toEqual( [] );
 		expect( screen.getByText( 'Skills couldn’t be loaded' ) ).toBeVisible();
 		expect( screen.getByRole( 'link', { name: /Browse the full catalog/ } ) ).toBeVisible();
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_ai_hub_discover_load_failed',
+			expect.anything()
+		);
 	} );
 
 	test( 'a category pill narrows the list under its heading, scrolls up and reports it', async () => {
@@ -277,6 +281,26 @@ describe( 'Discover', () => {
 		expect( cards() ).toEqual( [] );
 		expect( screen.getByText( 'No skills match “zzzz”' ) ).toBeVisible();
 		expect( screen.getByRole( 'link', { name: /Browse the full catalog/ } ) ).toBeVisible();
+	} );
+
+	test( 'a search is recorded once typing settles, by its result count and never its text', async () => {
+		renderDiscover();
+
+		await user.type( screen.getByRole( 'searchbox', { name: 'Search skills' } ), 'zzzz' );
+
+		await waitFor(
+			() =>
+				expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+					'jetpack_ai_hub_discover_searched',
+					expect.objectContaining( { results: 0, category: 'all' } )
+				),
+			{ timeout: 3000 }
+		);
+		const searches = analytics.tracks.recordEvent.mock.calls.filter(
+			( [ name ] ) => name === 'jetpack_ai_hub_discover_searched'
+		);
+		expect( searches ).toHaveLength( 1 );
+		expect( JSON.stringify( searches ) ).not.toContain( 'zzzz' );
 	} );
 
 	test( 'the clear button empties the search and keeps focus in it', async () => {

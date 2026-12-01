@@ -11,6 +11,8 @@ export const EVENTS = {
 	LINK_CLICK: 'jetpack_ai_hub_link_click',
 	FEATURE_TOGGLED: 'jetpack_ai_feature_toggled',
 	DISCOVER_FILTERED: 'jetpack_ai_hub_discover_filtered',
+	DISCOVER_SEARCHED: 'jetpack_ai_hub_discover_searched',
+	DISCOVER_LOAD_FAILED: 'jetpack_ai_hub_discover_load_failed',
 	DISCOVER_SKILL_VIEWED: 'jetpack_ai_hub_discover_skill_viewed',
 	DISCOVER_SKILL_SENT: 'jetpack_ai_hub_discover_skill_sent',
 };
