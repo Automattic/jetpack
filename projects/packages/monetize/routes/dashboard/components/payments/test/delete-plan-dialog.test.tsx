@@ -74,6 +74,8 @@ describe( 'DeletePlanDialog', () => {
 	it.each( [ true, false ] )( 'mentions the Free tier only when it goes too: %p', hidesFreeTier => {
 		renderDialog( jest.fn(), hidesFreeTier );
 
-		expect( screen.queryByText( /Free tier will be removed/ ) !== null ).toBe( hidesFreeTier );
+		expect( screen.queryByText( /also remove the free newsletter tier/ ) !== null ).toBe(
+			hidesFreeTier
+		);
 	} );
 } );
