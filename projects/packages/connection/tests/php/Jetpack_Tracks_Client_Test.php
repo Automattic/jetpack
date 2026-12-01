@@ -65,7 +65,7 @@ class Jetpack_Tracks_Client_Test extends BaseTestCase {
 	 */
 	public static function provide_tk_ai_cookies() {
 		return array(
-			'unprefixed (Tracks JS, WooCommerce Analytics)' => array( 'Ab+/0123456789abcdefWXYZ', true ),
+			'unprefixed'               => array( 'Ab+/0123456789abcdefWXYZ', true ),
 			'jetpack prefix'           => array( 'jetpack:Ab+/0123456789abcdefWXYZ', true ),
 			'woo prefix'               => array( 'woo:Ab+/0123456789abcdefWXYZ', true ),
 			'expired marker'           => array( 'expired', false ),
