@@ -43,6 +43,7 @@ import { statsSingleVideoQuery } from '../stats-single-video-query';
 import { statsStreakQuery } from '../stats-streak-query';
 import { statsSubscribersQuery, statsSubscribersReportQuery } from '../stats-subscribers-query';
 import { statsTagsQuery } from '../stats-tags-query';
+import { isTopAiUrlsRangeTooLong, statsTopAiUrlsQuery } from '../stats-top-ai-urls-query';
 import { statsTopAuthorsQuery } from '../stats-top-authors-query';
 import { statsTopPostsQuery } from '../stats-top-posts-query';
 import { statsUtmQuery } from '../stats-utm-query';
@@ -1741,6 +1742,34 @@ describe( 'Stats query factories', () => {
 			expect( isAiProvidersRangeTooLong( tooLong ) ).toBe( true );
 			expect( statsAiProvidersQuery( tooLong ).enabled ).toBe( false );
 			expect( isAiProvidersRangeTooLong( { from: '2025-11-08', to: '2026-11-07' } ) ).toBe( false );
+		} );
+	} );
+
+	describe( 'statsTopAiUrlsQuery', () => {
+		it( 'asks the rollup table for the window as whole days, with the row count', () => {
+			const query = statsTopAiUrlsQuery( {
+				from: '2026-11-01T00:00:00+08:00',
+				to: '2026-11-07T23:59:59+08:00',
+				interval: 'day',
+				limit: 10,
+			} );
+
+			expect( query.enabled ).toBe( true );
+			expect( query.queryKey[ 5 ] ).toEqual( {
+				template: 'top-ai-urls',
+				start: '2026-11-01',
+				end: '2026-11-08',
+				table: 'rollup',
+				limit: 10,
+			} );
+		} );
+
+		it( 'sends nothing for a window longer than the table serves', () => {
+			const tooLong = { from: '2025-11-01', to: '2026-11-07', interval: 'day' } as const;
+
+			expect( isTopAiUrlsRangeTooLong( tooLong ) ).toBe( true );
+			expect( statsTopAiUrlsQuery( tooLong ).enabled ).toBe( false );
+			expect( isTopAiUrlsRangeTooLong( { from: '2025-11-08', to: '2026-11-07' } ) ).toBe( false );
 		} );
 	} );
 } );

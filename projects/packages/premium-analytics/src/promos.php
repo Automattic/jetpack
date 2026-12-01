@@ -18,7 +18,7 @@ require_once __DIR__ . '/class-promo-registry.php';
  *
  * @internal
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @param string $slug Promo identifier, namespaced like `acme/offer`.
  * @param array  $args Optional. Promo arguments.
@@ -31,7 +31,7 @@ function register_promo( $slug, $args = array() ) {
 /**
  * Retrieves the promos to show, ordered by `order` and then `slug`.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return Promo[] Ordered list of available promos.
  */
@@ -43,7 +43,7 @@ function get_available_promos() {
  * Applies the gates to the registered promos. Call `get_available_promos()` instead, which keeps
  * the result for the rest of the request so no promo's rule runs twice.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return Promo[] Ordered list of available promos.
  */
@@ -77,7 +77,7 @@ function compute_available_promos() {
 /**
  * Configures the promos.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return void
  */
@@ -88,7 +88,7 @@ function configure_promos() {
 /**
  * Publishes the available promos as `premium_analytics.promos` in the script data.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @param array $data The script data passed by the assets package.
  * @return array

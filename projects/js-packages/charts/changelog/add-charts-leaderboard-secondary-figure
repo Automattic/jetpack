@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Leaderboard chart: Add `figureColumns`, which draws further figures and their change in columns after the value, from the `figures` on each entry.

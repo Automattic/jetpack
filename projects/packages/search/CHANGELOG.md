@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.4.5] - 2026-11-30
+### Changed
+- Admin shell: Open Search on WordPress.com Simple sites from the Jetpack menu without a page load. [#55521]
+
 ## [8.4.4] - 2026-11-23
 ### Changed
 - Admin shell: Record the page view again when the shell shows the Search page again. [#55079]
@@ -2012,6 +2016,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Update PHPUnit configs to include just what needs coverage rather than include everything then try to exclude stuff that doesn't.
 
+[8.4.5]: https://github.com/Automattic/jetpack-search/compare/v8.4.4...v8.4.5
 [8.4.4]: https://github.com/Automattic/jetpack-search/compare/v8.4.3...v8.4.4
 [8.4.3]: https://github.com/Automattic/jetpack-search/compare/v8.4.2...v8.4.3
 [8.4.2]: https://github.com/Automattic/jetpack-search/compare/v8.4.1...v8.4.2

@@ -22,12 +22,12 @@ const COOKIE_NAME = 'eucookielaw';
  * Whether the block should be registered.
  *
  * @since 12.0
- * @deprecated $$next-version$$ The block is now registered in every editor.
+ * @deprecated 16.5 The block is now registered in every editor.
  *
  * @return bool Always true.
  */
 function should_register_block() {
-	_deprecated_function( __FUNCTION__, 'jetpack-$$next-version$$' );
+	_deprecated_function( __FUNCTION__, 'jetpack-16.5' );
 	return true;
 }
 

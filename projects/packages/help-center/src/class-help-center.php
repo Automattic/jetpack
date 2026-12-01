@@ -884,12 +884,14 @@ class Help_Center {
 			'html'       => '<div id="help-center-masterbar" />',
 			'class'      => 'menupop',
 			'target'     => '_blank',
+			'title'      => $tooltip,
 		);
 		if ( $show_label ) {
 			$meta['class'] .= ' has-help-entry-label';
 		}
 
-		$title = '<span title="' . esc_attr( $tooltip ) . '">' . self::get_admin_bar_icons() . '</span>';
+		$icon  = function_exists( 'wp_is_valid_icon_name' ) ? 'core-admin/help' : false;
+		$title = $icon ? '' : '<span>' . self::get_admin_bar_icons() . '</span>';
 		if ( $show_label ) {
 			$title .= '<span class="help-center-entry-label" aria-hidden="true"><span>' . esc_html( $menu_title ) . '</span></span>';
 		}
@@ -898,6 +900,7 @@ class Help_Center {
 			array(
 				'id'     => 'help-center',
 				'title'  => $title,
+				'icon'   => $icon,
 				'parent' => 'top-secondary',
 				'href'   => $this->get_help_center_url(),
 				'meta'   => $meta,
