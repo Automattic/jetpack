@@ -2,7 +2,7 @@
  * Internal dependencies
  */
 import { safeParseFloat } from '../../utils/parsing';
-import { coerceStatsArray, coerceStatsRecord } from './utils';
+import { coerceStatsRecord, requireUaQueriesRows } from './utils';
 
 /** The name the template gives a bot or a company the edge could not name. */
 export const AI_PROVIDER_UNKNOWN = 'Unknown';
@@ -38,7 +38,7 @@ export type StatsAiProvidersReport = {
 export function sanitizeStatsAiProvidersResponse( response: unknown ): StatsAiProvidersReport {
 	const providers = new Map< string, StatsAiProvider >();
 
-	for ( const item of coerceStatsArray( response ) ) {
+	for ( const item of requireUaQueriesRows( response, 'ai-providers-with-drill' ) ) {
 		const row = coerceStatsRecord( item );
 		const name = String( row.bot_owner ?? '' ) || AI_PROVIDER_UNKNOWN;
 		const requests = safeParseFloat( row.total );

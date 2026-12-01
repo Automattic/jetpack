@@ -2,7 +2,7 @@
  * Internal dependencies
  */
 import { safeParseFloat } from '../../utils/parsing';
-import { coerceStatsArray, coerceStatsRecord, mergeStatsComparisonRows } from './utils';
+import { coerceStatsRecord, mergeStatsComparisonRows, requireUaQueriesRows } from './utils';
 
 export type StatsBotActivityBot = {
 	/** The bot, or `AI_PROVIDER_UNKNOWN` when the edge could not name it. */
@@ -49,7 +49,7 @@ export type StatsBotActivityReport = {
 export function sanitizeStatsBotActivityResponse( response: unknown ): StatsBotActivityReport {
 	const groups = new Map< string, StatsBotActivityGroup >();
 
-	for ( const item of coerceStatsArray( response ) ) {
+	for ( const item of requireUaQueriesRows( response, 'bot-activity' ) ) {
 		const row = coerceStatsRecord( item );
 		const key = String( row.bot_group ?? '' );
 		const group = groups.get( key ) ?? {
