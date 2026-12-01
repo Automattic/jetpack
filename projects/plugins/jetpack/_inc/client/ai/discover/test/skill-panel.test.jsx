@@ -259,6 +259,20 @@ describe( 'Skill panel', () => {
 		await waitFor( () => expect( viewLink( 'SEO audit' ) ).toHaveFocus() );
 	} );
 
+	test( 'Close returns focus to View skill while the closing panel is still mounted', async () => {
+		render(
+			<>
+				<Discover />
+				<DiscoverSkillPanel />
+			</>
+		);
+		await user.click( viewLink( 'SEO audit' ) );
+
+		await user.click( within( panel() ).getByRole( 'button', { name: 'Close' } ) );
+
+		await waitFor( () => expect( viewLink( 'SEO audit' ) ).toHaveFocus() );
+	} );
+
 	test( 'closing a panel whose card the search hid returns focus to the search box', async () => {
 		renderHub();
 		await user.click( viewLink( 'SEO audit' ) );

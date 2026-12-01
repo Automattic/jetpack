@@ -136,7 +136,9 @@ export default function Discover() {
 			if (
 				activeElement &&
 				activeElement !== document.body &&
-				document.contains( activeElement )
+				document.contains( activeElement ) &&
+				// The closing panel stays until its column has gone; focus in it is as good as lost.
+				! activeElement.closest( '.jetpack-ai-skill-panel' )
 			) {
 				return;
 			}
