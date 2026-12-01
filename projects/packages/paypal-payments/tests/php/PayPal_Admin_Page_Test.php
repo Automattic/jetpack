@@ -1355,10 +1355,19 @@ class PayPal_Admin_Page_Test extends TestCase {
 		$markup = self::get_per_option_resource();
 		$markup['line_items'][0]['variants']['dimensions'][0]['options'][0]['label'] = '<b>x</b>';
 
+		$discounted                               = self::get_per_option_resource();
+		$discounted['line_items'][0]['discounts'] = array(
+			array(
+				'type'  => 'FLAT',
+				'value' => '1',
+			),
+		);
+
 		return array(
-			'dollars'      => array( self::get_per_option_resource(), 'Size: Small $24.50, Medium $29.50, Large $34.50 | Color: Red, Blue' ),
-			'yen'          => array( self::get_per_option_yen_resource(), 'Size: Small ¥1000, Large ¥2000' ),
-			'label markup' => array( $markup, 'Size: &lt;b&gt;x&lt;/b&gt; $24.50, Medium $29.50, Large $34.50 | Color: Red, Blue' ),
+			'dollars'                 => array( self::get_per_option_resource(), 'Size: Small $24.50, Medium $29.50, Large $34.50 | Color: Red, Blue' ),
+			'yen'                     => array( self::get_per_option_yen_resource(), 'Size: Small ¥1000, Large ¥2000' ),
+			'label markup'            => array( $markup, 'Size: &lt;b&gt;x&lt;/b&gt; $24.50, Medium $29.50, Large $34.50 | Color: Red, Blue' ),
+			'dollars with a discount' => array( $discounted, 'Size: Small $24.50, Medium $29.50, Large $34.50 | Color: Red, Blue' ),
 		);
 	}
 
@@ -1372,28 +1381,54 @@ class PayPal_Admin_Page_Test extends TestCase {
 	}
 
 	/**
-	 * Test detail view shows the Configuration card for a link whose only setting is a handling fee.
+	 * Test detail view shows the Configuration card for a link whose only setting is a handling fee or a discount.
+	 *
+	 * @dataProvider provide_handling_and_discounts
+	 *
+	 * @param string $key   The line item key PayPal returns.
+	 * @param string $type  The handling or discount type.
+	 * @param string $value The handling or discount value.
+	 * @param string $row   The expected row.
 	 */
-	public function test_detail_view_shows_the_configuration_card_for_a_handling_only_link() {
-		$resource                              = $this->get_sample_resource();
-		$resource['line_items'][0]['handling'] = array(
+	#[DataProvider( 'provide_handling_and_discounts' )]
+	public function test_detail_view_shows_the_configuration_card_for_a_handling_or_discount_only_link( $key, $type, $value, $row ) {
+		$resource                          = $this->get_sample_resource();
+		$resource['line_items'][0][ $key ] = array(
 			array(
-				'type'  => 'FLAT',
-				'value' => '4.00',
+				'type'  => $type,
+				'value' => $value,
 			),
 		);
 
 		$output = $this->render_detail_view( $resource );
 
-		$this->assertStringContainsString( '<tr><th scope="row">Handling</th><td>$4.00</td></tr>', $output );
+		$this->assertStringContainsString( $row, $output );
 	}
 
 	/**
-	 * Test detail view omits the Configuration card for a blank handling fee.
+	 * A handling fee and discounts, each with the row it shows.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: string, 3: string}>
 	 */
-	public function test_detail_view_omits_configuration_card_for_a_blank_handling_fee() {
-		$resource                              = $this->get_sample_resource();
-		$resource['line_items'][0]['handling'] = array(
+	public static function provide_handling_and_discounts() {
+		return array(
+			'handling'            => array( 'handling', 'FLAT', '4.00', '<tr><th scope="row">Handling</th><td>$4.00</td></tr>' ),
+			'flat discount'       => array( 'discounts', 'FLAT', '1', '<tr><th scope="row">Discount</th><td>$1 discount</td></tr>' ),
+			'percentage discount' => array( 'discounts', 'PERCENTAGE', '10', '<tr><th scope="row">Discount</th><td>10% discount</td></tr>' ),
+		);
+	}
+
+	/**
+	 * Test detail view omits the Configuration card for a blank handling or discount value.
+	 *
+	 * @dataProvider provide_amount_keys
+	 *
+	 * @param string $key The line item key PayPal returns.
+	 */
+	#[DataProvider( 'provide_amount_keys' )]
+	public function test_detail_view_omits_configuration_card_for_a_blank_amount( $key ) {
+		$resource                          = $this->get_sample_resource();
+		$resource['line_items'][0][ $key ] = array(
 			array(
 				'type'  => 'FLAT',
 				'value' => ' ',
@@ -1404,6 +1439,28 @@ class PayPal_Admin_Page_Test extends TestCase {
 
 		$this->assertStringContainsString( '<tr><th scope="row">Product Name</th><td>Premium Widget</td></tr>', $output );
 		$this->assertStringNotContainsString( 'Configuration', $output );
+	}
+
+	/**
+	 * Line item keys for a handling fee and a discount.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function provide_amount_keys() {
+		return array(
+			'handling' => array( 'handling' ),
+			'discount' => array( 'discounts' ),
+		);
+	}
+
+	/**
+	 * Test detail view omits the Discount row from the Configuration card of a link without a discount.
+	 */
+	public function test_detail_view_omits_the_discount_row_when_unset() {
+		$output = $this->render_detail_view( self::get_per_option_resource() );
+
+		$this->assertStringContainsString( '<h3>Configuration</h3>', $output );
+		$this->assertStringNotContainsString( 'Discount', $output );
 	}
 
 	/**

@@ -951,8 +951,9 @@ class PayPal_Admin_Page {
 		echo '</div>';
 
 		// --- Configuration Card (taxes, shipping, variants, etc.) ---
-		// Shared with the Handling row, so a handling fee opens the card only when its row shows.
+		// Shared with the Handling and Discount rows, so a handling fee or discount opens the card only when its row shows.
 		$has_handling = ! empty( $link_attributes['handlingEnabled'] ) && '' !== ( $link_attributes['handlingValue'] ?? '' );
+		$has_discount = ! empty( $link_attributes['discountEnabled'] ) && '' !== ( $link_attributes['discountValue'] ?? '' );
 
 		$has_config = ! empty( $line_item['taxes'] )
 			|| ! empty( $line_item['shipping'] )
@@ -960,7 +961,8 @@ class PayPal_Admin_Page {
 			|| ! empty( $line_item['adjustable_quantity'] )
 			|| ! empty( $line_item['customer_notes'] )
 			|| ! empty( $line_item['variants'] )
-			|| $has_handling;
+			|| $has_handling
+			|| $has_discount;
 
 		if ( $has_config ) {
 			echo '<div class="card paypal-detail-card">';
@@ -990,6 +992,10 @@ class PayPal_Admin_Page {
 					__( 'Handling', 'jetpack-paypal-payments' ),
 					PayPal_Payment_Buttons::format_price( $link_attributes['handlingValue'] ?? '', $currency )
 				);
+			}
+
+			if ( $has_discount ) {
+				self::render_detail_row( __( 'Discount', 'jetpack-paypal-payments' ), PayPal_Payment_Buttons::discount_label( $link_attributes ) );
 			}
 
 			if ( isset( $line_item['collect_shipping_address'] ) ) {
