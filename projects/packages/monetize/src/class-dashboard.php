@@ -36,7 +36,7 @@ class Dashboard {
 	const PACKAGE_VERSION = '0.4.0';
 
 	/**
-	 * Feature flag that makes the dashboard available while it is built.
+	 * Feature flag that makes the dashboard available; turning it off hides the page and its module.
 	 *
 	 * @var string
 	 */
