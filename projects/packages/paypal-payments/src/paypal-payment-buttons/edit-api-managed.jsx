@@ -94,6 +94,7 @@ import {
 	MAX_DESCRIPTION_LENGTH,
 	MAX_NAME_LENGTH,
 	MAX_PRODUCT_ID_LENGTH,
+	MAX_QUANTITY,
 	SHIPPING_MODES_WITH_FEE,
 } from './utils/validation';
 
@@ -1396,7 +1397,9 @@ export default function ApiManagedEdit( {
 				/>
 				{ adjustableQuantity && (
 					<TextControl
-						className="jetpack-paypal-payment-buttons__field"
+						className={ clsx( 'jetpack-paypal-payment-buttons__field', {
+							'jetpack-paypal-payment-buttons__has-error': validationErrors.maxQuantity,
+						} ) }
 						label={ __( 'Maximum quantity', 'jetpack-paypal-payments' ) }
 						value={ maxQuantity || '' }
 						onChange={ value =>
@@ -1406,9 +1409,12 @@ export default function ApiManagedEdit( {
 						}
 						type="number"
 						min={ 2 }
-						max={ 999 }
+						max={ MAX_QUANTITY }
 						disabled={ isBusy }
-						help={ __( 'Customers can buy up to this number', 'jetpack-paypal-payments' ) }
+						help={
+							validationErrors.maxQuantity ||
+							__( 'Customers can buy up to this number', 'jetpack-paypal-payments' )
+						}
 					/>
 				) }
 

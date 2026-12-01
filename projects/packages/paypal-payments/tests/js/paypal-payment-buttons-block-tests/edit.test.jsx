@@ -7095,6 +7095,12 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				carrier: 'components-base-control__help',
 				visit: 'Return URL (optional)',
 			},
+			maxQuantity: {
+				attributes: { adjustableQuantity: true, maxQuantity: 101 },
+				testId: 'control-Maximum quantity',
+				message: 'Maximum quantity must be 100 or less.',
+				carrier: 'components-base-control__help',
+			},
 		};
 
 		/**
@@ -7235,6 +7241,14 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: 10 } );
 		} );
 
+		it( 'marks the maximum quantity field as an error over 100', async () => {
+			renderForm( { adjustableQuantity: true, maxQuantity: 101 } );
+
+			await expect( screen.findByTestId( 'control-Maximum quantity' ) ).resolves.toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
+		} );
+
 		// The same help sits under the toggle in both states, while the field below appears.
 		it.each( [ true, false ] )(
 			'shows the same quantity help with the toggle %s',
@@ -7247,12 +7261,15 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			}
 		);
 
-		it( 'shows the help under the maximum quantity field', async () => {
-			renderForm( { adjustableQuantity: true } );
+		it( 'accepts a maximum quantity of 100', async () => {
+			renderForm( { adjustableQuantity: true, maxQuantity: 100 } );
 
 			await expect(
 				screen.findByText( 'Customers can buy up to this number' )
 			).resolves.toBeInTheDocument();
+			expect( screen.getByTestId( 'control-Maximum quantity' ) ).not.toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
 		} );
 	} );
 

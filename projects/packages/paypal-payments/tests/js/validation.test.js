@@ -18,6 +18,7 @@ import {
 	validatePrice,
 	validateProductName,
 	validateDescription,
+	validateMaxQuantity,
 	validateMoney,
 	validatePercentage,
 	validateDiscountPercentage,
@@ -151,6 +152,12 @@ describe( 'validateDescription', () => {
 	} );
 	it( 'accepts a description padded with blank lines', () => {
 		expect( validateDescription( `\n\n${ 'D'.repeat( MAX_DESCRIPTION_LENGTH ) }\n\n` ) ).toBeNull();
+	} );
+} );
+
+describe( 'validateMaxQuantity', () => {
+	it( 'accepts 100', () => {
+		expect( validateMaxQuantity( 100 ) ).toBeNull();
 	} );
 } );
 
@@ -449,6 +456,16 @@ describe( 'getValidationErrors', () => {
 
 		expect( errors.taxType ).toBeNull();
 		expect( errors.shippingMode ).toBeNull();
+	} );
+
+	it( 'accepts a maximum quantity over 100 with the toggle off', () => {
+		const errors = getValidationErrors( {
+			...product,
+			adjustableQuantity: false,
+			maxQuantity: 150,
+		} );
+
+		expect( errors.maxQuantity ).toBeNull();
 	} );
 } );
 

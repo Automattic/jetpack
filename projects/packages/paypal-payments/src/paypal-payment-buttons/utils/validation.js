@@ -24,6 +24,8 @@ export const MAX_DESCRIPTION_LENGTH = 2048;
 export const MAX_RETURN_URL_LENGTH = 1024;
 // Caps the Product ID input. The server answers a longer one with product_id_too_long.
 export const MAX_PRODUCT_ID_LENGTH = 50;
+// PayPal rejects a higher maximum quantity with a 400.
+export const MAX_QUANTITY = 100;
 // PayPal rejects a third custom checkout field with a 400.
 export const MAX_CUSTOMER_NOTES = 2;
 
@@ -137,6 +139,26 @@ export function validateDescription( value ) {
 			/* translators: %d: maximum number of characters allowed for the description */
 			__( 'Description must be %d characters or fewer.', 'jetpack-paypal-payments' ),
 			MAX_DESCRIPTION_LENGTH
+		);
+	}
+
+	return null;
+}
+
+/**
+ * Validate a maximum quantity.
+ *
+ * Checks the upper limit. The field's own minimum and fallback handle the low end.
+ *
+ * @param {number|string} value - The maximum quantity.
+ * @return {string|null} Error message or null if valid.
+ */
+export function validateMaxQuantity( value ) {
+	if ( parseInt( value, 10 ) > MAX_QUANTITY ) {
+		return sprintf(
+			/* translators: %d: the largest maximum quantity allowed */
+			__( 'Maximum quantity must be %d or less.', 'jetpack-paypal-payments' ),
+			MAX_QUANTITY
 		);
 	}
 
@@ -459,6 +481,8 @@ export function hasCheckoutOptionError( errors ) {
  * @param {string}  fields.shippingAdditionalValue
  *                                                 - The per-extra-item fee. Optional.
  * @param {boolean} fields.collectShippingAddress  - Whether checkout asks for the address.
+ * @param {boolean} fields.adjustableQuantity      - Whether buyers pick a quantity.
+ * @param {number}  fields.maxQuantity             - The most a buyer can pick.
  * @return {object} An error message or null, keyed by field.
  */
 export function getValidationErrors( {
@@ -482,6 +506,8 @@ export function getValidationErrors( {
 	shippingValue,
 	shippingAdditionalValue,
 	collectShippingAddress,
+	adjustableQuantity,
+	maxQuantity,
 } ) {
 	const currency = currencyCode || 'USD';
 
@@ -517,6 +543,8 @@ export function getValidationErrors( {
 			shippingEnabled && 'PROFILE' === shippingMode && ! collectShippingAddress
 				? ADDRESS_REQUIRED_ERROR
 				: null,
+		// The field shows only with the toggle on.
+		maxQuantity: adjustableQuantity ? validateMaxQuantity( maxQuantity ) : null,
 		currencyCode: validateCurrency( currencyCode ),
 	};
 }
