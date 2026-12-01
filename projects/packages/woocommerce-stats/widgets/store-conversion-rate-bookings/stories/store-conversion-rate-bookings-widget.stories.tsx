@@ -112,6 +112,8 @@ export const Default: Story = {
 
 		await expect( await canvas.findByText( 'Sessions' ) ).toBeVisible();
 		await expect( await canvas.findByText( 'Purchase' ) ).toBeVisible();
+		// The bookings cart rate: the unfiltered report reads 12.87% here.
+		await expect( await canvas.findByText( '9.87%' ) ).toBeVisible();
 	},
 };
 

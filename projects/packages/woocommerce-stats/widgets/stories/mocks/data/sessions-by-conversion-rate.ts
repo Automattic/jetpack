@@ -13,16 +13,16 @@ import { requestedProductTypes } from './products';
 import { VISITOR_SHARE } from './visitors-by-date';
 
 /** The share of each step that reaches the next one. */
-type FunnelRates = { cart: number; checkout: number; purchase: number };
+export type FunnelRates = { cart: number; checkout: number; purchase: number };
+
+/** The funnel a request with a `product_type` filter gets: a share of the store's sessions, at its own rates. */
+export type FilteredFunnel = { share: number; rates: FunnelRates };
 
 const STORE_RATES: FunnelRates = { cart: 0.1, checkout: 0.45, purchase: 0.38 };
 
-// Fewer sessions start a booking, and more of those finish, so the twin widget reads differently.
-const BOOKINGS_RATES: FunnelRates = { cart: 0.07, checkout: 0.62, purchase: 0.7 };
-
-// The cart rate rises slowly so the conversion rate differs between windows.
+// The cart rate rises slowly so the conversion rate differs between windows. The floor keeps it positive for a window long before the anchor.
 const cartRate = ( rates: FunnelRates, dayIndex: number ) =>
-	rates.cart + 0.0001 * ( dayIndex - ANCHOR_DAY );
+	Math.max( 0.01, rates.cart + 0.0001 * ( dayIndex - ANCHOR_DAY ) );
 
 type FunnelTotals = {
 	sessions: number;
@@ -78,20 +78,21 @@ const toRawTotals = ( { sessions, visitors, cart, checkout, purchase }: FunnelTo
  * The sessions-by-conversion-rate report of a window: one row per interval bucket with the four
  * funnel steps, and a summary that sums them.
  *
- * @param {URLSearchParams} query                   - The request's query params (`from`, `to`, `interval`, `filters`).
- * @param {object}          [options]               - Report options.
- * @param {number}          [options.filteredShare] - Share of the store's sessions a `product_type` filter keeps. Defaults to 1.
+ * @param {URLSearchParams} query              - The request's query params (`from`, `to`, `interval`, `filters`).
+ * @param {object}          [options]          - Report options.
+ * @param {FilteredFunnel}  [options.filtered] - The funnel a `product_type` filter gets. Defaults to the store's.
  * @return {unknown} The raw report response.
  */
 export function buildSessionsByConversionRateResponse(
 	query: URLSearchParams,
-	{ filteredShare = 1 }: { filteredShare?: number } = {}
+	{ filtered }: { filtered?: FilteredFunnel } = {}
 ): unknown {
 	const buckets = bucketsForWindow( query );
-	const isFiltered = requestedProductTypes( query ).length > 0;
-	const totals = buckets.map( bucket =>
-		totalsFor( bucket, isFiltered ? filteredShare : 1, isFiltered ? BOOKINGS_RATES : STORE_RATES )
-	);
+	const { share, rates } =
+		filtered && requestedProductTypes( query ).length > 0
+			? filtered
+			: { share: 1, rates: STORE_RATES };
+	const totals = buckets.map( bucket => totalsFor( bucket, share, rates ) );
 
 	return {
 		data: buckets.map( ( bucket, index ) => ( {
