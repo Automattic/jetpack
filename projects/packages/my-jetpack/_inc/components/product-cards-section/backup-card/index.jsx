@@ -204,6 +204,8 @@ const formatBackupTime = time => {
 	);
 };
 
+const DescriptionLoading = () => <LoadingBlock height="25px" width="100%" spaceBelow />;
+
 const WithBackupsValueSection = props => {
 	const { data, isLoading, isError } = useSimpleQuery( {
 		name: QUERY_LATEST_BACKUP_KEY,
@@ -244,8 +246,11 @@ const WithBackupsValueSection = props => {
 		<ProductCard
 			{ ...props }
 			showMenu
-			isDataLoading={ isLoading }
-			Description={ data && ! isError ? WithBackupsDescription : null }
+			Description={
+				( isLoading && DescriptionLoading ) ||
+				( ! isError && ( statusText || lastBackupTime ) && WithBackupsDescription ) ||
+				null
+			}
 		/>
 	);
 };
