@@ -116,6 +116,6 @@
 }
 
 // The same gap the widget grid puts between its tiles.
-.sectionFooterPromo {
+.sectionFooterPromo:not(:empty) {
 	margin-block-start: var(--wpds-dimension-gap-lg);
 }

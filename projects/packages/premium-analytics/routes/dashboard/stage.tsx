@@ -100,16 +100,15 @@ import type { JSX } from 'react';
  *
  * @param {object} props         - The component props.
  * @param {string} props.section - The section the promo attaches to.
- * @return {JSX.Element | null} The promo card, or null when none applies.
+ * @return {JSX.Element} The promo's slot, empty when none applies.
  */
-function SectionFooterPromo( { section }: { section: string } ): JSX.Element | null {
+function SectionFooterPromo( { section }: { section: string } ): JSX.Element {
 	const promo = usePromoSlot( 'section-footer', section );
 
-	return promo ? (
-		<div className={ styles.sectionFooterPromo }>
-			<PromoCard promo={ promo } />
-		</div>
-	) : null;
+	// Stays mounted when the promo goes: a dismissed card parks focus on this element.
+	return (
+		<div className={ styles.sectionFooterPromo }>{ promo && <PromoCard promo={ promo } /> }</div>
+	);
 }
 
 /**
