@@ -248,6 +248,7 @@ class Backup_Product_Test extends TestCase {
 		remove_filter( 'jetpack_get_available_modules', array( $this, 'add_backup_module' ) );
 		remove_filter( 'jetpack_get_available_standalone_modules', array( $this, 'add_standalone_backup_module' ) );
 		remove_filter( 'pre_http_request', array( $this, 'mock_undo_event_response' ) );
+		remove_filter( 'deprecated_function_trigger_error', '__return_false' );
 		Constants::clear_constants();
 		WorDBless_Options::init()->clear_options();
 		WorDBless_Users::init()->clear_all_users();
@@ -651,6 +652,8 @@ class Backup_Product_Test extends TestCase {
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
 		Constants::set_constant( 'JETPACK__API_VERSION', 1 );
 		add_filter( 'pre_http_request', array( $this, 'mock_undo_event_response' ), 10, 3 );
+		// The method is deprecated but still has to work for outside callers.
+		add_filter( 'deprecated_function_trigger_error', '__return_false' );
 	}
 
 	/**
