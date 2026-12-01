@@ -135,10 +135,18 @@ class Tracks {
 			// Match the RSS feed's definition of an episode — must carry
 			// audio, not just sit in the podcast category.
 			if ( ! self::has_podcast_media( $post ) ) {
+				self::record_event(
+					'wpcom_podcast_episode_missing_media',
+					array(
+						'post_id'                   => (int) $post->ID,
+						'is_first_episode_for_site' => self::is_first_episode_for_site( $category_id, (int) $post->ID ),
+					),
+					self::identity_for_post( $post )
+				);
 				return;
 			}
 
-			$is_first = self::is_first_episode_for_site( $category_id, (int) $post->ID );
+			$is_first =self::is_first_episode_for_site( $category_id, (int) $post->ID );
 
 			self::record_event(
 				'wpcom_podcast_episode_published',
