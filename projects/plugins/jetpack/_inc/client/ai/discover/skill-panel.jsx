@@ -219,11 +219,17 @@ function closePanel() {
  * The panel boot's inspector renders: the skill the URL names, sent through
  * the same hand-off as Discover's cards.
  *
- * @return {object|null} The panel, or nothing while no skill is open.
+ * @return {object|null} The panel, or nothing when no skill has been open.
  */
 export default function DiscoverSkillPanel() {
 	const slug = useOpenSkillSlug();
-	const skill = slug ? getPanelSkill( slug ) : undefined;
+	const openSkill = slug ? getPanelSkill( slug ) : undefined;
+	// Boot unmounts the panel a moment after the URL closes it; the skill stays until then.
+	const lastSkillRef = useRef( openSkill );
+	if ( openSkill ) {
+		lastSkillRef.current = openSkill;
+	}
+	const skill = openSkill ?? lastSkillRef.current;
 	const showWordPressAgent = useIsWordPressAgentAvailable();
 	// As main.jsx decides the hub goes inert behind the panel.
 	const isModal = useViewportMatch( 'medium', '<' );

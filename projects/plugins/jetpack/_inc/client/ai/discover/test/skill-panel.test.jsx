@@ -7,7 +7,7 @@ import { SnackbarNotices } from '@wordpress/notices';
 import analytics from 'lib/analytics';
 import Discover from '../index';
 import DiscoverSkillPanel from '../skill-panel';
-import { getViewHref, isSkillPanelOpen } from '../skill-panel-state';
+import { getViewHref, isSkillPanelOpen, useOpenSkillSlug } from '../skill-panel-state';
 import { resetSkillBodies } from '../use-skill-body';
 import { SEO_PROMPT, SKILLS_INDEX } from './fixtures';
 
@@ -38,10 +38,13 @@ const routeSearch = () =>
 
 // Discover in the stage and the panel in boot's inspector: two trees side by
 // side, as boot renders them, with no props between them.
+// Boot mounts the inspector only while the route's gate says a skill is open.
+const BootInspector = () => ( useOpenSkillSlug() ? <DiscoverSkillPanel /> : null );
+
 const hub = props => (
 	<>
 		<Discover { ...props } />
-		<DiscoverSkillPanel />
+		<BootInspector />
 		<SnackbarNotices />
 	</>
 );
@@ -384,6 +387,16 @@ describe( 'Skill panel', () => {
 
 		expect( within( panel() ).getByRole( 'heading', { level: 2 } ) ).toHaveFocus();
 		expect( window.history ).toHaveLength( before );
+	} );
+
+	test( 'keeps showing the skill after closing, until boot unmounts it', async () => {
+		window.history.replaceState( null, '', panelUrl( 'site-seo-audit' ) );
+		render( <DiscoverSkillPanel /> );
+
+		await user.click( within( panel() ).getByRole( 'button', { name: 'Close' } ) );
+
+		expect( routeSearch().has( 'skill' ) ).toBe( false );
+		expect( panel() ).toBeVisible();
 	} );
 
 	test.each( [
