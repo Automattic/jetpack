@@ -1,12 +1,7 @@
 /**
  * Internal dependencies
  */
-import {
-	edgeTable,
-	edgeWindow,
-	isEdgeWindowTooLong,
-	type EdgeScopeParams,
-} from './edge-window';
+import { edgeTable, edgeWindow, isEdgeWindowTooLong, type EdgeScopeParams } from './edge-window';
 import {
 	statsProxyQuery,
 	type StatsReportParams,
