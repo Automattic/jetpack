@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Critical CSS: Apply Critical CSS to tag archives, and give custom taxonomy archives, such as product categories, their own Critical CSS instead of the post type archive's.

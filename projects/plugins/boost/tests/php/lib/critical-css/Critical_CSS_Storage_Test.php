@@ -11,10 +11,13 @@ use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_State;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_Storage;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync\Data_Sync_Schema;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync_Actions\Set_Provider_CSS;
+use Automattic\Jetpack_Boost\Lib\Critical_CSS\Source_Providers\Source_Providers;
 use Automattic\Jetpack_Boost\Lib\Storage_Post_Type;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\Update_Cloud_CSS;
 use Automattic\Jetpack_Boost\Tests\Lib\Mocks\Boost_POI_Test_Gadget;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
 
 require_once __DIR__ . '/../mocks/class-boost-poi-test-gadget.php';
@@ -166,6 +169,65 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 		$this->assertIsArray( $result );
 		$this->assertSame( 'core_front_page', $result['key'] );
 		$this->assertSame( $css, $result['css'] );
+	}
+
+	/**
+	 * A taxonomy archive serves its taxonomy's CSS ahead of its post type's archive CSS.
+	 * Each case runs in its own process because the request's CSS keys are cached in a static variable.
+	 *
+	 * @dataProvider provide_taxonomy_archives
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @param array  $query_vars Archive query variables.
+	 * @param string $taxonomy   Queried taxonomy.
+	 * @param string $post_type  Post type in the archive.
+	 */
+	#[DataProvider( 'provide_taxonomy_archives' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_taxonomy_archives_serve_their_critical_css( $query_vars, $taxonomy, $post_type ) {
+		register_post_type(
+			'product',
+			array(
+				'public'      => true,
+				'has_archive' => true,
+			)
+		);
+		register_taxonomy( 'product_cat', 'product', array( 'show_in_rest' => true ) );
+		$GLOBALS['wp_query'] = new \WP_Query();
+		$GLOBALS['wp_query']->parse_query( $query_vars );
+		$GLOBALS['wp_query']->queried_object = new \WP_Term( (object) array( 'taxonomy' => $taxonomy ) );
+		$GLOBALS['post']                     = new \WP_Post(
+			(object) array(
+				'post_type' => $post_type,
+				'filter'    => 'raw',
+			)
+		);
+
+		$storage = new Critical_CSS_Storage();
+		$storage->store_css( 'archive_' . $post_type, '.archive { color: red; }' );
+		$storage->store_css( 'taxonomy_' . $taxonomy, '.term { color: blue; }' );
+
+		$this->assertSame( '.term { color: blue; }', ( new Source_Providers() )->get_current_request_css() );
+	}
+
+	/**
+	 * Tag and custom taxonomy archives.
+	 *
+	 * @return array
+	 */
+	public static function provide_taxonomy_archives() {
+		return array(
+			'post tag'         => array( array( 'tag' => 'featured' ), 'post_tag', 'post' ),
+			'product category' => array(
+				array(
+					'taxonomy' => 'product_cat',
+					'term'     => 'featured',
+				),
+				'product_cat',
+				'product',
+			),
+		);
 	}
 
 	/**
