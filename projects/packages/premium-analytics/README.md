@@ -31,12 +31,14 @@ capability-gated admin page serves the dashboard.
   to the client and rendered, and how another plugin registers one.
 - [Dashboard widget types](docs/dashboard-widgets.md): how a widget type is registered, filtered,
   served to the client and imported, and how another plugin registers one.
+- [Single-report pages](docs/single-report-pages.md): how a plugin registers a page about one
+  entity, and what the dashboard draws from the record.
 
 ## Extending the dashboard from another plugin
 
 The package owns the dashboard, not the features. A section and its widgets belong to the code that knows the feature is there, and `jetpack-mu-wpcom` registers on WordPress.com Simple and Atomic where that fact is a plan feature.
 
-A plugin extends the dashboard from two actions. Each fires once, when its registry hydrates on the first read after `init`.
+A plugin extends the dashboard from three actions. Each fires once, when its registry hydrates on the first read after `init`.
 
 ### Sections
 
@@ -48,13 +50,17 @@ Hook `jetpack_premium_analytics_register_widget_types`, compare `WIDGET_API_VERS
 
 Your widgets import the dashboard through `@automattic/jetpack-premium-analytics-sdk` (`projects/js-packages/premium-analytics-sdk`). Your build keeps that import external, and the dashboard page's import map resolves it to the module this package registers.
 
+### Single-report pages
+
+Hook `jetpack_premium_analytics_register_single_report_pages` and call `register_single_report_page()` with the entity the page is about and its layout of widgets. The page opens at `/report/{path}/{id}`. See [Single-report pages](docs/single-report-pages.md).
+
 ### The reference consumers
 
 `projects/packages/ads`: the Ads section and its three widgets, called by the WordAds module of the Jetpack plugin and by `jetpack-mu-wpcom`. The shape for a feature that brings its own section.
 
 `projects/packages/videopress`: the Top videos widget, registered with its former name `jpa/videopress` and seeded into the bundled Traffic section's default layout, and the video player the video report composes, both called by the package's initializer and by `jetpack-mu-wpcom`. The shape for a widget inside a section this package owns, for a widget that moved out of this package, and for a widget a detail page composes.
 
-Report pages and detail routes are the next contract; today they are the package's own.
+Reports pages are the next contract; today they are the package's own.
 
 ## Requirements
 
