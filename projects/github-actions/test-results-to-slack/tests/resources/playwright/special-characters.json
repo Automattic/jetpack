@@ -1,0 +1,24 @@
+{
+	"config": { "projects": [ { "outputDir": "/tmp" } ] },
+	"suites": [
+		{
+			"specs": [
+				{
+					"title": "keeps <!channel> & links as text",
+					"ok": false,
+					"tests": [
+						{
+							"results": [
+								{
+									"retry": 0,
+									"error": { "message": "Expected <button> & <https://example.com|link>" },
+									"attachments": []
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}
