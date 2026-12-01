@@ -2196,6 +2196,26 @@ class Manager {
 	}
 
 	/**
+	 * Whether the site's own screens may offer the current user an ownership transfer.
+	 *
+	 * The lock is the one update_connection_owner() applies. WordPress.com on Atomic and VIP are
+	 * refused here only, as the endpoint still allows them (CONNECT-599).
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public function current_user_can_transfer_ownership() {
+		$host = new Host();
+
+		return current_user_can( 'jetpack_disconnect' )
+			&& ! ( new Status() )->is_offline_mode()
+			&& ! $host->is_woa_site()
+			&& ! $host->is_vip_site()
+			&& ( $this->is_ownership_transferable() || $this->current_user_may_move_locked_ownership() );
+	}
+
+	/**
 	 * Whether the current user may move the connection despite a locked anchor.
 	 *
 	 * The anchor protects an identity, so the owner it names is the one person it is not against.

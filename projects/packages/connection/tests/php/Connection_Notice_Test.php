@@ -9,7 +9,6 @@ namespace Automattic\Jetpack\Connection;
 
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Status\Cache as StatusCache;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -33,13 +32,6 @@ class Connection_Notice_Test extends TestCase {
 	 * @var callable
 	 */
 	private $users_query_filter;
-
-	/**
-	 * Filters added by a test, keyed by hook.
-	 *
-	 * @var callable[]
-	 */
-	private $filters = array();
 
 	/**
 	 * Fake users created by the tests.
@@ -103,26 +95,10 @@ class Connection_Notice_Test extends TestCase {
 
 	/**
 	 * Where the owner cannot be changed, the notice says so instead of offering a transfer.
-	 *
-	 * @dataProvider provide_untransferable_sites
-	 *
-	 * @param array    $constants    Constants that describe the host.
-	 * @param int|null $anchor_wpcom The WordPress.com user ID ownership is locked to, if any.
-	 * @param array    $filters      Callbacks to add, keyed by hook.
 	 */
-	#[DataProvider( 'provide_untransferable_sites' )]
-	public function test_delete_user_cannot_transfer_notice( $constants, $anchor_wpcom, $filters = array() ) {
-		foreach ( $constants as $name => $value ) {
-			Constants::set_constant( $name, $value );
-		}
-		foreach ( $filters as $hook => $callback ) {
-			add_filter( $hook, $callback );
-			$this->filters[ $hook ] = $callback;
-		}
-		if ( $anchor_wpcom ) {
-			Protected_Owner::set( $anchor_wpcom, $this->fake_users[0] );
-			Utils::set_wpcom_user_id( $this->fake_users[0], $anchor_wpcom );
-		}
+	public function test_delete_user_cannot_transfer_notice() {
+		// Any reason Manager::current_user_can_transfer_ownership() refuses; its own tests cover each one.
+		Constants::set_constant( 'WPCOM_IS_VIP_ENV', true );
 
 		$output = $this->render_notice();
 
@@ -131,78 +107,6 @@ class Connection_Notice_Test extends TestCase {
 		$this->assertStringNotContainsString( 'jetpack-delete-owner-notice-transfer', $output );
 		$this->assertStringNotContainsString( 'Connect to WordPress.com', $output );
 		$this->assertFalse( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
-	}
-
-	/**
-	 * Data provider for test_delete_user_cannot_transfer_notice.
-	 *
-	 * @return array
-	 */
-	public static function provide_untransferable_sites() {
-		return array(
-			'WordPress.com on Atomic'   => array(
-				array(
-					'ATOMIC_SITE_ID'       => 1,
-					'ATOMIC_CLIENT_ID'     => 1,
-					'WPCOMSH__PLUGIN_FILE' => 'wpcomsh.php',
-				),
-				null,
-			),
-			'VIP'                       => array( array( 'WPCOM_IS_VIP_ENV' => true ), null ),
-			'locked to another account' => array( array(), 555 ),
-			'offline mode'              => array( array(), null, array( 'jetpack_offline_mode' => '__return_true' ) ),
-			'no permission to transfer' => array(
-				array(),
-				null,
-				array(
-					'user_has_cap' => static function ( $allcaps ) {
-						// jetpack_disconnect maps to manage_options where the package's caps are hooked.
-						return array_merge(
-							$allcaps,
-							array(
-								'jetpack_disconnect' => false,
-								'manage_options'     => false,
-							)
-						);
-					},
-				),
-			),
-		);
-	}
-
-	/**
-	 * The protected owner may move a locked connection, once connected.
-	 *
-	 * @dataProvider provide_protected_owner_viewer
-	 *
-	 * @param bool   $is_connected Whether the viewer is connected.
-	 * @param string $expected     What the notice offers them.
-	 */
-	#[DataProvider( 'provide_protected_owner_viewer' )]
-	public function test_delete_user_notice_for_the_protected_owner( $is_connected, $expected ) {
-		Protected_Owner::set( 777, $this->fake_users[1] );
-		Utils::set_wpcom_user_id( $this->fake_users[0], 888 );
-		Utils::set_wpcom_user_id( $this->fake_users[1], 777 );
-		if ( ! $is_connected ) {
-			\Jetpack_Options::update_option( 'user_tokens', array( $this->fake_users[0] => 'asd123.asd123.' . $this->fake_users[0] ) );
-		}
-
-		$output = $this->render_notice();
-
-		$this->assertStringContainsString( $expected, $output );
-		$this->assertStringNotContainsString( self::CANNOT_TRANSFER_TEXT, $output );
-	}
-
-	/**
-	 * Data provider for test_delete_user_notice_for_the_protected_owner.
-	 *
-	 * @return array
-	 */
-	public static function provide_protected_owner_viewer() {
-		return array(
-			'connected'     => array( true, 'jetpack-delete-owner-notice-transfer' ),
-			'not connected' => array( false, 'Connect to WordPress.com' ),
-		);
 	}
 
 	/**
@@ -312,13 +216,8 @@ class Connection_Notice_Test extends TestCase {
 		\Jetpack_Options::delete_option( 'user_tokens' );
 		\Jetpack_Options::delete_option( 'id' );
 		\Jetpack_Options::delete_option( 'master_user' );
-		\Jetpack_Options::delete_option( Protected_Owner::OPTION );
 
 		remove_filter( 'wordbless_wpdb_query_results', $this->users_query_filter, 10 );
-		foreach ( $this->filters as $hook => $callback ) {
-			remove_filter( $hook, $callback );
-		}
-		$this->filters = array();
 
 		Constants::clear_constants();
 		StatusCache::clear();

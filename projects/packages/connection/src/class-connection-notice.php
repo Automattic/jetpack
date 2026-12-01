@@ -10,7 +10,6 @@ namespace Automattic\Jetpack\Connection;
 use Automattic\Jetpack\Assets;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status;
-use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Terms_Of_Service;
 use Automattic\Jetpack\Tracking;
 
@@ -121,16 +120,7 @@ class Connection_Notice {
 			esc_html( $user )
 		) . '</p>';
 
-		$host = new Host();
-		// The same checks Manager::update_connection_owner() makes, for a viewer who is connected.
-		$is_locked_for_viewer = ! $connection_manager->is_ownership_transferable()
-			&& ! $connection_manager->resolve_protected_owner_state()['is_current_user_the_po'];
-
-		$cannot_transfer = ! current_user_can( 'jetpack_disconnect' )
-			|| ( new Status() )->is_offline_mode()
-			|| $host->is_woa_site()
-			|| $host->is_vip_site()
-			|| $is_locked_for_viewer;
+		$cannot_transfer = ! $connection_manager->current_user_can_transfer_ownership();
 
 		if ( $cannot_transfer ) {
 			echo '<p>';
