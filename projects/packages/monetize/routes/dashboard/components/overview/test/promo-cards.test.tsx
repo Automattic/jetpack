@@ -30,6 +30,7 @@ const base: OverviewState = {
 	isWordAdsActive: false,
 	hasSimplePayments: true,
 	upgradeCommission: 0.02,
+	feeUpgradeUrl: '',
 };
 
 /**
@@ -151,8 +152,6 @@ describe( 'PromoCards', () => {
 			'href',
 			'https://example.com/upgrade'
 		);
-		expect(
-			screen.getByText( 'Available with Jetpack Creator, or a bundled plan.' )
-		).toBeVisible();
+		expect( screen.getByText( 'Available with Jetpack Pro and other paid plans.' ) ).toBeVisible();
 	} );
 } );

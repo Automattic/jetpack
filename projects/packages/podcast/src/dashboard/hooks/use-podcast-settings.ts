@@ -49,6 +49,7 @@ const PODCAST_KEYS: Array< keyof PodcastSettings > = [
 	'podcasting_summary',
 	'podcasting_copyright',
 	'podcasting_explicit',
+	'podcasting_show_type',
 	'podcasting_image',
 	'podcasting_image_id',
 	'podcasting_category_1',
@@ -114,6 +115,8 @@ const pickPodcastFields = ( raw: Record< string, unknown > ): PodcastSettings =>
 			out[ key ] = typeof value === 'number' ? value : Number( value ?? 0 ) || 0;
 		} else if ( key === 'podcasting_explicit' ) {
 			out[ key ] = Boolean( value );
+		} else if ( key === 'podcasting_show_type' ) {
+			out[ key ] = value === 'serial' ? 'serial' : 'episodic';
 		} else if ( key === 'podcasting_show_urls' ) {
 			out[ key ] = normalizeShowUrls( value );
 		} else if ( key === 'podcasting_show_states' ) {
