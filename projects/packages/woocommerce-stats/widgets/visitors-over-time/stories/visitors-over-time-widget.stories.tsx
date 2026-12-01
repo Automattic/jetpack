@@ -130,7 +130,7 @@ export const Loading: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( VISITORS_REPORT_PATH, 'loading' ),
+	...forceWooReportState( VISITORS_REPORT_PATH, 'loading' ),
 };
 
 export const Empty: Story = {
@@ -138,7 +138,7 @@ export const Empty: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( VISITORS_REPORT_PATH, 'empty' ),
+	...forceWooReportState( VISITORS_REPORT_PATH, 'empty' ),
 };
 
 export const ErrorState: Story = {
@@ -146,7 +146,7 @@ export const ErrorState: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( VISITORS_REPORT_PATH, 'error' ),
+	...forceWooReportState( VISITORS_REPORT_PATH, 'error' ),
 };
 
 export const ErrorRetryable: Story = {
@@ -154,7 +154,7 @@ export const ErrorRetryable: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( VISITORS_REPORT_PATH, 'error-retryable' ),
+	...forceWooReportState( VISITORS_REPORT_PATH, 'error-retryable' ),
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {

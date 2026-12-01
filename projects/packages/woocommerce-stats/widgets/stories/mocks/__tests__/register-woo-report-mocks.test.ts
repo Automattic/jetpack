@@ -12,6 +12,7 @@ import {
 } from '../../../../src/reports/utils/product-filters';
 import { storyReportParams } from '../../story-report-params';
 import {
+	forceWooReportState,
 	registerWooReportMocks,
 	setWooReportMockState,
 	WOO_REPORT_PATHS,
@@ -448,5 +449,30 @@ describe( 'setWooReportMockState', () => {
 
 		const response = await request< OrdersResponse >( PRIMARY_ORDERS );
 		expect( response.data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+	} );
+} );
+
+describe( 'forceWooReportState', () => {
+	afterEach( () => {
+		jest.useRealTimers();
+		setWooReportMockState( WOO_REPORT_PATHS.ordersByDate, null );
+	} );
+
+	it( 'fails the story only when no request matched the forced report', async () => {
+		const matched = forceWooReportState( WOO_REPORT_PATHS.ordersByDate, 'error' );
+		const clearMatched = matched.beforeEach();
+		await request( PRIMARY_ORDERS ).catch( () => {} );
+
+		await expect( matched.afterEach() ).resolves.toBeUndefined();
+		clearMatched();
+
+		jest.useFakeTimers();
+		const unmatched = forceWooReportState( WOO_REPORT_PATHS.ordersByDate, 'error' );
+		unmatched.beforeEach();
+
+		await Promise.all( [
+			expect( unmatched.afterEach() ).rejects.toThrow( /No request matched/ ),
+			jest.advanceTimersByTimeAsync( 1000 ),
+		] );
 	} );
 } );

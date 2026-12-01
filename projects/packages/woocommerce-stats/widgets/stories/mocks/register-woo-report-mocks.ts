@@ -69,7 +69,7 @@ export type WooReportPath = ( typeof WOO_REPORT_PATHS )[ keyof typeof WOO_REPORT
 const mockStateOverrides = new Map< string, WooReportMockState >();
 
 // Fragments some request has actually contained since they were forced. A forced state the widget
-// never asks for is the failure this set exists to catch, so it is read on cleanup.
+// never asks for is the failure this set exists to catch.
 const matchedOverrides = new Set< string >();
 
 const queryOf = ( requestPath: string ) =>
@@ -169,42 +169,65 @@ export function setWooReportMockState(
 	pathFragment: string,
 	state: WooReportMockState | null
 ): void {
-	matchedOverrides.delete( pathFragment );
 	if ( state === null ) {
 		mockStateOverrides.delete( pathFragment );
 	} else {
+		matchedOverrides.delete( pathFragment );
 		mockStateOverrides.set( pathFragment, state );
 	}
 	resetForcedStateQueries();
 }
 
+const MATCH_TIMEOUT_MS = 1000;
+const MATCH_POLL_MS = 20;
+
 /**
- * Story `beforeEach` that forces the matching requests into a state and clears it on cleanup.
+ * Waits for a request to contain a forced fragment, up to the match timeout.
  *
- * The cleanup throws when no request ever matched, because the story then rendered as `Default`
- * does: without this, forcing a report the widget does not request is a silent pass.
+ * @param {string} pathFragment - The forced fragment.
+ * @return {Promise<boolean>} Whether a request contained it in time.
+ */
+async function requestMatched( pathFragment: string ): Promise< boolean > {
+	const deadline = Date.now() + MATCH_TIMEOUT_MS;
+
+	while ( ! matchedOverrides.has( pathFragment ) && Date.now() < deadline ) {
+		await new Promise( resolve => setTimeout( resolve, MATCH_POLL_MS ) );
+	}
+
+	return matchedOverrides.has( pathFragment );
+}
+
+type ForcedWooReportStateHooks = {
+	beforeEach: () => () => void;
+	afterEach: () => Promise< void >;
+};
+
+/**
+ * Story hooks, spread into a story, that force the matching requests into a state.
+ *
+ * `afterEach` fails the story when no request ever matched, because the story then rendered as
+ * `Default` does: without this, forcing a report the widget does not request is a silent pass.
  *
  * @param {WooReportPath}      reportPath - The report to force, from `WOO_REPORT_PATHS`.
  * @param {WooReportMockState} state      - The forced state.
- * @return {Function} A Storybook `beforeEach` implementation returning its cleanup.
+ * @return {ForcedWooReportStateHooks} The story's `beforeEach` and `afterEach`.
  */
 export function forceWooReportState(
 	reportPath: WooReportPath,
 	state: WooReportMockState
-): () => () => void {
-	return () => {
-		setWooReportMockState( reportPath, state );
+): ForcedWooReportStateHooks {
+	return {
+		beforeEach: () => {
+			setWooReportMockState( reportPath, state );
 
-		return () => {
-			const matched = matchedOverrides.has( reportPath );
-
-			setWooReportMockState( reportPath, null );
-
-			if ( ! matched ) {
+			return () => setWooReportMockState( reportPath, null );
+		},
+		afterEach: async () => {
+			if ( ! ( await requestMatched( reportPath ) ) ) {
 				throw new Error(
 					`No request matched the forced report path "${ reportPath }", so this story rendered its default state. Force the report the widget actually requests.`
 				);
 			}
-		};
+		},
 	};
 }
