@@ -1,5 +1,5 @@
 Significance: patch
 Type: other
-Comment: Remove no-longer-neeeded `@types/wordpress__block-editor` dep.
+Comment: Remove no-longer-needed `@types/wordpress__block-editor` dep.
 
 
