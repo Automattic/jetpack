@@ -1,4 +1,4 @@
 Significance: patch
 Type: changed
 
-Firewall: Name the host that provides the site's firewall, where the host sets its name.
+Firewall: Name WordPress.com as the firewall provider on WordPress.com sites.

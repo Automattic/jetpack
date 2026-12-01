@@ -1,4 +1,4 @@
-import { getScriptData } from '@automattic/jetpack-script-data';
+import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { useCallback, useMemo, createElement, type ReactElement } from 'react';
@@ -25,7 +25,7 @@ export type TooltipContent = {
 export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 	const slug = PRODUCT_SLUGS.PROTECT;
 	const { detail } = useProduct( slug );
-	const hostName = getScriptData()?.site?.host_name;
+	const isWpcomPlatform = isWpcomPlatformSite();
 	const {
 		standalonePluginInfo,
 		hasPaidPlanForProduct: hasProtectPaidPlan,
@@ -216,11 +216,10 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 			active,
 			host: {
 				title: __( 'Firewall: On', 'jetpack-my-jetpack' ),
-				text: hostName
-					? sprintf(
-							/* translators: %s: The name of the site's host, such as WordPress.com. */
-							__( '%s runs a firewall for your site, so you’re all set.', 'jetpack-my-jetpack' ),
-							hostName
+				text: isWpcomPlatform
+					? __(
+							'WordPress.com runs a firewall for your site, so you’re all set.',
+							'jetpack-my-jetpack'
 						)
 					: __(
 							'Your hosting provider runs a firewall for your site, so you’re all set.',
@@ -250,7 +249,7 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 		hasProtectPaidPlan,
 		firewallSettingsLink,
 		trackFirewallSettingsLinkClick,
-		hostName,
+		isWpcomPlatform,
 	] );
 
 	return {

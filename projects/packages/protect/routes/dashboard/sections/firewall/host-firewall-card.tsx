@@ -1,5 +1,5 @@
-import { getScriptData } from '@automattic/jetpack-script-data';
-import { __, sprintf } from '@wordpress/i18n';
+import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
+import { __ } from '@wordpress/i18n';
 import { Text } from '@wordpress/ui';
 import { CardRow, ProtectCard } from '../../components/card';
 import shieldFlame from './icon';
@@ -10,8 +10,6 @@ import shieldFlame from './icon';
  * @return The card.
  */
 export default function HostFirewallCard() {
-	const hostName = getScriptData()?.site?.host_name;
-
 	return (
 		<ProtectCard
 			icon={ shieldFlame }
@@ -20,14 +18,10 @@ export default function HostFirewallCard() {
 		>
 			<CardRow>
 				<Text variant="body-md">
-					{ hostName
-						? sprintf(
-								/* translators: %s: The name of the site's host, such as WordPress.com. */
-								__(
-									'%s provides a firewall for your site, so you’re all set.',
-									'jetpack-protect-pkg'
-								),
-								hostName
+					{ isWpcomPlatformSite()
+						? __(
+								'WordPress.com provides a firewall for your site, so you’re all set.',
+								'jetpack-protect-pkg'
 							)
 						: __(
 								'Your host provides a firewall for your site, so you’re all set.',

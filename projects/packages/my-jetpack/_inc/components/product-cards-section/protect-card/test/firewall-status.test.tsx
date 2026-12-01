@@ -5,8 +5,14 @@ import useAnalytics from '../../../../hooks/use-analytics';
 import { FirewallStatus } from '../firewall-status';
 
 const mockUseProduct = jest.fn();
+const mockIsWpcomPlatformSite = jest.fn( () => false );
 const mockConnection = { isSiteConnected: true };
 const mockRecordEvent = jest.mocked( jest.mocked( useAnalytics )().recordEvent );
+
+jest.mock( '@automattic/jetpack-script-data', () => ( {
+	...jest.requireActual( '@automattic/jetpack-script-data' ),
+	isWpcomPlatformSite: () => mockIsWpcomPlatformSite(),
+} ) );
 
 jest.mock( '../../../../data/products/use-product', () => ( {
 	__esModule: true,
@@ -42,6 +48,7 @@ describe( 'FirewallStatus', () => {
 	beforeEach( () => {
 		mockConnection.isSiteConnected = true;
 		mockRecordEvent.mockClear();
+		mockIsWpcomPlatformSite.mockReturnValue( false );
 	} );
 
 	it.each( [
@@ -72,9 +79,27 @@ describe( 'FirewallStatus', () => {
 			'Your hosting provider runs a firewall for your site',
 			'host',
 		],
+		[
+			'On',
+			'a WordPress.com site, whose host provides the firewall',
+			false,
+			{ waf_supported: false, waf_enabled: false, waf_provided_by_host: true },
+			'WordPress.com runs a firewall for your site',
+			'host',
+			true,
+		],
 	] )(
 		'shows %s for %s',
-		async ( status, _, hasPaidPlanForProduct, overrides, explanation, tracksStatus ) => {
+		async (
+			status,
+			_,
+			hasPaidPlanForProduct,
+			overrides,
+			explanation,
+			tracksStatus,
+			isWpcomPlatform = false
+		) => {
+			mockIsWpcomPlatformSite.mockReturnValue( isWpcomPlatform );
 			mockUseProduct.mockReturnValue( { detail: { isPluginActive: true, hasPaidPlanForProduct } } );
 			render( <FirewallStatus data={ wafConfig( overrides ) } /> );
 
@@ -118,26 +143,4 @@ describe( 'FirewallStatus', () => {
 			).not.toBeInTheDocument();
 		}
 	);
-
-	it( 'names the host that provides the firewall', async () => {
-		( window as { JetpackScriptData?: object } ).JetpackScriptData = {
-			site: { host_name: 'WordPress.com' },
-		};
-		mockUseProduct.mockReturnValue( { detail: { isPluginActive: true } } );
-		render(
-			<FirewallStatus
-				data={ wafConfig( {
-					waf_supported: false,
-					waf_enabled: false,
-					waf_provided_by_host: true,
-				} ) }
-			/>
-		);
-
-		await userEvent.click( screen.getByRole( 'button', { name: 'More about Firewall' } ) );
-		await expect( screen.findByRole( 'dialog' ) ).resolves.toHaveTextContent(
-			'WordPress.com runs a firewall for your site'
-		);
-		delete ( window as { JetpackScriptData?: object } ).JetpackScriptData;
-	} );
 } );
