@@ -33,6 +33,22 @@ export type PromoCardProps = {
 
 const importPromoModule = ( id: string ) => import( /* webpackIgnore: true */ id );
 
+const reportedLoadFailures = new WeakSet< object >();
+
+const isReportedLoadFailure = ( error: unknown ) =>
+	typeof error === 'object' && error !== null && reportedLoadFailures.has( error );
+
+// React rethrows a failed import into the boundary, which would file it as a render crash.
+const reportLoadFailure = ( moduleId: string ) => ( error: unknown ) => {
+	reportError( error, 'module', { module: moduleId } );
+
+	if ( typeof error === 'object' && error !== null ) {
+		reportedLoadFailures.add( error );
+	}
+
+	throw error;
+};
+
 type PromoModuleBoundaryProps = {
 	moduleId: string;
 	fallback: ReactNode;
@@ -49,10 +65,13 @@ class PromoModuleBoundary extends Component< PromoModuleBoundaryProps, { failed:
 
 	// The fallback hides the failure from the page's own handlers, so it is reported here.
 	componentDidCatch( error: unknown, info: ErrorInfo ) {
-		reportError( error, 'module', {
-			componentStack: info.componentStack ?? undefined,
-			module: this.props.moduleId,
-		} );
+		if ( ! isReportedLoadFailure( error ) ) {
+			reportError( error, 'boundary', {
+				componentStack: info.componentStack ?? undefined,
+				module: this.props.moduleId,
+			} );
+		}
+
 		this.props.onFailure();
 	}
 
@@ -129,7 +148,10 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 	const handleModuleFailure = useCallback( () => setModuleFailed( true ), [] );
 
 	const ModuleContent = useMemo(
-		() => ( renderModule && ! moduleFailed ? lazy( () => resolveModule( renderModule ) ) : null ),
+		() =>
+			renderModule && ! moduleFailed
+				? lazy( () => resolveModule( renderModule ).catch( reportLoadFailure( renderModule ) ) )
+				: null,
 		[ renderModule, moduleFailed, resolveModule ]
 	);
 

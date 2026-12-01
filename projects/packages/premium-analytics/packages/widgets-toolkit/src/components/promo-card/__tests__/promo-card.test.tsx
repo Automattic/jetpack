@@ -127,6 +127,7 @@ describe( 'PromoCard', () => {
 		resetPromoDismissalForTesting();
 		resetPromoViewsForTesting();
 		recordEvent.mockClear();
+		jest.mocked( reportError ).mockClear();
 		seed( {} );
 	} );
 
@@ -337,11 +338,9 @@ describe( 'PromoCard', () => {
 		expect( screen.getAllByRole( 'heading', { name: 'Grow with Acme' } ) ).toHaveLength( 1 );
 		expect( screen.getByText( 'Reach more readers.' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /Try Acme/ } ) ).toBeInTheDocument();
-		expect( reportError ).toHaveBeenCalledWith(
-			failure,
-			'module',
-			expect.objectContaining( { module: 'acme/offer-card' } )
-		);
+		expect( jest.mocked( reportError ).mock.calls ).toEqual( [
+			[ failure, 'module', { module: 'acme/offer-card' } ],
+		] );
 		expect( console ).toHaveErrored();
 	} );
 
@@ -352,6 +351,13 @@ describe( 'PromoCard', () => {
 		expect( screen.getAllByRole( 'heading', { name: 'Grow with Acme' } ) ).toHaveLength( 1 );
 		expect( screen.getByText( 'Reach more readers.' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /Try Acme/ } ) ).toBeInTheDocument();
+		expect( jest.mocked( reportError ).mock.calls ).toEqual( [
+			[
+				expect.objectContaining( { message: 'The module cannot render.' } ),
+				'boundary',
+				{ componentStack: expect.stringContaining( 'BrokenModule' ), module: 'acme/offer-card' },
+			],
+		] );
 		expect( console ).toHaveErrored();
 	} );
 
