@@ -31,6 +31,7 @@ class Customize_Feed_Test extends BaseTestCase {
 
 	protected function tearDown(): void {
 		delete_option( 'podcasting_explicit' );
+		delete_option( 'podcasting_show_type' );
 		delete_option( 'podcasting_summary' );
 		delete_option( 'podcasting_title' );
 		delete_option( 'podcasting_category_id' );
@@ -80,6 +81,17 @@ class Customize_Feed_Test extends BaseTestCase {
 
 		update_option( 'podcasting_explicit', 'clean' ); // Legacy → not explicit.
 		$this->assertSame( 'false', Customize_Feed::explicit_string() );
+	}
+
+	public function test_channel_tags_emit_show_type() {
+		ob_start();
+		Customize_Feed::output_channel_tags();
+		$this->assertStringContainsString( '<itunes:type>episodic</itunes:type>', ob_get_clean() );
+
+		update_option( 'podcasting_show_type', 'serial' );
+		ob_start();
+		Customize_Feed::output_channel_tags();
+		$this->assertStringContainsString( '<itunes:type>serial</itunes:type>', ob_get_clean() );
 	}
 
 	public function test_feed_description_replaces_only_description_field() {

@@ -114,6 +114,14 @@ class Settings_Test extends BaseTestCase {
 		$this->assertFalse( Settings::sanitize_explicit( null ) );
 	}
 
+	public function test_sanitize_show_type_only_accepts_serial_or_episodic() {
+		$this->assertSame( 'serial', Settings::sanitize_show_type( 'serial' ) );
+		$this->assertSame( 'serial', Settings::sanitize_show_type( 'SERIAL' ) );
+		$this->assertSame( 'episodic', Settings::sanitize_show_type( 'episodic' ) );
+		$this->assertSame( 'episodic', Settings::sanitize_show_type( 'bogus' ) );
+		$this->assertSame( 'episodic', Settings::sanitize_show_type( null ) );
+	}
+
 	public function test_feed_limit_clamps_stored_values_on_read() {
 		update_option( 'podcasting_feed_limit', 999999 );
 		$this->assertSame( Settings::FEED_LIMIT_MAX, Settings::feed_limit() );
