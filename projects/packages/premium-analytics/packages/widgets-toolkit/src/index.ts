@@ -343,6 +343,7 @@ export {
 	type ElementSize,
 	useHostLinkSearch,
 	useMapName,
+	usePaletteColor,
 	usePromoSlot,
 	useReportNavigationSearch,
 	useOpenChartBucket,
