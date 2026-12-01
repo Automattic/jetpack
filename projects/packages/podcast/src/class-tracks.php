@@ -146,7 +146,7 @@ class Tracks {
 				return;
 			}
 
-			$is_first =self::is_first_episode_for_site( $category_id, (int) $post->ID );
+			$is_first = self::is_first_episode_for_site( $category_id, (int) $post->ID );
 
 			self::record_event(
 				'wpcom_podcast_episode_published',
