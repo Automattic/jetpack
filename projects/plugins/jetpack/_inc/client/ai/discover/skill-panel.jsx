@@ -27,7 +27,7 @@ import {
 	takeOpenSource,
 	useOpenSkillSlug,
 } from './skill-panel-state';
-import { buildPrompt, getCategoryName } from './skills';
+import { buildPrompt, getCategoryName, useCatalog } from './skills';
 import useCloseOnEscape from './use-close-on-escape';
 import useSendSkill from './use-send-skill';
 import useSkillBody from './use-skill-body';
@@ -223,6 +223,8 @@ function closePanel() {
  */
 export default function DiscoverSkillPanel() {
 	const slug = useOpenSkillSlug();
+	// A link straight to a skill can land before the catalog has loaded.
+	const { isLoading } = useCatalog();
 	const openSkill = slug ? getPanelSkill( slug ) : undefined;
 	// Boot unmounts the panel a moment after the URL closes it; the skill stays until then.
 	const lastSkillRef = useRef( openSkill );
@@ -272,7 +274,7 @@ export default function DiscoverSkillPanel() {
 	const handleCopy = useCallback( item => copyPrompt( item, 'panel_prompt' ), [ copyPrompt ] );
 
 	if ( ! skill ) {
-		return null;
+		return isLoading ? <LoadingSpinner /> : null;
 	}
 	return (
 		<SkillPanel

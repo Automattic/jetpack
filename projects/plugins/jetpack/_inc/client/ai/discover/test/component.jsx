@@ -1,13 +1,16 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import apiFetch from '@wordpress/api-fetch';
 import { SnackbarNotices } from '@wordpress/notices';
 import analytics from 'lib/analytics';
 import Discover from '../index';
+import { resetCatalog } from '../skills';
 import { SEO_PROMPT, SKILLS_INDEX } from './fixtures';
 
 // tracks.js imports the webpack-aliased 'lib/analytics', which doesn't resolve
 // under jest — provide it virtually. (jest.mock is hoisted above the imports.)
 jest.mock( 'lib/analytics', () => ( { tracks: { recordEvent: jest.fn() } } ), { virtual: true } );
+jest.mock( '@wordpress/api-fetch', () => jest.fn() );
 
 const renderDiscover = () =>
 	render(
@@ -67,6 +70,7 @@ describe( 'Discover', () => {
 	} );
 
 	afterEach( () => {
+		resetCatalog();
 		delete window.jetpackAiSettings;
 		delete window.__agentsManagerActions;
 		openSpy.mockRestore();
@@ -134,6 +138,25 @@ describe( 'Discover', () => {
 		const trigger = within( seo ).getByRole( 'button', { name: 'Send to agent: SEO audit' } );
 		expect( blurb.compareDocumentPosition( view ) ).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
 		expect( view.compareDocumentPosition( trigger ) ).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
+	} );
+
+	test.each( [
+		[ 'shows its skills', () => Promise.resolve( SKILLS_INDEX ), 'SEO audit' ],
+		[
+			'says so on failure',
+			() => Promise.reject( new Error( 'down' ) ),
+			'Skills couldn’t be loaded',
+		],
+	] )( 'a catalog the page data left out loads with the tab, and %s', async ( _, answer, text ) => {
+		window.jetpackAiSettings.featureFlags = { 'ai-hub-discover': true };
+		window.jetpackAiSettings.skills = null;
+		apiFetch.mockImplementation( answer );
+		renderDiscover();
+
+		expect( screen.getByText( 'Loading…' ) ).toBeInTheDocument();
+		await expect( screen.findAllByText( text ) ).resolves.not.toHaveLength( 0 );
+		expect( screen.queryByText( 'Loading…' ) ).not.toBeInTheDocument();
+		expect( apiFetch ).toHaveBeenCalledWith( { path: '/wpcom/v2/jetpack-ai/skills' } );
 	} );
 
 	test( 'says so when the catalog couldn’t be loaded', () => {

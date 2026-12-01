@@ -54,6 +54,7 @@ import {
 	openSkillPanel,
 	useOpenSkillSlug,
 } from './discover/skill-panel-state';
+import { isCatalogPending, subscribeToCatalog } from './discover/skills';
 import { getStickyHeight } from './discover/use-toolbar-offset';
 import AiFeatures from './features/index';
 import { useFeatureSettings } from './features/use-feature-settings';
@@ -145,7 +146,11 @@ const getTabViews = () => {
 // trailing tool anchor (`#/mcp/read/<anchor>`).
 const getRouteFromHash = ( hash = window.location.hash ) => {
 	const raw = getRawHash( hash );
-	if ( getLegacySkill( raw ) ) {
+	// While the catalog loads, an old skill link waits on Skills to be checked.
+	if (
+		getLegacySkill( raw ) ||
+		( isCatalogPending() && raw.startsWith( DISCOVER_SKILL_PREFIX ) )
+	) {
 		return { view: 'skills', anchor: null };
 	}
 	const tabViews = getTabViews();
@@ -197,7 +202,8 @@ const SUB_VIEW_DESCRIPTIONS = {
  * @param {boolean} [options.isNavigation] - Called from hashchange or popstate.
  */
 const syncSkillPanelUrl = ( { isNavigation = false } = {} ) => {
-	if ( isNavigation ) {
+	// Nothing can be checked against a catalog still loading; its arrival runs this again.
+	if ( isNavigation || isCatalogPending() ) {
 		return;
 	}
 	const legacySkill = getLegacySkill( getRawHash() );
@@ -447,9 +453,14 @@ export default function App() {
 			setRoute( nextRoute );
 			setScrollToFeatures( isFeaturesHash() );
 		};
+		const unsubscribeFromCatalog = subscribeToCatalog( () => {
+			syncSkillPanelUrl();
+			setRoute( getRouteFromHash() );
+		} );
 		window.addEventListener( 'popstate', syncViewFromHash );
 		window.addEventListener( 'hashchange', syncViewFromHash );
 		return () => {
+			unsubscribeFromCatalog();
 			window.removeEventListener( 'popstate', syncViewFromHash );
 			window.removeEventListener( 'hashchange', syncViewFromHash );
 		};

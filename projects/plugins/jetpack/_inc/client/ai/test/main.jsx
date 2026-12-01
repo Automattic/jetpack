@@ -8,6 +8,7 @@ import { SnackbarNotices, store as noticesStore } from '@wordpress/notices';
 import analytics from 'lib/analytics';
 import Discover from '../discover';
 import { closeSkillPanel, getOpenSkillSlug, isSkillPanelOpen } from '../discover/skill-panel-state';
+import { resetCatalog } from '../discover/skills';
 import { SKILLS_INDEX } from '../discover/test/fixtures';
 import App from '../main';
 // Compiles the lazy tab module before the tests run, so the flag test's 1s wait
@@ -171,6 +172,7 @@ beforeEach( () => {
 	// measure keyframes via window.scrollTo — not implemented in jsdom.
 	jest.spyOn( window, 'scrollTo' ).mockImplementation();
 	apiFetch.mockReset();
+	resetCatalog();
 	useConnectionErrorNotice.mockReturnValue( { hasConnectionError: false } );
 	analytics.tracks.recordEvent.mockClear();
 	// The suite renders the MCP view with its host-gated AI features section.
@@ -1878,6 +1880,32 @@ describe( 'Discover tab (main.jsx)', () => {
 		).resolves.toBeInTheDocument();
 		expect( routeSearch().get( 'skill' ) ).toBe( 'site-seo-audit' );
 	} );
+
+	test.each( [
+		[ 'site-seo-audit', true ],
+		[ 'not-a-skill', false ],
+	] )(
+		'a skill link (%s) is judged only once a catalog still loading arrives',
+		async ( slug, isKept ) => {
+			window.jetpackAiSettings.skills = null;
+			let deliver;
+			const settings = apiFetch.getMockImplementation();
+			apiFetch.mockImplementation( request =>
+				request?.path === '/wpcom/v2/jetpack-ai/skills'
+					? new Promise( resolve => ( deliver = resolve ) )
+					: settings( request )
+			);
+			window.history.replaceState( null, '', withSkill( slug, '#/skills' ) );
+			render( <App /> );
+
+			await waitFor( () => expect( deliver ).toBeDefined() );
+			expect( routeSearch().get( 'skill' ) ).toBe( slug );
+
+			await act( async () => deliver( SKILLS_INDEX ) );
+
+			await waitFor( () => expect( routeSearch().has( 'skill' ) ).toBe( isKept ) );
+		}
+	);
 
 	test( 'a panel left in the address of another tab is dropped', async () => {
 		window.history.replaceState( null, '', withSkill( 'site-seo-audit', '#/mcp' ) );

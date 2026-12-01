@@ -8,6 +8,7 @@ import analytics from 'lib/analytics';
 import Discover from '../index';
 import DiscoverSkillPanel from '../skill-panel';
 import { getViewHref, isSkillPanelOpen, useOpenSkillSlug } from '../skill-panel-state';
+import { resetCatalog } from '../skills';
 import { resetSkillBodies } from '../use-skill-body';
 import { SEO_PROMPT, SKILLS_INDEX } from './fixtures';
 
@@ -96,6 +97,7 @@ describe( 'Skill panel', () => {
 	} );
 
 	afterEach( () => {
+		resetCatalog();
 		delete window.jetpackAiSettings;
 		openSpy.mockRestore();
 		scrollSpy.mockRestore();
@@ -387,6 +389,20 @@ describe( 'Skill panel', () => {
 
 		expect( within( panel() ).getByRole( 'heading', { level: 2 } ) ).toHaveFocus();
 		expect( window.history ).toHaveLength( before );
+	} );
+
+	test( 'a link to a skill holds its panel open while the catalog loads, then shows it', async () => {
+		window.jetpackAiSettings.skills = null;
+		apiFetch.mockImplementation( ( { path } ) =>
+			path.endsWith( '/skills' ) ? Promise.resolve( SKILLS_INDEX ) : new Promise( () => {} )
+		);
+		window.history.replaceState( null, '', panelUrl( 'site-seo-audit' ) );
+
+		expect( isSkillPanelOpen( { skill: 'site-seo-audit' } ) ).toBe( true );
+		render( <DiscoverSkillPanel /> );
+
+		expect( screen.getByText( 'Loading…' ) ).toBeInTheDocument();
+		await expect( screen.findByRole( 'region', { name: 'SEO audit' } ) ).resolves.toBeVisible();
 	} );
 
 	test( 'keeps showing the skill after closing, until boot unmounts it', async () => {

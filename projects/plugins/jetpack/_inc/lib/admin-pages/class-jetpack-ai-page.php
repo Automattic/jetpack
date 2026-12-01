@@ -494,8 +494,8 @@ class Jetpack_AI_Page {
 			'mcpSettingsApi'      => $config['mcpSettingsApi'] ?? array(),
 			'isSelfHosted'        => true === ( $config['isSelfHosted'] ?? false ),
 			'showSiteAbilities'   => true === ( $config['showSiteAbilities'] ?? false ),
-			// Fetched from the catalog at most once a day, so only when the Skills tab can show it.
-			'skills'              => $is_discover_enabled ? Jetpack_AI_Skills_Catalog::get_index() : null,
+			// Only what is already cached, so the catalog never holds up the page; the client loads it otherwise.
+			'skills'              => $is_discover_enabled ? Jetpack_AI_Skills_Catalog::get_cached_index() : null,
 		);
 
 		wp_add_inline_script(

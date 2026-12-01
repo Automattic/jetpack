@@ -1,10 +1,14 @@
 /**
- * The Skills tab's catalog: the skill index the page's PHP fetches from the
- * public skills site and passes in `jetpackAiSettings.skills`. Each skill's
- * instructions load on their own when its panel opens (use-skill-body.js).
+ * The Skills tab's catalog: the skill index, which the page's PHP passes in
+ * `jetpackAiSettings.skills` when it has it cached, and the page loads itself
+ * when not. Each skill's instructions load when its panel opens (use-skill-body.js).
  */
 
+import apiFetch from '@wordpress/api-fetch';
+import { useEffect, useSyncExternalStore } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+
+const ENDPOINT = '/wpcom/v2/jetpack-ai/skills';
 
 /** How many categories get their own filter pill; the rest sit in the More menu. */
 export const PINNED_CATEGORY_COUNT = 3;
@@ -38,13 +42,96 @@ const PLACEHOLDER_SITE = 'example.com';
 const CONNECTOR_NAME = 'WordPress.com connector';
 
 /**
- * The index the page was given.
+ * Whether the Skills tab is on.
  *
- * @return {{categories: object[], skills: object[]}} The index, empty when it failed to load.
+ * @return {boolean} True when the ai-hub-discover flag is set in the page data.
+ */
+export const isDiscoverEnabled = () =>
+	!! window?.jetpackAiSettings?.featureFlags?.[ 'ai-hub-discover' ];
+
+const EMPTY_INDEX = { categories: [], skills: [] };
+// One array for "no skills", so the catalog keeps its identity while there is none.
+const NO_SKILLS = [];
+
+// The index the page loaded itself, and the request loading it.
+let loadedIndex = null;
+let loadRequest = null;
+const listeners = new Set();
+
+/**
+ * The index as the page has it: its own load first, then the page data.
+ *
+ * @return {object|null} The index, or null when there is none yet.
+ */
+const getRawIndex = () => loadedIndex ?? window?.jetpackAiSettings?.skills ?? null;
+
+/**
+ * Whether the catalog is still to come: the tab is on and no index has arrived.
+ *
+ * @return {boolean} True until the page data or a load supplies one.
+ */
+export const isCatalogPending = () => isDiscoverEnabled() && ! getRawIndex();
+
+/**
+ * Hear about the catalog arriving.
+ *
+ * @param {Function} listener - Called once the load settles.
+ * @return {Function} Unsubscribes.
+ */
+export function subscribeToCatalog( listener ) {
+	listeners.add( listener );
+	return () => listeners.delete( listener );
+}
+
+/**
+ * Load the index when the page wasn't given one. A failed load leaves an empty catalog.
+ *
+ * @return {Promise<void>} Settles once the catalog is no longer pending.
+ */
+export function loadCatalog() {
+	if ( ! isCatalogPending() ) {
+		return Promise.resolve();
+	}
+	loadRequest ??= Promise.resolve()
+		.then( () => apiFetch( { path: ENDPOINT } ) )
+		.catch( () => null )
+		.then( index => {
+			loadedIndex = Array.isArray( index?.skills ) ? index : EMPTY_INDEX;
+			loadRequest = null;
+			listeners.forEach( listener => listener() );
+		} );
+	return loadRequest;
+}
+
+/**
+ * Forget the loaded index. For tests.
+ */
+export function resetCatalog() {
+	loadedIndex = null;
+	loadRequest = null;
+}
+
+/**
+ * The catalog, loaded on first use when the page data left it out.
+ *
+ * @return {{skills: object[], isLoading: boolean}} The skills, in catalog order, empty while loading.
+ */
+export function useCatalog() {
+	useSyncExternalStore( subscribeToCatalog, getRawIndex, () => null );
+	useEffect( () => {
+		loadCatalog();
+	}, [] );
+	return { skills: getCatalog(), isLoading: isCatalogPending() };
+}
+
+/**
+ * The index, normalized.
+ *
+ * @return {{categories: object[], skills: object[]}} The index, empty when it is loading or failed to load.
  */
 function getIndex() {
-	const index = window?.jetpackAiSettings?.skills;
-	const skills = Array.isArray( index?.skills ) ? index.skills : [];
+	const index = getRawIndex();
+	const skills = Array.isArray( index?.skills ) ? index.skills : NO_SKILLS;
 	if ( ! normalized.has( skills ) ) {
 		normalized.set( skills, skills.map( withOwnCategory ) );
 	}

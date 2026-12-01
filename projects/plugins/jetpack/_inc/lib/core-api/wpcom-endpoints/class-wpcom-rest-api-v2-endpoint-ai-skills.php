@@ -46,6 +46,18 @@ class WPCOM_REST_API_V2_Endpoint_AI_Skills extends WP_REST_Controller {
 	public function register_routes() {
 		register_rest_route(
 			$this->namespace,
+			'/' . $this->rest_base,
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_skills' ),
+					'permission_callback' => array( $this, 'permissions_check' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
 			// Any slug the catalog has; get_body() refuses one that isn't in the index.
 			'/' . $this->rest_base . '/(?P<slug>[^/]+)',
 			array(
@@ -82,6 +94,15 @@ class WPCOM_REST_API_V2_Endpoint_AI_Skills extends WP_REST_Controller {
 			);
 		}
 		return true;
+	}
+
+	/**
+	 * Return the skill index, for a page that loaded before it was cached.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function get_skills() {
+		return rest_ensure_response( Jetpack_AI_Skills_Catalog::get_index() );
 	}
 
 	/**

@@ -16,7 +16,9 @@
  */
 
 import { useSyncExternalStore } from '@wordpress/element';
-import { getSkill } from './skills';
+import { getSkill, isCatalogPending, isDiscoverEnabled, subscribeToCatalog } from './skills';
+
+export { isDiscoverEnabled };
 
 /** The panel's heading, which takes focus when a skill opens. */
 export const PANEL_TITLE_ID = 'jetpack-ai-skill-panel-title';
@@ -45,14 +47,6 @@ const LEGACY_DISCOVER_HASH = '#/discover';
 // Skills had pages of their own at #/discover/<slug> before they opened in the
 // side panel. An old link like that names the open skill in the hash instead.
 const LEGACY_SKILL_HASH_PREFIX = '#/discover/';
-
-/**
- * Whether the Skills tab is on.
- *
- * @return {boolean} True when the ai-hub-discover flag is set in the page data.
- */
-export const isDiscoverEnabled = () =>
-	!! window?.jetpackAiSettings?.featureFlags?.[ 'ai-hub-discover' ];
 
 /**
  * Whether the hash names the Skills tab itself, by either of its names.
@@ -103,6 +97,15 @@ export function getPanelSkill( slug ) {
 	}
 	return getSkill( String( slug ) );
 }
+
+/**
+ * Whether a slug's panel may show: a skill that can open, or any slug while
+ * the catalog loads, when it can't be checked yet.
+ *
+ * @param {unknown} slug - The param's value.
+ * @return {boolean} Whether to show the panel.
+ */
+const mayOpen = slug => ( isCatalogPending() ? !! slug : !! getPanelSkill( slug ) );
 
 /**
  * The slug an old #/discover/<slug> hash names, valid or not.
@@ -157,9 +160,9 @@ export function getOpenSkillSlug() {
 export function isSkillPanelOpen( search ) {
 	const legacySlug = getLegacySkillSlug();
 	if ( legacySlug ) {
-		return !! getPanelSkill( legacySlug );
+		return mayOpen( legacySlug );
 	}
-	return isSkillsHash() && !! getPanelSkill( search?.[ SKILL_PARAM ] );
+	return isSkillsHash() && mayOpen( search?.[ SKILL_PARAM ] );
 }
 
 const listeners = new Set();
@@ -259,10 +262,13 @@ export function takeOpenSource() {
 
 const subscribeToUrl = onChange => {
 	listeners.add( onChange );
+	// A slug in the address opens nothing until the catalog has it.
+	const unsubscribeFromCatalog = subscribeToCatalog( onChange );
 	window.addEventListener( 'popstate', onChange );
 	window.addEventListener( 'hashchange', onChange );
 	return () => {
 		listeners.delete( onChange );
+		unsubscribeFromCatalog();
 		window.removeEventListener( 'popstate', onChange );
 		window.removeEventListener( 'hashchange', onChange );
 	};

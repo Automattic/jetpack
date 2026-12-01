@@ -68,8 +68,8 @@ class Jetpack_AI_Skills_Catalog {
 	 * }
 	 */
 	public static function get_index() {
-		$cached = get_site_transient( self::INDEX_TRANSIENT );
-		if ( is_array( $cached ) ) {
+		$cached = self::get_cached_index();
+		if ( null !== $cached ) {
 			return $cached;
 		}
 
@@ -81,6 +81,16 @@ class Jetpack_AI_Skills_Catalog {
 		set_site_transient( self::INDEX_TRANSIENT, $index, $failed ? self::FAILURE_CACHE_TTL : self::CACHE_TTL );
 
 		return $index;
+	}
+
+	/**
+	 * The index as cached, without asking the catalog.
+	 *
+	 * @return array|null The index, or null when none is cached.
+	 */
+	public static function get_cached_index() {
+		$cached = get_site_transient( self::INDEX_TRANSIENT );
+		return is_array( $cached ) ? $cached : null;
 	}
 
 	/**

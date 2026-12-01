@@ -19,7 +19,7 @@ import {
 	isModifiedClick,
 	openSkillPanel,
 } from '../discover/skill-panel-state';
-import { getCatalog } from '../discover/skills';
+import { useCatalog } from '../discover/skills';
 import useSendSkill from '../discover/use-send-skill';
 import { useIsWordPressAgentAvailable } from '../discover/wordpress-agent';
 import { ConnectAgentsActions } from '../mcp/connect-agents-onboarding';
@@ -76,7 +76,7 @@ export function pickSuggestedSkills( catalog ) {
  * @return {object} Component markup.
  */
 export default function SkillsHero( { isMcpEnabled = true, onOpenSettings, beforeSkills } = {} ) {
-	const catalog = useMemo( () => getCatalog(), [] );
+	const { skills: catalog } = useCatalog();
 	const suggestions = useMemo( () => pickSuggestedSkills( catalog ), [ catalog ] );
 	const showWordPressAgent = useIsWordPressAgentAvailable();
 	const { send } = useSendSkill( { location: 'overview_hero' } );

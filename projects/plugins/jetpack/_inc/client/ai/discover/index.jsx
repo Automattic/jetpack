@@ -6,7 +6,7 @@
  */
 
 import { getScrollContainer } from '@wordpress/dom';
-import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { closeSmall, search } from '@wordpress/icons';
 import {
@@ -19,6 +19,7 @@ import {
 	Link,
 	Text,
 } from '@wordpress/ui';
+import LoadingSpinner from '../components/loading-spinner';
 import { EVENTS, recordAiHubEvent } from '../tracks';
 import CategoryFilter, { ALL } from './category-filter';
 import CategoryRow, { CategoryHeading } from './category-row';
@@ -31,10 +32,10 @@ import {
 } from './skill-panel-state';
 import {
 	LEADING_SKILL_SLUGS,
-	getCatalog,
 	getCategoryName,
 	getOrderedCategoryKeys,
 	isInCategory,
+	useCatalog,
 } from './skills';
 import SkillsBanner from './skills-banner';
 import useSendSkill from './use-send-skill';
@@ -80,7 +81,7 @@ function inCategory( skills, key ) {
  * @return {object} Component markup.
  */
 export default function Discover() {
-	const catalog = useMemo( () => getCatalog(), [] );
+	const { skills: catalog, isLoading } = useCatalog();
 	const showWordPressAgent = useIsWordPressAgentAvailable();
 	const [ category, setCategory ] = useState( ALL );
 	const [ query, setQuery ] = useState( '' );
@@ -286,7 +287,8 @@ export default function Discover() {
 					</div>
 				</div>
 			) }
-			{ matching.length === 0 && (
+			{ isLoading && <LoadingSpinner /> }
+			{ ! isLoading && matching.length === 0 && (
 				<EmptyState.Root className="jetpack-ai-discover__empty">
 					<EmptyState.Icon icon={ search } />
 					<EmptyState.Title>{ emptyTitle }</EmptyState.Title>

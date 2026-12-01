@@ -217,6 +217,18 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * The cached index is read without asking the catalog, which the page load relies on.
+	 */
+	public function test_cached_index_never_fetches() {
+		$this->assertNull( Jetpack_AI_Skills_Catalog::get_cached_index() );
+		$this->assertSame( array(), $this->requests );
+
+		$index = Jetpack_AI_Skills_Catalog::get_index();
+
+		$this->assertSame( $index, Jetpack_AI_Skills_Catalog::get_cached_index() );
+	}
+
+	/**
 	 * A body is only fetched for a skill in the index.
 	 */
 	public function test_body_refuses_unknown_slug_without_fetching() {

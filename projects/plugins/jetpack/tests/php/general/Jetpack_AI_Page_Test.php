@@ -819,7 +819,15 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		$this->assertTrue( $settings['featureFlags'][ Jetpack_AI_Feature_Flags::DISCOVER ] );
 		$this->assertSame( $index, $settings['skills'] );
 
+		// Uncached, the page leaves the index to the client rather than fetch it.
 		delete_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		$fail_on_request = static function () {
+			return new WP_Error( 'unexpected_request', 'The page load fetched the catalog.' );
+		};
+		add_filter( 'pre_http_request', $fail_on_request );
+		$this->assertNull( $this->get_injected_settings()['skills'] );
+		$this->assertFalse( get_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT ) );
+		remove_filter( 'pre_http_request', $fail_on_request );
 	}
 
 	/**
