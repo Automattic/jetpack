@@ -1,5 +1,6 @@
 /* eslint-disable testing-library/prefer-user-event */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { RenderResult } from '@testing-library/react';
 import { speak } from '@wordpress/a11y';
 import { recordBoostEvent } from '../../app/assets/src/js/lib/utils/analytics';
 import ScoreCards from './score-cards';
@@ -566,39 +567,63 @@ describe( 'Ask your agent', () => {
 		}
 	);
 
-	test.each( [
-		[ 'succeeds', 'the dialog closed', 'Copied' ],
-		[ 'is blocked', 'the dialog closed', 'Your browser blocked copying' ],
-		[ 'succeeds', 'cached scores started loading', 'Copied' ],
-	] )(
-		'a copy that %s after %s changes nothing on screen and is recorded only if it succeeded',
-		async ( result, ending, staleText ) => {
-			let settle!: () => void;
-			writeText.mockReturnValue(
-				new Promise< void >( ( resolve, reject ) => {
-					settle = result === 'succeeds' ? resolve : () => reject( new Error( 'Not allowed' ) );
-				} )
-			);
-			const { rerender } = render( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
-			const dialog = within( await openPreview() );
-			fireEvent.click( dialog.getByRole( 'button', { name: 'Copy prompt' } ) );
-			if ( ending === 'the dialog closed' ) {
-				fireEvent.keyDown( screen.getByRole( 'dialog' ), { key: 'Escape' } );
-			} else {
-				rerender( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } isLoading /> );
-			}
-			await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
-			await act( async () => settle() );
-			expect( speak ).not.toHaveBeenCalled();
-			rerender( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
-			const reopened = within( await openPreview() );
-			expect( reopened.getByRole( 'button', { name: 'Copy prompt' } ) ).toBeVisible();
-			expect( reopened.queryByText( staleText ) ).not.toBeInTheDocument();
-			expect( jest.mocked( recordBoostEvent ).mock.calls ).toEqual( [
+	test.each<
+		[
+			string,
+			( resolve: () => void, reject: ( error: Error ) => void ) => void,
+			( rerender: RenderResult[ 'rerender' ] ) => void,
+			unknown[][],
+		]
+	>( [
+		[
+			'a copy that succeeds after the dialog closed is recorded but not shown or announced',
+			resolve => resolve(),
+			() => fireEvent.keyDown( screen.getByRole( 'dialog' ), { key: 'Escape' } ),
+			[
 				[ 'ask_agent_preview_opened', surface ],
-				...( result === 'succeeds' ? [ [ 'ask_agent_prompt_copied', surface ] ] : [] ),
+				[ 'ask_agent_prompt_copied', surface ],
 				[ 'ask_agent_preview_opened', surface ],
-			] );
-		}
-	);
+			],
+		],
+		[
+			'a copy that is blocked after the dialog closed is not recorded, shown or announced',
+			( _resolve, reject ) => reject( new Error( 'Not allowed' ) ),
+			() => fireEvent.keyDown( screen.getByRole( 'dialog' ), { key: 'Escape' } ),
+			[
+				[ 'ask_agent_preview_opened', surface ],
+				[ 'ask_agent_preview_opened', surface ],
+			],
+		],
+		[
+			'a copy that succeeds after cached scores start loading is recorded but not shown or announced',
+			resolve => resolve(),
+			rerender =>
+				rerender( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } isLoading /> ),
+			[
+				[ 'ask_agent_preview_opened', surface ],
+				[ 'ask_agent_prompt_copied', surface ],
+				[ 'ask_agent_preview_opened', surface ],
+			],
+		],
+	] )( '%s', async ( _name, settle, end, expectedEvents ) => {
+		let finish!: () => void;
+		writeText.mockReturnValue(
+			new Promise< void >( ( resolve, reject ) => {
+				finish = () => settle( resolve, reject );
+			} )
+		);
+		const { rerender } = render( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
+		const dialog = within( await openPreview() );
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Copy prompt' } ) );
+		end( rerender );
+		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+		await act( async () => finish() );
+		expect( speak ).not.toHaveBeenCalled();
+		rerender( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
+		const reopened = within( await openPreview() );
+		expect( reopened.getByRole( 'button', { name: 'Copy prompt' } ) ).toBeVisible();
+		expect( reopened.queryByText( 'Copied' ) ).not.toBeInTheDocument();
+		expect( reopened.queryByText( 'Your browser blocked copying' ) ).not.toBeInTheDocument();
+		expect( jest.mocked( recordBoostEvent ).mock.calls ).toEqual( expectedEvents );
+	} );
 } );
