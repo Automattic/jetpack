@@ -56,13 +56,8 @@
 			"link-template": "https://github.com/Automattic/jetpack-stats/compare/v${old}...v${new}"
 		},
 		"branch-alias": {
-			"dev-trunk": "0.25.x-dev"
+			"dev-trunk": "0.26.x-dev"
 		},
 		"textdomain": "jetpack-stats-pkg"
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
-		}
 	}
 }

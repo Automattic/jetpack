@@ -10,14 +10,14 @@ namespace Automattic\Jetpack\PremiumAnalytics;
 /**
  * Represents a promotional card the dashboard offers.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  */
 final class Promo {
 
 	/**
 	 * Promo identifier, namespaced like `acme/offer`.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $slug;
@@ -25,7 +25,7 @@ final class Promo {
 	/**
 	 * Where the promo renders.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $placement = '';
@@ -33,7 +33,7 @@ final class Promo {
 	/**
 	 * Sort order.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var int
 	 */
 	public $order = 10;
@@ -41,7 +41,7 @@ final class Promo {
 	/**
 	 * Card title.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $title = '';
@@ -49,7 +49,7 @@ final class Promo {
 	/**
 	 * Card description.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $description = '';
@@ -57,7 +57,7 @@ final class Promo {
 	/**
 	 * Call-to-action label.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $cta_label = '';
@@ -65,7 +65,7 @@ final class Promo {
 	/**
 	 * Call-to-action URL.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $cta_url = '';
@@ -73,7 +73,7 @@ final class Promo {
 	/**
 	 * Call-to-action style: `primary` is filled, `secondary` is outlined.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $cta_variant = 'primary';
@@ -81,7 +81,7 @@ final class Promo {
 	/**
 	 * Whether the user may dismiss the promo.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var bool
 	 */
 	public $dismissible = true;
@@ -89,7 +89,7 @@ final class Promo {
 	/**
 	 * Days a dismissal lasts before the promo returns.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var int
 	 */
 	public $snooze_days = 90;
@@ -98,7 +98,7 @@ final class Promo {
 	 * Capability a user needs to be offered the promo. The Stats roles setting can let an editor or
 	 * an author open the dashboard, and an upgrade is not theirs to buy.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $capability = 'manage_options';
@@ -113,7 +113,7 @@ final class Promo {
 	/**
 	 * Constructor.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 *
 	 * @param string $slug Promo identifier.
 	 * @param array  $args Optional. Promo arguments.
@@ -127,7 +127,7 @@ final class Promo {
 	/**
 	 * Returns whether this promo should be shown. A promo with no rule is not.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 *
 	 * @return bool
 	 */
@@ -148,7 +148,7 @@ final class Promo {
 	/**
 	 * Returns the representation sent to the browser.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 *
 	 * @return array
 	 */
