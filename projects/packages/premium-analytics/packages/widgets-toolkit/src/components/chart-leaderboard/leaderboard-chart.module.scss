@@ -39,6 +39,17 @@
 
 .columnsMetric {
 	flex-shrink: 0;
+	display: inline-flex;
+	gap: var(--wpds-dimension-gap-lg);
+}
+
+.columnsFigure {
+	min-inline-size: 6ch;
+	text-align: end;
+}
+
+.alarmFigure {
+	color: var(--wpds-color-stroke-surface-error-strong);
 }
 
 @container (max-block-size: #{$widget-short-max-block-size}) {

@@ -5,6 +5,7 @@ import {
 	buildLeaderboardRow,
 	type LeaderboardRowAction,
 } from '../chart-leaderboard/leaderboard-row';
+import type { ListMetric } from '../../helpers/list-metrics';
 import type { LeaderboardChartData } from '../chart-leaderboard/leaderboard-chart';
 import type { LeaderboardRowMedia } from '../chart-leaderboard/leaderboard-label';
 import type { LeaderboardVariant } from '../chart-leaderboard/leaderboard-variant';
@@ -46,6 +47,11 @@ export type LeaderboardRowInput = {
 	 * Value for the comparison period; `undefined` when the row has no match there.
 	 */
 	previousValue?: number;
+	/**
+	 * Further figures, each drawn in its column when the leaderboard's `columns.figures` names
+	 * the metric, e.g. the requests blocked beside the requests served.
+	 */
+	figures?: Partial< Record< ListMetric, { value: number; previousValue?: number } > >;
 	/**
 	 * Media before the label. Defaults to none.
 	 */
@@ -158,5 +164,6 @@ export function buildLeaderboardChartData(
 		} ),
 		currentValue: row.value,
 		previousValue: row.previousValue,
+		...( row.figures ? { figures: row.figures } : {} ),
 	} ) );
 }
