@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0fdecee74e0836460f0fd3f37a40969d",
+    "content-hash": "8161eda5ff1d53cc3b95bfb28ccbd3bb",
     "packages": [
         {
             "name": "automattic/jetpack-a8c-mc-stats",
@@ -152,7 +152,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/admin-ui",
-                "reference": "325ea326ecebcf040949343d78fcf0c411d341e5"
+                "reference": "637005558a0adb7e36e2b2bf9f9961a234197474"
             },
             "require": {
                 "automattic/jetpack-feature-flags": "@dev",
@@ -178,7 +178,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-admin-ui/compare/${old}...${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.16.x-dev"
+                    "dev-trunk": "0.17.x-dev"
                 },
                 "dependencies": {
                     "test-only": [

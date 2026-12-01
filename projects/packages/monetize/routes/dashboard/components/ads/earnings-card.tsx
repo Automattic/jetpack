@@ -168,6 +168,9 @@ export default function EarningsCard( {
 								</Stack>
 							) ) }
 						</div>
+						<Text variant="body-sm">
+							{ __( 'Ad earnings are paid in US dollars.', 'jetpack-monetize' ) }
+						</Text>
 						{ tables.map( table => (
 							<HistoryTable key={ table.title } { ...table } />
 						) ) }

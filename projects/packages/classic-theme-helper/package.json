@@ -31,7 +31,7 @@
 		"@babel/core": "7.29.13",
 		"@wordpress/browserslist-config": "7.1.0",
 		"autoprefixer": "10.4.20",
-		"glob": "14.0.2",
+		"glob": "14.0.6",
 		"postcss": "8.5.23",
 		"postcss-loader": "8.2.0",
 		"sass-embedded": "1.97.3",
