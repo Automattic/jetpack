@@ -57,7 +57,7 @@ function usage {
 		    -R, --from-release-branch  Release from an existing release branch.
 		    -s <step>, --step <step>   Start at a given step.
 		    <plugin>                   Plugin name to release (e.g. jetpack)
-		    <version>                  Version number (defaults to next stable)
+		    <version>                  Version number (defaults to next stable; required with -R)
 
 		Conduct a full release of the specified plugin through release branch creation.
 		Accepts the plugin name without a prefix, such as 'jetpack' or 'backup'. The
@@ -106,6 +106,7 @@ function verify_on_branch {
 #  - 16.4: jetpack/branch-16.4-beta.X or jetpack/branch-16.4-beta
 #  - 16.4-beta.X: jetpack/branch-16.4-beta.W or jetpack/branch-16.4-beta
 #  - 16.4-a.x: trunk
+# Semver plugins work the same way, with x.y.0 in place of x.y.
 #
 # Uses FROM_RELEASE_BRANCH, PLUGIN, and VERSION, and sets BASE_BRANCH.
 function find_base_branch {
@@ -116,6 +117,9 @@ function find_base_branch {
 	fi
 	prefix=$(jq -r '.extra["release-branch-prefix"]' "$BASE/projects/$PLUGIN/composer.json")
 	stable=$(grep -oE '^[0-9]+\.[0-9]+' <<<"$VERSION")
+	if [[ $(jq -r '.extra.changelogger.versioning // "semver"' "$BASE/projects/$PLUGIN/composer.json") == semver && ${VERSION%%-*} == "$stable.0" ]]; then
+		stable+=.0
+	fi
 	# We only fetch the subset of branches needed, as no one sort order fits both: branch-x.y must sort below
 	# x.y-beta.N for stable and beta releases, but above it for point releases.
 	if [[ ${VERSION%%-*} == "$stable" ]]; then
@@ -591,11 +595,9 @@ fi
 
 [[ -n $PLUGIN ]] || usage
 
-if $FROM_RELEASE_BRANCH && [[ $(jq -r '.extra.changelogger.versioning // "semver"' "$BASE/projects/$PLUGIN/composer.json") != wordpress ]]; then
-	die "-R is only supported for plugins using WordPress versioning. Release $PLUGIN from trunk instead."
-fi
-
-if [[ -z $VERSION ]]; then
+if [[ -z $VERSION ]] && $FROM_RELEASE_BRANCH; then
+	die 'Specifying a version is required when running with -R.'
+elif [[ -z $VERSION ]]; then
 	VERSION=$(cd "$BASE/projects/$PLUGIN" && changelogger version next) || die "Cannot determine version number for $PLUGIN. Please supply one on the command line."
 fi
 
