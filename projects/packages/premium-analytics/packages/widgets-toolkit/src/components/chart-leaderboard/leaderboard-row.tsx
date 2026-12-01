@@ -20,6 +20,17 @@ import type { MouseEvent, ReactElement } from 'react';
 // The mark is a narrow target, so its tooltip opens sooner than the default.
 const MARK_TOOLTIP_DELAY = 100;
 
+/**
+ * The mark sits above the stretched title, so a click on it still opens the title.
+ *
+ * @param event - The click on the mark.
+ */
+function forwardMarkClickToTitle( event: MouseEvent< HTMLSpanElement > ) {
+	event.currentTarget.parentElement
+		?.querySelector< HTMLElement >( `:scope > .${ styles.titleLink }` )
+		?.click();
+}
+
 type LeaderboardRowLabelLink = Pick< InternalLinkProps, 'to' | 'params' | 'search' >;
 
 export type LeaderboardRowAction =
@@ -205,7 +216,14 @@ export function LeaderboardRow( {
 		<Tooltip.Root>
 			<Tooltip.Trigger
 				delay={ MARK_TOOLTIP_DELAY }
-				render={ <span className={ styles.mark } data-testid="leaderboard-row-mark" /> }
+				render={
+					// eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Mouse-only fallback; the title link carries keyboard access.
+					<span
+						className={ styles.mark }
+						data-testid="leaderboard-row-mark"
+						onClick={ forwardMarkClickToTitle }
+					/>
+				}
 			>
 				<VisuallyHidden render={ <span /> } id={ markId }>
 					{ indicator }

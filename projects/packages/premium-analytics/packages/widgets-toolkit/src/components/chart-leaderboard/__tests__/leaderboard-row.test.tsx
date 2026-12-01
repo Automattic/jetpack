@@ -518,6 +518,23 @@ describe( 'buildLeaderboardRow', () => {
 		expect( title ).toHaveClass( 'titleLink' );
 	} );
 
+	it( 'opens the title when the mark over it is clicked', async () => {
+		const opened = jest.fn( ( event: Event ) => event.preventDefault() );
+		render(
+			buildLeaderboardRow( {
+				label: 'Hello',
+				media: { kind: 'none' },
+				action: { kind: 'postLink', id: 5, href: 'https://example.com/hello/', search: {} },
+				indicator: 'Published in this period',
+			} ).label
+		);
+		screen.getByRole( 'link', { name: /^Hello/ } ).addEventListener( 'click', opened );
+
+		await userEvent.click( screen.getByTestId( 'leaderboard-row-mark' ) );
+
+		expect( opened ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'names the mark in a tooltip on hover, hidden from assistive tech', async () => {
 		jest.useFakeTimers();
 		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
