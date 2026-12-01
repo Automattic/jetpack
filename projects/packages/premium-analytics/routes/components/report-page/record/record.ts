@@ -4,8 +4,8 @@
 import type { DashboardWidget } from '@wordpress/widget-dashboard';
 
 /**
- * A header control a page or a section declares: a DataViews field of a type the stage binds
- * to the page state, `jpa/report-params` today.
+ * A header control a page or a section declares: a DataViews field of a type the page binds
+ * to its report params, `jpa/report-params`, `jpa/report-comparison` or `jpa/report-interval`.
  */
 export type ReportPageControlField = {
 	id: string;
