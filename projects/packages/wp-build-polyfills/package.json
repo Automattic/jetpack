@@ -27,7 +27,7 @@
 	},
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
-		"@types/react": "19.3.0",
+		"@types/react": "19.3.3",
 		"@wordpress/a11y": "^5.0.0",
 		"@wordpress/admin-ui": "3.1.0",
 		"@wordpress/boot": "^0.26.0",
