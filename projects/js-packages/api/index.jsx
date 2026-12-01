@@ -623,7 +623,12 @@ function checkStatus( response ) {
 
 	return response
 		.json()
-		.catch( e => catchJsonParseError( e ) )
+		.catch( () => {
+			// Kept so a firewall's block page (403) can be told apart from extra output.
+			const err = new JsonParseError();
+			err.status = response.status;
+			throw err;
+		} )
 		.then( json => {
 			const error = new Error( `${ json.message } (Status ${ response.status })` );
 			error.response = json;

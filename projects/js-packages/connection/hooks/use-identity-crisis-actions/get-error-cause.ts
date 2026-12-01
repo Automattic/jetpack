@@ -1,4 +1,7 @@
-import { getSiteRequestFailureCause } from '../../helpers/get-site-request-failure.ts';
+import {
+	getSiteRequestErrorStatus,
+	getSiteRequestFailureCause,
+} from '../../helpers/get-site-request-failure.ts';
 import type { IdentityCrisisErrorCause } from './types';
 
 /**
@@ -20,7 +23,6 @@ function isObject( value: unknown ): value is Record< string, unknown > {
 export function getIdentityCrisisErrorCause( error: unknown ): IdentityCrisisErrorCause {
 	const body = isObject( error ) ? error.response : undefined;
 	const data = isObject( body ) ? body.data : undefined;
-	const status = isObject( data ) && typeof data.status === 'number' ? data.status : null;
 
 	// start-fresh sets `disconnected` when its registration failed.
 	if ( isObject( data ) && data.disconnected === true ) {
@@ -33,7 +35,7 @@ export function getIdentityCrisisErrorCause( error: unknown ): IdentityCrisisErr
 		return 'resolved';
 	}
 
-	const cause = getSiteRequestFailureCause( code, status );
+	const cause = getSiteRequestFailureCause( code, getSiteRequestErrorStatus( error ) );
 	if ( cause ) {
 		return cause;
 	}

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Tell a firewall or security plugin's block page apart from extra output when a request to the site fails, instead of suggesting to deactivate plugins.

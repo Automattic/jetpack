@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Keep the HTTP status on the JsonParseError thrown for an error response that is not JSON.

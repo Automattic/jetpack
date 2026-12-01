@@ -32,7 +32,7 @@ fetch.mockFetchResponse = function ( body, init = {} ) {
 		ok: status < 300,
 		status: status,
 		statusText: statusText,
-		json: () => Promise.resolve( JSON.parse( rbody ) ),
+		json: async () => JSON.parse( rbody ),
 	} );
 };
 beforeEach( () => {
@@ -87,6 +87,14 @@ describe( 'restApi', () => {
 			expect( JSON.parse( fetch.mock.calls[ 0 ][ 1 ].body ) ).toEqual( {
 				redirect_uri: 'admin.php?page=jetpack',
 				...expectedFrom,
+			} );
+		} );
+
+		it( 'keeps the HTTP status of an error answer that isn’t JSON', async () => {
+			fetch.mockFetchResponse( '<html>Access denied</html>', { status: 403 } );
+			await expect( restApi.registerSite( null, null ) ).rejects.toMatchObject( {
+				name: 'JsonParseError',
+				status: 403,
 			} );
 		} );
 

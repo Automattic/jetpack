@@ -1,9 +1,12 @@
-import { getSiteRequestFailureCause } from '../get-site-request-failure';
+import { getSiteRequestErrorStatus, getSiteRequestFailureCause } from '../get-site-request-failure';
 
 describe( 'getSiteRequestFailureCause', () => {
 	it.each( [
 		[ 'FetchNetworkError', undefined, 'offline' ],
 		[ 'JsonParseError', undefined, 'output' ],
+		[ 'JsonParseError', 200, 'output' ],
+		[ 'JsonParseError', 403, 'blocked' ],
+		[ 'JsonParseError', 502, 'server' ],
 		[ 'JsonParseAfterRedirectError', undefined, 'output' ],
 		[ 'Api404Error', undefined, 'blocked' ],
 		[ 'Api404AfterRedirectError', undefined, 'blocked' ],
@@ -18,5 +21,17 @@ describe( 'getSiteRequestFailureCause', () => {
 		[ undefined, undefined, undefined ],
 	] )( '%s with status %s is %s', ( code, status, cause ) => {
 		expect( getSiteRequestFailureCause( code, status ) ).toBe( cause );
+	} );
+} );
+
+describe( 'getSiteRequestErrorStatus', () => {
+	it.each( [
+		[ 'a REST error body', { response: { code: 'rest_forbidden', data: { status: 401 } } }, 401 ],
+		[ 'a non-JSON answer', { name: 'JsonParseError', status: 403 }, 403 ],
+		[ 'WordPress.com’s bare-number data', { response: { code: 'x', data: 401 } }, undefined ],
+		[ 'a network failure', { name: 'FetchNetworkError' }, undefined ],
+		[ 'a non-error', undefined, undefined ],
+	] )( 'reads %s', ( _, error, status ) => {
+		expect( getSiteRequestErrorStatus( error ) ).toBe( status );
 	} );
 } );

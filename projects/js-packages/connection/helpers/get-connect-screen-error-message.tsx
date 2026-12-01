@@ -2,6 +2,7 @@ import getRedirectUrl from '@automattic/jetpack-components/tools/jp-redirect';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import {
+	getSiteRequestErrorStatus,
 	getSiteRequestFailureCause,
 	getSiteRequestFailureMessage,
 } from './get-site-request-failure.ts';
@@ -30,23 +31,6 @@ export const getRegistrationErrorCode = (
 		return code;
 	}
 	return typeof registrationError.name === 'string' ? registrationError.name : undefined;
-};
-
-/**
- * The HTTP status the site's REST API sent with a registration error.
- *
- * Only site-side errors carry one: WordPress.com's registration errors reach the browser with their status as bare `data`.
- *
- * @param {RegistrationError|false} registrationError - The `registrationError` from `useConnection()`.
- * @return {number|undefined} The status, or undefined when the error has none.
- */
-const getRegistrationErrorStatus = (
-	registrationError?: RegistrationError | false
-): number | undefined => {
-	const data: unknown = registrationError ? registrationError.response?.data : undefined;
-	const status: unknown =
-		typeof data === 'object' && data !== null ? ( data as { status?: unknown } ).status : undefined;
-	return typeof status === 'number' ? status : undefined;
 };
 
 // Matches the PHP helper.
@@ -136,7 +120,7 @@ export const getRegistrationErrorDisplay = (
 	isOfflineMode?: boolean
 ): RegistrationErrorDisplay => {
 	const code = getRegistrationErrorCode( registrationError );
-	const status = getRegistrationErrorStatus( registrationError );
+	const status = getSiteRequestErrorStatus( registrationError );
 	const message = getConnectScreenErrorMessage( code, isOfflineMode, undefined, status );
 	const description = getRegistrationErrorDescription( registrationError );
 
@@ -428,8 +412,10 @@ export const getConnectScreenErrorMessage = (
 			);
 	}
 
-	// No status: here a 401/403 with another code comes from another plugin, whose own text says more.
-	const siteFailure = getSiteRequestFailureCause( errorCode );
+	// Only a non-JSON answer's status: a 401/403 with another code comes from another plugin, whose own text says more.
+	const isNonJsonAnswer =
+		errorCode === 'JsonParseError' || errorCode === 'JsonParseAfterRedirectError';
+	const siteFailure = getSiteRequestFailureCause( errorCode, isNonJsonAnswer ? status : undefined );
 	if ( siteFailure ) {
 		return getSiteRequestFailureMessage( siteFailure );
 	}

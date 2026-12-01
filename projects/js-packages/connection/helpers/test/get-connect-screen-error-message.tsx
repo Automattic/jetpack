@@ -261,6 +261,16 @@ describe( 'getRegistrationErrorDisplay', () => {
 		}
 	);
 
+	it.each( [
+		[ 403, getSiteRequestFailureMessage( 'blocked' ) ],
+		[ 500, getSiteRequestFailureMessage( 'server' ) ],
+		[ 200, getSiteRequestFailureMessage( 'output' ) ],
+	] as const )( 'reads a non-JSON answer with HTTP %d by its status', ( status, message ) => {
+		expect( getRegistrationErrorDisplay( { name: 'JsonParseError', status } ).message ).toBe(
+			message
+		);
+	} );
+
 	it( 'reads no status from bare-number error data, the shape WordPress.com errors use', () => {
 		expect(
 			getRegistrationErrorDisplay( {
@@ -281,6 +291,16 @@ describe( 'getRegistrationErrorDisplay', () => {
 			message: 'Please contact your host.',
 			isMapped: false,
 		} );
+		// The status of a REST error with another plugin's code doesn't replace its own text.
+		expect(
+			getRegistrationErrorDisplay( {
+				response: {
+					code: 'my_plugin_blocked',
+					message: 'Blocked by My Plugin.',
+					data: { status: 403 },
+				},
+			} ).message
+		).toBe( 'Blocked by My Plugin.' );
 		expect( display( 'cannot_save_secrets', '' ) ).toEqual( {
 			message: undefined,
 			isMapped: false,

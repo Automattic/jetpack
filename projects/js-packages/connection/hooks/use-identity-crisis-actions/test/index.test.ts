@@ -15,6 +15,7 @@ const errorClass = ( name: string ) =>
 	};
 const clientErrors = {
 	FetchNetworkError: errorClass( 'FetchNetworkError' ),
+	JsonParseError: errorClass( 'JsonParseError' ),
 };
 jest.unstable_mockModule( '@automattic/jetpack-api', () => ( {
 	__esModule: true,
@@ -324,6 +325,11 @@ describe( 'getIdentityCrisisErrorCause and getIdentityCrisisErrorCode', () => {
 	it.each( [
 		// One shared row: the rest is covered by `getSiteRequestFailureCause()`'s own test.
 		[ new clientErrors.FetchNetworkError(), 'offline', 'FetchNetworkError' ],
+		[
+			Object.assign( new clientErrors.JsonParseError(), { status: 403 } ),
+			'blocked',
+			'JsonParseError',
+		],
 		[
 			apiError( 'invalid_user_permission_identity_crisis', 401 ),
 			'session',

@@ -84,6 +84,7 @@ export {
 	getRegistrationErrorDisplay,
 	getRegistrationErrorSummary,
 } from './helpers/get-connect-screen-error-message';
+export { getSiteRequestErrorStatus } from './helpers/get-site-request-failure.ts';
 
 /**
  * Store

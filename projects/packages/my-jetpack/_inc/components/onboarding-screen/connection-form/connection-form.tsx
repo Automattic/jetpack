@@ -2,6 +2,7 @@ import { JetpackLogo, TermsOfService, Text } from '@automattic/jetpack-component
 import {
 	getRegistrationErrorCode,
 	getRegistrationErrorDisplay,
+	getSiteRequestErrorStatus,
 	useConnection,
 } from '@automattic/jetpack-connection';
 import { Button, Spinner, Notice } from '@wordpress/components';
@@ -32,6 +33,7 @@ const ConnectionForm = () => {
 				error: registrationError,
 				// Not `unknown` or `unknown_error`: both are real registration error codes.
 				error_code: getRegistrationErrorCode( registrationError ) ?? 'no_error_code',
+				error_status: getSiteRequestErrorStatus( registrationError ) ?? null,
 			} );
 		}
 	}, [ registrationError, recordEvent ] );
