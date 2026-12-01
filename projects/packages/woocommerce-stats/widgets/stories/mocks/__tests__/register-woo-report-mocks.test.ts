@@ -6,6 +6,7 @@ import apiFetch from '@wordpress/api-fetch';
  * Internal dependencies
  */
 import { fetchReportConversionRate } from '../../../../src/reports/api/report-conversion-rate-fetch';
+import { fetchReportCustomers } from '../../../../src/reports/api/report-customers-fetch';
 import { fetchReportProducts } from '../../../../src/reports/api/report-products-fetch';
 import {
 	BOOKINGS_FILTER,
@@ -254,6 +255,42 @@ describe( 'products report filtered by product type', () => {
 
 		expect( physical ).toEqual( unfiltered );
 		unfiltered.data.forEach( row => expect( BOOKING_TYPES ).not.toContain( row.product_type ) );
+	} );
+} );
+
+describe( 'customers new-returning report', () => {
+	const SALES_FIELDS = [ 'new_customer_sales', 'returning_customer_sales' ] as const;
+
+	it( 'reads lower for both customer types in the comparison window, as strings', async () => {
+		const primary = await fetchReportCustomers( PRIMARY_WINDOW );
+		const comparison = await fetchReportCustomers( COMPARISON_WINDOW );
+
+		for ( const field of SALES_FIELDS ) {
+			expect( typeof primary.summary[ field ] ).toBe( 'string' );
+			expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+				Number( primary.summary[ field ] )
+			);
+		}
+		expect( primary.data.map( row => row.customer_type ) ).toEqual( [ 'new', 'returning' ] );
+		primary.data.forEach( row => {
+			expect( typeof row.net_sales ).toBe( 'string' );
+			expect( typeof row.orders_count ).toBe( 'string' );
+		} );
+	} );
+
+	it( 'reports less revenue for the bookings filter than for the whole store', async () => {
+		const store = await fetchReportCustomers( PRIMARY_WINDOW );
+		const bookings = await fetchReportCustomers( {
+			...PRIMARY_WINDOW,
+			filters: [ BOOKINGS_FILTER ],
+		} );
+
+		for ( const field of SALES_FIELDS ) {
+			expect( Number( bookings.summary[ field ] ) ).toBeLessThan(
+				Number( store.summary[ field ] )
+			);
+			expect( Number( bookings.summary[ field ] ) ).toBeGreaterThan( 0 );
+		}
 	} );
 } );
 

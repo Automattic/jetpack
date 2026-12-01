@@ -9,6 +9,7 @@ import apiFetch from '@wordpress/api-fetch';
 // failure can originate in Premium Analytics source with nothing in this package to say so.
 import { resetForcedStateQueries } from '../../../../premium-analytics/packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
 import {
+	buildCustomersNewReturningResponse,
 	buildOrderAttributionByProductDeviceResponse,
 	buildOrderAttributionDeviceResponse,
 	buildOrdersByDateResponse,
@@ -32,6 +33,7 @@ const WC_PRODUCTS_PATH = `${ WC_REST_PATH }products`;
  * typing a fragment that no request contains.
  */
 export const WOO_REPORT_PATHS = {
+	customersNewReturning: `${ REPORTS_FRAGMENT }customers/new-returning`,
 	orderAttributionByProductDevice: `${ REPORTS_FRAGMENT }order-attribution-by-product/device/summary`,
 	orderAttributionDevice: `${ REPORTS_FRAGMENT }order-attribution/device/summary`,
 	ordersByDate: `${ REPORTS_FRAGMENT }orders/by-date`,
@@ -45,6 +47,11 @@ export const WOO_REPORT_PATHS = {
 const subPathOf = ( reportPath: string ) => reportPath.slice( REPORTS_FRAGMENT.length );
 
 const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown >( [
+	// Reads any product_type filter as the bookings one, the only filtered caller.
+	[
+		subPathOf( WOO_REPORT_PATHS.customersNewReturning ),
+		query => buildCustomersNewReturningResponse( query, { productTypeShare: BOOKINGS_SHARE } ),
+	],
 	[
 		subPathOf( WOO_REPORT_PATHS.orderAttributionByProductDevice ),
 		buildOrderAttributionByProductDeviceResponse,
