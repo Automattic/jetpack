@@ -105,7 +105,11 @@ import type { JSX } from 'react';
 function SectionFooterPromo( { section }: { section: string } ): JSX.Element | null {
 	const promo = usePromoSlot( 'section-footer', section );
 
-	return promo ? <PromoCard promo={ promo } /> : null;
+	return promo ? (
+		<div className={ styles.sectionFooterPromo }>
+			<PromoCard promo={ promo } />
+		</div>
+	) : null;
 }
 
 /**

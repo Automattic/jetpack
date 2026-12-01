@@ -41,7 +41,7 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 		<div className={ styles.root }>
 			<div className={ styles.layout }>
 				<Stack direction="column" gap="xs" className={ styles.pitch }>
-					<Text variant="heading-lg" render={ <h3 /> }>
+					<Text variant="heading-xl" render={ <h3 /> }>
 						{ promo.title }
 					</Text>
 					<Text variant="body-md">{ promo.description }</Text>

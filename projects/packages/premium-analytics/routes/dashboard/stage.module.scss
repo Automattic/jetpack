@@ -114,3 +114,8 @@
 		flex-direction: column;
 	}
 }
+
+// The same gap the widget grid puts between its tiles.
+.sectionFooterPromo {
+	margin-block-start: var(--wpds-dimension-gap-lg);
+}

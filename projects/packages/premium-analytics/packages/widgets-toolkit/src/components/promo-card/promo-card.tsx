@@ -174,8 +174,8 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 	if ( eyebrow ) {
 		headerLeading = (
 			<Stack direction="row" gap="xs" align="center" className={ styles.eyebrow }>
-				<Icon icon={ arrowUpRight } size={ 18 } />
-				<Text variant="body-sm">{ eyebrow }</Text>
+				<Icon icon={ arrowUpRight } size={ 20 } />
+				<Text variant="heading-lg">{ eyebrow }</Text>
 			</Stack>
 		);
 	} else if ( headerShowsTitle ) {
