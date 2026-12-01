@@ -46,6 +46,32 @@ describe( 'ReportComparisonField', () => {
 		expect( screen.getByRole( 'button', { name: label } ) ).toBeInTheDocument();
 	} );
 
+	// A host reads an edit off what it changed, so a re-pick must not reach it as one.
+	it( 'saves nothing for a pick of what the report params already carry', async () => {
+		const user = userEvent.setup();
+		const onChange = jest.fn< void, [ Attributes ] >();
+		const { rerender } = render(
+			<Control data={ { reportParams: RANGE } } field={ {} } onChange={ onChange } />
+		);
+
+		await user.click( screen.getByRole( 'button', { name: 'Compare' } ) );
+		await user.click( screen.getByRole( 'menuitemradio', { name: 'No comparison' } ) );
+
+		expect( onChange ).not.toHaveBeenCalled();
+
+		await user.click( screen.getByRole( 'button', { name: 'Compare' } ) );
+		const [ option ] = screen.getAllByRole( 'menuitemradio' );
+		const label = option.textContent ?? '';
+		await user.click( option );
+		const [ [ compared ] ] = onChange.mock.calls;
+		rerender( <Control data={ compared } field={ {} } onChange={ onChange } /> );
+
+		await user.click( screen.getByRole( 'button', { name: label } ) );
+		await user.click( screen.getByRole( 'menuitemradio', { name: label } ) );
+
+		expect( onChange ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'clears the comparison and keeps the window', async () => {
 		const user = userEvent.setup();
 		const onChange = jest.fn< void, [ Attributes ] >();

@@ -46,6 +46,17 @@ describe( 'ReportIntervalField', () => {
 		} );
 	} );
 
+	// A host reads an edit off what it changed, so a re-pick must not reach it as one.
+	it( 'saves nothing for a pick of the bucket the report params already carry', async () => {
+		const user = userEvent.setup();
+		const { onChange } = renderControl( { preset: 'last-30-days', interval: 'week' } );
+
+		await user.click( screen.getByRole( 'button', { name: 'By weeks' } ) );
+		await user.click( screen.getByRole( 'menuitemradio', { name: 'By weeks' } ) );
+
+		expect( onChange ).not.toHaveBeenCalled();
+	} );
+
 	it( 'offers only the buckets the field lists', async () => {
 		const user = userEvent.setup();
 

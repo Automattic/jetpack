@@ -12,7 +12,7 @@ import {
 	type StatsPeriod,
 } from '@jetpack-premium-analytics/data';
 import { DateIntervalDropdown } from '@jetpack-premium-analytics/ui';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 /**
  * Internal dependencies
  */
@@ -61,6 +61,16 @@ export function ReportIntervalField( {
 		};
 	}, [ elements, committed, lockedIntervals, siteDay ] );
 
+	const changeInterval = useCallback(
+		( next: string ) => {
+			// A pick that changes nothing is no edit.
+			if ( next !== committed.interval ) {
+				onChange( { reportParams: { ...committed, interval: next } } );
+			}
+		},
+		[ committed, onChange ]
+	);
+
 	return (
 		<DateIntervalDropdown
 			options={ options }
@@ -69,9 +79,7 @@ export function ReportIntervalField( {
 			unavailableOptions={ unavailableOptions }
 			unavailableHint={ unavailableHint }
 			value={ value }
-			onChange={ next =>
-				onChange( { reportParams: { ...committed, interval: next as StatsPeriod } } )
-			}
+			onChange={ changeInterval }
 		/>
 	);
 }

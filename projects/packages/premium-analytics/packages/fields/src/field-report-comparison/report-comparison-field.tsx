@@ -24,7 +24,18 @@ import type { DataFormControlProps } from '@jetpack-premium-analytics/externals'
 
 type ReportParams = ReportParamsFieldAttributes[ 'reportParams' ];
 
+const COMPARISON_KEYS = [ 'comp', 'compare_from', 'compare_to', 'compare_preset' ] as const;
+
+type Comparison = Pick< ReportParams, ( typeof COMPARISON_KEYS )[ number ] >;
+
 const NO_REPORT_PARAMS: ReportParams = {};
+
+const NO_COMPARISON: Comparison = {
+	comp: undefined,
+	compare_from: undefined,
+	compare_to: undefined,
+	compare_preset: undefined,
+};
 
 /**
  * The `jpa/report-comparison` control: the period the item's report params compare against,
@@ -62,34 +73,33 @@ export function ReportComparisonField( {
 			? committed.compare_preset
 			: undefined;
 
+	const save = useCallback(
+		( comparison: Comparison ) => {
+			// A pick that changes nothing is no edit.
+			if ( COMPARISON_KEYS.every( key => comparison[ key ] === committed[ key ] ) ) {
+				return;
+			}
+
+			onChange( { reportParams: { ...committed, ...comparison } } );
+		},
+		[ committed, onChange ]
+	);
+
 	const changePreset = useCallback(
 		( id: ComparisonPresetId ) => {
 			const preset = presets.find( candidate => candidate.id === id );
 
-			onChange( {
-				reportParams: {
-					...committed,
-					compare_from: encodeDateToSearchParam( preset?.range.from ),
-					compare_to: encodeDateToSearchParam( preset?.range.to ),
-					compare_preset: preset ? id : undefined,
-					comp: preset ? '1' : undefined,
-				},
+			save( {
+				compare_from: encodeDateToSearchParam( preset?.range.from ),
+				compare_to: encodeDateToSearchParam( preset?.range.to ),
+				compare_preset: preset ? id : undefined,
+				comp: preset ? '1' : undefined,
 			} );
 		},
-		[ committed, onChange, presets ]
+		[ presets, save ]
 	);
 
-	const clear = useCallback( () => {
-		onChange( {
-			reportParams: {
-				...committed,
-				compare_from: undefined,
-				compare_to: undefined,
-				compare_preset: undefined,
-				comp: undefined,
-			},
-		} );
-	}, [ committed, onChange ] );
+	const clear = useCallback( () => save( NO_COMPARISON ), [ save ] );
 
 	return (
 		<DateComparisonDropdown
