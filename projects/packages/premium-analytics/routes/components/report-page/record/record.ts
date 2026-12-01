@@ -57,15 +57,6 @@ export type ReportPageRecord = {
 	id: string;
 
 	/*
-	 * The core-data entity the page is about. Null when the page names none.
-	 */
-	entity?: {
-		kind: string;
-		name: string;
-		key?: string;
-	} | null;
-
-	/*
 	 * The page's URL segment: `$kind` in `/report/$kind/$id`, `$report` in `/reports/$report`.
 	 */
 	path: string;
