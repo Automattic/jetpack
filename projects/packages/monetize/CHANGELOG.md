@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-11-30
+### Added
+- Open Monetize from other Jetpack dashboards without a page load while the admin shell is on. [#55468]
+
+### Changed
+- Confirm finished actions with a notice, let Simple sites join WordAds from Settings, and return to the same tab after connecting. [#55319]
+- Polish the Monetize dashboard: clearer headings and card names, retry buttons for failed loads, rounded annual prices, decoded subscriber names, and turning ads on no longer waits on WordPress.com. [#55415]
+
+### Fixed
+- Fix the Monetize page for WoA admins without a WordPress.com account, the Overview Ads card after switching ads, the PayPal path for owed earnings without a plan, the Stripe return notice, and a double save in the free tier dialog. [#55364]
+
 ## [0.3.0] - 2026-11-23
 ### Added
 - Add and edit coupons in Payments. [#55102]
@@ -35,5 +46,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial version. [#54433]
 
+[0.4.0]: https://github.com/Automattic/jetpack-monetize/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Automattic/jetpack-monetize/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Automattic/jetpack-monetize/compare/v0.1.0...v0.2.0

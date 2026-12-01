@@ -1,5 +1,5 @@
 export type PodcatcherId =
-	'pocketcasts' | 'apple' | 'spotify' | 'youtube' | 'amazon' | 'podcastindex';
+	'pocketcasts' | 'apple' | 'spotify' | 'youtube' | 'amazon' | 'iheartradio' | 'podcastindex';
 
 export type PodcastShowUrls = Record< PodcatcherId, string >;
 
@@ -15,6 +15,7 @@ export interface PodcastSettings {
 	podcasting_summary: string;
 	podcasting_copyright: string;
 	podcasting_explicit: boolean;
+	podcasting_show_type: 'episodic' | 'serial';
 	podcasting_image: string;
 	podcasting_image_id: number;
 	podcasting_category_1: string;

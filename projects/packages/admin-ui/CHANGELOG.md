@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0] - 2026-12-01
+### Changed
+- Admin shell: Switch between Jetpack dashboards without a page load by default. Add `?jetpack_admin_shell=0` to a URL to turn it off for that page load. [#55406]
+- Update package dependencies. [#55595]
+
+### Fixed
+- Admin shell: Keep showing a dashboard's loading header and progress bar when you leave it and come back before it opens. [#55607]
+
+## [0.16.0] - 2026-11-30
+### Added
+- Admin shell: Add an optional member `data` key for the page data a guest dashboard needs. [#55309]
+- Admin shell: Show a progress bar in the content area while a dashboard loads. [#55311]
+
+### Changed
+- Admin shell: Save the CSS and theme styles that dashboard headers share once, and keep saved headers only for the browser tab that saved them. [#55202]
+- Admin shell: Stop sending each dashboard the shared script data the current page already has. [#55314]
+
+### Fixed
+- Stop the media library and dashboard switching from running scripts the page already loaded, which unstyled the media library and broke saving on WordPress.com Simple sites. [#55349]
+
 ## [0.15.0] - 2026-11-23
 ### Added
 - Add a media library endpoint, so dashboards can load the media library when it is first opened instead of on every page load. [#55120]
@@ -493,6 +513,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fixing menu visibility issues.
 
+[0.17.0]: https://github.com/Automattic/jetpack-admin-ui/compare/0.16.0...0.17.0
+[0.16.0]: https://github.com/Automattic/jetpack-admin-ui/compare/0.15.0...0.16.0
 [0.15.0]: https://github.com/Automattic/jetpack-admin-ui/compare/0.14.16...0.15.0
 [0.14.16]: https://github.com/Automattic/jetpack-admin-ui/compare/0.14.15...0.14.16
 [0.14.15]: https://github.com/Automattic/jetpack-admin-ui/compare/0.14.14...0.14.15

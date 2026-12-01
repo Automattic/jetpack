@@ -220,6 +220,8 @@ class Customize_Feed {
 		 */
 		echo '<itunes:explicit>' . esc_html( self::explicit_string() ) . "</itunes:explicit>\n";
 
+		echo '<itunes:type>' . esc_html( Settings::show_type() ) . "</itunes:type>\n";
+
 		$image = self::show_image_url();
 		if ( '' !== $image ) {
 			echo '<itunes:image href="' . esc_url( $image ) . '" />' . "\n";

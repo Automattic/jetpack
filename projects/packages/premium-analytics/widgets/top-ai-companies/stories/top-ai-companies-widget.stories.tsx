@@ -43,7 +43,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					'The "Top AI companies" widget of the AI tab. Ranks the AI companies by the requests their bots sent in the dashboard date range; a company opens onto its bots, the companies past the row limit fold into one row, and bots with no known owner come last.',
+					'The "Top AI companies" widget of the AI tab. Ranks the AI companies by the requests their bots were served in the dashboard date range, blocked ones aside; a company opens onto its bots, the companies past the row limit fold into one row, and bots with no known owner come last.',
 			},
 		},
 	},

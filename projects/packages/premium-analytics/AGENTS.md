@@ -667,7 +667,8 @@ return href ? <Link href={ href }>{ label }</Link> : <span>{ label }</span>;
 ```
 
 Pass `{ allowRelative: true }` only where the endpoint is known to return a root-relative path
-— currently just the file-download sinks, whose `relative_url` fallback has no scheme.
+on the site itself, such as the file-download sinks' `relative_url` fallback or the paths the edge
+logs keep for a page.
 
 Guard in the widget or route layer, either where the row is mapped or at the link itself, but
 never in `packages/data/`: some modules key comparison rows on the raw URL. Locally constructed
