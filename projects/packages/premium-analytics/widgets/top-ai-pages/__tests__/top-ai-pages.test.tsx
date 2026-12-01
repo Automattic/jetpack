@@ -113,8 +113,8 @@ describe( 'TopAiPages', () => {
 		mockApiFetch.mockRejectedValue( { status: 403 } );
 		await act( async () => {
 			await queryClient.refetchQueries();
-			// React Query notifies observers on the next tick, so run it before reading the screen.
-			jest.runOnlyPendingTimers();
+			// React Query notifies observers on the next tick; the refetch interval must stay pending.
+			jest.advanceTimersByTime( 0 );
 		} );
 
 		expect( mockApiFetch ).toHaveBeenCalledTimes( 2 );
