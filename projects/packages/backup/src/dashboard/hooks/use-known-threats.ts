@@ -18,24 +18,27 @@ function knownThreatsAvailable(): boolean {
 	return window.JPBACKUP_DASHBOARD_STATE?.knownThreatsAvailable === true;
 }
 
+const CLOCK_SKEW_MS = 10 * 60_000;
+
 /**
  * The period of the backup a restore point is in, from the known-threat counts, or null.
  *
- * Counts read before the restore point existed may not list its backup yet, so those are read again.
+ * Counts read before the restore point existed may not list its backup yet, so those are read again,
+ * as are invalidated ones. The margin covers a browser clock behind WordPress.com's.
  *
  * @param client   - The query client.
  * @param rewindId - The restore point's rewind id, in full.
  * @return The backup's period, or null.
  */
 async function findBackupPeriod( client: QueryClient, rewindId: string ): Promise< number | null > {
-	const pointMs = Number( rewindId ) * 1000;
+	const currentAfter = Number( rewindId ) * 1000 + CLOCK_SKEW_MS;
 	const current = [ false, true ]
 		.map( withCleanRewindId =>
 			client.getQueryState< BackupsKnownThreats | null >(
 				keys.backupsKnownThreats( withCleanRewindId )
 			)
 		)
-		.find( state => state?.data && state.dataUpdatedAt >= pointMs );
+		.find( state => state?.data && ! state.isInvalidated && state.dataUpdatedAt >= currentAfter );
 	const data =
 		current?.data ??
 		( await client.fetchQuery( {

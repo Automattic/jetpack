@@ -290,6 +290,18 @@ describe( 'known threats on the Restore screen', () => {
 		await expect( view.findByText( WARNING ) ).resolves.toBeInTheDocument();
 	} );
 
+	it( 'reads invalidated backups again', async () => {
+		arrangeByPeriod();
+		queryClient.setQueryData( keys.backupsKnownThreats(), {
+			backups: [ { period: 1786600000, known_threats: CLEAN.summary } ],
+			latest_without_known_threats: 1786600000,
+		} );
+		await queryClient.invalidateQueries( { queryKey: keys.backupsKnownThreatsRoot() } );
+		const view = within( renderScreen() );
+
+		await expect( view.findByText( WARNING ) ).resolves.toBeInTheDocument();
+	} );
+
 	it.each( [
 		[ 'a flagged backup, ticked', FLAGGED, true ],
 		[ 'a clean backup', CLEAN, false ],
