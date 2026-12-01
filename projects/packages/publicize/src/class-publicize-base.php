@@ -1145,7 +1145,7 @@ abstract class Publicize_Base {
 	 * @param string $post_type The post type.
 	 */
 	public function register_post_meta_for_late_post_type( $post_type ) {
-		if ( null === $this->post_meta_args || registered_meta_key_exists( 'post', $this->POST_MESS, $post_type ) ) {
+		if ( registered_meta_key_exists( 'post', $this->POST_MESS, $post_type ) ) {
 			return;
 		}
 
@@ -1169,7 +1169,7 @@ abstract class Publicize_Base {
 	 * @param string $post_type The post type.
 	 */
 	private function register_post_meta_for_post_type( $post_type ) {
-		if ( ! $this->post_type_is_publicizeable( $post_type ) ) {
+		if ( null === $this->post_meta_args || ! $this->post_type_is_publicizeable( $post_type ) ) {
 			return;
 		}
 

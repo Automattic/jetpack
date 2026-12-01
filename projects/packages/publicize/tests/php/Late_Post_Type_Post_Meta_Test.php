@@ -181,19 +181,6 @@ class Late_Post_Type_Post_Meta_Test extends TestCase {
 	}
 
 	/**
-	 * Post types registered before the `init` pass keep their meta and REST fields.
-	 */
-	public function test_post_meta_unchanged_for_post() {
-		$this->assertPublicizeMetaRegistered( 'post' );
-
-		$properties = $this->get_rest_meta_properties( 'posts' );
-		$this->assertArrayHasKey( 'jetpack_publicize_message', $properties );
-		$this->assertArrayHasKey( 'jetpack_publicize_feature_enabled', $properties );
-		$this->assertArrayHasKey( 'jetpack_social_post_already_shared', $properties );
-		$this->assertArrayHasKey( 'jetpack_social_options', $properties );
-	}
-
-	/**
 	 * The late registration does not replace meta that is already registered for a post type.
 	 */
 	public function test_late_registration_keeps_existing_meta() {

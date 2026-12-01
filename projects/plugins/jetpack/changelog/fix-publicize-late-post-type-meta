@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Social: Fix sharing settings not saving for custom post types registered late.

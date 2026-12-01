@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Fix sharing settings not saving for custom post types registered late.
