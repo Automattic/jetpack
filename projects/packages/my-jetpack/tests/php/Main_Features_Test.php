@@ -915,6 +915,42 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * A paying site gets the catalog's own list where free and paid lines state limits, else both tiers' lines.
+	 *
+	 * @dataProvider provide_included_highlights
+	 *
+	 * @param string $slug   The feature slug.
+	 * @param bool   $merged Whether the list is the free and paid lines together.
+	 */
+	#[DataProvider( 'provide_included_highlights' )]
+	public function test_included_highlights( $slug, $merged ) {
+		$this->own( array( 'jetpack_complete' ) );
+
+		$feature = array_column( Main_Features::get_features(), null, 'slug' )[ $slug ];
+
+		$this->assertTrue( $feature['included'] );
+		$this->assertNotEmpty( $feature['included_highlights'] );
+		$this->assertSame( $merged, array_merge( $feature['free_highlights'], $feature['paid_highlights'] ) === $feature['included_highlights'] );
+	}
+
+	/**
+	 * Data provider for test_included_highlights.
+	 *
+	 * @return array
+	 */
+	public static function provide_included_highlights() {
+		return array(
+			'activity log' => array( 'activity-log', false ),
+			'anti-spam'    => array( 'anti-spam', false ),
+			'ai'           => array( 'jetpack-ai', false ),
+			'search'       => array( 'search', false ),
+			'videopress'   => array( 'videopress', false ),
+			'newsletter'   => array( 'newsletter', false ),
+			'stats'        => array( 'stats', true ),
+		);
+	}
+
+	/**
 	 * An expired plan is sold again rather than counted as included, but only for a plan-driven feature.
 	 *
 	 * @dataProvider provide_plan_expiry
