@@ -481,13 +481,17 @@ it.each( [ 'campaign', 'channel', 'source' ] )(
 
 it( 'gives a campaign first seen in the primary window no previous figure', async () => {
 	const { data } = await request< AttributionSummaryResponse >( utmPath( 'campaign' ) );
-	const [ newCampaign, ...established ] = data;
+	const newCampaign = data.find( row => row.item === 'autumn-sale' );
 
-	expect( newCampaign.previous_period.value ).toBeNull();
-	expect( typeof newCampaign.current_period.value ).toBe( 'string' );
-	established.forEach( row =>
-		expect( Number( row.previous_period.value ) ).toBeLessThan( Number( row.current_period.value ) )
-	);
+	expect( newCampaign?.previous_period.value ).toBeNull();
+	expect( typeof newCampaign?.current_period.value ).toBe( 'string' );
+	data
+		.filter( row => row !== newCampaign )
+		.forEach( row =>
+			expect( Number( row.previous_period.value ) ).toBeLessThan(
+				Number( row.current_period.value )
+			)
+		);
 } );
 
 it( 'answers the by-product attribution endpoint flat, one window at a time', async () => {

@@ -9,7 +9,7 @@ export type UtmView = 'campaign' | 'channel' | 'source';
 type UtmItem = {
 	item: string;
 	share: number;
-	/** The first day the value has orders. A window that ends before it has no figure for the value. */
+	/** The first day the value has orders. A window counts only its days from then on, and one that ends before it has no figure. */
 	firstSeen?: string;
 };
 
@@ -44,10 +44,29 @@ const UTM_ITEMS: Record< UtmView, UtmItem[] > = {
 
 const NO_FIGURE = { value: null, intervals: [] };
 
-const periodOf = ( windowQuery: URLSearchParams, { share, firstSeen }: UtmItem ) =>
-	firstSeen && dayIndexOf( windowQuery.get( 'to' ) ?? '' ) < dayIndexOf( firstSeen )
-		? NO_FIGURE
-		: attributionNetSales( windowQuery, STORE_NET_SALES_TREND, share );
+/**
+ * One value's net sales for a window, counted from the value's first day when it has one.
+ *
+ * @param {URLSearchParams} windowQuery - The window's `from`, `to` and `interval`.
+ * @param {UtmItem}         utmItem     - The value, with its share and first day.
+ * @return {object} The value and intervals, or no figure for a window that ends before the first day.
+ */
+function periodOf( windowQuery: URLSearchParams, { share, firstSeen }: UtmItem ) {
+	if ( ! firstSeen ) {
+		return attributionNetSales( windowQuery, STORE_NET_SALES_TREND, share );
+	}
+
+	const from = windowQuery.get( 'from' ) ?? '';
+
+	if ( dayIndexOf( windowQuery.get( 'to' ) ?? '' ) < dayIndexOf( firstSeen ) ) {
+		return NO_FIGURE;
+	}
+
+	const countedWindow = new URLSearchParams( windowQuery );
+	countedWindow.set( 'from', dayIndexOf( from ) < dayIndexOf( firstSeen ) ? firstSeen : from );
+
+	return attributionNetSales( countedWindow, STORE_NET_SALES_TREND, share );
+}
 
 /**
  * The order-attribution report for a UTM view, ranked by the primary window's net sales. As for

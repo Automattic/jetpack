@@ -117,6 +117,11 @@ export const WithComparison: Story = {
 	render: renderSalesByUtmCampaignWidget,
 	args: { withComparison: true },
 	decorators: [ withWidgetCanvas, withStoryRouter ],
+	play: async ( { canvasElement } ) => {
+		const canvas = withinWidgetCanvas( canvasElement );
+
+		await expect( await canvas.findByText( 'No comparison data' ) ).toBeInTheDocument();
+	},
 };
 
 export const Loading: Story = {
