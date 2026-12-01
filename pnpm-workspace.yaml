@@ -38,6 +38,12 @@ minimumReleaseAgeExclude:
   - '@wordpress/*'
   - 'gridicons'
   - 'wpcom-proxy-request'
+  # Renovate security update: glob@14.0.6
+  - glob@14.0.6
+  # Renovate security update: react-router@7.18.5
+  - react-router@7.18.5
+  # Renovate security update: minimatch@11.0.8
+  - minimatch@11.0.8
 
 trustPolicy: no-downgrade
 trustPolicyExclude:
@@ -78,14 +84,6 @@ ignoredOptionalDependencies:
   - sass-embedded-all-unknown # Brings in `sass`; platforms we support should have a binary package instead of this.
   - sass-embedded-unknown-all # Brings in `sass`; platforms we support should have a binary package instead of this.
 
-audit:
-  ignore:
-    # Maintainer of various eslint plugins seems unwilling to upgrade from minimatch v3, and this one isn't going to be backported. Sigh.
-    # https://github.com/import-js/eslint-plugin-import/issues/3249
-    # https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues/1054
-    # https://github.com/jsx-eslint/eslint-plugin-react/issues/4066
-    - GHSA-g3hv-75wg-m249
-
 # Dependencies needing patching.
 patchedDependencies:
 
@@ -97,7 +95,4 @@ patchedDependencies:
   # It also restores the `boot-layout-container` class on the mount element,
   # which those older cores' Boot uses to size the page to the viewport; 0.22.0
   # dropped it and WordPress/gutenberg#82112 (unreleased) brings it back.
-  # The patch also preloads WordPress 7.1's site-data field list. Keep that preload
-  # until Jetpack's minimum WordPress version requests the @wordpress/build 0.26 list,
-  # even if upstream fixes init-module handling first.
   "@wordpress/build": .pnpm-patches/@wordpress__build.patch

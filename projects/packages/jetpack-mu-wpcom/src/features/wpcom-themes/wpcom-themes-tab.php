@@ -116,6 +116,7 @@ function wpcom_themes_tab_enqueue_script() {
 			'allPlans'       => __( 'All plans', 'jetpack-mu-wpcom' ),
 			'included'       => WPCOM_THEMES_TAB_INCLUDED,
 			'includedLabel'  => __( 'Included with my plan', 'jetpack-mu-wpcom' ),
+			'searchLabel'    => __( 'Search Themes', 'jetpack-mu-wpcom' ),
 			'products'       => WPCom_Themes_Store::PRODUCTS_URL,
 			/* translators: %s: Price per month, for example $7.20. */
 			'price'          => __( '%s/mo, billed annually', 'jetpack-mu-wpcom' ),
@@ -126,7 +127,7 @@ function wpcom_themes_tab_enqueue_script() {
 	wp_enqueue_style(
 		'wpcom-themes-tab',
 		plugins_url( 'css/themes-tab.css', __FILE__ ),
-		array(),
+		array( 'wp-admin' ),
 		(string) filemtime( __DIR__ . '/css/themes-tab.css' )
 	);
 
@@ -268,9 +269,16 @@ function wpcom_themes_tab_add_subscription( $theme ) {
 	$slug         = (string) ( $theme->slug ?? '' );
 	$subscription = wpcom_themes_tab_subscription( $slug );
 
-	// A theme already paid for is core's to install, and one the store does not sell is not ours
-	// to sell. Both are left to core's own button, which a partner theme still defeats. DOTCOM-18722.
-	if ( array() === $subscription || $subscription['owned'] ) {
+	// A theme the store does not sell, or that a failed lookup hides, is not ours to sell.
+	if ( array() === $subscription ) {
+		return $theme;
+	}
+
+	// A theme already paid for is core's to install. wpcom reads the flag to offer Install, because
+	// a missing purchase_url alone cannot tell owned from unsold. DOTCOM-18722.
+	if ( $subscription['owned'] ) {
+		$theme->wpcom_owned = true;
+
 		return $theme;
 	}
 

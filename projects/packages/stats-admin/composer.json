@@ -62,16 +62,11 @@
 	"extra": {
 		"mirror-repo": "Automattic/jetpack-stats-admin",
 		"branch-alias": {
-			"dev-trunk": "0.40.x-dev"
+			"dev-trunk": "0.41.x-dev"
 		},
 		"textdomain": "jetpack-stats-admin",
 		"version-constants": {
 			"::VERSION": "src/class-main.php"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

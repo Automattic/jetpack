@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Stats\Abilities;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Stats\Main;
 use Automattic\Jetpack\Stats\Options;
+use Automattic\Jetpack\Stats\Plan_Window;
 use Automattic\Jetpack\Stats\Settings;
 use Automattic\Jetpack\Stats\StatsBaseTestCase;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
@@ -25,9 +26,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
  *
  * @covers \Automattic\Jetpack\Stats\Abilities\Stats_Abilities
  * @covers \Automattic\Jetpack\Stats\Settings
+ * @covers \Automattic\Jetpack\Stats\Plan_Window
  */
 #[CoversClass( Stats_Abilities::class )]
 #[CoversClass( Settings::class )]
+#[CoversClass( Plan_Window::class )]
 class Stats_Abilities_Test extends StatsBaseTestCase {
 
 	/**
@@ -43,6 +46,23 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 * @var int
 	 */
 	private static $subscriber_id;
+
+	/**
+	 * The `email` figures of get-post-detail, other than `emailed`, for a post that was not sent or whose email stats are unknown.
+	 */
+	private const NO_EMAIL = array(
+		'sent'   => null,
+		'opens'  => array(
+			'total'  => null,
+			'unique' => null,
+			'rate'   => null,
+		),
+		'clicks' => array(
+			'total'  => null,
+			'unique' => null,
+			'rate'   => null,
+		),
+	);
 
 	/**
 	 * {@inheritDoc}
@@ -233,13 +253,15 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			$this->assertSame( 'object', $schema['type'], "{$slug} input must remain an object schema." );
 			$this->assertArrayHasKey( 'default', $schema, "{$slug} must default missing tunnel input to an empty object." );
 			$this->assertSame( array(), $schema['default'], "{$slug} must default missing tunnel input to an empty object." );
+			$this->assertTrue( rest_validate_value_from_schema( $schema['default'], $schema, 'input' ), "{$slug} must accept its empty input default." );
 		}
 	}
 
-	public function test_every_input_schema_validates_an_unexpected_key_without_a_php_error(): void {
+	public function test_every_input_schema_rejects_unexpected_keys_and_avoids_empty_property_arrays(): void {
 		foreach ( Stats_Abilities::get_abilities() as $slug => $spec ) {
 			$result = rest_validate_value_from_schema( array( 'unexpected' => 1 ), $spec['input_schema'], 'input' );
 			$this->assertInstanceOf( \WP_Error::class, $result, "{$slug} must reject an unexpected key." );
+			$this->assertStringNotContainsString( '"properties":[]', wp_json_encode( $spec['input_schema'], JSON_UNESCAPED_SLASHES ), "{$slug} must not list properties as a JSON array." );
 		}
 	}
 
@@ -544,6 +566,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			'insights'    => array( 'get_insights', array(), array( 'get_stats', 'get_insights', 'get_highlights', 'get_streak', 'get_stats_usage' ) ),
 			'emails'      => array( 'get_email_stats', array(), array( 'get_email_summary' ) ),
 			'email'       => array( 'get_email_detail', array( 'post_id' => 'new' ), array( 'get_email_breakdown' ) ),
+			'post detail' => array( 'get_post_detail', array( 'post_id' => 'new' ), array( 'get_post_views', 'get_post_likes', 'get_utm_views', 'get_email_breakdown' ) ),
 			'video'       => array( 'get_video_stats', array( 'video_id' => 'new' ), array( 'get_video_details' ) ),
 			'subscribers' => array( 'get_subscribers', array(), array( 'get_subscribers' ) ),
 			'ads'         => array( 'get_ad_stats', array(), array( 'get_wordads_stats', 'get_wordads_earnings' ) ),
@@ -562,7 +585,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	#[DataProvider( 'provide_reader_calls' )]
 	public function test_reader_reports_an_error_when_wordpress_com_answers_nothing( string $reader, array $input, array $calls ): void {
 		if ( 'new' === ( $input['post_id'] ?? null ) ) {
-			$input['post_id'] = wp_insert_post( array( 'post_title' => 'Hello' ) );
+			$input['post_id'] = wp_insert_post(
+				array(
+					'post_title'  => 'Hello',
+					'post_status' => 'publish',
+				)
+			);
 		}
 		if ( 'new' === ( $input['video_id'] ?? null ) ) {
 			$input['video_id'] = wp_insert_post( array( 'post_type' => 'attachment' ) );
@@ -611,6 +639,8 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			'email no post'    => array( 'get_email_detail', array( 'post_id' => 999999 ), 'jetpack_stats_post_not_found' ),
 			'detail missing'   => array( 'get_post_detail', array( 'post_id' => '0' ), 'jetpack_stats_missing_post_id' ),
 			'detail no post'   => array( 'get_post_detail', array( 'post_id' => 999999 ), 'jetpack_stats_post_not_found' ),
+			'detail private'   => array( 'get_post_detail', array( 'post_id' => 'private' ), 'jetpack_stats_post_not_found' ),
+			'detail draft'     => array( 'get_post_detail', array( 'post_id' => 'draft' ), 'jetpack_stats_post_not_found' ),
 			'video missing'    => array( 'get_video_stats', array( 'video_id' => 0 ), 'jetpack_stats_missing_video_id' ),
 			'video date'       => array(
 				'get_video_stats',
@@ -636,6 +666,16 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	#[DataProvider( 'provide_invalid_reader_input' )]
 	public function test_reader_refuses_invalid_input( string $reader, array $input, string $code ): void {
+		// A post the subscriber cannot open on the site, named by its status.
+		if ( in_array( $input['post_id'] ?? null, array( 'private', 'draft' ), true ) ) {
+			$input['post_id'] = wp_insert_post(
+				array(
+					'post_title'  => 'Unannounced',
+					'post_status' => $input['post_id'],
+				)
+			);
+			wp_set_current_user( self::$subscriber_id );
+		}
 		$this->filter_wpcom_stats( array() );
 
 		$result = Stats_Abilities::$reader( $input );
@@ -1351,9 +1391,14 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$requests = $this->filter_wpcom_stats(
 			array(
 				'get_video_details' => array(
-					'fields'       => array( 'period', 'plays' ),
-					'data'         => array( array( '2026-03-01', 141 ), array( '2026-04-01', 81 ) ),
-					'total'        => array( 'plays' => 222 ),
+					'fields'       => array( 'period', 'plays', 'impressions', 'watch_time', 'retention_rate' ),
+					'data'         => array( array( '2026-03-01', 141, 131, 0.6416666, 102.44 ), array( '2026-04-01', 81, 60, 0.25, null ) ),
+					'total'        => array(
+						'plays'          => 222,
+						'impressions'    => 191,
+						'watch_time'     => 0.8916666,
+						'retention_rate' => 219.3,
+					),
 					'pages_detail' => array(
 						array(
 							'url'     => 'https://example.com/launch',
@@ -1384,7 +1429,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			array(
 				$video_id,
 				array(
-					'statType' => 'plays',
+					'statType' => 'all',
 					'period'   => 'month',
 					'num'      => 2,
 					'date'     => '2026-04-23',
@@ -1393,11 +1438,23 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			$requests['get_video_details']
 		);
 		$this->assertSame( 'Launch demo', $result['title'] );
-		$this->assertSame( 222, $result['total_plays'] );
 		$this->assertSame(
 			array(
-				'date'  => '2026-04-01',
-				'plays' => 81,
+				'plays'          => 222,
+				'impressions'    => 191,
+				'hours_watched'  => 0.8916666,
+				'retention_rate' => 219.3,
+			),
+			$result['total']
+		);
+		$this->assertSame( array( 102.4, null ), array_column( $result['series'], 'retention_rate' ) );
+		$this->assertSame(
+			array(
+				'date'           => '2026-04-01',
+				'plays'          => 81,
+				'impressions'    => 60,
+				'hours_watched'  => 0.25,
+				'retention_rate' => null,
 			),
 			$result['series'][1]
 		);
@@ -1618,6 +1675,156 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'visitors' => 70,
 			),
 			$result['series'][0]
+		);
+	}
+
+	/**
+	 * Sites and requests the plan window covers, and those it refuses.
+	 *
+	 * @return array<string, array{0: ?string, 1: string, 2: string[], 3: array, 4: bool}> Window start, site creation day, active plan features, get-visits input, whether it is refused.
+	 */
+	public static function plan_window_cases(): array {
+		$free = array( 'akismet' );
+		$paid = array( 'stats-paid' );
+		$long = array(
+			'period' => 'day',
+			'num'    => 31,
+		);
+		return array(
+			'switched off'                      => array( null, '2026-05-01', $free, $long, false ),
+			'new free site, last 30 days'       => array( '2026-01-01', '2026-05-01', $free, array( 'num' => 30 ), false ),
+			'new free site, 31 days'            => array( '2026-01-01', '2026-05-01', $free, $long, true ),
+			'new free site, compared window'    => array(
+				'2026-01-01',
+				'2026-05-01',
+				$free,
+				array(
+					'num'     => 7,
+					'compare' => 'previous-period',
+				),
+				false,
+			),
+			'new free site, last year compared' => array(
+				'2026-01-01',
+				'2026-05-01',
+				$free,
+				array(
+					'num'     => 7,
+					'compare' => 'previous-year',
+				),
+				true,
+			),
+			'site created before the start'     => array( '2026-01-01', '2025-12-31', $free, $long, false ),
+			'new paid site'                     => array( '2026-01-01', '2026-05-01', $paid, $long, false ),
+			'new site, plan not synced'         => array( '2026-01-01', '2026-05-01', array(), $long, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider plan_window_cases
+	 */
+	#[DataProvider( 'plan_window_cases' )]
+	public function test_get_visits_follows_the_plan_window( ?string $start, string $created, array $features, array $input, bool $refused ): void {
+		add_filter(
+			'jetpack_stats_plan_window_start',
+			static function () use ( $start ) {
+				return $start;
+			}
+		);
+		set_transient( 'jetpack_assumed_site_creation_date', $created . ' 10:00:00' );
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $features ) ) );
+		$this->filter_wpcom_stats(
+			array(
+				'get_visits' => array(
+					'fields' => array( 'period', 'views' ),
+					'data'   => array(),
+				),
+			)
+		);
+
+		$result = Stats_Abilities::get_visits( $input );
+
+		remove_all_filters( 'jetpack_stats_plan_window_start' );
+		delete_transient( 'jetpack_assumed_site_creation_date' );
+		delete_option( 'jetpack_active_plan' );
+		if ( ! $refused ) {
+			$this->assertIsArray( $result );
+			return;
+		}
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
+		$earliest = gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' -29 days' ) );
+		$this->assertSame(
+			array(
+				'status'        => 403,
+				'feature'       => 'history',
+				'earliest_date' => $earliest,
+			),
+			$result->get_error_data()
+		);
+		$this->assertStringContainsString( $earliest, $result->get_error_message() );
+	}
+
+	/**
+	 * Each dated reader, with a window that starts before a limited plan's 30 days.
+	 *
+	 * @return array<string, array{0: string, 1: array}> Reader method, input.
+	 */
+	public static function dated_reader_cases(): array {
+		$long = array(
+			'period' => 'day',
+			'num'    => 31,
+		);
+		return array(
+			'top content'  => array( 'get_top_content', array( 'type' => 'posts' ) + $long ),
+			'post views'   => array( 'get_post_views', array( 'post_id' => 1 ) + $long ),
+			'followers'    => array( 'get_followers', $long ),
+			'author views' => array( 'get_author_views', array( 'author_id' => 1 ) + $long ),
+			'video stats'  => array( 'get_video_stats', array( 'video_id' => 1 ) + $long ),
+			'ad stats'     => array( 'get_ad_stats', $long ),
+		);
+	}
+
+	/**
+	 * @dataProvider dated_reader_cases
+	 */
+	#[DataProvider( 'dated_reader_cases' )]
+	public function test_dated_readers_refuse_days_before_the_plan_window( string $method, array $input ): void {
+		add_filter(
+			'jetpack_stats_plan_window_start',
+			static function () {
+				return '2026-01-01';
+			}
+		);
+		set_transient( 'jetpack_assumed_site_creation_date', '2026-05-01 10:00:00' );
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => array( 'akismet' ) ) ) );
+
+		$result = Stats_Abilities::$method( $input );
+
+		remove_all_filters( 'jetpack_stats_plan_window_start' );
+		delete_transient( 'jetpack_assumed_site_creation_date' );
+		delete_option( 'jetpack_active_plan' );
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
+	}
+
+	public function test_get_top_content_names_a_type_the_plan_lacks(): void {
+		$this->filter_wpcom_stats(
+			array(
+				'get_views_by_location' => new \WP_Error( 'stats_error', 'The plan for 19734 does not allow fetching Geolocation stats', array( 'status' => 403 ) ),
+			)
+		);
+
+		$result = Stats_Abilities::get_top_content( array( 'type' => 'regions' ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
+		$this->assertSame(
+			array(
+				'status'  => 403,
+				'feature' => 'regions',
+			),
+			$result->get_error_data()
 		);
 	}
 
@@ -2563,19 +2770,143 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$this->assertSame( array( 'https://example.com/shop', 'Post title' ), array_column( $result['clicks']['by_link'], 'label' ) );
 		$this->assertNull( $result['opens']['by_device'] );
 		$this->assertSame( array( 'opens/device' ), $result['errors'] );
+		$this->assertNull( $result['timeline'] );
 	}
 
-	public function test_get_post_detail_reports_one_post_and_says_when_it_was_never_emailed(): void {
+	/**
+	 * The timeline window starts at the send, merges opens and clicks, and stops at the current bucket.
+	 *
+	 * @dataProvider provide_email_timelines
+	 *
+	 * @param string $sent      The post's publish date, as a strtotime() offset from now or a date.
+	 * @param string $window    The `timeline` input.
+	 * @param array  $args      The request WPCOM should get.
+	 * @param array  $data      The opens rows WPCOM answers; clicks answer the same rows halved.
+	 * @param array  $dates     The row dates the timeline should keep.
+	 */
+	#[DataProvider( 'provide_email_timelines' )]
+	public function test_get_email_detail_draws_a_timeline_from_the_send( string $sent, string $window, array $args, array $data, array $dates ): void {
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Launch',
+				'post_status' => 'publish',
+				'post_date'   => wp_date( 'Y-m-d H:i:s', strtotime( $sent ) ),
+			)
+		);
+		$asked   = new \ArrayObject();
+		$stub    = $this->createStub( WPCOM_Stats::class );
+		$stub->method( 'get_email_breakdown' )->willReturn( array() );
+		$stub->method( 'get_email_timeline' )->willReturnCallback(
+			static function ( $post, $stat, $request ) use ( $asked, $data ) {
+				$asked[ $stat ] = $request;
+				$fields         = 3 === count( $data[0] ) ? array( 'date', 'hour', "{$stat}_count" ) : array( 'date', "{$stat}_count" );
+				$halve          = static function ( $row ) use ( $stat ) {
+					$row[ count( $row ) - 1 ] = 'opens' === $stat ? $row[ count( $row ) - 1 ] : intdiv( $row[ count( $row ) - 1 ], 2 );
+					return $row;
+				};
+				return array(
+					'timeline' => array(
+						'fields' => $fields,
+						'data'   => array_map( $halve, $data ),
+					),
+				);
+			}
+		);
+		add_filter(
+			'jetpack_stats_abilities_wpcom_stats',
+			static function () use ( $stub ) {
+				return $stub;
+			}
+		);
+
+		$result = Stats_Abilities::get_email_detail(
+			array(
+				'post_id'  => $post_id,
+				'timeline' => $window,
+			)
+		);
+
+		$this->assert_matches_output_schema( 'jetpack-stats/get-email-detail', $result );
+		$this->assertSame( array( $args, $args ), array( $asked['opens'], $asked['clicks'] ) );
+		$this->assertSame( $dates, array_column( $result['timeline']['rows'], 'date' ) );
+		$this->assertSame(
+			array(
+				'opens'  => 10,
+				'clicks' => 5,
+			),
+			array_intersect_key(
+				$result['timeline']['rows'][0],
+				array(
+					'opens'  => 0,
+					'clicks' => 0,
+				)
+			)
+		);
+		$this->assertArrayHasKey( 'email_timeline', $result['definitions'] );
+	}
+
+	/**
+	 * Timeline windows.
+	 *
+	 * @return array
+	 */
+	public static function provide_email_timelines(): array {
+		$today = wp_date( 'Y-m-d' );
+		$hours = array();
+		for ( $hour = 0; $hour < 41; $hour++ ) {
+			$hours[] = array( $hour < 24 ? '2026-10-23' : '2026-10-24', $hour % 24, $hour < 17 ? 0 : 10 );
+		}
+		return array(
+			'first day by the hour, from the send hour' => array(
+				'2026-10-23 17:15:00',
+				'first_24_hours',
+				array(
+					'period'   => 'hour',
+					'quantity' => 41,
+					'date'     => '2026-10-23',
+				),
+				$hours,
+				array_map(
+					static function ( $row ) {
+						return sprintf( '%s %02d:00', $row[0], $row[1] );
+					},
+					array_slice( $hours, 17 )
+				),
+			),
+			'a recent send stops at today'              => array(
+				'-1 day',
+				'first_7_days',
+				array(
+					'period'   => 'day',
+					'quantity' => 7,
+					'date'     => wp_date( 'Y-m-d', strtotime( '-1 day' ) ),
+				),
+				array_map(
+					static function ( $day ) {
+						return array( wp_date( 'Y-m-d', strtotime( "$day day" ) ), 10 );
+					},
+					range( -1, 5 )
+				),
+				array( wp_date( 'Y-m-d', strtotime( '-1 day' ) ), $today ),
+			),
+			'all time by the month'                     => array(
+				'first day of -14 months',
+				'all_time',
+				array(
+					'period'   => 'month',
+					'quantity' => 15,
+					'date'     => wp_date( 'Y-m-01', strtotime( 'first day of -14 months' ) ),
+				),
+				array( array( wp_date( 'Y-m-01', strtotime( 'first day of -14 months' ) ), 10 ) ),
+				array( wp_date( 'Y-m-01', strtotime( 'first day of -14 months' ) ) ),
+			),
+		);
+	}
+
+	public function test_get_post_detail_reports_one_post(): void {
 		$post_id = wp_insert_post(
 			array(
 				'post_title'  => 'Launch &amp; more',
-				'post_status' => 'publish',
-			)
-		);
-		$page_id = wp_insert_post(
-			array(
-				'post_title'  => 'About',
-				'post_type'   => 'page',
 				'post_status' => 'publish',
 			)
 		);
@@ -2596,7 +2927,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 							)
 						);
 					},
-					array( 'Third', 'Second' )
+					array( 'Third', 'Second <b>reply</b> ' . str_repeat( 'word ', 30 ) )
 				);
 			},
 			10,
@@ -2608,48 +2939,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				return '3';
 			}
 		);
-		$sends = 200;
-		$calls = array();
-		$stub  = $this->createStub( WPCOM_Stats::class );
-		$stub->method( 'get_post_views' )->willReturn( array( 'views' => 4029 ) );
-		$stub->method( 'get_post_likes' )->willReturn(
-			array(
-				'found' => 3,
-				'likes' => array( array( 'name' => 'Ana &amp; Bo' ), array( 'name' => 'Cy' ), array( 'name' => 'Di' ) ),
-			)
-		);
-		$stub->method( 'get_utm_views' )->willReturnCallback(
-			static function ( $param, $args ) use ( $post_id, &$calls ) {
-				$calls[] = 'utm';
-				return $args['post_id'] === $post_id && -1 === $args['days'] ? array( 'top_utm_values' => array( '["guides","email"]' => 109 ) ) : new \WP_Error( 'stats_error', 'No UTM on this plan' );
-			}
-		);
-		$stub->method( 'get_email_breakdown' )->willReturnCallback(
-			static function ( $post, $stat ) use ( &$sends, &$calls ) {
-				$calls[] = "email/$stat";
-				if ( null === $sends ) {
-					return new \WP_Error( 'stats_error', 'Unavailable' );
-				}
-				return 'opens' === $stat
-					? array(
-						'total_sends'  => $sends,
-						'total_opens'  => $sends ? 90 : 0,
-						'unique_opens' => $sends ? 80 : 0,
-						'opens_rate'   => $sends ? 0.4 : 0,
-					)
-					: array(
-						'total_clicks'  => $sends ? 12 : 0,
-						'unique_clicks' => $sends ? 10 : 0,
-						'clicks_rate'   => $sends ? 0.05 : 0,
-					);
-			}
-		);
-		add_filter(
-			'jetpack_stats_abilities_wpcom_stats',
-			static function () use ( $stub ) {
-				return $stub;
-			}
-		);
+		$this->stub_post_detail_stats( 200 );
 
 		$result = Stats_Abilities::get_post_detail(
 			array(
@@ -2663,9 +2953,10 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$this->assertSame( 4029, $result['views'] );
 		$this->assertSame( 3, $result['likes']['total'] );
 		$this->assertSame( array( 'Ana & Bo', 'Cy' ), array_column( $result['likes']['recent'], 'name' ) );
+		// The total and the list count the same things: approved comments of every type.
 		$this->assertSame( 3, $result['comments']['total'] );
-		$this->assertSame( array( 'Third', 'Second' ), array_column( $result['comments']['recent'], 'excerpt' ) );
-		$this->assertSame( array( $post_id, 'approve', 2 ), array( $asked['post_id'], $asked['status'], $asked['number'] ) );
+		$this->assertSame( array( $post_id, 'approve', 2, '' ), array( $asked['post_id'], $asked['status'], $asked['number'], $asked['type'] ) );
+		$this->assertSame( array( 'Third', 'Second reply ' . trim( str_repeat( 'word ', 28 ) ) . '…' ), array_column( $result['comments']['recent'], 'excerpt' ) );
 		$this->assertSame(
 			array(
 				array(
@@ -2693,49 +2984,123 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			$result['email']
 		);
 		$this->assertFalse( $result['partial'] );
+	}
 
-		// A post nobody was sent reads as never emailed, not as an email with no opens.
-		$sends    = 0;
-		$unsent   = Stats_Abilities::get_post_detail( array( 'post_id' => $post_id ) );
-		$no_email = array(
-			'emailed' => false,
-			'sent'    => null,
-			'opens'   => array(
-				'total'  => null,
-				'unique' => null,
-				'rate'   => null,
-			),
-			'clicks'  => array(
-				'total'  => null,
-				'unique' => null,
-				'rate'   => null,
-			),
+	/**
+	 * Email figures for a post nobody was sent, or whose email stats could not be read.
+	 */
+	public static function provide_unknown_email(): array {
+		return array(
+			'never sent' => array( 0, false, array() ),
+			'unreadable' => array( null, null, array( 'email' ) ),
 		);
-		$this->assertSame( $no_email, $unsent['email'] );
+	}
 
-		// Email stats that could not be read are unknown, not proof the post was never sent.
-		$sends   = null;
-		$unknown = Stats_Abilities::get_post_detail( array( 'post_id' => $post_id ) );
-		$this->assertSame( array( 'emailed' => null ) + $no_email, $unknown['email'] );
-		$this->assertSame( array( 'email' ), $unknown['errors'] );
+	/**
+	 * A post nobody was sent reads as never emailed, and unreadable email stats as unknown, never as an email with no opens.
+	 *
+	 * @dataProvider provide_unknown_email
+	 *
+	 * @param int|null  $sends   Subscribers WPCOM says the post went to, or null when it refuses.
+	 * @param bool|null $emailed The `email.emailed` this gives.
+	 * @param string[]  $errors  The errors reported.
+	 */
+	#[DataProvider( 'provide_unknown_email' )]
+	public function test_get_post_detail_leaves_email_figures_null_unless_it_was_sent( ?int $sends, ?bool $emailed, array $errors ): void {
+		$this->stub_post_detail_stats( $sends );
 
-		// A page is never emailed, so its email figures cost no request; a refused UTM read leaves the rest.
-		$calls = array();
-		$page  = Stats_Abilities::get_post_detail(
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
+
+		$result = Stats_Abilities::get_post_detail( array( 'post_id' => $post_id ) );
+
+		$this->assertSame( array( 'emailed' => $emailed ) + self::NO_EMAIL, $result['email'] );
+		$this->assertSame( $errors, $result['errors'] ?? array() );
+	}
+
+	public function test_get_post_detail_asks_nothing_about_email_for_a_page(): void {
+		// Someone who can open a private page on the site can read its report.
+		wp_set_current_user( self::$admin_id );
+		$page_id = wp_insert_post(
+			array(
+				'post_title'  => 'Members',
+				'post_type'   => 'page',
+				'post_status' => 'private',
+			)
+		);
+		$calls   = $this->stub_post_detail_stats( 200 );
+
+		$page = Stats_Abilities::get_post_detail(
 			array(
 				'post_id'   => $page_id,
 				'utm_param' => 'utm_campaign',
 			)
 		);
-		$this->assertSame( array( 'utm' ), $calls );
-		$this->assertSame( $no_email, $page['email'] );
+
+		// A refused UTM read leaves the rest of the report.
+		$this->assertSame( array( 'utm' ), $calls->getArrayCopy() );
+		$this->assertSame( array( 'emailed' => false ) + self::NO_EMAIL, $page['email'] );
 		$this->assertNull( $page['utm'] );
 		$this->assertSame( array( 'utm' ), $page['errors'] );
 		$this->assertSame( 4029, $page['views'] );
+	}
 
-		// With nothing read from WordPress.com, there is no report to give.
-		$this->filter_wpcom_stats( array() );
-		$this->assertSame( 'jetpack_stats_data_unavailable', Stats_Abilities::get_post_detail( array( 'post_id' => $post_id ) )->get_error_code() );
+	/**
+	 * Serve get-post-detail's WPCOM reads: the post's views, likes and UTM values, and an email sent to `$sends` people.
+	 *
+	 * UTM answers only for an all-time read grouped by source and medium, as a plan without UTM refuses the rest.
+	 *
+	 * @param int|null $sends Subscribers the post went to, or null to refuse the email reads.
+	 * @return \ArrayObject The UTM and email reads made, in order.
+	 */
+	private function stub_post_detail_stats( ?int $sends ): \ArrayObject {
+		$calls = new \ArrayObject();
+		$stub  = $this->createStub( WPCOM_Stats::class );
+		$stub->method( 'get_post_views' )->willReturn( array( 'views' => 4029 ) );
+		$stub->method( 'get_post_likes' )->willReturn(
+			array(
+				'found' => 3,
+				'likes' => array( array( 'name' => 'Ana &amp; Bo' ), array( 'name' => 'Cy' ), array( 'name' => 'Di' ) ),
+			)
+		);
+		$stub->method( 'get_utm_views' )->willReturnCallback(
+			static function ( $param, $args ) use ( $calls ) {
+				$calls[] = 'utm';
+				return 'utm_source,utm_medium' === $param && -1 === $args['days'] ? array( 'top_utm_values' => array( '["guides","email"]' => 109 ) ) : new \WP_Error( 'stats_error', 'No UTM on this plan' );
+			}
+		);
+		$stub->method( 'get_email_breakdown' )->willReturnCallback(
+			static function ( $post, $stat ) use ( $sends, $calls ) {
+				$calls[] = "email/$stat";
+				if ( null === $sends ) {
+					return new \WP_Error( 'stats_error', 'Unavailable' );
+				}
+				return 'opens' === $stat
+					? array(
+						'total_sends'  => $sends,
+						'total_opens'  => $sends ? 90 : 0,
+						'unique_opens' => $sends ? 80 : 0,
+						'opens_rate'   => $sends ? 0.4 : 0,
+					)
+					: array(
+						'total_clicks'  => $sends ? 12 : 0,
+						'unique_clicks' => $sends ? 10 : 0,
+						'clicks_rate'   => $sends ? 0.05 : 0,
+					);
+			}
+		);
+		add_filter(
+			'jetpack_stats_abilities_wpcom_stats',
+			static function () use ( $stub ) {
+				return $stub;
+			}
+		);
+
+		return $calls;
 	}
 
 	public function test_get_insights_reads_a_year_of_posts_for_the_streak_and_calendar(): void {

@@ -93,6 +93,7 @@ export function trackBannerClick( type: 'upgrade' | 'connect' ) {
 
 /**
  * Record a saved PayPal address.
+ *
  * @param signedTos - Whether the terms were signed with this save.
  */
 export function trackPayoutSave( signedTos: boolean ) {
@@ -107,6 +108,16 @@ export function trackPayoutSave( signedTos: boolean ) {
  */
 export function trackOverviewClick( feature: string, target: 'learn-more' | 'upgrade' | 'open' ) {
 	record( 'jetpack_monetize_overview_click', { feature, target } );
+}
+
+/**
+ * Record a click on the transaction fee's upgrade link.
+ *
+ * @param tab        - The tab the fee shows on.
+ * @param commission - The site's fee, as a fraction.
+ */
+export function trackFeeUpgradeClick( tab: 'overview' | 'payments', commission: number ) {
+	record( 'jetpack_monetize_fee_upgrade_click', { tab, commission } );
 }
 
 /**
@@ -126,7 +137,8 @@ export function trackPaymentsEvent(
 		| 'free_tier_edit_click'
 		| 'free_tier_update'
 		| 'coupon_save'
-		| 'coupon_delete',
+		| 'coupon_delete'
+		| 'upgrade_click',
 	properties: Record< string, unknown > = {}
 ) {
 	record( `jetpack_monetize_payments_${ action }`, properties );
@@ -150,6 +162,8 @@ export function trackSubscribersEvent(
  *
  * @param action - What was done, e.g. `upgrade_click`.
  */
-export function trackAdsEvent( action: 'upgrade_click' | 'setup_click' | 'join' | 'payout_click' ) {
+export function trackAdsEvent(
+	action: 'upgrade_click' | 'enable_click' | 'join' | 'payout_click'
+) {
 	record( `jetpack_monetize_ads_${ action }`, {} );
 }
