@@ -47,6 +47,7 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 	 */
 	public function tear_down() {
 		delete_option( 'podcasting_image' );
+		delete_option( 'podcasting_image_id' );
 		delete_option( 'date_format' );
 		WP_Block_Supports::$block_to_render = null;
 		parent::tear_down();
@@ -148,6 +149,140 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		$this->assertStringContainsString(
 			'https://example.com/show-cover.jpg',
 			$this->render( array( 'coverArt' => 'malformed-string-value' ) )
+		);
+	}
+
+	private function create_cover_attachment( string $slug ): int {
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_title'     => $slug,
+				'post_mime_type' => 'image/jpeg',
+				'post_status'    => 'inherit',
+			),
+			'2026/06/' . $slug . '.jpg'
+		);
+		$this->assertGreaterThan( 0, $attachment_id );
+
+		$updated = wp_update_attachment_metadata(
+			$attachment_id,
+			array(
+				'width'  => 3000,
+				'height' => 3000,
+				'file'   => '2026/06/' . $slug . '.jpg',
+				'sizes'  => array(
+					'medium'       => array(
+						'file'      => $slug . '-300x300.jpg',
+						'width'     => 300,
+						'height'    => 300,
+						'mime-type' => 'image/jpeg',
+					),
+					'medium_large' => array(
+						'file'      => $slug . '-768x768.jpg',
+						'width'     => 768,
+						'height'    => 768,
+						'mime-type' => 'image/jpeg',
+					),
+				),
+			)
+		);
+		$this->assertNotFalse( $updated );
+
+		return $attachment_id;
+	}
+
+	/**
+	 * @param string $source Which cover art source should win.
+	 * @dataProvider provide_cover_art_attachment_sources
+	 */
+	#[DataProvider( 'provide_cover_art_attachment_sources' )]
+	public function test_renders_sized_poster_with_responsive_attributes_for_local_attachments( string $source ) {
+		$post_id        = $this->create_episode_post();
+		$attachment_ids = array();
+		$extra_attrs    = array();
+
+		$show_id          = $this->create_cover_attachment( 'show-cover' );
+		$attachment_ids[] = $show_id;
+		$show_url         = wp_get_attachment_image_url( $show_id, 'full' );
+		$this->assertIsString( $show_url );
+		update_option( 'podcasting_image', $show_url );
+		update_option( 'podcasting_image_id', $show_id );
+
+		if ( 'featured' === $source || 'override' === $source ) {
+			$featured_id      = $this->create_cover_attachment( 'featured-cover' );
+			$attachment_ids[] = $featured_id;
+			$this->assertNotFalse( set_post_thumbnail( $post_id, $featured_id ) );
+		}
+
+		if ( 'override' === $source ) {
+			$override_id      = $this->create_cover_attachment( 'override-cover' );
+			$attachment_ids[] = $override_id;
+			$override_url     = wp_get_attachment_image_url( $override_id, 'full' );
+			$this->assertIsString( $override_url );
+			$extra_attrs['coverArt'] = array(
+				'id'  => $override_id,
+				'url' => $override_url,
+			);
+		} elseif ( 'external' === $source ) {
+			$extra_attrs['coverArt'] = array(
+				'id'  => 0,
+				'url' => 'https://example.com/external-cover.jpg',
+			);
+		}
+
+		$result = Podcast_Episode_Block::render_block(
+			array_merge( $this->default_attrs, $extra_attrs ),
+			'',
+			$this->block_ctx( $post_id )
+		);
+
+		wp_delete_post( $post_id, true );
+		foreach ( $attachment_ids as $attachment_id ) {
+			wp_delete_attachment( $attachment_id, true );
+		}
+
+		$this->assertSame(
+			1,
+			preg_match( '#<figure class="jetpack-podcast-episode__poster">\s*(.*?)\s*</figure>#s', $result, $matches )
+		);
+		$poster = $matches[1];
+
+		if ( 'external' === $source ) {
+			$this->assertStringContainsString( 'src="https://example.com/external-cover.jpg"', $poster );
+			$this->assertStringNotContainsString( 'srcset=', $poster );
+			$this->assertStringNotContainsString( 'show-cover', $poster );
+			return;
+		}
+
+		$expected_slug = array(
+			'show'     => 'show-cover',
+			'featured' => 'featured-cover',
+			'override' => 'override-cover',
+		)[ $source ];
+
+		$this->assertStringContainsString( $expected_slug . '-768x768.jpg', $poster );
+		$this->assertStringContainsString( 'srcset="', $poster );
+		$this->assertStringContainsString( 'sizes="', $poster );
+		$this->assertStringContainsString( '(max-width: 600px) 100vw, 160px', $poster );
+		$this->assertStringContainsString( 'width="768"', $poster );
+		$this->assertStringContainsString( 'height="768"', $poster );
+		$this->assertStringContainsString( 'alt=""', $poster );
+		$this->assertStringContainsString( 'itemprop="image"', $poster );
+		$this->assertStringContainsString( 'loading="lazy"', $poster );
+
+		if ( 'show' !== $source ) {
+			$this->assertStringNotContainsString( 'show-cover', $poster );
+		}
+		if ( 'override' === $source ) {
+			$this->assertStringNotContainsString( 'featured-cover', $poster );
+		}
+	}
+
+	public static function provide_cover_art_attachment_sources(): array {
+		return array(
+			'show cover attachment'     => array( 'show' ),
+			'featured image attachment' => array( 'featured' ),
+			'episode coverArt override' => array( 'override' ),
+			'external URL fallback'     => array( 'external' ),
 		);
 	}
 
