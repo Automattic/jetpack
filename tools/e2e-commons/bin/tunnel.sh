@@ -148,8 +148,7 @@ function up() {
 	done
 	
 	log "Tunnel setup failed after $((max_retries + 1)) attempts"
-	# Return success to allow test suite to run - environment readiness checks will catch tunnel issues later
-	return 0
+	return 1
 }
 
 function down() {
