@@ -51,7 +51,7 @@ function BotActivityInner() {
 	const columns = useMemo(
 		() => ( {
 			label: __( 'Bots', 'jetpack-premium-analytics-pkg' ),
-			metric: 'requests' as const,
+			metric: 'crawl-requests' as const,
 		} ),
 		[]
 	);
