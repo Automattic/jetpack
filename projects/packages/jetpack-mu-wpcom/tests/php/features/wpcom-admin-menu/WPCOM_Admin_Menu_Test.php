@@ -24,6 +24,7 @@ require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-admin-menu/wpcom-ad
 class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 
 	public function test_module_management_availability_follows_the_host_route() {
+		wpcom_register_my_jetpack_all_atomic_plans_flag();
 		$flag_filter = 'jetpack_feature_flag_enabled_' . WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG;
 
 		foreach ( array(
