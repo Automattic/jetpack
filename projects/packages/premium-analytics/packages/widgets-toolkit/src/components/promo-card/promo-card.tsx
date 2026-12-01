@@ -1,6 +1,7 @@
 /**
  * External dependencies
  */
+import { reportError } from '@jetpack-premium-analytics/error-reporting';
 import { Card, Icon, IconButton, Stack, Text } from '@jetpack-premium-analytics/externals';
 import { __ } from '@wordpress/i18n';
 import { arrowUpRight, close } from '@wordpress/icons';
@@ -22,7 +23,7 @@ import styles from './promo-card.module.scss';
 import { PromoCta } from './promo-cta';
 import type { PromoRenderProps } from './types';
 import type { Promo } from '@jetpack-premium-analytics/data';
-import type { ComponentType, JSX, ReactNode } from 'react';
+import type { ComponentType, ErrorInfo, JSX, ReactNode } from 'react';
 
 export type PromoCardProps = {
 	promo: Promo;
@@ -32,6 +33,7 @@ export type PromoCardProps = {
 const importPromoModule = ( id: string ) => import( /* webpackIgnore: true */ id );
 
 type PromoModuleBoundaryProps = {
+	moduleId: string;
 	fallback: ReactNode;
 	onFailure: () => void;
 	children: ReactNode;
@@ -46,7 +48,12 @@ class PromoModuleBoundary extends Component< PromoModuleBoundaryProps, { failed:
 		return { failed: true };
 	}
 
-	componentDidCatch() {
+	// The fallback hides the failure from the page's own handlers, so it is reported here.
+	componentDidCatch( error: unknown, info: ErrorInfo ) {
+		reportError( error, 'module', {
+			componentStack: info.componentStack ?? undefined,
+			module: this.props.moduleId,
+		} );
 		this.props.onFailure();
 	}
 
@@ -203,8 +210,12 @@ export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCa
 				</Stack>
 			</Card.Header>
 			<Card.Content>
-				{ ModuleContent ? (
-					<PromoModuleBoundary fallback={ promoCopy } onFailure={ handleModuleFailure }>
+				{ ModuleContent && renderModule ? (
+					<PromoModuleBoundary
+						moduleId={ renderModule }
+						fallback={ promoCopy }
+						onFailure={ handleModuleFailure }
+					>
 						<Suspense fallback={ promoCopy }>
 							<ModuleContent promo={ promo } trackClick={ trackClick } />
 						</Suspense>

@@ -3,6 +3,7 @@
  */
 import jetpackAnalytics from '@automattic/jetpack-analytics';
 import { DASHBOARD_PREFERENCES_SCOPE } from '@jetpack-premium-analytics/data';
+import { reportError } from '@jetpack-premium-analytics/error-reporting';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { dispatch } from '@wordpress/data';
@@ -29,6 +30,11 @@ jest.mock(
 jest.mock( '@jetpack-premium-analytics/externals', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/externals' ),
 	...jest.requireActual( '../../../../../../tests/js/promo-test-utils' ).mockPromoExternals,
+} ) );
+
+jest.mock( '@jetpack-premium-analytics/error-reporting', () => ( {
+	...jest.requireActual( '@jetpack-premium-analytics/error-reporting' ),
+	reportError: jest.fn(),
 } ) );
 
 const recordEvent = jest.mocked( jetpackAnalytics.tracks.recordEvent );
@@ -324,12 +330,18 @@ describe( 'PromoCard', () => {
 	} );
 
 	it( "falls back to the promo's own copy when the module fails to load", async () => {
-		renderWithModule( () => Promise.reject( new Error( 'The module is not there.' ) ) );
+		const failure = new Error( 'The module is not there.' );
+		renderWithModule( () => Promise.reject( failure ) );
 		await settleModule();
 
 		expect( screen.getAllByRole( 'heading', { name: 'Grow with Acme' } ) ).toHaveLength( 1 );
 		expect( screen.getByText( 'Reach more readers.' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /Try Acme/ } ) ).toBeInTheDocument();
+		expect( reportError ).toHaveBeenCalledWith(
+			failure,
+			'module',
+			expect.objectContaining( { module: 'acme/offer-card' } )
+		);
 		expect( console ).toHaveErrored();
 	} );
 
