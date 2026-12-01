@@ -64,9 +64,14 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 							</li>
 						) ) }
 						<li>
-							<Link href={ PARSELY_FEATURES_URL } openInNewTab onClick={ trackFeaturesClick }>
+							<Text
+								variant="body-sm"
+								render={
+									<Link href={ PARSELY_FEATURES_URL } openInNewTab onClick={ trackFeaturesClick } />
+								}
+							>
 								{ __( 'and much more', 'jetpack-premium-analytics-pkg' ) }
-							</Link>
+							</Text>
 						</li>
 					</ul>
 				</Stack>
