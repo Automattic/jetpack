@@ -21,6 +21,8 @@ export interface TransferConfirmStepProps {
 	currentOwner?: ConnectionOwner | null;
 	/** Whether the viewer is the administrator handing ownership over. */
 	isViewerOwner?: boolean;
+	/** Whether the viewer is the administrator about to become the owner. */
+	isViewerNewOwner?: boolean;
 	/** Whether the viewer is the current owner and this connection's protected owner. */
 	isProtectedOwner?: boolean;
 	/** A failed transfer's message, if any. */
@@ -37,6 +39,7 @@ const TransferConfirmStep = ( {
 	candidate,
 	currentOwner,
 	isViewerOwner,
+	isViewerNewOwner,
 	isProtectedOwner,
 	error,
 }: TransferConfirmStepProps ) => {
@@ -62,11 +65,13 @@ const TransferConfirmStep = ( {
 					</>
 				) }
 				<Text>
-					{ createInterpolateElement(
-						/* translators: <name/> is replaced with the display name of the administrator taking over. */
-						__( '<name/> will become the connection owner.', 'jetpack-connection-js' ),
-						{ name: <strong>{ candidate.displayName }</strong> }
-					) }
+					{ isViewerNewOwner
+						? __( "You'll become the connection owner.", 'jetpack-connection-js' )
+						: createInterpolateElement(
+								/* translators: <name/> is replaced with the display name of the administrator taking over. */
+								__( '<name/> will become the connection owner.', 'jetpack-connection-js' ),
+								{ name: <strong>{ candidate.displayName }</strong> }
+							) }
 				</Text>
 			</Stack>
 

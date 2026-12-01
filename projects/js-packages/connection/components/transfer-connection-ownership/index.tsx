@@ -93,6 +93,7 @@ const TransferConnectionOwnership = ( {
 		[]
 	);
 	const isProtectedOwner = isViewerOwner && hasProtectedOwner;
+	const isViewerNewOwner = !! selectedCandidate && selectedCandidate.id === currentUser?.id;
 	const currentOwner = useSelect( ( select: StoreSelector ) => {
 		const owner = select( STORE_ID ).getConnectionOwner();
 		return isConnectionOwner( owner ) ? owner : null;
@@ -104,7 +105,7 @@ const TransferConnectionOwnership = ( {
 				<TransferDoneStep
 					candidate={ selectedCandidate }
 					isViewerOwner={ isViewerOwner }
-					isViewerNewOwner={ selectedCandidate.id === currentUser?.id }
+					isViewerNewOwner={ isViewerNewOwner }
 				/>
 			</Stack>
 		);
@@ -123,6 +124,7 @@ const TransferConnectionOwnership = ( {
 					candidate={ selectedCandidate }
 					currentOwner={ currentOwner }
 					isViewerOwner={ isViewerOwner }
+					isViewerNewOwner={ isViewerNewOwner }
 					isProtectedOwner={ isProtectedOwner }
 					error={ error }
 				/>
