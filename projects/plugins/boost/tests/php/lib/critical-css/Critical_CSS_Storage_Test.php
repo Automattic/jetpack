@@ -11,6 +11,7 @@ use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_State;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_Storage;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync\Data_Sync_Schema;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync_Actions\Set_Provider_CSS;
+use Automattic\Jetpack_Boost\Lib\Critical_CSS\Source_Providers\Providers\Taxonomy_Provider;
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Source_Providers\Source_Providers;
 use Automattic\Jetpack_Boost\Lib\Storage_Post_Type;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\Update_Cloud_CSS;
@@ -172,7 +173,8 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 	}
 
 	/**
-	 * A taxonomy archive serves its taxonomy's CSS ahead of its post type's archive CSS.
+	 * A taxonomy archive serves its taxonomy's CSS ahead of its post type's archive CSS,
+	 * and falls back to the archive CSS when its taxonomy has none.
 	 * Each case runs in its own process because the request's CSS keys are cached in a static variable.
 	 *
 	 * @dataProvider provide_taxonomy_archives
@@ -181,11 +183,12 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 	 * @param array  $query_vars Archive query variables.
 	 * @param string $taxonomy   Queried taxonomy.
 	 * @param string $post_type  Post type in the archive.
+	 * @param string $expected   CSS the page should get.
 	 */
 	#[DataProvider( 'provide_taxonomy_archives' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_taxonomy_archives_serve_their_critical_css( $query_vars, $taxonomy, $post_type ) {
+	public function test_taxonomy_archives_prefer_taxonomy_css_over_archive_css( $query_vars, $taxonomy, $post_type, $expected ) {
 		register_post_type(
 			'product',
 			array(
@@ -194,6 +197,7 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 			)
 		);
 		register_taxonomy( 'product_cat', 'product', array( 'show_in_rest' => true ) );
+		register_taxonomy( 'product_brand', 'product', array( 'show_in_rest' => false ) );
 		$GLOBALS['wp_query'] = new \WP_Query();
 		$GLOBALS['wp_query']->parse_query( $query_vars );
 		$GLOBALS['wp_query']->queried_object = new \WP_Term( (object) array( 'taxonomy' => $taxonomy ) );
@@ -206,26 +210,39 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 
 		$storage = new Critical_CSS_Storage();
 		$storage->store_css( 'archive_' . $post_type, '.archive { color: red; }' );
-		$storage->store_css( 'taxonomy_' . $taxonomy, '.term { color: blue; }' );
+		// Generation skips taxonomies hidden from the REST API, so those have no taxonomy CSS stored.
+		if ( in_array( $taxonomy, Taxonomy_Provider::get_available_taxonomies(), true ) ) {
+			$storage->store_css( 'taxonomy_' . $taxonomy, '.term { color: blue; }' );
+		}
 
-		$this->assertSame( '.term { color: blue; }', ( new Source_Providers() )->get_current_request_css() );
+		$this->assertSame( $expected, ( new Source_Providers() )->get_current_request_css() );
 	}
 
 	/**
-	 * Tag and custom taxonomy archives.
+	 * Tag and custom taxonomy archives, with the CSS each should get.
 	 *
 	 * @return array
 	 */
 	public static function provide_taxonomy_archives() {
 		return array(
-			'post tag'         => array( array( 'tag' => 'featured' ), 'post_tag', 'post' ),
-			'product category' => array(
+			'post tag'                      => array( array( 'tag' => 'featured' ), 'post_tag', 'post', '.term { color: blue; }' ),
+			'product category'              => array(
 				array(
 					'taxonomy' => 'product_cat',
 					'term'     => 'featured',
 				),
 				'product_cat',
 				'product',
+				'.term { color: blue; }',
+			),
+			'taxonomy hidden from REST API' => array(
+				array(
+					'taxonomy' => 'product_brand',
+					'term'     => 'acme',
+				),
+				'product_brand',
+				'product',
+				'.archive { color: red; }',
 			),
 		);
 	}
