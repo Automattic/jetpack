@@ -17,8 +17,6 @@ use Automattic\Jetpack_Boost\Lib\Storage_Post_Type;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\Update_Cloud_CSS;
 use Automattic\Jetpack_Boost\Tests\Lib\Mocks\Boost_POI_Test_Gadget;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
 
 require_once __DIR__ . '/../mocks/class-boost-poi-test-gadget.php';
@@ -175,19 +173,14 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 	/**
 	 * A taxonomy archive serves its taxonomy's CSS ahead of its post type's archive CSS,
 	 * and falls back to the archive CSS when its taxonomy has none.
-	 * Each case runs in its own process because the request's CSS keys are cached in a static variable.
 	 *
 	 * @dataProvider provide_taxonomy_archives
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
 	 * @param array  $query_vars Archive query variables.
 	 * @param string $taxonomy   Queried taxonomy.
 	 * @param string $post_type  Post type in the archive.
 	 * @param string $expected   CSS the page should get.
 	 */
 	#[DataProvider( 'provide_taxonomy_archives' )]
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
 	public function test_taxonomy_archives_prefer_taxonomy_css_over_archive_css( $query_vars, $taxonomy, $post_type, $expected ) {
 		register_post_type(
 			'product',
@@ -215,7 +208,13 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 			$storage->store_css( 'taxonomy_' . $taxonomy, '.term { color: blue; }' );
 		}
 
-		$this->assertSame( $expected, ( new Source_Providers() )->get_current_request_css() );
+		$keys = array();
+		foreach ( ( new Source_Providers() )->get_providers() as $provider ) {
+			$keys = array_merge( $keys, $provider::get_current_storage_keys() );
+		}
+		$result = $storage->get_css( $keys );
+
+		$this->assertSame( $expected, $result['css'] );
 	}
 
 	/**
