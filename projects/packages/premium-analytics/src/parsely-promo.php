@@ -18,7 +18,7 @@ require_once __DIR__ . '/parsely-signup-url.php';
  * can load. The script data filter that publishes the promos runs later than `init`, so waiting
  * costs them nothing.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return void
  */
@@ -35,7 +35,7 @@ function configure_parsely_promos() {
 /**
  * Registers the Upgrade to Parse.ly prompts.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  *
  * @return void
  */
