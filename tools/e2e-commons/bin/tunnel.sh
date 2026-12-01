@@ -66,16 +66,24 @@ function health_check() {
 	sleep $dns_wait_time
 	
 	while [ $attempt -le $max_attempts ]; do
-		local http_code curl_exit_code
-		http_code=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 10 --max-time 15 "$url" 2>/dev/null)
+		local response body http_code curl_exit_code
+		response=$(curl -s -w '\n%{http_code}' --connect-timeout 10 --max-time 15 "$url" 2>/dev/null)
 		curl_exit_code=$?
+		http_code=${response##*$'\n'}
+		body=${response%$'\n'*}
 		
 		if [ "$http_code" = "200" ] || [ "$http_code" = "301" ]; then
 			log "✓ Tunnel is responding with $http_code status"
 			return 0
 		else
 			log "Attempt $attempt of $max_attempts failed: HTTP $http_code (curl exit: $curl_exit_code)"
-			
+			# Cloudflare explains some failures in the body:
+			# https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/
+			# Truncate to an arbitrary number just in case.
+			if [[ "$http_code" == [45]* && -n "$body" ]]; then
+				log "  Response: ${body:0:300}"
+			fi
+
 			case $curl_exit_code in
 				6)
 					log "  DNS resolution failed"
