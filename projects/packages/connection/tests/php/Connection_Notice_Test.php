@@ -76,7 +76,7 @@ class Connection_Notice_Test extends TestCase {
 
 		// Back to the Users list, never to this screen and its nonce.
 		preg_match( "#href='([^']*jetpack\.authorize[^']*)'#", $output, $matches );
-		wp_parse_str( (string) wp_parse_url( html_entity_decode( $matches[1] ), PHP_URL_QUERY ), $authorize_args );
+		wp_parse_str( (string) wp_parse_url( html_entity_decode( $matches[1], ENT_QUOTES | ENT_HTML5 ), PHP_URL_QUERY ), $authorize_args );
 		wp_parse_str( (string) wp_parse_url( $authorize_args['redirect_uri'], PHP_URL_QUERY ), $return_args );
 		$this->assertSame( admin_url( 'users.php' ), $return_args['redirect'] );
 
