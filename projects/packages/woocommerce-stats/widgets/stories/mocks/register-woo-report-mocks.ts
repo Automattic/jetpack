@@ -14,6 +14,7 @@ import {
 	buildOrdersByDateResponse,
 	buildProductDetailsResponse,
 	buildProductsResponse,
+	buildSessionsByConversionRateResponse,
 	buildSessionsByDeviceResponse,
 	buildVisitorsByDateResponse,
 } from './data';
@@ -36,6 +37,7 @@ export const WOO_REPORT_PATHS = {
 	ordersByDate: `${ REPORTS_FRAGMENT }orders/by-date`,
 	ordersByProductType: `${ REPORTS_FRAGMENT }orders-by-product-type/by-date`,
 	products: `${ REPORTS_FRAGMENT }products`,
+	sessionsByConversionRate: `${ REPORTS_FRAGMENT }sessions/by-conversion-rate`,
 	sessionsByDate: `${ REPORTS_FRAGMENT }sessions/by-date`,
 	sessionsByDevice: `${ REPORTS_FRAGMENT }sessions/by-device`,
 } as const;
@@ -55,6 +57,11 @@ const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown 
 		query => buildOrdersByDateResponse( query, { share: BOOKINGS_SHARE } ),
 	],
 	[ subPathOf( WOO_REPORT_PATHS.products ), buildProductsResponse ],
+	// Assumes any product_type filter is the bookings one, the only filter a caller sends.
+	[
+		subPathOf( WOO_REPORT_PATHS.sessionsByConversionRate ),
+		query => buildSessionsByConversionRateResponse( query, { filteredShare: BOOKINGS_SHARE } ),
+	],
 	[ subPathOf( WOO_REPORT_PATHS.sessionsByDate ), buildVisitorsByDateResponse ],
 	[ subPathOf( WOO_REPORT_PATHS.sessionsByDevice ), buildSessionsByDeviceResponse ],
 ] );
