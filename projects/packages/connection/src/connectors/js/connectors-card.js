@@ -28,6 +28,7 @@ import {
 	DisconnectDialog,
 	DisconnectUserDialog,
 	getProtectedOwnerConfirmationCopy,
+	getRegistrationErrorCode,
 	getRegistrationErrorDisplay,
 	getTracksIdentity,
 	IdentityCrisis,
@@ -1918,6 +1919,9 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 				)
 			);
 			setIsConnecting( false );
+			track( CONNECTION_EVENTS?.registrationError, {
+				error_code: getRegistrationErrorCode?.( err ) ?? 'unknown',
+			} );
 		}
 	};
 

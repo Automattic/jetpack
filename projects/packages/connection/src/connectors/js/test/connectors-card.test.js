@@ -405,13 +405,24 @@ describe( 'Connectors card', () => {
 			expect( screen.getByText( copy ) ).toBeInTheDocument();
 		} );
 
-		it( 'shows why registration failed and lets the admin retry', async () => {
-			const { user } = renderCard( { state: neverConnected } );
+		it( 'shows why registration failed, records its code and lets the admin retry', async () => {
+			const { user, connection } = renderCard( { state: neverConnected } );
 			respondWith( { code: 'unknown_code', message: 'The site said no.' }, false );
 
 			await user.click( screen.getByRole( 'button', { name: 'Connect' } ) );
 
 			await expect( screen.findByText( 'The site said no.' ) ).resolves.toBeInTheDocument();
+			expect(
+				connection.trackConnectionEvent.mock.calls.filter(
+					( [ event ] ) => event === 'jetpack_connection_registration_error'
+				)
+			).toEqual( [
+				[
+					'jetpack_connection_registration_error',
+					'connectors',
+					{ error_code: 'unknown_code', viewer_connection_type: 'site_only' },
+				],
+			] );
 			expect( screen.getByRole( 'button', { name: 'Connect' } ) ).toBeEnabled();
 		} );
 
