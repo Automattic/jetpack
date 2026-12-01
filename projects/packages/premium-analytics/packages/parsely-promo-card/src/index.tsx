@@ -37,15 +37,15 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 	];
 
 	return (
-		<div className={ styles.root }>
-			<div className={ styles.layout }>
-				<Stack direction="column" gap="xs">
+		<div className={ styles.layout }>
+			<div className={ styles.columns }>
+				<Stack direction="column" gap="xs" className={ styles.column }>
 					<Text variant="heading-xl" render={ <h3 /> }>
 						{ __( 'You’ve outgrown counting', 'jetpack-premium-analytics-pkg' ) }
 					</Text>
 					<Text variant="body-md">{ promo.description }</Text>
 				</Stack>
-				<Stack direction="column" gap="md" align="flex-start">
+				<Stack direction="column" gap="md" align="flex-start" className={ styles.column }>
 					<Stack direction="column" gap="xs">
 						<Text variant="heading-xl" render={ <h3 /> }>
 							{ __( '30+ audience metrics', 'jetpack-premium-analytics-pkg' ) }
@@ -70,15 +70,13 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 						</li>
 					</ul>
 				</Stack>
-				<div className={ styles.action }>
-					<PromoCta
-						href={ promo.cta_url }
-						label={ promo.cta_label }
-						variant={ promo.cta_variant }
-						trackClick={ trackCtaClick }
-					/>
-				</div>
 			</div>
+			<PromoCta
+				href={ promo.cta_url }
+				label={ promo.cta_label }
+				variant={ promo.cta_variant }
+				trackClick={ trackCtaClick }
+			/>
 		</div>
 	);
 }
