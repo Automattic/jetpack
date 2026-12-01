@@ -29,7 +29,11 @@ function escapeTakenElsewhere( target ) {
 		!! target?.closest?.( POPUP_SELECTOR )?.matches( `:not(${ PANEL_SELECTOR })` ) ||
 		!! target?.closest?.( OPEN_TRIGGER_SELECTOR ) ||
 		Array.from( document.querySelectorAll( POPUP_SELECTOR ) ).some(
-			open => ! open.matches( PANEL_SELECTOR ) && ! open.closest( ALWAYS_THERE_SELECTOR )
+			open =>
+				! open.matches( PANEL_SELECTOR ) &&
+				! open.closest( ALWAYS_THERE_SELECTOR ) &&
+				// Kept in the page but not drawn, as wp-admin's link dialog (#wp-link-wrap) is.
+				open.getClientRects().length > 0
 		)
 	);
 }

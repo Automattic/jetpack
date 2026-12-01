@@ -24,8 +24,20 @@ const escape = async target => {
 };
 
 describe( 'useCloseOnEscape', () => {
+	let rectsSpy;
+
 	beforeEach( () => {
 		user = userEvent.setup();
+		// jsdom lays nothing out, so every element reports no boxes; only undrawn ones should.
+		rectsSpy = jest
+			.spyOn( window.Element.prototype, 'getClientRects' )
+			.mockImplementation( function () {
+				return this.hasAttribute( 'data-undrawn' ) ? [] : [ {} ];
+			} );
+	} );
+
+	afterEach( () => {
+		rectsSpy.mockRestore();
 	} );
 
 	test( 'closes on Escape from anywhere on the page', async () => {
@@ -66,6 +78,20 @@ describe( 'useCloseOnEscape', () => {
 		await escape( screen.getByRole( 'button', { name: 'Behind' } ) );
 
 		expect( onClose ).not.toHaveBeenCalled();
+	} );
+
+	test( 'closes past a dialog that is in the page but not drawn', async () => {
+		const onClose = jest.fn();
+		render(
+			<Page onClose={ onClose }>
+				<button>Behind</button>
+				<div role="dialog" aria-label="Insert link" data-undrawn />
+			</Page>
+		);
+
+		await escape( screen.getByRole( 'button', { name: 'Behind' } ) );
+
+		expect( onClose ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	test( 'leaves Escape to a trigger whose menu is open', async () => {
