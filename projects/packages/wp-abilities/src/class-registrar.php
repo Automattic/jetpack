@@ -123,7 +123,9 @@ abstract class Registrar {
 	 * `init()` runs it during `wp_abilities_api_categories_init`, the only
 	 * time WordPress accepts a category. Passes the category slug through
 	 * the `jetpack_wp_abilities_should_register` filter so consumers can gate
-	 * registration per-site, per-user, or per-feature-flag.
+	 * registration per-site, per-user, or per-feature-flag. A category that is
+	 * already registered, for example by another registrar that shares it, is
+	 * skipped, since WordPress would report it as registered twice.
 	 *
 	 * @return void
 	 */
@@ -134,6 +136,9 @@ abstract class Registrar {
 
 		$slug = static::get_category_slug();
 		if ( ! self::should_register( 'category', $slug ) ) {
+			return;
+		}
+		if ( function_exists( 'wp_has_ability_category' ) && wp_has_ability_category( $slug ) ) {
 			return;
 		}
 
