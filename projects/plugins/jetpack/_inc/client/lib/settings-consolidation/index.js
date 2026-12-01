@@ -57,7 +57,7 @@ export function getMovedOutModules( state ) {
 			)
 		: [];
 
-	// WoA keeps the Reader on, so a pointer to its switch would mislead there.
+	// WoA keeps the Reader on and hides its Features row, so a pointer or a search there would find nothing.
 	const offWoA = isWoASite() ? [ 'wpcom-reader' ] : [];
 
 	return [ 'earn', ...offWoA, ...hiddenInFeatures ];

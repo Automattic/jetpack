@@ -40,7 +40,7 @@ class WooCommerce_Analytics_Tracker {
 		/**
 		 * Filters whether WooCommerce Stats starts WooCommerce Analytics store tracking.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.6.0
 		 *
 		 * @param bool $enabled Whether store tracking is on. Default true.
 		 */

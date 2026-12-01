@@ -12,7 +12,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/admin-ui",
-                "reference": "c9c605ce09a930627d5cf4547a62eb39db5d933e"
+                "reference": "325ea326ecebcf040949343d78fcf0c411d341e5"
             },
             "require": {
                 "automattic/jetpack-feature-flags": "@dev",
