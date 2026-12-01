@@ -37,6 +37,7 @@ class Holiday_Snow_Test extends \WorDBless\BaseTestCase {
 
 		// Remove any existing filters.
 		remove_all_filters( 'jetpack_holiday_snow_hemisphere' );
+		remove_all_filters( 'jetpack_holiday_snow_tuning' );
 	}
 
 	/**
@@ -46,6 +47,7 @@ class Holiday_Snow_Test extends \WorDBless\BaseTestCase {
 		// Clean up any filters.
 		remove_all_filters( 'jetpack_holiday_snow_hemisphere' );
 		remove_all_filters( 'jetpack_is_holiday_snow_season' );
+		remove_all_filters( 'jetpack_holiday_snow_tuning' );
 
 		// Reset timezone to default.
 		delete_option( 'timezone_string' );
@@ -304,8 +306,8 @@ class Holiday_Snow_Test extends \WorDBless\BaseTestCase {
 		$output = ob_get_clean();
 
 		// Verify output format.
-		$expected_output = '<div id="jetpack-holiday-snow" style="--jetpack-holiday-snow-speed: ' . $expected_speed . 's;" ></div>';
-		$this->assertSame( $expected_output, $output, $description );
+		$expected_output = '<div id="jetpack-holiday-snow" style="--jetpack-holiday-snow-speed: ' . $expected_speed . 's;" data-tuning=';
+		$this->assertStringStartsWith( $expected_output, $output, $description );
 	}
 
 	/**
@@ -327,6 +329,96 @@ class Holiday_Snow_Test extends \WorDBless\BaseTestCase {
 		$this->assertStringContainsString( 'id="jetpack-holiday-snow"', $output, 'Output should contain the div with correct id' );
 		$this->assertStringContainsString( '--jetpack-holiday-snow-speed:', $output, 'Output should contain the CSS variable' );
 		$this->assertStringContainsString( '12s', $output, 'Output should contain the correct speed value' );
+	}
+
+	/**
+	 * Data provider for test_holiday_snow_markup_tuning.
+	 *
+	 * @return \Iterator
+	 */
+	public static function provide_tuning_scenarios(): \Iterator {
+		$defaults = array(
+			'flakes'      => 1,
+			'drift_depth' => 1,
+			'drift_speed' => 1,
+			'turbulence'  => 1,
+		);
+
+		yield 'No filter' => array(
+			'filtered' => null,
+			'expected' => $defaults,
+		);
+
+		yield 'Values in range are kept' => array(
+			'filtered' => array(
+				'flakes'      => 2,
+				'drift_depth' => 0,
+				'drift_speed' => 0.5,
+				'turbulence'  => '1.5',
+			),
+			'expected' => array(
+				'flakes'      => 2,
+				'drift_depth' => 0,
+				'drift_speed' => 0.5,
+				'turbulence'  => 1.5,
+			),
+		);
+
+		yield 'Values out of range are clamped' => array(
+			'filtered' => array(
+				'flakes'      => 99,
+				'drift_depth' => -1,
+				'drift_speed' => 99,
+				'turbulence'  => 99,
+			),
+			'expected' => array(
+				'flakes'      => 3,
+				'drift_depth' => 0,
+				'drift_speed' => 10,
+				'turbulence'  => 3,
+			),
+		);
+
+		yield 'Non-numeric and missing values use the default' => array(
+			'filtered' => array( 'flakes' => 'lots' ),
+			'expected' => $defaults,
+		);
+
+		yield 'A non-array return uses the defaults' => array(
+			'filtered' => 'lots',
+			'expected' => $defaults,
+		);
+
+		yield 'Unknown keys are dropped' => array(
+			'filtered' => array( 'gravity' => 5 ),
+			'expected' => $defaults,
+		);
+	}
+
+	/**
+	 * Test that the tuning passed to the script is limited to known keys and safe ranges.
+	 *
+	 * @dataProvider provide_tuning_scenarios
+	 * @param mixed $filtered What the jetpack_holiday_snow_tuning filter returns, or null for no filter.
+	 * @param array $expected The tuning expected in the markup.
+	 */
+	#[DataProvider( 'provide_tuning_scenarios' )]
+	public function test_holiday_snow_markup_tuning( $filtered, array $expected ) {
+		if ( $filtered !== null ) {
+			add_filter(
+				'jetpack_holiday_snow_tuning',
+				function () use ( $filtered ) {
+					return $filtered;
+				}
+			);
+		}
+
+		ob_start();
+		Holiday_Snow::holiday_snow_markup();
+		$output = ob_get_clean();
+
+		$this->assertSame( 1, preg_match( '/data-tuning="([^"]*)"/', $output, $matches ), 'Markup should carry the tuning' );
+		$this->assertEquals( $expected, json_decode( html_entity_decode( $matches[1], ENT_QUOTES ), true ) );
 	}
 
 	/**

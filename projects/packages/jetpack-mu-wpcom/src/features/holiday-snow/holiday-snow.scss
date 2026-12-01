@@ -11,6 +11,9 @@
 $grid_width: 600;
 $snow_density: 10;
 $snow_selector: "#jetpack-holiday-snow";
+// The CSS snow is the fallback without JavaScript.
+// holiday-snow.js draws on a canvas once the host has this class.
+$css_snow: "#{$snow_selector}:not(.is-interactive)";
 
 // Random numbers, to replace the `random` function
 // so we can have reproducable builds.
@@ -37,9 +40,29 @@ html {
 		z-index: 9999999999 !important;
 	}
 
-	#{$snow_selector},
-	#{$snow_selector}:before,
-	#{$snow_selector}:after {
+	// No snow of either kind for visitors who ask for reduced motion.
+	@media (prefers-reduced-motion: reduce) {
+
+		#{$snow_selector} {
+			display: none !important;
+		}
+	}
+
+	#{$snow_selector}.is-interactive {
+		pointer-events: none;
+		position: fixed;
+		inset: 0;
+
+		canvas {
+			display: block;
+			width: 100%;
+			height: 100%;
+		}
+	}
+
+	#{$css_snow},
+	#{$css_snow}:before,
+	#{$css_snow}:after {
 		pointer-events: none;
 		position: fixed;
 		top: -600px;
@@ -52,7 +75,7 @@ html {
 		content: "";
 	}
 
-	#{$snow_selector}:after {
+	#{$css_snow}:after {
 		margin-left: math.div(-$grid_width, 3) + px;
 		opacity: 0.4;
 		animation-duration: calc(var(--jetpack-holiday-snow-speed) * 2);
@@ -60,7 +83,7 @@ html {
 		filter: blur(3px);
 	}
 
-	#{$snow_selector}:before {
+	#{$css_snow}:before {
 		animation-duration: calc(var(--jetpack-holiday-snow-speed) * 3);
 		animation-direction: reverse;
 		margin-left: math.div(-$grid_width, 2) + px;

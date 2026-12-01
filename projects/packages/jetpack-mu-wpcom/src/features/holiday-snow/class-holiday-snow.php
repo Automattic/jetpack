@@ -244,7 +244,47 @@ class Holiday_Snow {
 			}
 		}
 
-		echo '<div id="jetpack-holiday-snow" style="--jetpack-holiday-snow-speed: ' . (int) $snow_speed . 's;" ></div>';
+		echo '<div id="jetpack-holiday-snow" style="--jetpack-holiday-snow-speed: ' . (int) $snow_speed . 's;" data-tuning="' . esc_attr( wp_json_encode( self::get_tuning(), JSON_UNESCAPED_SLASHES | JSON_HEX_AMP ) ) . '"></div>';
+
+		// With JavaScript, hand over to the canvas snow before the CSS snow can paint.
+		wp_print_inline_script_tag( "document.getElementById('jetpack-holiday-snow').classList.add('is-interactive');" );
+	}
+
+	/**
+	 * Get the tuning for the interactive snow, as multipliers of the built-in behaviour.
+	 *
+	 * @return array<string, float>
+	 */
+	private static function get_tuning() {
+		// Lowest and highest value allowed for each multiplier.
+		$limits = array(
+			'flakes'      => array( 0.1, 3 ),
+			'drift_depth' => array( 0, 4 ),
+			'drift_speed' => array( 0, 10 ),
+			'turbulence'  => array( 0, 3 ),
+		);
+
+		/**
+		 * Filter how the interactive snow behaves.
+		 * Each value is a multiplier: 1 is the default, 2 is double, and 0 turns that part off.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param array $tuning {
+		 *     @type float $flakes      How many flakes fall. 0.1 to 3.
+		 *     @type float $drift_depth How deep snow piles up along the bottom of the screen. 0 to 4.
+		 *     @type float $drift_speed How quickly that pile builds. 0 to 10.
+		 *     @type float $turbulence  How hard the pointer stirs the air. 0 to 3.
+		 * }
+		 */
+		$tuning = apply_filters( 'jetpack_holiday_snow_tuning', array_fill_keys( array_keys( $limits ), 1.0 ) );
+
+		$clean = array();
+		foreach ( $limits as $key => $range ) {
+			$value         = is_array( $tuning ) && isset( $tuning[ $key ] ) && is_numeric( $tuning[ $key ] ) ? (float) $tuning[ $key ] : 1.0;
+			$clean[ $key ] = min( $range[1], max( $range[0], $value ) );
+		}
+		return $clean;
 	}
 
 	/**
@@ -278,6 +318,17 @@ class Holiday_Snow {
 			plugins_url( 'build/holiday-snow/holiday-snow.css', \Automattic\Jetpack\Jetpack_Mu_Wpcom::BASE_FILE ),
 			array(),
 			\Automattic\Jetpack\Jetpack_Mu_Wpcom::PACKAGE_VERSION
+		);
+
+		wp_enqueue_script(
+			'holiday-snow',
+			plugins_url( 'build/holiday-snow/holiday-snow.js', \Automattic\Jetpack\Jetpack_Mu_Wpcom::BASE_FILE ),
+			array(),
+			\Automattic\Jetpack\Jetpack_Mu_Wpcom::PACKAGE_VERSION,
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
 		);
 	}
 
