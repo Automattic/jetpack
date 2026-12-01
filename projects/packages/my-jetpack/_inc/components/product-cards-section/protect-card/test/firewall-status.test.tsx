@@ -76,7 +76,7 @@ describe( 'FirewallStatus', () => {
 			'a host that provides its own firewall',
 			false,
 			{ waf_supported: false, waf_enabled: false, waf_provided_by_host: true },
-			'Your hosting provider runs a firewall for your site',
+			'Your host provides a firewall for your site',
 			'host',
 		],
 		[
@@ -84,7 +84,7 @@ describe( 'FirewallStatus', () => {
 			'a WordPress.com site, whose host provides the firewall',
 			false,
 			{ waf_supported: false, waf_enabled: false, waf_provided_by_host: true },
-			'WordPress.com runs a firewall for your site',
+			'WordPress.com provides a firewall for your site',
 			'host',
 			true,
 		],

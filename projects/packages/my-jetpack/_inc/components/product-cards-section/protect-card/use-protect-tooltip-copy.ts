@@ -218,11 +218,11 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 				title: __( 'Firewall: On', 'jetpack-my-jetpack' ),
 				text: isWpcomPlatform
 					? __(
-							'WordPress.com runs a firewall for your site, so you’re all set.',
+							'WordPress.com provides a firewall for your site, so you’re all set.',
 							'jetpack-my-jetpack'
 						)
 					: __(
-							'Your hosting provider runs a firewall for your site, so you’re all set.',
+							'Your host provides a firewall for your site, so you’re all set.',
 							'jetpack-my-jetpack'
 						),
 			},
