@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Avoid repeated database writes when concatenating unchanged CSS and JavaScript files.
