@@ -46,7 +46,7 @@ final class File_Paths extends Cacheable {
 			$this->set_cache_id( $id );
 		}
 
-		// Round up to keep the paths available for at least a month without rewriting them on every render.
+		// Add the existing lifetime to the next UTC midnight so repeat renders share one expiry.
 		$today = intdiv( time(), DAY_IN_SECONDS ) * DAY_IN_SECONDS;
 		update_option(
 			Transient::key( self::cache_prefix() . $id ),

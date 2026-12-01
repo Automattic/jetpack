@@ -339,7 +339,7 @@ class Functions_Service_Test extends Base_TestCase {
 		$this->assertSame( $id, jetpack_boost_page_optimize_get_issued_list( implode( ',', $paths ) . '?m=1' )->get_cache_id() );
 	}
 
-	public function test_stored_paths_expiry_renews_at_midnight_utc() {
+	public function test_stored_paths_option_renews_at_midnight_utc() {
 		$this->write_fixture( 'one.css', 'a{color:red}' );
 		$midnight = 20000 * DAY_IN_SECONDS;
 		$now      = $midnight;
@@ -350,14 +350,15 @@ class Functions_Service_Test extends Base_TestCase {
 			}
 		);
 
-		$expiries = array();
+		$options = array();
 		foreach ( array( $midnight + 1, $midnight + DAY_IN_SECONDS - 1, $midnight + DAY_IN_SECONDS ) as $now ) {
-			$id         = $this->store_list( array( '/one.css' ) );
-			$expiries[] = get_option( 'jb_transient_concat_paths_' . $id )['expire'];
+			$id        = $this->store_list( array( '/one.css' ) );
+			$options[] = get_option( 'jb_transient_concat_paths_' . $id );
 		}
 
 		$first_expiry = $midnight + MONTH_IN_SECONDS + DAY_IN_SECONDS;
-		$this->assertSame( array( $first_expiry, $first_expiry, $first_expiry + DAY_IN_SECONDS ), $expiries );
+		$this->assertSame( array( $first_expiry, $first_expiry, $first_expiry + DAY_IN_SECONDS ), array_column( $options, 'expire' ) );
+		$this->assertSame( $options[0], $options[1] );
 	}
 
 	public function test_static_route_refuses_the_older_form_of_an_issued_list() {
