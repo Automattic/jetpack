@@ -241,6 +241,59 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * On WoA, Protect keeps the slug only while a dashboard that has never been on waits for the connection.
+	 *
+	 * @param bool $available Whether the Jetpack plugin offers the dashboard module.
+	 * @param bool $active    Whether the module is on.
+	 * @param bool $was_on    Whether the dashboard has been on before.
+	 * @param bool $connected Whether the site is connected.
+	 * @param bool $waits     Whether the page claims the slug to report the wait.
+	 *
+	 * @dataProvider provide_awaiting_connection_sites
+	 */
+	#[DataProvider( 'provide_awaiting_connection_sites' )]
+	public function test_woa_protect_page_waits_for_the_connection( $available, $active, $was_on, $connected, $waits ) {
+		$this->set_up_protect_dashboard( $available, $active );
+		$this->set_connected( $connected );
+		if ( $was_on ) {
+			update_option( WPCOM_Scan::DASHBOARD_MODULE_ACTIVATED_OPTION, true );
+		}
+
+		$this->assertSame( $waits, WPCOM_Scan::should_register() );
+		if ( $waits ) {
+			$state = WPCOM_Scan::get_initial_state();
+			$this->assertSame( WPCOM_Scan::STATE_IN_PROGRESS, $state['state'] );
+			$this->assertTrue( $state['awaitingConnection'] );
+		}
+	}
+
+	/**
+	 * Data provider for test_woa_protect_page_waits_for_the_connection.
+	 *
+	 * @return array
+	 */
+	public static function provide_awaiting_connection_sites() {
+		return array(
+			'never on, connecting'     => array( true, false, false, false, true ),
+			// My Jetpack's turned-off page offers to turn it back on.
+			'never on, connected'      => array( true, false, false, true, false ),
+			'turned off, disconnected' => array( true, false, true, false, false ),
+			'on, disconnected'         => array( true, true, false, false, false ),
+			// As beside the standalone Protect plugin, which serves the slug itself.
+			'unavailable, connecting'  => array( false, false, false, false, false ),
+		);
+	}
+
+	/**
+	 * My Jetpack's turned-off page registers on `admin_menu` 100000 unless the slug is taken, and wins the route when both do.
+	 */
+	public function test_protect_page_registers_before_my_jetpack_stands_in() {
+		$this->assertLessThan( 100000, WPCOM_Scan::REGISTER_PRIORITY );
+		// After Jetpack's Admin_Menu (1000), so slug_is_claimed() sees a slug it registered.
+		$this->assertGreaterThan( 1000, WPCOM_Scan::REGISTER_PRIORITY );
+	}
+
+	/**
 	 * Put a WoA admin request on a connected site whose plan includes Scan, with the Protect dashboard module in the given state.
 	 *
 	 * @param bool $available Whether the Jetpack plugin offers the module.

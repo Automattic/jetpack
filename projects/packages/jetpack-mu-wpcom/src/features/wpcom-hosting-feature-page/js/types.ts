@@ -57,6 +57,8 @@ export type InitialState = {
 	hasRevertedTransfer: boolean;
 	/** Whether the site's last transfer failed. Only in the `activate` state. */
 	transferFailed: boolean;
+	/** Whether a WoA site's dashboard waits for the connection rather than a transfer. Only in the `in_progress` state. */
+	awaitingConnection?: boolean;
 	/** Whether a WoA buyer is back from checkout before the purchase reached the site. Only in the `upgrade` state. */
 	checkoutPending: boolean;
 	/** REST path reporting whether the purchase has reached the site. Only while `checkoutPending`. */
@@ -95,6 +97,11 @@ export type FeatureConfig = {
 	inProgress: {
 		title: string;
 		description: string;
+		/** Copy for a WoA site whose dashboard waits for the connection, for a feature that has one. */
+		awaitingConnection?: {
+			description: string;
+			note: string;
+		};
 	};
 	/** Shown to a WoA buyer back from checkout while the purchase reaches the site. */
 	checkoutPending: {

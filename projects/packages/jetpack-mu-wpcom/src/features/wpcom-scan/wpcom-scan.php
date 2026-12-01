@@ -8,6 +8,7 @@
 
 namespace Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Modules;
 
 require_once __DIR__ . '/../wpcom-hosting-feature-page/class-wpcom-hosting-feature-page.php';
@@ -57,6 +58,72 @@ class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 	 * without exposing Scan's UI. It is also what the dashboard's Scan page gates on.
 	 */
 	const FEATURE = 'SCAN_SELF_SERVE';
+
+	/**
+	 * Before My Jetpack's turned-off page on `admin_menu` 100000, which steps aside for a slug already registered.
+	 */
+	const REGISTER_PRIORITY = 99998;
+
+	/**
+	 * Also claim the slug on a WoA site whose plan includes Scan while its Protect dashboard waits for the connection.
+	 *
+	 * @return bool
+	 */
+	public static function should_register() {
+		if ( ! self::is_atomic() || ! self::has_feature() ) {
+			return parent::should_register();
+		}
+
+		return is_admin() && self::is_awaiting_connection();
+	}
+
+	/**
+	 * Whether a Protect dashboard that has never been on waits for the connection, as just after a transfer.
+	 *
+	 * Nobody turned it off: maybe_activate_protect_dashboard_module() turns it on once the connection is ready.
+	 *
+	 * @return bool
+	 */
+	public static function is_awaiting_connection() {
+		if ( get_option( self::DASHBOARD_MODULE_ACTIVATED_OPTION ) || ( new Connection_Manager() )->is_connected() ) {
+			return false;
+		}
+
+		$modules = new Modules();
+
+		// Unavailable beside the standalone Protect plugin, which serves the slug itself.
+		return ! $modules->is_active( self::DASHBOARD_MODULE )
+			&& in_array( self::DASHBOARD_MODULE, $modules->get_available(), true );
+	}
+
+	/**
+	 * Report the wait wherever should_register() kept the page for it.
+	 *
+	 * @param int $blog_id Blog ID.
+	 * @return string One of the STATE_* constants.
+	 */
+	public static function get_state( $blog_id ) {
+		if ( self::is_atomic() && self::has_feature() && self::is_awaiting_connection() ) {
+			return self::STATE_IN_PROGRESS;
+		}
+
+		return parent::get_state( $blog_id );
+	}
+
+	/**
+	 * The resolved prompt, flagging a WoA wait as one for the connection rather than a transfer.
+	 *
+	 * @return array
+	 */
+	public static function get_initial_state() {
+		$state = parent::get_initial_state();
+
+		if ( self::STATE_IN_PROGRESS === $state['state'] && self::is_atomic() ) {
+			$state['awaitingConnection'] = true;
+		}
+
+		return $state;
+	}
 
 	/**
 	 * Keep the Jetpack plugin's Protect dashboard off a WoA site whose plan lacks Scan, so this page's upgrade prompt keeps the slug.
