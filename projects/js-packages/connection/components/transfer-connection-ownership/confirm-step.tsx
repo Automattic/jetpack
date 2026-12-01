@@ -19,7 +19,9 @@ export interface TransferConfirmStepProps {
 	candidate: ConnectionOwnerCandidate;
 	/** The administrator handing ownership over. */
 	currentOwner?: ConnectionOwner | null;
-	/** Whether the current owner is also this connection's protected owner. */
+	/** Whether the viewer is the administrator handing ownership over. */
+	isViewerOwner?: boolean;
+	/** Whether the viewer is the current owner and this connection's protected owner. */
 	isProtectedOwner?: boolean;
 	/** A failed transfer's message, if any. */
 	error?: string;
@@ -34,6 +36,7 @@ export interface TransferConfirmStepProps {
 const TransferConfirmStep = ( {
 	candidate,
 	currentOwner,
+	isViewerOwner,
 	isProtectedOwner,
 	error,
 }: TransferConfirmStepProps ) => {
@@ -78,7 +81,9 @@ const TransferConfirmStep = ( {
 						candidate.displayName
 					) }
 				</li>
-				<li>{ __( "You'll stay connected as a regular user.", 'jetpack-connection-js' ) }</li>
+				{ isViewerOwner && (
+					<li>{ __( "You'll stay connected as a regular user.", 'jetpack-connection-js' ) }</li>
+				) }
 				{ isProtectedOwner && (
 					<li>
 						{ sprintf(

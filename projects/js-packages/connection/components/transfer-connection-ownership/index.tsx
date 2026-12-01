@@ -4,12 +4,12 @@
 import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { Button, Stack } from '@wordpress/ui';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 /**
  * Internal dependencies
  */
 import { STORE_ID } from '../../state/store';
-import { isConnectionOwner } from '../../types';
+import { isConnectionOwner, type ConnectionScriptData } from '../../types';
 import OwnerCandidateList from './candidate-list';
 import TransferConfirmStep from './confirm-step';
 import TransferDoneStep from './done-step';
@@ -77,11 +77,22 @@ const TransferConnectionOwnership = ( {
 	useEffect( () => {
 		onBusyChange?.( isTransferring );
 	}, [ isTransferring, onBusyChange ] );
-	// True only of the connection owner, who is the person transferring: hence "you're".
-	const isProtectedOwner = useSelect(
+	const currentUser = useSelect(
+		( select: StoreSelector ) =>
+			(
+				select( STORE_ID ).getUserConnectionData() as
+					Partial< ConnectionScriptData[ 'userConnectionData' ] > | undefined
+			 )?.currentUser,
+		[]
+	);
+	// Settled on mount: a completed transfer moves isMaster, and the done step describes the viewer as they were.
+	const [ isViewerOwner ] = useState( () => !! currentUser?.isMaster );
+	// Read as the viewer's own state, hence "you're": the store answers it for the site.
+	const hasProtectedOwner = useSelect(
 		( select: StoreSelector ) => !! select( STORE_ID ).getHasProtectedOwner(),
 		[]
 	);
+	const isProtectedOwner = isViewerOwner && hasProtectedOwner;
 	const currentOwner = useSelect( ( select: StoreSelector ) => {
 		const owner = select( STORE_ID ).getConnectionOwner();
 		return isConnectionOwner( owner ) ? owner : null;
@@ -90,7 +101,11 @@ const TransferConnectionOwnership = ( {
 	if ( 'done' === step && selectedCandidate ) {
 		return (
 			<Stack direction="column" gap="lg" className="jp-connection__transfer-ownership-form">
-				<TransferDoneStep candidate={ selectedCandidate } />
+				<TransferDoneStep
+					candidate={ selectedCandidate }
+					isViewerOwner={ isViewerOwner }
+					isViewerNewOwner={ selectedCandidate.id === currentUser?.id }
+				/>
 			</Stack>
 		);
 	}
@@ -107,11 +122,17 @@ const TransferConnectionOwnership = ( {
 				<TransferConfirmStep
 					candidate={ selectedCandidate }
 					currentOwner={ currentOwner }
+					isViewerOwner={ isViewerOwner }
 					isProtectedOwner={ isProtectedOwner }
 					error={ error }
 				/>
 
-				<Stack direction="row" align="center" justify="flex-end" gap="sm">
+				<Stack
+					direction="row"
+					align="center"
+					gap="sm"
+					className="jp-connection__transfer-ownership__actions"
+				>
 					<Button variant="minimal" onClick={ back } disabled={ isTransferring }>
 						{ __( 'Back', 'jetpack-connection-js' ) }
 					</Button>
@@ -138,7 +159,12 @@ const TransferConnectionOwnership = ( {
 			/>
 
 			{ ( isLoading || hasCandidates ) && (
-				<Stack direction="row" align="center" justify="flex-end" gap="sm">
+				<Stack
+					direction="row"
+					align="center"
+					gap="sm"
+					className="jp-connection__transfer-ownership__actions"
+				>
 					<Button variant="solid" onClick={ confirm } disabled={ ! selectedId }>
 						{ __( 'Continue', 'jetpack-connection-js' ) }
 					</Button>

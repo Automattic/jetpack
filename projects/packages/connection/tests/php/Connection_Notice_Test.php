@@ -8,6 +8,8 @@
 namespace Automattic\Jetpack\Connection;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Status\Cache as StatusCache;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,9 +18,14 @@ use PHPUnit\Framework\TestCase;
 class Connection_Notice_Test extends TestCase {
 
 	/**
-	 * Handle of the script that drives the "choose new owner" form.
+	 * Handle of the script that mounts the transfer flow.
 	 */
-	const OWNER_SCRIPT_HANDLE = 'jetpack-connection-owner-notice';
+	const OWNER_SCRIPT_HANDLE = 'jetpack-connection-delete-owner-notice';
+
+	/**
+	 * The text of the body shown where the owner cannot be changed.
+	 */
+	const CANNOT_TRANSFER_TEXT = 'The connection owner cannot be changed from this page.';
 
 	/**
 	 * Database query filter.
@@ -65,6 +72,13 @@ class Connection_Notice_Test extends TestCase {
 		$this->assertMatchesRegularExpression( '#Connect to WordPress.com#i', $output );
 		$this->assertMatchesRegularExpression( '#https:\/\/jetpack\.wordpress\.com\/jetpack\.authorize\/1\/\?response_type=code#i', $output ); // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText
 		$this->assertFalse( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
+		$this->assertStringContainsString( 'from=delete_connection_owner_notice', $output );
+
+		// Back to the Users list, never to this screen and its nonce.
+		preg_match( "#href='([^']*jetpack\.authorize[^']*)'#", $output, $matches );
+		wp_parse_str( (string) wp_parse_url( html_entity_decode( $matches[1] ), PHP_URL_QUERY ), $authorize_args );
+		wp_parse_str( (string) wp_parse_url( $authorize_args['redirect_uri'], PHP_URL_QUERY ), $return_args );
+		$this->assertSame( admin_url( 'users.php' ), $return_args['redirect'] );
 
 		\Jetpack_Options::update_option( 'user_tokens', $tokens );
 	}
@@ -73,46 +87,105 @@ class Connection_Notice_Test extends TestCase {
 	 * Testing the "choose new owner" notice.
 	 */
 	public function test_delete_user_change_owner_notice() {
-		$notice = new Connection_Notice();
+		$output = $this->render_notice();
 
-		ob_start();
-		$notice->delete_user_update_connection_owner_notice();
-		$output = ob_get_clean();
-
-		$this->assertMatchesRegularExpression( '#Set new connection owner#i', $output );
-		$this->assertStringNotContainsString( '<script', $output );
-
+		$this->assertStringContainsString( 'id="jetpack-delete-owner-notice-transfer"', $output );
+		$this->assertStringNotContainsString( self::CANNOT_TRANSFER_TEXT, $output );
 		$this->assertTrue( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
-
-		$inline_script = implode( '', (array) wp_scripts()->get_data( self::OWNER_SCRIPT_HANDLE, 'after' ) );
-		$this->assertStringContainsString( 'http://example.org/index.php?rest_route=/jetpack/v4/connection/owner', $inline_script );
-		$this->assertStringContainsString( 'jp-switch-connection-owner', $inline_script );
 	}
 
 	/**
-	 * A translation is attacker-adjacent input: it must reach the script as a JSON literal, so that
-	 * quotes, backslashes or newlines in it cannot terminate the string and break the script.
+	 * Where the owner cannot be changed, the notice says so instead of offering a transfer.
+	 *
+	 * @dataProvider provide_untransferable_sites
+	 *
+	 * @param array    $constants    Constants that describe the host.
+	 * @param int|null $anchor_wpcom The WordPress.com user ID ownership is locked to, if any.
 	 */
-	public function test_delete_user_change_owner_notice_encodes_the_fallback_message() {
-		$translation = 'Backslash \\ and "quotes" and a' . "\n" . 'newline.';
+	#[DataProvider( 'provide_untransferable_sites' )]
+	public function test_delete_user_cannot_transfer_notice( $constants, $anchor_wpcom ) {
+		foreach ( $constants as $name => $value ) {
+			Constants::set_constant( $name, $value );
+		}
+		if ( $anchor_wpcom ) {
+			Protected_Owner::set( $anchor_wpcom, $this->fake_users[0] );
+			Utils::set_wpcom_user_id( $this->fake_users[0], $anchor_wpcom );
+		}
 
-		$filter = function ( $translated, $text ) use ( $translation ) {
-			return 'An error occurred. Please try again.' === $text ? $translation : $translated;
-		};
-		add_filter( 'gettext', $filter, 10, 2 );
+		$output = $this->render_notice();
 
+		$this->assertStringContainsString( self::CANNOT_TRANSFER_TEXT, $output );
+		$this->assertStringNotContainsString( 'jetpack-delete-owner-notice-transfer', $output );
+		$this->assertStringNotContainsString( 'Connect to WordPress.com', $output );
+		$this->assertFalse( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
+	}
+
+	/**
+	 * Data provider for test_delete_user_cannot_transfer_notice.
+	 *
+	 * @return array
+	 */
+	public static function provide_untransferable_sites() {
+		return array(
+			'WordPress.com on Atomic'   => array(
+				array(
+					'ATOMIC_SITE_ID'       => 1,
+					'ATOMIC_CLIENT_ID'     => 1,
+					'WPCOMSH__PLUGIN_FILE' => 'wpcomsh.php',
+				),
+				null,
+			),
+			'VIP'                       => array( array( 'WPCOM_IS_VIP_ENV' => true ), null ),
+			'locked to another account' => array( array(), 555 ),
+		);
+	}
+
+	/**
+	 * The protected owner may move a locked connection, once connected.
+	 *
+	 * @dataProvider provide_protected_owner_viewer
+	 *
+	 * @param bool   $is_connected Whether the viewer is connected.
+	 * @param string $expected     What the notice offers them.
+	 */
+	#[DataProvider( 'provide_protected_owner_viewer' )]
+	public function test_delete_user_notice_for_the_protected_owner( $is_connected, $expected ) {
+		Protected_Owner::set( 777, $this->fake_users[1] );
+		Utils::set_wpcom_user_id( $this->fake_users[0], 888 );
+		Utils::set_wpcom_user_id( $this->fake_users[1], 777 );
+		if ( ! $is_connected ) {
+			\Jetpack_Options::update_option( 'user_tokens', array( $this->fake_users[0] => 'asd123.asd123.' . $this->fake_users[0] ) );
+		}
+
+		$output = $this->render_notice();
+
+		$this->assertStringContainsString( $expected, $output );
+		$this->assertStringNotContainsString( self::CANNOT_TRANSFER_TEXT, $output );
+	}
+
+	/**
+	 * Data provider for test_delete_user_notice_for_the_protected_owner.
+	 *
+	 * @return array
+	 */
+	public static function provide_protected_owner_viewer() {
+		return array(
+			'connected'     => array( true, 'jetpack-delete-owner-notice-transfer' ),
+			'not connected' => array( false, 'Connect to WordPress.com' ),
+		);
+	}
+
+	/**
+	 * Render the notice for the request set up in setUp().
+	 *
+	 * @return string
+	 */
+	private function render_notice() {
 		$notice = new Connection_Notice();
 
 		ob_start();
 		$notice->delete_user_update_connection_owner_notice();
-		ob_end_clean();
-
-		remove_filter( 'gettext', $filter, 10 );
-
-		$inline_script = implode( '', (array) wp_scripts()->get_data( self::OWNER_SCRIPT_HANDLE, 'after' ) );
-
-		$this->assertSame( 1, preg_match( '/message \|\| ([^\n]+);/', $inline_script, $matches ) );
-		$this->assertSame( esc_html( $translation ), json_decode( $matches[1] ) );
+		return ob_get_clean();
 	}
 
 	/**
@@ -208,10 +281,12 @@ class Connection_Notice_Test extends TestCase {
 		\Jetpack_Options::delete_option( 'user_tokens' );
 		\Jetpack_Options::delete_option( 'id' );
 		\Jetpack_Options::delete_option( 'master_user' );
+		\Jetpack_Options::delete_option( Protected_Owner::OPTION );
 
 		remove_filter( 'wordbless_wpdb_query_results', $this->users_query_filter, 10 );
 
 		Constants::clear_constants();
+		StatusCache::clear();
 
 		wp_destroy_current_session();
 
