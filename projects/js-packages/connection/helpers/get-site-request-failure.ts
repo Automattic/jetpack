@@ -62,7 +62,7 @@ export function getSiteRequestFailureCause(
  * @param value - The value.
  * @return True for a non-null object.
  */
-function isObject( value: unknown ): value is Record< string, unknown > {
+export function isObject( value: unknown ): value is Record< string, unknown > {
 	return typeof value === 'object' && value !== null;
 }
 

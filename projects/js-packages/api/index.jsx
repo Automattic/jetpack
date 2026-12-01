@@ -623,12 +623,7 @@ function checkStatus( response ) {
 
 	return response
 		.json()
-		.catch( () => {
-			// Kept so a firewall's block page (403) can be told apart from extra output.
-			const err = new JsonParseError();
-			err.status = response.status;
-			throw err;
-		} )
+		.catch( e => catchJsonParseError( e, false, undefined, response.status ) )
 		.then( json => {
 			const error = new Error( `${ json.message } (Status ${ response.status })` );
 			error.response = json;
@@ -653,9 +648,13 @@ function parseJsonResponse( response ) {
  * @param {Error}   e          - the error
  * @param {boolean} redirected - are we being redirected?
  * @param {string}  url        - the URL that returned the error
+ * @param {number}  status     - the HTTP status of an error response, so a firewall's 403 page isn't read as extra output
  */
-function catchJsonParseError( e, redirected, url ) {
+function catchJsonParseError( e, redirected, url, status ) {
 	const err = redirected ? new JsonParseAfterRedirectError( url ) : new JsonParseError();
+	if ( status ) {
+		err.status = status;
+	}
 	throw err;
 }
 

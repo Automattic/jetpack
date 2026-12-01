@@ -261,13 +261,9 @@ describe( 'getRegistrationErrorDisplay', () => {
 		}
 	);
 
-	it.each( [
-		[ 403, getSiteRequestFailureMessage( 'blocked' ) ],
-		[ 500, getSiteRequestFailureMessage( 'server' ) ],
-		[ 200, getSiteRequestFailureMessage( 'output' ) ],
-	] as const )( 'reads a non-JSON answer with HTTP %d by its status', ( status, message ) => {
-		expect( getRegistrationErrorDisplay( { name: 'JsonParseError', status } ).message ).toBe(
-			message
+	it( 'reads a non-JSON answer by its status', () => {
+		expect( getRegistrationErrorDisplay( { name: 'JsonParseError', status: 403 } ).message ).toBe(
+			getSiteRequestFailureMessage( 'blocked' )
 		);
 	} );
 

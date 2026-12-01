@@ -1,18 +1,9 @@
 import {
 	getSiteRequestErrorStatus,
 	getSiteRequestFailureCause,
+	isObject,
 } from '../../helpers/get-site-request-failure.ts';
 import type { IdentityCrisisErrorCause } from './types';
-
-/**
- * Whether a value can be read by key.
- *
- * @param value - The value.
- * @return True for a non-null object.
- */
-function isObject( value: unknown ): value is Record< string, unknown > {
-	return typeof value === 'object' && value !== null;
-}
 
 /**
  * Classify what an `@automattic/jetpack-api` request rejected with.

@@ -323,7 +323,7 @@ describe( 'useIdentityCrisisActions', () => {
 
 describe( 'getIdentityCrisisErrorCause and getIdentityCrisisErrorCode', () => {
 	it.each( [
-		// One shared row: the rest is covered by `getSiteRequestFailureCause()`'s own test.
+		// Shared rows: the rest is covered by `getSiteRequestFailureCause()`'s own test.
 		[ new clientErrors.FetchNetworkError(), 'offline', 'FetchNetworkError' ],
 		[
 			Object.assign( new clientErrors.JsonParseError(), { status: 403 } ),
