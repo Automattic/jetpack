@@ -10,9 +10,9 @@ namespace Automattic\Jetpack\Podcast\Tests;
 use Automattic\Jetpack\Podcast\Podcast;
 use PHPUnit\Framework\Attributes\CoversClass;
 use WorDBless\BaseTestCase;
-use WP_Term;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
+use WP_Term;
 
 /**
  * @covers \Automattic\Jetpack\Podcast\Podcast
