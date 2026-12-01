@@ -730,6 +730,47 @@ class Backup_Product_Test extends TestCase {
 	}
 
 	/**
+	 * A summary cached for this site is served without asking WPCOM.
+	 */
+	public function test_latest_backup_is_reused_for_the_site() {
+		Jetpack_Options::update_option( 'id', 123 );
+		$summary = array(
+			'state'            => 'complete',
+			'last_backup_time' => '2026-09-08T14:05:00+00:00',
+		);
+		set_transient( Backup::LATEST_BACKUP_TRANSIENT_PREFIX . '123', $summary );
+		add_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+
+		$response = Backup::get_site_backup_latest();
+		remove_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+
+		$this->assertSame( $summary, $response->get_data() );
+	}
+
+	/**
+	 * A failed lookup is not stored, so the next visit asks WPCOM again.
+	 */
+	public function test_failed_latest_backup_lookup_is_not_cached() {
+		Jetpack_Options::update_option( 'id', 123 );
+		add_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+
+		$response = Backup::get_site_backup_latest();
+		remove_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $response );
+		$this->assertFalse( get_transient( Backup::LATEST_BACKUP_TRANSIENT_PREFIX . '123' ) );
+	}
+
+	/**
+	 * Fails any HTTP request.
+	 *
+	 * @return \WP_Error
+	 */
+	public function fail_any_request() {
+		return new \WP_Error( 'http_request_failed', 'No requests expected.' );
+	}
+
+	/**
 	 * Tests summarize_latest_backups() reads the newest backup records.
 	 *
 	 * @param array   $backups Backup records, newest first.

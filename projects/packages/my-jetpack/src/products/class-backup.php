@@ -42,6 +42,20 @@ class Backup extends Hybrid_Product {
 	public const UNDO_EVENT_CACHE_DURATION = 5 * MINUTE_IN_SECONDS;
 
 	/**
+	 * Prefix of the per-site transient that keeps the latest backup summary
+	 *
+	 * @var string
+	 */
+	public const LATEST_BACKUP_TRANSIENT_PREFIX = 'my-jetpack-backup-latest-';
+
+	/**
+	 * How long, in seconds, the latest backup summary is reused, kept short so a running backup shows up soon
+	 *
+	 * @var int
+	 */
+	public const LATEST_BACKUP_CACHE_DURATION = MINUTE_IN_SECONDS;
+
+	/**
 	 * The product slug
 	 *
 	 * @var string
@@ -310,6 +324,13 @@ class Backup extends Hybrid_Product {
 	 * @return \WP_REST_Response|WP_Error
 	 */
 	public static function get_site_backup_latest() {
+		$transient_key = self::LATEST_BACKUP_TRANSIENT_PREFIX . (int) \Jetpack_Options::get_option( 'id' );
+
+		$cached = get_transient( $transient_key );
+		if ( is_array( $cached ) ) {
+			return rest_ensure_response( $cached );
+		}
+
 		$backups = self::get_latest_backups();
 
 		if ( is_wp_error( $backups ) || ! is_array( $backups ) ) {
@@ -320,7 +341,10 @@ class Backup extends Hybrid_Product {
 			);
 		}
 
-		return rest_ensure_response( self::summarize_latest_backups( $backups ) );
+		$summary = self::summarize_latest_backups( $backups );
+		set_transient( $transient_key, $summary, self::LATEST_BACKUP_CACHE_DURATION );
+
+		return rest_ensure_response( $summary );
 	}
 
 	/**
