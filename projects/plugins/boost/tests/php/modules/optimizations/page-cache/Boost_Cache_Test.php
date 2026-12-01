@@ -58,6 +58,13 @@ class Boost_Cache_Test extends TestCase {
 		);
 	}
 
+	public function test_post_deletes_reach_the_site_wide_rebuild() {
+		$cache = ( new \ReflectionClass( Boost_Cache::class ) )->newInstanceWithoutConstructor();
+		$cache->init_actions();
+
+		$this->assertNotFalse( has_action( 'deleted_post', array( $cache, 'rebuild_on_site_wide_post_delete' ) ) );
+	}
+
 	/**
 	 * @dataProvider deleted_posts
 	 */
