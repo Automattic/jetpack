@@ -425,6 +425,41 @@ class REST_Controller_Test extends Stats_TestCase {
 		$this->assertSame( array( 'administrator' ), Stats_Options::get_option( 'roles' ) );
 	}
 
+	public function test_single_resource_stats_read_as_unknown_to_a_stats_viewer_who_cannot_open_the_post() {
+		$reader_id = wp_insert_user(
+			array(
+				'user_login' => 'stats_post_reader',
+				'user_pass'  => 'pass',
+				'role'       => 'subscriber',
+			)
+		);
+		wp_set_current_user( $reader_id );
+		$grant_view_stats = static function ( $caps ) {
+			$caps['view_stats'] = true;
+			return $caps;
+		};
+		add_filter( 'user_has_cap', $grant_view_stats );
+		$status_of = function ( string $resource, string $post_status ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_status' => $post_status,
+					'post_author' => $this->admin_id,
+				)
+			);
+			return $this->server->dispatch( new WP_REST_Request( 'GET', "/jetpack/v4/stats-app/sites/999/stats/$resource/$post_id" ) )->get_status();
+		};
+
+		$private_post  = $status_of( 'post', 'private' );
+		$private_video = $status_of( 'video', 'draft' );
+		$public_post   = $status_of( 'post', 'publish' );
+		remove_filter( 'user_has_cap', $grant_view_stats );
+
+		$this->assertSame( 404, $private_post );
+		$this->assertSame( 404, $private_video );
+		$this->assertNotSame( 404, $public_post );
+	}
+
 	public function test_settings_read_leaves_out_roles_hidden_from_editable_roles() {
 		wp_set_current_user( $this->admin_id );
 		$hide_editor = static function ( $roles ) {

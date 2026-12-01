@@ -669,6 +669,12 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_single_resource_stats( $req ) {
+		// Stats access can go to any role, and WPCOM cannot tell who asks: the request is signed as the site.
+		$post = get_post( intval( $req->get_param( 'resource_id' ) ) );
+		if ( $post && ! is_post_publicly_viewable( $post ) && ! current_user_can( 'read_post', $post->ID ) ) {
+			return new WP_Error( 'unknown_post', __( 'Unknown post', 'jetpack-stats-admin' ), array( 'status' => 404 ) );
+		}
+
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'post':
 				return $this->wpcom_stats->get_post_views(

@@ -400,6 +400,15 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			);
 		}
 
+		if ( ! $this->can_open_stats_post( $endpoint ) ) {
+			// What WPCOM answers for a post it does not know.
+			return new WP_Error(
+				'unknown_post',
+				__( 'Unknown post', 'jetpack-premium-analytics-pkg' ),
+				array( 'status' => 404 )
+			);
+		}
+
 		$version = (string) $request->get_param( 'version' );
 
 		$config = $this->config_for( $endpoint );
@@ -417,6 +426,26 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 				'inject_user_email' => ! empty( $config['inject_user_email'] ),
 			)
 		);
+	}
+
+	/**
+	 * Whether the current user may open the post a per-post Stats endpoint names.
+	 *
+	 * Stats access can go to any role, and WPCOM cannot ask: the request is signed as the site.
+	 * A post this site no longer holds passes, since its stats outlive it.
+	 *
+	 * @param string $endpoint The validated sub-path.
+	 *
+	 * @return bool
+	 */
+	private function can_open_stats_post( string $endpoint ): bool {
+		if ( ! preg_match( '#^stats/+(?:post|video)/+(\d+)#i', $endpoint, $matches ) ) {
+			return true;
+		}
+
+		$post = get_post( (int) $matches[1] );
+
+		return ! $post || is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID );
 	}
 
 	/**
