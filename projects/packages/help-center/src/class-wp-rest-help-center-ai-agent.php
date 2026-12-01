@@ -59,43 +59,9 @@ class WP_REST_Help_Center_AI_Agent extends WP_REST_Help_Center_Controller {
 	 * @return \WP_REST_Response|\WP_Error|null The reply when it isn't a stream. Streamed replies end the request.
 	 */
 	public function send_message( \WP_REST_Request $request ) {
-		$path               = '/ai/agent/' . $request->get_url_params()['agent_id'];
-		$curl_handle        = null;
 		$this->is_streaming = false;
 
-		$capture_handle = static function ( $handle, $parsed_args, $url ) use ( &$curl_handle, $path ) {
-			$url_path    = (string) wp_parse_url( $url, PHP_URL_PATH );
-			$curl_handle = substr( $url_path, -strlen( $path ) ) === $path ? $handle : null;
-		};
-		$forward_chunk  = function ( $chunk ) use ( &$curl_handle ) {
-			// The chunk hook doesn't say which response a chunk is from, or whether it's an error.
-			if ( $curl_handle && self::is_event_stream( curl_getinfo( $curl_handle, CURLINFO_RESPONSE_CODE ), curl_getinfo( $curl_handle, CURLINFO_CONTENT_TYPE ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_getinfo
-				$this->send_chunk( $chunk );
-			}
-		};
-
-		add_action( 'http_api_curl', $capture_handle, 10, 3 );
-		add_action( 'requests-request.progress', $forward_chunk );
-
-		try {
-			$response = $this->wpcom_request_client->request(
-				$path,
-				'2',
-				array(
-					'method'  => 'POST',
-					'timeout' => 120,
-					'headers' => array(
-						'Content-Type' => 'application/json',
-						'Accept'       => 'text/event-stream',
-					),
-				),
-				// Decoding and encoding the message again would turn its empty objects into arrays.
-				$request->get_body()
-			);
-		} finally {
-			remove_action( 'http_api_curl', $capture_handle, 10 );
-			remove_action( 'requests-request.progress', $forward_chunk );
-		}
+		$response = $this->request_reply( '/ai/agent/' . $request->get_url_params()['agent_id'], $request->get_body() );
 
 		// Part of the reply was sent, so a late failure can only end it.
 		if ( $this->is_streaming ) {
@@ -123,6 +89,51 @@ class WP_REST_Help_Center_AI_Agent extends WP_REST_Help_Center_Controller {
 		}
 
 		return $rest_response;
+	}
+
+	/**
+	 * Send a message to the agent, and send its reply to the browser as it arrives.
+	 *
+	 * @param string $path Path of the agent.
+	 * @param string $body JSON-RPC message.
+	 * @return array|\WP_Error The complete response, whether or not any of it was sent.
+	 */
+	private function request_reply( $path, $body ) {
+		$curl_handle = null;
+
+		$capture_handle = static function ( $handle, $parsed_args, $url ) use ( &$curl_handle, $path ) {
+			$url_path    = (string) wp_parse_url( $url, PHP_URL_PATH );
+			$curl_handle = substr( $url_path, -strlen( $path ) ) === $path ? $handle : null;
+		};
+		$forward_chunk  = function ( $chunk ) use ( &$curl_handle ) {
+			// The chunk hook doesn't say which response a chunk is from, or whether it's an error.
+			if ( $curl_handle && self::is_event_stream( curl_getinfo( $curl_handle, CURLINFO_RESPONSE_CODE ), curl_getinfo( $curl_handle, CURLINFO_CONTENT_TYPE ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_getinfo
+				$this->send_chunk( $chunk );
+			}
+		};
+
+		add_action( 'http_api_curl', $capture_handle, 10, 3 );
+		add_action( 'requests-request.progress', $forward_chunk );
+
+		try {
+			return $this->wpcom_request_client->request(
+				$path,
+				'2',
+				array(
+					'method'  => 'POST',
+					'timeout' => 120,
+					'headers' => array(
+						'Content-Type' => 'application/json',
+						'Accept'       => 'text/event-stream',
+					),
+				),
+				// Decoding and encoding the message again would turn its empty objects into arrays.
+				$body
+			);
+		} finally {
+			remove_action( 'http_api_curl', $capture_handle, 10 );
+			remove_action( 'requests-request.progress', $forward_chunk );
+		}
 	}
 
 	/**
