@@ -19,7 +19,6 @@ export {
 	type StackedAreaChartProps,
 	type StackedAreaSeries,
 } from './chart-stacked-area';
-export { DIMMED_SERIES_OPACITY } from '@jetpack-premium-analytics/externals';
 export {
 	ComparativeBarChart,
 	type ComparativeBarChartProps,
