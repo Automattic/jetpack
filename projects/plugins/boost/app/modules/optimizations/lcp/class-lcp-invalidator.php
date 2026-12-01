@@ -24,6 +24,7 @@ class LCP_Invalidator {
 		add_action( 'jetpack_boost_environment_changed', array( self::class, 'handle_environment_change' ) );
 		add_action( 'post_updated', array( self::class, 'handle_post_update' ) );
 		add_action( 'save_post', array( self::class, 'handle_style_save' ), 10, 3 );
+		add_action( 'deleted_post', array( self::class, 'handle_template_reset' ), 10, 2 );
 		add_action( self::STYLE_REANALYSIS_HOOK, array( self::class, 'reanalyze_cornerstone_pages' ) );
 	}
 
@@ -108,6 +109,20 @@ class LCP_Invalidator {
 
 		// One Site Editor save writes several of these, and the cloud caps LCP URLs per hour, so wait for the last.
 		self::schedule_style_reanalysis();
+	}
+
+	/**
+	 * Treat a template reset as a save, as Environment_Change_Detector::handle_template_reset() does.
+	 *
+	 * @since $$next-version$$
+	 * @param int           $post_id The deleted post's ID.
+	 * @param \WP_Post|null $post    The deleted post.
+	 * @return void
+	 */
+	public static function handle_template_reset( $post_id, $post = null ) {
+		if ( $post instanceof \WP_Post && in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) ) {
+			self::handle_style_save( $post_id, $post );
+		}
 	}
 
 	/**

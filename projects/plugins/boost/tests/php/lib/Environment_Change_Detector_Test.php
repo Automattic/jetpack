@@ -48,39 +48,46 @@ class Environment_Change_Detector_Test extends BaseTestCase {
 	 * @dataProvider saves
 	 */
 	#[DataProvider( 'saves' )]
-	public function test_a_save_reports_its_change_type( $post_type, $post_status, $is_update, $expected ) {
+	public function test_a_save_reports_its_change_type( $post_type, $post_status, $last_write, $expected ) {
 		$id = wp_insert_post(
 			array(
 				'post_type'   => $post_type,
-				'post_status' => $is_update ? 'draft' : $post_status,
+				'post_status' => 'update' === $last_write ? 'draft' : $post_status,
 				'post_title'  => 'Saved',
 			)
 		);
 
-		if ( $is_update ) {
+		if ( 'update' === $last_write ) {
 			wp_update_post(
 				array(
 					'ID'          => $id,
 					'post_status' => $post_status,
 				)
 			);
+		} elseif ( 'delete' === $last_write ) {
+			$this->change_type = null;
+			wp_delete_post( $id, true );
 		}
 
 		$this->assertSame( $expected, $this->change_type );
 	}
 
 	/**
+	 * Post type, status, the last write (insert, update or force-delete), and the change type reported.
+	 *
 	 * @return array[]
 	 */
 	public static function saves() {
 		return array(
-			'Global Styles'                 => array( 'wp_global_styles', 'publish', true, Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
-			'Global Styles created by core' => array( 'wp_global_styles', 'publish', false, null ),
-			'the first Additional CSS'      => array( 'custom_css', 'publish', false, Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
-			'a template'                    => array( 'wp_template', 'publish', false, Environment_Change_Detector::ENV_CHANGE_POST_SAVED ),
-			'a page'                        => array( 'page', 'publish', false, Environment_Change_Detector::ENV_CHANGE_PAGE_SAVED ),
-			'draft Additional CSS'          => array( 'custom_css', 'draft', false, null ),
-			'a navigation menu'             => array( 'wp_navigation', 'publish', false, null ),
+			'Global Styles'                 => array( 'wp_global_styles', 'publish', 'update', Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
+			'Global Styles created by core' => array( 'wp_global_styles', 'publish', 'insert', null ),
+			'the first Additional CSS'      => array( 'custom_css', 'publish', 'insert', Environment_Change_Detector::ENV_CHANGE_STYLES_SAVED ),
+			'a template'                    => array( 'wp_template', 'publish', 'insert', Environment_Change_Detector::ENV_CHANGE_POST_SAVED ),
+			'a template part reset'         => array( 'wp_template_part', 'publish', 'delete', Environment_Change_Detector::ENV_CHANGE_POST_SAVED ),
+			'a post deleted'                => array( 'post', 'publish', 'delete', null ),
+			'a page'                        => array( 'page', 'publish', 'insert', Environment_Change_Detector::ENV_CHANGE_PAGE_SAVED ),
+			'draft Additional CSS'          => array( 'custom_css', 'draft', 'insert', null ),
+			'a navigation menu'             => array( 'wp_navigation', 'publish', 'insert', null ),
 		);
 	}
 

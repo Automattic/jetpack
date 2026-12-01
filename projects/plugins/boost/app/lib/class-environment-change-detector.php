@@ -41,6 +41,7 @@ class Environment_Change_Detector {
 	public function register_hooks() {
 		add_action( 'after_switch_theme', array( $this, 'handle_theme_change' ) );
 		add_action( 'save_post', array( $this, 'handle_post_change' ), 10, 3 );
+		add_action( 'deleted_post', array( $this, 'handle_template_reset' ), 10, 2 );
 		add_action( 'activated_plugin', array( $this, 'handle_plugin_change' ) );
 		add_action( 'deactivated_plugin', array( $this, 'handle_plugin_change' ) );
 	}
@@ -62,6 +63,18 @@ class Environment_Change_Detector {
 		}
 
 		$this->do_action( false, $this->get_post_change_type( $post ) );
+	}
+
+	/**
+	 * Treat a template reset as a save: core resets a customised template by deleting its post.
+	 *
+	 * @param int           $post_id The deleted post's ID.
+	 * @param \WP_Post|null $post    The deleted post.
+	 */
+	public function handle_template_reset( $post_id, $post = null ) {
+		if ( $post instanceof \WP_Post && in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) ) {
+			$this->handle_post_change( $post_id, $post, true );
+		}
 	}
 
 	public function handle_theme_change() {
