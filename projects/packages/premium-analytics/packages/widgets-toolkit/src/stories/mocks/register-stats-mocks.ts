@@ -7,6 +7,7 @@
  * External dependencies
  */
 import apiFetch from '@wordpress/api-fetch';
+import { format, subDays } from 'date-fns';
 import type { APIFetchMiddleware, APIFetchOptions } from '@wordpress/api-fetch';
 
 const STATS_BASE = '/jetpack-premium-analytics/v1/proxy/v1.1/stats';
@@ -214,11 +215,14 @@ const MOCK_CLICKS_COMPARISON = {
 	},
 };
 
+// Two posts fall inside the default range, so the stories draw the published-in-period mark.
+const daysAgo = ( days: number ) => format( subDays( new Date(), days ), 'yyyy-MM-dd' );
+
 const MOCK_TOP_POSTS_POSTVIEWS = [
 	{
 		id: 1,
 		href: 'https://example.com/hello-world/',
-		date: '2026-06-01',
+		date: daysAgo( 2 ),
 		title: 'Hello World Post',
 		type: 'post',
 		status: 'publish',
@@ -251,7 +255,7 @@ const MOCK_TOP_POSTS_POSTVIEWS = [
 	{
 		id: 4,
 		href: 'https://example.com/build-times/',
-		date: '2026-06-18',
+		date: daysAgo( 4 ),
 		title: 'How we cut our build times in half',
 		type: 'post',
 		status: 'publish',
@@ -1275,6 +1279,20 @@ function buildStatsLocationViewsResponse(
 	};
 }
 
+/** One row per URL, as the `top-ai-urls` template answers: paths, and not only pages. */
+const MOCK_TOP_AI_URLS = [
+	[ '/', 9120 ],
+	[ '/robots.txt', 7480 ],
+	[ '/2026/11/how-we-rebuilt-our-search/', 5310 ],
+	[ '/pricing/', 4275 ],
+	[ '/2026/10/a-field-guide-to-ai-crawlers/', 3960 ],
+	[ '/docs/getting-started/', 2840 ],
+	[ '/sitemap.xml', 2105 ],
+	[ '/about/', 1490 ],
+	[ '/2026/09/caf%C3%A9-culture-in-lisbon/', 980 ],
+	[ '/contact/', 455 ],
+].map( ( [ url, ai_requests ] ) => ( { url, ai_requests: String( ai_requests ) } ) );
+
 /** One row per bot, as the `ai-providers-with-drill` template answers, counts as strings. */
 const MOCK_AI_PROVIDERS = [
 	[ 'OpenAI', 'GPTBot', 'AI Crawler', 18420 ],
@@ -1379,6 +1397,10 @@ export function getStatsMock( path: string ): unknown | null {
 		}
 
 		return { top_utm_values: {}, top_posts: {} };
+	}
+
+	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'top-ai-urls' ) {
+		return MOCK_TOP_AI_URLS;
 	}
 
 	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'ai-providers-with-drill' ) {

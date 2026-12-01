@@ -38,6 +38,8 @@ minimumReleaseAgeExclude:
   - '@wordpress/*'
   - 'gridicons'
   - 'wpcom-proxy-request'
+  # Renovate security update: glob@14.0.6
+  - glob@14.0.6
 
 trustPolicy: no-downgrade
 trustPolicyExclude:

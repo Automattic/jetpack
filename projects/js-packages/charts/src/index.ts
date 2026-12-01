@@ -58,6 +58,7 @@ export type {
 	GeoData,
 	DataPointDate,
 	LeaderboardEntry,
+	LeaderboardFigure,
 	GradientStop,
 	SeriesDataOptions,
 	SeriesData,
@@ -146,7 +147,7 @@ export type {
 	MonthCalendarHeatmapRange,
 	MonthCalendarHeatmapResult,
 } from './charts/heatmap-chart';
-export type { LeaderboardChartProps } from './charts/leaderboard-chart';
+export type { LeaderboardChartProps, LeaderboardFigureColumn } from './charts/leaderboard-chart';
 export type {
 	LineChartProps,
 	LineChartAnnotationProps,
