@@ -216,11 +216,11 @@ export function ComparativeBarChart( {
 	onPointerUp,
 	onDatumActivate,
 }: ComparativeBarChartProps ) {
-	const scope = useId();
+	const fallbackChartId = useId();
 	const chartName = useChartName( chartTitle );
 	const libraryTickResolution = toTickResolution( tickResolution );
 	const { displayResolution } = getBucketInfo( series, libraryTickResolution );
-	const chartId = providedChartId ?? scope;
+	const chartId = providedChartId ?? fallbackChartId;
 	const { isSeriesVisible } = useGlobalChartsContext();
 	const getBarColors = useBarColors();
 	const slotLayout = layout === 'overlap' || layout === 'stacked' ? layout : undefined;
