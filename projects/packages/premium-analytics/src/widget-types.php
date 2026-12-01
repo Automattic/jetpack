@@ -45,7 +45,7 @@ const WIDGET_TYPES_FILTER = 'jetpack_premium_analytics_widget_types';
  *
  * @since 0.9.0
  */
-const WIDGET_API_VERSION = '2.4.0';
+const WIDGET_API_VERSION = '2.5.0';
 
 /**
  * Returns the i18n schema describing which widget metadata fields are
@@ -376,6 +376,24 @@ function sanitize_widget_attributes( $attributes ) {
 }
 
 /**
+ * Sanitizes a widget type example to the one key the host reads: `attributes`, keyed by attribute id.
+ *
+ * @since $$next-version$$
+ *
+ * @param mixed $example Example from the build manifest or a registration.
+ * @return array|null `attributes` alone, or null without a keyed map of them.
+ */
+function sanitize_widget_example( $example ) {
+	$attributes = is_array( $example ) ? ( $example['attributes'] ?? null ) : null;
+
+	if ( ! is_array( $attributes ) || array() === $attributes || wp_is_numeric_array( $attributes ) ) {
+		return null;
+	}
+
+	return array( 'attributes' => $attributes );
+}
+
+/**
  * Constrains a widget icon reference to a registered icon name
  * (`collection/icon-name`); anything else drops silently to no icon.
  *
@@ -465,6 +483,7 @@ function register_widget_types_from_manifest( array $widgets, array $args = arra
 				'icon'          => sanitize_widget_icon( $widget['icon'] ?? null ),
 				'actions'       => sanitize_widget_actions( $widget['actions'] ?? null ),
 				'attributes'    => sanitize_widget_attributes( $widget['attributes'] ?? null ),
+				'example'       => sanitize_widget_example( $widget['example'] ?? null ),
 				'keywords'      => $widget['keywords'] ?? null,
 				'textdomain'    => $widget['textdomain'] ?? null,
 				'i18n_manifest' => $widget['i18n_manifest'] ?? null,

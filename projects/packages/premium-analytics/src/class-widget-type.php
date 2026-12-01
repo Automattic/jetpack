@@ -149,6 +149,18 @@ class Widget_Type {
 	public $attributes = null;
 
 	/**
+	 * Default attributes of an instance, under `attributes`: the host gives them to an instance
+	 * created without any.
+	 *
+	 * Null when the widget did not declare the field.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @var array|null
+	 */
+	public $example = null;
+
+	/**
 	 * Alternative terms used to match the widget type when searching,
 	 * e.g. "calendar" for an events widget. Translated at registration
 	 * time using the widget's text domain.
