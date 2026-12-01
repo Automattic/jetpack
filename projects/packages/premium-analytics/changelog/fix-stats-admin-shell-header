@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Admin shell: Stop showing a placeholder or saved header that might not match the page while Stats opens, and hide Stats' spinner while the loading bar is up.
+Admin shell: Don't show a temporary header or two loading indicators at once while Stats opens.
