@@ -215,10 +215,6 @@ class Jetpack_Likes {
 		add_settings_field( 'social-notifications', __( 'Email me whenever', 'jetpack' ), array( $this, 'admin_discussion_likes_settings_field' ), 'discussion', 'likes-notifications' );
 		// Register the setting.
 		register_setting( 'discussion', 'social_notifications_like', array( $this, 'admin_discussion_likes_settings_validate' ) );
-		// WordPress.com only sends repost emails for Atomic sites.
-		if ( ( new Host() )->is_woa_site() ) {
-			register_setting( 'discussion', 'social_notifications_reblog', array( $this, 'admin_discussion_likes_settings_validate' ) );
-		}
 	}
 
 	/** Add email notification options to WordPress discussion settings */
@@ -253,19 +249,11 @@ class Jetpack_Likes {
 		return (int) ( 'on' === $option_setting );
 	}
 
-	/** Display email notification settings for likes and reposts in WordPress' discussion settings. */
+	/** Display email notification for likes setting in WordPress' discussion settings. */
 	public function admin_discussion_likes_settings_field() {
 		$like = $this->admin_likes_get_option( 'social_notifications_like' );
 		?>
 		<label><input type="checkbox" id="social_notifications_like" name="social_notifications_like" value="1" <?php checked( $like ); ?> /> <?php esc_html_e( 'Someone likes one of my posts', 'jetpack' ); ?></label>
-		<?php
-		if ( ! ( new Host() )->is_woa_site() ) {
-			return;
-		}
-		$reblog = $this->admin_likes_get_option( 'social_notifications_reblog' );
-		?>
-		<br />
-		<label><input type="checkbox" id="social_notifications_reblog" name="social_notifications_reblog" value="1" <?php checked( $reblog ); ?> /> <?php esc_html_e( 'Someone reposts one of my posts', 'jetpack' ); ?></label>
 		<?php
 	}
 
