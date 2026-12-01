@@ -26,6 +26,8 @@ function render() {
 	}
 
 	const { apiRoot, apiNonce } = window.JetpackScriptData?.connection ?? {};
+	// Users deleted in the same action would leave the site without an owner again.
+	const excluded = JSON.parse( container.dataset.excludeCandidates || '[]' );
 	initializeTracksIdentity( select( CONNECTION_STORE_ID ).getUserConnectionData()?.currentUser );
 
 	createRoot( container ).render(
@@ -33,6 +35,7 @@ function render() {
 			apiRoot={ apiRoot }
 			apiNonce={ apiNonce }
 			onTransferred={ onTransferred }
+			excludeCandidateIds={ excluded }
 			trackingContext="users"
 			trackingPlacement="page_notice"
 		/>

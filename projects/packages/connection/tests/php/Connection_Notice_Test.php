@@ -109,6 +109,18 @@ class Connection_Notice_Test extends TestCase {
 	}
 
 	/**
+	 * Users deleted alongside the owner can't take over, but the viewer, whom core never deletes, can.
+	 */
+	public function test_delete_user_notice_excludes_users_deleted_with_the_owner() {
+		unset( $_REQUEST['user'] );
+		$_REQUEST['users'] = array( $this->fake_users[0], 777, $this->fake_users[1] );
+
+		$output = $this->render_notice();
+
+		$this->assertStringContainsString( 'data-exclude-candidates="[' . $this->fake_users[0] . ',777]"', $output );
+	}
+
+	/**
 	 * A hand-made `users=<id>` arrives as a string, which core casts rather than refuses.
 	 */
 	public function test_delete_user_notice_accepts_users_as_a_string() {

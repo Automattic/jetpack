@@ -146,7 +146,9 @@ class Connection_Notice {
 			$connect_url = $connection_manager->get_authorization_url( null, admin_url( 'users.php' ), 'delete_connection_owner_notice' );
 			echo "<a href='" . esc_url( $connect_url ) . "' class='button-primary'>" . esc_html__( 'Connect to WordPress.com', 'jetpack-connection' ) . '</a>';
 		} else {
-			echo '<div id="jetpack-delete-owner-notice-transfer" class="jetpack-notice-switch-connection-owner__transfer"></div>';
+			// Core never deletes the current user, so they stay a candidate.
+			$deleted_with_owner = array_values( array_diff( $user_ids_to_delete, array( get_current_user_id() ) ) );
+			echo '<div id="jetpack-delete-owner-notice-transfer" class="jetpack-notice-switch-connection-owner__transfer" data-exclude-candidates="' . esc_attr( (string) wp_json_encode( $deleted_with_owner, JSON_UNESCAPED_SLASHES ) ) . '"></div>';
 			$this->enqueue_transfer_script();
 		}
 
