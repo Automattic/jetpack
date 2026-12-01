@@ -1,23 +1,21 @@
 type PlaceholderAwareQuery = {
-	isLoading: boolean;
+	isPending: boolean;
 	isPlaceholderData: boolean;
 	isFetching: boolean;
 	isPaused: boolean;
 };
 
 /**
- * Whether nothing on screen answers the current params — what widgets gate
- * their skeleton on.
+ * Whether nothing on screen answers the current params and a fetch for them is
+ * coming — what widgets gate their skeleton on.
  *
- * Neither React Query flag says this alone: `placeholderData` leaves
- * `isLoading` false across a range change, and `isFetching` is equally true
- * while revalidating unchanged params, whose numbers on screen are still right
- * (WOOA7S-1934). A fetch paused offline is still coming, so it counts; a query
- * the widget switched off is idle instead, holding placeholder data no fetch
- * will replace, and must not pin the skeleton.
+ * `isLoading` misses a range change shown over `placeholderData` and a fetch
+ * paused offline, while `isFetching` is equally true when revalidating unchanged
+ * params, whose numbers on screen are still right (WOOA7S-1934). A query the
+ * widget switched off is idle, so it never pins the skeleton.
  */
 export function isAwaitingData( query: PlaceholderAwareQuery ): boolean {
-	return query.isLoading || ( query.isPlaceholderData && ( query.isFetching || query.isPaused ) );
+	return ( query.isPending || query.isPlaceholderData ) && ( query.isFetching || query.isPaused );
 }
 
 /**

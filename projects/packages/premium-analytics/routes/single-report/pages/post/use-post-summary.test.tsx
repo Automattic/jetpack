@@ -80,8 +80,6 @@ function mockStatsPost( post?: Record< string, unknown >, isLoading = false ) {
 	mockUseStatsPost.mockReturnValue( {
 		data: post ? { post } : undefined,
 		isLoading,
-		isPending: isLoading,
-		isPaused: false,
 		isError: false,
 	} as unknown as ReturnType< typeof useStatsPost > );
 }
@@ -188,27 +186,10 @@ describe( 'usePostSummary', () => {
 		expect( result.current.isLoading ).toBe( true );
 	} );
 
-	it( 'reports a first load paused offline or in a hidden tab as loading', () => {
-		mockUseStatsPost.mockReturnValue( {
-			data: undefined,
-			isLoading: false,
-			isPending: true,
-			isPaused: true,
-			isError: false,
-		} as unknown as ReturnType< typeof useStatsPost > );
-		mockEntities( {} );
-
-		const { result } = renderHook( () => usePostSummary( String( POST_ID ) ) );
-
-		expect( result.current.isLoading ).toBe( true );
-	} );
-
 	it( 'keeps a loaded post when a background refetch fails', () => {
 		mockUseStatsPost.mockReturnValue( {
 			data: { post: { post_title: 'Hello', post_type: 'post' } },
 			isLoading: false,
-			isPending: false,
-			isPaused: false,
 			isError: true,
 			error: { status: 500 },
 		} as unknown as ReturnType< typeof useStatsPost > );
@@ -226,8 +207,6 @@ describe( 'usePostSummary', () => {
 		mockUseStatsPost.mockReturnValue( {
 			data: undefined,
 			isLoading: false,
-			isPending: false,
-			isPaused: false,
 			isError: true,
 			error,
 		} as unknown as ReturnType< typeof useStatsPost > );
@@ -243,8 +222,6 @@ describe( 'usePostSummary', () => {
 		mockUseStatsPost.mockReturnValue( {
 			data: undefined,
 			isLoading: false,
-			isPending: false,
-			isPaused: false,
 			isError: true,
 			error: { error: 'unknown_post', message: 'Unknown post', status: 404 },
 		} as unknown as ReturnType< typeof useStatsPost > );

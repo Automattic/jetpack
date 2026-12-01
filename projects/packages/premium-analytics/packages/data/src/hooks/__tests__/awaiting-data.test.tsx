@@ -91,14 +91,25 @@ describe( 'isAwaitingData', () => {
 		jest.useRealTimers();
 	} );
 
-	it( 'is true on a first load, when there is nothing on screen at all', async () => {
-		render( wrap( <Host /> ) );
+	it.each( [
+		[ 'online', true ],
+		[ 'offline', false ],
+	] )(
+		'is true on a first load %s, when there is nothing on screen at all',
+		async ( _, online ) => {
+			try {
+				onlineManager.setOnline( online );
+				render( wrap( <Host /> ) );
 
-		expect( read( 'shown' ) ).toBe( '—' );
-		expect( read( 'awaiting' ) ).toBe( 'true' );
+				expect( read( 'shown' ) ).toBe( '—' );
+				expect( read( 'awaiting' ) ).toBe( 'true' );
+			} finally {
+				onlineManager.setOnline( true );
+			}
 
-		await settleOn( 'january' );
-	} );
+			await settleOn( 'january' );
+		}
+	);
 
 	it( 'is true through a range change, while the previous range is still on screen', async () => {
 		render( wrap( <Host /> ) );
