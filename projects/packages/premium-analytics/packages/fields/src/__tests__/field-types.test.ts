@@ -47,6 +47,8 @@ describe( 'registerFieldTypes', () => {
 			[ 'jpa/toggle-group', 'text' ],
 			[ 'jpa/array-checkbox', 'array' ],
 			[ 'jpa/report-params', 'text' ],
+			[ 'jpa/report-comparison', 'text' ],
+			[ 'jpa/report-interval', 'text' ],
 		] );
 	} );
 } );

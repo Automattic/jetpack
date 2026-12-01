@@ -184,9 +184,9 @@ const DECLARABLE_PRESET_IDS: readonly string[] = MENU_SURFACE_PRESET_GROUPS.flat
 /**
  * The `jpa/report-params` control: a date range over the presets the attribute's `elements`
  * list, with All time anchored on the item's `allTimeStart` when it carries one. No bucket
- * control; whether a comparison is offered is the host scope's call, and so is the attention
- * it draws when a widget sets the period. The trigger keeps the panel's default look: a page
- * header is not a widget header.
+ * control and no comparison: `jpa/report-interval` and `jpa/report-comparison` are those. The
+ * attention it draws when a widget sets the period is the host scope's call. The trigger keeps
+ * the panel's default look: a page header is not a widget header.
  *
  * @param {DataFormControlProps< Partial< ReportParamsFieldAttributes > >} props - The DataForm control props.
  * @return The control.
@@ -207,12 +207,15 @@ export function ReportParamsField(
 	}, [ elements ] );
 
 	return (
-		<ReportParamsControl
-			{ ...props }
-			grain={ presetIds ? { presetIds } : undefined }
-			withIntervalControl={ false }
-			attentionId={ attentionId }
-		/>
+		// The scope may offer a comparison to the widgets; its control is another field's.
+		<ReportScopeProvider offersComparison={ false }>
+			<ReportParamsControl
+				{ ...props }
+				grain={ presetIds ? { presetIds } : undefined }
+				withIntervalControl={ false }
+				attentionId={ attentionId }
+			/>
+		</ReportScopeProvider>
 	);
 }
 
