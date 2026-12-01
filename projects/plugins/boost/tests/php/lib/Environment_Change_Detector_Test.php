@@ -7,9 +7,12 @@
 
 namespace Automattic\Jetpack_Boost\Tests\Lib;
 
+use Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync\Data_Sync_Schema;
 use Automattic\Jetpack_Boost\Lib\Environment_Change_Detector;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
+
+require_once dirname( __DIR__, 3 ) . '/wp-js-data-sync.php';
 
 /**
  * Class Environment_Change_Detector_Test
@@ -79,5 +82,15 @@ class Environment_Change_Detector_Test extends BaseTestCase {
 			'draft Additional CSS'          => array( 'custom_css', 'draft', false, null ),
 			'a navigation menu'             => array( 'wp_navigation', 'publish', false, null ),
 		);
+	}
+
+	public function test_every_change_type_can_be_stored_as_the_regenerate_reason() {
+		jetpack_boost_register_option( 'critical_css_suggest_regenerate', Data_Sync_Schema::critical_css_suggest_regenerate() );
+
+		foreach ( Environment_Change_Detector::get_available_env_change_statuses() as $change_type ) {
+			jetpack_boost_ds_set( 'critical_css_suggest_regenerate', $change_type );
+
+			$this->assertSame( $change_type, jetpack_boost_ds_get( 'critical_css_suggest_regenerate' ) );
+		}
 	}
 }
