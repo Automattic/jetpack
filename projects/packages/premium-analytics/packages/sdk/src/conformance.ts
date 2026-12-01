@@ -1,5 +1,6 @@
 import type * as Facade from './index';
 import type * as Api from '@automattic/jetpack-premium-analytics-sdk';
+import type { PromoRenderProps } from '@jetpack-premium-analytics/widgets-toolkit';
 
 // Fails the typecheck when the facade misses a value the API contract declares.
 type MissingFromFacade = Exclude< keyof typeof Api, keyof typeof Facade >;
@@ -43,3 +44,8 @@ export const locationsConforms: typeof Api.Locations = null as unknown as typeof
 
 // And when the facade's `PromoCta` stops accepting the props the contract declares.
 export const promoCtaConforms: typeof Api.PromoCta = null as unknown as typeof Facade.PromoCta;
+
+// And when a promo module's props differ between the contract and the card, in either direction.
+export const promoRenderPropsConform: Api.PromoRenderProps = null as unknown as PromoRenderProps;
+
+export const promoRenderPropsDeclared: PromoRenderProps = null as unknown as Api.PromoRenderProps;
