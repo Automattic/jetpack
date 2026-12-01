@@ -53,6 +53,13 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 		// for every test after it.
 		wp_set_current_user( 0 );
 
+		// Undo the taxonomy archive request and registrations, so later tests do not inherit them.
+		$GLOBALS['wp_query'] = $GLOBALS['wp_the_query'];
+		unset( $GLOBALS['post'] );
+		unregister_taxonomy( 'product_cat' );
+		unregister_taxonomy( 'pa_color' );
+		unregister_post_type( 'product' );
+
 		remove_filter( 'posts_pre_query', array( $this, 'emulate_name_query' ), 10 );
 		\WorDBless\Posts::init()->clear_all_posts();
 		parent::tear_down();
@@ -190,7 +197,7 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 			)
 		);
 		register_taxonomy( 'product_cat', 'product', array( 'show_in_rest' => true ) );
-		register_taxonomy( 'product_brand', 'product', array( 'show_in_rest' => false ) );
+		register_taxonomy( 'pa_color', 'product', array( 'show_in_rest' => false ) );
 		$GLOBALS['wp_query'] = new \WP_Query();
 		$GLOBALS['wp_query']->parse_query( $query_vars );
 		$GLOBALS['wp_query']->queried_object = new \WP_Term( (object) array( 'taxonomy' => $taxonomy ) );
@@ -214,6 +221,7 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 		}
 		$result = $storage->get_css( $keys );
 
+		$this->assertIsArray( $result );
 		$this->assertSame( $expected, $result['css'] );
 	}
 
@@ -236,10 +244,10 @@ class Critical_CSS_Storage_Test extends BaseTestCase {
 			),
 			'taxonomy hidden from REST API' => array(
 				array(
-					'taxonomy' => 'product_brand',
-					'term'     => 'acme',
+					'taxonomy' => 'pa_color',
+					'term'     => 'red',
 				),
-				'product_brand',
+				'pa_color',
 				'product',
 				'.archive { color: red; }',
 			),
