@@ -12,12 +12,17 @@ import {
 import { requestedProductTypes } from './products';
 import { VISITOR_SHARE } from './visitors-by-date';
 
-// The share of sessions that add to the cart, rising slowly so the rate differs between windows.
-const cartRate = ( dayIndex: number ) => 0.1 + 0.0001 * ( dayIndex - ANCHOR_DAY );
-
 /** The share of each step that reaches the next one. */
-const CHECKOUT_RATE = 0.45;
-const PURCHASE_RATE = 0.38;
+type FunnelRates = { cart: number; checkout: number; purchase: number };
+
+const STORE_RATES: FunnelRates = { cart: 0.1, checkout: 0.45, purchase: 0.38 };
+
+// Fewer sessions start a booking, and more of those finish, so the twin widget reads differently.
+const BOOKINGS_RATES: FunnelRates = { cart: 0.07, checkout: 0.62, purchase: 0.7 };
+
+// The cart rate rises slowly so the conversion rate differs between windows.
+const cartRate = ( rates: FunnelRates, dayIndex: number ) =>
+	rates.cart + 0.0001 * ( dayIndex - ANCHOR_DAY );
 
 type FunnelTotals = {
 	sessions: number;
@@ -35,20 +40,21 @@ const NO_SESSIONS: FunnelTotals = { sessions: 0, visitors: 0, cart: 0, checkout:
  *
  * @param {ReportBucket} bucket - The bucket to total.
  * @param {number}       share  - The share of the store's sessions the report covers.
+ * @param {FunnelRates}  rates  - The share of each step that reaches the next one.
  * @return {FunnelTotals} The bucket's totals.
  */
-function totalsFor( bucket: ReportBucket, share: number ): FunnelTotals {
+function totalsFor( bucket: ReportBucket, share: number, rates: FunnelRates ): FunnelTotals {
 	const spanDays = dayIndexOf( bucket.date_end ) - bucket.dayIndex + 1;
 	const sessions = Math.round( sessionsPerDay( bucket.dayIndex ) * spanDays * share );
-	const cart = Math.round( sessions * cartRate( bucket.dayIndex ) );
-	const checkout = Math.round( cart * CHECKOUT_RATE );
+	const cart = Math.round( sessions * cartRate( rates, bucket.dayIndex ) );
+	const checkout = Math.round( cart * rates.checkout );
 
 	return {
 		sessions,
 		visitors: Math.round( sessions * VISITOR_SHARE ),
 		cart,
 		checkout,
-		purchase: Math.round( checkout * PURCHASE_RATE ),
+		purchase: Math.round( checkout * rates.purchase ),
 	};
 }
 
@@ -82,8 +88,10 @@ export function buildSessionsByConversionRateResponse(
 	{ filteredShare = 1 }: { filteredShare?: number } = {}
 ): unknown {
 	const buckets = bucketsForWindow( query );
-	const share = requestedProductTypes( query ).length ? filteredShare : 1;
-	const totals = buckets.map( bucket => totalsFor( bucket, share ) );
+	const isFiltered = requestedProductTypes( query ).length > 0;
+	const totals = buckets.map( bucket =>
+		totalsFor( bucket, isFiltered ? filteredShare : 1, isFiltered ? BOOKINGS_RATES : STORE_RATES )
+	);
 
 	return {
 		data: buckets.map( ( bucket, index ) => ( {
