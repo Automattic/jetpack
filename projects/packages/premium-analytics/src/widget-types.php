@@ -561,14 +561,14 @@ add_action( Widget_Type_Registry::REGISTER_ACTION, __NAMESPACE__ . '\\register_w
 
 /**
  * The detail pages' own widget types: each takes a dashboard type's implementation under its own
- * name, title, help and icon.
+ * name, title, help and icon, with the attributes that make it what its title says as its `preset`.
  *
  * A layout instance carries only `type` and `attributes`, and the host titles a card by its type, so a
  * composition that places one implementation under several titles registers one type per title.
  *
  * @since 0.17.0
  *
- * @return array<string, array{implementation: string, title: string, help?: string, icon?: string}> Types keyed by name.
+ * @return array<string, array{implementation: string, title: string, help?: string, icon?: string, preset?: array<string, mixed>}> Types keyed by name.
  */
 function get_detail_page_widget_types() {
 	return array(
@@ -577,50 +577,86 @@ function get_detail_page_widget_types() {
 			'title'          => __( 'Opens over time', 'jetpack-premium-analytics-pkg' ),
 			'help'           => __( 'Opens since this email was sent, over the window chosen on this card: by the hour for the first 24 hours, by the day for the first week or 30 days, by the month for all time. The totals above are all-time.', 'jetpack-premium-analytics-pkg' ),
 			'icon'           => 'jpa/seen',
+			'preset'         => array( 'metric' => 'opens' ),
 		),
 		'jpa/email-time-series--total-clicks'   => array(
 			'implementation' => 'jpa/email-time-series',
 			'title'          => __( 'Clicks over time', 'jetpack-premium-analytics-pkg' ),
 			'help'           => __( 'Clicks since this email was sent, over the window chosen on this card: by the hour for the first 24 hours, by the day for the first week or 30 days, by the month for all time. The totals above are all-time.', 'jetpack-premium-analytics-pkg' ),
 			'icon'           => 'jpa/link',
+			'preset'         => array( 'metric' => 'clicks' ),
 		),
 		'jpa/email-breakdown--location-opens'   => array(
 			'implementation' => 'jpa/email-breakdown',
 			'title'          => __( 'Locations', 'jetpack-premium-analytics-pkg' ),
 			'icon'           => 'jpa/map-marker',
+			'preset'         => array(
+				'view'   => 'countries',
+				'metric' => 'opens',
+			),
 		),
 		'jpa/email-breakdown--platforms-opens'  => array(
 			'implementation' => 'jpa/email-breakdown',
 			'title'          => __( 'Platforms', 'jetpack-premium-analytics-pkg' ),
 			'icon'           => 'jpa/desktop',
+			'preset'         => array(
+				'view'   => 'devices',
+				'metric' => 'opens',
+			),
 		),
 		'jpa/email-breakdown--clients-opens'    => array(
 			'implementation' => 'jpa/email-breakdown',
 			'title'          => __( 'Clients', 'jetpack-premium-analytics-pkg' ),
+			'preset'         => array(
+				'view'   => 'clients',
+				'metric' => 'opens',
+			),
 		),
 		'jpa/email-breakdown--location-clicks'  => array(
 			'implementation' => 'jpa/email-breakdown',
 			'title'          => __( 'Locations', 'jetpack-premium-analytics-pkg' ),
 			'icon'           => 'jpa/map-marker',
+			'preset'         => array(
+				'view'    => 'countries',
+				'metric'  => 'clicks',
+				'showMap' => true,
+			),
 		),
 		'jpa/email-breakdown--platforms-clicks' => array(
 			'implementation' => 'jpa/email-breakdown',
 			'title'          => __( 'Platforms', 'jetpack-premium-analytics-pkg' ),
 			'icon'           => 'jpa/desktop',
+			'preset'         => array(
+				'view'   => 'devices',
+				'metric' => 'clicks',
+			),
 		),
 		'jpa/email-breakdown--clients-clicks'   => array(
 			'implementation' => 'jpa/email-breakdown',
 			'title'          => __( 'Clients', 'jetpack-premium-analytics-pkg' ),
+			'preset'         => array(
+				'view'   => 'clients',
+				'metric' => 'clicks',
+			),
 		),
 		'jpa/email-breakdown--top-links'        => array(
 			'implementation' => 'jpa/email-breakdown',
 			'title'          => __( 'Top links', 'jetpack-premium-analytics-pkg' ),
 			'icon'           => 'jpa/link',
+			'preset'         => array(
+				'view'   => 'links',
+				'metric' => 'clicks',
+			),
 		),
 		'jpa/utm-insights--utm'                 => array(
 			'implementation' => 'jpa/utm-insights',
 			'title'          => __( 'UTM', 'jetpack-premium-analytics-pkg' ),
 			'icon'           => 'jpa/megaphone',
+			// No "View all" or "Download CSV": the site-wide UTM report would drop the post's scope.
+			'preset'         => array(
+				'utmDimension'   => 'utm_source,utm_medium',
+				'showReportLink' => false,
+			),
 		),
 		'jpa/post-detail-highlights--page'      => array(
 			'implementation' => 'jpa/post-detail-highlights',
@@ -634,23 +670,27 @@ function get_detail_page_widget_types() {
 			'implementation' => 'jpa/popular-post',
 			'title'          => __( 'Popular post', 'jetpack-premium-analytics-pkg' ),
 			'help'           => __( 'This author’s most-viewed post, with its headline views, likes and comments.', 'jetpack-premium-analytics-pkg' ),
+			'preset'         => array( 'authorScoped' => true ),
 		),
 		'jpa/latest-post--author'               => array(
 			'implementation' => 'jpa/latest-post',
 			'title'          => __( 'Latest post', 'jetpack-premium-analytics-pkg' ),
 			'help'           => __( 'This author’s most recently published post, with its headline views, likes and comments.', 'jetpack-premium-analytics-pkg' ),
+			'preset'         => array( 'authorScoped' => true ),
 		),
 		'jpa/views-over-years--author'          => array(
 			'implementation' => 'jpa/views-over-years',
 			'title'          => __( 'All-time traffic', 'jetpack-premium-analytics-pkg' ),
 			'help'           => __( 'Every month of this author’s views since their first post, page or product, with each year’s total beside it. Always the full history: the period above doesn’t narrow it. Pick a month to read the rest of the page over it.', 'jetpack-premium-analytics-pkg' ),
+			'preset'         => array( 'authorScoped' => true ),
 		),
 	);
 }
 
 /**
  * Registers the detail page widget types whose implementation is registered: its modules,
- * attributes, actions and plan feature under the type's own name, title, help and icon.
+ * attributes, actions and plan feature under the type's own name, title, help and icon, and the
+ * type's preset as its `example`.
  *
  * @since 0.17.0
  *
@@ -681,6 +721,7 @@ function register_detail_page_widget_types( $registry = null ) {
 				'icon'          => $declaration['icon'] ?? $implementation->icon,
 				'actions'       => $implementation->actions,
 				'attributes'    => $implementation->attributes,
+				'example'       => isset( $declaration['preset'] ) ? sanitize_widget_example( array( 'attributes' => $declaration['preset'] ) ) : $implementation->example,
 				'keywords'      => $implementation->keywords,
 				'textdomain'    => $implementation->textdomain,
 				'i18n_manifest' => $implementation->i18n_manifest,
