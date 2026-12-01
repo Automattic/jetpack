@@ -232,8 +232,8 @@ class Settings {
 			'podcasting_summary'     => (string) get_option( 'podcasting_summary', '' ),
 			'podcasting_copyright'   => (string) get_option( 'podcasting_copyright', '' ),
 			'podcasting_explicit'    => self::sanitize_explicit( get_option( 'podcasting_explicit', false ) ),
-			'podcasting_show_type'   => self::sanitize_show_type( get_option( 'podcasting_show_type', 'episodic' ) ),
-			'podcasting_image'       => self::raw_show_image_url(),
+			'podcasting_show_type'   => self::show_type(),
+			'podcasting_image'      => self::raw_show_image_url(),
 			'podcasting_image_id'    => (int) get_option( 'podcasting_image_id', 0 ),
 			'podcasting_category_1'  => (string) get_option( 'podcasting_category_1', '' ),
 			'podcasting_category_2'  => (string) get_option( 'podcasting_category_2', '' ),
@@ -357,6 +357,16 @@ class Settings {
 	 */
 	public static function sanitize_show_type( $value ) {
 		return is_string( $value ) && 'serial' === strtolower( $value ) ? 'serial' : 'episodic';
+	}
+
+	/**
+	 * Stored show type, sanitized on read because Sync writes on shadow blogs
+	 * never hit the registered `sanitize_callback`.
+	 *
+	 * @return string
+	 */
+	public static function show_type(): string {
+		return self::sanitize_show_type( get_option( 'podcasting_show_type', 'episodic' ) );
 	}
 
 	/**

@@ -220,7 +220,7 @@ class Customize_Feed {
 		 */
 		echo '<itunes:explicit>' . esc_html( self::explicit_string() ) . "</itunes:explicit>\n";
 
-		echo '<itunes:type>' . esc_html( Settings::sanitize_show_type( get_option( 'podcasting_show_type', 'episodic' ) ) ) . "</itunes:type>\n";
+		echo '<itunes:type>' . esc_html( Settings::show_type() ) . "</itunes:type>\n";
 
 		$image = self::show_image_url();
 		if ( '' !== $image ) {
