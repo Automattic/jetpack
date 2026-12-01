@@ -109,6 +109,16 @@ class Connection_Notice_Test extends TestCase {
 	}
 
 	/**
+	 * A hand-made `users=<id>` arrives as a string, which core casts rather than refuses.
+	 */
+	public function test_delete_user_notice_accepts_users_as_a_string() {
+		unset( $_REQUEST['user'] );
+		$_REQUEST['users'] = (string) $this->fake_users[0];
+
+		$this->assertStringContainsString( 'jetpack-notice-switch-connection-owner', $this->render_notice() );
+	}
+
+	/**
 	 * Render the notice for the request set up in setUp().
 	 *
 	 * @return string
@@ -212,6 +222,7 @@ class Connection_Notice_Test extends TestCase {
 		unset( $current_screen );
 		unset( $_REQUEST['action'] );
 
+		unset( $_REQUEST['users'] );
 		unset( $_REQUEST['user'] );
 
 		\Jetpack_Options::delete_option( 'blog_token' );
