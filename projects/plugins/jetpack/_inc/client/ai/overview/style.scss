@@ -207,11 +207,8 @@
 		}
 	}
 
-	// The opening: a centred column (icon tile, heading, connect actions)
-	// over a label and a row of two cards.
-	// The page's between-sections gap (3xl, as the outer Stack), so the
-	// opening, the upgrade card and the skills sit as far apart as the
-	// sections after them.
+	// The opening: a centred column over a label and a row of two cards, spaced by
+	// the page's between-sections gap (3xl, as the outer Stack).
 	&__skills {
 		display: flex;
 		flex-direction: column;

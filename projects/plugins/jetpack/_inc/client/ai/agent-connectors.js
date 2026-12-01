@@ -1,10 +1,7 @@
 /**
- * Where each agent installs the WordPress.com connector, for the connect
- * card's buttons (on Overview, or on Settings when there is no Overview).
- *
- * WordPress.com sites go straight to each agent's own directory listing.
- * Self-hosted sites keep the redirect-service sources, which land on the
- * self-hosted setup instructions instead.
+ * Where each agent installs the WordPress.com connector, for the connect card's buttons.
+ * WordPress.com sites get the agent's own directory listing; self-hosted sites keep the redirect
+ * sources, which land on the self-hosted setup instructions.
  */
 
 import { getRedirectUrl } from '@automattic/jetpack-components';

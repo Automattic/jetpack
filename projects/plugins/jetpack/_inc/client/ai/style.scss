@@ -16,11 +16,9 @@ body.jetpack_page_jetpack-ai {
 		min-height: auto;
 	}
 
-	// The off-white page surface under the header, as on My Jetpack's tab
-	// content and the VideoPress dashboard, so the hub's white cards read as
-	// cards. The tab strip keeps its own white surface. No wpds token has this
-	// value yet; those screens hardcode it too. Published as a property so
-	// pinned bars that mask content scrolling beneath them can match it.
+	// The off-white page surface under the header, as on My Jetpack, so the hub's
+	// white cards read as cards. No wpds token has this value yet. A property, so
+	// pinned bars that mask content scrolling beneath can match it.
 	.jp-admin-page__page > :not(:first-child):not(.jetpack-footer) {
 		--jetpack-ai-page-surface: #fcfcfc;
 		background-color: var(--jetpack-ai-page-surface);
@@ -28,23 +26,18 @@ body.jetpack_page_jetpack-ai {
 }
 
 .jetpack-ai-admin {
-	// Content wrapper inside AdminPage's fluid container.
-	// Use border-box so the 24px padding is included in the 100% width,
-	// preventing horizontal overflow from content-box sizing.
-	// Every tab reads as one 660px column, plus this column's padding.
-	// The Skills tab alone is 1080px, room for its card grid and a one-row
-	// toolbar.
+	// Content wrapper inside AdminPage's fluid container: one 660px column plus
+	// its padding, and 1080px on the Skills tab for its card grid. border-box
+	// keeps the padding inside the 100% width.
 	&__content {
 		box-sizing: border-box;
 		width: 100%;
 		max-width: 708px;
 		margin: 0 auto;
 		padding: 24px;
-		// The containing block for every tab's absolutely positioned content,
-		// such as the visually hidden "(opens in a new tab)" labels. Without it
-		// they resolved to boot's stage, outside AdminPage's scrolling container,
-		// so the stage scrolled too: the tab strip scrolled away with the wheel
-		// and a screen of blank space showed under the page footer.
+		// The containing block for each tab's absolutely positioned content, such as
+		// visually hidden labels. Without it they resolve to boot's stage, which then
+		// scrolls too.
 		position: relative;
 
 		// A control the browser scrolls into view on focus stops below the sticky
@@ -129,11 +122,9 @@ body.jetpack_page_jetpack-ai {
 		}
 	}
 
-	// Back-link eyebrow above sub-view content ("‹ Settings"), quiet at
-	// rest with a rounded pill background on hover/focus (ChatGPT-style back
-	// control, translated to light mode). The pill padding is always present
-	// and cancelled by negative margins, so the label sits flush with the
-	// content edge at rest and the pill appears without any layout shift.
+	// Back-link eyebrow above sub-view content ("‹ Settings"): quiet at rest, a
+	// pill on hover/focus. Negative margins cancel the pill's padding, so nothing
+	// shifts.
 	&__back-eyebrow {
 		display: inline-flex;
 		align-items: center;

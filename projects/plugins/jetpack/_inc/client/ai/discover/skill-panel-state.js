@@ -1,18 +1,7 @@
 /**
- * Which skill is open in the side panel.
- *
- * The panel lives in boot's route inspector, beside the stage and outside the
- * AI Hub's tree, so the two share state through this module. The open skill is
- * URL state: boot keeps its route in `?p=`, and the panel's `skill=<slug>` is a
- * search param of that route (`?p=/?skill=seo-audit`, as Send keeps
- * `p=/log?entry=12`), which is all the route's inspector gate can see. The tab
- * stays in the real hash (`#/skills`), which boot ignores. Writing the URL
- * through `window.history` rather than the router keeps that hash: the router
- * would fold it into `p`. Boot's router patches `pushState` and
- * `replaceState`, so it notices every write here and asks the gate again.
- *
- * Kept free of styles and components: the route module, built without style
- * loaders, imports the gate from here.
+ * Which skill is open in the side panel, kept in the URL as boot's `?p=/?skill=<slug>`. Writes go
+ * through `window.history`, not the router, which would fold the `#/skills` hash into `p`. No
+ * styles or components here: the route module imports the gate without style loaders.
  */
 
 import { useSyncExternalStore } from '@wordpress/element';
@@ -129,11 +118,9 @@ export function getSkillParam() {
 }
 
 /**
- * The skill whose panel is open: the param names a skill this site can run,
- * and the Discover tab is showing. An old #/discover/<slug> link opens its
- * skill too, as it is: main.jsx rewrites it into the param when the page
- * loads, but not when one is typed or followed mid-session, since boot's
- * router is navigating then and a rewrite would cancel its view transition.
+ * The skill whose panel is open: the param names a skill this site can run, and the Discover tab
+ * is showing. An old #/discover/<slug> link opens its skill as it is; main.jsx rewrites it only
+ * when the page loads.
  *
  * @return {string} The slug, or '' when no panel is open.
  */

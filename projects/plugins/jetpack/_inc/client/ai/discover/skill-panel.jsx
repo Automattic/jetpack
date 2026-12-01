@@ -1,14 +1,7 @@
 /**
- * A skill's side panel: what it needs, the prompt Send to agent hands over,
- * and the full instructions the agent follows. It opens from the right, beside
- * the catalog, in boot's route inspector, built like Send's email panel (and
- * Newsletter's subscriber panel before it): a bar with the title and Close
- * over a padded body of section cards. Send to agent leads the body as the
- * panel's one primary action. Boot draws the surface and its motion.
- *
- * Below boot's medium break the panel covers the hub, which goes inert behind
- * it (see main.jsx), so it says it's a modal dialog there and takes focus on
- * every open.
+ * A skill's side panel, in boot's route inspector: what it needs, the prompt Send to agent hands
+ * over, and the full instructions. Below boot's medium break it covers the hub, so it is a modal
+ * dialog there (see main.jsx).
  */
 
 import { useViewportMatch } from '@wordpress/compose';
@@ -241,13 +234,9 @@ export default function DiscoverSkillPanel() {
 	const isModalRef = useRef( isModal );
 	isModalRef.current = isModal;
 
-	// Once per open, whatever opened it: the view is recorded, and a card's
-	// View skill (Discover's or the Overview's) moves focus to the title,
-	// unless it's already in the panel. Elsewhere a link, an old bookmark,
-	// Back or Forward leave focus where the page put it, so a panel that loads
-	// with the page draws no focus ring. Covering the hub, the panel always
-	// takes focus: everything behind it is inert. The ref keeps StrictMode's
-	// second run of the effect from doing it all again.
+	// Once per open: record the view, and move focus to the title when a card opened it. A link,
+	// Back or Forward leave focus alone, unless the panel covers the hub. The ref keeps
+	// StrictMode's second run of the effect from repeating it.
 	const openedRef = useRef( '' );
 	useEffect( () => {
 		if ( ! slug ) {

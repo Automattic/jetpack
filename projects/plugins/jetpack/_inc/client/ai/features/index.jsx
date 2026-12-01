@@ -1,12 +1,7 @@
 /**
- * AI Features card — per-feature toggles for Jetpack AI, grouped by area
- * (Content, Media, SEO, Search) inside a single card per the AI-Settings
- * design. The card carries no heading of its own: the "AI features" h2 of
- * the MCP view's section names it, so the group headings are h3s.
- *
- * Each feature has its own on/off switch, backed by the feature-settings
- * endpoint. A disabled feature must genuinely stop loading (its assets are
- * not enqueued), not just disappear from view.
+ * AI Features card: per-feature toggles for Jetpack AI, grouped by area in one card. It has no
+ * heading of its own, so the group headings are h3s under the section's h2. A disabled feature
+ * must stop loading its assets, not just disappear from view.
  */
 
 import { getRedirectUrl } from '@automattic/jetpack-components';

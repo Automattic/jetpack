@@ -1,9 +1,7 @@
 /**
- * Overview view — the opening column with the connect actions and two skills
- * (with the Skills tab on, in place of the assistant banner and the connect
- * card), usage meter, activity log, and documentation links. Shown as the landing tab
- * while the internal-testing gate is on. The usage card follows the i4
- * Overview frame (Free plan / Paid plan cards).
+ * Overview view: the opening column (connect actions and two skills, with the Skills tab on),
+ * usage meter, activity log and documentation links. Shown as the landing tab while the
+ * internal-testing gate is on.
  */
 
 import { AiIcon, getRedirectUrl } from '@automattic/jetpack-components';
@@ -173,14 +171,9 @@ function RequestsMeter( { usage } ) {
 }
 
 /**
- * The requests card, free plans only — any paid plan has nothing to meter
- * and nothing to sell, so it renders no card at all. With an upgrade URL
- * the card renders as an upsell: icon and pitch on the left, the requests
- * readout with the Upgrade button on the right — with harder copy once
- * every request is used. Without one it falls back to the plain requests
- * readout over its meter (plan details are My Jetpack's job). Loading stays
- * inside the card and errors replace it, so the rest of the Overview renders
- * immediately.
+ * The requests card, free plans only: a paid plan has nothing to meter, so no card. With an
+ * upgrade URL it is an upsell with the Upgrade button; without one, the plain readout. Loading
+ * stays inside the card and errors replace it, so the rest of the Overview renders at once.
  *
  * @param {object} props            - Component props.
  * @param {string} props.upgradeUrl - Upgrade destination (shared with the MCP upsell).

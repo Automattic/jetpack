@@ -1,17 +1,7 @@
 /**
- * Where Discover's sticky toolbar sticks. AdminPage scrolls its middle, and
- * the hub's tab strip (base-styles' `.jp-admin-page-tabs`) is sticky at the
- * top of that same scroller. A toolbar sticky at 0 lands on the strip and,
- * coming later in the page, covers it. My Jetpack's Features toolbar has no
- * strip above it, so 0 is right there; here the toolbar has to stick at the
- * strip's bottom edge instead.
- *
- * The strip's height comes from the design system's Tabs and can change with
- * the font or a wrapped row, so it's measured, not copied into the stylesheet.
- * The toolbar's own height is published too, so a card's controls scrolled
- * into view on focus stop below both sticky layers, not under them; and the
- * toolbar is marked while it's stuck, so the stylesheet can hang it from the
- * strip.
+ * Where Discover's sticky toolbar sticks: under the hub's tab strip, which is sticky at the top of
+ * the same scroller. The strip's height is measured, since it changes with the font or a wrapped
+ * row. The toolbar's own height is published for scroll margins, and it is marked while stuck.
  */
 
 import { useLayoutEffect } from '@wordpress/element';

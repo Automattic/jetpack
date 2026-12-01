@@ -1,11 +1,7 @@
 /**
- * "Connect your AI agent" card on the Overview tab. With Skills on, the
- * Overview's opening column carries the same actions bare.
- *
- * Claude and ChatGPT each install the WordPress.com connector from their own
- * directory (see ../agent-connectors.js), so they get a button apiece. Every
- * other client — Claude Code, Cursor, VS Code — is on the Settings tab's agent
- * grid, behind a quieter link.
+ * "Connect your AI agent" card on the Overview tab; with Skills on, the Overview's opening column
+ * carries the same actions bare. Claude and ChatGPT get a button apiece; every other client is on
+ * the Settings tab's agent grid, behind a quieter link.
  */
 
 import { createInterpolateElement, useCallback, useId } from '@wordpress/element';

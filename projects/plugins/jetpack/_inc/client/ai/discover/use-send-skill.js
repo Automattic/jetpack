@@ -1,9 +1,6 @@
 /**
- * Hand a skill to an agent: the WordPress Agent, Claude, ChatGPT, or the
- * clipboard. Shared by every place a skill can be sent from (Discover's cards
- * and side panel, the Overview's hero), so each builds the same prompt, shows
- * the same snackbars and records the same Tracks event, told apart only by
- * `location`.
+ * Hand a skill to an agent: the WordPress Agent, Claude, ChatGPT, or the clipboard. Shared by
+ * every place a skill is sent from, which Tracks tells apart by `location`.
  */
 
 import { useDispatch } from '@wordpress/data';

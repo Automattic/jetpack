@@ -1,23 +1,8 @@
 /**
- * Root component for the Jetpack AI admin page.
- *
- * Up to four top-level tabs (Overview | Skills | Settings | Scheduled tasks)
- * with hash-based routing. Settings keeps the view key it had as MCP and
- * Connectors, `mcp`, so its links and Tracks props stay as they were. It holds
- * every setting the hub has: the connect card, MCP access with its mcp/read |
- * mcp/write | mcp/setup sub-views and, below that, the AI features section
- * (the per-feature toggles, once a tab of their own). Discover opens
- * each skill in boot's side panel (see discover/skill-panel-state.js), so the
- * tab bar stays the only navigation it needs. Sub-views render with breadcrumbs in
- * place of the page title while keeping the tab bar — with the owning tab
- * selected, since the first path segment names it — so top-level navigation
- * is always available.
- *
- * Overview and the AI features section share a host-controlled gate.
- * Scheduled tasks and Discover are controlled independently by the
- * ai-hub-scheduled-tasks and ai-hub-discover server-side feature flags.
- * Without any of them the page keeps its original MCP-only shape, with the
- * Settings hub as the landing view and no tab bar.
+ * Root component for the Jetpack AI admin page: up to four hash-routed tabs (Overview | Skills |
+ * Settings | Scheduled tasks). Settings keeps its old view key, `mcp`, so its links and Tracks
+ * props stay as they were. Without the host gate or either feature flag the page keeps its
+ * MCP-only shape, with no tab bar.
  */
 
 import { AdminPage, JitmSlot } from '@automattic/jetpack-components';
@@ -186,17 +171,9 @@ const SUB_VIEW_DESCRIPTIONS = {
 };
 
 /**
- * Keep the panel's URL state in step with the hash: an old discover/<slug>
- * link becomes Discover with that skill's panel open, and a `skill` param that
- * opens nothing — on another tab, or naming a skill this site can't run —
- * leaves the address. Both replace the entry, so Back never lands on either.
- *
- * As a navigation lands, the address stays as it is: boot's router is still
- * loading the route, and a replace would start a second navigation whose view
- * transition cancels the first, with an uncaught error. The panel's state
- * reads an old link's hash as open and a param on another tab as closed
- * (discover/skill-panel-state.js), so neither needs the rewrite to show
- * right; the next tab link or reload tidies the address.
+ * Keep the panel's URL state in step with the hash, replacing the entry so Back never lands on it.
+ * An old discover/<slug> link becomes the skill param, and a param that opens nothing is dropped.
+ * Not while a navigation lands: a second one would cancel boot's view transition.
  *
  * @param {object}  [options]              - Options.
  * @param {boolean} [options.isNavigation] - Called from hashchange or popstate.
@@ -371,11 +348,9 @@ export default function App() {
 	// The view on screen, for the hash listeners, which are bound once.
 	const viewRef = useRef( view );
 	viewRef.current = view;
-	// Set when navigation came from a control that unmounts with its view (the
-	// back eyebrow, the breadcrumb link, the skill panel left by Back): focus
-	// would silently drop to <body>, stranding keyboard and screen-reader
-	// users. An effect below restores it. Flag-based so browser Back/Forward
-	// never has its focus hijacked when focus wasn't about to be lost.
+	// Set when navigation came from a control that unmounts with its view, so an effect below can
+	// restore focus instead of letting it drop to <body>. A flag, so browser Back/Forward keeps
+	// its focus when none was about to be lost.
 	const restoreFocusRef = useRef( false );
 	const contentRef = useRef( null );
 	// Set when a control on the Settings view opens a sub-view; the same
@@ -409,11 +384,8 @@ export default function App() {
 		updateSettings: updateAiSettings,
 	} = useFeatureSettings( showFeaturesView );
 
-	// One answer for the page, from page data alone, so it is right on the first
-	// paint. Overview asks for usage only when there is nothing to say. The
-	// notice speaks for Overview and the AI features section, both behind the
-	// host gate — without it the Settings view has nothing for the notice to
-	// explain.
+	// One answer for the page, from page data alone, so it is right on the first paint. It speaks
+	// for Overview and the AI features section, both behind the host gate.
 	const noticeState = showFeaturesView
 		? getPageNoticeState( {
 				view,
@@ -471,11 +443,9 @@ export default function App() {
 	const isSubView = MCP_SUB_VIEWS.includes( view );
 	// Boot's stage gives up its width while a skill's side panel is open.
 	const isPanelOpen = !! useOpenSkillSlug();
-	// Below boot's medium break the panel covers the stage, full screen, so
-	// the hub behind it leaves the tab order and the accessibility tree, as
-	// it would behind a modal. Boot's stage itself goes, not just AdminPage:
-	// a scroller with nothing focusable left inside takes a Tab stop of its
-	// own. Snackbars and the speak region sit outside it.
+	// Below boot's medium break the panel covers the stage, so the hub behind it goes inert, as
+	// behind a modal. Boot's stage goes, not just AdminPage: an emptied scroller would take a Tab
+	// stop of its own.
 	const isPanelCovering = useViewportMatch( 'medium', '<' ) && isPanelOpen;
 	useEffect( () => {
 		const content = contentRef.current;
@@ -545,11 +515,9 @@ export default function App() {
 		}
 	}, [ isLoading, hasMcpAccess, isMcpContext ] );
 
-	// An old #/features link lands on the Settings view; bring the section it
-	// meant into view. Wait for both loads, or the MCP content settling above
-	// would push the section back down after the scroll. Leaving the view first
-	// drops the request, so a later return to Settings does not scroll out of
-	// nowhere.
+	// An old #/features link lands on Settings; bring the section it meant into view. Wait for
+	// both loads, or the MCP content settling above pushes it back down. Leaving the view drops
+	// the request.
 	useEffect( () => {
 		if ( ! scrollToFeatures ) {
 			return;
@@ -661,11 +629,8 @@ export default function App() {
 			return;
 		}
 		restoreFocusRef.current = false;
-		// Only act if the focused control really unmounted, or sits in a skill
-		// panel that is closing on its way out; land on the selected tab, the
-		// view's stable landmark. In the ungated MCP-only shape there is no tab
-		// bar, so there is nothing to do — no worse than the unmanaged focus it
-		// replaces.
+		// Only act if the focused control unmounted, or sits in a closing skill panel; land on the
+		// selected tab. The MCP-only shape has no tab bar, so there is nothing to do.
 		const tabsElement = tabsRef.current;
 		if ( ! tabsElement ) {
 			return;
@@ -688,11 +653,8 @@ export default function App() {
 		navigateToView( activeTab );
 	}, [ activeTab, navigateToView ] );
 
-	// The breadcrumb back link mirrors the browser Back button so the history
-	// entry for the sub-view is popped rather than a new entry being pushed.
-	// The view change lands asynchronously via popstate; the flag survives.
-	// A sub-view opened straight from a link has nothing in-app behind it —
-	// Back would leave wp-admin — so it goes to its parent instead.
+	// The breadcrumb back link pops the sub-view's history entry, as browser Back does. A sub-view
+	// opened straight from a link has nothing in-app behind it, so it goes to its parent instead.
 	const navigateBack = useCallback( () => {
 		if ( ! hasInAppHistory() ) {
 			navigateToParent();
@@ -737,11 +699,9 @@ export default function App() {
 		[ isSubView, navigateToParent ]
 	);
 
-	// MCP rides the same connection, so on the Settings view a notice about the
-	// connection speaks for the whole view, once, from the top — in place of
-	// MCP's own not-connected warning and connect callout. Every other state
-	// explains the feature toggles, so it stays inside their section. Behind the
-	// host gate noticeState is null and the Settings view is unchanged.
+	// On Settings a connection notice speaks for the whole view, from the top, in place of MCP's
+	// own not-connected warning. Every other state explains the feature toggles, so it stays
+	// inside their section.
 	const isMcpConnectionNotice = view === 'mcp' && isConnectionNoticeState( noticeState );
 
 	// Rendered above Overview, and on the Settings view above the view or inside

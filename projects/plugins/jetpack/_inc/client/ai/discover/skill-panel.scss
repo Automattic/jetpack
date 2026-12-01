@@ -79,15 +79,10 @@ $page-surface: #fcfcfc;
 		--wp-ui-card-header-content-gap: var(--wpds-dimension-gap-md);
 	}
 
-	// Try it prompt's Copy. Button's icon margin is sized for a 24 glyph, so
-	// it's zeroed for the 14 one and the gap closes to match. A mouse click
-	// leaves focus on the button, and @wordpress/ui then keeps its focus ring
-	// and hover fill until focus moves; the snackbar already confirms the copy,
-	// so both go unless focus came from the keyboard. The button is 24 tall
-	// beside a 16 title, which made this card's header 8 taller than the
-	// others'; pulling it in by the difference, split above and below, keeps
-	// all three headers the same. It still centres on the title and keeps its
-	// full hit area.
+	// Try it prompt's Copy: the icon margin is zeroed for the 14 glyph, and the
+	// button is pulled in so this card's header stays as tall as the others'. The
+	// focus ring and hover fill go after a mouse click; the snackbar confirms the
+	// copy.
 	&__copy {
 		--wp-ui-button-icon-margin: 0;
 		gap: var(--wpds-dimension-gap-xs);
@@ -151,12 +146,9 @@ $page-surface: #fcfcfc;
 	border-color: var(--wpds-color-stroke-surface-brand);
 }
 
-// Jetpack's page layout (base-styles' admin-page-layout) sizes boot's stage
-// from its content (`flex: 1 1 auto`), which squeezed the panel to 136 beside
-// the catalog at 1440; sized from zero, like the panel, it keeps boot's split,
-// as Send's stage does. The hub's content sets the class while a panel is
-// open, and naming AdminPage's root and both content classes outranks that
-// layout rule's own `:has()`.
+// Jetpack's page layout sizes boot's stage from its content, which squeezes the
+// panel; sized from zero, the stage keeps boot's split. The selector names
+// AdminPage's root and both content classes to outrank that layout's `:has()`.
 :is(body.jetpack_page_jetpack-ai, body.toplevel_page_jetpack-ai)
 #wpbody-content
 :is(.boot-layout__stage, [class*="__stage"]):has(.jp-admin-page .jetpack-ai-admin__content.jetpack-ai-admin__content--panel-open) {

@@ -1,11 +1,7 @@
 /**
- * The Overview's opening: what the hub is for, how to connect an agent, then
- * two skills to start it on, on the Skills tab's own cards, whose View skill
- * opens that tab's side panel. Shown only while the Skills tab is on, since
- * the cards' links land there.
- *
- * Laid out as a centred column (icon tile, heading, connect actions) over a
- * label and a row of two cards.
+ * The Overview's opening: what the hub is for, how to connect an agent, then two skills to start
+ * on, whose View skill opens the Skills tab's side panel. Shown only while the Skills tab is on,
+ * since the cards' links land there.
  */
 
 import { useCallback, useId, useMemo } from '@wordpress/element';
