@@ -132,8 +132,9 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 			wp_deregister_script( $handle );
 		}
 
-		// The shared reader caches in the object cache.
+		// The shared reader caches in the object cache, and remembers failures for the request.
 		wp_cache_flush();
+		\WPCom_Themes_Cache::forget_failures();
 
 		unset( $GLOBALS['wpcom_get_site_purchases_test_value'] );
 		if ( $this->mocking ) {
@@ -453,7 +454,8 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		$this->enable_tab();
 		$this->answer_wpcom_with( 500, '{}' );
 
-		$first  = $this->query( array( 'browse' => WPCOM_THEMES_TAB ) );
+		$first = $this->query( array( 'browse' => WPCOM_THEMES_TAB ) );
+		\WPCom_Themes_Cache::forget_failures();
 		$second = $this->query( array( 'browse' => WPCOM_THEMES_TAB ) );
 
 		$this->assertSame( array(), $first->themes );
@@ -768,6 +770,23 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertFalse( isset( $theme->price_product ) );
 		$this->assertFalse( isset( $theme->purchase_url ) );
+		$this->assertFalse( isset( $theme->wpcom_owned ) );
+	}
+
+	/**
+	 * A failed lookup is neither owned nor sold, and is not asked again for the rest of the request.
+	 */
+	public function test_a_failed_lookup_is_asked_once_per_request() {
+		$this->answer_wpcom_with( 500, '{}' );
+
+		foreach ( array( 'first', 'second' ) as $card ) {
+			$theme = $this->add_plan_to_partner_theme();
+
+			$this->assertFalse( isset( $theme->wpcom_owned ), "The $card card." );
+			$this->assertFalse( isset( $theme->purchase_url ), "The $card card." );
+		}
+		$this->assertCount( 1, preg_grep( '#tier=partner#', $this->requests ) );
+		$this->assertCount( 1, preg_grep( '#/products#', $this->requests ) );
 	}
 
 	/**
@@ -956,8 +975,9 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		foreach ( array( 'first', 'second' ) as $call ) {
 			$this->assertNull( wpcom_themes_tab_api()->fetch_wporg_slugs( array( 'theme-1' ) ), "The $call call." );
+			\WPCom_Themes_Cache::forget_failures();
 		}
-		// Two for the first call; the second asks again, which a cached failure would not.
+		// Two for the first call; the second request asks again, which a cached failure would not.
 		$this->assertSame( 3, $count->n );
 	}
 
