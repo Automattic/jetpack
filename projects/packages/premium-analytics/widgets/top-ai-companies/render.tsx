@@ -63,6 +63,7 @@ function TopAiCompaniesInner() {
 		() => ( {
 			label: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
 			metric: 'crawl-requests' as const,
+			figures: [ 'blocked' as const ],
 		} ),
 		[]
 	);

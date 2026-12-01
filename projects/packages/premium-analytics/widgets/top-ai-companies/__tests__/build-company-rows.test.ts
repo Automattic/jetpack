@@ -55,6 +55,7 @@ describe( 'buildCompanyRows', () => {
 		);
 
 		expect( rows[ 0 ].childrenLabel ).toBe( 'Bots' );
+		expect( rows[ 0 ].figures ).toEqual( { blocked: { value: 0 } } );
 		expect( rows[ 9 ].id ).toBe( 'other-companies' );
 		expect( rows[ 9 ].childrenLabel ).toBe( 'Companies' );
 		expect( rows[ 9 ].children?.[ 0 ].childrenLabel ).toBe( 'Bots' );

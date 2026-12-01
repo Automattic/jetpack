@@ -86,6 +86,10 @@ describe( 'TopAiCompanies', () => {
 			'View the bots of Anthropic',
 			'View the bots of Unattributed',
 		] );
+		expect(
+			screen.getByText( 'Blocked', { selector: 'span:not([data-visually-hidden])' } )
+		).toBeVisible();
+		expect( screen.getByText( '12' ) ).toBeVisible();
 		expect( mockApiFetch ).toHaveBeenCalledWith(
 			expect.objectContaining( {
 				path: expect.stringMatching( /template=ai-companies/ ),
