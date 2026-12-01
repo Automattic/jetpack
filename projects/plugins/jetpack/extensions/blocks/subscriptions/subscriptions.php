@@ -24,6 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/class-jetpack-subscription-site.php';
 require_once __DIR__ . '/constants.php';
+require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-jetpack-subscriber-data.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 
 /**
@@ -374,40 +375,7 @@ function newsletter_access_column_styles() {
  * @return array containing ['value' => ['total_subscribers' => 0, 'email_subscribers' => 0, 'paid_subscribers' => 0, 'social_followers' => 0]]
  */
 function fetch_subscriber_counts() {
-	$subs_count = 0;
-	if ( is_wpcom() ) {
-		$subs_count = array(
-			'value' => \wpcom_fetch_subs_counts( true ),
-		);
-	} else {
-		$cache_key  = 'wpcom_subscribers_totals';
-		$subs_count = get_transient( $cache_key );
-		if ( false === $subs_count || 'failed' === $subs_count['status'] ) {
-			$xml = new \Jetpack_IXR_Client();
-			$xml->query( 'jetpack.fetchSubscriberCounts' );
-
-			if ( $xml->isError() ) { // If we get an error from .com, set the status to failed so that we will try again next time the data is requested.
-				$subs_count = array(
-					'status'  => 'failed',
-					'code'    => $xml->getErrorCode(),
-					'message' => $xml->getErrorMessage(),
-					'value'   => $subs_count['value'] ?? array(
-						'total_subscribers' => 0,
-						'email_subscribers' => 0,
-						'social_followers'  => 0,
-						'paid_subscribers'  => 0,
-					),
-				);
-			} else {
-				$subs_count = array(
-					'status' => 'success',
-					'value'  => $xml->getResponse(),
-				);
-			}
-			set_transient( $cache_key, $subs_count, 3600 ); // Try to cache the result for at least 1 hour.
-		}
-	}
-	return $subs_count;
+	return \Jetpack_Subscriber_Data::get_counts();
 }
 
 /**
@@ -905,7 +873,7 @@ function render_for_website( $data, $classes, $styles ) {
 							<?php
 							printf(
 								'<input
-									required="required"
+									aria-required="true"
 									type="email"
 									name="email"
 									autocomplete="email"
@@ -929,7 +897,7 @@ function render_for_website( $data, $classes, $styles ) {
 								esc_attr( $subscribe_field_id ),
 								( ! empty( $data['subscribe_email'] )
 									? 'disabled title="' . esc_attr__( "You're logged in with this email", 'jetpack' ) . '"'
-									: 'title="' . esc_attr__( 'Please fill in this field.', 'jetpack' ) . '"'
+									: ''
 								)
 							);
 							?>
@@ -1374,7 +1342,7 @@ function is_user_auth(): bool {
  *
  * A custom domain can't see the WordPress.com login, so the script sends the visitor there and back (NL-267).
  *
- * @since $$next-version$$
+ * @since 16.5
  */
 function print_silent_subscriber_check() {
 	// The visitor is on the way back from a check, so never send them round again.
@@ -1386,7 +1354,7 @@ function print_silent_subscriber_check() {
 	/**
 	 * Filters whether the paywall checks for a WordPress.com subscriber without a click.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param bool $enabled Whether to run the check. Default true.
 	 */
@@ -1468,7 +1436,7 @@ JS;
 /**
  * Removes the silent check's marker and token from the address bar after the visitor comes back.
  *
- * @since $$next-version$$
+ * @since 16.5
  */
 function print_silent_subscriber_check_cleanup() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only checks that the marker is present.

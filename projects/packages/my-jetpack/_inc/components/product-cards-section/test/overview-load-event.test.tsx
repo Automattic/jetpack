@@ -47,7 +47,7 @@ jest.mock( '../boost-card/use-boost-speed-score', () => () => ( {
 } ) );
 
 const StatsItem: FC< { admin: boolean } > = props => (
-	<StatsOverviewItem { ...props } period={ { days: 7, end: new Date() } } />
+	<StatsOverviewItem { ...props } period={ { days: 7, end: new Date(), offset: 0 } } />
 );
 
 const loaded = {
@@ -92,6 +92,9 @@ describe( "Protect's Scan upsell", () => {
 		mockHostPurchaseUrl = hostPurchaseUrl;
 		render( <ProtectOverviewItem admin /> );
 
-		expect( screen.getByRole( 'link', { name: 'Scan threats' } ) ).toHaveAttribute( 'href', href );
+		expect( screen.getByRole( 'link', { name: 'Add malware scanning' } ) ).toHaveAttribute(
+			'href',
+			href
+		);
 	} );
 } );

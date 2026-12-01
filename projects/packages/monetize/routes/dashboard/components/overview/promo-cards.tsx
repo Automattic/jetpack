@@ -5,6 +5,7 @@ import { currencyDollar, envelope, lock, megaphone, payment, tip } from '@wordpr
 import { Button, ButtonLink, Card, Icon, Link, Stack, Text } from '@wordpress/ui';
 import { getPageData } from '../../data/state';
 import { trackOverviewClick } from '../../data/tracking';
+import { useStoredAdsValues } from '../../data/use-ads-settings';
 import { useSiteHasFeature } from '../../data/use-site-feature';
 import { useAdsAccount } from '../../data/wordads';
 import { getDocUrl } from './docs';
@@ -55,32 +56,20 @@ interface TrackedProps {
 }
 
 /**
- * A support doc, styled as the card's button.
+ * A link to a support doc.
  *
  * @param props         - Component props.
  * @param props.doc     - The doc.
  * @param props.feature - The `feature` the click is recorded under.
- * @param props.asLink  - Render as a plain link beside another button.
  * @return The link.
  */
-function LearnMore( { doc, feature, asLink }: TrackedProps & { doc: DocKey; asLink?: boolean } ) {
+function LearnMore( { doc, feature }: TrackedProps & { doc: DocKey } ) {
 	const onClick = useCallback( () => trackOverviewClick( feature, 'learn-more' ), [ feature ] );
-	const label = __( 'Learn more', 'jetpack-monetize' );
 
-	return asLink ? (
+	return (
 		<Link href={ getDocUrl( doc ) } openInNewTab onClick={ onClick }>
-			{ label }
+			{ __( 'Learn more', 'jetpack-monetize' ) }
 		</Link>
-	) : (
-		<ButtonLink
-			variant="outline"
-			size="compact"
-			href={ getDocUrl( doc ) }
-			openInNewTab
-			onClick={ onClick }
-		>
-			{ label }
-		</ButtonLink>
 	);
 }
 
@@ -114,7 +103,11 @@ function AdsCard( { openTab }: { openTab: ( tab: TabValue ) => void } ) {
 	const simple = isSimpleSite();
 	// Simple switches ads on WordPress.com, so only it knows whether they are on there.
 	const account = useAdsAccount( simple );
-	const isWordAdsActive = simple ? Boolean( account.data?.active ) : state.isWordAdsActive;
+	// Never fetched here: Settings fills this cache and updates it when ads are switched.
+	const stored = useStoredAdsValues( false );
+	const isWordAdsActive = simple
+		? Boolean( account.data?.active )
+		: ( stored.data?.wordads ?? state.isWordAdsActive );
 	const hasWordAds = useSiteHasFeature( 'wordads', state.hasWordAds );
 	const open = useCallback( () => {
 		trackOverviewClick( 'ads', 'open' );
@@ -137,7 +130,7 @@ function AdsCard( { openTab }: { openTab: ( tab: TabValue ) => void } ) {
 		actions = (
 			<>
 				<Upgrade feature="ads" />
-				<LearnMore doc="ads" feature="ads" asLink />
+				<LearnMore doc="ads" feature="ads" />
 			</>
 		);
 	}
@@ -161,7 +154,7 @@ function AdsCard( { openTab }: { openTab: ( tab: TabValue ) => void } ) {
 							<em>
 								{ isWpcomPlatformSite()
 									? __( 'Available with an upgraded plan.', 'jetpack-monetize' )
-									: __( 'Available with Jetpack Creator, or a bundled plan.', 'jetpack-monetize' ) }
+									: __( 'Available with Jetpack Pro and other paid plans.', 'jetpack-monetize' ) }
 							</em>
 						</>
 					) }

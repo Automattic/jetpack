@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Harden Slack markdown handling.

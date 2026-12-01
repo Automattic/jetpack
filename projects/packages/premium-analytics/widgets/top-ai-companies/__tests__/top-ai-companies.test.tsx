@@ -1,0 +1,234 @@
+/**
+ * External dependencies
+ */
+import {
+	getDefaultQueryParams,
+	queryClient,
+	type ReportParams,
+} from '@jetpack-premium-analytics/data';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import apiFetch from '@wordpress/api-fetch';
+/**
+ * Internal dependencies
+ */
+import TopAiCompanies from '../render';
+
+jest.mock( '@wordpress/api-fetch', () => jest.fn() );
+
+jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mockWordPressRoute );
+
+const mockApiFetch = apiFetch as unknown as jest.Mock;
+
+// One row per company, as the `ai-companies` template answers.
+const PROVIDERS_RESPONSE = [
+	{
+		company_key: 'openai',
+		company: 'OpenAI',
+		crawl_requests: '400',
+		blocked: '12',
+		bots: [
+			{ bot_name: 'GPTBot', bot_type: 'ai_training', crawl_requests: '300', blocked: '12' },
+			{
+				bot_name: 'ChatGPT-User',
+				bot_type: 'ai_assistants_agents',
+				crawl_requests: '100',
+				blocked: '0',
+			},
+		],
+	},
+	{
+		company_key: 'anthropic',
+		company: 'Anthropic',
+		crawl_requests: '250',
+		blocked: '0',
+		bots: [
+			{ bot_name: 'ClaudeBot', bot_type: 'ai_training', crawl_requests: '250', blocked: '0' },
+		],
+	},
+	{
+		company_key: 'unknown',
+		company: 'Unknown',
+		crawl_requests: '50',
+		blocked: '0',
+		bots: [ { bot_name: 'Unknown', bot_type: '', crawl_requests: '50', blocked: '0' } ],
+	},
+];
+
+function renderWidget( reportParams = getDefaultQueryParams( false, 'last-7-days' ) ) {
+	return render( <TopAiCompanies attributes={ { reportParams } } /> );
+}
+
+describe( 'TopAiCompanies', () => {
+	beforeEach( () => {
+		jest.useFakeTimers();
+		queryClient.clear();
+		mockApiFetch.mockReset();
+		mockApiFetch.mockResolvedValue( PROVIDERS_RESPONSE );
+	} );
+
+	afterEach( () => {
+		jest.useRealTimers();
+	} );
+
+	it( 'ranks the companies by requests, with the bots nobody owns last', async () => {
+		renderWidget();
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the bots of OpenAI' } )
+		).resolves.toBeInTheDocument();
+		const rows = screen
+			.getAllByRole( 'button', { name: /^View the bots of / } )
+			.map( button => button.getAttribute( 'aria-label' ) );
+
+		expect( rows ).toEqual( [
+			'View the bots of OpenAI',
+			'View the bots of Anthropic',
+			'View the bots of Unattributed',
+		] );
+		expect( mockApiFetch ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				path: expect.stringMatching( /template=ai-companies/ ),
+			} )
+		);
+	} );
+
+	it.each( [
+		[ 'https://example.com/2026/11/21/hello-world/', '%2F2026%2F11%2F21%2Fhello-world%2F' ],
+		[ 'https://example.com/?p=41', '%2F%3Fp%3D41' ],
+	] )( 'on the page of the post at %s, counts only its path', async ( permalink, encodedPath ) => {
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve(
+				path.includes( 'stats/post/41' ) ? { post: { permalink } } : PROVIDERS_RESPONSE
+			)
+		);
+
+		renderWidget( { ...getDefaultQueryParams( false, 'last-7-days' ), post_id: 41 } );
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the bots of OpenAI' } )
+		).resolves.toBeInTheDocument();
+		const edgePaths = mockApiFetch.mock.calls
+			.map( ( [ { path } ] ) => path as string )
+			.filter( path => path.includes( 'ua-queries' ) );
+		// The site's totals must never be requested while the post's path is unknown.
+		expect( edgePaths ).not.toHaveLength( 0 );
+		expect(
+			edgePaths.every( path => new RegExp( `[?&]url=${ encodedPath }(&|$)` ).test( path ) )
+		).toBe( true );
+	} );
+
+	it( 'opens a company onto its bots, headed as bots, and comes back to the companies', async () => {
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+		renderWidget();
+
+		await user.click( await screen.findByRole( 'button', { name: 'View the bots of OpenAI' } ) );
+
+		const bots = await screen.findByRole( 'list' );
+		expect( within( bots ).getByText( 'GPTBot' ) ).toBeInTheDocument();
+		expect( within( bots ).getByText( 'ChatGPT-User' ) ).toBeInTheDocument();
+		expect( within( bots ).queryByText( 'ClaudeBot' ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Bots' ) ).toBeVisible();
+		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
+		expect( screen.queryByText( 'Companies' ) ).not.toBeInTheDocument();
+
+		await user.click( screen.getByRole( 'button', { name: 'All AI companies' } ) );
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the bots of Anthropic' } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByText( 'Companies' ) ).toBeVisible();
+		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
+	} );
+
+	it( 'shows the shared empty state rather than an empty list', async () => {
+		mockApiFetch.mockResolvedValue( [] );
+
+		renderWidget();
+
+		await expect(
+			screen.findByText( 'We couldn’t find results for this time period.' )
+		).resolves.toBeInTheDocument();
+	} );
+
+	it( 'names the folded row by what it opens, and keeps the companies heading inside it', async () => {
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+		mockApiFetch.mockResolvedValue(
+			Array.from( { length: 12 }, ( _, index ) => {
+				const count = { crawl_requests: String( 120 - index ), blocked: '0' };
+				return {
+					company_key: `company-${ index }`,
+					company: `Company ${ index }`,
+					...count,
+					bots: [ { bot_name: `Bot ${ index }`, bot_type: 'ai_training', ...count } ],
+				};
+			} )
+		);
+
+		renderWidget();
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the other companies' } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'View the bots of Company 0' } ) ).toBeVisible();
+
+		await user.click( screen.getByRole( 'button', { name: 'View the other companies' } ) );
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the bots of Company 9' } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByText( 'Companies' ) ).toBeVisible();
+		expect( screen.queryByText( 'Bots' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'asks for a shorter period instead of a request the table refuses', () => {
+		// No preset: the widget root would read the range back from it.
+		renderWidget( { from: '2023-11-08', to: '2026-11-07', interval: 'month' } as ReportParams );
+
+		expect( screen.getByText( /Choose a shorter period\./ ) ).toBeVisible();
+		expect( mockApiFetch ).not.toHaveBeenCalled();
+	} );
+
+	it( 'drops the previous companies when the period grows past what the table serves', async () => {
+		const { rerender } = renderWidget( {
+			from: '2026-11-01',
+			to: '2026-11-07',
+			interval: 'day',
+		} as ReportParams );
+		await expect( screen.findByText( 'OpenAI' ) ).resolves.toBeInTheDocument();
+
+		rerender(
+			<TopAiCompanies
+				attributes={ {
+					reportParams: { from: '2023-11-08', to: '2026-11-07', interval: 'month' } as ReportParams,
+				} }
+			/>
+		);
+
+		await expect( screen.findByText( /Choose a shorter period\./ ) ).resolves.toBeVisible();
+		expect( screen.queryByText( 'OpenAI' ) ).not.toBeInTheDocument();
+		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'says the data is off limits on a 403, with nothing to retry', async () => {
+		mockApiFetch.mockRejectedValue( { status: 403 } );
+
+		renderWidget();
+
+		await expect(
+			screen.findByText( "You don't have access to this data." )
+		).resolves.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'offers a retry for a failure that can heal, and loads the companies on it', async () => {
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+		mockApiFetch.mockRejectedValueOnce( { status: 403, code: 'no_connection' } );
+
+		renderWidget();
+
+		await user.click( await screen.findByRole( 'button', { name: 'Retry' } ) );
+
+		await expect( screen.findByText( 'OpenAI' ) ).resolves.toBeInTheDocument();
+	} );
+} );

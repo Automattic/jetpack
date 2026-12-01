@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.7.2] - 2026-12-01
+### Changed
+- Internal updates.
+
+## [5.7.1] - 2026-11-30
+### Fixed
+- WooCommerce Analytics: Prevent PHP warnings when running against old versions of WooCommerce. [#55363]
+
+## [5.7.0] - 2026-11-30
+### Added
+- Sync the email design option for newsletters. [#55354]
+- WooCommerce Analytics: Add a check for whether the active WooCommerce is 7.5 or later, the oldest version the module supports. [#55535]
+
 ## [5.6.0] - 2026-11-16
 ### Added
 - Search: Sync the reader_chat_query_filter option so Site Chat content filters reach WordPress.com. [#54612]
@@ -1903,6 +1916,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Packages: Move sync to a classmapped package
 
+[5.7.2]: https://github.com/Automattic/jetpack-sync/compare/v5.7.1...v5.7.2
+[5.7.1]: https://github.com/Automattic/jetpack-sync/compare/v5.7.0...v5.7.1
+[5.7.0]: https://github.com/Automattic/jetpack-sync/compare/v5.6.0...v5.7.0
 [5.6.0]: https://github.com/Automattic/jetpack-sync/compare/v5.5.1...v5.6.0
 [5.5.1]: https://github.com/Automattic/jetpack-sync/compare/v5.5.0...v5.5.1
 [5.5.0]: https://github.com/Automattic/jetpack-sync/compare/v5.4.4...v5.5.0

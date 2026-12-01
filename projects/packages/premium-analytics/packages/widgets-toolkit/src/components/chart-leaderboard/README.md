@@ -39,7 +39,7 @@ A row's `media` defaults to none and its `action` to static. A `postLink` or `vi
 
 Pass `error` as `describeError()` builds it, so an access-denied failure offers no Retry. Without an `error`, the component shows the generic message with a Retry bound to `status.refetch`.
 
-Rows may carry `children`. With a `drillDown` (`backLabel`, `rowAriaLabel`) every such row becomes a button that shows its children under a back link, any number of levels deep; the selection heals itself when the settled data no longer backs it, and a widget whose rows change under a control of its own resets it by giving the leaderboard a `key`.
+Rows may carry `children`. With a `drillDown` (`backLabel`, `rowAriaLabel`) every such row becomes a button that shows its children under a back link, headed by the row's `childrenLabel` when it has one, any number of levels deep; the selection heals itself when the settled data no longer backs it, and a widget whose rows change under a control of its own resets it by giving the leaderboard a `key`.
 
 The rest of this document covers the chart on its own.
 
@@ -152,7 +152,8 @@ rejects it on a row that links out as a whole:
 
 A `postLink` or `videoLink` row in the `list` variant can also take an `indicator`, the name of a
 mark drawn at the row's start, as Top pages does for a post published in the selected period. The
-mark is its own image beside the title link, so the link keeps its name:
+row draws the mark and its name describes the title link, so focusing the title announces it while
+the link keeps its own name. Hovering the mark shows the same name in a tooltip:
 
 ```tsx
 ...buildLeaderboardRow( {
