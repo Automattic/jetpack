@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Admin shell: Don't show a placeholder or saved header that doesn't match the page while Stats opens.
