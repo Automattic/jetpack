@@ -33,11 +33,12 @@ export function buildCustomersNewReturningResponse(
 		0
 	);
 	const byType = { returning, new: total - returning };
+	const ordersOf = ( netSales: number ) => Math.round( netSales / AVERAGE_ORDER_VALUE );
 
 	return {
 		summary: {
 			total_net_sales: money( total ),
-			total_orders: count( total / AVERAGE_ORDER_VALUE ),
+			total_orders: count( ordersOf( byType.new ) + ordersOf( byType.returning ) ),
 			new_customer_sales: money( byType.new ),
 			returning_customer_sales: money( byType.returning ),
 			date_start: days[ 0 ]?.date_start ?? '',
@@ -46,7 +47,7 @@ export function buildCustomersNewReturningResponse(
 		data: ( [ 'new', 'returning' ] as const ).map( customerType => ( {
 			customer_type: customerType,
 			net_sales: money( byType[ customerType ] ),
-			orders_count: count( byType[ customerType ] / AVERAGE_ORDER_VALUE ),
+			orders_count: count( ordersOf( byType[ customerType ] ) ),
 		} ) ),
 	};
 }

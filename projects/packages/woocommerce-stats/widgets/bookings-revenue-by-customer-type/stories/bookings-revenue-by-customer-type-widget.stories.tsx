@@ -114,6 +114,8 @@ export const Default: Story = {
 
 		await expect( await canvas.findByText( 'Returning' ) ).toBeVisible();
 		await expect( await canvas.findByText( 'New' ) ).toBeVisible();
+		// Only the bookings scale has this tick: the unfiltered report's axis steps by 10K.
+		await expect( await canvas.findByText( '5K' ) ).toBeVisible();
 	},
 };
 
