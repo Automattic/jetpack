@@ -32,7 +32,7 @@ describe( 'OwnerEmailNotice', () => {
 	it( 'sends the owner to confirm their email on WordPress.com', async () => {
 		renderNotice( true );
 
-		expect( await screen.findByText( /owner@example\.com/ ) ).toBeInTheDocument();
+		await expect( screen.findByText( /owner@example\.com/ ) ).resolves.toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /Confirm your email address/ } ) ).toHaveAttribute(
 			'href',
 			'https://wordpress.com/me/account'
@@ -43,7 +43,7 @@ describe( 'OwnerEmailNotice', () => {
 	it( 'tells anyone else to ask the owner', async () => {
 		renderNotice( false );
 
-		expect( await screen.findByText( /Ask the site owner/ ) ).toBeInTheDocument();
+		await expect( screen.findByText( /Ask the site owner/ ) ).resolves.toBeInTheDocument();
 		expect( screen.queryByRole( 'link' ) ).not.toBeInTheDocument();
 	} );
 
