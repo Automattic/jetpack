@@ -48,6 +48,11 @@ class Holiday_Snow_Test extends \WorDBless\BaseTestCase {
 		remove_all_filters( 'jetpack_holiday_snow_hemisphere' );
 		remove_all_filters( 'jetpack_is_holiday_snow_season' );
 		remove_all_filters( 'jetpack_holiday_snow_tuning' );
+		remove_all_filters( 'jetpack_holiday_chance_of_snow' );
+
+		// Clean up enqueued assets.
+		wp_dequeue_style( 'holiday-snow' );
+		wp_dequeue_script( 'holiday-snow' );
 
 		// Reset timezone to default.
 		delete_option( 'timezone_string' );
@@ -419,6 +424,32 @@ class Holiday_Snow_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertSame( 1, preg_match( '/data-tuning="([^"]*)"/', $output, $matches ), 'Markup should carry the tuning' );
 		$this->assertEquals( $expected, json_decode( html_entity_decode( $matches[1], ENT_QUOTES ), true ) );
+	}
+
+	/**
+	 * Data provider for test_holiday_snow_script.
+	 *
+	 * @return \Iterator
+	 */
+	public static function provide_chance_of_snow_scenarios(): \Iterator {
+		yield 'Snow allowed' => array( 'chance_of_snow' => true );
+		yield 'Snow switched off by the filter' => array( 'chance_of_snow' => false );
+	}
+
+	/**
+	 * Test that the stylesheet and script load only when the snow is allowed to show.
+	 *
+	 * @dataProvider provide_chance_of_snow_scenarios
+	 * @param bool $chance_of_snow What the jetpack_holiday_chance_of_snow filter returns.
+	 */
+	#[DataProvider( 'provide_chance_of_snow_scenarios' )]
+	public function test_holiday_snow_script( bool $chance_of_snow ) {
+		add_filter( 'jetpack_holiday_chance_of_snow', $chance_of_snow ? '__return_true' : '__return_false' );
+
+		Holiday_Snow::holiday_snow_script();
+
+		$this->assertSame( $chance_of_snow, wp_style_is( 'holiday-snow', 'enqueued' ), 'Stylesheet' );
+		$this->assertSame( $chance_of_snow, wp_script_is( 'holiday-snow', 'enqueued' ), 'Script' );
 	}
 
 	/**
