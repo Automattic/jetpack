@@ -15,6 +15,8 @@ await jest.unstable_mockModule( '@wordpress/interactivity', () => ( {
 
 const ERROR_TYPES = {
 	is_required: 'This field is required.',
+	invalid_form: 'Please fill out the form correctly.',
+	invalid_form_empty: 'The form you are trying to submit is empty.',
 };
 
 const showWhen = ( field, value ) => ( {
@@ -55,33 +57,42 @@ const formContext = ( fields, extra = {} ) => ( {
 	...extra,
 } );
 
+/**
+ * Import the form module against fresh mocks and return its `jetpack/form` state.
+ *
+ * @return {Promise<object>} The store's state definition.
+ */
+const loadFormState = async () => {
+	jest.resetModules();
+	mockStore.mockReset();
+	mockGetContext.mockReset();
+	mockGetConfig.mockReset();
+
+	mockGetConfig.mockReturnValue( { error_types: ERROR_TYPES } );
+
+	const stores = [];
+	mockStore.mockImplementation( ( namespace, definition = {} ) => {
+		stores.push( { namespace, definition } );
+		return {
+			state: definition.state ?? {},
+			actions: definition.actions ?? {},
+			callbacks: definition.callbacks ?? {},
+		};
+	} );
+
+	await import( '../../../../src/modules/form/view.js' );
+
+	return stores.find(
+		( { namespace, definition } ) =>
+			namespace === 'jetpack/form' && definition.state && 'getErrorList' in definition.state
+	).definition.state;
+};
+
 describe( 'Form View - error summary list', () => {
 	let state;
 
 	beforeEach( async () => {
-		jest.resetModules();
-		mockStore.mockReset();
-		mockGetContext.mockReset();
-		mockGetConfig.mockReset();
-
-		mockGetConfig.mockReturnValue( { error_types: ERROR_TYPES } );
-
-		const stores = [];
-		mockStore.mockImplementation( ( namespace, definition = {} ) => {
-			stores.push( { namespace, definition } );
-			return {
-				state: definition.state ?? {},
-				actions: definition.actions ?? {},
-				callbacks: definition.callbacks ?? {},
-			};
-		} );
-
-		await import( '../../../../src/modules/form/view.js' );
-
-		state = stores.find(
-			( { namespace, definition } ) =>
-				namespace === 'jetpack/form' && definition.state && 'getErrorList' in definition.state
-		).definition.state;
+		state = await loadFormState();
 	} );
 
 	const errorIds = () => state.getErrorList.map( error => error.id );
@@ -154,5 +165,58 @@ describe( 'Form View - error summary list', () => {
 		);
 
 		expect( errorIds() ).toEqual( [ 'g1-name', 'g1-email' ] );
+	} );
+} );
+
+describe( 'Form View - form error message', () => {
+	let state;
+
+	beforeEach( async () => {
+		state = await loadFormState();
+	} );
+
+	test( 'says the form is empty when every field of an optional-only form is blank', () => {
+		mockGetContext.mockReturnValue(
+			formContext( [
+				field( 'g1-name', 'Name', { error: 'yes' } ),
+				field( 'g1-email', 'Email', { error: 'yes' } ),
+			] )
+		);
+
+		expect( state.isFormValid ).toBe( false );
+		expect( state.getFormErrorMessage ).toBe( ERROR_TYPES.invalid_form_empty );
+	} );
+
+	test( 'says the form is empty when required fields are all blank', () => {
+		mockGetContext.mockReturnValue(
+			formContext( [ field( 'g1-name', 'Name' ), field( 'g1-email', 'Email' ) ] )
+		);
+
+		expect( state.getFormErrorMessage ).toBe( ERROR_TYPES.invalid_form_empty );
+	} );
+
+	test( 'keeps the general message once any visible field has a value', () => {
+		mockGetContext.mockReturnValue(
+			formContext( [
+				field( 'g1-name', 'Name', { value: 'Roo', error: 'yes' } ),
+				field( 'g1-email', 'Email' ),
+			] )
+		);
+
+		expect( state.getFormErrorMessage ).toBe( ERROR_TYPES.invalid_form );
+	} );
+
+	test( 'keeps the general message for an empty multistep form', () => {
+		mockGetContext.mockReturnValue(
+			formContext(
+				[
+					field( 'g1-name', 'Name', { step: 1 } ),
+					field( 'g1-email', 'Email', { step: 2, error: 'yes' } ),
+				],
+				{ isMultiStep: true, maxSteps: 2, currentStep: 1 }
+			)
+		);
+
+		expect( state.getFormErrorMessage ).toBe( ERROR_TYPES.invalid_form );
 	} );
 } );
