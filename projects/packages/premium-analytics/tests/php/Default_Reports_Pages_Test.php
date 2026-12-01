@@ -63,10 +63,10 @@ class Default_Reports_Pages_Test extends BaseTestCase {
 	public function test_serves_the_posts_page_as_two_sections_of_one_table_widget_each() {
 		$this->login_as( 'administrator' );
 
-		$records = get_available_reports_page_records();
-		$record  = $records[0];
+		$records = get_available_reports_page_records() ?? array();
 
 		$this->assertCount( 1, $records );
+		$record = $records[0];
 		$this->assertSame( 'analytics/posts', $record['id'] );
 		$this->assertSame( 'posts', $record['path'] );
 		$this->assertSame( 'traffic', $record['dashboard_section'] );
