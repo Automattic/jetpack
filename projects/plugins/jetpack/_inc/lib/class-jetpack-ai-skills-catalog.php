@@ -1,6 +1,6 @@
 <?php
 /**
- * The AI Hub's skill catalog, read from the public skills site and cached.
+ * The AI Hub's skill catalog, read from the WordPress.com agent-skills API and cached.
  *
  * @package automattic/jetpack
  */
@@ -17,36 +17,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Jetpack_AI_Skills_Catalog {
 
 	/**
-	 * The catalog site's WP REST API, through the WordPress.com public API.
+	 * The skill catalog's API on WordPress.com.
 	 *
 	 * @var string
 	 */
-	const API_BASE = 'https://public-api.wordpress.com/wp/v2/sites/agentskills.wordpress.com';
-
-	/**
-	 * The catalog's "Applies to" terms, by host: WordPress.com sites (Simple
-	 * and Atomic) get `wpcom` skills, self-hosted sites `jetpack` ones.
-	 *
-	 * @var int[]
-	 */
-	const HOST_TERMS = array(
-		'jetpack' => 788021843,
-		'wpcom'   => 788021842,
-	);
+	const API_BASE = 'https://public-api.wordpress.com/wpcom/v2/agent-skills';
 
 	/**
 	 * Transient holding the index. Bump the suffix when its shape changes.
 	 *
 	 * @var string
 	 */
-	const INDEX_TRANSIENT = 'jetpack_ai_skills_index_v4';
+	const INDEX_TRANSIENT = 'jetpack_ai_skills_index_v5';
 
 	/**
 	 * Transient prefix for one skill's body.
 	 *
 	 * @var string
 	 */
-	const BODY_TRANSIENT_PREFIX = 'jetpack_ai_skill_body_v1_';
+	const BODY_TRANSIENT_PREFIX = 'jetpack_ai_skill_body_v2_';
 
 	/**
 	 * How long a successful fetch is kept.
@@ -84,8 +73,8 @@ class Jetpack_AI_Skills_Catalog {
 			return $cached;
 		}
 
-		$host   = ( new Host() )->is_wpcom_platform() ? 'wpcom' : 'jetpack';
-		$index  = self::fetch_index( self::HOST_TERMS[ $host ] );
+		// WordPress.com sites (Simple and Atomic) get `wpcom` skills, self-hosted sites `jetpack` ones.
+		$index  = self::fetch_index( ( new Host() )->is_wpcom_platform() ? 'wpcom' : 'jetpack' );
 		$failed = null === $index;
 
 		$index ??= self::empty_index();
@@ -139,77 +128,59 @@ class Jetpack_AI_Skills_Catalog {
 	/**
 	 * Fetch the index from the catalog: the skills that apply to one host.
 	 *
-	 * @param int $host_term The host's "Applies to" term ID.
+	 * @param string $host `jetpack` or `wpcom`.
 	 * @return array|null The index, or null when the request failed.
 	 */
-	private static function fetch_index( $host_term ) {
-		$posts = self::request(
-			'/posts',
-			array(
-				'per_page'               => 100,
-				'agent_skill_applies_to' => $host_term,
-				// Without this the API returns every skill's full body.
-				'_fields'                => 'slug,title.rendered,excerpt.rendered,categories,meta.agent_skill_prerequisites,meta.agent_skill_try_prompt',
-			)
-		);
-		$terms = self::request(
-			'/categories',
-			array(
-				'per_page'   => 100,
-				'hide_empty' => 'true',
-				'_fields'    => 'id,slug,name',
-			)
-		);
-		// No skills means the host term no longer matches, not an empty catalog: retry soon.
-		if ( empty( $posts ) || null === $terms ) {
+	private static function fetch_index( $host ) {
+		$response = self::request( '', array( 'applies_to' => $host ) );
+		// No skills means the host filter no longer matches, not an empty catalog: retry soon.
+		if ( empty( $response['skills'] ) || ! is_array( $response['skills'] ) ) {
 			return null;
 		}
 
-		$terms_by_id = array();
-		foreach ( $terms as $term ) {
-			if ( is_array( $term ) && ! empty( $term['id'] ) && ! empty( $term['slug'] ) ) {
-				$terms_by_id[ (int) $term['id'] ] = array(
-					'slug' => sanitize_title( $term['slug'] ),
-					'name' => self::to_text( $term['name'] ?? $term['slug'] ),
+		$categories = array();
+		foreach ( (array) ( $response['categories'] ?? array() ) as $category ) {
+			$slug = is_array( $category ) ? sanitize_title( $category['slug'] ?? '' ) : '';
+			if ( '' !== $slug ) {
+				$categories[ $slug ] = array(
+					'slug' => $slug,
+					'name' => self::to_text( $category['name'] ?? '' ),
 				);
 			}
 		}
 
 		$skills = array();
-		$used   = array();
-		foreach ( $posts as $post ) {
-			if ( ! is_array( $post ) ) {
+		foreach ( $response['skills'] as $skill ) {
+			if ( ! is_array( $skill ) ) {
 				continue;
 			}
-			$slug  = sanitize_title( $post['slug'] ?? '' );
-			$title = self::to_text( $post['title']['rendered'] ?? '' );
+			$slug  = sanitize_title( $skill['slug'] ?? '' );
+			$title = self::to_text( $skill['title'] ?? '' );
 			if ( '' === $slug || '' === $title ) {
 				continue;
 			}
 
-			$categories = array();
-			foreach ( (array) ( $post['categories'] ?? array() ) as $term_id ) {
-				if ( isset( $terms_by_id[ (int) $term_id ] ) ) {
-					$categories[]           = $terms_by_id[ (int) $term_id ]['slug'];
-					$used[ (int) $term_id ] = true;
-				}
+			$skill_categories = array_values( array_filter( array_map( 'sanitize_title', (array) ( $skill['categories'] ?? array() ) ) ) );
+			foreach ( $skill_categories as $category_slug ) {
+				// TODO: Drop once the endpoint lists every category its skills use (it misses setup-launch and writing).
+				$categories[ $category_slug ] ??= array(
+					'slug' => $category_slug,
+					'name' => ucfirst( str_replace( '-', ' ', $category_slug ) ),
+				);
 			}
-
-			$meta        = is_array( $post['meta'] ?? null ) ? $post['meta'] : array();
-			$description = self::to_text( $post['excerpt']['rendered'] ?? '' );
-			$skills[]    = array(
+			$skills[] = array(
 				'slug'          => $slug,
 				'title'         => $title,
-				'description'   => $description,
-				'summary'       => self::first_sentence( $description ),
-				'prerequisites' => self::to_text( $meta['agent_skill_prerequisites'] ?? '' ),
-				'tryPrompt'     => self::to_text( $meta['agent_skill_try_prompt'] ?? '' ),
-				'categories'    => $categories,
+				'description'   => self::to_text( $skill['description'] ?? '' ),
+				'summary'       => self::to_text( $skill['summary'] ?? '' ),
+				'prerequisites' => self::to_text( $skill['prerequisites'] ?? '' ),
+				'tryPrompt'     => self::to_text( $skill['try_prompt'] ?? '' ),
+				'categories'    => $skill_categories,
 			);
 		}
 
 		return array(
-			'categories' => array_values( array_intersect_key( $terms_by_id, $used ) ),
+			'categories' => array_values( $categories ),
 			'skills'     => $skills,
 		);
 	}
@@ -218,30 +189,22 @@ class Jetpack_AI_Skills_Catalog {
 	 * Fetch one skill's body from the catalog.
 	 *
 	 * @param string $slug The skill's slug.
-	 * @return string|null The body as plain text, or null when the request failed.
+	 * @return string|null The body, in markdown, or null when the request failed.
 	 */
 	private static function fetch_body( $slug ) {
-		$posts = self::request(
-			'/posts',
-			array(
-				'slug'    => $slug,
-				'_fields' => 'content.rendered',
-			)
-		);
-		if ( empty( $posts[0]['content']['rendered'] ) || ! is_string( $posts[0]['content']['rendered'] ) ) {
+		$skill = self::request( '/' . rawurlencode( $slug ), array() );
+		if ( empty( $skill['instructions'] ) || ! is_string( $skill['instructions'] ) ) {
 			return null;
 		}
-
-		// The body is markdown inside a <pre>, with <br> for each line break.
-		return self::to_text( preg_replace( '#<br\s*/?>|</p>#i', "\n", $posts[0]['content']['rendered'] ) );
+		return trim( $skill['instructions'] );
 	}
 
 	/**
-	 * GET a catalog route and decode its JSON list.
+	 * GET a catalog route and decode its JSON.
 	 *
 	 * @param string $path  Route under the catalog's API base.
 	 * @param array  $query Query args.
-	 * @return array|null The decoded list, or null on any failure.
+	 * @return array|null The decoded object, or null on any failure.
 	 */
 	private static function request( $path, $query ) {
 		$response = wp_remote_get( add_query_arg( $query, self::API_BASE . $path ), array( 'timeout' => 5 ) );
@@ -250,26 +213,16 @@ class Jetpack_AI_Skills_Catalog {
 		}
 
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		return is_array( $body ) && wp_is_numeric_array( $body ) ? $body : null;
+		return is_array( $body ) ? $body : null;
 	}
 
 	/**
-	 * Rendered HTML to plain text. Keeps non-breaking spaces, which stop one-word last lines.
+	 * A catalog string as plain text: tags stripped, entities decoded. Keeps non-breaking spaces, which stop one-word last lines.
 	 *
-	 * @param mixed $html The rendered value.
+	 * @param mixed $value The catalog's value.
 	 * @return string
 	 */
-	private static function to_text( $html ) {
-		return is_string( $html ) ? trim( html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' ) ) : '';
-	}
-
-	/**
-	 * The first sentence, which in the catalog's excerpts says when to use the skill.
-	 *
-	 * @param string $text Plain text.
-	 * @return string
-	 */
-	private static function first_sentence( $text ) {
-		return preg_match( '/^.+?[.!?](?=\s+[\p{Lu}“"]|$)/su', $text, $matches ) ? $matches[0] : $text;
+	private static function to_text( $value ) {
+		return is_string( $value ) ? trim( html_entity_decode( wp_strip_all_tags( $value ), ENT_QUOTES, 'UTF-8' ) ) : '';
 	}
 }
