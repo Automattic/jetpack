@@ -670,7 +670,9 @@ class REST_Controller {
 	 */
 	public function get_single_resource_stats( $req ) {
 		// Stats access can go to any role, and WPCOM cannot tell who asks: the request is signed as the site.
-		$post = get_post( intval( $req->get_param( 'resource_id' ) ) );
+		$post_id = intval( $req->get_param( 'resource_id' ) );
+		// ID 0 is the "latest posts" homepage; get_post( 0 ) would read the global post instead.
+		$post = $post_id > 0 ? get_post( $post_id ) : null;
 		if ( $post && ! is_post_publicly_viewable( $post ) && ! current_user_can( 'read_post', $post->ID ) ) {
 			return new WP_Error( 'unknown_post', __( 'Unknown post', 'jetpack-stats-admin' ), array( 'status' => 404 ) );
 		}

@@ -443,7 +443,8 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			return true;
 		}
 
-		$post = get_post( (int) $matches[1] );
+		// ID 0 is the "latest posts" homepage; get_post( 0 ) would read the global post instead.
+		$post = (int) $matches[1] > 0 ? get_post( (int) $matches[1] ) : null;
 
 		return ! $post || is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID );
 	}
