@@ -160,26 +160,22 @@ export function ActivateScreen( { state }: { state: InitialState } ) {
 }
 
 /**
- * Shown while a transfer to our hosting platform is already running or queued, or once it is
- * done and the dashboard waits for the connection.
+ * Shown while a transfer to our hosting platform is already running or queued.
  *
  * Deliberately offers no call to action: starting a second transfer on top of a
  * running one is the failure this state exists to prevent.
  *
- * @param props       - Component props.
- * @param props.state - Resolved initial state.
  * @return The rendered prompt.
  */
-export function InProgressScreen( { state }: { state: InitialState } ) {
+export function InProgressScreen() {
 	const { icon, illustration, inProgress } = useFeature();
 	const { tracksFeatureId } = useTracks();
-	const awaiting = state.awaitingConnection ? inProgress.awaitingConnection : undefined;
 
 	return (
 		<>
 			<ViewTracker
 				eventName="calypso_dashboard_hosting_transfer_in_progress_impression"
-				properties={ { feature_id: tracksFeatureId, awaiting_connection: !! awaiting } }
+				properties={ { feature_id: tracksFeatureId } }
 			/>
 			<Callout
 				icon={ icon }
@@ -187,14 +183,12 @@ export function InProgressScreen( { state }: { state: InitialState } ) {
 				image={ illustration }
 				description={
 					<>
-						<Text>{ awaiting ? awaiting.description : inProgress.description }</Text>
+						<Text>{ inProgress.description }</Text>
 						<Text>
-							{ awaiting
-								? awaiting.note
-								: __(
-										'This usually takes a few minutes. You can keep using your site while it happens, and we will email you when it is done.',
-										'jetpack-mu-wpcom'
-									) }
+							{ __(
+								'This usually takes a few minutes. You can keep using your site while it happens, and we will email you when it is done.',
+								'jetpack-mu-wpcom'
+							) }
 						</Text>
 					</>
 				}
@@ -282,63 +276,6 @@ export function CheckoutPendingScreen( { state }: { state: InitialState } ) {
 							{ __( 'Reload', 'jetpack-mu-wpcom' ) }
 						</Button>
 					)
-				}
-			/>
-		</>
-	);
-}
-
-/**
- * Shown on WoA when the site has the plan but turned the Jetpack plugin's dashboard off.
- *
- * @param props       - Component props.
- * @param props.state - Resolved initial state.
- * @return The rendered prompt.
- */
-export function EnableScreen( { state }: { state: InitialState } ) {
-	const { icon, illustration, enable } = useFeature();
-	const { tracksFeatureId, recordTracksEvent } = useTracks();
-
-	if ( ! enable || ! state.enableUrl ) {
-		return null;
-	}
-
-	const tracksProps = { feature_id: tracksFeatureId, enable_error: state.enableError ?? null };
-
-	return (
-		<>
-			<ViewTracker
-				eventName="calypso_dashboard_hosting_feature_enable_impression"
-				properties={ tracksProps }
-			/>
-			{ state.enableError && (
-				<Notice.Root intent="error">
-					<Notice.Description>
-						{ 'connection' === state.enableError ? enable.connectionFailed : enable.failed }
-					</Notice.Description>
-					<Notice.Actions>
-						<Notice.ActionLink href={ state.supportUrl } openInNewTab>
-							{ __( 'Contact support', 'jetpack-mu-wpcom' ) }
-						</Notice.ActionLink>
-					</Notice.Actions>
-				</Notice.Root>
-			) }
-			<Callout
-				icon={ icon }
-				title={ enable.title }
-				image={ illustration }
-				description={ <Text>{ enable.description }</Text> }
-				actions={
-					<ButtonLink
-						variant="solid"
-						size="compact"
-						href={ state.enableUrl }
-						onClick={ () =>
-							recordTracksEvent( 'calypso_dashboard_hosting_feature_enable_click', tracksProps )
-						}
-					>
-						{ enable.action }
-					</ButtonLink>
 				}
 			/>
 		</>

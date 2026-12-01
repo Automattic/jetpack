@@ -3,7 +3,6 @@ import { FeatureContext } from './feature-context.ts';
 import {
 	ActivateScreen,
 	CheckoutPendingScreen,
-	EnableScreen,
 	InProgressScreen,
 	UpgradeScreen,
 } from './screens.tsx';
@@ -41,7 +40,7 @@ export function HostingFeaturePage( {
 			>
 				<div className="wpcom-hosting-feature__body">
 					<div className="wpcom-hosting-feature__stage">
-						{ initialState.state === 'in_progress' && <InProgressScreen state={ initialState } /> }
+						{ initialState.state === 'in_progress' && <InProgressScreen /> }
 						{ initialState.state === 'activate' && <ActivateScreen state={ initialState } /> }
 						{ initialState.state === 'upgrade' &&
 							( initialState.checkoutPending ? (
@@ -49,7 +48,6 @@ export function HostingFeaturePage( {
 							) : (
 								<UpgradeScreen state={ initialState } />
 							) ) }
-						{ initialState.state === 'enable' && <EnableScreen state={ initialState } /> }
 					</div>
 				</div>
 			</AdminPage>
