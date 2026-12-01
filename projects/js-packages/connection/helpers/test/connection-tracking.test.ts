@@ -65,12 +65,19 @@ describe( 'trackConnectionEvent', () => {
 		expect( mockRecordEvent ).toHaveBeenCalledWith( CONNECTION_EVENTS.cardView, { context: null } );
 	} );
 
-	it( 'swallows a failing record', () => {
+	it.each( [ false, true ] )( 'swallows a failing record (consumer override: %s)', override => {
 		mockRecordEvent.mockImplementationOnce( () => {
 			throw new Error( 'blocked' );
 		} );
 
-		expect( () => trackConnectionEvent( CONNECTION_EVENTS.cardView, 'connectors' ) ).not.toThrow();
+		expect( () =>
+			trackConnectionEvent(
+				CONNECTION_EVENTS.cardView,
+				'connectors',
+				{},
+				override ? mockRecordEvent : undefined
+			)
+		).not.toThrow();
 	} );
 } );
 

@@ -45,6 +45,7 @@ export default function useConnection( {
 	redirectUri,
 	autoTrigger,
 	from,
+	trackingCallback,
 	skipUserConnection,
 	skipPricingPage,
 }: UseConnectionProps = {} ): UseConnectionReturn {
@@ -105,14 +106,14 @@ export default function useConnection( {
 	 */
 	const handleConnectUser = useCallback( (): Promise< unknown > => {
 		if ( ! skipUserConnection ) {
-			return connectUser( { from, redirectUri, skipPricingPage } );
+			return connectUser( { from, redirectUri, skipPricingPage, trackingCallback } );
 		} else if ( redirectUri ) {
 			window.location.href = redirectUri;
 			return Promise.resolve( redirectUri );
 		}
 
 		return Promise.resolve();
-	}, [ skipUserConnection, connectUser, from, redirectUri, skipPricingPage ] );
+	}, [ skipUserConnection, connectUser, from, redirectUri, skipPricingPage, trackingCallback ] );
 
 	/**
 	 * Site register process handler.
@@ -134,11 +135,19 @@ export default function useConnection( {
 				return handleConnectUser();
 			}
 
-			return registerSite( { registrationNonce, redirectUri, from } ).then( () => {
-				return handleConnectUser();
-			} );
+			return registerSite( { registrationNonce, redirectUri, from, trackingCallback } ).then(
+				handleConnectUser
+			);
 		},
-		[ isRegistered, registerSite, registrationNonce, redirectUri, from, handleConnectUser ]
+		[
+			isRegistered,
+			registerSite,
+			registrationNonce,
+			redirectUri,
+			from,
+			trackingCallback,
+			handleConnectUser,
+		]
 	);
 
 	/**

@@ -1,4 +1,6 @@
 import restApi from '@automattic/jetpack-api';
+import { CONNECTION_EVENTS, trackConnectionEvent } from '../helpers/connection-tracking';
+import { getRegistrationErrorCode } from '../helpers/get-connect-screen-error-message';
 
 const SET_CONNECTION_STATUS = 'SET_CONNECTION_STATUS';
 const SET_CONNECTION_STATUS_IS_FETCHING = 'SET_CONNECTION_STATUS_IS_FETCHING';
@@ -140,21 +142,34 @@ const setIsOfflineMode = isOfflineMode => {
  * On failure the error is recorded, `userIsConnecting` is reset and the promise rejects.
  * On success `userIsConnecting` stays set, so the UI stays busy while the browser leaves.
  *
- * @param {object}   Object                   - contains from and redirectFunc
- * @param {string}   Object.from              - Value that represents the redirect origin
- * @param {Function} Object.redirectFunc      - A function to handle the redirect, defaults to location.assign
- * @param {string}   [Object.redirectUri]     - A URI that the user will be redirected to
- * @param {boolean}  [Object.skipPricingPage] - A flag to skip the pricing page in the connection flow
+ * @param {object}   Object                    - contains from and redirectFunc
+ * @param {string}   Object.from               - Value that represents the redirect origin
+ * @param {Function} Object.redirectFunc       - A function to handle the redirect, defaults to location.assign
+ * @param {string}   [Object.redirectUri]      - A URI that the user will be redirected to
+ * @param {boolean}  [Object.skipPricingPage]  - A flag to skip the pricing page in the connection flow
+ * @param {Function} [Object.trackingCallback] - Consumer analytics override
  * @yield {object} Action object that will be yielded
  * @return {Promise|undefined} A rejected promise on failure, otherwise nothing
  */
-function* connectUser( { from, redirectFunc, redirectUri, skipPricingPage } = {} ) {
+function* connectUser( {
+	from,
+	redirectFunc,
+	redirectUri,
+	skipPricingPage,
+	trackingCallback,
+} = {} ) {
 	yield clearUserConnectionError();
 	yield setUserIsConnecting( true );
 
 	try {
 		yield { type: CONNECT_USER, from, redirectFunc, redirectUri, skipPricingPage };
 	} catch ( error ) {
+		trackConnectionEvent(
+			CONNECTION_EVENTS.registrationError,
+			from,
+			{ error_code: getRegistrationErrorCode( error ) ?? 'unknown' },
+			trackingCallback
+		);
 		yield setUserConnectionError( error );
 		yield setUserIsConnecting( false );
 		return Promise.reject( error );
@@ -165,14 +180,15 @@ function* connectUser( { from, redirectFunc, redirectUri, skipPricingPage } = {}
  *
  * Register an site into jetpack
  *
- * @param {object} Object                   - contains registrationNonce and redirectUri
- * @param {string} Object.registrationNonce - Registration nonce
- * @param {string} Object.redirectUri       - URI that user will be redirected
- * @param {string} [Object.from]            - Value that represents the origin of the request (optional)
+ * @param {object}   Object                    - contains registrationNonce and redirectUri
+ * @param {string}   Object.registrationNonce  - Registration nonce
+ * @param {string}   Object.redirectUri        - URI that user will be redirected
+ * @param {string}   [Object.from]             - Value that represents the origin of the request (optional)
+ * @param {Function} [Object.trackingCallback] - Consumer analytics override
  * @yield {object} Action object that will be yielded
  * @return {Promise} Resolved or rejected value of registerSite
  */
-function* registerSite( { registrationNonce, redirectUri, from = '' } ) {
+function* registerSite( { registrationNonce, redirectUri, from = '', trackingCallback } ) {
 	yield clearRegistrationError();
 	yield clearUserConnectionError();
 	yield setSiteIsRegistering( true );
@@ -184,6 +200,12 @@ function* registerSite( { registrationNonce, redirectUri, from = '' } ) {
 		yield setSiteIsRegistering( false );
 		return Promise.resolve( response );
 	} catch ( error ) {
+		trackConnectionEvent(
+			CONNECTION_EVENTS.registrationError,
+			from,
+			{ error_code: getRegistrationErrorCode( error ) ?? 'unknown' },
+			trackingCallback
+		);
 		yield setRegistrationError( error );
 		yield setSiteIsRegistering( false );
 		return Promise.reject( error );

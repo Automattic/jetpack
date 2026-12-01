@@ -41,6 +41,8 @@ const connectUrl = getUserConnectionUrl( {
 
 Without `from` or `redirect_url`, `getUserConnectionUrl()` still falls back to `from=my-jetpack` and a return to My Jetpack. That fallback is deprecated, and in development it logs a warning, as does a `from` that `isUnifiedConnectionFlow()` rejects. For a reconnect, pass `reconnectFrom` and `reconnectRedirectUrl` to `useConnectionErrorNotice()` or `<ConnectionError />`.
 
+Failed `registerSite` and `connectUser` store actions record `jetpack_connection_registration_error` once per failed attempt, with `context` from `from` (or `null`) and `error_code` from `getRegistrationErrorCode()` (or `'unknown'`). Error messages and raw error objects are excluded. Both actions and `useConnection()` accept an optional `trackingCallback( event, props )` to replace the default Tracks dispatch with consumer analytics.
+
 # Components
 ## Component `ConnectScreen`
 The component implements the connection screen page, and loads the `ConnectButton` component to handle the whole connection flow.

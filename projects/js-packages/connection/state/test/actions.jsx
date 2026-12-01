@@ -1,3 +1,5 @@
+import jetpackAnalytics from '@automattic/jetpack-analytics';
+import { jest } from '@jest/globals';
 import actions, {
 	SET_USER_IS_CONNECTING,
 	CONNECT_USER,
@@ -12,6 +14,14 @@ import actions, {
 } from '../actions';
 
 describe( 'actions', () => {
+	let recordEvent;
+	beforeEach( () => {
+		recordEvent = jest
+			.spyOn( jetpackAnalytics.tracks, 'recordEvent' )
+			.mockImplementation( () => {} );
+	} );
+	afterEach( () => jest.restoreAllMocks() );
+
 	describe( 'connectUser', () => {
 		it( 'set user is connecting then connect', () => {
 			const redirectFunc = () => {};
@@ -51,7 +61,7 @@ describe( 'actions', () => {
 
 		it( 'records the error, resets the flag and rejects when the connection fails', async () => {
 			const error = new Error( 'failed' );
-			const action = actions.connectUser();
+			const action = actions.connectUser( { from: 'FROM' } );
 			action.next();
 			action.next();
 			action.next();
@@ -65,6 +75,9 @@ describe( 'actions', () => {
 				isConnecting: false,
 			} );
 			await expect( action.next().value ).rejects.toBe( error );
+			expect( recordEvent.mock.calls ).toEqual( [
+				[ 'jetpack_connection_registration_error', { context: 'FROM', error_code: 'Error' } ],
+			] );
 		} );
 	} );
 
@@ -106,12 +119,18 @@ describe( 'actions', () => {
 			} );
 		} );
 
-		it( 'follows all flow to unsucessful register site', () => {
-			const error = new Error( 'failed' );
+		it( 'follows all flow to unsucessful register site', async () => {
+			const error = { message: 'Private server details' };
+			const trackingCallback = jest.fn();
 			const registrationNonce = 'REGISTRATION_NONCE';
 			const redirectUri = 'REDIRECT_URI';
 			const from = 'FROM';
-			const action = actions.registerSite( { registrationNonce, redirectUri, from } );
+			const action = actions.registerSite( {
+				registrationNonce,
+				redirectUri,
+				from,
+				trackingCallback,
+			} );
 
 			expect( action.next().value ).toEqual( { type: CLEAR_REGISTRATION_ERROR } );
 			expect( action.next().value ).toEqual( { type: CLEAR_USER_CONNECTION_ERROR } );
@@ -135,6 +154,11 @@ describe( 'actions', () => {
 				type: SET_SITE_IS_REGISTERING,
 				isRegistering: false,
 			} );
+			await expect( action.next().value ).rejects.toBe( error );
+			expect( trackingCallback.mock.calls ).toEqual( [
+				[ 'jetpack_connection_registration_error', { context: 'FROM', error_code: 'unknown' } ],
+			] );
+			expect( recordEvent ).not.toHaveBeenCalled();
 		} );
 	} );
 } );

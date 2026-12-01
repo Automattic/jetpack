@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Include the connection entry point in site registration tracking.
