@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { isAiProvidersRangeTooLong, useStatsAiProviders } from '@jetpack-premium-analytics/data';
+import { isEdgeWindowTooLong, useStatsAiProviders } from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
 	WIDGET_ROW_LIMIT,
@@ -47,7 +47,7 @@ function TopAiCompaniesInner() {
 	const { reportParams } = useWidgetRootContext();
 	const { primary, isLoading, isFetching, isError, error, refetch } =
 		useStatsAiProviders( reportParams );
-	const isRangeTooLong = isAiProvidersRangeTooLong( reportParams );
+	const isRangeTooLong = isEdgeWindowTooLong( reportParams );
 	// A window too long to request still holds the previous window's rows as placeholder data.
 	const providers = isRangeTooLong ? undefined : primary.data?.data;
 	const rows = useMemo(

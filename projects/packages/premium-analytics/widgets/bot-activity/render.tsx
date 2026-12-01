@@ -85,14 +85,16 @@ function BotActivityInner() {
 							} )
 						: undefined
 				}
-				empty={ {
-					description: isRangeTooLong
-						? __(
-								'Bot activity is available for up to a year at a time. Choose a shorter period.',
-								'jetpack-premium-analytics-pkg'
-							)
-						: __( 'No requests from bots in this period.', 'jetpack-premium-analytics-pkg' ),
-				} }
+				empty={
+					isRangeTooLong
+						? {
+								description: __(
+									'Bot activity is available for up to a year at a time. Choose a shorter period.',
+									'jetpack-premium-analytics-pkg'
+								),
+							}
+						: undefined
+				}
 				columns={ columns }
 				drillDown={ drillDown }
 			/>

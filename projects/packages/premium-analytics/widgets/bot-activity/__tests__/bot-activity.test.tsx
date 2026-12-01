@@ -146,6 +146,30 @@ describe( 'BotActivity', () => {
 		);
 	} );
 
+	it( 'leaves the days the rollup has no rows for yet out of the comparison period too', async () => {
+		const reportParams = getDefaultQueryParams( true, 'last-90-days' );
+		const lastCompareDay = Date.parse( `${ reportParams.compare_to?.slice( 0, 10 ) }T00:00:00Z` );
+		// The selected window misses 25 and 26 Nov, so the comparison's exclusive end moves back two days.
+		const comparisonEnd = new Date( lastCompareDay - 24 * 60 * 60 * 1000 )
+			.toISOString()
+			.slice( 0, 10 );
+
+		renderWidget( reportParams );
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the bots in AI training' } )
+		).resolves.toBeInTheDocument();
+		expect( mockApiFetch ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				path: expect.stringMatching(
+					new RegExp(
+						`start=${ reportParams.compare_from?.slice( 0, 10 ) }.*end=${ comparisonEnd }`
+					)
+				),
+			} )
+		);
+	} );
+
 	it( 'asks for a shorter period, not the previous rows, when the range grows past a year', async () => {
 		const { rerender } = renderWidget();
 		await expect(

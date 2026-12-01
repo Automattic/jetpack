@@ -6,7 +6,7 @@ import { toLocalTZ } from '@jetpack-premium-analytics/datetime';
  * Internal dependencies
  */
 import { resolveReportTimeZone, type ReportTimeZoneParams } from '../utils/report-timezone';
-import { EDGE_RAW_MAX_DAYS, EDGE_ROLLUP_MAX_DAYS, edgeWindow } from './edge-window';
+import { EDGE_RAW_MAX_DAYS, EDGE_ROLLUP_MAX_DAYS, edgeTable, edgeWindow } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { StatsChartBucketPeriod } from '../processing/stats';
 import type { ReportParams } from '../utils/search';
@@ -86,7 +86,7 @@ export function isEdgeBotRequestsRangeTooLong( params: StatsEdgeBotRequestsParam
 /**
  * Requests the edge saw per day or hour, split by who sent them.
  *
- * Days come from the pre-aggregated table; hours exist only in the raw one.
+ * Hours exist only in the raw table; days read whichever one has rows for the window.
  *
  * @param params - The report window and bucket size.
  * @return The query options.
@@ -107,7 +107,7 @@ export const statsEdgeBotRequestsQuery = (
 			start: bounds?.start,
 			end: bounds?.end,
 			granularity,
-			table: granularity === 'hour' ? 'raw' : 'rollup',
+			table: granularity === 'hour' ? 'raw' : bounds && edgeTable( bounds.start, bounds.end ),
 			timezone: params.timezone,
 		},
 		sanitizerParams:
