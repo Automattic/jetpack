@@ -238,15 +238,13 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	}
 
 	public function regenerate_cloud_css( $reason, $providers ) {
-		// Every other reason regenerates every provider, which makes a pending style regeneration redundant.
-		if ( self::REGENERATE_REASON_SAVE_POST !== $reason ) {
-			wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
-		}
-
 		$result = $this->generate_cloud_css( $reason, $providers );
 		if ( is_wp_error( $result ) ) {
 			$state = new Critical_CSS_State();
 			$state->set_error( $result->get_error_message() )->save();
+		} elseif ( self::REGENERATE_REASON_SAVE_POST !== $reason ) {
+			// Every other reason regenerates every provider, which makes a pending style regeneration redundant.
+			wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
 		}
 		return $result;
 	}

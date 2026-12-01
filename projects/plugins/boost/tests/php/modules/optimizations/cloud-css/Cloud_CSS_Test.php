@@ -27,6 +27,13 @@ class Cloud_CSS_Test extends BaseTestCase {
 	private $requests = array();
 
 	/**
+	 * The HTTP status the cloud answers Cloud CSS requests with.
+	 *
+	 * @var int
+	 */
+	private $cloud_status = 200;
+
+	/**
 	 * Set up test environment
 	 */
 	public function set_up() {
@@ -72,8 +79,8 @@ class Cloud_CSS_Test extends BaseTestCase {
 		$this->requests[] = json_decode( $args['body'], true );
 
 		return array(
-			'response' => array( 'code' => 200 ),
-			'body'     => '{"success":true}',
+			'response' => array( 'code' => $this->cloud_status ),
+			'body'     => 200 === $this->cloud_status ? '{"success":true}' : '{"statusCode":500,"error":"Internal Server Error"}',
 			'headers'  => array(),
 		);
 	}
@@ -149,7 +156,8 @@ class Cloud_CSS_Test extends BaseTestCase {
 	 * @dataProvider requests
 	 */
 	#[DataProvider( 'requests' )]
-	public function test_a_full_regeneration_cancels_the_pending_style_regeneration( $reason, $keeps_pending ) {
+	public function test_a_full_regeneration_cancels_the_pending_style_regeneration( $reason, $keeps_pending, $cloud_status = 200 ) {
+		$this->cloud_status = $cloud_status;
 		wp_schedule_single_event( time() + MINUTE_IN_SECONDS, Cloud_CSS::STYLE_REGENERATION_HOOK );
 
 		( new Cloud_CSS() )->regenerate_cloud_css( $reason, array() );
@@ -162,11 +170,12 @@ class Cloud_CSS_Test extends BaseTestCase {
 	 */
 	public static function requests() {
 		return array(
-			'a theme switch'         => array( Cloud_CSS::REGENERATE_REASON_INVALIDATED, false ),
-			'a manual regeneration'  => array( Cloud_CSS::REGENERATE_REASON_USER_REQUEST, false ),
-			'a cornerstone update'   => array( Cloud_CSS::REGENERATE_REASON_CORNERSTONE_UPDATE, false ),
-			'a follow-up retry'      => array( Cloud_CSS::REGENERATE_REASON_FOLLOWUP, false ),
-			'one post\'s own update' => array( Cloud_CSS::REGENERATE_REASON_SAVE_POST, true ),
+			'a theme switch'          => array( Cloud_CSS::REGENERATE_REASON_INVALIDATED, false ),
+			'a manual regeneration'   => array( Cloud_CSS::REGENERATE_REASON_USER_REQUEST, false ),
+			'a cornerstone update'    => array( Cloud_CSS::REGENERATE_REASON_CORNERSTONE_UPDATE, false ),
+			'a follow-up retry'       => array( Cloud_CSS::REGENERATE_REASON_FOLLOWUP, false ),
+			'one post\'s own update'  => array( Cloud_CSS::REGENERATE_REASON_SAVE_POST, true ),
+			'a rejected regeneration' => array( Cloud_CSS::REGENERATE_REASON_USER_REQUEST, true, 500 ),
 		);
 	}
 
