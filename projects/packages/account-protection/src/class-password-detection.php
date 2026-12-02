@@ -686,6 +686,8 @@ class Password_Detection {
 		// The time it was taken, then digits that tell this request's lock from any other.
 		$value = sprintf( '%d.%09d', $now, wp_rand( 0, 999999999 ) );
 
+		wp_cache_add_global_groups( Config::PREFIX );
+
 		// A plain INSERT, unlike INSERT IGNORE, reports which key refused the row.
 		$suppress         = $wpdb->suppress_errors();
 		$wpdb->last_error = '';
@@ -699,10 +701,17 @@ class Password_Detection {
 			// Only an error on option_id or the primary key means the table refused the row (e.g. wp_options lost AUTO_INCREMENT).
 			// The SQLite integration's error also quotes the query and a backtrace, so match only key-shaped tokens.
 			$refused = false === stripos( $error, "entry '{$name}'" ) && preg_match( "/PRIMARY'|'option_id'|\\.option_id\\b/i", $error );
-			// Without AUTO_INCREMENT a held lock row can itself sit at option_id 0 and fail the next insert on the primary key.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- See above.
-			if ( $refused && null === $wpdb->get_var( $wpdb->prepare( "SELECT option_id FROM {$table} WHERE option_name = %s", $name ) ) ) {
-				return $this->acquire_cached_attempt_lock( $user_id, $value );
+			if ( $refused ) {
+				if ( ! $this->acquire_cached_attempt_lock( $user_id, $value ) ) {
+					return false;
+				}
+
+				// Without AUTO_INCREMENT a held lock row can itself sit at option_id 0 and fail the next insert on the primary key.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- See above.
+				if ( null === $wpdb->get_var( $wpdb->prepare( "SELECT option_id FROM {$table} WHERE option_name = %s", $name ) ) ) {
+					return true;
+				}
+				$this->release_attempt_lock( $user_id );
 			}
 
 			// Take over a lock that a request left behind without releasing it.
@@ -714,6 +723,13 @@ class Password_Detection {
 		}
 
 		$this->attempt_locks[ $user_id ] = $value;
+
+		// Whether the row fits can change between requests, so each kind of lock backs off from the other.
+		if ( false !== wp_cache_get( "attempt_lock_{$user_id}", Config::PREFIX ) ) {
+			$this->release_attempt_lock( $user_id );
+			return false;
+		}
+
 		return true;
 	}
 
@@ -761,12 +777,8 @@ class Password_Detection {
 	 * @return bool Whether the lock was taken.
 	 */
 	private function acquire_cached_attempt_lock( int $user_id, string $value ): bool {
-		/*
-		 * Without a persistent object cache the code itself could not have been stored in this table,
-		 * so in practice wp_cache_add() here is atomic across requests.
-		 */
-		wp_cache_add_global_groups( Config::PREFIX );
-		if ( ! wp_cache_add( "attempt_lock_{$user_id}", $value, Config::PREFIX, Config::PASSWORD_DETECTION_ATTEMPT_LOCK_EXPIRATION ) ) {
+		// A cache that lasts only for this request cannot keep other requests out.
+		if ( ! wp_using_ext_object_cache() || ! wp_cache_add( "attempt_lock_{$user_id}", $value, Config::PREFIX, Config::PASSWORD_DETECTION_ATTEMPT_LOCK_EXPIRATION ) ) {
 			return false;
 		}
 

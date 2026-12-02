@@ -775,7 +775,8 @@ class Password_Detection_Test extends BaseTestCase {
 	public function test_acquire_attempt_lock_uses_the_object_cache_only_when_the_table_refuses_the_row( $inserted, string $insert_error, ?string $lock_row, int $taken_over, bool $can_check, bool $releases_row ): void {
 		global $wpdb;
 		$original_wpdb = $wpdb;
-		$suppressing   = false;
+		$original_ext  = wp_using_ext_object_cache( true );
+		$suppressing   = 'previous';
 
 		$wpdb = $this->mock_attempt_lock_wpdb( $inserted, $insert_error, $lock_row, $taken_over, $suppressing );
 		$wpdb->expects( $this->exactly( $releases_row ? 1 : 0 ) )->method( 'delete' );
@@ -783,11 +784,12 @@ class Password_Detection_Test extends BaseTestCase {
 		try {
 			$sut = $this->attempt_lock_sut();
 			$this->assertSame( $can_check, $sut->acquire( 123 ) );
-			$this->assertFalse( $suppressing, 'The previous error suppression should be restored.' );
+			$this->assertSame( 'previous', $suppressing, 'The previous error suppression should be restored.' );
 			$sut->release( 123 );
 			$this->assertFalse( wp_cache_get( 'attempt_lock_123', Config::PREFIX ), 'No cached lock should remain.' );
 		} finally {
 			$wpdb = $original_wpdb;
+			wp_using_ext_object_cache( $original_ext );
 		}
 	}
 
@@ -817,6 +819,7 @@ class Password_Detection_Test extends BaseTestCase {
 	public function test_acquire_attempt_lock_holds_the_cached_lock_until_it_is_released(): void {
 		global $wpdb;
 		$original_wpdb = $wpdb;
+		$original_ext  = wp_using_ext_object_cache( true );
 		$suppressing   = false;
 
 		$wpdb = $this->mock_attempt_lock_wpdb( false, "Duplicate entry '0' for key 'PRIMARY'", null, 0, $suppressing );
@@ -832,9 +835,50 @@ class Password_Detection_Test extends BaseTestCase {
 
 			$first->release( 123 );
 			$this->assertTrue( $second->acquire( 123 ) );
+
+			wp_cache_set( 'attempt_lock_123', 'taken over', Config::PREFIX );
 			$second->release( 123 );
+			$this->assertSame( 'taken over', wp_cache_get( 'attempt_lock_123', Config::PREFIX ), 'Release should leave a lock another request has taken since.' );
 		} finally {
 			$wpdb = $original_wpdb;
+			wp_using_ext_object_cache( $original_ext );
+			wp_cache_delete( 'attempt_lock_123', Config::PREFIX );
+		}
+	}
+
+	public function test_acquire_attempt_lock_backs_off_a_row_lock_while_a_cached_lock_is_held(): void {
+		global $wpdb;
+		$original_wpdb = $wpdb;
+		$suppressing   = false;
+
+		$wpdb = $this->mock_attempt_lock_wpdb( 1, '', null, 0, $suppressing );
+		$wpdb->expects( $this->once() )->method( 'delete' );
+		wp_cache_add_global_groups( Config::PREFIX );
+		wp_cache_set( 'attempt_lock_123', 'held', Config::PREFIX );
+
+		try {
+			$this->assertFalse( $this->attempt_lock_sut()->acquire( 123 ), 'A row lock should not be used beside a cached one.' );
+		} finally {
+			$wpdb = $original_wpdb;
+			wp_cache_delete( 'attempt_lock_123', Config::PREFIX );
+		}
+	}
+
+	public function test_acquire_attempt_lock_does_not_check_unlocked_without_a_shared_object_cache(): void {
+		global $wpdb;
+		$original_wpdb = $wpdb;
+		$suppressing   = false;
+
+		$original_ext = wp_using_ext_object_cache( false );
+
+		$wpdb = $this->mock_attempt_lock_wpdb( false, "Duplicate entry '0' for key 'PRIMARY'", null, 0, $suppressing );
+		$wpdb->expects( $this->never() )->method( 'delete' );
+
+		try {
+			$this->assertFalse( $this->attempt_lock_sut()->acquire( 123 ) );
+		} finally {
+			$wpdb = $original_wpdb;
+			wp_using_ext_object_cache( $original_ext );
 		}
 	}
 
@@ -845,10 +889,10 @@ class Password_Detection_Test extends BaseTestCase {
 	 * @param string      $insert_error The error the INSERT leaves.
 	 * @param string|null $lock_row     The option_id of an existing lock row, or null when there is none.
 	 * @param int         $taken_over   What the takeover UPDATE returns.
-	 * @param bool        $suppressing  Set to the current error suppression.
+	 * @param mixed       $suppressing  Set to the current error suppression.
 	 * @return \wpdb&\PHPUnit\Framework\MockObject\MockObject
 	 */
-	private function mock_attempt_lock_wpdb( $inserted, string $insert_error, ?string $lock_row, int $taken_over, bool &$suppressing ) {
+	private function mock_attempt_lock_wpdb( $inserted, string $insert_error, ?string $lock_row, int $taken_over, &$suppressing ) {
 		$wpdb          = $this->getMockBuilder( \wpdb::class )->disableOriginalConstructor()->onlyMethods( array( 'prepare', 'query', 'get_var', 'suppress_errors', 'delete' ) )->getMock();
 		$wpdb->options = 'primary_options';
 		$wpdb->method( 'prepare' )->willReturnArgument( 0 );
@@ -862,7 +906,7 @@ class Password_Detection_Test extends BaseTestCase {
 		$wpdb->method( 'query' )->willReturnCallback(
 			function ( $query ) use ( $wpdb, $inserted, $insert_error, $taken_over ) {
 				$this->assertStringContainsString( 'primary_options', $query );
-				$is_insert        = 0 === strpos( $query, 'INSERT' );
+				$is_insert        = 0 === strpos( $query, 'INSERT INTO' );
 				$wpdb->last_error = $is_insert ? $insert_error : '';
 				return $is_insert ? $inserted : $taken_over;
 			}
