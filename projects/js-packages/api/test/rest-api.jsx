@@ -90,12 +90,14 @@ describe( 'restApi', () => {
 			} );
 		} );
 
-		it( 'keeps the HTTP status of an error answer that isn’t JSON', async () => {
-			fetch.mockFetchResponse( '<html>Access denied</html>', { status: 403 } );
-			await expect( restApi.registerSite( null, null ) ).rejects.toMatchObject( {
-				name: 'JsonParseError',
-				status: 403,
-			} );
+		it.each( [
+			[ '<html>Access denied</html>', 403, 'JsonParseError' ],
+			[ 'Notice: … {"ok":true}', 200, 'JsonParseError' ],
+			[ { code: 'rest_forbidden', message: 'No.' }, 401, 'ApiError' ],
+			[ '', 404, 'Api404Error' ],
+		] )( 'puts the HTTP status on the error for %j', async ( body, status, name ) => {
+			fetch.mockFetchResponse( body, { status } );
+			await expect( restApi.registerSite( null, null ) ).rejects.toMatchObject( { name, status } );
 		} );
 
 		it( 'can fetchBackupPreflightStatus', async () => {

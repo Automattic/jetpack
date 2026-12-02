@@ -617,6 +617,7 @@ function checkStatus( response ) {
 			const err = response.redirected
 				? new Api404AfterRedirectError( response.redirected )
 				: new Api404Error();
+			err.status = 404;
 			throw err;
 		} );
 	}
@@ -628,6 +629,7 @@ function checkStatus( response ) {
 			const error = new Error( `${ json.message } (Status ${ response.status })` );
 			error.response = json;
 			error.name = 'ApiError';
+			error.status = response.status;
 			throw error;
 		} );
 }
@@ -639,7 +641,9 @@ function checkStatus( response ) {
  * @return {Promise<object>} - promise to return the parsed json object
  */
 function parseJsonResponse( response ) {
-	return response.json().catch( e => catchJsonParseError( e, response.redirected, response.url ) );
+	return response
+		.json()
+		.catch( e => catchJsonParseError( e, response.redirected, response.url, response.status ) );
 }
 
 /**
@@ -648,7 +652,7 @@ function parseJsonResponse( response ) {
  * @param {Error}   e          - the error
  * @param {boolean} redirected - are we being redirected?
  * @param {string}  url        - the URL that returned the error
- * @param {number}  status     - the HTTP status of an error response, so a firewall's 403 page isn't read as extra output
+ * @param {number}  status     - the HTTP status of the response, when known
  */
 function catchJsonParseError( e, redirected, url, status ) {
 	const err = redirected ? new JsonParseAfterRedirectError( url ) : new JsonParseError();

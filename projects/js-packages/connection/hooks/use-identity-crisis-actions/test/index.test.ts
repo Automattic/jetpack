@@ -42,6 +42,7 @@ const { getIdentityCrisisErrorCause, getIdentityCrisisErrorCode } =
 function apiError( code: string, status?: number, data: Record< string, unknown > = {} ): Error {
 	return Object.assign( new Error( code ), {
 		name: 'ApiError',
+		status,
 		response: { code, data: status === undefined ? data : { status, ...data } },
 	} );
 }

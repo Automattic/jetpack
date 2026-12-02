@@ -1,8 +1,4 @@
-import {
-	getSiteRequestErrorStatus,
-	getSiteRequestFailureCause,
-	isObject,
-} from '../../helpers/get-site-request-failure.ts';
+import { getSiteRequestFailureCause, isObject } from '../../helpers/get-site-request-failure.ts';
 import type { IdentityCrisisErrorCause } from './types';
 
 /**
@@ -26,7 +22,8 @@ export function getIdentityCrisisErrorCause( error: unknown ): IdentityCrisisErr
 		return 'resolved';
 	}
 
-	const cause = getSiteRequestFailureCause( code, getSiteRequestErrorStatus( error ) );
+	const status = isObject( error ) && typeof error.status === 'number' ? error.status : undefined;
+	const cause = getSiteRequestFailureCause( code, status );
 	if ( cause ) {
 		return cause;
 	}

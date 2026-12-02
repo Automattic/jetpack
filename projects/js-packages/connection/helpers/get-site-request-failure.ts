@@ -21,13 +21,13 @@ export function getSiteRequestFailureCause(
 		// The request never completed: no connection, or a firewall, CDN or redirect in the way.
 		case 'FetchNetworkError':
 			return 'offline';
-		// A non-JSON answer: a firewall's block page (403), a server error page, or extra output from a plugin or PHP error.
+		// A non-JSON answer: a firewall's block page (4xx), a server error page (5xx), or extra output from a plugin or PHP error.
 		case 'JsonParseError':
 		case 'JsonParseAfterRedirectError':
-			if ( status === 403 ) {
-				return 'blocked';
+			if ( status && status >= 500 ) {
+				return 'server';
 			}
-			return status && status >= 500 ? 'server' : 'output';
+			return status && status >= 400 ? 'blocked' : 'output';
 		// The REST route is missing, so a security plugin or server rule is blocking it.
 		case 'Api404Error':
 		case 'Api404AfterRedirectError':
@@ -64,22 +64,6 @@ export function getSiteRequestFailureCause(
  */
 export function isObject( value: unknown ): value is Record< string, unknown > {
 	return typeof value === 'object' && value !== null;
-}
-
-/**
- * The HTTP status of a failed `@automattic/jetpack-api` request.
- *
- * @param error - The rejection: an `ApiError` carries it in its REST body, a `JsonParseError` as `status`.
- * @return The status, or undefined when the error has none.
- */
-export function getSiteRequestErrorStatus( error: unknown ): number | undefined {
-	if ( ! isObject( error ) ) {
-		return undefined;
-	}
-	// WordPress.com's errors reach the browser with their status as bare `data`, so it's read only from an object.
-	const data = isObject( error.response ) ? error.response.data : undefined;
-	const status = isObject( data ) ? data.status : error.status;
-	return typeof status === 'number' ? status : undefined;
 }
 
 /**

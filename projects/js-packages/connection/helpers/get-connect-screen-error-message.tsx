@@ -2,7 +2,6 @@ import getRedirectUrl from '@automattic/jetpack-components/tools/jp-redirect';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import {
-	getSiteRequestErrorStatus,
 	getSiteRequestFailureCause,
 	getSiteRequestFailureMessage,
 } from './get-site-request-failure.ts';
@@ -120,7 +119,7 @@ export const getRegistrationErrorDisplay = (
 	isOfflineMode?: boolean
 ): RegistrationErrorDisplay => {
 	const code = getRegistrationErrorCode( registrationError );
-	const status = getSiteRequestErrorStatus( registrationError );
+	const status = registrationError ? registrationError.status : undefined;
 	const message = getConnectScreenErrorMessage( code, isOfflineMode, undefined, status );
 	const description = getRegistrationErrorDescription( registrationError );
 
@@ -267,7 +266,7 @@ const siteHttpErrorMessage = ( status: number, siteUrl?: string ): string => {
  * @param {string}  errorCode     - The connection error code, see `getRegistrationErrorCode()`.
  * @param {boolean} isOfflineMode - Whether the site is in offline mode.
  * @param {string}  siteUrl       - For `site_inaccessible_{status}`: the URL WordPress.com tried, when known.
- * @param {number}  status        - The HTTP status the site's REST API sent, read only for the connect endpoint's own permission code.
+ * @param {number}  status        - The HTTP status the site's REST API sent, read only for the connect endpoint's own permission code and for non-JSON answers.
  * @return {import('react').ReactNode} The error message, or undefined if there isn't one.
  */
 export const getConnectScreenErrorMessage = (
