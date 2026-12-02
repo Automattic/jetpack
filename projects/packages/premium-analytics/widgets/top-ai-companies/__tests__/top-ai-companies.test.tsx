@@ -88,7 +88,9 @@ describe( 'TopAiCompanies', () => {
 		] );
 		expect( mockApiFetch ).toHaveBeenCalledWith(
 			expect.objectContaining( {
-				path: expect.stringMatching( /template=ai-companies/ ),
+				path: expect.stringMatching(
+					/template=ai-companies.*table=raw|table=raw.*template=ai-companies/
+				),
 			} )
 		);
 	} );

@@ -7,7 +7,6 @@ use Automattic\Jetpack\Status\Cache as StatusCache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -1073,25 +1072,40 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * Newsletter states Jetpack's fees only off WordPress.com, where the plan sets the fee.
+	 * Highlights that differ on WordPress.com, where the plan sets fees and tiers.
 	 *
-	 * @testWith [true, false]
-	 *           [false, true]
-	 *
-	 * @param bool $is_atomic Whether the site is on WordPress.com Atomic.
-	 * @param bool $has_fees  Whether the highlights name a fee.
+	 * @return array[]
 	 */
-	#[TestWith( array( true, false ) )]
-	#[TestWith( array( false, true ) )]
-	public function test_newsletter_fee_lines_only_off_wpcom( $is_atomic, $has_fees ) {
-		$newsletter = $this->on_host(
+	public static function provide_host_highlights() {
+		return array(
+			'Newsletter fees, Atomic'       => array( 'newsletter', '/fee/', true, 0, 0 ),
+			'Newsletter fees, self-hosted'  => array( 'newsletter', '/fee/', false, 1, 1 ),
+			'Forms multi-step, Atomic'      => array( 'jetpack-forms', '/^Multi-step/', true, 0, 1 ),
+			'Forms multi-step, self-hosted' => array( 'jetpack-forms', '/^Multi-step/', false, 1, 0 ),
+		);
+	}
+
+	/**
+	 * A feature's free and paid highlights follow what the host's plans include.
+	 *
+	 * @dataProvider provide_host_highlights
+	 *
+	 * @param string $slug      The feature card.
+	 * @param string $pattern   The highlight to look for.
+	 * @param bool   $is_atomic Whether the site is on WordPress.com Atomic.
+	 * @param int    $free      How many free highlights match.
+	 * @param int    $paid      How many paid highlights match.
+	 */
+	#[DataProvider( 'provide_host_highlights' )]
+	public function test_highlights_follow_the_host( $slug, $pattern, $is_atomic, $free, $paid ) {
+		$feature = $this->on_host(
 			$is_atomic,
-			'newsletter_fees_' . ( $is_atomic ? 'atomic' : 'self_hosted' ),
-			fn() => Main_Features::get_feature_definitions()['newsletter']
+			"{$slug}_highlights_" . ( $is_atomic ? 'atomic' : 'self_hosted' ),
+			fn() => Main_Features::get_feature_definitions()[ $slug ]
 		);
 
-		$fee_lines = preg_grep( '/fee/', array_merge( $newsletter['free_highlights'], $newsletter['paid_highlights'] ) );
-		$this->assertCount( $has_fees ? 2 : 0, $fee_lines );
+		$this->assertCount( $free, preg_grep( $pattern, $feature['free_highlights'] ), 'Free highlights' );
+		$this->assertCount( $paid, preg_grep( $pattern, $feature['paid_highlights'] ), 'Paid highlights' );
 	}
 
 	/**

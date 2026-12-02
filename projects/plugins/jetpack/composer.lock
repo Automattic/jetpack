@@ -4613,11 +4613,12 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/woocommerce-stats",
-                "reference": "e30dee6848a5d3cf9f57b26ad34e71a581ed551e"
+                "reference": "94545ec7d9933af6a55a6bed8f68f3800c43e62d"
             },
             "require": {
                 "automattic/jetpack-config": "@dev",
                 "automattic/jetpack-connection": "@dev",
+                "automattic/jetpack-feature-flags": "@dev",
                 "automattic/jetpack-premium-analytics": "@dev",
                 "automattic/jetpack-sync": "@dev",
                 "automattic/woocommerce-analytics": "^0.19",

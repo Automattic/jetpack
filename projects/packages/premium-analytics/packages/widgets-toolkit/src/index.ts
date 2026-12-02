@@ -15,7 +15,6 @@ export {
 	MetricWithComparison,
 	ComparativeLineChart,
 	type ComparativeLineChartSeries,
-	DIMMED_SERIES_OPACITY,
 	StackedAreaChart,
 	type StackedAreaSeries,
 	ComparativeBarChart,

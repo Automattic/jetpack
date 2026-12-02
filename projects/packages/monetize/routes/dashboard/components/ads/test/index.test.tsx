@@ -129,6 +129,18 @@ describe( 'Ads', () => {
 			'Enable ads',
 		],
 		[
+			'Simple, ads on without approval',
+			{ hasWordAds: true, active: true, approved: false, simple: true },
+			'Ad earnings',
+			'Enable ads',
+		],
+		[
+			'ads forced on by the host',
+			{ hasWordAds: true, active: true, override: 'active' },
+			'Enabled by your host or site administrator.',
+			'Enable ads',
+		],
+		[
 			'ads off, owed earnings',
 			{ hasWordAds: true, active: false, totalEarnings: 5 },
 			'Ad earnings',
@@ -170,11 +182,11 @@ describe( 'Ads', () => {
 		await expect( screen.findByText( /Terms of Service/ ) ).resolves.toBeInTheDocument();
 		// The payout details decide whether the terms need signing.
 		await expect(
-			screen.findByRole( 'button', { name: 'Enable ads' } )
+			screen.findByRole( 'switch', { name: 'Enable ads' } )
 		).resolves.toBeInTheDocument();
 		await new Promise( resolve => setTimeout( resolve ) );
 
-		await userEvent.click( screen.getByRole( 'button', { name: 'Enable ads' } ) );
+		await userEvent.click( screen.getByRole( 'switch', { name: 'Enable ads' } ) );
 
 		expect( apiFetch ).toHaveBeenCalledWith( {
 			path: '/jetpack/v4/module/wordads/active',
@@ -185,5 +197,45 @@ describe( 'Ads', () => {
 			( [ request ] ) => request.method === 'POST' && request.path === 'wordads/settings'
 		);
 		expect( termsPosts ).toHaveLength( signs );
+	} );
+
+	it( 'turns ads off in place, keeping the earnings', async () => {
+		( apiFetch as unknown as jest.Mock ).mockClear();
+		renderTab( { hasWordAds: true, active: true, totalEarnings: 5 } );
+		const adsSwitch = await screen.findByRole( 'switch', { name: 'Enable ads' } );
+		expect( adsSwitch ).toBeChecked();
+
+		await userEvent.click( adsSwitch );
+
+		expect( apiFetch ).toHaveBeenCalledWith( {
+			path: '/jetpack/v4/module/wordads/active',
+			method: 'POST',
+			data: { active: false },
+		} );
+		await expect( screen.findByText( 'Start earning from ads' ) ).resolves.toBeVisible();
+		expect( screen.getByText( 'Ad earnings' ) ).toBeVisible();
+	} );
+
+	it.each( [
+		[ 'enabled', false ],
+		[ 'disabled', true ],
+	] )( 'says when ads could not be %s', async ( word, active ) => {
+		renderTab( { hasWordAds: true, active } );
+		const adsSwitch = await screen.findByRole( 'switch', { name: 'Enable ads' } );
+		( apiFetch as unknown as jest.Mock ).mockRejectedValue( new Error() );
+
+		await userEvent.click( adsSwitch );
+
+		await expect(
+			screen.findByText( `Ads could not be ${ word }. Please try again.` )
+		).resolves.toBeVisible();
+	} );
+
+	it( 'links to Settings to customize ads', async () => {
+		const { openTab } = renderTab( { hasWordAds: true, active: true } );
+
+		await userEvent.click( await screen.findByRole( 'link', { name: 'Ads settings' } ) );
+
+		expect( openTab ).toHaveBeenCalledWith( 'settings' );
 	} );
 } );

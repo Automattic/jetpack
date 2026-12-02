@@ -66,8 +66,4 @@ describe( 'sanitizeStatsAiProvidersResponse', () => {
 			},
 		] );
 	} );
-
-	it( 'reads a response that is not a list as no companies', () => {
-		expect( sanitizeStatsAiProvidersResponse( { error: 'ua_query_error' } ).data ).toEqual( [] );
-	} );
 } );

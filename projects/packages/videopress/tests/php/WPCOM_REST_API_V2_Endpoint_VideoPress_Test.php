@@ -1474,4 +1474,33 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 
 		$this->assertTrue( $sent['display_embed'] );
 	}
+
+	/**
+	 * Test that a video can't allow downloads while the site setting turns them off.
+	 */
+	public function test_update_meta_drops_allow_download_on_while_site_disables_downloads() {
+		update_option( 'videopress_download_disabled', true );
+
+		$sent = $this->send_meta_update(
+			array(
+				'allow_download' => true,
+				'title'          => 'Renamed',
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'allow_download', $sent );
+		$this->assertSame( 'Renamed', $sent['title'] );
+		delete_option( 'videopress_download_disabled' );
+	}
+
+	/**
+	 * Test that each video controls its own downloads while the site allows them.
+	 */
+	public function test_update_meta_sends_allow_download_on_while_site_allows_downloads() {
+		delete_option( 'videopress_download_disabled' );
+
+		$sent = $this->send_meta_update( array( 'allow_download' => true ) );
+
+		$this->assertTrue( $sent['allow_download'] );
+	}
 }
