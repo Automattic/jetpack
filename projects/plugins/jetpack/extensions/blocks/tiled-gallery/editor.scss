@@ -211,18 +211,3 @@
 	}
 }
 
-.tiled-gallery__filter-picker-menu {
-	$active-item-outline-width: 2px;
-	padding: 7px;
-
-	// Leave space between elements for active state styling
-	.components-menu-item__button + .components-menu-item__button {
-		margin-top: $active-item-outline-width;
-	}
-
-	.components-menu-item__button.is-active {
-		color: colors.$gray-900;
-		box-shadow: 0 0 0 $active-item-outline-width colors.$gray-600 !important;
-	}
-}
-

@@ -1,13 +1,4 @@
-import { BlockControls } from '@wordpress/block-editor';
-import {
-	Dropdown,
-	MenuItem,
-	NavigableMenu,
-	Path,
-	SVG,
-	Toolbar,
-	ToolbarButton,
-} from '@wordpress/components';
+import { Path, SVG, ToolbarDropdownMenu, ToolbarGroup } from '@wordpress/components';
 import { __, _x } from '@wordpress/i18n';
 
 const availableFilters = [
@@ -90,48 +81,19 @@ const toolbarIcon = (
 
 export default function FilterToolbar( { value, onChange } ) {
 	return (
-		<Dropdown
-			placement="bottom-start"
-			className="editor-block-switcher"
-			contentClassName="editor-block-switcher__popover"
-			renderToggle={ ( { onToggle, isOpen } ) => {
-				return (
-					<BlockControls>
-						<Toolbar label={ label }>
-							<ToolbarButton
-								onClick={ onToggle }
-								aria-expanded={ isOpen }
-								aria-haspopup="true"
-								label={ label }
-								showTooltip={ true }
-								icon={ toolbarIcon }
-							/>
-						</Toolbar>
-					</BlockControls>
-				);
-			} }
-			renderContent={ ( { onClose } ) => {
-				const applyOrUnset = nextValue => () => {
-					onChange( value === nextValue ? undefined : nextValue );
-					onClose();
-				};
-				return (
-					<NavigableMenu className="tiled-gallery__filter-picker-menu">
-						{ availableFilters.map( ( { icon, title, value: filterValue } ) => (
-							<MenuItem
-								className={ value === filterValue ? 'is-active' : undefined }
-								icon={ icon }
-								isSelected={ value === filterValue }
-								key={ filterValue || 'original' }
-								onClick={ applyOrUnset( filterValue ) }
-								role="menuitemcheckbox"
-							>
-								{ title }
-							</MenuItem>
-						) ) }
-					</NavigableMenu>
-				);
-			} }
-		/>
+		<ToolbarGroup>
+			<ToolbarDropdownMenu
+				icon={ toolbarIcon }
+				label={ label }
+				popoverProps={ { placement: 'bottom-start' } }
+				controls={ availableFilters.map( ( { icon, title, value: filterValue } ) => ( {
+					icon,
+					title,
+					isActive: value === filterValue,
+					onClick: () => onChange( filterValue ),
+					role: 'menuitemradio',
+				} ) ) }
+			/>
+		</ToolbarGroup>
 	);
 }
