@@ -60,8 +60,8 @@ function usage {
 		    <version>                  Version number (defaults to next stable; required with -R)
 
 		Conduct a full release of the specified plugin through release branch creation.
-		Accepts the plugin name without a prefix, such as 'jetpack' or 'backup'. The
-		version is optional; if not specified it will be set to the next stable version.
+		Accepts the plugin name without a prefix, such as 'jetpack' or 'backup'. If not using -R,
+		the version is optional, and if not specified it will be set to the next stable version.
 
 	EOH
 	exit 1
