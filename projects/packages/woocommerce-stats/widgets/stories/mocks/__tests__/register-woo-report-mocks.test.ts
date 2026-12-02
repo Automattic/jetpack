@@ -6,6 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
  * Internal dependencies
  */
 import { fetchReportConversionRate } from '../../../../src/reports/api/report-conversion-rate-fetch';
+import { fetchReportCouponsByDate } from '../../../../src/reports/api/report-coupons-by-date-fetch';
+import { fetchReportCoupons } from '../../../../src/reports/api/report-coupons-fetch';
 import { fetchReportCustomers } from '../../../../src/reports/api/report-customers-fetch';
 import { fetchReportProducts } from '../../../../src/reports/api/report-products-fetch';
 import {
@@ -294,6 +296,54 @@ describe( 'customers new-returning report', () => {
 	} );
 } );
 
+const couponParams = ( reportWindow: ReportWindow ) => ( {
+	...reportWindow,
+	interval: STORY_PARAMS.interval,
+} );
+
+it( 'reads lower with and without coupons in the comparison window, as strings', async () => {
+	const primary = await fetchReportCouponsByDate( couponParams( PRIMARY_WINDOW ) );
+	const comparison = await fetchReportCouponsByDate( couponParams( COMPARISON_WINDOW ) );
+
+	expect( primary.data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+	for ( const field of [ 'sales_with_coupon', 'sales_without_coupon' ] as const ) {
+		expect( typeof primary.summary[ field ] ).toBe( 'string' );
+		expect( typeof primary.data[ 0 ][ field ] ).toBe( 'string' );
+		expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+			Number( primary.summary[ field ] )
+		);
+		expect( Number( comparison.summary[ field ] ) ).toBeGreaterThan( 0 );
+	}
+} );
+
+describe( 'coupons report', () => {
+	it( 'ranks more coupons than a widget charts by total sales, as strings', async () => {
+		const { data } = await fetchReportCoupons( couponParams( PRIMARY_WINDOW ) );
+		const sales = data.map( row => Number( row.total_sales ) );
+
+		expect( data.length ).toBeGreaterThan( 3 );
+		expect( sales ).toEqual( [ ...sales ].sort( ( a, b ) => b - a ) );
+		data.forEach( row => {
+			expect( typeof row.total_sales ).toBe( 'string' );
+			expect( typeof row.orders_count ).toBe( 'string' );
+		} );
+	} );
+
+	it( 'gives every coupon a different figure in the comparison window', async () => {
+		const primary = await fetchReportCoupons( couponParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportCoupons( couponParams( COMPARISON_WINDOW ) );
+		const earlier = new Map( comparison.data.map( row => [ row.coupon_code, row.total_sales ] ) );
+
+		primary.data.forEach( row => {
+			expect( earlier.has( row.coupon_code ) ).toBe( true );
+			expect( earlier.get( row.coupon_code ) ).not.toBe( row.total_sales );
+		} );
+		expect( Number( comparison.summary.total_sales ) ).toBeLessThan(
+			Number( primary.summary.total_sales )
+		);
+	} );
+} );
+
 it( 'omits one requested product from the details response', async () => {
 	// The deleted-product case: fewer products back than ids asked for.
 	const products = await request< ProductDetail[] >(
@@ -482,13 +532,23 @@ it( 'answers the by-product attribution endpoint flat, one window at a time', as
 
 it( 'falls through for a path it does not own', async () => {
 	await expect( request( '/wp/v2/settings' ) ).resolves.toBe( FELL_THROUGH );
-	await expect( request( `${ REPORTS }/coupons` ) ).resolves.toBe( FELL_THROUGH );
+	await expect( request( `${ REPORTS }/taxes` ) ).resolves.toBe( FELL_THROUGH );
 } );
 
 describe( 'setWooReportMockState', () => {
 	afterEach( () => {
 		setWooReportMockState( 'orders/by-date', null );
 		setWooReportMockState( 'products', null );
+		setWooReportMockState( WOO_REPORT_PATHS.coupons, null );
+	} );
+
+	it( 'leaves a report alone when the forced path is only a prefix of its own', async () => {
+		setWooReportMockState( WOO_REPORT_PATHS.coupons, 'error' );
+
+		const params = couponParams( PRIMARY_WINDOW );
+
+		await expect( fetchReportCoupons( params ) ).rejects.toMatchObject( { status: 403 } );
+		await expect( fetchReportCouponsByDate( params ) ).resolves.toHaveProperty( 'data' );
 	} );
 
 	it( 'rejects with a 403 permission envelope for `error`', async () => {
