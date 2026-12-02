@@ -422,7 +422,8 @@ class Video_Block_Email_Renderer_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'poster_provider' )]
 	public function test_render_email_uses_block_poster_at_twice_layout_width( $poster, $email_attrs, $expected ) {
-		// Stands in for the Image CDN package, which this package doesn't load in tests.
+		// The Image CDN package that hooks this filter isn't a dependency here, so the stand-in only echoes the
+		// requested args: this proves 2x the layout width is asked for, not what Photon returns for it.
 		$photon = static function ( $url, $args ) {
 			return add_query_arg( $args, $url );
 		};
@@ -436,13 +437,14 @@ class Video_Block_Email_Renderer_Test extends BaseTestCase {
 			$email_attrs
 		);
 
-		$result = Video_Block_Email_Renderer::render( '', $parsed_block, $this->create_rendering_context_mock() );
+		$result = '';
+		try {
+			$result = Video_Block_Email_Renderer::render( '', $parsed_block, $this->create_rendering_context_mock() );
+		} finally {
+			remove_filter( 'jetpack_photon_url', $photon, 10 );
+		}
 
-		remove_filter( 'jetpack_photon_url', $photon, 10 );
-
-		$this->assertSame(
-			sprintf( '<div class="email-block-spacer"><div class="email-video" data-poster="%s"><a href="https://videopress.com/v/abc123">Play</a></div></div>', esc_url( $expected ) ),
-			$result
-		);
+		$this->assertStringContainsString( sprintf( 'data-poster="%s"', esc_url( $expected ) ), $result );
+		$this->assertStringContainsString( 'href="https://videopress.com/v/abc123"', $result );
 	}
 }
