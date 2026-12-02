@@ -1,13 +1,5 @@
 $column-basis: 20rem;
 
-.layout,
-.columns {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--wpds-dimension-gap-xl);
-	align-items: flex-start;
-}
-
 // As wide as both columns side by side, so the button drops below the pair
 // before it can share a row with one of them.
 .columns {
