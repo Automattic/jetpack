@@ -538,9 +538,9 @@ class Red_Bubble_Notifications_Test extends TestCase {
 			}
 		);
 
-		$this->fetch_alerts_over_rest();
-		$this->fetch_alerts_over_rest();
+		$alerts = $this->fetch_alerts_over_rest();
 
+		$this->assertSame( $alerts, $this->fetch_alerts_over_rest() );
 		$this->assertSame( 1, $computations['count'] );
 	}
 
@@ -559,7 +559,6 @@ class Red_Bubble_Notifications_Test extends TestCase {
 			}
 		);
 
-		Red_Bubble_Notifications::get_red_bubble_alerts();
 		Red_Bubble_Notifications::get_red_bubble_alerts();
 		$this->assertCount( 0, $deprecated );
 
