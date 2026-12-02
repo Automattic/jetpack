@@ -28,7 +28,7 @@ export function aiCompanyHeaderSlots(
 ): ReportPageHeaderSlots {
 	const glyph = <Icon icon={ cloud } size={ DETAIL_HEADER_GLYPH_SIZE } />;
 
-	if ( summary.isLoading ) {
+	if ( summary.isIdentityLoading ) {
 		return {
 			visual: glyph,
 			busy: true,
@@ -39,13 +39,6 @@ export function aiCompanyHeaderSlots(
 				</>
 			),
 			subTitle: <Skeleton className={ placeholders.subTitlePlaceholder } />,
-		};
-	}
-
-	if ( summary.isError ) {
-		return {
-			visual: glyph,
-			title: __( 'Company unavailable', 'jetpack-premium-analytics-pkg' ),
 		};
 	}
 
