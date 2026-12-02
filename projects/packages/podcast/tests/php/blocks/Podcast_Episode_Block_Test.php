@@ -317,10 +317,11 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 	 * @param string $cover_url        Saved cover URL.
 	 * @param bool   $uses_attachment Whether the saved URL belongs to the attachment.
 	 * @param string $directory       Attachment's upload-relative directory.
+	 * @param bool   $mapped_domain   Whether the WordPress.com front-end URL rewrite is active.
 	 * @dataProvider provide_cover_art_locations
 	 */
 	#[DataProvider( 'provide_cover_art_locations' )]
-	public function test_only_sizes_cover_urls_that_belong_to_the_attachment( string $cover_url, bool $uses_attachment, string $directory = '2026/06/' ) {
+	public function test_only_sizes_cover_urls_that_belong_to_the_attachment( string $cover_url, bool $uses_attachment, string $directory = '2026/06/', bool $mapped_domain = false ) {
 		update_option( 'home', 'https://127.0.0.1' );
 
 		$attachment_id                               = $this->create_cover_attachment( 'episode-cover-scaled', $directory );
@@ -346,6 +347,9 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		add_filter( 'wp_get_attachment_url', $attachment_url, 10, 2 );
 		add_filter( 'image_downsize', $cdn_downsize, 10, 3 );
 		add_filter( 'wp_get_original_image_url', $original_url, 10, 2 );
+		if ( $mapped_domain ) {
+			add_filter( 'wp_get_attachment_url', 'force_same_origin_files', 999999 );
+		}
 		$result = $this->render(
 			array(
 				'mediaUrl'  => home_url( '/episode.mp4' ),
@@ -357,10 +361,10 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 			)
 		);
 
-		$expected_url = $uses_attachment ? 'https://127.0.0.1/site-a/2026/06/episode-猫-cover-scaled-768x768.jpg' : $cover_url;
+		$expected_url = $uses_attachment ? esc_url_raw( 'https://127.0.0.1/site-a/' . $directory . 'episode-猫-cover-scaled-768x768.jpg' ) : $cover_url;
 		$tags         = new \WP_HTML_Tag_Processor( $result );
 		$this->assertTrue( $tags->next_tag( 'IMG' ) );
-		$this->assertSame( $expected_url, $tags->get_attribute( 'src' ) );
+		$this->assertSame( $expected_url, esc_url_raw( $tags->get_attribute( 'src' ) ?? '' ) );
 		$this->assertSame( $uses_attachment, null !== $tags->get_attribute( 'srcset' ) );
 		$this->assertTrue( $tags->next_tag( 'VIDEO' ) );
 		$this->assertSame( $expected_url, $tags->get_attribute( 'poster' ) );
@@ -382,6 +386,11 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 			'scheme-relative other host'          => array( '//old.example.org/site-a/2026/06/episode-猫-cover-scaled.jpg', false ),
 			'same path, with userinfo'            => array( 'https://user@127.0.0.1/site-a/2026/06/episode-猫-cover-scaled.jpg', false ),
 			'CDN, other site directory'           => array( 'https://cdn.example.org/site-b/2026/06/episode-%E7%8C%AB-cover-scaled.jpg?ssl=1', false ),
+			'CDN, repeated path separator'        => array( 'https://cdn.example.org/site-a/2026/06//episode-%E7%8C%AB-cover-scaled.jpg', false ),
+			'CDN, trailing path separator'        => array( 'https://cdn.example.org/site-a/2026/06/episode-%E7%8C%AB-cover-scaled.jpg/', false ),
+			'encoded upload directory'            => array( 'https://127.0.0.1/site-a/2026/cover%20art/episode-猫-cover-scaled.jpg', true, '2026/cover art/' ),
+			'WordPress.com editor URL'            => array( 'https://podcast-cover-test.wordpress.com/site-a/2026/06/episode-猫-cover-scaled.jpg', true, '2026/06/', true ),
+			'WordPress.com URL from another site' => array( 'https://other-podcast.wordpress.com/site-a/2026/06/episode-猫-cover-scaled.jpg', false, '2026/06/', true ),
 			'similar filename in flat uploads'    => array( 'https://127.0.0.1/site-a/other-episode-猫-cover-scaled.jpg', false, '' ),
 		);
 	}

@@ -51,3 +51,10 @@ if ( ! function_exists( 'get_blog_details' ) ) {
 		return $details ? (object) $details : false;
 	}
 }
+
+// Simulate WordPress.com's front-end upload URL rewrite when a test registers it.
+if ( ! function_exists( 'force_same_origin_files' ) ) {
+	function force_same_origin_files( $url ) {
+		return str_replace( '//podcast-cover-test.wordpress.com/site-a/', '//127.0.0.1/site-a/', $url );
+	}
+}

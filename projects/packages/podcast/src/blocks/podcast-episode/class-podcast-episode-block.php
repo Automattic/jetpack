@@ -216,9 +216,9 @@ class Podcast_Episode_Block {
 			return null;
 		}
 
-		// PHP's URL parser can replace raw non-ASCII bytes based on the current locale.
+		// Normalize spaces and keep PHP's locale-dependent URL parser from replacing raw non-ASCII bytes.
 		$url = preg_replace_callback(
-			'/[\x80-\xff]+/',
+			'/[ \x80-\xff]+/',
 			static function ( $bytes ) {
 				return rawurlencode( $bytes[0] );
 			},
@@ -238,10 +238,24 @@ class Podcast_Episode_Block {
 			return null;
 		}
 
+		// Keep every separator in the path. Some CDNs use repeated slashes in object names.
+		$filename_start = strrpos( $parts['path'], '/' ) + 1;
+		// CDN URLs can encode filenames that WordPress stores unencoded in the metadata.
+		$filename = rawurldecode( substr( $parts['path'], $filename_start ) );
+		if ( '' === $filename ) {
+			return null;
+		}
+		$directory = preg_replace_callback(
+			'/%[0-9a-fA-F]{2}/',
+			static function ( $escape ) {
+				return strtoupper( $escape[0] );
+			},
+			substr( $parts['path'], 0, $filename_start )
+		);
+
 		return array(
-			'directory' => array( $scheme, strtolower( $parts['host'] ), $parts['port'] ?? ( 'https' === $scheme ? 443 : 80 ), dirname( $parts['path'] ) ),
-			// CDN URLs can encode filenames that WordPress stores unencoded in the metadata.
-			'filename'  => rawurldecode( wp_basename( $parts['path'] ) ),
+			'directory' => array( $scheme, strtolower( $parts['host'] ), $parts['port'] ?? ( 'https' === $scheme ? 443 : 80 ), $directory ),
+			'filename'  => $filename,
 		);
 	}
 
@@ -268,17 +282,27 @@ class Podcast_Episode_Block {
 			return false;
 		}
 
-		$directories = array( $location['directory'] );
-		$locations   = array( $location );
+		$locations = array( $location );
+		// WordPress.com can save an editor URL that its attachment filter rewrites on a mapped domain.
+		$same_origin_filter = 'force_same_origin_files';
+		if ( has_filter( 'wp_get_attachment_url', $same_origin_filter ) ) {
+			$mapped_location = self::cover_url_location( $same_origin_filter( $url ) );
+			if ( $mapped_location && $mapped_location['directory'][1] !== $location['directory'][1] && $mapped_location['filename'] === $location['filename'] ) {
+				$locations[] = $mapped_location;
+			}
+		}
+
 		// A saved HTTP cover can still belong to the attachment after an HTTPS upgrade.
-		if ( 'http' === $location['directory'][0] && 80 === $location['directory'][2] ) {
-			$location['directory'][0] = 'https';
-			$location['directory'][2] = 443;
-			$directories[]            = $location['directory'];
-			$locations[]              = $location;
+		foreach ( $locations as $candidate ) {
+			if ( 'http' === $candidate['directory'][0] && 80 === $candidate['directory'][2] ) {
+				$candidate['directory'][0] = 'https';
+				$candidate['directory'][2] = 443;
+				$locations[]               = $candidate;
+			}
 		}
 
 		// A CDN can share one origin across sites, so the URL directory must also match.
+		$directories = array_column( $locations, 'directory' );
 		return in_array( self::cover_url_location( wp_get_attachment_url( $attachment_id ) )['directory'] ?? null, $directories, true )
 			|| in_array( self::cover_url_location( wp_get_attachment_image_url( $attachment_id, 'full' ) )['directory'] ?? null, $directories, true )
 			|| in_array( self::cover_url_location( wp_get_original_image_url( $attachment_id ) ), $locations, true );
