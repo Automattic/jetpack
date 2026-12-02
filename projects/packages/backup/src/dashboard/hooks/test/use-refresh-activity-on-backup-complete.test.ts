@@ -103,6 +103,14 @@ describe( 'useRefreshActivityOnBackupComplete', () => {
 		expect( invalidate ).toHaveBeenCalledWith( ACTIVITY_LOG_ROOT );
 	} );
 
+	it( 'refreshes the known-threat counts when a run ends, so the new backup is in them', () => {
+		const { invalidateAny } = walk( [ 'loading', 'in-progress', 'complete' ] );
+
+		expect( invalidateAny ).toHaveBeenCalledWith( {
+			queryKey: [ 'backup', 'known-threats', 'backups' ],
+		} );
+	} );
+
 	it( 'stays quiet on a screen where no backup was ever running', () => {
 		const { invalidate } = walk( [ 'loading', 'complete', 'complete' ] );
 
@@ -122,14 +130,6 @@ describe( 'useRefreshActivityOnBackupComplete', () => {
 	// The positive control for the case above: the run is remembered
 	// across the failed poll, so the reader's retry still refreshes the
 	// list. A previous-state comparison would have forgotten it.
-	it( 'refreshes the known-threat counts when a run ends, so the new backup is in them', () => {
-		const { invalidateAny } = walk( [ 'loading', 'in-progress', 'complete' ] );
-
-		expect( invalidateAny ).toHaveBeenCalledWith( {
-			queryKey: [ 'backup', 'known-threats', 'backups' ],
-		} );
-	} );
-
 	it( 'still refreshes when the run is only seen to end after a failed poll', () => {
 		const { invalidate } = walk( [ 'in-progress', 'error', 'complete' ] );
 
