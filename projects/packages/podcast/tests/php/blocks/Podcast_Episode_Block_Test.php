@@ -152,8 +152,10 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		);
 	}
 
-	private function create_cover_attachment( string $slug ): int {
-		$attachment_id = wp_insert_attachment(
+	private function create_cover_attachment( string $slug, int $width = 3000, int $height = 3000 ): int {
+		$medium_height       = (int) round( 300 * $height / $width );
+		$medium_large_height = (int) round( 768 * $height / $width );
+		$attachment_id       = wp_insert_attachment(
 			array(
 				'post_title'     => $slug,
 				'post_mime_type' => 'image/jpeg',
@@ -164,20 +166,20 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		wp_update_attachment_metadata(
 			$attachment_id,
 			array(
-				'width'  => 3000,
-				'height' => 3000,
+				'width'  => $width,
+				'height' => $height,
 				'file'   => '2026/06/' . $slug . '.jpg',
 				'sizes'  => array(
 					'medium'       => array(
-						'file'      => $slug . '-300x300.jpg',
+						'file'      => $slug . '-300x' . $medium_height . '.jpg',
 						'width'     => 300,
-						'height'    => 300,
+						'height'    => $medium_height,
 						'mime-type' => 'image/jpeg',
 					),
 					'medium_large' => array(
-						'file'      => $slug . '-768x768.jpg',
+						'file'      => $slug . '-768x' . $medium_large_height . '.jpg',
 						'width'     => 768,
-						'height'    => 768,
+						'height'    => $medium_large_height,
 						'mime-type' => 'image/jpeg',
 					),
 				),
@@ -208,6 +210,19 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		$this->assertSame( '768', $tags->get_attribute( 'height' ) );
 		$this->assertTrue( $tags->next_tag( 'VIDEO' ) );
 		$this->assertStringEndsWith( '/show-cover-768x768.jpg', $tags->get_attribute( 'poster' ) );
+	}
+
+	public function test_wide_cover_asks_for_a_source_tall_enough_to_fill_the_square() {
+		$attachment_id = $this->create_cover_attachment( 'wide-cover', 4000, 500 );
+		update_option( 'podcasting_image', wp_get_attachment_url( $attachment_id ) );
+		update_option( 'podcasting_image_id', $attachment_id );
+
+		$result = $this->render( array() );
+		wp_delete_attachment( $attachment_id, true );
+
+		$tags = new \WP_HTML_Tag_Processor( $result );
+		$this->assertTrue( $tags->next_tag( 'IMG' ) );
+		$this->assertStringEndsWith( '(max-width: 600px) calc(100vw * 8.000), 1280px', $tags->get_attribute( 'sizes' ) );
 	}
 
 	/**

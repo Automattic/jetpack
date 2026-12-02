@@ -310,6 +310,25 @@ class Podcast_Episode_Block {
 	}
 
 	/**
+	 * Responsive `sizes` for the square poster. The CSS crops covers with `object-fit: cover`,
+	 * so a landscape image fills the square by its height and needs a source wider than the box.
+	 *
+	 * @param array $image_meta Attachment image metadata.
+	 * @return string The `sizes` attribute value.
+	 */
+	private static function poster_sizes( $image_meta ) {
+		$width  = (int) ( $image_meta['width'] ?? 0 );
+		$height = (int) ( $image_meta['height'] ?? 0 );
+		if ( $height <= 0 || $width <= $height ) {
+			return '(max-width: 600px) 100vw, 160px';
+		}
+
+		$ratio = $width / $height;
+		// %F ignores the locale, so the CSS always gets a dot decimal.
+		return sprintf( '(max-width: 600px) calc(100vw * %.3F), %dpx', $ratio, (int) ceil( 160 * $ratio ) );
+	}
+
+	/**
 	 * Render callback. Full player in every context so the RSS feed carries it
 	 * (how the WPCOM Reader shows it on Atomic/Jetpack). Email uses render_email().
 	 *
@@ -428,7 +447,7 @@ class Podcast_Episode_Block {
 						'alt'      => '',
 						'itemprop' => 'image',
 						'loading'  => 'lazy',
-						'sizes'    => '(max-width: 600px) 100vw, 160px',
+						'sizes'    => self::poster_sizes( $image_meta ),
 					)
 				);
 				if ( '' !== $poster_img && 'video' === $media_type ) {
