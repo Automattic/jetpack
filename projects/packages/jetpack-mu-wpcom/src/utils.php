@@ -281,9 +281,17 @@ function wpcom_has_blog_sticker( $blog_sticker, $blog_id ) {
 function wpcom_is_monetize_page_loaded() {
 	// No leading backslash: has_action() matches the class name init() hooked with.
 	$dashboard = 'Automattic\\Jetpack\\Monetize\\Dashboard';
+	if ( ! class_exists( $dashboard ) ) {
+		return false;
+	}
+
+	// Simple's public API resolves flags before switching to the requested site, so ask again for this one.
+	if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
+		return method_exists( $dashboard, 'is_enabled' ) && $dashboard::is_enabled();
+	}
 
 	// Dashboard::init() hooks this on every host, so it tells whether the page loaded.
-	return class_exists( $dashboard ) && false !== has_action( 'admin_menu', array( $dashboard, 'maybe_load_wp_build' ) );
+	return false !== has_action( 'admin_menu', array( $dashboard, 'maybe_load_wp_build' ) );
 }
 
 /**
