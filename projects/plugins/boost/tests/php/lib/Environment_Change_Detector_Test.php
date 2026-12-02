@@ -49,7 +49,7 @@ class Environment_Change_Detector_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'saves' )]
 	public function test_a_save_reports_its_change_type( $post_type, $post_status, $is_update, $expected, $content = '' ) {
-		// WorDBless stores posts before core unslashes them, so kses's re-slashed Global Styles JSON would reach the hook.
+		// See LCP_Invalidator_Test: WorDBless re-slashes kses output.
 		kses_remove_filters();
 
 		$id = wp_insert_post(
