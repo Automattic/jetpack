@@ -46,11 +46,7 @@ function TabContent( { tab, openTab }: { tab: TabValue; openTab: ( next: string 
 				</ConnectionGate>
 			);
 		case 'settings':
-			return (
-				<div className="jp-monetize-dashboard__settings">
-					<AdsSettings openTab={ openTab } />
-				</div>
-			);
+			return <AdsSettings openTab={ openTab } />;
 	}
 }
 
