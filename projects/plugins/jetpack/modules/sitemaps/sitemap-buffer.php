@@ -312,17 +312,22 @@ abstract class Jetpack_Sitemap_Buffer {
 	}
 
 	/**
-	 * Remove control characters that XML 1.0 forbids even when escaped, keeping tab, LF and CR.
+	 * Make a value safe to write as text in a UTF-8 XML 1.0 document.
 	 *
-	 * One such byte makes the whole sitemap file unparseable. The pattern is byte-based, which is
-	 * UTF-8 safe because these bytes never occur inside a multibyte sequence.
+	 * Escaping can't make these characters valid, and one of them makes the whole sitemap file unparseable.
 	 *
+	 * @link https://www.w3.org/TR/xml/#charsets
 	 * @since $$next-version$$
 	 *
-	 * @param string|null $value Text to be written into the sitemap.
-	 * @return string
+	 * @param string|int|float|null $value Text to be written into the sitemap.
+	 * @return string The value without disallowed characters, with malformed UTF-8 replaced by U+FFFD.
 	 */
 	public static function strip_invalid_xml_chars( $value ) {
-		return preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', (string) $value );
+		// Scrub first: in valid UTF-8, these bytes can only be disallowed control characters, U+FFFE or U+FFFF.
+		return preg_replace(
+			'/[\x00-\x08\x0B\x0C\x0E-\x1F]|\xEF\xBF[\xBE\xBF]/',
+			'',
+			wp_scrub_utf8( (string) $value )
+		);
 	}
 }
