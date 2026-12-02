@@ -24,12 +24,14 @@ use WorDBless\BaseTestCase;
  * @covers \Automattic\Jetpack\VideoPress\Video_Block_Email_Renderer::render_link
  * @covers \Automattic\Jetpack\VideoPress\Video_Block_Email_Renderer::get_poster_url
  * @covers \Automattic\Jetpack\VideoPress\Video_Block_Email_Renderer::layout_width
+ * @covers \Automattic\Jetpack\VideoPress\Video_Block_Email_Renderer::render_poster
  */
 #[CoversMethod( Video_Block_Email_Renderer::class, 'render' )]
 #[CoversMethod( Video_Block_Email_Renderer::class, 'get_videopress_url' )]
 #[CoversMethod( Video_Block_Email_Renderer::class, 'render_link' )]
 #[CoversMethod( Video_Block_Email_Renderer::class, 'get_poster_url' )]
 #[CoversMethod( Video_Block_Email_Renderer::class, 'layout_width' )]
+#[CoversMethod( Video_Block_Email_Renderer::class, 'render_poster' )]
 class Video_Block_Email_Renderer_Test extends BaseTestCase {
 
 	/**

@@ -163,20 +163,7 @@ class Playlist_Block_Email_Renderer {
 	 */
 	private static function render_first_video( $video, $post_url, $rendering_context ) {
 		if ( '' !== $video['poster'] ) {
-			$video_block = array(
-				'blockName' => 'core/video',
-				'attrs'     => array(
-					'poster'   => $video['poster'],
-					'videoUrl' => $post_url,
-				),
-				'innerHTML' => '<figure class="wp-block-video"></figure>',
-			);
-
-			// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, checked with class_exists() in render().
-			$video_renderer = new \Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Video();
-
-			// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, checked with class_exists() in render().
-			return $video_renderer->render( $video_block['innerHTML'], $video_block, $rendering_context );
+			return Video_Block_Email_Renderer::render_poster( $video['poster'], $post_url, array(), $rendering_context );
 		}
 
 		return sprintf(

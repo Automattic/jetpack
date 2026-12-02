@@ -45,24 +45,7 @@ class Video_Block_Email_Renderer {
 		$poster = self::get_poster_url( $attributes, self::layout_width( $parsed_block, $rendering_context ) );
 
 		if ( '' !== $poster && class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Video' ) ) {
-			$video_block = array(
-				'blockName' => 'core/video',
-				'attrs'     => array(
-					'poster'   => $poster,
-					'videoUrl' => $videopress_url,
-				),
-				'innerHTML' => '<figure class="wp-block-video"></figure>',
-			);
-
-			if ( ! empty( $parsed_block['email_attrs'] ) ) {
-				$video_block['email_attrs'] = $parsed_block['email_attrs'];
-			}
-
-			// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, checked with class_exists() above.
-			$video_renderer = new \Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Video();
-
-			// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, checked with class_exists() above.
-			return $video_renderer->render( $video_block['innerHTML'], $video_block, $rendering_context );
+			return self::render_poster( $poster, $videopress_url, $parsed_block['email_attrs'] ?? array(), $rendering_context );
 		}
 
 		if ( ! class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Embed' ) ) {
@@ -96,6 +79,37 @@ class Video_Block_Email_Renderer {
 	}
 
 	/**
+	 * A poster with a play button linking to the video, through WooCommerce's Video renderer.
+	 *
+	 * @param string $poster            Poster URL.
+	 * @param string $video_url         URL the poster links to.
+	 * @param array  $email_attrs       The email editor's attributes for the block, if any.
+	 * @param object $rendering_context Email rendering context.
+	 *
+	 * @return string
+	 */
+	public static function render_poster( $poster, $video_url, $email_attrs, $rendering_context ) {
+		$video_block = array(
+			'blockName' => 'core/video',
+			'attrs'     => array(
+				'poster'   => $poster,
+				'videoUrl' => $video_url,
+			),
+			'innerHTML' => '<figure class="wp-block-video"></figure>',
+		);
+
+		if ( ! empty( $email_attrs ) ) {
+			$video_block['email_attrs'] = $email_attrs;
+		}
+
+		// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, callers check class_exists().
+		$video_renderer = new \Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Video();
+
+		// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, callers check class_exists().
+		return $video_renderer->render( $video_block['innerHTML'], $video_block, $rendering_context );
+	}
+
+	/**
 	 * The block's poster resized for 2x screens, or '' when it has none.
 	 *
 	 * @param array $attributes Block attributes.
@@ -109,7 +123,7 @@ class Video_Block_Email_Renderer {
 			return '';
 		}
 
-		// Drop a saved size so Photon doesn't keep it, or replicate its crop.
+		// Drop a saved size so Photon neither keeps it nor replicates its crop.
 		$poster = remove_query_arg( array( 'w', 'h', 'fit', 'resize' ), $poster );
 
 		return (string) apply_filters( 'jetpack_photon_url', $poster, array( 'w' => 2 * $width ) );
