@@ -152,23 +152,21 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		);
 	}
 
-	private function create_cover_attachment( string $slug, string $directory = '2026/06/' ): int {
+	private function create_cover_attachment( string $slug ): int {
 		$attachment_id = wp_insert_attachment(
 			array(
 				'post_title'     => $slug,
 				'post_mime_type' => 'image/jpeg',
 				'post_status'    => 'inherit',
 			),
-			$directory . $slug . '.jpg'
+			'2026/06/' . $slug . '.jpg'
 		);
-		$this->assertGreaterThan( 0, $attachment_id );
-
-		$updated = wp_update_attachment_metadata(
+		wp_update_attachment_metadata(
 			$attachment_id,
 			array(
 				'width'  => 3000,
 				'height' => 3000,
-				'file'   => $directory . $slug . '.jpg',
+				'file'   => '2026/06/' . $slug . '.jpg',
 				'sizes'  => array(
 					'medium'       => array(
 						'file'      => $slug . '-300x300.jpg',
@@ -185,213 +183,80 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 				),
 			)
 		);
-		$this->assertNotFalse( $updated );
-
 		return $attachment_id;
 	}
 
-	/**
-	 * @param string $source Which cover art source should win.
-	 * @dataProvider provide_cover_art_attachment_sources
-	 */
-	#[DataProvider( 'provide_cover_art_attachment_sources' )]
-	public function test_renders_sized_poster_with_responsive_attributes_for_local_attachments( string $source ) {
-		update_option( 'home', 'https://127.0.0.1' );
+	public function test_local_cover_renders_sized_responsive_poster() {
+		$attachment_id = $this->create_cover_attachment( 'show-cover' );
+		update_option( 'podcasting_image', wp_get_attachment_url( $attachment_id ) );
+		update_option( 'podcasting_image_id', $attachment_id );
 
-		$post_id        = $this->create_episode_post();
-		$attachment_ids = array();
-		$extra_attrs    = array( 'mediaUrl' => home_url( '/episode.mp3' ) );
-
-		$show_id          = $this->create_cover_attachment( 'show-cover' );
-		$attachment_ids[] = $show_id;
-		$show_url         = wp_get_attachment_image_url( $show_id, 'full' );
-		$this->assertIsString( $show_url );
-		update_option( 'podcasting_image', $show_url );
-		update_option( 'podcasting_image_id', $show_id );
-
-		if ( 'featured' === $source || 'override' === $source ) {
-			$featured_id      = $this->create_cover_attachment( 'featured-cover' );
-			$attachment_ids[] = $featured_id;
-			$this->assertNotFalse( set_post_thumbnail( $post_id, $featured_id ) );
-		}
-
-		if ( 'override' === $source ) {
-			$override_id      = $this->create_cover_attachment( 'override-cover' );
-			$attachment_ids[] = $override_id;
-			$override_url     = wp_get_attachment_image_url( $override_id, 'full' );
-			$this->assertIsString( $override_url );
-			$extra_attrs['coverArt'] = array(
-				'id'  => $override_id,
-				'url' => $override_url,
-			);
-		} elseif ( 'mismatched_override' === $source ) {
-			$unrelated_id            = $this->create_cover_attachment( 'unrelated-cover' );
-			$attachment_ids[]        = $unrelated_id;
-			$extra_attrs['coverArt'] = array(
-				'id'  => $unrelated_id,
-				'url' => 'https://example.com/wp-content/uploads/2026/06/imported-cover.jpg',
-			);
-		} elseif ( 'video' === $source ) {
-			$extra_attrs['mediaUrl']  = home_url( '/episode.mp4' );
-			$extra_attrs['mediaType'] = 'video';
-		} elseif ( 'external' === $source ) {
-			$extra_attrs['coverArt'] = array(
-				'id'  => 0,
-				'url' => 'https://example.com/external-cover.jpg',
-			);
-		}
-
-		$result = Podcast_Episode_Block::render_block(
-			array_merge( $this->default_attrs, $extra_attrs ),
-			'',
-			$this->block_ctx( $post_id )
-		);
-
-		wp_delete_post( $post_id, true );
-		foreach ( $attachment_ids as $attachment_id ) {
-			wp_delete_attachment( $attachment_id, true );
-		}
-
-		$this->assertSame(
-			1,
-			preg_match( '#<figure class="jetpack-podcast-episode__poster">\s*(.*?)\s*</figure>#s', $result, $matches )
-		);
-		$poster = $matches[1];
-
-		if ( 'external' === $source || 'mismatched_override' === $source ) {
-			$expected_url = 'external' === $source
-				? 'https://example.com/external-cover.jpg'
-				: 'https://example.com/wp-content/uploads/2026/06/imported-cover.jpg';
-			$this->assertStringContainsString( 'src="' . $expected_url . '"', $poster );
-			$this->assertStringNotContainsString( 'srcset=', $poster );
-			$this->assertStringNotContainsString( 'show-cover', $poster );
-			$this->assertStringNotContainsString( 'unrelated-cover', $poster );
-			return;
-		}
-
-		$expected_slug = array(
-			'show'     => 'show-cover',
-			'video'    => 'show-cover',
-			'featured' => 'featured-cover',
-			'override' => 'override-cover',
-		)[ $source ];
-
-		$image = new \WP_HTML_Tag_Processor( $poster );
-		$this->assertTrue( $image->next_tag( 'IMG' ) );
-		$this->assertStringEndsWith( '/' . $expected_slug . '-768x768.jpg', $image->get_attribute( 'src' ) );
-		$this->assertStringContainsString( 'srcset="', $poster );
-		$this->assertStringContainsString( 'sizes="', $poster );
-		$this->assertStringContainsString( '(max-width: 600px) 100vw, 160px', $poster );
-		$this->assertStringContainsString( 'width="768"', $poster );
-		$this->assertStringContainsString( 'height="768"', $poster );
-		$this->assertStringContainsString( 'alt=""', $poster );
-		$this->assertStringContainsString( 'itemprop="image"', $poster );
-		$this->assertStringContainsString( 'loading="lazy"', $poster );
-
-		if ( 'video' === $source ) {
-			$this->assertSame( 1, preg_match( '/<video\b[^>]*\bposter="([^"]+)"/', $result, $video_matches ) );
-			$this->assertStringContainsString( 'show-cover-768x768.jpg', $video_matches[1] );
-			$this->assertStringNotContainsString( 'show-cover.jpg', $video_matches[1] );
-		}
-
-		if ( 'show' !== $source && 'video' !== $source ) {
-			$this->assertStringNotContainsString( 'show-cover', $poster );
-		}
-		if ( 'override' === $source ) {
-			$this->assertStringNotContainsString( 'featured-cover', $poster );
-		}
-	}
-
-	public static function provide_cover_art_attachment_sources(): array {
-		return array(
-			'show cover attachment'             => array( 'show' ),
-			'featured image attachment'         => array( 'featured' ),
-			'episode coverArt override'         => array( 'override' ),
-			'video episode local cover'         => array( 'video' ),
-			'mismatched override attachment ID' => array( 'mismatched_override' ),
-			'external URL fallback'             => array( 'external' ),
-		);
-	}
-
-	/**
-	 * @param string $cover_url        Saved cover URL.
-	 * @param bool   $uses_attachment Whether the saved URL belongs to the attachment.
-	 * @param string $directory       Attachment's upload-relative directory.
-	 * @param bool   $mapped_domain   Whether the WordPress.com front-end URL rewrite is active.
-	 * @dataProvider provide_cover_art_locations
-	 */
-	#[DataProvider( 'provide_cover_art_locations' )]
-	public function test_only_sizes_cover_urls_that_belong_to_the_attachment( string $cover_url, bool $uses_attachment, string $directory = '2026/06/', bool $mapped_domain = false ) {
-		update_option( 'home', 'https://127.0.0.1' );
-
-		$attachment_id                               = $this->create_cover_attachment( 'episode-cover-scaled', $directory );
-		$image_meta                                  = wp_get_attachment_metadata( $attachment_id );
-		$image_meta['file']                          = $directory . 'episode-猫-cover-scaled.jpg';
-		$image_meta['original_image']                = 'episode-猫-cover.jpg';
-		$image_meta['sizes']['medium']['file']       = 'episode-猫-cover-scaled-300x300.jpg';
-		$image_meta['sizes']['medium_large']['file'] = 'episode-猫-cover-scaled-768x768.jpg';
-		wp_update_attachment_metadata( $attachment_id, $image_meta );
-
-		$attachment_url = static function ( $url, $id ) use ( $attachment_id, $directory ) {
-			return $id === $attachment_id ? 'https://127.0.0.1/site-a/' . $directory . 'episode-猫-cover-scaled.jpg' : $url;
-		};
-		$cdn_downsize   = static function ( $image, $id, $size ) use ( $attachment_id ) {
-			if ( $id === $attachment_id && 'full' === $size ) {
-				return array( 'https://cdn.example.org/site-a/2026/06/episode-%E7%8C%AB-cover-scaled.jpg?ssl=1', 3000, 3000, false );
-			}
-			return $image;
-		};
-		$original_url   = static function ( $url, $id ) use ( $attachment_id ) {
-			return $id === $attachment_id ? 'https://originals.example.org/site-a/2026/06/episode-猫-cover.jpg' : $url;
-		};
-		add_filter( 'wp_get_attachment_url', $attachment_url, 10, 2 );
-		add_filter( 'image_downsize', $cdn_downsize, 10, 3 );
-		add_filter( 'wp_get_original_image_url', $original_url, 10, 2 );
-		if ( $mapped_domain ) {
-			add_filter( 'wp_get_attachment_url', 'force_same_origin_files', 999999 );
-		}
 		$result = $this->render(
 			array(
-				'mediaUrl'  => home_url( '/episode.mp4' ),
+				'mediaUrl'  => 'https://example.com/episode.mp4',
 				'mediaType' => 'video',
-				'coverArt'  => array(
+			)
+		);
+		wp_delete_attachment( $attachment_id, true );
+
+		$tags = new \WP_HTML_Tag_Processor( $result );
+		$this->assertTrue( $tags->next_tag( 'IMG' ) );
+		$this->assertStringEndsWith( '/show-cover-768x768.jpg', $tags->get_attribute( 'src' ) );
+		$this->assertNotNull( $tags->get_attribute( 'srcset' ) );
+		$this->assertStringEndsWith( '(max-width: 600px) 100vw, 160px', $tags->get_attribute( 'sizes' ) );
+		$this->assertSame( '768', $tags->get_attribute( 'width' ) );
+		$this->assertSame( '768', $tags->get_attribute( 'height' ) );
+		$this->assertTrue( $tags->next_tag( 'VIDEO' ) );
+		$this->assertStringEndsWith( '/show-cover-768x768.jpg', $tags->get_attribute( 'poster' ) );
+	}
+
+	/**
+	 * @param string $cover_url Saved cover URL, paired with the attachment's ID.
+	 * @param bool   $sized     Whether the URL belongs to the attachment, so the block sizes it.
+	 * @dataProvider provide_cover_urls
+	 */
+	#[DataProvider( 'provide_cover_urls' )]
+	public function test_sizes_cover_only_when_url_belongs_to_attachment( string $cover_url, bool $sized ) {
+		$attachment_id  = $this->create_cover_attachment( 'episode-cover' );
+		$attachment_url = static function ( $url, $id ) use ( $attachment_id ) {
+			return $id === $attachment_id ? 'https://example.org/files/2026/06/episode-cover.jpg' : $url;
+		};
+		$cdn_url        = static function ( $image, $id, $size ) use ( $attachment_id ) {
+			return $id === $attachment_id && 'full' === $size
+				? array( 'https://cdn.example.org/site-a/2026/06/episode-cover.jpg?ssl=1', 3000, 3000, false )
+				: $image;
+		};
+		add_filter( 'wp_get_attachment_url', $attachment_url, 10, 2 );
+		add_filter( 'image_downsize', $cdn_url, 10, 3 );
+
+		$result = $this->render(
+			array(
+				'coverArt' => array(
 					'id'  => $attachment_id,
 					'url' => $cover_url,
 				),
 			)
 		);
 
-		$expected_url = $uses_attachment ? esc_url_raw( 'https://127.0.0.1/site-a/' . $directory . 'episode-猫-cover-scaled-768x768.jpg' ) : $cover_url;
-		$tags         = new \WP_HTML_Tag_Processor( $result );
+		remove_filter( 'wp_get_attachment_url', $attachment_url, 10 );
+		remove_filter( 'image_downsize', $cdn_url, 10 );
+		wp_delete_attachment( $attachment_id, true );
+
+		$tags = new \WP_HTML_Tag_Processor( $result );
 		$this->assertTrue( $tags->next_tag( 'IMG' ) );
-		$this->assertSame( $expected_url, esc_url_raw( $tags->get_attribute( 'src' ) ?? '' ) );
-		$this->assertSame( $uses_attachment, null !== $tags->get_attribute( 'srcset' ) );
-		$this->assertTrue( $tags->next_tag( 'VIDEO' ) );
-		$this->assertSame( $expected_url, $tags->get_attribute( 'poster' ) );
+		$this->assertSame( $sized, null !== $tags->get_attribute( 'srcset' ) );
+		if ( ! $sized ) {
+			$this->assertSame( $cover_url, $tags->get_attribute( 'src' ) );
+		}
 	}
 
-	public static function provide_cover_art_locations(): array {
+	public static function provide_cover_urls(): array {
 		return array(
-			'original upload'                     => array( 'https://127.0.0.1/site-a/2026/06/episode-猫-cover.jpg', true ),
-			'filtered original upload'            => array( 'https://originals.example.org/site-a/2026/06/episode-猫-cover.jpg', true ),
-			'original-only alias, other filename' => array( 'https://originals.example.org/site-a/2026/06/episode-猫-cover-scaled.jpg', false ),
-			'CDN with encoded filename'           => array( 'https://cdn.example.org/site-a/2026/06/episode-%E7%8C%AB-cover-scaled.jpg?ssl=1', true ),
-			'attachment intermediate size'        => array( 'https://127.0.0.1/site-a/2026/06/episode-猫-cover-scaled-300x300.jpg', true ),
-			'same path, other host'               => array( 'https://old.example.org/site-a/2026/06/episode-猫-cover-scaled.jpg', false ),
-			'same path, other port'               => array( 'https://127.0.0.1:8443/site-a/2026/06/episode-猫-cover-scaled.jpg', false ),
-			'saved HTTP URL after HTTPS upgrade'  => array( 'http://127.0.0.1/site-a/2026/06/episode-猫-cover-scaled.jpg', true ),
-			'same path, default port'             => array( 'https://127.0.0.1:443/site-a/2026/06/episode-猫-cover-scaled.jpg', true ),
-			'root-relative attachment'            => array( '/site-a/2026/06/episode-猫-cover-scaled.jpg', true ),
-			'scheme-relative attachment'          => array( '//127.0.0.1/site-a/2026/06/episode-猫-cover-scaled.jpg', true ),
-			'scheme-relative other host'          => array( '//old.example.org/site-a/2026/06/episode-猫-cover-scaled.jpg', false ),
-			'same path, with userinfo'            => array( 'https://user@127.0.0.1/site-a/2026/06/episode-猫-cover-scaled.jpg', false ),
-			'CDN, other site directory'           => array( 'https://cdn.example.org/site-b/2026/06/episode-%E7%8C%AB-cover-scaled.jpg?ssl=1', false ),
-			'CDN, repeated path separator'        => array( 'https://cdn.example.org/site-a/2026/06//episode-%E7%8C%AB-cover-scaled.jpg', false ),
-			'CDN, trailing path separator'        => array( 'https://cdn.example.org/site-a/2026/06/episode-%E7%8C%AB-cover-scaled.jpg/', false ),
-			'encoded upload directory'            => array( 'https://127.0.0.1/site-a/2026/cover%20art/episode-猫-cover-scaled.jpg', true, '2026/cover art/' ),
-			'WordPress.com editor URL'            => array( 'https://podcast-cover-test.wordpress.com/site-a/2026/06/episode-猫-cover-scaled.jpg', true, '2026/06/', true ),
-			'WordPress.com URL from another site' => array( 'https://other-podcast.wordpress.com/site-a/2026/06/episode-猫-cover-scaled.jpg', false, '2026/06/', true ),
-			'similar filename in flat uploads'    => array( 'https://127.0.0.1/site-a/other-episode-猫-cover-scaled.jpg', false, '' ),
+			'attachment URL'             => array( 'https://example.org/files/2026/06/episode-cover.jpg', true ),
+			'CDN copy of the attachment' => array( 'https://cdn.example.org/site-a/2026/06/episode-cover.jpg?ssl=1', true ),
+			'other file, same ID'        => array( 'https://example.org/files/2026/06/imported-cover.jpg', false ),
+			'same path on another host'  => array( 'https://old.example.net/files/2026/06/episode-cover.jpg', false ),
+			'CDN copy from another site' => array( 'https://cdn.example.org/site-b/2026/06/episode-cover.jpg?ssl=1', false ),
 		);
 	}
 

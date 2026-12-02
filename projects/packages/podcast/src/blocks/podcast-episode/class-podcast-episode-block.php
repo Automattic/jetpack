@@ -286,6 +286,7 @@ class Podcast_Episode_Block {
 		// WordPress.com can save an editor URL that its attachment filter rewrites on a mapped domain.
 		$same_origin_filter = 'force_same_origin_files';
 		if ( has_filter( 'wp_get_attachment_url', $same_origin_filter ) ) {
+			// @phan-suppress-next-line PhanUndeclaredFunctionInCallable -- Defined by WordPress.com, and only called once it is registered as a filter.
 			$mapped_location = self::cover_url_location( $same_origin_filter( $url ) );
 			if ( $mapped_location && $mapped_location['directory'][1] !== $location['directory'][1] && $mapped_location['filename'] === $location['filename'] ) {
 				$locations[] = $mapped_location;
