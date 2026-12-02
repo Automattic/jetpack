@@ -9,10 +9,16 @@ body.jetpack_page_jetpack-monetize {
 .jp-monetize-dashboard__body {
 	box-sizing: border-box;
 	inline-size: 100%;
-	// A 942px column on every tab, plus the padding.
-	max-inline-size: calc(942px + 2 * 24px);
+	// A 970px column, plus the padding.
+	max-inline-size: calc(970px + 2 * 24px);
 	margin-inline: auto;
 	padding: 24px;
+}
+
+// The 660px column of the other Jetpack settings screens.
+.jp-monetize-dashboard__settings {
+	max-inline-size: 660px;
+	margin-inline: auto;
 }
 
 .jp-monetize-connection-gate {

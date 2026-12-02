@@ -1,4 +1,4 @@
 Significance: patch
 Type: changed
 
-Use one column width on every tab, turn ads on and off from the Ads tab, and tidy the Stripe, payment plan, ads and Overview layouts based on design feedback.
+Narrow every tab but Settings to a 970px column, turn ads on and off from the Ads tab, and tidy the Stripe, payment plan, ads and Overview layouts based on design feedback.
