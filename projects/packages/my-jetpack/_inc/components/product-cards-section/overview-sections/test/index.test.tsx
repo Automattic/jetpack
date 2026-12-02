@@ -2,7 +2,7 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import OverviewSections from '..';
 
-let mockProducts: Record< string, { status: string; isActivated?: boolean } >;
+let mockProducts: Record< string, { status: string; statusWithoutAccount?: string } >;
 
 jest.mock( '../../../../hooks/use-filtered-products', () => () => ( {
 	filteredOwnedProducts: Object.keys( mockProducts ),
@@ -26,7 +26,9 @@ describe( 'OverviewSections status section', () => {
 		[ 'hides Social, which needs an account', { social: { status: 'user_connection_error' } }, [] ],
 		[
 			'keeps Search, which runs without an account',
-			{ search: { status: 'user_connection_error', isActivated: false } },
+			{
+				search: { status: 'user_connection_error', statusWithoutAccount: 'module_disabled' },
+			},
 			[ 'search' ],
 		],
 	] )( '%s', ( _, otherProducts, rows ) => {

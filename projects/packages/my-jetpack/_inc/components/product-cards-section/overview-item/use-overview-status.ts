@@ -8,6 +8,6 @@ import { getStatusWithoutAccount } from '../../../utils/status-without-account';
  * @return {ProductStatus | undefined} The status, undefined while the product loads.
  */
 const useOverviewStatus = ( slug: JetpackModuleWithCard ) =>
-	getStatusWithoutAccount( slug, useProduct( slug ).detail );
+	getStatusWithoutAccount( useProduct( slug ).detail );
 
 export default useOverviewStatus;

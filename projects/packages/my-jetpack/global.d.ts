@@ -675,7 +675,6 @@ interface Window {
 					host_purchase_url?: string | null;
 					is_bundle: boolean;
 					is_feature: boolean;
-					is_activated: boolean;
 					is_plugin_active: boolean;
 					is_upgradable: boolean;
 					is_upgradable_by_bundle: string[];
@@ -768,6 +767,7 @@ interface Window {
 						is_standalone_active: boolean;
 					};
 					status: ProductStatus;
+					status_without_account?: ProductStatus | null;
 					supported_products: string[];
 					tiers: string[];
 					title: string;

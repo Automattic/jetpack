@@ -46,7 +46,7 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 	// A row that is only the account Connect action is left out: the header's connection popover offers it.
 	const showsStatus = ( slug: JetpackModule ) =>
 		owns( slug ) &&
-		getStatusWithoutAccount( slug, products?.[ slug ] ) !== PRODUCT_STATUSES.USER_CONNECTION_ERROR;
+		getStatusWithoutAccount( products?.[ slug ] ) !== PRODUCT_STATUSES.USER_CONNECTION_ERROR;
 	const protectedItems = [
 		owns( PRODUCT_SLUGS.ANTI_SPAM ) && (
 			<ProductOverviewItem

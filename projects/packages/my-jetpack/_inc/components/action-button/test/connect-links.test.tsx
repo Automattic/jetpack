@@ -40,9 +40,9 @@ jest.mock( '../../../hooks/use-my-jetpack-navigate', () => ( {
 	default: ( route: string ) => () => mockNavigate( route ),
 } ) );
 
-const withStatus = ( status: string, isActivated = false, isUpgradable = false ) =>
+const withStatus = ( status: string, statusWithoutAccount: string | null = null ) =>
 	mockUseProduct.mockReturnValue( {
-		detail: { status, isActivated, isUpgradable, requiresUserConnection: true },
+		detail: { status, statusWithoutAccount, requiresUserConnection: true },
 		isLoading: false,
 		isRefetching: false,
 	} );
@@ -90,15 +90,15 @@ describe( 'useProductStatusAction connect links', () => {
 
 describe( 'useProductStatusAction without an account', () => {
 	it.each( [
-		[ 'search', true, false, true, 'View' ],
-		[ 'videopress', true, true, true, 'Upgrade' ],
-		[ 'videopress', false, false, true, 'Activate' ],
-		[ 'backup', true, false, true, 'Connect' ],
-		[ 'search', true, false, false, 'Connect' ],
+		[ 'search', 'active', true, 'View' ],
+		[ 'videopress', 'can_upgrade', true, 'Upgrade' ],
+		[ 'videopress', 'module_disabled', true, 'Activate' ],
+		[ 'backup', null, true, 'Connect' ],
+		[ 'search', 'active', false, 'Connect' ],
 	] )(
-		'%s, switched on: %s, upgradable: %s, showing its state: %s, offers %s',
-		( slug, isActivated, isUpgradable, showStateWithoutAccount, label ) => {
-			withStatus( PRODUCT_STATUSES.USER_CONNECTION_ERROR, isActivated, isUpgradable );
+		'%s, %s with an account, showing its state: %s, offers %s',
+		( slug, statusWithoutAccount, showStateWithoutAccount, label ) => {
+			withStatus( PRODUCT_STATUSES.USER_CONNECTION_ERROR, statusWithoutAccount );
 			const { result } = renderHook( () =>
 				useProductStatusAction( slug as JetpackModule, { showStateWithoutAccount } )
 			);
@@ -108,7 +108,7 @@ describe( 'useProductStatusAction without an account', () => {
 	);
 
 	it( '"Activate" switches the product on instead of asking for an account', () => {
-		withStatus( PRODUCT_STATUSES.USER_CONNECTION_ERROR );
+		withStatus( PRODUCT_STATUSES.USER_CONNECTION_ERROR, PRODUCT_STATUSES.MODULE_DISABLED );
 		const { result } = renderHook( () =>
 			useProductStatusAction( 'search', { showStateWithoutAccount: true } )
 		);

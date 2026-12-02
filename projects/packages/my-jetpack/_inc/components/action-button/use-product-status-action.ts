@@ -55,8 +55,8 @@ const useProductStatusAction = (
 		renewPaidPlanPurchaseUrl,
 		requiresUserConnection,
 	} = detail;
-	const skipsAccount = showStateWithoutAccount && isAccountOptional( slug );
-	const status = skipsAccount ? getStatusWithoutAccount( slug, detail ) : detail.status;
+	const skipsAccount = showStateWithoutAccount && isAccountOptional( detail );
+	const status = skipsAccount ? getStatusWithoutAccount( detail ) : detail.status;
 	const { siteIsRegistering, isRegistered, isUserConnected } = useMyJetpackConnection();
 	const isManageDisabled = ! manageUrl;
 	const { recordEvent } = useAnalytics();
