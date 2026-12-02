@@ -1927,7 +1927,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/forms",
-                "reference": "0c8b2e6176d310a39e5d30a59ea33199f38baa57"
+                "reference": "b9213d478eb182538ada5cbeba4533502eb45414"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1936,6 +1936,7 @@
                 "automattic/jetpack-connection": "@dev",
                 "automattic/jetpack-device-detection": "@dev",
                 "automattic/jetpack-external-connections": "@dev",
+                "automattic/jetpack-feature-flags": "@dev",
                 "automattic/jetpack-jwt": "@dev",
                 "automattic/jetpack-logo": "@dev",
                 "automattic/jetpack-menu-badges": "@dev",

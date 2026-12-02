@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Forms;
 
 use Automattic\Jetpack\Current_Plan;
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Forms\ContactForm\Feedback_Source;
 use Automattic\Jetpack\Forms\ContactForm\Util;
 use Automattic\Jetpack\Forms\Dashboard\Dashboard;
@@ -24,9 +25,32 @@ class Jetpack_Forms {
 	const CONDITIONAL_LOGIC_FEATURE = 'form-conditional-logic';
 
 	/**
+	 * Feature flag gating notes on form responses.
+	 */
+	const RESPONSE_NOTES_FLAG = 'forms-response-notes';
+
+	/**
+	 * Register the Forms feature flags.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function register_feature_flags() {
+		Feature_Flags::register(
+			self::RESPONSE_NOTES_FLAG,
+			array(
+				'default'     => false,
+				'description' => 'Let site owners add private notes to form responses.',
+				'owner'       => 'jetpack-forms',
+			)
+		);
+	}
+
+	/**
 	 * Load the contact form module.
 	 */
 	public static function load_contact_form() {
+		self::register_feature_flags();
+
 		Util::init();
 
 		if ( self::is_feedback_dashboard_enabled() ) {

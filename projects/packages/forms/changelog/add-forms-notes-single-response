@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Responses: Show notes on the single response page and gate notes behind the forms-response-notes feature flag, deprecating the jetpack_forms_notes_enable filter.
