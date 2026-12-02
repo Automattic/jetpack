@@ -3000,12 +3000,14 @@ class PayPal_REST_Controller_Test extends TestCase {
 	/**
 	 * A small PNG in the media library, as the media modal leaves one.
 	 *
-	 * @param string $mime  The attachment's MIME type.
-	 * @param int    $width The width kept in its metadata.
+	 * @param string $mime      The attachment's MIME type.
+	 * @param int    $width     The width kept in its metadata.
+	 * @param string $file_name Optional. The attachment's file name. Random by default.
 	 * @return int The attachment id.
 	 */
-	private function create_image_attachment( $mime = 'image/png', $width = 20 ) {
-		$path = tempnam( sys_get_temp_dir(), 'ppimg' );
+	private function create_image_attachment( $mime = 'image/png', $width = 20, $file_name = '' ) {
+		$path = '' === $file_name ? tempnam( sys_get_temp_dir(), 'ppimg' ) : trailingslashit( sys_get_temp_dir() ) . uniqid( 'ppimg' ) . '/' . $file_name;
+		wp_mkdir_p( dirname( $path ) );
 		imagepng( imagecreatetruecolor( 20, 20 ), $path );
 
 		$attachment_id = wp_insert_attachment(
@@ -3160,6 +3162,86 @@ class PayPal_REST_Controller_Test extends TestCase {
 		$this->assertSame( array(), $requests );
 		$this->assertSame( 'DIMENSION_OUT_OF_RANGE', $rows[0]['error']['name'] );
 		$this->assertSame( 'IMAGE_NOT_FOUND', $rows[1]['error']['name'] );
+	}
+
+	public function test_upload_images_reports_a_format_paypal_refused() {
+		$this->set_up_connected_admin_state();
+		$png      = $this->create_image_attachment( 'image/png', 20, 'photo.png' );
+		$requests = array();
+		$this->mock_http_routes(
+			array(
+				PayPal_API_Client::IMAGES_ENDPOINT => $this->upload_response(
+					array(
+						array(
+							'error'       => array( 'name' => 'UNSUPPORTED_FORMAT' ),
+							'input_index' => 0,
+						),
+					)
+				),
+			),
+			$requests
+		);
+
+		$rows = PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $png ) ) )->get_data()['images'];
+
+		$this->assertCount( 1, $requests );
+		$this->assertSame(
+			array(
+				'name'    => 'UNSUPPORTED_FORMAT',
+				'message' => 'PayPal does not accept the format of photo.png. Use a JPEG, PNG or BMP image.',
+			),
+			$rows[0]['error']
+		);
+	}
+
+	/**
+	 * PayPal refuses every TIFF, so the server refuses it first.
+	 * The mock answers with another error, so a TIFF that gets sent fails here and stays off the network.
+	 */
+	public function test_upload_images_refuses_a_tiff_before_sending_it() {
+		$this->set_up_connected_admin_state();
+		$tiff     = $this->create_image_attachment( 'image/tiff', 20, 'photo.tiff' );
+		$requests = array();
+		$this->mock_http_routes(
+			array(
+				PayPal_API_Client::IMAGES_ENDPOINT => $this->upload_response(
+					array(
+						array(
+							'error'       => array( 'name' => 'IMAGE_REJECTED' ),
+							'input_index' => 0,
+						),
+					)
+				),
+			),
+			$requests
+		);
+
+		$rows = PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $tiff ) ) )->get_data()['images'];
+
+		$this->assertSame( array(), $requests );
+		$this->assertSame(
+			array(
+				'name'    => 'UNSUPPORTED_FORMAT',
+				'message' => 'PayPal does not accept the format of photo.tiff. Use a JPEG, PNG or BMP image.',
+			),
+			$rows[0]['error']
+		);
+	}
+
+	public function test_upload_images_sends_a_bmp() {
+		$this->set_up_connected_admin_state();
+		$bmp      = $this->create_image_attachment( 'image/bmp' );
+		$requests = array();
+		$this->mock_http_routes(
+			array( PayPal_API_Client::IMAGES_ENDPOINT => $this->upload_response( array( array( 'asset_id' => 'ASSET-BMP' ) ) ) ),
+			$requests
+		);
+
+		PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $bmp ) ) );
+
+		$this->assertCount( 1, $requests );
+		$this->assertSame( 1, substr_count( $requests[0]['args']['body'], 'name="files"' ) );
+		$this->assertStringContainsString( 'Content-Type: image/bmp', $requests[0]['args']['body'] );
 	}
 
 	/**

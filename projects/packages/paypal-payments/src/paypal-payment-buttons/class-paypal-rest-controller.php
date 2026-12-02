@@ -1208,7 +1208,7 @@ class PayPal_REST_Controller {
 				break;
 			case 'UNSUPPORTED_FORMAT':
 				/* translators: %s: file name */
-				$message = __( 'PayPal does not accept the format of %s. Use a JPEG, PNG, BMP or TIFF image.', 'jetpack-paypal-payments' );
+				$message = __( 'PayPal does not accept the format of %s. Use a JPEG, PNG or BMP image.', 'jetpack-paypal-payments' );
 				break;
 			case 'FILE_TOO_LARGE':
 				/* translators: %s: file name */
