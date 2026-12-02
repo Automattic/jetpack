@@ -69,6 +69,7 @@ export {
 } from './devices';
 export {
 	AI_BOT_UNKNOWN,
+	AI_COMPANY_OTHER_KEY,
 	AI_COMPANY_UNKNOWN_KEY,
 	mergeStatsAiCompaniesComparisonRows,
 	sanitizeStatsAiCompaniesResponse,

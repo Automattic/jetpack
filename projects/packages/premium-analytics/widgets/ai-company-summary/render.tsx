@@ -1,0 +1,95 @@
+/**
+ * External dependencies
+ */
+import {
+	HEADLINE_COUNT_FORMAT,
+	MetricTabsChart,
+	MetricTabsChartSkeleton,
+	WidgetRoot,
+	WidgetState,
+	describeError,
+	useWidgetRootContext,
+	type MetricTabsChartType,
+	type ReportParamsFieldAttributes,
+} from '@jetpack-premium-analytics/widgets-toolkit';
+import { __ } from '@wordpress/i18n';
+/**
+ * Internal dependencies
+ */
+import styles from './style.module.css';
+import useCompanyRequests from './use-company-requests';
+import type { WidgetRenderProps } from '@wordpress/widget-primitives';
+import type { ComponentProps } from 'react';
+
+export type AiCompanySummaryAttributes = {
+	chartType?: MetricTabsChartType;
+};
+
+type AiCompanySummaryRenderAttributes = AiCompanySummaryAttributes &
+	Partial< ReportParamsFieldAttributes >;
+type AiCompanySummaryProps = WidgetRenderProps< AiCompanySummaryRenderAttributes > & {
+	/**
+	 * Host callback to surface a widget error in the dashboard frame.
+	 */
+	setError?: ComponentProps< typeof WidgetRoot >[ 'setError' ];
+};
+
+function AiCompanySummaryInner( { chartType }: { chartType: MetricTabsChartType } ) {
+	const { reportParams } = useWidgetRootContext();
+	const {
+		metrics,
+		period,
+		isLoading,
+		isFetching,
+		isError,
+		isEmpty,
+		isRangeTooLong,
+		error,
+		refetch,
+	} = useCompanyRequests( reportParams );
+
+	return (
+		<div className={ styles.root }>
+			<WidgetState
+				isLoading={ isLoading }
+				isFetching={ isFetching }
+				isError={ isError }
+				isEmpty={ isEmpty }
+				error={ describeError( error, {
+					retryDescription: __(
+						"We couldn't load this company's requests. Please try again in a moment.",
+						'jetpack-premium-analytics-pkg'
+					),
+					onRetry: refetch,
+				} ) }
+				empty={
+					isRangeTooLong
+						? {
+								description: __(
+									'Requests are available for up to a year at a time. Choose a shorter period.',
+									'jetpack-premium-analytics-pkg'
+								),
+							}
+						: undefined
+				}
+				renderLoading={ <MetricTabsChartSkeleton /> }
+			>
+				<MetricTabsChart
+					metrics={ metrics }
+					dataFormat={ HEADLINE_COUNT_FORMAT }
+					chartType={ chartType }
+					groupLabel={ __( 'Request metric', 'jetpack-premium-analytics-pkg' ) }
+					tickResolution={ period }
+				/>
+			</WidgetState>
+		</div>
+	);
+}
+
+export default function AiCompanySummary( { attributes = {}, setError }: AiCompanySummaryProps ) {
+	return (
+		<WidgetRoot attributes={ attributes } setError={ setError }>
+			<AiCompanySummaryInner chartType={ attributes.chartType ?? 'line' } />
+		</WidgetRoot>
+	);
+}

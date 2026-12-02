@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { edgeTable, edgeWindow, isEdgeWindowTooLong } from './edge-window';
+import { edgeCompanyFilter, edgeTable, edgeWindow, isEdgeWindowTooLong } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { ReportParams } from '../utils/search';
 
@@ -31,6 +31,7 @@ export const statsTopAiUrlsQuery = (
 			end,
 			table: start && end ? edgeTable( start, end ) : undefined,
 			limit: params.limit,
+			...edgeCompanyFilter( params ),
 		},
 		sanitizer: 'topAiUrls',
 		enabled: !! ( start && end ) && ! isTopAiUrlsRangeTooLong( params ),

@@ -2,9 +2,11 @@
  * External dependencies
  */
 import {
+	AI_COMPANY_OTHER_KEY,
 	AI_COMPANY_UNKNOWN_KEY,
 	type StatsAiCompanyComparison,
 } from '@jetpack-premium-analytics/data';
+import { pickReportNavigationParams } from '@jetpack-premium-analytics/routing';
 import { getAiBotLabel, getAiCompanyLabel } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
 import type { LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-toolkit';
@@ -12,12 +14,37 @@ import type { LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-too
 /** The row the companies past the list's slots fold into. */
 export const OTHER_COMPANIES_ID = 'other-companies';
 
+const companyPageSearch = ( current: Record< string, unknown > ) =>
+	pickReportNavigationParams( current );
+
+/**
+ * The action of a company's row: its name opens the company's page.
+ *
+ * @param company - The company.
+ * @return The row action, or none for the bots no company owns and for the summed overflow.
+ */
+function companyPageAction( company: StatsAiCompanyComparison ): LeaderboardRowInput[ 'action' ] {
+	if ( company.key === AI_COMPANY_UNKNOWN_KEY || company.key === AI_COMPANY_OTHER_KEY ) {
+		return undefined;
+	}
+
+	return {
+		kind: 'static',
+		link: {
+			to: '/report/$kind/$id',
+			params: { kind: 'ai-company', id: company.key },
+			search: companyPageSearch,
+		},
+	};
+}
+
 function toCompanyRow( company: StatsAiCompanyComparison ): LeaderboardRowInput {
 	return {
 		id: company.key,
 		label: getAiCompanyLabel( company ),
 		value: company.requests,
 		previousValue: company.previousValue,
+		action: companyPageAction( company ),
 		figures: { blocked: { value: company.blocked, previousValue: company.previousBlocked } },
 		childrenLabel: __( 'Bots', 'jetpack-premium-analytics-pkg' ),
 		childrenHaveComparison: company.botsHaveComparison,
