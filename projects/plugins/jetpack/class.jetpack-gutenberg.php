@@ -165,9 +165,9 @@ class Jetpack_Gutenberg {
 	/**
 	 * Fallback minimum plan requirements for WordPress.com/Atomic sites.
 	 *
-	 * Used when features have conditional availability (e.g., sticker-based gating)
-	 * and don't appear in features_data['available']. This only affects the upsell
-	 * message shown to users.
+	 * Used when a feature doesn't appear in features_data['available'], e.g. because of
+	 * conditional availability (sticker-based gating). The plan is named in upsell messages,
+	 * and paid blocks only get their editor upgrade banner when a plan is named.
 	 *
 	 * @since 15.5
 	 * @var array Feature slug => minimum WordPress.com plan slug.
@@ -176,6 +176,8 @@ class Jetpack_Gutenberg {
 		'donations'              => 'value_bundle',
 		'payment-buttons'        => 'value_bundle',
 		'paypal-payment-buttons' => 'value_bundle',
+		'core/cover'             => 'value_bundle',
+		'core/video'             => 'value_bundle',
 	);
 
 	/**
