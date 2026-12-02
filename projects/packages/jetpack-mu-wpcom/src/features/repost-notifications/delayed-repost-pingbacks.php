@@ -15,7 +15,7 @@
  * @param int      $post_id    Post ID.
  */
 function wpcom_delay_repost_pingbacks( &$post_links, &$pung, $post_id ) {
-	$held = array_intersect( $post_links, wpcom_wp_embed_urls( parse_blocks( (string) get_post_field( 'post_content', $post_id ) ) ) );
+	$held = array_intersect( $post_links, wpcom_wp_embed_urls( parse_blocks( (string) get_post_field( 'post_content', $post_id, 'raw' ) ) ) );
 	if ( ! $held ) {
 		return;
 	}
