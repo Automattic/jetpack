@@ -48,9 +48,8 @@ class Jetpack_Ads_Settings_Home {
 		return class_exists( Dashboard::class )
 			&& Dashboard::is_enabled()
 			&& Jetpack::is_module_active( 'monetize' )
-			// The module needs a connection: it stays listed as active, but never loads offline or disconnected.
-			&& Jetpack::is_connection_ready()
-			&& ! ( new Status() )->is_offline_mode();
+			// It stays listed as active even where it can't load.
+			&& Jetpack_Monetize_Feature_Flags::can_load_module();
 	}
 
 	/**

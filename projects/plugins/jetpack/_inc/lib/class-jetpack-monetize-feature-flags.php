@@ -6,6 +6,8 @@
  */
 
 use Automattic\Jetpack\Monetize\Dashboard;
+use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
+use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -55,8 +57,6 @@ class Jetpack_Monetize_Feature_Flags {
 	/**
 	 * The Monetize page's URL for a tab, so links can open it instead of WordPress.com's Earn page.
 	 *
-	 * Off Simple that holds even while the module is off, where My Jetpack offers to turn it on.
-	 *
 	 * @since $$next-version$$
 	 *
 	 * @param string $tab The tab, as `Dashboard::get_tab_url()` takes it.
@@ -67,7 +67,7 @@ class Jetpack_Monetize_Feature_Flags {
 	}
 
 	/**
-	 * Whether the site has the Monetize page, for anyone. Links to WordPress.com's Earn page then go nowhere useful.
+	 * Whether the site has the Monetize page, whoever is looking, so links should stop going to WordPress.com or Jetpack Cloud.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -79,9 +79,25 @@ class Jetpack_Monetize_Feature_Flags {
 		}
 
 		// jetpack-mu-wpcom loads the page on Simple, and deploys separately, so only a loaded page counts there.
-		return ( new Host() )->is_wpcom_simple()
-			? false !== has_action( 'admin_menu', array( Dashboard::class, 'maybe_load_wp_build' ) )
-			: Dashboard::is_enabled();
+		if ( ( new Host() )->is_wpcom_simple() ) {
+			return false !== has_action( 'admin_menu', array( Dashboard::class, 'maybe_load_wp_build' ) );
+		}
+
+		// With the module off, My Jetpack's turned-off page stands in for it.
+		return Dashboard::is_enabled()
+			&& self::can_load_module()
+			&& ( Jetpack::is_module_active( self::MODULE ) || My_Jetpack_Initializer::should_initialize() );
+	}
+
+	/**
+	 * Whether the module can load: it needs a connection, so it never loads offline or disconnected.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function can_load_module() {
+		return Jetpack::is_connection_ready() && ! ( new Status() )->is_offline_mode();
 	}
 
 	/**

@@ -5,6 +5,7 @@ const mockCreateInfoNotice = jest.fn();
 const mockInsertBlocks = jest.fn();
 const mockSetAccess = jest.fn();
 let mockJetpackData = {};
+let mockPaidSetUp = false;
 let mockCommands = [];
 
 jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
@@ -19,15 +20,14 @@ jest.mock( '@wordpress/commands', () => ( {
 	},
 } ) );
 
-// Paid subscribers isn't set up: Stripe isn't connected and there are no tiers.
 jest.mock( '@wordpress/data', () => {
 	const selectors = {
 		getBlockCount: () => 2,
 		getBlocksByName: () => [],
 		canInsertBlockType: () => true,
 		canRemoveBlock: () => true,
-		getConnectUrl: () => 'https://example.com/connect-stripe',
-		getNewsletterTierProducts: () => [],
+		getConnectUrl: () => ( mockPaidSetUp ? null : 'https://example.com/connect-stripe' ),
+		getNewsletterTierProducts: () => ( mockPaidSetUp ? [ { id: 1 } ] : [] ),
 		getCurrentPostType: () => 'post',
 		hasFinishedResolution: () => true,
 	};
@@ -45,6 +45,11 @@ jest.mock( '@wordpress/data', () => {
 	} );
 } );
 
+jest.mock( '@wordpress/blocks', () => ( {
+	...jest.requireActual( '@wordpress/blocks' ),
+	createBlock: name => ( { name } ),
+} ) );
+
 jest.mock( '../../../shared/memberships/settings', () => ( {
 	useSetAccess: () => mockSetAccess,
 } ) );
@@ -57,32 +62,51 @@ jest.mock(
 );
 
 describe( 'CommandPalette', () => {
-	beforeEach( () => jest.clearAllMocks() );
-
 	const notices = () => mockCreateInfoNotice.mock.calls.map( ( [ text ] ) => text );
+	const runPaidCommand = async () => {
+		render( <CommandPalette /> );
+		const paid = mockCommands.find( c => c.name === 'jetpack/subscriptions-access-paid' );
+		await act( async () => paid.callback( { close: jest.fn() } ) );
+	};
+
+	beforeEach( () => {
+		jest.clearAllMocks();
+		mockJetpackData = {};
+		mockPaidSetUp = false;
+	} );
+
+	test( 'limits the post to paid subscribers and adds a paywall once paid subscribers is set up', async () => {
+		mockPaidSetUp = true;
+		await runPaidCommand();
+
+		expect( mockSetAccess ).toHaveBeenCalledWith( 'paid_subscribers' );
+		expect( mockInsertBlocks ).toHaveBeenCalled();
+		expect( notices() ).toContain( 'Post limited to paid subscribers only.' );
+	} );
 
 	test.each( [
+		[ 'sites without the Monetize page', {}, true ],
 		[
-			'admins to the setup dialog',
-			'https://example.com/wp-admin/admin.php?page=jetpack-monetize',
+			'admins',
+			{
+				has_monetize_page: true,
+				monetize_urls: { payments: 'https://example.com/wp-admin/admin.php?page=jetpack-monetize' },
+			},
 			true,
 		],
-		[ 'everyone else to an administrator', '', false ],
+		[ 'non-admins', { has_monetize_page: true, monetize_urls: { payments: '' } }, false ],
 	] )(
-		'sends %s, without a paywall, when paid subscribers is not set up',
-		async ( _, payments, isAdmin ) => {
-			mockJetpackData = { jetpack: { has_monetize_page: true, monetize_urls: { payments } } };
-			render( <CommandPalette /> );
-
-			const paid = mockCommands.find( c => c.name === 'jetpack/subscriptions-access-paid' );
-			await act( async () => paid.callback( { close: jest.fn() } ) );
+		'only explains how to set up paid subscribers, for %s, while it is not set up',
+		async ( _, jetpack, showsDialog ) => {
+			mockJetpackData = { jetpack };
+			await runPaidCommand();
 
 			expect( mockInsertBlocks ).not.toHaveBeenCalled();
 			expect( mockSetAccess ).not.toHaveBeenCalled();
 			expect( notices() ).not.toContain( 'Post limited to paid subscribers only.' );
-			expect( !! screen.queryByText( 'Set up payments' ) ).toBe( isAdmin );
+			expect( !! screen.queryByText( 'Set up payments' ) ).toBe( showsDialog );
 			expect( notices().includes( 'Ask a site administrator to turn on paid subscribers.' ) ).toBe(
-				! isAdmin
+				! showsDialog
 			);
 		}
 	);

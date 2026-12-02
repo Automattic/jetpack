@@ -176,9 +176,9 @@ function PaywallEdit( { clientId } ) {
 											</VisuallyHidden>
 										</MenuItem>
 									) : (
-										<MenuItem id={ paidSetupId } disabled>
+										<p id={ paidSetupId } className="jetpack-paywall__paid-setup-note">
 											{ getAskAdminForPaidText() }
-										</MenuItem>
+										</p>
 									) }
 								</MenuGroup>
 							) }
