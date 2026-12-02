@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [9.2.0] - 2026-12-01
+### Added
+- Add Labels: Remove project labels the action added once a PR no longer touches that project. [#54634]
+
+### Changed
+- Update package dependencies. [#53678] [#53806] [#54382] [#54704] [#55623]
+
+### Fixed
+- Harden Slack markdown handling. [#55683]
+- Labels: Add in batches of 30 to prevent timeouts. [#53883]
+
 ## [9.1.1] - 2026-10-15
 ### Changed
 - Exclude lockfile generation PRs from description check. [#49524]
@@ -363,6 +374,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release
 
+[9.2.0]: https://github.com/Automattic/action-repo-gardening/compare/v9.1.1...v9.2.0
 [9.1.1]: https://github.com/Automattic/action-repo-gardening/compare/v9.1.0...v9.1.1
 [9.1.0]: https://github.com/Automattic/action-repo-gardening/compare/v9.0.0...v9.1.0
 [9.0.0]: https://github.com/Automattic/action-repo-gardening/compare/v8.0.2...v9.0.0

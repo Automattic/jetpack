@@ -68,6 +68,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	public function tear_down() {
 		wp_clear_scheduled_hook( LCP_Invalidator::STYLE_REANALYSIS_HOOK );
 		remove_all_actions( 'save_post' );
+		kses_init_filters();
 		remove_all_actions( LCP_Invalidator::STYLE_REANALYSIS_HOOK );
 		remove_filter( 'jetpack_boost_cornerstone_pages_list_complete', array( $this, 'get_cornerstone_pages' ) );
 		remove_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10 );
@@ -153,30 +154,47 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	 * @dataProvider saves
 	 */
 	#[DataProvider( 'saves' )]
-	public function test_a_save_schedules_a_reanalysis_only_when_it_can_restyle_every_page( $post_type, $post_status, $schedules ) {
-		wp_insert_post(
+	public function test_a_save_schedules_a_reanalysis_only_when_it_can_restyle_every_page( $post_type, $post_status, $is_update, $schedules, $content = 'img { object-fit: contain; }' ) {
+		// WorDBless stores posts before core unslashes them, so kses's re-slashed Global Styles JSON would reach the hook.
+		kses_remove_filters();
+
+		$post_id = wp_insert_post(
 			array(
 				'post_type'    => $post_type,
 				'post_status'  => $post_status,
 				'post_title'   => 'Saved',
-				'post_content' => 'img { object-fit: contain; }',
+				'post_content' => $content,
 			)
 		);
+
+		if ( $is_update ) {
+			wp_clear_scheduled_hook( LCP_Invalidator::STYLE_REANALYSIS_HOOK );
+			wp_update_post(
+				array(
+					'ID'           => $post_id,
+					'post_content' => 'img { object-fit: cover; }',
+				)
+			);
+		}
 
 		$this->assertSame( $schedules, (bool) wp_next_scheduled( LCP_Invalidator::STYLE_REANALYSIS_HOOK ) );
 	}
 
 	/**
+	 * Post type, status, whether the post is updated after its insert, whether a re-analysis is scheduled, and optional content.
+	 *
 	 * @return array[]
 	 */
 	public static function saves() {
 		return array(
-			'a template'             => array( 'wp_template', 'publish', true ),
-			'a template part'        => array( 'wp_template_part', 'publish', true ),
-			'Global Styles'          => array( 'wp_global_styles', 'publish', true ),
-			'Additional CSS'         => array( 'custom_css', 'publish', true ),
-			'a draft template'       => array( 'wp_template', 'draft', false ),
-			'a post: its own update' => array( 'post', 'publish', false ),
+			'a template'                         => array( 'wp_template', 'publish', false, true ),
+			'a template part'                    => array( 'wp_template_part', 'publish', false, true ),
+			'Global Styles updated'              => array( 'wp_global_styles', 'publish', true, true ),
+			'Global Styles inserted by core'     => array( 'wp_global_styles', 'publish', false, false, '{"version": 3, "isGlobalStylesUserThemeJSON": true }' ),
+			'Global Styles inserted with styles' => array( 'wp_global_styles', 'publish', false, true, '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }' ),
+			'Additional CSS: first publish'      => array( 'custom_css', 'publish', false, true ),
+			'a draft template'                   => array( 'wp_template', 'draft', false, false ),
+			'a post: its own update'             => array( 'post', 'publish', false, false ),
 		);
 	}
 
@@ -185,7 +203,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 
 		wp_insert_post(
 			array(
-				'post_type'   => 'wp_global_styles',
+				'post_type'   => 'wp_template',
 				'post_status' => 'publish',
 				'post_title'  => 'Saved',
 			)

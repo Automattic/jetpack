@@ -3,22 +3,21 @@
  */
 import {
 	EDGE_REQUEST_SOURCES,
-	STATS_CHART_BUCKET_PERIODS,
-	defaultPeriodForInterval,
-	getDaysBetweenInclusive,
+	chartInterval,
 	isEdgeBotRequestsRangeTooLong,
+	useScopeLockedIntervals,
 	useStatsEdgeBotRequests,
 	type EdgeRequestSource,
 	type ReportParams,
-	type StatsChartBucketPeriod,
 } from '@jetpack-premium-analytics/data';
 import { resolveBucketStamp } from '@jetpack-premium-analytics/datetime';
 import { __ } from '@wordpress/i18n';
 import { useMemo } from 'react';
+/**
+ * Internal dependencies
+ */
+import { REQUESTS_BY_SOURCE_PERIODS, type RequestsBySourcePeriod } from './widget';
 import type { StackedAreaSeries } from '@jetpack-premium-analytics/widgets-toolkit';
-
-/** A window this short is drawn by the hour, since two daily points make no area. */
-const HOURLY_MAX_DAYS = 2;
 
 const BLOCKED_STROKE = 'var(--a8c-charts-color-trend-down)';
 
@@ -29,6 +28,8 @@ export type RequestSource = {
 	/** Its part of every request in the window, 0 to 1; null when there were none. */
 	share: number | null;
 	series: StackedAreaSeries;
+	/** Its total in the comparison period; null without one. */
+	previousTotal: number | null;
 };
 
 function sourceLabels(): Record< EdgeRequestSource, string > {
@@ -45,19 +46,26 @@ function sourceLabels(): Record< EdgeRequestSource, string > {
  * share and its points over time.
  *
  * @param reportParams - The dashboard range.
+ * @param interval     - The widget's saved bucket size, if any.
  * @return The sources, the bucket size drawn and the request's state.
  */
-export default function useRequestsBySource( reportParams: ReportParams ) {
-	// The AI tab has no interval control, so the range and the page's interval pick the bucket.
-	const period: 'hour' | StatsChartBucketPeriod =
-		getDaysBetweenInclusive( reportParams.from, reportParams.to ) <= HOURLY_MAX_DAYS
-			? 'hour'
-			: defaultPeriodForInterval( reportParams.interval, STATS_CHART_BUCKET_PERIODS );
+export default function useRequestsBySource(
+	reportParams: ReportParams,
+	interval?: RequestsBySourcePeriod
+) {
+	const lockedIntervals = useScopeLockedIntervals();
+	// The saved bucket, clamped to what the range allows, as the widget's interval control lists it.
+	const period = chartInterval(
+		{ ...reportParams, interval },
+		REQUESTS_BY_SOURCE_PERIODS,
+		lockedIntervals
+	);
 	const params = useMemo( () => ( { ...reportParams, period } ), [ reportParams, period ] );
 	const isRangeTooLong = isEdgeBotRequestsRangeTooLong( params );
-	const { primary, timezone, isLoading, isFetching, isError, error, refetch } =
+	const { primary, comparison, timezone, isLoading, isFetching, isError, error, refetch } =
 		useStatsEdgeBotRequests( params );
 	const report = primary.data;
+	const previousReport = comparison.data;
 
 	const sources = useMemo< RequestSource[] >( () => {
 		const labels = sourceLabels();
@@ -86,11 +94,15 @@ export default function useRequestsBySource( reportParams: ReportParams ) {
 					// What was refused takes the charts' own negative color, so it follows the theme.
 					options: key === 'blocked' ? { stroke: BLOCKED_STROKE } : {},
 				},
+				previousTotal: previousReport ? ( previousReport.summary[ key ] ?? 0 ) : null,
 			};
 		} );
-	}, [ report, timezone ] );
+	}, [ report, previousReport, timezone ] );
 
-	const hasRequests = sources.some( source => source.total > 0 );
+	// A drop to nothing still has the comparison period to show.
+	const hasRequests = sources.some(
+		source => source.total > 0 || ( source.previousTotal ?? 0 ) > 0
+	);
 
 	return {
 		sources,

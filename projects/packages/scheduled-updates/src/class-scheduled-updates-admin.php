@@ -97,28 +97,27 @@ class Scheduled_Updates_Admin {
 
 		$events = wp_get_scheduled_events( Scheduled_Updates::PLUGIN_CRON_HOOK );
 
-		$schedules = array();
-		foreach ( $events as $event ) {
+		$lines = array();
+		foreach ( $events as $schedule_id => $event ) {
 			if ( in_array( $plugin_file, $event->args, true ) ) {
-				$schedules[] = $event;
+				$text    = self::get_scheduled_update_text( $event );
+				$lines[] = sprintf(
+					'%1$s <a href="%2$s" aria-label="%3$s">%4$s</a>',
+					$text,
+					esc_url( 'https://my.wordpress.com/plugins/scheduled-updates/edit/' . rawurlencode( $schedule_id ) ),
+					/* translators: %s is the schedule, e.g. "Daily at 10 am." */
+					esc_attr( sprintf( __( 'Edit schedule: %s', 'jetpack-scheduled-updates' ), wp_strip_all_tags( $text ) ) ),
+					esc_html__( 'Edit', 'jetpack-scheduled-updates' )
+				);
 			}
 		}
 
 		// Plugin is not part of an update schedule.
-		if ( empty( $schedules ) ) {
+		if ( empty( $lines ) ) {
 			return $html;
 		}
 
-		$text = array_map( array( __CLASS__, 'get_scheduled_update_text' ), $schedules );
-
-		$html  = '<p style="margin: 0 0 8px">' . implode( '<br>', $text ) . '</p>';
-		$html .= sprintf(
-			'<a href="%1$s">%2$s</a>',
-			esc_url( 'https://wordpress.com/plugins/scheduled-updates/' . ( new Status() )->get_site_suffix() ),
-			esc_html__( 'Edit', 'jetpack-scheduled-updates' )
-		);
-
-		return $html;
+		return '<p style="margin: 0 0 8px">' . implode( '<br>', $lines ) . '</p>';
 	}
 
 	/**

@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Stats\Abilities;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Stats\Main;
 use Automattic\Jetpack\Stats\Options;
+use Automattic\Jetpack\Stats\Plan_Window;
 use Automattic\Jetpack\Stats\Settings;
 use Automattic\Jetpack\Stats\StatsBaseTestCase;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
@@ -25,9 +26,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
  *
  * @covers \Automattic\Jetpack\Stats\Abilities\Stats_Abilities
  * @covers \Automattic\Jetpack\Stats\Settings
+ * @covers \Automattic\Jetpack\Stats\Plan_Window
  */
 #[CoversClass( Stats_Abilities::class )]
 #[CoversClass( Settings::class )]
+#[CoversClass( Plan_Window::class )]
 class Stats_Abilities_Test extends StatsBaseTestCase {
 
 	/**
@@ -1672,6 +1675,156 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'visitors' => 70,
 			),
 			$result['series'][0]
+		);
+	}
+
+	/**
+	 * Sites and requests the plan window covers, and those it refuses.
+	 *
+	 * @return array<string, array{0: ?string, 1: string, 2: string[], 3: array, 4: bool}> Window start, site creation day, active plan features, get-visits input, whether it is refused.
+	 */
+	public static function plan_window_cases(): array {
+		$free = array( 'akismet' );
+		$paid = array( 'stats-paid' );
+		$long = array(
+			'period' => 'day',
+			'num'    => 31,
+		);
+		return array(
+			'switched off'                      => array( null, '2026-05-01', $free, $long, false ),
+			'new free site, last 30 days'       => array( '2026-01-01', '2026-05-01', $free, array( 'num' => 30 ), false ),
+			'new free site, 31 days'            => array( '2026-01-01', '2026-05-01', $free, $long, true ),
+			'new free site, compared window'    => array(
+				'2026-01-01',
+				'2026-05-01',
+				$free,
+				array(
+					'num'     => 7,
+					'compare' => 'previous-period',
+				),
+				false,
+			),
+			'new free site, last year compared' => array(
+				'2026-01-01',
+				'2026-05-01',
+				$free,
+				array(
+					'num'     => 7,
+					'compare' => 'previous-year',
+				),
+				true,
+			),
+			'site created before the start'     => array( '2026-01-01', '2025-12-31', $free, $long, false ),
+			'new paid site'                     => array( '2026-01-01', '2026-05-01', $paid, $long, false ),
+			'new site, plan not synced'         => array( '2026-01-01', '2026-05-01', array(), $long, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider plan_window_cases
+	 */
+	#[DataProvider( 'plan_window_cases' )]
+	public function test_get_visits_follows_the_plan_window( ?string $start, string $created, array $features, array $input, bool $refused ): void {
+		add_filter(
+			'jetpack_stats_plan_window_start',
+			static function () use ( $start ) {
+				return $start;
+			}
+		);
+		set_transient( 'jetpack_assumed_site_creation_date', $created . ' 10:00:00' );
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $features ) ) );
+		$this->filter_wpcom_stats(
+			array(
+				'get_visits' => array(
+					'fields' => array( 'period', 'views' ),
+					'data'   => array(),
+				),
+			)
+		);
+
+		$result = Stats_Abilities::get_visits( $input );
+
+		remove_all_filters( 'jetpack_stats_plan_window_start' );
+		delete_transient( 'jetpack_assumed_site_creation_date' );
+		delete_option( 'jetpack_active_plan' );
+		if ( ! $refused ) {
+			$this->assertIsArray( $result );
+			return;
+		}
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
+		$earliest = gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' -29 days' ) );
+		$this->assertSame(
+			array(
+				'status'        => 403,
+				'feature'       => 'history',
+				'earliest_date' => $earliest,
+			),
+			$result->get_error_data()
+		);
+		$this->assertStringContainsString( $earliest, $result->get_error_message() );
+	}
+
+	/**
+	 * Each dated reader, with a window that starts before a limited plan's 30 days.
+	 *
+	 * @return array<string, array{0: string, 1: array}> Reader method, input.
+	 */
+	public static function dated_reader_cases(): array {
+		$long = array(
+			'period' => 'day',
+			'num'    => 31,
+		);
+		return array(
+			'top content'  => array( 'get_top_content', array( 'type' => 'posts' ) + $long ),
+			'post views'   => array( 'get_post_views', array( 'post_id' => 1 ) + $long ),
+			'followers'    => array( 'get_followers', $long ),
+			'author views' => array( 'get_author_views', array( 'author_id' => 1 ) + $long ),
+			'video stats'  => array( 'get_video_stats', array( 'video_id' => 1 ) + $long ),
+			'ad stats'     => array( 'get_ad_stats', $long ),
+		);
+	}
+
+	/**
+	 * @dataProvider dated_reader_cases
+	 */
+	#[DataProvider( 'dated_reader_cases' )]
+	public function test_dated_readers_refuse_days_before_the_plan_window( string $method, array $input ): void {
+		add_filter(
+			'jetpack_stats_plan_window_start',
+			static function () {
+				return '2026-01-01';
+			}
+		);
+		set_transient( 'jetpack_assumed_site_creation_date', '2026-05-01 10:00:00' );
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => array( 'akismet' ) ) ) );
+
+		$result = Stats_Abilities::$method( $input );
+
+		remove_all_filters( 'jetpack_stats_plan_window_start' );
+		delete_transient( 'jetpack_assumed_site_creation_date' );
+		delete_option( 'jetpack_active_plan' );
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
+	}
+
+	public function test_get_top_content_names_a_type_the_plan_lacks(): void {
+		$this->filter_wpcom_stats(
+			array(
+				'get_views_by_location' => new \WP_Error( 'stats_error', 'The plan for 19734 does not allow fetching Geolocation stats', array( 'status' => 403 ) ),
+			)
+		);
+
+		$result = Stats_Abilities::get_top_content( array( 'type' => 'regions' ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
+		$this->assertSame(
+			array(
+				'status'  => 403,
+				'feature' => 'regions',
+			),
+			$result->get_error_data()
 		);
 	}
 

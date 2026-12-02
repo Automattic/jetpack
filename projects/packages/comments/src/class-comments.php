@@ -15,7 +15,7 @@ class Comments {
 	/**
 	 * Package version.
 	 */
-	const PACKAGE_VERSION = '0.9.2';
+	const PACKAGE_VERSION = '0.9.3';
 
 	/**
 	 * Whether Jetpack Comments handles comments on the current blog. Checked again where comments render,

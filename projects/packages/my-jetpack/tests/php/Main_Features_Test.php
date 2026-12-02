@@ -122,6 +122,34 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * Runs $callback on an Atomic or self-hosted site, under a locale of its own so the definitions are rebuilt.
+	 *
+	 * @param bool     $is_atomic Whether the site is on WordPress.com Atomic.
+	 * @param string   $locale    A locale no other test uses.
+	 * @param callable $callback  What to run.
+	 * @return mixed What $callback returns.
+	 */
+	private function on_host( $is_atomic, $locale, callable $callback ) {
+		if ( $is_atomic ) {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 123 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 123 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/tmp/wpcomsh/wpcomsh.php' );
+		}
+		StatusCache::clear();
+		$filter = static fn() => $locale;
+		add_filter( 'locale', $filter );
+		try {
+			return $callback();
+		} finally {
+			remove_filter( 'locale', $filter );
+			Constants::clear_single_constant( 'ATOMIC_SITE_ID' );
+			Constants::clear_single_constant( 'ATOMIC_CLIENT_ID' );
+			Constants::clear_single_constant( 'WPCOMSH__PLUGIN_FILE' );
+			StatusCache::clear();
+		}
+	}
+
+	/**
 	 * Every entry carries the fields a feature card needs.
 	 */
 	public function test_every_feature_carries_the_required_fields() {
@@ -584,16 +612,16 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * With every flagged module on offer, a feature Jetpack does not switch must have a plugin to install instead.
+	 * With every gated module on offer, a feature Jetpack does not switch must have a plugin to install instead.
 	 */
 	public function test_every_feature_can_be_switched_somewhere() {
-		$flagged = array( 'monetize', 'protect-dashboard' );
-		$offer   = static function ( $modules ) use ( $flagged ) {
-			return array_merge( (array) $modules, $flagged );
+		$gated = array( 'monetize', 'protect-dashboard' );
+		$offer = static function ( $modules ) use ( $gated ) {
+			return array_merge( (array) $modules, $gated );
 		};
 		// Earlier tests may load the mock Jetpack plugin, which moves get_available() off the standalone filter.
-		$jetpack_offer = static function ( $modules ) use ( $flagged ) {
-			return array_merge( (array) $modules, array_fill_keys( $flagged, '1.0' ) );
+		$jetpack_offer = static function ( $modules ) use ( $gated ) {
+			return array_merge( (array) $modules, array_fill_keys( $gated, '1.0' ) );
 		};
 		// Definitions are memoized per locale, so a locale nothing else uses gets a fresh build.
 		$locale = static function () {
@@ -742,7 +770,7 @@ class Main_Features_Test extends TestCase {
 	 *
 	 * @param string[]    $owned    The products the site pays for.
 	 * @param string      $url      The URL the host sends.
-	 * @param string|null $expected The URL the feature carries, or null for none.
+	 * @param string|null $expected The URL the feature carries, '' when the host sells nothing, or null for none.
 	 */
 	#[DataProvider( 'provide_host_upgrade_urls' )]
 	public function test_host_upgrade_url( $owned, $url, $expected ) {
@@ -767,7 +795,8 @@ class Main_Features_Test extends TestCase {
 		return array(
 			'no plan'         => array( array(), 'https://example.com/plans', 'https://example.com/plans' ),
 			'owns Complete'   => array( array( 'jetpack_complete' ), 'https://example.com/plans', null ),
-			'javascript: URL' => array( array(), 'javascript:alert(1)', '' ),
+			'javascript: URL' => array( array(), 'javascript:alert(1)', null ),
+			'sells nothing'   => array( array(), '', '' ),
 		);
 	}
 
@@ -779,7 +808,7 @@ class Main_Features_Test extends TestCase {
 	 *
 	 * @param string[]    $owned       The products the site pays for.
 	 * @param string      $url         The URL the host sends.
-	 * @param string|null $feature_url The URL the feature carries, or null or empty for none.
+	 * @param string|null $feature_url The URL the feature carries, '' when the host sells nothing, or null for none.
 	 */
 	#[DataProvider( 'provide_host_upgrade_urls' )]
 	public function test_host_purchase_url_for_a_product( $owned, $url, $feature_url ) {
@@ -797,12 +826,11 @@ class Main_Features_Test extends TestCase {
 		$later_url  = Products\Backup::get_purchase_url();
 		remove_filter( 'jetpack_feature_upgrade', $send_to_host, 10 );
 
-		$expected = $feature_url ? $feature_url : null;
-		$this->assertSame( $expected, $info['purchase_url'] );
-		$this->assertSame( $expected, $info['host_purchase_url'] );
+		$this->assertSame( $feature_url, $info['purchase_url'] );
+		$this->assertSame( $feature_url, $info['host_purchase_url'] );
 		$this->assertNull( $bundle_url );
 		$this->assertSame( array( 'backup' => array( admin_url( 'admin.php?page=my-jetpack' ) ) ), $asked_once );
-		$this->assertSame( $expected, $later_url );
+		$this->assertSame( $feature_url, $later_url );
 		$this->assertCount( 2, $asked['backup'] ?? array() );
 	}
 
@@ -1015,6 +1043,8 @@ class Main_Features_Test extends TestCase {
 			'Atomic plan with podcasting'                  => array( true, 'podcasting', 'podcast', true ),
 			'self-hosted, where every site has podcasting' => array( false, 'podcasting', 'podcast', false ),
 			'Atomic plan with file uploads'                => array( true, 'field-file', 'jetpack-forms', true ),
+			'Atomic plan with paid newsletters'            => array( true, 'recurring-payments', 'newsletter', true ),
+			'self-hosted, where every site has payments'   => array( false, 'recurring-payments', 'newsletter', false ),
 		);
 	}
 
@@ -1030,27 +1060,52 @@ class Main_Features_Test extends TestCase {
 	 */
 	#[DataProvider( 'provide_wpcom_site_features' )]
 	public function test_included_follows_the_site_features_of_a_wpcom_plan( $is_atomic, $site_feature, $slug, $expected ) {
-		if ( $is_atomic ) {
-			Constants::set_constant( 'ATOMIC_SITE_ID', 123 );
-			Constants::set_constant( 'ATOMIC_CLIENT_ID', 123 );
-			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/tmp/wpcomsh/wpcomsh.php' );
-		}
-		StatusCache::clear();
-		// Definitions are memoized per locale, so a locale nothing else uses gets a fresh build.
-		$locale = static function () use ( $is_atomic ) {
-			return 'wpcom_site_features_' . ( $is_atomic ? 'atomic' : 'self_hosted' );
-		};
-		add_filter( 'locale', $locale );
 		set_transient( Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY, array( 'active' => array( $site_feature ) ), HOUR_IN_SECONDS );
 
-		$included = array_column( Main_Features::get_features(), 'included', 'slug' );
+		$included = $this->on_host(
+			$is_atomic,
+			'wpcom_site_features_' . ( $is_atomic ? 'atomic' : 'self_hosted' ),
+			fn() => array_column( Main_Features::get_features(), 'included', 'slug' )
+		);
 
-		remove_filter( 'locale', $locale );
-		Constants::clear_single_constant( 'ATOMIC_SITE_ID' );
-		Constants::clear_single_constant( 'ATOMIC_CLIENT_ID' );
-		Constants::clear_single_constant( 'WPCOMSH__PLUGIN_FILE' );
-		StatusCache::clear();
 		$this->assertSame( $expected, $included[ $slug ] );
+	}
+
+	/**
+	 * Highlights that differ on WordPress.com, where the plan sets fees and tiers.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_host_highlights() {
+		return array(
+			'Newsletter fees, Atomic'       => array( 'newsletter', '/fee/', true, 0, 0 ),
+			'Newsletter fees, self-hosted'  => array( 'newsletter', '/fee/', false, 1, 1 ),
+			'Forms multi-step, Atomic'      => array( 'jetpack-forms', '/^Multi-step/', true, 0, 1 ),
+			'Forms multi-step, self-hosted' => array( 'jetpack-forms', '/^Multi-step/', false, 1, 0 ),
+		);
+	}
+
+	/**
+	 * A feature's free and paid highlights follow what the host's plans include.
+	 *
+	 * @dataProvider provide_host_highlights
+	 *
+	 * @param string $slug      The feature card.
+	 * @param string $pattern   The highlight to look for.
+	 * @param bool   $is_atomic Whether the site is on WordPress.com Atomic.
+	 * @param int    $free      How many free highlights match.
+	 * @param int    $paid      How many paid highlights match.
+	 */
+	#[DataProvider( 'provide_host_highlights' )]
+	public function test_highlights_follow_the_host( $slug, $pattern, $is_atomic, $free, $paid ) {
+		$feature = $this->on_host(
+			$is_atomic,
+			"{$slug}_highlights_" . ( $is_atomic ? 'atomic' : 'self_hosted' ),
+			fn() => Main_Features::get_feature_definitions()[ $slug ]
+		);
+
+		$this->assertCount( $free, preg_grep( $pattern, $feature['free_highlights'] ), 'Free highlights' );
+		$this->assertCount( $paid, preg_grep( $pattern, $feature['paid_highlights'] ), 'Paid highlights' );
 	}
 
 	/**
@@ -1149,6 +1204,19 @@ class Main_Features_Test extends TestCase {
 		$this->assertSame( ! $available, false !== strpos( $copy, 'Jetpack Security' ) );
 	}
 
+	public function test_activity_log_names_no_bundle_on_wpcom() {
+		$features = $this->on_host(
+			true,
+			'activity_log_atomic',
+			function () {
+				// After the locale switch: the products cache is per locale.
+				$this->set_pro_available( true );
+				return array_column( Main_Features::get_features(), null, 'slug' );
+			}
+		);
+		$this->assertSame( array( 'Filter events by activity type and date range' ), $features['activity-log']['paid_highlights'] );
+	}
+
 	/**
 	 * @return array Prelaunch and launched catalog states.
 	 */
@@ -1177,7 +1245,7 @@ class Main_Features_Test extends TestCase {
 	 *
 	 * @return array[]
 	 */
-	public static function provide_flagged_module_offers() {
+	public static function provide_gated_module_offers() {
 		return array(
 			'Protect module on offer'                  => array( 'protect-dashboard', array( 'protect-dashboard' ), false, true ),
 			'Protect, nothing on offer'                => array( 'protect-dashboard', array(), false, false ),
@@ -1189,15 +1257,15 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * @dataProvider provide_flagged_module_offers
+	 * @dataProvider provide_gated_module_offers
 	 *
 	 * @param string   $slug      Feature slug.
 	 * @param string[] $modules   Modules on offer.
 	 * @param bool     $is_simple Whether the site is WordPress.com Simple.
 	 * @param bool     $expected  Whether the feature ships in Jetpack.
 	 */
-	#[DataProvider( 'provide_flagged_module_offers' )]
-	public function test_flagged_features_ship_in_jetpack_only_while_their_module_is_on_offer( $slug, $modules, $is_simple, $expected ) {
+	#[DataProvider( 'provide_gated_module_offers' )]
+	public function test_gated_features_ship_in_jetpack_only_while_their_module_is_on_offer( $slug, $modules, $is_simple, $expected ) {
 		if ( $is_simple ) {
 			Constants::set_constant( 'IS_WPCOM', true );
 		}
