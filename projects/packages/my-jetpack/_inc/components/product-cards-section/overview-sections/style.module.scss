@@ -1,6 +1,24 @@
+@use "@wordpress/base-styles/breakpoints";
+
 .sections {
-	display: flex;
-	flex-direction: column;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	// Each section keeps its own height beside a taller partner.
+	align-items: start;
 	gap: calc(var(--spacing-base) * 3); // 24px
 	margin-block-end: calc(var(--spacing-base) * 3);
+
+	// The first breakpoint where each half fits two items,
+	// even beside WordPress.com's wider sidebar.
+	@media (min-width: breakpoints.$break-wide) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+
+		> :not(.wide) {
+			--overview-section-item-min-size: 200px;
+		}
+	}
+}
+
+.wide {
+	grid-column: 1 / -1;
 }
