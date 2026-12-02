@@ -951,6 +951,39 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * A paying site's heading names the product it bought alone, and nothing for a bundle.
+	 *
+	 * @dataProvider provide_included_with
+	 *
+	 * @param string[] $purchases Product slugs the site owns.
+	 * @param string   $slug      The feature slug.
+	 * @param string   $expected  The expected `included_with`.
+	 */
+	#[DataProvider( 'provide_included_with' )]
+	public function test_included_with( $purchases, $slug, $expected ) {
+		$this->own( $purchases );
+
+		$feature = array_column( Main_Features::get_features(), null, 'slug' )[ $slug ];
+
+		$this->assertTrue( $feature['included'] );
+		$this->assertSame( $expected, $feature['included_with'] );
+	}
+
+	/**
+	 * Data provider for test_included_with.
+	 *
+	 * @return array
+	 */
+	public static function provide_included_with() {
+		return array(
+			'ai alone'               => array( array( 'jetpack_ai_yearly' ), 'jetpack-ai', 'Jetpack AI' ),
+			'backup alone'           => array( array( 'jetpack_backup_t1_yearly' ), 'backup', 'Jetpack VaultPress Backup' ),
+			'bundle'                 => array( array( 'jetpack_complete' ), 'jetpack-ai', '' ),
+			'free search and bundle' => array( array( 'jetpack_search_free', 'jetpack_complete' ), 'search', '' ),
+		);
+	}
+
+	/**
 	 * An expired plan is sold again rather than counted as included, but only for a plan-driven feature.
 	 *
 	 * @dataProvider provide_plan_expiry

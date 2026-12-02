@@ -205,19 +205,19 @@ export function FeatureIncluded( { feature }: FeatureIncludedProps ) {
 		return null;
 	}
 
-	// Plans run cheapest first, so the last owned one gives the most. None when the site buys the
-	// product alone or gets it from a WordPress.com plan.
+	// Plans run cheapest first, so the last owned one gives the most. With no bundle, name the
+	// product the site bought; with neither, such as a WordPress.com plan, say "your plan".
 	const owned = ( feature.plans ?? [] ).filter( plan => plan.owned );
-	const plan = owned[ owned.length - 1 ];
+	const name = owned[ owned.length - 1 ]?.name || feature.included_with;
 
 	return (
 		<section className={ styles[ 'detail-section' ] }>
 			<Text variant="heading-sm" render={ <h3 /> }>
-				{ plan
+				{ name
 					? sprintf(
-							/* translators: %s is a plan name, such as "Jetpack Complete". */
+							/* translators: %s is a plan or product name, such as "Jetpack Complete" or "Jetpack AI". */
 							__( 'Included with %s', 'jetpack-my-jetpack' ),
-							plan.name
+							name
 						)
 					: __( 'Included with your plan', 'jetpack-my-jetpack' ) }
 			</Text>

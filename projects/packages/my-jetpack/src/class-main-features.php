@@ -880,6 +880,31 @@ class Main_Features {
 	}
 
 	/**
+	 * Whether the site holds a purchase of the product itself, rather than a bundle or a free plan.
+	 *
+	 * @param string $product_class The product behind the feature.
+	 * @return bool
+	 */
+	private static function buys_product_alone( $product_class ) {
+		$free_slug = $product_class::get_wpcom_free_product_slug();
+		$purchases = Wpcom_Products::get_site_current_purchases();
+
+		foreach ( is_array( $purchases ) ? $purchases : array() as $purchase ) {
+			// `jetpack_search_free` contains the paid slug `jetpack_search`.
+			if ( $free_slug && false !== strpos( $purchase->product_slug, $free_slug ) ) {
+				continue;
+			}
+			foreach ( $product_class::get_paid_plan_product_slugs() as $paid_slug ) {
+				if ( false !== strpos( $purchase->product_slug, $paid_slug ) ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Whether the site pays for a product, not counting the product's own free plan.
 	 *
 	 * @param string $product_class The product behind the feature.
@@ -1352,6 +1377,7 @@ class Main_Features {
 			}
 			if ( $included ) {
 				$feature['included_highlights'] = $definition['included_highlights'] ?? array_merge( $feature['free_highlights'], $feature['paid_highlights'] );
+				$feature['included_with']       = $product_class && self::buys_product_alone( $product_class ) ? $product_class::get_title() : '';
 			}
 			if ( $local ) {
 				unset( $feature['included'], $feature['setup_note'] );
