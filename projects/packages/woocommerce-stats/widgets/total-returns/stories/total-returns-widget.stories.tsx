@@ -94,7 +94,6 @@ export default meta;
 type Story = StoryObj< TotalReturnsStoryControls >;
 type DashboardStory = StoryObj< TotalReturnsDashboardStoryProps >;
 
-/** The column labels are drawn only once the report has refunds: the skeleton and the empty state carry none. */
 export const Default: Story = {
 	render: renderTotalReturnsWidget,
 	args: { withComparison: false },
@@ -104,7 +103,7 @@ export const Default: Story = {
 
 		await expect( await canvas.findByText( 'Total sales' ) ).toBeVisible();
 		await expect( await canvas.findByText( 'Refunds' ) ).toBeVisible();
-		// The axis reaches this tick only at the whole store's sales: a filtered subset stops short.
+		// The axis reaches this tick only at the whole store's sales: a scaled or empty report stops short.
 		await expect( await canvas.findByText( '80K' ) ).toBeVisible();
 	},
 };

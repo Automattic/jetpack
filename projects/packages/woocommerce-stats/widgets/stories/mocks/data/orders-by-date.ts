@@ -148,11 +148,14 @@ const withPendingOrders = ( totals: OrderTotals ): OrderTotals => ( {
 function fulfillmentShare( query: URLSearchParams ): number {
 	const statuses = requestedFilterValues( query, 'fulfillment_status' );
 
-	if ( ! statuses.length ) {
+	const namesFulfilled = statuses.includes( 'fulfilled' );
+	const namesUnfulfilled = statuses.some( status => status !== 'fulfilled' );
+
+	if ( namesFulfilled === namesUnfulfilled ) {
 		return 1;
 	}
 
-	return statuses.includes( 'fulfilled' ) ? FULFILLED_SHARE : 1 - FULFILLED_SHARE;
+	return namesFulfilled ? FULFILLED_SHARE : 1 - FULFILLED_SHARE;
 }
 
 /**
@@ -192,8 +195,6 @@ function toRawRow( totals: OrderTotals, bounds: Record< string, string > ) {
  * The orders-by-date report of a window: one row per interval bucket, every figure derived from
  * the window alone, plus one bucket with no orders once the window is long enough to hold one.
  * Only the shipped story windows read lower in the comparison period; an arbitrary pair does not.
- * A `fulfillment_status` filter scales the report to its share of the orders, and a `status`
- * filter naming pending orders adds them.
  *
  * @param {URLSearchParams} query           - The request's query params (`from`, `to`, `interval`, `filters`).
  * @param {object}          [options]       - Report options.
