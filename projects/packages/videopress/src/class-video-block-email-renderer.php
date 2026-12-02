@@ -22,9 +22,8 @@ class Video_Block_Email_Renderer {
 	 * @return string
 	 */
 	public static function render( $block_content, $parsed_block, $rendering_context ) {
-		// Validate input parameters and required dependencies.
-		if ( ! isset( $parsed_block['attrs'] ) || ! is_array( $parsed_block['attrs'] ) ||
-			! class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Embed' ) ) {
+		// Validate input parameters.
+		if ( ! isset( $parsed_block['attrs'] ) || ! is_array( $parsed_block['attrs'] ) ) {
 			return '';
 		}
 
@@ -43,8 +42,34 @@ class Video_Block_Email_Renderer {
 			return self::render_link( $parsed_block );
 		}
 
-		// Create a mock embed block structure that WooCommerce's embed renderer can handle.
-		// The embed renderer will detect VideoPress from the URL and render it appropriately.
+		$poster = self::get_poster_url( $attributes, self::layout_width( $parsed_block, $rendering_context ) );
+
+		if ( '' !== $poster && class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Video' ) ) {
+			$video_block = array(
+				'blockName' => 'core/video',
+				'attrs'     => array(
+					'poster'   => $poster,
+					'videoUrl' => $videopress_url,
+				),
+				'innerHTML' => '<figure class="wp-block-video"></figure>',
+			);
+
+			if ( ! empty( $parsed_block['email_attrs'] ) ) {
+				$video_block['email_attrs'] = $parsed_block['email_attrs'];
+			}
+
+			// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, checked with class_exists() above.
+			$video_renderer = new \Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Video();
+
+			// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, checked with class_exists() above.
+			return $video_renderer->render( $video_block['innerHTML'], $video_block, $rendering_context );
+		}
+
+		if ( ! class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Embed' ) ) {
+			return '';
+		}
+
+		// Without a poster, let WooCommerce's embed renderer fetch the oEmbed thumbnail.
 		$mock_embed_block = array(
 			'blockName' => 'core/embed',
 			'attrs'     => array(
@@ -68,6 +93,50 @@ class Video_Block_Email_Renderer {
 
 		// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, checked with class_exists() above.
 		return $woo_embed_renderer->render( $mock_embed_block['innerHTML'], $mock_embed_block, $rendering_context );
+	}
+
+	/**
+	 * The block's poster resized for 2x screens, or '' when it has none.
+	 *
+	 * @param array $attributes Block attributes.
+	 * @param int   $width      Block width in the email, in pixels.
+	 *
+	 * @return string
+	 */
+	private static function get_poster_url( $attributes, $width ) {
+		$poster = isset( $attributes['poster'] ) && is_string( $attributes['poster'] ) ? esc_url_raw( $attributes['poster'], array( 'http', 'https' ) ) : '';
+		if ( '' === $poster ) {
+			return '';
+		}
+
+		// Drop a saved size so Photon doesn't keep it, or replicate its crop.
+		$poster = remove_query_arg( array( 'w', 'h', 'fit', 'resize' ), $poster );
+
+		return (string) apply_filters( 'jetpack_photon_url', $poster, array( 'w' => 2 * $width ) );
+	}
+
+	/**
+	 * The block's width in the email, e.g. narrower inside a column; else the content width, else 600px.
+	 *
+	 * @param array  $parsed_block      The parsed block data, with the email editor's email_attrs.
+	 * @param object $rendering_context Email rendering context.
+	 *
+	 * @return int Width in pixels.
+	 */
+	public static function layout_width( $parsed_block, $rendering_context ) {
+		$block_width = (int) ( $parsed_block['email_attrs']['width'] ?? 0 );
+		if ( $block_width > 0 ) {
+			return $block_width;
+		}
+
+		if ( is_object( $rendering_context ) && method_exists( $rendering_context, 'get_layout_width_without_padding' ) ) {
+			$width = (int) $rendering_context->get_layout_width_without_padding();
+			if ( $width > 0 ) {
+				return $width;
+			}
+		}
+
+		return 600;
 	}
 
 	/**

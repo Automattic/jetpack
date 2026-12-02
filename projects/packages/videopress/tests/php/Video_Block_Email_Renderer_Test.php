@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\VideoPress;
 // Include mock classes for WooCommerce Email Editor helpers FIRST.
 // This ensures the mock class is available when Video_Block_Email_Renderer checks for it.
 require_once __DIR__ . '/mocks/class-mock-woocommerce-embed-renderer.php';
+require_once __DIR__ . '/mocks/class-mock-woocommerce-video-renderer.php';
 
 use PHPUnit\Framework\Attributes\CoversMethod;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,10 +22,14 @@ use WorDBless\BaseTestCase;
  * @covers \Automattic\Jetpack\VideoPress\Video_Block_Email_Renderer::render
  * @covers \Automattic\Jetpack\VideoPress\Video_Block_Email_Renderer::get_videopress_url
  * @covers \Automattic\Jetpack\VideoPress\Video_Block_Email_Renderer::render_link
+ * @covers \Automattic\Jetpack\VideoPress\Video_Block_Email_Renderer::get_poster_url
+ * @covers \Automattic\Jetpack\VideoPress\Video_Block_Email_Renderer::layout_width
  */
 #[CoversMethod( Video_Block_Email_Renderer::class, 'render' )]
 #[CoversMethod( Video_Block_Email_Renderer::class, 'get_videopress_url' )]
 #[CoversMethod( Video_Block_Email_Renderer::class, 'render_link' )]
+#[CoversMethod( Video_Block_Email_Renderer::class, 'get_poster_url' )]
+#[CoversMethod( Video_Block_Email_Renderer::class, 'layout_width' )]
 class Video_Block_Email_Renderer_Test extends BaseTestCase {
 
 	/**
@@ -393,5 +398,49 @@ class Video_Block_Email_Renderer_Test extends BaseTestCase {
 
 		// Should return empty string when no post URL available.
 		$this->assertSame( '', $result );
+	}
+
+	/**
+	 * Posters whose saved size must give way to 2x the layout width.
+	 *
+	 * @return array
+	 */
+	public static function poster_provider() {
+		return array(
+			'plain poster'           => array( 'https://videos.files.wordpress.com/abc123/poster.jpg', 'https://videos.files.wordpress.com/abc123/poster.jpg?w=1200' ),
+			'poster with stale size' => array( 'https://videos.files.wordpress.com/abc123/poster.jpg?w=500&h=281&fit=500%2C281&resize=500%2C281', 'https://videos.files.wordpress.com/abc123/poster.jpg?w=1200' ),
+		);
+	}
+
+	/**
+	 * A block with a poster renders it at 2x the layout width, linking to the video.
+	 *
+	 * @dataProvider poster_provider
+	 * @param string $poster   The block's poster attribute.
+	 * @param string $expected The poster URL the email should use.
+	 */
+	#[DataProvider( 'poster_provider' )]
+	public function test_render_email_uses_block_poster_at_twice_layout_width( $poster, $expected ) {
+		// Stands in for the Image CDN package, which this package doesn't load in tests.
+		$photon = static function ( $url, $args ) {
+			return add_query_arg( $args, $url );
+		};
+		add_filter( 'jetpack_photon_url', $photon, 10, 2 );
+
+		$parsed_block = $this->create_parsed_block(
+			array(
+				'guid'   => 'abc123',
+				'poster' => $poster,
+			)
+		);
+
+		$result = Video_Block_Email_Renderer::render( '', $parsed_block, $this->create_rendering_context_mock() );
+
+		remove_filter( 'jetpack_photon_url', $photon, 10 );
+
+		$this->assertSame(
+			sprintf( '<div class="email-block-spacer"><div class="email-video" data-poster="%s"><a href="https://videopress.com/v/abc123">Play</a></div></div>', esc_url( $expected ) ),
+			$result
+		);
 	}
 }
