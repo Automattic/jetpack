@@ -125,8 +125,8 @@ class Connection_Notice {
 			esc_html( $user )
 		) . '</p>';
 
-		$cannot_transfer = ! $connection_manager->current_user_may_change_owner();
-		$link_html       = array(
+		$may_change_owner = $connection_manager->current_user_may_change_owner();
+		$link_html        = array(
 			'a' => array(
 				'href'   => true,
 				'target' => true,
@@ -134,7 +134,7 @@ class Connection_Notice {
 			),
 		);
 
-		if ( $cannot_transfer ) {
+		if ( ! $may_change_owner ) {
 			echo '<p>';
 			printf(
 				wp_kses(
@@ -169,7 +169,7 @@ class Connection_Notice {
 		echo '</p>';
 
 		// The body above already sends them to support.
-		if ( ! $cannot_transfer ) {
+		if ( $may_change_owner ) {
 			echo '<p>';
 			printf(
 				wp_kses(
@@ -193,7 +193,8 @@ class Connection_Notice {
 	 */
 	private function enqueue_transfer_script() {
 		if ( ( new Tracking() )->should_enable_tracking( new Terms_Of_Service(), new Status() ) ) {
-			Tracking::register_tracks_functions_scripts( true );
+			Tracking::register_tracks_functions_scripts();
+			wp_enqueue_script( 'jp-tracks' );
 		}
 
 		Assets::register_script(
