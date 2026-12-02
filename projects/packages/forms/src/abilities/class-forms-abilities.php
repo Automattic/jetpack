@@ -637,8 +637,7 @@ class Forms_Abilities extends Registrar {
 	}
 
 	/**
-	 * Permission callback for export-responses. Matches the Export button in
-	 * Jetpack Forms, since an export holds the personal data in every response.
+	 * Permission callback for export-responses.
 	 *
 	 * @return bool
 	 */

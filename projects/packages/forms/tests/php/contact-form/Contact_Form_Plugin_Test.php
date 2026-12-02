@@ -2678,6 +2678,69 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	}
 
 	/**
+	 * @dataProvider provide_posted_export_date_ranges
+	 *
+	 * @param string $after    Posted start of the range.
+	 * @param string $before   Posted end of the range.
+	 * @param array  $expected Date query the export runs.
+	 */
+	#[DataProvider( 'provide_posted_export_date_ranges' )]
+	public function test_export_applies_a_posted_date_range_only_when_it_is_in_order( $after, $before, $expected ) {
+		list( $admin_id, $cleanup_cap ) = self::create_export_capable_user( 'export_dates_admin' );
+		wp_set_current_user( $admin_id );
+
+		$date_query    = null;
+		$capture_query = function ( $posts, $query ) use ( &$date_query ) {
+			if ( Feedback::POST_TYPE !== $query->get( 'post_type' ) ) {
+				return $posts;
+			}
+			$date_query = $query->get( 'date_query' );
+			return array();
+		};
+		add_filter( 'posts_pre_query', $capture_query, 10, 2 );
+
+		$nonce                                 = wp_create_nonce( 'feedback_export' );
+		$_POST['feedback_export_nonce_csv']    = $nonce;
+		$_REQUEST['feedback_export_nonce_csv'] = $nonce;
+		$_POST['after']                        = $after;
+		$_POST['before']                       = $before;
+
+		try {
+			Contact_Form_Plugin::init()->get_feedback_entries_from_post();
+
+			$this->assertSame( $expected, $date_query );
+		} finally {
+			remove_filter( 'posts_pre_query', $capture_query, 10 );
+			$cleanup_cap();
+			unset(
+				$_POST['feedback_export_nonce_csv'],
+				$_REQUEST['feedback_export_nonce_csv'],
+				$_POST['after'],
+				$_POST['before']
+			);
+			wp_set_current_user( 0 );
+		}
+	}
+
+	/**
+	 * Posted date ranges and the date query each one gives the export.
+	 */
+	public static function provide_posted_export_date_ranges() {
+		return array(
+			'in order'   => array(
+				'2026-10-01T00:00:00',
+				'2026-11-01T00:00:00',
+				array(
+					'after'  => '2026-10-01 00:00:00',
+					'before' => '2026-11-01 00:00:00',
+				),
+			),
+			'reversed'   => array( '2026-11-01T00:00:00', '2026-10-01T00:00:00', array() ),
+			'unreadable' => array( 'not a date', '2026-11-01T00:00:00', array() ),
+		);
+	}
+
+	/**
 	 * Test that ::block_attributes_to_shortcode_attributes honors the label's
 	 * blockVisibility support: full-hide (blockVisibility === false) sets
 	 * labelhiddenbyblockvisibility, and per-viewport hide adds the matching

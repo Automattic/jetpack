@@ -3435,7 +3435,7 @@ class Contact_Form_Plugin {
 	 * @return bool
 	 */
 	public static function user_can_export( $user_id = null ) {
-		return user_can( null === $user_id ? get_current_user_id() : (int) $user_id, 'export' );
+		return null === $user_id ? current_user_can( 'export' ) : user_can( (int) $user_id, 'export' );
 	}
 
 	/**
