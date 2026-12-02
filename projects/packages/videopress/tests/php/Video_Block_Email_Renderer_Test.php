@@ -11,6 +11,7 @@ namespace Automattic\Jetpack\VideoPress;
 // This ensures the mock class is available when Video_Block_Email_Renderer checks for it.
 require_once __DIR__ . '/mocks/class-mock-woocommerce-embed-renderer.php';
 require_once __DIR__ . '/mocks/class-mock-woocommerce-video-renderer.php';
+require_once __DIR__ . '/mocks/jetpack-photon-url.php';
 
 use PHPUnit\Framework\Attributes\CoversMethod;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -424,13 +425,6 @@ class Video_Block_Email_Renderer_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'poster_provider' )]
 	public function test_render_email_uses_block_poster_at_twice_layout_width( $poster, $email_attrs, $expected ) {
-		// The Image CDN package that hooks this filter isn't a dependency here, so the stand-in only echoes the
-		// requested args: this proves 2x the layout width is asked for, not what Photon returns for it.
-		$photon = static function ( $url, $args ) {
-			return add_query_arg( $args, $url );
-		};
-		add_filter( 'jetpack_photon_url', $photon, 10, 2 );
-
 		$parsed_block = $this->create_parsed_block(
 			array(
 				'guid'   => 'abc123',
@@ -439,12 +433,7 @@ class Video_Block_Email_Renderer_Test extends BaseTestCase {
 			$email_attrs
 		);
 
-		$result = '';
-		try {
-			$result = Video_Block_Email_Renderer::render( '', $parsed_block, $this->create_rendering_context_mock() );
-		} finally {
-			remove_filter( 'jetpack_photon_url', $photon, 10 );
-		}
+		$result = Video_Block_Email_Renderer::render( '', $parsed_block, $this->create_rendering_context_mock() );
 
 		$this->assertStringContainsString( sprintf( 'data-poster="%s"', esc_url( $expected ) ), $result );
 		$this->assertStringContainsString( 'href="https://videopress.com/v/abc123"', $result );

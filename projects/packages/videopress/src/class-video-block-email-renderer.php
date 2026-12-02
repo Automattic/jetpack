@@ -126,7 +126,14 @@ class Video_Block_Email_Renderer {
 		// Drop a saved size so Photon neither keeps it nor replicates its crop.
 		$poster = remove_query_arg( array( 'w', 'h', 'fit', 'resize' ), $poster );
 
-		return (string) apply_filters( 'jetpack_photon_url', $poster, array( 'w' => 2 * $width ) );
+		$args = array( 'w' => 2 * $width );
+
+		// WordPress.com defines the function but doesn't hook the filter while sending newsletters.
+		if ( function_exists( 'jetpack_photon_url' ) ) {
+			return (string) jetpack_photon_url( $poster, $args );
+		}
+
+		return (string) apply_filters( 'jetpack_photon_url', $poster, $args );
 	}
 
 	/**
