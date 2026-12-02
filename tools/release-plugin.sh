@@ -583,9 +583,8 @@ fi
 
 [[ -n $PLUGIN ]] || usage
 
-if [[ -z $VERSION ]] && $FROM_RELEASE_BRANCH; then
-	die 'Specifying a version is required when running with -R.'
-elif [[ -z $VERSION ]]; then
+if [[ -z $VERSION ]]; then
+	$FROM_RELEASE_BRANCH && die 'Specifying a version is required when running with -R.'
 	VERSION=$(cd "$BASE/projects/$PLUGIN" && changelogger version next) || die "Cannot determine version number for $PLUGIN. Please supply one on the command line."
 fi
 
