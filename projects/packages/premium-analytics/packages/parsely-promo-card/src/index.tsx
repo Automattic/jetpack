@@ -67,7 +67,7 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 					>
 						{ features.map( feature => (
 							<li key={ feature }>
-								<Badge className={ styles.feature }>{ feature }</Badge>
+								<Badge>{ feature }</Badge>
 							</li>
 						) ) }
 						<li>
