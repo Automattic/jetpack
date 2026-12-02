@@ -439,11 +439,13 @@ class REST_Controller_Test extends Stats_TestCase {
 			return $caps;
 		};
 		add_filter( 'user_has_cap', $grant_view_stats );
-		$status_of = function ( string $resource, string $post_status ) {
+		register_post_type( 'stats_response', array( 'public' => false ) );
+		$status_of = function ( string $resource, string $post_status, string $post_type = 'post' ) {
 			$post_id = wp_insert_post(
 				array(
 					'post_title'  => 'Plans',
 					'post_status' => $post_status,
+					'post_type'   => $post_type,
 					'post_author' => $this->admin_id,
 				)
 			);
@@ -452,11 +454,14 @@ class REST_Controller_Test extends Stats_TestCase {
 
 		$private_post  = $status_of( 'post', 'private' );
 		$private_video = $status_of( 'video', 'draft' );
+		$form_response = $status_of( 'post', 'publish', 'stats_response' );
 		$public_post   = $status_of( 'post', 'publish' );
 		remove_filter( 'user_has_cap', $grant_view_stats );
+		unregister_post_type( 'stats_response' );
 
 		$this->assertSame( 404, $private_post );
 		$this->assertSame( 404, $private_video );
+		$this->assertSame( 404, $form_response );
 		$this->assertNotSame( 404, $public_post );
 	}
 

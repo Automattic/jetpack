@@ -520,13 +520,16 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 * @param string $endpoint The endpoint, with `%d` for the post.
 	 * @param string $status   The post's status, or 'none' for an ID the site does not hold.
 	 * @param string $code     The error the request ends in: `no_connection` is past the gate.
+	 * @param string $type     The post's type; `jpa_response` is one with no public page.
 	 */
 	#[DataProvider( 'per_post_endpoint_provider' )]
-	public function test_per_post_stats_need_a_post_the_user_can_open( string $endpoint, string $status, string $code ) {
+	public function test_per_post_stats_need_a_post_the_user_can_open( string $endpoint, string $status, string $code, string $type = 'post' ) {
+		register_post_type( 'jpa_response', array( 'public' => false ) );
 		$post_id = 'none' === $status ? 999999 : wp_insert_post(
 			array(
 				'post_title'  => 'Plans',
 				'post_status' => $status,
+				'post_type'   => $type,
 			)
 		);
 		$user_id = wp_insert_user(
@@ -540,6 +543,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		wp_set_current_user( $user_id );
 
 		$response = $this->controller->handle_data_request( $this->build_data_request( 'GET', sprintf( $endpoint, $post_id ) ) );
+		unregister_post_type( 'jpa_response' );
 
 		$this->assertInstanceOf( \WP_Error::class, $response );
 		$this->assertSame( $code, $response->get_error_code() );
@@ -551,6 +555,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			'draft'              => array( 'stats/post/%d', 'draft', 'unknown_post' ),
 			'private video'      => array( 'stats/video/%d', 'private', 'unknown_post' ),
 			'doubled slash'      => array( 'stats//post/%d', 'private', 'unknown_post' ),
+			'form response'      => array( 'stats/post/%d', 'publish', 'unknown_post', 'jpa_response' ),
 			'published post'     => array( 'stats/post/%d', 'publish', 'no_connection' ),
 			'post the site lost' => array( 'stats/post/%d', 'none', 'no_connection' ),
 		);
