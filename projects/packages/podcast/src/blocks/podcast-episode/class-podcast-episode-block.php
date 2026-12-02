@@ -206,6 +206,85 @@ class Podcast_Episode_Block {
 	}
 
 	/**
+	 * Get the location and filename of an attachment or cover URL.
+	 *
+	 * @param string|false $url Image URL.
+	 * @return array{directory: array{string, string, int, string}, filename: string}|null URL location, or null if it isn't an absolute HTTP(S) URL.
+	 */
+	private static function cover_url_location( $url ) {
+		if ( ! is_string( $url ) ) {
+			return null;
+		}
+
+		// PHP's URL parser can replace raw non-ASCII bytes based on the current locale.
+		$url = preg_replace_callback(
+			'/[\x80-\xff]+/',
+			static function ( $bytes ) {
+				return rawurlencode( $bytes[0] );
+			},
+			$url
+		);
+
+		if ( '/' === ( $url[0] ?? '' ) ) {
+			$home_url = home_url( '/' );
+			$url      = '/' === ( $url[1] ?? '' )
+				? wp_parse_url( $home_url, PHP_URL_SCHEME ) . ':' . $url
+				: \WP_Http::make_absolute_url( $url, $home_url );
+		}
+
+		$parts  = wp_parse_url( $url );
+		$scheme = strtolower( $parts['scheme'] ?? '' );
+		if ( ! in_array( $scheme, array( 'http', 'https' ), true ) || empty( $parts['host'] ) || empty( $parts['path'] ) || isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return null;
+		}
+
+		return array(
+			'directory' => array( $scheme, strtolower( $parts['host'] ), $parts['port'] ?? ( 'https' === $scheme ? 443 : 80 ), dirname( $parts['path'] ) ),
+			// CDN URLs can encode filenames that WordPress stores unencoded in the metadata.
+			'filename'  => rawurldecode( wp_basename( $parts['path'] ) ),
+		);
+	}
+
+	/**
+	 * Check the attachment location as well as the upload-relative filename.
+	 *
+	 * @param string $url           Cover URL.
+	 * @param int    $attachment_id Attachment ID.
+	 * @param array  $image_meta    Attachment image metadata.
+	 * @return bool Whether the cover URL belongs to the attachment.
+	 */
+	private static function cover_matches_attachment( $url, $attachment_id, $image_meta ) {
+		$location = self::cover_url_location( $url );
+		if ( null === $location ) {
+			return false;
+		}
+
+		$sizes                = $image_meta['sizes'] ?? array();
+		$attachment_filenames = array_merge(
+			array( wp_basename( $image_meta['file'] ?? '' ), $image_meta['original_image'] ?? '' ),
+			array_column( is_array( $sizes ) ? $sizes : array(), 'file' )
+		);
+		if ( ! in_array( $location['filename'], $attachment_filenames, true ) ) {
+			return false;
+		}
+
+		$directories = array( $location['directory'] );
+		$locations   = array( $location );
+		// A saved HTTP cover can still belong to the attachment after an HTTPS upgrade.
+		if ( 'http' === $location['directory'][0] && 80 === $location['directory'][2] ) {
+			$location['directory'][0] = 'https';
+			$location['directory'][2] = 443;
+			$directories[]            = $location['directory'];
+			$locations[]              = $location;
+		}
+
+		// A CDN can share one origin across sites, so the URL directory must also match.
+		return in_array( self::cover_url_location( wp_get_attachment_url( $attachment_id ) )['directory'] ?? null, $directories, true )
+			|| in_array( self::cover_url_location( wp_get_attachment_image_url( $attachment_id, 'full' ) )['directory'] ?? null, $directories, true )
+			|| in_array( self::cover_url_location( wp_get_original_image_url( $attachment_id ) ), $locations, true );
+	}
+
+	/**
 	 * Render callback. Full player in every context so the RSS feed carries it
 	 * (how the WPCOM Reader shows it on Atomic/Jetpack). Email uses render_email().
 	 *
@@ -315,7 +394,7 @@ class Podcast_Episode_Block {
 		$video_poster_url = $image_url;
 		if ( $image_url && $show_poster && $cover['id'] > 0 && wp_attachment_is_image( $cover['id'] ) ) {
 			$image_meta = wp_get_attachment_metadata( $cover['id'] );
-			if ( is_array( $image_meta ) && wp_image_file_matches_image_meta( $image_url, $image_meta, $cover['id'] ) ) {
+			if ( is_array( $image_meta ) && self::cover_matches_attachment( $image_url, $cover['id'], $image_meta ) ) {
 				$poster_img = wp_get_attachment_image(
 					$cover['id'],
 					'medium_large',
