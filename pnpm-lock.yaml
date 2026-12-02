@@ -8,7 +8,7 @@ settings:
   excludeLinksFromLockfile: false
   linkWorkspacePackages: false
 
-pnpmfileChecksum: sha256-EvRFkwinQ2QR/nGOdSIsBfBRgI5BjKpwRT/vhiS0xYU=
+pnpmfileChecksum: sha256-2Ay0P/nytokrZHeew+4xOgP9PmEK3NP0KQWbAG0SbCQ=
 
 patchedDependencies:
   '@wordpress/build': 151ae1c0c3786b862724512e48d8cfcb4b34faf4cac98e352a450abd4741e022
@@ -179,9 +179,6 @@ importers:
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
-      '@types/wordpress__block-editor':
-        specifier: 15.0.9
-        version: 15.0.9(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@wordpress/api-fetch':
         specifier: 8.1.0
         version: 8.1.0
@@ -6638,9 +6635,6 @@ importers:
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
-      '@types/wordpress__block-editor':
-        specifier: 15.0.9
-        version: 15.0.9(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@typescript/native-preview':
         specifier: 7.0.0-dev.20260707.2
         version: 7.0.0-dev.20260707.2
@@ -10889,9 +10883,6 @@ packages:
 
   '@types/use-sync-external-store@0.0.6':
     resolution: {integrity: sha512-zFDAD+tlpf2r4asuHEj0XH6pY6i0g5NeAHPn+15wk3BV6JA69eERFXC1gyGThDkVa1zCyKr5jox1+2LbV/AMLg==}
-
-  '@types/wordpress__block-editor@15.0.9':
-    resolution: {integrity: sha512-G+cpjUjCLHT8ZxCEOyHXqQFaXx4UqP9NKckMwzijNkKnQ+g559Ap+4WTGj17/11cOwvbSCypFNbRghz0jibYdw==}
 
   '@types/ws@8.18.2':
     resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
@@ -22111,22 +22102,6 @@ snapshots:
   '@types/unist@3.0.3': {}
 
   '@types/use-sync-external-store@0.0.6': {}
-
-  '@types/wordpress__block-editor@15.0.9(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@types/react': 19.3.3
-      '@wordpress/blocks': 17.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@wordpress/components': 44.0.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@wordpress/data': 11.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@wordpress/element': 10.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@wordpress/global-styles-engine': 2.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@wordpress/keycodes': 5.1.0(@types/react@19.3.3)
-    transitivePeerDependencies:
-      - '@date-fns/tz'
-      - '@emotion/is-prop-valid'
-      - '@types/react-dom'
-      - react
-      - react-dom
 
   '@types/ws@8.18.2':
     dependencies:

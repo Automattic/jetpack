@@ -92,12 +92,15 @@ class Cloud_CSS_Test extends BaseTestCase {
 	 * @dataProvider saves
 	 */
 	#[DataProvider( 'saves' )]
-	public function test_a_save_schedules_a_regeneration_only_when_it_can_restyle_every_page( $post_type, $post_status, $last_write, $schedules ) {
+	public function test_a_save_schedules_a_regeneration_only_when_it_can_restyle_every_page( $post_type, $post_status, $last_write, $schedules, $content = 'body { color: red; }' ) {
+		// See LCP_Invalidator_Test: WorDBless re-slashes kses output.
+		kses_remove_filters();
+
 		$post = array(
 			'post_type'    => $post_type,
 			'post_status'  => $post_status,
 			'post_title'   => 'Saved',
-			'post_content' => 'body { color: red; }',
+			'post_content' => $content,
 		);
 
 		$post['ID'] = wp_insert_post( $post );
@@ -114,21 +117,22 @@ class Cloud_CSS_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Post type, status, the last write (insert, update or force-delete), and whether a regeneration is scheduled.
+	 * Post type, status, the last write (insert, update or force-delete), whether a regeneration is scheduled, and optional content.
 	 *
 	 * @return array[]
 	 */
 	public static function saves() {
 		return array(
-			'a new template'                   => array( 'wp_template', 'publish', 'insert', true ),
-			'a template part'                  => array( 'wp_template_part', 'publish', 'update', true ),
-			'a template part reset'            => array( 'wp_template_part', 'publish', 'delete', true ),
-			'Global Styles'                    => array( 'wp_global_styles', 'publish', 'update', true ),
-			'Global Styles deleted'            => array( 'wp_global_styles', 'publish', 'delete', false ),
-			'the Global Styles post core adds' => array( 'wp_global_styles', 'publish', 'insert', false ),
-			'the first Additional CSS'         => array( 'custom_css', 'publish', 'insert', true ),
-			'a draft template'                 => array( 'wp_template', 'draft', 'update', false ),
-			'a post'                           => array( 'post', 'publish', 'update', false ),
+			'a new template'                     => array( 'wp_template', 'publish', 'insert', true ),
+			'a template part'                    => array( 'wp_template_part', 'publish', 'update', true ),
+			'a template part reset'              => array( 'wp_template_part', 'publish', 'delete', true ),
+			'Global Styles'                      => array( 'wp_global_styles', 'publish', 'update', true ),
+			'Global Styles deleted'              => array( 'wp_global_styles', 'publish', 'delete', false ),
+			'the Global Styles post core adds'   => array( 'wp_global_styles', 'publish', 'insert', false, '{"version": 3, "isGlobalStylesUserThemeJSON": true }' ),
+			'Global Styles inserted with styles' => array( 'wp_global_styles', 'publish', 'insert', true, '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }' ),
+			'the first Additional CSS'           => array( 'custom_css', 'publish', 'insert', true ),
+			'a draft template'                   => array( 'wp_template', 'draft', 'update', false ),
+			'a post'                             => array( 'post', 'publish', 'update', false ),
 		);
 	}
 
