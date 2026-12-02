@@ -449,6 +449,8 @@ class REST_Controller_Test extends Stats_TestCase {
 					'post_author' => $this->admin_id,
 				)
 			);
+			// The post a template would be showing, which is what get_post( 0 ) reads.
+			$GLOBALS['post'] = get_post( $post_id );
 			return $this->server->dispatch( new WP_REST_Request( 'GET', "/jetpack/v4/stats-app/sites/999/stats/$resource/$post_id" ) )->get_status();
 		};
 
@@ -456,6 +458,9 @@ class REST_Controller_Test extends Stats_TestCase {
 		$private_video = $status_of( 'video', 'draft' );
 		$form_response = $status_of( 'post', 'publish', 'stats_response' );
 		$public_post   = $status_of( 'post', 'publish' );
+		$status_of( 'post', 'private' );
+		$homepage = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/post/0' ) )->get_status();
+		unset( $GLOBALS['post'] );
 		remove_filter( 'user_has_cap', $grant_view_stats );
 		unregister_post_type( 'stats_response' );
 
@@ -463,6 +468,7 @@ class REST_Controller_Test extends Stats_TestCase {
 		$this->assertSame( 404, $private_video );
 		$this->assertSame( 404, $form_response );
 		$this->assertNotSame( 404, $public_post );
+		$this->assertNotSame( 404, $homepage );
 	}
 
 	public function test_settings_read_leaves_out_roles_hidden_from_editable_roles() {

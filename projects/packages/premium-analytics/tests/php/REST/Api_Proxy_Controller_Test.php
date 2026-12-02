@@ -541,9 +541,12 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		);
 		( new \WP_User( $user_id ) )->add_cap( 'view_stats' );
 		wp_set_current_user( $user_id );
+		// The post a template would be showing, which is what get_post( 0 ) reads.
+		$GLOBALS['post'] = get_post( $post_id );
 
 		$response = $this->controller->handle_data_request( $this->build_data_request( 'GET', sprintf( $endpoint, $post_id ) ) );
 		unregister_post_type( 'jpa_response' );
+		unset( $GLOBALS['post'] );
 
 		$this->assertInstanceOf( \WP_Error::class, $response );
 		$this->assertSame( $code, $response->get_error_code() );
@@ -558,6 +561,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			'form response'      => array( 'stats/post/%d', 'publish', 'unknown_post', 'jpa_response' ),
 			'published post'     => array( 'stats/post/%d', 'publish', 'no_connection' ),
 			'post the site lost' => array( 'stats/post/%d', 'none', 'no_connection' ),
+			'homepage, ID 0'     => array( 'stats/post/0', 'private', 'no_connection' ),
 		);
 	}
 
