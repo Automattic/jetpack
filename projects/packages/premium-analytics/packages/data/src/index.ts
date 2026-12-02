@@ -253,6 +253,7 @@ export type {
 } from './processing/stats';
 export {
 	AI_PROVIDER_UNKNOWN,
+	AI_PROVIDER_UNKNOWN_KEY,
 	compareEmailBreakdownItems,
 	EDGE_REQUEST_SOURCES,
 } from './processing/stats';

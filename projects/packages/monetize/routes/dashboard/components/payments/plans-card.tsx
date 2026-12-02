@@ -9,7 +9,7 @@ import DeletePlanDialog from './delete-plan-dialog';
 import FreeTierDialog from './free-tier-dialog';
 import ListRow, { RowAction } from './list-row';
 import PlanDialog from './plan-dialog';
-import { groupPlans, hasMonthlyTier, isTier, planPriceLabel } from './plans';
+import { groupPlans, hasMonthlyTier, isLastMonthlyTier, isTier, planPriceLabel } from './plans';
 import { getPaymentsState } from './state';
 import type { Plan } from './plans';
 
@@ -199,7 +199,13 @@ export default function PlansCard() {
 				</Stack>
 			</Card.Header>
 			<Card.Content>{ content }</Card.Content>
-			{ deleting && <DeletePlanDialog plan={ deleting } onClose={ closeDelete } /> }
+			{ deleting && (
+				<DeletePlanDialog
+					plan={ deleting }
+					hidesFreeTier={ Boolean( freeTier ) && isLastMonthlyTier( plans, deleting ) }
+					onClose={ closeDelete }
+				/>
+			) }
 			{ editing && status && (
 				<PlanDialog
 					plan={ editing.plan }

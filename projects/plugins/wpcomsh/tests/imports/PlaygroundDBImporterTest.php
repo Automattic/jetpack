@@ -103,6 +103,55 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Defaults come from the site's MySQL schema: SQLite's can be invalid in MySQL, which rejects the table with
+	 * ERROR 1067. The legacy translator gave WPForms' `date_created_gmt datetime NOT NULL` a SQLite `DEFAULT ''`,
+	 * and the SQLite driver 2.2 stored Ninja Forms' `maintenance bit DEFAULT 0` as `DEFAULT '0'`.
+	 */
+	public function test_generate_sql_takes_defaults_from_the_schema() {
+		$db_path = wp_tempnam( 'schema-defaults.sqlite' );
+		copy( self::$fixtures_path . '/valid/plain.sqlite', $db_path );
+
+		$db = new SQLite3( $db_path );
+		$db->exec(
+			"CREATE TABLE `wp_plugin_table` (
+				`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL ON CONFLICT REPLACE DEFAULT 0,
+				`date_created_gmt` text NOT NULL ON CONFLICT REPLACE DEFAULT '' COLLATE NOCASE,
+				`maintenance` INTEGER DEFAULT '0',
+				`flag` INTEGER DEFAULT '1',
+				`date_updated_gmt` TEXT DEFAULT CURRENT_TIMESTAMP,
+				`note` TEXT NOT NULL DEFAULT 'it''s'
+			);"
+		);
+		$columns = array(
+			array( 'id', 1, 'bigint', 'bigint(20) unsigned', 'PRI', 'auto_increment', 'NULL' ),
+			array( 'date_created_gmt', 2, 'datetime', 'datetime', '', '', 'NULL' ),
+			array( 'maintenance', 3, 'bit', 'bit(1)', '', '', "'0'" ),
+			array( 'flag', 4, 'bit', 'bit(1)', '', '', "'b''1'''" ),
+			array( 'date_updated_gmt', 5, 'datetime', 'datetime', '', 'DEFAULT_GENERATED', "'CURRENT_TIMESTAMP'" ),
+			array( 'note', 6, 'varchar', 'varchar(20)', '', '', "'it''s'" ),
+		);
+		foreach ( $columns as $column ) {
+			$db->exec(
+				sprintf(
+					"INSERT INTO `_wp_sqlite_mysql_information_schema_columns` (TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, ORDINAL_POSITION, IS_NULLABLE, DATA_TYPE, COLUMN_TYPE, COLUMN_KEY, EXTRA, COLUMN_DEFAULT, PRIVILEGES) VALUES ('sqlite_database', 'wp_plugin_table', '%s', %d, 'NO', '%s', '%s', '%s', '%s', %s, 'select,insert,update,references')",
+					...$column
+				)
+			);
+		}
+		$db->close();
+
+		$result = $this->db_importer->generate_sql( $db_path );
+		unlink( $db_path );
+
+		$this->assertNotWPError( $result );
+		$this->assertStringContainsString( '  `date_created_gmt` datetime NOT NULL,', $result );
+		$this->assertStringContainsString( '  `maintenance` bit(1) DEFAULT 0,', $result );
+		$this->assertStringContainsString( "  `flag` bit(1) DEFAULT b'1',", $result );
+		$this->assertStringContainsString( '  `date_updated_gmt` datetime DEFAULT CURRENT_TIMESTAMP,', $result );
+		$this->assertStringContainsString( "  `note` varchar(20) NOT NULL DEFAULT 'it''s',", $result );
+	}
+
+	/**
 	 * NULL must stay NULL: written as `''`, two NULLs in a UNIQUE index, like Borlabs Cookie's
 	 * `iab_vendor_id`, become duplicate `0` values and MySQL rejects the restore.
 	 */
@@ -199,22 +248,22 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 		$db      = new SQLite3( $db_path );
 		$fields  = array( '`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL', '`slug` TEXT NOT NULL' );
 		$columns = array(
-			array( 'id', 1, 'NO', 'bigint', 'bigint(20) unsigned', 'PRI', 'auto_increment' ),
-			array( 'slug', 2, 'NO', 'varchar', 'varchar(20000)', 'MUL', '' ),
-			array( 'payload', 3, 'YES', 'varbinary', 'varbinary(3000)', '', '' ),
-			array( 'code', 4, 'YES', 'char', 'char(255)', '', '' ),
-			array( 'hash', 5, 'YES', 'binary', 'binary(16)', '', '' ),
+			array( 'id', 1, 'NO', 'bigint', 'bigint(20) unsigned', 'PRI', 'auto_increment', 'NULL' ),
+			array( 'slug', 2, 'NO', 'varchar', 'varchar(20000)', 'MUL', '', 'NULL' ),
+			array( 'payload', 3, 'YES', 'varbinary', 'varbinary(3000)', '', '', 'NULL' ),
+			array( 'code', 4, 'YES', 'char', 'char(255)', '', '', 'NULL' ),
+			array( 'hash', 5, 'YES', 'binary', 'binary(16)', '', '', 'NULL' ),
 		);
 		array_push( $fields, '`payload` BLOB DEFAULT NULL', '`code` TEXT DEFAULT NULL', '`hash` BLOB DEFAULT NULL' );
 		for ( $i = 1; $i <= 50; $i++ ) {
 			$fields[]  = "`field_{$i}` TEXT NOT NULL DEFAULT ''";
-			$columns[] = array( "field_{$i}", $i + 5, 'NO', 'varchar', 0 === $i % 10 ? 'varchar(2000)' : 'varchar(1000)', '', '' );
+			$columns[] = array( "field_{$i}", $i + 5, 'NO', 'varchar', 0 === $i % 10 ? 'varchar(2000)' : 'varchar(1000)', '', '', "''" );
 		}
 		$db->exec( 'CREATE TABLE `wp_wide_form_entries` (' . implode( ', ', $fields ) . ');' );
 		foreach ( $columns as $column ) {
 			$db->exec(
 				sprintf(
-					"INSERT INTO `_wp_sqlite_mysql_information_schema_columns` (TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, ORDINAL_POSITION, IS_NULLABLE, DATA_TYPE, COLUMN_TYPE, COLUMN_KEY, EXTRA, PRIVILEGES) VALUES ('sqlite_database', 'wp_wide_form_entries', '%s', %d, '%s', '%s', '%s', '%s', '%s', 'select,insert,update,references')",
+					"INSERT INTO `_wp_sqlite_mysql_information_schema_columns` (TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, ORDINAL_POSITION, IS_NULLABLE, DATA_TYPE, COLUMN_TYPE, COLUMN_KEY, EXTRA, COLUMN_DEFAULT, PRIVILEGES) VALUES ('sqlite_database', 'wp_wide_form_entries', '%s', %d, '%s', '%s', '%s', '%s', '%s', %s, 'select,insert,update,references')",
 					...$column
 				)
 			);
@@ -228,9 +277,9 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 		$this->assertNotWPError( $result );
 		// 20,002 + 3,002 + 255 + 16 + 5 × 2,002 + 45 × 1,002 bytes is 78,375. The 6 widest unindexed columns are enough.
 		$this->assertStringContainsString( '  `slug` varchar(20000) NOT NULL,', $result );
-		$this->assertStringContainsString( '  `payload` blob DEFAULT NULL,', $result );
-		$this->assertStringContainsString( '  `code` char(255) DEFAULT NULL,', $result );
-		$this->assertStringContainsString( '  `hash` binary(16) DEFAULT NULL,', $result );
+		$this->assertStringContainsString( '  `payload` blob,', $result );
+		$this->assertStringContainsString( '  `code` char(255),', $result );
+		$this->assertStringContainsString( '  `hash` binary(16),', $result );
 		$this->assertStringContainsString( "  `field_10` text NOT NULL DEFAULT (''),", $result );
 		$this->assertStringContainsString( "  `field_50` text NOT NULL DEFAULT (''),", $result );
 		$this->assertStringContainsString( "  `field_1` varchar(1000) NOT NULL DEFAULT '',", $result );

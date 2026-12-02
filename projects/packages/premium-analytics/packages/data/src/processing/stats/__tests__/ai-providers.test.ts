@@ -4,32 +4,65 @@
 import { sanitizeStatsAiProvidersResponse } from '../ai-providers';
 
 describe( 'sanitizeStatsAiProvidersResponse', () => {
-	it( 'groups the bots under their company and ranks both by requests', () => {
+	it( 'reads each company with its bots, served and blocked apart', () => {
 		const report = sanitizeStatsAiProvidersResponse( [
-			{ bot_owner: 'Anthropic', bot_name: 'Claude-User', bot_type: 'AI Assistant', total: '5' },
-			{ bot_owner: 'Anthropic', bot_name: 'ClaudeBot', bot_type: 'AI Crawler', total: '20' },
-			{ bot_owner: 'OpenAI', bot_name: 'GPTBot', bot_type: 'AI Crawler', total: 40 },
-			{ bot_owner: 'Unknown', bot_name: 'Unknown', bot_type: 'AI Crawler', total: '3' },
+			{
+				company_key: 'openai',
+				company: 'OpenAI',
+				crawl_requests: '40',
+				blocked: '7',
+				bots: [
+					{ bot_name: 'GPTBot', bot_type: 'ai_training', crawl_requests: 30, blocked: '5' },
+					{
+						bot_name: 'ChatGPT-User',
+						bot_type: 'ai_assistants_agents',
+						crawl_requests: '10',
+						blocked: '2',
+					},
+				],
+			},
+			{
+				company_key: 'bytedance',
+				company: 'ByteDance',
+				crawl_requests: '0',
+				blocked: '12',
+				bots: [
+					{ bot_name: 'Bytespider', bot_type: 'ai_training', crawl_requests: '0', blocked: '12' },
+				],
+			},
+			{
+				company_key: 'unknown',
+				company: 'Unknown',
+				crawl_requests: '3',
+				blocked: '0',
+				bots: [ { bot_name: '', bot_type: '', crawl_requests: '3', blocked: '0' } ],
+			},
 		] );
 
 		expect( report.data ).toEqual( [
 			{
+				key: 'openai',
 				name: 'OpenAI',
 				requests: 40,
-				bots: [ { name: 'GPTBot', type: 'AI Crawler', requests: 40 } ],
-			},
-			{
-				name: 'Anthropic',
-				requests: 25,
+				blocked: 7,
 				bots: [
-					{ name: 'ClaudeBot', type: 'AI Crawler', requests: 20 },
-					{ name: 'Claude-User', type: 'AI Assistant', requests: 5 },
+					{ name: 'GPTBot', type: 'ai_training', requests: 30, blocked: 5 },
+					{ name: 'ChatGPT-User', type: 'ai_assistants_agents', requests: 10, blocked: 2 },
 				],
 			},
 			{
+				key: 'bytedance',
+				name: 'ByteDance',
+				requests: 0,
+				blocked: 12,
+				bots: [ { name: 'Bytespider', type: 'ai_training', requests: 0, blocked: 12 } ],
+			},
+			{
+				key: 'unknown',
 				name: 'Unknown',
 				requests: 3,
-				bots: [ { name: 'Unknown', type: 'AI Crawler', requests: 3 } ],
+				blocked: 0,
+				bots: [ { name: 'Unknown', type: '', requests: 3, blocked: 0 } ],
 			},
 		] );
 	} );
