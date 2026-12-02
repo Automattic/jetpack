@@ -39,6 +39,7 @@ class Social_Abilities extends Registrar {
 	const MAX_SKIPPED             = 100;
 	const DEFAULT_PER_PAGE        = 20;
 	const MAX_PER_PAGE            = 100;
+	const SCHEDULED_SHARES_LIMIT  = 100;
 
 	/**
 	 * {@inheritDoc}
@@ -309,7 +310,7 @@ class Social_Abilities extends Registrar {
 			),
 			'jetpack-social/get-scheduled-shares' => array(
 				'label'               => __( 'Get scheduled social shares', 'jetpack-publicize-pkg' ),
-				'description'         => 'List the shares to social networks that are scheduled and have not gone out yet, soonest first. Pass `post_id` to list them for one post the user can edit. Without `post_id` the whole site is listed, which needs permission to edit other people\'s posts. `message` is the text that will be posted with the link. `scheduled_at` is an ISO 8601 date in UTC. `connection_id` is an id from jetpack-social/get-connections. At most the 100 most recently created scheduled shares are read, so `total` stops at 100; `page` and `per_page` choose which of them come back. Returns an empty list when nothing is scheduled. Shares that already went out are in jetpack-social/get-share-history. On a Jetpack site the current user must be connected to WordPress.com.',
+				'description'         => 'List the shares to social networks that are scheduled and have not gone out yet, soonest first. Pass `post_id` to list them for one post the user can edit. Without `post_id` the whole site is listed, which needs permission to edit other people\'s posts. `message` is the text that will be posted with the link. `scheduled_at` is an ISO 8601 date in UTC. `connection_id` is an id from jetpack-social/get-connections. At most the 100 most recently created scheduled shares are read, so `total` stops at 100. `truncated` is true when that limit was reached, which means there may be more scheduled shares that are not listed, including ones due sooner. `page` and `per_page` choose which of the listed ones come back. Returns an empty list when nothing is scheduled. Shares that already went out are in jetpack-social/get-share-history. On a Jetpack site the current user must be connected to WordPress.com.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -326,6 +327,7 @@ class Social_Abilities extends Registrar {
 					'type'       => 'object',
 					'properties' => array(
 						'total'            => array( 'type' => 'integer' ),
+						'truncated'        => array( 'type' => 'boolean' ),
 						'scheduled_shares' => array(
 							'type'  => 'array',
 							'items' => array(
@@ -592,6 +594,11 @@ class Social_Abilities extends Registrar {
 		$input   = is_array( $input ) ? $input : array();
 		$post_id = (int) ( $input['post_id'] ?? 0 );
 
+		// The route answers a missing post with a 400; share history answers it with a 404.
+		if ( $post_id > 0 && ! get_post( $post_id ) ) {
+			return new WP_Error( 'jetpack_social_post_not_found', __( 'No post with that id.', 'jetpack-publicize-pkg' ), array( 'status' => 404 ) );
+		}
+
 		$request = new WP_REST_Request( 'GET', self::SCHEDULED_ACTIONS_ROUTE );
 		// The route reads a missing post_id as a request for the whole site.
 		if ( $post_id > 0 ) {
@@ -624,6 +631,8 @@ class Social_Abilities extends Registrar {
 
 		return array(
 			'total'            => count( $items ),
+			// WordPress.com sends its newest 100 and no count, so a full list may be missing some.
+			'truncated'        => count( $items ) >= self::SCHEDULED_SHARES_LIMIT,
 			'scheduled_shares' => $scheduled,
 		);
 	}

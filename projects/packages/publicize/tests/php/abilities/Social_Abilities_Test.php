@@ -668,19 +668,20 @@ class Social_Abilities_Test extends BaseTestCase {
 
 	public static function provide_scheduled_share_post_filters(): array {
 		return array(
-			'one post'       => array( array( 'post_id' => 42 ), 42 ),
-			'the whole site' => array( array(), null ),
+			'one post'       => array( true ),
+			'the whole site' => array( false ),
 		);
 	}
 
 	/**
 	 * @dataProvider provide_scheduled_share_post_filters
 	 *
-	 * @param array    $input    Ability input.
-	 * @param int|null $expected The post_id the route should receive.
+	 * @param bool $for_post Whether the call names a post.
 	 */
 	#[DataProvider( 'provide_scheduled_share_post_filters' )]
-	public function test_get_scheduled_shares_only_filters_by_post_when_asked( array $input, ?int $expected ): void {
+	public function test_get_scheduled_shares_only_filters_by_post_when_asked( bool $for_post ): void {
+		$expected = $for_post ? $this->make_post() : null;
+		$input    = $for_post ? array( 'post_id' => $expected ) : array();
 		$this->fake_rest(
 			array(
 				array(
@@ -704,6 +705,7 @@ class Social_Abilities_Test extends BaseTestCase {
 		$this->assertSame(
 			array(
 				'total'            => 1,
+				'truncated'        => false,
 				'scheduled_shares' => array(
 					array(
 						'id'            => 7,
@@ -716,6 +718,22 @@ class Social_Abilities_Test extends BaseTestCase {
 			),
 			$result
 		);
+	}
+
+	public function test_get_scheduled_shares_says_when_the_wpcom_limit_was_reached(): void {
+		$this->fake_rest( array_fill( 0, 100, array( 'timestamp' => 1764547200 ) ) );
+
+		$this->assertTrue( Social_Abilities::get_scheduled_shares()['truncated'] );
+	}
+
+	public function test_get_scheduled_shares_for_a_missing_post_is_a_404_like_share_history(): void {
+		$this->fake_rest( array() );
+
+		$missing = Social_Abilities::get_scheduled_shares( array( 'post_id' => 999999 ) );
+
+		$this->assertSame( 'jetpack_social_post_not_found', $missing->get_error_code() );
+		$this->assertSame( array( 'status' => 404 ), $missing->get_error_data() );
+		$this->assertCount( 0, $this->requests );
 	}
 
 	public static function provide_paged_reads(): array {
