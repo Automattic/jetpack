@@ -651,10 +651,10 @@ importers:
         version: 6.0.3
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/js-packages/config:
     devDependencies:
@@ -821,10 +821,10 @@ importers:
         version: 2.8.1
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/js-packages/eslint-changed:
     dependencies:
@@ -893,10 +893,10 @@ importers:
         version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/js-packages/i18n-loader-webpack-plugin:
     dependencies:
@@ -906,7 +906,7 @@ importers:
     devDependencies:
       '@wordpress/dependency-extraction-webpack-plugin':
         specifier: 7.1.0
-        version: 7.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       '@wordpress/i18n':
         specifier: 7.1.0
         version: 7.1.0
@@ -915,10 +915,10 @@ importers:
         version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/js-packages/idc:
     dependencies:
@@ -1016,13 +1016,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/js-packages/jetpack-shared-stores:
     dependencies:
@@ -1289,10 +1289,10 @@ importers:
         version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/js-packages/scan:
     dependencies:
@@ -1716,7 +1716,7 @@ importers:
         version: link:../i18n-loader-webpack-plugin
       '@automattic/webpack-rtl-plugin':
         specifier: 6.0.0
-        version: 6.0.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 6.0.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       '@babel/compat-data':
         specifier: 7.29.7
         version: 7.29.7
@@ -1737,19 +1737,19 @@ importers:
         version: 7.29.16(@babel/core@7.29.16(supports-color@10.2.2))(supports-color@10.2.2)
       '@cerner/duplicate-package-checker-webpack-plugin':
         specifier: 2.3.0
-        version: 2.3.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 2.3.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       '@pmmmwh/react-refresh-webpack-plugin':
         specifier: 0.6.3
-        version: 0.6.3(react-refresh@0.17.0)(supports-color@10.2.2)(type-fest@4.41.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 0.6.3(react-refresh@0.17.0)(supports-color@10.2.2)(type-fest@4.41.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       '@wordpress/browserslist-config':
         specifier: 7.1.0
         version: 7.1.0
       '@wordpress/dependency-extraction-webpack-plugin':
         specifier: 7.1.0
-        version: 7.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       babel-loader:
         specifier: 10.0.0
-        version: 10.0.0(@babel/core@7.29.16(supports-color@10.2.2))(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 10.0.0(@babel/core@7.29.16(supports-color@10.2.2))(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       babel-plugin-polyfill-corejs3:
         specifier: 0.14.0
         version: 0.14.0(@babel/core@7.29.16(supports-color@10.2.2))(supports-color@10.2.2)
@@ -1761,16 +1761,16 @@ importers:
         version: 3.38.1
       css-loader:
         specifier: 6.11.0
-        version: 6.11.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 6.11.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       cssnano:
         specifier: 7.1.9
         version: 7.1.9(postcss@8.5.23)
       mini-css-extract-plugin:
         specifier: 2.9.4
-        version: 2.9.4(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 2.9.4(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       minimizer-webpack-plugin:
         specifier: 5.14.0
-        version: 5.14.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 5.14.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       postcss:
         specifier: 8.5.23
         version: 8.5.23
@@ -1779,7 +1779,7 @@ importers:
         version: 0.17.0
       thread-loader:
         specifier: 4.0.4
-        version: 4.0.4(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 4.0.4(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     devDependencies:
       '@babel/core':
         specifier: 7.29.16
@@ -1792,13 +1792,13 @@ importers:
         version: 7.0.0-dev.20260707.2
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack-dev-server:
-        specifier: 6.0.0
-        version: 6.0.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack@5.113.0)
+        specifier: 6.1.0
+        version: 6.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack@5.113.0)
 
   projects/packages/account-protection: {}
 
@@ -1954,13 +1954,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/ads:
     dependencies:
@@ -2042,10 +2042,10 @@ importers:
         version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/announcements:
     dependencies:
@@ -2161,10 +2161,10 @@ importers:
         version: 2.3.0
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/backup:
     dependencies:
@@ -2312,22 +2312,22 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sass-embedded:
         specifier: 1.97.3
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       storybook:
         specifier: 10.6.3
         version: 10.6.3(@types/react@19.3.3)(prettier@3.9.10)(react@19.3.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/blaze:
     dependencies:
@@ -2397,13 +2397,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/block-delimiter: {}
 
@@ -2436,19 +2436,19 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sass-embedded:
         specifier: 1.97.3
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/comments:
     dependencies:
@@ -2533,19 +2533,19 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sass-embedded:
         specifier: 1.97.3
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/connection:
     dependencies:
@@ -2594,7 +2594,7 @@ importers:
         version: 7.1.0
       '@wordpress/dependency-extraction-webpack-plugin':
         specifier: 7.1.0
-        version: 7.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       c8:
         specifier: ^11.0.0
         version: 11.0.0
@@ -2615,13 +2615,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/cookie-consent:
     dependencies:
@@ -2652,22 +2652,22 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sass-embedded:
         specifier: 1.97.3
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/explat:
     dependencies:
@@ -2741,13 +2741,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/external-media:
     dependencies:
@@ -2844,19 +2844,19 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sass-embedded:
         specifier: 1.97.3
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/forms:
     dependencies:
@@ -3006,10 +3006,10 @@ importers:
         version: 7.7.3
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     devDependencies:
       '@automattic/color-studio':
         specifier: 4.1.0
@@ -3094,7 +3094,7 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       postcss-modules:
         specifier: ^6.0.0
         version: 6.0.1(postcss@8.5.23)
@@ -3103,7 +3103,7 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sharp:
         specifier: 0.35.5
         version: 0.35.5(@types/node@24.19.4)
@@ -3436,22 +3436,22 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sass-embedded:
         specifier: 1.97.3
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       wait-for-expect:
         specifier: 3.0.2
         version: 3.0.2
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/jitm:
     devDependencies:
@@ -3469,13 +3469,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/jwt: {}
 
@@ -3511,19 +3511,19 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sass-embedded:
         specifier: 1.97.3
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/menu-badges:
     devDependencies:
@@ -3827,7 +3827,7 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -3842,7 +3842,7 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       storybook:
         specifier: 10.6.3
         version: 10.6.3(@types/react@19.3.3)(prettier@3.9.10)(react@19.3.0)
@@ -3851,13 +3851,13 @@ importers:
         version: 6.0.3
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack-dev-server:
-        specifier: 6.0.0
-        version: 6.0.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack@5.113.0)
+        specifier: 6.1.0
+        version: 6.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack@5.113.0)
 
   projects/packages/newsletter:
     dependencies:
@@ -4017,19 +4017,19 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sass-embedded:
         specifier: 1.97.3
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     optionalDependencies:
       react:
         specifier: 19.3.0
@@ -4120,10 +4120,10 @@ importers:
         version: 19.3.0(react@19.3.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     devDependencies:
       '@automattic/jetpack-base-styles':
         specifier: workspace:*
@@ -4172,13 +4172,13 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sass-embedded:
         specifier: 1.97.3
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/plans: {}
 
@@ -4195,16 +4195,16 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       tslib:
         specifier: 2.8.1
         version: 2.8.1
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/podcast:
     dependencies:
@@ -4264,7 +4264,7 @@ importers:
         version: 6.1.0
       '@wordpress/dependency-extraction-webpack-plugin':
         specifier: 7.1.0
-        version: 7.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       '@wordpress/editor':
         specifier: 16.1.0
         version: 16.1.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -4318,10 +4318,10 @@ importers:
         version: 19.3.0(react@19.3.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     devDependencies:
       '@automattic/jetpack-base-styles':
         specifier: workspace:*
@@ -4376,7 +4376,7 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/post-list:
     dependencies:
@@ -4389,10 +4389,10 @@ importers:
         version: link:../../js-packages/webpack-config
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/post-media: {}
 
@@ -4920,7 +4920,7 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -4932,7 +4932,7 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       storybook:
         specifier: 10.6.3
         version: 10.6.3(@types/react@19.3.3)(prettier@3.9.10)(react@19.3.0)
@@ -4941,13 +4941,13 @@ importers:
         version: 6.0.3
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack-dev-server:
-        specifier: 6.0.0
-        version: 6.0.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack@5.113.0)
+        specifier: 6.1.0
+        version: 6.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack@5.113.0)
 
   projects/packages/rtc:
     dependencies:
@@ -5020,13 +5020,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/search:
     dependencies:
@@ -5204,7 +5204,7 @@ importers:
         version: 0.27.0(patch_hash=151ae1c0c3786b862724512e48d8cfcb4b34faf4cac98e352a450abd4741e022)(@wordpress/theme@4.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(esbuild@0.28.2)(lightningcss@1.33.0)(stylelint@17.14.1(supports-color@10.2.2)(typescript@6.0.3))(vite@8.1.6(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.97.3)(terser@5.51.2)(yaml@2.8.3))
       '@wordpress/dependency-extraction-webpack-plugin':
         specifier: 7.1.0
-        version: 7.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       '@wordpress/theme-build-tools':
         specifier: 1.0.0
         version: 1.0.0(@wordpress/theme@4.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(stylelint@17.14.1(supports-color@10.2.2)(typescript@6.0.3))(vite@8.1.6(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.97.3)(terser@5.51.2)(yaml@2.8.3))
@@ -5234,13 +5234,13 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sass-embedded:
         specifier: 1.97.3
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       size-limit:
         specifier: 12.1.0
         version: 12.1.0(@size-limit/file@12.1.0)(jiti@2.7.0)
@@ -5249,10 +5249,10 @@ importers:
         version: 10.6.3(@types/react@19.3.3)(prettier@3.9.10)(react@19.3.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/seo:
     dependencies:
@@ -5385,7 +5385,7 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -5518,13 +5518,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/transport-helper: {}
 
@@ -5743,7 +5743,7 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       require-from-string:
         specifier: 2.0.2
         version: 2.0.2
@@ -5752,7 +5752,7 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       storybook:
         specifier: 10.6.3
         version: 10.6.3(@types/react@19.3.3)(prettier@3.9.10)(react@19.3.0)
@@ -5761,10 +5761,10 @@ importers:
         version: 6.0.3
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/packages/woocommerce-stats:
     dependencies:
@@ -5916,10 +5916,10 @@ importers:
         version: 11.0.0
       webpack:
         specifier: ^5.104.1
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: ^7.0.0
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     optionalDependencies:
       react:
         specifier: 19.3.0
@@ -5995,13 +5995,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/plugins/automattic-for-agencies-client:
     dependencies:
@@ -6080,13 +6080,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/plugins/automattic-for-agencies-client/tests/e2e:
     devDependencies:
@@ -6285,7 +6285,7 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       process:
         specifier: 0.11.10
         version: 0.11.10
@@ -6300,7 +6300,7 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       storybook:
         specifier: 10.6.3
         version: 10.6.3(@types/react@19.3.3)(prettier@3.9.10)(react@19.3.0)
@@ -6312,10 +6312,10 @@ importers:
         version: 6.0.3
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/plugins/boost/tests/e2e:
     devDependencies:
@@ -6588,10 +6588,10 @@ importers:
         version: 4.2.3
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     devDependencies:
       '@automattic/babel-plugin-replace-textdomain':
         specifier: workspace:*
@@ -6709,10 +6709,10 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     optionalDependencies:
       react:
         specifier: 19.3.0
@@ -6791,13 +6791,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/plugins/paypal-payment-buttons/tests/e2e:
     devDependencies:
@@ -6945,19 +6945,19 @@ importers:
         version: 8.5.23
       postcss-loader:
         specifier: 8.2.0
-        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       sass-embedded:
         specifier: 1.97.3
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/plugins/protect/tests/e2e:
     devDependencies:
@@ -7095,13 +7095,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/plugins/starter-plugin/tests/e2e:
     devDependencies:
@@ -7177,13 +7177,13 @@ importers:
         version: 1.97.3
       sass-loader:
         specifier: 16.0.5
-        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       webpack:
         specifier: 5.113.0
-        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+        version: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli:
         specifier: 7.2.1
-        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+        version: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
 
   projects/plugins/videopress/tests/e2e:
     devDependencies:
@@ -12363,10 +12363,6 @@ packages:
     resolution: {integrity: sha512-gKXj5ALrKWQLsYG9jlTRmR/xKluxHV+Z9QEwNIgCfM1/uwPMCuzVVnh5mwTd+OuBZcwSIMbqssNWRm1lE51QaQ==}
     engines: {node: '>=8'}
 
-  ansi-html-community@0.0.8:
-    resolution: {integrity: sha512-1APHAyr3+PCamwNw3bXCPp4HFLONZt/yIH0sZp0/469KWNTEy+qN5jQ3GVX6DMZ1UXAi34yVwtTeaG/HpBuuzw==}
-    hasBin: true
-
   ansi-regex@2.1.1:
     resolution: {integrity: sha512-TIGnTpdo+E3+pCyAluZvtED5p5wCqLdezCyhPZzKPcxvFplEt4i+W7OONCKgeZFT3+y5NZZfOOS/Bdcanm1MYA==}
     engines: {node: '>=0.10.0'}
@@ -14428,8 +14424,8 @@ packages:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
     engines: {node: '>= 0.8'}
 
-  http-proxy-middleware@4.2.1:
-    resolution: {integrity: sha512-60SmYZpPD4dPbC2GZVkVV4uP/V/cbsXSwzGQXeHWbbE3Q1XdccJpqHTg6NJ6iMpFGVA1OEry8c8kHhx4ahiU1w==}
+  http-proxy-middleware@4.2.2:
+    resolution: {integrity: sha512-GHP6tbjWsdSZbWSyqYvwPwoR76ozJ2IccVYoBR702N9vfqO0KBIwJ9vkDRErxwbb5Z6ej2Wn+9D/YitlUTseSQ==}
     engines: {node: ^22.15.0 || ^24.0.0 || >=26.0.0}
 
   https-proxy-agent@5.0.1:
@@ -18224,8 +18220,8 @@ packages:
       webpack:
         optional: true
 
-  webpack-dev-server@6.0.0:
-    resolution: {integrity: sha512-q9SD4ItOGhZLeU6EGT10caDZdHjF50Pz1DtkRZZOPsfluMXOkacWKKOtSBSLVkPqKiF67eFUC0rI88U/tSFPEw==}
+  webpack-dev-server@6.1.0:
+    resolution: {integrity: sha512-T52SEoefJWZDgiYRMeQn4q/w9EVIZjBNWfy/WNRR2+EosPwpUmdUY1Wj0b1Mk7+svgKXojdQTP425fJ+DN58yg==}
     engines: {node: '>= 22.15.0'}
     hasBin: true
     peerDependencies:
@@ -18725,10 +18721,10 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@automattic/webpack-rtl-plugin@6.0.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)':
+  '@automattic/webpack-rtl-plugin@6.0.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)':
     dependencies:
       rtlcss: 3.5.0
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - supports-color
       - webpack-cli
@@ -19598,13 +19594,13 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
-  '@cerner/duplicate-package-checker-webpack-plugin@2.3.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)':
+  '@cerner/duplicate-package-checker-webpack-plugin@2.3.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)':
     dependencies:
       chalk: 4.1.2
       find-root: 1.1.0
       lodash.groupby: 4.6.0
       semver: 7.7.3
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - supports-color
       - webpack-cli
@@ -21198,19 +21194,19 @@ snapshots:
     dependencies:
       playwright: 1.65.0
 
-  '@pmmmwh/react-refresh-webpack-plugin@0.6.3(react-refresh@0.17.0)(supports-color@10.2.2)(type-fest@4.41.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)':
+  '@pmmmwh/react-refresh-webpack-plugin@0.6.3(react-refresh@0.17.0)(supports-color@10.2.2)(type-fest@4.41.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)':
     dependencies:
       anser: 2.3.5
       core-js-pure: 3.51.0
       error-stack-parser: 2.1.4
       html-entities: 2.6.0
       react-refresh: 0.17.0
-      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       source-map: 0.7.4
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     optionalDependencies:
       type-fest: 4.41.0
-      webpack-dev-server: 6.0.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack@5.113.0)
+      webpack-dev-server: 6.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack@5.113.0)
     transitivePeerDependencies:
       - supports-color
       - webpack-cli
@@ -23248,10 +23244,10 @@ snapshots:
       moment: 2.31.0
       moment-timezone: 0.5.48
 
-  '@wordpress/dependency-extraction-webpack-plugin@7.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)':
+  '@wordpress/dependency-extraction-webpack-plugin@7.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)':
     dependencies:
       json2php: 0.0.9
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - supports-color
       - webpack-cli
@@ -24246,8 +24242,6 @@ snapshots:
     dependencies:
       type-fest: 0.21.3
 
-  ansi-html-community@0.0.8: {}
-
   ansi-regex@2.1.1: {}
 
   ansi-regex@3.0.1: {}
@@ -24449,11 +24443,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  babel-loader@10.0.0(@babel/core@7.29.16(supports-color@10.2.2))(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  babel-loader@10.0.0(@babel/core@7.29.16(supports-color@10.2.2))(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       '@babel/core': 7.29.16(supports-color@10.2.2)
       find-up: 5.0.0
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - supports-color
       - webpack-cli
@@ -25069,7 +25063,7 @@ snapshots:
 
   css-functions-list@3.3.3: {}
 
-  css-loader@6.11.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  css-loader@6.11.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       icss-utils: 5.1.0(postcss@8.5.23)
       postcss: 8.5.23
@@ -25080,7 +25074,7 @@ snapshots:
       postcss-value-parser: 4.2.0
       semver: 7.7.3
     optionalDependencies:
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - supports-color
       - webpack-cli
@@ -26650,7 +26644,7 @@ snapshots:
       statuses: 2.0.2
       toidentifier: 1.0.1
 
-  http-proxy-middleware@4.2.1:
+  http-proxy-middleware@4.2.2:
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
       httpxy: 0.5.6
@@ -26661,7 +26655,7 @@ snapshots:
       - supports-color
     optional: true
 
-  http-proxy-middleware@4.2.1(supports-color@10.2.2):
+  http-proxy-middleware@4.2.2(supports-color@10.2.2):
     dependencies:
       debug: 4.4.3(supports-color@10.2.2)
       httpxy: 0.5.6
@@ -28137,11 +28131,11 @@ snapshots:
 
   min-indent@1.0.1: {}
 
-  mini-css-extract-plugin@2.9.4(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  mini-css-extract-plugin@2.9.4(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
-      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       tapable: 2.3.4
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - supports-color
       - webpack-cli
@@ -28160,12 +28154,12 @@ snapshots:
 
   minimist@1.2.8: {}
 
-  minimizer-webpack-plugin@5.14.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  minimizer-webpack-plugin@5.14.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       jest-worker: 27.5.1
-      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       terser: 5.51.2
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     optionalDependencies:
       clean-css: 5.3.3
       cssnano: 7.1.9(postcss@8.5.23)
@@ -28180,12 +28174,12 @@ snapshots:
       - webpack-cli
       - webpack-dev-server
 
-  minimizer-webpack-plugin@5.14.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  minimizer-webpack-plugin@5.14.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       jest-worker: 27.5.1
-      schema-utils: 4.8.3(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      schema-utils: 4.8.3(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       terser: 5.51.2
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     optionalDependencies:
       clean-css: 5.3.3
       cssnano: 7.1.9(postcss@8.5.23)
@@ -28776,14 +28770,14 @@ snapshots:
       postcss: 8.5.23
       yaml: 2.8.3
 
-  postcss-loader@8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  postcss-loader@8.2.0(postcss@8.5.23)(supports-color@10.2.2)(typescript@6.0.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       cosmiconfig: 9.0.2(typescript@6.0.3)
       jiti: 2.7.0
       postcss: 8.5.23
       semver: 7.7.3
     optionalDependencies:
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - supports-color
       - typescript
@@ -29656,23 +29650,23 @@ snapshots:
       sass-embedded-win32-arm64: 1.97.3
       sass-embedded-win32-x64: 1.97.3
 
-  sass-loader@16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  sass-loader@16.0.5(sass-embedded@1.97.3)(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       neo-async: 2.6.2
     optionalDependencies:
       sass-embedded: 1.97.3
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - supports-color
       - webpack-cli
       - webpack-dev-server
 
-  sass-loader@16.0.5(sass-embedded@1.97.3)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  sass-loader@16.0.5(sass-embedded@1.97.3)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       neo-async: 2.6.2
     optionalDependencies:
       sass-embedded: 1.97.3
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - webpack-cli
       - webpack-dev-server
@@ -29685,27 +29679,27 @@ snapshots:
 
   scheduler@0.28.0: {}
 
-  schema-utils@4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  schema-utils@4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       '@types/json-schema': 7.0.15
       ajv: 8.20.0
       ajv-formats: 3.0.1(ajv@8.20.0)
       ajv-keywords: 5.1.0(ajv@8.20.0)
     optionalDependencies:
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - supports-color
       - webpack-cli
       - webpack-dev-server
 
-  schema-utils@4.8.3(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  schema-utils@4.8.3(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       '@types/json-schema': 7.0.15
       ajv: 8.20.0
       ajv-formats: 3.0.1(ajv@8.20.0)
       ajv-keywords: 5.1.0(ajv@8.20.0)
     optionalDependencies:
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - webpack-cli
       - webpack-dev-server
@@ -30450,13 +30444,13 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  thread-loader@4.0.4(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  thread-loader@4.0.4(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       json-parse-better-errors: 1.0.2
       loader-runner: 4.3.2
       neo-async: 2.6.2
-      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
     transitivePeerDependencies:
       - supports-color
       - webpack-cli
@@ -30970,7 +30964,7 @@ snapshots:
 
   webidl-conversions@8.0.1: {}
 
-  webpack-cli@7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  webpack-cli@7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       '@discoveryjs/json-ext': 1.1.0
       commander: 14.0.3
@@ -30979,16 +30973,16 @@ snapshots:
       import-local: 3.2.0
       interpret: 3.1.1
       rechoir: 0.8.0
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-merge: 6.0.1
     optionalDependencies:
       js-yaml: 5.4.1
       json5: 2.2.3
-      webpack-dev-server: 6.0.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack@5.113.0)
+      webpack-dev-server: 6.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack@5.113.0)
     transitivePeerDependencies:
       - supports-color
 
-  webpack-cli@7.2.1(js-yaml@5.4.1)(json5@2.2.3)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  webpack-cli@7.2.1(js-yaml@5.4.1)(json5@2.2.3)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       '@discoveryjs/json-ext': 1.1.0
       commander: 14.0.3
@@ -30997,21 +30991,21 @@ snapshots:
       import-local: 3.2.0
       interpret: 3.1.1
       rechoir: 0.8.0
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-merge: 6.0.1
     optionalDependencies:
       js-yaml: 5.4.1
       json5: 2.2.3
-      webpack-dev-server: 6.0.0(webpack-cli@7.2.1)(webpack@5.113.0)
+      webpack-dev-server: 6.1.0(webpack-cli@7.2.1)(webpack@5.113.0)
 
-  webpack-dev-middleware@8.6.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  webpack-dev-middleware@8.6.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       memfs: 4.80.0
       mime-db: 1.54.0
       range-parser: 1.3.0
-      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     optionalDependencies:
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
@@ -31020,14 +31014,14 @@ snapshots:
       - webpack-cli
       - webpack-dev-server
 
-  webpack-dev-middleware@8.6.0(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0):
+  webpack-dev-middleware@8.6.0(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0):
     dependencies:
       memfs: 4.80.0
       mime-db: 1.54.0
       range-parser: 1.3.0
-      schema-utils: 4.8.3(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      schema-utils: 4.8.3(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     optionalDependencies:
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
@@ -31036,7 +31030,7 @@ snapshots:
       - webpack-dev-server
     optional: true
 
-  webpack-dev-server@6.0.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack@5.113.0):
+  webpack-dev-server@6.1.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack@5.113.0):
     dependencies:
       '@types/bonjour': 3.5.13
       '@types/connect-history-api-fallback': 1.5.4
@@ -31045,33 +31039,32 @@ snapshots:
       '@types/serve-index': 1.9.4
       '@types/serve-static': 2.2.0
       '@types/ws': 8.18.2
-      ansi-html-community: 0.0.8
       bonjour-service: 1.4.4
       chokidar: 5.0.0
       compression: 1.8.2(supports-color@10.2.2)
       connect-history-api-fallback: 2.0.0
       express: 5.2.1(supports-color@10.2.2)
       graceful-fs: 4.2.11
-      http-proxy-middleware: 4.2.1(supports-color@10.2.2)
+      http-proxy-middleware: 4.2.2(supports-color@10.2.2)
       ipaddr.js: 2.5.0
       launch-editor: 2.14.2
       open: 11.0.4
       p-retry: 8.0.1
-      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       selfsigned: 5.5.0
       serve-index: 1.9.2(supports-color@10.2.2)
       tinyglobby: 0.2.17
-      webpack-dev-middleware: 8.6.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      webpack-dev-middleware: 8.6.0(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       ws: 8.23.1
     optionalDependencies:
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
-      webpack-cli: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
+      webpack-cli: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
       - utf-8-validate
 
-  webpack-dev-server@6.0.0(webpack-cli@7.2.1)(webpack@5.113.0):
+  webpack-dev-server@6.1.0(webpack-cli@7.2.1)(webpack@5.113.0):
     dependencies:
       '@types/bonjour': 3.5.13
       '@types/connect-history-api-fallback': 1.5.4
@@ -31080,27 +31073,26 @@ snapshots:
       '@types/serve-index': 1.9.4
       '@types/serve-static': 2.2.0
       '@types/ws': 8.18.2
-      ansi-html-community: 0.0.8
       bonjour-service: 1.4.4
       chokidar: 5.0.0
       compression: 1.8.2(supports-color@10.2.2)
       connect-history-api-fallback: 2.0.0
       express: 5.2.1
       graceful-fs: 4.2.11
-      http-proxy-middleware: 4.2.1
+      http-proxy-middleware: 4.2.2
       ipaddr.js: 2.5.0
       launch-editor: 2.14.2
       open: 11.0.4
       p-retry: 8.0.1
-      schema-utils: 4.8.3(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      schema-utils: 4.8.3(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       selfsigned: 5.5.0
       serve-index: 1.9.2(supports-color@10.2.2)
       tinyglobby: 0.2.17
-      webpack-dev-middleware: 8.6.0(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      webpack-dev-middleware: 8.6.0(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       ws: 8.23.1
     optionalDependencies:
-      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)
-      webpack-cli: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      webpack: 5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
+      webpack-cli: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -31117,7 +31109,7 @@ snapshots:
 
   webpack-virtual-modules@0.6.2: {}
 
-  webpack@5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0):
+  webpack@5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0):
     dependencies:
       '@types/estree': 1.0.10
       '@types/json-schema': 7.0.15
@@ -31130,13 +31122,13 @@ snapshots:
       events: 3.3.0
       graceful-fs: 4.2.11
       mime-db: 1.54.0
-      minimizer-webpack-plugin: 5.14.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
-      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      minimizer-webpack-plugin: 5.14.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
+      schema-utils: 4.8.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       tapable: 2.3.4
       watchpack: 2.6.4
       webpack-sources: 3.7.1
     optionalDependencies:
-      webpack-cli: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      webpack-cli: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     transitivePeerDependencies:
       - '@minify-html/node'
       - '@napi-rs/image'
@@ -31157,7 +31149,7 @@ snapshots:
       - uglify-js
       - webpack-dev-server
 
-  webpack@5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0):
+  webpack@5.113.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0):
     dependencies:
       '@types/estree': 1.0.10
       '@types/json-schema': 7.0.15
@@ -31170,13 +31162,13 @@ snapshots:
       events: 3.3.0
       graceful-fs: 4.2.11
       mime-db: 1.54.0
-      minimizer-webpack-plugin: 5.14.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
-      schema-utils: 4.8.3(webpack-cli@7.2.1)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      minimizer-webpack-plugin: 5.14.0(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
+      schema-utils: 4.8.3(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.113.0)
       tapable: 2.3.4
       watchpack: 2.6.4
       webpack-sources: 3.7.1
     optionalDependencies:
-      webpack-cli: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(webpack-dev-server@6.0.0)(webpack@5.113.0)
+      webpack-cli: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(webpack-dev-server@6.1.0)(webpack@5.113.0)
     transitivePeerDependencies:
       - '@minify-html/node'
       - '@napi-rs/image'
