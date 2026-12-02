@@ -144,12 +144,14 @@ function renderCard( { state = connectedAsOwner, data = {}, search = '', errorNo
 /**
  * Mock the next fetch response.
  *
- * @param {object}  body - The JSON body.
- * @param {boolean} ok   - Whether the response is a success.
+ * @param {object}  body   - The JSON body.
+ * @param {boolean} ok     - Whether the response is a success.
+ * @param {number}  status - The HTTP status.
  */
-function respondWith( body, ok = true ) {
+function respondWith( body, ok = true, status = ok ? 200 : 400 ) {
 	window.fetch.mockResolvedValueOnce( {
 		ok,
+		status,
 		json: () => Promise.resolve( body ),
 	} );
 }
@@ -413,6 +415,22 @@ describe( 'Connectors card', () => {
 
 			await expect( screen.findByText( 'The site said no.' ) ).resolves.toBeInTheDocument();
 			expect( screen.getByRole( 'button', { name: 'Connect' } ) ).toBeEnabled();
+		} );
+
+		it( 'reads the connect permission error by its HTTP status', async () => {
+			const { user } = renderCard( { state: neverConnected } );
+			const body = {
+				code: 'invalid_user_permission_jetpack_connect',
+				message: '',
+				data: { status: 401 },
+			};
+			respondWith( body, false, 401 );
+
+			await user.click( screen.getByRole( 'button', { name: 'Connect' } ) );
+
+			await expect(
+				screen.findByText( 'Your session expired. Reload the page and try again.' )
+			).resolves.toBeInTheDocument();
 		} );
 
 		it( 'shows the auth error the server passed back after an aborted authorization', () => {
