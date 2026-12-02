@@ -223,6 +223,45 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		$this->assertSame( '(max-width: 600px) calc(100vw * 8.000), 1280px', $tags->get_attribute( 'sizes' ) );
 	}
 
+	public function test_featured_image_renders_sized_responsive_poster() {
+		$attachment_id = $this->create_cover_attachment( 'featured-cover' );
+		$post_id       = $this->create_episode_post();
+		set_post_thumbnail( $post_id, $attachment_id );
+
+		$result = Podcast_Episode_Block::render_block(
+			array_merge( $this->default_attrs, array( 'mediaUrl' => 'https://example.com/episode.mp3' ) ),
+			'',
+			$this->block_ctx( $post_id )
+		);
+		wp_delete_post( $post_id, true );
+
+		$tags = new \WP_HTML_Tag_Processor( $result );
+		$this->assertTrue( $tags->next_tag( 'IMG' ) );
+		$this->assertStringEndsWith( '/featured-cover-768x768.jpg', $tags->get_attribute( 'src' ) );
+		$this->assertNotNull( $tags->get_attribute( 'srcset' ) );
+	}
+
+	public function test_cover_saved_as_original_of_scaled_attachment_is_sized() {
+		$attachment_id = $this->create_cover_attachment( 'big-scaled' );
+		$image_meta    = wp_get_attachment_metadata( $attachment_id );
+
+		$image_meta['original_image'] = 'big.jpg';
+		wp_update_attachment_metadata( $attachment_id, $image_meta );
+
+		$result = $this->render(
+			array(
+				'coverArt' => array(
+					'id'  => $attachment_id,
+					'url' => dirname( wp_get_attachment_url( $attachment_id ) ) . '/big.jpg',
+				),
+			)
+		);
+
+		$tags = new \WP_HTML_Tag_Processor( $result );
+		$this->assertTrue( $tags->next_tag( 'IMG' ) );
+		$this->assertNotNull( $tags->get_attribute( 'srcset' ) );
+	}
+
 	/**
 	 * @param string $cover_url Saved cover URL, paired with the attachment's ID.
 	 * @param bool   $sized     Whether the URL belongs to the attachment, so the block sizes it.
@@ -266,6 +305,13 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 			'other file, same ID'        => array( 'https://example.org/files/2026/06/imported-cover.jpg', false ),
 			'same path on another host'  => array( 'https://old.example.net/files/2026/06/episode-cover.jpg', false ),
 			'CDN copy from another site' => array( 'https://cdn.example.org/site-b/2026/06/episode-cover.jpg?ssl=1', false ),
+			'root-relative URL'          => array( '/files/2026/06/episode-cover.jpg', true ),
+			'protocol-relative URL'      => array( '//example.org/files/2026/06/episode-cover.jpg', true ),
+			'HTTP copy before HTTPS'     => array( 'http://example.org/files/2026/06/episode-cover.jpg', true ),
+			'percent-encoded filename'   => array( 'https://example.org/files/2026/06/episode%2Dcover.jpg', true ),
+			'non-HTTP scheme'            => array( 'ftp://example.org/files/2026/06/episode-cover.jpg', false ),
+			'URL with credentials'       => array( 'https://user:pass@example.org/files/2026/06/episode-cover.jpg', false ),
+			'URL without a filename'     => array( 'https://example.org/files/2026/06/', false ),
 		);
 	}
 
