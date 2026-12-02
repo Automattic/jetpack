@@ -75,6 +75,16 @@ export {
 export type { StatsAiProvider, StatsAiProviderBot, StatsAiProvidersReport } from './ai-providers';
 export { sanitizeStatsTopAiUrlsResponse } from './top-ai-urls';
 export type { StatsTopAiUrl, StatsTopAiUrlsReport } from './top-ai-urls';
+export {
+	mergeStatsBotActivityComparisonRows,
+	sanitizeStatsBotActivityResponse,
+} from './bot-activity';
+export type {
+	StatsBotActivityBot,
+	StatsBotActivityComparisonGroup,
+	StatsBotActivityGroup,
+	StatsBotActivityReport,
+} from './bot-activity';
 export { EDGE_REQUEST_SOURCES, sanitizeStatsEdgeBotRequestsResponse } from './edge-bot-requests';
 export type {
 	EdgeRequestSource,

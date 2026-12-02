@@ -1,3 +1,10 @@
+/**
+ * Internal dependencies
+ */
+import { StatsResponseShapeError } from '../../../utils/api-error';
+import { sanitizeStatsAiProvidersResponse } from '../ai-providers';
+import { sanitizeStatsBotActivityResponse } from '../bot-activity';
+import { sanitizeStatsEdgeBotRequestsResponse } from '../edge-bot-requests';
 import {
 	flattenStatsLeaves,
 	getStatsBuckets,
@@ -233,5 +240,15 @@ describe( 'Stats report utilities', () => {
 		const capped = merge( 1 );
 		expect( capped.rows.map( row => row.key ) ).toEqual( [ 'visible' ] );
 		expect( capped.hasComparison ).toBe( false );
+	} );
+} );
+
+describe( 'stats/ua-queries sanitizers', () => {
+	it.each( [
+		[ 'bot-activity', sanitizeStatsBotActivityResponse ],
+		[ 'ai-providers-with-drill', sanitizeStatsAiProvidersResponse ],
+		[ 'edge-bot-requests', sanitizeStatsEdgeBotRequestsResponse ],
+	] )( '%s reads a wrapped answer as unusable, not as a period with no rows', ( _, sanitize ) => {
+		expect( () => sanitize( { error: 'ua_query_error' } ) ).toThrow( StatsResponseShapeError );
 	} );
 } );

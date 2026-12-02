@@ -2,7 +2,7 @@
  * External dependencies
  */
 import {
-	isAiProvidersRangeTooLong,
+	isEdgeWindowTooLong,
 	useStatsAiProviders,
 	withoutComparison,
 } from '@jetpack-premium-analytics/data';
@@ -52,7 +52,7 @@ function TopAiCompaniesInner() {
 	// The widget shows no comparison yet, so the comparison period is not requested.
 	const params = useMemo( () => withoutComparison( reportParams ), [ reportParams ] );
 	const { primary, isLoading, isFetching, isError, error, refetch } = useStatsAiProviders( params );
-	const isRangeTooLong = isAiProvidersRangeTooLong( reportParams );
+	const isRangeTooLong = isEdgeWindowTooLong( reportParams );
 	// A window too long to request still holds the previous window's rows as placeholder data.
 	const providers = isRangeTooLong ? undefined : primary.data?.data;
 	const rows = useMemo(
