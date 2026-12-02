@@ -3,10 +3,13 @@
 .sections {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
+	// Each section keeps its own height beside a taller partner.
+	align-items: start;
 	gap: calc(var(--spacing-base) * 3); // 24px
 	margin-block-end: calc(var(--spacing-base) * 3);
 
-	// Two sections to a row once each half fits two items to a row.
+	// The first breakpoint where each half fits two items,
+	// even beside WordPress.com's wider sidebar.
 	@media (min-width: breakpoints.$break-wide) {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 
