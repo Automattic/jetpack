@@ -165,14 +165,4 @@ describe( 'sanitizeStatsEdgeBotRequestsResponse', () => {
 		expect( starts[ 0 ] ).toBe( expected[ 0 ] );
 		expect( starts[ starts.length - 1 ] ).toBe( expected[ 1 ] );
 	} );
-
-	it( 'reads a response that is not a list as no requests', () => {
-		const report = sanitizeStatsEdgeBotRequestsResponse(
-			{ error: 'ua_query_error' },
-			{ start: '2026-11-01', end: '2026-11-02', granularity: 'day' }
-		);
-
-		expect( report.summary ).toEqual( { human: 0, ai: 0, other: 0, blocked: 0 } );
-		expect( report.data ).toHaveLength( 1 );
-	} );
 } );

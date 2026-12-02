@@ -7,6 +7,7 @@ type ApiSettings = {
 	videopress_player_preload_disabled: boolean;
 	videopress_inline_player_enabled: boolean;
 	videopress_share_menu_disabled: boolean;
+	videopress_download_disabled: boolean;
 	site_is_private: boolean;
 	site_type: string;
 };
@@ -17,6 +18,7 @@ export type Settings = {
 	videoPressPlayerPreloadDisabled: boolean;
 	videoPressInlinePlayerEnabled: boolean;
 	videoPressShareMenuDisabled: boolean;
+	videoPressDownloadDisabled: boolean;
 	siteIsPrivate: boolean;
 	siteType: string;
 };
@@ -29,6 +31,7 @@ export type SettingsPatch = Partial<
 		| 'videoPressPlayerPreloadDisabled'
 		| 'videoPressInlinePlayerEnabled'
 		| 'videoPressShareMenuDisabled'
+		| 'videoPressDownloadDisabled'
 	>
 >;
 
@@ -80,6 +83,7 @@ function fromApi( raw: ApiSettings ): Settings {
 		videoPressPlayerPreloadDisabled: raw.videopress_player_preload_disabled,
 		videoPressInlinePlayerEnabled: raw.videopress_inline_player_enabled,
 		videoPressShareMenuDisabled: raw.videopress_share_menu_disabled,
+		videoPressDownloadDisabled: raw.videopress_download_disabled,
 		siteIsPrivate: raw.site_is_private,
 		siteType: raw.site_type,
 	};
@@ -119,6 +123,7 @@ export function useUpdateSettings() {
 					| 'videopress_player_preload_disabled'
 					| 'videopress_inline_player_enabled'
 					| 'videopress_share_menu_disabled'
+					| 'videopress_download_disabled'
 				>
 			> = {};
 			if ( patch.videoPressVideosPrivateForSite !== undefined ) {
@@ -135,6 +140,9 @@ export function useUpdateSettings() {
 			}
 			if ( patch.videoPressShareMenuDisabled !== undefined ) {
 				data.videopress_share_menu_disabled = patch.videoPressShareMenuDisabled;
+			}
+			if ( patch.videoPressDownloadDisabled !== undefined ) {
+				data.videopress_download_disabled = patch.videoPressDownloadDisabled;
 			}
 			if ( Object.keys( data ).length === 0 ) {
 				return;

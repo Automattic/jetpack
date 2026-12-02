@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Admin shell: Keep showing a dashboard's loading header and progress bar when you leave it and come back before it opens.

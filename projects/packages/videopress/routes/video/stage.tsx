@@ -160,6 +160,7 @@ const Editor = ( {
 	const { createInfoNotice } = useDispatch( noticesStore );
 	const { hasConnectionError } = useConnectionErrorNotice();
 	const shareMenuDisabled = useSettings().data?.videoPressShareMenuDisabled ?? false;
+	const downloadDisabled = useSettings().data?.videoPressDownloadDisabled ?? false;
 	const isPendingUpload = Boolean( upload && video.id === upload.id );
 	const showVideoNav = isChaptersEditorEnabled() || isTrimCutEnabled();
 
@@ -344,6 +345,7 @@ const Editor = ( {
 							displayEmbed={ values.displayEmbed }
 							allowDownloads={ values.allowDownloads }
 							shareMenuDisabledForSite={ shareMenuDisabled }
+							downloadDisabledForSite={ downloadDisabled }
 							onChange={ update }
 						/>
 						<RatingCard value={ values.rating } onChange={ onRatingChange } />

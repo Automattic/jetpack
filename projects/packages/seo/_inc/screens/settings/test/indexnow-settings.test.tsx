@@ -53,10 +53,10 @@ it( 'draws the preloaded toggle at once and keeps a save for the next visit', as
 	).toBeChecked();
 } );
 
-it( 'reads the status only after a save that outlived the previous tab', async () => {
+it( 'neither reads nor saves until a save that outlived the previous tab settles', async () => {
 	apiFetch.mockResolvedValueOnce( status );
 	const { unmount } = render( <IndexnowSettings isSaving={ false } /> );
-	const toggle = await screen.findByRole( 'switch', {
+	const first = await screen.findByRole( 'switch', {
 		name: 'Notify search engines when content changes',
 	} );
 	let finishSave: ( value: unknown ) => void = () => {};
@@ -67,19 +67,25 @@ it( 'reads the status only after a save that outlived the previous tab', async (
 			} )
 	);
 	// eslint-disable-next-line testing-library/prefer-user-event -- Match the existing settings tests.
-	fireEvent.click( toggle );
+	fireEvent.click( first );
 	unmount();
-	apiFetch.mockResolvedValueOnce( { ...status, enabled: true } );
+	( window as unknown as { JetpackScriptData: unknown } ).JetpackScriptData = {
+		seo: { preload: { '/jetpack/v4/seo/indexnow': { body: status } } },
+	};
+	apiFetch.mockImplementationOnce( () => new Promise( () => {} ) );
 	render( <IndexnowSettings isSaving={ false } /> );
+	const toggle = screen.getByRole( 'switch', {
+		name: 'Notify search engines when content changes',
+	} );
+	await waitFor( () => expect( toggle ).toHaveAttribute( 'aria-disabled', 'true' ) );
+	// eslint-disable-next-line testing-library/prefer-user-event -- Match the existing settings tests.
+	fireEvent.click( toggle );
 	expect( apiFetch ).toHaveBeenCalledTimes( 2 );
 	await act( async () => {
 		finishSave( { ...status, enabled: true } );
 	} );
-	await waitFor( () =>
-		expect(
-			screen.getByRole( 'switch', { name: 'Notify search engines when content changes' } )
-		).toBeChecked()
-	);
+	await waitFor( () => expect( toggle ).toBeChecked() );
+	expect( toggle ).not.toHaveAttribute( 'aria-disabled', 'true' );
 	expect( apiFetch ).toHaveBeenCalledTimes( 3 );
 } );
 

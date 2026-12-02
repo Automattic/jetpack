@@ -4,7 +4,6 @@
 import { formatMetricValue } from '@jetpack-premium-analytics/formatters';
 import {
 	ComparativeBarChart,
-	DIMMED_SERIES_OPACITY,
 	HEADLINE_COUNT_FORMAT,
 	MetricWithComparison,
 	SeriesIndicator,
@@ -17,7 +16,6 @@ import {
 	type ReportParamsFieldAttributes,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __, sprintf } from '@wordpress/i18n';
-import clsx from 'clsx';
 import { useCallback, useMemo, useState } from 'react';
 /**
  * Internal dependencies
@@ -31,9 +29,7 @@ import type {
 } from './widget';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { RequestSource } from './use-requests-by-source';
-import type { CSSProperties, ComponentProps } from 'react';
-
-const totalsStyle = { '--dimmed-series-opacity': DIMMED_SERIES_OPACITY } as CSSProperties;
+import type { ComponentProps } from 'react';
 
 type RequestsBySourceRenderAttributes = RequestsBySourceAttributes &
 	Partial< ReportParamsFieldAttributes >;
@@ -74,12 +70,11 @@ function SourceTotal( {
 			>
 				<span className={ styles.label }>
 					{ /* A line for the outlined areas, a block for the bars, as the tooltip marks them. */ }
-					<span className={ clsx( styles.marker, { [ styles.isDimmed ]: isDimmed } ) }>
-						<SeriesIndicator
-							indicatorType={ chartType === 'bar' ? 'rect' : 'line' }
-							style={ indicatorStyle }
-						/>
-					</span>
+					<SeriesIndicator
+						indicatorType={ chartType === 'bar' ? 'rect' : 'line' }
+						style={ indicatorStyle }
+						dimmed={ isDimmed }
+					/>
 					{ source.label }
 				</span>
 				<MetricWithComparison
@@ -88,6 +83,7 @@ function SourceTotal( {
 					dataFormat={ HEADLINE_COUNT_FORMAT }
 					fontSize="2xl"
 					wrap="wrap"
+					className={ styles.figure }
 				/>
 				{ source.share !== null && (
 					<span className={ styles.share }>
@@ -133,7 +129,7 @@ function RequestsBySourceInner( { chartType, interval }: RequestsBySourceInnerPr
 			setEmphasizedKey( current => ( current === key ? null : key ) ),
 		[]
 	);
-	const emphasizedIndex = sources.findIndex( source => source.key === emphasizedKey );
+	const emphasizedLabel = sources.find( source => source.key === emphasizedKey )?.label ?? null;
 
 	return (
 		<div className={ styles.root }>
@@ -161,39 +157,42 @@ function RequestsBySourceInner( { chartType, interval }: RequestsBySourceInnerPr
 				}
 			>
 				<div className={ styles.body }>
-					{ /* The markers fade as far as the chart's series do. */ }
-					<ul className={ styles.totals } style={ totalsStyle }>
+					<ul className={ styles.totals }>
 						{ sources.map( ( source, index ) => (
 							<SourceTotal
 								key={ source.key }
 								source={ source }
 								indicatorStyle={ seriesStyles[ index ] }
 								chartType={ chartType }
-								isPressed={ index === emphasizedIndex }
-								isDimmed={ emphasizedIndex !== -1 && index !== emphasizedIndex }
+								isPressed={ source.key === emphasizedKey }
+								isDimmed={ emphasizedKey !== null && source.key !== emphasizedKey }
 								onToggle={ toggleEmphasis }
 							/>
 						) ) }
 					</ul>
-					{ chartType === 'bar' ? (
-						<ComparativeBarChart
-							className={ styles.chart }
-							series={ series }
-							layout="stacked"
-							showLegend={ false }
-							emphasizedSeries={ sources[ emphasizedIndex ]?.label ?? null }
-							dataFormat={ HEADLINE_COUNT_FORMAT }
-							tickResolution={ period }
-						/>
-					) : (
-						<StackedAreaChart
-							className={ styles.chart }
-							series={ series }
-							dataFormat={ HEADLINE_COUNT_FORMAT }
-							tickResolution={ period }
-							emphasizedIndex={ emphasizedIndex === -1 ? null : emphasizedIndex }
-						/>
-					) }
+					<div className={ styles.chartArea }>
+						{ chartType === 'bar' ? (
+							<ComparativeBarChart
+								className={ styles.chart }
+								series={ series }
+								layout="stacked"
+								showLegend={ false }
+								emphasizedSeries={ emphasizedLabel }
+								dataFormat={ HEADLINE_COUNT_FORMAT }
+								tickResolution={ period }
+								compactWhenShort
+							/>
+						) : (
+							<StackedAreaChart
+								className={ styles.chart }
+								series={ series }
+								dataFormat={ HEADLINE_COUNT_FORMAT }
+								tickResolution={ period }
+								emphasizedSeries={ emphasizedLabel }
+								compactWhenShort
+							/>
+						) }
+					</div>
 				</div>
 			</WidgetState>
 		</div>
