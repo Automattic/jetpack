@@ -1458,6 +1458,13 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 					$updated[ $key ] = $this->get_site_mcp_abilities();
 					break;
 
+				case 'highlander_comment_form_prompt':
+					$value = wp_kses( $value, array() );
+					if ( update_option( $key, $value ) ) {
+						$updated[ $key ] = $value;
+					}
+					break;
+
 				default:
 					// allow future versions of this endpoint to support additional settings keys.
 					if ( has_filter( 'site_settings_endpoint_update_' . $key ) ) {
@@ -1492,7 +1499,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 
 		if ( $jetpack_relatedposts_options !== array() ) {
 			// track new jetpack_relatedposts options against old.
-			$old_relatedposts_options = Jetpack_Options::get_option( 'relatedposts' );
+			$old_relatedposts_options = Jetpack_Options::get_option( 'relatedposts', array() );
 
 			$jetpack_relatedposts_options_to_save = $old_relatedposts_options;
 			foreach ( $jetpack_relatedposts_options as $key => $value ) {

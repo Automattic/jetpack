@@ -2,6 +2,33 @@
 
 ### This is a list detailing changes for the Jetpack RNA Connection Component releases.
 
+## [2.21.1] - 2026-12-01
+### Changed
+- Update dependencies.
+
+## [2.21.0] - 2026-11-30
+### Added
+- Safe Mode: Add a step-by-step guide to the new Safe Mode screen, for administrators who are not sure which answer fits. [#55389]
+- Safe Mode: Add the "Another address for this same site" answer and its result to the new Safe Mode screen. [#55182]
+- Safe Mode: Record Tracks events when the new Safe Mode screen is seen, when its questions and step-by-step guide are used, and when its actions start, succeed, or fail. [#55183]
+- Safe Mode: Tell the admin when a failed fresh connection has left the site disconnected. [#55384]
+- Safe Mode screen: Leave or reload the page after an action by default, and export `onIdentityCrisisActionSuccess` for hosts that change one action. [#55181]
+
+### Changed
+- Safe Mode: Improve the design of the new screen, behind a feature flag, and disable a host's own actions while an action runs. [#55460]
+- Share one set of messages for failed requests to the site’s REST API between the connect screen and Safe Mode, worded to fit any request. [#55435]
+
+### Fixed
+- Safe Mode: On the new screen, behind the `connection-idc-screen` flag, keep offering only Try again once a failed fresh connection has disconnected the site, also after a later failure or reopening the screen, and only Reload once the site has left Safe Mode in another tab. [#55402]
+
+## [2.20.0] - 2026-11-23
+### Added
+- Add a getIdentityCrisis selector for the Safe Mode state. [#55014]
+- Add a `from` option to useIdentityCrisisActions(), and connection_safe_mode_notice and my_jetpack_safe_mode to CONNECTION_FROM. [#55099]
+- Add the building blocks for the new Safe Mode screen: an actions hook, a layout, an address diagram, migrated and non-admin views, and error messages that name the cause. [#55022]
+- Safe Mode: Add the question flow to the new Safe Mode screen. [#55143]
+- Safe Mode: Let the new Safe Mode screen run on the Connectors card, including on a site where Safe Mode is already confirmed. [#55167]
+
 ## [2.19.1] - 2026-11-17
 ### Changed
 - Update dependencies.
@@ -1622,6 +1649,9 @@
 - `Main` and `ConnectUser` components added.
 - `JetpackRestApiClient` API client added.
 
+[2.21.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.0...v2.21.1
+[2.21.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.20.0...v2.21.0
+[2.20.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.19.1...v2.20.0
 [2.19.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.19.0...v2.19.1
 [2.19.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.18.0...v2.19.0
 [2.18.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.17.0...v2.18.0

@@ -102,6 +102,7 @@ class Jetpack_Settings_React_Page extends Jetpack_Admin_Page {
 		if (
 			( new Host() )->is_wpcom_simple()
 			|| ! file_exists( JETPACK__PLUGIN_DIR . 'build/build.php' )
+			|| ! $this->should_add_page()
 			|| ! $this->can_access_settings()
 			|| $this->block_page_rendering_for_idc()
 		) {
@@ -251,7 +252,7 @@ class Jetpack_Settings_React_Page extends Jetpack_Admin_Page {
 	/**
 	 * The tabs Settings still shows this user once settings move to My Jetpack, which the sidebar entry and the nav both follow.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @return string[]|null Tab routes without the slash, or null while settings stay here: consolidation is off, or the user cannot manage modules.
 	 */
