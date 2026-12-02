@@ -39,6 +39,7 @@ class Meta_Tags {
 		'nextgen-facebook/nextgen-facebook.php',                 // NextGEN Facebook OG.
 		'social-networks-auto-poster-facebook-twitter-g/NextScripts_SNAP.php', // NextScripts SNAP.
 		'og-tags/og-tags.php',                                   // OG Tags.
+		'og/og.php',                                             // OG — Better Share on Social Media.
 		'opengraph/opengraph.php',                               // Open Graph.
 		'open-graph-protocol-framework/open-graph-protocol-framework.php', // Open Graph Protocol Framework.
 		'seo-facebook-comments/seofacebook.php',                 // SEO Facebook Comments.

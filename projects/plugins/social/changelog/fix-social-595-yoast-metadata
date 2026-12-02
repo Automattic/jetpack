@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Avoid duplicate social metadata when Yoast SEO is active, preserving fallback tags for disabled Yoast output.
+Avoid duplicate Open Graph and X card tags when Yoast SEO or the OG plugin outputs its own.
