@@ -643,6 +643,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			'detail no post'   => array( 'get_post_detail', array( 'post_id' => 999999 ), 'jetpack_stats_post_not_found' ),
 			'detail private'   => array( 'get_post_detail', array( 'post_id' => 'private' ), 'jetpack_stats_post_not_found' ),
 			'detail draft'     => array( 'get_post_detail', array( 'post_id' => 'draft' ), 'jetpack_stats_post_not_found' ),
+			'detail feedback'  => array( 'get_post_detail', array( 'post_id' => 'feedback' ), 'jetpack_stats_post_not_found' ),
 			'video missing'    => array( 'get_video_stats', array( 'video_id' => 0 ), 'jetpack_stats_missing_video_id' ),
 			'video date'       => array(
 				'get_video_stats',
@@ -669,14 +670,17 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	#[DataProvider( 'provide_invalid_reader_input' )]
 	public function test_reader_refuses_invalid_input( string $reader, array $input, string $code ): void {
-		// A post or video the subscriber cannot open on the site, named by its status.
-		$key = isset( $input['video_id'] ) ? 'video_id' : 'post_id';
-		if ( in_array( $input[ $key ] ?? null, array( 'private', 'draft' ), true ) ) {
+		// A post or video the subscriber cannot open on the site, named by its status, or by a type that has no page.
+		$key   = isset( $input['video_id'] ) ? 'video_id' : 'post_id';
+		$named = $input[ $key ] ?? null;
+		if ( in_array( $named, array( 'private', 'draft', 'feedback' ), true ) ) {
+			$pageless = 'feedback' === $named;
+			register_post_type( 'feedback', array( 'public' => false ) );
 			$input[ $key ] = wp_insert_post(
 				array(
 					'post_title'  => 'Unannounced',
-					'post_type'   => 'video_id' === $key ? 'attachment' : 'post',
-					'post_status' => $input[ $key ],
+					'post_type'   => $pageless ? 'feedback' : ( 'video_id' === $key ? 'attachment' : 'post' ),
+					'post_status' => $pageless ? 'publish' : $named,
 				)
 			);
 			wp_set_current_user( self::$subscriber_id );
@@ -684,6 +688,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$this->filter_wpcom_stats( array() );
 
 		$result = Stats_Abilities::$reader( $input );
+		unregister_post_type( 'feedback' );
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( $code, $result->get_error_code() );

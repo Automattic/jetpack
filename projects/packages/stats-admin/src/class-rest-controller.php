@@ -700,7 +700,9 @@ class REST_Controller {
 		}
 
 		// Stats access can go to any role, so a post the user cannot open on the site reads as a missing one.
-		if ( ! is_post_publicly_viewable( $post ) && ! current_user_can( 'read_post', $post->ID ) ) {
+		// A type with no page of its own, like a form response, maps `read_post` to plain `read` once published.
+		$can_open = is_post_type_viewable( $post->post_type ) && ( is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID ) );
+		if ( ! $can_open ) {
 			return null;
 		}
 

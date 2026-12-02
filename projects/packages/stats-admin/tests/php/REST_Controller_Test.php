@@ -439,10 +439,12 @@ class REST_Controller_Test extends Stats_TestCase {
 			return $caps;
 		};
 		add_filter( 'user_has_cap', $grant_view_stats );
-		$read = function ( string $status ) {
+		register_post_type( 'feedback', array( 'public' => false ) );
+		$read = function ( string $status, string $type = 'post' ) {
 			$post_id = wp_insert_post(
 				array(
 					'post_title'  => 'Plans',
+					'post_type'   => $type,
 					'post_status' => $status,
 					'post_author' => $this->admin_id,
 				)
@@ -450,13 +452,16 @@ class REST_Controller_Test extends Stats_TestCase {
 			return $this->server->dispatch( new WP_REST_Request( 'GET', "/jetpack/v4/stats-app/sites/999/posts/$post_id" ) )->get_data();
 		};
 
-		$private = $read( 'private' );
-		$draft   = $read( 'draft' );
-		$public  = $read( 'publish' );
+		$private  = $read( 'private' );
+		$draft    = $read( 'draft' );
+		$feedback = $read( 'publish', 'feedback' );
+		$public   = $read( 'publish' );
 		remove_filter( 'user_has_cap', $grant_view_stats );
+		unregister_post_type( 'feedback' );
 
 		$this->assertNull( $private );
 		$this->assertNull( $draft );
+		$this->assertNull( $feedback );
 		$this->assertSame( 'Plans', $public['title'] );
 	}
 

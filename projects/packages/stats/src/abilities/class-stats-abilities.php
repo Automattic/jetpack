@@ -1755,7 +1755,11 @@ class Stats_Abilities extends Registrar {
 	 * @return bool
 	 */
 	private static function can_open_post( $post ): bool {
-		return $post instanceof \WP_Post && ( is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID ) );
+		// A type with no page of its own, like a form response, maps `read_post` to plain `read` once published.
+		if ( ! $post instanceof \WP_Post || ! is_post_type_viewable( $post->post_type ) ) {
+			return false;
+		}
+		return is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID );
 	}
 
 	/**
