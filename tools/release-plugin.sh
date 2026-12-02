@@ -124,7 +124,7 @@ function find_base_branch {
 			BASE_BRANCH=$potential_base_branch
 			base_ver=$branch_ver
 		fi
-	done < <(git ls-remote --heads origin "refs/heads/$prefix/branch-$stable" "refs/heads/$prefix/branch-${stable}[.-]*" | sed 's|.*refs/heads/||' | grep -vE -- '-(vip|a\.)')
+	done < <(git ls-remote --heads origin "refs/heads/$prefix/branch-$stable" "refs/heads/$prefix/branch-${stable}[.-]*" | sed 's|.*refs/heads/||' | grep -vE -- '-a\.')
 	[[ -n $BASE_BRANCH ]] || die "No release branch found for $PLUGIN $VERSION."
 	echo "Found base release branch: $BASE_BRANCH"
 }
