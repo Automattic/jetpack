@@ -8,7 +8,6 @@
 namespace Automattic\Jetpack\Forms\Dashboard;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
-use Automattic\Jetpack\Forms\Jetpack_Forms;
 use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -23,8 +22,6 @@ use WorDBless\BaseTestCase;
  */
 #[CoversClass( Dashboard::class )]
 class Dashboard_Test extends BaseTestCase {
-
-	private const NOTES_FLAG_FILTER = 'jetpack_feature_flag_enabled_' . Jetpack_Forms::RESPONSE_NOTES_FLAG;
 
 	/**
 	 * Function names captured from _doing_it_wrong() during a test.
@@ -58,9 +55,6 @@ class Dashboard_Test extends BaseTestCase {
 		// runs next, which decides is_admin() and is_jetpack_forms_admin_page().
 		global $current_screen;
 		$current_screen = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test teardown.
-
-		remove_all_filters( 'jetpack_forms_notes_enable' );
-		remove_all_filters( self::NOTES_FLAG_FILTER );
 
 		parent::tear_down();
 	}
@@ -419,40 +413,19 @@ class Dashboard_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Test is_notes_enabled follows the forms-response-notes feature flag
-	 *
-	 * @dataProvider provide_notes_flag_states
-	 *
-	 * @param bool $flag_on Whether the flag is forced on.
+	 * Test is_notes_enabled returns false by default
 	 */
-	#[DataProvider( 'provide_notes_flag_states' )]
-	public function test_is_notes_enabled_follows_feature_flag( $flag_on ) {
-		if ( $flag_on ) {
-			add_filter( self::NOTES_FLAG_FILTER, '__return_true' );
-		}
-		$this->assertSame( $flag_on, Dashboard::is_notes_enabled() );
+	public function test_is_notes_enabled_default() {
+		$this->assertFalse( Dashboard::is_notes_enabled() );
 	}
 
 	/**
-	 * Flag states for test_is_notes_enabled_follows_feature_flag.
-	 *
-	 * @return array
+	 * Test is_notes_enabled returns true when filter is applied
 	 */
-	public static function provide_notes_flag_states() {
-		return array(
-			'flag off (default)' => array( false ),
-			'flag on'            => array( true ),
-		);
-	}
-
-	/**
-	 * Test the deprecated jetpack_forms_notes_enable filter still enables notes
-	 */
-	public function test_is_notes_enabled_with_deprecated_filter() {
-		$this->capture_deprecations();
+	public function test_is_notes_enabled_with_filter() {
 		add_filter( 'jetpack_forms_notes_enable', '__return_true' );
 		$this->assertTrue( Dashboard::is_notes_enabled() );
-		$this->assertSame( array( 'jetpack_forms_notes_enable' ), $this->deprecations );
+		remove_filter( 'jetpack_forms_notes_enable', '__return_true' );
 	}
 
 	/**

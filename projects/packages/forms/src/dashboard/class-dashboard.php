@@ -10,10 +10,8 @@ namespace Automattic\Jetpack\Forms\Dashboard;
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
-use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Forms\ContactForm\Contact_Form;
 use Automattic\Jetpack\Forms\ContactForm\Contact_Form_Plugin;
-use Automattic\Jetpack\Forms\Jetpack_Forms;
 use Automattic\Jetpack\Tracking;
 use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills;
 
@@ -797,18 +795,15 @@ class Dashboard {
 	 * @return boolean
 	 */
 	public static function is_notes_enabled() {
-		$enabled = Feature_Flags::is_enabled( Jetpack_Forms::RESPONSE_NOTES_FLAG );
-
 		/**
 		* Enable form notes feature in Jetpack Forms .
 		*
 		* @module contact-form
 		* @since 7.3.0
-		* @deprecated $$next-version$$ Use the forms-response-notes feature flag instead.
 		*
-		* @param bool $enabled Should the form notes feature be enabled? Defaults to the feature flag.
+		* @param bool $enabled Should the form notes feature be enabled? Defaults to false.
 		*/
-		return (bool) apply_filters_deprecated( 'jetpack_forms_notes_enable', array( $enabled ), 'jetpack-forms-$$next-version$$', 'jetpack_feature_flag_enabled_' . Jetpack_Forms::RESPONSE_NOTES_FLAG );
+		return apply_filters( 'jetpack_forms_notes_enable', false );
 	}
 
 	/**
