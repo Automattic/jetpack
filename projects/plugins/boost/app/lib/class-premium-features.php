@@ -33,6 +33,13 @@ class Premium_Features {
 	const CLOUD_CSS_ACTIVATED_OPTION = 'jetpack_boost_cloud_css_plan_activated';
 
 	/**
+	 * Unfiltered features fetched in this request, by site ID.
+	 *
+	 * @var array<int, string[]>
+	 */
+	private static $request_features = array();
+
+	/**
 	 * Record a verified plan baseline when the site connects, without activating Cloud CSS.
 	 *
 	 * @since 4.8.2
@@ -106,6 +113,12 @@ class Premium_Features {
 	public static function get_features( &$verified = null ) {
 		$available_features = Transient::get( self::TRANSIENT_KEY, false );
 		$verified           = false;
+		$site_id            = get_current_blog_id();
+
+		if ( ! is_array( $available_features ) ) {
+			// A concurrent cache write can leave this request seeing a cache miss after it fetches.
+			$available_features = self::$request_features[ $site_id ] ?? false;
+		}
 
 		if ( ! is_array( $available_features ) ) {
 			$available_features = Boost_API::get( 'features' );
@@ -113,6 +126,7 @@ class Premium_Features {
 			if ( ! $verified ) {
 				$available_features = array();
 			}
+			self::$request_features[ $site_id ] = $available_features;
 			Transient::set( self::TRANSIENT_KEY, $available_features, $verified ? 3 * DAY_IN_SECONDS : 5 * MINUTE_IN_SECONDS );
 		}
 
@@ -169,6 +183,7 @@ class Premium_Features {
 	}
 
 	public static function clear_cache() {
+		unset( self::$request_features[ get_current_blog_id() ] );
 		Transient::delete( self::TRANSIENT_KEY );
 	}
 }

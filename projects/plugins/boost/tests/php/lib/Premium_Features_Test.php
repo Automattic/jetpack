@@ -18,6 +18,8 @@ use Automattic\Jetpack_Boost\Lib\Status;
 use Automattic\Jetpack_Boost\Modules\Module;
 use Automattic\Jetpack_Boost\Modules\Modules_Setup;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Critical_CSS\Critical_CSS;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Image_CDN\Quality_Settings;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Minify\Minify_JS;
 use Automattic\Jetpack_Boost\Tests\Base_TestCase;
 use Brain\Monkey\Actions;
@@ -61,6 +63,7 @@ class Premium_Features_Test extends Base_TestCase {
 		);
 		Functions\when( 'sanitize_title' )->returnArg();
 		Functions\when( 'post_type_exists' )->justReturn( true );
+		Functions\when( 'get_current_blog_id' )->justReturn( 1 );
 		Functions\when( 'get_option' )->alias(
 			function ( $name, $fallback = false ) {
 				return $this->options[ $name ] ?? $fallback;
@@ -100,7 +103,16 @@ class Premium_Features_Test extends Base_TestCase {
 
 	protected function tear_down() {
 		$_GET = $this->original_get;
+		$this->start_new_request();
 		parent::tear_down();
+	}
+
+	private function start_new_request() {
+		$features = new \ReflectionProperty( Premium_Features::class, 'request_features' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$features->setAccessible( true );
+		}
+		$features->setValue( null, array() );
 	}
 
 	private function observe_plan( $features, $modern = true ) {
@@ -238,10 +250,22 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->assertEqualsWithDelta( 5 * MINUTE_IN_SECONDS, $this->options[ $key ]['expire'] - time(), 5 );
 		// Expiry uses expire < time(), so step one second past the five-minute lifetime.
 		$this->options[ $key ]['expire'] -= 5 * MINUTE_IN_SECONDS + 1;
+		$this->start_new_request();
 		Premium_Features::enable_cloud_css_after_upgrade();
 		$this->assertTrue( Premium_Features::has_feature( Premium_Features::CLOUD_CSS ) );
 		$this->assertFalse( ( new Status( 'cloud_css' ) )->get() );
 		$this->assertEqualsWithDelta( 3 * DAY_IN_SECONDS, $this->options[ $key ]['expire'] - time(), 5 );
+	}
+
+	public function test_module_availability_checks_fetch_plan_once_when_the_cache_write_is_not_visible() {
+		Premium_Features::clear_cache();
+		$this->api_response = Mockery::mock( 'WP_Error' );
+		Functions\when( 'update_option' )->justReturn( false );
+
+		$this->assertTrue( Critical_CSS::is_available() );
+		$this->assertFalse( Cloud_CSS::is_available() );
+		$this->assertFalse( Quality_Settings::is_available() );
+		$this->assertSame( 1, $this->api_calls );
 	}
 
 	public function test_force_disabled_module_keeps_the_upgrade_unclaimed() {
@@ -370,6 +394,7 @@ class Premium_Features_Test extends Base_TestCase {
 			$this->api_response              = $plan_available_at_save ? array( Premium_Features::CLOUD_CSS ) : false;
 			$key                             = Transient::key( Premium_Features::TRANSIENT_KEY );
 			$this->options[ $key ]['expire'] = time() - 1;
+			$this->start_new_request();
 			Premium_Features::get_features();
 		}
 		$entry->set( $states );
