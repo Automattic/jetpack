@@ -344,6 +344,11 @@ describe( 'getIdentityCrisisErrorCause and getIdentityCrisisErrorCode', () => {
 		[ apiError( 'error', 500 ), 'server', 'error' ],
 		[ apiError( 'start_fresh_not_in_safe_mode', 409 ), 'resolved', 'start_fresh_not_in_safe_mode' ],
 		[
+			apiError( 'confirm_safe_mode_not_in_safe_mode', 409 ),
+			'resolved',
+			'confirm_safe_mode_not_in_safe_mode',
+		],
+		[
 			apiError( 'site_inaccessible', 500, { disconnected: true } ),
 			'disconnected',
 			'site_inaccessible',

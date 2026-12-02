@@ -18,7 +18,7 @@ export function getIdentityCrisisErrorCause( error: unknown ): IdentityCrisisErr
 
 	const code = getIdentityCrisisErrorCode( error );
 	// Safe Mode was resolved since the screen loaded, e.g. in another tab.
-	if ( code === 'start_fresh_not_in_safe_mode' ) {
+	if ( code === 'start_fresh_not_in_safe_mode' || code === 'confirm_safe_mode_not_in_safe_mode' ) {
 		return 'resolved';
 	}
 
