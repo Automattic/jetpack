@@ -5,6 +5,10 @@ import { LeaderboardChartUnresponsive as LeaderboardChart } from '../leaderboard
 import type { LeaderboardEntry } from '../../../types';
 
 const ROW_HEIGHT = 40;
+// Rows are laid out with a gap, as the chart's grid does, so a count that
+// averages row heights over the stack comes out one row short.
+const ROW_GAP = 8;
+const stackHeight = ( rows: number ) => rows * ROW_HEIGHT + ( rows - 1 ) * ROW_GAP;
 
 const makeData = ( count: number ): LeaderboardEntry[] =>
 	Array.from( { length: count }, ( _, index ) => ( {
@@ -29,7 +33,8 @@ const makeData = ( count: number ): LeaderboardEntry[] =>
  */
 const mockLayout = (
 	contentHeight: number,
-	getRowBottom: ( rowIndex: number ) => number = rowIndex => ( rowIndex + 1 ) * ROW_HEIGHT
+	getRowBottom: ( rowIndex: number ) => number = rowIndex =>
+		rowIndex * ( ROW_HEIGHT + ROW_GAP ) + ROW_HEIGHT
 ) => {
 	const originalGetRect = Element.prototype.getBoundingClientRect;
 	const originalResizeObserver = globalThis.ResizeObserver;
@@ -105,7 +110,7 @@ describe( 'LeaderboardChart fitRows', () => {
 	it( 'shows every row when they fit exactly', () => {
 		// Boundary case for the `<=` in the fit scan: the last row's bottom edge
 		// lands exactly on the container's.
-		layout = mockLayout( 5 * ROW_HEIGHT );
+		layout = mockLayout( stackHeight( 5 ) );
 
 		render( <LeaderboardChart data={ makeData( 5 ) } fitRows /> );
 
@@ -115,7 +120,7 @@ describe( 'LeaderboardChart fitRows', () => {
 	it( 'treats a row ending within the subpixel tolerance as fitting', () => {
 		// Row 1's bottom is 80. Heights are derived from the real tolerance so
 		// retuning it does not fail this test for the wrong reason.
-		const rowBottom = 2 * ROW_HEIGHT;
+		const rowBottom = stackHeight( 2 );
 		layout = mockLayout( rowBottom - SUBPIXEL_TOLERANCE + 0.1 );
 
 		render( <LeaderboardChart data={ makeData( 3 ) } fitRows /> );
@@ -137,7 +142,7 @@ describe( 'LeaderboardChart fitRows', () => {
 		render( <LeaderboardChart data={ makeData( 5 ) } fitRows /> );
 		expect( screen.getByText( 'Row 2' ) ).not.toBeVisible();
 
-		layout.resizeTo( 5 * ROW_HEIGHT );
+		layout.resizeTo( stackHeight( 5 ) );
 		expect( screen.getByText( 'Row 4' ) ).toBeVisible();
 
 		layout.resizeTo( 60 );
@@ -147,7 +152,7 @@ describe( 'LeaderboardChart fitRows', () => {
 		layout.resizeTo( 20 );
 		expect( screen.getByText( 'Not enough space to display data' ) ).toBeVisible();
 
-		layout.resizeTo( 5 * ROW_HEIGHT );
+		layout.resizeTo( stackHeight( 5 ) );
 		expect( screen.getByText( 'Row 4' ) ).toBeVisible();
 		expect( screen.queryByText( 'Not enough space to display data' ) ).not.toBeInTheDocument();
 	} );
@@ -178,8 +183,8 @@ describe( 'LeaderboardChart fitRows', () => {
 
 		expect( onRowCapacityChange ).toHaveBeenLastCalledWith( 2 );
 
-		// Grown past the rendered rows: the room counts rows that are not there yet.
-		layout.resizeTo( 7 * ROW_HEIGHT );
+		// Grown past the rendered rows: the room counts rows that are not there yet, gap included.
+		layout.resizeTo( stackHeight( 7 ) );
 
 		expect( onRowCapacityChange ).toHaveBeenLastCalledWith( 7 );
 	} );
