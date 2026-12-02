@@ -4,7 +4,7 @@
 	"title": "Top AI companies",
 	"description": "The AI companies whose bots were served the most requests.",
 	"help": {
-		"content": "The AI companies whose bots were served the most requests. Requests we blocked are not counted. Open a company to see its bots."
+		"content": "The AI companies whose bots were served the most requests. Blocked requests are counted separately. Open a company to see its bots."
 	},
 	"category": "traffic",
 	"presentation": "framed"
