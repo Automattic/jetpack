@@ -22,7 +22,7 @@ export type MyJetpackModule = {
 	name: string;
 	activated: boolean;
 	override?: false | 'active' | 'inactive';
-	// Set by withoutPluginForcedOverrides(): forced on only by its own active standalone plugin.
+	// Forced on only by its own active standalone plugin.
 	forcedOnByPlugin?: true;
 	// Jetpack's settings search for the module unless the module points somewhere of its own.
 	configure_url?: string;
