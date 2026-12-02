@@ -45,7 +45,7 @@ export function useFittedRowCount( enabled: boolean, rowCount: number, data: unk
 		);
 
 		const rowBottoms: number[] = [];
-		let firstTop = Infinity;
+		const rowTops: number[] = [];
 		rows.forEach( row => {
 			const index = Number( row.getAttribute( 'data-row-index' ) );
 			// An unparseable index would write a non-numeric key, leaving a hole
@@ -55,9 +55,7 @@ export function useFittedRowCount( enabled: boolean, rowCount: number, data: unk
 			}
 			const { top, bottom } = row.getBoundingClientRect();
 			rowBottoms[ index ] = Math.max( rowBottoms[ index ] ?? -Infinity, bottom );
-			if ( index === 0 ) {
-				firstTop = Math.min( firstTop, top );
-			}
+			rowTops[ index ] = Math.min( rowTops[ index ] ?? Infinity, top );
 		} );
 
 		// Fail open. If the rows cannot be measured at all — a changed DOM shape,
@@ -78,13 +76,20 @@ export function useFittedRowCount( enabled: boolean, rowCount: number, data: unk
 			fits++;
 		}
 
-		// How many rows of this size the container has room for, past the ones rendered: the
-		// rows' average pitch, from the first row's top to the last row's bottom, measured against
-		// the content height. A caller that folds its own tail reads it to decide how many rows
-		// to build.
+		// How many rows the container has room for. While rows are hidden that is the fitted
+		// count itself; once every row fits, the space past the last one is counted in rows at
+		// the rendered pitch, top to top, so the row gap is in it. A single row has no gap to
+		// measure, so its height stands in. A caller that folds its own tail reads this.
 		const measured = rowBottoms.length;
-		const pitch = ( rowBottoms[ measured - 1 ] - firstTop ) / measured;
-		const room = pitch > 0 ? Math.floor( ( contentBottom - firstTop ) / pitch ) : fits;
+		const lastBottom = rowBottoms[ measured - 1 ];
+		const pitch =
+			measured > 1
+				? ( rowTops[ measured - 1 ] - rowTops[ 0 ] ) / ( measured - 1 )
+				: lastBottom - rowTops[ 0 ];
+		const room =
+			fits < measured || ! ( pitch > 0 )
+				? fits
+				: fits + Math.floor( ( contentBottom - lastBottom ) / pitch );
 
 		// Bail before setState: setState inside a ResizeObserver callback is the
 		// usual way this grows a render loop.
