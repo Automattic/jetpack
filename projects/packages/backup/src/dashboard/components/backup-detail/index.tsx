@@ -297,9 +297,7 @@ export default function BackupDetail( { item }: Props ) {
  */
 function useBackupKnownThreats( rewindId: string, backupPeriod: number | null ) {
 	const { data: backups, isPending } = useBackupsKnownThreats();
-	const found = containingBackup( backups, rewindId );
-	// Counts naming another backup are cached ones from before this backup finished.
-	const backup = backupPeriod === null || found?.period === backupPeriod ? found : null;
+	const backup = containingBackup( backups, rewindId, backupPeriod );
 	// The counts cover only the newest 100 backups, so an older one, one they don't list yet,
 	// or one they couldn't be read for, is checked on its own, as the restore screen does.
 	const check = backup ? ( backup.knownThreats?.flagged ?? 0 ) > 0 : ! isPending;

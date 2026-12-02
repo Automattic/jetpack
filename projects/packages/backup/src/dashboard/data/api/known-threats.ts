@@ -140,18 +140,23 @@ export async function fetchBackupsKnownThreats(
 /**
  * The backup a rewind point belongs to: the newest backup at or before it.
  *
- * @param data     - Counts from `fetchBackupsKnownThreats()`.
- * @param rewindId - A rewind id, e.g. "1792244435.274".
+ * @param data         - Counts from `fetchBackupsKnownThreats()`.
+ * @param rewindId     - A rewind id, e.g. "1792244435.274".
+ * @param backupPeriod - The backup's own period, when its row has one; counts naming another backup give null.
  * @return The backup's period and counts, or null.
  */
 export function containingBackup(
 	data: BackupsKnownThreats | null | undefined,
-	rewindId: string | undefined
+	rewindId: string | undefined,
+	backupPeriod: number | null = null
 ): { period: number; knownThreats: KnownThreatsSummary | null } | null {
 	if ( ! data || ! rewindId ) {
 		return null;
 	}
 	const point = Math.floor( Number( rewindId ) );
 	const backup = data.backups.find( candidate => candidate.period <= point );
-	return backup ? { period: backup.period, knownThreats: backup.known_threats } : null;
+	if ( ! backup || ( backupPeriod !== null && backup.period !== backupPeriod ) ) {
+		return null;
+	}
+	return { period: backup.period, knownThreats: backup.known_threats };
 }
