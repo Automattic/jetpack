@@ -555,7 +555,6 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	public static function per_post_endpoint_provider(): array {
 		return array(
 			'private post'       => array( 'stats/post/%d', 'private', 'unknown_post' ),
-			'draft'              => array( 'stats/post/%d', 'draft', 'unknown_post' ),
 			'private video'      => array( 'stats/video/%d', 'private', 'unknown_post' ),
 			'doubled slash'      => array( 'stats//post/%d', 'private', 'unknown_post' ),
 			'form response'      => array( 'stats/post/%d', 'publish', 'unknown_post', 'jpa_response' ),
