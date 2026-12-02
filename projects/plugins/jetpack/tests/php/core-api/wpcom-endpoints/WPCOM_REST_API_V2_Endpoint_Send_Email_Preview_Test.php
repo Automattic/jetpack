@@ -16,7 +16,7 @@ require_once dirname( __DIR__, 2 ) . '/lib/Jetpack_REST_TestCase.php';
 /**
  * Class WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test
  *
- * Only the recipient-resolution branches that return before the wpcom-only
+ * Only the branches that return before the wpcom-only
  * subscriber/mailer classes are reached can run here; the successful-send path
  * requires the wpcom runtime and is exercised end-to-end on wpcom.
  *
@@ -124,5 +124,20 @@ class WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test extends Jetpack_REST_Te
 		$this->assertInstanceOf( 'WP_Error', $result );
 		$this->assertSame( 'send_email_preview_guard_unavailable', $result->get_error_code() );
 		$this->assertSame( 503, $result->get_error_data()['status'] );
+	}
+
+	/**
+	 * A post that can't be loaded returns a 404 instead of reaching the mailer.
+	 */
+	public function test_missing_post_returns_404() {
+		$post_id = self::factory()->post->create();
+		$this->assertInstanceOf( 'WP_Post', wp_delete_post( $post_id, true ) );
+		$this->assertNull( get_post( $post_id ) );
+
+		$result = $this->send( array( 'id' => $post_id ) );
+
+		$this->assertInstanceOf( 'WP_Error', $result );
+		$this->assertSame( 'rest_post_invalid_id', $result->get_error_code() );
+		$this->assertSame( 404, $result->get_error_data()['status'] );
 	}
 }
