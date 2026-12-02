@@ -54,6 +54,6 @@
 	},
 	"dependencies": {
 		"@automattic/babel-plugin-replace-textdomain": "workspace:*",
-		"@babel/core": "7.29.13"
+		"@babel/core": "7.29.16"
 	}
 }
