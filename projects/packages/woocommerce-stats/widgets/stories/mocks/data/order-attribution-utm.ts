@@ -9,7 +9,7 @@ export type UtmView = 'campaign' | 'channel' | 'source';
 type UtmItem = {
 	item: string;
 	share: number;
-	/** The first day the value has orders. A window counts only its days from then on, and one that ends before it has no figure. */
+	/** The first day the value has orders. A window counts only its days from then on, and one that ends before it reads zero. */
 	firstSeen?: string;
 };
 
@@ -42,14 +42,12 @@ const UTM_ITEMS: Record< UtmView, UtmItem[] > = {
 	],
 };
 
-const NO_FIGURE = { value: null, intervals: [] };
-
 /**
  * One value's net sales for a window, counted from the value's first day when it has one.
  *
  * @param {URLSearchParams} windowQuery - The window's `from`, `to` and `interval`.
  * @param {UtmItem}         utmItem     - The value, with its share and first day.
- * @return {object} The value and intervals, or no figure for a window that ends before the first day.
+ * @return {object} The value and intervals, all zero for a window that ends before the first day.
  */
 function periodOf( windowQuery: URLSearchParams, { share, firstSeen }: UtmItem ) {
 	if ( ! firstSeen ) {
@@ -59,7 +57,7 @@ function periodOf( windowQuery: URLSearchParams, { share, firstSeen }: UtmItem )
 	const from = windowQuery.get( 'from' ) ?? '';
 
 	if ( dayIndexOf( windowQuery.get( 'to' ) ?? '' ) < dayIndexOf( firstSeen ) ) {
-		return NO_FIGURE;
+		return attributionNetSales( windowQuery, STORE_NET_SALES_TREND, 0 );
 	}
 
 	const countedWindow = new URLSearchParams( windowQuery );

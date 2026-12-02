@@ -112,7 +112,7 @@ export const Default: Story = {
 	},
 };
 
-/** The top campaign has no orders in the comparison window, so its row has no previous figure. */
+/** The top campaign has no orders in the comparison window, so its row has no percentage change. */
 export const WithComparison: Story = {
 	render: renderSalesByUtmCampaignWidget,
 	args: { withComparison: true },
@@ -120,7 +120,7 @@ export const WithComparison: Story = {
 	play: async ( { canvasElement } ) => {
 		const canvas = withinWidgetCanvas( canvasElement );
 
-		await expect( await canvas.findByText( 'No comparison data' ) ).toBeInTheDocument();
+		await expect( await canvas.findByText( 'Percentage change unavailable' ) ).toBeInTheDocument();
 	},
 };
 

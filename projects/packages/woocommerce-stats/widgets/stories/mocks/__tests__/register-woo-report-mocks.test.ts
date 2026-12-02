@@ -479,11 +479,11 @@ it.each( [ 'campaign', 'channel', 'source' ] )(
 	}
 );
 
-it( 'gives a campaign first seen in the primary window no previous figure', async () => {
+it( 'gives a campaign first seen in the primary window a zero previous figure', async () => {
 	const { data } = await request< AttributionSummaryResponse >( utmPath( 'campaign' ) );
 	const newCampaign = data.find( row => row.item === 'autumn-sale' );
 
-	expect( newCampaign?.previous_period.value ).toBeNull();
+	expect( newCampaign?.previous_period.value ).toBe( '0.00' );
 	expect( typeof newCampaign?.current_period.value ).toBe( 'string' );
 	data
 		.filter( row => row !== newCampaign )
