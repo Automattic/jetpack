@@ -172,8 +172,9 @@ $jp-breakpoint-mobile: 782px;
 	}
 
 	// A sidebar taller than the viewport makes core drop `.sticky-menu` and
-	// scroll the window. An overlay window scrollbar would cover the middle's
-	// own; `100vw - 100%` is 0 only when the window scrollbar is an overlay.
+	// scroll the window, whose overlay scrollbar would cover this column's.
+	// `100vw - 100%` is a classic window scrollbar's width; it is 0 with an
+	// overlay scrollbar or when the window doesn't scroll.
 	@media (min-width: #{$jp-breakpoint-mobile + 1px}) {
 
 		&:not(.sticky-menu) #wpbody-content {
