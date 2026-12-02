@@ -29,6 +29,11 @@ export function getListMetricLabel( metric: ListMetric ): string {
 	}
 }
 
+/** Whether a count reads as a warning: blocked requests do, once there are any. */
+export function isListMetricAlarming( metric: ListMetric, value: number ): boolean {
+	return metric === 'blocked' && value > 0;
+}
+
 /** A count with its unit, e.g. "22,008 views"; `value` picks the plural form of `exact`. */
 export function formatListMetricCount( metric: ListMetric, value: number, exact: string ): string {
 	switch ( metric ) {

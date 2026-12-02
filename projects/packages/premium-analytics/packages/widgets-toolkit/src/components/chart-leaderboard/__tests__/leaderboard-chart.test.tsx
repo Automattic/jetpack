@@ -70,10 +70,15 @@ describe( 'LeaderboardChart', () => {
 	it( 'names a further figure above its column and warns with a blocked count above zero', () => {
 		renderChart( {
 			data: [
-				{ id: 'google', label: 'Google', currentValue: 3200, figures: { blocked: { value: 62 } } },
+				{
+					id: 'google',
+					label: 'Google',
+					currentValue: 3200,
+					figures: { blocked: { value: 62 }, comments: { value: 7 } },
+				},
 				{ id: 'meta', label: 'Meta', currentValue: 1900, figures: { blocked: { value: 0 } } },
 			],
-			columns: { label: 'Companies', metric: 'crawl-requests', figures: [ 'blocked' ] },
+			columns: { label: 'Companies', metric: 'crawl-requests', figures: [ 'blocked', 'comments' ] },
 		} );
 
 		// The chart also reads the column's name out before each figure, so the header is the shown one.
@@ -82,10 +87,13 @@ describe( 'LeaderboardChart', () => {
 		).toBeInTheDocument();
 		const blocked = screen.getByText( '62' );
 		const none = screen.getByText( '0' );
+		const comments = screen.getByText( '7' );
 		// eslint-disable-next-line testing-library/no-node-access -- the color sits on the figure's own wrapper, which has no role.
 		expect( blocked.closest( '.alarmFigure' ) ).not.toBeNull();
 		// eslint-disable-next-line testing-library/no-node-access -- same wrapper, a zero stays in the default color.
 		expect( none.closest( '.alarmFigure' ) ).toBeNull();
+		// eslint-disable-next-line testing-library/no-node-access -- same wrapper, only a blocked count warns.
+		expect( comments.closest( '.alarmFigure' ) ).toBeNull();
 	} );
 
 	it( 'draws no header without columns', () => {

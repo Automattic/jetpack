@@ -18,6 +18,7 @@ import { useMemo } from 'react';
 import {
 	formatListMetricCount,
 	getListMetricLabel,
+	isListMetricAlarming,
 	type ListMetric,
 } from '../../helpers/list-metrics';
 import { useChartName } from '../../hooks/use-chart-name';
@@ -127,14 +128,15 @@ export function LeaderboardChart( {
 		),
 		[ dataFormat, metric ]
 	);
-	// Blocked requests read as a warning, so that figure draws in the error color above zero.
 	const figureColumns = useMemo(
 		() =>
 			figureMetrics?.map( figureMetric => ( {
 				id: figureMetric,
 				label: getListMetricLabel( figureMetric ),
 				format: ( value: number ) => (
-					<span className={ clsx( figureMetric === 'blocked' && value > 0 && styles.alarmFigure ) }>
+					<span
+						className={ clsx( isListMetricAlarming( figureMetric, value ) && styles.alarmFigure ) }
+					>
 						<AbbreviatedValue
 							value={ value }
 							dataFormat={ dataFormat }
