@@ -322,7 +322,7 @@ class Jetpack_Sync_WooCommerce_Analytics_Test extends Jetpack_Sync_TestBase {
 	 */
 	#[DataProvider( 'provide_fulfillment_status_meta' )]
 	public function test_fulfillment_status_syncs_without_the_stats_column( $feature, $meta, $expected ) {
-		$this->skip_before_woocommerce( '10.1' );
+		$this->skip_before_woocommerce( '10.3' );
 
 		update_option( 'woocommerce_order_stats_has_fulfillment_column', 'no' );
 		update_option( 'woocommerce_feature_fulfillments_enabled', $feature );
