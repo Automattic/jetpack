@@ -8,7 +8,6 @@
 namespace Automattic\Jetpack\Forms\Dashboard;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
-use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Forms\Jetpack_Forms;
 use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -24,6 +23,8 @@ use WorDBless\BaseTestCase;
  */
 #[CoversClass( Dashboard::class )]
 class Dashboard_Test extends BaseTestCase {
+
+	private const NOTES_FLAG_FILTER = 'jetpack_feature_flag_enabled_' . Jetpack_Forms::RESPONSE_NOTES_FLAG;
 
 	/**
 	 * Function names captured from _doing_it_wrong() during a test.
@@ -59,8 +60,7 @@ class Dashboard_Test extends BaseTestCase {
 		$current_screen = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test teardown.
 
 		remove_all_filters( 'jetpack_forms_notes_enable' );
-		remove_all_filters( 'jetpack_feature_flag_enabled_forms-response-notes' );
-		Feature_Flags::reset();
+		remove_all_filters( self::NOTES_FLAG_FILTER );
 
 		parent::tear_down();
 	}
@@ -419,20 +419,30 @@ class Dashboard_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Test is_notes_enabled returns false by default
+	 * Test is_notes_enabled follows the forms-response-notes feature flag
+	 *
+	 * @dataProvider provide_notes_flag_states
+	 *
+	 * @param bool $flag_on Whether the flag is forced on.
 	 */
-	public function test_is_notes_enabled_default() {
-		Jetpack_Forms::register_feature_flags();
-		$this->assertFalse( Dashboard::is_notes_enabled() );
+	#[DataProvider( 'provide_notes_flag_states' )]
+	public function test_is_notes_enabled_follows_feature_flag( $flag_on ) {
+		if ( $flag_on ) {
+			add_filter( self::NOTES_FLAG_FILTER, '__return_true' );
+		}
+		$this->assertSame( $flag_on, Dashboard::is_notes_enabled() );
 	}
 
 	/**
-	 * Test is_notes_enabled follows the forms-response-notes feature flag
+	 * Flag states for test_is_notes_enabled_follows_feature_flag.
+	 *
+	 * @return array
 	 */
-	public function test_is_notes_enabled_with_feature_flag() {
-		Jetpack_Forms::register_feature_flags();
-		add_filter( 'jetpack_feature_flag_enabled_forms-response-notes', '__return_true' );
-		$this->assertTrue( Dashboard::is_notes_enabled() );
+	public static function provide_notes_flag_states() {
+		return array(
+			'flag off (default)' => array( false ),
+			'flag on'            => array( true ),
+		);
 	}
 
 	/**

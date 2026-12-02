@@ -808,7 +808,7 @@ class Dashboard {
 		*
 		* @param bool $enabled Should the form notes feature be enabled? Defaults to the feature flag.
 		*/
-		return (bool) apply_filters_deprecated( 'jetpack_forms_notes_enable', array( $enabled ), 'jetpack-forms-$$next-version$$', 'jetpack_feature_flag_enabled_forms-response-notes' );
+		return (bool) apply_filters_deprecated( 'jetpack_forms_notes_enable', array( $enabled ), 'jetpack-forms-$$next-version$$', 'jetpack_feature_flag_enabled_' . Jetpack_Forms::RESPONSE_NOTES_FLAG );
 	}
 
 	/**

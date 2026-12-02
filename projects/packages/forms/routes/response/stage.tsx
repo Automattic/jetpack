@@ -351,7 +351,7 @@ function Stage(): React.JSX.Element {
 
 					<ResponseFieldsIterator fields={ response.fields } onFilePreview={ handleFilePreview } />
 
-					{ isNotesEnabled && <FeedbackComments postId={ response.id } /> }
+					{ isNotesEnabled && <FeedbackComments key={ response.id } postId={ response.id } /> }
 				</div>
 			</div>
 
