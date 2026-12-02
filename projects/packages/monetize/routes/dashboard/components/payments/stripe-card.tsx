@@ -119,11 +119,7 @@ export default function StripeCard() {
 						) }
 					</Text>
 				) }
-				{ status.connectUrl ? (
-					<ButtonLink variant="solid" href={ status.connectUrl } onClick={ onConnectClick }>
-						{ __( 'Connect Stripe', 'jetpack-monetize' ) }
-					</ButtonLink>
-				) : (
+				{ ! status.connectUrl && (
 					<Text variant="body-sm">
 						{ __( 'Ask a site administrator to connect Stripe.', 'jetpack-monetize' ) }
 					</Text>
@@ -135,10 +131,17 @@ export default function StripeCard() {
 	return (
 		<Card.Root>
 			<Card.Header>
-				<Stack direction="row" gap="sm" align="center">
-					<Card.Title render={ <h2 /> }>{ __( 'Stripe', 'jetpack-monetize' ) }</Card.Title>
-					{ status?.isSandbox && (
-						<Badge intent="medium">{ __( 'Sandbox', 'jetpack-monetize' ) }</Badge>
+				<Stack direction="row" gap="md" align="center" justify="space-between">
+					<Stack direction="row" gap="sm" align="center">
+						<Card.Title render={ <h2 /> }>{ __( 'Stripe', 'jetpack-monetize' ) }</Card.Title>
+						{ status?.isSandbox && (
+							<Badge intent="medium">{ __( 'Sandbox', 'jetpack-monetize' ) }</Badge>
+						) }
+					</Stack>
+					{ ! isError && status && ! status.isConnected && status.connectUrl && (
+						<ButtonLink size="compact" href={ status.connectUrl } onClick={ onConnectClick }>
+							{ __( 'Connect Stripe', 'jetpack-monetize' ) }
+						</ButtonLink>
 					) }
 				</Stack>
 			</Card.Header>
@@ -161,7 +164,7 @@ export default function StripeCard() {
 					) }
 					{ content }
 					{ earnings && earnings.commission !== null && (
-						<CommissionFees commission={ earnings.commission } />
+						<CommissionFees commission={ earnings.commission } tab="payments" />
 					) }
 				</Stack>
 			</Card.Content>

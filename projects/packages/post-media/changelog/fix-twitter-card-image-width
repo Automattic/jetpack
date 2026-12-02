@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Twitter Cards: Send X a 1200px wide image instead of 640px, so large summary cards are no longer blurry.
