@@ -7,6 +7,7 @@
  */
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 require_once JETPACK__PLUGIN_DIR . 'modules/sitemaps/sitemap-builder.php';
@@ -203,12 +204,17 @@ class Jetpack_Sitemap_Builder_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A control character in an attachment's file name is percent-encoded, so the image URL still resolves.
+	 * Bytes XML can't hold in an attachment's file name are percent-encoded, so the image URL still resolves.
 	 *
+	 * @dataProvider provide_attached_files_with_invalid_xml_bytes
 	 * @group jetpack-sitemap
+	 *
+	 * @param string $file     The stored file name.
+	 * @param string $expected The end of the expected image:loc.
 	 */
+	#[DataProvider( 'provide_attached_files_with_invalid_xml_bytes' )]
 	#[Group( 'jetpack-sitemap' )]
-	public function test_image_loc_percent_encodes_control_characters() {
+	public function test_image_loc_percent_encodes_invalid_xml_bytes( $file, $expected ) {
 		$parent_id     = self::factory()->post->create();
 		$attachment_id = self::factory()->attachment->create_object(
 			array(
@@ -217,7 +223,7 @@ class Jetpack_Sitemap_Builder_Test extends WP_UnitTestCase {
 				'post_mime_type' => 'image/jpeg',
 			)
 		);
-		update_post_meta( $attachment_id, '_wp_attached_file', "2019/07/te\x01st.jpg" );
+		update_post_meta( $attachment_id, '_wp_attached_file', $file );
 
 		$method = new ReflectionMethod( Jetpack_Sitemap_Builder::class, 'image_post_to_sitemap_item' );
 		if ( PHP_VERSION_ID < 80100 ) {
@@ -225,7 +231,21 @@ class Jetpack_Sitemap_Builder_Test extends WP_UnitTestCase {
 		}
 		$item = $method->invoke( $this->builder, get_post( $attachment_id ) );
 
-		$this->assertStringEndsWith( '/2019/07/te%01st.jpg', $item['xml']['url']['image:image']['image:loc'] );
+		$this->assertStringEndsWith( $expected, $item['xml']['url']['image:image']['image:loc'] );
+	}
+
+	/**
+	 * Data provider for test_image_loc_percent_encodes_invalid_xml_bytes().
+	 *
+	 * @return array
+	 */
+	public static function provide_attached_files_with_invalid_xml_bytes() {
+		return array(
+			'control character' => array( "2019/07/te\x01st.jpg", '/2019/07/te%01st.jpg' ),
+			'non-UTF-8 byte'    => array( "2019/07/caf\xE9.jpg", '/2019/07/caf%E9.jpg' ),
+			'noncharacter'      => array( "2019/07/a\u{FFFE}b.jpg", '/2019/07/a%EF%BF%BEb.jpg' ),
+			'valid UTF-8 kept'  => array( "2019/07/caf\u{00E9}.jpg", "/2019/07/caf\u{00E9}.jpg" ),
+		);
 	}
 
 	/**
