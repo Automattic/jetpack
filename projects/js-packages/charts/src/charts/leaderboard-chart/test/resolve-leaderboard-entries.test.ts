@@ -143,4 +143,24 @@ describe( 'resolveLeaderboardEntries', () => {
 
 		expect( entry ).toMatchObject( { id: 'a', label: 'A', onClick } );
 	} );
+	it( "derives each figure's delta from its own values, and lets a passed one win", () => {
+		const result = resolveLeaderboardEntries(
+			toEntries( [
+				{ currentValue: 50, figures: { blocked: { value: 20, previousValue: 10 } } },
+				{ currentValue: 25, figures: { blocked: { value: 5, previousValue: 0 } } },
+				{ currentValue: 10, figures: { blocked: { value: 3, delta: 12 } } },
+				{ currentValue: 5 },
+			] ),
+			{ includePrevious: false }
+		);
+
+		expect( result.map( ( { figures } ) => figures?.blocked.delta ) ).toEqual( [
+			100,
+			undefined,
+			12,
+			undefined,
+		] );
+		expect( result[ 0 ].figures?.blocked ).toMatchObject( { value: 20, previousValue: 10 } );
+		expect( result.map( ( { currentShare } ) => currentShare ) ).toEqual( [ 100, 50, 20, 10 ] );
+	} );
 } );

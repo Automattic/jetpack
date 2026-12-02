@@ -32,7 +32,7 @@ fetch.mockFetchResponse = function ( body, init = {} ) {
 		ok: status < 300,
 		status: status,
 		statusText: statusText,
-		json: () => Promise.resolve( JSON.parse( rbody ) ),
+		json: async () => JSON.parse( rbody ),
 	} );
 };
 beforeEach( () => {
@@ -88,6 +88,16 @@ describe( 'restApi', () => {
 				redirect_uri: 'admin.php?page=jetpack',
 				...expectedFrom,
 			} );
+		} );
+
+		it.each( [
+			[ '<html>Access denied</html>', 403, 'JsonParseError' ],
+			[ 'Notice: … {"ok":true}', 200, 'JsonParseError' ],
+			[ { code: 'rest_forbidden', message: 'No.' }, 401, 'ApiError' ],
+			[ '', 404, 'Api404Error' ],
+		] )( 'puts the HTTP status on the error for %j', async ( body, status, name ) => {
+			fetch.mockFetchResponse( body, { status } );
+			await expect( restApi.registerSite( null, null ) ).rejects.toMatchObject( { name, status } );
 		} );
 
 		it( 'can fetchBackupPreflightStatus', async () => {

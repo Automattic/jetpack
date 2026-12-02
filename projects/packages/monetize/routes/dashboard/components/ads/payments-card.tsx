@@ -9,7 +9,7 @@ import type { AdsPayment } from '../../data/wordads';
 import type { Field } from '@wordpress/dataviews';
 import type { ComponentProps } from 'react';
 
-type BadgeIntent = ComponentProps< typeof Badge >[ 'intent' ];
+export type BadgeIntent = ComponentProps< typeof Badge >[ 'intent' ];
 
 const STATUS_INTENTS: Record< string, BadgeIntent > = {
 	paid: 'stable',
@@ -70,8 +70,20 @@ function getPaymentFields(): Field< AdsPayment >[] {
 				</Badge>
 			),
 		},
-		{ id: 'paypalEmail', label: __( 'PayPal', 'jetpack-monetize' ) },
-		{ id: 'description', label: __( 'Description', 'jetpack-monetize' ) },
+		{
+			id: 'paypalEmail',
+			label: __( 'PayPal', 'jetpack-monetize' ),
+			render: ( { item } ) => (
+				<span className="jp-monetize-cell-text jp-monetize-cell-text--fit">
+					{ item.paypalEmail }
+				</span>
+			),
+		},
+		{
+			id: 'description',
+			label: __( 'Description', 'jetpack-monetize' ),
+			render: ( { item } ) => <span className="jp-monetize-cell-text">{ item.description }</span>,
+		},
 	];
 }
 

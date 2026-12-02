@@ -94,7 +94,7 @@ class Forms_Abilities extends Registrar {
 		return array(
 			// "Jetpack Forms" is a product name and should not be translated.
 			'label'       => 'Jetpack Forms',
-			'description' => __( 'Abilities for managing Jetpack Forms and their responses.', 'jetpack-forms' ),
+			'description' => 'Abilities for managing Jetpack Forms and their responses.',
 		);
 	}
 
@@ -126,31 +126,31 @@ class Forms_Abilities extends Registrar {
 	private static function spec_list_forms(): array {
 		return array(
 			'label'               => __( 'List forms (admin)', 'jetpack-forms' ),
-			'description'         => __( 'List all forms with admin detail including response counts, status, and edit URLs. Supports pagination, search, and status filtering.', 'jetpack-forms' ),
+			'description'         => 'List all forms with admin detail including response counts, status, and edit URLs. Supports pagination, search, and status filtering.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'default'              => array(),
 				'properties'           => array(
 					'page'     => array(
 						'type'        => 'integer',
-						'description' => __( 'Page number for paginated results.', 'jetpack-forms' ),
+						'description' => 'Page number for paginated results.',
 						'default'     => 1,
 						'minimum'     => 1,
 					),
 					'per_page' => array(
 						'type'        => 'integer',
-						'description' => __( 'Number of forms per page.', 'jetpack-forms' ),
+						'description' => 'Number of forms per page.',
 						'default'     => 10,
 						'minimum'     => 1,
 						'maximum'     => 100,
 					),
 					'search'   => array(
 						'type'        => 'string',
-						'description' => __( 'Search forms by title.', 'jetpack-forms' ),
+						'description' => 'Search forms by title.',
 					),
 					'status'   => array(
 						'type'        => 'string',
-						'description' => __( 'Filter by form status.', 'jetpack-forms' ),
+						'description' => 'Filter by form status.',
 						'enum'        => self::FORM_STATUSES,
 					),
 				),
@@ -180,14 +180,14 @@ class Forms_Abilities extends Registrar {
 	private static function spec_get_form(): array {
 		return array(
 			'label'               => __( 'Get form details', 'jetpack-forms' ),
-			'description'         => __( 'Get a single form with its full structure including field definitions, status, and edit URL.', 'jetpack-forms' ),
+			'description'         => 'Get a single form with its full structure including field definitions, status, and edit URL.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'id' ),
 				'properties'           => array(
 					'id' => array(
 						'type'        => 'integer',
-						'description' => __( 'The form ID.', 'jetpack-forms' ),
+						'description' => 'The form ID.',
 					),
 				),
 				'additionalProperties' => false,
@@ -216,22 +216,22 @@ class Forms_Abilities extends Registrar {
 	private static function spec_create_form(): array {
 		return array(
 			'label'               => __( 'Create a form', 'jetpack-forms' ),
-			'description'         => __( 'Create a new form with a title. Optionally provide block content for the form structure. Returns the new form ID and edit URL.', 'jetpack-forms' ),
+			'description'         => 'Create a new form with a title. Optionally provide block content for the form structure. Returns the new form ID and edit URL.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'title' ),
 				'properties'           => array(
 					'title'   => array(
 						'type'        => 'string',
-						'description' => __( 'The form title/name.', 'jetpack-forms' ),
+						'description' => 'The form title/name.',
 					),
 					'content' => array(
 						'type'        => 'string',
-						'description' => __( 'Block content for the form structure. If omitted, creates an empty form with a submit button.', 'jetpack-forms' ),
+						'description' => 'Block content for the form structure. If omitted, creates an empty form with a submit button.',
 					),
 					'status'  => array(
 						'type'        => 'string',
-						'description' => __( 'Initial form status.', 'jetpack-forms' ),
+						'description' => 'Initial form status.',
 						'enum'        => self::CREATE_FORM_STATUSES,
 						'default'     => 'publish',
 					),
@@ -262,14 +262,14 @@ class Forms_Abilities extends Registrar {
 	private static function spec_delete_form(): array {
 		return array(
 			'label'               => __( 'Delete a form', 'jetpack-forms' ),
-			'description'         => __( 'Move a form to the trash. Does not permanently delete. Trashed forms can be restored.', 'jetpack-forms' ),
+			'description'         => 'Move a form to the trash. Does not permanently delete. Trashed forms can be restored.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'id' ),
 				'properties'           => array(
 					'id' => array(
 						'type'        => 'integer',
-						'description' => __( 'The form ID to delete.', 'jetpack-forms' ),
+						'description' => 'The form ID to delete.',
 					),
 				),
 				'additionalProperties' => false,
@@ -298,55 +298,55 @@ class Forms_Abilities extends Registrar {
 	private static function spec_get_responses(): array {
 		return array(
 			'label'               => __( 'Get form responses', 'jetpack-forms' ),
-			'description'         => __( 'List or search form responses. Returns response data including sender info, form fields, and metadata. Supports filtering by status, date range, read state, and search terms.', 'jetpack-forms' ),
+			'description'         => 'List or search form responses. Returns response data including sender info, form fields, and metadata. Supports filtering by status, date range, read state, and search terms.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'default'              => array(),
 				'properties'           => array(
 					'ids'       => array(
 						'type'        => 'array',
-						'description' => __( 'Fetch specific responses by their IDs.', 'jetpack-forms' ),
+						'description' => 'Fetch specific responses by their IDs.',
 						'items'       => array( 'type' => 'integer' ),
 					),
 					'page'      => array(
 						'type'        => 'integer',
-						'description' => __( 'Page number for paginated results.', 'jetpack-forms' ),
+						'description' => 'Page number for paginated results.',
 						'default'     => 1,
 						'minimum'     => 1,
 					),
 					'per_page'  => array(
 						'type'        => 'integer',
-						'description' => __( 'Number of responses to return per page.', 'jetpack-forms' ),
+						'description' => 'Number of responses to return per page.',
 						'default'     => 10,
 						'minimum'     => 1,
 						'maximum'     => 100,
 					),
 					'parent'    => array(
 						'type'        => 'array',
-						'description' => __( 'Filter by the page or post ID where the form is embedded.', 'jetpack-forms' ),
+						'description' => 'Filter by the page or post ID where the form is embedded.',
 						'items'       => array( 'type' => 'integer' ),
 					),
 					'status'    => array(
 						'type'        => 'string',
-						'description' => __( 'Filter by response status.', 'jetpack-forms' ),
+						'description' => 'Filter by response status.',
 						'enum'        => self::RESPONSE_STATUSES,
 					),
 					'is_unread' => array(
 						'type'        => 'boolean',
-						'description' => __( 'Set true for unread only, false for read only.', 'jetpack-forms' ),
+						'description' => 'Set true for unread only, false for read only.',
 					),
 					'search'    => array(
 						'type'        => 'string',
-						'description' => __( 'Search within response content and sender info.', 'jetpack-forms' ),
+						'description' => 'Search within response content and sender info.',
 					),
 					'before'    => array(
 						'type'        => 'string',
-						'description' => __( 'Only responses before this date (ISO8601 format).', 'jetpack-forms' ),
+						'description' => 'Only responses before this date (ISO8601 format).',
 						'format'      => 'date-time',
 					),
 					'after'     => array(
 						'type'        => 'string',
-						'description' => __( 'Only responses after this date (ISO8601 format).', 'jetpack-forms' ),
+						'description' => 'Only responses after this date (ISO8601 format).',
 						'format'      => 'date-time',
 					),
 				),
@@ -376,23 +376,23 @@ class Forms_Abilities extends Registrar {
 	private static function spec_update_response(): array {
 		return array(
 			'label'               => __( 'Update form response', 'jetpack-forms' ),
-			'description'         => __( 'Modify a form response. Use to mark as spam, move to trash, restore from trash, or toggle read/unread state.', 'jetpack-forms' ),
+			'description'         => 'Modify a form response. Use to mark as spam, move to trash, restore from trash, or toggle read/unread state.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'id' ),
 				'properties'           => array(
 					'id'        => array(
 						'type'        => 'integer',
-						'description' => __( 'The response ID to update.', 'jetpack-forms' ),
+						'description' => 'The response ID to update.',
 					),
 					'status'    => array(
 						'type'        => 'string',
-						'description' => __( 'New status: "publish" (restore), "spam" (mark spam), "trash" (soft delete).', 'jetpack-forms' ),
+						'description' => 'New status: "publish" (restore), "spam" (mark spam), "trash" (soft delete).',
 						'enum'        => self::RESPONSE_STATUSES,
 					),
 					'is_unread' => array(
 						'type'        => 'boolean',
-						'description' => __( 'Set false to mark as read, true to mark as unread.', 'jetpack-forms' ),
+						'description' => 'Set false to mark as read, true to mark as unread.',
 					),
 				),
 				'additionalProperties' => false,
@@ -421,19 +421,19 @@ class Forms_Abilities extends Registrar {
 	private static function spec_bulk_update_responses(): array {
 		return array(
 			'label'               => __( 'Bulk update form responses', 'jetpack-forms' ),
-			'description'         => __( 'Mark multiple responses as spam (or restore from spam) in a single call. Each response is processed individually; the result reports per-id success and any per-id failures so callers can see exactly which responses were updated. Also teaches Akismet from the successful updates.', 'jetpack-forms' ),
+			'description'         => 'Mark multiple responses as spam (or restore from spam) in a single call. Each response is processed individually; the result reports per-id success and any per-id failures so callers can see exactly which responses were updated. Also teaches Akismet from the successful updates.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'action', 'ids' ),
 				'properties'           => array(
 					'action' => array(
 						'type'        => 'string',
-						'description' => __( 'The bulk action to perform.', 'jetpack-forms' ),
+						'description' => 'The bulk action to perform.',
 						'enum'        => self::BULK_ACTIONS,
 					),
 					'ids'    => array(
 						'type'        => 'array',
-						'description' => __( 'Response IDs to update.', 'jetpack-forms' ),
+						'description' => 'Response IDs to update.',
 						'items'       => array( 'type' => 'integer' ),
 						'minItems'    => 1,
 					),
@@ -464,32 +464,32 @@ class Forms_Abilities extends Registrar {
 	private static function spec_get_status_counts(): array {
 		return array(
 			'label'               => __( 'Get response status counts', 'jetpack-forms' ),
-			'description'         => __( 'Get a summary of form responses grouped by status. Returns counts for inbox (active), spam, and trash. Useful for dashboard stats or checking if there are new responses.', 'jetpack-forms' ),
+			'description'         => 'Get a summary of form responses grouped by status. Returns counts for inbox (active), spam, and trash. Useful for dashboard stats or checking if there are new responses.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'default'              => array(),
 				'properties'           => array(
 					'search'    => array(
 						'type'        => 'string',
-						'description' => __( 'Only count responses matching this search term.', 'jetpack-forms' ),
+						'description' => 'Only count responses matching this search term.',
 					),
 					'parent'    => array(
 						'type'        => 'integer',
-						'description' => __( 'Only count responses from a specific page or post.', 'jetpack-forms' ),
+						'description' => 'Only count responses from a specific page or post.',
 					),
 					'before'    => array(
 						'type'        => 'string',
-						'description' => __( 'Only count responses before this date (ISO8601 format).', 'jetpack-forms' ),
+						'description' => 'Only count responses before this date (ISO8601 format).',
 						'format'      => 'date-time',
 					),
 					'after'     => array(
 						'type'        => 'string',
-						'description' => __( 'Only count responses after this date (ISO8601 format).', 'jetpack-forms' ),
+						'description' => 'Only count responses after this date (ISO8601 format).',
 						'format'      => 'date-time',
 					),
 					'is_unread' => array(
 						'type'        => 'boolean',
-						'description' => __( 'Set true to count only unread, false for only read.', 'jetpack-forms' ),
+						'description' => 'Set true to count only unread, false for only read.',
 					),
 				),
 				'additionalProperties' => false,

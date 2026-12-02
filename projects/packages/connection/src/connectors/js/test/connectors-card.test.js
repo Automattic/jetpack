@@ -120,6 +120,7 @@ function renderCard( { state = connectedAsOwner, data = {}, search = '', errorNo
 		return {
 			...actual,
 			decorateAuthUrl: jest.fn( actual.decorateAuthUrl ),
+			withoutClearConfirmation: jest.fn( actual.withoutClearConfirmation ),
 			withSkipPricing: jest.fn( actual.withSkipPricing ),
 		};
 	} );
@@ -132,11 +133,16 @@ function renderCard( { state = connectedAsOwner, data = {}, search = '', errorNo
 	const { render: Card, ...props } = registerConnector.mock.calls[ 0 ][ 1 ];
 
 	render( React.createElement( Card, props ) );
-	const { decorateAuthUrl, withSkipPricing } = require( '../card-state.mjs' );
+	const {
+		decorateAuthUrl,
+		withoutClearConfirmation,
+		withSkipPricing,
+	} = require( '../card-state.mjs' );
 	return {
 		user: userEvent.setup(),
 		connection,
 		decorateAuthUrl,
+		withoutClearConfirmation,
 		withSkipPricing,
 	};
 }
@@ -144,12 +150,14 @@ function renderCard( { state = connectedAsOwner, data = {}, search = '', errorNo
 /**
  * Mock the next fetch response.
  *
- * @param {object}  body - The JSON body.
- * @param {boolean} ok   - Whether the response is a success.
+ * @param {object}  body   - The JSON body.
+ * @param {boolean} ok     - Whether the response is a success.
+ * @param {number}  status - The HTTP status.
  */
-function respondWith( body, ok = true ) {
+function respondWith( body, ok = true, status = ok ? 200 : 400 ) {
 	window.fetch.mockResolvedValueOnce( {
 		ok,
+		status,
 		json: () => Promise.resolve( body ),
 	} );
 }
@@ -415,6 +423,22 @@ describe( 'Connectors card', () => {
 			expect( screen.getByRole( 'button', { name: 'Connect' } ) ).toBeEnabled();
 		} );
 
+		it( 'reads the connect permission error by its HTTP status', async () => {
+			const { user } = renderCard( { state: neverConnected } );
+			const body = {
+				code: 'invalid_user_permission_jetpack_connect',
+				message: '',
+				data: { status: 401 },
+			};
+			respondWith( body, false, 401 );
+
+			await user.click( screen.getByRole( 'button', { name: 'Connect' } ) );
+
+			await expect(
+				screen.findByText( 'Your session expired. Reload the page and try again.' )
+			).resolves.toBeInTheDocument();
+		} );
+
 		it( 'shows the auth error the server passed back after an aborted authorization', () => {
 			renderCard( {
 				state: neverConnected,
@@ -597,18 +621,69 @@ describe( 'Connectors card', () => {
 			expect( screen.getByRole( 'button', { name: 'Connect separately' } ) ).toBeEnabled();
 		} );
 
-		it( 'confirms Safe Mode, then reloads', async () => {
-			const { user } = renderCard( { state: safeMode, data: { apiRoot: '/wp-json/' } } );
+		it.each( [
+			[ 'confirms Safe Mode', {}, true ],
+			[
+				'finds Safe Mode already ended',
+				{ code: 'confirm_safe_mode_not_in_safe_mode', message: 'Reload the page.' },
+				false,
+			],
+		] )(
+			"%s, then reloads through the screen's default, which drops the admin bar link",
+			async ( _, body, ok ) => {
+				const { user, connection } = renderCard( {
+					state: safeMode,
+					data: { apiRoot: '/wp-json/' },
+				} );
+				await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
+				respondWith( body, ok );
+
+				await user.click( screen.getByRole( 'button', { name: 'Not sure? Stay in Safe Mode' } ) );
+
+				expect( window.fetch ).toHaveBeenCalledWith(
+					'/wp-json/jetpack/v4/identity-crisis/confirm-safe-mode',
+					expect.objectContaining( { method: 'POST' } )
+				);
+				await waitFor( () =>
+					expect( connection.onIdentityCrisisActionSuccess ).toHaveBeenCalledWith( {
+						action: 'confirm-safe-mode',
+					} )
+				);
+			}
+		);
+
+		it( 'shows any other refusal to stay in Safe Mode', async () => {
+			const { user, connection } = renderCard( {
+				state: safeMode,
+				data: { apiRoot: '/wp-json/' },
+			} );
+			await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
+			respondWith( { code: 'rest_forbidden', message: 'Sorry, you are not allowed.' }, false );
+
+			await user.click( screen.getByRole( 'button', { name: 'Not sure? Stay in Safe Mode' } ) );
+
+			await expect(
+				screen.findByText( 'Sorry, you are not allowed.' )
+			).resolves.toBeInTheDocument();
+			expect( connection.onIdentityCrisisActionSuccess ).not.toHaveBeenCalled();
+		} );
+
+		it( 'reloads without the admin bar link when the shared bundle has no default', async () => {
+			const { user, connection, withoutClearConfirmation } = renderCard( {
+				state: safeMode,
+				data: { apiRoot: '/wp-json/' },
+				search: '?jetpack_idc_clear_confirmation=1&_wpnonce=abc',
+			} );
+			delete connection.onIdentityCrisisActionSuccess;
 			await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
 			respondWith( {} );
 
 			await user.click( screen.getByRole( 'button', { name: 'Not sure? Stay in Safe Mode' } ) );
 
-			expect( window.fetch ).toHaveBeenCalledWith(
-				'/wp-json/jetpack/v4/identity-crisis/confirm-safe-mode',
-				expect.objectContaining( { method: 'POST' } )
-			);
 			await expectNavigation();
+			expect( withoutClearConfirmation ).toHaveReturnedWith(
+				`${ window.location.origin }/wp-admin/options-connectors.php`
+			);
 		} );
 
 		it( 'asks before disconnecting the site', async () => {

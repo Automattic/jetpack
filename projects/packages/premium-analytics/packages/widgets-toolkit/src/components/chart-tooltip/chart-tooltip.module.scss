@@ -13,3 +13,16 @@
 	font-size: var(--wpds-typography-font-size-sm);
 	line-height: var(--wpds-typography-line-height-sm);
 }
+
+.indicator {
+	display: inline-flex;
+}
+
+@media not (prefers-reduced-motion) {
+
+	.indicator {
+		transition:
+			opacity var(--wpds-motion-duration-md)
+			var(--wpds-motion-easing-subtle);
+	}
+}

@@ -61,7 +61,7 @@ class Social_Abilities extends Registrar {
 	public static function get_category_definition(): array {
 		return array(
 			'label'       => __( 'Jetpack Social', 'jetpack-publicize-pkg' ),
-			'description' => __( 'Abilities for the social networks connected to the site and for sharing posts to them.', 'jetpack-publicize-pkg' ),
+			'description' => 'Abilities for the social networks connected to the site and for sharing posts to them.',
 		);
 	}
 
@@ -114,7 +114,7 @@ class Social_Abilities extends Registrar {
 		$connection_id_schema = array(
 			'type'        => 'integer',
 			'minimum'     => 1,
-			'description' => __( 'Connection ID from the list of the site\'s social connections.', 'jetpack-publicize-pkg' ),
+			'description' => 'Connection ID from the list of the site\'s social connections.',
 		);
 
 		$mcp = array(
@@ -125,22 +125,19 @@ class Social_Abilities extends Registrar {
 		return array(
 			'jetpack-social/get-connections'   => array(
 				'label'               => __( 'Get social connections', 'jetpack-publicize-pkg' ),
-				'description'         => __(
-					'List the social network accounts connected to this site through Jetpack Social. `shared` is true when every author on the site can use the connection. Filter by `service_name` (for example facebook or linkedin). Set `test_connections` to check each connection against its network, which is slower; `status` is then ok, broken or must_reauth, and is null without it. A connection that is not ok cannot publish until it is reconnected in the Jetpack Social settings. Returns an empty list when nothing is connected. On a Jetpack site the current user must be connected to WordPress.com.',
-					'jetpack-publicize-pkg'
-				),
+				'description'         => 'List the social network accounts connected to this site through Jetpack Social. `shared` is true when every author on the site can use the connection. Filter by `service_name` (for example facebook or linkedin). Set `test_connections` to check each connection against its network, which is slower; `status` is then ok, broken or must_reauth, and is null without it. A connection that is not ok cannot publish until it is reconnected in the Jetpack Social settings. Returns an empty list when nothing is connected. On a Jetpack site the current user must be connected to WordPress.com.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
 					'properties'           => array(
 						'service_name'     => array(
 							'type'        => 'string',
-							'description' => __( 'Only return connections to this network, for example facebook.', 'jetpack-publicize-pkg' ),
+							'description' => 'Only return connections to this network, for example facebook.',
 							'pattern'     => '^[a-z0-9_-]+$',
 						),
 						'test_connections' => array(
 							'type'        => 'boolean',
-							'description' => __( 'Check each connection against its network before answering.', 'jetpack-publicize-pkg' ),
+							'description' => 'Check each connection against its network before answering.',
 							'default'     => false,
 						),
 					),
@@ -171,10 +168,7 @@ class Social_Abilities extends Registrar {
 			),
 			'jetpack-social/share-post'        => array(
 				'label'               => __( 'Share a post to social networks', 'jetpack-publicize-pkg' ),
-				'description'         => __(
-					'Share one published post to the site\'s connected social networks right now, as a new public post on each network. `connections` in the result counts the working accounts the share goes to. Each connection is checked against its network first, and the call returns an error when no working connection would receive the share. The shares are queued and go out in the background, so the call returns before they are posted. Each call publishes again, so repeating it posts a duplicate. Only published posts without a password can be shared, and only post types that Jetpack Social supports (posts by default). `message` is optional text posted with the link. Connections listed in `skipped_connections` are left out. Requires at least one working connection. Works on posts the user can edit. On a Jetpack site the current user must be connected to WordPress.com.',
-					'jetpack-publicize-pkg'
-				),
+				'description'         => 'Share one published post to the site\'s connected social networks right now, as a new public post on each network. `connections` in the result counts the working accounts the share goes to. Each connection is checked against its network first, and the call returns an error when no working connection would receive the share. The shares are queued and go out in the background, so the call returns before they are posted. Each call publishes again, so repeating it posts a duplicate. Publishing a post can already share it to the connections switched on for it, so calling this right after publishing can post duplicates. Only published posts without a password can be shared, and only post types that Jetpack Social supports (posts by default). `message` is optional text posted with the link. Connections listed in `skipped_connections` are left out. The sharing toggles in the post editor have no effect on this share, so pass a connection here to leave it out. Requires at least one working connection. Works on posts the user can edit. On a Jetpack site the current user must be connected to WordPress.com.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'required'             => array( 'post_id' ),
@@ -182,16 +176,16 @@ class Social_Abilities extends Registrar {
 						'post_id'             => array(
 							'type'        => 'integer',
 							'minimum'     => 1,
-							'description' => __( 'ID of the published post to share.', 'jetpack-publicize-pkg' ),
+							'description' => 'ID of the published post to share.',
 						),
 						'message'             => array(
 							'type'        => 'string',
 							'maxLength'   => 1000,
-							'description' => __( 'Optional text to post with the link. When omitted or empty, a message saved on a connection is used, then the custom message saved on the post, then each network\'s default text built from the post title and link.', 'jetpack-publicize-pkg' ),
+							'description' => 'Optional text to post with the link. When omitted or empty, a message saved on a connection is used, then the custom message saved on the post, then each network\'s default text built from the post title and link.',
 						),
 						'skipped_connections' => array(
 							'type'        => 'array',
-							'description' => __( 'Connection IDs to leave out of this share.', 'jetpack-publicize-pkg' ),
+							'description' => 'Connection IDs to leave out of this share.',
 							'items'       => $connection_id_schema,
 							'maxItems'    => self::MAX_SKIPPED,
 						),
@@ -222,10 +216,7 @@ class Social_Abilities extends Registrar {
 			),
 			'jetpack-social/delete-connection' => array(
 				'label'               => __( 'Delete a social connection', 'jetpack-publicize-pkg' ),
-				'description'         => __(
-					'Remove one connected social account from the site. Posts already shared stay on the network; future shares skip this account. A connection cannot be restored through abilities, because connecting an account needs a sign-in on the network in the Jetpack Social settings. Editors can delete any connection; other users can delete their own. An unknown connection_id returns an error. On a Jetpack site the current user must be connected to WordPress.com.',
-					'jetpack-publicize-pkg'
-				),
+				'description'         => 'Remove one connected social account from the site. Posts already shared stay on the network; future shares skip this account. A connection cannot be restored through abilities, because connecting an account needs a sign-in on the network in the Jetpack Social settings. Editors can delete any connection; other users can delete their own. An unknown connection_id returns an error. On a Jetpack site the current user must be connected to WordPress.com.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'required'             => array( 'connection_id' ),
@@ -356,17 +347,18 @@ class Social_Abilities extends Registrar {
 			return new WP_Error( 'jetpack_social_post_type_not_shareable', __( 'Jetpack Social does not share this post type.', 'jetpack-publicize-pkg' ), array( 'status' => 400 ) );
 		}
 
+		// REST array validation also accepts a single ID or a comma-separated string, and abilities get the input unsanitized.
+		$skipped = array_values( wp_parse_id_list( $input['skipped_connections'] ?? array() ) );
+
 		$body = array(
-			'message' => $message,
-			'async'   => true,
+			'message'             => $message,
+			'async'               => true,
+			// Send the list even when it is empty: WordPress.com drops the queued share without it.
+			'skipped_connections' => $skipped,
 		);
-		if ( ! empty( $input['skipped_connections'] ) && is_array( $input['skipped_connections'] ) ) {
-			$body['skipped_connections'] = array_map( 'absint', $input['skipped_connections'] );
-		}
 
 		// Without test_connections the route reports every status as null, so broken accounts would count as working.
-		$skipped = $body['skipped_connections'] ?? array();
-		$list    = new WP_REST_Request( 'GET', self::CONNECTIONS_ROUTE );
+		$list = new WP_REST_Request( 'GET', self::CONNECTIONS_ROUTE );
 		$list->set_param( 'test_connections', true );
 		$items = self::dispatch( $list );
 		if ( is_wp_error( $items ) ) {

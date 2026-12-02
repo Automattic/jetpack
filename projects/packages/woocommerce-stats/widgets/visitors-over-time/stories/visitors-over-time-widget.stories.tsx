@@ -1,4 +1,4 @@
-import { expect, within } from 'storybook/test';
+import { expect } from 'storybook/test';
 import {
 	createStoryWidgetType,
 	DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
@@ -7,7 +7,9 @@ import {
 	storyReportParams,
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
+	withinWidgetCanvas,
 	withWidgetCanvas,
+	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
 } from '../../stories/shared';
 import VisitorsOverTimeRender from '../render';
@@ -19,7 +21,7 @@ import type { ComponentProps, ComponentType } from 'react';
 registerWooReportMocks();
 
 const VISITORS_OVER_TIME_RENDER_MODULE = 'storybook/visitors-over-time';
-const VISITORS_REPORT_PATH = 'analytics/reports/sessions/by-date';
+const VISITORS_REPORT_PATH = WOO_REPORT_PATHS.sessionsByDate;
 
 const storyWidgetType = createStoryWidgetType( widgetManifest );
 
@@ -111,7 +113,7 @@ export const Default: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	decorators: [ withWidgetCanvas ],
 	play: async ( { canvasElement } ) => {
-		const canvas = within( canvasElement );
+		const canvas = withinWidgetCanvas( canvasElement );
 
 		await expect( await canvas.findByText( '58.6K' ) ).toBeVisible();
 	},
@@ -128,7 +130,7 @@ export const Loading: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( VISITORS_REPORT_PATH, 'loading' ),
+	...forceWooReportState( VISITORS_REPORT_PATH, 'loading' ),
 };
 
 export const Empty: Story = {
@@ -136,7 +138,7 @@ export const Empty: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( VISITORS_REPORT_PATH, 'empty' ),
+	...forceWooReportState( VISITORS_REPORT_PATH, 'empty' ),
 };
 
 export const ErrorState: Story = {
@@ -144,7 +146,7 @@ export const ErrorState: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( VISITORS_REPORT_PATH, 'error' ),
+	...forceWooReportState( VISITORS_REPORT_PATH, 'error' ),
 };
 
 export const ErrorRetryable: Story = {
@@ -152,7 +154,7 @@ export const ErrorRetryable: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( VISITORS_REPORT_PATH, 'error-retryable' ),
+	...forceWooReportState( VISITORS_REPORT_PATH, 'error-retryable' ),
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {

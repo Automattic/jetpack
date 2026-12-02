@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Icon, chevronRight } from '@wordpress/icons';
 import { Stack, Text, VisuallyHidden } from '@wordpress/ui';
 import clsx from 'clsx';
-import { useContext, useMemo, type FC, type MouseEvent } from 'react';
+import { Fragment, useContext, useMemo, type FC, type MouseEvent } from 'react';
 import { Legend } from '../../components/legend';
 import { usePrefersReducedMotion } from '../../hooks';
 import {
@@ -25,7 +25,7 @@ import {
 	resolveLeaderboardEntries,
 	type ResolvedLeaderboardEntry,
 } from './private/resolve-leaderboard-entries';
-import type { LeaderboardChartProps } from './types';
+import type { LeaderboardChartProps, LeaderboardFigureColumn } from './types';
 import type { LeaderboardEntry } from '../../types';
 
 /** Indexed by `Math.sign( delta ) + 1`, so [negative, neutral, positive]. */
@@ -70,6 +70,8 @@ const defaultDeltaFormatter = ( value: number ): string => {
 const getBarWidth = ( share: number ): string =>
 	`calc(${ share }% - var(--a8c-charts-dimension-leaderboard-bar-hover-inset, 0px) * ${ share } / 100)`;
 
+const NO_FIGURE_COLUMNS: LeaderboardFigureColumn[] = [];
+
 const hasPreviousValue = (
 	entry: ResolvedLeaderboardEntry
 ): entry is ResolvedLeaderboardEntry & {
@@ -84,6 +86,63 @@ const hasDeltaValue = (
 	previousShare: number;
 	delta: number;
 } => hasPreviousValue( entry ) && entry.delta != null;
+
+/**
+ * A figure's change, or a placeholder that says why there is none.
+ *
+ * @param props                  - Component props.
+ * @param props.delta            - The percentage change, or undefined when there is none to show.
+ * @param props.hasPreviousValue - Whether the figure had a previous value, which tells the two placeholders apart.
+ * @param props.deltaFormatter   - Formats the change.
+ * @param props.label            - The figure's name, read out before its change.
+ * @return The cell.
+ */
+const DeltaCell = ( {
+	delta,
+	hasPreviousValue: hasPrevious,
+	deltaFormatter,
+	label,
+}: {
+	delta: number | undefined;
+	hasPreviousValue: boolean;
+	deltaFormatter: ( value: number ) => string;
+	label?: string;
+} ) => {
+	// The space keeps the name apart from the figure in the read-out; a literal one is easy to lose.
+	const name = label && <VisuallyHidden render={ <span /> }>{ `${ label } ` }</VisuallyHidden>;
+
+	if ( delta !== undefined ) {
+		// Math.sign gives -1/0/1.
+		return (
+			<Text
+				className={ clsx(
+					styles.deltaValue,
+					styles[ DELTA_TREND_CLASS[ Math.sign( delta ) + 1 ] ]
+				) }
+			>
+				{ name }
+				{ deltaFormatter( delta ) }
+			</Text>
+		);
+	}
+	return (
+		<Text
+			className={ clsx(
+				styles.deltaValue,
+				styles.deltaPlaceholder,
+				styles[ DELTA_TREND_CLASS[ 1 ] ]
+			) }
+		>
+			{ name }
+			<span aria-hidden="true">—</span>
+			<VisuallyHidden render={ <span /> }>
+				{ hasPrevious
+					? __( 'Percentage change unavailable', 'jetpack-charts' )
+					: __( 'No comparison data', 'jetpack-charts' ) }
+			</VisuallyHidden>
+		</Text>
+	);
+};
 
 /**
  * A layered row's cell that takes pointer events of its own (a value tooltip)
@@ -241,6 +300,7 @@ const BarWithLabel = ( {
  * @param props.secondaryColor   - Secondary color for comparison period bars
  * @param props.valueFormatter   - Custom formatter for values
  * @param props.deltaFormatter   - Custom formatter for delta values
+ * @param props.figureColumns    - Columns of further figures, drawn after the value
  * @param props.loading          - Whether the chart is in loading state
  * @param props.fitRows          - Whether to show only the rows that fit the chart's height
  * @param props.animation        - Whether the chart should animate on load
@@ -266,6 +326,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 	secondaryColor,
 	valueFormatter = defaultValueFormatter,
 	deltaFormatter = defaultDeltaFormatter,
+	figureColumns,
 	animation,
 	loading = false,
 	fitRows = false,
@@ -395,6 +456,9 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 	// of their own; with either series hidden the grid keeps its two tracks.
 	const showComparisonColumn = withComparison && isComparisonVisible;
 	const hasDeltaColumn = showComparisonColumn && isPrimaryVisible;
+	// The figure columns belong to the current period, so they leave with it.
+	const shownFigureColumns = ( isPrimaryVisible && figureColumns ) || NO_FIGURE_COLUMNS;
+	const valueTracks = ( 1 + shownFigureColumns.length ) * ( hasDeltaColumn ? 2 : 1 );
 
 	// Handle empty or undefined data
 	if ( ! data || data.length === 0 ) {
@@ -492,6 +556,13 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 							className={ clsx( styles.grid, {
 								[ styles[ 'grid--comparison' ] ]: hasDeltaColumn,
 							} ) }
+							// Each further figure takes a track after the value's, and one more for its
+							// change when comparing.
+							style={
+								shownFigureColumns.length > 0
+									? { gridTemplateColumns: `minmax(0, 1fr) repeat(${ valueTracks }, auto)` }
+									: undefined
+							}
 						>
 							{ resolvedData.map( ( entry, rowIndex ) => {
 								// visibility, not clipping: hidden rows keep their geometry (so a
@@ -503,13 +574,6 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 										: undefined;
 								const hasPreviousPeriodValue = hasPreviousValue( entry );
 								const hasDelta = hasDeltaValue( entry );
-								const showComparisonValue = showComparisonColumn && hasDelta;
-								const showComparisonPlaceholder = showComparisonColumn && ! hasDelta;
-								// Math.sign gives -1/0/1; the placeholder has no delta to read, so it takes neutral.
-								const deltaTrendClass =
-									styles[
-										DELTA_TREND_CLASS[ showComparisonValue ? Math.sign( entry.delta ) + 1 : 1 ]
-									];
 
 								const rowCells = (
 									<>
@@ -534,28 +598,46 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 										>
 											{ isPrimaryVisible && <Text>{ valueFormatter( entry.currentValue ) }</Text> }
 
-											{ showComparisonValue && (
-												<Text className={ clsx( styles.deltaValue, deltaTrendClass ) }>
-													{ deltaFormatter( entry.delta ) }
-												</Text>
+											{ showComparisonColumn && (
+												<DeltaCell
+													delta={ hasDelta ? entry.delta : undefined }
+													hasPreviousValue={ hasPreviousPeriodValue }
+													deltaFormatter={ deltaFormatter }
+												/>
 											) }
 
-											{ showComparisonPlaceholder && (
-												<Text
-													className={ clsx(
-														styles.deltaValue,
-														styles.deltaPlaceholder,
-														deltaTrendClass
-													) }
-												>
-													<span aria-hidden="true">—</span>
-													<VisuallyHidden render={ <span /> }>
-														{ hasPreviousPeriodValue
-															? __( 'Percentage change unavailable', 'jetpack-charts' )
-															: __( 'No comparison data', 'jetpack-charts' ) }
-													</VisuallyHidden>
-												</Text>
-											) }
+											{ shownFigureColumns.map( column => {
+												const figure = entry.figures?.[ column.id ];
+												const hasPreviousFigure = figure?.previousValue != null;
+
+												return (
+													<Fragment key={ column.id }>
+														<Text className={ styles.figureValue }>
+															{ figure && (
+																<>
+																	<VisuallyHidden render={ <span /> }>
+																		{ column.label }{ ' ' }
+																	</VisuallyHidden>
+																	{ ( column.format ?? valueFormatter )( figure.value ) }
+																</>
+															) }
+														</Text>
+
+														{ /* An entry without the figure keeps both of its cells blank. */ }
+														{ showComparisonColumn &&
+															( figure ? (
+																<DeltaCell
+																	delta={ hasPreviousFigure ? figure.delta : undefined }
+																	hasPreviousValue={ hasPreviousFigure }
+																	deltaFormatter={ deltaFormatter }
+																	label={ column.label }
+																/>
+															) : (
+																<span />
+															) ) }
+													</Fragment>
+												);
+											} ) }
 										</div>
 									</>
 								);
