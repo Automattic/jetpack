@@ -73,6 +73,7 @@ class Error_Handler_Test extends BaseTestCase {
 			delete_transient( Error_Handler::ERROR_REPORTING_GATE . 'malformed_token_' . $direction );
 			delete_transient( Error_Handler::ERROR_REPORTING_GATE . 'invalid_token_' . $direction );
 			delete_transient( Error_Handler::ERROR_REPORTING_GATE . 'unknown_user_' . $direction );
+			delete_transient( Error_Handler::ERROR_REPORTING_GATE . 'connection_owner_not_admin_' . $direction );
 		}
 	}
 
@@ -4353,5 +4354,120 @@ class Error_Handler_Test extends BaseTestCase {
 		$this->assertSame( 'The owner account is missing.', $injected['error_message'], "The injected error's message is preserved." );
 		// The optional `audience` field is not required and is left untouched on injected errors.
 		$this->assertArrayNotHasKey( 'audience', $injected, 'Injected errors are not mutated with an audience default.' );
+	}
+
+	/**
+	 * Demotes the connection owner to editor, records the error the way the site does, and returns both user IDs.
+	 *
+	 * @param bool $viewer_connected Whether the viewing administrator has a user token of their own.
+	 * @return int[] The owner's and the viewing administrator's user IDs.
+	 */
+	private function report_demoted_owner( $viewer_connected = false ) {
+		list( $owner_id, $admin_id ) = $this->create_owner_and_admin_viewer();
+
+		$tokens = array( $owner_id => "token.secret.$owner_id" );
+		if ( $viewer_connected ) {
+			$tokens[ $admin_id ] = "token.secret.$admin_id";
+		}
+		\Jetpack_Options::update_option( 'user_tokens', $tokens );
+
+		get_userdata( $owner_id )->set_role( 'editor' );
+		( new Manager() )->get_connection_owner();
+
+		return array( $owner_id, $admin_id );
+	}
+
+	/**
+	 * Test what another administrator is told when the connection owner is no longer an administrator.
+	 *
+	 * @param bool        $viewer_connected Whether the viewer has a user token of their own.
+	 * @param bool        $locked           Whether connection ownership is locked.
+	 * @param string|null $expected_action  The expected `error_data.action`, or null for none emitted.
+	 * @param string      $expected_message The full expected message.
+	 * @dataProvider provide_demoted_owner_error
+	 */
+	#[DataProvider( 'provide_demoted_owner_error' )]
+	public function test_get_displayable_errors_demoted_owner( $viewer_connected, $locked, $expected_action, $expected_message ) {
+		list( $owner_id ) = $this->report_demoted_owner( $viewer_connected );
+		if ( $locked ) {
+			Protected_Owner::set( 12345, $owner_id );
+		}
+
+		$displayed = $this->error_handler->get_displayable_errors()['connection_owner_not_admin'][ (string) $owner_id ];
+
+		$this->assertSame( $expected_action, $displayed['error_data']['action'] ?? null );
+		$this->assertSame( $expected_message, $displayed['error_message'] );
+	}
+
+	/**
+	 * Data provider for test_get_displayable_errors_demoted_owner.
+	 *
+	 * @return array
+	 */
+	public static function provide_demoted_owner_error() {
+		return array(
+			'not connected, transferable' => array( false, false, 'connect_user', 'The connection owner (Owner Person) is no longer an administrator. If you connect your account, you can become the new connection owner.' ),
+			'connected, transferable'     => array( true, false, null, 'The connection owner (Owner Person) is no longer an administrator. If you reconnect, you can become the new connection owner.' ),
+			'not connected, locked'       => array( false, true, 'connect_user', 'The connection owner (Owner Person) is no longer an administrator. You can still connect your own WordPress.com account.' ),
+			'connected, locked'           => array( true, true, 'none', 'The connection owner (Owner Person) is no longer an administrator.' ),
+		);
+	}
+
+	/**
+	 * Test that the demoted-owner error stops counting once it no longer describes the owner.
+	 *
+	 * @param string $resolution How the demotion was resolved.
+	 * @dataProvider provide_demoted_owner_resolutions
+	 */
+	#[DataProvider( 'provide_demoted_owner_resolutions' )]
+	public function test_demoted_owner_error_is_ignored_once_resolved( $resolution ) {
+		// Connected, so becoming the owner doesn't leave them with an owner error of their own.
+		list( $owner_id, $admin_id ) = $this->report_demoted_owner( true );
+
+		if ( 'promoted back' === $resolution ) {
+			get_userdata( $owner_id )->set_role( 'administrator' );
+		} else {
+			\Jetpack_Options::update_option( 'master_user', $admin_id );
+		}
+
+		$this->assertArrayNotHasKey( 'connection_owner_not_admin', $this->error_handler->get_displayable_errors() );
+		$this->assertFalse( $this->error_handler->has_owner_connection_error() );
+	}
+
+	/**
+	 * Data provider for test_demoted_owner_error_is_ignored_once_resolved.
+	 *
+	 * @return array
+	 */
+	public static function provide_demoted_owner_resolutions() {
+		return array(
+			'promoted back'   => array( 'promoted back' ),
+			'ownership moved' => array( 'ownership moved' ),
+		);
+	}
+
+	/**
+	 * Test that a demoted owner, whose token still works, doesn't hide other errors the way a broken owner does.
+	 */
+	public function test_demoted_owner_does_not_suppress_other_errors() {
+		list( , $admin_id ) = $this->report_demoted_owner( true );
+
+		$verified                        = get_option( Error_Handler::STORED_VERIFIED_ERRORS_OPTION );
+		$verified['no_valid_user_token'] = array(
+			(string) $admin_id => array(
+				'error_code'    => 'no_valid_user_token',
+				'user_id'       => (string) $admin_id,
+				'error_message' => 'Test message',
+				'error_data'    => array(),
+				'timestamp'     => time(),
+				'nonce'         => 'nonce',
+			),
+		);
+		update_option( Error_Handler::STORED_VERIFIED_ERRORS_OPTION, $verified );
+
+		$result = $this->error_handler->get_displayable_errors();
+
+		$this->assertArrayHasKey( 'connection_owner_not_admin', $result );
+		$this->assertArrayHasKey( 'no_valid_user_token', $result );
 	}
 }

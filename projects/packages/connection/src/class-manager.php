@@ -1315,7 +1315,35 @@ class Manager {
 			);
 		}
 
+		if ( $connection_owner && ! user_can( $connection_owner, ( new Roles() )->translate_role_to_cap( 'administrator' ) ) && method_exists( Error_Handler::class, 'build_connection_wp_error' ) ) {
+			Error_Handler::get_instance()->report_error(
+				Error_Handler::build_connection_wp_error(
+					'connection_owner_not_admin',
+					'Connection owner is not an administrator',
+					array( 'token' => '' ),
+					'local_state', // Error_Handler::ERROR_TYPE_LOCAL_STATE.
+					'',
+					array( 'user_id' => $connection_owner->ID )
+				),
+				false,
+				true
+			);
+		}
+
 		return $connection_owner;
+	}
+
+	/**
+	 * Whether the recorded connection owner still exists but is no longer an administrator.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public function is_connection_owner_not_admin() {
+		$owner = get_userdata( (int) \Jetpack_Options::get_option( 'master_user' ) );
+
+		return $owner instanceof \WP_User && ! user_can( $owner, ( new Roles() )->translate_role_to_cap( 'administrator' ) );
 	}
 
 	/**
@@ -3592,7 +3620,7 @@ class Manager {
 	}
 
 	/**
-	 * Whether this site has no usable connection owner: none recorded, a missing or malformed token, or a token WordPress.com rejected.
+	 * Whether this site has no usable connection owner: none recorded, a missing or malformed token, a token WordPress.com rejected, or an owner who is no longer an administrator.
 	 *
 	 * WordPress.com can't see a missing owner or a token the site holds but can't use, so the owner claim reports it.
 	 *
@@ -3602,7 +3630,10 @@ class Manager {
 	 * @return bool
 	 */
 	private function is_owner_slot_unusable( $user_id = null ) {
-		return ! $this->has_connected_owner() || $this->has_owner_token_rejection() || $this->is_unusable_owner_remembered( $user_id );
+		return ! $this->has_connected_owner()
+			|| $this->has_owner_token_rejection()
+			|| $this->is_connection_owner_not_admin()
+			|| $this->is_unusable_owner_remembered( $user_id );
 	}
 
 	/**
