@@ -1,5 +1,4 @@
 import { currentUserCan } from '@automattic/jetpack-script-data';
-import { decodeEntities } from '@wordpress/html-entities';
 import { __, sprintf } from '@wordpress/i18n';
 import { Text } from '@wordpress/ui';
 import clsx from 'clsx';
@@ -29,8 +28,7 @@ export function OverviewContent( { beforeContent }: { beforeContent?: ReactNode 
 	// Loads the plans the header's plan summary shows, so they're ready when it opens.
 	useSitePurchases( { enabled: isHeaderControlsEnabled() } );
 	const { userConnectionData } = useMyJetpackConnection();
-	// WordPress.com stores display names HTML-escaped.
-	const name = decodeEntities( userConnectionData?.currentUser?.wpcomUser?.display_name ?? '' );
+	const name = userConnectionData?.currentUser?.wpcomUser?.display_name ?? '';
 	const { animate, onPlayed } = useOverviewLoadAnimation();
 	const welcome = name
 		? sprintf(

@@ -19,7 +19,6 @@ jest.mock( '../a4a-upsell', () => ( { A4AUpsell: () => null } ) );
 describe( 'OverviewContent', () => {
 	it.each( [
 		[ { display_name: 'Ada' }, 'Welcome to Jetpack, Ada!' ],
-		[ { display_name: 'Tom &amp; Jerry' }, 'Welcome to Jetpack, Tom & Jerry!' ],
 		[ undefined, 'Welcome to Jetpack' ],
 	] )( 'with WordPress.com account %p, reads "%s"', ( wpcomUser, heading ) => {
 		mockWpcomUser = wpcomUser;
