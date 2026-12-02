@@ -225,13 +225,16 @@ describe( 'orders report filtered by order status', () => {
 			filters: [ UNFULFILLED_ORDERS_FILTER ],
 		} );
 
-		expect( Number( fulfilled.summary.orders_no ) ).toBeLessThan(
-			Number( store.summary.orders_no )
+		const storeOrders = Number( store.summary.orders_no );
+		const fulfilledOrders = Number( fulfilled.summary.orders_no );
+		const unfulfilledOrders = Number( unfulfilled.summary.orders_no );
+
+		expect( unfulfilledOrders ).toBeGreaterThan( 0 );
+		expect( unfulfilledOrders ).toBeLessThan( fulfilledOrders );
+		// Each bucket rounds its own count, so the two sides sum to the store within a few orders.
+		expect( Math.abs( fulfilledOrders + unfulfilledOrders - storeOrders ) ).toBeLessThan(
+			store.data.length
 		);
-		expect( Number( unfulfilled.summary.orders_no ) ).toBeLessThan(
-			Number( fulfilled.summary.orders_no )
-		);
-		expect( Number( unfulfilled.summary.orders_no ) ).toBeGreaterThan( 0 );
 	} );
 
 	it( 'adds pending orders to the unpaid revenue only for the payment status filter', async () => {
