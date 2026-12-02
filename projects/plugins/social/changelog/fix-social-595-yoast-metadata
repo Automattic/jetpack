@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Avoid duplicate social metadata when Yoast SEO is active, preserving fallback tags for disabled Yoast output.

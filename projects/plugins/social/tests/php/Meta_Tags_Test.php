@@ -151,6 +151,32 @@ class Meta_Tags_Test extends BaseTestCase {
 	}
 
 	/**
+	 * @dataProvider yoast_social_settings_provider
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[DataProvider( 'yoast_social_settings_provider' )]
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
+	public function test_yoast_settings_control_standalone_social_output( $open_graph, $twitter ) {
+		Monkey\Functions\when( 'is_singular' )->justReturn( true );
+		$options = \Mockery::mock( 'alias:WPSEO_Options' );
+		$options->shouldReceive( 'get' )->with( 'opengraph' )->andReturn( $open_graph );
+		$options->shouldReceive( 'get' )->with( 'twitter' )->andReturn( $twitter );
+		$this->assertSame( ! $open_graph, $this->meta_tags->should_render_meta_tags() );
+		$this->assertSame( ! $twitter, $this->meta_tags->should_render_twitter_cards_tags() );
+	}
+
+	public static function yoast_social_settings_provider() {
+		return array(
+			'both enabled'    => array( true, true ),
+			'only Open Graph' => array( true, false ),
+			'only X cards'    => array( false, true ),
+			'neither enabled' => array( false, false ),
+		);
+	}
+
+	/**
 	 * Test that the featured image gets returned correctly.
 	 */
 	public function test_featured_image_gets_returned_correctly() {
