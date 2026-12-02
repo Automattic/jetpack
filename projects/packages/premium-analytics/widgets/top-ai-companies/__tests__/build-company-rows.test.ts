@@ -29,7 +29,8 @@ describe( 'buildCompanyRows', () => {
 	it( 'lists every company, each opening onto its bots, when they fit', () => {
 		const rows = buildCompanyRows(
 			[ company( 'OpenAI', 40, { blocked: 6 } ), company( 'Anthropic', 25 ) ],
-			4
+			4,
+			{}
 		);
 
 		expect( rows.map( row => [ row.label, row.value ] ) ).toEqual( [
@@ -50,7 +51,8 @@ describe( 'buildCompanyRows', () => {
 				company( 'Meta', 8, { blocked: 3 } ),
 				company( 'Amazon', 2, { blocked: 5 } ),
 			],
-			4
+			4,
+			{}
 		);
 
 		expect( rows.map( row => [ row.label, row.value, row.figures?.blocked?.value ] ) ).toEqual( [
@@ -82,7 +84,8 @@ describe( 'buildCompanyRows', () => {
 				} ),
 				company( 'Amazon', 2 ),
 			],
-			3
+			3,
+			{}
 		);
 
 		expect( rows[ 2 ].id ).toBe( 'other-companies' );
@@ -95,7 +98,8 @@ describe( 'buildCompanyRows', () => {
 			Array.from( { length: 12 }, ( _, index ) =>
 				company( `Company ${ index }`, 120 - index, { blocked: index } )
 			),
-			10
+			10,
+			{}
 		);
 
 		expect( rows[ 0 ].childrenLabel ).toBe( 'Bots' );

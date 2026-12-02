@@ -6,6 +6,7 @@ import {
 	queryClient,
 	type ReportParams,
 } from '@jetpack-premium-analytics/data';
+import { DashboardSectionProvider } from '@jetpack-premium-analytics/widgets-toolkit';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -101,7 +102,7 @@ describe( 'TopAiCompanies', () => {
 		);
 	} );
 
-	it( "links a company's name to the page of its company_key, and not the unowned bots or the overflow", async () => {
+	it( "links a company's name to the page of its company_key, back to the AI tab, and not the unowned bots or the overflow", async () => {
 		mockApiFetch.mockResolvedValue( [
 			...COMPANIES_RESPONSE,
 			{
@@ -124,11 +125,18 @@ describe( 'TopAiCompanies', () => {
 			},
 		] );
 
-		renderWidget();
+		render(
+			<DashboardSectionProvider section="ai">
+				<TopAiCompanies
+					attributes={ { reportParams: getDefaultQueryParams( false, 'last-7-days' ) } }
+				/>
+			</DashboardSectionProvider>
+		);
 
-		const openAi = await screen.findByRole( 'link', { name: 'OpenAI' } );
+		const openAi = getMockRouteLinkUrl( await screen.findByRole( 'link', { name: 'OpenAI' } ) );
 
-		expect( getMockRouteLinkUrl( openAi ).pathname ).toBe( '/report/ai-company/openai' );
+		expect( openAi.pathname ).toBe( '/report/ai-company/openai' );
+		expect( openAi.searchParams.get( 'ds' ) ).toBe( 'ai' );
 		expect(
 			getMockRouteLinkUrl( screen.getByRole( 'link', { name: 'Bright Data Ltd.' } ) ).pathname
 		).toBe( '/report/ai-company/bright-data' );

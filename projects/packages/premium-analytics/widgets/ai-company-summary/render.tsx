@@ -21,7 +21,7 @@ import useCompanyRequests from './use-company-requests';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { ComponentProps } from 'react';
 
-export type AiCompanySummaryAttributes = {
+type AiCompanySummaryAttributes = {
 	chartType?: MetricTabsChartType;
 };
 
@@ -43,10 +43,28 @@ function AiCompanySummaryInner( { chartType }: { chartType: MetricTabsChartType 
 		isFetching,
 		isError,
 		isEmpty,
+		hasCompany,
 		isRangeTooLong,
 		error,
 		refetch,
 	} = useCompanyRequests( reportParams );
+
+	let empty;
+	if ( ! hasCompany ) {
+		empty = {
+			description: __(
+				'Open an AI company to see its requests here.',
+				'jetpack-premium-analytics-pkg'
+			),
+		};
+	} else if ( isRangeTooLong ) {
+		empty = {
+			description: __(
+				'Requests are available for up to a year at a time. Choose a shorter period.',
+				'jetpack-premium-analytics-pkg'
+			),
+		};
+	}
 
 	return (
 		<div className={ styles.root }>
@@ -62,16 +80,7 @@ function AiCompanySummaryInner( { chartType }: { chartType: MetricTabsChartType 
 					),
 					onRetry: refetch,
 				} ) }
-				empty={
-					isRangeTooLong
-						? {
-								description: __(
-									'Requests are available for up to a year at a time. Choose a shorter period.',
-									'jetpack-premium-analytics-pkg'
-								),
-							}
-						: undefined
-				}
+				empty={ empty }
 				renderLoading={ <MetricTabsChartSkeleton /> }
 			>
 				<MetricTabsChart

@@ -48,7 +48,7 @@ function companyMetrics(): CompanyMetric[] {
 /**
  * One AI company's requests in the page's window: served, blocked and both, each with its points over time.
  *
- * @param reportParams - The page range, scoped to the company by `company`.
+ * @param reportParams - The page range, scoped to the company by `company`; without it nothing is requested.
  * @return The metrics, the bucket size drawn and the request's state.
  */
 export default function useCompanyRequests( reportParams: ReportParams ) {
@@ -58,8 +58,10 @@ export default function useCompanyRequests( reportParams: ReportParams ) {
 			: defaultPeriodForInterval( reportParams.interval, STATS_CHART_BUCKET_PERIODS );
 	const params = useMemo( () => ( { ...reportParams, period } ), [ reportParams, period ] );
 	const isRangeTooLong = isEdgeBotRequestsRangeTooLong( params );
+	// Without the company scope the template counts the whole site, which this widget would name one company's.
+	const hasCompany = !! reportParams.company;
 	const { primary, timezone, isLoading, isFetching, isError, error, refetch } =
-		useStatsEdgeBotRequests( params );
+		useStatsEdgeBotRequests( params, { enabled: hasCompany } );
 	const report = primary.data;
 
 	const metrics = useMemo< MetricTab[] >(
@@ -88,6 +90,7 @@ export default function useCompanyRequests( reportParams: ReportParams ) {
 		isFetching,
 		isError: showError,
 		isEmpty: isRangeTooLong || ( ! isLoading && ! hasRequests ),
+		hasCompany,
 		isRangeTooLong,
 		error: showError ? error : null,
 		refetch,
