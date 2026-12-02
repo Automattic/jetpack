@@ -188,12 +188,12 @@ class WPCOM_JSON_API_Update_User_Endpoint extends WPCOM_JSON_API_Endpoint {
 		$reassign = isset( $input['reassign'] ) ? (int) $input['reassign'] : null;
 
 		if ( $is_self_removal && ( new Host() )->is_woa_site() ) {
-			$connection_owner_id = (int) ( new Manager() )->get_connection_owner_id();
+			$connection_owner_id = ( new Manager() )->get_connection_owner_id();
 			if ( $connection_owner_id === (int) $user_id ) {
 				return new WP_Error( 'forbidden', 'A site owner cannot be removed through this endpoint.', 403 );
 			}
 
-			if ( $connection_owner_id <= 0 || $reassign !== $connection_owner_id || ! user_can( $reassign, 'manage_options' ) ) {
+			if ( false === $connection_owner_id || $reassign !== $connection_owner_id || ! user_can( $reassign, 'manage_options' ) ) {
 				return new WP_Error(
 					'site_owner_unavailable',
 					__( 'We couldn’t verify the site owner to reassign your content. Ask a site administrator for help before leaving.', 'jetpack' ),

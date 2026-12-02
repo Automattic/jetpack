@@ -59,9 +59,9 @@ class WPCOM_JSON_API_Update_User_Endpoint_Test extends WP_UnitTestCase {
 
 	/** An editor can leave only if their content goes to the connected owner. */
 	public function test_atomic_self_removal_requires_reassignment_to_the_owner() {
-		$owner  = self::factory()->user->create( array( 'role' => 'administrator' ) );
-		$admin  = self::factory()->user->create( array( 'role' => 'administrator' ) );
-		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$owner       = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$wpcom_owner = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$editor      = self::factory()->user->create( array( 'role' => 'editor' ) );
 		Jetpack_Options::update_option( 'master_user', $owner );
 		Jetpack_Options::update_option( 'user_tokens', array( $owner => 'fixture.a.' . $owner ) );
 
@@ -83,13 +83,15 @@ class WPCOM_JSON_API_Update_User_Endpoint_Test extends WP_UnitTestCase {
 			}
 		);
 
-		foreach ( array( array(), array( 'reassign' => $admin ) ) as $input ) {
+		foreach ( array( array(), array( 'reassign' => $wpcom_owner ) ) as $input ) {
 			$result = $endpoint->delete_user( $editor );
 			$this->assertWPError( $result );
 			$this->assertSame( 'site_owner_unavailable', $result->get_error_code() );
 			$this->assertTrue( is_user_member_of_blog( $editor ) );
 			$this->assertSame( $editor, (int) get_post( $post )->post_author );
+			$this->assertSame( 'publish', get_post_status( $post ) );
 			$this->assertSame( $editor, (int) get_post( $page )->post_author );
+			$this->assertSame( 'draft', get_post_status( $page ) );
 		}
 
 		$input = array( 'reassign' => $owner );
