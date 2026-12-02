@@ -127,4 +127,46 @@ describe( 'useAnalytics', () => {
 
 		expect( mockInitialize ).toHaveBeenCalledWith( 99999, 'bobsacramento' );
 	} );
+
+	describe( 'plan and host defaults', () => {
+		const initialState = window.myJetpackInitialState;
+
+		afterEach( () => {
+			window.myJetpackInitialState = initialState;
+			delete window.JetpackScriptData;
+		} );
+
+		/**
+		 * Records an event from a page loaded with the given host and plan.
+		 *
+		 * @param host       - The `site.host` value the script data reports.
+		 * @param planSlug   - The plan slug the initial state carries.
+		 * @param properties - Properties the caller passes to `recordEvent`.
+		 * @return The properties that reached `@automattic/jetpack-analytics`.
+		 */
+		function recordFrom( host: string, planSlug: string, properties?: Record< string, unknown > ) {
+			window.myJetpackInitialState = { ...initialState, planSlug };
+			window.JetpackScriptData = { site: { host } } as unknown as typeof window.JetpackScriptData;
+
+			const { result } = renderHook( () => useAnalytics() );
+			result.current.recordEvent( 'jetpack_myjetpack_page_view', properties );
+
+			return mockRecordEvent.mock.calls[ 0 ][ 1 ];
+		}
+
+		it.each( [
+			[ 'woa', 'personal-bundle', 'atomic' ],
+			[ 'wpcom', 'value_bundle', 'simple' ],
+			[ 'unknown', 'jetpack_free', 'self-hosted' ],
+			[ 'atomic', 'jetpack_complete', 'self-hosted' ],
+		] )( 'reports the %s host with plan %s as %s', ( scriptHost, plan, host ) => {
+			expect( recordFrom( scriptHost, plan ) ).toMatchObject( { plan, host } );
+		} );
+
+		it( 'lets a caller override the defaults', () => {
+			expect(
+				recordFrom( 'woa', 'personal-bundle', { plan: 'custom', host: 'custom' } )
+			).toMatchObject( { plan: 'custom', host: 'custom' } );
+		} );
+	} );
 } );

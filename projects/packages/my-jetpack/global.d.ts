@@ -639,6 +639,7 @@ interface Window {
 		};
 		myJetpackUrl: string;
 		myJetpackVersion: string;
+		planSlug?: string;
 		plugins: {
 			[ key: string ]: {
 				Name: string;
