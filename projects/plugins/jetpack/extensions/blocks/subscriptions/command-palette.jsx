@@ -49,6 +49,12 @@ function CommandPalette() {
 
 	const { isPaidAvailable } = getPaidAccessState( { stripeConnectUrl, hasTierPlans } );
 
+	/**
+	 * Set the post's access level, or explain how to set up paid subscribers first.
+	 *
+	 * @param {string} value - The access level.
+	 * @return {boolean} Whether the access level was set.
+	 */
 	function selectAccess( value ) {
 		if ( accessOptions.paid_subscribers.key === value && ! isPaidAvailable ) {
 			if ( getPaidPlanLink( hasTierPlans ) ) {
@@ -56,9 +62,10 @@ function CommandPalette() {
 			} else {
 				createInfoNotice( getAskAdminForPaidText(), { type: 'snackbar' } );
 			}
-			return;
+			return false;
 		}
 		setAccess( value );
+		return true;
 	}
 
 	function removePaywallBlock() {
@@ -122,8 +129,11 @@ function CommandPalette() {
 					icon: paywallIcon,
 					callback: ( { close } ) => {
 						tracks.recordEvent( 'jetpack_editor_command_palette_access_paid_click' );
+						if ( ! selectAccess( accessOptions.paid_subscribers.key ) ) {
+							close();
+							return;
+						}
 						addPaywallBlock();
-						selectAccess( accessOptions.paid_subscribers.key );
 
 						createInfoNotice( __( 'Post limited to paid subscribers only.', 'jetpack' ), {
 							id: 'jetpack/subscriptions-access-paid/notice',
