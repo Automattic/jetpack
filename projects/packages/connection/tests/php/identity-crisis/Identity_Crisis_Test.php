@@ -319,8 +319,6 @@ class Identity_Crisis_Test extends BaseTestCase {
 		$this->assertIsArray( Jetpack_Options::get_option( 'sync_error_idc' ) );
 		$this->assertTrue( Jetpack_Options::get_option( 'safe_mode_confirmed' ) );
 		$this->assertFalse( get_transient( 'jetpack_idc_local' ) );
-
-		Jetpack_Options::delete_option( 'sync_error_idc' );
 	}
 
 	/**
@@ -722,8 +720,6 @@ class Identity_Crisis_Test extends BaseTestCase {
 		Identity_Crisis::init()->check_response_for_idc( $response );
 
 		$this->assertSame( $crisis_stored, Jetpack_Options::get_option( 'safe_mode_confirmed', false ) );
-
-		Jetpack_Options::delete_option( 'sync_error_idc' );
 	}
 
 	/**

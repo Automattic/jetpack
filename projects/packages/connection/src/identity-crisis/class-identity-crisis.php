@@ -47,6 +47,11 @@ class Identity_Crisis {
 	const NEW_SCREEN_FLAG = 'connection-idc-screen';
 
 	/**
+	 * Transient held while a remote validation runs, so only one request checks at a time.
+	 */
+	private const IDC_VALIDATION_LOCK = 'jetpack_idc_validation_lock';
+
+	/**
 	 * Instance of the object.
 	 *
 	 * @var Identity_Crisis
@@ -650,7 +655,7 @@ class Identity_Crisis {
 		}
 
 		// If a validation is already in progress or recently completed, don't trigger another.
-		if ( get_transient( 'jetpack_idc_validation_lock' ) ) {
+		if ( get_transient( self::IDC_VALIDATION_LOCK ) ) {
 			return false;
 		}
 
@@ -700,7 +705,7 @@ class Identity_Crisis {
 
 		// Use a transient lock to prevent concurrent validations across multiple requests.
 		// Lock for the full backoff duration to prevent retries during the delay window.
-		$lock_key      = 'jetpack_idc_validation_lock';
+		$lock_key      = self::IDC_VALIDATION_LOCK;
 		$lock_duration = $sync_error['next_check_delay'] ?? self::IDC_VALIDATION_INITIAL_DELAY;
 
 		if ( get_transient( $lock_key ) ) {
@@ -832,8 +837,8 @@ class Identity_Crisis {
 		$sync_error['next_check_delay'] = self::IDC_VALIDATION_INITIAL_DELAY;
 		Jetpack_Options::update_option( 'sync_error_idc', self::get_sync_error_for_storage( $sync_error ) );
 		self::invalidate_idc_option_cache();
-		// Only a check that died mid-request leaves this lock, and it would skip the check the click asked for.
-		delete_transient( 'jetpack_idc_validation_lock' );
+		// A check running in another request, or one that died mid-request, holds this lock and would skip the click's check.
+		delete_transient( self::IDC_VALIDATION_LOCK );
 	}
 
 	/**

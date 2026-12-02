@@ -120,6 +120,7 @@ function renderCard( { state = connectedAsOwner, data = {}, search = '', errorNo
 		return {
 			...actual,
 			decorateAuthUrl: jest.fn( actual.decorateAuthUrl ),
+			withoutClearConfirmation: jest.fn( actual.withoutClearConfirmation ),
 			withSkipPricing: jest.fn( actual.withSkipPricing ),
 		};
 	} );
@@ -132,11 +133,16 @@ function renderCard( { state = connectedAsOwner, data = {}, search = '', errorNo
 	const { render: Card, ...props } = registerConnector.mock.calls[ 0 ][ 1 ];
 
 	render( React.createElement( Card, props ) );
-	const { decorateAuthUrl, withSkipPricing } = require( '../card-state.mjs' );
+	const {
+		decorateAuthUrl,
+		withoutClearConfirmation,
+		withSkipPricing,
+	} = require( '../card-state.mjs' );
 	return {
 		user: userEvent.setup(),
 		connection,
 		decorateAuthUrl,
+		withoutClearConfirmation,
 		withSkipPricing,
 	};
 }
@@ -642,6 +648,24 @@ describe( 'Connectors card', () => {
 				screen.findByText( 'Sorry, you are not allowed.' )
 			).resolves.toBeInTheDocument();
 			expect( connection.onIdentityCrisisActionSuccess ).not.toHaveBeenCalled();
+		} );
+
+		it( 'reloads without the admin bar link when the shared bundle has no default', async () => {
+			const { user, connection, withoutClearConfirmation } = renderCard( {
+				state: safeMode,
+				data: { apiRoot: '/wp-json/' },
+				search: '?jetpack_idc_clear_confirmation=1&_wpnonce=abc',
+			} );
+			delete connection.onIdentityCrisisActionSuccess;
+			await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
+			respondWith( {} );
+
+			await user.click( screen.getByRole( 'button', { name: 'Not sure? Stay in Safe Mode' } ) );
+
+			await expectNavigation();
+			expect( withoutClearConfirmation ).toHaveReturnedWith(
+				`${ window.location.origin }/wp-admin/options-connectors.php`
+			);
 		} );
 
 		it( 'asks before disconnecting the site', async () => {

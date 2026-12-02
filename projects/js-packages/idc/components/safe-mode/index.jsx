@@ -112,7 +112,6 @@ const SafeMode = props => {
 				.confirmIDCSafeMode()
 				.then( reload )
 				.catch( error => {
-					// Refused because Safe Mode ended after this page loaded: reloading shows that.
 					if ( error?.response?.code === 'confirm_safe_mode_not_in_safe_mode' ) {
 						reload();
 						return;
