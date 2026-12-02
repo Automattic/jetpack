@@ -72,7 +72,7 @@ class Publicize_Assets {
 	}
 
 	/**
-	 * Formerly registered the wp-build polyfills Social's block editor bundles needed on WordPress 6.9.
+	 * Does nothing; kept for backward compatibility.
 	 *
 	 * @deprecated $$next-version$$ WordPress 7.0 ships everything those bundles need.
 	 */

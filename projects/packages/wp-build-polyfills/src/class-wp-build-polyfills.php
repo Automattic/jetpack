@@ -298,17 +298,13 @@ class WP_Build_Polyfills {
 	/**
 	 * Check whether the active Gutenberg plugin can satisfy a forced script.
 	 *
-	 * @param string|null $minimum_version   Minimum Gutenberg version required for the script, or null when any active Gutenberg is sufficient.
+	 * @param string      $minimum_version   Minimum Gutenberg version required for the script.
 	 * @param string|null $gutenberg_version Active Gutenberg version, or null when Gutenberg is inactive.
 	 * @return bool True when Gutenberg is active and new enough.
 	 */
 	private static function is_gutenberg_version_safe( $minimum_version, $gutenberg_version ) {
 		if ( null === $gutenberg_version ) {
 			return false;
-		}
-
-		if ( null === $minimum_version ) {
-			return true;
 		}
 
 		return version_compare( $gutenberg_version, $minimum_version, '>=' );
