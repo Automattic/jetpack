@@ -30,34 +30,18 @@ final class File_Paths extends Cacheable {
 	}
 
 	/**
-	 * Store the paths with a default expiry that changes only at UTC midnight.
+	 * Store the paths with a default expiry based on the next UTC midnight.
 	 *
 	 * @param int|null $expiry Optional expiry in seconds.
 	 * @return string The cache ID.
 	 */
 	public function store( $expiry = null ) {
-		if ( null !== $expiry ) {
-			return parent::store( $expiry );
+		if ( null === $expiry ) {
+			$now    = time();
+			$expiry = ( intdiv( $now, DAY_IN_SECONDS ) + 1 ) * DAY_IN_SECONDS + self::DEFAULT_EXPIRY - $now;
 		}
 
-		$id = $this->get_cache_id();
-		if ( ! $id ) {
-			$id = $this->generate_cache_id();
-			$this->set_cache_id( $id );
-		}
-
-		$today = intdiv( time(), DAY_IN_SECONDS ) * DAY_IN_SECONDS;
-		// Mirror Transient::set() without rereading time() so one value all UTC day lets update_option() skip writes.
-		update_option(
-			Transient::key( self::cache_prefix() . $id ),
-			array(
-				'expire' => $today + DAY_IN_SECONDS + self::DEFAULT_EXPIRY,
-				'data'   => $this->jsonSerialize(),
-			),
-			false
-		);
-
-		return $id;
+		return parent::store( $expiry );
 	}
 
 	public function jsonSerialize(): array {
