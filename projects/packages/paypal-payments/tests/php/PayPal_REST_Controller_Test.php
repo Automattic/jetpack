@@ -3196,7 +3196,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 
 	/**
 	 * PayPal refuses every TIFF, so the server refuses it first.
-	 * The mock answers with another error, so a TIFF that gets sent fails here and stays off the network.
+	 * The mock answers IMAGE_REJECTED, so a TIFF that gets sent fails this test without reaching PayPal.
 	 */
 	public function test_upload_images_refuses_a_tiff_before_sending_it() {
 		$this->set_up_connected_admin_state();
