@@ -235,6 +235,7 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	public function regenerate_after_style_save() {
 		// Boost Cloud batches `save_post` requests for hours but runs this one promptly.
 		$this->regenerate_cloud_css( self::REGENERATE_REASON_INVALIDATED, $this->get_all_providers() );
+		Cloud_CSS_Followup::schedule();
 	}
 
 	public function regenerate_cloud_css( $reason, $providers ) {
@@ -243,7 +244,7 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 			$state = new Critical_CSS_State();
 			$state->set_error( $result->get_error_message() )->save();
 		} elseif ( self::REGENERATE_REASON_SAVE_POST !== $reason ) {
-			// Every other reason regenerates every provider, which makes a pending style regeneration redundant.
+			// A user request, invalidation, cornerstone update or follow-up regenerates the whole site, so a pending style one is redundant.
 			wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
 		}
 		return $result;

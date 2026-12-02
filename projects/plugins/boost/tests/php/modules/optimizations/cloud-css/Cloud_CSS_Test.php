@@ -9,6 +9,7 @@ namespace Automattic\Jetpack_Boost\Tests\Modules\Optimizations\Cloud_CSS;
 
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS_Followup;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
@@ -54,6 +55,7 @@ class Cloud_CSS_Test extends BaseTestCase {
 	 */
 	public function tear_down() {
 		wp_clear_scheduled_hook( Cloud_CSS::STYLE_REGENERATION_HOOK );
+		wp_clear_scheduled_hook( Cloud_CSS_Followup::SCHEDULER_HOOK );
 		remove_all_actions( 'save_post' );
 		remove_all_actions( 'wp' );
 		remove_all_actions( Cloud_CSS::STYLE_REGENERATION_HOOK );
@@ -186,6 +188,7 @@ class Cloud_CSS_Test extends BaseTestCase {
 
 		$this->assertCount( 1, $this->requests );
 		$this->assertSame( Cloud_CSS::REGENERATE_REASON_INVALIDATED, $this->requests[0]['reason'] );
+		$this->assertNotFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ), 'A failed style regeneration must be retried.' );
 		$this->assertSame( array_column( $cloud_css->get_all_providers(), 'urls', 'key' ), $this->requests[0]['providers'] );
 	}
 }
