@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Admin shell: Wait for a closed modal to give the page back before announcing the next page.
+Admin shell: Make sure screen readers hear the page title, and focus reaches the heading, after going back from a page with a dialog open.

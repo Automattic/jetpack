@@ -112,10 +112,9 @@ const RELEASE_TIMEOUT = 500;
 // Exit markers of @wordpress/components and @wordpress/ui dialogs.
 const CLOSING = '.is-animating-out, [data-ending-style]';
 
-const isDocumentHidden = () =>
-	[ ...document.querySelectorAll( '#wpwrap, .a11y-speak-region' ) ].some( el =>
-		el.closest( '[aria-hidden="true"]' )
-	);
+// Only `#wpwrap`: both dialog libraries leave `aria-live` regions visible.
+const isWpwrapHidden = () =>
+	!! document.querySelector( '#wpwrap' )?.closest( '[aria-hidden="true"]' );
 
 const waitWhile = async ( pending, timeout ) => {
 	const start = performance.now();
@@ -131,7 +130,7 @@ const waitWhile = async ( pending, timeout ) => {
  * An open modal keeps the rest of the document, `#wpwrap` included, `aria-hidden` until it closes.
  *
  * @param {string} slug - Page being hidden.
- * @return {Promise<void>} Resolves once they have left and the document is shown again, or after a timeout.
+ * @return {Promise<void>} Resolves once they have left and `#wpwrap` is shown again, or after a timeout.
  */
 export async function closeDialogsOf( slug ) {
 	const dialogs = [ ...document.querySelectorAll( OVERLAYS ) ]
@@ -145,7 +144,7 @@ export async function closeDialogsOf( slug ) {
 	);
 	// A modal gives the document back in an effect cleanup, which can run after it has left.
 	if ( dialogs.length && ! open() ) {
-		await waitWhile( isDocumentHidden, () => RELEASE_TIMEOUT );
+		await waitWhile( isWpwrapHidden, () => RELEASE_TIMEOUT );
 	}
 	// One that stayed open, such as behind a confirm, gets Escape again the next time.
 	dialogs.forEach( d => escaped.delete( d ) );
