@@ -90,6 +90,7 @@ import {
 	hasBlockingError,
 	hasCheckoutOptionError,
 	isNotFound,
+	MAX_CUSTOMER_NOTE_LABEL_LENGTH,
 	MAX_CUSTOMER_NOTES,
 	MAX_DESCRIPTION_LENGTH,
 	MAX_NAME_LENGTH,
@@ -437,7 +438,7 @@ export default function ApiManagedEdit( {
 	);
 
 	/**
-	 * Customer note errors, one per row with a blank label (empty array if valid).
+	 * Customer note errors, at most one per row (empty array if valid).
 	 */
 	const customerNoteErrors = useMemo(
 		() => validateCustomerNotes( customerNotes ),
@@ -1352,7 +1353,15 @@ export default function ApiManagedEdit( {
 										onChange={ value => updateNote( noteIndex, { label: value } ) }
 										placeholder={ __( 'For example: Gift message', 'jetpack-paypal-payments' ) }
 										onBlur={ () => markTouched( noteFieldKey( noteIndex ) ) }
-										help={ noteError }
+										help={
+											noteError ||
+											sprintf(
+												/* translators: 1: current character count, 2: maximum allowed */
+												__( '%1$d / %2$d characters', 'jetpack-paypal-payments' ),
+												( note.label || '' ).length,
+												MAX_CUSTOMER_NOTE_LABEL_LENGTH
+											)
+										}
 										className={ clsx( 'jetpack-paypal-payment-buttons__field', {
 											'jetpack-paypal-payment-buttons__has-error': noteError,
 										} ) }

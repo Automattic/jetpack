@@ -28,6 +28,8 @@ export const MAX_PRODUCT_ID_LENGTH = 50;
 export const MAX_QUANTITY = 100;
 // PayPal rejects a third custom checkout field with a 400.
 export const MAX_CUSTOMER_NOTES = 2;
+// PayPal rejects a longer customer note label with a 400.
+export const MAX_CUSTOMER_NOTE_LABEL_LENGTH = 200;
 
 // Shipping modes that ask the merchant for an amount. The form draws the fee field
 // from this list and the validator checks it from the same one.

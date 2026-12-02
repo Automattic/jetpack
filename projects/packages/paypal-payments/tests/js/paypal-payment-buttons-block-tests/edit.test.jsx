@@ -6616,6 +6616,28 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			);
 		} );
 
+		it( 'flags a label over 200 characters on its own row once the merchant leaves the note', async () => {
+			const user = userEvent.setup();
+			renderWith( [
+				{ label: 'Engraving', required: false },
+				{ label: 'x'.repeat( 201 ), required: false },
+			] );
+
+			const fields = await screen.findAllByLabelText( 'Customer note label' );
+			expect( noteControl( 0 ).getByText( '9 / 200 characters' ) ).toBeInTheDocument();
+			expect( noteControl( 1 ).getByText( '201 / 200 characters' ) ).toBeInTheDocument();
+
+			await visit( user, fields[ 1 ] );
+
+			expect(
+				noteControl( 1 ).getByText( 'Customer note label must be 200 characters or fewer.' )
+			).toBeInTheDocument();
+			expect( screen.getAllByTestId( 'control-Customer note label' )[ 1 ] ).toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
+			expect( noteControl( 0 ).getByText( '9 / 200 characters' ) ).toBeInTheDocument();
+		} );
+
 		it( 'stays quiet on a note the merchant just added', async () => {
 			const user = userEvent.setup();
 			const { rerender } = renderWith( [] );
@@ -6726,8 +6748,8 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 		// Ask validateCustomerNotes what each state produces, then require all of it on
 		// screen in the row it names.
 		describe( 'Every customer note error reaches the merchant', () => {
-			// Between them these cover an empty label and a whitespace-only one, in the
-			// first row, the second, and both at once.
+			// Between them these cover an empty label, a whitespace-only one and one over
+			// the limit, in the first row, the second, and both at once.
 			const fixtures = [
 				[ { label: '', required: false } ],
 				[
@@ -6737,6 +6759,10 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				[
 					{ label: '   ', required: false },
 					{ label: '', required: false },
+				],
+				[
+					{ label: 'Engraving', required: false },
+					{ label: 'x'.repeat( 201 ), required: false },
 				],
 			];
 
@@ -6760,9 +6786,9 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 						if ( errors.some( error => error.index === index ) ) {
 							return;
 						}
-						expect(
-							noteControl( index ).queryByText( REQUIRED_FIELD_ERROR )
-						).not.toBeInTheDocument();
+						errors.forEach( ( { message } ) => {
+							expect( noteControl( index ).queryByText( message ) ).not.toBeInTheDocument();
+						} );
 					} );
 				}
 			);
