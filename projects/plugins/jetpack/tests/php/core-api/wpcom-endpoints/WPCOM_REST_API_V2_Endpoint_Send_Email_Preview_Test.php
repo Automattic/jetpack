@@ -9,6 +9,7 @@
  */
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WpOrg\Requests\Requests;
 
 require_once dirname( __DIR__, 2 ) . '/lib/Jetpack_REST_TestCase.php';
@@ -128,16 +129,43 @@ class WPCOM_REST_API_V2_Endpoint_Send_Email_Preview_Test extends Jetpack_REST_Te
 
 	/**
 	 * A post that can't be loaded returns a 404 instead of reaching the mailer.
+	 *
+	 * @dataProvider provide_missing_post_cases
+	 *
+	 * @param string $missing_case Which kind of missing post to request.
 	 */
-	public function test_missing_post_returns_404() {
-		$post_id = self::factory()->post->create();
-		$this->assertInstanceOf( 'WP_Post', wp_delete_post( $post_id, true ) );
-		$this->assertNull( get_post( $post_id ) );
+	#[DataProvider( 'provide_missing_post_cases' )]
+	public function test_missing_post_returns_404( $missing_case ) {
+		$params = array();
+		if ( 'deleted' === $missing_case ) {
+			$params['id'] = self::factory()->post->create();
+			$this->assertInstanceOf( 'WP_Post', wp_delete_post( $params['id'], true ) );
+		} else {
+			// A global post must not stand in for a missing ID.
+			$GLOBALS['post'] = get_post( static::$post_id );
+			if ( 'zero' === $missing_case ) {
+				$params['id'] = 0;
+			}
+		}
 
-		$result = $this->send( array( 'id' => $post_id ) );
+		$result = $this->send( $params );
+		unset( $GLOBALS['post'] );
 
 		$this->assertInstanceOf( 'WP_Error', $result );
 		$this->assertSame( 'rest_post_invalid_id', $result->get_error_code() );
 		$this->assertSame( 404, $result->get_error_data()['status'] );
+	}
+
+	/**
+	 * Data provider for test_missing_post_returns_404.
+	 *
+	 * @return array
+	 */
+	public static function provide_missing_post_cases() {
+		return array(
+			'deleted post' => array( 'deleted' ),
+			'zero ID'      => array( 'zero' ),
+			'omitted ID'   => array( 'omitted' ),
+		);
 	}
 }
