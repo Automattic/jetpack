@@ -1,4 +1,5 @@
 import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
+// eslint-disable-next-line @wordpress/use-recommended-components -- Moving this field to @wordpress/ui is a separate change.
 import { TextareaControl } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -27,6 +28,18 @@ export const getTemplatesPlaceholderText = () =>
 	);
 
 export const getDefaultLabel = () => __( 'Message', 'jetpack-publicize-pkg' );
+
+export const getPlaceholdersHelp = () =>
+	createInterpolateElement(
+		__(
+			'Supports placeholders like <title/> and <url/>. See the list below for all the options.',
+			'jetpack-publicize-pkg'
+		),
+		{
+			title: <PlaceholderToken>{ '{title}' }</PlaceholderToken>,
+			url: <PlaceholderToken>{ '{url}' }</PlaceholderToken>,
+		}
+	);
 
 export type MessageBoxControlProps = {
 	/** The label for the message box */
@@ -103,16 +116,7 @@ export default function MessageBoxControl( {
 	const help =
 		helpProp ??
 		( templatesEnabled
-			? createInterpolateElement(
-					__(
-						'Supports placeholders like <title/> and <url/>. See the list below for all the options.',
-						'jetpack-publicize-pkg'
-					),
-					{
-						title: <PlaceholderToken>{ '{title}' }</PlaceholderToken>,
-						url: <PlaceholderToken>{ '{url}' }</PlaceholderToken>,
-					}
-				)
+			? getPlaceholdersHelp()
 			: sprintf(
 					/* translators: %d: the number of characters remaining. */
 					_n(

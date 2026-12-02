@@ -143,6 +143,19 @@ describe( 'PerNetworkCustomizationForm', () => {
 		} );
 	} );
 
+	it.each( [
+		[ 'saves an edit', 'Edited {url}', 'Edited {url}' ],
+		[ 'saves nothing for text matching the template', '{title} {url}', undefined ],
+	] )( '%s', ( _label, typed, stored ) => {
+		const { onMessageChange } = getSharePostFormProps( { template: '{title} {url}' } );
+
+		onMessageChange( typed );
+
+		expect( mockCustomizeConnectionById ).toHaveBeenCalledWith( 'connection-1', {
+			message: stored,
+		} );
+	} );
+
 	it( 'omits the helper text when the site lacks paid features', () => {
 		hasPaidFeatures = false;
 		globalMessage = 'Global custom message';

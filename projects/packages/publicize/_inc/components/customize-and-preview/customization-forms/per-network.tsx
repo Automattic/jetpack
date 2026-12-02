@@ -1,10 +1,10 @@
-import { Button } from '@wordpress/components';
 import { useDispatch } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { useCallback } from 'react';
 import { store as socialStore } from '../../../social-store';
 import { Connection } from '../../../social-store/types';
 import { hasSocialPaidFeatures } from '../../../utils';
+import { ResetToTemplateButton } from '../../form/reset-to-template-button';
 import { SharePostForm, SharePostFormProps } from '../../form/share-post-form';
 
 type PerNetworkCustomizationFormProps = {
@@ -32,7 +32,8 @@ export function PerNetworkCustomizationForm( { connection }: PerNetworkCustomiza
 	 * Show the connection template until the author edits the field. Only an edit sets
 	 * `connection.message`, so an untouched field keeps following the current template.
 	 */
-	const message = connection.message ?? ( hasPaidFeatures ? ( connection.template ?? '' ) : '' );
+	const template = hasPaidFeatures ? ( connection.template ?? '' ) : '';
+	const message = connection.message ?? template;
 
 	/*
 	 * Per-network values come strictly from the connection. We don't fall back to global
@@ -45,9 +46,11 @@ export function PerNetworkCustomizationForm( { connection }: PerNetworkCustomiza
 
 	const handleMessageChange = useCallback(
 		( msg: string ) => {
-			customizeConnectionById( connection.connection_id, { message: msg } );
+			customizeConnectionById( connection.connection_id, {
+				message: msg === template ? undefined : msg,
+			} );
 		},
-		[ connection.connection_id, customizeConnectionById ]
+		[ connection.connection_id, customizeConnectionById, template ]
 	);
 
 	const handleResetMessage = useCallback( () => {
@@ -60,9 +63,7 @@ export function PerNetworkCustomizationForm( { connection }: PerNetworkCustomiza
 			{ hasOverride && (
 				<>
 					{ ' ' }
-					<Button variant="link" onClick={ handleResetMessage }>
-						{ __( 'Reset to template', 'jetpack-publicize-pkg' ) }
-					</Button>
+					<ResetToTemplateButton onClick={ handleResetMessage } />
 				</>
 			) }
 		</>
