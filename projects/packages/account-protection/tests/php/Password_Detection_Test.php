@@ -935,8 +935,6 @@ class Password_Detection_Test extends BaseTestCase {
 
 	/**
 	 * A Password_Detection that exposes its attempt lock.
-	 *
-	 * @return Password_Detection
 	 */
 	private function attempt_lock_sut() {
 		return new class( $this->createStub( Email_Service::class ), $this->createStub( Validation_Service::class ) ) extends Password_Detection {
