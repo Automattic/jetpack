@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Stop replacing WordPress's private APIs and rich text scripts in the block editor.
