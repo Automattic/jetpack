@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { edgeWindow, isEdgeWindowTooLong } from './edge-window';
+import { edgeCompanyFilter, edgeWindow, isEdgeWindowTooLong } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { ReportParams } from '../utils/search';
 
@@ -25,7 +25,14 @@ export const statsTopAiUrlsQuery = (
 		name: 'top-ai-urls',
 		version: '1.1',
 		endpoint: 'stats/ua-queries',
-		params: { template: 'top-ai-urls', start, end, table: 'rollup', limit: params.limit },
+		params: {
+			template: 'top-ai-urls',
+			start,
+			end,
+			table: 'rollup',
+			limit: params.limit,
+			...edgeCompanyFilter( params ),
+		},
 		sanitizer: 'topAiUrls',
 		enabled: !! ( start && end ) && ! isTopAiUrlsRangeTooLong( params ),
 		windowEnd: params.to || null,

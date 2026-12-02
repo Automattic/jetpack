@@ -621,6 +621,16 @@ function get_detail_page_widget_types() {
 			'title'          => __( 'Latest post', 'jetpack-premium-analytics-pkg' ),
 			'help'           => __( 'This author’s most recently published post, with its headline views, likes and comments.', 'jetpack-premium-analytics-pkg' ),
 		),
+		'ai-traffic/top-ai-pages--company'      => array(
+			'implementation' => 'ai-traffic/top-ai-pages',
+			'title'          => __( 'Top pages by AI bot requests', 'jetpack-premium-analytics-pkg' ),
+			'help'           => __( 'The pages this company’s bots requested most over the selected period.', 'jetpack-premium-analytics-pkg' ),
+		),
+		'ai-traffic/bot-activity--company'      => array(
+			'implementation' => 'ai-traffic/bot-activity',
+			'title'          => __( 'Top bots by type', 'jetpack-premium-analytics-pkg' ),
+			'help'           => __( 'A breakdown of this company’s bot requests by category. Expand one to see its bots.', 'jetpack-premium-analytics-pkg' ),
+		),
 		'jpa/views-over-years--author'          => array(
 			'implementation' => 'jpa/views-over-years',
 			'title'          => __( 'All-time traffic', 'jetpack-premium-analytics-pkg' ),

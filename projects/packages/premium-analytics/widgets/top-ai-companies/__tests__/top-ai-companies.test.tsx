@@ -13,6 +13,7 @@ import apiFetch from '@wordpress/api-fetch';
  * Internal dependencies
  */
 import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
+import { getMockRouteLinkUrl } from '../../../tests/js/route-test-utils';
 import TopAiCompanies from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -111,6 +112,41 @@ describe( 'TopAiCompanies', () => {
 		);
 
 		expect( companyRequests ).toHaveLength( 1 );
+	} );
+
+	it( "links a company's name to the page of its company_key, and not the unowned bots or the overflow", async () => {
+		mockApiFetch.mockResolvedValue( [
+			...COMPANIES_RESPONSE,
+			{
+				company_key: 'bright-data',
+				company: 'Bright Data Ltd.',
+				crawl_requests: '200',
+				blocked: '0',
+				bots: [
+					{ bot_name: 'BrightBot', bot_type: 'ai_training', crawl_requests: '200', blocked: '0' },
+				],
+			},
+			{
+				company_key: 'other',
+				company: 'Other',
+				crawl_requests: '20',
+				blocked: '0',
+				bots: [
+					{ bot_name: 'TailBot', bot_type: 'ai_training', crawl_requests: '20', blocked: '0' },
+				],
+			},
+		] );
+
+		renderWidget();
+
+		const openAi = await screen.findByRole( 'link', { name: 'OpenAI' } );
+
+		expect( getMockRouteLinkUrl( openAi ).pathname ).toBe( '/report/ai-company/openai' );
+		expect(
+			getMockRouteLinkUrl( screen.getByRole( 'link', { name: 'Bright Data Ltd.' } ) ).pathname
+		).toBe( '/report/ai-company/bright-data' );
+		expect( screen.queryByRole( 'link', { name: 'Unattributed' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: 'Other' } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [

@@ -92,6 +92,7 @@ export const route = {
 					const reportParams = seedDetailDateParams( currentSearch, id, page.scope_param );
 					delete reportParams.post_id;
 					delete reportParams.author_id;
+					delete reportParams.company;
 
 					return {
 						...reportParams,

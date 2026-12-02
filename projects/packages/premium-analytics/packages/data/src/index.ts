@@ -19,6 +19,7 @@ export {
 export * from './hooks';
 export { STATS_SITE_SUMMARY_FIELDS } from './queries/stats-site-query';
 export { STATS_DEVICES_PERIODS, type StatsDevicesPeriod } from './queries/stats-devices-query';
+export { EDGE_ROLLUP_MAX_DAYS } from './queries/edge-window';
 export { ensureDashboardEntities } from './entities/dashboard-entities';
 export { latestPostQuery, postContentQuery, postsContentQuery } from './queries/latest-post-query';
 export type { LatestPost, LatestPostResponse } from './processing/latest-post';
@@ -254,6 +255,7 @@ export type {
 } from './processing/stats';
 export {
 	AI_BOT_UNKNOWN,
+	AI_COMPANY_OTHER_KEY,
 	AI_COMPANY_UNKNOWN_KEY,
 	compareEmailBreakdownItems,
 	EDGE_REQUEST_SOURCES,

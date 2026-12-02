@@ -1,6 +1,7 @@
 /**
  * Internal dependencies
  */
+import { aiCompanyAdapter } from './ai-company';
 import { authorAdapter } from './author';
 import { postAdapter } from './post';
 import { videoAdapter } from './video';
@@ -9,6 +10,7 @@ import type { SingleReportPageRecord } from '../registry';
 
 // The adapters by record `path`.
 const ADAPTERS: Record< string, ReportPageAdapter > = {
+	'ai-company': aiCompanyAdapter,
 	author: authorAdapter,
 	post: postAdapter,
 	video: videoAdapter,
