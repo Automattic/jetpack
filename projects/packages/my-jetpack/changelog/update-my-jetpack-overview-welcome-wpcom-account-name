@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Overview: Welcome people by their WordPress.com account name, or with no name when no account is connected.

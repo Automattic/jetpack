@@ -91,12 +91,15 @@ class Cloud_CSS_Test extends BaseTestCase {
 	 * @dataProvider saves
 	 */
 	#[DataProvider( 'saves' )]
-	public function test_a_save_schedules_a_regeneration_only_when_it_can_restyle_every_page( $post_type, $post_status, $is_update, $schedules ) {
+	public function test_a_save_schedules_a_regeneration_only_when_it_can_restyle_every_page( $post_type, $post_status, $is_update, $schedules, $content = 'body { color: red; }' ) {
+		// See LCP_Invalidator_Test: WorDBless re-slashes kses output.
+		kses_remove_filters();
+
 		$post = array(
 			'post_type'    => $post_type,
 			'post_status'  => $post_status,
 			'post_title'   => 'Saved',
-			'post_content' => 'body { color: red; }',
+			'post_content' => $content,
 		);
 
 		if ( $is_update ) {
@@ -111,17 +114,20 @@ class Cloud_CSS_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Post type, status, whether the post is updated after its insert, whether a regeneration is scheduled, and optional content.
+	 *
 	 * @return array[]
 	 */
 	public static function saves() {
 		return array(
-			'a new template'                   => array( 'wp_template', 'publish', false, true ),
-			'a template part'                  => array( 'wp_template_part', 'publish', true, true ),
-			'Global Styles'                    => array( 'wp_global_styles', 'publish', true, true ),
-			'the Global Styles post core adds' => array( 'wp_global_styles', 'publish', false, false ),
-			'the first Additional CSS'         => array( 'custom_css', 'publish', false, true ),
-			'a draft template'                 => array( 'wp_template', 'draft', true, false ),
-			'a post'                           => array( 'post', 'publish', true, false ),
+			'a new template'                     => array( 'wp_template', 'publish', false, true ),
+			'a template part'                    => array( 'wp_template_part', 'publish', true, true ),
+			'Global Styles'                      => array( 'wp_global_styles', 'publish', true, true ),
+			'the Global Styles post core adds'   => array( 'wp_global_styles', 'publish', false, false, '{"version": 3, "isGlobalStylesUserThemeJSON": true }' ),
+			'Global Styles inserted with styles' => array( 'wp_global_styles', 'publish', false, true, '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }' ),
+			'the first Additional CSS'           => array( 'custom_css', 'publish', false, true ),
+			'a draft template'                   => array( 'wp_template', 'draft', true, false ),
+			'a post'                             => array( 'post', 'publish', true, false ),
 		);
 	}
 

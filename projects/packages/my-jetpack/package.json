@@ -74,7 +74,6 @@
 		"@wordpress/dataviews": "22.0.0",
 		"@wordpress/date": "6.1.0",
 		"@wordpress/element": "10.1.0",
-		"@wordpress/html-entities": "5.1.0",
 		"@wordpress/i18n": "7.1.0",
 		"@wordpress/icons": "20.0.0",
 		"@wordpress/notices": "6.1.0",
@@ -91,7 +90,7 @@
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
-		"@babel/core": "7.29.13",
+		"@babel/core": "7.29.16",
 		"@storybook/addon-docs": "10.6.3",
 		"@storybook/react": "10.6.3",
 		"@testing-library/dom": "10.4.2",

@@ -24,6 +24,8 @@ export interface SiteVerifyService {
 		verifying: string;
 		verified: string;
 		noToken: string;
+		/** The service is throttling requests, so another account would fail too. */
+		throttled: string;
 		notVerified: string;
 	};
 }
@@ -47,6 +49,10 @@ export const SITE_VERIFY_SERVICES: Record< SiteVerifyKey, SiteVerifyService > = 
 			verified: __( 'Your site is verified with Google.', 'jetpack-seo' ),
 			noToken: __(
 				'Google did not return a verification token for this account. Try another account, or enter a code manually.',
+				'jetpack-seo'
+			),
+			throttled: __(
+				'Google is busy right now. Try again in a few minutes, or enter a code manually.',
 				'jetpack-seo'
 			),
 			notVerified: __(
@@ -73,6 +79,10 @@ export const SITE_VERIFY_SERVICES: Record< SiteVerifyKey, SiteVerifyService > = 
 			verified: __( 'Your site is verified with Bing.', 'jetpack-seo' ),
 			noToken: __(
 				'Bing did not return a verification code for this account. Try another account, or enter a code manually.',
+				'jetpack-seo'
+			),
+			throttled: __(
+				'Bing is busy right now. Try again in a few minutes, or enter a code manually.',
 				'jetpack-seo'
 			),
 			notVerified: __(
