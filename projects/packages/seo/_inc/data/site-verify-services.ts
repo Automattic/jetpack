@@ -51,7 +51,10 @@ export const SITE_VERIFY_SERVICES: Record< SiteVerifyKey, SiteVerifyService > = 
 				'Google did not return a verification token for this account. Try another account, or enter a code manually.',
 				'jetpack-seo'
 			),
-			throttled: __( 'Google is busy right now. Try again in a few minutes.', 'jetpack-seo' ),
+			throttled: __(
+				'Google is busy right now. Try again in a few minutes, or enter a code manually.',
+				'jetpack-seo'
+			),
 			notVerified: __(
 				"Google couldn't verify this site. Make sure the Google account you used has access to it in Search Console.",
 				'jetpack-seo'
@@ -78,7 +81,10 @@ export const SITE_VERIFY_SERVICES: Record< SiteVerifyKey, SiteVerifyService > = 
 				'Bing did not return a verification code for this account. Try another account, or enter a code manually.',
 				'jetpack-seo'
 			),
-			throttled: __( 'Bing is busy right now. Try again in a few minutes.', 'jetpack-seo' ),
+			throttled: __(
+				'Bing is busy right now. Try again in a few minutes, or enter a code manually.',
+				'jetpack-seo'
+			),
 			notVerified: __(
 				"Bing couldn't verify this site. Try again, or enter a code manually.",
 				'jetpack-seo'
