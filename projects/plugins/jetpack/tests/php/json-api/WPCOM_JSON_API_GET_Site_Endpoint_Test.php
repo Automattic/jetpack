@@ -214,6 +214,50 @@ class WPCOM_JSON_API_GET_Site_Endpoint_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * `atomic_revival_step` is costly to compute, so it renders only when requested by name.
+	 *
+	 * @group json-api
+	 */
+	#[Group( 'json-api' )]
+	public function test_atomic_revival_step_is_opt_in() {
+		list( $xmlrpc, $rest ) = $this->assert_rest_parity(
+			$this->get_endpoint(),
+			array( 'fields' => 'ID,options' )
+		);
+		foreach ( array(
+			'xmlrpc' => $xmlrpc,
+			'rest'   => $rest,
+		) as $transport => $body ) {
+			$this->assertArrayNotHasKey(
+				'atomic_revival_step',
+				(array) $body['options'],
+				"`atomic_revival_step` must not be rendered ($transport) unless requested by name."
+			);
+		}
+
+		list( $xmlrpc, $rest ) = $this->assert_rest_parity(
+			$this->get_endpoint(),
+			array(
+				'fields'  => 'ID,options',
+				'options' => 'atomic_revival_step',
+			)
+		);
+		foreach ( array(
+			'xmlrpc' => $xmlrpc,
+			'rest'   => $rest,
+		) as $transport => $body ) {
+			$options = (array) $body['options'];
+			$this->assertArrayHasKey(
+				'atomic_revival_step',
+				$options,
+				"`atomic_revival_step` must be rendered ($transport) when requested by name."
+			);
+			// Only the WordPress.com SAL computes a step.
+			$this->assertNull( $options['atomic_revival_step'] );
+		}
+	}
+
+	/**
 	 * Calypso gates My Home and the site overview on this flag, so it must render as the option's boolean.
 	 *
 	 * @dataProvider provide_ai_launchpad_no_guidance_states
