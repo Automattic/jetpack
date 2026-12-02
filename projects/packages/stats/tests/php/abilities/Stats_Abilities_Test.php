@@ -3083,7 +3083,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$editor = Stats_Abilities::get_post_detail( array( 'post_id' => $post_id ) );
 
 		$this->assertSame( 'Members only', $reader['post']['title'] );
-		$this->assertSame( array(), $reader['comments']['recent'] );
+		$this->assertNull( $reader['comments']['recent'] );
 		$this->assertSame( array( 'Between us' ), array_column( $editor['comments']['recent'], 'excerpt' ) );
 	}
 

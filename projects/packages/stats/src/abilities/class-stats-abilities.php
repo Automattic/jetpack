@@ -477,7 +477,7 @@ class Stats_Abilities extends Registrar {
 
 		return array(
 			'label'               => __( 'Get one post\'s stats', 'jetpack-stats-pkg' ),
-			'description'         => 'Report everything Stats knows about one post or page, as on the Stats dashboard\'s page for it: all-time `views`, `likes` and `comments` with the most recent ones, the UTM values that brought views to it, and how it did as a newsletter email. `post` names it: title, type (post, page or another type), permalink and publication date. `likes.recent` lists the most recent likers by display name and `comments.recent` the most recent approved comments, each at most `max` long; it is empty for a password-protected post the user cannot edit. `utm` ranks the UTM values (grouped by `utm_param`) of the links that opened the post, over all time, top `max` first; it needs a Stats plan that includes UTM, so on other sites it is null, `partial` is true and `errors` lists `utm`. `email.emailed` is false when the post was never sent to subscribers (pages never are), and then every other `email` figure is null rather than 0. When it was sent, `email.sent` is how many subscribers it went to and `opens` and `clicks` hold all-time totals, unique people and rates. Composes several WPCOM endpoints — if one fails, `partial` is true, `errors` lists it (`views`, `likes`, `utm` or `email`) and the fields it feeds are null. Returns `jetpack_stats_post_not_found` when no post or page has that ID or the user cannot open it, like an unpublished one. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response — read it before reporting a number. Precondition: site must be connected to WordPress.com.',
+			'description'         => 'Report everything Stats knows about one post or page, as on the Stats dashboard\'s page for it: all-time `views`, `likes` and `comments` with the most recent ones, the UTM values that brought views to it, and how it did as a newsletter email. `post` names it: title, type (post, page or another type), permalink and publication date. `likes.recent` lists the most recent likers by display name and `comments.recent` the most recent approved comments, each at most `max` long; it is null for a password-protected post the user cannot edit. `utm` ranks the UTM values (grouped by `utm_param`) of the links that opened the post, over all time, top `max` first; it needs a Stats plan that includes UTM, so on other sites it is null, `partial` is true and `errors` lists `utm`. `email.emailed` is false when the post was never sent to subscribers (pages never are), and then every other `email` figure is null rather than 0. When it was sent, `email.sent` is how many subscribers it went to and `opens` and `clicks` hold all-time totals, unique people and rates. Composes several WPCOM endpoints — if one fails, `partial` is true, `errors` lists it (`views`, `likes`, `utm` or `email`) and the fields it feeds are null. Returns `jetpack_stats_post_not_found` when no post or page has that ID or the user cannot open it, like an unpublished one. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response — read it before reporting a number. Precondition: site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'post_id' ),
@@ -537,7 +537,7 @@ class Stats_Abilities extends Registrar {
 						'properties' => array(
 							'total'  => array( 'type' => 'integer' ),
 							'recent' => array(
-								'type'  => 'array',
+								'type'  => array( 'array', 'null' ),
 								'items' => array(
 									'type'       => 'object',
 									'properties' => array(
@@ -1903,10 +1903,11 @@ class Stats_Abilities extends Registrar {
 		}
 
 		// Comments sit behind a post's password, as they do on the site and in core's comments route.
-		$comments      = array();
+		$comments      = null;
 		$show_comments = ! post_password_required( $post ) || current_user_can( 'edit_post', $post_id );
 		if ( $show_comments ) {
-			$recent = get_comments(
+			$comments = array();
+			$recent   = get_comments(
 				array(
 					'post_id' => $post_id,
 					'status'  => 'approve',
