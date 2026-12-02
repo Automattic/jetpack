@@ -944,6 +944,7 @@ export const FitRows: Story = {
 	args: {
 		data: sampleData,
 		loading: false,
+		onRowCapacityChange: action( 'row-capacity-change' ),
 		// The decorator's box stands in for a fixed-height dashboard tile. The
 		// chart fills it, so dragging its resize handle changes the height the
 		// rows are fitted to. No padding, so the tile height is the chart height.
@@ -1030,6 +1031,7 @@ export const FitRowsInteractive: Story = {
 			onClick: () => onLeaderboardItemClick( entry.id ),
 		} ) ),
 		loading: false,
+		onRowCapacityChange: action( 'row-capacity-change' ),
 		containerWidth: '360px',
 		containerHeight: '180px',
 		withPadding: false,
