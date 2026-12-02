@@ -701,11 +701,7 @@ class Password_Detection {
 			// Only an error on option_id or the primary key means the table refused the row (e.g. wp_options lost AUTO_INCREMENT).
 			// The SQLite integration's error also quotes the query and a backtrace, so match only key-shaped tokens.
 			$refused = false === stripos( $error, "entry '{$name}'" ) && preg_match( "/PRIMARY'|'option_id'|\\.option_id\\b/i", $error );
-			if ( $refused ) {
-				if ( ! $this->acquire_cached_attempt_lock( $user_id, $value ) ) {
-					return false;
-				}
-
+			if ( $refused && $this->acquire_cached_attempt_lock( $user_id, $value ) ) {
 				// Without AUTO_INCREMENT a held lock row can itself sit at option_id 0 and fail the next insert on the primary key.
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- See above.
 				if ( null === $wpdb->get_var( $wpdb->prepare( "SELECT option_id FROM {$table} WHERE option_name = %s", $name ) ) ) {

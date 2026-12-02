@@ -864,22 +864,35 @@ class Password_Detection_Test extends BaseTestCase {
 		}
 	}
 
-	public function test_acquire_attempt_lock_does_not_check_unlocked_without_a_shared_object_cache(): void {
+	/**
+	 * @dataProvider provide_unshared_cache_states
+	 */
+	#[DataProvider( 'provide_unshared_cache_states' )]
+	public function test_acquire_attempt_lock_does_not_check_unlocked_without_a_shared_object_cache( ?string $lock_row, int $taken_over, bool $can_check ): void {
 		global $wpdb;
 		$original_wpdb = $wpdb;
 		$suppressing   = false;
 
 		$original_ext = wp_using_ext_object_cache( false );
 
-		$wpdb = $this->mock_attempt_lock_wpdb( false, "Duplicate entry '0' for key 'PRIMARY'", null, 0, $suppressing );
-		$wpdb->expects( $this->never() )->method( 'delete' );
+		$wpdb = $this->mock_attempt_lock_wpdb( false, "Duplicate entry '0' for key 'PRIMARY'", $lock_row, $taken_over, $suppressing );
+		$wpdb->expects( $this->exactly( $can_check ? 1 : 0 ) )->method( 'delete' );
 
 		try {
-			$this->assertFalse( $this->attempt_lock_sut()->acquire( 123 ) );
+			$sut = $this->attempt_lock_sut();
+			$this->assertSame( $can_check, $sut->acquire( 123 ) );
+			$sut->release( 123 );
 		} finally {
 			$wpdb = $original_wpdb;
 			wp_using_ext_object_cache( $original_ext );
 		}
+	}
+
+	public static function provide_unshared_cache_states(): array {
+		return array(
+			'table refuses the row'                        => array( null, 0, false ),
+			'abandoned lock row at option_id 0 taken over' => array( '0', 1, true ),
+		);
 	}
 
 	/**
