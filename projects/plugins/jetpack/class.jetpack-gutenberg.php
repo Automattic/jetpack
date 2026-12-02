@@ -178,6 +178,7 @@ class Jetpack_Gutenberg {
 		'paypal-payment-buttons' => 'value_bundle',
 		'core/cover'             => 'value_bundle',
 		'core/video'             => 'value_bundle',
+		'core/audio'             => 'personal-bundle',
 	);
 
 	/**
