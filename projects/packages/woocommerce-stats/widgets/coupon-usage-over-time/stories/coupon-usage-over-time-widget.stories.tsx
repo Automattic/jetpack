@@ -108,6 +108,8 @@ export const Default: Story = {
 
 		await expect( await canvas.findByText( 'With coupons' ) ).toBeVisible();
 		await expect( await canvas.findByText( 'No coupons' ) ).toBeVisible();
+		await expect( await canvas.findByText( '$28.5K' ) ).toBeVisible();
+		await expect( await canvas.findByText( '$45.3K' ) ).toBeVisible();
 	},
 };
 
