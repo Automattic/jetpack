@@ -83,6 +83,7 @@ function SourceTotal( {
 					dataFormat={ HEADLINE_COUNT_FORMAT }
 					fontSize="2xl"
 					wrap="wrap"
+					className={ styles.figure }
 				/>
 				{ source.share !== null && (
 					<span className={ styles.share }>
@@ -169,25 +170,29 @@ function RequestsBySourceInner( { chartType, interval }: RequestsBySourceInnerPr
 							/>
 						) ) }
 					</ul>
-					{ chartType === 'bar' ? (
-						<ComparativeBarChart
-							className={ styles.chart }
-							series={ series }
-							layout="stacked"
-							showLegend={ false }
-							emphasizedSeries={ emphasizedLabel }
-							dataFormat={ HEADLINE_COUNT_FORMAT }
-							tickResolution={ period }
-						/>
-					) : (
-						<StackedAreaChart
-							className={ styles.chart }
-							series={ series }
-							dataFormat={ HEADLINE_COUNT_FORMAT }
-							tickResolution={ period }
-							emphasizedSeries={ emphasizedLabel }
-						/>
-					) }
+					<div className={ styles.chartArea }>
+						{ chartType === 'bar' ? (
+							<ComparativeBarChart
+								className={ styles.chart }
+								series={ series }
+								layout="stacked"
+								showLegend={ false }
+								emphasizedSeries={ emphasizedLabel }
+								dataFormat={ HEADLINE_COUNT_FORMAT }
+								tickResolution={ period }
+								compactWhenShort
+							/>
+						) : (
+							<StackedAreaChart
+								className={ styles.chart }
+								series={ series }
+								dataFormat={ HEADLINE_COUNT_FORMAT }
+								tickResolution={ period }
+								emphasizedSeries={ emphasizedLabel }
+								compactWhenShort
+							/>
+						) }
+					</div>
 				</div>
 			</WidgetState>
 		</div>
