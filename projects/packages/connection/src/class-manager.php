@@ -2198,19 +2198,16 @@ class Manager {
 	 * Whether the current user may change the connection owner, connecting first if they aren't.
 	 *
 	 * Screens check the user's connection themselves: a transfer needs it, and connecting gives a
-	 * locked site back to its protected owner. WordPress.com on Atomic and VIP are refused here
-	 * only, as the endpoint still allows them (CONNECT-599).
+	 * locked site back to its protected owner. WordPress.com on Atomic is refused here only, as
+	 * the endpoint still allows it (CONNECT-599).
 	 *
 	 * @since $$next-version$$
 	 *
 	 * @return bool
 	 */
 	public function current_user_may_change_owner() {
-		$host = new Host();
-
 		return current_user_can( 'jetpack_connect' )
-			&& ! $host->is_woa_site()
-			&& ! $host->is_vip_site()
+			&& ! ( new Host() )->is_woa_site()
 			&& ( $this->is_ownership_transferable() || $this->current_user_holds_anchor() );
 	}
 

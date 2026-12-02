@@ -98,7 +98,7 @@ class Connection_Notice_Test extends TestCase {
 	 */
 	public function test_delete_user_cannot_transfer_notice() {
 		// Any reason Manager::current_user_may_change_owner() refuses; its own tests cover each one.
-		Constants::set_constant( 'WPCOM_IS_VIP_ENV', true );
+		Protected_Owner::set( 555, $this->fake_users[0] );
 
 		$output = $this->render_notice();
 
