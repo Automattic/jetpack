@@ -1905,21 +1905,24 @@ class Stats_Abilities extends Registrar {
 		// Comments sit behind a post's password, as they do on the site and in core's comments route.
 		$comments      = array();
 		$show_comments = ! post_password_required( $post ) || current_user_can( 'edit_post', $post_id );
-		foreach ( $show_comments ? get_comments(
-			array(
-				'post_id' => $post_id,
-				'status'  => 'approve',
-				'number'  => $max,
-				'orderby' => 'comment_date_gmt',
-				'order'   => 'DESC',
-			)
-		) : array() as $comment ) {
-			$comments[] = array(
-				'author'  => (string) $comment->comment_author,
-				'date'    => (string) mysql2date( 'c', $comment->comment_date ),
-				'excerpt' => wp_trim_words( $comment->comment_content, 30, '…' ),
-				'url'     => (string) get_comment_link( $comment ),
+		if ( $show_comments ) {
+			$recent = get_comments(
+				array(
+					'post_id' => $post_id,
+					'status'  => 'approve',
+					'number'  => $max,
+					'orderby' => 'comment_date_gmt',
+					'order'   => 'DESC',
+				)
 			);
+			foreach ( $recent as $comment ) {
+				$comments[] = array(
+					'author'  => (string) $comment->comment_author,
+					'date'    => (string) mysql2date( 'c', $comment->comment_date ),
+					'excerpt' => wp_trim_words( $comment->comment_content, 30, '…' ),
+					'url'     => (string) get_comment_link( $comment ),
+				);
+			}
 		}
 
 		$email = array(
