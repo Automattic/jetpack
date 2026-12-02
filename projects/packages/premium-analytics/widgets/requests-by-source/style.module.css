@@ -55,24 +55,6 @@
 	outline-offset: calc(-1 * var(--wpds-border-width-focus));
 }
 
-/* Only the marker fades, so the figures on a working button stay readable. */
-.marker {
-	display: inline-flex;
-}
-
-.marker.isDimmed {
-	opacity: var(--dimmed-series-opacity);
-}
-
-@media not (prefers-reduced-motion) {
-
-	.marker {
-		transition:
-			opacity var(--wpds-motion-duration-md)
-			var(--wpds-motion-easing-subtle);
-	}
-}
-
 .label {
 	display: flex;
 	align-items: center;
