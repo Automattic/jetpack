@@ -6,7 +6,7 @@ import useMyJetpackConnection from '../hooks/use-my-jetpack-connection';
 import { queryClient } from '../providers';
 
 jest.mock( '@wordpress/api-fetch' );
-// The boot router keeps the route in `?p=`; navigating re-renders, so redirects land.
+// A trimmed copy of app.test.jsx's boot-router stand-in: the route lives in `?p=`.
 jest.mock( '@wordpress/route', () => {
 	const { useSyncExternalStore } = jest.requireActual( 'react' );
 	const listeners = new Set();
@@ -37,9 +37,16 @@ jest.mock( '../components/go-back-link', () => () => <a href="#back">My Jetpack<
 jest.mock( '../components/my-jetpack-screen', () => () => <div data-testid="my-jetpack-screen" /> );
 
 // Every purchase page, including ones added later: `/add-protect/:feature?` opens at `/add-protect`.
-const routes = Object.entries( MyJetpackRoutes )
+// Each is named for its product; the license page keeps the licensing screen's own heading.
+const pages = Object.entries( MyJetpackRoutes )
 	.filter( ( [ name ] ) => name.startsWith( 'Add' ) )
-	.map( ( [ , path ] ) => path.replace( /\/:\w+\?$/, '' ) );
+	.map( ( [ , path ] ) => {
+		const route = path.replace( /\/:\w+\?$/, '' );
+		const name = route.slice( '/add-'.length );
+		return name === 'license'
+			? [ route, 'Add a license key', true ]
+			: [ route, `Title ${ { akismet: 'anti-spam' }[ name ] ?? name }`, false ];
+	} );
 
 const slugs = [
 	'anti-spam',
@@ -64,11 +71,7 @@ describe( 'purchase routes', () => {
 	const initialState = window.myJetpackInitialState;
 	const scriptData = window.JetpackScriptData;
 
-	beforeEach( () => {
-		window.scrollTo = () => {};
-		useMyJetpackConnection.mockReturnValue( {} );
-		// Products never finish loading, so no route redirects away before it renders.
-		apiFetch.mockImplementation( () => new Promise( () => {} ) );
+	const open = ( route, { ownsPro = true } = {} ) => {
 		window.JetpackScriptData = { site: { admin_url: 'https://example.org/wp-admin/', suffix: '' } };
 		window.myJetpackInitialState = {
 			loadAddLicenseScreen: true,
@@ -82,12 +85,25 @@ describe( 'purchase routes', () => {
 							disclaimers: [],
 							features: [],
 							// Pro shows only once its catalog loads, unless the site already has it.
-							has_paid_plan_for_product: slug === 'pro',
+							has_paid_plan_for_product: slug === 'pro' && ownsPro,
 						},
 					] )
 				),
 			},
 		};
+		const url = new URL( window.location.href );
+		url.searchParams.set( 'p', route );
+		window.history.replaceState( null, '', url );
+		return render( <App /> );
+	};
+	// `hidden: true` also counts h1s that are not shown, as the shell does.
+	const pageHeadings = () => screen.queryAllByRole( 'heading', { level: 1, hidden: true } );
+
+	beforeEach( () => {
+		window.scrollTo = () => {};
+		useMyJetpackConnection.mockReturnValue( {} );
+		// Products never finish loading, so no purchase page redirects away for want of its product.
+		apiFetch.mockImplementation( () => new Promise( () => {} ) );
 	} );
 
 	afterEach( () => {
@@ -96,17 +112,26 @@ describe( 'purchase routes', () => {
 		window.JetpackScriptData = scriptData;
 	} );
 
-	// The admin shell keeps its loading bar up until the page shows an h1.
-	it.each( routes )( '%s renders one page heading with text', route => {
-		const url = new URL( window.location.href );
-		url.searchParams.set( 'p', route );
-		window.history.replaceState( null, '', url );
+	it.each( pages )(
+		'%s renders one page heading, "%s", inside the page region: %s',
+		( route, text, inRegion ) => {
+			const { container } = open( route );
 
-		render( <App /> );
+			expect( screen.queryByTestId( 'my-jetpack-screen' ) ).not.toBeInTheDocument();
+			const headings = pageHeadings();
+			expect( headings ).toHaveLength( 1 );
+			expect( headings[ 0 ] ).toHaveTextContent( text );
+			/* eslint-disable testing-library/no-node-access, testing-library/no-container -- The shell saves its stand-in header from this region. */
+			expect( container.querySelector( '.admin-ui-navigable-region' ) ).toBeInTheDocument();
+			expect( Boolean( headings[ 0 ].closest( '.admin-ui-navigable-region' ) ) ).toBe( inRegion );
+			/* eslint-enable testing-library/no-node-access, testing-library/no-container */
+		}
+	);
+
+	it( 'renders no page heading while the hidden Pro page waits for its catalog', () => {
+		open( MyJetpackRoutes.AddPro, { ownsPro: false } );
 
 		expect( screen.queryByTestId( 'my-jetpack-screen' ) ).not.toBeInTheDocument();
-		const headings = screen.getAllByRole( 'heading', { level: 1 } );
-		expect( headings ).toHaveLength( 1 );
-		expect( headings[ 0 ].textContent.trim() ).not.toBe( '' );
+		expect( pageHeadings() ).toHaveLength( 0 );
 	} );
 } );

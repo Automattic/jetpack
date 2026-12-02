@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Purchase pages: Give each page a heading for screen readers, so the dashboard loading bar goes as soon as the page shows.
+Purchase pages: Give each page a heading for screen readers, so the dashboard's progress bar disappears as soon as the page shows.

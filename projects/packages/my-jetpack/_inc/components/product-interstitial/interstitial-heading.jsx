@@ -1,8 +1,8 @@
 /**
  * The purchase page's heading, for screen readers only.
  *
- * Jetpack's admin shell keeps its loading bar up until the page shows an h1. Keep it outside
- * AdminPage: the shell saves the header around the first h1 and shows it on My Jetpack's next load.
+ * Jetpack's admin shell takes its progress bar down once the page has an h1 with text, shown or not.
+ * Keep it outside AdminPage, or the shell shows this page's header while My Jetpack next loads.
  *
  * @param {object} props      - Component props.
  * @param {string} props.name - Product or bundle name.
