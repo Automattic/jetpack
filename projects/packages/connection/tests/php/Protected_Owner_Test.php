@@ -455,19 +455,19 @@ class Protected_Owner_Test extends TestCase {
 		$this->assertFalse( ( new Manager() )->is_ownership_transferable() );
 	}
 
-	// ── current_user_can_transfer_ownership ──────────────────────────────
+	// ── current_user_may_change_owner ────────────────────────────────────
 
 	/**
-	 * An administrator may be offered a transfer on an ordinary, unlocked site.
+	 * An administrator may change the owner on an ordinary, unlocked site.
 	 */
-	public function test_an_administrator_may_transfer_ownership() {
+	public function test_an_administrator_may_change_owner() {
 		$this->act_as_administrator();
 
-		$this->assertTrue( ( new Manager() )->current_user_can_transfer_ownership() );
+		$this->assertTrue( ( new Manager() )->current_user_may_change_owner() );
 	}
 
 	/**
-	 * Nobody is offered a transfer the endpoint would refuse, or that the host does not allow.
+	 * Nobody may change the owner where the endpoint would refuse it, or the host does not allow it.
 	 *
 	 * @dataProvider provide_reasons_not_to_offer_a_transfer
 	 *
@@ -478,7 +478,7 @@ class Protected_Owner_Test extends TestCase {
 		$this->act_as_administrator();
 		$arrange();
 
-		$this->assertFalse( ( new Manager() )->current_user_can_transfer_ownership() );
+		$this->assertFalse( ( new Manager() )->current_user_may_change_owner() );
 	}
 
 	/**
@@ -488,7 +488,7 @@ class Protected_Owner_Test extends TestCase {
 	 */
 	public static function provide_reasons_not_to_offer_a_transfer() {
 		return array(
-			'no jetpack_disconnect'     => array(
+			'no capability'             => array(
 				static function () {
 					add_filter( 'jetpack_disconnect_cap', fn() => array( 'do_not_allow' ) );
 				},
@@ -519,21 +519,21 @@ class Protected_Owner_Test extends TestCase {
 	}
 
 	/**
-	 * The anchored owner may be offered a transfer on a locked site, but only while connected.
+	 * The anchored owner may change the owner on a locked site, connected or not: connecting gives the site back to them.
 	 *
 	 * @dataProvider provide_anchored_owner_connection
 	 *
 	 * @param bool $connected Whether the anchored owner holds a token.
 	 */
 	#[DataProvider( 'provide_anchored_owner_connection' )]
-	public function test_the_anchored_owner_is_offered_a_transfer_while_connected( $connected ) {
+	public function test_the_anchored_owner_may_change_owner( $connected ) {
 		$this->act_as_confirmed_owner();
 
-		$this->assertSame( $connected, $this->manager( $this->owner_id, false, null, $connected )->current_user_can_transfer_ownership() );
+		$this->assertTrue( $this->manager( $this->owner_id, false, null, $connected )->current_user_may_change_owner() );
 	}
 
 	/**
-	 * Data provider for test_the_anchored_owner_is_offered_a_transfer_while_connected.
+	 * Data provider for test_the_anchored_owner_may_change_owner.
 	 *
 	 * @return array
 	 */

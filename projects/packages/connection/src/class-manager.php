@@ -1444,8 +1444,7 @@ class Manager {
 		// Only meaningful against an anchor: with none, there is nothing for the user to be.
 		// Reads the stored binding rather than resolving it, so classifying a state never costs a
 		// WordPress.com round trip. An unbound user reads as false and gets the generic copy.
-		$is_current_user_the_po = $anchor
-			&& Utils::get_wpcom_user_id( $current_id ) === (int) $anchor['wpcom_user_id'];
+		$is_current_user_the_po = $this->current_user_holds_anchor();
 
 		if ( ! $anchor ) {
 			$roles = new Roles();
@@ -2196,23 +2195,23 @@ class Manager {
 	}
 
 	/**
-	 * Whether the site's own screens may offer the current user an ownership transfer.
+	 * Whether the current user may change the connection owner, connecting first if they aren't.
 	 *
-	 * The lock is the one update_connection_owner() applies. WordPress.com on Atomic and VIP are
-	 * refused here only, as the endpoint still allows them (CONNECT-599).
+	 * Screens check the user's connection themselves: a transfer needs it, and connecting gives a
+	 * locked site back to its protected owner. WordPress.com on Atomic and VIP are refused here
+	 * only, as the endpoint still allows them (CONNECT-599).
 	 *
 	 * @since $$next-version$$
 	 *
 	 * @return bool
 	 */
-	public function current_user_can_transfer_ownership() {
+	public function current_user_may_change_owner() {
 		$host = new Host();
 
-		return current_user_can( 'jetpack_disconnect' )
-			&& ! ( new Status() )->is_offline_mode()
+		return current_user_can( 'jetpack_connect' )
 			&& ! $host->is_woa_site()
 			&& ! $host->is_vip_site()
-			&& ( $this->is_ownership_transferable() || $this->current_user_may_move_locked_ownership() );
+			&& ( $this->is_ownership_transferable() || $this->current_user_holds_anchor() );
 	}
 
 	/**
@@ -2231,22 +2230,24 @@ class Manager {
 	 * @return bool
 	 */
 	private function current_user_may_move_locked_ownership() {
+		// Both halves, as everywhere else the binding is trusted: it outlives the token, so a
+		// disconnected user can still carry the anchored ID.
+		return $this->is_user_connected( get_current_user_id() ) && $this->current_user_holds_anchor();
+	}
+
+	/**
+	 * Whether the current user's stored binding is the identity a locked anchor names.
+	 *
+	 * This user's own binding, never a search for whoever holds the anchored ID, which would hand
+	 * the site to the first match. It outlives the token, so it says nothing about the connection.
+	 *
+	 * @return bool
+	 */
+	private function current_user_holds_anchor() {
 		$anchor  = Protected_Owner::get_locked();
 		$user_id = get_current_user_id();
 
-		if ( ! $anchor || ! $user_id ) {
-			return false;
-		}
-
-		// Both halves, as everywhere else the binding is trusted: it outlives the token, so a
-		// disconnected user can still carry the anchored ID.
-		if ( ! $this->is_user_connected( $user_id ) ) {
-			return false;
-		}
-
-		// This user's own binding, never a search for whoever holds the anchored ID, which would
-		// hand the site to the first match.
-		return Utils::get_wpcom_user_id( $user_id ) === (int) $anchor['wpcom_user_id'];
+		return $anchor && $user_id && Utils::get_wpcom_user_id( $user_id ) === (int) $anchor['wpcom_user_id'];
 	}
 
 	/**

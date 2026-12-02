@@ -103,6 +103,11 @@ class Connection_Notice {
 			return;
 		}
 
+		// Core refuses the delete anyway, as on WordPress.com on Atomic.
+		if ( ! current_user_can( 'delete_user', $connection_owner_id ) ) {
+			return;
+		}
+
 		$tracking = new Tracking();
 
 		// Track it!
@@ -120,7 +125,7 @@ class Connection_Notice {
 			esc_html( $user )
 		) . '</p>';
 
-		$cannot_transfer = ! $connection_manager->current_user_can_transfer_ownership();
+		$cannot_transfer = ! $connection_manager->current_user_may_change_owner();
 		$link_html       = array(
 			'a' => array(
 				'href'   => true,
@@ -141,7 +146,7 @@ class Connection_Notice {
 			);
 			echo '</p>';
 		} elseif ( ! $connection_manager->is_user_connected( get_current_user_id() ) ) {
-			echo '<p>' . esc_html__( 'Every Jetpack site needs at least one connected admin for the features to work properly. Connect your WordPress.com account to transfer the connection to another admin. You will return to the Users screen, where you can delete this user again.', 'jetpack-connection' ) . '</p>';
+			echo '<p>' . esc_html__( 'Every Jetpack site needs at least one connected admin for the features to work properly. Connect your WordPress.com account to change the connection owner. You will return to the Users screen, where you can delete this user again.', 'jetpack-connection' ) . '</p>';
 			// Back to the list rather than here: this screen's `bulk-users` nonce must not travel through WordPress.com.
 			$connect_url = $connection_manager->get_authorization_url( null, admin_url( 'users.php' ), 'delete_connection_owner_notice' );
 			echo "<a href='" . esc_url( $connect_url ) . "' class='button-primary'>" . esc_html__( 'Connect to WordPress.com', 'jetpack-connection' ) . '</a>';

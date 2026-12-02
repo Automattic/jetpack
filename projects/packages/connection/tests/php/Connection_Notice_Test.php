@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Connection;
 
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Status\Cache as StatusCache;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -96,7 +97,7 @@ class Connection_Notice_Test extends TestCase {
 	 * Where the owner cannot be changed, the notice says so instead of offering a transfer.
 	 */
 	public function test_delete_user_cannot_transfer_notice() {
-		// Any reason Manager::current_user_can_transfer_ownership() refuses; its own tests cover each one.
+		// Any reason Manager::current_user_may_change_owner() refuses; its own tests cover each one.
 		Constants::set_constant( 'WPCOM_IS_VIP_ENV', true );
 
 		$output = $this->render_notice();
@@ -106,6 +107,55 @@ class Connection_Notice_Test extends TestCase {
 		$this->assertStringNotContainsString( 'jetpack-delete-owner-notice-transfer', $output );
 		$this->assertStringNotContainsString( 'Connect to WordPress.com', $output );
 		$this->assertFalse( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
+	}
+
+	/**
+	 * On a locked site, a viewer who isn't connected is offered a connection only if they are the protected owner.
+	 *
+	 * @dataProvider provide_locked_site_viewer_bindings
+	 *
+	 * @param int  $viewer_wpcom_user_id The WordPress.com ID bound to the viewer, who is not connected.
+	 * @param bool $expect_connect       Whether the notice should offer the connect button.
+	 */
+	#[DataProvider( 'provide_locked_site_viewer_bindings' )]
+	public function test_delete_user_notice_on_a_locked_site( $viewer_wpcom_user_id, $expect_connect ) {
+		\Jetpack_Options::update_option( 'user_tokens', array( $this->fake_users[0] => 'asd123.asd123.' . $this->fake_users[0] ) );
+		Protected_Owner::set( 555, $this->fake_users[1] );
+		Utils::set_wpcom_user_id( $this->fake_users[1], $viewer_wpcom_user_id );
+
+		$output = $this->render_notice();
+
+		$this->assertSame( $expect_connect, str_contains( $output, 'Connect to WordPress.com' ) );
+		$this->assertSame( ! $expect_connect, str_contains( $output, self::CANNOT_TRANSFER_TEXT ) );
+	}
+
+	/**
+	 * Data provider for test_delete_user_notice_on_a_locked_site.
+	 *
+	 * @return array
+	 */
+	public static function provide_locked_site_viewer_bindings() {
+		return array(
+			'the protected owner' => array( 555, true ),
+			'another admin'       => array( 999, false ),
+		);
+	}
+
+	/**
+	 * Where core refuses to delete the owner, as WordPress.com on Atomic makes it, there is nothing to warn about.
+	 */
+	public function test_delete_user_notice_is_skipped_when_the_owner_cannot_be_deleted() {
+		$owner_id = $this->fake_users[0];
+		$filter   = static function ( $allcaps, $caps, $args ) use ( $owner_id ) {
+			return 'delete_user' === $args[0] && isset( $args[2] ) && $owner_id === (int) $args[2] ? array() : $allcaps;
+		};
+		add_filter( 'user_has_cap', $filter, 10, 3 );
+
+		try {
+			$this->assertSame( '', $this->render_notice() );
+		} finally {
+			remove_filter( 'user_has_cap', $filter, 10 );
+		}
 	}
 
 	/**
@@ -157,6 +207,7 @@ class Connection_Notice_Test extends TestCase {
 		// Before the users exist, so the current user's capabilities include it.
 		$admin_role = get_role( 'administrator' );
 		$admin_role->add_cap( 'jetpack_disconnect', true );
+		$admin_role->add_cap( 'jetpack_connect', true );
 
 		$id_admin           = wp_insert_user(
 			array(
@@ -241,6 +292,7 @@ class Connection_Notice_Test extends TestCase {
 		\Jetpack_Options::delete_option( 'user_tokens' );
 		\Jetpack_Options::delete_option( 'id' );
 		\Jetpack_Options::delete_option( 'master_user' );
+		Protected_Owner::clear();
 
 		remove_filter( 'wordbless_wpdb_query_results', $this->users_query_filter, 10 );
 
@@ -255,5 +307,6 @@ class Connection_Notice_Test extends TestCase {
 
 		$admin_role = get_role( 'administrator' );
 		$admin_role->remove_cap( 'jetpack_disconnect' );
+		$admin_role->remove_cap( 'jetpack_connect' );
 	}
 }
