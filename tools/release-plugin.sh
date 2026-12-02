@@ -591,6 +591,10 @@ elif [[ -z $VERSION ]]; then
 	VERSION=$(cd "$BASE/projects/$PLUGIN" && changelogger version next) || die "Cannot determine version number for $PLUGIN. Please supply one on the command line."
 fi
 
+if [[ $(jq -r '.extra.changelogger.versioning // "semver"' "$BASE/projects/$PLUGIN/composer.json") == semver && ! $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-|$) ]]; then
+	die "$PLUGIN uses semver; version must be in x.y.z format."
+fi
+
 find_base_branch
 git fetch origin "$BASE_BRANCH"
 if $FROM_RELEASE_BRANCH; then
