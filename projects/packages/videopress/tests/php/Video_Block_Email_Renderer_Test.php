@@ -407,8 +407,8 @@ class Video_Block_Email_Renderer_Test extends BaseTestCase {
 	 */
 	public static function poster_provider() {
 		return array(
-			'plain poster'           => array( 'https://videos.files.wordpress.com/abc123/poster.jpg', 'https://videos.files.wordpress.com/abc123/poster.jpg?w=1200' ),
-			'poster with stale size' => array( 'https://videos.files.wordpress.com/abc123/poster.jpg?w=500&h=281&fit=500%2C281&resize=500%2C281', 'https://videos.files.wordpress.com/abc123/poster.jpg?w=1200' ),
+			'poster in a 300px column' => array( 'https://videos.files.wordpress.com/abc123/poster.jpg', array( 'width' => '300px' ), 'https://videos.files.wordpress.com/abc123/poster.jpg?w=600' ),
+			'poster with stale size'   => array( 'https://videos.files.wordpress.com/abc123/poster.jpg?w=500&h=281&fit=500%2C281&resize=500%2C281', null, 'https://videos.files.wordpress.com/abc123/poster.jpg?w=1200' ),
 		);
 	}
 
@@ -416,11 +416,12 @@ class Video_Block_Email_Renderer_Test extends BaseTestCase {
 	 * A block with a poster renders it at 2x the layout width, linking to the video.
 	 *
 	 * @dataProvider poster_provider
-	 * @param string $poster   The block's poster attribute.
-	 * @param string $expected The poster URL the email should use.
+	 * @param string     $poster      The block's poster attribute.
+	 * @param array|null $email_attrs The email editor's attributes for the block.
+	 * @param string     $expected    The poster URL the email should use.
 	 */
 	#[DataProvider( 'poster_provider' )]
-	public function test_render_email_uses_block_poster_at_twice_layout_width( $poster, $expected ) {
+	public function test_render_email_uses_block_poster_at_twice_layout_width( $poster, $email_attrs, $expected ) {
 		// Stands in for the Image CDN package, which this package doesn't load in tests.
 		$photon = static function ( $url, $args ) {
 			return add_query_arg( $args, $url );
@@ -431,7 +432,8 @@ class Video_Block_Email_Renderer_Test extends BaseTestCase {
 			array(
 				'guid'   => 'abc123',
 				'poster' => $poster,
-			)
+			),
+			$email_attrs
 		);
 
 		$result = Video_Block_Email_Renderer::render( '', $parsed_block, $this->create_rendering_context_mock() );
