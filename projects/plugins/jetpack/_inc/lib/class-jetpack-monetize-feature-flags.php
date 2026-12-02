@@ -22,7 +22,7 @@ class Jetpack_Monetize_Feature_Flags {
 	const MODULE = 'monetize';
 
 	/**
-	 * Register the flag, the module filter, and where Newsletter's plan buttons go.
+	 * Register the flag, the module filter, and where Newsletter's plan buttons and the Settings page's payment links go.
 	 *
 	 * @return void
 	 */
@@ -34,6 +34,7 @@ class Jetpack_Monetize_Feature_Flags {
 
 		add_filter( 'jetpack_get_available_modules', array( __CLASS__, 'filter_available_modules' ) );
 		add_filter( 'jetpack_newsletter_payment_plans_url', array( __CLASS__, 'filter_payment_plans_url' ) );
+		add_filter( 'jetpack_admin_js_script_data', array( __CLASS__, 'add_script_data' ) );
 	}
 
 	/**
@@ -54,18 +55,45 @@ class Jetpack_Monetize_Feature_Flags {
 	/**
 	 * The Monetize page's URL for a tab, so links can open it instead of WordPress.com's Earn page.
 	 *
-	 * On Simple, where jetpack-mu-wpcom loads the page, this holds whenever the flag is on.
+	 * Off Simple that holds even while the module is off, where My Jetpack offers to turn it on.
 	 *
 	 * @since $$next-version$$
 	 *
-	 * @param string $tab The tab's `?tab=` value; 'overview' opens the bare page.
-	 * @return string The URL, or '' where the page can't open.
+	 * @param string $tab The tab, as `Dashboard::get_tab_url()` takes it.
+	 * @return string The URL, or '' where the current user can't open the page.
 	 */
 	public static function get_tab_url( $tab ) {
-		if ( ! class_exists( Dashboard::class ) || ! method_exists( Dashboard::class, 'get_tab_url' ) || ! Dashboard::is_enabled() ) {
+		if ( ! class_exists( Dashboard::class ) || ! method_exists( Dashboard::class, 'get_tab_url' ) || ! current_user_can( 'manage_options' ) ) {
 			return '';
 		}
-		return Dashboard::get_tab_url( $tab );
+
+		// jetpack-mu-wpcom loads the page on Simple, and deploys separately, so only a loaded page counts there.
+		$opens = ( new Host() )->is_wpcom_simple()
+			? false !== has_action( 'admin_menu', array( Dashboard::class, 'maybe_load_wp_build' ) )
+			: Dashboard::is_enabled();
+
+		return $opens ? Dashboard::get_tab_url( $tab ) : '';
+	}
+
+	/**
+	 * Give the Settings page the Payments tab's URL for its payment cards.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $data Script data.
+	 * @return array
+	 */
+	public static function add_script_data( $data ) {
+		$url = self::get_tab_url( 'payments' );
+		if ( '' === $url ) {
+			return $data;
+		}
+
+		if ( ! is_array( $data ) ) {
+			$data = array();
+		}
+		$data['monetize']['paymentsUrl'] = $url;
+		return $data;
 	}
 
 	/**

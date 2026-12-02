@@ -78,7 +78,48 @@ class Jetpack_Monetize_Feature_Flags_Test extends WP_UnitTestCase {
 		// The module is never activated here, so this is the link a switched-off module gets.
 		$default = 'https://cloud.jetpack.com/monetize/payments/example.org';
 		$this->assertSame( $available ? Dashboard::get_tab_url( 'payments' ) : $default, apply_filters( 'jetpack_newsletter_payment_plans_url', $default ) );
-		// Simple loads the page from jetpack-mu-wpcom, so other links follow the flag alone.
-		$this->assertSame( $flag_on ? Dashboard::get_tab_url( 'payments' ) : '', Jetpack_Monetize_Feature_Flags::get_tab_url( 'payments' ) );
+	}
+
+	/**
+	 * Who gets a Monetize link, and where: Simple counts only a loaded page, since jetpack-mu-wpcom deploys separately.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_tab_url_states() {
+		return array(
+			'admin, flag on'                 => array( 'administrator', true, false, false, true ),
+			'admin, flag off'                => array( 'administrator', false, false, false, false ),
+			'editor, flag on'                => array( 'editor', true, false, false, false ),
+			'admin, Simple, page not loaded' => array( 'administrator', true, true, false, false ),
+			'admin, Simple, page loaded'     => array( 'administrator', false, true, true, true ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_tab_url_states
+	 *
+	 * @param string $role     The current user's role.
+	 * @param bool   $flag_on  Whether to turn the flag on.
+	 * @param bool   $simple   Whether the site is on Simple.
+	 * @param bool   $loaded   Whether the page loaded.
+	 * @param bool   $expected Whether a link comes back.
+	 */
+	#[DataProvider( 'provide_tab_url_states' )]
+	public function test_tab_url_needs_an_admin_and_a_page_that_opens( $role, $flag_on, $simple, $loaded, $expected ) {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+		if ( $flag_on ) {
+			add_filter( 'jetpack_feature_flag_enabled_' . Dashboard::FEATURE_FLAG, '__return_true' );
+		}
+		if ( $simple ) {
+			Constants::set_constant( 'IS_WPCOM', true );
+		}
+		if ( $loaded ) {
+			add_action( 'admin_menu', array( Dashboard::class, 'maybe_load_wp_build' ), 1 );
+		}
+
+		$url = Jetpack_Monetize_Feature_Flags::get_tab_url( 'payments' );
+		remove_action( 'admin_menu', array( Dashboard::class, 'maybe_load_wp_build' ), 1 );
+
+		$this->assertSame( $expected ? Dashboard::get_tab_url( 'payments' ) : '', $url );
 	}
 }
