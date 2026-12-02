@@ -171,54 +171,38 @@ class Podcast_Episode_Block {
 	}
 
 	/**
-	 * Resolve the episode cover art URL: episode override → post featured
-	 * image → show-level `podcasting_image` option → empty string.
+	 * Resolve the episode cover art URL and attachment ID: episode override →
+	 * post featured image → show-level `podcasting_image` option → empty.
 	 *
 	 * @param array    $attributes Block attributes.
 	 * @param \WP_Post $post       Episode post.
 	 * @param string   $size       Featured-image size to request.
-	 * @return string
+	 * @return array{url: string, id: int}
 	 */
-	private static function resolve_cover_art_url( array $attributes, $post, $size ) {
+	private static function resolve_cover_art( array $attributes, $post, $size ) {
 		if ( isset( $attributes['coverArt'] ) && is_array( $attributes['coverArt'] ) && ! empty( $attributes['coverArt']['url'] ) ) {
-			return esc_url_raw( $attributes['coverArt']['url'] );
+			return array(
+				'url' => esc_url_raw( $attributes['coverArt']['url'] ),
+				'id'  => isset( $attributes['coverArt']['id'] ) ? (int) $attributes['coverArt']['id'] : 0,
+			);
 		}
 
 		$featured_id = (int) get_post_thumbnail_id( $post );
 		if ( $featured_id ) {
 			$featured_url = (string) wp_get_attachment_image_url( $featured_id, $size );
 			if ( '' !== $featured_url ) {
-				return $featured_url;
+				return array(
+					'url' => $featured_url,
+					'id'  => $featured_id,
+				);
 			}
 		}
 
-		return (string) get_option( 'podcasting_image', '' );
-	}
-
-	/**
-	 * Resolve the episode cover art attachment ID, mirroring resolve_cover_art_url().
-	 *
-	 * @param array    $attributes Block attributes.
-	 * @param \WP_Post $post       Episode post.
-	 * @return int
-	 */
-	private static function resolve_cover_art_id( array $attributes, $post ) {
-		if ( isset( $attributes['coverArt'] ) && is_array( $attributes['coverArt'] ) && ! empty( $attributes['coverArt']['url'] ) ) {
-			$override_id = isset( $attributes['coverArt']['id'] ) ? (int) $attributes['coverArt']['id'] : 0;
-			return $override_id > 0 && wp_attachment_is_image( $override_id ) ? $override_id : 0;
-		}
-
-		$featured_id = (int) get_post_thumbnail_id( $post );
-		if ( $featured_id > 0 && wp_attachment_is_image( $featured_id ) && '' !== (string) wp_get_attachment_image_url( $featured_id, 'full' ) ) {
-			return $featured_id;
-		}
-
-		if ( '' !== (string) get_option( 'podcasting_image', '' ) ) {
-			$show_id = (int) get_option( 'podcasting_image_id', 0 );
-			return $show_id > 0 && wp_attachment_is_image( $show_id ) ? $show_id : 0;
-		}
-
-		return 0;
+		$show_url = (string) get_option( 'podcasting_image', '' );
+		return array(
+			'url' => $show_url,
+			'id'  => '' !== $show_url ? (int) get_option( 'podcasting_image_id', 0 ) : 0,
+		);
 	}
 
 	/**
@@ -325,23 +309,21 @@ class Podcast_Episode_Block {
 
 		// Resolve cover art unconditionally so schema always carries the image;
 		// `$show_poster` only gates the visible figure/poster.
-		$image_url  = self::resolve_cover_art_url( $attributes, $post, 'full' );
+		$cover      = self::resolve_cover_art( $attributes, $post, 'full' );
+		$image_url  = $cover['url'];
 		$poster_img = '';
-		if ( $image_url && $show_poster ) {
-			$image_id = self::resolve_cover_art_id( $attributes, $post );
-			if ( $image_id > 0 ) {
-				$poster_img = wp_get_attachment_image(
-					$image_id,
-					'medium_large',
-					false,
-					array(
-						'alt'      => '',
-						'itemprop' => 'image',
-						'loading'  => 'lazy',
-						'sizes'    => '(max-width: 600px) 100vw, 160px',
-					)
-				);
-			}
+		if ( $image_url && $show_poster && $cover['id'] > 0 && wp_attachment_is_image( $cover['id'] ) ) {
+			$poster_img = wp_get_attachment_image(
+				$cover['id'],
+				'medium_large',
+				false,
+				array(
+					'alt'      => '',
+					'itemprop' => 'image',
+					'loading'  => 'lazy',
+					'sizes'    => '(max-width: 600px) 100vw, 160px',
+				)
+			);
 		}
 
 		$media_object_type = 'video' === $media_type ? 'VideoObject' : 'AudioObject';
@@ -689,7 +671,7 @@ class Podcast_Episode_Block {
 		$season_number  = isset( $attrs['seasonNumber'] ) ? (int) $attrs['seasonNumber'] : 0;
 		$episode_number = isset( $attrs['episodeNumber'] ) ? (int) $attrs['episodeNumber'] : 0;
 
-		$image_url = self::resolve_cover_art_url( $attrs, $post, 'thumbnail' );
+		$image_url = self::resolve_cover_art( $attrs, $post, 'thumbnail' )['url'];
 		if ( '' !== $image_url && ! wp_http_validate_url( $image_url ) ) {
 			$image_url = '';
 		}
