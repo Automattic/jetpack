@@ -27,9 +27,16 @@ export function useLastScannedTime(
  *
  * @param props             - Component props.
  * @param props.lastChecked - The last scan, in UTC as `YYYY-MM-DD HH:MM:SS`.
+ * @param props.hasPlan     - Whether the site has Scan; the free daily check says "checked", as the all-clear message does.
  * @return The badge, or nothing when the site hasn't been scanned.
  */
-export default function LastScanned( { lastChecked }: { lastChecked?: string | null } ) {
+export default function LastScanned( {
+	lastChecked,
+	hasPlan = false,
+}: {
+	lastChecked?: string | null;
+	hasPlan?: boolean;
+} ) {
 	const time = useLastScannedTime( lastChecked );
 
 	if ( ! time ) {
@@ -41,11 +48,17 @@ export default function LastScanned( { lastChecked }: { lastChecked?: string | n
 			intent="draft"
 			render={ <time dateTime={ time.date.toISOString() } title={ time.title } /> }
 		>
-			{ sprintf(
-				/* translators: %s is how long ago, such as "2 hours ago". */
-				__( 'Last scan %s', 'jetpack-protect-pkg' ),
-				time.ago
-			) }
+			{ hasPlan
+				? sprintf(
+						/* translators: %s is how long ago, such as "2 hours ago". */
+						__( 'Last scan %s', 'jetpack-protect-pkg' ),
+						time.ago
+					)
+				: sprintf(
+						/* translators: %s is how long ago, such as "2 hours ago". */
+						__( 'Last checked %s', 'jetpack-protect-pkg' ),
+						time.ago
+					) }
 		</Badge>
 	);
 }

@@ -1,6 +1,6 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { Stack, Text } from '@wordpress/ui';
-import { getCheckedCounts } from './labels';
+import { getExtensionCounts } from './labels';
 import { useLastScannedTime } from './last-scanned';
 import type { ScanState } from './types';
 import type { CSSProperties } from 'react';
@@ -84,7 +84,7 @@ type Props = {
  * @return The empty state.
  */
 export default function SafeState( { scan, justScanned = false }: Props ) {
-	const counts = getCheckedCounts( scan );
+	const counts = getExtensionCounts( scan.pluginsChecked, scan.themesChecked );
 	const lastChecked = useLastScannedTime( scan.lastScanFailed ? null : scan.lastChecked );
 
 	// The free check only compares versions with known vulnerabilities, so it can't call the site safe.

@@ -734,7 +734,7 @@ class Scan_Section_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Test that the report counts only the plugins and themes its check covered, not everything installed now.
+	 * Test that the report counts only the plugins and themes its check covered, and separately everything installed now.
 	 *
 	 * @dataProvider provide_plans
 	 *
@@ -764,6 +764,8 @@ class Scan_Section_Test extends BaseTestCase {
 
 		$this->assertSame( 1, $report['pluginsChecked'] );
 		$this->assertSame( 2, $report['themesChecked'] );
+		$this->assertSame( 2, $report['pluginsInstalled'] );
+		$this->assertSame( 3, $report['themesInstalled'] );
 	}
 
 	/**
