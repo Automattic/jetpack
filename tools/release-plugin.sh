@@ -120,7 +120,7 @@ function find_base_branch {
 		branch_ver=${potential_base_branch#"$prefix/branch-"}
 		# Only consider pre-release branches of the target version we're releasing.
 		[[ $branch_ver == *-* && ${branch_ver%%-*} != "${VERSION%%-*}" ]] && continue
-		if ! version_compare "$branch_ver" "$VERSION" && { [[ -z $branch_ver ]] || version_compare "$branch_ver" "$base_ver" 1; }; then
+		if ! version_compare "$branch_ver" "$VERSION" && { [[ -z $base_ver ]] || version_compare "$branch_ver" "$base_ver" 1; }; then
 			BASE_BRANCH=$potential_base_branch
 			base_ver=$branch_ver
 		fi
