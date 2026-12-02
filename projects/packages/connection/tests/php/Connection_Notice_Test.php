@@ -94,32 +94,19 @@ class Connection_Notice_Test extends TestCase {
 	}
 
 	/**
-	 * Where the owner cannot be changed, the notice says so instead of offering a transfer.
-	 */
-	public function test_delete_user_cannot_transfer_notice() {
-		// Any reason Manager::current_user_may_change_owner() refuses; its own tests cover each one.
-		Protected_Owner::set( 555, $this->fake_users[0] );
-
-		$output = $this->render_notice();
-
-		$this->assertStringContainsString( self::CANNOT_TRANSFER_TEXT, $output );
-		$this->assertSame( 1, substr_count( $output, 'contact our support team' ) );
-		$this->assertStringNotContainsString( 'jetpack-delete-owner-notice-transfer', $output );
-		$this->assertStringNotContainsString( 'Connect to WordPress.com', $output );
-		$this->assertFalse( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
-	}
-
-	/**
-	 * On a locked site, a viewer who isn't connected is offered a connection only if they are the protected owner.
+	 * On a locked site, only the protected owner is offered anything: a connection, if they aren't connected.
 	 *
-	 * @dataProvider provide_locked_site_viewer_bindings
+	 * @dataProvider provide_locked_site_viewers
 	 *
-	 * @param int  $viewer_wpcom_user_id The WordPress.com ID bound to the viewer, who is not connected.
-	 * @param bool $expect_connect       Whether the notice should offer the connect button.
+	 * @param int  $viewer_wpcom_user_id The WordPress.com ID bound to the viewer.
+	 * @param bool $is_viewer_connected  Whether the viewer holds a token.
+	 * @param bool $expect_connect       Whether the notice should offer the connect button rather than support.
 	 */
-	#[DataProvider( 'provide_locked_site_viewer_bindings' )]
-	public function test_delete_user_notice_on_a_locked_site( $viewer_wpcom_user_id, $expect_connect ) {
-		\Jetpack_Options::update_option( 'user_tokens', array( $this->fake_users[0] => 'asd123.asd123.' . $this->fake_users[0] ) );
+	#[DataProvider( 'provide_locked_site_viewers' )]
+	public function test_delete_user_notice_on_a_locked_site( $viewer_wpcom_user_id, $is_viewer_connected, $expect_connect ) {
+		if ( ! $is_viewer_connected ) {
+			\Jetpack_Options::update_option( 'user_tokens', array( $this->fake_users[0] => 'asd123.asd123.' . $this->fake_users[0] ) );
+		}
 		Protected_Owner::set( 555, $this->fake_users[1] );
 		Utils::set_wpcom_user_id( $this->fake_users[1], $viewer_wpcom_user_id );
 
@@ -127,6 +114,9 @@ class Connection_Notice_Test extends TestCase {
 
 		$this->assertSame( $expect_connect, str_contains( $output, 'Connect to WordPress.com' ) );
 		$this->assertSame( ! $expect_connect, str_contains( $output, self::CANNOT_TRANSFER_TEXT ) );
+		$this->assertSame( 1, substr_count( $output, 'contact our support team' ) );
+		$this->assertStringNotContainsString( 'jetpack-delete-owner-notice-transfer', $output );
+		$this->assertFalse( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
 	}
 
 	/**
@@ -134,10 +124,11 @@ class Connection_Notice_Test extends TestCase {
 	 *
 	 * @return array
 	 */
-	public static function provide_locked_site_viewer_bindings() {
+	public static function provide_locked_site_viewers() {
 		return array(
-			'the protected owner' => array( 555, true ),
-			'another admin'       => array( 999, false ),
+			'the protected owner, not connected' => array( 555, false, true ),
+			'another admin, not connected'       => array( 999, false, false ),
+			'another admin, connected'           => array( 999, true, false ),
 		);
 	}
 

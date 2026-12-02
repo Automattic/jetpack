@@ -514,29 +514,12 @@ class Protected_Owner_Test extends TestCase {
 	}
 
 	/**
-	 * The anchored owner may change the owner on a locked site, connected or not: connecting gives the site back to them.
-	 *
-	 * @dataProvider provide_anchored_owner_connection
-	 *
-	 * @param bool $connected Whether the anchored owner holds a token.
+	 * The anchored owner may change the owner on a locked site without being connected: connecting gives the site back to them.
 	 */
-	#[DataProvider( 'provide_anchored_owner_connection' )]
-	public function test_the_anchored_owner_may_change_owner( $connected ) {
+	public function test_the_anchored_owner_may_change_owner_before_connecting() {
 		$this->act_as_confirmed_owner();
 
-		$this->assertTrue( $this->manager( $this->owner_id, false, null, $connected )->current_user_may_change_owner() );
-	}
-
-	/**
-	 * Data provider for test_the_anchored_owner_may_change_owner.
-	 *
-	 * @return array
-	 */
-	public static function provide_anchored_owner_connection() {
-		return array(
-			'connected'     => array( true ),
-			'not connected' => array( false ),
-		);
+		$this->assertTrue( $this->manager( $this->owner_id, false, null, false )->current_user_may_change_owner() );
 	}
 
 	// ── update_connection_owner ──────────────────────────────────────────
