@@ -36,17 +36,19 @@ jest.mock( '../hooks/use-paid-menu-sync', () => ( { usePaidMenuSync: jest.fn() }
 jest.mock( '../components/go-back-link', () => () => <a href="#back">My Jetpack</a> );
 jest.mock( '../components/my-jetpack-screen', () => () => <div data-testid="my-jetpack-screen" /> );
 
-// Every purchase page, including ones added later: `/add-protect/:feature?` opens at `/add-protect`.
-// Each is named for its product; the license page keeps the licensing screen's own heading.
-const pages = Object.entries( MyJetpackRoutes )
-	.filter( ( [ name ] ) => name.startsWith( 'Add' ) )
+// Every purchase route, so routes added later are covered too; `/add-license` is not one.
+// Optional params are dropped: `/add-protect/:feature?` opens at `/add-protect`.
+const purchasePages = Object.entries( MyJetpackRoutes )
+	.filter( ( [ name ] ) => name.startsWith( 'Add' ) && name !== 'AddLicense' )
 	.map( ( [ , path ] ) => {
 		const route = path.replace( /\/:\w+\?$/, '' );
-		const name = route.slice( '/add-'.length );
-		return name === 'license'
-			? [ route, 'Add a license key', true ]
-			: [ route, `Title ${ { akismet: 'anti-spam' }[ name ] ?? name }`, false ];
+		// `/add-akismet` sells the product whose slug is `anti-spam`.
+		const slug = { akismet: 'anti-spam' }[ route.slice( '/add-'.length ) ];
+		return [ route, `Title ${ slug ?? route.slice( '/add-'.length ) }` ];
 	} );
+
+// `toHaveTextContent` matches substrings, so `Title pro` would also pass on `Title protect`.
+const exactly = text => new RegExp( `^${ text.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' ) }$` );
 
 const slugs = [
 	'anti-spam',
@@ -84,7 +86,7 @@ describe( 'purchase routes', () => {
 							title: `Title ${ slug }`,
 							disclaimers: [],
 							features: [],
-							// Pro shows only once its catalog loads, unless the site already has it.
+							// Pro is ready only once its catalog loads, unless the site already has it.
 							has_paid_plan_for_product: slug === 'pro' && ownsPro,
 						},
 					] )
@@ -112,23 +114,31 @@ describe( 'purchase routes', () => {
 		window.JetpackScriptData = scriptData;
 	} );
 
-	it.each( pages )(
-		'%s renders one page heading, "%s", inside the page region: %s',
-		( route, text, inRegion ) => {
+	it.each( purchasePages )(
+		'%s renders one page heading, "%s", outside the page region',
+		( route, text ) => {
 			const { container } = open( route );
 
 			expect( screen.queryByTestId( 'my-jetpack-screen' ) ).not.toBeInTheDocument();
 			const headings = pageHeadings();
 			expect( headings ).toHaveLength( 1 );
-			expect( headings[ 0 ] ).toHaveTextContent( text );
+			expect( headings[ 0 ] ).toHaveTextContent( exactly( text ) );
 			/* eslint-disable testing-library/no-node-access, testing-library/no-container -- The shell saves its stand-in header from this region. */
 			expect( container.querySelector( '.admin-ui-navigable-region' ) ).toBeInTheDocument();
-			expect( Boolean( headings[ 0 ].closest( '.admin-ui-navigable-region' ) ) ).toBe( inRegion );
+			expect( headings[ 0 ].closest( '.admin-ui-navigable-region' ) ).toBeNull();
 			/* eslint-enable testing-library/no-node-access, testing-library/no-container */
 		}
 	);
 
-	it( 'renders no page heading while the hidden Pro page waits for its catalog', () => {
+	it( 'keeps the license page to its own one page heading', () => {
+		open( MyJetpackRoutes.AddLicense );
+
+		const headings = pageHeadings();
+		expect( headings ).toHaveLength( 1 );
+		expect( headings[ 0 ] ).toHaveTextContent( exactly( 'Add a license key' ) );
+	} );
+
+	it( 'renders no page heading on the Pro page until it is ready', () => {
 		open( MyJetpackRoutes.AddPro, { ownsPro: false } );
 
 		expect( screen.queryByTestId( 'my-jetpack-screen' ) ).not.toBeInTheDocument();

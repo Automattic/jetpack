@@ -47,7 +47,7 @@ import styles from './style.module.scss';
  * @param {boolean}                   [props.highlightLastFeature]  - Whether to highlight the last feature in the list of features
  * @param {object}                    [props.ctaCallback]           - Callback when the product CTA is clicked. Triggered before any activation/checkout process occurs
  * @param {string}                    [props.feature]               - The feature to highlight in the product detail card
- * @param {boolean}                   [props.showHeading]           - Whether to render the page heading; off while a wrapper hides the page
+ * @param {boolean}                   [props.showHeading]           - Whether to render the page heading; off until the page is ready
  * @return {object} ProductInterstitial react component.
  */
 export default function ProductInterstitial( {
