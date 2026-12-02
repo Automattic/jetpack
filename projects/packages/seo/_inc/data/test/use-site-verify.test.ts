@@ -141,6 +141,20 @@ describe.each( [
 		expect( createErrorNotice ).toHaveBeenCalledWith( 'Nope.', expect.anything() );
 	} );
 
+	it.each( [
+		[ 'throttled', { code: 'throttled', message: 'Slow down.', status: 429 }, 'throttled' ],
+		[ 'other', { code: 'keyring-request-error', message: 'Oops.' }, 'noToken' ],
+		[ 'no', undefined, 'noToken' ],
+	] as const )( 'explains a missing token after a %s lookup error', async ( _l, error, text ) => {
+		mockApiFetch.mockResolvedValue( { verified: false, is_owner: true, token_error: error } );
+		const { result } = await mountHook();
+
+		act( () => result.current.autoVerify() );
+		await waitFor( () => expect( result.current.isVerifying ).toBe( false ) );
+		expect( saveCode ).not.toHaveBeenCalled();
+		expect( createErrorNotice ).toHaveBeenCalledWith( service.strings[ text ], expect.anything() );
+	} );
+
 	it( "links to the service's own dashboard from its status field", async () => {
 		mockApiFetch.mockResolvedValue( {
 			verified: true,
