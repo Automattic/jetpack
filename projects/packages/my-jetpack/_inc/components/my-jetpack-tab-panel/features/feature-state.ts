@@ -355,7 +355,7 @@ function resolveMechanism(
 		const moduleStatus = $module && getModuleStatus( $module );
 		// A host's override decides the module whatever the plan, so it explains itself
 		// rather than falling through to the standalone plugin.
-		// A module its own plugin holds on can't be switched off alone, so the plugin switches it.
+		// While its own plugin keeps the module on, switching the module off fails, so use the plugin's switch.
 		if (
 			$module &&
 			! ( $module.heldOnByPlugin && feature.plugin_status === 'active' ) &&
