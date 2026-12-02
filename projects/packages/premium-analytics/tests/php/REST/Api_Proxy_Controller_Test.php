@@ -28,7 +28,8 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	private const FEEDBACK_USER_EMAIL = 'jpa_feedback@example.com';
 
 	/**
-	 * A `stats/followers` reply: an email-only subscriber, a WordPress.com one, and a named one with an address.
+	 * A `stats/followers` reply: an email-only subscriber, a WordPress.com one, and a WordPress.com
+	 * one labelled by address, as `type=email` labels every row.
 	 */
 	private const FOLLOWERS_RESPONSE = array(
 		'page'        => 1,
@@ -52,8 +53,8 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			),
 			array(
 				'ID'              => 333,
-				'label'           => 'Sam',
-				'email'           => 'sam@example.com',
+				'label'           => 'sam@example.com',
+				'login'           => 'samreader',
 				'avatar'          => 'https://secure.gravatar.com/avatar/ghi?s=96',
 				'url'             => null,
 				'date_subscribed' => '2026-06-14T09:00:00+00:00',
@@ -1388,19 +1389,26 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 * @return array<string, array{0: string, 1: string, 2: array}>
 	 */
 	public static function data_email_redactions(): array {
-		$followers                               = self::FOLLOWERS_RESPONSE;
-		$redacted_followers                      = $followers;
-		$redacted_followers['subscribers'][0]    = array(
+		$followers                                   = self::FOLLOWERS_RESPONSE;
+		$redacted_followers                          = $followers;
+		$redacted_followers['subscribers'][0]        = array(
 			'ID'              => 111,
 			'label'           => 'Email subscriber',
 			'avatar'          => null,
 			'url'             => null,
 			'date_subscribed' => '2026-06-16T18:53:05+00:00',
 		);
-		$redacted_followers['subscribers'][2]    = array_diff_key( $followers['subscribers'][2], array( 'email' => true ) );
-		$comments                                = self::COMMENTS_RESPONSE;
-		$redacted_comments                       = $comments;
-		$redacted_comments['authors'][0]['link'] = null;
+		$redacted_followers['subscribers'][2]        = array_merge(
+			$followers['subscribers'][2],
+			array(
+				'label'  => 'Email subscriber',
+				'avatar' => null,
+			)
+		);
+		$comments                                    = self::COMMENTS_RESPONSE;
+		$redacted_comments                           = $comments;
+		$redacted_comments['authors'][0]['link']     = null;
+		$redacted_comments['authors'][0]['gravatar'] = null;
 
 		return array(
 			'followers, author'                => array( 'stats/followers', 'author', $redacted_followers ),
@@ -1408,6 +1416,38 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			'followers, shadowed path variant' => array( 'Stats/Followers/', 'author', $redacted_followers ),
 			'comments, author'                 => array( 'stats/comments', 'author', $redacted_comments ),
 			'comments, editor'                 => array( 'stats/comments', 'editor', $comments ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_followers_search_readers
+	 *
+	 * @param string $role   Role of the reader, who also holds view_stats.
+	 * @param int    $status The status the reader gets.
+	 */
+	#[DataProvider( 'data_followers_search_readers' )]
+	public function test_followers_search_reaches_only_admins( string $role, int $status ) {
+		$this->sign_in_stats_reader( $role );
+
+		$actual = 0;
+		$calls  = $this->with_connected_site(
+			function () use ( &$actual ) {
+				$response = $this->controller->handle_data_request( $this->build_data_request( 'GET', 'stats/followers', array( 'search' => 'reader@example.com' ), '1.1' ) );
+				$actual   = is_wp_error( $response ) ? $response->get_error_data()['status'] : $response->get_status();
+			}
+		);
+
+		$this->assertSame( $status, $actual );
+		$this->assertSame( 200 === $status ? 1 : 0, $calls );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: int}>
+	 */
+	public static function data_followers_search_readers(): array {
+		return array(
+			'editor'        => array( 'editor', 403 ),
+			'administrator' => array( 'administrator', 200 ),
 		);
 	}
 

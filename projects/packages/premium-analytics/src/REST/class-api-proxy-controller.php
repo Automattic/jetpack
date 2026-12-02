@@ -141,9 +141,10 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	 *                  stats-admin's Odyssey proxy does for post likes). For WPCOM endpoints
 	 *                  that reject blog-token auth but serve public data without credentials.
 	 *                  Reads only; the group's `capability` still gates the local request.
-	 *  - `redact`     (array, optional) Sub-path => `capability` and `redactor` method. A reader
-	 *                  without the capability gets the response with its email addresses removed by
-	 *                  the redactor; see `redact_emails()`.
+	 *  - `redact`     (array, optional) Sub-path => `capability`, `redactor` method and optional
+	 *                  `blocked_params`. A reader without the capability gets the response with its
+	 *                  email addresses removed by the redactor, and a 403 for any blocked query param;
+	 *                  see `redact_emails()`.
 	 *
 	 * Maintaining endpoints (this table is the only edit needed for a pass-through endpoint):
 	 *  - ADD a group:   add a key with at least `capability`. Reads work immediately at
@@ -171,8 +172,10 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			'redact'      => array(
 				// Email-only subscribers are labelled by their address; the subscriber list is admin-only.
 				'stats/followers' => array(
-					'capability' => 'manage_options',
-					'redactor'   => 'redact_followers',
+					'capability'     => 'manage_options',
+					'redactor'       => 'redact_followers',
+					// WPCOM's search totals count the addresses that match, which confirms a guessed one.
+					'blocked_params' => array( 'search' ),
 				),
 				// Guest commenters are linked by address, which moderators already see in Comments.
 				'stats/comments'  => array(
@@ -682,40 +685,65 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			return $this->unknown_post_error();
 		}
 
+		$redactions = $this->redactions_for( $endpoint );
+
+		foreach ( $redactions as $redaction ) {
+			if ( array_intersect_key( (array) $request->get_query_params(), array_flip( $redaction['blocked_params'] ?? array() ) ) ) {
+				return new WP_Error(
+					'rest_forbidden_param',
+					__( 'Sorry, you are not allowed to use these parameters.', 'jetpack-premium-analytics-pkg' ),
+					array( 'status' => 403 )
+				);
+			}
+		}
+
 		$response = $this->forward(
 			$request,
 			$this->build_data_path( $endpoint ),
 			$this->forward_opts( $endpoint, (string) $request->get_param( 'version' ) )
 		);
 
-		return $this->redact_emails( $endpoint, $response );
+		return $this->redact_emails( $redactions, $response );
 	}
 
 	/**
-	 * Remove email addresses from a response the current user may not read them in, per the
-	 * group's `redact` entries. It runs on what `forward()` returns, so the per-site cache keeps
-	 * the whole response for admins and redaction applies to cached reads too.
+	 * The group's `redact` entries that cover an endpoint and whose capability the current user lacks.
 	 *
-	 * @param string                    $endpoint The validated sub-path.
-	 * @param WP_REST_Response|WP_Error $response The proxied response.
+	 * @param string $endpoint The validated sub-path.
 	 *
-	 * @return WP_REST_Response|WP_Error
+	 * @return array<string, array<string, mixed>>
 	 */
-	private function redact_emails( string $endpoint, $response ) {
-		if ( ! $response instanceof WP_REST_Response ) {
-			return $response;
-		}
-
+	private function redactions_for( string $endpoint ): array {
 		// A prefix match also catches variants WPCOM may still route, such as a trailing slash.
 		$normalized = strtolower( trim( (string) preg_replace( '#/+#', '/', $endpoint ), '/' ) );
 		$config     = $this->config_for( $endpoint );
 
-		foreach ( $config['redact'] ?? array() as $sub_path => $redaction ) {
-			// phpcs:ignore WordPress.WP.Capabilities.Unknown -- capability is from the PREFIX_CONFIG allowlist.
-			if ( ! str_starts_with( $normalized, $sub_path ) || current_user_can( $redaction['capability'] ) ) {
-				continue;
-			}
+		return array_filter(
+			$config['redact'] ?? array(),
+			function ( $redaction, $sub_path ) use ( $normalized ) {
+				// phpcs:ignore WordPress.WP.Capabilities.Unknown -- capability is from the PREFIX_CONFIG allowlist.
+				return str_starts_with( $normalized, $sub_path ) && ! current_user_can( $redaction['capability'] );
+			},
+			ARRAY_FILTER_USE_BOTH
+		);
+	}
 
+	/**
+	 * Remove email addresses from a response with the given redactions. It runs on what `forward()`
+	 * returns, so the per-site cache keeps the whole response for admins and redaction applies to
+	 * cached reads too.
+	 *
+	 * @param array<string, array<string, mixed>> $redactions From `redactions_for()`.
+	 * @param WP_REST_Response|WP_Error           $response   The proxied response.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	private function redact_emails( array $redactions, $response ) {
+		if ( ! $response instanceof WP_REST_Response ) {
+			return $response;
+		}
+
+		foreach ( $redactions as $redaction ) {
 			// Redact a deep copy: the cached payload shares these objects.
 			$data = json_decode( (string) wp_json_encode( $response->get_data(), JSON_UNESCAPED_SLASHES ) );
 			$response->set_data( $this->{ $redaction['redactor'] }( $data ) );
@@ -763,7 +791,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 
 	/**
 	 * Unlink `stats/comments` authors whose link is not a site user ID, as guest commenters are
-	 * linked by email address (`?s=<address>`). The dashboard shows an unlinked author as plain text.
+	 * linked by email address (`?s=<address>`), and drop their Gravatar, a hash of that address.
 	 *
 	 * @param mixed $data Decoded response data.
 	 *
@@ -776,7 +804,8 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 
 		foreach ( $data->authors as $author ) {
 			if ( is_object( $author ) && isset( $author->link ) && ! ( is_string( $author->link ) && preg_match( '/^\?user_id=[1-9]\d*$/', $author->link ) ) ) {
-				$author->link = null;
+				$author->link     = null;
+				$author->gravatar = null;
 			}
 		}
 
