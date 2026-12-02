@@ -57,7 +57,14 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 							) }
 						</Text>
 					</Stack>
-					<ul className={ styles.features }>
+					<Stack
+						direction="row"
+						gap="sm"
+						wrap="wrap"
+						align="center"
+						render={ <ul /> }
+						className={ styles.features }
+					>
 						{ features.map( feature => (
 							<li key={ feature }>
 								<Badge className={ styles.feature }>{ feature }</Badge>
@@ -73,7 +80,7 @@ export default function ParselyPromoCard( { promo, trackClick }: PromoRenderProp
 								{ __( 'and much more', 'jetpack-premium-analytics-pkg' ) }
 							</Text>
 						</li>
-					</ul>
+					</Stack>
 				</Stack>
 			</Stack>
 			<PromoCta

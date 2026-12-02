@@ -13,10 +13,6 @@ $column-basis: 20rem;
 }
 
 .features {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--wpds-dimension-gap-sm);
-	align-items: center;
 	margin-block: 0;
 	padding-inline-start: 0;
 	list-style: none;
