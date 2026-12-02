@@ -57,6 +57,7 @@ class Cloud_CSS_Test extends BaseTestCase {
 		wp_clear_scheduled_hook( Cloud_CSS::STYLE_REGENERATION_HOOK );
 		wp_clear_scheduled_hook( Cloud_CSS_Followup::SCHEDULER_HOOK );
 		remove_all_actions( 'save_post' );
+		remove_all_actions( 'deleted_post' );
 		remove_all_actions( 'wp' );
 		remove_all_actions( Cloud_CSS::STYLE_REGENERATION_HOOK );
 		remove_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10 );
@@ -91,7 +92,7 @@ class Cloud_CSS_Test extends BaseTestCase {
 	 * @dataProvider saves
 	 */
 	#[DataProvider( 'saves' )]
-	public function test_a_save_schedules_a_regeneration_only_when_it_can_restyle_every_page( $post_type, $post_status, $is_update, $schedules ) {
+	public function test_a_save_schedules_a_regeneration_only_when_it_can_restyle_every_page( $post_type, $post_status, $last_write, $schedules ) {
 		$post = array(
 			'post_type'    => $post_type,
 			'post_status'  => $post_status,
@@ -99,29 +100,35 @@ class Cloud_CSS_Test extends BaseTestCase {
 			'post_content' => 'body { color: red; }',
 		);
 
-		if ( $is_update ) {
-			$post['ID'] = wp_insert_post( $post );
+		$post['ID'] = wp_insert_post( $post );
+		if ( 'insert' !== $last_write ) {
 			wp_clear_scheduled_hook( Cloud_CSS::STYLE_REGENERATION_HOOK );
+		}
+		if ( 'update' === $last_write ) {
 			wp_update_post( $post );
-		} else {
-			wp_insert_post( $post );
+		} elseif ( 'delete' === $last_write ) {
+			wp_delete_post( $post['ID'], true );
 		}
 
 		$this->assertSame( $schedules, (bool) wp_next_scheduled( Cloud_CSS::STYLE_REGENERATION_HOOK ) );
 	}
 
 	/**
+	 * Post type, status, the last write (insert, update or force-delete), and whether a regeneration is scheduled.
+	 *
 	 * @return array[]
 	 */
 	public static function saves() {
 		return array(
-			'a new template'                   => array( 'wp_template', 'publish', false, true ),
-			'a template part'                  => array( 'wp_template_part', 'publish', true, true ),
-			'Global Styles'                    => array( 'wp_global_styles', 'publish', true, true ),
-			'the Global Styles post core adds' => array( 'wp_global_styles', 'publish', false, false ),
-			'the first Additional CSS'         => array( 'custom_css', 'publish', false, true ),
-			'a draft template'                 => array( 'wp_template', 'draft', true, false ),
-			'a post'                           => array( 'post', 'publish', true, false ),
+			'a new template'                   => array( 'wp_template', 'publish', 'insert', true ),
+			'a template part'                  => array( 'wp_template_part', 'publish', 'update', true ),
+			'a template part reset'            => array( 'wp_template_part', 'publish', 'delete', true ),
+			'Global Styles'                    => array( 'wp_global_styles', 'publish', 'update', true ),
+			'Global Styles deleted'            => array( 'wp_global_styles', 'publish', 'delete', false ),
+			'the Global Styles post core adds' => array( 'wp_global_styles', 'publish', 'insert', false ),
+			'the first Additional CSS'         => array( 'custom_css', 'publish', 'insert', true ),
+			'a draft template'                 => array( 'wp_template', 'draft', 'update', false ),
+			'a post'                           => array( 'post', 'publish', 'update', false ),
 		);
 	}
 
