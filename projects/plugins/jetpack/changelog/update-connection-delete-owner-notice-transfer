@@ -1,4 +1,4 @@
 Significance: minor
 Type: enhancement
 
-Connection: Offer the connection transfer flow when deleting the connection owner from the Users screen.
+Connection: Offer to transfer ownership when deleting the connection owner from the Users screen.
