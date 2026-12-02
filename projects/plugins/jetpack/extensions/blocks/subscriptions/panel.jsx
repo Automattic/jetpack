@@ -157,6 +157,10 @@ function NewsletterPostPublishSettingsPanel( props ) {
 			isStripeConnected: null === getConnectUrl(),
 		};
 	} );
+	const paidNewslettersUrl = getMonetizeUrl(
+		'payments',
+		getRedirectUrl( 'wpcom-earn', { site: getSiteFragment() } )
+	);
 
 	return (
 		<>
@@ -170,7 +174,7 @@ function NewsletterPostPublishSettingsPanel( props ) {
 				<NewsletterOverview { ...props } />
 			</PluginPostPublishPanel>
 
-			{ ! isStripeConnected && (
+			{ ! isStripeConnected && paidNewslettersUrl && (
 				<PluginPostPublishPanel
 					className="jetpack-subscribe-newsletters-panel paid-newsletters-post-publish-panel"
 					title={ __( 'Set up a paid newsletter', 'jetpack' ) }
@@ -185,16 +189,7 @@ function NewsletterPostPublishSettingsPanel( props ) {
 						</p>
 					</PanelRow>
 					<div role="link" className="post-publish-panel__postpublish-buttons">
-						<Button
-							target="_blank"
-							variant="secondary"
-							href={
-								getMonetizeUrl( 'payments' ) ||
-								getRedirectUrl( 'wpcom-earn', {
-									site: getSiteFragment(),
-								} )
-							}
-						>
+						<Button target="_blank" variant="secondary" href={ paidNewslettersUrl }>
 							{ __( 'Turn on paid newsletters', 'jetpack' ) }
 							<Icon
 								icon={ external }

@@ -63,16 +63,25 @@ class Jetpack_Monetize_Feature_Flags {
 	 * @return string The URL, or '' where the current user can't open the page.
 	 */
 	public static function get_tab_url( $tab ) {
-		if ( ! class_exists( Dashboard::class ) || ! method_exists( Dashboard::class, 'get_tab_url' ) || ! current_user_can( 'manage_options' ) ) {
-			return '';
+		return self::has_page() && current_user_can( 'manage_options' ) ? Dashboard::get_tab_url( $tab ) : '';
+	}
+
+	/**
+	 * Whether the site has the Monetize page, for anyone. Links to WordPress.com's Earn page then go nowhere useful.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function has_page() {
+		if ( ! class_exists( Dashboard::class ) || ! method_exists( Dashboard::class, 'get_tab_url' ) ) {
+			return false;
 		}
 
 		// jetpack-mu-wpcom loads the page on Simple, and deploys separately, so only a loaded page counts there.
-		$opens = ( new Host() )->is_wpcom_simple()
+		return ( new Host() )->is_wpcom_simple()
 			? false !== has_action( 'admin_menu', array( Dashboard::class, 'maybe_load_wp_build' ) )
 			: Dashboard::is_enabled();
-
-		return $opens ? Dashboard::get_tab_url( $tab ) : '';
 	}
 
 	/**

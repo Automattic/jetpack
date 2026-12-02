@@ -69,17 +69,14 @@ function NewProduct( { onClose } ) {
 	const openBlockSidebar = useOpenBlockSidebar( clientId );
 
 	if ( CUSTOMIZER_EDITOR === getEditorType() ) {
-		const monetizeUrl = getMonetizeUrl( 'payments' );
+		const productsUrl = getMonetizeUrl(
+			'payments',
+			siteSlug ? `https://wordpress.com/earn/payments/${ siteSlug }` : null
+		);
 		return (
 			<MenuItem>
-				{ ( monetizeUrl || siteSlug ) && (
-					<Link
-						openInNewTab
-						href={
-							( monetizeUrl || `https://wordpress.com/earn/payments/${ siteSlug }` ) +
-							'#add-new-payment-plan'
-						}
-					>
+				{ productsUrl && (
+					<Link openInNewTab href={ productsUrl + '#add-new-payment-plan' }>
 						{ getMessageByProductType( 'add a new product', productType ) }
 					</Link>
 				) }

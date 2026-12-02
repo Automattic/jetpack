@@ -11,7 +11,11 @@ import { people } from '@wordpress/icons';
 import PlansSetupDialog from '../../shared/components/plans-setup-dialog';
 import { accessOptions } from '../../shared/memberships/constants';
 import { useSetAccess } from '../../shared/memberships/settings';
-import { getPaidAccessState } from '../../shared/memberships/utils';
+import {
+	getAskAdminForPaidText,
+	getPaidAccessState,
+	getPaidPlanLink,
+} from '../../shared/memberships/utils';
 import paywallMeta from '../paywall/block.json';
 
 function CommandPalette() {
@@ -47,7 +51,11 @@ function CommandPalette() {
 
 	function selectAccess( value ) {
 		if ( accessOptions.paid_subscribers.key === value && ! isPaidAvailable ) {
-			setShowDialog( true );
+			if ( getPaidPlanLink( hasTierPlans ) ) {
+				setShowDialog( true );
+			} else {
+				createInfoNotice( getAskAdminForPaidText(), { type: 'snackbar' } );
+			}
 			return;
 		}
 		setAccess( value );

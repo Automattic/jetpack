@@ -18,7 +18,11 @@ import ConnectBanner from '../../shared/components/connect-banner';
 import { accessOptions } from '../../shared/memberships/constants';
 import { useAccessLevel } from '../../shared/memberships/edit';
 import { NewsletterAccessRadioButtons, useSetAccess } from '../../shared/memberships/settings';
-import { getPaidAccessState, getPaidPlanLink } from '../../shared/memberships/utils';
+import {
+	getAskAdminForPaidText,
+	getPaidAccessState,
+	getPaidPlanLink,
+} from '../../shared/memberships/utils';
 import useIsUserConnected from '../../shared/use-is-user-connected';
 
 function PaywallEdit( { clientId } ) {
@@ -53,6 +57,7 @@ function PaywallEdit( { clientId } ) {
 	} );
 
 	const paidSetupId = useInstanceId( PaywallEdit, 'jetpack-paywall-paid-setup' );
+	const paidPlanLink = getPaidPlanLink( hasTierPlans );
 	const { showPaidAsDisabled, showSetupPrompt } = getPaidAccessState( {
 		stripeConnectUrl,
 		hasTierPlans,
@@ -152,23 +157,29 @@ function PaywallEdit( { clientId } ) {
 							</MenuGroup>
 							{ showSetupPrompt && (
 								<MenuGroup>
-									<MenuItem
-										id={ paidSetupId }
-										href={ getPaidPlanLink( hasTierPlans ) }
-										target="_blank"
-										rel="noopener noreferrer"
-										icon={ external }
-										iconPosition="right"
-										onClick={ closeDropdown }
-									>
-										{ __( 'Turn on paid subscribers', 'jetpack' ) }
-										<VisuallyHidden render={ <span /> }>
-											{
-												/* translators: accessibility text */
-												__( '(opens in a new tab)', 'jetpack' )
-											}
-										</VisuallyHidden>
-									</MenuItem>
+									{ paidPlanLink ? (
+										<MenuItem
+											id={ paidSetupId }
+											href={ paidPlanLink }
+											target="_blank"
+											rel="noopener noreferrer"
+											icon={ external }
+											iconPosition="right"
+											onClick={ closeDropdown }
+										>
+											{ __( 'Turn on paid subscribers', 'jetpack' ) }
+											<VisuallyHidden render={ <span /> }>
+												{
+													/* translators: accessibility text */
+													__( '(opens in a new tab)', 'jetpack' )
+												}
+											</VisuallyHidden>
+										</MenuItem>
+									) : (
+										<MenuItem id={ paidSetupId } disabled>
+											{ getAskAdminForPaidText() }
+										</MenuItem>
+									) }
 								</MenuGroup>
 							) }
 						</>

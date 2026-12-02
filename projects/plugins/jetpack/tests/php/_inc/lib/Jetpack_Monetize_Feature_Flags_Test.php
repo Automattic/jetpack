@@ -81,17 +81,17 @@ class Jetpack_Monetize_Feature_Flags_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Who gets a Monetize link, and where: Simple counts only a loaded page, since jetpack-mu-wpcom deploys separately.
+	 * Whether the site has the page, and who gets a link: Simple counts only a loaded page, since jetpack-mu-wpcom deploys separately.
 	 *
 	 * @return array[]
 	 */
 	public static function provide_tab_url_states() {
 		return array(
-			'admin, flag on'                 => array( 'administrator', true, false, false, true ),
-			'admin, flag off'                => array( 'administrator', false, false, false, false ),
-			'editor, flag on'                => array( 'editor', true, false, false, false ),
-			'admin, Simple, page not loaded' => array( 'administrator', true, true, false, false ),
-			'admin, Simple, page loaded'     => array( 'administrator', false, true, true, true ),
+			'admin, flag on'                 => array( 'administrator', true, false, false, true, true ),
+			'admin, flag off'                => array( 'administrator', false, false, false, false, false ),
+			'editor, flag on'                => array( 'editor', true, false, false, true, false ),
+			'admin, Simple, page not loaded' => array( 'administrator', true, true, false, false, false ),
+			'admin, Simple, page loaded'     => array( 'administrator', false, true, true, true, true ),
 		);
 	}
 
@@ -102,10 +102,11 @@ class Jetpack_Monetize_Feature_Flags_Test extends WP_UnitTestCase {
 	 * @param bool   $flag_on  Whether to turn the flag on.
 	 * @param bool   $simple   Whether the site is on Simple.
 	 * @param bool   $loaded   Whether the page loaded.
+	 * @param bool   $has_page Whether the site has the page.
 	 * @param bool   $expected Whether a link comes back.
 	 */
 	#[DataProvider( 'provide_tab_url_states' )]
-	public function test_tab_url_needs_an_admin_and_a_page_that_opens( $role, $flag_on, $simple, $loaded, $expected ) {
+	public function test_tab_url_needs_an_admin_and_a_page_that_opens( $role, $flag_on, $simple, $loaded, $has_page, $expected ) {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
 		if ( $flag_on ) {
 			add_filter( 'jetpack_feature_flag_enabled_' . Dashboard::FEATURE_FLAG, '__return_true' );
@@ -117,9 +118,11 @@ class Jetpack_Monetize_Feature_Flags_Test extends WP_UnitTestCase {
 			add_action( 'admin_menu', array( Dashboard::class, 'maybe_load_wp_build' ), 1 );
 		}
 
-		$url = Jetpack_Monetize_Feature_Flags::get_tab_url( 'payments' );
+		$url  = Jetpack_Monetize_Feature_Flags::get_tab_url( 'payments' );
+		$page = Jetpack_Monetize_Feature_Flags::has_page();
 		remove_action( 'admin_menu', array( Dashboard::class, 'maybe_load_wp_build' ), 1 );
 
+		$this->assertSame( $has_page, $page );
 		$this->assertSame( $expected ? Dashboard::get_tab_url( 'payments' ) : '', $url );
 	}
 }

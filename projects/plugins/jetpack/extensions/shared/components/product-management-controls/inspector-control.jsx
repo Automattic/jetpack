@@ -87,16 +87,16 @@ export default function ProductManagementInspectorControl() {
 		setIsCustomTitle( false );
 	}, [ interval, isCustomTitle ] );
 
-	const monetizeUrl = getMonetizeUrl( 'payments' );
+	const productsUrl = getMonetizeUrl(
+		'payments',
+		siteSlug ? `https://wordpress.com/earn/payments/${ siteSlug }` : null
+	);
 
 	return (
 		<InspectorControls>
-			{ ( monetizeUrl || siteSlug ) && (
+			{ productsUrl && (
 				<PanelBody>
-					<Link
-						openInNewTab
-						href={ monetizeUrl || `https://wordpress.com/earn/payments/${ siteSlug }` }
-					>
+					<Link openInNewTab href={ productsUrl }>
 						{ getMessageByProductType( 'manage your products', productType ) }
 					</Link>
 				</PanelBody>
