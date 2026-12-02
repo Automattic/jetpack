@@ -19,25 +19,22 @@ class Delayed_Repost_Pingbacks_Test extends \WorDBless\BaseTestCase {
 	public function test_embedded_post_is_pinged_only_on_the_delayed_run() {
 		$embedded = 'https://example.wordpress.com/2025/07/21/all-done/';
 		$linked   = 'https://example.com/elsewhere/';
+		$post_id  = 1234;
 
-		// Without unfiltered_html, kses rewrites the embed block's markup.
-		wp_set_current_user(
-			wp_insert_user(
-				array(
-					'user_login' => 'repost_admin',
-					'user_pass'  => 'password',
-					'user_email' => 'repost_admin@example.com',
-					'role'       => 'administrator',
+		// Cached rather than inserted, which skips kses and the user it would need.
+		wp_cache_add(
+			$post_id,
+			new WP_Post(
+				(object) array(
+					'ID'           => $post_id,
+					'post_type'    => 'post',
+					'post_status'  => 'publish',
+					'post_content' => '<!-- wp:embed {"url":"' . $embedded . '","type":"wp-embed"} -->' . $embedded . '<!-- /wp:embed --><p><a href="' . $linked . '">Elsewhere</a></p>',
+					'filter'       => 'raw',
 				)
-			)
+			),
+			'posts'
 		);
-		$post_id = wp_insert_post(
-			array(
-				'post_status'  => 'publish',
-				'post_content' => '<!-- wp:embed {"url":"' . $embedded . '","type":"wp-embed"} --><figure class="wp-block-embed"><div class="wp-block-embed__wrapper">' . $embedded . '</div></figure><!-- /wp:embed --><!-- wp:paragraph --><p><a href="' . $linked . '">Elsewhere</a></p><!-- /wp:paragraph -->',
-			)
-		);
-		wp_set_current_user( 0 );
 
 		$links = array( $embedded, $linked );
 		$pung  = array();
@@ -60,6 +57,8 @@ class Delayed_Repost_Pingbacks_Test extends \WorDBless\BaseTestCase {
 		remove_action( 'pre_ping', 'wpcom_delay_repost_pingbacks' );
 		remove_action( 'pre_ping', $capture, 20 );
 		remove_filter( 'pre_http_request', $offline );
+		wp_clear_scheduled_hook( 'wpcom_send_delayed_repost_pingbacks', array( $post_id ) );
+		wp_cache_delete( $post_id, 'posts' );
 
 		$this->assertContains( $embedded, $sent );
 	}
