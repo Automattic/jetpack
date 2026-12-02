@@ -210,13 +210,7 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	 * @return void
 	 */
 	public function handle_style_save( $post_id, $post, $update = true ) {
-		$restyles_every_page = in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) || in_array( $post->post_type, Environment_Change_Detector::STYLE_POST_TYPES, true );
-		if ( 'publish' !== $post->post_status || ! $restyles_every_page ) {
-			return;
-		}
-
-		// Core inserts an empty Global Styles post the first time an editor loads, so only updates are saves.
-		if ( ! $update && 'wp_global_styles' === $post->post_type ) {
+		if ( ! Environment_Change_Detector::is_site_style_save( $post, $update ) ) {
 			return;
 		}
 

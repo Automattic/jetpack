@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Site verification: Ask users to try again in a few minutes when Bing or Google is too busy to return a verification code, instead of suggesting another account.
