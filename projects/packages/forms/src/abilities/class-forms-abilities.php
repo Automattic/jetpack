@@ -605,9 +605,9 @@ class Forms_Abilities extends Registrar {
 			'permission_callback' => array( __CLASS__, 'can_export' ),
 			'meta'                => array(
 				'annotations'  => array(
-					'readonly'    => true,
+					'readonly'    => false,
 					'destructive' => false,
-					'idempotent'  => true,
+					'idempotent'  => false,
 				),
 				'public'       => true,
 				'show_in_rest' => true,
@@ -643,7 +643,7 @@ class Forms_Abilities extends Registrar {
 	 * @return bool
 	 */
 	public static function can_export() {
-		return current_user_can( 'export' );
+		return Contact_Form_Plugin::user_can_export();
 	}
 
 	/*
@@ -944,14 +944,13 @@ class Forms_Abilities extends Registrar {
 			$filters['form'] = (int) $args['form_id'];
 		}
 
-		// Read dates as the export query does: in site time unless they name a timezone.
-		$times = array();
+		$dates = array();
 		foreach ( array( 'after', 'before' ) as $bound ) {
 			if ( ! isset( $args[ $bound ] ) || '' === $args[ $bound ] ) {
 				continue;
 			}
-			$date = date_create( (string) $args[ $bound ], wp_timezone() );
-			if ( false === $date ) {
+			$dates[ $bound ] = Contact_Form_Plugin::parse_export_date( (string) $args[ $bound ] );
+			if ( false === $dates[ $bound ] ) {
 				return new \WP_Error(
 					'jetpack_forms_invalid_date',
 					/* translators: %s: name of the date input, "after" or "before". */
@@ -960,10 +959,9 @@ class Forms_Abilities extends Registrar {
 				);
 			}
 			$filters[ $bound ] = (string) $args[ $bound ];
-			$times[ $bound ]   = $date->getTimestamp();
 		}
 
-		if ( isset( $times['after'] ) && isset( $times['before'] ) && $times['after'] >= $times['before'] ) {
+		if ( isset( $dates['after'] ) && isset( $dates['before'] ) && $dates['after'] >= $dates['before'] ) {
 			return new \WP_Error(
 				'jetpack_forms_invalid_date_range',
 				__( 'The "after" date must come before the "before" date.', 'jetpack-forms' ),
@@ -971,8 +969,7 @@ class Forms_Abilities extends Registrar {
 			);
 		}
 
-		$include_test_responses = ! empty( $args['include_test_responses'] );
-		if ( ! $include_test_responses ) {
+		if ( empty( $args['include_test_responses'] ) ) {
 			$filters['exclude_test_responses'] = true;
 		}
 		$summary = Contact_Form_Plugin::init()->get_export_summary( $filters, self::EXPORT_MAX_FORMS );
@@ -985,7 +982,7 @@ class Forms_Abilities extends Registrar {
 			);
 		}
 
-		$link = $summary['count'] > 0 ? Response_Export_Link::create( $filters, $include_test_responses, get_current_user_id() ) : null;
+		$link = $summary['count'] > 0 ? Response_Export_Link::create( $filters, get_current_user_id() ) : null;
 
 		return array(
 			'count'        => $summary['count'],

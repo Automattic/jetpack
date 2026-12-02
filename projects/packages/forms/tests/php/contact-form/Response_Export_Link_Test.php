@@ -71,7 +71,7 @@ class Response_Export_Link_Test extends BaseTestCase {
 
 	public function test_create_returns_admin_post_url_that_expires_in_fifteen_minutes() {
 		$before = time();
-		$link   = Response_Export_Link::create( array( 'form' => 12 ), false, $this->admin_id );
+		$link   = Response_Export_Link::create( array( 'form' => 12 ), $this->admin_id );
 
 		$this->assertStringStartsWith( admin_url( 'admin-post.php' ), $link['url'] );
 		$this->assertStringContainsString( 'action=' . Response_Export_Link::ACTION, $link['url'] );
@@ -86,21 +86,15 @@ class Response_Export_Link_Test extends BaseTestCase {
 			'status' => 'spam',
 			'after'  => '2026-10-01T00:00:00',
 		);
-		$link    = Response_Export_Link::create( $filters, true, $this->admin_id );
+		$link    = Response_Export_Link::create( $filters, $this->admin_id );
 
 		$export = Response_Export_Link::resolve( self::get_token( $link['url'] ), $this->admin_id );
 
-		$this->assertSame(
-			array(
-				'filters'                => $filters,
-				'include_test_responses' => true,
-			),
-			$export
-		);
+		$this->assertSame( $filters, $export );
 	}
 
 	public function test_resolve_refuses_another_user() {
-		$link = Response_Export_Link::create( array(), false, $this->admin_id );
+		$link = Response_Export_Link::create( array(), $this->admin_id );
 
 		$export = Response_Export_Link::resolve( self::get_token( $link['url'] ), $this->other_admin_id );
 
@@ -109,7 +103,7 @@ class Response_Export_Link_Test extends BaseTestCase {
 	}
 
 	public function test_resolve_refuses_a_user_who_can_no_longer_export() {
-		$link = Response_Export_Link::create( array(), false, $this->admin_id );
+		$link = Response_Export_Link::create( array(), $this->admin_id );
 		( new \WP_User( $this->admin_id ) )->set_role( 'editor' );
 
 		$export = Response_Export_Link::resolve( self::get_token( $link['url'] ), $this->admin_id );
@@ -125,7 +119,7 @@ class Response_Export_Link_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'provide_bad_tokens' )]
 	public function test_resolve_refuses_an_unknown_or_malformed_token( $token ) {
-		Response_Export_Link::create( array(), false, $this->admin_id );
+		Response_Export_Link::create( array(), $this->admin_id );
 
 		$export = Response_Export_Link::resolve( $token, $this->admin_id );
 
@@ -148,7 +142,7 @@ class Response_Export_Link_Test extends BaseTestCase {
 	}
 
 	public function test_resolve_says_a_link_expired_after_fifteen_minutes() {
-		$link = Response_Export_Link::create( array(), false, $this->admin_id );
+		$link = Response_Export_Link::create( array(), $this->admin_id );
 		$key  = Response_Export_Link::TRANSIENT_PREFIX . hash( 'sha256', self::get_token( $link['url'] ) );
 		$this->assertGreaterThan( $link['expires_at'], (int) get_option( '_transient_timeout_' . $key ), 'The record must outlive the link, or an expired link reads as invalid.' );
 
@@ -174,7 +168,7 @@ class Response_Export_Link_Test extends BaseTestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	public function test_handle_download_refuses_without_sending_the_file( $real_token, $opener, $status ) {
-		$link          = Response_Export_Link::create( array(), false, $this->admin_id );
+		$link          = Response_Export_Link::create( array(), $this->admin_id );
 		$_GET['token'] = $real_token ? self::get_token( $link['url'] ) : str_repeat( 'a', 32 );
 		wp_set_current_user( 'other' === $opener ? $this->other_admin_id : $this->admin_id );
 		if ( 'demoted' === $opener ) {
@@ -217,7 +211,7 @@ class Response_Export_Link_Test extends BaseTestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	public function test_redirect_to_login_returns_to_the_link_even_when_login_is_on_another_host() {
-		$link                   = Response_Export_Link::create( array(), false, $this->admin_id );
+		$link                   = Response_Export_Link::create( array(), $this->admin_id );
 		$_SERVER['HTTP_HOST']   = (string) wp_parse_url( $link['url'], PHP_URL_HOST );
 		$_SERVER['REQUEST_URI'] = (string) wp_parse_url( $link['url'], PHP_URL_PATH ) . '?' . wp_parse_url( $link['url'], PHP_URL_QUERY );
 		add_filter(

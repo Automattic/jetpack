@@ -812,14 +812,11 @@ class Forms_Abilities_Test extends BaseTestCase {
 		wp_parse_str( (string) wp_parse_url( $result['download_url'], PHP_URL_QUERY ), $query );
 		$this->assertSame(
 			array(
-				'filters'                => array(
-					'status' => 'spam',
-					'search' => 'invoice',
-					'form'   => $contact,
-					'after'  => '2026-10-01T00:00:00Z',
-					'before' => '2026-11-01T00:00:00Z',
-				),
-				'include_test_responses' => true,
+				'status' => 'spam',
+				'search' => 'invoice',
+				'form'   => $contact,
+				'after'  => '2026-10-01T00:00:00Z',
+				'before' => '2026-11-01T00:00:00Z',
 			),
 			Response_Export_Link::resolve( $query['token'], self::$user_id )
 		);
@@ -909,7 +906,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 		wp_parse_str( (string) wp_parse_url( $result['download_url'], PHP_URL_QUERY ), $query );
 		$link = Response_Export_Link::resolve( $query['token'], self::$user_id );
 		$this->assertSame( $excluded, ! empty( $queries[0]['meta_query'] ) );
-		$this->assertSame( $excluded, ! empty( $link['filters']['exclude_test_responses'] ) );
+		$this->assertSame( $excluded, ! empty( $link['exclude_test_responses'] ) );
 	}
 
 	/**

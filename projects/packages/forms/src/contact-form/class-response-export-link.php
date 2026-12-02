@@ -57,23 +57,21 @@ class Response_Export_Link {
 	/**
 	 * Creates a link that downloads the export described by the filters.
 	 *
-	 * @param array $filters                Filters for Contact_Form_Plugin::get_export_feedback_ids().
-	 * @param bool  $include_test_responses Whether to include responses submitted from form preview.
-	 * @param int   $user_id                The only user the link works for.
+	 * @param array $filters Filters for Contact_Form_Plugin::get_export_feedback_ids().
+	 * @param int   $user_id The only user the link works for.
 	 *
 	 * @return array{url: string, expires_at: int} Expiry as a Unix timestamp.
 	 */
-	public static function create( array $filters, $include_test_responses, $user_id ) {
+	public static function create( array $filters, $user_id ) {
 		$token      = wp_generate_password( 32, false, false );
 		$expires_at = time() + self::LIFETIME;
 
 		set_transient(
 			self::get_transient_key( $token ),
 			array(
-				'user_id'                => (int) $user_id,
-				'filters'                => $filters,
-				'include_test_responses' => (bool) $include_test_responses,
-				'expires_at'             => $expires_at,
+				'user_id'    => (int) $user_id,
+				'filters'    => $filters,
+				'expires_at' => $expires_at,
 			),
 			self::RECORD_LIFETIME
 		);
@@ -85,12 +83,12 @@ class Response_Export_Link {
 	}
 
 	/**
-	 * Returns the export a link describes, when the user may download it.
+	 * Returns the filters of the export a link describes, when the user may download it.
 	 *
 	 * @param string $token   Token from the link.
 	 * @param int    $user_id The user opening the link.
 	 *
-	 * @return array{filters: array, include_test_responses: bool}|WP_Error
+	 * @return array|WP_Error
 	 */
 	public static function resolve( $token, $user_id ) {
 		$token  = is_string( $token ) ? $token : '';
@@ -101,7 +99,7 @@ class Response_Export_Link {
 			! is_array( $record )
 			|| ! $user_id
 			|| (int) $record['user_id'] !== (int) $user_id
-			|| ! user_can( (int) $user_id, 'export' )
+			|| ! Contact_Form_Plugin::user_can_export( (int) $user_id )
 		) {
 			return new WP_Error(
 				'jetpack_forms_export_link_invalid',
@@ -118,10 +116,7 @@ class Response_Export_Link {
 			);
 		}
 
-		return array(
-			'filters'                => (array) $record['filters'],
-			'include_test_responses' => (bool) $record['include_test_responses'],
-		);
+		return (array) $record['filters'];
 	}
 
 	/**
@@ -131,19 +126,19 @@ class Response_Export_Link {
 	 */
 	public static function handle_download() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The token is the secret and is bound to the user.
-		$token  = isset( $_GET['token'] ) ? sanitize_text_field( wp_unslash( $_GET['token'] ) ) : '';
-		$export = self::resolve( $token, get_current_user_id() );
-		if ( is_wp_error( $export ) ) {
-			wp_die( esc_html( $export->get_error_message() ), '', array( 'response' => (int) $export->get_error_data()['status'] ) );
+		$token   = isset( $_GET['token'] ) ? sanitize_text_field( wp_unslash( $_GET['token'] ) ) : '';
+		$filters = self::resolve( $token, get_current_user_id() );
+		if ( is_wp_error( $filters ) ) {
+			wp_die( esc_html( $filters->get_error_message() ), '', array( 'response' => (int) $filters->get_error_data()['status'] ) );
 		}
 
 		nocache_headers();
 		header( 'Referrer-Policy: no-referrer' );
 
 		$plugin  = Contact_Form_Plugin::init();
-		$form_id = (int) ( $export['filters']['form'] ?? 0 );
-		$ids     = $plugin->get_export_feedback_ids( $export['filters'] );
-		if ( ! $plugin->stream_export_csv( $ids, $export['include_test_responses'], $form_id ) ) {
+		$form_id = (int) ( $filters['form'] ?? 0 );
+		$ids     = $plugin->get_export_feedback_ids( $filters );
+		if ( ! $plugin->stream_export_csv( $ids, empty( $filters['exclude_test_responses'] ), $form_id ) ) {
 			wp_die( esc_html__( 'No responses match this export any more.', 'jetpack-forms' ), '', array( 'response' => 404 ) );
 		}
 		exit( 0 );

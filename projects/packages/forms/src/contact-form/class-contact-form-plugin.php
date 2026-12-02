@@ -3383,7 +3383,7 @@ class Contact_Form_Plugin {
 			check_admin_referer( 'feedback_export', 'feedback_export_nonce_gdrive' );
 		}
 
-		if ( ! current_user_can( 'export' ) ) {
+		if ( ! self::user_can_export() ) {
 			return null;
 		}
 
@@ -3402,9 +3402,9 @@ class Contact_Form_Plugin {
 		if ( ! empty( $_POST['after'] ) && ! empty( $_POST['before'] ) ) {
 			$before      = sanitize_text_field( wp_unslash( $_POST['before'] ) );
 			$after       = sanitize_text_field( wp_unslash( $_POST['after'] ) );
-			$after_time  = strtotime( $after );
-			$before_time = strtotime( $before );
-			if ( $after_time && $before_time && $after_time < $before_time ) {
+			$after_date  = self::parse_export_date( $after );
+			$before_date = self::parse_export_date( $before );
+			if ( $after_date && $before_date && $after_date < $before_date ) {
 				$filters['after']  = $after;
 				$filters['before'] = $before;
 			}
@@ -3426,6 +3426,32 @@ class Contact_Form_Plugin {
 	}
 
 	/**
+	 * Whether a user may export responses, which hold the personal data of everyone who wrote in.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int|null $user_id User to check. Defaults to the current user.
+	 *
+	 * @return bool
+	 */
+	public static function user_can_export( $user_id = null ) {
+		return user_can( null === $user_id ? get_current_user_id() : (int) $user_id, 'export' );
+	}
+
+	/**
+	 * Reads an export date filter in site time, unless the date names its own timezone.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param mixed $date Any format strtotime() accepts.
+	 *
+	 * @return \DateTime|false False when the date is empty or unreadable.
+	 */
+	public static function parse_export_date( $date ) {
+		return is_string( $date ) && '' !== $date ? date_create( $date, wp_timezone() ) : false;
+	}
+
+	/**
 	 * Returns the IDs of the responses an export covers, oldest first.
 	 *
 	 * Does no permission checks; callers must.
@@ -3438,8 +3464,8 @@ class Contact_Form_Plugin {
 	 *     @type int    $form     Only responses to the form on this post ID.
 	 *     @type string $status   'spam' or 'trash'; anything else exports the inbox.
 	 *     @type string $search   Search term.
-	 *     @type string $after    Only responses after this date; any format strtotime() accepts.
-	 *     @type string $before   Only responses before this date; any format strtotime() accepts.
+	 *     @type string $after    Only responses after this date; see parse_export_date().
+	 *     @type string $before   Only responses before this date; see parse_export_date().
 	 *     @type int[]  $selected Only these response IDs.
 	 *     @type int    $source   Only responses from this source post ID.
 	 *     @type bool   $exclude_test_responses Leave out responses flagged as form preview tests.
@@ -3489,7 +3515,7 @@ class Contact_Form_Plugin {
 
 		// date_query compares with post_date, which is in site time; a date with no timezone already is.
 		foreach ( array( 'after', 'before' ) as $bound ) {
-			$date = ! empty( $filters[ $bound ] ) ? date_create( $filters[ $bound ], wp_timezone() ) : false;
+			$date = self::parse_export_date( $filters[ $bound ] ?? '' );
 			if ( $date ) {
 				$args['date_query'][ $bound ] = $date->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' );
 			}
@@ -4552,7 +4578,7 @@ class Contact_Form_Plugin {
 	 * @return bool True if the request is valid, false otherwise.
 	 */
 	public function validate_export_to_gdrive_request( $post_data ) {
-		if ( ! current_user_can( 'export' ) ) {
+		if ( ! self::user_can_export() ) {
 			return false;
 		}
 
