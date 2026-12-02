@@ -74,6 +74,9 @@ class Marketplace_Catalog_Network_Test extends \WorDBless\BaseTestCase {
 
 		$this->requests = array();
 
+		// The catalog is cached per user, and an earlier test class can leave one signed in.
+		wp_set_current_user( 0 );
+
 		// The token has to contain a dot: signing splits it into secret and id.
 		( new Tokens() )->update_blog_token( 'test.blogtoken' );
 		\Jetpack_Options::update_option( 'id', 123 );
@@ -96,9 +99,12 @@ class Marketplace_Catalog_Network_Test extends \WorDBless\BaseTestCase {
 		remove_all_filters( 'jetpack_constant_default_value' );
 		Constants::clear_constants();
 
+		delete_transient( Marketplace_Catalog::list_cache_key() );
 		delete_transient( Marketplace_Catalog::LIST_CACHE_KEY );
 		delete_transient( Marketplace_Catalog::PRODUCT_CACHE_PREFIX . 'gravityforms' );
+		wp_set_current_user( 0 );
 
+		\Jetpack_Options::delete_option( 'user_tokens' );
 		\Jetpack_Options::delete_option( 'blog_token' );
 		\Jetpack_Options::delete_option( 'id' );
 
@@ -216,8 +222,7 @@ class Marketplace_Catalog_Network_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The store is read site-scoped first, because that is the path that prices in
-	 * the site's own currency. Calypso reads the same two in the same order.
+	 * The store is read site-scoped first, as Calypso reads it.
 	 */
 	public function test_the_store_is_read_site_scoped_first() {
 		$this->answer_wpcom(
@@ -240,7 +245,7 @@ class Marketplace_Catalog_Network_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * A site-scoped read that fails falls back to the global catalog, so a price is
-	 * shown even when it is not the site's own currency.
+	 * still shown.
 	 */
 	public function test_the_store_falls_back_to_the_global_catalog() {
 		$this->answer_wpcom(
@@ -256,6 +261,47 @@ class Marketplace_Catalog_Network_Test extends \WorDBless\BaseTestCase {
 		$this->assertStringContainsString( 'rest/v1.1/sites/123/products', $this->requests[1] );
 		$this->assertStringContainsString( 'rest/v1.1/products', $this->requests[2] );
 		$this->assertSame( '$132.00', $products['gravityforms']['wpcom_pricing']['yearly']['price'] );
+	}
+
+	/**
+	 * A connected viewer's prices are asked for as them, which prices them in their account's
+	 * currency, and are cached for them alone rather than shown to everyone on the site.
+	 */
+	public function test_a_connected_viewers_prices_are_theirs() {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'viewer',
+				'user_pass'  => wp_generate_password(),
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $user_id );
+		( new Tokens() )->update_user_token( $user_id, "viewer.token.{$user_id}", true );
+
+		$signed_by = array();
+		add_filter(
+			'pre_http_request',
+			function ( $preempt, $args, $url ) use ( &$signed_by ) {
+				if ( str_contains( $url, 'v1.1/sites/123/products' ) ) {
+					$signed_by[] = str_contains( $args['headers']['Authorization'] ?? '', 'token="viewer:' ) ? 'viewer' : 'site';
+				}
+				return $preempt;
+			},
+			9,
+			3
+		);
+		$this->answer_wpcom(
+			array(
+				'v2/marketplace/products?' => array( 'results' => array( self::PRODUCT ) ),
+				'v1.1/sites/123/products'  => self::STORE_RESPONSE,
+			)
+		);
+
+		$products = Marketplace_Catalog::get_products();
+
+		$this->assertSame( array( 'viewer' ), $signed_by );
+		$this->assertSame( $products, get_transient( Marketplace_Catalog::LIST_CACHE_KEY . '_' . $user_id ) );
+		$this->assertFalse( get_transient( Marketplace_Catalog::LIST_CACHE_KEY ) );
 	}
 
 	/**

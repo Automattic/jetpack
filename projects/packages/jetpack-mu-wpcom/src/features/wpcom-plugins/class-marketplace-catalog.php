@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 
 /**
  * Reads the plugins WordPress.com sells and normalizes them into the array shape
@@ -25,7 +26,7 @@ class Marketplace_Catalog {
 	const CACHE_VERSION = 9;
 
 	/**
-	 * Transient holding the normalized product list.
+	 * Transient holding the normalized product list. See list_cache_key().
 	 */
 	const LIST_CACHE_KEY = 'wpcom_marketplace_catalog_v' . self::CACHE_VERSION;
 
@@ -129,7 +130,8 @@ class Marketplace_Catalog {
 	 * @return array<string, array> Normalized product data, empty when the catalog cannot be read.
 	 */
 	public static function get_products() {
-		$cached = get_transient( self::LIST_CACHE_KEY );
+		$cache_key = self::list_cache_key();
+		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) ) {
 			return $cached;
 		}
@@ -137,15 +139,29 @@ class Marketplace_Catalog {
 		$response = self::request( '/marketplace/products?type=launched' );
 
 		if ( ! is_array( $response ) || ! is_array( $response['results'] ?? null ) ) {
-			set_transient( self::LIST_CACHE_KEY, array(), self::MISS_CACHE_TTL );
+			set_transient( $cache_key, array(), self::MISS_CACHE_TTL );
 			return array();
 		}
 
 		$products = self::attach_pricing( self::to_catalog( $response['results'] ), self::fetch_store_products() );
 
-		set_transient( self::LIST_CACHE_KEY, $products, self::CACHE_TTL );
+		set_transient( $cache_key, $products, self::CACHE_TTL );
 
 		return $products;
+	}
+
+	/**
+	 * The transient the catalog is cached in for the current viewer.
+	 *
+	 * One per signed-in user: the prices are in their currency, so one viewer's catalog
+	 * would show everyone else theirs.
+	 *
+	 * @return string
+	 */
+	public static function list_cache_key() {
+		$user_id = get_current_user_id();
+
+		return $user_id > 0 ? self::LIST_CACHE_KEY . '_' . $user_id : self::LIST_CACHE_KEY;
 	}
 
 	/**
@@ -325,14 +341,16 @@ class Marketplace_Catalog {
 	 * @param string $path    Path below the namespace, query string included.
 	 * @param string $version API version.
 	 * @param string $base    API base, `wpcom` or `rest`.
+	 * @param bool   $as_user Whether to ask as the current user rather than the site.
 	 * @return array|null Decoded response body, or null on any failure.
 	 */
-	private static function request( $path, $version = '2', $base = 'wpcom' ) {
-		if ( ! method_exists( Client::class, 'wpcom_json_api_request_as_blog' ) ) {
+	private static function request( $path, $version = '2', $base = 'wpcom', $as_user = false ) {
+		$method = $as_user ? 'wpcom_json_api_request_as_user' : 'wpcom_json_api_request_as_blog';
+		if ( ! method_exists( Client::class, $method ) ) {
 			return null;
 		}
 
-		$response = Client::wpcom_json_api_request_as_blog( $path, $version, array(), null, $base );
+		$response = Client::$method( $path, $version, array(), null, $base );
 
 		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
 			return null;
@@ -434,11 +452,15 @@ class Marketplace_Catalog {
 		 */
 		$response = apply_filters( 'wpcom_marketplace_store_products', null );
 
-		// Site-scoped first, so prices come back in the site's own currency. Calypso
-		// reads the same two paths in the same order, for the same reason.
-		if ( ! is_array( $response ) ) {
-			$blog_id  = self::blog_id();
-			$response = $blog_id > 0 ? self::request( '/sites/' . $blog_id . '/products', '1.1', 'rest' ) : null;
+		// Site-scoped first, and as the viewer, as Calypso reads it: WordPress.com prices it in their
+		// account's currency. The site's own request has no user, so it is priced for the server's location.
+		$blog_id = self::blog_id();
+		if ( ! is_array( $response ) && $blog_id > 0 && self::viewer_is_connected() ) {
+			$response = self::request( '/sites/' . $blog_id . '/products', '1.1', 'rest', true );
+		}
+
+		if ( ! is_array( $response ) && $blog_id > 0 ) {
+			$response = self::request( '/sites/' . $blog_id . '/products', '1.1', 'rest' );
 		}
 
 		if ( ! is_array( $response ) ) {
@@ -465,6 +487,15 @@ class Marketplace_Catalog {
 		}
 
 		return $store;
+	}
+
+	/**
+	 * Whether the current user is connected to WordPress.com, so requests can be made as them.
+	 *
+	 * @return bool
+	 */
+	private static function viewer_is_connected() {
+		return class_exists( Connection_Manager::class ) && ( new Connection_Manager() )->is_user_connected();
 	}
 
 	/**
