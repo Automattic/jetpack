@@ -46,7 +46,7 @@
 		"css-loader": "6.11.0",
 		"cssnano": "7.1.9",
 		"mini-css-extract-plugin": "2.9.4",
-		"minimizer-webpack-plugin": "5.14.0",
+		"minimizer-webpack-plugin": "5.14.1",
 		"postcss": "8.5.23",
 		"react-refresh": "0.17.0",
 		"thread-loader": "4.0.4"
