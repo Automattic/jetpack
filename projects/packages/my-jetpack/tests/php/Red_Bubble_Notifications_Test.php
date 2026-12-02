@@ -520,6 +520,31 @@ class Red_Bubble_Notifications_Test extends TestCase {
 	}
 
 	/**
+	 * Alerts whose collection refreshes the purchases are cached under the key that refresh leads to.
+	 */
+	public function test_alerts_are_cached_under_the_key_left_after_collecting_them() {
+		$this->log_in_as( 'administrator' );
+		$computations = $this->add_alert_and_count_computations( 'test_alert' );
+		add_filter(
+			'my_jetpack_red_bubble_notification_slugs',
+			function ( $alerts ) {
+				$purchase = (object) array(
+					'product_slug'  => 'jetpack_scan',
+					'expiry_status' => 'active',
+					'expiry_date'   => gmdate( 'Y-m-d H:i:s', strtotime( '+1 year' ) ),
+				);
+				set_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY, array( $purchase ), HOUR_IN_SECONDS );
+				return $alerts;
+			}
+		);
+
+		$this->fetch_alerts_over_rest();
+		$this->fetch_alerts_over_rest();
+
+		$this->assertSame( 1, $computations['count'] );
+	}
+
+	/**
 	 * Passing bypass_cache still recomputes the alerts, and reports the argument as deprecated.
 	 */
 	public function test_bypass_cache_recomputes_and_is_deprecated() {
@@ -557,15 +582,16 @@ class Red_Bubble_Notifications_Test extends TestCase {
 			'a request failed'        => array( 'test_alert', new \WP_Error( 'http_request_failed', 'Timed out' ), 5 * MINUTE_IN_SECONDS ),
 			'a request was refused'   => array( 'test_alert', array( 'response' => array( 'code' => 500 ) ), 5 * MINUTE_IN_SECONDS ),
 			'a backup failure showed' => array( 'backup_failure', null, 5 * MINUTE_IN_SECONDS ),
+			'the key changed'         => array( 'test_alert', 'invalidate', 5 * MINUTE_IN_SECONDS ),
 		);
 	}
 
 	/**
-	 * Alerts computed after a failed request, or showing a backup failure, are recomputed after minutes rather than an hour.
+	 * Alerts computed after a failed request, showing a backup failure, or while the key changed are recomputed after minutes.
 	 *
-	 * @param string               $slug     The alert to add.
-	 * @param array|\WP_Error|null $response A response to a request made while collecting the alerts.
-	 * @param int                  $lifetime The expected cache lifetime, in seconds.
+	 * @param string                      $slug     The alert to add.
+	 * @param array|\WP_Error|string|null $response A response to a request made while collecting the alerts, or 'invalidate'.
+	 * @param int                         $lifetime The expected cache lifetime, in seconds.
 	 *
 	 * @dataProvider provide_cache_lifetimes
 	 */
@@ -577,6 +603,10 @@ class Red_Bubble_Notifications_Test extends TestCase {
 			add_filter(
 				'my_jetpack_red_bubble_notification_slugs',
 				function ( $alerts ) use ( $response ) {
+					if ( 'invalidate' === $response ) {
+						Red_Bubble_Notifications::invalidate_cache();
+						return $alerts;
+					}
 					do_action( 'http_api_debug', $response, 'response', 'WpOrg\Requests\Requests', array(), 'https://public-api.wordpress.com/rest/v1.2/upgrades' );
 					return $alerts;
 				}

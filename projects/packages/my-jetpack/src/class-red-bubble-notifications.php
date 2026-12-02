@@ -493,7 +493,8 @@ class Red_Bubble_Notifications {
 		}
 
 		// check for stored alerts
-		$stored_alerts = $bypass_cache ? false : self::get_cached_alerts();
+		$cache_key     = self::get_cache_key();
+		$stored_alerts = $bypass_cache ? false : get_transient( $cache_key );
 
 		if ( $stored_alerts !== false ) {
 			return $stored_alerts;
@@ -515,10 +516,11 @@ class Red_Bubble_Notifications {
 
 		/*
 		 * A failed backup is rechecked after 5 minutes too, see Backup::does_module_need_attention().
-		 * Keyed again, since refreshes while collecting the alerts can change the key.
+		 * A key that changed while collecting may be another request's change the alerts predate.
 		 */
-		$is_short_lived = $has_failed_request || isset( $red_bubble_alerts['backup_failure'] );
-		set_transient( self::get_cache_key(), $red_bubble_alerts, $is_short_lived ? 5 * MINUTE_IN_SECONDS : HOUR_IN_SECONDS );
+		$collected_key  = self::get_cache_key();
+		$is_short_lived = $has_failed_request || isset( $red_bubble_alerts['backup_failure'] ) || $collected_key !== $cache_key;
+		set_transient( $collected_key, $red_bubble_alerts, $is_short_lived ? 5 * MINUTE_IN_SECONDS : HOUR_IN_SECONDS );
 
 		return $red_bubble_alerts;
 	}
