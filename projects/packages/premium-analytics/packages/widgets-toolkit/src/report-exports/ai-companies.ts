@@ -27,7 +27,6 @@ export type AiCompanyRecord = {
 	requests: number;
 	/** Blocked requests. */
 	blocked: number;
-	hasChildren?: boolean;
 };
 
 /**
@@ -76,7 +75,6 @@ export function flattenAiCompanyRows( companies: readonly StatsAiCompany[] ): Ai
 				label: companyLabel,
 				requests: company.requests,
 				blocked: company.blocked,
-				...( company.bots.length ? { hasChildren: true } : {} ),
 			},
 			...company.bots.map( bot => ( {
 				id: `${ company.key }/${ bot.name }`,

@@ -50,7 +50,7 @@ function getParentId( item: AiCompanyRecord ): string | undefined {
 	return item.parentId;
 }
 
-// No sort: the rows keep the template's ranking, and each bot stays under its company.
+// No sort: the rows keep the template's ranking, with Unattributed last.
 const RECORDS_VIEW = {
 	fields: [ 'company', 'requests', 'blocked' ],
 	layout: {

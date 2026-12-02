@@ -18,7 +18,7 @@ const COUNT_FORMAT: DataFormat = {
 /**
  * DataViews field config for the AI companies records table.
  *
- * None of them sorts: sorting the tree would pull the bots away from their company.
+ * None of them sorts, so Unattributed stays last instead of entering the ranking.
  *
  * @return The field config.
  */
