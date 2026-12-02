@@ -4233,12 +4233,24 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 * @return string The confirmation type of the contact form.
 	 */
 	public function get_confirmation_type() {
+		return self::get_confirmation_type_from_attributes( $this->attributes );
+	}
+
+	/**
+	 * Get the confirmation type a form's attributes set: 'text' or 'redirect'.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $attributes Contact-form block attributes.
+	 * @return string The confirmation type.
+	 */
+	public static function get_confirmation_type_from_attributes( array $attributes ) {
 		// Backward compat: customThankyou 'redirect' takes precedence for old forms
-		if ( 'redirect' === $this->get_attribute( 'customThankyou' ) ) {
+		if ( 'redirect' === ( $attributes['customThankyou'] ?? null ) ) {
 			return 'redirect';
 		}
 
-		return $this->get_attribute( 'confirmationType' );
+		return $attributes['confirmationType'] ?? 'text';
 	}
 
 	/**

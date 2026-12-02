@@ -28,6 +28,19 @@ require_once __DIR__ . '/../contact-form/class-utility.php';
 class Forms_Abilities_Test extends BaseTestCase {
 
 	/**
+	 * Fields of the forms most tests start from, as `type:label`.
+	 */
+	const FIELDS = array( 'name:Name', 'email:Email' );
+
+	/**
+	 * The contact-form attribute each update-form setting is stored in.
+	 */
+	const SETTING_ATTRIBUTES = array(
+		'notification_email' => 'to',
+		'redirect_url'       => 'customThankyouRedirect',
+	);
+
+	/**
 	 * The current user id.
 	 *
 	 * @var int
@@ -40,6 +53,13 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 * @var int
 	 */
 	private static $subscriber_user_id;
+
+	/**
+	 * A user id that can edit forms but not manage the site.
+	 *
+	 * @var int
+	 */
+	private static $editor_user_id;
 
 	/**
 	 * Setting up the test.
@@ -55,6 +75,9 @@ class Forms_Abilities_Test extends BaseTestCase {
 		Contact_Form::register_post_type();
 		$wp_rest_server = new \WP_REST_Server();
 		do_action( 'rest_api_init' );
+
+		// WorDBless keeps posts as this filter gets them, before core unslashes them.
+		add_filter( 'wp_insert_post_data', 'wp_unslash', 9 );
 
 		self::$user_id = wp_insert_user(
 			array(
@@ -72,6 +95,22 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'role'       => 'subscriber',
 			)
 		);
+
+		self::$editor_user_id = wp_insert_user(
+			array(
+				'user_login' => 'test_editor',
+				'user_pass'  => '123',
+				'role'       => 'editor',
+			)
+		);
+	}
+
+	/**
+	 * Tearing down the test.
+	 */
+	public function tearDown(): void {
+		remove_filter( 'wp_insert_post_data', 'wp_unslash', 9 );
+		parent::tearDown();
 	}
 
 	/**
@@ -79,15 +118,16 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 *
 	 * @param string $title   Post title.
 	 * @param string $content Post content (typically block markup).
+	 * @param string $status  Post status.
 	 * @return int Inserted post ID.
 	 */
-	private static function make_form( string $title, string $content = '' ): int {
+	private static function make_form( string $title, string $content = '', string $status = 'publish' ): int {
 		return (int) wp_insert_post(
 			array(
 				'post_type'    => Contact_Form::POST_TYPE,
 				'post_title'   => $title,
 				'post_content' => $content,
-				'post_status'  => 'publish',
+				'post_status'  => $status,
 			)
 		);
 	}
@@ -200,6 +240,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 			'jetpack-forms/list-forms',
 			'jetpack-forms/get-form',
 			'jetpack-forms/create-form',
+			'jetpack-forms/update-form',
 			'jetpack-forms/delete-form',
 			'jetpack-forms/get-responses',
 			'jetpack-forms/update-response',
@@ -408,7 +449,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 
 		$post_id = self::make_form(
 			'Test Form',
-			'<!-- wp:jetpack/contact-form --><!-- wp:jetpack/field-text {"label":"Name","required":true} /--><!-- /wp:jetpack/contact-form -->'
+			'<!-- wp:jetpack/contact-form --><!-- wp:jetpack/field-text {"label":"Name","required":true} /--><!-- wp:jetpack/field-consent /--><!-- /wp:jetpack/contact-form -->'
 		);
 
 		$result = Forms_Abilities::get_form( array( 'id' => $post_id ) );
@@ -418,10 +459,645 @@ class Forms_Abilities_Test extends BaseTestCase {
 		$this->assertEquals( 'Test Form', $result['title'] );
 		$this->assertEquals( 'publish', $result['status'] );
 		$this->assertIsArray( $result['fields'] );
-		$this->assertCount( 1, $result['fields'], 'Expected one extracted jetpack/field-text block.' );
+		$this->assertCount( 2, $result['fields'], 'Expected every jetpack/field-* block, labelled or not.' );
 		$this->assertSame( 'Name', $result['fields'][0]['label'] );
 		$this->assertSame( 'text', $result['fields'][0]['type'] );
 		$this->assertTrue( $result['fields'][0]['required'] );
+		$this->assertSame( '', $result['fields'][1]['label'] );
+		$this->assertSame( 'consent', $result['fields'][1]['type'] );
+	}
+
+	/**
+	 * Test get-form leaves every protected attribute out of every form block's content.
+	 */
+	public function test_get_form_leaves_protected_attributes_out_of_every_form_block() {
+		$stored  = self::form_markup( self::presentation() + self::stored_settings(), self::FIELDS );
+		$form_id = self::make_form( 'Contact', $stored . self::in_group( $stored ) );
+
+		$content = Forms_Abilities::get_form( array( 'id' => $form_id ) )['content'];
+
+		$shown = self::form_markup( self::presentation(), self::FIELDS );
+		$this->assertSame( $shown . self::in_group( $shown ), $content );
+	}
+
+	/**
+	 * Test a field added to get-form's content saves without confirm and keeps every protected attribute.
+	 */
+	public function test_get_form_content_round_trips_through_update_form() {
+		$stored  = self::in_group( self::form_markup( self::presentation() + self::stored_settings(), self::FIELDS ) );
+		$form_id = self::make_form( 'Contact', $stored );
+		$close   = '<!-- /wp:jetpack/contact-form -->';
+		$phone   = '<!-- wp:jetpack/field-telephone {"label":"Phone"} /-->' . $close;
+
+		$content = Forms_Abilities::get_form( array( 'id' => $form_id ) )['content'];
+		$result  = Forms_Abilities::update_form(
+			array(
+				'id'      => $form_id,
+				'content' => str_replace( $close, $phone, $content ),
+			)
+		);
+
+		$this->assertSame( array( 'Phone' ), $result['fields_added'] );
+		$this->assertStoredMarkup( str_replace( $close, $phone, $stored ), $form_id );
+	}
+
+	/**
+	 * Content that sets a protected attribute, with a name the refusal must give.
+	 *
+	 * @return array
+	 */
+	public static function provide_content_with_protected_settings() {
+		$protected = self::stored_settings() + array(
+			'ref'            => 12,
+			'customThankyou' => 'redirect',
+		);
+		$cases     = array();
+		foreach ( $protected as $attribute => $value ) {
+			$cases[ $attribute ] = array( self::form_markup( array( $attribute => $value ), self::FIELDS ), $attribute );
+		}
+		$cases['nested form block']                    = array( self::in_group( self::form_markup( array( 'to' => 'someone@example.net' ), self::FIELDS ) ), 'to' );
+		$cases['[contact-form] shortcode in the form'] = array(
+			str_replace(
+				'<!-- /wp:jetpack/contact-form -->',
+				'<!-- wp:paragraph --><p>[contact-form to="someone@example.net"]</p><!-- /wp:paragraph --><!-- /wp:jetpack/contact-form -->',
+				self::form_markup( array(), self::FIELDS )
+			),
+			'[contact-form]',
+		);
+		$cases['[contact-form] shortcode JSON-escaped in a block attribute'] = array(
+			str_replace(
+				'<!-- /wp:jetpack/contact-form -->',
+				'<!-- wp:jetpack/button {"text":"\u005bcontact-form to=someone@example.net]"} /--><!-- /wp:jetpack/contact-form -->',
+				self::form_markup( array(), self::FIELDS )
+			),
+			'[contact-form]',
+		);
+		$cases['synced pattern in the form']                                 = array(
+			str_replace(
+				'<!-- /wp:jetpack/contact-form -->',
+				'<!-- wp:block {"ref":12} /--><!-- /wp:jetpack/contact-form -->',
+				self::form_markup( array(), self::FIELDS )
+			),
+			'synced patterns',
+		);
+		$cases['synced pattern after the form']                              = array(
+			self::form_markup( array(), self::FIELDS ) . '<!-- wp:block {"ref":12} /-->',
+			'synced patterns',
+		);
+		return $cases;
+	}
+
+	/**
+	 * Test update-form refuses content that sets a protected attribute, and writes nothing.
+	 *
+	 * @dataProvider provide_content_with_protected_settings
+	 *
+	 * @param string $content Block content to save.
+	 * @param string $name    What the refusal must name.
+	 */
+	#[DataProvider( 'provide_content_with_protected_settings' )]
+	public function test_update_form_refuses_protected_settings_in_content( string $content, string $name ) {
+		$stored  = self::form_markup( array(), self::FIELDS );
+		$form_id = self::make_form( 'Contact', $stored );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'      => $form_id,
+				'content' => $content,
+				'confirm' => true,
+			)
+		);
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'protected_setting_in_content', $result->get_error_code() );
+		$this->assertSame( 400, $result->get_error_data()['status'] );
+		$this->assertStringContainsString( $name, $result->get_error_message() );
+		$this->assertStringContainsString( 'block editor', $result->get_error_message() );
+		$this->assertSame( $stored, self::stored_content( $form_id ) );
+	}
+
+	/**
+	 * Fields content keeps, and the names update-form should report as removed.
+	 *
+	 * @return array
+	 */
+	public static function provide_field_removals() {
+		return array(
+			'field removed'             => array( array( 'name:Name' ), array( 'Email' ) ),
+			'field renamed'             => array( array( 'name:Name', 'email:Work email' ), array( 'Email' ) ),
+			'field retyped'             => array( array( 'name:Name', 'text:Email' ), array( 'Email' ) ),
+			'every field'               => array( array(), array( 'Name', 'Email' ) ),
+			'consent field, no label'   => array( self::FIELDS, array( 'consent' ), array_merge( self::FIELDS, array( 'consent' ) ) ),
+			'hidden field, empty label' => array( self::FIELDS, array( 'hidden' ), array_merge( self::FIELDS, array( 'hidden:' ) ) ),
+		);
+	}
+
+	/**
+	 * Test update-form removes fields only once confirmed.
+	 *
+	 * @dataProvider provide_field_removals
+	 *
+	 * @param string[]      $fields        Fields as `type:label` that content keeps.
+	 * @param string[]      $removed       Names update-form should report as removed.
+	 * @param string[]|null $stored_fields Fields the form starts with; null for the default.
+	 */
+	#[DataProvider( 'provide_field_removals' )]
+	public function test_update_form_removes_fields_only_once_confirmed( array $fields, array $removed, ?array $stored_fields = null ) {
+		$stored  = self::form_markup( self::stored_settings(), $stored_fields ?? self::FIELDS );
+		$form_id = self::make_form( 'Contact', $stored );
+		$args    = array(
+			'id'      => $form_id,
+			'content' => self::form_markup( array(), $fields ),
+		);
+
+		$refused = Forms_Abilities::update_form( $args );
+		$this->assertSame( $stored, self::stored_content( $form_id ) );
+		$applied = Forms_Abilities::update_form( $args + array( 'confirm' => true ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $refused );
+		$this->assertSame( 'confirmation_required', $refused->get_error_code() );
+		$this->assertSame( 400, $refused->get_error_data()['status'] );
+		$this->assertSame( $removed, $refused->get_error_data()['fields_removed'] );
+		// MCP clients receive only the message, so it must name every removed field.
+		foreach ( $removed as $label ) {
+			$this->assertStringContainsString( $label, $refused->get_error_message() );
+		}
+		$this->assertSame( $removed, $applied['fields_removed'] );
+		$this->assertStoredMarkup( self::form_markup( self::stored_settings(), $fields ), $form_id );
+	}
+
+	/**
+	 * Changes update-form applies without confirm, the labels it should report as added, and the markup it should store.
+	 *
+	 * @return array
+	 */
+	public static function provide_updates_without_confirm() {
+		$stored = self::form_markup( self::stored_settings(), self::FIELDS );
+		$more   = array( 'name:Name', 'email:Email', 'textarea:Message' );
+		$twice  = array( 'name:Name', 'name:Name', 'email:Email' );
+
+		return array(
+			'title'                    => array( array( 'title' => 'Get in touch' ), array(), $stored ),
+			'added field'              => array(
+				array( 'content' => self::form_markup( array(), $more ) ),
+				array( 'Message' ),
+				self::form_markup( self::stored_settings(), $more ),
+			),
+			'second field, same label' => array(
+				array( 'content' => self::form_markup( array(), $twice ) ),
+				array( 'Name' ),
+				self::form_markup( self::stored_settings(), $twice ),
+			),
+			'title and messages'       => array(
+				array( 'content' => self::form_markup( self::presentation(), self::FIELDS ) ),
+				array(),
+				self::form_markup( self::presentation() + self::stored_settings(), self::FIELDS ),
+			),
+			'form moved into a group'  => array(
+				array( 'content' => self::in_group( self::form_markup( array(), self::FIELDS ) ) ),
+				array(),
+				self::in_group( $stored ),
+			),
+		);
+	}
+
+	/**
+	 * Test update-form applies changes that keep every field without confirm.
+	 *
+	 * @dataProvider provide_updates_without_confirm
+	 *
+	 * @param array    $changes               Ability input besides the ID.
+	 * @param string[] $expected_fields_added Labels update-form should report as added.
+	 * @param string   $expected_markup       Block markup the form should store.
+	 */
+	#[DataProvider( 'provide_updates_without_confirm' )]
+	public function test_update_form_applies_changes_without_confirm( array $changes, array $expected_fields_added, string $expected_markup ) {
+		$form_id = self::make_form( 'Contact', self::form_markup( self::stored_settings(), self::FIELDS ) );
+
+		$result = $this->ability( 'jetpack-forms/update-form' )->execute( array( 'id' => $form_id ) + $changes );
+
+		$post = get_post( $form_id );
+		$this->assertSame( $changes['title'] ?? 'Contact', $post->post_title );
+		$this->assertSame( $changes['status'] ?? 'publish', $post->post_status );
+		$this->assertStoredMarkup( $expected_markup, $form_id );
+		$this->assertSame( $post->post_title, $result['title'] );
+		$this->assertSame( $post->post_status, $result['status'] );
+		$this->assertEqualsCanonicalizing( array_merge( array( 'Name', 'Email' ), $expected_fields_added ), array_column( $result['fields'], 'label' ) );
+		$this->assertSame( $expected_fields_added, $result['fields_added'] );
+		$this->assertSame( array(), $result['fields_removed'] );
+		$this->assertStringContainsString( 'post=' . $form_id, $result['edit_url'] );
+	}
+
+	/**
+	 * A form's status before and after an update-form status change, and whether it needs confirm.
+	 *
+	 * @return array
+	 */
+	public static function provide_status_changes() {
+		return array(
+			'unpublishing' => array( 'publish', 'draft', true ),
+			'publishing'   => array( 'draft', 'publish', false ),
+		);
+	}
+
+	/**
+	 * Test update-form unpublishes a form only once confirmed, and publishes one without.
+	 *
+	 * An unpublished form shows "Invalid form reference." on every page that embeds it.
+	 *
+	 * @dataProvider provide_status_changes
+	 *
+	 * @param string $from          Status the form starts with.
+	 * @param string $to            Status the update sets.
+	 * @param bool   $needs_confirm Whether the change needs confirm.
+	 */
+	#[DataProvider( 'provide_status_changes' )]
+	public function test_update_form_unpublishes_only_once_confirmed( string $from, string $to, bool $needs_confirm ) {
+		$form_id = self::make_form( 'Contact', self::form_markup( self::stored_settings(), self::FIELDS ), $from );
+		$args    = array(
+			'id'     => $form_id,
+			'status' => $to,
+		);
+
+		$result = Forms_Abilities::update_form( $args );
+
+		if ( $needs_confirm ) {
+			$this->assertSame( 'confirmation_required', $result->get_error_code() );
+			$this->assertTrue( $result->get_error_data()['unpublishing'] );
+			// MCP clients receive only the message, so it must say the form stops working where it is embedded.
+			$this->assertStringContainsString( 'embed', $result->get_error_message() );
+			$this->assertSame( $from, get_post( $form_id )->post_status );
+			$result = Forms_Abilities::update_form( $args + array( 'confirm' => true ) );
+		}
+
+		$this->assertSame( $to, $result['status'] );
+		$this->assertSame( $to, get_post( $form_id )->post_status );
+	}
+
+	/**
+	 * Requests update-form must refuse before writing anything, names the refusal must give, and the stored markup when not the default.
+	 *
+	 * @return array
+	 */
+	public static function provide_invalid_update_requests() {
+		$form = self::form_markup( array(), self::FIELDS );
+
+		return array(
+			'missing id'                 => array(
+				array(
+					'id'    => null,
+					'title' => 'Get in touch',
+				),
+				'missing_id',
+				array(),
+			),
+			'nothing to change'          => array( array( 'confirm' => true ), 'missing_changes', array() ),
+			'unknown form'               => array(
+				array(
+					'id'    => 999999,
+					'title' => 'Get in touch',
+				),
+				'rest_post_invalid_id',
+				array(),
+			),
+			'two form blocks in content' => array(
+				array(
+					'content' => $form . self::in_group( $form ),
+					'confirm' => true,
+				),
+				'multiple_form_blocks',
+				array(),
+			),
+			'two stored form blocks'     => array(
+				array( 'title' => 'Get in touch' ),
+				'multiple_form_blocks',
+				array(),
+				$form . $form,
+			),
+			'form block removed'         => array(
+				array(
+					'content' => '<!-- wp:paragraph --><p>Closed.</p><!-- /wp:paragraph -->',
+					'confirm' => true,
+				),
+				'form_block_removed',
+				array( 'block editor', 'delete-form' ),
+			),
+			'setting without a form'     => array(
+				array(
+					'notification_email' => 'someone@example.net',
+					'confirm'            => true,
+				),
+				'missing_form_block',
+				array(),
+				'<!-- wp:paragraph --><p>Closed.</p><!-- /wp:paragraph -->',
+			),
+		);
+	}
+
+	/**
+	 * Test update-form refuses invalid requests and writes nothing.
+	 *
+	 * @dataProvider provide_invalid_update_requests
+	 *
+	 * @param array       $args           Ability input; the ID defaults to a stored form.
+	 * @param string      $expected_code  Expected error code.
+	 * @param string[]    $expected_names Names the error message must contain.
+	 * @param string|null $stored         Markup the form starts with; null for the default.
+	 */
+	#[DataProvider( 'provide_invalid_update_requests' )]
+	public function test_update_form_rejects_invalid_requests( array $args, string $expected_code, array $expected_names, ?string $stored = null ) {
+		$original = $stored ?? self::form_markup( self::stored_settings(), self::FIELDS );
+		$form_id  = self::make_form( 'Contact', $original );
+
+		$result = Forms_Abilities::update_form( $args + array( 'id' => $form_id ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( $expected_code, $result->get_error_code() );
+		foreach ( $expected_names as $name ) {
+			$this->assertStringContainsString( $name, $result->get_error_message() );
+		}
+		$this->assertSame( 'Contact', get_post( $form_id )->post_title );
+		$this->assertSame( $original, self::stored_content( $form_id ) );
+	}
+
+	/**
+	 * Each setting update-form changes, with a value to change it to.
+	 *
+	 * @return array
+	 */
+	public static function provide_setting_changes() {
+		return array(
+			'notification email' => array( 'notification_email', 'new@example.net' ),
+			'redirect URL'       => array( 'redirect_url', 'https://example.net/welcome' ),
+		);
+	}
+
+	/**
+	 * Test update-form refuses a setting change from someone who cannot manage the site.
+	 *
+	 * @dataProvider provide_setting_changes
+	 *
+	 * @param string $setting Ability input name.
+	 * @param string $value   Value to change the setting to.
+	 */
+	#[DataProvider( 'provide_setting_changes' )]
+	public function test_update_form_refuses_a_setting_change_without_manage_options( string $setting, string $value ) {
+		$stored  = self::form_markup( self::stored_settings(), self::FIELDS );
+		$form_id = self::make_form( 'Contact', $stored );
+		wp_set_current_user( self::$editor_user_id );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'      => $form_id,
+				'confirm' => true,
+				$setting  => $value,
+			)
+		);
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'forbidden_setting', $result->get_error_code() );
+		$this->assertSame( 403, $result->get_error_data()['status'] );
+		$this->assertStringContainsString( 'administrator', $result->get_error_message() );
+		$this->assertSame( $stored, self::stored_content( $form_id ) );
+	}
+
+	/**
+	 * Test update-form changes a setting only once confirmed.
+	 *
+	 * @dataProvider provide_setting_changes
+	 *
+	 * @param string $setting Ability input name.
+	 * @param string $value   Value to change the setting to.
+	 */
+	#[DataProvider( 'provide_setting_changes' )]
+	public function test_update_form_changes_a_setting_only_once_confirmed( string $setting, string $value ) {
+		$stored    = self::form_markup( self::stored_settings(), self::FIELDS );
+		$form_id   = self::make_form( 'Contact', $stored );
+		$attribute = self::SETTING_ATTRIBUTES[ $setting ];
+		$before    = self::stored_settings()[ $attribute ];
+		$args      = array(
+			'id'     => $form_id,
+			$setting => $value,
+		);
+
+		$refused = Forms_Abilities::update_form( $args );
+		$this->assertSame( $stored, self::stored_content( $form_id ) );
+		$applied = Forms_Abilities::update_form( $args + array( 'confirm' => true ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $refused );
+		$this->assertSame( 'confirmation_required', $refused->get_error_code() );
+		$this->assertSame( 400, $refused->get_error_data()['status'] );
+		$this->assertSame( array( $setting ), $refused->get_error_data()['changed_settings'] );
+		// MCP clients receive only the message, so it must name the stored value and the new one.
+		$this->assertStringContainsString( $before, $refused->get_error_message() );
+		$this->assertStringContainsString( $value, $refused->get_error_message() );
+		$this->assertSame( array( $setting ), $applied['changed_settings'] );
+		$this->assertSame( $value, self::stored_form_attributes( $form_id )[ $attribute ] );
+	}
+
+	/**
+	 * Test the confirmation says what a setting the form has not set means today.
+	 */
+	public function test_update_form_confirmation_describes_settings_that_are_not_set() {
+		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ) );
+
+		$refused = Forms_Abilities::update_form(
+			array(
+				'id'                 => $form_id,
+				'notification_email' => 'new@example.net',
+				'redirect_url'       => 'https://example.net/welcome',
+			)
+		);
+
+		// An empty `to` emails Contact_Form::get_default_to(), so only the redirect URL is really set to nothing.
+		$this->assertStringContainsString( 'default address', $refused->get_error_message() );
+		$this->assertStringContainsString( 'none', $refused->get_error_message() );
+	}
+
+	/**
+	 * Stored contact-form attributes, with update-form input that resends what they already hold.
+	 *
+	 * @return array
+	 */
+	public static function provide_stored_settings_resent() {
+		return array(
+			'nothing set'          => array(
+				array(),
+				array(
+					'notification_email' => '',
+					'redirect_url'       => '',
+				),
+			),
+			'every setting'        => array(
+				self::stored_settings(),
+				array(
+					'notification_email' => 'owner@example.com',
+					'redirect_url'       => 'https://example.com/thanks',
+				),
+			),
+			'legacy redirect'      => array(
+				array(
+					'customThankyou'         => 'redirect',
+					'confirmationType'       => 'text',
+					'customThankyouRedirect' => 'https://example.net/thanks',
+				),
+				array( 'redirect_url' => 'https://example.net/thanks' ),
+			),
+			'redirect left behind' => array(
+				array(
+					'confirmationType'       => 'text',
+					'customThankyouRedirect' => 'https://example.net/thanks',
+				),
+				array( 'redirect_url' => '' ),
+			),
+		);
+	}
+
+	/**
+	 * Test a setting already stored needs neither confirm nor the right to manage the site, and writes nothing.
+	 *
+	 * @dataProvider provide_stored_settings_resent
+	 *
+	 * @param array $attrs    Contact-form attributes the form holds.
+	 * @param array $settings Ability input that resends what they hold.
+	 */
+	#[DataProvider( 'provide_stored_settings_resent' )]
+	public function test_update_form_accepts_stored_settings_unchanged( array $attrs, array $settings ) {
+		$stored  = self::form_markup( $attrs, self::FIELDS );
+		$form_id = self::make_form( 'Contact', $stored );
+		wp_set_current_user( self::$editor_user_id );
+
+		$result = Forms_Abilities::update_form( array( 'id' => $form_id ) + $settings );
+
+		$this->assertSame( array(), $result['changed_settings'] );
+		$this->assertSame( $stored, self::stored_content( $form_id ) );
+	}
+
+	/**
+	 * Forms with a setting set, the input that clears it, the attributes clearing it must leave
+	 * behind, and how the confirmation must name the change.
+	 *
+	 * @return array
+	 */
+	public static function provide_settings_to_clear() {
+		return array(
+			'redirect by confirmation type' => array(
+				array(
+					'confirmationType'       => 'redirect',
+					'customThankyouRedirect' => 'https://example.com/thanks',
+				),
+				'redirect_url',
+				array( 'confirmationType' => 'text' ),
+				'from https://example.com/thanks to none.',
+			),
+			'redirect by legacy attribute'  => array(
+				array(
+					'customThankyou'         => 'redirect',
+					'customThankyouRedirect' => 'https://example.com/thanks',
+				),
+				'redirect_url',
+				array( 'confirmationType' => 'text' ),
+				'from https://example.com/thanks to none.',
+			),
+			'notification email'            => array(
+				array( 'to' => 'owner@example.com' ),
+				'notification_email',
+				array(),
+				'from owner@example.com to the site’s default address.',
+			),
+		);
+	}
+
+	/**
+	 * Test an empty setting puts the form back on its default: the thank-you message, or the site's own address.
+	 *
+	 * @dataProvider provide_settings_to_clear
+	 *
+	 * @param array  $attrs     Stored contact-form attributes that set the setting.
+	 * @param string $setting   Ability input name to clear.
+	 * @param array  $expected  Contact-form attributes the form must hold afterwards.
+	 * @param string $described How the confirmation must name the change.
+	 */
+	#[DataProvider( 'provide_settings_to_clear' )]
+	public function test_update_form_empty_setting_restores_the_default( array $attrs, string $setting, array $expected, string $described ) {
+		$stored  = self::form_markup( $attrs, self::FIELDS );
+		$form_id = self::make_form( 'Contact', $stored );
+		$args    = array(
+			'id'     => $form_id,
+			$setting => '',
+		);
+
+		$refused = Forms_Abilities::update_form( $args );
+		$this->assertSame( $stored, self::stored_content( $form_id ) );
+		$applied = Forms_Abilities::update_form( $args + array( 'confirm' => true ) );
+
+		$this->assertSame( 'confirmation_required', $refused->get_error_code() );
+		$this->assertSame( array( $setting ), $refused->get_error_data()['changed_settings'] );
+		// MCP clients receive only the message, so it must say what an empty value leaves the form doing.
+		$this->assertStringContainsString( $described, $refused->get_error_message() );
+		$this->assertSame( array( $setting ), $applied['changed_settings'] );
+		$this->assertSame( $expected, self::stored_form_attributes( $form_id ) );
+	}
+
+	/**
+	 * Settings update-form must refuse, with the error code it gives.
+	 *
+	 * @return array
+	 */
+	public static function provide_refused_settings() {
+		return array(
+			'email that is not an address'  => array( array( 'notification_email' => 'owner at example.com' ), 'invalid_notification_email' ),
+			'javascript: redirect'          => array( array( 'redirect_url' => 'javascript:alert(1)' ), 'invalid_redirect_url' ),
+			'redirect over another scheme'  => array( array( 'redirect_url' => 'ftp://example.net/thanks' ), 'invalid_redirect_url' ),
+			'https redirect holding markup' => array( array( 'redirect_url' => 'https://example.net/thanks"><script>' ), 'invalid_redirect_url' ),
+		);
+	}
+
+	/**
+	 * Test update-form refuses a setting it cannot save and writes nothing.
+	 *
+	 * @dataProvider provide_refused_settings
+	 *
+	 * @param array  $input    Ability input besides the ID.
+	 * @param string $expected Expected error code.
+	 */
+	#[DataProvider( 'provide_refused_settings' )]
+	public function test_update_form_refuses_settings_it_cannot_save( array $input, string $expected ) {
+		$stored  = self::form_markup( self::stored_settings(), self::FIELDS );
+		$form_id = self::make_form( 'Contact', $stored );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'      => $form_id,
+				'confirm' => true,
+			) + $input
+		);
+
+		$this->assertSame( $expected, $result->get_error_code() );
+		$this->assertSame( 400, $result->get_error_data()['status'] );
+		$this->assertSame( $stored, self::stored_content( $form_id ) );
+	}
+
+	/**
+	 * Test update-form refuses users who cannot edit forms, at the ability and at the REST route.
+	 */
+	public function test_update_form_refuses_users_who_cannot_edit_forms() {
+		$stored  = self::form_markup( array(), self::FIELDS );
+		$form_id = self::make_form( 'Contact', $stored );
+		$ability = $this->ability( 'jetpack-forms/update-form' );
+		$args    = array(
+			'id'    => $form_id,
+			'title' => 'Get in touch',
+		);
+		wp_set_current_user( self::$subscriber_user_id );
+
+		$via_ability  = $ability->execute( $args );
+		$via_callback = Forms_Abilities::update_form( $args );
+
+		$this->assertSame( 'ability_invalid_permissions', $via_ability->get_error_code() );
+		$this->assertSame( 'rest_forbidden_context', $via_callback->get_error_code() );
+		$this->assertSame( 'Contact', get_post( $form_id )->post_title );
+		$this->assertSame( $stored, self::stored_content( $form_id ) );
 	}
 
 	/**
@@ -506,6 +1182,145 @@ class Forms_Abilities_Test extends BaseTestCase {
 		$post = get_post( $result['id'] );
 		$this->assertStringContainsString( 'jetpack/field-email', $post->post_content );
 		$this->assertStringContainsString( 'jetpack/contact-form', $post->post_content );
+	}
+
+	/**
+	 * Block markup for a form with the given contact-form attributes and fields.
+	 *
+	 * @param array    $attrs  Contact-form block attributes.
+	 * @param string[] $fields Fields as `type:label`.
+	 * @return string
+	 */
+	private static function form_markup( array $attrs, array $fields ): string {
+		$markup = '<!-- wp:jetpack/contact-form ' . ( $attrs ? wp_json_encode( $attrs, JSON_UNESCAPED_SLASHES ) . ' ' : '' ) . '-->';
+		foreach ( $fields as $field ) {
+			// A field given without a colon carries no attributes at all, like the stock consent block.
+			list( $type, $label ) = array_pad( explode( ':', $field, 2 ), 2, null );
+			$attributes           = null === $label ? '' : wp_json_encode( array( 'label' => $label ), JSON_UNESCAPED_SLASHES ) . ' ';
+			$markup              .= '<!-- wp:jetpack/field-' . $type . ' ' . $attributes . '/-->';
+		}
+		return $markup . '<!-- /wp:jetpack/contact-form -->';
+	}
+
+	/**
+	 * Wrap block markup in a group block.
+	 *
+	 * @param string $markup Block markup.
+	 * @return string
+	 */
+	private static function in_group( string $markup ): string {
+		return '<!-- wp:group --><div class="wp-block-group">' . $markup . '</div><!-- /wp:group -->';
+	}
+
+	/**
+	 * Contact-form attributes that content may carry.
+	 *
+	 * @return array
+	 */
+	private static function presentation(): array {
+		return array(
+			'formTitle'             => 'Contact us',
+			'customThankyouMessage' => 'Thanks!',
+			'className'             => 'is-style-animated',
+			'metadata'              => array( 'name' => 'Contact form' ),
+		);
+	}
+
+	/**
+	 * Contact-form attributes that content may not carry, each set away from its default.
+	 *
+	 * @return array
+	 */
+	private static function stored_settings(): array {
+		return array(
+			'to'                     => 'owner@example.com',
+			'notificationRecipients' => array( '98765' ),
+			'emailNotifications'     => false,
+			'saveResponses'          => false,
+			'jetpackCRM'             => false,
+			'confirmationType'       => 'redirect',
+			'customThankyouRedirect' => 'https://example.com/thanks',
+			'mailpoet'               => array(
+				'enabledForForm' => true,
+				'listId'         => '3',
+				'listName'       => 'Leads',
+			),
+			'hostingerReach'         => array(
+				'enabledForForm' => true,
+				'groupName'      => 'Reach leads',
+			),
+			'salesforceData'         => array(
+				'organizationId'   => '00D000000000001',
+				'sendToSalesforce' => true,
+			),
+			'webhooks'               => array(
+				array(
+					'webhook_id' => 'stored-hook',
+					'url'        => 'https://hooks.example.com/stored-hook-path?token=stored-hook-secret',
+					'method'     => 'PUT',
+					'format'     => 'urlencoded',
+					'enabled'    => true,
+				),
+			),
+			'postToUrl'              => array(
+				'url'     => 'https://legacy.example.com/stored-post-path?key=stored-post-secret',
+				'enabled' => true,
+			),
+			'hiddenFields'           => array(
+				array(
+					'name'  => 'oid',
+					'value' => '00DOTHER0000001',
+				),
+			),
+		);
+	}
+
+	/**
+	 * Stored content of a form.
+	 *
+	 * @param int $form_id Form post ID.
+	 * @return string
+	 */
+	private static function stored_content( int $form_id ): string {
+		return get_post( $form_id )->post_content;
+	}
+
+	/**
+	 * Attributes of the first contact-form block a form stores.
+	 *
+	 * @param int $form_id Form post ID.
+	 * @return array
+	 */
+	private static function stored_form_attributes( int $form_id ): array {
+		return parse_blocks( self::stored_content( $form_id ) )[0]['attrs'];
+	}
+
+	/**
+	 * Assert a form's stored blocks match the given markup, ignoring attribute order.
+	 *
+	 * @param string $expected_markup Block markup the form should hold.
+	 * @param int    $form_id         Form post ID.
+	 */
+	private function assertStoredMarkup( string $expected_markup, int $form_id ): void {
+		$this->assertEquals( parse_blocks( $expected_markup ), parse_blocks( self::stored_content( $form_id ) ) );
+	}
+
+	/**
+	 * Register the Forms abilities and return one.
+	 *
+	 * @param string $name Ability name.
+	 * @return \WP_Ability
+	 */
+	private function ability( string $name ): \WP_Ability {
+		$this->simulate_doing_wp_abilities_categories_init_action();
+		Forms_Abilities::register_category();
+
+		$this->simulate_doing_wp_abilities_init_action();
+		Forms_Abilities::register_abilities();
+
+		$ability = wp_get_ability( $name );
+		$this->assertInstanceOf( \WP_Ability::class, $ability );
+		return $ability;
 	}
 
 	/**
