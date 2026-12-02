@@ -111,6 +111,7 @@ class WPCOM_Dashboard_Widgets_Test extends \WorDBless\BaseTestCase {
 
 		$script = implode( '', wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-dashboard-widgets', 'before' ) );
 		preg_match( '/JETPACK_MU_WPCOM_DASHBOARD_WIDGETS = (\{.*?\});/', $script, $matches );
-		return json_decode( $matches[1], true )['tasks'];
+		$data = json_decode( $matches[1], true );
+		return is_array( $data ) ? $data['tasks'] : array();
 	}
 }
