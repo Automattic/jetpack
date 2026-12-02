@@ -1,3 +1,4 @@
+export { buildCustomersNewReturningResponse } from './customers-new-returning';
 export { bucketsForWindow, type ReportBucket } from './interval-buckets';
 export { buildOrderAttributionByProductDeviceResponse } from './order-attribution-by-product-device';
 export { buildOrderAttributionDeviceResponse } from './order-attribution-device';
