@@ -219,7 +219,8 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 
 		$tags = new \WP_HTML_Tag_Processor( $result );
 		$this->assertTrue( $tags->next_tag( 'IMG' ) );
-		$this->assertStringEndsWith( '(max-width: 600px) calc(100vw * 8.000), 1280px', $tags->get_attribute( 'sizes' ) );
+		// An `auto, ` prefix would make browsers ignore the wider slot and pick by the 160px box.
+		$this->assertSame( '(max-width: 600px) calc(100vw * 8.000), 1280px', $tags->get_attribute( 'sizes' ) );
 	}
 
 	/**

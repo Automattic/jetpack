@@ -310,22 +310,30 @@ class Podcast_Episode_Block {
 	}
 
 	/**
-	 * Responsive `sizes` for the square poster. The CSS crops covers with `object-fit: cover`,
+	 * `loading` and `sizes` for the square poster. The CSS crops covers with `object-fit: cover`,
 	 * so a landscape image fills the square by its height and needs a source wider than the box.
+	 * WordPress prepends `auto` to `sizes` on lazy images, and browsers then pick a source by the
+	 * box width alone, so landscape covers load eagerly to keep their wider `sizes`.
 	 *
 	 * @param array $image_meta Attachment image metadata.
-	 * @return string The `sizes` attribute value.
+	 * @return array{loading: string, sizes: string} Image attributes.
 	 */
-	private static function poster_sizes( $image_meta ) {
+	private static function poster_loading_and_sizes( $image_meta ) {
 		$width  = (int) ( $image_meta['width'] ?? 0 );
 		$height = (int) ( $image_meta['height'] ?? 0 );
 		if ( $height <= 0 || $width <= $height ) {
-			return '(max-width: 600px) 100vw, 160px';
+			return array(
+				'loading' => 'lazy',
+				'sizes'   => '(max-width: 600px) 100vw, 160px',
+			);
 		}
 
 		$ratio = $width / $height;
-		// %F ignores the locale, so the CSS always gets a dot decimal.
-		return sprintf( '(max-width: 600px) calc(100vw * %.3F), %dpx', $ratio, (int) ceil( 160 * $ratio ) );
+		return array(
+			'loading' => 'eager',
+			// %F ignores the locale, so the CSS always gets a dot decimal.
+			'sizes'   => sprintf( '(max-width: 600px) calc(100vw * %.3F), %dpx', $ratio, (int) ceil( 160 * $ratio ) ),
+		);
 	}
 
 	/**
@@ -446,9 +454,7 @@ class Podcast_Episode_Block {
 					array(
 						'alt'      => '',
 						'itemprop' => 'image',
-						'loading'  => 'lazy',
-						'sizes'    => self::poster_sizes( $image_meta ),
-					)
+					) + self::poster_loading_and_sizes( $image_meta )
 				);
 				if ( '' !== $poster_img && 'video' === $media_type ) {
 					$sized_poster_url = wp_get_attachment_image_url( $cover['id'], 'medium_large' );
