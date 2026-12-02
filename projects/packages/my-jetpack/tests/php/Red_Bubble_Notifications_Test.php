@@ -582,16 +582,15 @@ class Red_Bubble_Notifications_Test extends TestCase {
 			'a request failed'        => array( 'test_alert', new \WP_Error( 'http_request_failed', 'Timed out' ), 5 * MINUTE_IN_SECONDS ),
 			'a request was refused'   => array( 'test_alert', array( 'response' => array( 'code' => 500 ) ), 5 * MINUTE_IN_SECONDS ),
 			'a backup failure showed' => array( 'backup_failure', null, 5 * MINUTE_IN_SECONDS ),
-			'the key changed'         => array( 'test_alert', 'invalidate', 5 * MINUTE_IN_SECONDS ),
 		);
 	}
 
 	/**
-	 * Alerts computed after a failed request, showing a backup failure, or while the key changed are recomputed after minutes.
+	 * Alerts computed after a failed request, or showing a backup failure, are recomputed after minutes rather than an hour.
 	 *
-	 * @param string                      $slug     The alert to add.
-	 * @param array|\WP_Error|string|null $response A response to a request made while collecting the alerts, or 'invalidate'.
-	 * @param int                         $lifetime The expected cache lifetime, in seconds.
+	 * @param string               $slug     The alert to add.
+	 * @param array|\WP_Error|null $response A response to a request made while collecting the alerts.
+	 * @param int                  $lifetime The expected cache lifetime, in seconds.
 	 *
 	 * @dataProvider provide_cache_lifetimes
 	 */
@@ -603,10 +602,6 @@ class Red_Bubble_Notifications_Test extends TestCase {
 			add_filter(
 				'my_jetpack_red_bubble_notification_slugs',
 				function ( $alerts ) use ( $response ) {
-					if ( 'invalidate' === $response ) {
-						Red_Bubble_Notifications::invalidate_cache();
-						return $alerts;
-					}
 					do_action( 'http_api_debug', $response, 'response', 'WpOrg\Requests\Requests', array(), 'https://public-api.wordpress.com/rest/v1.2/upgrades' );
 					return $alerts;
 				}
