@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Stop resetting a removed WP_Build_Polyfills property in tests.
+
+

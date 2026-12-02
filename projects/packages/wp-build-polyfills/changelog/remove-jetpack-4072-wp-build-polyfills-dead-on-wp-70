@@ -1,0 +1,4 @@
+Significance: minor
+Type: removed
+
+Remove the polyfills WordPress 7.1 already provides, keeping only widget primitives, and the SCRIPT_DEPENDENCIES, GUTENBERG_RICH_TEXT_MIN_VERSION and GUTENBERG_PRIVATE_APIS_MIN_VERSION constants. register() now ignores its WordPress version threshold.
