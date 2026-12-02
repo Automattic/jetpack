@@ -17,10 +17,13 @@ test.describe( 'Getting started page', () => {
 		).toBeVisible();
 	} );
 
-	test( 'User should be able to purchase the premium plan', async ( { page } ) => {
+	test( 'User should be able to purchase the premium plan', async ( {
+		page,
+		jetpackBoostPage,
+	} ) => {
 		const expectedUrlPattern = /https:\/\/wordpress.com\/.*checkout.*/;
 
-		await page.getByRole( 'button', { name: 'Get Boost' } ).click();
+		await jetpackBoostPage.choosePremiumPlan();
 
 		// My Jetpack rewrites its `#/` links into the boot router's `?p=`.
 		await expect( page, 'User should be redirected to My Jetpack pricing page' ).toHaveURL(
