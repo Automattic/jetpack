@@ -8,7 +8,7 @@ jest.mock( '../../../../data/utils/get-my-jetpack-window-state', () => ( {
 } ) );
 let mockWpcomUser: { display_name: string } | undefined = { display_name: 'Admin' };
 jest.mock( '../../../../hooks/use-my-jetpack-connection', () => () => ( {
-	userConnectionData: { currentUser: { wpcomUser: mockWpcomUser } },
+	userConnectionData: { currentUser: { displayName: 'WP Name', wpcomUser: mockWpcomUser } },
 } ) );
 jest.mock( '../../../header-controls/slot', () => ( { isHeaderControlsEnabled: () => false } ) );
 jest.mock( '../../../overview-blog-posts', () => () => null );
