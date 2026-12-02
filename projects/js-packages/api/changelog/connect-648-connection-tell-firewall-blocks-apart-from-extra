@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Add the HTTP status as `status` to every error thrown for a response.
