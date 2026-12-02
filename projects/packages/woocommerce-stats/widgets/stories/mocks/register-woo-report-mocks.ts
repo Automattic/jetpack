@@ -12,6 +12,7 @@ import {
 	buildCustomersNewReturningResponse,
 	buildOrderAttributionByProductDeviceResponse,
 	buildOrderAttributionDeviceResponse,
+	buildOrderAttributionUtmResponse,
 	buildOrdersByDateResponse,
 	buildProductDetailsResponse,
 	buildProductsResponse,
@@ -35,7 +36,10 @@ const WC_PRODUCTS_PATH = `${ WC_REST_PATH }products`;
 export const WOO_REPORT_PATHS = {
 	customersNewReturning: `${ REPORTS_FRAGMENT }customers/new-returning`,
 	orderAttributionByProductDevice: `${ REPORTS_FRAGMENT }order-attribution-by-product/device/summary`,
+	orderAttributionCampaign: `${ REPORTS_FRAGMENT }order-attribution/campaign/summary`,
+	orderAttributionChannel: `${ REPORTS_FRAGMENT }order-attribution/channel/summary`,
 	orderAttributionDevice: `${ REPORTS_FRAGMENT }order-attribution/device/summary`,
+	orderAttributionSource: `${ REPORTS_FRAGMENT }order-attribution/source/summary`,
 	ordersByDate: `${ REPORTS_FRAGMENT }orders/by-date`,
 	ordersByProductType: `${ REPORTS_FRAGMENT }orders-by-product-type/by-date`,
 	products: `${ REPORTS_FRAGMENT }products`,
@@ -56,7 +60,19 @@ const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown 
 		subPathOf( WOO_REPORT_PATHS.orderAttributionByProductDevice ),
 		buildOrderAttributionByProductDeviceResponse,
 	],
+	[
+		subPathOf( WOO_REPORT_PATHS.orderAttributionCampaign ),
+		buildOrderAttributionUtmResponse( 'campaign' ),
+	],
+	[
+		subPathOf( WOO_REPORT_PATHS.orderAttributionChannel ),
+		buildOrderAttributionUtmResponse( 'channel' ),
+	],
 	[ subPathOf( WOO_REPORT_PATHS.orderAttributionDevice ), buildOrderAttributionDeviceResponse ],
+	[
+		subPathOf( WOO_REPORT_PATHS.orderAttributionSource ),
+		buildOrderAttributionUtmResponse( 'source' ),
+	],
 	[ subPathOf( WOO_REPORT_PATHS.ordersByDate ), buildOrdersByDateResponse ],
 	// Assumes the bookings product_type filter, the only caller; it does not read the filter it is given.
 	[

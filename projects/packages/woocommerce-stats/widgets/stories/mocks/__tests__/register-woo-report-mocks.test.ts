@@ -458,6 +458,42 @@ it( 'gives a request whose comparison window equals its primary an identical pre
 	);
 } );
 
+const utmPath = ( view: string ) =>
+	reportPath( `order-attribution/${ view }/summary`, {
+		...PRIMARY_WINDOW,
+		interval: STORY_PARAMS.interval,
+		view,
+		compare_from: COMPARISON_WINDOW.from,
+		compare_to: COMPARISON_WINDOW.to,
+	} );
+
+it.each( [ 'campaign', 'channel', 'source' ] )(
+	'ranks more %s values than the leaderboard shows, one of them unassigned',
+	async view => {
+		const { data } = await request< AttributionSummaryResponse >( utmPath( view ) );
+		const values = data.map( row => Number( row.current_period.value ) );
+
+		expect( data.length ).toBeGreaterThan( 4 );
+		expect( values ).toEqual( [ ...values ].sort( ( a, b ) => b - a ) );
+		expect( data.slice( 0, 4 ).map( row => row.item ) ).toContain( '' );
+	}
+);
+
+it( 'gives a campaign first seen in the primary window a zero previous figure', async () => {
+	const { data } = await request< AttributionSummaryResponse >( utmPath( 'campaign' ) );
+	const newCampaign = data.find( row => row.item === 'autumn-sale' );
+
+	expect( newCampaign?.previous_period.value ).toBe( '0.00' );
+	expect( typeof newCampaign?.current_period.value ).toBe( 'string' );
+	data
+		.filter( row => row !== newCampaign )
+		.forEach( row =>
+			expect( Number( row.previous_period.value ) ).toBeLessThan(
+				Number( row.current_period.value )
+			)
+		);
+} );
+
 it( 'answers the by-product attribution endpoint flat, one window at a time', async () => {
 	const primary = await request< AttributionByProductResponse >(
 		reportPath( 'order-attribution-by-product/device/summary', {
