@@ -222,6 +222,16 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 				'id'  => $override_id,
 				'url' => $override_url,
 			);
+		} elseif ( 'mismatched_override' === $source ) {
+			$unrelated_id            = $this->create_cover_attachment( 'unrelated-cover' );
+			$attachment_ids[]        = $unrelated_id;
+			$extra_attrs['coverArt'] = array(
+				'id'  => $unrelated_id,
+				'url' => 'https://example.com/wp-content/uploads/2026/06/imported-cover.jpg',
+			);
+		} elseif ( 'video' === $source ) {
+			$extra_attrs['mediaUrl']  = 'https://example.com/episode.mp4';
+			$extra_attrs['mediaType'] = 'video';
 		} elseif ( 'external' === $source ) {
 			$extra_attrs['coverArt'] = array(
 				'id'  => 0,
@@ -246,15 +256,20 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		);
 		$poster = $matches[1];
 
-		if ( 'external' === $source ) {
-			$this->assertStringContainsString( 'src="https://example.com/external-cover.jpg"', $poster );
+		if ( 'external' === $source || 'mismatched_override' === $source ) {
+			$expected_url = 'external' === $source
+				? 'https://example.com/external-cover.jpg'
+				: 'https://example.com/wp-content/uploads/2026/06/imported-cover.jpg';
+			$this->assertStringContainsString( 'src="' . $expected_url . '"', $poster );
 			$this->assertStringNotContainsString( 'srcset=', $poster );
 			$this->assertStringNotContainsString( 'show-cover', $poster );
+			$this->assertStringNotContainsString( 'unrelated-cover', $poster );
 			return;
 		}
 
 		$expected_slug = array(
 			'show'     => 'show-cover',
+			'video'    => 'show-cover',
 			'featured' => 'featured-cover',
 			'override' => 'override-cover',
 		)[ $source ];
@@ -269,7 +284,13 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		$this->assertStringContainsString( 'itemprop="image"', $poster );
 		$this->assertStringContainsString( 'loading="lazy"', $poster );
 
-		if ( 'show' !== $source ) {
+		if ( 'video' === $source ) {
+			$this->assertSame( 1, preg_match( '/<video\b[^>]*\bposter="([^"]+)"/', $result, $video_matches ) );
+			$this->assertStringContainsString( 'show-cover-768x768.jpg', $video_matches[1] );
+			$this->assertStringNotContainsString( 'show-cover.jpg', $video_matches[1] );
+		}
+
+		if ( 'show' !== $source && 'video' !== $source ) {
 			$this->assertStringNotContainsString( 'show-cover', $poster );
 		}
 		if ( 'override' === $source ) {
@@ -279,10 +300,12 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 
 	public static function provide_cover_art_attachment_sources(): array {
 		return array(
-			'show cover attachment'     => array( 'show' ),
-			'featured image attachment' => array( 'featured' ),
-			'episode coverArt override' => array( 'override' ),
-			'external URL fallback'     => array( 'external' ),
+			'show cover attachment'             => array( 'show' ),
+			'featured image attachment'         => array( 'featured' ),
+			'episode coverArt override'         => array( 'override' ),
+			'video episode local cover'         => array( 'video' ),
+			'mismatched override attachment ID' => array( 'mismatched_override' ),
+			'external URL fallback'             => array( 'external' ),
 		);
 	}
 

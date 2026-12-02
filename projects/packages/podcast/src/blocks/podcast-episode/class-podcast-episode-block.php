@@ -309,21 +309,31 @@ class Podcast_Episode_Block {
 
 		// Resolve cover art unconditionally so schema always carries the image;
 		// `$show_poster` only gates the visible figure/poster.
-		$cover      = self::resolve_cover_art( $attributes, $post, 'full' );
-		$image_url  = $cover['url'];
-		$poster_img = '';
+		$cover            = self::resolve_cover_art( $attributes, $post, 'full' );
+		$image_url        = $cover['url'];
+		$poster_img       = '';
+		$video_poster_url = $image_url;
 		if ( $image_url && $show_poster && $cover['id'] > 0 && wp_attachment_is_image( $cover['id'] ) ) {
-			$poster_img = wp_get_attachment_image(
-				$cover['id'],
-				'medium_large',
-				false,
-				array(
-					'alt'      => '',
-					'itemprop' => 'image',
-					'loading'  => 'lazy',
-					'sizes'    => '(max-width: 600px) 100vw, 160px',
-				)
-			);
+			$image_meta = wp_get_attachment_metadata( $cover['id'] );
+			if ( is_array( $image_meta ) && wp_image_file_matches_image_meta( $image_url, $image_meta, $cover['id'] ) ) {
+				$poster_img = wp_get_attachment_image(
+					$cover['id'],
+					'medium_large',
+					false,
+					array(
+						'alt'      => '',
+						'itemprop' => 'image',
+						'loading'  => 'lazy',
+						'sizes'    => '(max-width: 600px) 100vw, 160px',
+					)
+				);
+				if ( '' !== $poster_img && 'video' === $media_type ) {
+					$sized_poster_url = wp_get_attachment_image_url( $cover['id'], 'medium_large' );
+					if ( is_string( $sized_poster_url ) && '' !== $sized_poster_url ) {
+						$video_poster_url = $sized_poster_url;
+					}
+				}
+			}
 		}
 
 		$media_object_type = 'video' === $media_type ? 'VideoObject' : 'AudioObject';
@@ -446,7 +456,7 @@ class Podcast_Episode_Block {
 								<?php
 								if ( $image_url && $show_poster ) :
 									?>
-									poster="<?php echo esc_url( $image_url ); ?>"<?php endif; ?>
+									poster="<?php echo esc_url( $video_poster_url ); ?>"<?php endif; ?>
 								<?php
 								if ( $mime_type ) :
 									?>
