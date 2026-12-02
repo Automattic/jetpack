@@ -96,6 +96,19 @@ describe( 'TopAiCompanies', () => {
 		);
 	} );
 
+	it( 'with a comparison on the dashboard, requests only the current period', async () => {
+		renderWidget( getDefaultQueryParams( true, 'last-7-days' ) );
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the bots of OpenAI' } )
+		).resolves.toBeInTheDocument();
+		const companyRequests = mockApiFetch.mock.calls.filter( ( [ { path } ] ) =>
+			path.includes( 'template=ai-companies' )
+		);
+
+		expect( companyRequests ).toHaveLength( 1 );
+	} );
+
 	it.each( [
 		[ 'https://example.com/2026/11/21/hello-world/', '%2F2026%2F11%2F21%2Fhello-world%2F' ],
 		[ 'https://example.com/?p=41', '%2F%3Fp%3D41' ],
