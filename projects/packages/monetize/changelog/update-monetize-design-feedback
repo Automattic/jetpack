@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Turn ads on and off from the Ads tab, and tidy the Stripe, payment plan, ads and Overview layouts based on design feedback.

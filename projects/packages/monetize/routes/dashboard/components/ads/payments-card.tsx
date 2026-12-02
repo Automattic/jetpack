@@ -9,7 +9,7 @@ import type { AdsPayment } from '../../data/wordads';
 import type { Field } from '@wordpress/dataviews';
 import type { ComponentProps } from 'react';
 
-type BadgeIntent = ComponentProps< typeof Badge >[ 'intent' ];
+export type BadgeIntent = ComponentProps< typeof Badge >[ 'intent' ];
 
 const STATUS_INTENTS: Record< string, BadgeIntent > = {
 	paid: 'stable',

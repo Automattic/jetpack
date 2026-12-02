@@ -12,7 +12,7 @@ import './style.scss';
  */
 export default function Payments() {
 	return (
-		<Stack direction="column" gap="2xl">
+		<Stack direction="column" gap="lg">
 			<ReturnNotice />
 			<StripeCard />
 			<PlansCard />

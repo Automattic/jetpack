@@ -39,6 +39,21 @@ export function AdsTerms() {
 }
 
 /**
+ * Says the Ads settings didn't load.
+ *
+ * @return The notice.
+ */
+export function AdsLoadError() {
+	return (
+		<Notice.Root intent="error">
+			<Notice.Description>
+				{ __( 'The Ads settings could not be loaded.', 'jetpack-monetize' ) }
+			</Notice.Description>
+		</Notice.Root>
+	);
+}
+
+/**
  * Why ads didn't turn on, when the terms couldn't be agreed to.
  *
  * @return The notice.
