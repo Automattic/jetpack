@@ -658,4 +658,17 @@ describe( 'ComparativeBarChart tooltip extras', () => {
 		);
 		expect( recordedProps().withTooltips ).toBe( true );
 	} );
+
+	it( 'hands the series to bring out to the chart by its label', () => {
+		render(
+			<ComparativeBarChart
+				series={ SERIES }
+				dataFormat={ DATA_FORMAT }
+				tickResolution="day"
+				emphasizedSeries="July"
+			/>
+		);
+
+		expect( mockBarChartSpy.mock.calls.at( -1 )?.[ 0 ].emphasizedSeries ).toBe( 'July' );
+	} );
 } );

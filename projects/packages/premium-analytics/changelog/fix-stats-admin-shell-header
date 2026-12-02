@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Admin shell: Don't show a temporary header or two loading indicators at once while Stats opens.

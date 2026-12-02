@@ -23,6 +23,13 @@ class Identity_Crisis_Test extends BaseTestCase {
 	const TEST_URL = 'https://www.example.org/test';
 
 	/**
+	 * Remote validation requests made since set_up_checked_crisis().
+	 *
+	 * @var int
+	 */
+	private $check_requests = 0;
+
+	/**
 	 * Set up tests.
 	 */
 	public function set_up() {
@@ -280,6 +287,38 @@ class Identity_Crisis_Test extends BaseTestCase {
 
 		$this->assertFalse( Identity_Crisis::validate_sync_error_idc_option() );
 		$this->assertFalse( Jetpack_Options::get_option( 'sync_error_idc' ) );
+	}
+
+	/**
+	 * Safe Mode that ends because the site is back at the address WordPress.com has takes its confirmation with it.
+	 */
+	public function test_sync_error_idc_validation_cleanup_clears_confirmation() {
+		$option                  = Identity_Crisis::get_sync_error_idc_option();
+		$option['wpcom_home']    = $option['home'];
+		$option['wpcom_siteurl'] = $option['siteurl'];
+		Jetpack_Options::update_option( 'sync_error_idc', $option );
+		Jetpack_Options::update_option( 'safe_mode_confirmed', true );
+
+		Identity_Crisis::validate_sync_error_idc_option();
+
+		$this->assertFalse( Jetpack_Options::get_option( 'sync_error_idc' ) );
+		$this->assertFalse( Jetpack_Options::get_option( 'safe_mode_confirmed', false ) );
+	}
+
+	/**
+	 * A request that can't compute the site's address, such as a CLI run with WP_HOME built from HTTP_HOST, leaves Safe Mode as stored.
+	 */
+	public function test_sync_error_idc_validation_keeps_safe_mode_without_an_address() {
+		Jetpack_Options::update_option( 'sync_error_idc', Identity_Crisis::get_sync_error_idc_option() );
+		Jetpack_Options::update_option( 'safe_mode_confirmed', true );
+		delete_transient( 'jetpack_idc_local' );
+		Constants::set_constant( 'WP_HOME', 'http://' );
+		Constants::set_constant( 'WP_SITEURL', 'http://' );
+
+		$this->assertTrue( Identity_Crisis::validate_sync_error_idc_option() );
+		$this->assertIsArray( Jetpack_Options::get_option( 'sync_error_idc' ) );
+		$this->assertTrue( Jetpack_Options::get_option( 'safe_mode_confirmed' ) );
+		$this->assertFalse( get_transient( 'jetpack_idc_local' ) );
 	}
 
 	/**
@@ -656,6 +695,42 @@ class Identity_Crisis_Test extends BaseTestCase {
 				),
 				'option_updated' => true,
 			),
+		);
+	}
+
+	/**
+	 * A detection drops a confirmation that has no stored crisis, and keeps the confirmation of the crisis it refreshes.
+	 *
+	 * @dataProvider provide_confirmations_at_detection
+	 *
+	 * @param bool $crisis_stored Whether a crisis was stored before the detection.
+	 */
+	#[DataProvider( 'provide_confirmations_at_detection' )]
+	public function test_check_response_for_idc_drops_a_left_over_confirmation( $crisis_stored ) {
+		$response = array(
+			'error_code'    => 'jetpack_url_mismatch',
+			'wpcom_home'    => 'https://wpcom.example.com',
+			'wpcom_siteurl' => 'https://wpcom.example.com',
+		);
+		if ( $crisis_stored ) {
+			Jetpack_Options::update_option( 'sync_error_idc', Identity_Crisis::get_sync_error_idc_option( $response ) );
+		}
+		Jetpack_Options::update_option( 'safe_mode_confirmed', true );
+
+		Identity_Crisis::init()->check_response_for_idc( $response );
+
+		$this->assertSame( $crisis_stored, Jetpack_Options::get_option( 'safe_mode_confirmed', false ) );
+	}
+
+	/**
+	 * Data provider for test_check_response_for_idc_drops_a_left_over_confirmation.
+	 *
+	 * @return array
+	 */
+	public static function provide_confirmations_at_detection() {
+		return array(
+			'left over, no crisis stored' => array( false ),
+			'confirms the stored crisis'  => array( true ),
 		);
 	}
 
@@ -1725,8 +1800,9 @@ class Identity_Crisis_Test extends BaseTestCase {
 		$initial_sync_error = Identity_Crisis::get_sync_error_idc_option();
 		Jetpack_Options::update_option( 'sync_error_idc', $initial_sync_error );
 
-		// Mock a successful response with NO idc_detected (IDC resolved).
+		// Mock a successful response with NO idc_detected (IDC resolved), with an admin confirming while it is in flight.
 		$mock_callback = function () {
+			Jetpack_Options::update_option( 'safe_mode_confirmed', true );
 			return array(
 				'headers'  => array(),
 				'body'     => wp_json_encode(
@@ -1760,6 +1836,7 @@ class Identity_Crisis_Test extends BaseTestCase {
 		$this->assertTrue( $result );
 		// Option should be deleted.
 		$this->assertFalse( $stored_option );
+		$this->assertFalse( Jetpack_Options::get_option( 'safe_mode_confirmed', false ) );
 	}
 
 	/**
@@ -1923,6 +2000,75 @@ class Identity_Crisis_Test extends BaseTestCase {
 
 		$this->assertTrue( Identity_Crisis::$is_safe_mode_confirmed );
 		$this->assertTrue( Jetpack_Options::get_option( 'safe_mode_confirmed' ) );
+	}
+
+	/**
+	 * The admin bar item runs one check with the backoff restarted, and an unconfirmed click does so at most once per initial delay.
+	 *
+	 * @dataProvider provide_admin_bar_clicks
+	 *
+	 * @param bool $was_confirmed    Whether Safe Mode was confirmed before the click.
+	 * @param int  $checked_ago      Seconds since the last check.
+	 * @param int  $next_check_delay The wait the last check left.
+	 * @param bool $checks           Whether the click's page load checks with WordPress.com.
+	 * @param bool $locked           Whether a check that died mid-request left its lock.
+	 */
+	#[DataProvider( 'provide_admin_bar_clicks' )]
+	public function test_wordpress_init_admin_bar_click_restarts_the_check( $was_confirmed, $checked_ago, $next_check_delay, $checks, $locked = false ) {
+		$this->set_up_checked_crisis( $next_check_delay, false, $checked_ago );
+		Jetpack_Options::update_option( 'safe_mode_confirmed', $was_confirmed );
+		if ( $locked ) {
+			set_transient( 'jetpack_idc_validation_lock', true, $next_check_delay );
+		}
+		$this->set_current_user( true );
+		$this->set_clear_confirmation_request();
+
+		$idc = Identity_Crisis::init();
+		$idc->wordpress_init();
+
+		$this->assertSame( $checks ? 1 : 0, $this->check_requests );
+		$this->assertSame(
+			$checks ? 2 * Identity_Crisis::IDC_VALIDATION_INITIAL_DELAY : $next_check_delay,
+			Jetpack_Options::get_option( 'sync_error_idc' )['next_check_delay']
+		);
+		// The crisis is still there, so the screen still shows.
+		$this->assertSame( 121, has_action( 'admin_bar_menu', array( $idc, 'display_admin_bar_button' ) ) );
+	}
+
+	/**
+	 * Data provider for test_wordpress_init_admin_bar_click_restarts_the_check.
+	 *
+	 * @return array
+	 */
+	public static function provide_admin_bar_clicks() {
+		$hour = Identity_Crisis::IDC_VALIDATION_INITIAL_DELAY;
+		$max  = Identity_Crisis::IDC_VALIDATION_MAX_DELAY;
+		return array(
+			'confirmed, before the wait is over'         => array( true, MINUTE_IN_SECONDS, 4 * $hour, true ),
+			'confirmed, after the checks stopped'        => array( true, MINUTE_IN_SECONDS, $max, true ),
+			'confirmed, a check died mid-request'        => array( true, MINUTE_IN_SECONDS, 4 * $hour, true, true ),
+			'not confirmed, checked within the hour'     => array( false, MINUTE_IN_SECONDS, 4 * $hour, false ),
+			'not confirmed, between checks'              => array( false, 2 * $hour, 4 * $hour, true ),
+			'not confirmed, after the checks stopped'    => array( false, 2 * $hour, $max, true ),
+			// The scheduled check runs first, so the click makes no second call.
+			'not confirmed, the scheduled check was due' => array( false, 2 * $hour, $hour, true ),
+		);
+	}
+
+	/**
+	 * When the check the admin bar link restarts passes, Safe Mode is over and the page gets no admin bar item.
+	 */
+	public function test_wordpress_init_ends_safe_mode_when_the_restarted_check_passes() {
+		$this->set_up_checked_crisis( Identity_Crisis::IDC_VALIDATION_MAX_DELAY, true );
+		Jetpack_Options::update_option( 'safe_mode_confirmed', true );
+		$this->set_current_user( true );
+		$this->set_clear_confirmation_request();
+
+		$idc = Identity_Crisis::init();
+		$idc->wordpress_init();
+
+		$this->assertFalse( Jetpack_Options::get_option( 'sync_error_idc' ) );
+		$this->assertFalse( has_action( 'admin_bar_menu', array( $idc, 'display_admin_bar_button' ) ) );
 	}
 
 	/**
@@ -2250,6 +2396,48 @@ class Identity_Crisis_Test extends BaseTestCase {
 			$user->add_cap( 'jetpack_disconnect' );
 		}
 		wp_set_current_user( $user_id );
+	}
+
+	/**
+	 * Put the connected site in an identity crisis a check found earlier, and answer the checks that follow.
+	 *
+	 * @param int  $next_check_delay The wait that check left.
+	 * @param bool $resolved         Whether WordPress.com answers that the crisis is over.
+	 * @param int  $checked_ago      Seconds since that check.
+	 */
+	private function set_up_checked_crisis( $next_check_delay, $resolved, $checked_ago = MINUTE_IN_SECONDS ) {
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		Jetpack_Options::update_option( 'id', 12345 );
+		Jetpack_Options::update_option( 'blog_token', 'test.token' );
+		$this->reset_connection_status();
+
+		$idc_detected                   = array(
+			'error_code'    => 'jetpack_url_mismatch',
+			'wpcom_home'    => 'https://wpcom.example.com',
+			'wpcom_siteurl' => 'https://wpcom.example.com',
+		);
+		$sync_error                     = Identity_Crisis::get_sync_error_idc_option( $idc_detected );
+		$sync_error['last_checked']     = time() - $checked_ago;
+		$sync_error['next_check_delay'] = $next_check_delay;
+		Jetpack_Options::update_option( 'sync_error_idc', $sync_error );
+
+		$this->check_requests = 0;
+		add_filter(
+			'pre_http_request',
+			function () use ( $resolved, $idc_detected ) {
+				++$this->check_requests;
+				return array(
+					'headers'  => array(),
+					'body'     => wp_json_encode( $resolved ? array( 'is_healthy' => true ) : array( 'idc_detected' => $idc_detected ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
+					'response' => array(
+						'code'    => 200,
+						'message' => 'OK',
+					),
+					'cookies'  => array(),
+					'filename' => null,
+				);
+			}
+		);
 	}
 
 	/**

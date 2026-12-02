@@ -74,6 +74,8 @@ export interface UserConnectionData {
 export interface RegistrationError {
 	message?: string;
 	response?: { code?: string; message?: string; data?: unknown };
+	/** The HTTP status of the site's answer; absent when the request never completed. */
+	status?: number;
 	[ key: string ]: unknown;
 }
 
