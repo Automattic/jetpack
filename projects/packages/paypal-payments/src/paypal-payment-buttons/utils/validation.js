@@ -22,7 +22,7 @@ export const MAX_NAME_LENGTH = 127;
 export const MAX_DESCRIPTION_LENGTH = 2048;
 // PayPal rejects a longer return URL with a 400.
 export const MAX_RETURN_URL_LENGTH = 1024;
-// The server rejects a longer Product ID with product_id_too_long.
+// PayPal rejects a longer Product ID with a 400.
 export const MAX_PRODUCT_ID_LENGTH = 50;
 // PayPal rejects a higher maximum quantity with a 400.
 export const MAX_QUANTITY = 100;

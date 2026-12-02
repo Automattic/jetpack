@@ -527,6 +527,50 @@ class PayPal_REST_Controller_Test extends TestCase {
 	}
 
 	/**
+	 * Test that create and update reject a customer note label over 200 characters before calling PayPal.
+	 *
+	 * @param string $method HTTP method.
+	 * @param string $route  Route to dispatch against.
+	 * @dataProvider write_endpoints_provider
+	 */
+	#[DataProvider( 'write_endpoints_provider' )]
+	public function test_create_and_update_reject_customer_note_label_too_long_before_calling_paypal( $method, $route ) {
+		$this->set_up_connected_admin_state();
+		$this->register_paypal_routes();
+		$requests = array();
+		// Routed so a request that gets past validation fails here instead of reaching the real PayPal API.
+		$this->mock_http_routes(
+			array( '/v1/checkout/payment-resources' => $this->http_response( 422, array( 'name' => 'UNPROCESSABLE_ENTITY' ) ) ),
+			$requests
+		);
+		$line_item                   = $this->one_line_item()[0];
+		$line_item['customer_notes'] = array(
+			array(
+				'label'    => str_repeat( 'L', 201 ),
+				'required' => false,
+			),
+		);
+
+		$response = $this->dispatch_json( $method, $route, array( 'line_items' => array( $line_item ) ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'customer_note_label_too_long', $response->get_data()['code'] );
+		$this->assertSame( array(), $requests, 'The request reached PayPal.' );
+	}
+
+	/**
+	 * Create and update, for tests that stop before calling PayPal.
+	 *
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function write_endpoints_provider() {
+		return array(
+			'create' => array( 'POST', '/wpcom/v2/paypal/buttons' ),
+			'update' => array( 'PUT', '/wpcom/v2/paypal/buttons/PLB-CREATED123' ),
+		);
+	}
+
+	/**
 	 * Test that a create missing the maximum quantity sends PayPal the default of 10.
 	 */
 	public function test_create_with_a_missing_maximum_quantity_sends_the_default_of_10() {
