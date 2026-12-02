@@ -19,17 +19,14 @@ function knownThreatsAvailable(): boolean {
 	return window.JPBACKUP_DASHBOARD_STATE?.knownThreatsAvailable === true;
 }
 
+// Covers a browser clock up to this far ahead of WordPress.com's.
 const CLOCK_SKEW_MS = 10 * 60_000;
 
 /**
  * The period of the backup a restore point is in, or null.
  *
- * Taken from the backup's own row when a loaded page of the log holds it. Otherwise it's the newest
- * backup at or before the restore point in the known-threat counts, which WordPress.com caches for a
- * few minutes, so a backup that just finished may be missing and the one before it named instead.
- *
- * Counts read before the restore point existed may not list its backup yet, so those are read again,
- * as are invalidated ones. The margin covers a browser clock ahead of WordPress.com's.
+ * The row's own period comes first: WordPress.com caches the counts for a few minutes, so counts
+ * read before or just after a backup finished can name the one before it.
  *
  * @param client   - The query client.
  * @param rewindId - The restore point's rewind id, in full.
