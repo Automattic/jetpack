@@ -2,7 +2,12 @@
  * Internal dependencies
  */
 import { safeParseFloat } from '../../utils/parsing';
-import { coerceStatsArray, coerceStatsRecord, requireUaQueriesRows } from './utils';
+import {
+	coerceStatsArray,
+	coerceStatsRecord,
+	mergeStatsComparisonRows,
+	requireUaQueriesRows,
+} from './utils';
 
 /** The `company_key` of the bots with no known owner. */
 export const AI_COMPANY_UNKNOWN_KEY = 'unknown';
@@ -27,6 +32,19 @@ export type StatsAiCompany = {
 	blocked: number;
 	/** Most served requests first. */
 	bots: StatsAiCompanyBot[];
+};
+
+export type StatsAiCompanyComparisonBot = StatsAiCompanyBot & {
+	/** Requests served in the comparison period; `undefined` when the bot is not among the company's bots there. */
+	previousValue?: number;
+};
+
+export type StatsAiCompanyComparison = Omit< StatsAiCompany, 'bots' > & {
+	/** Requests served in the comparison period; `undefined` when the company is not among that period's rows. */
+	previousValue?: number;
+	bots: StatsAiCompanyComparisonBot[];
+	/** Whether any of its bots has a comparison value. */
+	botsHaveComparison: boolean;
 };
 
 export type StatsAiCompaniesReport = {
@@ -64,4 +82,46 @@ export function sanitizeStatsAiCompaniesResponse( response: unknown ): StatsAiCo
 			};
 		} ),
 	};
+}
+
+/**
+ * Pair each company of the selected period, and each of its bots, with its served requests in
+ * the comparison period.
+ *
+ * @param primaryReport    - The selected period's companies.
+ * @param comparisonReport - The comparison period's companies.
+ * @return The selected period's companies, and whether any has a comparison value.
+ */
+export function mergeStatsAiCompaniesComparisonRows(
+	primaryReport: StatsAiCompaniesReport | undefined,
+	comparisonReport: StatsAiCompaniesReport | undefined
+): { rows: StatsAiCompanyComparison[]; hasComparison: boolean } {
+	return mergeStatsComparisonRows< StatsAiCompany, StatsAiCompany, StatsAiCompanyComparison >( {
+		primaryRows: primaryReport?.data ?? [],
+		comparisonRows: comparisonReport?.data ?? [],
+		getPrimaryKey: company => company.key,
+		getComparisonKey: company => company.key,
+		getComparisonValue: company => company.requests,
+		mapRow: ( company, { previousValue, comparisonItem } ) => {
+			const bots = mergeStatsComparisonRows<
+				StatsAiCompanyBot,
+				StatsAiCompanyBot,
+				StatsAiCompanyComparisonBot
+			>( {
+				primaryRows: company.bots,
+				comparisonRows: comparisonItem?.bots ?? [],
+				getPrimaryKey: bot => bot.name,
+				getComparisonKey: bot => bot.name,
+				getComparisonValue: bot => bot.requests,
+				mapRow: ( bot, context ) => ( { ...bot, previousValue: context.previousValue } ),
+			} );
+
+			return {
+				...company,
+				previousValue,
+				bots: bots.rows,
+				botsHaveComparison: bots.hasComparison,
+			};
+		},
+	} );
 }

@@ -1,7 +1,10 @@
 /**
  * External dependencies
  */
-import { AI_COMPANY_UNKNOWN_KEY, type StatsAiCompany } from '@jetpack-premium-analytics/data';
+import {
+	AI_COMPANY_UNKNOWN_KEY,
+	type StatsAiCompanyComparison,
+} from '@jetpack-premium-analytics/data';
 import { getAiBotLabel, getAiCompanyLabel } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
 import type { LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-toolkit';
@@ -9,32 +12,46 @@ import type { LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-too
 /** The row the companies past the list's slots fold into. */
 export const OTHER_COMPANIES_ID = 'other-companies';
 
-function toCompanyRow( company: StatsAiCompany ): LeaderboardRowInput {
+function toCompanyRow( company: StatsAiCompanyComparison ): LeaderboardRowInput {
 	return {
 		id: company.key,
 		label: getAiCompanyLabel( company ),
 		value: company.requests,
+		previousValue: company.previousValue,
 		figures: { blocked: { value: company.blocked } },
 		childrenLabel: __( 'Bots', 'jetpack-premium-analytics-pkg' ),
+		childrenHaveComparison: company.botsHaveComparison,
 		children: company.bots.map( bot => ( {
 			id: `${ company.key }/${ bot.name }`,
 			label: getAiBotLabel( bot ),
 			value: bot.requests,
+			previousValue: bot.previousValue,
 			figures: { blocked: { value: bot.blocked } },
 		} ) ),
 	};
 }
 
 /**
+ * The folded companies' requests in the comparison period, counting a company missing there as
+ * none; `undefined` when none of them is there.
+ */
+function sumPreviousRequests( companies: readonly StatsAiCompanyComparison[] ) {
+	if ( ! companies.some( company => company.previousValue !== undefined ) ) {
+		return undefined;
+	}
+	return companies.reduce( ( sum, company ) => sum + ( company.previousValue ?? 0 ), 0 );
+}
+
+/**
  * The rows of the Top AI companies list: the companies with the most served requests, the
  * rest folded into one row, and the bots nobody owns last.
  *
- * @param companies - The companies, most served requests first.
+ * @param companies - The companies, most served requests first, with their comparison values.
  * @param maxRows   - Rows the list shows.
  * @return The rows, at most `maxRows` of them.
  */
 export function buildCompanyRows(
-	companies: readonly StatsAiCompany[],
+	companies: readonly StatsAiCompanyComparison[],
 	maxRows: number
 ): LeaderboardRowInput[] {
 	const unattributed = companies.find( company => company.key === AI_COMPANY_UNKNOWN_KEY );
@@ -49,11 +66,13 @@ export function buildCompanyRows(
 			id: OTHER_COMPANIES_ID,
 			label: __( 'Other companies', 'jetpack-premium-analytics-pkg' ),
 			value: rest.reduce( ( sum, company ) => sum + company.requests, 0 ),
+			previousValue: sumPreviousRequests( rest ),
 			figures: {
 				blocked: { value: rest.reduce( ( sum, company ) => sum + company.blocked, 0 ) },
 			},
 			childrenLabel: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
 			children: rest.map( toCompanyRow ),
+			childrenHaveComparison: rest.some( company => company.previousValue !== undefined ),
 		} );
 	}
 

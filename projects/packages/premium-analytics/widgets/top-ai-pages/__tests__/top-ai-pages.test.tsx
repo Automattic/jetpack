@@ -6,7 +6,7 @@ import {
 	queryClient,
 	type ReportParams,
 } from '@jetpack-premium-analytics/data';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 /**
@@ -65,6 +65,58 @@ describe( 'TopAiPages', () => {
 				),
 			} )
 		);
+	} );
+
+	describe( 'with a comparison period', () => {
+		// `edge-bot-requests-by-url` answers only the URLs that had requests in the window.
+		const BY_URL_RESPONSE = [
+			{ url: '/blog/caf%C3%A9', ai_requests: '150', blocked_requests: '9' },
+			{ url: '/about', ai_requests: '120', blocked_requests: '0' },
+		];
+
+		beforeEach( () => {
+			mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+				Promise.resolve(
+					path.includes( 'template=edge-bot-requests-by-url' ) ? BY_URL_RESPONSE : URLS_RESPONSE
+				)
+			);
+		} );
+
+		function byUrlPath() {
+			const path = mockApiFetch.mock.calls
+				.map( ( [ call ] ) => call.path as string )
+				.find( candidate => candidate.includes( 'template=edge-bot-requests-by-url' ) );
+			return decodeURIComponent( path ?? '' );
+		}
+
+		it( 'counts the listed pages in the comparison period and shows the change on each', async () => {
+			renderWidget( getDefaultQueryParams( true, 'last-7-days' ) );
+
+			await expect(
+				screen.findByRole( 'link', { name: /\/blog\/café/ } )
+			).resolves.toBeInTheDocument();
+			const cafe = screen.getAllByRole( 'listitem' )[ 0 ];
+			expect( within( cafe ).getByText( '/blog/café' ) ).toBeInTheDocument();
+			expect( within( cafe ).getByText( '+100%' ) ).toBeVisible();
+			expect( byUrlPath() ).toMatch(
+				/urls\[0\]=\/blog\/caf%C3%A9&urls\[1\]=\/about&urls\[2\]=\/robots\.txt/
+			);
+		} );
+
+		it( 'leaves the days the rollup has no rows for yet out of the comparison period too', async () => {
+			jest.setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
+			const reportParams = getDefaultQueryParams( true, 'last-7-days' );
+			const lastCompareDay = Date.parse( `${ reportParams.compare_to?.slice( 0, 10 ) }T00:00:00Z` );
+			// The selected window reads the rollup, which has no rows for 25 and 26 Nov yet.
+			const comparisonEnd = new Date( lastCompareDay - 24 * 60 * 60 * 1000 )
+				.toISOString()
+				.slice( 0, 10 );
+
+			renderWidget( reportParams );
+
+			await expect( screen.findByText( '+100%' ) ).resolves.toBeVisible();
+			expect( byUrlPath() ).toContain( `end=${ comparisonEnd }` );
+		} );
 	} );
 
 	it( 'shows the shared empty state rather than an empty list', async () => {

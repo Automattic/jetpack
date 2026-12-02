@@ -2,7 +2,12 @@
  * Internal dependencies
  */
 import { safeParseFloat } from '../../utils/parsing';
-import { coerceStatsArray, coerceStatsRecord } from './utils';
+import {
+	coerceStatsArray,
+	coerceStatsRecord,
+	mergeStatsComparisonRows,
+	requireUaQueriesRows,
+} from './utils';
 
 export type StatsTopAiUrl = {
 	/** The requested path as the template returns it; only tracking parameters are stripped from its query string. */
@@ -12,6 +17,16 @@ export type StatsTopAiUrl = {
 
 export type StatsTopAiUrlsReport = {
 	/** Most requests first. */
+	data: StatsTopAiUrl[];
+};
+
+export type StatsTopAiUrlComparison = StatsTopAiUrl & {
+	/** AI requests served in the comparison period; `undefined` when the URL had none there. */
+	previousValue?: number;
+};
+
+export type StatsAiUrlRequestsReport = {
+	/** The asked-for URLs that had requests in the window, in no particular order. */
 	data: StatsTopAiUrl[];
 };
 
@@ -31,4 +46,41 @@ export function sanitizeStatsTopAiUrlsResponse( response: unknown ): StatsTopAiU
 			.filter( row => row.url )
 			.sort( ( a, b ) => b.requests - a.requests ),
 	};
+}
+
+/**
+ * Read the AI requests of an `edge-bot-requests-by-url` answer of `stats/ua-queries`, one
+ * `{ url, ai_requests, ... }` row per asked-for URL that had requests.
+ *
+ * @param response - The endpoint's rows.
+ * @return The served AI requests per URL.
+ */
+export function sanitizeStatsAiUrlRequestsResponse( response: unknown ): StatsAiUrlRequestsReport {
+	return {
+		data: requireUaQueriesRows( response, 'edge-bot-requests-by-url' ).map( item => {
+			const row = coerceStatsRecord( item );
+			return { url: String( row.url ?? '' ), requests: safeParseFloat( row.ai_requests ) };
+		} ),
+	};
+}
+
+/**
+ * Pair each URL of the selected period with its AI requests in the comparison period.
+ *
+ * @param primaryReport    - The selected period's top URLs.
+ * @param comparisonReport - The comparison period's requests for those URLs.
+ * @return The selected period's URLs, and whether any has a comparison value.
+ */
+export function mergeStatsTopAiUrlsComparisonRows(
+	primaryReport: StatsTopAiUrlsReport | undefined,
+	comparisonReport: StatsAiUrlRequestsReport | undefined
+): { rows: StatsTopAiUrlComparison[]; hasComparison: boolean } {
+	return mergeStatsComparisonRows< StatsTopAiUrl, StatsTopAiUrl, StatsTopAiUrlComparison >( {
+		primaryRows: primaryReport?.data ?? [],
+		comparisonRows: comparisonReport?.data ?? [],
+		getPrimaryKey: row => row.url,
+		getComparisonKey: row => row.url,
+		getComparisonValue: row => row.requests,
+		mapRow: ( row, { previousValue } ) => ( { ...row, previousValue } ),
+	} );
 }
