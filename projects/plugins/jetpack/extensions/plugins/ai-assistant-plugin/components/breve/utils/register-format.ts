@@ -1,6 +1,7 @@
 /**
  * External dependencies
  */
+import { store as blockEditorStore } from '@wordpress/block-editor';
 import { getBlockContent, type Block as WPBlock } from '@wordpress/blocks';
 import { dispatch, select } from '@wordpress/data';
 import { registerFormatType, removeFormat, RichTextValue } from '@wordpress/rich-text';
@@ -22,14 +23,9 @@ import {
  * Types
  */
 import type { BreveDispatch, BreveFeature, BreveSelect } from '../types';
-import type { Block } from '@automattic/jetpack-ai-client';
 
 type RichTextFormatList = RichTextValue[ 'formats' ][ number ];
 type WPFormat = Parameters< typeof registerFormatType >[ 1 ];
-
-type CoreBlockEditorSelect = {
-	getBlock: ( clientId: string ) => Block;
-};
 
 export function getFormatName( featureName: string ) {
 	return `jetpack/ai-proofread-${ featureName }`;
@@ -78,7 +74,7 @@ export function registerBreveHighlight( feature: BreveFeature ) {
 			{ blockClientId, richTextIdentifier }
 		) {
 			return ( formats: Array< RichTextFormatList >, text: string ) => {
-				const { getBlock } = select( 'core/block-editor' ) as CoreBlockEditorSelect;
+				const { getBlock } = select( blockEditorStore );
 				const { getBlockMd5 } = select( breveStore ) as unknown as BreveSelect;
 				const { invalidateSuggestions, setBlockMd5 } = dispatch(
 					'jetpack/ai-breve'

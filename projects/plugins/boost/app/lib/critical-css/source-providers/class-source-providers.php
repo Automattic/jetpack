@@ -33,7 +33,7 @@ class Source_Providers {
 	 * List of all the Critical CSS Types.
 	 *
 	 * The order is important because searching for critical CSS will stop as soon as a value is found.
-	 * So finding Critical CSS by post ID is attempted before searching for a common Singular Post critical CSS.
+	 * So Critical CSS by post ID is tried before the common Singular Post CSS, and a term's taxonomy CSS before its post type's archive CSS.
 	 *
 	 * @var Provider[]
 	 */
@@ -42,8 +42,8 @@ class Source_Providers {
 		Post_ID_Provider::class,
 		WP_Core_Provider::class,
 		Singular_Post_Provider::class,
-		Archive_Provider::class,
 		Taxonomy_Provider::class,
+		Archive_Provider::class,
 	);
 
 	public function get_providers() {

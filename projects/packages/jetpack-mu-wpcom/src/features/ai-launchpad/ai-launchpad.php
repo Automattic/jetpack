@@ -111,9 +111,24 @@ class AI_Launchpad {
 		return ! get_option( \AI_Launchpad_REST::OPTION_WIZARD )
 			// A list without wizard answers never gets them, and a finished one hides Site Setup: both would loop.
 			&& ! get_option( \AI_Launchpad_REST::OPTION_AI_OUTPUT )
+			&& ! self::launched_before_setup()
 			&& current_user_can( 'manage_options' )
 			&& self::is_eligible()
 			&& wpcom_ai_launchpad_is_ai_built();
+	}
+
+	/**
+	 * Whether the site was launched before Site Setup was started (no wizard answers and no list).
+	 *
+	 * Site Setup is a path to launch, so such a site has no use for it. A site public since creation has no
+	 * `launch-status` and keeps Site Setup.
+	 *
+	 * @return bool
+	 */
+	public static function launched_before_setup() {
+		return 'launched' === get_option( 'launch-status' )
+			&& ! get_option( \AI_Launchpad_REST::OPTION_WIZARD )
+			&& ! get_option( \AI_Launchpad_REST::OPTION_AI_OUTPUT );
 	}
 
 	/**
@@ -168,6 +183,11 @@ class AI_Launchpad {
 			return;
 		}
 
+		// Without the menu item, a visit to the page goes to the Dashboard (see redirect_to_dashboard()).
+		if ( self::launched_before_setup() ) {
+			return;
+		}
+
 		// The render callback only exists once build/build.php is loaded, which happens on the AI Launchpad page itself.
 		$callback = function_exists( self::RENDER_CALLBACK )
 			? self::RENDER_CALLBACK
@@ -205,6 +225,13 @@ class AI_Launchpad {
 			array_merge(
 				WP_Build_Polyfills::SCRIPT_HANDLES,
 				WP_Build_Polyfills::MODULE_IDS
+			),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_mu_wpcom',
+					'slug'   => 'site-setup',
+				),
 			)
 		);
 	}

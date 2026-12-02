@@ -1,5 +1,5 @@
 {
-	"version": "0.1.0-alpha",
+	"version": "0.2.0",
 	"private": true,
 	"description": "A product-agnostic channel to tell Jetpack users what is new.",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/packages/announcements/#readme",
@@ -30,6 +30,8 @@
 		"extends @wordpress/browserslist-config"
 	],
 	"dependencies": {
+		"@automattic/jetpack-analytics": "workspace:*",
+		"@automattic/jetpack-script-data": "workspace:*",
 		"@wordpress/core-data": "9.1.0",
 		"@wordpress/data": "11.1.0",
 		"@wordpress/date": "6.1.0",
@@ -45,12 +47,12 @@
 		"@automattic/jetpack-announcements": "workspace:*",
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
-		"@babel/core": "7.29.13",
+		"@babel/core": "7.29.16",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",
 		"@testing-library/user-event": "14.6.8",
 		"@types/jest": "30.0.0",
-		"@types/react": "19.3.0",
+		"@types/react": "19.3.3",
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"@wordpress/browserslist-config": "7.1.0",
 		"@wordpress/build": "0.27.0",

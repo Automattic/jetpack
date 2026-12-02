@@ -7,6 +7,7 @@ import {
 	calendar,
 	category,
 	chartBar,
+	cloud,
 	comment,
 	desktop,
 	download,
@@ -41,6 +42,7 @@ import {
  */
 import {
 	channel,
+	chartHalfRing,
 	chartLine,
 	coupon,
 	customer,
@@ -69,6 +71,7 @@ const ICONS: Record< string, ReactElement > = {
 	calendar,
 	category,
 	'chart-bar': chartBar,
+	cloud,
 	comment,
 	desktop,
 	download,
@@ -98,6 +101,7 @@ const ICONS: Record< string, ReactElement > = {
 	video,
 	wordpress,
 	channel,
+	'chart-half-ring': chartHalfRing,
 	'chart-line': chartLine,
 	coupon,
 	customer,

@@ -1,0 +1,4 @@
+Significance: patch
+Type: removed
+
+Remove the `my-jetpack/v1/site/backup/undo-event` REST route and deprecate the method behind it.

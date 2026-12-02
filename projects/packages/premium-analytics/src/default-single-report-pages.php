@@ -25,7 +25,7 @@ function get_author_single_report_page_default_layout() {
 }
 
 /**
- * The Post traffic section of the post page: highlights, views, likes, comments, UTM, all-time traffic.
+ * The Post traffic section of the post page: highlights, views, likes, comments, UTM, top AI companies, bot activity, all-time traffic.
  *
  * @return array
  */
@@ -47,7 +47,9 @@ function get_post_traffic_single_report_section_default_layout() {
 				'showReportLink' => false,
 			)
 		),
-		get_dashboard_default_widget_instance( 'post-all-time-traffic', 'jpa/post-all-time-traffic', 6, 3, 2 ),
+		get_dashboard_default_widget_instance( 'post-top-ai-companies', 'ai-traffic/top-ai-companies', 6, 2, 2 ),
+		get_dashboard_default_widget_instance( 'post-bot-activity', 'ai-traffic/bot-activity', 7, 1, 2 ),
+		get_dashboard_default_widget_instance( 'post-all-time-traffic', 'jpa/post-all-time-traffic', 8, 3, 2 ),
 	);
 }
 
@@ -235,6 +237,8 @@ function register_default_single_report_pages( $registry = null ) {
 			),
 			'dashboard_section' => 'traffic',
 			'icon'              => 'jpa/page',
+			// The post page's: a page opens on either report, so both keep one arrangement.
+			'preferences_scope' => 'jetpack-premium-analytics/post-detail',
 			'sections'          => array(
 				array(
 					'slug'           => 'post-traffic',
