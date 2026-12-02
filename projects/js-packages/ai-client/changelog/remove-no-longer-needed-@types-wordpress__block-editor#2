@@ -1,0 +1,5 @@
+Significance: major
+Type: removed
+Comment: That type really shouldn't have been part of the package's API in the first place...
+
+TypeScript interface `BlockEditorStore` is no longer exported. Get appropriate typing from `@wordpress/block-editor` instead.
