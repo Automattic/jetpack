@@ -39,7 +39,7 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 'wordads-instant', $query['feature'] );
 		$this->assertStringEndsWith( $expected, $query['back_to'] );
 		$this->assertSame( $query['back_to'], $query['redirect_to'] );
-		$this->assertSame( 'my-jetpack', $query['source'] );
+		$this->assertArrayNotHasKey( 'source', $query );
 	}
 
 	/**

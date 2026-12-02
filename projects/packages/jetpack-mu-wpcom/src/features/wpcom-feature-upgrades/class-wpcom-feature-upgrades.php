@@ -54,7 +54,7 @@ class WPCOM_Feature_Upgrades {
 	const MONETIZE_PLAN_FEATURE = 'wordads-instant';
 
 	/**
-	 * The `source` the plan upgrade flow passes on to checkout, so purchases made from these links can be attributed.
+	 * The `source` the plan upgrade flow passes on to checkout, so purchases made from My Jetpack's links can be attributed.
 	 *
 	 * @var string
 	 */
@@ -105,7 +105,7 @@ class WPCOM_Feature_Upgrades {
 			return array(
 				'path' => '',
 				'name' => 'WordPress.com', // Product name, do not translate.
-				'url'  => self::get_plan_upgrade_url( self::PLAN_FEATURES[ $slug ], $back_url, admin_url( 'admin.php?page=my-jetpack' ) ),
+				'url'  => add_query_arg( 'source', self::SOURCE, self::get_plan_upgrade_url( self::PLAN_FEATURES[ $slug ], $back_url, admin_url( 'admin.php?page=my-jetpack' ) ) ),
 			);
 		}
 
@@ -158,7 +158,6 @@ class WPCOM_Feature_Upgrades {
 					'feature'     => $feature,
 					'back_to'     => $back,
 					'redirect_to' => $back,
-					'source'      => self::SOURCE,
 				)
 			),
 			'https://wordpress.com/setup/plan-upgrade'
