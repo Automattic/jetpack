@@ -65,9 +65,9 @@ describe( 'TransferConnectionOwnership for an administrator who is not the owner
 	} );
 
 	it.each( [
-		[ '7', 'Kazz will become the connection owner.' ],
-		[ '9', "You'll become the connection owner." ],
-	] )( 'says who takes over before user %s is confirmed', async ( id, expected ) => {
+		[ '7', 'Kazz will become the connection owner.', 'Kazz will own the data' ],
+		[ '9', "You'll become the connection owner.", "You'll own the data" ],
+	] )( 'says who takes over before user %s is confirmed', async ( id, expected, dataOwner ) => {
 		const user = userEvent.setup();
 		render( <TransferConnectionOwnership { ...props } /> );
 		await choose( user, id );
@@ -76,6 +76,7 @@ describe( 'TransferConnectionOwnership for an administrator who is not the owner
 		await expect(
 			screen.findAllByText( ( _, element ) => element?.textContent === expected )
 		).resolves.not.toHaveLength( 0 );
+		expect( screen.getByText( new RegExp( dataOwner ) ) ).toBeInTheDocument();
 	} );
 
 	it.each( [

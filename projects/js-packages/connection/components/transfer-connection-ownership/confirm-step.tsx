@@ -77,14 +77,19 @@ const TransferConfirmStep = ( {
 
 			<ul className="jp-connection__transfer-ownership__outcomes">
 				<li>
-					{ sprintf(
-						/* translators: %s: display name of the administrator taking over. */
-						__(
-							'%s will own the data WordPress.com stores for this site.',
-							'jetpack-connection-js'
-						),
-						candidate.displayName
-					) }
+					{ isViewerNewOwner
+						? __(
+								"You'll own the data WordPress.com stores for this site.",
+								'jetpack-connection-js'
+							)
+						: sprintf(
+								/* translators: %s: display name of the administrator taking over. */
+								__(
+									'%s will own the data WordPress.com stores for this site.',
+									'jetpack-connection-js'
+								),
+								candidate.displayName
+							) }
 				</li>
 				{ isViewerOwner && (
 					<li>{ __( "You'll stay connected as a regular user.", 'jetpack-connection-js' ) }</li>
@@ -121,11 +126,16 @@ const TransferConfirmStep = ( {
 			<Notice.Root intent="info">
 				<Notice.Description>
 					{ createInterpolateElement(
-						/* translators: <name/> is replaced with the display name of the administrator taking over. */
-						__(
-							'<name/> also becomes the main point of contact for support about that data. <link>Learn about the connection owner</link>',
-							'jetpack-connection-js'
-						),
+						isViewerNewOwner
+							? __(
+									"You'll also become the main point of contact for support about that data. <link>Learn about the connection owner</link>",
+									'jetpack-connection-js'
+								)
+							: /* translators: <name/> is replaced with the display name of the administrator taking over. */
+								__(
+									'<name/> also becomes the main point of contact for support about that data. <link>Learn about the connection owner</link>',
+									'jetpack-connection-js'
+								),
 						{
 							name: <strong>{ candidate.displayName }</strong>,
 							link: <Link openInNewTab href={ getRedirectUrl( 'jetpack-support-primary-user' ) } />,
