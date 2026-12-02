@@ -209,7 +209,7 @@ class Jetpack_Sitemap_Builder_Test extends WP_UnitTestCase {
 	 * @dataProvider provide_attached_files_with_invalid_xml_bytes
 	 * @group jetpack-sitemap
 	 *
-	 * @param string $file     The stored file name.
+	 * @param string $file     The attachment's file name.
 	 * @param string $expected The end of the expected image:loc.
 	 */
 	#[DataProvider( 'provide_attached_files_with_invalid_xml_bytes' )]
@@ -223,7 +223,13 @@ class Jetpack_Sitemap_Builder_Test extends WP_UnitTestCase {
 				'post_mime_type' => 'image/jpeg',
 			)
 		);
-		update_post_meta( $attachment_id, '_wp_attached_file', $file );
+		// Filtered, not stored: the utf8mb4 test database rejects the invalid bytes some rows need.
+		add_filter(
+			'wp_get_attachment_url',
+			static function () use ( $file ) {
+				return 'https://example.com/wp-content/uploads/' . $file;
+			}
+		);
 
 		$method = new ReflectionMethod( Jetpack_Sitemap_Builder::class, 'image_post_to_sitemap_item' );
 		if ( PHP_VERSION_ID < 80100 ) {
