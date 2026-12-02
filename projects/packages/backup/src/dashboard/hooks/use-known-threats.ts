@@ -5,6 +5,7 @@ import {
 	fetchKnownThreats,
 } from '../data/api/known-threats';
 import { keys } from '../data/query-client';
+import { cachedBackupPeriod } from './use-activity-log';
 import type { BackupsKnownThreats, KnownThreats } from '../data/api/known-threats';
 import type { QueryClient } from '@tanstack/react-query';
 
@@ -21,16 +22,24 @@ function knownThreatsAvailable(): boolean {
 const CLOCK_SKEW_MS = 10 * 60_000;
 
 /**
- * The period of the backup a restore point is in, from the known-threat counts, or null.
+ * The period of the backup a restore point is in, or null.
+ *
+ * Taken from the backup's own row when a loaded page of the log holds it. Otherwise it's the newest
+ * backup at or before the restore point in the known-threat counts, which WordPress.com caches for a
+ * few minutes, so a backup that just finished may be missing and the one before it named instead.
  *
  * Counts read before the restore point existed may not list its backup yet, so those are read again,
- * as are invalidated ones. The margin covers a browser clock behind WordPress.com's.
+ * as are invalidated ones. The margin covers a browser clock ahead of WordPress.com's.
  *
  * @param client   - The query client.
  * @param rewindId - The restore point's rewind id, in full.
  * @return The backup's period, or null.
  */
 async function findBackupPeriod( client: QueryClient, rewindId: string ): Promise< number | null > {
+	const fromRow = cachedBackupPeriod( client, rewindId );
+	if ( fromRow !== null ) {
+		return fromRow;
+	}
 	const currentAfter = Number( rewindId ) * 1000 + CLOCK_SKEW_MS;
 	const current = [ false, true ]
 		.map( withCleanRewindId =>
