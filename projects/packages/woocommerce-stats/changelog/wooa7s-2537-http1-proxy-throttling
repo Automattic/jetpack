@@ -1,5 +1,5 @@
 Significance: patch
 Type: changed
-Comment: Keeps the Orders fulfillment delta correct while Premium Analytics loads comparisons separately, a change in the same PR.
+Comment: Keeps the Orders fulfillment delta correct when Premium Analytics loads a comparison after the current period, a change in the same PR.
 
 
