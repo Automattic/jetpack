@@ -325,24 +325,4 @@ abstract class Jetpack_Sitemap_Buffer {
 	public static function strip_invalid_xml_chars( $value ) {
 		return preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', (string) $value );
 	}
-
-	/**
-	 * Percent-encode control characters in a URL, so it stays valid XML and still points at the real file.
-	 *
-	 * Use it on URLs whose path may contain such a byte, like attachment file names; stripping would 404.
-	 *
-	 * @since $$next-version$$
-	 *
-	 * @param string|false $url URL to encode.
-	 * @return string
-	 */
-	public static function encode_url_control_chars( $url ) {
-		return preg_replace_callback(
-			'/[\x00-\x1F\x7F]/',
-			static function ( $matches ) {
-				return sprintf( '%%%02X', ord( $matches[0] ) );
-			},
-			(string) $url
-		);
-	}
 }

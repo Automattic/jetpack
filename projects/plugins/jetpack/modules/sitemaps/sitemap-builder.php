@@ -1469,6 +1469,26 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 	}
 
 	/**
+	 * Percent-encode control characters in a URL, so it stays valid XML and still points at the real file.
+	 *
+	 * Use it on URLs whose path may contain such a byte, like attachment file names; stripping would 404.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string|false $url URL to encode.
+	 * @return string
+	 */
+	private static function encode_url_control_chars( $url ) {
+		return preg_replace_callback(
+			'/[\x00-\x1F\x7F]/',
+			static function ( $matches ) {
+				return sprintf( '%%%02X', ord( $matches[0] ) );
+			},
+			(string) $url
+		);
+	}
+
+	/**
 	 * Construct the image sitemap url entry for a WP_Post of image type.
 	 *
 	 * @link https://www.sitemaps.org/protocol.html#urldef
@@ -1522,7 +1542,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 				'loc'         => $parent_url,
 				'lastmod'     => jp_sitemap_datetime( $post->post_modified_gmt ),
 				'image:image' => array(
-					'image:loc' => Jetpack_Sitemap_Buffer::encode_url_control_chars( $url ),
+					'image:loc' => self::encode_url_control_chars( $url ),
 				),
 			),
 		);
