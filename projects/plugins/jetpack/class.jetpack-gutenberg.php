@@ -972,6 +972,11 @@ class Jetpack_Gutenberg {
 				// this is the equivalent of JP initial state siteData.showMyJetpack (class-jetpack-redux-state-helper)
 				// used to determine if we can link to My Jetpack from the block editor
 				'is_my_jetpack_available'       => My_Jetpack_Initializer::should_initialize(),
+				// The Monetize page's tabs, '' where links should keep going to WordPress.com or Jetpack Cloud.
+				'monetize_urls'                 => class_exists( 'Jetpack_Monetize_Feature_Flags' ) ? array(
+					'overview' => Jetpack_Monetize_Feature_Flags::get_tab_url( 'overview' ),
+					'payments' => Jetpack_Monetize_Feature_Flags::get_tab_url( 'payments' ),
+				) : null,
 				'jetpack_plan'                  => array(
 					'data' => $jetpack_plan['product_slug'],
 				),

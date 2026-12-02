@@ -17,6 +17,7 @@ import {
 import { useLayoutEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { external, Icon } from '@wordpress/icons';
+import getMonetizeUrl from '../../shared/get-monetize-url';
 import { META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS } from '../../shared/memberships/constants';
 import { useAccessLevel, isNewsletterFeatureEnabled } from '../../shared/memberships/edit';
 import { store as membershipProductsStore } from '../../store/membership-products';
@@ -187,9 +188,12 @@ function NewsletterPostPublishSettingsPanel( props ) {
 						<Button
 							target="_blank"
 							variant="secondary"
-							href={ getRedirectUrl( 'wpcom-earn', {
-								site: getSiteFragment(),
-							} ) }
+							href={
+								getMonetizeUrl( 'payments' ) ||
+								getRedirectUrl( 'wpcom-earn', {
+									site: getSiteFragment(),
+								} )
+							}
 						>
 							{ __( 'Turn on paid newsletters', 'jetpack' ) }
 							<Icon

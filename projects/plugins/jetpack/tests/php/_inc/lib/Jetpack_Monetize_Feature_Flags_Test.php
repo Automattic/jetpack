@@ -78,5 +78,7 @@ class Jetpack_Monetize_Feature_Flags_Test extends WP_UnitTestCase {
 		// The module is never activated here, so this is the link a switched-off module gets.
 		$default = 'https://cloud.jetpack.com/monetize/payments/example.org';
 		$this->assertSame( $available ? Dashboard::get_tab_url( 'payments' ) : $default, apply_filters( 'jetpack_newsletter_payment_plans_url', $default ) );
+		// Simple loads the page from jetpack-mu-wpcom, so other links follow the flag alone.
+		$this->assertSame( $flag_on ? Dashboard::get_tab_url( 'payments' ) : '', Jetpack_Monetize_Feature_Flags::get_tab_url( 'payments' ) );
 	}
 }

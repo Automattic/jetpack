@@ -7,6 +7,7 @@ import { check, update, cautionFilled as warning } from '@wordpress/icons';
 import { Link } from '@wordpress/ui';
 import { store as membershipProductsStore } from '../../../store/membership-products';
 import { CUSTOMIZER_EDITOR, getEditorType } from '../../get-editor-type';
+import getMonetizeUrl from '../../get-monetize-url';
 import { useProductManagementContext } from './context';
 import useOpenBlockSidebar from './use-open-block-sidebar';
 import { getMessageByProductType } from './utils';
@@ -68,12 +69,16 @@ function NewProduct( { onClose } ) {
 	const openBlockSidebar = useOpenBlockSidebar( clientId );
 
 	if ( CUSTOMIZER_EDITOR === getEditorType() ) {
+		const monetizeUrl = getMonetizeUrl( 'payments' );
 		return (
 			<MenuItem>
-				{ siteSlug && (
+				{ ( monetizeUrl || siteSlug ) && (
 					<Link
 						openInNewTab
-						href={ `https://wordpress.com/earn/payments/${ siteSlug }#add-new-payment-plan` }
+						href={
+							( monetizeUrl || `https://wordpress.com/earn/payments/${ siteSlug }` ) +
+							'#add-new-payment-plan'
+						}
 					>
 						{ getMessageByProductType( 'add a new product', productType ) }
 					</Link>

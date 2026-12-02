@@ -52,6 +52,23 @@ class Jetpack_Monetize_Feature_Flags {
 	}
 
 	/**
+	 * The Monetize page's URL for a tab, so links can open it instead of WordPress.com's Earn page.
+	 *
+	 * On Simple, where jetpack-mu-wpcom loads the page, this holds whenever the flag is on.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $tab The tab's `?tab=` value; 'overview' opens the bare page.
+	 * @return string The URL, or '' where the page can't open.
+	 */
+	public static function get_tab_url( $tab ) {
+		if ( ! class_exists( Dashboard::class ) || ! method_exists( Dashboard::class, 'get_tab_url' ) || ! Dashboard::is_enabled() ) {
+			return '';
+		}
+		return Dashboard::get_tab_url( $tab );
+	}
+
+	/**
 	 * Drop the module from the available list while the flag is off, which also keeps it from loading.
 	 *
 	 * It stays off on Simple, where jetpack-mu-wpcom loads the dashboard itself.

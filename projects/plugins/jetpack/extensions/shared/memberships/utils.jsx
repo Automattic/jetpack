@@ -1,6 +1,7 @@
 import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { Notice } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
+import getMonetizeUrl from '../get-monetize-url';
 import { accessOptions } from './constants';
 
 /**
@@ -28,7 +29,7 @@ export const getPaidPlanLink = alreadyHasTierPlans => {
 	const base = isWpcomPlatformSite()
 		? 'https://wordpress.com/earn/payments/'
 		: 'https://cloud.jetpack.com/monetize/payments/';
-	const link = base + location.hostname;
+	const link = getMonetizeUrl( 'payments' ) || base + location.hostname;
 	// We force the "Newsletters plan" link only if there is no plans already created
 	return alreadyHasTierPlans ? link : link + '#add-tier-plan';
 };
