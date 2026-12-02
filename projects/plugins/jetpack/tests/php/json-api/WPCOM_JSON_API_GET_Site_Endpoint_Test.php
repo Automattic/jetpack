@@ -220,41 +220,27 @@ class WPCOM_JSON_API_GET_Site_Endpoint_Test extends WP_UnitTestCase {
 	 */
 	#[Group( 'json-api' )]
 	public function test_atomic_revival_step_is_opt_in() {
-		list( $xmlrpc, $rest ) = $this->assert_rest_parity(
-			$this->get_endpoint(),
-			array( 'fields' => 'ID,options' )
-		);
-		foreach ( array(
-			'xmlrpc' => $xmlrpc,
-			'rest'   => $rest,
-		) as $transport => $body ) {
-			$this->assertArrayNotHasKey(
-				'atomic_revival_step',
-				(array) $body['options'],
-				"`atomic_revival_step` must not be rendered ($transport) unless requested by name."
-			);
-		}
+		global $blog_id;
 
-		list( $xmlrpc, $rest ) = $this->assert_rest_parity(
-			$this->get_endpoint(),
-			array(
-				'fields'  => 'ID,options',
-				'options' => 'atomic_revival_step',
-			)
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		WPCOM_JSON_API::init()->token_details = array( 'blog_id' => $blog_id );
+		// v1.1, since v1.2 ignores the `options` query parameter.
+		$endpoint = $this->get_wpcom_endpoint();
+
+		WPCOM_JSON_API::init()->query = array( 'fields' => 'ID,options' );
+		$response                     = $endpoint->callback( '/sites/%s', $blog_id );
+		$this->assertArrayNotHasKey( 'atomic_revival_step', (array) $response['options'] );
+
+		WPCOM_JSON_API::init()->query = array(
+			'fields'  => 'ID,options',
+			'options' => 'atomic_revival_step',
 		);
-		foreach ( array(
-			'xmlrpc' => $xmlrpc,
-			'rest'   => $rest,
-		) as $transport => $body ) {
-			$options = (array) $body['options'];
-			$this->assertArrayHasKey(
-				'atomic_revival_step',
-				$options,
-				"`atomic_revival_step` must be rendered ($transport) when requested by name."
-			);
-			// Only the WordPress.com SAL computes a step.
-			$this->assertNull( $options['atomic_revival_step'] );
-		}
+
+		$response = $endpoint->callback( '/sites/%s', $blog_id );
+		$options  = (array) $response['options'];
+		$this->assertArrayHasKey( 'atomic_revival_step', $options );
+		// Only the WordPress.com SAL computes a step.
+		$this->assertNull( $options['atomic_revival_step'] );
 	}
 
 	/**
