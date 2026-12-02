@@ -146,12 +146,26 @@ describe( 'TopAiCompanies', () => {
 			Promise.resolve(
 				path.includes( comparisonStart )
 					? [
+							// Another company and another bot rank first here, so rows must match by key.
+							{
+								company_key: 'anthropic',
+								company: 'Anthropic',
+								crawl_requests: '500',
+								blocked: '0',
+								bots: [],
+							},
 							{
 								company_key: 'openai',
 								company: 'OpenAI',
 								crawl_requests: '200',
 								blocked: '0',
 								bots: [
+									{
+										bot_name: 'ChatGPT-User',
+										bot_type: 'ai_assistants_agents',
+										crawl_requests: '150',
+										blocked: '0',
+									},
 									{
 										bot_name: 'GPTBot',
 										bot_type: 'ai_training',

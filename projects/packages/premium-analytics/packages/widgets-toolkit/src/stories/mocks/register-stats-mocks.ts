@@ -1280,18 +1280,24 @@ function buildStatsLocationViewsResponse(
 }
 
 /**
- * A count moved by the window's first day, so a comparison period never mirrors the current one.
+ * A count for the requested window: scaled by its length, and moved by its first day so a
+ * comparison period never mirrors the current one.
  *
- * @param count - The count, as the templates return it.
+ * @param count - The count for 30 days, as the templates return it.
  * @param query - The request's query string.
  * @param index - The row's position, so rows do not all move together.
- * @return The moved count, as a string.
+ * @return The count, as a string.
  */
 function scaleForWindow( count: string, query: URLSearchParams, index: number ): string {
-	const startDay = Date.parse( query.get( 'start' ) ?? '' ) / ( 24 * 60 * 60 * 1000 );
-	const drift = 1 + 0.25 * Math.sin( startDay / 5 + index );
+	const dayMs = 24 * 60 * 60 * 1000;
+	const start = Date.parse( query.get( 'start' ) ?? '' );
+	const end = Date.parse( query.get( 'end' ) ?? '' );
+	if ( ! Number.isFinite( start ) || ! Number.isFinite( end ) ) {
+		return count;
+	}
+	const drift = 1 + 0.25 * Math.sin( start / dayMs / 5 + index );
 
-	return String( Math.round( Number( count ) * ( Number.isFinite( drift ) ? drift : 1 ) ) );
+	return String( Math.round( ( Number( count ) * drift * ( end - start ) ) / dayMs / 30 ) );
 }
 
 /** One row per URL, as the `top-ai-urls` template answers: paths, and not only pages. */

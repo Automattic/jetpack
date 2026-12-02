@@ -1,7 +1,6 @@
 /**
  * External dependencies
  */
-import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 /**
  * Internal dependencies
@@ -11,7 +10,7 @@ import { withEdgeComparisonWindow } from '../queries/edge-window';
 import { statsAiUrlRequestsQuery, statsTopAiUrlsQuery } from '../queries/stats-top-ai-urls-query';
 import { hasComparisonEnabled } from '../utils/search';
 import { withoutComparison } from '../utils/without-comparison';
-import { isAwaitingData } from './awaiting-data';
+import { getStatsQueryEnabled, useStatsQuery } from './use-stats-query';
 import { useStatsReport } from './use-stats-report';
 import type { UseStatsOptions } from './use-stats-report';
 import type { StatsTopAiUrlsReport } from '../processing/stats';
@@ -48,9 +47,12 @@ export function useStatsTopAiUrls( params: StatsTopAiUrlsParams, options?: UseSt
 		to: reportParams.compare_to,
 		urls,
 	} );
-	const comparisonQueryEnabled =
-		comparisonEnabled && options?.enabled !== false && !! comparisonQuery.enabled;
-	const comparison = useQuery( { ...comparisonQuery, enabled: comparisonQueryEnabled } );
+	const comparisonQueryOptions = {
+		...comparisonQuery,
+		enabled: comparisonEnabled && !! comparisonQuery.enabled,
+	};
+	const comparison = useStatsQuery( comparisonQueryOptions, options );
+	const comparisonQueryEnabled = !! getStatsQueryEnabled( comparisonQueryOptions, options );
 
 	const comparisonRows = useMemo(
 		() => mergeStatsTopAiUrlsComparisonRows( report.primary.data, comparison.data ),
@@ -59,7 +61,6 @@ export function useStatsTopAiUrls( params: StatsTopAiUrlsParams, options?: UseSt
 
 	const refetchReport = report.refetch;
 	const refetchComparison = comparison.refetch;
-	// React Query's `refetch()` ignores `enabled`, so the gate is re-applied here.
 	const refetch = useCallback( async () => {
 		await Promise.all( [
 			refetchReport(),
@@ -72,7 +73,7 @@ export function useStatsTopAiUrls( params: StatsTopAiUrlsParams, options?: UseSt
 		comparison,
 		comparisonRows,
 		hasComparison: comparisonEnabled && comparisonRows.hasComparison,
-		isLoading: report.isLoading || ( comparisonEnabled && isAwaitingData( comparison ) ),
+		isLoading: report.isLoading || ( comparisonEnabled && comparison.isLoading ),
 		isFetching: report.isFetching || comparison.isFetching,
 		isError: report.isError || comparison.isError,
 		error: report.error ?? comparison.error,

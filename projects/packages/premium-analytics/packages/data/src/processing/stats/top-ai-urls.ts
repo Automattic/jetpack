@@ -21,12 +21,12 @@ export type StatsTopAiUrlsReport = {
 };
 
 export type StatsTopAiUrlComparison = StatsTopAiUrl & {
-	/** AI requests served in the comparison period; `undefined` when the URL had none there. */
+	/** AI requests served in the comparison period; `undefined` when the template returned no row for the URL there. */
 	previousValue?: number;
 };
 
 export type StatsAiUrlRequestsReport = {
-	/** The asked-for URLs that had requests in the window, in no particular order. */
+	/** The asked-for URLs that had any request in the window, AI or not, in no particular order. */
 	data: StatsTopAiUrl[];
 };
 

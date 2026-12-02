@@ -117,6 +117,51 @@ describe( 'TopAiPages', () => {
 			await expect( screen.findByText( '+100%' ) ).resolves.toBeVisible();
 			expect( byUrlPath() ).toContain( `end=${ comparisonEnd }` );
 		} );
+
+		it( 'drops the changes when the comparison is turned off', async () => {
+			const { rerender } = renderWidget( getDefaultQueryParams( true, 'last-7-days' ) );
+			await expect( screen.findByText( '+100%' ) ).resolves.toBeVisible();
+
+			rerender(
+				<TopAiPages
+					attributes={ { reportParams: getDefaultQueryParams( false, 'last-7-days' ) } }
+				/>
+			);
+
+			expect( screen.getByText( '/robots.txt' ) ).toBeInTheDocument();
+			expect( screen.queryByText( '+100%' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'counts only the new period’s pages in the comparison period after the range changes', async () => {
+			const week = getDefaultQueryParams( true, 'last-7-days' );
+			const month = getDefaultQueryParams( true, 'last-30-days' );
+			const monthStart = `start=${ month.from?.slice( 0, 10 ) }`;
+			mockApiFetch.mockImplementation( ( { path }: { path: string } ) => {
+				if ( path.includes( 'template=edge-bot-requests-by-url' ) ) {
+					return Promise.resolve( BY_URL_RESPONSE );
+				}
+				return Promise.resolve(
+					path.includes( monthStart ) ? [ { url: '/new-page', ai_requests: '50' } ] : URLS_RESPONSE
+				);
+			} );
+
+			const { rerender } = renderWidget( week );
+			await expect( screen.findByText( '+100%' ) ).resolves.toBeVisible();
+			rerender( <TopAiPages attributes={ { reportParams: month } } /> );
+			await expect( screen.findByText( '/new-page' ) ).resolves.toBeInTheDocument();
+
+			const monthComparisonStart = `start=${ month.compare_from?.slice( 0, 10 ) }`;
+			const monthComparisonPaths = mockApiFetch.mock.calls
+				.map( ( [ call ] ) => decodeURIComponent( call.path as string ) )
+				.filter(
+					path =>
+						path.includes( 'template=edge-bot-requests-by-url' ) &&
+						path.includes( monthComparisonStart )
+				);
+			expect( monthComparisonPaths ).toHaveLength( 1 );
+			expect( monthComparisonPaths[ 0 ] ).toContain( 'urls[0]=/new-page' );
+			expect( monthComparisonPaths[ 0 ] ).not.toContain( '/about' );
+		} );
 	} );
 
 	it( 'shows the shared empty state rather than an empty list', async () => {
