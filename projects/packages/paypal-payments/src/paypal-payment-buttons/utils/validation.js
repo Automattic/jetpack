@@ -22,7 +22,7 @@ export const MAX_NAME_LENGTH = 127;
 export const MAX_DESCRIPTION_LENGTH = 2048;
 // PayPal rejects a longer return URL with a 400.
 export const MAX_RETURN_URL_LENGTH = 1024;
-// Caps the Product ID input. The server answers a longer one with product_id_too_long.
+// The server rejects a longer Product ID with product_id_too_long.
 export const MAX_PRODUCT_ID_LENGTH = 50;
 // PayPal rejects a higher maximum quantity with a 400.
 export const MAX_QUANTITY = 100;
@@ -139,6 +139,24 @@ export function validateDescription( value ) {
 			/* translators: %d: maximum number of characters allowed for the description */
 			__( 'Description must be %d characters or fewer.', 'jetpack-paypal-payments' ),
 			MAX_DESCRIPTION_LENGTH
+		);
+	}
+
+	return null;
+}
+
+/**
+ * Validate a product id (optional field).
+ *
+ * @param {string} value - The product id.
+ * @return {string|null} Error message or null if valid.
+ */
+export function validateProductId( value ) {
+	if ( value && value.length > MAX_PRODUCT_ID_LENGTH ) {
+		return sprintf(
+			/* translators: %d: maximum number of characters allowed for the product id */
+			__( 'Product ID must be %d characters or fewer.', 'jetpack-paypal-payments' ),
+			MAX_PRODUCT_ID_LENGTH
 		);
 	}
 
@@ -430,6 +448,7 @@ export const NON_CHECKOUT_ERROR_KEYS = [
 	'productDescription',
 	'currencyCode',
 	'returnUrl',
+	'productId',
 ];
 
 /**
@@ -473,6 +492,7 @@ export function hasCheckoutOptionError( errors ) {
  * @param {string}  fields.productName             - Product name.
  * @param {string}  fields.price                   - Product price.
  * @param {string}  fields.productDescription      - Product description.
+ * @param {string}  fields.productId               - Product id (SKU).
  * @param {string}  fields.returnUrl               - Post-payment redirect.
  * @param {string}  fields.currencyCode            - ISO currency code.
  * @param {boolean} fields.variantPricingOn        - Whether options carry their own prices.
@@ -500,6 +520,7 @@ export function getValidationErrors( {
 	productName,
 	price,
 	productDescription,
+	productId,
 	returnUrl,
 	currencyCode,
 	variantPricingOn,
@@ -528,6 +549,7 @@ export function getValidationErrors( {
 		// it - an error on an invisible field would disable Save with nothing to fix.
 		price: variantPricingOn ? null : validatePrice( price, currency ),
 		productDescription: validateDescription( productDescription ),
+		productId: validateProductId( productId ),
 		returnUrl: validateReturnUrl( returnUrl ),
 		// PREFERENCE takes its rate from the merchant's PayPal profile.
 		taxValue:

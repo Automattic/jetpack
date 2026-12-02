@@ -2753,17 +2753,15 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( setAttributes ).toHaveBeenCalledWith( { productName: 'T' } );
 		} );
 
-		it( 'writes the product id and caps it at 50', async () => {
+		it( 'keeps a pasted product id over the limit', async () => {
 			const user = userEvent.setup();
-
+			const pasted = 'abcdefghi1'.repeat( 6 );
 			render( <Edit attributes={ {} } setAttributes={ setAttributes } /> );
 
-			const idInput = await screen.findByLabelText( 'Product ID (optional)' );
-			await user.type( idInput, 'S' );
+			await user.click( await screen.findByLabelText( 'Product ID (optional)' ) );
+			await user.paste( pasted );
 
-			expect( setAttributes ).toHaveBeenCalledWith( { productId: 'S' } );
-			// A longer id comes back from the server as product_id_too_long.
-			expect( idInput ).toHaveAttribute( 'maxlength', '50' );
+			expect( setAttributes ).toHaveBeenCalledWith( { productId: pasted } );
 		} );
 
 		it( 'holds the payment back while the form is invalid', async () => {
@@ -6985,6 +6983,25 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				'jetpack-paypal-payment-buttons__has-error'
 			);
 		} );
+
+		it( 'shows the product id error once the field is left', async () => {
+			const user = userEvent.setup();
+			const tooLong = 'Product ID must be 50 characters or fewer.';
+			renderForm( { productId: 'x'.repeat( 51 ) } );
+
+			const field = await screen.findByLabelText( 'Product ID (optional)' );
+			expect(
+				control( 'Product ID (optional)' ).getByText( '51 / 50 characters' )
+			).toBeInTheDocument();
+			expect( screen.queryByText( tooLong ) ).not.toBeInTheDocument();
+
+			await visit( user, field );
+
+			expect( control( 'Product ID (optional)' ).getByText( tooLong ) ).toBeInTheDocument();
+			expect( screen.getByTestId( 'control-Product ID (optional)' ) ).toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
+		} );
 	} );
 
 	// A key of validationErrors has to reach both the save gate and a control's `help`,
@@ -7094,6 +7111,13 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				message: 'Return URL must be a valid URL (e.g., https://example.com/thank-you).',
 				carrier: 'components-base-control__help',
 				visit: 'Return URL (optional)',
+			},
+			productId: {
+				attributes: { productId: 'x'.repeat( 51 ) },
+				testId: 'control-Product ID (optional)',
+				message: 'Product ID must be 50 characters or fewer.',
+				carrier: 'components-base-control__help',
+				visit: 'Product ID (optional)',
 			},
 			maxQuantity: {
 				attributes: { adjustableQuantity: true, maxQuantity: 101 },
@@ -9355,23 +9379,38 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( detail( 'Used on' ) ).toBe( '—' );
 		} );
 
+		const longId = 'abcdefghi1'.repeat( 6 );
+
 		// A closed form would hide the error, and the details view has nowhere to show it.
-		it( 'opens on the form when the saved link has something to fix, and says what is wrong', async () => {
-			mockResource( { id: 'PLB-DETAIL1', embeds: 0, attributes: saved } );
+		it.each( [
+			// Blanked in the block. PayPal still has the name.
+			[ 'Product Name', { productName: '' }, saved, 'Product name is required.' ],
+			// A link made at PayPal can carry an id over 50 characters.
+			[
+				'Product ID (optional)',
+				{ productId: longId },
+				{ ...saved, productId: longId },
+				'Product ID must be 50 characters or fewer.',
+			],
+		] )(
+			'opens on the form when the saved link has something to fix, and says what is wrong in %s',
+			async ( label, overrides, readBack, message ) => {
+				mockResource( { id: 'PLB-DETAIL1', embeds: 0, attributes: readBack } );
 
-			render(
-				<Edit
-					attributes={ { ...saved, productName: '' } }
-					setAttributes={ setAttributes }
-					clientId="a"
-				/>
-			);
+				render(
+					<Edit
+						attributes={ { ...saved, ...overrides } }
+						setAttributes={ setAttributes }
+						clientId="a"
+					/>
+				);
 
-			await expect( screen.findByLabelText( 'Product Name' ) ).resolves.toBeInTheDocument();
-			expect( screen.queryByText( 'Hosted ID' ) ).not.toBeInTheDocument();
-			// Nothing has been touched yet, and a saved link still says what is wrong.
-			expect( screen.getByText( 'Product name is required.' ) ).toBeInTheDocument();
-		} );
+				await expect( screen.findByLabelText( label ) ).resolves.toBeInTheDocument();
+				expect( screen.queryByText( 'Hosted ID' ) ).not.toBeInTheDocument();
+				// Nothing has been touched yet, and a saved link still says what is wrong.
+				expect( control( label ).getByText( message ) ).toBeInTheDocument();
+			}
+		);
 
 		// The screen is chosen when the block first sees the link. Chosen per render, the
 		// details would replace the form on the keystroke that fixes the error.

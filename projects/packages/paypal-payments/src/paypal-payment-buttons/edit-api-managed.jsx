@@ -1260,8 +1260,8 @@ export default function ApiManagedEdit( {
 					hasPayment={ !! resourceId }
 				/>
 			</PanelBody>
-			{ /* A closed panel renders no children, so open it when an option needs
-			     fixing - otherwise the error is invisible on a saved button. */ }
+			{ /* A closed panel renders no children, so open it when a variant needs
+			     fixing - otherwise its error is invisible on a saved button. */ }
 			<PanelBody
 				title={ __( 'Product Options', 'jetpack-paypal-payments' ) }
 				initialOpen={ ! hasButton || variantErrors.length > 0 }
@@ -1270,9 +1270,21 @@ export default function ApiManagedEdit( {
 					label={ __( 'Product ID (optional)', 'jetpack-paypal-payments' ) }
 					value={ productId || '' }
 					onChange={ value => setAttributes( { productId: value } ) }
+					onBlur={ () => markTouched( 'productId' ) }
 					disabled={ isBusy }
-					maxLength={ MAX_PRODUCT_ID_LENGTH }
 					placeholder={ __( 'SKU number or other identifiers', 'jetpack-paypal-payments' ) }
+					help={
+						errorFor( 'productId' ) ||
+						sprintf(
+							/* translators: 1: current character count, 2: maximum allowed */
+							__( '%1$d / %2$d characters', 'jetpack-paypal-payments' ),
+							( productId || '' ).length,
+							MAX_PRODUCT_ID_LENGTH
+						)
+					}
+					className={
+						errorFor( 'productId' ) ? 'jetpack-paypal-payment-buttons__has-error' : undefined
+					}
 				/>
 				<VariantBuilder
 					enabled={ variantsEnabled }
