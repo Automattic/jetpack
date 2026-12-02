@@ -496,41 +496,59 @@ class Util {
 		// Parse blocks using WordPress core function.
 		$blocks = parse_blocks( $content );
 
-		// Recursively modify contact form blocks.
-		$modified_blocks = self::modify_contact_form_blocks_recursive( $blocks, $new_attr );
+		$modified_blocks = self::map_contact_form_block_attributes(
+			$blocks,
+			static function ( array $attrs ) use ( $new_attr ): array {
+				return array_merge( $attrs, $new_attr );
+			}
+		);
 
 		// Serialize back to block markup.
 		return serialize_blocks( $modified_blocks );
 	}
 
 	/**
-	 * Recursively modifies contact form blocks to add new attributes.
+	 * Replace the attributes of every jetpack/contact-form block, searching inner blocks too.
 	 *
-	 * @param array $blocks    Array of parsed blocks.
-	 * @param array $new_attr  New attributes to add.
-	 * @return array Modified blocks array.
+	 * @since $$next-version$$
+	 *
+	 * @param array    $blocks   Parsed blocks.
+	 * @param callable $callback Takes a form block's attributes and returns their replacement.
+	 * @return array The blocks, with each form block's attributes replaced.
 	 */
-	private static function modify_contact_form_blocks_recursive( $blocks, $new_attr ) {
-		foreach ( $blocks as &$block ) {
-			// Check if this is a contact form block.
-			if ( 'jetpack/contact-form' === $block['blockName'] ) {
-				// Merge new attributes with existing ones.
-				$block['attrs'] = array_merge(
-					$block['attrs'] ?? array(),
-					$new_attr
-				);
+	public static function map_contact_form_block_attributes( array $blocks, callable $callback ): array {
+		foreach ( $blocks as $index => $block ) {
+			if ( 'jetpack/contact-form' === ( $block['blockName'] ?? null ) ) {
+				$blocks[ $index ]['attrs'] = $callback( is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array() );
 			}
 
-			// Recursively process inner blocks.
-			if ( ! empty( $block['innerBlocks'] ) ) {
-				$block['innerBlocks'] = self::modify_contact_form_blocks_recursive(
-					$block['innerBlocks'],
-					$new_attr
-				);
+			if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
+				$blocks[ $index ]['innerBlocks'] = self::map_contact_form_block_attributes( $block['innerBlocks'], $callback );
 			}
 		}
 
 		return $blocks;
+	}
+
+	/**
+	 * Attributes of every jetpack/contact-form block, in document order, searching inner blocks too.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @return array[]
+	 */
+	public static function get_contact_form_block_attributes( array $blocks ): array {
+		$forms = array();
+		self::map_contact_form_block_attributes(
+			$blocks,
+			static function ( array $attrs ) use ( &$forms ): array {
+				$forms[] = $attrs;
+				return $attrs;
+			}
+		);
+
+		return $forms;
 	}
 
 	/**

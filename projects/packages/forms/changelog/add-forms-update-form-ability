@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Abilities: Add update-form to change a form's title, fields, messages, status, notification email and redirect. get-form now returns the form's block content and lists fields without labels.
