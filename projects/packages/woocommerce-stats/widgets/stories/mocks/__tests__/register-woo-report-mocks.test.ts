@@ -7,7 +7,13 @@ import apiFetch from '@wordpress/api-fetch';
  */
 import { fetchReportConversionRate } from '../../../../src/reports/api/report-conversion-rate-fetch';
 import { fetchReportCustomers } from '../../../../src/reports/api/report-customers-fetch';
+import { fetchReportOrders } from '../../../../src/reports/api/report-orders-fetch';
 import { fetchReportProducts } from '../../../../src/reports/api/report-products-fetch';
+import {
+	FULFILLED_ORDERS_FILTER,
+	PAYMENT_STATUS_FILTERS,
+	UNFULFILLED_ORDERS_FILTER,
+} from '../../../../src/reports/utils/order-filters';
 import {
 	BOOKINGS_FILTER,
 	PHYSICAL_PRODUCTS_FILTER,
@@ -203,6 +209,44 @@ it( 'moves the margin and keeps total sales above net sales', async () => {
 	withOrders.forEach( row =>
 		expect( Number( row.total_sales ) ).toBeGreaterThan( Number( row.orders_value_net ) )
 	);
+} );
+
+describe( 'orders report filtered by order status', () => {
+	const ordersParams = { ...PRIMARY_WINDOW, interval: STORY_PARAMS.interval };
+
+	it( 'splits the store between fulfilled and unfulfilled orders', async () => {
+		const store = await fetchReportOrders( ordersParams );
+		const fulfilled = await fetchReportOrders( {
+			...ordersParams,
+			filters: [ FULFILLED_ORDERS_FILTER ],
+		} );
+		const unfulfilled = await fetchReportOrders( {
+			...ordersParams,
+			filters: [ UNFULFILLED_ORDERS_FILTER ],
+		} );
+
+		expect( Number( fulfilled.summary.orders_no ) ).toBeLessThan(
+			Number( store.summary.orders_no )
+		);
+		expect( Number( unfulfilled.summary.orders_no ) ).toBeLessThan(
+			Number( fulfilled.summary.orders_no )
+		);
+		expect( Number( unfulfilled.summary.orders_no ) ).toBeGreaterThan( 0 );
+	} );
+
+	it( 'adds pending orders to the unpaid revenue only for the payment status filter', async () => {
+		const store = await fetchReportOrders( ordersParams );
+		const withPending = await fetchReportOrders( {
+			...ordersParams,
+			filters: PAYMENT_STATUS_FILTERS,
+		} );
+
+		expect( Number( withPending.summary.unpaid_net_sales ) ).toBeGreaterThan(
+			Number( store.summary.unpaid_net_sales )
+		);
+		expect( withPending.summary.paid_net_sales ).toBe( store.summary.paid_net_sales );
+		expect( withPending.summary.refunds ).toBe( store.summary.refunds );
+	} );
 } );
 
 it( 'ranks products by net revenue and honours `limit`', async () => {
