@@ -83,24 +83,21 @@ function settle( job: Job, outcome: 'resolve' | 'reject', value: unknown ) {
 /**
  * Take the next reads off the queue, oldest first, keeping each read's group mates with it.
  *
- * @param size - How many reads to take; a group may run past it.
+ * @param size - How many reads to take; a group that would overrun it waits for the next batch.
  * @return The batch's reads.
  */
 function takeBatch( size: number ): Job[] {
 	const jobs: Job[] = [];
 	while ( jobs.length < size && queue.length ) {
-		const job = queue.shift() as Job;
-		jobs.push( job );
+		const { group } = queue[ 0 ];
 		// A widget's two periods land together, so its chart is drawn once rather than twice.
-		if ( size > 1 && job.group ) {
-			for ( let i = 0; i < queue.length; ) {
-				if ( queue[ i ].group === job.group ) {
-					jobs.push( ...queue.splice( i, 1 ) );
-				} else {
-					i++;
-				}
-			}
+		const unit = size > 1 && group ? queue.filter( job => job.group === group ) : [ queue[ 0 ] ];
+		// The route rejects a batch past its size, so a group that would overrun one starts the next.
+		if ( jobs.length && jobs.length + unit.length > size ) {
+			break;
 		}
+		unit.forEach( job => queue.splice( queue.indexOf( job ), 1 ) );
+		jobs.push( ...unit );
 	}
 	return jobs;
 }

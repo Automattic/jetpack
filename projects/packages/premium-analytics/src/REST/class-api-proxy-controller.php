@@ -467,7 +467,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	private function fetch_batched_reads( array $pending ): array {
 		$results = array();
 
-		// An older Connection package loaded by another plugin lacks the parallel client: answer one by one.
+		// Guarded as `batch_size()` is, since the route can be posted to by hand.
 		if ( ! method_exists( Client::class, 'wpcom_json_api_get_multiple_as_blog' ) ) {
 			foreach ( $pending as $index => $read ) {
 				$results[ $index ] = $this->handle_data_request( $read['request'] );

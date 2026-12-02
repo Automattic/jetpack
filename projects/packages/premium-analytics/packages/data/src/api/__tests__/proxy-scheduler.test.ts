@@ -80,26 +80,30 @@ describe( 'proxy scheduler', () => {
 		] );
 	} );
 
-	it( "sends a widget's two periods in one batch, even past the batch size", async () => {
-		const { scheduler, apiFetch } = await load();
-		apiFetch.mockImplementation( ( async ( { data }: { data?: { requests: string[] } } ) =>
-			data?.requests.map( () => ( { status: 200, body: 'ok' } ) ) ) as typeof apiFetchType );
+	it.each( [ 10, 20 ] )(
+		"keeps a widget's two periods in one batch without overrunning a batch size of %p",
+		async size => {
+			const { scheduler, apiFetch } = await load();
+			setServer( size );
+			apiFetch.mockImplementation( ( async ( { data }: { data?: { requests: string[] } } ) =>
+				data?.requests.map( () => ( { status: 200, body: 'ok' } ) ) ) as typeof apiFetchType );
 
-		// The pair arrives as the tenth and eleventh reads, so a plain cut at ten would split it.
-		Array.from( { length: 9 }, ( _, i ) =>
-			scheduler.scheduleProxyGet( `${ PROXY }/v1.1/stats/r${ i }`, `widget-${ i }` )
-		);
-		scheduler.scheduleProxyGet( `${ PROXY }/v1.1/stats/chart?p=1`, 'chart' );
-		const comparison = scheduler.scheduleProxyGet( `${ PROXY }/v1.1/stats/chart?c=1`, 'chart' );
-		jest.runOnlyPendingTimers();
+			// The pair arrives as the last read that fits and the one after it.
+			Array.from( { length: size - 1 }, ( _, i ) =>
+				scheduler.scheduleProxyGet( `${ PROXY }/v1.1/stats/r${ i }`, `widget-${ i }` )
+			);
+			scheduler.scheduleProxyGet( `${ PROXY }/v1.1/stats/chart?p=1`, 'chart' );
+			const comparison = scheduler.scheduleProxyGet( `${ PROXY }/v1.1/stats/chart?c=1`, 'chart' );
+			jest.runOnlyPendingTimers();
 
-		await expect( comparison ).resolves.toBe( 'ok' );
-		const [ first ] = batchPaths( apiFetch );
-		expect( first ).toHaveLength( 11 );
-		expect( first ).toEqual(
-			expect.arrayContaining( [ '/v1.1/stats/chart?p=1', '/v1.1/stats/chart?c=1' ] )
-		);
-	} );
+			await expect( comparison ).resolves.toBe( 'ok' );
+			expect( batchPaths( apiFetch ).map( paths => paths.length ) ).toEqual( [ size - 1, 2 ] );
+			expect( batchPaths( apiFetch )[ 1 ] ).toEqual( [
+				'/v1.1/stats/chart?p=1',
+				'/v1.1/stats/chart?c=1',
+			] );
+		}
+	);
 
 	it.each( [
 		[ 'the route is missing', failedResponse( 404, { code: 'rest_no_route' } ) ],

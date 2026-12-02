@@ -769,7 +769,7 @@ class Client {
 
 	/**
 	 * Run a GET through `WP_Http::request()`'s preparation: its defaults and filters, the URL and
-	 * external-request checks, SSL and proxy settings.
+	 * external-request checks, SSL and proxy settings. Mirrors WordPress 7.1 and Requests 2.0.17; diff against them on upgrade.
 	 *
 	 * @param string $url  The signed request URL.
 	 * @param array  $args The signed request arguments.
