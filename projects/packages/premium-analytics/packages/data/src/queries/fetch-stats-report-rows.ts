@@ -113,7 +113,7 @@ export async function fetchStatsClicksRows(
 export async function fetchStatsAiCompanies(
 	params: StatsReportParams
 ): Promise< StatsAiCompany[] > {
-	const report = await fetchReport( statsAiCompaniesQuery( withoutComparison( params ) ) );
+	const report = await fetchReport( statsAiCompaniesQuery( params ) );
 	return report.data;
 }
 
