@@ -1,5 +1,6 @@
 import { formatCurrency, formatNumber } from '@automattic/number-formatters';
 import { DataViews } from '@wordpress/dataviews';
+import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { ButtonLink, Card, Link, Notice, Spinner, Stack, Text } from '@wordpress/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -179,10 +180,16 @@ export default function Subscribers() {
 	} else if ( ! total && ! isPlaceholderData ) {
 		content = (
 			<Text>
-				{ __( 'You don’t have any paid subscribers yet.', 'jetpack-monetize' ) }{ ' ' }
-				<Link href={ getDocUrl( 'payments' ) } openInNewTab>
-					{ __( 'Learn how to collect payments', 'jetpack-monetize' ) }
-				</Link>
+				{ createInterpolateElement(
+					__(
+						'You don’t have any paid subscribers yet. Learn how to <payments>collect payments</payments> or <newsletter>start a paid newsletter</newsletter>.',
+						'jetpack-monetize'
+					),
+					{
+						payments: <Link href={ getDocUrl( 'payments' ) } openInNewTab />,
+						newsletter: <Link href={ getDocUrl( 'paidNewsletter' ) } openInNewTab />,
+					}
+				) }
 			</Text>
 		);
 	} else {
