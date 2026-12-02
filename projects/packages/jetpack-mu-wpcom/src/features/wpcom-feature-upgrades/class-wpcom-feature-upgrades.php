@@ -54,6 +54,13 @@ class WPCOM_Feature_Upgrades {
 	const MONETIZE_PLAN_FEATURE = 'wordads-instant';
 
 	/**
+	 * The `source` the plan upgrade flow passes on to checkout, so purchases made from these links can be attributed.
+	 *
+	 * @var string
+	 */
+	const SOURCE = 'my-jetpack';
+
+	/**
 	 * Plans with none above them: Commerce, and Woo Hosted Pro, whose stores the upgrade flow keeps on Woo Hosted plans.
 	 *
 	 * Slugs, because `Current_Plan` gives Commerce the same `business` class as Business.
@@ -90,7 +97,7 @@ class WPCOM_Feature_Upgrades {
 			return array(
 				'path' => '',
 				'name' => 'WordPress.com', // Product name, do not translate.
-				'url'  => $page::get_plan_upgrade_url( $back_url ),
+				'url'  => add_query_arg( 'source', self::SOURCE, $page::get_plan_upgrade_url( $back_url ) ),
 			);
 		}
 
@@ -151,6 +158,7 @@ class WPCOM_Feature_Upgrades {
 					'feature'     => $feature,
 					'back_to'     => $back,
 					'redirect_to' => $back,
+					'source'      => self::SOURCE,
 				)
 			),
 			'https://wordpress.com/setup/plan-upgrade'
@@ -183,6 +191,7 @@ class WPCOM_Feature_Upgrades {
 				'siteSlug'    => rawurlencode( $site_slug ),
 				'back_to'     => $my_jetpack,
 				'redirect_to' => $my_jetpack,
+				'source'      => self::SOURCE,
 			),
 			'https://wordpress.com/setup/plan-upgrade'
 		);

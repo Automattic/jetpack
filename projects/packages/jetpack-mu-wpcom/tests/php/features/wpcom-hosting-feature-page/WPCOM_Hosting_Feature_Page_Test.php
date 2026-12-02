@@ -532,6 +532,7 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 		$this->assertStringStartsWith( 'https://wordpress.com/setup/plan-upgrade?', $upgrade['url'] );
 		$this->assertSame( 'WordPress.com', $upgrade['name'] );
 		$this->assertSame( $plan_feature, $query['feature'] );
+		$this->assertSame( 'my-jetpack', $query['source'] );
 		$this->assertStringEndsWith( $live, $query['redirect_to'] );
 		// The flow only honors a Back link on the site's own host, which it reads from siteSlug.
 		$this->assertSame( explode( '::', $query['siteSlug'] )[0], wp_parse_url( $query['back_to'], PHP_URL_HOST ) );

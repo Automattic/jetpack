@@ -93,6 +93,7 @@ class Jetpack_Mu_Wpcom_Test extends TestCase {
 				'siteSlug'    => $host,
 				'back_to'     => $my_jetpack,
 				'redirect_to' => $my_jetpack,
+				'source'      => 'my-jetpack',
 			),
 			$query
 		);
