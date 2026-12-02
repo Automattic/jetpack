@@ -1293,30 +1293,53 @@ const MOCK_TOP_AI_URLS = [
 	[ '/contact/', 455 ],
 ].map( ( [ url, ai_requests ] ) => ( { url, ai_requests: String( ai_requests ) } ) );
 
-/** One row per bot, as the `ai-providers-with-drill` template answers, counts as strings. */
-const MOCK_AI_PROVIDERS = [
-	[ 'OpenAI', 'GPTBot', 'AI Crawler', 18420 ],
-	[ 'OpenAI', 'ChatGPT-User', 'AI Assistant', 6310 ],
-	[ 'OpenAI', 'OAI-SearchBot', 'AI Search', 2204 ],
-	[ 'Anthropic', 'ClaudeBot', 'AI Crawler', 12950 ],
-	[ 'Anthropic', 'Claude-User', 'AI Assistant', 1876 ],
-	[ 'Meta', 'meta-externalagent', 'AI Crawler', 9480 ],
-	[ 'Perplexity', 'PerplexityBot', 'AI Search', 5120 ],
-	[ 'Perplexity', 'Perplexity-User', 'AI Assistant', 940 ],
-	[ 'Amazon', 'Amazonbot', 'AI Crawler', 4730 ],
-	[ 'ByteDance', 'Bytespider', 'AI Crawler', 3890 ],
-	[ 'Google', 'Google-Extended', 'AI Crawler', 3105 ],
-	[ 'Apple', 'Applebot-Extended', 'AI Crawler', 2260 ],
-	[ 'Mistral', 'MistralAI-User', 'AI Assistant', 1430 ],
-	[ 'Cohere', 'cohere-ai', 'AI Crawler', 870 ],
-	[ 'DuckDuckGo', 'DuckAssistBot', 'AI Assistant', 612 ],
-	[ 'You.com', 'YouBot', 'AI Search', 405 ],
-	[ 'Unknown', 'Unknown', 'AI Crawler', 1290 ],
-].map( ( [ bot_owner, bot_name, bot_type, total ] ) => ( {
-	bot_owner,
-	bot_name,
-	bot_type,
-	total: String( total ),
+/** One row per company, as the `ai-companies` template answers, counts as strings. */
+const MOCK_AI_PROVIDERS = (
+	[
+		[
+			'OpenAI',
+			[
+				[ 'GPTBot', 'ai_training', 18420, 640 ],
+				[ 'ChatGPT-User', 'ai_assistants_agents', 6310, 0 ],
+				[ 'OAI-SearchBot', 'ai_search', 2204, 0 ],
+			],
+		],
+		[
+			'Anthropic',
+			[
+				[ 'ClaudeBot', 'ai_training', 12950, 310 ],
+				[ 'Claude-User', 'ai_assistants_agents', 1876, 0 ],
+			],
+		],
+		[ 'Meta', [ [ 'meta-externalagent', 'ai_training', 9480, 2150 ] ] ],
+		[
+			'Perplexity',
+			[
+				[ 'PerplexityBot', 'ai_search', 5120, 0 ],
+				[ 'Perplexity-User', 'ai_assistants_agents', 940, 0 ],
+			],
+		],
+		[ 'Amazon', [ [ 'Amazonbot', 'ai_training', 4730, 0 ] ] ],
+		[ 'ByteDance', [ [ 'Bytespider', 'ai_training', 3890, 4120 ] ] ],
+		[ 'Google', [ [ 'Google-Extended', 'ai_training', 3105, 0 ] ] ],
+		[ 'Apple', [ [ 'Applebot-Extended', 'ai_training', 2260, 0 ] ] ],
+		[ 'Mistral', [ [ 'MistralAI-User', 'ai_assistants_agents', 1430, 0 ] ] ],
+		[ 'Unknown', [ [ 'Unknown', '', 1290, 85 ] ] ],
+		[ 'Cohere', [ [ 'cohere-ai', 'ai_training', 870, 0 ] ] ],
+		[ 'DuckDuckGo', [ [ 'DuckAssistBot', 'ai_assistants_agents', 612, 0 ] ] ],
+		[ 'You.com', [ [ 'YouBot', 'ai_search', 405, 0 ] ] ],
+	] as const
+ ).map( ( [ company, bots ] ) => ( {
+	company_key: company.toLowerCase().replace( /[^a-z0-9]+/g, '-' ),
+	company,
+	crawl_requests: String( bots.reduce( ( sum, bot ) => sum + bot[ 2 ], 0 ) ),
+	blocked: String( bots.reduce( ( sum, bot ) => sum + bot[ 3 ], 0 ) ),
+	bots: bots.map( ( [ bot_name, bot_type, crawl_requests, blocked ] ) => ( {
+		bot_name,
+		bot_type,
+		crawl_requests: String( crawl_requests ),
+		blocked: String( blocked ),
+	} ) ),
 } ) );
 
 /** Bots per group for 30 days, in the `bot-activity` template's display order. */
@@ -1447,7 +1470,7 @@ export function getStatsMock( path: string ): unknown | null {
 		return MOCK_TOP_AI_URLS;
 	}
 
-	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'ai-providers-with-drill' ) {
+	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'ai-companies' ) {
 		return MOCK_AI_PROVIDERS;
 	}
 

@@ -2,22 +2,32 @@
  * Internal dependencies
  */
 import { safeParseFloat } from '../../utils/parsing';
-import { coerceStatsRecord, requireUaQueriesRows } from './utils';
+import { coerceStatsArray, coerceStatsRecord, requireUaQueriesRows } from './utils';
 
-/** The name the template gives a bot or a company the edge could not name. */
+/** The name the template gives a bot the edge could not name. */
 export const AI_PROVIDER_UNKNOWN = 'Unknown';
+
+/** The `key` of the company holding the bots with no known owner. */
+export const AI_PROVIDER_UNKNOWN_KEY = 'unknown';
 
 export type StatsAiProviderBot = {
 	name: string;
-	/** The edge's class for the bot, e.g. "AI Crawler"; empty when it has none. */
+	/** The bot's Bot activity group, e.g. `ai_training`; empty when it has none. */
 	type: string;
+	/** Requests the site served. */
 	requests: number;
+	/** Requests the firewall blocked. */
+	blocked: number;
 };
 
 export type StatsAiProvider = {
-	/** The company, or `AI_PROVIDER_UNKNOWN` for bots with no known owner. */
+	/** A stable slug, e.g. `openai`; `AI_PROVIDER_UNKNOWN_KEY` for bots with no known owner. */
+	key: string;
 	name: string;
+	/** Requests the site served. */
 	requests: number;
+	/** Requests the firewall blocked. */
+	blocked: number;
 	/** Its bots, most requests first. */
 	bots: StatsAiProviderBot[];
 };
@@ -28,37 +38,36 @@ export type StatsAiProvidersReport = {
 };
 
 /**
- * Group an `ai-providers-with-drill` answer of `stats/ua-queries` by company.
+ * Read an `ai-companies` answer of `stats/ua-queries`.
  *
- * The template returns one row per bot, as `{ bot_owner, bot_name, bot_type, total }`.
+ * The template returns one row per company, most requests first, as `{ company_key,
+ * company, crawl_requests, blocked, bots }`.
  *
  * @param response - The endpoint's rows.
  * @return The companies, each with its bots.
  */
 export function sanitizeStatsAiProvidersResponse( response: unknown ): StatsAiProvidersReport {
-	const providers = new Map< string, StatsAiProvider >();
-
-	for ( const item of requireUaQueriesRows( response, 'ai-providers-with-drill' ) ) {
-		const row = coerceStatsRecord( item );
-		const name = String( row.bot_owner ?? '' ) || AI_PROVIDER_UNKNOWN;
-		const requests = safeParseFloat( row.total );
-		const provider = providers.get( name ) ?? { name, requests: 0, bots: [] };
-
-		provider.requests += requests;
-		provider.bots.push( {
-			name: String( row.bot_name ?? '' ) || AI_PROVIDER_UNKNOWN,
-			type: String( row.bot_type ?? '' ),
-			requests,
-		} );
-		providers.set( name, provider );
-	}
-
-	const byRequests = ( a: { requests: number }, b: { requests: number } ) =>
-		b.requests - a.requests;
-
 	return {
-		data: [ ...providers.values() ]
-			.map( provider => ( { ...provider, bots: [ ...provider.bots ].sort( byRequests ) } ) )
-			.sort( byRequests ),
+		data: requireUaQueriesRows( response, 'ai-companies' ).map( item => {
+			const row = coerceStatsRecord( item );
+			const key = String( row.company_key ?? '' ) || AI_PROVIDER_UNKNOWN_KEY;
+
+			return {
+				key,
+				name: String( row.company ?? '' ) || key,
+				requests: safeParseFloat( row.crawl_requests ),
+				blocked: safeParseFloat( row.blocked ),
+				bots: coerceStatsArray( row.bots ).map( botItem => {
+					const bot = coerceStatsRecord( botItem );
+
+					return {
+						name: String( bot.bot_name ?? '' ) || AI_PROVIDER_UNKNOWN,
+						type: String( bot.bot_type ?? '' ),
+						requests: safeParseFloat( bot.crawl_requests ),
+						blocked: safeParseFloat( bot.blocked ),
+					};
+				} ),
+			};
+		} ),
 	};
 }
