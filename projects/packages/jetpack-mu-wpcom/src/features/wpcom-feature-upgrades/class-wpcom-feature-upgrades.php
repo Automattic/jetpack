@@ -42,9 +42,11 @@ class WPCOM_Feature_Upgrades {
 	/**
 	 * My Jetpack features that no WordPress.com plan includes, so they get no upgrade.
 	 *
+	 * Search is here because My Jetpack sells Instant Search, which no plan includes.
+	 *
 	 * @var string[]
 	 */
-	const UNSOLD_FEATURES = array( 'boost', 'crm' );
+	const UNSOLD_FEATURES = array( 'boost', 'crm', 'search' );
 
 	/**
 	 * The slug the Monetize page's upgrade links pass to `jetpack_feature_upgrade`.
