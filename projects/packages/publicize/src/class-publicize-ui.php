@@ -496,7 +496,7 @@ jQuery( function($) {
 				<?php endif; ?>
 				<textarea name="wpas_title" id="wpas-title"><?php echo esc_textarea( $title ); ?></textarea>
 				<?php if ( $templates_enabled ) : ?>
-					<p><?php esc_html_e( 'Leave empty to use the default message for each connection.', 'jetpack-publicize-pkg' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Leave empty to use the default message for each connection.', 'jetpack-publicize-pkg' ); ?></p>
 				<?php endif; ?>
 				<?php if ( $templates_enabled && ! empty( $placeholders ) ) : ?>
 					<details class="publicize-placeholders-help">
