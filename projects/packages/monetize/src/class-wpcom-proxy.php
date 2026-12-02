@@ -1,6 +1,6 @@
 <?php
 /**
- * Local REST routes that forward the dashboard's WordPress.com API calls as the current user.
+ * Local REST routes that forward the dashboard's WordPress.com API calls.
  *
  * @package automattic/jetpack-monetize
  */
@@ -56,9 +56,10 @@ class WPCOM_Proxy {
 	 * @param string       $path    Route pattern under `/sites/<id>/`, e.g. `memberships/product/(?P<id>\d+)`.
 	 * @param string|array $methods HTTP methods the route accepts.
 	 * @param array        $args    Route args: only these and `_locale` are forwarded, once validated and sanitized.
+	 * @param string       $context 'user' to send it with the current user's token, or 'blog' with the site's.
 	 * @return bool Whether the route was registered.
 	 */
-	public static function register_route( $api, $path, $methods, array $args = array() ) {
+	public static function register_route( $api, $path, $methods, array $args = array(), $context = 'user' ) {
 		if ( ! isset( self::APIS[ $api ] ) ) {
 			/* translators: %s is a WordPress.com API, such as wpcom/v2. */
 			$message = sprintf( __( 'Unknown WordPress.com API "%s".', 'jetpack-monetize' ), $api );
@@ -71,8 +72,8 @@ class WPCOM_Proxy {
 			'/' . self::REST_BASE . '/' . $api . '/' . $path,
 			array(
 				'methods'             => $methods,
-				'callback'            => static function ( WP_REST_Request $request ) use ( $api ) {
-					return self::forward( $api, $request );
+				'callback'            => static function ( WP_REST_Request $request ) use ( $api, $context ) {
+					return self::forward( $api, $request, $context );
 				},
 				'permission_callback' => array( Dashboard::class, 'can_manage' ),
 				// apiFetch adds `_locale=user` to every request, so WordPress.com answers in the user's language.
@@ -87,17 +88,18 @@ class WPCOM_Proxy {
 	}
 
 	/**
-	 * Forward a request to its upstream path as the current user.
+	 * Forward a request to its upstream path.
 	 *
 	 * @param string          $api     A key of APIS.
 	 * @param WP_REST_Request $request The request to one of this class's routes.
+	 * @param string          $context 'user' to send it with the current user's token, or 'blog' with the site's.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
-	public static function forward( $api, WP_REST_Request $request ) {
+	public static function forward( $api, WP_REST_Request $request, $context = 'user' ) {
 		$prefix   = '/' . self::REST_NAMESPACE . '/' . self::REST_BASE . '/' . $api . '/';
 		$upstream = substr( $request->get_route(), strlen( $prefix ) );
 
-		return rest_ensure_response( ( new self( $api, $upstream ) )->proxy_request_to_wpcom_as_user( self::with_declared_args_only( $request ) ) );
+		return rest_ensure_response( ( new self( $api, $upstream ) )->proxy_request_to_wpcom( self::with_declared_args_only( $request ), '', 'blog' === $context ? 'blog' : 'user' ) );
 	}
 
 	/**
