@@ -47,7 +47,6 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 	 */
 	public function tear_down() {
 		delete_option( 'podcasting_image' );
-		delete_option( 'podcasting_image_id' );
 		delete_option( 'date_format' );
 		WP_Block_Supports::$block_to_render = null;
 		parent::tear_down();
@@ -199,7 +198,6 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 				'mediaType' => 'video',
 			)
 		);
-		wp_delete_attachment( $attachment_id, true );
 
 		$tags = new \WP_HTML_Tag_Processor( $result );
 		$this->assertTrue( $tags->next_tag( 'IMG' ) );
@@ -218,7 +216,6 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		update_option( 'podcasting_image_id', $attachment_id );
 
 		$result = $this->render( array() );
-		wp_delete_attachment( $attachment_id, true );
 
 		$tags = new \WP_HTML_Tag_Processor( $result );
 		$this->assertTrue( $tags->next_tag( 'IMG' ) );
@@ -252,10 +249,6 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 				),
 			)
 		);
-
-		remove_filter( 'wp_get_attachment_url', $attachment_url, 10 );
-		remove_filter( 'image_downsize', $cdn_url, 10 );
-		wp_delete_attachment( $attachment_id, true );
 
 		$tags = new \WP_HTML_Tag_Processor( $result );
 		$this->assertTrue( $tags->next_tag( 'IMG' ) );
