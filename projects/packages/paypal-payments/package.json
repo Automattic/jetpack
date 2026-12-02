@@ -50,7 +50,7 @@
 		"qrcode": "^1.5.4",
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
-		"webpack": "5.112.2",
+		"webpack": "5.113.0",
 		"webpack-cli": "7.2.1"
 	},
 	"devDependencies": {
@@ -60,7 +60,7 @@
 		"@testing-library/jest-dom": "6.9.1",
 		"@testing-library/react": "16.3.3",
 		"@testing-library/user-event": "14.6.8",
-		"@types/react": "19.3.0",
+		"@types/react": "19.3.3",
 		"@wordpress/block-serialization-default-parser": "6.1.0",
 		"@wordpress/browserslist-config": "7.1.0",
 		"@wordpress/theme": "4.0.0",

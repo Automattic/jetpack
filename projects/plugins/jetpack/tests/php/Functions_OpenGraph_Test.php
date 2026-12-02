@@ -480,6 +480,7 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 		// jetpack-icon.jpg is 500x500, over the 300x157 large-card threshold.
 		$this->assertSame( 'summary_large_image', $tags['twitter:card'] );
 		$this->assertStringContainsString( 'jetpack-icon', $tags['twitter:image'] );
+		$this->assertStringContainsString( 'w=1200', $tags['twitter:image'] );
 	}
 
 	/**

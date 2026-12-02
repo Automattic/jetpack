@@ -293,7 +293,7 @@
 				margin-top: -28px;
 				width: 6px;
 				height: 6px;
-				background-color: var(--color-masterbar-unread-dot-background, #e26f56) !important;
+				background-color: var(--color-masterbar-unread-dot-background, #adbaf3) !important;
 				border-radius: 50px;
 			}
 
@@ -313,7 +313,7 @@
 				width: 6px;
 				height: 6px;
 				border-radius: 50%;
-				background-color: var(--color-masterbar-unread-dot-background, #e26f56);
+				background-color: var(--color-masterbar-unread-dot-background, #adbaf3);
 
 				@media (max-width: 782px) {
 					inset-block-start: calc(50% - 12.67px);
@@ -361,7 +361,7 @@
 				width: 6px;
 				height: 6px;
 				border-radius: 50%;
-				background-color: var(--color-masterbar-unread-dot-background, #e26f56);
+				background-color: var(--color-masterbar-unread-dot-background, #adbaf3);
 
 				@media (max-width: 782px) {
 					inset-block-start: calc(50% - 12.67px);

@@ -1,7 +1,11 @@
 /**
  * External dependencies
  */
-import { isAiProvidersRangeTooLong, useStatsAiProviders } from '@jetpack-premium-analytics/data';
+import {
+	isEdgeWindowTooLong,
+	useStatsAiProviders,
+	withoutComparison,
+} from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
 	WIDGET_ROW_LIMIT,
@@ -45,9 +49,10 @@ function rowAriaLabel( row: LeaderboardRowInput ) {
 
 function TopAiCompaniesInner() {
 	const { reportParams } = useWidgetRootContext();
-	const { primary, isLoading, isFetching, isError, error, refetch } =
-		useStatsAiProviders( reportParams );
-	const isRangeTooLong = isAiProvidersRangeTooLong( reportParams );
+	// The widget shows no comparison yet, so the comparison period is not requested.
+	const params = useMemo( () => withoutComparison( reportParams ), [ reportParams ] );
+	const { primary, isLoading, isFetching, isError, error, refetch } = useStatsAiProviders( params );
+	const isRangeTooLong = isEdgeWindowTooLong( reportParams );
 	// A window too long to request still holds the previous window's rows as placeholder data.
 	const providers = isRangeTooLong ? undefined : primary.data?.data;
 	const rows = useMemo(
@@ -57,13 +62,13 @@ function TopAiCompaniesInner() {
 	const columns = useMemo(
 		() => ( {
 			label: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
-			metric: 'requests' as const,
+			metric: 'crawl-requests' as const,
 		} ),
 		[]
 	);
 	const drillDown = useMemo(
 		() => ( {
-			backLabel: __( 'All companies', 'jetpack-premium-analytics-pkg' ),
+			backLabel: __( 'All AI companies', 'jetpack-premium-analytics-pkg' ),
 			rowAriaLabel,
 		} ),
 		[]

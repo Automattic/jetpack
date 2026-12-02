@@ -482,7 +482,7 @@ class Playground_DB_Importer {
 		}
 
 		// Get the "type map" of the table.
-		$query   = $this->prepare( 'SELECT COLUMN_NAME, COLUMN_TYPE, EXTRA from ' . self::SQLITE_DATA_TYPES_TABLE . ' where `TABLE_NAME`=%s;', $table_name );
+		$query   = $this->prepare( 'SELECT COLUMN_NAME, DATA_TYPE, COLUMN_TYPE, COLUMN_DEFAULT, EXTRA from ' . self::SQLITE_DATA_TYPES_TABLE . ' where `TABLE_NAME`=%s;', $table_name );
 		$results = $this->db->query( $query );
 
 		if ( ! $results ) {
@@ -491,11 +491,15 @@ class Playground_DB_Importer {
 
 		$mysql_map      = array();
 		$auto_increment = array();
+		$defaults       = array();
 
-		// Schema: COLUMN_NAME|COLUMN_TYPE|EXTRA
+		// Schema: COLUMN_NAME|DATA_TYPE|COLUMN_TYPE|COLUMN_DEFAULT|EXTRA
 		while ( $column = $results->fetchArray( SQLITE3_ASSOC ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.FoundInWhileCondition
 			// Map by column name and MySQL type.
 			$mysql_map[ $column['COLUMN_NAME'] ] = $column['COLUMN_TYPE'];
+
+			// Take the default from the site's MySQL schema, not from SQLite. SQLite's can be invalid in MySQL.
+			$defaults[ $column['COLUMN_NAME'] ] = self::get_column_default( $column );
 
 			// Keep AUTO_INCREMENT only where the site's schema has it. A primary key like `id varchar(64)` has none,
 			// and MySQL rejects AUTO_INCREMENT on a non-integer column.
@@ -548,7 +552,7 @@ class Playground_DB_Importer {
 				'type'           => $mysql_map[ $column['name'] ],
 				'sqlite_type'    => $column['type'],
 				'not_null'       => (bool) $column['notnull'],
-				'default'        => $column['dflt_value'],
+				'default'        => $defaults[ $column['name'] ],
 				'primary'        => $is_primary,
 				'auto_increment' => $is_primary && $auto_increment[ $column['name'] ],
 			);
@@ -818,6 +822,47 @@ class Playground_DB_Importer {
 		}
 
 		return $map;
+	}
+
+	/**
+	 * A column's DEFAULT clause value, from its row in the site's MySQL schema.
+	 *
+	 * SQLite's own default can be invalid in MySQL, which rejects the table with ERROR 1067:
+	 * - The legacy SQLite translator gave NOT NULL text columns without a default `DEFAULT ''`,
+	 *   like WPForms' `date_created_gmt datetime NOT NULL`.
+	 * - The SQLite driver 2.2 stored a `bit` default as the string `'0'`, like Ninja Forms' `maintenance bit DEFAULT 0`.
+	 *
+	 * @param array $column The column's COLUMN_DEFAULT, DATA_TYPE, and EXTRA.
+	 *
+	 * @return string|null The default as SQL, or null when the column has none.
+	 */
+	private static function get_column_default( array $column ): ?string {
+		$default = $column['COLUMN_DEFAULT'];
+
+		if ( null === $default ) {
+			return null;
+		}
+
+		$default = (string) $default;
+		$type    = strtolower( (string) $column['DATA_TYPE'] );
+
+		// An expression, like CURRENT_TIMESTAMP.
+		if ( false !== stripos( (string) $column['EXTRA'], 'DEFAULT_GENERATED' ) ) {
+			return $default;
+		}
+
+		// A bit literal, like b'0'.
+		if ( 'bit' === $type && preg_match( "/^b'[01]*'$/i", $default ) ) {
+			return $default;
+		}
+
+		$numeric = array( 'bit', 'tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint', 'decimal', 'numeric', 'float', 'double', 'real' );
+
+		if ( in_array( $type, $numeric, true ) && is_numeric( $default ) ) {
+			return $default;
+		}
+
+		return "'" . str_replace( array( '\\', "'" ), array( '\\\\', "''" ), $default ) . "'";
 	}
 
 	/**

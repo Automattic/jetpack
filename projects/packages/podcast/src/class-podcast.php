@@ -16,7 +16,7 @@ use Automattic\Jetpack\Status\Host;
  */
 class Podcast {
 
-	const PACKAGE_VERSION = '2.2.8';
+	const PACKAGE_VERSION = '2.2.9';
 
 	/**
 	 * Whether the class has been initialized.
@@ -26,16 +26,15 @@ class Podcast {
 	private static $initialized = false;
 
 	/**
-	 * Limit a posts REST query for the podcast category to posts with an audio
-	 * or podcast episode block.
+	 * Limit a posts REST query to posts with an audio or podcast episode block
+	 * when the episode dashboard asks for it.
 	 *
 	 * @param array            $args    WP_Query args.
 	 * @param \WP_REST_Request $request REST request.
 	 * @return array
 	 */
 	public static function limit_episode_query( $args, $request ) {
-		$requested = array_map( 'intval', (array) $request->get_param( 'categories' ) );
-		if ( 1 !== count( $requested ) || 0 === $requested[0] || Customize_Feed::resolve_category_id() !== $requested[0] ) {
+		if ( ! rest_sanitize_boolean( $request->get_param( 'jetpack_podcast_episodes' ) ) ) {
 			return $args;
 		}
 
@@ -60,6 +59,22 @@ class Podcast {
 		$episode = '%' . $wpdb->esc_like( '<!-- wp:jetpack/podcast-episode ' ) . '%';
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared below.
 		return $where . $wpdb->prepare( " AND ( {$wpdb->posts}.post_content LIKE %s OR {$wpdb->posts}.post_content LIKE %s )", $audio, $episode );
+	}
+
+	/**
+	 * Mark posts in the podcast category in the Posts list.
+	 *
+	 * @param string[] $post_states Post states.
+	 * @param \WP_Post $post        Post object.
+	 * @return string[]
+	 */
+	public static function add_episode_post_state( $post_states, $post ) {
+		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+		if ( $category_id > 0 && has_category( $category_id, $post ) ) {
+			$post_states['jetpack_podcast_episode'] = __( 'Podcast episode', 'jetpack-podcast' );
+		}
+
+		return $post_states;
 	}
 
 	/**
@@ -92,6 +107,7 @@ class Podcast {
 
 		if ( is_admin() ) {
 			New_Episode_Prefill::init();
+			add_filter( 'display_post_states', array( __CLASS__, 'add_episode_post_state' ), 10, 2 );
 		}
 
 		$host = new Host();

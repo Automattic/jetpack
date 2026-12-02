@@ -54,7 +54,7 @@ class Jetpack_Subscription_Site {
 	/**
 	 * Stores unset placement options as disabled, so they are autoloaded instead of queried on every request.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param string[] $option_names Option names.
 	 * @return void

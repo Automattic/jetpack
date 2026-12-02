@@ -63,7 +63,7 @@
 		"autorelease": true,
 		"mirror-repo": "Automattic/jetpack-woocommerce-stats",
 		"branch-alias": {
-			"dev-trunk": "0.5.x-dev"
+			"dev-trunk": "0.6.x-dev"
 		},
 		"textdomain": "jetpack-woocommerce-stats-pkg",
 		"version-constants": {
@@ -71,11 +71,6 @@
 		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-woocommerce-stats/compare/v${old}...v${new}"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

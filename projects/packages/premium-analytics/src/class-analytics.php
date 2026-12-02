@@ -24,7 +24,7 @@ use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills;
  */
 class Analytics {
 
-	const PACKAGE_VERSION = '0.19.0';
+	const PACKAGE_VERSION = '0.20.0';
 
 	/**
 	 * Whether the class has been initialized.
@@ -583,6 +583,8 @@ class Analytics {
 			'build_page'   => 'jetpack-premium-analytics',
 			'init_modules' => array( '@jetpack-premium-analytics/init' ),
 			'title'        => self::menu_title(),
+			// Stats puts its titles in breadcrumbs, so a borrowed header doesn't line up, and its saved one can be another view's.
+			'header'       => false,
 			'capability'   => Capabilities::dashboard_page_capability(),
 			'handles'      => array( 'jetpack-script-data', 'wp-api-fetch', 'wp-jp-i18n-loader', 'jp-tracks' ),
 			'load'         => array( static::class, 'load_as_admin_shell_guest' ),

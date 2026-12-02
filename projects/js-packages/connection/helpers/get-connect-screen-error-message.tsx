@@ -32,23 +32,6 @@ export const getRegistrationErrorCode = (
 	return typeof registrationError.name === 'string' ? registrationError.name : undefined;
 };
 
-/**
- * The HTTP status the site's REST API sent with a registration error.
- *
- * Only site-side errors carry one: WordPress.com's registration errors reach the browser with their status as bare `data`.
- *
- * @param {RegistrationError|false} registrationError - The `registrationError` from `useConnection()`.
- * @return {number|undefined} The status, or undefined when the error has none.
- */
-const getRegistrationErrorStatus = (
-	registrationError?: RegistrationError | false
-): number | undefined => {
-	const data: unknown = registrationError ? registrationError.response?.data : undefined;
-	const status: unknown =
-		typeof data === 'object' && data !== null ? ( data as { status?: unknown } ).status : undefined;
-	return typeof status === 'number' ? status : undefined;
-};
-
 // Matches the PHP helper.
 const DESCRIPTION_MAX_LENGTH = 400;
 
@@ -136,7 +119,7 @@ export const getRegistrationErrorDisplay = (
 	isOfflineMode?: boolean
 ): RegistrationErrorDisplay => {
 	const code = getRegistrationErrorCode( registrationError );
-	const status = getRegistrationErrorStatus( registrationError );
+	const status = registrationError ? registrationError.status : undefined;
 	const message = getConnectScreenErrorMessage( code, isOfflineMode, undefined, status );
 	const description = getRegistrationErrorDescription( registrationError );
 
@@ -283,7 +266,7 @@ const siteHttpErrorMessage = ( status: number, siteUrl?: string ): string => {
  * @param {string}  errorCode     - The connection error code, see `getRegistrationErrorCode()`.
  * @param {boolean} isOfflineMode - Whether the site is in offline mode.
  * @param {string}  siteUrl       - For `site_inaccessible_{status}`: the URL WordPress.com tried, when known.
- * @param {number}  status        - The HTTP status the site's REST API sent, read only for the connect endpoint's own permission code.
+ * @param {number}  status        - The HTTP status the site's REST API sent, read only for the connect endpoint's own permission code and for non-JSON answers.
  * @return {import('react').ReactNode} The error message, or undefined if there isn't one.
  */
 export const getConnectScreenErrorMessage = (
@@ -428,8 +411,10 @@ export const getConnectScreenErrorMessage = (
 			);
 	}
 
-	// No status: here a 401/403 with another code comes from another plugin, whose own text says more.
-	const siteFailure = getSiteRequestFailureCause( errorCode );
+	// Only a non-JSON answer's status: a 401/403 with another code comes from another plugin, whose own text says more.
+	const isNonJsonAnswer =
+		errorCode === 'JsonParseError' || errorCode === 'JsonParseAfterRedirectError';
+	const siteFailure = getSiteRequestFailureCause( errorCode, isNonJsonAnswer ? status : undefined );
 	if ( siteFailure ) {
 		return getSiteRequestFailureMessage( siteFailure );
 	}

@@ -244,7 +244,7 @@ async function apiRequest( endpoint, { method = 'GET', body = null, fallbackErro
 
 	if ( ! response.ok ) {
 		const errBody = await response.json().catch( () => null );
-		throw createRequestError( errBody, errorMessage );
+		throw createRequestError( errBody, errorMessage, response.status );
 	}
 
 	// Some endpoints (e.g. disconnect) return an empty body on success; treat

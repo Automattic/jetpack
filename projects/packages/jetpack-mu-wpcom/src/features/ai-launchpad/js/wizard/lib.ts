@@ -27,7 +27,7 @@ export type AiTool = keyof typeof AI_TOOL_URLS;
 /** How often the AI tool view checks for a connection while waiting, when checks are local. */
 export const MCP_POLL_INTERVAL_MS = 4000;
 
-/** How long a wait after a Connect click or a prompt copy keeps checking before it times out. */
+/** How long a wait after a Connect or Try again click, or a prompt copy, keeps checking before it times out. */
 export const MCP_POLL_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** How often the AI tool view checks while waiting when each check asks WordPress.com over the network. */
@@ -53,30 +53,67 @@ export function mcpPollSchedule( remote: boolean ): {
 
 /**
  * The tool to wait for again on return to the tab once a wait has ended: while read-only, so allowing full access
- * shows, and on remote checks after a timeout, since nothing checked while the tab was hidden.
+ * shows, and on remote checks for a stuck tool, since nothing checked while the tab was hidden.
  *
  * @param state               - The view's state.
  * @param state.readOnly      - Whether a connected tool has only read-only access.
  * @param state.connected     - The AI tools shown as connected, in the order they connected.
- * @param state.timedOut      - The tool whose wait last timed out, if any.
+ * @param state.stuck         - The tool offering Try again, if any.
  * @param state.pollsRemotely - Whether each check asks WordPress.com over the network.
  * @return The tool to wait for, or null to stay as is.
  */
 export function rewaitOnReturn( {
 	readOnly,
 	connected,
-	timedOut,
+	stuck,
 	pollsRemotely,
 }: {
 	readOnly: boolean;
 	connected: AiTool[];
-	timedOut: AiTool | null;
+	stuck: AiTool | null;
 	pollsRemotely: boolean;
 } ): AiTool | null {
 	if ( readOnly && connected.length ) {
 		return connected[ connected.length - 1 ];
 	}
-	return pollsRemotely && timedOut && ! connected.includes( timedOut ) ? timedOut : null;
+	return pollsRemotely && stuck && ! connected.includes( stuck ) ? stuck : null;
+}
+
+/** The earliest a Connect or Try again click can lead to Try again, once the page is back in view. */
+export const TRY_AGAIN_AFTER_MS = 30 * 1000;
+
+/**
+ * The tool to offer Try again on: the tool waited for while it still isn't connected, once its wait times out or
+ * 30 s after the click with the tab shown again.
+ *
+ * @param state               - The view's state.
+ * @param state.waitingFor    - The tool waited for, if any.
+ * @param state.connected     - The tools connected, including any the check just found.
+ * @param state.waitStartedAt - When Connect or Try again was last clicked, in milliseconds.
+ * @param state.now           - When the check started, or when the wait timed out, in milliseconds.
+ * @param state.backOnTab     - Whether the tab or window is back in view since the click.
+ * @param state.timedOut      - Whether the wait has just timed out.
+ * @return The tool, or null to leave the row as it is.
+ */
+export function stuckTool( {
+	waitingFor,
+	connected,
+	waitStartedAt,
+	now,
+	backOnTab,
+	timedOut,
+}: {
+	waitingFor: AiTool | null;
+	connected: AiTool[];
+	waitStartedAt: number;
+	now: number;
+	backOnTab: boolean;
+	timedOut: boolean;
+} ): AiTool | null {
+	if ( ! waitingFor || connected.includes( waitingFor ) ) {
+		return null;
+	}
+	return timedOut || ( backOnTab && now - waitStartedAt >= TRY_AGAIN_AFTER_MS ) ? waitingFor : null;
 }
 
 /**
@@ -89,7 +126,7 @@ export function rewaitOnReturn( {
  * @param state.otherConnected  - Whether another AI tool shows as connected.
  * @param state.readOnly        - Whether a connected tool has only read-only access.
  * @param state.connected       - The AI tools shown as connected, in the order they connected.
- * @param state.timedOut        - The tool whose wait last timed out, if any.
+ * @param state.stuck           - The tool offering Try again, if any.
  * @param state.otherTimedOut   - The count the last timed-out wait for another AI tool started from, if any.
  * @param state.pollsRemotely   - Whether each check asks WordPress.com over the network.
  * @return True to check on return.
@@ -100,7 +137,7 @@ export function checkOnReturn( {
 	otherConnected,
 	readOnly,
 	connected,
-	timedOut,
+	stuck,
 	otherTimedOut,
 	pollsRemotely,
 }: {
@@ -109,7 +146,7 @@ export function checkOnReturn( {
 	otherConnected: boolean;
 	readOnly: boolean;
 	connected: AiTool[];
-	timedOut: AiTool | null;
+	stuck: AiTool | null;
 	otherTimedOut: number | null;
 	pollsRemotely: boolean;
 } ): boolean {
@@ -117,7 +154,7 @@ export function checkOnReturn( {
 		return false;
 	}
 	return (
-		! rewaitOnReturn( { readOnly, connected, timedOut, pollsRemotely } ) &&
+		! rewaitOnReturn( { readOnly, connected, stuck, pollsRemotely } ) &&
 		rewaitOtherOnReturn( { timedOut: otherTimedOut, otherConnected, pollsRemotely } ) === null
 	);
 }
@@ -259,26 +296,38 @@ export function isReadOnlyAccess( level: string | null | undefined ): boolean {
 }
 
 /** Which version of the "Which AI do you use?" view to show, which picks its title and subtitle. */
-export type AiToolView = 'choose' | 'waiting' | 'connected' | 'both_connected' | 'read_only';
+export type AiToolView =
+	'choose' | 'waiting' | 'stuck' | 'connected' | 'both_connected' | 'read_only';
 
 /**
- * The version of the AI tool view to show. Read-only access wins, then both tools connected, then a wait.
+ * The version of the AI tool view to show. Read-only access wins, then both tools connected, then a stuck tool, whose
+ * title gives way once another tool or another AI tool is connected, then a wait.
  *
- * @param connected  - The AI tools shown as connected.
- * @param waitingFor - The tool waiting for a connection, if any.
- * @param readOnly   - Whether a connected tool has only read-only access.
+ * @param connected      - The AI tools shown as connected.
+ * @param waitingFor     - The tool waiting for a connection, if any.
+ * @param readOnly       - Whether a connected tool has only read-only access.
+ * @param stuck          - The tool offering Try again, if any.
+ * @param otherConnected - Whether another AI tool connected since its prompt was copied.
  * @return The view.
  */
 export function aiToolView(
 	connected: AiTool[],
 	waitingFor: AiTool | null,
-	readOnly: boolean
+	readOnly: boolean,
+	stuck: AiTool | null,
+	otherConnected: boolean
 ): AiToolView {
 	if ( readOnly ) {
 		return 'read_only';
 	}
 	if ( connected.length === 2 ) {
 		return 'both_connected';
+	}
+	if ( stuck ) {
+		if ( connected.length ) {
+			return 'connected';
+		}
+		return otherConnected ? 'choose' : 'stuck';
 	}
 	if ( waitingFor ) {
 		return 'waiting';
@@ -287,22 +336,27 @@ export function aiToolView(
 }
 
 /**
- * The status shown in place of an AI tool's Connect button, or null to show Connect.
+ * An AI tool row's status: shown in place of Connect, or `stuck` to offer Try again, or null to show Connect.
  *
  * @param tool       - The row's AI tool.
  * @param connected  - The AI tools shown as connected.
  * @param waitingFor - The tool waiting for a connection, if any.
  * @param readOnly   - Whether a connected tool has only read-only access.
+ * @param stuck      - The tool offering Try again, if any.
  * @return The row's status.
  */
 export function aiToolRowStatus(
 	tool: AiTool,
 	connected: AiTool[],
 	waitingFor: AiTool | null,
-	readOnly: boolean
-): 'connected' | 'read_only' | 'waiting' | null {
+	readOnly: boolean,
+	stuck: AiTool | null
+): 'connected' | 'read_only' | 'stuck' | 'waiting' | null {
 	if ( connected.includes( tool ) ) {
 		return readOnly ? 'read_only' : 'connected';
+	}
+	if ( stuck === tool ) {
+		return 'stuck';
 	}
 	return waitingFor === tool ? 'waiting' : null;
 }
@@ -525,7 +579,7 @@ export function pickPlaceholder( variants: string[], pick: () => number = Math.r
  * The `integration` "Go to my dashboard" reports.
  *
  * @param connected    - The AI tools shown as connected, in the order they connected.
- * @param promptCopied - Whether the prompt for another AI tool was copied.
+ * @param promptCopied - Whether the prompt for another AI tool was copied, or that tool connected.
  * @return The integration.
  */
 export function dashboardIntegration(
