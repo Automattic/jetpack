@@ -146,6 +146,10 @@
 			border-radius: 0;
 			min-height: 100px;
 
+			.is-dark-theme & {
+				color: colors.$light-gray-placeholder;
+			}
+
 			.dashicon {
 				margin-top: 10px;
 			}
