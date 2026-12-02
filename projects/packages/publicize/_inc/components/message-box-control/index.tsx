@@ -1,5 +1,4 @@
 import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
-// eslint-disable-next-line @wordpress/use-recommended-components -- Moving this field to @wordpress/ui is a separate change.
 import { TextareaControl } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
