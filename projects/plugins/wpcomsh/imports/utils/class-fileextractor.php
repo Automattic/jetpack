@@ -55,14 +55,9 @@ class FileExtractor {
 		$zip    = new \ZipArchive();
 		$opened = $zip->open( $file );
 		if ( true !== $opened ) {
-			$reason = sprintf( 'ZipArchive error code: %d', $opened );
-			$name   = self::get_zip_error_name( $opened );
-			if ( null !== $name ) {
-				$reason .= ' (' . $name . ')';
-			}
 			return new WP_Error(
 				'zipfile_open_failure',
-				__( 'The ZIP file could not be opened.', 'wpcomsh' ) . ' (' . $reason . ')'
+				__( 'The ZIP file could not be opened.', 'wpcomsh' ) . ' (ZipArchive error code: ' . $opened . ')'
 			);
 		}
 
@@ -84,22 +79,6 @@ class FileExtractor {
 			);
 		}
 		return true;
-	}
-
-	/**
-	 * Get the name of a ZipArchive::open() error code.
-	 *
-	 * @param int $code The error code returned by ZipArchive::open().
-	 * @return string|null The constant name (e.g. ER_NOZIP), or null if unknown.
-	 */
-	private static function get_zip_error_name( $code ) {
-		$names = array( 'ER_EXISTS', 'ER_INCONS', 'ER_INVAL', 'ER_MEMORY', 'ER_NOENT', 'ER_NOZIP', 'ER_OPEN', 'ER_READ', 'ER_SEEK' );
-		foreach ( $names as $name ) {
-			if ( defined( 'ZipArchive::' . $name ) && constant( 'ZipArchive::' . $name ) === $code ) {
-				return $name;
-			}
-		}
-		return null;
 	}
 
 	/**
