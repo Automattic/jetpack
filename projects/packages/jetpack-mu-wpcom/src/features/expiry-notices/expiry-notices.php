@@ -604,6 +604,21 @@ function wpcom_expiry_notices_my_jetpack_plan_alerts( $alerts ) {
 add_filter( 'my_jetpack_red_bubble_notification_slugs', 'wpcom_expiry_notices_my_jetpack_plan_alerts', 20 ); // @codeCoverageIgnore
 
 /**
+ * Key My Jetpack's cached alerts on the banner dismissal, which drops the plan alert above.
+ *
+ * @param array $state What My Jetpack's cached alerts are keyed on.
+ * @return array
+ */
+function wpcom_expiry_notices_my_jetpack_cache_key_state( $state ) {
+	if ( ! is_array( $state ) || ! wpcom_expiry_notices_is_enabled_for_site() ) {
+		return $state;
+	}
+	$state[] = get_user_meta( get_current_user_id(), Expiry_Notice_Dismiss::banner_meta_key(), true );
+	return $state;
+}
+add_filter( 'my_jetpack_red_bubble_cache_key_state', 'wpcom_expiry_notices_my_jetpack_cache_key_state' ); // @codeCoverageIgnore
+
+/**
  * Whether the front-end banner will render on this request.
  *
  * The one predicate the other front-end banners read to stand down. Callable

@@ -15,10 +15,12 @@
  * path and re-registers the authoritative per-alert counts server-side.
  */
 import apiFetch from '@wordpress/api-fetch';
+import getDismissalCookies from './get-dismissal-cookies';
 
 apiFetch< RedBubbleAlerts >( {
 	path: 'my-jetpack/v1/red-bubble-notifications',
 	method: 'POST',
+	data: { dismissal_cookies: getDismissalCookies() },
 } )
 	.then( alerts => {
 		if ( typeof window.jetpackMenuBadges?.setCount !== 'function' ) {

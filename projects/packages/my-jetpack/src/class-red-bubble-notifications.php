@@ -457,6 +457,15 @@ class Red_Bubble_Notifications {
 			is_multisite() ? get_site_option( 'active_sitewide_plugins' ) : null,
 		);
 
+		/**
+		 * Filters the state the cached red bubble alerts are keyed on, for alerts another filter adds or removes.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param array $extra_state Values that, when they change, make the current user's alerts recompute.
+		 */
+		$state[] = apply_filters( 'my_jetpack_red_bubble_cache_key_state', array() );
+
 		return self::MY_JETPACK_RED_BUBBLE_TRANSIENT_KEY . '-' . md5( (string) wp_json_encode( $state, JSON_UNESCAPED_SLASHES ) );
 	}
 
@@ -526,12 +535,27 @@ class Red_Bubble_Notifications {
 	public static function remove_dismissed_alerts( array $alerts, array $cookies ) {
 		foreach ( array_keys( $alerts ) as $slug ) {
 			$cookie_name = self::get_dismissal_cookie_name( (string) $slug );
-			if ( null !== $cookie_name && ! empty( $cookies[ $cookie_name ] ) ) {
+			if ( null !== $cookie_name && self::has_cookie( $cookies, $cookie_name ) ) {
 				unset( $alerts[ $slug ] );
 			}
 		}
 
 		return $alerts;
+	}
+
+	/**
+	 * Whether a cookie is set, for a `name[key]` cookie both as PHP parses it and as the page passes it.
+	 *
+	 * @param array  $cookies The viewer's cookies, keyed by name.
+	 * @param string $name    The cookie's name.
+	 * @return bool
+	 */
+	private static function has_cookie( array $cookies, $name ) {
+		if ( ! empty( $cookies[ $name ] ) ) {
+			return true;
+		}
+
+		return preg_match( '/^([^\[]+)\[([^\]]+)\]$/', $name, $matches ) && ! empty( $cookies[ $matches[1] ][ $matches[2] ] );
 	}
 
 	/**
@@ -552,6 +576,10 @@ class Red_Bubble_Notifications {
 		}
 		if ( preg_match( '/^(.+)--plugins_needing_installed_activated$/', $slug, $matches ) ) {
 			return $matches[1] . '--plugins_needing_installed_dismissed';
+		}
+		// Added by the Jetpack plugin's Deprecate class.
+		if ( str_ends_with( $slug, '-deprecate-feature' ) ) {
+			return "jetpack_deprecate_dismissed[$slug]";
 		}
 
 		return null;

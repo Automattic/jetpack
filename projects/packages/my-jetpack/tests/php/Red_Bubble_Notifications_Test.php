@@ -54,6 +54,7 @@ class Red_Bubble_Notifications_Test extends TestCase {
 		remove_all_filters( 'jetpack_disconnect_cap' );
 		remove_all_filters( 'jetpack_protect_threat_notifications_enabled' );
 		remove_all_filters( 'my_jetpack_red_bubble_notification_slugs' );
+		remove_all_filters( 'my_jetpack_red_bubble_cache_key_state' );
 		remove_all_filters( 'pre_http_request' );
 		remove_all_actions( 'set_transient_' . Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY );
 		remove_all_actions( 'upgrader_process_complete' );
@@ -408,6 +409,7 @@ class Red_Bubble_Notifications_Test extends TestCase {
 			'plan expired'          => array( 'jetpack_scan--plan_expired', 'jetpack_scan--plan_expired_dismissed' ),
 			'plan expiring soon'    => array( 'jetpack_scan--plan_expiring_soon', 'jetpack_scan--plan_expiring_soon_dismissed' ),
 			'plugins need installs' => array( 'jetpack_complete--plugins_needing_installed_activated', 'jetpack_complete--plugins_needing_installed_dismissed' ),
+			'feature deprecation'   => array( 'stats-deprecate-feature', 'jetpack_deprecate_dismissed[stats-deprecate-feature]' ),
 		);
 	}
 
@@ -431,6 +433,16 @@ class Red_Bubble_Notifications_Test extends TestCase {
 	}
 
 	/**
+	 * A `name[key]` dismissal cookie also counts in the nested form PHP parses it into.
+	 */
+	public function test_nested_dismissal_cookies_dismiss_their_alert() {
+		$alerts  = array( 'stats-deprecate-feature' => array() );
+		$cookies = array( 'jetpack_deprecate_dismissed' => array( 'stats-deprecate-feature' => '1' ) );
+
+		$this->assertSame( array(), Red_Bubble_Notifications::remove_dismissed_alerts( $alerts, $cookies ) );
+	}
+
+	/**
 	 * Data provider for test_cached_alerts_are_recomputed_when_their_inputs_change.
 	 *
 	 * @return array
@@ -444,6 +456,7 @@ class Red_Bubble_Notifications_Test extends TestCase {
 			'plugin activated'  => array( 'active_plugins' ),
 			'site disconnected' => array( 'disconnect' ),
 			'another user'      => array( 'user' ),
+			'filtered state'    => array( 'filtered_state' ),
 		);
 	}
 
@@ -491,10 +504,46 @@ class Red_Bubble_Notifications_Test extends TestCase {
 			case 'user':
 				$this->log_in_as( 'editor' );
 				break;
+			case 'filtered_state':
+				add_filter(
+					'my_jetpack_red_bubble_cache_key_state',
+					function ( $state ) {
+						$state[] = 'dismissed';
+						return $state;
+					}
+				);
+				break;
 		}
 
 		$this->fetch_alerts_over_rest();
 		$this->assertSame( 2, $computations['count'] );
+	}
+
+	/**
+	 * Passing bypass_cache still recomputes the alerts, and reports the argument as deprecated.
+	 */
+	public function test_bypass_cache_recomputes_and_is_deprecated() {
+		$this->log_in_as( 'administrator' );
+		$computations = $this->add_alert_and_count_computations( 'test_alert' );
+		$deprecated   = new \ArrayObject();
+		add_filter( 'deprecated_argument_trigger_error', '__return_false' );
+		add_action(
+			'deprecated_argument_run',
+			function ( $function_name ) use ( $deprecated ) {
+				$deprecated[] = $function_name;
+			}
+		);
+
+		Red_Bubble_Notifications::get_red_bubble_alerts();
+		Red_Bubble_Notifications::get_red_bubble_alerts();
+		$this->assertCount( 0, $deprecated );
+
+		Red_Bubble_Notifications::get_red_bubble_alerts( true );
+		remove_all_actions( 'deprecated_argument_run' );
+		remove_filter( 'deprecated_argument_trigger_error', '__return_false' );
+
+		$this->assertSame( 2, $computations['count'] );
+		$this->assertSame( array( Red_Bubble_Notifications::class . '::get_red_bubble_alerts' ), $deprecated->getArrayCopy() );
 	}
 
 	/**
