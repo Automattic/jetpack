@@ -1,3 +1,4 @@
+import { Button } from '@wordpress/components';
 import { useDispatch } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { useCallback } from 'react';
@@ -24,11 +25,14 @@ const FALLBACK_TEMPLATE_HELP = __(
 export function PerNetworkCustomizationForm( { connection }: PerNetworkCustomizationFormProps ) {
 	const { customizeConnectionById } = useDispatch( socialStore );
 
+	const hasPaidFeatures = hasSocialPaidFeatures();
+	const hasOverride = connection.message !== undefined;
+
 	/*
-	 * The message field is bound strictly to `connection.message`.
+	 * Show the connection template until the author edits the field. Only an edit sets
+	 * `connection.message`, so an untouched field keeps following the current template.
 	 */
-	const message = connection.message ?? '';
-	const fallbackHelp = hasSocialPaidFeatures() ? FALLBACK_TEMPLATE_HELP : undefined;
+	const message = connection.message ?? ( hasPaidFeatures ? ( connection.template ?? '' ) : '' );
 
 	/*
 	 * Per-network values come strictly from the connection. We don't fall back to global
@@ -45,6 +49,24 @@ export function PerNetworkCustomizationForm( { connection }: PerNetworkCustomiza
 		},
 		[ connection.connection_id, customizeConnectionById ]
 	);
+
+	const handleResetMessage = useCallback( () => {
+		customizeConnectionById( connection.connection_id, { message: undefined } );
+	}, [ connection.connection_id, customizeConnectionById ] );
+
+	const fallbackHelp = hasPaidFeatures ? (
+		<>
+			{ FALLBACK_TEMPLATE_HELP }
+			{ hasOverride && (
+				<>
+					{ ' ' }
+					<Button variant="link" onClick={ handleResetMessage }>
+						{ __( 'Reset to template', 'jetpack-publicize-pkg' ) }
+					</Button>
+				</>
+			) }
+		</>
+	) : undefined;
 
 	const handleMediaChange = useCallback< SharePostFormProps[ 'onMediaChange' ] >(
 		updates => {

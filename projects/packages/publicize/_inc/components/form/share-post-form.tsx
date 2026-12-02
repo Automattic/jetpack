@@ -13,6 +13,11 @@ import styles from './styles.module.scss';
 import { UpgradeNotice } from './upgrade-notice';
 import type { AttachedMedia, JetpackSocialOptions, SIGSettings } from '../../utils/types';
 
+const EMPTY_USES_DEFAULTS_HELP = __(
+	'Leave empty to use the default message for each account.',
+	'jetpack-publicize-pkg'
+);
+
 export type SharePostFormProps = {
 	/** Data for tracking analytics */
 	analyticsData?: {
@@ -122,6 +127,9 @@ export const SharePostForm: FC< SharePostFormProps > = ( {
 	// Use props if provided, otherwise fall back to store values
 	const message = messageProp !== undefined ? messageProp : storeMessage;
 	const updateMessage = onMessageChange ?? storeUpdateMessage;
+	const help =
+		messageHelp ??
+		( messageProp === undefined && hasPaidFeatures ? EMPTY_USES_DEFAULTS_HELP : undefined );
 
 	// Check if we're in "controlled" mode for media (props provided)
 	const isMediaControlled = onMediaChange !== undefined;
@@ -150,7 +158,7 @@ export const SharePostForm: FC< SharePostFormProps > = ( {
 						onChange={ updateMessage }
 						message={ message }
 						placeholder={ messagePlaceholder }
-						help={ messageHelp }
+						help={ help }
 						analyticsData={ analyticsData }
 						disabled={ disabled }
 					/>

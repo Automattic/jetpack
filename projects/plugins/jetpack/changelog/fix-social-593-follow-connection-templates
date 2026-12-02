@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Social: Keep untouched per-account share messages in sync with connection templates, and add a link to reset an edited message to its template.

@@ -1,5 +1,6 @@
 import { siteHasFeature } from '@automattic/jetpack-script-data';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useDispatch } from '@wordpress/data';
 import { PerNetworkCustomizationForm } from './per-network';
 import type { Connection } from '../../../social-store/types';
@@ -98,36 +99,48 @@ describe( 'PerNetworkCustomizationForm', () => {
 		} );
 	} );
 
-	it( 'displays connection.message verbatim when it is set', () => {
-		const sharePostFormProps = getSharePostFormProps( {
+	it.each( [
+		[
+			'a saved override',
+			'Manual per-post override',
+			'{title} {url}',
+			'Manual per-post override',
+			true,
+		],
+		[ 'an explicitly empty override', '', '{title} {url}', '', true ],
+		[
+			'the connection template when untouched',
+			undefined,
+			'{title} {url}',
+			'{title} {url}',
+			false,
+		],
+		[ 'empty when untouched without a template', undefined, '', '', false ],
+	] )( 'shows %s', ( _label, message, template, expected, showsReset ) => {
+		globalMessage = 'Global custom message';
+
+		const { messageHelp, message: shown } = getSharePostFormProps( { message, template } );
+		render( <>{ messageHelp }</> );
+
+		expect( shown ).toBe( expected );
+		expect( screen.getByText( /A template will be used if this is empty\./ ) ).toBeInTheDocument();
+		expect( Boolean( screen.queryByRole( 'button', { name: 'Reset to template' } ) ) ).toBe(
+			showsReset
+		);
+	} );
+
+	it( 'removes the override when resetting to the template', async () => {
+		const { messageHelp } = getSharePostFormProps( {
 			message: 'Manual per-post override',
 			template: '{title} {url}',
 		} );
+		render( <>{ messageHelp }</> );
 
-		expect( sharePostFormProps.message ).toBe( 'Manual per-post override' );
-		expect( sharePostFormProps.messageHelp ).toBe( 'A template will be used if this is empty.' );
-	} );
+		await userEvent.click( screen.getByRole( 'button', { name: 'Reset to template' } ) );
 
-	it( 'preserves an explicitly empty connection.message (no template snap-back)', () => {
-		const sharePostFormProps = getSharePostFormProps( {
-			message: '',
-			template: '{title} {url}',
-		} );
-
-		expect( sharePostFormProps.message ).toBe( '' );
-		expect( sharePostFormProps.messageHelp ).toBe( 'A template will be used if this is empty.' );
-	} );
-
-	it( 'shows empty when connection.message is unset (no globalMessage fallback in the form)', () => {
-		globalMessage = 'Global custom message';
-
-		const sharePostFormProps = getSharePostFormProps( {
+		expect( mockCustomizeConnectionById ).toHaveBeenCalledWith( 'connection-1', {
 			message: undefined,
-			template: '',
 		} );
-
-		expect( sharePostFormProps.message ).toBe( '' );
-		expect( sharePostFormProps.messageHelp ).toBe( 'A template will be used if this is empty.' );
 	} );
 
 	it( 'omits the helper text when the site lacks paid features', () => {
