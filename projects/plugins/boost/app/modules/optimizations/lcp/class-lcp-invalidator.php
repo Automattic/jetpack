@@ -14,6 +14,13 @@ class LCP_Invalidator {
 
 	const STYLE_REANALYSIS_HOOK = 'jetpack_boost_lcp_style_reanalysis';
 
+	/**
+	 * Post types whose saves can restyle the LCP image on every cornerstone page.
+	 *
+	 * @deprecated $$next-version$$ Use Environment_Change_Detector::is_site_style_save().
+	 */
+	const STYLE_POST_TYPES = array( 'wp_template', 'wp_template_part', 'wp_global_styles', 'custom_css' );
+
 	public static function init() {
 		add_action( 'jetpack_boost_deactivate', array( self::class, 'reset_data' ) );
 		add_action( 'update_option_jetpack_boost_ds_cornerstone_pages_list', array( self::class, 'reset_and_analyze' ) );
