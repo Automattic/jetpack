@@ -5,6 +5,7 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { fetchReportConversionRate } from '../../../../src/reports/api/report-conversion-rate-fetch';
 import { fetchReportProducts } from '../../../../src/reports/api/report-products-fetch';
 import {
 	BOOKINGS_FILTER,
@@ -324,6 +325,63 @@ it( 'serves fewer visitors for the comparison window', async () => {
 	expect( Number( comparison.summary.visitors ) ).toBeLessThan(
 		Number( primary.summary.visitors )
 	);
+} );
+
+describe( 'sessions by conversion rate report', () => {
+	const FUNNEL_FIELDS = [
+		'active_sessions',
+		'with_cart_addition',
+		'reached_checkout',
+		'completed_checkout',
+	] as const;
+
+	const funnelParams = ( reportWindow: ReportWindow ) => ( {
+		...reportWindow,
+		interval: STORY_PARAMS.interval,
+	} );
+
+	it.each( [
+		[ 'the store', undefined ],
+		[ 'bookings', [ BOOKINGS_FILTER ] ],
+	] )( 'never grows from one step to the next for %s', async ( _subset, filters ) => {
+		const { data, summary } = await fetchReportConversionRate( {
+			...funnelParams( PRIMARY_WINDOW ),
+			filters,
+		} );
+
+		expect( data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+		[ summary, ...data ].forEach( row => {
+			const steps = FUNNEL_FIELDS.map( field => row[ field ] );
+
+			steps.forEach( step => expect( typeof step ).toBe( 'string' ) );
+			expect( typeof row.visitors ).toBe( 'string' );
+			expect( steps.map( Number ) ).toEqual( steps.map( Number ).sort( ( a, b ) => b - a ) );
+			expect( Number( row.completed_checkout ) ).toBeGreaterThan( 0 );
+		} );
+	} );
+
+	it( 'serves a smaller funnel for the comparison window', async () => {
+		const primary = await fetchReportConversionRate( funnelParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportConversionRate( funnelParams( COMPARISON_WINDOW ) );
+
+		FUNNEL_FIELDS.forEach( field =>
+			expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+				Number( primary.summary[ field ] )
+			)
+		);
+	} );
+
+	it( 'serves bookings a smaller funnel than the store', async () => {
+		const store = await fetchReportConversionRate( funnelParams( PRIMARY_WINDOW ) );
+		const bookings = await fetchReportConversionRate( {
+			...funnelParams( PRIMARY_WINDOW ),
+			filters: [ BOOKINGS_FILTER ],
+		} );
+
+		FUNNEL_FIELDS.forEach( field =>
+			expect( Number( bookings.summary[ field ] ) ).toBeLessThan( Number( store.summary[ field ] ) )
+		);
+	} );
 } );
 
 it( 'splits order attribution by device and fills both periods from the query', async () => {
