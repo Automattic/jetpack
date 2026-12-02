@@ -77,7 +77,7 @@ describe( 'withoutPluginForcedOverrides', () => {
 			videopress: product( 'videopress', true ),
 		} );
 
-		expect( result.videopress ).toMatchObject( { override: false, heldOnByPlugin: true } );
+		expect( result.videopress ).toMatchObject( { override: false, forcedOnByPlugin: true } );
 	} );
 
 	it( 'keeps the override while that plugin is not active, so a host forcing it still shows', () => {

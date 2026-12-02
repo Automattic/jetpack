@@ -66,7 +66,7 @@ describe( 'resolveFeatureState', () => {
 				plugin_status: 'active',
 			} );
 			const state = resolve( feature, 'active', {
-				videopress: buildModule( { module: 'videopress', heldOnByPlugin: true } ),
+				videopress: buildModule( { module: 'videopress', forcedOnByPlugin: true } ),
 			} );
 
 			expect( state.control ).toEqual( { kind: 'plugin', plugin: 'jetpack-videopress' } );

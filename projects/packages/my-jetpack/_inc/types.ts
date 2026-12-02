@@ -23,7 +23,7 @@ export type MyJetpackModule = {
 	activated: boolean;
 	override?: false | 'active' | 'inactive';
 	// Set by withoutPluginForcedOverrides(): forced on only by its own active standalone plugin.
-	heldOnByPlugin?: true;
+	forcedOnByPlugin?: true;
 	// Jetpack's settings search for the module unless the module points somewhere of its own.
 	configure_url?: string;
 	// Keyed by option name; PHP sends an empty array when the module has none.
