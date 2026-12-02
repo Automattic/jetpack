@@ -62,6 +62,8 @@ Actions that change only store data update the card in place, such as a non-owne
 
 ## Tracking
 
+For overlap between browser and server-side registration failure counts, see [Tracking connection events](../../../js-packages/connection/README.md#tracking-connection-events).
+
 Every card event carries `context: 'connectors'` and `viewer_connection_type`: `owner` (connection owner), `user` (connected, not the owner) or `site_only` (the viewer's own account isn't connected, including an owner whose token is missing). Events are skipped in offline mode, where the card's actions are disabled. The card cannot bundle `@automattic/jetpack-analytics`, so it records through `trackConnectionEvent()` from the shared `jetpack-connection` script and does nothing when an older bundle lacks it.
 
 | Event | Fired when | Extra properties |

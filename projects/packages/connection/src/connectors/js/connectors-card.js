@@ -240,7 +240,7 @@ async function apiRequest( endpoint, { method = 'GET', body = null, fallbackErro
 	try {
 		response = await window.fetch( apiRoot + endpoint, options );
 	} catch {
-		throw new Error( errorMessage );
+		throw Object.assign( new Error( errorMessage ), { name: 'FetchNetworkError' } );
 	}
 
 	if ( ! response.ok ) {

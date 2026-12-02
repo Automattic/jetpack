@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react';
 
-const registerSite = jest.fn< () => Promise< unknown > >();
+const registerSite = jest.fn< ( options: Record< string, unknown > ) => Promise< unknown > >();
 jest.unstable_mockModule( '@automattic/jetpack-api', () => ( {
 	__esModule: true,
 	default: { setApiRoot: jest.fn(), setApiNonce: jest.fn() },
@@ -51,6 +51,7 @@ describe( 'useProductCheckoutWorkflow', () => {
 
 		expect( result.current.hasCheckoutStarted ).toBe( false );
 		expect( result.current.checkoutError ).toBe( 'Registration failed' );
+		expect( registerSite.mock.lastCall?.[ 0 ] ).not.toHaveProperty( 'from' );
 	} );
 
 	it( 'stops the busy state and reports the error when the product lookup fails', async () => {

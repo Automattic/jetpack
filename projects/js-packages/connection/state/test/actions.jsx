@@ -59,26 +59,32 @@ describe( 'actions', () => {
 			} );
 		} );
 
-		it( 'records the error, resets the flag and rejects when the connection fails', async () => {
-			const error = new Error( 'failed' );
-			const action = actions.connectUser( { from: 'FROM' } );
-			action.next();
-			action.next();
-			action.next();
+		it.each( [
+			[ undefined, undefined, { context: null } ],
+			[ 'my-jetpack', 'page_modal', { context: 'my-jetpack', placement: 'page_modal' } ],
+		] )(
+			'records the failure and resets retry state (context: %s)',
+			async ( trackingContext, trackingPlacement, trackingProps ) => {
+				const error = new Error( 'failed' );
+				const action = actions.connectUser( { from: 'FROM', trackingContext, trackingPlacement } );
+				action.next();
+				action.next();
+				action.next();
 
-			expect( action.throw( error ).value ).toEqual( {
-				type: SET_USER_CONNECTION_ERROR,
-				userConnectionError: error,
-			} );
-			expect( action.next().value ).toEqual( {
-				type: SET_USER_IS_CONNECTING,
-				isConnecting: false,
-			} );
-			await expect( action.next().value ).rejects.toBe( error );
-			expect( recordEvent.mock.calls ).toEqual( [
-				[ 'jetpack_connection_registration_error', { context: 'FROM', error_code: 'Error' } ],
-			] );
-		} );
+				expect( action.throw( error ).value ).toEqual( {
+					type: SET_USER_CONNECTION_ERROR,
+					userConnectionError: error,
+				} );
+				expect( action.next().value ).toEqual( {
+					type: SET_USER_IS_CONNECTING,
+					isConnecting: false,
+				} );
+				await expect( action.next().value ).rejects.toBe( error );
+				expect( recordEvent.mock.calls ).toStrictEqual( [
+					[ 'jetpack_connection_registration_error', { ...trackingProps, error_code: 'Error' } ],
+				] );
+			}
+		);
 	} );
 
 	describe( 'registerSite', () => {
@@ -129,6 +135,8 @@ describe( 'actions', () => {
 				registrationNonce,
 				redirectUri,
 				from,
+				trackingContext: 'my-jetpack',
+				trackingPlacement: 'page_modal',
 				trackingCallback,
 			} );
 
@@ -155,8 +163,11 @@ describe( 'actions', () => {
 				isRegistering: false,
 			} );
 			await expect( action.next().value ).rejects.toBe( error );
-			expect( trackingCallback.mock.calls ).toEqual( [
-				[ 'jetpack_connection_registration_error', { context: 'FROM', error_code: 'unknown' } ],
+			expect( trackingCallback.mock.calls ).toStrictEqual( [
+				[
+					'jetpack_connection_registration_error',
+					{ context: 'my-jetpack', placement: 'page_modal', error_code: 'unknown' },
+				],
 			] );
 			expect( recordEvent ).not.toHaveBeenCalled();
 		} );

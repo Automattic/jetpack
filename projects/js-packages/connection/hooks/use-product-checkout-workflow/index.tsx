@@ -179,7 +179,7 @@ export default function useProductCheckoutWorkflow(
 			return handleAfterRegistration( redirect ).catch( handleFailure );
 		}
 
-		return registerSite( { registrationNonce, redirectUri: redirectUrl, from } )
+		return registerSite( { registrationNonce, redirectUri: redirectUrl } )
 			.then( () => handleAfterRegistration( redirect ) )
 			.catch( handleFailure );
 	};

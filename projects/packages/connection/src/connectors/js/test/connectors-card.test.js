@@ -435,13 +435,28 @@ describe( 'Connectors card', () => {
 			expect( screen.getByText( 'Authorization was cancelled.' ) ).toBeInTheDocument();
 		} );
 
-		it( 'shows the fallback message when the request never reaches the server', async () => {
-			const { user } = renderCard( { state: neverConnected } );
-			window.fetch.mockRejectedValueOnce( new TypeError( 'Failed to fetch' ) );
+		it.each( [
+			[ 'FetchNetworkError', () => Promise.reject( new TypeError( 'Failed to fetch' ) ) ],
+			[
+				'JsonParseError',
+				() =>
+					Promise.resolve( {
+						ok: false,
+						json: () => Promise.reject( new SyntaxError( 'Invalid JSON' ) ),
+					} ),
+			],
+		] )( 'shows the fallback message and tracks %s', async ( errorCode, response ) => {
+			const { user, connection } = renderCard( { state: neverConnected } );
+			window.fetch.mockImplementationOnce( response );
 
 			await user.click( screen.getByRole( 'button', { name: 'Connect' } ) );
 
 			await expect( screen.findByText( 'Site registration failed.' ) ).resolves.toBeInTheDocument();
+			expect( connection.trackConnectionEvent ).toHaveBeenCalledWith(
+				'jetpack_connection_registration_error',
+				'connectors',
+				{ error_code: errorCode, viewer_connection_type: 'site_only' }
+			);
 		} );
 
 		it( 'resets the button when the page comes back from the back/forward cache', async () => {

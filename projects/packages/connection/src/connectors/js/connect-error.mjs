@@ -15,6 +15,7 @@
  */
 export function createRequestError( body, fallbackMessage ) {
 	const error = new Error( body?.message || fallbackMessage );
+	error.name = body && typeof body === 'object' ? 'ApiError' : 'JsonParseError';
 	if ( body && typeof body === 'object' ) {
 		error.response = body;
 	}

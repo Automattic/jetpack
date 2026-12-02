@@ -135,12 +135,14 @@ describe( 'useConnection', () => {
 
 	// eslint-disable-next-line jest/no-done-callback
 	it( 'calls connectUser after register site', done => {
-		const { stubConnectUser } = setupStubs();
+		const { stubConnectUser, stubRegisterSite } = setupStubs();
 		const trackingCallback = jest.fn();
-		const initialProps = {
+		const initialProps: UseConnectionProps = {
 			registrationNonce: 'REGISTRATION',
 			redirectUri: 'REDIRECT',
 			from: 'JETPACK',
+			trackingContext: 'my-jetpack',
+			trackingPlacement: 'page_modal',
 			trackingCallback,
 		};
 		const { result } = renderHook( ( props: UseConnectionProps ) => useConnection( props ), {
@@ -150,10 +152,13 @@ describe( 'useConnection', () => {
 		result.current.handleRegisterSite();
 
 		setTimeout( () => {
+			expect( stubRegisterSite ).toHaveBeenCalledWith( initialProps );
 			expect( stubConnectUser ).toHaveBeenCalledTimes( 1 );
 			expect( stubConnectUser ).toHaveBeenCalledWith( {
 				from: 'JETPACK',
 				redirectUri: 'REDIRECT',
+				trackingContext: 'my-jetpack',
+				trackingPlacement: 'page_modal',
 				trackingCallback,
 			} );
 			done();

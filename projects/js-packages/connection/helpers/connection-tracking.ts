@@ -54,6 +54,8 @@ export type ConnectionEvent =
 
 export type TrackingProps = Record< string, string | number | boolean | null | undefined >;
 
+export type ConnectionTrackingCallback = ( event: ConnectionEvent, props: TrackingProps ) => void;
+
 /**
  * Record one connection event with the surface it happened on.
  *
@@ -69,7 +71,7 @@ export function trackConnectionEvent(
 	event: ConnectionEvent,
 	context: string | undefined | null,
 	props: TrackingProps = {},
-	trackingCallback?: ( event: string, props: TrackingProps ) => void
+	trackingCallback?: ConnectionTrackingCallback
 ): void {
 	try {
 		// `context` last so a same-named key in `props` cannot override it.
