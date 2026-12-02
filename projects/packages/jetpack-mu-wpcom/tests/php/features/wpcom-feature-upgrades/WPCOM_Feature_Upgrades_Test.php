@@ -91,7 +91,7 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 			'Monetize page, agency site'  => array( 'is_fully_managed_agency_site', 'filter_monetize_upgrade', WPCOM_Feature_Upgrades::MONETIZE_SLUG, '' ),
 			'Backup, staging site'        => array( 'wpcom_is_staging_site', 'filter_feature_upgrade', 'backup', '' ),
 			'Social, agency site'         => array( 'is_fully_managed_agency_site', 'filter_feature_upgrade', 'social', '' ),
-			'Search, staging site'        => array( 'wpcom_is_staging_site', 'filter_feature_upgrade', 'search', null ),
+			'Stats, staging site'         => array( 'wpcom_is_staging_site', 'filter_feature_upgrade', 'stats', null ),
 		);
 	}
 
@@ -172,8 +172,9 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_unsold_features() {
 		return array(
-			'Boost' => array( 'boost' ),
-			'CRM'   => array( 'crm' ),
+			'Boost'  => array( 'boost' ),
+			'CRM'    => array( 'crm' ),
+			'Search' => array( 'search' ),
 		);
 	}
 
