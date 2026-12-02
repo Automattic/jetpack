@@ -1,14 +1,18 @@
 @use "@wordpress/base-styles/breakpoints";
 
-// Two sections to a row; a wide one takes the whole row.
 .sections {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: minmax(0, 1fr);
 	gap: calc(var(--spacing-base) * 3); // 24px
 	margin-block-end: calc(var(--spacing-base) * 3);
 
-	@media (max-width: breakpoints.$break-medium) {
-		grid-template-columns: minmax(0, 1fr);
+	// Two sections to a row once each half fits two items to a row.
+	@media (min-width: breakpoints.$break-wide) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+
+		> :not(.wide) {
+			--overview-section-item-min-size: 200px;
+		}
 	}
 }
 
