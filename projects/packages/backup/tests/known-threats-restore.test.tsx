@@ -275,6 +275,36 @@ describe( 'known threats on the Restore screen', () => {
 		);
 	} );
 
+	it( "asks by the period on the backup's row when a loaded page of the log holds it", async () => {
+		arrangeByPeriod();
+		const route = mockApiFetch.getMockImplementation() as ( options: Options ) => unknown;
+		mockApiFetch.mockImplementation( ( options: Options ) =>
+			options?.path?.includes( '/rewind/backups/1786663560/threats' )
+				? Promise.resolve( CLEAN )
+				: route( options )
+		);
+		queryClient.setQueryData( keys.activityLogPage( 1, 10, 'desc' ), {
+			totalItems: 1,
+			totalPages: 1,
+			current: {
+				orderedItems: [
+					{
+						activity_id: 'act-1',
+						gridicon: 'cloud',
+						summary: 'Backup complete',
+						published: '2026-08-14T10:06:53+00:00',
+						rewind_id: REWIND_ID,
+						object: { backup_period: 1786663560 },
+					},
+				],
+			},
+		} );
+		const view = within( renderScreen() );
+
+		await enabled( await view.findByRole( 'button', { name: CONFIRM } ) );
+		expect( view.queryByText( WARNING ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'reads the backups again when they were read before the restore point', async () => {
 		arrangeByPeriod();
 		queryClient.setQueryData(
