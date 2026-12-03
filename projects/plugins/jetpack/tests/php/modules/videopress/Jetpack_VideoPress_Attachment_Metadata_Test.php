@@ -1,0 +1,69 @@
+<?php
+/**
+ * Tests for Videopress_Attachment_Metadata
+ *
+ * @package automattic/jetpack
+ */
+
+/**
+ * Tests Videopress_Attachment_Metadata::validate_result() and persist_metadata() when the WordPress.com request fails.
+ */
+class Jetpack_VideoPress_Attachment_Metadata_Test extends WP_UnitTestCase {
+	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
+
+	/**
+	 * Calls the private validate_result() method.
+	 *
+	 * @param array|\WP_Error $result The client result.
+	 * @return true|\WP_Error
+	 */
+	private function validate( $result ) {
+		$method = new \ReflectionMethod( Videopress_Attachment_Metadata::class, 'validate_result' );
+		return $method->invoke( null, $result );
+	}
+
+	/** A WP_Error from the client (no connection, timeout, token error) is returned as an error, not read as an array. */
+	public function test_validate_result_returns_wp_error_when_request_fails() {
+		$result = $this->validate( new \WP_Error( 'no_connection', 'No connection' ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'no_connection', $result->get_error_code() );
+		$this->assertNotEmpty( $result->get_error_message() );
+	}
+
+	/** A successful 200 response is accepted. */
+	public function test_validate_result_accepts_ok_response() {
+		$this->assertTrue( $this->validate( array( 'response' => array( 'code' => 200 ) ) ) );
+	}
+
+	/** A bad response code is returned as an error carrying that code. */
+	public function test_validate_result_returns_error_for_bad_response_code() {
+		$result = $this->validate( array( 'response' => array( 'code' => 403 ) ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 403, $result->get_error_code() );
+	}
+
+	/** persist_metadata() on a site without a WordPress.com connection returns a WP_Error instead of a fatal error. */
+	public function test_persist_metadata_returns_wp_error_without_connection() {
+		$post_id = self::factory()->attachment->create_object(
+			'video.mp4',
+			0,
+			array( 'post_mime_type' => 'video/mp4' )
+		);
+
+		$result = Videopress_Attachment_Metadata::persist_metadata(
+			$post_id,
+			'abc123',
+			'Title',
+			'',
+			'',
+			null,
+			null,
+			null,
+			null
+		);
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+	}
+}
