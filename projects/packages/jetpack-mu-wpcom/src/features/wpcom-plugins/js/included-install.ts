@@ -10,6 +10,7 @@ export type Strings = {
 	error: string;
 	reload: string;
 	transferFailed: string;
+	transferSlow: string;
 };
 
 export type Deps = {
@@ -80,10 +81,12 @@ export async function pollPlugins( slug: string, deps: Deps ): Promise< Outcome 
  *
  * @param deps - Fetch, timers and strings.
  * @return The tab on the new site once the transfer is done, or a message on failure or after the limit.
+ *         After the limit, a transfer that was seen running gets a message that does not call it failed.
  */
 export async function pollTransfer( deps: Deps ): Promise< Outcome > {
 	const start = deps.now();
 	let runningId: number | undefined;
+	let failed = false;
 
 	while ( deps.now() - start < TRANSFER_POLL_LIMIT ) {
 		await deps.sleep( POLL_INTERVAL );
@@ -103,11 +106,17 @@ export async function pollTransfer( deps: Deps ): Promise< Outcome > {
 			}
 			// Until ours is recorded, the site's latest transfer is an older one, which may have failed.
 			if ( TRANSFER_FAILED.includes( status ) && id !== undefined && id === runningId ) {
+				failed = true;
 				break;
 			}
 		} catch {
 			// The transfer record can lag the request that started it, so no_transfer_record is not final.
 		}
+	}
+
+	// A transfer that was running and showed no failed status may still finish, or has finished unseen.
+	if ( runningId !== undefined && ! failed ) {
+		return { kind: 'message', text: deps.strings.transferSlow, retry: false };
 	}
 
 	return { kind: 'message', text: deps.strings.transferFailed, retry: true };

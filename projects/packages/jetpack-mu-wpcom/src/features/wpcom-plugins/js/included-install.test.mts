@@ -13,6 +13,7 @@ const strings = {
 	error: 'Generic error',
 	reload: 'Reload later',
 	transferFailed: 'Transfer failed',
+	transferSlow: 'Transfer slow',
 };
 
 const ATOMIC_TAB_URL = 'https://example.org/wp-admin/plugin-install.php?tab=wpcom-marketplace';
@@ -202,6 +203,25 @@ describe( 'installIncluded', () => {
 		} );
 		assert.equal( posts().length, 1 );
 		assert.equal( requests.length - 1, 60 );
+	} );
+
+	it( 'does not call a transfer failed when it was running and its status then stops arriving', async () => {
+		const { deps, posts } = fakes( ( request, now ) => {
+			if ( request.method === 'POST' ) {
+				return { status: 'transferring' };
+			}
+			if ( now > POLL_INTERVAL ) {
+				throw { code: 'fetch_error', message: 'Offline' };
+			}
+			return { atomic_transfer_id: 8, status: 'active' };
+		} );
+
+		assert.deepEqual( await installIncluded( 'woocommerce-bookings', deps ), {
+			kind: 'message',
+			text: 'Transfer slow',
+			retry: false,
+		} );
+		assert.equal( posts().length, 1 );
 	} );
 
 	it( 'shows the error response message and allows a retry', async () => {

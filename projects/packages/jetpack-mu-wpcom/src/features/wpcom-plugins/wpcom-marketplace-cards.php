@@ -375,6 +375,7 @@ function wpcom_marketplace_card_assets() {
 				'error'          => __( 'The plugin could not be installed. Please try again.', 'jetpack-mu-wpcom' ),
 				'reload'         => __( 'The plugin is still being installed. Reload the page in a minute to see it.', 'jetpack-mu-wpcom' ),
 				'transferFailed' => __( 'Your site could not be set up for this plugin. Please try again.', 'jetpack-mu-wpcom' ),
+				'transferSlow'   => __( 'This is taking longer than expected. Check your Plugins page in a few minutes.', 'jetpack-mu-wpcom' ),
 			),
 		)
 	);
