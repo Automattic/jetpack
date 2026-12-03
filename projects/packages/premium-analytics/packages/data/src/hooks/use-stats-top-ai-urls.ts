@@ -53,10 +53,13 @@ export function useStatsTopAiUrls( params: StatsTopAiUrlsParams, options?: UseSt
 	};
 	const comparison = useStatsQuery( comparisonQueryOptions, options );
 	const comparisonQueryEnabled = !! getStatsQueryEnabled( comparisonQueryOptions, options );
+	// Withheld while it is the previous list's, as `useReport()` withholds its own.
+	const comparisonData =
+		comparisonQueryEnabled && comparison.isPlaceholderData ? undefined : comparison.data;
 
 	const comparisonRows = useMemo(
-		() => mergeStatsTopAiUrlsComparisonRows( report.primary.data, comparison.data ),
-		[ report.primary.data, comparison.data ]
+		() => mergeStatsTopAiUrlsComparisonRows( report.primary.data, comparisonData ),
+		[ report.primary.data, comparisonData ]
 	);
 
 	const refetchReport = report.refetch;
@@ -68,15 +71,13 @@ export function useStatsTopAiUrls( params: StatsTopAiUrlsParams, options?: UseSt
 		] );
 	}, [ refetchReport, refetchComparison, comparisonQueryEnabled ] );
 
+	// Loading and errors follow the selected period alone, as in `useReport()`: the changes fill in
+	// when the comparison lands, and a failed comparison costs only them.
 	return {
 		...report,
-		comparison,
 		comparisonRows,
 		hasComparison: comparisonEnabled && comparisonRows.hasComparison,
-		isLoading: report.isLoading || ( comparisonEnabled && comparison.isLoading ),
 		isFetching: report.isFetching || comparison.isFetching,
-		isError: report.isError || comparison.isError,
-		error: report.error ?? comparison.error,
 		refetch,
 	};
 }

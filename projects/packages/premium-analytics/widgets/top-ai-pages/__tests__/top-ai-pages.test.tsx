@@ -6,7 +6,7 @@ import {
 	queryClient,
 	type ReportParams,
 } from '@jetpack-premium-analytics/data';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 /**
@@ -126,6 +126,35 @@ describe( 'TopAiPages', () => {
 				<TopAiPages
 					attributes={ { reportParams: getDefaultQueryParams( false, 'last-7-days' ) } }
 				/>
+			);
+
+			expect( screen.getByText( '/robots.txt' ) ).toBeInTheDocument();
+			expect( screen.queryByText( '+100%' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'shows no change from the previous range while the new comparison loads', async () => {
+			const week = getDefaultQueryParams( true, 'last-7-days' );
+			const month = getDefaultQueryParams( true, 'last-30-days' );
+			const monthComparisonStart = `start=${ month.compare_from?.slice( 0, 10 ) }`;
+			const monthComparison = new Promise( () => {} );
+			mockApiFetch.mockImplementation( ( { path }: { path: string } ) => {
+				if ( ! path.includes( 'template=edge-bot-requests-by-url' ) ) {
+					return Promise.resolve( URLS_RESPONSE );
+				}
+				return path.includes( monthComparisonStart )
+					? monthComparison
+					: Promise.resolve( BY_URL_RESPONSE );
+			} );
+
+			const { rerender } = renderWidget( week );
+			await expect( screen.findByText( '+100%' ) ).resolves.toBeVisible();
+			rerender( <TopAiPages attributes={ { reportParams: month } } /> );
+			await waitFor( () =>
+				expect(
+					mockApiFetch.mock.calls.some( ( [ call ] ) =>
+						( call.path as string ).includes( monthComparisonStart )
+					)
+				).toBe( true )
 			);
 
 			expect( screen.getByText( '/robots.txt' ) ).toBeInTheDocument();
