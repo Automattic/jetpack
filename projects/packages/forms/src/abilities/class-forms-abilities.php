@@ -531,39 +531,39 @@ class Forms_Abilities extends Registrar {
 	private static function spec_export_responses(): array {
 		return array(
 			'label'               => __( 'Export form responses', 'jetpack-forms' ),
-			'description'         => __( 'Export form responses as a CSV file, with the same columns as the Export button in Jetpack Forms. Returns how many responses match, the forms they came from, and a download link for the user to open. The link works for 15 minutes and only in the signed-in browser of the user who asked, so it is useless to anyone else. Leaves out spam, trash and form preview test responses unless asked. Returns count 0 and no link when nothing matches.', 'jetpack-forms' ),
+			'description'         => 'Export form responses as a CSV file, with the same columns as the Export button in Jetpack Forms. Returns how many responses match, the forms they came from, and a download link for the user to open. The link works for 15 minutes and only in the signed-in browser of the user who asked, so it is useless to anyone else. Leaves out spam, trash and form preview test responses unless asked. Returns count 0 and no link when nothing matches.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'default'              => array(),
 				'properties'           => array(
 					'form_id'                => array(
 						'type'        => 'integer',
-						'description' => __( 'Only export responses to this form, by its ID. For older forms saved inside a post or page, use that post or page ID. Leave out to export every form.', 'jetpack-forms' ),
+						'description' => 'Only export responses to this form, by its ID. For older forms saved inside a post or page, use that post or page ID. Leave out to export every form.',
 						'minimum'     => 1,
 					),
 					'status'                 => array(
 						'type'        => 'string',
-						'description' => __( 'Which folder to export: inbox (the default), spam or trash.', 'jetpack-forms' ),
+						'description' => 'Which folder to export: inbox (the default), spam or trash.',
 						'enum'        => self::EXPORT_STATUSES,
 						'default'     => 'inbox',
 					),
 					'search'                 => array(
 						'type'        => 'string',
-						'description' => __( 'Only export responses matching this search term.', 'jetpack-forms' ),
+						'description' => 'Only export responses matching this search term.',
 					),
 					'after'                  => array(
 						'type'        => 'string',
-						'description' => __( 'Only export responses received after this date (ISO8601 format).', 'jetpack-forms' ),
+						'description' => 'Only export responses received after this date (ISO8601 format).',
 						'format'      => 'date-time',
 					),
 					'before'                 => array(
 						'type'        => 'string',
-						'description' => __( 'Only export responses received before this date (ISO8601 format).', 'jetpack-forms' ),
+						'description' => 'Only export responses received before this date (ISO8601 format).',
 						'format'      => 'date-time',
 					),
 					'include_test_responses' => array(
 						'type'        => 'boolean',
-						'description' => __( 'Set true to include test responses sent from the form preview.', 'jetpack-forms' ),
+						'description' => 'Set true to include test responses sent from the form preview.',
 						'default'     => false,
 					),
 				),
@@ -574,11 +574,11 @@ class Forms_Abilities extends Registrar {
 				'properties' => array(
 					'count'        => array(
 						'type'        => 'integer',
-						'description' => __( 'Number of matching responses.', 'jetpack-forms' ),
+						'description' => 'Number of matching responses.',
 					),
 					'forms'        => array(
 						'type'        => 'array',
-						'description' => __( 'Forms the responses came from, up to 50.', 'jetpack-forms' ),
+						'description' => 'Forms the responses came from, up to 50.',
 						'items'       => array(
 							'type'       => 'object',
 							'properties' => array(
@@ -589,15 +589,15 @@ class Forms_Abilities extends Registrar {
 					),
 					'forms_total'  => array(
 						'type'        => 'integer',
-						'description' => __( 'Number of forms the responses came from, including any left out of forms.', 'jetpack-forms' ),
+						'description' => 'Number of forms the responses came from, including any left out of forms.',
 					),
 					'download_url' => array(
 						'type'        => array( 'string', 'null' ),
-						'description' => __( 'Link that downloads the CSV file. Null when no response matches.', 'jetpack-forms' ),
+						'description' => 'Link that downloads the CSV file. Null when no response matches.',
 					),
 					'expires_at'   => array(
 						'type'        => array( 'string', 'null' ),
-						'description' => __( 'When the link stops working, in UTC (ISO8601 format).', 'jetpack-forms' ),
+						'description' => 'When the link stops working, in UTC (ISO8601 format).',
 					),
 				),
 			),
