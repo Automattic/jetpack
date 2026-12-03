@@ -82,6 +82,7 @@ class Jetpack_Sync_Settings_Test extends Jetpack_Sync_TestBase {
 		if ( ! is_multisite() ) {
 			$this->markTestSkipped( 'Not compatible with single site mode' );
 		}
+		$this->log_in_as_super_admin();
 
 		$event = $this->server_event_storage->reset(); // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 
@@ -105,6 +106,7 @@ class Jetpack_Sync_Settings_Test extends Jetpack_Sync_TestBase {
 
 	public function test_setting_network_option_on_single_site_does_not_work() {
 		if ( is_multisite() ) {
+			$this->log_in_as_super_admin();
 			Settings::update_settings( array( 'network_disable' => 1 ) );
 			$this->assertSame( 1, Settings::get_setting( 'network_disable' ) );
 			$this->assertFalse( Settings::is_sync_enabled() );
@@ -116,6 +118,26 @@ class Jetpack_Sync_Settings_Test extends Jetpack_Sync_TestBase {
 			$this->assertSame( 0, Settings::get_setting( 'network_disable' ) );
 			$this->assertTrue( Settings::is_sync_enabled() );
 		}
+	}
+
+	public function test_site_admin_cannot_update_network_settings() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Network settings are only stored on multisite' );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		self::factory()->post->create();
+		Settings::update_settings( array( 'network_disable' => 1 ) );
+
+		$this->assertSame( 0, Settings::get_setting( 'network_disable' ) );
+		$this->assertTrue( Settings::is_sync_enabled() );
+		$this->assertTrue( $this->listener->get_sync_queue()->has_any_items() );
+	}
+
+	private function log_in_as_super_admin() {
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		grant_super_admin( $user_id );
+		wp_set_current_user( $user_id );
 	}
 
 	public function test_enabling_dedicated_sync_setting_with_failed_sync_spawn_test_request() {
