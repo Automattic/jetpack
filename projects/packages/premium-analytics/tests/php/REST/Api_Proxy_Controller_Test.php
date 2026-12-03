@@ -1454,6 +1454,27 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_batch_items_are_redacted_as_single_reads() {
+		$this->sign_in_stats_reader( 'author' );
+		$items    = array( '/v1.1/stats/followers', '/v1.1/stats/comments', '/v1.1/stats/followers?search=reader@example.com' );
+		$batches  = array();
+		$calls    = $this->with_connected_site(
+			function () use ( $items, &$batches ) {
+				foreach ( array( 'fetched', 'cached' ) as $pass ) {
+					$batches[ $pass ] = $this->dispatch_batch( $items );
+				}
+			}
+		);
+		$redacted = self::data_email_redactions();
+
+		$this->assertSame( 2, $calls, 'the second batch is served from the cache' );
+		foreach ( $batches as $pass => $batch ) {
+			$this->assertSame( array( 200, 200, 403 ), array_column( $batch, 'status' ), $pass );
+			$this->assertEquals( $redacted['followers, author'][2], $batch[0]['body'], $pass );
+			$this->assertEquals( $redacted['comments, author'][2], $batch[1]['body'], $pass );
+		}
+	}
+
 	public function test_redaction_leaves_the_cached_response_whole() {
 		$calls = $this->with_connected_site(
 			function () {

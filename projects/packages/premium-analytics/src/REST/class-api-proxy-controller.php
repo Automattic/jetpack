@@ -378,6 +378,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 		$force_refresh = null !== $request->get_param( 'force_refresh' );
 		$results       = array();
 		$pending       = array();
+		$redactions    = array();
 
 		foreach ( array_values( (array) $request->get_param( 'requests' ) ) as $index => $item ) {
 			$sub = $this->build_batch_item_request( (string) $item, $force_refresh );
@@ -386,7 +387,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 				/** This filter is documented in wp-includes/rest-api/class-wp-rest-server.php */
 				$pre = apply_filters( 'rest_pre_dispatch', null, rest_get_server(), $sub );
 				if ( null !== $pre ) {
-					$results[ $index ] = $this->batch_item_result( $pre );
+					$results[ $index ] = $pre;
 					continue;
 				}
 			}
@@ -396,17 +397,22 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			if ( ! is_wp_error( $sub ) && ! $this->can_open_stats_post( (string) $sub->get_param( 'endpoint' ) ) ) {
 				$sub = $this->unknown_post_error();
 			}
+			if ( ! is_wp_error( $sub ) ) {
+				$redactions[ $index ] = $this->redactions_for( (string) $sub->get_param( 'endpoint' ) );
+				$sub                  = $this->refuse_blocked_params( $sub, $redactions[ $index ] ) ?? $sub;
+			}
 
 			$prepared = is_wp_error( $sub ) ? $sub : $this->prepare_batched_read( $sub );
 			if ( is_array( $prepared ) ) {
 				$pending[ $index ] = $prepared;
 			} else {
-				$results[ $index ] = $this->batch_item_result( $prepared );
+				$results[ $index ] = $prepared;
 			}
 		}
 
-		foreach ( $this->fetch_batched_reads( $pending ) as $index => $response ) {
-			$results[ $index ] = $this->batch_item_result( $response );
+		$results = $this->fetch_batched_reads( $pending ) + $results;
+		foreach ( $results as $index => $response ) {
+			$results[ $index ] = $this->batch_item_result( $this->redact_emails( $redactions[ $index ] ?? array(), $response ) );
 		}
 
 		ksort( $results );
@@ -744,9 +750,9 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * Remove email addresses from a response with the given redactions. It runs on what `forward()`
-	 * returns, so the per-site cache keeps the whole response for admins and redaction applies to
-	 * cached reads too.
+	 * Remove email addresses from a response with the given redactions. Both routes run it on the
+	 * response after the cache, so the per-site cache keeps the whole response for admins and
+	 * redaction applies to cached reads too. A second pass changes nothing.
 	 *
 	 * @param array<string, array<string, mixed>> $redactions From `redactions_for()`.
 	 * @param WP_REST_Response|WP_Error           $response   The proxied response.
