@@ -5,6 +5,9 @@
  * @package automattic/jetpack
  */
 
+// The module class is not autoloaded in the test environment, so load it directly.
+require_once dirname( __DIR__, 4 ) . '/modules/videopress/class-videopress-attachment-metadata.php';
+
 /**
  * Tests Videopress_Attachment_Metadata::validate_result() and persist_metadata() when the WordPress.com request fails.
  */
@@ -44,7 +47,7 @@ class Jetpack_VideoPress_Attachment_Metadata_Test extends WP_UnitTestCase {
 		$this->assertSame( 403, $result->get_error_code() );
 	}
 
-	/** persist_metadata() on a site without a WordPress.com connection returns a WP_Error instead of a fatal error. */
+	/** Calling persist_metadata() on a site without a WordPress.com connection returns a WP_Error instead of a fatal error. */
 	public function test_persist_metadata_returns_wp_error_without_connection() {
 		$post_id = self::factory()->attachment->create_object(
 			'video.mp4',
