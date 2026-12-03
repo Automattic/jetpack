@@ -66,6 +66,10 @@ jest.mock( '../components/product-interstitial/pricing-interstitial', () => ( {
 	__esModule: true,
 	default: ( { slug } ) => <div data-testid="pricing-page">{ slug }</div>,
 } ) );
+jest.mock( '../components/product-interstitial', () => ( {
+	...jest.requireActual( '../components/product-interstitial' ),
+	CompleteInterstitial: () => <div data-testid="pricing-page">complete</div>,
+} ) );
 jest.mock( '../components/host-purchase-gate/replace-location' );
 
 /**
@@ -233,11 +237,14 @@ describe( 'App', () => {
 			[ 'its host sells nothing for', '/add-boost' ],
 			[ "the site's plan already covers", '/add-social' ],
 		] )( 'opens the Overview in place of a product %s', async ( _name, route ) => {
+			const entries = window.history.length;
 			openRoute( route, true, 'loaded' );
 
 			await expect( screen.findByTestId( 'my-jetpack-screen' ) ).resolves.toBeInTheDocument();
 			expect( screen.queryByTestId( 'pricing-page' ) ).not.toBeInTheDocument();
 			expect( replaceLocation ).not.toHaveBeenCalled();
+			// Replaced, so Back does not return to the pricing route.
+			expect( window.history ).toHaveLength( entries );
 		} );
 
 		it.each( [
@@ -245,9 +252,17 @@ describe( 'App', () => {
 				"leaves for the host's plans",
 				'https://example.com/plans',
 				[ [ 'https://example.com/plans' ] ],
+				[],
 			],
-			[ 'opens the Overview where the host has no plan to sell', false, [] ],
-		] )( 'on a bundle route, %s', async ( _name, purchase, left ) => {
+			[
+				'opens the Overview where the host has no plan to sell',
+				false,
+				[],
+				[ 'my-jetpack-screen' ],
+			],
+			[ "shows Jetpack's pricing where the host keeps it", '', [], [ 'pricing-page' ] ],
+		] )( 'on a bundle route, %s', async ( _name, purchase, left, shown ) => {
+			const entries = window.history.length;
 			window.myJetpackInitialState.planUrls = { purchase, manage: '' };
 			setRoute( '/add-complete' );
 			replaceLocation.mockClear();
@@ -257,8 +272,12 @@ describe( 'App', () => {
 			render( <App /> );
 
 			await waitFor( () => expect( replaceLocation.mock.calls ).toEqual( left ) );
-			expect( screen.queryByTestId( 'pricing-page' ) ).not.toBeInTheDocument();
-			expect( screen.queryAllByTestId( 'my-jetpack-screen' ) ).toHaveLength( left.length ? 0 : 1 );
+			await waitFor( () =>
+				expect(
+					[ 'my-jetpack-screen', 'pricing-page' ].filter( id => screen.queryByTestId( id ) )
+				).toEqual( shown )
+			);
+			expect( window.history ).toHaveLength( entries );
 		} );
 
 		it.each( [
