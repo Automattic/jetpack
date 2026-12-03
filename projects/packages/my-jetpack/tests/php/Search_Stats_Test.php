@@ -109,7 +109,7 @@ class Search_Stats_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Tables without a primary key reject the hint, so the count runs again without it.
+	 * Tables without a primary key reject the hint, so the same query runs again without it.
 	 */
 	public function test_estimate_count_retries_without_the_hint_when_the_primary_key_is_missing() {
 		$this->primary_key_missing = true;
@@ -124,7 +124,7 @@ class Search_Stats_Test extends BaseTestCase {
 
 		$this->assertSame( 7, $stats::estimate_count() );
 		$this->assertCount( 2, $this->breakdown_queries );
-		$this->assertStringNotContainsString( 'FORCE INDEX', $this->breakdown_queries[1] );
+		$this->assertSame( str_replace( 'FORCE INDEX ( PRIMARY )', '', $this->breakdown_queries[0] ), $this->breakdown_queries[1] );
 	}
 
 	/**
