@@ -9,12 +9,13 @@ import { useEffect, useState } from 'react';
  * Internal dependencies
  */
 import { STORE_ID } from '../../state/store';
-import { isConnectionOwner, type ConnectionScriptData } from '../../types';
+import { isConnectionOwner } from '../../types';
 import OwnerCandidateList from './candidate-list';
 import TransferConfirmStep from './confirm-step';
 import TransferDoneStep from './done-step';
 import useOwnershipTransfer, { type ConnectionOwnerCandidate } from './use-ownership-transfer';
 import type { ConnectionPlacement } from '../../helpers/connection-tracking.ts';
+import type { UserConnectionData } from '../use-connection/types';
 
 export type { ConnectionOwnerCandidate };
 
@@ -83,10 +84,7 @@ const TransferConnectionOwnership = ( {
 	}, [ isTransferring, onBusyChange ] );
 	const currentUser = useSelect(
 		( select: StoreSelector ) =>
-			(
-				select( STORE_ID ).getUserConnectionData() as
-					Partial< ConnectionScriptData[ 'userConnectionData' ] > | undefined
-			 )?.currentUser,
+			( select( STORE_ID ).getUserConnectionData() as UserConnectionData | undefined )?.currentUser,
 		[]
 	);
 	// Settled on mount: a completed transfer moves isMaster, and the done step describes the viewer as they were.
