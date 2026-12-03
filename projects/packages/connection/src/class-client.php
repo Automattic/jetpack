@@ -714,7 +714,7 @@ class Client {
 			} catch ( \Exception $e ) {
 				$prepared = array( 'response' => new WP_Error( 'http_request_failed', $e->getMessage() ) );
 			}
-			if ( isset( $prepared['response'] ) ) {
+			if ( array_key_exists( 'response', $prepared ) ) {
 				$responses[ $key ] = $prepared['response'];
 			} elseif ( ! empty( $prepared['serial'] ) ) {
 				// Arguments the parallel path cannot honour; the filters run again on this rare path.
@@ -752,14 +752,19 @@ class Client {
 					$response = new WP_Error( 'http_request_failed', $result instanceof \Exception ? $result->getMessage() : '' );
 				}
 
-				/** This action is documented in wp-includes/class-wp-http.php */
-				do_action( 'http_api_debug', $response, 'response', 'WpOrg\Requests\Requests', $prepared['parsed_args'], $prepared['url'] );
-				if ( ! is_wp_error( $response ) ) {
-					/** This filter is documented in wp-includes/class-wp-http.php */
-					$response = apply_filters( 'http_response', $response, $prepared['parsed_args'], $prepared['url'] );
-				}
+				// As with the filters before sending, a hook that throws fails only its own request.
+				try {
+					/** This action is documented in wp-includes/class-wp-http.php */
+					do_action( 'http_api_debug', $response, 'response', 'WpOrg\Requests\Requests', $prepared['parsed_args'], $prepared['url'] );
+					if ( ! is_wp_error( $response ) ) {
+						/** This filter is documented in wp-includes/class-wp-http.php */
+						$response = apply_filters( 'http_response', $response, $prepared['parsed_args'], $prepared['url'] );
+					}
 
-				self::set_time_diff( $response );
+					self::set_time_diff( $response );
+				} catch ( \Exception $e ) {
+					$response = new WP_Error( 'http_request_failed', $e->getMessage() );
+				}
 				$responses[ $key ] = $response;
 			}
 		}

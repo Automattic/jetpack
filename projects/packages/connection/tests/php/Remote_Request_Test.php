@@ -533,6 +533,105 @@ class Remote_Request_Test extends BaseTestCase {
 		// The test environment blocks external hosts, but never the site's own.
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', home_url() );
 
+		list( $transport, $restore ) = $this->install_fake_transport();
+		add_action(
+			'requests-requests.before_request',
+			static function ( &$url ) {
+				$url = str_replace( home_url(), 'https://sandbox.example', $url );
+			}
+		);
+
+		$responses = array();
+		try {
+			$responses = Client::wpcom_json_api_get_multiple_as_blog(
+				array(
+					'stats'  => array( 'path' => '/sites/12345/stats' ),
+					'visits' => array( 'path' => '/sites/12345/stats/visits' ),
+				)
+			);
+		} finally {
+			$restore();
+			remove_all_actions( 'requests-requests.before_request' );
+		}
+
+		$this->assertSame( 'visits', json_decode( wp_remote_retrieve_body( $responses['visits'] ) )->id );
+		$this->assertCount( 2, $transport::$urls );
+		foreach ( $transport::$urls as $url ) {
+			$this->assertStringStartsWith( 'https://sandbox.example/rest/v1.1/sites/12345/stats', $url );
+		}
+	}
+
+	/**
+	 * Test that a `null` from `pre_http_request`, or a response hook that throws, fails only its own request.
+	 */
+	public function test_get_multiple_as_blog_fails_only_the_request_a_hook_breaks() {
+		if ( ! Client::supports_parallel_requests() ) {
+			$this->markTestSkipped( 'cURL multi is unavailable here.' );
+		}
+		Jetpack_Options::update_option( 'blog_token', 'asdasd.123' );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', home_url() );
+		list( , $restore ) = $this->install_fake_transport();
+		add_filter(
+			'pre_http_request',
+			static function ( $pre, $args, $url ) {
+				return str_contains( $url, '/nulled' ) ? null : $pre;
+			},
+			10,
+			3
+		);
+		add_filter(
+			'http_response',
+			static function ( $response, $args, $url ) {
+				if ( str_contains( $url, '/throws' ) ) {
+					throw new \RuntimeException( 'A filter gave up.' );
+				}
+				return $response;
+			},
+			10,
+			3
+		);
+
+		$responses = array();
+		try {
+			$responses = Client::wpcom_json_api_get_multiple_as_blog(
+				array(
+					'nulled' => array( 'path' => '/sites/12345/stats/nulled' ),
+					'throws' => array( 'path' => '/sites/12345/stats/throws' ),
+					'ok'     => array( 'path' => '/sites/12345/stats/ok' ),
+				)
+			);
+		} finally {
+			$restore();
+			remove_all_filters( 'http_response' );
+		}
+
+		$this->assertArrayHasKey( 'nulled', $responses );
+		$this->assertNull( $responses['nulled'] );
+		$this->assertSame( 'http_request_failed', $responses['throws']->get_error_code() );
+		$this->assertSame( 'ok', json_decode( wp_remote_retrieve_body( $responses['ok'] ) )->id );
+	}
+
+	/**
+	 * Test that `WP_HTTP_BLOCK_EXTERNAL`, which the test environment sets, blocks parallel requests as it blocks single ones.
+	 */
+	public function test_get_multiple_as_blog_honours_blocked_external_requests() {
+		if ( ! Client::supports_parallel_requests() ) {
+			$this->markTestSkipped( 'cURL multi is unavailable here.' );
+		}
+		Jetpack_Options::update_option( 'blog_token', 'asdasd.123' );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+
+		$responses = Client::wpcom_json_api_get_multiple_as_blog( array( array( 'path' => '/sites/12345/stats' ) ) );
+
+		$this->assertSame( 'http_request_not_executed', $responses[0]->get_error_code() );
+	}
+
+	/**
+	 * Swap Requests' transport for one that answers each request with its key, and records the URLs it was asked for.
+	 *
+	 * @return array{0: string, 1: callable} The transport class, and a callback that restores the real one.
+	 */
+	private function install_fake_transport() {
 		$transport = get_class(
 			new class() implements \WpOrg\Requests\Transport {
 				/**
@@ -589,46 +688,13 @@ class Remote_Request_Test extends BaseTestCase {
 		}
 		$saved = $cache->getValue();
 		$cache->setValue( null, array( serialize( array() ) => $transport ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Requests' own cache key.
-		add_action(
-			'requests-requests.before_request',
-			static function ( &$url ) {
-				$url = str_replace( home_url(), 'https://sandbox.example', $url );
-			}
+
+		return array(
+			$transport,
+			static function () use ( $cache, $saved ) {
+				$cache->setValue( null, $saved );
+			},
 		);
-
-		$responses = array();
-		try {
-			$responses = Client::wpcom_json_api_get_multiple_as_blog(
-				array(
-					'stats'  => array( 'path' => '/sites/12345/stats' ),
-					'visits' => array( 'path' => '/sites/12345/stats/visits' ),
-				)
-			);
-		} finally {
-			$cache->setValue( null, $saved );
-			remove_all_actions( 'requests-requests.before_request' );
-		}
-
-		$this->assertSame( 'visits', json_decode( wp_remote_retrieve_body( $responses['visits'] ) )->id );
-		$this->assertCount( 2, $transport::$urls );
-		foreach ( $transport::$urls as $url ) {
-			$this->assertStringStartsWith( 'https://sandbox.example/rest/v1.1/sites/12345/stats', $url );
-		}
-	}
-
-	/**
-	 * Test that `WP_HTTP_BLOCK_EXTERNAL`, which the test environment sets, blocks parallel requests as it blocks single ones.
-	 */
-	public function test_get_multiple_as_blog_honours_blocked_external_requests() {
-		if ( ! Client::supports_parallel_requests() ) {
-			$this->markTestSkipped( 'cURL multi is unavailable here.' );
-		}
-		Jetpack_Options::update_option( 'blog_token', 'asdasd.123' );
-		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
-
-		$responses = Client::wpcom_json_api_get_multiple_as_blog( array( array( 'path' => '/sites/12345/stats' ) ) );
-
-		$this->assertSame( 'http_request_not_executed', $responses[0]->get_error_code() );
 	}
 
 	/**
