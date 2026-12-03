@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-AI Assistant banner: Show the Dashboard banner on eligible Free sites when MCP access is off.
+AI Assistant banner: Show the Dashboard banner to eligible administrators with MCP off when the WordPress Agent is unavailable or disabled.
