@@ -27,6 +27,13 @@ class Search_Stats_Test extends BaseTestCase {
 	private $breakdown_query_fails = false;
 
 	/**
+	 * Whether the posts table has no primary key, so the index hint fails.
+	 *
+	 * @var bool
+	 */
+	private $primary_key_missing = false;
+
+	/**
 	 * Answer the breakdown query with fixed rows.
 	 */
 	public function set_up() {
@@ -34,6 +41,7 @@ class Search_Stats_Test extends BaseTestCase {
 		wp_cache_flush();
 		$this->breakdown_queries     = array();
 		$this->breakdown_query_fails = false;
+		$this->primary_key_missing   = false;
 		add_filter( 'wordbless_wpdb_query_results', array( $this, 'answer_breakdown_query' ), 10, 2 );
 	}
 
@@ -57,8 +65,9 @@ class Search_Stats_Test extends BaseTestCase {
 		if ( false === strpos( $query, 'GROUP BY post_type, post_status' ) ) {
 			return $results;
 		}
-		$this->breakdown_queries[] = $query;
-		if ( $this->breakdown_query_fails ) {
+		$this->breakdown_queries[]   = $query;
+		$GLOBALS['wpdb']->last_error = '';
+		if ( $this->breakdown_query_fails || ( $this->primary_key_missing && false !== strpos( $query, 'FORCE INDEX' ) ) ) {
 			$GLOBALS['wpdb']->last_error = 'Query execution was interrupted';
 			return array();
 		}
@@ -97,6 +106,25 @@ class Search_Stats_Test extends BaseTestCase {
 		$this->breakdown_query_fails = true;
 		$this->assertSame( 7, Search_Stats::estimate_count() );
 		$this->assertCount( 2, $this->breakdown_queries );
+	}
+
+	/**
+	 * Tables without a primary key reject the hint, so the count runs again without it.
+	 */
+	public function test_estimate_count_retries_without_the_hint_when_the_primary_key_is_missing() {
+		$this->primary_key_missing = true;
+		$stats                     = new class() extends Search_Stats {
+			/**
+			 * The connection is fake, so report the missing key directly.
+			 */
+			protected static function posts_table_lacks_primary_key() {
+				return true;
+			}
+		};
+
+		$this->assertSame( 7, $stats::estimate_count() );
+		$this->assertCount( 2, $this->breakdown_queries );
+		$this->assertStringNotContainsString( 'FORCE INDEX', $this->breakdown_queries[1] );
 	}
 
 	/**

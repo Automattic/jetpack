@@ -178,6 +178,10 @@ class Search_Stats {
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in a transient.
 		$results = $wpdb->get_results( $query, ARRAY_A );
+		if ( $wpdb->last_error && static::posts_table_lacks_primary_key() ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in a transient.
+			$results = $wpdb->get_results( str_replace( 'FORCE INDEX ( PRIMARY )', '', $query ), ARRAY_A );
+		}
 		if ( $wpdb->last_error || ! is_array( $results ) ) {
 			// A stale count prices Search better than no count, which would show the cheapest tier.
 			$last_results = get_option( self::LAST_RAW_POST_TYPE_BREAKDOWN_OPTION );
@@ -187,5 +191,17 @@ class Search_Stats {
 		set_transient( self::RAW_POST_TYPE_BREAKDOWN_TRANSIENT, $results, self::RAW_POST_TYPE_BREAKDOWN_EXPIRY );
 		update_option( self::LAST_RAW_POST_TYPE_BREAKDOWN_OPTION, $results, false );
 		return $results;
+	}
+
+	/**
+	 * Whether the last query failed because the posts table has no primary key, which broken migrations leave behind.
+	 *
+	 * @return bool
+	 */
+	protected static function posts_table_lacks_primary_key() {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.RestrictedFunctions.mysql_mysqli_errno -- wpdb doesn't expose the error number.
+		return $wpdb->dbh instanceof \mysqli && 1176 === mysqli_errno( $wpdb->dbh );
 	}
 }
