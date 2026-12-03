@@ -126,14 +126,23 @@ describe( 'Subscribe overlay', () => {
 			[
 				'recordEvent',
 				'jetpack_subscribe_form_shown',
-				{ ...tracks, form: 'overlay', trigger: 'scroll' },
+				{ ...tracks, form: 'overlay', source: 'subscribe-overlay', trigger: 'scroll' },
 			],
 			[
 				'recordEvent',
 				'jetpack_subscribe_form_dismissed',
-				{ ...tracks, form: 'overlay', method: 'close_button' },
+				{ ...tracks, form: 'overlay', source: 'subscribe-overlay', method: 'close_button' },
 			],
 		] );
+	} );
+
+	it( 'stays closed without throwing on a page cached before the helper and its data existed', () => {
+		delete window.JetpackSubscribeFormRules;
+		delete window.JetpackSubscribeOverlay;
+		addOverlayMarkup();
+
+		expect( () => jest.isolateModules( () => require( '../subscribe-overlay.js' ) ) ).not.toThrow();
+		expect( isOpen() ).toBe( false );
 	} );
 
 	it( 'records nothing where the site does not allow Tracks', () => {
