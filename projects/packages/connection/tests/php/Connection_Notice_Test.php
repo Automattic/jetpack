@@ -63,11 +63,7 @@ class Connection_Notice_Test extends TestCase {
 		$tokens = \Jetpack_Options::get_option( 'user_tokens' );
 		\Jetpack_Options::update_option( 'user_tokens', array_slice( $tokens, 0, 1, true ) );
 
-		$notice = new Connection_Notice();
-
-		ob_start();
-		$notice->delete_user_update_connection_owner_notice();
-		$output = ob_get_clean();
+		$output = $this->render_notice();
 
 		$this->assertMatchesRegularExpression( '#Connect to WordPress.com#i', $output );
 		$this->assertMatchesRegularExpression( '#https:\/\/jetpack\.wordpress\.com\/jetpack\.authorize\/1\/\?response_type=code#i', $output ); // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText
@@ -269,6 +265,8 @@ class Connection_Notice_Test extends TestCase {
 			wp_dequeue_script( $handle );
 		}
 		wp_deregister_script( self::OWNER_SCRIPT_HANDLE );
+		wp_dequeue_style( self::OWNER_SCRIPT_HANDLE );
+		wp_deregister_style( self::OWNER_SCRIPT_HANDLE );
 		wp_dequeue_style( 'jetpack-connection' );
 
 		delete_transient( 'jetpack_connected_user_data_' . get_current_user_id() );
