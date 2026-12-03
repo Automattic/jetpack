@@ -33,6 +33,9 @@ describe( 'OwnerEmailNotice', () => {
 		renderNotice( true );
 
 		await expect( screen.findByText( /owner@example\.com/ ) ).resolves.toBeInTheDocument();
+		expect( mockApiFetch ).toHaveBeenCalledWith( {
+			path: '/wpcom/v2/subscribers/owner-email-status',
+		} );
 		expect( screen.getByRole( 'link', { name: /Confirm your email address/ } ) ).toHaveAttribute(
 			'href',
 			'https://wordpress.com/me/account'
