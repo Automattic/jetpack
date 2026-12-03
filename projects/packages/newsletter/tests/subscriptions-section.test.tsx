@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/prefer-user-event -- user-event is not a dependency of this package. */
 /**
  * Tests for the "Preview and edit" link gating in the Subscriptions section.
  *
@@ -61,11 +62,18 @@ jest.mock( '@wordpress/ui', () => ( {
 	Link: ( {
 		children,
 		href,
+		onClick,
+		'data-placement': placement,
 	}: {
 		children: React.ReactNode;
 		href?: string;
 		onClick?: () => void;
-	} ) => <a href={ href }>{ children }</a>,
+		'data-placement'?: string;
+	} ) => (
+		<a href={ href } onClick={ onClick } data-placement={ placement }>
+			{ children }
+		</a>
+	),
 	Stack: ( { children }: { children: React.ReactNode } ) => <div>{ children }</div>,
 	Text: ( { children, id }: { children: React.ReactNode; id?: string } ) => (
 		<span id={ id }>{ children }</span>
@@ -143,6 +151,15 @@ jest.mock( '../src/settings/script-data', () => ( {
 	} ) ),
 } ) );
 
+// Stand-in for the dialog: one button that saves the rules it was opened with.
+jest.mock( '../src/settings/sections/placement-rules-dialog', () => ( {
+	__esModule: true,
+	default: ( { rules, onSave }: { rules: object; onSave: ( rules: object ) => void } ) => (
+		// eslint-disable-next-line react/jsx-no-bind -- Test stub.
+		<button onClick={ () => onSave( rules ) }>Save rules</button>
+	),
+} ) );
+
 import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { getNewsletterScriptData } from '../src/settings/script-data';
@@ -188,6 +205,7 @@ function renderSection(
 			data={ data }
 			savedData={ savedData }
 			onChange={ jest.fn() }
+			onSaveRules={ jest.fn() }
 			onSave={ jest.fn() }
 			isSaving={ false }
 			hasChanges={ false }
@@ -321,7 +339,7 @@ describe( 'SubscriptionsSection — Action Bar toggle', () => {
 		const onChange = jest.fn();
 		renderSection( { data: buildData( { wpcom_hide_action_bar: false } ), onChange } );
 		// user-event is not a dependency of this package.
-		// eslint-disable-next-line testing-library/prefer-user-event
+
 		fireEvent.click( screen.getByRole( 'checkbox', { name: LABEL } ) );
 		expect( onChange ).toHaveBeenCalledWith( { wpcom_hide_action_bar: true } );
 	} );
@@ -331,8 +349,29 @@ describe( 'SubscriptionsSection — Action Bar toggle', () => {
 		const onChange = jest.fn();
 		renderSection( { data: buildData( { wpcom_hide_action_bar: true } ), onChange } );
 		// user-event is not a dependency of this package.
-		// eslint-disable-next-line testing-library/prefer-user-event
+
 		fireEvent.click( screen.getByRole( 'checkbox', { name: LABEL } ) );
 		expect( onChange ).toHaveBeenCalledWith( { wpcom_hide_action_bar: false } );
+	} );
+} );
+
+describe( 'SubscriptionsSection — Edit rules', () => {
+	const rules = { delay: null, scroll: 50, dismiss_wait: 'day' };
+
+	it( 'saves the overlay rules at once instead of staging them with the section', () => {
+		const onChange = jest.fn();
+		const onSaveRules = jest.fn();
+		renderSection( {
+			data: buildData( { [ OVERLAY_KEY ]: true, jetpack_subscribe_overlay_rules: rules } ),
+			onChange,
+			onSaveRules,
+		} );
+
+		expect( screen.getAllByRole( 'link', { name: 'Edit rules' } ) ).toHaveLength( 1 );
+		fireEvent.click( screen.getByRole( 'link', { name: 'Edit rules' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save rules' } ) );
+
+		expect( onSaveRules ).toHaveBeenCalledWith( { jetpack_subscribe_overlay_rules: rules } );
+		expect( onChange ).not.toHaveBeenCalled();
 	} );
 } );
