@@ -88,11 +88,12 @@ export default function useCompanyRequests( reportParams: ReportParams ) {
 		period,
 		isLoading,
 		isFetching,
-		isError: showError,
-		isEmpty: isRangeTooLong || ( ! isLoading && ! hasRequests ),
+		// A disabled query still answers from the cache, which may hold the whole site's requests.
+		isError: hasCompany && showError,
+		isEmpty: ! hasCompany || isRangeTooLong || ( ! isLoading && ! hasRequests ),
 		hasCompany,
 		isRangeTooLong,
-		error: showError ? error : null,
+		error: hasCompany && showError ? error : null,
 		refetch,
 	};
 }

@@ -4,7 +4,7 @@ import {
 	type ReportParams,
 } from '@jetpack-premium-analytics/data';
 import { parseSiteDateTime } from '@jetpack-premium-analytics/datetime';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 import { getSettings, setSettings } from '@wordpress/date';
 import { format } from 'date-fns';
@@ -96,6 +96,22 @@ describe( 'useAiCompanySummary', () => {
 		await waitFor( () => expect( result.current.isIdentityLoading ).toBe( false ) );
 
 		expect( result.current ).toMatchObject( { title: 'openai', isLoading: false, isError: false } );
+	} );
+
+	it( 'moves All time forward when the site day turns with the page open', async () => {
+		jest.setSystemTime( new Date( '2026-12-02T23:59:30Z' ) );
+
+		const { result } = renderHook( () => useAiCompanySummary( 'openai' ), {
+			wrapper: AnalyticsQueryClientProvider,
+		} );
+
+		expect( siteDay( result.current.allTimeStart ) ).toBe( '2025-12-02' );
+
+		await act( async () => {
+			jest.advanceTimersByTime( 60 * 1000 );
+		} );
+
+		expect( siteDay( result.current.allTimeStart ) ).toBe( '2025-12-03' );
 	} );
 
 	it( 'starts All time 365 site days back when a daylight saving change falls in the year', () => {
