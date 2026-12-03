@@ -24,7 +24,7 @@ class Jetpack_VideoPress_Attachment_Metadata_Test extends WP_UnitTestCase {
 		// A closure bound to the class can call the private method on every supported PHP version.
 		$validate = \Closure::bind(
 			static function ( $response ) {
-				return Videopress_Attachment_Metadata::validate_result( $response );
+				return Videopress_Attachment_Metadata::validate_result( $response ); // @phan-suppress-current-line PhanAccessMethodPrivate -- The closure is bound to the class, so the private method is reachable.
 			},
 			null,
 			Videopress_Attachment_Metadata::class
