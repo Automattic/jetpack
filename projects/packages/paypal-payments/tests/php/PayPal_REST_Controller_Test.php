@@ -527,7 +527,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 	}
 
 	/**
-	 * Test that create and update reject a customer note label over 200 characters before calling PayPal.
+	 * Test that create and update reject a customer note label over 127 characters before calling PayPal.
 	 *
 	 * @param string $method HTTP method.
 	 * @param string $route  Route to dispatch against.
@@ -546,7 +546,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 		$line_item                   = $this->one_line_item()[0];
 		$line_item['customer_notes'] = array(
 			array(
-				'label'    => str_repeat( 'L', 201 ),
+				'label'    => str_repeat( 'L', 128 ),
 				'required' => false,
 			),
 		);

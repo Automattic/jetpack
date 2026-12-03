@@ -38,7 +38,7 @@ describe( 'validateCustomerNotes', () => {
 		expect( validateCustomerNotes( [ { label: '   ' } ] ) ).toEqual( [
 			{ index: 0, message: REQUIRED_FIELD_ERROR },
 		] );
-		expect( validateCustomerNotes( [ { label: ' '.repeat( 201 ) } ] ) ).toEqual( [
+		expect( validateCustomerNotes( [ { label: ' '.repeat( 128 ) } ] ) ).toEqual( [
 			{ index: 0, message: REQUIRED_FIELD_ERROR },
 		] );
 	} );
@@ -49,11 +49,11 @@ describe( 'validateCustomerNotes', () => {
 		] );
 	} );
 
-	it( 'accepts a label of exactly 200 characters, and rejects one more', () => {
-		const atLimit = 'a'.repeat( 200 );
+	it( 'accepts a label of exactly 127 characters, and rejects one more', () => {
+		const atLimit = 'a'.repeat( 127 );
 
 		expect( validateCustomerNotes( [ { label: atLimit }, { label: `${ atLimit }a` } ] ) ).toEqual( [
-			{ index: 1, message: 'Customer note label must be 200 characters or fewer.' },
+			{ index: 1, message: 'Customer note label must be 127 characters or fewer.' },
 		] );
 	} );
 } );

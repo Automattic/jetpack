@@ -28,8 +28,8 @@ export const MAX_PRODUCT_ID_LENGTH = 50;
 export const MAX_QUANTITY = 100;
 // PayPal rejects a third custom checkout field with a 400.
 export const MAX_CUSTOMER_NOTES = 2;
-// PayPal rejects a longer customer note label with a 400.
-export const MAX_CUSTOMER_NOTE_LABEL_LENGTH = 200;
+// PayPal's partner limit; its API takes more.
+export const MAX_CUSTOMER_NOTE_LABEL_LENGTH = 127;
 
 // Shipping modes that ask the merchant for an amount. The form draws the fee field
 // from this list and the validator checks it from the same one.
@@ -49,6 +49,13 @@ export const ALLOWED_PAYPAL_DOMAINS = [
 // reuses it.
 export const REQUIRED_FIELD_ERROR = __(
 	'To continue, add the requested info or turn off this feature.',
+	'jetpack-paypal-payments'
+);
+
+// PayPal's link builder copy, word for word. Shown under Product ID or a note label over
+// its limit; the held-back notice names the field instead.
+export const CHARACTER_LIMIT_ERROR = __(
+	'You have exceeded the character limit.',
 	'jetpack-paypal-payments'
 );
 

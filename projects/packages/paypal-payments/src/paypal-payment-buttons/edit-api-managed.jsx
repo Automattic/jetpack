@@ -85,6 +85,7 @@ import {
 import { isLegacyBlock, recordPaymentRead } from './utils/sync-on-save';
 import { toast } from './utils/toast';
 import {
+	CHARACTER_LIMIT_ERROR,
 	getUserFriendlyError,
 	getValidationErrors,
 	hasBlockingError,
@@ -96,6 +97,7 @@ import {
 	MAX_NAME_LENGTH,
 	MAX_PRODUCT_ID_LENGTH,
 	MAX_QUANTITY,
+	REQUIRED_FIELD_ERROR,
 	SHIPPING_MODES_WITH_FEE,
 	validateMaxQuantity,
 } from './utils/validation';
@@ -516,15 +518,20 @@ export default function ApiManagedEdit( {
 
 	/**
 	 * Show a row's error once the merchant leaves the field, or right away on a saved
-	 * button - the same rule as VariantBuilder's showAll.
+	 * button - the same rule as VariantBuilder's showAll. A blank label shows its own
+	 * message; a label over the limit shows PayPal's copy.
 	 *
 	 * @param {number} noteIndex - Which row.
 	 * @return {string|undefined} The message, or undefined while it is still hidden.
 	 */
-	const noteErrorFor = noteIndex =>
-		hasButton || touchedFields[ noteFieldKey( noteIndex ) ]
-			? customerNoteErrors.find( e => e.index === noteIndex )?.message
-			: undefined;
+	const noteErrorFor = noteIndex => {
+		const message =
+			hasButton || touchedFields[ noteFieldKey( noteIndex ) ]
+				? customerNoteErrors.find( e => e.index === noteIndex )?.message
+				: undefined;
+
+		return message && message !== REQUIRED_FIELD_ERROR ? CHARACTER_LIMIT_ERROR : message;
+	};
 
 	/**
 	 * Patch one note row.
@@ -1275,7 +1282,8 @@ export default function ApiManagedEdit( {
 					disabled={ isBusy }
 					placeholder={ __( 'SKU number or other identifiers', 'jetpack-paypal-payments' ) }
 					help={
-						errorFor( 'productId' ) ||
+						// Product ID's only error is its length, so show PayPal's copy.
+						( errorFor( 'productId' ) && CHARACTER_LIMIT_ERROR ) ||
 						sprintf(
 							/* translators: 1: current character count, 2: maximum allowed */
 							__( '%1$d / %2$d characters', 'jetpack-paypal-payments' ),

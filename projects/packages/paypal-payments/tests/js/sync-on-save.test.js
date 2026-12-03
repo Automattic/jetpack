@@ -405,6 +405,22 @@ describe( 'isReadyForPayPal', () => {
 		expect( heldBackReason( attributes ) ).toBe( REQUIRED_FIELD_ERROR );
 	} );
 
+	// The field shows PayPal's copy, so the notice names the field.
+	it.each( [
+		[
+			'a product id',
+			{ productId: 'x'.repeat( 51 ) },
+			'Product ID must be 50 characters or fewer.',
+		],
+		[
+			'a customer note label',
+			{ customerNotes: [ { label: 'x'.repeat( 128 ), required: false } ] },
+			'Customer note label must be 127 characters or fewer.',
+		],
+	] )( 'names the field in the notice for %s over the limit', ( _name, overrides, message ) => {
+		expect( heldBackReason( { ...product, ...overrides } ) ).toBe( message );
+	} );
+
 	it( 'reports the variant error ahead of a blank customer note', () => {
 		const attributes = {
 			...product,

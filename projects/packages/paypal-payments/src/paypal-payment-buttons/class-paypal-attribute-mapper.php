@@ -133,12 +133,12 @@ class PayPal_Attribute_Mapper {
 	/**
 	 * Maximum customer note label length.
 	 *
-	 * Anything longer is a 400 from PayPal. Mirrored in `utils/validation.js`;
+	 * PayPal's partner limit; its API takes more. Mirrored in `utils/validation.js`;
 	 * change both together.
 	 *
 	 * @var int
 	 */
-	const MAX_CUSTOMER_NOTE_LABEL_LENGTH = 200;
+	const MAX_CUSTOMER_NOTE_LABEL_LENGTH = 127;
 
 	/**
 	 * Maximum quantity a buyer can pick.

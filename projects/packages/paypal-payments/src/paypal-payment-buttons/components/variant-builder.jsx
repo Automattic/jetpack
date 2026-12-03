@@ -299,9 +299,9 @@ export function validateVariants( enabled, variants, currencyCode = 'USD' ) {
 /**
  * Validate the customer note rows a merchant has added.
  *
- * buildRequestData() drops a note with a blank label, and PayPal rejects a label over
- * the limit, so catch both here. Each error comes back with its row index, so the
- * editor can place the message on the right row.
+ * buildRequestData() drops a note with a blank label, and PayPal caps the label length,
+ * so catch both here. Each error comes back with its row index, so the editor can place
+ * the message on the right row.
  *
  * @param {Array} customerNotes - The customerNotes attribute.
  * @return {Array} Errors as { index, message }, at most one per row. Empty when every label is valid.

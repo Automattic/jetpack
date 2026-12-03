@@ -462,7 +462,7 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 	}
 
 	/**
-	 * Test that a customer note label over 200 characters is rejected on any note.
+	 * Test that a customer note label over 127 characters is rejected on any note.
 	 */
 	public function test_validate_rejects_customer_note_label_too_long() {
 		$result = PayPal_Attribute_Mapper::validate_attributes(
@@ -472,7 +472,7 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 				'currencyCode'  => 'USD',
 				'customerNotes' => array(
 					array( 'label' => 'Engraving' ),
-					array( 'label' => str_repeat( 'L', 201 ) ),
+					array( 'label' => str_repeat( 'L', 128 ) ),
 				),
 			)
 		);
@@ -480,11 +480,11 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertEquals( 'customer_note_label_too_long', $result->get_error_code() );
 		$this->assertEquals( 400, $result->get_error_data()['status'] );
-		$this->assertEquals( 'Customer note label must be 200 characters or fewer.', $result->get_error_message() );
+		$this->assertEquals( 'Customer note label must be 127 characters or fewer.', $result->get_error_message() );
 	}
 
 	/**
-	 * Test that a customer note label at the 200-character limit is accepted.
+	 * Test that a customer note label at the 127-character limit is accepted.
 	 *
 	 * @param string $label The label to test.
 	 * @dataProvider customer_note_label_at_max_length_provider
@@ -512,8 +512,8 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 	 */
 	public static function customer_note_label_at_max_length_provider(): array {
 		return array(
-			'plain'                  => array( str_repeat( 'L', 200 ) ),
-			'accented, 2 bytes each' => array( str_repeat( 'é', 200 ) ),
+			'plain'                  => array( str_repeat( 'L', 127 ) ),
+			'accented, 2 bytes each' => array( str_repeat( 'é', 127 ) ),
 		);
 	}
 

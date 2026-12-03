@@ -44,6 +44,9 @@ const apiFetch = require( '@wordpress/api-fetch' );
 // Used by the control mocks below to id each instance.
 const mockReact = require( 'react' );
 
+// PayPal's copy under Product ID or a note label over its limit.
+const OVER_LIMIT = 'You have exceeded the character limit.';
+
 // The API-managed editor only renders while the feature flag is on.
 jest.mock( '@automattic/jetpack-script-data', () => ( {
 	getAdminUrl: path => `https://example.test/wp-admin/${ path }`,
@@ -6616,26 +6619,24 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			);
 		} );
 
-		it( 'flags a label over 200 characters on its own row once the merchant leaves the note', async () => {
+		it( 'flags a label over 127 characters on its own row once the merchant leaves the note', async () => {
 			const user = userEvent.setup();
 			renderWith( [
 				{ label: 'Engraving', required: false },
-				{ label: 'x'.repeat( 201 ), required: false },
+				{ label: 'x'.repeat( 128 ), required: false },
 			] );
 
 			const fields = await screen.findAllByLabelText( 'Customer note label' );
-			expect( noteControl( 0 ).getByText( '9 / 200 characters' ) ).toBeInTheDocument();
-			expect( noteControl( 1 ).getByText( '201 / 200 characters' ) ).toBeInTheDocument();
+			expect( noteControl( 0 ).getByText( '9 / 127 characters' ) ).toBeInTheDocument();
+			expect( noteControl( 1 ).getByText( '128 / 127 characters' ) ).toBeInTheDocument();
 
 			await visit( user, fields[ 1 ] );
 
-			expect(
-				noteControl( 1 ).getByText( 'Customer note label must be 200 characters or fewer.' )
-			).toBeInTheDocument();
+			expect( noteControl( 1 ).getByText( OVER_LIMIT ) ).toBeInTheDocument();
 			expect( screen.getAllByTestId( 'control-Customer note label' )[ 1 ] ).toHaveClass(
 				'jetpack-paypal-payment-buttons__has-error'
 			);
-			expect( noteControl( 0 ).getByText( '9 / 200 characters' ) ).toBeInTheDocument();
+			expect( noteControl( 0 ).getByText( '9 / 127 characters' ) ).toBeInTheDocument();
 		} );
 
 		it( 'stays quiet on a note the merchant just added', async () => {
@@ -6649,8 +6650,12 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 		} );
 
 		// A blank label blocks the save, so the reason shows before the merchant clicks in.
-		it( 'flags a blank label that was already in the post', async () => {
-			renderWith( [ { label: '', required: false } ] );
+		// 128 spaces is blank and over the limit at once: the blank error wins.
+		it.each( [
+			[ 'an empty label', '' ],
+			[ 'a label of 128 spaces', ' '.repeat( 128 ) ],
+		] )( 'shows the required error for %s already in the post', async ( _name, label ) => {
+			renderWith( [ { label, required: false } ] );
 
 			await expect( screen.findByLabelText( 'Customer note label' ) ).resolves.toBeInTheDocument();
 			expect( noteControl( 0 ).getByText( REQUIRED_FIELD_ERROR ) ).toBeInTheDocument();
@@ -6746,8 +6751,10 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 		} );
 
 		// Ask validateCustomerNotes what each state produces, then require all of it on
-		// screen in the row it names.
+		// screen in the row it names. A label over the limit shows PayPal's copy instead.
 		describe( 'Every customer note error reaches the merchant', () => {
+			const shown = ( { message } ) => ( message === REQUIRED_FIELD_ERROR ? message : OVER_LIMIT );
+
 			// Between them these cover an empty label, a whitespace-only one and one over
 			// the limit, in the first row, the second, and both at once.
 			const fixtures = [
@@ -6762,7 +6769,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				],
 				[
 					{ label: 'Engraving', required: false },
-					{ label: 'x'.repeat( 201 ), required: false },
+					{ label: 'x'.repeat( 128 ), required: false },
 				],
 			];
 
@@ -6778,16 +6785,16 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 						customerNotes.length
 					);
 
-					errors.forEach( ( { index, message } ) => {
-						expect( noteControl( index ).getByText( message ) ).toBeVisible();
+					errors.forEach( error => {
+						expect( noteControl( error.index ).getByText( shown( error ) ) ).toBeVisible();
 					} );
 
 					customerNotes.forEach( ( _note, index ) => {
 						if ( errors.some( error => error.index === index ) ) {
 							return;
 						}
-						errors.forEach( ( { message } ) => {
-							expect( noteControl( index ).queryByText( message ) ).not.toBeInTheDocument();
+						errors.forEach( error => {
+							expect( noteControl( index ).queryByText( shown( error ) ) ).not.toBeInTheDocument();
 						} );
 					} );
 				}
@@ -7012,18 +7019,17 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 
 		it( 'shows the product id error once the field is left', async () => {
 			const user = userEvent.setup();
-			const tooLong = 'Product ID must be 50 characters or fewer.';
 			renderForm( { productId: 'x'.repeat( 51 ) } );
 
 			const field = await screen.findByLabelText( 'Product ID (optional)' );
 			expect(
 				control( 'Product ID (optional)' ).getByText( '51 / 50 characters' )
 			).toBeInTheDocument();
-			expect( screen.queryByText( tooLong ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( OVER_LIMIT ) ).not.toBeInTheDocument();
 
 			await visit( user, field );
 
-			expect( control( 'Product ID (optional)' ).getByText( tooLong ) ).toBeInTheDocument();
+			expect( control( 'Product ID (optional)' ).getByText( OVER_LIMIT ) ).toBeInTheDocument();
 			expect( screen.getByTestId( 'control-Product ID (optional)' ) ).toHaveClass(
 				'jetpack-paypal-payment-buttons__has-error'
 			);
@@ -7141,7 +7147,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			productId: {
 				attributes: { productId: 'x'.repeat( 51 ) },
 				testId: 'control-Product ID (optional)',
-				message: 'Product ID must be 50 characters or fewer.',
+				message: OVER_LIMIT,
 				carrier: 'components-base-control__help',
 				visit: 'Product ID (optional)',
 			},
@@ -9416,7 +9422,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				'Product ID (optional)',
 				{ productId: longId },
 				{ ...saved, productId: longId },
-				'Product ID must be 50 characters or fewer.',
+				OVER_LIMIT,
 			],
 		] )(
 			'opens on the form when the saved link has something to fix, and says what is wrong in %s',
