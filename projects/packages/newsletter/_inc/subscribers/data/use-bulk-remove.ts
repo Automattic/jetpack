@@ -16,14 +16,14 @@ const POLL_MS = 5000;
 const ACTIVE_STATUSES: BulkRemoveJobStatus[] = [ 'queued', 'backing_up', 'removing', 'finishing' ];
 
 /**
- * Whether a job is still working. A stalled job (no progress for an hour) counts as finished, so
- * the screen stops polling it and the header actions come back.
+ * Whether a job is still working. A stalled job (no progress for an hour) still counts, so the
+ * screen keeps polling and notices when it resumes.
  *
  * @param job - Job, or null.
  * @return True while the job is queued, backing up, removing or finishing.
  */
 export function isBulkRemoveActive( job: BulkRemoveJob | null | undefined ): boolean {
-	return !! job && ACTIVE_STATUSES.includes( job.status ) && ! job.stalled;
+	return !! job && ACTIVE_STATUSES.includes( job.status );
 }
 
 const MAX_STATUS_RETRIES = 3;
