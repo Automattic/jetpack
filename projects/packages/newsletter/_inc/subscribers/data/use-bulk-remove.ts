@@ -26,8 +26,6 @@ export function isBulkRemoveActive( job: BulkRemoveJob | null | undefined ): boo
 	return !! job && ACTIVE_STATUSES.includes( job.status );
 }
 
-const FINISHED_STATUSES: BulkRemoveJobStatus[] = [ 'done', 'failed', 'stopped' ];
-
 const MAX_STATUS_RETRIES = 3;
 
 /**
@@ -109,7 +107,7 @@ export function useBulkRemoveStatus( enabled = true, onFinished?: ( job: BulkRem
 			watched.current = job.id;
 			return;
 		}
-		if ( watched.current === job.id && FINISHED_STATUSES.includes( job.status ) ) {
+		if ( watched.current === job.id ) {
 			watched.current = null;
 			queryClient.invalidateQueries( { queryKey: [ 'subscribers' ] } );
 			queryClient.invalidateQueries( { queryKey: [ 'subscriber-details' ] } );
