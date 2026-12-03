@@ -1085,6 +1085,26 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 		$this->assertResponseStatus( 200, $response );
 	}
 
+	public function test_overlay_rules_save_merged_and_refuse_switching_off_both_triggers() {
+		$user = $this->create_and_get_user( 'administrator' );
+		wp_set_current_user( $user->ID );
+		Jetpack::update_active_modules( array( 'subscriptions' ) );
+
+		$response = $this->create_and_get_request( 'settings', array( 'jetpack_subscribe_overlay_rules' => array( 'dismiss_wait' => 'week' ) ), 'POST' );
+		$this->assertResponseStatus( 200, $response );
+		$this->assertSame(
+			array(
+				'delay'        => 0,
+				'scroll'       => null,
+				'dismiss_wait' => 'week',
+			),
+			get_option( 'jetpack_subscribe_overlay_rules' )
+		);
+
+		$response = $this->create_and_get_request( 'settings', array( 'jetpack_subscribe_overlay_rules' => array( 'delay' => '' ) ), 'POST' );
+		$this->assertResponseStatus( 400, $response );
+	}
+
 	public function test_saving_the_button_style_keeps_the_sharing_label_backslashes() {
 		$user = $this->create_and_get_user( 'administrator' );
 		wp_set_current_user( $user->ID );
