@@ -433,7 +433,7 @@ class Jetpack_Email_Design_Editor {
 				text-align: center;
 				background-color: rgba(255, 255, 255, 0.82);
 			}
-			/* Progress defaults to 160px, which wraps the label; leave room for longer translations. */
+			/* Progress\'s default width wraps the label; leave room for longer translations. */
 			#' . self::HANDLE . ' .jetpack-email-design-reset-overlay__progress {
 				width: min(360px, calc(100% - 32px));
 			}
