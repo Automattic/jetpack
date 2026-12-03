@@ -180,9 +180,8 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_unsold_features() {
 		return array(
-			'Boost'  => array( 'boost' ),
-			'CRM'    => array( 'crm' ),
-			'Search' => array( 'search' ),
+			'Boost' => array( 'boost' ),
+			'CRM'   => array( 'crm' ),
 		);
 	}
 
