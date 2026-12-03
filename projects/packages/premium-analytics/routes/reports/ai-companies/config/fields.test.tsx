@@ -31,10 +31,17 @@ const ROWS: AiCompanyRecord[] = [
 describe( 'getAiCompanyFields', () => {
 	it( 'links a company to its page, and not a bot, the overflow or the unowned bots', () => {
 		const [ company ] = getAiCompanyFields();
+		// eslint-disable-next-line testing-library/render-result-naming-convention -- `render` is the DataViews field render component.
+		const CompanyField = company.render;
+
+		if ( ! CompanyField ) {
+			throw new Error( 'The company field has no render component' );
+		}
+
 		render(
 			<>
 				{ ROWS.map( item => (
-					<div key={ item.id }>{ company.render?.( { item, field: company } as never ) }</div>
+					<CompanyField key={ item.id } item={ item } field={ company as never } />
 				) ) }
 			</>
 		);
