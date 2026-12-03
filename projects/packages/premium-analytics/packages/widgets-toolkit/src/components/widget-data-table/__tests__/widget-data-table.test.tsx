@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 /**
  * Internal dependencies
@@ -103,6 +103,65 @@ describe( 'WidgetDataTable', () => {
 		await user.click( screen.getByRole( 'radio', { name: '20' } ) );
 
 		expect( shownRows() ).toHaveLength( 20 );
+	} );
+
+	it( 'starts from the stored settings over the view it is given', () => {
+		render(
+			table( 3, {
+				initialView: {
+					titleField: 'label',
+					fields: [ 'views' ],
+					sort: { field: 'views', direction: 'desc' },
+				},
+				settings: { sort: { field: 'views', direction: 'asc' }, perPage: 2 },
+			} )
+		);
+
+		expect( shownRows() ).toEqual( [ 'Row 1', 'Row 2' ] );
+	} );
+
+	it( 'reports the sort to the widget, and keeps the search and the page to itself', async () => {
+		const user = userEvent.setup();
+		const onChangeSettings = jest.fn();
+		render(
+			table( 25, {
+				fields: [ { ...FIELDS[ 0 ], enableGlobalSearch: true }, FIELDS[ 1 ] ],
+				onChangeSettings,
+			} )
+		);
+
+		await goToPage( user, 2 );
+		await user.type( screen.getByRole( 'searchbox' ), 'Row 25' );
+		await waitFor( () => expect( shownRows() ).toEqual( [ 'Row 25' ] ) );
+		expect( onChangeSettings ).not.toHaveBeenCalled();
+
+		await user.click( screen.getByRole( 'button', { name: 'Views' } ) );
+
+		expect( onChangeSettings.mock.calls ).toEqual( [
+			[ { sort: { field: 'views', direction: 'desc' }, perPage: 10 } ],
+		] );
+	} );
+
+	it( 'follows the stored settings when the widget changes them', () => {
+		const onChangeSettings = jest.fn();
+		const initialView = {
+			titleField: 'label',
+			fields: [ 'views' ],
+			sort: { field: 'views', direction: 'desc' as const },
+		};
+		const { rerender } = render(
+			table( 3, {
+				initialView,
+				onChangeSettings,
+				settings: { sort: { field: 'views', direction: 'asc' } },
+			} )
+		);
+		expect( shownRows() ).toEqual( [ 'Row 1', 'Row 2', 'Row 3' ] );
+
+		// A layout reset drops what the widget stored.
+		rerender( table( 3, { initialView, onChangeSettings } ) );
+
+		expect( shownRows() ).toEqual( [ 'Row 3', 'Row 2', 'Row 1' ] );
 	} );
 
 	it( 'reports the rows on screen once per change', async () => {

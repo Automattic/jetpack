@@ -11,7 +11,8 @@ import {
 } from '@jetpack-premium-analytics/externals';
 import { usePaginatedView } from '@jetpack-premium-analytics/ui';
 import { Button } from '@wordpress/components';
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import fastDeepEqual from 'fast-deep-equal';
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 /**
  * Internal dependencies
  */
@@ -25,6 +26,32 @@ const PER_PAGE = 10;
 const DEFAULT_LAYOUTS: SupportedLayouts = { table: {} };
 
 const SORT_ARROWS = { asc: '↑', desc: '↓' } as const;
+
+type TableLayout = NonNullable< Extract< View, { type: 'table' } >[ 'layout' ] >;
+
+type WidgetDataTableSettings = {
+	sort?: View[ 'sort' ];
+	perPage?: number;
+	density?: TableLayout[ 'density' ];
+};
+
+const withSettings = ( view: View, settings: WidgetDataTableSettings = {} ): View =>
+	( {
+		...view,
+		...( settings.sort && { sort: settings.sort } ),
+		...( settings.perPage && { perPage: settings.perPage } ),
+		layout: { ...view.layout, ...( settings.density && { density: settings.density } ) },
+	} ) as View;
+
+const settingsOf = ( view: View ): WidgetDataTableSettings => {
+	const { density } = ( view.layout ?? {} ) as TableLayout;
+
+	return {
+		...( view.sort && { sort: view.sort } ),
+		...( view.perPage && { perPage: view.perPage } ),
+		...( density && { density } ),
+	};
+};
 
 export type WidgetDataTableProps< Item > = {
 	/**
@@ -54,6 +81,16 @@ export type WidgetDataTableProps< Item > = {
 	 * `fields`, every field but the title, media and description ones is a column.
 	 */
 	initialView?: Partial< View >;
+	/**
+	 * What the reader sets in the table: the sort, the page size and the density. A widget
+	 * passes the ones it stored; a setting left out keeps the value of `initialView`.
+	 */
+	settings?: WidgetDataTableSettings;
+	/**
+	 * Called with the settings when the reader changes one, for the widget to store them.
+	 * Without it the table keeps them in its own state.
+	 */
+	onChangeSettings?: ( settings: WidgetDataTableSettings ) => void;
 	/**
 	 * Row actions; each one's `isEligible` decides which rows offer it.
 	 */
@@ -87,13 +124,15 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 		status,
 		error,
 		initialView,
+		settings,
+		onChangeSettings,
 		actions,
 		searchLabel,
 		onChangePageItems,
 	} = props as unknown as WidgetDataTableProps< unknown >;
 	const { isLoading, isFetching, isError, refetch } = status;
 
-	const [ view, setView ] = useState< View >( () => {
+	const [ defaultView ] = useState< View >( () => {
 		const primaryColumnFields = [
 			initialView?.titleField,
 			initialView?.mediaField,
@@ -110,6 +149,30 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 			layout: { ...initialView?.layout, enableMoving: false },
 		} as View;
 	} );
+	const [ ownView, setOwnView ] = useState< View >( () => withSettings( defaultView, settings ) );
+
+	const isStored = !! onChangeSettings;
+	const view = useMemo( () => {
+		if ( ! isStored ) {
+			return ownView;
+		}
+
+		const { sort, perPage, layout } = withSettings( defaultView, settings );
+
+		return { ...ownView, sort, perPage, layout } as View;
+	}, [ ownView, defaultView, settings, isStored ] );
+
+	const setView = useCallback(
+		( nextView: View ) => {
+			setOwnView( nextView );
+
+			const nextSettings = settingsOf( nextView );
+			if ( ! fastDeepEqual( nextSettings, settingsOf( view ) ) ) {
+				onChangeSettings?.( nextSettings );
+			}
+		},
+		[ view, onChangeSettings ]
+	);
 	const page = usePaginatedView( data, view, fields, setView );
 
 	const shownItems = useRef< unknown[] >( [] );
@@ -167,7 +230,7 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 						),
 				};
 			} ),
-		[ fields, page.view ]
+		[ fields, page.view, setView ]
 	);
 
 	const errorState = useMemo( () => resolveWidgetStateError( error, refetch ), [ error, refetch ] );
