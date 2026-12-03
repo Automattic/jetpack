@@ -119,7 +119,8 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 				`maintenance` INTEGER DEFAULT '0',
 				`flag` INTEGER DEFAULT '1',
 				`date_updated_gmt` TEXT DEFAULT CURRENT_TIMESTAMP,
-				`note` TEXT NOT NULL DEFAULT 'it''s'
+				`note` TEXT NOT NULL DEFAULT 'it''s',
+				`ip` BLOB NOT NULL DEFAULT X'00000000000000000000000000000000'
 			);"
 		);
 		$columns = array(
@@ -129,6 +130,7 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 			array( 'flag', 4, 'bit', 'bit(1)', '', '', "'b''1'''" ),
 			array( 'date_updated_gmt', 5, 'datetime', 'datetime', '', 'DEFAULT_GENERATED', "'CURRENT_TIMESTAMP'" ),
 			array( 'note', 6, 'varchar', 'varchar(20)', '', '', "'it''s'" ),
+			array( 'ip', 7, 'binary', 'binary(16)', '', '', "'0x00000000000000000000000000000000'" ),
 		);
 		foreach ( $columns as $column ) {
 			$db->exec(
@@ -149,6 +151,7 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( "  `flag` bit(1) DEFAULT b'1',", $result );
 		$this->assertStringContainsString( '  `date_updated_gmt` datetime DEFAULT CURRENT_TIMESTAMP,', $result );
 		$this->assertStringContainsString( "  `note` varchar(20) NOT NULL DEFAULT 'it''s',", $result );
+		$this->assertStringContainsString( '  `ip` binary(16) NOT NULL DEFAULT 0x00000000000000000000000000000000,', $result );
 	}
 
 	/**
