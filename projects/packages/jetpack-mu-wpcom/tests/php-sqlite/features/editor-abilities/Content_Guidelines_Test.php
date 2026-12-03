@@ -85,20 +85,22 @@ class Content_Guidelines_Test extends TestCase {
 	public static function unset_guidelines(): array {
 		return array(
 			'none stored'     => array( null ),
-			'blank'           => array( array( 'guideline-copy', " \n" ) ),
-			'unpublished'     => array( array( 'guideline-copy', 'Draft rules.', 'draft' ) ),
-			'not a guideline' => array( array( 'guideline-copy', 'A note.', 'publish', 'note' ) ),
+			'blank'           => array( " \n" ),
+			'unpublished'     => array( 'Draft rules.', 'draft' ),
+			'not a guideline' => array( 'A note.', 'publish', 'note' ),
 		);
 	}
 
 	/**
-	 * @param array|null $post Arguments for add_knowledge(), or null to store nothing.
+	 * @param string|null $content Content of the stored `guideline-copy` post, or null to store none.
+	 * @param string      $status  Its status.
+	 * @param string      $type    Its Knowledge type.
 	 * @dataProvider unset_guidelines
 	 */
 	#[DataProvider( 'unset_guidelines' )]
-	public function test_returns_null_without_a_published_guideline( ?array $post ): void {
-		if ( $post ) {
-			$this->add_knowledge( ...$post );
+	public function test_returns_null_without_a_published_guideline( ?string $content, string $status = 'publish', string $type = 'guideline' ): void {
+		if ( null !== $content ) {
+			$this->add_knowledge( 'guideline-copy', $content, $status, $type );
 		}
 
 		$this->assertNull( Content_Guidelines::get( 'copy' ) );
