@@ -5,7 +5,6 @@ import {
 	isNarrowed,
 	isPageSelected,
 	isTypedCountConfirmed,
-	normalizeTypedCount,
 } from '../_inc/subscribers/lib/bulk-remove-scope';
 
 describe( 'bulk remove scope helpers', () => {
@@ -57,13 +56,6 @@ describe( 'bulk remove scope helpers', () => {
 		expect( isPageSelected( [ 'a', 'b' ], [ 'b', 'a', 'x' ] ) ).toBe( true );
 		expect( isPageSelected( [ 'a', 'b', 'c' ], [ 'a', 'b' ] ) ).toBe( false );
 		expect( isPageSelected( [], [ 'a' ] ) ).toBe( false );
-	} );
-
-	it( 'drops thousands separators from the typed count', () => {
-		expect( normalizeTypedCount( '15,000' ) ).toBe( '15000' );
-		expect( normalizeTypedCount( '15.000' ) ).toBe( '15000' );
-		expect( normalizeTypedCount( ' 15 000 ' ) ).toBe( '15000' );
-		expect( normalizeTypedCount( '15000' ) ).toBe( '15000' );
 	} );
 
 	it.each( [

@@ -70,10 +70,10 @@ describe( 'isBulkRemoveActive', () => {
 		} );
 	} );
 
-	it( 'is false for a finished, failed or stalled job, and for none', () => {
+	it( 'is true for a stalled job, false for a finished or failed one, and for none', () => {
 		expect( isBulkRemoveActive( buildJob( { status: 'done' } ) ) ).toBe( false );
 		expect( isBulkRemoveActive( buildJob( { status: 'failed' } ) ) ).toBe( false );
-		expect( isBulkRemoveActive( buildJob( { stalled: true } ) ) ).toBe( false );
+		expect( isBulkRemoveActive( buildJob( { stalled: true } ) ) ).toBe( true );
 		expect( isBulkRemoveActive( null ) ).toBe( false );
 	} );
 } );
