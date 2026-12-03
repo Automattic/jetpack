@@ -4369,6 +4369,48 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( optionsPanel() ).toHaveAttribute( 'data-initial-open', 'false' );
 		} );
 
+		// Save stays disabled while names repeat, so this starts from a saved button that already holds them.
+		it( 'opens the form on a saved button with repeated names, flagging each one', async () => {
+			const product = {
+				productName: 'Test Widget',
+				price: '29.99',
+				currencyCode: 'USD',
+				paymentLink: 'https://www.paypal.com/ncp/payment/PLB-OPT1',
+				variantsEnabled: true,
+				variants: {
+					dimensions: [
+						{ name: 'Shirt', options: [ { label: 'Red' }, { label: 'Red' } ] },
+						{ name: 'Shirt', options: [ { label: 'Blue' } ] },
+					],
+				},
+			};
+			apiFetch.mockImplementation( ( { path } ) =>
+				path.endsWith( '/connection' )
+					? Promise.resolve( { connected: true, environment: 'sandbox' } )
+					: Promise.resolve( { attributes: product } )
+			);
+
+			render(
+				<Edit
+					attributes={ { isApiManaged: true, resourceId: 'PLB-OPT1', ...product } }
+					setAttributes={ setAttributes }
+				/>
+			);
+
+			await expect( screen.findByLabelText( 'Product Name' ) ).resolves.toBeInTheDocument();
+			expect( optionsPanel() ).toHaveAttribute( 'data-initial-open', 'true' );
+			[ variantControl( 0 ), variantControl( 1 ) ].forEach( field =>
+				expect( within( field ).getByText( 'That variant name is already in use.' ) ).toBeVisible()
+			);
+			[
+				screen.getAllByTestId( 'control-Option 1' )[ 0 ],
+				screen.getByTestId( 'control-Option 2' ),
+			].forEach( field =>
+				expect( within( field ).getByText( 'That option name is already in use.' ) ).toBeVisible()
+			);
+			expect( screen.getByRole( 'button', { name: 'Save payment button' } ) ).toBeDisabled();
+		} );
+
 		// The design labels every variant the same, so the number only exists for screen
 		// readers - without it two name fields on one panel are indistinguishable.
 		it( 'labels every variant the same on screen and numbers them for screen readers', async () => {
