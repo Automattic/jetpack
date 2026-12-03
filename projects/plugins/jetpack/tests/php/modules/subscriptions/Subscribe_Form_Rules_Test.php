@@ -96,9 +96,36 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 		);
 	}
 
-	public function test_a_corrupt_saved_value_reads_as_todays_rules() {
-		update_option( 'jetpack_subscribe_overlay_rules', array( 'dismiss_wait' => 'year' ) );
+	/**
+	 * @dataProvider provide_incomplete_saved_rules
+	 *
+	 * @param array $saved    Value in the database.
+	 * @param array $expected Value every get_option() reader gets.
+	 */
+	#[DataProvider( 'provide_incomplete_saved_rules' )]
+	public function test_every_reader_gets_complete_rules( $saved, $expected ) {
+		update_option( 'jetpack_subscribe_overlay_rules', $saved );
 
-		$this->assertSame( self::OVERLAY_TODAY, Subscribe_Form_Rules::get_saved( 'overlay' ) );
+		$this->assertSame( $expected, get_option( 'jetpack_subscribe_overlay_rules' ) );
+	}
+
+	public static function provide_incomplete_saved_rules() {
+		return array(
+			'a field from a later version is missing' => array(
+				array(
+					'delay'        => 5,
+					'dismiss_wait' => 'week',
+				),
+				array(
+					'delay'        => 5,
+					'scroll'       => null,
+					'dismiss_wait' => 'week',
+				),
+			),
+			'a value is corrupt'                      => array(
+				array( 'dismiss_wait' => 'year' ),
+				self::OVERLAY_TODAY,
+			),
+		);
 	}
 }
