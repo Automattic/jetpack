@@ -121,7 +121,7 @@ class WPCOM_REST_API_V2_Endpoint_Jetpack_Woo_Bundle_Extensions_Test extends \Wor
 	/**
 	 * Only an administrator may install, and a refusal never reaches WordPress.com.
 	 */
-	public function test_it_refuses_a_user_without_manage_options() {
+	public function test_it_refuses_a_user_without_install_plugins() {
 		$this->assertSame( 401, $this->install()->get_status(), 'Logged out.' );
 
 		$this->log_in_as( 'editor' );

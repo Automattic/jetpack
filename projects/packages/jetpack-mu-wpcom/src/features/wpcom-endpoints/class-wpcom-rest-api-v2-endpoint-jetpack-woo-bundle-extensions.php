@@ -43,12 +43,12 @@ class WPCOM_REST_API_V2_Endpoint_Jetpack_Woo_Bundle_Extensions extends WP_REST_C
 	}
 
 	/**
-	 * Permission callback: only admins may install plugins.
+	 * Permission callback: only users who can install plugins here may install one this way.
 	 *
 	 * @return bool
 	 */
 	public function can_access() {
-		return current_user_can( 'manage_options' );
+		return current_user_can( 'install_plugins' );
 	}
 
 	/**
