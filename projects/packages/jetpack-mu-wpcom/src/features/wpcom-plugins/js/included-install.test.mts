@@ -275,9 +275,13 @@ describe( 'bindIncludedInstall', () => {
 			},
 			ownerDocument: { createElement: () => element },
 		};
+		const attributes = new Map( [ [ 'aria-label', 'Install WooCommerce Bookings' ] ] );
 		const button = {
 			disabled: false,
 			textContent: 'Install',
+			getAttribute: ( name: string ) => attributes.get( name ) ?? null,
+			setAttribute: ( name: string, value: string ) => attributes.set( name, value ),
+			removeAttribute: ( name: string ) => attributes.delete( name ),
 			dataset: { wpcomMarketplaceSlug: 'woocommerce-bookings' },
 			classList: {
 				add: ( c: string ) => classes.add( c ),
@@ -308,13 +312,17 @@ describe( 'bindIncludedInstall', () => {
 		};
 	}
 
-	it( 'sends one POST for two clicks, since the first disables the button', async () => {
+	it( 'sends one POST for repeat clicks, on the same button or a redrawn one', async () => {
 		const { button, classes, actions, posts, click } = page( () => ( { status: 'installed' } ) );
 
 		const first = click();
 		assert.equal( button.disabled, true );
 		assert.equal( button.textContent, 'Installing…' );
+		assert.equal( button.getAttribute( 'aria-label' ), null );
 		assert.ok( classes.has( 'updating-message' ) );
+		await click();
+		// Live search draws a fresh, enabled button for the same product.
+		button.disabled = false;
 		await click();
 		await first;
 
@@ -333,6 +341,7 @@ describe( 'bindIncludedInstall', () => {
 		assert.equal( line.role, 'alert' );
 		assert.equal( button.disabled, false );
 		assert.equal( button.textContent, 'Install' );
+		assert.equal( button.getAttribute( 'aria-label' ), 'Install WooCommerce Bookings' );
 		assert.ok( ! classes.has( 'updating-message' ) );
 		assert.deepEqual( actions, [] );
 	} );

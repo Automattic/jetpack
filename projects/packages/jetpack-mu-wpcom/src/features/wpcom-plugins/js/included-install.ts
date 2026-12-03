@@ -183,22 +183,29 @@ function showMessage( card: HTMLElement, text: string, alert: boolean ) {
  * @param page - Reloads or leaves the page.
  */
 export function bindIncludedInstall( root: HTMLElement, deps: Deps, page: Page ) {
+	// By slug, not button: live search redraws the cards, with a fresh Install button, mid-install.
+	const busy = new Set< string >();
+
 	root.addEventListener( 'click', async event => {
 		const button = ( event.target as Element ).closest< HTMLButtonElement >(
 			'button[data-wpcom-marketplace-slug]'
 		);
 		const slug = button?.dataset.wpcomMarketplaceSlug;
 
-		if ( ! button || ! slug || button.disabled ) {
+		if ( ! button || ! slug || button.disabled || busy.has( slug ) ) {
 			return;
 		}
 
 		const card = button.closest< HTMLElement >( '.plugin-card' ) ?? button.parentElement;
 		const label = button.textContent;
+		const ariaLabel = button.getAttribute( 'aria-label' );
 
+		busy.add( slug );
 		button.disabled = true;
 		button.classList.add( 'updating-message' );
 		button.textContent = deps.strings.installing;
+		// Otherwise screen readers keep announcing "Install …" while it installs.
+		button.removeAttribute( 'aria-label' );
 		card?.querySelector( '.wpcom-marketplace-card__message' )?.remove();
 
 		const outcome = await installIncluded( slug, deps, text => {
@@ -221,8 +228,12 @@ export function bindIncludedInstall( root: HTMLElement, deps: Deps, page: Page )
 		}
 		button.classList.remove( 'updating-message' );
 		if ( outcome.retry ) {
+			busy.delete( slug );
 			button.disabled = false;
 			button.textContent = label;
+			if ( ariaLabel !== null ) {
+				button.setAttribute( 'aria-label', ariaLabel );
+			}
 		}
 	} );
 }
