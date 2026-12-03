@@ -177,7 +177,7 @@ class Search_Stats {
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in a transient.
 		$results = $wpdb->get_results( $query, ARRAY_A );
-		if ( ! is_array( $results ) || '' !== $wpdb->last_error ) {
+		if ( $wpdb->last_error || ! is_array( $results ) ) {
 			return array();
 		}
 
