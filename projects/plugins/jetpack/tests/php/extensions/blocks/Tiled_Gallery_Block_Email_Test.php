@@ -21,8 +21,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * including valid inputs, security validation, layout styles, and grid generation.
  *
  * @covers Automattic\Jetpack\Extensions\Tiled_Gallery::render_email
+ * @covers Automattic\Jetpack\Extensions\Tiled_Gallery::build_columns_layout_content
+ * @covers Automattic\Jetpack\Extensions\Tiled_Gallery::group_images_into_columns
+ * @covers Automattic\Jetpack\Extensions\Tiled_Gallery::get_balanced_column_widths
  */
 #[CoversMethod( Automattic\Jetpack\Extensions\Tiled_Gallery::class, 'render_email' )]
+#[CoversMethod( Automattic\Jetpack\Extensions\Tiled_Gallery::class, 'build_columns_layout_content' )]
+#[CoversMethod( Automattic\Jetpack\Extensions\Tiled_Gallery::class, 'group_images_into_columns' )]
+#[CoversMethod( Automattic\Jetpack\Extensions\Tiled_Gallery::class, 'get_balanced_column_widths' )]
 class Tiled_Gallery_Block_Email_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
@@ -244,6 +250,17 @@ class Tiled_Gallery_Block_Email_Test extends WP_UnitTestCase {
 				array( array( 500, 500 ), array( 900, 150 ), array( 500, 500 ), array( 500, 500 ) ),
 				array( array( '462', '462' ), array( '462', '77' ), array( '270', '270' ), array( '270', '270' ) ),
 				array( '62.973', '37.027' ),
+				false,
+			),
+			'columns, fewer images than columns' => array(
+				array(
+					'className' => 'is-style-columns',
+					'columns'   => 3,
+				),
+				'ids',
+				array( array( 250, 500 ), array( 500, 500 ) ),
+				array( array( '244', '488' ), array( '488', '488' ) ),
+				array( '33.5135', '66.4865' ),
 				false,
 			),
 		);
