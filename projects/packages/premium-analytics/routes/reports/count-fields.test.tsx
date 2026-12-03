@@ -5,6 +5,7 @@ import { render } from '@testing-library/react';
 /**
  * Internal dependencies
  */
+import { getAiCompanyFields } from './ai-companies/config/fields';
 import { getAnnualInsightsFields } from './annual-insights/config/fields';
 import { getAuthorsFields } from './authors/config/fields';
 import { getClicksFields } from './clicks/config/fields';
@@ -53,7 +54,7 @@ describe( 'report table count fields', () => {
 	} );
 
 	it.each( [
-		[ 'Posts views', getPostsFields( false, 'posts-pages' ), 'views', { views: 12345 } ],
+		[ 'Posts views', getPostsFields( false, { detailSearch: {} } ), 'views', { views: 12345 } ],
 		[ 'Archives views', getArchivesFields(), 'views', { views: 12345 } ],
 		[ 'Authors views', getAuthorsFields(), 'views', { views: 12345 } ],
 		[ 'Subscribers', getCommentFollowersFields(), 'subscribers', { followers: 12345 } ],
@@ -68,6 +69,7 @@ describe( 'report table count fields', () => {
 		[ 'UTM views', getUtmFields( 'source-medium' ), 'views', { views: 12345 } ],
 		[ 'Emails opens', getEmailsFields(), 'opens', { opens: 12345 } ],
 		[ 'Locations views', getLocationFields(), 'views', { views: 12345 } ],
+		[ 'AI companies crawl requests', getAiCompanyFields(), 'requests', { requests: 12345 } ],
 		[ 'Annual insights posts', getAnnualInsightsFields(), 'total_posts', { total_posts: 12345 } ],
 	] as [ string, Field< never >[], string, object ][] )(
 		'renders the %s count in full with the shared formatter',

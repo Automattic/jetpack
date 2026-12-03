@@ -246,6 +246,15 @@ class Contact_Form_Plugin {
 
 		// Restrict feedback comments to logged-in users only
 		add_filter( 'comments_open', array( $this, 'restrict_feedback_comments_to_logged_in' ), 10, 2 );
+		// Notes come in through REST and through wp_new_comment() (e.g. the WordPress.com v1.1 replies endpoint).
+		// Priority 20 so these run after Akismet's verdict at 1 and 10.
+		add_filter( 'pre_comment_approved', array( $this, 'hold_feedback_notes' ), 20, 2 );
+		add_filter( 'preprocess_comment', array( $this, 'prepare_feedback_note' ), 20 );
+		add_filter( 'rest_pre_insert_comment', array( $this, 'prepare_feedback_note' ), 20 );
+		add_action( 'transition_comment_status', array( $this, 'keep_feedback_notes_out_of_spam' ), 20, 3 );
+		add_action( 'pre_get_comments', array( $this, 'exclude_feedback_notes_from_comment_queries' ) );
+		add_filter( 'comments_list_table_query_args', array( $this, 'exclude_feedback_notes_from_comments_screen' ) );
+		add_filter( 'notify_moderator', array( $this, 'skip_moderation_email_for_feedback_notes' ), 10, 2 );
 
 		// custom post type we'll use to keep copies of the feedback items
 		register_post_type(
@@ -282,6 +291,8 @@ class Contact_Form_Plugin {
 					'edit_post'           => 'edit_page',
 					'delete_post'         => 'delete_page',
 					'read_post'           => 'read_page',
+					// Only people who manage responses may read them, or the notes on them.
+					'read'                => 'edit_pages',
 				),
 				'map_meta_cap'           => true,
 			)
@@ -353,6 +364,12 @@ class Contact_Form_Plugin {
 		wp_register_style( 'grunion.css', Jetpack_Forms::plugin_url() . '../dist/contact-form/css/grunion.css', array(), \JETPACK__VERSION );
 		wp_style_add_data( 'grunion.css', 'rtl', 'replace' );
 
+		/*
+		 * Late enough that the theme and Global Styles have been resolved, early enough
+		 * that grunion.css has not been printed yet.
+		 */
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'add_global_styles_label_css' ), 20 );
+
 		wp_register_style(
 			'jetpack-forms-layout',
 			Jetpack_Forms::plugin_url() . '../dist/contact-form/css/jetpack-forms-layout.css',
@@ -401,6 +418,115 @@ class Contact_Form_Plugin {
 			Form_Editor::init();
 			Form_Preview::init();
 		}
+	}
+
+	/**
+	 * Return the merged Global Styles for the `label` element, or an empty array.
+	 *
+	 * Not wp_get_global_styles(): core's resolver drops `label` before WP 7.1, and a missing
+	 * path returns the whole styles tree instead of nothing.
+	 *
+	 * @since 8.4.0
+	 *
+	 * @return array Style object for the label element, keyed as in theme.json.
+	 */
+	private static function get_global_styles_label_object() {
+		$resolver = class_exists( 'WP_Theme_JSON_Resolver_Gutenberg' )
+			? 'WP_Theme_JSON_Resolver_Gutenberg'
+			: 'WP_Theme_JSON_Resolver';
+
+		if ( ! class_exists( $resolver ) || ! method_exists( $resolver, 'get_merged_data' ) ) {
+			return array();
+		}
+
+		$data = $resolver::get_merged_data()->get_raw_data();
+
+		return isset( $data['styles']['elements']['label'] ) && is_array( $data['styles']['elements']['label'] )
+			? $data['styles']['elements']['label']
+			: array();
+	}
+
+	/**
+	 * Let Global Styles' `label` element reach form labels, and mirror it onto grouped fields.
+	 *
+	 * Global Styles emits `label { ... }` at (0,0,1), which loses to grunion.css at (0,1,0), so
+	 * the contested properties are re-asserted only when the site has set label styles.
+	 *
+	 * @since 8.4.0
+	 *
+	 * @return void
+	 */
+	public static function add_global_styles_label_css() {
+		$css = self::build_global_styles_label_css( self::get_global_styles_label_object() );
+
+		if ( '' === $css ) {
+			return;
+		}
+
+		wp_add_inline_style( 'grunion.css', $css );
+	}
+
+	/**
+	 * Build the label CSS for a Global Styles `label` style object.
+	 *
+	 * Every rule is (0,1,0) and printed after grunion.css, so source order decides each tie.
+	 *
+	 * @since 8.4.0
+	 *
+	 * @param array $label Style object for the label element, keyed as in theme.json.
+	 * @return string CSS, or an empty string when there is nothing to emit.
+	 */
+	private static function build_global_styles_label_css( $label ) {
+		if ( ! function_exists( 'wp_style_engine_get_styles' ) || empty( $label ) || ! is_array( $label ) ) {
+			return '';
+		}
+
+		// A grouped field's label is a <legend>, which `label { ... }` cannot match.
+		$mirror       = wp_style_engine_get_styles( $label, array( 'selector' => '.contact-form :where(legend.grunion-field-label)' ) );
+		$declarations = $mirror['declarations'] ?? array();
+		if ( empty( $declarations ) ) {
+			return '';
+		}
+
+		/*
+		 * Field labels in every style, minus the consent and option labels grunion.scss exempts.
+		 * Below-style labels use their own class, so they are listed separately.
+		 */
+		$field_labels = 'label.grunion-field-label:not(.consent):not(.checkbox):not(.checkbox-multiple):not(.radio),label.below-label__label,legend.grunion-field-label';
+
+		// What the generic `.contact-form :where(label)` rule in grunion.scss sets; keep in sync.
+		$contested = array( 'font-weight', 'margin', 'margin-bottom' );
+		$reassert  = array();
+		foreach ( $contested as $property ) {
+			// An unresolved `ref` stays an array; drop it as core's own CSS output does.
+			if ( isset( $declarations[ $property ] ) && is_scalar( $declarations[ $property ] ) ) {
+				/*
+				 * `declarations` is unfiltered theme.json, and safecss_filter_attr() keeps HTML, so
+				 * strip tags first or `600</style>` closes the inline style element early.
+				 */
+				$reassert[] = $property . ':' . wp_strip_all_tags( $declarations[ $property ], true );
+			}
+		}
+
+		$css = '';
+		if ( ! empty( $reassert ) ) {
+			$filtered = safecss_filter_attr( implode( ';', $reassert ) );
+			if ( '' !== $filtered ) {
+				$css .= '.contact-form :where(' . $field_labels . '){' . $filtered . '}';
+			}
+		}
+
+		if ( ! empty( $mirror['css'] ) ) {
+			$css .= $mirror['css'];
+		}
+
+		// Outlined and Animated own their label weight (300 and 700 in grunion.scss); restore it.
+		if ( isset( $declarations['font-weight'] ) ) {
+			$css .= '.contact-form :where(.is-style-outlined :is(' . $field_labels . ')){font-weight:300}';
+			$css .= '.contact-form :where(.is-style-animated :is(' . $field_labels . ')){font-weight:700}';
+		}
+
+		return $css;
 	}
 
 	/**
@@ -2632,6 +2758,11 @@ class Contact_Form_Plugin {
 			'callback'               => array( $this, 'personal_data_exporter' ),
 		);
 
+		$exporters['jetpack-feedback-notes'] = array(
+			'exporter_friendly_name' => __( 'Form response notes', 'jetpack-forms' ),
+			'callback'               => array( $this, 'personal_data_notes_exporter' ),
+		);
+
 		return $exporters;
 	}
 
@@ -2650,7 +2781,59 @@ class Contact_Form_Plugin {
 			'callback'             => array( $this, 'personal_data_eraser' ),
 		);
 
+		$erasers['jetpack-feedback-notes'] = array(
+			'eraser_friendly_name' => __( 'Form response notes', 'jetpack-forms' ),
+			'callback'             => array( $this, 'personal_data_notes_eraser' ),
+		);
+
 		return $erasers;
+	}
+
+	/**
+	 * Exports notes left on responses, which core's comment exporter skips because of their comment type.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $email Email address.
+	 * @param int    $page  Page to export.
+	 * @return array Associative array with keys expected by core.
+	 */
+	public function personal_data_notes_exporter( $email, $page = 1 ) {
+		return self::run_for_feedback_notes_only( 'wp_comments_personal_data_exporter', $email, $page );
+	}
+
+	/**
+	 * Anonymizes notes left on responses, which core's comment eraser skips because of their comment type.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $email Email address.
+	 * @param int    $page  Page to erase.
+	 * @return array Associative array with keys expected by core.
+	 */
+	public function personal_data_notes_eraser( $email, $page = 1 ) {
+		return self::run_for_feedback_notes_only( 'wp_comments_personal_data_eraser', $email, $page );
+	}
+
+	/**
+	 * Run a core comment privacy callback with its comment queries limited to response notes.
+	 *
+	 * @param callable $callback Core exporter or eraser.
+	 * @param string   $email    Email address.
+	 * @param int      $page     Page number.
+	 * @return array
+	 */
+	private static function run_for_feedback_notes_only( $callback, $email, $page ) {
+		$only_notes = static function ( $query ) {
+			$query->query_vars['type'] = Feedback::NOTE_COMMENT_TYPE;
+		};
+
+		add_action( 'pre_get_comments', $only_notes, 5 );
+		try {
+			return $callback( $email, $page );
+		} finally {
+			remove_action( 'pre_get_comments', $only_notes, 5 );
+		}
 	}
 
 	/**
@@ -2933,8 +3116,9 @@ class Contact_Form_Plugin {
 				// Handles both storage variants:
 				// - Pattern 3: double-escaped quotes (e.g. stored as \"value\":\" in JSON-encoded content).
 				// - Pattern 4: single-escaped quotes (e.g. stored as "value":" after one level of unescaping).
-				'%\\"value\\":\\"' . $wpdb->esc_like( $this->pde_email_address ) . '%',
-				'%\"value\":\"' . $wpdb->esc_like( $this->pde_email_address ) . '%',
+				// The closing quote stops foo@example.com from matching foo@example.com.au.
+				'%\\"value\\":\\"' . $wpdb->esc_like( $this->pde_email_address ) . '\\"%',
+				'%\"value\":\"' . $wpdb->esc_like( $this->pde_email_address ) . '\"%',
 			);
 
 			// V2 has a bug where emojis become malformed: 🎉 becomes ud83cudf89 instead of \ud83c\udf89.
@@ -2947,7 +3131,7 @@ class Contact_Form_Plugin {
 			$v2_corrupted_email = stripslashes( trim( wp_json_encode( $this->pde_email_address, JSON_UNESCAPED_SLASHES ), '"' ) );
 			if ( $v2_corrupted_email !== $this->pde_email_address ) {
 				// Email contains unicode - add pattern for V2's corrupted format.
-				$patterns[] = '%\"value\":\"' . $wpdb->esc_like( $v2_corrupted_email ) . '%';
+				$patterns[] = '%\"value\":\"' . $wpdb->esc_like( $v2_corrupted_email ) . '\"%';
 			}
 
 			// Build SQL with all patterns
@@ -3000,7 +3184,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Yields the export header row, then one row per response.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.4.0
 	 *
 	 * @param int[] $feedback_ids           Feedback IDs to export.
 	 * @param bool  $include_test_responses Whether to include responses submitted from form preview.
@@ -3245,7 +3429,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Does no permission checks; callers must.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.4.0
 	 *
 	 * @param array $filters {
 	 *     Optional. Filters to narrow the export.
@@ -3494,7 +3678,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Writes export rows as CSV: the header row as-is, then every response row through esc_csv().
 	 *
-	 * @since $$next-version$$
+	 * @since 8.4.0
 	 *
 	 * @param resource   $output Writable stream.
 	 * @param \Generator $rows   Rows from get_export_rows(), header first.
@@ -3834,6 +4018,123 @@ class Contact_Form_Plugin {
 		// For feedback posts, comments are always open for users that can read pages.
 		// regardless of comment_status (which we use for read/unread tracking).
 		return current_user_can( 'edit_pages' );
+	}
+
+	/**
+	 * Whether a post ID belongs to a feedback post.
+	 *
+	 * @param mixed $post_id Post ID.
+	 * @return bool
+	 */
+	private static function is_feedback_post( $post_id ) {
+		return ! empty( $post_id ) && Feedback::POST_TYPE === get_post_type( (int) $post_id );
+	}
+
+	/**
+	 * Store notes on feedback posts held; reads are gated by the endpoint, not by this status.
+	 *
+	 * Only people who can manage responses can leave notes, so spam and trash verdicts don't apply.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int|string|\WP_Error $approved    The approval status.
+	 * @param array                $commentdata Comment data.
+	 * @return int|string|\WP_Error
+	 */
+	public function hold_feedback_notes( $approved, $commentdata ) {
+		if ( is_wp_error( $approved ) || ! self::is_feedback_post( $commentdata['comment_post_ID'] ?? 0 ) ) {
+			return $approved;
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Give comments on feedback posts the note comment type, and keep them held.
+	 *
+	 * Core's REST API only accepts core types on create, and Akismet sets its REST verdict after the approval check.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array|\WP_Error $commentdata Comment data.
+	 * @return array|\WP_Error
+	 */
+	public function prepare_feedback_note( $commentdata ) {
+		if ( ! is_array( $commentdata ) || ! self::is_feedback_post( $commentdata['comment_post_ID'] ?? 0 ) ) {
+			return $commentdata;
+		}
+
+		$commentdata['comment_type'] = Feedback::NOTE_COMMENT_TYPE;
+		if ( isset( $commentdata['comment_approved'] ) ) {
+			$commentdata['comment_approved'] = 0;
+		}
+
+		return $commentdata;
+	}
+
+	/**
+	 * Put a note back on hold when it's marked as spam, such as by Akismet's bulk recheck of held comments.
+	 *
+	 * Notes don't appear in wp-admin's Spam view, so Akismet would otherwise delete them unseen.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string      $new_status New comment status.
+	 * @param string      $old_status Previous comment status.
+	 * @param \WP_Comment $comment    Comment object.
+	 */
+	public function keep_feedback_notes_out_of_spam( $new_status, $old_status, $comment ) { //phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		if ( 'spam' === $new_status && Feedback::NOTE_COMMENT_TYPE === $comment->comment_type ) {
+			wp_set_comment_status( $comment->comment_ID, 'hold' );
+		}
+	}
+
+	/**
+	 * Leave notes out of comment queries that don't ask for them, as core does for its `note` type.
+	 *
+	 * This keeps them out of the Comments screen, its counts, and the Activity dashboard widget.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param \WP_Comment_Query $query Comment query.
+	 */
+	public function exclude_feedback_notes_from_comment_queries( $query ) {
+		$requested = array_merge( (array) $query->query_vars['type'], (array) $query->query_vars['type__in'] );
+
+		if ( in_array( 'all', $requested, true ) || in_array( Feedback::NOTE_COMMENT_TYPE, $requested, true ) ) {
+			return;
+		}
+
+		$query->query_vars['type__not_in'] = array_merge( (array) $query->query_vars['type__not_in'], array( Feedback::NOTE_COMMENT_TYPE ) );
+	}
+
+	/**
+	 * Keep notes off the Comments screen even when its URL asks for their type, as core does for its `note` type.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $args Comments list table query arguments.
+	 * @return array
+	 */
+	public function exclude_feedback_notes_from_comments_screen( $args ) {
+		$args['type__not_in'] = array_merge( (array) ( $args['type__not_in'] ?? array() ), array( Feedback::NOTE_COMMENT_TYPE ) );
+
+		return $args;
+	}
+
+	/**
+	 * Don't email moderators about notes, which are held by design rather than awaiting review.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param bool $maybe_notify Whether to notify the moderators.
+	 * @param int  $comment_id   Comment ID.
+	 * @return bool
+	 */
+	public function skip_moderation_email_for_feedback_notes( $maybe_notify, $comment_id ) {
+		$comment = get_comment( $comment_id );
+
+		return $comment && Feedback::NOTE_COMMENT_TYPE === $comment->comment_type ? false : $maybe_notify;
 	}
 
 	/**

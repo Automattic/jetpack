@@ -23,7 +23,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MyJetpackRoutes } from '../../constants';
 import useActivatePlugins from '../../data/products/use-activate-plugins';
 import useActivateSearchFreeProduct from '../../data/products/use-activate-search-free-product';
+import useBundleOffer from '../../data/products/use-bundle-offer';
 import useProduct from '../../data/products/use-product';
+import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import { tierPricePerMonth } from '../../data/utils/prepare-product-data';
 import useAnalytics from '../../hooks/use-analytics';
 import { useGoBack } from '../../hooks/use-go-back';
@@ -32,9 +34,11 @@ import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import useMyJetpackNavigate from '../../hooks/use-my-jetpack-navigate';
 import { productsFrom } from '../../utils/connect-url';
 import { getMyJetpackRouteUrl } from '../../utils/route-href';
+import CantInstallPluginNotice, { isPluginInstallBlocked } from '../cant-install-plugin-notice';
 import GoBackLink from '../go-back-link';
 import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailCard from '../product-detail-card';
+import ProductDetailCardSkeleton from '../product-detail-card/skeleton';
 import { getProductConfigs } from './config';
 import ProductInterstitial from './product-interstitial';
 import { reloadIfActivationChangesAdminMenu } from './reload-after-activation';
@@ -50,20 +54,11 @@ import styles from './style.module.scss';
 export default function PricingInterstitial( { slug } ) {
 	const config = getProductConfigs()[ slug ];
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
-	const { detail: proDetail } = useProduct( 'pro' );
-	const { detail: legacyBundleDetail } = useProduct( config?.bundle );
-	const proIsOnSale = proDetail?.pricingForUi?.catalogAvailable === true;
-	const legacyIsRetired = legacyBundleDetail?.pricingForUi?.available === false;
-	const useNewBundleOffer = proIsOnSale || legacyIsRetired;
-	const preferredBundle =
-		proDetail?.pricingForUi?.available === true && ! proDetail?.hasPaidPlanForProduct
-			? 'pro'
-			: 'complete';
-	const fallbackBundle =
-		legacyIsRetired && ! legacyBundleDetail?.hasPaidPlanForProduct
-			? legacyBundleDetail?.purchaseReplacement?.slug
-			: config?.bundle;
-	const bundleSlug = proIsOnSale ? preferredBundle : fallbackBundle;
+	const {
+		bundleSlug,
+		isNewBundleOffer,
+		isResolving: isBundleOfferResolving,
+	} = useBundleOffer( config?.bundle );
 	const { detail: bundleDetail, isLoading: isBundleLoading } = useProduct( bundleSlug );
 	const { recordEvent } = useAnalytics();
 	const { onClickGoBack, backTo } = useGoBack( { slug, fallback: MyJetpackRoutes.Features } );
@@ -135,6 +130,10 @@ export default function PricingInterstitial( { slug } ) {
 
 	// Disable all buttons when any action is in progress or data is loading.
 	const buttonsDisabled = Boolean( loadingButton ) || isProductLoading || isActivatingSearchFree;
+	const cantInstallPlugin = isPluginInstallBlocked(
+		detail?.status,
+		getMyJetpackWindowInitialState( 'fileSystemWriteAccess' )
+	);
 
 	// Handle tiered pricing like trunk does - check for tiers.upgraded first
 	const productPricing = useMemo( () => {
@@ -465,6 +464,14 @@ export default function PricingInterstitial( { slug } ) {
 				horizontalSpacing={ 3 }
 				horizontalGap={ 2 }
 			>
+				{ cantInstallPlugin && (
+					<Col>
+						<CantInstallPluginNotice
+							productName={ detail.title }
+							pluginSlug={ detail.pluginSlug }
+						/>
+					</Col>
+				) }
 				<Col>
 					<PricingTable
 						title={ config.title }
@@ -488,7 +495,7 @@ export default function PricingInterstitial( { slug } ) {
 										variant="outline"
 										onClick={ handleFreeActivation }
 										loading={ loadingButton === 'free' }
-										disabled={ buttonsDisabled }
+										disabled={ buttonsDisabled || cantInstallPlugin }
 									>
 										{ config.tiers.free.cta }
 									</Button>
@@ -524,7 +531,7 @@ export default function PricingInterstitial( { slug } ) {
 									className={ styles[ 'tier-cta' ] }
 									onClick={ handleGetProduct }
 									loading={ loadingButton === 'paid' }
-									disabled={ buttonsDisabled }
+									disabled={ buttonsDisabled || cantInstallPlugin }
 								>
 									{ config.tiers.paid.cta }
 								</Button>
@@ -537,7 +544,7 @@ export default function PricingInterstitial( { slug } ) {
 								/>
 							) ) }
 						</PricingTableColumn>
-						{ ! useNewBundleOffer && (
+						{ ! isBundleOfferResolving && ! isNewBundleOffer && (
 							<PricingTableColumn className={ styles[ 'pricing-column' ] }>
 								<PricingTableHeader title={ config.tiers.bundle.name }>
 									{ bundlePricing ? (
@@ -573,7 +580,13 @@ export default function PricingInterstitial( { slug } ) {
 						) }
 					</PricingTable>
 				</Col>
-				{ useNewBundleOffer &&
+				{ isBundleOfferResolving && (
+					<Col>
+						<ProductDetailCardSkeleton />
+					</Col>
+				) }
+				{ ! isBundleOfferResolving &&
+					isNewBundleOffer &&
 					( bundleDetail?.pricingForUi?.available === true ||
 						bundleDetail?.hasPaidPlanForProduct ) && (
 						<Col>

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Only let network admins change network-wide Sync settings on multisite.

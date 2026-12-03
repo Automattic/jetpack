@@ -46,6 +46,11 @@ class WPCOM_My_Jetpack extends WPCOM_WP_Build_Page {
 	const ENQUEUE_TRACKS = true;
 
 	/**
+	 * The tools list reads the Jetpack menu, which the admin shell's guest endpoint doesn't build unless asked.
+	 */
+	const ADMIN_SHELL_NEEDS_MENU = true;
+
+	/**
 	 * Whether this page should claim its slug: everywhere but P2s, which drop the Jetpack menu.
 	 *
 	 * @return bool
@@ -95,7 +100,7 @@ class WPCOM_My_Jetpack extends WPCOM_WP_Build_Page {
 	}
 
 	/**
-	 * Gets the tools to list: the visible Jetpack menu items, in menu order.
+	 * Gets the tools to list: Stats, then the visible Jetpack menu items, in menu order.
 	 *
 	 * @return array[] Tools with `title`, `description`, `key`, `section` and `url` keys.
 	 */
@@ -110,6 +115,11 @@ class WPCOM_My_Jetpack extends WPCOM_WP_Build_Page {
 
 		$known = static::get_known_tools();
 		$tools = array();
+
+		$stats = static::get_stats_tool();
+		if ( $stats ) {
+			$tools[ $stats['url'] ] = $stats;
+		}
 
 		foreach ( $submenu[ static::PARENT_SLUG ] ?? array() as $item ) {
 			if ( static::MENU_SLUG === $item[2] || str_contains( $item[4] ?? '', 'hide-if-js' ) ) {
@@ -138,6 +148,31 @@ class WPCOM_My_Jetpack extends WPCOM_WP_Build_Page {
 		}
 
 		return array_values( $tools );
+	}
+
+	/**
+	 * Gets the Stats tool, which the menu walk misses because Stats is a top-level menu on Simple.
+	 *
+	 * @return array|null The tool, or null when the user can't view stats.
+	 */
+	private static function get_stats_tool() {
+		if ( ! current_user_can( 'view_stats' ) ) {
+			return null;
+		}
+
+		/** This filter is documented in projects/packages/stats-admin/src/class-admin-bar.php */
+		$url = esc_url_raw( apply_filters( 'jetpack_stats_url', admin_url( 'admin.php?page=stats' ), array( 'view' => 'dashboard' ) ) );
+		if ( '' === $url ) {
+			return null;
+		}
+
+		return array(
+			'title'       => __( 'Stats', 'jetpack-mu-wpcom' ),
+			'description' => __( 'See your visitors, views and top posts', 'jetpack-mu-wpcom' ),
+			'key'         => 'stats',
+			'section'     => 'growth',
+			'url'         => $url,
+		);
 	}
 
 	/**
@@ -177,6 +212,8 @@ class WPCOM_My_Jetpack extends WPCOM_WP_Build_Page {
 		}
 
 		$aliases = array(
+			// Jetpack > Monetize leaves Calypso's Earn page once the Monetize page loads.
+			'earn'                     => 'monetize',
 			'forms-admin'              => 'forms',
 			'forms-responses-wp-admin' => 'forms',
 		);
@@ -215,8 +252,8 @@ class WPCOM_My_Jetpack extends WPCOM_WP_Build_Page {
 			),
 			'growth'   => array(
 				'advertising'       => __( 'Promote posts across WordPress.com and Tumblr', 'jetpack-mu-wpcom' ),
-				'earn'              => __( 'Earn from ads, donations and paid content', 'jetpack-mu-wpcom' ),
-				'marketing/traffic' => __( 'Analytics and site verification', 'jetpack-mu-wpcom' ),
+				'marketing/traffic' => __( 'Google Analytics and site verification', 'jetpack-mu-wpcom' ),
+				'monetize'          => __( 'Earn from ads, donations and paid content', 'jetpack-mu-wpcom' ),
 				'newsletter'        => __( 'Send your posts to subscribers', 'jetpack-mu-wpcom' ),
 				'seo'               => __( 'Titles and descriptions for search engines', 'jetpack-mu-wpcom' ),
 				'social'            => __( 'Share posts to your social accounts', 'jetpack-mu-wpcom' ),

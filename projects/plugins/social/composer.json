@@ -67,16 +67,12 @@
 			"v": false
 		},
 		"mirror-repo": "Automattic/jetpack-social-plugin",
-		"release-branch-prefix": [
-			"social",
-			"monthly"
-		],
+		"release-branch-prefix": "social",
 		"wp-plugin-slug": "jetpack-social",
 		"wp-svn-autopublish": true
 	},
 	"config": {
 		"allow-plugins": {
-			"roots/wordpress-core-installer": true,
 			"automattic/jetpack-autoloader": true,
 			"automattic/jetpack-composer-plugin": true
 		},

@@ -47,11 +47,6 @@ jest.mock( '../../../hooks/use-my-jetpack-navigate', () => {
 	return { __esModule: true, default: () => navigate };
 } );
 
-jest.mock( '../../../hooks/use-analytics', () => {
-	const result = { recordEvent: () => {} };
-	return { __esModule: true, default: () => result };
-} );
-
 jest.mock( '../../../hooks/use-outside-alerter', () => ( {
 	__esModule: true,
 	default: () => {},
@@ -125,12 +120,13 @@ const OWNED_STATUSES = [
 
 const UPSELL_LABELS = [ 'Learn more', 'Get plan' ];
 
-const primaryActionFor = ( status: string, isOwned: boolean ) => {
+const primaryActionFor = ( status: string, isOwned: boolean, hostPurchaseUrl?: string ) => {
 	mockUseProduct.mockReturnValue( {
 		detail: {
 			status,
 			manageUrl: 'https://example.org/manage',
 			purchaseUrl: 'https://example.org/purchase',
+			hostPurchaseUrl,
 			managePaidPlanPurchaseUrl: 'https://example.org/manage-plan',
 			renewPaidPlanPurchaseUrl: 'https://example.org/renew',
 			requiresUserConnection: false,
@@ -176,6 +172,15 @@ describe( 'the product card primary action', () => {
 	} );
 
 	it.each( [
+		[ 'its pricing page', undefined, '#/add-videopress' ],
+		[ 'the plans its host sells', 'https://example.com/plans', 'https://example.com/plans' ],
+	] )( 'sends a product the site lacks to %s', ( _name, hostPurchaseUrl, href ) => {
+		const action = primaryActionFor( PRODUCT_STATUSES.ABSENT, false, hostPurchaseUrl );
+
+		expect( action ).toHaveAttribute( 'href', href );
+	} );
+
+	it.each( [
 		PRODUCT_STATUSES.INACTIVE,
 		PRODUCT_STATUSES.MODULE_DISABLED,
 		PRODUCT_STATUSES.NEEDS_ACTIVATION,
@@ -193,6 +198,17 @@ describe( 'the product card primary action', () => {
 		expect( screen.getByText( 'Disabled by your host or site administrator' ) ).toBeVisible();
 		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'link' ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ 'Upgrade', PRODUCT_STATUSES.CAN_UPGRADE, undefined ],
+		[ 'View', PRODUCT_STATUSES.CAN_UPGRADE, '' ],
+		[ 'Get plan', PRODUCT_STATUSES.NEEDS_PLAN, undefined ],
+		[ 'View', PRODUCT_STATUSES.NEEDS_PLAN, '' ],
+	] )( 'offers "%s" for %s when the host answers %p', ( label, status, hostPurchaseUrl ) => {
+		expect( primaryActionFor( status, true, hostPurchaseUrl ) ).toHaveTextContent(
+			exactly( label )
+		);
 	} );
 
 	it( 'keeps the action busy until it is known whether the host forced the module off', () => {

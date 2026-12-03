@@ -2,6 +2,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { PRODUCT_STATUSES } from '../../../constants';
 import useProduct from '../../../data/products/use-product';
 import useAnalytics from '../../../hooks/use-analytics';
+import { hostSellsNothing } from '../../../utils/host-sells-nothing';
 import useOverviewLoadEvent from './use-overview-load-event';
 import useStatusAction from './use-status-action';
 import OverviewItem, { isHealthyStatus } from '.';
@@ -13,6 +14,7 @@ type ProductOverviewItemProps = {
 	admin: boolean;
 	actionLabel: string;
 	upgradeLabel?: string;
+	name?: string;
 	// The rest lets a product show what its card shows.
 	label?: string;
 	value?: string;
@@ -34,6 +36,7 @@ const ProductOverviewItem: FC< ProductOverviewItemProps > = ( {
 	admin,
 	actionLabel,
 	upgradeLabel = __( 'Upgrade', 'jetpack-my-jetpack' ),
+	name: nameOverride,
 	label,
 	value,
 	statusLabel,
@@ -43,14 +46,16 @@ const ProductOverviewItem: FC< ProductOverviewItemProps > = ( {
 	error,
 } ) => {
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
-	const { name = '', status, manageUrl, purchaseUrl } = detail || {};
+	const { name: productName = '', status, manageUrl, purchaseUrl, hostPurchaseUrl } = detail || {};
+	const name = nameOverride ?? productName;
 	const isLoading = isProductLoading || isValueLoading;
 	const { recordEvent } = useAnalytics();
 	const { action: statusAction, forcedOffReason } = useStatusAction(
 		slug,
 		/* translators: %s is a product name, such as Social. */
 		sprintf( __( 'Activate %s', 'jetpack-my-jetpack' ), name ),
-		null
+		null,
+		name
 	);
 	useOverviewLoadEvent( slug, isLoading, loadTracks );
 
@@ -65,7 +70,7 @@ const ProductOverviewItem: FC< ProductOverviewItemProps > = ( {
 						recordEvent( 'jetpack_myjetpack_product_card_manage_click', { product: slug } ),
 				}
 			: undefined;
-		if ( status === PRODUCT_STATUSES.CAN_UPGRADE ) {
+		if ( status === PRODUCT_STATUSES.CAN_UPGRADE && ! hostSellsNothing( hostPurchaseUrl ) ) {
 			upgrade = {
 				label: upgradeLabel,
 				href: purchaseUrl || `#/add-${ slug }`,

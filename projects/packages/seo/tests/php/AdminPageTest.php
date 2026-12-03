@@ -8,8 +8,8 @@
 namespace Automattic\Jetpack\SEO;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
+use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Constants;
-use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -34,6 +34,8 @@ class AdminPageTest extends TestCase {
 		remove_filter( 'jetpack_admin_js_script_data', array( Admin_Page::class, 'inject_tracks_context' ) );
 		wp_dequeue_script( 'jp-tracks' );
 		wp_deregister_script( 'jp-tracks' );
+		wp_dequeue_script( 'jetpack-seo-config' );
+		wp_deregister_script( 'jetpack-seo-config' );
 		remove_filter( 'jetpack_display_jitms_on_screen', array( Admin_Page::class, 'hide_jitms_on_wp_build_dashboard' ) );
 		remove_action( 'admin_enqueue_scripts', array( Admin_Page::class, 'register_page_data' ), 0 );
 		unset( $_GET['page'], $GLOBALS['current_screen'] );
@@ -65,15 +67,17 @@ class AdminPageTest extends TestCase {
 	}
 
 	/**
-	 * Read the `is_gated` flag the way the dashboard does — off the injected script
-	 * data — so the gate is exercised through its public surface.
-	 *
-	 * @return bool
+	 * The Settings tab reads each keyring verify flow's bootstrap from script data.
 	 */
-	private function read_is_gated() {
+	public function test_script_data_bootstraps_each_verify_flow() {
 		$data = Admin_Page::inject_script_data( array() );
 
-		return $data[ Initializer::SCRIPT_DATA_KEY ]['gating']['is_gated'];
+		foreach ( array(
+			'google_verify' => 'google_site_verification',
+			'bing_verify'   => 'bing_webmaster',
+		) as $key => $service ) {
+			$this->assertStringContainsString( "service=$service", $data[ Initializer::SCRIPT_DATA_KEY ][ $key ]['connect_url'] );
+		}
 	}
 
 	/**
@@ -98,173 +102,6 @@ class AdminPageTest extends TestCase {
 			),
 			$data[ Initializer::SCRIPT_DATA_KEY ]['output']
 		);
-	}
-
-	/**
-	 * Put the site on WordPress.com, entitled to `advanced-seo` or not.
-	 *
-	 * `advanced-seo` sits in the FREE plan's supports list and plan classes are
-	 * cumulative, so the plan data alone can never report it unsupported. On
-	 * WordPress.com `Current_Plan::supports()` hijacks to the platform's own feature
-	 * check instead, and that hijack is the only thing that can gate the dashboard —
-	 * so that is what these tests drive.
-	 *
-	 * @param bool $entitled Whether the site is entitled to `advanced-seo`.
-	 */
-	private function simulate_wpcom_site( $entitled ) {
-		\Automattic\Jetpack\Constants::set_constant( 'IS_WPCOM', true );
-
-		\Wpcom_Test_Features::$known    = array( 'advanced-seo' );
-		\Wpcom_Test_Features::$entitled = $entitled ? array( 'advanced-seo' ) : array();
-	}
-
-	/**
-	 * Undo {@see self::simulate_wpcom_site()}.
-	 */
-	private function reset_wpcom_site() {
-		\Automattic\Jetpack\Constants::clear_single_constant( 'IS_WPCOM' );
-		\Wpcom_Test_Features::reset();
-	}
-
-	/**
-	 * Self-hosted Jetpack is never plan-gated: SEO stays free there, so the gate
-	 * short-circuits on the host check before any plan lookup happens.
-	 */
-	public function test_is_gated_is_false_on_self_hosted() {
-		$this->assertFalse( $this->read_is_gated() );
-	}
-
-	/**
-	 * On WordPress.com, a site not entitled to `advanced-seo` (below Premium after
-	 * the March 2026 rebundling) is gated.
-	 */
-	public function test_is_gated_is_true_on_wpcom_without_advanced_seo() {
-		$this->simulate_wpcom_site( false );
-
-		try {
-			$this->assertTrue( $this->read_is_gated() );
-		} finally {
-			$this->reset_wpcom_site();
-		}
-	}
-
-	/**
-	 * On WordPress.com, a site entitled to `advanced-seo` (Premium and above) keeps
-	 * the full dashboard — the upsell must never show to someone already paying.
-	 */
-	public function test_is_gated_is_false_on_wpcom_with_advanced_seo() {
-		$this->simulate_wpcom_site( true );
-
-		try {
-			$this->assertFalse( $this->read_is_gated() );
-		} finally {
-			$this->reset_wpcom_site();
-		}
-	}
-
-	/**
-	 * @dataProvider upgrade_plans
-	 */
-	#[DataProvider( 'upgrade_plans' )]
-	public function test_upsell_url_targets_premium_checkout( $simple, $plan_slug, $product ) {
-		$this->simulate_wpcom_site( false );
-		if ( ! $simple ) {
-			Constants::clear_single_constant( 'IS_WPCOM' );
-			Constants::set_constant( 'ATOMIC_SITE_ID', 123 );
-			Constants::set_constant( 'ATOMIC_CLIENT_ID', 456 );
-			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', true );
-		}
-		Status_Cache::clear();
-		\WPCOM_Store_API::$plan = array( 'product_slug' => $simple ? $plan_slug : 'jetpack_free' );
-		Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => $simple ? 'jetpack_free' : $plan_slug ) ) );
-
-		try {
-			$data       = Admin_Page::inject_script_data( array() );
-			$upsell_url = $data[ Initializer::SCRIPT_DATA_KEY ]['gating']['upsell_url'];
-
-			$this->assertIsString( $upsell_url );
-			$this->assertStringStartsWith( 'https://wordpress.com/checkout/', $upsell_url );
-			$this->assertStringEndsWith( '/' . $product, wp_parse_url( $upsell_url, PHP_URL_PATH ) );
-			parse_str( wp_parse_url( $upsell_url, PHP_URL_QUERY ), $query );
-			$this->assertSame( admin_url( 'admin.php?page=jetpack-seo' ), $query['redirect_to'] );
-			$this->assertSame( Admin_Page::get_url(), $query['checkoutBackUrl'] );
-		} finally {
-			\WPCOM_Store_API::$plan = array();
-			Current_Plan::update_from_site_record( array( 'plan' => array() ) );
-			delete_option( Current_Plan::PLAN_OPTION );
-			Constants::clear_single_constant( 'ATOMIC_SITE_ID' );
-			Constants::clear_single_constant( 'ATOMIC_CLIENT_ID' );
-			Constants::clear_single_constant( 'WPCOMSH__PLUGIN_FILE' );
-			Status_Cache::clear();
-			$this->reset_wpcom_site();
-		}
-	}
-
-	public static function upgrade_plans() {
-		$cases = array();
-		foreach ( array(
-			'Simple' => true,
-			'Atomic' => false,
-		) as $host => $simple ) {
-			foreach ( array(
-				'jetpack_free'            => 'value_bundle',
-				'personal-bundle-monthly' => 'value_bundle',
-				'personal-bundle'         => 'value_bundle',
-				'personal-bundle-2y'      => 'value_bundle-2y',
-				'personal-bundle-3y'      => 'value_bundle-3y',
-			) as $plan => $product ) {
-				$cases[ "$host $plan" ] = array( $simple, $plan, $product );
-			}
-		}
-		return $cases;
-	}
-
-	public function test_p2_sites_have_no_upgrade_offer() {
-		$this->simulate_wpcom_site( false );
-		$stylesheet = static function () {
-			return 'pub/p2';
-		};
-		add_filter( 'stylesheet', $stylesheet );
-		try {
-			$data = Admin_Page::inject_script_data( array() );
-			$this->assertTrue( $data[ Initializer::SCRIPT_DATA_KEY ]['gating']['is_gated'] );
-			$this->assertSame( '', $data[ Initializer::SCRIPT_DATA_KEY ]['gating']['upsell_url'] );
-		} finally {
-			remove_filter( 'stylesheet', $stylesheet );
-			$this->reset_wpcom_site();
-		}
-	}
-
-	/**
-	 * An ungated site carries no upsell URL — it's never shown, so the site-suffix
-	 * lookup that builds it is skipped.
-	 */
-	public function test_upsell_url_is_empty_when_not_gated() {
-		$data = Admin_Page::inject_script_data( array() );
-
-		$this->assertSame( '', $data[ Initializer::SCRIPT_DATA_KEY ]['gating']['upsell_url'] );
-	}
-
-	/**
-	 * The gate's load-bearing assumption: `advanced-seo` sits in the FREE plan's
-	 * supports list and plan classes are cumulative, so plan data alone can never
-	 * report it unsupported — only the WordPress.com feature hijack can gate. If
-	 * `advanced-seo` were ever dropped from the wpcom feature registry (so
-	 * `wpcom_feature_exists()` returns false), the hijack no longer fires and the
-	 * site falls through to plan data: ungated. This pins that fail-open direction —
-	 * a lookup that can't answer must never hide a paid feature.
-	 */
-	public function test_is_not_gated_when_wpcom_does_not_register_advanced_seo() {
-		\Automattic\Jetpack\Constants::set_constant( 'IS_WPCOM', true );
-		// Platform present, but it doesn't gate `advanced-seo` at all.
-		\Wpcom_Test_Features::$known    = array();
-		\Wpcom_Test_Features::$entitled = array();
-
-		try {
-			$this->assertFalse( $this->read_is_gated() );
-		} finally {
-			$this->reset_wpcom_site();
-		}
 	}
 
 	public function test_maybe_load_wp_build_hooks_the_screen_alias_around_the_generated_check() {
@@ -304,9 +141,9 @@ class AdminPageTest extends TestCase {
 	}
 
 	/**
-	 * The menu item hides while seo-tools is off, like other Jetpack modules.
+	 * The menu item follows the SEO switch.
 	 */
-	public function test_menu_item_is_gated_on_seo_tools() {
+	public function test_menu_item_is_gated_on_the_seo_switch() {
 		Admin_Page::add_menu_item();
 
 		$menu_items = new \ReflectionProperty( Admin_Menu::class, 'menu_items' );
@@ -322,7 +159,7 @@ class AdminPageTest extends TestCase {
 		}
 
 		$this->assertNotNull( $seo_item, 'SEO menu item was not registered' );
-		$this->assertSame( 'seo-tools', $seo_item['args']['module'] ?? null );
+		$this->assertSame( Initializer::DASHBOARD_MODULE, $seo_item['args']['module'] ?? null );
 		$this->assertSame( 'jetpack-seo', $seo_item['args']['key'] ?? null );
 	}
 
@@ -488,23 +325,21 @@ class AdminPageTest extends TestCase {
 	}
 
 	/**
-	 * The shell offers SEO only where the page has a build, its menu link, and a non-Simple host.
+	 * The shell offers SEO only where the page has a build and its menu link, Simple included.
 	 *
 	 * @dataProvider admin_shell_member_cases
 	 *
 	 * @param bool $built           Whether build/build.php exists.
-	 * @param bool $seo_tools       Whether the seo-tools module is active.
+	 * @param bool $seo_switch      Whether the SEO switch is on.
 	 * @param bool $simple          Whether the site is WordPress.com Simple.
 	 * @param bool $expected_listed Whether SEO should join the shell.
 	 */
 	#[DataProvider( 'admin_shell_member_cases' )]
-	public function test_admin_shell_member( $built, $seo_tools, $simple, $expected_listed ) {
+	public function test_admin_shell_member( $built, $seo_switch, $simple, $expected_listed ) {
 		$this->set_wp_build_index( __DIR__ . ( $built ? '/files/build-entry/build.php' : '/files/build-entry/absent.php' ) );
-		$modules = static function ( $active ) use ( $seo_tools ) {
-			$active = array_diff( (array) $active, array( 'seo-tools' ) );
-			return $seo_tools ? array_merge( $active, array( 'seo-tools' ) ) : $active;
-		};
-		add_filter( 'jetpack_active_modules', $modules );
+		if ( ! $seo_switch ) {
+			remove_filter( 'jetpack_active_modules', 'jetpack_seo_test_switch_on', 1000 );
+		}
 		if ( $simple ) {
 			Constants::set_constant( 'IS_WPCOM', true );
 		}
@@ -512,7 +347,7 @@ class AdminPageTest extends TestCase {
 		try {
 			$members = Admin_Page::add_admin_shell_member( array( 'other' => array() ) );
 		} finally {
-			remove_filter( 'jetpack_active_modules', $modules );
+			add_filter( 'jetpack_active_modules', 'jetpack_seo_test_switch_on', 1000 );
 			Constants::clear_single_constant( 'IS_WPCOM' );
 		}
 
@@ -526,14 +361,14 @@ class AdminPageTest extends TestCase {
 	/**
 	 * Admin shell member cases.
 	 *
-	 * @return array<string, array{bool, bool, bool, bool}>
+	 * @return array<string, array{0: bool, 1: bool, 2: bool, 3: bool}>
 	 */
 	public static function admin_shell_member_cases() {
 		return array(
-			'built, seo-tools on, self-hosted' => array( true, true, false, true ),
-			'unbuilt'                          => array( false, true, false, false ),
-			'seo-tools off'                    => array( true, false, false, false ),
-			'Simple'                           => array( true, true, true, false ),
+			'built, SEO on, self-hosted' => array( true, true, false, true ),
+			'unbuilt'                    => array( false, true, false, false ),
+			'SEO off'                    => array( true, false, false, false ),
+			'Simple'                     => array( true, true, true, true ),
 		);
 	}
 
@@ -541,15 +376,46 @@ class AdminPageTest extends TestCase {
 	 * Hosted by another dashboard, SEO still hands its app the initial state when the shell prints its assets.
 	 */
 	public function test_admin_shell_guest_adds_the_page_data_when_assets_print() {
-		$this->set_wp_build_index( __DIR__ . '/files/build-entry/absent.php' );
-		Admin_Page::load_as_admin_shell_guest();
-		$this->assertSame( 0, has_action( 'admin_enqueue_scripts', array( Admin_Page::class, 'register_page_data' ) ) );
+		$this->set_wp_build_index( __DIR__ . '/files/build-entry/build.php' );
+		$user_id = get_current_user_id();
+		$scripts = $GLOBALS['wp_scripts'] ?? null;
+		$styles  = $GLOBALS['wp_styles'] ?? null;
+		$emoji   = remove_action( 'wp_print_styles', 'print_emoji_styles' );
+		$modules = static function () {
+			return array( 'seo-tools' );
+		};
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'seo-shell-admin-' . wp_rand(),
+					'user_pass'  => wp_generate_password(),
+					'role'       => 'administrator',
+				)
+			)
+		);
+		$GLOBALS['wp_scripts'] = null;
+		$GLOBALS['wp_styles']  = null;
+		add_filter( 'jetpack_admin_shell_enabled', '__return_true' );
+		add_filter( 'jetpack_active_modules', $modules );
+		add_filter( 'jetpack_admin_shell_members', array( Admin_Page::class, 'add_admin_shell_member' ) );
 
-		set_current_screen( 'toplevel_page_jetpack' );
-		do_action( 'admin_enqueue_scripts', 'toplevel_page_jetpack' );
-
-		$data = apply_filters( 'jetpack_admin_js_script_data', array() );
-		$this->assertArrayHasKey( 'gating', $data[ Initializer::SCRIPT_DATA_KEY ] ?? array() );
+		try {
+			$html = Admin_Shell::guest_assets( Admin_Page::MENU_SLUG );
+			$data = apply_filters( 'jetpack_admin_js_script_data', array() );
+			$this->assertArrayHasKey( 'output', $data[ Initializer::SCRIPT_DATA_KEY ] ?? array() );
+			$this->assertIsString( $html );
+			$this->assertStringContainsString( '"consumer_slug":"jetpack-seo"', $html );
+		} finally {
+			remove_filter( 'jetpack_admin_shell_enabled', '__return_true' );
+			remove_filter( 'jetpack_active_modules', $modules );
+			remove_filter( 'jetpack_admin_shell_members', array( Admin_Page::class, 'add_admin_shell_member' ) );
+			$GLOBALS['wp_scripts'] = $scripts;
+			$GLOBALS['wp_styles']  = $styles;
+			wp_set_current_user( $user_id );
+			if ( $emoji ) {
+				add_action( 'wp_print_styles', 'print_emoji_styles' );
+			}
+		}
 	}
 
 	/**
