@@ -18,6 +18,11 @@
  * @return string
  */
 function footercredit_replace_credit( $link, $lang ) {
+	// WordPress.com syncs this sticker to sites it removes its branding from, such as mature sites.
+	if ( function_exists( 'wpcomsh_is_site_sticker_active' ) && wpcomsh_is_site_sticker_active( 'hide-wpcom-promotions' ) ) {
+		return '';
+	}
+
 	$credit_option = get_option( 'footercredit' );
 
 	if ( ! $credit_option || $credit_option === 'default' ) {
