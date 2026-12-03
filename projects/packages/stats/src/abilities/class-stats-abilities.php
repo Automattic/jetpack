@@ -2873,15 +2873,16 @@ class Stats_Abilities extends Registrar {
 		if ( is_wp_error( $from ) ) {
 			return $from;
 		}
-		if ( $from > $to ) {
+		$first = self::period_start( $from, $period );
+		$last  = self::period_start( $to, $period );
+		if ( null === $first || null === $last || $from > $to ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'invalid_date',
 				__( 'The `from` day must be on or before the `to` day.', 'jetpack-stats-pkg' )
 			);
 		}
 
-		$first     = self::period_start( $from, $period );
-		$rows      = self::periods_between( $first, self::period_start( $to, $period ), $period ) + 1;
+		$rows      = self::periods_between( $first, $last, $period ) + 1;
 		$next_from = null;
 		if ( $rows > self::HISTORY_MAX_ROWS ) {
 			$next      = self::add_periods( $first, $period, self::HISTORY_MAX_ROWS );
