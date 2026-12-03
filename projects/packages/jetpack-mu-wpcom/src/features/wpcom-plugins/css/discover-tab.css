@@ -38,6 +38,14 @@
 	white-space: nowrap;
 }
 
+/*
+ * Core's dependency notice, which Calypso doesn't show either. Kept where core
+ * disables Install Now until the dependency is installed, as it says why.
+ */
+.wpcom-discover-section .plugin-card:not(:has(.button-disabled)) .plugin-dependencies {
+	display: none;
+}
+
 .plugin-install-php .wpcom-discover-section__cards {
 	display: flex;
 	flex-wrap: wrap;
