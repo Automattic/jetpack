@@ -15,25 +15,26 @@ class WPCOM_Feature_Docs {
 	/**
 	 * The WordPress.com support page for each My Jetpack feature slug.
 	 *
-	 * Features left out, such as Boost, Jetpack CRM and Protect, have no page of their own and keep Jetpack's link.
+	 * Features left out, such as Boost and Jetpack CRM, have no page of their own and keep Jetpack's link.
 	 *
 	 * @var array<string, string>
 	 */
 	const DOCS = array(
-		'activity-log'  => 'https://wordpress.com/support/activity/',
-		'anti-spam'     => 'https://wordpress.com/support/protect-from-spam/',
-		'backup'        => 'https://wordpress.com/support/restore/',
-		'blaze'         => 'https://wordpress.com/support/promote-a-post/',
-		'jetpack-ai'    => 'https://wordpress.com/support/wordpress-editor/blocks/ai-assistant-block/',
-		'jetpack-forms' => 'https://wordpress.com/support/wordpress-editor/blocks/form-block/',
-		'monetize'      => 'https://wordpress.com/support/monetize-your-site/',
-		'newsletter'    => 'https://wordpress.com/support/newsletter/',
-		'podcast'       => 'https://wordpress.com/support/audio/podcast/',
-		'search'        => 'https://wordpress.com/support/jetpack/jetpack-search/',
-		'seo'           => 'https://wordpress.com/support/seo/seo-tools/',
-		'social'        => 'https://wordpress.com/support/post-automatically-to-social-media/',
-		'stats'         => 'https://wordpress.com/support/stats/',
-		'videopress'    => 'https://wordpress.com/support/videopress/',
+		'activity-log'      => 'https://wordpress.com/support/activity/',
+		'anti-spam'         => 'https://wordpress.com/support/protect-from-spam/',
+		'backup'            => 'https://wordpress.com/support/restore/',
+		'blaze'             => 'https://wordpress.com/support/promote-a-post/',
+		'jetpack-ai'        => 'https://wordpress.com/support/wordpress-editor/blocks/ai-assistant-block/',
+		'jetpack-forms'     => 'https://wordpress.com/support/wordpress-editor/blocks/form-block/',
+		'monetize'          => 'https://wordpress.com/support/monetize-your-site/',
+		'newsletter'        => 'https://wordpress.com/support/newsletter/',
+		'podcast'           => 'https://wordpress.com/support/audio/podcast/',
+		'protect-dashboard' => 'https://wordpress.com/support/jetpack-scan/',
+		'search'            => 'https://wordpress.com/support/jetpack/jetpack-search/',
+		'seo'               => 'https://wordpress.com/support/seo/seo-tools/',
+		'social'            => 'https://wordpress.com/support/post-automatically-to-social-media/',
+		'stats'             => 'https://wordpress.com/support/stats/',
+		'videopress'        => 'https://wordpress.com/support/videopress/',
 	);
 
 	/**

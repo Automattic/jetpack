@@ -831,6 +831,7 @@ class Main_Features_Test extends TestCase {
 		return array(
 			'host URL'        => array( 'https://example.com/backups/', 'https://example.com/backups/' ),
 			'javascript: URL' => array( 'javascript:alert(1)', 'https://jetpack.com/support/backup/' ),
+			'mailto: URL'     => array( 'mailto:support@example.com', 'https://jetpack.com/support/backup/' ),
 		);
 	}
 

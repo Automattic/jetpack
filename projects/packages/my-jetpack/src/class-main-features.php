@@ -742,7 +742,7 @@ class Main_Features {
 		$filtered = apply_filters( 'jetpack_my_jetpack_feature_docs_url', $docs_url, $slug );
 
 		// An address that doesn't survive sanitizing keeps the catalog's link.
-		$url = is_string( $filtered ) ? esc_url_raw( $filtered ) : '';
+		$url = is_string( $filtered ) ? esc_url_raw( $filtered, array( 'http', 'https' ) ) : '';
 
 		return '' !== $url ? $url : $docs_url;
 	}
