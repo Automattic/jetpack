@@ -1,5 +1,5 @@
 jest.mock( '@wordpress/route', () => {
-	const { mockWordPressRoute } = jest.requireActual( '../../../tests/js/route-test-utils' );
+	const { mockWordPressRoute } = jest.requireActual( '../../../../../tests/js/route-test-utils' );
 
 	return mockWordPressRoute;
 } );
@@ -19,7 +19,7 @@ import { getSettings, setSettings } from '@wordpress/date';
 /**
  * Internal dependencies
  */
-import { mockWordPressRoute, setMockRouteSearch } from '../../../tests/js/route-test-utils';
+import { mockWordPressRoute, setMockRouteSearch } from '../../../../../tests/js/route-test-utils';
 import { useDetailDateControls } from './use-detail-date-controls';
 
 // A zone ahead of UTC, so a visitor-zone reading of the wall time would land on

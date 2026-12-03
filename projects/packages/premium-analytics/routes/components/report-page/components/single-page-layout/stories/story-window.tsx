@@ -1,12 +1,7 @@
 /**
  * External dependencies
  */
-import { computePrimaryRange, parseSiteDateTime } from '@jetpack-premium-analytics/datetime';
 import { useCallback, useMemo, useState } from '@wordpress/element';
-/**
- * Internal dependencies
- */
-import { FIXTURE_SITE_TIME_ZONE } from '../../../../../packages/widgets-toolkit/src/__fixtures__/wp-date-settings';
 
 export type StoryWindowArgs = {
 	/*
@@ -22,10 +17,10 @@ export type StoryWindowArgs = {
 
 /**
  * The item the page's controls edit, as the stage keeps it: the report window the page
- * writes to the URL and the All time anchor, plus the range the header states.
+ * writes to the URL and the All time anchor.
  *
  * @param {StoryWindowArgs} args - The args.
- * @return The item, its change handler and the range.
+ * @return The item and its change handler.
  */
 export function useStoryWindow( { preset, allTimeStart }: StoryWindowArgs ) {
 	const [ reportParams, setReportParams ] = useState< Record< string, unknown > >( { preset } );
@@ -38,11 +33,5 @@ export function useStoryWindow( { preset, allTimeStart }: StoryWindowArgs ) {
 		}
 	}, [] );
 
-	const range = useMemo( () => {
-		const from = parseSiteDateTime( reportParams.from );
-		const to = parseSiteDateTime( reportParams.to );
-		return from && to ? { from, to } : computePrimaryRange( preset, FIXTURE_SITE_TIME_ZONE );
-	}, [ reportParams, preset ] );
-
-	return { data, onChange, range };
+	return { data, onChange };
 }
