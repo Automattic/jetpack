@@ -1388,7 +1388,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/my-jetpack",
-                "reference": "e63d5c28fff3b9ac0b7d47bd32f04a91f506c6b2"
+                "reference": "ed0d60acc14340fc2013943f622249e7fe4aac71"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1416,6 +1416,7 @@
                 "automattic/jetpack-test-environment": "@dev",
                 "automattic/jetpack-videopress": "@dev",
                 "automattic/jetpack-waf": "@dev",
+                "automattic/jetpack-wp-abilities": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "yoast/phpunit-polyfills": "^4.0.0"
             },

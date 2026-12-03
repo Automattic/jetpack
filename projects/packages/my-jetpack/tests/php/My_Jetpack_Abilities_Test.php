@@ -7,14 +7,20 @@
 
 namespace Automattic\Jetpack\My_Jetpack;
 
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Connection\Tokens;
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
+use Jetpack_Options;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
+use WP_Error;
 
-require_once __DIR__ . '/class-fixture-active-paid-backup.php';
+require_once __DIR__ . '/class-fixture-active-free-backup.php';
 require_once __DIR__ . '/class-fixture-owned-inactive-boost.php';
 require_once __DIR__ . '/class-fixture-unowned-search.php';
 
@@ -34,6 +40,8 @@ class My_Jetpack_Abilities_Test extends TestCase {
 	public function setUp(): void {
 		parent::setUp();
 		add_filter( 'my_jetpack_products_classes', array( $this, 'use_fixture_products' ) );
+		Wpcom_Products::reset_purchases_cache();
+		Status_Cache::clear();
 	}
 
 	/**
@@ -41,37 +49,42 @@ class My_Jetpack_Abilities_Test extends TestCase {
 	 */
 	public function tearDown(): void {
 		parent::tearDown();
-		remove_filter( 'my_jetpack_products_classes', array( $this, 'use_fixture_products' ) );
-		remove_all_filters( 'jetpack_wp_abilities_enabled' );
+		Fixture_Active_Free_Backup::$status = Products::STATUS_ACTIVE;
+		remove_all_filters( 'my_jetpack_products_classes' );
+		remove_all_filters( 'jetpack_offline_mode' );
+		remove_all_filters( 'pre_http_request' );
 		remove_action( 'wp_abilities_api_categories_init', array( My_Jetpack_Abilities::class, 'register_category' ) );
 		remove_action( 'wp_abilities_api_init', array( My_Jetpack_Abilities::class, 'register_abilities' ) );
+		Wpcom_Products::reset_purchases_cache();
+		Status_Cache::clear();
 		wp_set_current_user( 0 );
 		WorDBless_Users::init()->clear_all_users();
 		WorDBless_Options::init()->clear_options();
+		( new Connection_Manager() )->reset_connection_status();
+		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
 	}
 
 	/**
-	 * Swap three products for fixtures with known states.
+	 * Replace the product registry with three fixtures, out of slug order.
 	 *
-	 * @param array $classes Product classes by slug.
 	 * @return array
 	 */
-	public function use_fixture_products( $classes ) {
-		$classes['backup'] = Fixture_Active_Paid_Backup::class;
-		$classes['boost']  = Fixture_Owned_Inactive_Boost::class;
-		$classes['search'] = Fixture_Unowned_Search::class;
-		return $classes;
+	public function use_fixture_products() {
+		return array(
+			'search' => Fixture_Unowned_Search::class,
+			'backup' => Fixture_Active_Free_Backup::class,
+			'boost'  => Fixture_Owned_Inactive_Boost::class,
+		);
 	}
 
 	/**
-	 * Index list-products rows by slug.
+	 * Slugs list-products returns for an input.
 	 *
 	 * @param array $input Ability input.
-	 * @return array
+	 * @return string[]
 	 */
-	private function rows_by_slug( $input = array() ) {
-		$result = My_Jetpack_Abilities::list_products( $input );
-		return array_column( $result['products'], null, 'slug' );
+	private function listed_slugs( $input = array() ) {
+		return array_column( My_Jetpack_Abilities::list_products( $input )['products'], 'slug' );
 	}
 
 	/**
@@ -133,86 +146,71 @@ class My_Jetpack_Abilities_Test extends TestCase {
 		$this->assertNotFalse( has_action( 'wp_abilities_api_init', array( My_Jetpack_Abilities::class, 'register_abilities' ) ) );
 	}
 
-	public function test_init_registers_nothing_when_abilities_are_turned_off() {
-		add_filter( 'jetpack_wp_abilities_enabled', '__return_false' );
-
-		My_Jetpack_Abilities::init();
-
-		$this->assertFalse( has_action( 'wp_abilities_api_init', array( My_Jetpack_Abilities::class, 'register_abilities' ) ) );
-	}
-
 	/**
-	 * My Jetpack's own init wires the abilities.
+	 * @dataProvider permission_cases
 	 *
-	 * @runInSeparateProcess
+	 * @param string|null $role    Role to log in as, or null for logged out.
+	 * @param bool        $offline Whether the site is in offline mode.
+	 * @param bool        $allowed Expected permission.
 	 */
-	#[RunInSeparateProcess]
-	public function test_initializer_wires_the_abilities() {
-		Initializer::init();
-
-		$this->assertNotFalse( has_action( 'wp_abilities_api_init', array( My_Jetpack_Abilities::class, 'register_abilities' ) ) );
-	}
-
-	/**
-	 * My Jetpack's init skips the abilities where My Jetpack is off.
-	 *
-	 * @runInSeparateProcess
-	 */
-	#[RunInSeparateProcess]
-	public function test_initializer_skips_the_abilities_when_my_jetpack_is_off() {
-		add_filter( 'jetpack_my_jetpack_should_initialize', '__return_false' );
-
-		Initializer::init();
-
-		$this->assertFalse( has_action( 'wp_abilities_api_init', array( My_Jetpack_Abilities::class, 'register_abilities' ) ) );
-	}
-
-	public function test_permission_matches_the_products_route_for_each_role() {
-		$expected = array(
-			'administrator' => true,
-			'editor'        => true,
-			'author'        => true,
-			'contributor'   => true,
-			'subscriber'    => false,
-		);
-		foreach ( $expected as $role => $allowed ) {
+	#[DataProvider( 'permission_cases' )]
+	public function test_permission_matches_who_can_open_my_jetpack( $role, $offline, $allowed ) {
+		if ( $role ) {
 			$this->log_in_as( $role );
-			$this->assertSame( $allowed, My_Jetpack_Abilities::can_view_products(), $role );
-			$this->assertSame( REST_Products::view_products_permissions_callback(), My_Jetpack_Abilities::can_view_products(), $role );
 		}
+		if ( $offline ) {
+			add_filter( 'jetpack_offline_mode', '__return_true' );
+		}
+
+		$this->assertSame( $allowed, My_Jetpack_Abilities::can_view_products() );
 	}
 
-	public function test_permission_is_denied_when_logged_out() {
-		$this->assertFalse( My_Jetpack_Abilities::can_view_products() );
+	/**
+	 * Role, offline mode, expected permission.
+	 *
+	 * @return array
+	 */
+	public static function permission_cases() {
+		return array(
+			'administrator'         => array( 'administrator', false, true ),
+			'editor'                => array( 'editor', false, true ),
+			'author'                => array( 'author', false, true ),
+			'contributor'           => array( 'contributor', false, true ),
+			'subscriber'            => array( 'subscriber', false, false ),
+			'logged out'            => array( null, false, false ),
+			'administrator offline' => array( 'administrator', true, true ),
+			'editor offline'        => array( 'editor', true, false ),
+		);
 	}
 
-	public function test_lists_each_product_once_with_a_fixed_shape_sorted_by_slug() {
-		$result = My_Jetpack_Abilities::list_products();
-		$slugs  = array_column( $result['products'], 'slug' );
-
-		$this->assertSame( array( 'products' ), array_keys( $result ) );
-		$this->assertSame( array_values( array_unique( $slugs ) ), $slugs, 'The "ai" alias must not list Jetpack AI twice.' );
-		$this->assertNotContains( 'ai', $slugs );
-		$this->assertContains( 'jetpack-ai', $slugs );
-		$sorted = $slugs;
-		sort( $sorted );
-		$this->assertSame( $sorted, $slugs );
-		foreach ( $result['products'] as $row ) {
+	public function test_lists_each_product_once_sorted_by_slug_with_a_fixed_shape() {
+		$this->assertSame( array( 'backup', 'boost', 'search' ), $this->listed_slugs() );
+		foreach ( My_Jetpack_Abilities::list_products()['products'] as $row ) {
 			$this->assertSame( array( 'slug', 'name', 'status', 'active', 'owned', 'has_paid_plan' ), array_keys( $row ) );
 		}
 	}
 
+	public function test_lists_a_product_once_when_two_registry_keys_share_its_class() {
+		$ai_only = static function ( $classes ) {
+			return array_intersect_key( $classes, array_flip( array( 'ai', 'jetpack-ai' ) ) );
+		};
+		remove_filter( 'my_jetpack_products_classes', array( $this, 'use_fixture_products' ) );
+		add_filter( 'my_jetpack_products_classes', $ai_only );
+
+		$this->assertSame( array( 'jetpack-ai' ), $this->listed_slugs() );
+	}
+
 	public function test_reports_state_from_the_product_classes() {
-		$rows = $this->rows_by_slug();
+		$rows = array_column( My_Jetpack_Abilities::list_products()['products'], null, 'slug' );
 
 		$this->assertSame(
 			array(
 				'slug'          => 'backup',
-				'name'          => Fixture_Active_Paid_Backup::get_name(),
+				'name'          => Fixture_Active_Free_Backup::get_name(),
 				'status'        => Products::STATUS_ACTIVE,
 				'active'        => true,
 				'owned'         => true,
-				'has_paid_plan' => true,
+				'has_paid_plan' => false,
 			),
 			$rows['backup']
 		);
@@ -220,44 +218,137 @@ class My_Jetpack_Abilities_Test extends TestCase {
 		$this->assertSame( array( Products::STATUS_NEEDS_PLAN, false, false, false ), array( $rows['search']['status'], $rows['search']['active'], $rows['search']['owned'], $rows['search']['has_paid_plan'] ) );
 	}
 
-	public function test_can_upgrade_counts_as_active() {
-		Fixture_Active_Paid_Backup::$status = Products::STATUS_CAN_UPGRADE;
+	/**
+	 * @dataProvider status_cases
+	 *
+	 * @param string $status Product status.
+	 * @param bool   $active Expected `active`.
+	 */
+	#[DataProvider( 'status_cases' )]
+	public function test_active_matches_what_my_jetpack_shows_as_running( $status, $active ) {
+		Fixture_Active_Free_Backup::$status = $status;
+
+		$this->assertSame( $active, My_Jetpack_Abilities::list_products( array( 'slug' => 'backup' ) )['products'][0]['active'] );
+	}
+
+	/**
+	 * Status, expected `active`.
+	 *
+	 * @return array
+	 */
+	public static function status_cases() {
+		return array(
+			'active'                => array( Products::STATUS_ACTIVE, true ),
+			'can_upgrade'           => array( Products::STATUS_CAN_UPGRADE, true ),
+			'needs attention warn'  => array( Products::STATUS_NEEDS_ATTENTION__WARNING, true ),
+			'needs attention error' => array( Products::STATUS_NEEDS_ATTENTION__ERROR, true ),
+			'expiring'              => array( Products::STATUS_EXPIRING_SOON, true ),
+			'expired'               => array( Products::STATUS_EXPIRED, false ),
+			'site connection error' => array( Products::STATUS_SITE_CONNECTION_ERROR, false ),
+			'inactive'              => array( Products::STATUS_INACTIVE, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider filter_cases
+	 *
+	 * @param array    $input    Ability input.
+	 * @param string[] $expected Slugs listed.
+	 */
+	#[DataProvider( 'filter_cases' )]
+	public function test_filters( $input, $expected ) {
+		$this->assertSame( $expected, $this->listed_slugs( $input ) );
+	}
+
+	/**
+	 * Ability input, slugs listed.
+	 *
+	 * @return array
+	 */
+	public static function filter_cases() {
+		return array(
+			'active'              => array( array( 'active' => true ), array( 'backup' ) ),
+			'not active'          => array( array( 'active' => false ), array( 'boost', 'search' ) ),
+			'owned, not active'   => array(
+				array(
+					'owned'  => true,
+					'active' => false,
+				),
+				array( 'boost' ),
+			),
+			'not owned'           => array( array( 'owned' => false ), array( 'search' ) ),
+			'one slug'            => array( array( 'slug' => 'search' ), array( 'search' ) ),
+			'unknown slug'        => array( array( 'slug' => 'not-a-product' ), array() ),
+			'filter left default' => array( array(), array( 'backup', 'boost', 'search' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider string_boolean_cases
+	 *
+	 * @param array    $input    Ability input as a query string sends it.
+	 * @param string[] $expected Slugs listed.
+	 */
+	#[DataProvider( 'string_boolean_cases' )]
+	public function test_filters_accept_booleans_sent_as_strings( $input, $expected ) {
+		$this->log_in_as( 'administrator' );
+		global $wp_current_filter;
+		$wp_current_filter[] = 'wp_abilities_api_categories_init';
+		My_Jetpack_Abilities::register_category();
+		array_pop( $wp_current_filter );
+		$wp_current_filter[] = 'wp_abilities_api_init';
+		My_Jetpack_Abilities::register_abilities();
+		array_pop( $wp_current_filter );
+
 		try {
-			$this->assertTrue( $this->rows_by_slug()['backup']['active'] );
+			$result = wp_get_ability( self::SLUG )->execute( $input );
 		} finally {
-			Fixture_Active_Paid_Backup::$status = Products::STATUS_ACTIVE;
+			wp_unregister_ability( self::SLUG );
 		}
+
+		$this->assertIsArray( $result );
+		$this->assertSame( $expected, array_column( $result['products'], 'slug' ) );
 	}
 
-	public function test_active_filter_keeps_only_active_products() {
-		$rows = $this->rows_by_slug( array( 'active' => true ) );
-
-		$this->assertArrayHasKey( 'backup', $rows );
-		$this->assertArrayNotHasKey( 'boost', $rows );
-		$this->assertArrayNotHasKey( 'search', $rows );
-		$this->assertSame( array( true ), array_values( array_unique( array_column( $rows, 'active' ) ) ) );
+	/**
+	 * Ability input, slugs listed.
+	 *
+	 * @return array
+	 */
+	public static function string_boolean_cases() {
+		return array(
+			'active=false'            => array( array( 'active' => 'false' ), array( 'boost', 'search' ) ),
+			'owned=1 and active=0'    => array(
+				array(
+					'owned'  => '1',
+					'active' => '0',
+				),
+				array( 'boost' ),
+			),
+			'owned=true, active=true' => array(
+				array(
+					'owned'  => 'true',
+					'active' => 'true',
+				),
+				array( 'backup' ),
+			),
+		);
 	}
 
-	public function test_owned_but_inactive_filters_combine() {
-		$rows = $this->rows_by_slug(
-			array(
-				'owned'  => true,
-				'active' => false,
-			)
+	public function test_returns_an_error_when_wordpress_com_purchases_cannot_be_read() {
+		( new Tokens() )->update_blog_token( 'test.test' );
+		Jetpack_Options::update_option( 'id', 123 );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		add_filter(
+			'pre_http_request',
+			static function () {
+				return new WP_Error( 'http_request_failed', 'Simulated WPCOM failure.' );
+			}
 		);
 
-		$this->assertArrayHasKey( 'boost', $rows );
-		$this->assertArrayNotHasKey( 'backup', $rows );
-		$this->assertArrayNotHasKey( 'search', $rows );
-	}
+		$result = My_Jetpack_Abilities::list_products();
 
-	public function test_slug_filter_returns_one_product() {
-		$rows = $this->rows_by_slug( array( 'slug' => 'search' ) );
-
-		$this->assertSame( array( 'search' ), array_keys( $rows ) );
-	}
-
-	public function test_unknown_slug_returns_an_empty_list() {
-		$this->assertSame( array( 'products' => array() ), My_Jetpack_Abilities::list_products( array( 'slug' => 'not-a-product' ) ) );
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'my_jetpack_purchases_unavailable', $result->get_error_code() );
 	}
 }
