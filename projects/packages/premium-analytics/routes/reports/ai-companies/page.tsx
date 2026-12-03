@@ -71,7 +71,6 @@ export default function AiCompaniesReportPage(): JSX.Element {
 	const reportParams = useReportParams();
 	const records = useAiCompaniesReportRecords( reportParams );
 	const fields = useMemo( () => getAiCompanyFields(), [] );
-	// The pre-aggregated table serves a year at most, so the report offers no All time.
 	const dateFilters = useReportDateFilters( ROUTE_FROM );
 	const label = REPORTS[ 'ai-companies' ].getLabel();
 
@@ -92,6 +91,7 @@ export default function AiCompaniesReportPage(): JSX.Element {
 				</>
 			}
 		>
+			{ /* No `withAllTime`: the pre-aggregated table serves a year at most. */ }
 			<ReportPageLayout title={ label } dateFilters={ dateFilters }>
 				{ records.isRangeTooLong ? (
 					<PageEmptyState

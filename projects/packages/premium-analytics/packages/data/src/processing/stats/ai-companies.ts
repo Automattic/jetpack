@@ -10,11 +10,11 @@ export const AI_COMPANY_UNKNOWN_KEY = 'unknown';
 /** The name the template gives a bot the edge could not name. */
 export const AI_BOT_UNKNOWN = 'Unknown';
 
+// In both types, `requests` counts served requests; blocked ones are in `blocked`.
 export type StatsAiCompanyBot = {
 	name: string;
 	/** The Bot activity group of the bot, e.g. `ai_training`; empty when it has none. */
 	type: string;
-	/** Served requests; blocked ones are in `blocked`. */
 	requests: number;
 	blocked: number;
 };
@@ -23,7 +23,6 @@ export type StatsAiCompany = {
 	/** Stable slug of the company, e.g. `openai`, or `AI_COMPANY_UNKNOWN_KEY`. */
 	key: string;
 	name: string;
-	/** Served requests; blocked ones are in `blocked`. */
 	requests: number;
 	blocked: number;
 	/** Most served requests first. */
