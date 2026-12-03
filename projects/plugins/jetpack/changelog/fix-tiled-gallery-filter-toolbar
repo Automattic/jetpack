@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Tiled Gallery: Remove the extra border around the image filter button in the block toolbar.
+Tiled Gallery: Make the image filter button and its menu match the rest of the block toolbar.
