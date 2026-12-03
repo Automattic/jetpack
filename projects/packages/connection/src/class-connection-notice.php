@@ -126,23 +126,30 @@ class Connection_Notice {
 		) . '</p>';
 
 		$may_change_owner = $connection_manager->current_user_may_change_owner();
+		$support_link     = '<a href="' . esc_url( Redirect::get_url( 'jetpack-contact-support' ) ) . '" target="_blank" rel="noopener noreferrer">';
+		$link_close       = '&nbsp;<span aria-hidden="true">↗</span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'jetpack-connection' ) . '</span></a>';
 		$link_html        = array(
-			'a' => array(
+			'a'    => array(
 				'href'   => true,
 				'target' => true,
 				'rel'    => true,
+			),
+			'span' => array(
+				'class'       => true,
+				'aria-hidden' => true,
 			),
 		);
 
 		if ( ! $may_change_owner ) {
 			echo '<p>';
-			printf(
-				wp_kses(
-				/* translators: URL to contact Jetpack support. */
-					__( 'The connection owner cannot be changed from this page. Please <a href="%s" target="_blank" rel="noopener noreferrer">contact our support team</a> before deleting this user.', 'jetpack-connection' ),
-					$link_html
+			echo wp_kses(
+				sprintf(
+					/* translators: %1$s opens a link to contact Jetpack support and %2$s closes it. Place them around the words to link. */
+					esc_html__( 'The connection owner cannot be changed from this page. Please %1$scontact our support team%2$s before deleting this user.', 'jetpack-connection' ),
+					$support_link,
+					$link_close
 				),
-				esc_url( Redirect::get_url( 'jetpack-contact-support' ) )
+				$link_html
 			);
 			echo '</p>';
 		} elseif ( ! $connection_manager->is_user_connected( get_current_user_id() ) ) {
@@ -158,26 +165,28 @@ class Connection_Notice {
 		}
 
 		echo '<p>';
-		printf(
-			wp_kses(
-			/* translators: URL to Jetpack support doc regarding the primary user. */
-				__( "<a href='%s' target='_blank' rel='noopener noreferrer'>Learn more</a> about the connection owner and what will break if you do not have one.", 'jetpack-connection' ),
-				$link_html
+		echo wp_kses(
+			sprintf(
+				/* translators: %1$s opens a link to the support doc about the connection owner and %2$s closes it. Place them around the words to link. */
+				esc_html__( '%1$sLearn more%2$s about the connection owner and what will break if you do not have one.', 'jetpack-connection' ),
+				'<a href="' . esc_url( Redirect::get_url( 'jetpack-support-primary-user' ) ) . '" target="_blank" rel="noopener noreferrer">',
+				$link_close
 			),
-			esc_url( Redirect::get_url( 'jetpack-support-primary-user' ) )
+			$link_html
 		);
 		echo '</p>';
 
 		// The body above already sends them to support.
 		if ( $may_change_owner ) {
 			echo '<p>';
-			printf(
-				wp_kses(
-				/* translators: URL to contact Jetpack support. */
-					__( 'As always, feel free to <a href="%s" target="_blank" rel="noopener noreferrer">contact our support team</a> if you have any questions.', 'jetpack-connection' ),
-					$link_html
+			echo wp_kses(
+				sprintf(
+					/* translators: %1$s opens a link to contact Jetpack support and %2$s closes it. Place them around the words to link. */
+					esc_html__( 'As always, feel free to %1$scontact our support team%2$s if you have any questions.', 'jetpack-connection' ),
+					$support_link,
+					$link_close
 				),
-				esc_url( Redirect::get_url( 'jetpack-contact-support' ) )
+				$link_html
 			);
 			echo '</p>';
 		}
