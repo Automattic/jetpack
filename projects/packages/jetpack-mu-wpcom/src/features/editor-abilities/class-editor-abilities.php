@@ -56,7 +56,7 @@ class Editor_Abilities extends Registrar {
 		return array(
 			'wpcom/get-block-schemas'      => array(
 				'label'               => __( 'Get Block Schemas', 'jetpack-mu-wpcom' ),
-				'description'         => 'This tool retrieves the full JSON schema for specified WordPress blocks.',
+				'description'         => 'Retrieves compact schemas for the specified WordPress blocks.',
 				'input_schema'        => array(
 					'type'       => 'object',
 					'properties' => array(

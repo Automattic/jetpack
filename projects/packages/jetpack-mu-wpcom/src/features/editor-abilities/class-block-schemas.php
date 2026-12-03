@@ -20,6 +20,28 @@ class Block_Schemas {
 	public const STYLE_GROUPS = array( 'color', 'spacing', 'border', 'typography', 'background' );
 
 	/**
+	 * The `supports` features that turn on each style group. Color has its own rules.
+	 */
+	private const GROUP_FEATURES = array(
+		'spacing'    => array( 'margin', 'padding' ),
+		'border'     => array( 'color', 'width', 'style', 'radius' ),
+		'typography' => array(
+			'fontSize',
+			'lineHeight',
+			'textAlign',
+			'textColumns',
+			'__experimentalFontFamily',
+			'__experimentalFontStyle',
+			'__experimentalFontWeight',
+			'__experimentalLetterSpacing',
+			'__experimentalTextDecoration',
+			'__experimentalTextTransform',
+			'__experimentalWritingMode',
+		),
+		'background' => array( 'backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat', 'backgroundAttachment' ),
+	);
+
+	/**
 	 * Attributes a compact schema leaves out: `styleSupports` replaces `style`, and agents don't set `lock`.
 	 */
 	private const SKIPPED_ATTRIBUTES = array( 'style', 'lock' );
@@ -106,7 +128,7 @@ FORMAT;
 	 */
 	public static function compact_schemas_for( array $block_names, array $client_schemas = array() ): array {
 		return array_map(
-			static fn( $schema ) => is_array( $schema ) ? self::compact_schema( $schema ) : $schema,
+			static fn( array $schema ) => self::compact_schema( $schema ),
 			self::get_block_schemas( $block_names, $client_schemas )
 		);
 	}
@@ -136,12 +158,15 @@ FORMAT;
 		$attributes = is_array( $schema['attributes'] ?? null ) ? $schema['attributes'] : array();
 
 		$attrs = array();
+
 		foreach ( $attributes as $attribute_name => $attribute ) {
 			if ( in_array( $attribute_name, self::SKIPPED_ATTRIBUTES, true ) ) {
 				continue;
 			}
+
 			$attrs[ $attribute_name ] = self::compact_attribute( is_array( $attribute ) ? $attribute : array() );
 		}
+
 		if ( ! empty( $attrs ) ) {
 			$compact['attrs'] = $attrs;
 		}
@@ -191,6 +216,7 @@ FORMAT;
 		if ( is_array( $type ) ) {
 			$type = implode( '|', array_map( 'strval', $type ) );
 		}
+
 		$compact = is_string( $type ) && '' !== $type ? $type : 'any';
 
 		if ( ! empty( $attribute['enum'] ) && is_array( $attribute['enum'] ) ) {
@@ -215,6 +241,7 @@ FORMAT;
 	 */
 	private static function style_supports( array $attributes ): array {
 		$properties = $attributes['style']['properties'] ?? null;
+
 		if ( ! is_array( $properties ) ) {
 			return array();
 		}
@@ -239,6 +266,7 @@ FORMAT;
 		}
 
 		$names = array();
+
 		foreach ( $entries as $entry ) {
 			if ( is_array( $entry ) && ! empty( $entry['name'] ) && is_string( $entry['name'] ) ) {
 				$names[] = $entry['name'];
@@ -263,7 +291,7 @@ FORMAT;
 	}
 
 	/**
-	 * Get full JSON schemas for the specified block names.
+	 * Serialized schemas for the specified block names, from the registry or else the client.
 	 *
 	 * @param array $block_names    Array of block names to retrieve schemas for.
 	 * @param array $client_schemas Client-supplied schemas for unregistered blocks.
@@ -280,6 +308,7 @@ FORMAT;
 				$schemas[ $block_name ] = self::serialize_block_type( $block_type );
 			} else {
 				$client_schema = null;
+
 				foreach ( $client_schemas as $schema ) {
 					if ( isset( $schema['name'] ) && $schema['name'] === $block_name ) {
 						$client_schema = $schema;
@@ -322,496 +351,69 @@ FORMAT;
 			$serialized['additional_instructions'] = self::$additional_instructions[ $block_type->name ];
 		}
 
-		$serialized = self::apply_color_support( $serialized, $block_type );
-		$serialized = self::apply_spacing_support( $serialized, $block_type );
-		$serialized = self::apply_border_support( $serialized, $block_type );
-		$serialized = self::apply_typography_support( $serialized, $block_type );
-		$serialized = self::apply_background_support( $serialized, $block_type );
-
-		return $serialized;
+		return self::apply_style_supports( $serialized, is_array( $block_type->supports ) ? $block_type->supports : array() );
 	}
 
 	/**
-	 * Add `style.color` and the theme palette attributes for blocks that support color.
+	 * Mark the style groups a block supports under `style.properties`, where compact_schema() reads them,
+	 * and add the theme palette attributes its color and border supports bring.
 	 *
-	 * @param array          $serialized  The serialized block type data.
-	 * @param \WP_Block_Type $block_type  The block type object.
-	 * @return array The modified serialized data.
+	 * The rules follow Gutenberg's block supports.
+	 *
+	 * @param array $serialized The serialized block type data.
+	 * @param array $supports   The block type's `supports`.
+	 * @return array The serialized data with its style groups and palette attributes.
 	 */
-	private static function apply_color_support( array $serialized, \WP_Block_Type $block_type ): array {
-		$color_support = $block_type->supports['color'] ?? false;
+	private static function apply_style_supports( array $serialized, array $supports ): array {
+		$color  = $supports['color'] ?? false;
+		$border = $supports['__experimentalBorder'] ?? false;
 
-		if ( ! $color_support ) {
-			return $serialized;
+		$palette = array(
+			'textColor'       => self::supports_color( $color, 'text' ),
+			'backgroundColor' => self::supports_color( $color, 'background' ),
+			'gradient'        => self::supports_any( $color, array( 'gradients' ) ),
+			'borderColor'     => true === $border || self::supports_any( $border, array( 'color' ) ),
+		);
+		$groups  = array(
+			'color'      => $palette['textColor'] || $palette['backgroundColor'] || $palette['gradient'],
+			'spacing'    => self::supports_any( $supports['spacing'] ?? false, self::GROUP_FEATURES['spacing'] ),
+			'border'     => true === $border || self::supports_any( $border, self::GROUP_FEATURES['border'] ),
+			'typography' => self::supports_any( $supports['typography'] ?? false, self::GROUP_FEATURES['typography'] ),
+			'background' => self::supports_any( $supports['background'] ?? false, self::GROUP_FEATURES['background'] ),
+		);
+
+		foreach ( array_keys( array_filter( $groups ) ) as $group ) {
+			$serialized['attributes']['style']['properties'][ $group ] = array( 'type' => 'object' );
 		}
 
-		$has_text_colors_support       = true === $color_support ||
-			( isset( $color_support['text'] ) && $color_support['text'] ) ||
-			( is_array( $color_support ) && ! isset( $color_support['text'] ) );
-		$has_background_colors_support = true === $color_support ||
-			( isset( $color_support['background'] ) && $color_support['background'] ) ||
-			( is_array( $color_support ) && ! isset( $color_support['background'] ) );
-		$has_gradients_support         = $color_support['gradients'] ?? false;
-
-		if ( ! $has_text_colors_support && ! $has_background_colors_support && ! $has_gradients_support ) {
-			return $serialized;
-		}
-
-		if ( ! isset( $serialized['attributes']['style'] ) ) {
-			$serialized['attributes']['style'] = array(
-				'type'       => 'object',
-				'properties' => array(),
-			);
-		}
-
-		$color_properties = array();
-
-		if ( $has_text_colors_support ) {
-			$color_properties['text'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_background_colors_support ) {
-			$color_properties['background'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_gradients_support ) {
-			$color_properties['gradient'] = array( 'type' => 'string' );
-		}
-
-		if ( ! empty( $color_properties ) ) {
-			if ( ! isset( $serialized['attributes']['style']['properties'] ) ) {
-				$serialized['attributes']['style']['properties'] = array();
-			}
-			$serialized['attributes']['style']['properties']['color'] = array(
-				'type'       => 'object',
-				'properties' => $color_properties,
-			);
-		}
-
-		if ( $has_text_colors_support && ! isset( $serialized['attributes']['textColor'] ) ) {
-			$serialized['attributes']['textColor'] = array(
-				'type'        => 'string',
-				'description' => 'Only for text color slugs from theme palette (e.g., "custom-green", "primary")',
-			);
-		}
-
-		if ( $has_background_colors_support && ! isset( $serialized['attributes']['backgroundColor'] ) ) {
-			$serialized['attributes']['backgroundColor'] = array(
-				'type'        => 'string',
-				'description' => 'Only for background color slugs from theme palette (e.g., "custom-green", "primary")',
-			);
-		}
-
-		if ( $has_gradients_support && ! isset( $serialized['attributes']['gradient'] ) ) {
-			$serialized['attributes']['gradient'] = array(
-				'type'        => 'string',
-				'description' => 'Only for gradient slugs from theme palette',
-			);
+		foreach ( array_keys( array_filter( $palette ) ) as $attribute ) {
+			$serialized['attributes'][ $attribute ] ??= array( 'type' => 'string' );
 		}
 
 		return $serialized;
 	}
 
 	/**
-	 * Add `style.spacing` for blocks that support margin or padding.
+	 * Whether a supports entry is an array that turns on any of these features.
 	 *
-	 * @param array          $serialized  The serialized block type data.
-	 * @param \WP_Block_Type $block_type  The block type object.
-	 * @return array The modified serialized data.
+	 * Blocks can set a feature to any value, not only `true`, so this goes by truthiness.
+	 *
+	 * @param mixed    $support  The supports entry.
+	 * @param string[] $features Feature keys.
+	 * @return bool
 	 */
-	private static function apply_spacing_support( array $serialized, \WP_Block_Type $block_type ): array {
-		$spacing_support = $block_type->supports['spacing'] ?? false;
-
-		if ( ! $spacing_support ) {
-			return $serialized;
-		}
-
-		$has_margin_support  = $spacing_support['margin'] ?? false;
-		$has_padding_support = $spacing_support['padding'] ?? false;
-
-		if ( ! $has_margin_support && ! $has_padding_support ) {
-			return $serialized;
-		}
-
-		if ( ! isset( $serialized['attributes']['style'] ) ) {
-			$serialized['attributes']['style'] = array(
-				'type'       => 'object',
-				'properties' => array(),
-			);
-		}
-
-		$spacing_properties = array();
-
-		if ( $has_margin_support ) {
-			$spacing_properties['margin'] = array(
-				'type'       => 'object',
-				'properties' => array(
-					'top'    => array( 'type' => 'string' ),
-					'right'  => array( 'type' => 'string' ),
-					'bottom' => array( 'type' => 'string' ),
-					'left'   => array( 'type' => 'string' ),
-				),
-			);
-		}
-
-		if ( $has_padding_support ) {
-			$spacing_properties['padding'] = array(
-				'type'       => 'object',
-				'properties' => array(
-					'top'    => array( 'type' => 'string' ),
-					'right'  => array( 'type' => 'string' ),
-					'bottom' => array( 'type' => 'string' ),
-					'left'   => array( 'type' => 'string' ),
-				),
-			);
-		}
-
-		if ( ! empty( $spacing_properties ) ) {
-			if ( ! isset( $serialized['attributes']['style']['properties'] ) ) {
-				$serialized['attributes']['style']['properties'] = array();
-			}
-			$serialized['attributes']['style']['properties']['spacing'] = array(
-				'type'       => 'object',
-				'properties' => $spacing_properties,
-			);
-		}
-
-		return $serialized;
+	private static function supports_any( $support, array $features ): bool {
+		return is_array( $support ) && ! empty( array_filter( array_intersect_key( $support, array_flip( $features ) ) ) );
 	}
 
 	/**
-	 * Add `style.border` and `borderColor` for blocks that support borders.
+	 * Whether color support covers text or background colors, which are on unless the block turns them off.
 	 *
-	 * @param array          $serialized  The serialized block type data.
-	 * @param \WP_Block_Type $block_type  The block type object.
-	 * @return array The modified serialized data.
+	 * @param mixed  $color   The `color` supports entry.
+	 * @param string $feature `text` or `background`.
+	 * @return bool
 	 */
-	private static function apply_border_support( array $serialized, \WP_Block_Type $block_type ): array {
-		$border_support = $block_type->supports['__experimentalBorder'] ?? false;
-
-		if ( ! $border_support ) {
-			return $serialized;
-		}
-
-		$has_border_color_support  = self::has_border_feature_support( $block_type, 'color' );
-		$has_border_width_support  = self::has_border_feature_support( $block_type, 'width' );
-		$has_border_style_support  = self::has_border_feature_support( $block_type, 'style' );
-		$has_border_radius_support = self::has_border_feature_support( $block_type, 'radius' );
-
-		if ( ! $has_border_color_support && ! $has_border_width_support && ! $has_border_style_support && ! $has_border_radius_support ) {
-			return $serialized;
-		}
-
-		if ( ! isset( $serialized['attributes']['style'] ) ) {
-			$serialized['attributes']['style'] = array(
-				'type'       => 'object',
-				'properties' => array(),
-			);
-		}
-
-		$border_properties = array();
-
-		if ( $has_border_color_support ) {
-			$border_properties['color'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_border_width_support ) {
-			$border_properties['width'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_border_style_support ) {
-			$border_properties['style'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_border_radius_support ) {
-			$border_properties['radius'] = array(
-				'oneOf' => array(
-					array( 'type' => 'string' ),
-					array(
-						'type'       => 'object',
-						'properties' => array(
-							'topLeft'     => array( 'type' => 'string' ),
-							'topRight'    => array( 'type' => 'string' ),
-							'bottomLeft'  => array( 'type' => 'string' ),
-							'bottomRight' => array( 'type' => 'string' ),
-						),
-					),
-				),
-			);
-		}
-
-		if ( $has_border_color_support || $has_border_width_support || $has_border_style_support ) {
-			$side_properties = array();
-
-			if ( $has_border_color_support ) {
-				$side_properties['color'] = array( 'type' => 'string' );
-			}
-			if ( $has_border_width_support ) {
-				$side_properties['width'] = array( 'type' => 'string' );
-			}
-			if ( $has_border_style_support ) {
-				$side_properties['style'] = array( 'type' => 'string' );
-			}
-
-			foreach ( array( 'top', 'right', 'bottom', 'left' ) as $side ) {
-				$border_properties[ $side ] = array(
-					'type'       => 'object',
-					'properties' => $side_properties,
-				);
-			}
-		}
-
-		if ( ! empty( $border_properties ) ) {
-			if ( ! isset( $serialized['attributes']['style']['properties'] ) ) {
-				$serialized['attributes']['style']['properties'] = array();
-			}
-			$serialized['attributes']['style']['properties']['border'] = array(
-				'type'       => 'object',
-				'properties' => $border_properties,
-			);
-		}
-
-		if ( $has_border_color_support && ! isset( $serialized['attributes']['borderColor'] ) ) {
-			$serialized['attributes']['borderColor'] = array(
-				'type'        => 'string',
-				'description' => 'For border color slug from theme palette (e.g., "custom-green", "primary")',
-			);
-		}
-
-		return $serialized;
-	}
-
-	/**
-	 * Whether the block supports a border feature, as Gutenberg's gutenberg_has_border_feature_support() decides.
-	 *
-	 * @param \WP_Block_Type $block_type Block type to check for support.
-	 * @param string         $feature    Name of the feature to check support for.
-	 * @return bool Whether or not the feature is supported.
-	 */
-	private static function has_border_feature_support( \WP_Block_Type $block_type, string $feature ): bool {
-		$block_type_supports_border = $block_type->supports['__experimentalBorder'] ?? false;
-		if ( true === $block_type_supports_border ) {
-			return true;
-		}
-
-		// Cast: a block can set a feature to any value, and strict types would throw on a non-bool.
-		$border_support = $block_type->supports['__experimentalBorder'] ?? array();
-		if ( is_array( $border_support ) ) {
-			return (bool) ( $border_support[ $feature ] ?? false );
-		}
-
-		return false;
-	}
-
-	/**
-	 * Add `style.typography` for blocks that support typography.
-	 *
-	 * @param array          $serialized  The serialized block type data.
-	 * @param \WP_Block_Type $block_type  The block type object.
-	 * @return array The modified serialized data.
-	 */
-	private static function apply_typography_support( array $serialized, \WP_Block_Type $block_type ): array {
-		$typography_support = $block_type->supports['typography'] ?? false;
-
-		if ( ! $typography_support ) {
-			return $serialized;
-		}
-
-		$has_font_family_support     = $typography_support['__experimentalFontFamily'] ?? false;
-		$has_font_size_support       = $typography_support['fontSize'] ?? false;
-		$has_font_style_support      = $typography_support['__experimentalFontStyle'] ?? false;
-		$has_font_weight_support     = $typography_support['__experimentalFontWeight'] ?? false;
-		$has_letter_spacing_support  = $typography_support['__experimentalLetterSpacing'] ?? false;
-		$has_line_height_support     = $typography_support['lineHeight'] ?? false;
-		$has_text_align_support      = $typography_support['textAlign'] ?? false;
-		$has_text_columns_support    = $typography_support['textColumns'] ?? false;
-		$has_text_decoration_support = $typography_support['__experimentalTextDecoration'] ?? false;
-		$has_text_transform_support  = $typography_support['__experimentalTextTransform'] ?? false;
-		$has_writing_mode_support    = $typography_support['__experimentalWritingMode'] ?? false;
-
-		$has_any_typography_support = $has_font_family_support
-			|| $has_font_size_support
-			|| $has_font_style_support
-			|| $has_font_weight_support
-			|| $has_letter_spacing_support
-			|| $has_line_height_support
-			|| $has_text_align_support
-			|| $has_text_columns_support
-			|| $has_text_decoration_support
-			|| $has_text_transform_support
-			|| $has_writing_mode_support;
-
-		if ( ! $has_any_typography_support ) {
-			return $serialized;
-		}
-
-		if ( ! isset( $serialized['attributes']['style'] ) ) {
-			$serialized['attributes']['style'] = array(
-				'type'       => 'object',
-				'properties' => array(),
-			);
-		}
-
-		$typography_properties = array();
-
-		if ( $has_font_family_support ) {
-			$typography_properties['fontFamily'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_font_size_support ) {
-			$typography_properties['fontSize'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_font_style_support ) {
-			$typography_properties['fontStyle'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_font_weight_support ) {
-			$typography_properties['fontWeight'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_letter_spacing_support ) {
-			$typography_properties['letterSpacing'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_line_height_support ) {
-			$typography_properties['lineHeight'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_text_align_support ) {
-			$typography_properties['textAlign'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_text_columns_support ) {
-			$typography_properties['textColumns'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_text_decoration_support ) {
-			$typography_properties['textDecoration'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_text_transform_support ) {
-			$typography_properties['textTransform'] = array( 'type' => 'string' );
-		}
-
-		if ( $has_writing_mode_support ) {
-			$typography_properties['writingMode'] = array( 'type' => 'string' );
-		}
-
-		if ( ! empty( $typography_properties ) ) {
-			if ( ! isset( $serialized['attributes']['style']['properties'] ) ) {
-				$serialized['attributes']['style']['properties'] = array();
-			}
-			$serialized['attributes']['style']['properties']['typography'] = array(
-				'type'       => 'object',
-				'properties' => $typography_properties,
-			);
-		}
-
-		return $serialized;
-	}
-
-	/**
-	 * Add `style.background` for blocks that support backgrounds.
-	 *
-	 * @param array          $serialized  The serialized block type data.
-	 * @param \WP_Block_Type $block_type  The block type object.
-	 * @return array The modified serialized data.
-	 */
-	private static function apply_background_support( array $serialized, \WP_Block_Type $block_type ): array {
-		$background_support = $block_type->supports['background'] ?? false;
-
-		if ( ! $background_support ) {
-			return $serialized;
-		}
-
-		$has_background_image_support      = $background_support['backgroundImage'] ?? false;
-		$has_background_size_support       = $background_support['backgroundSize'] ?? false;
-		$has_background_position_support   = $background_support['backgroundPosition'] ?? false;
-		$has_background_repeat_support     = $background_support['backgroundRepeat'] ?? false;
-		$has_background_attachment_support = $background_support['backgroundAttachment'] ?? false;
-
-		$has_any_background_support = $has_background_image_support
-			|| $has_background_size_support
-			|| $has_background_position_support
-			|| $has_background_repeat_support
-			|| $has_background_attachment_support;
-
-		if ( ! $has_any_background_support ) {
-			return $serialized;
-		}
-
-		if ( ! isset( $serialized['attributes']['style'] ) ) {
-			$serialized['attributes']['style'] = array(
-				'type'       => 'object',
-				'properties' => array(),
-			);
-		}
-
-		$background_properties = array();
-
-		if ( $has_background_image_support ) {
-			$background_properties['backgroundImage'] = array(
-				'type'        => 'string',
-				'description' => 'Background image URL or CSS gradient',
-			);
-		}
-
-		if ( $has_background_size_support ) {
-			$background_properties['backgroundSize'] = array(
-				'type'        => 'string',
-				'description' => 'How the background image should be sized',
-				'enum'        => array( 'auto', 'cover', 'contain' ),
-			);
-		}
-
-		if ( $has_background_position_support ) {
-			$background_properties['backgroundPosition'] = array(
-				'type'        => 'string',
-				'description' => 'Position of the background image',
-				'enum'        => array(
-					'left top',
-					'left center',
-					'left bottom',
-					'center top',
-					'center center',
-					'center bottom',
-					'right top',
-					'right center',
-					'right bottom',
-					'50% 50%',
-					'0% 0%',
-					'100% 100%',
-				),
-			);
-		}
-
-		if ( $has_background_repeat_support ) {
-			$background_properties['backgroundRepeat'] = array(
-				'type'        => 'string',
-				'description' => 'How the background image should be repeated',
-				'enum'        => array( 'repeat', 'repeat-x', 'repeat-y', 'no-repeat' ),
-			);
-		}
-
-		if ( $has_background_attachment_support ) {
-			$background_properties['backgroundAttachment'] = array(
-				'type'        => 'string',
-				'description' => 'Whether the background image is fixed or scrolls with content',
-				'enum'        => array( 'scroll', 'fixed', 'local' ),
-			);
-		}
-
-		if ( ! empty( $background_properties ) ) {
-			if ( ! isset( $serialized['attributes']['style']['properties'] ) ) {
-				$serialized['attributes']['style']['properties'] = array();
-			}
-			$serialized['attributes']['style']['properties']['background'] = array(
-				'type'       => 'object',
-				'properties' => $background_properties,
-			);
-		}
-
-		return $serialized;
+	private static function supports_color( $color, string $feature ): bool {
+		return true === $color || ( is_array( $color ) && ! empty( $color ) && (bool) ( $color[ $feature ] ?? true ) );
 	}
 }

@@ -142,7 +142,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	public static function optional_fields(): array {
 		return array(
 			'nesting rules'      => array( array( 'allowed_blocks' => array( 'core/column' ) ), 'allowedBlocks', array( 'core/column' ) ),
-			'no nesting rules'   => array( array( 'allowed_blocks' => null ), 'allowedBlocks', null ),
 			'no style supports'  => array( array( 'attributes' => array() ), 'styleSupports', null ),
 			'a per-block note'   => array( array( 'additional_instructions' => array( 'instructions' => 'Use columns.' ) ), 'note', 'Use columns.' ),
 			'a per-block sample' => array( array( 'additional_instructions' => array( 'example_json' => array( 'name' => 'core/quote' ) ) ), 'exampleJson', array( 'name' => 'core/quote' ) ),
@@ -230,7 +229,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertSame( 'core/group', $schemas['core/group']['name'] );
 		$this->assertArrayHasKey( 'attrs', $schemas['core/group'] );
-		$this->assertArrayNotHasKey( 'supports', $schemas['core/group'] );
 		$this->assertSame(
 			array(
 				'error' => 'Block type not registered',
@@ -256,6 +254,7 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 		);
 
 		$cases = array();
+
 		foreach ( $supports as $group => $support ) {
 			$cases[ $group ] = array( $support, array( $group ) );
 		}

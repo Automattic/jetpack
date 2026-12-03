@@ -65,27 +65,12 @@ class Editor_Abilities_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Roles and whether they may run the abilities. The test above covers logged-out visitors.
-	 *
-	 * @return array
+	 * The test above covers editors and logged-out visitors.
 	 */
-	public static function roles(): array {
-		return array(
-			'subscriber' => array( 'subscriber', false ),
-			'editor'     => array( 'editor', true ),
-		);
-	}
+	public function test_subscribers_cannot_run_them(): void {
+		wp_set_current_user( self::user( 'subscriber' ) );
 
-	/**
-	 * @param string $role     Role.
-	 * @param bool   $expected Whether they may run them.
-	 * @dataProvider roles
-	 */
-	#[DataProvider( 'roles' )]
-	public function test_only_people_who_write_can_run_them( string $role, bool $expected ): void {
-		wp_set_current_user( self::user( $role ) );
-
-		$this->assertSame( $expected, Editor_Abilities::can_edit_posts() );
+		$this->assertFalse( Editor_Abilities::can_edit_posts() );
 	}
 
 	/**
