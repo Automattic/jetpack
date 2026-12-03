@@ -43,16 +43,14 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	private $api_calls = array();
 
 	/**
-	 * Registers the flags again, turns both on, and stands in for WordPress.com and WordPress.org.
+	 * Registers the Marketplace tab's flag again, turns it on, and stands in for WordPress.com and WordPress.org.
 	 *
 	 * @return void
 	 */
 	public function set_up() {
 		parent::set_up();
 		wpcom_marketplace_register_flag();
-		wpcom_discover_register_flag();
 		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_MARKETPLACE_TAB_FLAG, '__return_true' );
-		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_DISCOVER_TAB_FLAG, '__return_true' );
 		add_filter( 'pre_http_request', array( $this, 'fake_plugin_directory' ), 10, 3 );
 
 		$catalog = array();
@@ -75,8 +73,7 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function tear_down() {
 		remove_filter( 'jetpack_feature_flag_enabled_' . WPCOM_MARKETPLACE_TAB_FLAG, '__return_true' );
-		remove_filter( 'jetpack_feature_flag_enabled_' . WPCOM_DISCOVER_TAB_FLAG, '__return_true' );
-		remove_filter( 'jetpack_feature_flag_enabled_' . WPCOM_DISCOVER_TAB_FLAG, '__return_false' );
+		remove_filter( 'jetpack_feature_flag_enabled_' . WPCOM_MARKETPLACE_TAB_FLAG, '__return_false' );
 		remove_filter( 'pre_http_request', array( $this, 'fake_plugin_directory' ) );
 		unset( $_REQUEST['tab'] );
 
@@ -101,8 +98,9 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$entry = function ( $slug ) {
 			return array(
-				'name' => $slug,
-				'slug' => $slug,
+				'name'          => $slug,
+				'slug'          => $slug,
+				'download_link' => "https://downloads.wordpress.org/plugin/{$slug}.zip",
 			);
 		};
 
@@ -143,17 +141,17 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Discover opens the screen, with the Marketplace tab renamed Premium beside it.
+	 * Discover opens the screen, with the Marketplace tab renamed Premium beside it, and goes with that tab's off switch.
 	 *
-	 * @param bool  $discover Whether the Discover flag is on.
-	 * @param array $expected The tabs the screen gets.
+	 * @param bool  $marketplace Whether the Marketplace tab's flag is on.
+	 * @param array $expected    The tabs the screen gets.
 	 * @dataProvider provide_tabs
 	 */
 	#[DataProvider( 'provide_tabs' )]
-	public function test_adds_the_tab_first_and_renames_the_marketplace_tab( $discover, $expected ) {
-		if ( ! $discover ) {
-			remove_filter( 'jetpack_feature_flag_enabled_' . WPCOM_DISCOVER_TAB_FLAG, '__return_true' );
-			add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_DISCOVER_TAB_FLAG, '__return_false' );
+	public function test_adds_the_tab_first_and_renames_the_marketplace_tab( $marketplace, $expected ) {
+		if ( ! $marketplace ) {
+			remove_filter( 'jetpack_feature_flag_enabled_' . WPCOM_MARKETPLACE_TAB_FLAG, '__return_true' );
+			add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_MARKETPLACE_TAB_FLAG, '__return_false' );
 		}
 
 		$this->assertSame(
@@ -169,13 +167,13 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Tabs with and without the Discover flag.
+	 * Tabs with and without the Marketplace tab's flag.
 	 *
 	 * @return array
 	 */
 	public static function provide_tabs() {
 		return array(
-			'Discover on'  => array(
+			'Marketplace on'  => array(
 				true,
 				array(
 					WPCOM_DISCOVER_TAB    => 'Discover',
@@ -184,12 +182,11 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 					'popular'             => 'Popular',
 				),
 			),
-			'Discover off' => array(
+			'Marketplace off' => array(
 				false,
 				array(
-					WPCOM_MARKETPLACE_TAB => 'Marketplace',
-					'featured'            => 'Featured',
-					'popular'             => 'Popular',
+					'featured' => 'Featured',
+					'popular'  => 'Popular',
 				),
 			),
 		);
@@ -218,6 +215,7 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 		$cards = wpcom_discover_section_cards();
 		$this->assertTrue( $cards['monetization'][0]['wpcom_marketplace'] );
 		$this->assertArrayNotHasKey( 'wpcom_marketplace', $cards['monetization'][1] );
+		$this->assertSame( 'https://downloads.wordpress.org/plugin/give.zip', $cards['monetization'][1]['download_link'] );
 	}
 
 	/**

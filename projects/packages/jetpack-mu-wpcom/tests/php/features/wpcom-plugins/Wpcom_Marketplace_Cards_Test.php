@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-plugins/wpcom-marketplace-tab.php';
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-plugins/wpcom-marketplace-cards.php';
+require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-plugins/wpcom-discover-tab.php';
 
 /**
  * Class Wpcom_Marketplace_Cards_Test
@@ -299,7 +300,7 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Checkout's Back link returns to the search that led there, not to the Marketplace tab.
+	 * Checkout's Back link returns to the search or tab that led there, Discover being the default one.
 	 */
 	public function test_checkout_returns_to_the_search() {
 		$_REQUEST['s'] = 'shipping & more';
@@ -317,7 +318,11 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		);
 
 		unset( $_REQUEST['s'] );
+		$this->assertSame( wpcom_discover_screen_url( array( 'tab' => WPCOM_DISCOVER_TAB ) ), wpcom_marketplace_back_url() );
+
+		$_REQUEST['tab'] = WPCOM_MARKETPLACE_TAB;
 		$this->assertSame( wpcom_marketplace_tab_url(), wpcom_marketplace_back_url() );
+		unset( $_REQUEST['tab'] );
 	}
 
 	/**

@@ -10,18 +10,12 @@
  */
 
 use Automattic\Jetpack\Connection\Client;
-use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Marketplace_Catalog;
 
 /**
  * The tab's slug, which is also its `?tab=` value.
  */
 const WPCOM_DISCOVER_TAB = 'wpcom-discover';
-
-/**
- * Feature flag gating the tab.
- */
-const WPCOM_DISCOVER_TAB_FLAG = 'wpcom-plugins-discover-tab';
 
 /**
  * How many cards a section shows, as Calypso's discovery page does.
@@ -31,7 +25,7 @@ const WPCOM_DISCOVER_SECTION_SIZE = 6;
 /**
  * Prefix of the transients that keep WordPress.org's and WordPress.com's answers.
  */
-const WPCOM_DISCOVER_CACHE_PREFIX = 'wpcom_discover_v1_';
+const WPCOM_DISCOVER_CACHE_PREFIX = 'wpcom_discover_v2_';
 
 /**
  * The plan the upgrade banner offers: the cheapest that installs plugins.
@@ -39,31 +33,14 @@ const WPCOM_DISCOVER_CACHE_PREFIX = 'wpcom_discover_v1_';
 const WPCOM_DISCOVER_PLAN = 'personal-bundle';
 
 /**
- * Registers the feature flag.
- *
- * @return void
- */
-function wpcom_discover_register_flag() {
-	Feature_Flags::register(
-		WPCOM_DISCOVER_TAB_FLAG,
-		array(
-			'default'     => false,
-			'description' => 'Open the Add Plugins screen on a Discover tab laid out like Calypso\'s plugin discovery page, and rename the Marketplace tab to Premium.',
-			'owner'       => 'jetpack-mu-wpcom',
-		)
-	);
-}
-wpcom_discover_register_flag();
-
-/**
  * Whether to show the tab on this site.
  *
- * Its Premium section and link need the Marketplace tab, so it follows that tab's flag too.
+ * Its Premium section and link need the Marketplace tab, so it follows that tab's flag.
  *
  * @return bool
  */
 function wpcom_discover_tab_enabled() {
-	return wpcom_marketplace_tab_enabled() && Feature_Flags::is_enabled( WPCOM_DISCOVER_TAB_FLAG );
+	return wpcom_marketplace_tab_enabled();
 }
 
 /**
@@ -238,7 +215,8 @@ function wpcom_discover_card_data( $plugin ) {
 		return null;
 	}
 
-	$keys = array( 'name', 'slug', 'version', 'author', 'author_profile', 'rating', 'num_ratings', 'active_installs', 'last_updated', 'short_description', 'icons', 'requires', 'tested', 'requires_php', 'requires_plugins', 'homepage' );
+	// Core disables Install Now on a card without a download_link.
+	$keys = array( 'name', 'slug', 'version', 'author', 'author_profile', 'rating', 'num_ratings', 'active_installs', 'last_updated', 'short_description', 'icons', 'requires', 'tested', 'requires_php', 'requires_plugins', 'homepage', 'download_link' );
 
 	return array_intersect_key( $plugin, array_flip( $keys ) );
 }

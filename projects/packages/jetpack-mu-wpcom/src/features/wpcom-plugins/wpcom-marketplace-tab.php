@@ -51,10 +51,9 @@ function wpcom_marketplace_tab_enabled() {
 /**
  * Adds the tab to the Add Plugins screen, ahead of Featured.
  *
- * Core lands on whichever tab comes first when none is requested, so this also
- * makes Marketplace the screen's default view. Placed before Featured rather than
- * at the very front, which leaves core's own Search Results and Beta Testing tabs
- * first on the screens that add them.
+ * Placed before Featured rather than at the very front, which leaves core's own
+ * Search Results and Beta Testing tabs first on the screens that add them. The
+ * Discover tab then goes ahead of it, as the screen's default view.
  *
  * @param string[] $tabs Tabs shown on the Add Plugins screen.
  * @return string[]
@@ -64,10 +63,7 @@ function wpcom_marketplace_add_tab( $tabs ) {
 		return $tabs;
 	}
 
-	// Beside the Discover tab, whose Premium section links here, the tab is named for what it lists.
-	$label = function_exists( 'wpcom_discover_tab_enabled' ) && wpcom_discover_tab_enabled()
-		? _x( 'Premium', 'Plugin Installer', 'jetpack-mu-wpcom' )
-		: _x( 'Marketplace', 'Plugin Installer', 'jetpack-mu-wpcom' );
+	$label = _x( 'Premium', 'Plugin Installer', 'jetpack-mu-wpcom' );
 
 	$position = array_search( 'featured', array_keys( $tabs ), true );
 	if ( false === $position ) {
