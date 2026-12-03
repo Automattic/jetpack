@@ -264,10 +264,10 @@ class Marketplace_Catalog_Network_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A connected viewer's prices are asked for as them, which prices them in their account's
-	 * currency, and are cached for them alone rather than shown to everyone on the site.
+	 * A connected viewer's prices are asked for in their account's currency, as the connection
+	 * caches it, and are cached for them alone rather than shown to everyone on the site.
 	 */
-	public function test_a_connected_viewers_prices_are_theirs() {
+	public function test_a_connected_viewers_prices_are_in_their_currency() {
 		$user_id = wp_insert_user(
 			array(
 				'user_login' => 'viewer',
@@ -277,19 +277,8 @@ class Marketplace_Catalog_Network_Test extends \WorDBless\BaseTestCase {
 		);
 		wp_set_current_user( $user_id );
 		( new Tokens() )->update_user_token( $user_id, "viewer.token.{$user_id}", true );
+		set_transient( "jetpack_connected_user_data_{$user_id}", array( 'user_currency' => 'eur' ), HOUR_IN_SECONDS );
 
-		$signed_by = array();
-		add_filter(
-			'pre_http_request',
-			function ( $preempt, $args, $url ) use ( &$signed_by ) {
-				if ( str_contains( $url, 'v1.1/sites/123/products' ) ) {
-					$signed_by[] = str_contains( $args['headers']['Authorization'] ?? '', 'token="viewer:' ) ? 'viewer' : 'site';
-				}
-				return $preempt;
-			},
-			9,
-			3
-		);
 		$this->answer_wpcom(
 			array(
 				'v2/marketplace/products?' => array( 'results' => array( self::PRODUCT ) ),
@@ -299,9 +288,11 @@ class Marketplace_Catalog_Network_Test extends \WorDBless\BaseTestCase {
 
 		$products = Marketplace_Catalog::get_products();
 
-		$this->assertSame( array( 'viewer' ), $signed_by );
+		$this->assertStringContainsString( 'rest/v1.1/sites/123/products?currency=EUR', $this->requests[1] );
 		$this->assertSame( $products, get_transient( Marketplace_Catalog::LIST_CACHE_KEY . '_' . $user_id ) );
 		$this->assertFalse( get_transient( Marketplace_Catalog::LIST_CACHE_KEY ) );
+
+		delete_transient( "jetpack_connected_user_data_{$user_id}" );
 	}
 
 	/**

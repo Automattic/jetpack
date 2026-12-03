@@ -341,16 +341,14 @@ class Marketplace_Catalog {
 	 * @param string $path    Path below the namespace, query string included.
 	 * @param string $version API version.
 	 * @param string $base    API base, `wpcom` or `rest`.
-	 * @param bool   $as_user Whether to ask as the current user rather than the site.
 	 * @return array|null Decoded response body, or null on any failure.
 	 */
-	private static function request( $path, $version = '2', $base = 'wpcom', $as_user = false ) {
-		$method = $as_user ? 'wpcom_json_api_request_as_user' : 'wpcom_json_api_request_as_blog';
-		if ( ! method_exists( Client::class, $method ) ) {
+	private static function request( $path, $version = '2', $base = 'wpcom' ) {
+		if ( ! method_exists( Client::class, 'wpcom_json_api_request_as_blog' ) ) {
 			return null;
 		}
 
-		$response = Client::$method( $path, $version, array(), null, $base );
+		$response = Client::wpcom_json_api_request_as_blog( $path, $version, array(), null, $base );
 
 		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
 			return null;
@@ -452,19 +450,18 @@ class Marketplace_Catalog {
 		 */
 		$response = apply_filters( 'wpcom_marketplace_store_products', null );
 
-		// Site-scoped first, and as the viewer, as Calypso reads it: WordPress.com prices it in their
-		// account's currency. The site's own request has no user, so it is priced for the server's location.
-		$blog_id = self::blog_id();
-		if ( ! is_array( $response ) && $blog_id > 0 && self::viewer_is_connected() ) {
-			$response = self::request( '/sites/' . $blog_id . '/products', '1.1', 'rest', true );
-		}
-
-		if ( ! is_array( $response ) && $blog_id > 0 ) {
-			$response = self::request( '/sites/' . $blog_id . '/products', '1.1', 'rest' );
-		}
-
 		if ( ! is_array( $response ) ) {
-			$response = self::request( '/products', '1.1', 'rest' );
+			// The site asks with no user, so WordPress.com would price it for the server's location.
+			// Naming the viewer's currency gets what Calypso shows them. Site-scoped first, as Calypso reads it.
+			$currency = self::viewer_currency();
+			$query    = '' === $currency ? '' : '?currency=' . $currency;
+			$blog_id  = self::blog_id();
+
+			$response = $blog_id > 0 ? self::request( '/sites/' . $blog_id . '/products' . $query, '1.1', 'rest' ) : null;
+
+			if ( ! is_array( $response ) ) {
+				$response = self::request( '/products' . $query, '1.1', 'rest' );
+			}
 		}
 
 		if ( ! is_array( $response ) ) {
@@ -490,12 +487,19 @@ class Marketplace_Catalog {
 	}
 
 	/**
-	 * Whether the current user is connected to WordPress.com, so requests can be made as them.
+	 * The currency the current user's WordPress.com account pays in, as the connection caches it.
 	 *
-	 * @return bool
+	 * @return string ISO 4217 code, or an empty string when the user isn't connected or it's unknown.
 	 */
-	private static function viewer_is_connected() {
-		return class_exists( Connection_Manager::class ) && ( new Connection_Manager() )->is_user_connected();
+	private static function viewer_currency() {
+		if ( ! class_exists( Connection_Manager::class ) ) {
+			return '';
+		}
+
+		$user     = ( new Connection_Manager() )->get_connected_user_data();
+		$currency = is_array( $user ) && is_string( $user['user_currency'] ?? null ) ? strtoupper( $user['user_currency'] ) : '';
+
+		return 1 === preg_match( '/^[A-Z]{3}$/', $currency ) ? $currency : '';
 	}
 
 	/**
