@@ -147,7 +147,7 @@ class Copy_Post_Abilities extends Registrar {
 		}
 
 		$copier = new \Jetpack_Copy_Post();
-		if ( ! $copier->validate_post_type( $source ) ) {
+		if ( ! $copier->supports_post_type( $source ) ) {
 			return new \WP_Error(
 				'jetpack_copy_post_invalid_post_type',
 				sprintf(

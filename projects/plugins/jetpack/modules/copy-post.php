@@ -132,6 +132,18 @@ class Jetpack_Copy_Post {
 	}
 
 	/**
+	 * Whether Copy Post supports the post's type.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param WP_Post $post Post to copy.
+	 * @return bool
+	 */
+	public function supports_post_type( $post ) {
+		return $this->validate_post_type( $post );
+	}
+
+	/**
 	 * Copy a post into a new draft owned by the current user, without the post editor.
 	 *
 	 * @since $$next-version$$
@@ -419,13 +431,10 @@ class Jetpack_Copy_Post {
 	/**
 	 * Validate the post type to be used for the target post.
 	 *
-	 * @since 7.0.0
-	 * @since $$next-version$$ Public.
-	 *
 	 * @param WP_Post $post Post object of current post in listing.
-	 * @return bool True if the post type is in a list of supported post types; false otherwise.
+	 * @return bool True if the post type is in a list of supported psot types; false otherwise.
 	 */
-	public function validate_post_type( $post ) {
+	protected function validate_post_type( $post ) {
 		/**
 		 * Fires when determining if the "Copy" row action should be made available.
 		 * Allows overriding supported post types.
