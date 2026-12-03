@@ -15,18 +15,12 @@ namespace Automattic\Jetpack\Jetpack_Mu_Wpcom\Editor_Abilities;
 class Block_Schemas {
 
 	/**
-	 * Style-support groups, in the order a compact schema lists them.
-	 *
-	 * The keys the apply_*_support() methods write under `attributes.style.properties`; a fixed
-	 * order keeps the output stable whatever order those ran in.
+	 * Style-support groups, in the order a compact schema lists them, so the output stays stable.
 	 */
 	public const STYLE_GROUPS = array( 'color', 'spacing', 'border', 'typography', 'background' );
 
 	/**
-	 * Attributes never worth a line in a compact schema.
-	 *
-	 * `style` is replaced wholesale by `styleSupports`; `lock` controls editor UI affordances
-	 * (move/remove locking) and is not something an agent sets when authoring blocks.
+	 * Attributes a compact schema leaves out: `styleSupports` replaces `style`, and agents don't set `lock`.
 	 */
 	private const SKIPPED_ATTRIBUTES = array( 'style', 'lock' );
 
@@ -105,9 +99,6 @@ FORMAT;
 
 	/**
 	 * Build compact schemas for the specified block names.
-	 *
-	 * FORMAT_INSTRUCTIONS documents the compact form; see compact_schema() for what is dropped
-	 * and why.
 	 *
 	 * @param array $block_names    Array of block names to retrieve schemas for.
 	 * @param array $client_schemas Schemas for blocks the server-side registry does not know,
@@ -346,8 +337,7 @@ FORMAT;
 	}
 
 	/**
-	 * Apply color support transformations to block schema.
-	 * Adds style.color properties and the theme palette attributes (textColor, backgroundColor, gradient).
+	 * Add `style.color` and the theme palette attributes for blocks that support color.
 	 *
 	 * @param array          $serialized  The serialized block type data.
 	 * @param \WP_Block_Type $block_type  The block type object.
@@ -428,8 +418,7 @@ FORMAT;
 	}
 
 	/**
-	 * Apply spacing support transformations to block schema.
-	 * Adds style.spacing properties for margin and padding support.
+	 * Add `style.spacing` for blocks that support margin or padding.
 	 *
 	 * @param array          $serialized  The serialized block type data.
 	 * @param \WP_Block_Type $block_type  The block type object.
@@ -504,8 +493,7 @@ FORMAT;
 	}
 
 	/**
-	 * Apply border support transformations to block schema.
-	 * Adds style.border properties for blocks that support __experimentalBorder.
+	 * Add `style.border` and `borderColor` for blocks that support borders.
 	 *
 	 * @param array          $serialized  The serialized block type data.
 	 * @param \WP_Block_Type $block_type  The block type object.
@@ -607,9 +595,7 @@ FORMAT;
 	}
 
 	/**
-	 * Checks whether the current block type supports the border feature requested.
-	 *
-	 * Mimics gutenberg_has_border_feature_support() from Gutenberg core.
+	 * Whether the block supports a border feature, as Gutenberg's gutenberg_has_border_feature_support() decides.
 	 *
 	 * @param \WP_Block_Type $block_type    Block type to check for support.
 	 * @param string         $feature       Name of the feature to check support for.
@@ -632,8 +618,7 @@ FORMAT;
 	}
 
 	/**
-	 * Apply typography support transformations to block schema.
-	 * Adds style.typography properties for blocks that support typography features.
+	 * Add `style.typography` for blocks that support typography.
 	 *
 	 * @param array          $serialized  The serialized block type data.
 	 * @param \WP_Block_Type $block_type  The block type object.
@@ -741,8 +726,7 @@ FORMAT;
 	}
 
 	/**
-	 * Apply background support transformations to block schema.
-	 * Adds style.background properties for blocks that support background features.
+	 * Add `style.background` for blocks that support backgrounds.
 	 *
 	 * @param array          $serialized  The serialized block type data.
 	 * @param \WP_Block_Type $block_type  The block type object.

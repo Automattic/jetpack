@@ -14,8 +14,8 @@ use Automattic\Jetpack\WP_Abilities\Registrar;
 /**
  * Registers the block schema and content guideline abilities.
  *
- * They keep the names WordPress.com Simple sites give them, which serve their own versions instead:
- * see the `jetpack_wp_abilities_should_register` filter in wpcom's `wpcom-jetpack-abilities.php`.
+ * Simple sites serve their own versions under the same names; see the `jetpack_wp_abilities_should_register`
+ * filter in wpcom's `wpcom-jetpack-abilities.php`.
  */
 class Editor_Abilities extends Registrar {
 
