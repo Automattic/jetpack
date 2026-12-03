@@ -36,6 +36,23 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * The Newsletter package replaces its whole `newsletter` entry at the default priority.
+	 */
+	public function test_the_settings_page_learns_the_plan_after_the_newsletter_data_is_set() {
+		$set_newsletter_data = function ( $data ) {
+			$data['newsletter'] = array( 'isBlockTheme' => true );
+			return $data;
+		};
+		add_filter( 'jetpack_admin_js_script_data', $set_newsletter_data );
+		add_filter( 'jetpack_subscribe_form_rules_supported', '__return_false' );
+
+		$data = apply_filters( 'jetpack_admin_js_script_data', array() );
+		remove_filter( 'jetpack_admin_js_script_data', $set_newsletter_data );
+
+		$this->assertFalse( $data['newsletter']['subscribeFormRulesSupported'] );
+	}
+
 	public function test_a_site_that_never_saved_rules_gets_todays_overlay() {
 		$this->assertSame( self::OVERLAY_TODAY, Subscribe_Form_Rules::get_effective( 'overlay' ) );
 	}

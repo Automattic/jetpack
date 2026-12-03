@@ -37,6 +37,10 @@ export type CheckboxCardProps = {
 	 * Disables the checkbox.
 	 */
 	disabled?: boolean;
+	/**
+	 * Extra links shown after "Preview and edit", such as "Edit rules".
+	 */
+	actions?: ReactNode;
 };
 
 export type CheckboxCardGridProps = {
