@@ -37,9 +37,20 @@ export class CSSFileSet {
 	 * @param {object} cssIncludes - Included CSS Files. Keyed by URL.
 	 */
 	async addMultiple( page: string, cssIncludes: { [ url: string ]: { media: string } } ) {
-		await Promise.all(
-			Object.keys( cssIncludes ).map( url => this.add( page, url, cssIncludes[ url ] ) )
-		);
+		const urls = Object.keys( cssIncludes );
+		const orderedFiles = new Set( this.cssFiles );
+
+		await Promise.all( urls.map( url => this.add( page, url, cssIncludes[ url ] ) ) );
+
+		// Restore page order after downloads, keeping files from earlier pages first.
+		for ( const url of urls ) {
+			const file = this.knownUrls[ url ];
+			if ( file && ! ( file instanceof Error ) ) {
+				orderedFiles.add( file );
+			}
+		}
+
+		this.cssFiles = [ ...orderedFiles ];
 	}
 
 	async addInternalStyles( page: string, internalStyles: string ) {
