@@ -37,6 +37,11 @@ class Playground_DB_Importer {
 	private const MAX_ROW_SIZE = 65535;
 
 	/**
+	 * The most bytes InnoDB allows in an index key.
+	 */
+	private const MAX_INDEX_SIZE = 3072;
+
+	/**
 	 * MySQL's spatial column types.
 	 */
 	private const GEOMETRY_TYPES = array( 'geometry', 'point', 'linestring', 'polygon', 'multipoint', 'multilinestring', 'multipolygon', 'geometrycollection', 'geomcollection' );
@@ -699,6 +704,7 @@ class Playground_DB_Importer {
 		// Hot fix: add the missing index sizes. The fixes are listed under the `wp_` prefix.
 		$map = $this->hot_fix_missing_indexes( 'wp_' . $this->get_input_table_name( $table_name ), $map );
 		$map = $this->fit_row_size( $map );
+		$map = $this->fit_index_size( $map );
 
 		$auto_increment = 0;
 
@@ -760,16 +766,10 @@ class Playground_DB_Importer {
 	 * @return array
 	 */
 	private function fit_row_size( array $map ): array {
-		$bytes_per_char = array(
-			'latin1'  => 1,
-			'utf8'    => 3,
-			'utf8mb3' => 3,
-		);
-		$charset        = strtolower( (string) ( $this->options['charset'] ?? 'latin1' ) );
-		$mb             = $bytes_per_char[ $charset ] ?? 4;
-		$indexed        = array();
-		$sizes          = array();
-		$nullable       = 0;
+		$mb       = $this->get_bytes_per_char();
+		$indexed  = array();
+		$sizes    = array();
+		$nullable = 0;
 
 		foreach ( $map as $column ) {
 			if ( ! array_key_exists( 'sqlite_type', $column ) ) {
@@ -822,6 +822,105 @@ class Playground_DB_Importer {
 		}
 
 		return $map;
+	}
+
+	/**
+	 * Give the columns of a KEY index prefix lengths until the index fits in MySQL.
+	 *
+	 * SQLite accepts an index of any length, but MySQL fails the restore with ERROR 1071 when a KEY is longer
+	 * than 3,072 bytes, like a composite index on two wide VARCHAR columns. The budget left by the fixed-size
+	 * columns is split evenly across the string columns. UNIQUE, FULLTEXT, and SPATIAL indices are kept, since
+	 * a prefix changes how they behave, and MariaDB stores a long UNIQUE index as a hash.
+	 *
+	 * @param array $map The columns and indices map.
+	 *
+	 * @return array
+	 */
+	private function fit_index_size( array $map ): array {
+		$mb    = $this->get_bytes_per_char();
+		$types = array();
+
+		foreach ( $map as $column ) {
+			if ( array_key_exists( 'sqlite_type', $column ) ) {
+				$types[ $column['name'] ] = strtolower( (string) $column['type'] );
+			}
+		}
+
+		foreach ( $map as $i => $index ) {
+			if ( array_key_exists( 'sqlite_type', $index ) || 'KEY' !== ( $index['type'] ?? '' ) ) {
+				continue;
+			}
+
+			// A column is shrinkable when it has a prefix length, or is a VARCHAR, CHAR, VARBINARY, or BINARY.
+			preg_match_all( '/`([^`]+)`(?:\((\d+)\))?/', (string) $index['columns'], $matches, PREG_SET_ORDER );
+
+			$parts      = array();
+			$total      = 0;
+			$shrinkable = 0;
+
+			foreach ( $matches as $match ) {
+				$type   = $types[ $match[1] ] ?? '';
+				$name   = (string) strtok( $type, ' (' );
+				$prefix = isset( $match[2] ) ? (int) $match[2] : null;
+				$length = preg_match( '/\((\d+)/', $type, $length_match ) ? (int) $length_match[1] : null;
+				$chars  = $prefix ?? ( in_array( $name, array( 'varchar', 'char', 'varbinary', 'binary' ), true ) ? $length : null );
+				$col_mb = in_array( $name, array( 'varbinary', 'binary', 'tinyblob', 'blob', 'mediumblob', 'longblob' ), true ) ? 1 : $mb;
+
+				if ( null !== $chars ) {
+					$bytes = $chars * $col_mb;
+					++$shrinkable;
+				} else {
+					$bytes = self::get_column_size( $type, $mb )['bytes'];
+				}
+
+				$parts[] = array(
+					'name'   => $match[1],
+					'prefix' => $prefix,
+					'chars'  => $chars,
+					'mb'     => $col_mb,
+					'bytes'  => $bytes,
+				);
+				$total  += $bytes;
+			}
+
+			if ( $total <= self::MAX_INDEX_SIZE || 0 === $shrinkable ) {
+				continue;
+			}
+
+			$budget = self::MAX_INDEX_SIZE - array_sum( array_column( array_filter( $parts, fn( $part ) => null === $part['chars'] ), 'bytes' ) );
+			$share  = intdiv( max( $budget, 0 ), $shrinkable );
+
+			$columns = array();
+			foreach ( $parts as $part ) {
+				$prefix = $part['prefix'];
+
+				if ( null !== $part['chars'] && $part['chars'] > intdiv( $share, $part['mb'] ) ) {
+					$prefix = max( intdiv( $share, $part['mb'] ), 1 );
+				}
+
+				$columns[] = '`' . $part['name'] . '`' . ( null !== $prefix ? '(' . $prefix . ')' : '' );
+			}
+
+			$map[ $i ]['columns'] = '(' . implode( ', ', $columns ) . ')';
+		}
+
+		return $map;
+	}
+
+	/**
+	 * The bytes per character of the output charset.
+	 *
+	 * @return int
+	 */
+	private function get_bytes_per_char(): int {
+		$bytes_per_char = array(
+			'latin1'  => 1,
+			'utf8'    => 3,
+			'utf8mb3' => 3,
+		);
+		$charset        = strtolower( (string) ( $this->options['charset'] ?? 'latin1' ) );
+
+		return $bytes_per_char[ $charset ] ?? 4;
 	}
 
 	/**

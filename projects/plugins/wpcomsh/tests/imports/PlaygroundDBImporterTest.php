@@ -287,6 +287,43 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * MySQL fails the restore with ERROR 1071 when a KEY is longer than 3,072 bytes. SQLite doesn't, so the string
+	 * columns of a long composite KEY get prefix lengths that split the budget evenly.
+	 */
+	public function test_generate_sql_fits_long_indexes() {
+		$db_path = wp_tempnam( 'long-index.sqlite' );
+		copy( self::$fixtures_path . '/valid/plain.sqlite', $db_path );
+
+		$db      = new SQLite3( $db_path );
+		$columns = array(
+			array( 'id', 1, 'bigint', 'bigint(20) unsigned', 'PRI' ),
+			array( 'a', 2, 'varchar', 'varchar(2000)', 'MUL' ),
+			array( 'b', 3, 'varchar', 'varchar(2000)', '' ),
+		);
+		$indexes = array(
+			array( 'ab', 1, 'a', 'NULL' ),
+			array( 'ab', 2, 'b', 'NULL' ),
+			array( 'ab_short', 1, 'a', 100 ),
+			array( 'ab_short', 2, 'b', 100 ),
+		);
+		$db->exec( 'CREATE TABLE `wp_long_index` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `a` TEXT, `b` TEXT);' );
+		foreach ( $columns as $column ) {
+			$db->exec( vsprintf( "INSERT INTO `_wp_sqlite_mysql_information_schema_columns` (TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, ORDINAL_POSITION, IS_NULLABLE, DATA_TYPE, COLUMN_TYPE, COLUMN_KEY, EXTRA, PRIVILEGES) VALUES ('sqlite_database', 'wp_long_index', '%s', %d, 'YES', '%s', '%s', '%s', '', 'select,insert,update,references')", $column ) );
+		}
+		foreach ( $indexes as $index ) {
+			$db->exec( vsprintf( "INSERT INTO `_wp_sqlite_mysql_information_schema_statistics` VALUES('def','sqlite_database','wp_long_index',1,'sqlite_database','%s',%d,'%s','A',0,%s,NULL,'YES','BTREE','','','YES',NULL)", $index ) );
+		}
+		$db->close();
+
+		$result = $this->db_importer->generate_sql( $db_path );
+		unlink( $db_path );
+
+		$this->assertNotWPError( $result );
+		$this->assertStringContainsString( '  KEY `ab` (`a`(1536), `b`(1536))', $result );
+		$this->assertStringContainsString( '  KEY `ab_short` (`a`(100), `b`(100))', $result );
+	}
+
+	/**
 	 * Test loading valid fixture database files.
 	 *
 	 * @dataProvider provide_valid_fixture_files
