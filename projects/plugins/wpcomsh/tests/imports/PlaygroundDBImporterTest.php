@@ -344,13 +344,15 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 		copy( self::$fixtures_path . '/valid/plain.sqlite', $db_path );
 
 		$db = new SQLite3( $db_path );
-		$db->exec( 'CREATE TABLE `wp_vikbooking_states` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `c` INTEGER NOT NULL, `code` TEXT NOT NULL, `ascii` TEXT NOT NULL);' );
-		$db->exec( "INSERT INTO `wp_vikbooking_states` (`c`, `code`, `ascii`) VALUES (86, 'ΛΕ', 'LE'), (86, 'ΛΡ', 'LR')" );
+		$db->exec( 'CREATE TABLE `wp_vikbooking_states` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `c` INTEGER NOT NULL, `code` TEXT NOT NULL, `ascii` TEXT NOT NULL, `name` TEXT NOT NULL);' );
+		$name = str_repeat( 'Λ', 200 );
+		$db->exec( "INSERT INTO `wp_vikbooking_states` (`c`, `code`, `ascii`, `name`) VALUES (86, 'ΛΕ', 'LE', '{$name}'), (86, 'ΛΡ', 'LR', '')" );
 		$columns = array(
 			array( 'id', 1, 'int', 'int(10) unsigned', 'PRI', 'auto_increment' ),
 			array( 'c', 2, 'int', 'int(10)', 'MUL', '' ),
 			array( 'code', 3, 'char', 'char(2)', '', '' ),
 			array( 'ascii', 4, 'char', 'char(2)', '', '' ),
+			array( 'name', 5, 'char', 'char(200)', '', '' ),
 		);
 		foreach ( $columns as $column ) {
 			$db->exec(
@@ -370,6 +372,8 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 		$this->assertNotWPError( $result );
 		$this->assertStringContainsString( '  `code` char(4) NOT NULL,', $result );
 		$this->assertStringContainsString( '  `ascii` char(2) NOT NULL,', $result );
+		// A CHAR column holds 255 characters, at most.
+		$this->assertStringContainsString( '  `name` varchar(400) NOT NULL,', $result );
 		$this->assertStringContainsString( '  UNIQUE KEY `c_code` (`c`, `code`)', $result );
 	}
 

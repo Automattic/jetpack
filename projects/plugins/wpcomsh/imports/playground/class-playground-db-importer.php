@@ -756,22 +756,6 @@ class Playground_DB_Importer {
 	}
 
 	/**
-	 * The bytes per character of the output charset.
-	 *
-	 * @return int
-	 */
-	private function get_bytes_per_char(): int {
-		$bytes_per_char = array(
-			'latin1'  => 1,
-			'utf8'    => 3,
-			'utf8mb3' => 3,
-		);
-		$charset        = strtolower( (string) ( $this->options['charset'] ?? 'latin1' ) );
-
-		return $bytes_per_char[ $charset ] ?? 4;
-	}
-
-	/**
 	 * Widen the CHAR and VARCHAR columns to fit their longest value, in bytes, in a single-byte charset.
 	 *
 	 * A latin1 `char(N)` holds N bytes, while SQLite holds N characters, so multibyte values, like VikBooking's
@@ -1001,6 +985,22 @@ class Playground_DB_Importer {
 			'mb'     => $mb,
 			'bytes'  => null !== $chars ? $chars * $mb : self::get_column_size( $type, $mb )['bytes'],
 		);
+	}
+
+	/**
+	 * The bytes per character of the output charset.
+	 *
+	 * @return int
+	 */
+	private function get_bytes_per_char(): int {
+		$bytes_per_char = array(
+			'latin1'  => 1,
+			'utf8'    => 3,
+			'utf8mb3' => 3,
+		);
+		$charset        = strtolower( (string) ( $this->options['charset'] ?? 'latin1' ) );
+
+		return $bytes_per_char[ $charset ] ?? 4;
 	}
 
 	/**
