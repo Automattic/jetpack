@@ -373,7 +373,7 @@ export default function AiOverview( {
 				<Card.Root className="jetpack-ai-overview__row-card">
 					<NavRow
 						icon={ list }
-						title={ __( 'Activity log', 'jetpack' ) }
+						title={ __( 'Activity Log', 'jetpack' ) }
 						description={ getActivityLogDescription( activityLogFiltered ) }
 						href={ activityLogUrl }
 						onClick={ onActivityLogClick( activityLogFiltered ) }

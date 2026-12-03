@@ -281,7 +281,7 @@ export default function McpHub( {
 						</span>
 						<span className="jetpack-ai-mcp__connect-row-text">
 							<Text as="p" className="jetpack-ai-mcp__connect-row-title" weight={ 600 }>
-								{ __( 'Activity log', 'jetpack' ) }
+								{ __( 'Activity Log', 'jetpack' ) }
 							</Text>
 							<Text as="p" className="jetpack-ai-mcp__connect-row-description" variant="muted">
 								{ getActivityLogDescription( activityLogFiltered ) }

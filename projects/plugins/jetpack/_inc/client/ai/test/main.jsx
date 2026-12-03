@@ -1502,8 +1502,8 @@ describe( 'AI admin page (main.jsx)', () => {
 		// Wait on the cheap text query: polling a role+name query re-computes
 		// accessible names on every mutation and starves the 1s budget on a
 		// loaded CI runner.
-		await expect( screen.findByText( 'Activity log', IGNORE_A11Y ) ).resolves.toBeInTheDocument();
-		const rows = screen.getAllByRole( 'link', { name: /Activity log/ } );
+		await expect( screen.findByText( 'Activity Log', IGNORE_A11Y ) ).resolves.toBeInTheDocument();
+		const rows = screen.getAllByRole( 'link', { name: /Activity Log/ } );
 		expect( rows ).toHaveLength( 1 );
 		expect( rows[ 0 ] ).toHaveAttribute( 'href', 'https://example.com/activity' );
 
@@ -1516,7 +1516,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		await expect(
 			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
 		).resolves.toBeInTheDocument();
-		expect( screen.queryByRole( 'link', { name: /Activity log/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: /Activity Log/ } ) ).not.toBeInTheDocument();
 	} );
 
 	test( 'overview tab: gate off: a #/overview deep link falls back to the MCP view', async () => {
@@ -1530,7 +1530,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		await expect(
 			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
 		).resolves.toBeInTheDocument();
-		expect( screen.getAllByRole( 'link', { name: /Activity log/ } ) ).toHaveLength( 1 );
+		expect( screen.getAllByRole( 'link', { name: /Activity Log/ } ) ).toHaveLength( 1 );
 		// No Overview UI leaks through the gate.
 		expect( screen.queryByText( 'Available requests', IGNORE_A11Y ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Overview' ) ).not.toBeInTheDocument();
@@ -1545,9 +1545,9 @@ describe( 'AI admin page (main.jsx)', () => {
 
 		render( <App /> );
 
-		const row = await screen.findByRole( 'link', { name: /Activity log/ } );
+		const row = await screen.findByRole( 'link', { name: /Activity Log/ } );
 		expect( row ).toHaveAttribute( 'href', 'https://example.com/activity' );
-		expect( screen.getAllByRole( 'link', { name: /Activity log/ } ) ).toHaveLength( 1 );
+		expect( screen.getAllByRole( 'link', { name: /Activity Log/ } ) ).toHaveLength( 1 );
 	} );
 
 	test( 'activity log row: promises AI agent actions when the page data says the link is filtered', async () => {
@@ -1589,7 +1589,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		await expect(
 			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
 		).resolves.toBeInTheDocument();
-		expect( screen.queryByRole( 'link', { name: /Activity log/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: /Activity Log/ } ) ).not.toBeInTheDocument();
 	} );
 
 	test( 'MCP view tracking: does not fire on the Overview tab', async () => {

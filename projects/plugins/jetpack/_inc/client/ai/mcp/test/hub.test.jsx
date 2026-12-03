@@ -48,7 +48,7 @@ describe( 'McpHub activity log tracks', () => {
 	test( 'a click records whether the link is filtered', async () => {
 		renderHub( { activityLogFiltered: false } );
 
-		const link = screen.getByRole( 'link', { name: /Activity log/ } );
+		const link = screen.getByRole( 'link', { name: /Activity Log/ } );
 		// jsdom can't navigate, so stop the link and keep only the click.
 		link.addEventListener( 'click', event => event.preventDefault() );
 		await userEvent.click( link );

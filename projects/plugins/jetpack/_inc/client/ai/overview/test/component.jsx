@@ -248,7 +248,7 @@ describe( 'AiOverview', () => {
 		// loading state is announced rather than mounted as a live region.
 		expect( speak ).toHaveBeenCalledWith( 'Loading your AI usage…', 'polite' );
 		// The remote usage call must not block the static sections.
-		expect( screen.getByRole( 'link', { name: /Activity log/ } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: /Activity Log/ } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /MCP integration guide/ } ) ).toBeInTheDocument();
 		expect( screen.queryByRole( 'progressbar', { hidden: true } ) ).not.toBeInTheDocument();
 	} );
@@ -261,7 +261,7 @@ describe( 'AiOverview', () => {
 		await expect(
 			screen.findByText( 'Unable to fetch the requested data.', IGNORE_A11Y )
 		).resolves.toBeInTheDocument();
-		expect( screen.getByRole( 'link', { name: /Activity log/ } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: /Activity Log/ } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /Available capabilities/ } ) ).toBeInTheDocument();
 	} );
 
@@ -270,7 +270,7 @@ describe( 'AiOverview', () => {
 
 		render( <AiOverview { ...PROPS } /> );
 
-		const row = await screen.findByRole( 'link', { name: /Activity log/ } );
+		const row = await screen.findByRole( 'link', { name: /Activity Log/ } );
 		// Same-site row: no new tab, unlike the connect buttons.
 		expect( row ).not.toHaveAttribute( 'target' );
 		expect( row ).toHaveAttribute( 'href', 'https://example.com/activity' );
@@ -305,7 +305,7 @@ describe( 'AiOverview', () => {
 		render( <AiOverview { ...PROPS } showActivityLog={ false } /> );
 
 		await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
-		expect( screen.queryByRole( 'link', { name: /Activity log/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: /Activity Log/ } ) ).not.toBeInTheDocument();
 	} );
 
 	test( 'usage cannot be loaded: no card, and no request that could only fail', async () => {
@@ -337,7 +337,7 @@ describe( 'AiOverview', () => {
 		);
 
 		await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
-		expect( screen.queryByRole( 'link', { name: /Activity log/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: /Activity Log/ } ) ).not.toBeInTheDocument();
 	} );
 
 	test( 'walkthrough videos: the section is gone', async () => {
@@ -473,7 +473,7 @@ describe( 'AiOverview', () => {
 			// On a free plan the upgrade card comes before the skills.
 			usage,
 			screen.getByRole( 'group', { name: 'Start with a skill' } ),
-			screen.getByRole( 'link', { name: /Activity log/ } ),
+			screen.getByRole( 'link', { name: /Activity Log/ } ),
 			screen.getByRole( 'heading', { level: 2, name: 'Documentation' } ),
 		];
 		for ( let i = 1; i < sequence.length; i++ ) {
@@ -482,13 +482,13 @@ describe( 'AiOverview', () => {
 		}
 	} );
 
-	test( 'tracks: an Activity log click records whether the link is filtered', async () => {
+	test( 'tracks: an Activity Log click records whether the link is filtered', async () => {
 		apiFetch.mockResolvedValueOnce( freePayload() );
 
 		render( <AiOverview { ...PROPS } activityLogFiltered /> );
 		await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
 
-		await userEvent.click( screen.getByRole( 'link', { name: /Activity log/ } ) );
+		await userEvent.click( screen.getByRole( 'link', { name: /Activity Log/ } ) );
 		expect( callsFor( 'jetpack_ai_hub_link_click' ) ).toEqual( [
 			{
 				site_type: 'jetpack',
@@ -614,7 +614,7 @@ describe( 'AiOverview', () => {
 		await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
 
 		const connect = screen.getByRole( 'heading', { level: 2, name: 'Connect your AI agent' } );
-		const activityLog = screen.getByRole( 'link', { name: /Activity log/ } );
+		const activityLog = screen.getByRole( 'link', { name: /Activity Log/ } );
 		const docs = screen.getByRole( 'heading', { level: 2, name: 'Documentation' } );
 
 		// DOCUMENT_POSITION_FOLLOWING === 4.
