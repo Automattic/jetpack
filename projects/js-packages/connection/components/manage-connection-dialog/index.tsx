@@ -6,7 +6,6 @@ import { Modal } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { Button, Text } from '@wordpress/ui';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import useRestApiInit from '../../hooks/use-rest-api-init';
 /**
  * Internal dependencies
  */
@@ -15,6 +14,7 @@ import DisconnectUserDialog from '../disconnect-user-dialog';
 import SharedHelpFooter from '../shared/help-footer';
 import ManageConnectionActionCard from '../shared/manage-connection-action-card';
 import TransferConnectionOwnership from '../transfer-connection-ownership';
+import useConnection from '../use-connection';
 import type { ConnectionPlacement } from '../../helpers/connection-tracking.ts';
 import type { ConnectionUserPermissions } from '../use-connection/types';
 import type { MouseEvent } from 'react';
@@ -23,7 +23,7 @@ import './style.scss';
 interface ManageConnectionUser {
 	/** The currently logged-in user's connection details. */
 	currentUser?: {
-		/** The user's WordPress.com ID. */
+		/** The user's local WordPress user ID. */
 		id?: number;
 		/** The user's WordPress.com login. */
 		username?: string;
@@ -56,7 +56,11 @@ interface ManageConnectionDialogProps {
 	context?: string;
 	/** Where on the page the dialog was opened from, e.g. 'header'. Sent as `placement` when set. */
 	placement?: ConnectionPlacement;
-	/** An object representing the connected user. */
+	/**
+	 * Ignored: the dialog reads the viewer from the `jetpack-connection` store.
+	 *
+	 * @deprecated $$next-version$$
+	 */
 	connectedUser?: ManageConnectionUser;
 	/** ID of the currently connected site. */
 	connectedSiteId?: number;
@@ -81,7 +85,6 @@ const ManageConnectionDialog = ( {
 	onUnlinked,
 	context,
 	placement,
-	connectedUser = {}, // Pass empty object to avoid undefined errors.
 	connectedSiteId,
 	isOpen = false,
 	onClose,
@@ -92,10 +95,9 @@ const ManageConnectionDialog = ( {
 	const [ isTransferring, setIsTransferring ] = useState( false );
 	const headingRef = useRef< HTMLHeadingElement >( null );
 
-	/**
-	 * Initialize the REST API.
-	 */
-	useRestApiInit( apiRoot, apiNonce );
+	// The hook seeds the REST API singleton from these values, so the dialog needs no initializer of its own.
+	const { userConnectionData } = useConnection( { apiRoot, apiNonce } );
+	const currentUser = userConnectionData?.currentUser;
 
 	/**
 	 * Open the Disconnect Dialog.
@@ -119,18 +121,18 @@ const ManageConnectionDialog = ( {
 		[ setIsDisconnectDialogOpen ]
 	);
 
-	const isCurrentUserAdmin = useMemo( () => {
-		return !! connectedUser.currentUser?.permissions?.manage_options;
-	}, [ connectedUser.currentUser ] );
+	const isCurrentUserAdmin = !! currentUser?.permissions?.manage_options;
+	const isCurrentUserConnected = !! currentUser?.isConnected;
+	const isCurrentUserOwner = !! currentUser?.isMaster;
 
 	// Map the connected user into the shape DisconnectDialog expects. Memoized so a
 	// fresh object literal each render doesn't re-fire the dialog's analytics effect.
 	const disconnectDialogUser = useMemo(
 		() => ( {
-			ID: connectedUser.currentUser?.id,
-			login: connectedUser.currentUser?.username,
+			ID: currentUser?.id,
+			login: currentUser?.username,
 		} ),
-		[ connectedUser.currentUser?.id, connectedUser.currentUser?.username ]
+		[ currentUser?.id, currentUser?.username ]
 	);
 
 	const handleDisconnectUser = useCallback( ( e?: MouseEvent< HTMLElement > ) => {
@@ -232,8 +234,8 @@ const ManageConnectionDialog = ( {
 							) }
 							{ ! transferView &&
 								isCurrentUserAdmin &&
-								connectedUser.currentUser?.isConnected &&
-								connectedUser.currentUser?.isMaster && (
+								isCurrentUserConnected &&
+								isCurrentUserOwner && (
 									<ManageConnectionActionCard
 										title={ __( 'Transfer ownership to another admin', 'jetpack-connection-js' ) }
 										onClick={ openTransferDialog }
@@ -242,7 +244,7 @@ const ManageConnectionDialog = ( {
 										disabled={ isTransferring }
 									/>
 								) }
-							{ ! transferView && connectedUser.currentUser?.isConnected && (
+							{ ! transferView && isCurrentUserConnected && (
 								<ManageConnectionActionCard
 									title={ __( 'Disconnect my user account', 'jetpack-connection-js' ) }
 									onClick={ handleDisconnectUser }

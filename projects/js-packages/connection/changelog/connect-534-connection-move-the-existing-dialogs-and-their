@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+ManageConnectionDialog: Read the viewer from the connection store.

@@ -1,4 +1,11 @@
+import { createReduxStore, createRegistry, RegistryProvider } from '@wordpress/data';
 import ManageConnectionDialog from '..';
+import actions from '../../../state/actions';
+import controls from '../../../state/controls';
+import reducer from '../../../state/reducers';
+import selectors from '../../../state/selectors';
+import STORE_ID from '../../../state/store-id';
+import type { UserConnectionData } from '../../use-connection/types';
 import type { JetpackScriptData, SiteData } from '@automattic/jetpack-script-data';
 import type { ComponentProps, ComponentType } from 'react';
 
@@ -21,7 +28,39 @@ export default {
 			} as JetpackScriptData;
 			return <Story />;
 		},
+		// The dialog reads the viewer from the store, so each story gets a registry seeded with its own.
+		(
+			Story: ComponentType,
+			context: { parameters: { userConnectionData?: UserConnectionData } }
+		) => {
+			const registry = createRegistry();
+			registry.register(
+				createReduxStore( STORE_ID, {
+					reducer,
+					actions,
+					selectors,
+					controls,
+					initialState: { userConnectionData: context.parameters.userConnectionData ?? {} },
+				} )
+			);
+			return (
+				<RegistryProvider value={ registry }>
+					<Story />
+				</RegistryProvider>
+			);
+		},
 	],
+	parameters: {
+		userConnectionData: {
+			currentUser: {
+				permissions: {
+					manage_options: true,
+				},
+				isConnected: true,
+				isMaster: false,
+			},
+		},
+	},
 };
 
 const Template = ( args: Props ) => <ManageConnectionDialog { ...args } />;
@@ -32,15 +71,6 @@ _default.args = {
 	apiNonce: 'test',
 	apiRoot: 'https://example.org/wp-json/',
 	title: 'Manage your Jetpack connection',
-	connectedUser: {
-		currentUser: {
-			permissions: {
-				manage_options: true,
-			},
-			isConnected: true,
-			isMaster: false,
-		},
-	},
 };
 
 export const WoASite = Template.bind( {} );
