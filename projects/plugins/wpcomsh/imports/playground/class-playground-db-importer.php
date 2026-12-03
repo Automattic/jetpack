@@ -37,6 +37,11 @@ class Playground_DB_Importer {
 	private const MAX_ROW_SIZE = 65535;
 
 	/**
+	 * The most bytes InnoDB allows in an index key.
+	 */
+	private const MAX_INDEX_SIZE = 3072;
+
+	/**
 	 * MySQL's spatial column types.
 	 */
 	private const GEOMETRY_TYPES = array( 'geometry', 'point', 'linestring', 'polygon', 'multipoint', 'multilinestring', 'multipolygon', 'geometrycollection', 'geomcollection' );
@@ -699,6 +704,7 @@ class Playground_DB_Importer {
 		// Hot fix: add the missing index sizes. The fixes are listed under the `wp_` prefix.
 		$map = $this->hot_fix_missing_indexes( 'wp_' . $this->get_input_table_name( $table_name ), $map );
 		$map = $this->fit_row_size( $map );
+		$map = $this->fit_index_size( $map );
 
 		$auto_increment = 0;
 
@@ -760,16 +766,10 @@ class Playground_DB_Importer {
 	 * @return array
 	 */
 	private function fit_row_size( array $map ): array {
-		$bytes_per_char = array(
-			'latin1'  => 1,
-			'utf8'    => 3,
-			'utf8mb3' => 3,
-		);
-		$charset        = strtolower( (string) ( $this->options['charset'] ?? 'latin1' ) );
-		$mb             = $bytes_per_char[ $charset ] ?? 4;
-		$indexed        = array();
-		$sizes          = array();
-		$nullable       = 0;
+		$mb       = $this->get_bytes_per_char();
+		$indexed  = array();
+		$sizes    = array();
+		$nullable = 0;
 
 		foreach ( $map as $column ) {
 			if ( ! array_key_exists( 'sqlite_type', $column ) ) {
@@ -822,6 +822,132 @@ class Playground_DB_Importer {
 		}
 
 		return $map;
+	}
+
+	/**
+	 * Give the columns of a KEY index prefix lengths until the index fits in MySQL.
+	 *
+	 * SQLite accepts an index of any length, but MySQL fails the restore with ERROR 1071 when a KEY is longer
+	 * than 3,072 bytes, like a composite index on two wide VARCHAR columns. The budget left by the fixed-size
+	 * columns is split evenly across the string columns, and a column shorter than its share passes the rest on.
+	 * UNIQUE, FULLTEXT, and SPATIAL indices are kept, since a prefix changes how they behave, and MariaDB stores
+	 * a long UNIQUE index as a hash.
+	 *
+	 * @param array $map The columns and indices map.
+	 *
+	 * @return array
+	 */
+	private function fit_index_size( array $map ): array {
+		$mb    = $this->get_bytes_per_char();
+		$types = array();
+
+		foreach ( $map as $column ) {
+			if ( array_key_exists( 'sqlite_type', $column ) ) {
+				$types[ $column['name'] ] = strtolower( (string) $column['type'] );
+			}
+		}
+
+		foreach ( $map as $i => $index ) {
+			if ( array_key_exists( 'sqlite_type', $index ) || 'KEY' !== ( $index['type'] ?? '' ) ) {
+				continue;
+			}
+
+			preg_match_all( '/`([^`]+)`(?:\((\d+)\))?/', (string) $index['columns'], $matches, PREG_SET_ORDER );
+
+			$parts = array();
+			foreach ( $matches as $match ) {
+				$parts[] = self::get_index_part( $match[1], $types[ $match[1] ] ?? '', isset( $match[2] ) ? (int) $match[2] : null, $mb );
+			}
+
+			$shrinkable = array_filter( $parts, fn( $part ) => null !== $part['chars'] );
+
+			if ( array_sum( array_column( $parts, 'bytes' ) ) <= self::MAX_INDEX_SIZE || ! $shrinkable ) {
+				continue;
+			}
+
+			$budget = self::MAX_INDEX_SIZE - array_sum( array_column( array_diff_key( $parts, $shrinkable ), 'bytes' ) );
+			$left   = count( $shrinkable );
+
+			// Shortest first, so a column shorter than its share passes the rest on to the longer ones.
+			uasort( $shrinkable, fn( $a, $b ) => $a['bytes'] <=> $b['bytes'] );
+
+			foreach ( $shrinkable as $j => $part ) {
+				$chars = min( $part['chars'], intdiv( intdiv( $budget, $left ), $part['mb'] ) );
+
+				// The fixed-size columns alone are too long.
+				if ( $chars < 1 ) {
+					continue 2;
+				}
+
+				if ( $chars < $part['chars'] ) {
+					$parts[ $j ]['prefix'] = $chars;
+				}
+
+				$budget -= $chars * $part['mb'];
+				--$left;
+			}
+
+			$columns = array_map( fn( $part ) => '`' . $part['name'] . '`' . ( null !== $part['prefix'] ? '(' . $part['prefix'] . ')' : '' ), $parts );
+
+			$map[ $i ]['columns'] = '(' . implode( ', ', $columns ) . ')';
+		}
+
+		return $map;
+	}
+
+	/**
+	 * A column's size in an index key.
+	 *
+	 * A column with a prefix length, or a VARCHAR, CHAR, VARBINARY, or BINARY column, can be shortened.
+	 *
+	 * @param string   $name   The column name.
+	 * @param string   $type   The MySQL column type, like `varchar(255)`.
+	 * @param int|null $prefix The column's prefix length in the index, if any.
+	 * @param int      $mb     The bytes per character.
+	 *
+	 * @return array {
+	 *     @type string   $name   The column name.
+	 *     @type int|null $prefix The column's prefix length.
+	 *     @type int|null $chars  The column's length in characters, or null if it can't be shortened.
+	 *     @type int      $mb     The column's bytes per character.
+	 *     @type int      $bytes  The column's size, in bytes.
+	 * }
+	 */
+	private static function get_index_part( string $name, string $type, ?int $prefix, int $mb ): array {
+		$base  = (string) strtok( $type, ' (' );
+		$chars = $prefix;
+
+		if ( null === $chars && in_array( $base, array( 'varchar', 'char', 'varbinary', 'binary' ), true ) && preg_match( '/\((\d+)/', $type, $matches ) ) {
+			$chars = (int) $matches[1];
+		}
+
+		if ( in_array( $base, array( 'varbinary', 'binary', 'tinyblob', 'blob', 'mediumblob', 'longblob' ), true ) ) {
+			$mb = 1;
+		}
+
+		return array(
+			'name'   => $name,
+			'prefix' => $prefix,
+			'chars'  => $chars,
+			'mb'     => $mb,
+			'bytes'  => null !== $chars ? $chars * $mb : self::get_column_size( $type, $mb )['bytes'],
+		);
+	}
+
+	/**
+	 * The bytes per character of the output charset.
+	 *
+	 * @return int
+	 */
+	private function get_bytes_per_char(): int {
+		$bytes_per_char = array(
+			'latin1'  => 1,
+			'utf8'    => 3,
+			'utf8mb3' => 3,
+		);
+		$charset        = strtolower( (string) ( $this->options['charset'] ?? 'latin1' ) );
+
+		return $bytes_per_char[ $charset ] ?? 4;
 	}
 
 	/**
