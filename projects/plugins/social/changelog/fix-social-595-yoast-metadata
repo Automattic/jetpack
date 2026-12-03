@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Avoid duplicate Open Graph and X card tags when Yoast SEO or the OG plugin outputs its own.

@@ -117,7 +117,7 @@ class Meta_Tags {
 		}
 
 		/** This filter is documented in projects/plugins/jetpack/functions.opengraph.php */
-		return apply_filters( 'jetpack_enable_open_graph', is_singular() && ! $this->is_yoast_output_enabled( 'opengraph' ) );
+		return apply_filters( 'jetpack_enable_open_graph', is_singular() );
 	}
 
 	/**
@@ -126,23 +126,7 @@ class Meta_Tags {
 	 * @return bool True if Twitter Cards tags should be rendered.
 	 */
 	public function should_render_twitter_cards_tags() {
-		return empty( array_intersect( $this->get_active_plugins(), $this->twitter_cards_conflicting_plugins ) )
-			&& ! $this->is_yoast_output_enabled( 'twitter' );
-	}
-
-	/**
-	 * Whether Yoast owns this kind of social metadata.
-	 *
-	 * @param string $option The Yoast output setting.
-	 * @return bool
-	 */
-	private function is_yoast_output_enabled( $option ) {
-		if ( ! class_exists( 'WPSEO_Options' ) ) {
-			return false;
-		}
-
-		// @phan-suppress-next-line PhanUndeclaredClassMethod -- Yoast's optional API is not a dependency.
-		return (bool) \WPSEO_Options::get( $option );
+		return empty( array_intersect( $this->get_active_plugins(), $this->twitter_cards_conflicting_plugins ) );
 	}
 
 	/**

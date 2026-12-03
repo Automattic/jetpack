@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Avoid duplicate Open Graph tags when the OG plugin is active.

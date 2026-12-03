@@ -113,12 +113,26 @@ class Meta_Tags_Test extends BaseTestCase {
 
 	/**
 	 * Test that meta tags don't get rendered when a conflicting plugin is active.
+	 *
+	 * @dataProvider open_graph_conflicting_plugins_provider
+	 * @param string $plugin Conflicting plugin file.
 	 */
-	public function test_meta_tags_dont_get_rendered_when_conflicting_plugin_is_active() {
+	#[DataProvider( 'open_graph_conflicting_plugins_provider' )]
+	public function test_meta_tags_dont_get_rendered_when_conflicting_plugin_is_active( $plugin ) {
 		Monkey\Functions\when( 'is_singular' )->justReturn( true );
 		$this->assertTrue( $this->meta_tags->should_render_meta_tags() );
-		update_option( 'active_plugins', array( 'og-tags/og-tags.php' ) );
+		update_option( 'active_plugins', array( $plugin ) );
 		$this->assertFalse( $this->meta_tags->should_render_meta_tags() );
+	}
+
+	/**
+	 * @return array<string, string[]>
+	 */
+	public static function open_graph_conflicting_plugins_provider() {
+		return array(
+			'OG Tags' => array( 'og-tags/og-tags.php' ),
+			'OG'      => array( 'og/og.php' ),
+		);
 	}
 
 	/**
@@ -148,32 +162,6 @@ class Meta_Tags_Test extends BaseTestCase {
 		$this->assertTrue( $this->meta_tags->should_render_meta_tags() );
 		add_filter( 'jetpack_enable_open_graph', '__return_false' );
 		$this->assertFalse( $this->meta_tags->should_render_meta_tags() );
-	}
-
-	/**
-	 * @dataProvider yoast_social_settings_provider
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	#[DataProvider( 'yoast_social_settings_provider' )]
-	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
-	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
-	public function test_yoast_settings_control_standalone_social_output( $open_graph, $twitter ) {
-		Monkey\Functions\when( 'is_singular' )->justReturn( true );
-		$options = \Mockery::mock( 'alias:WPSEO_Options' );
-		$options->shouldReceive( 'get' )->with( 'opengraph' )->andReturn( $open_graph );
-		$options->shouldReceive( 'get' )->with( 'twitter' )->andReturn( $twitter );
-		$this->assertSame( ! $open_graph, $this->meta_tags->should_render_meta_tags() );
-		$this->assertSame( ! $twitter, $this->meta_tags->should_render_twitter_cards_tags() );
-	}
-
-	public static function yoast_social_settings_provider() {
-		return array(
-			'both enabled'    => array( true, true ),
-			'only Open Graph' => array( true, false ),
-			'only X cards'    => array( false, true ),
-			'neither enabled' => array( false, false ),
-		);
 	}
 
 	/**
