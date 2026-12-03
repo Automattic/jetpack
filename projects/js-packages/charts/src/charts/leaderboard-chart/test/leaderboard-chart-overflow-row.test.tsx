@@ -60,8 +60,8 @@ const mockLayout = ( contentHeight: number, rowHeights: Record< number, number >
 			return originalGetRect.call( this );
 		}
 
-		// eslint-disable-next-line testing-library/no-node-access -- the mock stands in for layout.
-		const rows = Array.from< HTMLElement >( this.parentElement?.children ?? [] )
+		const rows = screen
+			.getAllByRole( 'listitem', { hidden: true } )
 			.map( ( row, index ) => ( { row, index, order: Number( row.style.order ) || 0 } ) )
 			.sort( ( a, b ) => a.order - b.order || a.index - b.index );
 		let top = 0;
