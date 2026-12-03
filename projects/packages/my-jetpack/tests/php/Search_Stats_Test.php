@@ -3,14 +3,79 @@
 namespace Automattic\Jetpack\My_Jetpack;
 
 use Automattic\Jetpack\My_Jetpack\Products\Search_Stats;
-use PHPUnit\Framework\TestCase;
+use WorDBless\BaseTestCase;
 
 /**
  * Unit tests for Search_Stats.
  *
  * @package automattic/my-jetpack
  */
-class Search_Stats_Test extends TestCase {
+class Search_Stats_Test extends BaseTestCase {
+
+	/**
+	 * Post type breakdown queries the database received.
+	 *
+	 * @var string[]
+	 */
+	private $breakdown_queries = array();
+
+	/**
+	 * Answer the breakdown query with fixed rows.
+	 */
+	public function set_up() {
+		parent::set_up();
+		wp_cache_flush();
+		$this->breakdown_queries = array();
+		add_filter( 'wordbless_wpdb_query_results', array( $this, 'answer_breakdown_query' ), 10, 2 );
+	}
+
+	/**
+	 * Return fixed rows for the breakdown query and record it.
+	 *
+	 * @param array  $results Query results.
+	 * @param string $query   SQL query.
+	 * @return array
+	 */
+	public function answer_breakdown_query( $results, $query ) {
+		if ( false === strpos( $query, 'GROUP BY post_type, post_status' ) ) {
+			return $results;
+		}
+		$this->breakdown_queries[] = $query;
+		return array(
+			(object) array(
+				'post_type'   => 'post',
+				'post_status' => 'publish',
+				'num_posts'   => '5',
+			),
+			(object) array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+				'num_posts'   => '2',
+			),
+		);
+	}
+
+	/**
+	 * A later request without a persistent object cache reuses the count instead of querying again.
+	 */
+	public function test_estimate_count_queries_once_across_requests() {
+		$this->assertSame( 7, Search_Stats::estimate_count() );
+		wp_cache_flush();
+		$this->assertSame( 7, Search_Stats::estimate_count() );
+
+		$this->assertCount( 1, $this->breakdown_queries );
+	}
+
+	/**
+	 * The query scans the table in order and leaves out password-protected posts, which Search never indexes.
+	 */
+	public function test_breakdown_query_forces_a_full_scan_and_skips_protected_posts() {
+		Search_Stats::estimate_count();
+
+		$this->assertCount( 1, $this->breakdown_queries );
+		$this->assertStringContainsString( 'FORCE INDEX ( PRIMARY )', $this->breakdown_queries[0] );
+		$this->assertStringContainsString( "WHERE post_password = ''", $this->breakdown_queries[0] );
+	}
 
 	/**
 	 * Test post type breakdown function.

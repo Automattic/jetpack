@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Search: Count posts for Search pricing with a much faster query, and cache the count for 12 hours.
