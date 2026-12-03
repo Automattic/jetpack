@@ -683,15 +683,11 @@ if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
  * @return bool Whether the page was registered.
  */
 function wpcom_add_monetize_submenu() {
-	// No leading backslash: has_action() matches the class name init() hooked with.
-	$dashboard = 'Automattic\\Jetpack\\Monetize\\Dashboard';
-
-	// Dashboard::init() hooks this on every host, so it tells whether the page loaded.
-	if ( ! class_exists( $dashboard ) || false === has_action( 'admin_menu', array( $dashboard, 'maybe_load_wp_build' ) ) ) {
+	if ( ! wpcom_is_monetize_page_loaded() ) {
 		return false;
 	}
 
-	$dashboard::add_wp_admin_submenu();
+	\Automattic\Jetpack\Monetize\Dashboard::add_wp_admin_submenu();
 	return true;
 }
 
