@@ -288,8 +288,6 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * The install script loads with the cards, with core's tab to land on after a transfer.
-	 *
-	 * Simple rewrites admin URLs for this page to its own screen, which the site no longer has once it is Atomic.
 	 */
 	public function test_the_cards_load_the_included_install_script() {
 		$simple = static function ( $url ) {
