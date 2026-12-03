@@ -8,7 +8,7 @@ Tested up to: 7.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
-Connect ChatGPT, Claude, or another AI agent to your site. Plus backup, malware scan, firewall, stats, CDN, and SEO tools in one plugin.
+The lean, all-in-one WordPress plugin. Work with any AI agent, including ChatGPT and Claude. Plus backup, malware scan, firewall, stats, CDN, and SEO.
 
 == Description ==
 
