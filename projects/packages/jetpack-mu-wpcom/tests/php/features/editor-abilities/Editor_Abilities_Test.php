@@ -48,6 +48,8 @@ class Editor_Abilities_Test extends \WorDBless\BaseTestCase {
 	 * Through the Abilities API, so the callbacks and output schemas are checked as WordPress runs them.
 	 */
 	public function test_both_run_through_the_abilities_api(): void {
+		$this->assertSame( 0, did_action( 'wp_abilities_api_init' ), 'An earlier test started the abilities registry, so these abilities can no longer register.' );
+
 		Editor_Abilities::init();
 		wp_set_current_user( self::user( 'editor' ) );
 
@@ -63,26 +65,25 @@ class Editor_Abilities_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Roles and whether they may run the abilities.
+	 * Roles and whether they may run the abilities. The test above covers logged-out visitors.
 	 *
 	 * @return array
 	 */
 	public static function roles(): array {
 		return array(
-			'logged out' => array( null, false ),
 			'subscriber' => array( 'subscriber', false ),
 			'editor'     => array( 'editor', true ),
 		);
 	}
 
 	/**
-	 * @param string|null $role     Role, or null for a logged-out visitor.
-	 * @param bool        $expected Whether they may run them.
+	 * @param string $role     Role.
+	 * @param bool   $expected Whether they may run them.
 	 * @dataProvider roles
 	 */
 	#[DataProvider( 'roles' )]
-	public function test_only_people_who_write_can_run_them( ?string $role, bool $expected ): void {
-		wp_set_current_user( $role ? self::user( $role ) : 0 );
+	public function test_only_people_who_write_can_run_them( string $role, bool $expected ): void {
+		wp_set_current_user( self::user( $role ) );
 
 		$this->assertSame( $expected, Editor_Abilities::can_edit_posts() );
 	}

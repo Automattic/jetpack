@@ -121,7 +121,7 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * An absent key reads as "no restriction", where an empty one would read as an empty set.
+	 * Optional keys appear only when the schema sets them: an empty one would read as an empty set.
 	 *
 	 * @param array  $overrides Schema keys to replace.
 	 * @param string $key       Compact key.

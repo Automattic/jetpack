@@ -101,8 +101,7 @@ FORMAT;
 	 * Build compact schemas for the specified block names.
 	 *
 	 * @param array $block_names    Array of block names to retrieve schemas for.
-	 * @param array $client_schemas Schemas for blocks the server-side registry does not know,
-	 *                              such as ones only the editor registers.
+	 * @param array $client_schemas Schemas a caller has for blocks the server-side registry does not know.
 	 * @return array Array of compact block schemas indexed by block name.
 	 */
 	public static function compact_schemas_for( array $block_names, array $client_schemas = array() ): array {
@@ -332,8 +331,9 @@ FORMAT;
 		$serialized = self::apply_spacing_support( $serialized, $block_type );
 		$serialized = self::apply_border_support( $serialized, $block_type );
 		$serialized = self::apply_typography_support( $serialized, $block_type );
+		$serialized = self::apply_background_support( $serialized, $block_type );
 
-		return self::apply_background_support( $serialized, $block_type );
+		return $serialized;
 	}
 
 	/**
