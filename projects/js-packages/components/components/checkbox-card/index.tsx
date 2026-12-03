@@ -32,6 +32,7 @@ export default function CheckboxCard( {
 	previewUrl,
 	onPreviewClick,
 	disabled,
+	actions,
 }: CheckboxCardProps ): JSX.Element {
 	const titleId = `${ id }__title`;
 
@@ -65,10 +66,15 @@ export default function CheckboxCard( {
 				<Text id={ titleId } variant="body-sm">
 					{ title }
 				</Text>
-				{ previewUrl && (
-					<Link href={ previewUrl } onClick={ handlePreviewClick }>
-						{ __( 'Preview and edit', 'jetpack-components' ) }
-					</Link>
+				{ ( previewUrl || actions ) && (
+					<Stack gap="md" direction="row">
+						{ previewUrl && (
+							<Link href={ previewUrl } onClick={ handlePreviewClick }>
+								{ __( 'Preview and edit', 'jetpack-components' ) }
+							</Link>
+						) }
+						{ actions }
+					</Stack>
 				) }
 			</Stack>
 		</Field.Root>

@@ -5,7 +5,7 @@ import analytics from '@automattic/jetpack-analytics';
 import CheckboxCard, { CheckboxCardGrid } from '@automattic/jetpack-components/checkbox-card';
 import { getAdminUrl, getSiteType, isSimpleSite } from '@automattic/jetpack-script-data';
 import { ToggleControl } from '@wordpress/components';
-import { useCallback } from '@wordpress/element';
+import { useCallback, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Button, Card, Fieldset, Link, Stack, Text } from '@wordpress/ui';
 import { addQueryArgs } from '@wordpress/url';
@@ -20,8 +20,10 @@ import {
 	EndOfPostIllustration,
 	FloatingIllustration,
 } from './placement-illustrations';
+import PlacementRulesDialog from './placement-rules-dialog';
+import type { RulesPlacement, SubscribeFormRules } from './placement-rules';
 import type { NewsletterSettings } from '../types';
-import type { JSX, ReactNode } from 'react';
+import type { JSX, MouseEvent, ReactNode } from 'react';
 
 // Static map from setting key -> readable placement slug, used as the
 // `placement` field on `jetpack_newsletter_placement_toggle` and
@@ -35,6 +37,21 @@ const PLACEMENT_SLUG_BY_KEY: Record< string, string > = {
 	sm_enabled: 'modal',
 	jetpack_subscriptions_subscribe_post_end_enabled: 'post_end',
 	jetpack_subscribe_floating_button_enabled: 'floating_button',
+};
+
+// The forms with an "Edit rules" link, and the setting that holds their rules.
+const RULES_BY_KEY: Record<
+	string,
+	{ placement: RulesPlacement; setting: 'jetpack_subscribe_overlay_rules' }
+> = {
+	jetpack_subscribe_overlay_enabled: {
+		placement: 'overlay',
+		setting: 'jetpack_subscribe_overlay_rules',
+	},
+};
+
+const RULES_SETTING_BY_PLACEMENT: Record< RulesPlacement, 'jetpack_subscribe_overlay_rules' > = {
+	overlay: 'jetpack_subscribe_overlay_rules',
 };
 
 // The Action Bar is a WordPress.com Simple feature, so its documentation only
@@ -81,6 +98,27 @@ export function SubscriptionsSection( {
 }: SubscriptionsSectionProps ): JSX.Element {
 	const siteType = getSiteType();
 	const newsletterScriptData = getNewsletterScriptData();
+	// Missing data means a Jetpack plugin that can't tell, so fail closed like the server does.
+	const rulesReadOnly = ! newsletterScriptData?.subscribeFormRulesSupported;
+	const [ editingRules, setEditingRules ] = useState< RulesPlacement | null >( null );
+	const closeRules = useCallback( () => setEditingRules( null ), [] );
+	const handleEditRulesClick = useCallback( ( event: MouseEvent< HTMLAnchorElement > ) => {
+		event.preventDefault();
+		setEditingRules( event.currentTarget.dataset.placement as RulesPlacement );
+	}, [] );
+	// Staged with the section's other changes; its Save button sends them.
+	const saveRules = useCallback(
+		( next: SubscribeFormRules ) => {
+			if ( editingRules ) {
+				onChange( { [ RULES_SETTING_BY_PLACEMENT[ editingRules ] ]: next } );
+			}
+			setEditingRules( null );
+		},
+		[ editingRules, onChange ]
+	);
+	const editingRulesValue = editingRules
+		? data[ RULES_SETTING_BY_PLACEMENT[ editingRules ] ]
+		: undefined;
 
 	// Translation strings for save button.
 	const savingText = __( 'Saving…', 'jetpack-newsletter' );
@@ -256,6 +294,7 @@ export function SubscriptionsSection( {
 										// saved-on placement off then back on and it returns, while a
 										// freshly enabled-but-unsaved placement stays linkless until
 										// the save lands.
+										const rules = RULES_BY_KEY[ placement.key ];
 										const isEnabledAndSaved =
 											Boolean( data[ placement.key ] ) && Boolean( savedData?.[ placement.key ] );
 										return (
@@ -270,6 +309,18 @@ export function SubscriptionsSection( {
 												onChange={ handlePlacementChange }
 												onPreviewClick={ handlePlacementPreviewClick }
 												disabled={ ! isNewsletterEnabled }
+												actions={
+													// Shown while the form is switched on, if the site's Jetpack knows the rules.
+													rules && data[ placement.key ] && data[ rules.setting ] ? (
+														<Link
+															href="#"
+															data-placement={ rules.placement }
+															onClick={ handleEditRulesClick }
+														>
+															{ __( 'Edit rules', 'jetpack-newsletter' ) }
+														</Link>
+													) : undefined
+												}
 											/>
 										);
 									} ) }
@@ -385,6 +436,16 @@ export function SubscriptionsSection( {
 						{ saveText }
 					</Button>
 				</div>
+				{ editingRules && editingRulesValue && (
+					<PlacementRulesDialog
+						key={ editingRules }
+						placement={ editingRules }
+						rules={ editingRulesValue }
+						onSave={ saveRules }
+						onClose={ closeRules }
+						readOnly={ rulesReadOnly }
+					/>
+				) }
 			</Card.Content>
 		</Card.Root>
 	);

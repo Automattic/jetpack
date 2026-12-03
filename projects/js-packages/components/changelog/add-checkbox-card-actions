@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+CheckboxCard: Add an `actions` prop for extra links next to "Preview and edit".
