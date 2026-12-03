@@ -103,9 +103,7 @@ compare `WIDGET_API_VERSION`, and call `register_widget_types_from_manifest()` t
 manifest that plugin's wp-build generates. A renamed type declares `former_names`, and one that
 shows a paid Stats feature declares `plan_feature`; `docs/dashboard-widgets.md` covers both.
 
-Promos are internal to this package for now: `register_promo()` takes a placement, the copy, a CTA
-and an `is_available` rule, and `src/promos.php` gates and publishes them. It is not an extension
-point other plugins register through, so it carries no version to compare.
+Promos are internal to this package for now: `register_promo()` takes a placement, the copy, a CTA and an `is_available` rule, and `src/promos.php` gates and publishes them. A `section-footer` promo's `target` is the namespaced section ID that `register_dashboard_section()` takes, such as `analytics/traffic`, which the server resolves to the bare section slug when it publishes the payload. The card's header draws `title` as its heading, beside the dismiss control, with the icon `title_icon` names from the set the card knows. A promo that names a `render_module` has that script module draw the content region below it; the card keeps the frame, the dismiss control, the snooze rule and the Tracks events, and falls back to the promo's own description and CTA if the module fails to load. It is not an extension point other plugins register through, so it carries no version to compare.
 
 ### Timing-dependent JS tests use fake timers
 
@@ -667,7 +665,8 @@ return href ? <Link href={ href }>{ label }</Link> : <span>{ label }</span>;
 ```
 
 Pass `{ allowRelative: true }` only where the endpoint is known to return a root-relative path
-— currently just the file-download sinks, whose `relative_url` fallback has no scheme.
+on the site itself, such as the file-download sinks' `relative_url` fallback or the paths the edge
+logs keep for a page.
 
 Guard in the widget or route layer, either where the row is mapped or at the link itself, but
 never in `packages/data/`: some modules key comparison rows on the raw URL. Locally constructed

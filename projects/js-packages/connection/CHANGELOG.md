@@ -2,6 +2,10 @@
 
 ### This is a list detailing changes for the Jetpack RNA Connection Component releases.
 
+## [2.21.1] - 2026-12-01
+### Changed
+- Update dependencies.
+
 ## [2.21.0] - 2026-11-30
 ### Added
 - Safe Mode: Add a step-by-step guide to the new Safe Mode screen, for administrators who are not sure which answer fits. [#55389]
@@ -1645,6 +1649,7 @@
 - `Main` and `ConnectUser` components added.
 - `JetpackRestApiClient` API client added.
 
+[2.21.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.0...v2.21.1
 [2.21.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.20.0...v2.21.0
 [2.20.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.19.1...v2.20.0
 [2.19.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.19.0...v2.19.1

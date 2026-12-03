@@ -2,7 +2,8 @@ import { formatCurrency } from '@automattic/number-formatters';
 import { __, sprintf } from '@wordpress/i18n';
 import {
 	Button,
-	Collapsible,
+	Card,
+	CollapsibleCard,
 	Dialog,
 	InputControl,
 	Notice,
@@ -374,14 +375,12 @@ export default function PlanDialog( { plan, currencies, startAsTier = false, onC
 										)
 							}
 						/>
-						<Collapsible.Root>
-							<Collapsible.Trigger
-								render={ <Button variant="minimal" tone="neutral" size="compact" /> }
-							>
-								{ __( 'Advanced options', 'jetpack-monetize' ) }
-							</Collapsible.Trigger>
-							<Collapsible.Panel>
-								<Stack direction="column" gap="md" className="jp-monetize-payments__advanced">
+						<CollapsibleCard.Root>
+							<CollapsibleCard.Header>
+								<Card.Title>{ __( 'Advanced options', 'jetpack-monetize' ) }</Card.Title>
+							</CollapsibleCard.Header>
+							<CollapsibleCard.Content>
+								<Stack direction="column" gap="md">
 									{ ! form.isTier && (
 										<SwitchControl
 											label={ __(
@@ -412,8 +411,8 @@ export default function PlanDialog( { plan, currencies, startAsTier = false, onC
 										disabled={ isPending }
 									/>
 								</Stack>
-							</Collapsible.Panel>
-						</Collapsible.Root>
+							</CollapsibleCard.Content>
+						</CollapsibleCard.Root>
 						{ isError && (
 							<Notice.Root intent="error">
 								<Notice.Description>
