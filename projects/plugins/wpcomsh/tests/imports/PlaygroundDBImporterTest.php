@@ -336,6 +336,44 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A latin1 `char(N)` holds N bytes, while SQLite holds N characters. VikBooking's Greek state codes, truncated,
+	 * collide in their UNIQUE key and fail the restore with ERROR 1180, so the column is widened to fit them in bytes.
+	 */
+	public function test_generate_sql_fits_multibyte_values_in_latin1_columns() {
+		$db_path = wp_tempnam( 'multibyte-codes.sqlite' );
+		copy( self::$fixtures_path . '/valid/plain.sqlite', $db_path );
+
+		$db = new SQLite3( $db_path );
+		$db->exec( 'CREATE TABLE `wp_vikbooking_states` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `c` INTEGER NOT NULL, `code` TEXT NOT NULL, `ascii` TEXT NOT NULL);' );
+		$db->exec( "INSERT INTO `wp_vikbooking_states` (`c`, `code`, `ascii`) VALUES (86, 'ΛΕ', 'LE'), (86, 'ΛΡ', 'LR')" );
+		$columns = array(
+			array( 'id', 1, 'int', 'int(10) unsigned', 'PRI', 'auto_increment' ),
+			array( 'c', 2, 'int', 'int(10)', 'MUL', '' ),
+			array( 'code', 3, 'char', 'char(2)', '', '' ),
+			array( 'ascii', 4, 'char', 'char(2)', '', '' ),
+		);
+		foreach ( $columns as $column ) {
+			$db->exec(
+				sprintf(
+					"INSERT INTO `_wp_sqlite_mysql_information_schema_columns` (TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, ORDINAL_POSITION, IS_NULLABLE, DATA_TYPE, COLUMN_TYPE, COLUMN_KEY, EXTRA, PRIVILEGES) VALUES ('sqlite_database', 'wp_vikbooking_states', '%s', %d, 'NO', '%s', '%s', '%s', '%s', 'select,insert,update,references')",
+					...$column
+				)
+			);
+		}
+		$db->exec( "INSERT INTO `_wp_sqlite_mysql_information_schema_statistics` VALUES('def','sqlite_database','wp_vikbooking_states',0,'sqlite_database','c_code',1,'c','A',0,NULL,NULL,'','BTREE','','','YES',NULL)" );
+		$db->exec( "INSERT INTO `_wp_sqlite_mysql_information_schema_statistics` VALUES('def','sqlite_database','wp_vikbooking_states',0,'sqlite_database','c_code',2,'code','A',0,NULL,NULL,'','BTREE','','','YES',NULL)" );
+		$db->close();
+
+		$result = $this->db_importer->generate_sql( $db_path );
+		unlink( $db_path );
+
+		$this->assertNotWPError( $result );
+		$this->assertStringContainsString( '  `code` char(4) NOT NULL,', $result );
+		$this->assertStringContainsString( '  `ascii` char(2) NOT NULL,', $result );
+		$this->assertStringContainsString( '  UNIQUE KEY `c_code` (`c`, `code`)', $result );
+	}
+
+	/**
 	 * Test loading valid fixture database files.
 	 *
 	 * @dataProvider provide_valid_fixture_files
