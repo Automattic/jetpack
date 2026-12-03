@@ -446,7 +446,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 		);
 	}, [ shouldFitRows, needsOverflow, getOverflowEntry, data, rowSlots, fittedCount ] );
 
-	// The overflow row is drawn on the same scale as the rows, so it is resolved with them.
+	// The overflow row draws against the rows' scale without setting it, so their bars keep their length.
 	const resolvedData = useMemo(
 		() =>
 			resolveLeaderboardEntries(
@@ -454,6 +454,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 				{
 					includePrevious: withComparisonBars,
 					clampNegative: negativeBars === 'clamp',
+					scaledCount: data?.length ?? 0,
 				}
 			),
 		[ data, overflowEntry, withComparisonBars, negativeBars ]
