@@ -1,3 +1,5 @@
+import { CONNECTION_FROM } from '@automattic/jetpack-connection/connection-from';
+import { getUserConnectionUrl } from '@automattic/jetpack-connection/get-user-connection-url';
 import apiFetch from '@wordpress/api-fetch';
 import { getSettings, gmdateI18n } from '@wordpress/date';
 import { useCallback, useEffect, useState } from '@wordpress/element';
@@ -15,10 +17,13 @@ import type { CardStatus } from '../../components/card';
 import './style.scss';
 
 const UPTIME_PATH = '/jetpack/v4/protect-dashboard/uptime';
-const CONNECT_URL = 'admin.php?page=my-jetpack#/connection';
+const CONNECT_FROM = CONNECTION_FROM.jetpackProtectMonitor;
 const MINUTES_PER_DAY = 1440;
 const onConnect = () =>
-	recordEvent( 'jetpack_protect_monitor_connect_link_click', { use_beacon: true } );
+	recordEvent( 'jetpack_protect_monitor_connect_link_click', {
+		from: CONNECT_FROM,
+		use_beacon: true,
+	} );
 const PERCENT = { style: 'percent', maximumFractionDigits: 3 } as const;
 
 /** Opens the Settings tab at this section's card. */
@@ -169,7 +174,10 @@ export default function MonitorCard( { state: monitor, settings, openTab }: Moni
 	const title = __( 'Downtime monitoring', 'jetpack-protect-pkg' );
 	const { data: toggleData } = useMonitorToggleData( settings );
 	const connectLink = (
-		<Link href={ CONNECT_URL } onClick={ onConnect }>
+		<Link
+			href={ getUserConnectionUrl( { from: CONNECT_FROM, redirect_url: window.location.href } ) }
+			onClick={ onConnect }
+		>
 			{ __( 'Connect your account', 'jetpack-protect-pkg' ) }
 		</Link>
 	);

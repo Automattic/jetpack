@@ -10,6 +10,16 @@ jest.mock( '@wordpress/api-fetch', () => ( { __esModule: true, default: jest.fn(
 
 const mockApiFetch = apiFetch as unknown as jest.Mock;
 
+// The connect link's query: who sent it, and where it returns.
+const connectQuery = ( link: HTMLElement ) =>
+	Object.fromEntries( new URL( link.getAttribute( 'href' ), 'https://example.com/' ).searchParams );
+
+const CONNECT_QUERY = {
+	connect_url_redirect: '1',
+	from: 'jetpack_protect_monitor',
+	redirect_after_auth: window.location.href,
+};
+
 const days: UptimeDay[] = [
 	{ date: '2026-03-12', status: 'monitor_inactive', downtimeInMinutes: 0 },
 	{ date: '2026-03-13', status: 'down', downtimeInMinutes: 12 },
@@ -110,9 +120,8 @@ describe( 'MonitorCard', () => {
 			mockApiFetch.mockRejectedValue( { code: 'not_connected' } );
 			renderCard( {}, state );
 
-			await expect(
-				screen.findByRole( 'link', { name: 'Connect your account' } )
-			).resolves.toHaveAttribute( 'href', 'admin.php?page=my-jetpack#/connection' );
+			const link = await screen.findByRole( 'link', { name: 'Connect your account' } );
+			expect( connectQuery( link ) ).toMatchObject( CONNECT_QUERY );
 			expect( screen.getByText( 'On' ) ).toBeInTheDocument();
 			expect(
 				screen.getByText( /^Downtime monitoring is on\. .* get alerts/ )
@@ -131,10 +140,9 @@ describe( 'MonitorCard', () => {
 		expect(
 			screen.getByText( 'Connect your WordPress.com account to turn on downtime monitoring.' )
 		).toBeInTheDocument();
-		expect( screen.getByRole( 'link', { name: 'Connect your account' } ) ).toHaveAttribute(
-			'href',
-			'admin.php?page=my-jetpack#/connection'
-		);
+		expect(
+			connectQuery( screen.getByRole( 'link', { name: 'Connect your account' } ) )
+		).toMatchObject( CONNECT_QUERY );
 	} );
 
 	it( 'offers the toggle when the server says Monitor was turned off elsewhere', async () => {
