@@ -85,6 +85,39 @@ class Copy_Post_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that copy_to_draft returns an error, and leaves no post behind, when the content can't be copied.
+	 */
+	public function test_copy_to_draft_fails_when_the_content_copy_fails() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$source_post_id = self::factory()->post->create( array( 'post_title' => 'Holiday hours' ) );
+		$target_post_id = 0;
+		// wp_update_post() refuses a post with no title, content or excerpt.
+		add_filter(
+			'jetpack_copy_post_data',
+			static function ( $data, $source_post, $id ) use ( &$target_post_id ) {
+				$target_post_id = $id;
+				return array_merge(
+					$data,
+					array(
+						'post_title'   => '',
+						'post_content' => '',
+						'post_excerpt' => '',
+					)
+				);
+			},
+			10,
+			3
+		);
+
+		$result = ( new Jetpack_Copy_Post() )->copy_to_draft( get_post( $source_post_id ) );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'jetpack_copy_post_failed', $result->get_error_code() );
+		$this->assertGreaterThan( 0, $target_post_id );
+		$this->assertNull( get_post( $target_post_id ) );
+	}
+
+	/**
 	 * Test that the Copy link still copies the source post into the auto-draft post-new.php creates.
 	 */
 	public function test_update_post_data_copies_into_the_new_post() {

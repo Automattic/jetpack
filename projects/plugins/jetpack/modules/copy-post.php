@@ -150,7 +150,7 @@ class Jetpack_Copy_Post {
 	 *
 	 * @param WP_Post     $source_post Post to copy. Check can_copy() first.
 	 * @param string|null $title       Title for the copy. Default null, which keeps the source post's title.
-	 * @return int|WP_Error The draft's ID, or WP_Error if it could not be saved.
+	 * @return int|WP_Error The draft's ID, or WP_Error if it could not be copied or saved.
 	 */
 	public function copy_to_draft( $source_post, $title = null ) {
 		// Like post-new.php for the Copy link: an auto-draft gets no revision until it is saved as a draft.
@@ -167,6 +167,11 @@ class Jetpack_Copy_Post {
 		}
 
 		$update_results = $this->copy_post( $source_post, $target_post_id );
+		// Unlike the Copy link, no editor fills in the content when this fails, so the draft would stay empty.
+		if ( ! $update_results['update_content'] ) {
+			wp_delete_post( $target_post_id, true );
+			return new WP_Error( 'jetpack_copy_post_failed', __( 'The post could not be copied.', 'jetpack' ) );
+		}
 
 		$draft = array(
 			'ID'          => $target_post_id,
@@ -177,6 +182,7 @@ class Jetpack_Copy_Post {
 		}
 		$saved = wp_update_post( wp_slash( $draft ), true );
 		if ( is_wp_error( $saved ) ) {
+			wp_delete_post( $target_post_id, true );
 			return $saved;
 		}
 
