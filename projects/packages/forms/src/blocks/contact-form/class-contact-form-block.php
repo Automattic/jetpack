@@ -188,20 +188,14 @@ class Contact_Form_Block {
 	 * @return string
 	 */
 	public static function drop_field_hidden_everywhere( $block_content, $block ) {
-		return self::is_field_hidden_everywhere( $block ) ? '' : $block_content;
-	}
+		$block_name       = $block['blockName'] ?? '';
+		$block_visibility = $block['attrs']['metadata']['blockVisibility'] ?? null;
 
-	/**
-	 * Whether a parsed block is a field hidden on every device, which the form leaves out.
-	 *
-	 * @since $$next-version$$
-	 *
-	 * @param array $block Parsed block.
-	 * @return bool
-	 */
-	public static function is_field_hidden_everywhere( $block ) {
-		return false === ( $block['attrs']['metadata']['blockVisibility'] ?? null )
-			&& str_starts_with( $block['blockName'] ?? '', 'jetpack/field-' );
+		if ( false === $block_visibility && strpos( $block_name, 'jetpack/field-' ) === 0 ) {
+			return '';
+		}
+
+		return $block_content;
 	}
 
 	/**
