@@ -264,7 +264,7 @@ class Tiled_Gallery_Block_Email_Test extends WP_UnitTestCase {
 				false,
 			),
 			// The first column's gaps outgrow its height, so its width would come out negative; it keeps 1px and the row still fits 740px.
-			'columns, gaps taller than a column' => array(
+			'columns, gaps outgrow first column' => array(
 				array(
 					'className' => 'is-style-columns',
 					'columns'   => 2,
@@ -273,6 +273,18 @@ class Tiled_Gallery_Block_Email_Test extends WP_UnitTestCase {
 				array( array( 2000, 100 ), array( 2000, 100 ), array( 2000, 100 ), array( 4000, 10 ), array( 4000, 10 ) ),
 				array( array( '1', '1' ), array( '1', '1' ), array( '1', '1' ), array( '1', '1' ), array( '731', '2' ) ),
 				array( '0.6757', '99.3243' ),
+				false,
+			),
+			// The last column's gaps outgrow its height, so the first would take the whole row; it stops at 731px and leaves the last 1px.
+			'columns, gaps outgrow last column'  => array(
+				array(
+					'className' => 'is-style-columns',
+					'columns'   => 2,
+				),
+				'ids',
+				array( array( 4000, 10 ), array( 2000, 100 ), array( 2000, 100 ), array( 2000, 100 ) ),
+				array( array( '731', '2' ), array( '1', '1' ), array( '1', '1' ), array( '1', '1' ) ),
+				array( '99.3243', '0.6757' ),
 				false,
 			),
 		);
