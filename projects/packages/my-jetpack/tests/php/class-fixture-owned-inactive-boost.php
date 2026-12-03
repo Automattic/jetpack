@@ -12,6 +12,13 @@ namespace Automattic\Jetpack\My_Jetpack;
  */
 class Fixture_Owned_Inactive_Boost extends Products\Boost {
 	/**
+	 * Whether the fixture's paid plan has lapsed.
+	 *
+	 * @var bool
+	 */
+	public static $expired = false;
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public static function get_status() {
@@ -30,5 +37,14 @@ class Fixture_Owned_Inactive_Boost extends Products\Boost {
 	 */
 	public static function has_paid_plan_for_product() {
 		return true;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param bool $not_expired_after_cutoff Unused.
+	 */
+	public static function is_paid_plan_expired( $not_expired_after_cutoff = false ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- Matches the parent signature.
+		return static::$expired;
 	}
 }

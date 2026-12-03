@@ -1,6 +1,6 @@
 <?php
 /**
- * Product with a fixed state for the abilities tests.
+ * Product whose state the abilities tests set.
  *
  * @package automattic/jetpack-my-jetpack
  */
