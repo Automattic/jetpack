@@ -66,7 +66,7 @@ class Gifting_Banner {
 	public function should_display_expiring_plan_notice() {
 		if ( function_exists( 'is_automattic' ) && is_automattic() ) {
 			return false;
-		} elseif ( $this->is_site_negatively_flagged() ) {
+		} elseif ( $this->has_hide_sticker() ) {
 			return false;
 		}
 
@@ -109,13 +109,16 @@ class Gifting_Banner {
 	}
 
 	/**
-	 * Whether WordPress.com has removed its promotions from the site, as it does for mature and brown-flagged sites.
-	 * WPCOM reads the flags directly; Atomic only gets the sticker WPCOM syncs to the site.
+	 * Whether WordPress.com has stickered the site to never show the banner, as it does for mature and brown-flagged sites.
 	 *
 	 * @return bool
 	 */
-	private function is_site_negatively_flagged() {
-		return function_exists( 'wpcomsh_is_site_sticker_active' ) && wpcomsh_is_site_sticker_active( 'hide-wpcom-promotions' );
+	private function has_hide_sticker() {
+		if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC ) {
+			return function_exists( 'wpcomsh_is_site_sticker_active' ) && wpcomsh_is_site_sticker_active( 'hide-gifting-banner' );
+		}
+
+		return function_exists( 'has_blog_sticker' ) && has_blog_sticker( 'hide-gifting-banner', get_current_blog_id() );
 	}
 
 	/**
