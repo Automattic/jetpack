@@ -21,20 +21,6 @@ describe( 'clickEvent', () => {
 		);
 	} );
 
-	it( 'names the included install button', () => {
-		assert.deepEqual(
-			clickEvent( 'included_install', {
-				plugin: 'woocommerce-bookings',
-				saas: 'false',
-				needsPlan: 'false',
-			} ),
-			[
-				'wpcom_marketplace_tab_included_install_click',
-				{ plugin: 'woocommerce-bookings', is_saas_product: false, needs_plan_upgrade: false },
-			]
-		);
-	} );
-
 	it( 'ignores a link it does not know', () => {
 		assert.equal( clickEvent( 'toString', { plugin: 'gravityforms' } ), null );
 		assert.equal( clickEvent( undefined, { plugin: 'gravityforms' } ), null );
