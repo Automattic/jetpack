@@ -25,6 +25,11 @@ const getOverflowEntry = ( hidden: LeaderboardEntry[] ): LeaderboardEntry => ( {
 	currentValue: hidden.reduce( ( sum, entry ) => sum + entry.currentValue, 0 ),
 } );
 
+const getOverflowEntryWithRowId = ( hidden: LeaderboardEntry[] ): LeaderboardEntry => ( {
+	...getOverflowEntry( hidden ),
+	id: 'row-5',
+} );
+
 // Marks where a row's label ends and its value starts in the row's text.
 const VALUE_MARK = ' = ';
 const valueFormatter = ( value: number ) => `${ VALUE_MARK }${ value }`;
@@ -199,6 +204,23 @@ describe( 'LeaderboardChart fitRows overflow row', () => {
 			'Row 2',
 			'Other (Row 3, Row 4, Row 5, Row 6, Row 7)',
 		] );
+	} );
+
+	it( 'takes an overflow entry that reuses the id of a row', () => {
+		layout = mockLayout( heightOfRows( 3 ) );
+		const onError = jest.spyOn( console, 'error' ).mockImplementation( () => {} );
+
+		render(
+			<LeaderboardChart
+				data={ makeData( 6 ) }
+				fitRows
+				valueFormatter={ valueFormatter }
+				getOverflowEntry={ getOverflowEntryWithRowId }
+			/>
+		);
+
+		expect( onError ).not.toHaveBeenCalled();
+		onError.mockRestore();
 	} );
 
 	it( 'brings the rows back after a box too short for any of them grows again', () => {

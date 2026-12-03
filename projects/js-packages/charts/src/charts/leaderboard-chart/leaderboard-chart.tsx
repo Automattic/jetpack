@@ -31,6 +31,7 @@ import type { LeaderboardEntry } from '../../types';
 /** CSS `order` of a row while rows are hidden: leading rows, the overflow row, pinned rows. */
 const ROW_ORDER = { leading: 0, overflow: 1, pinned: 2, hidden: 3 } as const;
 const OVERFLOW_ROW_SLOT = { tail: true, position: 0 } as const;
+const OVERFLOW_ROW_KEY = '__leaderboard-overflow-row__';
 const rowOrder = ( slot: { tail: boolean }, isOverflowRow: boolean ) => {
 	if ( isOverflowRow ) {
 		return ROW_ORDER.overflow;
@@ -629,6 +630,8 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 											} ),
 										}
 									: undefined;
+								// A key of its own: the entry may reuse the id of a row it stands in for.
+								const rowKey = isOverflowRow ? OVERFLOW_ROW_KEY : entry.id;
 								const rowMarker = isOverflowRow
 									? { 'data-row-overflow': '' }
 									: { 'data-row-index': rowIndex };
@@ -705,7 +708,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 								if ( entry.onClick && entry.hasInteractiveLabel ) {
 									return (
 										<div
-											key={ entry.id }
+											key={ rowKey }
 											role="listitem"
 											{ ...rowMarker }
 											style={ rowStyle }
@@ -732,7 +735,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 								if ( entry.onClick ) {
 									return (
 										<div
-											key={ entry.id }
+											key={ rowKey }
 											role="listitem"
 											{ ...rowMarker }
 											style={ rowStyle }
@@ -753,7 +756,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 
 								return (
 									<div
-										key={ entry.id }
+										key={ rowKey }
 										role="listitem"
 										{ ...rowMarker }
 										style={ rowStyle }
