@@ -1213,11 +1213,31 @@ class Main_Features {
 	 * Settings that have no module but open in the settings panel, for the current user on this site.
 	 *
 	 * @since 6.18.0
+	 * @since $$next-version$$ Also lists a setting the plan lacks wherever the host sells one that includes it, with `upgrade`.
 	 *
-	 * @return array[] Entries with `slug`, `name`, `description` and `status` (`active`, `inactive` or `needs-setup`) keys.
+	 * @return array[] Entries with `slug`, `name`, `description` and `status` (`active`, `inactive` or `needs-setup`) keys,
+	 *                 and `upgrade` (`path`, `name` and the host's `url`) on one the plan lacks.
 	 */
 	public static function get_settings_entries() {
-		return Google_Analytics_Settings::is_available() ? array( Google_Analytics_Settings::get_entry() ) : array();
+		if ( Google_Analytics_Settings::is_available() ) {
+			return array( Google_Analytics_Settings::get_entry() );
+		}
+
+		if ( ! Google_Analytics_Settings::is_upgradable() ) {
+			return array();
+		}
+
+		// No Jetpack plan includes it, so only a host's answer gives the row something to offer.
+		$upgrade = self::filter_upgrade(
+			array(
+				'path' => '',
+				'name' => '',
+			),
+			Google_Analytics_Settings::SLUG,
+			false
+		);
+
+		return isset( $upgrade['url'] ) ? array( Google_Analytics_Settings::get_upgrade_entry( $upgrade ) ) : array();
 	}
 
 	/**

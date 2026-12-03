@@ -51,6 +51,21 @@ class Google_Analytics_Settings {
 	}
 
 	/**
+	 * Whether the site's plan lacks the built-in setup, so the Features row can offer a plan that includes it.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function is_upgradable() {
+		return Initializer::is_settings_consolidation_on_for_site()
+			&& ! Initializer::is_offline_features_enabled()
+			&& current_user_can( 'manage_options' )
+			&& function_exists( 'wpcom_site_has_feature' )
+			&& ! \wpcom_site_has_feature( self::FEATURE );
+	}
+
+	/**
 	 * The Features row for Google Analytics.
 	 *
 	 * @return array{slug: string, name: string, description: string, status: string}
@@ -64,6 +79,28 @@ class Google_Analytics_Settings {
 			$status = '' === $settings['code'] ? 'needs-setup' : 'active';
 		}
 
+		return self::get_row( $status );
+	}
+
+	/**
+	 * The Features row for a site whose plan lacks Google Analytics, which offers the host's upgrade instead of the panel.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $upgrade Where the host sells a plan that includes it, as `jetpack_feature_upgrade` answered.
+	 * @return array{slug: string, name: string, description: string, status: string, upgrade: array}
+	 */
+	public static function get_upgrade_entry( array $upgrade ) {
+		return self::get_row( 'inactive' ) + array( 'upgrade' => $upgrade );
+	}
+
+	/**
+	 * The row's copy, with its status.
+	 *
+	 * @param string $status `active`, `inactive` or `needs-setup`.
+	 * @return array{slug: string, name: string, description: string, status: string}
+	 */
+	private static function get_row( $status ) {
 		return array(
 			'slug'        => self::SLUG,
 			'name'        => __( 'Google Analytics', 'jetpack-my-jetpack' ),

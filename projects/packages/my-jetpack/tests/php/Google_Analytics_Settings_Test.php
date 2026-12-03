@@ -34,11 +34,12 @@ class Google_Analytics_Settings_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Undo the flag, the plan and the stored settings.
+	 * Undo the flag, the plan, the host's answer and the stored settings.
 	 */
 	public function tear_down() {
 		remove_filter( self::FLAG_FILTER, '__return_true' );
 		remove_filter( self::FLAG_FILTER, '__return_false' );
+		remove_all_filters( 'jetpack_feature_upgrade' );
 		unset( $GLOBALS['my_jetpack_test_site_features'] );
 		delete_option( 'jetpack_wga' );
 		Feature_Flags::reset();
@@ -97,6 +98,57 @@ class Google_Analytics_Settings_Test extends BaseTestCase {
 
 		$this->assertFalse( Google_Analytics_Settings::is_available() );
 		$this->assertSame( array(), Main_Features::get_settings_entries() );
+	}
+
+	/**
+	 * What the host answers for a plan without Google Analytics, and the upgrade the row carries.
+	 *
+	 * @return array
+	 */
+	public static function provide_host_answers() {
+		$plans = array(
+			'path' => '',
+			'name' => 'WordPress.com',
+			'url'  => 'https://wordpress.com/setup/plan-upgrade?feature=google-analytics',
+		);
+
+		return array(
+			'its plans'       => array( $plans, $plans ),
+			'nothing to sell' => array(
+				array( 'url' => '' ),
+				array(
+					'path' => '',
+					'name' => '',
+					'url'  => '',
+				),
+			),
+			'no answer'       => array( array(), null ),
+		);
+	}
+
+	/**
+	 * Without the plan feature the row stays wherever the host answers, with the host's upgrade in place of the panel.
+	 *
+	 * @param array      $answer   What the host's filter merges into the upgrade.
+	 * @param array|null $expected The row's upgrade, or null for no row.
+	 * @dataProvider provide_host_answers
+	 */
+	#[DataProvider( 'provide_host_answers' )]
+	public function test_plan_without_the_feature_lists_the_row_with_the_hosts_upgrade( $answer, $expected ) {
+		$GLOBALS['my_jetpack_test_site_features'] = array();
+		add_filter(
+			'jetpack_feature_upgrade',
+			static function ( $upgrade, $slug ) use ( $answer ) {
+				return Google_Analytics_Settings::SLUG === $slug ? $answer + $upgrade : $upgrade;
+			},
+			10,
+			2
+		);
+
+		$entries = Main_Features::get_settings_entries();
+
+		$this->assertSame( null === $expected ? array() : array( 'inactive' ), array_column( $entries, 'status' ) );
+		$this->assertSame( $expected, $entries[0]['upgrade'] ?? null );
 	}
 
 	/**
