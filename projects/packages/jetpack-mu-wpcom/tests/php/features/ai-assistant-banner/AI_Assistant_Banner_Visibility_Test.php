@@ -60,30 +60,13 @@ class AI_Assistant_Banner_Visibility_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Free sites keep the banner hidden while waiting for the localized MCP decision.
+	 * The banner starts hidden until the localized MCP check.
 	 */
-	public function test_free_site_banner_starts_hidden() {
-		Constants::set_constant( 'IS_WPCOM', true );
-
+	public function test_banner_starts_hidden() {
 		ob_start();
 		wpcom_render_ai_assistant_banner();
 		$markup = ob_get_clean();
 
-		$this->assertMatchesRegularExpression( '/id="wpcom-ai-assistant-banner"[^>]* hidden>/', $markup );
-	}
-
-	/**
-	 * Atomic sites keep the banner hidden until the localized MCP check when the Agent is on.
-	 */
-	public function test_atomic_banner_starts_hidden_when_agent_is_enabled() {
-		update_option( 'big_sky_enable', '1' );
-		$this->simulate_big_sky_plan();
-
-		ob_start();
-		wpcom_render_ai_assistant_banner();
-		$markup = ob_get_clean();
-
-		$this->assertStringContainsString( 'id="wpcom-ai-assistant-banner"', $markup );
 		$this->assertMatchesRegularExpression( '/id="wpcom-ai-assistant-banner"[^>]* hidden>/', $markup );
 	}
 
@@ -141,18 +124,23 @@ class AI_Assistant_Banner_Visibility_Test extends \WorDBless\BaseTestCase {
 		define( 'IS_ATOMIC', true );
 		$cache_key = 'wpcom_ai_banner_mcp_' . get_current_blog_id() . '_' . get_current_user_id();
 		set_transient( $cache_key, 'off', 5 * MINUTE_IN_SECONDS );
-		update_option( 'big_sky_enable', '1' );
-		$this->simulate_big_sky_plan();
 
 		$data = wpcom_ai_assistant_banner_script_data( 'dashboard' );
 		$this->assertSame( wpcom_ai_assistant_banner_tracks_props( 'dashboard' ), $data['trackProps'] );
 		$this->assertSame( '1', $data['shouldShowBanner'] );
 
-		set_transient( $cache_key, 'unavailable', 5 * MINUTE_IN_SECONDS );
+		$this->simulate_big_sky_plan();
+		update_option( 'big_sky_enable', '1' );
 		$this->assertSame( '0', wpcom_ai_assistant_banner_script_data( 'dashboard' )['shouldShowBanner'] );
 
 		update_option( 'big_sky_enable', '0' );
 		$this->assertSame( '1', wpcom_ai_assistant_banner_script_data( 'dashboard' )['shouldShowBanner'] );
+
+		set_transient( $cache_key, 'on', 5 * MINUTE_IN_SECONDS );
+		$this->assertSame( '0', wpcom_ai_assistant_banner_script_data( 'dashboard' )['shouldShowBanner'] );
+
+		set_transient( $cache_key, 'unavailable', 5 * MINUTE_IN_SECONDS );
+		$this->assertSame( '0', wpcom_ai_assistant_banner_script_data( 'dashboard' )['shouldShowBanner'] );
 		$this->assertEmpty( get_user_meta( get_current_user_id(), 'wpcom_ai_assistant_banner_dismissed', true ) );
 	}
 

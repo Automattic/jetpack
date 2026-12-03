@@ -7,28 +7,6 @@
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
-use Automattic\Jetpack\Jetpack_Mu_Wpcom\Expiry_Notices\Expiry_Data;
-use Automattic\Jetpack\Status\Host;
-
-/**
- * Whether the site is on the Free plan: a Simple site with no paid plan bundle. Atomic sites always have one.
- *
- * Fails closed when the purchases helper is missing: an empty list would otherwise read as Free.
- *
- * @return bool
- */
-function jetpack_mu_wpcom_is_free_site() {
-	if ( ! ( new Host() )->is_wpcom_simple() || ! function_exists( 'wpcom_expiry_get_purchases' ) ) {
-		return false;
-	}
-
-	// Real plan bundles only, as in AI_Launchpad_Difm_Offer::has_eligible_plan().
-	$bundles = wp_list_filter( (array) wpcom_expiry_get_purchases(), array( 'product_type' => 'bundle' ) );
-	$plan    = Expiry_Data::pick_primary_plan_purchase( $bundles );
-	$slug    = $plan && isset( $plan->product_slug ) && is_string( $plan->product_slug ) ? $plan->product_slug : 'free_plan';
-
-	return 'free_plan' === $slug;
-}
 
 /**
  * Whether the site has a plan that grants the Big Sky feature.
