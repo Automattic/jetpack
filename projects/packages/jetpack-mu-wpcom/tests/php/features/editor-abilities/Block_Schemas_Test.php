@@ -59,7 +59,7 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A client schema with every field the compact form reads.
+	 * A client schema as the editor sends it, with fields the compact form drops.
 	 *
 	 * @param array $overrides Keys to replace.
 	 * @return array
@@ -70,6 +70,8 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 				'name'           => 'acme/group',
 				'title'          => 'Group',
 				'description'    => 'Gather blocks in a layout container.',
+				'category'       => 'design',
+				'keywords'       => array( 'container' ),
 				'styles'         => array(
 					array(
 						'name'  => 'rounded',
@@ -83,6 +85,8 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 						'icon'  => '<svg></svg>',
 					),
 				),
+				'supports'       => array( 'align' => array( 'wide', 'full' ) ),
+				'example'        => array( 'attributes' => array() ),
 				'attributes'     => array(
 					'tagName'         => array(
 						'type'    => 'string',
@@ -237,12 +241,40 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Third-party blocks can set a border feature to any value, not only `true`.
+	 * Block supports and the style groups they give.
+	 *
+	 * @return array
 	 */
-	public function test_a_non_boolean_border_feature_still_counts(): void {
-		$compact = $this->compact_registered( 'acme/card', array( 'supports' => array( '__experimentalBorder' => array( 'radius' => 1 ) ) ) );
+	public static function style_supports(): array {
+		$supports = array(
+			'color'      => array( 'color' => array( 'text' => true ) ),
+			'spacing'    => array( 'spacing' => array( 'padding' => true ) ),
+			// Third-party blocks can set a border feature to any value, not only `true`.
+			'border'     => array( '__experimentalBorder' => array( 'radius' => 1 ) ),
+			'typography' => array( 'typography' => array( 'fontSize' => true ) ),
+			'background' => array( 'background' => array( 'backgroundImage' => true ) ),
+		);
 
-		$this->assertSame( array( 'border' ), $compact['styleSupports'] );
+		$cases = array();
+		foreach ( $supports as $group => $support ) {
+			$cases[ $group ] = array( $support, array( $group ) );
+		}
+
+		$cases['all, in order'] = array( array_merge( ...array_reverse( array_values( $supports ) ) ), Block_Schemas::STYLE_GROUPS );
+
+		return $cases;
+	}
+
+	/**
+	 * @param array    $supports Block supports.
+	 * @param string[] $expected Style groups.
+	 * @dataProvider style_supports
+	 */
+	#[DataProvider( 'style_supports' )]
+	public function test_style_groups_follow_the_block_supports( array $supports, array $expected ): void {
+		$compact = $this->compact_registered( 'acme/styled', array( 'supports' => $supports ) );
+
+		$this->assertSame( $expected, $compact['styleSupports'] );
 	}
 
 	/**
@@ -263,7 +295,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 		);
 
 		$this->assertSame( 'number=15', $compact['attrs']['padding'] );
-		$this->assertSame( array( 'spacing' ), $compact['styleSupports'] );
 	}
 
 	/**
