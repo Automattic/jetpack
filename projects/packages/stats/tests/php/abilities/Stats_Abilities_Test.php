@@ -1833,6 +1833,106 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
 	}
 
+	/**
+	 * Download-history inputs, with the WordPress.com read and the page each one returns.
+	 *
+	 * @return array<string, array{0: array, 1: array, 2: string, 3: string, 4: ?string}> Input, get_visits args, `from`, `to`, `next_from`.
+	 */
+	public static function download_history_cases(): array {
+		return array(
+			'months since the site was created' => array(
+				array( 'to' => '2026-11-30' ),
+				array( 'month', 81, '2026-11-30' ),
+				'2020-03-15',
+				'2026-11-30',
+				null,
+			),
+			'days beyond one page'              => array(
+				array(
+					'period' => 'day',
+					'from'   => '2025-01-01',
+					'to'     => '2026-11-30',
+				),
+				array( 'day', 366, '2026-01-01' ),
+				'2025-01-01',
+				'2026-01-01',
+				'2026-01-02',
+			),
+			'weeks from a Wednesday'            => array(
+				array(
+					'period' => 'week',
+					'from'   => '2026-11-04',
+					'to'     => '2026-11-30',
+				),
+				array( 'week', 5, '2026-11-30' ),
+				'2026-11-04',
+				'2026-11-30',
+				null,
+			),
+			'quarters'                          => array(
+				array(
+					'period' => 'quarter',
+					'from'   => '2025-02-10',
+					'to'     => '2026-11-30',
+				),
+				array( 'quarter', 8, '2026-11-30' ),
+				'2025-02-10',
+				'2026-11-30',
+				null,
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider download_history_cases
+	 */
+	#[DataProvider( 'download_history_cases' )]
+	public function test_download_history_pages_the_whole_history_on_a_limited_plan( array $input, array $read, string $from, string $to, ?string $next_from ): void {
+		// A new free site, which the other readers limit to the last 30 days.
+		add_filter(
+			'jetpack_stats_plan_window_start',
+			static function () {
+				return '2020-01-01';
+			}
+		);
+		set_transient( 'jetpack_assumed_site_creation_date', '2020-03-15 10:00:00' );
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => array( 'akismet' ) ) ) );
+		$requests = $this->filter_wpcom_stats(
+			array(
+				'get_visits' => array(
+					'fields' => array( 'period', 'views', 'visitors', 'likes', 'comments' ),
+					'data'   => array( array( '2020-03-01', 10, 4, 1, 2 ) ),
+				),
+			)
+		);
+
+		$result = Stats_Abilities::download_history( $input );
+
+		remove_all_filters( 'jetpack_stats_plan_window_start' );
+		delete_transient( 'jetpack_assumed_site_creation_date' );
+		delete_option( 'jetpack_active_plan' );
+		$this->assertSame(
+			array(
+				'unit'        => $read[0],
+				'quantity'    => $read[1],
+				'date'        => $read[2],
+				'stat_fields' => 'views,visitors,likes,comments',
+			),
+			$requests['get_visits']
+		);
+		$this->assertSame( array( $from, $to, $next_from ), array( $result['from'], $result['to'], $result['next_from'] ) );
+		$this->assertSame(
+			array(
+				'date'     => '2020-03-01',
+				'views'    => 10,
+				'visitors' => 4,
+				'likes'    => 1,
+				'comments' => 2,
+			),
+			$result['series'][0]
+		);
+	}
+
 	public function test_get_top_content_names_a_type_the_plan_lacks(): void {
 		$this->filter_wpcom_stats(
 			array(
