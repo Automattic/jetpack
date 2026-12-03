@@ -16,18 +16,50 @@ use PHPUnit\Framework\Attributes\DataProvider;
 class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 
 	/**
-	 * Run a private method.
+	 * Block types this test registered.
 	 *
-	 * @param string $method Method name.
-	 * @param mixed  $arg    Its argument.
-	 * @return array
+	 * @var string[]
 	 */
-	private static function call( string $method, $arg ): array {
-		return ( new ReflectionMethod( Block_Schemas::class, $method ) )->invoke( null, $arg );
+	private array $registered = array();
+
+	/**
+	 * Unregister the test's block types.
+	 */
+	protected function tearDown(): void {
+		foreach ( $this->registered as $name ) {
+			unregister_block_type( $name );
+		}
+		parent::tearDown();
 	}
 
 	/**
-	 * A schema in the shape serialize_block_type() returns.
+	 * The compact form of a client-supplied schema, which stands in for an unregistered block.
+	 *
+	 * @param array $schema Schema in the shape the editor sends.
+	 * @return array
+	 */
+	private static function compact( array $schema ): array {
+		return Block_Schemas::compact_schemas_for( array( $schema['name'] ), array( $schema ) )[ $schema['name'] ];
+	}
+
+	/**
+	 * The compact form of a block type, registered for the test unless it already is.
+	 *
+	 * @param string $name Block name.
+	 * @param array  $args Block type arguments.
+	 * @return array
+	 */
+	private function compact_registered( string $name, array $args = array() ): array {
+		if ( ! WP_Block_Type_Registry::get_instance()->is_registered( $name ) ) {
+			register_block_type( $name, $args );
+			$this->registered[] = $name;
+		}
+
+		return Block_Schemas::compact_schemas_for( array( $name ) )[ $name ];
+	}
+
+	/**
+	 * A client schema with every field the compact form reads.
 	 *
 	 * @param array $overrides Keys to replace.
 	 * @return array
@@ -35,11 +67,9 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	private static function verbose_schema( array $overrides = array() ): array {
 		return array_merge(
 			array(
-				'name'           => 'core/group',
+				'name'           => 'acme/group',
 				'title'          => 'Group',
 				'description'    => 'Gather blocks in a layout container.',
-				'category'       => 'design',
-				'keywords'       => array( 'container' ),
 				'styles'         => array(
 					array(
 						'name'  => 'rounded',
@@ -53,9 +83,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 						'icon'  => '<svg></svg>',
 					),
 				),
-				'supports'       => array( 'align' => array( 'wide', 'full' ) ),
-				'example'        => array( 'attributes' => array() ),
-				'style'          => 'wp-block-group',
 				'attributes'     => array(
 					'tagName'         => array(
 						'type'    => 'string',
@@ -85,11 +112,9 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	}
 
 	public function test_keeps_only_what_an_editing_agent_acts_on(): void {
-		$compact = self::call( 'compact_schema', self::verbose_schema() );
-
 		$this->assertSame(
 			array(
-				'name'          => 'core/group',
+				'name'          => 'acme/group',
 				'title'         => 'Group',
 				'description'   => 'Gather blocks in a layout container.',
 				'attrs'         => array(
@@ -101,7 +126,7 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 				'blockStyles'   => array( 'rounded' ),
 				'variations'    => array( 'group-row' ),
 			),
-			$compact
+			self::compact( self::verbose_schema() )
 		);
 	}
 
@@ -130,7 +155,7 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	 */
 	#[DataProvider( 'optional_fields' )]
 	public function test_optional_fields( array $overrides, string $key, $expected ): void {
-		$compact = self::call( 'compact_schema', self::verbose_schema( $overrides ) );
+		$compact = self::compact( self::verbose_schema( $overrides ) );
 
 		$this->assertSame( $expected, $compact[ $key ] ?? null );
 	}
@@ -169,14 +194,13 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	 */
 	#[DataProvider( 'attributes' )]
 	public function test_attribute_reads_as_in_block_json( array $attribute, string $expected ): void {
-		$compact = self::call( 'compact_schema', self::verbose_schema( array( 'attributes' => array( 'x' => $attribute ) ) ) );
+		$compact = self::compact( self::verbose_schema( array( 'attributes' => array( 'x' => $attribute ) ) ) );
 
 		$this->assertSame( $expected, $compact['attrs']['x'] );
 	}
 
 	public function test_every_compact_key_and_style_group_is_documented(): void {
-		$compact = self::call(
-			'compact_schema',
+		$compact = self::compact(
 			self::verbose_schema(
 				array(
 					'allowed_blocks'          => array( 'core/column' ),
@@ -216,9 +240,7 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	 * Third-party blocks can set a border feature to any value, not only `true`.
 	 */
 	public function test_a_non_boolean_border_feature_still_counts(): void {
-		$block = new WP_Block_Type( 'acme/card', array( 'supports' => array( '__experimentalBorder' => array( 'radius' => 1 ) ) ) );
-
-		$compact = self::call( 'compact_schema', self::call( 'serialize_block_type', $block ) );
+		$compact = $this->compact_registered( 'acme/card', array( 'supports' => array( '__experimentalBorder' => array( 'radius' => 1 ) ) ) );
 
 		$this->assertSame( array( 'border' ), $compact['styleSupports'] );
 	}
@@ -227,7 +249,7 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	 * A block's own `padding` setting stays beside `style.spacing`, as `jetpack/subscriptions` has one.
 	 */
 	public function test_keeps_a_blocks_own_spacing_attributes(): void {
-		$block = new WP_Block_Type(
+		$compact = $this->compact_registered(
 			'acme/signup',
 			array(
 				'supports'   => array( 'spacing' => array( 'padding' => true ) ),
@@ -239,8 +261,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 				),
 			)
 		);
-
-		$compact = self::call( 'compact_schema', self::call( 'serialize_block_type', $block ) );
 
 		$this->assertSame( 'number=15', $compact['attrs']['padding'] );
 		$this->assertSame( array( 'spacing' ), $compact['styleSupports'] );
@@ -269,7 +289,7 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	 */
 	#[DataProvider( 'corrected_blocks' )]
 	public function test_note_keeps_its_facts( string $block, array $phrases ): void {
-		$note = self::call( 'serialize_block_type', new WP_Block_Type( $block, array() ) )['additional_instructions']['instructions'];
+		$note = $this->compact_registered( $block )['note'];
 
 		foreach ( $phrases as $phrase ) {
 			$this->assertStringContainsString( $phrase, $note );
@@ -277,8 +297,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	}
 
 	public function test_blocks_without_a_note_get_none(): void {
-		$serialized = self::call( 'serialize_block_type', new WP_Block_Type( 'core/paragraph', array() ) );
-
-		$this->assertArrayNotHasKey( 'additional_instructions', $serialized );
+		$this->assertArrayNotHasKey( 'note', $this->compact_registered( 'acme/plain' ) );
 	}
 }

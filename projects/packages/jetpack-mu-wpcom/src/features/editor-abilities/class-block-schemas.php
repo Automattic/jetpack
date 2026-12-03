@@ -312,13 +312,8 @@ FORMAT;
 			'name'           => $block_type->name,
 			'title'          => $block_type->title,
 			'description'    => $block_type->description,
-			'category'       => $block_type->category,
-			'keywords'       => $block_type->keywords,
 			'styles'         => $block_type->styles,
 			'variations'     => $block_type->variations,
-			'supports'       => $block_type->supports,
-			'example'        => $block_type->example,
-			'style'          => $block_type->style,
 			'attributes'     => $block_type->attributes,
 			'allowed_blocks' => $block_type->allowed_blocks,
 		);
@@ -589,13 +584,12 @@ FORMAT;
 	/**
 	 * Whether the block supports a border feature, as Gutenberg's gutenberg_has_border_feature_support() decides.
 	 *
-	 * @param \WP_Block_Type $block_type    Block type to check for support.
-	 * @param string         $feature       Name of the feature to check support for.
-	 * @param mixed          $default_value Fallback value for feature support, defaults to false.
+	 * @param \WP_Block_Type $block_type Block type to check for support.
+	 * @param string         $feature    Name of the feature to check support for.
 	 * @return bool Whether or not the feature is supported.
 	 */
-	private static function has_border_feature_support( \WP_Block_Type $block_type, string $feature, $default_value = false ): bool {
-		$block_type_supports_border = $block_type->supports['__experimentalBorder'] ?? $default_value;
+	private static function has_border_feature_support( \WP_Block_Type $block_type, string $feature ): bool {
+		$block_type_supports_border = $block_type->supports['__experimentalBorder'] ?? false;
 		if ( true === $block_type_supports_border ) {
 			return true;
 		}
@@ -603,10 +597,10 @@ FORMAT;
 		// Cast: a block can set a feature to any value, and strict types would throw on a non-bool.
 		$border_support = $block_type->supports['__experimentalBorder'] ?? array();
 		if ( is_array( $border_support ) ) {
-			return (bool) ( $border_support[ $feature ] ?? $default_value );
+			return (bool) ( $border_support[ $feature ] ?? false );
 		}
 
-		return (bool) $default_value;
+		return false;
 	}
 
 	/**

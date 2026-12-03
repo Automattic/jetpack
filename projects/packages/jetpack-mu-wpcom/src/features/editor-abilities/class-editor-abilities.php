@@ -26,27 +26,21 @@ class Editor_Abilities extends Registrar {
 	);
 
 	/**
-	 * Registered unless the site turns Jetpack's abilities off.
-	 *
-	 * @return bool
+	 * {@inheritDoc}
 	 */
 	protected static function enabled_by_default(): bool {
 		return true;
 	}
 
 	/**
-	 * The category slug.
-	 *
-	 * @return string
+	 * {@inheritDoc}
 	 */
 	public static function get_category_slug(): string {
 		return 'site-editing';
 	}
 
 	/**
-	 * The category definition.
-	 *
-	 * @return array
+	 * {@inheritDoc}
 	 */
 	public static function get_category_definition(): array {
 		return array(
@@ -56,9 +50,7 @@ class Editor_Abilities extends Registrar {
 	}
 
 	/**
-	 * The ability definitions.
-	 *
-	 * @return array
+	 * {@inheritDoc}
 	 */
 	public static function get_abilities(): array {
 		return array(
