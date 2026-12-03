@@ -703,6 +703,7 @@ class Playground_DB_Importer {
 	private function finish_table_types_map( string $table_name, array $map, bool $has_autoinc, array $field_names, array $formats ): array {
 		// Hot fix: add the missing index sizes. The fixes are listed under the `wp_` prefix.
 		$map = $this->hot_fix_missing_indexes( 'wp_' . $this->get_input_table_name( $table_name ), $map );
+		$map = $this->fit_column_lengths( $table_name, $map );
 		$map = $this->fit_row_size( $map );
 		$map = $this->fit_index_size( $map );
 
@@ -752,6 +753,58 @@ class Playground_DB_Importer {
 		}
 
 		return $geometry;
+	}
+
+	/**
+	 * Widen the CHAR and VARCHAR columns to fit their longest value, in bytes, in a single-byte charset.
+	 *
+	 * A latin1 `char(N)` holds N bytes, while SQLite holds N characters, so multibyte values, like VikBooking's
+	 * Greek state codes, get truncated. In a UNIQUE key the truncated values collide, and with `UNIQUE_CHECKS=0`
+	 * MariaDB fails the restore with `ERROR 1180 ... during COMMIT`.
+	 *
+	 * @param string $table_name The SQLite table name.
+	 * @param array  $map        The columns and indices map.
+	 *
+	 * @return array
+	 */
+	private function fit_column_lengths( string $table_name, array $map ): array {
+		if ( 1 !== $this->get_bytes_per_char() ) {
+			return $map;
+		}
+
+		$columns = array();
+		$fields  = array();
+
+		foreach ( $map as $i => $column ) {
+			if ( array_key_exists( 'sqlite_type', $column ) && preg_match( '/^(?:var)?char\((\d+)\)/i', (string) $column['type'], $matches ) ) {
+				$columns[ $i ] = (int) $matches[1];
+				$fields[]      = 'MAX(LENGTH(CAST("' . str_replace( '"', '""', $column['name'] ) . '" AS BLOB)))';
+			}
+		}
+
+		if ( empty( $fields ) ) {
+			return $map;
+		}
+
+		$lengths = $this->db->querySingle( 'SELECT ' . implode( ', ', $fields ) . ' FROM "' . str_replace( '"', '""', $table_name ) . '"', true );
+
+		if ( ! is_array( $lengths ) ) {
+			return $map;
+		}
+
+		$lengths = array_combine( array_keys( $columns ), array_values( $lengths ) );
+
+		foreach ( $columns as $i => $length ) {
+			$bytes = (int) $lengths[ $i ];
+
+			if ( $bytes > $length ) {
+				// A CHAR column holds 255 characters, at most.
+				$type              = $bytes > 255 ? preg_replace( '/^char/i', 'varchar', $map[ $i ]['type'] ) : $map[ $i ]['type'];
+				$map[ $i ]['type'] = preg_replace( '/\(\d+\)/', '(' . $bytes . ')', $type, 1 );
+			}
+		}
+
+		return $map;
 	}
 
 	/**
