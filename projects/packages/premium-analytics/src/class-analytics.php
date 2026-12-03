@@ -390,7 +390,7 @@ class Analytics {
 		require_once __DIR__ . '/parsely-prompts.php';
 		configure_parsely_prompts();
 
-		// The promo slot, for the options menu and Settings.
+		// The promo slot, for the options menu, Settings and the foot of a dashboard section.
 		require_once __DIR__ . '/promos.php';
 		configure_promos();
 

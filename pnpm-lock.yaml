@@ -4446,6 +4446,9 @@ importers:
       '@jetpack-premium-analytics/init':
         specifier: link:packages/init
         version: link:packages/init
+      '@jetpack-premium-analytics/parsely-promo-card':
+        specifier: link:packages/parsely-promo-card
+        version: link:packages/parsely-promo-card
       '@jetpack-premium-analytics/routing':
         specifier: link:packages/routing
         version: link:packages/routing
