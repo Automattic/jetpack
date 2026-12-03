@@ -3,7 +3,7 @@ import { bindIncludedInstall, type Strings } from './included-install.ts';
 
 declare global {
 	interface Window {
-		wpcomMarketplaceIncluded?: { tabUrl: string; strings: Strings };
+		wpcomMarketplaceIncluded?: { atomicTabUrl: string; strings: Strings };
 	}
 }
 
@@ -21,7 +21,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			apiFetch: options => apiFetch( options ),
 			sleep: ms => new Promise( resolve => setTimeout( resolve, ms ) ),
 			now: () => Date.now(),
-			tabUrl: config.tabUrl,
+			atomicTabUrl: config.atomicTabUrl,
 			strings: config.strings,
 		},
 		{

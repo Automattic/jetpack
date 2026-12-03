@@ -17,7 +17,7 @@ const strings = {
 	transferFailed: 'Transfer failed',
 };
 
-const TAB_URL = 'https://example.org/wp-admin/plugin-install.php?tab=wpcom-marketplace';
+const ATOMIC_TAB_URL = 'https://example.org/wp-admin/plugin-install.php?tab=wpcom-marketplace';
 
 type Request = { path: string; method?: string };
 
@@ -40,7 +40,7 @@ function fakes( answer: ( request: Request, now: number ) => unknown ) {
 			clock += ms;
 		},
 		now: () => clock,
-		tabUrl: TAB_URL,
+		atomicTabUrl: ATOMIC_TAB_URL,
 		strings,
 	};
 
@@ -126,7 +126,7 @@ describe( 'installIncluded', () => {
 		assert.deepEqual( await installIncluded( 'woocommerce-bookings', deps ), { kind: 'reload' } );
 	} );
 
-	it( 'polls the transfer after transferring, and goes to the tab URL from PHP once it completes', async () => {
+	it( 'polls the transfer after transferring, and goes to the Atomic tab URL from PHP once it completes', async () => {
 		const statuses: string[] = [];
 		const { deps, requests, posts } = fakes( ( request, now ) => {
 			if ( request.method === 'POST' ) {
@@ -139,7 +139,7 @@ describe( 'installIncluded', () => {
 			await installIncluded( 'woocommerce-bookings', deps, text => statuses.push( text ) ),
 			{
 				kind: 'navigate',
-				url: TAB_URL,
+				url: ATOMIC_TAB_URL,
 			}
 		);
 		assert.deepEqual( statuses, [ 'Setting up' ] );
@@ -321,14 +321,14 @@ describe( 'bindIncludedInstall', () => {
 		assert.deepEqual( actions, [] );
 	} );
 
-	it( 'goes to the tab URL when the transfer completes', async () => {
+	it( 'goes to the Atomic tab URL when the transfer completes', async () => {
 		const { actions, click } = page( request =>
 			request.method === 'POST' ? { status: 'transferring' } : { status: 'completed' }
 		);
 
 		await click();
 
-		assert.deepEqual( actions, [ TAB_URL ] );
+		assert.deepEqual( actions, [ ATOMIC_TAB_URL ] );
 	} );
 
 	it( 'keeps the button off after the plugin poll runs out, so only a reload follows', async () => {

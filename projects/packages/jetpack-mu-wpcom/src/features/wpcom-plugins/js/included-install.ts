@@ -16,7 +16,7 @@ export type Deps = {
 	apiFetch: ApiFetch;
 	sleep: ( ms: number ) => Promise< void >;
 	now: () => number;
-	tabUrl: string;
+	atomicTabUrl: string;
 	strings: Strings;
 };
 
@@ -93,7 +93,7 @@ export async function pollTransfer( deps: Deps ): Promise< Outcome > {
 			const status = transfer?.status ?? '';
 
 			if ( TRANSFER_DONE.includes( status ) ) {
-				return { kind: 'navigate', url: deps.tabUrl };
+				return { kind: 'navigate', url: deps.atomicTabUrl };
 			}
 			if ( TRANSFER_FAILED.includes( status ) ) {
 				break;

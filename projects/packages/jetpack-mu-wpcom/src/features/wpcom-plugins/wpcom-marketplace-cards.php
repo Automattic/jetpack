@@ -367,8 +367,9 @@ function wpcom_marketplace_card_assets() {
 		$handle,
 		'wpcomMarketplaceIncluded',
 		array(
-			'tabUrl'  => wpcom_marketplace_tab_url(),
-			'strings' => array(
+			// Not admin_url(): Simple rewrites this page's admin URLs to its own screen, and after the transfer the site has core's.
+			'atomicTabUrl' => add_query_arg( 'tab', WPCOM_MARKETPLACE_TAB, site_url( 'wp-admin/plugin-install.php', 'admin' ) ),
+			'strings'      => array(
 				'installing'     => __( 'Installing…', 'jetpack-mu-wpcom' ),
 				'transferring'   => __( 'Setting up your site for this plugin. This can take a few minutes.', 'jetpack-mu-wpcom' ),
 				'error'          => __( 'The plugin could not be installed. Please try again.', 'jetpack-mu-wpcom' ),

@@ -287,16 +287,26 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The install script loads with the cards, with the tab's URL to land on after a transfer.
+	 * The install script loads with the cards, with core's tab to land on after a transfer.
+	 *
+	 * Simple rewrites admin URLs for this page to its own screen, which the site no longer has once it is Atomic.
 	 */
 	public function test_the_cards_load_the_included_install_script() {
+		$simple = static function ( $url ) {
+			return str_replace( 'plugin-install.php', 'plugins.php?page=wpcom-install-plugin', $url );
+		};
+		add_filter( 'admin_url', $simple );
 		wpcom_marketplace_card_assets();
+		remove_filter( 'admin_url', $simple );
+
+		$data = (string) wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-marketplace-included-install', 'data' );
 
 		$this->assertTrue( wp_script_is( 'jetpack-mu-wpcom-wpcom-marketplace-included-install', 'enqueued' ) );
 		$this->assertStringContainsString(
-			'tab=wpcom-marketplace',
-			(string) wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-marketplace-included-install', 'data' )
+			'"atomicTabUrl":' . wp_json_encode( site_url( 'wp-admin/plugin-install.php?tab=wpcom-marketplace' ), JSON_UNESCAPED_SLASHES ),
+			$data
 		);
+		$this->assertStringNotContainsString( 'wpcom-install-plugin', $data );
 	}
 
 	/**
