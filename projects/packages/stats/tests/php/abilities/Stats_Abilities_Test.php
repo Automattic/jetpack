@@ -656,6 +656,16 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			'video no video'   => array( 'get_video_stats', array( 'video_id' => 999999 ), 'jetpack_stats_video_not_found' ),
 			'video private'    => array( 'get_video_stats', array( 'video_id' => 'private' ), 'jetpack_stats_video_not_found' ),
 			'ads date'         => array( 'get_ad_stats', array( 'date' => $bad_day ), 'jetpack_stats_invalid_date' ),
+			'history from'     => array( 'download_history', array( 'from' => $bad_day ), 'jetpack_stats_invalid_date' ),
+			'history to'       => array( 'download_history', array( 'to' => $bad_day ), 'jetpack_stats_invalid_date' ),
+			'history order'    => array(
+				'download_history',
+				array(
+					'from' => '2026-05-02',
+					'to'   => '2026-05-01',
+				),
+				'jetpack_stats_invalid_date',
+			),
 		);
 	}
 
@@ -1877,6 +1887,17 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				),
 				array( 'quarter', 8, '2026-11-30' ),
 				'2025-02-10',
+				'2026-11-30',
+				null,
+			),
+			'years'                             => array(
+				array(
+					'period' => 'year',
+					'from'   => '2020-03-15',
+					'to'     => '2026-11-30',
+				),
+				array( 'year', 7, '2026-11-30' ),
+				'2020-03-15',
 				'2026-11-30',
 				null,
 			),
