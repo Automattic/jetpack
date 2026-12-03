@@ -1818,7 +1818,7 @@ class Manager {
 
 		// A local hint that spares an obvious refusal a round trip. WordPress.com is asked anyway
 		// whenever this passes, and its answer is the one that decides.
-		if ( Utils::get_wpcom_user_id( get_current_user_id() ) !== (int) $anchor['wpcom_user_id'] ) {
+		if ( ! $this->current_user_holds_anchor() ) {
 			return $this->protected_owner_release_refused();
 		}
 
