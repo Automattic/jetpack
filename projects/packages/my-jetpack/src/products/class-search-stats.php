@@ -169,7 +169,7 @@ class Search_Stats {
 			return $results;
 		}
 
-		// Through type_status_date, every row is a random read to check the password; a full scan reads them in order.
+		// Force a full table scan; otherwise MySQL looks up each row separately to check post_password.
 		$query = "SELECT post_type, post_status, COUNT( * ) AS num_posts
 		FROM {$wpdb->posts} FORCE INDEX ( PRIMARY )
 		WHERE post_password = ''
