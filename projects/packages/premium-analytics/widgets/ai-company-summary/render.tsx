@@ -1,6 +1,7 @@
 /**
  * External dependencies
  */
+import { Stack } from '@jetpack-premium-analytics/externals';
 import {
 	HEADLINE_COUNT_FORMAT,
 	MetricTabsChart,
@@ -67,7 +68,7 @@ function AiCompanySummaryInner( { chartType }: { chartType: MetricTabsChartType 
 	}
 
 	return (
-		<div className={ styles.root }>
+		<Stack direction="column" className={ styles.root }>
 			<WidgetState
 				isLoading={ isLoading }
 				isFetching={ isFetching }
@@ -91,7 +92,7 @@ function AiCompanySummaryInner( { chartType }: { chartType: MetricTabsChartType 
 					tickResolution={ period }
 				/>
 			</WidgetState>
-		</div>
+		</Stack>
 	);
 }
 

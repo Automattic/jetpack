@@ -4,13 +4,14 @@
 import {
 	EDGE_ROLLUP_MAX_DAYS,
 	normalizeReportParams,
+	useSiteDay,
 	useStatsAiCompanies,
 	type ReportParams,
 } from '@jetpack-premium-analytics/data';
 import { dateToISOStringWithLocalTZ, localTZDate } from '@jetpack-premium-analytics/datetime';
 import { useCallback, useMemo } from '@wordpress/element';
 import { useSearch } from '@wordpress/route';
-import { startOfDay, subDays } from 'date-fns';
+import { subDays } from 'date-fns';
 /**
  * Internal dependencies
  */
@@ -24,15 +25,16 @@ export type AiCompanySummary = EntitySummary & {
 };
 
 /**
- * The longest window the edge serves in one request, ending today, in whole site days.
+ * The longest window the edge serves in one request, ending on the given site day, in whole site days.
  *
+ * @param siteDay - The start of the site's current day.
  * @return The window as report params.
  */
-function edgeHistoryParams(): ReportParams {
-	const today = localTZDate();
+function edgeHistoryParams( siteDay: number ): ReportParams {
+	const today = localTZDate( siteDay );
 
 	return {
-		from: dateToISOStringWithLocalTZ( startOfDay( subDays( today, EDGE_ROLLUP_MAX_DAYS - 1 ) ) ),
+		from: dateToISOStringWithLocalTZ( subDays( today, EDGE_ROLLUP_MAX_DAYS - 1 ) ),
 		to: dateToISOStringWithLocalTZ( today ),
 		interval: 'day',
 	};
@@ -48,11 +50,13 @@ function edgeHistoryParams(): ReportParams {
  */
 export function useAiCompanySummary( companyKey: string ): AiCompanySummary {
 	const search = useSearch( { strict: false } );
-	const windowParams = useMemo(
-		() => normalizeReportParams( search as Parameters< typeof normalizeReportParams >[ 0 ] ),
-		[ search ]
-	);
-	const historyParams = useMemo( edgeHistoryParams, [] );
+	// A preset and the history both end today, so each is read again when the site day turns.
+	const siteDay = useSiteDay();
+	const windowParams = useMemo( () => {
+		void siteDay;
+		return normalizeReportParams( search as Parameters< typeof normalizeReportParams >[ 0 ] );
+	}, [ search, siteDay ] );
+	const historyParams = useMemo( () => edgeHistoryParams( siteDay ), [ siteDay ] );
 
 	const inWindow = useStatsAiCompanies( windowParams );
 	const windowCompany = inWindow.primary.data?.data.find( provider => provider.key === companyKey );
