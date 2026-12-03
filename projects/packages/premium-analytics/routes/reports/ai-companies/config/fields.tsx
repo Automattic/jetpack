@@ -18,8 +18,6 @@ const COUNT_FORMAT: DataFormat = {
 /**
  * DataViews field config for the AI companies records table.
  *
- * None of them sorts, so Unattributed stays last instead of entering the ranking.
- *
  * @return The field config.
  */
 export function getAiCompanyFields(): Field< AiCompanyRecord >[] {
@@ -29,7 +27,6 @@ export function getAiCompanyFields(): Field< AiCompanyRecord >[] {
 			label: __( 'Company', 'jetpack-premium-analytics-pkg' ),
 			enableGlobalSearch: true,
 			enableHiding: false,
-			enableSorting: false,
 			getValue: ( { item } ) => item.label,
 			render: ( { item } ) =>
 				item.parentId ? (
@@ -41,7 +38,6 @@ export function getAiCompanyFields(): Field< AiCompanyRecord >[] {
 		{
 			id: 'requests',
 			label: __( 'Crawl requests', 'jetpack-premium-analytics-pkg' ),
-			enableSorting: false,
 			getValue: ( { item } ) => item.requests,
 			render: ( { item } ) => (
 				<MetricValue value={ item.requests } dataFormat={ COUNT_FORMAT } fontSize="md" />
@@ -50,7 +46,6 @@ export function getAiCompanyFields(): Field< AiCompanyRecord >[] {
 		{
 			id: 'blocked',
 			label: __( 'Blocked', 'jetpack-premium-analytics-pkg' ),
-			enableSorting: false,
 			getValue: ( { item } ) => item.blocked,
 			render: ( { item } ) => (
 				<MetricValue

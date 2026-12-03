@@ -50,7 +50,7 @@ function getParentId( item: AiCompanyRecord ): string | undefined {
 	return item.parentId;
 }
 
-// No sort: the rows keep the template's ranking, with Unattributed last.
+// No default sort: the rows arrive ranked with Unattributed last, and user sorting stays within levels.
 const RECORDS_VIEW = {
 	fields: [ 'company', 'requests', 'blocked' ],
 	layout: {
