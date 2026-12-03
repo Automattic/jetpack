@@ -1,7 +1,11 @@
 /**
  * External dependencies
  */
-import { isEdgeWindowTooLong, toPostId, useStatsAiCompanies } from '@jetpack-premium-analytics/data';
+import {
+	isEdgeWindowTooLong,
+	toPostId,
+	useStatsAiCompanies,
+} from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
 	WIDGET_ROW_LIMIT,
