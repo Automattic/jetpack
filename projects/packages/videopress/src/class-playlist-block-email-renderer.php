@@ -139,8 +139,7 @@ class Playlist_Block_Email_Renderer {
 	 * @return array{title: string, poster: string}
 	 */
 	private static function video_details( $guid, $position ) {
-		$details = function_exists( 'videopress_get_video_details' ) ? videopress_get_video_details( $guid ) : null;
-		$details = is_object( $details ) && ! is_wp_error( $details ) && empty( $details->is_private ) ? $details : null;
+		$details = Video_Block_Email_Renderer::get_public_video_details( $guid );
 
 		$title  = $details && ! empty( $details->title ) && is_string( $details->title ) ? $details->title : '';
 		$poster = $details && ! empty( $details->poster ) && is_string( $details->poster ) ? esc_url_raw( $details->poster ) : '';

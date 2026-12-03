@@ -110,30 +110,52 @@ class Video_Block_Email_Renderer {
 	}
 
 	/**
-	 * The block's poster resized for 2x screens, or '' when it has none.
+	 * The block's poster, else the video's own, resized for 2x screens; '' when there is neither.
 	 *
-	 * @param array $attributes Block attributes.
+	 * @param array $attributes Block attributes, with a valid guid.
 	 * @param int   $width      Block width in the email, in pixels.
 	 *
 	 * @return string
 	 */
 	private static function get_poster_url( $attributes, $width ) {
-		$poster = isset( $attributes['poster'] ) && is_string( $attributes['poster'] ) ? esc_url_raw( $attributes['poster'], array( 'http', 'https' ) ) : '';
+		$poster = isset( $attributes['poster'] ) && is_string( $attributes['poster'] ) ? $attributes['poster'] : '';
+
+		// Blocks uploaded without a custom poster don't save one.
+		if ( '' === $poster ) {
+			$details = self::get_public_video_details( $attributes['guid'] );
+			$poster  = $details && ! empty( $details->poster ) && is_string( $details->poster ) ? $details->poster : '';
+		}
+
+		$poster = esc_url_raw( $poster, array( 'http', 'https' ) );
 		if ( '' === $poster ) {
 			return '';
 		}
 
 		// Drop a saved size so Photon neither keeps it nor replicates its crop.
-		$poster = remove_query_arg( array( 'w', 'h', 'fit', 'resize' ), $poster );
+		$poster = remove_query_arg( array( 'w', 'h', 'fit', 'resize', 'crop' ), $poster );
 
 		$args = array( 'w' => 2 * $width );
 
 		// WordPress.com defines the function but doesn't hook the filter while sending newsletters.
 		if ( function_exists( 'jetpack_photon_url' ) ) {
+			// @phan-suppress-next-line PhanUndeclaredFunction -- Provided by the Jetpack plugin or WordPress.com at runtime; guarded by `function_exists` above.
 			return (string) jetpack_photon_url( $poster, $args );
 		}
 
 		return (string) apply_filters( 'jetpack_photon_url', $poster, $args );
+	}
+
+	/**
+	 * A video's details as anyone may see them, or null when they can't be looked up or the video is private.
+	 *
+	 * @param string $guid Video GUID.
+	 *
+	 * @return object|null
+	 */
+	public static function get_public_video_details( $guid ) {
+		$details = function_exists( 'videopress_get_video_details' ) ? videopress_get_video_details( $guid ) : null;
+
+		return is_object( $details ) && ! is_wp_error( $details ) && empty( $details->is_private ) ? $details : null;
 	}
 
 	/**
