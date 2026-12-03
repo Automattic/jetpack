@@ -789,6 +789,21 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that a corrupted, non-array sticky_posts option does not fatal the endpoint.
+	 *
+	 * @group json-api
+	 */
+	#[Group( 'json-api' )]
+	public function test_non_array_sticky_posts_option() {
+		$post_id = $this->create_post();
+		update_option( 'sticky_posts', 'Array' );
+
+		$response = $this->get_endpoint()->callback( '/sites/' . self::$blog_id . '/posts/', self::$blog_id );
+
+		$this->assertEquals( array( $post_id ), wp_list_pluck( $response['posts'], 'ID' ) );
+	}
+
+	/**
 	 * Test that page post type can be queried.
 	 *
 	 * @group json-api
