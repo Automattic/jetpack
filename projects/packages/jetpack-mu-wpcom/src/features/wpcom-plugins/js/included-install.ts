@@ -1,0 +1,221 @@
+/**
+ * Installs a Marketplace product the site's plan includes, from its card's Install button.
+ */
+
+type ApiFetch = ( options: { path: string; method?: string } ) => Promise< unknown >;
+
+export type Strings = {
+	installing: string;
+	transferring: string;
+	error: string;
+	reload: string;
+	transferFailed: string;
+};
+
+export type Deps = {
+	apiFetch: ApiFetch;
+	sleep: ( ms: number ) => Promise< void >;
+	now: () => number;
+	tabUrl: string;
+	strings: Strings;
+};
+
+export type Outcome =
+	| { kind: 'reload' }
+	| { kind: 'navigate'; url: string }
+	// `retry` says whether the button comes back. A job that may still finish keeps it off.
+	| { kind: 'message'; text: string; retry: boolean };
+
+export const POLL_INTERVAL = 5000;
+export const PLUGIN_POLL_LIMIT = 2 * 60 * 1000;
+export const TRANSFER_POLL_LIMIT = 5 * 60 * 1000;
+
+const TRANSFER_DONE = [ 'completed', 'complete' ];
+const TRANSFER_FAILED = [ 'error', 'failure', 'reverted' ];
+
+/**
+ * The message an apiFetch rejection carries, if any.
+ *
+ * @param error - What apiFetch rejected with: the error body, or its own fetch_error.
+ * @return The message, or an empty string.
+ */
+function messageOf( error: unknown ): string {
+	const message = ( error as { message?: unknown } | null )?.message;
+
+	return typeof message === 'string' ? message : '';
+}
+
+/**
+ * Waits for the site's own plugin list to show the product, as the install job finishes.
+ *
+ * @param slug - Plugin slug, which is also its directory.
+ * @param deps - Fetch, timers and strings.
+ * @return Reload once it is there, or a message after the limit.
+ */
+export async function pollPlugins( slug: string, deps: Deps ): Promise< Outcome > {
+	const start = deps.now();
+
+	while ( deps.now() - start < PLUGIN_POLL_LIMIT ) {
+		await deps.sleep( POLL_INTERVAL );
+
+		try {
+			const plugins = ( await deps.apiFetch( { path: '/wp/v2/plugins' } ) ) as Array< {
+				plugin?: string;
+			} >;
+
+			if ( Array.isArray( plugins ) && plugins.some( p => p.plugin?.startsWith( `${ slug }/` ) ) ) {
+				return { kind: 'reload' };
+			}
+		} catch {
+			// One failed read says nothing about the job. The next one may answer.
+		}
+	}
+
+	return { kind: 'message', text: deps.strings.reload, retry: false };
+}
+
+/**
+ * Waits for the move to Atomic to finish, which WordPress.com follows with the install.
+ *
+ * @param deps - Fetch, timers and strings.
+ * @return The tab on the new site once the transfer is done, or a message on failure or after the limit.
+ */
+export async function pollTransfer( deps: Deps ): Promise< Outcome > {
+	const start = deps.now();
+
+	while ( deps.now() - start < TRANSFER_POLL_LIMIT ) {
+		await deps.sleep( POLL_INTERVAL );
+
+		try {
+			const transfer = ( await deps.apiFetch( {
+				path: '/wpcom/v2/atomic/transfers/latest',
+			} ) ) as { status?: string } | null;
+			const status = transfer?.status ?? '';
+
+			if ( TRANSFER_DONE.includes( status ) ) {
+				return { kind: 'navigate', url: deps.tabUrl };
+			}
+			if ( TRANSFER_FAILED.includes( status ) ) {
+				break;
+			}
+		} catch {
+			// The transfer record can lag the request that started it, so no_transfer_record is not final.
+		}
+	}
+
+	return { kind: 'message', text: deps.strings.transferFailed, retry: true };
+}
+
+/**
+ * Asks WordPress.com to install a product once, then follows the job it started.
+ *
+ * @param slug     - Plugin slug.
+ * @param deps     - Fetch, timers and strings.
+ * @param onStatus - Shows a progress line while a long job runs.
+ * @return What the card should do next.
+ */
+export async function installIncluded(
+	slug: string,
+	deps: Deps,
+	onStatus: ( text: string ) => void = () => undefined
+): Promise< Outcome > {
+	let response: { status?: string } | null;
+
+	try {
+		response = ( await deps.apiFetch( {
+			path: `/wpcom/v2/woo-bundle-extensions/${ encodeURIComponent( slug ) }`,
+			method: 'POST',
+		} ) ) as { status?: string } | null;
+	} catch ( error ) {
+		return { kind: 'message', text: messageOf( error ) || deps.strings.error, retry: true };
+	}
+
+	switch ( response?.status ) {
+		case 'installed':
+			return { kind: 'reload' };
+		case 'in_progress':
+			return pollPlugins( slug, deps );
+		case 'transferring':
+			onStatus( deps.strings.transferring );
+			return pollTransfer( deps );
+		default:
+			return { kind: 'message', text: deps.strings.error, retry: true };
+	}
+}
+
+type Page = {
+	reload: () => void;
+	assign: ( url: string ) => void;
+};
+
+/**
+ * Shows a line on the card, under its buttons.
+ *
+ * @param card  - The card.
+ * @param text  - Plain text.
+ * @param alert - Whether screen readers should interrupt with it.
+ */
+function showMessage( card: HTMLElement, text: string, alert: boolean ) {
+	let line = card.querySelector< HTMLElement >( '.wpcom-marketplace-card__message' );
+
+	if ( ! line ) {
+		line = card.ownerDocument.createElement( 'p' );
+		line.className = 'wpcom-marketplace-card__message';
+		( card.querySelector( '.plugin-card-top' ) ?? card ).append( line );
+	}
+
+	line.setAttribute( 'role', alert ? 'alert' : 'status' );
+	line.textContent = text;
+}
+
+/**
+ * Handles clicks on Install buttons anywhere in the results, which live search replaces.
+ *
+ * @param root - The results form, #plugin-filter.
+ * @param deps - Fetch, timers and strings.
+ * @param page - Reloads or leaves the page.
+ */
+export function bindIncludedInstall( root: HTMLElement, deps: Deps, page: Page ) {
+	root.addEventListener( 'click', async event => {
+		const button = ( event.target as Element ).closest< HTMLButtonElement >(
+			'button[data-wpcom-marketplace-slug]'
+		);
+		const slug = button?.dataset.wpcomMarketplaceSlug;
+
+		if ( ! button || ! slug || button.disabled ) {
+			return;
+		}
+
+		const card = button.closest< HTMLElement >( '.plugin-card' ) ?? button.parentElement;
+		const label = button.textContent;
+
+		button.disabled = true;
+		button.classList.add( 'updating-message' );
+		button.textContent = deps.strings.installing;
+		card?.querySelector( '.wpcom-marketplace-card__message' )?.remove();
+
+		const outcome = await installIncluded( slug, deps, text => {
+			if ( card ) {
+				showMessage( card, text, false );
+			}
+		} );
+
+		if ( outcome.kind === 'reload' ) {
+			page.reload();
+			return;
+		}
+		if ( outcome.kind === 'navigate' ) {
+			page.assign( outcome.url );
+			return;
+		}
+
+		if ( card ) {
+			showMessage( card, outcome.text, true );
+		}
+		button.classList.remove( 'updating-message' );
+		if ( outcome.retry ) {
+			button.disabled = false;
+			button.textContent = label;
+		}
+	} );
+}

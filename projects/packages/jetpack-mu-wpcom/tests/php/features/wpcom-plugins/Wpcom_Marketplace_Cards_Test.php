@@ -263,6 +263,43 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A product the plan includes needs no plan to install, and says it is included.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_an_included_card_is_marked_and_needs_no_plan() {
+		Functions\when( 'wpcom_site_has_feature' )->alias(
+			static function ( $feature ) {
+				// A plan with the Woo bundle, but without purchased plugins, to prove the bundle wins.
+				return 'woo-bundle-extensions' === $feature;
+			}
+		);
+
+		$included = wpcom_marketplace_card_description_markup( '', $this->card( 'woocommerce-bookings', 'WooCommerce Bookings' ) );
+		$other    = wpcom_marketplace_card_description_markup( '', $this->card( 'usps', 'USPS Shipping Method' ) );
+
+		$this->assertStringContainsString( 'data-included="true" data-needs-plan="false"', $included );
+		$this->assertStringContainsString( 'Included with your plan', $included );
+		$this->assertStringContainsString( 'data-included="false" data-needs-plan="true"', $other );
+	}
+
+	/**
+	 * The install script loads with the cards, with the tab's URL to land on after a transfer.
+	 */
+	public function test_the_cards_load_the_included_install_script() {
+		wpcom_marketplace_card_assets();
+
+		$this->assertTrue( wp_script_is( 'jetpack-mu-wpcom-wpcom-marketplace-included-install', 'enqueued' ) );
+		$this->assertStringContainsString(
+			'tab=wpcom-marketplace',
+			(string) wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-marketplace-included-install', 'data' )
+		);
+	}
+
+	/**
 	 * An installed plugin's strip keeps core's right column but drops the price, as Calypso does.
 	 */
 	public function test_an_installed_plugins_strip_is_empty() {

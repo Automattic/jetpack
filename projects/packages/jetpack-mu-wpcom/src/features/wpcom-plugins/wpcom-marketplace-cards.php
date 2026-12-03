@@ -188,6 +188,7 @@ function wpcom_marketplace_card_description_markup( $description, $plugin ) {
 
 	$installed = wpcom_marketplace_is_installed( $plugin );
 	$referral  = Marketplace_Catalog::is_referral( $plugin );
+	$included  = ! $installed && wpcom_marketplace_is_included( $plugin );
 
 	// Checkout installs everything a product needs, so its card says so rather than core's "required".
 	$requires_label = '';
@@ -197,13 +198,14 @@ function wpcom_marketplace_card_description_markup( $description, $plugin ) {
 
 	// The data attributes are what the tab's Tracks and kept details modals read off a card.
 	return sprintf(
-		'<span class="wpcom-marketplace-label">%s</span>%s<template class="wpcom-marketplace-strip" data-plugin="%s" data-saas="%s" data-installed="%s" data-needs-plan="%s"%s>%s</template>',
+		'<span class="wpcom-marketplace-label">%s</span>%s<template class="wpcom-marketplace-strip" data-plugin="%s" data-saas="%s" data-installed="%s" data-included="%s" data-needs-plan="%s"%s>%s</template>',
 		esc_html__( 'WordPress.com Marketplace', 'jetpack-mu-wpcom' ),
 		esc_html( wpcom_marketplace_card_description( $plugin ) ),
 		esc_attr( (string) ( $plugin['wpcom_product_slug'] ?? $plugin['slug'] ?? '' ) ),
 		$referral ? 'true' : 'false',
 		$installed ? 'true' : 'false',
-		! $installed && ! $referral && wpcom_marketplace_needs_plan() ? 'true' : 'false',
+		$included ? 'true' : 'false',
+		! $installed && ! $referral && ! $included && wpcom_marketplace_needs_plan() ? 'true' : 'false',
 		$requires_label,
 		wpcom_marketplace_card_strip( $plugin ) // Built from escaped parts.
 	);
@@ -336,7 +338,8 @@ function wpcom_marketplace_card_strip( array $plugin ) {
 }
 
 /**
- * Loads the card styles and the script that places each card's strip, on every Add Plugins tab.
+ * Loads the card styles, the script that places each card's strip, and the one behind an
+ * included product's Install button, on every Add Plugins tab.
  *
  * Search can start from any of them.
  *
@@ -356,5 +359,22 @@ function wpcom_marketplace_card_assets() {
 		array(),
 		(string) filemtime( __DIR__ . '/js/marketplace-cards.js' ),
 		true
+	);
+
+	// An included product's Install button can show up in any search, not only on the tab.
+	$handle = jetpack_mu_wpcom_enqueue_assets( 'wpcom-marketplace-included-install', array( 'js' ) );
+	wp_localize_script(
+		$handle,
+		'wpcomMarketplaceIncluded',
+		array(
+			'tabUrl'  => wpcom_marketplace_tab_url(),
+			'strings' => array(
+				'installing'     => __( 'Installing…', 'jetpack-mu-wpcom' ),
+				'transferring'   => __( 'Setting up your site for this plugin. This can take a few minutes.', 'jetpack-mu-wpcom' ),
+				'error'          => __( 'The plugin could not be installed. Please try again.', 'jetpack-mu-wpcom' ),
+				'reload'         => __( 'The plugin is still being installed. Reload the page in a minute to see it.', 'jetpack-mu-wpcom' ),
+				'transferFailed' => __( 'Your site could not be set up for this plugin. Please try again.', 'jetpack-mu-wpcom' ),
+			),
+		)
 	);
 }

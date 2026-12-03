@@ -21,6 +21,20 @@ describe( 'clickEvent', () => {
 		);
 	} );
 
+	it( 'names the included install button', () => {
+		assert.deepEqual(
+			clickEvent( 'included_install', {
+				plugin: 'woocommerce-bookings',
+				saas: 'false',
+				needsPlan: 'false',
+			} ),
+			[
+				'wpcom_marketplace_tab_included_install_click',
+				{ plugin: 'woocommerce-bookings', is_saas_product: false, needs_plan_upgrade: false },
+			]
+		);
+	} );
+
 	it( 'ignores a link it does not know', () => {
 		assert.equal( clickEvent( 'toString', { plugin: 'gravityforms' } ), null );
 		assert.equal( clickEvent( undefined, { plugin: 'gravityforms' } ), null );
@@ -73,6 +87,28 @@ describe( 'trackMarketplaceTab', () => {
 			[
 				'wpcom_marketplace_tab_get_started_click',
 				{ plugin: 'mailpoet-business', is_saas_product: true, needs_plan_upgrade: false },
+			],
+		] );
+	} );
+
+	it( 'records a click on a tracked button, which the included install control is', () => {
+		const { events, click } = page();
+		const button = {
+			dataset: { wpcomMarketplaceTrack: 'included_install' },
+			closest: () => ( {
+				dataset: { plugin: 'woocommerce-bookings', saas: 'false', needsPlan: 'false' },
+			} ),
+		};
+
+		click( {
+			closest: ( selector: string ) =>
+				selector.split( ', ' ).includes( 'button[data-wpcom-marketplace-track]' ) ? button : null,
+		} );
+
+		assert.deepEqual( events.slice( 1 ), [
+			[
+				'wpcom_marketplace_tab_included_install_click',
+				{ plugin: 'woocommerce-bookings', is_saas_product: false, needs_plan_upgrade: false },
 			],
 		] );
 	} );
