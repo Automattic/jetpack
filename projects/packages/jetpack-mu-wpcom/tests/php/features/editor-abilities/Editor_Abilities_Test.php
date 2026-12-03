@@ -54,9 +54,11 @@ class Editor_Abilities_Test extends \WorDBless\BaseTestCase {
 		wp_set_current_user( self::user( 'editor' ) );
 
 		$schemas    = wp_get_ability( 'wpcom/get-block-schemas' )->execute( array( 'block_names' => array( 'core/group' ) ) );
+		$no_schemas = wp_get_ability( 'wpcom/get-block-schemas' )->execute( array( 'block_names' => array() ) );
 		$guidelines = wp_get_ability( 'wpcom/get-content-guidelines' )->execute( array( 'category' => 'copy' ) );
 
 		$this->assertSame( 'core/group', $schemas['core/group']['name'] );
+		$this->assertSame( array(), $no_schemas );
 		$this->assertNull( $guidelines );
 
 		wp_set_current_user( 0 );

@@ -209,7 +209,7 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 					'allowed_blocks'          => array( 'core/column' ),
 					'additional_instructions' => array(
 						'instructions' => 'note',
-						'example_json' => array(),
+						'example_json' => array( 'name' => 'core/quote' ),
 					),
 				)
 			)

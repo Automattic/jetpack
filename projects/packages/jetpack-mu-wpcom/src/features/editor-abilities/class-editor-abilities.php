@@ -64,7 +64,6 @@ class Editor_Abilities extends Registrar {
 							'type'        => 'array',
 							'description' => 'Array of block names to get schemas for (e.g., ["core/heading", "core/paragraph"])',
 							'items'       => array( 'type' => 'string' ),
-							'minItems'    => 1,
 						),
 					),
 					'required'   => array( 'block_names' ),
