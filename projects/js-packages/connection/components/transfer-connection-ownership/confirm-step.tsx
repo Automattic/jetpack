@@ -46,6 +46,9 @@ const TransferConfirmStep = ( {
 	// A third party can blank an avatar URL through the get_avatar_url filter, and half a
 	// handover reads as broken: show both faces or neither.
 	const showHandover = Boolean( currentOwner?.avatar && candidate.avatar );
+	const ownerDocLink = (
+		<Link openInNewTab href={ getRedirectUrl( 'jetpack-support-primary-user' ) } />
+	);
 
 	return (
 		<Stack direction="column" gap="lg" className="jp-connection__transfer-ownership">
@@ -125,22 +128,22 @@ const TransferConfirmStep = ( {
 
 			<Notice.Root intent="info">
 				<Notice.Description>
-					{ createInterpolateElement(
-						isViewerNewOwner
-							? __(
+					{ isViewerNewOwner
+						? createInterpolateElement(
+								__(
 									"You'll also become the main point of contact for support about that data. <link>Learn about the connection owner</link>",
 									'jetpack-connection-js'
-								)
-							: /* translators: <name/> is replaced with the display name of the administrator taking over. */
+								),
+								{ link: ownerDocLink }
+							)
+						: createInterpolateElement(
+								/* translators: <name/> is replaced with the display name of the administrator taking over. */
 								__(
 									'<name/> also becomes the main point of contact for support about that data. <link>Learn about the connection owner</link>',
 									'jetpack-connection-js'
 								),
-						{
-							name: <strong>{ candidate.displayName }</strong>,
-							link: <Link openInNewTab href={ getRedirectUrl( 'jetpack-support-primary-user' ) } />,
-						}
-					) }
+								{ name: <strong>{ candidate.displayName }</strong>, link: ownerDocLink }
+							) }
 				</Notice.Description>
 			</Notice.Root>
 
