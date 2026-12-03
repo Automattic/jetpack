@@ -375,6 +375,9 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			if ( ! is_wp_error( $sub ) && ! $this->check_data_permission( $sub ) ) {
 				$sub = new WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'jetpack-premium-analytics-pkg' ), array( 'status' => rest_authorization_required_code() ) );
 			}
+			if ( ! is_wp_error( $sub ) && ! $this->can_open_stats_post( (string) $sub->get_param( 'endpoint' ) ) ) {
+				$sub = $this->unknown_post_error();
+			}
 
 			$prepared = is_wp_error( $sub ) ? $sub : $this->prepare_batched_read( $sub );
 			if ( is_array( $prepared ) ) {

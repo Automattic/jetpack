@@ -1374,6 +1374,40 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		$this->assertSame( 'rest_forbidden', $items[1]['body']['code'] );
 	}
 
+	public function test_batch_refuses_a_post_the_user_cannot_open() {
+		// Inserted before signing in, so the reader is not its author.
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Plans',
+				'post_status' => 'private',
+			)
+		);
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'jpa_batch_post_reader',
+				'user_pass'  => 'password',
+				'role'       => 'subscriber',
+			)
+		);
+		( new \WP_User( $user_id ) )->add_cap( 'view_stats' );
+		wp_set_current_user( $user_id );
+		// A cached read answers without a connection, so only the post check can refuse it.
+		set_transient(
+			$this->cache_key_for_path( "/sites/0/stats/post/$post_id", '1.1', 'rest', array() ),
+			array(
+				'data'    => array( 'title' => 'Plans' ),
+				'status'  => 200,
+				'headers' => array(),
+			),
+			MINUTE_IN_SECONDS
+		);
+
+		$items = $this->dispatch_batch( array( "/v1.1/stats/post/$post_id" ) );
+
+		$this->assertSame( array( 404 ), array_column( $items, 'status' ) );
+		$this->assertSame( 'unknown_post', $items[0]['body']['code'] );
+	}
+
 	public function test_batch_rejects_items_the_single_route_would_not_match() {
 		wp_set_current_user(
 			wp_insert_user(
