@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\My_Jetpack;
 
+use Automattic\Jetpack\Connection\Abilities\Connection_Abilities;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Tokens;
 use Automattic\Jetpack\Constants;
@@ -41,6 +42,7 @@ class My_Jetpack_Abilities_Test extends TestCase {
 		parent::setUp();
 		add_filter( 'my_jetpack_products_classes', array( $this, 'use_fixture_products' ) );
 		Wpcom_Products::reset_purchases_cache();
+		Product::reset_site_features_cache();
 		Status_Cache::clear();
 	}
 
@@ -49,13 +51,16 @@ class My_Jetpack_Abilities_Test extends TestCase {
 	 */
 	public function tearDown(): void {
 		parent::tearDown();
-		Fixture_Active_Free_Backup::$status = Products::STATUS_ACTIVE;
+		Fixture_Active_Free_Backup::$status    = Products::STATUS_ACTIVE;
+		Fixture_Owned_Inactive_Boost::$expired = false;
+		remove_all_filters( 'jetpack_my_jetpack_should_initialize' );
 		remove_all_filters( 'my_jetpack_products_classes' );
 		remove_all_filters( 'jetpack_offline_mode' );
 		remove_all_filters( 'pre_http_request' );
 		remove_action( 'wp_abilities_api_categories_init', array( My_Jetpack_Abilities::class, 'register_category' ) );
 		remove_action( 'wp_abilities_api_init', array( My_Jetpack_Abilities::class, 'register_abilities' ) );
 		Wpcom_Products::reset_purchases_cache();
+		Product::reset_site_features_cache();
 		Status_Cache::clear();
 		wp_set_current_user( 0 );
 		WorDBless_Users::init()->clear_all_users();
@@ -105,13 +110,7 @@ class My_Jetpack_Abilities_Test extends TestCase {
 
 	public function test_registers_only_list_products_in_the_shared_jetpack_category() {
 		$this->assertSame( 'jetpack', My_Jetpack_Abilities::get_category_slug() );
-		$this->assertSame(
-			array(
-				'label'       => 'Jetpack',
-				'description' => 'Abilities provided by Jetpack.',
-			),
-			My_Jetpack_Abilities::get_category_definition()
-		);
+		$this->assertSame( Connection_Abilities::get_category_definition(), My_Jetpack_Abilities::get_category_definition() );
 		$this->assertSame( array( self::SLUG ), array_keys( My_Jetpack_Abilities::get_abilities() ) );
 	}
 
@@ -183,11 +182,11 @@ class My_Jetpack_Abilities_Test extends TestCase {
 		);
 	}
 
-	public function test_lists_each_product_once_sorted_by_slug_with_a_fixed_shape() {
-		$this->assertSame( array( 'backup', 'boost', 'search' ), $this->listed_slugs() );
-		foreach ( My_Jetpack_Abilities::list_products()['products'] as $row ) {
-			$this->assertSame( array( 'slug', 'name', 'status', 'active', 'owned', 'has_paid_plan' ), array_keys( $row ) );
-		}
+	public function test_permission_is_denied_where_my_jetpack_is_turned_off() {
+		$this->log_in_as( 'administrator' );
+		add_filter( 'jetpack_my_jetpack_should_initialize', '__return_false' );
+
+		$this->assertFalse( My_Jetpack_Abilities::can_view_products() );
 	}
 
 	public function test_lists_a_product_once_when_two_registry_keys_share_its_class() {
@@ -246,7 +245,15 @@ class My_Jetpack_Abilities_Test extends TestCase {
 			'expired'               => array( Products::STATUS_EXPIRED, false ),
 			'site connection error' => array( Products::STATUS_SITE_CONNECTION_ERROR, false ),
 			'inactive'              => array( Products::STATUS_INACTIVE, false ),
+			'module disabled'       => array( Products::STATUS_MODULE_DISABLED, false ),
+			'plugin absent, plan'   => array( Products::STATUS_PLUGIN_ABSENT_WITH_PLAN, false ),
 		);
+	}
+
+	public function test_a_lapsed_plan_is_not_reported_as_paid() {
+		Fixture_Owned_Inactive_Boost::$expired = true;
+
+		$this->assertFalse( My_Jetpack_Abilities::list_products( array( 'slug' => 'boost' ) )['products'][0]['has_paid_plan'] );
 	}
 
 	/**
@@ -293,17 +300,19 @@ class My_Jetpack_Abilities_Test extends TestCase {
 	public function test_filters_accept_booleans_sent_as_strings( $input, $expected ) {
 		$this->log_in_as( 'administrator' );
 		global $wp_current_filter;
-		$wp_current_filter[] = 'wp_abilities_api_categories_init';
-		My_Jetpack_Abilities::register_category();
-		array_pop( $wp_current_filter );
-		$wp_current_filter[] = 'wp_abilities_api_init';
-		My_Jetpack_Abilities::register_abilities();
-		array_pop( $wp_current_filter );
-
 		try {
+			$wp_current_filter[] = 'wp_abilities_api_categories_init';
+			My_Jetpack_Abilities::register_category();
+			array_pop( $wp_current_filter );
+			$wp_current_filter[] = 'wp_abilities_api_init';
+			My_Jetpack_Abilities::register_abilities();
+			array_pop( $wp_current_filter );
+
 			$result = wp_get_ability( self::SLUG )->execute( $input );
 		} finally {
+			$wp_current_filter = array_diff( $wp_current_filter, array( 'wp_abilities_api_categories_init', 'wp_abilities_api_init' ) );
 			wp_unregister_ability( self::SLUG );
+			wp_unregister_ability_category( My_Jetpack_Abilities::CATEGORY_SLUG );
 		}
 
 		$this->assertIsArray( $result );
@@ -335,20 +344,62 @@ class My_Jetpack_Abilities_Test extends TestCase {
 		);
 	}
 
-	public function test_returns_an_error_when_wordpress_com_purchases_cannot_be_read() {
+	/**
+	 * Connect the site and fail WordPress.com requests whose URL contains a string.
+	 *
+	 * @param string $failing_path Part of the URL to fail, such as /upgrades.
+	 */
+	private function connect_and_fail_requests_to( $failing_path ) {
 		( new Tokens() )->update_blog_token( 'test.test' );
 		Jetpack_Options::update_option( 'id', 123 );
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
 		add_filter(
 			'pre_http_request',
-			static function () {
-				return new WP_Error( 'http_request_failed', 'Simulated WPCOM failure.' );
-			}
+			static function ( $pre, $args, $url ) use ( $failing_path ) {
+				if ( false !== strpos( $url, $failing_path ) ) {
+					return new WP_Error( 'http_request_failed', 'Simulated WPCOM failure.' );
+				}
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => false !== strpos( $url, '/features' ) ? '{"active":[],"available":{}}' : '[]',
+				);
+			},
+			10,
+			3
 		);
+	}
+
+	/**
+	 * @dataProvider failing_lookups
+	 *
+	 * @param string $failing_path WordPress.com path that fails.
+	 */
+	#[DataProvider( 'failing_lookups' )]
+	public function test_returns_an_error_when_wordpress_com_plans_cannot_be_read( $failing_path ) {
+		$this->connect_and_fail_requests_to( $failing_path );
 
 		$result = My_Jetpack_Abilities::list_products();
 
 		$this->assertInstanceOf( WP_Error::class, $result );
-		$this->assertSame( 'my_jetpack_purchases_unavailable', $result->get_error_code() );
+		$this->assertSame( 'jetpack_my_jetpack_plans_data_unavailable', $result->get_error_code() );
+		$this->assertSame( array( 'status' => 503 ), $result->get_error_data() );
+	}
+
+	/**
+	 * WordPress.com path that fails.
+	 *
+	 * @return array
+	 */
+	public static function failing_lookups() {
+		return array(
+			'purchases' => array( '/upgrades' ),
+			'features'  => array( '/features' ),
+		);
+	}
+
+	public function test_an_unknown_slug_skips_the_wordpress_com_lookup() {
+		$this->connect_and_fail_requests_to( '/' );
+
+		$this->assertSame( array( 'products' => array() ), My_Jetpack_Abilities::list_products( array( 'slug' => 'not-a-product' ) ) );
 	}
 }

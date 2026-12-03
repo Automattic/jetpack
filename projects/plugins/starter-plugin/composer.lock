@@ -1158,7 +1158,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/my-jetpack",
-                "reference": "5f34e9bf3eca8cf04be00717e1d3df59bd5041a3"
+                "reference": "ada409e715994f1185f76199dceea07ca1296774"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1211,7 +1211,8 @@
                         "packages/protect",
                         "packages/search",
                         "packages/videopress",
-                        "packages/waf"
+                        "packages/waf",
+                        "packages/wp-abilities"
                     ]
                 }
             },
