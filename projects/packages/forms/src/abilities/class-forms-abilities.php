@@ -10,6 +10,7 @@
 
 namespace Automattic\Jetpack\Forms\Abilities;
 
+use Automattic\Jetpack\Extensions\Contact_Form\Contact_Form_Block;
 use Automattic\Jetpack\Forms\ContactForm\Contact_Form;
 use Automattic\Jetpack\Forms\ContactForm\Contact_Form_Plugin;
 use Automattic\Jetpack\Forms\ContactForm\Response_Export_Link;
@@ -226,7 +227,7 @@ class Forms_Abilities extends Registrar {
 	private static function spec_get_form(): array {
 		return array(
 			'label'               => __( 'Get form details', 'jetpack-forms' ),
-			'description'         => 'Get a single form with its fields, status, edit URL, and block content. Content is the markup to edit and send back to update-form; it leaves out the form block attributes that decide where responses go, whether they are kept, and where visitors are sent.',
+			'description'         => 'Get a single form with its fields, status, edit URL, and block content. Content is the markup to edit and send back to update-form; it leaves out the form block attributes that decide where responses go, whether they are kept, and where visitors are sent. Fields lists only what the form submits, so it leaves out field blocks hidden on every device.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'id' ),
@@ -918,6 +919,19 @@ class Forms_Abilities extends Registrar {
 			return self::multiple_form_blocks_error();
 		}
 
+		$outside = isset( $changes['content'] ) || $settings ? self::settings_sources( $old_blocks ) : array();
+		if ( $outside ) {
+			return new \WP_Error(
+				'settings_outside_form_block',
+				sprintf(
+					/* translators: %s: comma-separated list of what in the form's content sets its settings. */
+					__( 'This form takes settings from %s in its content, so changing its content, notification email or redirect URL here could send responses somewhere other than intended. Change them in the block editor.', 'jetpack-forms' ),
+					implode( ', ', $outside )
+				),
+				array( 'status' => 400 )
+			);
+		}
+
 		$blocks = $old_blocks;
 		if ( isset( $changes['content'] ) ) {
 			if ( $old_forms && ! $new_forms ) {
@@ -1443,17 +1457,10 @@ class Forms_Abilities extends Registrar {
 			return self::multiple_form_blocks_error();
 		}
 
-		$protected = array_keys( array_diff_key( $forms[0] ?? array(), array_flip( self::CONTENT_ATTRIBUTES ) ) );
-		// Contact_Form takes the attributes of a [contact-form] shortcode inside a form as the form's own.
-		// Search the content as it is saved, where JSON escapes in block attributes are decoded.
-		$saved = serialize_blocks( $blocks );
-		if ( preg_match( '/' . get_shortcode_regex( array( 'contact-form' ) ) . '/', $saved ) ) {
-			$protected[] = '[contact-form] shortcodes';
-		}
-		// A synced pattern renders content that can change after this check, so it could add either of the above.
-		if ( has_block( 'core/block', $saved ) ) {
-			$protected[] = 'synced patterns (core/block)';
-		}
+		$protected = array_merge(
+			array_keys( array_diff_key( $forms[0] ?? array(), array_flip( self::CONTENT_ATTRIBUTES ) ) ),
+			self::settings_sources( $blocks )
+		);
 		if ( ! $protected ) {
 			return $forms;
 		}
@@ -1467,6 +1474,32 @@ class Forms_Abilities extends Registrar {
 			),
 			array( 'status' => 400 )
 		);
+	}
+
+	/**
+	 * What in parsed blocks can set a form's settings from outside its jetpack/contact-form block.
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @return string[] Names of what was found, for an error message.
+	 */
+	private static function settings_sources( array $blocks ): array {
+		// Search the content as it is saved, where JSON escapes in block attributes are decoded.
+		$saved   = serialize_blocks( $blocks );
+		$sources = array();
+		// Contact_Form takes the attributes of a [contact-form] shortcode inside a form as the form's own.
+		preg_match_all( '/' . get_shortcode_regex( array( 'contact-form' ) ) . '/', $saved, $matches, PREG_SET_ORDER );
+		foreach ( $matches as $match ) {
+			// An escaped [[contact-form]] renders as plain text.
+			if ( '[' !== $match[1] || ']' !== $match[6] ) {
+				$sources[] = '[contact-form] shortcodes';
+				break;
+			}
+		}
+		// A synced pattern renders content that can change after this check, so it could add a shortcode.
+		if ( has_block( 'core/block', $saved ) ) {
+			$sources[] = 'synced patterns (core/block)';
+		}
+		return $sources;
 	}
 
 	/**
@@ -1507,21 +1540,25 @@ class Forms_Abilities extends Registrar {
 	 * sub-blocks (`jetpack/label`, `jetpack/input`), not nested fields.
 	 * Non-field containers (columns, groups, the contact-form block itself)
 	 * are recursed so fields nested inside them still get picked up.
+	 * Only fields the form submits count.
 	 *
-	 * @param array $blocks Parsed blocks.
-	 * @param array $fields Reference to the fields array being built.
+	 * @param array $blocks  Parsed blocks.
+	 * @param array $fields  Reference to the fields array being built.
+	 * @param bool  $in_form Whether `$blocks` sit inside a jetpack/contact-form block.
 	 */
-	private static function collect_field_blocks( array $blocks, array &$fields ): void {
+	private static function collect_field_blocks( array $blocks, array &$fields, bool $in_form = false ): void {
 		foreach ( $blocks as $block ) {
 			$name = $block['blockName'] ?? '';
 
 			if ( strpos( $name, 'jetpack/field-' ) === 0 ) {
-				$fields[] = self::summarize_field_block( $block );
+				if ( $in_form && ! Contact_Form_Block::is_field_hidden_everywhere( $block ) ) {
+					$fields[] = self::summarize_field_block( $block );
+				}
 				continue;
 			}
 
 			if ( ! empty( $block['innerBlocks'] ) ) {
-				self::collect_field_blocks( $block['innerBlocks'], $fields );
+				self::collect_field_blocks( $block['innerBlocks'], $fields, $in_form || 'jetpack/contact-form' === $name );
 			}
 		}
 	}
