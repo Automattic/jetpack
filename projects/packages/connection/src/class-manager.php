@@ -1315,7 +1315,7 @@ class Manager {
 			);
 		}
 
-		if ( $connection_owner && ! user_can( $connection_owner, ( new Roles() )->translate_role_to_cap( 'administrator' ) ) && method_exists( Error_Handler::class, 'build_connection_wp_error' ) ) {
+		if ( $connection_owner && $this->is_connection_owner_not_admin() && method_exists( Error_Handler::class, 'build_connection_wp_error' ) ) {
 			Error_Handler::get_instance()->report_error(
 				Error_Handler::build_connection_wp_error(
 					'connection_owner_not_admin',
