@@ -3,21 +3,24 @@
  * WordPress.com connection.
  */
 
+import { CONNECTION_FROM } from '@automattic/jetpack-connection/connection-from';
 import { speak } from '@wordpress/a11y';
 import { Button } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { useEffect } from 'react';
 import assetUrl from '../asset-url';
+import { getAccountConnectionUrl } from '../connect-url';
 import './style.scss';
 
 /**
  * Connect-account callout card.
  *
- * @param {object} props                   - Component props.
- * @param {string} props.userConnectionUrl - URL for connecting the current user.
+ * @param {object}  props                   - Component props.
+ * @param {string}  props.userConnectionUrl - Where this host links an account.
+ * @param {boolean} props.hasMyJetpack      - Whether My Jetpack is loaded on this host.
  * @return {object} Component markup.
  */
-export default function McpConnectCallout( { userConnectionUrl } ) {
+export default function McpConnectCallout( { userConnectionUrl, hasMyJetpack } ) {
 	// Announce like the notice this replaces: the design system does it via speak().
 	useEffect( () => {
 		speak( __( 'A user connection lets agents securely act on your behalf.', 'jetpack' ) );
@@ -40,7 +43,13 @@ export default function McpConnectCallout( { userConnectionUrl } ) {
 				<p className="jetpack-ai-mcp__upsell-callout-description">
 					{ __( 'A user connection lets agents securely act on your behalf.', 'jetpack' ) }
 				</p>
-				<Button variant="primary" href={ userConnectionUrl }>
+				<Button
+					variant="primary"
+					href={ getAccountConnectionUrl( CONNECTION_FROM.jetpackAiHubMcp, {
+						hasMyJetpack,
+						userConnectionUrl,
+					} ) }
+				>
 					{ __( 'Connect your user account', 'jetpack' ) }
 				</Button>
 			</div>

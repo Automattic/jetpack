@@ -487,6 +487,7 @@ export default function App() {
 				<PageNotice
 					state={ noticeState }
 					masterForcedOff={ masterForcedOff }
+					blogId={ blogId }
 					userConnectionUrl={ userConnectionUrl }
 					manageUrl={ manageUrl }
 					hasMyJetpack={ hasMyJetpack }
@@ -510,7 +511,12 @@ export default function App() {
 							</Notice.Root>
 						) }
 
-						{ showConnectNotice && <McpConnectCallout userConnectionUrl={ userConnectionUrl } /> }
+						{ showConnectNotice && (
+							<McpConnectCallout
+								userConnectionUrl={ userConnectionUrl }
+								hasMyJetpack={ hasMyJetpack }
+							/>
+						) }
 
 						{ ! isLoading && ! error && !! blogId && ! userUnlinked && ! hasMcpAccess && (
 							<McpUpsell />

@@ -1,9 +1,11 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
 import { ConnectionError } from '@automattic/jetpack-connection';
+import { CONNECTION_FROM } from '@automattic/jetpack-connection/connection-from';
 import { speak } from '@wordpress/a11y';
 import { useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
+import { getAccountConnectionUrl, getSiteConnectionUrl } from '../../connect-url';
 import { GATED_VIEWS } from '../../constants';
 
 // Listed in the order getPageNoticeState resolves them.
@@ -117,8 +119,12 @@ function getSiteDisconnectedAction( pageData ) {
 		};
 	}
 
+	const from = CONNECTION_FROM.jetpackAiHubNoticeSite;
+
 	return {
-		href: pageData.userConnectionUrl,
+		href: pageData.blogId
+			? getAccountConnectionUrl( from, pageData )
+			: getSiteConnectionUrl( from, pageData ),
 		label: __( 'Connect Jetpack', 'jetpack' ),
 	};
 }
@@ -179,7 +185,7 @@ function getNoticeContent( state, pageData ) {
 			return {
 				title: __( 'Your WordPress.com account isn’t connected.', 'jetpack' ),
 				action: {
-					href: pageData.userConnectionUrl,
+					href: getAccountConnectionUrl( CONNECTION_FROM.jetpackAiHubNoticeUser, pageData ),
 					label: __( 'Connect account', 'jetpack' ),
 				},
 			};
@@ -211,6 +217,7 @@ function getNoticeContent( state, pageData ) {
  * @param {object}      props                     - Component props.
  * @param {string|null} props.state               - The resolved state, from getPageNoticeState.
  * @param {string}      [props.masterForcedOff]   - Which hook custom code used to hold AI off.
+ * @param {number}      [props.blogId]            - Site's blog ID; falsy when never registered.
  * @param {string}      [props.userConnectionUrl] - Where this host links an account.
  * @param {string}      [props.manageUrl]         - Where this host manages the AI module.
  * @param {boolean}     [props.hasMyJetpack]      - Whether My Jetpack is loaded on this host.
