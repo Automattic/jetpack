@@ -167,7 +167,7 @@ class Jetpack_Email_Design_Editor {
 	 * Widen the flag on Atomic with the sticker, the a8c proxy, or a block theme the site has run.
 	 *
 	 * The incoming value is kept, so with the default every WoA site gets the screen; the other
-	 * clauses still open it on a site where something turned the flag off.
+	 * clauses matter only where something turned the flag off, and keep the screen open there.
 	 *
 	 * The proxy clause is the a12 rollout (NL-41), and gates dogfooding rather than access:
 	 * wpcom's `/wpcom/v2/email-editor-bootstrap` still decides whether the blog is in, so on a

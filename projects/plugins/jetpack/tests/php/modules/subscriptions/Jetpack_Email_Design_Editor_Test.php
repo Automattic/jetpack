@@ -399,14 +399,14 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Every WoA site gets the screen, whatever its theme; wpcom's rule decides whether it can open. NL-1125.
+	 * Every WoA site gets the screen, whatever its theme, and the flag can still close it. NL-1125.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_a_woa_site_gets_the_screen_without_the_sticker_the_proxy_or_the_option() {
+	public function test_without_the_sticker_the_proxy_or_the_option_a_woa_site_follows_the_flag() {
 		$this->stub_site_stickers( array() );
 		foreach ( self::WOA as $name => $value ) {
 			Constants::set_constant( $name, $value );
@@ -418,6 +418,10 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 		Jetpack_Email_Design_Editor::init();
 
 		$this->assertTrue( Jetpack_Email_Design_Editor::is_enabled() );
+
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Email_Design_Editor::FEATURE_FLAG, '__return_false' );
+
+		$this->assertFalse( Jetpack_Email_Design_Editor::is_enabled() );
 	}
 
 	/**
