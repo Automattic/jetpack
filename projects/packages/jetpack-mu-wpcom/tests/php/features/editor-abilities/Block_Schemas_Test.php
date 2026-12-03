@@ -224,6 +224,29 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A block's own `padding` setting stays beside `style.spacing`, as `jetpack/subscriptions` has one.
+	 */
+	public function test_keeps_a_blocks_own_spacing_attributes(): void {
+		$block = new WP_Block_Type(
+			'acme/signup',
+			array(
+				'supports'   => array( 'spacing' => array( 'padding' => true ) ),
+				'attributes' => array(
+					'padding' => array(
+						'type'    => 'number',
+						'default' => 15,
+					),
+				),
+			)
+		);
+
+		$compact = self::call( 'compact_schema', self::call( 'serialize_block_type', $block ) );
+
+		$this->assertSame( 'number=15', $compact['attrs']['padding'] );
+		$this->assertSame( array( 'spacing' ), $compact['styleSupports'] );
+	}
+
+	/**
 	 * Blocks whose own schema misleads, and the facts their note has to keep.
 	 *
 	 * @return array

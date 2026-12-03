@@ -17,6 +17,18 @@ class Content_Guidelines {
 	public const CATEGORIES = array( 'copy', 'images', 'site', 'additional' );
 
 	/**
+	 * How agents should use the guidelines, for the ability's `meta.instructions`.
+	 */
+	public const INSTRUCTIONS = <<<'INSTRUCTIONS'
+Call this tool to retrieve site-specific content guidelines before generating or editing images.
+- Use category "images" for general site image guidelines (brand style, colors, subject matter).
+- Use block_type (e.g. "core/image") when a block context is available to retrieve block-specific guidelines, which take precedence over general image guidelines.
+- Use category "site" for broader brand context (voice, tone, visual identity).
+- If a call with block_type returns null, the block has no guidelines of its own: call again without block_type.
+- If a call without block_type returns null, no guidelines have been configured — proceed with the user's instructions.
+INSTRUCTIONS;
+
+	/**
 	 * The guidelines for a category, or for one block type when it's given.
 	 *
 	 * @param string $category   One of CATEGORIES.

@@ -108,14 +108,7 @@ class Editor_Abilities extends Registrar {
 				'execute_callback'    => static fn( array $input ) => Content_Guidelines::get( $input['category'], $input['block_type'] ?? '' ),
 				'permission_callback' => array( __CLASS__, 'can_edit_posts' ),
 				'meta'                => array(
-					'instructions' => <<<'INSTRUCTIONS'
-Call this tool to retrieve site-specific content guidelines before generating or editing images.
-- Use category "images" for general site image guidelines (brand style, colors, subject matter).
-- Use block_type (e.g. "core/image") when a block context is available to retrieve block-specific guidelines, which take precedence over general image guidelines.
-- Use category "site" for broader brand context (voice, tone, visual identity).
-- If the tool returns null, no guidelines have been configured — proceed with the user's instructions.
-INSTRUCTIONS
-					,
+					'instructions' => Content_Guidelines::INSTRUCTIONS,
 					'annotations'  => self::READ_ONLY,
 					'show_in_rest' => true,
 				),

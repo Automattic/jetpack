@@ -481,14 +481,6 @@ FORMAT;
 			);
 		}
 
-		if ( $has_margin_support && isset( $serialized['attributes']['margin'] ) ) {
-			unset( $serialized['attributes']['margin'] );
-		}
-
-		if ( $has_padding_support && isset( $serialized['attributes']['padding'] ) ) {
-			unset( $serialized['attributes']['padding'] );
-		}
-
 		return $serialized;
 	}
 
