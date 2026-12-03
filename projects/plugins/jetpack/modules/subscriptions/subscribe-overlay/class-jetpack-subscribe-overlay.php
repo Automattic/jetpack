@@ -10,6 +10,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+use Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules;
+
+require_once __DIR__ . '/../class-subscribe-form-rules.php';
+
 /**
  * Jetpack_Subscribe_Overlay class.
  */
@@ -49,6 +53,7 @@ class Jetpack_Subscribe_Overlay {
 			'jetpack_options_whitelist',
 			function ( $options ) {
 				$options[] = 'jetpack_subscribe_overlay_enabled';
+				$options[] = Subscribe_Form_Rules::get_option_name( 'overlay' );
 
 				return $options;
 			}
@@ -149,7 +154,8 @@ HTML;
 	public function enqueue_assets() {
 		if ( $this->should_user_see_overlay() ) {
 			wp_enqueue_style( 'subscribe-overlay-css', plugins_url( 'subscribe-overlay.css', __FILE__ ), array(), JETPACK__VERSION );
-			wp_enqueue_script( 'subscribe-overlay-js', plugins_url( 'subscribe-overlay.js', __FILE__ ), array( 'wp-dom-ready' ), JETPACK__VERSION, true );
+			wp_enqueue_script( 'subscribe-overlay-js', plugins_url( 'subscribe-overlay.js', __FILE__ ), array( 'wp-dom-ready', 'jetpack-subscribe-form-rules' ), JETPACK__VERSION, true );
+			Subscribe_Form_Rules::enqueue_script_data( 'overlay', 'subscribe-overlay-js', 'JetpackSubscribeOverlay' );
 		}
 	}
 

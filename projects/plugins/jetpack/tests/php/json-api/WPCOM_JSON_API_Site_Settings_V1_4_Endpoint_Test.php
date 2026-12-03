@@ -738,6 +738,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 					'show_on_front'                        => '(string) Whether homepage should display related posts or a static page. The expected value is \'posts\' or \'page\'.',
 					'page_on_front'                        => '(string) The page ID of the page to use as the site\'s homepage. It will apply only if \'show_on_front\' is set to \'page\'.',
 					'page_for_posts'                       => '(string) The page ID of the page to use as the site\'s posts page. It will apply only if \'show_on_front\' is set to \'page\'.',
+					'jetpack_subscribe_overlay_rules'      => '(array) Subscribe overlay rules',
 					'subscription_options'                 => '(array) Array of options used in subscription email templates and the Subscribe block: \'invitation\', \'welcome\', \'comment_follow\' and \'subscribe_modal_heading\' strings.',
 					'mcp_abilities'                        => '(array) List of MCP Abilities',
 				),
@@ -765,6 +766,14 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 	public static function setting_default_key_values() {
 		return array(
 			'woocommerce_store_address'        => array( 'woocommerce_store_address', '' ),
+			'jetpack_subscribe_overlay_rules'  => array(
+				'jetpack_subscribe_overlay_rules',
+				array(
+					'delay'        => 0,
+					'scroll'       => null,
+					'dismiss_wait' => 'session',
+				),
+			),
 			'woocommerce_store_address_2'      => array( 'woocommerce_store_address_2', '' ),
 			'woocommerce_store_city'           => array( 'woocommerce_store_city', '' ),
 			'woocommerce_default_country'      => array( 'woocommerce_default_country', '' ),
@@ -867,6 +876,15 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 			'woocommerce_onboarding_profile bool'       => array( 'woocommerce_onboarding_profile', true, array( true ) ),
 			'woocommerce_onboarding_profile example'    => array( 'woocommerce_onboarding_profile', static::$onboarding_profile_example, static::$onboarding_profile_example ),
 			'show_on_front'                             => array( 'show_on_front', 'page', 'page' ),
+			'jetpack_subscribe_overlay_rules'           => array(
+				'jetpack_subscribe_overlay_rules',
+				array( 'scroll' => '40' ),
+				array(
+					'delay'        => 0,
+					'scroll'       => 40,
+					'dismiss_wait' => 'session',
+				),
+			),
 			'jetpack_protect_whitelist'                 => array(
 				'jetpack_protect_whitelist',
 				array( '203.0.113.5', '198.51.100.1-198.51.100.20' ),
