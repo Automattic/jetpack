@@ -42,18 +42,18 @@ const SIMPLE_SETTINGS = {
 /**
  * Render the hook on Simple once WordPress.com's settings and Ads account have loaded.
  *
+ * @param settings - WordPress.com's Ads settings.
+ * @param active   - Whether ads are on.
  * @return The hook's result.
  */
-async function renderSimpleLoaded() {
+async function renderSimpleLoaded( settings: object = SIMPLE_SETTINGS, active = true ) {
 	mockSimple = true;
 	mockedApiFetch.mockImplementation( ( { path, method }: { path: string; method?: string } ) => {
 		if ( method === 'POST' ) {
 			return Promise.resolve( {} );
 		}
 		return Promise.resolve(
-			path.includes( 'wordads/account' )
-				? { approved: true, active: true }
-				: { settings: SIMPLE_SETTINGS }
+			path.includes( 'wordads/account' ) ? { approved: true, active } : { settings }
 		);
 	} );
 	const queryClient = new QueryClient();
@@ -189,6 +189,22 @@ describe( 'useAdsSettings', () => {
 			sidebar: false,
 			wordads_ccpa_enabled: true,
 			wordads_cmp_enabled: false,
+		} );
+	} );
+
+	it( 'turns paused ads back on for logged-out visitors only when WordPress.com kept that', async () => {
+		const { result } = await renderSimpleLoaded(
+			{ show_to_logged_in: 'pause', logged_out_only: true },
+			false
+		);
+		expect( result.current.values?.logged_out_only ).toBe( true );
+
+		await act( () => result.current.setModuleActive( true ) );
+
+		expect( mockedApiFetch ).toHaveBeenCalledWith( {
+			path: '/wpcom/v2/wordads/settings',
+			method: 'POST',
+			data: { show_to_logged_in: 'no', tos: 'signed' },
 		} );
 	} );
 

@@ -18,6 +18,7 @@ export interface WpcomAdsSettings {
 		paypal?: string;
 		tos?: string;
 		show_to_logged_in?: string;
+		logged_out_only?: boolean;
 		display_options?: Record< string, boolean >;
 		ccpa_enabled?: boolean;
 		ccpa_privacy_policy_url?: string;
