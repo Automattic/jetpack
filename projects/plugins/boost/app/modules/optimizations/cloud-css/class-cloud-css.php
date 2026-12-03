@@ -64,6 +64,7 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 		add_action( 'wp', array( $this, 'display_critical_css' ) );
 		add_action( 'save_post', array( $this, 'handle_save_post' ), 10, 2 );
 		add_action( 'save_post', array( $this, 'handle_style_save' ), 10, 3 );
+		add_action( 'deleted_post', array( $this, 'handle_template_reset' ), 10, 2 );
 		add_action( self::STYLE_REGENERATION_HOOK, array( $this, 'regenerate_after_style_save' ) );
 		add_action( 'jetpack_boost_critical_css_invalidated', array( $this, 'handle_critical_css_invalidated' ) );
 		add_filter( 'jetpack_boost_total_problem_count', array( $this, 'update_total_problem_count' ) );
@@ -210,19 +211,27 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 	 * @return void
 	 */
 	public function handle_style_save( $post_id, $post, $update = true ) {
-		$restyles_every_page = in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) || in_array( $post->post_type, Environment_Change_Detector::STYLE_POST_TYPES, true );
-		if ( 'publish' !== $post->post_status || ! $restyles_every_page ) {
-			return;
-		}
-
-		// Core inserts an empty Global Styles post the first time an editor loads, so only updates are saves.
-		if ( ! $update && 'wp_global_styles' === $post->post_type ) {
+		if ( ! Environment_Change_Detector::is_site_style_save( $post, $update ) ) {
 			return;
 		}
 
 		// One Site Editor save writes several of these posts, so wait for the last.
 		wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
 		wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, self::STYLE_REGENERATION_HOOK );
+	}
+
+	/**
+	 * Treat a template reset as a save, as Environment_Change_Detector::handle_template_reset() does.
+	 *
+	 * @since $$next-version$$
+	 * @param int           $post_id The deleted post's ID.
+	 * @param \WP_Post|null $post    The deleted post.
+	 * @return void
+	 */
+	public function handle_template_reset( $post_id, $post = null ) {
+		if ( $post instanceof \WP_Post && in_array( $post->post_type, Environment_Change_Detector::TEMPLATE_POST_TYPES, true ) ) {
+			$this->handle_style_save( $post_id, $post );
+		}
 	}
 
 	/**
@@ -243,8 +252,8 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 		if ( is_wp_error( $result ) ) {
 			$state = new Critical_CSS_State();
 			$state->set_error( $result->get_error_message() )->save();
-		} elseif ( self::REGENERATE_REASON_SAVE_POST !== $reason ) {
-			// A user request, invalidation, cornerstone update or follow-up regenerates the whole site, so a pending style one is redundant.
+		} elseif ( in_array( $reason, array( self::REGENERATE_REASON_USER_REQUEST, self::REGENERATE_REASON_INVALIDATED, self::REGENERATE_REASON_CORNERSTONE_UPDATE ), true ) ) {
+			// These send every current provider, so a pending style regeneration is redundant. A follow-up resends only the stored ones.
 			wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
 		}
 		return $result;

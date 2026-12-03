@@ -8,6 +8,8 @@
 namespace Automattic\Jetpack_Boost\Tests\Modules\Optimizations\Cloud_CSS;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_State;
+use Automattic\Jetpack_Boost\Lib\Critical_CSS\Data_Sync\Data_Sync_Schema;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS_Followup;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -40,6 +42,7 @@ class Cloud_CSS_Test extends BaseTestCase {
 	public function set_up() {
 		parent::set_up();
 
+		jetpack_boost_register_option( 'critical_css_state', Data_Sync_Schema::critical_css_state() );
 		( new Cloud_CSS() )->setup();
 
 		add_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10, 3 );
@@ -57,12 +60,14 @@ class Cloud_CSS_Test extends BaseTestCase {
 		wp_clear_scheduled_hook( Cloud_CSS::STYLE_REGENERATION_HOOK );
 		wp_clear_scheduled_hook( Cloud_CSS_Followup::SCHEDULER_HOOK );
 		remove_all_actions( 'save_post' );
+		remove_all_actions( 'deleted_post' );
 		remove_all_actions( 'wp' );
 		remove_all_actions( Cloud_CSS::STYLE_REGENERATION_HOOK );
 		remove_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10 );
 		delete_option( 'jetpack_options' );
 		delete_option( 'jetpack_private_options' );
 		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+		( new Critical_CSS_State() )->clear();
 		\WorDBless\Posts::init()->clear_all_posts();
 		parent::tear_down();
 	}
@@ -91,37 +96,47 @@ class Cloud_CSS_Test extends BaseTestCase {
 	 * @dataProvider saves
 	 */
 	#[DataProvider( 'saves' )]
-	public function test_a_save_schedules_a_regeneration_only_when_it_can_restyle_every_page( $post_type, $post_status, $is_update, $schedules ) {
+	public function test_a_save_schedules_a_regeneration_only_when_it_can_restyle_every_page( $post_type, $post_status, $last_write, $schedules, $content = 'body { color: red; }' ) {
+		// See LCP_Invalidator_Test: WorDBless re-slashes kses output.
+		kses_remove_filters();
+
 		$post = array(
 			'post_type'    => $post_type,
 			'post_status'  => $post_status,
 			'post_title'   => 'Saved',
-			'post_content' => 'body { color: red; }',
+			'post_content' => $content,
 		);
 
-		if ( $is_update ) {
-			$post['ID'] = wp_insert_post( $post );
+		$post['ID'] = wp_insert_post( $post );
+		if ( 'insert' !== $last_write ) {
 			wp_clear_scheduled_hook( Cloud_CSS::STYLE_REGENERATION_HOOK );
+		}
+		if ( 'update' === $last_write ) {
 			wp_update_post( $post );
-		} else {
-			wp_insert_post( $post );
+		} elseif ( 'delete' === $last_write ) {
+			wp_delete_post( $post['ID'], true );
 		}
 
 		$this->assertSame( $schedules, (bool) wp_next_scheduled( Cloud_CSS::STYLE_REGENERATION_HOOK ) );
 	}
 
 	/**
+	 * Post type, status, the last write (insert, update or force-delete), whether a regeneration is scheduled, and optional content.
+	 *
 	 * @return array[]
 	 */
 	public static function saves() {
 		return array(
-			'a new template'                   => array( 'wp_template', 'publish', false, true ),
-			'a template part'                  => array( 'wp_template_part', 'publish', true, true ),
-			'Global Styles'                    => array( 'wp_global_styles', 'publish', true, true ),
-			'the Global Styles post core adds' => array( 'wp_global_styles', 'publish', false, false ),
-			'the first Additional CSS'         => array( 'custom_css', 'publish', false, true ),
-			'a draft template'                 => array( 'wp_template', 'draft', true, false ),
-			'a post'                           => array( 'post', 'publish', true, false ),
+			'a new template'                     => array( 'wp_template', 'publish', 'insert', true ),
+			'a template part'                    => array( 'wp_template_part', 'publish', 'update', true ),
+			'a template part reset'              => array( 'wp_template_part', 'publish', 'delete', true ),
+			'Global Styles'                      => array( 'wp_global_styles', 'publish', 'update', true ),
+			'Global Styles deleted'              => array( 'wp_global_styles', 'publish', 'delete', false ),
+			'the Global Styles post core adds'   => array( 'wp_global_styles', 'publish', 'insert', false, '{"version": 3, "isGlobalStylesUserThemeJSON": true }' ),
+			'Global Styles inserted with styles' => array( 'wp_global_styles', 'publish', 'insert', true, '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }' ),
+			'the first Additional CSS'           => array( 'custom_css', 'publish', 'insert', true ),
+			'a draft template'                   => array( 'wp_template', 'draft', 'update', false ),
+			'a post'                             => array( 'post', 'publish', 'update', false ),
 		);
 	}
 
@@ -175,7 +190,7 @@ class Cloud_CSS_Test extends BaseTestCase {
 			'a theme switch'          => array( Cloud_CSS::REGENERATE_REASON_INVALIDATED, false ),
 			'a manual regeneration'   => array( Cloud_CSS::REGENERATE_REASON_USER_REQUEST, false ),
 			'a cornerstone update'    => array( Cloud_CSS::REGENERATE_REASON_CORNERSTONE_UPDATE, false ),
-			'a follow-up retry'       => array( Cloud_CSS::REGENERATE_REASON_FOLLOWUP, false ),
+			'a follow-up retry'       => array( Cloud_CSS::REGENERATE_REASON_FOLLOWUP, true ),
 			'one post\'s own update'  => array( Cloud_CSS::REGENERATE_REASON_SAVE_POST, true ),
 			'a rejected regeneration' => array( Cloud_CSS::REGENERATE_REASON_USER_REQUEST, true, 500 ),
 		);
@@ -188,7 +203,17 @@ class Cloud_CSS_Test extends BaseTestCase {
 
 		$this->assertCount( 1, $this->requests );
 		$this->assertSame( Cloud_CSS::REGENERATE_REASON_INVALIDATED, $this->requests[0]['reason'] );
-		$this->assertNotFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ), 'A failed style regeneration must be retried.' );
 		$this->assertSame( array_column( $cloud_css->get_all_providers(), 'urls', 'key' ), $this->requests[0]['providers'] );
+	}
+
+	public function test_a_rejected_style_regeneration_is_retried() {
+		$this->cloud_status = 500;
+		do_action( Cloud_CSS::STYLE_REGENERATION_HOOK );
+		$this->assertNotFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
+
+		$this->cloud_status = 200;
+		do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
+
+		$this->assertSame( array( Cloud_CSS::REGENERATE_REASON_INVALIDATED, Cloud_CSS::REGENERATE_REASON_FOLLOWUP ), array_column( $this->requests, 'reason' ) );
 	}
 }

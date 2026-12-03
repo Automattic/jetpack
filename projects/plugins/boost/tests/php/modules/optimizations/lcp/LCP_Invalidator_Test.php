@@ -154,7 +154,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	 * @dataProvider saves
 	 */
 	#[DataProvider( 'saves' )]
-	public function test_a_save_schedules_a_reanalysis_only_when_it_can_restyle_every_page( $post_type, $post_status, $is_update, $schedules, $content = 'img { object-fit: contain; }' ) {
+	public function test_a_save_schedules_a_reanalysis_only_when_it_can_restyle_every_page( $post_type, $post_status, $last_write, $schedules, $content = 'img { object-fit: contain; }' ) {
 		// WorDBless stores posts before core unslashes them, so kses's re-slashed Global Styles JSON would reach the hook.
 		kses_remove_filters();
 
@@ -167,34 +167,41 @@ class LCP_Invalidator_Test extends BaseTestCase {
 			)
 		);
 
-		if ( $is_update ) {
+		if ( 'insert' !== $last_write ) {
 			wp_clear_scheduled_hook( LCP_Invalidator::STYLE_REANALYSIS_HOOK );
+		}
+		if ( 'update' === $last_write ) {
 			wp_update_post(
 				array(
 					'ID'           => $post_id,
 					'post_content' => 'img { object-fit: cover; }',
 				)
 			);
+		} elseif ( 'delete' === $last_write ) {
+			wp_delete_post( $post_id, true );
 		}
 
 		$this->assertSame( $schedules, (bool) wp_next_scheduled( LCP_Invalidator::STYLE_REANALYSIS_HOOK ) );
 	}
 
 	/**
-	 * Post type, status, whether the post is updated after its insert, whether a re-analysis is scheduled, and optional content.
+	 * Post type, status, the last write (insert, update or force-delete), whether a re-analysis is scheduled, and optional content.
 	 *
 	 * @return array[]
 	 */
 	public static function saves() {
 		return array(
-			'a template'                         => array( 'wp_template', 'publish', false, true ),
-			'a template part'                    => array( 'wp_template_part', 'publish', false, true ),
-			'Global Styles updated'              => array( 'wp_global_styles', 'publish', true, true ),
-			'Global Styles inserted by core'     => array( 'wp_global_styles', 'publish', false, false, '{"version": 3, "isGlobalStylesUserThemeJSON": true }' ),
-			'Global Styles inserted with styles' => array( 'wp_global_styles', 'publish', false, true, '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }' ),
-			'Additional CSS: first publish'      => array( 'custom_css', 'publish', false, true ),
-			'a draft template'                   => array( 'wp_template', 'draft', false, false ),
-			'a post: its own update'             => array( 'post', 'publish', false, false ),
+			'a template'                         => array( 'wp_template', 'publish', 'insert', true ),
+			'a template reset'                   => array( 'wp_template', 'publish', 'delete', true ),
+			'a template part'                    => array( 'wp_template_part', 'publish', 'insert', true ),
+			'Global Styles updated'              => array( 'wp_global_styles', 'publish', 'update', true ),
+			'Global Styles deleted'              => array( 'wp_global_styles', 'publish', 'delete', false ),
+			'Global Styles inserted by core'     => array( 'wp_global_styles', 'publish', 'insert', false, '{"version": 3, "isGlobalStylesUserThemeJSON": true }' ),
+			'Global Styles inserted with styles' => array( 'wp_global_styles', 'publish', 'insert', true, '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }' ),
+			'Additional CSS: first publish'      => array( 'custom_css', 'publish', 'insert', true ),
+			'a draft template'                   => array( 'wp_template', 'draft', 'insert', false ),
+			'a draft template deleted'           => array( 'wp_template', 'draft', 'delete', false ),
+			'a post: its own update'             => array( 'post', 'publish', 'insert', false ),
 		);
 	}
 

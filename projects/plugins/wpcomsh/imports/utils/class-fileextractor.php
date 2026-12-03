@@ -52,16 +52,31 @@ class FileExtractor {
 	 * @return bool|WP_Error True on success, or a WP_Error on failure.
 	 */
 	private static function extract_zip( string $file, string $destination ) {
-		$zip = new \ZipArchive();
-		if ( $zip->open( $file ) !== true ) {
-			return new WP_Error( 'zipfile_open_failure', __( 'The ZIP file could not be opened.', 'wpcomsh' ) );
+		$zip    = new \ZipArchive();
+		$opened = $zip->open( $file );
+		if ( true !== $opened ) {
+			return new WP_Error(
+				'zipfile_open_failure',
+				__( 'The ZIP file could not be opened.', 'wpcomsh' ) . ' (ZipArchive error code: ' . $opened . ')'
+			);
 		}
 
-		$extracted = $zip->extractTo( $destination );
+		// Clear any earlier warning so it can't be reported as the extraction failure.
+		error_clear_last();
+		$extracted  = $zip->extractTo( $destination );
+		$last_error = error_get_last();
+		$status     = $zip->getStatusString();
 		$zip->close();
 
 		if ( ! $extracted ) {
-			return new WP_Error( 'zipfile_extract_failure', __( 'The ZIP file could not be extracted.', 'wpcomsh' ) );
+			$reasons = array( 'ZipArchive: ' . $status );
+			if ( ! empty( $last_error['message'] ) ) {
+				$reasons[] = $last_error['message'];
+			}
+			return new WP_Error(
+				'zipfile_extract_failure',
+				__( 'The ZIP file could not be extracted.', 'wpcomsh' ) . ' (' . implode( '; ', $reasons ) . ')'
+			);
 		}
 		return true;
 	}

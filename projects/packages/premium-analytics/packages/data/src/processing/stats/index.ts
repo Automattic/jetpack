@@ -68,11 +68,11 @@ export {
 	sanitizeStatsDevicesResponse,
 } from './devices';
 export {
-	AI_PROVIDER_UNKNOWN,
-	AI_PROVIDER_UNKNOWN_KEY,
-	sanitizeStatsAiProvidersResponse,
-} from './ai-providers';
-export type { StatsAiProvider, StatsAiProviderBot, StatsAiProvidersReport } from './ai-providers';
+	AI_BOT_UNKNOWN,
+	AI_COMPANY_UNKNOWN_KEY,
+	sanitizeStatsAiCompaniesResponse,
+} from './ai-companies';
+export type { StatsAiCompany, StatsAiCompanyBot, StatsAiCompaniesReport } from './ai-companies';
 export { sanitizeStatsTopAiUrlsResponse } from './top-ai-urls';
 export type { StatsTopAiUrl, StatsTopAiUrlsReport } from './top-ai-urls';
 export {
