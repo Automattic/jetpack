@@ -137,11 +137,7 @@ export function LeaderboardChart( {
 					<span
 						className={ clsx( isListMetricAlarming( figureMetric, value ) && styles.alarmFigure ) }
 					>
-						<AbbreviatedValue
-							value={ value }
-							dataFormat={ dataFormat }
-							formatRestored={ exact => formatListMetricCount( figureMetric, value, exact ) }
-						/>
+						<AbbreviatedValue value={ value } dataFormat={ dataFormat } />
 					</span>
 				),
 			} ) ),
