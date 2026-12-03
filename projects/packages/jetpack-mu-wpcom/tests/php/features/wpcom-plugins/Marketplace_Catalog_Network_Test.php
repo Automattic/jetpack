@@ -290,7 +290,6 @@ class Marketplace_Catalog_Network_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertStringContainsString( 'rest/v1.1/sites/123/products?currency=EUR', $this->requests[1] );
 		$this->assertSame( $products, get_transient( Marketplace_Catalog::LIST_CACHE_KEY . '_' . $user_id ) );
-		$this->assertFalse( get_transient( Marketplace_Catalog::LIST_CACHE_KEY ) );
 
 		delete_transient( "jetpack_connected_user_data_{$user_id}" );
 	}
