@@ -153,6 +153,32 @@ describe( 'Stylesheet order', () => {
 		await expect( result ).resolves.toEqual( [ base + shared + override, [] ] );
 		expect( browserInterface.fetch ).toHaveBeenCalledTimes( 3 );
 	} );
+
+	it.each( [
+		[ 10, 20, 30 ],
+		[ 10, 30, 20 ],
+		[ 20, 10, 30 ],
+		[ 20, 30, 10 ],
+		[ 30, 10, 20 ],
+		[ 30, 20, 10 ],
+	] )(
+		'Uses the last link for identical stylesheets with fetch delays of %i, %i and %i ms',
+		async ( firstDelay, middleDelay, lastDelay ) => {
+			const red = '.top{color:red}';
+			const blue = '.top{color:#00f}';
+			const result = generate(
+				{ [ firstPage ]: [ '/red.css', '/blue.css', '/red-copy.css' ] },
+				{
+					'/red.css': { css: red, delay: firstDelay },
+					'/blue.css': { css: blue, delay: middleDelay },
+					'/red-copy.css': { css: red, delay: lastDelay },
+				}
+			);
+
+			await jest.runAllTimersAsync();
+			await expect( result ).resolves.toEqual( [ blue + red, [] ] );
+		}
+	);
 } );
 
 describe( 'Generate Critical CSS', () => {

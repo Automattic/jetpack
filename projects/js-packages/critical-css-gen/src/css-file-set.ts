@@ -38,19 +38,21 @@ export class CSSFileSet {
 	 */
 	async addMultiple( page: string, cssIncludes: { [ url: string ]: { media: string } } ) {
 		const urls = Object.keys( cssIncludes );
-		const orderedFiles = new Set( this.cssFiles );
+		const earlierFiles = new Set( this.cssFiles );
 
 		await Promise.all( urls.map( url => this.add( page, url, cssIncludes[ url ] ) ) );
 
-		// Restore page order after downloads, keeping files from earlier pages first.
+		// A repeated file needs its last position to preserve the page's cascade.
+		const pageFiles = new Set< CSSFile >();
 		for ( const url of urls ) {
 			const file = this.knownUrls[ url ];
-			if ( file && ! ( file instanceof Error ) ) {
-				orderedFiles.add( file );
+			if ( file && ! ( file instanceof Error ) && ! earlierFiles.has( file ) ) {
+				pageFiles.delete( file );
+				pageFiles.add( file );
 			}
 		}
 
-		this.cssFiles = [ ...orderedFiles ];
+		this.cssFiles = [ ...earlierFiles, ...pageFiles ];
 	}
 
 	async addInternalStyles( page: string, internalStyles: string ) {
