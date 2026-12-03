@@ -66,6 +66,8 @@ class Gifting_Banner {
 	public function should_display_expiring_plan_notice() {
 		if ( function_exists( 'is_automattic' ) && is_automattic() ) {
 			return false;
+		} elseif ( $this->is_site_negatively_flagged() ) {
+			return false;
 		}
 
 		$this->current_plan = static::get_plan_purchase();
@@ -104,6 +106,16 @@ class Gifting_Banner {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether WordPress.com has removed its promotions from the site, as it does for mature and brown-flagged sites.
+	 * WPCOM reads the flags directly; Atomic only gets the sticker WPCOM syncs to the site.
+	 *
+	 * @return bool
+	 */
+	private function is_site_negatively_flagged() {
+		return function_exists( 'wpcomsh_is_site_sticker_active' ) && wpcomsh_is_site_sticker_active( 'hide-wpcom-promotions' );
 	}
 
 	/**
