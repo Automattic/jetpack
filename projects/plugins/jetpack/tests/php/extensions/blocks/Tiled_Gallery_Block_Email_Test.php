@@ -222,7 +222,7 @@ class Tiled_Gallery_Block_Email_Test extends WP_UnitTestCase {
 				array( '33.2432', '33.2432', '33.5135' ),
 				true,
 			),
-			// Images go round the 242px, 242px and 244px columns, at heights from their aspect ratios.
+			// Images fill the columns in order; widths from the columns' ratios end them within 2px of 253px.
 			'columns, 3 columns'                 => array(
 				array(
 					'className' => 'is-style-columns',
@@ -230,8 +230,20 @@ class Tiled_Gallery_Block_Email_Test extends WP_UnitTestCase {
 				),
 				'ids',
 				array( array( 600, 400 ), array( 400, 800 ), array( 600, 400 ), array( 500, 500 ) ),
-				array( array( '242', '161' ), array( '242', '242' ), array( '242', '484' ), array( '244', '163' ) ),
-				array( '33.2432', '33.2432', '33.5135' ),
+				array( array( '94', '63' ), array( '94', '188' ), array( '381', '254' ), array( '253', '253' ) ),
+				array( '13.2432', '52.027', '34.7297' ),
+				false,
+			),
+			// The 6:1 panorama fills the middle column's share, so only two columns are drawn, ending at 543px and 544px.
+			'columns, a panorama empties one'    => array(
+				array(
+					'className' => 'is-style-columns',
+					'columns'   => 3,
+				),
+				'ids',
+				array( array( 500, 500 ), array( 900, 150 ), array( 500, 500 ), array( 500, 500 ) ),
+				array( array( '462', '462' ), array( '462', '77' ), array( '270', '270' ), array( '270', '270' ) ),
+				array( '62.973', '37.027' ),
 				false,
 			),
 		);
