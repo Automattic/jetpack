@@ -263,6 +263,18 @@ class Tiled_Gallery_Block_Email_Test extends WP_UnitTestCase {
 				array( '33.5135', '66.4865' ),
 				false,
 			),
+			// The first column's gaps outgrow its height, so its width would come out negative; it keeps 1px and the row still fits 740px.
+			'columns, gaps taller than a column' => array(
+				array(
+					'className' => 'is-style-columns',
+					'columns'   => 2,
+				),
+				'ids',
+				array( array( 2000, 100 ), array( 2000, 100 ), array( 2000, 100 ), array( 4000, 10 ), array( 4000, 10 ) ),
+				array( array( '1', '1' ), array( '1', '1' ), array( '1', '1' ), array( '1', '1' ), array( '731', '2' ) ),
+				array( '0.6757', '99.3243' ),
+				false,
+			),
 		);
 	}
 

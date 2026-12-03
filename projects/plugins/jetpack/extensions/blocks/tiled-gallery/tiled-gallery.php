@@ -959,9 +959,12 @@ class Tiled_Gallery {
 		$widths    = array();
 		$remaining = $width;
 		foreach ( $columns as $index => $column ) {
-			$column_width = $index === count( $columns ) - 1 ? $remaining : (int) round( $column_ratios[ $index ] * ( $height - $gutter * ( count( $column ) - 1 ) ) );
+			$columns_left = count( $columns ) - $index - 1;
+			$column_width = 0 === $columns_left ? $remaining : (int) round( $column_ratios[ $index ] * ( $height - $gutter * ( count( $column ) - 1 ) ) );
+			// A column whose gaps outgrow its height comes out at zero or less; keep 1px for it and each column after it so the row fits.
+			$column_width = max( 1, min( $column_width, $remaining - $columns_left ) );
 			$remaining   -= $column_width;
-			$widths[]     = max( 1, $column_width );
+			$widths[]     = $column_width;
 		}
 
 		return $widths;
