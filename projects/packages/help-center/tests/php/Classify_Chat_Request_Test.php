@@ -25,24 +25,24 @@ class Classify_Chat_Request_Test extends \WorDBless\BaseTestCase {
 			$request = new \WP_REST_Request( 'POST', '/help-center/zendesk/classify-chat' );
 			$request->set_param( 'ai_chat_id', '12345' );
 			$response = rest_do_request( $request );
+
+			$this->assertSame(
+				array(
+					array(
+						'path'          => '/help/zendesk/classify-chat',
+						'version'       => '2',
+						'args'          => array( 'method' => 'POST' ),
+						'body'          => array( 'ai_chat_id' => 12345 ),
+						'base_api_path' => 'wpcom',
+					),
+				),
+				$wpcom_request_client->requests
+			);
+			$this->assertSame( 200, $response->get_status() );
+			$this->assertSame( array( 'cl_topic_domains', 'cl_classified' ), $response->get_data()->classification_tags );
 		} finally {
 			remove_all_actions( 'rest_api_init' );
 			$GLOBALS['wp_rest_server'] = null;
 		}
-
-		$this->assertSame(
-			array(
-				array(
-					'path'          => '/help/zendesk/classify-chat',
-					'version'       => '2',
-					'args'          => array( 'method' => 'POST' ),
-					'body'          => array( 'ai_chat_id' => 12345 ),
-					'base_api_path' => 'wpcom',
-				),
-			),
-			$wpcom_request_client->requests
-		);
-		$this->assertSame( 200, $response->get_status() );
-		$this->assertSame( array( 'cl_topic_domains', 'cl_classified' ), $response->get_data()->classification_tags );
 	}
 }
