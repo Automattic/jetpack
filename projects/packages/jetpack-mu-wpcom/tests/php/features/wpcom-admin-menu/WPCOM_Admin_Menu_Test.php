@@ -97,6 +97,7 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function tear_down() {
 		Constants::clear_single_constant( 'IS_WPCOM' );
+		Constants::clear_single_constant( 'JETPACK__VERSION' );
 		Status_Cache::clear();
 		remove_all_filters( 'rsm_jetpack_ui_modernization_newsletter' );
 		remove_all_filters( 'rsm_jetpack_ui_modernization_backup' );
@@ -631,26 +632,37 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Jetpack > Monetize opens the wp-admin page once it has loaded, and Calypso otherwise.
+	 * Jetpack > Monetize opens the wp-admin page once it has loaded, nothing where a WoA owner turned the module off, and Calypso otherwise.
 	 *
 	 * @dataProvider provide_monetize_page_states
 	 *
-	 * @param bool   $loaded   Whether the Monetize page loaded.
-	 * @param string $expected The Jetpack > Monetize item's slug, `%domain%` standing for the site's.
+	 * @param bool        $loaded    Whether the Monetize page loaded.
+	 * @param string|null $version   The Jetpack version, or null for none.
+	 * @param bool        $available Whether Jetpack offers the `monetize` module.
+	 * @param bool        $active    Whether the module is on.
+	 * @param string|null $expected  The Jetpack > Monetize item's slug, `%domain%` standing for the site's, or null for no item.
 	 */
 	#[DataProvider( 'provide_monetize_page_states' )]
-	public function test_jetpack_submenu_opens_monetize_where_its_page_loaded( $loaded, $expected ) {
+	public function test_jetpack_submenu_opens_monetize_where_its_page_loaded( $loaded, $version, $available, $active, $expected ) {
 		global $submenu;
 
 		\Jetpack_Options::update_option( 'id', 200 );
+		\Jetpack_Options::update_option( 'active_modules', $active ? array( 'monetize' ) : array() );
+		if ( null !== $version ) {
+			Constants::set_constant( 'JETPACK__VERSION', $version );
+		}
+		if ( $available ) {
+			add_filter( 'jetpack_get_available_standalone_modules', fn( $modules ) => array_merge( $modules, array( 'monetize' ) ) );
+		}
 		if ( $loaded ) {
 			Monetize_Dashboard::init();
 		}
 
 		wpcom_add_jetpack_submenu();
+		remove_all_filters( 'jetpack_get_available_standalone_modules' );
 
 		$monetize = array_values( array_filter( $submenu['jetpack'], fn( $item ) => 'Monetize' === $item[0] ) );
-		$this->assertSame( array( str_replace( '%domain%', self::$domain, $expected ) ), array_column( $monetize, 2 ) );
+		$this->assertSame( null === $expected ? array() : array( str_replace( '%domain%', self::$domain, $expected ) ), array_column( $monetize, 2 ) );
 	}
 
 	/**
@@ -659,9 +671,15 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	 * @return array[]
 	 */
 	public static function provide_monetize_page_states() {
+		$earn = 'https://wordpress.com/earn/%domain%';
+
 		return array(
-			'page loaded'     => array( true, Monetize_Dashboard::MENU_SLUG ),
-			'page not loaded' => array( false, 'https://wordpress.com/earn/%domain%' ),
+			'page loaded'                         => array( true, '16.5', true, true, Monetize_Dashboard::MENU_SLUG ),
+			'page not loaded, no Jetpack'         => array( false, null, false, false, $earn ),
+			'Jetpack 16.5, module off'            => array( false, '16.5', true, false, null ),
+			'Jetpack 16.5 beta, module off'       => array( false, '16.5-beta', true, false, $earn ),
+			'Jetpack 16.5, module unavailable'    => array( false, '16.5', false, false, $earn ),
+			'Jetpack 16.5, module on, not loaded' => array( false, '16.5', true, true, $earn ),
 		);
 	}
 
