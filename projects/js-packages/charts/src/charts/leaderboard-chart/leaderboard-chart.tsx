@@ -29,15 +29,8 @@ import type { LeaderboardChartProps, LeaderboardFigureColumn } from './types';
 import type { LeaderboardEntry } from '../../types';
 
 /** CSS `order` of a row while rows are hidden: leading rows, the overflow row, pinned rows. */
-const ROW_ORDER = { leading: 0, overflow: 1, pinned: 2, hidden: 3 } as const;
 const OVERFLOW_ROW_SLOT = { tail: true, position: 0 } as const;
 const OVERFLOW_ROW_KEY = '__leaderboard-overflow-row__';
-const rowOrder = ( slot: { tail: boolean }, isOverflowRow: boolean ) => {
-	if ( isOverflowRow ) {
-		return ROW_ORDER.overflow;
-	}
-	return slot.tail ? ROW_ORDER.pinned : ROW_ORDER.leading;
-};
 
 /** Indexed by `Math.sign( delta ) + 1`, so [negative, neutral, positive]. */
 const DELTA_TREND_CLASS = [ 'deltaValue--down', 'deltaValue--neutral', 'deltaValue--up' ] as const;
@@ -461,6 +454,21 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 		[ data, overflowEntry, withComparisonBars, negativeBars ]
 	);
 
+	// Rendered as drawn, so the reading order matches: the rows, the overflow row, the pinned rows.
+	const rowSequence = useMemo( () => {
+		const indices = resolvedData.map( ( _, index ) => index );
+		if ( ! shouldFitRows ) {
+			return indices;
+		}
+		const isPinned = ( index: number ) => Boolean( rowSlots[ index ]?.tail );
+		const isOverflow = ( index: number ) => index >= rowSlots.length;
+		return [
+			...indices.filter( index => ! isPinned( index ) && ! isOverflow( index ) ),
+			...indices.filter( isOverflow ),
+			...indices.filter( isPinned ),
+		];
+	}, [ resolvedData, rowSlots, shouldFitRows ] );
+
 	// One negative share puts every row on a shared zero point, so the bars stay comparable.
 	const divergingScale = useMemo( (): DivergingScale | undefined => {
 		const scale = { negative: 0, positive: 0 };
@@ -612,7 +620,8 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 									: undefined
 							}
 						>
-							{ resolvedData.map( ( entry, rowIndex ) => {
+							{ rowSequence.map( rowIndex => {
+								const entry = resolvedData[ rowIndex ];
 								// visibility, not clipping: hidden rows keep their geometry (so a
 								// taller container can reveal them) but leave hit testing, focus,
 								// and the accessibility tree.
@@ -620,14 +629,11 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 								const slot = isOverflowRow ? OVERFLOW_ROW_SLOT : rowSlots[ rowIndex ];
 								const isShown =
 									! shouldFitRows || slot.position < ( slot.tail ? tailCount : fittedCount );
-								// Hidden rows go last so the tail closes up to the shown ones. Shown rows
-								// keep their DOM order, so the reading order matches what is drawn.
+								// Hidden rows go last so the tail closes up to the shown ones.
 								const rowStyle = shouldFitRows
 									? {
 											...( ! isShown && ( { visibility: 'hidden' } as const ) ),
-											...( ordersRows && {
-												order: isShown ? rowOrder( slot, isOverflowRow ) : ROW_ORDER.hidden,
-											} ),
+											...( ordersRows && { order: isShown ? 0 : 1 } ),
 										}
 									: undefined;
 								// A key of its own: the entry may reuse the id of a row it stands in for.

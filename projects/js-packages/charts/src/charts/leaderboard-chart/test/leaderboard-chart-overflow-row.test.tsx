@@ -106,12 +106,14 @@ const mockLayout = ( contentHeight: number, rowHeights: Record< number, number >
 	};
 };
 
+const rowLabel = ( row: HTMLElement ) => row.textContent?.split( VALUE_MARK )[ 0 ];
+
 // The labels of the rows shown, in the order they are drawn.
 const shownRows = () =>
 	screen
 		.getAllByRole( 'listitem' )
 		.sort( ( a, b ) => a.getBoundingClientRect().top - b.getBoundingClientRect().top )
-		.map( row => row.textContent?.split( VALUE_MARK )[ 0 ] );
+		.map( rowLabel );
 
 describe( 'LeaderboardChart fitRows overflow row', () => {
 	let layout: ReturnType< typeof mockLayout >;
@@ -139,6 +141,8 @@ describe( 'LeaderboardChart fitRows overflow row', () => {
 			'Other (Row 3, Row 4, Row 5, Row 6, Row 7)',
 			'Unattributed',
 		] );
+		// Read in the order drawn.
+		expect( screen.getAllByRole( 'listitem' ).map( rowLabel ) ).toEqual( shownRows() );
 	} );
 
 	it( 'draws no overflow row while every row fits, and folds once they stop fitting', () => {
