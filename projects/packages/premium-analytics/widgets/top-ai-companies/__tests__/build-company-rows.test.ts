@@ -16,14 +16,14 @@ function company( name: string, requests: number, blocked = 0 ): StatsAiProvider
 
 describe( 'buildCompanyRows', () => {
 	it( 'lists every company, each opening onto its bots, when they fit', () => {
-		const rows = buildCompanyRows( [ company( 'OpenAI', 40 ), company( 'Anthropic', 25 ) ], 4 );
+		const rows = buildCompanyRows( [ company( 'OpenAI', 40, 6 ), company( 'Anthropic', 25 ) ], 4 );
 
 		expect( rows.map( row => [ row.label, row.value ] ) ).toEqual( [
 			[ 'OpenAI', 40 ],
 			[ 'Anthropic', 25 ],
 		] );
 		expect( rows[ 0 ].children ).toEqual( [
-			{ id: 'openai/OpenAIBot', label: 'OpenAIBot', value: 40 },
+			{ id: 'openai/OpenAIBot', label: 'OpenAIBot', value: 40, figures: { blocked: { value: 6 } } },
 		] );
 	} );
 

@@ -26,6 +26,7 @@ function toCompanyRow( provider: StatsAiProvider ): LeaderboardRowInput {
 					? __( 'Unnamed bots', 'jetpack-premium-analytics-pkg' )
 					: bot.name,
 			value: bot.requests,
+			figures: { blocked: { value: bot.blocked } },
 		} ) ),
 	};
 }

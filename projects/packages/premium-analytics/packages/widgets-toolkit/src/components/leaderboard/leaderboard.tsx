@@ -206,7 +206,7 @@ export function Leaderboard( {
 	const errorState = useMemo( () => resolveWidgetStateError( error, refetch ), [ error, refetch ] );
 
 	// An opened row names its children; the metric heading stays. A figure none of the level's
-	// rows carry loses its column, so the bots of a company are not headed by a Blocked they lack.
+	// rows carry loses its column.
 	const activeColumns = useMemo( () => {
 		if ( ! columns ) {
 			return columns;

@@ -135,8 +135,10 @@ describe( 'TopAiCompanies', () => {
 		expect( screen.getByText( 'Bots' ) ).toBeVisible();
 		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
 		expect( screen.queryByText( 'Companies' ) ).not.toBeInTheDocument();
-		// The bots carry no blocked figure, by design, so their level has no Blocked column.
-		expect( screen.queryByText( 'Blocked' ) ).not.toBeInTheDocument();
+		expect(
+			screen.getByText( 'Blocked', { selector: 'span:not([data-visually-hidden])' } )
+		).toBeVisible();
+		expect( within( bots ).getByText( '12' ) ).toBeVisible();
 
 		await user.click( screen.getByRole( 'button', { name: 'All AI companies' } ) );
 
