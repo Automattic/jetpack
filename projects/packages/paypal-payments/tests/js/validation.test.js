@@ -159,6 +159,10 @@ describe( 'validateMaxQuantity', () => {
 	it( 'accepts 100', () => {
 		expect( validateMaxQuantity( 100 ) ).toBeNull();
 	} );
+
+	it( 'asks for a maximum when the field is empty', () => {
+		expect( validateMaxQuantity( undefined ) ).toBe( 'Add a maximum quantity to continue.' );
+	} );
 } );
 
 describe( 'validateMoney', () => {

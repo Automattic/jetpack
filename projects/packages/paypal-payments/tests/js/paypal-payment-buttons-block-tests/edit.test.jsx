@@ -7230,15 +7230,39 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: 5 } );
 		} );
 
-		// Emptying the box cannot leave the attribute empty, so it falls back to 10
-		// rather than saving NaN.
-		it( 'writes a maximum of 10 when the field is emptied', async () => {
+		it( 'leaves the maximum empty when the field is emptied', async () => {
 			const user = userEvent.setup();
 			renderForm( { adjustableQuantity: true, maxQuantity: 4 } );
 
 			await user.clear( await screen.findByLabelText( 'Maximum quantity' ) );
 
-			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: 10 } );
+			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: undefined } );
+		} );
+
+		it( 'asks for a maximum once the merchant leaves the empty field', async () => {
+			const user = userEvent.setup();
+			const form = {
+				productName: 'Test Widget',
+				price: '29.99',
+				currencyCode: 'USD',
+				adjustableQuantity: true,
+			};
+			const { rerender } = render(
+				<Edit attributes={ { ...form, maxQuantity: 10 } } setAttributes={ setAttributes } />
+			);
+			const field = await screen.findByLabelText( 'Maximum quantity' );
+			// setAttributes is a mock, so the cleared field arrives as a rerender.
+			rerender( <Edit attributes={ form } setAttributes={ setAttributes } /> );
+			expect(
+				control( 'Maximum quantity' ).getByText( 'Customers can buy up to this number' )
+			).toBeInTheDocument();
+
+			await visit( user, field );
+
+			expect(
+				control( 'Maximum quantity' ).getByText( 'Add a maximum quantity to continue.' )
+			).toBeInTheDocument();
+			expect( screen.getByRole( 'button', { name: 'Create payment button' } ) ).toBeDisabled();
 		} );
 
 		it( 'marks the maximum quantity field as an error over 100', async () => {

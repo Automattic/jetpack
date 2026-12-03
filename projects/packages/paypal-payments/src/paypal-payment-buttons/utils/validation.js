@@ -148,13 +148,20 @@ export function validateDescription( value ) {
 /**
  * Validate a maximum quantity.
  *
- * Checks the upper limit. The field's own minimum and fallback handle the low end.
+ * Required, and up to PayPal's limit. The field's own minimum handles the low end.
  *
  * @param {number|string} value - The maximum quantity.
  * @return {string|null} Error message or null if valid.
  */
 export function validateMaxQuantity( value ) {
-	if ( parseInt( value, 10 ) > MAX_QUANTITY ) {
+	const num = parseInt( value, 10 );
+
+	if ( isNaN( num ) ) {
+		// PayPal's link builder copy, word for word.
+		return __( 'Add a maximum quantity to continue.', 'jetpack-paypal-payments' );
+	}
+
+	if ( num > MAX_QUANTITY ) {
 		return sprintf(
 			/* translators: %d: the largest maximum quantity allowed */
 			__( 'Maximum quantity must be %d or less.', 'jetpack-paypal-payments' ),
