@@ -1,5 +1,6 @@
 <?php
 
+use Automattic\Jetpack\Connection\Rest_Authentication;
 use Automattic\Jetpack\Sync\Dedicated_Sender;
 use Automattic\Jetpack\Sync\Settings;
 
@@ -21,6 +22,14 @@ class Jetpack_Sync_Settings_Test extends Jetpack_Sync_TestBase {
 		parent::set_up();
 
 		$this->dedicated_sync_test_request_spawned = false;
+	}
+
+	/**
+	 * Tearing down the testing environment.
+	 */
+	public function tear_down() {
+		Rest_Authentication::init()->reset_saved_auth_state();
+		parent::tear_down();
 	}
 
 	public function test_can_write_settings() {
@@ -134,10 +143,39 @@ class Jetpack_Sync_Settings_Test extends Jetpack_Sync_TestBase {
 		$this->assertTrue( $this->listener->get_sync_queue()->has_any_items() );
 	}
 
+	public function test_blog_token_request_can_update_network_settings() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Network settings are only stored on multisite' );
+		}
+		$this->sign_request_with_blog_token();
+
+		Settings::update_settings( array( 'network_disable' => 1 ) );
+		$this->assertSame( 1, Settings::get_setting( 'network_disable' ) );
+
+		Settings::update_settings( array( 'network_disable' => 0 ) );
+		$this->assertSame( 0, Settings::get_setting( 'network_disable' ) );
+	}
+
 	private function log_in_as_super_admin() {
 		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		grant_super_admin( $user_id );
 		wp_set_current_user( $user_id );
+	}
+
+	private function sign_request_with_blog_token() {
+		$instance   = Rest_Authentication::init();
+		$reflection = new ReflectionClass( $instance );
+		$status     = $reflection->getProperty( 'rest_authentication_status' );
+		$type       = $reflection->getProperty( 'rest_authentication_type' );
+
+		// @todo Remove these calls once we no longer need to support PHP <8.1.
+		if ( PHP_VERSION_ID < 80100 ) {
+			$status->setAccessible( true );
+			$type->setAccessible( true );
+		}
+
+		$status->setValue( $instance, true );
+		$type->setValue( $instance, 'blog' );
 	}
 
 	public function test_enabling_dedicated_sync_setting_with_failed_sync_spawn_test_request() {
