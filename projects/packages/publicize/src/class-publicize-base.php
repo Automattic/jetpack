@@ -1493,7 +1493,7 @@ abstract class Publicize_Base {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$title = isset( $_POST['wpas_title'] ) ? sanitize_textarea_field( wp_unslash( $_POST['wpas_title'] ) ) : null;
 
-		if ( ( $from_web || defined( 'POST_BY_EMAIL' ) ) && ! empty( $title ) ) {
+		if ( ( $from_web && null !== $title ) || ( defined( 'POST_BY_EMAIL' ) && ! empty( $title ) ) ) {
 			update_post_meta( $post_id, $this->POST_MESS, trim( stripslashes( $title ) ) );
 		}
 
