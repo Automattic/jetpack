@@ -49,10 +49,12 @@ class Jetpack_VideoPress_Attachment_Metadata_Test extends WP_UnitTestCase {
 
 	/** Calling persist_metadata() on a site without a WordPress.com connection returns a WP_Error instead of a fatal error. */
 	public function test_persist_metadata_returns_wp_error_without_connection() {
-		$post_id = self::factory()->attachment->create_object(
-			'video.mp4',
-			0,
-			array( 'post_mime_type' => 'video/mp4' )
+		$post_id = wp_insert_post(
+			array(
+				'post_type'      => 'attachment',
+				'post_mime_type' => 'video/videopress',
+				'post_status'    => 'inherit',
+			)
 		);
 
 		$result = Videopress_Attachment_Metadata::persist_metadata(
@@ -61,10 +63,10 @@ class Jetpack_VideoPress_Attachment_Metadata_Test extends WP_UnitTestCase {
 			'Title',
 			'',
 			'',
-			null,
-			null,
-			null,
-			null
+			'',
+			0,
+			0,
+			0
 		);
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
