@@ -521,9 +521,10 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 * @param string $status   The post's status, or 'none' for an ID the site does not hold.
 	 * @param string $code     The error the request ends in: `no_connection` is past the gate.
 	 * @param string $type     The post's type; `jpa_response` is one with no public page.
+	 * @param string $role     The reader's role; an editor may read private posts.
 	 */
 	#[DataProvider( 'per_post_endpoint_provider' )]
-	public function test_per_post_stats_need_a_post_the_user_can_open( string $endpoint, string $status, string $code, string $type = 'post' ) {
+	public function test_per_post_stats_need_a_post_the_user_can_open( string $endpoint, string $status, string $code, string $type = 'post', string $role = 'subscriber' ) {
 		register_post_type( 'jpa_response', array( 'public' => false ) );
 		$post_id = 'none' === $status ? 999999 : wp_insert_post(
 			array(
@@ -536,7 +537,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			array(
 				'user_login' => 'jpa_post_reader',
 				'user_pass'  => 'password',
-				'role'       => 'subscriber',
+				'role'       => $role,
 			)
 		);
 		( new \WP_User( $user_id ) )->add_cap( 'view_stats' );
@@ -554,13 +555,14 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 	public static function per_post_endpoint_provider(): array {
 		return array(
-			'private post'       => array( 'stats/post/%d', 'private', 'unknown_post' ),
-			'private video'      => array( 'stats/video/%d', 'private', 'unknown_post' ),
-			'doubled slash'      => array( 'stats//post/%d', 'private', 'unknown_post' ),
-			'form response'      => array( 'stats/post/%d', 'publish', 'unknown_post', 'jpa_response' ),
-			'published post'     => array( 'stats/post/%d', 'publish', 'no_connection' ),
-			'post the site lost' => array( 'stats/post/%d', 'none', 'no_connection' ),
-			'homepage, ID 0'     => array( 'stats/post/0', 'private', 'no_connection' ),
+			'private post'         => array( 'stats/post/%d', 'private', 'unknown_post' ),
+			'private video'        => array( 'stats/video/%d', 'private', 'unknown_post' ),
+			'doubled slash'        => array( 'stats//post/%d', 'private', 'unknown_post' ),
+			'form response'        => array( 'stats/post/%d', 'publish', 'unknown_post', 'jpa_response' ),
+			'private post, editor' => array( 'stats/post/%d', 'private', 'no_connection', 'post', 'editor' ),
+			'published post'       => array( 'stats/post/%d', 'publish', 'no_connection' ),
+			'post the site lost'   => array( 'stats/post/%d', 'none', 'no_connection' ),
+			'homepage, ID 0'       => array( 'stats/post/0', 'private', 'no_connection' ),
 		);
 	}
 

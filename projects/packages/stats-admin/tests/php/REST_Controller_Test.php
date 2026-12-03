@@ -458,6 +458,9 @@ class REST_Controller_Test extends Stats_TestCase {
 		$private_video = $status_of( 'video', 'draft' );
 		$form_response = $status_of( 'post', 'publish', 'stats_response' );
 		$public_post   = $status_of( 'post', 'publish' );
+		wp_set_current_user( $this->editor_id );
+		$editor_private = $status_of( 'post', 'private' );
+		wp_set_current_user( $reader_id );
 		$status_of( 'post', 'private' );
 		$homepage = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/post/0' ) )->get_status();
 		unset( $GLOBALS['post'] );
@@ -468,6 +471,7 @@ class REST_Controller_Test extends Stats_TestCase {
 		$this->assertSame( 404, $private_video );
 		$this->assertSame( 404, $form_response );
 		$this->assertNotSame( 404, $public_post );
+		$this->assertNotSame( 404, $editor_private, 'an editor may read a private post' );
 		$this->assertNotSame( 404, $homepage );
 	}
 
