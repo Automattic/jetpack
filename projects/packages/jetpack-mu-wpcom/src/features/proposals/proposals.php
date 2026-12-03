@@ -5,6 +5,7 @@
  * @package automattic/jetpack-mu-wpcom
  */
 
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Proposals\Proposals;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Proposals\Proposals_Preview;
@@ -28,8 +29,11 @@ function jetpack_proposals_init(): void {
 		return;
 	}
 
-	add_filter( 'option_jetpack_sync_settings_post_types_blacklist', array( Proposals::class, 'exclude_from_sync' ) );
-	add_filter( 'default_option_jetpack_sync_settings_post_types_blacklist', array( Proposals::class, 'exclude_from_sync' ) );
+	// WordPress.com sends no Sync, and there the option also returns other sites' synced settings.
+	if ( ! Constants::is_true( 'IS_WPCOM' ) ) {
+		add_filter( 'option_jetpack_sync_settings_post_types_blacklist', array( Proposals::class, 'exclude_from_sync' ) );
+		add_filter( 'default_option_jetpack_sync_settings_post_types_blacklist', array( Proposals::class, 'exclude_from_sync' ) );
+	}
 
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Presence check only.
 	if ( ! isset( $_GET[ Proposals::QUERY_VAR ] ) ) {
