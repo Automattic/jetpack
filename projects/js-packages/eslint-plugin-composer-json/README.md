@@ -26,11 +26,12 @@ npm i --save-dev eslint-plugin-composer-json
 ✅ Set in the `recommended` configuration.\
 🔧 Automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/user-guide/command-line-interface#--fix).
 
-| Name                                                     | Description                                                                   | 💼 | 🔧 |
-| :------------------------------------------------------- | :---------------------------------------------------------------------------- | :- | :- |
-| [order-properties](docs/rules/order-properties.md)       | enforce that package properties are declared in a consistent order.           | ✅  | 🔧 |
-| [sort-collections](docs/rules/sort-collections.md)       | require that various collections are sorted.                                  | ✅  | 🔧 |
-| [unique-dependencies](docs/rules/unique-dependencies.md) | requires that dependencies aren't listed in both `require` and `require-dev`. | ✅  | 🔧 |
+| Name                                                       | Description                                                                   | 💼 | 🔧 |
+| :--------------------------------------------------------- | :---------------------------------------------------------------------------- | :- | :- |
+| [no-empty-collections](docs/rules/no-empty-collections.md) | disallow empty collections.                                                   | ✅  | 🔧 |
+| [order-properties](docs/rules/order-properties.md)         | enforce that package properties are declared in a consistent order.           | ✅  | 🔧 |
+| [sort-collections](docs/rules/sort-collections.md)         | require that various collections are sorted.                                  | ✅  | 🔧 |
+| [unique-dependencies](docs/rules/unique-dependencies.md)   | requires that dependencies aren't listed in both `require` and `require-dev`. | ✅  | 🔧 |
 
 ### Require properties
 

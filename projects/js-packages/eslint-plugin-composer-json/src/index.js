@@ -1,5 +1,6 @@
 import json from '@eslint/json';
 import pkg from '../package.json' with { type: 'json' };
+import noEmptyCollections from './rules/no-empty-collections.js';
 import orderProperties from './rules/order-properties.js';
 import prohibitProperties from './rules/prohibit-properties.js';
 import requireProperties from './rules/require-properties.js';
@@ -7,6 +8,7 @@ import sortCollections from './rules/sort-collections.js';
 import uniqueDependencies from './rules/unique-dependencies.js';
 
 const rules = [
+	noEmptyCollections,
 	orderProperties,
 	sortCollections,
 	uniqueDependencies,

@@ -59,7 +59,7 @@ ruleTester.run( uniqueDependencies.meta.name, uniqueDependencies, {
 					"bar/baz": "2",
 					"bar/baz": "3"
 				}
-			}`.replace( /^\t\t\t/m, '' ),
+			}`.replace( /^\t\t\t/gm, '' ),
 			output: `{
 				"require": {
 				\t
@@ -71,23 +71,23 @@ ruleTester.run( uniqueDependencies.meta.name, uniqueDependencies, {
 				\t
 					"bar/baz": "3"
 				}
-			}`.replace( /^\t\t\t/m, '' ),
+			}`.replace( /^\t\t\t/gm, '' ),
 			errors: [
 				{
 					messageId: 'overridden',
 					data: { name: 'foo/bar' },
 					line: 3,
-					column: 6,
+					column: 3,
 					endLine: 3,
-					endColumn: 15,
+					endColumn: 12,
 				},
 				{
 					messageId: 'overridden',
 					data: { name: 'bar/baz' },
 					line: 9,
-					column: 6,
+					column: 3,
 					endLine: 9,
-					endColumn: 15,
+					endColumn: 12,
 				},
 			],
 		},
@@ -106,7 +106,7 @@ ruleTester.run( uniqueDependencies.meta.name, uniqueDependencies, {
 					"foo/d": "*",
 					"foo/e": "*"
 				}
-			}`.replace( /^\t\t\t/m, '' ),
+			}`.replace( /^\t\t\t/gm, '' ),
 			output: `{
 				"require": {
 					"foo/a": "*",
@@ -120,31 +120,31 @@ ruleTester.run( uniqueDependencies.meta.name, uniqueDependencies, {
 					"foo/d": "*"
 				\t
 				}
-			}`.replace( /^\t\t\t/m, '' ),
+			}`.replace( /^\t\t\t/gm, '' ),
 			errors: [
 				{
 					messageId: 'devAndNonDev',
 					data: { name: 'foo/a' },
 					line: 8,
-					column: 6,
+					column: 3,
 					endLine: 8,
-					endColumn: 13,
+					endColumn: 10,
 				},
 				{
 					messageId: 'devAndNonDev',
 					data: { name: 'foo/c' },
 					line: 10,
-					column: 6,
+					column: 3,
 					endLine: 10,
-					endColumn: 13,
+					endColumn: 10,
 				},
 				{
 					messageId: 'devAndNonDev',
 					data: { name: 'foo/e' },
 					line: 12,
-					column: 6,
+					column: 3,
 					endLine: 12,
-					endColumn: 13,
+					endColumn: 10,
 				},
 			],
 		},

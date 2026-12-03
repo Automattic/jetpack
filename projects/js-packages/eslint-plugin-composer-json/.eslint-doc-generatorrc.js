@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 const config = {
 	ruleListSplit( rules ) {
 		return [
@@ -19,8 +21,13 @@ const config = {
 		];
 	},
 	postprocess: async ( content, filename ) => {
-		if ( filename.endsWith( '/docs/rules/sort-collections.md' ) ) {
-			const { defaultCollections } = await import( './src/rules/sort-collections.js' );
+		if (
+			filename.endsWith( '/docs/rules/sort-collections.md' ) ||
+			filename.endsWith( '/docs/rules/no-empty-collections.md' )
+		) {
+			const { defaultCollections } = await import(
+				`./src/rules/${ path.basename( filename, '.md' ) }.js`
+			);
 			return content.replace(
 				/<!-- begin extracted defaults -->.*<!-- end extracted defaults -->/s,
 				// prettier-ignore
