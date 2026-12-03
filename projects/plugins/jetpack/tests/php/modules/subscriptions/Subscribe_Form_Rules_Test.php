@@ -17,7 +17,23 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 	public function tear_down() {
 		delete_option( 'jetpack_subscribe_overlay_rules' );
 		remove_all_filters( 'jetpack_subscribe_form_rules_supported' );
+		Jetpack_Options::delete_option( 'tos_agreed' );
 		parent::tear_down();
+	}
+
+	/**
+	 * The gate lives in the comments package and fails silently behind method_exists(), so this catches it moving.
+	 */
+	public function test_reader_events_are_on_once_the_owner_agreed_to_the_terms() {
+		Jetpack_Options::update_option( 'tos_agreed', true );
+
+		$this->assertSame(
+			array(
+				'blog_id'  => 0,
+				'platform' => 'self_hosted',
+			),
+			Subscribe_Form_Rules::get_tracks_properties()
+		);
 	}
 
 	public function test_a_site_that_never_saved_rules_gets_todays_overlay() {
