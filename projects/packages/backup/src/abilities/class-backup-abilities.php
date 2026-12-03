@@ -846,7 +846,8 @@ class Backup_Abilities extends Registrar {
 			|| ( $result['request_id'] ?? null ) !== $input['request_id']
 			|| ! in_array( $result['status'] ?? null, array( 'queued', 'running', 'completed', 'failed' ), true )
 			|| ! is_string( $result['requested_at'] ?? null )
-			|| ! is_string( $result['updated_at'] ?? null ) ) {
+			|| ! is_string( $result['updated_at'] ?? null )
+			|| ( 'completed' === $result['status'] && ( ! is_string( $result['rewind_id'] ?? null ) || '' === $result['rewind_id'] ) ) ) {
 			return new WP_Error( 'jetpack_backup_data_unavailable', __( 'The backup request status is unavailable. Retry shortly.', 'jetpack-backup-pkg' ) );
 		}
 
