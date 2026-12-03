@@ -38,10 +38,7 @@ class Google_Analytics_Settings {
 	 * @return bool
 	 */
 	public static function is_available() {
-		return Initializer::is_settings_consolidation_on_for_site()
-			// Offline, the route is not registered.
-			&& ! Initializer::is_offline_features_enabled()
-			&& current_user_can( 'manage_options' )
+		return self::is_offered_to_user()
 			// Only jetpack-mu-wpcom loads it, so self-hosted sites never get the panel.
 			&& class_exists( GA_Manager::class )
 			// jetpack-mu-wpcom ships GA_Manager on its own release schedule.
@@ -58,11 +55,21 @@ class Google_Analytics_Settings {
 	 * @return bool
 	 */
 	public static function is_upgradable() {
-		return Initializer::is_settings_consolidation_on_for_site()
-			&& ! Initializer::is_offline_features_enabled()
-			&& current_user_can( 'manage_options' )
+		return self::is_offered_to_user()
 			&& function_exists( 'wpcom_site_has_feature' )
 			&& ! \wpcom_site_has_feature( self::FEATURE );
+	}
+
+	/**
+	 * What both the panel and the upgrade row need, whatever the plan: consolidated settings, online, an administrator.
+	 *
+	 * @return bool
+	 */
+	private static function is_offered_to_user() {
+		return Initializer::is_settings_consolidation_on_for_site()
+			// Offline, the route is not registered.
+			&& ! Initializer::is_offline_features_enabled()
+			&& current_user_can( 'manage_options' );
 	}
 
 	/**
