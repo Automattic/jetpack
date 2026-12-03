@@ -60,6 +60,19 @@ class AI_Assistant_Banner_Visibility_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Free sites keep the banner hidden while waiting for the localized MCP decision.
+	 */
+	public function test_free_site_banner_starts_hidden() {
+		Constants::set_constant( 'IS_WPCOM', true );
+
+		ob_start();
+		wpcom_render_ai_assistant_banner();
+		$markup = ob_get_clean();
+
+		$this->assertMatchesRegularExpression( '/id="wpcom-ai-assistant-banner"[^>]* hidden>/', $markup );
+	}
+
+	/**
 	 * Atomic sites keep the banner hidden until the localized MCP check when the Agent is on.
 	 */
 	public function test_atomic_banner_starts_hidden_when_agent_is_enabled() {

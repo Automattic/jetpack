@@ -5,9 +5,6 @@
  * @package automattic/jetpack-mu-wpcom
  */
 
-use Automattic\Jetpack\Jetpack_Mu_Wpcom\Expiry_Notices\Expiry_Data;
-use Automattic\Jetpack\Status\Host;
-
 /**
  * Assigns free sites to the experiment that opens the wizard on a "Guide me" or "Build with AI" choice.
  */
@@ -32,7 +29,7 @@ class AI_Launchpad_Bring_Your_AI_Tool {
 	 * @return string|null
 	 */
 	public static function get_variation() {
-		if ( ! current_user_can( 'manage_options' ) || ! self::is_free_site() ) {
+		if ( ! current_user_can( 'manage_options' ) || ! jetpack_mu_wpcom_is_free_site() ) {
 			return null;
 		}
 
@@ -53,25 +50,5 @@ class AI_Launchpad_Bring_Your_AI_Tool {
 		}
 
 		return \ExPlat\assign_current_user( self::EXPERIMENT );
-	}
-
-	/**
-	 * Whether the site is on the Free plan: a Simple site with no paid plan bundle. Atomic sites always have one.
-	 *
-	 * Fails closed when the purchases helper is missing: an empty list would otherwise read as Free.
-	 *
-	 * @return bool
-	 */
-	private static function is_free_site() {
-		if ( ! ( new Host() )->is_wpcom_simple() || ! function_exists( 'wpcom_expiry_get_purchases' ) ) {
-			return false;
-		}
-
-		// Real plan bundles only, as in AI_Launchpad_Difm_Offer::has_eligible_plan().
-		$bundles = wp_list_filter( (array) wpcom_expiry_get_purchases(), array( 'product_type' => 'bundle' ) );
-		$plan    = Expiry_Data::pick_primary_plan_purchase( $bundles );
-		$slug    = $plan && isset( $plan->product_slug ) && is_string( $plan->product_slug ) ? $plan->product_slug : 'free_plan';
-
-		return 'free_plan' === $slug;
 	}
 }
