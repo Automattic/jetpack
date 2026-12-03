@@ -9,3 +9,12 @@
 		justify-content: flex-start;
 	}
 }
+
+// Doubled to outrank wp-admin's link rules, which beat `Link`'s layer
+// and underline its icon.
+.jetpack-notice-switch-connection-owner__transfer {
+
+	&.jetpack-notice-switch-connection-owner__transfer a {
+		text-decoration-line: none;
+	}
+}

@@ -127,7 +127,7 @@ class Connection_Notice {
 
 		$may_change_owner = $connection_manager->current_user_may_change_owner();
 		$support_link     = '<a href="' . esc_url( Redirect::get_url( 'jetpack-contact-support' ) ) . '" target="_blank" rel="noopener noreferrer">';
-		$link_close       = '&nbsp;<span aria-hidden="true">↗</span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'jetpack-connection' ) . '</span></a>';
+		$link_close       = '<span aria-hidden="true" style="display:inline-block">&nbsp;↗</span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'jetpack-connection' ) . '</span></a>';
 		$link_html        = array(
 			'a'    => array(
 				'href'   => true,
@@ -137,6 +137,7 @@ class Connection_Notice {
 			'span' => array(
 				'class'       => true,
 				'aria-hidden' => true,
+				'style'       => true,
 			),
 		);
 
@@ -168,7 +169,7 @@ class Connection_Notice {
 		echo wp_kses(
 			sprintf(
 				/* translators: %1$s opens a link to the support doc about the connection owner and %2$s closes it. Place them around the words to link. */
-				esc_html__( '%1$sLearn more%2$s about the connection owner and what will break if you do not have one.', 'jetpack-connection' ),
+				esc_html__( '%1$sLearn more about the connection owner%2$s and what will break if you do not have one.', 'jetpack-connection' ),
 				'<a href="' . esc_url( Redirect::get_url( 'jetpack-support-primary-user' ) ) . '" target="_blank" rel="noopener noreferrer">',
 				$link_close
 			),
