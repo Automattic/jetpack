@@ -15,7 +15,7 @@ const toDelta = ( currentValue: number, previousValue: number | undefined ) => {
 };
 
 /**
- * Fills in the shares and delta an entry omits, derived from its values.
+ * Fills in the shares and deltas an entry omits, derived from its values.
  *
  * @param data                    - Leaderboard entries; passed shares and delta win over derived ones.
  * @param options                 - Resolver options.
@@ -42,12 +42,21 @@ export function resolveLeaderboardEntries(
 		const previousShare =
 			passedOrDerivedPrevious !== undefined ? clamp( passedOrDerivedPrevious ) : undefined;
 		const delta = entry.delta ?? toDelta( entry.currentValue, entry.previousValue );
+		const figures =
+			entry.figures &&
+			Object.fromEntries(
+				Object.entries( entry.figures ).map( ( [ id, figure ] ) => {
+					const figureDelta = figure.delta ?? toDelta( figure.value, figure.previousValue );
+					return [ id, { ...figure, ...( figureDelta !== undefined && { delta: figureDelta } ) } ];
+				} )
+			);
 
 		return {
 			...entry,
 			currentShare: clamp( entry.currentShare ?? toShare( entry.currentValue, max ) ),
 			...( previousShare !== undefined && { previousShare } ),
 			...( delta !== undefined && { delta } ),
+			...( figures && { figures } ),
 		};
 	} );
 }

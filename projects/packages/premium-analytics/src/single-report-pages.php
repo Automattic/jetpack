@@ -100,7 +100,7 @@ function configure_single_report_pages_script_data() {
  * @return array
  */
 function inject_single_report_pages_script_data( array $data ): array {
-	if ( ! Analytics::is_dashboard_request() ) {
+	if ( ! Analytics::renders_dashboard() ) {
 		return $data;
 	}
 
@@ -132,27 +132,7 @@ function check_single_report_pages_permission() {
  * @return array
  */
 function get_single_report_page_controls_schema() {
-	return array(
-		'type'  => array( 'array', 'null' ),
-		'items' => array(
-			'type'       => 'object',
-			'properties' => array(
-				'id'       => array( 'type' => 'string' ),
-				'type'     => array( 'type' => 'string' ),
-				'label'    => array( 'type' => 'string' ),
-				'elements' => array(
-					'type'  => 'array',
-					'items' => array(
-						'type'       => 'object',
-						'properties' => array(
-							'value' => array( 'type' => array( 'string', 'number', 'boolean', 'null' ) ),
-							'label' => array( 'type' => 'string' ),
-						),
-					),
-				),
-			),
-		),
-	);
+	return Report_Page::get_controls_schema();
 }
 
 /**
@@ -167,6 +147,14 @@ function get_single_report_page_schema() {
 		'type'       => 'object',
 		'properties' => array(
 			'id'                => array( 'type' => 'string' ),
+			'entity'            => array(
+				'type'       => array( 'object', 'null' ),
+				'properties' => array(
+					'kind' => array( 'type' => 'string' ),
+					'name' => array( 'type' => 'string' ),
+					'key'  => array( 'type' => 'string' ),
+				),
+			),
 			'path'              => array( 'type' => 'string' ),
 			'label'             => array( 'type' => 'string' ),
 			'dashboard_section' => array( 'type' => array( 'string', 'null' ) ),

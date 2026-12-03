@@ -180,6 +180,34 @@ export const WithoutComparison: Story = {
 	},
 };
 
+const blockedBySource: Record< string, [ number, number ] > = {
+	direct: [ 62, 21 ],
+	social: [ 26700, 2444 ],
+	search: [ 0, 0 ],
+	email: [ 5, 1 ],
+};
+
+export const WithFigureColumns: Story = {
+	args: {
+		...Default.args,
+		data: sampleData.map( entry => {
+			const [ value, previousValue ] = blockedBySource[ entry.id ] ?? [];
+			return value === undefined
+				? entry
+				: { ...entry, figures: { blocked: { value, previousValue } } };
+		} ),
+		figureColumns: [ { id: 'blocked', label: 'Blocked' } ],
+	},
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'A `figureColumns` entry draws the figure each row carries under its `id` in a column after the value, and its change after that when comparing. "Referral" carries none, so its cells stay blank.',
+			},
+		},
+	},
+};
+
 export const WithOverlayLabel: Story = {
 	args: {
 		data: sampleData,

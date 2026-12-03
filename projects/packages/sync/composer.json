@@ -55,18 +55,13 @@
 			"link-template": "https://github.com/Automattic/jetpack-sync/compare/v${old}...v${new}"
 		},
 		"branch-alias": {
-			"dev-trunk": "5.5.x-dev"
+			"dev-trunk": "5.7.x-dev"
 		},
 		"dependencies": {
 			"test-only": [
 				"packages/search",
 				"packages/waf"
 			]
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

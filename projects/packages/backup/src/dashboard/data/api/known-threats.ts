@@ -52,13 +52,14 @@ export const KNOWN_THREATS_TIMEOUT_MS = 12000;
 /**
  * Read the known threats, or null when they cannot be read.
  *
- * @param rewindId - The backup's rewind id, in full.
+ * @param backupId - The backup's period. WordPress.com finds a backup only by its period, and a restore
+ *                 point's rewind id (when the backup finished) is usually later.
  * @return The known threats, or null.
  */
-async function readKnownThreats( rewindId: string ): Promise< KnownThreats | null > {
+async function readKnownThreats( backupId: string ): Promise< KnownThreats | null > {
 	try {
 		const data = await apiCall< KnownThreats >( {
-			path: apiPath( `/rewind/backups/${ rewindId }/threats` ),
+			path: apiPath( `/rewind/backups/${ backupId }/threats` ),
 		} );
 		if ( typeof data?.summary?.flagged !== 'number' ) {
 			return null;
@@ -70,22 +71,30 @@ async function readKnownThreats( rewindId: string ): Promise< KnownThreats | nul
 }
 
 /**
- * The known Scan threats in a backup, or null when they cannot be read.
+ * The known Scan threats in a restore point's backup, or null when they cannot be read.
  *
  * Fails open and never rejects: a site without Scan (`threats_unavailable`), an
- * outage, an unreadable body or no answer within `KNOWN_THREATS_TIMEOUT_MS` all
- * resolve to null, and the screen restores as it always has.
+ * outage, an unreadable body or no answer within `KNOWN_THREATS_TIMEOUT_MS`, finding
+ * the backup included, all resolve to null, and the screen restores as it always has.
  *
- * @param rewindId - The backup's rewind id, in full.
+ * @param rewindId   - The restore point's rewind id, in full.
+ * @param findPeriod - Finds the period of the backup the restore point is in, or null; the rewind id is asked for then.
  * @return The known threats, or null.
  */
-export async function fetchKnownThreats( rewindId: string ): Promise< KnownThreats | null > {
+export async function fetchKnownThreats(
+	rewindId: string,
+	findPeriod: () => Promise< number | null >
+): Promise< KnownThreats | null > {
 	let timer: ReturnType< typeof setTimeout > | undefined;
 	const timeout = new Promise< null >( resolve => {
 		timer = setTimeout( () => resolve( null ), KNOWN_THREATS_TIMEOUT_MS );
 	} );
+	const read = async () => {
+		const period = await findPeriod().catch( () => null );
+		return readKnownThreats( String( period ?? rewindId ) );
+	};
 	try {
-		return await Promise.race( [ readKnownThreats( rewindId ), timeout ] );
+		return await Promise.race( [ read(), timeout ] );
 	} finally {
 		clearTimeout( timer );
 	}
@@ -131,18 +140,23 @@ export async function fetchBackupsKnownThreats(
 /**
  * The backup a rewind point belongs to: the newest backup at or before it.
  *
- * @param data     - Counts from `fetchBackupsKnownThreats()`.
- * @param rewindId - A rewind id, e.g. "1792244435.274".
+ * @param data         - Counts from `fetchBackupsKnownThreats()`.
+ * @param rewindId     - A rewind id, e.g. "1792244435.274".
+ * @param backupPeriod - The backup's own period, when its row has one; counts naming another backup give null.
  * @return The backup's period and counts, or null.
  */
 export function containingBackup(
 	data: BackupsKnownThreats | null | undefined,
-	rewindId: string | undefined
+	rewindId: string | undefined,
+	backupPeriod: number | null = null
 ): { period: number; knownThreats: KnownThreatsSummary | null } | null {
 	if ( ! data || ! rewindId ) {
 		return null;
 	}
 	const point = Math.floor( Number( rewindId ) );
 	const backup = data.backups.find( candidate => candidate.period <= point );
-	return backup ? { period: backup.period, knownThreats: backup.known_threats } : null;
+	if ( ! backup || ( backupPeriod !== null && backup.period !== backupPeriod ) ) {
+		return null;
+	}
+	return { period: backup.period, knownThreats: backup.known_threats };
 }

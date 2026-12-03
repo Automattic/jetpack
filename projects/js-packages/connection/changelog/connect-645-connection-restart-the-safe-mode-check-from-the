@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Safe Mode: Say that the site is no longer in Safe Mode when an admin chooses to stay in Safe Mode after it ended.

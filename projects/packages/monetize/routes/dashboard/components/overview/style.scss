@@ -1,0 +1,30 @@
+.jp-monetize-overview {
+
+	&__figures {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+		gap: var(--wpds-dimension-gap-lg);
+	}
+
+	&__figure-placeholder {
+		inline-size: 6rem;
+		block-size: 1.75rem;
+	}
+
+	&__promos {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+		gap: var(--wpds-dimension-gap-lg);
+	}
+
+	// Cards in a row share a height, so their actions line up.
+	&__promo-content {
+		flex-grow: 1;
+	}
+
+	&__promo-actions {
+		margin-block-start: auto;
+		// A compact button's height, so links line up with buttons.
+		min-block-size: var(--wpds-dimension-size-md);
+	}
+}

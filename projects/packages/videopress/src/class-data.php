@@ -84,6 +84,17 @@ class Data {
 	}
 
 	/**
+	 * Gets whether downloads are turned off for every video on the site.
+	 *
+	 * Downloads follow each video's own setting by default, so this opt-out option defaults to false.
+	 *
+	 * @return boolean If no video may offer a download, whatever its own setting.
+	 */
+	public static function get_videopress_download_disabled() {
+		return boolval( get_option( 'videopress_download_disabled', false ) );
+	}
+
+	/**
 	 * Gets whether the share menu is turned off for every video on the site.
 	 *
 	 * Sharing follows each video's own setting by default, so this opt-out option defaults to false.
@@ -117,6 +128,7 @@ class Data {
 			'videopress_player_preload_disabled' => self::get_videopress_player_preload_disabled(),
 			'videopress_inline_player_enabled'   => self::get_videopress_inline_player_enabled(),
 			'videopress_share_menu_disabled'     => self::get_videopress_share_menu_disabled(),
+			'videopress_download_disabled'       => self::get_videopress_download_disabled(),
 			'site_is_private'                    => $site_is_private,
 			'site_type'                          => $site_type,
 		);

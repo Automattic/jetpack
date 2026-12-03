@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Donations: Explain what to do when the block can't load its settings, and add a Try again button.

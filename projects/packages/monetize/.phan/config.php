@@ -13,8 +13,13 @@ require __DIR__ . '/../../../../.phan/config.base.php';
 return make_phan_config(
 	dirname( __DIR__ ),
 	array(
+		'+stubs'             => array( 'wpcom' ),
 		'exclude_file_regex' => array(
 			'build/',
+		),
+		// The wpcom stubs declare the function this file stands in for.
+		'exclude_file_list'  => array(
+			'tests/php/stubs/functions-wpcom-purchases.php',
 		),
 	)
 );

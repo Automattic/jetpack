@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Fix trailing spaces after an escaped backslash not being trimmed from patterns, as Git does.

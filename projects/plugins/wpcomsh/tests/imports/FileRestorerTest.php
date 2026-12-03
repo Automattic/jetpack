@@ -52,6 +52,32 @@ class FileRestorerTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests that restore_files moves restored files and leaves skipped files in the source.
+	 */
+	public function test_restore_files_moves_files_and_keeps_skipped_files() {
+		$root = realpath( get_temp_dir() ) . '/wpcomsh-file-restorer-' . wp_generate_password( 8, false );
+		$src  = "$root/src/wp-content/uploads";
+		$dest = "$root/dest/wp-content/uploads";
+		wp_mkdir_p( $src );
+		wp_mkdir_p( $dest );
+		file_put_contents( "$src/image.jpg", 'image' );
+		file_put_contents( "$src/linked.txt", 'linked' );
+		file_put_contents( "$root/target.txt", 'target' );
+		symlink( "$root/target.txt", "$dest/linked.txt" );
+
+		$restorer = new FileRestorer( "$root/src", "$root/dest" );
+		$restorer->enqueue_files();
+		$this->assertTrue( $restorer->restore_files() );
+
+		$this->assertFileDoesNotExist( "$src/image.jpg" );
+		$this->assertSame( 'image', file_get_contents( "$dest/image.jpg" ) );
+		$this->assertSame( 'linked', file_get_contents( "$src/linked.txt" ) );
+		$this->assertSame( 'target', file_get_contents( "$dest/linked.txt" ) );
+
+		\Imports\Playground_Clean_Up::remove_folder( $root );
+	}
+
+	/**
 	 * Tests the get_file_exclusion_list method.
 	 *
 	 * This test checks that the get_file_exclusion_list method returns an array, and that each item in the array is an array with a 'pattern' and a 'message'.

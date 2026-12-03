@@ -891,11 +891,11 @@ describe( 'features waiting for an account', () => {
 	} );
 
 	it.each( [
-		[ 'card', 'a module', accountModule( false ) ],
-		[ 'details', 'a plugin that is on', accountPlugin( 'active' ) ],
+		[ 'card', 'a module', accountModule( false ), 'my_jetpack_features_activity_log' ],
+		[ 'details', 'a plugin that is on', accountPlugin( 'active' ), 'my_jetpack_features_backup' ],
 	] as const )(
 		'connects from the %s for %s and changes nothing on the feature',
-		async ( where, _, state ) => {
+		async ( where, _, state, from ) => {
 			render(
 				where === 'card' ? (
 					<FeatureAction state={ state } />
@@ -906,7 +906,9 @@ describe( 'features waiting for an account', () => {
 			await userEvent.click( screen.getByRole( 'button', { name: /^Connect account for / } ) );
 
 			expect( getUserConnectionUrl ).toHaveBeenCalledWith( {
+				from,
 				redirect_url: expect.stringMatching( /#\/features\?connect_intent=[0-9a-f]{16}$/ ),
+				skip_pricing: true,
 			} );
 			expect( leavePageFor ).toHaveBeenCalledWith( connectionUrl );
 			expect( mockRun ).not.toHaveBeenCalled();
@@ -1087,6 +1089,28 @@ describe( 'features waiting for an account', () => {
 		expect(
 			screen.getByRole( 'button', { name: 'Connect account for Activity Log' } )
 		).toHaveFocus();
+	} );
+
+	it( 'keeps Connect in the details focused but disabled until Deactivate finishes', async () => {
+		const on = accountModule( true );
+		mockAskedFor = false;
+		const { rerender } = render(
+			<FeatureModalActions state={ { ...on, status: 'inactive', isSwitching: true } } />
+		);
+		const connect = screen.getByRole( 'button', { name: 'Connect account for Activity Log' } );
+		connect.focus();
+		await userEvent.click( connect );
+		await userEvent.keyboard( '{Enter}' );
+
+		expect( connect ).toHaveFocus();
+		expect( connect ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( getUserConnectionUrl ).not.toHaveBeenCalled();
+		expect( leavePageFor ).not.toHaveBeenCalled();
+
+		mockAskedFor = null;
+		rerender( <FeatureModalActions state={ accountModule( false ) } /> );
+		await userEvent.keyboard( '{Enter}' );
+		expect( leavePageFor ).toHaveBeenCalledWith( connectionUrl );
 	} );
 
 	it( 'offers no Activate in the details while the account is missing', () => {

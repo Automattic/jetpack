@@ -56,12 +56,11 @@ class Jetpack_Sitemap_Buffer_Empty extends Jetpack_Sitemap_Buffer {
 			$this->doc->createComment( 'Jetpack_Sitemap_Buffer_Empty' )
 		);
 
-		$this->doc->appendChild(
-			$this->doc->createProcessingInstruction(
-				'xml-stylesheet',
-				'type="text/xsl" href="' . $this->finder->construct_sitemap_url( 'sitemap-index.xsl' ) . '"'
-			)
-		);
+		foreach ( Jetpack_Sitemap_Stylist::sitemap_stylesheet_urls() as $url ) {
+			$this->doc->appendChild(
+				$this->doc->createProcessingInstruction( 'xml-stylesheet', 'type="text/css" href="' . esc_xml( $url ) . '"' )
+			);
+		}
 	}
 
 	/**
@@ -1320,7 +1319,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 
 	/**
 	 * Build and return the news sitemap xml. Note that the result of this
-	 * function is cached in the transient 'jetpack_news_sitemap_xml'.
+	 * function is cached in the transient 'jetpack_news_sitemap_xml_v2'.
 	 *
 	 * @access public
 	 * @since 4.8.0
@@ -1338,7 +1337,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 			return '';
 		}
 
-		$the_stored_news_sitemap = get_transient( 'jetpack_news_sitemap_xml' );
+		$the_stored_news_sitemap = get_transient( 'jetpack_news_sitemap_xml_v2' );
 
 		if ( false === $the_stored_news_sitemap ) {
 
@@ -1360,17 +1359,17 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 				JP_NEWS_SITEMAP_MAX_ITEMS
 			);
 
-			$posts = $this->librarian->query_most_recent_posts( $item_limit );
-			if ( empty( $posts ) ) {
-				$buffer->append( array( 'url' => array( 'loc' => home_url( '/' ) ) ) );
-			} else {
-				foreach ( $posts as $post ) {
-					$current_item = $this->post_to_news_sitemap_item( $post );
-
-					if ( $current_item['xml'] !== null && false === $buffer->append( $current_item['xml'] ) ) {
-						break;
-					}
+			$expires_at = time() + JP_NEWS_SITEMAP_INTERVAL;
+			$posts      = $this->librarian->query_most_recent_posts( $item_limit );
+			foreach ( (array) $posts as $post ) {
+				$current_item = $this->post_to_news_sitemap_item( $post );
+				if ( null === $current_item['xml'] ) {
+					continue;
 				}
+				if ( false === $buffer->append( $current_item['xml'] ) ) {
+					break;
+				}
+				$expires_at = min( $expires_at, strtotime( $post->post_date_gmt . ' UTC' ) + 2 * DAY_IN_SECONDS );
 			}
 
 			if ( $this->logger ) {
@@ -1380,9 +1379,9 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 			$the_stored_news_sitemap = $buffer->contents();
 
 			set_transient(
-				'jetpack_news_sitemap_xml',
+				'jetpack_news_sitemap_xml_v2',
 				$the_stored_news_sitemap,
-				JP_NEWS_SITEMAP_INTERVAL
+				max( 1, $expires_at - time() )
 			);
 		} // End if.
 
@@ -1469,6 +1468,34 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 	}
 
 	/**
+	 * Percent-encode the bytes of a URL that XML can't hold, so it stays valid and still points at the real file.
+	 *
+	 * Covers control characters, bytes that aren't valid UTF-8 (e.g. a Latin-1 file name) and U+FFFE/U+FFFF.
+	 * Valid UTF-8 is kept as is. Stripping or scrubbing these instead would point the URL at a missing file.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string|false $url URL to encode.
+	 * @return string
+	 */
+	private static function encode_url_invalid_xml_bytes( $url ) {
+		// Valid multibyte UTF-8 sequences match first; any byte left over is a control or stray byte.
+		$pattern = '/[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]'
+			. '|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2}|[\x00-\x1F\x7F-\xFF]/';
+
+		return preg_replace_callback(
+			$pattern,
+			static function ( $matches ) {
+				if ( strlen( $matches[0] ) > 1 && "\xEF\xBF\xBE" !== $matches[0] && "\xEF\xBF\xBF" !== $matches[0] ) {
+					return $matches[0];
+				}
+				return implode( '', array_map( 'rawurlencode', str_split( $matches[0] ) ) );
+			},
+			(string) $url
+		);
+	}
+
+	/**
 	 * Construct the image sitemap url entry for a WP_Post of image type.
 	 *
 	 * @link https://www.sitemaps.org/protocol.html#urldef
@@ -1522,7 +1549,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 				'loc'         => $parent_url,
 				'lastmod'     => jp_sitemap_datetime( $post->post_modified_gmt ),
 				'image:image' => array(
-					'image:loc' => $url,
+					'image:loc' => self::encode_url_invalid_xml_bytes( $url ),
 				),
 			),
 		);
@@ -1627,9 +1654,9 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 				'video:video' => array(
 					/** This filter is already documented in core/wp-includes/feed.php */
 					'video:title'         => apply_filters( 'the_title_rss', $post->post_title ),
-					'video:thumbnail_loc' => esc_url( $video_thumbnail_url ),
+					'video:thumbnail_loc' => esc_url( self::encode_url_invalid_xml_bytes( $video_thumbnail_url ) ),
 					'video:description'   => $content,
-					'video:content_loc'   => esc_url( wp_get_attachment_url( $post->ID ) ),
+					'video:content_loc'   => esc_url( self::encode_url_invalid_xml_bytes( wp_get_attachment_url( $post->ID ) ) ),
 				),
 			),
 		);

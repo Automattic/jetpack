@@ -1,11 +1,17 @@
 /**
  * External dependencies
  */
-import { LineShape, RectShape, Stack } from '@jetpack-premium-analytics/externals';
+import {
+	DIMMED_SERIES_OPACITY,
+	LineShape,
+	RectShape,
+	Stack,
+} from '@jetpack-premium-analytics/externals';
 import { formatMetricValue } from '@jetpack-premium-analytics/formatters';
 /**
  * Internal dependencies
  */
+import styles from './chart-tooltip.module.scss';
 import { TooltipRow } from './tooltip-row';
 import { exactFormatOf, isChartDatumEntry } from './utils';
 import type { DataFormat } from '../../types';
@@ -74,26 +80,36 @@ export type ChartTooltipProps< TDatum = unknown > = {
 export function SeriesIndicator( {
 	indicatorType,
 	style,
+	dimmed = false,
 }: {
 	indicatorType: ChartTooltipProps[ 'indicatorType' ];
 	style: TooltipStyle;
+	/** Fade the swatch as far as the chart fades a series set aside by `emphasizedSeries`. */
+	dimmed?: boolean;
 } ) {
 	const { stroke, ...lineShapeStyle } = style;
 
-	return indicatorType === 'line' ? (
-		<LineShape
-			fill={ stroke || 'currentColor' }
-			width={ INDICATOR_SIZE.line.width }
-			height={ INDICATOR_SIZE.line.height }
-			style={ lineShapeStyle }
-		/>
-	) : (
-		<RectShape
-			fill={ stroke || 'currentColor' }
-			height={ INDICATOR_SIZE.rect.height }
-			width={ INDICATOR_SIZE.rect.width }
-			style={ { opacity: lineShapeStyle.opacity } }
-		/>
+	return (
+		<span
+			className={ styles.indicator }
+			style={ dimmed ? { opacity: DIMMED_SERIES_OPACITY } : undefined }
+		>
+			{ indicatorType === 'line' ? (
+				<LineShape
+					fill={ stroke || 'currentColor' }
+					width={ INDICATOR_SIZE.line.width }
+					height={ INDICATOR_SIZE.line.height }
+					style={ lineShapeStyle }
+				/>
+			) : (
+				<RectShape
+					fill={ stroke || 'currentColor' }
+					height={ INDICATOR_SIZE.rect.height }
+					width={ INDICATOR_SIZE.rect.width }
+					style={ { opacity: lineShapeStyle.opacity } }
+				/>
+			) }
+		</span>
 	);
 }
 
