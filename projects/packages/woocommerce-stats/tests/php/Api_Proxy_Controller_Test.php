@@ -190,6 +190,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			'a route in another letter case'   => array( 'GET', '/Jetpack-Premium-Analytics/v1/Proxy/v2/Analytics/reports/orders/by-date', array() ),
 			'a query-string endpoint'          => array( 'GET', '/jetpack-premium-analytics/v1/proxy/v2/stats/visits', array( 'endpoint' => 'analytics/reports/orders/by-date' ) ),
 			'the CSV export'                   => array( 'POST', '/jetpack-premium-analytics/v1/reports/csv-export', array() ),
+			'the CSV export before a newline'  => array( 'POST', "/jetpack-premium-analytics/v1/reports/csv-export\n", array() ),
 		);
 	}
 

@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add a show type (episodic or serial) setting to Feed settings and output it as the itunes:type feed tag.

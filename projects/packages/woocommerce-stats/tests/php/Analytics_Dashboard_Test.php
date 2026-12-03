@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use WorDBless\BaseTestCase;
 use function Automattic\Jetpack\PremiumAnalytics\get_registered_dashboard_section;
 use function Automattic\Jetpack\PremiumAnalytics\register_dashboard_section;
@@ -117,8 +118,15 @@ class Analytics_Dashboard_Test extends BaseTestCase {
 
 	/**
 	 * The section carries the WooCommerce label, the woocommerce slug and the package's layout.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
 	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
 	public function test_registers_the_woocommerce_section() {
+		require_once __DIR__ . '/mocks/woocommerce-analytics-mock.php';
+		$GLOBALS['woocommerce_stats_mock_fulfillments_on'] = true;
 		$this->enable_store();
 		Analytics_Dashboard::init();
 
@@ -129,7 +137,6 @@ class Analytics_Dashboard_Test extends BaseTestCase {
 		$this->assertSame( 'WooCommerce', $section->label );
 		$this->assertSame( 5, $section->order );
 		$this->assertTrue( $section->requires_sync );
-		$this->assertTrue( $section->is_available() );
 		$this->assertSame(
 			array(
 				Analytics_Dashboard::STORE_PERFORMANCE_TYPE,
@@ -410,37 +417,53 @@ class Analytics_Dashboard_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Without WooCommerce the section stays registered and unavailable.
+	 * The section stays registered, and is available only with WooCommerce Stats on, a supported
+	 * WooCommerce and the store-reports capability.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @dataProvider provide_section_availability
+	 *
+	 * @param bool   $enabled     Whether WooCommerce Stats is on.
+	 * @param string $version     WC_VERSION of the active WooCommerce.
+	 * @param bool   $woocommerce Whether WooCommerce is detected.
+	 * @param string $role        Role of the reader.
+	 * @param bool   $available   Whether the section is available.
 	 */
-	public function test_section_stays_unavailable_without_woocommerce() {
-		wp_set_current_user( $this->create_admin() );
-		add_filter( self::FLAG_FILTER, '__return_true' );
-		add_filter( Analytics_Dashboard::WOOCOMMERCE_AVAILABLE_FILTER, '__return_false' );
-		Analytics_Dashboard::init();
-
-		$section = get_registered_dashboard_section( DASHBOARD_NAME, Analytics_Dashboard::SECTION_ID );
-
-		$this->assertNotNull( $section );
-		$this->assertFalse( $section->is_available() );
-	}
-
-	/**
-	 * A reader who can open the dashboard but not store reports does not get the section.
-	 */
-	public function test_section_stays_unavailable_without_the_store_reports_capability() {
-		$this->enable_store();
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	#[DataProvider( 'provide_section_availability' )]
+	public function test_section_availability( $enabled, $version, $woocommerce, $role, $available ) {
+		define( 'WC_VERSION', $version );
+		add_filter( self::FLAG_FILTER, $enabled ? '__return_true' : '__return_false' );
+		add_filter( Analytics_Dashboard::WOOCOMMERCE_AVAILABLE_FILTER, $woocommerce ? '__return_true' : '__return_false' );
 		wp_set_current_user(
 			wp_insert_user(
 				array(
-					'user_login' => 'store_editor',
+					'user_login' => 'store_reader',
 					'user_pass'  => 'password',
-					'role'       => 'editor',
+					'role'       => $role,
 				)
 			)
 		);
 		Analytics_Dashboard::init();
 
-		$this->assertFalse( get_registered_dashboard_section( DASHBOARD_NAME, Analytics_Dashboard::SECTION_ID )->is_available() );
+		$this->assertSame( $available, get_registered_dashboard_section( DASHBOARD_NAME, Analytics_Dashboard::SECTION_ID )->is_available() );
+	}
+
+	/**
+	 * Data provider for test_section_availability.
+	 *
+	 * @return array
+	 */
+	public static function provide_section_availability() {
+		return array(
+			'WooCommerce 7.5.0'           => array( true, '7.5.0', true, 'administrator', true ),
+			'WooCommerce 7.4.1'           => array( true, '7.4.1', true, 'administrator', false ),
+			'no WooCommerce'              => array( true, '7.5.0', false, 'administrator', false ),
+			'no store reports capability' => array( true, '7.5.0', true, 'editor', false ),
+			'WooCommerce Stats off'       => array( false, '7.5.0', true, 'administrator', false ),
+		);
 	}
 
 	/**
@@ -495,6 +518,33 @@ class Analytics_Dashboard_Test extends BaseTestCase {
 		foreach ( array( Analytics_Dashboard::BOOKINGS_OVER_TIME_TYPE, Analytics_Dashboard::BOOKINGS_BY_STATUS_TYPE, Analytics_Dashboard::TOP_PERFORMING_BOOKINGS_TYPE ) as $type ) {
 			$this->assertNotContains( $type, $registered );
 		}
+	}
+
+	/**
+	 * Orders fulfillment registers only with WooCommerce's fulfillments feature: without it every
+	 * order has no fulfillment status and would read as unfulfilled.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @testWith [true]
+	 *           [false]
+	 *
+	 * @param bool $fulfillments Whether the fulfillments feature is on.
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	#[TestWith( array( true ) )]
+	#[TestWith( array( false ) )]
+	public function test_registers_orders_fulfillment_only_with_the_fulfillments_feature( $fulfillments ) {
+		require_once __DIR__ . '/mocks/woocommerce-analytics-mock.php';
+		$GLOBALS['woocommerce_stats_mock_fulfillments_on'] = $fulfillments;
+		$this->enable_store();
+		$registry = new Widget_Type_Registry();
+
+		Analytics_Dashboard::register_widget_types( $registry );
+
+		$this->assertNotNull( $registry->get_registered( Analytics_Dashboard::PAYMENT_STATUS_TYPE ) );
+		$this->assertSame( $fulfillments, null !== $registry->get_registered( Analytics_Dashboard::ORDERS_FULFILLMENT_TYPE ) );
 	}
 
 	/**
@@ -587,19 +637,16 @@ class Analytics_Dashboard_Test extends BaseTestCase {
 		$this->assertTrue( Analytics_Dashboard::is_enabled() );
 	}
 
-	public function test_hides_section_widgets_and_bookings_while_the_flag_is_off() {
+	public function test_hides_widgets_and_bookings_while_the_flag_is_off() {
 		wp_set_current_user( $this->create_admin() );
 		add_filter( Analytics_Dashboard::WOOCOMMERCE_AVAILABLE_FILTER, '__return_true' );
 		$this->activate_bookings();
 		Analytics_Dashboard::init();
 
-		$section  = get_registered_dashboard_section( DASHBOARD_NAME, Analytics_Dashboard::SECTION_ID );
 		$registry = new Widget_Type_Registry();
 		Analytics_Dashboard::register_widget_types( $registry );
 		Analytics_Dashboard::enqueue_store_performance_bookings();
 
-		$this->assertNotNull( $section );
-		$this->assertFalse( $section->is_available() );
 		$this->assertSame( array(), $registry->get_all_registered() );
 		$this->assertNotContains( Analytics_Dashboard::STORE_PERFORMANCE_BOOKINGS_MODULE, wp_script_modules()->get_queue() );
 	}

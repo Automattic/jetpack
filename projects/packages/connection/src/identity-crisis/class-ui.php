@@ -77,7 +77,7 @@ class UI {
 			 *
 			 * A page that shows the Safe Mode screen itself returns false, so the screen doesn't show twice.
 			 *
-			 * @since $$next-version$$
+			 * @since 9.19.0
 			 *
 			 * @param bool $show Whether to show the notice. Default true.
 			 */
@@ -229,7 +229,12 @@ class UI {
 		}
 		unset( $consumer );
 
-		static::$consumers = $consumer_chosen ? $consumer_chosen : array_shift( $consumers );
+		static::$consumers = $consumer_chosen ? $consumer_chosen : $consumers[0];
+
+		// A priority fallback selects notice branding, not the owner of a shared-page connection.
+		if ( ! $consumer_chosen ) {
+			unset( static::$consumers['from'] );
+		}
 
 		return static::$consumers;
 	}

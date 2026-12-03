@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Registrar: Skip a category that is already registered, so registrars that share a category no longer trigger an "already registered" notice.

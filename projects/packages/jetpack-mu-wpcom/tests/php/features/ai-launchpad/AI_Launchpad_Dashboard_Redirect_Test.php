@@ -37,11 +37,12 @@ class AI_Launchpad_Dashboard_Redirect_Test extends \WorDBless\BaseTestCase {
 	 * @param bool   $ai_built Whether the site has the AI builder's spec.
 	 * @param ?bool  $opened   Whether Site Setup recorded the wizard answers; null for a list without them.
 	 * @param bool   $expected Whether the visit should go to Site Setup.
+	 * @param bool   $launched Whether the site has been launched.
 	 */
 	#[DataProvider( 'provide_redirect_inputs' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_should_redirect_dashboard_to_site_setup( $role, $ai_built, $opened, $expected ) {
+	public function test_should_redirect_dashboard_to_site_setup( $role, $ai_built, $opened, $expected, $launched = false ) {
 		wp_set_current_user(
 			wp_insert_user(
 				array(
@@ -60,6 +61,9 @@ class AI_Launchpad_Dashboard_Redirect_Test extends \WorDBless\BaseTestCase {
 		} elseif ( null === $opened ) {
 			update_option( \AI_Launchpad_REST::OPTION_AI_OUTPUT, array( 'payload' => array( 'tasks' => array() ) ) );
 		}
+		if ( $launched ) {
+			update_option( 'launch-status', 'launched' );
+		}
 
 		$this->assertSame( $expected, AI_Launchpad::should_redirect_dashboard_to_site_setup() );
 	}
@@ -76,6 +80,8 @@ class AI_Launchpad_Dashboard_Redirect_Test extends \WorDBless\BaseTestCase {
 			'Site Setup already opened'       => array( 'administrator', true, true, false ),
 			'a list but no wizard answers'    => array( 'administrator', true, null, false ),
 			'an editor'                       => array( 'editor', true, false, false ),
+			// Site Setup has no menu item then, so the redirect would bounce straight back to the Dashboard.
+			'launched before opening'         => array( 'administrator', true, false, false, true ),
 		);
 	}
 }

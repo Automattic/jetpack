@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack_Boost\Modules\Optimizations\Lcp;
 
 use Automattic\Jetpack_Boost\Lib\Cornerstone\Cornerstone_Utils;
+use Automattic\Jetpack_Boost\Lib\Environment_Change_Detector;
 
 class LCP_Invalidator {
 
@@ -15,6 +16,8 @@ class LCP_Invalidator {
 
 	/**
 	 * Post types whose saves can restyle the LCP image on every cornerstone page.
+	 *
+	 * @deprecated $$next-version$$ Use Environment_Change_Detector::is_site_style_save().
 	 */
 	const STYLE_POST_TYPES = array( 'wp_template', 'wp_template_part', 'wp_global_styles', 'custom_css' );
 
@@ -23,7 +26,7 @@ class LCP_Invalidator {
 		add_action( 'update_option_jetpack_boost_ds_cornerstone_pages_list', array( self::class, 'reset_and_analyze' ) );
 		add_action( 'jetpack_boost_environment_changed', array( self::class, 'handle_environment_change' ) );
 		add_action( 'post_updated', array( self::class, 'handle_post_update' ) );
-		add_action( 'save_post', array( self::class, 'handle_style_save' ), 10, 2 );
+		add_action( 'save_post', array( self::class, 'handle_style_save' ), 10, 3 );
 		add_action( self::STYLE_REANALYSIS_HOOK, array( self::class, 'reanalyze_cornerstone_pages' ) );
 	}
 
@@ -93,10 +96,11 @@ class LCP_Invalidator {
 	 * @since 4.8.2
 	 * @param int      $post_id The ID of the saved post.
 	 * @param \WP_Post $post    The saved post.
+	 * @param bool     $update  Whether this is an existing post being updated.
 	 * @return void
 	 */
-	public static function handle_style_save( $post_id, $post ) {
-		if ( 'publish' !== $post->post_status || ! in_array( $post->post_type, self::STYLE_POST_TYPES, true ) ) {
+	public static function handle_style_save( $post_id, $post, $update = true ) {
+		if ( ! Environment_Change_Detector::is_site_style_save( $post, $update ) ) {
 			return;
 		}
 

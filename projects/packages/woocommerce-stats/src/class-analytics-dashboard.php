@@ -13,6 +13,7 @@ use Automattic\Jetpack\PremiumAnalytics\Dashboard_Section;
 use Automattic\Jetpack\PremiumAnalytics\Sync\Sync_Status_Tracker;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Local_Data_Status;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Provider_Setting;
+use Automattic\WooCommerce\Utilities\FeaturesUtil;
 use function Automattic\Jetpack\PremiumAnalytics\get_dashboard_default_widget_instance;
 use function Automattic\Jetpack\PremiumAnalytics\register_dashboard_section;
 use function Automattic\Jetpack\PremiumAnalytics\register_widget_types_from_manifest;
@@ -30,7 +31,7 @@ use const Automattic\Jetpack\PremiumAnalytics\DASHBOARD_TILE_LIST;
  */
 class Analytics_Dashboard {
 
-	const PACKAGE_VERSION = '0.5.0';
+	const PACKAGE_VERSION = '0.6.0';
 
 	/**
 	 * Namespaced section identifier. Its slug, `woocommerce`, keys the section's URL and stored layouts.
@@ -125,6 +126,7 @@ class Analytics_Dashboard {
 
 	/**
 	 * Filter through which WooCommerce detection is resolved, for hosts and tests without the plugin.
+	 * The WooCommerce tab also needs WooCommerce 7.5 or later loaded, which the filter cannot fake.
 	 */
 	const WOOCOMMERCE_AVAILABLE_FILTER = 'jetpack_woocommerce_stats_woocommerce_available';
 
@@ -404,21 +406,29 @@ class Analytics_Dashboard {
 	}
 
 	/**
-	 * The manifest minus the categories held back from the tab and the bookings categories
-	 * without their extension.
+	 * The manifest minus the categories held back from the tab, the bookings categories without
+	 * their extension, and Orders fulfillment without WooCommerce's fulfillments feature.
 	 *
-	 * @param array[] $widget_modules     Widget module records of the build manifest.
-	 * @param bool    $bookings_available Whether the WooCommerce Bookings extension is active.
+	 * Without the feature WooCommerce records no fulfillment status, so every order would read as
+	 * unfulfilled.
+	 *
+	 * @param array[] $widget_modules          Widget module records of the build manifest.
+	 * @param bool    $bookings_available      Whether the WooCommerce Bookings extension is active.
+	 * @param bool    $fulfillments_available  Whether WooCommerce's fulfillments feature is on.
 	 * @return array[] The records the package registers.
 	 */
-	private static function remove_unavailable_widget_types( $widget_modules, $bookings_available ) {
+	private static function remove_unavailable_widget_types( $widget_modules, $bookings_available, $fulfillments_available ) {
 		return array_values(
 			array_filter(
 				$widget_modules,
-				static function ( $widget_module ) use ( $bookings_available ) {
+				static function ( $widget_module ) use ( $bookings_available, $fulfillments_available ) {
 					$category = $widget_module['category'] ?? '';
 
 					if ( in_array( $category, self::HELD_BACK_WIDGET_CATEGORIES, true ) ) {
+						return false;
+					}
+
+					if ( ! $fulfillments_available && self::ORDERS_FULFILLMENT_TYPE === ( $widget_module['name'] ?? '' ) ) {
 						return false;
 					}
 
@@ -453,7 +463,7 @@ class Analytics_Dashboard {
 		}
 
 		register_widget_types_from_manifest(
-			self::remove_unavailable_widget_types( jetpack_woocommerce_stats_get_registered_widget_modules(), self::is_bookings_plugin_active() ),
+			self::remove_unavailable_widget_types( jetpack_woocommerce_stats_get_registered_widget_modules(), self::is_bookings_plugin_active(), self::is_fulfillments_feature_enabled() ),
 			array(
 				'textdomain'    => self::TEXTDOMAIN,
 				'i18n_manifest' => add_query_arg( 'ver', self::PACKAGE_VERSION, plugins_url( 'i18n-manifest.json', self::build_dir() . '/build.php' ) ),
@@ -494,13 +504,13 @@ class Analytics_Dashboard {
 	}
 
 	/**
-	 * Whether the WooCommerce tab is available: WooCommerce is active and the reader may see store
-	 * reports.
+	 * Whether the WooCommerce tab is available: a WooCommerce the sync supports is active and the
+	 * reader may see store reports.
 	 *
 	 * @return bool
 	 */
 	public static function is_section_available() {
-		return self::is_woocommerce_available() && self::current_user_can_view_store_reports();
+		return self::is_woocommerce_available() && Sync_Configuration::is_woocommerce_supported() && self::current_user_can_view_store_reports();
 	}
 
 	/**
@@ -541,6 +551,15 @@ class Analytics_Dashboard {
 	private static function is_bookings_plugin_active() {
 		return class_exists( 'WC_Bookings' )
 			|| ( function_exists( 'is_plugin_active' ) && \is_plugin_active( 'woocommerce-bookings/woocommerce-bookings.php' ) );
+	}
+
+	/**
+	 * Whether WooCommerce's order fulfillments feature is on; it is off by default.
+	 *
+	 * @return bool
+	 */
+	private static function is_fulfillments_feature_enabled() {
+		return class_exists( FeaturesUtil::class ) && FeaturesUtil::feature_is_enabled( 'fulfillments' );
 	}
 
 	/**

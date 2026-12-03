@@ -84,7 +84,9 @@ class Cache_Preload_Test extends TestCase {
 	 * Test preload method rebuilds cache for provided URLs.
 	 */
 	public function test_preload() {
-		define( 'JETPACK_BOOST_CACHE_DURATION', 1 );
+		if ( ! defined( 'JETPACK_BOOST_CACHE_DURATION' ) ) {
+			define( 'JETPACK_BOOST_CACHE_DURATION', 1 );
+		}
 		if ( ! defined( 'ABSPATH' ) ) {
 			define( 'ABSPATH', '/pseudo' );
 		}
