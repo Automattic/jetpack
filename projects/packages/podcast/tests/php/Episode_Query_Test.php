@@ -55,46 +55,39 @@ class Episode_Query_Test extends BaseTestCase {
 		$this->assertSame( ' AND 1=1', Podcast::limit_episode_where( ' AND 1=1', new WP_Query() ) );
 	}
 
-	public function test_flagged_response_carries_the_block_cover_art_thumbnail() {
-		$attachment_id = wp_insert_attachment(
-			array(
-				'post_mime_type' => 'image/jpeg',
-				'post_status'    => 'inherit',
-			),
-			'2026/12/episode-cover.jpg'
-		);
+	public function test_flagged_response_carries_the_episode_cover_art() {
+		$featured_id = wp_insert_attachment( array( 'post_mime_type' => 'image/jpeg' ), '2026/12/featured.jpg' );
 		wp_update_attachment_metadata(
-			$attachment_id,
+			$featured_id,
 			array(
 				'width'  => 3000,
 				'height' => 3000,
-				'file'   => '2026/12/episode-cover.jpg',
+				'file'   => '2026/12/featured.jpg',
 				'sizes'  => array(
 					'thumbnail' => array(
-						'file'      => 'episode-cover-150x150.jpg',
-						'width'     => 150,
-						'height'    => 150,
-						'mime-type' => 'image/jpeg',
+						'file'   => 'featured-150x150.jpg',
+						'width'  => 150,
+						'height' => 150,
 					),
 				),
 			)
 		);
-		$attrs   = array(
-			'mediaUrl' => 'https://example.com/episode.mp3',
-			'coverArt' => array(
-				'id'  => $attachment_id,
-				'url' => wp_get_attachment_url( $attachment_id ),
-			),
-		);
-		$post    = new WP_Post( (object) array( 'post_content' => '<!-- wp:jetpack/podcast-episode ' . wp_json_encode( $attrs, JSON_UNESCAPED_SLASHES ) . ' /-->' ) );
+		$post = get_post( wp_insert_post( array( 'post_title' => 'Episode' ) ) );
+		set_post_thumbnail( $post, $featured_id );
+
+		$this->assertNull( $this->cover_art_for( $post, false ) );
+		$this->assertStringEndsWith( '/featured-150x150.jpg', (string) $this->cover_art_for( $post, true ) );
+
+		$with_block               = clone $post;
+		$with_block->post_content = '<!-- wp:jetpack/podcast-episode {"coverArt":{"url":"https://example.com/episode-cover.jpg"}} /-->';
+		$this->assertSame( 'https://example.com/episode-cover.jpg', $this->cover_art_for( $with_block, true ) );
+	}
+
+	private function cover_art_for( WP_Post $post, bool $flag ): ?string {
 		$request = new WP_REST_Request( 'GET', '/wp/v2/posts' );
-		$prepare = function () use ( $post, $request ) {
-			return Podcast::add_episode_cover_art( new WP_REST_Response( array() ), $post, $request )->get_data();
-		};
-
-		$this->assertArrayNotHasKey( 'jetpack_podcast_cover_art', $prepare() );
-
-		$request->set_param( 'jetpack_podcast_episodes', 'true' );
-		$this->assertStringEndsWith( '/episode-cover-150x150.jpg', $prepare()['jetpack_podcast_cover_art'] );
+		if ( $flag ) {
+			$request->set_param( 'jetpack_podcast_episodes', 'true' );
+		}
+		return Podcast::add_episode_cover_art( new WP_REST_Response( array() ), $post, $request )->get_data()['jetpack_podcast_cover_art'] ?? null;
 	}
 }

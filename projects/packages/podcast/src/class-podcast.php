@@ -63,7 +63,7 @@ class Podcast {
 	}
 
 	/**
-	 * Add the episode block's own cover art to posts the episode dashboard lists.
+	 * Add a thumbnail of each episode's own cover art (the episode block's, else the featured image) to posts the episode dashboard lists.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -77,8 +77,13 @@ class Podcast {
 			return $response;
 		}
 
+		$cover = Podcast_Episode_Block::get_cover_art_url( Episode_Block_Tags::get_block_attrs( $post ), 'thumbnail' );
+		if ( '' === $cover ) {
+			$cover = (string) get_the_post_thumbnail_url( $post, 'thumbnail' );
+		}
+
 		$data                              = $response->get_data();
-		$data['jetpack_podcast_cover_art'] = Podcast_Episode_Block::get_cover_art_url( Episode_Block_Tags::get_block_attrs( $post ), 'thumbnail' );
+		$data['jetpack_podcast_cover_art'] = $cover;
 		$response->set_data( $data );
 		return $response;
 	}
