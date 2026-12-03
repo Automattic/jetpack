@@ -170,17 +170,9 @@ class Search_Stats {
 			return $results;
 		}
 
-		// Force a full table scan; otherwise MySQL looks up each row separately to check post_password.
-		$query = "SELECT post_type, post_status, COUNT( * ) AS num_posts
-		FROM {$wpdb->posts} FORCE INDEX ( PRIMARY )
-		WHERE post_password = ''
-		GROUP BY post_type, post_status";
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in a transient.
-		$results = $wpdb->get_results( $query, ARRAY_A );
+		$results = static::query_raw_post_type_breakdown( true );
 		if ( $wpdb->last_error && static::posts_table_lacks_primary_key() ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in a transient.
-			$results = $wpdb->get_results( str_replace( 'FORCE INDEX ( PRIMARY )', '', $query ), ARRAY_A );
+			$results = static::query_raw_post_type_breakdown( false );
 		}
 		if ( $wpdb->last_error || ! is_array( $results ) ) {
 			// A stale count prices Search better than no count, which would show the cheapest tier.
@@ -191,6 +183,26 @@ class Search_Stats {
 		set_transient( self::RAW_POST_TYPE_BREAKDOWN_TRANSIENT, $results, self::RAW_POST_TYPE_BREAKDOWN_EXPIRY );
 		update_option( self::LAST_RAW_POST_TYPE_BREAKDOWN_OPTION, $results, false );
 		return $results;
+	}
+
+	/**
+	 * Count posts by type and status, leaving out password-protected posts, which Search never indexes.
+	 *
+	 * @param bool $force_full_scan Whether to read the table in primary key order.
+	 * @return array|null Rows, or null on error.
+	 */
+	protected static function query_raw_post_type_breakdown( $force_full_scan ) {
+		global $wpdb;
+
+		// Without the full scan, MySQL looks up each row separately to check post_password.
+		$index_hint = $force_full_scan ? 'FORCE INDEX ( PRIMARY )' : '';
+		$query      = "SELECT post_type, post_status, COUNT( * ) AS num_posts
+		FROM {$wpdb->posts} {$index_hint}
+		WHERE post_password = ''
+		GROUP BY post_type, post_status";
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in a transient by the caller.
+		return $wpdb->get_results( $query, ARRAY_A );
 	}
 
 	/**
