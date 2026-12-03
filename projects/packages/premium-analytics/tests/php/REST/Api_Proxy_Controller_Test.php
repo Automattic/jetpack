@@ -514,6 +514,58 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		);
 	}
 
+	/**
+	 * @dataProvider per_post_endpoint_provider
+	 *
+	 * @param string $endpoint The endpoint, with `%d` for the post.
+	 * @param string $status   The post's status, or 'none' for an ID the site does not hold.
+	 * @param string $code     The error the request ends in: `no_connection` is past the gate.
+	 * @param string $type     The post's type; `jpa_response` is one with no public page.
+	 * @param string $role     The reader's role; an editor may read private posts.
+	 */
+	#[DataProvider( 'per_post_endpoint_provider' )]
+	public function test_per_post_stats_need_a_post_the_user_can_open( string $endpoint, string $status, string $code, string $type = 'post', string $role = 'subscriber' ) {
+		register_post_type( 'jpa_response', array( 'public' => false ) );
+		$post_id = 'none' === $status ? 999999 : wp_insert_post(
+			array(
+				'post_title'  => 'Plans',
+				'post_status' => $status,
+				'post_type'   => $type,
+			)
+		);
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'jpa_post_reader',
+				'user_pass'  => 'password',
+				'role'       => $role,
+			)
+		);
+		( new \WP_User( $user_id ) )->add_cap( 'view_stats' );
+		wp_set_current_user( $user_id );
+		// The post a template would be showing, which is what get_post( 0 ) reads.
+		$GLOBALS['post'] = get_post( $post_id );
+
+		$response = $this->controller->handle_data_request( $this->build_data_request( 'GET', sprintf( $endpoint, $post_id ) ) );
+		unregister_post_type( 'jpa_response' );
+		unset( $GLOBALS['post'] );
+
+		$this->assertInstanceOf( \WP_Error::class, $response );
+		$this->assertSame( $code, $response->get_error_code() );
+	}
+
+	public static function per_post_endpoint_provider(): array {
+		return array(
+			'private post'         => array( 'stats/post/%d', 'private', 'unknown_post' ),
+			'private video'        => array( 'stats/video/%d', 'private', 'unknown_post' ),
+			'doubled slash'        => array( 'stats//post/%d', 'private', 'unknown_post' ),
+			'form response'        => array( 'stats/post/%d', 'publish', 'unknown_post', 'jpa_response' ),
+			'private post, editor' => array( 'stats/post/%d', 'private', 'no_connection', 'post', 'editor' ),
+			'published post'       => array( 'stats/post/%d', 'publish', 'no_connection' ),
+			'post the site lost'   => array( 'stats/post/%d', 'none', 'no_connection' ),
+			'homepage, ID 0'       => array( 'stats/post/0', 'private', 'no_connection' ),
+		);
+	}
+
 	public function test_write_to_read_only_endpoint_returns_405() {
 		$response = $this->controller->handle_data_request( $this->build_data_request( 'POST', 'stats/top-posts' ) );
 
@@ -1322,6 +1374,40 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		$this->assertSame( array( 200, 403 ), array_column( $items, 'status' ) );
 		$this->assertSame( array( 'top' => 1 ), $items[0]['body'] );
 		$this->assertSame( 'rest_forbidden', $items[1]['body']['code'] );
+	}
+
+	public function test_batch_refuses_a_post_the_user_cannot_open() {
+		// Inserted before signing in, so the reader is not its author.
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Plans',
+				'post_status' => 'private',
+			)
+		);
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'jpa_batch_post_reader',
+				'user_pass'  => 'password',
+				'role'       => 'subscriber',
+			)
+		);
+		( new \WP_User( $user_id ) )->add_cap( 'view_stats' );
+		wp_set_current_user( $user_id );
+		// A cached read answers without a connection, so only the post check can refuse it.
+		set_transient(
+			$this->cache_key_for_path( "/sites/0/stats/post/$post_id", '1.1', 'rest', array() ),
+			array(
+				'data'    => array( 'title' => 'Plans' ),
+				'status'  => 200,
+				'headers' => array(),
+			),
+			MINUTE_IN_SECONDS
+		);
+
+		$items = $this->dispatch_batch( array( "/v1.1/stats/post/$post_id" ) );
+
+		$this->assertSame( array( 404 ), array_column( $items, 'status' ) );
+		$this->assertSame( 'unknown_post', $items[0]['body']['code'] );
 	}
 
 	public function test_batch_rejects_items_the_single_route_would_not_match() {

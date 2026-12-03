@@ -375,6 +375,9 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			if ( ! is_wp_error( $sub ) && ! $this->check_data_permission( $sub ) ) {
 				$sub = new WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'jetpack-premium-analytics-pkg' ), array( 'status' => rest_authorization_required_code() ) );
 			}
+			if ( ! is_wp_error( $sub ) && ! $this->can_open_stats_post( (string) $sub->get_param( 'endpoint' ) ) ) {
+				$sub = $this->unknown_post_error();
+			}
 
 			$prepared = is_wp_error( $sub ) ? $sub : $this->prepare_batched_read( $sub );
 			if ( is_array( $prepared ) ) {
@@ -660,10 +663,54 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			);
 		}
 
+		if ( ! $this->can_open_stats_post( $endpoint ) ) {
+			return $this->unknown_post_error();
+		}
+
 		return $this->forward(
 			$request,
 			$this->build_data_path( $endpoint ),
 			$this->forward_opts( $endpoint, (string) $request->get_param( 'version' ) )
+		);
+	}
+
+	/**
+	 * Whether the current user may open the post a per-post Stats endpoint names.
+	 *
+	 * Stats access can go to any role, and WPCOM cannot ask: the request is signed as the site.
+	 * A post this site no longer holds passes, since its stats outlive it.
+	 *
+	 * @param string $endpoint The validated sub-path.
+	 *
+	 * @return bool
+	 */
+	private function can_open_stats_post( string $endpoint ): bool {
+		if ( ! preg_match( '#^stats/+(?:post|video)/+(\d+)#i', $endpoint, $matches ) ) {
+			return true;
+		}
+
+		// ID 0 is the "latest posts" homepage; get_post( 0 ) would read the global post instead.
+		$post = (int) $matches[1] > 0 ? get_post( (int) $matches[1] ) : null;
+
+		if ( ! $post ) {
+			return true;
+		}
+
+		// A published post passes `read_post` on plain `read`, so a type with no public page is out first.
+		return is_post_type_viewable( $post->post_type )
+			&& ( is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID ) );
+	}
+
+	/**
+	 * What WPCOM answers for a post it does not know, which a post the user may not open gets too.
+	 *
+	 * @return WP_Error
+	 */
+	private function unknown_post_error(): WP_Error {
+		return new WP_Error(
+			'unknown_post',
+			__( 'Unknown post', 'jetpack-premium-analytics-pkg' ),
+			array( 'status' => 404 )
 		);
 	}
 
