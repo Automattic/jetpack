@@ -237,8 +237,8 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 		if ( is_wp_error( $result ) ) {
 			$state = new Critical_CSS_State();
 			$state->set_error( $result->get_error_message() )->save();
-		} elseif ( self::REGENERATE_REASON_SAVE_POST !== $reason ) {
-			// A user request, invalidation, cornerstone update or follow-up regenerates the whole site, so a pending style one is redundant.
+		} elseif ( in_array( $reason, array( self::REGENERATE_REASON_USER_REQUEST, self::REGENERATE_REASON_INVALIDATED, self::REGENERATE_REASON_CORNERSTONE_UPDATE ), true ) ) {
+			// These send every current provider, so a pending style regeneration is redundant. A follow-up resends only the stored ones.
 			wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
 		}
 		return $result;
