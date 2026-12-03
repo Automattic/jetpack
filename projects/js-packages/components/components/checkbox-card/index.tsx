@@ -67,14 +67,17 @@ export default function CheckboxCard( {
 					{ title }
 				</Text>
 				{ ( previewUrl || actions ) && (
-					<Stack gap="md" direction="row">
-						{ previewUrl && (
-							<Link href={ previewUrl } onClick={ handlePreviewClick }>
-								{ __( 'Preview and edit', 'jetpack-components' ) }
-							</Link>
-						) }
-						{ actions }
-					</Stack>
+					// Links inherit their font, so this matches them to the title.
+					<Text variant="body-sm" render={ <div /> }>
+						<Stack gap="md" direction="row">
+							{ previewUrl && (
+								<Link href={ previewUrl } onClick={ handlePreviewClick }>
+									{ __( 'Preview and edit', 'jetpack-components' ) }
+								</Link>
+							) }
+							{ actions }
+						</Stack>
+					</Text>
 				) }
 			</Stack>
 		</Field.Root>

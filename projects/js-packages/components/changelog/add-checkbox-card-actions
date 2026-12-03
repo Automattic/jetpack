@@ -1,4 +1,4 @@
 Significance: minor
 Type: added
 
-CheckboxCard: Add an `actions` prop for extra links next to "Preview and edit".
+CheckboxCard: Add an `actions` prop for extra links next to "Preview and edit", and match the links' text size to the title.
