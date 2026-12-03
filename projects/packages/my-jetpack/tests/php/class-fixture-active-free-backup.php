@@ -8,9 +8,9 @@
 namespace Automattic\Jetpack\My_Jetpack;
 
 /**
- * Active, owned and paid for.
+ * Active and owned, on a free plan.
  */
-class Fixture_Active_Paid_Backup extends Products\Backup {
+class Fixture_Active_Free_Backup extends Products\Backup {
 	/**
 	 * Status the fixture reports.
 	 *
@@ -36,6 +36,6 @@ class Fixture_Active_Paid_Backup extends Products\Backup {
 	 * {@inheritDoc}
 	 */
 	public static function has_paid_plan_for_product() {
-		return true;
+		return false;
 	}
 }

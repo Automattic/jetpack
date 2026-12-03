@@ -190,8 +190,6 @@ class Initializer {
 			return;
 		}
 
-		Abilities\My_Jetpack_Abilities::init();
-
 		if ( self::is_offline_features_enabled() ) {
 			add_filter( 'jetpack_my_jetpack_should_enable_add_license_screen', '__return_false' );
 			Connection_Rest_Authentication::init();
