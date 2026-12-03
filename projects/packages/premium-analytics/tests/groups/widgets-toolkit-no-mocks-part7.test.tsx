@@ -4,3 +4,4 @@ import '../../packages/widgets-toolkit/src/components/chart-tooltip/__tests__/da
 import '../../packages/widgets-toolkit/src/helpers/__tests__/monthly-heatmap-life-start.test';
 import '../../packages/widgets-toolkit/src/helpers/__tests__/monthly-heatmap-metric.test';
 import '../../packages/widgets-toolkit/src/helpers/__tests__/period-range.test';
+import '../../packages/widgets-toolkit/src/report-exports/__tests__/ai-pages.test';
