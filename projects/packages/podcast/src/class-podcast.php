@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Podcast;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Podcast\Feed\Customize_Feed;
+use Automattic\Jetpack\Podcast\Feed\Episode_Block_Tags;
 use Automattic\Jetpack\Status\Host;
 
 /**
@@ -62,6 +63,27 @@ class Podcast {
 	}
 
 	/**
+	 * Add the episode block's own cover art to posts the episode dashboard lists.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param \WP_REST_Response $response REST response.
+	 * @param \WP_Post          $post     Post object.
+	 * @param \WP_REST_Request  $request  REST request.
+	 * @return \WP_REST_Response
+	 */
+	public static function add_episode_cover_art( $response, $post, $request ) {
+		if ( ! rest_sanitize_boolean( $request->get_param( 'jetpack_podcast_episodes' ) ) ) {
+			return $response;
+		}
+
+		$data                              = $response->get_data();
+		$data['jetpack_podcast_cover_art'] = Podcast_Episode_Block::get_cover_art_url( Episode_Block_Tags::get_block_attrs( $post ), 'thumbnail' );
+		$response->set_data( $data );
+		return $response;
+	}
+
+	/**
 	 * Mark posts in the podcast category in the Posts list.
 	 *
 	 * @param string[] $post_states Post states.
@@ -100,6 +122,7 @@ class Podcast {
 
 		add_filter( 'rest_post_query', array( __CLASS__, 'limit_episode_query' ), 10, 2 );
 		add_filter( 'posts_where', array( __CLASS__, 'limit_episode_where' ), 10, 2 );
+		add_filter( 'rest_prepare_post', array( __CLASS__, 'add_episode_cover_art' ), 10, 3 );
 
 		Tracks::init();
 

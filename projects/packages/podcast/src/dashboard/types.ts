@@ -50,6 +50,8 @@ export interface Episode {
 	excerpt: { rendered: string };
 	featured_media: number;
 	categories: number[];
+	// Thumbnail of the Podcast Episode block's own cover art; empty when it sets none.
+	jetpack_podcast_cover_art?: string;
 	_embedded?: {
 		'wp:featuredmedia'?: Array< {
 			id: number;

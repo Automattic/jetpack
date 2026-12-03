@@ -198,10 +198,11 @@ const EpisodesTab = () => {
 			const media = post._embedded?.[ 'wp:featuredmedia' ]?.[ 0 ];
 			const sizes = media?.media_details?.sizes;
 			const thumbnail =
-				sizes?.thumbnail?.source_url ??
-				sizes?.medium?.source_url ??
-				media?.source_url ??
-				showCoverImage;
+				post.jetpack_podcast_cover_art ||
+				( sizes?.thumbnail?.source_url ??
+					sizes?.medium?.source_url ??
+					media?.source_url ??
+					showCoverImage );
 			const stat = statsByPostId.get( post.id );
 			return {
 				id: post.id,
@@ -220,7 +221,7 @@ const EpisodesTab = () => {
 		() => [
 			{
 				id: 'media',
-				label: __( 'Featured image', 'jetpack-podcast' ),
+				label: __( 'Cover art', 'jetpack-podcast' ),
 				getValue: ( { item }: { item: EpisodeRow } ) => item.featuredMediaUrl,
 				render: ( { item }: { item: EpisodeRow } ) =>
 					item.featuredMediaUrl ? (

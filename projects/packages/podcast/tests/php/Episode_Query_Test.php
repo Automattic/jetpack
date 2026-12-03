@@ -7,8 +7,10 @@ namespace Automattic\Jetpack\Podcast\Tests;
 
 use Automattic\Jetpack\Podcast\Podcast;
 use WorDBless\BaseTestCase;
+use WP_Post;
 use WP_Query;
 use WP_REST_Request;
+use WP_REST_Response;
 
 /**
  * The episode dashboard reads core's posts endpoint and opts in to the audio or
@@ -51,5 +53,48 @@ class Episode_Query_Test extends BaseTestCase {
 		$this->assertStringContainsString( '<!-- wp:audio ', $where );
 		$this->assertStringContainsString( '<!-- wp:jetpack/podcast-episode ', $where );
 		$this->assertSame( ' AND 1=1', Podcast::limit_episode_where( ' AND 1=1', new WP_Query() ) );
+	}
+
+	public function test_flagged_response_carries_the_block_cover_art_thumbnail() {
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_mime_type' => 'image/jpeg',
+				'post_status'    => 'inherit',
+			),
+			'2026/12/episode-cover.jpg'
+		);
+		wp_update_attachment_metadata(
+			$attachment_id,
+			array(
+				'width'  => 3000,
+				'height' => 3000,
+				'file'   => '2026/12/episode-cover.jpg',
+				'sizes'  => array(
+					'thumbnail' => array(
+						'file'      => 'episode-cover-150x150.jpg',
+						'width'     => 150,
+						'height'    => 150,
+						'mime-type' => 'image/jpeg',
+					),
+				),
+			)
+		);
+		$attrs   = array(
+			'mediaUrl' => 'https://example.com/episode.mp3',
+			'coverArt' => array(
+				'id'  => $attachment_id,
+				'url' => wp_get_attachment_url( $attachment_id ),
+			),
+		);
+		$post    = new WP_Post( (object) array( 'post_content' => '<!-- wp:jetpack/podcast-episode ' . wp_json_encode( $attrs, JSON_UNESCAPED_SLASHES ) . ' /-->' ) );
+		$request = new WP_REST_Request( 'GET', '/wp/v2/posts' );
+		$prepare = function () use ( $post, $request ) {
+			return Podcast::add_episode_cover_art( new WP_REST_Response( array() ), $post, $request )->get_data();
+		};
+
+		$this->assertArrayNotHasKey( 'jetpack_podcast_cover_art', $prepare() );
+
+		$request->set_param( 'jetpack_podcast_episodes', 'true' );
+		$this->assertStringEndsWith( '/episode-cover-150x150.jpg', $prepare()['jetpack_podcast_cover_art'] );
 	}
 }

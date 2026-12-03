@@ -206,6 +206,35 @@ class Podcast_Episode_Block {
 	}
 
 	/**
+	 * Get the cover art the episode block sets itself, without the featured-image or show fallbacks.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array  $attributes Block attributes.
+	 * @param string $size       Image size to return when the saved URL belongs to its attachment.
+	 * @return string Cover art URL, or an empty string when the block sets none.
+	 */
+	public static function get_cover_art_url( array $attributes, $size ) {
+		if ( ! isset( $attributes['coverArt'] ) || ! is_array( $attributes['coverArt'] ) || empty( $attributes['coverArt']['url'] ) ) {
+			return '';
+		}
+
+		$url = esc_url_raw( (string) $attributes['coverArt']['url'] );
+		$id  = isset( $attributes['coverArt']['id'] ) ? (int) $attributes['coverArt']['id'] : 0;
+		if ( '' !== $url && $id > 0 && wp_attachment_is_image( $id ) ) {
+			$image_meta = wp_get_attachment_metadata( $id );
+			if ( is_array( $image_meta ) && self::cover_matches_attachment( $url, $id, $image_meta ) ) {
+				$sized_url = wp_get_attachment_image_url( $id, $size );
+				if ( is_string( $sized_url ) && '' !== $sized_url ) {
+					return $sized_url;
+				}
+			}
+		}
+
+		return $url;
+	}
+
+	/**
 	 * Get the location and filename of an attachment or cover URL.
 	 *
 	 * @param string|false $url Image URL.
