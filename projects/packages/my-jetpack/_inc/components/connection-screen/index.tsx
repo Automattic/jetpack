@@ -23,27 +23,31 @@ const ConnectionScreen: FC = () => {
 	const returnToPage = useMyJetpackReturnToPage();
 	const { apiRoot, apiNonce, registrationNonce } = useMyJetpackConnection();
 	return (
-		<AdminPage className="jp-my-jetpack-connection" showHeader={ false } showBackground={ false }>
-			<Container horizontalSpacing={ 8 } horizontalGap={ 0 }>
-				<Col className={ styles[ 'relative-col' ] }>
-					<CloseLink
-						className={ styles[ 'close-link' ] }
-						accessibleName={ __( 'Go back to previous screen', 'jetpack-my-jetpack' ) }
-					/>
-				</Col>
-				<Col>
-					<ConnectionScreenBody
-						from={ from }
-						redirectUri={ returnToPage }
-						apiRoot={ apiRoot }
-						apiNonce={ apiNonce }
-						registrationNonce={ registrationNonce }
-						skipPricingPage={ shouldSkipPricing }
-						footer={ <ConnectionScreenFooter /> }
-					/>
-				</Col>
-			</Container>
-		</AdminPage>
+		<>
+			{ /* The admin shell keeps its progress bar up until the page has an h1 with text. */ }
+			<h1 className="screen-reader-text">{ __( 'Connect Jetpack', 'jetpack-my-jetpack' ) }</h1>
+			<AdminPage className="jp-my-jetpack-connection" showHeader={ false } showBackground={ false }>
+				<Container horizontalSpacing={ 8 } horizontalGap={ 0 }>
+					<Col className={ styles[ 'relative-col' ] }>
+						<CloseLink
+							className={ styles[ 'close-link' ] }
+							accessibleName={ __( 'Go back to previous screen', 'jetpack-my-jetpack' ) }
+						/>
+					</Col>
+					<Col>
+						<ConnectionScreenBody
+							from={ from }
+							redirectUri={ returnToPage }
+							apiRoot={ apiRoot }
+							apiNonce={ apiNonce }
+							registrationNonce={ registrationNonce }
+							skipPricingPage={ shouldSkipPricing }
+							footer={ <ConnectionScreenFooter /> }
+						/>
+					</Col>
+				</Container>
+			</AdminPage>
+		</>
 	);
 };
 

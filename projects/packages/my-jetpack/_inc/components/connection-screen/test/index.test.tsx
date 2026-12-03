@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import ConnectionScreen from '../index';
 
 const mockConnectScreen = jest.fn();
@@ -38,6 +38,14 @@ beforeEach( () => {
 } );
 
 describe( 'ConnectionScreen', () => {
+	it( 'renders one page heading, Connect Jetpack', () => {
+		render( <ConnectionScreen /> );
+
+		const headings = screen.getAllByRole( 'heading', { level: 1, hidden: true } );
+		expect( headings ).toHaveLength( 1 );
+		expect( headings[ 0 ] ).toHaveTextContent( /^Connect Jetpack$/ );
+	} );
+
 	it( 'sends its own name when the link names no entry point', () => {
 		render( <ConnectionScreen /> );
 
