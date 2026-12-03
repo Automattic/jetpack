@@ -1,7 +1,7 @@
 import { Button, Placeholder } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 
-const LoadingError = ( { detail, onRetry } ) => {
+const LoadingError = ( { detail, isRetrying, onRetry } ) => {
 	return (
 		<Placeholder
 			icon="lock"
@@ -11,7 +11,14 @@ const LoadingError = ( { detail, onRetry } ) => {
 				'jetpack'
 			) }
 		>
-			<Button variant="secondary" onClick={ onRetry } __next40pxDefaultSize>
+			<Button
+				variant="secondary"
+				onClick={ onRetry }
+				isBusy={ isRetrying }
+				disabled={ isRetrying }
+				accessibleWhenDisabled
+				__next40pxDefaultSize
+			>
 				{ __( 'Try again', 'jetpack' ) }
 			</Button>
 			{ detail && (

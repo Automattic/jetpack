@@ -151,8 +151,9 @@ const Edit = props => {
 		setLoadError( { detail: typeof detail === 'string' ? detail : '' } );
 	};
 
+	// Keeps the error on screen until the retry answers, so the Try again button keeps focus.
 	const retryLoad = () => {
-		setLoadError( null );
+		setLoadError( error => ( { ...error, isRetrying: true } ) );
 		setLoadAttempt( attempt => attempt + 1 );
 	};
 
@@ -222,48 +223,51 @@ const Edit = props => {
 			}
 		};
 
-		fetchStatus( 'donation' ).then( result => {
-			if ( isStale ) {
-				return;
-			}
-			if ( ( ! result && typeof result !== 'object' ) || result.errors ) {
-				unlockPostSaving( lockName );
-				showLoadError();
-				return;
-			}
-			setConnectUrl( getConnectUrl( post.id, result.connect_url ) );
-			setConnectedAccountDefaultCurrency(
-				result?.connected_account_default_currency?.toUpperCase()
-			);
-
-			const filteredProducts = filterProducts( result.products );
-
-			if ( hasRequiredProducts( filteredProducts ) ) {
-				savePlanIds( filteredProducts );
-				unlockPostSaving( lockName );
-				return;
-			}
-
-			// No Stripe connection yet: the block shows the connect nudge instead of the form.
-			if ( result.connect_url ) {
-				unlockPostSaving( lockName );
-				return;
-			}
-
-			if ( currency ) {
-				// Only create products if we have the correct plan and stripe connection.
-				fetchDefaultProducts( currency ).then( defaultProducts => {
-					if ( isStale ) {
-						return;
-					}
-					savePlanIds( filterProducts( defaultProducts ) );
+		fetchStatus( 'donation' )
+			.then( result => {
+				if ( isStale ) {
+					return;
+				}
+				if ( ! result || typeof result !== 'object' || result.errors ) {
 					unlockPostSaving( lockName );
-				}, onError );
-				return;
-			}
+					showLoadError( Object.values( result?.errors ?? {} )[ 0 ]?.[ 0 ] );
+					return;
+				}
+				setLoadError( null );
+				setConnectUrl( getConnectUrl( post.id, result.connect_url ) );
+				setConnectedAccountDefaultCurrency(
+					result?.connected_account_default_currency?.toUpperCase()
+				);
 
-			unlockPostSaving( lockName );
-		}, onError );
+				const filteredProducts = filterProducts( result.products );
+
+				if ( hasRequiredProducts( filteredProducts ) ) {
+					savePlanIds( filteredProducts );
+					unlockPostSaving( lockName );
+					return;
+				}
+
+				// No Stripe connection yet: the block shows the connect nudge instead of the form.
+				if ( result.connect_url ) {
+					unlockPostSaving( lockName );
+					return;
+				}
+
+				if ( currency ) {
+					// Only create products if we have the correct plan and stripe connection.
+					return fetchDefaultProducts( currency ).then( defaultProducts => {
+						if ( isStale ) {
+							return;
+						}
+						savePlanIds( filterProducts( defaultProducts ) );
+						unlockPostSaving( lockName );
+					} );
+				}
+
+				unlockPostSaving( lockName );
+			} )
+			// Also catches a throw in the handlers above, which would otherwise leave saving locked.
+			.catch( onError );
 
 		return () => {
 			isStale = true;
@@ -300,7 +304,13 @@ const Edit = props => {
 			/>
 		);
 	} else if ( ! isPreviewMode && loadError ) {
-		content = <LoadingError detail={ loadError.detail } onRetry={ retryLoad } />;
+		content = (
+			<LoadingError
+				detail={ loadError.detail }
+				isRetrying={ !! loadError.isRetrying }
+				onRetry={ retryLoad }
+			/>
+		);
 	} else if ( ! isPreviewMode && stripeConnectUrl ) {
 		// Need to connect Stripe first
 		content = <StripeNudge blockName="donations" />;

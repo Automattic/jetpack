@@ -142,28 +142,31 @@ describe( 'Donations Edit', () => {
 		expect( events ).toEqual( [ 'lock', 'plans for donations-1', 'unlock' ] );
 	} );
 
-	test( 'unlocks saving when the plans cannot be loaded', async () => {
-		fetchStatus.mockRejectedValue( 'Network error' );
-		renderBlock( donationsFormAttributes );
-		await waitFor( () => expect( events ).toEqual( [ 'lock', 'unlock' ] ) );
-	} );
-
 	test.each( [
-		[ "the server's message", 'BD get product list failed', 'Details: BD get product list failed' ],
-		[ 'no message', undefined, null ],
-	] )(
-		'tells the user what to do when the plans cannot be loaded, with %s',
-		async ( _, message, detail ) => {
-			fetchStatus.mockRejectedValue( message );
-			// Scoped to the block: the screen-reader announcement of the message outlives each test.
-			const block = within( renderBlock( donationsFormAttributes ).container );
+		[
+			'a rejection with a message',
+			() => Promise.reject( 'BD get product list failed' ),
+			'Details: BD get product list failed',
+		],
+		[ 'a rejection with no message', () => Promise.reject(), null ],
+		[ 'an empty response', () => Promise.resolve( null ), null ],
+		[
+			'an error in the response',
+			() => Promise.resolve( { errors: { bd: [ 'Stripe account disabled' ] } } ),
+			'Details: Stripe account disabled',
+		],
+		[ 'a response the block cannot read', () => Promise.resolve( { connect_url: '' } ), null ],
+	] )( 'tells the user what to do after %s', async ( _, loadStatus, detail ) => {
+		fetchStatus.mockImplementation( loadStatus );
+		// Scoped to the block: the screen-reader announcement of the message outlives each test.
+		const block = within( renderBlock( donationsFormAttributes ).container );
 
-			await expect(
-				block.findByText( /couldn’t load your donation settings/ )
-			).resolves.toBeInTheDocument();
-			expect( block.queryByText( /^Details:/ )?.textContent ?? null ).toBe( detail );
-		}
-	);
+		await expect(
+			block.findByText( /couldn’t load your donation settings/ )
+		).resolves.toBeInTheDocument();
+		expect( block.queryByText( /^Details:/ )?.textContent ?? null ).toBe( detail );
+		expect( events ).toEqual( [ 'lock', 'unlock' ] );
+	} );
 
 	test( 'loads the plans again when Try again is clicked', async () => {
 		fetchStatus.mockRejectedValueOnce( 'BD get product list failed' ).mockResolvedValue( status );
@@ -173,6 +176,21 @@ describe( 'Donations Edit', () => {
 
 		await waitFor( () => expect( blockAttributes.oneTimeDonation.planId ).toBe( 11 ) );
 		expect( block.queryByText( /couldn’t load your donation settings/ ) ).not.toBeInTheDocument();
+	} );
+
+	test( 'keeps focus on Try again when the retry fails too', async () => {
+		fetchStatus.mockRejectedValue( 'BD get product list failed' );
+		const block = within( renderBlock( donationsFormAttributes ).container );
+
+		await userEvent.click( await block.findByRole( 'button', { name: 'Try again' } ) );
+
+		await waitFor( () => expect( fetchStatus ).toHaveBeenCalledTimes( 2 ) );
+		await waitFor( () =>
+			expect( block.getByRole( 'button', { name: 'Try again' } ) ).not.toHaveAttribute(
+				'aria-disabled'
+			)
+		);
+		expect( block.getByRole( 'button', { name: 'Try again' } ) ).toHaveFocus();
 	} );
 
 	test( 'unlocks saving when the block is removed while its plans load', async () => {
