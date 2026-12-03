@@ -63,24 +63,30 @@ export function useFittedRowCount(
 			':scope > [data-leaderboard-grid] > [data-row-index]'
 		);
 
-		if ( ordersRows ) {
-			const rects: ( DOMRect | undefined )[] = [];
-			rows.forEach( row => {
-				const index = Number( row.getAttribute( 'data-row-index' ) );
-				if ( Number.isInteger( index ) && index >= 0 && index < rowCount ) {
-					rects[ index ] = row.getBoundingClientRect();
-				}
-			} );
-			const measured = rects.filter( ( rect ): rect is DOMRect => rect !== undefined );
-			if ( measured.length === 0 ) {
-				setIsMeasurable( false );
-				setFittedCount( rowCount );
-				setTailCount( 0 );
-				setNeedsOverflow( false );
-				return;
+		const rects: ( DOMRect | undefined )[] = [];
+		rows.forEach( row => {
+			const index = Number( row.getAttribute( 'data-row-index' ) );
+			// An unparseable index would write a non-numeric key, leaving a hole
+			// that silently truncates the scan below at the preceding row.
+			if ( Number.isInteger( index ) && index >= 0 && index < rowCount ) {
+				rects[ index ] = row.getBoundingClientRect();
 			}
-			setIsMeasurable( true );
+		} );
 
+		// Fail open. If the rows cannot be measured at all — a changed DOM shape,
+		// a detached container — falling back to the scrollable default keeps the
+		// data reachable, where hiding every row reads as a broken tile.
+		if ( rects.length === 0 ) {
+			setIsMeasurable( false );
+			setFittedCount( rowCount );
+			setTailCount( 0 );
+			setNeedsOverflow( false );
+			return;
+		}
+		setIsMeasurable( true );
+
+		if ( ordersRows ) {
+			const measured = rects.filter( ( rect ): rect is DOMRect => rect !== undefined );
 			const overflowRow = content.querySelector< HTMLElement >(
 				':scope > [data-leaderboard-grid] > [data-row-overflow]'
 			);
@@ -91,10 +97,6 @@ export function useFittedRowCount(
 			const gap = laidOut.length > 1 ? Math.max( 0, laidOut[ 1 ].top - laidOut[ 0 ].bottom ) : 0;
 			const available =
 				content.getBoundingClientRect().bottom + SUBPIXEL_TOLERANCE - laidOut[ 0 ].top;
-			const heightOf = ( index: number ) => {
-				const rect = rects[ index ];
-				return rect ? rect.bottom - rect.top : 0;
-			};
 			const stack = ( heights: number[] ) =>
 				heights.reduce( ( sum, height ) => sum + height, 0 ) +
 				gap * Math.max( 0, heights.length - 1 );
@@ -103,7 +105,8 @@ export function useFittedRowCount(
 			const leading: number[] = [];
 			const tail: number[] = [];
 			for ( let index = 0; index < rowCount; index++ ) {
-				( pinned.has( index ) ? tail : leading ).push( heightOf( index ) );
+				const rect = rects[ index ];
+				( pinned.has( index ) ? tail : leading ).push( rect ? rect.bottom - rect.top : 0 );
 			}
 
 			const settle = ( fits: number, shownTail: number, overflow: boolean ) => {
@@ -142,34 +145,10 @@ export function useFittedRowCount(
 			return;
 		}
 
-		const rowBottoms: number[] = [];
-		rows.forEach( row => {
-			const index = Number( row.getAttribute( 'data-row-index' ) );
-			// An unparseable index would write a non-numeric key, leaving a hole
-			// that silently truncates the scan below at the preceding row.
-			if ( ! Number.isInteger( index ) || index < 0 || index >= rowCount ) {
-				return;
-			}
-			const { bottom } = row.getBoundingClientRect();
-			rowBottoms[ index ] = Math.max( rowBottoms[ index ] ?? -Infinity, bottom );
-		} );
-
-		// Fail open. If the rows cannot be measured at all — a changed DOM shape,
-		// a detached container — falling back to the scrollable default keeps the
-		// data reachable, where hiding every row reads as a broken tile.
-		if ( rowBottoms.length === 0 ) {
-			setIsMeasurable( false );
-			setFittedCount( rowCount );
-			setTailCount( 0 );
-			setNeedsOverflow( false );
-			return;
-		}
-		setIsMeasurable( true );
-
 		const contentBottom = content.getBoundingClientRect().bottom + SUBPIXEL_TOLERANCE;
 
 		let fits = 0;
-		while ( fits < rowBottoms.length && rowBottoms[ fits ] <= contentBottom ) {
+		while ( fits < rects.length && rects[ fits ]?.bottom <= contentBottom ) {
 			fits++;
 		}
 
