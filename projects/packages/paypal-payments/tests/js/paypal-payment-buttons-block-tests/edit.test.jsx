@@ -3881,7 +3881,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( screen.getByLabelText( 'Product Name' ) ).toBeEnabled();
 		} );
 
-		it( 'holds the next save back for a missing product name after a delete', async () => {
+		it( 'skips the block quietly on the next save after a delete', async () => {
 			const user = userEvent.setup();
 			forgetSyncedRequests();
 			mockLinks( [ resource( 'PLB-A1', 'Croissant' ) ], croissant );
@@ -3893,10 +3893,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			const reset = await deleteFromToolbar( user, rerender );
 			const request = await saveBlock( 'a', { ...croissant, ...reset }, reportHeldBack );
 
-			expect( reportHeldBack ).toHaveBeenCalledWith(
-				expect.objectContaining( { clientId: 'a' } ),
-				'Product name is required.'
-			);
+			expect( reportHeldBack ).not.toHaveBeenCalled();
 			expect( request ).not.toHaveBeenCalled();
 		} );
 

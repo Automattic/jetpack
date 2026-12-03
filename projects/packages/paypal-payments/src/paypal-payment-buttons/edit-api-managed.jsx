@@ -74,6 +74,7 @@ import {
 	subscribeToPostSaves,
 } from './utils/register-save-sync';
 import {
+	emptyBlock,
 	isSameValue,
 	PAYMENT_ATTRIBUTES,
 	PAYPAL_SET_ATTRIBUTES,
@@ -81,7 +82,7 @@ import {
 	resetToDefaults,
 	turnGateOff,
 } from './utils/resource-sync';
-import { recordPaymentRead } from './utils/sync-on-save';
+import { isLegacyBlock, recordPaymentRead } from './utils/sync-on-save';
 import { toast } from './utils/toast';
 import {
 	getUserFriendlyError,
@@ -251,8 +252,6 @@ export default function ApiManagedEdit( {
 } ) {
 	const {
 		isApiManaged,
-		scriptSrc,
-		hostedButtonId,
 		buttonText,
 		linkText,
 		resourceId,
@@ -447,8 +446,7 @@ export default function ApiManagedEdit( {
 	 */
 	const hasButton = !! ( isApiManaged && resourceId && paymentLink );
 
-	// A paste-code block, drawn by LegacyBlock.
-	const isLegacy = ! isApiManaged && !! ( scriptSrc || hostedButtonId );
+	const isLegacy = isLegacyBlock( attributes );
 
 	/**
 	 * Show a field's error once the merchant leaves it, or right away on a saved
@@ -500,13 +498,7 @@ export default function ApiManagedEdit( {
 			setShowReconnect( false );
 			broadcastConnectionChange( false );
 			// Clear block attributes so the block shows the connect wizard.
-			setAttributes( {
-				// Back to block.json defaults, so reconnecting starts the next payment clean.
-				...resetToDefaults( ...PAYMENT_ATTRIBUTES ),
-				// The image is block-owned and has no default to read.
-				imageUrl: undefined,
-				imageId: undefined,
-			} );
+			setAttributes( emptyBlock() );
 			toast( 'success', __( 'PayPal account disconnected.', 'jetpack-paypal-payments' ) );
 		};
 
@@ -828,11 +820,7 @@ export default function ApiManagedEdit( {
 	 * payment the block points at, so Create new opens empty again.
 	 */
 	const returnToPicker = useCallback( () => {
-		setAttributes( {
-			...resetToDefaults( ...PAYMENT_ATTRIBUTES ),
-			imageUrl: undefined,
-			imageId: undefined,
-		} );
+		setAttributes( emptyBlock() );
 		setShowPicker( true );
 	}, [ setAttributes ] );
 

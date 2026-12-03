@@ -541,7 +541,7 @@ test.describe( 'PayPal Payment Buttons Block', () => {
 			await expect( sidebar.getByLabel( 'Currency', { exact: true } ) ).toBeVisible();
 		} );
 
-		test( 'holds the payment back while the form is empty', async ( { page } ) => {
+		test( 'skips an empty block quietly on save', async ( { page } ) => {
 			await setupPayPalMocks( page );
 			await goToNewPost( page );
 			const canvas = await insertPayPalBlock( page );
@@ -549,15 +549,14 @@ test.describe( 'PayPal Payment Buttons Block', () => {
 
 			await page.getByRole( 'button', { name: 'Save draft' } ).click();
 
-			// The save sync says which button it skipped and why.
-			await expectSnackbar(
-				page,
-				'The PayPal button "Untitled" was not sent to PayPal: Product name is required.'
-			);
+			// The save sync runs before the post saves, so any warning shows by the time it says Saved.
 			await expect( page.locator( '.editor-post-saved-state' ) ).toContainText( 'Saved', {
 				timeout: 10000,
 			} );
 
+			await expect(
+				page.locator( '.components-snackbar' ).filter( { hasText: 'was not sent to PayPal' } )
+			).toHaveCount( 0 );
 			expect( created ).toEqual( [] );
 
 			// The checkout button stays disabled until the block has a link.
