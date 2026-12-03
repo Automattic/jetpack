@@ -73,14 +73,35 @@ class Subscribe_Form_Rules {
 	 * @return array
 	 */
 	public static function get_saved( $form ) {
-		$saved = get_option( self::get_option_name( $form ) );
-		if ( ! is_array( $saved ) ) {
-			return self::get_defaults( $form );
+		return self::fill( $form, get_option( self::get_option_name( $form ) ) );
+	}
+
+	/**
+	 * Fill in the fields a saved value lacks, so every get_option() reader, REST and sync included, gets complete rules.
+	 *
+	 * @param mixed  $value  Saved value.
+	 * @param string $option Option name.
+	 * @return mixed
+	 */
+	public static function filter_saved_option( $value, $option ) {
+		foreach ( self::FORMS as $form => $config ) {
+			if ( $config['option'] === $option ) {
+				return self::fill( $form, $value );
+			}
 		}
 
-		$rules = self::normalize( array_merge( self::get_defaults( $form ), $saved ) );
+		return $value;
+	}
 
-		return is_wp_error( $rules ) ? self::get_defaults( $form ) : $rules;
+	/**
+	 * Hook filter_saved_option() to every form's option.
+	 *
+	 * @return void
+	 */
+	public static function register_option_filters() {
+		foreach ( self::FORMS as $config ) {
+			add_filter( 'option_' . $config['option'], array( self::class, 'filter_saved_option' ), 10, 2 );
+		}
 	}
 
 	/**
@@ -175,6 +196,23 @@ class Subscribe_Form_Rules {
 	}
 
 	/**
+	 * Merge a saved value over the defaults and validate it.
+	 *
+	 * @param string $form  Form key.
+	 * @param mixed  $saved Saved value.
+	 * @return array
+	 */
+	private static function fill( $form, $saved ) {
+		if ( ! is_array( $saved ) ) {
+			return self::get_defaults( $form );
+		}
+
+		$rules = self::normalize( array_merge( self::get_defaults( $form ), $saved ) );
+
+		return is_wp_error( $rules ) ? self::get_defaults( $form ) : $rules;
+	}
+
+	/**
 	 * Validate a complete set of rules.
 	 *
 	 * @param array $rules Every rule of the form.
@@ -231,4 +269,9 @@ class Subscribe_Form_Rules {
 
 		return false === $int ? false : (int) $int;
 	}
+}
+
+// The partial WordPress.com bootstrap can load this file before WordPress.
+if ( function_exists( 'add_filter' ) ) {
+	Subscribe_Form_Rules::register_option_filters();
 }
