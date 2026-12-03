@@ -164,6 +164,6 @@ export function buildLeaderboardChartData(
 		} ),
 		currentValue: row.value,
 		previousValue: row.previousValue,
-		...( row.figures ? { figures: row.figures } : {} ),
+		figures: row.figures,
 	} ) );
 }

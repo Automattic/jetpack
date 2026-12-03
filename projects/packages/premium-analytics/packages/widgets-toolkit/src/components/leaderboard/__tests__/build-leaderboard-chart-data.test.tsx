@@ -35,7 +35,6 @@ describe( 'buildLeaderboardChartData', () => {
 		] );
 
 		expect( data[ 0 ].figures ).toEqual( { blocked: { value: 5, previousValue: 2 } } );
-		expect( data[ 1 ] ).not.toHaveProperty( 'figures' );
 	} );
 
 	it( 'keeps the first maxRows rows', () => {
