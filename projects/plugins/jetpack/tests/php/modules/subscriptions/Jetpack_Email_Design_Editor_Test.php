@@ -413,7 +413,7 @@ class Jetpack_Email_Design_Editor_Test extends WP_UnitTestCase {
 		}
 		\Automattic\Jetpack\Status\Cache::clear();
 
-		$this->assertFalse( Constants::is_true( 'AT_PROXIED_REQUEST' ), 'This process is proxied, so the default is not what is being asserted.' );
+		$this->assertFalse( Constants::is_true( 'AT_PROXIED_REQUEST' ), 'This process is proxied, which would keep the screen open after the flag closes it.' );
 
 		Jetpack_Email_Design_Editor::init();
 
