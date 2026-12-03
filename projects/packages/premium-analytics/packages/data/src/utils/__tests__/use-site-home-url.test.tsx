@@ -17,6 +17,13 @@ jest.mock( '@wordpress/data', () => ( {
 
 jest.mock( '@wordpress/core-data', () => ( { store: {} } ) );
 
+function setScriptData( data: Record< string, unknown > ) {
+	Object.defineProperty( window, 'JetpackScriptData', {
+		configurable: true,
+		value: data,
+	} );
+}
+
 describe( 'useSiteHomeUrl', () => {
 	const getEntityRecord = jest.fn();
 	const fakeSelect = () => ( { getEntityRecord } );
@@ -30,7 +37,21 @@ describe( 'useSiteHomeUrl', () => {
 			);
 	} );
 
-	it( 'returns the site URL from the core site settings', () => {
+	afterEach( () => {
+		delete window.JetpackScriptData;
+	} );
+
+	it( 'reads the site URL from the script data without asking the core store', () => {
+		setScriptData( { premium_analytics: { home_url: 'https://example.com' } } );
+
+		const { result } = renderHook( () => useSiteHomeUrl() );
+
+		expect( result.current ).toBe( 'https://example.com' );
+		expect( getEntityRecord ).not.toHaveBeenCalled();
+	} );
+
+	it( 'falls back to the core site settings when the script data has no URL', () => {
+		setScriptData( { premium_analytics: {} } );
 		getEntityRecord.mockReturnValue( { url: 'https://example.com/' } );
 
 		const { result } = renderHook( () => useSiteHomeUrl() );
@@ -39,7 +60,7 @@ describe( 'useSiteHomeUrl', () => {
 		expect( result.current ).toBe( 'https://example.com/' );
 	} );
 
-	it( 'returns undefined when the site settings are unavailable', () => {
+	it( 'returns undefined when neither the script data nor the site settings have it', () => {
 		getEntityRecord.mockReturnValue( undefined );
 
 		const { result } = renderHook( () => useSiteHomeUrl() );
