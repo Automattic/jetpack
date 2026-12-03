@@ -858,12 +858,14 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * A host is told the link is on My Jetpack's Features tab, and that address stays out of the feature's data.
+	 * A host is told the link is on My Jetpack's Features tab and comes from My Jetpack; both stay out of the feature's data.
 	 */
 	public function test_upgrade_filter_gets_the_features_tab_as_back_url() {
 		$back_urls = array();
-		$record    = static function ( $upgrade ) use ( &$back_urls ) {
+		$sources   = array();
+		$record    = static function ( $upgrade ) use ( &$back_urls, &$sources ) {
 			$back_urls[] = $upgrade['back_url'] ?? null;
+			$sources[]   = $upgrade['source'] ?? null;
 			return $upgrade;
 		};
 		add_filter( 'jetpack_feature_upgrade', $record );
@@ -872,7 +874,9 @@ class Main_Features_Test extends TestCase {
 		remove_filter( 'jetpack_feature_upgrade', $record );
 
 		$this->assertSame( array( admin_url( 'admin.php?page=my-jetpack#/features' ) ), array_values( array_unique( $back_urls ) ) );
+		$this->assertSame( array( 'my-jetpack' ), array_values( array_unique( $sources ) ) );
 		$this->assertArrayNotHasKey( 'back_url', $upgrades['backup'] );
+		$this->assertArrayNotHasKey( 'source', $upgrades['backup'] );
 	}
 
 	/**

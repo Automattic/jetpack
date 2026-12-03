@@ -511,13 +511,14 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	 * @param bool        $site_has_feature Whether the site already has it.
 	 * @param string|null $plan_feature     The plan feature the upgrade filters on, or null when there is no upgrade.
 	 * @param string|null $live             How the link to the live feature should end (`%host%` is the site's), or null for Jetpack's own links.
+	 * @param string|null $source           The source the caller names, or null when it names none.
 	 */
 	#[DataProvider( 'provide_feature_upgrades' )]
-	public function test_feature_upgrade_goes_to_wpcom( $slug, $site_has_feature, $plan_feature, $live ) {
+	public function test_feature_upgrade_goes_to_wpcom( $slug, $site_has_feature, $plan_feature, $live, $source = 'my-jetpack' ) {
 		$jetpack = array(
 			'path' => '/add-' . $slug,
 			'name' => 'Jetpack',
-		);
+		) + ( null === $source ? array() : array( 'source' => $source ) );
 
 		$upgrade = WPCOM_Feature_Upgrades::filter_feature_upgrade( $jetpack, $slug, $site_has_feature );
 
@@ -532,7 +533,7 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 		$this->assertStringStartsWith( 'https://wordpress.com/setup/plan-upgrade?', $upgrade['url'] );
 		$this->assertSame( 'WordPress.com', $upgrade['name'] );
 		$this->assertSame( $plan_feature, $query['feature'] );
-		$this->assertSame( 'my-jetpack', $query['source'] );
+		$this->assertSame( $source, $query['source'] ?? null );
 		$this->assertStringEndsWith( $live, $query['redirect_to'] );
 		// The flow only honors a Back link on the site's own host, which it reads from siteSlug.
 		$this->assertSame( explode( '::', $query['siteSlug'] )[0], wp_parse_url( $query['back_to'], PHP_URL_HOST ) );
@@ -547,6 +548,8 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 		return array(
 			'backup, no plan'  => array( 'backup', false, 'backups-self-serve', '/wp-admin/admin.php?page=jetpack-backup&checkout=complete' ),
 			'scan, no plan'    => array( 'protect-dashboard', false, 'scan-self-serve', '/wp-admin/admin.php?page=jetpack-protect&checkout=complete' ),
+			// Protect's dashboard names no source, so checkout gets none.
+			'scan, no source'  => array( 'protect-dashboard', false, 'scan-self-serve', '/wp-admin/admin.php?page=jetpack-protect&checkout=complete', null ),
 			'backup, has plan' => array( 'backup', true, null, null ),
 			'scan, has plan'   => array( 'protect-dashboard', true, null, null ),
 			'another feature'  => array( 'boost', false, null, null ),

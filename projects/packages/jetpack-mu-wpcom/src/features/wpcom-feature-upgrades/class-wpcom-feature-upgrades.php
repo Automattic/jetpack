@@ -54,7 +54,7 @@ class WPCOM_Feature_Upgrades {
 	const MONETIZE_PLAN_FEATURE = 'wordads-instant';
 
 	/**
-	 * The `source` the plan upgrade flow passes on to checkout, so purchases made from My Jetpack's links can be attributed.
+	 * The `source` the plan upgrade flow passes on to checkout for My Jetpack's plan links, so purchases made from them can be attributed.
 	 *
 	 * @var string
 	 */
@@ -79,7 +79,7 @@ class WPCOM_Feature_Upgrades {
 	/**
 	 * Send a feature's upgrade to the WordPress.com plans that include it; a site that has it keeps Jetpack's own manage link.
 	 *
-	 * @param array  $upgrade          Where the upgrade goes: `path`, `name`, `back_url`, and optionally `url`.
+	 * @param array  $upgrade          Where the upgrade goes: `path`, `name`, `back_url`, and optionally `url` and the caller's `source`.
 	 * @param string $slug             The My Jetpack feature slug.
 	 * @param bool   $site_has_feature Whether the site already has the feature.
 	 * @return array
@@ -90,6 +90,7 @@ class WPCOM_Feature_Upgrades {
 		}
 
 		$back_url = (string) ( $upgrade['back_url'] ?? '' );
+		$source   = is_string( $upgrade['source'] ?? null ) ? sanitize_key( $upgrade['source'] ) : '';
 
 		if ( isset( self::PAGES[ $slug ] ) ) {
 			$page = self::PAGES[ $slug ];
@@ -97,7 +98,7 @@ class WPCOM_Feature_Upgrades {
 			return array(
 				'path' => '',
 				'name' => 'WordPress.com', // Product name, do not translate.
-				'url'  => add_query_arg( 'source', self::SOURCE, $page::get_plan_upgrade_url( $back_url ) ),
+				'url'  => self::add_source( $page::get_plan_upgrade_url( $back_url ), $source ),
 			);
 		}
 
@@ -105,11 +106,22 @@ class WPCOM_Feature_Upgrades {
 			return array(
 				'path' => '',
 				'name' => 'WordPress.com', // Product name, do not translate.
-				'url'  => add_query_arg( 'source', self::SOURCE, self::get_plan_upgrade_url( self::PLAN_FEATURES[ $slug ], $back_url, admin_url( 'admin.php?page=my-jetpack' ) ) ),
+				'url'  => self::add_source( self::get_plan_upgrade_url( self::PLAN_FEATURES[ $slug ], $back_url, admin_url( 'admin.php?page=my-jetpack' ) ), $source ),
 			);
 		}
 
 		return $upgrade;
+	}
+
+	/**
+	 * Name the caller's source on an upgrade URL, so checkout can attribute the purchase; no source leaves the URL as is.
+	 *
+	 * @param string $url    The upgrade URL.
+	 * @param string $source The sanitized source the caller named, or ''.
+	 * @return string
+	 */
+	private static function add_source( $url, $source ) {
+		return '' === $source ? $url : add_query_arg( 'source', $source, $url );
 	}
 
 	/**
