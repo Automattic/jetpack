@@ -12,6 +12,7 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
 import TopAiPages from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -191,6 +192,16 @@ describe( 'TopAiPages', () => {
 			expect( monthComparisonPaths[ 0 ] ).toContain( 'urls[0]=/new-page' );
 			expect( monthComparisonPaths[ 0 ] ).not.toContain( '/about' );
 		} );
+	} );
+
+	it( 'links its footer to the AI pages report', () => {
+		const { declaredLink } = renderWithActionsHost(
+			<TopAiPages attributes={ { reportParams: getDefaultQueryParams() } } />
+		);
+
+		expect( decodeURIComponent( declaredLink( 'view-all' )?.href ?? '' ) ).toContain(
+			'/reports/ai-pages'
+		);
 	} );
 
 	it( 'shows the shared empty state rather than an empty list', async () => {
