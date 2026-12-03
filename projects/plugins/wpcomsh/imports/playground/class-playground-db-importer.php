@@ -857,9 +857,9 @@ class Playground_DB_Importer {
 			return $default;
 		}
 
-		// A hex literal, like 0x00.
+		// A hex literal, like 0x00 or x'00'.
 		$binary = array( 'binary', 'varbinary', 'tinyblob', 'blob', 'mediumblob', 'longblob' );
-		if ( in_array( $type, $binary, true ) && preg_match( '/^0x[0-9a-f]*$/i', $default ) ) {
+		if ( in_array( $type, $binary, true ) && preg_match( "/^(0x[0-9a-f]+|x'[0-9a-f]*')$/i", $default ) ) {
 			return $default;
 		}
 
