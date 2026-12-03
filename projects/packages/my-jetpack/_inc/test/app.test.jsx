@@ -182,6 +182,13 @@ describe( 'App', () => {
 			'anti-spam': { host_purchase_url: 'https://example.com/anti-spam' },
 			protect: { host_purchase_url: 'https://example.com/scan' },
 			stats: { purchase_url: 'https://example.org/stats-purchase', host_purchase_url: null },
+			boost: { host_purchase_url: '' },
+			social: { host_purchase_url: null, has_paid_plan_for_product: true, is_upgradable: false },
+			'jetpack-ai': {
+				host_purchase_url: null,
+				has_paid_plan_for_product: true,
+				is_upgradable: true,
+			},
 		};
 		const answers = {
 			loaded: () => Promise.resolve( purchaseData ),
@@ -206,6 +213,7 @@ describe( 'App', () => {
 			queryClient.clear();
 			apiFetch.mockReset();
 			delete window.myJetpackInitialState.products;
+			delete window.myJetpackInitialState.planUrls;
 		} );
 
 		it.each( [
@@ -222,7 +230,40 @@ describe( 'App', () => {
 		} );
 
 		it.each( [
+			[ 'its host sells nothing for', '/add-boost' ],
+			[ "the site's plan already covers", '/add-social' ],
+		] )( 'opens the Overview in place of a product %s', async ( _name, route ) => {
+			openRoute( route, true, 'loaded' );
+
+			await expect( screen.findByTestId( 'my-jetpack-screen' ) ).resolves.toBeInTheDocument();
+			expect( screen.queryByTestId( 'pricing-page' ) ).not.toBeInTheDocument();
+			expect( replaceLocation ).not.toHaveBeenCalled();
+		} );
+
+		it.each( [
+			[
+				"leaves for the host's plans",
+				'https://example.com/plans',
+				[ [ 'https://example.com/plans' ] ],
+			],
+			[ 'opens the Overview where the host has no plan to sell', false, [] ],
+		] )( 'on a bundle route, %s', async ( _name, purchase, left ) => {
+			window.myJetpackInitialState.planUrls = { purchase, manage: '' };
+			setRoute( '/add-complete' );
+			replaceLocation.mockClear();
+			window.myJetpackInitialState.products = {
+				items: { complete: { slug: 'complete', is_bundle: true } },
+			};
+			render( <App /> );
+
+			await waitFor( () => expect( replaceLocation.mock.calls ).toEqual( left ) );
+			expect( screen.queryByTestId( 'pricing-page' ) ).not.toBeInTheDocument();
+			expect( screen.queryAllByTestId( 'my-jetpack-screen' ) ).toHaveLength( left.length ? 0 : 1 );
+		} );
+
+		it.each( [
 			[ 'once its host turns out not to sell the product', '/add-stats', true, 'loaded' ],
+			[ 'for a product the site has and can upgrade', '/add-jetpack-ai', true, 'loaded' ],
 			[ "after the first failed attempt to load the host's answer", '/add-backup', true, 'failed' ],
 			[ 'without waiting where no host sells', '/add-backup', false, 'pending' ],
 		] )( 'shows the pricing page %s', async ( _name, route, hostMaySell, answer ) => {
