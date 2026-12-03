@@ -65,6 +65,7 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 		add_action( 'save_post', array( $this, 'handle_save_post' ), 10, 2 );
 		add_action( 'save_post', array( $this, 'handle_style_save' ), 10, 3 );
 		add_action( 'deleted_post', array( $this, 'handle_template_reset' ), 10, 2 );
+		add_action( 'wp_trash_post', array( $this, 'handle_template_trash' ) );
 		add_action( self::STYLE_REGENERATION_HOOK, array( $this, 'regenerate_after_style_save' ) );
 		add_action( 'jetpack_boost_critical_css_invalidated', array( $this, 'handle_critical_css_invalidated' ) );
 		add_filter( 'jetpack_boost_total_problem_count', array( $this, 'update_total_problem_count' ) );
@@ -232,6 +233,17 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 		if ( $post instanceof \WP_Post && in_array( $post->post_type, Environment_Change_Detector::TEMPLATE_POST_TYPES, true ) ) {
 			$this->handle_style_save( $post_id, $post );
 		}
+	}
+
+	/**
+	 * Treat trashing a template as a reset, as Environment_Change_Detector::handle_template_trash() does.
+	 *
+	 * @since $$next-version$$
+	 * @param int $post_id The post being trashed.
+	 * @return void
+	 */
+	public function handle_template_trash( $post_id ) {
+		$this->handle_template_reset( $post_id, get_post( $post_id ) );
 	}
 
 	/**

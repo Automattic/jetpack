@@ -71,13 +71,16 @@ class Environment_Change_Detector_Test extends BaseTestCase {
 		} elseif ( 'delete' === $last_write ) {
 			$this->change_type = null;
 			wp_delete_post( $id, true );
+		} elseif ( 'trash' === $last_write ) {
+			$this->change_type = null;
+			wp_trash_post( $id );
 		}
 
 		$this->assertSame( $expected, $this->change_type );
 	}
 
 	/**
-	 * Post type, status, the last write (insert, update or force-delete), the change type reported, and optional content.
+	 * Post type, status, the last write (insert, update, force-delete or trash), the change type reported, and optional content.
 	 *
 	 * @return array[]
 	 */
@@ -90,6 +93,8 @@ class Environment_Change_Detector_Test extends BaseTestCase {
 			'a template'                         => array( 'wp_template', 'publish', 'insert', Environment_Change_Detector::ENV_CHANGE_POST_SAVED ),
 			'a template part reset'              => array( 'wp_template_part', 'publish', 'delete', Environment_Change_Detector::ENV_CHANGE_POST_SAVED ),
 			'a post deleted'                     => array( 'post', 'publish', 'delete', null ),
+			'a template part trashed'            => array( 'wp_template_part', 'publish', 'trash', Environment_Change_Detector::ENV_CHANGE_POST_SAVED ),
+			'a post trashed'                     => array( 'post', 'publish', 'trash', null ),
 			'a page'                             => array( 'page', 'publish', 'insert', Environment_Change_Detector::ENV_CHANGE_PAGE_SAVED ),
 			'draft Additional CSS'               => array( 'custom_css', 'draft', 'insert', null ),
 			'a navigation menu'                  => array( 'wp_navigation', 'publish', 'insert', null ),

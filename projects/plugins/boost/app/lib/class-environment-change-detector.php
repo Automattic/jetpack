@@ -47,6 +47,7 @@ class Environment_Change_Detector {
 		add_action( 'after_switch_theme', array( $this, 'handle_theme_change' ) );
 		add_action( 'save_post', array( $this, 'handle_post_change' ), 10, 3 );
 		add_action( 'deleted_post', array( $this, 'handle_template_reset' ), 10, 2 );
+		add_action( 'wp_trash_post', array( $this, 'handle_template_trash' ) );
 		add_action( 'activated_plugin', array( $this, 'handle_plugin_change' ) );
 		add_action( 'deactivated_plugin', array( $this, 'handle_plugin_change' ) );
 	}
@@ -75,6 +76,16 @@ class Environment_Change_Detector {
 		if ( $post instanceof \WP_Post && in_array( $post->post_type, self::TEMPLATE_POST_TYPES, true ) ) {
 			$this->handle_post_change( $post_id, $post, true );
 		}
+	}
+
+	/**
+	 * Treat trashing a template as a reset. `wp_trash_post` fires before the status changes.
+	 *
+	 * @since $$next-version$$
+	 * @param int $post_id The post being trashed.
+	 */
+	public function handle_template_trash( $post_id ) {
+		$this->handle_template_reset( $post_id, get_post( $post_id ) );
 	}
 
 	/**

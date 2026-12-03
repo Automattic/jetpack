@@ -179,13 +179,15 @@ class LCP_Invalidator_Test extends BaseTestCase {
 			);
 		} elseif ( 'delete' === $last_write ) {
 			wp_delete_post( $post_id, true );
+		} elseif ( 'trash' === $last_write ) {
+			wp_trash_post( $post_id );
 		}
 
 		$this->assertSame( $schedules, (bool) wp_next_scheduled( LCP_Invalidator::STYLE_REANALYSIS_HOOK ) );
 	}
 
 	/**
-	 * Post type, status, the last write (insert, update or force-delete), whether a re-analysis is scheduled, and optional content.
+	 * Post type, status, the last write (insert, update, force-delete or trash), whether a re-analysis is scheduled, and optional content.
 	 *
 	 * @return array[]
 	 */
@@ -201,6 +203,8 @@ class LCP_Invalidator_Test extends BaseTestCase {
 			'Additional CSS: first publish'      => array( 'custom_css', 'publish', 'insert', true ),
 			'a draft template'                   => array( 'wp_template', 'draft', 'insert', false ),
 			'a draft template deleted'           => array( 'wp_template', 'draft', 'delete', false ),
+			'a template trashed'                 => array( 'wp_template', 'publish', 'trash', true ),
+			'Global Styles trashed'              => array( 'wp_global_styles', 'publish', 'trash', false ),
 			'a post: its own update'             => array( 'post', 'publish', 'insert', false ),
 		);
 	}
