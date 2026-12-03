@@ -36,10 +36,22 @@ INSTRUCTIONS;
 	 * @return string|null The guidelines, or null when none are set.
 	 */
 	public static function get( string $category, string $block_type = '' ): ?string {
-		$slug = '' === $block_type
-			? 'guideline-' . $category
-			: 'guideline-block-' . str_replace( '/', '_', $block_type );
+		$content = self::find(
+			'' === $block_type
+				? 'guideline-' . $category
+				: 'guideline-block-' . str_replace( '/', '_', $block_type )
+		);
 
+		return null === $content || '' === trim( $content ) ? null : $content;
+	}
+
+	/**
+	 * The content of the published guideline with this slug, even if blank, or null when there's none.
+	 *
+	 * @param string $slug Guideline slug, such as `guideline-copy`.
+	 * @return string|null
+	 */
+	public static function find( string $slug ): ?string {
 		// By `post_name__in`, not `name`: a `name` query is singular, and WP_Query drops `tax_query` from those.
 		$posts = get_posts(
 			array(
@@ -58,10 +70,6 @@ INSTRUCTIONS;
 			)
 		);
 
-		if ( empty( $posts ) || '' === trim( $posts[0]->post_content ) ) {
-			return null;
-		}
-
-		return $posts[0]->post_content;
+		return empty( $posts ) ? null : $posts[0]->post_content;
 	}
 }

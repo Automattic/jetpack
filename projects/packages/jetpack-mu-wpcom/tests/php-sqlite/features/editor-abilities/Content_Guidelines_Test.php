@@ -78,6 +78,16 @@ class Content_Guidelines_Test extends TestCase {
 	}
 
 	/**
+	 * Callers with older stores fall back to them only when no guideline exists, not when it was cleared.
+	 */
+	public function test_find_tells_a_blank_guideline_from_a_missing_one(): void {
+		$this->add_knowledge( 'guideline-copy', " \n" );
+
+		$this->assertSame( " \n", Content_Guidelines::find( 'guideline-copy' ) );
+		$this->assertNull( Content_Guidelines::find( 'guideline-site' ) );
+	}
+
+	/**
 	 * The cases that read as "no guidelines set".
 	 *
 	 * @return array
