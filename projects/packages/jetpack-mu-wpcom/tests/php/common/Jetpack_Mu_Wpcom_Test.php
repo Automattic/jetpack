@@ -164,6 +164,18 @@ class Jetpack_Mu_Wpcom_Test extends TestCase {
 	}
 
 	/**
+	 * Data provider for test_init_loads_monetize_on_simple_behind_its_flag.
+	 *
+	 * @return array
+	 */
+	public static function provide_monetize_flag() {
+		return array(
+			'flag on'  => array( true ),
+			'flag off' => array( false ),
+		);
+	}
+
+	/**
 	 * On public-api, the flag is read for the site the request switches to, not for public-api's own blog.
 	 *
 	 * @runInSeparateProcess
@@ -172,6 +184,7 @@ class Jetpack_Mu_Wpcom_Test extends TestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	public function test_load_monetize_waits_for_the_site_on_public_api() {
+		define( 'IS_WPCOM', true );
 		$public_api = static function () {
 			return 'https://public-api.wordpress.com';
 		};
@@ -190,17 +203,5 @@ class Jetpack_Mu_Wpcom_Test extends TestCase {
 		do_action( 'rest_api_switched_to_blog' );
 
 		$this->assertNotFalse( has_action( 'admin_menu', array( Dashboard::class, 'maybe_load_wp_build' ) ) );
-	}
-
-	/**
-	 * Data provider for test_init_loads_monetize_on_simple_behind_its_flag.
-	 *
-	 * @return array
-	 */
-	public static function provide_monetize_flag() {
-		return array(
-			'flag on'  => array( true ),
-			'flag off' => array( false ),
-		);
 	}
 }
