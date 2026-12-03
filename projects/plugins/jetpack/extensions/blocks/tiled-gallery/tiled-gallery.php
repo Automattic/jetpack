@@ -906,7 +906,6 @@ class Tiled_Gallery {
 	 * @return array Non-empty columns, each an array of images.
 	 */
 	private static function group_images_into_columns( $images, $column_count ) {
-		$images      = array_values( $images );
 		$image_count = count( $images );
 		if ( $image_count <= $column_count ) {
 			return array_map(
