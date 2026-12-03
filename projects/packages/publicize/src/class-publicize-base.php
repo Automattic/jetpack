@@ -1115,18 +1115,11 @@ abstract class Publicize_Base {
 	 * Registers for each post type that with `publicize` feature support.
 	 */
 	public function register_post_meta() {
-		/*
-		 * Default the share-message meta to the saved global template
-		 */
-		$message_default = $this->has_paid_features()
-			? ( new Jetpack_Social_Settings\Settings() )->get_message_template()
-			: '';
-
 		$message_args = array(
 			'type'          => 'string',
 			'description'   => __( 'The message to use instead of the title when sharing to Jetpack Social services', 'jetpack-publicize-pkg' ),
 			'single'        => true,
-			'default'       => $message_default,
+			'default'       => '',
 			'show_in_rest'  => array(
 				'name' => 'jetpack_publicize_message',
 			),
