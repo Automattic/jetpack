@@ -982,6 +982,13 @@ class Jetpack_Mu_Wpcom {
 		}
 
 		\Automattic\Jetpack\Monetize\Dashboard::register_feature_flag();
+
+		// public-api boots on its own blog, so read the site's flag once the request has switched to it.
+		if ( 'public-api.wordpress.com' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+			add_action( 'rest_api_switched_to_blog', array( __CLASS__, 'load_monetize' ) );
+			return;
+		}
+
 		if ( \Automattic\Jetpack\Monetize\Dashboard::is_enabled() ) {
 			\Automattic\Jetpack\Monetize\Dashboard::init();
 		}
