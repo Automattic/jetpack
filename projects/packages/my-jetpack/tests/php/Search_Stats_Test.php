@@ -20,13 +20,30 @@ class Search_Stats_Test extends BaseTestCase {
 	private $breakdown_queries = array();
 
 	/**
+	 * Whether the breakdown query fails.
+	 *
+	 * @var bool
+	 */
+	private $breakdown_query_fails = false;
+
+	/**
 	 * Answer the breakdown query with fixed rows.
 	 */
 	public function set_up() {
 		parent::set_up();
 		wp_cache_flush();
-		$this->breakdown_queries = array();
+		$this->breakdown_queries     = array();
+		$this->breakdown_query_fails = false;
 		add_filter( 'wordbless_wpdb_query_results', array( $this, 'answer_breakdown_query' ), 10, 2 );
+	}
+
+	/**
+	 * WorDBless never clears the error itself.
+	 */
+	public function tear_down() {
+		global $wpdb;
+		$wpdb->last_error = '';
+		parent::tear_down();
 	}
 
 	/**
@@ -41,6 +58,10 @@ class Search_Stats_Test extends BaseTestCase {
 			return $results;
 		}
 		$this->breakdown_queries[] = $query;
+		if ( $this->breakdown_query_fails ) {
+			$GLOBALS['wpdb']->last_error = 'Query execution was interrupted';
+			return array();
+		}
 		return array(
 			(object) array(
 				'post_type'   => 'post',
@@ -64,6 +85,18 @@ class Search_Stats_Test extends BaseTestCase {
 		$this->assertSame( 7, Search_Stats::estimate_count() );
 
 		$this->assertCount( 1, $this->breakdown_queries );
+	}
+
+	/**
+	 * When a recount fails, for example because the host kills the query, the last count is used instead of 0.
+	 */
+	public function test_estimate_count_falls_back_to_the_last_count_when_the_query_fails() {
+		$this->assertSame( 7, Search_Stats::estimate_count() );
+
+		delete_transient( Search_Stats::RAW_POST_TYPE_BREAKDOWN_TRANSIENT );
+		$this->breakdown_query_fails = true;
+		$this->assertSame( 7, Search_Stats::estimate_count() );
+		$this->assertCount( 2, $this->breakdown_queries );
 	}
 
 	/**

@@ -39,8 +39,9 @@ class Search_Stats {
 	const TOTAL_POSTS_COUNT_CACHE_KEY   = 'total-post-count';
 	const POST_COUNT_QUERY_LIMIT        = 1e5;
 
-	const RAW_POST_TYPE_BREAKDOWN_TRANSIENT = 'jetpack_search_raw_post_type_breakdown';
-	const RAW_POST_TYPE_BREAKDOWN_EXPIRY    = 12 * HOUR_IN_SECONDS;
+	const RAW_POST_TYPE_BREAKDOWN_TRANSIENT   = 'jetpack_search_raw_post_type_breakdown';
+	const RAW_POST_TYPE_BREAKDOWN_EXPIRY      = 12 * HOUR_IN_SECONDS;
+	const LAST_RAW_POST_TYPE_BREAKDOWN_OPTION = 'jetpack_search_last_raw_post_type_breakdown';
 
 	/**
 	 * Get stats from the WordPress.com API for the current blog ID.
@@ -178,10 +179,13 @@ class Search_Stats {
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in a transient.
 		$results = $wpdb->get_results( $query, ARRAY_A );
 		if ( $wpdb->last_error || ! is_array( $results ) ) {
-			return array();
+			// A stale count prices Search better than no count, which would show the cheapest tier.
+			$last_results = get_option( self::LAST_RAW_POST_TYPE_BREAKDOWN_OPTION );
+			return is_array( $last_results ) ? $last_results : array();
 		}
 
 		set_transient( self::RAW_POST_TYPE_BREAKDOWN_TRANSIENT, $results, self::RAW_POST_TYPE_BREAKDOWN_EXPIRY );
+		update_option( self::LAST_RAW_POST_TYPE_BREAKDOWN_OPTION, $results, false );
 		return $results;
 	}
 }
