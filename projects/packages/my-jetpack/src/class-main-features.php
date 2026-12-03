@@ -684,13 +684,23 @@ class Main_Features {
 		 * @since 6.16.0 No longer reads `manage_url`; a feature's manage link is always My Jetpack's own.
 		 * @since 6.19.0 Also asked for the purchase links of the feature's product, with the Overview as `back_url`.
 		 * @since 6.20.0 An empty `url` offers nothing to buy.
+		 * @since $$next-version$$ Passes `source`, which names My Jetpack as the origin of the link.
 		 *
 		 * @param array  $upgrade          `path` (a My Jetpack route) and `name` (the product sold), both empty when nothing is,
-		 *                                 and `back_url`, the admin page the link is on, for a host flow to return to.
+		 *                                 `back_url`, the admin page the link is on, for a host flow to return to,
+		 *                                 and `source`, where the link comes from, for a host to attribute a purchase.
 		 * @param string $slug             The My Jetpack feature slug.
 		 * @param bool   $site_has_feature Whether the site already has the feature.
 		 */
-		$filtered = apply_filters( 'jetpack_feature_upgrade', $upgrade + array( 'back_url' => admin_url( 'admin.php?page=my-jetpack' . $back_route ) ), $slug, $site_has_feature );
+		$filtered = apply_filters(
+			'jetpack_feature_upgrade',
+			$upgrade + array(
+				'back_url' => admin_url( 'admin.php?page=my-jetpack' . $back_route ),
+				'source'   => 'my-jetpack',
+			),
+			$slug,
+			$site_has_feature
+		);
 
 		if ( ! is_array( $filtered ) ) {
 			return $upgrade;
