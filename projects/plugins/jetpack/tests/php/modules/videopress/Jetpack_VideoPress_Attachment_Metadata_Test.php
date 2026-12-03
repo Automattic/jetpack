@@ -79,4 +79,42 @@ class Jetpack_VideoPress_Attachment_Metadata_Test extends WP_UnitTestCase {
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
 	}
+
+	/** A failed save from the attachment screen stores the message once, and the edit screen shows it. */
+	public function test_failed_attachment_save_shows_the_message_once() {
+		require_once dirname( __DIR__, 4 ) . '/modules/videopress/class.videopress-edit-attachment.php';
+
+		$post_id = wp_insert_post(
+			array(
+				'post_type'      => 'attachment',
+				'post_mime_type' => 'video/videopress',
+				'post_status'    => 'inherit',
+			)
+		);
+		update_post_meta( $post_id, 'videopress_guid', 'abc123' );
+
+		$edit_attachment = VideoPress_Edit_Attachment::init();
+		$post            = $edit_attachment->save_fields(
+			array( 'ID' => $post_id ),
+			array(
+				'is_videopress_attachment' => 'yes',
+				'rating'                   => 'G',
+				'display_embed'            => 'off',
+				'allow_download'           => 'off',
+				'privacy_setting'          => 0,
+			)
+		);
+
+		$this->assertNotEmpty( $post['errors']['videopress']['errors'] ?? array() );
+
+		$key = 'videopress_attachment_save_error_' . get_current_user_id();
+		$this->assertNotFalse( get_transient( $key ) );
+
+		ob_start();
+		$edit_attachment->show_save_error_notice();
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString( 'notice-error', $output );
+		$this->assertFalse( get_transient( $key ) );
+	}
 }
