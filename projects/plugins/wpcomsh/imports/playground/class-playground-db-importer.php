@@ -829,8 +829,9 @@ class Playground_DB_Importer {
 	 *
 	 * SQLite accepts an index of any length, but MySQL fails the restore with ERROR 1071 when a KEY is longer
 	 * than 3,072 bytes, like a composite index on two wide VARCHAR columns. The budget left by the fixed-size
-	 * columns is split evenly across the string columns. UNIQUE, FULLTEXT, and SPATIAL indices are kept, since
-	 * a prefix changes how they behave, and MariaDB stores a long UNIQUE index as a hash.
+	 * columns is split evenly across the string columns, and a column shorter than its share passes the rest on.
+	 * UNIQUE, FULLTEXT, and SPATIAL indices are kept, since a prefix changes how they behave, and MariaDB stores
+	 * a long UNIQUE index as a hash.
 	 *
 	 * @param array $map The columns and indices map.
 	 *
@@ -851,60 +852,86 @@ class Playground_DB_Importer {
 				continue;
 			}
 
-			// A column is shrinkable when it has a prefix length, or is a VARCHAR, CHAR, VARBINARY, or BINARY.
 			preg_match_all( '/`([^`]+)`(?:\((\d+)\))?/', (string) $index['columns'], $matches, PREG_SET_ORDER );
 
-			$parts      = array();
-			$total      = 0;
-			$shrinkable = 0;
-
+			$parts = array();
 			foreach ( $matches as $match ) {
-				$type   = $types[ $match[1] ] ?? '';
-				$name   = (string) strtok( $type, ' (' );
-				$prefix = isset( $match[2] ) ? (int) $match[2] : null;
-				$length = preg_match( '/\((\d+)/', $type, $length_match ) ? (int) $length_match[1] : null;
-				$chars  = $prefix ?? ( in_array( $name, array( 'varchar', 'char', 'varbinary', 'binary' ), true ) ? $length : null );
-				$col_mb = in_array( $name, array( 'varbinary', 'binary', 'tinyblob', 'blob', 'mediumblob', 'longblob' ), true ) ? 1 : $mb;
-
-				if ( null !== $chars ) {
-					$bytes = $chars * $col_mb;
-					++$shrinkable;
-				} else {
-					$bytes = self::get_column_size( $type, $mb )['bytes'];
-				}
-
-				$parts[] = array(
-					'name'   => $match[1],
-					'prefix' => $prefix,
-					'chars'  => $chars,
-					'mb'     => $col_mb,
-					'bytes'  => $bytes,
-				);
-				$total  += $bytes;
+				$parts[] = self::get_index_part( $match[1], $types[ $match[1] ] ?? '', isset( $match[2] ) ? (int) $match[2] : null, $mb );
 			}
 
-			if ( $total <= self::MAX_INDEX_SIZE || 0 === $shrinkable ) {
+			$shrinkable = array_filter( $parts, fn( $part ) => null !== $part['chars'] );
+
+			if ( array_sum( array_column( $parts, 'bytes' ) ) <= self::MAX_INDEX_SIZE || ! $shrinkable ) {
 				continue;
 			}
 
-			$budget = self::MAX_INDEX_SIZE - array_sum( array_column( array_filter( $parts, fn( $part ) => null === $part['chars'] ), 'bytes' ) );
-			$share  = intdiv( max( $budget, 0 ), $shrinkable );
+			$budget = self::MAX_INDEX_SIZE - array_sum( array_column( array_diff_key( $parts, $shrinkable ), 'bytes' ) );
+			$left   = count( $shrinkable );
 
-			$columns = array();
-			foreach ( $parts as $part ) {
-				$prefix = $part['prefix'];
+			// Shortest first, so a column shorter than its share passes the rest on to the longer ones.
+			uasort( $shrinkable, fn( $a, $b ) => $a['bytes'] <=> $b['bytes'] );
 
-				if ( null !== $part['chars'] && $part['chars'] > intdiv( $share, $part['mb'] ) ) {
-					$prefix = max( intdiv( $share, $part['mb'] ), 1 );
+			foreach ( $shrinkable as $j => $part ) {
+				$chars = min( $part['chars'], intdiv( intdiv( $budget, $left ), $part['mb'] ) );
+
+				// The fixed-size columns alone are too long.
+				if ( $chars < 1 ) {
+					continue 2;
 				}
 
-				$columns[] = '`' . $part['name'] . '`' . ( null !== $prefix ? '(' . $prefix . ')' : '' );
+				if ( $chars < $part['chars'] ) {
+					$parts[ $j ]['prefix'] = $chars;
+				}
+
+				$budget -= $chars * $part['mb'];
+				--$left;
 			}
+
+			$columns = array_map( fn( $part ) => '`' . $part['name'] . '`' . ( null !== $part['prefix'] ? '(' . $part['prefix'] . ')' : '' ), $parts );
 
 			$map[ $i ]['columns'] = '(' . implode( ', ', $columns ) . ')';
 		}
 
 		return $map;
+	}
+
+	/**
+	 * A column's size in an index key.
+	 *
+	 * A column with a prefix length, or a VARCHAR, CHAR, VARBINARY, or BINARY column, can be shortened.
+	 *
+	 * @param string   $name   The column name.
+	 * @param string   $type   The MySQL column type, like `varchar(255)`.
+	 * @param int|null $prefix The column's prefix length in the index, if any.
+	 * @param int      $mb     The bytes per character.
+	 *
+	 * @return array {
+	 *     @type string   $name   The column name.
+	 *     @type int|null $prefix The column's prefix length.
+	 *     @type int|null $chars  The column's length in characters, or null if it can't be shortened.
+	 *     @type int      $mb     The column's bytes per character.
+	 *     @type int      $bytes  The column's size, in bytes.
+	 * }
+	 */
+	private static function get_index_part( string $name, string $type, ?int $prefix, int $mb ): array {
+		$base  = (string) strtok( $type, ' (' );
+		$chars = $prefix;
+
+		if ( null === $chars && in_array( $base, array( 'varchar', 'char', 'varbinary', 'binary' ), true ) && preg_match( '/\((\d+)/', $type, $matches ) ) {
+			$chars = (int) $matches[1];
+		}
+
+		if ( in_array( $base, array( 'varbinary', 'binary', 'tinyblob', 'blob', 'mediumblob', 'longblob' ), true ) ) {
+			$mb = 1;
+		}
+
+		return array(
+			'name'   => $name,
+			'prefix' => $prefix,
+			'chars'  => $chars,
+			'mb'     => $mb,
+			'bytes'  => null !== $chars ? $chars * $mb : self::get_column_size( $type, $mb )['bytes'],
+		);
 	}
 
 	/**
