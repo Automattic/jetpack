@@ -32,6 +32,7 @@ export const TRANSFER_POLL_LIMIT = 5 * 60 * 1000;
 
 const TRANSFER_DONE = [ 'completed', 'complete' ];
 const TRANSFER_FAILED = [ 'error', 'failure', 'reverted' ];
+const TRANSFER_RUNNING = [ 'pending', 'active', 'provisioned', 'relocating_switcheroo' ];
 
 /**
  * The message an apiFetch rejection carries, if any.
@@ -82,6 +83,7 @@ export async function pollPlugins( slug: string, deps: Deps ): Promise< Outcome 
  */
 export async function pollTransfer( deps: Deps ): Promise< Outcome > {
 	const start = deps.now();
+	let runningId: number | undefined;
 
 	while ( deps.now() - start < TRANSFER_POLL_LIMIT ) {
 		await deps.sleep( POLL_INTERVAL );
@@ -89,13 +91,18 @@ export async function pollTransfer( deps: Deps ): Promise< Outcome > {
 		try {
 			const transfer = ( await deps.apiFetch( {
 				path: '/wpcom/v2/atomic/transfers/latest',
-			} ) ) as { status?: string } | null;
+			} ) ) as { atomic_transfer_id?: number; status?: string } | null;
 			const status = transfer?.status ?? '';
+			const id = transfer?.atomic_transfer_id;
 
 			if ( TRANSFER_DONE.includes( status ) ) {
 				return { kind: 'navigate', url: deps.atomicTabUrl };
 			}
-			if ( TRANSFER_FAILED.includes( status ) ) {
+			if ( TRANSFER_RUNNING.includes( status ) ) {
+				runningId = id;
+			}
+			// Until ours is recorded, the site's latest transfer is an older one, which may have failed.
+			if ( TRANSFER_FAILED.includes( status ) && id !== undefined && id === runningId ) {
 				break;
 			}
 		} catch {

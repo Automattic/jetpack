@@ -160,18 +160,34 @@ describe( 'installIncluded', () => {
 
 	for ( const status of [ 'error', 'failure', 'reverted' ] ) {
 		it( `shows the notice and allows a retry when the transfer ends in ${ status }`, async () => {
-			const { deps, requests } = fakes( request =>
-				request.method === 'POST' ? { status: 'transferring' } : { status }
-			);
+			const { deps, requests } = fakes( ( request, now ) => {
+				if ( request.method === 'POST' ) {
+					return { status: 'transferring' };
+				}
+				return { atomic_transfer_id: 8, status: now > POLL_INTERVAL ? status : 'active' };
+			} );
 
 			assert.deepEqual( await installIncluded( 'woocommerce-bookings', deps ), {
 				kind: 'message',
 				text: 'Transfer failed',
 				retry: true,
 			} );
-			assert.equal( requests.length, 2, 'Stops at the first failed status.' );
+			assert.equal( requests.length, 3, 'Stops at the first failed status.' );
 		} );
 	}
+
+	it( 'does not take an older transfer that failed, still the latest at first, for this one', async () => {
+		const { deps } = fakes( ( request, now ) => {
+			if ( request.method === 'POST' ) {
+				return { status: 'transferring' };
+			}
+			return now > POLL_INTERVAL
+				? { atomic_transfer_id: 8, status: now >= 3 * POLL_INTERVAL ? 'completed' : 'active' }
+				: { atomic_transfer_id: 7, status: 'reverted' };
+		} );
+
+		assert.equal( ( await installIncluded( 'woocommerce-bookings', deps ) ).kind, 'navigate' );
+	} );
 
 	it( 'shows the notice and allows a retry when the transfer is not done in five minutes', async () => {
 		const { deps, requests, posts } = fakes( request => {
