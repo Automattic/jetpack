@@ -111,6 +111,24 @@ describe( 'WidgetDataTable', () => {
 		] );
 	} );
 
+	it( 'keeps the rows on screen when a refetch fails', () => {
+		render( table( 3, { status: { isLoading: false, isError: true } } ) );
+
+		expect( screen.getByText( 'Row 1' ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'shows the error, with a Retry that refetches, when it has no rows', async () => {
+		const user = userEvent.setup();
+		const refetch = jest.fn();
+		render( table( 0, { status: { isLoading: false, isError: true, refetch } } ) );
+
+		expect( screen.getByRole( 'alert' ) ).toBeInTheDocument();
+		await user.click( screen.getByRole( 'button', { name: 'Retry' } ) );
+
+		expect( refetch ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'keeps the pagination controls agreeing with the rows it fell back to', async () => {
 		// Shrinking to two pages rather than one, so the footer stays on screen.
 		// DataViews reads `view.page` for its own controls, so clamping only the
