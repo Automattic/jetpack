@@ -116,7 +116,7 @@ The action hands over the `Widget_Type_Registry` being hydrated. `register_widge
 
 ### What the manifest helper does
 
-It runs the candidates through `jetpack_premium_analytics_registrable_widget_types`, gives each one without a `textdomain` or an `i18n_manifest` the ones passed in `$args`, translates the metadata with `translate_widget_metadata()`, sanitizes `help`, `icon`, `actions` and `attributes`, and skips a name already registered.
+It runs the candidates through `jetpack_premium_analytics_registrable_widget_types`, gives each one without a `textdomain` or an `i18n_manifest` the ones passed in `$args`, translates the metadata with `translate_widget_metadata()`, sanitizes `help`, `icon`, `actions`, `attributes` and `example`, and skips a name already registered.
 
 The package's own `register_widget_types()` is its first caller, with its text domain and no manifest: the page's boot init module loads the package's catalogs.
 
@@ -130,9 +130,9 @@ The name must be a lowercase `<namespace>/<name>` string, and must not be regist
 
 ### Arguments
 
-Any public property of `Widget_Type`: `render_module`, `widget_module`, `presentation` (`framed`, `content-bleed` or `full-bleed`), `category`, `title`, `description`, `help` (`content` plus optional `links`), `icon` (`collection/name`), `actions`, `attributes` (one entry per setting, see [Vocabulary](#vocabulary)), `keywords`, `textdomain`, `i18n_manifest`, `former_names`, `plan_feature`. `set_props()` copies every key onto the instance.
+Any public property of `Widget_Type`: `render_module`, `widget_module`, `presentation` (`framed`, `content-bleed` or `full-bleed`), `category`, `title`, `description`, `help` (`content` plus optional `links`), `icon` (`collection/name`), `actions`, `attributes` (one entry per setting, see [Vocabulary](#vocabulary)), `example` (the default `attributes` of an instance), `keywords`, `textdomain`, `i18n_manifest`, `former_names`, `plan_feature`. `set_props()` copies every key onto the instance.
 
-Through `register_widget_type()` the strings arrive translated and `help`, `icon`, `actions` and `attributes` in shape. The manifest helper translates and sanitizes them itself.
+Through `register_widget_type()` the strings arrive translated and `help`, `icon`, `actions`, `attributes` and `example` in shape. The manifest helper translates and sanitizes them itself.
 
 An `icon` is a `jpa/<name>` reference. The client resolves it through the resolver `packages/init` registers, a lookup in the collection `packages/icons/src/resolve.ts` lists: the `@wordpress/icons` glyphs the widgets use, by kebab-case name, plus the dashboard's own illustrations where no widget names a WordPress one. Where both carry a name (`calendar`, `megaphone`, `payment`, `search`) the list holds the WordPress glyph. A name outside the list, or one in another collection, degrades to no icon; a glyph a widget needs goes into the map first. A `widget.ts` that still exports an icon element shows it while the reference resolves, and keeps it only when the resolution fails.
 
@@ -275,8 +275,9 @@ The major changes when a widget built against the previous contract stops workin
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2.1.0 | `Button`, `ButtonLink`, `Progress`, `Text` and `VisuallyHidden`, the `@wordpress/ui` primitives a widget renders, shared so it bundles no copy of its own. |
 | 2.2.0 | `jpa/report-params`, a date range over the presets in `elements`, All time anchored on the item's `allTimeStart`                                           |
-| 2.3.0 | A chart without `chartTitle` is named after its widget's title, so `chartTitle` is needed only when the chart shows something else.                         |
-| 2.4.0 | `useOpenChartBucket`: a `MetricTabsChart` click opens the clicked bucket as the dashboard period.                                                         |
+| 2.3.0 | A chart without `chartTitle` is named after its widget's title, so `chartTitle` is needed only when the chart shows something else.                        |
+| 2.4.0 | `useOpenChartBucket`: a `MetricTabsChart` click opens the clicked bucket as the dashboard period.                                                          |
+| 2.5.0 | `example` on the record: the attributes a new instance starts with, which a single-report page also gives a default instance that declares none.           |
 
 Inside `plugins/jetpack` the package and a consumer module ship together, so the check is a formality. With the standalone `plugins/premium-analytics` next to another plugin, each brings its own copy, and the check is what keeps a widget built against 1.x from registering on a 2.x package.
 

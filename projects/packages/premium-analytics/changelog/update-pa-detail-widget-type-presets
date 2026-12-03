@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Widget types: Carry the attributes a new instance starts with in `example`, and declare the presets of the detail page widget types there.

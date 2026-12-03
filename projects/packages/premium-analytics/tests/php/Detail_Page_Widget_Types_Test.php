@@ -64,6 +64,41 @@ class Detail_Page_Widget_Types_Test extends BaseTestCase {
 		$this->assertStringContainsString( 'most-viewed post', $help['content'] );
 	}
 
+	public function test_a_type_carries_its_preset_as_its_example() {
+		$GLOBALS['jpa_test_widget_manifest'] = array(
+			array(
+				'name'          => 'jpa/email-breakdown',
+				'render_module' => 'jpa/widgets/email-breakdown/render',
+				'widget_module' => 'jpa/widgets/email-breakdown/widget',
+				'title'         => 'Email breakdown',
+			),
+			array(
+				'name'          => 'jpa/post-views',
+				'render_module' => 'jpa/widgets/post-views/render',
+				'widget_module' => 'jpa/widgets/post-views/widget',
+				'title'         => 'Post views',
+				'example'       => array( 'attributes' => array( 'chartType' => 'bar' ) ),
+			),
+		);
+		$registry                            = new Widget_Type_Registry();
+
+		register_widget_types( $registry );
+
+		$this->assertNull( $registry->get_registered( 'jpa/email-breakdown' )->example );
+		$this->assertSame(
+			array(
+				'attributes' => array(
+					'view'    => 'countries',
+					'metric'  => 'clicks',
+					'showMap' => true,
+				),
+			),
+			$registry->get_registered( 'jpa/email-breakdown--location-clicks' )->example
+		);
+		// A type without a preset keeps its implementation's example.
+		$this->assertSame( array( 'attributes' => array( 'chartType' => 'bar' ) ), $registry->get_registered( 'jpa/post-views--page' )->example );
+	}
+
 	public function test_registers_only_the_types_whose_implementation_is_registered() {
 		$GLOBALS['jpa_test_widget_manifest'] = array(
 			array(

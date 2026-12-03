@@ -21,6 +21,7 @@ require_once __DIR__ . '/traits/trait-widget-manifest-fixture.php';
  * @covers ::Automattic\Jetpack\PremiumAnalytics\translate_widget_metadata
  * @covers ::Automattic\Jetpack\PremiumAnalytics\sanitize_widget_help
  * @covers ::Automattic\Jetpack\PremiumAnalytics\sanitize_widget_icon
+ * @covers ::Automattic\Jetpack\PremiumAnalytics\sanitize_widget_example
  * @covers ::Automattic\Jetpack\PremiumAnalytics\sanitize_widget_actions
  * @covers ::Automattic\Jetpack\PremiumAnalytics\sanitize_widget_attributes
  * @covers ::Automattic\Jetpack\PremiumAnalytics\resolve_widget_action_href
@@ -31,6 +32,7 @@ require_once __DIR__ . '/traits/trait-widget-manifest-fixture.php';
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\translate_widget_metadata' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\sanitize_widget_help' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\sanitize_widget_icon' )]
+#[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\sanitize_widget_example' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\sanitize_widget_actions' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\sanitize_widget_attributes' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\resolve_widget_action_href' )]
@@ -390,6 +392,26 @@ class Widget_Metadata_Test extends BaseTestCase {
 			),
 			'The links key is omitted when no link survives.'
 		);
+	}
+
+	/**
+	 * Only a keyed map of attributes survives; anything else drops to null.
+	 */
+	public function test_sanitize_widget_example_keeps_only_keyed_attributes() {
+		$this->assertSame(
+			array( 'attributes' => array( 'metric' => 'opens' ) ),
+			sanitize_widget_example(
+				array(
+					'attributes' => array( 'metric' => 'opens' ),
+					'preview'    => 'dropped',
+				)
+			),
+			'The attributes pass through, alone.'
+		);
+		$this->assertNull( sanitize_widget_example( null ), 'Null stays null.' );
+		$this->assertNull( sanitize_widget_example( array( 'attributes' => array() ) ), 'An empty map drops: it would reach the client as a list.' );
+		$this->assertNull( sanitize_widget_example( array( 'attributes' => array( 'opens' ) ) ), 'A list of values drops.' );
+		$this->assertNull( sanitize_widget_example( array( 'metric' => 'opens' ) ), 'Attributes outside the `attributes` key drop.' );
 	}
 
 	/**

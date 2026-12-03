@@ -4,6 +4,7 @@
 import { getScriptData } from '@automattic/jetpack-script-data';
 import { isDashboardSectionAvailable } from '@jetpack-premium-analytics/data';
 import type { DashboardWidget } from '@wordpress/widget-dashboard';
+import type { WidgetType } from '@wordpress/widget-primitives';
 
 /**
  * A header control a page or a section declares: a DataViews field of a type the stage binds
@@ -212,6 +213,34 @@ export function getSingleReportLayout(
 	section: SingleReportPageSection | undefined
 ): DashboardWidget[] {
 	return section ? section.default_layout : page.default_layout;
+}
+
+/**
+ * A default layout with the widget types' presets: an instance that declares no attributes
+ * takes its type's `example.attributes`.
+ *
+ * @param layout      - The default layout.
+ * @param widgetTypes - The registered widget types.
+ * @return The layout, the same array when no instance takes a preset.
+ */
+export function applyExampleAttributes(
+	layout: DashboardWidget[],
+	widgetTypes: readonly WidgetType[]
+): DashboardWidget[] {
+	const presets = new Map( widgetTypes.map( type => [ type.name, type.example?.attributes ] ) );
+	let hasPreset = false;
+
+	const next = layout.map( widget => {
+		const preset = presets.get( widget.type );
+		if ( ! preset || ( widget.attributes !== undefined && widget.attributes !== null ) ) {
+			return widget;
+		}
+		hasPreset = true;
+
+		return { ...widget, attributes: preset };
+	} );
+
+	return hasPreset ? next : layout;
 }
 
 /**

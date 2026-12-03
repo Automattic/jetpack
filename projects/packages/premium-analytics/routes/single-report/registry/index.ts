@@ -1,4 +1,5 @@
 export {
+	applyExampleAttributes,
 	getSingleReportLayout,
 	getSingleReportPage,
 	isValidEntityId,

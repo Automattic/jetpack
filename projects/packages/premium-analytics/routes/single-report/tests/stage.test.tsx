@@ -643,6 +643,25 @@ describe( 'single-report stage', () => {
 		expect( mockDashboardLayouts.at( -1 ) ).toEqual( VIDEO_PAGE.default_layout );
 	} );
 
+	it( 'gives a default instance without attributes the example of its type', () => {
+		mockSummary( { title: 'Launch recap' } );
+		jest
+			.mocked( useWidgetTypesWithI18n )
+			.mockReturnValue( [
+				[
+					{ name: 'jpa/video-detail-embeds', example: { attributes: { view: 'hosts' } } },
+				] as never,
+				false,
+			] );
+
+		render( stage() );
+
+		expect( mockDashboardLayouts.at( -1 ) ).toEqual( [
+			VIDEO_PAGE.default_layout[ 0 ],
+			{ ...VIDEO_PAGE.default_layout[ 1 ], attributes: { view: 'hosts' } },
+		] );
+	} );
+
 	it( 'renders the widgets only once all time anchors on the entity start', () => {
 		mockDateFilterOverrides = {
 			appliedPresetId: PRESET_ALL_TIME,

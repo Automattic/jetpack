@@ -1,5 +1,6 @@
 import { isDashboardSectionAvailable } from '@jetpack-premium-analytics/data';
 import {
+	applyExampleAttributes,
 	getSingleReportLayout,
 	getSingleReportPage,
 	isValidEntityId,
@@ -7,6 +8,8 @@ import {
 	resolveSingleReportSection,
 	type SingleReportPageRecord,
 } from './registry';
+import type { DashboardWidget } from '@wordpress/widget-dashboard';
+import type { WidgetType } from '@wordpress/widget-primitives';
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/data' ),
@@ -155,5 +158,33 @@ describe( 'resolveSingleReportControls', () => {
 		expect( resolveSingleReportControls( page, page.sections[ 1 ] ) ).toEqual( [] );
 		expect( resolveSingleReportControls( page, page.sections[ 0 ] ) ).toBe( page.controls );
 		expect( resolveSingleReportControls( VIDEO_PAGE, undefined ) ).toBeNull();
+	} );
+} );
+
+describe( 'applyExampleAttributes', () => {
+	const TYPES = [
+		{ name: 'jpa/popular-post--author', example: { attributes: { authorScoped: true } } },
+		{ name: 'jpa/post-views' },
+	] as unknown as WidgetType[];
+
+	it( 'gives an instance without attributes the example of its type', () => {
+		const layout: DashboardWidget[] = [ { uuid: 'popular', type: 'jpa/popular-post--author' } ];
+
+		expect( applyExampleAttributes( layout, TYPES ) ).toEqual( [
+			{ uuid: 'popular', type: 'jpa/popular-post--author', attributes: { authorScoped: true } },
+		] );
+	} );
+
+	it.each< [ string, DashboardWidget ] >( [
+		[
+			'an instance that declares its own',
+			{ uuid: 'popular', type: 'jpa/popular-post--author', attributes: { authorScoped: false } },
+		],
+		[ 'an instance of a type without an example', { uuid: 'views', type: 'jpa/post-views' } ],
+		[ 'an instance of a type that is not registered', { uuid: 'gone', type: 'jpa/gone' } ],
+	] )( 'leaves %s as it is', ( _case, widget ) => {
+		const layout = [ widget ];
+
+		expect( applyExampleAttributes( layout, TYPES ) ).toBe( layout );
 	} );
 } );

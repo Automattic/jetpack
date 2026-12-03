@@ -17,10 +17,10 @@ require_once __DIR__ . '/single-report-pages.php';
 function get_author_single_report_page_default_layout() {
 	return array(
 		get_dashboard_default_widget_instance( 'author-performance', 'jpa/author-performance', 1, 3, 2, array( 'chartType' => 'bar' ) ),
-		get_dashboard_default_widget_instance( 'author-popular-post', 'jpa/popular-post--author', 2, 2, 2, array( 'authorScoped' => true ) ),
-		get_dashboard_default_widget_instance( 'author-latest-post', 'jpa/latest-post--author', 3, 1, 2, array( 'authorScoped' => true ) ),
+		get_dashboard_default_widget_instance( 'author-popular-post', 'jpa/popular-post--author', 2, 2, 2 ),
+		get_dashboard_default_widget_instance( 'author-latest-post', 'jpa/latest-post--author', 3, 1, 2 ),
 		get_dashboard_default_widget_instance( 'author-top-posts', 'jpa/author-top-posts', 4, 3, 2 ),
-		get_dashboard_default_widget_instance( 'author-all-time-traffic', 'jpa/views-over-years--author', 5, 3, 2, array( 'authorScoped' => true ) ),
+		get_dashboard_default_widget_instance( 'author-all-time-traffic', 'jpa/views-over-years--author', 5, 3, 2 ),
 	);
 }
 
@@ -35,18 +35,7 @@ function get_post_traffic_single_report_section_default_layout() {
 		get_dashboard_default_widget_instance( 'post-views', 'jpa/post-views', 2, 3, 2, array( 'chartType' => 'bar' ) ),
 		get_dashboard_default_widget_instance( 'post-likes', 'jpa/post-likes', 3, 1, 2 ),
 		get_dashboard_default_widget_instance( 'post-comments', 'jpa/post-comments', 4, 1, 2 ),
-		// No "View all" or "Download CSV": the site-wide UTM report would drop this post's scope.
-		get_dashboard_default_widget_instance(
-			'post-utm',
-			'jpa/utm-insights--utm',
-			5,
-			1,
-			2,
-			array(
-				'utmDimension'   => 'utm_source,utm_medium',
-				'showReportLink' => false,
-			)
-		),
+		get_dashboard_default_widget_instance( 'post-utm', 'jpa/utm-insights--utm', 5, 1, 2 ),
 		get_dashboard_default_widget_instance( 'post-top-ai-companies', 'ai-traffic/top-ai-companies', 6, 2, 2 ),
 		get_dashboard_default_widget_instance( 'post-bot-activity', 'ai-traffic/bot-activity', 7, 1, 2 ),
 		get_dashboard_default_widget_instance( 'post-all-time-traffic', 'jpa/post-all-time-traffic', 8, 3, 2 ),
@@ -82,40 +71,10 @@ function get_page_traffic_single_report_section_default_layout() {
 function get_email_opens_single_report_section_default_layout() {
 	return array(
 		get_dashboard_default_widget_instance( 'email-opens-highlights', 'jpa/email-top-row', 1, 3, 1, array( 'metric' => 'opens' ) ),
-		get_dashboard_default_widget_instance( 'email-opens-trend', 'jpa/email-time-series--total-opens', 2, 3, 2, array( 'metric' => 'opens' ) ),
-		get_dashboard_default_widget_instance(
-			'email-opens-countries',
-			'jpa/email-breakdown--location-opens',
-			3,
-			1,
-			2,
-			array(
-				'view'   => 'countries',
-				'metric' => 'opens',
-			)
-		),
-		get_dashboard_default_widget_instance(
-			'email-opens-devices',
-			'jpa/email-breakdown--platforms-opens',
-			4,
-			1,
-			2,
-			array(
-				'view'   => 'devices',
-				'metric' => 'opens',
-			)
-		),
-		get_dashboard_default_widget_instance(
-			'email-opens-clients',
-			'jpa/email-breakdown--clients-opens',
-			5,
-			1,
-			2,
-			array(
-				'view'   => 'clients',
-				'metric' => 'opens',
-			)
-		),
+		get_dashboard_default_widget_instance( 'email-opens-trend', 'jpa/email-time-series--total-opens', 2, 3, 2 ),
+		get_dashboard_default_widget_instance( 'email-opens-countries', 'jpa/email-breakdown--location-opens', 3, 1, 2 ),
+		get_dashboard_default_widget_instance( 'email-opens-devices', 'jpa/email-breakdown--platforms-opens', 4, 1, 2 ),
+		get_dashboard_default_widget_instance( 'email-opens-clients', 'jpa/email-breakdown--clients-opens', 5, 1, 2 ),
 	);
 }
 
@@ -127,53 +86,12 @@ function get_email_opens_single_report_section_default_layout() {
 function get_email_clicks_single_report_section_default_layout() {
 	return array(
 		get_dashboard_default_widget_instance( 'email-clicks-highlights', 'jpa/email-top-row', 1, 3, 1, array( 'metric' => 'clicks' ) ),
-		get_dashboard_default_widget_instance( 'email-clicks-trend', 'jpa/email-time-series--total-clicks', 2, 3, 2, array( 'metric' => 'clicks' ) ),
+		get_dashboard_default_widget_instance( 'email-clicks-trend', 'jpa/email-time-series--total-clicks', 2, 3, 2 ),
 		// Width 2: the map unmounts below a 720px container floor.
-		get_dashboard_default_widget_instance(
-			'email-clicks-countries',
-			'jpa/email-breakdown--location-clicks',
-			3,
-			2,
-			2,
-			array(
-				'view'    => 'countries',
-				'metric'  => 'clicks',
-				'showMap' => true,
-			)
-		),
-		get_dashboard_default_widget_instance(
-			'email-clicks-devices',
-			'jpa/email-breakdown--platforms-clicks',
-			4,
-			1,
-			2,
-			array(
-				'view'   => 'devices',
-				'metric' => 'clicks',
-			)
-		),
-		get_dashboard_default_widget_instance(
-			'email-clicks-clients',
-			'jpa/email-breakdown--clients-clicks',
-			5,
-			1,
-			2,
-			array(
-				'view'   => 'clients',
-				'metric' => 'clicks',
-			)
-		),
-		get_dashboard_default_widget_instance(
-			'email-clicks-links',
-			'jpa/email-breakdown--top-links',
-			6,
-			2,
-			2,
-			array(
-				'view'   => 'links',
-				'metric' => 'clicks',
-			)
-		),
+		get_dashboard_default_widget_instance( 'email-clicks-countries', 'jpa/email-breakdown--location-clicks', 3, 2, 2 ),
+		get_dashboard_default_widget_instance( 'email-clicks-devices', 'jpa/email-breakdown--platforms-clicks', 4, 1, 2 ),
+		get_dashboard_default_widget_instance( 'email-clicks-clients', 'jpa/email-breakdown--clients-clicks', 5, 1, 2 ),
+		get_dashboard_default_widget_instance( 'email-clicks-links', 'jpa/email-breakdown--top-links', 6, 2, 2 ),
 	);
 }
 

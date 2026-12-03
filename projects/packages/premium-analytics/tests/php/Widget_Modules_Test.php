@@ -248,4 +248,23 @@ class Widget_Modules_Test extends TestCase {
 
 		$this->assertSame( array( 'plugin/old-a', 'plugin/old-b' ), $records['plugin/renamed-twice']['former_names'] );
 	}
+
+	/**
+	 * Every record carries its type's example, the attributes the client gives an instance that declares none.
+	 */
+	public function test_records_carry_the_example() {
+		register_widget_type(
+			'plugin/with-example',
+			array(
+				'render_module' => 'plugin/widgets/with-example/render',
+				'example'       => array( 'attributes' => array( 'metric' => 'opens' ) ),
+			)
+		);
+		register_widget_type( 'plugin/without-example', array( 'render_module' => 'plugin/widgets/without-example/render' ) );
+
+		$records = array_column( get_widget_modules_response()->get_data(), null, 'name' );
+
+		$this->assertSame( array( 'attributes' => array( 'metric' => 'opens' ) ), $records['plugin/with-example']['example'] );
+		$this->assertNull( $records['plugin/without-example']['example'] );
+	}
 }

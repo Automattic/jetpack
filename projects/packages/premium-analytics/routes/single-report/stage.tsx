@@ -57,6 +57,7 @@ import {
 	type SingleReportAdapter,
 } from './pages';
 import {
+	applyExampleAttributes,
 	getSingleReportLayout,
 	getSingleReportPage,
 	resolveSingleReportControls,
@@ -180,23 +181,6 @@ function SingleReportBody( { page, entityId, adapter }: SingleReportBodyProps ):
 	const emptyState = activeState?.emptyState;
 
 	const defaultLayout = getSingleReportLayout( page, section );
-	// A pinned window reaches every widget as its own report params, which `WidgetRoot` prefers to the URL's.
-	const sectionLayout = useMemo( () => {
-		if ( pinnedScope === 'pending' ) {
-			return NO_WIDGETS;
-		}
-		if ( ! pinnedWindow ) {
-			return defaultLayout;
-		}
-
-		return defaultLayout.map( widget => ( {
-			...widget,
-			attributes: {
-				...( widget.attributes as Record< string, unknown > | undefined ),
-				reportParams: pinnedWindow.reportParams,
-			},
-		} ) );
-	}, [ defaultLayout, pinnedScope, pinnedWindow ] );
 
 	const widgetModules = useWidgetModules();
 	const resolveWidgetModule = useWidgetModuleResolver( widgetModules );
@@ -210,6 +194,29 @@ function SingleReportBody( { page, entityId, adapter }: SingleReportBodyProps ):
 	// The adapter's view of the registered types, such as a card title naming the entity's kind.
 	const useWidgetTypes = adapter.useWidgetTypes ?? useRegisteredWidgetTypes;
 	const pageWidgetTypes = useWidgetTypes( widgetTypes, summary );
+
+	// The host gives a type's example attributes to an inserted instance only, not to a default one.
+	const presetLayout = useMemo(
+		() => applyExampleAttributes( defaultLayout, widgetTypes ),
+		[ defaultLayout, widgetTypes ]
+	);
+	// A pinned window reaches every widget as its own report params, which `WidgetRoot` prefers to the URL's.
+	const sectionLayout = useMemo( () => {
+		if ( pinnedScope === 'pending' ) {
+			return NO_WIDGETS;
+		}
+		if ( ! pinnedWindow ) {
+			return presetLayout;
+		}
+
+		return presetLayout.map( widget => ( {
+			...widget,
+			attributes: {
+				...( widget.attributes as Record< string, unknown > | undefined ),
+				reportParams: pinnedWindow.reportParams,
+			},
+		} ) );
+	}, [ presetLayout, pinnedScope, pinnedWindow ] );
 
 	const surface = `${ page.path }_detail` as const;
 
