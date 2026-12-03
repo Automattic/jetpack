@@ -66,6 +66,8 @@ interface SubscriptionsSectionProps {
 	 */
 	savedData: NewsletterSettings | null;
 	onChange: ( updates: Partial< NewsletterSettings > ) => void;
+	/** Saves a form's rules at once, apart from the section's staged changes. */
+	onSaveRules: ( updates: Partial< NewsletterSettings > ) => void;
 	onSave: () => void;
 	isSaving: boolean;
 	hasChanges: boolean;
@@ -89,6 +91,7 @@ export function SubscriptionsSection( {
 	data,
 	savedData,
 	onChange,
+	onSaveRules,
 	onSave,
 	isSaving,
 	hasChanges,
@@ -105,15 +108,14 @@ export function SubscriptionsSection( {
 		event.preventDefault();
 		setEditingRules( event.currentTarget.dataset.placement as RulesPlacement );
 	}, [] );
-	// Staged with the section's other changes; its Save button sends them.
 	const saveRules = useCallback(
 		( next: SubscribeFormRules ) => {
 			if ( editingRules ) {
-				onChange( { [ RULES_SETTING_BY_PLACEMENT[ editingRules ] ]: next } );
+				onSaveRules( { [ RULES_SETTING_BY_PLACEMENT[ editingRules ] ]: next } );
 			}
 			setEditingRules( null );
 		},
-		[ editingRules, onChange ]
+		[ editingRules, onSaveRules ]
 	);
 	const editingRulesValue = editingRules
 		? data[ RULES_SETTING_BY_PLACEMENT[ editingRules ] ]

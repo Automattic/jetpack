@@ -405,6 +405,11 @@ export function NewsletterSettingsBody( {
 			handleAutoSave( updates, __( 'Email byline saved', 'jetpack-newsletter' ) ),
 		[ handleAutoSave ]
 	);
+	const autoSaveFormRules = useCallback(
+		( updates: Partial< NewsletterSettings > ) =>
+			handleAutoSave( updates, __( 'Rules saved', 'jetpack-newsletter' ) ),
+		[ handleAutoSave ]
+	);
 	const autoSaveReplyToSettings = useCallback(
 		( updates: Partial< NewsletterSettings > ) =>
 			handleAutoSave( updates, __( 'Reply-to settings saved', 'jetpack-newsletter' ) ),
@@ -678,6 +683,7 @@ export function NewsletterSettingsBody( {
 									data={ data }
 									savedData={ savedData }
 									onChange={ handleSubscriptionChange }
+									onSaveRules={ autoSaveFormRules }
 									onSave={ saveSubscriptionSettings }
 									isSaving={ isSavingSubscriptions }
 									hasChanges={ hasSubscriptionChanges }
