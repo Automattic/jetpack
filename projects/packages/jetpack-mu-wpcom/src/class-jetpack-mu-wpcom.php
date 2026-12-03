@@ -439,12 +439,16 @@ class Jetpack_Mu_Wpcom {
 		require_once __DIR__ . '/features/marketplace-products-updater/class-marketplace-products-updater.php';
 		require_once __DIR__ . '/features/media/ai-marker-image-editor.php';
 		require_once __DIR__ . '/features/media/heif-support.php';
+		require_once __DIR__ . '/features/media/m4a-upload-support.php';
 		if ( Constants::is_true( 'IS_ATOMIC' ) ) {
 			require_once __DIR__ . '/features/plugin-conflicts-guardian/plugin-conflicts-guardian.php';
 		}
 		require_once __DIR__ . '/features/post-categories/quick-actions.php';
 		require_once __DIR__ . '/features/post-like-from-email/post-like-from-email.php';
 		require_once __DIR__ . '/features/podcast-feed-credit/podcast-feed-credit.php';
+		require_once __DIR__ . '/features/proposals/proposals.php';
+		require_once __DIR__ . '/features/repost-notifications/repost-notifications.php';
+		require_once __DIR__ . '/features/repost-notifications/delayed-repost-pingbacks.php';
 		require_once __DIR__ . '/features/site-editor-dashboard-link/site-editor-dashboard-link.php';
 		if ( ( defined( 'IS_WPCOM' ) && IS_WPCOM ) || Constants::is_true( 'IS_ATOMIC' ) ) {
 			require_once __DIR__ . '/features/webmcp-origin-trial/webmcp-origin-trial.php';

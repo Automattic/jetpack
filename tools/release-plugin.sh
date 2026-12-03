@@ -57,11 +57,11 @@ function usage {
 		    -R, --from-release-branch  Release from an existing release branch.
 		    -s <step>, --step <step>   Start at a given step.
 		    <plugin>                   Plugin name to release (e.g. jetpack)
-		    <version>                  Version number (defaults to next stable)
+		    <version>                  Version number (defaults to next stable; required with -R)
 
 		Conduct a full release of the specified plugin through release branch creation.
-		Accepts the plugin name without a prefix, such as 'jetpack' or 'backup'. The
-		version is optional; if not specified it will be set to the next stable version.
+		Accepts the plugin name without a prefix, such as 'jetpack' or 'backup'. If not using -R,
+		the version is optional, and if not specified it will be set to the next stable version.
 
 	EOH
 	exit 1
@@ -101,36 +101,30 @@ function verify_on_branch {
 
 # Find the existing release branch on which to base the new release.
 # On a normal run, it'll return `trunk`.
-# On a -R run, it'll detect the branch to start from. For example:
-#  - 16.4.X: jetpack/branch-16.4.W or jetpack/branch-16.4
-#  - 16.4: jetpack/branch-16.4-beta.X or jetpack/branch-16.4-beta
-#  - 16.4-beta.X: jetpack/branch-16.4-beta.W or jetpack/branch-16.4-beta
-#  - 16.4-a.x: trunk
+# On a -R run, it'll return the highest release branch below VERSION. For example:
+#  - 16.4.X: my-plugin/branch-16.4.W or my-plugin/branch-16.4
+#  - 16.4: my-plugin/branch-16.4-beta.X or my-plugin/branch-16.4-beta
+#  - 16.4-beta.X: my-plugin/branch-16.4-beta.W or my-plugin/branch-16.4-beta
 #
 # Uses FROM_RELEASE_BRANCH, PLUGIN, and VERSION, and sets BASE_BRANCH.
 function find_base_branch {
-	local prefix stable suffix potential_base_branch branch_ver
+	local prefix stable potential_base_branch branch_ver base_ver
 	if ! $FROM_RELEASE_BRANCH; then
 		BASE_BRANCH=trunk
 		return
 	fi
 	prefix=$(jq -r '.extra["release-branch-prefix"]' "$BASE/projects/$PLUGIN/composer.json")
 	stable=$(grep -oE '^[0-9]+\.[0-9]+' <<<"$VERSION")
-	# We only fetch the subset of branches needed, as no one sort order fits both: branch-x.y must sort below
-	# x.y-beta.N for stable and beta releases, but above it for point releases.
-	if [[ ${VERSION%%-*} == "$stable" ]]; then
-		suffix='-beta'
-	else
-		suffix='.'
-	fi
 	BASE_BRANCH=
 	while read -r potential_base_branch; do
 		branch_ver=${potential_base_branch#"$prefix/branch-"}
-		if ! version_compare "$branch_ver" "$VERSION"; then
+		# Only consider pre-release branches of the target version we're releasing.
+		[[ $branch_ver == *-* && ${branch_ver%%-*} != "${VERSION%%-*}" ]] && continue
+		if ! version_compare "$branch_ver" "$VERSION" && { [[ -z $base_ver ]] || version_compare "$branch_ver" "$base_ver" 1; }; then
 			BASE_BRANCH=$potential_base_branch
-			break
+			base_ver=$branch_ver
 		fi
-	done < <(git ls-remote --heads origin "refs/heads/$prefix/branch-$stable" "refs/heads/$prefix/branch-$stable$suffix*" | sed 's|.*refs/heads/||' | sort -rV)
+	done < <(git ls-remote --heads origin "refs/heads/$prefix/branch-$stable" "refs/heads/$prefix/branch-${stable}[.-]*" | sed 's|.*refs/heads/||' | grep -vE -- '-a\.')
 	[[ -n $BASE_BRANCH ]] || die "No release branch found for $PLUGIN $VERSION."
 	echo "Found base release branch: $BASE_BRANCH"
 }
@@ -591,12 +585,13 @@ fi
 
 [[ -n $PLUGIN ]] || usage
 
-if $FROM_RELEASE_BRANCH && [[ $(jq -r '.extra.changelogger.versioning // "semver"' "$BASE/projects/$PLUGIN/composer.json") != wordpress ]]; then
-	die "-R is only supported for plugins using WordPress versioning. Release $PLUGIN from trunk instead."
+if [[ -z $VERSION ]]; then
+	$FROM_RELEASE_BRANCH && die 'Specifying a version is required when running with -R.'
+	VERSION=$(cd "$BASE/projects/$PLUGIN" && changelogger version next) || die "Cannot determine version number for $PLUGIN. Please supply one on the command line."
 fi
 
-if [[ -z $VERSION ]]; then
-	VERSION=$(cd "$BASE/projects/$PLUGIN" && changelogger version next) || die "Cannot determine version number for $PLUGIN. Please supply one on the command line."
+if [[ $(jq -r '.extra.changelogger.versioning // "semver"' "$BASE/projects/$PLUGIN/composer.json") == semver && ! $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-|$) ]]; then
+	die "$PLUGIN uses semver; version must be in x.y.z format."
 fi
 
 find_base_branch

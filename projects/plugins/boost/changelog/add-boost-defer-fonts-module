@@ -1,4 +1,0 @@
-Significance: minor
-Type: added
-
-Add a Defer Web Fonts module that loads theme fonts after the rest of the page, so text and images appear sooner.

@@ -12,6 +12,7 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
 import TopAiCompanies from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -20,12 +21,39 @@ jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mo
 
 const mockApiFetch = apiFetch as unknown as jest.Mock;
 
-// One row per bot, as the `ai-providers-with-drill` template answers.
-const PROVIDERS_RESPONSE = [
-	{ bot_owner: 'OpenAI', bot_name: 'GPTBot', bot_type: 'AI Crawler', total: '300' },
-	{ bot_owner: 'OpenAI', bot_name: 'ChatGPT-User', bot_type: 'AI Assistant', total: '100' },
-	{ bot_owner: 'Anthropic', bot_name: 'ClaudeBot', bot_type: 'AI Crawler', total: '250' },
-	{ bot_owner: '', bot_name: 'Unknown', bot_type: '', total: '50' },
+// One row per company, as the `ai-companies` template answers.
+const COMPANIES_RESPONSE = [
+	{
+		company_key: 'openai',
+		company: 'OpenAI',
+		crawl_requests: '400',
+		blocked: '12',
+		bots: [
+			{ bot_name: 'GPTBot', bot_type: 'ai_training', crawl_requests: '300', blocked: '12' },
+			{
+				bot_name: 'ChatGPT-User',
+				bot_type: 'ai_assistants_agents',
+				crawl_requests: '100',
+				blocked: '0',
+			},
+		],
+	},
+	{
+		company_key: 'unknown',
+		company: 'Unknown',
+		crawl_requests: '300',
+		blocked: '0',
+		bots: [ { bot_name: 'Unknown', bot_type: '', crawl_requests: '300', blocked: '0' } ],
+	},
+	{
+		company_key: 'anthropic',
+		company: 'Anthropic',
+		crawl_requests: '250',
+		blocked: '0',
+		bots: [
+			{ bot_name: 'ClaudeBot', bot_type: 'ai_training', crawl_requests: '250', blocked: '0' },
+		],
+	},
 ];
 
 function renderWidget( reportParams = getDefaultQueryParams( false, 'last-7-days' ) ) {
@@ -37,7 +65,7 @@ describe( 'TopAiCompanies', () => {
 		jest.useFakeTimers();
 		queryClient.clear();
 		mockApiFetch.mockReset();
-		mockApiFetch.mockResolvedValue( PROVIDERS_RESPONSE );
+		mockApiFetch.mockResolvedValue( COMPANIES_RESPONSE );
 	} );
 
 	afterEach( () => {
@@ -62,10 +90,23 @@ describe( 'TopAiCompanies', () => {
 		expect( mockApiFetch ).toHaveBeenCalledWith(
 			expect.objectContaining( {
 				path: expect.stringMatching(
-					/template=ai-providers-with-drill.*table=rollup|table=rollup.*template=ai-providers-with-drill/
+					/template=ai-companies.*table=raw|table=raw.*template=ai-companies/
 				),
 			} )
 		);
+	} );
+
+	it( 'with a comparison on the dashboard, requests only the current period', async () => {
+		renderWidget( getDefaultQueryParams( true, 'last-7-days' ) );
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the bots of OpenAI' } )
+		).resolves.toBeInTheDocument();
+		const companyRequests = mockApiFetch.mock.calls.filter( ( [ { path } ] ) =>
+			path.includes( 'template=ai-companies' )
+		);
+
+		expect( companyRequests ).toHaveLength( 1 );
 	} );
 
 	it.each( [
@@ -74,7 +115,7 @@ describe( 'TopAiCompanies', () => {
 	] )( 'on the page of the post at %s, counts only its path', async ( permalink, encodedPath ) => {
 		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
 			Promise.resolve(
-				path.includes( 'stats/post/41' ) ? { post: { permalink } } : PROVIDERS_RESPONSE
+				path.includes( 'stats/post/41' ) ? { post: { permalink } } : COMPANIES_RESPONSE
 			)
 		);
 
@@ -116,6 +157,26 @@ describe( 'TopAiCompanies', () => {
 		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
 	} );
 
+	it( 'links its footer to the AI companies report', () => {
+		const { declaredLink } = renderWithActionsHost(
+			<TopAiCompanies attributes={ { reportParams: getDefaultQueryParams() } } />
+		);
+
+		expect( decodeURIComponent( declaredLink( 'view-all' )?.href ?? '' ) ).toContain(
+			'/reports/ai-companies'
+		);
+	} );
+
+	it( 'on a post page, offers no link to the site-wide report', () => {
+		const { declaredLink } = renderWithActionsHost(
+			<TopAiCompanies
+				attributes={ { reportParams: { ...getDefaultQueryParams(), post_id: 41 } } }
+			/>
+		);
+
+		expect( declaredLink( 'view-all' ) ).toBeUndefined();
+	} );
+
 	it( 'shows the shared empty state rather than an empty list', async () => {
 		mockApiFetch.mockResolvedValue( [] );
 
@@ -129,12 +190,15 @@ describe( 'TopAiCompanies', () => {
 	it( 'names the folded row by what it opens, and keeps the companies heading inside it', async () => {
 		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		mockApiFetch.mockResolvedValue(
-			Array.from( { length: 12 }, ( _, index ) => ( {
-				bot_owner: `Company ${ index }`,
-				bot_name: `Bot ${ index }`,
-				bot_type: 'AI Crawler',
-				total: String( 120 - index ),
-			} ) )
+			Array.from( { length: 12 }, ( _, index ) => {
+				const count = { crawl_requests: String( 120 - index ), blocked: '0' };
+				return {
+					company_key: `company-${ index }`,
+					company: `Company ${ index }`,
+					...count,
+					bots: [ { bot_name: `Bot ${ index }`, bot_type: 'ai_training', ...count } ],
+				};
+			} )
 		);
 
 		renderWidget();

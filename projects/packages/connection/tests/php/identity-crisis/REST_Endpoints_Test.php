@@ -114,11 +114,18 @@ class REST_Endpoints_Test extends TestCase {
 	}
 
 	/**
-	 * Testing the `/jetpack/v4/identity-crisis/confirm-safe-mode` endpoint.
+	 * Testing the `/jetpack/v4/identity-crisis/confirm-safe-mode` endpoint, which confirms only while the site is in Safe Mode.
+	 *
+	 * @dataProvider provide_confirm_safe_mode_states
+	 *
+	 * @param bool   $in_safe_mode    Whether the site is in Safe Mode.
+	 * @param int    $expected_status HTTP status the endpoint returns.
+	 * @param string $expected_code   Code the endpoint returns.
 	 */
-	public function test_confirm_safe_mode() {
-
+	#[DataProvider( 'provide_confirm_safe_mode_states' )]
+	public function test_confirm_safe_mode( $in_safe_mode, $expected_status, $expected_code ) {
 		Jetpack_Options::update_option( 'safe_mode_confirmed', false );
+		add_filter( 'jetpack_is_in_safe_mode', $in_safe_mode ? '__return_true' : '__return_false' );
 
 		$user = wp_get_current_user();
 		$user->add_cap( 'jetpack_disconnect' );
@@ -131,9 +138,21 @@ class REST_Endpoints_Test extends TestCase {
 
 		$user->remove_cap( 'jetpack_disconnect' );
 
-		$this->assertEquals( 200, $response->get_status() );
-		$this->assertEquals( 'success', $data['code'] );
-		$this->assertTrue( Jetpack_Options::get_option( 'safe_mode_confirmed' ) );
+		$this->assertSame( $expected_status, $response->get_status() );
+		$this->assertSame( $expected_code, $data['code'] );
+		$this->assertSame( $in_safe_mode, Jetpack_Options::get_option( 'safe_mode_confirmed' ) );
+	}
+
+	/**
+	 * Whether the site is in Safe Mode, and what confirm-safe-mode returns.
+	 *
+	 * @return array
+	 */
+	public static function provide_confirm_safe_mode_states() {
+		return array(
+			'in Safe Mode'     => array( true, 200, 'success' ),
+			'not in Safe Mode' => array( false, 409, 'confirm_safe_mode_not_in_safe_mode' ),
+		);
 	}
 
 	/**
@@ -159,6 +178,7 @@ class REST_Endpoints_Test extends TestCase {
 
 		Jetpack_Options::update_option( 'sync_error_idc', true );
 		Jetpack_Options::update_option( 'migrate_for_idc', false );
+		Jetpack_Options::update_option( 'safe_mode_confirmed', true );
 
 		$user = wp_get_current_user();
 		$user->add_cap( 'jetpack_disconnect' );
@@ -174,6 +194,7 @@ class REST_Endpoints_Test extends TestCase {
 		$this->assertEquals( 200, $response->get_status() );
 		$this->assertEquals( 'success', $data['code'] );
 		$this->assertFalse( Jetpack_Options::get_option( 'sync_error_idc' ) );
+		$this->assertFalse( Jetpack_Options::get_option( 'safe_mode_confirmed', false ) );
 		$this->assertTrue( Jetpack_Options::get_option( 'migrate_for_idc' ) );
 	}
 
@@ -389,6 +410,7 @@ class REST_Endpoints_Test extends TestCase {
 	#[DataProvider( 'provide_already_applied_actions' )]
 	public function test_action_already_applied_succeeds( $route, $option ) {
 		Jetpack_Options::update_option( $option, true );
+		add_filter( 'jetpack_is_in_safe_mode', '__return_true' );
 
 		$user = wp_get_current_user();
 		$user->add_cap( 'jetpack_disconnect' );

@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Tests only, limits memory used by the Jest worker.
+
+

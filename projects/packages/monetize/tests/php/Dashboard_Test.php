@@ -43,6 +43,7 @@ class Dashboard_Test extends BaseTestCase {
 		remove_all_actions( 'admin_menu' );
 		remove_all_actions( 'admin_enqueue_scripts' );
 		remove_all_filters( 'jetpack_admin_shell_members' );
+		remove_all_filters( 'jetpack_newsletter_payment_plans_url' );
 		unset( $GLOBALS['submenu']['jetpack'] );
 		wp_set_current_user( 0 );
 		Constants::clear_constants();
@@ -311,6 +312,12 @@ class Dashboard_Test extends BaseTestCase {
 		$this->assertSame( admin_url( $path ), Dashboard::get_tab_url( $tab ) );
 	}
 
+	public function test_init_points_newsletter_plans_at_the_payments_tab() {
+		Dashboard::init();
+
+		$this->assertSame( Dashboard::get_tab_url( 'payments' ), apply_filters( 'jetpack_newsletter_payment_plans_url', 'https://wordpress.com/earn/payments/example.com' ) );
+	}
+
 	public function test_init_registers_each_section_once() {
 		$doing_it_wrong = new \ArrayObject();
 		add_filter( 'doing_it_wrong_trigger_error', '__return_false' );
@@ -395,8 +402,8 @@ class Dashboard_Test extends BaseTestCase {
 		}
 	}
 
-	public function test_upgrade_url_defaults_to_jetpack_creator() {
-		$this->assertStringContainsString( 'source=jetpack-creator-cta', Dashboard::get_upgrade_url() );
+	public function test_upgrade_url_defaults_to_jetpack_pro() {
+		$this->assertStringContainsString( 'source=jetpack-monetize-pro-cta', Dashboard::get_upgrade_url() );
 	}
 
 	/**

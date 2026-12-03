@@ -1,0 +1,200 @@
+<?php
+/**
+ * Tests for the Cloud_CSS class.
+ *
+ * @package automattic/jetpack-boost
+ */
+
+namespace Automattic\Jetpack_Boost\Tests\Modules\Optimizations\Cloud_CSS;
+
+use Automattic\Jetpack\Constants;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS_Followup;
+use PHPUnit\Framework\Attributes\DataProvider;
+use WorDBless\BaseTestCase;
+
+require_once dirname( __DIR__, 5 ) . '/wp-js-data-sync.php';
+
+/**
+ * Class Cloud_CSS_Test
+ */
+class Cloud_CSS_Test extends BaseTestCase {
+
+	/**
+	 * Bodies of the Cloud CSS requests sent to the cloud.
+	 *
+	 * @var array[]
+	 */
+	private $requests = array();
+
+	/**
+	 * The HTTP status the cloud answers Cloud CSS requests with.
+	 *
+	 * @var int
+	 */
+	private $cloud_status = 200;
+
+	/**
+	 * Set up test environment
+	 */
+	public function set_up() {
+		parent::set_up();
+
+		( new Cloud_CSS() )->setup();
+
+		add_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10, 3 );
+
+		// The client sends nothing without a blog token.
+		update_option( 'jetpack_options', array( 'id' => 1234 ) );
+		update_option( 'jetpack_private_options', array( 'blog_token' => 'test.token' ) );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+	}
+
+	/**
+	 * Tear down test environment
+	 */
+	public function tear_down() {
+		wp_clear_scheduled_hook( Cloud_CSS::STYLE_REGENERATION_HOOK );
+		wp_clear_scheduled_hook( Cloud_CSS_Followup::SCHEDULER_HOOK );
+		remove_all_actions( 'save_post' );
+		remove_all_actions( 'wp' );
+		remove_all_actions( Cloud_CSS::STYLE_REGENERATION_HOOK );
+		remove_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10 );
+		delete_option( 'jetpack_options' );
+		delete_option( 'jetpack_private_options' );
+		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+		\WorDBless\Posts::init()->clear_all_posts();
+		parent::tear_down();
+	}
+
+	/**
+	 * @param false|array $pre  Whether to preempt the request.
+	 * @param array       $args The request arguments.
+	 * @param string      $url  The request URL.
+	 * @return array|\WP_Error The cloud's answer to a Cloud CSS request; an error for anything else.
+	 */
+	public function answer_as_cloud( $pre, $args, $url ) {
+		if ( ! str_contains( $url, '/jetpack-boost/cloud-css' ) ) {
+			return new \WP_Error( 'blocked', 'No HTTP in tests.' );
+		}
+
+		$this->requests[] = json_decode( $args['body'], true );
+
+		return array(
+			'response' => array( 'code' => $this->cloud_status ),
+			'body'     => 200 === $this->cloud_status ? '{"success":true}' : '{"statusCode":500,"error":"Internal Server Error"}',
+			'headers'  => array(),
+		);
+	}
+
+	/**
+	 * @dataProvider saves
+	 */
+	#[DataProvider( 'saves' )]
+	public function test_a_save_schedules_a_regeneration_only_when_it_can_restyle_every_page( $post_type, $post_status, $is_update, $schedules, $content = 'body { color: red; }' ) {
+		// See LCP_Invalidator_Test: WorDBless re-slashes kses output.
+		kses_remove_filters();
+
+		$post = array(
+			'post_type'    => $post_type,
+			'post_status'  => $post_status,
+			'post_title'   => 'Saved',
+			'post_content' => $content,
+		);
+
+		if ( $is_update ) {
+			$post['ID'] = wp_insert_post( $post );
+			wp_clear_scheduled_hook( Cloud_CSS::STYLE_REGENERATION_HOOK );
+			wp_update_post( $post );
+		} else {
+			wp_insert_post( $post );
+		}
+
+		$this->assertSame( $schedules, (bool) wp_next_scheduled( Cloud_CSS::STYLE_REGENERATION_HOOK ) );
+	}
+
+	/**
+	 * Post type, status, whether the post is updated after its insert, whether a regeneration is scheduled, and optional content.
+	 *
+	 * @return array[]
+	 */
+	public static function saves() {
+		return array(
+			'a new template'                     => array( 'wp_template', 'publish', false, true ),
+			'a template part'                    => array( 'wp_template_part', 'publish', true, true ),
+			'Global Styles'                      => array( 'wp_global_styles', 'publish', true, true ),
+			'the Global Styles post core adds'   => array( 'wp_global_styles', 'publish', false, false, '{"version": 3, "isGlobalStylesUserThemeJSON": true }' ),
+			'Global Styles inserted with styles' => array( 'wp_global_styles', 'publish', false, true, '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }' ),
+			'the first Additional CSS'           => array( 'custom_css', 'publish', false, true ),
+			'a draft template'                   => array( 'wp_template', 'draft', true, false ),
+			'a post'                             => array( 'post', 'publish', true, false ),
+		);
+	}
+
+	public function test_a_later_save_moves_the_regeneration_after_it() {
+		wp_schedule_single_event( time() + MINUTE_IN_SECONDS, Cloud_CSS::STYLE_REGENERATION_HOOK );
+
+		wp_insert_post(
+			array(
+				'post_type'   => 'custom_css',
+				'post_status' => 'publish',
+				'post_title'  => 'Saved',
+			)
+		);
+
+		$this->assertGreaterThanOrEqual( time() + 5 * MINUTE_IN_SECONDS - 1, wp_next_scheduled( Cloud_CSS::STYLE_REGENERATION_HOOK ) );
+	}
+
+	public function test_a_save_post_fired_with_two_arguments_still_schedules() {
+		$post_id = wp_insert_post(
+			array(
+				'post_type'   => 'custom_css',
+				'post_status' => 'publish',
+				'post_title'  => 'Saved',
+			)
+		);
+		wp_clear_scheduled_hook( Cloud_CSS::STYLE_REGENERATION_HOOK );
+
+		do_action( 'save_post', $post_id, get_post( $post_id ) );
+
+		$this->assertNotFalse( wp_next_scheduled( Cloud_CSS::STYLE_REGENERATION_HOOK ) );
+	}
+
+	/**
+	 * @dataProvider requests
+	 */
+	#[DataProvider( 'requests' )]
+	public function test_a_full_regeneration_cancels_the_pending_style_regeneration( $reason, $keeps_pending, $cloud_status = 200 ) {
+		$this->cloud_status = $cloud_status;
+		wp_schedule_single_event( time() + MINUTE_IN_SECONDS, Cloud_CSS::STYLE_REGENERATION_HOOK );
+
+		( new Cloud_CSS() )->regenerate_cloud_css( $reason, array() );
+
+		$this->assertSame( $keeps_pending, (bool) wp_next_scheduled( Cloud_CSS::STYLE_REGENERATION_HOOK ) );
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public static function requests() {
+		return array(
+			'a theme switch'          => array( Cloud_CSS::REGENERATE_REASON_INVALIDATED, false ),
+			'a manual regeneration'   => array( Cloud_CSS::REGENERATE_REASON_USER_REQUEST, false ),
+			'a cornerstone update'    => array( Cloud_CSS::REGENERATE_REASON_CORNERSTONE_UPDATE, false ),
+			'a follow-up retry'       => array( Cloud_CSS::REGENERATE_REASON_FOLLOWUP, false ),
+			'one post\'s own update'  => array( Cloud_CSS::REGENERATE_REASON_SAVE_POST, true ),
+			'a rejected regeneration' => array( Cloud_CSS::REGENERATE_REASON_USER_REQUEST, true, 500 ),
+		);
+	}
+
+	public function test_the_scheduled_regeneration_requests_every_provider_as_a_full_regeneration() {
+		$cloud_css = new Cloud_CSS();
+
+		do_action( Cloud_CSS::STYLE_REGENERATION_HOOK );
+
+		$this->assertCount( 1, $this->requests );
+		$this->assertSame( Cloud_CSS::REGENERATE_REASON_INVALIDATED, $this->requests[0]['reason'] );
+		$this->assertNotFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ), 'A failed style regeneration must be retried.' );
+		$this->assertSame( array_column( $cloud_css->get_all_providers(), 'urls', 'key' ), $this->requests[0]['providers'] );
+	}
+}

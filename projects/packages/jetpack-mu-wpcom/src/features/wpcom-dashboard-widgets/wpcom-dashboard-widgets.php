@@ -5,7 +5,21 @@
  * @package automattic/jetpack-mu-plugins
  */
 
-use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\Status\Host;
+
+/**
+ * Whether the current admin gets the domain upsell: a launched site with no custom domain.
+ *
+ * @return bool
+ */
+function wpcom_dashboard_is_domain_upsell_eligible() {
+	return is_user_member_of_blog()
+		&& 'unlaunched' !== get_option( 'launch-status' )
+		&& ! get_option( 'wpcom_is_staging_site' )
+		&& ! ( new Host() )->is_p2_site()
+		&& ! wpcom_has_blog_sticker( 'a4a-is-dev-site', get_current_blog_id() )
+		&& ! wpcom_site_has_mapped_custom_domain();
+}
 
 /**
  * Load all wpcom dashboard widgets.
@@ -15,37 +29,7 @@ function load_wpcom_dashboard_widgets() {
 		return;
 	}
 
-	// wpcom_json_api_request_as_user does not support internal requests.
-	$request = defined( 'IS_WPCOM' ) && IS_WPCOM ? 'wpcom_json_api_request_as_blog' : 'wpcom_json_api_request_as_user';
-
-	$layout_response = Client::$request(
-		'/sites/' . get_wpcom_blog_id() . '/home/layout',
-		'v2',
-		array(),
-		null,
-		'wpcom'
-	);
-
-	$tasks = array();
-
-	if ( ! is_wp_error( $layout_response ) ) {
-		$layout = json_decode( $layout_response['body'], true );
-		if ( isset( $layout['secondary'] ) && is_array( $layout['secondary'] ) ) {
-			// If there's an array within the secondary section, it's the task
-			// list.
-			foreach ( $layout['secondary'] as $item ) {
-				if ( is_array( $item ) ) {
-					// Delete any tasks that don't have a corresponding PHP file.
-					foreach ( $item as $task ) {
-						if ( file_exists( __DIR__ . '/wpcom-general-tasks-widget/tasks/' . $task ) ) {
-							$tasks[] = $task;
-						}
-					}
-					break;
-				}
-			}
-		}
-	}
+	$tasks = wpcom_dashboard_is_domain_upsell_eligible() ? array( 'home-task-domain-upsell' ) : array();
 
 	enqueue_wpcom_dashboard_widgets( array( 'tasks' => $tasks ) );
 
@@ -135,6 +119,7 @@ function enqueue_wpcom_dashboard_widgets( $args = array() ) {
 			'sitePlan'        => $current_plan,
 			'hasCustomDomain' => wpcom_site_has_feature( 'custom-domain' ),
 			'tasks'           => $args['tasks'],
+			'domainUpsellImg' => plugins_url( 'images/illustration-domain-upsell.svg', __FILE__ ),
 			'blogId'          => get_current_blog_id(),
 			'wpcomBlogId'     => get_wpcom_blog_id(),
 		),
