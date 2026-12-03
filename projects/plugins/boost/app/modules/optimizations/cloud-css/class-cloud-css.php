@@ -64,6 +64,7 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 		add_action( 'wp', array( $this, 'display_critical_css' ) );
 		add_action( 'save_post', array( $this, 'handle_save_post' ), 10, 2 );
 		add_action( 'save_post', array( $this, 'handle_style_save' ), 10, 3 );
+		add_action( 'deleted_post', array( $this, 'handle_template_reset' ), 10, 2 );
 		add_action( self::STYLE_REGENERATION_HOOK, array( $this, 'regenerate_after_style_save' ) );
 		add_action( 'jetpack_boost_critical_css_invalidated', array( $this, 'handle_critical_css_invalidated' ) );
 		add_filter( 'jetpack_boost_total_problem_count', array( $this, 'update_total_problem_count' ) );
@@ -217,6 +218,20 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 		// One Site Editor save writes several of these posts, so wait for the last.
 		wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
 		wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, self::STYLE_REGENERATION_HOOK );
+	}
+
+	/**
+	 * Treat a template reset as a save, as Environment_Change_Detector::handle_template_reset() does.
+	 *
+	 * @since $$next-version$$
+	 * @param int           $post_id The deleted post's ID.
+	 * @param \WP_Post|null $post    The deleted post.
+	 * @return void
+	 */
+	public function handle_template_reset( $post_id, $post = null ) {
+		if ( $post instanceof \WP_Post && in_array( $post->post_type, Environment_Change_Detector::TEMPLATE_POST_TYPES, true ) ) {
+			$this->handle_style_save( $post_id, $post );
+		}
 	}
 
 	/**
