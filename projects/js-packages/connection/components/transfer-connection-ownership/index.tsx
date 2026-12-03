@@ -137,7 +137,7 @@ const TransferConnectionOwnership = ( {
 					gap="sm"
 					className="jp-connection__transfer-ownership__actions"
 				>
-					<Button variant="minimal" onClick={ back } disabled={ isTransferring }>
+					<Button variant="outline" onClick={ back } disabled={ isTransferring }>
 						{ __( 'Back', 'jetpack-connection-js' ) }
 					</Button>
 					<Button
