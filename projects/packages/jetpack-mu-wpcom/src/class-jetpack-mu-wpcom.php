@@ -1086,8 +1086,8 @@ class Jetpack_Mu_Wpcom {
 	 * Load the Random Redirect feature.
 	 */
 	public static function load_wpcom_random_redirect() {
-		// WordPress 7.2 handles random content redirects (/random/, ?random) in core; every 7.2 beta includes it.
-		if ( version_compare( $GLOBALS['wp_version'], '7.2-beta', '>=' ) ) {
+		// Check for core's random content redirects rather than the version: WordPress.com runs 7.2 betas without them.
+		if ( function_exists( 'wp_is_random_content_redirect_enabled' ) ) {
 			return;
 		}
 		require_once __DIR__ . '/features/random-redirect/random-redirect.php';

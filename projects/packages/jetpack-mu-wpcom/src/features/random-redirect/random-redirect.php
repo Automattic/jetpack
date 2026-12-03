@@ -16,7 +16,7 @@
 /**
  * Redirects to a random post on the site.
  *
- * @deprecated $$next-version$$ WordPress 7.2 and later handle random content redirects in core, and this loads only on older versions.
+ * @deprecated $$next-version$$ WordPress 7.2 and later handle random content redirects in core, and this loads only when core does not.
  */
 function jetpack_matt_random_redirect() {
 	// Verify that the Random Redirect plugin this code is from is not active
@@ -30,6 +30,11 @@ function jetpack_matt_random_redirect() {
 
 	// Acceptable URL formats: /[...]/?random=[post type], /?random, /&random, /&random=1
 	if ( ! isset( $_GET['random'] ) && ! ( isset( $_SERVER['REQUEST_URI'] ) && in_array( strtolower( $_SERVER['REQUEST_URI'] ), array( '/&random', '/&random=1' ), true ) ) ) {
+		return;
+	}
+
+	// Private sites let robots.txt requests through, so redirecting them would expose post URLs.
+	if ( is_robots() ) {
 		return;
 	}
 
