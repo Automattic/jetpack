@@ -123,7 +123,7 @@ class Settings {
 	}
 
 	/**
-	 * Every supported key and its current value; keys for features this site can't run are left out.
+	 * Return the daily vulnerability check setting and the other dashboard settings that apply to the site.
 	 *
 	 * @return array
 	 */
