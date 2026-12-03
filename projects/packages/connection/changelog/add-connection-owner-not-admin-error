@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Show administrators a connection notice when the connection owner is no longer an administrator, and let them take over ownership where it can be transferred.

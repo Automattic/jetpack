@@ -1683,7 +1683,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/jetpack-mu-wpcom",
-                "reference": "c45eacd9b8356e803472e3490f15e8a9955512ac"
+                "reference": "faa4e2d8d33bfe26a2811a9f55b6b3364c2b806a"
             },
             "require": {
                 "automattic/block-delimiter": "@dev",
@@ -1755,6 +1755,9 @@
                 "phpunit": [
                     "phpunit-select-config phpunit.#.xml.dist --colors=always"
                 ],
+                "phpunit-sqlite": [
+                    "phpunit-select-config phpunit-sqlite.#.xml.dist --colors=always"
+                ],
                 "test-js": [
                     "pnpm run test"
                 ],
@@ -1762,10 +1765,12 @@
                     "pnpm run test-coverage"
                 ],
                 "test-php": [
-                    "@composer phpunit"
+                    "@composer phpunit",
+                    "@composer phpunit-sqlite"
                 ],
                 "test-php-coverage": [
-                    "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
+                    "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"",
+                    "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit-sqlite.#.xml.dist --coverage-php \"$COVERAGE_DIR/php-sqlite.cov\""
                 ],
                 "build-production": [
                     "pnpm run build-production-js"

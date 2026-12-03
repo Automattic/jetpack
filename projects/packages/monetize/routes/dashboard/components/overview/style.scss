@@ -16,4 +16,15 @@
 		grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
 		gap: var(--wpds-dimension-gap-lg);
 	}
+
+	// Cards in a row share a height, so their actions line up.
+	&__promo-content {
+		flex-grow: 1;
+	}
+
+	&__promo-actions {
+		margin-block-start: auto;
+		// A compact button's height, so links line up with buttons.
+		min-block-size: var(--wpds-dimension-size-md);
+	}
 }

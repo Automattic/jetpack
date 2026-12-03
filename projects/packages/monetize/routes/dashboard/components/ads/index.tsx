@@ -1,3 +1,4 @@
+import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { __ } from '@wordpress/i18n';
 import { Notice, Spinner, Stack } from '@wordpress/ui';
 import { useCallback } from 'react';
@@ -7,10 +8,11 @@ import { useAdsActive } from '../../data/use-ads-settings';
 import { useSiteHasFeature } from '../../data/use-site-feature';
 import { usePayout } from '../../data/use-wpcom-ads-settings';
 import { useAdsAccount, useAdsEarnings } from '../../data/wordads';
+import { JoinPrompt } from '../ads-settings/prompt';
 import EarningsCard from './earnings-card';
 import PaymentsCard from './payments-card';
-import StartCard from './start-card';
 import { UnsafeNotice, UpsellCard } from './status';
+import SwitchCard from './switch-card';
 import './style.scss';
 
 const trackUpgradeClick = () => trackAdsEvent( 'upgrade_click' );
@@ -38,7 +40,8 @@ export default function Ads( { openTab }: { openTab: ( next: string ) => void } 
 		openTab( 'settings' );
 	}, [ openTab ] );
 
-	if ( isError ) {
+	// A failed refresh keeps what was already loaded.
+	if ( isError && active === undefined ) {
 		return (
 			<Notice.Root intent="error">
 				<Notice.Description>
@@ -56,13 +59,18 @@ export default function Ads( { openTab }: { openTab: ( next: string ) => void } 
 		);
 	}
 
-	let start = null;
-	if ( ! active ) {
-		start = hasWordAds ? <StartCard /> : <UpsellCard />;
+	let start;
+	if ( ! hasWordAds ) {
+		start = active ? null : <UpsellCard />;
+	} else if ( isSimpleSite() && ! account?.approved ) {
+		// Without approval, turning ads off here would leave no way to turn them back on.
+		start = active ? null : <JoinPrompt withUnsafeNotice={ false } />;
+	} else {
+		start = <SwitchCard active={ active } openTab={ openTab } />;
 	}
 
 	return (
-		<Stack direction="column" gap="2xl">
+		<Stack direction="column" gap="lg">
 			<UnsafeNotice />
 			{ active && ! hasWordAds && account?.status === 'ineligible' && (
 				<Notice.Root intent="warning">

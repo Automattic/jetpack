@@ -5,7 +5,8 @@ import {
 	type StatsProxyVersion,
 } from '../api';
 import {
-	sanitizeStatsAiProvidersResponse,
+	sanitizeStatsAiCompaniesResponse,
+	sanitizeStatsBotActivityResponse,
 	sanitizeStatsClicksResponse,
 	sanitizeStatsDevicesPeriodsResponse,
 	sanitizeStatsDevicesResponse,
@@ -76,8 +77,9 @@ type StatsReportQuerySettings = {
 
 const statsSanitizers = {
 	passthrough: sanitizeStatsPassthroughResponse,
-	aiProviders: sanitizeStatsAiProvidersResponse,
+	aiCompanies: sanitizeStatsAiCompaniesResponse,
 	topAiUrls: sanitizeStatsTopAiUrlsResponse,
+	botActivity: sanitizeStatsBotActivityResponse,
 	author: sanitizeStatsAuthorResponse,
 	post: sanitizeStatsPostResponse,
 	postComments: sanitizeStatsPostCommentsResponse,
@@ -174,13 +176,15 @@ export function statsProxyQuery( config: StatsQueryConfig ): StatsReportQueryOpt
 			...( sanitizerParams ? [ sanitizerParams ] : [] ),
 			timezone,
 		],
-		queryFn: async () => {
+		queryFn: async context => {
 			const response = await fetchStatsProxy( {
 				version,
 				endpoint,
 				params: apiParams,
 				method,
 				body,
+				group: context?.meta?.proxyGroup as string | undefined,
+				signal: context?.signal,
 			} );
 			return statsSanitizers[ sanitizer ]( response, {
 				...apiParams,
