@@ -145,20 +145,13 @@ class Google_Analytics_Settings_Test extends BaseTestCase {
 
 		return array(
 			'its plans'       => array( $plans, $plans ),
-			'nothing to sell' => array(
-				array( 'url' => '' ),
-				array(
-					'path' => '',
-					'name' => '',
-					'url'  => '',
-				),
-			),
+			'nothing to sell' => array( array( 'url' => '' ), null ),
 			'no answer'       => array( array(), null ),
 		);
 	}
 
 	/**
-	 * Without the plan feature the row stays wherever the host answers, with the host's upgrade in place of the panel.
+	 * Without the plan feature the row stays only where the host sells a plan with it, offering that in place of the panel.
 	 *
 	 * @param array      $answer   What the host's filter merges into the upgrade.
 	 * @param array|null $expected The row's upgrade, or null for no row.

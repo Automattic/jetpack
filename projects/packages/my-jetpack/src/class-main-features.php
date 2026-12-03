@@ -1227,7 +1227,7 @@ class Main_Features {
 			return array();
 		}
 
-		// No Jetpack plan includes it, so only a host's answer gives the row something to offer.
+		// No Jetpack plan includes it, so the row shows only where the host sells one that does: an empty `url` sells nothing.
 		$upgrade = self::filter_upgrade(
 			array(
 				'path' => '',
@@ -1237,7 +1237,7 @@ class Main_Features {
 			false
 		);
 
-		return isset( $upgrade['url'] ) ? array( Google_Analytics_Settings::get_upgrade_entry( $upgrade ) ) : array();
+		return empty( $upgrade['url'] ) ? array() : array( Google_Analytics_Settings::get_upgrade_entry( $upgrade ) );
 	}
 
 	/**
