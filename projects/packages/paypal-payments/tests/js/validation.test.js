@@ -164,7 +164,7 @@ describe( 'validateMaxQuantity', () => {
 		expect( validateMaxQuantity( value ) ).toBe( 'Maximum quantity must be at least 1.' );
 	} );
 
-	it( 'asks for a maximum when the field is empty', () => {
+	it( 'asks for a maximum when given undefined', () => {
 		expect( validateMaxQuantity( undefined ) ).toBe( 'Add a maximum quantity to continue.' );
 	} );
 } );

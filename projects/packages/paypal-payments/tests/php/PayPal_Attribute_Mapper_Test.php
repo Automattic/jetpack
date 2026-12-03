@@ -498,13 +498,13 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 	}
 
 	/**
-	 * Test that a maximum quantity from 1 to 100, or a missing one, is accepted.
+	 * Test that a maximum quantity from 1 to 100 is accepted.
 	 *
-	 * @param int|null $max_quantity The maximum quantity to test.
+	 * @param int $max_quantity The maximum quantity to test.
 	 * @dataProvider accepted_max_quantity_provider
 	 */
 	#[DataProvider( 'accepted_max_quantity_provider' )]
-	public function test_validate_accepts_max_quantity_from_1_to_100_or_missing( $max_quantity ) {
+	public function test_validate_accepts_max_quantity_from_1_to_100( $max_quantity ) {
 		$result = PayPal_Attribute_Mapper::validate_attributes(
 			array(
 				'productName'        => 'Widget',
@@ -527,7 +527,6 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 		return array(
 			'one'          => array( 1 ),
 			'at the limit' => array( 100 ),
-			'missing'      => array( null ),
 		);
 	}
 

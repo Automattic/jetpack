@@ -375,8 +375,8 @@ export default function ApiManagedEdit( {
 
 	// Inline validation state — track which fields have been touched.
 	//
-	// A blank note row or a bad maximum quantity gets marked touched up front, so its
-	// error shows without a blur. A block saved that way has no resourceId, so hasButton misses it.
+	// A blank note row or a bad maximum quantity starts touched, so its error shows at once.
+	// A block saved that way has no resourceId, so hasButton alone would hide it.
 	const [ touchedFields, setTouchedFields ] = useState( () => ( {
 		maxQuantity: !! validateMaxQuantity( attributes.maxQuantity ),
 		...Object.fromEntries(

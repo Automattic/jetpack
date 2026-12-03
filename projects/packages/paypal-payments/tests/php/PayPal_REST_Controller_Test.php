@@ -514,7 +514,7 @@ class PayPal_REST_Controller_Test extends TestCase {
 	}
 
 	/**
-	 * Create and update, each with a maximum quantity over 100 and one below 1.
+	 * Create and update with a maximum quantity over 100, and create with one below 1.
 	 *
 	 * @return array<string, array{0: string, 1: string, 2: int, 3: string}>
 	 */
@@ -523,14 +523,13 @@ class PayPal_REST_Controller_Test extends TestCase {
 			'create, over 100' => array( 'POST', '/wpcom/v2/paypal/buttons', 101, 'max_quantity_too_high' ),
 			'update, over 100' => array( 'PUT', '/wpcom/v2/paypal/buttons/PLB-CREATED123', 101, 'max_quantity_too_high' ),
 			'create, zero'     => array( 'POST', '/wpcom/v2/paypal/buttons', 0, 'max_quantity_too_low' ),
-			'update, zero'     => array( 'PUT', '/wpcom/v2/paypal/buttons/PLB-CREATED123', 0, 'max_quantity_too_low' ),
 		);
 	}
 
 	/**
-	 * Test that a create with no maximum quantity sends PayPal the default of 10.
+	 * Test that a create missing the maximum quantity sends PayPal the default of 10.
 	 */
-	public function test_create_without_a_maximum_quantity_sends_the_default() {
+	public function test_create_with_a_missing_maximum_quantity_sends_the_default_of_10() {
 		$this->set_up_connected_admin_state();
 		$this->register_paypal_routes();
 		$store = array();

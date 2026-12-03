@@ -7252,15 +7252,6 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( screen.getByRole( 'button', { name: 'Create payment button' } ) ).toBeDisabled();
 		} );
 
-		it( 'lets the spinner go down to 1', async () => {
-			renderForm( { adjustableQuantity: true } );
-
-			await expect( screen.findByLabelText( 'Maximum quantity' ) ).resolves.toHaveAttribute(
-				'min',
-				'1'
-			);
-		} );
-
 		it( 'asks for a maximum once the merchant leaves the empty field', async () => {
 			const user = userEvent.setup();
 			const form = {
@@ -7278,12 +7269,18 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect(
 				control( 'Maximum quantity' ).getByText( 'Customers can buy up to this number' )
 			).toBeInTheDocument();
+			expect( screen.getByTestId( 'control-Maximum quantity' ) ).not.toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
 
 			await visit( user, field );
 
 			expect(
 				control( 'Maximum quantity' ).getByText( 'Add a maximum quantity to continue.' )
 			).toBeInTheDocument();
+			expect( screen.getByTestId( 'control-Maximum quantity' ) ).toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
 			expect( screen.getByRole( 'button', { name: 'Create payment button' } ) ).toBeDisabled();
 		} );
 

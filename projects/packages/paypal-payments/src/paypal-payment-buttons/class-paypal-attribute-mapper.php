@@ -700,7 +700,7 @@ class PayPal_Attribute_Mapper {
 
 		// Optional: maximum quantity, 1-100. A missing one gets sanitize_line_items()'s default of 10.
 		if ( ! empty( $attributes['adjustableQuantity'] ) && isset( $attributes['maxQuantity'] ) ) {
-			// (int) keeps -5 too low. absint() would make it the 5 the sanitizer sends PayPal.
+			// Check the raw number, so -5 fails here before the sanitizer's absint() turns it into 5.
 			$max_quantity = (int) $attributes['maxQuantity'];
 			if ( $max_quantity < 1 ) {
 				return new WP_Error(
