@@ -1354,25 +1354,39 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * On a Simple site, which has no wp-admin plugin screens, plugin CTAs (the WooCommerce install task's and a
-	 * catalog task's) route to Calypso. Runs in a separate process so IS_WPCOM does not leak.
+	 * On a Simple site, plugin CTAs (the WooCommerce install task's and a catalog task's) open its Add Plugins
+	 * page in either admin interface. Runs in a separate process so IS_WPCOM does not leak.
 	 *
+	 * @param string $admin_interface The `wpcom_admin_interface` option, which picks install_custom_plugin's catalog CTA.
+	 * @dataProvider provide_admin_interfaces
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
+	#[DataProvider( 'provide_admin_interfaces' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_get_routes_plugin_ctas_to_calypso_on_simple() {
+	public function test_get_routes_plugin_ctas_to_add_plugins_on_simple( $admin_interface ) {
 		define( 'IS_WPCOM', true );
-		// Resolves install_custom_plugin's catalog CTA to plugins.php.
-		update_option( 'wpcom_admin_interface', 'wp-admin' );
+		update_option( 'wpcom_admin_interface', $admin_interface );
 		$this->seed_ai_output_with_tasks( array( 'install_custom_plugin', 'site_launched' ), 'sell' );
 
 		$paths = $this->rendered_paths();
 
-		$site = rawurlencode( wpcom_get_site_slug() );
-		$this->assertSame( '/plugins/woocommerce/' . $site, $paths['install_woocommerce'] );
-		$this->assertSame( '/plugins/' . $site, $paths['install_custom_plugin'] );
+		$add_plugins = admin_url( 'plugins.php?page=wpcom-install-plugin' );
+		$this->assertSame( $add_plugins . '&s=woocommerce&tab=search&type=term', $paths['install_woocommerce'] );
+		$this->assertSame( $add_plugins, $paths['install_custom_plugin'] );
+	}
+
+	/**
+	 * Admin interfaces for test_get_routes_plugin_ctas_to_add_plugins_on_simple.
+	 *
+	 * @return array
+	 */
+	public static function provide_admin_interfaces() {
+		return array(
+			'Classic, whose catalog CTA is plugins.php'           => array( 'wp-admin' ),
+			"Default, whose catalog CTA is Calypso's plugin page" => array( 'calypso' ),
+		);
 	}
 
 	/**
