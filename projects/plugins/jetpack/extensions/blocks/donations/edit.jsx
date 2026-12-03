@@ -67,7 +67,9 @@ const Edit = props => {
 		.filter( Boolean )
 		.join( ' ' );
 	const blockProps = useBlockProps( { className: wrapperClassName } );
-	const [ loadingError, setLoadingError ] = useState( '' );
+	// An object, so a failure with no message still shows the error instead of a spinner.
+	const [ loadError, setLoadError ] = useState( null );
+	const [ loadAttempt, setLoadAttempt ] = useState( 0 );
 	const isUserConnected = useIsUserConnected();
 	const { getBlockAttributes } = useSelect( blockEditorStore );
 	const { updateBlockAttributes } = useDispatch( blockEditorStore );
@@ -145,8 +147,13 @@ const Edit = props => {
 		}
 	}, [ currency, stripeDefaultCurrency, isPostSavingLocked, setAttributes ] );
 
-	const apiError = message => {
-		setLoadingError( message );
+	const showLoadError = detail => {
+		setLoadError( { detail: typeof detail === 'string' ? detail : '' } );
+	};
+
+	const retryLoad = () => {
+		setLoadError( null );
+		setLoadAttempt( attempt => attempt + 1 );
 	};
 
 	const hasRequiredProducts = productIdsPerInterval => {
@@ -177,7 +184,7 @@ const Edit = props => {
 				return;
 			}
 			unlockPostSaving( lockName );
-			apiError( message );
+			showLoadError( message );
 		};
 
 		const filterProducts = productList =>
@@ -221,7 +228,7 @@ const Edit = props => {
 			}
 			if ( ( ! result && typeof result !== 'object' ) || result.errors ) {
 				unlockPostSaving( lockName );
-				setLoadingError( __( 'Could not load data from WordPress.com.', 'jetpack' ) );
+				showLoadError();
 				return;
 			}
 			setConnectUrl( getConnectUrl( post.id, result.connect_url ) );
@@ -273,6 +280,7 @@ const Edit = props => {
 		clientId,
 		getBlockAttributes,
 		updateBlockAttributes,
+		loadAttempt,
 	] );
 
 	// In preview/example mode the Stripe status fetch is skipped, so fall back to
@@ -291,8 +299,8 @@ const Edit = props => {
 				explanation={ __( 'Connect your WordPress.com account to enable donations.', 'jetpack' ) }
 			/>
 		);
-	} else if ( ! isPreviewMode && loadingError ) {
-		content = <LoadingError error={ loadingError } />;
+	} else if ( ! isPreviewMode && loadError ) {
+		content = <LoadingError detail={ loadError.detail } onRetry={ retryLoad } />;
 	} else if ( ! isPreviewMode && stripeConnectUrl ) {
 		// Need to connect Stripe first
 		content = <StripeNudge blockName="donations" />;

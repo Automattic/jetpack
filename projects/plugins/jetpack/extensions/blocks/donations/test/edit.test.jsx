@@ -1,4 +1,5 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, render, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createRegistry, RegistryProvider } from '@wordpress/data';
 import { useCallback, useState } from '@wordpress/element';
 import Edit from '../edit';
@@ -145,6 +146,33 @@ describe( 'Donations Edit', () => {
 		fetchStatus.mockRejectedValue( 'Network error' );
 		renderBlock( donationsFormAttributes );
 		await waitFor( () => expect( events ).toEqual( [ 'lock', 'unlock' ] ) );
+	} );
+
+	test.each( [
+		[ "the server's message", 'BD get product list failed', 'Details: BD get product list failed' ],
+		[ 'no message', undefined, null ],
+	] )(
+		'tells the user what to do when the plans cannot be loaded, with %s',
+		async ( _, message, detail ) => {
+			fetchStatus.mockRejectedValue( message );
+			// Scoped to the block: the screen-reader announcement of the message outlives each test.
+			const block = within( renderBlock( donationsFormAttributes ).container );
+
+			await expect(
+				block.findByText( /couldn’t load your donation settings/ )
+			).resolves.toBeInTheDocument();
+			expect( block.queryByText( /^Details:/ )?.textContent ?? null ).toBe( detail );
+		}
+	);
+
+	test( 'loads the plans again when Try again is clicked', async () => {
+		fetchStatus.mockRejectedValueOnce( 'BD get product list failed' ).mockResolvedValue( status );
+		const block = within( renderBlock( donationsFormAttributes ).container );
+
+		await userEvent.click( await block.findByRole( 'button', { name: 'Try again' } ) );
+
+		await waitFor( () => expect( blockAttributes.oneTimeDonation.planId ).toBe( 11 ) );
+		expect( block.queryByText( /couldn’t load your donation settings/ ) ).not.toBeInTheDocument();
 	} );
 
 	test( 'unlocks saving when the block is removed while its plans load', async () => {
