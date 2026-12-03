@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Stop showing Jetpack pricing pages on a host that sells its own plans: bundle routes open the host's plans, and a product with nothing left to buy opens the Overview.
