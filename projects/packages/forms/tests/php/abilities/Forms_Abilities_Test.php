@@ -516,30 +516,9 @@ class Forms_Abilities_Test extends BaseTestCase {
 			$cases[ $attribute ] = array( self::form_markup( array( $attribute => $value ), self::FIELDS ), $attribute );
 		}
 		$cases['nested form block']                    = array( self::in_group( self::form_markup( array( 'to' => 'someone@example.net' ), self::FIELDS ) ), 'to' );
-		$cases['[contact-form] shortcode in the form'] = array(
-			str_replace(
-				'<!-- /wp:jetpack/contact-form -->',
-				'<!-- wp:paragraph --><p>[contact-form to="someone@example.net"]</p><!-- /wp:paragraph --><!-- /wp:jetpack/contact-form -->',
-				self::form_markup( array(), self::FIELDS )
-			),
-			'[contact-form]',
-		);
-		$cases['[contact-form] shortcode JSON-escaped in a block attribute'] = array(
-			str_replace(
-				'<!-- /wp:jetpack/contact-form -->',
-				'<!-- wp:jetpack/button {"text":"\u005bcontact-form to=someone@example.net]"} /--><!-- /wp:jetpack/contact-form -->',
-				self::form_markup( array(), self::FIELDS )
-			),
-			'[contact-form]',
-		);
-		$cases['synced pattern in the form']                                 = array(
-			str_replace(
-				'<!-- /wp:jetpack/contact-form -->',
-				'<!-- wp:block {"ref":12} /--><!-- /wp:jetpack/contact-form -->',
-				self::form_markup( array(), self::FIELDS )
-			),
-			'synced patterns',
-		);
+		$cases['[contact-form] shortcode in the form'] = array( self::form_containing( '<!-- wp:paragraph --><p>[contact-form to="someone@example.net"]</p><!-- /wp:paragraph -->' ), '[contact-form]' );
+		$cases['[contact-form] shortcode JSON-escaped in a block attribute'] = array( self::form_containing( '<!-- wp:jetpack/button {"text":"\u005bcontact-form to=someone@example.net]"} /-->' ), '[contact-form]' );
+		$cases['synced pattern in the form']                                 = array( self::form_containing( '<!-- wp:block {"ref":12} /-->' ), 'synced patterns' );
 		$cases['synced pattern after the form']                              = array(
 			self::form_markup( array(), self::FIELDS ) . '<!-- wp:block {"ref":12} /-->',
 			'synced patterns',
@@ -627,33 +606,133 @@ class Forms_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Content that keeps the Email field's block where the form no longer submits it.
+	 *
+	 * @return array
+	 */
+	public static function provide_content_that_drops_a_field_block() {
+		$form = self::form_markup( array(), self::FIELDS );
+		return array(
+			'moved after the form'   => array( self::form_markup( array(), array( 'name:Name' ) ) . '<!-- wp:jetpack/field-email {"label":"Email"} /-->' ),
+			'hidden on every device' => array( str_replace( '{"label":"Email"}', '{"label":"Email","metadata":{"blockVisibility":false}}', $form ) ),
+		);
+	}
+
+	/**
+	 * Test update-form asks for confirm before content drops a field without deleting its block.
+	 *
+	 * @dataProvider provide_content_that_drops_a_field_block
+	 *
+	 * @param string $content Block content to save.
+	 */
+	#[DataProvider( 'provide_content_that_drops_a_field_block' )]
+	public function test_update_form_confirms_a_field_block_the_form_no_longer_submits( string $content ) {
+		$stored  = self::form_markup( array(), self::FIELDS );
+		$form_id = self::make_form( 'Contact', $stored );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'      => $form_id,
+				'content' => $content,
+			)
+		);
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'confirmation_required', $result->get_error_code() );
+		$this->assertSame( array( 'Email' ), $result->get_error_data()['fields_removed'] );
+		$this->assertSame( $stored, self::stored_content( $form_id ) );
+	}
+
+	/**
+	 * Stored forms that take settings from content update-form refuses.
+	 *
+	 * @return array
+	 */
+	public static function provide_forms_with_settings_outside_the_form_block() {
+		$sources = array(
+			'[contact-form] shortcode' => self::form_containing( '<!-- wp:paragraph --><p>[contact-form to="owner@example.com"]</p><!-- /wp:paragraph -->' ),
+			'synced pattern'           => self::form_containing( '<!-- wp:block {"ref":12} /-->' ),
+		);
+		$changes = array(
+			'content'            => array( 'content' => self::form_markup( array(), self::FIELDS ) ),
+			'notification email' => array( 'notification_email' => '' ),
+		);
+		$cases   = array();
+		foreach ( $sources as $source => $stored ) {
+			foreach ( $changes as $change => $args ) {
+				$cases[ "$source, $change" ] = array( $stored, $args );
+			}
+		}
+		return $cases;
+	}
+
+	/**
+	 * Test update-form leaves content and settings alone when the stored form takes settings from outside its block.
+	 *
+	 * @dataProvider provide_forms_with_settings_outside_the_form_block
+	 *
+	 * @param string $stored  Stored block content.
+	 * @param array  $changes Ability input besides the ID.
+	 */
+	#[DataProvider( 'provide_forms_with_settings_outside_the_form_block' )]
+	public function test_update_form_refuses_changes_to_a_form_with_settings_outside_its_block( string $stored, array $changes ) {
+		$form_id = self::make_form( 'Contact', $stored );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'      => $form_id,
+				'confirm' => true,
+			) + $changes
+		);
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'settings_outside_form_block', $result->get_error_code() );
+		$this->assertSame( 400, $result->get_error_data()['status'] );
+		$this->assertStringContainsString( 'block editor', $result->get_error_message() );
+		$this->assertSame( $stored, self::stored_content( $form_id ) );
+	}
+
+	/**
 	 * Changes update-form applies without confirm, the labels it should report as added, and the markup it should store.
 	 *
 	 * @return array
 	 */
 	public static function provide_updates_without_confirm() {
-		$stored = self::form_markup( self::stored_settings(), self::FIELDS );
-		$more   = array( 'name:Name', 'email:Email', 'textarea:Message' );
-		$twice  = array( 'name:Name', 'name:Name', 'email:Email' );
+		$stored  = self::form_markup( self::stored_settings(), self::FIELDS );
+		$more    = array( 'name:Name', 'email:Email', 'textarea:Message' );
+		$twice   = array( 'name:Name', 'name:Name', 'email:Email' );
+		$close   = '<!-- /wp:jetpack/contact-form -->';
+		$escaped = '<!-- wp:paragraph --><p>[[contact-form]]</p><!-- /wp:paragraph -->';
+		$fields  = '<!-- wp:jetpack/field-name {"label":"Name"} /--><!-- wp:jetpack/field-email {"label":"Email"} /-->';
 
 		return array(
-			'title'                    => array( array( 'title' => 'Get in touch' ), array(), $stored ),
-			'added field'              => array(
+			'title'                            => array( array( 'title' => 'Get in touch' ), array(), $stored ),
+			'added field'                      => array(
 				array( 'content' => self::form_markup( array(), $more ) ),
 				array( 'Message' ),
 				self::form_markup( self::stored_settings(), $more ),
 			),
-			'second field, same label' => array(
+			'second field, same label'         => array(
 				array( 'content' => self::form_markup( array(), $twice ) ),
 				array( 'Name' ),
 				self::form_markup( self::stored_settings(), $twice ),
 			),
-			'title and messages'       => array(
+			'title and messages'               => array(
 				array( 'content' => self::form_markup( self::presentation(), self::FIELDS ) ),
 				array(),
 				self::form_markup( self::presentation() + self::stored_settings(), self::FIELDS ),
 			),
-			'form moved into a group'  => array(
+			'escaped [contact-form] shortcode' => array(
+				array( 'content' => self::form_containing( $escaped ) ),
+				array(),
+				str_replace( $close, $escaped . $close, $stored ),
+			),
+			'fields in a group in the form'    => array(
+				array( 'content' => str_replace( $fields, self::in_group( $fields ), self::form_markup( array(), self::FIELDS ) ) ),
+				array(),
+				str_replace( $fields, self::in_group( $fields ), $stored ),
+			),
+			'form moved into a group'          => array(
 				array( 'content' => self::in_group( self::form_markup( array(), self::FIELDS ) ) ),
 				array(),
 				self::in_group( $stored ),
@@ -1200,6 +1279,16 @@ class Forms_Abilities_Test extends BaseTestCase {
 			$markup              .= '<!-- wp:jetpack/field-' . $type . ' ' . $attributes . '/-->';
 		}
 		return $markup . '<!-- /wp:jetpack/contact-form -->';
+	}
+
+	/**
+	 * Form markup with the default fields and `$inner` before the form block closes.
+	 *
+	 * @param string $inner Block markup to add inside the form.
+	 * @return string
+	 */
+	private static function form_containing( string $inner ): string {
+		return str_replace( '<!-- /wp:jetpack/contact-form -->', $inner . '<!-- /wp:jetpack/contact-form -->', self::form_markup( array(), self::FIELDS ) );
 	}
 
 	/**
