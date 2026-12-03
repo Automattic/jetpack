@@ -1,69 +1,59 @@
 /**
  * External dependencies
  */
-import {
-	AI_PROVIDER_UNKNOWN,
-	AI_PROVIDER_UNKNOWN_KEY,
-	type StatsAiProvider,
-} from '@jetpack-premium-analytics/data';
+import { AI_COMPANY_UNKNOWN_KEY, type StatsAiCompany } from '@jetpack-premium-analytics/data';
+import { getAiBotLabel, getAiCompanyLabel } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
 import type { LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-toolkit';
 
 /** The row the companies past the list's slots fold into. */
 export const OTHER_COMPANIES_ID = 'other-companies';
 
-function toCompanyRow( provider: StatsAiProvider ): LeaderboardRowInput {
+function toCompanyRow( company: StatsAiCompany ): LeaderboardRowInput {
 	return {
-		id: provider.key,
-		label: provider.name,
-		value: provider.requests,
+		id: company.key,
+		label: getAiCompanyLabel( company ),
+		value: company.requests,
 		childrenLabel: __( 'Bots', 'jetpack-premium-analytics-pkg' ),
-		children: provider.bots.map( bot => ( {
-			id: `${ provider.key }/${ bot.name }`,
-			label:
-				bot.name === AI_PROVIDER_UNKNOWN
-					? __( 'Unnamed bots', 'jetpack-premium-analytics-pkg' )
-					: bot.name,
+		children: company.bots.map( bot => ( {
+			id: `${ company.key }/${ bot.name }`,
+			label: getAiBotLabel( bot ),
 			value: bot.requests,
 		} ) ),
 	};
 }
 
 /**
- * The rows of the Top AI companies list: the companies with the most requests, the
+ * The rows of the Top AI companies list: the companies with the most served requests, the
  * rest folded into one row, and the bots nobody owns last.
  *
- * @param providers - The companies, most requests first.
+ * @param companies - The companies, most served requests first.
  * @param maxRows   - Rows the list shows.
  * @return The rows, at most `maxRows` of them.
  */
 export function buildCompanyRows(
-	providers: readonly StatsAiProvider[],
+	companies: readonly StatsAiCompany[],
 	maxRows: number
 ): LeaderboardRowInput[] {
-	const unattributed = providers.find( provider => provider.key === AI_PROVIDER_UNKNOWN_KEY );
-	const companies = providers.filter( provider => provider !== unattributed );
+	const unattributed = companies.find( company => company.key === AI_COMPANY_UNKNOWN_KEY );
+	const owned = companies.filter( company => company !== unattributed );
 	const slots = maxRows - ( unattributed ? 1 : 0 );
-	const folds = companies.length > slots;
-	const rows = companies.slice( 0, folds ? slots - 1 : slots ).map( toCompanyRow );
+	const folds = owned.length > slots;
+	const rows = owned.slice( 0, folds ? slots - 1 : slots ).map( toCompanyRow );
 
 	if ( folds ) {
-		const rest = companies.slice( slots - 1 );
+		const rest = owned.slice( slots - 1 );
 		rows.push( {
 			id: OTHER_COMPANIES_ID,
 			label: __( 'Other companies', 'jetpack-premium-analytics-pkg' ),
-			value: rest.reduce( ( sum, provider ) => sum + provider.requests, 0 ),
+			value: rest.reduce( ( sum, company ) => sum + company.requests, 0 ),
 			childrenLabel: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
 			children: rest.map( toCompanyRow ),
 		} );
 	}
 
 	if ( unattributed ) {
-		rows.push( {
-			...toCompanyRow( unattributed ),
-			id: 'unattributed',
-			label: __( 'Unattributed', 'jetpack-premium-analytics-pkg' ),
-		} );
+		rows.push( toCompanyRow( unattributed ) );
 	}
 
 	return rows;

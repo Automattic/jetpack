@@ -57,7 +57,7 @@ export { statsUtmQuery } from './stats-utm-query';
 export { statsHighlightsQuery } from './stats-highlights-query';
 export { statsTagsQuery } from './stats-tags-query';
 export { statsDevicesQuery, statsDevicesPeriodsQuery } from './stats-devices-query';
-export { statsAiProvidersQuery } from './stats-ai-providers-query';
+export { statsAiCompaniesQuery } from './stats-ai-companies-query';
 export { statsTopAiUrlsQuery } from './stats-top-ai-urls-query';
 export { statsBotActivityQuery } from './stats-bot-activity-query';
 export { statsEdgeBotRequestsQuery } from './stats-edge-bot-requests-query';

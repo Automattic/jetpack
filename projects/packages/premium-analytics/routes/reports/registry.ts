@@ -72,6 +72,11 @@ export type ReportDefinition = {
  * `report-pages.ts`; no new route needed.
  */
 export const REPORTS: Record< string, ReportDefinition > = {
+	'ai-companies': {
+		id: 'ai-companies',
+		dashboardSection: 'ai',
+		getLabel: () => __( 'AI companies', 'jetpack-premium-analytics-pkg' ),
+	},
 	'annual-insights': {
 		id: 'annual-insights',
 		feature: 'insights',

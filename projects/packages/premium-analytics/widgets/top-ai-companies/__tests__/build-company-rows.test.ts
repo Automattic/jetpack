@@ -2,9 +2,9 @@
  * Internal dependencies
  */
 import { buildCompanyRows } from '../build-company-rows';
-import type { StatsAiProvider } from '@jetpack-premium-analytics/data';
+import type { StatsAiCompany } from '@jetpack-premium-analytics/data';
 
-function company( name: string, requests: number ): StatsAiProvider {
+function company( name: string, requests: number ): StatsAiCompany {
 	return {
 		key: name.toLowerCase(),
 		name,
