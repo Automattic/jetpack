@@ -22,39 +22,6 @@ class Jetpack_Mu_Wpcom {
 	// Gutenberg plugin releases known to break with React 19.
 	const REACT_19_INCOMPATIBLE_GUTENBERG = array( '23.9.0' );
 
-	/*
-	 * Themes (by template slug) and plugins (by basename) known to break with React 19,
-	 * each mapped to the release that fixed it. Null means no fixed release exists yet.
-	 */
-	const REACT_19_INCOMPATIBLE_THEMES  = array(
-		'divi'     => null,
-		'woodmart' => '8.6.1',
-	);
-	const REACT_19_INCOMPATIBLE_PLUGINS = array(
-		'wp-table-builder/wp-table-builder.php'          => null,
-		'ultimate-blocks/ultimate-blocks.php'            => '3.6.0',
-		'beehive-analytics/beehive-analytics.php'        => null,
-		'xspeed/xspeed.php'                              => null,
-		'classified-listing/classified-listing.php'      => null,
-		'advanced-coupons-for-woocommerce-free/advanced-coupons-for-woocommerce-free.php' => null,
-		'advanced-coupons-for-woocommerce/advanced-coupons-for-woocommerce.php' => null,
-		'sb-analytics/sb-analytics-pro.php'              => null,
-		'brave-popup-builder/index.php'                  => null,
-		'bravepopup-pro/index.php'                       => null,
-		'astra-sites/astra-sites.php'                    => null,
-		'llms-full-txt-generator/llms-txt-generator.php' => null,
-		'wp-post-author/aft-wp-post-author.php'          => null,
-		'adminify/adminify.php'                          => null,
-		'meetinghub/meetinghub.php'                      => null,
-		'mail-mint/mail-mint.php'                        => null,
-		'wp-letsencrypt-ssl-pro/wp-letsencrypt.php'      => null,
-		'astra-pro-sites/astra-pro-sites.php'            => null,
-		'echo-rewards/echo-rewards.php'                  => null,
-		'forminator/forminator.php'                      => null,
-		'iron-security/iron-security.php'                => null,
-		'stackable-ultimate-gutenberg-blocks/plugin.php' => null,
-	);
-
 	/**
 	 * Initialize the class.
 	 */
@@ -1102,12 +1069,14 @@ class Jetpack_Mu_Wpcom {
 	}
 
 	/**
-	 * Add `gutenberg-react-19` to the list of enabled Gutenberg experiments.
+	 * Override the `gutenberg-react-19` experiment with blog stickers.
 	 *
-	 * The `disable-gutenberg-react-19` blog sticker force-disables the experiment,
-	 * the `gutenberg-react-19` sticker opts the site in. With neither sticker,
-	 * the experiment is enabled on a certain percentage of Atomic sites,
-	 * known incompatible plugins and themes are excluded.
+	 * Stickers always win: `disable-gutenberg-react-19` force-disables,
+	 * `gutenberg-react-19` force-enables. With neither sticker, Gutenberg's own
+	 * default (on, minus known-incompatible extensions) is left alone.
+	 *
+	 * Must write false on disable: Gutenberg defaults the experiment on when the
+	 * option key is absent.
 	 *
 	 * @param mixed $experiments The current value of the gutenberg-experiments option.
 	 * @return mixed Original option value or the filtered experiments.
@@ -1120,42 +1089,21 @@ class Jetpack_Mu_Wpcom {
 		$blog_id = get_wpcom_blog_id();
 
 		if ( wpcom_has_blog_sticker( 'disable-gutenberg-react-19', $blog_id ) ) {
-			return $experiments;
-		}
-
-		$is_enabled = wpcom_has_blog_sticker( 'gutenberg-react-19', $blog_id );
-
-		if ( ! $is_enabled && function_exists( 'wpcomsh_get_atomic_site_id' ) ) {
-			$site_id = wpcomsh_get_atomic_site_id();
-
-			// Don't enable if the site ID is unknown (zero).
-			if ( ! $site_id ) {
-				$is_enabled = false;
-			} elseif ( self::has_react_19_incompatible_extension() ) {
-				$is_enabled = false;
-			} else {
-				$current_segment = 70; // Segment of Atomic sites in the experiment, in %.
-				$site_segment    = $site_id % 100;
-
-				/*
-				 * Sites whose Atomic site ID ends in digits < $current_segment are in the segment.
-				 * Must stay in sync with the error reporting rollout in wpcomsh
-				 * (wpcomsh_enable_error_reporting_for_react_19), so that every site in
-				 * the experiment also reports JS errors.
-				 */
-				$is_enabled = $site_segment < $current_segment;
+			if ( ! is_array( $experiments ) ) {
+				$experiments = array();
 			}
-		}
-
-		if ( ! $is_enabled ) {
+			$experiments['gutenberg-react-19'] = false;
 			return $experiments;
 		}
 
-		if ( ! is_array( $experiments ) ) {
-			$experiments = array();
+		if ( wpcom_has_blog_sticker( 'gutenberg-react-19', $blog_id ) ) {
+			if ( ! is_array( $experiments ) ) {
+				$experiments = array();
+			}
+			$experiments['gutenberg-react-19'] = true;
+			return $experiments;
 		}
 
-		$experiments['gutenberg-react-19'] = true;
 		return $experiments;
 	}
 
@@ -1236,58 +1184,6 @@ class Jetpack_Mu_Wpcom {
 
 		$experiments['gutenberg-extensible-site-editor'] = true;
 		return $experiments;
-	}
-
-	/**
-	 * Whether the site runs an extension that's known to break with React 19.
-	 *
-	 * @return bool
-	 */
-	private static function has_react_19_incompatible_extension() {
-		// Outside wp-admin the plugin check is unavailable, and the experiment isn't needed.
-		if ( ! function_exists( 'is_plugin_active' ) ) {
-			return true;
-		}
-
-		$template = strtolower( get_template() );
-		if ( array_key_exists( $template, self::REACT_19_INCOMPATIBLE_THEMES ) ) {
-			$theme_version = (string) wp_get_theme( get_template() )->get( 'Version' );
-
-			if ( self::is_react_19_incompatible_version( $theme_version, self::REACT_19_INCOMPATIBLE_THEMES[ $template ] ) ) {
-				return true;
-			}
-		}
-
-		foreach ( self::REACT_19_INCOMPATIBLE_PLUGINS as $plugin_file => $fixed_in ) {
-			if ( ! is_plugin_active( $plugin_file ) ) {
-				continue;
-			}
-
-			$plugin_data = get_plugin_data( WP_PLUGIN_DIR . '/' . $plugin_file, false, false );
-
-			if ( self::is_react_19_incompatible_version( (string) $plugin_data['Version'], $fixed_in ) ) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	/**
-	 * Whether an installed version predates the release that fixed its React 19 incompatibility.
-	 *
-	 * An unreadable version counts as incompatible, so a missing header can't opt a site in.
-	 *
-	 * @param string      $version  The installed version.
-	 * @param string|null $fixed_in The release that fixed the incompatibility, or null if there is none.
-	 * @return bool
-	 */
-	private static function is_react_19_incompatible_version( $version, $fixed_in ) {
-		if ( null === $fixed_in || '' === $version ) {
-			return true;
-		}
-
-		return version_compare( $version, $fixed_in, '<' );
 	}
 
 	/**
