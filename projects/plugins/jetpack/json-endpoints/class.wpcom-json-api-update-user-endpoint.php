@@ -196,7 +196,7 @@ class WPCOM_JSON_API_Update_User_Endpoint extends WPCOM_JSON_API_Endpoint {
 			if ( false === $connection_owner_id || $reassign !== $connection_owner_id || ! user_can( $reassign, 'manage_options' ) ) {
 				return new WP_Error(
 					'site_owner_unavailable',
-					__( 'We couldn’t verify the site owner to reassign your content. Ask a site administrator for help before leaving.', 'jetpack' ),
+					__( 'We couldn’t verify the site owner, so your access and content are unchanged. Please ask the site owner to contact support.', 'jetpack' ),
 					409
 				);
 			}
