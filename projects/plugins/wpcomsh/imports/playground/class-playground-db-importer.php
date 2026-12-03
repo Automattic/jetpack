@@ -831,6 +831,7 @@ class Playground_DB_Importer {
 	 * - The legacy SQLite translator gave NOT NULL text columns without a default `DEFAULT ''`,
 	 *   like WPForms' `date_created_gmt datetime NOT NULL`.
 	 * - The SQLite driver 2.2 stored a `bit` default as the string `'0'`, like Ninja Forms' `maintenance bit DEFAULT 0`.
+	 * - Wordfence's `IP binary(16)` default is stored as hex and must not be quoted.
 	 *
 	 * @param array $column The column's COLUMN_DEFAULT, DATA_TYPE, and EXTRA.
 	 *
@@ -853,6 +854,12 @@ class Playground_DB_Importer {
 
 		// A bit literal, like b'0'.
 		if ( 'bit' === $type && preg_match( "/^b'[01]*'$/i", $default ) ) {
+			return $default;
+		}
+
+		// A hex literal, like 0x00 or x'00'.
+		$binary = array( 'binary', 'varbinary', 'tinyblob', 'blob', 'mediumblob', 'longblob' );
+		if ( in_array( $type, $binary, true ) && preg_match( "/^(0x[0-9a-f]+|x'[0-9a-f]*')$/i", $default ) ) {
 			return $default;
 		}
 
