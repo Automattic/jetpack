@@ -734,6 +734,30 @@ class Main_Features {
 	}
 
 	/**
+	 * Let a host send a feature's documentation link to its own support site.
+	 *
+	 * @param string $docs_url The catalog's documentation URL.
+	 * @param string $slug     The My Jetpack feature slug.
+	 * @return string The host's address when it is a web address, else the catalog's.
+	 */
+	private static function filter_docs_url( $docs_url, $slug ) {
+		/**
+		 * Filters where a feature's documentation link goes, so a host can send it to its own support site.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param string $docs_url The documentation URL of the feature, Jetpack's by default.
+		 * @param string $slug     The My Jetpack feature slug.
+		 */
+		$filtered = apply_filters( 'jetpack_my_jetpack_feature_docs_url', $docs_url, $slug );
+
+		// An address that doesn't survive sanitizing keeps the catalog's link.
+		$url = is_string( $filtered ) ? esc_url_raw( $filtered, array( 'http', 'https' ) ) : '';
+
+		return '' !== $url ? $url : $docs_url;
+	}
+
+	/**
 	 * Where a host sells the feature a product delivers, for the purchase links outside the Features tab.
 	 *
 	 * @since 6.19.0
@@ -1315,7 +1339,7 @@ class Main_Features {
 				// The filter pills' categories, kept when those bundles go off sale and drop out of `plans`.
 				'groups'           => array_values( array_intersect( array_merge( $definition['plans'] ?? array(), $definition['also_included_in'] ?? array() ), self::FILTER_GROUPS ) ),
 				'info_url'         => $definition['info_url'],
-				'docs_url'         => $definition['docs_url'],
+				'docs_url'         => self::filter_docs_url( $definition['docs_url'], $slug ),
 				// Join keys: the UI reads live state from the module and plugin it names,
 				// so the catalog never ships a status of its own.
 				'product'          => $definition['product'] ?? '',
