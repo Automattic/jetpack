@@ -33,12 +33,14 @@ class Forms_Abilities_Test extends BaseTestCase {
 	const FIELDS = array( 'name:Name', 'email:Email' );
 
 	/**
-	 * The contact-form attribute each update-form setting is stored in.
+	 * Field blocks for the fields a form with none of its own shows visitors.
 	 */
-	const SETTING_ATTRIBUTES = array(
-		'notification_email' => 'to',
-		'redirect_url'       => 'customThankyouRedirect',
-	);
+	const DEFAULT_FIELDS_MARKUP = '<!-- wp:jetpack/field-name {"label":"Name","required":true} /--><!-- wp:jetpack/field-email {"label":"Email","required":true} /--><!-- wp:jetpack/field-url {"label":"Website"} /--><!-- wp:jetpack/field-textarea {"label":"Message"} /-->';
+
+	/**
+	 * A form block whose [contact-form] shortcode sets where responses go.
+	 */
+	const SHORTCODE_FORM_MARKUP = '<!-- wp:jetpack/contact-form -->[contact-form to="owner@example.com"][contact-field label="Name" type="name" /][/contact-form]<!-- /wp:jetpack/contact-form -->';
 
 	/**
 	 * The current user id.
@@ -126,7 +128,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 			array(
 				'post_type'    => Contact_Form::POST_TYPE,
 				'post_title'   => $title,
-				'post_content' => $content,
+				'post_content' => wp_slash( $content ),
 				'post_status'  => $status,
 			)
 		);
@@ -465,109 +467,60 @@ class Forms_Abilities_Test extends BaseTestCase {
 		$this->assertTrue( $result['fields'][0]['required'] );
 		$this->assertSame( '', $result['fields'][1]['label'] );
 		$this->assertSame( 'consent', $result['fields'][1]['type'] );
+		$this->assertStringContainsString( 'post=' . $post_id, $result['edit_url'] );
 	}
 
 	/**
-	 * Test get-form leaves every protected attribute out of every form block's content.
+	 * Test get-form lists only the fields the form submits, with the label the form shows.
 	 */
-	public function test_get_form_leaves_protected_attributes_out_of_every_form_block() {
-		$stored  = self::form_markup( self::presentation() + self::stored_settings(), self::FIELDS );
-		$form_id = self::make_form( 'Contact', $stored . self::in_group( $stored ) );
+	public function test_get_form_lists_only_fields_the_form_submits() {
+		$hidden  = '{"metadata":{"blockVisibility":false}}';
+		$content = str_replace(
+			'<!-- wp:jetpack/field-email {"label":"Email"} /-->',
+			'<!-- wp:jetpack/field-email --><!-- wp:jetpack/label {"label":"Mail"} /--><!-- wp:jetpack/label {"label":"Email"} /--><!-- /wp:jetpack/field-email -->'
+				. '<!-- wp:jetpack/field-text ' . $hidden . ' /-->'
+				. '<!-- wp:group ' . $hidden . ' --><div class="wp-block-group"><!-- wp:jetpack/field-url /--></div><!-- /wp:group -->',
+			self::form_markup( array(), self::FIELDS )
+		) . '<!-- wp:jetpack/field-telephone {"label":"Phone"} /-->';
+		$form_id = self::make_form( 'Contact', $content );
 
-		$content = Forms_Abilities::get_form( array( 'id' => $form_id ) )['content'];
+		$fields = Forms_Abilities::get_form( array( 'id' => $form_id ) )['fields'];
 
-		$shown = self::form_markup( self::presentation(), self::FIELDS );
-		$this->assertSame( $shown . self::in_group( $shown ), $content );
+		$this->assertSame( array( 'Name', 'Email' ), array_column( $fields, 'label' ) );
 	}
 
 	/**
-	 * Test a field added to get-form's content saves without confirm and keeps every protected attribute.
-	 */
-	public function test_get_form_content_round_trips_through_update_form() {
-		$stored  = self::in_group( self::form_markup( self::presentation() + self::stored_settings(), self::FIELDS ) );
-		$form_id = self::make_form( 'Contact', $stored );
-		$close   = '<!-- /wp:jetpack/contact-form -->';
-		$phone   = '<!-- wp:jetpack/field-telephone {"label":"Phone"} /-->' . $close;
-
-		$content = Forms_Abilities::get_form( array( 'id' => $form_id ) )['content'];
-		$result  = Forms_Abilities::update_form(
-			array(
-				'id'      => $form_id,
-				'content' => str_replace( $close, $phone, $content ),
-			)
-		);
-
-		$this->assertSame( array( 'Phone' ), $result['fields_added'] );
-		$this->assertStoredMarkup( str_replace( $close, $phone, $stored ), $form_id );
-	}
-
-	/**
-	 * Content that sets a protected attribute, with a name the refusal must give.
-	 *
-	 * @return array
-	 */
-	public static function provide_content_with_protected_settings() {
-		$protected = self::stored_settings() + array(
-			'ref'            => 12,
-			'customThankyou' => 'redirect',
-		);
-		$cases     = array();
-		foreach ( $protected as $attribute => $value ) {
-			$cases[ $attribute ] = array( self::form_markup( array( $attribute => $value ), self::FIELDS ), $attribute );
-		}
-		$cases['nested form block']                    = array( self::in_group( self::form_markup( array( 'to' => 'someone@example.net' ), self::FIELDS ) ), 'to' );
-		$cases['[contact-form] shortcode in the form'] = array( self::form_containing( '<!-- wp:paragraph --><p>[contact-form to="someone@example.net"]</p><!-- /wp:paragraph -->' ), '[contact-form]' );
-		$cases['[contact-form] shortcode JSON-escaped in a block attribute'] = array( self::form_containing( '<!-- wp:jetpack/button {"text":"\u005bcontact-form to=someone@example.net]"} /-->' ), '[contact-form]' );
-		$cases['synced pattern in the form']                                 = array( self::form_containing( '<!-- wp:block {"ref":12} /-->' ), 'synced patterns' );
-		$cases['synced pattern after the form']                              = array(
-			self::form_markup( array(), self::FIELDS ) . '<!-- wp:block {"ref":12} /-->',
-			'synced patterns',
-		);
-		return $cases;
-	}
-
-	/**
-	 * Test update-form refuses content that sets a protected attribute, and writes nothing.
-	 *
-	 * @dataProvider provide_content_with_protected_settings
-	 *
-	 * @param string $content Block content to save.
-	 * @param string $name    What the refusal must name.
-	 */
-	#[DataProvider( 'provide_content_with_protected_settings' )]
-	public function test_update_form_refuses_protected_settings_in_content( string $content, string $name ) {
-		$stored  = self::form_markup( array(), self::FIELDS );
-		$form_id = self::make_form( 'Contact', $stored );
-
-		$result = Forms_Abilities::update_form(
-			array(
-				'id'      => $form_id,
-				'content' => $content,
-				'confirm' => true,
-			)
-		);
-
-		$this->assertInstanceOf( \WP_Error::class, $result );
-		$this->assertSame( 'protected_setting_in_content', $result->get_error_code() );
-		$this->assertSame( 400, $result->get_error_data()['status'] );
-		$this->assertStringContainsString( $name, $result->get_error_message() );
-		$this->assertStringContainsString( 'block editor', $result->get_error_message() );
-		$this->assertSame( $stored, self::stored_content( $form_id ) );
-	}
-
-	/**
-	 * Fields content keeps, and the names update-form should report as removed.
+	 * Stored markup, the names of the fields to remove, and the markup update-form should store.
 	 *
 	 * @return array
 	 */
 	public static function provide_field_removals() {
+		$fields    = '<!-- wp:jetpack/field-name {"label":"Name"} /--><!-- wp:jetpack/field-email {"label":"Email"} /-->';
+		$name_only = '<!-- wp:jetpack/field-name {"label":"Name"} /-->';
+		$grouped   = self::form_markup( self::stored_settings(), array() );
+		$close     = '<!-- /wp:jetpack/contact-form -->';
+		$hidden    = '<!-- wp:jetpack/field-text {"label":"Secret","metadata":{"blockVisibility":false}} /-->';
+		$checkbox  = '<!-- wp:jetpack/field-checkbox --><!-- wp:jetpack/option {"label":"I accept the terms"} /--><!-- /wp:jetpack/field-checkbox -->';
+		$relabeled = '<!-- wp:jetpack/field-checkbox --><!-- wp:jetpack/option {"label":"Old text"} /--><!-- wp:jetpack/label {"label":"Subscribe"} /--><!-- /wp:jetpack/field-checkbox -->';
+		$markup    = '<!-- wp:jetpack/field-text {"label":"Terms \u0026amp; \u003cem\u003econditions\u003c/em\u003e"} /-->';
+
 		return array(
-			'field removed'             => array( array( 'name:Name' ), array( 'Email' ) ),
-			'field renamed'             => array( array( 'name:Name', 'email:Work email' ), array( 'Email' ) ),
-			'field retyped'             => array( array( 'name:Name', 'text:Email' ), array( 'Email' ) ),
-			'every field'               => array( array(), array( 'Name', 'Email' ) ),
-			'consent field, no label'   => array( self::FIELDS, array( 'consent' ), array_merge( self::FIELDS, array( 'consent' ) ) ),
-			'hidden field, empty label' => array( self::FIELDS, array( 'hidden' ), array_merge( self::FIELDS, array( 'hidden:' ) ) ),
+			'one field'                      => array( self::form_markup( self::stored_settings(), self::FIELDS ), array( 'Email' ), self::form_markup( self::stored_settings(), array( 'name:Name' ) ) ),
+			'two fields'                     => array( self::form_markup( array(), array( 'name:Name', 'email:Email', 'url:Website' ) ), array( 'Name', 'Website' ), self::form_markup( array(), array( 'email:Email' ) ) ),
+			'consent field, no label'        => array( self::form_markup( array(), array( 'name:Name', 'consent' ) ), array( 'consent' ), self::form_markup( array(), array( 'name:Name' ) ) ),
+			'checkbox named by its option'   => array( str_replace( $close, $checkbox . $close, self::form_markup( array(), array( 'name:Name' ) ) ), array( 'I accept the terms' ), self::form_markup( array(), array( 'name:Name' ) ) ),
+			'label read from its last block' => array( str_replace( $close, $relabeled . $close, self::form_markup( array(), array( 'name:Name' ) ) ), array( 'Subscribe' ), self::form_markup( array(), array( 'name:Name' ) ) ),
+			'label holding markup'           => array( str_replace( $close, $markup . $close, self::form_markup( array(), array( 'name:Name' ) ) ), array( 'Terms & conditions' ), self::form_markup( array(), array( 'name:Name' ) ) ),
+			'field in a group'               => array(
+				str_replace( $close, self::in_group( $fields ) . $close, $grouped ),
+				array( 'Email' ),
+				str_replace( $close, self::in_group( $name_only ) . $close, $grouped ),
+			),
+			'after a field it leaves out'    => array(
+				str_replace( $name_only, $name_only . $hidden, self::form_markup( array(), self::FIELDS ) ),
+				array( 'Email' ),
+				str_replace( $name_only, $name_only . $hidden, self::form_markup( array(), array( 'name:Name' ) ) ),
+			),
 		);
 	}
 
@@ -576,17 +529,16 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 *
 	 * @dataProvider provide_field_removals
 	 *
-	 * @param string[]      $fields        Fields as `type:label` that content keeps.
-	 * @param string[]      $removed       Names update-form should report as removed.
-	 * @param string[]|null $stored_fields Fields the form starts with; null for the default.
+	 * @param string   $stored   Markup the form starts with.
+	 * @param string[] $remove   Names of the fields to remove.
+	 * @param string   $expected Markup the form should store.
 	 */
 	#[DataProvider( 'provide_field_removals' )]
-	public function test_update_form_removes_fields_only_once_confirmed( array $fields, array $removed, ?array $stored_fields = null ) {
-		$stored  = self::form_markup( self::stored_settings(), $stored_fields ?? self::FIELDS );
+	public function test_update_form_removes_fields_only_once_confirmed( string $stored, array $remove, string $expected ) {
 		$form_id = self::make_form( 'Contact', $stored );
 		$args    = array(
-			'id'      => $form_id,
-			'content' => self::form_markup( array(), $fields ),
+			'id'            => $form_id,
+			'remove_fields' => $remove,
 		);
 
 		$refused = Forms_Abilities::update_form( $args );
@@ -595,173 +547,147 @@ class Forms_Abilities_Test extends BaseTestCase {
 
 		$this->assertInstanceOf( \WP_Error::class, $refused );
 		$this->assertSame( 'confirmation_required', $refused->get_error_code() );
-		$this->assertSame( 400, $refused->get_error_data()['status'] );
-		$this->assertSame( $removed, $refused->get_error_data()['fields_removed'] );
-		// MCP clients receive only the message, so it must name every removed field.
-		foreach ( $removed as $label ) {
+		$this->assertSame( $remove, $refused->get_error_data()['fields_removed'] );
+		foreach ( $remove as $label ) {
 			$this->assertStringContainsString( $label, $refused->get_error_message() );
 		}
-		$this->assertSame( $removed, $applied['fields_removed'] );
-		$this->assertStoredMarkup( self::form_markup( self::stored_settings(), $fields ), $form_id );
+		$this->assertSame( $remove, $applied['fields_removed'] );
+		$this->assertStoredMarkup( $expected, $form_id );
 	}
 
 	/**
-	 * Content that keeps the Email field's block where the form no longer submits it.
-	 *
-	 * @return array
-	 */
-	public static function provide_content_that_drops_a_field_block() {
-		$form = self::form_markup( array(), self::FIELDS );
-		return array(
-			'moved after the form'   => array( self::form_markup( array(), array( 'name:Name' ) ) . '<!-- wp:jetpack/field-email {"label":"Email"} /-->' ),
-			'hidden on every device' => array( str_replace( '{"label":"Email"}', '{"label":"Email","metadata":{"blockVisibility":false}}', $form ) ),
-		);
-	}
-
-	/**
-	 * Test update-form asks for confirm before content drops a field without deleting its block.
-	 *
-	 * @dataProvider provide_content_that_drops_a_field_block
-	 *
-	 * @param string $content Block content to save.
-	 */
-	#[DataProvider( 'provide_content_that_drops_a_field_block' )]
-	public function test_update_form_confirms_a_field_block_the_form_no_longer_submits( string $content ) {
-		$stored  = self::form_markup( array(), self::FIELDS );
-		$form_id = self::make_form( 'Contact', $stored );
-
-		$result = Forms_Abilities::update_form(
-			array(
-				'id'      => $form_id,
-				'content' => $content,
-			)
-		);
-
-		$this->assertInstanceOf( \WP_Error::class, $result );
-		$this->assertSame( 'confirmation_required', $result->get_error_code() );
-		$this->assertSame( array( 'Email' ), $result->get_error_data()['fields_removed'] );
-		$this->assertSame( $stored, self::stored_content( $form_id ) );
-	}
-
-	/**
-	 * Stored forms that take settings from content update-form refuses.
-	 *
-	 * @return array
-	 */
-	public static function provide_forms_with_settings_outside_the_form_block() {
-		$sources = array(
-			'[contact-form] shortcode' => self::form_containing( '<!-- wp:paragraph --><p>[contact-form to="owner@example.com"]</p><!-- /wp:paragraph -->' ),
-			'synced pattern'           => self::form_containing( '<!-- wp:block {"ref":12} /-->' ),
-		);
-		$changes = array(
-			'content'            => array( 'content' => self::form_markup( array(), self::FIELDS ) ),
-			'notification email' => array( 'notification_email' => '' ),
-		);
-		$cases   = array();
-		foreach ( $sources as $source => $stored ) {
-			foreach ( $changes as $change => $args ) {
-				$cases[ "$source, $change" ] = array( $stored, $args );
-			}
-		}
-		return $cases;
-	}
-
-	/**
-	 * Test update-form leaves content and settings alone when the stored form takes settings from outside its block.
-	 *
-	 * @dataProvider provide_forms_with_settings_outside_the_form_block
-	 *
-	 * @param string $stored  Stored block content.
-	 * @param array  $changes Ability input besides the ID.
-	 */
-	#[DataProvider( 'provide_forms_with_settings_outside_the_form_block' )]
-	public function test_update_form_refuses_changes_to_a_form_with_settings_outside_its_block( string $stored, array $changes ) {
-		$form_id = self::make_form( 'Contact', $stored );
-
-		$result = Forms_Abilities::update_form(
-			array(
-				'id'      => $form_id,
-				'confirm' => true,
-			) + $changes
-		);
-
-		$this->assertInstanceOf( \WP_Error::class, $result );
-		$this->assertSame( 'settings_outside_form_block', $result->get_error_code() );
-		$this->assertSame( 400, $result->get_error_data()['status'] );
-		$this->assertStringContainsString( 'block editor', $result->get_error_message() );
-		$this->assertSame( $stored, self::stored_content( $form_id ) );
-	}
-
-	/**
-	 * Changes update-form applies without confirm, the labels it should report as added, and the markup it should store.
+	 * Changes update-form applies without confirm, the labels it should report as added, the markup it should
+	 * store, and the markup the form starts with when not the default.
 	 *
 	 * @return array
 	 */
 	public static function provide_updates_without_confirm() {
 		$stored  = self::form_markup( self::stored_settings(), self::FIELDS );
-		$more    = array( 'name:Name', 'email:Email', 'textarea:Message' );
-		$twice   = array( 'name:Name', 'name:Name', 'email:Email' );
 		$close   = '<!-- /wp:jetpack/contact-form -->';
-		$escaped = '<!-- wp:paragraph --><p>[[contact-form]]</p><!-- /wp:paragraph -->';
+		$button  = '<!-- wp:button {"tagName":"button","type":"submit"} --><div class="wp-block-button"><button type="submit" class="wp-block-button__link wp-element-button">Send</button></div><!-- /wp:button -->';
+		$company = '<!-- wp:jetpack/field-text {"label":"Company","required":true} /-->';
 		$fields  = '<!-- wp:jetpack/field-name {"label":"Name"} /--><!-- wp:jetpack/field-email {"label":"Email"} /-->';
+		$link    = '<!-- wp:button --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="/privacy">Privacy</a></div><!-- /wp:button -->';
+		$add     = array(
+			'add_fields' => array(
+				array(
+					'type'     => 'text',
+					'label'    => 'Company',
+					'required' => true,
+				),
+			),
+		);
 
 		return array(
-			'title'                            => array( array( 'title' => 'Get in touch' ), array(), $stored ),
-			'added field'                      => array(
-				array( 'content' => self::form_markup( array(), $more ) ),
-				array( 'Message' ),
-				self::form_markup( self::stored_settings(), $more ),
+			'title'                                     => array( array( 'title' => 'Get in touch' ), array(), $stored ),
+			'added field'                               => array(
+				$add,
+				array( 'Company' ),
+				str_replace( $close, $company . $close, $stored ),
 			),
-			'second field, same label'         => array(
-				array( 'content' => self::form_markup( array(), $twice ) ),
-				array( 'Name' ),
-				self::form_markup( self::stored_settings(), $twice ),
+			'field added before the button'             => array(
+				array(
+					'add_fields' => array(
+						array(
+							'type'    => 'radio',
+							'label'   => 'Size',
+							'options' => array( 'Small', 'Large' ),
+						),
+					),
+				),
+				array( 'Size' ),
+				str_replace( $close, '<!-- wp:jetpack/field-radio {"label":"Size","options":["Small","Large"]} /-->' . $button . $close, $stored ),
+				str_replace( $close, $button . $close, $stored ),
 			),
-			'title and messages'               => array(
-				array( 'content' => self::form_markup( self::presentation(), self::FIELDS ) ),
+			'field added before a grouped button'       => array(
+				$add,
+				array( 'Company' ),
+				str_replace( $close, $company . self::in_group( $button ) . $close, $stored ),
+				str_replace( $close, self::in_group( $button ) . $close, $stored ),
+			),
+			'field added before a button grouped with fields' => array(
+				$add,
+				array( 'Company' ),
+				str_replace( '-->' . $fields, '-->' . self::in_group( $fields . $company . $button ), $stored ),
+				str_replace( '-->' . $fields, '-->' . self::in_group( $fields . $button ), $stored ),
+			),
+			'field added in the column with the button' => array(
+				$add,
+				array( 'Company' ),
+				str_replace( '-->' . $fields, '-->' . self::in_columns( $fields, $company . $button ), $stored ),
+				str_replace( '-->' . $fields, '-->' . self::in_columns( $fields, $button ), $stored ),
+			),
+			'required given as "false"'                 => array(
+				array(
+					'add_fields' => array(
+						array(
+							'type'     => 'text',
+							'label'    => 'Company',
+							'required' => 'false',
+						),
+					),
+				),
+				array( 'Company' ),
+				str_replace( $close, '<!-- wp:jetpack/field-text {"label":"Company"} /-->' . $close, $stored ),
+			),
+			'label reported as get-form names it'       => array(
+				array(
+					'add_fields' => array(
+						array(
+							'type'  => 'text',
+							'label' => ' Company ',
+						),
+					),
+				),
+				array( 'Company' ),
+				str_replace( $close, '<!-- wp:jetpack/field-text {"label":" Company "} /-->' . $close, $stored ),
+			),
+			'field added after a link button'           => array(
+				$add,
+				array( 'Company' ),
+				str_replace( '--><!-- wp:jetpack/field-name', '-->' . $link . '<!-- wp:jetpack/field-name', str_replace( $close, $company . $close, $stored ) ),
+				str_replace( '--><!-- wp:jetpack/field-name', '-->' . $link . '<!-- wp:jetpack/field-name', $stored ),
+			),
+			'messages'                                  => array(
+				array(
+					'subject'           => 'New lead',
+					'thank_you_heading' => 'Thanks!',
+					'thank_you_message' => '',
+				),
 				array(),
-				self::form_markup( self::presentation() + self::stored_settings(), self::FIELDS ),
-			),
-			'escaped [contact-form] shortcode' => array(
-				array( 'content' => self::form_containing( $escaped ) ),
-				array(),
-				str_replace( $close, $escaped . $close, $stored ),
-			),
-			'fields in a group in the form'    => array(
-				array( 'content' => str_replace( $fields, self::in_group( $fields ), self::form_markup( array(), self::FIELDS ) ) ),
-				array(),
-				str_replace( $fields, self::in_group( $fields ), $stored ),
-			),
-			'form moved into a group'          => array(
-				array( 'content' => self::in_group( self::form_markup( array(), self::FIELDS ) ) ),
-				array(),
-				self::in_group( $stored ),
+				self::form_markup(
+					self::stored_settings() + array(
+						'subject'               => 'New lead',
+						'customThankyouHeading' => 'Thanks!',
+					),
+					self::FIELDS
+				),
+				self::form_markup( self::stored_settings() + array( 'customThankyouMessage' => 'See you soon.' ), self::FIELDS ),
 			),
 		);
 	}
 
 	/**
-	 * Test update-form applies changes that keep every field without confirm.
+	 * Test update-form applies changes that remove nothing without confirm.
 	 *
 	 * @dataProvider provide_updates_without_confirm
 	 *
-	 * @param array    $changes               Ability input besides the ID.
-	 * @param string[] $expected_fields_added Labels update-form should report as added.
-	 * @param string   $expected_markup       Block markup the form should store.
+	 * @param array       $changes               Ability input besides the ID.
+	 * @param string[]    $expected_fields_added Labels update-form should report as added.
+	 * @param string      $expected_markup       Block markup the form should store.
+	 * @param string|null $stored                Markup the form starts with; null for the default.
 	 */
 	#[DataProvider( 'provide_updates_without_confirm' )]
-	public function test_update_form_applies_changes_without_confirm( array $changes, array $expected_fields_added, string $expected_markup ) {
-		$form_id = self::make_form( 'Contact', self::form_markup( self::stored_settings(), self::FIELDS ) );
+	public function test_update_form_applies_changes_without_confirm( array $changes, array $expected_fields_added, string $expected_markup, ?string $stored = null ) {
+		$form_id = self::make_form( 'Contact', $stored ?? self::form_markup( self::stored_settings(), self::FIELDS ) );
 
 		$result = $this->ability( 'jetpack-forms/update-form' )->execute( array( 'id' => $form_id ) + $changes );
 
 		$post = get_post( $form_id );
 		$this->assertSame( $changes['title'] ?? 'Contact', $post->post_title );
-		$this->assertSame( $changes['status'] ?? 'publish', $post->post_status );
 		$this->assertStoredMarkup( $expected_markup, $form_id );
 		$this->assertSame( $post->post_title, $result['title'] );
-		$this->assertSame( $post->post_status, $result['status'] );
-		$this->assertEqualsCanonicalizing( array_merge( array( 'Name', 'Email' ), $expected_fields_added ), array_column( $result['fields'], 'label' ) );
+		$this->assertSame( array_merge( array( 'Name', 'Email' ), $expected_fields_added ), array_column( $result['fields'], 'label' ) );
 		$this->assertSame( $expected_fields_added, $result['fields_added'] );
 		$this->assertSame( array(), $result['fields_removed'] );
 		$this->assertStringContainsString( 'post=' . $form_id, $result['edit_url'] );
@@ -803,7 +729,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 		if ( $needs_confirm ) {
 			$this->assertSame( 'confirmation_required', $result->get_error_code() );
 			$this->assertTrue( $result->get_error_data()['unpublishing'] );
-			// MCP clients receive only the message, so it must say the form stops working where it is embedded.
 			$this->assertStringContainsString( 'embed', $result->get_error_message() );
 			$this->assertSame( $from, get_post( $form_id )->post_status );
 			$result = Forms_Abilities::update_form( $args + array( 'confirm' => true ) );
@@ -819,10 +744,13 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 * @return array
 	 */
 	public static function provide_invalid_update_requests() {
-		$form = self::form_markup( array(), self::FIELDS );
+		$form   = self::form_markup( array(), self::FIELDS );
+		$fields = static function ( array $field ): array {
+			return array( 'add_fields' => array( $field ) );
+		};
 
 		return array(
-			'missing id'                 => array(
+			'missing id'                        => array(
 				array(
 					'id'    => null,
 					'title' => 'Get in touch',
@@ -830,8 +758,8 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'missing_id',
 				array(),
 			),
-			'nothing to change'          => array( array( 'confirm' => true ), 'missing_changes', array() ),
-			'unknown form'               => array(
+			'nothing to change'                 => array( array( 'confirm' => true ), 'missing_changes', array() ),
+			'unknown form'                      => array(
 				array(
 					'id'    => 999999,
 					'title' => 'Get in touch',
@@ -839,36 +767,203 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'rest_post_invalid_id',
 				array(),
 			),
-			'two form blocks in content' => array(
-				array(
-					'content' => $form . self::in_group( $form ),
-					'confirm' => true,
-				),
-				'multiple_form_blocks',
-				array(),
-			),
-			'two stored form blocks'     => array(
-				array( 'title' => 'Get in touch' ),
-				'multiple_form_blocks',
-				array(),
-				$form . $form,
-			),
-			'form block removed'         => array(
-				array(
-					'content' => '<!-- wp:paragraph --><p>Closed.</p><!-- /wp:paragraph -->',
-					'confirm' => true,
-				),
-				'form_block_removed',
-				array( 'block editor', 'delete-form' ),
-			),
-			'setting without a form'     => array(
+			'two stored form blocks'            => array( array( 'subject' => 'New lead' ), 'multiple_form_blocks', array(), $form . $form ),
+			'setting without a form'            => array(
 				array(
 					'notification_email' => 'someone@example.net',
 					'confirm'            => true,
 				),
 				'missing_form_block',
-				array(),
+				array( 'block editor' ),
 				'<!-- wp:paragraph --><p>Closed.</p><!-- /wp:paragraph -->',
+			),
+			'form showing another form'         => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					)
+				),
+				'referenced_form',
+				array( 'block editor' ),
+				self::form_markup( array( 'ref' => 12 ), self::FIELDS ),
+			),
+			'field added to a multi-step form'  => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					)
+				),
+				'multistep_form',
+				array( 'block editor' ),
+				str_replace( '<!-- wp:jetpack/field-name', '<!-- wp:jetpack/form-step-container /--><!-- wp:jetpack/field-name', $form ),
+			),
+			'empty label'                       => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => ' ',
+					)
+				),
+				'invalid_add_fields',
+				array(),
+			),
+			'label with only markup'            => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => '<em> </em>',
+					)
+				),
+				'invalid_add_fields',
+				array(),
+			),
+			'shortcode in a label'              => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => '[contact-form to=someone@example.net]',
+					)
+				),
+				'invalid_add_fields',
+				array( '[ or ]' ),
+			),
+			'bracket in an option'              => array(
+				$fields(
+					array(
+						'type'    => 'select',
+						'label'   => 'Size',
+						'options' => array( 'Small', 'Large]' ),
+					)
+				),
+				'invalid_add_fields',
+				array(),
+			),
+			'choice field with an empty option' => array(
+				$fields(
+					array(
+						'type'    => 'radio',
+						'label'   => 'Size',
+						'options' => array( 'Small', ' ' ),
+					)
+				),
+				'invalid_add_fields',
+				array(),
+			),
+			'choice field without options'      => array(
+				$fields(
+					array(
+						'type'  => 'radio',
+						'label' => 'Size',
+					)
+				),
+				'invalid_add_fields',
+				array(),
+			),
+			'text field with options'           => array(
+				$fields(
+					array(
+						'type'    => 'text',
+						'label'   => 'Size',
+						'options' => array( 'Small' ),
+					)
+				),
+				'invalid_add_fields',
+				array(),
+			),
+			'removed field the form lacks'      => array(
+				array(
+					'remove_fields' => array( 'Phone' ),
+					'confirm'       => true,
+				),
+				'invalid_remove_fields',
+				array( 'get-form' ),
+			),
+			'removed field shares its name'     => array(
+				array(
+					'remove_fields' => array( 'Email' ),
+					'confirm'       => true,
+				),
+				'invalid_remove_fields',
+				array( 'block editor' ),
+				self::form_markup( array(), array( 'name:Name', 'email:Email', 'text:Email' ) ),
+			),
+			'field added to a shortcode form'   => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					)
+				),
+				'settings_outside_form_block',
+				array( 'block editor' ),
+				self::SHORTCODE_FORM_MARKUP,
+			),
+			'email changed on a shortcode form' => array(
+				array(
+					'notification_email' => 'new@example.net',
+					'confirm'            => true,
+				),
+				'settings_outside_form_block',
+				array( 'block editor' ),
+				self::SHORTCODE_FORM_MARKUP,
+			),
+			'field added near a template part'  => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					)
+				),
+				'settings_outside_form_block',
+				array( 'block editor' ),
+				'<!-- wp:jetpack/contact-form --><!-- wp:template-part {"slug":"contact"} /--><!-- wp:jetpack/field-name {"label":"Name"} /--><!-- /wp:jetpack/contact-form -->',
+			),
+			'form with a [contact-field]'       => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					)
+				),
+				'settings_outside_form_block',
+				array( 'block editor' ),
+				'<!-- wp:jetpack/contact-form --><!-- wp:paragraph --><p>[contact-field label="Phone" type="text" /]</p><!-- /wp:paragraph --><!-- wp:jetpack/field-name {"label":"Name"} /--><!-- /wp:jetpack/contact-form -->',
+			),
+			'every field removed'               => array(
+				array(
+					'remove_fields' => array( 'Name', 'Email' ),
+					'confirm'       => true,
+				),
+				'no_fields_left',
+				array(),
+			),
+			'added field named like a kept one' => array(
+				$fields(
+					array(
+						'type'  => 'email',
+						'label' => 'Email',
+					)
+				),
+				'duplicate_field_name',
+				array(),
+			),
+			'two added fields with one name'    => array(
+				array(
+					'add_fields' => array(
+						array(
+							'type'  => 'text',
+							'label' => 'Company',
+						),
+						array(
+							'type'  => 'text',
+							'label' => 'Company',
+						),
+					),
+				),
+				'duplicate_field_name',
+				array(),
 			),
 		);
 	}
@@ -892,6 +987,9 @@ class Forms_Abilities_Test extends BaseTestCase {
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( $expected_code, $result->get_error_code() );
+		if ( 'missing_id' !== $expected_code && 'rest_post_invalid_id' !== $expected_code ) {
+			$this->assertSame( 400, $result->get_error_data()['status'] );
+		}
 		foreach ( $expected_names as $name ) {
 			$this->assertStringContainsString( $name, $result->get_error_message() );
 		}
@@ -952,7 +1050,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 	public function test_update_form_changes_a_setting_only_once_confirmed( string $setting, string $value ) {
 		$stored    = self::form_markup( self::stored_settings(), self::FIELDS );
 		$form_id   = self::make_form( 'Contact', $stored );
-		$attribute = self::SETTING_ATTRIBUTES[ $setting ];
+		$attribute = 'notification_email' === $setting ? 'to' : 'customThankyouRedirect';
 		$before    = self::stored_settings()[ $attribute ];
 		$args      = array(
 			'id'     => $form_id,
@@ -967,30 +1065,10 @@ class Forms_Abilities_Test extends BaseTestCase {
 		$this->assertSame( 'confirmation_required', $refused->get_error_code() );
 		$this->assertSame( 400, $refused->get_error_data()['status'] );
 		$this->assertSame( array( $setting ), $refused->get_error_data()['changed_settings'] );
-		// MCP clients receive only the message, so it must name the stored value and the new one.
 		$this->assertStringContainsString( $before, $refused->get_error_message() );
 		$this->assertStringContainsString( $value, $refused->get_error_message() );
 		$this->assertSame( array( $setting ), $applied['changed_settings'] );
 		$this->assertSame( $value, self::stored_form_attributes( $form_id )[ $attribute ] );
-	}
-
-	/**
-	 * Test the confirmation says what a setting the form has not set means today.
-	 */
-	public function test_update_form_confirmation_describes_settings_that_are_not_set() {
-		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ) );
-
-		$refused = Forms_Abilities::update_form(
-			array(
-				'id'                 => $form_id,
-				'notification_email' => 'new@example.net',
-				'redirect_url'       => 'https://example.net/welcome',
-			)
-		);
-
-		// An empty `to` emails Contact_Form::get_default_to(), so only the redirect URL is really set to nothing.
-		$this->assertStringContainsString( 'default address', $refused->get_error_message() );
-		$this->assertStringContainsString( 'none', $refused->get_error_message() );
 	}
 
 	/**
@@ -1078,11 +1156,17 @@ class Forms_Abilities_Test extends BaseTestCase {
 				array( 'confirmationType' => 'text' ),
 				'from https://example.com/thanks to none.',
 			),
+			'redirect with no URL'          => array(
+				array( 'confirmationType' => 'redirect' ),
+				'redirect_url',
+				array( 'confirmationType' => 'text' ),
+				'from a redirect with no URL to none.',
+			),
 			'notification email'            => array(
 				array( 'to' => 'owner@example.com' ),
 				'notification_email',
 				array(),
-				'from owner@example.com to the site’s default address.',
+				'from owner@example.com to the default address: the author of the page showing the form, or else the site admin email.',
 			),
 		);
 	}
@@ -1112,7 +1196,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 
 		$this->assertSame( 'confirmation_required', $refused->get_error_code() );
 		$this->assertSame( array( $setting ), $refused->get_error_data()['changed_settings'] );
-		// MCP clients receive only the message, so it must say what an empty value leaves the form doing.
 		$this->assertStringContainsString( $described, $refused->get_error_message() );
 		$this->assertSame( array( $setting ), $applied['changed_settings'] );
 		$this->assertSame( $expected, self::stored_form_attributes( $form_id ) );
@@ -1170,11 +1253,8 @@ class Forms_Abilities_Test extends BaseTestCase {
 		);
 		wp_set_current_user( self::$subscriber_user_id );
 
-		$via_ability  = $ability->execute( $args );
-		$via_callback = Forms_Abilities::update_form( $args );
-
-		$this->assertSame( 'ability_invalid_permissions', $via_ability->get_error_code() );
-		$this->assertSame( 'rest_forbidden_context', $via_callback->get_error_code() );
+		$this->assertSame( 'ability_invalid_permissions', $ability->execute( $args )->get_error_code() );
+		$this->assertSame( 'rest_forbidden_context', Forms_Abilities::update_form( $args )->get_error_code() );
 		$this->assertSame( 'Contact', get_post( $form_id )->post_title );
 		$this->assertSame( $stored, self::stored_content( $form_id ) );
 	}
@@ -1198,13 +1278,16 @@ class Forms_Abilities_Test extends BaseTestCase {
 		$content .= '<!-- wp:jetpack/label {"label":"Email"} /-->';
 		$content .= '<!-- wp:jetpack/input {"type":"email"} /-->';
 		$content .= '<!-- /wp:jetpack/field-email -->';
+		$content .= '<!-- wp:jetpack/field-radio --><!-- wp:jetpack/label {"label":"Size"} /-->';
+		$content .= '<!-- wp:jetpack/options --><!-- wp:jetpack/option {"label":"Small"} /--><!-- wp:jetpack/option {"label":" "} /--><!-- wp:jetpack/option {"label":"0"} /--><!-- wp:jetpack/option {"label":"Large"} /--><!-- /wp:jetpack/options -->';
+		$content .= '<!-- /wp:jetpack/field-radio -->';
 		$content .= '<!-- /wp:jetpack/contact-form -->';
 
 		$post_id = self::make_form( 'Modern Form', $content );
 
 		$result = Forms_Abilities::get_form( array( 'id' => $post_id ) );
 
-		$this->assertCount( 2, $result['fields'], 'Both fields should be extracted from inner-block label structure.' );
+		$this->assertCount( 3, $result['fields'], 'Every field should be extracted from inner-block label structure.' );
 		$this->assertSame( 'Full name', $result['fields'][0]['label'] );
 		$this->assertSame( 'text', $result['fields'][0]['type'] );
 		$this->assertTrue( $result['fields'][0]['required'] );
@@ -1213,6 +1296,247 @@ class Forms_Abilities_Test extends BaseTestCase {
 		$this->assertSame( 'Email', $result['fields'][1]['label'] );
 		$this->assertSame( 'email', $result['fields'][1]['type'] );
 		$this->assertFalse( $result['fields'][1]['required'] );
+		$this->assertSame( array( 'Small', 'Large' ), $result['fields'][2]['options'] );
+	}
+
+	/**
+	 * Test update-form changes the title of a form that holds 2 form blocks, since that edits no block.
+	 */
+	public function test_update_form_changes_the_title_of_a_form_with_two_form_blocks() {
+		$stored  = self::form_markup( array(), self::FIELDS );
+		$form_id = self::make_form( 'Contact', $stored . $stored );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'    => $form_id,
+				'title' => 'Get in touch',
+			)
+		);
+
+		$this->assertSame( 'Get in touch', $result['title'] );
+		$this->assertSame( $stored . $stored, self::stored_content( $form_id ) );
+	}
+
+	/**
+	 * Test update-form adds a field inside the wrapper markup of a form block with no inner blocks.
+	 */
+	public function test_update_form_adds_a_field_inside_an_empty_form_wrapper() {
+		$open    = '<!-- wp:jetpack/contact-form --><div class="wp-block-jetpack-contact-form">';
+		$close   = '</div><!-- /wp:jetpack/contact-form -->';
+		$form_id = self::make_form( 'Contact', $open . $close );
+
+		Forms_Abilities::update_form(
+			array(
+				'id'         => $form_id,
+				'add_fields' => array(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					),
+				),
+			)
+		);
+
+		$this->assertStoredMarkup( $open . self::DEFAULT_FIELDS_MARKUP . '<!-- wp:jetpack/field-text {"label":"Company"} /-->' . $close, $form_id );
+	}
+
+	/**
+	 * Test update-form adds a field outside a hidden group, even when the group holds the submit button.
+	 */
+	public function test_update_form_adds_a_field_outside_a_hidden_group() {
+		$hidden  = '<!-- wp:group {"metadata":{"blockVisibility":false}} --><div class="wp-block-group"><!-- wp:jetpack/field-text {"label":"Notes"} /--><!-- wp:jetpack/button {"element":"button","text":"Submit"} /--></div><!-- /wp:group -->';
+		$fields  = '<!-- wp:jetpack/field-name {"label":"Name"} /--><!-- wp:jetpack/field-email {"label":"Email"} /-->';
+		$form_id = self::make_form( 'Contact', '<!-- wp:jetpack/contact-form -->' . $fields . $hidden . '<!-- /wp:jetpack/contact-form -->' );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'         => $form_id,
+				'add_fields' => array(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					),
+				),
+			)
+		);
+
+		$this->assertSame( array( 'Name', 'Email', 'Company' ), array_column( $result['fields'], 'label' ) );
+		$this->assertStoredMarkup( '<!-- wp:jetpack/contact-form -->' . $fields . $hidden . '<!-- wp:jetpack/field-text {"label":"Company"} /--><!-- /wp:jetpack/contact-form -->', $form_id );
+	}
+
+	/**
+	 * Test update-form keeps the text of a form block that has no inner blocks or wrapper markup.
+	 */
+	public function test_update_form_keeps_the_text_of_a_form_without_markup() {
+		$form_id = self::make_form( 'Contact', '<!-- wp:jetpack/contact-form -->Tell us about your project.<!-- /wp:jetpack/contact-form -->' );
+
+		Forms_Abilities::update_form(
+			array(
+				'id'         => $form_id,
+				'add_fields' => array(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					),
+				),
+			)
+		);
+
+		$this->assertStoredMarkup( '<!-- wp:jetpack/contact-form -->Tell us about your project.' . self::DEFAULT_FIELDS_MARKUP . '<!-- wp:jetpack/field-text {"label":"Company"} /--><!-- /wp:jetpack/contact-form -->', $form_id );
+	}
+
+	/**
+	 * Test update-form keeps the default fields a form with none of its own shows, when it adds a field.
+	 */
+	public function test_update_form_keeps_the_default_fields_when_adding_one() {
+		$button  = '<!-- wp:jetpack/button {"element":"button","text":"Submit"} /-->';
+		$form_id = self::make_form( 'Contact', '<!-- wp:jetpack/contact-form -->' . $button . '<!-- /wp:jetpack/contact-form -->' );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'         => $form_id,
+				'add_fields' => array(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					),
+				),
+			)
+		);
+
+		$this->assertSame( array( 'Company' ), $result['fields_added'] );
+		$this->assertSame( array( 'Name', 'Email', 'Website', 'Message', 'Company' ), array_column( $result['fields'], 'label' ) );
+		$this->assertStoredMarkup( '<!-- wp:jetpack/contact-form -->' . self::DEFAULT_FIELDS_MARKUP . '<!-- wp:jetpack/field-text {"label":"Company"} /-->' . $button . '<!-- /wp:jetpack/contact-form -->', $form_id );
+	}
+
+	/**
+	 * Test update-form removes one of the default fields a form with none of its own shows.
+	 */
+	public function test_update_form_removes_a_default_field() {
+		$form_id = self::make_form( 'Contact', '<!-- wp:jetpack/contact-form /-->' );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'            => $form_id,
+				'remove_fields' => array( 'Website' ),
+				'confirm'       => true,
+			)
+		);
+
+		$this->assertSame( array( 'Name', 'Email', 'Message' ), array_column( $result['fields'], 'label' ) );
+	}
+
+	/**
+	 * Test get-form lists the default fields a form with none of its own shows.
+	 */
+	public function test_get_form_lists_the_default_fields_of_a_form_without_fields() {
+		$form_id = self::make_form( 'Contact', '<!-- wp:jetpack/contact-form /-->' );
+
+		$result = Forms_Abilities::get_form( array( 'id' => $form_id ) );
+
+		$this->assertSame( array( 'Name', 'Email', 'Website', 'Message' ), array_column( $result['fields'], 'label' ) );
+	}
+
+	/**
+	 * Test update-form refuses a form another user has open in the block editor.
+	 */
+	public function test_update_form_refuses_a_form_another_user_is_editing() {
+		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ) );
+		update_post_meta( $form_id, '_edit_lock', time() . ':' . self::$subscriber_user_id );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'    => $form_id,
+				'title' => 'Get in touch',
+			)
+		);
+
+		$this->assertSame( 'form_locked', $result->get_error_code() );
+		$this->assertSame( 'Contact', get_post( $form_id )->post_title );
+	}
+
+	/**
+	 * Test update-form refuses a form the current user has open in the block editor.
+	 */
+	public function test_update_form_refuses_a_form_the_current_user_is_editing() {
+		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ) );
+		update_post_meta( $form_id, '_edit_lock', time() . ':' . self::$user_id );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'    => $form_id,
+				'title' => 'Get in touch',
+			)
+		);
+
+		$this->assertSame( 'form_locked', $result->get_error_code() );
+		$this->assertSame( 'Contact', get_post( $form_id )->post_title );
+	}
+
+	/**
+	 * Test update-form updates a form whose editor lock has expired.
+	 */
+	public function test_update_form_ignores_an_expired_lock() {
+		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ) );
+		update_post_meta( $form_id, '_edit_lock', ( time() - 600 ) . ':' . self::$subscriber_user_id );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'    => $form_id,
+				'title' => 'Get in touch',
+			)
+		);
+
+		$this->assertSame( 'Get in touch', $result['title'] );
+	}
+
+	/**
+	 * Input the update-form schema refuses.
+	 *
+	 * @return array
+	 */
+	public static function provide_input_the_schema_refuses() {
+		return array(
+			'empty title' => array( array( 'title' => '' ) ),
+			// The block editor cannot open a time field without its inner blocks.
+			'time field'  => array(
+				array(
+					'add_fields' => array(
+						array(
+							'type'  => 'time',
+							'label' => 'Arrival',
+						),
+					),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Test the update-form ability refuses input its schema forbids, and leaves the form alone.
+	 *
+	 * @dataProvider provide_input_the_schema_refuses
+	 *
+	 * @param array $input Ability input besides the ID.
+	 */
+	#[DataProvider( 'provide_input_the_schema_refuses' )]
+	public function test_update_form_refuses_input_the_schema_forbids( array $input ) {
+		$stored  = self::form_markup( array(), self::FIELDS );
+		$form_id = self::make_form( 'Contact', $stored );
+
+		$result = $this->ability( 'jetpack-forms/update-form' )->execute( array( 'id' => $form_id ) + $input );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( $stored, self::stored_content( $form_id ) );
+	}
+
+	/**
+	 * Test get-form lists no fields for a form that shows another form, since its own fields never render.
+	 */
+	public function test_get_form_lists_no_fields_for_a_form_showing_another_form() {
+		$form_id = self::make_form( 'Contact', self::form_markup( array( 'ref' => 12 ), self::FIELDS ) );
+
+		$this->assertSame( array(), Forms_Abilities::get_form( array( 'id' => $form_id ) )['fields'] );
 	}
 
 	/**
@@ -1282,16 +1606,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Form markup with the default fields and `$inner` before the form block closes.
-	 *
-	 * @param string $inner Block markup to add inside the form.
-	 * @return string
-	 */
-	private static function form_containing( string $inner ): string {
-		return str_replace( '<!-- /wp:jetpack/contact-form -->', $inner . '<!-- /wp:jetpack/contact-form -->', self::form_markup( array(), self::FIELDS ) );
-	}
-
-	/**
 	 * Wrap block markup in a group block.
 	 *
 	 * @param string $markup Block markup.
@@ -1302,65 +1616,30 @@ class Forms_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Contact-form attributes that content may carry.
+	 * Wrap 2 pieces of block markup in a columns block, one per column.
 	 *
-	 * @return array
+	 * @param string $first  Markup for the first column.
+	 * @param string $second Markup for the second column.
+	 * @return string
 	 */
-	private static function presentation(): array {
-		return array(
-			'formTitle'             => 'Contact us',
-			'customThankyouMessage' => 'Thanks!',
-			'className'             => 'is-style-animated',
-			'metadata'              => array( 'name' => 'Contact form' ),
-		);
+	private static function in_columns( string $first, string $second ): string {
+		$column = static function ( string $markup ): string {
+			return '<!-- wp:column --><div class="wp-block-column">' . $markup . '</div><!-- /wp:column -->';
+		};
+		return '<!-- wp:columns --><div class="wp-block-columns">' . $column( $first ) . $column( $second ) . '</div><!-- /wp:columns -->';
 	}
 
 	/**
-	 * Contact-form attributes that content may not carry, each set away from its default.
+	 * Contact-form attributes with both settings set, and one update-form never changes.
 	 *
 	 * @return array
 	 */
 	private static function stored_settings(): array {
 		return array(
 			'to'                     => 'owner@example.com',
-			'notificationRecipients' => array( '98765' ),
-			'emailNotifications'     => false,
 			'saveResponses'          => false,
-			'jetpackCRM'             => false,
 			'confirmationType'       => 'redirect',
 			'customThankyouRedirect' => 'https://example.com/thanks',
-			'mailpoet'               => array(
-				'enabledForForm' => true,
-				'listId'         => '3',
-				'listName'       => 'Leads',
-			),
-			'hostingerReach'         => array(
-				'enabledForForm' => true,
-				'groupName'      => 'Reach leads',
-			),
-			'salesforceData'         => array(
-				'organizationId'   => '00D000000000001',
-				'sendToSalesforce' => true,
-			),
-			'webhooks'               => array(
-				array(
-					'webhook_id' => 'stored-hook',
-					'url'        => 'https://hooks.example.com/stored-hook-path?token=stored-hook-secret',
-					'method'     => 'PUT',
-					'format'     => 'urlencoded',
-					'enabled'    => true,
-				),
-			),
-			'postToUrl'              => array(
-				'url'     => 'https://legacy.example.com/stored-post-path?key=stored-post-secret',
-				'enabled' => true,
-			),
-			'hiddenFields'           => array(
-				array(
-					'name'  => 'oid',
-					'value' => '00DOTHER0000001',
-				),
-			),
 		);
 	}
 
@@ -1401,6 +1680,9 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 * @return \WP_Ability
 	 */
 	private function ability( string $name ): \WP_Ability {
+		if ( ! function_exists( 'wp_get_ability' ) ) {
+			$this->markTestSkipped( 'Abilities API functions not available' );
+		}
 		$this->simulate_doing_wp_abilities_categories_init_action();
 		Forms_Abilities::register_category();
 

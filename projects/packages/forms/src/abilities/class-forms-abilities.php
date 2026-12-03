@@ -10,11 +10,9 @@
 
 namespace Automattic\Jetpack\Forms\Abilities;
 
-use Automattic\Jetpack\Extensions\Contact_Form\Contact_Form_Block;
 use Automattic\Jetpack\Forms\ContactForm\Contact_Form;
 use Automattic\Jetpack\Forms\ContactForm\Contact_Form_Plugin;
 use Automattic\Jetpack\Forms\ContactForm\Response_Export_Link;
-use Automattic\Jetpack\Forms\ContactForm\Util;
 use Automattic\Jetpack\WP_Abilities\Registrar;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -68,34 +66,23 @@ class Forms_Abilities extends Registrar {
 	const DEFAULT_FORM_CONTENT = '<!-- wp:jetpack/contact-form --><!-- wp:jetpack/button {"element":"button","text":"Submit","lock":{"remove":true}} /--><!-- /wp:jetpack/contact-form -->';
 
 	/**
-	 * Attributes the jetpack/contact-form block may carry in block content that update-form saves.
-	 * Every other attribute stays out of get-form's content and keeps its stored value.
+	 * Field types update-form can add. Each has an editor migration for a field block without inner blocks.
 	 */
-	const CONTENT_ATTRIBUTES = array(
-		'formTitle',
-		'subject',
-		'customThankyouHeading',
-		'customThankyouMessage',
-		'disableGoBack',
-		'disableSummary',
-		'stepTransition',
-		'variationName',
-		'className',
-		'align',
-		'layout',
-		'style',
-		'backgroundColor',
-		'textColor',
-		'gradient',
-		'borderColor',
-		'lock',
-		'metadata',
-	);
+	const FIELD_TYPES = array( 'text', 'name', 'email', 'url', 'telephone', 'textarea', 'number', 'date', 'checkbox', 'radio', 'checkbox-multiple', 'select' );
 
 	/**
-	 * Inputs of update-form that change where a form sends people or emails.
+	 * Field types that need options.
 	 */
-	const SETTING_INPUTS = array( 'notification_email', 'redirect_url' );
+	const OPTION_FIELD_TYPES = array( 'radio', 'checkbox-multiple', 'select' );
+
+	/**
+	 * Inputs of update-form that set a message, by the contact-form attribute that stores it.
+	 */
+	const MESSAGE_INPUTS = array(
+		'subject'           => 'subject',
+		'thank_you_heading' => 'customThankyouHeading',
+		'thank_you_message' => 'customThankyouMessage',
+	);
 
 	/**
 	 * Register the category and abilities.
@@ -227,7 +214,7 @@ class Forms_Abilities extends Registrar {
 	private static function spec_get_form(): array {
 		return array(
 			'label'               => __( 'Get form details', 'jetpack-forms' ),
-			'description'         => 'Get a single form with its fields, status, edit URL, and block content. Content is the markup to edit and send back to update-form; it leaves out the form block attributes that decide where responses go, whether they are kept, and where visitors are sent. Fields lists only what the form submits, so it leaves out field blocks hidden on every device.',
+			'description'         => 'Get a single form with its fields, status, and edit URL. Fields lists what the form block itself renders, in order, as plain text: no fields hidden on every device or outside the form block, and none for a form that shows another form (ref). update-form\'s remove_fields names fields by their label here, or by their type when they have none.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'id' ),
@@ -309,7 +296,7 @@ class Forms_Abilities extends Registrar {
 	private static function spec_update_form(): array {
 		return array(
 			'label'               => __( 'Update a form', 'jetpack-forms' ),
-			'description'         => 'Change the title, fields, messages, status, notification email, or redirect URL of an existing form. Pass only what should change. Content replaces the whole block content of the form: start from the content get-form returns and change only what you need, keeping its one jetpack/contact-form block. That block may only carry these attributes: ' . implode( ', ', self::CONTENT_ATTRIBUTES ) . '. Everything else about where responses go — saving them, Jetpack CRM, MailPoet, Hostinger Reach, Salesforce, webhooks — stays as stored, and is changed by the site owner in the block editor. Removing a field, unpublishing the form, or changing the notification email or the redirect URL, fails with confirmation_required until the site owner agrees and you call again with confirm set to true; the notification email and the redirect URL also need a site administrator. Unpublishing matters because every page that embeds the form shows an error in its place.',
+			'description'         => 'Change the title, status, fields, messages, notification email, or redirect URL of an existing form. Pass only what should change. Removing a field, unpublishing the form, or changing the notification email or the redirect URL fails with confirmation_required until the site owner agrees and you call again with confirm set to true. The notification email and the redirect URL also need a site administrator. Unpublishing matters because visitors no longer see the form on any page that embeds it. Anything else, such as the layout or other places responses go, is changed by the site owner in the block editor.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'id' ),
@@ -317,23 +304,67 @@ class Forms_Abilities extends Registrar {
 					'id'                 => array(
 						'type'        => 'integer',
 						'description' => 'The form ID.',
+						'minimum'     => 1,
 					),
 					'title'              => array(
 						'type'        => 'string',
 						'description' => 'The new form title.',
-					),
-					'content'            => array(
-						'type'        => 'string',
-						'description' => 'Full block content for the form. Replaces the existing content.',
+						'minLength'   => 1,
 					),
 					'status'             => array(
 						'type'        => 'string',
 						'description' => 'The new form status.',
 						'enum'        => self::CREATE_FORM_STATUSES,
 					),
+					'add_fields'         => array(
+						'type'        => 'array',
+						'description' => 'Fields to add before the submit button. Not available for multi-step forms.',
+						'items'       => array(
+							'type'                 => 'object',
+							'required'             => array( 'type', 'label' ),
+							'properties'           => array(
+								'type'     => array(
+									'type'        => 'string',
+									'description' => 'The field type.',
+									'enum'        => self::FIELD_TYPES,
+								),
+								'label'    => array(
+									'type'        => 'string',
+									'description' => 'The field label. Cannot contain [ or ].',
+								),
+								'required' => array(
+									'type'        => 'boolean',
+									'description' => 'Whether visitors must fill in the field.',
+								),
+								'options'  => array(
+									'type'        => 'array',
+									'description' => 'The choices of a radio, checkbox-multiple or select field. Cannot contain [ or ].',
+									'items'       => array( 'type' => 'string' ),
+								),
+							),
+							'additionalProperties' => false,
+						),
+					),
+					'remove_fields'      => array(
+						'type'        => 'array',
+						'description' => 'Names of the fields to remove, as get-form lists them: the label, or the type for a field with no label. Needs confirm.',
+						'items'       => array( 'type' => 'string' ),
+					),
+					'subject'            => array(
+						'type'        => 'string',
+						'description' => 'The subject of the notification email. Empty uses the default subject.',
+					),
+					'thank_you_heading'  => array(
+						'type'        => 'string',
+						'description' => 'The heading visitors see after they submit, unless the form redirects them. Empty uses the default heading.',
+					),
+					'thank_you_message'  => array(
+						'type'        => 'string',
+						'description' => 'The message visitors see after they submit, unless the form redirects them. Empty uses the default message.',
+					),
 					'notification_email' => array(
 						'type'        => 'string',
-						'description' => 'One email address that gets each response. Empty puts the form back on the site’s default address. Needs a site administrator and confirm.',
+						'description' => 'One email address that gets each response. Empty sends responses to the author of the page showing the form, or else to the site admin email. Has no effect while the form’s email notifications are off. Needs a site administrator and confirm.',
 					),
 					'redirect_url'       => array(
 						'type'        => 'string',
@@ -342,7 +373,7 @@ class Forms_Abilities extends Registrar {
 					),
 					'confirm'            => array(
 						'type'        => 'boolean',
-						'description' => 'Set true once the site owner has agreed to remove fields or to change the notification email or redirect URL.',
+						'description' => 'Set true once the site owner has agreed to remove fields, unpublish the form, or change the notification email or redirect URL.',
 						'default'     => false,
 					),
 				),
@@ -353,8 +384,8 @@ class Forms_Abilities extends Registrar {
 			'meta'                => array(
 				'annotations'  => array(
 					'readonly'    => false,
-					'destructive' => false,
-					'idempotent'  => true,
+					'destructive' => true,
+					'idempotent'  => false,
 				),
 				'public'       => true,
 				'show_in_rest' => true,
@@ -811,24 +842,14 @@ class Forms_Abilities extends Registrar {
 			return $data;
 		}
 
-		$blocks             = parse_blocks( $data['content']['raw'] ?? '' );
-		$content_attributes = array_flip( self::CONTENT_ATTRIBUTES );
-		$content_blocks     = Util::map_contact_form_block_attributes(
-			$blocks,
-			static function ( array $attrs ) use ( $content_attributes ): array {
-				return array_intersect_key( $attrs, $content_attributes );
-			}
-		);
-
 		return array(
 			'id'       => $data['id'],
 			'title'    => $data['title']['raw'] ?? $data['title']['rendered'] ?? '',
 			'status'   => $data['status'],
-			'fields'   => self::extract_fields( $blocks ),
-			'content'  => serialize_blocks( $content_blocks ),
+			'fields'   => self::extract_fields( parse_blocks( $data['content']['raw'] ?? '' ) ),
 			'date'     => $data['date'],
 			'modified' => $data['modified'],
-			'edit_url' => $data['link'] ?? get_edit_post_link( $data['id'], 'raw' ),
+			'edit_url' => get_edit_post_link( $data['id'], 'raw' ),
 		);
 	}
 
@@ -884,10 +905,18 @@ class Forms_Abilities extends Registrar {
 			return new \WP_Error( 'missing_id', __( 'Form ID is required.', 'jetpack-forms' ) );
 		}
 
-		$changes  = array_intersect_key( $args, array_flip( array( 'title', 'content', 'status' ) ) );
-		$settings = array_intersect_key( $args, array_flip( self::SETTING_INPUTS ) );
-		if ( ! $changes && ! $settings ) {
-			return new \WP_Error( 'missing_changes', __( 'Give a title, content, status, notification email, or redirect URL to change.', 'jetpack-forms' ) );
+		$changes        = array_intersect_key( $args, array_flip( array( 'title', 'status' ) ) );
+		$settings       = array_intersect_key( $args, array_flip( array( 'notification_email', 'redirect_url' ) ) );
+		$messages       = array_intersect_key( $args, self::MESSAGE_INPUTS );
+		$fields_removed = array_values( array_unique( (array) ( $args['remove_fields'] ?? array() ) ) );
+		$adding         = self::new_field_blocks( (array) ( $args['add_fields'] ?? array() ) );
+		if ( is_wp_error( $adding ) ) {
+			return $adding;
+		}
+
+		$edits_form = $settings || $messages || $fields_removed || $adding;
+		if ( ! $changes && ! $edits_form ) {
+			return new \WP_Error( 'missing_changes', __( 'Give a title, status, fields, message, notification email, or redirect URL to change.', 'jetpack-forms' ), array( 'status' => 400 ) );
 		}
 
 		$error = self::setting_input_error( $settings );
@@ -895,78 +924,116 @@ class Forms_Abilities extends Registrar {
 			return $error;
 		}
 
-		$new_forms = array();
-		if ( isset( $changes['content'] ) ) {
-			$new_forms = self::validate_content( $changes['content'] );
-			if ( is_wp_error( $new_forms ) ) {
-				return $new_forms;
-			}
-		}
-
-		$route   = '/wp/v2/jetpack-forms/' . absint( $args['id'] );
+		$route   = '/wp/v2/jetpack-forms/' . (int) $args['id'];
 		$request = new \WP_REST_Request( 'GET', $route );
 		$request->set_param( 'context', 'edit' );
-		$request->set_param( '_fields', 'id,title,status,content' );
+		$request->set_param( '_fields', 'id,status,title.raw,content.raw' );
 
 		$current = self::dispatch( $request );
 		if ( is_wp_error( $current ) ) {
 			return $current;
 		}
 
-		$old_blocks = parse_blocks( $current['content']['raw'] ?? '' );
-		$old_forms  = Util::get_contact_form_block_attributes( $old_blocks );
-		if ( count( $old_forms ) > 1 ) {
-			return self::multiple_form_blocks_error();
-		}
-
-		$outside = isset( $changes['content'] ) || $settings ? self::settings_sources( $old_blocks ) : array();
-		if ( $outside ) {
-			return new \WP_Error(
-				'settings_outside_form_block',
-				sprintf(
-					/* translators: %s: comma-separated list of what in the form's content sets its settings. */
-					__( 'This form takes settings from %s in its content, so changing its content, notification email or redirect URL here could send responses somewhere other than intended. Change them in the block editor.', 'jetpack-forms' ),
-					implode( ', ', $outside )
-				),
-				array( 'status' => 400 )
-			);
-		}
-
-		$blocks = $old_blocks;
-		if ( isset( $changes['content'] ) ) {
-			if ( $old_forms && ! $new_forms ) {
+		$raw    = $current['content']['raw'] ?? '';
+		$blocks = parse_blocks( $raw );
+		$forms  = array();
+		self::map_form_blocks(
+			$blocks,
+			static function ( array $form ) use ( &$forms ): array {
+				$forms[] = $form['attrs'];
+				return $form;
+			}
+		);
+		if ( $edits_form ) {
+			if ( count( $forms ) > 1 ) {
 				return new \WP_Error(
-					'form_block_removed',
-					__( 'Content must keep the form’s jetpack/contact-form block: removing it drops where responses go, which the site owner changes in the block editor. To remove the whole form, use jetpack-forms/delete-form.', 'jetpack-forms' ),
+					'multiple_form_blocks',
+					__( 'Only a form with one jetpack/contact-form block can change here. Change this form in the block editor.', 'jetpack-forms' ),
 					array( 'status' => 400 )
 				);
 			}
-
-			// Content carries no attribute outside CONTENT_ATTRIBUTES, so every other stored one survives the replacement.
-			$protected = array_diff_key( $old_forms[0] ?? array(), array_flip( self::CONTENT_ATTRIBUTES ) );
-			$blocks    = Util::map_contact_form_block_attributes(
-				parse_blocks( $changes['content'] ),
-				static function ( array $attrs ) use ( $protected ): array {
-					return $attrs + $protected;
-				}
-			);
+			if ( ! $forms ) {
+				return new \WP_Error(
+					'missing_form_block',
+					__( 'This form has no jetpack/contact-form block, so its fields and settings can only change in the block editor.', 'jetpack-forms' ),
+					array( 'status' => 400 )
+				);
+			}
+			if ( isset( $forms[0]['ref'] ) ) {
+				return new \WP_Error(
+					'referenced_form',
+					__( 'This form shows another form (ref), so changes to its fields and settings here would not show. Change it in the block editor.', 'jetpack-forms' ),
+					array( 'status' => 400 )
+				);
+			}
+			// Contact_Form takes [contact-form] and [contact-field] shortcodes inside the form as part of the form, and a synced pattern or template part can add them later.
+			if ( preg_match( '/' . get_shortcode_regex( array( 'contact-form', 'contact-field' ) ) . '/', serialize_blocks( $blocks ) ) || has_block( 'core/block', $raw ) || has_block( 'core/template-part', $raw ) ) {
+				return new \WP_Error(
+					'settings_outside_form_block',
+					__( 'This form takes fields or settings from shortcodes, a synced pattern or a template part in its content, so it can only change in the block editor.', 'jetpack-forms' ),
+					array( 'status' => 400 )
+				);
+			}
+			if ( $adding && has_block( 'jetpack/form-step-container', $raw ) ) {
+				return new \WP_Error(
+					'multistep_form',
+					__( 'Fields can only be added to a multi-step form in the block editor.', 'jetpack-forms' ),
+					array( 'status' => 400 )
+				);
+			}
 		}
 
-		$forms = Util::get_contact_form_block_attributes( $blocks );
-		if ( $settings && ! $forms ) {
+		if ( $fields_removed || $adding ) {
+			$blocks = self::with_default_fields( $blocks );
+		}
+		$fields = array();
+		self::collect_field_blocks( $blocks, $fields );
+		$names = array_map(
+			static function ( array $field ): string {
+				return self::field_name( $field['block'] );
+			},
+			$fields
+		);
+		// Names, not positions, so a confirmed call cannot remove a field the form has since moved into that place.
+		$removing = array();
+		foreach ( $fields_removed as $name ) {
+			$matches = array_keys( $names, $name, true );
+			if ( 1 !== count( $matches ) ) {
+				return new \WP_Error(
+					'invalid_remove_fields',
+					__( 'remove_fields must name fields that get-form lists for this form. Fields that share a name can only be removed in the block editor.', 'jetpack-forms' ),
+					array( 'status' => 400 )
+				);
+			}
+			$removing[] = $matches[0];
+		}
+		$fields_added = array_map( array( __CLASS__, 'field_name' ), $adding );
+		// remove_fields can only name a field whose name no other field shares.
+		$kept_names = array_diff_key( $names, array_flip( $removing ) );
+		if ( array_intersect( $fields_added, $kept_names ) || count( array_unique( $fields_added ) ) !== count( $fields_added ) ) {
 			return new \WP_Error(
-				'missing_form_block',
-				__( 'This form has no jetpack/contact-form block, so it has nowhere to send responses. Add one by passing content first.', 'jetpack-forms' ),
+				'duplicate_field_name',
+				__( 'Each field in add_fields needs a label that no other field in the form uses.', 'jetpack-forms' ),
+				array( 'status' => 400 )
+			);
+		}
+		// A form with no fields renders Contact_Form's default fields instead.
+		if ( $fields && count( $removing ) === count( $fields ) && ! $adding ) {
+			return new \WP_Error(
+				'no_fields_left',
+				__( 'A form needs at least one field. Add a field in the same call, or delete the form instead.', 'jetpack-forms' ),
 				array( 'status' => 400 )
 			);
 		}
 
-		$old_fields       = self::extract_fields( $old_blocks );
-		$new_fields       = self::extract_fields( $blocks );
-		$fields_removed   = self::unmatched_field_names( $old_fields, $new_fields );
 		$stored           = self::stored_settings( $forms[0] ?? array() );
-		$changed_settings = array_keys( array_diff_assoc( $settings, $stored ) );
-		$unpublishing     = isset( $changes['status'] ) && 'publish' === ( $current['status'] ?? '' ) && 'publish' !== $changes['status'];
+		$changed_settings = array();
+		foreach ( $settings as $name => $value ) {
+			if ( $value !== $stored[ $name ] ) {
+				$changed_settings[] = $name;
+			}
+		}
+		$unpublishing = isset( $changes['status'] ) && 'publish' === ( $current['status'] ?? '' ) && 'publish' !== $changes['status'];
 
 		if ( $changed_settings && ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
@@ -976,24 +1043,53 @@ class Forms_Abilities extends Registrar {
 			);
 		}
 
+		// An open editor would save over this change, even the current user's own, which wp_check_post_lock() ignores.
+		$locked_at = (int) strtok( (string) get_post_meta( $current['id'], '_edit_lock', true ), ':' );
+		/** This filter is documented in wp-admin/includes/post.php */
+		if ( $locked_at > time() - apply_filters( 'wp_check_post_lock_window', 150 ) ) {
+			return new \WP_Error(
+				'form_locked',
+				__( 'Someone has this form open in the block editor. Try again once they have closed it.', 'jetpack-forms' ),
+				array( 'status' => 409 )
+			);
+		}
+
 		if ( ( $fields_removed || $changed_settings || $unpublishing ) && ! rest_sanitize_boolean( $args['confirm'] ?? false ) ) {
 			return self::confirmation_required_error( $fields_removed, $unpublishing, $changed_settings, $settings, $stored );
 		}
 
-		if ( $changed_settings ) {
-			$blocks = Util::map_contact_form_block_attributes(
-				$blocks,
-				static function ( array $attrs ) use ( $settings ): array {
-					return self::apply_settings( $attrs, $settings );
-				}
-			);
+		// Remove later fields first, so the paths of earlier ones stay valid.
+		rsort( $removing );
+		$root = array(
+			'innerBlocks'  => $blocks,
+			'innerContent' => array_fill( 0, count( $blocks ), null ),
+		);
+		foreach ( $removing as $index ) {
+			$root = self::remove_inner_block( $root, $fields[ $index ]['path'] );
 		}
+		$new_settings = array_intersect_key( $settings, array_flip( $changed_settings ) );
+		$blocks       = self::map_form_blocks(
+			$root['innerBlocks'],
+			static function ( array $form ) use ( $adding, $new_settings, $messages ): array {
+				$form       = self::add_fields( $form, $adding );
+				$attributes = self::MESSAGE_INPUTS + array( 'notification_email' => 'to' );
+				foreach ( array_intersect_key( $messages + $new_settings, $attributes ) as $name => $value ) {
+					if ( '' === $value ) {
+						unset( $form['attrs'][ $attributes[ $name ] ] );
+					} else {
+						$form['attrs'][ $attributes[ $name ] ] = $value;
+					}
+				}
+				$form['attrs'] = self::apply_redirect( $form['attrs'], $new_settings['redirect_url'] ?? null );
+				return $form;
+			}
+		);
 
-		if ( isset( $changes['content'] ) || $changed_settings ) {
+		// A call that only resends stored settings has nothing to save.
+		if ( $removing || $adding || $messages || $changed_settings ) {
 			$changes['content'] = serialize_blocks( $blocks );
 		}
 
-		// A call that only resends stored settings has nothing to save.
 		$data = $current;
 		if ( $changes ) {
 			$request = new \WP_REST_Request( 'POST', $route );
@@ -1010,8 +1106,8 @@ class Forms_Abilities extends Registrar {
 			'id'               => $data['id'],
 			'title'            => $data['title']['raw'] ?? $data['title']['rendered'] ?? '',
 			'status'           => $data['status'],
-			'fields'           => $new_fields,
-			'fields_added'     => self::unmatched_field_names( $new_fields, $old_fields ),
+			'fields'           => self::extract_fields( $blocks ),
+			'fields_added'     => $fields_added,
 			'fields_removed'   => $fields_removed,
 			'changed_settings' => $changed_settings,
 			'edit_url'         => get_edit_post_link( $data['id'], 'raw' ),
@@ -1284,45 +1380,42 @@ class Forms_Abilities extends Registrar {
 	 * The stored value of each setting update-form changes, by input name.
 	 *
 	 * @param array $attrs Contact-form block attributes.
-	 * @return string[]
+	 * @return array<string, string|null> Null for a form set to redirect with no URL, which shows no thank-you message.
 	 */
 	private static function stored_settings( array $attrs ): array {
-		$redirect_url = $attrs['customThankyouRedirect'] ?? null;
+		$redirect_url = '';
+		if ( 'redirect' === Contact_Form::get_confirmation_type_from_attributes( $attrs ) ) {
+			$redirect_url = is_string( $attrs['customThankyouRedirect'] ?? null ) && '' !== $attrs['customThankyouRedirect'] ? $attrs['customThankyouRedirect'] : null;
+		}
 
 		return array(
 			'notification_email' => is_string( $attrs['to'] ?? null ) ? $attrs['to'] : '',
-			'redirect_url'       => is_string( $redirect_url ) && 'redirect' === Contact_Form::get_confirmation_type_from_attributes( $attrs ) ? $redirect_url : '',
+			'redirect_url'       => $redirect_url,
 		);
 	}
 
 	/**
-	 * Contact-form block attributes with the settings given applied.
+	 * Contact-form block attributes with a redirect URL applied, if one is given.
 	 *
-	 * @param array    $attrs    Contact-form block attributes.
-	 * @param string[] $settings Settings to apply, by input name.
+	 * @param array       $attrs        Contact-form block attributes.
+	 * @param string|null $redirect_url Where to send visitors; '' for the thank-you message.
 	 * @return array
 	 */
-	private static function apply_settings( array $attrs, array $settings ): array {
-		if ( isset( $settings['notification_email'] ) ) {
-			if ( '' === $settings['notification_email'] ) {
-				unset( $attrs['to'] );
-			} else {
-				$attrs['to'] = $settings['notification_email'];
-			}
+	private static function apply_redirect( array $attrs, ?string $redirect_url ): array {
+		if ( null === $redirect_url ) {
+			return $attrs;
 		}
 
-		if ( isset( $settings['redirect_url'] ) ) {
-			// Drop the legacy attribute, or it outranks the confirmationType set below.
-			if ( 'redirect' === Contact_Form::get_confirmation_type_from_attributes( $attrs ) ) {
-				unset( $attrs['customThankyou'] );
-			}
-			if ( '' === $settings['redirect_url'] ) {
-				$attrs['confirmationType'] = 'text';
-				unset( $attrs['customThankyouRedirect'] );
-			} else {
-				$attrs['confirmationType']       = 'redirect';
-				$attrs['customThankyouRedirect'] = $settings['redirect_url'];
-			}
+		// Drop the legacy attribute, or it outranks the confirmationType set below.
+		if ( 'redirect' === Contact_Form::get_confirmation_type_from_attributes( $attrs ) ) {
+			unset( $attrs['customThankyou'] );
+		}
+		if ( '' === $redirect_url ) {
+			$attrs['confirmationType'] = 'text';
+			unset( $attrs['customThankyouRedirect'] );
+		} else {
+			$attrs['confirmationType']       = 'redirect';
+			$attrs['customThankyouRedirect'] = $redirect_url;
 		}
 
 		return $attrs;
@@ -1335,40 +1428,19 @@ class Forms_Abilities extends Registrar {
 	 * @return \WP_Error|null
 	 */
 	private static function setting_input_error( array $settings ): ?\WP_Error {
-		foreach ( $settings as $name => $value ) {
-			if ( ! is_string( $value ) ) {
-				return self::invalid_setting_error( $name );
-			}
-		}
-
 		// Contact_Form skips an address it finds unsafe and emails the site default instead, so refuse it here.
 		$email = $settings['notification_email'] ?? '';
 		if ( '' !== $email && ( ! is_email( $email ) || ( function_exists( 'is_email_address_unsafe' ) && is_email_address_unsafe( $email ) ) ) ) {
-			return self::invalid_setting_error( 'notification_email' );
+			return new \WP_Error( 'invalid_notification_email', __( 'notification_email must be one email address the site can send to, like owner@example.com, or an empty string to use the default address instead.', 'jetpack-forms' ), array( 'status' => 400 ) );
 		}
 
 		$url = $settings['redirect_url'] ?? '';
 		// The Abilities API enforces the schema's pattern but not format: uri, and nothing validates a direct call.
 		if ( '' !== $url && esc_url_raw( $url, array( 'http', 'https' ) ) !== $url ) {
-			return self::invalid_setting_error( 'redirect_url' );
+			return new \WP_Error( 'invalid_redirect_url', __( 'redirect_url must be an http:// or https:// web address, or an empty string to show the form’s thank-you message instead.', 'jetpack-forms' ), array( 'status' => 400 ) );
 		}
 
 		return null;
-	}
-
-	/**
-	 * The error for a setting update-form cannot save.
-	 *
-	 * @param string $name A SETTING_INPUTS name.
-	 * @return \WP_Error
-	 */
-	private static function invalid_setting_error( string $name ): \WP_Error {
-		$messages = array(
-			'notification_email' => __( 'notification_email must be one email address the site can send to, like owner@example.com, or an empty string to use the site’s default address instead.', 'jetpack-forms' ),
-			'redirect_url'       => __( 'redirect_url must be an http:// or https:// web address, or an empty string to show the form’s thank-you message instead.', 'jetpack-forms' ),
-		);
-
-		return new \WP_Error( 'invalid_' . $name, $messages[ $name ], array( 'status' => 400 ) );
 	}
 
 	/**
@@ -1376,11 +1448,11 @@ class Forms_Abilities extends Registrar {
 	 *
 	 * MCP clients receive only the message, not the error data, so it names every change.
 	 *
-	 * @param string[] $fields_removed   Names of the fields the update removes.
-	 * @param bool     $unpublishing     Whether the update takes a published form out of publication.
-	 * @param string[] $changed_settings Names of the settings the update changes.
-	 * @param string[] $settings         The settings given, by input name.
-	 * @param string[] $stored           The stored value of each setting, by input name.
+	 * @param string[]                   $fields_removed   Names of the fields the update removes.
+	 * @param bool                       $unpublishing     Whether the update takes a published form out of publication.
+	 * @param string[]                   $changed_settings Names of the settings the update changes.
+	 * @param string[]                   $settings         The settings given, by input name.
+	 * @param array<string, string|null> $stored The stored value of each setting, by input name.
 	 * @return \WP_Error
 	 */
 	private static function confirmation_required_error( array $fields_removed, bool $unpublishing, array $changed_settings, array $settings, array $stored ): \WP_Error {
@@ -1393,7 +1465,7 @@ class Forms_Abilities extends Registrar {
 			);
 		}
 		if ( $unpublishing ) {
-			$described[] = __( 'It unpublishes the form, so every page that embeds the form shows an error in its place.', 'jetpack-forms' );
+			$described[] = __( 'It unpublishes the form, so visitors no longer see it on any page that embeds it.', 'jetpack-forms' );
 		}
 		foreach ( $changed_settings as $name ) {
 			$described[] = sprintf(
@@ -1424,11 +1496,15 @@ class Forms_Abilities extends Registrar {
 	/**
 	 * A setting's value as the confirmation message names it.
 	 *
-	 * @param string $name  A SETTING_INPUTS name.
-	 * @param string $value The setting's value.
+	 * @param string      $name  'notification_email' or 'redirect_url'.
+	 * @param string|null $value The setting's value, as stored_settings() gives it.
 	 * @return string
 	 */
-	private static function describe_setting_value( string $name, string $value ): string {
+	private static function describe_setting_value( string $name, ?string $value ): string {
+		if ( null === $value ) {
+			/* translators: stands in for a form set to send visitors to another page that names none. */
+			return __( 'a redirect with no URL', 'jetpack-forms' );
+		}
 		if ( '' !== $value ) {
 			return $value;
 		}
@@ -1436,7 +1512,7 @@ class Forms_Abilities extends Registrar {
 		// An empty `to` emails Contact_Form::get_default_to(), not nobody.
 		if ( 'notification_email' === $name ) {
 			/* translators: stands in for the address a form emails when it sets none of its own. */
-			return __( 'the site’s default address', 'jetpack-forms' );
+			return __( 'the default address: the author of the page showing the form, or else the site admin email', 'jetpack-forms' );
 		}
 
 		/* translators: stands in for a form setting that has no value. */
@@ -1444,75 +1520,206 @@ class Forms_Abilities extends Registrar {
 	}
 
 	/**
-	 * The attributes of the jetpack/contact-form block in block content update-form was given, or
-	 * why that content cannot be saved.
+	 * Field blocks for the fields update-form was asked to add, or why one cannot be added.
 	 *
-	 * @param string $content Block content.
-	 * @return array[]|\WP_Error One entry at most, since content holding more form blocks is refused.
+	 * @param array $fields Fields from the add_fields input.
+	 * @return array[]|\WP_Error
 	 */
-	private static function validate_content( string $content ) {
-		$blocks = parse_blocks( $content );
-		$forms  = Util::get_contact_form_block_attributes( $blocks );
-		if ( count( $forms ) > 1 ) {
-			return self::multiple_form_blocks_error();
-		}
+	private static function new_field_blocks( array $fields ) {
+		$blocks = array();
+		foreach ( $fields as $field ) {
+			$type    = $field['type'] ?? '';
+			$label   = $field['label'] ?? '';
+			$options = $field['options'] ?? array();
+			$texts   = array_merge( array( $label ), (array) $options );
+			// The form takes a [contact-form] shortcode in its rendered fields as its own settings.
+			$valid = ! in_array( '', array_map( array( __CLASS__, 'plain_text' ), $texts ), true )
+				&& ! preg_match( '/[\[\]]/', implode( '', $texts ) )
+				&& in_array( $type, self::OPTION_FIELD_TYPES, true ) === (bool) $options;
+			if ( ! $valid ) {
+				return new \WP_Error(
+					'invalid_add_fields',
+					__( 'Each field in add_fields needs a type from the list and a label. Radio, checkbox-multiple and select fields need options, and other types take none. Labels and options cannot be empty or contain [ or ].', 'jetpack-forms' ),
+					array( 'status' => 400 )
+				);
+			}
 
-		$protected = array_merge(
-			array_keys( array_diff_key( $forms[0] ?? array(), array_flip( self::CONTENT_ATTRIBUTES ) ) ),
-			self::settings_sources( $blocks )
-		);
-		if ( ! $protected ) {
-			return $forms;
+			$attrs = array( 'label' => $label );
+			if ( rest_sanitize_boolean( $field['required'] ?? false ) ) {
+				$attrs['required'] = true;
+			}
+			if ( $options ) {
+				$attrs['options'] = array_values( $options );
+			}
+			$blocks[] = self::field_block( $type, $attrs );
 		}
+		return $blocks;
+	}
 
-		return new \WP_Error(
-			'protected_setting_in_content',
-			sprintf(
-				/* translators: %s: comma-separated list of what the content must not hold. */
-				__( 'Remove %s from content: a jetpack/contact-form block in content may only carry the attributes update-form lists. The notification email and the redirect URL change through update-form’s own inputs, and the rest of where responses go is changed by the site owner in the block editor.', 'jetpack-forms' ),
-				implode( ', ', $protected )
-			),
-			array( 'status' => 400 )
+	/**
+	 * A parsed field block with no inner blocks.
+	 *
+	 * @param string $type  Field type, like `email`.
+	 * @param array  $attrs Block attributes.
+	 * @return array
+	 */
+	private static function field_block( string $type, array $attrs ): array {
+		return array(
+			'blockName'    => 'jetpack/field-' . $type,
+			'attrs'        => $attrs,
+			'innerBlocks'  => array(),
+			'innerHTML'    => '',
+			'innerContent' => array(),
 		);
 	}
 
 	/**
-	 * What in parsed blocks can set a form's settings from outside its jetpack/contact-form block.
+	 * Give each form block that renders no fields of its own the default fields Contact_Form shows in their place.
 	 *
 	 * @param array $blocks Parsed blocks.
-	 * @return string[] Names of what was found, for an error message.
+	 * @return array
 	 */
-	private static function settings_sources( array $blocks ): array {
-		// Search the content as it is saved, where JSON escapes in block attributes are decoded.
-		$saved   = serialize_blocks( $blocks );
-		$sources = array();
-		// Contact_Form takes the attributes of a [contact-form] shortcode inside a form as the form's own.
-		preg_match_all( '/' . get_shortcode_regex( array( 'contact-form' ) ) . '/', $saved, $matches, PREG_SET_ORDER );
-		foreach ( $matches as $match ) {
-			// An escaped [[contact-form]] renders as plain text.
-			if ( '[' !== $match[1] || ']' !== $match[6] ) {
-				$sources[] = '[contact-form] shortcodes';
+	private static function with_default_fields( array $blocks ): array {
+		return self::map_form_blocks(
+			$blocks,
+			static function ( array $form ): array {
+				$fields = array();
+				self::collect_field_blocks( array( $form ), $fields );
+				if ( $fields || isset( $form['attrs']['ref'] ) || false !== strpos( serialize_block( $form ), '[contact-field' ) ) {
+					return $form;
+				}
+				return self::add_fields(
+					$form,
+					array(
+						self::field_block(
+							'name',
+							array(
+								'label'    => __( 'Name', 'jetpack-forms' ),
+								'required' => true,
+							)
+						),
+						self::field_block(
+							'email',
+							array(
+								'label'    => __( 'Email', 'jetpack-forms' ),
+								'required' => true,
+							)
+						),
+						self::field_block( 'url', array( 'label' => __( 'Website', 'jetpack-forms' ) ) ),
+						self::field_block( 'textarea', array( 'label' => __( 'Message', 'jetpack-forms' ) ) ),
+					)
+				);
+			}
+		);
+	}
+
+	/**
+	 * Replace each jetpack/contact-form block with what the callback returns, searching inner blocks too.
+	 *
+	 * @param array    $blocks   Parsed blocks.
+	 * @param callable $callback Takes a form block and returns its replacement.
+	 * @return array
+	 */
+	private static function map_form_blocks( array $blocks, callable $callback ): array {
+		foreach ( $blocks as $i => $block ) {
+			if ( 'jetpack/contact-form' === $block['blockName'] ) {
+				$blocks[ $i ] = $callback( $block );
+			} else {
+				$blocks[ $i ]['innerBlocks'] = self::map_form_blocks( $block['innerBlocks'], $callback );
+			}
+		}
+		return $blocks;
+	}
+
+	/**
+	 * Add field blocks just before a block's submit button, or last when it has none.
+	 *
+	 * @param array   $block  A parsed jetpack/contact-form block, or a block inside one.
+	 * @param array[] $fields Field blocks to add.
+	 * @return array
+	 */
+	private static function add_fields( array $block, array $fields ): array {
+		if ( ! $fields ) {
+			return $block;
+		}
+
+		$at = count( $block['innerBlocks'] );
+		foreach ( $block['innerBlocks'] as $k => $child ) {
+			if ( self::holds_submit_button( $child ) ) {
+				$child_fields = array();
+				self::collect_field_blocks( $child['innerBlocks'], $child_fields, true );
+				// Join fields that share a block with the button. A columns block can only hold columns, so go into the column.
+				if ( $child_fields || 'core/columns' === $block['blockName'] ) {
+					$block['innerBlocks'][ $k ] = self::add_fields( $child, $fields );
+					return $block;
+				}
+				$at = $k;
 				break;
 			}
 		}
-		// A synced pattern renders content that can change after this check, so it could add a shortcode.
-		if ( has_block( 'core/block', $saved ) ) {
-			$sources[] = 'synced patterns (core/block)';
+
+		// innerContent marks the place of each inner block with null.
+		$slots = array_keys( $block['innerContent'], null, true );
+		if ( isset( $slots[ $at ] ) ) {
+			$slot = $slots[ $at ];
+		} elseif ( $slots ) {
+			$slot = end( $slots ) + 1;
+		} else {
+			// A block with no inner blocks keeps its wrapper markup as one string, so open it before the closing tag.
+			$html  = implode( '', $block['innerContent'] );
+			$close = strrpos( $html, '</' );
+			if ( false === $close ) {
+				$block['innerContent'] = '' === $html ? array() : array( $html );
+				$slot                  = count( $block['innerContent'] );
+			} else {
+				$block['innerContent'] = array( substr( $html, 0, $close ), substr( $html, $close ) );
+				$slot                  = 1;
+			}
 		}
-		return $sources;
+		array_splice( $block['innerBlocks'], $at, 0, $fields );
+		array_splice( $block['innerContent'], $slot, 0, array_fill( 0, count( $fields ), null ) );
+		return $block;
 	}
 
 	/**
-	 * The error for content that holds more than one jetpack/contact-form block.
+	 * Whether a visible block is or holds the form's submit button, found the way the form block's editor finds it.
 	 *
-	 * @return \WP_Error
+	 * @param array $block A parsed block.
+	 * @return bool
 	 */
-	private static function multiple_form_blocks_error(): \WP_Error {
-		return new \WP_Error(
-			'multiple_form_blocks',
-			__( 'Only a form with one jetpack/contact-form block can change here. Keep a single form block in content, or change this form in the block editor.', 'jetpack-forms' ),
-			array( 'status' => 400 )
-		);
+	private static function holds_submit_button( array $block ): bool {
+		if ( false === ( $block['attrs']['metadata']['blockVisibility'] ?? null ) ) {
+			return false;
+		}
+		if ( 'jetpack/button' === $block['blockName'] || ( 'core/button' === $block['blockName'] && 'button' === ( $block['attrs']['tagName'] ?? null ) ) ) {
+			return true;
+		}
+		foreach ( $block['innerBlocks'] as $child ) {
+			if ( self::holds_submit_button( $child ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Remove the inner block at a path of inner-block indexes.
+	 *
+	 * @param array $block A parsed block.
+	 * @param int[] $path  Indexes into innerBlocks, outermost first.
+	 * @return array
+	 */
+	private static function remove_inner_block( array $block, array $path ): array {
+		$index = array_shift( $path );
+		if ( $path ) {
+			$block['innerBlocks'][ $index ] = self::remove_inner_block( $block['innerBlocks'][ $index ], $path );
+			return $block;
+		}
+
+		$slot = array_keys( $block['innerContent'], null, true )[ $index ];
+		array_splice( $block['innerBlocks'], $index, 1 );
+		array_splice( $block['innerContent'], $slot, 1 );
+		return $block;
 	}
 
 	/**
@@ -1529,44 +1736,73 @@ class Forms_Abilities extends Registrar {
 	 */
 	private static function extract_fields( array $blocks ): array {
 		$fields = array();
-		self::collect_field_blocks( $blocks, $fields );
-		return $fields;
+		self::collect_field_blocks( self::with_default_fields( $blocks ), $fields );
+		return array_map(
+			static function ( array $field ): array {
+				return self::summarize_field_block( $field['block'] );
+			},
+			$fields
+		);
 	}
 
 	/**
-	 * Recursively walk parsed blocks and append field definitions to `$fields`.
+	 * Recursively walk parsed blocks and append each field block the form renders to `$fields`, with its path.
 	 *
 	 * Field blocks are not recursed into — their inner blocks are layout
 	 * sub-blocks (`jetpack/label`, `jetpack/input`), not nested fields.
 	 * Non-field containers (columns, groups, the contact-form block itself)
 	 * are recursed so fields nested inside them still get picked up.
-	 * Only fields the form submits count.
 	 *
 	 * @param array $blocks  Parsed blocks.
-	 * @param array $fields  Reference to the fields array being built.
+	 * @param array $fields  Fields found, each with its `block` and the `path` of inner-block indexes to it.
 	 * @param bool  $in_form Whether `$blocks` sit inside a jetpack/contact-form block.
+	 * @param int[] $path    Inner-block indexes to `$blocks`.
 	 */
-	private static function collect_field_blocks( array $blocks, array &$fields, bool $in_form = false ): void {
-		foreach ( $blocks as $block ) {
+	private static function collect_field_blocks( array $blocks, array &$fields, bool $in_form = false, array $path = array() ): void {
+		foreach ( $blocks as $index => $block ) {
 			$name = $block['blockName'] ?? '';
 
+			// A block hidden on every device renders nothing, so neither do the fields inside it.
+			if ( false === ( $block['attrs']['metadata']['blockVisibility'] ?? null ) ) {
+				continue;
+			}
+
+			// A form block with ref renders the referenced form, not its own fields.
+			if ( 'jetpack/contact-form' === $name && isset( $block['attrs']['ref'] ) ) {
+				continue;
+			}
+
 			if ( strpos( $name, 'jetpack/field-' ) === 0 ) {
-				if ( $in_form && ! Contact_Form_Block::is_field_hidden_everywhere( $block ) ) {
-					$fields[] = self::summarize_field_block( $block );
+				if ( $in_form ) {
+					$fields[] = array(
+						'block' => $block,
+						'path'  => array_merge( $path, array( $index ) ),
+					);
 				}
 				continue;
 			}
 
 			if ( ! empty( $block['innerBlocks'] ) ) {
-				self::collect_field_blocks( $block['innerBlocks'], $fields, $in_form || 'jetpack/contact-form' === $name );
+				self::collect_field_blocks( $block['innerBlocks'], $fields, $in_form || 'jetpack/contact-form' === $name, array_merge( $path, array( $index ) ) );
 			}
 		}
 	}
 
 	/**
+	 * A field's name, as get-form lists it and remove_fields takes it: its label, or its type when it has none.
+	 *
+	 * @param array $block Parsed field block.
+	 * @return string
+	 */
+	private static function field_name( array $block ): string {
+		$field = self::summarize_field_block( $block );
+		return '' === $field['label'] ? $field['type'] : $field['label'];
+	}
+
+	/**
 	 * Project a single `jetpack/field-*` block into the compact field shape.
 	 *
-	 * Consent and hidden fields carry no label, so `label` can be an empty string.
+	 * A field with no label attribute, label block or option block, such as a hidden field, has an empty `label`.
 	 *
 	 * @param array $block Parsed block array.
 	 * @return array Field summary.
@@ -1574,17 +1810,30 @@ class Forms_Abilities extends Registrar {
 	private static function summarize_field_block( array $block ): array {
 		$attrs       = $block['attrs'] ?? array();
 		$inner_attrs = self::collect_inner_attrs( $block['innerBlocks'] ?? array() );
-		$label_attrs = $inner_attrs['jetpack/label'] ?? array();
 		$input_attrs = $inner_attrs['jetpack/input'] ?? array();
+		$label       = $attrs['label'] ?? '';
+		$options     = $attrs['options'] ?? array();
+		foreach ( $block['innerBlocks'] ?? array() as $child ) {
+			if ( in_array( $child['blockName'], array( 'jetpack/label', 'jetpack/option' ), true ) ) {
+				$label = $child['attrs']['label'] ?? $child['attrs']['defaultLabel'] ?? '';
+			} elseif ( 'jetpack/options' === $child['blockName'] ) {
+				$options = array();
+				foreach ( $child['innerBlocks'] as $option ) {
+					$options[] = self::plain_text( $option['attrs']['label'] ?? '' );
+				}
+				// Like the form, skip options whose label is empty or "0".
+				$options = array_values( array_filter( $options ) );
+			}
+		}
 
 		$field = array(
-			'label'    => (string) ( $label_attrs['label'] ?? $attrs['label'] ?? '' ),
+			'label'    => self::plain_text( $label ),
 			'type'     => str_replace( 'jetpack/field-', '', (string) ( $block['blockName'] ?? '' ) ),
 			'required' => ! empty( $attrs['required'] ),
 		);
 
-		if ( ! empty( $attrs['options'] ) ) {
-			$field['options'] = $attrs['options'];
+		if ( $options ) {
+			$field['options'] = $options;
 		}
 
 		$placeholder = $input_attrs['placeholder'] ?? $attrs['placeholder'] ?? '';
@@ -1601,32 +1850,17 @@ class Forms_Abilities extends Registrar {
 	}
 
 	/**
-	 * Names of fields in `$fields` with no match in `$others`, matching on type and label and counting duplicates.
+	 * Rich text as plain text, so agents can name it back without its markup.
 	 *
-	 * A field with no label is named by its type, so a consent or hidden field is still readable.
-	 *
-	 * @param array $fields Fields from extract_fields().
-	 * @param array $others Fields to match against.
-	 * @return string[]
+	 * @param mixed $text Rich text from a block attribute.
+	 * @return string
 	 */
-	private static function unmatched_field_names( array $fields, array $others ): array {
-		$key       = static function ( array $field ): string {
-			return $field['type'] . ':' . $field['label'];
-		};
-		$remaining = array_count_values( array_map( $key, $others ) );
-		$unmatched = array();
-		foreach ( $fields as $field ) {
-			if ( empty( $remaining[ $key( $field ) ] ) ) {
-				$unmatched[] = '' === $field['label'] ? $field['type'] : $field['label'];
-				continue;
-			}
-			--$remaining[ $key( $field ) ];
-		}
-		return $unmatched;
+	private static function plain_text( $text ): string {
+		return is_string( $text ) ? trim( html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' ) ) : '';
 	}
 
 	/**
-	 * Build a `block_name => attrs` lookup from the field's direct children.
+	 * Build a `block_name => attrs` lookup from the field's direct children, keeping the last of each name as the form does.
 	 *
 	 * @param array $inner_blocks Direct children of a field block.
 	 * @return array
@@ -1635,7 +1869,7 @@ class Forms_Abilities extends Registrar {
 		$out = array();
 		foreach ( $inner_blocks as $child ) {
 			$name = $child['blockName'] ?? '';
-			if ( '' !== $name && ! isset( $out[ $name ] ) ) {
+			if ( '' !== $name ) {
 				$out[ $name ] = $child['attrs'] ?? array();
 			}
 		}
