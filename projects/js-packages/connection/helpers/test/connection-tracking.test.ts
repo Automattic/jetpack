@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
+import type { ConnectionTrackingCallback } from '../../index.jsx';
 
-const mockRecordEvent = jest.fn();
+const mockRecordEvent = jest.fn< ConnectionTrackingCallback >();
 const mockBumpStat = jest.fn();
 const mockSetMcAnalyticsEnabled = jest.fn();
 

@@ -426,6 +426,26 @@ describe( 'Connectors card', () => {
 			expect( screen.getByRole( 'button', { name: 'Connect' } ) ).toBeEnabled();
 		} );
 
+		it.each( [
+			[ 'Connect', neverConnected ],
+			[ 'Connect account', unlinkedAdmin ],
+		] )( 'tracks a missing authorization URL when clicking %s', async ( button, state ) => {
+			const { user, connection } = renderCard( { state, search: '?connector=wordpress_com' } );
+			respondWith( {} );
+
+			await user.click( screen.getByRole( 'button', { name: button } ) );
+
+			await expect(
+				screen.findByText( 'No authorization URL received' )
+			).resolves.toBeInTheDocument();
+			expect( connection.trackConnectionEvent ).toHaveBeenCalledWith(
+				'jetpack_connection_registration_error',
+				'connectors',
+				{ error_code: 'missing_authorize_url', viewer_connection_type: 'site_only' }
+			);
+			expect( screen.getByRole( 'button', { name: button } ) ).toBeEnabled();
+		} );
+
 		it( 'shows the auth error the server passed back after an aborted authorization', () => {
 			renderCard( {
 				state: neverConnected,

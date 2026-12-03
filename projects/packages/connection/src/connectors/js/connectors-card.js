@@ -296,7 +296,9 @@ async function startConnectionFlow( siteRegistered ) {
 		);
 		const authorizeUrl = authData?.authorizeUrl || authData;
 		if ( typeof authorizeUrl !== 'string' || ! authorizeUrl ) {
-			throw new Error( 'No authorization URL received' );
+			throw Object.assign( new Error( 'No authorization URL received' ), {
+				name: 'missing_authorize_url',
+			} );
 		}
 		window.location.href = decorateAuthUrl( authorizeUrl );
 		return;
@@ -314,7 +316,9 @@ async function startConnectionFlow( siteRegistered ) {
 	} );
 
 	if ( ! result?.authorizeUrl ) {
-		throw new Error( 'No authorization URL received' );
+		throw Object.assign( new Error( 'No authorization URL received' ), {
+			name: 'missing_authorize_url',
+		} );
 	}
 
 	window.location.href = decorateAuthUrl( result.authorizeUrl );
