@@ -73,12 +73,12 @@ if ( ! function_exists( 'wpcom_ai_launchpad_resolve_goal' ) ) {
 
 if ( ! function_exists( 'wpcom_ai_launchpad_to_simple_plugins_path' ) ) {
 	/**
-	 * On Simple sites, rewrite a plugins-screen CTA to wp-admin's Add Plugins screen.
+	 * On Simple sites, rewrite a wp-admin plugins-screen CTA to where that site's Plugins menu leads.
 	 *
-	 * Simple has no core `plugin-install.php`: wpcom serves Add Plugins at `plugins.php?page=wpcom-install-plugin`
-	 * to every admin, on any plan or admin interface, and redirects `plugin-install.php` there without its query.
-	 * So `plugins.php`, `plugin-install.php` and Calypso's `/plugins/` CTAs all go there, searching for the plugin
-	 * when a slug is given. Non-plugin paths and Atomic sites pass through.
+	 * Simple has no core `plugins.php` list or `plugin-install.php`. With the Classic interface, its menu leads to
+	 * Add Plugins at `plugins.php?page=wpcom-install-plugin`, so the CTA goes there, searching for the plugin when
+	 * a slug is given (the `plugin-install.php` redirect drops the query). With Default, the menu leads to Calypso,
+	 * so the CTA goes to that plugin's Calypso page, or the plugins list. Non-plugin paths and Atomic pass through.
 	 *
 	 * Shared rather than private to AI_Launchpad_REST because both task sources need it and each resolves its
 	 * CTA in a different place: the catalog's path is rewritten as build_tasks() enriches it, while a registry
@@ -86,7 +86,7 @@ if ( ! function_exists( 'wpcom_ai_launchpad_to_simple_plugins_path' ) ) {
 	 * itself. Two implementations would be one host check away from disagreeing.
 	 *
 	 * @param string|null $path        The resolved CTA path.
-	 * @param string      $plugin_slug Optional plugin slug to search Add Plugins for.
+	 * @param string      $plugin_slug Optional plugin slug to search for, or deep-link to on Calypso.
 	 * @return string|null
 	 */
 	function wpcom_ai_launchpad_to_simple_plugins_path( $path, $plugin_slug = '' ) {
@@ -94,11 +94,18 @@ if ( ! function_exists( 'wpcom_ai_launchpad_to_simple_plugins_path' ) ) {
 			return $path;
 		}
 
-		$is_plugins_screen = false !== strpos( $path, 'plugins.php' )
-			|| false !== strpos( $path, 'plugin-install.php' )
-			|| 0 === strpos( $path, '/plugins/' );
-		if ( ! $is_plugins_screen ) {
+		if ( false === strpos( $path, 'plugins.php' ) && false === strpos( $path, 'plugin-install.php' ) ) {
 			return $path;
+		}
+
+		// The same check wpcom_add_plugins_menu() uses to show or hide Add Plugin.
+		$uses_wp_admin = function_exists( 'wpcom_launchpad_should_use_wp_admin_link' )
+			? wpcom_launchpad_should_use_wp_admin_link()
+			: 'wp-admin' === get_option( 'wpcom_admin_interface' );
+
+		if ( ! $uses_wp_admin ) {
+			$slug_segment = '' !== $plugin_slug ? rawurlencode( $plugin_slug ) . '/' : '';
+			return '/plugins/' . $slug_segment . rawurlencode( wpcom_get_site_slug() );
 		}
 
 		$args = array( 'page' => 'wpcom-install-plugin' );
