@@ -11,6 +11,7 @@ use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Newsletter\Reply_To_Controller;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 use WP_REST_Request;
 use WP_REST_Server;
@@ -84,8 +85,25 @@ class Reply_To_Controller_Test extends BaseTestCase {
 		);
 	}
 
-	public function test_send_confirmation_rejects_invalid_email_without_calling_wpcom() {
-		$this->login_as_admin();
+	public function test_receive_confirmed_email_rejects_invalid_address_without_writing() {
+		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'author' );
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_param( 'email', 'foo@bar' );
+
+		$this->assertInstanceOf( \WP_Error::class, $this->controller->receive_confirmed_email( $request ) );
+		$this->assertSame( 'author', get_option( Reply_To_Controller::REPLY_TO_OPTION ) );
+		$this->assertFalse( get_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION ) );
+	}
+
+	/**
+	 * Invalid addresses are rejected by the route's args before reaching WordPress.com.
+	 *
+	 * @param string $email Invalid address.
+	 * @dataProvider provide_invalid_emails
+	 */
+	#[DataProvider( 'provide_invalid_emails' )]
+	public function test_send_confirmation_rejects_invalid_email_without_calling_wpcom( $email ) {
+		$this->connect_user( $this->login_as_admin() );
 		$calls = 0;
 		add_filter(
 			'pre_http_request',
@@ -99,11 +117,63 @@ class Reply_To_Controller_Test extends BaseTestCase {
 		);
 
 		$request = new WP_REST_Request( 'POST', '/wpcom/v2/newsletter/reply-to/confirmation' );
-		$request->set_body_params( array( 'email' => 'not-an-email' ) );
+		$request->set_body_params( array( 'email' => $email ) );
 		$response = rest_get_server()->dispatch( $request );
 
 		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'rest_invalid_param', $response->get_data()['code'] );
 		$this->assertSame( 0, $calls );
+	}
+
+	/**
+	 * Invalid email addresses.
+	 *
+	 * @return array
+	 */
+	public static function provide_invalid_emails() {
+		return array(
+			'no at sign'    => array( 'not-an-email' ),
+			'no domain dot' => array( 'foo@bar' ),
+			'empty'         => array( '' ),
+		);
+	}
+
+	public function test_status_for_admin_without_wpcom_connection_returns_site_state() {
+		$this->login_as_admin();
+		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'no-reply' );
+		add_filter( 'pre_http_request', array( $this, 'fail_on_http' ) );
+
+		$this->assertSame(
+			array(
+				'pending'  => null,
+				'nudge'    => null,
+				'reply_to' => 'no-reply',
+				'email'    => '',
+			),
+			$this->controller->get_status()
+		);
+	}
+
+	public function test_cancel_with_empty_success_body_returns_site_state() {
+		$this->connect_user( $this->login_as_admin() );
+		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'author' );
+		add_filter(
+			'pre_http_request',
+			function () {
+				return array(
+					'response' => array( 'code' => 204 ),
+					'body'     => '',
+				);
+			}
+		);
+
+		$this->assertSame(
+			array(
+				'reply_to' => 'author',
+				'email'    => '',
+			),
+			$this->controller->cancel_confirmation()
+		);
 	}
 
 	public function test_status_prefers_site_reply_to_over_wpcom_synced_copy() {
@@ -141,6 +211,13 @@ class Reply_To_Controller_Test extends BaseTestCase {
 		$this->assertSame( 'custom', $status['reply_to'] );
 		$this->assertSame( 'new@example.com', $status['email'] );
 		$this->assertSame( 'domain', $status['nudge'] );
+	}
+
+	/**
+	 * Fail the test if a request reaches HTTP.
+	 */
+	public function fail_on_http() {
+		$this->fail( 'Unexpected HTTP request.' );
 	}
 
 	/**

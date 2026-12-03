@@ -112,7 +112,7 @@ class Newsletter_Abilities extends Registrar {
 			),
 		);
 
-		// The confirmed address is read-only here: only the email confirmation flow sets it.
+		// Output-only, see `Subscriptions_Settings::REPLY_TO_EMAIL_OPTION`.
 		$settings_output_schema                                 = $settings_object_schema;
 		$settings_output_schema['properties']['reply_to_email'] = array(
 			'type'        => 'string',
@@ -414,15 +414,15 @@ class Newsletter_Abilities extends Registrar {
 				return $value ? 'on' : 'off';
 
 			case self::TYPE_ENUM:
-				if ( 'reply_to' === $field && 'custom' === $value && ! Subscriptions_Settings::is_valid_reply_to( $value ) ) {
-					return self::invalid_field( $field, __( '"custom" requires a confirmed reply-to address. Confirm one from the Newsletter settings screen first.', 'jetpack' ) );
-				}
 				// reply_to is the only enum today and shares its allowed-values
 				// list with `Subscriptions_Settings::is_valid_reply_to()`. Defer
 				// to that validator so the two surfaces can't drift.
 				$valid = 'reply_to' === $field
 					? Subscriptions_Settings::is_valid_reply_to( $value )
 					: ( is_string( $value ) && in_array( $value, $config['enum'], true ) );
+				if ( ! $valid && 'custom' === $value ) {
+					return self::invalid_field( $field, __( '"custom" requires a confirmed reply-to address. Confirm one from the Newsletter settings screen first.', 'jetpack' ) );
+				}
 				if ( ! $valid ) {
 					return self::invalid_field(
 						$field,

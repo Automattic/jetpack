@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Newsletter;
 
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Rest_Authentication;
 use Automattic\Jetpack\Status\Host;
 use WP_Error;
@@ -28,7 +29,7 @@ class Reply_To_Controller extends WP_REST_Controller {
 	const REPLY_TO_OPTION = 'jetpack_subscriptions_reply_to';
 
 	/**
-	 * Option holding the confirmed custom reply-to address.
+	 * Option holding the confirmed custom reply-to address. See `Automattic\Jetpack\Modules\Subscriptions\Settings`.
 	 *
 	 * @var string
 	 */
@@ -75,10 +76,9 @@ class Reply_To_Controller extends WP_REST_Controller {
 
 		$email_arg = array(
 			'email' => array(
-				'type'              => 'string',
-				'format'            => 'email',
-				'required'          => true,
-				'sanitize_callback' => 'sanitize_email',
+				'type'     => 'string',
+				'format'   => 'email',
+				'required' => true,
 			),
 		);
 
@@ -134,9 +134,21 @@ class Reply_To_Controller extends WP_REST_Controller {
 	/**
 	 * Return the pending confirmation from WordPress.com, with the site's own reply-to state on top.
 	 *
+	 * Admins without a WordPress.com connection still get the site's own state, with nothing pending.
+	 *
 	 * @return array|WP_Error
 	 */
 	public function get_status() {
+		if ( ! ( new Connection_Manager() )->is_user_connected( get_current_user_id() ) ) {
+			return array_merge(
+				array(
+					'pending' => null,
+					'nudge'   => null,
+				),
+				$this->local_state()
+			);
+		}
+
 		return $this->request_wpcom( 'GET' );
 	}
 
@@ -163,11 +175,16 @@ class Reply_To_Controller extends WP_REST_Controller {
 	 * Store an address WordPress.com has confirmed, and start sending replies to it.
 	 *
 	 * @param WP_REST_Request $request Request signed with the blog token.
-	 * @return array
+	 * @return array|WP_Error
 	 */
 	public function receive_confirmed_email( $request ) {
+		$email = $request->get_param( 'email' );
+		if ( ! is_string( $email ) || ! is_email( $email ) ) {
+			return new WP_Error( 'invalid_email', __( 'Invalid email address.', 'jetpack-newsletter' ), array( 'status' => 400 ) );
+		}
+
 		// Do not reorder: saving `custom` is only valid once the address is stored.
-		update_option( self::REPLY_TO_EMAIL_OPTION, $request->get_param( 'email' ) );
+		update_option( self::REPLY_TO_EMAIL_OPTION, $email );
 		update_option( self::REPLY_TO_OPTION, 'custom' );
 
 		return $this->local_state();
@@ -179,9 +196,11 @@ class Reply_To_Controller extends WP_REST_Controller {
 	 * @return array
 	 */
 	private function local_state() {
+		$email = get_option( self::REPLY_TO_EMAIL_OPTION, '' );
+
 		return array(
 			'reply_to' => (string) get_option( self::REPLY_TO_OPTION, 'comment' ),
-			'email'    => (string) get_option( self::REPLY_TO_EMAIL_OPTION, '' ),
+			'email'    => is_string( $email ) && is_email( $email ) ? $email : '',
 		);
 	}
 
@@ -210,20 +229,21 @@ class Reply_To_Controller extends WP_REST_Controller {
 		);
 
 		if ( is_wp_error( $response ) ) {
-			return new WP_Error( $response->get_error_code(), $response->get_error_message(), array( 'status' => 400 ) );
+			$is_token_error = in_array( $response->get_error_code(), array( 'missing_token', 'no_possible_tokens', 'no_user_tokens', 'malformed_token' ), true );
+			return new WP_Error( $response->get_error_code(), $response->get_error_message(), array( 'status' => $is_token_error ? 400 : 502 ) );
 		}
 
-		$status = wp_remote_retrieve_response_code( $response );
+		$status = (int) wp_remote_retrieve_response_code( $response );
 		$data   = json_decode( wp_remote_retrieve_body( $response ), true );
 
-		if ( $status >= 400 || ! is_array( $data ) ) {
+		if ( $status >= 400 ) {
 			return new WP_Error(
-				is_array( $data ) && isset( $data['code'] ) ? $data['code'] : 'unknown_error',
+				is_array( $data ) ? ( $data['error'] ?? $data['code'] ?? 'unknown_error' ) : 'unknown_error',
 				is_array( $data ) && isset( $data['message'] ) ? $data['message'] : __( 'An unknown error occurred.', 'jetpack-newsletter' ),
-				array( 'status' => $status >= 400 ? $status : 500 )
+				array( 'status' => $status )
 			);
 		}
 
-		return array_merge( $data, $this->local_state() );
+		return array_merge( is_array( $data ) ? $data : array(), $this->local_state() );
 	}
 }
