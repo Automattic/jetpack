@@ -1,0 +1,179 @@
+<?php
+/**
+ * Tests for the Newsletter reply-to controller.
+ *
+ * @package automattic/jetpack-newsletter
+ */
+
+namespace Automattic\Jetpack\Newsletter\Tests;
+
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Newsletter\Reply_To_Controller;
+use PHPUnit\Framework\Attributes\CoversClass;
+use WorDBless\BaseTestCase;
+use WP_REST_Request;
+use WP_REST_Server;
+
+/**
+ * Test class for Reply_To_Controller.
+ *
+ * @covers \Automattic\Jetpack\Newsletter\Reply_To_Controller
+ */
+#[CoversClass( Reply_To_Controller::class )]
+class Reply_To_Controller_Test extends BaseTestCase {
+
+	/**
+	 * Controller under test.
+	 *
+	 * @var Reply_To_Controller
+	 */
+	private $controller;
+
+	/**
+	 * Register the routes on a fresh server.
+	 */
+	public function set_up() {
+		parent::set_up();
+
+		global $wp_rest_server;
+		$wp_rest_server   = new WP_REST_Server();
+		$this->controller = new Reply_To_Controller();
+		add_action( 'rest_api_init', array( $this->controller, 'register_routes' ) );
+		do_action( 'rest_api_init' );
+	}
+
+	/**
+	 * Remove hooks, options and connection state added by a test.
+	 */
+	public function tear_down() {
+		remove_all_actions( 'rest_api_init' );
+		remove_all_filters( 'pre_http_request' );
+		delete_option( Reply_To_Controller::REPLY_TO_OPTION );
+		delete_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION );
+		\Jetpack_Options::delete_option( array( 'blog_token', 'user_tokens', 'id' ) );
+		( new Connection_Manager() )->reset_connection_status();
+		Constants::clear_constants();
+		wp_set_current_user( 0 );
+		parent::tear_down();
+	}
+
+	public function test_confirmed_route_rejects_requests_not_signed_with_blog_token() {
+		$this->login_as_admin();
+		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'author' );
+
+		$request = new WP_REST_Request( 'POST', '/wpcom/v2/newsletter/reply-to/confirmed' );
+		$request->set_body_params( array( 'email' => 'attacker@example.com' ) );
+		$response = rest_get_server()->dispatch( $request );
+
+		$this->assertContains( $response->get_status(), array( 401, 403 ) );
+		$this->assertSame( 'author', get_option( Reply_To_Controller::REPLY_TO_OPTION ) );
+		$this->assertFalse( get_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION ) );
+	}
+
+	public function test_receive_confirmed_email_stores_address_and_switches_to_custom() {
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_param( 'email', 'replies@example.com' );
+
+		$this->assertSame(
+			array(
+				'reply_to' => 'custom',
+				'email'    => 'replies@example.com',
+			),
+			$this->controller->receive_confirmed_email( $request )
+		);
+	}
+
+	public function test_send_confirmation_rejects_invalid_email_without_calling_wpcom() {
+		$this->login_as_admin();
+		$calls = 0;
+		add_filter(
+			'pre_http_request',
+			function () use ( &$calls ) {
+				++$calls;
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => '{}',
+				);
+			}
+		);
+
+		$request = new WP_REST_Request( 'POST', '/wpcom/v2/newsletter/reply-to/confirmation' );
+		$request->set_body_params( array( 'email' => 'not-an-email' ) );
+		$response = rest_get_server()->dispatch( $request );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 0, $calls );
+	}
+
+	public function test_status_prefers_site_reply_to_over_wpcom_synced_copy() {
+		$user_id = $this->login_as_admin();
+		$this->connect_user( $user_id );
+		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'custom' );
+		update_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION, 'new@example.com' );
+		$url = null;
+		add_filter(
+			'pre_http_request',
+			function ( $preempt, $args, $request_url ) use ( &$url ) {
+				unset( $preempt, $args );
+				$url = $request_url;
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => wp_json_encode(
+						array(
+							'reply_to' => 'comment',
+							'email'    => 'old@example.com',
+							'pending'  => null,
+							'nudge'    => 'domain',
+						),
+						JSON_UNESCAPED_SLASHES
+					),
+				);
+			},
+			10,
+			3
+		);
+
+		$status = $this->controller->get_status();
+
+		$this->assertIsString( $url );
+		$this->assertStringContainsString( '/sites/1234/newsletter/reply-to', $url );
+		$this->assertSame( 'custom', $status['reply_to'] );
+		$this->assertSame( 'new@example.com', $status['email'] );
+		$this->assertSame( 'domain', $status['nudge'] );
+	}
+
+	/**
+	 * Connect the site and the given user so as-user requests reach HTTP.
+	 *
+	 * @param int $user_id User ID.
+	 */
+	private function connect_user( $user_id ) {
+		\Jetpack_Options::update_option( 'id', 1234 );
+		\Jetpack_Options::update_option( 'blog_token', 'blog_token.secret' );
+		\Jetpack_Options::update_option( 'user_tokens', array( $user_id => "user_token.secret.$user_id" ) );
+		( new Connection_Manager() )->reset_connection_status();
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+	}
+
+	/**
+	 * Create an administrator and set them as the current user.
+	 *
+	 * @return int User ID.
+	 */
+	private function login_as_admin() {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'newsletter_reply_to_admin_' . wp_rand(),
+				'user_pass'  => 'password',
+				'user_email' => 'newsletter-reply-to-admin-' . wp_rand() . '@example.com',
+				'role'       => 'administrator',
+			)
+		);
+		if ( is_wp_error( $user_id ) ) {
+			$this->fail( $user_id->get_error_message() );
+		}
+		wp_set_current_user( $user_id );
+		return $user_id;
+	}
+}
