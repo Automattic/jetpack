@@ -98,6 +98,7 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	public function tear_down() {
 		Constants::clear_single_constant( 'IS_WPCOM' );
 		Constants::clear_single_constant( 'JETPACK__VERSION' );
+		remove_all_filters( 'jetpack_get_available_standalone_modules' );
 		Status_Cache::clear();
 		remove_all_filters( 'rsm_jetpack_ui_modernization_newsletter' );
 		remove_all_filters( 'rsm_jetpack_ui_modernization_backup' );
@@ -659,7 +660,6 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 		}
 
 		wpcom_add_jetpack_submenu();
-		remove_all_filters( 'jetpack_get_available_standalone_modules' );
 
 		$monetize = array_values( array_filter( $submenu['jetpack'], fn( $item ) => 'Monetize' === $item[0] ) );
 		$this->assertSame( null === $expected ? array() : array( str_replace( '%domain%', self::$domain, $expected ) ), array_column( $monetize, 2 ) );
