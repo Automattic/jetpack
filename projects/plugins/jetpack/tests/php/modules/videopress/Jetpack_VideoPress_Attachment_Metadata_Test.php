@@ -22,6 +22,7 @@ class Jetpack_VideoPress_Attachment_Metadata_Test extends WP_UnitTestCase {
 	 */
 	private function validate( $result ) {
 		$method = new \ReflectionMethod( Videopress_Attachment_Metadata::class, 'validate_result' );
+		$method->setAccessible( true ); // Needed before PHP 8.1, where private methods cannot be invoked by reflection.
 		return $method->invoke( null, $result );
 	}
 
