@@ -2,11 +2,14 @@
  * External dependencies
  */
 import {
-	AI_COMPANY_OTHER_KEY,
 	AI_COMPANY_UNKNOWN_KEY,
 	type StatsAiCompanyComparison,
 } from '@jetpack-premium-analytics/data';
-import { getAiBotLabel, getAiCompanyLabel } from '@jetpack-premium-analytics/widgets-toolkit';
+import {
+	aiCompanyDetailLinkProps,
+	getAiBotLabel,
+	getAiCompanyLabel,
+} from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
 import type { LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-toolkit';
 
@@ -26,18 +29,9 @@ function companyPageAction(
 	company: StatsAiCompanyComparison,
 	linkSearch: LinkSearch
 ): LeaderboardRowInput[ 'action' ] {
-	if ( company.key === AI_COMPANY_UNKNOWN_KEY || company.key === AI_COMPANY_OTHER_KEY ) {
-		return undefined;
-	}
+	const link = aiCompanyDetailLinkProps( company.key );
 
-	return {
-		kind: 'static',
-		link: {
-			to: '/report/$kind/$id',
-			params: { kind: 'ai-company', id: company.key },
-			search: linkSearch,
-		},
-	};
+	return link ? { kind: 'static', link: { ...link, search: linkSearch } } : undefined;
 }
 
 function toCompanyRow(
