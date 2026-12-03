@@ -258,6 +258,18 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 
 		register_rest_route(
 			$this->namespace,
+			'/subscribers/owner-email-status',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_owner_email_status' ),
+					'permission_callback' => array( $this, 'permission_check' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
 			'/' . $this->rest_base,
 			array(
 				array(
@@ -484,6 +496,22 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 		}
 
 		return rest_ensure_response( $body );
+	}
+
+	/**
+	 * Proxy GET /wpcom/v2/sites/{blog_id}/subscribers/owner-email-status: whether the site owner's
+	 * WordPress.com account email is unconfirmed, which blocks every new subscriber.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function get_owner_email_status() {
+		$blog_id = Connection_Manager::get_site_id();
+
+		if ( is_wp_error( $blog_id ) ) {
+			return $blog_id;
+		}
+
+		return $this->wpcom_get( sprintf( '/sites/%d/subscribers/owner-email-status', (int) $blog_id ) );
 	}
 
 	/**
