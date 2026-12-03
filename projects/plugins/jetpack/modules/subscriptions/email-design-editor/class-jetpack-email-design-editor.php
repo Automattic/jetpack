@@ -33,8 +33,8 @@ class Jetpack_Email_Design_Editor {
 	const PAGE_SLUG = 'jetpack-email-design';
 
 	/**
-	 * The feature flag gating the screen. Registered on everywhere but Simple, and on WoA kept
-	 * on by the filter below for a site the sticker, proxy or block-theme option brought in.
+	 * The feature flag gating the screen. Registered on everywhere but Simple; on WoA the filter
+	 * below keeps it on, even where it was turned off, for the sticker, proxy or block-theme option.
 	 */
 	const FEATURE_FLAG = 'jetpack-email-design';
 
@@ -79,8 +79,8 @@ class Jetpack_Email_Design_Editor {
 		// and cron too — `wp companion feature-flag list` reads it from one of those.
 		self::register_feature_flags();
 
-		// Last, so that on Atomic a filter added later cannot turn the flag off for a site the
-		// sticker, the proxy or the block-theme option brought in.
+		// Last, so that on Atomic a filter added later cannot turn the flag off for a site with
+		// the sticker, the proxy or the block-theme option.
 		add_filter( 'jetpack_feature_flag_enabled_' . self::FEATURE_FLAG, array( __CLASS__, 'filter_flag_for_atomic' ), PHP_INT_MAX );
 
 		// Before `add_admin_page()`, so a site already on a block theme is marked before this request checks the flag.
