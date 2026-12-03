@@ -4,7 +4,7 @@
  * `bin/teamcity-builds/jetpack-stubs/stub-defs.php` and regenerate the stubs
  * by triggering the Jetpack Staging → Update WPCOM Stubs job in TeamCity.
  *
- * Stubs automatically generated from WordPress.com commit 16e72d2db93aa2d2c628fcf03c22c916da38563b.
+ * Stubs automatically generated from WordPress.com commit 277af46b485d4c2b28b31616588717705daafc6e.
  */
 
 namespace {
@@ -1243,9 +1243,12 @@ namespace {
     {
     }
     /**
+     * @param int $blog_id
+     * @param int $post_id
+     * @param bool $allow_atomic
      * @phan-return mixed
      */
-    function wpr_can_reblog_post($blog_id, $post_id)
+    function wpr_can_reblog_post($blog_id, $post_id, $allow_atomic = \false)
     {
     }
     /**

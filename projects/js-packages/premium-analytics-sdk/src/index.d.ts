@@ -210,6 +210,43 @@ export type LocationsProps = {
 	chartTitle?: string;
 };
 
+// Promos: a promo card whose content region a script module draws. The card keeps the frame, the
+// heading it draws from `promo.title`, the dismiss control, the snooze rule and the Tracks events.
+export type PromoRecord = {
+	slug: string;
+	placement: 'section-footer' | 'options-menu' | 'settings';
+	// The dashboard section a `section-footer` promo attaches to.
+	target: string | null;
+	order: number;
+	title: string;
+	// Names the icon the card draws before the title, from the set the card knows.
+	title_icon: string | null;
+	description: string;
+	cta_label: string;
+	cta_url: string;
+	cta_variant: 'primary' | 'secondary';
+	dismissible: boolean;
+	snooze_days: number;
+	// The module that draws the content region; none for a promo the card draws from the fields above.
+	render_module: string | null;
+};
+export type PromoRenderProps = {
+	promo: PromoRecord;
+	// Records a click on the promo, under the label of what was clicked.
+	trackClick: ( label: string ) => void;
+};
+export type PromoCtaProps = {
+	href: string;
+	label: string;
+	// Filled by default, outlined for `secondary`.
+	variant?: 'primary' | 'secondary';
+	// Takes no label: the card's own click already carries one, so a module binds its own, as
+	// `() => trackClick( 'cta' )`.
+	trackClick: () => void;
+};
+// The card's own call to action, so a module draws the same button.
+export declare const PromoCta: ComponentType< PromoCtaProps >;
+
 // Widget attributes. The chart type is not one: a widget declares it as a `jpa/toggle-group` field.
 export declare function reportParamsAttributeField< Attributes = any >( options?: any ): any;
 export declare function defaultReportParamsForGrain( ...args: any[] ): any;

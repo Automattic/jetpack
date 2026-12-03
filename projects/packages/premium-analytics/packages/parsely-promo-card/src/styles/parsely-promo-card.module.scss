@@ -1,0 +1,19 @@
+$column-basis: 20rem;
+
+// As wide as both columns side by side, so the button drops below the pair
+// before it can share a row with one of them.
+.columns {
+	flex: 1 1 calc(#{$column-basis} * 2 + var(--wpds-dimension-gap-xl));
+	min-inline-size: 0;
+}
+
+.column {
+	flex: 1 1 $column-basis;
+	min-inline-size: 0;
+}
+
+.features {
+	margin-block: 0;
+	padding-inline-start: 0;
+	list-style: none;
+}

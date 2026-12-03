@@ -1,6 +1,21 @@
 import { type ReactNode } from 'react';
 import { BaseChartProps, LeaderboardEntry } from '../../types';
 
+export type LeaderboardFigureColumn = {
+	/**
+	 * The key of the column's figure in each entry's `figures`.
+	 */
+	id: string;
+	/**
+	 * The column's name, read out before its figure and its change.
+	 */
+	label: string;
+	/**
+	 * Formats the figure, without its name. Defaults to `valueFormatter`.
+	 */
+	format?: ( value: number ) => ReactNode;
+};
+
 export interface LeaderboardChartProps extends Pick<
 	BaseChartProps< LeaderboardEntry >,
 	| 'className'
@@ -55,6 +70,11 @@ export interface LeaderboardChartProps extends Pick<
 	 * Formatter for delta values
 	 */
 	deltaFormatter?: ( value: number ) => string;
+	/**
+	 * Columns drawn after the value, each with its change when comparing, in this order. An
+	 * entry without a column's figure leaves its cells blank.
+	 */
+	figureColumns?: LeaderboardFigureColumn[];
 
 	/**
 	 * Whether the chart is in loading state

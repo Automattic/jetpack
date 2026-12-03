@@ -36,7 +36,7 @@ totals, where each name can carry its number.
 
 ## Bringing out one part
 
-`emphasizedIndex` dims every part but the one at that index, for a widget that lets the reader
+`emphasizedSeries` dims every part but the one with that label, for a widget that lets the reader
 pick a part. All the parts stay drawn, and the tooltip still lists them.
 
 ## The y-axis fits the stack's total

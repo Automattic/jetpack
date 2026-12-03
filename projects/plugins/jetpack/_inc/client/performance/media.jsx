@@ -44,6 +44,12 @@ class Media extends Component {
 		} );
 	};
 
+	toggleDownloadSetting = () => {
+		this.props.updateOptions( {
+			videopress_download_disabled: ! this.props.getOptionValue( 'videopress_download_disabled' ),
+		} );
+	};
+
 	render() {
 		const foundVideoPress = this.props.isModuleFound( 'videopress' );
 
@@ -160,6 +166,21 @@ class Media extends Component {
 								label={
 									<span className="jp-form-toggle-explanation">
 										{ __( 'Video Sharing: Allow each video to show its share menu', 'jetpack' ) }
+									</span>
+								}
+							/>
+							<ToggleControl
+								__nextHasNoMarginBottom
+								id="videopress-download"
+								disabled={
+									! this.props.getOptionValue( 'videopress' ) ||
+									this.props.isSavingAnyOption( 'videopress_download_disabled' )
+								}
+								checked={ ! this.props.getOptionValue( 'videopress_download_disabled' ) }
+								onChange={ this.toggleDownloadSetting }
+								label={
+									<span className="jp-form-toggle-explanation">
+										{ __( 'Video Downloads: Allow each video to offer a download', 'jetpack' ) }
 									</span>
 								}
 							/>

@@ -699,6 +699,13 @@ class REST_Controller {
 			return $post;
 		}
 
+		// Stats access can go to any role, so a post the user cannot open on the site reads as a missing one.
+		// A type with no page of its own, like a form response, maps `read_post` to plain `read` once published.
+		$can_open = is_post_type_viewable( $post->post_type ) && ( is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID ) );
+		if ( ! $can_open ) {
+			return null;
+		}
+
 		// The endpoint should be as compatible as possible with `/sites/$site_id/posts/$post_id`.
 		// The reason we are not forwarding the request is that `/sites/$site_id/posts/$post_id` might require user tokens for private posts/sites, which is not possible for users without a WordPress.com account.
 		// 'like_count' is not included in the response because it's available through another endpoint `/sites/$site_id/posts/$post_id/likes`.

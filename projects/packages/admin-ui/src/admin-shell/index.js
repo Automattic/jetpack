@@ -355,13 +355,13 @@ const start = ( {
 			apps.delete( slug );
 			el.remove();
 		};
-		const removeStandIn = showStandIn( slug, el, url );
+		showStandIn( slug, el, url );
 
 		try {
 			// After the check, so a page whose feature is off downloads nothing.
 			if ( ! ( await featureOf( slug ) ).on ) {
 				log( 'switch', `${ slug }: its feature is off, not booting it` );
-				removeStandIn();
+				removeStandInOf( slug );
 				discard();
 				return;
 			}
@@ -371,7 +371,7 @@ const start = ( {
 			if ( visible !== slug ) {
 				// Left before it could boot; it boots on the next visit, at that visit's URL.
 				log( 'switch', `${ slug }: left before it booted` );
-				removeStandIn();
+				removeStandInOf( slug );
 				discard();
 				return;
 			}
@@ -388,7 +388,7 @@ const start = ( {
 			discard();
 			throw error;
 		} finally {
-			removeStandIn();
+			removeStandInOf( slug );
 			gate.mounted( slug );
 		}
 		markReady( app );
@@ -469,6 +469,10 @@ const start = ( {
 			if ( app ) {
 				log( 'switch', `${ slug } is already booted, showing it` );
 				app.place( true );
+				// Not the host's: one that never rendered stays `loading`, and nothing would take it down.
+				if ( app.state === 'loading' && slug !== host ) {
+					showStandIn( slug, app.el, url );
+				}
 				window.scrollTo( 0, scrollOf[ slug ] ?? 0 );
 				// On Back/Forward the browser's own popstate reaches the app; a second one would re-navigate.
 				if ( push ) {
