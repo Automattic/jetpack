@@ -122,11 +122,15 @@ export function useFittedRowCount(
 
 			if ( foldsOverflow ) {
 				// Not rendered yet on the pass that first needs it: a leading row stands in until it is.
-				const height = overflowRect
-					? overflowRect.bottom - overflowRect.top
-					: ( leading[ leading.length - 1 ] ?? 0 );
-				overflowHeight.current = Math.max( overflowHeight.current, height );
-				tail.unshift( overflowHeight.current );
+				if ( overflowRect ) {
+					overflowHeight.current = Math.max(
+						overflowHeight.current,
+						overflowRect.bottom - overflowRect.top
+					);
+				}
+				tail.unshift(
+					overflowRect ? overflowHeight.current : ( leading[ leading.length - 1 ] ?? 0 )
+				);
 			}
 
 			for ( let fits = leading.length - 1; fits >= 0; fits-- ) {

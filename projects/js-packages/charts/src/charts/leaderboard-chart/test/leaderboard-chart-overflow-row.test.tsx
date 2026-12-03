@@ -180,6 +180,27 @@ describe( 'LeaderboardChart fitRows overflow row', () => {
 		] );
 	} );
 
+	it( 'counts on the height of the overflow row itself once it is drawn', () => {
+		// The last row, twice the height, stands in for the overflow row until that is drawn.
+		layout = mockLayout( heightOfRows( 4 ), { 7: 2 * ROW_HEIGHT } );
+
+		render(
+			<LeaderboardChart
+				data={ makeData( 8 ) }
+				fitRows
+				valueFormatter={ valueFormatter }
+				getOverflowEntry={ getOverflowEntry }
+			/>
+		);
+
+		expect( shownRows() ).toEqual( [
+			'Row 0',
+			'Row 1',
+			'Row 2',
+			'Other (Row 3, Row 4, Row 5, Row 6, Row 7)',
+		] );
+	} );
+
 	it( 'brings the rows back after a box too short for any of them grows again', () => {
 		layout = mockLayout( ROW_HEIGHT / 2 );
 
