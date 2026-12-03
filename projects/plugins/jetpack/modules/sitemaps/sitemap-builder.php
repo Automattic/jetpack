@@ -1655,9 +1655,9 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 				'video:video' => array(
 					/** This filter is already documented in core/wp-includes/feed.php */
 					'video:title'         => apply_filters( 'the_title_rss', $post->post_title ),
-					'video:thumbnail_loc' => esc_url( $video_thumbnail_url ),
+					'video:thumbnail_loc' => esc_url( self::encode_url_invalid_xml_bytes( $video_thumbnail_url ) ),
 					'video:description'   => $content,
-					'video:content_loc'   => esc_url( wp_get_attachment_url( $post->ID ) ),
+					'video:content_loc'   => esc_url( self::encode_url_invalid_xml_bytes( wp_get_attachment_url( $post->ID ) ) ),
 				),
 			),
 		);

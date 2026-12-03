@@ -255,6 +255,44 @@ class Jetpack_Sitemap_Builder_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Video content and thumbnail URLs get the same encoding as image:loc, before esc_url() can strip anything.
+	 *
+	 * @group jetpack-sitemap
+	 */
+	#[Group( 'jetpack-sitemap' )]
+	public function test_video_locs_percent_encode_invalid_xml_bytes() {
+		$parent_id     = self::factory()->post->create();
+		$attachment_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => '2019/07/test.mp4',
+				'post_parent'    => $parent_id,
+				'post_mime_type' => 'video/mp4',
+			)
+		);
+		add_filter(
+			'wp_get_attachment_url',
+			static function () {
+				return "https://example.com/wp-content/uploads/2019/07/caf\xE9.mp4";
+			}
+		);
+		add_filter(
+			'jetpack_video_sitemap_default_thumbnail',
+			static function () {
+				return "https://example.com/wp-content/uploads/2019/07/th\x01umb.jpg";
+			}
+		);
+
+		$method = new ReflectionMethod( Jetpack_Sitemap_Builder::class, 'video_post_to_sitemap_item' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+		$video = $method->invoke( $this->builder, get_post( $attachment_id ) )['xml']['url']['video:video'];
+
+		$this->assertStringEndsWith( '/2019/07/caf%E9.mp4', $video['video:content_loc'] );
+		$this->assertStringEndsWith( '/2019/07/th%01umb.jpg', $video['video:thumbnail_loc'] );
+	}
+
+	/**
 	 * Every URL from the other URLs filter is listed, across batches and sitemap files.
 	 *
 	 * @group jetpack-sitemap
