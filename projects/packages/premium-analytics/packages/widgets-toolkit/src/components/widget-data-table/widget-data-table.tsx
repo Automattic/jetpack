@@ -72,6 +72,9 @@ export type WidgetDataTableProps< Item > = {
  * A records table widget body: Core DataViews over the rows of a report, searched, sorted and
  * paginated in the client, with the loading, error and empty states.
  *
+ * It brings its own inline padding, so its widget declares a `presentation` that bleeds the
+ * body: `content-bleed` or `full-bleed`.
+ *
  * @param {WidgetDataTableProps} props - The component props.
  * @return {JSX.Element} The table, or the state that stands in for it.
  */
