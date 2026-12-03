@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-	PLUGIN_POLL_LIMIT,
 	POLL_INTERVAL,
-	TRANSFER_POLL_LIMIT,
 	bindIncludedInstall,
 	installIncluded,
 	type Deps,
@@ -107,8 +105,8 @@ describe( 'installIncluded', () => {
 			retry: false,
 		} );
 		assert.equal( posts().length, 1 );
-		assert.equal( requests.length - 1, PLUGIN_POLL_LIMIT / POLL_INTERVAL );
-		assert.equal( lastPoll, PLUGIN_POLL_LIMIT );
+		assert.equal( requests.length - 1, 24 );
+		assert.equal( lastPoll, 120000 );
 	} );
 
 	it( 'keeps polling the plugin list through a failed read', async () => {
@@ -203,7 +201,7 @@ describe( 'installIncluded', () => {
 			retry: true,
 		} );
 		assert.equal( posts().length, 1 );
-		assert.equal( requests.length - 1, TRANSFER_POLL_LIMIT / POLL_INTERVAL );
+		assert.equal( requests.length - 1, 60 );
 	} );
 
 	it( 'shows the error response message and allows a retry', async () => {
