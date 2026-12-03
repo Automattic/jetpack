@@ -20,8 +20,9 @@ describe( 'OnboardingWelcomeModal', () => {
 		} );
 		expect( dialog ).toBeInTheDocument();
 		expect( dialog ).toHaveTextContent(
-			"we'll keep adding new tabs and features in regular updates."
+			"It's built from widgets you can move and resize, so the page can match how you read your site."
 		);
+		expect( dialog ).not.toHaveTextContent( 'early version' );
 		expect( screen.getByRole( 'button', { name: 'Take a quick tour' } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Close' } ) ).toBeInTheDocument();
 	} );
