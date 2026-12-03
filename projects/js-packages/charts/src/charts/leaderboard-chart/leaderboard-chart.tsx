@@ -28,6 +28,16 @@ import {
 import type { LeaderboardChartProps, LeaderboardFigureColumn } from './types';
 import type { LeaderboardEntry } from '../../types';
 
+/** CSS `order` of a row while rows are hidden: leading rows, the overflow row, pinned rows. */
+const ROW_ORDER = { leading: 0, overflow: 1, pinned: 2, hidden: 3 } as const;
+const OVERFLOW_ROW_SLOT = { tail: true, position: 0 } as const;
+const rowOrder = ( slot: { tail: boolean }, isOverflowRow: boolean ) => {
+	if ( isOverflowRow ) {
+		return ROW_ORDER.overflow;
+	}
+	return slot.tail ? ROW_ORDER.pinned : ROW_ORDER.leading;
+};
+
 /** Indexed by `Math.sign( delta ) + 1`, so [negative, neutral, positive]. */
 const DELTA_TREND_CLASS = [ 'deltaValue--down', 'deltaValue--neutral', 'deltaValue--up' ] as const;
 
@@ -303,6 +313,7 @@ const BarWithLabel = ( {
  * @param props.figureColumns    - Columns of further figures, drawn after the value
  * @param props.loading          - Whether the chart is in loading state
  * @param props.fitRows          - Whether to show only the rows that fit the chart's height
+ * @param props.getOverflowEntry - Builds the row standing in for the rows `fitRows` hides
  * @param props.animation        - Whether the chart should animate on load
  * @param props.showLegend       - Whether to show legend
  * @param props.legend           - Legend configuration (orientation, position, alignment, shape, shapeStyles, interactive)
@@ -330,6 +341,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 	animation,
 	loading = false,
 	fitRows = false,
+	getOverflowEntry,
 	showLegend = false,
 	legend = {},
 	legendLabels,
@@ -394,13 +406,57 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 
 	const withComparisonBars = withComparison && ! withOverlayLabel;
 
+	const pinnedIndices = useMemo(
+		() => ( data ?? [] ).flatMap( ( entry, index ) => ( entry.pinned === 'end' ? [ index ] : [] ) ),
+		[ data ]
+	);
+	// There are no rows to measure while every series is hidden, whether from an
+	// interactive legend click or a programmatic toggle. Pausing fitting restores
+	// the full row count and, when a series is shown again, re-runs the effect
+	// against the newly mounted grid.
+	const { contentRef, fittedCount, tailCount, needsOverflow, ordersRows, isMeasurable } =
+		useFittedRowCount(
+			fitRows && ! allSeriesHidden,
+			data?.length ?? 0,
+			data,
+			pinnedIndices,
+			Boolean( getOverflowEntry )
+		);
+	const shouldFitRows = fitRows && isMeasurable;
+
+	// Where each row sits once rows are hidden: among the leading rows, or in the tail after
+	// them, which opens with the overflow row when there is one.
+	const rowSlots = useMemo( () => {
+		const pinned = new Set( pinnedIndices );
+		let leading = 0;
+		let tail = needsOverflow ? 1 : 0;
+		return ( data ?? [] ).map( ( _, index ) =>
+			pinned.has( index ) ? { tail: true, position: tail++ } : { tail: false, position: leading++ }
+		);
+	}, [ data, pinnedIndices, needsOverflow ] );
+
+	const overflowEntry = useMemo( () => {
+		if ( ! shouldFitRows || ! needsOverflow || ! getOverflowEntry || ! data ) {
+			return undefined;
+		}
+		return getOverflowEntry(
+			data.filter(
+				( _, index ) => ! rowSlots[ index ].tail && rowSlots[ index ].position >= fittedCount
+			)
+		);
+	}, [ shouldFitRows, needsOverflow, getOverflowEntry, data, rowSlots, fittedCount ] );
+
+	// The overflow row is drawn on the same scale as the rows, so it is resolved with them.
 	const resolvedData = useMemo(
 		() =>
-			resolveLeaderboardEntries( data ?? [], {
-				includePrevious: withComparisonBars,
-				clampNegative: negativeBars === 'clamp',
-			} ),
-		[ data, withComparisonBars, negativeBars ]
+			resolveLeaderboardEntries(
+				overflowEntry ? [ ...( data ?? [] ), overflowEntry ] : ( data ?? [] ),
+				{
+					includePrevious: withComparisonBars,
+					clampNegative: negativeBars === 'clamp',
+				}
+			),
+		[ data, overflowEntry, withComparisonBars, negativeBars ]
 	);
 
 	// One negative share puts every row on a shared zero point, so the bars stay comparable.
@@ -442,16 +498,6 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 
 	const prefersReducedMotion = usePrefersReducedMotion();
 
-	// There are no rows to measure while every series is hidden, whether from an
-	// interactive legend click or a programmatic toggle. Pausing fitting restores
-	// the full row count and, when a series is shown again, re-runs the effect
-	// against the newly mounted grid.
-	const { contentRef, fittedCount, isMeasurable } = useFittedRowCount(
-		fitRows && ! allSeriesHidden,
-		data?.length ?? 0,
-		data
-	);
-	const shouldFitRows = fitRows && isMeasurable;
 	// Comparing adds a delta track so the values and the deltas each line up in a column
 	// of their own; with either series hidden the grid keeps its two tracks.
 	const showComparisonColumn = withComparison && isComparisonVisible;
@@ -538,7 +584,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 						[ styles[ 'leaderboardChart__content--fit' ] ]: shouldFitRows,
 					} ) }
 				>
-					{ shouldFitRows && fittedCount === 0 && ! allSeriesHidden && (
+					{ shouldFitRows && fittedCount + tailCount === 0 && ! allSeriesHidden && (
 						// Overlaid, not swapped in: the rows must stay laid out to stay measurable.
 						<div className={ clsx( styles.emptyState, styles.fitEmptyState ) }>
 							{ __( 'Not enough space to display data', 'jetpack-charts' ) }
@@ -568,10 +614,23 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 								// visibility, not clipping: hidden rows keep their geometry (so a
 								// taller container can reveal them) but leave hit testing, focus,
 								// and the accessibility tree.
-								const rowStyle =
-									shouldFitRows && rowIndex >= fittedCount
-										? ( { visibility: 'hidden' } as const )
-										: undefined;
+								const isOverflowRow = rowIndex === rowSlots.length;
+								const slot = isOverflowRow ? OVERFLOW_ROW_SLOT : rowSlots[ rowIndex ];
+								const isShown =
+									! shouldFitRows || slot.position < ( slot.tail ? tailCount : fittedCount );
+								// Hidden rows go last so the tail closes up to the shown ones. Shown rows
+								// keep their DOM order, so the reading order matches what is drawn.
+								const rowStyle = shouldFitRows
+									? {
+											...( ! isShown && ( { visibility: 'hidden' } as const ) ),
+											...( ordersRows && {
+												order: isShown ? rowOrder( slot, isOverflowRow ) : ROW_ORDER.hidden,
+											} ),
+										}
+									: undefined;
+								const rowMarker = isOverflowRow
+									? { 'data-row-overflow': '' }
+									: { 'data-row-index': rowIndex };
 								const hasPreviousPeriodValue = hasPreviousValue( entry );
 								const hasDelta = hasDeltaValue( entry );
 
@@ -647,7 +706,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 										<div
 											key={ entry.id }
 											role="listitem"
-											data-row-index={ rowIndex }
+											{ ...rowMarker }
 											style={ rowStyle }
 											className={ styles.rowItem }
 										>
@@ -674,7 +733,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 										<div
 											key={ entry.id }
 											role="listitem"
-											data-row-index={ rowIndex }
+											{ ...rowMarker }
 											style={ rowStyle }
 											className={ styles.rowItem }
 										>
@@ -695,7 +754,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 									<div
 										key={ entry.id }
 										role="listitem"
-										data-row-index={ rowIndex }
+										{ ...rowMarker }
 										style={ rowStyle }
 										className={ styles.row }
 									>
