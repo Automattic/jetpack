@@ -6,6 +6,7 @@
  */
 
 use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 require_once JETPACK__PLUGIN_DIR . 'modules/copy-post.php';
@@ -15,11 +16,136 @@ require_once JETPACK__PLUGIN_DIR . 'modules/copy-post.php';
  *
  * @group copy-post
  * @covers Jetpack_Copy_Post::copy_footnotes
+ * @covers Jetpack_Copy_Post::copy_to_draft
+ * @covers Jetpack_Copy_Post::update_post_data
+ * @covers Jetpack_Copy_Post::can_copy
  */
 #[Group( 'copy-post' )]
 #[CoversMethod( Jetpack_Copy_Post::class, 'copy_footnotes' )]
+#[CoversMethod( Jetpack_Copy_Post::class, 'copy_to_draft' )]
+#[CoversMethod( Jetpack_Copy_Post::class, 'update_post_data' )]
+#[CoversMethod( Jetpack_Copy_Post::class, 'can_copy' )]
 class Copy_Post_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
+
+	/**
+	 * Test that copy_to_draft copies what the Copy link copies into a draft owned by the current user.
+	 */
+	public function test_copy_to_draft_copies_the_post_into_a_draft() {
+		$editor_id = self::factory()->user->create( array( 'role' => 'editor' ) );
+		wp_set_current_user( $editor_id );
+
+		$category_id    = self::factory()->category->create();
+		$source_post_id = self::factory()->post->create(
+			array(
+				'post_author'    => self::factory()->user->create( array( 'role' => 'author' ) ),
+				'post_title'     => 'Holiday hours',
+				'post_content'   => '<p>Closed on the 25th.</p>',
+				'post_excerpt'   => 'Our holiday hours.',
+				'post_status'    => 'publish',
+				'comment_status' => 'closed',
+				'post_category'  => array( $category_id ),
+				'tags_input'     => array( 'holidays' ),
+			)
+		);
+		$thumbnail_id   = self::factory()->attachment->create();
+		update_post_meta( $source_post_id, '_thumbnail_id', $thumbnail_id );
+		set_post_format( $source_post_id, 'aside' );
+		update_post_meta( $source_post_id, 'switch_like_status', '0' );
+		update_post_meta( $source_post_id, 'sharing_disabled', '1' );
+
+		$copied = array();
+		add_action(
+			'jetpack_copy_post',
+			static function ( $source_post, $target_post_id ) use ( &$copied ) {
+				$copied = array( $source_post->ID, $target_post_id );
+			},
+			10,
+			2
+		);
+
+		$draft_id = ( new Jetpack_Copy_Post() )->copy_to_draft( get_post( $source_post_id ) );
+
+		$this->assertIsInt( $draft_id );
+		$draft = get_post( $draft_id );
+		$this->assertSame( 'draft', $draft->post_status );
+		$this->assertSame( $editor_id, (int) $draft->post_author );
+		$this->assertSame( 'Holiday hours', $draft->post_title );
+		$this->assertSame( '<p>Closed on the 25th.</p>', $draft->post_content );
+		$this->assertSame( 'Our holiday hours.', $draft->post_excerpt );
+		$this->assertSame( 'closed', $draft->comment_status );
+		$this->assertEquals( array( $category_id ), wp_get_post_categories( $draft_id ) );
+		$this->assertSame( array( 'holidays' ), wp_get_post_tags( $draft_id, array( 'fields' => 'names' ) ) );
+		$this->assertSame( $thumbnail_id, get_post_thumbnail_id( $draft_id ) );
+		$this->assertSame( 'aside', get_post_format( $draft_id ) );
+		$this->assertSame( '0', get_post_meta( $draft_id, 'switch_like_status', true ) );
+		$this->assertSame( '1', get_post_meta( $draft_id, 'sharing_disabled', true ) );
+		$this->assertSame( array( $source_post_id, $draft_id ), $copied, 'Extensions copy their own data on jetpack_copy_post.' );
+		$this->assertSame( 'publish', get_post_status( $source_post_id ) );
+	}
+
+	/**
+	 * Test that the Copy link still copies the source post into the auto-draft post-new.php creates.
+	 */
+	public function test_update_post_data_copies_into_the_new_post() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$source_post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Holiday hours',
+				'post_content' => '<p>Closed on the 25th.</p>',
+			)
+		);
+		$target_post_id = self::factory()->post->create( array( 'post_status' => 'auto-draft' ) );
+
+		$_GET['jetpack-copy'] = (string) $source_post_id;
+		try {
+			( new Jetpack_Copy_Post() )->update_post_data( $target_post_id, get_post( $target_post_id ), false );
+		} finally {
+			unset( $_GET['jetpack-copy'] );
+		}
+
+		$target_post = get_post( $target_post_id );
+		$this->assertSame( 'Holiday hours', $target_post->post_title );
+		$this->assertSame( '<p>Closed on the 25th.</p>', $target_post->post_content );
+	}
+
+	/**
+	 * Cases for can_copy().
+	 *
+	 * @return array[] Role of the current user, whether they wrote the post, post type, expected result.
+	 */
+	public static function provide_can_copy_cases() {
+		return array(
+			'author copying their own post'       => array( 'author', true, 'post', true ),
+			'author copying another user\'s post' => array( 'author', false, 'post', false ),
+			'administrator copying a pattern'     => array( 'administrator', false, 'wp_block', false ),
+		);
+	}
+
+	/**
+	 * Test that can_copy() allows only posts the user can edit, of post types Copy Post supports.
+	 *
+	 * @dataProvider provide_can_copy_cases
+	 *
+	 * @param string $role      Role of the current user.
+	 * @param bool   $is_author Whether the current user wrote the post.
+	 * @param string $post_type Post type of the post.
+	 * @param bool   $expected  Whether the user can copy it.
+	 */
+	#[DataProvider( 'provide_can_copy_cases' )]
+	public function test_can_copy( $role, $is_author, $post_type, $expected ) {
+		$user_id = self::factory()->user->create( array( 'role' => $role ) );
+		$post_id = self::factory()->post->create(
+			array(
+				'post_type'   => $post_type,
+				'post_status' => 'publish',
+				'post_author' => $is_author ? $user_id : self::factory()->user->create( array( 'role' => 'editor' ) ),
+			)
+		);
+		wp_set_current_user( $user_id );
+
+		$this->assertSame( $expected, ( new Jetpack_Copy_Post() )->can_copy( get_post( $post_id ) ) );
+	}
 
 	/**
 	 * Test that copy_footnotes copies and regenerates footnote IDs.
