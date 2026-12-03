@@ -18,6 +18,7 @@ export {
 } from './providers/period-change-signal';
 export * from './hooks';
 export { STATS_SITE_SUMMARY_FIELDS } from './queries/stats-site-query';
+export { STATS_DEVICES_PERIODS, type StatsDevicesPeriod } from './queries/stats-devices-query';
 export { ensureDashboardEntities } from './entities/dashboard-entities';
 export { latestPostQuery, postContentQuery, postsContentQuery } from './queries/latest-post-query';
 export type { LatestPost, LatestPostResponse } from './processing/latest-post';
@@ -25,6 +26,7 @@ export { authorPostsQuery } from './queries/author-posts-query';
 export type { AuthorPostsRecord } from './processing/author';
 export { statsInsightsQuery } from './queries/stats-insights-query';
 export {
+	fetchStatsAiCompanies,
 	fetchStatsArchivesRows,
 	fetchStatsClicksRows,
 	fetchStatsComments,
@@ -49,6 +51,7 @@ export {
 	getStatsChartBucketKey,
 	getStatsReportItems,
 	selectStatsCommentsRows,
+	selectStatsTagsItemsByType,
 	STATS_CHART_BUCKET_PERIODS,
 } from './processing/stats';
 export type { FlattenStatsLeavesContext, FlattenStatsLeavesOptions } from './processing/stats';
@@ -195,6 +198,9 @@ export type {
 	StatsDevicesComparisonItem,
 	StatsDevicesItem,
 	EdgeRequestSource,
+	StatsAiCompany,
+	StatsTopAiUrl,
+	StatsBotActivityComparisonGroup,
 	StatsFileDownloadsComparisonItem,
 	StatsFileDownloadsItem,
 	StatsFollowersItem,
@@ -230,6 +236,7 @@ export type {
 	StatsTagsRawItem,
 	StatsTagsRawResponse,
 	StatsTagsRawTag,
+	StatsTagsTermType,
 	StatsTimeSeriesDataPoint,
 	StatsTimeSeriesReport,
 	StatsTopAuthorsComparisonItem,
@@ -245,7 +252,12 @@ export type {
 	StatsVideoPlaysComparisonItem,
 	StatsVideoPlaysItem,
 } from './processing/stats';
-export { compareEmailBreakdownItems, EDGE_REQUEST_SOURCES } from './processing/stats';
+export {
+	AI_BOT_UNKNOWN,
+	AI_COMPANY_UNKNOWN_KEY,
+	compareEmailBreakdownItems,
+	EDGE_REQUEST_SOURCES,
+} from './processing/stats';
 export type { StatsReportParams } from './queries/stats-query';
 export {
 	getStatsPeriodFromInterval,

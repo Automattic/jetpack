@@ -61,8 +61,30 @@ export {
 	sanitizeStatsSubscribersCountsResponse,
 } from './subscribers';
 export { sanitizeStatsStreakResponse } from './streak';
-export { sanitizeStatsTagsResponse } from './tags';
-export { mergeStatsDevicesComparisonRows, sanitizeStatsDevicesResponse } from './devices';
+export { sanitizeStatsTagsResponse, selectStatsTagsItemsByType } from './tags';
+export {
+	mergeStatsDevicesComparisonRows,
+	sanitizeStatsDevicesPeriodsResponse,
+	sanitizeStatsDevicesResponse,
+} from './devices';
+export {
+	AI_BOT_UNKNOWN,
+	AI_COMPANY_UNKNOWN_KEY,
+	sanitizeStatsAiCompaniesResponse,
+} from './ai-companies';
+export type { StatsAiCompany, StatsAiCompanyBot, StatsAiCompaniesReport } from './ai-companies';
+export { sanitizeStatsTopAiUrlsResponse } from './top-ai-urls';
+export type { StatsTopAiUrl, StatsTopAiUrlsReport } from './top-ai-urls';
+export {
+	mergeStatsBotActivityComparisonRows,
+	sanitizeStatsBotActivityResponse,
+} from './bot-activity';
+export type {
+	StatsBotActivityBot,
+	StatsBotActivityComparisonGroup,
+	StatsBotActivityGroup,
+	StatsBotActivityReport,
+} from './bot-activity';
 export { EDGE_REQUEST_SOURCES, sanitizeStatsEdgeBotRequestsResponse } from './edge-bot-requests';
 export type {
 	EdgeRequestSource,
@@ -169,6 +191,7 @@ export type {
 	StatsTagsRawItem,
 	StatsTagsRawResponse,
 	StatsTagsRawTag,
+	StatsTagsTermType,
 } from './tags';
 export type {
 	StatsWordAdsEarnings,

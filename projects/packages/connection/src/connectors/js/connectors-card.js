@@ -66,6 +66,7 @@ import {
 	decorateAuthUrl,
 	getCardConnection,
 	getProtectedOwnerStatus,
+	withoutClearConfirmation,
 	withSkipPricing,
 } from './card-state.mjs';
 import { createRequestError, getConnectErrorDisplay } from './connect-error.mjs';
@@ -244,7 +245,7 @@ async function apiRequest( endpoint, { method = 'GET', body = null, fallbackErro
 
 	if ( ! response.ok ) {
 		const errBody = await response.json().catch( () => null );
-		throw createRequestError( errBody, errorMessage );
+		throw createRequestError( errBody, errorMessage, response.status );
 	}
 
 	// Some endpoints (e.g. disconnect) return an empty body on success; treat
@@ -317,6 +318,28 @@ async function startConnectionFlow( siteRegistered ) {
 	}
 
 	window.location.href = decorateAuthUrl( result.authorizeUrl );
+}
+
+/**
+ * After a Safe Mode action, do what the shared Safe Mode screen does by default.
+ *
+ * @param {object} result - The action's result.
+ */
+function finishIdentityCrisisAction( result ) {
+	// Optional: an older shared connection bundle has no such helper.
+	if ( typeof onIdentityCrisisActionSuccess === 'function' ) {
+		onIdentityCrisisActionSuccess( result );
+		return;
+	}
+	if ( result.action !== 'confirm-safe-mode' ) {
+		return;
+	}
+	const url = withoutClearConfirmation( window.location.href );
+	if ( url === window.location.href ) {
+		window.location.reload();
+	} else {
+		window.location.replace( url );
+	}
 }
 
 /**
@@ -1125,13 +1148,18 @@ function IDCPanel() {
 		setError( null );
 		try {
 			await postIdcAction( 'confirm-safe-mode' );
-			window.location.reload();
 		} catch ( err ) {
-			setError(
-				err?.message || __( 'Failed to confirm Safe Mode. Please try again.', 'jetpack-connection' )
-			);
-			setBusyAction( null );
+			if ( err?.response?.code !== 'confirm_safe_mode_not_in_safe_mode' ) {
+				setError(
+					err?.message ||
+						__( 'Failed to confirm Safe Mode. Please try again.', 'jetpack-connection' )
+				);
+				setBusyAction( null );
+				return;
+			}
 		}
+		// Not a bare reload: the admin bar link's arguments would clear the confirmation again.
+		finishIdentityCrisisAction( { action: 'confirm-safe-mode' } );
 	};
 
 	const executeDisconnect = async () => {
@@ -1553,7 +1581,7 @@ function SafeModeScreen( { onMigrated } ) {
 			if ( result.action === 'migrate' ) {
 				onMigrated();
 			}
-			onIdentityCrisisActionSuccess( result );
+			finishIdentityCrisisAction( result );
 		},
 	} );
 }

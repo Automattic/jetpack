@@ -4,7 +4,7 @@ import {
 	describeScope,
 	isNarrowed,
 	isPageSelected,
-	normalizeTypedCount,
+	isTypedCountConfirmed,
 } from '../_inc/subscribers/lib/bulk-remove-scope';
 
 describe( 'bulk remove scope helpers', () => {
@@ -32,11 +32,18 @@ describe( 'bulk remove scope helpers', () => {
 		expect( describeScope( [ 'all' ], '' ) ).toEqual( [] );
 	} );
 
-	it( 'names what narrows the list', () => {
-		expect( describeNarrowing( [ 'paid' ], '' ) ).toBe( 'filter' );
-		expect( describeNarrowing( [ 'all' ], 'bob' ) ).toBe( 'search' );
-		expect( describeNarrowing( [ 'paid' ], 'bob' ) ).toBe( 'search and filter' );
-	} );
+	it.each( [
+		[ [ 'paid' ], '', 'filter' ],
+		[ [ 'all' ], 'bob', 'search' ],
+		[ [ 'paid' ], 'bob', 'search and filter' ],
+	] )(
+		'warns about the %j filters and %j search as a whole sentence',
+		( filters, search, tail ) => {
+			expect( describeNarrowing( filters, search, 1200 ) ).toBe(
+				`This removes everyone on your list, not only the 1,200 that match your ${ tail }.`
+			);
+		}
+	);
 
 	it( 'treats `all` and a blank search as the whole list', () => {
 		expect( isNarrowed( [ 'all' ], '' ) ).toBe( false );
@@ -51,10 +58,16 @@ describe( 'bulk remove scope helpers', () => {
 		expect( isPageSelected( [], [ 'a' ] ) ).toBe( false );
 	} );
 
-	it( 'drops thousands separators from the typed count', () => {
-		expect( normalizeTypedCount( '15,000' ) ).toBe( '15000' );
-		expect( normalizeTypedCount( '15.000' ) ).toBe( '15000' );
-		expect( normalizeTypedCount( ' 15 000 ' ) ).toBe( '15000' );
-		expect( normalizeTypedCount( '15000' ) ).toBe( '15000' );
+	it.each( [
+		[ '1.5', 15, false ],
+		[ '1,5', 15, false ],
+		[ "1'5", 15, false ],
+		[ '15', 15, true ],
+		[ '15,000', 15000, true ],
+		[ '15000', 15000, true ],
+		[ '1,5000', 15000, false ],
+		[ '15,0,00', 15000, false ],
+	] )( 'for %j against a count of %d, accepts it: %s', ( typed, total, accepted ) => {
+		expect( isTypedCountConfirmed( typed, total ) ).toBe( accepted );
 	} );
 } );

@@ -127,7 +127,10 @@ export { useStatsUtm, type StatsUtmParams, type StatsUtmResponse } from './use-s
 export { useStatsHighlights } from './use-stats-highlights';
 export type { StatsHighlightsParams, StatsHighlightsResponse } from './use-stats-highlights';
 export { useStatsTags, type StatsTagsParams, type StatsTagsResponse } from './use-stats-tags';
-export { useStatsDevices } from './use-stats-devices';
+export { useStatsDevices, useStatsDevicesPeriods } from './use-stats-devices';
+export { useStatsAiCompanies } from './use-stats-ai-companies';
+export { isTopAiUrlsRangeTooLong, useStatsTopAiUrls } from './use-stats-top-ai-urls';
+export { isEdgeWindowTooLong, useStatsBotActivity } from './use-stats-bot-activity';
 export {
 	isEdgeBotRequestsRangeTooLong,
 	useStatsEdgeBotRequests,

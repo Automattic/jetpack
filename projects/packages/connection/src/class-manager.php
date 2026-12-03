@@ -1079,7 +1079,8 @@ class Manager {
 	}
 
 	/**
-	 * Unbind the WordPress.com user ID of any user whose token is new.
+	 * Drop the stored WordPress.com identity of any user whose token is new: the bound user ID, the
+	 * saved Tracks ID, and the cached user data either would be re-resolved from.
 	 *
 	 * Every path that changes a user's token writes the `user_tokens` option, so this covers
 	 * authorize, remote connect and the REST endpoint alike. A token that is added or replaced can
@@ -1089,6 +1090,7 @@ class Manager {
 	 *
 	 * @internal Hooked on `pre_update_jetpack_option_user_tokens`, which fires before the write.
 	 * @since 9.2.0
+	 * @since 9.19.0 Also drops the saved Tracks ID and the cached user data.
 	 *
 	 * @param string $name  The option name.
 	 * @param mixed  $value The tokens about to be written.
@@ -1108,6 +1110,9 @@ class Manager {
 		foreach ( $value as $user_id => $token ) {
 			if ( ( $previous[ $user_id ] ?? null ) !== $token ) {
 				Utils::delete_wpcom_user_id( $user_id );
+				delete_user_meta( $user_id, 'jetpack_tracks_wpcom_id' );
+				// Otherwise both IDs can be re-resolved from the previous account's cached data.
+				delete_transient( "jetpack_connected_user_data_$user_id" );
 			}
 		}
 	}
@@ -1310,7 +1315,35 @@ class Manager {
 			);
 		}
 
+		if ( $connection_owner && $this->is_connection_owner_not_admin() && method_exists( Error_Handler::class, 'build_connection_wp_error' ) ) {
+			Error_Handler::get_instance()->report_error(
+				Error_Handler::build_connection_wp_error(
+					'connection_owner_not_admin',
+					'Connection owner is not an administrator',
+					array( 'token' => '' ),
+					'local_state', // Error_Handler::ERROR_TYPE_LOCAL_STATE.
+					'',
+					array( 'user_id' => $connection_owner->ID )
+				),
+				false,
+				true
+			);
+		}
+
 		return $connection_owner;
+	}
+
+	/**
+	 * Whether the recorded connection owner still exists but is no longer an administrator.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public function is_connection_owner_not_admin() {
+		$owner = get_userdata( (int) \Jetpack_Options::get_option( 'master_user' ) );
+
+		return $owner instanceof \WP_User && ! user_can( $owner, ( new Roles() )->translate_role_to_cap( 'administrator' ) );
 	}
 
 	/**
@@ -3587,7 +3620,7 @@ class Manager {
 	}
 
 	/**
-	 * Whether this site has no usable connection owner: none recorded, a missing or malformed token, or a token WordPress.com rejected.
+	 * Whether this site has no usable connection owner: none recorded, a missing or malformed token, a token WordPress.com rejected, or an owner who is no longer an administrator.
 	 *
 	 * WordPress.com can't see a missing owner or a token the site holds but can't use, so the owner claim reports it.
 	 *
@@ -3597,7 +3630,10 @@ class Manager {
 	 * @return bool
 	 */
 	private function is_owner_slot_unusable( $user_id = null ) {
-		return ! $this->has_connected_owner() || $this->has_owner_token_rejection() || $this->is_unusable_owner_remembered( $user_id );
+		return ! $this->has_connected_owner()
+			|| $this->has_owner_token_rejection()
+			|| $this->is_connection_owner_not_admin()
+			|| $this->is_unusable_owner_remembered( $user_id );
 	}
 
 	/**

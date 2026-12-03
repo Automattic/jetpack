@@ -5,7 +5,10 @@ import {
 	type StatsProxyVersion,
 } from '../api';
 import {
+	sanitizeStatsAiCompaniesResponse,
+	sanitizeStatsBotActivityResponse,
 	sanitizeStatsClicksResponse,
+	sanitizeStatsDevicesPeriodsResponse,
 	sanitizeStatsDevicesResponse,
 	sanitizeStatsEdgeBotRequestsResponse,
 	sanitizeStatsFileDownloadsResponse,
@@ -34,6 +37,7 @@ import {
 	sanitizeStatsSiteResponse,
 	sanitizeStatsSubscribersCountsResponse,
 	sanitizeStatsSubscribersResponse,
+	sanitizeStatsTopAiUrlsResponse,
 	sanitizeStatsTopAuthorsResponse,
 	sanitizeStatsTopPostsResponse,
 	sanitizeStatsUtmResponse,
@@ -73,6 +77,9 @@ type StatsReportQuerySettings = {
 
 const statsSanitizers = {
 	passthrough: sanitizeStatsPassthroughResponse,
+	aiCompanies: sanitizeStatsAiCompaniesResponse,
+	topAiUrls: sanitizeStatsTopAiUrlsResponse,
+	botActivity: sanitizeStatsBotActivityResponse,
 	author: sanitizeStatsAuthorResponse,
 	post: sanitizeStatsPostResponse,
 	postComments: sanitizeStatsPostCommentsResponse,
@@ -92,6 +99,7 @@ const statsSanitizers = {
 	followers: sanitizeStatsFollowersResponse,
 	comments: sanitizeStatsCommentsResponse,
 	devices: sanitizeStatsDevicesResponse,
+	devicesPeriods: sanitizeStatsDevicesPeriodsResponse,
 	edgeBotRequests: sanitizeStatsEdgeBotRequestsResponse,
 	insights: sanitizeStatsInsightsResponse,
 	streak: sanitizeStatsStreakResponse,
@@ -168,13 +176,15 @@ export function statsProxyQuery( config: StatsQueryConfig ): StatsReportQueryOpt
 			...( sanitizerParams ? [ sanitizerParams ] : [] ),
 			timezone,
 		],
-		queryFn: async () => {
+		queryFn: async context => {
 			const response = await fetchStatsProxy( {
 				version,
 				endpoint,
 				params: apiParams,
 				method,
 				body,
+				group: context?.meta?.proxyGroup as string | undefined,
+				signal: context?.signal,
 			} );
 			return statsSanitizers[ sanitizer ]( response, {
 				...apiParams,

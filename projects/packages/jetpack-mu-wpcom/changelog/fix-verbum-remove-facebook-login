@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Verbum: Remove Facebook sign-in so the auth endpoint no longer returns Facebook profile data from a cookie.

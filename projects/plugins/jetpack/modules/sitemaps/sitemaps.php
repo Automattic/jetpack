@@ -479,6 +479,14 @@ class Jetpack_Sitemap_Manager {
 				);
 			}
 
+			if ( 'sitemap-labels.css' === $request['sitemap_name'] ) {
+				$this->serve_raw_and_die( 'text/css', Jetpack_Sitemap_Stylist::sitemap_labels_css() );
+			}
+
+			if ( 'sitemap.css' === $request['sitemap_name'] ) {
+				$this->serve_raw_and_die( 'text/css', Jetpack_Sitemap_Stylist::sitemap_css() );
+			}
+
 			// Catch sitemap xsl.
 			if ( 'sitemap.xsl' === $request['sitemap_name'] ) {
 				$this->serve_raw_and_die(
@@ -725,7 +733,7 @@ class Jetpack_Sitemap_Manager {
 	/**
 	 * Invalidate news when an included post enters, leaves, or updates publication.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 * @param string  $new_status New post status.
 	 * @param string  $old_status Previous post status.
 	 * @param WP_Post $post Updated post.
@@ -744,7 +752,7 @@ class Jetpack_Sitemap_Manager {
 	/**
 	 * Invalidate news after an included published post is permanently deleted.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 * @param int     $post_id Deleted post ID.
 	 * @param WP_Post $post Deleted post.
 	 */

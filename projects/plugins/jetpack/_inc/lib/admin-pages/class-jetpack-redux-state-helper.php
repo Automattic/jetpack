@@ -356,7 +356,7 @@ class Jetpack_Redux_State_Helper {
 	 *
 	 * Each is the host's URL, '' when the host sells nothing on this site, or null to keep Jetpack's checkout.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @return array{ads: ?string, googleAnalytics: ?string}
 	 */

@@ -15,6 +15,7 @@ const errorClass = ( name: string ) =>
 	};
 const clientErrors = {
 	FetchNetworkError: errorClass( 'FetchNetworkError' ),
+	JsonParseError: errorClass( 'JsonParseError' ),
 };
 jest.unstable_mockModule( '@automattic/jetpack-api', () => ( {
 	__esModule: true,
@@ -41,6 +42,7 @@ const { getIdentityCrisisErrorCause, getIdentityCrisisErrorCode } =
 function apiError( code: string, status?: number, data: Record< string, unknown > = {} ): Error {
 	return Object.assign( new Error( code ), {
 		name: 'ApiError',
+		status,
 		response: { code, data: status === undefined ? data : { status, ...data } },
 	} );
 }
@@ -322,8 +324,13 @@ describe( 'useIdentityCrisisActions', () => {
 
 describe( 'getIdentityCrisisErrorCause and getIdentityCrisisErrorCode', () => {
 	it.each( [
-		// One shared row: the rest is covered by `getSiteRequestFailureCause()`'s own test.
+		// Shared rows: the rest is covered by `getSiteRequestFailureCause()`'s own test.
 		[ new clientErrors.FetchNetworkError(), 'offline', 'FetchNetworkError' ],
+		[
+			Object.assign( new clientErrors.JsonParseError(), { status: 403 } ),
+			'blocked',
+			'JsonParseError',
+		],
 		[
 			apiError( 'invalid_user_permission_identity_crisis', 401 ),
 			'session',
@@ -336,6 +343,11 @@ describe( 'getIdentityCrisisErrorCause and getIdentityCrisisErrorCode', () => {
 		],
 		[ apiError( 'error', 500 ), 'server', 'error' ],
 		[ apiError( 'start_fresh_not_in_safe_mode', 409 ), 'resolved', 'start_fresh_not_in_safe_mode' ],
+		[
+			apiError( 'confirm_safe_mode_not_in_safe_mode', 409 ),
+			'resolved',
+			'confirm_safe_mode_not_in_safe_mode',
+		],
 		[
 			apiError( 'site_inaccessible', 500, { disconnected: true } ),
 			'disconnected',

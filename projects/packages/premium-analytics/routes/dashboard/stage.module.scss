@@ -71,6 +71,11 @@
 	// resolves. Mirrors the reports stage's centered loading state.
 	min-block-size: 240px;
 	block-size: 100%;
+
+	// The admin shell marks its mount busy while its own loading bar is up.
+	[data-shell-page][aria-busy="true"] & {
+		visibility: hidden;
+	}
 }
 
 .content {
@@ -108,4 +113,9 @@
 		display: flex;
 		flex-direction: column;
 	}
+}
+
+// The same gap the widget grid puts between its tiles.
+.sectionFooterPromo:not(:empty) {
+	margin-block-start: var(--wpds-dimension-gap-lg);
 }

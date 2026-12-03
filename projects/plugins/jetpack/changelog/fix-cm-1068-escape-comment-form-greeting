@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+
+Comments: Strip HTML from the comment form greeting when it is saved through the site settings API.

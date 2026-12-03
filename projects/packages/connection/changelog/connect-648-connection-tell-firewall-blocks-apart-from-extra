@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Connectors card: keep the HTTP status on request errors, which the shared error helper now reads.
+
+
