@@ -10,6 +10,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+require_once __DIR__ . '/sitemap-stylist.php';
+
 /**
  * A buffer for constructing sitemap xml files using XMLWriter.
  *
@@ -288,8 +290,8 @@ abstract class Jetpack_Sitemap_Buffer_XMLWriter {
 				$this->array_to_xml( $value );
 				$this->writer->endElement();
 			} else {
-				// Write raw text; XMLWriter will escape XML-reserved chars, matching DOMDocument behavior.
-				$this->writer->writeElement( $tag, (string) $value );
+				// XMLWriter escapes XML-reserved chars but passes control characters through.
+				$this->writer->writeElement( $tag, Jetpack_Sitemap_Buffer::strip_invalid_xml_chars( $value ) );
 			}
 		}
 	}

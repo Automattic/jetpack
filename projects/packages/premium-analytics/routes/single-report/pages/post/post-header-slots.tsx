@@ -19,7 +19,7 @@ import { detailHeaderSlots } from '../../detail-header-slots';
 import { isEmailSection } from './config';
 import styles from './post-header-slots.module.scss';
 import type { PostSummary } from './use-post-summary';
-import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
+import type { HeaderContext, ReportPageHeaderSlots } from '../../../components';
 
 /**
  * The post/page identity for the page header: featured-image thumbnail (or a
@@ -37,7 +37,7 @@ import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
 export function postHeaderSlots(
 	summary: PostSummary,
 	{ title, section, performanceRange }: HeaderContext
-): SingleReportHeaderSlots {
+): ReportPageHeaderSlots {
 	const { type, publishedDate, imageUrl } = summary;
 	const variant = section && isEmailSection( section.section.slug ) ? 'email' : 'post';
 	// Until the send check answers, the email header stays a skeleton, so it never

@@ -12,8 +12,7 @@ import { useCallback } from '@wordpress/element';
 /**
  * Internal dependencies
  */
-import type { SingleReportPageRecord } from '../../registry';
-import type { EntitySummary } from '../adapter';
+import type { EntitySummary, ReportPageRecord } from '../../../components';
 
 export type EntityRecordSummary = EntitySummary & {
 	/** The record's `date`, a site-local datetime. */
@@ -62,7 +61,7 @@ function readString( value: unknown ): string | undefined {
  */
 export function useEntitySummary(
 	entityId: string,
-	page: Pick< SingleReportPageRecord, 'entity' >
+	page: Pick< ReportPageRecord, 'entity' >
 ): EntityRecordSummary {
 	const kind = page.entity?.kind;
 	const name = page.entity?.name;

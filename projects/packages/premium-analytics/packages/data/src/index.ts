@@ -26,6 +26,7 @@ export { authorPostsQuery } from './queries/author-posts-query';
 export type { AuthorPostsRecord } from './processing/author';
 export { statsInsightsQuery } from './queries/stats-insights-query';
 export {
+	fetchStatsAiCompanies,
 	fetchStatsArchivesRows,
 	fetchStatsClicksRows,
 	fetchStatsComments,
@@ -198,7 +199,9 @@ export type {
 	StatsDevicesComparisonItem,
 	StatsDevicesItem,
 	EdgeRequestSource,
-	StatsAiProvider,
+	StatsAiCompany,
+	StatsTopAiUrl,
+	StatsBotActivityComparisonGroup,
 	StatsFileDownloadsComparisonItem,
 	StatsFileDownloadsItem,
 	StatsFollowersItem,
@@ -251,7 +254,8 @@ export type {
 	StatsVideoPlaysItem,
 } from './processing/stats';
 export {
-	AI_PROVIDER_UNKNOWN,
+	AI_BOT_UNKNOWN,
+	AI_COMPANY_UNKNOWN_KEY,
 	compareEmailBreakdownItems,
 	EDGE_REQUEST_SOURCES,
 } from './processing/stats';

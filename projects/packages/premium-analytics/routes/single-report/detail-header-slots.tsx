@@ -7,7 +7,7 @@ import { __ } from '@wordpress/i18n';
  * Internal dependencies
  */
 import placeholders from './detail-header.module.scss';
-import type { EntitySummary, SingleReportHeaderSlots } from './pages/adapter';
+import type { EntitySummary, ReportPageHeaderSlots } from '../components';
 import type { ReactNode } from 'react';
 
 /**
@@ -48,7 +48,7 @@ export type DetailHeaderParts = {
 export function detailHeaderSlots(
 	state: Pick< EntitySummary, 'isLoading' | 'isError' | 'isNotFound' >,
 	parts: DetailHeaderParts
-): SingleReportHeaderSlots {
+): ReportPageHeaderSlots {
 	const { visual, title, sentence, windowSentence, failedTitle } = parts;
 
 	// The title lands on its own request, so the header would otherwise read as

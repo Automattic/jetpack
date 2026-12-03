@@ -155,6 +155,25 @@ Customize how values are displayed using the `valueFormatter` prop:
 	/>` }
 />
 
+### Figure Columns
+
+Pass `figureColumns` to draw further figures in columns after the value, each with its change when comparing. A column draws the figure every entry carries under the column's `id` in `figures`, and an entry without one leaves its cells blank. The columns line up on the grid like the value and delta.
+
+A column's `label` is read out before its figure and its change, so `format` should return the figure without its name.
+
+<Canvas of={ LeaderboardChartStories.WithFigureColumns } />
+
+<Source
+	language="tsx"
+	code={ `<LeaderboardChart
+		data={ [
+			{ id: 'google', label: 'Google', currentValue: 3200000, previousValue: 2540000, figures: { blocked: { value: 62, previousValue: 21 } } },
+		] }
+		withComparison
+		figureColumns={ [ { id: 'blocked', label: 'Blocked' } ] }
+	/>` }
+/>
+
 ### Number Formatting
 
 For non-currency values, use number formatting:

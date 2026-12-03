@@ -9,19 +9,26 @@
  */
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 require_once JETPACK__PLUGIN_DIR . 'modules/sitemaps/sitemap-constants.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/sitemaps/sitemap-buffer.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/sitemaps/sitemap-buffer-fallback.php';
+require_once JETPACK__PLUGIN_DIR . 'modules/sitemaps/sitemap-buffer-xmlwriter.php';
+require_once JETPACK__PLUGIN_DIR . 'modules/sitemaps/sitemap-buffer-page-xmlwriter.php';
 
 /**
  * Test class for Jetpack_Sitemap_Buffer.
  *
  * @since 4.7.0
  * @covers \Jetpack_Sitemap_Buffer
+ * @covers \Jetpack_Sitemap_Buffer_Fallback
+ * @covers \Jetpack_Sitemap_Buffer_XMLWriter
  */
 #[CoversClass( Jetpack_Sitemap_Buffer::class )]
+#[CoversClass( Jetpack_Sitemap_Buffer_Fallback::class )]
+#[CoversClass( Jetpack_Sitemap_Buffer_XMLWriter::class )]
 class Jetpack_Sitemap_Buffer_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
@@ -261,6 +268,63 @@ class Jetpack_Sitemap_Buffer_Test extends WP_UnitTestCase {
 				get_class( $buffer )
 			);
 		}
+	}
+
+	/**
+	 * Every buffer type writes only characters XML 1.0 allows, in top-level and nested values.
+	 *
+	 * @dataProvider provide_values_with_invalid_xml_chars
+	 * @group jetpack-sitemap
+	 *
+	 * @param string $value    The value to write.
+	 * @param string $expected The value an XML parser should read back.
+	 */
+	#[DataProvider( 'provide_values_with_invalid_xml_chars' )]
+	#[Group( 'jetpack-sitemap' )]
+	public function test_buffers_write_only_valid_xml_chars( $value, $expected ) {
+		$time = '1970-01-01 00:00:00';
+
+		foreach (
+			array(
+				new Jetpack_Sitemap_Buffer_Dummy( JP_SITEMAP_MAX_ITEMS, JP_SITEMAP_MAX_BYTES, $time ),
+				new Jetpack_Sitemap_Buffer_Fallback_Dummy( JP_SITEMAP_MAX_ITEMS, JP_SITEMAP_MAX_BYTES, $time ),
+				new Jetpack_Sitemap_Buffer_Page_XMLWriter( JP_SITEMAP_MAX_ITEMS, JP_SITEMAP_MAX_BYTES, $time ),
+			) as $buffer
+		) {
+			// Image, video and news values are nested, which the DOMDocument buffer writes separately.
+			$buffer->append(
+				array(
+					'url' => array(
+						'loc'    => $value,
+						'nested' => array( 'title' => $value ),
+					),
+				)
+			);
+
+			$doc = new DOMDocument();
+			$this->assertTrue( @$doc->loadXML( $buffer->contents() ), get_class( $buffer ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The assertion reports parse failures.
+			// Compare values, not just validity: newer libxml2 versions replace control characters themselves.
+			foreach ( array( 'loc', 'title' ) as $tag ) {
+				$this->assertSame( $expected, $doc->getElementsByTagName( $tag )->item( 0 )->textContent, get_class( $buffer ) . ": $tag" ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			}
+		}
+	}
+
+	/**
+	 * Data provider for test_buffers_write_only_valid_xml_chars().
+	 *
+	 * @return array
+	 */
+	public static function provide_values_with_invalid_xml_chars() {
+		return array(
+			'control character'           => array( "a\x01b", 'ab' ),
+			'null byte'                   => array( "a\x00b", 'ab' ),
+			'last control character'      => array( "a\x1Fb", 'ab' ),
+			'noncharacter U+FFFE'         => array( "a\u{FFFE}b", 'ab' ),
+			'noncharacter U+FFFF'         => array( "a\u{FFFF}b", 'ab' ),
+			'malformed UTF-8'             => array( "a\xC3(b", "a\u{FFFD}(b" ),
+			'allowed whitespace and text' => array( "a\tb\nc \u{00E9}\u{1F600} &<", "a\tb\nc \u{00E9}\u{1F600} &<" ),
+		);
 	}
 }
 

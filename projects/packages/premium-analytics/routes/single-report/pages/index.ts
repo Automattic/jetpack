@@ -6,11 +6,11 @@ import { entityAdapter } from './entity';
 import { pageAdapter } from './page';
 import { postAdapter } from './post';
 import { videoAdapter } from './video';
-import type { SingleReportAdapter } from './adapter';
+import type { ReportPageAdapter } from '../../components';
 import type { SingleReportPageRecord } from '../registry';
 
 // The adapters by record `path`.
-const ADAPTERS: Record< string, SingleReportAdapter > = {
+const ADAPTERS: Record< string, ReportPageAdapter > = {
 	author: authorAdapter,
 	page: pageAdapter,
 	post: postAdapter,
@@ -26,20 +26,10 @@ const ADAPTERS: Record< string, SingleReportAdapter > = {
  */
 export function getSingleReportAdapter(
 	page: Pick< SingleReportPageRecord, 'path' | 'entity' >
-): SingleReportAdapter | undefined {
+): ReportPageAdapter | undefined {
 	if ( Object.prototype.hasOwnProperty.call( ADAPTERS, page.path ) ) {
 		return ADAPTERS[ page.path ];
 	}
 
 	return page.entity ? entityAdapter : undefined;
 }
-
-export type {
-	EntitySummary,
-	HeaderContext,
-	SectionScope,
-	SectionState,
-	SectionsContext,
-	SingleReportAdapter,
-	SingleReportHeaderSlots,
-} from './adapter';

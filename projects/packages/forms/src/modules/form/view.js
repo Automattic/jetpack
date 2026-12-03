@@ -482,11 +482,7 @@ const { state, actions } = store( NAMESPACE, {
 
 		get getFormErrorMessage() {
 			if ( state.isFormEmpty ) {
-				const context = getContext();
-				// Never show the "form empty" error for multistep forms.
-				if ( context.isMultiStep ) {
-					return config.error_types.invalid_form_empty;
-				}
+				return config.error_types.invalid_form_empty;
 			}
 			return config.error_types.invalid_form;
 		},

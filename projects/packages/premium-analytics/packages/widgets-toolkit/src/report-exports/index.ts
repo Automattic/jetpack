@@ -26,6 +26,13 @@ export {
 } from './authors';
 export { aggregateClickRows, clicksCsvExporter, type ClickRow } from './clicks';
 export {
+	aiCompaniesCsvExporter,
+	flattenAiCompanyRows,
+	getAiBotLabel,
+	getAiCompanyLabel,
+	type AiCompanyRecord,
+} from './ai-companies';
+export {
 	flattenReferrerRows,
 	getReferrerSpamDomain,
 	referrersCsvExporter,

@@ -8,13 +8,13 @@ import { __ } from '@wordpress/i18n';
  */
 import { entityAdapter } from '../entity';
 import { entityHeaderSlots } from '../entity/entity-header-slots';
-import type { SingleReportAdapter } from '../adapter';
+import type { ReportPageAdapter } from '../../../components';
 import type { EntityRecordSummary } from '../entity/use-entity-summary';
 
 /**
  * The page report: the entity adapter, worded for a page where the record has nothing to state.
  */
-export const pageAdapter: SingleReportAdapter< EntityRecordSummary > = {
+export const pageAdapter: ReportPageAdapter< EntityRecordSummary > = {
 	...entityAdapter,
 	untitledTitle: () => getPostTypeCopy( 'page' ).untitled,
 	headerSlots: ( summary, context ) =>

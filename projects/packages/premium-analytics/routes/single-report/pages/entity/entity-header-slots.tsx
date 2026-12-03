@@ -4,7 +4,7 @@
 import { performanceSentence, publishedSentence } from '../../detail-header';
 import { detailHeaderSlots } from '../../detail-header-slots';
 import type { EntityRecordSummary } from './use-entity-summary';
-import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
+import type { HeaderContext, ReportPageHeaderSlots } from '../../../components';
 
 /**
  * The header of an entity read by the record convention: its featured image, its title, and
@@ -19,7 +19,7 @@ export function entityHeaderSlots(
 	summary: EntityRecordSummary,
 	context: HeaderContext,
 	failedTitle?: string
-): SingleReportHeaderSlots {
+): ReportPageHeaderSlots {
 	return detailHeaderSlots( summary, {
 		// Without an image the page's icon stands in.
 		visual: summary.imageUrl ? (
