@@ -38,16 +38,38 @@ class Google_Analytics_Settings {
 	 * @return bool
 	 */
 	public static function is_available() {
-		return Initializer::is_settings_consolidation_on_for_site()
-			// Offline, the route is not registered.
-			&& ! Initializer::is_offline_features_enabled()
-			&& current_user_can( 'manage_options' )
+		return self::is_offered_to_user()
 			// Only jetpack-mu-wpcom loads it, so self-hosted sites never get the panel.
 			&& class_exists( GA_Manager::class )
 			// jetpack-mu-wpcom ships GA_Manager on its own release schedule.
 			&& method_exists( GA_Manager::class, 'get_google_analytics_option_name' )
 			&& function_exists( 'wpcom_site_has_feature' )
 			&& \wpcom_site_has_feature( self::FEATURE );
+	}
+
+	/**
+	 * Whether the site's plan lacks the built-in setup, so the Features row can offer a plan that includes it.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function is_upgradable() {
+		return self::is_offered_to_user()
+			&& function_exists( 'wpcom_site_has_feature' )
+			&& ! \wpcom_site_has_feature( self::FEATURE );
+	}
+
+	/**
+	 * What both the panel and the upgrade row need, whatever the plan: consolidated settings, online, an administrator.
+	 *
+	 * @return bool
+	 */
+	private static function is_offered_to_user() {
+		return Initializer::is_settings_consolidation_on_for_site()
+			// Offline, the route is not registered.
+			&& ! Initializer::is_offline_features_enabled()
+			&& current_user_can( 'manage_options' );
 	}
 
 	/**
@@ -64,6 +86,28 @@ class Google_Analytics_Settings {
 			$status = '' === $settings['code'] ? 'needs-setup' : 'active';
 		}
 
+		return self::get_row( $status );
+	}
+
+	/**
+	 * The Features row for a site whose plan lacks Google Analytics, which offers the host's upgrade instead of the panel.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $upgrade Where the host sells a plan that includes it, as `jetpack_feature_upgrade` answered.
+	 * @return array{slug: string, name: string, description: string, status: string, upgrade: array}
+	 */
+	public static function get_upgrade_entry( array $upgrade ) {
+		return self::get_row( 'inactive' ) + array( 'upgrade' => $upgrade );
+	}
+
+	/**
+	 * The row's copy, with its status.
+	 *
+	 * @param string $status `active`, `inactive` or `needs-setup`.
+	 * @return array{slug: string, name: string, description: string, status: string}
+	 */
+	private static function get_row( $status ) {
 		return array(
 			'slug'        => self::SLUG,
 			'name'        => __( 'Google Analytics', 'jetpack-my-jetpack' ),
