@@ -894,11 +894,19 @@ class Jetpack_Mu_Wpcom {
 	}
 
 	/**
+	 * Whether this is a public-api request, which boots on its own blog: decide per site once it fires `rest_api_switched_to_blog`.
+	 *
+	 * @return bool
+	 */
+	private static function is_public_api_request() {
+		return 'public-api.wordpress.com' === wp_parse_url( home_url(), PHP_URL_HOST );
+	}
+
+	/**
 	 * Load Verbum Comments.
 	 */
 	public static function load_verbum_comments() {
-		// public-api boots on its own blog, so decide once the request has switched to its target.
-		if ( 'public-api.wordpress.com' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+		if ( self::is_public_api_request() ) {
 			// Now, for reads across sites that never switch: avatars only touch comments with our stored photo.
 			\Automattic\Jetpack\Comments\Avatars::init();
 			add_action( 'rest_api_switched_to_blog', array( __CLASS__, 'load_verbum_comments' ) );
@@ -1015,6 +1023,12 @@ class Jetpack_Mu_Wpcom {
 		}
 
 		\Automattic\Jetpack\Monetize\Dashboard::register_feature_flag();
+
+		if ( self::is_public_api_request() ) {
+			add_action( 'rest_api_switched_to_blog', array( __CLASS__, 'load_monetize' ) );
+			return;
+		}
+
 		if ( \Automattic\Jetpack\Monetize\Dashboard::is_enabled() ) {
 			\Automattic\Jetpack\Monetize\Dashboard::init();
 		}
