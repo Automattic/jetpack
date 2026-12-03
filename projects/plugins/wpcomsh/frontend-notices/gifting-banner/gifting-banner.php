@@ -114,11 +114,7 @@ class Gifting_Banner {
 	 * @return bool
 	 */
 	private function has_hide_sticker() {
-		if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC ) {
-			return function_exists( 'wpcomsh_is_site_sticker_active' ) && wpcomsh_is_site_sticker_active( 'hide-gifting-banner' );
-		}
-
-		return function_exists( 'has_blog_sticker' ) && has_blog_sticker( 'hide-gifting-banner', get_current_blog_id() );
+		return function_exists( 'wpcomsh_is_site_sticker_active' ) && wpcomsh_is_site_sticker_active( 'hide-gifting-banner' );
 	}
 
 	/**
