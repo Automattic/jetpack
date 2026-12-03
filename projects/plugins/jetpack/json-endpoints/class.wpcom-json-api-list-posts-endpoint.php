@@ -246,7 +246,7 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 		}
 
 		if ( isset( $args['exclude'] ) ) {
-			$query['post__not_in'] = array_merge( $query['post__not_in'], (array) $args['exclude'] );
+			$query['post__not_in'] = isset( $query['post__not_in'] ) ? array_merge( $query['post__not_in'], (array) $args['exclude'] ) : (array) $args['exclude'];
 		}
 
 		if ( isset( $args['exclude_tree'] ) && is_post_type_hierarchical( $args['type'] ) ) {
