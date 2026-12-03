@@ -30,8 +30,11 @@ class Functions_Service_Test extends Base_TestCase {
 		}
 		require_once __DIR__ . '/../../../../app/lib/minify/loader.php';
 
+		if ( ! defined( 'DAY_IN_SECONDS' ) ) {
+			define( 'DAY_IN_SECONDS', 24 * 60 * 60 );
+		}
 		if ( ! defined( 'MONTH_IN_SECONDS' ) ) {
-			define( 'MONTH_IN_SECONDS', 30 * 24 * 60 * 60 );
+			define( 'MONTH_IN_SECONDS', 30 * DAY_IN_SECONDS );
 		}
 
 		Functions\when( 'get_option' )->justReturn( false );
@@ -334,6 +337,29 @@ class Functions_Service_Test extends Base_TestCase {
 		$id    = $this->store_list( $paths );
 
 		$this->assertSame( $id, jetpack_boost_page_optimize_get_issued_list( implode( ',', $paths ) . '?m=1' )->get_cache_id() );
+	}
+
+	public function test_stored_paths_option_renews_at_midnight_utc() {
+		$this->write_fixture( 'one.css', 'a{color:red}' );
+		$midnight = 20000 * DAY_IN_SECONDS;
+		$now      = 0;
+		\Patchwork\redefine(
+			'time',
+			static function () use ( &$now ) {
+				return $now;
+			}
+		);
+
+		$options = array();
+		foreach ( array( $midnight + 1, $midnight + DAY_IN_SECONDS - 1, $midnight + DAY_IN_SECONDS ) as $time ) {
+			$now       = $time;
+			$id        = $this->store_list( array( '/one.css' ) );
+			$options[] = get_option( 'jb_transient_concat_paths_' . $id );
+		}
+
+		$first_expiry = $midnight + MONTH_IN_SECONDS + DAY_IN_SECONDS;
+		$this->assertSame( array( $first_expiry, $first_expiry, $first_expiry + DAY_IN_SECONDS ), array_column( $options, 'expire' ) );
+		$this->assertSame( $options[0], $options[1] );
 	}
 
 	public function test_static_route_refuses_the_older_form_of_an_issued_list() {
