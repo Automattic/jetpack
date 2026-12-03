@@ -398,6 +398,64 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * WoA sites by plan, build and stickers, what an earlier callback answered, and whether My Jetpack is told the Backup page is this one.
+	 *
+	 * @return array
+	 */
+	public static function provide_backup_page_sites() {
+		$plan   = array( \WPCOM_Features::BACKUPS_SELF_SERVE );
+		$legacy = array( WPCOM_Backup::LEGACY_DASHBOARD_STICKER );
+
+		return array(
+			'without the plan'                      => array( array(), true, array(), false, true ),
+			'with the plan'                         => array( $plan, true, array(), false, false ),
+			'without the plan or a build'           => array( array(), false, array(), false, false ),
+			'on the legacy Backup dashboard'        => array( array(), true, $legacy, false, false ),
+			'with the plan, served by another host' => array( $plan, true, array(), true, true ),
+		);
+	}
+
+	/**
+	 * My Jetpack links to the Backup page only where this page registers it and Backup opens in wp-admin.
+	 *
+	 * @param string[] $granted   The features the plan includes.
+	 * @param bool     $has_build Whether the page's build exists.
+	 * @param string[] $stickers  The site's blog stickers.
+	 * @param bool     $provided  What an earlier callback answered.
+	 * @param bool     $expected  Whether the host reports serving the page.
+	 *
+	 * @dataProvider provide_backup_page_sites
+	 */
+	#[DataProvider( 'provide_backup_page_sites' )]
+	public function test_my_jetpack_is_told_when_this_page_serves_the_backup_slug( $granted, $has_build, $stickers, $provided, $expected ) {
+		Constants::set_constant( 'IS_ATOMIC', true );
+		$this->grant_feature( ...$granted );
+		$GLOBALS['wpcom_site_stickers_test_value'] = $stickers;
+
+		$page = new class() extends WPCOM_Backup {
+			/**
+			 * Stands in for the build on disk.
+			 *
+			 * @var bool
+			 */
+			public static $built = true;
+
+			/**
+			 * Whether the build exists.
+			 *
+			 * @return bool
+			 */
+			public static function has_build() {
+				return self::$built;
+			}
+		};
+
+		$page::$built = $has_build;
+
+		$this->assertSame( $expected, $page::filter_backup_page_provided_by_host( $provided ) );
+	}
+
+	/**
 	 * The Protect dashboard module is offered only to a plan with Scan's UI.
 	 *
 	 * @param string $granted  The feature the plan includes.
