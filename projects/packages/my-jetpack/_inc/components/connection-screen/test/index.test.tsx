@@ -38,10 +38,10 @@ beforeEach( () => {
 } );
 
 describe( 'ConnectionScreen', () => {
-	it( 'renders one page heading, Connect Jetpack', () => {
+	it( 'renders one page heading, Connect Jetpack, that screen readers can reach', () => {
 		render( <ConnectionScreen /> );
 
-		const headings = screen.getAllByRole( 'heading', { level: 1, hidden: true } );
+		const headings = screen.getAllByRole( 'heading', { level: 1 } );
 		expect( headings ).toHaveLength( 1 );
 		expect( headings[ 0 ] ).toHaveTextContent( /^Connect Jetpack$/ );
 	} );
