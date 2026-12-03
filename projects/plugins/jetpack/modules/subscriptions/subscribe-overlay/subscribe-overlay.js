@@ -3,12 +3,12 @@ const { domReady } = wp;
 
 domReady( function () {
 	const overlay = document.querySelector( '.jetpack-subscribe-overlay' );
-	const { form, rules, tracks } = JetpackSubscribeOverlay;
-	const { createDismissal, onTrigger, recordEvent } = JetpackSubscribeFormRules;
-	const dismissal = createDismissal(
-		'jetpack_post_subscribe_overlay_dismissed',
-		rules.dismiss_wait
-	);
+	// A page cached before an update can load this script without its data or the helper.
+	if ( ! overlay || ! window.JetpackSubscribeFormRules || ! window.JetpackSubscribeOverlay ) {
+		return;
+	}
+
+	const formRules = new JetpackSubscribeFormRules( JetpackSubscribeOverlay );
 	const skipUrlParam = 'jetpack_skip_subscription_popup';
 
 	// Subscriber ended up here e.g. from emails:
@@ -18,14 +18,14 @@ domReady( function () {
 		if ( url.searchParams.has( skipUrlParam ) ) {
 			url.searchParams.delete( skipUrlParam );
 			window.history.replaceState( {}, '', url );
-			dismissal.record();
+			formRules.markShown();
 			return true;
 		}
 
 		return false;
 	}
 
-	if ( ! overlay || dismissal.isActive() || skipOverlay() ) {
+	if ( formRules.isWaiting() || skipOverlay() ) {
 		return;
 	}
 
@@ -59,9 +59,9 @@ domReady( function () {
 	function openOverlay( trigger ) {
 		overlay.classList.add( 'open' );
 		document.body.classList.add( 'jetpack-subscribe-overlay-open' );
-		dismissal.record();
+		formRules.markShown();
 		window.addEventListener( 'keydown', closeOverlayOnEscapeKeydown );
-		recordEvent( tracks, 'jetpack_subscribe_form_shown', { form, trigger } );
+		formRules.recordShown( trigger );
 	}
 
 	function closeOverlay() {
@@ -72,8 +72,8 @@ domReady( function () {
 
 	function dismissOverlay( method ) {
 		closeOverlay();
-		recordEvent( tracks, 'jetpack_subscribe_form_dismissed', { form, method } );
+		formRules.recordDismissed( method );
 	}
 
-	onTrigger( rules, openOverlay );
+	formRules.onTrigger( openOverlay );
 } );
