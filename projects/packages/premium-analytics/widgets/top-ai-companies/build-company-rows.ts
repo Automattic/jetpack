@@ -14,11 +14,13 @@ function toCompanyRow( company: StatsAiCompany ): LeaderboardRowInput {
 		id: company.key,
 		label: getAiCompanyLabel( company ),
 		value: company.requests,
+		figures: { blocked: { value: company.blocked } },
 		childrenLabel: __( 'Bots', 'jetpack-premium-analytics-pkg' ),
 		children: company.bots.map( bot => ( {
 			id: `${ company.key }/${ bot.name }`,
 			label: getAiBotLabel( bot ),
 			value: bot.requests,
+			figures: { blocked: { value: bot.blocked } },
 		} ) ),
 	};
 }
@@ -47,6 +49,9 @@ export function buildCompanyRows(
 			id: OTHER_COMPANIES_ID,
 			label: __( 'Other companies', 'jetpack-premium-analytics-pkg' ),
 			value: rest.reduce( ( sum, company ) => sum + company.requests, 0 ),
+			figures: {
+				blocked: { value: rest.reduce( ( sum, company ) => sum + company.blocked, 0 ) },
+			},
 			childrenLabel: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
 			children: rest.map( toCompanyRow ),
 		} );

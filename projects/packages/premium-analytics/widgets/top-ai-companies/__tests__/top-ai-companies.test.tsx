@@ -87,6 +87,10 @@ describe( 'TopAiCompanies', () => {
 			'View the bots of Anthropic',
 			'View the bots of Unattributed',
 		] );
+		expect(
+			screen.getByText( 'Blocked', { selector: 'span:not([data-visually-hidden])' } )
+		).toBeVisible();
+		expect( screen.getByText( '12' ) ).toBeVisible();
 		expect( mockApiFetch ).toHaveBeenCalledWith(
 			expect.objectContaining( {
 				path: expect.stringMatching(
@@ -147,6 +151,10 @@ describe( 'TopAiCompanies', () => {
 		expect( screen.getByText( 'Bots' ) ).toBeVisible();
 		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
 		expect( screen.queryByText( 'Companies' ) ).not.toBeInTheDocument();
+		expect(
+			screen.getByText( 'Blocked', { selector: 'span:not([data-visually-hidden])' } )
+		).toBeVisible();
+		expect( within( bots ).getByText( '12' ) ).toBeVisible();
 
 		await user.click( screen.getByRole( 'button', { name: 'All AI companies' } ) );
 
@@ -155,6 +163,9 @@ describe( 'TopAiCompanies', () => {
 		).resolves.toBeInTheDocument();
 		expect( screen.getByText( 'Companies' ) ).toBeVisible();
 		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
+		expect(
+			screen.getByText( 'Blocked', { selector: 'span:not([data-visually-hidden])' } )
+		).toBeVisible();
 	} );
 
 	it( 'links its footer to the AI companies report', () => {
