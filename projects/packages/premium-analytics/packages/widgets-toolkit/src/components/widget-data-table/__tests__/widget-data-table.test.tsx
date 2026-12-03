@@ -43,6 +43,8 @@ const table = (
 	/>
 );
 
+const shownRows = () => screen.getAllByText( /^Row \d+$/ ).map( row => row.textContent );
+
 const goToPage = async ( user: ReturnType< typeof userEvent.setup >, page: number ) => {
 	for ( let step = 1; step < page; step++ ) {
 		await user.click( screen.getByRole( 'button', { name: /next page/i } ) );
@@ -79,7 +81,6 @@ describe( 'WidgetDataTable', () => {
 
 	it( 'sorts a column from its header button, toggling the direction', async () => {
 		const user = userEvent.setup();
-		const shownRows = () => screen.getAllByText( /^Row \d$/ ).map( row => row.textContent );
 		render( table( 3, { initialView: { titleField: 'label', fields: [ 'views' ] } } ) );
 
 		await user.click( screen.getByRole( 'button', { name: 'Views' } ) );
@@ -92,6 +93,16 @@ describe( 'WidgetDataTable', () => {
 		await user.click( screen.getByRole( 'button', { name: 'Views' } ) );
 		expect( shownRows() ).toEqual( [ 'Row 1', 'Row 2', 'Row 3' ] );
 		expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'changes the page size from the view options', async () => {
+		const user = userEvent.setup();
+		render( table( 25, { initialView: { sort: { field: 'views', direction: 'asc' } } } ) );
+
+		await user.click( screen.getByRole( 'button', { name: 'View options' } ) );
+		await user.click( screen.getByRole( 'radio', { name: '20' } ) );
+
+		expect( shownRows() ).toHaveLength( 20 );
 	} );
 
 	it( 'reports the rows on screen once per change', async () => {
