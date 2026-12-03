@@ -1135,7 +1135,7 @@ class Initializer {
 	 *
 	 * @return string The slug, such as `jetpack_free` or `business-bundle`.
 	 */
-	public static function get_plan_slug() {
+	private static function get_plan_slug() {
 		$plan = Current_Plan::get();
 
 		return isset( $plan['product_slug'] ) ? (string) $plan['product_slug'] : '';

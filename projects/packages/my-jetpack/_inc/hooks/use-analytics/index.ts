@@ -8,7 +8,7 @@ export type TracksEvent = `jetpack_${ string }`; // Enforces the event name to s
 export type TracksProperties = Record< Lowercase< string >, unknown >; // Defines the shape of the properties object
 
 // `getSiteType()` names the self-hosted case `jetpack`; Tracks reports it as `self-hosted`.
-const HOSTS = { simple: 'simple', woa: 'atomic', jetpack: 'self-hosted' } as const;
+const SITE_TYPES = { simple: 'simple', woa: 'atomic', jetpack: 'self-hosted' } as const;
 
 type TracksRecordEvent = ( event: TracksEvent, properties?: TracksProperties ) => void;
 
@@ -21,7 +21,7 @@ const useAnalytics = () => {
 	} = useMyJetpackConnection();
 	const { login, ID } = userConnectionData.currentUser?.wpcomUser || {};
 	const { myJetpackVersion = '', planSlug = '' } = getMyJetpackWindowInitialState();
-	const host = HOSTS[ getSiteType() ];
+	const siteType = SITE_TYPES[ getSiteType() ];
 
 	/**
 	 * Initialize tracks with user data.
@@ -52,7 +52,7 @@ const useAnalytics = () => {
 			is_user_connected: isUserConnected,
 			referring_plugins: connectedPluginsSlugs,
 			plan: planSlug,
-			host,
+			site_type: siteType,
 			...properties,
 		} );
 		// eslint-disable-next-line react-hooks/exhaustive-deps

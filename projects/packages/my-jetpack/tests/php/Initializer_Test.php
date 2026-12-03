@@ -772,18 +772,23 @@ class Initializer_Test extends BaseTestCase {
 	}
 
 	/**
-	 * The plan slug sent to Tracks is the product slug the plan record stores.
+	 * The initial state carries the product slug the plan record stores.
 	 *
-	 * @dataProvider plan_slugs
-	 * @param string $slug The product slug on the plan record.
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
 	 */
-	#[DataProvider( 'plan_slugs' )]
-	public function test_plan_slug_is_the_stored_product_slug( $slug ) {
-		Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => $slug ) ) );
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_initial_state_carries_the_stored_plan_slug() {
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => 'personal-bundle' ) ) );
 
 		try {
-			$this->assertSame( $slug, Initializer::get_plan_slug() );
+			Initializer::enqueue_scripts();
+			$data = (string) wp_scripts()->get_data( Initializer::DATA_SCRIPT_HANDLE, 'data' );
+			$this->assertStringContainsString( '"planSlug":"personal-bundle"', $data );
 		} finally {
+			wp_deregister_script( Initializer::DATA_SCRIPT_HANDLE );
+			remove_filter( 'jetpack_admin_js_script_data', array( Initializer::class, 'add_script_data' ) );
 			delete_option( Current_Plan::PLAN_OPTION );
 			$cache = new \ReflectionProperty( Current_Plan::class, 'active_plan_cache' );
 			// @todo Remove this call once we no longer need to support PHP <8.1.
@@ -792,14 +797,6 @@ class Initializer_Test extends BaseTestCase {
 			}
 			$cache->setValue( null, null );
 		}
-	}
-
-	public static function plan_slugs() {
-		return array(
-			'atomic personal' => array( 'personal-bundle' ),
-			'simple premium'  => array( 'value_bundle' ),
-			'business'        => array( 'business-bundle' ),
-		);
 	}
 
 	/**
