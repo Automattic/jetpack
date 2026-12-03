@@ -477,7 +477,7 @@ class Stats_Abilities extends Registrar {
 
 		return array(
 			'label'               => __( 'Get one post\'s stats', 'jetpack-stats-pkg' ),
-			'description'         => 'Report everything Stats knows about one post or page, as on the Stats dashboard\'s page for it: all-time `views`, `likes` and `comments` with the most recent ones, the UTM values that brought views to it, and how it did as a newsletter email. `post` names it: title, type (post, page or another type), permalink and publication date. `likes.recent` lists the most recent likers by display name and `comments.recent` the most recent approved comments, each at most `max` long. `utm` ranks the UTM values (grouped by `utm_param`) of the links that opened the post, over all time, top `max` first; it needs a Stats plan that includes UTM, so on other sites it is null, `partial` is true and `errors` lists `utm`. `email.emailed` is false when the post was never sent to subscribers (pages never are), and then every other `email` figure is null rather than 0. When it was sent, `email.sent` is how many subscribers it went to and `opens` and `clicks` hold all-time totals, unique people and rates. Composes several WPCOM endpoints — if one fails, `partial` is true, `errors` lists it (`views`, `likes`, `utm` or `email`) and the fields it feeds are null. Returns `jetpack_stats_post_not_found` when no post or page has that ID or the user cannot open it, like an unpublished one. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response — read it before reporting a number. Precondition: site must be connected to WordPress.com.',
+			'description'         => 'Report everything Stats knows about one post or page, as on the Stats dashboard\'s page for it: all-time `views`, `likes` and `comments` with the most recent ones, the UTM values that brought views to it, and how it did as a newsletter email. `post` names it: title, type (post, page or another type), permalink and publication date. `likes.recent` lists the most recent likers by display name and `comments.recent` the most recent approved comments, each at most `max` long; it is null for a password-protected post the user cannot edit. `utm` ranks the UTM values (grouped by `utm_param`) of the links that opened the post, over all time, top `max` first; it needs a Stats plan that includes UTM, so on other sites it is null, `partial` is true and `errors` lists `utm`. `email.emailed` is false when the post was never sent to subscribers (pages never are), and then every other `email` figure is null rather than 0. When it was sent, `email.sent` is how many subscribers it went to and `opens` and `clicks` hold all-time totals, unique people and rates. Composes several WPCOM endpoints — if one fails, `partial` is true, `errors` lists it (`views`, `likes`, `utm` or `email`) and the fields it feeds are null. Returns `jetpack_stats_post_not_found` when no post or page has that ID or the user cannot open it, like an unpublished one. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response — read it before reporting a number. Precondition: site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'post_id' ),
@@ -537,7 +537,7 @@ class Stats_Abilities extends Registrar {
 						'properties' => array(
 							'total'  => array( 'type' => 'integer' ),
 							'recent' => array(
-								'type'  => 'array',
+								'type'  => array( 'array', 'null' ),
 								'items' => array(
 									'type'       => 'object',
 									'properties' => array(
@@ -587,7 +587,7 @@ class Stats_Abilities extends Registrar {
 	private static function spec_get_post_views(): array {
 		return array(
 			'label'               => __( 'Get views for a post', 'jetpack-stats-pkg' ),
-			'description'         => 'Return views history for a single post: total views, timeseries of per-period views, and the period metadata. `total_views` is the post\'s all-time view count; when WordPress.com does not report it, it and every `series` value are null. `series` always has `num` rows, oldest first, ending with the period that contains `date`; each row\'s `date` is the first day of its period (weeks start on Monday) and periods with no views are 0. Returns `jetpack_stats_post_not_found` when no post has that ID. Accepts post_id as integer or numeric string (the literal "0" is rejected only because WordPress has no post 0 — any positive numeric value is legal). `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. On a site whose plan covers only the last 30 days, a window that starts earlier returns `jetpack_stats_requires_plan`, naming the first day the plan covers. Precondition: site must be connected to WordPress.com. Related: call jetpack-stats/get-top-content with type=posts first and pass an item\'s `id` as `post_id`.',
+			'description'         => 'Return views history for a single post: total views, timeseries of per-period views, and the period metadata. `total_views` is the post\'s all-time view count; when WordPress.com does not report it, it and every `series` value are null. `series` always has `num` rows, oldest first, ending with the period that contains `date`; each row\'s `date` is the first day of its period (weeks start on Monday) and periods with no views are 0. Returns `jetpack_stats_post_not_found` when no post has that ID or the user cannot open it. Accepts post_id as integer or numeric string (the literal "0" is rejected only because WordPress has no post 0 — any positive numeric value is legal). `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. On a site whose plan covers only the last 30 days, a window that starts earlier returns `jetpack_stats_requires_plan`, naming the first day the plan covers. Precondition: site must be connected to WordPress.com. Related: call jetpack-stats/get-top-content with type=posts first and pass an item\'s `id` as `post_id`.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'post_id' ),
@@ -1053,7 +1053,7 @@ class Stats_Abilities extends Registrar {
 
 		return array(
 			'label'               => __( 'Get one newsletter email\'s stats', 'jetpack-stats-pkg' ),
-			'description'         => 'Break down how one post the site sent to subscribers as an email performed, over all time since it was sent, as on the Stats dashboard\'s page for that email. `sent` is how many subscribers it went to. `opens` and `clicks` each hold the `total` count, the `unique` people, the `rate` (unique people as a percent of `sent`), and label/value rows ranked by count: `by_client` (mail app), `by_device` (operating system) and `by_country`. Each list holds its top `max` rows, so it can add up to less than `total`. `clicks.by_link` ranks the links clicked: a link in the post by its URL, and the email\'s own links by name (post title, like, comment, unsubscribe and the like). Pass `timeline` to also get the opens and clicks over time since the send, as the email page\'s chart draws them: `first_24_hours` by the hour, `first_7_days` or `first_30_days` by the day, or `all_time` by the month. `timeline.rows` has one row per bucket, oldest first, with its `date` (`YYYY-MM-DD HH:00` for hours, the first day of the month for months), `opens` and `clicks`; rows stop at the current bucket, so a recent email has fewer. Without `timeline`, `timeline` is null. Composes ten WPCOM endpoints, twelve with `timeline` — if any sub-call fails, `partial` is true, `errors` lists the failed sub-calls by `{stat}/{field}` (such as `opens/rate`, `clicks/link` or `opens/timeline`), and the fields they feed are null. If every sub-call fails, returns `jetpack_stats_data_unavailable`; an unknown post returns `jetpack_stats_post_not_found`. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response — read it before reporting a number. Precondition: site must be connected to WordPress.com.',
+			'description'         => 'Break down how one post the site sent to subscribers as an email performed, over all time since it was sent, as on the Stats dashboard\'s page for that email. `sent` is how many subscribers it went to. `opens` and `clicks` each hold the `total` count, the `unique` people, the `rate` (unique people as a percent of `sent`), and label/value rows ranked by count: `by_client` (mail app), `by_device` (operating system) and `by_country`. Each list holds its top `max` rows, so it can add up to less than `total`. `clicks.by_link` ranks the links clicked: a link in the post by its URL, and the email\'s own links by name (post title, like, comment, unsubscribe and the like). Pass `timeline` to also get the opens and clicks over time since the send, as the email page\'s chart draws them: `first_24_hours` by the hour, `first_7_days` or `first_30_days` by the day, or `all_time` by the month. `timeline.rows` has one row per bucket, oldest first, with its `date` (`YYYY-MM-DD HH:00` for hours, the first day of the month for months), `opens` and `clicks`; rows stop at the current bucket, so a recent email has fewer. Without `timeline`, `timeline` is null. Composes ten WPCOM endpoints, twelve with `timeline` — if any sub-call fails, `partial` is true, `errors` lists the failed sub-calls by `{stat}/{field}` (such as `opens/rate`, `clicks/link` or `opens/timeline`), and the fields they feed are null. If every sub-call fails, returns `jetpack_stats_data_unavailable`; a post that does not exist or that the user cannot open returns `jetpack_stats_post_not_found`. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response — read it before reporting a number. Precondition: site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'post_id' ),
@@ -1154,7 +1154,7 @@ class Stats_Abilities extends Registrar {
 
 		return array(
 			'label'               => __( 'Get stats for a video', 'jetpack-stats-pkg' ),
-			'description'         => 'Read how often one video was loaded, played and watched over time, and where, as on the Stats dashboard\'s page for that video. Each `series` row and the window `total` hold `plays`, `impressions`, `hours_watched` and `retention_rate`; `retention_rate` is null when the video\'s length is unknown. `pages` lists up to 20 pages the video was played on; a page on this site carries its `post_id` and `title`, and one elsewhere has them null. `series` has one row per period, oldest first, ending with the period that contains `date`; each row\'s `date` is the first day of its period (weeks start on Monday). Returns `jetpack_stats_video_not_found` when no video has that ID. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. On a site whose plan covers only the last 30 days, a window that starts earlier returns `jetpack_stats_requires_plan`, naming the first day the plan covers. Precondition: site must be connected to WordPress.com.',
+			'description'         => 'Read how often one video was loaded, played and watched over time, and where, as on the Stats dashboard\'s page for that video. Each `series` row and the window `total` hold `plays`, `impressions`, `hours_watched` and `retention_rate`; `retention_rate` is null when the video\'s length is unknown. `pages` lists up to 20 pages the video was played on; a page on this site carries its `post_id` and `title`, and one elsewhere has them null. `series` has one row per period, oldest first, ending with the period that contains `date`; each row\'s `date` is the first day of its period (weeks start on Monday). Returns `jetpack_stats_video_not_found` when no video has that ID or the user cannot open it. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric and time window in the response — read it before reporting a number. On a site whose plan covers only the last 30 days, a window that starts earlier returns `jetpack_stats_requires_plan`, naming the first day the plan covers. Precondition: site must be connected to WordPress.com.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'video_id' ),
@@ -1749,6 +1749,20 @@ class Stats_Abilities extends Registrar {
 	}
 
 	/**
+	 * Whether the current user may open a post on the site, which Stats access alone does not say: it can go to any role.
+	 *
+	 * @param mixed $post The post, or whatever get_post() returned.
+	 * @return bool
+	 */
+	private static function can_open_post( $post ): bool {
+		// A type with no page of its own, like a form response, maps `read_post` to plain `read` once published.
+		if ( ! $post instanceof \WP_Post || ! is_post_type_viewable( $post->post_type ) ) {
+			return false;
+		}
+		return is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID );
+	}
+
+	/**
 	 * Execute: get-post-views.
 	 *
 	 * @param array|null $input Input matching the ability's input_schema.
@@ -1778,7 +1792,7 @@ class Stats_Abilities extends Registrar {
 		}
 
 		// WPCOM answers an unknown post with the same generic failure as an outage.
-		if ( ! get_post( $post_id ) ) {
+		if ( ! self::can_open_post( get_post( $post_id ) ) ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'post_not_found',
 				__( 'No post exists with that post_id.', 'jetpack-stats-pkg' ),
@@ -1832,9 +1846,8 @@ class Stats_Abilities extends Registrar {
 		$max       = self::clamp_int( $input['max'] ?? 10, 1, 100, 10 );
 		$utm_param = isset( $input['utm_param'] ) && in_array( $input['utm_param'], self::UTM_PARAMS, true ) ? $input['utm_param'] : self::UTM_PARAMS[0];
 		$post      = get_post( $post_id );
-		// WPCOM answers an unknown post with zeros, which would read as a post nobody saw. Stats access can go to any
-		// role, so a post the caller cannot open on the site is unknown to them too: its title and comments stay private.
-		if ( ! $post || ( ! is_post_publicly_viewable( $post ) && ! current_user_can( 'read_post', $post->ID ) ) ) {
+		// WPCOM answers an unknown post with zeros, which would read as a post nobody saw.
+		if ( ! self::can_open_post( $post ) ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'post_not_found',
 				__( 'No post exists with that post_id.', 'jetpack-stats-pkg' ),
@@ -1889,22 +1902,28 @@ class Stats_Abilities extends Registrar {
 			);
 		}
 
-		$comments = array();
-		foreach ( get_comments(
-			array(
-				'post_id' => $post_id,
-				'status'  => 'approve',
-				'number'  => $max,
-				'orderby' => 'comment_date_gmt',
-				'order'   => 'DESC',
-			)
-		) as $comment ) {
-			$comments[] = array(
-				'author'  => (string) $comment->comment_author,
-				'date'    => (string) mysql2date( 'c', $comment->comment_date ),
-				'excerpt' => wp_trim_words( $comment->comment_content, 30, '…' ),
-				'url'     => (string) get_comment_link( $comment ),
+		// Comments sit behind a post's password, as they do on the site and in core's comments route.
+		$comments      = null;
+		$show_comments = ! post_password_required( $post ) || current_user_can( 'edit_post', $post_id );
+		if ( $show_comments ) {
+			$comments = array();
+			$recent   = get_comments(
+				array(
+					'post_id' => $post_id,
+					'status'  => 'approve',
+					'number'  => $max,
+					'orderby' => 'comment_date_gmt',
+					'order'   => 'DESC',
+				)
 			);
+			foreach ( $recent as $comment ) {
+				$comments[] = array(
+					'author'  => (string) $comment->comment_author,
+					'date'    => (string) mysql2date( 'c', $comment->comment_date ),
+					'excerpt' => wp_trim_words( $comment->comment_content, 30, '…' ),
+					'url'     => (string) get_comment_link( $comment ),
+				);
+			}
 		}
 
 		$email = array(
@@ -2409,7 +2428,7 @@ class Stats_Abilities extends Registrar {
 		$max     = self::clamp_int( $input['max'] ?? 10, 1, 100, 10 );
 		$post    = get_post( $post_id );
 		// WPCOM answers an unknown post with zeros, which would read as an email nobody opened.
-		if ( ! $post ) {
+		if ( ! self::can_open_post( $post ) ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'post_not_found',
 				__( 'No post exists with that post_id.', 'jetpack-stats-pkg' ),
@@ -2665,7 +2684,7 @@ class Stats_Abilities extends Registrar {
 			return $outside;
 		}
 		$video = get_post( $video_id );
-		if ( ! $video || 'attachment' !== $video->post_type ) {
+		if ( ! self::can_open_post( $video ) || 'attachment' !== $video->post_type ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'video_not_found',
 				__( 'No video exists with that video_id.', 'jetpack-stats-pkg' ),
