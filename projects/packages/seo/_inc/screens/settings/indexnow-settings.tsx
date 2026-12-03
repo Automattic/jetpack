@@ -11,8 +11,8 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { Link, Notice, Stack, SwitchControl, Text } from '@wordpress/ui';
 import { INDEXNOW_PATH, getPreloaded, writePreloaded } from '../../data/get-preloaded';
 
-// A save can outlive its mount when the user switches tabs, so the next mount reads after it.
-let pendingSave: Promise< unknown > | null = null;
+// A save can outlive its mount when the user switches tabs, so the next mount waits for it.
+let pendingSave: Promise< Status | null > | null = null;
 
 interface Status {
 	enabled: boolean;
@@ -161,7 +161,13 @@ export default function IndexnowSettings( { isSaving, onSavingChange }: Props ) 
 			const version = ++revision.current;
 			try {
 				if ( pendingSave ) {
-					await pendingSave;
+					setBusy( true );
+					const saved = await pendingSave;
+					// Not gated on `mounted`: a form save during the wait re-runs this effect.
+					setBusy( false );
+					if ( saved && mounted && version === revision.current ) {
+						adopt( saved );
+					}
 				}
 				const value = await apiFetch< Status >( { path: INDEXNOW_PATH } );
 				if ( mounted && version === revision.current ) {
@@ -189,7 +195,8 @@ export default function IndexnowSettings( { isSaving, onSavingChange }: Props ) 
 	}, [ isSaving, adopt ] );
 	const change = useCallback(
 		async ( enabled: boolean ) => {
-			if ( isSaving || saving.current ) {
+			// Overlapping saves can land on the server in either order.
+			if ( isSaving || saving.current || pendingSave ) {
 				return;
 			}
 			saving.current = true;

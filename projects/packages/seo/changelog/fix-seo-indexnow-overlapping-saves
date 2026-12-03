@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Settings: Keep the "Notify search engines when content changes" toggle in step with the saved setting when you switch tabs during a save.
