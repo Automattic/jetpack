@@ -206,8 +206,6 @@ FORMAT;
 	/**
 	 * Render one attribute as a type string: `type`, `type(a|b|c)`, `type=default`.
 	 *
-	 * Descriptions are dropped: the only ones are the theme-palette notes FORMAT_INSTRUCTIONS gives once.
-	 *
 	 * @param array $attribute One entry from the schema's `attributes` map.
 	 * @return string
 	 */
@@ -357,8 +355,6 @@ FORMAT;
 	/**
 	 * Mark the style groups a block supports under `style.properties`, where compact_schema() reads them,
 	 * and add the theme palette attributes its color and border supports bring.
-	 *
-	 * The rules follow Gutenberg's block supports.
 	 *
 	 * @param array $serialized The serialized block type data.
 	 * @param array $supports   The block type's `supports`.

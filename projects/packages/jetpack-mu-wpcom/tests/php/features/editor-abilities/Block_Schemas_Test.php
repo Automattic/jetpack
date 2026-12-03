@@ -297,6 +297,51 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Text and background colors are on unless the block turns them off; border support `true` turns on everything.
+	 */
+	public function test_adds_the_palette_attributes_a_block_supports(): void {
+		$compact = $this->compact_registered(
+			'acme/banner',
+			array(
+				'supports' => array(
+					'color'                => array(
+						'text'      => false,
+						'gradients' => true,
+					),
+					'__experimentalBorder' => true,
+				),
+			)
+		);
+
+		$this->assertSame(
+			array(
+				'backgroundColor' => 'string',
+				'gradient'        => 'string',
+				'borderColor'     => 'string',
+			),
+			array_intersect_key( $compact['attrs'], array_flip( array( 'textColor', 'backgroundColor', 'gradient', 'borderColor' ) ) )
+		);
+		$this->assertSame( array( 'color', 'border' ), $compact['styleSupports'] );
+	}
+
+	public function test_keeps_a_blocks_own_palette_attribute(): void {
+		$compact = $this->compact_registered(
+			'acme/notice',
+			array(
+				'supports'   => array( 'color' => true ),
+				'attributes' => array(
+					'textColor' => array(
+						'type'    => 'string',
+						'default' => 'primary',
+					),
+				),
+			)
+		);
+
+		$this->assertSame( 'string=primary', $compact['attrs']['textColor'] );
+	}
+
+	/**
 	 * Blocks whose own schema misleads, and the facts their note has to keep.
 	 *
 	 * @return array
