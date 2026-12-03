@@ -1403,14 +1403,15 @@ export default function ApiManagedEdit( {
 							'jetpack-paypal-payment-buttons__has-error': errorFor( 'maxQuantity' ),
 						} ) }
 						label={ __( 'Maximum quantity', 'jetpack-paypal-payments' ) }
-						value={ maxQuantity || '' }
+						value={ maxQuantity ?? '' }
 						// Empty stays empty, so the merchant can type the next number.
-						onChange={ value =>
-							setAttributes( { maxQuantity: parseInt( value, 10 ) || undefined } )
-						}
+						onChange={ value => {
+							const num = parseInt( value, 10 );
+							setAttributes( { maxQuantity: Number.isNaN( num ) ? undefined : num } );
+						} }
 						onBlur={ () => markTouched( 'maxQuantity' ) }
 						type="number"
-						min={ 2 }
+						min={ 1 }
 						max={ MAX_QUANTITY }
 						disabled={ isBusy }
 						help={

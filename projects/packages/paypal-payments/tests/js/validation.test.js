@@ -156,8 +156,12 @@ describe( 'validateDescription', () => {
 } );
 
 describe( 'validateMaxQuantity', () => {
-	it( 'accepts 100', () => {
-		expect( validateMaxQuantity( 100 ) ).toBeNull();
+	it.each( [ 1, 100 ] )( 'accepts %p', value => {
+		expect( validateMaxQuantity( value ) ).toBeNull();
+	} );
+
+	it.each( [ 0, -1 ] )( 'asks for at least 1 when given %p', value => {
+		expect( validateMaxQuantity( value ) ).toBe( 'Maximum quantity must be at least 1.' );
 	} );
 
 	it( 'asks for a maximum when the field is empty', () => {

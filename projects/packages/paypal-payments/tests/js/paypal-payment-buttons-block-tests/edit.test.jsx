@@ -587,7 +587,7 @@ jest.mock( '@wordpress/components', () => ( {
 				<input
 					id={ id }
 					aria-label={ label }
-					value={ value || '' }
+					value={ value ?? '' }
 					onChange={ e => onChange( e.target.value ) }
 					onBlur={ onBlur }
 					type={ type || 'text' }
@@ -7221,13 +7221,16 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 
 		// maxQuantity is a number attribute, so the string the field hands back is
 		// parsed before it is saved.
-		it( 'writes the maximum quantity as a number', async () => {
+		it.each( [
+			[ '5', 5 ],
+			[ '0', 0 ],
+		] )( 'writes a typed %s as a number', async ( typed, written ) => {
 			const user = userEvent.setup();
 			renderForm( { adjustableQuantity: true } );
 
-			await user.type( await screen.findByLabelText( 'Maximum quantity' ), '5' );
+			await user.type( await screen.findByLabelText( 'Maximum quantity' ), typed );
 
-			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: 5 } );
+			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: written } );
 		} );
 
 		it( 'leaves the maximum empty when the field is emptied', async () => {
@@ -7237,6 +7240,25 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			await user.clear( await screen.findByLabelText( 'Maximum quantity' ) );
 
 			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: undefined } );
+		} );
+
+		it( 'asks for at least 1 when the maximum is 0', async () => {
+			renderForm( { adjustableQuantity: true, maxQuantity: 0 } );
+
+			await expect( screen.findByLabelText( 'Maximum quantity' ) ).resolves.toHaveValue( 0 );
+			expect(
+				control( 'Maximum quantity' ).getByText( 'Maximum quantity must be at least 1.' )
+			).toBeInTheDocument();
+			expect( screen.getByRole( 'button', { name: 'Create payment button' } ) ).toBeDisabled();
+		} );
+
+		it( 'lets the spinner go down to 1', async () => {
+			renderForm( { adjustableQuantity: true } );
+
+			await expect( screen.findByLabelText( 'Maximum quantity' ) ).resolves.toHaveAttribute(
+				'min',
+				'1'
+			);
 		} );
 
 		it( 'asks for a maximum once the merchant leaves the empty field', async () => {

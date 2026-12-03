@@ -462,13 +462,14 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 	}
 
 	/**
-	 * Test that a maximum quantity over 100 is rejected.
+	 * Test that a maximum quantity outside 1-100 is rejected.
 	 *
-	 * @param int $max_quantity The maximum quantity to test.
+	 * @param int    $max_quantity The maximum quantity to test.
+	 * @param string $code         The expected error code.
 	 * @dataProvider rejected_max_quantity_provider
 	 */
 	#[DataProvider( 'rejected_max_quantity_provider' )]
-	public function test_validate_rejects_max_quantity_over_100( $max_quantity ) {
+	public function test_validate_rejects_max_quantity_outside_1_to_100( $max_quantity, $code ) {
 		$result = PayPal_Attribute_Mapper::validate_attributes(
 			array(
 				'productName'        => 'Widget',
@@ -480,7 +481,7 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 		);
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
-		$this->assertEquals( 'max_quantity_too_high', $result->get_error_code() );
+		$this->assertEquals( $code, $result->get_error_code() );
 	}
 
 	/**
@@ -490,26 +491,44 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 	 */
 	public static function rejected_max_quantity_provider(): array {
 		return array(
-			'over the limit'        => array( 101 ),
-			'negative, sent as 101' => array( -101 ),
+			'over the limit' => array( 101, 'max_quantity_too_high' ),
+			'zero'           => array( 0, 'max_quantity_too_low' ),
+			'negative'       => array( -5, 'max_quantity_too_low' ),
 		);
 	}
 
 	/**
-	 * Test that a maximum quantity at the 100 limit is accepted.
+	 * Test that a maximum quantity from 1 to 100, or a missing one, is accepted.
+	 *
+	 * @param int|null $max_quantity The maximum quantity to test.
+	 * @dataProvider accepted_max_quantity_provider
 	 */
-	public function test_validate_accepts_max_quantity_at_100() {
+	#[DataProvider( 'accepted_max_quantity_provider' )]
+	public function test_validate_accepts_max_quantity_from_1_to_100_or_missing( $max_quantity ) {
 		$result = PayPal_Attribute_Mapper::validate_attributes(
 			array(
 				'productName'        => 'Widget',
 				'price'              => '10.00',
 				'currencyCode'       => 'USD',
 				'adjustableQuantity' => true,
-				'maxQuantity'        => 100,
+				'maxQuantity'        => $max_quantity,
 			)
 		);
 
 		$this->assertTrue( $result );
+	}
+
+	/**
+	 * Data provider for maximum quantities that are accepted.
+	 *
+	 * @return array[] Test cases.
+	 */
+	public static function accepted_max_quantity_provider(): array {
+		return array(
+			'one'          => array( 1 ),
+			'at the limit' => array( 100 ),
+			'missing'      => array( null ),
+		);
 	}
 
 	/**

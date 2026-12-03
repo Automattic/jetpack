@@ -233,7 +233,7 @@ class PayPal_Attribute_Mapper {
 		// Adjustable quantity.
 		if ( ! empty( $attributes['adjustableQuantity'] ) && ! empty( $attributes['maxQuantity'] ) ) {
 			$max = absint( $attributes['maxQuantity'] );
-			if ( $max >= 2 ) {
+			if ( $max >= 1 ) {
 				$line_item['adjustable_quantity'] = array( 'maximum' => $max );
 			}
 		}
@@ -698,14 +698,25 @@ class PayPal_Attribute_Mapper {
 			}
 		}
 
-		// Optional: maximum quantity. absint() so -101 is checked as the 101 the sanitizer sends PayPal.
-		if ( ! empty( $attributes['adjustableQuantity'] ) && absint( $attributes['maxQuantity'] ?? 0 ) > self::MAX_QUANTITY ) {
-			return new WP_Error(
-				'max_quantity_too_high',
-				/* translators: %d: the largest maximum quantity allowed */
-				sprintf( __( 'Maximum quantity must be %d or less.', 'jetpack-paypal-payments' ), self::MAX_QUANTITY ),
-				array( 'status' => 400 )
-			);
+		// Optional: maximum quantity, 1-100. A missing one gets sanitize_line_items()'s default of 10.
+		if ( ! empty( $attributes['adjustableQuantity'] ) && isset( $attributes['maxQuantity'] ) ) {
+			// (int) keeps -5 too low. absint() would make it the 5 the sanitizer sends PayPal.
+			$max_quantity = (int) $attributes['maxQuantity'];
+			if ( $max_quantity < 1 ) {
+				return new WP_Error(
+					'max_quantity_too_low',
+					__( 'Maximum quantity must be at least 1.', 'jetpack-paypal-payments' ),
+					array( 'status' => 400 )
+				);
+			}
+			if ( $max_quantity > self::MAX_QUANTITY ) {
+				return new WP_Error(
+					'max_quantity_too_high',
+					/* translators: %d: the largest maximum quantity allowed */
+					sprintf( __( 'Maximum quantity must be %d or less.', 'jetpack-paypal-payments' ), self::MAX_QUANTITY ),
+					array( 'status' => 400 )
+				);
+			}
 		}
 
 		// Optional: button text length.

@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-PayPal Payment Buttons: Limit a payment button's maximum quantity to 100, PayPal's limit.
+PayPal Payment Buttons: Keep a payment button's maximum quantity between 1 and 100, as PayPal requires.
