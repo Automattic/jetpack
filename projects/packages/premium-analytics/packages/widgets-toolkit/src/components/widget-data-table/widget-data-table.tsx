@@ -50,7 +50,8 @@ export type WidgetDataTableProps< Item > = {
 	 */
 	error?: WidgetStateError;
 	/**
-	 * The view the table starts from: title and media fields, columns, sort, page size.
+	 * The view the table starts from: title and media fields, columns, sort, page size. Without
+	 * `fields`, every field but the title, media and description ones is a column.
 	 */
 	initialView?: Partial< View >;
 	/**
@@ -89,18 +90,23 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 	} = props as unknown as WidgetDataTableProps< unknown >;
 	const { isLoading, isFetching, isError, refetch } = status;
 
-	const [ view, setView ] = useState< View >(
-		() =>
-			( {
-				type: 'table',
-				page: 1,
-				perPage: PER_PAGE,
-				search: '',
-				fields: fields.map( field => field.id ),
-				...initialView,
-				layout: { ...initialView?.layout, enableMoving: false },
-			} ) as View
-	);
+	const [ view, setView ] = useState< View >( () => {
+		const primaryColumnFields = [
+			initialView?.titleField,
+			initialView?.mediaField,
+			initialView?.descriptionField,
+		];
+
+		return {
+			type: 'table',
+			page: 1,
+			perPage: PER_PAGE,
+			search: '',
+			fields: fields.map( field => field.id ).filter( id => ! primaryColumnFields.includes( id ) ),
+			...initialView,
+			layout: { ...initialView?.layout, enableMoving: false },
+		} as View;
+	} );
 	const page = usePaginatedView( data, view, fields, setView );
 
 	const shownItems = useRef< unknown[] >( [] );

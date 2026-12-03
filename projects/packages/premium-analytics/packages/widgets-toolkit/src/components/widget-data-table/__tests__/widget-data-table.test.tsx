@@ -68,6 +68,15 @@ describe( 'WidgetDataTable', () => {
 		] );
 	} );
 
+	it( 'leaves the title field out of the columns it lists by default', () => {
+		render( table( 3, { initialView: { titleField: 'label' } } ) );
+
+		expect( screen.getAllByRole( 'columnheader' ).map( header => header.textContent ) ).toEqual( [
+			'Label',
+			'Views',
+		] );
+	} );
+
 	it( 'sorts a column from its header button, toggling the direction', async () => {
 		const user = userEvent.setup();
 		const shownRows = () => screen.getAllByText( /^Row \d$/ ).map( row => row.textContent );
