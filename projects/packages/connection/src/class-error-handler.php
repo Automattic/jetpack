@@ -1823,6 +1823,10 @@ class Error_Handler {
 		$this->delete_stored_errors();
 		$this->delete_verified_errors();
 
+		// Manager::get_connection_owner() records these whenever the owner is looked up, so only the gate would keep them hidden.
+		$this->reopen_reporting_gate( 'invalid_connection_owner' );
+		$this->reopen_reporting_gate( 'connection_owner_not_admin' );
+
 		// Invalidate cache since we deleted all errors
 		$this->invalidate_displayable_errors_cache();
 	}
@@ -1946,6 +1950,17 @@ class Error_Handler {
 	}
 
 	/**
+	 * Reopens the hourly reporting gate for an error code, in every direction it is keyed by.
+	 *
+	 * @param string $error_code The error code.
+	 */
+	private function reopen_reporting_gate( $error_code ) {
+		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' . self::DIRECTION_INCOMING );
+		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' . self::DIRECTION_OUTGOING );
+		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' );
+	}
+
+	/**
 	 * Deletes all stored and verified errors for a single error code.
 	 *
 	 * Used by self-healing flows that can positively confirm one specific error
@@ -1960,13 +1975,8 @@ class Error_Handler {
 	public function delete_error_by_code( $error_code ) {
 		$deleted = false;
 
-		// Reopen the reporting gate for this code: deletion means the condition was
-		// positively confirmed cleared, so a recurrence must be reportable immediately
-		// rather than suppressed for up to an hour. The gate is keyed by code + direction
-		// (see error_reporting_gate_transient()), so every direction variant is cleared.
-		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' . self::DIRECTION_INCOMING );
-		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' . self::DIRECTION_OUTGOING );
-		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' );
+		// Deletion means the condition was positively confirmed cleared, so a recurrence must be reportable immediately.
+		$this->reopen_reporting_gate( $error_code );
 
 		$stored_errors = $this->get_stored_errors();
 		if ( isset( $stored_errors[ $error_code ] ) ) {

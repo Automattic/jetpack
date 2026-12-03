@@ -74,6 +74,7 @@ class Error_Handler_Test extends BaseTestCase {
 			delete_transient( Error_Handler::ERROR_REPORTING_GATE . 'invalid_token_' . $direction );
 			delete_transient( Error_Handler::ERROR_REPORTING_GATE . 'unknown_user_' . $direction );
 			delete_transient( Error_Handler::ERROR_REPORTING_GATE . 'connection_owner_not_admin_' . $direction );
+			delete_transient( Error_Handler::ERROR_REPORTING_GATE . 'invalid_connection_owner_' . $direction );
 		}
 	}
 
@@ -4443,6 +4444,42 @@ class Error_Handler_Test extends BaseTestCase {
 		return array(
 			'promoted back'   => array( 'promoted back' ),
 			'ownership moved' => array( 'ownership moved' ),
+		);
+	}
+
+	/**
+	 * Test that an owner error is recorded again right after a connection change deletes every error.
+	 *
+	 * @param string $error_code The owner error get_connection_owner() records.
+	 * @dataProvider provide_owner_errors_recorded_on_lookup
+	 */
+	#[DataProvider( 'provide_owner_errors_recorded_on_lookup' )]
+	public function test_owner_error_is_reported_again_after_delete_all_errors( $error_code ) {
+		// No gate bypass here on purpose: the gate is the subject of the test.
+		if ( 'connection_owner_not_admin' === $error_code ) {
+			$this->report_demoted_owner();
+		} else {
+			// No owner token.
+			$this->create_owner_and_admin_viewer();
+			( new Manager() )->get_connection_owner();
+		}
+		$this->assertArrayHasKey( $error_code, $this->error_handler->get_verified_errors() );
+
+		$this->error_handler->delete_all_errors();
+		( new Manager() )->get_connection_owner();
+
+		$this->assertArrayHasKey( $error_code, $this->error_handler->get_verified_errors() );
+	}
+
+	/**
+	 * Data provider for test_owner_error_is_reported_again_after_delete_all_errors.
+	 *
+	 * @return array
+	 */
+	public static function provide_owner_errors_recorded_on_lookup() {
+		return array(
+			'demoted owner'       => array( 'connection_owner_not_admin' ),
+			'missing owner token' => array( 'invalid_connection_owner' ),
 		);
 	}
 
