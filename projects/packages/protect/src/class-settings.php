@@ -30,7 +30,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Settings {
 
 	/**
-	 * Local option for the daily vulnerability check.
+	 * Matches `Protect_Status::CHECKS_OPTION_NAME`.
 	 *
 	 * @var string
 	 */
@@ -128,6 +128,7 @@ class Settings {
 	 * @return array
 	 */
 	public static function get_settings() {
+		// Always return the saved choice (on by default), even when a Scan plan keeps checks on.
 		$modules  = new Modules();
 		$settings = array( self::CHECKS_OPTION_NAME => (bool) get_option( self::CHECKS_OPTION_NAME, true ) );
 
