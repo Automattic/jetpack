@@ -34,6 +34,7 @@ add_action( 'rest_api_init', array( 'Jetpack_Core_Json_Api_Endpoints', 'register
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/core-api/load-wpcom-endpoints.php';
 
 require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-settings.php';
+require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-subscribe-form-rules.php';
 
 /**
  * Class Jetpack_Core_Json_Api_Endpoints
@@ -2220,6 +2221,13 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'validate_callback' => __CLASS__ . '::validate_boolean',
 				'jp_group'          => 'subscriptions',
 			),
+			'jetpack_subscribe_overlay_rules'           => array(
+				'description'       => esc_html__( 'When the subscribe overlay opens and how long it stays away once seen: delay (seconds), scroll (percent) and dismiss_wait.', 'jetpack' ),
+				'type'              => 'object',
+				'default'           => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_defaults( 'overlay' ),
+				'validate_callback' => __CLASS__ . '::validate_subscribe_overlay_rules',
+				'jp_group'          => 'subscriptions',
+			),
 			'jetpack_subscribe_floating_button_enabled' => array(
 				'description'       => esc_html__( 'Show a floating subscribe button.', 'jetpack' ),
 				'type'              => 'boolean',
@@ -3286,6 +3294,20 @@ class Jetpack_Core_Json_Api_Endpoints {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Validates the jetpack_subscribe_overlay_rules parameter.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $value Changed rules.
+	 * @return bool|WP_Error
+	 */
+	public static function validate_subscribe_overlay_rules( $value ) {
+		$rules = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( 'overlay', $value );
+
+		return is_wp_error( $rules ) ? $rules : true;
 	}
 
 	/**
