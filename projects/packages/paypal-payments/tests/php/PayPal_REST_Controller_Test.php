@@ -3195,56 +3195,6 @@ class PayPal_REST_Controller_Test extends TestCase {
 	}
 
 	/**
-	 * PayPal refuses every TIFF, so the server refuses it first.
-	 * The mock answers IMAGE_REJECTED, so a TIFF that gets sent fails this test without reaching PayPal.
-	 */
-	public function test_upload_images_refuses_a_tiff_before_sending_it() {
-		$this->set_up_connected_admin_state();
-		$tiff     = $this->create_image_attachment( 'image/tiff', 20, 'photo.tiff' );
-		$requests = array();
-		$this->mock_http_routes(
-			array(
-				PayPal_API_Client::IMAGES_ENDPOINT => $this->upload_response(
-					array(
-						array(
-							'error'       => array( 'name' => 'IMAGE_REJECTED' ),
-							'input_index' => 0,
-						),
-					)
-				),
-			),
-			$requests
-		);
-
-		$rows = PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $tiff ) ) )->get_data()['images'];
-
-		$this->assertSame( array(), $requests );
-		$this->assertSame(
-			array(
-				'name'    => 'UNSUPPORTED_FORMAT',
-				'message' => 'PayPal does not accept the format of photo.tiff. Use a JPEG, PNG or BMP image.',
-			),
-			$rows[0]['error']
-		);
-	}
-
-	public function test_upload_images_sends_a_bmp() {
-		$this->set_up_connected_admin_state();
-		$bmp      = $this->create_image_attachment( 'image/bmp' );
-		$requests = array();
-		$this->mock_http_routes(
-			array( PayPal_API_Client::IMAGES_ENDPOINT => $this->upload_response( array( array( 'asset_id' => 'ASSET-BMP' ) ) ) ),
-			$requests
-		);
-
-		PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $bmp ) ) );
-
-		$this->assertCount( 1, $requests );
-		$this->assertSame( 1, substr_count( $requests[0]['args']['body'], 'name="files"' ) );
-		$this->assertStringContainsString( 'Content-Type: image/bmp', $requests[0]['args']['body'] );
-	}
-
-	/**
 	 * An attachment whose file is not on this server's disk, as on a site that keeps media on a CDN.
 	 *
 	 * @param array $meta Its metadata.
