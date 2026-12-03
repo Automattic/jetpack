@@ -29,7 +29,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 	/**
 	 * A `stats/followers` reply: an email-only subscriber, a WordPress.com one, and a WordPress.com
-	 * one labelled by address, as `type=email` labels every row.
+	 * one labelled by address, as `type=email` labels every row, whose username is that address too.
 	 */
 	private const FOLLOWERS_RESPONSE = array(
 		'page'        => 1,
@@ -54,7 +54,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			array(
 				'ID'              => 333,
 				'label'           => 'sam@example.com',
-				'login'           => 'samreader',
+				'login'           => 'sam@example.com',
 				'avatar'          => 'https://secure.gravatar.com/avatar/ghi?s=96',
 				'url'             => null,
 				'date_subscribed' => '2026-06-14T09:00:00+00:00',
@@ -1370,15 +1370,16 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 * @param string $endpoint The endpoint read.
 	 * @param string $role     Role of the reader, who also holds view_stats.
 	 * @param array  $expected The response data the reader gets.
+	 * @param array  $params   Query params of the read.
 	 */
 	#[DataProvider( 'data_email_redactions' )]
-	public function test_email_addresses_reach_only_readers_with_the_endpoint_capability( string $endpoint, string $role, array $expected ) {
+	public function test_email_addresses_reach_only_readers_with_the_endpoint_capability( string $endpoint, string $role, array $expected, array $params = array() ) {
 		$this->sign_in_stats_reader( $role );
 
 		$data = null;
 		$this->with_connected_site(
-			function () use ( $endpoint, &$data ) {
-				$data = $this->read_stats( $endpoint );
+			function () use ( $endpoint, $params, &$data ) {
+				$data = $this->read_stats( $endpoint, $params );
 			}
 		);
 
@@ -1386,7 +1387,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	}
 
 	/**
-	 * @return array<string, array{0: string, 1: string, 2: array}>
+	 * @return array<string, array{0: string, 1: string, 2: array, 3?: array}>
 	 */
 	public static function data_email_redactions(): array {
 		$followers                                   = self::FOLLOWERS_RESPONSE;
@@ -1399,7 +1400,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			'date_subscribed' => '2026-06-16T18:53:05+00:00',
 		);
 		$redacted_followers['subscribers'][2]        = array_merge(
-			$followers['subscribers'][2],
+			array_diff_key( $followers['subscribers'][2], array( 'login' => true ) ),
 			array(
 				'label'  => 'Email subscriber',
 				'avatar' => null,
@@ -1416,6 +1417,8 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			'followers, shadowed path variant' => array( 'Stats/Followers/', 'author', $redacted_followers ),
 			'comments, author'                 => array( 'stats/comments', 'author', $redacted_comments ),
 			'comments, editor'                 => array( 'stats/comments', 'editor', $comments ),
+			'followers, author, enveloped'     => array( 'stats/followers', 'author', $redacted_followers, array( 'http_envelope' => '1' ) ),
+			'comments, author, enveloped'      => array( 'stats/comments', 'author', $redacted_comments, array( 'http_envelope' => '1' ) ),
 		);
 	}
 
@@ -1503,10 +1506,19 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			'pre_http_request',
 			function ( $pre, $args, $url ) use ( &$calls ) {
 				++$calls;
+				$body = false !== stripos( $url, 'followers' ) ? self::FOLLOWERS_RESPONSE : self::COMMENTS_RESPONSE;
+				// As WPCOM wraps a reply for `http_envelope`.
+				if ( false !== stripos( $url, 'http_envelope' ) ) {
+					$body = array(
+						'code'    => 200,
+						'headers' => array(),
+						'body'    => $body,
+					);
+				}
 
 				return array(
 					'response' => array( 'code' => 200 ),
-					'body'     => (string) wp_json_encode( false !== stripos( $url, 'followers' ) ? self::FOLLOWERS_RESPONSE : self::COMMENTS_RESPONSE, JSON_UNESCAPED_SLASHES ),
+					'body'     => (string) wp_json_encode( $body, JSON_UNESCAPED_SLASHES ),
 					'headers'  => array(),
 				);
 			},
@@ -1531,11 +1543,12 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 * Read a v1.1 Stats endpoint through the proxy as the current user.
 	 *
 	 * @param string $endpoint The endpoint.
+	 * @param array  $params   Query params.
 	 *
 	 * @return array The response data, decoded to arrays.
 	 */
-	private function read_stats( string $endpoint ): array {
-		$response = $this->controller->handle_data_request( $this->build_data_request( 'GET', $endpoint, array(), '1.1' ) );
+	private function read_stats( string $endpoint, array $params = array() ): array {
+		$response = $this->controller->handle_data_request( $this->build_data_request( 'GET', $endpoint, $params, '1.1' ) );
 
 		return json_decode( (string) wp_json_encode( $response->get_data(), JSON_UNESCAPED_SLASHES ), true );
 	}

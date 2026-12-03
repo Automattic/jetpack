@@ -157,7 +157,7 @@ under `wpcom/v2` (see "Choosing a REST namespace" below).
 
 `manage_options` is always accepted too. `POST` is rejected (`405 rest_read_only`) outside the
 Writes column. Query params pass through except control params (`endpoint`, `version`,
-`force_refresh`), `_method` (WPCOM would honour it as the HTTP method) and `site`. Successful `GET`s are cached 5 min (key: path+version+params+generation);
+`force_refresh`), `_method` (WPCOM would honour it as the HTTP method), `http_envelope` and `site`. Successful `GET`s are cached 5 min (key: path+version+params+generation);
 add `force_refresh` to bypass, e.g. when a screen looks stale. A dashboard load returning from a
 Stats checkout (`statsPurchaseSuccess`) also drops every cached read and the cached notices, at most
 once a minute. `x-wp-total` / `x-wp-totalpages` are forwarded back. Errors:

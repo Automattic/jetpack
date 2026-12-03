@@ -686,15 +686,9 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 		}
 
 		$redactions = $this->redactions_for( $endpoint );
-
-		foreach ( $redactions as $redaction ) {
-			if ( array_intersect_key( (array) $request->get_query_params(), array_flip( $redaction['blocked_params'] ?? array() ) ) ) {
-				return new WP_Error(
-					'rest_forbidden_param',
-					__( 'Sorry, you are not allowed to use these parameters.', 'jetpack-premium-analytics-pkg' ),
-					array( 'status' => 403 )
-				);
-			}
+		$refusal    = $this->refuse_blocked_params( $request, $redactions );
+		if ( null !== $refusal ) {
+			return $refusal;
 		}
 
 		$response = $this->forward(
@@ -714,7 +708,6 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	 * @return array<string, array<string, mixed>>
 	 */
 	private function redactions_for( string $endpoint ): array {
-		// A prefix match also catches variants WPCOM may still route, such as a trailing slash.
 		$normalized = strtolower( trim( (string) preg_replace( '#/+#', '/', $endpoint ), '/' ) );
 		$config     = $this->config_for( $endpoint );
 
@@ -722,10 +715,32 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			$config['redact'] ?? array(),
 			function ( $redaction, $sub_path ) use ( $normalized ) {
 				// phpcs:ignore WordPress.WP.Capabilities.Unknown -- capability is from the PREFIX_CONFIG allowlist.
-				return str_starts_with( $normalized, $sub_path ) && ! current_user_can( $redaction['capability'] );
+				return $normalized === $sub_path && ! current_user_can( $redaction['capability'] );
 			},
 			ARRAY_FILTER_USE_BOTH
 		);
+	}
+
+	/**
+	 * A 403 when the request carries a query param one of the given redactions blocks.
+	 *
+	 * @param WP_REST_Request                     $request    Request object.
+	 * @param array<string, array<string, mixed>> $redactions From `redactions_for()`.
+	 *
+	 * @return WP_Error|null
+	 */
+	private function refuse_blocked_params( WP_REST_Request $request, array $redactions ): ?WP_Error {
+		foreach ( $redactions as $redaction ) {
+			if ( array_intersect_key( (array) $request->get_query_params(), array_flip( $redaction['blocked_params'] ?? array() ) ) ) {
+				return new WP_Error(
+					'rest_forbidden_param',
+					__( 'Sorry, you are not allowed to use these parameters.', 'jetpack-premium-analytics-pkg' ),
+					array( 'status' => 403 )
+				);
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -773,7 +788,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			$had_address = isset( $subscriber->email );
 			unset( $subscriber->email );
 
-			foreach ( array( 'label', 'display_name', 'name' ) as $field ) {
+			foreach ( array( 'label', 'display_name', 'name', 'login' ) as $field ) {
 				if ( isset( $subscriber->$field ) && is_string( $subscriber->$field ) && is_email( html_entity_decode( $subscriber->$field, ENT_QUOTES ) ) ) {
 					unset( $subscriber->$field );
 					$had_address = true;
@@ -1359,6 +1374,8 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	 * query params since `get_param()` prefers GET), and any arg the WPCOM path already sets (a
 	 * fixed `path` such as `products?type=jetpack` or `upgrades?site=<id>` owns its args, and a
 	 * repeated arg would override it). Dropping the control params also keeps them out of the cache key.
+	 * `http_envelope` is dropped too: WPCOM would wrap the reply, errors included, in a 200 whose
+	 * shape neither the status handling nor the redactors expect.
 	 *
 	 * @param WP_REST_Request $request    Request object.
 	 * @param string          $wpcom_path WPCOM path that may already carry a query string.
@@ -1371,7 +1388,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			return array();
 		}
 		// `_method` too: WPCOM would honour it as the HTTP method, turning a forwarded read into a write.
-		unset( $params['rest_route'], $params['_locale'], $params['_method'], $params['endpoint'], $params['version'], $params['force_refresh'] );
+		unset( $params['rest_route'], $params['_locale'], $params['_method'], $params['endpoint'], $params['version'], $params['force_refresh'], $params['http_envelope'] );
 
 		parse_str( (string) wp_parse_url( $wpcom_path, PHP_URL_QUERY ), $fixed );
 
