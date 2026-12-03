@@ -1,4 +1,4 @@
-Significance: patch
-Type: changed
-Comment: Update composer.lock files.
+Significance: minor
+Type: added
 
+Abilities: Let agents read block schemas and content guidelines on the site.
