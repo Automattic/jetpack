@@ -38,6 +38,11 @@ function jetpack_matt_random_redirect() {
 		return;
 	}
 
+	// The Coming Soon page renders later, on template_include, so redirecting would expose post URLs.
+	if ( function_exists( 'A8C\\FSE\\Coming_soon\\should_show_coming_soon_page' ) && \A8C\FSE\Coming_soon\should_show_coming_soon_page() ) {
+		return;
+	}
+
 	// Ignore POST requests.
 	if ( ! empty( $_POST ) ) {
 		return;
