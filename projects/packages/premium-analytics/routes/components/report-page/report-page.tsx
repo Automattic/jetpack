@@ -6,7 +6,12 @@ import {
 	ReportScopeProvider,
 	isPlanDateLimitedSection,
 } from '@jetpack-premium-analytics/data';
-import { PRESET_CUSTOM, type PrimaryPresetId } from '@jetpack-premium-analytics/datetime';
+import {
+	PRESET_CUSTOM,
+	type ComparisonPresetId,
+	type IntervalType,
+	type PrimaryPresetId,
+} from '@jetpack-premium-analytics/datetime';
 import { Icon } from '@jetpack-premium-analytics/externals';
 import { jetpack, lookupWidgetIcon } from '@jetpack-premium-analytics/icons';
 import {
@@ -45,7 +50,12 @@ import { useStatsDateLimits } from '../../use-stats-date-limits';
 import { useWidgetModules } from '../../use-widget-modules';
 import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../../widget-module-i18n';
 import { SinglePageLayout } from './components';
-import { buildControlFields, type ControlsItem } from './controls';
+import {
+	buildControlFields,
+	getEditedControl,
+	hasComparisonControl,
+	type ControlsItem,
+} from './controls';
 import { useActiveSection, useDetailBreadcrumbs, useDetailDateControls } from './hooks';
 import {
 	getReportPageLayout,
@@ -147,7 +157,7 @@ function ReportPageContent( { routeFrom, page, entity, adapter }: ReportPageProp
 
 	useDateWindowNotice();
 
-	const { dateLimits } = useStatsDateLimits(
+	const { dateLimits, offersComparison: planOffersComparison } = useStatsDateLimits(
 		isPlanDateLimitedSection( page.dashboard_section ?? undefined )
 	);
 	const lockedIntervals = dateLimits?.lockedIntervals;
@@ -226,6 +236,15 @@ function ReportPageContent( { routeFrom, page, entity, adapter }: ReportPageProp
 		summary.isLoading || summary.isError
 	);
 
+	const controls = resolveReportPageControls( page, section );
+	// The page compares where its record declares the control and the plan has room for one.
+	const offersComparison = ! isPinned && planOffersComparison && hasComparisonControl( controls );
+	// A pinned section offers no window to choose.
+	const controlFields = useMemo(
+		() => ( isPinned ? [] : buildControlFields( controls, offersComparison ) ),
+		[ isPinned, controls, offersComparison ]
+	);
+
 	const { trackedOnChange, trackedOnApply } = useTrackedDateRangeApply(
 		{
 			presetId: dateFilters.presetId,
@@ -234,14 +253,7 @@ function ReportPageContent( { routeFrom, page, entity, adapter }: ReportPageProp
 			comparisonPresetId: dateFilters.comparisonPresetId,
 			appliedComparisonRange: dateFilters.appliedComparisonRange,
 		},
-		{ surface, offersComparison: false, lockedIntervals }
-	);
-
-	// A pinned section offers no window to choose.
-	const controls = resolveReportPageControls( page, section );
-	const controlFields = useMemo(
-		() => ( isPinned ? [] : buildControlFields( controls ) ),
-		[ isPinned, controls ]
+		{ surface, offersComparison, lockedIntervals }
 	);
 
 	const controlsData = useMemo< ControlsItem >(
@@ -252,20 +264,42 @@ function ReportPageContent( { routeFrom, page, entity, adapter }: ReportPageProp
 		[ search, summary.allTimeStart ]
 	);
 
-	const { onChange: changeDateRange, onApply: applyDateRange, timeZone } = dateFilters;
+	const {
+		onChange: changeDateRange,
+		onApply: applyDateRange,
+		onComparisonChange: changeComparison,
+		onIntervalChange: changeInterval,
+		timeZone,
+	} = dateFilters;
 
-	// Through the date controller, so a new named preset starts from its own default bucket: there
-	// is no bucket control here to fix one carried over.
+	// Through the date controller, so a new named preset starts from its own default bucket and
+	// moves the compared period with it.
 	const applyReportParams = useCallback(
 		( edits: Record< string, unknown > ) => {
 			const next = edits.reportParams as Record< string, unknown > | undefined;
 			if ( ! next ) {
 				return;
 			}
-			const range = {
-				from: decodeDateSearchParam( next.from as string | undefined, timeZone ),
-				to: decodeDateSearchParam( next.to as string | undefined, timeZone ),
-			};
+			const decode = ( value: unknown ) =>
+				decodeDateSearchParam( value as string | undefined, timeZone );
+			const edited = getEditedControl( controlsData.reportParams, next );
+
+			if ( edited === 'comparison' ) {
+				changeComparison(
+					next.comp
+						? { from: decode( next.compare_from ), to: decode( next.compare_to ) }
+						: undefined,
+					next.compare_preset as ComparisonPresetId | undefined
+				);
+				return;
+			}
+
+			if ( edited === 'interval' ) {
+				changeInterval( next.interval as IntervalType );
+				return;
+			}
+
+			const range = { from: decode( next.from ), to: decode( next.to ) };
 			const presetId = next.preset as PrimaryPresetId | undefined;
 			// The control already moved a custom `to` to the end of its day.
 			const options = { exactRange: true };
@@ -274,7 +308,16 @@ function ReportPageContent( { routeFrom, page, entity, adapter }: ReportPageProp
 			applyDateRange();
 			trackedOnApply();
 		},
-		[ changeDateRange, applyDateRange, timeZone, trackedOnChange, trackedOnApply ]
+		[
+			controlsData,
+			changeDateRange,
+			applyDateRange,
+			changeComparison,
+			changeInterval,
+			timeZone,
+			trackedOnChange,
+			trackedOnApply,
+		]
 	);
 
 	// A card can set the period (the All-time traffic card opens a month): the change is read
@@ -401,6 +444,7 @@ function ReportPageContent( { routeFrom, page, entity, adapter }: ReportPageProp
 		<>
 			<PeriodChangeStatus periodChange={ attention } />
 			<ReportScopeProvider
+				offersComparison={ offersComparison }
 				openPeriod={ onOpenPeriod }
 				attentionId={ attention?.id }
 				dateLimits={ dateLimits }

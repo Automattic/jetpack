@@ -20,7 +20,7 @@ abstract class Report_Page {
 	 *
 	 * @var string[]
 	 */
-	const CONTROL_FIELD_TYPES = array( 'jpa/report-params' );
+	const CONTROL_FIELD_TYPES = array( 'jpa/report-params', 'jpa/report-comparison', 'jpa/report-interval' );
 
 	/**
 	 * Dashboard the page belongs to.
