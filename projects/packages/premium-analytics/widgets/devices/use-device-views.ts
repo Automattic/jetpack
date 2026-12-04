@@ -51,6 +51,7 @@ interface DeviceViewsState {
 /**
  * Maps raw API device keys to human-readable display labels.
  * Keys not in this map are title-cased as a fallback.
+ * Key order also sets each device's chart color, so add new devices at the end.
  */
 export const DEVICE_LABELS: Record< string, string > = {
 	desktop: __( 'Desktop', 'jetpack-premium-analytics-pkg' ),

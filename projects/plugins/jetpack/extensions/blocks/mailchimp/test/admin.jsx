@@ -57,4 +57,37 @@ describe( 'Mailchimp audience setting', () => {
 		expect( screen.getByText( 'Rejected by Mailchimp.' ) ).toBeInTheDocument();
 		expect( speak ).toHaveBeenCalledWith( 'Rejected by Mailchimp.', 'assertive' );
 	} );
+
+	test( 'warns while block sign-ups are failing, until an audience is saved', async () => {
+		apiFetch.mockImplementation( ( { method } ) =>
+			Promise.resolve(
+				method === 'GET'
+					? {
+							follower_list_id: 'a',
+							audiences: [ { id: 'a', name: 'Audience A' } ],
+							subscribe_failure: {
+								code: 'api_key_invalid',
+								message: 'Your API key may be invalid.',
+								first_seen: 1764770000,
+								last_seen: 1764770000,
+							},
+						}
+					: {}
+			)
+		);
+		const user = userEvent.setup();
+		render( <MailchimpSettings isConnected /> );
+
+		await expect(
+			screen.findByText( /Visitors can't sign up through your Mailchimp blocks/ )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByText( 'Error: Your API key may be invalid.' ) ).toBeInTheDocument();
+
+		await user.selectOptions( await screen.findByRole( 'combobox' ), 'none' );
+
+		await expect( screen.findByText( 'Saved.' ) ).resolves.toBeInTheDocument();
+		expect(
+			screen.queryByText( /Visitors can't sign up through your Mailchimp blocks/ )
+		).not.toBeInTheDocument();
+	} );
 } );

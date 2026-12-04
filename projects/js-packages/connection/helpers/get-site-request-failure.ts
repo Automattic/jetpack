@@ -15,16 +15,19 @@ export type SiteRequestFailureCause =
  */
 export function getSiteRequestFailureCause(
 	code?: string,
-	status?: number | null
+	status?: number
 ): SiteRequestFailureCause | undefined {
 	switch ( code ) {
 		// The request never completed: no connection, or a firewall, CDN or redirect in the way.
 		case 'FetchNetworkError':
 			return 'offline';
-		// A non-JSON answer: something, usually a plugin or a PHP error, printed extra output.
+		// A non-JSON answer: a firewall's block page (4xx), a server error page (5xx), or extra output from a plugin or PHP error.
 		case 'JsonParseError':
 		case 'JsonParseAfterRedirectError':
-			return 'output';
+			if ( status && status >= 500 ) {
+				return 'server';
+			}
+			return status && status >= 400 ? 'blocked' : 'output';
 		// The REST route is missing, so a security plugin or server rule is blocking it.
 		case 'Api404Error':
 		case 'Api404AfterRedirectError':
@@ -51,6 +54,16 @@ export function getSiteRequestFailureCause(
 	}
 
 	return status === 403 ? 'permission' : undefined;
+}
+
+/**
+ * Whether a value can be read by key.
+ *
+ * @param value - The value.
+ * @return True for a non-null object.
+ */
+export function isObject( value: unknown ): value is Record< string, unknown > {
+	return typeof value === 'object' && value !== null;
 }
 
 /**

@@ -96,6 +96,9 @@ class Publicize_UI {
 					'resharePath'                 => '/wpcom/v2/publicize/share-post/{postId}',
 					'refreshConnections'          => '/wpcom/v2/publicize/connections?test_connections=1',
 					'isReshareSupported'          => Current_Plan::supports( 'republicize' ),
+					'areMessageTemplatesEnabled'  => $this->publicize->has_paid_features(),
+					/* translators: %s: Example share message, built from the post title. */
+					'messagePlaceholderExample'   => __( 'Example: %s', 'jetpack-publicize-pkg' ),
 					'siteType'                    => $site_type,
 				),
 				JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
@@ -149,6 +152,13 @@ jQuery( function($) {
 		var defaultMessage = $.trim( <?php printf( $default_prefix, 'url' ); ?> + <?php printf( $default_message, 'e.currentTarget.value', 'url' ); ?> + <?php printf( $default_suffix, 'url' ); ?> )
 			.replace( /<[^>]+>/g,'');
 
+		// With templates, an empty box shares each connection's template, so this is only an example.
+		if ( jetpackSocialClassicEditorOptions.areMessageTemplatesEnabled ) {
+			defaultMessage = jetpackSocialClassicEditorOptions.messagePlaceholderExample.replace( '%s', function() {
+				return defaultMessage;
+			} );
+		}
+
 		wpasTitle.attr( 'placeholder', defaultMessage );
 		wpasTitle.trigger( 'keyup' );
 	} );
@@ -178,7 +188,7 @@ jQuery( function($) {
 			var selBeg = 0, selEnd = 0;
 			wpasTitle.focus();
 
-			if ( ! wpasTitle.text() ) {
+			if ( ! jetpackSocialClassicEditorOptions.areMessageTemplatesEnabled && ! wpasTitle.val() ) {
 				wpasTitle.text( wpasTitle.attr( 'placeholder' ) );
 
 				selBeg = wpasTitle.text().indexOf( postTitle.val() );
@@ -472,10 +482,9 @@ jQuery( function($) {
 			<?php
 		}
 
-		$title = get_post_meta( $post->ID, $this->publicize->POST_MESS, true );
-		if ( ! $title ) {
-			$title = '';
-		}
+		$title = metadata_exists( 'post', $post->ID, $this->publicize->POST_MESS )
+			? get_post_meta( $post->ID, $this->publicize->POST_MESS, true )
+			: '';
 
 		$is_social_note = 'jetpack-social-note' === get_post_type( $post->ID );
 
@@ -495,6 +504,9 @@ jQuery( function($) {
 					<span id="wpas-title-counter" class="alignright hide-if-no-js">0</span>
 				<?php endif; ?>
 				<textarea name="wpas_title" id="wpas-title"><?php echo esc_textarea( $title ); ?></textarea>
+				<?php if ( $templates_enabled ) : ?>
+					<p class="description"><?php esc_html_e( 'Leave empty to use the default message for each connection.', 'jetpack-publicize-pkg' ); ?></p>
+				<?php endif; ?>
 				<?php if ( $templates_enabled && ! empty( $placeholders ) ) : ?>
 					<details class="publicize-placeholders-help">
 						<summary><?php esc_html_e( 'Available placeholders', 'jetpack-publicize-pkg' ); ?></summary>

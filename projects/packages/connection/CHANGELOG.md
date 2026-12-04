@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [9.20.0] - 2026-12-04
+### Added
+- Client: Add a method that sends several WordPress.com REST API reads as the site in parallel. [#55398]
+- Show administrators a connection notice when the connection owner is no longer an administrator, and let them take over ownership where it can be transferred. [#55726]
+
+### Changed
+- Update package dependencies. [#55619] [#55621] [#55623]
+- Users screen: Offer the connection transfer flow when deleting the connection owner, point to support where the owner cannot be changed from there, and skip the notice where the owner cannot be deleted. Add Manager::current_user_may_change_owner() to tell whether a screen may offer the current user an owner change. [#55637]
+
+### Fixed
+- Keep the site's https URLs when they are reported to WordPress.com during command-line cron or WP-CLI runs. [#55355]
+- Safe Mode: Check again whether the site still needs Safe Mode when an admin reopens it from the admin bar, and don't treat a later Safe Mode as already confirmed after an earlier one ended. [#55556]
+- Safe Mode: Don't end Safe Mode during a WP-CLI run that can't tell the site's address, on sites that build their address from the requested host name. [#55556]
+- Tracks: Keep an existing unprefixed tk_ai cookie instead of replacing it with a new anonymous ID. [#55629]
+
+## [9.19.1] - 2026-12-01
+### Changed
+- Abilities: write ability and schema descriptions as plain English for agents, and keep only labels translated. [#55611]
+- Update package dependencies. [#55595]
+
 ## [9.19.0] - 2026-11-30
 ### Added
 - Safe Mode: Allow consumers to select the authorization source for a separate connection. [#55539]
@@ -2286,6 +2306,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Separate the connection library into its own package.
 
+[9.20.0]: https://github.com/Automattic/jetpack-connection/compare/v9.19.1...v9.20.0
+[9.19.1]: https://github.com/Automattic/jetpack-connection/compare/v9.19.0...v9.19.1
 [9.19.0]: https://github.com/Automattic/jetpack-connection/compare/v9.18.3...v9.19.0
 [9.18.3]: https://github.com/Automattic/jetpack-connection/compare/v9.18.2...v9.18.3
 [9.18.2]: https://github.com/Automattic/jetpack-connection/compare/v9.18.1...v9.18.2

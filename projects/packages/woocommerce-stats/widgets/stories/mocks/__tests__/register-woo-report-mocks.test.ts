@@ -5,16 +5,24 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { fetchReportConversionRate } from '../../../../src/reports/api/report-conversion-rate-fetch';
+import { fetchReportCustomers } from '../../../../src/reports/api/report-customers-fetch';
 import { fetchReportProducts } from '../../../../src/reports/api/report-products-fetch';
 import {
 	BOOKINGS_FILTER,
 	PHYSICAL_PRODUCTS_FILTER,
 } from '../../../../src/reports/utils/product-filters';
 import { storyReportParams } from '../../story-report-params';
-import { registerWooReportMocks, setWooReportMockState } from '../register-woo-report-mocks';
+import {
+	forceWooReportState,
+	registerWooReportMocks,
+	setWooReportMockState,
+	WOO_REPORT_PATHS,
+} from '../register-woo-report-mocks';
 import type { APIFetchMiddleware } from '@wordpress/api-fetch';
 
-const REPORTS = '/jetpack/v4/woocommerce-stats/proxy/v2/analytics/reports';
+const PROXY = '/jetpack/v4/woocommerce-stats/proxy/v2/';
+const REPORTS = `${ PROXY }analytics/reports`;
 
 const FELL_THROUGH = { fellThrough: true };
 
@@ -93,6 +101,21 @@ const productsPath = ( reportWindow: ReportWindow ) =>
 	reportPath( 'products', { ...reportWindow, limit: '5' } );
 
 const PRIMARY_ORDERS = ordersPath( PRIMARY_WINDOW );
+
+// An entry with no responder leaves the widget fetching for real, which renders its error state.
+it.each( Object.entries( WOO_REPORT_PATHS ) )(
+	'answers the %s report path the stories force states on',
+	async ( _report, reportFragment ) => {
+		const response = await request(
+			`${ PROXY }${ reportFragment }?${ new URLSearchParams( {
+				...PRIMARY_WINDOW,
+				...STORY_PARAMS,
+			} ) }`
+		);
+
+		expect( response ).not.toBe( FELL_THROUGH );
+	}
+);
 
 it( 'buckets the orders report by the requested interval', async () => {
 	const daily = await request< OrdersResponse >( PRIMARY_ORDERS );
@@ -235,6 +258,42 @@ describe( 'products report filtered by product type', () => {
 	} );
 } );
 
+describe( 'customers new-returning report', () => {
+	const SALES_FIELDS = [ 'new_customer_sales', 'returning_customer_sales' ] as const;
+
+	it( 'reads lower for both customer types in the comparison window, as strings', async () => {
+		const primary = await fetchReportCustomers( PRIMARY_WINDOW );
+		const comparison = await fetchReportCustomers( COMPARISON_WINDOW );
+
+		for ( const field of SALES_FIELDS ) {
+			expect( typeof primary.summary[ field ] ).toBe( 'string' );
+			expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+				Number( primary.summary[ field ] )
+			);
+		}
+		expect( primary.data.map( row => row.customer_type ) ).toEqual( [ 'new', 'returning' ] );
+		primary.data.forEach( row => {
+			expect( typeof row.net_sales ).toBe( 'string' );
+			expect( typeof row.orders_count ).toBe( 'string' );
+		} );
+	} );
+
+	it( 'reports less revenue for the bookings filter than for the whole store', async () => {
+		const store = await fetchReportCustomers( PRIMARY_WINDOW );
+		const bookings = await fetchReportCustomers( {
+			...PRIMARY_WINDOW,
+			filters: [ BOOKINGS_FILTER ],
+		} );
+
+		for ( const field of SALES_FIELDS ) {
+			expect( Number( bookings.summary[ field ] ) ).toBeLessThan(
+				Number( store.summary[ field ] )
+			);
+			expect( Number( bookings.summary[ field ] ) ).toBeGreaterThan( 0 );
+		}
+	} );
+} );
+
 it( 'omits one requested product from the details response', async () => {
 	// The deleted-product case: fewer products back than ids asked for.
 	const products = await request< ProductDetail[] >(
@@ -305,6 +364,63 @@ it( 'serves fewer visitors for the comparison window', async () => {
 	);
 } );
 
+describe( 'sessions by conversion rate report', () => {
+	const FUNNEL_FIELDS = [
+		'active_sessions',
+		'with_cart_addition',
+		'reached_checkout',
+		'completed_checkout',
+	] as const;
+
+	const funnelParams = ( reportWindow: ReportWindow ) => ( {
+		...reportWindow,
+		interval: STORY_PARAMS.interval,
+	} );
+
+	it.each( [
+		[ 'the store', undefined ],
+		[ 'bookings', [ BOOKINGS_FILTER ] ],
+	] )( 'never grows from one step to the next for %s', async ( _subset, filters ) => {
+		const { data, summary } = await fetchReportConversionRate( {
+			...funnelParams( PRIMARY_WINDOW ),
+			filters,
+		} );
+
+		expect( data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+		[ summary, ...data ].forEach( row => {
+			const steps = FUNNEL_FIELDS.map( field => row[ field ] );
+
+			steps.forEach( step => expect( typeof step ).toBe( 'string' ) );
+			expect( typeof row.visitors ).toBe( 'string' );
+			expect( steps.map( Number ) ).toEqual( steps.map( Number ).sort( ( a, b ) => b - a ) );
+			expect( Number( row.completed_checkout ) ).toBeGreaterThan( 0 );
+		} );
+	} );
+
+	it( 'serves a smaller funnel for the comparison window', async () => {
+		const primary = await fetchReportConversionRate( funnelParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportConversionRate( funnelParams( COMPARISON_WINDOW ) );
+
+		FUNNEL_FIELDS.forEach( field =>
+			expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+				Number( primary.summary[ field ] )
+			)
+		);
+	} );
+
+	it( 'serves bookings a smaller funnel than the store', async () => {
+		const store = await fetchReportConversionRate( funnelParams( PRIMARY_WINDOW ) );
+		const bookings = await fetchReportConversionRate( {
+			...funnelParams( PRIMARY_WINDOW ),
+			filters: [ BOOKINGS_FILTER ],
+		} );
+
+		FUNNEL_FIELDS.forEach( field =>
+			expect( Number( bookings.summary[ field ] ) ).toBeLessThan( Number( store.summary[ field ] ) )
+		);
+	} );
+} );
+
 it( 'splits order attribution by device and fills both periods from the query', async () => {
 	const response = await request< AttributionSummaryResponse >(
 		reportPath( 'order-attribution/device/summary', {
@@ -340,6 +456,42 @@ it( 'gives a request whose comparison window equals its primary an identical pre
 	expect( response.data[ 0 ].previous_period.value ).toBe(
 		response.data[ 0 ].current_period.value
 	);
+} );
+
+const utmPath = ( view: string ) =>
+	reportPath( `order-attribution/${ view }/summary`, {
+		...PRIMARY_WINDOW,
+		interval: STORY_PARAMS.interval,
+		view,
+		compare_from: COMPARISON_WINDOW.from,
+		compare_to: COMPARISON_WINDOW.to,
+	} );
+
+it.each( [ 'campaign', 'channel', 'source' ] )(
+	'ranks more %s values than the leaderboard shows, one of them unassigned',
+	async view => {
+		const { data } = await request< AttributionSummaryResponse >( utmPath( view ) );
+		const values = data.map( row => Number( row.current_period.value ) );
+
+		expect( data.length ).toBeGreaterThan( 4 );
+		expect( values ).toEqual( [ ...values ].sort( ( a, b ) => b - a ) );
+		expect( data.slice( 0, 4 ).map( row => row.item ) ).toContain( '' );
+	}
+);
+
+it( 'gives a campaign first seen in the primary window a zero previous figure', async () => {
+	const { data } = await request< AttributionSummaryResponse >( utmPath( 'campaign' ) );
+	const newCampaign = data.find( row => row.item === 'autumn-sale' );
+
+	expect( newCampaign?.previous_period.value ).toBe( '0.00' );
+	expect( typeof newCampaign?.current_period.value ).toBe( 'string' );
+	data
+		.filter( row => row !== newCampaign )
+		.forEach( row =>
+			expect( Number( row.previous_period.value ) ).toBeLessThan(
+				Number( row.current_period.value )
+			)
+		);
 } );
 
 it( 'answers the by-product attribution endpoint flat, one window at a time', async () => {
@@ -428,5 +580,30 @@ describe( 'setWooReportMockState', () => {
 
 		const response = await request< OrdersResponse >( PRIMARY_ORDERS );
 		expect( response.data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+	} );
+} );
+
+describe( 'forceWooReportState', () => {
+	afterEach( () => {
+		jest.useRealTimers();
+		setWooReportMockState( WOO_REPORT_PATHS.ordersByDate, null );
+	} );
+
+	it( 'fails the story only when no request matched the forced report', async () => {
+		const matched = forceWooReportState( WOO_REPORT_PATHS.ordersByDate, 'error' );
+		const clearMatched = matched.beforeEach();
+		await request( PRIMARY_ORDERS ).catch( () => {} );
+
+		await expect( matched.afterEach() ).resolves.toBeUndefined();
+		clearMatched();
+
+		jest.useFakeTimers();
+		const unmatched = forceWooReportState( WOO_REPORT_PATHS.ordersByDate, 'error' );
+		unmatched.beforeEach();
+
+		await Promise.all( [
+			expect( unmatched.afterEach() ).rejects.toThrow( /No request matched/ ),
+			jest.advanceTimersByTimeAsync( 1000 ),
+		] );
 	} );
 } );

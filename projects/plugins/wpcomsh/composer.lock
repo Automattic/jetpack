@@ -175,7 +175,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/admin-ui",
-                "reference": "0b30f72339c9b55ff0edcda95e60ebc55046fd99"
+                "reference": "a142ac768b10d2835439bf56225c3b3ce7ffd34b"
             },
             "require": {
                 "automattic/jetpack-feature-flags": "@dev",
@@ -201,7 +201,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-admin-ui/compare/${old}...${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.16.x-dev"
+                    "dev-trunk": "0.17.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -904,7 +904,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "4b536b8c5ccdd4371e8ed95a721c604801919e01"
+                "reference": "60934b6f0ed46fa933e3ad61197e43bbb6bbef59"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -941,7 +941,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.19.x-dev"
+                    "dev-trunk": "9.20.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -1683,7 +1683,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/jetpack-mu-wpcom",
-                "reference": "c45eacd9b8356e803472e3490f15e8a9955512ac"
+                "reference": "9f3d328f865313311201664b949b6dc6b0198786"
             },
             "require": {
                 "automattic/block-delimiter": "@dev",
@@ -1705,6 +1705,7 @@
                 "automattic/jetpack-rtc": "@dev",
                 "automattic/jetpack-stats-admin": "@dev",
                 "automattic/jetpack-status": "@dev",
+                "automattic/jetpack-wp-abilities": "@dev",
                 "automattic/jetpack-wp-build-polyfills": "@dev",
                 "automattic/scheduled-updates": "@dev",
                 "php": ">=8.1",
@@ -1755,6 +1756,9 @@
                 "phpunit": [
                     "phpunit-select-config phpunit.#.xml.dist --colors=always"
                 ],
+                "phpunit-sqlite": [
+                    "phpunit-select-config phpunit-sqlite.#.xml.dist --colors=always"
+                ],
                 "test-js": [
                     "pnpm run test"
                 ],
@@ -1762,10 +1766,12 @@
                     "pnpm run test-coverage"
                 ],
                 "test-php": [
-                    "@composer phpunit"
+                    "@composer phpunit",
+                    "@composer phpunit-sqlite"
                 ],
                 "test-php-coverage": [
-                    "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
+                    "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"",
+                    "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit-sqlite.#.xml.dist --coverage-php \"$COVERAGE_DIR/php-sqlite.cov\""
                 ],
                 "build-production": [
                     "pnpm run build-production-js"

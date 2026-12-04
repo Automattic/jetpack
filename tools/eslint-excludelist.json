@@ -106,7 +106,6 @@
 	"projects/packages/my-jetpack/_inc/components/my-jetpack-tab-panel/features/feature-list.tsx",
 	"projects/packages/my-jetpack/_inc/components/my-jetpack-tab-panel/features/toolbar.tsx",
 	"projects/packages/my-jetpack/_inc/components/onboarding-screen/connection-form/connection-form.tsx",
-	"projects/packages/my-jetpack/_inc/components/onboarding-screen/wizard/wizard.tsx",
 	"projects/packages/my-jetpack/_inc/components/product-cards-section/boost-card/boost-speed-score.tsx",
 	"projects/packages/my-jetpack/_inc/components/product-detail-button/index.jsx",
 	"projects/packages/my-jetpack/_inc/components/product-interstitial/jetpack-ai/product-page.jsx",

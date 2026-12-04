@@ -7,7 +7,6 @@ use Automattic\Jetpack\Status\Cache as StatusCache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
-use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -802,6 +801,41 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * A host's documentation URL reaches only the feature it names, and only as a web address.
+	 *
+	 * @dataProvider provide_host_docs_urls
+	 *
+	 * @param string $url      The URL the host sends for the Backup feature.
+	 * @param string $expected The docs URL the Backup feature carries.
+	 */
+	#[DataProvider( 'provide_host_docs_urls' )]
+	public function test_host_docs_url( $url, $expected ) {
+		$send_to_host = static function ( $docs_url, $slug ) use ( $url ) {
+			return 'backup' === $slug ? $url : $docs_url;
+		};
+		add_filter( 'jetpack_my_jetpack_feature_docs_url', $send_to_host, 10, 2 );
+
+		$docs_urls = array_column( Main_Features::get_features(), 'docs_url', 'slug' );
+		remove_filter( 'jetpack_my_jetpack_feature_docs_url', $send_to_host, 10 );
+
+		$this->assertSame( $expected, $docs_urls['backup'] );
+		$this->assertSame( 'https://jetpack.com/support/blaze/', $docs_urls['blaze'] );
+	}
+
+	/**
+	 * Data provider for test_host_docs_url.
+	 *
+	 * @return array
+	 */
+	public static function provide_host_docs_urls() {
+		return array(
+			'host URL'        => array( 'https://example.com/backups/', 'https://example.com/backups/' ),
+			'javascript: URL' => array( 'javascript:alert(1)', 'https://jetpack.com/support/backup/' ),
+			'mailto: URL'     => array( 'mailto:support@example.com', 'https://jetpack.com/support/backup/' ),
+		);
+	}
+
+	/**
 	 * A product's purchase link follows its feature's host URL, asked for from the Overview once per
 	 * description; a bundle's never does.
 	 *
@@ -859,12 +893,14 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * A host is told the link is on My Jetpack's Features tab, and that address stays out of the feature's data.
+	 * A host is told the link is on My Jetpack's Features tab and comes from My Jetpack; both stay out of the feature's data.
 	 */
 	public function test_upgrade_filter_gets_the_features_tab_as_back_url() {
 		$back_urls = array();
-		$record    = static function ( $upgrade ) use ( &$back_urls ) {
+		$sources   = array();
+		$record    = static function ( $upgrade ) use ( &$back_urls, &$sources ) {
 			$back_urls[] = $upgrade['back_url'] ?? null;
+			$sources[]   = $upgrade['source'] ?? null;
 			return $upgrade;
 		};
 		add_filter( 'jetpack_feature_upgrade', $record );
@@ -873,7 +909,9 @@ class Main_Features_Test extends TestCase {
 		remove_filter( 'jetpack_feature_upgrade', $record );
 
 		$this->assertSame( array( admin_url( 'admin.php?page=my-jetpack#/features' ) ), array_values( array_unique( $back_urls ) ) );
+		$this->assertSame( array( 'my-jetpack' ), array_values( array_unique( $sources ) ) );
 		$this->assertArrayNotHasKey( 'back_url', $upgrades['backup'] );
+		$this->assertArrayNotHasKey( 'source', $upgrades['backup'] );
 	}
 
 	/**
@@ -887,6 +925,60 @@ class Main_Features_Test extends TestCase {
 		remove_filter( 'jetpack_feature_upgrade', '__return_empty_string' );
 
 		$this->assertSame( $before, $after );
+	}
+
+	/**
+	 * A host's changes apply to a catalog already cached, and leave with the host's filter.
+	 */
+	public function test_host_changes_apply_on_every_read_and_are_never_cached() {
+		$catalog = Main_Features::get_feature_definitions();
+		$host    = static function ( $definitions ) {
+			$definitions['newsletter']['paid_feature']    = 'recurring-payments';
+			$definitions['newsletter']['free_highlights'] = array( 'fee' => 'The plan sets the fee' );
+			return $definitions;
+		};
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		$newsletter = Main_Features::get_feature_definitions()['newsletter'];
+		remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+
+		$this->assertSame( 'recurring-payments', $newsletter['paid_feature'] );
+		$this->assertSame( array( 'The plan sets the fee' ), $newsletter['free_highlights'] );
+		$this->assertSame( $catalog, Main_Features::get_feature_definitions() );
+	}
+
+	/**
+	 * Host results the catalog ignores.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_ignored_host_changes() {
+		return array(
+			'an object, not an array'     => array( static fn( $d ) => (object) $d ),
+			'an entry that is an object'  => array( static fn( $d ) => array_replace( $d, array( 'newsletter' => (object) $d['newsletter'] ) ) ),
+			'a dropped feature'           => array( static fn( $d ) => array_diff_key( $d, array( 'newsletter' => true ) ) ),
+			'an added feature'            => array( static fn( $d ) => $d + array( 'example' => $d['newsletter'] ) ),
+			'a field hosts cannot change' => array( static fn( $d ) => array_replace_recursive( $d, array( 'boost' => array( 'delivery' => array( 'plugin' => 'hello-dolly' ) ) ) ) ),
+			'a removed or mistyped field' => array( static fn( $d ) => array_replace( $d, array( 'newsletter' => array( 'paid_highlights' => 'One line' ) + array_diff_key( $d['newsletter'], array( 'description' => true ) ) ) ) ),
+			'a line that is not a string' => array( static fn( $d ) => array_replace_recursive( $d, array( 'newsletter' => array( 'paid_highlights' => array( array( 'text' => 'One line' ) ) ) ) ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_ignored_host_changes
+	 *
+	 * @param callable $host The host's filter callback.
+	 */
+	#[DataProvider( 'provide_ignored_host_changes' )]
+	public function test_host_changes_the_catalog_ignores( $host ) {
+		$catalog = Main_Features::get_feature_definitions();
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		try {
+			$filtered = Main_Features::get_feature_definitions();
+		} finally {
+			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
+
+		$this->assertSame( $catalog, $filtered );
 	}
 
 	/**
@@ -1073,25 +1165,40 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * Newsletter states Jetpack's fees only off WordPress.com, where the plan sets the fee.
+	 * Highlights that differ on WordPress.com, where the plan sets fees and tiers.
 	 *
-	 * @testWith [true, false]
-	 *           [false, true]
-	 *
-	 * @param bool $is_atomic Whether the site is on WordPress.com Atomic.
-	 * @param bool $has_fees  Whether the highlights name a fee.
+	 * @return array[]
 	 */
-	#[TestWith( array( true, false ) )]
-	#[TestWith( array( false, true ) )]
-	public function test_newsletter_fee_lines_only_off_wpcom( $is_atomic, $has_fees ) {
-		$newsletter = $this->on_host(
+	public static function provide_host_highlights() {
+		return array(
+			'Newsletter fees, Atomic'       => array( 'newsletter', '/fee/', true, 0, 0 ),
+			'Newsletter fees, self-hosted'  => array( 'newsletter', '/fee/', false, 1, 1 ),
+			'Forms multi-step, Atomic'      => array( 'jetpack-forms', '/^Multi-step/', true, 0, 1 ),
+			'Forms multi-step, self-hosted' => array( 'jetpack-forms', '/^Multi-step/', false, 1, 0 ),
+		);
+	}
+
+	/**
+	 * A feature's free and paid highlights follow what the host's plans include.
+	 *
+	 * @dataProvider provide_host_highlights
+	 *
+	 * @param string $slug      The feature card.
+	 * @param string $pattern   The highlight to look for.
+	 * @param bool   $is_atomic Whether the site is on WordPress.com Atomic.
+	 * @param int    $free      How many free highlights match.
+	 * @param int    $paid      How many paid highlights match.
+	 */
+	#[DataProvider( 'provide_host_highlights' )]
+	public function test_highlights_follow_the_host( $slug, $pattern, $is_atomic, $free, $paid ) {
+		$feature = $this->on_host(
 			$is_atomic,
-			'newsletter_fees_' . ( $is_atomic ? 'atomic' : 'self_hosted' ),
-			fn() => Main_Features::get_feature_definitions()['newsletter']
+			"{$slug}_highlights_" . ( $is_atomic ? 'atomic' : 'self_hosted' ),
+			fn() => Main_Features::get_feature_definitions()[ $slug ]
 		);
 
-		$fee_lines = preg_grep( '/fee/', array_merge( $newsletter['free_highlights'], $newsletter['paid_highlights'] ) );
-		$this->assertCount( $has_fees ? 2 : 0, $fee_lines );
+		$this->assertCount( $free, preg_grep( $pattern, $feature['free_highlights'] ), 'Free highlights' );
+		$this->assertCount( $paid, preg_grep( $pattern, $feature['paid_highlights'] ), 'Paid highlights' );
 	}
 
 	/**

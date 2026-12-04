@@ -5,6 +5,45 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.21.0] - 2026-12-04
+### Added
+- Add a filter for a host to change where a feature's documentation link goes. [#55737]
+- Features: Offer an upgrade for Google Analytics on hosting plans that don't include it. [#55810]
+
+### Changed
+- Analytics: Add the site's plan and site type to My Jetpack's Tracks events. [#55749]
+- Backup card: Show when the last backup finished, or whether one is running, and link straight to the Backup dashboard. [#55272]
+- Features: Name My Jetpack as the source when asking the host for a feature upgrade. [#55750]
+- Features: Restyle the Monetize artwork. [#55729]
+- Onboarding: Record the HTTP status of a failed connection request. [#55634]
+- Overview: Show the protection and status sections side by side on wide screens. [#55719]
+- Overview: Welcome people by their WordPress.com account name, or with no name when no account is connected. [#55718]
+- Protect: Name WordPress.com as the firewall provider in the Firewall tooltip on WordPress.com sites. [#55307]
+- Update package dependencies. [#55619] [#55621] [#55624] [#55736]
+
+### Removed
+- Remove the `my-jetpack/v1/site/backup/undo-event` REST route and deprecate the method behind it. [#55272]
+
+### Fixed
+- Backup: Link the card and the Features row to the Backup page a host serves in wp-admin, not to Jetpack Cloud. [#55769]
+- Connection and Golden Token screens: Give each screen a page heading, so the dashboard's progress bar disappears as soon as the screen shows. [#55778]
+- Features: Stop listing multi-step forms as free on WordPress.com, and name every Forms feature a plan upgrade adds. [#55675]
+- Features: Turn VideoPress off from its switch while the Jetpack VideoPress plugin is active. [#55680]
+- Overview: Show a green tile instead of a broken image when a What's new thumbnail fails to load, behind the Overview v1 feature flag. [#55677]
+- Purchase pages: Give each page a heading for screen readers, so the dashboard's progress bar disappears as soon as the page shows. [#55754]
+- Stop showing Jetpack pricing pages on a host that sells its own plans: bundle routes open the host's plans, and a product with nothing left to buy opens the Overview. [#55770]
+- Upgrade pages: Keep the purchase buttons in line across columns when prices cannot be loaded. [#55688]
+
+## [6.20.1] - 2026-12-01
+### Changed
+- Features: Restyle the SEO artwork. [#55469]
+- Overview: Leave products that only need a connected account out of the status section. [#55554]
+- Update package dependencies. [#55595]
+
+### Fixed
+- Features: Stop naming Jetpack bundles in the Activity Log details on WordPress.com. [#55562]
+- Fix oversized text and buttons in notices. [#55509]
+
 ## [6.20.0] - 2026-11-30
 ### Added
 - Features: Add an SEO card that turns the SEO page and its features on or off. [#55276]
@@ -3346,6 +3385,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created package
 
+[6.21.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.20.1...6.21.0
+[6.20.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.20.0...6.20.1
 [6.20.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.19.0...6.20.0
 [6.19.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.18.2...6.19.0
 [6.18.2]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.18.1...6.18.2

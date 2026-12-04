@@ -83,7 +83,8 @@ export type FeatureState = {
 	product?: ProductCamelCase;
 	unavailableReason?: string;
 	moduleUnavailableReason?: string;
-	// A setting with no module, such as Google Analytics: Configure opens its panel whatever its status.
+	// A setting with no module, such as Google Analytics: Configure opens its panel whatever its status,
+	// unless the plan locks it.
 	settingsEntry?: true;
 	// On, but its settings are missing something it needs to work: badged "Needs setup", filtered as active.
 	needsSetup?: true;
@@ -116,13 +117,56 @@ export function getFeatureManageUrl( state: FeatureState ): string {
 }
 
 /**
+ * Where the host sells the plan a feature lacks, as `jetpack_feature_upgrade` answered.
+ *
+ * @param feature - The feature.
+ * @return The host's URL, '' when the host sells nothing here, or null when no host answered and Jetpack's pricing applies.
+ */
+export function getHostUpgradeUrl( feature: Pick< MainFeature, 'upgrade' > ): string | null {
+	return feature.upgrade?.url ?? null;
+}
+
+/**
+ * Whether the plan, which a host answers for, is what keeps the feature off: its card then shows
+ * the control the plan would bring, disabled, with the host's Upgrade beside it. A control that
+ * works without the plan, such as a free module, is not locked.
+ *
+ * @param state - The feature's live state.
+ * @return True when the plan locks the feature's control.
+ */
+export function isPlanLocked( state: FeatureState ): boolean {
+	const { control } = state;
+
+	if ( state.pending || state.accountNeeded || getHostUpgradeUrl( state.feature ) === null ) {
+		return false;
+	}
+
+	switch ( control.kind ) {
+		case 'plan':
+			return state.status !== 'active' && ! state.feature.included && ! isPlanExpired( state );
+
+		case 'module': {
+			const { isAvailable, isMultisiteBlocked } = getModuleAvailability( control.module );
+			return ! isAvailable && ! isMultisiteBlocked && ! control.module.override;
+		}
+
+		// The plan stops the module, so installing the standalone plugin would not bring the feature.
+		case 'install-plugin':
+			return Boolean( state.moduleUnavailableReason ) && ! control.runsWithoutPlugin;
+
+		default:
+			return false;
+	}
+}
+
+/**
  * The module's limitation when the standalone plugin remains available.
  *
  * @param state - The feature's live state.
  * @return The inline note, or undefined.
  */
 export function getModuleUnavailableNote( state: FeatureState ): string | undefined {
-	return state.moduleUnavailableReason
+	return state.moduleUnavailableReason && ! isPlanLocked( state )
 		? sprintf(
 				/* translators: %s is why the Jetpack module is unavailable; its standalone plugin remains available. */
 				__( 'Jetpack module: %s', 'jetpack-my-jetpack' ),
@@ -132,14 +176,18 @@ export function getModuleUnavailableNote( state: FeatureState ): string | undefi
 }
 
 /**
- * Why a feature can't be switched here: a host forced its module or plugin on or off, or
- * the site cannot run the module at all, as with the ones unavailable on multisite.
+ * Why a feature can't be switched here: a host forced its module or plugin on or off, the
+ * host's plan locks it, or the site cannot run the module at all, as on multisite.
  *
  * @param state - The feature's live state.
  * @return The reason, or null when it can be switched.
  */
 export function getForcedReason( state: FeatureState ): string | null {
 	const { control } = state;
+
+	if ( isPlanLocked( state ) ) {
+		return __( 'Not included in your plan', 'jetpack-my-jetpack' );
+	}
 
 	// Off without the plan is a sale, which Upgrade offers; off with it has no Upgrade, so it says why.
 	if ( control.kind === 'plan' ) {
@@ -194,7 +242,9 @@ export function getInstallBlockReason( state: FeatureState ): string | null {
 		( control.kind !== 'install-plugin' && control.kind !== 'install-jetpack' ) ||
 		! control.blocked ||
 		// Already running on the plan, so there is nothing to ask anyone to install.
-		( control.kind === 'install-plugin' && control.runsWithoutPlugin )
+		( control.kind === 'install-plugin' && control.runsWithoutPlugin ) ||
+		// Installing would not lift the plan's lock, so nobody needs asking.
+		isPlanLocked( state )
 	) {
 		return null;
 	}
@@ -355,8 +405,11 @@ function resolveMechanism(
 		const moduleStatus = $module && getModuleStatus( $module );
 		// A host's override decides the module whatever the plan, so it explains itself
 		// rather than falling through to the standalone plugin.
+		// While its own plugin forces the module on, switching the module off fails, so use the plugin's
+		// switch, including while it turns off and until the modules list catches up.
 		if (
 			$module &&
+			! ( $module.forcedOnByPlugin && feature.plugin ) &&
 			( moduleStatus?.isAvailable ||
 				moduleStatus?.isMultisiteBlocked ||
 				$module.override ||
@@ -379,7 +432,10 @@ function resolveMechanism(
 		// Hybrid product as on when either its plugin or its module is, and a card that
 		// disagreed with the sidebar would be wrong on any Jetpack site running the module.
 		const moduleStatus = $module && getModuleStatus( $module );
-		const moduleIsOn = Boolean( moduleStatus?.isAvailable && $module?.activated );
+		// A module only the plugin forces on goes off with it, so the plugin alone says whether it is on.
+		const moduleIsOn = Boolean(
+			moduleStatus?.isAvailable && $module?.activated && ! $module.forcedOnByPlugin
+		);
 		const moduleUnavailableReason = $module && getModuleAvailability( $module ).reason;
 
 		if ( feature.plugin_status === 'not-installed' ) {
