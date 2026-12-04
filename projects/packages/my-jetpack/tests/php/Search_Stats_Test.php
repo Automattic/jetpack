@@ -97,7 +97,8 @@ class Search_Stats_Test extends BaseTestCase {
 	}
 
 	/**
-	 * When a recount fails, for example because the host kills the query, the last count is used instead of 0.
+	 * When a recount fails, for example because the host kills the query, the last count is used instead of 0,
+	 * and the failing query doesn't run again until a short expiry passes.
 	 */
 	public function test_estimate_count_falls_back_to_the_last_count_when_the_query_fails() {
 		$this->assertSame( 7, Search_Stats::estimate_count() );
@@ -105,7 +106,12 @@ class Search_Stats_Test extends BaseTestCase {
 		delete_transient( Search_Stats::RAW_POST_TYPE_BREAKDOWN_TRANSIENT );
 		$this->breakdown_query_fails = true;
 		$this->assertSame( 7, Search_Stats::estimate_count() );
+		$this->assertSame( 7, array_sum( Search_Stats::get_post_type_breakdown() ) );
 		$this->assertCount( 2, $this->breakdown_queries );
+
+		$expires = (int) get_option( '_transient_timeout_' . Search_Stats::RAW_POST_TYPE_BREAKDOWN_TRANSIENT );
+		$this->assertGreaterThan( time(), $expires );
+		$this->assertLessThanOrEqual( time() + Search_Stats::FAILED_RAW_POST_TYPE_BREAKDOWN_EXPIRY, $expires );
 	}
 
 	/**

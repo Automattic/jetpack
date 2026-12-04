@@ -39,9 +39,10 @@ class Search_Stats {
 	const TOTAL_POSTS_COUNT_CACHE_KEY   = 'total-post-count';
 	const POST_COUNT_QUERY_LIMIT        = 1e5;
 
-	const RAW_POST_TYPE_BREAKDOWN_TRANSIENT   = 'jetpack_search_raw_post_type_breakdown';
-	const RAW_POST_TYPE_BREAKDOWN_EXPIRY      = 12 * HOUR_IN_SECONDS;
-	const LAST_RAW_POST_TYPE_BREAKDOWN_OPTION = 'jetpack_search_last_raw_post_type_breakdown';
+	const RAW_POST_TYPE_BREAKDOWN_TRANSIENT     = 'jetpack_search_raw_post_type_breakdown';
+	const RAW_POST_TYPE_BREAKDOWN_EXPIRY        = 12 * HOUR_IN_SECONDS;
+	const FAILED_RAW_POST_TYPE_BREAKDOWN_EXPIRY = 5 * MINUTE_IN_SECONDS;
+	const LAST_RAW_POST_TYPE_BREAKDOWN_OPTION   = 'jetpack_search_last_raw_post_type_breakdown';
 
 	/**
 	 * Get stats from the WordPress.com API for the current blog ID.
@@ -177,7 +178,10 @@ class Search_Stats {
 		if ( $wpdb->last_error || ! is_array( $results ) ) {
 			// A stale count prices Search better than no count, which would show the cheapest tier.
 			$last_results = get_option( self::LAST_RAW_POST_TYPE_BREAKDOWN_OPTION );
-			return is_array( $last_results ) ? $last_results : array();
+			$last_results = is_array( $last_results ) ? $last_results : array();
+			// Pricing and local-stats requests each count twice, so don't rerun a failing scan for a while.
+			set_transient( self::RAW_POST_TYPE_BREAKDOWN_TRANSIENT, $last_results, self::FAILED_RAW_POST_TYPE_BREAKDOWN_EXPIRY );
+			return $last_results;
 		}
 
 		set_transient( self::RAW_POST_TYPE_BREAKDOWN_TRANSIENT, $results, self::RAW_POST_TYPE_BREAKDOWN_EXPIRY );
