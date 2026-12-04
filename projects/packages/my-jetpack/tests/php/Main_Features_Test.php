@@ -928,6 +928,60 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * A host's changes apply to a catalog already cached, and leave with the host's filter.
+	 */
+	public function test_host_changes_apply_on_every_read_and_are_never_cached() {
+		$catalog = Main_Features::get_feature_definitions();
+		$host    = static function ( $definitions ) {
+			$definitions['newsletter']['paid_feature']    = 'recurring-payments';
+			$definitions['newsletter']['free_highlights'] = array( 'fee' => 'The plan sets the fee' );
+			return $definitions;
+		};
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		$newsletter = Main_Features::get_feature_definitions()['newsletter'];
+		remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+
+		$this->assertSame( 'recurring-payments', $newsletter['paid_feature'] );
+		$this->assertSame( array( 'The plan sets the fee' ), $newsletter['free_highlights'] );
+		$this->assertSame( $catalog, Main_Features::get_feature_definitions() );
+	}
+
+	/**
+	 * Host results the catalog ignores.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_ignored_host_changes() {
+		return array(
+			'an object, not an array'     => array( static fn( $d ) => (object) $d ),
+			'an entry that is an object'  => array( static fn( $d ) => array_replace( $d, array( 'newsletter' => (object) $d['newsletter'] ) ) ),
+			'a dropped feature'           => array( static fn( $d ) => array_diff_key( $d, array( 'newsletter' => true ) ) ),
+			'an added feature'            => array( static fn( $d ) => $d + array( 'example' => $d['newsletter'] ) ),
+			'a field hosts cannot change' => array( static fn( $d ) => array_replace_recursive( $d, array( 'boost' => array( 'delivery' => array( 'plugin' => 'hello-dolly' ) ) ) ) ),
+			'a removed or mistyped field' => array( static fn( $d ) => array_replace( $d, array( 'newsletter' => array( 'paid_highlights' => 'One line' ) + array_diff_key( $d['newsletter'], array( 'description' => true ) ) ) ) ),
+			'a line that is not a string' => array( static fn( $d ) => array_replace_recursive( $d, array( 'newsletter' => array( 'paid_highlights' => array( array( 'text' => 'One line' ) ) ) ) ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_ignored_host_changes
+	 *
+	 * @param callable $host The host's filter callback.
+	 */
+	#[DataProvider( 'provide_ignored_host_changes' )]
+	public function test_host_changes_the_catalog_ignores( $host ) {
+		$catalog = Main_Features::get_feature_definitions();
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		try {
+			$filtered = Main_Features::get_feature_definitions();
+		} finally {
+			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
+
+		$this->assertSame( $catalog, $filtered );
+	}
+
+	/**
 	 * Only Backup's card follows the plan instead of a switch.
 	 */
 	public function test_only_backup_is_plan_driven() {
