@@ -306,6 +306,15 @@ export function settleOnboarding( outcome: SettleOutcome ): Promise< unknown > {
 }
 
 /**
+ * Forget the defaults the wizard's connection held back, now the user's switches decide them.
+ *
+ * @return Resolves when the request has been answered.
+ */
+export function forgetHeldModules(): Promise< unknown > {
+	return apiFetch( { path: '/my-jetpack/v1/site/onboarding/held-modules', method: 'DELETE' } );
+}
+
+/**
  * Whether this run switched a module on, and it took.
  *
  * @param result - What became of the module.

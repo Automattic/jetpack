@@ -265,6 +265,9 @@ const railGlyph = ( name: string ) =>
 // A question step needs a choice before Continue is live; the feature step starts
 // with every row answered. The start step is not advanced this way: it leaves
 // wp-admin entirely.
+const settleCalls = () =>
+	mockApiFetch.mock.calls.filter( call => JSON.stringify( call ).includes( 'onboarding/settled' ) );
+
 const advance = async ( user: UserEvent, times: number ) => {
 	for ( let i = 0; i < times; i++ ) {
 		const radios = screen.queryAllByRole( 'radio' );
@@ -1133,7 +1136,7 @@ describe( 'Leaving setup', () => {
 			await user.pointer( { keys: '[MouseMiddle]', target: screen.getByRole( 'link', { name } ) } );
 		}
 
-		expect( mockApiFetch ).not.toHaveBeenCalled();
+		expect( settleCalls() ).toHaveLength( 0 );
 		expect( mockAssignLocation ).not.toHaveBeenCalled();
 	} );
 } );
@@ -1471,6 +1474,18 @@ describe( 'What the wizard reports', () => {
 		expect( detail ).toHaveLength( 1 );
 	} );
 
+	// From here the switches decide, so a later skip must not switch the held-back defaults on.
+	it( 'forgets the held-back defaults once the switches apply, without settling', async () => {
+		const { user } = setupWizard( { isUserConnected: true } );
+		await advance( user, 2 );
+
+		expect( mockApiFetch ).toHaveBeenCalledWith( {
+			path: '/my-jetpack/v1/site/onboarding/held-modules',
+			method: 'DELETE',
+		} );
+		expect( settleCalls() ).toHaveLength( 0 );
+	} );
+
 	// Two of the four mock modules ship on; leaving them on is not switching them on.
 	it( 'counts only what the run switched on', async () => {
 		const { user } = setupWizard( { isUserConnected: true } );
@@ -1533,7 +1548,7 @@ describe( 'What the wizard reports', () => {
 			/_wizard_(complete|skip)$/.test( name )
 		);
 		expect( exits ).toHaveLength( 1 );
-		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
+		expect( settleCalls() ).toHaveLength( 1 );
 		expect( window.sessionStorage.getItem( 'jetpack-onboarding-flow-id' ) ).toBeNull();
 	} );
 

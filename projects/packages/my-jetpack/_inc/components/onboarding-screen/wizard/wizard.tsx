@@ -27,6 +27,7 @@ import {
 	openingStep,
 	SITE_TYPE_OTHER,
 	siteTypeAnswer,
+	forgetHeldModules,
 	settleOnboarding,
 	tallyResults,
 	TOTAL_STEPS,
@@ -376,6 +377,8 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 
 		apply( modules, wantedModules )
 			.then( results => {
+				// Unawaited: a lost request only means a later skip switches the held defaults on.
+				forgetHeldModules().catch( () => {} );
 				setModuleResults( results );
 				// Counts, not a list, because a property holding a list cannot be grouped on.
 				const { on, off, failed } = tallyResults( results );
