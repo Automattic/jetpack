@@ -1,61 +1,77 @@
 import { store as modulesStore } from '@automattic/jetpack-shared-stores';
 import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
+import { JETPACK_MODULES } from '../../../constants';
 import useProduct from '../../../data/products/use-product';
 import useAnalytics from '../../../hooks/use-analytics';
 import { isJetpackPluginActive } from '../../../utils/is-jetpack-plugin-active';
-import { isProductPlanLocked } from '../../my-jetpack-tab-panel/features/feature-state';
+import {
+	canModuleLockProduct,
+	isProductPlanLocked,
+} from '../../my-jetpack-tab-panel/features/feature-state';
 import { getProductModules } from '../../my-jetpack-tab-panel/features/mappings';
 import { getPlanLockedReason } from '../../my-jetpack-tab-panel/features/module-availability';
 import type { OverviewItemPlanLock } from '.';
 import type { MyJetpackModule } from '../../../types';
+
+type PlanLockState = {
+	lock: OverviewItemPlanLock | null;
+	// The module list that decides it is still loading.
+	isPending: boolean;
+};
 
 /**
  * What a product's Overview item shows while the plan, which a host answers for, keeps the product off.
  *
  * @param {JetpackModuleWithCard} slug        - The product slug.
  * @param {string}                actionLabel - The label of the action that would switch the product on.
- * @return {OverviewItemPlanLock | null} The lock, or null when the plan does not keep the product off.
+ * @return {PlanLockState} The lock, null when the plan does not keep the product off, and whether that is still unknown.
  */
-const usePlanLock = (
-	slug: JetpackModuleWithCard,
-	actionLabel: string
-): OverviewItemPlanLock | null => {
+const usePlanLock = ( slug: JetpackModuleWithCard, actionLabel: string ): PlanLockState => {
 	const { detail } = useProduct( slug );
 	const { recordEvent } = useAnalytics();
 	const hostUrl = detail?.hostPurchaseUrl;
 	const moduleSlug = getProductModules()[ slug ] || slug;
-	// Only a host's answer can lock the product, and only the Jetpack plugin serves the module list.
-	const asksModule = ( hostUrl ?? null ) !== null && isJetpackPluginActive();
-	const $module = useSelect(
+	// Only the Jetpack plugin serves the module list.
+	const asksModule =
+		( JETPACK_MODULES as readonly string[] ).includes( moduleSlug ) &&
+		canModuleLockProduct( detail ) &&
+		isJetpackPluginActive();
+	const { $module, isPending } = useSelect(
 		select => {
 			if ( ! asksModule ) {
-				return undefined;
+				return { $module: undefined, isPending: false };
 			}
 
 			const modules: Record< string, MyJetpackModule > | undefined =
 				select( modulesStore ).getJetpackModules();
 
-			return modules?.[ moduleSlug ];
+			return {
+				$module: modules?.[ moduleSlug ],
+				isPending: ! select( modulesStore ).hasFinishedResolution( 'getJetpackModules', [] ),
+			};
 		},
 		[ asksModule, moduleSlug ]
 	);
 
-	if ( ! isProductPlanLocked( detail, $module ) ) {
-		return null;
+	if ( isPending || ! isProductPlanLocked( detail, $module ) ) {
+		return { lock: null, isPending };
 	}
 
 	return {
-		reason: getPlanLockedReason(),
-		actionLabel,
-		upgrade: hostUrl
-			? {
-					label: __( 'Upgrade', 'jetpack-my-jetpack' ),
-					href: hostUrl,
-					onClick: () =>
-						recordEvent( 'jetpack_myjetpack_product_card_add_click', { product: slug } ),
-				}
-			: undefined,
+		lock: {
+			reason: getPlanLockedReason(),
+			actionLabel,
+			upgrade: hostUrl
+				? {
+						label: __( 'Upgrade', 'jetpack-my-jetpack' ),
+						href: hostUrl,
+						onClick: () =>
+							recordEvent( 'jetpack_myjetpack_product_card_add_click', { product: slug } ),
+					}
+				: undefined,
+		},
+		isPending: false,
 	};
 };
 

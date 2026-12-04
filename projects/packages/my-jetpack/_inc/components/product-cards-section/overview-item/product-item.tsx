@@ -60,7 +60,7 @@ const ProductOverviewItem: FC< ProductOverviewItemProps > = ( {
 		null,
 		name
 	);
-	const planLock = usePlanLock( slug, activateLabel );
+	const { lock: planLock, isPending: isLockPending } = usePlanLock( slug, activateLabel );
 	useOverviewLoadEvent( slug, isLoading, loadTracks );
 
 	let action: OverviewItemLink | undefined = statusAction;
@@ -85,6 +85,10 @@ const ProductOverviewItem: FC< ProductOverviewItemProps > = ( {
 	if ( actionOverride !== undefined ) {
 		action = actionOverride ?? undefined;
 	}
+	// Busy, not offered, until the module list says whether the plan locks the product.
+	if ( isLockPending && action ) {
+		action = { ...action, href: undefined, disabled: true };
+	}
 
 	return (
 		<OverviewItem
@@ -94,7 +98,7 @@ const ProductOverviewItem: FC< ProductOverviewItemProps > = ( {
 			value={ value }
 			action={ action }
 			upgrade={ upgrade }
-			isLoading={ isLoading }
+			isLoading={ isLoading || isLockPending }
 			forcedOffReason={ forcedOffReason }
 			planLock={ planLock }
 			statusLabel={ statusLabel }

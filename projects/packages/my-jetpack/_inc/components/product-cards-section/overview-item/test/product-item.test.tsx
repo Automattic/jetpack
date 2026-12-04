@@ -9,6 +9,7 @@ let mockName = 'AI';
 let mockStatus = 'active';
 let mockHostPurchaseUrl: string | null | undefined;
 let mockModules: Record< string, Partial< MyJetpackModule > > = {};
+let mockModulesLoaded = true;
 let mockForcedOffReason: string | null = null;
 
 jest.mock( '../../../../data/products/use-product', () => () => ( {
@@ -33,7 +34,11 @@ jest.mock( '../use-status-action', () =>
 jest.mock( '@automattic/jetpack-shared-stores', () => ( { store: 'modules-store' } ) );
 jest.mock( '@wordpress/data', () => ( {
 	...jest.requireActual( '@wordpress/data' ),
-	useSelect: callback => callback( () => ( { getJetpackModules: () => mockModules } ) ),
+	useSelect: callback =>
+		callback( () => ( {
+			getJetpackModules: () => mockModules,
+			hasFinishedResolution: () => mockModulesLoaded,
+		} ) ),
 } ) );
 jest.mock( '../../../../utils/is-jetpack-plugin-active', () => ( {
 	isJetpackPluginActive: () => true,
@@ -101,6 +106,7 @@ describe( 'ProductOverviewItem, for a product the plan cannot run', () => {
 	beforeEach( () => {
 		mockName = 'VideoPress';
 		mockModules = { videopress: notSupported };
+		mockModulesLoaded = true;
 		mockForcedOffReason = null;
 	} );
 
@@ -142,6 +148,45 @@ describe( 'ProductOverviewItem, for a product the plan cannot run', () => {
 		renderVideoPress();
 
 		expect( isDisabled( screen.getByText( action ) ) ).toBe( false );
+		expect( screen.queryByText( locked ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[
+			'waits while its module loads',
+			'videopress',
+			'can_upgrade',
+			hostUrl,
+			'Upload to VideoPress',
+			true,
+		],
+		[
+			'waits while its off module loads',
+			'videopress',
+			'module_disabled',
+			hostUrl,
+			'Activate VideoPress',
+			true,
+		],
+		[
+			'does not wait with no host answer',
+			'videopress',
+			'can_upgrade',
+			undefined,
+			'Upload to VideoPress',
+			false,
+		],
+		[ 'does not wait with no module', 'crm', 'can_upgrade', hostUrl, 'Manage CRM', false ],
+	] as const )( '%s', ( _name, slug, status, url, label, pending ) => {
+		mockStatus = status;
+		mockHostPurchaseUrl = url;
+		mockModules = {};
+		mockModulesLoaded = false;
+		render( <ProductOverviewItem slug={ slug } admin actionLabel={ label } /> );
+
+		const action = screen.getByRole( pending ? 'button' : 'link', { name: label } );
+		expect( isDisabled( action ) ).toBe( pending );
+		expect( screen.queryByText( 'Loading…' ) !== null ).toBe( pending );
 		expect( screen.queryByText( locked ) ).not.toBeInTheDocument();
 	} );
 

@@ -168,6 +168,21 @@ const MODULE_LOCK_STATUSES: string[] = [
 	PRODUCT_STATUSES.NEEDS_ACTIVATION,
 ];
 
+type PlanLockProduct = Pick< ProductCamelCase, 'status' | 'hostPurchaseUrl' > | undefined;
+
+/**
+ * Whether the product's module decides if the plan locks it: a host answered, and the status is one a module lock covers.
+ *
+ * @param product - The product, once loaded.
+ * @return True when the module's availability is needed to tell.
+ */
+export function canModuleLockProduct( product: PlanLockProduct ): boolean {
+	return (
+		( product?.hostPurchaseUrl ?? null ) !== null &&
+		MODULE_LOCK_STATUSES.includes( product?.status ?? '' )
+	);
+}
+
 /**
  * Whether the plan, which a host answers for, is what keeps a product off, as `isPlanLocked()` decides
  * for a feature. A product whose free tier the plan runs is not locked, though the host sells more.
@@ -177,7 +192,7 @@ const MODULE_LOCK_STATUSES: string[] = [
  * @return True when the plan locks the product.
  */
 export function isProductPlanLocked(
-	product: Pick< ProductCamelCase, 'status' | 'hostPurchaseUrl' > | undefined,
+	product: PlanLockProduct,
 	$module?: MyJetpackModule
 ): boolean {
 	if ( ! product || ( product.hostPurchaseUrl ?? null ) === null ) {
@@ -189,11 +204,7 @@ export function isProductPlanLocked(
 	}
 
 	// A missing connection or account has statuses of its own, so it can't be what the module lacks here.
-	return (
-		Boolean( $module ) &&
-		MODULE_LOCK_STATUSES.includes( product.status ) &&
-		isModulePlanLocked( $module )
-	);
+	return Boolean( $module ) && canModuleLockProduct( product ) && isModulePlanLocked( $module );
 }
 
 /**

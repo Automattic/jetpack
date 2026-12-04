@@ -149,19 +149,17 @@ const OverviewItem: FC< OverviewItemProps > = ( {
 	const productLinks: ReactNode[] = [];
 	if ( admin && lock ) {
 		productLinks.push(
-			<Link
+			<Button
 				key="action"
-				render={
-					<Button
-						variant="unstyled"
-						disabled
-						// No badge says why while the item loads.
-						aria-describedby={ isLoading ? undefined : reasonId }
-					/>
-				}
+				variant="minimal"
+				size="small"
+				disabled
+				// No badge says why while the item loads.
+				aria-describedby={ isLoading ? undefined : reasonId }
+				className={ styles[ 'locked-action' ] }
 			>
 				{ lock.actionLabel }
-			</Link>
+			</Button>
 		);
 	} else if ( ( admin || action?.forEveryone ) && action && ! forcedOffReason ) {
 		const actionLink = (
