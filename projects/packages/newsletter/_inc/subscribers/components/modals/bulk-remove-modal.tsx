@@ -405,7 +405,7 @@ export default function BulkRemoveModal( {
 							{ consequence }{ ' ' }
 							{ paid
 								? __( 'Paid subscribers lose access and are not refunded.', 'jetpack-newsletter' ) +
-								  ' '
+									' '
 								: '' }
 							{ ! isAll && listReady
 								? sprintf(

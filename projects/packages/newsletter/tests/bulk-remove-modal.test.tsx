@@ -98,19 +98,18 @@ describe( 'BulkRemoveModal', () => {
 	} );
 
 	it.each( [
-		[ 'all', wholeList, true ],
-		[ 'matching', filtered, false ],
+		[ 'all', wholeList, 1 ],
+		[ 'matching', filtered, 0 ],
 	] )(
 		'says paid subscribers are not refunded only when paid subscriptions are cancelled (%s)',
-		( scope, query, expected ) => {
+		( scope, query, matches ) => {
 			renderModal( { scope: scope as 'all' | 'matching', query } );
 
-			const sentence = 'Paid subscribers lose access and are not refunded.';
-			if ( expected ) {
-				expect( screen.getByText( sentence, { exact: false } ) ).toBeInTheDocument();
-			} else {
-				expect( screen.queryByText( sentence, { exact: false } ) ).not.toBeInTheDocument();
-			}
+			expect(
+				screen.queryAllByText( 'Paid subscribers lose access and are not refunded.', {
+					exact: false,
+				} )
+			).toHaveLength( matches );
 		}
 	);
 
