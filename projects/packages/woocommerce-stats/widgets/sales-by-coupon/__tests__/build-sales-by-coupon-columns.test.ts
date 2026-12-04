@@ -6,24 +6,34 @@ import { buildSalesByCouponColumns } from '../build-sales-by-coupon-columns';
 const row = ( coupon_code: string, total_sales: number ) => ( { coupon_code, total_sales } );
 
 describe( 'buildSalesByCouponColumns', () => {
-	it( 'tops the ranking and sums the rest into Other over the same coupons in both periods', () => {
-		const columns = buildSalesByCouponColumns(
-			[ row( 'A', 300 ), row( 'B', 200 ), row( 'C', 100 ), row( 'D', 50 ), row( 'E', 75 ) ],
-			[ row( 'A', 250 ), row( 'D', 40 ), row( 'E', 10 ), row( 'X', 999 ) ],
-			3
-		);
+	const items = [
+		row( 'A', 300 ),
+		row( 'B', 200 ),
+		row( 'C', 100 ),
+		row( 'D', 50 ),
+		row( 'E', 75 ),
+	];
 
-		expect( columns ).toEqual( [
+	it( 'tops the ranking and takes Other from its own summary, not the sum of the rest', () => {
+		// D and E add up to 125, but one order used both: Other's summary counts it once.
+		expect(
+			buildSalesByCouponColumns( items, [ row( 'A', 250 ), row( 'X', 999 ) ], 3, {
+				value: 110,
+				previousValue: 40,
+			} )
+		).toEqual( [
 			{ label: 'A', value: 300, previousValue: 250 },
 			{ label: 'B', value: 200, previousValue: 0 },
 			{ label: 'C', value: 100, previousValue: 0 },
-			{ label: 'Other', value: 125, previousValue: 50 },
+			{ label: 'Other', value: 110, previousValue: 40 },
 		] );
 	} );
 
-	it( 'carries no comparison figures while the comparison period is off', () => {
-		expect( buildSalesByCouponColumns( [ row( 'A', 300 ) ], undefined, 3 ) ).toEqual( [
+	it( 'leaves Other out until its summary arrives, and carries no comparison while it is off', () => {
+		expect( buildSalesByCouponColumns( items, undefined, 3, undefined ) ).toEqual( [
 			{ label: 'A', value: 300, previousValue: undefined },
+			{ label: 'B', value: 200, previousValue: undefined },
+			{ label: 'C', value: 100, previousValue: undefined },
 		] );
 	} );
 } );
