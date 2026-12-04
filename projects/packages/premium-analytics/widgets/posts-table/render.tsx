@@ -17,6 +17,7 @@ import {
 	useWidgetNavigationSearch,
 	useWidgetRootContext,
 	type ReportParamsFieldAttributes,
+	type WidgetDataTableProps,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
 import { useMemo, useState, type JSX, type ReactNode } from 'react';
@@ -26,9 +27,23 @@ import { useMemo, useState, type JSX, type ReactNode } from 'react';
 import { PostThumbnailUrlsContext, getPostsFields } from './fields';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 
-export type PostsTableAttributes = Record< never, never >;
+export type PostsTableAttributes = NonNullable<
+	WidgetDataTableProps< StatsTopPostsComparisonItem >[ 'settings' ]
+>;
 
 type PostsTableRenderAttributes = PostsTableAttributes & Partial< ReportParamsFieldAttributes >;
+
+type PostsTableProps = {
+	/*
+	 * The table settings the widget stores.
+	 */
+	settings: PostsTableAttributes;
+
+	/*
+	 * Stores the settings the reader changes; absent where the host renders the widget read-only.
+	 */
+	onChangeSettings?: ( settings: PostsTableAttributes ) => void;
+};
 
 const ORIGIN = { report: 'posts', section: 'posts-pages' } as const;
 
@@ -91,9 +106,10 @@ function PostThumbnailsProvider( { rows, children }: PostThumbnailsProviderProps
 /**
  * Every post and page of the period, as a searchable, paginated table.
  *
+ * @param {PostsTableProps} props - The props.
  * @return The table, or the state that stands in for it.
  */
-function PostsTable() {
+function PostsTable( { settings, onChangeSettings }: PostsTableProps ) {
 	const { reportParams } = useWidgetRootContext();
 
 	const recordsParams = useMemo(
@@ -136,6 +152,8 @@ function PostsTable() {
 					onRetry: refetch,
 				} ) }
 				initialView={ INITIAL_VIEW }
+				settings={ settings }
+				onChangeSettings={ onChangeSettings }
 				actions={ actions }
 				searchLabel={ __( 'Search posts', 'jetpack-premium-analytics-pkg' ) }
 				onChangePageItems={ setPageRows }
@@ -152,10 +170,11 @@ function PostsTable() {
  */
 export default function PostsTableWidget( {
 	attributes = {},
+	setAttributes,
 }: WidgetRenderProps< PostsTableRenderAttributes > ) {
 	return (
 		<WidgetRoot attributes={ attributes }>
-			<PostsTable />
+			<PostsTable settings={ attributes } onChangeSettings={ setAttributes } />
 		</WidgetRoot>
 	);
 }

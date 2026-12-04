@@ -3,6 +3,7 @@
  */
 import { usePostThumbnails, useStatsTopPosts } from '@jetpack-premium-analytics/data';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 /**
  * Internal dependencies
  */
@@ -73,5 +74,32 @@ describe( 'PostsTableWidget', () => {
 		render( <PostsTableWidget attributes={ { reportParams: REPORT_PARAMS } } /> );
 
 		expect( screen.getAllByRole( 'button', { name: 'Actions' } ) ).toHaveLength( POSTS.length );
+	} );
+
+	it( 'stores the sort the reader picks on the widget, and opens on the stored one', async () => {
+		const user = userEvent.setup();
+		const setAttributes = jest.fn();
+		const { rerender } = render(
+			<PostsTableWidget
+				attributes={ { reportParams: REPORT_PARAMS } }
+				setAttributes={ setAttributes }
+			/>
+		);
+
+		await user.click( screen.getByRole( 'button', { name: 'Views' } ) );
+
+		const stored = setAttributes.mock.lastCall?.[ 0 ];
+		expect( stored ).toMatchObject( { sort: { field: 'views', direction: 'asc' } } );
+
+		rerender(
+			<PostsTableWidget
+				attributes={ { reportParams: REPORT_PARAMS, ...stored } }
+				setAttributes={ setAttributes }
+			/>
+		);
+
+		expect(
+			screen.getAllByRole( 'link', { name: /Hello world|About/ } ).map( link => link.textContent )
+		).toEqual( [ 'About', 'Hello world' ] );
 	} );
 } );
