@@ -780,12 +780,7 @@ class Search_Blocks {
 			if ( ! str_starts_with( $block_type->name, 'jetpack-search/' ) || empty( $block_type->style_handles ) ) {
 				continue;
 			}
-			if ( method_exists( Blocks::class, 'load_style_only_where_rendered' ) ) {
-				Blocks::load_style_only_where_rendered( $block_type );
-				continue;
-			}
-			$block_type->view_style_handles = array_values( array_unique( array_merge( $block_type->style_handles, $block_type->view_style_handles ) ) );
-			$block_type->style_handles      = array();
+			Blocks::load_style_only_where_rendered( $block_type );
 		}
 	}
 
