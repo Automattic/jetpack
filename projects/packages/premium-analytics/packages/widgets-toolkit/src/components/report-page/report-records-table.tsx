@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 /**
  * Internal dependencies
  */
+import { buildInitialView } from '../../helpers/build-initial-view';
 import { ReportTableEmptyState } from './report-empty-state';
 import { ReportPageSection, useReportPeriodKey } from './report-page-layout';
 import styles from './report-records-table.module.scss';
@@ -116,30 +117,7 @@ export function ReportRecordsTable< Item >( {
 	isItemClickable,
 	renderItemLink,
 }: ReportRecordsTableProps< Item > ) {
-	const [ view, setView ] = useState< View >(
-		() =>
-			( {
-				type: 'table',
-				page: 1,
-				search: '',
-				// DataViews renders only the columns listed in `view.fields` —
-				// there is no "all fields" default — so seed it with every
-				// configured field. `initialView` can still narrow it. A primary
-				// field (title, media, description) has its own column, so listing
-				// it here would draw it twice.
-				fields: fields
-					.map( field => field.id )
-					.filter(
-						id =>
-							! [
-								initialView?.titleField,
-								initialView?.mediaField,
-								initialView?.descriptionField,
-							].includes( id )
-					),
-				...initialView,
-			} ) as View
-	);
+	const [ view, setView ] = useState< View >( () => buildInitialView( fields, initialView ) );
 
 	const handleChangeView = useCallback(
 		( nextView: View ) => {
