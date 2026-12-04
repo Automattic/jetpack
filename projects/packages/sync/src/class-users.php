@@ -15,6 +15,8 @@ use Automattic\Jetpack\Roles;
  * Class Users.
  *
  * Responsible for syncing user data changes.
+ *
+ * @deprecated $$next-version$$ Connection sends role changes itself; this only runs alongside a Connection package that predates it.
  */
 class Users {
 	/**
@@ -35,7 +37,6 @@ class Users {
 	 * @todo Eventually, connection needs to be instantiated at the top level in the sync package.
 	 */
 	public static function init() {
-		add_action( 'jetpack_user_authorized', array( 'Automattic\\Jetpack\\Sync\\Actions', 'do_initial_sync' ), 10, 0 );
 		$connection = new Jetpack_Connection();
 		if ( $connection->has_connected_user() ) {
 			// Kick off synchronization of user role when it changes.
