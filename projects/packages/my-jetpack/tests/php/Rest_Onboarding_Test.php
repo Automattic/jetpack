@@ -157,10 +157,14 @@ class Rest_Onboarding_Test extends BaseTestCase {
 	 * @return array
 	 */
 	public static function provide_held_module_cases() {
+		$held = array( 'stats', 'blaze', 'subscriptions' );
+
 		return array(
-			'a skip switches them on'                      => array( 'skipped', true, array( 'stats', 'subscriptions' ) ),
-			'a finish leaves them to the switches'         => array( 'completed', true, array() ),
-			'a finish without an owner still applied them' => array( 'completed', false, array() ),
+			'a skip switches them on'                      => array( 'skipped', true, $held, array( 'stats', 'subscriptions' ) ),
+			'a skip with an empty record'                  => array( 'skipped', true, array(), array() ),
+			'a skip with no record'                        => array( 'skipped', true, null, array() ),
+			'a finish leaves them to the switches'         => array( 'completed', true, $held, array() ),
+			'a finish without an owner still applied them' => array( 'completed', false, $held, array() ),
 		);
 	}
 
@@ -171,14 +175,15 @@ class Rest_Onboarding_Test extends BaseTestCase {
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 *
-	 * @param string   $outcome   How the user left setup.
-	 * @param bool     $has_owner Whether the site has a connected owner.
-	 * @param string[] $expected  The modules active afterwards.
+	 * @param string        $outcome   How the user left setup.
+	 * @param bool          $has_owner Whether the site has a connected owner.
+	 * @param string[]|null $held      The held-back record, or null for none.
+	 * @param string[]      $expected  The modules active afterwards.
 	 */
 	#[DataProvider( 'provide_held_module_cases' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_leaving_setup_settles_the_held_back_modules( $outcome, $has_owner, $expected ) {
+	public function test_leaving_setup_settles_the_held_back_modules( $outcome, $has_owner, $held, $expected ) {
 		$user_id = $this->log_in_as_admin();
 		if ( $has_owner ) {
 			$this->connect_owner( $user_id );
@@ -191,12 +196,28 @@ class Rest_Onboarding_Test extends BaseTestCase {
 				return array( 'stats', 'subscriptions' );
 			}
 		);
-		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, array( 'stats', 'blaze', 'subscriptions' ), false );
+		if ( null !== $held ) {
+			update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, $held, false );
+		}
 
 		REST_Onboarding::settle( $this->settle_request( $outcome ) );
 
 		$this->assertSame( $expected, array_values( (array) Jetpack_Options::get_option( 'active_modules', array() ) ) );
 		$this->assertFalse( get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
+	 * Applying the features step's switches forgets the held-back defaults and settles nothing.
+	 */
+	public function test_forgetting_the_held_back_modules_does_not_settle_setup() {
+		$user_id = $this->log_in_as_admin();
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, array( 'stats' ), false );
+
+		REST_Onboarding::forget_held_modules();
+
+		$this->assertFalse( get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+		$this->assertFalse( Initializer::is_onboarding_settled() );
+		$this->assertFalse( (bool) get_user_option( Initializer::ONBOARDING_DISMISSED_USER_OPTION, $user_id ) );
 	}
 
 	/**

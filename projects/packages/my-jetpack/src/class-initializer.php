@@ -88,8 +88,8 @@ class Initializer {
 	/**
 	 * Default modules the wizard's connection holds back, so the features step decides them.
 	 *
-	 * The features step's rows, less SEO, which stays on with its switch. Blaze has no row and stays off.
-	 * Every other default, current or future, keeps Jetpack's normal behavior.
+	 * The features step's rows, less SEO, which stays on with its switch, plus Blaze, which has no row.
+	 * Skipping or abandoning setup switches them on; every other default keeps Jetpack's normal behavior.
 	 *
 	 * @var string[]
 	 */
@@ -106,7 +106,7 @@ class Initializer {
 	/**
 	 * Option listing the default modules the wizard's connection held back, for a skip to switch on.
 	 *
-	 * Not autoloaded: it is read only when setup is settled.
+	 * Cleared once the features step applies, and a module drops out once anything switches it. Not autoloaded.
 	 */
 	const ONBOARDING_HELD_MODULES_OPTION = 'jetpack_my_jetpack_onboarding_held_modules';
 
@@ -118,6 +118,13 @@ class Initializer {
 	 * @var bool
 	 */
 	private static $limit_onboarding_modules = false;
+
+	/**
+	 * Whether activate_held_modules() is switching modules, which must not count as the user's choice.
+	 *
+	 * @var bool
+	 */
+	private static $activating_held_modules = false;
 
 	/**
 	 * Handle for the classic script that carries the React initial state.
@@ -311,6 +318,11 @@ class Initializer {
 		add_action( 'jetpack_authorize_ending_authorized', array( __CLASS__, 'note_onboarding_authorize' ), 9 );
 		add_action( 'jetpack_authorize_ending_authorized', array( __CLASS__, 'forget_onboarding_module_limit' ), 100 );
 		add_action( 'shutdown', array( __CLASS__, 'forget_onboarding_module_limit' ) );
+		// Any switch of a held-back module is a choice a later skip must not undo.
+		foreach ( array( 'jetpack_pre_activate_module', 'jetpack_pre_deactivate_module', 'jetpack_activate_module', 'jetpack_deactivate_module' ) as $hook ) {
+			add_action( $hook, array( __CLASS__, 'forget_held_module' ) );
+		}
+		add_action( 'jetpack_site_disconnected', array( __CLASS__, 'forget_held_modules' ) );
 
 		/**
 		 * Fires after the My Jetpack package is initialized
@@ -447,11 +459,13 @@ class Initializer {
 			if ( ! self::current_user_can_access_page() ) {
 				wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'jetpack-my-jetpack' ), 403 );
 			}
+			self::maybe_activate_abandoned_held_modules();
 			add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_scripts' ) );
 			return;
 		}
 
 		self::maybe_redirect_to_onboarding();
+		self::maybe_activate_abandoned_held_modules();
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- No nonce needed for redirect flow control
 		$step = isset( $_GET['step'] ) ? sanitize_text_field( wp_unslash( $_GET['step'] ) ) : '';
@@ -888,6 +902,109 @@ class Initializer {
 		}
 
 		return array_values( array_diff( $modules, self::ONBOARDING_HELD_BACK_MODULES ) );
+	}
+
+	/**
+	 * Switch on the default modules the wizard's connection held back, keeping any that fail for a retry.
+	 *
+	 * Read once and written once, so a request that exits mid-activation leaves the record whole.
+	 *
+	 * @since $$next-version$$
+	 * @internal
+	 *
+	 * @return void
+	 */
+	public static function activate_held_modules() {
+		$held = get_option( self::ONBOARDING_HELD_MODULES_OPTION, array() );
+		if ( ! is_array( $held ) || ! $held ) {
+			self::forget_held_modules();
+			return;
+		}
+
+		$modules   = new Modules();
+		$available = $modules->get_available();
+		$failed    = array();
+
+		self::$activating_held_modules = true;
+		try {
+			foreach ( $held as $slug ) {
+				// A module the site doesn't have can't be retried into existence, so it is dropped.
+				if ( is_string( $slug ) && in_array( $slug, $available, true ) && ! $modules->activate( $slug, false, false ) ) {
+					$failed[] = $slug;
+				}
+			}
+		} finally {
+			self::$activating_held_modules = false;
+		}
+
+		if ( $failed ) {
+			update_option( self::ONBOARDING_HELD_MODULES_OPTION, $failed, false );
+		} else {
+			self::forget_held_modules();
+		}
+	}
+
+	/**
+	 * Treat landing on My Jetpack outside the wizard, with modules still held back, as a skip.
+	 *
+	 * @since $$next-version$$
+	 * @internal
+	 *
+	 * @return void
+	 */
+	public static function maybe_activate_abandoned_held_modules() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only decides whether this is the wizard's own page.
+		$step = isset( $_GET['step'] ) ? sanitize_text_field( wp_unslash( $_GET['step'] ) ) : '';
+
+		if ( 'onboarding' === $step || ! get_option( self::ONBOARDING_HELD_MODULES_OPTION ) || ! current_user_can( 'jetpack_connect' ) ) {
+			return;
+		}
+
+		// Someone who settled setup with the wizard still running left it on purpose; nothing was abandoned.
+		if ( self::is_onboarding_settled() && self::is_onboarding_wizard_enabled() ) {
+			return;
+		}
+
+		self::activate_held_modules();
+	}
+
+	/**
+	 * Drop one module from the held-back record once something switches it.
+	 *
+	 * @since $$next-version$$
+	 * @internal
+	 *
+	 * @param string $module Module slug.
+	 * @return void
+	 */
+	public static function forget_held_module( $module ) {
+		if ( self::$activating_held_modules ) {
+			return;
+		}
+
+		$held = get_option( self::ONBOARDING_HELD_MODULES_OPTION, array() );
+		if ( ! is_array( $held ) || ! in_array( $module, $held, true ) ) {
+			return;
+		}
+
+		$held = array_values( array_diff( $held, array( $module ) ) );
+		if ( $held ) {
+			update_option( self::ONBOARDING_HELD_MODULES_OPTION, $held, false );
+		} else {
+			self::forget_held_modules();
+		}
+	}
+
+	/**
+	 * Forget the held-back record: the features step has applied, or the site has disconnected.
+	 *
+	 * @since $$next-version$$
+	 * @internal
+	 *
+	 * @return void
+	 */
+	public static function forget_held_modules() {
+		delete_option( self::ONBOARDING_HELD_MODULES_OPTION );
 	}
 
 	/**

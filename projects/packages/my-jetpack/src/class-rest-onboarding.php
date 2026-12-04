@@ -8,7 +8,6 @@
 namespace Automattic\Jetpack\My_Jetpack;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
-use Automattic\Jetpack\Modules;
 
 /**
  * Registers the REST route that settles the setup flow.
@@ -39,6 +38,18 @@ class REST_Onboarding {
 				),
 			)
 		);
+
+		register_rest_route(
+			'my-jetpack/v1',
+			'/site/onboarding/held-modules',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::DELETABLE,
+					'callback'            => __CLASS__ . '::forget_held_modules',
+					'permission_callback' => __CLASS__ . '::permissions_callback',
+				),
+			)
+		);
 	}
 
 	/**
@@ -55,7 +66,7 @@ class REST_Onboarding {
 	}
 
 	/**
-	 * Record that setup has been settled, and how.
+	 * Record that setup has been settled, and how, and on a skip switch on the defaults the wizard held back.
 	 *
 	 * Finishing is site-wide: the flow connects the site and switches modules on, so
 	 * once it is done nobody needs the takeover again. Skipping is one person saying
@@ -92,9 +103,10 @@ class REST_Onboarding {
 
 		// A finish already applied the user's switches; a skip never reached them.
 		if ( 'skipped' === $requested ) {
-			self::activate_held_modules();
+			Initializer::activate_held_modules();
+		} else {
+			Initializer::forget_held_modules();
 		}
-		delete_option( Initializer::ONBOARDING_HELD_MODULES_OPTION );
 
 		// Recorded for a skip as well as a finish: someone who has been all the way
 		// through should not be offered it again on their next visit either.
@@ -110,24 +122,15 @@ class REST_Onboarding {
 	}
 
 	/**
-	 * Switch on the default modules the wizard's connection held back for the features step.
+	 * Forget the defaults the wizard held back, once the features step has applied the user's switches.
 	 *
 	 * @since $$next-version$$
 	 *
-	 * @return void
+	 * @return \WP_REST_Response
 	 */
-	private static function activate_held_modules() {
-		$held = get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, array() );
-		if ( ! is_array( $held ) || ! $held ) {
-			return;
-		}
+	public static function forget_held_modules() {
+		Initializer::forget_held_modules();
 
-		$modules   = new Modules();
-		$available = $modules->get_available();
-		foreach ( $held as $slug ) {
-			if ( is_string( $slug ) && in_array( $slug, $available, true ) ) {
-				$modules->activate( $slug, false, false );
-			}
-		}
+		return rest_ensure_response( array( 'forgotten' => true ) );
 	}
 }

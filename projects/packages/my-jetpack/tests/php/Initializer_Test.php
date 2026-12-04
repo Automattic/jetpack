@@ -980,6 +980,184 @@ class Initializer_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Registration and the account connection each hold some back, and the record keeps them all once.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_held_back_modules_accumulate_across_registration_and_authorize() {
+		$this->enable_wizard();
+		add_filter( 'jetpack_offline_mode', '__return_false' );
+		Initializer::init();
+		$request = new \WP_REST_Request( 'POST', '/jetpack/v4/connection/register' );
+		$request->set_param( 'from', Initializer::ONBOARDING_WIZARD_FROM );
+
+		apply_filters( 'rest_pre_dispatch', null, rest_get_server(), $request );
+		apply_filters( 'jetpack_get_default_modules', array( 'stats', 'ai', 'blocks' ) );
+		Initializer::forget_onboarding_module_limit();
+		add_action(
+			'jetpack_authorize_ending_authorized',
+			function () {
+				apply_filters( 'jetpack_get_default_modules', array( 'ai', 'subscriptions' ) );
+			}
+		);
+		do_action( 'jetpack_authorize_ending_authorized', array( 'redirect' => 'https://example.org/wp-admin/admin.php?page=my-jetpack&step=onboarding' ) );
+
+		$this->assertSame( array( 'stats', 'ai', 'subscriptions' ), get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
+	 * Data provider for the ways a held-back module stops being the wizard's to restore.
+	 *
+	 * @return array
+	 */
+	public static function provide_held_module_switches() {
+		return array(
+			'about to be switched on'  => array( 'jetpack_pre_activate_module', array( 'stats', 'blaze' ), array( 'blaze' ) ),
+			'about to be switched off' => array( 'jetpack_pre_deactivate_module', array( 'stats', 'blaze' ), array( 'blaze' ) ),
+			'switched on in bulk'      => array( 'jetpack_activate_module', array( 'stats', 'blaze' ), array( 'blaze' ) ),
+			'switched off in bulk'     => array( 'jetpack_deactivate_module', array( 'stats', 'blaze' ), array( 'blaze' ) ),
+			'the last one'             => array( 'jetpack_pre_activate_module', array( 'stats' ), false ),
+		);
+	}
+
+	/**
+	 * Any switch of a held-back module is a choice a later skip must not undo.
+	 *
+	 * @dataProvider provide_held_module_switches
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param string      $hook     The module action that fires.
+	 * @param string[]    $held     The record before.
+	 * @param array|false $expected The record after.
+	 */
+	#[DataProvider( 'provide_held_module_switches' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_switching_a_held_back_module_drops_it_from_the_record( $hook, $held, $expected ) {
+		Initializer::init();
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, $held, false );
+
+		do_action( $hook, 'stats' );
+
+		$this->assertSame( $expected, get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
+	 * A disconnected site has nothing left for the wizard to restore.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_disconnecting_forgets_the_held_back_modules() {
+		Initializer::init();
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, array( 'stats' ), false );
+
+		do_action( 'jetpack_site_disconnected' );
+
+		$this->assertFalse( get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
+	 * A held-back module that won't switch on stays recorded for a retry, without counting as the user's switch.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_held_back_modules_that_fail_to_switch_on_are_kept() {
+		Initializer::init();
+		$available = array( 'stats', 'subscriptions' );
+		add_filter(
+			'jetpack_get_available_standalone_modules',
+			function () use ( &$available ) {
+				return $available;
+			}
+		);
+		// Stats refuses: it is gone by the time activate() checks it.
+		add_action(
+			'jetpack_pre_activate_module',
+			function ( $module ) use ( &$available ) {
+				$available = 'stats' === $module ? array( 'subscriptions' ) : $available;
+			}
+		);
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, array( 'stats', 'blaze', 'subscriptions' ), false );
+
+		Initializer::activate_held_modules();
+
+		$this->assertSame( array( 'subscriptions' ), array_values( (array) Jetpack_Options::get_option( 'active_modules', array() ) ) );
+		$this->assertSame( array( 'stats' ), get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
+	 * Data provider for landing on My Jetpack with modules still held back.
+	 *
+	 * @return array
+	 */
+	public static function provide_abandoned_wizard_cases() {
+		return array(
+			'left the wizard unsettled' => array( '', false, true, true ),
+			'still in the wizard'       => array( 'onboarding', false, true, false ),
+			'settled it'                => array( '', true, true, false ),
+			'wizard flag since off'     => array( '', true, false, true ),
+		);
+	}
+
+	/**
+	 * Leaving the wizard for My Jetpack without settling it counts as a skip.
+	 *
+	 * @dataProvider provide_abandoned_wizard_cases
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param string $step        The My Jetpack step requested.
+	 * @param bool   $settled     Whether this user settled setup.
+	 * @param bool   $wizard_flag Whether the wizard's feature flag is on.
+	 * @param bool   $restored    Whether the held-back modules are switched on.
+	 */
+	#[DataProvider( 'provide_abandoned_wizard_cases' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_leaving_the_wizard_unsettled_switches_the_held_back_modules_on( $step, $settled, $wizard_flag, $restored ) {
+		$user_id = $this->log_in_as_admin();
+		$this->connect_owner( $user_id );
+		$this->run_jetpack_plugin();
+		if ( $wizard_flag ) {
+			$this->enable_wizard_flag();
+		}
+		add_filter( 'jetpack_offline_mode', '__return_false' );
+		add_filter(
+			'jetpack_get_available_modules',
+			function () {
+				return array( 'stats' => '1.0' );
+			}
+		);
+		if ( $settled ) {
+			update_user_option( $user_id, Initializer::ONBOARDING_DISMISSED_USER_OPTION, true );
+		}
+		$_GET['step'] = $step;
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, array( 'stats' ), false );
+		// The mock plugin's activation fails its plan check, so watch for the attempt.
+		$attempted = array();
+		add_action(
+			'jetpack_pre_activate_module',
+			function ( $module ) use ( &$attempted ) {
+				$attempted[] = $module;
+			}
+		);
+
+		Initializer::maybe_activate_abandoned_held_modules();
+
+		$this->assertSame( $restored ? array( 'stats' ) : array(), $attempted );
+	}
+
+	/**
 	 * The wizard is off by default, flag or no platform.
 	 */
 	public function test_wizard_is_disabled_by_default() {
