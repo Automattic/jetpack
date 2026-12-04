@@ -4,20 +4,6 @@ import type * as TestingLibrary from '@testing-library/react';
 
 const LOADER_URL = 'https://www.gstatic.com/charts/loader.js';
 
-const mockChartMounts: string[] = [];
-
-jest.mock( 'react-google-charts', () => {
-	const { useEffect } = jest.requireActual( 'react' );
-	return {
-		Chart: ( { chartLoaderScriptUrl }: { chartLoaderScriptUrl: string } ) => {
-			useEffect( () => {
-				mockChartMounts.push( chartLoaderScriptUrl );
-			}, [] ); // eslint-disable-line react-hooks/exhaustive-deps -- Records mounts, not prop changes.
-			return null;
-		},
-	};
-} );
-
 let useLoaderRetry: typeof UseLoaderRetry;
 let GeoChart: typeof GeoChartComponent;
 let render: typeof TestingLibrary.render;
@@ -59,7 +45,6 @@ describe( 'useLoaderRetry', () => {
 		( { render, renderHook, act, cleanup } = await import( '@testing-library/react/pure' ) );
 		( { useLoaderRetry } = await import( '../private/use-loader-retry' ) );
 		( { GeoChartUnresponsive: GeoChart } = await import( '../geo-chart' ) );
-		mockChartMounts.length = 0;
 	} );
 
 	afterEach( () => {
@@ -69,13 +54,13 @@ describe( 'useLoaderRetry', () => {
 		delete ( window as { google?: unknown } ).google;
 	} );
 
-	it( 'remounts the GeoChart with a fresh loader URL after a load error', () => {
-		addLoaderScript( LOADER_URL );
+	it( 'loads a fresh loader script for the GeoChart after a load error', () => {
 		render( <GeoChart data={ [ [ 'Country', 'Value' ] ] } width={ 400 } height={ 200 } /> );
 
 		failLoader( LOADER_URL );
 
-		expect( mockChartMounts ).toEqual( [ LOADER_URL, `${ LOADER_URL }?retry=1` ] );
+		expect( findLoaderScript( `${ LOADER_URL }?retry=1` ) ).toBeInTheDocument();
+		expect( console ).toHaveErrored();
 	} );
 
 	it( 'moves every map, including one mounted later, to a fresh loader URL after a load error', () => {
