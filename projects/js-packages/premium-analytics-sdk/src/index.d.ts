@@ -266,7 +266,9 @@ export declare const PRESET_LAST_12_MONTHS: string;
 // package builds its own report hooks on it and does not publish them here.
 export type ReportQueryType = 'primary' | 'comparison';
 
-// What a query factory returns: the options the dashboard reads before it runs the query.
+// What a query factory returns: the options the dashboard reads before it runs the query. The
+// dashboard does not retry an error that `queryFn` throws with the key
+// `Symbol.for( 'jetpack-premium-analytics.no-retry' )` set; an older dashboard retries it as any other.
 export type ReportQuery< TData > = {
 	queryKey: readonly unknown[];
 	queryFn?: () => Promise< TData >;
