@@ -1045,7 +1045,7 @@ class PayPal_Payment_Buttons {
 	 * @param array $attributes The link's block attributes.
 	 * @return string "10% discount" or "$2.00 discount".
 	 */
-	private static function discount_label( array $attributes ) {
+	public static function discount_label( array $attributes ) {
 		$discount = trim( (string) ( $attributes['discountValue'] ?? '' ) );
 
 		if ( 'PERCENTAGE' === ( $attributes['discountType'] ?? '' ) ) {
