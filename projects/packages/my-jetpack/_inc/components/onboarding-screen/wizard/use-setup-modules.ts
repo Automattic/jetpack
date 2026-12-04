@@ -201,9 +201,9 @@ const READ_BACK_WAIT_MS = 10_000;
  * carries `activated`; the per-module route leaves it out.
  *
  * @param slug - The module's slug.
- * @return Its state, or null when the site could not be asked.
+ * @return Its state, null when the answer is unreadable, or 'timeout' when the queue never got to it.
  */
-export async function readModuleActive( slug: string ): Promise< boolean | null > {
+export async function readModuleActive( slug: string ): Promise< boolean | null | 'timeout' > {
 	let timer: ReturnType< typeof setTimeout > | undefined;
 	try {
 		const modules = await Promise.race( [
@@ -211,10 +211,13 @@ export async function readModuleActive( slug: string ): Promise< boolean | null 
 				apiFetch< Record< string, { activated?: boolean } > >( { path: '/jetpack/v4/module/all' } )
 			),
 			// A switch that hung once usually hangs on, so don't hold the wizard another full timeout.
-			new Promise< null >(
-				resolve => ( timer = setTimeout( () => resolve( null ), READ_BACK_WAIT_MS ) )
+			new Promise< 'timeout' >(
+				resolve => ( timer = setTimeout( () => resolve( 'timeout' ), READ_BACK_WAIT_MS ) )
 			),
 		] );
+		if ( modules === 'timeout' ) {
+			return 'timeout';
+		}
 		const activated = modules?.[ slug ]?.activated;
 
 		return typeof activated === 'boolean' ? activated : null;
@@ -246,7 +249,7 @@ export function useApplySetupModules() {
 			setIsApplying( true );
 
 			const results: SetupModuleResult[] = [];
-			// Set once the site can't be asked about a failed switch; the rest would only wait as long.
+			// Set once a read-back times out behind a hung switch; the rest would only wait as long.
 			let stalled = false;
 
 			try {
@@ -267,7 +270,7 @@ export function useApplySetupModules() {
 						// request still running, so ask the site before reporting "Not changed".
 						if ( ! ok ) {
 							const active = await readModuleActive( module.slug );
-							stalled = active === null;
+							stalled = active === 'timeout';
 							ok = active === want;
 						}
 					}

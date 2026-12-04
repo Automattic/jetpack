@@ -135,7 +135,7 @@ describe( 'Applying the wizard’s switches', () => {
 			const reading = readModuleActive( 'monitor' );
 			await jest.advanceTimersByTimeAsync( 10_000 );
 
-			await expect( reading ).resolves.toBeNull();
+			await expect( reading ).resolves.toBe( 'timeout' );
 			expect( mockApiFetch ).not.toHaveBeenCalled();
 		} finally {
 			jest.useRealTimers();
@@ -143,6 +143,28 @@ describe( 'Applying the wizard’s switches', () => {
 			// Let the read it queued run now, not in a later test.
 			await queueActivationRequest( () => Promise.resolve() );
 		}
+	} );
+
+	it( 'keeps switching after a read-back that fails fast', async () => {
+		mockRequestModuleSwitch.mockResolvedValue( false );
+		const { result } = renderHook( () => useApplySetupModules() );
+
+		let results;
+		await act( async () => {
+			results = await result.current.apply(
+				[ module( 'stats', false ), module( 'monitor', false ) ],
+				{
+					stats: true,
+					monitor: true,
+				}
+			);
+		} );
+
+		expect( mockRequestModuleSwitch ).toHaveBeenCalledWith( expect.anything(), 'monitor', true );
+		expect( results ).toEqual( [
+			{ slug: 'stats', name: 'stats', wanted: true, ok: false, changed: true },
+			{ slug: 'monitor', name: 'monitor', wanted: true, ok: false, changed: true },
+		] );
 	} );
 
 	it( 'reports the rest as failed, without asking, once a switch hangs', async () => {
@@ -163,6 +185,7 @@ describe( 'Applying the wizard’s switches', () => {
 			} );
 
 			expect( mockRequestModuleSwitch ).toHaveBeenCalledTimes( 1 );
+			expect( mockApiFetch ).not.toHaveBeenCalled();
 			expect( results ).toEqual( [
 				{ slug: 'stats', name: 'stats', wanted: true, ok: false, changed: true },
 				{ slug: 'monitor', name: 'monitor', wanted: true, ok: false, changed: true },
