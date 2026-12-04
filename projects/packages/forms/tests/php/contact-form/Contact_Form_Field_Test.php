@@ -1155,6 +1155,20 @@ class Contact_Form_Field_Test extends BaseTestCase {
 	}
 
 	/**
+	 * The Interactivity API skips an init directive with a two-hyphen suffix, leaving the country selector empty.
+	 */
+	public function test_phone_field_init_directive_uses_unique_id() {
+		$html = $this->get_new_field_instance(
+			array(
+				'type'                => 'phone',
+				'showcountryselector' => true,
+			)
+		)->render();
+
+		$this->assertStringContainsString( 'data-wp-init---phone-field-custom-combobox=', $html );
+	}
+
+	/**
 	 * Invoke the private file-field content sanitizer.
 	 *
 	 * Tested directly because the full file render short-circuits without an active
