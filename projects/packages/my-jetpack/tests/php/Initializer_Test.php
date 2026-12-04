@@ -1064,7 +1064,8 @@ class Initializer_Test extends BaseTestCase {
 	}
 
 	/**
-	 * A held-back module that won't switch on stays recorded for a retry, without counting as the user's switch.
+	 * A held-back module that won't switch on stays recorded for a retry, and without the Jetpack plugin so does
+	 * one the standalone list doesn't name.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -1092,7 +1093,40 @@ class Initializer_Test extends BaseTestCase {
 		Initializer::activate_held_modules();
 
 		$this->assertSame( array( 'subscriptions' ), array_values( (array) Jetpack_Options::get_option( 'active_modules', array() ) ) );
-		$this->assertSame( array( 'stats' ), get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+		$this->assertSame( array( 'stats', 'blaze' ), get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
+	 * The restore's own switches are not the user's, so the record stays whole until it is written once at the end.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_restoring_held_back_modules_leaves_the_record_whole_until_done() {
+		Initializer::init();
+		add_filter(
+			'jetpack_get_available_standalone_modules',
+			function () {
+				return array( 'stats', 'subscriptions' );
+			}
+		);
+		$held = array( 'stats', 'subscriptions' );
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, $held, false );
+		$seen = array();
+		// After Initializer's own listener, as a request that exits mid-activation would leave it.
+		add_action(
+			'jetpack_pre_activate_module',
+			function () use ( &$seen ) {
+				$seen[] = get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION );
+			}
+		);
+
+		Initializer::activate_held_modules();
+
+		$this->assertSame( array( $held, $held ), $seen );
+		$this->assertFalse( get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
 	}
 
 	/**
@@ -1106,6 +1140,7 @@ class Initializer_Test extends BaseTestCase {
 			'still in the wizard'       => array( 'onboarding', false, true, false ),
 			'settled it'                => array( '', true, true, false ),
 			'wizard flag since off'     => array( '', true, false, true ),
+			'Jetpack plugin off'        => array( '', false, false, false, false ),
 		);
 	}
 
@@ -1120,14 +1155,17 @@ class Initializer_Test extends BaseTestCase {
 	 * @param bool   $settled     Whether this user settled setup.
 	 * @param bool   $wizard_flag Whether the wizard's feature flag is on.
 	 * @param bool   $restored    Whether the held-back modules are switched on.
+	 * @param bool   $jetpack     Whether the Jetpack plugin runs.
 	 */
 	#[DataProvider( 'provide_abandoned_wizard_cases' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_leaving_the_wizard_unsettled_switches_the_held_back_modules_on( $step, $settled, $wizard_flag, $restored ) {
+	public function test_leaving_the_wizard_unsettled_switches_the_held_back_modules_on( $step, $settled, $wizard_flag, $restored, $jetpack = true ) {
 		$user_id = $this->log_in_as_admin();
 		$this->connect_owner( $user_id );
-		$this->run_jetpack_plugin();
+		if ( $jetpack ) {
+			$this->run_jetpack_plugin();
+		}
 		if ( $wizard_flag ) {
 			$this->enable_wizard_flag();
 		}
@@ -1155,6 +1193,9 @@ class Initializer_Test extends BaseTestCase {
 		Initializer::maybe_activate_abandoned_held_modules();
 
 		$this->assertSame( $restored ? array( 'stats' ) : array(), $attempted );
+		if ( ! $restored ) {
+			$this->assertSame( array( 'stats' ), get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+		}
 	}
 
 	/**

@@ -923,13 +923,26 @@ class Initializer {
 
 		$modules   = new Modules();
 		$available = $modules->get_available();
+		// Without the Jetpack plugin, the list is only what standalone plugins register.
+		$knows_all = class_exists( 'Jetpack' );
 		$failed    = array();
 
 		self::$activating_held_modules = true;
 		try {
 			foreach ( $held as $slug ) {
-				// A module the site doesn't have can't be retried into existence, so it is dropped.
-				if ( is_string( $slug ) && in_array( $slug, $available, true ) && ! $modules->activate( $slug, false, false ) ) {
+				if ( ! is_string( $slug ) ) {
+					continue;
+				}
+
+				// A module Jetpack doesn't have can't be retried into existence, so it is dropped.
+				if ( ! in_array( $slug, $available, true ) ) {
+					if ( ! $knows_all ) {
+						$failed[] = $slug;
+					}
+					continue;
+				}
+
+				if ( ! $modules->activate( $slug, false, false ) ) {
 					$failed[] = $slug;
 				}
 			}
@@ -957,6 +970,11 @@ class Initializer {
 		$step = isset( $_GET['step'] ) ? sanitize_text_field( wp_unslash( $_GET['step'] ) ) : '';
 
 		if ( 'onboarding' === $step || ! get_option( self::ONBOARDING_HELD_MODULES_OPTION ) || ! current_user_can( 'jetpack_connect' ) ) {
+			return;
+		}
+
+		// With the Jetpack plugin off, the wizard's flag reads as off too; that is not the user leaving.
+		if ( ! class_exists( 'Jetpack' ) ) {
 			return;
 		}
 
