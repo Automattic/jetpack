@@ -230,13 +230,10 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 		}
 
 		$sticky = get_option( 'sticky_posts' );
-		if (
-			isset( $args['sticky'] )
-		&&
-			$sticky
-		&&
-			is_array( $sticky )
-		) {
+		if ( ! is_array( $sticky ) ) {
+			$sticky = array();
+		}
+		if ( isset( $args['sticky'] ) && $sticky ) {
 			if ( $args['sticky'] ) {
 				$query['post__in'] = isset( $args['include'] ) ? array_merge( $query['post__in'], $sticky ) : $sticky;
 			} else {
@@ -249,7 +246,7 @@ class WPCOM_JSON_API_List_Posts_Endpoint extends WPCOM_JSON_API_Post_Endpoint {
 		}
 
 		if ( isset( $args['exclude'] ) ) {
-			$query['post__not_in'] = array_merge( $query['post__not_in'], (array) $args['exclude'] );
+			$query['post__not_in'] = isset( $query['post__not_in'] ) ? array_merge( $query['post__not_in'], (array) $args['exclude'] ) : (array) $args['exclude'];
 		}
 
 		if ( isset( $args['exclude_tree'] ) && is_post_type_hierarchical( $args['type'] ) ) {

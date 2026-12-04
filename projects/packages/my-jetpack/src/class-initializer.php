@@ -20,6 +20,7 @@ use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authent
 use Automattic\Jetpack\Connection\REST_Jetpack_AI_JWT;
 use Automattic\Jetpack\Constants as Jetpack_Constants;
 use Automattic\Jetpack\CookieState;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\ExPlat;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\JITMS\JITM;
@@ -49,7 +50,7 @@ class Initializer {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '6.20.1';
+	const PACKAGE_VERSION = '6.21.0';
 
 	/**
 	 * Feature flag that swaps the single-screen onboarding takeover for the setup wizard.
@@ -1071,6 +1072,7 @@ class Initializer {
 				'homeUrl'                => esc_url_raw( home_url() ),
 				'blogID'                 => Connection_Manager::get_site_id( true ),
 				'myJetpackVersion'       => self::PACKAGE_VERSION,
+				'planSlug'               => self::get_plan_slug(),
 				'myJetpackFlags'         => self::get_my_jetpack_flags(),
 				'fileSystemWriteAccess'  => self::has_file_system_write_access(),
 				'loadAddLicenseScreen'   => self::is_licensing_ui_enabled(),
@@ -1124,6 +1126,19 @@ class Initializer {
 		if ( self::can_use_analytics() ) {
 			Tracking::register_tracks_functions_scripts( true );
 		}
+	}
+
+	/**
+	 * The site's plan product slug, as Tracks events report it.
+	 *
+	 * @since 6.21.0
+	 *
+	 * @return string The slug, such as `jetpack_free` or `business-bundle`.
+	 */
+	private static function get_plan_slug() {
+		$plan = Current_Plan::get();
+
+		return isset( $plan['product_slug'] ) ? (string) $plan['product_slug'] : '';
 	}
 
 	/**

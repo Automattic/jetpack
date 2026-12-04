@@ -535,7 +535,7 @@ class Identity_Crisis {
 	/**
 	 * Ends Safe Mode by deleting the stored crisis, with its confirmation: one left behind would confirm the next crisis.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.20.0
 	 *
 	 * @return void
 	 */

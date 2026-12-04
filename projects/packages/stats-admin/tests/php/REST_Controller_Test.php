@@ -425,6 +425,96 @@ class REST_Controller_Test extends Stats_TestCase {
 		$this->assertSame( array( 'administrator' ), Stats_Options::get_option( 'roles' ) );
 	}
 
+	public function test_single_resource_stats_read_as_unknown_to_a_stats_viewer_who_cannot_open_the_post() {
+		$reader_id = wp_insert_user(
+			array(
+				'user_login' => 'stats_post_reader',
+				'user_pass'  => 'pass',
+				'role'       => 'subscriber',
+			)
+		);
+		wp_set_current_user( $reader_id );
+		$grant_view_stats = static function ( $caps ) {
+			$caps['view_stats'] = true;
+			return $caps;
+		};
+		add_filter( 'user_has_cap', $grant_view_stats );
+		register_post_type( 'stats_response', array( 'public' => false ) );
+		$status_of = function ( string $resource, string $post_status, string $post_type = 'post' ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_status' => $post_status,
+					'post_type'   => $post_type,
+					'post_author' => $this->admin_id,
+				)
+			);
+			// The post a template would be showing, which is what get_post( 0 ) reads.
+			$GLOBALS['post'] = get_post( $post_id );
+			return $this->server->dispatch( new WP_REST_Request( 'GET', "/jetpack/v4/stats-app/sites/999/stats/$resource/$post_id" ) )->get_status();
+		};
+
+		$private_post  = $status_of( 'post', 'private' );
+		$private_video = $status_of( 'video', 'draft' );
+		$form_response = $status_of( 'post', 'publish', 'stats_response' );
+		$public_post   = $status_of( 'post', 'publish' );
+		wp_set_current_user( $this->editor_id );
+		$editor_private = $status_of( 'post', 'private' );
+		wp_set_current_user( $reader_id );
+		$status_of( 'post', 'private' );
+		$homepage = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/post/0' ) )->get_status();
+		unset( $GLOBALS['post'] );
+		remove_filter( 'user_has_cap', $grant_view_stats );
+		unregister_post_type( 'stats_response' );
+
+		$this->assertSame( 404, $private_post );
+		$this->assertSame( 404, $private_video );
+		$this->assertSame( 404, $form_response );
+		$this->assertNotSame( 404, $public_post );
+		$this->assertNotSame( 404, $editor_private, 'an editor may read a private post' );
+		$this->assertNotSame( 404, $homepage );
+	}
+
+	public function test_single_post_reads_as_missing_to_a_stats_viewer_who_cannot_open_it() {
+		$reader_id = wp_insert_user(
+			array(
+				'user_login' => 'stats_reader',
+				'user_pass'  => 'pass',
+				'role'       => 'subscriber',
+			)
+		);
+		wp_set_current_user( $reader_id );
+		$grant_view_stats = static function ( $caps ) {
+			$caps['view_stats'] = true;
+			return $caps;
+		};
+		add_filter( 'user_has_cap', $grant_view_stats );
+		register_post_type( 'feedback', array( 'public' => false ) );
+		$read = function ( string $status, string $type = 'post' ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_type'   => $type,
+					'post_status' => $status,
+					'post_author' => $this->admin_id,
+				)
+			);
+			return $this->server->dispatch( new WP_REST_Request( 'GET', "/jetpack/v4/stats-app/sites/999/posts/$post_id" ) )->get_data();
+		};
+
+		$private  = $read( 'private' );
+		$draft    = $read( 'draft' );
+		$feedback = $read( 'publish', 'feedback' );
+		$public   = $read( 'publish' );
+		remove_filter( 'user_has_cap', $grant_view_stats );
+		unregister_post_type( 'feedback' );
+
+		$this->assertNull( $private );
+		$this->assertNull( $draft );
+		$this->assertNull( $feedback );
+		$this->assertSame( 'Plans', $public['title'] );
+	}
+
 	public function test_settings_read_leaves_out_roles_hidden_from_editable_roles() {
 		wp_set_current_user( $this->admin_id );
 		$hide_editor = static function ( $roles ) {
