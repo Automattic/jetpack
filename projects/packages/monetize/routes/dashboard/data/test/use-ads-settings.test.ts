@@ -206,6 +206,10 @@ describe( 'useAdsSettings', () => {
 			method: 'POST',
 			data: { show_to_logged_in: 'no', tos: 'signed' },
 		} );
+
+		await act( () => result.current.setOption( 'logged_out_only', false ) );
+
+		expect( result.current.values?.logged_out_only ).toBe( false );
 	} );
 
 	it( 'asks WordPress.com once on Simple, and turning ads on shows the terms signed', async () => {

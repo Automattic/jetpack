@@ -40,12 +40,17 @@ export function mergeWpcomAdsSettings(
 	prev: WpcomAdsSettings | undefined,
 	change: WpcomAdsSettings[ 'settings' ] = {}
 ): WpcomAdsSettings | undefined {
+	const audience = change.show_to_logged_in;
 	return (
 		prev && {
 			...prev,
 			settings: {
 				...prev.settings,
 				...change,
+				// WordPress.com derives this from `show_to_logged_in`, leaving it alone on a pause.
+				...( audience === 'no' || audience === 'yes'
+					? { logged_out_only: audience === 'no' }
+					: {} ),
 				display_options: { ...prev.settings?.display_options, ...change.display_options },
 			},
 		}
