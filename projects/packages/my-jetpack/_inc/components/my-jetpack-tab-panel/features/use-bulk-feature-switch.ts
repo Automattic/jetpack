@@ -64,24 +64,12 @@ function getSwitch( state: FeatureState ): { type: 'module' | 'plugin'; slug: st
 /**
  * Say which plugins a bulk Deactivate turned off, leaving out any that share their feature's name.
  *
- * @param targets       - The features sent.
- * @param switches      - What switches each of them, in the same order.
- * @param failedIndexes - Which of them the site could not switch.
+ * @param turnedOff - The features the batch turned off by deactivating their plugin.
  * @return A sentence naming those plugins, or an empty string when there are none.
  */
-function describeDeactivatedPlugins(
-	targets: FeatureState[],
-	switches: { type: 'module' | 'plugin'; slug: string }[],
-	failedIndexes: Set< number >
-): string {
-	const plugins = targets
-		.filter(
-			( { feature }, index ) =>
-				switches[ index ].type === 'plugin' &&
-				! failedIndexes.has( index ) &&
-				feature.plugin_name &&
-				feature.plugin_name !== feature.name
-		)
+function describeDeactivatedPlugins( turnedOff: FeatureState[] ): string {
+	const plugins = turnedOff
+		.filter( ( { feature } ) => feature.plugin_name && feature.plugin_name !== feature.name )
 		.map( ( { feature } ) => feature.plugin_name );
 
 	if ( ! plugins.length ) {
@@ -197,7 +185,12 @@ export function useBulkFeatureSwitch() {
 					);
 					const plugins = active
 						? ''
-						: describeDeactivatedPlugins( targets, switches, failedIndexes );
+						: describeDeactivatedPlugins(
+								targets.filter(
+									( _, index ) =>
+										switches[ index ].type === 'plugin' && ! failedIndexes.has( index )
+								)
+							);
 					createSuccessNotice(
 						active ? activated : [ deactivated, plugins ].filter( Boolean ).join( ' ' ),
 						{ type: 'snackbar' }
