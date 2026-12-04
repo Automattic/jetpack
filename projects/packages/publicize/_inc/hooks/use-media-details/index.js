@@ -44,7 +44,8 @@ const getMediaDetails = async media => {
 
 	let metaData = {
 		mime: media.mime_type,
-		fileSize: media.media_details.filesize,
+		// Uploads from before WordPress 6.0 have no size in their metadata; core's top-level `filesize` measures the file.
+		fileSize: media.media_details?.filesize ?? media.filesize,
 		length: media.media_details?.length,
 	};
 

@@ -42,6 +42,8 @@ const INVALID_TYPES = [ 'imagejpg', 'image/tgif', 'video/mp5', '', null ];
 const VALID_MEDIA_ALL = [
 	{ metaData: { mime: 'image/jpg', fileSize: 40 }, mediaData: { width: 400, height: 500 } },
 	{ metaData: { mime: 'image/jpeg', fileSize: 20 }, mediaData: { width: 400, height: 500 } },
+	// Size unknown: WordPress.com checks it when sharing.
+	{ metaData: { mime: 'image/jpeg' }, mediaData: { width: 400, height: 500 } },
 ];
 const ALLOWED_MEDIA_TYPES_ALL = [
 	'image/jpeg',

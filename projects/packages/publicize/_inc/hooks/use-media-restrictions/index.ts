@@ -85,7 +85,8 @@ const getImageValidationError = ( sizeInMb, width, height, imageLimits ) => {
 		return DIMENSION_ERROR;
 	}
 
-	return ! sizeInMb || sizeInMb > maxSize ? FILE_SIZE_ERROR : null;
+	// An unknown size is not "too big": WordPress.com checks the real size when sharing and shrinks images it can convert.
+	return sizeInMb > maxSize ? FILE_SIZE_ERROR : null;
 };
 
 /**

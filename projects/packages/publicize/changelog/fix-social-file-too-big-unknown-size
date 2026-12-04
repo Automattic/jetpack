@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Block editor: Stop reporting images as too big to share when their file size isn't stored, such as uploads from before WordPress 6.0.
