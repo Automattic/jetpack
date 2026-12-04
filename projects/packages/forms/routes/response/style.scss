@@ -73,7 +73,8 @@
 	overflow: hidden;
 
 	.jp-forms__inbox-response-meta,
-	.jp-forms__inbox-response-data {
+	.jp-forms__inbox-response-data,
+	.jp-forms__feedback-comments {
 		padding-inline: 24px;
 	}
 
@@ -225,7 +226,8 @@
 
 		// With the card frame gone the gutter just narrows the text.
 		.jp-forms__inbox-response-meta,
-		.jp-forms__inbox-response-data {
+		.jp-forms__inbox-response-data,
+		.jp-forms__feedback-comments {
 			padding-inline: 0;
 		}
 	}
