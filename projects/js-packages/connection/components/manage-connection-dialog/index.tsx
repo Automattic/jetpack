@@ -43,7 +43,7 @@ interface ManageConnectionDialogProps {
 	/**
 	 * Ignored: the dialog reads the viewer from the `jetpack-connection` store.
 	 *
-	 * @deprecated $$next-version$$
+	 * @deprecated 2.21.2
 	 */
 	connectedUser?: UserConnectionData;
 	/** ID of the currently connected site. */
