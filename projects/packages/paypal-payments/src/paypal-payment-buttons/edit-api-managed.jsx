@@ -588,33 +588,25 @@ export default function ApiManagedEdit( {
 		} );
 	};
 
-	// A saved link opens on its details; the form is a menu click away. A link
-	// with something to fix opens on the form instead, or the error would be
-	// hidden behind a view that cannot show it. Decided once, as the block first
-	// sees the link - re-reading validity every render would pull the form away
-	// on the keystroke that fixes the error.
-	const formIsValid = useRef( isFormValid );
-	formIsValid.current = isFormValid;
-	const [ isEditing, setIsEditing ] = useState( ! isFormValid );
+	// A saved link opens on its details; the form is a menu click away.
+	const [ isEditing, setIsEditing ] = useState( false );
 	// Set by toolbar Change item. Opens Change item after the form closes.
 	const leaveToPicker = useRef( false );
 	// A saved link can be switched for another of the account's links from its
 	// details menu. A new link, however it arrived, closes the picker.
 	const [ isSwitching, setIsSwitching ] = useState( false );
 	useEffect( () => {
-		setIsEditing( ! formIsValid.current );
+		setIsEditing( false );
 		setIsSwitching( false );
 		setShowUnsavedConfirm( false );
 		leaveToPicker.current = false;
 	}, [ resourceId ] );
-	// An undo, or a read writing back a value that fails validation, can break the
-	// link later on, and the details have nowhere to show it. Opening only, so the
-	// form stays put while the merchant works through the error.
+	// A link with errors opens the form, where they show. Only while PayPal is connected.
 	useEffect( () => {
-		if ( ! isFormValid ) {
+		if ( isConnected && ! isFormValid ) {
 			setIsEditing( true );
 		}
-	}, [ isFormValid ] );
+	}, [ isConnected, isFormValid, resourceId ] );
 	const showDetails = hasButton && ! isEditing;
 	const showSwitch = hasButton && isSwitching;
 
