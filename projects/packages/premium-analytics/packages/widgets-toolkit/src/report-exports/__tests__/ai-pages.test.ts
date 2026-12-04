@@ -1,7 +1,16 @@
 /**
+ * External dependencies
+ */
+import { queryClient, type ReportParams } from '@jetpack-premium-analytics/data';
+import apiFetch from '@wordpress/api-fetch';
+/**
  * Internal dependencies
  */
-import { buildAiPageRecords } from '../ai-pages';
+import { aiPagesCsvExporter, buildAiPageRecords } from '../ai-pages';
+
+jest.mock( '@wordpress/api-fetch' );
+
+const mockApiFetch = apiFetch as unknown as jest.Mock;
 
 describe( 'buildAiPageRecords', () => {
 	it.each( [
@@ -23,5 +32,38 @@ describe( 'buildAiPageRecords', () => {
 		expect( buildAiPageRecords( [ { url: '/caf%C3%A9/', requests: 1 } ] )[ 0 ].label ).toBe(
 			'/café/'
 		);
+	} );
+} );
+
+describe( 'aiPagesCsvExporter', () => {
+	beforeEach( () => {
+		jest.useFakeTimers();
+		queryClient.clear();
+		mockApiFetch.mockReset();
+		mockApiFetch.mockResolvedValue( [ { url: '/caf%C3%A9/', ai_requests: '120' } ] );
+	} );
+
+	afterEach( () => {
+		jest.useRealTimers();
+	} );
+
+	it( 'exports every page the template serves, not the widget’s ten', async () => {
+		const items = await aiPagesCsvExporter.fetchItems( {
+			from: '2026-11-01',
+			to: '2026-11-07',
+			interval: 'day',
+		} as ReportParams );
+		const columns = aiPagesCsvExporter.getColumns();
+
+		expect( mockApiFetch.mock.calls[ 0 ][ 0 ].path ).toContain( 'limit=1000' );
+		expect( [
+			columns.map( column => column.label ),
+			...aiPagesCsvExporter
+				.toCsvRows( items )
+				.map( row => columns.map( column => column.getValue( row ) ) ),
+		] ).toEqual( [
+			[ 'Page', 'Requests' ],
+			[ '/café/', 120 ],
+		] );
 	} );
 } );
