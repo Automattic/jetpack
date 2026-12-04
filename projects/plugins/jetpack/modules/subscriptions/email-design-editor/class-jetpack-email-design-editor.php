@@ -427,7 +427,12 @@ class Jetpack_Email_Design_Editor {
 				display: flex;
 				align-items: center;
 				justify-content: center;
+				text-align: center;
 				background-color: rgba(255, 255, 255, 0.82);
+			}
+			/* Progress\'s default width wraps the label; leave room for longer translations. */
+			#' . self::HANDLE . ' .jetpack-email-design-reset-overlay__progress {
+				width: min(360px, calc(100% - 32px));
 			}
 			/* The screen is styles-only: the root block editing mode is `disabled`, so nothing is
 			   insertable and core filters disabled blocks out of List View. Drop when blocks land. NL-1086. */
