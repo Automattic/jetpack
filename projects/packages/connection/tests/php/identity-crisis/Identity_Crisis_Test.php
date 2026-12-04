@@ -2203,10 +2203,10 @@ class Identity_Crisis_Test extends BaseTestCase {
 	}
 
 	/**
-	 * With the new screen, the admin bar item ignores a plugin's own label.
+	 * With the new screen, the admin bar item shows the connected plugins' logos instead of a plugin's own label.
 	 *
-	 * @param bool   $use_new_screen Whether the `connection-idc-screen` flag is on.
-	 * @param string $expected       The label.
+	 * @param bool     $use_new_screen Whether the `connection-idc-screen` flag is on.
+	 * @param string[] $expected       Fragments the item's title contains.
 	 *
 	 * @dataProvider data_provider_test_admin_bar_button_label
 	 */
@@ -2227,7 +2227,10 @@ class Identity_Crisis_Test extends BaseTestCase {
 
 		$node = $this->render_admin_bar_button();
 
-		$this->assertStringContainsString( $expected, $node->title );
+		foreach ( $expected as $fragment ) {
+			$this->assertStringContainsString( $fragment, $node->title );
+		}
+		$this->assertSame( ! $use_new_screen, false !== strpos( $node->title, 'WooPayments' ) );
 	}
 
 	/**
@@ -2237,8 +2240,8 @@ class Identity_Crisis_Test extends BaseTestCase {
 	 */
 	public static function data_provider_test_admin_bar_button_label() {
 		return array(
-			'old screen' => array( false, 'WooPayments Safe Mode' ),
-			'new screen' => array( true, 'Jetpack Connection Safe Mode' ),
+			'old screen' => array( false, array( 'WooPayments Safe Mode' ) ),
+			'new screen' => array( true, array( 'images/jetpack-connect.svg', '>Safe Mode<', '<span class="screen-reader-text">Jetpack Connection Safe Mode</span>' ) ),
 		);
 	}
 
