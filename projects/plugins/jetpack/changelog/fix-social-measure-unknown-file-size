@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Social: Check the size of media with no recorded file size by reading it from the file's URL.
+Social: Check media with no recorded file size against each network's limits, instead of asking to upload it again.

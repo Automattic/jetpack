@@ -1,6 +1,6 @@
 import { store as coreStore } from '@wordpress/core-data';
 import { useSelect } from '@wordpress/data';
-import { useCallback, useEffect, useState } from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 
 /**
  * Get meta data from a VideoPress video.
@@ -31,22 +31,30 @@ const getVideoPressMetadata = async video => {
 	};
 };
 
+// One request per file: several sidebar hooks load the same media at once.
+const fileSizeRequests = new Map();
+
 /**
  * Get a file's size from its URL, for media WordPress could not measure.
  *
  * @param {string} url - The file URL.
  * @return {Promise<number|undefined>} The size in bytes, if the server reports it.
  */
-const getFileSizeFromUrl = async url => {
-	try {
-		const response = await fetch( url, { method: 'HEAD' } );
-		const size = Number( response.headers.get( 'content-length' ) );
-
-		return response.ok && size > 0 ? size : undefined;
-	} catch {
-		// A host that blocks cross-origin requests leaves the size unknown.
-		return undefined;
+const getFileSizeFromUrl = url => {
+	if ( ! fileSizeRequests.has( url ) ) {
+		fileSizeRequests.set(
+			url,
+			fetch( url, { method: 'HEAD' } )
+				.then( response => {
+					const size = Number( response.headers.get( 'content-length' ) );
+					return response.ok && size > 0 ? size : undefined;
+				} )
+				// A host that blocks cross-origin requests leaves the size unknown.
+				.catch( () => undefined )
+		);
 	}
+
+	return fileSizeRequests.get( url );
 };
 
 /**
@@ -139,18 +147,18 @@ export default function useMediaDetails( mediaId = null ) {
 		[ mediaId ]
 	);
 
-	const getAsyncDetails = useCallback( async () => {
-		try {
-			const details = await getMediaDetails( mediaObject );
-			setMediaDetails( [ details ?? {} ] );
-		} catch {
-			setMediaDetails( [ {} ] );
-		}
-	}, [ mediaObject ] );
-
 	useEffect( () => {
-		getAsyncDetails();
-	}, [ getAsyncDetails ] );
+		// Drop a result that arrives after the media has changed or the component is gone.
+		let isCurrent = true;
+
+		getMediaDetails( mediaObject )
+			.then( details => isCurrent && setMediaDetails( [ details ?? {} ] ) )
+			.catch( () => isCurrent && setMediaDetails( [ {} ] ) );
+
+		return () => {
+			isCurrent = false;
+		};
+	}, [ mediaObject ] );
 
 	// Media was resolved but the attachment doesn't exist (deleted)
 	const isNotFound = mediaObject === null && !! mediaId;
