@@ -52,6 +52,10 @@ const goToPage = async ( user: ReturnType< typeof userEvent.setup >, page: numbe
 };
 
 describe( 'WidgetDataTable', () => {
+	afterEach( () => {
+		jest.useRealTimers();
+	} );
+
 	it( 'starts from the view it is given', () => {
 		render(
 			table( 3, {
@@ -121,7 +125,8 @@ describe( 'WidgetDataTable', () => {
 	} );
 
 	it( 'reports the sort to the widget, and keeps the search and the page to itself', async () => {
-		const user = userEvent.setup();
+		jest.useFakeTimers();
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		const onChangeSettings = jest.fn();
 		render(
 			table( 25, {
