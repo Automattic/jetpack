@@ -117,7 +117,15 @@ class Reply_To_Controller extends WP_REST_Controller {
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( $this, 'receive_confirmed_email' ),
 				'permission_callback' => array( Rest_Authentication::class, 'is_signed_with_blog_token' ),
-				'args'                => $email_arg,
+				'args'                => array_merge(
+					$email_arg,
+					array(
+						'expected_reply_to' => array(
+							'type' => 'string',
+							'enum' => array( 'comment', 'author', 'no-reply', 'custom' ),
+						),
+					)
+				),
 			)
 		);
 	}
@@ -166,7 +174,14 @@ class Reply_To_Controller extends WP_REST_Controller {
 	 * @return array|WP_Error
 	 */
 	public function send_confirmation( $request ) {
-		return $this->request_wpcom( 'POST', array( 'email' => $request->get_param( 'email' ) ) );
+		// WordPress.com treats the confirmation as cancelled once the site's saved option differs from this.
+		return $this->request_wpcom(
+			'POST',
+			array(
+				'email'    => $request->get_param( 'email' ),
+				'reply_to' => $this->local_state()['reply_to'],
+			)
+		);
 	}
 
 	/**
@@ -181,6 +196,8 @@ class Reply_To_Controller extends WP_REST_Controller {
 	/**
 	 * Store an address WordPress.com has confirmed, and start sending replies to it.
 	 *
+	 * WordPress.com marks the address confirmed only when the response echoes `reply_to: custom` and the same `email`.
+	 *
 	 * @param WP_REST_Request $request Request signed with the blog token.
 	 * @return array|WP_Error
 	 */
@@ -188,6 +205,12 @@ class Reply_To_Controller extends WP_REST_Controller {
 		$email = $request->get_param( 'email' );
 		if ( ! is_string( $email ) || ! is_email( $email ) ) {
 			return new WP_Error( 'invalid_email', __( 'Invalid email address.', 'jetpack-newsletter' ), array( 'status' => 400 ) );
+		}
+
+		// The admin picked another option after the email was sent, and that change may not have synced yet.
+		$expected = $request->get_param( 'expected_reply_to' );
+		if ( null !== $expected && $expected !== $this->local_state()['reply_to'] ) {
+			return new WP_Error( 'reply_to_changed', __( 'The reply-to setting changed after this confirmation was requested.', 'jetpack-newsletter' ), array( 'status' => 409 ) );
 		}
 
 		// Do not reorder: saving `custom` is only valid once the address is stored.

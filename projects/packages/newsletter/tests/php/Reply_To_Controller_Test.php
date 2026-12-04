@@ -85,6 +85,69 @@ class Reply_To_Controller_Test extends BaseTestCase {
 		);
 	}
 
+	/**
+	 * A confirmation only applies while the site's reply-to setting is what it was when the email was sent.
+	 *
+	 * @param string $expected Reply-to WordPress.com recorded at send time.
+	 * @param bool   $applies  Whether the address should be stored.
+	 * @dataProvider provide_expected_reply_to
+	 */
+	#[DataProvider( 'provide_expected_reply_to' )]
+	public function test_receive_confirmed_email_checks_the_expected_reply_to( $expected, $applies ) {
+		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'author' );
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_param( 'email', 'replies@example.com' );
+		$request->set_param( 'expected_reply_to', $expected );
+
+		$result = $this->controller->receive_confirmed_email( $request );
+
+		$this->assertSame( $applies, ! is_wp_error( $result ) );
+		$this->assertSame( $applies ? 'custom' : 'author', get_option( Reply_To_Controller::REPLY_TO_OPTION ) );
+	}
+
+	/**
+	 * Expected reply-to values against a site saved as `author`.
+	 *
+	 * @return array
+	 */
+	public static function provide_expected_reply_to() {
+		return array(
+			'unchanged' => array( 'author', true ),
+			'changed'   => array( 'no-reply', false ),
+		);
+	}
+
+	public function test_send_confirmation_tells_wpcom_the_saved_reply_to() {
+		$this->connect_user( $this->login_as_admin() );
+		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'no-reply' );
+		$body = null;
+		add_filter(
+			'pre_http_request',
+			function ( $preempt, $args ) use ( &$body ) {
+				unset( $preempt );
+				$body = json_decode( $args['body'], true );
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => '{}',
+				);
+			},
+			10,
+			2
+		);
+
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_param( 'email', 'hello@example.com' );
+		$this->controller->send_confirmation( $request );
+
+		$this->assertSame(
+			array(
+				'email'    => 'hello@example.com',
+				'reply_to' => 'no-reply',
+			),
+			$body
+		);
+	}
+
 	public function test_receive_confirmed_email_rejects_invalid_address_without_writing() {
 		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'author' );
 		$request = new WP_REST_Request( 'POST' );
