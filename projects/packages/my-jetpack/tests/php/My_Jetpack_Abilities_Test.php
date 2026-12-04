@@ -347,17 +347,24 @@ class My_Jetpack_Abilities_Test extends TestCase {
 	/**
 	 * Connect the site and fail WordPress.com requests whose URL contains a string.
 	 *
-	 * @param string $failing_path Part of the URL to fail, such as /upgrades.
+	 * @param string      $failing_path Part of the URL to fail, such as /upgrades.
+	 * @param string|null $bad_body     Answer 200 with this body instead of failing the request.
 	 */
-	private function connect_and_fail_requests_to( $failing_path ) {
+	private function connect_and_fail_requests_to( $failing_path, $bad_body = null ) {
 		( new Tokens() )->update_blog_token( 'test.test' );
 		Jetpack_Options::update_option( 'id', 123 );
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
 		add_filter(
 			'pre_http_request',
-			static function ( $pre, $args, $url ) use ( $failing_path ) {
-				if ( false !== strpos( $url, $failing_path ) ) {
+			static function ( $pre, $args, $url ) use ( $failing_path, $bad_body ) {
+				if ( false !== strpos( $url, $failing_path ) && null === $bad_body ) {
 					return new WP_Error( 'http_request_failed', 'Simulated WPCOM failure.' );
+				}
+				if ( false !== strpos( $url, $failing_path ) ) {
+					return array(
+						'response' => array( 'code' => 200 ),
+						'body'     => $bad_body,
+					);
 				}
 				return array(
 					'response' => array( 'code' => 200 ),
@@ -372,11 +379,12 @@ class My_Jetpack_Abilities_Test extends TestCase {
 	/**
 	 * @dataProvider failing_lookups
 	 *
-	 * @param string $failing_path WordPress.com path that fails.
+	 * @param string      $failing_path WordPress.com path that fails.
+	 * @param string|null $bad_body     Body of a 200 answer that can't be used, or null for a failed request.
 	 */
 	#[DataProvider( 'failing_lookups' )]
-	public function test_returns_an_error_when_wordpress_com_plans_cannot_be_read( $failing_path ) {
-		$this->connect_and_fail_requests_to( $failing_path );
+	public function test_returns_an_error_when_wordpress_com_plans_cannot_be_read( $failing_path, $bad_body ) {
+		$this->connect_and_fail_requests_to( $failing_path, $bad_body );
 
 		$result = My_Jetpack_Abilities::list_products();
 
@@ -386,14 +394,16 @@ class My_Jetpack_Abilities_Test extends TestCase {
 	}
 
 	/**
-	 * WordPress.com path that fails.
+	 * WordPress.com path that fails, and how.
 	 *
 	 * @return array
 	 */
 	public static function failing_lookups() {
 		return array(
-			'purchases' => array( '/upgrades' ),
-			'features'  => array( '/features' ),
+			'purchases unreachable' => array( '/upgrades', null ),
+			'features unreachable'  => array( '/features', null ),
+			'purchases unreadable'  => array( '/upgrades', '{"error":"unknown"}' ),
+			'features unreadable'   => array( '/features', '{"active":null,"available":null}' ),
 		);
 	}
 
