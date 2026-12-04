@@ -1,8 +1,8 @@
 /**
  * Marketplace cards on Add Plugins, on the tab and in search results.
  *
- * The cards are core's `.plugin-card`, laid out by core's CSS. This only styles
- * the label and the price in each card's bottom strip.
+ * The cards are core's `.plugin-card`, laid out by core's CSS. This styles the
+ * label and price in each card's bottom strip, and the search form by the tabs.
  */
 
 .wpcom-marketplace-card__headline,
@@ -119,4 +119,20 @@
 	font-size: 11px;
 	font-weight: 600;
 	line-height: 1.45;
+}
+
+/*
+ * Our extra tabs can push core's search form onto its own row, flush against
+ * the tabs and the bar's edge. The margins line it up with the tab labels.
+ */
+.plugin-install-php .wp-filter .search-form.search-plugins {
+	margin-block: 10px;
+}
+
+/* Below this, core stretches the form to the bar's full width. */
+@media screen and (min-width: 783px) {
+
+	.plugin-install-php .wp-filter .search-form.search-plugins {
+		margin-inline-start: 10px;
+	}
 }
