@@ -198,6 +198,19 @@ export const VARIANT_ERROR_FIELDS = {
 };
 
 /**
+ * Whether a name turns up more than once in a list.
+ *
+ * PayPal rejects a repeat, and it ignores case, so "Red" and "red" are one name.
+ *
+ * @param {Array}  names - Trimmed, lowercased names.
+ * @param {string} name  - The name to look for.
+ * @return {boolean} True when it appears more than once.
+ */
+function isRepeated( names, name ) {
+	return names.indexOf( name ) !== names.lastIndexOf( name );
+}
+
+/**
  * Validate variant data.
  *
  * Errors carry the group and option they belong to so the builder can render each
@@ -214,14 +227,22 @@ export function validateVariants( enabled, variants, currencyCode = 'USD' ) {
 	}
 
 	const errors = [];
+	const names = variants.dimensions.map( dim => dim.name?.trim().toLowerCase() );
 
 	variants.dimensions.forEach( ( dim, i ) => {
-		if ( ! dim.name?.trim() ) {
+		if ( ! names[ i ] ) {
 			errors.push( {
 				group: i,
 				option: null,
 				field: VARIANT_ERROR_FIELDS.NAME,
 				message: __( 'Variant name is required.', 'jetpack-paypal-payments' ),
+			} );
+		} else if ( isRepeated( names, names[ i ] ) ) {
+			errors.push( {
+				group: i,
+				option: null,
+				field: VARIANT_ERROR_FIELDS.NAME,
+				message: __( 'That variant name is already in use.', 'jetpack-paypal-payments' ),
 			} );
 		}
 
@@ -236,13 +257,23 @@ export function validateVariants( enabled, variants, currencyCode = 'USD' ) {
 			} );
 		}
 
+		// Option names only need to differ within their own variant.
+		const labels = ( dim.options || [] ).map( opt => opt.label?.trim().toLowerCase() );
+
 		dim.options?.forEach( ( opt, j ) => {
-			if ( ! opt.label?.trim() ) {
+			if ( ! labels[ j ] ) {
 				errors.push( {
 					group: i,
 					option: j,
 					field: VARIANT_ERROR_FIELDS.LABEL,
 					message: __( 'Option name is required.', 'jetpack-paypal-payments' ),
+				} );
+			} else if ( isRepeated( labels, labels[ j ] ) ) {
+				errors.push( {
+					group: i,
+					option: j,
+					field: VARIANT_ERROR_FIELDS.LABEL,
+					message: __( 'That option name is already in use.', 'jetpack-paypal-payments' ),
 				} );
 			}
 

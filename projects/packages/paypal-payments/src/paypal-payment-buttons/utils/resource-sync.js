@@ -337,6 +337,33 @@ export function withCurrency( variants, currencyCode ) {
 }
 
 /**
+ * Trim the space around each variant and option name.
+ *
+ * PayPal stores names trimmed, so a block that keeps the spaces shows the
+ * "updated elsewhere" notice on its next open.
+ *
+ * @param {object} variants - The variants data.
+ * @return {object} Variants with every name and label trimmed.
+ */
+export function withTrimmedNames( variants ) {
+	if ( ! variants?.dimensions?.length ) {
+		return variants;
+	}
+
+	return {
+		...variants,
+		dimensions: variants.dimensions.map( dim => ( {
+			...dim,
+			name: ( dim.name ?? '' ).trim(),
+			options: ( dim.options || [] ).map( opt => ( {
+				...opt,
+				label: ( opt.label ?? '' ).trim(),
+			} ) ),
+		} ) ),
+	};
+}
+
+/**
  * Whether two attribute values mean the same thing.
  *
  * @param {string} key - Attribute name.
