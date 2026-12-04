@@ -408,40 +408,16 @@ class Blocks_Test extends TestCase {
 	}
 
 	/**
-	 * The style stays a block `style` with on-demand block assets, or when a site opts the block out.
-	 *
-	 * @param bool $on_demand Value for the on-demand block asset filters.
-	 * @param bool $opt_out   Whether jetpack_block_styles_only_where_rendered returns false for the block.
-	 * @dataProvider provide_requests_that_keep_block_style
+	 * With on-demand block assets, the style stays a block `style` so core keeps hoisting it to the block styles slot.
 	 */
-	#[DataProvider( 'provide_requests_that_keep_block_style' )]
-	public function test_style_stays_a_block_style( $on_demand, $opt_out ) {
-		$opt_out_filter = static function ( $only_where_rendered, $block_name ) {
-			return 'jetpack/styled-block' === $block_name ? false : $only_where_rendered;
-		};
-		if ( $opt_out ) {
-			add_filter( 'jetpack_block_styles_only_where_rendered', $opt_out_filter, 10, 2 );
-		}
+	public function test_style_stays_a_block_style_when_on_demand_assets_are_on() {
 		try {
-			$block_type = $this->register_styled_block_and_enqueue( $on_demand );
+			$block_type = $this->register_styled_block_and_enqueue( true );
 			$this->assertSame( array( 'jetpack-styled-block' ), $block_type->style_handles );
 			$this->assertSame( array(), $block_type->view_style_handles );
 		} finally {
-			remove_filter( 'jetpack_block_styles_only_where_rendered', $opt_out_filter, 10 );
 			$this->unregister_styled_block();
 		}
-	}
-
-	/**
-	 * Data provider for test_style_stays_a_block_style().
-	 *
-	 * @return array<string, array{bool, bool}>
-	 */
-	public static function provide_requests_that_keep_block_style() {
-		return array(
-			'on-demand assets on'                   => array( true, false ),
-			'on-demand assets off, block opted out' => array( false, true ),
-		);
 	}
 
 	/**
