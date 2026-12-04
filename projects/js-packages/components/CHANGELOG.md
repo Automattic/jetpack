@@ -2,6 +2,21 @@
 
 ### This is a list detailing changes for the Jetpack RNA Components package releases.
 
+## [8.0.1] - 2026-12-01
+### Changed
+- Update package dependencies. [#55595]
+
+## [8.0.0] - 2026-11-30
+### Added
+- Add an optional `closeOnClickOutsideExceptRef` prop to `IconTooltip`, for a caller's own field whose clicks shouldn't close the tooltip. Escape still closes the tooltip while focus is in that field. [#54943]
+- Footer: Add a `showFeaturesLink` prop so a page that already links to Features can leave it out of the footer. [#55266]
+
+### Removed
+- Remove the unused `H2` heading component; use `Text` with `variant="headline-medium"` instead. [#55439]
+
+### Fixed
+- Media library: Skip the scripts and styles the page already loaded, even when they were concatenated. [#55349]
+
 ## [7.1.0] - 2026-11-23
 ### Added
 - Add loadMediaLibrary(), which loads the WordPress media library when a dashboard first opens it. [#55120]
@@ -2086,6 +2101,8 @@
 ### Changed
 - Update node version requirement to 14.16.1
 
+[8.0.1]: https://github.com/Automattic/jetpack-components/compare/8.0.0...8.0.1
+[8.0.0]: https://github.com/Automattic/jetpack-components/compare/7.1.0...8.0.0
 [7.1.0]: https://github.com/Automattic/jetpack-components/compare/7.0.0...7.1.0
 [7.0.0]: https://github.com/Automattic/jetpack-components/compare/6.3.0...7.0.0
 [6.3.0]: https://github.com/Automattic/jetpack-components/compare/6.2.1...6.3.0

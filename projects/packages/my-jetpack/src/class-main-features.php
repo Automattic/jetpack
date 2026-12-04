@@ -106,6 +106,8 @@ class Main_Features {
 			return $definitions[ $locale ];
 		}
 
+		$is_wpcom_platform = ( new Host() )->is_wpcom_platform();
+
 		$definitions[ $locale ] = array(
 			'activity-log'      => array(
 				'info_url'         => 'https://jetpack.com/security/activity-log/',
@@ -122,9 +124,10 @@ class Main_Features {
 					__( 'Your 20 most recent events', 'jetpack-my-jetpack' ),
 					__( 'Who changed what, from posts to plugin updates and logins', 'jetpack-my-jetpack' ),
 				),
-				'paid_highlights'  => array(
-					__( '30 days of history with VaultPress Backup or Jetpack Security, a full year with Jetpack Complete', 'jetpack-my-jetpack' ),
-					__( 'Filter events by activity type and date range', 'jetpack-my-jetpack' ),
+				// WordPress.com does not sell the bundles that the history line names.
+				'paid_highlights'  => array_merge(
+					$is_wpcom_platform ? array() : array( __( '30 days of history with VaultPress Backup or Jetpack Security, a full year with Jetpack Complete', 'jetpack-my-jetpack' ) ),
+					array( __( 'Filter events by activity type and date range', 'jetpack-my-jetpack' ) )
 				),
 				'delivery'         => array(
 					'jetpack' => true,
@@ -308,22 +311,34 @@ class Main_Features {
 				'info_url'                 => 'https://jetpack.com/forms/',
 				'docs_url'                 => 'https://jetpack.com/support/jetpack-blocks/contact-form/',
 				'name'                     => __( 'Forms', 'jetpack-my-jetpack' ),
-				'description'              => __( 'From quick contact forms to multistep surveys, everything you need is included.', 'jetpack-my-jetpack' ),
-				'long_description'         => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. Upgrade to add secure file uploads that keep harmful files off your server.', 'jetpack-my-jetpack' ),
+				// WordPress.com plans sell multi-step forms, conditional logic and integrations with file uploads; self-hosted Jetpack gives them away.
+				'description'              => $is_wpcom_platform
+					? __( 'Build contact forms and get every response by email and in your dashboard.', 'jetpack-my-jetpack' )
+					: __( 'From quick contact forms to multistep surveys, everything you need is included.', 'jetpack-my-jetpack' ),
+				'long_description'         => $is_wpcom_platform
+					? __( 'Get every response by email and in your dashboard, with no limit on responses. Upgrade your plan to add file uploads, multi-step forms, conditional logic and integrations.', 'jetpack-my-jetpack' )
+					: __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. Upgrade to add secure file uploads that keep harmful files off your server.', 'jetpack-my-jetpack' ),
 				'offline_long_description' => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. File uploads, AI, Google Sheets and push notifications need a WordPress.com connection.', 'jetpack-my-jetpack' ),
 				'icon'                     => 'list-bullets',
 				'product'                  => 'jetpack-forms',
 				'off_pages'                => array( 'jetpack-forms-responses-wp-admin', 'jetpack-forms-admin' ),
 				'essential'                => true,
-				'free_highlights'          => array(
-					__( 'Unlimited responses, by email and in your dashboard', 'jetpack-my-jetpack' ),
-					__( 'Multi-step forms with a progress bar', 'jetpack-my-jetpack' ),
+				'free_highlights'          => array_merge(
+					array( __( 'Unlimited responses, by email and in your dashboard', 'jetpack-my-jetpack' ) ),
+					$is_wpcom_platform ? array() : array( __( 'Multi-step forms with a progress bar', 'jetpack-my-jetpack' ) )
 				),
-				'paid_highlights'          => array(
-					__( 'Secure file uploads that keep harmful files off your server', 'jetpack-my-jetpack' ),
-					__( 'Visitors’ files stay private, visible only to you and your editors', 'jetpack-my-jetpack' ),
-					__( 'Up to 10 files per field, 20 MB each', 'jetpack-my-jetpack' ),
-				),
+				'paid_highlights'          => $is_wpcom_platform
+					? array(
+						__( 'Secure file uploads that keep harmful files off your server', 'jetpack-my-jetpack' ),
+						__( 'Multi-step forms with a progress bar', 'jetpack-my-jetpack' ),
+						__( 'Fields that show or hide based on earlier answers', 'jetpack-my-jetpack' ),
+						__( 'Send responses to Google Sheets, Salesforce and other apps, or to a webhook', 'jetpack-my-jetpack' ),
+					)
+					: array(
+						__( 'Secure file uploads that keep harmful files off your server', 'jetpack-my-jetpack' ),
+						__( 'Visitors’ files stay private, visible only to you and your editors', 'jetpack-my-jetpack' ),
+						__( 'Up to 10 files per field, 20 MB each', 'jetpack-my-jetpack' ),
+					),
 				'delivery'                 => array(
 					'jetpack' => true,
 					'plugin'  => '',
@@ -374,18 +389,25 @@ class Main_Features {
 				'module'           => 'subscriptions',
 				'off_pages'        => array( 'jetpack-newsletter' ),
 				'needs_account'    => true,
-				'free_highlights'  => array(
-					__( 'No limit on subscribers or email sends', 'jetpack-my-jetpack' ),
-					__( 'Import up to 100 subscribers', 'jetpack-my-jetpack' ),
-					__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-my-jetpack' ),
-					__( 'New subscribers from the WordPress.com Reader', 'jetpack-my-jetpack' ),
-					/* translators: %d is the percentage fee, such as 10. */
-					sprintf( __( 'Paid newsletter with a %d%% fee on subscriptions', 'jetpack-my-jetpack' ), 10 ),
+				// No fee lines on WordPress.com, where the plan sets the fee (as in Monetize).
+				'free_highlights'  => array_merge(
+					array(
+						__( 'No limit on subscribers or email sends', 'jetpack-my-jetpack' ),
+						__( 'Import up to 100 subscribers', 'jetpack-my-jetpack' ),
+						__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-my-jetpack' ),
+						__( 'New subscribers from the WordPress.com Reader', 'jetpack-my-jetpack' ),
+					),
+					$is_wpcom_platform ? array() : array(
+						/* translators: %d is the percentage fee, such as 10. */
+						sprintf( __( 'Paid newsletter with a %d%% fee on subscriptions', 'jetpack-my-jetpack' ), 10 ),
+					)
 				),
-				'paid_highlights'  => array(
-					__( 'Import as many subscribers as you like', 'jetpack-my-jetpack' ),
-					/* translators: %d is the percentage fee, such as 10. */
-					sprintf( __( 'Paid newsletter with a %d%% fee on subscriptions', 'jetpack-my-jetpack' ), 2 ),
+				'paid_highlights'  => array_merge(
+					array( __( 'Import as many subscribers as you like', 'jetpack-my-jetpack' ) ),
+					$is_wpcom_platform ? array() : array(
+						/* translators: %d is the percentage fee, such as 10. */
+						sprintf( __( 'Paid newsletter with a %d%% fee on subscriptions', 'jetpack-my-jetpack' ), 2 ),
+					)
 				),
 				'delivery'         => array(
 					'jetpack' => true,
@@ -393,6 +415,8 @@ class Main_Features {
 					'free'    => true,
 				),
 				'plans'            => array( 'growth', 'pro', 'complete' ),
+				// Every WordPress.com plan can run a paid newsletter; the plan sets the fee.
+				'paid_feature'     => $is_wpcom_platform ? 'recurring-payments' : '',
 			),
 			'podcast'           => array(
 				'info_url'         => 'https://jetpack.com/podcast/',
@@ -448,7 +472,7 @@ class Main_Features {
 					__( 'Instant email alerts when a threat is found', 'jetpack-my-jetpack' ),
 				),
 				'delivery'         => array(
-					// Never on WordPress.com Simple, whose partial bootstrap skips the module's flag.
+					// Never on WordPress.com Simple, where jetpack-mu-wpcom shows its own Protect page.
 					'jetpack'     => ! ( new Host() )->is_wpcom_simple() && Products\Protect::is_dashboard_module_available(),
 					'plugin'      => 'jetpack-protect',
 					'plugin_name' => __( 'Jetpack Protect', 'jetpack-my-jetpack' ),
@@ -659,14 +683,24 @@ class Main_Features {
 		 * @since 6.14.0
 		 * @since 6.16.0 No longer reads `manage_url`; a feature's manage link is always My Jetpack's own.
 		 * @since 6.19.0 Also asked for the purchase links of the feature's product, with the Overview as `back_url`.
-		 * @since $$next-version$$ An empty `url` offers nothing to buy.
+		 * @since 6.20.0 An empty `url` offers nothing to buy.
+		 * @since $$next-version$$ Passes `source`, which names My Jetpack as the origin of the link.
 		 *
 		 * @param array  $upgrade          `path` (a My Jetpack route) and `name` (the product sold), both empty when nothing is,
-		 *                                 and `back_url`, the admin page the link is on, for a host flow to return to.
+		 *                                 `back_url`, the admin page the link is on, for a host flow to return to,
+		 *                                 and `source`, where the link comes from, for a host to attribute a purchase.
 		 * @param string $slug             The My Jetpack feature slug.
 		 * @param bool   $site_has_feature Whether the site already has the feature.
 		 */
-		$filtered = apply_filters( 'jetpack_feature_upgrade', $upgrade + array( 'back_url' => admin_url( 'admin.php?page=my-jetpack' . $back_route ) ), $slug, $site_has_feature );
+		$filtered = apply_filters(
+			'jetpack_feature_upgrade',
+			$upgrade + array(
+				'back_url' => admin_url( 'admin.php?page=my-jetpack' . $back_route ),
+				'source'   => 'my-jetpack',
+			),
+			$slug,
+			$site_has_feature
+		);
 
 		if ( ! is_array( $filtered ) ) {
 			return $upgrade;
@@ -700,10 +734,34 @@ class Main_Features {
 	}
 
 	/**
+	 * Let a host send a feature's documentation link to its own support site.
+	 *
+	 * @param string $docs_url The catalog's documentation URL.
+	 * @param string $slug     The My Jetpack feature slug.
+	 * @return string The host's address when it is a web address, else the catalog's.
+	 */
+	private static function filter_docs_url( $docs_url, $slug ) {
+		/**
+		 * Filters where a feature's documentation link goes, so a host can send it to its own support site.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param string $docs_url The documentation URL of the feature, Jetpack's by default.
+		 * @param string $slug     The My Jetpack feature slug.
+		 */
+		$filtered = apply_filters( 'jetpack_my_jetpack_feature_docs_url', $docs_url, $slug );
+
+		// An address that doesn't survive sanitizing keeps the catalog's link.
+		$url = is_string( $filtered ) ? esc_url_raw( $filtered, array( 'http', 'https' ) ) : '';
+
+		return '' !== $url ? $url : $docs_url;
+	}
+
+	/**
 	 * Where a host sells the feature a product delivers, for the purchase links outside the Features tab.
 	 *
 	 * @since 6.19.0
-	 * @since $$next-version$$ Returns '' when the host sells nothing here.
+	 * @since 6.20.0 Returns '' when the host sells nothing here.
 	 *
 	 * @param string $product_slug A My Jetpack product slug, matched to the catalog's `product` key.
 	 * @return ?string Null when the host names no address, the site has the feature, or no feature is the product's;
@@ -1189,11 +1247,31 @@ class Main_Features {
 	 * Settings that have no module but open in the settings panel, for the current user on this site.
 	 *
 	 * @since 6.18.0
+	 * @since $$next-version$$ Also lists a setting the plan lacks wherever the host sells one that includes it, with `upgrade`.
 	 *
-	 * @return array[] Entries with `slug`, `name`, `description` and `status` (`active`, `inactive` or `needs-setup`) keys.
+	 * @return array[] Entries with `slug`, `name`, `description` and `status` (`active`, `inactive` or `needs-setup`) keys,
+	 *                 and `upgrade` (`path`, `name` and the host's `url`) on one the plan lacks.
 	 */
 	public static function get_settings_entries() {
-		return Google_Analytics_Settings::is_available() ? array( Google_Analytics_Settings::get_entry() ) : array();
+		if ( Google_Analytics_Settings::is_available() ) {
+			return array( Google_Analytics_Settings::get_entry() );
+		}
+
+		if ( ! Google_Analytics_Settings::is_upgradable() ) {
+			return array();
+		}
+
+		// No Jetpack plan includes it, so the row shows only where the host sells one that does: an empty `url` sells nothing.
+		$upgrade = self::filter_upgrade(
+			array(
+				'path' => '',
+				'name' => '',
+			),
+			Google_Analytics_Settings::SLUG,
+			false
+		);
+
+		return empty( $upgrade['url'] ) ? array() : array( Google_Analytics_Settings::get_upgrade_entry( $upgrade ) );
 	}
 
 	/**
@@ -1281,7 +1359,7 @@ class Main_Features {
 				// The filter pills' categories, kept when those bundles go off sale and drop out of `plans`.
 				'groups'           => array_values( array_intersect( array_merge( $definition['plans'] ?? array(), $definition['also_included_in'] ?? array() ), self::FILTER_GROUPS ) ),
 				'info_url'         => $definition['info_url'],
-				'docs_url'         => $definition['docs_url'],
+				'docs_url'         => self::filter_docs_url( $definition['docs_url'], $slug ),
 				// Join keys: the UI reads live state from the module and plugin it names,
 				// so the catalog never ships a status of its own.
 				'product'          => $definition['product'] ?? '',
@@ -1289,10 +1367,12 @@ class Main_Features {
 				// Read even without Jetpack, whose module list would otherwise say so.
 				'needs_account'    => ! empty( $definition['needs_account'] ),
 			);
-			if ( 'activity-log' === $slug && ! $local && true === ( Products\Pro::get_pricing_for_ui()['catalog_available'] ?? false ) ) {
-				$feature['paid_highlights'][0] = __( '30 days of history with VaultPress Backup or Jetpack Pro, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
-			} elseif ( 'activity-log' === $slug && ! $local && false === ( Products\Security::get_pricing_for_ui()['available'] ?? null ) ) {
-				$feature['paid_highlights'][0] = __( '30 days of history with VaultPress Backup, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
+			if ( 'activity-log' === $slug && ! $local && ! ( new Host() )->is_wpcom_platform() ) {
+				if ( true === ( Products\Pro::get_pricing_for_ui()['catalog_available'] ?? false ) ) {
+					$feature['paid_highlights'][0] = __( '30 days of history with VaultPress Backup or Jetpack Pro, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
+				} elseif ( false === ( Products\Security::get_pricing_for_ui()['available'] ?? null ) ) {
+					$feature['paid_highlights'][0] = __( '30 days of history with VaultPress Backup, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
+				}
 			}
 			if ( $local ) {
 				unset( $feature['included'], $feature['setup_note'] );

@@ -25,15 +25,18 @@ class WPCOM_Feature_Upgrades {
 	/**
 	 * The plan feature the upgrade flow filters on, for My Jetpack features without a hosting page.
 	 *
-	 * The flow reads Calypso's plan definitions, so a value must be a feature Calypso lists for exactly the plans that grant it.
+	 * The flow offers the plans the site's WordPress.com feature map lists for a value, and reads Calypso's plan definitions for a value that map doesn't define.
 	 *
 	 * @var array<string, string>
 	 */
 	const PLAN_FEATURES = array(
-		'monetize' => self::MONETIZE_PLAN_FEATURE,
+		'google-analytics' => 'google-analytics',
+		'jetpack-forms'    => 'field-file',
+		'monetize'         => self::MONETIZE_PLAN_FEATURE,
 		// Calypso lists no podcasting feature, and every plan above Personal grants it, so the flow offers them all.
-		'podcast'  => '',
-		'social'   => 'republicize',
+		'podcast'          => '',
+		'social'           => 'republicize',
+		'videopress'       => 'videopress',
 	);
 
 	/**
@@ -49,6 +52,13 @@ class WPCOM_Feature_Upgrades {
 	 * @var string
 	 */
 	const MONETIZE_PLAN_FEATURE = 'wordads-instant';
+
+	/**
+	 * The `source` the plan upgrade flow passes on to checkout for My Jetpack's plan links, so purchases made from them can be attributed.
+	 *
+	 * @var string
+	 */
+	const SOURCE = 'my-jetpack';
 
 	/**
 	 * Plans with none above them: Commerce, and Woo Hosted Pro, whose stores the upgrade flow keeps on Woo Hosted plans.
@@ -71,7 +81,7 @@ class WPCOM_Feature_Upgrades {
 	 *
 	 * A site that can't buy a plan gets an empty `url`, which offers nothing.
 	 *
-	 * @param array  $upgrade          Where the upgrade goes: `path`, `name`, `back_url`, and optionally `url`.
+	 * @param array  $upgrade          Where the upgrade goes: `path`, `name`, `back_url`, and optionally `url` and the caller's `source`.
 	 * @param string $slug             The My Jetpack feature slug.
 	 * @param bool   $site_has_feature Whether the site already has the feature.
 	 * @return array
@@ -86,22 +96,34 @@ class WPCOM_Feature_Upgrades {
 		}
 
 		$back_url = (string) ( $upgrade['back_url'] ?? '' );
+		$source   = is_string( $upgrade['source'] ?? null ) ? sanitize_key( $upgrade['source'] ) : '';
 
 		if ( isset( self::PAGES[ $slug ] ) ) {
 			$page = self::PAGES[ $slug ];
 
 			return array(
 				'path' => '',
-				'name' => 'WordPress.com Business', // Product name, do not translate.
-				'url'  => $page::get_plan_upgrade_url( $back_url ),
+				'name' => 'WordPress.com', // Product name, do not translate.
+				'url'  => self::add_source( $page::get_plan_upgrade_url( $back_url ), $source ),
 			);
 		}
 
 		return array(
 			'path' => '',
 			'name' => 'WordPress.com', // Product name, do not translate.
-			'url'  => self::get_plan_upgrade_url( self::PLAN_FEATURES[ $slug ], $back_url, admin_url( 'admin.php?page=my-jetpack' ) ),
+			'url'  => self::add_source( self::get_plan_upgrade_url( self::PLAN_FEATURES[ $slug ], $back_url, admin_url( 'admin.php?page=my-jetpack' ) ), $source ),
 		);
+	}
+
+	/**
+	 * Name the caller's source on an upgrade URL, so checkout can attribute the purchase; no source leaves the URL as is.
+	 *
+	 * @param string $url    The upgrade URL.
+	 * @param string $source The sanitized source the caller named, or ''.
+	 * @return string
+	 */
+	private static function add_source( $url, $source ) {
+		return '' === $source ? $url : add_query_arg( 'source', $source, $url );
 	}
 
 	/**
@@ -182,6 +204,7 @@ class WPCOM_Feature_Upgrades {
 				'siteSlug'    => rawurlencode( $site_slug ),
 				'back_to'     => $my_jetpack,
 				'redirect_to' => $my_jetpack,
+				'source'      => self::SOURCE,
 			),
 			'https://wordpress.com/setup/plan-upgrade'
 		);

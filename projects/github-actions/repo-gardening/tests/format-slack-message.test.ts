@@ -54,6 +54,17 @@ describe( 'formatSlackMessage', () => {
 		);
 	} );
 
+	test( 'escapes Slack markup in the title', () => {
+		const payload = {
+			issue: { ...mockPayload.issue, title: 'a & b> <!channel> <https://x|y' },
+		} as unknown as IssuesEvent;
+		const result = formatSlackMessage( payload, 'C12345', 'Hello' );
+		const link =
+			'<https://github.com/Automattic/jetpack/issues/123|a &amp; b&gt; &lt;!channel&gt; &lt;https://x|y>';
+		expect( result.blocks[ 2 ] ).toMatchObject( { text: { text: link } } );
+		expect( result.text ).toBe( `Hello -- ${ link }` );
+	} );
+
 	test( 'disables link unfurling', () => {
 		const result = formatSlackMessage( mockPayload, 'C12345', 'Hello' );
 		expect( result.unfurl_links ).toBe( false );

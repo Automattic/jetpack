@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Sitemaps: Keep sitemap files valid XML when a title, file name or URL contains a character XML doesn't allow, or malformed UTF-8. Image and video URLs keep pointing at the original file.

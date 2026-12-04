@@ -193,13 +193,15 @@ class WPCOM_My_Jetpack_Test extends \WorDBless\BaseTestCase {
 			array( 'Forms', 'manage_options', 'jetpack-forms-responses-wp-admin' ),
 			array( 'Traffic', 'manage_options', 'https://wordpress.com/marketing/traffic/' . $this->domain ),
 			array( 'Protect', 'manage_options', 'jetpack-protect' ),
+			array( 'Monetize', 'manage_options', 'jetpack-monetize' ),
+			array( 'Earn', 'manage_options', 'https://wordpress.com/earn/' . $this->domain ),
 			array( 'Other site', 'manage_options', 'https://wordpress.com/scan/other.example' ),
 		);
 
 		$tools = WPCOM_My_Jetpack::get_tools();
 
-		$this->assertSame( array( 'wpforms-admin', 'museo-settings', 'forms', 'marketing/traffic', 'protect', '' ), array_column( $tools, 'key' ) );
-		$this->assertSame( array( 'more', 'more', 'content', 'growth', 'security', 'more' ), array_column( $tools, 'section' ) );
+		$this->assertSame( array( 'wpforms-admin', 'museo-settings', 'forms', 'marketing/traffic', 'protect', 'monetize', 'monetize', '' ), array_column( $tools, 'key' ) );
+		$this->assertSame( array( 'more', 'more', 'content', 'growth', 'security', 'growth', 'growth', 'more' ), array_column( $tools, 'section' ) );
 	}
 
 	/**
@@ -337,5 +339,18 @@ class WPCOM_My_Jetpack_Test extends \WorDBless\BaseTestCase {
 	private function get_jetpack_submenu() {
 		global $submenu;
 		return $submenu['jetpack'] ?? array();
+	}
+
+	/**
+	 * The shell loads a guest over admin-ajax, where the Jetpack menu get_tools() lists is never built
+	 * unless the member asks for it, leaving only Stats.
+	 */
+	public function test_admin_shell_builds_the_menu_the_tools_are_read_from() {
+		Constants::set_constant( 'IS_WPCOM', true );
+
+		$member = WPCOM_My_Jetpack::add_admin_shell_member( array() )[ WPCOM_My_Jetpack::MENU_SLUG ] ?? null;
+
+		$this->assertIsArray( $member );
+		$this->assertTrue( $member['admin_menu'] );
 	}
 }

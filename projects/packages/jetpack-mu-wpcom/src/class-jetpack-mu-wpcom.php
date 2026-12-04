@@ -154,9 +154,11 @@ class Jetpack_Mu_Wpcom {
 		// At mu-plugin scope, because the Jetpack plugin can resolve these filters before plugins_loaded loads the pages.
 		if ( Constants::is_true( 'IS_ATOMIC' ) ) {
 			add_filter( 'jetpack_backup_dashboard_enabled', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Backup::class, 'filter_jetpack_backup_dashboard' ) );
+			add_filter( 'jetpack_backup_page_provided_by_host', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Backup::class, 'filter_backup_page_provided_by_host' ) );
 			add_filter( 'jetpack_get_available_modules', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan::class, 'filter_available_modules' ) );
 			add_filter( 'jetpack_feature_upgrade', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Upgrades::class, 'filter_feature_upgrade' ), 10, 3 );
 			add_filter( 'jetpack_my_jetpack_plan_urls', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Upgrades::class, 'filter_plan_urls' ) );
+			add_filter( 'jetpack_my_jetpack_feature_docs_url', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Docs::class, 'filter_docs_url' ), 10, 2 );
 			// WoA runs a platform firewall, which is why Jetpack's stays off there.
 			add_filter( 'jetpack_protect_firewall_provided_by_host', '__return_true' );
 			// WoA sites should list threats, but not announce them.
@@ -439,13 +441,20 @@ class Jetpack_Mu_Wpcom {
 		require_once __DIR__ . '/features/marketplace-products-updater/class-marketplace-products-updater.php';
 		require_once __DIR__ . '/features/media/ai-marker-image-editor.php';
 		require_once __DIR__ . '/features/media/heif-support.php';
+		require_once __DIR__ . '/features/media/m4a-upload-support.php';
 		if ( Constants::is_true( 'IS_ATOMIC' ) ) {
 			require_once __DIR__ . '/features/plugin-conflicts-guardian/plugin-conflicts-guardian.php';
 		}
 		require_once __DIR__ . '/features/post-categories/quick-actions.php';
 		require_once __DIR__ . '/features/post-like-from-email/post-like-from-email.php';
 		require_once __DIR__ . '/features/podcast-feed-credit/podcast-feed-credit.php';
+		require_once __DIR__ . '/features/proposals/proposals.php';
+		require_once __DIR__ . '/features/repost-notifications/repost-notifications.php';
+		require_once __DIR__ . '/features/repost-notifications/delayed-repost-pingbacks.php';
 		require_once __DIR__ . '/features/site-editor-dashboard-link/site-editor-dashboard-link.php';
+		if ( ( defined( 'IS_WPCOM' ) && IS_WPCOM ) || Constants::is_true( 'IS_ATOMIC' ) ) {
+			require_once __DIR__ . '/features/webmcp-origin-trial/webmcp-origin-trial.php';
+		}
 		require_once __DIR__ . '/features/wpcom-attachment-pages/wpcom-attachment-pages.php';
 		require_once __DIR__ . '/features/wpcom-block-editor/class-jetpack-wpcom-block-editor.php';
 		require_once __DIR__ . '/features/wpcom-block-editor/functions.editor-type.php';
@@ -488,6 +497,7 @@ class Jetpack_Mu_Wpcom {
 		\Automattic\Jetpack\Classic_Theme_Helper\Featured_Content::setup();
 
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\AI_Launchpad::init();
+		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Editor_Abilities\Editor_Abilities::init();
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Holiday_Snow::init();
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Dashboard::init();
 
@@ -887,11 +897,19 @@ class Jetpack_Mu_Wpcom {
 	}
 
 	/**
+	 * Whether this is a public-api request, which boots on its own blog: decide per site once it fires `rest_api_switched_to_blog`.
+	 *
+	 * @return bool
+	 */
+	private static function is_public_api_request() {
+		return 'public-api.wordpress.com' === wp_parse_url( home_url(), PHP_URL_HOST );
+	}
+
+	/**
 	 * Load Verbum Comments.
 	 */
 	public static function load_verbum_comments() {
-		// public-api boots on its own blog, so decide once the request has switched to its target.
-		if ( 'public-api.wordpress.com' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+		if ( self::is_public_api_request() ) {
 			// Now, for reads across sites that never switch: avatars only touch comments with our stored photo.
 			\Automattic\Jetpack\Comments\Avatars::init();
 			add_action( 'rest_api_switched_to_blog', array( __CLASS__, 'load_verbum_comments' ) );
@@ -1008,6 +1026,12 @@ class Jetpack_Mu_Wpcom {
 		}
 
 		\Automattic\Jetpack\Monetize\Dashboard::register_feature_flag();
+
+		if ( self::is_public_api_request() ) {
+			add_action( 'rest_api_switched_to_blog', array( __CLASS__, 'load_monetize' ) );
+			return;
+		}
+
 		if ( \Automattic\Jetpack\Monetize\Dashboard::is_enabled() ) {
 			\Automattic\Jetpack\Monetize\Dashboard::init();
 		}
@@ -1064,8 +1088,8 @@ class Jetpack_Mu_Wpcom {
 	 * Load the Random Redirect feature.
 	 */
 	public static function load_wpcom_random_redirect() {
-		// WordPress 7.2 handles random content redirects (/random/, ?random) in core; every 7.2 beta includes it.
-		if ( version_compare( $GLOBALS['wp_version'], '7.2-beta', '>=' ) ) {
+		// Core's random redirect functions deploy before WP::handle_random() uses them, so check the method, not a function or the version.
+		if ( method_exists( 'WP', 'handle_random' ) ) {
 			return;
 		}
 		require_once __DIR__ . '/features/random-redirect/random-redirect.php';

@@ -1,11 +1,11 @@
 /**
  * External dependencies
  */
+import { store as blockEditorStore } from '@wordpress/block-editor';
 import { useSelect } from '@wordpress/data';
 /*
  * Types
  */
-import type { BlockEditorStore } from '../../types';
 
 export type ExtendedBlockProps = {
 	clientId: string;
@@ -28,18 +28,12 @@ export type GetSelectedBlocksProps = {
 
 export default function useSelectedBlocks(): GetSelectedBlocksProps {
 	const clientIds = useSelect(
-		select =>
-			(
-				select( 'core/block-editor' ) as BlockEditorStore[ 'selectors' ]
-			 ).getSelectedBlockClientIds(),
+		select => select( blockEditorStore ).getSelectedBlockClientIds(),
 		[]
 	);
 
 	const blocks = useSelect(
-		select =>
-			( select( 'core/block-editor' ) as BlockEditorStore[ 'selectors' ] ).getBlocksByClientId(
-				clientIds
-			),
+		select => select( blockEditorStore ).getBlocksByClientId( clientIds ),
 		[ clientIds ]
 	);
 

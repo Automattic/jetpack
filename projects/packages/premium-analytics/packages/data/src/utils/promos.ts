@@ -5,7 +5,9 @@ import { getScriptData } from '@automattic/jetpack-script-data';
 
 const DAY_MS = 86400000;
 
-export type PromoPlacement = 'options-menu' | 'settings';
+export type PromoPlacement = 'section-footer' | 'options-menu' | 'settings';
+
+export type PromoCtaVariant = 'primary' | 'secondary';
 
 /**
  * A promo as `Promo::to_array()` publishes it; the server's availability rule is not part of it.
@@ -13,13 +15,17 @@ export type PromoPlacement = 'options-menu' | 'settings';
 export type Promo = {
 	slug: string;
 	placement: PromoPlacement;
+	target: string | null;
 	order: number;
 	title: string;
+	title_icon: string | null;
 	description: string;
 	cta_label: string;
 	cta_url: string;
+	cta_variant: PromoCtaVariant;
 	dismissible: boolean;
 	snooze_days: number;
+	render_module: string | null;
 };
 
 /**
@@ -74,12 +80,15 @@ export function isPromoDismissed(
  * The promos registered for a placement, in the server's order. Empty when the server publishes none.
  *
  * @param placement - Where the promos render.
+ * @param target    - The section a `section-footer` promo attaches to; omitted, every promo at the placement matches.
  * @return The promos.
  */
-export function getPromosForPlacement( placement: PromoPlacement ): Promo[] {
+export function getPromosForPlacement( placement: PromoPlacement, target?: string ): Promo[] {
 	const promos = getScriptData()?.premium_analytics?.promos ?? [];
 
-	return promos.filter( promo => promo.placement === placement );
+	return promos.filter(
+		promo => promo.placement === placement && ( target === undefined || promo.target === target )
+	);
 }
 
 /**

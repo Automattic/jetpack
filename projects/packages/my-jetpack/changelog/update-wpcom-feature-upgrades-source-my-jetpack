@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Features: Name My Jetpack as the source when asking the host for a feature upgrade.

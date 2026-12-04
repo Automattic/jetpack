@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Allow AI agents to share a post when no connections are skipped.

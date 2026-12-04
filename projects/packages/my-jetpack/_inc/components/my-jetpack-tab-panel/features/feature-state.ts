@@ -355,8 +355,11 @@ function resolveMechanism(
 		const moduleStatus = $module && getModuleStatus( $module );
 		// A host's override decides the module whatever the plan, so it explains itself
 		// rather than falling through to the standalone plugin.
+		// While its own plugin forces the module on, switching the module off fails, so use the plugin's
+		// switch, including while it turns off and until the modules list catches up.
 		if (
 			$module &&
+			! ( $module.forcedOnByPlugin && feature.plugin ) &&
 			( moduleStatus?.isAvailable ||
 				moduleStatus?.isMultisiteBlocked ||
 				$module.override ||
@@ -379,7 +382,10 @@ function resolveMechanism(
 		// Hybrid product as on when either its plugin or its module is, and a card that
 		// disagreed with the sidebar would be wrong on any Jetpack site running the module.
 		const moduleStatus = $module && getModuleStatus( $module );
-		const moduleIsOn = Boolean( moduleStatus?.isAvailable && $module?.activated );
+		// A module only the plugin forces on goes off with it, so the plugin alone says whether it is on.
+		const moduleIsOn = Boolean(
+			moduleStatus?.isAvailable && $module?.activated && ! $module.forcedOnByPlugin
+		);
 		const moduleUnavailableReason = $module && getModuleAvailability( $module ).reason;
 
 		if ( feature.plugin_status === 'not-installed' ) {

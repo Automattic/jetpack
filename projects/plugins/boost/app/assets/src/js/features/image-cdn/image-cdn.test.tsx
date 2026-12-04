@@ -1,14 +1,10 @@
-/* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute -- The legacy Boost Jest project does not load jest-dom. */
+/* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute -- The main Boost Jest project does not load jest-dom. */
 import { render, screen } from '@testing-library/react';
 import { MODERN_ROOT_ID } from '$lib/modern/mode';
 import { useSingleModuleState } from '$features/module/lib/stores';
 import ImageCdn from './image-cdn';
 import type { ReactNode } from 'react';
 
-jest.mock(
-	'@automattic/jetpack-my-jetpack/components/product-interstitial/assets/boost.webp',
-	() => ''
-);
 jest.mock( '$features/module/module', () => ( {
 	__esModule: true,
 	default: ( { children }: { children: ReactNode } ) => <section>{ children }</section>,

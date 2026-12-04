@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Reports: Add `register_reports_page()`, so a plugin registers a reports page composed of widgets.

@@ -1,4 +1,4 @@
-/* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute -- The legacy Boost Jest project does not load jest-dom. */
+/* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute -- The main Boost Jest project does not load jest-dom. */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MODERN_ROOT_ID } from '$lib/modern/mode';
 import { recordBoostEvent } from '$lib/utils/analytics';
@@ -8,10 +8,6 @@ import type { ReactNode } from 'react';
 const mockRegenerate = jest.fn();
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn( () => new Promise( () => {} ) ) );
-jest.mock(
-	'@automattic/jetpack-my-jetpack/components/product-interstitial/assets/boost.webp',
-	() => ''
-);
 jest.mock( '$features/module/module', () => ( {
 	__esModule: true,
 	default: ( {
@@ -35,7 +31,6 @@ jest.mock( '$features/critical-css/lib/stores/critical-css-state', () => ( {
 	useRegenerateCriticalCssAction: () => ( { mutate: mockRegenerate } ),
 } ) );
 jest.mock( '$lib/utils/analytics', () => ( { recordBoostEvent: jest.fn() } ) );
-jest.mock( '$lib/stores/pricing', () => ( { usePricing: () => null } ) );
 jest.mock( '$lib/stores/premium-features', () => ( { usePremiumFeatures: () => [] } ) );
 jest.mock( 'jetpackConfig', () => ( { consumer_slug: 'jetpack-boost' } ), { virtual: true } );
 
