@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Stats abilities: add `jetpack-stats/download-history`, which returns a site's views, visitors, likes and comments for its whole history on every plan, a page of up to 366 rows at a time.

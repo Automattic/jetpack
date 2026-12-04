@@ -5,7 +5,6 @@ import {
 	isTopAiUrlsRangeTooLong,
 	useSiteHomeUrl,
 	useStatsTopAiUrls,
-	withoutComparison,
 } from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
@@ -38,15 +37,15 @@ type TopAiPagesProps = WidgetRenderProps< TopAiPagesRenderAttributes > & {
 function TopAiPagesInner() {
 	const { reportParams } = useWidgetRootContext();
 	const homeUrl = useSiteHomeUrl();
-	// The widget shows no comparison yet, so the comparison period is not requested.
 	const params = useMemo(
-		() => ( { ...withoutComparison( reportParams ), limit: WIDGET_ROW_LIMIT } ),
+		() => ( { ...reportParams, limit: WIDGET_ROW_LIMIT } ),
 		[ reportParams ]
 	);
-	const { primary, isLoading, isFetching, isError, error, refetch } = useStatsTopAiUrls( params );
+	const { comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
+		useStatsTopAiUrls( params );
 	const isRangeTooLong = isTopAiUrlsRangeTooLong( reportParams );
 	// A window too long to request still holds the previous window's rows as placeholder data.
-	const urls = isRangeTooLong ? undefined : primary.data?.data;
+	const urls = isRangeTooLong ? undefined : comparisonRows.rows;
 	const rows = useMemo( () => buildPageRows( urls ?? [], homeUrl ), [ urls, homeUrl ] );
 	const columns = useMemo(
 		() => ( {
@@ -61,7 +60,13 @@ function TopAiPagesInner() {
 			<Leaderboard
 				rows={ rows }
 				// Placeholder rows from the previous window outlive a failed refetch.
-				status={ { isLoading, isFetching, isError: isError && ! rows.length, refetch } }
+				status={ {
+					isLoading,
+					isFetching,
+					isError: isError && ! rows.length,
+					hasComparison,
+					refetch,
+				} }
 				error={ describeError( error, {
 					retryDescription: __(
 						"We couldn't load the pages. Please try again in a moment.",

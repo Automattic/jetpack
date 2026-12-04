@@ -68,6 +68,7 @@ class LCP_Invalidator_Test extends BaseTestCase {
 	public function tear_down() {
 		wp_clear_scheduled_hook( LCP_Invalidator::STYLE_REANALYSIS_HOOK );
 		remove_all_actions( 'save_post' );
+		remove_action( 'transition_post_status', array( LCP_Invalidator::class, 'handle_template_unpublish' ) );
 		kses_init_filters();
 		remove_all_actions( LCP_Invalidator::STYLE_REANALYSIS_HOOK );
 		remove_filter( 'jetpack_boost_cornerstone_pages_list_complete', array( $this, 'get_cornerstone_pages' ) );
@@ -179,13 +180,22 @@ class LCP_Invalidator_Test extends BaseTestCase {
 			);
 		} elseif ( 'delete' === $last_write ) {
 			wp_delete_post( $post_id, true );
+		} elseif ( 'trash' === $last_write ) {
+			wp_trash_post( $post_id );
+		} elseif ( 'unpublish' === $last_write ) {
+			wp_update_post(
+				array(
+					'ID'          => $post_id,
+					'post_status' => 'draft',
+				)
+			);
 		}
 
 		$this->assertSame( $schedules, (bool) wp_next_scheduled( LCP_Invalidator::STYLE_REANALYSIS_HOOK ) );
 	}
 
 	/**
-	 * Post type, status, the last write (insert, update or force-delete), whether a re-analysis is scheduled, and optional content.
+	 * Post type, status, the last write (insert, update, force-delete, trash or unpublish), whether a re-analysis is scheduled, and optional content.
 	 *
 	 * @return array[]
 	 */
@@ -201,6 +211,9 @@ class LCP_Invalidator_Test extends BaseTestCase {
 			'Additional CSS: first publish'      => array( 'custom_css', 'publish', 'insert', true ),
 			'a draft template'                   => array( 'wp_template', 'draft', 'insert', false ),
 			'a draft template deleted'           => array( 'wp_template', 'draft', 'delete', false ),
+			'a template trashed'                 => array( 'wp_template', 'publish', 'trash', true ),
+			'Global Styles trashed'              => array( 'wp_global_styles', 'publish', 'trash', false ),
+			'a template part unpublished'        => array( 'wp_template_part', 'publish', 'unpublish', true ),
 			'a post: its own update'             => array( 'post', 'publish', 'insert', false ),
 		);
 	}

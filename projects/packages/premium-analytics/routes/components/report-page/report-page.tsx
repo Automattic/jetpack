@@ -136,7 +136,7 @@ export function ReportPage( {
 	adapter,
 }: ReportPageProps ): JSX.Element {
 	const isScoped = entityId !== undefined;
-	const summary = adapter.useSummary( entityId ?? '' );
+	const summary = adapter.useSummary( entityId ?? '', page );
 
 	const search = useSearch( { strict: false } ) as Record< string, unknown > | undefined;
 

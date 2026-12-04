@@ -1885,7 +1885,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 					$calypso_path = wpcom_launchpad_checklists()->load_calypso_path( $definition );
 				}
 
-				// Simple sites have no reachable wp-admin plugins screen; route any plugin-screen CTA to Calypso.
+				// Simple has no core plugin screens; route any plugin-screen CTA where its Plugins menu leads.
 				$calypso_path = wpcom_ai_launchpad_to_simple_plugins_path( $calypso_path );
 			}
 
@@ -2073,7 +2073,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		$calypso_path = null;
 		if ( ! $active ) {
 			// Installed-but-inactive activates from the plugins list; not-installed installs from the plugin search.
-			// On Simple both wp-admin screens are unreachable, so route through the Calypso WooCommerce plugin page.
+			// On Simple both become WooCommerce in Add Plugins (Classic) or on Calypso (Default).
 			$wp_admin_path = $in_progress
 				? admin_url( 'plugins.php?plugin_status=inactive' )
 				: admin_url( 'plugin-install.php?s=woocommerce&tab=search&type=term' );

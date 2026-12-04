@@ -247,12 +247,12 @@ class Backup extends Hybrid_Product {
 	 * This will fetch the last rewindable event from the Activity Log and
 	 * the last rewind_id prior to that.
 	 *
-	 * @deprecated $$next-version$$ Its REST route is gone; use get_site_backup_latest() for the Backup card's data.
+	 * @deprecated 6.21.0 Its REST route is gone; use get_site_backup_latest() for the Backup card's data.
 	 *
 	 * @return array|WP_Error|null
 	 */
 	public static function get_site_backup_undo_event() {
-		_deprecated_function( __METHOD__, 'jetpack-my-jetpack-$$next-version$$', __CLASS__ . '::get_site_backup_latest' );
+		_deprecated_function( __METHOD__, 'jetpack-my-jetpack-6.21.0', __CLASS__ . '::get_site_backup_latest' );
 
 		$blog_id       = \Jetpack_Options::get_option( 'id' );
 		$transient_key = self::UNDO_EVENT_TRANSIENT_PREFIX . (int) $blog_id . '-' . get_current_user_id();
@@ -603,7 +603,7 @@ class Backup extends Hybrid_Product {
 			/**
 			 * Filters whether the host serves its own page at `admin.php?page=jetpack-backup` where the Jetpack plugin's dashboard is off.
 			 *
-			 * @since $$next-version$$
+			 * @since 6.21.0
 			 *
 			 * @param bool $provided Whether the host serves the Backup page. Default false.
 			 */

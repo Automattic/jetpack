@@ -14,7 +14,7 @@ require_once __DIR__ . '/class-report-page.php';
  * one entity, at `/report/{path}/{id}`.
  *
  * The record is declarative. `entity` names the core-data record the page is about; the summary
- * and header still come from a client-side adapter: the page's own, or the post one for a post type.
+ * and header come from a client-side adapter: the page's own, or the entity one, which reads that record.
  *
  * @since 0.16.0
  */

@@ -50,7 +50,7 @@ class Initializer {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '6.20.1';
+	const PACKAGE_VERSION = '6.21.0';
 
 	/**
 	 * Feature flag that swaps the single-screen onboarding takeover for the setup wizard.
@@ -1131,7 +1131,7 @@ class Initializer {
 	/**
 	 * The site's plan product slug, as Tracks events report it.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.21.0
 	 *
 	 * @return string The slug, such as `jetpack_free` or `business-bundle`.
 	 */
