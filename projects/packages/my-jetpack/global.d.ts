@@ -560,6 +560,10 @@ type MainFeature = {
 	upgrade: { path: string; name: string; url?: string };
 	// Whether the site already pays for the feature, directly or through a bundle.
 	included?: boolean;
+	// What the site gets, in place of the free and paid tiers; sent only when `included`.
+	included_highlights?: string[];
+	// The product's name when the site bought it on its own; empty otherwise, and sent only when `included`.
+	included_with?: string;
 	// What to expect after turning it on, such as picking a plan.
 	setup_note?: string;
 	screenshot: string;
