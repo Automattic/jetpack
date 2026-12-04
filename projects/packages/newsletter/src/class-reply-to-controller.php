@@ -123,11 +123,16 @@ class Reply_To_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * Only admins can manage the reply-to address.
+	 * Only admins can manage the reply-to address, and only from the site itself.
+	 *
+	 * Jetpack-signed requests are refused so a call WordPress.com forwarded back here can't loop through the proxy.
 	 *
 	 * @return bool
 	 */
 	public function can_manage() {
+		if ( Rest_Authentication::is_signed_with_blog_token() || Rest_Authentication::is_signed_with_user_token() ) {
+			return false;
+		}
 		return current_user_can( 'manage_options' );
 	}
 
@@ -140,12 +145,14 @@ class Reply_To_Controller extends WP_REST_Controller {
 	 */
 	public function get_status() {
 		if ( ! ( new Connection_Manager() )->is_user_connected( get_current_user_id() ) ) {
+			$local = $this->local_state();
 			return array_merge(
 				array(
-					'pending' => null,
-					'nudge'   => null,
+					'pending'    => null,
+					'nudge'      => null,
+					'site_email' => $local['email'],
 				),
-				$this->local_state()
+				$local
 			);
 		}
 
@@ -229,7 +236,7 @@ class Reply_To_Controller extends WP_REST_Controller {
 		);
 
 		if ( is_wp_error( $response ) ) {
-			$is_token_error = in_array( $response->get_error_code(), array( 'missing_token', 'no_possible_tokens', 'no_user_tokens', 'no_token_for_user', 'malformed_token' ), true );
+			$is_token_error = in_array( $response->get_error_code(), array( 'no_possible_tokens', 'no_user_tokens', 'no_token_for_user', 'malformed_token', 'token_malformed', 'user_id_mismatch', 'tokens_locked' ), true );
 			return new WP_Error( $response->get_error_code(), $response->get_error_message(), array( 'status' => $is_token_error ? 400 : 502 ) );
 		}
 
@@ -237,15 +244,24 @@ class Reply_To_Controller extends WP_REST_Controller {
 		$data   = json_decode( wp_remote_retrieve_body( $response ), true );
 
 		if ( $status >= 400 ) {
+			$error_data = is_array( $data ) && isset( $data['data'] ) && is_array( $data['data'] ) ? $data['data'] : array();
 			return new WP_Error(
 				is_array( $data ) ? ( $data['error'] ?? $data['code'] ?? 'unknown_error' ) : 'unknown_error',
 				is_array( $data ) && isset( $data['message'] ) ? $data['message'] : __( 'An unknown error occurred.', 'jetpack-newsletter' ),
-				array( 'status' => $status )
+				array_merge( $error_data, array( 'status' => $status ) )
 			);
 		}
 
-		// WordPress.com only honours the address it confirmed itself, but its synced copy of `reply_to` can lag the site's.
+		// `email` is WordPress.com's confirmed record; `site_email` lets the UI spot a write-back that never landed.
+		// WordPress.com's synced copy of `reply_to` can lag the site's, so the site's wins.
 		$local = $this->local_state();
-		return array_merge( $local, is_array( $data ) ? $data : array(), array( 'reply_to' => $local['reply_to'] ) );
+		return array_merge(
+			$local,
+			is_array( $data ) ? $data : array(),
+			array(
+				'reply_to'   => $local['reply_to'],
+				'site_email' => $local['email'],
+			)
+		);
 	}
 }
