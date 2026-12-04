@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Premium Analytics: Retry loading the location map after a network error, instead of showing "Loading map" until the page is reloaded.
+Premium Analytics: Retry loading the location map when Google's chart loader fails to download, instead of showing "Loading map" until the page is reloaded.
