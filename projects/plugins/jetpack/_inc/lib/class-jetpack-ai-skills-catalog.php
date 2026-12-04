@@ -28,7 +28,7 @@ class Jetpack_AI_Skills_Catalog {
 	 *
 	 * @var string
 	 */
-	const INDEX_TRANSIENT = 'jetpack_ai_skills_index_v5';
+	const INDEX_TRANSIENT = 'jetpack_ai_skills_index_v6';
 
 	/**
 	 * Site transient prefix for one skill's body.
@@ -63,8 +63,8 @@ class Jetpack_AI_Skills_Catalog {
 	 *
 	 * @return array {
 	 *     @type array[] $categories Each with `slug` and `name`, in catalog order.
-	 *     @type array[] $skills     Each with `slug`, `title`, `description`, `summary`, `prerequisites`,
-	 *                               `tryPrompt` and `categories` (slugs).
+	 *     @type array[] $skills     Each with `slug`, `title`, `description`, `humanDescription`, `summary`,
+	 *                               `prerequisites`, `tryPrompt` and `categories` (slugs).
 	 * }
 	 */
 	public static function get_index() {
@@ -170,27 +170,21 @@ class Jetpack_AI_Skills_Catalog {
 				continue;
 			}
 
-			$skill_categories = array_values( array_filter( array_map( 'sanitize_title', (array) ( $skill['categories'] ?? array() ) ) ) );
-			if ( ! $skill_categories ) {
-				// The Skills tab lists skills by category, so one without any would never show.
-				$skill_categories = array( 'general' );
-			}
-			foreach ( $skill_categories as $category_slug ) {
-				// TODO: Drop once the endpoint lists every category its skills use (it misses setup-launch and writing).
-				$categories[ $category_slug ] ??= array(
-					'slug' => $category_slug,
-					'name' => ucfirst( str_replace( '-', ' ', $category_slug ) ),
-				);
-			}
 			$skills[] = array(
-				'slug'          => $slug,
-				'title'         => $title,
-				'description'   => self::to_text( $skill['description'] ?? '' ),
-				'summary'       => self::to_text( $skill['summary'] ?? '' ),
-				'prerequisites' => self::to_text( $skill['prerequisites'] ?? '' ),
-				'tryPrompt'     => self::to_text( $skill['try_prompt'] ?? '' ),
-				'categories'    => $skill_categories,
+				'slug'             => $slug,
+				'title'            => $title,
+				'description'      => self::to_text( $skill['description'] ?? '' ),
+				'humanDescription' => self::to_text( $skill['human_description'] ?? '' ),
+				'summary'          => self::to_text( $skill['summary'] ?? '' ),
+				'prerequisites'    => self::to_text( $skill['prerequisites'] ?? '' ),
+				'tryPrompt'        => self::to_text( $skill['try_prompt'] ?? '' ),
+				'categories'       => array_values( array_filter( array_map( 'sanitize_title', (array) ( $skill['categories'] ?? array() ) ) ) ),
 			);
+		}
+
+		// Every skill was skipped, so try again soon.
+		if ( ! $skills ) {
+			return null;
 		}
 
 		return array(

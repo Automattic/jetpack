@@ -85,6 +85,28 @@ describe( 'Discover', () => {
 		expect( screen.getByText( 'Give your agent the expertise to run your site.' ) ).toBeVisible();
 	} );
 
+	test( 'a card shows the description written for people, and the agent’s summary without one', () => {
+		const [ first, second, ...rest ] = SKILLS_INDEX.skills;
+		window.jetpackAiSettings.skills = {
+			...SKILLS_INDEX,
+			skills: [
+				{
+					...first,
+					summary: 'Use when the site is slow.',
+					humanDescription: 'Make your site faster.',
+				},
+				{ ...second, summary: 'Use when someone asks about SEO.' },
+				...rest,
+			],
+		};
+		renderDiscover();
+
+		expect( within( card( first.title ) ).getByText( 'Make your site faster.' ) ).toBeVisible();
+		expect(
+			within( card( second.title ) ).getByText( 'Use when someone asks about SEO.' )
+		).toBeVisible();
+	} );
+
 	test( 'unfiltered, Good first skills leads, then a row per category', () => {
 		renderDiscover();
 

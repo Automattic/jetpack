@@ -93,7 +93,7 @@ export default function SkillCard( {
 						variant="body-md"
 						className="jetpack-ai-discover__muted jetpack-ai-discover__card-summary"
 					>
-						{ skill.summary || skill.description }
+						{ skill.humanDescription || skill.summary || skill.description }
 					</Text>
 				</div>
 				{ /* Covers the whole card; aria-current marks the open skill. */ }

@@ -141,7 +141,7 @@ export function SkillPanel( {
 						{ skill.title }
 					</Text>
 					<Text render={ <p /> } variant="body-md" className="jetpack-ai-discover__muted">
-						{ skill.description }
+						{ skill.humanDescription || skill.description }
 					</Text>
 				</Stack>
 				<SendToAgentMenu

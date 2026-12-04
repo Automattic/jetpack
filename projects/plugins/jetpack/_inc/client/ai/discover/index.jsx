@@ -44,8 +44,6 @@ import { useIsWordPressAgentAvailable } from './wordpress-agent';
 
 import './style.scss';
 
-// TODO: swap in the real suggestion form through the redirect service before
-// this leaves the feature flag.
 // Suggest a skill is a hand-off too: the agent files it through the connector's feedback tool.
 const getSuggestion = () => ( {
 	slug: 'suggest-a-skill',
@@ -194,7 +192,7 @@ export default function Discover() {
 	const searched = catalog.filter(
 		item =>
 			! needle ||
-			[ item.title, item.summary, item.description ]
+			[ item.title, item.humanDescription, item.summary, item.description ]
 				.filter( Boolean )
 				.join( ' ' )
 				.toLocaleLowerCase()

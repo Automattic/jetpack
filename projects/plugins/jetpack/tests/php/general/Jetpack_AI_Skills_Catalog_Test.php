@@ -55,17 +55,22 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 						'slug' => 'seo-ai-search',
 						'name' => 'SEO &amp; AI search',
 					),
+					array(
+						'slug' => 'setup-launch',
+						'name' => 'Setup &amp; launch',
+					),
 				),
 				'skills'     => array(
 					array(
-						'slug'          => 'site-seo-audit',
-						'title'         => 'Site SEO and AI search&nbsp;audit',
-						'description'   => 'Use when someone asks about SEO. Audits the site&#8217;s titles.',
-						'summary'       => 'Use when someone asks about SEO.',
-						'prerequisites' => 'Editor role.',
-						'try_prompt'    => 'Run the audit on example.com',
-						'categories'    => array( 'seo-ai-search', 'general' ),
-						'applies_to'    => array( 'jetpack', 'wpcom' ),
+						'slug'              => 'site-seo-audit',
+						'title'             => 'Site SEO and AI search&nbsp;audit',
+						'description'       => 'Use when someone asks about SEO. Audits the site&#8217;s titles.',
+						'human_description' => 'Find out why your site isn&#8217;t ranking.',
+						'summary'           => 'Use when someone asks about SEO.',
+						'prerequisites'     => 'Editor role.',
+						'try_prompt'        => 'Run the audit on example.com',
+						'categories'        => array( 'seo-ai-search', 'general' ),
+						'applies_to'        => array( 'jetpack', 'wpcom' ),
 					),
 					array(
 						'slug'       => 'set-up-a-newsletter',
@@ -124,7 +129,7 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The index decodes text, and names every category, including ones the catalog leaves out.
+	 * The index decodes text and keeps the catalog's categories.
 	 */
 	public function test_index_is_normalized() {
 		$index = Jetpack_AI_Skills_Catalog::get_index();
@@ -132,20 +137,21 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 		$this->assertSame( array( 'site-seo-audit', 'set-up-a-newsletter' ), wp_list_pluck( $index['skills'], 'slug' ) );
 		$this->assertSame(
 			array(
-				'slug'          => 'site-seo-audit',
-				'title'         => "Site SEO and AI search\u{00A0}audit",
-				'description'   => 'Use when someone asks about SEO. Audits the site’s titles.',
-				'summary'       => 'Use when someone asks about SEO.',
-				'prerequisites' => 'Editor role.',
-				'tryPrompt'     => 'Run the audit on example.com',
-				'categories'    => array( 'seo-ai-search', 'general' ),
+				'slug'             => 'site-seo-audit',
+				'title'            => "Site SEO and AI search\u{00A0}audit",
+				'description'      => 'Use when someone asks about SEO. Audits the site’s titles.',
+				'humanDescription' => 'Find out why your site isn’t ranking.',
+				'summary'          => 'Use when someone asks about SEO.',
+				'prerequisites'    => 'Editor role.',
+				'tryPrompt'        => 'Run the audit on example.com',
+				'categories'       => array( 'seo-ai-search', 'general' ),
 			),
 			$index['skills'][0]
 		);
 		$names = wp_list_pluck( $index['categories'], 'name', 'slug' );
 		$this->assertSame( array( 'general', 'marketing', 'seo-ai-search', 'setup-launch' ), array_keys( $names ) );
 		$this->assertSame( 'SEO & AI search', $names['seo-ai-search'] );
-		$this->assertNotSame( '', $names['setup-launch'] );
+		$this->assertSame( 'Setup & launch', $names['setup-launch'] );
 	}
 
 	/**
@@ -213,6 +219,7 @@ class Jetpack_AI_Skills_Catalog_Test extends \WP_UnitTestCase {
 		return array(
 			'the catalog is down'    => array( new WP_Error( 'http_request_failed', 'Down' ) ),
 			'no skills for the host' => array( array( 'skills' => array() ) ),
+			'no usable skills'       => array( array( 'skills' => array( array( 'title' => 'No slug' ) ) ) ),
 		);
 	}
 

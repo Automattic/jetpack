@@ -262,7 +262,9 @@ describe( 'AiOverview', () => {
 			screen.findByText( 'Unable to fetch the requested data.', IGNORE_A11Y )
 		).resolves.toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /Activity Log/ } ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'link', { name: /Available capabilities/ } ) ).toBeInTheDocument();
+		expect(
+			screen.getByRole( 'link', { name: /Available MCP capabilities/ } )
+		).toBeInTheDocument();
 	} );
 
 	test( 'activity log: renders as a link to the site activity log', async () => {
@@ -373,11 +375,11 @@ describe( 'AiOverview', () => {
 				'jetpack-ai-hub-overview-docs-features',
 				'Everything Jetpack AI can do on your site.',
 			],
-			'Billing & plans': [
+			'Usage & upgrades': [
 				'jetpack-ai-hub-overview-docs-billing',
 				'How requests, plans, and upgrades work.',
 			],
-			'Available capabilities': [
+			'Available MCP capabilities': [
 				'jetpack-ai-hub-overview-docs-mcp-tools',
 				'What a connected agent can read and change.',
 			],
@@ -405,7 +407,7 @@ describe( 'AiOverview', () => {
 		render( <AiOverview { ...PROPS } /> );
 		await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
 
-		await userEvent.click( screen.getByRole( 'link', { name: /Billing & plans/ } ) );
+		await userEvent.click( screen.getByRole( 'link', { name: /Usage & upgrades/ } ) );
 		expect( callsFor( 'jetpack_ai_hub_link_click' ) ).toEqual( [
 			expect.objectContaining( {
 				link_type: 'docs',

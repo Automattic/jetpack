@@ -47,14 +47,14 @@ const DOC_LINKS = [
 	},
 	{
 		slug: 'jetpack-ai-hub-overview-docs-billing',
-		title: __( 'Billing & plans', 'jetpack' ),
+		title: __( 'Usage & upgrades', 'jetpack' ),
 		description: __( 'How requests, plans, and upgrades work.', 'jetpack' ),
 		icon: payment,
 	},
 	{
 		slug: 'jetpack-ai-hub-overview-docs-mcp-tools',
 		// The target lists agent capabilities, not an API reference (i4 thread).
-		title: __( 'Available capabilities', 'jetpack' ),
+		title: __( 'Available MCP capabilities', 'jetpack' ),
 		description: __( 'What a connected agent can read and change.', 'jetpack' ),
 		icon: tool,
 	},
