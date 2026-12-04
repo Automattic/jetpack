@@ -116,7 +116,9 @@ class Jetpack_AI_Page {
 			'title'        => 'Jetpack AI',
 			'header'       => array(
 				'title'    => 'Jetpack AI',
-				'subtitle' => __( 'Connect your AI agent, give it skills, and decide what it can do.', 'jetpack' ),
+				'subtitle' => Feature_Flags::is_enabled( Jetpack_AI_Feature_Flags::DISCOVER )
+					? __( 'Connect your AI agent, give it skills, and decide what it can do.', 'jetpack' )
+					: __( 'Create, connect, and automate with Jetpack AI.', 'jetpack' ),
 			),
 			'capability'   => 'manage_options',
 			'handles'      => array( 'jetpack-ai-admin', 'jetpack-script-data', 'jp-tracks-functions', 'wp-jp-i18n-loader' ),

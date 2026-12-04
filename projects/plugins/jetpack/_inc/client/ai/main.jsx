@@ -717,14 +717,14 @@ export default function App() {
 		/>
 	);
 
+	const hubSubtitle = isDiscoverEnabled()
+		? __( 'Connect your AI agent, give it skills, and decide what it can do.', 'jetpack' )
+		: __( 'Create, connect, and automate with Jetpack AI.', 'jetpack' );
+
 	return (
 		<AdminPage
 			title={ isSubView ? undefined : 'Jetpack AI' /* Product name, not translated. */ }
-			subTitle={
-				isSubView
-					? SUB_VIEW_DESCRIPTIONS[ view ]
-					: __( 'Connect your AI agent, give it skills, and decide what it can do.', 'jetpack' )
-			}
+			subTitle={ isSubView ? SUB_VIEW_DESCRIPTIONS[ view ] : hubSubtitle }
 			breadcrumbs={
 				isSubView ? <Breadcrumbs view={ view } onNavigate={ navigateBack } /> : undefined
 			}

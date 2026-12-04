@@ -1671,6 +1671,9 @@ describe( 'Discover tab (main.jsx)', () => {
 		render( <App /> );
 
 		expect( screen.queryByRole( 'tab', { name: 'Skills' } ) ).not.toBeInTheDocument();
+		expect(
+			screen.getByText( 'Create, connect, and automate with Jetpack AI.' )
+		).toBeInTheDocument();
 		await waitFor( () =>
 			expect( screen.getByRole( 'tab', { name: 'Overview' } ) ).toHaveAttribute(
 				'aria-selected',
@@ -1684,6 +1687,9 @@ describe( 'Discover tab (main.jsx)', () => {
 		render( <App /> );
 
 		expect( tabNames() ).toEqual( [ 'Overview', 'Skills', 'Settings' ] );
+		expect(
+			screen.getByText( 'Connect your AI agent, give it skills, and decide what it can do.' )
+		).toBeInTheDocument();
 		expect( screen.getByRole( 'tab', { name: 'Skills' } ) ).toHaveAttribute(
 			'aria-selected',
 			'true'
