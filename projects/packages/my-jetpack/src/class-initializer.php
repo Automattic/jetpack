@@ -773,7 +773,7 @@ class Initializer {
 	 *
 	 * @since 6.11.0
 	 *
-	 * @return array{exitUrl: string, featuresUrl: string, dashboardUrl: string, runScope: string, seoPlugin: string|null}|null
+	 * @return array{exitUrl: string, featuresUrl: string, dashboardUrl: string, runScope: string, seoPlugin: string|null, heldModules: string[]}|null
 	 */
 	public static function get_onboarding_wizard_state() {
 		if ( ! self::is_onboarding_wizard_enabled() ) {
