@@ -134,5 +134,6 @@ test( 'shows the HTTP error message with the returned status code', () => {
 		)
 	).toBeTruthy();
 	expect( within( row ).getByText( '500', { selector: 'strong' } ) ).toBeTruthy();
-	expect( within( row ).getByRole( 'link', { name: /Learn more/ } ) ).toBeTruthy();
+	const link = within( row ).getByRole< HTMLAnchorElement >( 'link', { name: /Learn more/ } );
+	expect( new URL( link.href ).searchParams.get( 'anchor' ) ).toBe( 'http-error' );
 } );
