@@ -51,7 +51,8 @@ export function buildSalesByCouponColumns(
 		columns.push( {
 			label: __( 'Other', 'jetpack-woocommerce-stats-pkg' ),
 			value: other.value,
-			previousValue: comparisonItems ? ( other.previousValue ?? 0 ) : undefined,
+			// Undefined until Other's comparison arrives, so no delta shows against a stand-in 0.
+			previousValue: comparisonItems ? other.previousValue : undefined,
 		} );
 	}
 
