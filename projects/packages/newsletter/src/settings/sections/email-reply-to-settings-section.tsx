@@ -2,7 +2,13 @@
  * External dependencies
  */
 import { useDispatch } from '@wordpress/data';
-import { createInterpolateElement, useCallback, useEffect, useState } from '@wordpress/element';
+import {
+	createInterpolateElement,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import {
@@ -44,8 +50,8 @@ const LEARN_MORE_URL = 'https://wordpress.com/support/newsletter-settings/';
 // Set by WordPress.com when it redirects back after the address is confirmed.
 const CONFIRMED_QUERY_ARG = 'reply_to_confirmed';
 
-// WordPress.com also refuses quotes and angle brackets, which `is_email()` would allow.
-const EMAIL_PATTERN = /^[^\s@"'<>]+@[^\s@"'<>]+\.[^\s@"'<>]+$/;
+// ASCII only, like `is_email()`, minus the apostrophe `is_email()` allows but WordPress.com refuses.
+const EMAIL_PATTERN = /^[A-Za-z0-9!#$%&*+/=?^_`{|}~.-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
 /**
  * Keep keystrokes in the email field from reaching the radio group, whose arrow keys move between options.
@@ -72,23 +78,39 @@ function consumeConfirmedQueryArg(): boolean {
 }
 
 /**
- * Where replies go until a pending address is confirmed.
+ * Compare email addresses the way WordPress.com does, ignoring case.
+ *
+ * @param a - An address.
+ * @param b - Another address.
+ * @return Whether they're the same address.
+ */
+function isSameEmail( a: string, b: string ): boolean {
+	return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/**
+ * The sentence saying where replies go until a pending address is confirmed.
  *
  * @param saved          - The saved reply-to option.
  * @param confirmedEmail - The previously confirmed address, if any.
- * @return The end of the pending notice's sentence.
+ * @return The sentence.
  */
 function getPendingFallback( saved: ReplyToOption, confirmedEmail: string ): string {
 	switch ( saved ) {
 		case 'author':
-			return __( 'replies go to the post author', 'jetpack-newsletter' );
+			return __( 'Until then, replies go to the post author.', 'jetpack-newsletter' );
 		case 'no-reply':
-			return __( 'replies stay turned off', 'jetpack-newsletter' );
+			return __( 'Until then, replies stay turned off.', 'jetpack-newsletter' );
 		case 'custom':
-			/* translators: %s: the currently confirmed reply-to email address. */
-			return sprintf( __( 'replies go to %s', 'jetpack-newsletter' ), confirmedEmail );
+			return confirmedEmail
+				? sprintf(
+						/* translators: %s: the currently confirmed reply-to email address. */
+						__( 'Until then, replies go to %s.', 'jetpack-newsletter' ),
+						confirmedEmail
+					)
+				: __( 'Until then, replies go to your current reply-to address.', 'jetpack-newsletter' );
 		default:
-			return __( 'replies are posted as public comments', 'jetpack-newsletter' );
+			return __( 'Until then, replies are posted as public comments.', 'jetpack-newsletter' );
 	}
 }
 
@@ -105,15 +127,21 @@ export function EmailReplyToSettingsSection( {
 	onChange,
 	isNewsletterEnabled,
 }: EmailReplyToSettingsSectionProps ): JSX.Element {
-	const isCustomEnabled = getNewsletterScriptData()?.customReplyToEnabled === true;
+	const scriptData = getNewsletterScriptData();
 	const saved = data.jetpack_subscriptions_reply_to;
+	// A site already on `custom` keeps the option visible even if the flag is turned back off.
+	const isCustomEnabled = scriptData?.customReplyToEnabled === true || saved === 'custom';
 
 	const [ status, setStatus ] = useState< ReplyToStatus | null >( null );
-	const [ email, setEmail ] = useState( '' );
+	const [ email, setEmail ] = useState( () => scriptData?.replyToEmail ?? '' );
 	const [ isCustomPicked, setIsCustomPicked ] = useState( false );
 	const [ isSending, setIsSending ] = useState( false );
+	const [ isCancelling, setIsCancelling ] = useState( false );
 	const [ fieldError, setFieldError ] = useState( '' );
+	const [ , setNow ] = useState( Date.now );
 	const [ justConfirmed ] = useState( () => isCustomEnabled && consumeConfirmedQueryArg() );
+	const isEdited = useRef( false );
+	const latestRequest = useRef( 0 );
 
 	const { createNotice } = useDispatch( noticesStore );
 	const showErrorSnackbar = useCallback(
@@ -122,9 +150,18 @@ export function EmailReplyToSettingsSection( {
 		[ createNotice ]
 	);
 
-	const applyStatus = useCallback( ( next: ReplyToStatus ) => {
-		setStatus( next );
-		setEmail( next.pending?.email || next.email || '' );
+	// Only the newest request may update the card, and never over what the admin is typing.
+	const loadStatus = useCallback( ( request: Promise< ReplyToStatus > ) => {
+		const requestId = ++latestRequest.current;
+		return request.then( next => {
+			if ( requestId !== latestRequest.current ) {
+				return;
+			}
+			setStatus( next );
+			if ( ! isEdited.current ) {
+				setEmail( next.pending?.email || next.email || '' );
+			}
+		} );
 	}, [] );
 
 	useEffect( () => {
@@ -132,60 +169,101 @@ export function EmailReplyToSettingsSection( {
 			return;
 		}
 		// Without the status the card still handles the other options, so a failure stays quiet.
-		fetchReplyToStatus()
-			.then( applyStatus )
-			.catch( () => {} );
-	}, [ isCustomEnabled, applyStatus ] );
+		loadStatus( fetchReplyToStatus() ).catch( () => {} );
+	}, [ isCustomEnabled, loadStatus ] );
 
 	const pending = status?.pending ?? null;
-	const confirmedEmail = status?.email ?? '';
+	const wpcomEmail = status ? status.email : ( scriptData?.replyToEmail ?? '' );
+	const siteEmail = status?.site_email ?? wpcomEmail;
+	// WordPress.com ignores `custom` unless the site holds the same address it confirmed.
+	const confirmedEmail = wpcomEmail && isSameEmail( wpcomEmail, siteEmail ) ? wpcomEmail : '';
 	const selected: ReplyToOption = isCustomPicked || pending ? 'custom' : saved;
+
+	const cancelPending = useCallback( () => {
+		setIsCancelling( true );
+		loadStatus( cancelReplyToConfirmation() )
+			.catch( () =>
+				showErrorSnackbar(
+					__( 'Couldn’t cancel the pending confirmation. Try again.', 'jetpack-newsletter' )
+				)
+			)
+			.finally( () => setIsCancelling( false ) );
+	}, [ loadStatus, showErrorSnackbar ] );
+
+	const switchToConfirmedAddress = useCallback( () => {
+		isEdited.current = false;
+		setEmail( confirmedEmail );
+		setIsCustomPicked( false );
+		setFieldError( '' );
+		if ( pending ) {
+			cancelPending();
+		}
+		if ( saved !== 'custom' ) {
+			onChange( { jetpack_subscriptions_reply_to: 'custom' } );
+		}
+	}, [ cancelPending, confirmedEmail, onChange, pending, saved ] );
+
+	// Picking the option before the status loaded still switches straight back to a confirmed address.
+	useEffect( () => {
+		if ( isCustomPicked && confirmedEmail && ! pending && ! isEdited.current ) {
+			switchToConfirmedAddress();
+		}
+	}, [ isCustomPicked, confirmedEmail, pending, switchToConfirmedAddress ] );
+
+	const resendAt = pending?.resend_available_at ? Date.parse( pending.resend_available_at ) : 0;
+	// Re-render once a resend is allowed again.
+	useEffect( () => {
+		const wait = resendAt - Date.now();
+		if ( wait <= 0 ) {
+			return;
+		}
+		const timer = setTimeout( () => setNow( Date.now() ), wait + 100 );
+		return () => clearTimeout( timer );
+	}, [ resendAt ] );
 
 	const handleOptionChange = useCallback(
 		( value: unknown ) => {
 			const option = value as ReplyToOption;
 			if ( option === 'custom' ) {
 				if ( confirmedEmail && ! pending ) {
-					setEmail( confirmedEmail );
-					onChange( { jetpack_subscriptions_reply_to: 'custom' } );
+					switchToConfirmedAddress();
 				} else {
 					setIsCustomPicked( true );
 				}
 				return;
 			}
 
+			isEdited.current = false;
 			setIsCustomPicked( false );
 			setFieldError( '' );
 			if ( pending ) {
-				cancelReplyToConfirmation()
-					.then( applyStatus )
-					.catch( () =>
-						showErrorSnackbar(
-							__( 'Couldn’t cancel the pending confirmation. Try again.', 'jetpack-newsletter' )
-						)
-					);
+				cancelPending();
 			}
 			if ( option !== saved ) {
 				onChange( { jetpack_subscriptions_reply_to: option } );
 			}
 		},
-		[ applyStatus, confirmedEmail, onChange, pending, saved, showErrorSnackbar ]
+		[ cancelPending, confirmedEmail, onChange, pending, saved, switchToConfirmedAddress ]
 	);
 
 	const sendConfirmation = useCallback(
 		( address: string ) => {
 			setIsSending( true );
 			setFieldError( '' );
-			sendReplyToConfirmation( address )
-				.then( next => {
-					applyStatus( next );
+			loadStatus( sendReplyToConfirmation( address ) )
+				.then( () => {
+					isEdited.current = false;
 					setIsCustomPicked( false );
 				} )
 				.catch( ( error: ApiError ) => {
 					switch ( error.code ) {
 						case 'already_confirmed':
+							isEdited.current = false;
 							setIsCustomPicked( false );
-							onChange( { jetpack_subscriptions_reply_to: 'custom' } );
+							if ( saved !== 'custom' ) {
+								onChange( { jetpack_subscriptions_reply_to: 'custom' } );
+							}
+							loadStatus( fetchReplyToStatus() ).catch( () => {} );
 							break;
 						case 'invalid_email':
 						case 'rest_invalid_param':
@@ -201,17 +279,22 @@ export function EmailReplyToSettingsSection( {
 							break;
 						case 'rate_limited':
 							setFieldError(
-								sprintf(
-									/* translators: %s: date and time when another confirmation email can be sent. */
-									__(
-										'You’ve sent the maximum number of confirmation emails. Try again after %s.',
-										'jetpack-newsletter'
-									),
-									new Date( error.data?.resend_available_at ?? Date.now() ).toLocaleString(
-										undefined,
-										{ dateStyle: 'medium', timeStyle: 'short' }
-									)
-								)
+								error.data?.resend_available_at
+									? sprintf(
+											/* translators: %s: date and time when another confirmation email can be sent. */
+											__(
+												'You’ve sent the maximum number of confirmation emails. Try again after %s.',
+												'jetpack-newsletter'
+											),
+											new Date( error.data.resend_available_at ).toLocaleString( undefined, {
+												dateStyle: 'medium',
+												timeStyle: 'short',
+											} )
+										)
+									: __(
+											'You’ve sent the maximum number of confirmation emails. Try again later.',
+											'jetpack-newsletter'
+										)
 							);
 							break;
 						case 'no_user_tokens':
@@ -231,21 +314,24 @@ export function EmailReplyToSettingsSection( {
 				} )
 				.finally( () => setIsSending( false ) );
 		},
-		[ applyStatus, onChange, showErrorSnackbar ]
+		[ loadStatus, onChange, saved, showErrorSnackbar ]
 	);
 
 	const trimmedEmail = email.trim();
 	const isValidEmail = EMAIL_PATTERN.test( trimmedEmail );
-	const isNewEmail =
-		trimmedEmail.toLowerCase() !== confirmedEmail.toLowerCase() &&
-		trimmedEmail.toLowerCase() !== ( pending?.email ?? '' ).toLowerCase();
-	const canSend = isNewsletterEnabled && isValidEmail && isNewEmail && ! isSending;
-	const canResend =
+	const isConfirmedInField = !! confirmedEmail && isSameEmail( trimmedEmail, confirmedEmail );
+	// The confirmed address needs no new email; the button just switches back to it.
+	const isReuse = isConfirmedInField && ( saved !== 'custom' || !! pending );
+	const isBusy = isSending || isCancelling;
+	const canSend =
 		isNewsletterEnabled &&
-		! isSending &&
-		( ! pending?.resend_available_at || Date.parse( pending.resend_available_at ) <= Date.now() );
+		isValidEmail &&
+		! isBusy &&
+		( isReuse || ( ! isConfirmedInField && ! isSameEmail( trimmedEmail, pending?.email ?? '' ) ) );
+	const canResend = isNewsletterEnabled && ! isBusy && resendAt <= Date.now();
 
 	const handleEmailChange = useCallback( ( event: ChangeEvent< HTMLInputElement > ) => {
+		isEdited.current = true;
 		setEmail( event.target.value );
 		setFieldError( '' );
 	}, [] );
@@ -257,8 +343,8 @@ export function EmailReplyToSettingsSection( {
 	}, [ trimmedEmail ] );
 
 	const handleSend = useCallback(
-		() => sendConfirmation( trimmedEmail ),
-		[ sendConfirmation, trimmedEmail ]
+		() => ( isReuse ? switchToConfirmedAddress() : sendConfirmation( trimmedEmail ) ),
+		[ isReuse, sendConfirmation, trimmedEmail, switchToConfirmedAddress ]
 	);
 	const handleResend = useCallback( () => {
 		if ( pending ) {
@@ -308,7 +394,9 @@ export function EmailReplyToSettingsSection( {
 					aria-invalid={ fieldError ? true : undefined }
 				/>
 				<Button disabled={ ! canSend } loading={ isSending } onClick={ handleSend }>
-					{ __( 'Send confirmation email', 'jetpack-newsletter' ) }
+					{ isReuse
+						? __( 'Use this address', 'jetpack-newsletter' )
+						: __( 'Send confirmation email', 'jetpack-newsletter' ) }
 				</Button>
 			</Stack>
 			{ fieldError && <ValidityIndicator type="invalid" message={ fieldError } /> }
@@ -319,14 +407,14 @@ export function EmailReplyToSettingsSection( {
 					</Notice.Title>
 					<Notice.Description>
 						{ sprintf(
-							/* translators: 1: the pending email address, 2: where replies go until then, e.g. "replies go to the post author". */
+							/* translators: %s: the pending email address. */
 							__(
-								'We sent an email to %1$s. Open it and confirm the address to receive replies here. Until then, %2$s.',
+								'We sent an email to %s. Open it and confirm the address to receive replies here.',
 								'jetpack-newsletter'
 							),
-							pending.email,
-							getPendingFallback( saved, confirmedEmail )
-						) }
+							pending.email
+						) }{ ' ' }
+						{ getPendingFallback( saved, confirmedEmail ) }
 					</Notice.Description>
 					<Notice.Actions>
 						<Notice.ActionButton disabled={ ! canResend } onClick={ handleResend }>
@@ -335,7 +423,7 @@ export function EmailReplyToSettingsSection( {
 					</Notice.Actions>
 				</Notice.Root>
 			) }
-			{ ! pending && saved === 'custom' && confirmedEmail && (
+			{ ! pending && saved === 'custom' && isConfirmedInField && (
 				<ValidityIndicator
 					type="valid"
 					message={ __( 'Confirmed. Replies go to this address.', 'jetpack-newsletter' ) }
@@ -390,7 +478,10 @@ export function EmailReplyToSettingsSection( {
 							{ options.map( option => (
 								<div key={ option.value } className="newsletter-reply-to__option">
 									<Field.Item render={ <Stack gap="sm" align="center" /> }>
-										<Radio value={ option.value } />
+										<Radio
+											value={ option.value }
+											disabled={ option.value === 'custom' && isCancelling }
+										/>
 										<Field.Label variant="plain">{ option.label }</Field.Label>
 									</Field.Item>
 									{ option.value === 'custom' && selected === 'custom' && customDetails }

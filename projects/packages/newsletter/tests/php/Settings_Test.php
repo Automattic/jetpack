@@ -386,6 +386,35 @@ class Settings_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Test that script data carries the stored reply-to address only when it's a valid email.
+	 *
+	 * @param mixed  $stored   Stored option value.
+	 * @param string $expected Expected script data value.
+	 * @dataProvider provide_stored_reply_to_emails
+	 */
+	#[DataProvider( 'provide_stored_reply_to_emails' )]
+	public function test_add_script_data_exposes_stored_reply_to_email( $stored, $expected ) {
+		update_option( 'jetpack_subscriptions_reply_to_email', $stored );
+
+		$data = ( new Settings() )->add_script_data( array() );
+
+		delete_option( 'jetpack_subscriptions_reply_to_email' );
+		$this->assertSame( $expected, $data['newsletter']['replyToEmail'] );
+	}
+
+	/**
+	 * Stored reply-to address values.
+	 *
+	 * @return array
+	 */
+	public static function provide_stored_reply_to_emails() {
+		return array(
+			'valid'   => array( 'hello@example.com', 'hello@example.com' ),
+			'invalid' => array( 'not-an-email', '' ),
+		);
+	}
+
+	/**
 	 * Custom reply-to flag states.
 	 *
 	 * @return array
