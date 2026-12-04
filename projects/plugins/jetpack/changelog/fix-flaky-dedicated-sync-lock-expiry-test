@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+Comment: Tests: Bracket the dedicated Sync lock expiry assertions around do_sync() to stop timing flakes.
+
