@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import type { ReportPageSection } from '../record';
+import type { ReportPageRecord, ReportPageSection } from '../record';
 import type { DateRange } from '@jetpack-premium-analytics/datetime';
 import type { PageEmptyStateProps } from '@jetpack-premium-analytics/widgets-toolkit';
 import type { WidgetType } from '@wordpress/widget-primitives';
@@ -154,9 +154,9 @@ export type HeaderContext = {
  */
 export type ReportPageAdapter< Summary extends EntitySummary = EntitySummary > = {
 	/*
-	 * The entity's summary request, over the id as the URL carries it.
+	 * The entity's summary request, over the id as the URL carries it and the page's record.
 	 */
-	useSummary( entityId: string ): Summary;
+	useSummary( entityId: string, page: ReportPageRecord ): Summary;
 
 	/*
 	 * The title of an entity saved without one, such as "Untitled video"; absent, the record's label stands in.

@@ -62,6 +62,8 @@ export interface UserConnectionData {
 		displayName?: string;
 		/** The viewer's local email address. */
 		email?: string;
+		/** Whether the viewer holds a WordPress.com user token. */
+		isConnected?: boolean;
 		isMaster?: boolean;
 		permissions?: ConnectionUserPermissions;
 		possibleAccountErrors?: Record< string, unknown >;

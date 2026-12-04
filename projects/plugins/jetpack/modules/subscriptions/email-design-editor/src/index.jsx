@@ -713,7 +713,7 @@ async function resetDesign( id ) {
 function ResetOverlay( { container } ) {
 	return createPortal(
 		<div className="jetpack-email-design-reset-overlay" role="status">
-			<Progress.Root value={ null }>
+			<Progress.Root value={ null } className="jetpack-email-design-reset-overlay__progress">
 				<Progress.Label>{ __( 'Resetting your email design…', 'jetpack' ) }</Progress.Label>
 				<Progress.Track>
 					<Progress.Indicator />

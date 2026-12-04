@@ -684,7 +684,7 @@ class Main_Features {
 		 * @since 6.16.0 No longer reads `manage_url`; a feature's manage link is always My Jetpack's own.
 		 * @since 6.19.0 Also asked for the purchase links of the feature's product, with the Overview as `back_url`.
 		 * @since 6.20.0 An empty `url` offers nothing to buy.
-		 * @since $$next-version$$ Passes `source`, which names My Jetpack as the origin of the link.
+		 * @since 6.21.0 Passes `source`, which names My Jetpack as the origin of the link.
 		 *
 		 * @param array  $upgrade          `path` (a My Jetpack route) and `name` (the product sold), both empty when nothing is,
 		 *                                 `back_url`, the admin page the link is on, for a host flow to return to,
@@ -744,7 +744,7 @@ class Main_Features {
 		/**
 		 * Filters where a feature's documentation link goes, so a host can send it to its own support site.
 		 *
-		 * @since $$next-version$$
+		 * @since 6.21.0
 		 *
 		 * @param string $docs_url The documentation URL of the feature, Jetpack's by default.
 		 * @param string $slug     The My Jetpack feature slug.
@@ -1247,7 +1247,7 @@ class Main_Features {
 	 * Settings that have no module but open in the settings panel, for the current user on this site.
 	 *
 	 * @since 6.18.0
-	 * @since $$next-version$$ Also lists a setting the plan lacks wherever the host sells one that includes it, with `upgrade`.
+	 * @since 6.21.0 Also lists a setting the plan lacks wherever the host sells one that includes it, with `upgrade`.
 	 *
 	 * @return array[] Entries with `slug`, `name`, `description` and `status` (`active`, `inactive` or `needs-setup`) keys,
 	 *                 and `upgrade` (`path`, `name` and the host's `url`) on one the plan lacks.

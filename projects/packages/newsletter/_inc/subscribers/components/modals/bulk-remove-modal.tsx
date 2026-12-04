@@ -14,7 +14,7 @@ import {
 	describeNarrowing,
 	describeScope,
 	isNarrowed,
-	normalizeTypedCount,
+	isTypedCountConfirmed,
 } from '../../lib/bulk-remove-scope';
 import { recordTracksEvent } from '../../lib/tracks';
 import { getCsvDownloadUrl } from '../header-actions';
@@ -172,7 +172,7 @@ export default function BulkRemoveModal( {
 				error: __( 'There are no subscribers to remove.', 'jetpack-newsletter' ),
 			};
 		}
-		if ( normalizeTypedCount( typed ) !== String( total ) ) {
+		if ( ! isTypedCountConfirmed( typed, total ) ) {
 			return {
 				close: false,
 				error: sprintf(
@@ -186,7 +186,7 @@ export default function BulkRemoveModal( {
 			scope: isAll ? 'all' : 'matching',
 			total,
 			paid,
-			csv_downloaded: csvDownloaded ? 1 : 0,
+			csv_link_clicked: csvDownloaded ? 1 : 0,
 		} );
 		try {
 			await start.mutateAsync( {

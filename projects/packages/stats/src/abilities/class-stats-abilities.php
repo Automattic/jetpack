@@ -140,6 +140,11 @@ class Stats_Abilities extends Registrar {
 	const UTM_EXPAND_MAX = 20;
 
 	/**
+	 * Most rows one download-history call returns: a year of days, or the whole history of most sites by month.
+	 */
+	const HISTORY_MAX_ROWS = 366;
+
+	/**
 	 * Comparison presets, named as in the Stats dashboard's Compare menu.
 	 */
 	const COMPARE_PRESETS = array( 'previous-period', 'previous-period-match-day-of-week', 'previous-year', 'previous-year-match-day-of-week' );
@@ -269,6 +274,7 @@ class Stats_Abilities extends Registrar {
 			'jetpack-stats/get-video-stats'   => self::spec_get_video_stats(),
 			'jetpack-stats/get-subscribers'   => self::spec_get_subscribers(),
 			'jetpack-stats/get-ad-stats'      => self::spec_get_ad_stats(),
+			'jetpack-stats/download-history'  => self::spec_download_history(),
 			'jetpack-stats/get-settings'      => self::spec_get_settings(),
 			'jetpack-stats/update-settings'   => self::spec_update_settings(),
 		);
@@ -1300,6 +1306,45 @@ class Stats_Abilities extends Registrar {
 			),
 			'execute_callback'    => array( __CLASS__, 'get_subscribers' ),
 			'permission_callback' => array( __CLASS__, 'can_manage_settings' ),
+			'meta'                => self::reader_meta(),
+		);
+	}
+
+	/**
+	 * Spec: jetpack-stats/download-history.
+	 */
+	private static function spec_download_history(): array {
+		$date = array(
+			'type'    => 'string',
+			'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+		);
+		return array(
+			'label'               => __( 'Download site traffic history', 'jetpack-stats-pkg' ),
+			'description'         => 'Download the site\'s traffic history as raw rows: views, visitors, likes and comments for each day, week, month, quarter or year from `from` to `to`. Every plan gets the site\'s whole history here, including plans whose other Stats tools cover only the last 30 days; the rows carry no comparisons, rankings or breakdowns. `from` defaults to the day the site was created and `to` to today, in the site\'s timezone. `series` has one row per period, oldest first, at most 366 rows per call. `to` is the last day the rows cover. When periods remain after it, `next_from` is the `from` that returns them with the same `to` input; otherwise it is null. Each row\'s `date` is the first day of its period (weeks start on Monday), so the first row can start before `from`; a value WordPress.com did not report is null. Returns `jetpack_stats_invalid_date` when `from` is after `to`, or when `from` is missing and the site\'s creation day is unknown. `site` is the WordPress.com blog ID and home URL of the site whose Stats were read. `definitions` explains, in plain words, each metric in the response. Precondition: the site must be connected to WordPress.com.',
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'default'              => array(),
+				'properties'           => array(
+					'period' => array( 'default' => 'month' ) + self::period_schema( self::SERIES_PERIODS ),
+					'from'   => $date + array( 'description' => 'First day (YYYY-MM-DD). Defaults to the day the site was created.' ),
+					'to'     => $date + array( 'description' => 'Last day (YYYY-MM-DD). Defaults to today.' ),
+				),
+				'additionalProperties' => false,
+			),
+			'output_schema'       => array(
+				'type'       => 'object',
+				'properties' => array(
+					'site'        => self::site_schema(),
+					'period'      => array( 'type' => 'string' ),
+					'from'        => array( 'type' => 'string' ),
+					'to'          => array( 'type' => 'string' ),
+					'next_from'   => array( 'type' => array( 'string', 'null' ) ),
+					'series'      => self::visits_series_schema(),
+					'definitions' => self::definitions_schema(),
+				),
+			),
+			'execute_callback'    => array( __CLASS__, 'download_history' ),
+			'permission_callback' => array( __CLASS__, 'can_view_stats' ),
 			'meta'                => self::reader_meta(),
 		);
 	}
@@ -2805,6 +2850,73 @@ class Stats_Abilities extends Registrar {
 	}
 
 	/**
+	 * Execute: download-history.
+	 *
+	 * @param array|null $input Input matching the ability's input_schema.
+	 * @return array|WP_Error
+	 */
+	public static function download_history( $input = null ) {
+		$input  = is_array( $input ) ? $input : array();
+		$period = self::pick_period( $input['period'] ?? 'month', self::SERIES_PERIODS );
+		$to     = self::resolve_date( $input['to'] ?? null, 'to' );
+		if ( is_wp_error( $to ) ) {
+			return $to;
+		}
+		if ( isset( $input['from'] ) && '' !== $input['from'] ) {
+			$from = self::resolve_date( $input['from'], 'from' );
+		} else {
+			$created = Plan_Window::get_site_created();
+			// The creation day is in UTC and `to` in the site's timezone, so a site created today can look created tomorrow.
+			$from = null === $created ? new WP_Error(
+				self::ERROR_PREFIX . 'invalid_date',
+				__( 'This site\'s creation day is unknown, so `from` is needed.', 'jetpack-stats-pkg' )
+			) : min( $created, $to );
+		}
+		if ( is_wp_error( $from ) ) {
+			return $from;
+		}
+		$first = self::period_start( $from, $period );
+		$last  = self::period_start( $to, $period );
+		if ( null === $first || null === $last || $from > $to ) {
+			return new WP_Error(
+				self::ERROR_PREFIX . 'invalid_date',
+				__( 'The `from` day must be on or before the `to` day.', 'jetpack-stats-pkg' )
+			);
+		}
+
+		$rows      = self::periods_between( $first, $last, $period ) + 1;
+		$next_from = null;
+		if ( $rows > self::HISTORY_MAX_ROWS ) {
+			$next      = self::add_periods( $first, $period, self::HISTORY_MAX_ROWS );
+			$next_from = $next->format( 'Y-m-d' );
+			$to        = $next->modify( '-1 day' )->format( 'Y-m-d' );
+			$rows      = self::HISTORY_MAX_ROWS;
+		}
+
+		$raw = self::get_wpcom_stats()->get_visits(
+			array(
+				'unit'        => $period,
+				'quantity'    => $rows,
+				'date'        => $to,
+				'stat_fields' => implode( ',', self::VISIT_FIELDS ),
+			)
+		);
+		if ( is_wp_error( $raw ) ) {
+			return $raw;
+		}
+
+		return array(
+			'site'        => self::site(),
+			'period'      => $period,
+			'from'        => $from,
+			'to'          => $to,
+			'next_from'   => $next_from,
+			'series'      => self::normalize_visits_series( $raw, self::VISIT_FIELDS ),
+			'definitions' => self::definitions( array_merge( array( 'series' ), self::VISIT_FIELDS ) ),
+		);
+	}
+
+	/**
 	 * Execute: get-ad-stats.
 	 *
 	 * @param array|null $input Input matching the ability's input_schema.
@@ -3855,6 +3967,42 @@ class Stats_Abilities extends Registrar {
 	}
 
 	/**
+	 * Whole periods from one period's first day to a later one's.
+	 *
+	 * @param \DateTimeImmutable $first First day of the earlier period.
+	 * @param \DateTimeImmutable $last  First day of the later period.
+	 * @param string             $period One of self::SERIES_PERIODS.
+	 * @return int
+	 */
+	private static function periods_between( \DateTimeImmutable $first, \DateTimeImmutable $last, string $period ): int {
+		$months = 12 * ( (int) $last->format( 'Y' ) - (int) $first->format( 'Y' ) ) + (int) $last->format( 'n' ) - (int) $first->format( 'n' );
+		switch ( $period ) {
+			case 'week':
+				return intdiv( (int) $first->diff( $last )->days, 7 );
+			case 'month':
+				return $months;
+			case 'quarter':
+				return intdiv( $months, 3 );
+			case 'year':
+				return intdiv( $months, 12 );
+		}
+		return (int) $first->diff( $last )->days;
+	}
+
+	/**
+	 * The first day of the period `$num` periods after the one starting on `$first`.
+	 *
+	 * @param \DateTimeImmutable $first  First day of a period.
+	 * @param string             $period One of self::SERIES_PERIODS.
+	 * @param int                $num    Periods to move forward.
+	 * @return \DateTimeImmutable
+	 */
+	private static function add_periods( \DateTimeImmutable $first, string $period, int $num ): \DateTimeImmutable {
+		// PHP has no quarter unit.
+		return 'quarter' === $period ? $first->modify( '+' . ( 3 * $num ) . ' month' ) : $first->modify( '+' . $num . ' ' . $period );
+	}
+
+	/**
 	 * Normalize the WPCOM get_visits response into `[{ date, <field>: int, ... }]`.
 	 *
 	 * @param array $raw    Raw WPCOM response.
@@ -3970,12 +4118,13 @@ class Stats_Abilities extends Registrar {
 	}
 
 	/**
-	 * Resolve the `date` input, defaulting to today when it is absent.
+	 * Resolve a day input, defaulting to today when it is absent.
 	 *
-	 * @param mixed $raw Raw input value.
+	 * @param mixed  $raw  Raw input value.
+	 * @param string $name The input's name, for the error.
 	 * @return string|WP_Error YYYY-MM-DD, or jetpack_stats_invalid_date when it is not a real day.
 	 */
-	private static function resolve_date( $raw ) {
+	private static function resolve_date( $raw, string $name = 'date' ) {
 		if ( null === $raw || '' === $raw ) {
 			return self::today();
 		}
@@ -3984,7 +4133,8 @@ class Stats_Abilities extends Registrar {
 		}
 		return new WP_Error(
 			self::ERROR_PREFIX . 'invalid_date',
-			__( 'The `date` must be a real day in YYYY-MM-DD format, such as 2026-04-23.', 'jetpack-stats-pkg' )
+			/* translators: %s: input name, such as date. */
+			sprintf( __( 'The `%s` must be a real day in YYYY-MM-DD format, such as 2026-04-23.', 'jetpack-stats-pkg' ), $name )
 		);
 	}
 

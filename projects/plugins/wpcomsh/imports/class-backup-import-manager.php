@@ -175,9 +175,9 @@ class Backup_Import_Manager {
 				return $result;
 			}
 
-			// Nothing reads the archive after extraction. Deleting it now means a 3 GB preview
-			// quota doesn't have to hold the archive and the extracted copy for the whole import.
-			// Keep it when skip_clean_up is set, since that option exists for debugging.
+			// Nothing reads the archive after extraction. A ZIP is consumed while it's extracted;
+			// deleting a TAR now means a 3 GB preview quota doesn't have to hold it and the extracted
+			// copy for the whole import. Keep it when skip_clean_up is set, for debugging.
 			if ( ! $skip_clean_up ) {
 				wp_delete_file( $this->zip_or_tar_file_path );
 			}
