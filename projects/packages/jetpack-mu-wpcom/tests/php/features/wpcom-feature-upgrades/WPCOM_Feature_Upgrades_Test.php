@@ -66,7 +66,7 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 	 * @param string|null $expected The upgrade's `url`, or null when the upgrade is left as given.
 	 */
 	#[DataProvider( 'provide_upgrades_on_sites_without_purchases' )]
-	public function test_upgrade_offers_nothing_where_the_site_cannot_buy( $option, $filter, $slug, $expected ) {
+	public function test_upgrade_where_the_site_cannot_buy( $option, $filter, $slug, $expected ) {
 		update_option( $option, 1 );
 
 		$upgrade = WPCOM_Feature_Upgrades::$filter(
@@ -82,7 +82,7 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Data provider for test_upgrade_offers_nothing_where_the_site_cannot_buy.
+	 * Data provider for test_upgrade_where_the_site_cannot_buy.
 	 *
 	 * @return array[]
 	 */
