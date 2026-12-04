@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { LeaderboardChartUnresponsive as LeaderboardChart } from '../leaderboard-chart';
 import type { LeaderboardEntry } from '../../../types';
 
@@ -237,6 +237,30 @@ describe( 'LeaderboardChart fitRows overflow row', () => {
 
 		expect( getEntry ).not.toHaveBeenCalledWith( [] );
 		expect( shownRows() ).toEqual( [ 'Row 0', 'Row 1' ] );
+	} );
+
+	it( 'keeps the zero point of a diverging chart where the rows put it', () => {
+		layout = mockLayout( heightOfRows( 3 ) );
+		const data = [ 100, -20, -30, -40, -50 ].map( ( currentValue, index ) => ( {
+			id: `row-${ index }`,
+			label: `Row ${ index }`,
+			currentValue,
+		} ) );
+
+		render(
+			<LeaderboardChart
+				data={ data }
+				fitRows
+				valueFormatter={ valueFormatter }
+				getOverflowEntry={ getOverflowEntry }
+			/>
+		);
+
+		// Row 4 holds the largest negative share, so it fills its side whatever the fold sums to.
+		const largestNegative = screen.getAllByRole( 'listitem', { hidden: true } )[ 4 ];
+		expect( within( largestNegative ).getByTestId( 'leaderboard-chart-bar' ).style.width ).toMatch(
+			/^calc\(100%/
+		);
 	} );
 
 	it( 'brings the rows back after a box too short for any of them grows again', () => {

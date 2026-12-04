@@ -196,8 +196,11 @@ const Bar = ( {
 } ) => {
 	const isNegative = share < 0;
 	const sideMax = divergingScale?.[ isNegative ? 'negative' : 'positive' ];
-	// A diverging bar is measured against the largest share on its own side of zero.
-	const width = sideMax ? ( Math.abs( share ) / sideMax ) * 100 : Math.abs( share );
+	// A diverging bar is measured against the largest share on its own side of zero, which the
+	// overflow row can exceed.
+	const width = sideMax
+		? Math.min( 100, ( Math.abs( share ) / sideMax ) * 100 )
+		: Math.abs( share );
 
 	const bar = (
 		<div
@@ -470,9 +473,10 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 	}, [ resolvedData, rowSlots, shouldFitRows ] );
 
 	// One negative share puts every row on a shared zero point, so the bars stay comparable.
+	// The overflow row is left out, so the rows it folds cannot move that point.
 	const divergingScale = useMemo( (): DivergingScale | undefined => {
 		const scale = { negative: 0, positive: 0 };
-		for ( const entry of resolvedData ) {
+		for ( const entry of resolvedData.slice( 0, data?.length ?? 0 ) ) {
 			const shares = [ entry.currentShare ];
 			if ( withComparisonBars && hasPreviousValue( entry ) ) {
 				shares.push( entry.previousShare );
@@ -483,7 +487,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 			}
 		}
 		return scale.negative > 0 ? scale : undefined;
-	}, [ resolvedData, withComparisonBars ] );
+	}, [ resolvedData, data, withComparisonBars ] );
 
 	// Validate data
 	const isDataValid = Boolean( data && data.length > 0 );
