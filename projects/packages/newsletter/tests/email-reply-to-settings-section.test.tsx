@@ -196,6 +196,28 @@ describe( 'EmailReplyToSettingsSection', () => {
 		expect( await screen.findByText( message ) ).toBeInTheDocument();
 	} );
 
+	it.each( [
+		[ 'no_token_for_user', 'Connect your WordPress.com account to send a confirmation email.' ],
+		[ 'http_request_failed', 'Couldn’t send the confirmation email. Try again.' ],
+	] )( 'reports a %s error in a snackbar', async ( code, message ) => {
+		( sendReplyToConfirmation as jest.Mock ).mockRejectedValue( { code } );
+		await renderSection( 'comment' );
+		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
+		fireEvent.change( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
+			target: { value: 'hello@example.com' },
+		} );
+
+		fireEvent.click( screen.getByRole( 'button', { name: SEND_LABEL } ) );
+
+		await waitFor( () =>
+			expect( mockCreateNotice ).toHaveBeenCalledWith(
+				'error',
+				message,
+				expect.objectContaining( { type: 'snackbar' } )
+			)
+		);
+	} );
+
 	it( 'saves custom when WordPress.com says the address is already confirmed', async () => {
 		( sendReplyToConfirmation as jest.Mock ).mockRejectedValue( { code: 'already_confirmed' } );
 		const onChange = await renderSection( 'comment' );

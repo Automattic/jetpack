@@ -214,6 +214,15 @@ export function EmailReplyToSettingsSection( {
 								)
 							);
 							break;
+						case 'no_user_tokens':
+						case 'no_token_for_user':
+							showErrorSnackbar(
+								__(
+									'Connect your WordPress.com account to send a confirmation email.',
+									'jetpack-newsletter'
+								)
+							);
+							break;
 						default:
 							showErrorSnackbar(
 								__( 'Couldn’t send the confirmation email. Try again.', 'jetpack-newsletter' )
