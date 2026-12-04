@@ -7740,7 +7740,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( deleteRequests()[ 0 ][ 0 ].path ).toContain( '/buttons/PLB-DELETE1' );
 		} );
 
-		it( 'disables Delete in the details menu while PayPal is disconnected', async () => {
+		it( 'disables Edit and Delete while PayPal is disconnected', async () => {
 			apiFetch.mockResolvedValue( { connected: false, environment: 'sandbox' } );
 			renderForm( saved );
 
@@ -7748,6 +7748,11 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				screen.findByText( /PayPal account is disconnected/ )
 			).resolves.toBeInTheDocument();
 			expect( screen.getByRole( 'button', { name: 'Delete' } ) ).toBeDisabled();
+			expect( screen.getByTestId( 'toolbar-Edit' ) ).toBeDisabled();
+			// Look in the sidebar: the toolbar has an Edit too.
+			expect(
+				within( screen.getByTestId( 'inspector-controls' ) ).getByRole( 'button', { name: 'Edit' } )
+			).toBeDisabled();
 		} );
 	} );
 
