@@ -199,12 +199,12 @@ class Copy_Post_Abilities_Test extends WP_UnitTestCase {
 	/**
 	 * Inputs the ability refuses, with the error code that tells the agent why.
 	 *
-	 * @return array[] Post type of the source, or null for an unknown ID; expected error code.
+	 * @return array[] Post type of the source, or null for an unknown ID; expected error code and HTTP status.
 	 */
 	public static function provide_refused_inputs() {
 		return array(
-			'unknown post ID'       => array( null, 'jetpack_copy_post_invalid_post_id' ),
-			'unsupported post type' => array( 'wp_block', 'jetpack_copy_post_invalid_post_type' ),
+			'unknown post ID'       => array( null, 'jetpack_copy_post_invalid_post_id', 404 ),
+			'unsupported post type' => array( 'wp_block', 'jetpack_copy_post_invalid_post_type', 400 ),
 		);
 	}
 
@@ -213,11 +213,12 @@ class Copy_Post_Abilities_Test extends WP_UnitTestCase {
 	 *
 	 * @dataProvider provide_refused_inputs
 	 *
-	 * @param string|null $post_type     Post type of the source, or null for an unknown ID.
-	 * @param string      $expected_code Expected error code.
+	 * @param string|null $post_type       Post type of the source, or null for an unknown ID.
+	 * @param string      $expected_code   Expected error code.
+	 * @param int         $expected_status Expected HTTP status.
 	 */
 	#[DataProvider( 'provide_refused_inputs' )]
-	public function test_copy_post_refuses( $post_type, $expected_code ) {
+	public function test_copy_post_refuses( $post_type, $expected_code, $expected_status ) {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$post_id = null === $post_type ? PHP_INT_MAX : self::factory()->post->create( array( 'post_type' => $post_type ) );
 
@@ -225,5 +226,6 @@ class Copy_Post_Abilities_Test extends WP_UnitTestCase {
 
 		$this->assertWPError( $result );
 		$this->assertSame( $expected_code, $result->get_error_code() );
+		$this->assertSame( array( 'status' => $expected_status ), $result->get_error_data() );
 	}
 }

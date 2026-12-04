@@ -142,7 +142,8 @@ class Copy_Post_Abilities extends Registrar {
 		if ( ! $source ) {
 			return new \WP_Error(
 				'jetpack_copy_post_invalid_post_id',
-				__( 'There is no post with this ID. Check the ID of the post or page to copy.', 'jetpack' )
+				__( 'There is no post with this ID. Check the ID of the post or page to copy.', 'jetpack' ),
+				array( 'status' => 404 )
 			);
 		}
 
@@ -154,7 +155,8 @@ class Copy_Post_Abilities extends Registrar {
 					/* translators: %s: post type slug, such as "product". */
 					__( 'Copy Post can’t copy posts of the "%s" type.', 'jetpack' ),
 					$source->post_type
-				)
+				),
+				array( 'status' => 400 )
 			);
 		}
 
