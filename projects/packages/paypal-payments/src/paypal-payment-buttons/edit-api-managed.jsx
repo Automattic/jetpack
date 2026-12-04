@@ -1268,11 +1268,11 @@ export default function ApiManagedEdit( {
 					hasPayment={ !! resourceId }
 				/>
 			</PanelBody>
-			{ /* A closed panel renders no children, so open it when a variant needs
-			     fixing - otherwise its error is invisible on a saved button. */ }
+			{ /* A closed panel renders nothing, so it opens itself when the Product ID or a
+			     variant needs fixing, putting a saved button's error on screen. */ }
 			<PanelBody
 				title={ __( 'Product Options', 'jetpack-paypal-payments' ) }
-				initialOpen={ ! hasButton || variantErrors.length > 0 }
+				initialOpen={ ! hasButton || variantErrors.length > 0 || !! validationErrors.productId }
 			>
 				<TextControl
 					label={ __( 'Product ID (optional)', 'jetpack-paypal-payments' ) }

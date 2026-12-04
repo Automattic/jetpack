@@ -735,6 +735,15 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			.find( body => body.getAttribute( 'data-title' ) === title );
 
 	/**
+	 * The inspector panel an element sits in.
+	 *
+	 * @param {Element} element - An element inside a panel.
+	 * @return {Element} The panel element.
+	 */
+	const panelHolding = element =>
+		screen.getAllByTestId( 'panel-body' ).find( body => body.contains( element ) );
+
+	/**
 	 * The <p> beside a select that holds its profile hint. One shows at a time.
 	 *
 	 * @return {Element} The hint element.
@@ -7145,7 +7154,13 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				visit: 'Return URL (optional)',
 			},
 			productId: {
-				attributes: { productId: 'x'.repeat( 51 ) },
+				// Saved, since a new block always opens Product Options.
+				attributes: {
+					isApiManaged: true,
+					resourceId: 'PLB-ID1',
+					paymentLink: 'https://www.paypal.com/ncp/payment/PLB-ID1',
+					productId: 'x'.repeat( 51 ),
+				},
 				testId: 'control-Product ID (optional)',
 				message: OVER_LIMIT,
 				carrier: 'components-base-control__help',
@@ -7246,6 +7261,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			// A message inside a collapsed panel goes unread, so the panel opens for its own
 			// fields. Membership comes from where the control sits in the DOM, keeping the
 			// assertion independent of the source's list.
+			expect( panelHolding( field ) ).toHaveAttribute( 'data-initial-open', 'true' );
 			const checkoutOptions = panel( 'Checkout Options' );
 			expect( checkoutOptions ).toHaveAttribute(
 				'data-initial-open',
@@ -9441,8 +9457,28 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				expect( screen.queryByText( 'Hosted ID' ) ).not.toBeInTheDocument();
 				// Nothing has been touched yet, and a saved link still says what is wrong.
 				expect( control( label ).getByText( message ) ).toBeInTheDocument();
+				// The real panel shows the message only while open.
+				expect( panelHolding( screen.getByTestId( `control-${ label }` ) ) ).toHaveAttribute(
+					'data-initial-open',
+					'true'
+				);
 			}
 		);
+
+		it( 'opens Product Options and keeps Checkout Options closed on a saved link whose Product ID is too long', async () => {
+			const productId = 'x'.repeat( 60 );
+			mockResource( { id: 'PLB-DETAIL1', embeds: 0, attributes: { ...saved, productId } } );
+
+			render(
+				<Edit attributes={ { ...saved, productId } } setAttributes={ setAttributes } clientId="a" />
+			);
+
+			await expect(
+				screen.findByLabelText( 'Product ID (optional)' )
+			).resolves.toBeInTheDocument();
+			expect( panel( 'Product Options' ) ).toHaveAttribute( 'data-initial-open', 'true' );
+			expect( panel( 'Checkout Options' ) ).toHaveAttribute( 'data-initial-open', 'false' );
+		} );
 
 		// The screen is chosen when the block first sees the link. Chosen per render, the
 		// details would replace the form on the keystroke that fixes the error.
