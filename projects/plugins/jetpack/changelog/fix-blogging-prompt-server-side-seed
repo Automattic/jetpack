@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Writing Prompt block: add the block to a new prompt answer on the server, so it no longer goes missing when the editor loads.

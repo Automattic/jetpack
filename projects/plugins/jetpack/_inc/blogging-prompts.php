@@ -62,6 +62,81 @@ function jetpack_setup_blogging_prompt_response( $post_id ) {
 add_action( 'wp_insert_post', 'jetpack_setup_blogging_prompt_response' );
 
 /**
+ * Seeds a new prompt answer with the Writing Prompt block.
+ *
+ * The block arrives with the new post's initial content rather than being
+ * inserted by script once the editor loads: an insert that lands before the
+ * editor's first content sync is overwritten by it, leaving the post empty.
+ *
+ * Called on `default_content` filter.
+ *
+ * @since $$next-version$$
+ *
+ * @param string  $content Default post content.
+ * @param WP_Post $post    Post object.
+ * @return string Default post content.
+ */
+function jetpack_seed_blogging_prompt_block( $content, $post ) {
+	if ( '' !== $content || ! $post instanceof WP_Post || 'post' !== $post->post_type ) {
+		return $content;
+	}
+
+	if ( ! jetpack_is_new_post_screen() ) {
+		return $content;
+	}
+
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only GET param; see jetpack_setup_blogging_prompt_response().
+	$prompt_id = isset( $_GET['answer_prompt'] ) ? absint( $_GET['answer_prompt'] ) : 0;
+
+	// jetpack_setup_blogging_prompt_response() stores the meta only for a prompt that exists.
+	if ( ! $prompt_id || (int) get_post_meta( $post->ID, '_jetpack_blogging_prompt_key', true ) !== $prompt_id ) {
+		return $content;
+	}
+
+	if ( ! WP_Block_Type_Registry::get_instance()->is_registered( 'jetpack/blogging-prompt' ) ) {
+		return $content;
+	}
+
+	if ( function_exists( 'use_block_editor_for_post' ) && ! use_block_editor_for_post( $post ) ) {
+		return $content;
+	}
+
+	return jetpack_get_blogging_prompt_block_markup( $prompt_id );
+}
+
+add_filter( 'default_content', 'jetpack_seed_blogging_prompt_block', 10, 2 );
+
+/**
+ * Markup for an unfetched Writing Prompt block followed by an empty paragraph.
+ *
+ * The inner HTML must stay what the block's save() (extensions/blocks/blogging-prompt/save.jsx)
+ * outputs for these attributes, or the editor reports the block as invalid. The
+ * block fetches the prompt text itself once it mounts.
+ *
+ * @since $$next-version$$
+ *
+ * @param int $prompt_id Prompt ID.
+ * @return string Serialized blocks.
+ */
+function jetpack_get_blogging_prompt_block_markup( $prompt_id ) {
+	$attributes = array(
+		'promptId'  => (int) $prompt_id,
+		'tagsAdded' => true,
+	);
+
+	return '<!-- wp:jetpack/blogging-prompt ' . wp_json_encode( $attributes, JSON_UNESCAPED_SLASHES ) . ' -->' . "\n"
+		. '<div class="wp-block-jetpack-blogging-prompt jetpack-blogging-prompt">'
+		. '<div class="jetpack-blogging-prompt__label"></div>'
+		. '<div class="jetpack-blogging-prompt__text"></div>'
+		. '<div class="jetpack-blogging-prompt__answers"><a class="jetpack-blogging-prompt__answers-link" target="_blank" rel="external noreferrer noopener"></a></div>'
+		. '</div>' . "\n"
+		. '<!-- /wp:jetpack/blogging-prompt -->' . "\n\n"
+		. '<!-- wp:paragraph -->' . "\n"
+		. '<p></p>' . "\n"
+		. '<!-- /wp:paragraph -->';
+}
+
+/**
  * Sets up a REST-created post (e.g. the Write editor) as an answer to a prompt.
  *
  * Runs on `rest_after_insert_post`, which fires after the REST controller has set
