@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Imports: Shorten composite indexes that are longer than MySQL allows, instead of failing the restore.

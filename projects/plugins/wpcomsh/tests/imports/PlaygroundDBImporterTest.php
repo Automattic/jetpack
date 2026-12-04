@@ -119,7 +119,9 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 				`maintenance` INTEGER DEFAULT '0',
 				`flag` INTEGER DEFAULT '1',
 				`date_updated_gmt` TEXT DEFAULT CURRENT_TIMESTAMP,
-				`note` TEXT NOT NULL DEFAULT 'it''s'
+				`note` TEXT NOT NULL DEFAULT 'it''s',
+				`ip` BLOB NOT NULL DEFAULT X'00000000000000000000000000000000',
+				`hash` BLOB DEFAULT X'4142'
 			);"
 		);
 		$columns = array(
@@ -129,6 +131,8 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 			array( 'flag', 4, 'bit', 'bit(1)', '', '', "'b''1'''" ),
 			array( 'date_updated_gmt', 5, 'datetime', 'datetime', '', 'DEFAULT_GENERATED', "'CURRENT_TIMESTAMP'" ),
 			array( 'note', 6, 'varchar', 'varchar(20)', '', '', "'it''s'" ),
+			array( 'ip', 7, 'binary', 'binary(16)', '', '', "'0x00000000000000000000000000000000'" ),
+			array( 'hash', 8, 'varbinary', 'varbinary(4)', '', '', "'X''4142'''" ),
 		);
 		foreach ( $columns as $column ) {
 			$db->exec(
@@ -149,6 +153,8 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( "  `flag` bit(1) DEFAULT b'1',", $result );
 		$this->assertStringContainsString( '  `date_updated_gmt` datetime DEFAULT CURRENT_TIMESTAMP,', $result );
 		$this->assertStringContainsString( "  `note` varchar(20) NOT NULL DEFAULT 'it''s',", $result );
+		$this->assertStringContainsString( '  `ip` binary(16) NOT NULL DEFAULT 0x00000000000000000000000000000000,', $result );
+		$this->assertStringContainsString( "  `hash` varbinary(4) DEFAULT X'4142',", $result );
 	}
 
 	/**
@@ -284,6 +290,91 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( "  `field_50` text NOT NULL DEFAULT (''),", $result );
 		$this->assertStringContainsString( "  `field_1` varchar(1000) NOT NULL DEFAULT '',", $result );
 		$this->assertSame( 5, substr_count( $result, ' text NOT NULL DEFAULT' ) );
+	}
+
+	/**
+	 * MySQL fails the restore with ERROR 1071 when a KEY is longer than 3,072 bytes. SQLite doesn't, so the string
+	 * columns of a long composite KEY get prefix lengths that split the budget evenly. A column shorter than its
+	 * share passes the rest on.
+	 */
+	public function test_generate_sql_fits_long_indexes() {
+		$db_path = wp_tempnam( 'long-index.sqlite' );
+		copy( self::$fixtures_path . '/valid/plain.sqlite', $db_path );
+
+		$db      = new SQLite3( $db_path );
+		$columns = array(
+			array( 'id', 1, 'bigint', 'bigint(20) unsigned', 'PRI' ),
+			array( 'a', 2, 'varchar', 'varchar(2000)', 'MUL' ),
+			array( 'b', 3, 'varchar', 'varchar(2000)', '' ),
+			array( 'c', 4, 'varchar', 'varchar(100)', 'MUL' ),
+			array( 'd', 5, 'varchar', 'varchar(4000)', '' ),
+		);
+		$indexes = array(
+			array( 'ab', 1, 'a', 'NULL' ),
+			array( 'ab', 2, 'b', 'NULL' ),
+			array( 'ab_short', 1, 'a', 100 ),
+			array( 'ab_short', 2, 'b', 100 ),
+			array( 'cd', 1, 'c', 'NULL' ),
+			array( 'cd', 2, 'd', 'NULL' ),
+		);
+		$db->exec( 'CREATE TABLE `wp_long_index` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `a` TEXT, `b` TEXT, `c` TEXT, `d` TEXT);' );
+		foreach ( $columns as $column ) {
+			$db->exec( vsprintf( "INSERT INTO `_wp_sqlite_mysql_information_schema_columns` (TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, ORDINAL_POSITION, IS_NULLABLE, DATA_TYPE, COLUMN_TYPE, COLUMN_KEY, EXTRA, PRIVILEGES) VALUES ('sqlite_database', 'wp_long_index', '%s', %d, 'YES', '%s', '%s', '%s', '', 'select,insert,update,references')", $column ) );
+		}
+		foreach ( $indexes as $index ) {
+			$db->exec( vsprintf( "INSERT INTO `_wp_sqlite_mysql_information_schema_statistics` VALUES('def','sqlite_database','wp_long_index',1,'sqlite_database','%s',%d,'%s','A',0,%s,NULL,'YES','BTREE','','','YES',NULL)", $index ) );
+		}
+		$db->close();
+
+		$result = $this->db_importer->generate_sql( $db_path );
+		unlink( $db_path );
+
+		$this->assertNotWPError( $result );
+		$this->assertStringContainsString( '  KEY `ab` (`a`(1536), `b`(1536))', $result );
+		$this->assertStringContainsString( '  KEY `ab_short` (`a`(100), `b`(100))', $result );
+		$this->assertStringContainsString( '  KEY `cd` (`c`, `d`(2972))', $result );
+	}
+
+	/**
+	 * A latin1 `char(N)` holds N bytes, while SQLite holds N characters. VikBooking's Greek state codes, truncated,
+	 * collide in their UNIQUE key and fail the restore with ERROR 1180, so the column is widened to fit them in bytes.
+	 */
+	public function test_generate_sql_fits_multibyte_values_in_latin1_columns() {
+		$db_path = wp_tempnam( 'multibyte-codes.sqlite' );
+		copy( self::$fixtures_path . '/valid/plain.sqlite', $db_path );
+
+		$db = new SQLite3( $db_path );
+		$db->exec( 'CREATE TABLE `wp_vikbooking_states` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `c` INTEGER NOT NULL, `code` TEXT NOT NULL, `ascii` TEXT NOT NULL, `name` TEXT NOT NULL);' );
+		$name = str_repeat( 'Λ', 200 );
+		$db->exec( "INSERT INTO `wp_vikbooking_states` (`c`, `code`, `ascii`, `name`) VALUES (86, 'ΛΕ', 'LE', '{$name}'), (86, 'ΛΡ', 'LR', '')" );
+		$columns = array(
+			array( 'id', 1, 'int', 'int(10) unsigned', 'PRI', 'auto_increment' ),
+			array( 'c', 2, 'int', 'int(10)', 'MUL', '' ),
+			array( 'code', 3, 'char', 'char(2)', '', '' ),
+			array( 'ascii', 4, 'char', 'char(2)', '', '' ),
+			array( 'name', 5, 'char', 'char(200)', '', '' ),
+		);
+		foreach ( $columns as $column ) {
+			$db->exec(
+				sprintf(
+					"INSERT INTO `_wp_sqlite_mysql_information_schema_columns` (TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, ORDINAL_POSITION, IS_NULLABLE, DATA_TYPE, COLUMN_TYPE, COLUMN_KEY, EXTRA, PRIVILEGES) VALUES ('sqlite_database', 'wp_vikbooking_states', '%s', %d, 'NO', '%s', '%s', '%s', '%s', 'select,insert,update,references')",
+					...$column
+				)
+			);
+		}
+		$db->exec( "INSERT INTO `_wp_sqlite_mysql_information_schema_statistics` VALUES('def','sqlite_database','wp_vikbooking_states',0,'sqlite_database','c_code',1,'c','A',0,NULL,NULL,'','BTREE','','','YES',NULL)" );
+		$db->exec( "INSERT INTO `_wp_sqlite_mysql_information_schema_statistics` VALUES('def','sqlite_database','wp_vikbooking_states',0,'sqlite_database','c_code',2,'code','A',0,NULL,NULL,'','BTREE','','','YES',NULL)" );
+		$db->close();
+
+		$result = $this->db_importer->generate_sql( $db_path );
+		unlink( $db_path );
+
+		$this->assertNotWPError( $result );
+		$this->assertStringContainsString( '  `code` char(4) NOT NULL,', $result );
+		$this->assertStringContainsString( '  `ascii` char(2) NOT NULL,', $result );
+		// A CHAR column holds 255 characters, at most.
+		$this->assertStringContainsString( '  `name` varchar(400) NOT NULL,', $result );
+		$this->assertStringContainsString( '  UNIQUE KEY `c_code` (`c`, `code`)', $result );
 	}
 
 	/**

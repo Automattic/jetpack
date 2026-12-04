@@ -507,6 +507,8 @@ type MainFeatureSettingsEntry = {
 	description: string;
 	// On but missing what it needs to work, such as GA's Measurement ID, is `needs-setup`.
 	status: 'active' | 'inactive' | 'needs-setup';
+	// Set when the plan lacks the setting: the host's plans that include it, offered instead of the panel.
+	upgrade?: MainFeature[ 'upgrade' ];
 };
 
 type OfflineFeaturesSeed = {
@@ -639,6 +641,7 @@ interface Window {
 		};
 		myJetpackUrl: string;
 		myJetpackVersion: string;
+		planSlug?: string;
 		plugins: {
 			[ key: string ]: {
 				Name: string;

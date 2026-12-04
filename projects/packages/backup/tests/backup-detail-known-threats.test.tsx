@@ -46,7 +46,7 @@ import userEvent from '@testing-library/user-event';
 import BackupDetail from '../src/dashboard/components/backup-detail';
 import { resetAnnouncerForTesting } from '../src/dashboard/data/announce';
 import { formatDateTime } from '../src/dashboard/data/date-format';
-import { queryClient } from '../src/dashboard/data/query-client';
+import { keys, queryClient } from '../src/dashboard/data/query-client';
 import QueryClientProvider from '../src/dashboard/providers/query-client-provider';
 import type { BackupActivityItem } from '../src/dashboard/types/activity';
 
@@ -58,8 +58,9 @@ const ITEM: BackupActivityItem = {
 	actor: { type: 'Application', name: 'Jetpack' },
 	rewindId: '1792244435.274',
 	stats: '42 plugins, 5 themes',
-	isComplete: true,
-} as BackupActivityItem;
+	isRewindable: true,
+	backupPeriod: null,
+};
 
 const SUMMARY = { malware: 3, database: 0, vulnerable: 1, ignored: 0, flagged: 3, fixed: 3 };
 
@@ -82,6 +83,9 @@ beforeEach( () => {
 			} );
 		}
 		if ( path.includes( '/threats' ) ) {
+			if ( ! path.includes( '/rewind/backups/1792244301/threats' ) ) {
+				return Promise.reject( { code: 'known_threats_fetch_failed', data: { status: 404 } } );
+			}
 			return Promise.resolve( {
 				backup_id: '1792244301',
 				cutoff: '2026-10-17 13:45:00',
@@ -159,20 +163,65 @@ describe( 'Backup detail for a backup with known threats', () => {
 		);
 	} );
 
-	it( 'checks a backup older than the newest 100 on its own', async () => {
+	it( "reads the threats by the row's own period when the counts name the backup before it", async () => {
+		const route = mockApiFetch.getMockImplementation() as ( o: { path?: string } ) => unknown;
+		mockApiFetch.mockImplementation( ( o: { path?: string } ) => {
+			const path = o?.path ?? '';
+			if ( path.includes( '/rewind/backups/known-threats' ) ) {
+				return Promise.resolve( {
+					backups: [ { period: 1792244301, known_threats: { ...SUMMARY, flagged: 0 } } ],
+					latest_without_known_threats: 1792244301,
+				} );
+			}
+			if ( path.includes( '/rewind/backups/1792244450/threats' ) ) {
+				return route( { path: '/rewind/backups/1792244301/threats' } );
+			}
+			if ( path.includes( '/threats' ) ) {
+				return Promise.reject( { code: 'known_threats_fetch_failed', data: { status: 404 } } );
+			}
+			return route( o );
+		} );
+		// The selected row, as the list's loaded page holds it.
+		queryClient.setQueryData( keys.activityLogPage( 1, 10, 'desc' ), {
+			current: {
+				orderedItems: [
+					{
+						activity_id: ITEM.id,
+						gridicon: 'cloud',
+						summary: ITEM.title,
+						published: ITEM.publishedAt,
+						rewind_id: '1792244530.5',
+						object: { backup_period: 1792244450 },
+					},
+				],
+			},
+		} );
+		render(
+			<QueryClientProvider>
+				<BackupDetail item={ { ...ITEM, rewindId: '1792244530.5', backupPeriod: 1792244450 } } />
+			</QueryClientProvider>
+		);
+
+		await expect(
+			screen.findByRole( 'checkbox', { name: /contains known threats/ } )
+		).resolves.toBeInTheDocument();
+	} );
+
+	it( 'restores a backup older than the newest 100 as before when its row has no period', async () => {
 		render(
 			<QueryClientProvider>
 				<BackupDetail item={ { ...ITEM, rewindId: '1790000000.1' } } />
 			</QueryClientProvider>
 		);
 
-		await expect(
-			screen.findByRole( 'checkbox', {
-				name: 'I understand this backup contains known threats and want to restore it anyway.',
-			} )
-		).resolves.toBeInTheDocument();
-		expect( mockApiFetch ).toHaveBeenCalledWith(
-			expect.objectContaining( { path: expect.stringContaining( '/1790000000.1/threats' ) } )
+		await waitFor( () =>
+			expect( mockApiFetch ).toHaveBeenCalledWith(
+				expect.objectContaining( { path: expect.stringContaining( '/1790000000.1/threats' ) } )
+			)
 		);
+		await expect(
+			screen.findByRole( 'link', { name: /Restore to this point/ } )
+		).resolves.toBeInTheDocument();
+		expect( screen.queryByRole( 'checkbox', { name: /known threats/ } ) ).not.toBeInTheDocument();
 	} );
 } );

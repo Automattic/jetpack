@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Backup: Link the card and the Features row to the Backup page a host serves in wp-admin, not to Jetpack Cloud.

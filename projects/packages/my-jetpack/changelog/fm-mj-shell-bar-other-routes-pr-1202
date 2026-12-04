@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Connection and Golden Token screens: Give each screen a page heading, so the dashboard's progress bar disappears as soon as the screen shows.
