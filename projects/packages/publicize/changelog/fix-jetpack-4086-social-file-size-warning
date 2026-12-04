@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Fix a false "File too big" warning that disabled sharing when media had no recorded file size or a generated image was attached.
