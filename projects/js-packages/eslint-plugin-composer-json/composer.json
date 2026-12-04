@@ -1,0 +1,31 @@
+{
+	"name": "automattic/eslint-plugin-composer-json",
+	"description": "Rules for consistent composer.json formatting.",
+	"license": "MIT",
+	"type": "library",
+	"repositories": [
+		{
+			"type": "path",
+			"url": "../../packages/*",
+			"options": {
+				"monorepo": true
+			}
+		}
+	],
+	"minimum-stability": "dev",
+	"prefer-stable": true,
+	"extra": {
+		"changelogger": {
+			"link-template": "https://github.com/Automattic/eslint-plugin-composer-json/compare/v${old}...v${new}"
+		},
+		"mirror-repo": "Automattic/eslint-plugin-composer-json"
+	},
+	"scripts": {
+		"test-js": [
+			"pnpm run test"
+		],
+		"test-js-coverage": [
+			"pnpm run test-coverage"
+		]
+	}
+}
