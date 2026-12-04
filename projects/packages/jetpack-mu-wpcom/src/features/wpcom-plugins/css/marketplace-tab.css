@@ -137,24 +137,27 @@
 	}
 }
 
+/* "Upgrade and purchase" wraps where it doesn't fit, as on narrow phones. */
+.plugin-card .plugin-action-buttons .button.wpcom-marketplace-card__upgrade {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	block-size: auto;
+	padding-block: 4px;
+	line-height: 1.4;
+	text-align: center;
+	white-space: normal;
+}
+
 /*
- * "Upgrade and purchase" is wider than core's 120px button column, so cards
- * with it get a wider one beside the title: one line in English, wrapping in
- * longer languages. The description starts below the compact button, so it
- * keeps core's width.
+ * It is wider than core's 120px button column, so cards with it get a wider
+ * one beside the title, for one line in English. The description starts
+ * below the compact button, so it keeps core's width.
  */
 @media (min-width: 1101px), (min-width: 481px) and (max-width: 781px) {
 
 	.plugin-card .plugin-action-buttons .button.wpcom-marketplace-card__upgrade {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		block-size: auto;
-		padding-block: 4px;
 		padding-inline: 8px;
-		line-height: 1.4;
-		text-align: center;
-		white-space: normal;
 	}
 
 	.plugin-card:has(.wpcom-marketplace-card__upgrade) .action-links {
@@ -163,5 +166,10 @@
 
 	.plugin-card:has(.wpcom-marketplace-card__upgrade) .name {
 		margin-inline-end: 168px;
+	}
+
+	/* Longer translations wrap it, so titles keep the description below it. */
+	:root:not(:lang(en)) .plugin-card:has(.wpcom-marketplace-card__upgrade) .name h3 {
+		min-block-size: 2lh;
 	}
 }
