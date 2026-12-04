@@ -108,9 +108,9 @@ export type SectionState = {
  */
 export type SectionsContext = {
 	/*
-	 * The entity id, as the URL carries it.
+	 * The entity id, as the URL carries it; absent on a page without an entity.
 	 */
-	entityId: string;
+	entityId?: string;
 
 	/*
 	 * The section the URL names, if any.
@@ -155,8 +155,9 @@ export type HeaderContext = {
 export type ReportPageAdapter< Summary extends EntitySummary = EntitySummary > = {
 	/*
 	 * The entity's summary request, over the id as the URL carries it and the page's record.
+	 * Absent, or on a page without an entity, the page waits on nothing.
 	 */
-	useSummary( entityId: string, page: ReportPageRecord ): Summary;
+	useSummary?( entityId: string, page: ReportPageRecord ): Summary;
 
 	/*
 	 * The title of an entity saved without one, such as "Untitled video"; absent, the record's label stands in.

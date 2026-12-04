@@ -84,7 +84,6 @@ jest.mock( './registry', () => ( {
 } ) );
 
 jest.mock( '../components', () => ( {
-	READY_SUMMARY: {},
 	ReportPage: ( { page, routeFrom }: { page: { path: string }; routeFrom: string } ) => (
 		<>
 			<span>{ `widgets of ${ page.path } on ${ routeFrom }` }</span>

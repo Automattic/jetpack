@@ -6,6 +6,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useCallback } from '@wordpress/element';
 import { getNoticeAnnouncement, getNoticeText } from '../../../tests/js/notice-test-utils';
+import { ReportPage } from '../../components';
 import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../../widget-module-i18n';
 import { stage } from '../stage';
 import type { EntitySummary, ReportPageAdapter } from '../../components';
@@ -462,6 +463,19 @@ describe( 'single-report stage', () => {
 			'clip',
 			CLIP_PAGE.default_layout
 		);
+	} );
+
+	it( 'asks the adapter for no summary on a page without an entity, which waits on nothing', () => {
+		render(
+			<ReportPage
+				routeFrom="/reports/$report"
+				page={ VIDEO_PAGE as never }
+				adapter={ mockAdapters.video }
+			/>
+		);
+
+		expect( mockUseSummary ).not.toHaveBeenCalled();
+		expect( screen.getByText( 'Page widgets' ) ).toBeInTheDocument();
 	} );
 
 	it.each( [

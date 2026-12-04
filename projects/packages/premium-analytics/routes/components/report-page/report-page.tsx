@@ -62,7 +62,7 @@ const NO_WIDGETS: DashboardWidget[] = [];
 /**
  * The summary of a page that waits on no entity.
  */
-export const READY_SUMMARY: EntitySummary = {
+const READY_SUMMARY: EntitySummary = {
 	isLoading: false,
 	isError: false,
 	error: undefined,
@@ -106,14 +106,19 @@ export type ReportPageProps = {
 	page: ReportPageRecord;
 
 	/*
-	 * The entity a single-report page is about, as the URL carries it. A reports page has none.
+	 * The entity a single-report page is about. A reports page has none.
 	 */
-	entityId?: string;
+	entity?: {
+		/*
+		 * The entity id, as the URL carries it.
+		 */
+		id: string;
 
-	/*
-	 * The reports page of the same entities: the crumb of a page opened without an origin.
-	 */
-	reportsPage?: string;
+		/*
+		 * The reports page of the same entities: the crumb of a page opened without an origin.
+		 */
+		reportsPage?: string;
+	};
 
 	/*
 	 * The code the page needs beyond its record.
@@ -128,15 +133,12 @@ export type ReportPageProps = {
  * @param {ReportPageProps} props - The props.
  * @return The page.
  */
-export function ReportPage( {
-	routeFrom,
-	page,
-	entityId,
-	reportsPage,
-	adapter,
-}: ReportPageProps ): JSX.Element {
-	const isScoped = entityId !== undefined;
-	const summary = adapter.useSummary( entityId ?? '', page );
+export function ReportPage( { routeFrom, page, entity, adapter }: ReportPageProps ): JSX.Element {
+	const isScoped = entity !== undefined;
+	// Only a page with an entity asks for a summary. That never changes while the page is
+	// mounted, so the hook order holds.
+	const summary =
+		entity && adapter.useSummary ? adapter.useSummary( entity.id, page ) : READY_SUMMARY;
 
 	const search = useSearch( { strict: false } ) as Record< string, unknown > | undefined;
 
@@ -153,7 +155,7 @@ export function ReportPage( {
 	const [ urlSection, setActiveSection ] = useActiveSection( routeFrom );
 	const useSections = adapter.useSections ?? useRecordSections;
 	const sectionStates = useSections( summary, page.sections, {
-		entityId: entityId ?? '',
+		entityId: entity?.id,
 		activeSlug: urlSection,
 		timeZone: dateFilters.timeZone,
 	} );
@@ -275,7 +277,7 @@ export function ReportPage( {
 	// A card can set the period (the All-time traffic card opens a month): the change is read
 	// out and the page returns to the top, where the re-scoped cards are.
 	const { openPeriod, attention } = usePeriodHost(
-		isScoped ? `${ page.path }:${ entityId }` : `reports:${ page.path }`,
+		entity ? `${ page.path }:${ entity.id }` : `reports:${ page.path }`,
 		dateFilters.appliedRange,
 		! isPinned,
 		dateLimits
@@ -327,7 +329,7 @@ export function ReportPage( {
 	const title = summary.title?.trim() || adapter.untitledTitle?.( summary ) || page.label;
 	const entityBreadcrumbs = useDetailBreadcrumbs(
 		canRenderWidgets ? title : undefined,
-		reportsPage
+		entity?.reportsPage
 	);
 	// A reports page is the last crumb itself.
 	const breadcrumbs = isScoped ? entityBreadcrumbs : [ { label: page.label } ];
@@ -342,7 +344,7 @@ export function ReportPage( {
 	const recordIcon = ( page.icon && lookupWidgetIcon( page.icon ) ) || jetpack;
 	// Only an entity's header stands a visual in for its media.
 	const fallbackVisual = isScoped ? <Icon icon={ recordIcon } size={ ICON_SIZE } /> : null;
-	const backReport = reportsPage ? getReportDefinition( reportsPage ) : undefined;
+	const backReport = entity?.reportsPage ? getReportDefinition( entity.reportsPage ) : undefined;
 
 	let notice: PageNoticeProps | null = null;
 	if ( summary.isError ) {
