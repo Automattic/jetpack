@@ -215,6 +215,9 @@ class Google_Analytics_Settings_Test extends BaseTestCase {
 			$data = Initializer::add_admin_script_data( array() )['myJetpack'];
 			return array( $data['googleAnalyticsPanel'], $data['googleAnalyticsUpgrade'] );
 		};
+		$translate    = static function ( $translation, $text, $domain ) {
+			return 'Google Analytics' === $text && 'jetpack-my-jetpack' === $domain ? 'Google アナリティクス' : $translation;
+		};
 		try {
 			$this->assertSame( array( Initializer::get_settings_panel_url( 'google-analytics' ), false ), $where() );
 
@@ -222,8 +225,10 @@ class Google_Analytics_Settings_Test extends BaseTestCase {
 			$this->assertSame( array( false, false ), $where() );
 
 			$this->answer_upgrade( array( 'url' => 'https://wordpress.com/setup/plan-upgrade' ) );
-			$this->assertSame( array( false, admin_url( 'admin.php?page=my-jetpack#/features?search=google%20analytics' ) ), $where() );
+			add_filter( 'gettext', $translate, 10, 3 );
+			$this->assertSame( array( false, admin_url( 'admin.php?page=my-jetpack#/features?search=' . rawurlencode( 'Google アナリティクス' ) ) ), $where() );
 		} finally {
+			remove_filter( 'gettext', $translate );
 			unset( $_GET['page'] );
 		}
 	}

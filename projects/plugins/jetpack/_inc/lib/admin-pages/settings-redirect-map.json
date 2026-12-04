@@ -21,7 +21,7 @@
 		"odysseyStats": "Stats_Options::get_option( 'enable_odyssey_stats' ).",
 		"analyticsDashboard": "Automattic\\Jetpack\\PremiumAnalytics\\Analytics::is_initialized(): Stats v2 booted, from Jetpack (Jetpack::is_premium_analytics_enabled()) or the Premium Analytics plugin, and is the site's analytics UI (script data analytics.enabled).",
 		"googleAnalyticsPanel": "Automattic\\Jetpack\\My_Jetpack\\Google_Analytics_Settings::is_available().",
-		"googleAnalyticsUpgrade": "Automattic\\Jetpack\\My_Jetpack\\Main_Features::offers_google_analytics_upgrade() (script data myJetpack.googleAnalyticsUpgrade): the plan lacks Google Analytics and Features lists it with the host's Upgrade, so the Traffic tab drops its upsell.",
+		"googleAnalyticsUpgrade": "Automattic\\Jetpack\\My_Jetpack\\Main_Features::offers_google_analytics_upgrade() (script data myJetpack.googleAnalyticsUpgrade): the plan lacks Google Analytics and Features lists it with the host's Upgrade, so the Traffic tab drops its upsell. Its value is the destination, which searches Features for the row's translated name; the destinations below show the English term.",
 		"settingsTabsLeft": "Jetpack_Settings_React_Page::get_remaining_tabs() lists a tab (siteData.settingsTabs), so Settings keeps its sidebar entry. Without one, the entry is hidden."
 	},
 	"everySource": [
