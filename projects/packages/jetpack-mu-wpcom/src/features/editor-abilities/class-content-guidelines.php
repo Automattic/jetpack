@@ -52,21 +52,14 @@ INSTRUCTIONS;
 	 * @return string|null
 	 */
 	public static function find( string $slug ): ?string {
-		// By `post_name__in`, not `name`: a `name` query is singular, and WP_Query drops `tax_query` from those.
+		// No `guideline` term filter: Knowledge storage reserves the `guideline-` slugs and tags them on save.
 		$posts = get_posts(
 			array(
-				'post_name__in'  => array( $slug ),
+				'name'           => $slug,
 				'post_type'      => 'wp_knowledge',
 				'post_status'    => 'publish',
 				'posts_per_page' => 1,
 				'no_found_rows'  => true,
-				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
-					array(
-						'taxonomy' => 'wp_knowledge_type',
-						'field'    => 'slug',
-						'terms'    => 'guideline',
-					),
-				),
 			)
 		);
 

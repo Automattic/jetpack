@@ -32,7 +32,6 @@ class Content_Guidelines_Test extends TestCase {
 		parent::setUp();
 
 		register_post_type( 'wp_knowledge' ); // phpcs:ignore WordPress.NamingConventions.ValidPostTypeSlug.ReservedPrefix -- Gutenberg's Knowledge post type.
-		register_taxonomy( 'wp_knowledge_type', 'wp_knowledge' );
 	}
 
 	/**
@@ -42,7 +41,6 @@ class Content_Guidelines_Test extends TestCase {
 		foreach ( $this->post_ids as $id ) {
 			wp_delete_post( $id, true );
 		}
-		unregister_taxonomy( 'wp_knowledge_type' );
 		unregister_post_type( 'wp_knowledge' );
 		parent::tearDown();
 	}
@@ -53,9 +51,8 @@ class Content_Guidelines_Test extends TestCase {
 	 * @param string $slug    Post slug.
 	 * @param string $content Post content.
 	 * @param string $status  Post status.
-	 * @param string $type    Knowledge type.
 	 */
-	private function add_knowledge( string $slug, string $content, string $status = 'publish', string $type = 'guideline' ): void {
+	private function add_knowledge( string $slug, string $content, string $status = 'publish' ): void {
 		$id = wp_insert_post(
 			array(
 				'post_type'    => 'wp_knowledge',
@@ -65,7 +62,6 @@ class Content_Guidelines_Test extends TestCase {
 			)
 		);
 
-		wp_set_object_terms( $id, $type, 'wp_knowledge_type' );
 		$this->post_ids[] = $id;
 	}
 
@@ -94,23 +90,21 @@ class Content_Guidelines_Test extends TestCase {
 	 */
 	public static function unset_guidelines(): array {
 		return array(
-			'none stored'     => array( null ),
-			'blank'           => array( " \n" ),
-			'unpublished'     => array( 'Draft rules.', 'draft' ),
-			'not a guideline' => array( 'A note.', 'publish', 'note' ),
+			'none stored' => array( null ),
+			'blank'       => array( " \n" ),
+			'unpublished' => array( 'Draft rules.', 'draft' ),
 		);
 	}
 
 	/**
 	 * @param string|null $content Content of the stored `guideline-copy` post, or null to store none.
 	 * @param string      $status  Its status.
-	 * @param string      $type    Its Knowledge type.
 	 * @dataProvider unset_guidelines
 	 */
 	#[DataProvider( 'unset_guidelines' )]
-	public function test_returns_null_without_a_published_guideline( ?string $content, string $status = 'publish', string $type = 'guideline' ): void {
+	public function test_returns_null_without_a_published_guideline( ?string $content, string $status = 'publish' ): void {
 		if ( null !== $content ) {
-			$this->add_knowledge( 'guideline-copy', $content, $status, $type );
+			$this->add_knowledge( 'guideline-copy', $content, $status );
 		}
 
 		$this->assertNull( Content_Guidelines::get( 'copy' ) );
