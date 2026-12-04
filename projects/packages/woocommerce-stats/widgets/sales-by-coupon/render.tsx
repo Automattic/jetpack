@@ -29,7 +29,7 @@ type SalesByCouponRenderAttributes = SalesByCouponAttributes &
 
 const CURRENCY_FORMAT: DataFormat = { type: 'currency', options: { useMultipliers: true } };
 
-/** Top coupons charted individually; the rest are summed into an "Other" column. */
+/** Top coupons charted individually; the rest share an "Other" column. */
 const TOP_COUPON_SEGMENTS = 3;
 
 /**

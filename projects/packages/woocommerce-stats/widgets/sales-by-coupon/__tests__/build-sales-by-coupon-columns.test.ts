@@ -38,6 +38,7 @@ describe( 'buildSalesByCouponColumns', () => {
 	} );
 
 	it( 'leaves Other out until its summary arrives, and carries no comparison while it is off', () => {
+		expect( buildSalesByCouponColumns( [], undefined, 3 ) ).toEqual( [] );
 		expect( buildSalesByCouponColumns( items, undefined, 3, undefined ) ).toEqual( [
 			{ label: 'A', value: 300, previousValue: undefined },
 			{ label: 'B', value: 200, previousValue: undefined },
