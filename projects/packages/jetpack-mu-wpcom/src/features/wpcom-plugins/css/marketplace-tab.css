@@ -150,9 +150,10 @@
 }
 
 /*
- * It is wider than core's 120px button column, so cards with it get a wider
- * one beside the title, for one line in English. The description starts
- * below the compact button, so it keeps core's width.
+ * It is wider than core's 120px button column. Where core sets the buttons
+ * beside the title, these cards put the title and a wider column in one grid
+ * row, so the description starts below the taller of the two, at core's
+ * width, however many lines the label takes.
  */
 @media (min-width: 1101px), (min-width: 481px) and (max-width: 781px) {
 
@@ -160,16 +161,36 @@
 		padding-inline: 8px;
 	}
 
-	.plugin-card:has(.wpcom-marketplace-card__upgrade) .action-links {
-		width: 160px;
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .plugin-card-top {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: 8px;
+		align-items: start;
+	}
+
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .plugin-card-top > :not(.name, .action-links) {
+		grid-column: 1 / -1;
 	}
 
 	.plugin-card:has(.wpcom-marketplace-card__upgrade) .name {
-		margin-inline-end: 168px;
+		margin-inline-end: 0;
 	}
 
-	/* Longer translations wrap it, so titles keep the description below it. */
-	:root:not(:lang(en)) .plugin-card:has(.wpcom-marketplace-card__upgrade) .name h3 {
-		min-block-size: 2lh;
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .action-links {
+		position: relative;
+		inset: auto;
+		grid-area: 1 / 2;
+		width: 160px;
+	}
+
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .plugin-action-buttons {
+		margin-bottom: 0;
+	}
+
+	/* "More Details" hangs below, so the button alone sets the row height. */
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .plugin-action-buttons li + li {
+		position: absolute;
+		top: 100%;
+		inset-inline-end: 0;
 	}
 }
