@@ -74,12 +74,11 @@ fi
 mapfile -t REFS < <( git log "${ARGS[@]}" --format=%H "${GITHUB_SHA:-HEAD}" || true )
 echo "Considering ${#REFS[@]} monorepo commits for Upstream-Ref matching."
 # Batch the commits into sets of 2000 to keep each call later under the 128KiB limit on argument length.
-# 2000 64-byte shas (if using sha256 objects) + 1999 separators + 23 bytes of static text leaves 1050 bytes for $GITHUB_REPOSITORY.
-# Current max repo name seems to be either 140 or 557 (39 for the owner, 100 for the name, and '/'), depending on whether they've started allowing non-ASCII alphanumerics yet.
+# 2000 64-byte shas (if using sha256 objects) + 1999 separators + 82 bytes of static text.
 UPSTREAM_REGEXES=()
 NL=$'\n'
 for (( i=0; i<"${#REFS[@]}"; i+=2000 )); do
-	UPSTREAM_REGEXES+=( "${NL}Upstream-Ref: $GITHUB_REPOSITORY@($( IFS="|"; echo "${REFS[*]:$i:2000}" ))($|${NL})" )
+	UPSTREAM_REGEXES+=( "${NL}Upstream-Ref: Automattic/jetpack@($( IFS="|"; echo "${REFS[*]:$i:2000}" ))($|${NL})" )
 done
 cd "$GITHUB_WORKSPACE"
 echo "::endgroup::"
