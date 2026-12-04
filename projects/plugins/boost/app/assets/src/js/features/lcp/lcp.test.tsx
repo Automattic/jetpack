@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useLcpState, useOptimizeLcpAction } from './lib/stores/lcp-state';
 import Lcp from './lcp';
-import type { LcpState } from './lib/stores/lcp-state-types';
+import type { LcpErrorDetails, LcpState } from './lib/stores/lcp-state-types';
 import type { ReactNode } from 'react';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -86,4 +86,41 @@ test( 'keeps the issues notice and its expandable details beside the analyzed st
 			/The page took too long to load during analysis/
 		)
 	).toBeTruthy();
+} );
+
+const renderPageError = ( error: LcpErrorDetails ) => {
+	renderState( {
+		status: 'analyzed',
+		updated: 1,
+		pages: [ { key: 'home', url: 'http://localhost/', status: 'error', errors: [ error ] } ],
+	} );
+	// eslint-disable-next-line testing-library/prefer-user-event -- Match the synchronous control tests in this project.
+	fireEvent.click( screen.getByRole( 'button', { name: 'View details' } ) );
+};
+
+test( 'shows the page-load failure message without a help link', () => {
+	renderPageError( { type: 'load-failed', meta: {} } );
+
+	const row = screen.getByRole( 'listitem' );
+	expect(
+		within( screen.getByRole( 'list' ) ).getByText(
+			'Boost could not load this page. Please check that it opens in a private browser window, then try again.',
+			{ exact: false }
+		)
+	).toBeTruthy();
+	expect( within( row ).queryByRole( 'link' ) ).toBeNull();
+} );
+
+test( 'shows the HTTP error message with the returned status code', () => {
+	renderPageError( { type: 'http-error', meta: { code: 500 } } );
+
+	const row = screen.getByRole( 'listitem' );
+	expect(
+		within( screen.getByRole( 'list' ) ).getByText(
+			'Boost encountered an HTTP error when attempting to analyze this page. Please make sure it loads correctly in incognito mode, and try again.',
+			{ exact: false }
+		)
+	).toBeTruthy();
+	expect( within( row ).getByText( '500', { selector: 'strong' } ) ).toBeTruthy();
+	expect( within( row ).getByRole( 'link', { name: /Learn more/ } ) ).toBeTruthy();
 } );
