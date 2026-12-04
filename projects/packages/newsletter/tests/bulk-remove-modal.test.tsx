@@ -97,6 +97,23 @@ describe( 'BulkRemoveModal', () => {
 		expect( confirmButton() ).toHaveTextContent( /^Remove 15,000 subscribers$/ );
 	} );
 
+	it.each( [
+		[ 'all', 'all', wholeList, true ],
+		[ 'matching', 'free', filtered, false ],
+	] )(
+		'says paid subscribers are not refunded only when paid subscriptions are cancelled (%s)',
+		( scope, _key, query, expected ) => {
+			renderModal( { scope: scope as 'all' | 'matching', query } );
+
+			const sentence = 'Paid subscribers lose access and are not refunded.';
+			if ( expected ) {
+				expect( screen.getByText( sentence, { exact: false } ) ).toBeInTheDocument();
+			} else {
+				expect( screen.queryByText( sentence, { exact: false } ) ).not.toBeInTheDocument();
+			}
+		}
+	);
+
 	it( 'does not start until the count is typed', async () => {
 		renderModal();
 
