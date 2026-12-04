@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-LCP optimization: Show a clearer message when Boost cannot load a page.
+Optimize LCP Images: Show a clearer message when Boost cannot load a page.

@@ -1,4 +1,5 @@
 /* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-enabled-disabled -- This Jest project does not load jest-dom. */
+import { recordBoostEvent } from '$lib/utils/analytics';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useLcpState, useOptimizeLcpAction } from './lib/stores/lcp-state';
 import Lcp from './lcp';
@@ -98,17 +99,28 @@ const renderPageError = ( error: LcpErrorDetails ) => {
 	fireEvent.click( screen.getByRole( 'button', { name: 'View details' } ) );
 };
 
-test( 'shows the page-load failure message without a help link', () => {
+test( 'shows the page-load failure message', () => {
 	renderPageError( { type: 'load-failed', meta: {} } );
 
-	const row = screen.getByRole( 'listitem' );
 	expect(
 		within( screen.getByRole( 'list' ) ).getByText(
 			'Boost could not load this page. Please check that it opens in a private browser window, then try again.',
 			{ exact: false }
 		)
 	).toBeTruthy();
-	expect( within( row ).queryByRole( 'link' ) ).toBeNull();
+} );
+
+test( 'links page-load failures to the page availability section', () => {
+	renderPageError( { type: 'load-failed', meta: {} } );
+
+	const link = screen.getByRole< HTMLAnchorElement >( 'link', { name: /Learn more/ } );
+	expect( new URL( link.href ).searchParams.get( 'anchor' ) ).toBe( 'check-page-availability' );
+
+	// eslint-disable-next-line testing-library/prefer-user-event -- Match the synchronous control tests in this project.
+	fireEvent.click( link );
+	expect( recordBoostEvent ).toHaveBeenCalledWith( 'lcp_learn_more', {
+		error_type: 'load-failed',
+	} );
 } );
 
 test( 'shows the HTTP error message with the returned status code', () => {

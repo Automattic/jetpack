@@ -13,6 +13,8 @@ type PageErrorProps = {
 	error: LcpErrorDetails;
 };
 
+const helpAnchors = new Map( [ [ 'load-failed', 'check-page-availability' ] ] );
+
 const PageError = ( { url, error }: PageErrorProps ) => {
 	const getErrorLabel = ( { type, meta }: LcpErrorDetails ) => {
 		if ( type === 'http-error' ) {
@@ -108,25 +110,20 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 
 	return (
 		<li className={ styles.summary__row }>
-			{ getErrorLabel( error ) }({ url })
-			{ error.type !== 'load-failed' && (
-				<>
-					{ ' ' }
-					<Link
-						openInNewTab
-						href={ getRedirectUrl( 'jetpack-boost-lcp-errors', {
-							anchor: error?.type,
-						} ) }
-						onClick={ () => {
-							recordBoostEvent( 'lcp_learn_more', {
-								error_type: error?.type,
-							} );
-						} }
-					>
-						{ __( 'Learn more', 'jetpack-boost' ) }
-					</Link>
-				</>
-			) }
+			{ getErrorLabel( error ) }({ url }){ ' ' }
+			<Link
+				openInNewTab
+				href={ getRedirectUrl( 'jetpack-boost-lcp-errors', {
+					anchor: helpAnchors.get( error.type ) ?? error.type,
+				} ) }
+				onClick={ () => {
+					recordBoostEvent( 'lcp_learn_more', {
+						error_type: error.type,
+					} );
+				} }
+			>
+				{ __( 'Learn more', 'jetpack-boost' ) }
+			</Link>
 		</li>
 	);
 };
