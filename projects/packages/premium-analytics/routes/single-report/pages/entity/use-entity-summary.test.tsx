@@ -8,6 +8,7 @@ import { useDispatch, useSelect } from '@wordpress/data';
  * Internal dependencies
  */
 import { useEntitySummary } from './use-entity-summary';
+import type { SingleReportPageRecord } from '../../registry';
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
 	decodeHtmlText: jest.requireActual( '../../../../packages/data/src/utils/text' ).decodeHtmlText,
@@ -30,7 +31,7 @@ const mockUseDispatch = jest.mocked( useDispatch );
 const mockGetEntityRecord = jest.fn();
 const mockInvalidateResolution = jest.fn();
 
-const PAGE = { entity: { kind: 'postType', name: 'page' } };
+const PAGE = { entity: { kind: 'postType', name: 'page' } } as SingleReportPageRecord;
 const RECORD_ARGS = [ 'postType', 'page', 42, { context: 'view' } ];
 
 type Resolution = {
