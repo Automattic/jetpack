@@ -1,0 +1,244 @@
+const mockCreateNotice = jest.fn();
+jest.mock( '@wordpress/data', () => ( {
+	...jest.requireActual( '@wordpress/data' ),
+	useDispatch: () => ( { createNotice: mockCreateNotice } ),
+} ) );
+
+jest.mock( '../src/settings/api', () => ( {
+	fetchReplyToStatus: jest.fn(),
+	sendReplyToConfirmation: jest.fn(),
+	cancelReplyToConfirmation: jest.fn(),
+} ) );
+
+jest.mock( '../src/settings/script-data', () => ( {
+	getNewsletterScriptData: jest.fn(),
+} ) );
+
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+	cancelReplyToConfirmation,
+	fetchReplyToStatus,
+	sendReplyToConfirmation,
+} from '../src/settings/api';
+import { getNewsletterScriptData } from '../src/settings/script-data';
+import { EmailReplyToSettingsSection } from '../src/settings/sections/email-reply-to-settings-section';
+import type { NewsletterSettings, ReplyToOption, ReplyToStatus } from '../src/settings/types';
+
+const CUSTOM_LABEL = 'Replies will be sent to another email address';
+const SEND_LABEL = 'Send confirmation email';
+
+/**
+ * Build a reply-to status response.
+ *
+ * @param overrides - Fields to override.
+ * @return The status.
+ */
+function makeStatus( overrides: Partial< ReplyToStatus > = {} ): ReplyToStatus {
+	return { reply_to: 'comment', email: '', pending: null, nudge: null, ...overrides };
+}
+
+/**
+ * Render the section with the flag on and the given status, and wait for the status to load.
+ *
+ * @param saved  - The saved reply-to option.
+ * @param status - The status the API returns.
+ * @return The onChange spy.
+ */
+async function renderSection( saved: ReplyToOption, status: ReplyToStatus = makeStatus() ) {
+	( fetchReplyToStatus as jest.Mock ).mockResolvedValue( status );
+	const onChange = jest.fn();
+	render(
+		<EmailReplyToSettingsSection
+			data={ { jetpack_subscriptions_reply_to: saved } as NewsletterSettings }
+			onChange={ onChange }
+			isNewsletterEnabled
+		/>
+	);
+	await waitFor( () => expect( fetchReplyToStatus ).toHaveBeenCalled() );
+	await act( async () => {} );
+	return onChange;
+}
+
+describe( 'EmailReplyToSettingsSection', () => {
+	beforeEach( () => {
+		jest.clearAllMocks();
+		( getNewsletterScriptData as jest.Mock ).mockReturnValue( { customReplyToEnabled: true } );
+		window.history.replaceState( null, '', '/wp-admin/admin.php?page=jetpack-newsletter' );
+	} );
+
+	it( 'hides the custom option and skips the status request while the flag is off', () => {
+		( getNewsletterScriptData as jest.Mock ).mockReturnValue( { customReplyToEnabled: false } );
+		render(
+			<EmailReplyToSettingsSection
+				data={ { jetpack_subscriptions_reply_to: 'comment' } as NewsletterSettings }
+				onChange={ jest.fn() }
+				isNewsletterEnabled
+			/>
+		);
+
+		expect( screen.queryByRole( 'radio', { name: CUSTOM_LABEL } ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'radio', { name: 'Replies are not allowed' } ) ).toBeInTheDocument();
+		expect( fetchReplyToStatus ).not.toHaveBeenCalled();
+	} );
+
+	it( 'saves a built-in option immediately', async () => {
+		const onChange = await renderSection( 'comment' );
+
+		fireEvent.click( screen.getByRole( 'radio', { name: 'Replies are not allowed' } ) );
+
+		expect( onChange ).toHaveBeenCalledWith( { jetpack_subscriptions_reply_to: 'no-reply' } );
+	} );
+
+	it( 'enables sending only for a valid new address, then shows the pending notice', async () => {
+		const onChange = await renderSection( 'author' );
+		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
+		const input = screen.getByRole( 'textbox', { name: 'Reply-to email address' } );
+		const send = screen.getByRole( 'button', { name: SEND_LABEL } );
+
+		fireEvent.change( input, { target: { value: "o'brien@example.com" } } );
+		expect( send ).toHaveAttribute( 'aria-disabled', 'true' );
+
+		( sendReplyToConfirmation as jest.Mock ).mockResolvedValue(
+			makeStatus( {
+				reply_to: 'author',
+				pending: { email: 'hello@example.com', expires_at: '', resend_available_at: null },
+			} )
+		);
+		fireEvent.change( input, { target: { value: 'hello@example.com' } } );
+		fireEvent.click( send );
+
+		expect( sendReplyToConfirmation ).toHaveBeenCalledWith( 'hello@example.com' );
+		expect(
+			await screen.findByText( 'Confirm this address to start getting replies.' )
+		).toBeInTheDocument();
+		expect( screen.getByText( /Until then, replies go to the post author\./ ) ).toBeInTheDocument();
+		expect( onChange ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		[ 'comment', 'replies are posted as public comments' ],
+		[ 'no-reply', 'replies stay turned off' ],
+		[ 'custom', 'replies go to old@example.com' ],
+	] as const )( 'tells a %s site where replies go while pending', async ( saved, fallback ) => {
+		await renderSection(
+			saved,
+			makeStatus( {
+				reply_to: saved,
+				email: 'custom' === saved ? 'old@example.com' : '',
+				pending: { email: 'new@example.com', expires_at: '', resend_available_at: null },
+			} )
+		);
+
+		expect( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) ).toBeChecked();
+		expect( screen.getByText( new RegExp( `Until then, ${ fallback }\\.` ) ) ).toBeInTheDocument();
+	} );
+
+	it( 'turns a confirmed address back on without a new confirmation', async () => {
+		const onChange = await renderSection( 'comment', makeStatus( { email: 'hello@example.com' } ) );
+
+		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
+
+		expect( onChange ).toHaveBeenCalledWith( { jetpack_subscriptions_reply_to: 'custom' } );
+		expect( sendReplyToConfirmation ).not.toHaveBeenCalled();
+	} );
+
+	it( 'cancels a pending confirmation when another option is picked', async () => {
+		( cancelReplyToConfirmation as jest.Mock ).mockResolvedValue( makeStatus() );
+		const onChange = await renderSection(
+			'comment',
+			makeStatus( {
+				pending: { email: 'new@example.com', expires_at: '', resend_available_at: null },
+			} )
+		);
+
+		fireEvent.click( screen.getByRole( 'radio', { name: 'Replies are not allowed' } ) );
+
+		expect( cancelReplyToConfirmation ).toHaveBeenCalled();
+		expect( onChange ).toHaveBeenCalledWith( { jetpack_subscriptions_reply_to: 'no-reply' } );
+		await waitFor( () =>
+			expect( screen.queryByText( /Confirm this address/ ) ).not.toBeInTheDocument()
+		);
+	} );
+
+	it( 'shows the confirmed line and keeps sending off for the confirmed address', async () => {
+		await renderSection(
+			'custom',
+			makeStatus( { reply_to: 'custom', email: 'hello@example.com' } )
+		);
+
+		expect( screen.getByText( 'Confirmed. Replies go to this address.' ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ) ).toHaveValue(
+			'hello@example.com'
+		);
+		expect( screen.getByRole( 'button', { name: SEND_LABEL } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+	} );
+
+	it.each( [
+		[ 'undeliverable_email', /We can’t deliver email to this address/ ],
+		[ 'rate_limited', /maximum number of confirmation emails/ ],
+		[ 'invalid_email', /Enter a valid email address/ ],
+	] )( 'explains a %s error under the field', async ( code, message ) => {
+		( sendReplyToConfirmation as jest.Mock ).mockRejectedValue( {
+			code,
+			data: { resend_available_at: '2026-12-05T10:00:00Z' },
+		} );
+		await renderSection( 'comment' );
+		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
+		fireEvent.change( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
+			target: { value: 'hello@example.com' },
+		} );
+
+		fireEvent.click( screen.getByRole( 'button', { name: SEND_LABEL } ) );
+
+		expect( await screen.findByText( message ) ).toBeInTheDocument();
+	} );
+
+	it( 'saves custom when WordPress.com says the address is already confirmed', async () => {
+		( sendReplyToConfirmation as jest.Mock ).mockRejectedValue( { code: 'already_confirmed' } );
+		const onChange = await renderSection( 'comment' );
+		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
+		fireEvent.change( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
+			target: { value: 'hello@example.com' },
+		} );
+
+		fireEvent.click( screen.getByRole( 'button', { name: SEND_LABEL } ) );
+
+		await waitFor( () =>
+			expect( onChange ).toHaveBeenCalledWith( { jetpack_subscriptions_reply_to: 'custom' } )
+		);
+	} );
+
+	it( 'shows the one-time success notice after the confirmation redirect, and drops the flag from the URL', async () => {
+		window.history.replaceState(
+			null,
+			'',
+			'/wp-admin/admin.php?page=jetpack-newsletter&reply_to_confirmed=1'
+		);
+
+		await renderSection(
+			'custom',
+			makeStatus( { reply_to: 'custom', email: 'hello@example.com' } )
+		);
+
+		expect(
+			screen.getByText(
+				'Address confirmed. Replies to your newsletter now go to hello@example.com.'
+			)
+		).toBeInTheDocument();
+		expect( window.location.search ).toBe( '?page=jetpack-newsletter' );
+	} );
+
+	it( 'keeps arrow keys in the email field from changing the selected option', async () => {
+		await renderSection( 'comment' );
+		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
+
+		fireEvent.keyDown( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
+			key: 'ArrowDown',
+		} );
+
+		expect( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) ).toBeChecked();
+	} );
+} );

@@ -9,6 +9,7 @@
 import restApi from '@automattic/jetpack-api';
 import { getSiteData, isSimpleSite } from '@automattic/jetpack-script-data';
 import apiFetch from '@wordpress/api-fetch';
+import type { ReplyToStatus } from './types';
 
 let apiInitialized = false;
 
@@ -242,4 +243,38 @@ async function createCategoryViaWpApi( name: string ): Promise< Category > {
 	} ) ) as { id: number; name: string };
 
 	return { id: category.id, name: category.name };
+}
+
+const REPLY_TO_PATH = '/wpcom/v2/newsletter/reply-to';
+
+/**
+ * Fetch the custom reply-to state. On Simple, wp-admin's apiFetch middleware adds the site to the path.
+ *
+ * @return {Promise<ReplyToStatus>} The reply-to state.
+ */
+export async function fetchReplyToStatus(): Promise< ReplyToStatus > {
+	return apiFetch< ReplyToStatus >( { path: REPLY_TO_PATH } );
+}
+
+/**
+ * Email a confirmation link to the address, or resend it.
+ *
+ * @param {string} email - The address to confirm.
+ * @return {Promise<ReplyToStatus>} The reply-to state, now pending.
+ */
+export async function sendReplyToConfirmation( email: string ): Promise< ReplyToStatus > {
+	return apiFetch< ReplyToStatus >( {
+		path: `${ REPLY_TO_PATH }/confirmation`,
+		method: 'POST',
+		data: { email },
+	} );
+}
+
+/**
+ * Cancel the pending confirmation so its link stops working.
+ *
+ * @return {Promise<ReplyToStatus>} The reply-to state, with nothing pending.
+ */
+export async function cancelReplyToConfirmation(): Promise< ReplyToStatus > {
+	return apiFetch< ReplyToStatus >( { path: `${ REPLY_TO_PATH }/confirmation`, method: 'DELETE' } );
 }
