@@ -1,4 +1,4 @@
 Significance: patch
 Type: added
 
-Add jetpack_protect_monitor to CONNECTION_FROM.
+Add jetpack_protect_monitor and jetpack_protect_threat_modal to CONNECTION_FROM.

@@ -1,5 +1,6 @@
 import { Button, Text } from '@automattic/jetpack-components';
 import { useConnection } from '@automattic/jetpack-connection';
+import { CONNECTION_FROM } from '@automattic/jetpack-connection/connection-from';
 import { __ } from '@wordpress/i18n';
 import useModal from '../../hooks/use-modal';
 import Notice from '../notice';
@@ -9,6 +10,7 @@ const UserConnectionNeededModal = () => {
 	const { setModal } = useModal();
 	const { userIsConnecting, handleConnectUser } = useConnection( {
 		redirectUri: 'admin.php?page=jetpack-protect',
+		from: CONNECTION_FROM.jetpackProtectThreatModal,
 	} );
 
 	const handleCancelClick = () => {
