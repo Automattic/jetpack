@@ -11,10 +11,16 @@ jest.mock( '../src/settings/api', () => ( {
 	cancelReplyToConfirmation: jest.fn(),
 } ) );
 
+jest.mock( '@automattic/jetpack-script-data', () => ( {
+	getSiteData: jest.fn( () => ( { suffix: 'example.com' } ) ),
+	isWpcomPlatformSite: jest.fn( () => true ),
+} ) );
+
 jest.mock( '../src/settings/script-data', () => ( {
 	getNewsletterScriptData: jest.fn(),
 } ) );
 
+import { getSiteData, isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
 	cancelReplyToConfirmation,
@@ -68,6 +74,8 @@ async function mountSection( saved: ReplyToOption, status: ReplyToStatus = makeS
 describe( 'EmailReplyToSettingsSection', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
+		( isWpcomPlatformSite as jest.Mock ).mockReturnValue( true );
+		( getSiteData as jest.Mock ).mockReturnValue( { suffix: 'example.com' } );
 		( getNewsletterScriptData as jest.Mock ).mockReturnValue( { customReplyToEnabled: true } );
 		window.history.replaceState( null, '', '/wp-admin/admin.php?page=jetpack-newsletter' );
 	} );
@@ -327,6 +335,67 @@ describe( 'EmailReplyToSettingsSection', () => {
 
 		expect( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) ).toBeChecked();
 		expect( screen.getByText( 'Confirmed. Replies go to this address.' ) ).toBeInTheDocument();
+	} );
+
+	it.each( [
+		[
+			'domain',
+			/Want replies at your own address/,
+			'Get a domain',
+			'https://wordpress.com/domains/add/example.com?redirect_to=',
+		],
+		[
+			'mailbox',
+			/Prefer them at hello@example\.com\?/,
+			'Add a mailbox',
+			'https://wordpress.com/email/example.com/purchase/example.com',
+		],
+	] as const )(
+		'shows the %s nudge under the confirmed line on a WordPress.com site',
+		async ( nudge, text, linkName, href ) => {
+			await mountSection(
+				'custom',
+				makeStatus( { reply_to: 'custom', email: 'hello@gmail.com', nudge } )
+			);
+
+			expect( screen.getByText( text ) ).toBeInTheDocument();
+			expect( screen.getByRole( 'link', { name: linkName } ) ).toHaveAttribute(
+				'href',
+				expect.stringContaining( href )
+			);
+		}
+	);
+
+	it( 'never shows a nudge on a self-hosted site', async () => {
+		( isWpcomPlatformSite as jest.Mock ).mockReturnValue( false );
+		await mountSection(
+			'custom',
+			makeStatus( { reply_to: 'custom', email: 'hello@gmail.com', nudge: 'domain' } )
+		);
+
+		expect( screen.getByText( 'Confirmed. Replies go to this address.' ) ).toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'link', { name: /Get a domain|Add a mailbox/ } )
+		).not.toBeInTheDocument();
+	} );
+
+	it( 'suggests a mailbox on the registered domain WordPress.com names', async () => {
+		( getSiteData as jest.Mock ).mockReturnValue( { suffix: 'blog.example.com' } );
+		await mountSection(
+			'custom',
+			makeStatus( {
+				reply_to: 'custom',
+				email: 'hello@gmail.com',
+				nudge: 'mailbox',
+				nudge_domain: 'example.com',
+			} )
+		);
+
+		expect( screen.getByText( /Prefer them at hello@example\.com\?/ ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: 'Add a mailbox' } ) ).toHaveAttribute(
+			'href',
+			'https://wordpress.com/email/example.com/purchase/blog.example.com'
+		);
 	} );
 
 	it.each( [

@@ -22,6 +22,8 @@ export interface ReplyToStatus {
 		resend_available_at: string | null;
 	};
 	nudge: null | 'domain' | 'mailbox';
+	/** The registered domain a `mailbox` nudge refers to. */
+	nudge_domain?: string | null;
 }
 
 /**
