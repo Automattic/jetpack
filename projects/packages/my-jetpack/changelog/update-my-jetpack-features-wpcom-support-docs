@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Add a filter for a host to change where a feature's documentation link goes.

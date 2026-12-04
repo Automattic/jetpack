@@ -2,7 +2,7 @@
  * External dependencies
  */
 import { safeHttpUrl, type LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-toolkit';
-import type { StatsTopAiUrl } from '@jetpack-premium-analytics/data';
+import type { StatsTopAiUrlComparison } from '@jetpack-premium-analytics/data';
 
 /**
  * Where a requested path opens on the site. The template returns paths with no scheme or
@@ -35,21 +35,22 @@ function pageLabel( url: string ): string {
 /**
  * The rows of the Top pages by AI bot requests list.
  *
- * @param urls    - The requested paths, most requests first.
+ * @param urls    - The requested paths, most requests first, with their comparison values.
  * @param homeUrl - The site's address, to link them.
  * @return One row per URL, linking to the page where it can.
  */
 export function buildPageRows(
-	urls: readonly StatsTopAiUrl[],
+	urls: readonly StatsTopAiUrlComparison[],
 	homeUrl?: string
 ): LeaderboardRowInput[] {
-	return urls.map( ( { url, requests } ) => {
+	return urls.map( ( { url, requests, previousValue } ) => {
 		const href = pageHref( url, homeUrl );
 
 		return {
 			id: url,
 			label: pageLabel( url ),
 			value: requests,
+			previousValue,
 			...( href ? { action: { kind: 'link' as const, href } } : {} ),
 		};
 	} );

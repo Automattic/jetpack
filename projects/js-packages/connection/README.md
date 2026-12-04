@@ -247,11 +247,16 @@ On success it updates the package store with the new owner, so surfaces reading 
 - *onBusyChange* - callback, called with whether a transfer is in flight, so a host can hold its own exits shut while it runs.
 - *trackingContext* - string, the surface to report Tracks events as (`jetpack_connection_owner_transfer_attempt`, `_success` and `_error` with a `reason`). Sent as `context`, or `null` when omitted.
 - *trackingPlacement* - `ConnectionPlacement`, where on the page the flow sits. Sent as `placement` only when set.
+- *excludeCandidateIds* - number[], local user IDs to leave out of the candidates, such as the users a delete screen is about to remove. Read once, when the list loads.
 
 ### Important Notes
 The component renders only the controls its own steps need: `Continue`, `Back` between steps, and the transfer itself. Leaving the flow is the host surface's business, so there is no Cancel, Close or Done button — add one in your own chrome if the surface needs it.
 
 If the site has no other connected administrator, the component explains why rather than offering an action that cannot succeed, so a host should not assume a transfer is always possible.
+
+Any connected administrator may transfer, not only the owner, and the copy follows the viewer: only the owner is told they stay connected as a regular user or warned about protected ownership, and an administrator who picks themselves is told they will become the owner. A host offering the flow to non-owners should check `Manager::current_user_may_change_owner()` first, and offer a connection instead to a viewer who isn't connected, as the Users screen notice does.
+
+The button rows carry the `jp-connection__transfer-ownership__actions` class and are right-aligned, which suits a dialog footer. A host can realign them, as the Users screen notice does to match wp-admin.
 
 ### Basic Usage
 ```jsx

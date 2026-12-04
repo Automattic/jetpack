@@ -32,6 +32,40 @@ export const statsTopAiUrlsQuery = (
 	} );
 };
 
+export type StatsAiUrlRequestsParams = Pick< ReportParams, 'from' | 'to' > & {
+	/** The paths to count, as `top-ai-urls` returns them; the template takes up to 100. */
+	urls: string[];
+};
+
+/**
+ * The AI requests the site served for each of the given URLs, counted as `top-ai-urls` counts them.
+ *
+ * @param params - The window and the URLs.
+ * @return The query options.
+ */
+export const statsAiUrlRequestsQuery = (
+	params: StatsAiUrlRequestsParams
+): StatsReportQueryOptions< 'aiUrlRequests' > => {
+	const { start, end } = edgeWindow( params );
+
+	return statsProxyQuery( {
+		name: 'ai-url-requests',
+		version: '1.1',
+		endpoint: 'stats/ua-queries',
+		params: {
+			template: 'edge-bot-requests-by-url',
+			start,
+			end,
+			// The table `top-ai-urls` reads, so both count the same requests.
+			table: 'rollup',
+			urls: params.urls,
+		},
+		sanitizer: 'aiUrlRequests',
+		enabled: !! ( start && end ) && params.urls.length > 0 && ! isEdgeWindowTooLong( params ),
+		windowEnd: params.to || null,
+	} );
+};
+
 /**
  * Whether the window is longer than the pre-aggregated table serves, so no request is worth sending.
  *

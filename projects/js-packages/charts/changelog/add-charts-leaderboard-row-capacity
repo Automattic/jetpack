@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Leaderboard chart: Add `getOverflowEntry`, which folds the rows a fitted chart hides into one row, and `pinned` on an entry to keep it last.

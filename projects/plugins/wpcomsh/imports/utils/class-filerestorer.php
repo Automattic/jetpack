@@ -105,7 +105,7 @@ class FileRestorer extends \Imports\Backup_Import_Action {
 	/**
 	 * Restores files from the source directory to the destination directory.
 	 *
-	 * This method dequeues files from the queue and copies them from the source directory to the destination directory.
+	 * This method dequeues files from the queue and moves them from the source directory to the destination directory.
 	 * It skips files that are inside a symlinked theme or plugin, or that are symbolic links themselves.
 	 * It also creates any necessary directories in the destination directory.
 	 * If a file cannot be copied for any reason, it is logged and the copy operation continues with the next file.
@@ -152,7 +152,7 @@ class FileRestorer extends \Imports\Backup_Import_Action {
 				}
 			}
 
-			if ( ! copy( $file_path, $dest_path ) ) {
+			if ( ! $this->move_file( $file_path, $dest_path ) ) {
 				++$failed_count;
 				$this->log( "$file_seen_count/$this->total_count entries seen. Failed to copy: $relative_path" );
 			} else {
@@ -166,6 +166,31 @@ class FileRestorer extends \Imports\Backup_Import_Action {
 		if ( $copied_count === 0 ) {
 			return new \WP_Error( 'file_restoration_failed', __( 'No files are restored.', 'wpcomsh' ) );
 		}
+
+		return true;
+	}
+
+	/**
+	 * Moves a file, falling back to copy and delete when rename fails (e.g. across filesystems).
+	 *
+	 * Moving instead of copying keeps a single copy of each file on disk, so a 3 GB preview
+	 * quota doesn't have to hold the extracted backup twice. Skipped and excluded files are
+	 * never moved, so later steps can still read them (the SQLite database, wp-config.php).
+	 *
+	 * @param string $source The source file path.
+	 * @param string $dest   The destination file path.
+	 * @return bool True if the file was moved, false otherwise.
+	 */
+	private function move_file( $source, $dest ) {
+		if ( @rename( $source, $dest ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename
+			return true;
+		}
+
+		if ( ! copy( $source, $dest ) ) {
+			return false;
+		}
+
+		wp_delete_file( $source );
 
 		return true;
 	}

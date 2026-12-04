@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Keep untouched share messages in sync with message templates, and add a link to reset an edited message to its template.

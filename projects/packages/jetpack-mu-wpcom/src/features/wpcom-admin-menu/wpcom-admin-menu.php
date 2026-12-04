@@ -8,6 +8,7 @@
  */
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Backup;
 use Automattic\Jetpack\Modules;
@@ -475,8 +476,8 @@ function wpcom_add_jetpack_submenu() {
 		);
 	}
 
-	// Jetpack > Monetize.
-	if ( ! wpcom_add_monetize_submenu() ) {
+	// Jetpack > Monetize, or none where the owner turned the module off.
+	if ( ! wpcom_add_monetize_submenu() && ! wpcom_monetize_module_turned_off() ) {
 		add_submenu_page(
 			'jetpack',
 			esc_attr__( 'Monetize', 'jetpack-mu-wpcom' ),
@@ -675,6 +676,25 @@ function wpcom_add_activity_log_admin_shell_member( $members ) {
 }
 if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
 	add_filter( 'jetpack_admin_shell_members', 'wpcom_add_activity_log_admin_shell_member' );
+}
+
+/**
+ * Whether a WoA site runs a Jetpack that loads Monetize from its module, and the module is off.
+ *
+ * @return bool
+ */
+function wpcom_monetize_module_turned_off() {
+	if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
+		return false;
+	}
+
+	// The module is on by default from 16.5, so until then Earn stays the way in.
+	if ( version_compare( (string) Constants::get_constant( 'JETPACK__VERSION' ), '16.5', '<' ) ) {
+		return false;
+	}
+
+	$modules = new Modules();
+	return in_array( 'monetize', $modules->get_available(), true ) && ! $modules->is_active( 'monetize' );
 }
 
 /**
