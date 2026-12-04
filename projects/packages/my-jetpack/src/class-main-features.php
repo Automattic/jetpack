@@ -72,6 +72,17 @@ class Main_Features {
 	private const FILTER_GROUPS = array( 'security', 'growth' );
 
 	/**
+	 * The catalog fields `jetpack_my_jetpack_feature_definitions` may change, and the type each must keep.
+	 */
+	private const HOST_FIELDS = array(
+		'description'      => 'string',
+		'long_description' => 'string',
+		'free_highlights'  => 'list',
+		'paid_highlights'  => 'list',
+		'paid_feature'     => 'string',
+	);
+
+	/**
 	 * Whether module metadata proves it can run without either connection.
 	 *
 	 * @since 6.10.0
@@ -92,6 +103,8 @@ class Main_Features {
 	 * only that. `needs_account` repeats the feature module's "Requires User Connection" header.
 	 * `offline_long_description` replaces `long_description` in offline Features.
 	 *
+	 * @since $$next-version$$ Applies the `jetpack_my_jetpack_feature_definitions` filter.
+	 *
 	 * @return array<string, array<string, mixed>> Feature definitions keyed by feature slug.
 	 */
 	public static function get_feature_definitions() {
@@ -103,7 +116,7 @@ class Main_Features {
 		$locale = get_user_locale();
 
 		if ( isset( $definitions[ $locale ] ) ) {
-			return $definitions[ $locale ];
+			return self::apply_host_changes( $definitions[ $locale ] );
 		}
 
 		$is_wpcom_platform = ( new Host() )->is_wpcom_platform();
@@ -629,7 +642,54 @@ class Main_Features {
 			),
 		);
 
-		return $definitions[ $locale ];
+		return self::apply_host_changes( $definitions[ $locale ] );
+	}
+
+	/**
+	 * The catalog with a host's changes, applied on every read so the cache never holds them.
+	 *
+	 * @param array<string, array<string, mixed>> $definitions The catalog, as built.
+	 * @return array<string, array<string, mixed>> The catalog's slugs, with any valid host values.
+	 */
+	private static function apply_host_changes( array $definitions ) {
+		if ( ! has_filter( 'jetpack_my_jetpack_feature_definitions' ) ) {
+			return $definitions;
+		}
+
+		/**
+		 * Filters the My Jetpack › Features catalog, so a host can describe a feature the way it sells it.
+		 *
+		 * Only `description`, `long_description`, `paid_feature` ('' for none) and the string lists `free_highlights` and
+		 * `paid_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
+		 * Runs on every read of the catalog, often several times a request, so a callback should do no lookups.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param array<string, array<string, mixed>> $definitions Feature definitions keyed by feature slug, as Main_Features::get_feature_definitions() describes them.
+		 */
+		$filtered = apply_filters( 'jetpack_my_jetpack_feature_definitions', $definitions );
+
+		if ( ! is_array( $filtered ) ) {
+			return $definitions;
+		}
+
+		foreach ( array_keys( $definitions ) as $slug ) {
+			if ( ! is_array( $filtered[ $slug ] ?? null ) ) {
+				continue;
+			}
+
+			foreach ( self::HOST_FIELDS as $field => $type ) {
+				$value = $filtered[ $slug ][ $field ] ?? null;
+
+				if ( 'string' === $type && is_string( $value ) ) {
+					$definitions[ $slug ][ $field ] = $value;
+				} elseif ( 'list' === $type && is_array( $value ) && array_filter( $value, 'is_string' ) === $value ) {
+					$definitions[ $slug ][ $field ] = array_values( $value );
+				}
+			}
+		}
+
+		return $definitions;
 	}
 
 	/**
