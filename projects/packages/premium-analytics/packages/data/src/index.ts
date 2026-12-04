@@ -201,6 +201,7 @@ export type {
 	EdgeRequestSource,
 	StatsAiCompany,
 	StatsAiCompanyComparison,
+	StatsTopAiUrl,
 	StatsTopAiUrlComparison,
 	StatsBotActivityComparisonGroup,
 	StatsFileDownloadsComparisonItem,

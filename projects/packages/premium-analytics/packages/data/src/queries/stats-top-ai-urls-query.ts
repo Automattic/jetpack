@@ -62,8 +62,7 @@ export const statsAiUrlRequestsQuery = (
 			template: 'edge-bot-requests-by-url',
 			start,
 			end,
-			// The table `top-ai-urls` reads, so both count the same requests.
-			table: 'rollup',
+			table: start && end ? edgeTable( start, end ) : undefined,
 			urls: params.urls,
 		},
 		sanitizer: 'aiUrlRequests',

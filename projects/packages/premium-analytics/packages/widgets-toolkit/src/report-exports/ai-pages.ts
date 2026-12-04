@@ -18,8 +18,10 @@ export const AI_PAGES_REPORT_ROW_LIMIT = 1000;
 export type AiPageRecord = {
 	/** The requested path as the template returns it. */
 	id: string;
-	/** The path as a reader would type it. */
+	/** The post's title, else "Home page" for `/`, else the path. */
 	label: string;
+	/** The path as a reader would type it. */
+	path: string;
 	/** Where the path opens on the site, when it is safe to link. */
 	href?: string;
 	requests: number;
@@ -64,10 +66,13 @@ export function buildAiPageRecords(
 	urls: readonly StatsTopAiUrl[],
 	homeUrl?: string
 ): AiPageRecord[] {
-	return urls.map( ( { url, requests } ) => {
+	return urls.map( ( { url, requests, title } ) => {
 		const href = pageHref( url, homeUrl );
+		const path = pageLabel( url );
+		const label =
+			title || ( url === '/' ? __( 'Home page', 'jetpack-premium-analytics-pkg' ) : path );
 
-		return { id: url, label: pageLabel( url ), requests, ...( href ? { href } : {} ) };
+		return { id: url, label, path, requests, ...( href ? { href } : {} ) };
 	} );
 }
 
@@ -81,6 +86,7 @@ export const aiPagesCsvExporter: ReportCsvExporter< AiPageRecord, AiPageRecord >
 	toCsvRows: items => items,
 	getColumns: () => [
 		{ label: __( 'Page', 'jetpack-premium-analytics-pkg' ), getValue: row => row.label },
+		{ label: __( 'URL', 'jetpack-premium-analytics-pkg' ), getValue: row => row.path },
 		{ label: __( 'Requests', 'jetpack-premium-analytics-pkg' ), getValue: row => row.requests },
 	],
 };

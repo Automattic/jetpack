@@ -31,6 +31,7 @@ describe( 'AI pages fields', () => {
 		renderPageCell( {
 			id: '/caf%C3%A9/',
 			label: '/café/',
+			path: '/café/',
 			href: 'https://example.com/caf%C3%A9/',
 			requests: 120,
 		} );

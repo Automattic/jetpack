@@ -97,12 +97,11 @@ describe( 'TopAiPages', () => {
 			);
 		} );
 
-		it( 'leaves the days the rollup has no rows for yet out of the comparison period too', async () => {
+		it( 'counts every day of the comparison period when the selected week reads the raw table', async () => {
 			jest.setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
 			const reportParams = getDefaultQueryParams( true, 'last-7-days' );
 			const lastCompareDay = Date.parse( `${ reportParams.compare_to?.slice( 0, 10 ) }T00:00:00Z` );
-			// The selected window reads the rollup, which has no rows for 25 and 26 Nov yet.
-			const comparisonEnd = new Date( lastCompareDay - 24 * 60 * 60 * 1000 )
+			const comparisonEnd = new Date( lastCompareDay + 24 * 60 * 60 * 1000 )
 				.toISOString()
 				.slice( 0, 10 );
 
