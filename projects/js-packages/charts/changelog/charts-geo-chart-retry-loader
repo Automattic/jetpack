@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Geo chart: Retry loading Google Charts after a network error, so a map no longer stays on its loading placeholder until the page is reloaded.
