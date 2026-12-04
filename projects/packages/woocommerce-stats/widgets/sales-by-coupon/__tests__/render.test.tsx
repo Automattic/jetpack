@@ -58,7 +58,7 @@ describe( 'SalesByCouponRender', () => {
 				: report( coupons( [ 'A', 'B', 'C', 'D', 'E' ] ) )
 		);
 
-		render( <SalesByCouponRender /> );
+		render( <SalesByCouponRender attributes={ {} } /> );
 
 		expect( mockUseReportCoupons ).toHaveBeenLastCalledWith(
 			expect.objectContaining( {
@@ -76,7 +76,7 @@ describe( 'SalesByCouponRender', () => {
 		mockUseReportCoupons.mockImplementation( ( params, options ) =>
 			options ? report( undefined ) : report( coupons( [ 'A', 'B', 'C' ] ) )
 		);
-		render( <SalesByCouponRender /> );
+		render( <SalesByCouponRender attributes={ {} } /> );
 		expect( mockUseReportCoupons ).toHaveBeenLastCalledWith( expect.anything(), {
 			enabled: false,
 		} );
@@ -87,7 +87,7 @@ describe( 'SalesByCouponRender', () => {
 				? report( undefined, { isLoading: true } )
 				: report( coupons( [ 'A', 'B', 'C', 'D' ] ) )
 		);
-		render( <SalesByCouponRender /> );
+		render( <SalesByCouponRender attributes={ {} } /> );
 		expect( mockColumns.mock.lastCall[ 0 ].status.isLoading ).toBe( true );
 	} );
 } );
