@@ -15,6 +15,8 @@ use Automattic\Jetpack\Menu_Badges\Notification_Counts;
 use Closure;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
 use WP_Block;
 use WP_Block_Type_Registry;
@@ -1041,6 +1043,49 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$this->assertSame( '\'=HYPERLINK("http://example.com")', $row[ array_search( 'Name', $header, true ) ] );
 
 		Utility::destroy_post_context( $current_post );
+	}
+
+	/**
+	 * Runs isolated because it sends headers, which older PHPUnit refuses after printing output.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_stream_export_csv_writes_every_response_and_returns_the_count() {
+		$current_post = Utility::create_post_context();
+		$post_ids     = array(
+			Utility::create_legacy_feedback( array( '1_Name' => 'First' ) ),
+			Utility::create_legacy_feedback( array( '1_Name' => 'Second' ) ),
+		);
+
+		ob_start();
+		$count = Contact_Form_Plugin::init()->stream_export_csv( $post_ids, false );
+		$csv   = ob_get_clean();
+
+		$lines  = array_map(
+			static function ( $line ) {
+				return str_getcsv( $line, ',', '"', '' );
+			},
+			array_filter( explode( "\n", $csv ) )
+		);
+		$header = array_shift( $lines );
+		$column = array_search( 'Name', $header, true );
+
+		$this->assertSame( 2, $count );
+		$this->assertSame( array( 'First', 'Second' ), array_column( $lines, $column ) );
+
+		Utility::destroy_post_context( $current_post );
+	}
+
+	public function test_stream_export_csv_sends_nothing_when_no_response_qualifies() {
+		ob_start();
+		$count = Contact_Form_Plugin::init()->stream_export_csv( array(), false );
+		$csv   = ob_get_clean();
+
+		$this->assertSame( 0, $count );
+		$this->assertSame( '', $csv );
 	}
 
 	public function test_get_export_feedback_data_includes_fields_first_seen_in_a_later_batch() {
@@ -2630,6 +2675,69 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 			);
 			wp_set_current_user( 0 );
 		}
+	}
+
+	/**
+	 * @dataProvider provide_posted_export_date_ranges
+	 *
+	 * @param string $after    Posted start of the range.
+	 * @param string $before   Posted end of the range.
+	 * @param array  $expected Date query the export runs.
+	 */
+	#[DataProvider( 'provide_posted_export_date_ranges' )]
+	public function test_export_applies_a_posted_date_range_only_when_it_is_in_order( $after, $before, $expected ) {
+		list( $admin_id, $cleanup_cap ) = self::create_export_capable_user( 'export_dates_admin' );
+		wp_set_current_user( $admin_id );
+
+		$date_query    = null;
+		$capture_query = function ( $posts, $query ) use ( &$date_query ) {
+			if ( Feedback::POST_TYPE !== $query->get( 'post_type' ) ) {
+				return $posts;
+			}
+			$date_query = $query->get( 'date_query' );
+			return array();
+		};
+		add_filter( 'posts_pre_query', $capture_query, 10, 2 );
+
+		$nonce                                 = wp_create_nonce( 'feedback_export' );
+		$_POST['feedback_export_nonce_csv']    = $nonce;
+		$_REQUEST['feedback_export_nonce_csv'] = $nonce;
+		$_POST['after']                        = $after;
+		$_POST['before']                       = $before;
+
+		try {
+			Contact_Form_Plugin::init()->get_feedback_entries_from_post();
+
+			$this->assertSame( $expected, $date_query );
+		} finally {
+			remove_filter( 'posts_pre_query', $capture_query, 10 );
+			$cleanup_cap();
+			unset(
+				$_POST['feedback_export_nonce_csv'],
+				$_REQUEST['feedback_export_nonce_csv'],
+				$_POST['after'],
+				$_POST['before']
+			);
+			wp_set_current_user( 0 );
+		}
+	}
+
+	/**
+	 * Posted date ranges and the date query each one gives the export.
+	 */
+	public static function provide_posted_export_date_ranges() {
+		return array(
+			'in order'   => array(
+				'2026-10-01T00:00:00',
+				'2026-11-01T00:00:00',
+				array(
+					'after'  => '2026-10-01 00:00:00',
+					'before' => '2026-11-01 00:00:00',
+				),
+			),
+			'reversed'   => array( '2026-11-01T00:00:00', '2026-10-01T00:00:00', array() ),
+			'unreadable' => array( 'not a date', '2026-11-01T00:00:00', array() ),
+		);
 	}
 
 	/**

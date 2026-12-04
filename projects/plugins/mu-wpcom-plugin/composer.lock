@@ -1498,7 +1498,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/jetpack-mu-wpcom",
-                "reference": "4494744f5dd5fec795285263237f3ef80db1fccc"
+                "reference": "305d9f6ce0e59c5f7624eed1de06effa87f360f5"
             },
             "require": {
                 "automattic/block-delimiter": "@dev",
@@ -1520,6 +1520,7 @@
                 "automattic/jetpack-rtc": "@dev",
                 "automattic/jetpack-stats-admin": "@dev",
                 "automattic/jetpack-status": "@dev",
+                "automattic/jetpack-wp-abilities": "@dev",
                 "automattic/jetpack-wp-build-polyfills": "@dev",
                 "automattic/scheduled-updates": "@dev",
                 "php": ">=8.1",
