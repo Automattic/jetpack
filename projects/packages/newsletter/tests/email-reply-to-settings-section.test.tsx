@@ -131,8 +131,10 @@ describe( 'EmailReplyToSettingsSection', () => {
 			} )
 		);
 
+		expect(
+			await screen.findByText( new RegExp( `Until then, ${ fallback }\\.` ) )
+		).toBeInTheDocument();
 		expect( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) ).toBeChecked();
-		expect( screen.getByText( new RegExp( `Until then, ${ fallback }\\.` ) ) ).toBeInTheDocument();
 	} );
 
 	it( 'turns a confirmed address back on without a new confirmation', async () => {
@@ -325,6 +327,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 
 	it.each( [
 		[ 'no_token_for_user', 'Connect your WordPress.com account to send a confirmation email.' ],
+		[ 'site_not_updated', 'We couldn’t update your site with this address. Try again.' ],
 		[ 'http_request_failed', 'Couldn’t send the confirmation email. Try again.' ],
 	] )( 'reports a %s error in a snackbar', async ( code, message ) => {
 		( sendReplyToConfirmation as jest.Mock ).mockRejectedValue( { code } );

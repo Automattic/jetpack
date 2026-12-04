@@ -297,6 +297,14 @@ export function EmailReplyToSettingsSection( {
 										)
 							);
 							break;
+						case 'site_not_updated':
+							showErrorSnackbar(
+								__(
+									'We couldn’t update your site with this address. Try again.',
+									'jetpack-newsletter'
+								)
+							);
+							break;
 						case 'no_user_tokens':
 						case 'no_token_for_user':
 							showErrorSnackbar(
