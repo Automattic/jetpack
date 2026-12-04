@@ -176,11 +176,11 @@ class Reply_To_Controller_Test extends BaseTestCase {
 		);
 	}
 
-	public function test_status_prefers_site_reply_to_over_wpcom_synced_copy() {
+	public function test_status_takes_reply_to_from_site_and_email_from_wpcom() {
 		$user_id = $this->login_as_admin();
 		$this->connect_user( $user_id );
 		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'custom' );
-		update_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION, 'new@example.com' );
+		update_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION, 'site@example.com' );
 		$url = null;
 		add_filter(
 			'pre_http_request',
@@ -192,7 +192,7 @@ class Reply_To_Controller_Test extends BaseTestCase {
 					'body'     => wp_json_encode(
 						array(
 							'reply_to' => 'comment',
-							'email'    => 'old@example.com',
+							'email'    => 'confirmed@example.com',
 							'pending'  => null,
 							'nudge'    => 'domain',
 						),
@@ -209,7 +209,7 @@ class Reply_To_Controller_Test extends BaseTestCase {
 		$this->assertIsString( $url );
 		$this->assertStringContainsString( '/sites/1234/newsletter/reply-to', $url );
 		$this->assertSame( 'custom', $status['reply_to'] );
-		$this->assertSame( 'new@example.com', $status['email'] );
+		$this->assertSame( 'confirmed@example.com', $status['email'] );
 		$this->assertSame( 'domain', $status['nudge'] );
 	}
 

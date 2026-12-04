@@ -191,7 +191,7 @@ class Reply_To_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * The reply-to state the site owns, which overrides WordPress.com's possibly lagging synced copy.
+	 * The site's own reply-to state, used when WordPress.com can't be asked.
 	 *
 	 * @return array
 	 */
@@ -244,6 +244,8 @@ class Reply_To_Controller extends WP_REST_Controller {
 			);
 		}
 
-		return array_merge( is_array( $data ) ? $data : array(), $this->local_state() );
+		// WordPress.com only honours the address it confirmed itself, but its synced copy of `reply_to` can lag the site's.
+		$local = $this->local_state();
+		return array_merge( $local, is_array( $data ) ? $data : array(), array( 'reply_to' => $local['reply_to'] ) );
 	}
 }
