@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Ownership transfer: Show the right copy to an administrator who is not the connection owner, including one who transfers ownership to themselves.
