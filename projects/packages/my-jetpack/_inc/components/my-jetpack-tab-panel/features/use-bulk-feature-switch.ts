@@ -62,7 +62,7 @@ function getSwitch( state: FeatureState ): { type: 'module' | 'plugin'; slug: st
 }
 
 /**
- * Name the plugins a bulk deactivation switched off, where the feature's own name would not.
+ * Say which plugins a bulk Deactivate turned off, leaving out any that share their feature's name.
  *
  * @param targets       - The features sent.
  * @param switches      - What switches each of them, in the same order.
