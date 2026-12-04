@@ -1486,6 +1486,34 @@ describe( 'What the wizard reports', () => {
 		expect( settleCalls() ).toHaveLength( 0 );
 	} );
 
+	// A later skip must not switch on what the user declined, so the finish waits for the record to go.
+	it( 'waits for the held-back defaults to be forgotten before the finish step', async () => {
+		let answer: () => void = () => {};
+		mockApiFetch.mockImplementation(
+			() => new Promise( resolve => ( answer = () => resolve( {} ) ) )
+		);
+		const { user } = setupWizard( { isUserConnected: true } );
+		await advance( user, 1 );
+		await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+
+		await waitFor( () => expect( mockApiFetch ).toHaveBeenCalled() );
+		expect( heading() ).not.toHaveTextContent( "You're all set" );
+
+		answer();
+		await waitFor( () => expect( heading() ).toHaveTextContent( "You're all set" ) );
+	} );
+
+	it( 'does not hold the finish step on a request that never answers', async () => {
+		mockApiFetch.mockImplementation( () => new Promise( () => {} ) );
+		const { user } = setupWizard( { isUserConnected: true } );
+		await advance( user, 1 );
+		await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+
+		await waitFor( () => expect( heading() ).toHaveTextContent( "You're all set" ), {
+			timeout: 5_000,
+		} );
+	} );
+
 	// Two of the four mock modules ship on; leaving them on is not switching them on.
 	it( 'counts only what the run switched on', async () => {
 		const { user } = setupWizard( { isUserConnected: true } );

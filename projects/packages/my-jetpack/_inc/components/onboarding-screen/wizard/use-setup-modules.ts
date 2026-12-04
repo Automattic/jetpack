@@ -194,38 +194,49 @@ export function useSetupModules(
 // How long a read-back waits behind a switch still running before giving up on it.
 const READ_BACK_WAIT_MS = 10_000;
 
+type ModuleStates = Record< string, { activated?: boolean } >;
+
 /**
- * Whether the site runs a module right now, read from the site rather than the store.
+ * Every module's state, read from the site rather than the store.
  *
  * Queued so it waits for a switch the queue stopped waiting on. Only the list route
  * carries `activated`; the per-module route leaves it out.
  *
- * @param slug - The module's slug.
- * @return Its state, null when the answer is unreadable, or 'timeout' when the queue never got to it.
+ * @return The modules, null when the site could not be asked, or 'timeout' when the queue never got to it.
  */
-export async function readModuleActive( slug: string ): Promise< boolean | null | 'timeout' > {
+async function readModuleStates(): Promise< ModuleStates | null | 'timeout' > {
 	let timer: ReturnType< typeof setTimeout > | undefined;
 	try {
-		const modules = await Promise.race( [
+		return await Promise.race( [
 			queueActivationRequest( () =>
-				apiFetch< Record< string, { activated?: boolean } > >( { path: '/jetpack/v4/module/all' } )
+				apiFetch< ModuleStates >( { path: '/jetpack/v4/module/all' } )
 			),
 			// A switch that hung once usually hangs on, so don't hold the wizard another full timeout.
 			new Promise< 'timeout' >(
 				resolve => ( timer = setTimeout( () => resolve( 'timeout' ), READ_BACK_WAIT_MS ) )
 			),
 		] );
-		if ( modules === 'timeout' ) {
-			return 'timeout';
-		}
-		const activated = modules?.[ slug ]?.activated;
-
-		return typeof activated === 'boolean' ? activated : null;
 	} catch {
 		return null;
 	} finally {
 		clearTimeout( timer );
 	}
+}
+
+/**
+ * Whether the site runs a module right now.
+ *
+ * @param slug - The module's slug.
+ * @return Its state, null when the answer is unreadable, or 'timeout' when the queue never got to it.
+ */
+export async function readModuleActive( slug: string ): Promise< boolean | null | 'timeout' > {
+	const modules = await readModuleStates();
+	if ( modules === 'timeout' ) {
+		return 'timeout';
+	}
+	const activated = modules?.[ slug ]?.activated;
+
+	return typeof activated === 'boolean' ? activated : null;
 }
 
 /**
@@ -249,10 +260,20 @@ export function useApplySetupModules() {
 			setIsApplying( true );
 
 			const results: SetupModuleResult[] = [];
-			// Set once a read-back times out behind a hung switch; the rest would only wait as long.
-			let stalled = false;
 
 			try {
+				// Another tab or admin can switch a module mid-run, so compare with the site, not the snapshot.
+				const fresh = await readModuleStates();
+				// Set once a read times out behind a hung switch; the rest would only wait as long.
+				let stalled = fresh === 'timeout';
+				const current = ( module: SetupModule ) => {
+					const activated =
+						fresh && fresh !== 'timeout' && ! module.locked
+							? fresh[ module.slug ]?.activated
+							: undefined;
+					return typeof activated === 'boolean' ? activated : module.activated;
+				};
+
 				// One at a time: the queue serializes them anyway, and a module that fails
 				// should not be reported against whatever a parallel request did next.
 				for ( const module of modules ) {
@@ -260,7 +281,7 @@ export function useApplySetupModules() {
 					// A module already in the wanted state is not asked to change, and must
 					// not be counted as though it had: the finish screen reports what this
 					// run did, and a run that sent no request did nothing.
-					const changed = want !== module.activated;
+					const changed = want !== current( module );
 					let ok = ! changed;
 
 					if ( changed && ! stalled ) {

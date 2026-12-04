@@ -91,6 +91,8 @@ describe( 'Applying the wizard’s switches', () => {
 		} else {
 			mockApiFetch.mockResolvedValue( read );
 		}
+		// The read before the switches knows nothing, so the snapshot stands.
+		mockApiFetch.mockResolvedValueOnce( {} );
 		const { result } = renderHook( () => useApplySetupModules() );
 
 		let results;
@@ -106,7 +108,7 @@ describe( 'Applying the wizard’s switches', () => {
 
 	it( 'waits for a switch still running before asking the site', async () => {
 		mockRequestModuleSwitch.mockResolvedValue( false );
-		mockApiFetch.mockResolvedValue( { monitor: { activated: true } } );
+		mockApiFetch.mockResolvedValue( { monitor: { activated: true } } ).mockResolvedValueOnce( {} );
 		let finish: () => void = () => {};
 		queueActivationRequest( () => new Promise< void >( resolve => ( finish = resolve ) ) );
 		const { result } = renderHook( () => useApplySetupModules() );
@@ -124,7 +126,8 @@ describe( 'Applying the wizard’s switches', () => {
 				await running;
 			} );
 		}
-		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
+		// The read before the switches, then the read-back.
+		expect( mockApiFetch ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it( 'stops waiting on a switch that never answers', async () => {
@@ -167,35 +170,65 @@ describe( 'Applying the wizard’s switches', () => {
 		] );
 	} );
 
-	it( 'reports the rest as failed, without asking, once a switch hangs', async () => {
-		jest.useFakeTimers();
-		mockRequestModuleSwitch.mockResolvedValue( false );
-		let finish: () => void = () => {};
-		queueActivationRequest( () => new Promise< void >( resolve => ( finish = resolve ) ) );
-		const { result } = renderHook( () => useApplySetupModules() );
-		try {
-			let results;
-			await act( async () => {
-				const running = result.current.apply(
-					[ module( 'stats', false ), module( 'monitor', false ), module( 'ai', true ) ],
-					{ stats: true, monitor: true, ai: true }
-				);
-				await jest.advanceTimersByTimeAsync( 10_000 );
-				results = await running;
+	it.each( [
+		[ 'the first switch', false, 1 ],
+		[ 'the read before any switch', true, 0 ],
+	] )(
+		'reports the rest as failed, without asking, once %s hangs',
+		async ( _name, holdFirst, requests ) => {
+			jest.useFakeTimers();
+			let finish: () => void = () => {};
+			const hold = () =>
+				queueActivationRequest( () => new Promise< void >( resolve => ( finish = resolve ) ) );
+			if ( holdFirst ) {
+				hold();
+			}
+			mockRequestModuleSwitch.mockImplementation( () => {
+				hold();
+				return Promise.resolve( false );
 			} );
+			const { result } = renderHook( () => useApplySetupModules() );
+			try {
+				let results;
+				await act( async () => {
+					const running = result.current.apply(
+						[ module( 'stats', false ), module( 'monitor', false ), module( 'ai', true ) ],
+						{ stats: true, monitor: true, ai: true }
+					);
+					await jest.advanceTimersByTimeAsync( 10_000 );
+					results = await running;
+				} );
 
-			expect( mockRequestModuleSwitch ).toHaveBeenCalledTimes( 1 );
-			expect( mockApiFetch ).not.toHaveBeenCalled();
-			expect( results ).toEqual( [
-				{ slug: 'stats', name: 'stats', wanted: true, ok: false, changed: true },
-				{ slug: 'monitor', name: 'monitor', wanted: true, ok: false, changed: true },
-				{ slug: 'ai', name: 'ai', wanted: true, ok: true, changed: false },
-			] );
-		} finally {
-			jest.useRealTimers();
-			finish();
-			await queueActivationRequest( () => Promise.resolve() );
+				expect( mockRequestModuleSwitch ).toHaveBeenCalledTimes( requests );
+				// Only the read before the switches, and only when the queue was free for it.
+				expect( mockApiFetch ).toHaveBeenCalledTimes( holdFirst ? 0 : 1 );
+				expect( results ).toEqual( [
+					{ slug: 'stats', name: 'stats', wanted: true, ok: false, changed: true },
+					{ slug: 'monitor', name: 'monitor', wanted: true, ok: false, changed: true },
+					{ slug: 'ai', name: 'ai', wanted: true, ok: true, changed: false },
+				] );
+			} finally {
+				jest.useRealTimers();
+				finish();
+				await queueActivationRequest( () => Promise.resolve() );
+			}
 		}
+	);
+
+	it( 'switches off a module that went on elsewhere while the user left it off', async () => {
+		mockApiFetch.mockResolvedValueOnce( { stats: { activated: true } } );
+		mockRequestModuleSwitch.mockResolvedValue( true );
+		const { result } = renderHook( () => useApplySetupModules() );
+
+		let results;
+		await act( async () => {
+			results = await result.current.apply( [ module( 'stats', false ) ], {} );
+		} );
+
+		expect( mockRequestModuleSwitch ).toHaveBeenCalledWith( expect.anything(), 'stats', false );
+		expect( results ).toEqual( [
+			{ slug: 'stats', name: 'stats', wanted: false, ok: true, changed: true },
+		] );
 	} );
 
 	it( 'never asks to move a module the host forces', async () => {

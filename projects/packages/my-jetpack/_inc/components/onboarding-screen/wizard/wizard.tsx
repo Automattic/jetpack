@@ -52,6 +52,9 @@ import { useApplySetupModules, useSetupModules } from './use-setup-modules';
 import type { SetupModuleResult } from './use-setup-modules';
 import type { MouseEvent } from 'react';
 
+// How long the step change waits for the held-back defaults to be forgotten.
+const FORGET_HELD_WAIT_MS = 3_000;
+
 /*
  * Seeds for the two color ramps, not colors in their own right: ThemeProvider
  * regenerates the whole --wpds-* set from them, so every rule below keeps using
@@ -376,9 +379,12 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 		panelRef.current?.focus();
 
 		apply( modules, wantedModules )
-			.then( results => {
-				// Unawaited: a lost request only means a later skip switches the held defaults on.
-				forgetHeldModules().catch( () => {} );
+			.then( async results => {
+				// Before the finish step, so a later skip can't switch on what the user declined; bounded so it can't hang.
+				await Promise.race( [
+					forgetHeldModules().catch( () => {} ),
+					new Promise( resolve => setTimeout( resolve, FORGET_HELD_WAIT_MS ) ),
+				] );
 				setModuleResults( results );
 				// Counts, not a list, because a property holding a list cannot be grouped on.
 				const { on, off, failed } = tallyResults( results );
