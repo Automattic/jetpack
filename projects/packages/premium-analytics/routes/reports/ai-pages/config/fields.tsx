@@ -8,6 +8,10 @@ import {
 	type DataFormat,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
+/**
+ * Internal dependencies
+ */
+import styles from './fields.module.scss';
 import type { Field } from '@jetpack-premium-analytics/externals';
 
 const COUNT_FORMAT: DataFormat = {
@@ -31,11 +35,11 @@ export function getAiPageFields(): Field< AiPageRecord >[] {
 			// `buildAiPageRecords` already passed the href through `safeHttpUrl`.
 			render: ( { item } ) =>
 				item.href ? (
-					<ExternalLink href={ item.href } variant="default">
+					<ExternalLink href={ item.href } variant="default" className={ styles.page }>
 						{ item.label }
 					</ExternalLink>
 				) : (
-					item.label
+					<span className={ styles.page }>{ item.label }</span>
 				),
 		},
 		{

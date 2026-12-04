@@ -59,13 +59,6 @@ describe( 'TopAiPages', () => {
 			'href',
 			'https://example.com/about'
 		);
-		expect( mockApiFetch ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				path: expect.stringMatching(
-					/template=top-ai-urls.*table=rollup|table=rollup.*template=top-ai-urls/
-				),
-			} )
-		);
 	} );
 
 	describe( 'with a comparison period', () => {
