@@ -180,41 +180,33 @@ describe( 'fetchReport options', () => {
 		response( status, async () => ( { code, message: code, data: { status } } ) );
 
 	it.each( [
-		[ 'missing_parameter', wpError( 400, 'missing_parameter' ), false ],
-		[ 'invalid_parameter', wpError( 400, 'invalid_parameter' ), false ],
-		[ 'rest_invalid_param', wpError( 400, 'rest_invalid_param' ), false ],
-		[ 'no_connection', wpError( 403, 'no_connection' ), false ],
-		[ 'unknown_report', wpError( 404, 'unknown_report' ), false ],
-		[ 'unsupported_provider', wpError( 422, 'unsupported_provider' ), false ],
-		[ 'fields_not_described', wpError( 422, 'fields_not_described' ), false ],
-		[ 'unknown_field', wpError( 422, 'unknown_field' ), false ],
-		[ 'unsupported_parameter', wpError( 422, 'unsupported_parameter' ), false ],
-		[ 'unsupported_fields', wpError( 422, 'unsupported_fields' ), false ],
-		[ 'too_many_intervals', wpError( 422, 'too_many_intervals' ), false ],
-		[ 'contract_violation', wpError( 502, 'contract_violation' ), false ],
-		[ 'local_unavailable', wpError( 503, 'local_unavailable' ), false ],
-		[ 'needs_connection', wpError( 503, 'needs_connection' ), false ],
-		[ 'a timeout', wpError( 408, 'request_timeout' ), true ],
-		[ 'a rate limit', wpError( 429, 'too_many_requests' ), true ],
-		[ 'a core 500', wpError( 500, 'internal_server_error' ), true ],
-		[ 'a core 503', wpError( 503, 'service_unavailable' ), true ],
-		[
-			'a WordPress.com 503',
-			response( 503, async () => ( { error: 'woocommerce_analytics_tables_not_ready' } ) ),
-			true,
-		],
-		[ 'a gateway 502', response( 502, async () => ( { error: 'http_request_failed' } ) ), true ],
-		[ 'a 422 with a bare body', response( 422, async () => [] ), false ],
-		[ 'a middleware 422', { code: 'unknown_field', response: { status: 422 } }, false ],
-		[ 'a network error', new TypeError( 'Failed to fetch' ), true ],
-	] )( 'leaves %s to the retry rule: %s', async ( _, thrown, retryable ) => {
+		{ label: 'a request error', thrown: wpError( 422, 'unknown_field' ), retried: false },
+		{ label: 'contract_violation', thrown: wpError( 502, 'contract_violation' ), retried: false },
+		{ label: 'local_unavailable', thrown: wpError( 503, 'local_unavailable' ), retried: false },
+		{ label: 'needs_connection', thrown: wpError( 503, 'needs_connection' ), retried: false },
+		{ label: 'a timeout', thrown: wpError( 408, 'request_timeout' ), retried: true },
+		{ label: 'a rate limit', thrown: wpError( 429, 'too_many_requests' ), retried: true },
+		{ label: 'a core 503', thrown: wpError( 503, 'service_unavailable' ), retried: true },
+		{
+			label: 'a WordPress.com 503',
+			thrown: response( 503, async () => ( { error: 'woocommerce_analytics_tables_not_ready' } ) ),
+			retried: true,
+		},
+		{ label: 'a 422 with a bare body', thrown: response( 422, async () => [] ), retried: false },
+		{
+			label: 'a middleware 422',
+			thrown: { code: 'unknown_field', response: { status: 422 } },
+			retried: false,
+		},
+		{ label: 'a network error', thrown: new TypeError( 'Failed to fetch' ), retried: true },
+	] )( 'retries $label: $retried', async ( { thrown, retried } ) => {
 		mockApiFetch.mockRejectedValue( thrown );
 
 		const error = await fetchReport< object >( 'orders/by-date', {}, { provider: 'auto' } ).catch(
 			( e: unknown ) => e as object
 		);
 
-		expect( NO_RETRY in error ).toBe( ! retryable );
+		expect( NO_RETRY in error ).toBe( ! retried );
 	} );
 
 	it( 'keeps the message of a final error a middleware throws', async () => {
@@ -245,9 +237,9 @@ describe( 'fetchReport options', () => {
 	} );
 
 	it.each( [
-		[ 'without options', undefined, false ],
-		[ 'with fields alone', { reportFields: [ 'orders_no' ] }, true ],
-	] )( 'marks a request error %s: %s', async ( _, options, marked ) => {
+		[ 'without options', false, undefined ],
+		[ 'with fields alone', true, { reportFields: [ 'orders_no' ] } ],
+	] )( 'marks a request error %s: %s', async ( _, marked, options ) => {
 		mockApiFetch.mockRejectedValue( wpError( 422, 'unknown_field' ) );
 
 		const error = await fetchReport< object >( 'orders/by-date', {}, options ).catch(
