@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Stats: Retry loading the location map in Premium Analytics and Podcast stats after a brief network error, instead of showing "Loading map" until the page is reloaded.
+Stats: Retry loading the location map in Premium Analytics and Podcast stats after a network error, instead of showing "Loading map" until the page is reloaded.
