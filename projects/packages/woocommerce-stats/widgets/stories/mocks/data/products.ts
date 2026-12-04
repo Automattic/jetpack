@@ -168,7 +168,7 @@ function storeRevenue( catalogue: CatalogueProduct[], dayIndex: number, spanDays
  * @param {URLSearchParams} query - The request's query params.
  * @return {string[]} The requested product types, empty when the request has no such filter.
  */
-function requestedProductTypes( query: URLSearchParams ): string[] {
+export function requestedProductTypes( query: URLSearchParams ): string[] {
 	const filterIndexes = [ ...query ]
 		.filter(
 			( [ name, value ] ) => /^filters\[\d+\]\[key\]$/.test( name ) && value === 'product_type'

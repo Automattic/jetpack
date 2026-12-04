@@ -20,6 +20,7 @@ use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authent
 use Automattic\Jetpack\Connection\REST_Jetpack_AI_JWT;
 use Automattic\Jetpack\Constants as Jetpack_Constants;
 use Automattic\Jetpack\CookieState;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\ExPlat;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\JITMS\JITM;
@@ -49,7 +50,7 @@ class Initializer {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '6.19.0';
+	const PACKAGE_VERSION = '6.21.0';
 
 	/**
 	 * Feature flag that swaps the single-screen onboarding takeover for the setup wizard.
@@ -1071,6 +1072,7 @@ class Initializer {
 				'homeUrl'                => esc_url_raw( home_url() ),
 				'blogID'                 => Connection_Manager::get_site_id( true ),
 				'myJetpackVersion'       => self::PACKAGE_VERSION,
+				'planSlug'               => self::get_plan_slug(),
 				'myJetpackFlags'         => self::get_my_jetpack_flags(),
 				'fileSystemWriteAccess'  => self::has_file_system_write_access(),
 				'loadAddLicenseScreen'   => self::is_licensing_ui_enabled(),
@@ -1079,8 +1081,6 @@ class Initializer {
 				'assetsUrl'              => self::get_assets_url(),
 				'IDCContainerID'         => static::get_idc_container_id(),
 				'userIsAdmin'            => current_user_can( 'manage_options' ),
-				// wp_localize_script() decodes the HTML entities WordPress stores names with.
-				'userFirstName'          => (string) wp_get_current_user()->first_name,
 				'lifecycleStats'         => array(
 					'jetpackPlugins'                      => self::get_installed_jetpack_plugins(),
 					'historicallyActiveModules'           => \Jetpack_Options::get_option( 'historically_active_modules', array() ),
@@ -1104,7 +1104,6 @@ class Initializer {
 				'isAtomic'               => ( new Status_Host() )->is_woa_site(),
 				'isJetpackPluginActive'  => class_exists( 'Jetpack' ),
 				'latestBoostSpeedScores' => $latest_score,
-				'seoOptIn'               => self::get_seo_opt_in_state(),
 				'protectPageModuleUrls'  => (object) Products\Protect::get_protect_page_module_urls(),
 				'partnerCoupon'          => self::get_partner_coupon_screen(),
 				'settingsNotices'        => self::get_settings_notices_state(),
@@ -1127,6 +1126,19 @@ class Initializer {
 		if ( self::can_use_analytics() ) {
 			Tracking::register_tracks_functions_scripts( true );
 		}
+	}
+
+	/**
+	 * The site's plan product slug, as Tracks events report it.
+	 *
+	 * @since 6.21.0
+	 *
+	 * @return string The slug, such as `jetpack_free` or `business-bundle`.
+	 */
+	private static function get_plan_slug() {
+		$plan = Current_Plan::get();
+
+		return isset( $plan['product_slug'] ) ? (string) $plan['product_slug'] : '';
 	}
 
 	/**
@@ -1834,24 +1846,6 @@ class Initializer {
 	 */
 	private static function is_modules_to_features_enabled() {
 		return Feature_Flags::is_enabled( self::MODULES_TO_FEATURES_FLAG );
-	}
-
-	/**
-	 * Build the legacy SEO opt-in card state through the package availability API.
-	 *
-	 * @return array{showCard: bool, redirect: string}
-	 */
-	public static function get_seo_opt_in_state() {
-		// Guard with method_exists rather than class_exists: an older bundled SEO package can ship
-		// the Initializer class without this method, and class_exists alone would still fatal.
-		$seo_initializer = 'Automattic\Jetpack\SEO\Initializer';
-		// @phan-suppress-next-line PhanUndeclaredClassReference -- optional SEO package, guarded by method_exists.
-		$show_card = method_exists( $seo_initializer, 'is_optin_available' ) && $seo_initializer::is_optin_available();
-
-		return array(
-			'showCard' => $show_card,
-			'redirect' => admin_url( 'admin.php?page=jetpack-seo' ),
-		);
 	}
 
 	/**

@@ -13,6 +13,8 @@ declare module '@automattic/jetpack-script-data' {
 			csv_exports_enabled?: boolean;
 			// Whether the site runs VideoPress, which gates the video surfaces.
 			has_videopress?: boolean;
+			// Reads per `proxy/batch` request, or 0 to send each read on its own.
+			proxy_batch_size?: number;
 			// The single-report pages the reader may open, as `routes/single-report/registry.ts` reads them. Absent until the page registry is hydrated.
 			single_report_pages?: Array< {
 				id: string;
@@ -103,14 +105,34 @@ declare module '@automattic/jetpack-script-data' {
 				// The paid plan offer the banner shows, or null when the site does not qualify (see docs/dashboard-widgets.md). The URL is empty when there is nowhere to buy it, and `has_stats_product` says whether the site has the free Jetpack Stats product.
 				free_site_upgrade?: { upgrade_url: string; has_stats_product: boolean } | null;
 			};
+			// Whether this site and user qualify for the Upgrade to Parse.ly prompts. Dashboard only.
+			offers_parsely_prompts?: boolean;
 			// URL of the dashboard's copied `build/images/` directory, with a trailing slash. Dashboard only.
 			assets_url?: string;
+			// The site's home URL, for links to its pages. Dashboard only.
+			home_url?: string;
 			// Whether the dashboard reports its errors, the package version sent with them, and the URL prefixes that mark a stack frame as dashboard code. Dashboard only.
 			error_reporting?: { enabled: boolean; version: string; script_origins: string[] };
 			// The Stats purchase this page load returned from checkout with; absent on every other load.
 			purchase_success?: { type: 'paid' | 'free' };
 			// Whether the dashboard mounts the What's new surface; a feature flag decides it for now.
 			whats_new_enabled?: boolean;
+			// The promos this user is offered, in display order.
+			promos?: Array< {
+				slug: string;
+				placement: 'section-footer' | 'options-menu' | 'settings';
+				target: string | null;
+				order: number;
+				title: string;
+				title_icon: string | null;
+				description: string;
+				cta_label: string;
+				cta_url: string;
+				cta_variant: 'primary' | 'secondary';
+				dismissible: boolean;
+				snooze_days: number;
+				render_module: string | null;
+			} >;
 		};
 		newsletter?: {
 			// The Newsletter page's Subscribers tab; null when this user cannot open it.

@@ -5,6 +5,7 @@ import {
 	buildLeaderboardRow,
 	type LeaderboardRowAction,
 } from '../chart-leaderboard/leaderboard-row';
+import type { ListMetric } from '../../helpers/list-metrics';
 import type { LeaderboardChartData } from '../chart-leaderboard/leaderboard-chart';
 import type { LeaderboardRowMedia } from '../chart-leaderboard/leaderboard-label';
 import type { LeaderboardVariant } from '../chart-leaderboard/leaderboard-variant';
@@ -47,6 +48,11 @@ export type LeaderboardRowInput = {
 	 */
 	previousValue?: number;
 	/**
+	 * Further figures, each drawn in its column when the leaderboard's `columns.figures` names
+	 * the metric, e.g. the requests blocked beside the requests served.
+	 */
+	figures?: Partial< Record< ListMetric, { value: number; previousValue?: number } > >;
+	/**
 	 * Media before the label. Defaults to none.
 	 */
 	media?: LeaderboardRowMedia;
@@ -55,6 +61,11 @@ export type LeaderboardRowInput = {
 	 * into them instead, when the leaderboard has a `drillDown`.
 	 */
 	action?: LeaderboardRowInputAction;
+	/**
+	 * Heading over its children once opened, e.g. "Bots" under "Companies". Omit to keep
+	 * the top-level heading.
+	 */
+	childrenLabel?: string;
 	/**
 	 * Rows one level down, shown when the row is selected.
 	 */
@@ -153,5 +164,6 @@ export function buildLeaderboardChartData(
 		} ),
 		currentValue: row.value,
 		previousValue: row.previousValue,
+		figures: row.figures,
 	} ) );
 }

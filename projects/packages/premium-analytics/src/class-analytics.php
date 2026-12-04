@@ -24,7 +24,7 @@ use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills;
  */
 class Analytics {
 
-	const PACKAGE_VERSION = '0.19.0';
+	const PACKAGE_VERSION = '0.20.0';
 
 	/**
 	 * Whether the class has been initialized.
@@ -373,6 +373,10 @@ class Analytics {
 		require_once __DIR__ . '/default-single-report-pages.php';
 		configure_single_report_pages_script_data();
 
+		// Reports page API.
+		require_once __DIR__ . '/reports-pages.php';
+		configure_reports_pages_script_data();
+
 		// Default-on CSV export settings and server-side disable filter.
 		require_once __DIR__ . '/csv-exports.php';
 		configure_csv_exports();
@@ -386,6 +390,18 @@ class Analytics {
 		require_once __DIR__ . '/stats-plan-gates.php';
 		configure_stats_plan_gates();
 
+		// Whether this site and user see the Upgrade to Parse.ly prompts.
+		require_once __DIR__ . '/parsely-prompts.php';
+		configure_parsely_prompts();
+
+		// The promo slot, for the options menu, Settings and the foot of a dashboard section.
+		require_once __DIR__ . '/promos.php';
+		configure_promos();
+
+		// The Upgrade to Parse.ly prompts, registered into that slot.
+		require_once __DIR__ . '/parsely-promo.php';
+		configure_parsely_promos();
+
 		// The purchase a Stats checkout returned with, for the thank-you notice.
 		require_once __DIR__ . '/purchase-success.php';
 		configure_purchase_success();
@@ -396,6 +412,10 @@ class Analytics {
 
 		require_once __DIR__ . '/assets-url.php';
 		configure_assets_url();
+
+		// The site's address, so links to its pages need no settings request.
+		require_once __DIR__ . '/home-url.php';
+		configure_home_url();
 
 		// The locale's default date format, for site formats the dashboard cannot shorten.
 		require_once __DIR__ . '/date-format.php';
@@ -571,6 +591,8 @@ class Analytics {
 			'build_page'   => 'jetpack-premium-analytics',
 			'init_modules' => array( '@jetpack-premium-analytics/init' ),
 			'title'        => self::menu_title(),
+			// Stats puts its titles in breadcrumbs, so a borrowed header doesn't line up, and its saved one can be another view's.
+			'header'       => false,
 			'capability'   => Capabilities::dashboard_page_capability(),
 			'handles'      => array( 'jetpack-script-data', 'wp-api-fetch', 'wp-jp-i18n-loader', 'jp-tracks' ),
 			'load'         => array( static::class, 'load_as_admin_shell_guest' ),

@@ -118,4 +118,5 @@ export const keys = {
 	knownThreats: ( rewindId: string ) => [ 'backup', 'known-threats', rewindId ] as const,
 	backupsKnownThreats: ( withCleanRewindId = false ) =>
 		[ 'backup', 'known-threats', 'backups', withCleanRewindId ] as const,
+	backupsKnownThreatsRoot: () => [ 'backup', 'known-threats', 'backups' ] as const,
 };

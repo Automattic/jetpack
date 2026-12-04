@@ -191,6 +191,18 @@ export type DataPointDate = {
 	color?: string;
 };
 
+export type LeaderboardFigure = {
+	value: number;
+	/**
+	 * The figure in the previous period. Omit when the row has no match there.
+	 */
+	previousValue?: number;
+	/**
+	 * Percentage change. Derived from the values when omitted; a passed value wins.
+	 */
+	delta?: number;
+};
+
 type LeaderboardEntryFields = {
 	/**
 	 * Unique internal key (e.g., 'key-direct')
@@ -228,6 +240,11 @@ type LeaderboardEntryFields = {
 	 * Percentage change. Derived from the values when omitted; a passed value wins.
 	 */
 	delta?: number;
+	/**
+	 * Further figures of the entry, keyed by the `id` of the column in `figureColumns` that
+	 * draws them, e.g. the requests blocked next to the requests served.
+	 */
+	figures?: Record< string, LeaderboardFigure >;
 
 	/**
 	 * Optional color for the entry's image/icon
@@ -259,6 +276,12 @@ type LeaderboardEntryFields = {
 	 * label — to give assistive tech a deterministic, human-readable name.
 	 */
 	ariaLabel?: string;
+
+	/**
+	 * With `fitRows`, keeps the row when others are hidden for lack of room, after them and
+	 * after the overflow row, which is kept first when the two do not fit together.
+	 */
+	pinned?: 'end';
 };
 
 export type LeaderboardEntry = LeaderboardEntryFields &
@@ -317,7 +340,7 @@ export type BarStyles = {
 };
 
 /**
- * How a bar chart places its series in a category. `grouped` puts each primary series in a slot of its own; `overlap` puts every primary in one slot and every comparison in a second, and overlaps the `group`s within each slot; `stacked` stacks every primary in one bar, the first series at the bottom.
+ * How a bar chart places its series in a category. `grouped` puts each primary series in a slot of its own; `overlap` puts every primary in one slot and every comparison in a second, and overlaps the `group`s within each slot; `stacked` stacks every primary in one bar, the first series at the bottom, and sums every comparison into one bar in a second slot.
  */
 export type BarChartLayout = 'grouped' | 'overlap' | 'stacked';
 
@@ -742,6 +765,16 @@ export interface CompactWhenShortProps {
 	compactWhenShort?: boolean;
 }
 
+export interface SeriesEmphasisProps {
+	/**
+	 * Label of the primary series to bring out. Every other series dims to
+	 * `DIMMED_SERIES_OPACITY`, a comparison series along with the primary it shadows. Null
+	 * leaves every series at full strength, as does a label no primary carries, which warns in
+	 * development.
+	 */
+	emphasizedSeries?: string | null;
+}
+
 /**
  * Base properties shared across all chart components
  */
@@ -804,7 +837,8 @@ export type BaseChartProps< T = DataPoint | DataPointDate | LeaderboardEntry > =
 	/**
 	 * Callback for Enter or Space on the point keyboard navigation has selected:
 	 * the keyboard counterpart of a click. `index` is the point's position in its
-	 * series and `key` the series label.
+	 * series and `key` the series label. A stacked bar chart's comparison total reports
+	 * `COMPARISON_TOTAL_KEY` and its summed point.
 	 */
 	onDatumActivate?: ( params: {
 		datum: DataPoint | DataPointDate;

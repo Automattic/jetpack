@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Podcast: Serve a sized cover image with srcset and dimensions in the Podcast Episode block and keep the poster square.

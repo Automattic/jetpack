@@ -295,17 +295,17 @@ Timezone-aware date helpers live in `@jetpack-premium-analytics/datetime`.
 
 ### `ensureCoreSettingsReady()`
 
-Starts loading the WordPress core `site` record.
-Route guards call it without awaiting, so a page never waits on the settings
-request; components reading the record (e.g. `useSiteHomeUrl`) must handle
-`undefined` while they load.
+Starts loading the WordPress core `site` record for the Stats settings form.
+The settings route calls it without awaiting, so the page never waits on the
+request; the form handles `undefined` while it loads. Nothing else reads the
+record: the site's home URL comes with the page, through `useSiteHomeUrl()`.
 
 ```typescript
-// In route beforeLoad hooks
-ensureCoreSettingsReady().catch( () => {} );
+// In the settings route's beforeLoad hook
+void ensureCoreSettingsReady().catch( () => undefined );
 ```
 
-**Returns:** `Promise<void>` - Resolves when settings are loaded, rejects on failure
+**Returns:** `Promise<void>` - Resolves when settings are loaded, rejects on failure. The next call after a failure sends a new request.
 
 **Features:**
 

@@ -1,15 +1,10 @@
-import {
-	ensureCoreSettingsReady,
-	needsReportDateParamsSeed,
-	normalizeReportParams,
-} from '@jetpack-premium-analytics/data';
+import { needsReportDateParamsSeed, normalizeReportParams } from '@jetpack-premium-analytics/data';
 import { isPremiumAnalyticsSiteConnected } from '../site-readiness';
 import { limitStatsDateSearch } from '../stats-date-window';
 import { getReportDefinition } from './registry';
 import { route } from './route';
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
-	ensureCoreSettingsReady: jest.fn( () => Promise.resolve() ),
 	getPolicyDefaultPreset: jest.fn( () => undefined ),
 	getSectionDatePolicy: ( section?: string ) => ( { lockedIntervals: [], section } ),
 	isStatsFeatureLocked: () => false,
@@ -113,19 +108,6 @@ describe( 'report route.beforeLoad', () => {
 		} );
 	} );
 
-	it( 'seeds the URL while the site settings are still loading', async () => {
-		( needsReportDateParamsSeed as jest.Mock ).mockReturnValueOnce( true );
-		( ensureCoreSettingsReady as jest.Mock ).mockImplementationOnce(
-			() => new Promise< void >( () => {} )
-		);
-		const stalled = new Promise( resolve => setTimeout( resolve, 0, 'stalled' ) );
-
-		await expect(
-			Promise.race( [ beforeLoad( { report: 'authors' } ), stalled ] )
-		).rejects.toMatchObject( { to: '/reports/$report', search: expect.any( Object ) } );
-		expect( ensureCoreSettingsReady ).toHaveBeenCalledTimes( 1 );
-	} );
-
 	it( 'drops the detail-page scopes that arrived on the URL while seeding', async () => {
 		( needsReportDateParamsSeed as jest.Mock ).mockReturnValueOnce( true );
 		let thrown: { search?: Record< string, unknown > } | undefined;
@@ -138,6 +120,16 @@ describe( 'report route.beforeLoad', () => {
 		expect( thrown?.search ).toMatchObject( { from: expect.any( String ) } );
 		expect( thrown?.search ).not.toHaveProperty( 'post_id' );
 		expect( thrown?.search ).not.toHaveProperty( 'author_id' );
+	} );
+
+	it( 'drops the detail-page scopes from a URL that already carries its dates', async () => {
+		const redirect = beforeLoad(
+			{ report: 'authors' },
+			{ from: '2026-06-01', to: '2026-06-07', post_id: '42' }
+		);
+
+		await expect( redirect ).rejects.toMatchObject( { search: { from: '2026-06-01' } } );
+		await expect( redirect ).rejects.not.toHaveProperty( 'search.post_id' );
 	} );
 
 	it( 'keeps the dashboard origin through the seeding redirect', async () => {
