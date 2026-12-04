@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\My_Jetpack;
 
+use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -230,6 +231,21 @@ class Google_Analytics_Settings_Test extends BaseTestCase {
 		} finally {
 			remove_filter( 'gettext', $translate );
 			unset( $_GET['page'] );
+		}
+	}
+
+	public function test_script_data_reaches_settings_opened_in_the_admin_shell() {
+		$_REQUEST['action'] = Admin_Shell::GUEST_ACTION;
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		try {
+			$_GET['member'] = 'jetpack-social';
+			$this->assertArrayNotHasKey( 'googleAnalyticsPanel', Initializer::add_admin_script_data( array() )['myJetpack'] );
+
+			$_GET['member'] = 'jetpack-settings';
+			$this->assertSame( Initializer::get_settings_panel_url( 'google-analytics' ), Initializer::add_admin_script_data( array() )['myJetpack']['googleAnalyticsPanel'] );
+		} finally {
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+			unset( $_REQUEST['action'], $_GET['member'] );
 		}
 	}
 
