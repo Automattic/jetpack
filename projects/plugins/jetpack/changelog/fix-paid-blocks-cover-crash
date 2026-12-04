@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Blocks: Fix Cover, Video and Audio blocks that failed to load in the editor on some WordPress.com sites.

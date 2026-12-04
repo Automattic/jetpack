@@ -92,6 +92,12 @@ export interface LeaderboardChartProps extends Pick<
 	fitRows?: boolean;
 
 	/**
+	 * With `fitRows`, builds the one row that stands in for the rows hidden for lack of room,
+	 * e.g. an "Other" row summing them. It takes the place of the first hidden row.
+	 */
+	getOverflowEntry?: ( hiddenEntries: LeaderboardEntry[] ) => LeaderboardEntry;
+
+	/**
 	 * Custom styling for the chart container
 	 */
 	style?: React.CSSProperties & {
