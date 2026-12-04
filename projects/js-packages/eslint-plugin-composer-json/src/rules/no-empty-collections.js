@@ -1,8 +1,8 @@
 import { docUrl, getKey, getSourceKey, removeObjectMember } from '../utils.js';
 
-export const defaultCollections = {
-	// Excluding `authors` because `composer-json/require-authors` is enabled by default.
+export const defaultOptions = {
 	archive: true,
+	authors: false, // Excluding `authors` because `composer-json/require-properties` requires it by default.
 	autoload: true,
 	'autoload.psr-4': true,
 	'autoload.psr-0': true,
@@ -58,7 +58,7 @@ const rule = {
 			emptyCollection: 'Collection `{{name}}` is empty and should be removed (or filled in).',
 		},
 		languages: [ 'json/json' ],
-		defaultOptions: [ defaultCollections ],
+		defaultOptions: [ defaultOptions ],
 		schema: [
 			{
 				description: 'Collections to check.',

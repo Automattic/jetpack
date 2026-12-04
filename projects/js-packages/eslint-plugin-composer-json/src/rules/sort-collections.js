@@ -46,7 +46,7 @@ const sorters = {
 	none: () => 0,
 };
 
-export const defaultCollections = {
+export const defaultOptions = {
 	archive: [ 'name', 'exclude' ],
 	autoload: [ 'psr-4', 'psr-0', 'classmap', 'exclude-from-classmap', 'files' ],
 	'autoload.psr-4': 'natural',
@@ -122,7 +122,7 @@ const rule = {
 			incorrectOrder: 'Item `{{thisName}}` should come before `{{prevName}}`.',
 		},
 		languages: [ 'json/json' ],
-		defaultOptions: [ defaultCollections ],
+		defaultOptions: [ defaultOptions ],
 		schema: [
 			{
 				description: 'Collections to sort.',

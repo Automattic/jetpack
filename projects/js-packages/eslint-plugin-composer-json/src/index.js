@@ -10,9 +10,9 @@ import uniqueDependencies from './rules/unique-dependencies.js';
 const rules = [
 	noEmptyCollections,
 	orderProperties,
+	requireProperties,
 	sortCollections,
 	uniqueDependencies,
-	...requireProperties,
 	...prohibitProperties,
 ];
 
