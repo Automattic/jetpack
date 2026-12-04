@@ -1,11 +1,7 @@
 /**
  * External dependencies
  */
-import {
-	AnalyticsQueryClientProvider,
-	PeriodChangeSignalProvider,
-	ReportScopeProvider,
-} from '@jetpack-premium-analytics/data';
+import { AnalyticsQueryClientProvider, ReportScopeProvider } from '@jetpack-premium-analytics/data';
 import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
 import { useParams } from '@wordpress/route';
 /**
@@ -40,8 +36,6 @@ function SingleReport(): JSX.Element | null {
 
 	return (
 		<ReportPage
-			// Another page is another adapter, so another hook order: remount.
-			key={ page.path }
 			routeFrom={ ROUTE_FROM }
 			page={ page }
 			entity={ { id, reportsPage: page.reports_page ?? undefined } }
@@ -61,9 +55,7 @@ export function stage(): JSX.Element {
 			<AnalyticsQueryClientProvider>
 				{ /* No compared period on this page, whatever a hand-edited URL carries. */ }
 				<ReportScopeProvider offersComparison={ false }>
-					<PeriodChangeSignalProvider>
-						<SingleReport />
-					</PeriodChangeSignalProvider>
+					<SingleReport />
 				</ReportScopeProvider>
 			</AnalyticsQueryClientProvider>
 		</StatsErrorBoundary>

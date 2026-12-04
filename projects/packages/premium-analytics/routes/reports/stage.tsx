@@ -5,7 +5,6 @@ import {
 	AnalyticsQueryClientProvider,
 	isPlanDateLimitedSection,
 	isStatsFeatureLocked,
-	PeriodChangeSignalProvider,
 	ReportScopeProvider,
 } from '@jetpack-premium-analytics/data';
 import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
@@ -105,14 +104,11 @@ function RegisteredReportsPage( { page }: RegisteredReportsPageProps ): JSX.Elem
 		<AnalyticsQueryClientProvider>
 			{ /* No compared period on this page, whatever a hand-edited URL carries. */ }
 			<ReportScopeProvider offersComparison={ false }>
-				<PeriodChangeSignalProvider>
-					<ReportPage
-						key={ page.path }
-						routeFrom={ ROUTE_FROM }
-						page={ page }
-						adapter={ getReportsPageAdapter( page ) }
-					/>
-				</PeriodChangeSignalProvider>
+				<ReportPage
+					routeFrom={ ROUTE_FROM }
+					page={ page }
+					adapter={ getReportsPageAdapter( page ) }
+				/>
 			</ReportScopeProvider>
 		</AnalyticsQueryClientProvider>
 	);

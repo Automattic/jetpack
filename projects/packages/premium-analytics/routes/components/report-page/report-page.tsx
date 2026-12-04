@@ -1,7 +1,11 @@
 /**
  * External dependencies
  */
-import { ReportScopeProvider, isPlanDateLimitedSection } from '@jetpack-premium-analytics/data';
+import {
+	PeriodChangeSignalProvider,
+	ReportScopeProvider,
+	isPlanDateLimitedSection,
+} from '@jetpack-premium-analytics/data';
 import { PRESET_CUSTOM, type PrimaryPresetId } from '@jetpack-premium-analytics/datetime';
 import { Icon } from '@jetpack-premium-analytics/externals';
 import { jetpack, lookupWidgetIcon } from '@jetpack-premium-analytics/icons';
@@ -127,13 +131,12 @@ export type ReportPageProps = {
 };
 
 /**
- * A report page: tabs, header, controls and the widgets the record declares for the active
- * section. A single-report page scopes it to one entity; a reports page does not.
+ * The page of one record, under the providers `ReportPage` mounts.
  *
  * @param {ReportPageProps} props - The props.
- * @return The page.
+ * @return The page's content.
  */
-export function ReportPage( { routeFrom, page, entity, adapter }: ReportPageProps ): JSX.Element {
+function ReportPageContent( { routeFrom, page, entity, adapter }: ReportPageProps ): JSX.Element {
 	const isScoped = entity !== undefined;
 	// Only a page with an entity asks for a summary. That never changes while the page is
 	// mounted, so the hook order holds.
@@ -452,5 +455,21 @@ export function ReportPage( { routeFrom, page, entity, adapter }: ReportPageProp
 				</DashboardWidgetHostProvider>
 			</ReportScopeProvider>
 		</>
+	);
+}
+
+/**
+ * A report page: tabs, header, controls and the widgets the record declares for the active
+ * section. A single-report page scopes it to one entity; a reports page does not.
+ *
+ * @param {ReportPageProps} props - The props.
+ * @return The page.
+ */
+export function ReportPage( props: ReportPageProps ): JSX.Element {
+	return (
+		<PeriodChangeSignalProvider>
+			{ /* Another page is another adapter, so another hook order: remount. */ }
+			<ReportPageContent key={ props.page.path } { ...props } />
+		</PeriodChangeSignalProvider>
 	);
 }

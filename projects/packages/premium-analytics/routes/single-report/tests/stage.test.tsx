@@ -207,17 +207,26 @@ jest.mock(
 );
 
 /**
- * Reads the scope from where the page's widgets render.
+ * Reads the scope from where the page's widgets render, and opens a period as a card does.
  *
- * @return The declared scope, as text.
+ * @return The declared scope, as text, and the card's button.
  */
 function MockScopeProbe() {
-	const { offersComparison } = useReportScope();
+	const { offersComparison, openPeriod } = useReportScope();
+	const openJune = useCallback(
+		() =>
+			openPeriod?.( {
+				from: new TZDate( 2026, 5, 1, 'UTC' ),
+				to: new TZDate( 2026, 5, 30, 23, 59, 59, 999, 'UTC' ),
+			} ),
+		[ openPeriod ]
+	);
 
 	return (
 		<>
 			<div>Page widgets</div>
 			<div>{ offersComparison ? 'Scope offers comparison' : 'Scope offers no comparison' }</div>
+			<button onClick={ openJune }>Open June</button>
 		</>
 	);
 }
@@ -645,6 +654,35 @@ describe( 'single-report stage', () => {
 		render( stage() );
 
 		expect( screen.getByText( 'Attention 7' ) ).toBeInTheDocument();
+	} );
+
+	it( "draws the control's attention to the period a widget opens", async () => {
+		mockSummary( { title: 'Launch recap' } );
+
+		render( stage() );
+		expect( screen.getByText( 'No attention' ) ).toBeInTheDocument();
+
+		await userEvent.click( screen.getByRole( 'button', { name: 'Open June' } ) );
+
+		expect( screen.getByText( /^Attention \d+$/ ) ).toBeInTheDocument();
+	} );
+
+	it( 'mounts the page again when the URL names another page, whose adapter runs other hooks', () => {
+		mockSummary( { title: 'Launch recap' } );
+		mockAdapters = {
+			...mockAdapters,
+			post: {
+				useSummary: mockUseSummary,
+				headerSlots: jest.requireActual( '../pages/post/post-header-slots' ).postHeaderSlots,
+				useWidgetTypes: jest.requireActual( '../pages/post/post-type-titles' ).usePostWidgetTypes,
+			},
+		};
+		const { rerender } = render( stage() );
+
+		mockParams = { kind: 'post', id: '42' };
+		rerender( stage() );
+
+		expect( screen.getByRole( 'tab', { name: 'Post traffic' } ) ).toBeInTheDocument();
 	} );
 
 	it( 'hands the dashboard the layout the record declares', () => {
