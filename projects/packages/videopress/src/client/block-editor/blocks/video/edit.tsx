@@ -15,7 +15,6 @@ import { createBlock } from '@wordpress/blocks';
 import {
 	Spinner,
 	Placeholder,
-	Button,
 	withNotices,
 	ToolbarButton,
 	PanelBody,
@@ -51,6 +50,7 @@ import PlaybackPanel from './components/playback-panel';
 import Player from './components/player';
 import PosterImageBlockControl from './components/poster-image-block-control';
 import PosterPanel from './components/poster-panel';
+import PreviewError from './components/preview-error';
 import PrivacyAndRatingPanel from './components/privacy-and-rating-panel';
 import ReplaceControl from './components/replace-control';
 import TracksControl from './components/tracks-control';
@@ -574,27 +574,25 @@ export default function VideoPressEdit( {
 	) {
 		return (
 			<div { ...blockProps } className={ blockMainClassName }>
-				<PlaceholderWrapper
-					errorMessage={ __(
-						'Impossible to get a video preview after ten attempts.',
-						'jetpack-videopress-pkg'
-					) }
-					onNoticeRemove={ invalidateCachedEmbedPreview }
-				>
-					<div className="videopress-uploader__error-actions">
-						<Button variant="primary" onClick={ invalidateCachedEmbedPreview }>
-							{ __( 'Try again', 'jetpack-videopress-pkg' ) }
-						</Button>
-						<Button
-							variant="secondary"
-							onClick={ () => {
-								setAttributes( { src: undefined, id: undefined, guid: undefined } );
-							} }
-						>
-							{ __( 'Cancel', 'jetpack-videopress-pkg' ) }
-						</Button>
-					</div>
-				</PlaceholderWrapper>
+				<PreviewError
+					guid={ guid }
+					onRetry={ () => {
+						// Restart the attempt loop so the progress state shows again.
+						setGeneratingPreviewCounter( 1 );
+						invalidateCachedEmbedPreview();
+					} }
+					onChooseAnother={ () => {
+						setGeneratingPreviewCounter( 0 );
+						setIsUploadingFile( true );
+						setAttributes( {
+							src: undefined,
+							id: undefined,
+							guid: undefined,
+							cacheHtml: '',
+							videoRatio: undefined,
+						} );
+					} }
+				/>
 			</div>
 		);
 	}

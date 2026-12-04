@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Icon, chevronRight } from '@wordpress/icons';
 import { Stack, Text, VisuallyHidden } from '@wordpress/ui';
 import clsx from 'clsx';
-import { useContext, useMemo, type FC, type MouseEvent } from 'react';
+import { Fragment, useContext, useMemo, type FC, type MouseEvent } from 'react';
 import { Legend } from '../../components/legend';
 import { usePrefersReducedMotion } from '../../hooks';
 import {
@@ -25,8 +25,12 @@ import {
 	resolveLeaderboardEntries,
 	type ResolvedLeaderboardEntry,
 } from './private/resolve-leaderboard-entries';
-import type { LeaderboardChartProps } from './types';
+import type { LeaderboardChartProps, LeaderboardFigureColumn } from './types';
 import type { LeaderboardEntry } from '../../types';
+
+/** CSS `order` of a row while rows are hidden: leading rows, the overflow row, pinned rows. */
+const OVERFLOW_ROW_SLOT = { tail: true, position: 0 } as const;
+const OVERFLOW_ROW_KEY = '__leaderboard-overflow-row__';
 
 /** Indexed by `Math.sign( delta ) + 1`, so [negative, neutral, positive]. */
 const DELTA_TREND_CLASS = [ 'deltaValue--down', 'deltaValue--neutral', 'deltaValue--up' ] as const;
@@ -70,6 +74,8 @@ const defaultDeltaFormatter = ( value: number ): string => {
 const getBarWidth = ( share: number ): string =>
 	`calc(${ share }% - var(--a8c-charts-dimension-leaderboard-bar-hover-inset, 0px) * ${ share } / 100)`;
 
+const NO_FIGURE_COLUMNS: LeaderboardFigureColumn[] = [];
+
 const hasPreviousValue = (
 	entry: ResolvedLeaderboardEntry
 ): entry is ResolvedLeaderboardEntry & {
@@ -84,6 +90,63 @@ const hasDeltaValue = (
 	previousShare: number;
 	delta: number;
 } => hasPreviousValue( entry ) && entry.delta != null;
+
+/**
+ * A figure's change, or a placeholder that says why there is none.
+ *
+ * @param props                  - Component props.
+ * @param props.delta            - The percentage change, or undefined when there is none to show.
+ * @param props.hasPreviousValue - Whether the figure had a previous value, which tells the two placeholders apart.
+ * @param props.deltaFormatter   - Formats the change.
+ * @param props.label            - The figure's name, read out before its change.
+ * @return The cell.
+ */
+const DeltaCell = ( {
+	delta,
+	hasPreviousValue: hasPrevious,
+	deltaFormatter,
+	label,
+}: {
+	delta: number | undefined;
+	hasPreviousValue: boolean;
+	deltaFormatter: ( value: number ) => string;
+	label?: string;
+} ) => {
+	// The space keeps the name apart from the figure in the read-out; a literal one is easy to lose.
+	const name = label && <VisuallyHidden render={ <span /> }>{ `${ label } ` }</VisuallyHidden>;
+
+	if ( delta !== undefined ) {
+		// Math.sign gives -1/0/1.
+		return (
+			<Text
+				className={ clsx(
+					styles.deltaValue,
+					styles[ DELTA_TREND_CLASS[ Math.sign( delta ) + 1 ] ]
+				) }
+			>
+				{ name }
+				{ deltaFormatter( delta ) }
+			</Text>
+		);
+	}
+	return (
+		<Text
+			className={ clsx(
+				styles.deltaValue,
+				styles.deltaPlaceholder,
+				styles[ DELTA_TREND_CLASS[ 1 ] ]
+			) }
+		>
+			{ name }
+			<span aria-hidden="true">—</span>
+			<VisuallyHidden render={ <span /> }>
+				{ hasPrevious
+					? __( 'Percentage change unavailable', 'jetpack-charts' )
+					: __( 'No comparison data', 'jetpack-charts' ) }
+			</VisuallyHidden>
+		</Text>
+	);
+};
 
 /**
  * A layered row's cell that takes pointer events of its own (a value tooltip)
@@ -133,8 +196,11 @@ const Bar = ( {
 } ) => {
 	const isNegative = share < 0;
 	const sideMax = divergingScale?.[ isNegative ? 'negative' : 'positive' ];
-	// A diverging bar is measured against the largest share on its own side of zero.
-	const width = sideMax ? ( Math.abs( share ) / sideMax ) * 100 : Math.abs( share );
+	// A diverging bar is measured against the largest share on its own side of zero, which the
+	// overflow row can exceed.
+	const width = sideMax
+		? Math.min( 100, ( Math.abs( share ) / sideMax ) * 100 )
+		: Math.abs( share );
 
 	const bar = (
 		<div
@@ -241,8 +307,10 @@ const BarWithLabel = ( {
  * @param props.secondaryColor   - Secondary color for comparison period bars
  * @param props.valueFormatter   - Custom formatter for values
  * @param props.deltaFormatter   - Custom formatter for delta values
+ * @param props.figureColumns    - Columns of further figures, drawn after the value
  * @param props.loading          - Whether the chart is in loading state
  * @param props.fitRows          - Whether to show only the rows that fit the chart's height
+ * @param props.getOverflowEntry - Builds the row standing in for the rows `fitRows` hides
  * @param props.animation        - Whether the chart should animate on load
  * @param props.showLegend       - Whether to show legend
  * @param props.legend           - Legend configuration (orientation, position, alignment, shape, shapeStyles, interactive)
@@ -266,9 +334,11 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 	secondaryColor,
 	valueFormatter = defaultValueFormatter,
 	deltaFormatter = defaultDeltaFormatter,
+	figureColumns,
 	animation,
 	loading = false,
 	fitRows = false,
+	getOverflowEntry,
 	showLegend = false,
 	legend = {},
 	legendLabels,
@@ -333,19 +403,80 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 
 	const withComparisonBars = withComparison && ! withOverlayLabel;
 
+	const pinnedIndices = useMemo(
+		() => ( data ?? [] ).flatMap( ( entry, index ) => ( entry.pinned === 'end' ? [ index ] : [] ) ),
+		[ data ]
+	);
+	// There are no rows to measure while every series is hidden, whether from an
+	// interactive legend click or a programmatic toggle. Pausing fitting restores
+	// the full row count and, when a series is shown again, re-runs the effect
+	// against the newly mounted grid.
+	const { contentRef, fittedCount, tailCount, needsOverflow, ordersRows, isMeasurable } =
+		useFittedRowCount(
+			fitRows && ! allSeriesHidden,
+			data?.length ?? 0,
+			data,
+			pinnedIndices,
+			Boolean( getOverflowEntry )
+		);
+	const shouldFitRows = fitRows && isMeasurable;
+
+	// Where each row sits once rows are hidden: among the leading rows, or in the tail after
+	// them, which opens with the overflow row when there is one.
+	const rowSlots = useMemo( () => {
+		const pinned = new Set( pinnedIndices );
+		let leading = 0;
+		let tail = needsOverflow ? 1 : 0;
+		return ( data ?? [] ).map( ( _, index ) =>
+			pinned.has( index ) ? { tail: true, position: tail++ } : { tail: false, position: leading++ }
+		);
+	}, [ data, pinnedIndices, needsOverflow ] );
+
+	const overflowEntry = useMemo( () => {
+		if ( ! shouldFitRows || ! needsOverflow || ! getOverflowEntry || ! data ) {
+			return undefined;
+		}
+		// Empty for one render when the data shrinks, until the rows are measured again.
+		const hidden = data.filter(
+			( _, index ) => ! rowSlots[ index ].tail && rowSlots[ index ].position >= fittedCount
+		);
+		return hidden.length > 0 ? getOverflowEntry( hidden ) : undefined;
+	}, [ shouldFitRows, needsOverflow, getOverflowEntry, data, rowSlots, fittedCount ] );
+
+	// The overflow row draws against the rows' scale without setting it, so their bars keep their length.
 	const resolvedData = useMemo(
 		() =>
-			resolveLeaderboardEntries( data ?? [], {
-				includePrevious: withComparisonBars,
-				clampNegative: negativeBars === 'clamp',
-			} ),
-		[ data, withComparisonBars, negativeBars ]
+			resolveLeaderboardEntries(
+				overflowEntry ? [ ...( data ?? [] ), overflowEntry ] : ( data ?? [] ),
+				{
+					includePrevious: withComparisonBars,
+					clampNegative: negativeBars === 'clamp',
+					scaledCount: data?.length ?? 0,
+				}
+			),
+		[ data, overflowEntry, withComparisonBars, negativeBars ]
 	);
 
+	// Rendered as drawn, so the reading order matches: the rows, the overflow row, the pinned rows.
+	const rowSequence = useMemo( () => {
+		const indices = resolvedData.map( ( _, index ) => index );
+		if ( ! shouldFitRows ) {
+			return indices;
+		}
+		const isPinned = ( index: number ) => Boolean( rowSlots[ index ]?.tail );
+		const isOverflow = ( index: number ) => index >= rowSlots.length;
+		return [
+			...indices.filter( index => ! isPinned( index ) && ! isOverflow( index ) ),
+			...indices.filter( isOverflow ),
+			...indices.filter( isPinned ),
+		];
+	}, [ resolvedData, rowSlots, shouldFitRows ] );
+
 	// One negative share puts every row on a shared zero point, so the bars stay comparable.
+	// The overflow row is left out, so the rows it folds cannot move that point.
 	const divergingScale = useMemo( (): DivergingScale | undefined => {
 		const scale = { negative: 0, positive: 0 };
-		for ( const entry of resolvedData ) {
+		for ( const entry of resolvedData.slice( 0, data?.length ?? 0 ) ) {
 			const shares = [ entry.currentShare ];
 			if ( withComparisonBars && hasPreviousValue( entry ) ) {
 				shares.push( entry.previousShare );
@@ -356,7 +487,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 			}
 		}
 		return scale.negative > 0 ? scale : undefined;
-	}, [ resolvedData, withComparisonBars ] );
+	}, [ resolvedData, data, withComparisonBars ] );
 
 	// Validate data
 	const isDataValid = Boolean( data && data.length > 0 );
@@ -381,20 +512,13 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 
 	const prefersReducedMotion = usePrefersReducedMotion();
 
-	// There are no rows to measure while every series is hidden, whether from an
-	// interactive legend click or a programmatic toggle. Pausing fitting restores
-	// the full row count and, when a series is shown again, re-runs the effect
-	// against the newly mounted grid.
-	const { contentRef, fittedCount, isMeasurable } = useFittedRowCount(
-		fitRows && ! allSeriesHidden,
-		data?.length ?? 0,
-		data
-	);
-	const shouldFitRows = fitRows && isMeasurable;
 	// Comparing adds a delta track so the values and the deltas each line up in a column
 	// of their own; with either series hidden the grid keeps its two tracks.
 	const showComparisonColumn = withComparison && isComparisonVisible;
 	const hasDeltaColumn = showComparisonColumn && isPrimaryVisible;
+	// The figure columns belong to the current period, so they leave with it.
+	const shownFigureColumns = ( isPrimaryVisible && figureColumns ) || NO_FIGURE_COLUMNS;
+	const valueTracks = ( 1 + shownFigureColumns.length ) * ( hasDeltaColumn ? 2 : 1 );
 
 	// Handle empty or undefined data
 	if ( ! data || data.length === 0 ) {
@@ -474,7 +598,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 						[ styles[ 'leaderboardChart__content--fit' ] ]: shouldFitRows,
 					} ) }
 				>
-					{ shouldFitRows && fittedCount === 0 && ! allSeriesHidden && (
+					{ shouldFitRows && fittedCount + tailCount === 0 && ! allSeriesHidden && (
 						// Overlaid, not swapped in: the rows must stay laid out to stay measurable.
 						<div className={ clsx( styles.emptyState, styles.fitEmptyState ) }>
 							{ __( 'Not enough space to display data', 'jetpack-charts' ) }
@@ -492,24 +616,37 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 							className={ clsx( styles.grid, {
 								[ styles[ 'grid--comparison' ] ]: hasDeltaColumn,
 							} ) }
+							// Each further figure takes a track after the value's, and one more for its
+							// change when comparing.
+							style={
+								shownFigureColumns.length > 0
+									? { gridTemplateColumns: `minmax(0, 1fr) repeat(${ valueTracks }, auto)` }
+									: undefined
+							}
 						>
-							{ resolvedData.map( ( entry, rowIndex ) => {
+							{ rowSequence.map( rowIndex => {
+								const entry = resolvedData[ rowIndex ];
 								// visibility, not clipping: hidden rows keep their geometry (so a
 								// taller container can reveal them) but leave hit testing, focus,
 								// and the accessibility tree.
-								const rowStyle =
-									shouldFitRows && rowIndex >= fittedCount
-										? ( { visibility: 'hidden' } as const )
-										: undefined;
+								const isOverflowRow = rowIndex === rowSlots.length;
+								const slot = isOverflowRow ? OVERFLOW_ROW_SLOT : rowSlots[ rowIndex ];
+								const isShown =
+									! shouldFitRows || slot.position < ( slot.tail ? tailCount : fittedCount );
+								// Hidden rows go last so the tail closes up to the shown ones.
+								const rowStyle = shouldFitRows
+									? {
+											...( ! isShown && ( { visibility: 'hidden' } as const ) ),
+											...( ordersRows && { order: isShown ? 0 : 1 } ),
+										}
+									: undefined;
+								// A key of its own: the entry may reuse the id of a row it stands in for.
+								const rowKey = isOverflowRow ? OVERFLOW_ROW_KEY : entry.id;
+								const rowMarker = isOverflowRow
+									? { 'data-row-overflow': '' }
+									: { 'data-row-index': rowIndex };
 								const hasPreviousPeriodValue = hasPreviousValue( entry );
 								const hasDelta = hasDeltaValue( entry );
-								const showComparisonValue = showComparisonColumn && hasDelta;
-								const showComparisonPlaceholder = showComparisonColumn && ! hasDelta;
-								// Math.sign gives -1/0/1; the placeholder has no delta to read, so it takes neutral.
-								const deltaTrendClass =
-									styles[
-										DELTA_TREND_CLASS[ showComparisonValue ? Math.sign( entry.delta ) + 1 : 1 ]
-									];
 
 								const rowCells = (
 									<>
@@ -534,28 +671,46 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 										>
 											{ isPrimaryVisible && <Text>{ valueFormatter( entry.currentValue ) }</Text> }
 
-											{ showComparisonValue && (
-												<Text className={ clsx( styles.deltaValue, deltaTrendClass ) }>
-													{ deltaFormatter( entry.delta ) }
-												</Text>
+											{ showComparisonColumn && (
+												<DeltaCell
+													delta={ hasDelta ? entry.delta : undefined }
+													hasPreviousValue={ hasPreviousPeriodValue }
+													deltaFormatter={ deltaFormatter }
+												/>
 											) }
 
-											{ showComparisonPlaceholder && (
-												<Text
-													className={ clsx(
-														styles.deltaValue,
-														styles.deltaPlaceholder,
-														deltaTrendClass
-													) }
-												>
-													<span aria-hidden="true">—</span>
-													<VisuallyHidden render={ <span /> }>
-														{ hasPreviousPeriodValue
-															? __( 'Percentage change unavailable', 'jetpack-charts' )
-															: __( 'No comparison data', 'jetpack-charts' ) }
-													</VisuallyHidden>
-												</Text>
-											) }
+											{ shownFigureColumns.map( column => {
+												const figure = entry.figures?.[ column.id ];
+												const hasPreviousFigure = figure?.previousValue != null;
+
+												return (
+													<Fragment key={ column.id }>
+														<Text className={ styles.figureValue }>
+															{ figure && (
+																<>
+																	<VisuallyHidden render={ <span /> }>
+																		{ column.label }{ ' ' }
+																	</VisuallyHidden>
+																	{ ( column.format ?? valueFormatter )( figure.value ) }
+																</>
+															) }
+														</Text>
+
+														{ /* An entry without the figure keeps both of its cells blank. */ }
+														{ showComparisonColumn &&
+															( figure ? (
+																<DeltaCell
+																	delta={ hasPreviousFigure ? figure.delta : undefined }
+																	hasPreviousValue={ hasPreviousFigure }
+																	deltaFormatter={ deltaFormatter }
+																	label={ column.label }
+																/>
+															) : (
+																<span />
+															) ) }
+													</Fragment>
+												);
+											} ) }
 										</div>
 									</>
 								);
@@ -563,9 +718,9 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 								if ( entry.onClick && entry.hasInteractiveLabel ) {
 									return (
 										<div
-											key={ entry.id }
+											key={ rowKey }
 											role="listitem"
-											data-row-index={ rowIndex }
+											{ ...rowMarker }
 											style={ rowStyle }
 											className={ styles.rowItem }
 										>
@@ -590,9 +745,9 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 								if ( entry.onClick ) {
 									return (
 										<div
-											key={ entry.id }
+											key={ rowKey }
 											role="listitem"
-											data-row-index={ rowIndex }
+											{ ...rowMarker }
 											style={ rowStyle }
 											className={ styles.rowItem }
 										>
@@ -611,9 +766,9 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 
 								return (
 									<div
-										key={ entry.id }
+										key={ rowKey }
 										role="listitem"
-										data-row-index={ rowIndex }
+										{ ...rowMarker }
 										style={ rowStyle }
 										className={ styles.row }
 									>

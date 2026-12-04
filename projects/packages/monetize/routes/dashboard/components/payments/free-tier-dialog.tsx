@@ -74,12 +74,14 @@ export default function FreeTierDialog( {
 							onChange={ onDescriptionChange }
 							disabled={ isPending }
 						/>
-						<CheckboxControl
-							label={ __( 'Hide the free tier from subscribers', 'jetpack-monetize' ) }
-							checked={ hidden }
-							onCheckedChange={ setHidden }
-							disabled={ isPending }
-						/>
+						<div className="jp-monetize-payments__checkbox-row">
+							<CheckboxControl
+								label={ __( 'Hide the free tier from subscribers', 'jetpack-monetize' ) }
+								checked={ hidden }
+								onCheckedChange={ setHidden }
+								disabled={ isPending }
+							/>
+						</div>
 						{ isError && (
 							<Notice.Root intent="error">
 								<Notice.Description>

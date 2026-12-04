@@ -197,8 +197,8 @@ jobs:
       - name: Install cloudflared
         if: env.USE_CLOUDFLARE_TUNNEL
         run: |
-          curl -L --output cloudflared.deb https://github.com/cloudflare/cloudflared/releases/download/2025.7.0/cloudflared-linux-amd64.deb
-          echo "a65ceb838f1deb941f7ea9101ff54eaba04179135fd562456a59ea293479e113  cloudflared.deb" | sha256sum -c
+          curl -L --output cloudflared.deb https://github.com/cloudflare/cloudflared/releases/download/2026.11.2/cloudflared-linux-amd64.deb
+          echo "420c785222100e1e6bf9f692aca24ce0971d7918f642c52cf8ad8b6af5b41d2d  cloudflared.deb" | sha256sum -c
           sudo dpkg -i cloudflared.deb
 
       - name: Install monorepo

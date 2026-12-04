@@ -12,6 +12,7 @@ use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Utils;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Partner_Coupon;
 use Automattic\Jetpack\Status\Cache as StatusCache;
@@ -770,6 +771,34 @@ class Initializer_Test extends BaseTestCase {
 		do_action( 'load-' . $hook ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress core page-load hook.
 
 		$this->assertNotFalse( has_action( 'admin_enqueue_scripts', $enqueue ), 'Expected the page load to reach admin_init().' );
+	}
+
+	/**
+	 * The initial state carries the product slug the plan record stores.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_initial_state_carries_the_stored_plan_slug() {
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => 'personal-bundle' ) ) );
+
+		try {
+			Initializer::enqueue_scripts();
+			$data = (string) wp_scripts()->get_data( Initializer::DATA_SCRIPT_HANDLE, 'data' );
+			$this->assertStringContainsString( '"planSlug":"personal-bundle"', $data );
+		} finally {
+			wp_deregister_script( Initializer::DATA_SCRIPT_HANDLE );
+			remove_filter( 'jetpack_admin_js_script_data', array( Initializer::class, 'add_script_data' ) );
+			delete_option( Current_Plan::PLAN_OPTION );
+			$cache = new \ReflectionProperty( Current_Plan::class, 'active_plan_cache' );
+			// @todo Remove this call once we no longer need to support PHP <8.1.
+			if ( PHP_VERSION_ID < 80100 ) {
+				$cache->setAccessible( true );
+			}
+			$cache->setValue( null, null );
+		}
 	}
 
 	/**

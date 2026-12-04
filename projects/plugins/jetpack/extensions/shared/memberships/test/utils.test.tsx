@@ -42,6 +42,31 @@ describe( 'getPaidPlanLink', () => {
 		} );
 	} );
 
+	describe( 'where the site has the Monetize page', () => {
+		const payments =
+			'https://example.com/wp-admin/admin.php?page=jetpack-monetize&p=%2F%3Ftab%3Dpayments';
+		const setUrls = monetize_urls =>
+			Object.assign( window, {
+				Jetpack_Editor_Initial_State: { jetpack: { has_monetize_page: true, monetize_urls } },
+			} );
+
+		beforeEach( () => jest.mocked( isWpcomPlatformSite ).mockReturnValue( true ) );
+		afterEach( () => Reflect.deleteProperty( window, 'Jetpack_Editor_Initial_State' ) );
+
+		test.each( [
+			[ true, payments ],
+			[ false, payments + '#add-tier-plan' ],
+		] )( 'points admins at its Payments tab (tiers exist: %s)', ( hasTiers, expected ) => {
+			setUrls( { payments } );
+			expect( getPaidPlanLink( hasTiers ) ).toBe( expected );
+		} );
+
+		test( 'gives no link to users who cannot open it', () => {
+			setUrls( { payments: '' } );
+			expect( getPaidPlanLink( false ) ).toBeNull();
+		} );
+	} );
+
 	test( 'always scopes the link to the current site', () => {
 		jest.mocked( isWpcomPlatformSite ).mockReturnValue( true );
 		expect( getPaidPlanLink( true ) ).toContain( window.location.hostname );

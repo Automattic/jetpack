@@ -1,7 +1,8 @@
 <?php
 /**
  * Stubs WooCommerce Analytics for the local report provider: the feature check, on unless
- * `$GLOBALS['woocommerce_stats_mock_analytics_off']`, and the revenue stats controller class.
+ * `$GLOBALS['woocommerce_stats_mock_analytics_off']` (fulfillments only with
+ * `$GLOBALS['woocommerce_stats_mock_fulfillments_on']`), and the revenue stats controller class.
  * Tests register the route itself.
  *
  * Require it from inside a process-isolated test only, so the classes never leak
@@ -28,6 +29,10 @@ if ( ! class_exists( FeaturesUtil::class ) ) {
 		 * @return bool
 		 */
 		public static function feature_is_enabled( string $feature_id ): bool {
+			if ( 'fulfillments' === $feature_id ) {
+				return ! empty( $GLOBALS['woocommerce_stats_mock_fulfillments_on'] );
+			}
+
 			return 'analytics' === $feature_id && empty( $GLOBALS['woocommerce_stats_mock_analytics_off'] );
 		}
 	}

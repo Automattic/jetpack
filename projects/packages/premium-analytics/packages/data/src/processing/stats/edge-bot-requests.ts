@@ -4,7 +4,7 @@
 import { toBucketStamp } from '@jetpack-premium-analytics/datetime';
 import { safeParseFloat } from '../../utils/parsing';
 import { getStatsChartBucketKey } from './chart-buckets';
-import { coerceStatsArray, coerceStatsRecord } from './utils';
+import { coerceStatsRecord, requireUaQueriesRows } from './utils';
 import type { StatsSanitizerParams } from '../../utils/stats-params';
 
 /** Who sent a request, as the edge classifies it; the four never overlap. */
@@ -88,7 +88,7 @@ export function sanitizeStatsEdgeBotRequestsResponse(
 	const hourly = query?.granularity === 'hour';
 	const counts = new Map< string, Record< EdgeRequestSource, number > >();
 
-	for ( const item of coerceStatsArray( response ) ) {
+	for ( const item of requireUaQueriesRows( response, 'edge-bot-requests' ) ) {
 		const row = coerceStatsRecord( item );
 		const key = bucketKey( row.ts, hourly );
 		if ( ! key ) {

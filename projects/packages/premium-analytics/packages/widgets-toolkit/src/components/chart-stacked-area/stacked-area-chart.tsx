@@ -19,7 +19,7 @@ import { useChartName } from '../../hooks/use-chart-name';
 import { useSeriesStyles } from '../../hooks/use-series-styles';
 import { DatedTooltip, buildDatedTooltipModel } from '../chart-tooltip';
 import styles from './stacked-area-chart.module.scss';
-import type { BucketResolution } from '../../helpers';
+import type { BucketResolution, TooltipDateForm } from '../../helpers';
 import type { DataFormat } from '../../types';
 import type {
 	ComparativeDatePointDate,
@@ -58,6 +58,9 @@ export type StackedAreaChartProps = {
 
 	/** Drop the axes and grid while the chart is shorter than `theme.compactWhenShort.below`. */
 	compactWhenShort?: boolean;
+
+	/** Label of the part to bring out; the other parts dim. */
+	emphasizedSeries?: string | null;
 };
 
 /**
@@ -74,6 +77,7 @@ export function StackedAreaChart( {
 	dataFormat,
 	tickResolution,
 	compactWhenShort = false,
+	emphasizedSeries = null,
 }: StackedAreaChartProps ) {
 	const chartName = useChartName( chartTitle );
 	const libraryTickResolution = toTickResolution( tickResolution );
@@ -81,8 +85,8 @@ export function StackedAreaChart( {
 	const seriesStyles = useSeriesStyles( series );
 
 	const formatTooltipBucket = useCallback(
-		( point: ComparativeDatePointDate ) =>
-			formatBucketTooltipDate( point, displayResolution, tickResolution ),
+		( point: ComparativeDatePointDate, form?: TooltipDateForm ) =>
+			formatBucketTooltipDate( point, displayResolution, tickResolution, form ),
 		[ displayResolution, tickResolution ]
 	);
 
@@ -126,6 +130,7 @@ export function StackedAreaChart( {
 				resizeDebounceTime={ RESIZE_DEBOUNCE_MS }
 				stacked
 				rescaleYOnVisibilityChange={ false }
+				emphasizedSeries={ emphasizedSeries }
 				fillOpacity={ AREA_FILL_OPACITY }
 				withStroke
 				curveType="monotone"

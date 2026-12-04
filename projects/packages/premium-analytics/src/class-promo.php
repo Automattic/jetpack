@@ -10,14 +10,14 @@ namespace Automattic\Jetpack\PremiumAnalytics;
 /**
  * Represents a promotional card the dashboard offers.
  *
- * @since $$next-version$$
+ * @since 0.20.0
  */
 final class Promo {
 
 	/**
 	 * Promo identifier, namespaced like `acme/offer`.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $slug;
@@ -25,15 +25,31 @@ final class Promo {
 	/**
 	 * Where the promo renders.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $placement = '';
 
 	/**
-	 * Sort order.
+	 * Namespaced ID of the dashboard section a `section-footer` promo attaches to.
 	 *
 	 * @since $$next-version$$
+	 * @var string|null
+	 */
+	public $target = null;
+
+	/**
+	 * Script module that draws the card's content region; the card keeps the frame.
+	 *
+	 * @since $$next-version$$
+	 * @var string|null
+	 */
+	public $render_module = null;
+
+	/**
+	 * Sort order.
+	 *
+	 * @since 0.20.0
 	 * @var int
 	 */
 	public $order = 10;
@@ -41,15 +57,23 @@ final class Promo {
 	/**
 	 * Card title.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $title = '';
 
 	/**
-	 * Card description.
+	 * Name of the icon the card draws beside the title, from the set the card knows.
 	 *
 	 * @since $$next-version$$
+	 * @var string|null
+	 */
+	public $title_icon = null;
+
+	/**
+	 * Card description.
+	 *
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $description = '';
@@ -57,7 +81,7 @@ final class Promo {
 	/**
 	 * Call-to-action label.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $cta_label = '';
@@ -65,15 +89,23 @@ final class Promo {
 	/**
 	 * Call-to-action URL.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $cta_url = '';
 
 	/**
+	 * Call-to-action style: `primary` is filled, `secondary` is outlined.
+	 *
+	 * @since 0.20.0
+	 * @var string
+	 */
+	public $cta_variant = 'primary';
+
+	/**
 	 * Whether the user may dismiss the promo.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var bool
 	 */
 	public $dismissible = true;
@@ -81,7 +113,7 @@ final class Promo {
 	/**
 	 * Days a dismissal lasts before the promo returns.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var int
 	 */
 	public $snooze_days = 90;
@@ -90,7 +122,7 @@ final class Promo {
 	 * Capability a user needs to be offered the promo. The Stats roles setting can let an editor or
 	 * an author open the dashboard, and an upgrade is not theirs to buy.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 * @var string
 	 */
 	public $capability = 'manage_options';
@@ -105,7 +137,7 @@ final class Promo {
 	/**
 	 * Constructor.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 *
 	 * @param string $slug Promo identifier.
 	 * @param array  $args Optional. Promo arguments.
@@ -119,7 +151,7 @@ final class Promo {
 	/**
 	 * Returns whether this promo should be shown. A promo with no rule is not.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 *
 	 * @return bool
 	 */
@@ -140,21 +172,25 @@ final class Promo {
 	/**
 	 * Returns the representation sent to the browser.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.20.0
 	 *
 	 * @return array
 	 */
 	public function to_array() {
 		return array(
-			'slug'        => $this->slug,
-			'placement'   => $this->placement,
-			'order'       => (int) $this->order,
-			'title'       => $this->title,
-			'description' => $this->description,
-			'cta_label'   => $this->cta_label,
-			'cta_url'     => $this->cta_url,
-			'dismissible' => $this->dismissible,
-			'snooze_days' => $this->snooze_days,
+			'slug'          => $this->slug,
+			'placement'     => $this->placement,
+			'target'        => $this->target,
+			'render_module' => $this->render_module,
+			'order'         => (int) $this->order,
+			'title'         => $this->title,
+			'title_icon'    => $this->title_icon,
+			'description'   => $this->description,
+			'cta_label'     => $this->cta_label,
+			'cta_url'       => $this->cta_url,
+			'cta_variant'   => $this->cta_variant,
+			'dismissible'   => $this->dismissible,
+			'snooze_days'   => $this->snooze_days,
 		);
 	}
 
@@ -173,6 +209,14 @@ final class Promo {
 			$this->placement = (string) $args['placement'];
 		}
 
+		if ( isset( $args['target'] ) ) {
+			$this->target = trim( (string) $args['target'] );
+		}
+
+		if ( isset( $args['render_module'] ) ) {
+			$this->render_module = trim( (string) $args['render_module'] );
+		}
+
 		if ( isset( $args['order'] ) ) {
 			$this->order = (int) $args['order'];
 		}
@@ -180,6 +224,10 @@ final class Promo {
 		// Trimmed: whitespace alone would satisfy the required-field checks and render as an empty card.
 		if ( isset( $args['title'] ) ) {
 			$this->title = trim( (string) $args['title'] );
+		}
+
+		if ( isset( $args['title_icon'] ) ) {
+			$this->title_icon = trim( (string) $args['title_icon'] );
 		}
 
 		if ( isset( $args['description'] ) ) {
@@ -192,6 +240,10 @@ final class Promo {
 
 		if ( isset( $args['cta_url'] ) ) {
 			$this->cta_url = trim( (string) $args['cta_url'] );
+		}
+
+		if ( isset( $args['cta_variant'] ) ) {
+			$this->cta_variant = trim( (string) $args['cta_variant'] );
 		}
 
 		if ( isset( $args['dismissible'] ) ) {

@@ -1,5 +1,5 @@
 .root {
-	container-type: inline-size;
+	container-type: size;
 	display: flex;
 	flex-direction: column;
 	block-size: 100%;
@@ -24,15 +24,35 @@
 	list-style: none;
 }
 
+.totalItem {
+	min-inline-size: 0;
+}
+
 .total {
 	display: flex;
 	flex-direction: column;
+	align-items: flex-start;
 	gap: var(--wpds-dimension-gap-xs);
+	inline-size: 100%;
 	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--wpds-border-radius-sm);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
 
 	/* The nearest clip box: a figure that no longer fits shortens
 	   instead of running into its neighbour. */
 	overflow: hidden;
+}
+
+.total:focus-visible {
+	outline: var(--wpds-border-width-focus) solid var(--wpds-color-stroke-focus);
+	outline-offset: calc(-1 * var(--wpds-border-width-focus));
 }
 
 .label {
@@ -47,14 +67,36 @@
 	color: var(--wpds-color-foreground-content-neutral-weak);
 }
 
-.chart {
+.chartArea {
 	flex: 1 1 auto;
 	min-block-size: 0;
+	container-type: size;
 }
 
 @container (max-inline-size: 480px) {
 
 	.totals {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* The toolkit's short-widget threshold: the totals shed their share line
+   and step down a size, so all four fit. */
+@container (max-block-size: 140px) {
+
+	.figure > :first-child {
+		font-size: var(--wpds-typography-font-size-xl);
+	}
+
+	.share {
+		display: none;
+	}
+}
+
+/* Too short even for the compact chart; the totals above carry the figures. */
+@container (max-block-size: 80px) {
+
+	.chart {
+		display: none;
 	}
 }
