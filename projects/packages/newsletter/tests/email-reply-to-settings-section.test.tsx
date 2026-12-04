@@ -145,6 +145,22 @@ describe( 'EmailReplyToSettingsSection', () => {
 		expect( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) ).toBeChecked();
 	} );
 
+	it( 'says replies aren’t delivered while pending on a custom address the site never stored', async () => {
+		await mountSection(
+			'custom',
+			makeStatus( {
+				reply_to: 'custom',
+				email: 'old@example.com',
+				site_email: '',
+				pending: { email: 'new@example.com', expires_at: '', resend_available_at: null },
+			} )
+		);
+
+		await expect(
+			screen.findByText( /Until then, replies aren’t delivered\./ )
+		).resolves.toBeInTheDocument();
+	} );
+
 	it( 'turns a confirmed address back on without a new confirmation', async () => {
 		const onChange = await mountSection( 'comment', makeStatus( { email: 'hello@example.com' } ) );
 
