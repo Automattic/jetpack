@@ -88,8 +88,8 @@
 		"@automattic/jetpack-base-styles": "workspace:*",
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
-		"@babel/core": "7.29.13",
-		"@babel/runtime": "7.29.13",
+		"@babel/core": "7.29.16",
+		"@babel/runtime": "7.29.16",
 		"@storybook/react": "10.6.3",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",
@@ -115,7 +115,7 @@
 		"typescript": "6.0.3",
 		"webpack": "5.113.0",
 		"webpack-cli": "7.2.1",
-		"webpack-dev-server": "6.0.0"
+		"webpack-dev-server": "6.1.0"
 	},
 	"wpPlugin": {
 		"name": "jetpack_social",

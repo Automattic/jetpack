@@ -193,13 +193,15 @@ class WPCOM_My_Jetpack_Test extends \WorDBless\BaseTestCase {
 			array( 'Forms', 'manage_options', 'jetpack-forms-responses-wp-admin' ),
 			array( 'Traffic', 'manage_options', 'https://wordpress.com/marketing/traffic/' . $this->domain ),
 			array( 'Protect', 'manage_options', 'jetpack-protect' ),
+			array( 'Monetize', 'manage_options', 'jetpack-monetize' ),
+			array( 'Earn', 'manage_options', 'https://wordpress.com/earn/' . $this->domain ),
 			array( 'Other site', 'manage_options', 'https://wordpress.com/scan/other.example' ),
 		);
 
 		$tools = WPCOM_My_Jetpack::get_tools();
 
-		$this->assertSame( array( 'wpforms-admin', 'museo-settings', 'forms', 'marketing/traffic', 'protect', '' ), array_column( $tools, 'key' ) );
-		$this->assertSame( array( 'more', 'more', 'content', 'growth', 'security', 'more' ), array_column( $tools, 'section' ) );
+		$this->assertSame( array( 'wpforms-admin', 'museo-settings', 'forms', 'marketing/traffic', 'protect', 'monetize', 'monetize', '' ), array_column( $tools, 'key' ) );
+		$this->assertSame( array( 'more', 'more', 'content', 'growth', 'security', 'growth', 'growth', 'more' ), array_column( $tools, 'section' ) );
 	}
 
 	/**

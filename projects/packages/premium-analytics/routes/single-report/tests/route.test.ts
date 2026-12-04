@@ -11,7 +11,6 @@ jest.mock( '@jetpack-premium-analytics/data', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/data' ),
 	isDashboardSectionAvailable: jest.fn( () => true ),
 	isStatsFeatureLocked: jest.fn( () => false ),
-	ensureCoreSettingsReady: jest.fn( () => Promise.resolve() ),
 	computeDateRangeFromPreset: jest.fn( () => ( {
 		from: '2021-01-01T00:00:00',
 		to: '2026-06-16T23:59:59',

@@ -600,6 +600,17 @@ class Backup extends Hybrid_Product {
 				return admin_url( 'admin.php?page=jetpack-backup' );
 			}
 
+			/**
+			 * Filters whether the host serves its own page at `admin.php?page=jetpack-backup` where the Jetpack plugin's dashboard is off.
+			 *
+			 * @since $$next-version$$
+			 *
+			 * @param bool $provided Whether the host serves the Backup page. Default false.
+			 */
+			if ( apply_filters( 'jetpack_backup_page_provided_by_host', false ) ) {
+				return admin_url( 'admin.php?page=jetpack-backup' );
+			}
+
 			return Redirect::get_url( 'my-jetpack-manage-backup' );
 		}
 	}

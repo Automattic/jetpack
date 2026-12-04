@@ -684,13 +684,23 @@ class Main_Features {
 		 * @since 6.16.0 No longer reads `manage_url`; a feature's manage link is always My Jetpack's own.
 		 * @since 6.19.0 Also asked for the purchase links of the feature's product, with the Overview as `back_url`.
 		 * @since 6.20.0 An empty `url` offers nothing to buy.
+		 * @since $$next-version$$ Passes `source`, which names My Jetpack as the origin of the link.
 		 *
 		 * @param array  $upgrade          `path` (a My Jetpack route) and `name` (the product sold), both empty when nothing is,
-		 *                                 and `back_url`, the admin page the link is on, for a host flow to return to.
+		 *                                 `back_url`, the admin page the link is on, for a host flow to return to,
+		 *                                 and `source`, where the link comes from, for a host to attribute a purchase.
 		 * @param string $slug             The My Jetpack feature slug.
 		 * @param bool   $site_has_feature Whether the site already has the feature.
 		 */
-		$filtered = apply_filters( 'jetpack_feature_upgrade', $upgrade + array( 'back_url' => admin_url( 'admin.php?page=my-jetpack' . $back_route ) ), $slug, $site_has_feature );
+		$filtered = apply_filters(
+			'jetpack_feature_upgrade',
+			$upgrade + array(
+				'back_url' => admin_url( 'admin.php?page=my-jetpack' . $back_route ),
+				'source'   => 'my-jetpack',
+			),
+			$slug,
+			$site_has_feature
+		);
 
 		if ( ! is_array( $filtered ) ) {
 			return $upgrade;
@@ -721,6 +731,30 @@ class Main_Features {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Let a host send a feature's documentation link to its own support site.
+	 *
+	 * @param string $docs_url The catalog's documentation URL.
+	 * @param string $slug     The My Jetpack feature slug.
+	 * @return string The host's address when it is a web address, else the catalog's.
+	 */
+	private static function filter_docs_url( $docs_url, $slug ) {
+		/**
+		 * Filters where a feature's documentation link goes, so a host can send it to its own support site.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param string $docs_url The documentation URL of the feature, Jetpack's by default.
+		 * @param string $slug     The My Jetpack feature slug.
+		 */
+		$filtered = apply_filters( 'jetpack_my_jetpack_feature_docs_url', $docs_url, $slug );
+
+		// An address that doesn't survive sanitizing keeps the catalog's link.
+		$url = is_string( $filtered ) ? esc_url_raw( $filtered, array( 'http', 'https' ) ) : '';
+
+		return '' !== $url ? $url : $docs_url;
 	}
 
 	/**
@@ -1213,11 +1247,31 @@ class Main_Features {
 	 * Settings that have no module but open in the settings panel, for the current user on this site.
 	 *
 	 * @since 6.18.0
+	 * @since $$next-version$$ Also lists a setting the plan lacks wherever the host sells one that includes it, with `upgrade`.
 	 *
-	 * @return array[] Entries with `slug`, `name`, `description` and `status` (`active`, `inactive` or `needs-setup`) keys.
+	 * @return array[] Entries with `slug`, `name`, `description` and `status` (`active`, `inactive` or `needs-setup`) keys,
+	 *                 and `upgrade` (`path`, `name` and the host's `url`) on one the plan lacks.
 	 */
 	public static function get_settings_entries() {
-		return Google_Analytics_Settings::is_available() ? array( Google_Analytics_Settings::get_entry() ) : array();
+		if ( Google_Analytics_Settings::is_available() ) {
+			return array( Google_Analytics_Settings::get_entry() );
+		}
+
+		if ( ! Google_Analytics_Settings::is_upgradable() ) {
+			return array();
+		}
+
+		// No Jetpack plan includes it, so the row shows only where the host sells one that does: an empty `url` sells nothing.
+		$upgrade = self::filter_upgrade(
+			array(
+				'path' => '',
+				'name' => '',
+			),
+			Google_Analytics_Settings::SLUG,
+			false
+		);
+
+		return empty( $upgrade['url'] ) ? array() : array( Google_Analytics_Settings::get_upgrade_entry( $upgrade ) );
 	}
 
 	/**
@@ -1305,7 +1359,7 @@ class Main_Features {
 				// The filter pills' categories, kept when those bundles go off sale and drop out of `plans`.
 				'groups'           => array_values( array_intersect( array_merge( $definition['plans'] ?? array(), $definition['also_included_in'] ?? array() ), self::FILTER_GROUPS ) ),
 				'info_url'         => $definition['info_url'],
-				'docs_url'         => $definition['docs_url'],
+				'docs_url'         => self::filter_docs_url( $definition['docs_url'], $slug ),
 				// Join keys: the UI reads live state from the module and plugin it names,
 				// so the catalog never ships a status of its own.
 				'product'          => $definition['product'] ?? '',

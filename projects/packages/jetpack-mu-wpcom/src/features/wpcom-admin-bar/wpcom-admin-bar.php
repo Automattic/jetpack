@@ -14,6 +14,21 @@ use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Status;
 
 /**
+ * Whether the site is being viewed in a support session.
+ *
+ * @return bool
+ */
+function wpcom_is_support_session() {
+	if ( defined( 'WPCOM_SUPPORT_SESSION' ) && WPCOM_SUPPORT_SESSION ) {
+		return true;
+	}
+
+	return defined( 'AT_PROXIED_REQUEST' ) && AT_PROXIED_REQUEST
+		&& class_exists( 'WPCOMSH_Support_Session_Detect' )
+		&& WPCOMSH_Support_Session_Detect::is_probably_support_session();
+}
+
+/**
  * Enqueue assets needed by the WordPress.com admin bar.
  */
 function wpcom_enqueue_admin_bar_assets() {
@@ -43,6 +58,15 @@ function wpcom_enqueue_admin_bar_assets() {
 			'var wpcomAdminBarUpsellSource = ' . wp_json_encode( wpcom_admin_bar_upsell_get_source(), JSON_HEX_TAG | JSON_HEX_AMP ) . ';'
 			. 'var wpcomAdminBarFreeDomainUpsellSource = ' . wp_json_encode( Free_Domain_Upsell_Experiment::get_upsell_source(), JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
 			'before'
+		);
+	}
+
+	if ( wpcom_is_support_session() ) {
+		wp_enqueue_style(
+			'wpcom-admin-bar-support-session',
+			plugins_url( 'build/wpcom-admin-bar-support-session/wpcom-admin-bar-support-session.css', Jetpack_Mu_Wpcom::BASE_FILE ),
+			array( 'wpcom-admin-bar' ),
+			Jetpack_Mu_Wpcom::PACKAGE_VERSION
 		);
 	}
 

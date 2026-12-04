@@ -1,0 +1,4 @@
+Significance: patch
+Type: deprecated
+
+ManageConnectionDialog: Deprecate the `connectedUser` prop; the dialog reads the viewer from the connection store.

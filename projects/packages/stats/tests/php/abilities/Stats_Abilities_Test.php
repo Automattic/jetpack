@@ -637,10 +637,13 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			'emails empty end' => array( 'get_email_stats', array( 'end_date' => '' ), 'jetpack_stats_invalid_date' ),
 			'email missing'    => array( 'get_email_detail', array(), 'jetpack_stats_missing_post_id' ),
 			'email no post'    => array( 'get_email_detail', array( 'post_id' => 999999 ), 'jetpack_stats_post_not_found' ),
+			'email draft'      => array( 'get_email_detail', array( 'post_id' => 'draft' ), 'jetpack_stats_post_not_found' ),
+			'views private'    => array( 'get_post_views', array( 'post_id' => 'private' ), 'jetpack_stats_post_not_found' ),
 			'detail missing'   => array( 'get_post_detail', array( 'post_id' => '0' ), 'jetpack_stats_missing_post_id' ),
 			'detail no post'   => array( 'get_post_detail', array( 'post_id' => 999999 ), 'jetpack_stats_post_not_found' ),
 			'detail private'   => array( 'get_post_detail', array( 'post_id' => 'private' ), 'jetpack_stats_post_not_found' ),
 			'detail draft'     => array( 'get_post_detail', array( 'post_id' => 'draft' ), 'jetpack_stats_post_not_found' ),
+			'detail feedback'  => array( 'get_post_detail', array( 'post_id' => 'feedback' ), 'jetpack_stats_post_not_found' ),
 			'video missing'    => array( 'get_video_stats', array( 'video_id' => 0 ), 'jetpack_stats_missing_video_id' ),
 			'video date'       => array(
 				'get_video_stats',
@@ -651,7 +654,18 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'jetpack_stats_invalid_date',
 			),
 			'video no video'   => array( 'get_video_stats', array( 'video_id' => 999999 ), 'jetpack_stats_video_not_found' ),
+			'video private'    => array( 'get_video_stats', array( 'video_id' => 'private' ), 'jetpack_stats_video_not_found' ),
 			'ads date'         => array( 'get_ad_stats', array( 'date' => $bad_day ), 'jetpack_stats_invalid_date' ),
+			'history from'     => array( 'download_history', array( 'from' => $bad_day ), 'jetpack_stats_invalid_date' ),
+			'history to'       => array( 'download_history', array( 'to' => $bad_day ), 'jetpack_stats_invalid_date' ),
+			'history order'    => array(
+				'download_history',
+				array(
+					'from' => '2026-05-02',
+					'to'   => '2026-05-01',
+				),
+				'jetpack_stats_invalid_date',
+			),
 		);
 	}
 
@@ -666,12 +680,17 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	#[DataProvider( 'provide_invalid_reader_input' )]
 	public function test_reader_refuses_invalid_input( string $reader, array $input, string $code ): void {
-		// A post the subscriber cannot open on the site, named by its status.
-		if ( in_array( $input['post_id'] ?? null, array( 'private', 'draft' ), true ) ) {
-			$input['post_id'] = wp_insert_post(
+		// A post or video the subscriber cannot open on the site, named by its status, or by a type that has no page.
+		$key   = isset( $input['video_id'] ) ? 'video_id' : 'post_id';
+		$named = $input[ $key ] ?? null;
+		if ( in_array( $named, array( 'private', 'draft', 'feedback' ), true ) ) {
+			$pageless = 'feedback' === $named;
+			register_post_type( 'feedback', array( 'public' => false ) );
+			$input[ $key ] = wp_insert_post(
 				array(
 					'post_title'  => 'Unannounced',
-					'post_status' => $input['post_id'],
+					'post_type'   => $pageless ? 'feedback' : ( 'video_id' === $key ? 'attachment' : 'post' ),
+					'post_status' => $pageless ? 'publish' : $named,
 				)
 			);
 			wp_set_current_user( self::$subscriber_id );
@@ -679,6 +698,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$this->filter_wpcom_stats( array() );
 
 		$result = Stats_Abilities::$reader( $input );
+		unregister_post_type( 'feedback' );
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( $code, $result->get_error_code() );
@@ -1483,7 +1503,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_get_post_views_accepts_numeric_string(): void {
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats(
 			array(
 				'get_post_views' => array(
@@ -1555,7 +1580,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	#[DataProvider( 'provide_post_view_periods' )]
 	public function test_get_post_views_totals_days_into_the_requested_periods( string $period, array $daily, array $expected ): void {
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats(
 			array(
 				'get_post_views' => array(
@@ -1579,7 +1609,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_get_post_views_reports_unknown_views_without_a_total(): void {
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats( array( 'get_post_views' => array( 'data' => array() ) ) );
 
 		$result = Stats_Abilities::get_post_views(
@@ -1806,6 +1841,124 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		delete_option( 'jetpack_active_plan' );
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
+	}
+
+	/**
+	 * Download-history inputs, with the WordPress.com read and the page each one returns.
+	 *
+	 * @return array<string, array{0: array, 1: array, 2: string, 3: string, 4: ?string}> Input, get_visits args, `from`, `to`, `next_from`.
+	 */
+	public static function download_history_cases(): array {
+		return array(
+			'months since the site was created'        => array(
+				array( 'to' => '2026-11-30' ),
+				array( 'month', 81, '2026-11-30' ),
+				'2020-03-15',
+				'2026-11-30',
+				null,
+			),
+			'created after to in the site\'s timezone' => array(
+				array( 'to' => '2020-03-14' ),
+				array( 'month', 1, '2020-03-14' ),
+				'2020-03-14',
+				'2020-03-14',
+				null,
+			),
+			'days beyond one page'                     => array(
+				array(
+					'period' => 'day',
+					'from'   => '2025-01-01',
+					'to'     => '2026-11-30',
+				),
+				array( 'day', 366, '2026-01-01' ),
+				'2025-01-01',
+				'2026-01-01',
+				'2026-01-02',
+			),
+			'weeks from a Wednesday'                   => array(
+				array(
+					'period' => 'week',
+					'from'   => '2026-11-04',
+					'to'     => '2026-11-30',
+				),
+				array( 'week', 5, '2026-11-30' ),
+				'2026-11-04',
+				'2026-11-30',
+				null,
+			),
+			'quarters'                                 => array(
+				array(
+					'period' => 'quarter',
+					'from'   => '2025-02-10',
+					'to'     => '2026-11-30',
+				),
+				array( 'quarter', 8, '2026-11-30' ),
+				'2025-02-10',
+				'2026-11-30',
+				null,
+			),
+			'years'                                    => array(
+				array(
+					'period' => 'year',
+					'from'   => '2020-03-15',
+					'to'     => '2026-11-30',
+				),
+				array( 'year', 7, '2026-11-30' ),
+				'2020-03-15',
+				'2026-11-30',
+				null,
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider download_history_cases
+	 */
+	#[DataProvider( 'download_history_cases' )]
+	public function test_download_history_pages_the_whole_history_on_a_limited_plan( array $input, array $read, string $from, string $to, ?string $next_from ): void {
+		// A new free site, which the other readers limit to the last 30 days.
+		add_filter(
+			'jetpack_stats_plan_window_start',
+			static function () {
+				return '2020-01-01';
+			}
+		);
+		set_transient( 'jetpack_assumed_site_creation_date', '2020-03-15 10:00:00' );
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => array( 'akismet' ) ) ) );
+		$requests = $this->filter_wpcom_stats(
+			array(
+				'get_visits' => array(
+					'fields' => array( 'period', 'views', 'visitors', 'likes', 'comments' ),
+					'data'   => array( array( '2020-03-01', 10, 4, 1, 2 ) ),
+				),
+			)
+		);
+
+		$result = Stats_Abilities::download_history( $input );
+
+		remove_all_filters( 'jetpack_stats_plan_window_start' );
+		delete_transient( 'jetpack_assumed_site_creation_date' );
+		delete_option( 'jetpack_active_plan' );
+		$this->assertSame(
+			array(
+				'unit'        => $read[0],
+				'quantity'    => $read[1],
+				'date'        => $read[2],
+				'stat_fields' => 'views,visitors,likes,comments',
+			),
+			$requests['get_visits']
+		);
+		$this->assertSame( array( $from, $to, $next_from ), array( $result['from'], $result['to'], $result['next_from'] ) );
+		$this->assertSame(
+			array(
+				'date'     => '2020-03-01',
+				'views'    => 10,
+				'visitors' => 4,
+				'likes'    => 1,
+				'comments' => 2,
+			),
+			$result['series'][0]
+		);
 	}
 
 	public function test_get_top_content_names_a_type_the_plan_lacks(): void {
@@ -2696,7 +2849,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_get_email_detail_breaks_one_email_down(): void {
-		$post_id   = wp_insert_post( array( 'post_title' => 'Launch' ) );
+		$post_id   = wp_insert_post(
+			array(
+				'post_title'  => 'Launch',
+				'post_status' => 'publish',
+			)
+		);
 		$responses = array(
 			'opens/rate'               => array(
 				'total_sends'  => 200,
@@ -3022,6 +3180,41 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$this->assertSame( $errors, $result['errors'] ?? array() );
 	}
 
+	public function test_get_post_detail_keeps_comments_behind_the_post_password(): void {
+		$post_id = wp_insert_post(
+			array(
+				'post_title'    => 'Members only',
+				'post_status'   => 'publish',
+				'post_password' => 'opensesame',
+			)
+		);
+		$this->stub_post_detail_stats( null );
+		add_filter(
+			'comments_pre_query',
+			static function () {
+				return array(
+					new \WP_Comment(
+						(object) array(
+							'comment_ID'      => 1,
+							'comment_author'  => 'Reader',
+							'comment_content' => 'Between us',
+							'comment_date'    => '2026-11-03 10:00:00',
+						)
+					),
+				);
+			}
+		);
+
+		wp_set_current_user( self::$subscriber_id );
+		$reader = Stats_Abilities::get_post_detail( array( 'post_id' => $post_id ) );
+		wp_set_current_user( self::$admin_id );
+		$editor = Stats_Abilities::get_post_detail( array( 'post_id' => $post_id ) );
+
+		$this->assertSame( 'Members only', $reader['post']['title'] );
+		$this->assertNull( $reader['comments']['recent'] );
+		$this->assertSame( array( 'Between us' ), array_column( $editor['comments']['recent'], 'excerpt' ) );
+	}
+
 	public function test_get_post_detail_asks_nothing_about_email_for_a_page(): void {
 		// Someone who can open a private page on the site can read its report.
 		wp_set_current_user( self::$admin_id );
@@ -3249,7 +3442,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 
 	public function test_every_reader_names_the_site_it_read(): void {
 		\Jetpack_Options::update_option( 'id', 1234 );
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats(
 			self::overview_responses() + array(
 				'get_post_views'          => array( 'views' => 5 ),
@@ -3275,7 +3473,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_every_reader_defines_the_metrics_it_returns(): void {
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats(
 			self::overview_responses() + array(
 				'get_clicks'              => self::days_fixture( 'clicks', array() ),
