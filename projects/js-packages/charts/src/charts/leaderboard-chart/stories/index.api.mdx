@@ -24,7 +24,7 @@ Main chart component for displaying ranked data with optional comparison values.
 | `figureColumns` | `{ id: string; label: string; format?: (value: number) => ReactNode }[]` | - | Columns drawn after the value, in this order, each with its change when comparing. `id` is the key of the column's figure in each entry's `figures`, `label` names the column for screen readers, and `format` formats the figure without its name (defaults to `valueFormatter`) |
 | `loading` | `boolean` | `false` | Whether the chart is in loading state |
 | `fitRows` | `boolean` | `false` | Show only complete rows that fit the chart height instead of scrolling. Needs a height-constrained container; refits are debounced on the responsive export. |
-| `getOverflowEntry` | `( hiddenEntries: LeaderboardEntry[] ) => LeaderboardEntry` | `undefined` | With `fitRows`, builds the one row that stands in for the rows hidden for lack of room, e.g. an "Other" row summing them. It takes the place of the first hidden row. |
+| `getOverflowEntry` | `( hiddenEntries: LeaderboardEntry[] ) => LeaderboardEntry` | `undefined` | With `fitRows`, builds the one row that stands in for the rows hidden for lack of room, e.g. an "Other" row summing them. It takes the place of the first hidden row, and is called only with at least one entry. |
 | `animation` | `boolean` | `false` | Enable entry animation on initial render. Bars stretch from left to right. Automatically respects user's `prefers-reduced-motion` system setting |
 | `showLegend` | `boolean` | `false` | Whether to display the legend |
 | `legend` | `ChartLegendConfig` | `undefined` | Legend configuration object. See [ChartLegendConfig](#chartlegendconfig-type). Supports `shapeStyles` for controlling legend shape dimensions. When `interactive` is enabled, legend items are clickable to toggle series visibility. **Note:** For props-based legends, use `showLegend={true}`. For composition API, render an interactive legend child (for example, `<LeaderboardChart.Legend interactive />`) so it can use chart context. |
@@ -59,7 +59,7 @@ interface LeaderboardEntry {
 	onClick?: ( event: MouseEvent ) => void; // Optional. Makes the whole row an interactive button (click + keyboard); the consumer supplies the action.
 	ariaLabel?: string;          // Optional. Accessible name for the row button when onClick is set; use for image-only JSX labels.
 	hasInteractiveLabel?: boolean; // Optional. The label holds its own link or button; the row button moves behind the row. When true, onClick and ariaLabel are required.
-	pinned?: 'end';              // Optional. With fitRows, keeps the row when others are hidden, after them and after the overflow row.
+	pinned?: 'end';              // Optional. With fitRows, keeps the row when others are hidden, after them and after the overflow row. Hidden only when the overflow row and the pinned rows do not fit together.
 }
 ```
 
