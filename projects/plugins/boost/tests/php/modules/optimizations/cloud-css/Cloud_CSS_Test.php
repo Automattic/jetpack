@@ -37,13 +37,21 @@ class Cloud_CSS_Test extends BaseTestCase {
 	private $cloud_status = 200;
 
 	/**
+	 * The module instance whose hooks set_up() registers.
+	 *
+	 * @var Cloud_CSS
+	 */
+	private $cloud_css;
+
+	/**
 	 * Set up test environment
 	 */
 	public function set_up() {
 		parent::set_up();
 
 		jetpack_boost_register_option( 'critical_css_state', Data_Sync_Schema::critical_css_state() );
-		( new Cloud_CSS() )->setup();
+		$this->cloud_css = new Cloud_CSS();
+		$this->cloud_css->setup();
 
 		add_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10, 3 );
 
@@ -61,6 +69,7 @@ class Cloud_CSS_Test extends BaseTestCase {
 		wp_clear_scheduled_hook( Cloud_CSS_Followup::SCHEDULER_HOOK );
 		remove_all_actions( 'save_post' );
 		remove_all_actions( 'deleted_post' );
+		remove_action( 'transition_post_status', array( $this->cloud_css, 'handle_template_unpublish' ) );
 		remove_all_actions( 'wp' );
 		remove_all_actions( Cloud_CSS::STYLE_REGENERATION_HOOK );
 		remove_filter( 'pre_http_request', array( $this, 'answer_as_cloud' ), 10 );
@@ -115,13 +124,18 @@ class Cloud_CSS_Test extends BaseTestCase {
 			wp_update_post( $post );
 		} elseif ( 'delete' === $last_write ) {
 			wp_delete_post( $post['ID'], true );
+		} elseif ( 'trash' === $last_write ) {
+			wp_trash_post( $post['ID'] );
+		} elseif ( 'unpublish' === $last_write ) {
+			$post['post_status'] = 'draft';
+			wp_update_post( $post );
 		}
 
 		$this->assertSame( $schedules, (bool) wp_next_scheduled( Cloud_CSS::STYLE_REGENERATION_HOOK ) );
 	}
 
 	/**
-	 * Post type, status, the last write (insert, update or force-delete), whether a regeneration is scheduled, and optional content.
+	 * Post type, status, the last write (insert, update, force-delete, trash or unpublish), whether a regeneration is scheduled, and optional content.
 	 *
 	 * @return array[]
 	 */
@@ -132,6 +146,9 @@ class Cloud_CSS_Test extends BaseTestCase {
 			'a template part reset'              => array( 'wp_template_part', 'publish', 'delete', true ),
 			'Global Styles'                      => array( 'wp_global_styles', 'publish', 'update', true ),
 			'Global Styles deleted'              => array( 'wp_global_styles', 'publish', 'delete', false ),
+			'a template part trashed'            => array( 'wp_template_part', 'publish', 'trash', true ),
+			'Global Styles trashed'              => array( 'wp_global_styles', 'publish', 'trash', false ),
+			'a template unpublished'             => array( 'wp_template', 'publish', 'unpublish', true ),
 			'the Global Styles post core adds'   => array( 'wp_global_styles', 'publish', 'insert', false, '{"version": 3, "isGlobalStylesUserThemeJSON": true }' ),
 			'Global Styles inserted with styles' => array( 'wp_global_styles', 'publish', 'insert', true, '{"version": 3, "isGlobalStylesUserThemeJSON": true, "styles": {"color": {"background": "#000"}} }' ),
 			'the first Additional CSS'           => array( 'custom_css', 'publish', 'insert', true ),

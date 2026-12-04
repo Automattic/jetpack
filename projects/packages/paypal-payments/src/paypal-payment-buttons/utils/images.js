@@ -25,7 +25,7 @@ export const MAX_IMAGE_PX = 9000;
 /**
  * Formats PayPal takes. The server checks the same list.
  */
-export const IMAGE_MIME_TYPES = [ 'image/jpeg', 'image/png', 'image/bmp', 'image/tiff' ];
+export const IMAGE_MIME_TYPES = [ 'image/jpeg', 'image/png', 'image/bmp' ];
 
 /**
  * The name shown for a media library item.
@@ -49,7 +49,7 @@ export function checkMediaItem( media ) {
 	if ( ! IMAGE_MIME_TYPES.includes( media?.mime || media?.mime_type ) ) {
 		return sprintf(
 			/* translators: %s: file name */
-			__( '%s is not a JPEG, PNG, BMP or TIFF image.', 'jetpack-paypal-payments' ),
+			__( '%s is not a JPEG, PNG or BMP image.', 'jetpack-paypal-payments' ),
 			name
 		);
 	}

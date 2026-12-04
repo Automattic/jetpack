@@ -102,6 +102,21 @@ export function turnGateOff( gate ) {
 	return resetToDefaults( gate, ...GATED_ATTRIBUTES[ gate ] );
 }
 
+/**
+ * The payload that empties a block back to how it is inserted: the payment, product and
+ * image cleared, the style kept.
+ *
+ * @return {object} The payment fields at their defaults, and the image cleared.
+ */
+export function emptyBlock() {
+	return {
+		...resetToDefaults( ...PAYMENT_ATTRIBUTES ),
+		// The image is block-owned and has no default to read.
+		imageUrl: undefined,
+		imageId: undefined,
+	};
+}
+
 let nextKey = 1;
 
 /**
@@ -317,6 +332,33 @@ export function withCurrency( variants, currencyCode ) {
 					? { ...opt, unit_amount: { ...opt.unit_amount, currency_code: currencyCode } }
 					: opt
 			),
+		} ) ),
+	};
+}
+
+/**
+ * Trim the space around each variant and option name.
+ *
+ * PayPal stores names trimmed, so a block that keeps the spaces shows the
+ * "updated elsewhere" notice on its next open.
+ *
+ * @param {object} variants - The variants data.
+ * @return {object} Variants with every name and label trimmed.
+ */
+export function withTrimmedNames( variants ) {
+	if ( ! variants?.dimensions?.length ) {
+		return variants;
+	}
+
+	return {
+		...variants,
+		dimensions: variants.dimensions.map( dim => ( {
+			...dim,
+			name: ( dim.name ?? '' ).trim(),
+			options: ( dim.options || [] ).map( opt => ( {
+				...opt,
+				label: ( opt.label ?? '' ).trim(),
+			} ) ),
 		} ) ),
 	};
 }
