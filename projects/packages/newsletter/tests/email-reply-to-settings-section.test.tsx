@@ -19,7 +19,7 @@ jest.mock( '../src/settings/script-data', () => ( {
 	getNewsletterScriptData: jest.fn(),
 } ) );
 
-import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
+import { getSiteData, isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
 	cancelReplyToConfirmation,
@@ -69,6 +69,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
 		( isWpcomPlatformSite as jest.Mock ).mockReturnValue( true );
+		( getSiteData as jest.Mock ).mockReturnValue( { suffix: 'example.com' } );
 		( getNewsletterScriptData as jest.Mock ).mockReturnValue( { customReplyToEnabled: true } );
 		window.history.replaceState( null, '', '/wp-admin/admin.php?page=jetpack-newsletter' );
 	} );
@@ -103,6 +104,8 @@ describe( 'EmailReplyToSettingsSection', () => {
 		const send = screen.getByRole( 'button', { name: SEND_LABEL } );
 
 		fireEvent.change( input, { target: { value: "o'brien@example.com" } } );
+		expect( send ).toHaveAttribute( 'aria-disabled', 'true' );
+		fireEvent.change( input, { target: { value: 'josé@example.com' } } );
 		expect( send ).toHaveAttribute( 'aria-disabled', 'true' );
 
 		( sendReplyToConfirmation as jest.Mock ).mockResolvedValue(
@@ -181,6 +184,131 @@ describe( 'EmailReplyToSettingsSection', () => {
 			'aria-disabled',
 			'true'
 		);
+
+		fireEvent.change( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
+			target: { value: 'other@example.com' },
+		} );
+		expect(
+			screen.queryByText( 'Confirmed. Replies go to this address.' )
+		).not.toBeInTheDocument();
+	} );
+
+	it( 'does not claim an address is confirmed when the site never stored it', async () => {
+		await renderSection(
+			'custom',
+			makeStatus( { reply_to: 'custom', email: 'hello@example.com', site_email: '' } )
+		);
+
+		expect(
+			screen.queryByText( 'Confirmed. Replies go to this address.' )
+		).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: SEND_LABEL } ) ).not.toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+	} );
+
+	it( 'switches back to a confirmed address picked before the status loaded', async () => {
+		let resolveStatus: ( status: ReplyToStatus ) => void = () => {};
+		( fetchReplyToStatus as jest.Mock ).mockReturnValue(
+			new Promise( resolve => ( resolveStatus = resolve ) )
+		);
+		const onChange = jest.fn();
+		render(
+			<EmailReplyToSettingsSection
+				data={ { jetpack_subscriptions_reply_to: 'author' } as NewsletterSettings }
+				onChange={ onChange }
+				isNewsletterEnabled
+			/>
+		);
+		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
+
+		await act( async () => resolveStatus( makeStatus( { email: 'hello@example.com' } ) ) );
+
+		expect( onChange ).toHaveBeenCalledWith( { jetpack_subscriptions_reply_to: 'custom' } );
+	} );
+
+	it( 'keeps what the admin typed when the status arrives late', async () => {
+		let resolveStatus: ( status: ReplyToStatus ) => void = () => {};
+		( fetchReplyToStatus as jest.Mock ).mockReturnValue(
+			new Promise( resolve => ( resolveStatus = resolve ) )
+		);
+		render(
+			<EmailReplyToSettingsSection
+				data={ { jetpack_subscriptions_reply_to: 'author' } as NewsletterSettings }
+				onChange={ jest.fn() }
+				isNewsletterEnabled
+			/>
+		);
+		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
+		const input = screen.getByRole( 'textbox', { name: 'Reply-to email address' } );
+		fireEvent.change( input, { target: { value: 'typed@example.com' } } );
+
+		await act( async () => resolveStatus( makeStatus( { email: 'hello@example.com' } ) ) );
+
+		expect( input ).toHaveValue( 'typed@example.com' );
+	} );
+
+	it( 'switches back to the confirmed address while a new one is pending, without emailing it', async () => {
+		( cancelReplyToConfirmation as jest.Mock ).mockResolvedValue(
+			makeStatus( { reply_to: 'custom', email: 'old@example.com' } )
+		);
+		const onChange = await renderSection(
+			'custom',
+			makeStatus( {
+				reply_to: 'custom',
+				email: 'old@example.com',
+				pending: { email: 'new@example.com', expires_at: '', resend_available_at: null },
+			} )
+		);
+		fireEvent.change( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
+			target: { value: 'OLD@example.com' },
+		} );
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Use this address' } ) );
+
+		expect( cancelReplyToConfirmation ).toHaveBeenCalled();
+		expect( sendReplyToConfirmation ).not.toHaveBeenCalled();
+		expect( onChange ).not.toHaveBeenCalled();
+		expect(
+			await screen.findByText( 'Confirmed. Replies go to this address.' )
+		).toBeInTheDocument();
+	} );
+
+	it( 'turns Resend back on once WordPress.com allows another email', async () => {
+		await renderSection(
+			'comment',
+			makeStatus( {
+				pending: {
+					email: 'new@example.com',
+					expires_at: '',
+					resend_available_at: new Date( Date.now() + 300 ).toISOString(),
+				},
+			} )
+		);
+		const resend = screen.getByRole( 'button', { name: 'Resend email' } );
+		expect( resend ).toHaveAttribute( 'aria-disabled', 'true' );
+
+		await waitFor( () => expect( resend ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
+	} );
+
+	it( 'keeps a saved custom address visible with the flag off and no status', async () => {
+		( getNewsletterScriptData as jest.Mock ).mockReturnValue( {
+			customReplyToEnabled: false,
+			replyToEmail: 'hello@example.com',
+		} );
+		( fetchReplyToStatus as jest.Mock ).mockRejectedValue( new Error( 'offline' ) );
+		render(
+			<EmailReplyToSettingsSection
+				data={ { jetpack_subscriptions_reply_to: 'custom' } as NewsletterSettings }
+				onChange={ jest.fn() }
+				isNewsletterEnabled
+			/>
+		);
+		await act( async () => {} );
+
+		expect( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) ).toBeChecked();
+		expect( screen.getByText( 'Confirmed. Replies go to this address.' ) ).toBeInTheDocument();
 	} );
 
 	it.each( [
@@ -218,6 +346,25 @@ describe( 'EmailReplyToSettingsSection', () => {
 			}
 		}
 	);
+
+	it( 'suggests a mailbox on the registered domain WordPress.com names', async () => {
+		( getSiteData as jest.Mock ).mockReturnValue( { suffix: 'blog.example.com' } );
+		await renderSection(
+			'custom',
+			makeStatus( {
+				reply_to: 'custom',
+				email: 'hello@gmail.com',
+				nudge: 'mailbox',
+				nudge_domain: 'example.com',
+			} )
+		);
+
+		expect( screen.getByText( /Prefer them at hello@example\.com\?/ ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: 'Add a mailbox' } ) ).toHaveAttribute(
+			'href',
+			'https://wordpress.com/email/example.com/purchase/blog.example.com'
+		);
+	} );
 
 	it.each( [
 		[ 'undeliverable_email', /We can’t deliver email to this address/ ],
@@ -274,6 +421,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 		await waitFor( () =>
 			expect( onChange ).toHaveBeenCalledWith( { jetpack_subscriptions_reply_to: 'custom' } )
 		);
+		expect( fetchReplyToStatus ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it( 'shows the one-time success notice after the confirmation redirect, and drops the flag from the URL', async () => {

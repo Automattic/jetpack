@@ -14,12 +14,16 @@ export interface ReplyToStatus {
 	reply_to: ReplyToOption;
 	/** The address WordPress.com confirmed, or an empty string. */
 	email: string;
+	/** The site's own stored copy of the address; absent on Simple, which has only one copy. */
+	site_email?: string;
 	pending: null | {
 		email: string;
 		expires_at: string;
 		resend_available_at: string | null;
 	};
 	nudge: null | 'domain' | 'mailbox';
+	/** The registered domain a `mailbox` nudge refers to. */
+	nudge_domain?: string | null;
 }
 
 /**
@@ -72,6 +76,8 @@ export interface NewsletterScriptData {
 	subscriberManagementEnabled: boolean;
 	overviewEnabled: boolean;
 	customReplyToEnabled?: boolean;
+	/** The site's stored confirmed reply-to address, used until the status loads. */
+	replyToEmail?: string;
 	isSubscriptionSiteEditSupported: boolean;
 	setupPaymentPlansUrl: string;
 	/** Null when this site has no email design screen to link to. */
