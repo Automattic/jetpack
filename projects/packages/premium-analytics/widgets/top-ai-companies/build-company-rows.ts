@@ -26,40 +26,39 @@ function toCompanyRow( company: StatsAiCompany ): LeaderboardRowInput {
 }
 
 /**
- * The rows of the Top AI companies list: the companies with the most served requests, the
- * rest folded into one row, and the bots nobody owns last.
+ * The rows of the Top AI companies list: every company, and the bots nobody owns pinned last.
  *
  * @param companies - The companies, most served requests first.
- * @param maxRows   - Rows the list shows.
- * @return The rows, at most `maxRows` of them.
+ * @return One row per company.
  */
-export function buildCompanyRows(
-	companies: readonly StatsAiCompany[],
-	maxRows: number
-): LeaderboardRowInput[] {
+export function buildCompanyRows( companies: readonly StatsAiCompany[] ): LeaderboardRowInput[] {
 	const unattributed = companies.find( company => company.key === AI_COMPANY_UNKNOWN_KEY );
-	const owned = companies.filter( company => company !== unattributed );
-	const slots = maxRows - ( unattributed ? 1 : 0 );
-	const folds = owned.length > slots;
-	const rows = owned.slice( 0, folds ? slots - 1 : slots ).map( toCompanyRow );
-
-	if ( folds ) {
-		const rest = owned.slice( slots - 1 );
-		rows.push( {
-			id: OTHER_COMPANIES_ID,
-			label: __( 'Other companies', 'jetpack-premium-analytics-pkg' ),
-			value: rest.reduce( ( sum, company ) => sum + company.requests, 0 ),
-			figures: {
-				blocked: { value: rest.reduce( ( sum, company ) => sum + company.blocked, 0 ) },
-			},
-			childrenLabel: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
-			children: rest.map( toCompanyRow ),
-		} );
-	}
+	const rows = companies.filter( company => company !== unattributed ).map( toCompanyRow );
 
 	if ( unattributed ) {
-		rows.push( toCompanyRow( unattributed ) );
+		rows.push( { ...toCompanyRow( unattributed ), pinned: 'end' } );
 	}
 
 	return rows;
+}
+
+/**
+ * The row the companies the tile has no room for fold into.
+ *
+ * @param hidden - The rows of the companies that do not fit.
+ * @return The "Other companies" row, opening onto them.
+ */
+export function buildOtherCompaniesRow( hidden: LeaderboardRowInput[] ): LeaderboardRowInput {
+	return {
+		id: OTHER_COMPANIES_ID,
+		label: __( 'Other companies', 'jetpack-premium-analytics-pkg' ),
+		value: hidden.reduce( ( sum, row ) => sum + row.value, 0 ),
+		figures: {
+			blocked: {
+				value: hidden.reduce( ( sum, row ) => sum + ( row.figures?.blocked?.value ?? 0 ), 0 ),
+			},
+		},
+		childrenLabel: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
+		children: hidden,
+	};
 }

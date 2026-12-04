@@ -3,7 +3,7 @@
  */
 import { Stack } from '@jetpack-premium-analytics/externals';
 import { __, sprintf } from '@wordpress/i18n';
-import { useCallback, useEffect, useMemo, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
 /**
  * Internal dependencies
  */
@@ -110,6 +110,11 @@ export type LeaderboardProps = {
 	navigation?: Parameters< typeof useWidgetNavigationSearch >[ 0 ];
 	/** What the chart shows, when that is not the widget title; the chart is named "Chart: <title>". */
 	chartTitle?: string;
+	/**
+	 * Folds the top-level rows the tile has no room for into one row, built from them. Lifts
+	 * `maxRows`: the tile's height decides how many rows show.
+	 */
+	overflowRow?: ( hiddenRows: LeaderboardRowInput[] ) => LeaderboardRowInput;
 };
 
 const DEFAULT_FORMAT: DataFormat = {
@@ -139,6 +144,7 @@ export function Leaderboard( {
 	drillDown,
 	navigation,
 	chartTitle,
+	overflowRow,
 }: LeaderboardProps ): JSX.Element {
 	const { reportParams } = useWidgetRootContext();
 	const detailSearch = useWidgetNavigationSearch( navigation );
@@ -150,7 +156,16 @@ export function Leaderboard( {
 		drillDown: setPath,
 		resetDrillDown,
 	} = useWidgetDrillDown< string[] >();
-	const trail = useMemo( () => resolveDrillDownTrail( rows, path ), [ rows, path ] );
+	// The overflow row is built by the chart, so it is kept once opened to stay on the trail,
+	// for as long as the rows it folds are the ones it was built from.
+	const [ folded, setFolded ] = useState< {
+		rows: readonly LeaderboardRowInput[];
+		row: LeaderboardRowInput;
+	} | null >( null );
+	const trail = useMemo(
+		() => resolveDrillDownTrail( folded?.rows === rows ? [ ...rows, folded.row ] : rows, path ),
+		[ rows, folded, path ]
+	);
 	const parent = trail.length ? trail[ trail.length - 1 ] : null;
 
 	// Trim a selection the data no longer backs only once the data has settled, so a valid
@@ -188,15 +203,38 @@ export function Leaderboard( {
 	const data = useMemo(
 		() =>
 			buildLeaderboardChartData( activeRows, {
-				maxRows: parent ? 0 : maxRows,
+				maxRows: parent || overflowRow ? 0 : maxRows,
 				detailSearch,
 				drillDown: drillDown
 					? { onSelect: select, rowAriaLabel: drillDown.rowAriaLabel }
 					: undefined,
 				variant,
 			} ),
-		[ activeRows, parent, maxRows, detailSearch, drillDown, select, variant ]
+		[ activeRows, parent, maxRows, overflowRow, detailSearch, drillDown, select, variant ]
 	);
+
+	const getOverflowEntry = useMemo( () => {
+		if ( ! overflowRow || parent ) {
+			return undefined;
+		}
+		return ( hiddenEntries: { id: string }[] ) => {
+			const hiddenIds = new Set( hiddenEntries.map( entry => entry.id ) );
+			const row = overflowRow( activeRows.filter( candidate => hiddenIds.has( candidate.id ) ) );
+			return buildLeaderboardChartData( [ row ], {
+				detailSearch,
+				drillDown: drillDown
+					? {
+							onSelect: selected => {
+								setFolded( { rows, row: selected } );
+								select( selected );
+							},
+							rowAriaLabel: drillDown.rowAriaLabel,
+						}
+					: undefined,
+				variant,
+			} )[ 0 ];
+		};
+	}, [ overflowRow, parent, rows, activeRows, detailSearch, drillDown, select, variant ] );
 
 	const legendLabels = useMemo(
 		() => ( variant === 'bars' ? ( legend ?? formatLegendLabels( reportParams ) ) : undefined ),
@@ -253,6 +291,7 @@ export function Leaderboard( {
 						dataFormat={ format }
 						columns={ activeColumns }
 						chartTitle={ chartTitle }
+						getOverflowEntry={ getOverflowEntry }
 					/>
 				</WidgetState>
 			</Stack>
