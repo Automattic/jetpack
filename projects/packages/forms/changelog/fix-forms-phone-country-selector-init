@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Show the default country and dialling code in the Phone field's country selector on page load, instead of only after the first click.
+Show the default country in the phone field's country selector on page load, and give the selector an accessible name.
