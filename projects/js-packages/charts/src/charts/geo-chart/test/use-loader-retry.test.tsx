@@ -90,7 +90,11 @@ describe( 'useLoaderRetry', () => {
 		}
 	} );
 
-	it( 'stops after three retries, and starts a new round when another map mounts', () => {
+	it.each( [
+		[ 'another map mounts', () => renderMap() ],
+		[ 'the browser comes back online', () => window.dispatchEvent( new Event( 'online' ) ) ],
+		[ 'the tab becomes visible', () => document.dispatchEvent( new Event( 'visibilitychange' ) ) ],
+	] )( 'stops after three retries, and starts a new round once %s', ( _, trigger ) => {
 		const { result } = renderMap();
 
 		for ( let i = 0; i < 5; i++ ) {
@@ -98,8 +102,8 @@ describe( 'useLoaderRetry', () => {
 		}
 		expect( result.current.attempt ).toBe( 3 );
 
-		const { result: later } = renderMap();
-		expect( later.current.attempt ).toBe( 4 );
+		act( () => void trigger() );
+		act( () => void trigger() );
 		expect( result.current.attempt ).toBe( 4 );
 	} );
 
