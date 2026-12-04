@@ -14,6 +14,40 @@ class FileExtractorTest extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
 	/**
+	 * Tests that a ZIP is extracted intact while the archive is consumed, so a restore
+	 * never holds the archive and a full extracted copy at the same time.
+	 */
+	public function test_extract_zip_consumes_archive() {
+		$dir   = get_temp_dir() . uniqid( 'wpcomsh-extract-' );
+		$files = array(
+			'wp-content/uploads/large.bin'   => random_bytes( 17 * MB_IN_BYTES ),
+			'wp-content/plugins/a/a.php'     => '<?php // a',
+			'wp-content/database/.ht.sqlite' => random_bytes( 1024 ),
+			'wp-content/uploads/last.txt'    => 'last',
+		);
+		mkdir( $dir );
+		$zip = new ZipArchive();
+		$zip->open( $dir . '/archive.zip', ZipArchive::CREATE );
+		foreach ( $files as $name => $content ) {
+			$zip->addFromString( $name, $content );
+		}
+		$zip->close();
+
+		$result    = FileExtractor::extract( $dir . '/archive.zip', $dir . '/dest' );
+		$extracted = array();
+		foreach ( array_keys( $files ) as $name ) {
+			$extracted[ $name ] = file_get_contents( $dir . '/dest/' . $name ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		}
+		$archive_size = filesize( $dir . '/archive.zip' );
+		$this->rmdir( $dir );
+		$this->delete_folders( $dir );
+
+		$this->assertTrue( $result );
+		$this->assertSame( $files, $extracted );
+		$this->assertSame( 0, $archive_size );
+	}
+
+	/**
 	 * Tests that an extraction failure reports the underlying reason.
 	 */
 	public function test_extract_zip_failure_includes_reason() {
