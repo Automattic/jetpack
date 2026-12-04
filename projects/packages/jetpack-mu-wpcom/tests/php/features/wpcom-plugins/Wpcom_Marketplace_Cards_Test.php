@@ -163,11 +163,11 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_search_matches() {
 		return array(
-			'name before description, then sales'  => array( 'Shipping', 2, array( 'usps', 'table-rate' ) ),
-			'description matches after the name'   => array( 'shipping', 5, array( 'usps', 'table-rate', 'bookings' ) ),
-			'exact name before a longer one'       => array( 'bookings', 2, array( 'bookings', 'bookings-availability' ) ),
-			'name start before a name containing'  => array( 'woocommerce', 5, array( 'woocommerce-subscriptions', 'product-bundles' ) ),
-			'exact slug, which no name contains'   => array( 'table-rate', 2, array( 'table-rate' ) ),
+			'name before description, then sales' => array( 'Shipping', 2, array( 'usps', 'table-rate' ) ),
+			'description matches after the name'  => array( 'shipping', 5, array( 'usps', 'table-rate', 'bookings' ) ),
+			'exact name before a longer one'      => array( 'bookings', 2, array( 'bookings', 'bookings-availability' ) ),
+			'name start before a name containing' => array( 'woocommerce', 5, array( 'woocommerce-subscriptions', 'product-bundles' ) ),
+			'exact slug, which no name contains'  => array( 'table-rate', 2, array( 'table-rate' ) ),
 		);
 	}
 
@@ -199,17 +199,17 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_spliced_searches() {
 		return array(
-			'ours lead, without the WordPress.org copy'   => array(
+			'ours lead, without the WordPress.org copy'  => array(
 				'shipping',
 				array( 'flexible-shipping', 'usps' ),
 				array( 'usps', 'table-rate', 'flexible-shipping' ),
 			),
-			'exact WordPress.org slug stays first'        => array(
+			'exact WordPress.org slug stays first'       => array(
 				' WooCommerce',
 				array( 'woocommerce', 'woocommerce-payments' ),
 				array( 'woocommerce', 'woocommerce-subscriptions', 'product-bundles', 'woocommerce-payments' ),
 			),
-			'exact WordPress.org name stays first'        => array(
+			'exact WordPress.org name stays first'       => array(
 				'yoast seo',
 				array(
 					'wordpress-seo'    => 'Yoast SEO',
@@ -217,7 +217,7 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 				),
 				array( 'wordpress-seo', 'yoast', 'seo-by-rank-math' ),
 			),
-			'exact Marketplace name before an exact one'  => array(
+			'exact Marketplace name before an exact one' => array(
 				'WooCommerce Subscriptions',
 				array(
 					'subscriptions-lite' => 'WooCommerce Subscriptions',
