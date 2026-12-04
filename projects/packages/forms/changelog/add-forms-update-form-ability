@@ -1,4 +1,4 @@
 Significance: minor
 Type: added
 
-Abilities: Add update-form to change a form's title, status, fields, messages, notification email and redirect. Make get-form list only the fields visitors see, with their labels and choices, and return the form's edit link.
+Abilities: Add update-form to change a form's title, status, fields, messages and notification email. Make get-form list only the fields visitors see, with their labels and choices, and return the form's edit link.

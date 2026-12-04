@@ -38,11 +38,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	const DEFAULT_FIELDS_MARKUP = '<!-- wp:jetpack/field-name {"label":"Name","required":true} /--><!-- wp:jetpack/field-email {"label":"Email","required":true} /--><!-- wp:jetpack/field-url {"label":"Website"} /--><!-- wp:jetpack/field-textarea {"label":"Message"} /-->';
 
 	/**
-	 * A form block whose [contact-form] shortcode sets where responses go.
-	 */
-	const SHORTCODE_FORM_MARKUP = '<!-- wp:jetpack/contact-form -->[contact-form to="owner@example.com"][contact-field label="Name" type="name" /][/contact-form]<!-- /wp:jetpack/contact-form -->';
-
-	/**
 	 * The current user id.
 	 *
 	 * @var int
@@ -499,7 +494,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 		$name_only = '<!-- wp:jetpack/field-name {"label":"Name"} /-->';
 		$grouped   = self::form_markup( self::stored_settings(), array() );
 		$close     = '<!-- /wp:jetpack/contact-form -->';
-		$hidden    = '<!-- wp:jetpack/field-text {"label":"Secret","metadata":{"blockVisibility":false}} /-->';
 		$checkbox  = '<!-- wp:jetpack/field-checkbox --><!-- wp:jetpack/option {"label":"I accept the terms"} /--><!-- /wp:jetpack/field-checkbox -->';
 		$relabeled = '<!-- wp:jetpack/field-checkbox --><!-- wp:jetpack/option {"label":"Old text"} /--><!-- wp:jetpack/label {"label":"Subscribe"} /--><!-- /wp:jetpack/field-checkbox -->';
 		$markup    = '<!-- wp:jetpack/field-text {"label":"Terms \u0026amp; \u003cem\u003econditions\u003c/em\u003e"} /-->';
@@ -515,11 +509,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 				str_replace( $close, self::in_group( $fields ) . $close, $grouped ),
 				array( 'Email' ),
 				str_replace( $close, self::in_group( $name_only ) . $close, $grouped ),
-			),
-			'after a field it leaves out'    => array(
-				str_replace( $name_only, $name_only . $hidden, self::form_markup( array(), self::FIELDS ) ),
-				array( 'Email' ),
-				str_replace( $name_only, $name_only . $hidden, self::form_markup( array(), array( 'name:Name' ) ) ),
 			),
 		);
 	}
@@ -767,13 +756,24 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'rest_post_invalid_id',
 				array(),
 			),
-			'two stored form blocks'            => array( array( 'subject' => 'New lead' ), 'multiple_form_blocks', array(), $form . $form ),
+			'two stored form blocks'            => array( array( 'subject' => 'New lead' ), 'unsupported_form', array(), $form . $form ),
+			'default subject field'             => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					)
+				),
+				'unsupported_form',
+				array(),
+				'<!-- wp:jetpack/contact-form {"show_subject":"yes"} /-->',
+			),
 			'setting without a form'            => array(
 				array(
 					'notification_email' => 'someone@example.net',
 					'confirm'            => true,
 				),
-				'missing_form_block',
+				'unsupported_form',
 				array( 'block editor' ),
 				'<!-- wp:paragraph --><p>Closed.</p><!-- /wp:paragraph -->',
 			),
@@ -784,7 +784,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 						'label' => 'Company',
 					)
 				),
-				'referenced_form',
+				'unsupported_form',
 				array( 'block editor' ),
 				self::form_markup( array( 'ref' => 12 ), self::FIELDS ),
 			),
@@ -795,7 +795,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 						'label' => 'Company',
 					)
 				),
-				'multistep_form',
+				'unsupported_form',
 				array( 'block editor' ),
 				str_replace( '<!-- wp:jetpack/field-name', '<!-- wp:jetpack/form-step-container /--><!-- wp:jetpack/field-name', $form ),
 			),
@@ -889,36 +889,14 @@ class Forms_Abilities_Test extends BaseTestCase {
 				array( 'block editor' ),
 				self::form_markup( array(), array( 'name:Name', 'email:Email', 'text:Email' ) ),
 			),
-			'field added to a shortcode form'   => array(
-				$fields(
-					array(
-						'type'  => 'text',
-						'label' => 'Company',
-					)
-				),
-				'settings_outside_form_block',
-				array( 'block editor' ),
-				self::SHORTCODE_FORM_MARKUP,
-			),
 			'email changed on a shortcode form' => array(
 				array(
 					'notification_email' => 'new@example.net',
 					'confirm'            => true,
 				),
-				'settings_outside_form_block',
+				'unsupported_form',
 				array( 'block editor' ),
-				self::SHORTCODE_FORM_MARKUP,
-			),
-			'field added near a template part'  => array(
-				$fields(
-					array(
-						'type'  => 'text',
-						'label' => 'Company',
-					)
-				),
-				'settings_outside_form_block',
-				array( 'block editor' ),
-				'<!-- wp:jetpack/contact-form --><!-- wp:template-part {"slug":"contact"} /--><!-- wp:jetpack/field-name {"label":"Name"} /--><!-- /wp:jetpack/contact-form -->',
+				'<!-- wp:jetpack/contact-form -->[contact-form to="owner@example.com"][contact-field label="Name" type="name" /][/contact-form]<!-- /wp:jetpack/contact-form -->',
 			),
 			'form with a [contact-field]'       => array(
 				$fields(
@@ -927,9 +905,32 @@ class Forms_Abilities_Test extends BaseTestCase {
 						'label' => 'Company',
 					)
 				),
-				'settings_outside_form_block',
+				'unsupported_form',
 				array( 'block editor' ),
 				'<!-- wp:jetpack/contact-form --><!-- wp:paragraph --><p>[contact-field label="Phone" type="text" /]</p><!-- /wp:paragraph --><!-- wp:jetpack/field-name {"label":"Name"} /--><!-- /wp:jetpack/contact-form -->',
+			),
+			'form inside a form'                => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					)
+				),
+				'unsupported_form',
+				array( 'block editor' ),
+				str_replace( '<!-- /wp:jetpack/contact-form -->', self::form_markup( array(), array( 'text:Notes' ) ) . '<!-- /wp:jetpack/contact-form -->', $form ),
+			),
+			'field hidden on some devices'      => array(
+				array( 'subject' => 'New lead' ),
+				'unsupported_form',
+				array( 'block editor' ),
+				str_replace( '<!-- wp:jetpack/field-name {"label":"Name"} /-->', '<!-- wp:jetpack/field-name {"label":"Name","metadata":{"blockVisibility":{"viewport":{"mobile":false}}}} /-->', $form ),
+			),
+			'unknown block in the form'         => array(
+				array( 'subject' => 'New lead' ),
+				'unsupported_form',
+				array( 'block editor' ),
+				str_replace( '<!-- /wp:jetpack/contact-form -->', '<!-- wp:html --><p>Hi</p><!-- /wp:html --><!-- /wp:jetpack/contact-form -->', $form ),
 			),
 			'every field removed'               => array(
 				array(
@@ -1005,7 +1006,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 	public static function provide_setting_changes() {
 		return array(
 			'notification email' => array( 'notification_email', 'new@example.net' ),
-			'redirect URL'       => array( 'redirect_url', 'https://example.net/welcome' ),
+			'email list'         => array( 'notification_email', 'new@example.net, team@example.org' ),
 		);
 	}
 
@@ -1048,11 +1049,10 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'provide_setting_changes' )]
 	public function test_update_form_changes_a_setting_only_once_confirmed( string $setting, string $value ) {
-		$stored    = self::form_markup( self::stored_settings(), self::FIELDS );
-		$form_id   = self::make_form( 'Contact', $stored );
-		$attribute = 'notification_email' === $setting ? 'to' : 'customThankyouRedirect';
-		$before    = self::stored_settings()[ $attribute ];
-		$args      = array(
+		$stored  = self::form_markup( self::stored_settings(), self::FIELDS );
+		$form_id = self::make_form( 'Contact', $stored );
+		$before  = self::stored_settings()['to'];
+		$args    = array(
 			'id'     => $form_id,
 			$setting => $value,
 		);
@@ -1068,7 +1068,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 		$this->assertStringContainsString( $before, $refused->get_error_message() );
 		$this->assertStringContainsString( $value, $refused->get_error_message() );
 		$this->assertSame( array( $setting ), $applied['changed_settings'] );
-		$this->assertSame( $value, self::stored_form_attributes( $form_id )[ $attribute ] );
+		$this->assertSame( $value, self::stored_form_attributes( $form_id )['to'] );
 	}
 
 	/**
@@ -1078,35 +1078,8 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 */
 	public static function provide_stored_settings_resent() {
 		return array(
-			'nothing set'          => array(
-				array(),
-				array(
-					'notification_email' => '',
-					'redirect_url'       => '',
-				),
-			),
-			'every setting'        => array(
-				self::stored_settings(),
-				array(
-					'notification_email' => 'owner@example.com',
-					'redirect_url'       => 'https://example.com/thanks',
-				),
-			),
-			'legacy redirect'      => array(
-				array(
-					'customThankyou'         => 'redirect',
-					'confirmationType'       => 'text',
-					'customThankyouRedirect' => 'https://example.net/thanks',
-				),
-				array( 'redirect_url' => 'https://example.net/thanks' ),
-			),
-			'redirect left behind' => array(
-				array(
-					'confirmationType'       => 'text',
-					'customThankyouRedirect' => 'https://example.net/thanks',
-				),
-				array( 'redirect_url' => '' ),
-			),
+			'nothing set'   => array( array(), array( 'notification_email' => '' ) ),
+			'every setting' => array( self::stored_settings(), array( 'notification_email' => 'owner@example.com' ) ),
 		);
 	}
 
@@ -1138,31 +1111,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 */
 	public static function provide_settings_to_clear() {
 		return array(
-			'redirect by confirmation type' => array(
-				array(
-					'confirmationType'       => 'redirect',
-					'customThankyouRedirect' => 'https://example.com/thanks',
-				),
-				'redirect_url',
-				array( 'confirmationType' => 'text' ),
-				'from https://example.com/thanks to none.',
-			),
-			'redirect by legacy attribute'  => array(
-				array(
-					'customThankyou'         => 'redirect',
-					'customThankyouRedirect' => 'https://example.com/thanks',
-				),
-				'redirect_url',
-				array( 'confirmationType' => 'text' ),
-				'from https://example.com/thanks to none.',
-			),
-			'redirect with no URL'          => array(
-				array( 'confirmationType' => 'redirect' ),
-				'redirect_url',
-				array( 'confirmationType' => 'text' ),
-				'from a redirect with no URL to none.',
-			),
-			'notification email'            => array(
+			'notification email' => array(
 				array( 'to' => 'owner@example.com' ),
 				'notification_email',
 				array(),
@@ -1172,7 +1121,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Test an empty setting puts the form back on its default: the thank-you message, or the site's own address.
+	 * Test an empty setting puts the form back on its default: the site's own address.
 	 *
 	 * @dataProvider provide_settings_to_clear
 	 *
@@ -1208,10 +1157,8 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 */
 	public static function provide_refused_settings() {
 		return array(
-			'email that is not an address'  => array( array( 'notification_email' => 'owner at example.com' ), 'invalid_notification_email' ),
-			'javascript: redirect'          => array( array( 'redirect_url' => 'javascript:alert(1)' ), 'invalid_redirect_url' ),
-			'redirect over another scheme'  => array( array( 'redirect_url' => 'ftp://example.net/thanks' ), 'invalid_redirect_url' ),
-			'https redirect holding markup' => array( array( 'redirect_url' => 'https://example.net/thanks"><script>' ), 'invalid_redirect_url' ),
+			'email that is not an address' => array( array( 'notification_email' => 'owner at example.com' ), 'invalid_notification_email' ),
+			'list with a bad address'      => array( array( 'notification_email' => 'owner@example.com, owner at example.com' ), 'invalid_notification_email' ),
 		);
 	}
 
@@ -1341,30 +1288,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Test update-form adds a field outside a hidden group, even when the group holds the submit button.
-	 */
-	public function test_update_form_adds_a_field_outside_a_hidden_group() {
-		$hidden  = '<!-- wp:group {"metadata":{"blockVisibility":false}} --><div class="wp-block-group"><!-- wp:jetpack/field-text {"label":"Notes"} /--><!-- wp:jetpack/button {"element":"button","text":"Submit"} /--></div><!-- /wp:group -->';
-		$fields  = '<!-- wp:jetpack/field-name {"label":"Name"} /--><!-- wp:jetpack/field-email {"label":"Email"} /-->';
-		$form_id = self::make_form( 'Contact', '<!-- wp:jetpack/contact-form -->' . $fields . $hidden . '<!-- /wp:jetpack/contact-form -->' );
-
-		$result = Forms_Abilities::update_form(
-			array(
-				'id'         => $form_id,
-				'add_fields' => array(
-					array(
-						'type'  => 'text',
-						'label' => 'Company',
-					),
-				),
-			)
-		);
-
-		$this->assertSame( array( 'Name', 'Email', 'Company' ), array_column( $result['fields'], 'label' ) );
-		$this->assertStoredMarkup( '<!-- wp:jetpack/contact-form -->' . $fields . $hidden . '<!-- wp:jetpack/field-text {"label":"Company"} /--><!-- /wp:jetpack/contact-form -->', $form_id );
-	}
-
-	/**
 	 * Test update-form keeps the text of a form block that has no inner blocks or wrapper markup.
 	 */
 	public function test_update_form_keeps_the_text_of_a_form_without_markup() {
@@ -1427,10 +1350,63 @@ class Forms_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Test get-form lists no default fields for a form whose fields may come from a synced pattern.
+	 */
+	public function test_get_form_lists_no_default_fields_for_a_form_holding_a_synced_pattern() {
+		$form_id = self::make_form( 'Contact', '<!-- wp:jetpack/contact-form --><!-- wp:block {"ref":12} /--><!-- /wp:jetpack/contact-form -->' );
+
+		$result = Forms_Abilities::get_form( array( 'id' => $form_id ) );
+
+		$this->assertSame( array(), $result['fields'] );
+	}
+
+	/**
 	 * Test get-form lists the default fields a form with none of its own shows.
 	 */
 	public function test_get_form_lists_the_default_fields_of_a_form_without_fields() {
 		$form_id = self::make_form( 'Contact', '<!-- wp:jetpack/contact-form /-->' );
+
+		$result = Forms_Abilities::get_form( array( 'id' => $form_id ) );
+
+		$this->assertSame( array( 'Name', 'Email', 'Website', 'Message' ), array_column( $result['fields'], 'label' ) );
+	}
+
+	/**
+	 * Test get-form lists the Subject field a form's show_subject attribute adds to the default fields.
+	 */
+	public function test_get_form_lists_the_default_subject_field() {
+		$form_id = self::make_form( 'Contact', '<!-- wp:jetpack/contact-form {"show_subject":"yes"} /-->' );
+
+		$result = Forms_Abilities::get_form( array( 'id' => $form_id ) );
+
+		$this->assertSame( array( 'Name', 'Email', 'Website', 'Subject', 'Message' ), array_column( $result['fields'], 'label' ) );
+	}
+
+	/**
+	 * Forms that render no fields of their own, so visitors see the default fields.
+	 *
+	 * @return array
+	 */
+	public static function provide_forms_showing_default_fields() {
+		$hidden = '{"metadata":{"blockVisibility":false}}';
+		$button = '<!-- wp:jetpack/button {"element":"button","text":"Submit"} /-->';
+		return array(
+			'only field hidden everywhere'  => array( '<!-- wp:jetpack/contact-form --><!-- wp:jetpack/field-text {"label":"Company","metadata":{"blockVisibility":false}} /--><!-- /wp:jetpack/contact-form -->' ),
+			'hidden group holds the button' => array( '<!-- wp:jetpack/contact-form --><!-- wp:group ' . $hidden . ' --><div class="wp-block-group"><!-- wp:jetpack/field-text {"label":"Company"} /-->' . $button . '</div><!-- /wp:group --><!-- /wp:jetpack/contact-form -->' ),
+			'image and no fields'           => array( '<!-- wp:jetpack/contact-form --><!-- wp:image --><figure class="wp-block-image"><img src="https://example.com/a.png" alt=""/></figure><!-- /wp:image -->' . $button . '<!-- /wp:jetpack/contact-form -->' ),
+		);
+	}
+
+	/**
+	 * Test get-form lists the default fields of a form that renders no fields of its own.
+	 *
+	 * @dataProvider provide_forms_showing_default_fields
+	 *
+	 * @param string $content Stored form markup.
+	 */
+	#[DataProvider( 'provide_forms_showing_default_fields' )]
+	public function test_get_form_lists_the_default_fields_of_a_form_rendering_none( string $content ) {
+		$form_id = self::make_form( 'Contact', $content );
 
 		$result = Forms_Abilities::get_form( array( 'id' => $form_id ) );
 
@@ -1497,9 +1473,10 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 */
 	public static function provide_input_the_schema_refuses() {
 		return array(
-			'empty title' => array( array( 'title' => '' ) ),
+			'empty title'  => array( array( 'title' => '' ) ),
+			'redirect URL' => array( array( 'redirect_url' => 'https://example.net/welcome' ) ),
 			// The block editor cannot open a time field without its inner blocks.
-			'time field'  => array(
+			'time field'   => array(
 				array(
 					'add_fields' => array(
 						array(
@@ -1630,7 +1607,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Contact-form attributes with both settings set, and one update-form never changes.
+	 * Contact-form attributes with the notification email set, and a redirect and a setting update-form never change.
 	 *
 	 * @return array
 	 */
