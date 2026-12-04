@@ -73,6 +73,7 @@ it.each( [
 					available: true,
 					active: true,
 					uptimeDays: 30,
+					siteConnected: true,
 					userConnected: false,
 					alertEmail: null,
 				} }

@@ -59,7 +59,7 @@ class Monitor implements Dashboard_Section {
 	}
 
 	/**
-	 * Whether Monitor can run here and is on, the days of uptime shown, whether the user can reach WordPress.com,
+	 * Whether Monitor can run here and is on, the days of uptime shown, whether the site and the user can reach WordPress.com,
 	 * and the email address of their WordPress.com account, which is where their alerts go (null when unknown).
 	 *
 	 * @return array
@@ -72,6 +72,7 @@ class Monitor implements Dashboard_Section {
 			Dashboard::get_module_state( 'monitor' ),
 			array(
 				'uptimeDays'    => self::UPTIME_DAYS,
+				'siteConnected' => $manager->is_connected(),
 				'userConnected' => $user_connected,
 				'alertEmail'    => is_array( $wpcom_user ) && is_email( $wpcom_user['email'] ?? '' ) ? $wpcom_user['email'] : null,
 			)

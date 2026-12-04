@@ -18,6 +18,8 @@ import './style.scss';
 
 const UPTIME_PATH = '/jetpack/v4/protect-dashboard/uptime';
 const CONNECT_FROM = CONNECTION_FROM.jetpackProtectMonitor;
+// A site that isn't registered needs My Jetpack's connection screen, which records the Terms of Service.
+const SITE_CONNECT_URL = `admin.php?page=my-jetpack#/connection?from=${ CONNECT_FROM }`;
 const MINUTES_PER_DAY = 1440;
 const onConnect = () =>
 	recordEvent( 'jetpack_protect_monitor_connect_link_click', {
@@ -175,7 +177,11 @@ export default function MonitorCard( { state: monitor, settings, openTab }: Moni
 	const { data: toggleData } = useMonitorToggleData( settings );
 	const connectLink = (
 		<Link
-			href={ getUserConnectionUrl( { from: CONNECT_FROM, redirect_url: window.location.href } ) }
+			href={
+				monitor?.siteConnected
+					? getUserConnectionUrl( { from: CONNECT_FROM, redirect_url: window.location.href } )
+					: SITE_CONNECT_URL
+			}
 			onClick={ onConnect }
 		>
 			{ __( 'Connect your account', 'jetpack-protect-pkg' ) }
