@@ -1336,7 +1336,7 @@ class Manager {
 	/**
 	 * Whether the recorded connection owner still exists but is no longer an administrator.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.20.0
 	 *
 	 * @return bool
 	 */
@@ -2226,7 +2226,7 @@ class Manager {
 	 * Ignores the user's connection, which each screen checks: connecting gives a locked site back
 	 * to its protected owner. Atomic is refused only here until CONNECT-599.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.20.0
 	 *
 	 * @return bool
 	 */
