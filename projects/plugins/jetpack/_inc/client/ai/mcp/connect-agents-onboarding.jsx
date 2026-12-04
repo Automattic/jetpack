@@ -1,12 +1,11 @@
 /**
- * "Connect your AI agent" card on the Overview tab; with Skills on, the Overview's opening column
- * carries the same actions bare. Claude and ChatGPT get a button apiece; every other client is on
- * the Settings tab's agent grid, behind a quieter link.
+ * The connect actions in the Overview's opening column. Claude and ChatGPT get a button apiece;
+ * every other client is on the Settings tab's agent grid, behind a quieter link.
  */
 
-import { createInterpolateElement, useCallback, useId } from '@wordpress/element';
+import { createInterpolateElement, useCallback } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { ButtonLink, Card, Link, Stack, Text } from '@wordpress/ui';
+import { ButtonLink, Link, Stack, Text } from '@wordpress/ui';
 import { AGENT_CONNECTORS, getAgentConnectorUrl } from '../agent-connectors';
 import { getViewHref, isModifiedClick } from '../discover/skill-panel-state';
 import { chatGptIcon, claudeIcon } from '../overview/connector-icons';
@@ -60,8 +59,7 @@ function ConnectButton( { agent, icon } ) {
 
 /**
  * What to say, a button for each directory-listed agent, and a link to the
- * Settings tab's agent grid for the rest. The card below wraps it; the Overview's opening
- * column uses it bare, under its own heading.
+ * Settings tab's agent grid for the rest. The Overview's opening column uses it under its own heading.
  *
  * @param {object}   props              - Component props.
  * @param {boolean}  props.isMcpEnabled - Whether agents can reach this site yet. While
@@ -136,34 +134,5 @@ export function ConnectAgentsActions( {
 				) }
 			</Text>
 		</Stack>
-	);
-}
-
-/**
- * Onboarding card: a heading over the connect actions.
- *
- * @param {object} props - ConnectAgentsActions' props, less the description.
- * @return {object} Component markup.
- */
-export default function McpConnectAgents( props ) {
-	const headingId = useId();
-
-	return (
-		<Card.Root render={ <section aria-labelledby={ headingId } /> }>
-			<Card.Header>
-				<Card.Title render={ <h2 id={ headingId } /> }>
-					{ __( 'Connect your AI agent', 'jetpack' ) }
-				</Card.Title>
-			</Card.Header>
-			<Card.Content>
-				<ConnectAgentsActions
-					{ ...props }
-					description={ __(
-						'Manage your site by chatting with ChatGPT, Claude, or another agent.',
-						'jetpack'
-					) }
-				/>
-			</Card.Content>
-		</Card.Root>
 	);
 }

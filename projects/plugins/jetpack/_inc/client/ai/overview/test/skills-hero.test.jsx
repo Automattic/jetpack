@@ -31,7 +31,6 @@ describe( 'SkillsHero', () => {
 		user = userEvent.setup();
 		window.jetpackAiSettings = {
 			siteAdminUrl: 'https://example.com/wp-admin/',
-			featureFlags: { 'ai-hub-discover': true },
 			skills: SKILLS_INDEX,
 		};
 		send = jest.fn( () => Promise.resolve( true ) );

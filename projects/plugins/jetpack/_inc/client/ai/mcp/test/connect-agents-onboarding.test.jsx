@@ -1,12 +1,18 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import analytics from 'lib/analytics';
-import McpConnectAgents from '../connect-agents-onboarding';
+import { ConnectAgentsActions } from '../connect-agents-onboarding';
 
 jest.mock( 'lib/analytics', () => ( { tracks: { recordEvent: jest.fn() } } ), { virtual: true } );
 
 const renderCard = ( { isMcpEnabled = true, onNavigate = jest.fn() } = {} ) => {
-	render( <McpConnectAgents isMcpEnabled={ isMcpEnabled } onNavigate={ onNavigate } /> );
+	render(
+		<ConnectAgentsActions
+			isMcpEnabled={ isMcpEnabled }
+			onNavigate={ onNavigate }
+			description="Connect an agent."
+		/>
+	);
 	return { onNavigate };
 };
 
@@ -22,14 +28,11 @@ afterEach( () => {
 	delete window.jetpackAiSettings;
 } );
 
-describe( 'McpConnectAgents', () => {
-	test( 'is a region named by its h2', () => {
+describe( 'ConnectAgentsActions', () => {
+	test( 'shows its description while agents can reach the site', () => {
 		renderCard();
 
-		const region = screen.getByRole( 'region', { name: 'Connect your AI agent' } );
-		expect(
-			within( region ).getByRole( 'heading', { name: 'Connect your AI agent', level: 2 } )
-		).toBeInTheDocument();
+		expect( screen.getByText( 'Connect an agent.' ) ).toBeInTheDocument();
 	} );
 
 	test.each( [

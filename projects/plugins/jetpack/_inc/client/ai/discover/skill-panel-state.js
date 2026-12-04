@@ -5,9 +5,7 @@
  */
 
 import { useSyncExternalStore } from '@wordpress/element';
-import { getSkill, isCatalogPending, isDiscoverEnabled, subscribeToCatalog } from './skills';
-
-export { isDiscoverEnabled };
+import { getSkill, isCatalogPending, subscribeToCatalog } from './skills';
 
 /** The panel's heading, which takes focus when a skill opens. */
 export const PANEL_TITLE_ID = 'jetpack-ai-skill-panel-title';
@@ -74,14 +72,14 @@ function writeUrl( url, route ) {
 }
 
 /**
- * The skill a slug names, when it can open here: Discover is on and the skill
- * is in the catalog. Anything else opens nothing.
+ * The skill a slug names, when it can open here: the skill is in the catalog.
+ * Anything else opens nothing.
  *
  * @param {unknown} slug - The param's value; the router may parse it as a number.
  * @return {object|undefined} The skill.
  */
 export function getPanelSkill( slug ) {
-	if ( ! isDiscoverEnabled() || ( typeof slug !== 'string' && typeof slug !== 'number' ) ) {
+	if ( typeof slug !== 'string' && typeof slug !== 'number' ) {
 		return undefined;
 	}
 	return getSkill( String( slug ) );

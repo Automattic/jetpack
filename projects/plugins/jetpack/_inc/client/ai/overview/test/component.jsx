@@ -1,9 +1,7 @@
-import { render, screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react';
+import { render, screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
-import { dispatch } from '@wordpress/data';
-import { store as preferencesStore } from '@wordpress/preferences';
 import analytics from 'lib/analytics';
 import { SKILLS_INDEX } from '../../discover/test/fixtures';
 import AiOverview from '../index';
@@ -29,24 +27,14 @@ const callsFor = eventName =>
 const cancelNavigation = event => event.preventDefault();
 beforeEach( () => {
 	document.addEventListener( 'click', cancelNavigation );
-	// The connect self-hosted tests flip isSelfHosted on this object.
-	window.jetpackAiSettings = {};
-	// The assistant banner has its own suite; dismissing it here keeps its
-	// links from colliding with the connect card queries.
-	dispatch( preferencesStore ).set( 'jetpack/ai', 'assistantBannerDismissed', true );
+	// Given a catalog, so the hero asks for none. The connect self-hosted tests flip isSelfHosted here.
+	window.jetpackAiSettings = { skills: SKILLS_INDEX };
 } );
-
-// The assistant banner imports the webpack-aliased 'lib/analytics', which
-// doesn't resolve under jest — provide it virtually.
-jest.mock( 'lib/analytics', () => ( { tracks: { recordEvent: jest.fn() } } ), { virtual: true } );
 
 afterEach( () => {
 	delete window.jetpackAiSettings;
 	jest.resetAllMocks();
 	document.removeEventListener( 'click', cancelNavigation );
-	// The preferences store lives on the shared default registry, so state
-	// written by one test survives into the next — reset the flag each time.
-	dispatch( preferencesStore ).set( 'jetpack/ai', 'assistantBannerDismissed', undefined );
 } );
 
 const PROPS = {
@@ -180,14 +168,8 @@ describe( 'AiOverview', () => {
 		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
 		// The rest of the tab is unaffected.
 		expect(
-			screen.getByRole( 'heading', { level: 2, name: 'Connect your AI agent' } )
+			screen.getByRole( 'heading', { level: 2, name: 'Run your site from your AI agent' } )
 		).toBeInTheDocument();
-		// With nothing left inside it, the intro wrapper must be truly :empty
-		// so the stylesheet can drop it and the outer gap doesn't double.
-		/* eslint-disable testing-library/no-container, testing-library/no-node-access --
-		   The wrapper is a bare layout div; the class is the only handle. */
-		expect( container.querySelector( '.jetpack-ai-overview__intro' ) ).toBeEmptyDOMElement();
-		/* eslint-enable testing-library/no-container, testing-library/no-node-access */
 	} );
 
 	test( 'fixed tier: treated as paid, no usage card', async () => {
@@ -225,7 +207,7 @@ describe( 'AiOverview', () => {
 			screen.findByRole( 'heading', { level: 2, name: 'Documentation' } )
 		).resolves.toBeInTheDocument();
 		expect(
-			screen.getByRole( 'heading', { level: 2, name: 'Connect your AI agent' } )
+			screen.getByRole( 'heading', { level: 2, name: 'Run your site from your AI agent' } )
 		).toBeInTheDocument();
 	} );
 
@@ -416,59 +398,12 @@ describe( 'AiOverview', () => {
 		] );
 	} );
 
-	test( 'skills hero: only with the Skills tab on', async () => {
-		// The two layouts mount the usage card afresh, so it fetches again.
-		apiFetch.mockResolvedValue( freePayload() );
-
-		const { rerender } = render( <AiOverview { ...PROPS } /> );
-		await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
-		expect(
-			screen.queryByRole( 'heading', { name: 'Run your site from your AI agent' } )
-		).not.toBeInTheDocument();
-
-		window.jetpackAiSettings.featureFlags = { 'ai-hub-discover': true };
-		window.jetpackAiSettings.skills = SKILLS_INDEX;
-		rerender( <AiOverview { ...PROPS } /> );
-		expect(
-			screen.getByRole( 'heading', { level: 2, name: 'Run your site from your AI agent' } )
-		).toBeInTheDocument();
-		// Let the remounted usage card's fetch land inside the test.
-		await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
-	} );
-
-	test( 'connect card: on Overview, pointing at Settings while MCP is off', async () => {
-		apiFetch.mockResolvedValueOnce( freePayload() );
-
-		const { rerender } = render( <AiOverview { ...PROPS } /> );
-		await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
-		const card = screen.getByRole( 'region', { name: 'Connect your AI agent' } );
-		expect(
-			within( card ).getByText(
-				'Manage your site by chatting with ChatGPT, Claude, or another agent.'
-			)
-		).toBeInTheDocument();
-		expect( within( card ).getByRole( 'link', { name: 'Other agents' } ) ).toBeInTheDocument();
-
-		rerender( <AiOverview { ...PROPS } isMcpEnabled={ false } /> );
-		expect( within( card ).getByRole( 'link', { name: 'Settings' } ) ).toHaveAttribute(
-			'href',
-			expect.stringMatching( /#\/mcp$/ )
-		);
-		expect( within( card ).getByRole( 'link', { name: 'Other agents' } ) ).toBeInTheDocument();
-	} );
-
 	test( 'section order: opening with connect, usage, skills, activity log, documentation', async () => {
-		window.jetpackAiSettings.featureFlags = { 'ai-hub-discover': true };
-		window.jetpackAiSettings.skills = SKILLS_INDEX;
 		apiFetch.mockResolvedValueOnce( freePayload() );
 
 		render( <AiOverview { ...PROPS } /> );
 
 		const usage = await screen.findByText( 'Available requests' );
-		// With Skills on, the connect buttons sit in the opening column, not a card.
-		expect(
-			screen.queryByRole( 'heading', { name: 'Connect your AI agent' } )
-		).not.toBeInTheDocument();
 		const sequence = [
 			screen.getByRole( 'heading', { level: 2, name: 'Run your site from your AI agent' } ),
 			screen.getByRole( 'link', { name: /^Connect Claude/ } ),
@@ -606,21 +541,5 @@ describe( 'AiOverview', () => {
 		expect( container.querySelector( '.jetpack-ai-overview__usage' ) ).toBeNull();
 		/* eslint-enable testing-library/no-container, testing-library/no-node-access */
 		expect( speak ).not.toHaveBeenCalled();
-	} );
-
-	test( 'section order: the activity log sits between the connect card and documentation', async () => {
-		apiFetch.mockResolvedValueOnce( freePayload() );
-
-		render( <AiOverview { ...PROPS } /> );
-
-		await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
-
-		const connect = screen.getByRole( 'heading', { level: 2, name: 'Connect your AI agent' } );
-		const activityLog = screen.getByRole( 'link', { name: /Activity Log/ } );
-		const docs = screen.getByRole( 'heading', { level: 2, name: 'Documentation' } );
-
-		// DOCUMENT_POSITION_FOLLOWING === 4.
-		expect( connect.compareDocumentPosition( activityLog ) ).toBe( 4 );
-		expect( activityLog.compareDocumentPosition( docs ) ).toBe( 4 );
 	} );
 } );

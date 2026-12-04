@@ -41,14 +41,6 @@ const PLACEHOLDER_SITE = 'example.com';
 
 const CONNECTOR_NAME = 'WordPress.com connector';
 
-/**
- * Whether the Skills tab is on.
- *
- * @return {boolean} True when the ai-hub-discover flag is set in the page data.
- */
-export const isDiscoverEnabled = () =>
-	!! window?.jetpackAiSettings?.featureFlags?.[ 'ai-hub-discover' ];
-
 const EMPTY_INDEX = { categories: [], skills: [] };
 // One array for "no skills", so the catalog keeps its identity while there is none.
 const NO_SKILLS = [];
@@ -66,11 +58,11 @@ const listeners = new Set();
 const getRawIndex = () => loadedIndex ?? window?.jetpackAiSettings?.skills ?? null;
 
 /**
- * Whether the catalog is still to come: the tab is on and no index has arrived.
+ * Whether the catalog is still to come: no index has arrived.
  *
  * @return {boolean} True until the page data or a load supplies one.
  */
-export const isCatalogPending = () => isDiscoverEnabled() && ! getRawIndex();
+export const isCatalogPending = () => ! getRawIndex();
 
 /**
  * Hear about the catalog arriving.

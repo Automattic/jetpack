@@ -179,7 +179,6 @@ describe( 'Discover', () => {
 			'Skills couldn’t be loaded',
 		],
 	] )( 'a catalog the page data left out loads with the tab, and %s', async ( _, answer, text ) => {
-		window.jetpackAiSettings.featureFlags = { 'ai-hub-discover': true };
 		window.jetpackAiSettings.skills = null;
 		apiFetch.mockImplementation( answer );
 		renderDiscover();
@@ -471,7 +470,6 @@ describe( 'Discover', () => {
 
 	// The skill itself shows in boot's side panel; see skill-panel.test.jsx.
 	test( 'View skill opens the skill’s side panel rather than a page', async () => {
-		window.jetpackAiSettings.featureFlags = { 'ai-hub-discover': true };
 		window.history.replaceState( null, '', '/wp-admin/admin.php?page=jetpack-ai#/skills' );
 		renderDiscover();
 		await user.click( within( card( 'SEO audit' ) ).getByRole( 'link', { name: /View skill/ } ) );

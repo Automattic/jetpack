@@ -1,8 +1,7 @@
 /**
  * Root component for the Jetpack AI admin page: up to four hash-routed tabs (Overview | Skills |
  * Settings | Scheduled tasks). Settings keeps its old view key, `mcp`, so its links and Tracks
- * props stay as they were. Without the host gate or either feature flag the page keeps its
- * MCP-only shape, with no tab bar.
+ * props stay as they were.
  */
 
 import { AdminPage, JitmSlot } from '@automattic/jetpack-components';
@@ -34,7 +33,6 @@ import {
 	getPanelSkill,
 	getSkillParam,
 	getViewHref,
-	isDiscoverEnabled,
 	isSkillsHash,
 	openSkillPanel,
 	useOpenSkillSlug,
@@ -115,10 +113,7 @@ const getTabViews = () => {
 	if ( window?.jetpackAiSettings?.showFeaturesView ) {
 		views.push( ...GATED_VIEWS );
 	}
-	if ( isDiscoverEnabled() ) {
-		views.push( 'skills' );
-	}
-	views.push( 'mcp' );
+	views.push( 'skills', 'mcp' );
 	if ( window?.jetpackAiSettings?.featureFlags?.[ 'ai-hub-scheduled-tasks' ] ) {
 		views.push( 'scheduled-tasks' );
 	}
@@ -465,8 +460,7 @@ export default function App() {
 	// parent tab (Settings) selected.
 	const activeTab = view.split( '/' )[ 0 ];
 
-	// Recorded wherever there are tabs to choose between — Discover and
-	// Scheduled tasks can bring the bar without the host gate. An old #/features
+	// Recorded wherever there are tabs to choose between. An old #/features
 	// link names the section it meant; the hash is current here, since the view
 	// always follows it.
 	const hiddenTab = useRef( activeTab );
@@ -717,9 +711,10 @@ export default function App() {
 		/>
 	);
 
-	const hubSubtitle = isDiscoverEnabled()
-		? __( 'Connect your AI agent, give it skills, and decide what it can do.', 'jetpack' )
-		: __( 'Create, connect, and automate with Jetpack AI.', 'jetpack' );
+	const hubSubtitle = __(
+		'Connect your AI agent, give it skills, and decide what it can do.',
+		'jetpack'
+	);
 
 	return (
 		<AdminPage
@@ -822,8 +817,8 @@ export default function App() {
 										onNavigate={ handleMcpNavigate }
 										onUpdate={ handleUpdate }
 										// The activity log has exactly one home: Overview owns the
-										// row whenever the Overview tab exists; the Settings hub
-										// keeps it in the ungated MCP-only shape.
+										// row whenever the Overview tab exists; otherwise the
+										// Settings hub keeps it.
 										showActivityLog={ ! tabViews.includes( 'overview' ) }
 									/>
 								) }

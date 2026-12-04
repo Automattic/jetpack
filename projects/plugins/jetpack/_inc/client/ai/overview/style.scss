@@ -310,15 +310,3 @@
 		opacity: 1;
 	}
 }
-
-// Without an actions row the banner is shorter, which would push the shared
-// shell's bottom sphere up into the copy, so hide it.
-.jetpack-ai-overview__assistant-banner .jp-highlight-banner__orb--bottom {
-	display: none;
-}
-
-// With the banner dismissed and no usage card, the intro Stack renders
-// empty; drop it so the outer Stack's 3xl gap doesn't double.
-.jetpack-ai-overview__intro:empty {
-	display: none;
-}

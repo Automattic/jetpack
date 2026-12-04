@@ -1,6 +1,6 @@
 /**
- * Overview view: the opening column (connect actions and two skills, with the Skills tab on),
- * usage meter, activity log and documentation links. Shown as the landing tab while the
+ * Overview view: the opening column (connect actions and two skills), usage meter, activity log
+ * and documentation links. Shown as the landing tab while the
  * internal-testing gate is on.
  */
 
@@ -21,10 +21,7 @@ import {
 } from '@wordpress/ui';
 import { getActivityLogDescription, onActivityLogClick } from '../activity-log';
 import NavRow from '../components/nav-row';
-import { isDiscoverEnabled } from '../discover/skill-panel-state';
-import McpConnectAgents from '../mcp/connect-agents-onboarding';
 import { EVENTS, recordAiHubEvent } from '../tracks';
-import AssistantBanner from './assistant-banner';
 import SkillsHero from './skills-hero';
 import { normalizeUsage, useAiUsage } from './use-ai-usage';
 
@@ -317,7 +314,7 @@ function UsageCard( { upgradeUrl, planName } ) {
  * @param {boolean}  [props.canLoadUsage]        - Whether the usage endpoint can answer for this
  *                                               site; when it cannot, usage is neither shown nor asked for.
  * @param {boolean}  [props.isMcpEnabled]        - Whether agents can reach the site yet; the
- *                                               connect card points at Settings while they cannot.
+ *                                               connect actions point at Settings while they cannot.
  * @param {Function} [props.onOpenSettings]      - Opens the Settings tab in-app.
  * @return {object} Component markup.
  */
@@ -333,39 +330,17 @@ export default function AiOverview( {
 } ) {
 	const recordLinkClick = ( linkType, slug ) => () =>
 		recordAiHubEvent( EVENTS.LINK_CLICK, { link_type: linkType, link: slug } );
-	// Every link in the hero lands on the Skills tab, so it shows only with it.
-	const showSkills = isDiscoverEnabled();
+	// Nothing to say about usage while the notice says why AI is unavailable.
 	const usageCard = canLoadUsage && <UsageCard upgradeUrl={ upgradeUrl } planName={ planName } />;
-	// Without the Skills tab, the connect actions keep their card.
-	const connectCard = (
-		<McpConnectAgents isMcpEnabled={ isMcpEnabled } onNavigate={ onOpenSettings } />
-	);
 	return (
 		<Stack direction="column" gap="3xl">
-			{ showSkills ? (
-				// The opening says what the hub is for and how to connect, with
-				// skills to start on.
-				// On a free plan the upgrade card comes before the skills, while
-				// the requests it meters are still the thing to act on.
-				<SkillsHero
-					isMcpEnabled={ isMcpEnabled }
-					onOpenSettings={ onOpenSettings }
-					beforeSkills={ usageCard }
-				/>
-			) : (
-				<>
-					{ /* The banner and the usage card share a tighter rhythm than the
-					     sections below. When neither renders, the stylesheet's :empty
-					     rule drops the wrapper so the outer 3xl gap doesn't double. */ }
-					<Stack direction="column" gap="xl" className="jetpack-ai-overview__intro">
-						<AssistantBanner />
-						{ /* Nothing to say about usage while the notice is saying why AI
-						     is unavailable — and no request that could only fail. */ }
-						{ usageCard }
-					</Stack>
-					{ connectCard }
-				</>
-			) }
+			{ /* On a free plan the upgrade card comes before the skills, while
+			     the requests it meters are still the thing to act on. */ }
+			<SkillsHero
+				isMcpEnabled={ isMcpEnabled }
+				onOpenSettings={ onOpenSettings }
+				beforeSkills={ usageCard }
+			/>
 
 			{ showActivityLog && activityLogUrl && (
 				// The row pads itself, so it sits directly in the card —

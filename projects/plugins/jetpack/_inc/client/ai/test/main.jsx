@@ -289,7 +289,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		} );
 
 		test( 'behind the host gate a #/features link records no section, since there is none', async () => {
-			window.jetpackAiSettings = { blogId: 1, featureFlags: { 'ai-hub-discover': true } };
+			window.jetpackAiSettings = { blogId: 1 };
 			window.history.replaceState( null, '', '#/features' );
 			render( <App /> );
 
@@ -401,35 +401,17 @@ describe( 'AI admin page (main.jsx)', () => {
 			expect( mcpViewCount() ).toBe( 1 );
 		} );
 
-		test.each( [ '', '#/overview', '#/features', '#/mcp/setup' ] )(
-			'keeps Hub tracking off when the Hub is hidden, with hash %s',
-			async hash => {
-				window.jetpackAiSettings = { blogId: 1 };
-				window.history.replaceState( null, '', window.location.pathname + hash );
-				render( <App /> );
+		// The tab bar, not the host gate, decides, and Skills always brings it.
+		test( 'behind the host gate the tab bar still shows and Hub tracking is on', async () => {
+			window.jetpackAiSettings = { blogId: 1 };
+			window.history.replaceState( null, '', '#/mcp' );
+			render( <App /> );
 
-				await waitFor( () => expect( mcpViewCount() ).toBe( 1 ) );
-				expect( hubViews() ).toEqual( [] );
-			}
-		);
-
-		// The tab bar, not the host gate, decides: either flag alone brings it.
-		test.each( [
-			[ 'Scheduled tasks', { 'ai-hub-scheduled-tasks': true } ],
-			[ 'Discover', { 'ai-hub-discover': true } ],
-		] )(
-			'the %s flag alone shows the tab bar and enables Hub tracking',
-			async ( _label, flags ) => {
-				window.jetpackAiSettings = { blogId: 1, featureFlags: flags };
-				window.history.replaceState( null, '', '#/mcp' );
-				render( <App /> );
-
-				await waitFor( () => expect( mcpViewCount() ).toBe( 1 ) );
-				expect( hubViews() ).toEqual( [
-					{ site_type: 'jetpack', is_a11n: 'false', is_test: 'false', tab: 'mcp' },
-				] );
-			}
-		);
+			await waitFor( () => expect( mcpViewCount() ).toBe( 1 ) );
+			expect( hubViews() ).toEqual( [
+				{ site_type: 'jetpack', is_a11n: 'false', is_test: 'false', tab: 'mcp' },
+			] );
+		} );
 
 		test( 'records the visible fallback tab for a hidden Scheduled tasks deep link', async () => {
 			delete window.jetpackAiSettings.featureFlags;
@@ -775,7 +757,9 @@ describe( 'AI admin page (main.jsx)', () => {
 
 			render( <App /> );
 
-			await expect( screen.findByText( 'Connect your AI agent' ) ).resolves.toBeInTheDocument();
+			await expect(
+				screen.findByText( 'Run your site from your AI agent' )
+			).resolves.toBeInTheDocument();
 			expect( apiFetch ).toHaveBeenCalledWith(
 				expect.objectContaining( { path: expect.stringContaining( 'ai-assistant-feature' ) } )
 			);
@@ -1423,7 +1407,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		} );
 	} );
 
-	test( 'host gate: without showFeaturesView the page is MCP-only with no tab bar', async () => {
+	test( 'host gate: without showFeaturesView there is no Overview tab or AI features section', async () => {
 		window.jetpackAiSettings = {};
 		window.location.hash = '';
 		mockApiFetch();
@@ -1439,9 +1423,8 @@ describe( 'AI admin page (main.jsx)', () => {
 			)
 		).resolves.toBeInTheDocument();
 
-		// No AI features section and no tab bar (a single tab renders no tabs at all).
 		expect( screen.queryByRole( 'heading', AI_FEATURES_HEADING ) ).not.toBeInTheDocument();
-		expect( screen.queryByText( 'Settings' ) ).not.toBeInTheDocument();
+		expect( tabNames() ).toEqual( [ 'Skills', 'Settings' ] );
 		expect(
 			screen.queryByRole( 'checkbox', { name: /Writing Assistant/ } )
 		).not.toBeInTheDocument();
@@ -1480,7 +1463,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		await expect(
 			screen.findByText( 'Available requests', IGNORE_A11Y )
 		).resolves.toBeInTheDocument();
-		expect( tabNames() ).toEqual( [ 'Overview', 'Settings' ] );
+		expect( tabNames() ).toEqual( [ 'Overview', 'Skills', 'Settings' ] );
 		expect(
 			screen.queryByRole( 'checkbox', { name: /Writing Assistant/ } )
 		).not.toBeInTheDocument();
@@ -1635,7 +1618,6 @@ describe( 'Discover tab (main.jsx)', () => {
 			showFeaturesView: true,
 			blogId: 1,
 			siteAdminUrl: 'https://example.com/wp-admin/',
-			featureFlags: { 'ai-hub-discover': true },
 			skills: SKILLS_INDEX,
 		};
 		mockApiFetch( { mcpGet: connectedMcpGet() } );
@@ -1665,24 +1647,7 @@ describe( 'Discover tab (main.jsx)', () => {
 		expect( lastDiscoverProps() ).toEqual( {} );
 	} );
 
-	test( 'stays hidden, and its links fall back, without the flag', async () => {
-		delete window.jetpackAiSettings.featureFlags;
-		window.history.replaceState( null, '', '#/discover/site-seo-audit' );
-		render( <App /> );
-
-		expect( screen.queryByRole( 'tab', { name: 'Skills' } ) ).not.toBeInTheDocument();
-		expect(
-			screen.getByText( 'Create, connect, and automate with Jetpack AI.' )
-		).toBeInTheDocument();
-		await waitFor( () =>
-			expect( screen.getByRole( 'tab', { name: 'Overview' } ) ).toHaveAttribute(
-				'aria-selected',
-				'true'
-			)
-		);
-	} );
-
-	test( 'shows as the second tab, right after Overview, with the flag', async () => {
+	test( 'shows as the second tab, right after Overview', async () => {
 		window.history.replaceState( null, '', '#/skills' );
 		render( <App /> );
 
@@ -1951,16 +1916,10 @@ describe( 'Discover tab (main.jsx)', () => {
 
 describe( 'Tab order (main.jsx)', () => {
 	test.each( [
-		[ 'no flags', {}, [ 'Overview', 'Settings' ] ],
-		[ 'Discover', { 'ai-hub-discover': true }, [ 'Overview', 'Skills', 'Settings' ] ],
+		[ 'no flags', {}, [ 'Overview', 'Skills', 'Settings' ] ],
 		[
 			'Scheduled tasks',
 			{ 'ai-hub-scheduled-tasks': true },
-			[ 'Overview', 'Settings', 'Scheduled tasks' ],
-		],
-		[
-			'both flags',
-			{ 'ai-hub-discover': true, 'ai-hub-scheduled-tasks': true },
 			[ 'Overview', 'Skills', 'Settings', 'Scheduled tasks' ],
 		],
 	] )( 'with %s: AI Features is no longer a tab', async ( _label, featureFlags, expected ) => {
@@ -1975,7 +1934,7 @@ describe( 'Tab order (main.jsx)', () => {
 	} );
 
 	test( 'behind the host gate, Discover leads the bar but MCP stays the landing view', async () => {
-		window.jetpackAiSettings = { blogId: 1, featureFlags: { 'ai-hub-discover': true } };
+		window.jetpackAiSettings = { blogId: 1 };
 		window.location.hash = '';
 		mockApiFetch( { mcpGet: connectedMcpGet() } );
 
@@ -2438,7 +2397,7 @@ describe( 'Settings tab (main.jsx)', () => {
 		window.history.replaceState( null, '', '/' );
 	} );
 
-	const CONNECT_HEADING = { name: 'Connect your AI agent', level: 2 };
+	const CONNECT_HEADING = { name: 'Run your site from your AI agent', level: 2 };
 
 	test( 'the tab is named Settings and keeps its #/mcp address', async () => {
 		render( <App /> );
@@ -2507,7 +2466,7 @@ describe( 'Settings tab (main.jsx)', () => {
 			'This site is not connected to WordPress.com.',
 		],
 	] )(
-		'%s: Overview still shows the connect card, under the connection notice',
+		'%s: Overview still shows the connect actions, under the connection notice',
 		async ( _label, pageData, title ) => {
 			Object.assign( window.jetpackAiSettings, pageData );
 			window.location.hash = '#/overview';
@@ -2523,7 +2482,7 @@ describe( 'Settings tab (main.jsx)', () => {
 		}
 	);
 
-	test( 'behind the host gate the MCP-only page still leads with the connect card', async () => {
+	test( 'behind the host gate Settings still leads with the connect card', async () => {
 		window.jetpackAiSettings = { blogId: 1 };
 		window.location.hash = '';
 		render( <App /> );
@@ -2531,6 +2490,5 @@ describe( 'Settings tab (main.jsx)', () => {
 		await expect(
 			screen.findByRole( 'heading', { name: 'Connect an external AI agent' } )
 		).resolves.toBeInTheDocument();
-		expect( screen.queryByRole( 'tab' ) ).not.toBeInTheDocument();
 	} );
 } );

@@ -116,9 +116,7 @@ class Jetpack_AI_Page {
 			'title'        => 'Jetpack AI',
 			'header'       => array(
 				'title'    => 'Jetpack AI',
-				'subtitle' => Feature_Flags::is_enabled( Jetpack_AI_Feature_Flags::DISCOVER )
-					? __( 'Connect your AI agent, give it skills, and decide what it can do.', 'jetpack' )
-					: __( 'Create, connect, and automate with Jetpack AI.', 'jetpack' ),
+				'subtitle' => __( 'Connect your AI agent, give it skills, and decide what it can do.', 'jetpack' ),
 			),
 			'capability'   => 'manage_options',
 			'handles'      => array( 'jetpack-ai-admin', 'jetpack-script-data', 'jp-tracks-functions', 'wp-jp-i18n-loader' ),
@@ -439,8 +437,6 @@ class Jetpack_AI_Page {
 
 		$plan_info = $show_gated_views ? self::get_ai_plan_info() : array( 'name' => '' );
 
-		$is_discover_enabled = Feature_Flags::is_enabled( Jetpack_AI_Feature_Flags::DISCOVER );
-
 		$settings = array(
 			'blogId'              => $blog_id ? (int) $blog_id : 0,
 			'activityLogUrl'      => $activity_log_url,
@@ -482,10 +478,9 @@ class Jetpack_AI_Page {
 			'planName'            => $plan_info['name'],
 			'showFeaturesView'    => $show_gated_views,
 			'showA12sBadge'       => ! empty( $config['showA12sBadge'] ),
-			// Both tabs ship disabled by default.
+			// The Scheduled tasks tab ships disabled by default.
 			'featureFlags'        => array(
 				Jetpack_AI_Feature_Flags::SCHEDULED_TASKS => $show_scheduled_tasks_view,
-				Jetpack_AI_Feature_Flags::DISCOVER        => $is_discover_enabled,
 			),
 			// The usage endpoint proxies as the current user, which needs
 			// their own WordPress.com account linked — not just the site.
@@ -502,7 +497,7 @@ class Jetpack_AI_Page {
 			'isSelfHosted'        => true === ( $config['isSelfHosted'] ?? false ),
 			'showSiteAbilities'   => true === ( $config['showSiteAbilities'] ?? false ),
 			// Only what is already cached, so the catalog never holds up the page; the client loads it otherwise.
-			'skills'              => $is_discover_enabled ? Jetpack_AI_Skills_Catalog::get_cached_index() : null,
+			'skills'              => Jetpack_AI_Skills_Catalog::get_cached_index(),
 		);
 
 		wp_add_inline_script(

@@ -77,7 +77,6 @@ describe( 'Skill panel', () => {
 		user = userEvent.setup();
 		window.jetpackAiSettings = {
 			siteAdminUrl: 'https://example.com/wp-admin/',
-			featureFlags: { 'ai-hub-discover': true },
 			skills: SKILLS_INDEX,
 		};
 		resetSkillBodies();
@@ -442,7 +441,7 @@ describe( 'Skill panel', () => {
 
 describe( 'Skill panel gate', () => {
 	beforeEach( () => {
-		window.jetpackAiSettings = { featureFlags: { 'ai-hub-discover': true }, skills: SKILLS_INDEX };
+		window.jetpackAiSettings = { skills: SKILLS_INDEX };
 		window.history.replaceState( null, '', PAGE + '#/skills' );
 	} );
 
@@ -460,14 +459,10 @@ describe( 'Skill panel gate', () => {
 		expect( isSkillPanelOpen( { skill: 'site-seo-audit' } ) ).toBe( true );
 	} );
 
-	test( 'stays shut on other tabs, for unknown skills, and without the flag', () => {
+	test( 'stays shut on other tabs and for unknown skills', () => {
 		expect( isSkillPanelOpen( { skill: 'not-a-skill' } ) ).toBe( false );
 
 		window.history.replaceState( null, '', PAGE + '#/mcp' );
-		expect( isSkillPanelOpen( { skill: 'site-seo-audit' } ) ).toBe( false );
-
-		window.history.replaceState( null, '', PAGE + '#/skills' );
-		delete window.jetpackAiSettings.featureFlags;
 		expect( isSkillPanelOpen( { skill: 'site-seo-audit' } ) ).toBe( false );
 	} );
 

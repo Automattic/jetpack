@@ -43,7 +43,6 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		remove_all_filters( 'jetpack_ai_admin_config' );
 		remove_all_filters( 'jetpack_active_modules' );
 		remove_all_filters( 'jetpack_feature_flag_enabled_ai-hub-scheduled-tasks' );
-		remove_all_filters( 'jetpack_feature_flag_enabled_ai-hub-discover' );
 		remove_all_filters( 'jetpack_is_connection_ready' );
 		remove_all_filters( 'jetpack_offline_mode' );
 		remove_all_filters( 'jetpack_my_jetpack_should_initialize' );
@@ -784,40 +783,16 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The Discover tab is registered as a default-off feature flag.
+	 * The page data carries the skill index only when it is already cached.
 	 */
-	public function test_discover_feature_flag_is_registered() {
-		Jetpack_AI_Feature_Flags::register();
-
-		$this->assertSame(
-			array(
-				'default'     => false,
-				'description' => 'Enable the Discover tab of agent skills in AI Hub.',
-				'owner'       => 'jetpack-ai',
-				'name'        => 'ai-hub-discover',
-			),
-			\Automattic\Jetpack\Feature_Flags\Feature_Flags::get( Jetpack_AI_Feature_Flags::DISCOVER )
-		);
-	}
-
-	/**
-	 * The Discover tab, and the skill index it fetches, stay off unless its feature flag is on.
-	 */
-	public function test_discover_view_follows_feature_flag() {
+	public function test_skill_index_is_injected_only_from_cache() {
 		$index = array(
 			'categories' => array(),
 			'skills'     => array( array( 'slug' => 'site-seo-audit' ) ),
 		);
 		set_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT, $index );
 
-		$settings = $this->get_injected_settings();
-		$this->assertFalse( $settings['featureFlags'][ Jetpack_AI_Feature_Flags::DISCOVER ] );
-		$this->assertNull( $settings['skills'] );
-
-		add_filter( 'jetpack_feature_flag_enabled_ai-hub-discover', '__return_true' );
-		$settings = $this->get_injected_settings();
-		$this->assertTrue( $settings['featureFlags'][ Jetpack_AI_Feature_Flags::DISCOVER ] );
-		$this->assertSame( $index, $settings['skills'] );
+		$this->assertSame( $index, $this->get_injected_settings()['skills'] );
 
 		// Uncached, the page leaves the index to the client rather than fetch it.
 		delete_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );

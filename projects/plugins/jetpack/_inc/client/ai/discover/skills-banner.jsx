@@ -1,7 +1,6 @@
 /**
  * What skills are, in a compact take on the shared dark-green HighlightBanner.
- * Dismissed per user through the preferences store, as the Overview's
- * assistant banner is (see overview/assistant-banner).
+ * Dismissed per user through the preferences store.
  */
 
 import HighlightBanner from '@automattic/jetpack-components/highlight-banner';
