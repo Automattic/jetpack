@@ -260,6 +260,7 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 						className={ styles[ 'custom-header' ] }
 						justify={ isSearchable ? 'space-between' : 'end' }
 						align="center"
+						gap="xs"
 					>
 						{ isSearchable && <DataViews.Search label={ searchLabel } /> }
 						<DataViews.ViewConfig />
