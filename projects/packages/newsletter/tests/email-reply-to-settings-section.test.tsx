@@ -62,8 +62,12 @@ async function mountSection( saved: ReplyToOption, status: ReplyToStatus = makeS
 		/>
 	);
 	await waitFor( () => expect( fetchReplyToStatus ).toHaveBeenCalled() );
-	// The card's own `.then` was attached first, so it has run once this resolves.
 	await act( () => ( fetchReplyToStatus as jest.Mock ).mock.results[ 0 ].value );
+	// When the email field shows, wait until it holds the status's address, so the status has been applied.
+	const expected = status.pending?.email || status.email;
+	if ( expected && ( saved === 'custom' || status.pending ) ) {
+		await screen.findByDisplayValue( expected );
+	}
 	return onChange;
 }
 
