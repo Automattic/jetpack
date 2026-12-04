@@ -49,7 +49,7 @@ debug_log "TUNNEL_CLI_COMMAND: $TUNNEL_CLI_COMMAND"
 
 function health_check() {
 	local url="$1"
-	local max_attempts=20
+	local max_attempts=60
 	local attempt=1
 	local dns_wait_time=5
 	local retry_interval=3
@@ -66,16 +66,24 @@ function health_check() {
 	sleep $dns_wait_time
 	
 	while [ $attempt -le $max_attempts ]; do
-		local http_code curl_exit_code
-		http_code=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 10 --max-time 15 "$url" 2>/dev/null)
+		local response body http_code curl_exit_code
+		response=$(curl -s -w '\n%{http_code}' --connect-timeout 10 --max-time 15 "$url" 2>/dev/null)
 		curl_exit_code=$?
+		http_code=${response##*$'\n'}
+		body=${response%$'\n'*}
 		
 		if [ "$http_code" = "200" ] || [ "$http_code" = "301" ]; then
 			log "✓ Tunnel is responding with $http_code status"
 			return 0
 		else
 			log "Attempt $attempt of $max_attempts failed: HTTP $http_code (curl exit: $curl_exit_code)"
-			
+			# Cloudflare explains some failures in the body:
+			# https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/
+			# Truncate to an arbitrary number just in case.
+			if [[ "$http_code" == [45]* && -n "$body" ]]; then
+				log "  Response: ${body:0:300}"
+			fi
+
 			case $curl_exit_code in
 				6)
 					log "  DNS resolution failed"
@@ -107,8 +115,9 @@ function up() {
 	
 	while [ $retry_count -le $max_retries ]; do
 		if [ $retry_count -gt 0 ]; then
-			log "Waiting 30 seconds before retry..."
-			sleep 30
+			local delay=$(( 30 + RANDOM % 30 ))
+			log "Waiting $delay seconds before retry..."
+			sleep $delay
 			log "Retrying tunnel setup (attempt $((retry_count + 1))/$((max_retries + 1)))..."
 		fi
 
@@ -147,8 +156,7 @@ function up() {
 	done
 	
 	log "Tunnel setup failed after $((max_retries + 1)) attempts"
-	# Return success to allow test suite to run - environment readiness checks will catch tunnel issues later
-	return 0
+	return 1
 }
 
 function down() {
