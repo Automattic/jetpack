@@ -4,6 +4,8 @@
  * @package
  */
 
+import { createBlock, registerBlockType, unregisterBlockType } from '@wordpress/blocks';
+import metadata from '../../src/paypal-payment-buttons/block.json';
 import {
 	forgetExistingLinks,
 	getExistingLinks,
@@ -694,6 +696,45 @@ describe( 'syncBlocksBeforeSave', () => {
 			{ clientId: 'a', attributes: { ...product, price: '' } },
 			'Price is required.'
 		);
+	} );
+
+	describe( 'an empty or partly filled block', () => {
+		// What the editor has for a block just inserted.
+		registerBlockType( metadata.name, { ...metadata, save: () => null } );
+		const inserted = createBlock( metadata.name ).attributes;
+		unregisterBlockType( metadata.name );
+
+		it.each( [
+			// New payment button keeps the style choices.
+			[ 'with only style choices', { ...inserted, format: 'QR', buttonTextColor: '#000000' } ],
+			[ 'with a new empty customer notes list', { ...inserted, customerNotes: [] } ],
+		] )( 'quietly skips a block %s', async ( _, attributes ) => {
+			const deps = fakeDeps();
+
+			await syncBlocksBeforeSave( [ { clientId: 'a', attributes } ], deps );
+
+			expect( deps.reportHeldBack ).not.toHaveBeenCalled();
+			expect( deps.request ).not.toHaveBeenCalled();
+		} );
+
+		it.each( [
+			[ 'a name', { productName: 'Widget' }, 'Price is required.' ],
+			[ 'a price', { price: '5.00' }, 'Product name is required.' ],
+			[
+				'an image',
+				{ imageUrl: 'https://example.com/widget.png', imageId: 7 },
+				'Product name is required.',
+			],
+		] )( 'says why a block with only %s is held back', async ( _, filled, reason ) => {
+			const deps = fakeDeps();
+
+			await syncBlocksBeforeSave(
+				[ { clientId: 'a', attributes: { ...inserted, ...filled } } ],
+				deps
+			);
+
+			expect( deps.reportHeldBack ).toHaveBeenCalledWith( expect.anything(), reason );
+		} );
 	} );
 
 	it( 'names an option group error as the reason', async () => {

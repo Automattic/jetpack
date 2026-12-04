@@ -18,7 +18,7 @@ import {
 import { API_BASE } from './api-base';
 import { addExistingLink, markExistingLinksDirty, removeExistingLink } from './existing-links';
 import { buildRequestData } from './request-data';
-import { getResourceAttributeUpdates } from './resource-sync';
+import { emptyBlock, getResourceAttributeUpdates, isSameValue } from './resource-sync';
 import {
 	firstBlockingError,
 	getUserFriendlyError,
@@ -180,6 +180,31 @@ export function heldBackReason( attributes ) {
 }
 
 /**
+ * Whether a block is still empty, with its payment and image fields at their defaults.
+ * Only those are compared, so a block with only style choices is still empty.
+ *
+ * @param {object} attributes - Block attributes.
+ * @return {boolean} True when the payment fields and the image are at their defaults.
+ */
+function isEmptyBlock( attributes ) {
+	return Object.entries( emptyBlock() ).every( ( [ key, value ] ) =>
+		isSameValue( key, attributes[ key ], value )
+	);
+}
+
+/**
+ * Whether a block is a paste-code block, which the editor draws with LegacyBlock.
+ *
+ * @param {object} attributes - Block attributes.
+ * @return {boolean} True for a paste-code block.
+ */
+export function isLegacyBlock( attributes ) {
+	const { isApiManaged, scriptSrc, hostedButtonId } = attributes;
+
+	return ! isApiManaged && !! ( scriptSrc || hostedButtonId );
+}
+
+/**
  * Whether a block's form is complete enough to send to PayPal.
  *
  * @param {object} attributes - Block attributes.
@@ -275,6 +300,11 @@ async function syncBlock(
 	stackedResources,
 	written
 ) {
+	// An empty block has nothing to send, so it is skipped quietly.
+	if ( isEmptyBlock( attributes ) ) {
+		return false;
+	}
+
 	const reason = heldBackReason( attributes );
 	if ( reason ) {
 		reportHeldBack?.( { clientId, attributes }, reason );
