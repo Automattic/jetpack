@@ -316,38 +316,44 @@ describe( 'EmailReplyToSettingsSection', () => {
 	it.each( [
 		[
 			'domain',
-			true,
+			/Want replies at your own address/,
 			'Get a domain',
 			'https://wordpress.com/domains/add/example.com?redirect_to=',
 		],
 		[
 			'mailbox',
-			true,
+			/Prefer them at hello@example\.com\?/,
 			'Add a mailbox',
 			'https://wordpress.com/email/example.com/purchase/example.com',
 		],
-		[ 'domain', false, null, null ],
 	] as const )(
-		'shows the %s nudge on a WordPress.com site (%s) under the confirmed line',
-		async ( nudge, isWpcom, linkName, href ) => {
-			( isWpcomPlatformSite as jest.Mock ).mockReturnValue( isWpcom );
+		'shows the %s nudge under the confirmed line on a WordPress.com site',
+		async ( nudge, text, linkName, href ) => {
 			await mountSection(
 				'custom',
 				makeStatus( { reply_to: 'custom', email: 'hello@gmail.com', nudge } )
 			);
 
-			if ( ! linkName ) {
-				expect( screen.queryByRole( 'link', { name: /Get a domain|Add a mailbox/ } ) ).toBeNull();
-				return;
-			}
-			expect( screen.getByRole( 'link', { name: linkName } ).getAttribute( 'href' ) ).toContain(
-				href
+			expect( screen.getByText( text ) ).toBeInTheDocument();
+			expect( screen.getByRole( 'link', { name: linkName } ) ).toHaveAttribute(
+				'href',
+				expect.stringContaining( href )
 			);
-			if ( nudge === 'mailbox' ) {
-				expect( screen.getByText( /Prefer them at hello@example\.com\?/ ) ).toBeInTheDocument();
-			}
 		}
 	);
+
+	it( 'never shows a nudge on a self-hosted site', async () => {
+		( isWpcomPlatformSite as jest.Mock ).mockReturnValue( false );
+		await mountSection(
+			'custom',
+			makeStatus( { reply_to: 'custom', email: 'hello@gmail.com', nudge: 'domain' } )
+		);
+
+		expect( screen.getByText( 'Confirmed. Replies go to this address.' ) ).toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'link', { name: /Get a domain|Add a mailbox/ } )
+		).not.toBeInTheDocument();
+	} );
 
 	it( 'suggests a mailbox on the registered domain WordPress.com names', async () => {
 		( getSiteData as jest.Mock ).mockReturnValue( { suffix: 'blog.example.com' } );
