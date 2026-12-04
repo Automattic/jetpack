@@ -1,15 +1,18 @@
 /**
  * External dependencies
  */
+import { getSiteData, isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { useDispatch } from '@wordpress/data';
 import { createInterpolateElement, useCallback, useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { published } from '@wordpress/icons';
 import { store as noticesStore } from '@wordpress/notices';
 import {
 	Button,
 	Card,
 	Field,
 	Fieldset,
+	Icon,
 	Input,
 	Link,
 	Notice,
@@ -90,6 +93,51 @@ function getPendingFallback( saved: ReplyToOption, confirmedEmail: string ): str
 		default:
 			return __( 'replies are posted as public comments', 'jetpack-newsletter' );
 	}
+}
+
+/**
+ * The WordPress.com upsell under a confirmed address, if WordPress.com suggests one.
+ *
+ * @param props                - Component props.
+ * @param props.nudge          - The nudge WordPress.com suggests.
+ * @param props.confirmedEmail - The confirmed reply-to address.
+ * @return The nudge, or null.
+ */
+function ReplyToNudge( {
+	nudge,
+	confirmedEmail,
+}: {
+	nudge: ReplyToStatus[ 'nudge' ];
+	confirmedEmail: string;
+} ): JSX.Element | null {
+	const siteSlug = getSiteData()?.suffix;
+	if ( ! nudge || ! siteSlug || ! isWpcomPlatformSite() ) {
+		return null;
+	}
+
+	if ( nudge === 'domain' ) {
+		const href = `https://wordpress.com/domains/add/${ siteSlug }?redirect_to=${ encodeURIComponent(
+			window.location.href
+		) }`;
+		return createInterpolateElement(
+			__(
+				'Want replies at your own address, like hello@yoursite.com? <link>Get a domain</link>',
+				'jetpack-newsletter'
+			),
+			{ link: <Link href={ href } /> }
+		);
+	}
+
+	// A mailbox nudge means the primary domain is custom, so the site slug is that domain.
+	const localPart = confirmedEmail.split( '@' )[ 0 ];
+	return createInterpolateElement(
+		sprintf(
+			/* translators: %s: a suggested email address on the site's own domain, e.g. hello@example.com. */
+			__( 'Prefer them at %s? <link>Add a mailbox</link>', 'jetpack-newsletter' ),
+			`${ localPart }@${ siteSlug }`
+		),
+		{ link: <Link href={ `https://wordpress.com/email/${ siteSlug }/purchase/${ siteSlug }` } /> }
+	);
 }
 
 /**
@@ -336,10 +384,13 @@ export function EmailReplyToSettingsSection( {
 				</Notice.Root>
 			) }
 			{ ! pending && saved === 'custom' && confirmedEmail && (
-				<ValidityIndicator
-					type="valid"
-					message={ __( 'Confirmed. Replies go to this address.', 'jetpack-newsletter' ) }
-				/>
+				<p className="newsletter-reply-to__confirmed">
+					<Icon icon={ published } size={ 16 } />
+					<span>
+						<span>{ __( 'Confirmed. Replies go to this address.', 'jetpack-newsletter' ) }</span>{ ' ' }
+						<ReplyToNudge nudge={ status?.nudge ?? null } confirmedEmail={ confirmedEmail } />
+					</span>
+				</p>
 			) }
 		</Stack>
 	);

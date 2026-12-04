@@ -10,10 +10,16 @@ jest.mock( '../src/settings/api', () => ( {
 	cancelReplyToConfirmation: jest.fn(),
 } ) );
 
+jest.mock( '@automattic/jetpack-script-data', () => ( {
+	getSiteData: jest.fn( () => ( { suffix: 'example.com' } ) ),
+	isWpcomPlatformSite: jest.fn( () => true ),
+} ) );
+
 jest.mock( '../src/settings/script-data', () => ( {
 	getNewsletterScriptData: jest.fn(),
 } ) );
 
+import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
 	cancelReplyToConfirmation,
@@ -62,6 +68,7 @@ async function renderSection( saved: ReplyToOption, status: ReplyToStatus = make
 describe( 'EmailReplyToSettingsSection', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
+		( isWpcomPlatformSite as jest.Mock ).mockReturnValue( true );
 		( getNewsletterScriptData as jest.Mock ).mockReturnValue( { customReplyToEnabled: true } );
 		window.history.replaceState( null, '', '/wp-admin/admin.php?page=jetpack-newsletter' );
 	} );
@@ -175,6 +182,42 @@ describe( 'EmailReplyToSettingsSection', () => {
 			'true'
 		);
 	} );
+
+	it.each( [
+		[
+			'domain',
+			true,
+			'Get a domain',
+			'https://wordpress.com/domains/add/example.com?redirect_to=',
+		],
+		[
+			'mailbox',
+			true,
+			'Add a mailbox',
+			'https://wordpress.com/email/example.com/purchase/example.com',
+		],
+		[ 'domain', false, null, null ],
+	] as const )(
+		'shows the %s nudge on a WordPress.com site (%s) under the confirmed line',
+		async ( nudge, isWpcom, linkName, href ) => {
+			( isWpcomPlatformSite as jest.Mock ).mockReturnValue( isWpcom );
+			await renderSection(
+				'custom',
+				makeStatus( { reply_to: 'custom', email: 'hello@gmail.com', nudge } )
+			);
+
+			if ( ! linkName ) {
+				expect( screen.queryByRole( 'link', { name: /Get a domain|Add a mailbox/ } ) ).toBeNull();
+				return;
+			}
+			expect( screen.getByRole( 'link', { name: linkName } ).getAttribute( 'href' ) ).toContain(
+				href
+			);
+			if ( nudge === 'mailbox' ) {
+				expect( screen.getByText( /Prefer them at hello@example\.com\?/ ) ).toBeInTheDocument();
+			}
+		}
+	);
 
 	it.each( [
 		[ 'undeliverable_email', /We can’t deliver email to this address/ ],
