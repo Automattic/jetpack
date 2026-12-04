@@ -168,6 +168,14 @@ class Jetpack_Settings_React_Page_Test extends WP_UnitTestCase {
 			'plugins'        => static function () use ( $site ) {
 				return empty( $site['akismet'] ) ? array() : array( 'akismet/akismet.php' );
 			},
+			// Pinned either way, since jetpack-mu-wpcom answers it in the wpcomsh test run.
+			'ga_upgrade'     => static function ( $upgrade, $slug ) use ( $site ) {
+				if ( 'google-analytics' !== $slug ) {
+					return $upgrade;
+				}
+				unset( $upgrade['url'] );
+				return empty( $site['ga_upgrade'] ) ? $upgrade : array( 'url' => 'https://wordpress.com/setup/plan-upgrade' ) + $upgrade;
+			},
 		);
 
 		if ( ! empty( $site['editor'] ) ) {
@@ -200,6 +208,7 @@ class Jetpack_Settings_React_Page_Test extends WP_UnitTestCase {
 			Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
 			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', 'wpcomsh/wpcomsh.php' );
 		}
+		add_filter( 'jetpack_feature_upgrade', $this->moved_out_site['ga_upgrade'], PHP_INT_MAX, 2 );
 		Status_Cache::clear();
 	}
 
@@ -214,6 +223,7 @@ class Jetpack_Settings_React_Page_Test extends WP_UnitTestCase {
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . My_Jetpack_Initializer::SETTINGS_CONSOLIDATION_FLAG );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Monetize_Dashboard::FEATURE_FLAG );
 		remove_filter( 'jetpack_offline_mode', '__return_false' );
+		remove_filter( 'jetpack_feature_upgrade', $this->moved_out_site['ga_upgrade'], PHP_INT_MAX );
 		remove_filter( 'jetpack_get_available_modules', $this->moved_out_site['modules'], PHP_INT_MAX );
 		remove_filter( 'pre_option_active_plugins', $this->moved_out_site['plugins'], PHP_INT_MAX );
 		Jetpack_Options::update_option( 'active_modules', $this->moved_out_site['active_modules'] );
@@ -392,6 +402,14 @@ class Jetpack_Settings_React_Page_Test extends WP_UnitTestCase {
 					'modules' => array( 'protect', 'sso', 'stats' ),
 				) + $settled,
 				array( 'traffic' ),
+			),
+			'Features sells Google Analytics on Atomic'  => array(
+				array(
+					'atomic'     => true,
+					'ga_upgrade' => true,
+					'modules'    => array( 'protect', 'sso', 'stats' ),
+				) + $settled,
+				array(),
 			),
 			'Monetize while the Ads settings stay'       => array( array( 'ads_home' => false ) + $settled, array( 'earn' ) ),
 			'null with the flag off'                     => array( array( 'flag_off' => true ) + $settled, null ),

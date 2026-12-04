@@ -10,6 +10,7 @@ use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\My_Jetpack\Google_Analytics_Settings;
 use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
+use Automattic\Jetpack\My_Jetpack\Main_Features;
 use Automattic\Jetpack\PremiumAnalytics\Analytics;
 use Automattic\Jetpack\SEO\Initializer as SEO_Initializer;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
@@ -286,7 +287,7 @@ class Jetpack_Settings_React_Page extends Jetpack_Admin_Page {
 		$has_stats_page = Stats_Options::get_option( 'enable_odyssey_stats' ) || $has_stats_v2;
 		if (
 			( ! $has_seo_page && $has_any( array( 'seo-tools', 'canonical-urls', 'verification-tools', 'sitemaps' ) ) )
-			|| ( ( new Host() )->is_woa_site() && ! $has_analytics_panel )
+			|| ( ( new Host() )->is_woa_site() && ! $has_analytics_panel && ! self::is_google_analytics_upgrade_in_features() )
 			|| ( ! $has_stats_page && $has_any( array( 'stats' ) ) )
 		) {
 			$tabs[] = 'traffic';
@@ -297,6 +298,15 @@ class Jetpack_Settings_React_Page extends Jetpack_Admin_Page {
 		}
 
 		return $tabs;
+	}
+
+	/**
+	 * Whether My Jetpack › Features sells Google Analytics to this user, in place of the Traffic tab's upsell.
+	 *
+	 * @return bool
+	 */
+	private static function is_google_analytics_upgrade_in_features() {
+		return method_exists( Main_Features::class, 'offers_google_analytics_upgrade' ) && Main_Features::offers_google_analytics_upgrade();
 	}
 
 	/**

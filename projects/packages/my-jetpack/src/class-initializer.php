@@ -1724,11 +1724,17 @@ class Initializer {
 		$data['myJetpack']['productsSection']       = self::get_products_section();
 		$data['myJetpack']['settingsConsolidation'] = self::is_settings_consolidation_enabled();
 		$data['myJetpack']['showsSettingsNotices']  = self::shows_settings_notices();
+		// The admin shell loads a page as a guest, which names it as the member and sends no `page`.
+		$guest = method_exists( Admin_Shell::class, 'requested_guest' ) ? Admin_Shell::requested_guest() : null;
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only selects which navigation data to seed.
-		if ( in_array( $_GET['page'] ?? '', array( 'my-jetpack', 'jetpack-settings', 'jetpack' ), true ) ) {
+		if ( in_array( $_GET['page'] ?? $guest, array( 'my-jetpack', 'jetpack-settings', 'jetpack' ), true ) ) {
 			$data['myJetpack']['modulesManagementUrl'] = self::get_modules_management_url();
 			$data['myJetpack']['googleAnalyticsPanel'] = Google_Analytics_Settings::is_available()
 				? self::get_settings_panel_url( Google_Analytics_Settings::SLUG )
+				: false;
+			// Features finds this row by its translated name alone, so the link searches for that.
+			$data['myJetpack']['googleAnalyticsUpgrade'] = Main_Features::offers_google_analytics_upgrade()
+				? admin_url( 'admin.php?page=my-jetpack#/features?search=' . rawurlencode( Google_Analytics_Settings::get_upgrade_entry( array() )['name'] ) )
 				: false;
 		}
 
