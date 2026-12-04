@@ -9,20 +9,49 @@ jest.mock( '@wordpress/data', () => ( {
 	useSelect: callback => callback( () => ( { getEntityRecord: () => mockMedia } ) ),
 } ) );
 
+global.fetch ??= () => Promise.reject( new Error( 'Not mocked' ) );
+
+const headResponse = ( ok, size ) => ( {
+	ok,
+	headers: { get: name => ( name === 'content-length' ? size : null ) },
+} );
+
 describe( 'useMediaDetails', () => {
-	test.each( [
-		[ 'the REST filesize field', { filesize: 824984 }, {}, 824984 ],
-		[ 'the metadata filesize', {}, { filesize: 824984 }, 824984 ],
-	] )( 'reads the file size from %s', async ( _, fields, details, expected ) => {
+	beforeEach( () => {
+		jest.spyOn( global, 'fetch' ).mockResolvedValue( headResponse( true, '824984' ) );
+	} );
+
+	const setMedia = ( fields = {}, details = {} ) => {
 		mockMedia = {
-			mime_type: 'image/jpeg',
-			source_url: 'https://example.com/image.jpg',
+			mime_type: 'image/gif',
+			source_url: 'https://example.com/image.gif',
 			...fields,
 			media_details: { width: 4256, height: 2832, ...details },
 		};
+	};
+
+	test.each( [
+		[ 'the REST filesize field', { filesize: 824984 }, {} ],
+		[ 'the metadata filesize', {}, { filesize: 824984 } ],
+		[ 'the file URL when WordPress has no size', {}, {} ],
+	] )( 'reads the file size from %s', async ( _, fields, details ) => {
+		setMedia( fields, details );
 
 		const { result } = renderHook( () => useMediaDetails( 1 ) );
 
-		await waitFor( () => expect( result.current[ 0 ].metaData?.fileSize ).toBe( expected ) );
+		await waitFor( () => expect( result.current[ 0 ].metaData?.fileSize ).toBe( 824984 ) );
+	} );
+
+	test.each( [
+		[ 'the request fails', () => Promise.reject( new TypeError( 'Failed to fetch' ) ) ],
+		[ 'the file is missing', () => Promise.resolve( headResponse( false, '120' ) ) ],
+	] )( 'leaves the size unknown when %s', async ( _, fetchResult ) => {
+		jest.spyOn( global, 'fetch' ).mockImplementation( fetchResult );
+		setMedia();
+
+		const { result } = renderHook( () => useMediaDetails( 1 ) );
+
+		await waitFor( () => expect( result.current[ 0 ].mediaData?.width ).toBe( 4256 ) );
+		expect( result.current[ 0 ].metaData.fileSize ).toBeUndefined();
 	} );
 } );

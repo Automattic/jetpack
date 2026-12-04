@@ -32,6 +32,24 @@ const getVideoPressMetadata = async video => {
 };
 
 /**
+ * Get a file's size from its URL, for media WordPress could not measure.
+ *
+ * @param {string} url - The file URL.
+ * @return {Promise<number|undefined>} The size in bytes, if the server reports it.
+ */
+const getFileSizeFromUrl = async url => {
+	try {
+		const response = await fetch( url, { method: 'HEAD' } );
+		const size = Number( response.headers.get( 'content-length' ) );
+
+		return response.ok && size > 0 ? size : undefined;
+	} catch {
+		// A host that blocks cross-origin requests leaves the size unknown.
+		return undefined;
+	}
+};
+
+/**
  * Get relevant details from a WordPress media object.
  *
  * @param {object} media - WordPress media object.
@@ -51,6 +69,8 @@ const getMediaDetails = async media => {
 
 	if ( media.mime_type === 'video/videopress' ) {
 		metaData = await getVideoPressMetadata( media );
+	} else if ( ! metaData.fileSize && media.source_url ) {
+		metaData.fileSize = await getFileSizeFromUrl( media.source_url );
 	}
 
 	const sizes = media?.media_details?.sizes ?? {};
