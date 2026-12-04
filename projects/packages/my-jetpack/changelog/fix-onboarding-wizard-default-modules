@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Onboarding: Keep Jetpack's features off when the setup wizard registers the site, until the features step switches them on.
+Onboarding: Keep the features step's modules off when the setup wizard connects the site, and switch Jetpack's defaults back on if setup is skipped.
