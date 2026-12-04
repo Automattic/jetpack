@@ -287,7 +287,9 @@ class Identity_Crisis {
 			$title = sprintf(
 				'<span class="jp-idc-admin-bar"><span class="jp-idc-admin-bar__logos"><img src="%1$s" alt="" /></span><span class="jp-idc-admin-bar__label" aria-hidden="true">%2$s</span><span class="screen-reader-text">%3$s</span></span>',
 				esc_url( Jetpack_Connector::get_inline_connector_logo_url() ),
+				/* translators: Visible label of the Safe Mode admin bar item. Use the same words as for "Safe Mode" in "Jetpack Connection Safe Mode". */
 				esc_html__( 'Safe Mode', 'jetpack-connection' ),
+				/* translators: Screen reader label of the Safe Mode admin bar item. Must contain the translation of the visible "Safe Mode" label. */
 				esc_html__( 'Jetpack Connection Safe Mode', 'jetpack-connection' )
 			);
 		} else {
@@ -349,7 +351,9 @@ class Identity_Crisis {
 
 		if ( self::is_new_screen_enabled() ) {
 			// The admin bar resets every element's size and font, so the image and the label set their own.
+			// Core's light blue focus outline does not show on the orange background.
 			$styles .= '
+			#wpadminbar #wp-admin-bar-jetpack-idc .ab-item:focus-visible { outline: 2px solid #1d2327; outline-offset: -4px; }
 			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar { display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 8px; }
 			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar__logos { display: flex; padding: 2px 4px; border-radius: 12px; background: #fff; }
 			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar__logos img { width: auto; height: 20px; }
