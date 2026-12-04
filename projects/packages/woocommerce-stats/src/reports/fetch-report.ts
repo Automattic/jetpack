@@ -58,13 +58,13 @@ export function normalizeReportOptions(
 }
 
 function isFinalReportError( error: Record< string, unknown > ): boolean {
-	const data = isPlainErrorBody( error.data ) ? error.data : {};
-	const status = typeof error.status === 'number' ? error.status : data.status;
-	const code = error.code;
-
-	if ( typeof code === 'string' && FINAL_ERROR_CODES.includes( code ) ) {
+	if ( typeof error.code === 'string' && FINAL_ERROR_CODES.includes( error.code ) ) {
 		return true;
 	}
+
+	const status = [ error, error.data, error.response ]
+		.map( source => ( isPlainErrorBody( source ) ? source.status : undefined ) )
+		.find( value => typeof value === 'number' );
 
 	return (
 		typeof status === 'number' &&
@@ -120,10 +120,11 @@ async function parseJson( response: Response ): Promise< unknown > {
  * WordPress.com errors pass through shaped `{ error, message }`, with no status in the
  * body, and the dashboard's retry and error handling read the status.
  *
- * @param response - The failed response.
+ * @param response     - The failed response.
+ * @param wrapBareBody - Whether to wrap a body that is not an object, so it keeps the status too.
  * @return The error value to throw.
  */
-async function toError( response: Response ): Promise< unknown > {
+async function toError( response: Response, wrapBareBody: boolean ): Promise< unknown > {
 	let body: unknown;
 	try {
 		body = await parseJson( response );
@@ -131,18 +132,24 @@ async function toError( response: Response ): Promise< unknown > {
 		body = parseError;
 	}
 
-	return isPlainErrorBody( body ) && ! ( 'status' in body )
-		? { ...body, status: response.status }
-		: body;
+	if ( ! isPlainErrorBody( body ) ) {
+		return wrapBareBody ? { body, status: response.status } : body;
+	}
+
+	return 'status' in body ? body : { ...body, status: response.status };
 }
 
 /**
  * Request through apiFetch without its parse step, so a failure keeps its HTTP status.
  *
- * @param path - REST path of the request, query string included.
+ * @param path         - REST path of the request, query string included.
+ * @param wrapBareBody - Whether an error body that is not an object is wrapped to keep its status.
  * @return The parsed response body.
  */
-async function fetchPreservingStatus< TResponse >( path: string ): Promise< TResponse > {
+async function fetchPreservingStatus< TResponse >(
+	path: string,
+	wrapBareBody = false
+): Promise< TResponse > {
 	let result: unknown;
 
 	try {
@@ -153,7 +160,7 @@ async function fetchPreservingStatus< TResponse >( path: string ): Promise< TRes
 			throw thrown;
 		}
 
-		const error = await toError( thrown );
+		const error = await toError( thrown, wrapBareBody );
 
 		// apiFetch only refreshes a stale nonce when it parses the response itself.
 		if ( isPlainErrorBody( error ) && error.code === 'rest_cookie_invalid_nonce' ) {
@@ -204,7 +211,7 @@ export async function fetchReport< TResponse = unknown >(
 	}
 
 	try {
-		return await fetchPreservingStatus< TResponse >( url );
+		return await fetchPreservingStatus< TResponse >( url, true );
 	} catch ( error ) {
 		if ( isPlainErrorBody( error ) && isFinalReportError( error ) ) {
 			throw { ...error, [ NO_RETRY ]: true };

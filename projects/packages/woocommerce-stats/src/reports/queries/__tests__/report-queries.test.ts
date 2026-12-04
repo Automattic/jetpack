@@ -112,7 +112,6 @@ describe( 'productDetailsQuery', () => {
 
 describe( 'reportOrdersQuery', () => {
 	const BOOKINGS = [ { key: 'product_type', value: [ 'booking' ], compare: 'IN' as const } ];
-	// Today's key: options must leave it as it is.
 	const PLAIN_KEY = [
 		'reports',
 		'orders',
@@ -162,11 +161,10 @@ describe( 'reportOrdersQuery', () => {
 	it( 'requests the report with its options', async () => {
 		mockApiFetch.mockResolvedValue( { data: [], summary: {} } );
 
-		const query = reportOrdersQuery( PERIOD, { provider: 'auto' } );
+		const query = reportOrdersQuery( PERIOD, { provider: 'auto', reportFields: [ 'orders_no' ] } );
 		await ( query.queryFn as () => Promise< unknown > )();
 
-		expect( ( mockApiFetch.mock.calls[ 0 ][ 0 ] as { path: string } ).path ).toContain(
-			'provider=auto'
-		);
+		const { path } = mockApiFetch.mock.calls[ 0 ][ 0 ] as { path: string };
+		expect( decodeURIComponent( path ) ).toContain( 'provider=auto&report_fields=orders_no' );
 	} );
 } );

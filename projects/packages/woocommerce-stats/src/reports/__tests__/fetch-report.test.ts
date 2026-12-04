@@ -110,6 +110,12 @@ describe( 'fetchReport', () => {
 		expect( mockApiFetch.mock.calls[ 1 ][ 0 ] ).not.toHaveProperty( 'parse' );
 	} );
 
+	it( 'rethrows a bare error body as it is', async () => {
+		mockApiFetch.mockRejectedValue( response( 422, async () => [] ) );
+
+		await expect( fetchReport( 'orders/by-date' ) ).rejects.toEqual( [] );
+	} );
+
 	it( 'rethrows an error that carries no response', async () => {
 		const offline = new TypeError( 'Failed to fetch' );
 		mockApiFetch.mockRejectedValue( offline );
@@ -182,6 +188,8 @@ describe( 'fetchReport options', () => {
 			true,
 		],
 		[ 'a gateway 502', response( 502, async () => ( { error: 'http_request_failed' } ) ), true ],
+		[ 'a 422 with a bare body', response( 422, async () => [] ), false ],
+		[ 'a middleware 422', { code: 'unknown_field', response: { status: 422 } }, false ],
 		[ 'a network error', new TypeError( 'Failed to fetch' ), true ],
 	] )( 'leaves %s to the retry rule: %s', async ( _, thrown, retryable ) => {
 		mockApiFetch.mockRejectedValue( thrown );
@@ -207,13 +215,16 @@ describe( 'fetchReport options', () => {
 		expect( error ).toMatchObject( { code: 'unknown_field', [ NO_RETRY ]: true } );
 	} );
 
-	it( 'marks nothing on a request without options', async () => {
+	it.each( [
+		[ 'without options', undefined, false ],
+		[ 'with fields alone', { reportFields: [ 'orders_no' ] }, true ],
+	] )( 'marks a request error %s: %s', async ( _, options, marked ) => {
 		mockApiFetch.mockRejectedValue( wpError( 422, 'unknown_field' ) );
 
-		const error = await fetchReport< object >( 'orders/by-date' ).catch(
+		const error = await fetchReport< object >( 'orders/by-date', {}, options ).catch(
 			( e: unknown ) => e as object
 		);
 
-		expect( NO_RETRY in error ).toBe( false );
+		expect( NO_RETRY in error ).toBe( marked );
 	} );
 } );
