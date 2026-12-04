@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/prefer-user-event -- user-event is not a dependency of this package. */
 const mockCreateNotice = jest.fn();
 jest.mock( '@wordpress/data', () => ( {
 	...jest.requireActual( '@wordpress/data' ),
