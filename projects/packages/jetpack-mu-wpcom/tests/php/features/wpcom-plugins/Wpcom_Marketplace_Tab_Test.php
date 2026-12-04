@@ -965,7 +965,7 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The card's action buys the plugin by the month, or by the year when it has no monthly term.
+	 * The card's action buys the plugin by the month, or by the year when it has no priced monthly term.
 	 */
 	public function test_button_targets_monthly_checkout() {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -981,6 +981,11 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 		$yearly_only = $this->priced_card();
 		unset( $yearly_only['wpcom_pricing']['monthly'] );
 		$this->assertStringContainsString( 'gravityforms_yearly', wpcom_marketplace_card_button( $yearly_only ) );
+
+		// The card shows the yearly price then, so checkout must not sell the month.
+		$unpriced_month = $this->priced_card();
+		unset( $unpriced_month['wpcom_pricing']['monthly']['price'] );
+		$this->assertStringContainsString( 'gravityforms_yearly', wpcom_marketplace_card_button( $unpriced_month ) );
 	}
 
 	/**

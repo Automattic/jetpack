@@ -318,7 +318,7 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		);
 
 		unset( $_REQUEST['s'] );
-		$this->assertSame( wpcom_discover_screen_url( array( 'tab' => WPCOM_DISCOVER_TAB ) ), wpcom_marketplace_back_url() );
+		$this->assertSame( wpcom_marketplace_url( array( 'tab' => WPCOM_DISCOVER_TAB ) ), wpcom_marketplace_back_url() );
 
 		$_REQUEST['tab'] = WPCOM_MARKETPLACE_TAB;
 		$this->assertSame( wpcom_marketplace_tab_url(), wpcom_marketplace_back_url() );

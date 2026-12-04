@@ -86,17 +86,6 @@ function wpcom_discover_table_args() {
 add_filter( 'install_plugins_table_api_args_' . WPCOM_DISCOVER_TAB, 'wpcom_discover_table_args' );
 
 /**
- * A tab's URL on the Add Plugins screen. Simple sites point plugin-install.php at their own screen.
- *
- * @param array $args Query args, `tab` included.
- * @return string
- */
-function wpcom_discover_screen_url( array $args ) {
-	// add_query_arg() does not encode values.
-	return add_query_arg( array_map( 'rawurlencode', $args ), self_admin_url( 'plugin-install.php' ) );
-}
-
-/**
  * The tab's sections, in the order Calypso's discovery page shows them, with its titles.
  *
  * Collections have no Browse all link: Calypso's collection pages search several tags at once,
@@ -110,7 +99,7 @@ function wpcom_discover_sections() {
 			'title'        => __( 'Hand-picked premium plugins', 'jetpack-mu-wpcom' ),
 			'description'  => __( 'A selection of paid plugins from the WordPress.com Marketplace.', 'jetpack-mu-wpcom' ),
 			'browse_label' => __( 'Browse all premium plugins', 'jetpack-mu-wpcom' ),
-			'browse_url'   => wpcom_discover_screen_url( array( 'tab' => WPCOM_MARKETPLACE_TAB ) ),
+			'browse_url'   => wpcom_marketplace_url( array( 'tab' => WPCOM_MARKETPLACE_TAB ) ),
 		),
 		'monetization' => array(
 			'title'       => __( 'Supercharging and monetizing your blog', 'jetpack-mu-wpcom' ),
@@ -120,7 +109,7 @@ function wpcom_discover_sections() {
 			'title'        => __( 'Our developers’ favorites', 'jetpack-mu-wpcom' ),
 			'description'  => __( 'Start fast with these WordPress.com team picks.', 'jetpack-mu-wpcom' ),
 			'browse_label' => __( 'Browse all featured plugins', 'jetpack-mu-wpcom' ),
-			'browse_url'   => wpcom_discover_screen_url( array( 'tab' => 'featured' ) ),
+			'browse_url'   => wpcom_marketplace_url( array( 'tab' => 'featured' ) ),
 		),
 		'business'     => array(
 			'title'       => __( 'Setting up your local business', 'jetpack-mu-wpcom' ),
@@ -130,7 +119,7 @@ function wpcom_discover_sections() {
 			'title'        => __( 'Popular plugins', 'jetpack-mu-wpcom' ),
 			'description'  => __( 'Add and install the most popular free plugins.', 'jetpack-mu-wpcom' ),
 			'browse_label' => __( 'Browse all popular plugins', 'jetpack-mu-wpcom' ),
-			'browse_url'   => wpcom_discover_screen_url( array( 'tab' => 'popular' ) ),
+			'browse_url'   => wpcom_marketplace_url( array( 'tab' => 'popular' ) ),
 		),
 		'ecommerce'    => array(
 			'title'       => __( 'Powering your online store', 'jetpack-mu-wpcom' ),
@@ -222,16 +211,38 @@ function wpcom_discover_card_data( $plugin ) {
 }
 
 /**
- * Remembers an answer, or a failure for a few minutes so each visit doesn't retry it.
+ * Remembers an answer for every site, or a failure for a few minutes for this site alone.
+ *
+ * The answers depend only on the locale, so a network keeps one copy. A failure stays per site,
+ * so one bad moment doesn't empty the tab everywhere.
  *
  * @param string $key   Transient name, without the prefix.
  * @param array  $value What to keep. Empty means the request failed.
  * @return array The value.
  */
 function wpcom_discover_remember( $key, array $value ) {
-	set_transient( WPCOM_DISCOVER_CACHE_PREFIX . $key, $value, array() === $value ? Marketplace_Catalog::MISS_CACHE_TTL : Marketplace_Catalog::CACHE_TTL );
+	if ( array() === $value ) {
+		set_transient( WPCOM_DISCOVER_CACHE_PREFIX . $key, $value, Marketplace_Catalog::MISS_CACHE_TTL );
+	} else {
+		set_site_transient( WPCOM_DISCOVER_CACHE_PREFIX . $key, $value, Marketplace_Catalog::CACHE_TTL );
+	}
 
 	return $value;
+}
+
+/**
+ * What wpcom_discover_remember() kept, if anything.
+ *
+ * @param string $key Transient name, without the prefix.
+ * @return array|null The value, or null when nothing is kept.
+ */
+function wpcom_discover_recall( $key ) {
+	$value = get_site_transient( WPCOM_DISCOVER_CACHE_PREFIX . $key );
+	if ( ! is_array( $value ) ) {
+		$value = get_transient( WPCOM_DISCOVER_CACHE_PREFIX . $key );
+	}
+
+	return is_array( $value ) ? $value : null;
 }
 
 /**
@@ -248,8 +259,8 @@ function wpcom_discover_wporg_plugins( array $slugs ) {
 
 	$locale = get_user_locale();
 	$key    = 'wporg_' . md5( $locale . '|' . implode( ',', $slugs ) );
-	$cached = get_transient( WPCOM_DISCOVER_CACHE_PREFIX . $key );
-	if ( is_array( $cached ) ) {
+	$cached = wpcom_discover_recall( $key );
+	if ( null !== $cached ) {
 		return $cached;
 	}
 
@@ -283,8 +294,8 @@ function wpcom_discover_wporg_plugins( array $slugs ) {
 function wpcom_discover_popular_plugins() {
 	$locale = get_user_locale();
 	$key    = 'popular_' . $locale;
-	$cached = get_transient( WPCOM_DISCOVER_CACHE_PREFIX . $key );
-	if ( is_array( $cached ) ) {
+	$cached = wpcom_discover_recall( $key );
+	if ( null !== $cached ) {
 		return $cached;
 	}
 
@@ -317,8 +328,8 @@ function wpcom_discover_popular_plugins() {
  * @return string[]
  */
 function wpcom_discover_featured_slugs() {
-	$cached = get_transient( WPCOM_DISCOVER_CACHE_PREFIX . 'featured' );
-	if ( is_array( $cached ) ) {
+	$cached = wpcom_discover_recall( 'featured' );
+	if ( null !== $cached ) {
 		return $cached;
 	}
 
@@ -474,14 +485,13 @@ function wpcom_discover_needs_plan() {
  */
 function wpcom_discover_upgrade_url() {
 	$site = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-	$back = set_url_scheme( wpcom_discover_screen_url( array( 'tab' => WPCOM_DISCOVER_TAB ) ), 'https' );
+	$back = set_url_scheme( wpcom_marketplace_url( array( 'tab' => WPCOM_DISCOVER_TAB ) ), 'https' );
 
-	// add_query_arg() does not encode values.
-	return add_query_arg(
+	return wpcom_marketplace_url(
 		array(
 			'feature'     => 'install-plugins',
 			'plan'        => WPCOM_DISCOVER_PLAN,
-			'redirect_to' => rawurlencode( $back ),
+			'redirect_to' => $back,
 		),
 		'https://wordpress.com/plans/' . rawurlencode( $site )
 	);

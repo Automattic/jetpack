@@ -161,20 +161,18 @@ function wpcom_marketplace_back_url() {
 
 		// Discover is the screen's default view, so no tab means it too.
 		if ( function_exists( 'wpcom_discover_tab_enabled' ) && wpcom_discover_tab_enabled() && in_array( $tab, array( '', WPCOM_DISCOVER_TAB ), true ) ) {
-			return wpcom_discover_screen_url( array( 'tab' => WPCOM_DISCOVER_TAB ) );
+			return wpcom_marketplace_url( array( 'tab' => WPCOM_DISCOVER_TAB ) );
 		}
 
 		return wpcom_marketplace_tab_url();
 	}
 
-	// add_query_arg() does not encode values.
-	return add_query_arg(
+	return wpcom_marketplace_url(
 		array(
-			's'    => rawurlencode( $term ),
+			's'    => $term,
 			'tab'  => 'search',
 			'type' => 'term',
-		),
-		self_admin_url( 'plugin-install.php' )
+		)
 	);
 }
 

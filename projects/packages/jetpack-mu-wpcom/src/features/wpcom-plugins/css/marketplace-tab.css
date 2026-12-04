@@ -180,17 +180,17 @@
 		position: relative;
 		inset: auto;
 		grid-area: 1 / 2;
-		width: 160px;
+		inline-size: 160px;
 	}
 
 	.plugin-card:has(.wpcom-marketplace-card__upgrade) .plugin-action-buttons {
-		margin-bottom: 0;
+		margin-block-end: 0;
 	}
 
 	/* "More Details" hangs below, so the button alone sets the row height. */
 	.plugin-card:has(.wpcom-marketplace-card__upgrade) .plugin-action-buttons li + li {
 		position: absolute;
-		top: 100%;
+		inset-block-start: 100%;
 		inset-inline-end: 0;
 	}
 }

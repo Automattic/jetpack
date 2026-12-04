@@ -63,7 +63,7 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 			);
 		}
 		set_transient( Marketplace_Catalog::LIST_CACHE_KEY, $catalog, HOUR_IN_SECONDS );
-		set_transient( WPCOM_DISCOVER_CACHE_PREFIX . 'featured', array( 'woocommerce', 'gravityforms', 'mailpoet', 'zero-bs-crm', 'astra-pro', 'google-site-kit', 'desktop-mode' ), HOUR_IN_SECONDS );
+		set_site_transient( WPCOM_DISCOVER_CACHE_PREFIX . 'featured', array( 'woocommerce', 'gravityforms', 'mailpoet', 'zero-bs-crm', 'astra-pro', 'google-site-kit', 'desktop-mode' ), HOUR_IN_SECONDS );
 	}
 
 	/**

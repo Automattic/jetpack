@@ -256,13 +256,17 @@ function wpcom_marketplace_needs_plan() {
 const WPCOM_MARKETPLACE_TERM = 'monthly';
 
 /**
- * The term a card prices and sells at: WPCOM_MARKETPLACE_TERM, or yearly for a product without it.
+ * The term a card prices and sells at: WPCOM_MARKETPLACE_TERM when the product has it with a price, or yearly.
+ *
+ * One answer for both, so the card never shows one term's price over the other term's checkout.
  *
  * @param array $card Normalized product data.
  * @return string 'monthly' or 'yearly'.
  */
 function wpcom_marketplace_checkout_term( array $card ) {
-	return '' !== (string) ( $card['wpcom_pricing'][ WPCOM_MARKETPLACE_TERM ]['slug'] ?? '' ) ? WPCOM_MARKETPLACE_TERM : 'yearly';
+	$term = $card['wpcom_pricing'][ WPCOM_MARKETPLACE_TERM ] ?? array();
+
+	return '' !== (string) ( $term['slug'] ?? '' ) && '' !== (string) ( $term['price'] ?? '' ) ? WPCOM_MARKETPLACE_TERM : 'yearly';
 }
 
 /**
@@ -328,7 +332,7 @@ function wpcom_marketplace_price_rows( array $card ) {
 		);
 	}
 
-	$by_month = 'monthly' === wpcom_marketplace_checkout_term( $card ) && '' !== $monthly;
+	$by_month = 'monthly' === wpcom_marketplace_checkout_term( $card );
 
 	$headline = sprintf(
 		'<span class="wpcom-marketplace-card__amount">%s</span> <span class="wpcom-marketplace-card__per">/%s</span>',
@@ -455,7 +459,19 @@ function wpcom_marketplace_card_button( array $card, $back_url = '' ) {
  * @return string
  */
 function wpcom_marketplace_tab_url() {
-	return add_query_arg( 'tab', WPCOM_MARKETPLACE_TAB, self_admin_url( 'plugin-install.php' ) );
+	return wpcom_marketplace_url( array( 'tab' => WPCOM_MARKETPLACE_TAB ) );
+}
+
+/**
+ * A URL with query args, each one encoded. Simple sites point plugin-install.php at their own screen.
+ *
+ * @param array  $args Query args.
+ * @param string $url  Where to add them: the Add Plugins screen when empty.
+ * @return string
+ */
+function wpcom_marketplace_url( array $args, $url = '' ) {
+	// add_query_arg() does not encode values.
+	return add_query_arg( array_map( 'rawurlencode', $args ), '' === $url ? self_admin_url( 'plugin-install.php' ) : $url );
 }
 
 /**
