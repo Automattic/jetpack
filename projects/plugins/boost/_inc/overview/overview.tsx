@@ -126,6 +126,7 @@ function OverviewContent( {
 	const showSingleDate = recordedDayCount === 1 && hasOlderHistory === false;
 	const queryClient = useQueryClient();
 	const online = isSiteOnline();
+	const isAskAgentEnabled = Jetpack_Boost.featureFlags?.[ 'boost-ask-your-agent' ] === true;
 	const isLoading = scoreState.status === 'loading';
 	const scoreCardRef = useRef< HTMLDivElement >( null );
 	const { slot, isAboveViewport } = useScoreCardVisibility( scoreCardRef, isVisible && online );
@@ -299,6 +300,7 @@ function OverviewContent( {
 					error={ scoreState.error }
 					onRetry={ () => onRefresh( 'score_card' ) }
 					isVisible={ isVisible }
+					askAgentUrl={ isAskAgentEnabled ? scoreState.measuredUrl : undefined }
 				/>
 			</div>
 			<ScoreAlert

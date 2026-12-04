@@ -1,6 +1,14 @@
 /* eslint-disable testing-library/prefer-user-event */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { RenderResult } from '@testing-library/react';
+import { speak } from '@wordpress/a11y';
+import { recordBoostEvent } from '../../app/assets/src/js/lib/utils/analytics';
 import ScoreCards from './score-cards';
+
+jest.mock( '../../app/assets/src/js/lib/utils/analytics', () => ( {
+	recordBoostEvent: jest.fn(),
+} ) );
+jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 
 test( 'the Overall popover shows its summary and grade ranges, closes on Escape, and returns focus', async () => {
 	render(
@@ -438,3 +446,184 @@ test.each( [ 'How the overall grade is calculated', 'About points' ] )(
 		await expect( screen.findByRole( 'dialog' ) ).resolves.toBeVisible();
 	}
 );
+
+describe( 'Ask your agent', () => {
+	const scores = {
+		current: { desktop: 91, mobile: 0 },
+		noBoost: { desktop: 70, mobile: 0 },
+		isStale: false,
+	};
+	const askAgentUrl = 'https://example.org/shop/';
+	const writeText = jest.fn();
+	const surface = { surface: 'speed_score_card' };
+
+	beforeEach( () => {
+		jest.mocked( recordBoostEvent ).mockClear();
+		jest.mocked( speak ).mockClear();
+		writeText.mockReset().mockResolvedValue( undefined );
+		Object.defineProperty( navigator, 'clipboard', { value: { writeText }, configurable: true } );
+	} );
+
+	function openPreview() {
+		fireEvent.click( screen.getByRole( 'button', { name: 'Ask your agent' } ) );
+		return screen.findByRole( 'dialog', { name: 'Ask your agent about your site speed' } );
+	}
+
+	test( 'adds no button or header class without a measured page', () => {
+		const { container } = render( <ScoreCards scores={ scores } /> );
+		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- The header has no role of its own.
+		const header = container.querySelector< HTMLElement >(
+			'.jetpack-boost-overview__scores-header'
+		)!;
+		expect( header ).not.toHaveClass( 'jetpack-boost-overview__scores-header--with-action' );
+		expect( within( header ).queryAllByRole( 'button' ) ).toHaveLength( 0 );
+	} );
+
+	test( 'copies the prompt shown in the preview and records one event per open and per copy', async () => {
+		render( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
+		const dialog = within( await openPreview() );
+		const { value } = dialog.getByRole( 'textbox', { name: 'Prompt' } ) as HTMLTextAreaElement;
+		expect( value ).toContain( `Page measured: ${ askAgentUrl }` );
+		expect( value ).toContain( 'Mobile score: 0' );
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Copy prompt' } ) );
+		await waitFor( () => expect( dialog.getByRole( 'button', { name: 'Copied' } ) ).toBeVisible() );
+		expect( writeText ).toHaveBeenCalledWith( value );
+		expect( jest.mocked( recordBoostEvent ).mock.calls ).toEqual( [
+			[ 'ask_agent_preview_opened', surface ],
+			[ 'ask_agent_prompt_copied', surface ],
+		] );
+	} );
+
+	test( 'selects the text and explains the shortcut when the browser blocks copying', async () => {
+		writeText.mockRejectedValue( new Error( 'Not allowed' ) );
+		render( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
+		const dialog = within( await openPreview() );
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Copy prompt' } ) );
+		const prompt = dialog.getByRole( 'textbox', { name: 'Prompt' } ) as HTMLTextAreaElement;
+		// The dialog may already have focused the field on open, so wait for the selection instead.
+		await waitFor( () => expect( prompt.selectionEnd ).toBe( prompt.value.length ) );
+		expect( prompt.selectionStart ).toBe( 0 );
+		expect( prompt ).toHaveFocus();
+		expect( dialog.getByText( 'Your browser blocked copying' ) ).toBeVisible();
+		expect( prompt ).toHaveAccessibleDescription( 'Press Ctrl+C or ⌘C to copy this text.' );
+		expect( speak ).toHaveBeenCalledWith( 'Your browser blocked copying', 'assertive' );
+		expect( dialog.getByRole( 'button', { name: 'Copy prompt' } ) ).toBeVisible();
+		expect( jest.mocked( recordBoostEvent ).mock.calls ).toEqual( [
+			[ 'ask_agent_preview_opened', surface ],
+		] );
+	} );
+
+	test.each( [
+		[ 'the scores are stale', { scores: { ...scores, isStale: true } } ],
+		[ 'a speed test is running', { isRunning: true } ],
+		[ 'cached scores are loading', { isLoading: true } ],
+		[ 'a refresh failed and old scores remain', { error: new Error( 'Refresh failed' ) } ],
+		[ 'the first test failed', { error: new Error( 'Timed out' ), hasScores: false } ],
+		[ 'no scores exist yet', { hasScores: false } ],
+	] )( 'is hidden when %s', ( _state, props ) => {
+		render( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } { ...props } /> );
+		expect( screen.queryByRole( 'button', { name: 'Ask your agent' } ) ).not.toBeInTheDocument();
+	} );
+
+	test( 'keeps the prompt from when the dialog opened after the without-Boost scores finish measuring', async () => {
+		const { rerender } = render(
+			<ScoreCards scores={ { ...scores, noBoostPending: true } } askAgentUrl={ askAgentUrl } />
+		);
+		const dialog = within( await openPreview() );
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Copy prompt' } ) );
+		await waitFor( () => expect( dialog.getByRole( 'button', { name: 'Copied' } ) ).toBeVisible() );
+		rerender( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
+		const { value } = dialog.getByRole( 'textbox', { name: 'Prompt' } ) as HTMLTextAreaElement;
+		expect( value ).toBe( writeText.mock.calls[ 0 ][ 0 ] );
+		expect( value ).not.toContain( 'Without Jetpack Boost' );
+		fireEvent.keyDown( screen.getByRole( 'dialog' ), { key: 'Escape' } );
+		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+		const reopened = within( await openPreview() );
+		expect(
+			( reopened.getByRole( 'textbox', { name: 'Prompt' } ) as HTMLTextAreaElement ).value
+		).toContain( 'Without Jetpack Boost' );
+	} );
+
+	test.each( [
+		[ 'the dialog is open', 'the Your site speed heading', 'Prompt' ],
+		[ 'the Ask your agent button has focus', 'the Your site speed heading', 'Ask your agent' ],
+		[ 'another card control has focus', 'that control', 'About points' ],
+	] )(
+		'when cached scores start loading while %s, focus ends on %s',
+		async ( _state, end, start ) => {
+			const { rerender } = render( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
+			const focused =
+				start === 'Prompt'
+					? within( await openPreview() ).getByRole( 'textbox', { name: start } )
+					: screen.getAllByRole( 'button', { name: start } )[ 0 ];
+			act( () => focused.focus() );
+			rerender( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } isLoading /> );
+			expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+			expect(
+				end === 'the Your site speed heading'
+					? screen.getByRole( 'heading', { name: 'Your site speed' } )
+					: focused
+			).toHaveFocus();
+		}
+	);
+
+	test.each<
+		[
+			string,
+			( resolve: () => void, reject: ( error: Error ) => void ) => void,
+			( rerender: RenderResult[ 'rerender' ] ) => void,
+			unknown[][],
+		]
+	>( [
+		[
+			'a copy that succeeds after the dialog closed is recorded but not shown or announced',
+			resolve => resolve(),
+			() => fireEvent.keyDown( screen.getByRole( 'dialog' ), { key: 'Escape' } ),
+			[
+				[ 'ask_agent_preview_opened', surface ],
+				[ 'ask_agent_prompt_copied', surface ],
+				[ 'ask_agent_preview_opened', surface ],
+			],
+		],
+		[
+			'a copy that is blocked after the dialog closed is not recorded, shown or announced',
+			( _resolve, reject ) => reject( new Error( 'Not allowed' ) ),
+			() => fireEvent.keyDown( screen.getByRole( 'dialog' ), { key: 'Escape' } ),
+			[
+				[ 'ask_agent_preview_opened', surface ],
+				[ 'ask_agent_preview_opened', surface ],
+			],
+		],
+		[
+			'a copy that succeeds after cached scores start loading is recorded but not shown or announced',
+			resolve => resolve(),
+			rerender =>
+				rerender( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } isLoading /> ),
+			[
+				[ 'ask_agent_preview_opened', surface ],
+				[ 'ask_agent_prompt_copied', surface ],
+				[ 'ask_agent_preview_opened', surface ],
+			],
+		],
+	] )( '%s', async ( _name, settle, end, expectedEvents ) => {
+		let finish!: () => void;
+		writeText.mockReturnValue(
+			new Promise< void >( ( resolve, reject ) => {
+				finish = () => settle( resolve, reject );
+			} )
+		);
+		const { rerender } = render( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
+		const dialog = within( await openPreview() );
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Copy prompt' } ) );
+		end( rerender );
+		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+		await act( async () => finish() );
+		expect( speak ).not.toHaveBeenCalled();
+		rerender( <ScoreCards scores={ scores } askAgentUrl={ askAgentUrl } /> );
+		const reopened = within( await openPreview() );
+		expect( reopened.getByRole( 'button', { name: 'Copy prompt' } ) ).toBeVisible();
+		expect( reopened.queryByText( 'Copied' ) ).not.toBeInTheDocument();
+		expect( reopened.queryByText( 'Your browser blocked copying' ) ).not.toBeInTheDocument();
+		expect( jest.mocked( recordBoostEvent ).mock.calls ).toEqual( expectedEvents );
+	} );
+} );

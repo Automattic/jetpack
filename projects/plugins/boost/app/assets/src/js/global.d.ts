@@ -38,6 +38,9 @@ declare global {
 			[ key: string ]: string;
 		};
 		developmentFeatures: string[];
+		featureFlags?: {
+			'boost-ask-your-agent'?: boolean;
+		};
 	};
 
 	const jpTracksAJAX: {

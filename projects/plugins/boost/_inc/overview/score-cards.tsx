@@ -6,6 +6,7 @@ import { Button, Card, Notice, Popover, VisuallyHidden } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import IndeterminateProgress from '../../app/assets/src/js/features/ui/indeterminate-progress/indeterminate-progress';
+import AskAgentDialog from './ask-agent-dialog';
 import GradeExplanation from './grade-explanation';
 import { getProgressMessage } from './lib/progress-message';
 import { getOverallScoreTier, getScoreDisplayState } from './lib/score-utils';
@@ -26,6 +27,8 @@ type Props = {
 	isVisible?: boolean;
 	isScoreReady?: boolean;
 	headingRef?: RefObject< HTMLHeadingElement >;
+	/** Measured page for the "Ask your agent" prompt; leave unset to hide the button. */
+	askAgentUrl?: string;
 };
 
 export default function ScoreCards( {
@@ -39,22 +42,36 @@ export default function ScoreCards( {
 	isVisible = true,
 	isScoreReady = false,
 	headingRef,
+	askAgentUrl,
 }: Props ) {
 	const internalTitleRef = useRef< HTMLHeadingElement >( null );
 	const titleRef = headingRef ?? internalTitleRef;
 	const hasFocus = useRef( false );
 	const displayState = getScoreDisplayState( { isRunning, hasScores, error } );
 	const showOverlay = displayState === 'generating';
+	// Only a settled, current score is worth asking about.
+	const askAgentShownUrl =
+		displayState === 'scores' && ! isLoading && ! scores.isStale ? askAgentUrl : undefined;
 	const percent = useEstimatedPercent( showOverlay ? progress : undefined );
 	const [ announceCalculating, setAnnounceCalculating ] = useState( false );
 	useEffect( () => {
 		setAnnounceCalculating( Boolean( showOverlay ) );
 	}, [ showOverlay ] );
+	const isAskAgentShown = Boolean( askAgentShownUrl );
+	const wasAskAgentShown = useRef( isAskAgentShown );
 	useLayoutEffect( () => {
-		if ( showOverlay && hasFocus.current ) {
-			titleRef.current?.focus();
+		const title = titleRef.current;
+		// If the "Ask your agent" button disappears while it or its dialog has focus, focus falls to
+		// the page body; move it to the heading instead.
+		const lostAskFocus =
+			wasAskAgentShown.current &&
+			! isAskAgentShown &&
+			title?.ownerDocument.activeElement === title?.ownerDocument.body;
+		wasAskAgentShown.current = isAskAgentShown;
+		if ( ( showOverlay || lostAskFocus ) && hasFocus.current ) {
+			title?.focus();
 		}
-	}, [ showOverlay, titleRef ] );
+	}, [ showOverlay, isAskAgentShown, titleRef ] );
 	const { current } = scores;
 	const grade = getScoreLetter( current.mobile, current.desktop );
 	const errorMessage =
@@ -185,10 +202,15 @@ export default function ScoreCards( {
 				hasFocus.current = false;
 			} }
 		>
-			<Card.Header className="jetpack-boost-overview__scores-header">
+			<Card.Header
+				className={ clsx( 'jetpack-boost-overview__scores-header', {
+					'jetpack-boost-overview__scores-header--with-action': askAgentShownUrl,
+				} ) }
+			>
 				<Card.Title render={ <h2 ref={ titleRef } tabIndex={ -1 } /> }>
 					{ __( 'Your site speed', 'jetpack-boost' ) }
 				</Card.Title>
+				{ askAgentShownUrl && <AskAgentDialog url={ askAgentShownUrl } scores={ scores } /> }
 			</Card.Header>
 			{ body }
 		</Card.Root>

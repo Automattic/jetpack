@@ -23,6 +23,7 @@
 		"automattic/jetpack-config": "@dev",
 		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-device-detection": "@dev",
+		"automattic/jetpack-feature-flags": "@dev",
 		"automattic/jetpack-image-cdn": "@dev",
 		"automattic/jetpack-menu-badges": "@dev",
 		"automattic/jetpack-my-jetpack": "@dev",

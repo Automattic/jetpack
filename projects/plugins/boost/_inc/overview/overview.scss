@@ -46,6 +46,14 @@
 	border-block-end: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral);
 }
 
+.jetpack-boost-overview__scores-header--with-action {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--wpds-dimension-gap-sm);
+}
+
 .jetpack-boost-overview__score-icon {
 	inline-size: var(--wpds-dimension-size-xs);
 	block-size: var(--wpds-dimension-size-xs);
