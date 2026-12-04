@@ -244,6 +244,17 @@ describe( 'useBulkFeatureSwitch', () => {
 			[ { type: 'plugin', slug: 'jetpack-protect', message: 'Nope.' } ],
 			'2 features deactivated. Also deactivated the Jetpack Boost plugin.',
 		],
+		[
+			'no plugin for a feature its module switched off',
+			[
+				{
+					...moduleState( 'stats', 'active' ),
+					feature: { slug: 'stats', name: 'Stats', plugin_name: 'Jetpack Stats' },
+				} as FeatureState,
+			],
+			[],
+			'3 features deactivated. Also deactivated the Jetpack Boost plugin.',
+		],
 	] )(
 		'names %s, unless the feature already carries its name',
 		async ( _label, extra, failed, notice ) => {
