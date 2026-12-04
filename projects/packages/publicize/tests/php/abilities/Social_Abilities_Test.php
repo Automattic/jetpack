@@ -89,7 +89,7 @@ class Social_Abilities_Test extends BaseTestCase {
 		return $id;
 	}
 
-	public function test_register_abilities_registers_the_three_slugs_in_the_social_category(): void {
+	public function test_register_abilities_registers_every_slug_in_the_social_category(): void {
 		if ( ! function_exists( 'wp_register_ability' ) ) {
 			$this->markTestSkipped( 'Abilities API not available.' );
 		}
@@ -115,10 +115,13 @@ class Social_Abilities_Test extends BaseTestCase {
 		remove_all_filters( 'jetpack_social_abilities_should_load' );
 	}
 
-	public function test_annotations_mark_share_and_delete_destructive(): void {
+	public function test_annotations_mark_reads_readonly_and_share_and_delete_destructive(): void {
 		$abilities = Social_Abilities::get_abilities();
 
-		$this->assertTrue( $abilities['jetpack-social/get-connections']['meta']['annotations']['readonly'] );
+		foreach ( array( 'jetpack-social/get-connections', 'jetpack-social/get-share-history', 'jetpack-social/get-scheduled-shares' ) as $slug ) {
+			$this->assertTrue( $abilities[ $slug ]['meta']['annotations']['readonly'], $slug );
+			$this->assertFalse( $abilities[ $slug ]['meta']['annotations']['destructive'], $slug );
+		}
 		foreach ( array( 'jetpack-social/share-post', 'jetpack-social/delete-connection' ) as $slug ) {
 			$this->assertFalse( $abilities[ $slug ]['meta']['annotations']['readonly'], $slug );
 			$this->assertTrue( $abilities[ $slug ]['meta']['annotations']['destructive'], $slug );
@@ -612,5 +615,272 @@ class Social_Abilities_Test extends BaseTestCase {
 
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( 'jetpack_social_rest_forbidden', $result->get_error_code() );
+	}
+
+	public function test_get_share_history_asks_the_route_for_the_post_and_trims_fields(): void {
+		$this->fake_rest(
+			array(
+				'done'   => true,
+				'shares' => array(
+					array(
+						'status'          => 'success',
+						'message'         => 'https://example.social/p/1',
+						'timestamp'       => 1764547200,
+						'service'         => 'mastodon',
+						'connection_id'   => '11',
+						'external_id'     => 'abc',
+						'external_name'   => '@me',
+						'profile_picture' => 'https://example.social/me.png',
+						'profile_link'    => 'https://example.social/@me',
+						'wpcom_user_id'   => 5,
+					),
+				),
+			)
+		);
+
+		$this->login( 'administrator' );
+		$post_id = $this->make_post();
+
+		$result = Social_Abilities::get_share_history( array( 'post_id' => $post_id ) );
+
+		$this->assertSame( 'GET', $this->requests[0]->get_method() );
+		$this->assertSame( '/wpcom/v2/publicize/share-status', $this->requests[0]->get_route() );
+		$this->assertSame( $post_id, $this->requests[0]->get_param( 'post_id' ) );
+		$this->assertSame(
+			array(
+				'post_id' => $post_id,
+				'total'   => 1,
+				'shares'  => array(
+					array(
+						'status'        => 'success',
+						'message'       => 'https://example.social/p/1',
+						'shared_at'     => '2025-12-01T00:00:00+00:00',
+						'service_name'  => 'mastodon',
+						'connection_id' => 11,
+						'external_name' => '@me',
+						'profile_link'  => 'https://example.social/@me',
+					),
+				),
+			),
+			$result
+		);
+	}
+
+	public static function provide_scheduled_share_post_filters(): array {
+		return array(
+			'one post'       => array( true ),
+			'the whole site' => array( false ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_scheduled_share_post_filters
+	 *
+	 * @param bool $for_post Whether the call names a post.
+	 */
+	#[DataProvider( 'provide_scheduled_share_post_filters' )]
+	public function test_get_scheduled_shares_only_filters_by_post_when_asked( bool $for_post ): void {
+		$expected = $for_post ? $this->make_post() : null;
+		$input    = $for_post ? array( 'post_id' => $expected ) : array();
+		$this->fake_rest(
+			array(
+				array(
+					'blog_id'       => 9,
+					'connection_id' => 11,
+					'id'            => 7,
+					'ID'            => 7,
+					'message'       => 'Soon',
+					'post_id'       => 42,
+					'share_date'    => '2025-12-01T00:00:00+00:00',
+					'timestamp'     => 1764547200,
+					'wpcom_user_id' => 5,
+				),
+			)
+		);
+
+		$result = Social_Abilities::get_scheduled_shares( $input );
+
+		$this->assertSame( '/wpcom/v2/publicize/scheduled-actions', $this->requests[0]->get_route() );
+		$this->assertSame( $expected, $this->requests[0]->get_param( 'post_id' ) );
+		$this->assertSame(
+			array(
+				'total'            => 1,
+				'truncated'        => false,
+				'scheduled_shares' => array(
+					array(
+						'id'            => 7,
+						'post_id'       => 42,
+						'connection_id' => 11,
+						'message'       => 'Soon',
+						'scheduled_at'  => '2025-12-01T00:00:00+00:00',
+					),
+				),
+			),
+			$result
+		);
+	}
+
+	public function test_get_scheduled_shares_says_when_the_wpcom_limit_was_reached(): void {
+		$this->fake_rest( array_fill( 0, 100, array( 'timestamp' => 1764547200 ) ) );
+
+		$this->assertTrue( Social_Abilities::get_scheduled_shares()['truncated'] );
+	}
+
+	public function test_get_scheduled_shares_for_a_missing_post_is_a_404_like_share_history(): void {
+		$this->fake_rest( array() );
+
+		$missing = Social_Abilities::get_scheduled_shares( array( 'post_id' => 999999 ) );
+
+		$this->assertSame( 'jetpack_social_post_not_found', $missing->get_error_code() );
+		$this->assertSame( array( 'status' => 404 ), $missing->get_error_data() );
+		$this->assertCount( 0, $this->requests );
+	}
+
+	public static function provide_paged_reads(): array {
+		return array(
+			'share history'    => array( 'get_share_history', 'shares', 'shared_at' ),
+			'scheduled shares' => array( 'get_scheduled_shares', 'scheduled_shares', 'scheduled_at' ),
+		);
+	}
+
+	/**
+	 * Answer the list route behind $method with $items.
+	 *
+	 * @param string $method Execute callback.
+	 * @param array  $items  Items the route returns.
+	 */
+	private function fake_list_rest( string $method, array $items ): void {
+		$this->fake_rest( 'get_share_history' === $method ? array( 'shares' => $items ) : $items );
+	}
+
+	/**
+	 * @dataProvider provide_paged_reads
+	 *
+	 * @param string $method   Execute callback.
+	 * @param string $list_key Key of the list in the result.
+	 * @param string $date_key Key of the date in each item.
+	 */
+	#[DataProvider( 'provide_paged_reads' )]
+	public function test_list_reads_return_one_page_in_order_and_the_total( string $method, string $list_key, string $date_key ): void {
+		$this->login( 'administrator' );
+		$post_id = $this->make_post();
+		// WordPress.com returns at most 100 scheduled shares.
+		$count = 'get_scheduled_shares' === $method ? 100 : 150;
+		$items = array();
+		for ( $i = 0; $i < $count; $i++ ) {
+			$items[] = array(
+				'id'            => $i + 1,
+				'connection_id' => 11,
+				'post_id'       => $post_id,
+				'timestamp'     => 1764547200 + $i,
+			);
+		}
+		// The share-status route sorts for us; the scheduled-actions route does not.
+		$this->fake_list_rest( $method, 'get_scheduled_shares' === $method ? array_reverse( $items ) : $items );
+
+		$default = Social_Abilities::$method( array( 'post_id' => $post_id ) );
+		$capped  = Social_Abilities::$method(
+			array(
+				'post_id'  => $post_id,
+				'per_page' => 500,
+			)
+		);
+		$second  = Social_Abilities::$method(
+			array(
+				'post_id'  => $post_id,
+				'per_page' => 30,
+				'page'     => 2,
+			)
+		);
+		$beyond  = Social_Abilities::$method(
+			array(
+				'post_id' => $post_id,
+				'page'    => PHP_INT_MAX,
+			)
+		);
+
+		$this->assertSame( $count, $default['total'] );
+		$this->assertCount( 20, $default[ $list_key ] );
+		$this->assertCount( 100, $capped[ $list_key ], 'per_page is held to 100.' );
+		$this->assertSame( gmdate( 'c', 1764547200 + 30 ), $second[ $list_key ][0][ $date_key ] );
+		$this->assertSame( array(), $beyond[ $list_key ], 'A page past the end is empty, not a crash.' );
+	}
+
+	/**
+	 * @dataProvider provide_paged_reads
+	 *
+	 * @param string $method   Execute callback.
+	 * @param string $list_key Key of the list in the result.
+	 * @param string $date_key Key of the date in each item.
+	 */
+	#[DataProvider( 'provide_paged_reads' )]
+	public function test_list_reads_give_a_null_date_without_a_timestamp( string $method, string $list_key, string $date_key ): void {
+		$this->login( 'administrator' );
+		$this->fake_list_rest( $method, array( array( 'connection_id' => 11 ) ) );
+
+		$result = Social_Abilities::$method( array( 'post_id' => $this->make_post() ) );
+
+		$this->assertNull( $result[ $list_key ][0][ $date_key ] );
+	}
+
+	public static function provide_list_methods(): array {
+		return array(
+			'share history'    => array( 'get_share_history' ),
+			'scheduled shares' => array( 'get_scheduled_shares' ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_list_methods
+	 *
+	 * @param string $method Execute callback.
+	 */
+	#[DataProvider( 'provide_list_methods' )]
+	public function test_list_reads_pass_a_route_refusal_to_the_caller( string $method ): void {
+		$this->login( 'administrator' );
+		$this->fake_rest( new WP_Error( 'rest_forbidden', 'Nope.', array( 'status' => 403 ) ) );
+
+		$result = Social_Abilities::$method( array( 'post_id' => $this->make_post() ) );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'jetpack_social_rest_forbidden', $result->get_error_code() );
+	}
+
+	public function test_get_share_history_for_a_missing_post_is_a_404_and_for_a_draft_a_400(): void {
+		$this->login( 'administrator' );
+		$this->fake_rest( array( 'shares' => array() ) );
+		// get_post( 0 ) answers with the global post, which is not the post that was asked for.
+		$GLOBALS['post'] = get_post( $this->make_post() );
+
+		$missing = Social_Abilities::get_share_history( array( 'post_id' => 999999 ) );
+		$zero    = Social_Abilities::get_share_history( array( 'post_id' => 0 ) );
+		$draft   = Social_Abilities::get_share_history( array( 'post_id' => $this->make_post( 'draft' ) ) );
+		unset( $GLOBALS['post'] );
+
+		$this->assertSame( 'jetpack_social_post_not_found', $missing->get_error_code() );
+		$this->assertSame( array( 'status' => 404 ), $missing->get_error_data() );
+		$this->assertSame( 'jetpack_social_post_not_found', $zero->get_error_code() );
+		$this->assertSame( 'jetpack_social_not_published', $draft->get_error_code() );
+		$this->assertSame( array( 'status' => 400 ), $draft->get_error_data() );
+		$this->assertCount( 0, $this->requests );
+	}
+
+	public function test_get_share_history_is_for_posts_the_user_can_edit(): void {
+		$theirs      = $this->make_post();
+		$their_draft = $this->make_post( 'draft' );
+		$this->login( 'author' );
+		$mine = $this->make_post();
+		$this->fake_rest( array( 'shares' => array() ) );
+
+		$allowed   = Social_Abilities::get_share_history( array( 'post_id' => $mine ) );
+		$forbidden = Social_Abilities::get_share_history( array( 'post_id' => $theirs ) );
+		$draft     = Social_Abilities::get_share_history( array( 'post_id' => $their_draft ) );
+
+		$this->assertSame( 0, $allowed['total'] );
+		$this->assertInstanceOf( WP_Error::class, $forbidden );
+		$this->assertSame( 'jetpack_social_cannot_view_share_history', $forbidden->get_error_code() );
+		$this->assertSame( array( 'status' => 403 ), $forbidden->get_error_data() );
+		$this->assertSame( 'jetpack_social_cannot_view_share_history', $draft->get_error_code(), 'A draft the user cannot edit is not reported as a draft.' );
+		$this->assertCount( 1, $this->requests, 'Only the allowed post reaches the route.' );
 	}
 }

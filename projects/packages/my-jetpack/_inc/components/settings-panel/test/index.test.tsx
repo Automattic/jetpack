@@ -78,6 +78,28 @@ describe( 'SettingsPanel', () => {
 		expect( screen.getByText( 'Entry settings' ) ).toBeInTheDocument();
 	} );
 
+	it( 'does not open a settings entry the plan lacks, whose settings it cannot read', () => {
+		mockSearch = { configure: 'entry-test' };
+		mockEntries = [
+			{
+				slug: 'entry-test',
+				name: 'Entry Test',
+				description: '',
+				status: 'inactive',
+				upgrade: {
+					path: '',
+					name: 'WordPress.com',
+					url: 'https://wordpress.com/setup/plan-upgrade',
+				},
+			},
+		];
+		entrySettings[ 'entry-test' ] = () => <p>Entry settings</p>;
+		render( <SettingsPanel /> );
+
+		expect( screen.queryByText( 'Entry settings' ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Failed to get feature settings' ) ).toBeInTheDocument();
+	} );
+
 	it( 'shows the fallback for a module with no settings of its own', () => {
 		render( <SettingsPanel /> );
 

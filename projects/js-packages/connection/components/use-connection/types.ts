@@ -62,6 +62,8 @@ export interface UserConnectionData {
 		displayName?: string;
 		/** The viewer's local email address. */
 		email?: string;
+		/** Whether the viewer holds a WordPress.com user token. */
+		isConnected?: boolean;
 		isMaster?: boolean;
 		permissions?: ConnectionUserPermissions;
 		possibleAccountErrors?: Record< string, unknown >;
@@ -74,6 +76,8 @@ export interface UserConnectionData {
 export interface RegistrationError {
 	message?: string;
 	response?: { code?: string; message?: string; data?: unknown };
+	/** The HTTP status of the site's answer; absent when the request never completed. */
+	status?: number;
 	[ key: string ]: unknown;
 }
 
