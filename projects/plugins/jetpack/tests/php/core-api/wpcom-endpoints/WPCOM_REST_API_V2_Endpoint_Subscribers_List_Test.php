@@ -507,6 +507,7 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 					'filters'        => array( 'paid' ),
 					'search'         => 'example.com',
 					'expected_count' => 12,
+					'cancel_paid'    => false,
 				),
 				JSON_UNESCAPED_SLASHES
 			)
@@ -527,7 +528,7 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 				'filters'        => array( 'paid' ),
 				'search'         => 'example.com',
 				'expected_count' => 12,
-				'cancel_paid'    => true,
+				'cancel_paid'    => false,
 			),
 			json_decode( (string) $captured['body'], true )
 		);
@@ -547,7 +548,15 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 
 		$request = new WP_REST_Request( Requests::POST, '/wpcom/v2/subscribers/bulk-remove' );
 		$request->set_header( 'content_type', 'application/json' );
-		$request->set_body( wp_json_encode( array( 'expected_count' => 3 ), JSON_UNESCAPED_SLASHES ) );
+		$request->set_body(
+			wp_json_encode(
+				array(
+					'expected_count' => 3,
+					'cancel_paid'    => true,
+				),
+				JSON_UNESCAPED_SLASHES
+			)
+		);
 
 		$response = $this->server->dispatch( $request );
 
@@ -602,7 +611,15 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 
 		$request = new WP_REST_Request( Requests::POST, '/wpcom/v2/subscribers/bulk-remove' );
 		$request->set_header( 'content_type', 'application/json' );
-		$request->set_body( wp_json_encode( array( 'expected_count' => 12 ), JSON_UNESCAPED_SLASHES ) );
+		$request->set_body(
+			wp_json_encode(
+				array(
+					'expected_count' => 12,
+					'cancel_paid'    => true,
+				),
+				JSON_UNESCAPED_SLASHES
+			)
+		);
 
 		$response = $this->server->dispatch( $request );
 
@@ -690,7 +707,10 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 			'start'  => array(
 				Requests::POST,
 				'/wpcom/v2/subscribers/bulk-remove',
-				array( 'expected_count' => 5 ),
+				array(
+					'expected_count' => 5,
+					'cancel_paid'    => true,
+				),
 				'Could not start removing subscribers.',
 			),
 			'status' => array(

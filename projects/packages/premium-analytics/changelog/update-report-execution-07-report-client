@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Dashboard: Do not retry a report failure that its widget marks as final.

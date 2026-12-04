@@ -612,7 +612,7 @@ class Client {
 	 *
 	 * Each request is signed, filtered, proxied and reported like one sent through `wpcom_json_api_request_as_blog()`.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.20.0
 	 *
 	 * @param array $requests Requests keyed by the caller: `path`, and optionally `version`, `args` and `base_api_path`
 	 *                        as `wpcom_json_api_request_as_blog()` takes them. The method is always GET.
@@ -662,7 +662,7 @@ class Client {
 	/**
 	 * Whether `wpcom_json_api_get_multiple_as_blog()` sends its requests in parallel here, rather than one by one.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.20.0
 	 *
 	 * @return bool
 	 */

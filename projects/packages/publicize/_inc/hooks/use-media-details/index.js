@@ -44,7 +44,8 @@ const getMediaDetails = async media => {
 
 	let metaData = {
 		mime: media.mime_type,
-		fileSize: media.media_details.filesize,
+		// WordPress 7.0+ exposes `filesize` and reads it from disk when the metadata lacks it.
+		fileSize: media.filesize ?? media.media_details?.filesize,
 		length: media.media_details?.length,
 	};
 

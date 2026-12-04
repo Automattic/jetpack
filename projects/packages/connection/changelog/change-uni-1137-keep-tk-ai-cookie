@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Tracks: Keep an existing unprefixed tk_ai cookie instead of replacing it with a new anonymous ID.

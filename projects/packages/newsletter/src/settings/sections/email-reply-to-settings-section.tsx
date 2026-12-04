@@ -10,7 +10,7 @@ import {
 	useRef,
 	useState,
 } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _x, sprintf } from '@wordpress/i18n';
 import { published } from '@wordpress/icons';
 import { store as noticesStore } from '@wordpress/notices';
 import {
@@ -455,8 +455,16 @@ export function EmailReplyToSettingsSection( {
 				/>
 				<Button disabled={ ! canSend } loading={ isSending } onClick={ handleSend }>
 					{ isReuse
-						? __( 'Use this address', 'jetpack-newsletter' )
-						: __( 'Send confirmation email', 'jetpack-newsletter' ) }
+						? _x(
+								'Use this address',
+								'switches back to the confirmed reply-to address',
+								'jetpack-newsletter'
+							)
+						: _x(
+								'Send confirmation email',
+								'emails a reply-to confirmation link',
+								'jetpack-newsletter'
+							) }
 				</Button>
 			</Stack>
 			{ fieldError && <ValidityIndicator type="invalid" message={ fieldError } /> }
