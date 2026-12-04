@@ -123,8 +123,12 @@ class Actions {
 		// When importing via cron, do not sync.
 		add_action( 'wp_cron_importer_hook', array( __CLASS__, 'set_is_importing_true' ), 1 );
 
-		// Sync connected user role changes to WordPress.com.
-		Users::init();
+		add_action( 'jetpack_user_authorized', array( __CLASS__, 'do_initial_sync' ), 10, 0 );
+
+		// Connection sends role changes itself; an older Connection still needs Sync to.
+		if ( ! method_exists( Jetpack_Connection::class, 'update_user_role_on_wpcom' ) ) {
+			Users::init();
+		}
 
 		// Publicize filter to prevent publicizing blacklisted post types.
 		add_filter( 'publicize_should_publicize_published_post', array( __CLASS__, 'prevent_publicize_blacklisted_posts' ), 10, 2 );
