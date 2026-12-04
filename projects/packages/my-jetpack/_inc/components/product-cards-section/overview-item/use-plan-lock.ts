@@ -28,7 +28,7 @@ type PlanLockState = {
  * @return {PlanLockState} The lock, null when the plan does not keep the product off, and whether that is still unknown.
  */
 const usePlanLock = ( slug: JetpackModuleWithCard, actionLabel: string ): PlanLockState => {
-	const { detail } = useProduct( slug );
+	const { detail, isLoading: isProductLoading } = useProduct( slug );
 	const { recordEvent } = useAnalytics();
 	const hostUrl = detail?.hostPurchaseUrl;
 	const moduleSlug = getProductModules()[ slug ] || slug;
@@ -37,7 +37,7 @@ const usePlanLock = ( slug: JetpackModuleWithCard, actionLabel: string ): PlanLo
 		( JETPACK_MODULES as readonly string[] ).includes( moduleSlug ) &&
 		canModuleLockProduct( detail ) &&
 		isJetpackPluginActive();
-	const { $module, isPending } = useSelect(
+	const { $module, isPending: isModulePending } = useSelect(
 		select => {
 			if ( ! asksModule ) {
 				return { $module: undefined, isPending: false };
@@ -53,6 +53,9 @@ const usePlanLock = ( slug: JetpackModuleWithCard, actionLabel: string ): PlanLo
 		},
 		[ asksModule, moduleSlug ]
 	);
+
+	// The page's own product data says whether a host may sell it, but not what, until the products request answers.
+	const isPending = ( isProductLoading && Boolean( detail?.hostMaySell ) ) || isModulePending;
 
 	if ( isPending || ! isProductPlanLocked( detail, $module ) ) {
 		return { lock: null, isPending };

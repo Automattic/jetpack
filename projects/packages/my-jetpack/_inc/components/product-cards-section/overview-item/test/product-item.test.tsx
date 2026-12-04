@@ -6,8 +6,10 @@ import useStatusAction from '../use-status-action';
 import type { MyJetpackModule } from '../../../../types';
 
 let mockName = 'AI';
-let mockStatus = 'active';
+let mockStatus: string | undefined = 'active';
 let mockHostPurchaseUrl: string | null | undefined;
+let mockHostMaySell: boolean | undefined;
+let mockProductsLoading = false;
 let mockModules: Record< string, Partial< MyJetpackModule > > = {};
 let mockModulesLoaded = true;
 let mockForcedOffReason: string | null = null;
@@ -18,8 +20,9 @@ jest.mock( '../../../../data/products/use-product', () => () => ( {
 		status: mockStatus,
 		manageUrl: 'https://example.org/manage',
 		hostPurchaseUrl: mockHostPurchaseUrl,
+		hostMaySell: mockHostMaySell,
 	},
-	isLoading: false,
+	isLoading: mockProductsLoading,
 } ) );
 jest.mock( '../../../../data/products/use-products-by-ownership', () => () => ( {
 	data: { ownedProducts: [ 'jetpack-ai', 'videopress' ] },
@@ -107,6 +110,8 @@ describe( 'ProductOverviewItem, for a product the plan cannot run', () => {
 		mockName = 'VideoPress';
 		mockModules = { videopress: notSupported };
 		mockModulesLoaded = true;
+		mockHostMaySell = undefined;
+		mockProductsLoading = false;
 		mockForcedOffReason = null;
 	} );
 
@@ -189,6 +194,25 @@ describe( 'ProductOverviewItem, for a product the plan cannot run', () => {
 		expect( screen.queryByText( 'Loading…' ) !== null ).toBe( pending );
 		expect( screen.queryByText( locked ) ).not.toBeInTheDocument();
 	} );
+
+	it.each( [
+		[ 'busies', true ],
+		[ 'keeps', false ],
+	] )(
+		'%s its action while products load, where a host may sell it: %s',
+		( _name, hostMaySell ) => {
+			mockStatus = undefined;
+			mockHostPurchaseUrl = undefined;
+			mockHostMaySell = hostMaySell;
+			mockProductsLoading = true;
+			renderVideoPress();
+
+			const action = screen.getByRole( hostMaySell ? 'button' : 'link', {
+				name: 'Upload to VideoPress',
+			} );
+			expect( isDisabled( action ) ).toBe( hostMaySell );
+		}
+	);
 
 	it( 'says why a host forced it off instead', () => {
 		mockStatus = 'module_disabled';
