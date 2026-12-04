@@ -8,6 +8,7 @@
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Marketplace_Catalog;
 use Brain\Monkey\Functions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
@@ -59,11 +60,14 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		foreach (
 			array(
 				$this->card( 'usps', 'USPS Shipping Method' ),
+				$this->card( 'product-bundles', 'Product Bundles for WooCommerce' ),
+				$this->card( 'bookings-availability', 'Bookings Availability' ),
 				array_merge(
 					$this->card( 'bookings', 'Bookings', 'Take bookings, with shipping for physical rentals.' ),
 					array( 'requires_plugins' => array( 'woocommerce', 'woocommerce-payments' ) )
 				),
 				$this->card( 'table-rate', 'Table Rate Shipping' ),
+				$this->card( 'woocommerce-subscriptions', 'WooCommerce Subscriptions' ),
 				$this->card( 'yoast', 'Yoast SEO Premium' ),
 			) as $card
 		) {
@@ -95,18 +99,21 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	/**
 	 * A keyword search's results, as core's plugin API returns them.
 	 *
-	 * @param string[] $slugs WordPress.org slugs.
+	 * @param string[] $plugins WordPress.org slugs, or names keyed by slug.
 	 * @return object
 	 */
-	private function results( array $slugs ) {
+	private function results( array $plugins ) {
+		$list = array();
+		foreach ( $plugins as $slug => $name ) {
+			$list[] = is_string( $slug ) ? array(
+				'slug' => $slug,
+				'name' => $name,
+			) : array( 'slug' => $name );
+		}
+
 		return (object) array(
-			'info'    => array( 'results' => count( $slugs ) ),
-			'plugins' => array_map(
-				function ( $slug ) {
-					return array( 'slug' => $slug );
-				},
-				$slugs
-			),
+			'info'    => array( 'results' => count( $list ) ),
+			'plugins' => $list,
 		);
 	}
 
@@ -150,11 +157,31 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A name match outranks a description match, and the catalog's sales order holds within each.
+	 * Search terms, and the Marketplace matches they bring up in order.
+	 *
+	 * @return array[]
 	 */
-	public function test_matches_rank_the_name_first_then_sales() {
-		$this->assertSame( array( 'usps', 'table-rate' ), array_column( wpcom_marketplace_search_matches( 'Shipping', 2 ), 'slug' ) );
-		$this->assertSame( array( 'usps', 'table-rate', 'bookings' ), array_column( wpcom_marketplace_search_matches( 'shipping', 5 ), 'slug' ) );
+	public static function provide_search_matches() {
+		return array(
+			'name before description, then sales'  => array( 'Shipping', 2, array( 'usps', 'table-rate' ) ),
+			'description matches after the name'   => array( 'shipping', 5, array( 'usps', 'table-rate', 'bookings' ) ),
+			'exact name before a longer one'       => array( 'bookings', 2, array( 'bookings', 'bookings-availability' ) ),
+			'name start before a name containing'  => array( 'woocommerce', 5, array( 'woocommerce-subscriptions', 'product-bundles' ) ),
+			'exact slug, which no name contains'   => array( 'table-rate', 2, array( 'table-rate' ) ),
+		);
+	}
+
+	/**
+	 * Exact slug or name first, then a name starting with the term, containing it, and the description.
+	 *
+	 * @dataProvider provide_search_matches
+	 * @param string   $term     Search term.
+	 * @param int      $limit    How many to return at most.
+	 * @param string[] $expected Slugs, in order.
+	 */
+	#[DataProvider( 'provide_search_matches' )]
+	public function test_matches_rank_by_match_quality_then_sales( $term, $limit, $expected ) {
+		$this->assertSame( $expected, array_column( wpcom_marketplace_search_matches( $term, $limit ), 'slug' ) );
 	}
 
 	/**
@@ -166,16 +193,54 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Matches lead the first page, and a WordPress.org copy of one is not listed twice.
+	 * Search terms, WordPress.org's first page for them, and that page with our matches spliced in.
+	 *
+	 * @return array[]
 	 */
-	public function test_matches_lead_the_first_page_of_a_keyword_search() {
-		$result = wpcom_marketplace_splice_search_results(
-			$this->results( array( 'flexible-shipping', 'usps' ) ),
-			'query_plugins',
-			(object) array( 'search' => 'shipping' )
+	public static function provide_spliced_searches() {
+		return array(
+			'ours lead, without the WordPress.org copy'   => array(
+				'shipping',
+				array( 'flexible-shipping', 'usps' ),
+				array( 'usps', 'table-rate', 'flexible-shipping' ),
+			),
+			'exact WordPress.org slug stays first'        => array(
+				' WooCommerce',
+				array( 'woocommerce', 'woocommerce-payments' ),
+				array( 'woocommerce', 'woocommerce-subscriptions', 'product-bundles', 'woocommerce-payments' ),
+			),
+			'exact WordPress.org name stays first'        => array(
+				'yoast seo',
+				array(
+					'wordpress-seo'    => 'Yoast SEO',
+					'seo-by-rank-math' => 'Rank Math SEO',
+				),
+				array( 'wordpress-seo', 'yoast', 'seo-by-rank-math' ),
+			),
+			'exact Marketplace name before an exact one'  => array(
+				'WooCommerce Subscriptions',
+				array(
+					'subscriptions-lite' => 'WooCommerce Subscriptions',
+					'woocommerce'        => 'WooCommerce',
+				),
+				array( 'woocommerce-subscriptions', 'subscriptions-lite', 'woocommerce' ),
+			),
 		);
+	}
 
-		$this->assertSame( array( 'usps', 'table-rate', 'flexible-shipping' ), array_column( $result->plugins, 'slug' ) );
+	/**
+	 * Matches lead the first page, after a WordPress.org plugin that is exactly what was searched for.
+	 *
+	 * @dataProvider provide_spliced_searches
+	 * @param string   $term     Search term.
+	 * @param string[] $org      WordPress.org results, as results() takes them.
+	 * @param string[] $expected Slugs, in order.
+	 */
+	#[DataProvider( 'provide_spliced_searches' )]
+	public function test_matches_lead_the_first_page_of_a_keyword_search( $term, $org, $expected ) {
+		$result = wpcom_marketplace_splice_search_results( $this->results( $org ), 'query_plugins', (object) array( 'search' => $term ) );
+
+		$this->assertSame( $expected, array_column( $result->plugins, 'slug' ) );
 	}
 
 	/**
