@@ -152,6 +152,54 @@ class Rest_Onboarding_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Data provider for what leaving setup does with the defaults the wizard held back.
+	 *
+	 * @return array
+	 */
+	public static function provide_held_module_cases() {
+		return array(
+			'a skip switches them on'                      => array( 'skipped', true, array( 'stats', 'subscriptions' ) ),
+			'a finish leaves them to the switches'         => array( 'completed', true, array() ),
+			'a finish without an owner still applied them' => array( 'completed', false, array() ),
+		);
+	}
+
+	/**
+	 * A skip gives the site Jetpack's usual defaults, less any module that isn't available; a finish does not.
+	 *
+	 * @dataProvider provide_held_module_cases
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param string   $outcome   How the user left setup.
+	 * @param bool     $has_owner Whether the site has a connected owner.
+	 * @param string[] $expected  The modules active afterwards.
+	 */
+	#[DataProvider( 'provide_held_module_cases' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_leaving_setup_settles_the_held_back_modules( $outcome, $has_owner, $expected ) {
+		$user_id = $this->log_in_as_admin();
+		if ( $has_owner ) {
+			$this->connect_owner( $user_id );
+		} else {
+			$this->connect_site_only();
+		}
+		add_filter(
+			'jetpack_get_available_standalone_modules',
+			function () {
+				return array( 'stats', 'subscriptions' );
+			}
+		);
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, array( 'stats', 'blaze', 'subscriptions' ), false );
+
+		REST_Onboarding::settle( $this->settle_request( $outcome ) );
+
+		$this->assertSame( $expected, array_values( (array) Jetpack_Options::get_option( 'active_modules', array() ) ) );
+		$this->assertFalse( get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
 	 * Build a settle request for the given outcome.
 	 *
 	 * @param string $outcome How the user left setup.

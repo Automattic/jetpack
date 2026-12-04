@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\My_Jetpack;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Modules;
 
 /**
  * Registers the REST route that settles the setup flow.
@@ -66,6 +67,7 @@ class REST_Onboarding {
 	 */
 	public static function settle( $request ) {
 		$outcome    = $request->get_param( 'outcome' );
+		$requested  = $outcome;
 		$connection = new Connection_Manager();
 
 		// Accepting the terms registers the site, and My Jetpack requires at least that much.
@@ -88,6 +90,12 @@ class REST_Onboarding {
 			update_option( Initializer::ONBOARDING_COMPLETED_OPTION, true, false );
 		}
 
+		// A finish already applied the user's switches; a skip never reached them.
+		if ( 'skipped' === $requested ) {
+			self::activate_held_modules();
+		}
+		delete_option( Initializer::ONBOARDING_HELD_MODULES_OPTION );
+
 		// Recorded for a skip as well as a finish: someone who has been all the way
 		// through should not be offered it again on their next visit either.
 		update_user_option( get_current_user_id(), Initializer::ONBOARDING_DISMISSED_USER_OPTION, true );
@@ -99,5 +107,27 @@ class REST_Onboarding {
 				'settled'   => true,
 			)
 		);
+	}
+
+	/**
+	 * Switch on the default modules the wizard's connection held back for the features step.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	private static function activate_held_modules() {
+		$held = get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, array() );
+		if ( ! is_array( $held ) || ! $held ) {
+			return;
+		}
+
+		$modules   = new Modules();
+		$available = $modules->get_available();
+		foreach ( $held as $slug ) {
+			if ( is_string( $slug ) && in_array( $slug, $available, true ) ) {
+				$modules->activate( $slug, false, false );
+			}
+		}
 	}
 }
