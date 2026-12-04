@@ -1030,6 +1030,10 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_email_opens_stats_single( $req ) {
+		if ( ! $this->can_view_post_stats( $req->get_param( 'post_id' ) ) ) {
+			return $this->get_unknown_post_error();
+		}
+
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'client':
 			case 'device':
@@ -1060,6 +1064,10 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_email_clicks_stats_single( $req ) {
+		if ( ! $this->can_view_post_stats( $req->get_param( 'post_id' ) ) ) {
+			return $this->get_unknown_post_error();
+		}
+
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'client':
 			case 'device':
@@ -1092,6 +1100,10 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_email_stats_time_series( $req ) {
+		if ( ! $this->can_view_post_stats( $req->get_param( 'post_id' ) ) ) {
+			return $this->get_unknown_post_error();
+		}
+
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'opens':
 			case 'clicks':
