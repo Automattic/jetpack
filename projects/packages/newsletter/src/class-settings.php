@@ -51,6 +51,11 @@ class Settings {
 	const OVERVIEW_FEATURE_FLAG = 'newsletter-overview';
 
 	/**
+	 * Feature flag for the custom reply-to address option. Off until WordPress.com's confirmation flow ships.
+	 */
+	const CUSTOM_REPLY_TO_FEATURE_FLAG = 'newsletter-custom-reply-to';
+
+	/**
 	 * Whether the class has been initialized
 	 *
 	 * @var boolean
@@ -82,6 +87,15 @@ class Settings {
 			array(
 				'default'     => true,
 				'description' => 'Enable the Newsletter Overview and Stats tabs.',
+				'owner'       => 'jetpack-newsletter',
+			)
+		);
+
+		Feature_Flags::register(
+			self::CUSTOM_REPLY_TO_FEATURE_FLAG,
+			array(
+				'default'     => false,
+				'description' => 'Let site admins send newsletter replies to a confirmed email address of their choice.',
 				'owner'       => 'jetpack-newsletter',
 			)
 		);
@@ -444,6 +458,8 @@ class Settings {
 			'subscriberManagementUrl'         => $this->get_subscriber_management_url( $wp_admin_subscriber_management_enabled, $is_wpcom, $site_suffix, $blog_id ),
 			'subscriberManagementEnabled'     => (bool) $wp_admin_subscriber_management_enabled,
 			'overviewEnabled'                 => Feature_Flags::is_enabled( self::OVERVIEW_FEATURE_FLAG ),
+			'customReplyToEnabled'            => Feature_Flags::is_enabled( self::CUSTOM_REPLY_TO_FEATURE_FLAG ),
+			'replyToEmail'                    => $this->get_reply_to_email(),
 			'isSubscriptionSiteEditSupported' => $is_block_theme,
 			'setupPaymentPlansUrl'            => $setup_payment_plan_url,
 			'isSitePublic'                    => ! $status->is_private_site() && ! $status->is_coming_soon(),
@@ -451,6 +467,16 @@ class Settings {
 		);
 
 		return $data;
+	}
+
+	/**
+	 * The site's stored confirmed reply-to address.
+	 *
+	 * @return string The address, or an empty string.
+	 */
+	private function get_reply_to_email() {
+		$email = get_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION, '' );
+		return is_string( $email ) && is_email( $email ) ? $email : '';
 	}
 
 	/**
