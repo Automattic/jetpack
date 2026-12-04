@@ -174,12 +174,15 @@ class Reply_To_Controller extends WP_REST_Controller {
 	 * @return array|WP_Error
 	 */
 	public function send_confirmation( $request ) {
-		// WordPress.com treats the confirmation as cancelled once the site's saved option differs from this.
+		// WordPress.com cancels the confirmation once the saved option differs from `reply_to`, and uses
+		// `site_email` to decide whether re-entering the confirmed address should repair the site's copy.
+		$state = $this->local_state();
 		return $this->request_wpcom(
 			'POST',
 			array(
-				'email'    => $request->get_param( 'email' ),
-				'reply_to' => $this->local_state()['reply_to'],
+				'email'      => $request->get_param( 'email' ),
+				'reply_to'   => $state['reply_to'],
+				'site_email' => $state['email'],
 			)
 		);
 	}
@@ -232,10 +235,12 @@ class Reply_To_Controller extends WP_REST_Controller {
 	 * @return array
 	 */
 	private function local_state() {
-		$email = get_option( self::REPLY_TO_EMAIL_OPTION, '' );
+		$email    = get_option( self::REPLY_TO_EMAIL_OPTION, '' );
+		$reply_to = get_option( self::REPLY_TO_OPTION, 'comment' );
 
 		return array(
-			'reply_to' => (string) get_option( self::REPLY_TO_OPTION, 'comment' ),
+			// An empty or unknown value behaves as the default, `comment`.
+			'reply_to' => in_array( $reply_to, array( 'comment', 'author', 'no-reply', 'custom' ), true ) ? $reply_to : 'comment',
 			'email'    => is_string( $email ) && is_email( $email ) ? $email : '',
 		);
 	}

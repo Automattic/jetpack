@@ -135,7 +135,8 @@ class Reply_To_Controller_Test extends BaseTestCase {
 
 	public function test_send_confirmation_tells_wpcom_the_saved_reply_to() {
 		$this->connect_user( $this->login_as_admin() );
-		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'no-reply' );
+		update_option( Reply_To_Controller::REPLY_TO_OPTION, '' );
+		update_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION, 'old@example.com' );
 		$body = null;
 		add_filter(
 			'pre_http_request',
@@ -157,8 +158,9 @@ class Reply_To_Controller_Test extends BaseTestCase {
 
 		$this->assertSame(
 			array(
-				'email'    => 'hello@example.com',
-				'reply_to' => 'no-reply',
+				'email'      => 'hello@example.com',
+				'reply_to'   => 'comment',
+				'site_email' => 'old@example.com',
 			),
 			$body
 		);
