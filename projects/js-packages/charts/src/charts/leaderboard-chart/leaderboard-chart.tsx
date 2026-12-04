@@ -433,11 +433,11 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 		if ( ! shouldFitRows || ! needsOverflow || ! getOverflowEntry || ! data ) {
 			return undefined;
 		}
-		return getOverflowEntry(
-			data.filter(
-				( _, index ) => ! rowSlots[ index ].tail && rowSlots[ index ].position >= fittedCount
-			)
+		// Empty for one render when the data shrinks, until the rows are measured again.
+		const hidden = data.filter(
+			( _, index ) => ! rowSlots[ index ].tail && rowSlots[ index ].position >= fittedCount
 		);
+		return hidden.length > 0 ? getOverflowEntry( hidden ) : undefined;
 	}, [ shouldFitRows, needsOverflow, getOverflowEntry, data, rowSlots, fittedCount ] );
 
 	// The overflow row draws against the rows' scale without setting it, so their bars keep their length.

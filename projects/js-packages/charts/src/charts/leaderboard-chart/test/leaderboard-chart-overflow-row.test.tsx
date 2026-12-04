@@ -227,6 +227,18 @@ describe( 'LeaderboardChart fitRows overflow row', () => {
 		onError.mockRestore();
 	} );
 
+	it( 'asks for no overflow entry when the data shrinks to rows that fit', () => {
+		layout = mockLayout( heightOfRows( 3 ) );
+		const getEntry = jest.fn( getOverflowEntry );
+		const props = { fitRows: true, valueFormatter, getOverflowEntry: getEntry };
+
+		const { rerender } = render( <LeaderboardChart data={ makeData( 8 ) } { ...props } /> );
+		rerender( <LeaderboardChart data={ makeData( 2 ) } { ...props } /> );
+
+		expect( getEntry ).not.toHaveBeenCalledWith( [] );
+		expect( shownRows() ).toEqual( [ 'Row 0', 'Row 1' ] );
+	} );
+
 	it( 'brings the rows back after a box too short for any of them grows again', () => {
 		layout = mockLayout( ROW_HEIGHT / 2 );
 
