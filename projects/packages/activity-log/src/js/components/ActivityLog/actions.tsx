@@ -2,6 +2,7 @@ import { Icon } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { backup } from '@wordpress/icons';
 import { useMemo } from 'react';
+import { backupsHidden } from '../../config';
 import type { Activity } from './types';
 import type { Action } from '@wordpress/dataviews';
 
@@ -53,7 +54,10 @@ export function useActivityActions( {
 			icon: <Icon icon={ backup } />,
 			isEligible: item =>
 				Boolean(
-					item.activityIsRewindable && item.rewindId && ( restoreUrlTemplate || calypsoSlug )
+					! backupsHidden &&
+					item.activityIsRewindable &&
+					item.rewindId &&
+					( restoreUrlTemplate || calypsoSlug )
 				),
 			callback: async items => {
 				const item = items[ 0 ];
