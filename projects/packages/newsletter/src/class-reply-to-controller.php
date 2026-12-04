@@ -229,7 +229,7 @@ class Reply_To_Controller extends WP_REST_Controller {
 		);
 
 		if ( is_wp_error( $response ) ) {
-			$is_token_error = in_array( $response->get_error_code(), array( 'missing_token', 'no_possible_tokens', 'no_user_tokens', 'malformed_token' ), true );
+			$is_token_error = in_array( $response->get_error_code(), array( 'missing_token', 'no_possible_tokens', 'no_user_tokens', 'no_token_for_user', 'malformed_token' ), true );
 			return new WP_Error( $response->get_error_code(), $response->get_error_message(), array( 'status' => $is_token_error ? 400 : 502 ) );
 		}
 
