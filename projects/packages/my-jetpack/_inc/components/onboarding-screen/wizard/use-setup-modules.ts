@@ -246,6 +246,8 @@ export function useApplySetupModules() {
 			setIsApplying( true );
 
 			const results: SetupModuleResult[] = [];
+			// Set once the site can't be asked about a failed switch; the rest would only wait as long.
+			let stalled = false;
 
 			try {
 				// One at a time: the queue serializes them anyway, and a module that fails
@@ -256,12 +258,18 @@ export function useApplySetupModules() {
 					// not be counted as though it had: the finish screen reports what this
 					// run did, and a run that sent no request did nothing.
 					const changed = want !== module.activated;
-					let ok = changed ? await requestModuleSwitch( toggleModule, module.slug, want ) : true;
+					let ok = ! changed;
 
-					// False can mean the store's follow-up read failed or the queue gave up on a
-					// request still running, so ask the site before reporting "Not changed".
-					if ( ! ok ) {
-						ok = ( await readModuleActive( module.slug ) ) === want;
+					if ( changed && ! stalled ) {
+						ok = await requestModuleSwitch( toggleModule, module.slug, want );
+
+						// False can mean the store's follow-up read failed or the queue gave up on a
+						// request still running, so ask the site before reporting "Not changed".
+						if ( ! ok ) {
+							const active = await readModuleActive( module.slug );
+							stalled = active === null;
+							ok = active === want;
+						}
 					}
 
 					results.push( { slug: module.slug, name: module.name, wanted: want, ok, changed } );

@@ -145,6 +145,36 @@ describe( 'Applying the wizard’s switches', () => {
 		}
 	} );
 
+	it( 'reports the rest as failed, without asking, once a switch hangs', async () => {
+		jest.useFakeTimers();
+		mockRequestModuleSwitch.mockResolvedValue( false );
+		let finish: () => void = () => {};
+		queueActivationRequest( () => new Promise< void >( resolve => ( finish = resolve ) ) );
+		const { result } = renderHook( () => useApplySetupModules() );
+		try {
+			let results;
+			await act( async () => {
+				const running = result.current.apply(
+					[ module( 'stats', false ), module( 'monitor', false ), module( 'ai', true ) ],
+					{ stats: true, monitor: true, ai: true }
+				);
+				await jest.advanceTimersByTimeAsync( 10_000 );
+				results = await running;
+			} );
+
+			expect( mockRequestModuleSwitch ).toHaveBeenCalledTimes( 1 );
+			expect( results ).toEqual( [
+				{ slug: 'stats', name: 'stats', wanted: true, ok: false, changed: true },
+				{ slug: 'monitor', name: 'monitor', wanted: true, ok: false, changed: true },
+				{ slug: 'ai', name: 'ai', wanted: true, ok: true, changed: false },
+			] );
+		} finally {
+			jest.useRealTimers();
+			finish();
+			await queueActivationRequest( () => Promise.resolve() );
+		}
+	} );
+
 	it( 'never asks to move a module the host forces', async () => {
 		const { result } = renderHook( () => useApplySetupModules() );
 
