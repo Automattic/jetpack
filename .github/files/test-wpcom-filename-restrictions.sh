@@ -2,8 +2,6 @@
 
 set -eo pipefail
 
-source "$GITHUB_WORKSPACE/trunk/.github/files/gh-funcs.sh"
-
 # Based on Automattic/pre-receive-hooks/blob/b3ca8ab/main-pre-receive-hooks.sh (050_stop_underscores)
 IGNORE_UNDERSCORE_RULE_FOR='bin/wp-cli|bin/wp-cli-wpcom|wp-includes/sodium_compat|wp-content/plugins/glotpress|.phabricator-linter|wp-content/lib/nosara/ThriftSQL.src/ThriftGenerated/|wp-content/lib/aws/vendor/|wp-content/plugins/woocommerce/|wp-content/plugins/woocommerce-payments/|wp-content/plugins/woocommerce-subscriptions/|wp-content/plugins/p2(-wpcom)?|wp-content/lib/google/|wp-content/plugins/woo-gutenberg-products-block/vendor/|/autoload_|/vendor/composer/|wp-content/a8c-plugins/one-offs/a8cmaileditor/|docs/vendor/'
 function check_underscores {
@@ -51,7 +49,6 @@ function onexit {
 	if ! "$FINISHED"; then
 		OUTPUT+=( "💣 The testing script exited unexpectedly." )
 	fi
-	gh_set_output info "$( printf "%s\n" "${OUTPUT[@]}" )"
 	printf "%s\n" "${OUTPUT[@]}" >> "$GITHUB_STEP_SUMMARY"
 }
 trap "onexit" EXIT
@@ -65,7 +62,7 @@ function failed {
 
 # Adapted from projects/github-actions/push-to-mirrors/push-to-mirrors.sh
 echo "::group::Fetching commits for Upstream-Ref matching"
-cd "$GITHUB_WORKSPACE/commit"
+cd "$GITHUB_WORKSPACE/monorepo"
 # GitHub may not have an up-to-date git
 UPSTREAM_REF_SINCE=2024-04-10
 ARGS=()
