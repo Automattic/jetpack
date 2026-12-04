@@ -229,42 +229,42 @@ describe( 'useBulkFeatureSwitch', () => {
 		[
 			'one plugin it switched off',
 			[],
+			[],
 			'2 features deactivated. Also deactivated the Jetpack Boost plugin.',
 		],
 		[
 			'every plugin it switched off',
 			[ pluginState( 'jetpack-videopress', 'active', 'Jetpack VideoPress' ) ],
+			[],
 			'3 features deactivated. Also deactivated these plugins: Jetpack Boost, Jetpack VideoPress.',
 		],
 		[
 			'no plugin the site could not switch off',
 			[ pluginState( 'jetpack-protect', 'active', 'Jetpack Protect' ) ],
+			[ { type: 'plugin', slug: 'jetpack-protect', message: 'Nope.' } ],
 			'2 features deactivated. Also deactivated the Jetpack Boost plugin.',
 		],
-	] )( 'names %s, unless the feature already carries its name', async ( _label, extra, notice ) => {
-		mockApiFetch.mockImplementation( () =>
-			settled(
-				extra.some( state => state.feature.slug === 'jetpack-protect' )
-					? [ { type: 'plugin', slug: 'jetpack-protect', message: 'Nope.' } ]
-					: []
-			)
-		);
-		const sameName = {
-			...pluginState( 'akismet', 'active' ),
-			feature: { slug: 'akismet', name: 'Akismet Anti-spam', plugin_name: 'Akismet Anti-spam' },
-		} as FeatureState;
+	] )(
+		'names %s, unless the feature already carries its name',
+		async ( _label, extra, failed, notice ) => {
+			mockApiFetch.mockImplementation( () => settled( failed ) );
+			const sameName = {
+				...pluginState( 'akismet', 'active' ),
+				feature: { slug: 'akismet', name: 'Akismet Anti-spam', plugin_name: 'Akismet Anti-spam' },
+			} as FeatureState;
 
-		const { result } = renderBulk();
+			const { result } = renderBulk();
 
-		await act( () =>
-			result.current.bulk.run(
-				[ pluginState( 'jetpack-boost', 'active', 'Jetpack Boost' ), sameName, ...extra ],
-				false
-			)
-		);
+			await act( () =>
+				result.current.bulk.run(
+					[ pluginState( 'jetpack-boost', 'active', 'Jetpack Boost' ), sameName, ...extra ],
+					false
+				)
+			);
 
-		expect( mockSuccess ).toHaveBeenCalledWith( notice, { type: 'snackbar' } );
-	} );
+			expect( mockSuccess ).toHaveBeenCalledWith( notice, { type: 'snackbar' } );
+		}
+	);
 
 	it( 'resolves to the features that failed, so they can be kept for a retry', async () => {
 		mockApiFetch.mockImplementation( () =>
