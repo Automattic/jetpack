@@ -48,6 +48,29 @@ class FileExtractorTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests that a ZIP64 archive, whose entry offsets live in the ZIP64 extra field, is extracted
+	 * and consumed, and that an archive without a central directory is reported as unreadable.
+	 */
+	public function test_extract_zip64_and_invalid_archives() {
+		$dir = get_temp_dir() . uniqid( 'wpcomsh-extract-' );
+		mkdir( $dir );
+		copy( __DIR__ . '/fixtures/zip64-offsets.zip', $dir . '/zip64.zip' );
+		file_put_contents( $dir . '/invalid.zip', 'not a zip archive' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+
+		$zip64   = FileExtractor::extract( $dir . '/zip64.zip', $dir . '/dest' );
+		$invalid = FileExtractor::extract( $dir . '/invalid.zip', $dir . '/dest-invalid' );
+		$content = file_get_contents( $dir . '/dest/wp-content/plugins/b/b.php' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$size    = filesize( $dir . '/zip64.zip' );
+		$this->rmdir( $dir );
+		$this->delete_folders( $dir );
+
+		$this->assertTrue( $zip64 );
+		$this->assertSame( "<?php // b\n", $content );
+		$this->assertSame( 0, $size );
+		$this->assertSame( 'zipfile_open_failure', $invalid->get_error_code() );
+	}
+
+	/**
 	 * Tests that an extraction failure reports the underlying reason.
 	 */
 	public function test_extract_zip_failure_includes_reason() {

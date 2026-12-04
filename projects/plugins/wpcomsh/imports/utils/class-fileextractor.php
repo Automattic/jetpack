@@ -58,7 +58,7 @@ class FileExtractor {
 	 */
 	private static function extract_zip( string $file, string $destination ) {
 		$offsets = self::zip_entry_offsets( $file );
-		if ( is_wp_error( $offsets ) ) {
+		if ( $offsets instanceof WP_Error ) {
 			return $offsets;
 		}
 
