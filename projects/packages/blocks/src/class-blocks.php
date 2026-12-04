@@ -168,6 +168,19 @@ class Blocks {
 			if ( ! $block_type || empty( $block_type->style_handles ) ) {
 				continue;
 			}
+
+			/**
+			 * Filters whether a block's front-end style loads only where it renders, rather than site-wide, when on-demand block assets are off.
+			 *
+			 * @since $$next-version$$
+			 *
+			 * @param bool   $only_where_rendered Whether to load the style only where the block renders. Default true.
+			 * @param string $block_name          Block name, e.g. `jetpack/contact-form`.
+			 */
+			if ( ! apply_filters( 'jetpack_block_styles_only_where_rendered', true, $name ) ) {
+				continue;
+			}
+
 			$block_type->view_style_handles = array_values( array_unique( array_merge( $block_type->style_handles, $block_type->view_style_handles ) ) );
 			$block_type->style_handles      = array();
 		}
