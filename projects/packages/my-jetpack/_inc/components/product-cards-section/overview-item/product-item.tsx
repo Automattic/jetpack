@@ -4,6 +4,7 @@ import useProduct from '../../../data/products/use-product';
 import useAnalytics from '../../../hooks/use-analytics';
 import { hostSellsNothing } from '../../../utils/host-sells-nothing';
 import useOverviewLoadEvent from './use-overview-load-event';
+import usePlanLock from './use-plan-lock';
 import useStatusAction from './use-status-action';
 import OverviewItem, { isHealthyStatus } from '.';
 import type { OverviewItemLink, OverviewItemProps } from '.';
@@ -26,7 +27,8 @@ type ProductOverviewItemProps = {
 };
 
 /**
- * An Overview item for a product: its value or status, its main link, and an upgrade link on a free plan.
+ * An Overview item for a product: its value or status, its main link, and an upgrade link on a free plan
+ * or beside the disabled link of a product the plan can't run.
  *
  * @param {ProductOverviewItemProps} props - Component props.
  * @return {import('react').JSX.Element} The item.
@@ -50,13 +52,15 @@ const ProductOverviewItem: FC< ProductOverviewItemProps > = ( {
 	const name = nameOverride ?? productName;
 	const isLoading = isProductLoading || isValueLoading;
 	const { recordEvent } = useAnalytics();
+	/* translators: %s is a product name, such as Social. */
+	const activateLabel = sprintf( __( 'Activate %s', 'jetpack-my-jetpack' ), name );
 	const { action: statusAction, forcedOffReason } = useStatusAction(
 		slug,
-		/* translators: %s is a product name, such as Social. */
-		sprintf( __( 'Activate %s', 'jetpack-my-jetpack' ), name ),
+		activateLabel,
 		null,
 		name
 	);
+	const planLock = usePlanLock( slug, activateLabel );
 	useOverviewLoadEvent( slug, isLoading, loadTracks );
 
 	let action: OverviewItemLink | undefined = statusAction;
@@ -92,6 +96,7 @@ const ProductOverviewItem: FC< ProductOverviewItemProps > = ( {
 			upgrade={ upgrade }
 			isLoading={ isLoading }
 			forcedOffReason={ forcedOffReason }
+			planLock={ planLock }
 			statusLabel={ statusLabel }
 			error={ error }
 		/>

@@ -1,31 +1,51 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import useAnalytics from '../../../../hooks/use-analytics';
 import ProductOverviewItem from '../product-item';
 import useStatusAction from '../use-status-action';
+import type { MyJetpackModule } from '../../../../types';
 
+let mockName = 'AI';
 let mockStatus = 'active';
-let mockHostPurchaseUrl: string | undefined;
+let mockHostPurchaseUrl: string | null | undefined;
+let mockModules: Record< string, Partial< MyJetpackModule > > = {};
+let mockForcedOffReason: string | null = null;
 
 jest.mock( '../../../../data/products/use-product', () => () => ( {
 	detail: {
-		name: 'AI',
+		name: mockName,
 		status: mockStatus,
-		manageUrl: 'https://example.org/ai',
+		manageUrl: 'https://example.org/manage',
 		hostPurchaseUrl: mockHostPurchaseUrl,
 	},
 	isLoading: false,
 } ) );
 jest.mock( '../../../../data/products/use-products-by-ownership', () => () => ( {
-	data: { ownedProducts: [ 'jetpack-ai' ] },
+	data: { ownedProducts: [ 'jetpack-ai', 'videopress' ] },
 } ) );
 jest.mock( '../use-overview-load-event', () => () => undefined );
 jest.mock( '../use-status-action', () =>
-	jest.fn( () => ( {
-		action: { label: 'Activate AI', onClick: jest.fn() },
-		forcedOffReason: null,
+	jest.fn( ( _slug: string, label: string ) => ( {
+		action: { label, onClick: jest.fn() },
+		forcedOffReason: mockForcedOffReason,
 	} ) )
 );
+jest.mock( '@automattic/jetpack-shared-stores', () => ( { store: 'modules-store' } ) );
+jest.mock( '@wordpress/data', () => ( {
+	...jest.requireActual( '@wordpress/data' ),
+	useSelect: callback => callback( () => ( { getJetpackModules: () => mockModules } ) ),
+} ) );
+jest.mock( '../../../../utils/is-jetpack-plugin-active', () => ( {
+	isJetpackPluginActive: () => true,
+} ) );
 
 describe( 'ProductOverviewItem', () => {
+	beforeEach( () => {
+		mockName = 'AI';
+		mockModules = {};
+		mockForcedOffReason = null;
+	} );
+
 	it.each( [
 		[ 'active', 'Increase usage', undefined, [ 'More about AI' ] ],
 		[ 'can_upgrade', 'Increase usage', undefined, [ 'More about AI', 'Increase usage' ] ],
@@ -64,6 +84,91 @@ describe( 'ProductOverviewItem', () => {
 			'Activate Jetpack AI',
 			null,
 			'Jetpack AI'
+		);
+	} );
+} );
+
+describe( 'ProductOverviewItem, for a product the plan cannot run', () => {
+	const hostUrl = 'https://wordpress.com/setup/plan-upgrade?feature=videopress';
+	const locked = 'Not included in your plan';
+	const notSupported = { module: 'videopress', available: false, override: false as const };
+	// @wordpress/ui buttons stay focusable when disabled, so they carry `aria-disabled` instead.
+	const isDisabled = ( element: HTMLElement ) =>
+		element.hasAttribute( 'disabled' ) || element.getAttribute( 'aria-disabled' ) === 'true';
+	const renderVideoPress = () =>
+		render( <ProductOverviewItem slug="videopress" admin actionLabel="Upload to VideoPress" /> );
+
+	beforeEach( () => {
+		mockName = 'VideoPress';
+		mockModules = { videopress: notSupported };
+		mockForcedOffReason = null;
+	} );
+
+	it.each( [
+		[ 'needs_plan', hostUrl ],
+		[ 'needs_plan', '' ],
+		[ 'module_disabled', hostUrl ],
+		[ 'module_disabled', '' ],
+		[ 'can_upgrade', hostUrl ],
+	] )( 'disables its action when %s and the host sells %p', ( status, url ) => {
+		mockStatus = status;
+		mockHostPurchaseUrl = url;
+		renderVideoPress();
+
+		const activate = screen.getByRole( 'button', { name: 'Activate VideoPress' } );
+		expect( isDisabled( activate ) ).toBe( true );
+		expect( activate ).toHaveAccessibleDescription( locked );
+		expect(
+			screen.queryByRole( 'link', { name: 'Upgrade' } )?.getAttribute( 'href' ) ?? null
+		).toBe( url || null );
+		expect( screen.queryByText( 'Upload to VideoPress' ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ 'with no host answer', 'needs_plan', undefined, notSupported, 'Activate VideoPress' ],
+		[ 'with no host answer', 'module_disabled', undefined, notSupported, 'Activate VideoPress' ],
+		[ 'with no host answer', 'can_upgrade', undefined, notSupported, 'Upload to VideoPress' ],
+		[
+			'on a free tier the plan runs',
+			'can_upgrade',
+			hostUrl,
+			{ ...notSupported, available: true },
+			'Upload to VideoPress',
+		],
+	] )( 'keeps its working action %s: %s', ( _name, status, url, $module, action ) => {
+		mockStatus = status;
+		mockHostPurchaseUrl = url;
+		mockModules = { videopress: $module };
+		renderVideoPress();
+
+		expect( isDisabled( screen.getByText( action ) ) ).toBe( false );
+		expect( screen.queryByText( locked ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'says why a host forced it off instead', () => {
+		mockStatus = 'module_disabled';
+		mockHostPurchaseUrl = hostUrl;
+		mockForcedOffReason = 'Disabled by your host or site administrator';
+		renderVideoPress();
+
+		expect( screen.getByText( mockForcedOffReason ) ).toBeInTheDocument();
+		expect( screen.queryByText( locked ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'records the host’s Upgrade as the card’s', async () => {
+		mockStatus = 'needs_plan';
+		mockHostPurchaseUrl = hostUrl;
+		renderVideoPress();
+
+		const upgrade = screen.getByRole( 'link', { name: 'Upgrade' } );
+		// jsdom cannot navigate to another document.
+		upgrade.addEventListener( 'click', event => event.preventDefault() );
+		await userEvent.click( upgrade );
+
+		expect( jest.mocked( useAnalytics )().recordEvent ).toHaveBeenCalledWith(
+			'jetpack_myjetpack_product_card_add_click',
+			{ product: 'videopress' }
 		);
 	} );
 } );
