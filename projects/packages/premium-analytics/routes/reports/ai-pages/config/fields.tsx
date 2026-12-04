@@ -43,6 +43,14 @@ export function getAiPageFields(): Field< AiPageRecord >[] {
 				),
 		},
 		{
+			// Out of the view's columns; lets search match the path of a row that shows a title.
+			id: 'path',
+			label: __( 'URL', 'jetpack-premium-analytics-pkg' ),
+			enableGlobalSearch: true,
+			enableSorting: false,
+			getValue: ( { item } ) => item.path,
+		},
+		{
 			id: 'requests',
 			label: __( 'Requests', 'jetpack-premium-analytics-pkg' ),
 			getValue: ( { item } ) => item.requests,

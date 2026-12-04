@@ -41,6 +41,7 @@ function getRowId( item: AiPageRecord ): string {
 }
 
 const RECORDS_VIEW = {
+	fields: [ 'page', 'requests' ],
 	sort: { field: 'requests', direction: 'desc' as const },
 	layout: {
 		styles: {

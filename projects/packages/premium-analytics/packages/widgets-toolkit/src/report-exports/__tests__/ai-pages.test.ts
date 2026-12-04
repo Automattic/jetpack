@@ -28,10 +28,12 @@ describe( 'buildAiPageRecords', () => {
 		expect( buildAiPageRecords( [ { url: '/about/', requests: 3 } ] )[ 0 ].href ).toBeUndefined();
 	} );
 
-	it( 'shows an encoded path the way it reads', () => {
-		expect( buildAiPageRecords( [ { url: '/caf%C3%A9/', requests: 1 } ] )[ 0 ].label ).toBe(
-			'/café/'
-		);
+	it.each( [
+		[ 'the post title', { url: '/2026/11/hello/', title: 'Hello world' }, 'Hello world' ],
+		[ '"Home page" for an untitled /', { url: '/' }, 'Home page' ],
+		[ 'an untitled encoded path the way it reads', { url: '/caf%C3%A9/' }, '/café/' ],
+	] )( 'labels a row with %s', ( _, row, label ) => {
+		expect( buildAiPageRecords( [ { ...row, requests: 1 } ] )[ 0 ].label ).toBe( label );
 	} );
 } );
 
@@ -40,7 +42,9 @@ describe( 'aiPagesCsvExporter', () => {
 		jest.useFakeTimers();
 		queryClient.clear();
 		mockApiFetch.mockReset();
-		mockApiFetch.mockResolvedValue( [ { url: '/caf%C3%A9/', ai_requests: '120' } ] );
+		mockApiFetch.mockResolvedValue( [
+			{ url: '/caf%C3%A9/', ai_requests: '120', title: 'Café culture' },
+		] );
 	} );
 
 	afterEach( () => {
@@ -62,8 +66,8 @@ describe( 'aiPagesCsvExporter', () => {
 				.toCsvRows( items )
 				.map( row => columns.map( column => column.getValue( row ) ) ),
 		] ).toEqual( [
-			[ 'Page', 'Requests' ],
-			[ '/café/', 120 ],
+			[ 'Page', 'URL', 'Requests' ],
+			[ 'Café culture', '/café/', 120 ],
 		] );
 	} );
 } );
