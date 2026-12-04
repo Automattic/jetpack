@@ -60,6 +60,13 @@ const renderBulk = () => {
 const settled = ( failed: unknown[] = [] ) =>
 	Promise.resolve( { state: { features: [] }, failed } );
 
+// The batch's response, with these features' plugins off afterwards.
+const settledOff = ( failed: unknown[], off: string[] ) =>
+	Promise.resolve( {
+		state: { features: off.map( slug => ( { slug, plugin_status: 'inactive' } ) ) },
+		failed,
+	} );
+
 beforeEach( () => {
 	jest.clearAllMocks();
 	mockApiFetch.mockImplementation( () => settled() );
@@ -225,24 +232,38 @@ describe( 'useBulkFeatureSwitch', () => {
 		} );
 	} );
 
+	const videopressModuleFailed = [
+		{ type: 'plugin', slug: 'jetpack-videopress', message: 'Error deactivating Jetpack module' },
+	];
+
 	it.each( [
 		[
 			'one plugin it switched off',
 			[],
 			[],
+			[ 'jetpack-boost', 'akismet' ],
 			'2 features deactivated. Also deactivated the Jetpack Boost plugin.',
 		],
 		[
 			'every plugin it switched off',
 			[ pluginState( 'jetpack-videopress', 'active', 'Jetpack VideoPress' ) ],
 			[],
+			[ 'jetpack-boost', 'akismet', 'jetpack-videopress' ],
 			'3 features deactivated. Also deactivated these plugins: Jetpack Boost, Jetpack VideoPress.',
 		],
 		[
 			'no plugin the site could not switch off',
 			[ pluginState( 'jetpack-protect', 'active', 'Jetpack Protect' ) ],
 			[ { type: 'plugin', slug: 'jetpack-protect', message: 'Nope.' } ],
+			[ 'jetpack-boost', 'akismet' ],
 			'2 features deactivated. Also deactivated the Jetpack Boost plugin.',
+		],
+		[
+			'a plugin left off when its module then failed',
+			[ pluginState( 'jetpack-videopress', 'active', 'Jetpack VideoPress' ) ],
+			videopressModuleFailed,
+			[ 'jetpack-boost', 'akismet', 'jetpack-videopress' ],
+			'2 features deactivated. Also deactivated these plugins: Jetpack Boost, Jetpack VideoPress.',
 		],
 		[
 			'no plugin for a feature its module switched off',
@@ -253,12 +274,13 @@ describe( 'useBulkFeatureSwitch', () => {
 				} as FeatureState,
 			],
 			[],
+			[ 'jetpack-boost', 'akismet', 'stats' ],
 			'3 features deactivated. Also deactivated the Jetpack Boost plugin.',
 		],
 	] )(
 		'names %s, unless the feature already carries its name',
-		async ( _label, extra, failed, notice ) => {
-			mockApiFetch.mockImplementation( () => settled( failed ) );
+		async ( _label, extra, failed, off, notice ) => {
+			mockApiFetch.mockImplementation( () => settledOff( failed, off ) );
 			const sameName = {
 				...pluginState( 'akismet', 'active' ),
 				feature: { slug: 'akismet', name: 'Akismet Anti-spam', plugin_name: 'Akismet Anti-spam' },
@@ -276,6 +298,29 @@ describe( 'useBulkFeatureSwitch', () => {
 			expect( mockSuccess ).toHaveBeenCalledWith( notice, { type: 'snackbar' } );
 		}
 	);
+
+	it( 'names a plugin left off even when no feature switched off cleanly', async () => {
+		mockApiFetch.mockImplementation( () =>
+			settledOff( videopressModuleFailed, [ 'jetpack-videopress' ] )
+		);
+
+		const { result } = renderBulk();
+
+		await act( () =>
+			result.current.bulk.run(
+				[ pluginState( 'jetpack-videopress', 'active', 'Jetpack VideoPress' ) ],
+				false
+			)
+		);
+
+		expect( mockSuccess ).toHaveBeenCalledWith( 'Deactivated the Jetpack VideoPress plugin.', {
+			type: 'snackbar',
+		} );
+		expect( mockError ).toHaveBeenCalledWith(
+			'jetpack-videopress feature: Error deactivating Jetpack module',
+			{ type: 'snackbar' }
+		);
+	} );
 
 	it( 'resolves to the features that failed, so they can be kept for a retry', async () => {
 		mockApiFetch.mockImplementation( () =>

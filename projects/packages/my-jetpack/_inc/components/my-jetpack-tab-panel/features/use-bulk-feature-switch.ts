@@ -62,30 +62,24 @@ function getSwitch( state: FeatureState ): { type: 'module' | 'plugin'; slug: st
 }
 
 /**
- * Say which plugins a bulk Deactivate turned off, leaving out any that share their feature's name.
+ * Which plugins a bulk Deactivate left off, leaving out any that share their feature's name.
  *
- * @param turnedOff - The features the batch turned off by deactivating their plugin.
- * @return A sentence naming those plugins, or an empty string when there are none.
+ * Read from the returned state, not the failures: a plugin goes off before its module, which can still fail.
+ *
+ * @param targets - The features sent.
+ * @param state   - The site's features after the batch.
+ * @return The plugins' names.
  */
-function describeDeactivatedPlugins( turnedOff: FeatureState[] ): string {
-	const plugins = turnedOff
-		.filter( ( { feature } ) => feature.plugin_name && feature.plugin_name !== feature.name )
+function getDeactivatedPlugins( targets: FeatureState[], state: MainFeaturesState ): string[] {
+	return targets
+		.filter(
+			( { control, feature } ) =>
+				control.kind === 'plugin' &&
+				feature.plugin_name &&
+				feature.plugin_name !== feature.name &&
+				state.features.some( item => item.slug === feature.slug && item.plugin_status !== 'active' )
+		)
 		.map( ( { feature } ) => feature.plugin_name );
-
-	if ( ! plugins.length ) {
-		return '';
-	}
-
-	return sprintf(
-		/* translators: %s is a plugin name, or a comma-separated list of them, such as "Jetpack Boost, Jetpack VideoPress". */
-		_n(
-			'Also deactivated the %s plugin.',
-			'Also deactivated these plugins: %s.',
-			plugins.length,
-			'jetpack-my-jetpack'
-		),
-		plugins.join( ', ' )
-	);
 }
 
 /** What a bulk run came back with, counted against what it actually sent. */
@@ -151,16 +145,16 @@ export function useBulkFeatureSwitch() {
 
 				// One notice per reason, naming every feature it held back.
 				const namesByReason = new Map< string, string[] >();
-				const failedIndexes = new Set< number >();
 				failed.forEach( ( { type, slug, message } ) => {
 					const index = switches.findIndex( item => item.type === type && item.slug === slug );
 					const name = targets[ index ]?.feature.name ?? slug;
-					failedIndexes.add( index );
 					failedSlugs.push( targets[ index ]?.feature.slug ?? slug );
 					namesByReason.set( message, [ ...( namesByReason.get( message ) ?? [] ), name ] );
 				} );
 
 				const succeeded = targets.length - failed.length;
+				const plugins = active ? [] : getDeactivatedPlugins( targets, state );
+				const pluginList = plugins.join( ', ' );
 
 				if ( succeeded ) {
 					const activated = sprintf(
@@ -183,16 +177,34 @@ export function useBulkFeatureSwitch() {
 						),
 						succeeded
 					);
-					const plugins = active
-						? ''
-						: describeDeactivatedPlugins(
-								targets.filter(
-									( _, index ) =>
-										switches[ index ].type === 'plugin' && ! failedIndexes.has( index )
-								)
-							);
+					const alsoPlugins =
+						plugins.length &&
+						sprintf(
+							/* translators: %s is a plugin name, or a comma-separated list of them, such as "Jetpack Boost, Jetpack VideoPress". */
+							_n(
+								'Also deactivated the %s plugin.',
+								'Also deactivated these plugins: %s.',
+								plugins.length,
+								'jetpack-my-jetpack'
+							),
+							pluginList
+						);
 					createSuccessNotice(
-						active ? activated : [ deactivated, plugins ].filter( Boolean ).join( ' ' ),
+						active ? activated : [ deactivated, alsoPlugins ].filter( Boolean ).join( ' ' ),
+						{ type: 'snackbar' }
+					);
+				} else if ( plugins.length ) {
+					createSuccessNotice(
+						sprintf(
+							/* translators: %s is a plugin name, or a comma-separated list of them, such as "Jetpack Boost, Jetpack VideoPress". */
+							_n(
+								'Deactivated the %s plugin.',
+								'Deactivated these plugins: %s.',
+								plugins.length,
+								'jetpack-my-jetpack'
+							),
+							pluginList
+						),
 						{ type: 'snackbar' }
 					);
 				}
