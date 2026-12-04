@@ -22,6 +22,8 @@ const RedeemTokenScreen: FC = () => {
 
 	return (
 		<>
+			{ /* Here, not in the modal: the modal renders into document.body, outside the app element where the admin shell looks for an h1. */ }
+			<h1 className="screen-reader-text">{ __( 'Jetpack Golden Token', 'jetpack-my-jetpack' ) }</h1>
 			<GoldenTokenModal tokenRedeemed={ tokenRedeemed } displayName={ displayName } />
 		</>
 	);

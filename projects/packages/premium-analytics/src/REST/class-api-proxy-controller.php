@@ -141,6 +141,10 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	 *                  stats-admin's Odyssey proxy does for post likes). For WPCOM endpoints
 	 *                  that reject blog-token auth but serve public data without credentials.
 	 *                  Reads only; the group's `capability` still gates the local request.
+	 *  - `redact`     (array, optional) Sub-path => `capability`, `redactor` method and optional
+	 *                  `blocked_params`. A reader without the capability gets the response with its
+	 *                  email addresses removed by the redactor, and a 403 for any blocked query param;
+	 *                  see `redact_emails()`.
 	 *
 	 * Maintaining endpoints (this table is the only edit needed for a pass-through endpoint):
 	 *  - ADD a group:   add a key with at least `capability`. Reads work immediately at
@@ -151,8 +155,8 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	 *  - Cover it with a row in `data_endpoint_matrix()` (capability / writable / WPCOM path).
 	 *  - NOTE: this is for transparent WPCOM forwards only. Endpoints needing local processing
 	 *    (DB reads, the Notices class, …) are NOT proxied — they get their own routes outside
-	 *    `proxy/`; do not add them here. `inject_user_email` is the one exception, and stays one:
-	 *    a rewrite that cannot be expressed as a flag on this table belongs in its own route.
+	 *    `proxy/`; do not add them here. `inject_user_email` and `redact` are the exceptions, and
+	 *    stay the only ones: a rewrite that cannot be expressed on this table belongs in its own route.
 	 *
 	 * @var array<string, array<string, mixed>>
 	 */
@@ -165,6 +169,20 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			'writes'      => array( 'stats/referrers/spam/' ),
 			// Marking a referrer as spam removes it from every referrers read.
 			'invalidates' => array( 'stats/referrers' ),
+			'redact'      => array(
+				// Email-only subscribers are labelled by their address; the subscriber list is admin-only.
+				'stats/followers' => array(
+					'capability'     => 'manage_options',
+					'redactor'       => 'redact_followers',
+					// WPCOM's search totals count the addresses that match, which confirms a guessed one.
+					'blocked_params' => array( 'search' ),
+				),
+				// Guest commenters are linked by address, which moderators already see in Comments.
+				'stats/comments'  => array(
+					'capability' => 'moderate_comments',
+					'redactor'   => 'redact_comment_authors',
+				),
+			),
 		),
 		'wordads'                       => array( 'capability' => 'activate_wordads' ),
 		'subscribers'                   => array(
@@ -360,6 +378,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 		$force_refresh = null !== $request->get_param( 'force_refresh' );
 		$results       = array();
 		$pending       = array();
+		$redactions    = array();
 
 		foreach ( array_values( (array) $request->get_param( 'requests' ) ) as $index => $item ) {
 			$sub = $this->build_batch_item_request( (string) $item, $force_refresh );
@@ -368,7 +387,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 				/** This filter is documented in wp-includes/rest-api/class-wp-rest-server.php */
 				$pre = apply_filters( 'rest_pre_dispatch', null, rest_get_server(), $sub );
 				if ( null !== $pre ) {
-					$results[ $index ] = $this->batch_item_result( $pre );
+					$results[ $index ] = $pre;
 					continue;
 				}
 			}
@@ -378,17 +397,22 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			if ( ! is_wp_error( $sub ) && ! $this->can_open_stats_post( (string) $sub->get_param( 'endpoint' ) ) ) {
 				$sub = $this->unknown_post_error();
 			}
+			if ( ! is_wp_error( $sub ) ) {
+				$redactions[ $index ] = $this->redactions_for( (string) $sub->get_param( 'endpoint' ) );
+				$sub                  = $this->refuse_blocked_params( $sub, $redactions[ $index ] ) ?? $sub;
+			}
 
 			$prepared = is_wp_error( $sub ) ? $sub : $this->prepare_batched_read( $sub );
 			if ( is_array( $prepared ) ) {
 				$pending[ $index ] = $prepared;
 			} else {
-				$results[ $index ] = $this->batch_item_result( $prepared );
+				$results[ $index ] = $prepared;
 			}
 		}
 
-		foreach ( $this->fetch_batched_reads( $pending ) as $index => $response ) {
-			$results[ $index ] = $this->batch_item_result( $response );
+		$results = $this->fetch_batched_reads( $pending ) + $results;
+		foreach ( $results as $index => $response ) {
+			$results[ $index ] = $this->batch_item_result( $this->redact_emails( $redactions[ $index ] ?? array(), $response ) );
 		}
 
 		ksort( $results );
@@ -667,11 +691,146 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			return $this->unknown_post_error();
 		}
 
-		return $this->forward(
+		$redactions = $this->redactions_for( $endpoint );
+		$refusal    = $this->refuse_blocked_params( $request, $redactions );
+		if ( null !== $refusal ) {
+			return $refusal;
+		}
+
+		$response = $this->forward(
 			$request,
 			$this->build_data_path( $endpoint ),
 			$this->forward_opts( $endpoint, (string) $request->get_param( 'version' ) )
 		);
+
+		return $this->redact_emails( $redactions, $response );
+	}
+
+	/**
+	 * The group's `redact` entries that cover an endpoint and whose capability the current user lacks.
+	 *
+	 * @param string $endpoint The validated sub-path.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	private function redactions_for( string $endpoint ): array {
+		$normalized = strtolower( trim( (string) preg_replace( '#/+#', '/', $endpoint ), '/' ) );
+		$config     = $this->config_for( $endpoint );
+
+		return array_filter(
+			$config['redact'] ?? array(),
+			function ( $redaction, $sub_path ) use ( $normalized ) {
+				// phpcs:ignore WordPress.WP.Capabilities.Unknown -- capability is from the PREFIX_CONFIG allowlist.
+				return $normalized === $sub_path && ! current_user_can( $redaction['capability'] );
+			},
+			ARRAY_FILTER_USE_BOTH
+		);
+	}
+
+	/**
+	 * A 403 when the request carries a query param one of the given redactions blocks.
+	 *
+	 * @param WP_REST_Request                     $request    Request object.
+	 * @param array<string, array<string, mixed>> $redactions From `redactions_for()`.
+	 *
+	 * @return WP_Error|null
+	 */
+	private function refuse_blocked_params( WP_REST_Request $request, array $redactions ): ?WP_Error {
+		foreach ( $redactions as $redaction ) {
+			if ( array_intersect_key( (array) $request->get_query_params(), array_flip( $redaction['blocked_params'] ?? array() ) ) ) {
+				return new WP_Error(
+					'rest_forbidden_param',
+					__( 'Sorry, you are not allowed to use these parameters.', 'jetpack-premium-analytics-pkg' ),
+					array( 'status' => 403 )
+				);
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Remove email addresses from a response with the given redactions. Both routes run it on the
+	 * response after the cache, so the per-site cache keeps the whole response for admins and
+	 * redaction applies to cached reads too. A second pass changes nothing.
+	 *
+	 * @param array<string, array<string, mixed>> $redactions From `redactions_for()`.
+	 * @param WP_REST_Response|WP_Error           $response   The proxied response.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	private function redact_emails( array $redactions, $response ) {
+		if ( ! $response instanceof WP_REST_Response ) {
+			return $response;
+		}
+
+		foreach ( $redactions as $redaction ) {
+			// Redact a deep copy: the cached payload shares these objects.
+			$data = json_decode( (string) wp_json_encode( $response->get_data(), JSON_UNESCAPED_SLASHES ) );
+			$response->set_data( $this->{ $redaction['redactor'] }( $data ) );
+		}
+
+		return $response;
+	}
+
+	/**
+	 * Drop subscriber addresses from a `stats/followers` reply. An email-only subscriber, left
+	 * with no name, is labelled "Email subscriber" and loses its avatar, a hash of the address.
+	 *
+	 * @param mixed $data Decoded response data.
+	 *
+	 * @return mixed
+	 */
+	private function redact_followers( $data ) {
+		if ( ! is_object( $data ) || ! isset( $data->subscribers ) || ! is_array( $data->subscribers ) ) {
+			return $data;
+		}
+
+		foreach ( $data->subscribers as $subscriber ) {
+			if ( ! is_object( $subscriber ) ) {
+				continue;
+			}
+
+			$had_address = isset( $subscriber->email );
+			unset( $subscriber->email );
+
+			foreach ( array( 'label', 'display_name', 'name', 'login' ) as $field ) {
+				if ( isset( $subscriber->$field ) && is_string( $subscriber->$field ) && is_email( html_entity_decode( $subscriber->$field, ENT_QUOTES ) ) ) {
+					unset( $subscriber->$field );
+					$had_address = true;
+				}
+			}
+
+			if ( $had_address && ! isset( $subscriber->label ) && ! isset( $subscriber->display_name ) && ! isset( $subscriber->name ) ) {
+				$subscriber->label  = __( 'Email subscriber', 'jetpack-premium-analytics-pkg' );
+				$subscriber->avatar = null;
+			}
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Unlink `stats/comments` authors whose link is not a site user ID, as guest commenters are
+	 * linked by email address (`?s=<address>`), and drop their Gravatar, a hash of that address.
+	 *
+	 * @param mixed $data Decoded response data.
+	 *
+	 * @return mixed
+	 */
+	private function redact_comment_authors( $data ) {
+		if ( ! is_object( $data ) || ! isset( $data->authors ) || ! is_array( $data->authors ) ) {
+			return $data;
+		}
+
+		foreach ( $data->authors as $author ) {
+			if ( is_object( $author ) && isset( $author->link ) && ! ( is_string( $author->link ) && preg_match( '/^\?user_id=[1-9]\d*$/', $author->link ) ) ) {
+				$author->link     = null;
+				$author->gravatar = null;
+			}
+		}
+
+		return $data;
 	}
 
 	/**
@@ -1221,6 +1380,8 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	 * query params since `get_param()` prefers GET), and any arg the WPCOM path already sets (a
 	 * fixed `path` such as `products?type=jetpack` or `upgrades?site=<id>` owns its args, and a
 	 * repeated arg would override it). Dropping the control params also keeps them out of the cache key.
+	 * `http_envelope` is dropped too: WPCOM would wrap the reply, errors included, in a 200 whose
+	 * shape neither the status handling nor the redactors expect.
 	 *
 	 * @param WP_REST_Request $request    Request object.
 	 * @param string          $wpcom_path WPCOM path that may already carry a query string.
@@ -1233,7 +1394,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			return array();
 		}
 		// `_method` too: WPCOM would honour it as the HTTP method, turning a forwarded read into a write.
-		unset( $params['rest_route'], $params['_locale'], $params['_method'], $params['endpoint'], $params['version'], $params['force_refresh'] );
+		unset( $params['rest_route'], $params['_locale'], $params['_method'], $params['endpoint'], $params['version'], $params['force_refresh'], $params['http_envelope'] );
 
 		parse_str( (string) wp_parse_url( $wpcom_path, PHP_URL_QUERY ), $fixed );
 

@@ -1,5 +1,5 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
-import type { ScanState, ScanThreat } from './types';
+import type { ScanThreat } from './types';
 
 const VULNERABLE_LABELS = {
 	plugins: () => __( 'Vulnerable plugin', 'jetpack-protect-pkg' ),
@@ -63,14 +63,13 @@ export function getSoftwareActionLabels( threat: ScanThreat ): {
 }
 
 /**
- * How many plugins and themes a scan checks, such as "23 plugins" and "5 themes".
+ * Plugin and theme counts as phrases, such as "23 plugins" and "5 themes".
  *
- * @param scan - The latest report.
+ * @param plugins - How many plugins.
+ * @param themes  - How many themes.
  * @return The two phrases.
  */
-export function getCheckedCounts( scan: ScanState ): { plugins: string; themes: string } {
-	const plugins = scan.pluginsChecked ?? 0;
-	const themes = scan.themesChecked ?? 0;
+export function getExtensionCounts( plugins = 0, themes = 0 ): { plugins: string; themes: string } {
 	return {
 		plugins: sprintf(
 			/* translators: %s is a number. */
