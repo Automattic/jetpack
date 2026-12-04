@@ -844,7 +844,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	 * @return bool
 	 */
 	private function can_open_stats_post( string $endpoint ): bool {
-		if ( ! preg_match( '#^stats/+(?:post|video)/+(\d+)#i', $endpoint, $matches ) ) {
+		if ( ! preg_match( '#^stats/+(?:post|video|[^/]+/+emails)/+(\d+)#i', $endpoint, $matches ) ) {
 			return true;
 		}
 
