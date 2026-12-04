@@ -16,11 +16,12 @@ import './style.scss';
  * Connect-account callout card.
  *
  * @param {object}  props                   - Component props.
- * @param {string}  props.userConnectionUrl - Where this host links an account.
+ * @param {string}  props.userConnectionUrl - My Jetpack's connection screen, or the host's own page.
  * @param {boolean} props.hasMyJetpack      - Whether My Jetpack is loaded on this host.
+ * @param {boolean} props.isOfflineMode     - Whether the site is in offline mode.
  * @return {object} Component markup.
  */
-export default function McpConnectCallout( { userConnectionUrl, hasMyJetpack } ) {
+export default function McpConnectCallout( { userConnectionUrl, hasMyJetpack, isOfflineMode } ) {
 	// Announce like the notice this replaces: the design system does it via speak().
 	useEffect( () => {
 		speak( __( 'A user connection lets agents securely act on your behalf.', 'jetpack' ) );
@@ -47,6 +48,7 @@ export default function McpConnectCallout( { userConnectionUrl, hasMyJetpack } )
 					variant="primary"
 					href={ getAccountConnectionUrl( CONNECTION_FROM.jetpackAiHubMcp, {
 						hasMyJetpack,
+						isOfflineMode,
 						userConnectionUrl,
 					} ) }
 				>

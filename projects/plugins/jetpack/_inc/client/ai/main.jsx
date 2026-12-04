@@ -488,6 +488,7 @@ export default function App() {
 					state={ noticeState }
 					masterForcedOff={ masterForcedOff }
 					blogId={ blogId }
+					isUserConnected={ isUserConnected }
 					userConnectionUrl={ userConnectionUrl }
 					manageUrl={ manageUrl }
 					hasMyJetpack={ hasMyJetpack }
@@ -515,6 +516,7 @@ export default function App() {
 							<McpConnectCallout
 								userConnectionUrl={ userConnectionUrl }
 								hasMyJetpack={ hasMyJetpack }
+								isOfflineMode={ isOfflineMode }
 							/>
 						) }
 

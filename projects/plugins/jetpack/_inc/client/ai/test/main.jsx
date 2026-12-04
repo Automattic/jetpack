@@ -844,6 +844,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		).resolves.toBeInTheDocument();
 		expect( connectQuery( screen.getByRole( 'link', { name: 'Connect account' } ) ) ).toMatchObject(
 			{
+				page: 'jetpack',
 				from: 'jetpack_ai_hub_notice_user',
 				redirect_after_auth: 'http://localhost/#/features',
 			}
@@ -1036,6 +1037,7 @@ describe( 'AI admin page (main.jsx)', () => {
 			expect(
 				connectQuery( screen.getByRole( 'link', { name: 'Connect your user account' } ) )
 			).toMatchObject( {
+				page: 'jetpack',
 				from: 'jetpack_ai_hub_mcp',
 				redirect_after_auth: 'http://localhost/#/mcp',
 			} );
@@ -1046,6 +1048,27 @@ describe( 'AI admin page (main.jsx)', () => {
 			// The settings fetch is skipped: without a user token it can only fail.
 			expect( apiFetch ).not.toHaveBeenCalledWith(
 				expect.objectContaining( { path: expect.stringContaining( 'mcp-settings' ) } )
+			);
+		} );
+
+		// My Jetpack's connection screen blocks linking offline; the direct link would not.
+		test( 'the connect card keeps the connection screen in offline mode', async () => {
+			window.jetpackAiSettings = {
+				showFeaturesView: true,
+				blogId: 1,
+				isUserConnected: false,
+				isOfflineMode: true,
+			};
+			mockApiFetch( { mcpGet: { has_mcp_access: false, mcp_abilities: {} } } );
+
+			render( <App /> );
+
+			await expect(
+				screen.findByText( CONNECT_CARD_TEXT, IGNORE_A11Y )
+			).resolves.toBeInTheDocument();
+			expect( screen.getByRole( 'link', { name: 'Connect your user account' } ) ).toHaveAttribute(
+				'href',
+				'admin.php?page=my-jetpack#/connection'
 			);
 		} );
 
