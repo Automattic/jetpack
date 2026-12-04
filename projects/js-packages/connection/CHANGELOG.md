@@ -2,6 +2,18 @@
 
 ### This is a list detailing changes for the Jetpack RNA Connection Component releases.
 
+## [2.21.2] - 2026-12-04
+### Changed
+- Update package dependencies. [#55619] [#55621]
+
+### Deprecated
+- ManageConnectionDialog: Deprecate the `connectedUser` prop; the dialog reads the viewer from the connection store. [#55805]
+
+### Fixed
+- Ownership transfer: Show the right copy to an administrator who is not the connection owner, including one who transfers ownership to themselves. [#55637]
+- Safe Mode: Say that the site is no longer in Safe Mode when an admin chooses to stay in Safe Mode after it ended. [#55556]
+- Tell a firewall or security plugin's block page apart from extra output when a request to the site fails, instead of suggesting to deactivate plugins. [#55634]
+
 ## [2.21.1] - 2026-12-01
 ### Changed
 - Update dependencies.
@@ -1649,6 +1661,7 @@
 - `Main` and `ConnectUser` components added.
 - `JetpackRestApiClient` API client added.
 
+[2.21.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.1...v2.21.2
 [2.21.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.0...v2.21.1
 [2.21.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.20.0...v2.21.0
 [2.20.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.19.1...v2.20.0
