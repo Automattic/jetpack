@@ -639,6 +639,10 @@ class Help_Center {
 		$controller = new WP_REST_Help_Center_User_Fields( $this->wpcom_request_client );
 		$controller->register_rest_route();
 
+		require_once __DIR__ . '/class-wp-rest-help-center-classify-chat.php';
+		$controller = new WP_REST_Help_Center_Classify_Chat( $this->wpcom_request_client );
+		$controller->register_rest_route();
+
 		require_once __DIR__ . '/class-wp-rest-help-center-odie.php';
 		$controller = new WP_REST_Help_Center_Odie( $this->wpcom_request_client );
 		$controller->register_rest_route();
