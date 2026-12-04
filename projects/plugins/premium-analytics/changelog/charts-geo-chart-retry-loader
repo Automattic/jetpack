@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Locations: Retry loading the map after a network error, instead of showing "Loading map" until the page is reloaded.
