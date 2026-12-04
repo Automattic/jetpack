@@ -145,10 +145,11 @@ class Reply_To_Controller_Test extends BaseTestCase {
 
 		$this->assertSame(
 			array(
-				'pending'  => null,
-				'nudge'    => null,
-				'reply_to' => 'no-reply',
-				'email'    => '',
+				'pending'    => null,
+				'nudge'      => null,
+				'site_email' => '',
+				'reply_to'   => 'no-reply',
+				'email'      => '',
 			),
 			$this->controller->get_status()
 		);
@@ -169,8 +170,9 @@ class Reply_To_Controller_Test extends BaseTestCase {
 
 		$this->assertSame(
 			array(
-				'reply_to' => 'author',
-				'email'    => '',
+				'reply_to'   => 'author',
+				'email'      => '',
+				'site_email' => '',
 			),
 			$this->controller->cancel_confirmation()
 		);
@@ -210,7 +212,42 @@ class Reply_To_Controller_Test extends BaseTestCase {
 		$this->assertStringContainsString( '/sites/1234/newsletter/reply-to', $url );
 		$this->assertSame( 'custom', $status['reply_to'] );
 		$this->assertSame( 'confirmed@example.com', $status['email'] );
+		$this->assertSame( 'site@example.com', $status['site_email'] );
 		$this->assertSame( 'domain', $status['nudge'] );
+	}
+
+	public function test_wpcom_error_data_reaches_the_client() {
+		$this->connect_user( $this->login_as_admin() );
+		add_filter(
+			'pre_http_request',
+			function () {
+				return array(
+					'response' => array( 'code' => 429 ),
+					'body'     => wp_json_encode(
+						array(
+							'code'    => 'rate_limited',
+							'message' => 'Too many.',
+							'data'    => array( 'resend_available_at' => '2026-12-05T10:00:00Z' ),
+						),
+						JSON_UNESCAPED_SLASHES
+					),
+				);
+			}
+		);
+
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_param( 'email', 'hello@example.com' );
+		$error = $this->controller->send_confirmation( $request );
+
+		$this->assertInstanceOf( \WP_Error::class, $error );
+		$this->assertSame( 'rate_limited', $error->get_error_code() );
+		$this->assertSame(
+			array(
+				'resend_available_at' => '2026-12-05T10:00:00Z',
+				'status'              => 429,
+			),
+			$error->get_error_data()
+		);
 	}
 
 	/**
