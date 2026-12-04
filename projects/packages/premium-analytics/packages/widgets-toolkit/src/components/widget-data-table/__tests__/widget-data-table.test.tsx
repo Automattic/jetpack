@@ -171,8 +171,9 @@ describe( 'WidgetDataTable', () => {
 		const { rerender } = render( table( data, { onChangePageItems } ) );
 
 		await goToPage( user, 3 );
-		// The same rows in a new array, as a widget's fields changing would produce.
-		rerender( table( [ ...data ], { onChangePageItems } ) );
+		// The same rows as new objects, as a widget building them in its render would produce.
+		const rebuilt = data.map( row => ( { ...row } ) );
+		rerender( table( rebuilt, { onChangePageItems } ) );
 
 		expect( onChangePageItems.mock.calls.map( ( [ items ] ) => items[ 0 ].label ) ).toEqual( [
 			'Row 1',

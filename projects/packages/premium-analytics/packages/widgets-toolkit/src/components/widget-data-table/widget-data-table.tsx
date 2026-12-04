@@ -100,7 +100,7 @@ export type WidgetDataTableProps< Item > = {
 	 */
 	searchLabel?: string;
 	/**
-	 * Called with the rows on screen each time they change, for what a widget loads row by row.
+	 * Called with the rows on screen each time their ids change, for what a widget loads row by row.
 	 */
 	onChangePageItems?: ( items: Item[] ) => void;
 };
@@ -175,20 +175,17 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 	);
 	const page = usePaginatedView( data, view, fields, setView );
 
-	const shownItems = useRef< unknown[] >( [] );
+	const shownIds = useRef< string[] >( [] );
 	useEffect( () => {
-		const shown = shownItems.current;
-		// Report the rows only when they change, or what a widget loads for them loops this effect.
-		if (
-			shown.length === page.data.length &&
-			shown.every( ( item, index ) => item === page.data[ index ] )
-		) {
+		const ids = page.data.map( item => getItemId( item ) );
+		// Compare the rows by id: a widget that builds them in its render would loop this effect.
+		if ( fastDeepEqual( ids, shownIds.current ) ) {
 			return;
 		}
 
-		shownItems.current = page.data;
+		shownIds.current = ids;
 		onChangePageItems?.( page.data );
-	}, [ onChangePageItems, page.data ] );
+	}, [ getItemId, onChangePageItems, page.data ] );
 
 	// DataViews draws a menu on a column that can sort, hide or filter: its copy of the fields
 	// can do none, and a sortable column brings a header button that toggles the direction.
