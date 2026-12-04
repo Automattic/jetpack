@@ -16,7 +16,11 @@ function company( name: string, requests: number, blocked = 0 ): StatsAiCompany 
 
 describe( 'buildCompanyRows', () => {
 	it( 'lists every company, each opening onto its bots, when they fit', () => {
-		const rows = buildCompanyRows( [ company( 'OpenAI', 40, 6 ), company( 'Anthropic', 25 ) ], 4 );
+		const rows = buildCompanyRows(
+			[ company( 'OpenAI', 40, 6 ), company( 'Anthropic', 25 ) ],
+			4,
+			{}
+		);
 
 		expect( rows.map( row => [ row.label, row.value ] ) ).toEqual( [
 			[ 'OpenAI', 40 ],
@@ -36,7 +40,8 @@ describe( 'buildCompanyRows', () => {
 				company( 'Meta', 8, 3 ),
 				company( 'Amazon', 2, 5 ),
 			],
-			4
+			4,
+			{}
 		);
 
 		expect( rows.map( row => [ row.label, row.value, row.figures?.blocked?.value ] ) ).toEqual( [
@@ -53,7 +58,8 @@ describe( 'buildCompanyRows', () => {
 			Array.from( { length: 12 }, ( _, index ) =>
 				company( `Company ${ index }`, 120 - index, index )
 			),
-			10
+			10,
+			{}
 		);
 
 		expect( rows[ 0 ].childrenLabel ).toBe( 'Bots' );

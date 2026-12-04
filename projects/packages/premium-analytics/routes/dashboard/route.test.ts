@@ -106,6 +106,12 @@ describe( 'dashboard route.beforeLoad', () => {
 		);
 	} );
 
+	it( 'drops a company scope, which only the AI company page owns, keeping the rest of the search', async () => {
+		await expect( beforeLoad( { ...settledSearch, company: 'openai' } ) ).rejects.toEqual(
+			expect.objectContaining( { to: '/', replace: true, search: settledSearch } )
+		);
+	} );
+
 	// Only the store section's data waits on the analytics sync, so an unfinished
 	// sync must not hold back the site sections.
 	it( 'loads the dashboard before the initial sync finishes', async () => {

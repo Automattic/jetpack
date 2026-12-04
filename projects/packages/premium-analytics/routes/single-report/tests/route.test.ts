@@ -201,6 +201,16 @@ describe( 'single-report route.beforeLoad', () => {
 		await expect( redirect ).rejects.not.toHaveProperty( 'search.author_id' );
 	} );
 
+	it.each( [
+		[ 'company', 'openai' ],
+		[ 'author_id', '3' ],
+	] )( 'drops a foreign %s from an otherwise settled URL', async ( param, value ) => {
+		const redirect = beforeLoad( video, { ...settledSearch, [ param ]: value } );
+
+		await expect( redirect ).rejects.toMatchObject( { search: { post_id: '42' } } );
+		await expect( redirect ).rejects.not.toHaveProperty( `search.${ param }` );
+	} );
+
 	it( 'seeds the scope param the page declares', async () => {
 		const redirect = beforeLoad( { kind: 'author', id: '3' }, { ...settledSearch, post_id: '42' } );
 

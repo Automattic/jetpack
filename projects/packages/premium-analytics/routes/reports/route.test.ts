@@ -146,15 +146,21 @@ describe( 'report route.beforeLoad', () => {
 		expect( thrown?.search ).not.toHaveProperty( 'author_id' );
 	} );
 
-	it( 'drops the detail-page scopes from a URL that already carries its dates', async () => {
-		const redirect = beforeLoad(
-			{ report: 'authors' },
-			{ from: '2026-06-01', to: '2026-06-07', post_id: '42' }
-		);
+	it.each( [
+		[ 'post_id', '42' ],
+		[ 'company', 'openai' ],
+	] )(
+		'drops the detail-page scope %s from a URL that already carries its dates',
+		async ( param, value ) => {
+			const redirect = beforeLoad(
+				{ report: 'authors' },
+				{ from: '2026-06-01', to: '2026-06-07', [ param ]: value }
+			);
 
-		await expect( redirect ).rejects.toMatchObject( { search: { from: '2026-06-01' } } );
-		await expect( redirect ).rejects.not.toHaveProperty( 'search.post_id' );
-	} );
+			await expect( redirect ).rejects.toMatchObject( { search: { from: '2026-06-01' } } );
+			await expect( redirect ).rejects.not.toHaveProperty( `search.${ param }` );
+		}
+	);
 
 	it( 'keeps the dashboard origin through the seeding redirect', async () => {
 		( needsReportDateParamsSeed as jest.Mock ).mockReturnValueOnce( true );
