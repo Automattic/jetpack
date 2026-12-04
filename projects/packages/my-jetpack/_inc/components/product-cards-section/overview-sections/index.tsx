@@ -7,6 +7,7 @@ import { useAllProducts } from '../../../data/products/use-all-products';
 import useProduct from '../../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../../data/utils/get-my-jetpack-window-state';
 import useFilteredProducts from '../../../hooks/use-filtered-products';
+import { getStatusWithoutAccount } from '../../../utils/status-without-account';
 import LoadingBlock from '../../loading-block';
 import BackupOverviewItem from '../backup-card/overview';
 import BoostOverviewItem from '../boost-card/overview';
@@ -44,7 +45,8 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 	const { data: products } = useAllProducts();
 	// A row that is only the account Connect action is left out: the header's connection popover offers it.
 	const showsStatus = ( slug: JetpackModule ) =>
-		owns( slug ) && products?.[ slug ]?.status !== PRODUCT_STATUSES.USER_CONNECTION_ERROR;
+		owns( slug ) &&
+		getStatusWithoutAccount( products?.[ slug ] ) !== PRODUCT_STATUSES.USER_CONNECTION_ERROR;
 	const protectedItems = [
 		owns( PRODUCT_SLUGS.ANTI_SPAM ) && (
 			<ProductOverviewItem
