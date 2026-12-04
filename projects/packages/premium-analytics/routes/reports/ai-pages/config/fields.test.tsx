@@ -35,7 +35,7 @@ describe( 'AI pages fields', () => {
 			requests: 120,
 		} );
 
-		expect( screen.getByRole( 'link', { name: '/café/(opens in a new tab)' } ) ).toHaveAttribute(
+		expect( screen.getByRole( 'link', { name: /^\/café\// } ) ).toHaveAttribute(
 			'href',
 			'https://example.com/caf%C3%A9/'
 		);

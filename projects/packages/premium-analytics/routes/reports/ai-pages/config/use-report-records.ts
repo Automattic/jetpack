@@ -5,7 +5,6 @@ import {
 	isTopAiUrlsRangeTooLong,
 	useSiteHomeUrl,
 	useStatsTopAiUrls,
-	withoutComparison,
 	type ReportParams,
 } from '@jetpack-premium-analytics/data';
 import {
@@ -22,9 +21,8 @@ import { useMemo } from '@wordpress/element';
  */
 export function useAiPagesReportRecords( reportParams: ReportParams ) {
 	const homeUrl = useSiteHomeUrl();
-	// The report shows no comparison, so the comparison period is not requested.
 	const params = useMemo(
-		() => ( { ...withoutComparison( reportParams ), limit: AI_PAGES_REPORT_ROW_LIMIT } ),
+		() => ( { ...reportParams, limit: AI_PAGES_REPORT_ROW_LIMIT } ),
 		[ reportParams ]
 	);
 	const report = useStatsTopAiUrls( params );
