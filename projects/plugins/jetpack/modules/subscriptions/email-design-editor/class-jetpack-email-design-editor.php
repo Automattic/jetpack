@@ -33,9 +33,8 @@ class Jetpack_Email_Design_Editor {
 	const PAGE_SLUG = 'jetpack-email-design';
 
 	/**
-	 * The feature flag gating the screen. Registered on for a self-hosted site and off on both
-	 * WordPress.com platforms, and on WoA answered by the filter below rather than by
-	 * `wp companion feature-flag enable jetpack-email-design`.
+	 * The feature flag gating the screen. Registered on everywhere but Simple; on WoA the filter
+	 * below keeps it on, even where it was turned off, for the sticker, proxy or block-theme option.
 	 */
 	const FEATURE_FLAG = 'jetpack-email-design';
 
@@ -80,11 +79,11 @@ class Jetpack_Email_Design_Editor {
 		// and cron too — `wp companion feature-flag list` reads it from one of those.
 		self::register_feature_flags();
 
-		// Last, so that on Atomic the sticker cannot be overridden by a filter added later --
-		// a flag that outlives the sticker is not a kill switch.
+		// Last, so that on Atomic a filter added later cannot turn the flag off for a site with
+		// the sticker, the proxy or the block-theme option.
 		add_filter( 'jetpack_feature_flag_enabled_' . self::FEATURE_FLAG, array( __CLASS__, 'filter_flag_for_atomic' ), PHP_INT_MAX );
 
-		// Before `add_admin_page()`, so a site already on a block theme gets the screen on this request.
+		// Before `add_admin_page()`, so a site already on a block theme is marked before this request checks the flag.
 		add_action( 'switch_theme', array( __CLASS__, 'maybe_mark_block_theme' ) );
 		add_action( 'admin_menu', array( __CLASS__, 'maybe_mark_block_theme' ), 9 );
 
@@ -140,17 +139,15 @@ class Jetpack_Email_Design_Editor {
 	}
 
 	/**
-	 * Whether this platform gets the screen without anyone turning it on: self-hosted only (NL-1120).
+	 * Whether this platform gets the screen without anyone turning it on: everywhere but Simple (NL-1120, NL-1125).
 	 *
-	 * WordPress.com keeps its sticker switch, since a default would outlive the sticker rollback.
-	 * WoA only, not the whole Atomic platform: wpcom's rule counts WP Cloud partner sites as self-hosted.
+	 * Simple keeps its sticker switch, since a default would outlive the sticker rollback. Elsewhere
+	 * wpcom's rule is the off switch: its bootstrap refuses a site it leaves out, so no email changes.
 	 *
 	 * @return bool
 	 */
 	private static function default_for_this_platform() {
-		$host = new Host();
-
-		return ! $host->is_wpcom_simple() && ! $host->is_woa_site();
+		return ! ( new Host() )->is_wpcom_simple();
 	}
 
 	/**
@@ -167,10 +164,10 @@ class Jetpack_Email_Design_Editor {
 	}
 
 	/**
-	 * Answer the flag from the Atomic sticker, the a8c proxy, or a block theme the site has run.
+	 * Widen the flag on Atomic with the sticker, the a8c proxy, or a block theme the site has run.
 	 *
-	 * The incoming value is dropped rather than widened, so removing the sticker closes the
-	 * screen even where the flag was forced on -- unless the proxy or the option keeps it open.
+	 * The incoming value is kept, so with the default every WoA site gets the screen; the other
+	 * clauses matter only where something turned the flag off, and keep the screen open there.
 	 *
 	 * The proxy clause is the a12 rollout (NL-41), and gates dogfooding rather than access:
 	 * wpcom's `/wpcom/v2/email-editor-bootstrap` still decides whether the blog is in, so on a
@@ -192,7 +189,8 @@ class Jetpack_Email_Design_Editor {
 
 		// Read through `Constants` rather than `defined()`, as the rest of the monorepo's
 		// `AT_PROXIED_REQUEST` call sites do, so this branch is reachable from tests at all.
-		return (bool) wpcomsh_is_site_sticker_active( self::STICKER )
+		return (bool) $enabled
+			|| (bool) wpcomsh_is_site_sticker_active( self::STICKER )
 			|| Constants::is_true( 'AT_PROXIED_REQUEST' )
 			|| (bool) get_option( self::BLOCK_THEME_OPTION );
 	}
@@ -200,10 +198,9 @@ class Jetpack_Email_Design_Editor {
 	/**
 	 * Whether the screen should exist on this site.
 	 *
-	 * On WoA the `email-design-editor` sticker, the a8c proxy and the block-theme option decide,
-	 * through the filter above; on Simple wpcom's mu-plugin turns the flag on alongside the sticker. Any other
-	 * site cannot read its own blog's stickers, so the registered default is the gate there --
-	 * wpcom's rollout rule still gates the bootstrap, and so the emails.
+	 * Off Simple the registered default turns it on, and on WoA the sticker, the a8c proxy and the
+	 * block-theme option keep it on where a filter turned it off; on Simple wpcom's mu-plugin turns
+	 * the flag on alongside the sticker. wpcom's rollout rule still gates the bootstrap, and so the emails.
 	 *
 	 * @return bool
 	 */
