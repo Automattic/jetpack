@@ -1,0 +1,5 @@
+Significance: patch
+Type: fixed
+Comment: Legacy connection screen only: let the shared checkout hook report a failed plan check instead of guessing "no plan" locally.
+
+

@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react';
 
 const registerSite = jest.fn< () => Promise< unknown > >();
+let isRegistered = false;
 jest.unstable_mockModule( '@automattic/jetpack-api', () => ( {
 	__esModule: true,
 	default: { setApiRoot: jest.fn(), setApiNonce: jest.fn() },
@@ -17,7 +18,7 @@ jest.unstable_mockModule( '../../../components/use-connection', () => ( {
 	__esModule: true,
 	default: () => ( {
 		isUserConnected: false,
-		isRegistered: false,
+		isRegistered,
 		handleConnectUser: jest.fn(),
 	} ),
 } ) );
@@ -41,6 +42,10 @@ const props = {
 };
 
 describe( 'useProductCheckoutWorkflow', () => {
+	afterEach( () => {
+		isRegistered = false;
+	} );
+
 	it( 'stops the busy state and reports the error when site registration fails', async () => {
 		registerSite.mockRejectedValue( new Error( 'Registration failed' ) );
 		const { result } = renderHook( () => useProductCheckoutWorkflow( props ) );
@@ -67,5 +72,22 @@ describe( 'useProductCheckoutWorkflow', () => {
 
 		expect( result.current.hasCheckoutStarted ).toBe( false );
 		expect( result.current.checkoutError ).toBe( 'Lookup failed' );
+	} );
+
+	it( 'stops the busy state when the product lookup throws synchronously on a registered site', async () => {
+		isRegistered = true;
+		const siteProductAvailabilityHandler = jest.fn< () => boolean >( () => {
+			throw new Error( 'Lookup threw' );
+		} );
+		const { result } = renderHook( () =>
+			useProductCheckoutWorkflow( { ...props, siteProductAvailabilityHandler } )
+		);
+
+		await act( async () => {
+			await result.current.run();
+		} );
+
+		expect( result.current.hasCheckoutStarted ).toBe( false );
+		expect( result.current.checkoutError ).toBe( 'Lookup threw' );
 	} );
 } );
