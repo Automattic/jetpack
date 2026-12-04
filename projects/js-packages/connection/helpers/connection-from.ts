@@ -41,7 +41,6 @@ export const CONNECTION_FROM = {
 	jetpackMonetizeConnectionGate: 'jetpack_monetize_connection_gate',
 	jetpackMonetizeSettings: 'jetpack_monetize_settings',
 	jetpackProtectMonitor: 'jetpack_protect_monitor',
-	jetpackProtectThreatModal: 'jetpack_protect_threat_modal',
 	// Sent by this package's PHP notice to a user about to delete the connection owner.
 	deleteConnectionOwnerNotice: 'delete_connection_owner_notice',
 	// Sent by this package's PHP "Connect your account" link on every page except Connectors.
