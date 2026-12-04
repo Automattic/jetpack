@@ -8,7 +8,7 @@ import { isOfflineFeatures } from '../../../data/utils/offline-features';
 import useAnalytics from '../../../hooks/use-analytics';
 import { getFeaturePricingHref } from '../utils';
 import { FeatureHighlights } from './feature-highlights';
-import { getHostUpgradeUrl, isPlanExpired } from './feature-state';
+import { getHostUpgradeUrl, isPlanExpired, isPlanLocked } from './feature-state';
 import { useFeaturesTracking } from './features-tracking-context';
 import { getModuleAvailability } from './module-availability';
 import styles from './styles.module.scss';
@@ -219,10 +219,15 @@ export function FeaturePaid( { state }: FeaturePaidProps ) {
 		return null;
 	}
 
+	// A plan that locks a feature may itself be paid, so the heading names the Upgrade beside it instead.
+	const heading = isPlanLocked( state )
+		? __( 'With an upgrade', 'jetpack-my-jetpack' )
+		: __( 'With a paid plan', 'jetpack-my-jetpack' );
+
 	return (
 		<section className={ styles[ 'detail-section' ] }>
 			<Text variant="heading-sm" render={ <h3 /> }>
-				{ __( 'With a paid plan', 'jetpack-my-jetpack' ) }
+				{ heading }
 			</Text>
 
 			{ highlights.length ? <FeatureHighlights items={ highlights } icon={ starFilled } /> : null }

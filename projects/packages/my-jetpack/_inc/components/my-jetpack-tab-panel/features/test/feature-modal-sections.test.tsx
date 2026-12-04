@@ -652,6 +652,22 @@ describe( 'FeatureModal Free column', () => {
 		expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'shows only what an upgrade adds for a feature the host’s plan locks', () => {
+		const state = {
+			...modalState( [ 'Host one video' ] ),
+			status: 'inactive',
+			control: { kind: 'plan' },
+		} as FeatureState;
+		state.feature.paid_highlights = [ 'Host unlimited videos' ];
+		state.feature.upgrade = { path: '', name: 'WordPress.com', url: 'https://example.com/plans' };
+		renderModal( state );
+
+		expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Host one video' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'heading', { name: 'With an upgrade' } ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Host unlimited videos' ) ).toBeInTheDocument();
+	} );
+
 	it( 'says how a feature sold without a plan is paid for, only when the catalog does', () => {
 		const withNotes = modalState( [] );
 		withNotes.feature.pricing_notes = [ 'No subscription required' ];
