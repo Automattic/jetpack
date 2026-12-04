@@ -430,6 +430,16 @@ function wpcom_marketplace_card_button( array $card, $back_url = '' ) {
 	}
 
 	// A site whose plan does not include it buys one in the same checkout, through the filter above.
+	if ( wpcom_marketplace_needs_plan() ) {
+		return sprintf(
+			'<a class="button button-compact wpcom-marketplace-card__upgrade" href="%s" data-wpcom-marketplace-track="purchase" aria-label="%s">%s</a>',
+			esc_url( $checkout ),
+			/* translators: %s: Plugin name. */
+			esc_attr( sprintf( __( 'Upgrade your plan and purchase %s', 'jetpack-mu-wpcom' ), $name ) ),
+			esc_html__( 'Upgrade and purchase', 'jetpack-mu-wpcom' )
+		);
+	}
+
 	return sprintf(
 		'<a class="button button-compact" href="%s" data-wpcom-marketplace-track="purchase" aria-label="%s">%s</a>',
 		esc_url( $checkout ),

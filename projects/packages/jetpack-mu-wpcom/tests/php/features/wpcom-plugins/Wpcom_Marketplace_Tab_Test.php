@@ -931,7 +931,7 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A site whose plan lacks purchased plugins buys a plan with the plugin, and the button still says Purchase.
+	 * A site whose plan lacks purchased plugins buys a plan with the plugin, so the button says so.
 	 *
 	 * Separate: the stubbed function would otherwise outlive the test and relabel every later button.
 	 *
@@ -940,7 +940,7 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_button_says_purchase_whether_or_not_a_plan_is_needed() {
+	public function test_button_says_when_the_purchase_needs_a_plan_too() {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 
@@ -951,7 +951,9 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 		$upgrade = wpcom_marketplace_card_button( $this->priced_card() );
 
 		$this->assertStringContainsString( '>Purchase</a>', $purchase );
-		$this->assertSame( $purchase, $upgrade );
+		$this->assertStringNotContainsString( 'wpcom-marketplace-card__upgrade', $purchase );
+		$this->assertStringContainsString( '>Upgrade and purchase</a>', $upgrade );
+		$this->assertStringContainsString( 'wpcom-marketplace-card__upgrade', $upgrade );
 	}
 
 	/**

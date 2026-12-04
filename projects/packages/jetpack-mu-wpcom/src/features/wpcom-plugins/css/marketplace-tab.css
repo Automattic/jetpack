@@ -136,3 +136,31 @@
 		margin-inline-start: 10px;
 	}
 }
+
+/*
+ * "Upgrade and purchase" is wider than core's 120px button column, so cards
+ * with it get a wider one: one line in English, wrapping in longer languages.
+ */
+@media (min-width: 1101px), (min-width: 481px) and (max-width: 781px) {
+
+	.plugin-card .plugin-action-buttons .button.wpcom-marketplace-card__upgrade {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		block-size: auto;
+		padding-block: 4px;
+		padding-inline: 8px;
+		line-height: 1.4;
+		text-align: center;
+		white-space: normal;
+	}
+
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .action-links {
+		width: 160px;
+	}
+
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .name,
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .desc > p {
+		margin-inline-end: 168px;
+	}
+}
