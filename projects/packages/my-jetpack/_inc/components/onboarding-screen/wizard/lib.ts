@@ -174,18 +174,10 @@ export function wizardSteps(): WizardStepMeta[] {
 			id: 'site-type',
 			kind: 'question',
 			label: __( 'Your site', 'jetpack-my-jetpack' ),
-			/*
-			 * Asked of the site, not of the person's plans: Jetpack is installed on a
-			 * site that already exists far more often than on one being started, and
-			 * "what are you building" is the wrong question for a five-year-old blog.
-			 * This one is true either way, so it needs no second question about which.
-			 */
+			// Asked of the site, not the person's plans: Jetpack usually lands on a site that already exists.
 			title: __( "What's this site for?", 'jetpack-my-jetpack' ),
 			description: __( 'We’ll suggest the most useful features first.', 'jetpack-my-jetpack' ),
-			/*
-			 * Slugs rather than the prototype's prose values. Its label and stored
-			 * value disagree on the business row, and these go to Tracks.
-			 */
+			// Slugs, because these values go to Tracks.
 			options: [
 				{
 					value: 'blog',

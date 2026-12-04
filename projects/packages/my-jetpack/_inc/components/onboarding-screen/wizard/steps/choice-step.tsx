@@ -171,12 +171,7 @@ export function ChoiceStep( {
 		[ onChange, onCommit ]
 	);
 
-	/*
-	 * The group keeps exactly one tab stop, and the first option holds it until
-	 * something is chosen. Found, not just present: a restored run can carry a
-	 * value this step no longer offers, and matching nothing left every option at
-	 * -1, so Tab skipped the whole question and it could not be answered.
-	 */
+	// One tab stop: the chosen option, or the first when the value matches none (see canContinue()).
 	const chosen = options.find( option => option.value === value );
 	const tabStop = chosen?.value ?? options[ 0 ]?.value;
 

@@ -11,9 +11,6 @@ const RANGE = 9;
  * A site being run, on the step that asks what the site is for: a newsletter
  * sending, one post going to eight networks, and somebody else in the room.
  *
- * `dangerouslySetInnerHTML` because the markup is a build-time constant from this
- * repository and nothing user-supplied reaches it. See `everywhere-art.ts`.
- *
  * @return The rendered artwork.
  */
 export function EverywhereArt() {
@@ -27,12 +24,8 @@ export function EverywhereArt() {
 	const reduced = useReducedMotion();
 
 	/*
-	 * The pointer parallax. It ships with the composition — five `.ev-par` layers
-	 * carrying their own `--depth` — but it needs a listener, so it is wired here
-	 * rather than inside the SVG.
-	 *
-	 * Smoothing is the CSS transition the composition puts on those layers, so
-	 * every frame stays on the compositor rather than being driven from here.
+	 * Pointer parallax for the composition's `.ev-par` layers, which need a listener.
+	 * Their own CSS transition smooths it, so frames stay on the compositor.
 	 */
 	useEffect( () => {
 		const scene = hostRef.current?.querySelector< SVGSVGElement >( '#ev-scene' );

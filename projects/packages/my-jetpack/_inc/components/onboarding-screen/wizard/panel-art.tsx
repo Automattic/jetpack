@@ -3,10 +3,8 @@ import { useLayoutEffect, useRef } from 'react';
 import styles from './styles.module.scss';
 
 /**
- * The brand artwork's own geometry: 14 hairline strokes making the isometric
- * Jetpack bolt inside two organic circles. Hand-drawn brand art, copied
- * verbatim — not to be redrawn, rounded or simplified. The color is not here:
- * the paths take `currentColor` so the stylesheet is the one place it lives.
+ * The brand artwork's 14 hairline strokes, copied verbatim: don't redraw or simplify them.
+ * The paths take `currentColor`, so the color lives in the stylesheet.
  */
 const ART_PATHS: { d: string; width: number }[] = [
 	{
