@@ -125,7 +125,7 @@ describe( 'TopAiCompanies', () => {
 		).toBe( true );
 	} );
 
-	it( 'shows the change on each company, and on each of its bots once opened', async () => {
+	it( 'shows the change in served and blocked requests on each company, and on each of its bots once opened', async () => {
 		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		const reportParams = getDefaultQueryParams( true, 'last-7-days' );
 		const comparisonStart = `start=${ reportParams.compare_from?.slice( 0, 10 ) }`;
@@ -145,7 +145,7 @@ describe( 'TopAiCompanies', () => {
 								company_key: 'openai',
 								company: 'OpenAI',
 								crawl_requests: '200',
-								blocked: '0',
+								blocked: '8',
 								bots: [
 									{
 										bot_name: 'ChatGPT-User',
@@ -157,7 +157,7 @@ describe( 'TopAiCompanies', () => {
 										bot_name: 'GPTBot',
 										bot_type: 'ai_training',
 										crawl_requests: '100',
-										blocked: '0',
+										blocked: '3',
 									},
 								],
 							},
@@ -169,13 +169,16 @@ describe( 'TopAiCompanies', () => {
 		renderWidget( reportParams );
 
 		const openAi = await screen.findByRole( 'button', { name: 'View the bots of OpenAI' } );
-		expect( within( screen.getAllByRole( 'listitem' )[ 0 ] ).getByText( '+100%' ) ).toBeVisible();
+		const openAiRow = screen.getAllByRole( 'listitem' )[ 0 ];
+		expect( within( openAiRow ).getByText( '+100%' ) ).toBeVisible();
+		expect( within( openAiRow ).getByText( '+50%' ) ).toBeVisible();
 
 		await user.click( openAi );
 
 		const gptBot = ( await screen.findAllByRole( 'listitem' ) )[ 0 ];
 		expect( within( gptBot ).getByText( 'GPTBot' ) ).toBeInTheDocument();
 		expect( within( gptBot ).getByText( '+200%' ) ).toBeVisible();
+		expect( within( gptBot ).getByText( '+300%' ) ).toBeVisible();
 	} );
 
 	it( 'opens a company onto its bots, headed as bots, and comes back to the companies', async () => {

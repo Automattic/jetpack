@@ -34,14 +34,19 @@ export type StatsAiCompany = {
 	bots: StatsAiCompanyBot[];
 };
 
+// The `previous*` fields are `undefined` when the row is not in the comparison period.
 export type StatsAiCompanyComparisonBot = StatsAiCompanyBot & {
-	/** Requests served in the comparison period; `undefined` when the bot is not among the company's bots there. */
+	/** Requests served in the comparison period. */
 	previousValue?: number;
+	/** Requests blocked in the comparison period. */
+	previousBlocked?: number;
 };
 
 export type StatsAiCompanyComparison = Omit< StatsAiCompany, 'bots' > & {
-	/** Requests served in the comparison period; `undefined` when the company is not among that period's rows. */
+	/** Requests served in the comparison period. */
 	previousValue?: number;
+	/** Requests blocked in the comparison period. */
+	previousBlocked?: number;
 	bots: StatsAiCompanyComparisonBot[];
 	/** Whether any of its bots has a comparison value. */
 	botsHaveComparison: boolean;
@@ -85,8 +90,8 @@ export function sanitizeStatsAiCompaniesResponse( response: unknown ): StatsAiCo
 }
 
 /**
- * Pair each company of the selected period, and each of its bots, with its served requests in
- * the comparison period.
+ * Pair each company of the selected period, and each of its bots, with its served and blocked
+ * requests in the comparison period.
  *
  * @param primaryReport    - The selected period's companies.
  * @param comparisonReport - The comparison period's companies.
@@ -113,12 +118,17 @@ export function mergeStatsAiCompaniesComparisonRows(
 				getPrimaryKey: bot => bot.name,
 				getComparisonKey: bot => bot.name,
 				getComparisonValue: bot => bot.requests,
-				mapRow: ( bot, context ) => ( { ...bot, previousValue: context.previousValue } ),
+				mapRow: ( bot, context ) => ( {
+					...bot,
+					previousValue: context.previousValue,
+					previousBlocked: context.comparisonItem?.blocked,
+				} ),
 			} );
 
 			return {
 				...company,
 				previousValue,
+				previousBlocked: comparisonItem?.blocked,
 				bots: bots.rows,
 				botsHaveComparison: bots.hasComparison,
 			};

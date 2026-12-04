@@ -7,7 +7,11 @@ import type { StatsAiCompanyComparison } from '@jetpack-premium-analytics/data';
 function company(
 	name: string,
 	requests: number,
-	{ blocked = 0, previousValue }: { blocked?: number; previousValue?: number } = {}
+	{
+		blocked = 0,
+		previousValue,
+		previousBlocked,
+	}: { blocked?: number; previousValue?: number; previousBlocked?: number } = {}
 ): StatsAiCompanyComparison {
 	return {
 		key: name.toLowerCase(),
@@ -15,6 +19,7 @@ function company(
 		requests,
 		blocked,
 		previousValue,
+		previousBlocked,
 		bots: [ { name: `${ name }Bot`, type: 'ai_training', requests, blocked } ],
 		botsHaveComparison: false,
 	};
@@ -58,18 +63,23 @@ describe( 'buildCompanyRows', () => {
 	} );
 
 	it.each( [
-		[ 'counts a folded company missing from the comparison period as none', 6, 6 ],
+		[ 'counts a folded company missing from the comparison period as none', 6, 3, 6, 3 ],
 		[
 			'leaves the change out when no folded company is in the comparison period',
 			undefined,
 			undefined,
+			undefined,
+			undefined,
 		],
-	] )( '%s', ( _, metaPrevious, otherPrevious ) => {
+	] )( '%s', ( _, metaPrevious, metaPreviousBlocked, otherPrevious, otherPreviousBlocked ) => {
 		const rows = buildCompanyRows(
 			[
 				company( 'OpenAI', 40, { previousValue: 20 } ),
 				company( 'Anthropic', 25, { previousValue: 25 } ),
-				company( 'Meta', 8, { previousValue: metaPrevious } ),
+				company( 'Meta', 8, {
+					previousValue: metaPrevious,
+					previousBlocked: metaPreviousBlocked,
+				} ),
 				company( 'Amazon', 2 ),
 			],
 			3
@@ -77,6 +87,7 @@ describe( 'buildCompanyRows', () => {
 
 		expect( rows[ 2 ].id ).toBe( 'other-companies' );
 		expect( rows[ 2 ].previousValue ).toBe( otherPrevious );
+		expect( rows[ 2 ].figures?.blocked?.previousValue ).toBe( otherPreviousBlocked );
 	} );
 
 	it( 'heads the bots of a company Bots, and the companies of the folded row Companies', () => {

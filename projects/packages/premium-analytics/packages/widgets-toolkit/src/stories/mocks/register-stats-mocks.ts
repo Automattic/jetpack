@@ -1511,6 +1511,7 @@ export function getStatsMock( path: string ): unknown | null {
 			const bots = company.bots.map( ( bot, botIndex ) => ( {
 				...bot,
 				crawl_requests: scaleForWindow( bot.crawl_requests, query, index + botIndex ),
+				blocked: scaleForWindow( bot.blocked, query, index + botIndex + 1 ),
 			} ) );
 
 			return {
@@ -1518,6 +1519,7 @@ export function getStatsMock( path: string ): unknown | null {
 				crawl_requests: String(
 					bots.reduce( ( sum, bot ) => sum + Number( bot.crawl_requests ), 0 )
 				),
+				blocked: String( bots.reduce( ( sum, bot ) => sum + Number( bot.blocked ), 0 ) ),
 				bots,
 			};
 		} );

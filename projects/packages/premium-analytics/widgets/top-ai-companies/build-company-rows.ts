@@ -18,7 +18,7 @@ function toCompanyRow( company: StatsAiCompanyComparison ): LeaderboardRowInput 
 		label: getAiCompanyLabel( company ),
 		value: company.requests,
 		previousValue: company.previousValue,
-		figures: { blocked: { value: company.blocked } },
+		figures: { blocked: { value: company.blocked, previousValue: company.previousBlocked } },
 		childrenLabel: __( 'Bots', 'jetpack-premium-analytics-pkg' ),
 		childrenHaveComparison: company.botsHaveComparison,
 		children: company.bots.map( bot => ( {
@@ -26,20 +26,23 @@ function toCompanyRow( company: StatsAiCompanyComparison ): LeaderboardRowInput 
 			label: getAiBotLabel( bot ),
 			value: bot.requests,
 			previousValue: bot.previousValue,
-			figures: { blocked: { value: bot.blocked } },
+			figures: { blocked: { value: bot.blocked, previousValue: bot.previousBlocked } },
 		} ) ),
 	};
 }
 
 /**
- * The folded companies' requests in the comparison period, counting a company missing there as
+ * A sum over the folded companies in the comparison period, counting a company missing there as
  * none; `undefined` when none of them is there.
  */
-function sumPreviousRequests( companies: readonly StatsAiCompanyComparison[] ) {
-	if ( ! companies.some( company => company.previousValue !== undefined ) ) {
+function sumPrevious(
+	companies: readonly StatsAiCompanyComparison[],
+	getPrevious: ( company: StatsAiCompanyComparison ) => number | undefined
+) {
+	if ( ! companies.some( company => getPrevious( company ) !== undefined ) ) {
 		return undefined;
 	}
-	return companies.reduce( ( sum, company ) => sum + ( company.previousValue ?? 0 ), 0 );
+	return companies.reduce( ( sum, company ) => sum + ( getPrevious( company ) ?? 0 ), 0 );
 }
 
 /**
@@ -66,9 +69,12 @@ export function buildCompanyRows(
 			id: OTHER_COMPANIES_ID,
 			label: __( 'Other companies', 'jetpack-premium-analytics-pkg' ),
 			value: rest.reduce( ( sum, company ) => sum + company.requests, 0 ),
-			previousValue: sumPreviousRequests( rest ),
+			previousValue: sumPrevious( rest, company => company.previousValue ),
 			figures: {
-				blocked: { value: rest.reduce( ( sum, company ) => sum + company.blocked, 0 ) },
+				blocked: {
+					value: rest.reduce( ( sum, company ) => sum + company.blocked, 0 ),
+					previousValue: sumPrevious( rest, company => company.previousBlocked ),
+				},
 			},
 			childrenLabel: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
 			children: rest.map( toCompanyRow ),
