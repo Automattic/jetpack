@@ -139,7 +139,9 @@
 
 /*
  * "Upgrade and purchase" is wider than core's 120px button column, so cards
- * with it get a wider one: one line in English, wrapping in longer languages.
+ * with it get a wider one beside the title: one line in English, wrapping in
+ * longer languages. The description starts below the compact button, so it
+ * keeps core's width.
  */
 @media (min-width: 1101px), (min-width: 481px) and (max-width: 781px) {
 
@@ -159,8 +161,7 @@
 		width: 160px;
 	}
 
-	.plugin-card:has(.wpcom-marketplace-card__upgrade) .name,
-	.plugin-card:has(.wpcom-marketplace-card__upgrade) .desc > p {
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .name {
 		margin-inline-end: 168px;
 	}
 }
