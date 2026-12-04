@@ -94,7 +94,9 @@ import {
 	MAX_DESCRIPTION_LENGTH,
 	MAX_NAME_LENGTH,
 	MAX_PRODUCT_ID_LENGTH,
+	MAX_QUANTITY,
 	SHIPPING_MODES_WITH_FEE,
+	validateMaxQuantity,
 } from './utils/validation';
 
 // Button type is always 'single' — the hosted payment page handles
@@ -373,15 +375,16 @@ export default function ApiManagedEdit( {
 
 	// Inline validation state — track which fields have been touched.
 	//
-	// A note row that opens blank gets marked touched up front, so its error shows
-	// without a blur. A block saved that way has no resourceId, so hasButton misses it.
-	const [ touchedFields, setTouchedFields ] = useState( () =>
-		Object.fromEntries(
+	// A blank note row or a bad maximum quantity starts touched, so its error shows at once.
+	// A block saved that way has no resourceId, so hasButton alone would hide it.
+	const [ touchedFields, setTouchedFields ] = useState( () => ( {
+		maxQuantity: !! validateMaxQuantity( attributes.maxQuantity ),
+		...Object.fromEntries(
 			( attributes.customerNotes || [] )
 				.map( ( note, i ) => ( note.label?.trim() ? null : [ noteFieldKey( i ), true ] ) )
 				.filter( Boolean )
-		)
-	);
+		),
+	} ) );
 
 	/**
 	 * Mark a field as touched (user has interacted with it).
@@ -1396,19 +1399,25 @@ export default function ApiManagedEdit( {
 				/>
 				{ adjustableQuantity && (
 					<TextControl
-						className="jetpack-paypal-payment-buttons__field"
+						className={ clsx( 'jetpack-paypal-payment-buttons__field', {
+							'jetpack-paypal-payment-buttons__has-error': errorFor( 'maxQuantity' ),
+						} ) }
 						label={ __( 'Maximum quantity', 'jetpack-paypal-payments' ) }
-						value={ maxQuantity || '' }
-						onChange={ value =>
-							setAttributes( {
-								maxQuantity: parseInt( value, 10 ) || resetToDefaults( 'maxQuantity' ).maxQuantity,
-							} )
-						}
+						value={ maxQuantity ?? '' }
+						// Empty stays empty, so the merchant can type the next number.
+						onChange={ value => {
+							const num = parseInt( value, 10 );
+							setAttributes( { maxQuantity: Number.isNaN( num ) ? undefined : num } );
+						} }
+						onBlur={ () => markTouched( 'maxQuantity' ) }
 						type="number"
-						min={ 2 }
-						max={ 999 }
+						min={ 1 }
+						max={ MAX_QUANTITY }
 						disabled={ isBusy }
-						help={ __( 'Customers can buy up to this number', 'jetpack-paypal-payments' ) }
+						help={
+							errorFor( 'maxQuantity' ) ||
+							__( 'Customers can buy up to this number', 'jetpack-paypal-payments' )
+						}
 					/>
 				) }
 

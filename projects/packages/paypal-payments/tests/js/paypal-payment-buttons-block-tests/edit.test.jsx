@@ -587,7 +587,7 @@ jest.mock( '@wordpress/components', () => ( {
 				<input
 					id={ id }
 					aria-label={ label }
-					value={ value || '' }
+					value={ value ?? '' }
 					onChange={ e => onChange( e.target.value ) }
 					onBlur={ onBlur }
 					type={ type || 'text' }
@@ -7095,6 +7095,12 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				carrier: 'components-base-control__help',
 				visit: 'Return URL (optional)',
 			},
+			maxQuantity: {
+				attributes: { adjustableQuantity: true, maxQuantity: 101 },
+				testId: 'control-Maximum quantity',
+				message: 'Maximum quantity must be 100 or less.',
+				carrier: 'components-base-control__help',
+			},
 		};
 
 		/**
@@ -7215,24 +7221,75 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 
 		// maxQuantity is a number attribute, so the string the field hands back is
 		// parsed before it is saved.
-		it( 'writes the maximum quantity as a number', async () => {
+		it.each( [
+			[ '5', 5 ],
+			[ '0', 0 ],
+		] )( 'writes a typed %s as a number', async ( typed, written ) => {
 			const user = userEvent.setup();
 			renderForm( { adjustableQuantity: true } );
 
-			await user.type( await screen.findByLabelText( 'Maximum quantity' ), '5' );
+			await user.type( await screen.findByLabelText( 'Maximum quantity' ), typed );
 
-			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: 5 } );
+			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: written } );
 		} );
 
-		// Emptying the box cannot leave the attribute empty, so it falls back to 10
-		// rather than saving NaN.
-		it( 'writes a maximum of 10 when the field is emptied', async () => {
+		it( 'leaves the maximum empty when the field is emptied', async () => {
 			const user = userEvent.setup();
 			renderForm( { adjustableQuantity: true, maxQuantity: 4 } );
 
 			await user.clear( await screen.findByLabelText( 'Maximum quantity' ) );
 
-			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: 10 } );
+			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: undefined } );
+		} );
+
+		it( 'asks for at least 1 when the maximum is 0', async () => {
+			renderForm( { adjustableQuantity: true, maxQuantity: 0 } );
+
+			await expect( screen.findByLabelText( 'Maximum quantity' ) ).resolves.toHaveValue( 0 );
+			expect(
+				control( 'Maximum quantity' ).getByText( 'Maximum quantity must be at least 1.' )
+			).toBeInTheDocument();
+			expect( screen.getByRole( 'button', { name: 'Create payment button' } ) ).toBeDisabled();
+		} );
+
+		it( 'asks for a maximum once the merchant leaves the empty field', async () => {
+			const user = userEvent.setup();
+			const form = {
+				productName: 'Test Widget',
+				price: '29.99',
+				currencyCode: 'USD',
+				adjustableQuantity: true,
+			};
+			const { rerender } = render(
+				<Edit attributes={ { ...form, maxQuantity: 10 } } setAttributes={ setAttributes } />
+			);
+			const field = await screen.findByLabelText( 'Maximum quantity' );
+			// setAttributes is a mock, so the cleared field arrives as a rerender.
+			rerender( <Edit attributes={ form } setAttributes={ setAttributes } /> );
+			expect(
+				control( 'Maximum quantity' ).getByText( 'Customers can buy up to this number' )
+			).toBeInTheDocument();
+			expect( screen.getByTestId( 'control-Maximum quantity' ) ).not.toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
+
+			await visit( user, field );
+
+			expect(
+				control( 'Maximum quantity' ).getByText( 'Add a maximum quantity to continue.' )
+			).toBeInTheDocument();
+			expect( screen.getByTestId( 'control-Maximum quantity' ) ).toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
+			expect( screen.getByRole( 'button', { name: 'Create payment button' } ) ).toBeDisabled();
+		} );
+
+		it( 'marks the maximum quantity field as an error over 100', async () => {
+			renderForm( { adjustableQuantity: true, maxQuantity: 101 } );
+
+			await expect( screen.findByTestId( 'control-Maximum quantity' ) ).resolves.toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
 		} );
 
 		// The same help sits under the toggle in both states, while the field below appears.
@@ -7247,12 +7304,15 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			}
 		);
 
-		it( 'shows the help under the maximum quantity field', async () => {
-			renderForm( { adjustableQuantity: true } );
+		it( 'accepts a maximum quantity of 100', async () => {
+			renderForm( { adjustableQuantity: true, maxQuantity: 100 } );
 
 			await expect(
 				screen.findByText( 'Customers can buy up to this number' )
 			).resolves.toBeInTheDocument();
+			expect( screen.getByTestId( 'control-Maximum quantity' ) ).not.toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
 		} );
 	} );
 

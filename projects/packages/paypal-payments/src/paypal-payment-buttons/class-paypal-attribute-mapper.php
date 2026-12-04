@@ -128,6 +128,16 @@ class PayPal_Attribute_Mapper {
 	const MAX_PRODUCT_ID_LENGTH = 50;
 
 	/**
+	 * Maximum quantity a buyer can pick.
+	 *
+	 * Anything higher is a 400 `INVALID_INTEGER_MAX_VALUE` from PayPal. Mirrored in
+	 * `utils/validation.js`; change both together.
+	 *
+	 * @var int
+	 */
+	const MAX_QUANTITY = 100;
+
+	/**
 	 * Keys a GET returns that a PUT must not send back.
 	 *
 	 * `payment_link` is this package's own copy of the HATEOAS link.
@@ -223,7 +233,7 @@ class PayPal_Attribute_Mapper {
 		// Adjustable quantity.
 		if ( ! empty( $attributes['adjustableQuantity'] ) && ! empty( $attributes['maxQuantity'] ) ) {
 			$max = absint( $attributes['maxQuantity'] );
-			if ( $max >= 2 ) {
+			if ( $max >= 1 ) {
 				$line_item['adjustable_quantity'] = array( 'maximum' => $max );
 			}
 		}
@@ -683,6 +693,27 @@ class PayPal_Attribute_Mapper {
 					'product_id_too_long',
 					/* translators: %d: maximum allowed characters */
 					sprintf( __( 'Product ID must be %d characters or fewer.', 'jetpack-paypal-payments' ), self::MAX_PRODUCT_ID_LENGTH ),
+					array( 'status' => 400 )
+				);
+			}
+		}
+
+		// Optional: maximum quantity, 1-100. A missing one gets sanitize_line_items()'s default of 10.
+		if ( ! empty( $attributes['adjustableQuantity'] ) && isset( $attributes['maxQuantity'] ) ) {
+			// Check the raw number, so -5 fails here before the sanitizer's absint() turns it into 5.
+			$max_quantity = (int) $attributes['maxQuantity'];
+			if ( $max_quantity < 1 ) {
+				return new WP_Error(
+					'max_quantity_too_low',
+					__( 'Maximum quantity must be at least 1.', 'jetpack-paypal-payments' ),
+					array( 'status' => 400 )
+				);
+			}
+			if ( $max_quantity > self::MAX_QUANTITY ) {
+				return new WP_Error(
+					'max_quantity_too_high',
+					/* translators: %d: the largest maximum quantity allowed */
+					sprintf( __( 'Maximum quantity must be %d or less.', 'jetpack-paypal-payments' ), self::MAX_QUANTITY ),
 					array( 'status' => 400 )
 				);
 			}

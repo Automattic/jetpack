@@ -489,6 +489,62 @@ class PayPal_REST_Controller_Test extends TestCase {
 	}
 
 	/**
+	 * Test that create and update reject a maximum quantity outside 1-100 before calling PayPal.
+	 *
+	 * @param string $method  HTTP method.
+	 * @param string $route   Route to dispatch against.
+	 * @param int    $maximum The maximum quantity sent.
+	 * @param string $code    The expected error code.
+	 * @dataProvider rejected_max_quantity_provider
+	 */
+	#[DataProvider( 'rejected_max_quantity_provider' )]
+	public function test_create_and_update_reject_max_quantity_outside_1_to_100_before_calling_paypal( $method, $route, $maximum, $code ) {
+		$this->set_up_connected_admin_state();
+		$this->register_paypal_routes();
+		$requests = array();
+		$this->mock_http_routes( array(), $requests );
+		$line_item                        = $this->one_line_item()[0];
+		$line_item['adjustable_quantity'] = array( 'maximum' => $maximum );
+
+		$response = $this->dispatch_json( $method, $route, array( 'line_items' => array( $line_item ) ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( $code, $response->get_data()['code'] );
+		$this->assertSame( array(), $requests, 'The request reached PayPal.' );
+	}
+
+	/**
+	 * Create and update with a maximum quantity over 100, and create with one below 1.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: int, 3: string}>
+	 */
+	public static function rejected_max_quantity_provider() {
+		return array(
+			'create, over 100' => array( 'POST', '/wpcom/v2/paypal/buttons', 101, 'max_quantity_too_high' ),
+			'update, over 100' => array( 'PUT', '/wpcom/v2/paypal/buttons/PLB-CREATED123', 101, 'max_quantity_too_high' ),
+			'create, zero'     => array( 'POST', '/wpcom/v2/paypal/buttons', 0, 'max_quantity_too_low' ),
+		);
+	}
+
+	/**
+	 * Test that a create missing the maximum quantity sends PayPal the default of 10.
+	 */
+	public function test_create_with_a_missing_maximum_quantity_sends_the_default_of_10() {
+		$this->set_up_connected_admin_state();
+		$this->register_paypal_routes();
+		$store = array();
+		$this->mock_paypal_store( $store );
+		$line_item = $this->one_line_item()[0];
+		// Any key but maximum, so the sanitizer fills in its default.
+		$line_item['adjustable_quantity'] = array( 'note' => 'x' );
+
+		$response = $this->dispatch_json( 'POST', '/wpcom/v2/paypal/buttons', array( 'line_items' => array( $line_item ) ) );
+
+		$this->assertSame( 201, $response->get_status(), wp_json_encode( $response->get_data(), JSON_UNESCAPED_SLASHES ) );
+		$this->assertSame( array( 'maximum' => 10 ), $store['line_items'][0]['adjustable_quantity'] );
+	}
+
+	/**
 	 * Test that a valid create button request passes validation and proceeds to API call.
 	 */
 	public function test_create_button_valid_request_calls_api() {

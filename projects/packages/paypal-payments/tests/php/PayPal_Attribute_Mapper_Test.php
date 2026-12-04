@@ -462,6 +462,75 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 	}
 
 	/**
+	 * Test that a maximum quantity outside 1-100 is rejected.
+	 *
+	 * @param int    $max_quantity The maximum quantity to test.
+	 * @param string $code         The expected error code.
+	 * @dataProvider rejected_max_quantity_provider
+	 */
+	#[DataProvider( 'rejected_max_quantity_provider' )]
+	public function test_validate_rejects_max_quantity_outside_1_to_100( $max_quantity, $code ) {
+		$result = PayPal_Attribute_Mapper::validate_attributes(
+			array(
+				'productName'        => 'Widget',
+				'price'              => '10.00',
+				'currencyCode'       => 'USD',
+				'adjustableQuantity' => true,
+				'maxQuantity'        => $max_quantity,
+			)
+		);
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertEquals( $code, $result->get_error_code() );
+	}
+
+	/**
+	 * Data provider for maximum quantities that are rejected.
+	 *
+	 * @return array[] Test cases.
+	 */
+	public static function rejected_max_quantity_provider(): array {
+		return array(
+			'over the limit' => array( 101, 'max_quantity_too_high' ),
+			'zero'           => array( 0, 'max_quantity_too_low' ),
+			'negative'       => array( -5, 'max_quantity_too_low' ),
+		);
+	}
+
+	/**
+	 * Test that a maximum quantity from 1 to 100 is accepted.
+	 *
+	 * @param int $max_quantity The maximum quantity to test.
+	 * @dataProvider accepted_max_quantity_provider
+	 */
+	#[DataProvider( 'accepted_max_quantity_provider' )]
+	public function test_validate_accepts_max_quantity_from_1_to_100( $max_quantity ) {
+		$result = PayPal_Attribute_Mapper::validate_attributes(
+			array(
+				'productName'        => 'Widget',
+				'price'              => '10.00',
+				'currencyCode'       => 'USD',
+				'adjustableQuantity' => true,
+				'maxQuantity'        => $max_quantity,
+			)
+		);
+
+		$this->assertTrue( $result );
+	}
+
+	/**
+	 * Data provider for maximum quantities that are accepted.
+	 *
+	 * @return array[] Test cases.
+	 */
+	public static function accepted_max_quantity_provider(): array {
+		return array(
+			'one'          => array( 1 ),
+			'at the limit' => array( 100 ),
+		);
+	}
+
+	/**
 	 * Test that button text exceeding 50 characters is rejected.
 	 */
 	public function test_validate_rejects_button_text_too_long() {
