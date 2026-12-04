@@ -79,7 +79,7 @@ echo "Considering ${#REFS[@]} monorepo commits for Upstream-Ref matching."
 UPSTREAM_REGEXES=()
 NL=$'\n'
 for (( i=0; i<"${#REFS[@]}"; i+=2000 )); do
-	UPSTREAM_REGEXES+=( "${NL}Upstream-Ref: $GITHUB_REPOSITORY@($( IFS="|"; echo "${REFS[*]:$i:3180}" ))($|${NL})" )
+	UPSTREAM_REGEXES+=( "${NL}Upstream-Ref: $GITHUB_REPOSITORY@($( IFS="|"; echo "${REFS[*]:$i:2000}" ))($|${NL})" )
 done
 cd "$GITHUB_WORKSPACE"
 echo "::endgroup::"

@@ -109,7 +109,7 @@ if [[ "$NO_UPSTREAM_REFS" != 'true' ]]; then
 	UPSTREAM_REGEXES=()
 	NL=$'\n'
 	for (( i=0; i<"${#REFS[@]}"; i+=2000 )); do
-		UPSTREAM_REGEXES+=( "${NL}Upstream-Ref: $GITHUB_REPOSITORY@($( IFS="|"; echo "${REFS[*]:$i:3180}" ))($|${NL})" )
+		UPSTREAM_REGEXES+=( "${NL}Upstream-Ref: $GITHUB_REPOSITORY@($( IFS="|"; echo "${REFS[*]:$i:2000}" ))($|${NL})" )
 	done
 fi
 
