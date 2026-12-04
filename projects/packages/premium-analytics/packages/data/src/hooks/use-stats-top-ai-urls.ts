@@ -53,7 +53,8 @@ export function useStatsTopAiUrls( params: StatsTopAiUrlsParams, options?: UseSt
 	};
 	const comparison = useStatsQuery( comparisonQueryOptions, options );
 	const comparisonQueryEnabled = !! getStatsQueryEnabled( comparisonQueryOptions, options );
-	// Withheld while it is the previous list's, as `useReport()` withholds its own.
+	// Withheld while it is the previous list's, as `useReport()` withholds its own. While the new list
+	// loads, the query is off and the placeholder rows keep the changes they were shown with.
 	const comparisonData =
 		comparisonQueryEnabled && comparison.isPlaceholderData ? undefined : comparison.data;
 
