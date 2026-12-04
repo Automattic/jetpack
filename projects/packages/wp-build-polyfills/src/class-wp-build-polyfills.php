@@ -1,10 +1,9 @@
 <?php
 /**
- * Polyfill registration for Core packages not available or incomplete in older WordPress versions.
+ * Polyfill registration for Core packages missing or incomplete in the WordPress versions Jetpack supports.
  *
- * On WordPress 7.0 at the default threshold, wp-private-apis and wp-rich-text replace Core's copies,
- * and @wordpress/widget-primitives replaces Core's wherever Core ships one, from 7.2; every other
- * polyfill fills in what Core lacks, or replaces a Gutenberg copy too old to use.
+ * On WordPress 7.0, wp-private-apis replaces Core's copy, whose allowlist rejects packages the dashboards
+ * bundle. @wordpress/widget-primitives fills in for Core before 7.2 and replaces Core's copy from 7.2.
  *
  * @package automattic/jetpack-wp-build-polyfills
  */
@@ -19,50 +18,18 @@ class WP_Build_Polyfills {
 	/**
 	 * Available polyfill handles for classic scripts.
 	 */
-	const SCRIPT_HANDLES = array( 'wp-notices', 'wp-private-apis', 'wp-rich-text', 'wp-theme', 'wp-views' );
+	const SCRIPT_HANDLES = array( 'wp-private-apis' );
 
 	/**
 	 * Available polyfill module IDs.
 	 */
-	const MODULE_IDS = array( '@wordpress/boot', '@wordpress/route', '@wordpress/a11y', '@wordpress/widget-primitives' );
-
-	/**
-	 * Polyfills that only work when another polyfill is registered alongside them.
-	 *
-	 * These bundles call `__dangerousOptInToUnstableAPIsOnlyForCoreModules()` at
-	 * module scope, which throws unless the `wp-private-apis` implementation that
-	 * actually loads allowlists their package name. WP 7.0's allowlist omits
-	 * `@wordpress/views` and `@wordpress/compose` (bundled into the rich-text
-	 * polyfill), so requesting either polyfill without `wp-private-apis` blanks
-	 * the page. It does allow `@wordpress/theme`, and WP 7.0 registers `wp-theme`
-	 * itself, so the theme polyfill never loads there.
-	 *
-	 * The `wp-private-apis` script dependency in each `.asset.php` is not enough
-	 * on its own — it makes WordPress enqueue the *handle*, which resolves to
-	 * Core's incomplete implementation unless the polyfill was requested too.
-	 *
-	 * @var array<string, string[]>
-	 */
-	const SCRIPT_DEPENDENCIES = array(
-		'wp-rich-text' => array( 'wp-private-apis' ),
-		'wp-theme'     => array( 'wp-private-apis' ),
-		'wp-views'     => array( 'wp-private-apis' ),
-	);
+	const MODULE_IDS = array( '@wordpress/widget-primitives' );
 
 	/**
 	 * Minimum Gutenberg plugin version known to ship a private-apis allowlist
 	 * that includes the dashboard packages used by this package's current build.
 	 */
 	const GUTENBERG_PRIVATE_APIS_MIN_VERSION = '23.5.0';
-
-	/**
-	 * Minimum Gutenberg plugin version whose rich-text ships all the privateApis
-	 * keys dashboard packages unlock (useRichText, KeyboardShortcutContext,
-	 * InputEventContext, shortcutsListener, inputEventsListener). They were
-	 * completed by Gutenberg PR #78471, first released in 23.6.0 — verified
-	 * against the released builds: 23.5.0 lacks three of the five keys.
-	 */
-	const GUTENBERG_RICH_TEXT_MIN_VERSION = '23.6.0';
 
 	/**
 	 * Minimum Gutenberg plugin version whose widget-primitives script module ships
@@ -121,11 +88,7 @@ class WP_Build_Polyfills {
 	 *
 	 * When multiple consumers call this method with different thresholds, the
 	 * highest threshold wins (most conservative — polyfills active on more versions).
-	 *
-	 * Polyfills listed in SCRIPT_DEPENDENCIES pull in their companion polyfill
-	 * automatically, so consumers cannot request a combination that throws at
-	 * load time. Those companions show up in get_consumers() under the
-	 * requesting consumer's name.
+	 * Handles not in SCRIPT_HANDLES or MODULE_IDS are ignored, including ones earlier versions polyfilled.
 	 *
 	 * Every call also arms WP_Build_Admin_Frame for the request, which keeps the boot
 	 * single-page layout in step with the wp-admin frame on every wp-build page.
@@ -155,16 +118,12 @@ class WP_Build_Polyfills {
 				continue;
 			}
 
-			$required = array_merge( array( $handle ), self::SCRIPT_DEPENDENCIES[ $handle ] ?? array() );
-
-			foreach ( $required as $required_handle ) {
-				if ( ! isset( self::$requested[ $required_handle ] ) ) {
-					self::$requested[ $required_handle ] = array();
-					$added[]                             = $required_handle;
-				}
-				if ( ! in_array( $consumer, self::$requested[ $required_handle ], true ) ) {
-					self::$requested[ $required_handle ][] = $consumer;
-				}
+			if ( ! isset( self::$requested[ $handle ] ) ) {
+				self::$requested[ $handle ] = array();
+				$added[]                    = $handle;
+			}
+			if ( ! in_array( $consumer, self::$requested[ $handle ], true ) ) {
+				self::$requested[ $handle ][] = $consumer;
 			}
 		}
 
@@ -261,37 +220,13 @@ class WP_Build_Polyfills {
 		$gutenberg_version = defined( 'GUTENBERG_VERSION' ) ? GUTENBERG_VERSION : null;
 
 		$polyfills = array(
-			'wp-notices'      => array(
-				'path'            => 'notices',
-				'force_threshold' => '7.0',
-				// WP 7.0 ships the SnackbarNotices and InlineNotices exports
-				// @wordpress/boot depends on, so on a supported site this forces only
-				// when a consumer raises the threshold, and never with Gutenberg active.
-			),
 			'wp-private-apis' => array(
 				'path'                  => 'private-apis',
 				'force_threshold'       => '7.1',
 				'gutenberg_min_version' => self::GUTENBERG_PRIVATE_APIS_MIN_VERSION,
-				// WP 7.0's private-apis allowlist rejects newer dashboard packages
-				// such as @wordpress/views and @wordpress/widget-dashboard. Active
-				// Gutenberg is only a safe substitute once its private-apis
-				// allowlist includes those dashboard packages too.
-			),
-			'wp-rich-text'    => array(
-				'path'                  => 'rich-text',
-				'force_threshold'       => '7.1',
-				'gutenberg_min_version' => self::GUTENBERG_RICH_TEXT_MIN_VERSION,
-				// WP 7.0 ships a rich-text that locks only `useRichText` into
-				// `privateApis`, so current dashboard dependencies that unlock more
-				// keys at module scope (e.g. @wordpress/dataviews >= 17.2 dataform
-				// controls) get undefined and the page blanks. Older Gutenberg is
-				// not a safe substitute either — see the constant's doc.
-			),
-			'wp-theme'        => array(
-				'path' => 'theme',
-			),
-			'wp-views'        => array(
-				'path' => 'views',
+				// WP 7.0's private-apis allowlist rejects @wordpress/widget-dashboard,
+				// which Premium Analytics bundles. Active Gutenberg is only a safe
+				// substitute once its allowlist includes the dashboard packages too.
 			),
 		);
 
@@ -314,13 +249,12 @@ class WP_Build_Polyfills {
 				continue;
 			}
 
-			$force_threshold = $data['force_threshold'] ?? null;
-			if ( null !== $force_threshold && version_compare( $wp_version_threshold, $force_threshold, '>' ) ) {
+			$force_threshold = $data['force_threshold'];
+			if ( version_compare( $wp_version_threshold, $force_threshold, '>' ) ) {
 				$force_threshold = $wp_version_threshold;
 			}
 
-			$force = null !== $force_threshold
-				&& ! self::is_gutenberg_version_safe( $data['gutenberg_min_version'] ?? null, $gutenberg_version )
+			$force = ! self::is_gutenberg_version_safe( $data['gutenberg_min_version'], $gutenberg_version )
 				&& version_compare( $GLOBALS['wp_version'] ?? '0', $force_threshold, '<' );
 
 			if ( ! $force && $scripts->query( $handle, 'registered' ) ) {
@@ -364,17 +298,13 @@ class WP_Build_Polyfills {
 	/**
 	 * Check whether the active Gutenberg plugin can satisfy a forced script.
 	 *
-	 * @param string|null $minimum_version   Minimum Gutenberg version required for the script, or null when any active Gutenberg is sufficient.
+	 * @param string      $minimum_version   Minimum Gutenberg version required for the script.
 	 * @param string|null $gutenberg_version Active Gutenberg version, or null when Gutenberg is inactive.
 	 * @return bool True when Gutenberg is active and new enough.
 	 */
 	private static function is_gutenberg_version_safe( $minimum_version, $gutenberg_version ) {
 		if ( null === $gutenberg_version ) {
 			return false;
-		}
-
-		if ( null === $minimum_version ) {
-			return true;
 		}
 
 		return version_compare( $gutenberg_version, $minimum_version, '>=' );
@@ -406,9 +336,6 @@ class WP_Build_Polyfills {
 		$registered_versions = &$GLOBALS[ self::MODULE_VERSIONS_GLOBAL ];
 
 		$modules = array(
-			'boot'              => array(),
-			'route'             => array(),
-			'a11y'              => array(),
 			'widget-primitives' => array(
 				// Gutenberg re-registers Core's script modules with its own copies, and
 				// older ones lack exports the dashboard imports at module scope. The
