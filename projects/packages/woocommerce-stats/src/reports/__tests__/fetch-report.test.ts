@@ -6,6 +6,7 @@ import apiFetch from '@wordpress/api-fetch';
  * Internal dependencies
  */
 import { fetchReport } from '../fetch-report';
+import type { ReportRequestParams } from '../fetch-report';
 
 jest.mock( '@wordpress/api-fetch' );
 
@@ -151,13 +152,28 @@ describe( 'fetchReport options', () => {
 			{ reportFields: [ ' total_sales', 'orders_no,total_sales', '' ] },
 			'from=2026-06-01&report_fields=orders_no,total_sales',
 		],
-	] )( 'sends %s', async ( _, options, query ) => {
-		mockApiFetch.mockResolvedValue( response( 200, async () => ( { data: [] } ) ) );
+		[
+			'fields beside a provider in the params',
+			{ reportFields: [ 'orders_no' ] },
+			'from=2026-06-01&provider=local&report_fields=orders_no',
+			{ from: '2026-06-01', provider: 'local' },
+		],
+		[
+			'a provider beside fields in the params',
+			{ provider: 'local' },
+			'from=2026-06-01&report_fields=orders_no&provider=local',
+			{ from: '2026-06-01', report_fields: 'orders_no' },
+		],
+	] )(
+		'sends %s',
+		async ( _, options, query, params: ReportRequestParams = { from: '2026-06-01' } ) => {
+			mockApiFetch.mockResolvedValue( response( 200, async () => ( { data: [] } ) ) );
 
-		await fetchReport( 'orders/by-date', { from: '2026-06-01' }, options );
+			await fetchReport( 'orders/by-date', params, options );
 
-		expect( requestedQuery() ).toBe( query );
-	} );
+			expect( requestedQuery() ).toBe( query );
+		}
+	);
 
 	// The server's errors are `WP_Error` bodies, which `toError` gives the response status.
 	const wpError = ( status: number, code: string ) =>
@@ -199,6 +215,19 @@ describe( 'fetchReport options', () => {
 		);
 
 		expect( NO_RETRY in error ).toBe( ! retryable );
+	} );
+
+	it( 'keeps the message of a final error a middleware throws', async () => {
+		mockApiFetch.mockRejectedValue(
+			Object.assign( new Error( 'Unknown field' ), { status: 422 } )
+		);
+
+		const error = await fetchReport< object >( 'orders/by-date', {}, { provider: 'auto' } ).catch(
+			( e: unknown ) => e as object
+		);
+
+		expect( error ).toBeInstanceOf( Error );
+		expect( error ).toMatchObject( { message: 'Unknown field', [ NO_RETRY ]: true } );
 	} );
 
 	it( 'marks a final error that a nonce replay throws', async () => {

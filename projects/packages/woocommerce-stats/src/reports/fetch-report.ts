@@ -24,9 +24,10 @@ export type ReportRequestOptions = {
 	reportFields?: readonly string[];
 };
 
-// Failures a retry cannot heal: the request is wrong, the site is not set up, or the provider broke the contract.
+// Final whatever their status: the site is not set up, or the provider broke the contract.
 const FINAL_ERROR_CODES = [ 'local_unavailable', 'needs_connection', 'contract_violation' ];
 const TEMPORARY_CLIENT_STATUSES = [ 408, 429 ];
+// The dashboard's `shouldRetryApiError` reads the same key; see `ReportQuery` in the SDK.
 const NO_RETRY = Symbol.for( 'jetpack-premium-analytics.no-retry' );
 
 /**
@@ -38,6 +39,10 @@ const NO_RETRY = Symbol.for( 'jetpack-premium-analytics.no-retry' );
 export function normalizeReportOptions(
 	options?: ReportRequestOptions
 ): ReportRequestOptions | undefined {
+	if ( ! options?.provider && ! options?.reportFields?.length ) {
+		return undefined;
+	}
+
 	const fields = new Set(
 		( options?.reportFields ?? [] )
 			.flatMap( field => field.split( ',' ) )
@@ -199,8 +204,9 @@ export async function fetchReport< TResponse = unknown >(
 		normalized
 			? {
 					...params,
-					provider: normalized.provider,
-					report_fields: normalized.reportFields?.join( ',' ),
+					// Only the options that are set, so an unset one keeps a value in `params`.
+					...( normalized.provider && { provider: normalized.provider } ),
+					...( normalized.reportFields && { report_fields: normalized.reportFields.join( ',' ) } ),
 				}
 			: params
 	);
@@ -214,7 +220,8 @@ export async function fetchReport< TResponse = unknown >(
 		return await fetchPreservingStatus< TResponse >( url, true );
 	} catch ( error ) {
 		if ( isPlainErrorBody( error ) && isFinalReportError( error ) ) {
-			throw { ...error, [ NO_RETRY ]: true };
+			// Marked in place, so an `Error` keeps its message and prototype.
+			( error as Record< symbol, unknown > )[ NO_RETRY ] = true;
 		}
 		throw error;
 	}
