@@ -49,14 +49,20 @@ describe( 'useMediaDetails', () => {
 	test.each( [
 		[ 'the request fails', () => Promise.reject( new TypeError( 'Failed to fetch' ) ) ],
 		[ 'the file is missing', () => Promise.resolve( headResponse( false, '120' ) ) ],
-	] )( 'leaves the size unknown when %s', async ( _, fetchResult ) => {
-		jest.spyOn( global, 'fetch' ).mockImplementation( fetchResult );
+	] )( 'leaves the size unknown and retries later when %s', async ( _, fetchResult ) => {
+		jest.spyOn( global, 'fetch' ).mockImplementationOnce( fetchResult );
 		setMedia();
 
-		const { result } = renderHook( () => useMediaDetails( 1 ) );
+		const { result, unmount } = renderHook( () => useMediaDetails( 1 ) );
 
 		await waitFor( () => expect( result.current[ 0 ].mediaData?.width ).toBe( 4256 ) );
 		expect( result.current[ 0 ].metaData.fileSize ).toBeUndefined();
+		unmount();
+
+		const { result: retryResult } = renderHook( () => useMediaDetails( 1 ) );
+
+		await waitFor( () => expect( retryResult.current[ 0 ].metaData?.fileSize ).toBe( 824984 ) );
+		expect( global.fetch ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	test( 'requests the size of a file once for every hook that shows it', async () => {

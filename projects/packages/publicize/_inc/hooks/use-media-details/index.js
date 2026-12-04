@@ -42,16 +42,22 @@ const fileSizeRequests = new Map();
  */
 const getFileSizeFromUrl = url => {
 	if ( ! fileSizeRequests.has( url ) ) {
-		fileSizeRequests.set(
-			url,
-			fetch( url, { method: 'HEAD' } )
-				.then( response => {
-					const size = Number( response.headers.get( 'content-length' ) );
-					return response.ok && size > 0 ? size : undefined;
-				} )
-				// A host that blocks cross-origin requests leaves the size unknown.
-				.catch( () => undefined )
-		);
+		const request = fetch( url, { method: 'HEAD' } )
+			.then( response => {
+				const size = Number( response.headers.get( 'content-length' ) );
+				return response.ok && size > 0 ? size : undefined;
+			} )
+			// A host that blocks cross-origin requests leaves the size unknown.
+			.catch( () => undefined )
+			.then( size => {
+				// Forget a failed lookup, so choosing the file again retries it.
+				if ( size === undefined ) {
+					fileSizeRequests.delete( url );
+				}
+				return size;
+			} );
+
+		fileSizeRequests.set( url, request );
 	}
 
 	return fileSizeRequests.get( url );
