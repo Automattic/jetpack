@@ -34,7 +34,7 @@ export class CSSFileSet {
 	 * Add a set of CSS URLs from an HTML page to this set.
 	 *
 	 * @param {string} page        - URL of the page the CSS URLs were found on.
-	 * @param {object} cssIncludes - Included CSS Files. Keyed by URL.
+	 * @param {object} cssIncludes - Included CSS Files. Keyed by URL, in the page's link order.
 	 */
 	async addMultiple( page: string, cssIncludes: { [ url: string ]: { media: string } } ) {
 		const urls = Object.keys( cssIncludes );
@@ -42,7 +42,7 @@ export class CSSFileSet {
 
 		await Promise.all( urls.map( url => this.add( page, url, cssIncludes[ url ] ) ) );
 
-		// A repeated file needs its last position to preserve the page's cascade.
+		// Identical stylesheets at several links take the last link's position, which matches the page outside @layer.
 		const pageFiles = new Set< CSSFile >();
 		for ( const url of urls ) {
 			const file = this.knownUrls[ url ];

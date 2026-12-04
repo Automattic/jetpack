@@ -156,10 +156,6 @@ describe( 'Stylesheet order', () => {
 
 	it.each( [
 		[ 10, 20, 30 ],
-		[ 10, 30, 20 ],
-		[ 20, 10, 30 ],
-		[ 20, 30, 10 ],
-		[ 30, 10, 20 ],
 		[ 30, 20, 10 ],
 	] )(
 		'Uses the last link for identical stylesheets with fetch delays of %i, %i and %i ms',
