@@ -21,7 +21,7 @@ export function EverywhereArt() {
 
 	/*
 	 * Touch fires one hover on tap and then nothing, which would leave the cards stuck
-	 * off centre for good. Reduced motion opts out entirely. Both can change while open.
+	 * off center for good. Reduced motion opts out entirely. Both can change while open.
 	 */
 	const fine = useMediaQuery( '(hover: hover) and (pointer: fine)' );
 	const reduced = useReducedMotion();

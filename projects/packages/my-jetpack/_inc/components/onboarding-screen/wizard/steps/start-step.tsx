@@ -22,7 +22,7 @@ import { markConnecting } from '../use-just-connected';
 import { useRestoredConnection } from '../use-restored-connection';
 
 type StartStepProps = {
-	// Owned by the wizard so the panel region can be labelled by the heading.
+	// Owned by the wizard so the panel region can be labeled by the heading.
 	titleId: string;
 	title: string;
 	description: string;
@@ -37,7 +37,7 @@ type StartStepProps = {
  * without it the user lands on My Jetpack and the wizard is over.
  *
  * @param props             - The component props.
- * @param props.titleId     - The id the panel region is labelled by.
+ * @param props.titleId     - The id the panel region is labeled by.
  * @param props.title       - The screen's heading.
  * @param props.description - The line under the heading.
  * @return The rendered step.

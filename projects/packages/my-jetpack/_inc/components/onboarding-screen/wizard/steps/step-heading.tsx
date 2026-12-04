@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import styles from '../styles.module.scss';
 
 type StepHeadingProps = {
-	// Owned by the wizard so the panel region can be labelled by the heading.
+	// Owned by the wizard so the panel region can be labeled by the heading.
 	titleId: string;
 	title: string;
 	description: string;
@@ -13,7 +13,7 @@ type StepHeadingProps = {
  * A step's heading and the line under it, arriving in the first two waves.
  *
  * @param props             - The component props.
- * @param props.titleId     - The id the panel region is labelled by.
+ * @param props.titleId     - The id the panel region is labeled by.
  * @param props.title       - The step heading.
  * @param props.description - The line under the heading.
  * @return The rendered heading.

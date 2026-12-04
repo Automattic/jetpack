@@ -8,7 +8,7 @@ import { StepHeading } from './step-heading';
 import type { SetupModule } from '../use-setup-modules';
 
 type FeaturesStepProps = {
-	// Owned by the wizard so the panel region can be labelled by the heading.
+	// Owned by the wizard so the panel region can be labeled by the heading.
 	titleId: string;
 	title: string;
 	description: string;
@@ -120,7 +120,7 @@ function FeatureRow( {
  * user moves a switch.
  *
  * @param props             - The component props.
- * @param props.titleId     - The id the panel region is labelled by.
+ * @param props.titleId     - The id the panel region is labeled by.
  * @param props.title       - The step heading.
  * @param props.description - The line under the heading.
  * @param props.modules     - The modules on offer, in order.

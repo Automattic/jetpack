@@ -61,7 +61,7 @@ $panel-bottom-inset: 56px;
 /*
  * The three stops of testimonials/slide-01-gradient.tsx, the SVG this panel
  * draws as its glow, named so the mesh and the artwork cannot drift from it.
- * The fourth colour, the ground, is already --jp-green-90.
+ * The fourth color, the ground, is already --jp-green-90.
  */
 $brand-gradient-green-bright: #48ff50;
 $brand-gradient-green-mid: #108642;
@@ -148,7 +148,7 @@ $step-column-width: 470px;
 $step-column-offset: 56px;
 
 /*
- * The block that centres in the sheet, so the heading lands on the same pixel
+ * The block that centers in the sheet, so the heading lands on the same pixel
  * whatever the step is: the tallest step measured, with $step-column-offset
  * above and below. Re-measure it if the feature step grows — there is no slack.
  */
@@ -506,7 +506,7 @@ $rail-row-min-height: 40px;
 	/*
 	 * A step out of reach is aria-disabled, never disabled: it keeps its tab stop
 	 * and its announcement, and the click is swallowed in JS. That leaves the
-	 * colour as the only thing saying it cannot be pressed, so it has to.
+	 * color as the only thing saying it cannot be pressed, so it has to.
 	 */
 	&[aria-disabled="true"] {
 		cursor: default;
@@ -538,7 +538,7 @@ $rail-row-min-height: 40px;
 }
 
 /*
- * Centred as a block of one height, never as its own content: the content is a
+ * Centered as a block of one height, never as its own content: the content is a
  * different height on each step, and centring that moved the heading 147px.
  * The clamp to 100% keeps a short window from scrolling onto its own tail.
  */
@@ -669,7 +669,7 @@ $rail-row-min-height: 40px;
 }
 
 /*
- * The fourth, low and to the trailing edge, so the field has a centre to move
+ * The fourth, low and to the trailing edge, so the field has a center to move
  * around rather than reading as three discs stacked at the top. Mid green,
  * because the bright green this low reads as a second light source.
  */
@@ -711,7 +711,7 @@ $rail-row-min-height: 40px;
 }
 
 /*
- * Where artwork sits in the panel: the free space under the glow, centred, and
+ * Where artwork sits in the panel: the free space under the glow, centered, and
  * allowed to shrink. Shared by all three pieces that can occupy it.
  */
 @mixin panel-artwork {
@@ -728,7 +728,7 @@ $rail-row-min-height: 40px;
 
 	@include panel-artwork;
 
-	// The one place the artwork's hairline colour lives; its paths inherit it.
+	// The one place the artwork's hairline color lives; its paths inherit it.
 	color: $brand-gradient-green-bright;
 }
 
@@ -862,7 +862,7 @@ $rail-row-min-height: 40px;
 	}
 }
 
-// Centred under the copy: both insets and auto margins on a fit-content box.
+// Centered under the copy: both insets and auto margins on a fit-content box.
 .brand-panel__dots {
 	display: flex;
 	position: absolute;
@@ -1276,7 +1276,7 @@ $rail-row-min-height: 40px;
 	display: flex;
 
 	// The tile's top sits with the name's, not halfway down a two-line block,
-	// where it reads as overlapping the words rather than labelling them.
+	// where it reads as overlapping the words rather than labeling them.
 	align-items: flex-start;
 
 	// The prototype's own two gaps: the glyph sits closer to its words than the
@@ -1330,7 +1330,7 @@ $rail-row-min-height: 40px;
 	margin-inline-end: var(--wpds-dimension-gap-xs);
 }
 
-// The switch belongs to the whole row, not its first line, so it stays centred.
+// The switch belongs to the whole row, not its first line: it stays centered.
 .feature-row__switch {
 	align-self: center;
 }
@@ -1402,7 +1402,7 @@ $rail-row-min-height: 40px;
 
 /*
  * The start screen is one screen rather than a step in a sequence, so it
- * centres in the sheet instead of sitting in the block that holds the heading
+ * centers in the sheet instead of sitting in the block that holds the heading
  * still across the steps that follow. In that block it was top-anchored and
  * read high: 236px of white above it and 471 below.
  */
@@ -1422,7 +1422,7 @@ $rail-row-min-height: 40px;
 	/*
 	 * The finish screen replaces the sheet: no reading column (`.finish`
 	 * clips the wash discs to it), no step offset, and the whole pane to
-	 * centre in, since `.finish`'s `min-block-size: 100%` meets auto.
+	 * center in, since `.finish`'s `min-block-size: 100%` meets auto.
 	 */
 	.panel-content {
 		max-inline-size: none;
@@ -1452,7 +1452,7 @@ $rail-row-min-height: 40px;
 /* --------------------------------------------------------- finish step */
 
 /*
- * The whole sheet, centred. There is nothing left to navigate here: the rail
+ * The whole sheet, centered. There is nothing left to navigate here: the rail
  * counts steps that are all behind you and the panel sells a flow you have just
  * finished, so both are gone and this takes their place.
  */
@@ -1524,7 +1524,7 @@ $rail-row-min-height: 40px;
 	filter: blur(6px);
 	--finish-wash-scale: calc(#{$finish-wash-reach-1} * 100vmax / #{$finish-badge-size});
 
-	// The alpha rides on the colour, as the prototype has it. It cannot sit on
+	// The alpha rides on the color, as the prototype has it. It cannot sit on
 	// `opacity`, because that is the property the keyframe drives to 0.
 	background: color-mix(in sRGB, var(--jp-green-50) 25%, transparent);
 }
@@ -1574,7 +1574,7 @@ $rail-row-min-height: 40px;
 
 /*
  * A filled disc for what is on, a hollow one for what is not. The shape carries
- * the difference as well as the colour, so it survives being read in greyscale.
+ * the difference as well as the color, so it survives being read in grayscale.
  */
 .finish-row__glyph {
 	display: flex;
@@ -1681,7 +1681,7 @@ $rail-row-min-height: 40px;
 }
 
 // Same keyframes the finish screen blooms on, and the same reason the alpha
-// rides on the colour: opacity is what the keyframe drives to zero.
+// rides on the color: opacity is what the keyframe drives to zero.
 .connected__wash {
 	position: absolute;
 	inset: 0;

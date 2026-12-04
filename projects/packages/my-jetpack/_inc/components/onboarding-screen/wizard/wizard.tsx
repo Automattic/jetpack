@@ -52,7 +52,7 @@ import type { SetupModuleResult } from './use-setup-modules';
 import type { MouseEvent } from 'react';
 
 /*
- * Seeds for the two colour ramps, not colours in their own right: ThemeProvider
+ * Seeds for the two color ramps, not colors in their own right: ThemeProvider
  * regenerates the whole --wpds-* set from them, so every rule below keeps using
  * the same token names and the shell's tokens come back dark on their own.
  *
@@ -646,7 +646,7 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 				</div>
 
 				{ /*
-				 * Kept off the shell's dark ramp, so the gradient panel's own colours are
+				 * Kept off the shell's dark ramp, so the gradient panel's own colors are
 				 * exactly what they were before the shell went dark.
 				 */ }
 				{ ! isFinish && (

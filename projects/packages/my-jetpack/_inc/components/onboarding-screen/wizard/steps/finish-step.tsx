@@ -13,7 +13,7 @@ import type { MouseEvent } from 'react';
 type Tally = ReturnType< typeof tallyResults >;
 
 type FinishStepProps = {
-	// Owned by the wizard so the region can be labelled by the heading.
+	// Owned by the wizard so the region can be labeled by the heading.
 	titleId: string;
 	results: SetupModuleResult[];
 	// Where the two ways out lead.
@@ -35,7 +35,7 @@ type FinishStepProps = {
  * @param counts  - The same results, counted.
  * @return The heading and the line under it.
  */
-function summarise( results: SetupModuleResult[], counts: Tally ) {
+function summarize( results: SetupModuleResult[], counts: Tally ) {
 	if ( counts.failed ) {
 		return {
 			title: __( 'Some features need another look', 'jetpack-my-jetpack' ),
@@ -140,7 +140,7 @@ function sessionTally( { on, off, failed }: Tally ): string | null {
  * you and the panel sells a flow you have just finished.
  *
  * @param props              - The component props.
- * @param props.titleId      - The id the region is labelled by.
+ * @param props.titleId      - The id the region is labeled by.
  * @param props.results      - What became of each module.
  * @param props.dashboardUrl - Back to wp-admin.
  * @param props.featuresUrl  - On to My Jetpack's Features page.
@@ -158,7 +158,7 @@ export function FinishStep( {
 }: FinishStepProps ) {
 	const reduced = useReducedMotion();
 	const counts = tallyResults( results );
-	const summary = summarise( results, counts );
+	const summary = summarize( results, counts );
 	const tally = sessionTally( counts );
 	// What this run switched on, and anything it could not change; every listed row that took is on.
 	const listed = results.filter( result => ! result.ok || switchedOn( result ) );

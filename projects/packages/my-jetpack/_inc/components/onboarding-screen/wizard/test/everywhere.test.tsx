@@ -12,7 +12,7 @@ jest.mock( '@wordpress/compose', () => ( {
 
 const offset = ( layer: SVGGElement ) => layer.style.transform;
 // jsdom shortens `translate(0.00px, 0.00px)` to `translate(0px)`, so compare the numbers.
-const isCentred = ( layer: SVGGElement ) =>
+const isCentered = ( layer: SVGGElement ) =>
 	/^translate\(/.test( offset( layer ) ) &&
 	( offset( layer ).match( /-?\d*\.?\d+/g ) ?? [] ).every( n => Number( n ) === 0 );
 
@@ -44,15 +44,15 @@ beforeEach( () => {
 afterEach( () => jest.restoreAllMocks() );
 
 describe( 'The parallax on the site-type art', () => {
-	it( 'follows the pointer, and comes back to centre when it leaves', async () => {
+	it( 'follows the pointer, and comes back to center when it leaves', async () => {
 		const { user, scene, layer, unmount } = setup();
 
 		await user.pointer( { target: scene, coords: { clientX: 100, clientY: 100 } } );
 		expect( offset( layer ) ).not.toBe( '' );
-		expect( isCentred( layer ) ).toBe( false );
+		expect( isCentered( layer ) ).toBe( false );
 
 		await user.unhover( scene );
-		expect( isCentred( layer ) ).toBe( true );
+		expect( isCentered( layer ) ).toBe( true );
 
 		unmount();
 		expect( offset( layer ) ).toBe( '' );

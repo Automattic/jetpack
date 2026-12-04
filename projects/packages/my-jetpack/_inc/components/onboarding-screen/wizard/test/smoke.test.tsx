@@ -1331,7 +1331,7 @@ describe( 'Coming back to a run in progress', () => {
 	} );
 
 	// A step index that is not a step would land the wizard on a screen that is
-	// not there, so anything unrecognisable is thrown away rather than trusted.
+	// not there, so anything unrecognizable is thrown away rather than trusted.
 	it( 'ignores a saved run it cannot read', () => {
 		window.sessionStorage.setItem( 'jetpack-onboarding-run', '{"step":"nonsense"}' );
 
