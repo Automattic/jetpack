@@ -37,9 +37,9 @@ const moduleState = ( slug: string, status: 'active' | 'inactive', overrides = {
 		},
 	} ) as FeatureState;
 
-const pluginState = ( slug: string, status: 'active' | 'inactive' ) =>
+const pluginState = ( slug: string, status: 'active' | 'inactive', pluginName = '' ) =>
 	( {
-		feature: { slug, name: `${ slug } feature` },
+		feature: { slug, name: `${ slug } feature`, plugin_name: pluginName },
 		status,
 		control: { kind: 'plugin', plugin: slug },
 	} ) as FeatureState;
@@ -223,6 +223,47 @@ describe( 'useBulkFeatureSwitch', () => {
 		expect( mockError ).toHaveBeenCalledWith( 'akismet feature: This plugin runs the page.', {
 			type: 'snackbar',
 		} );
+	} );
+
+	it.each( [
+		[
+			'one plugin it switched off',
+			[],
+			'2 features deactivated. Also deactivated the Jetpack Boost plugin.',
+		],
+		[
+			'every plugin it switched off',
+			[ pluginState( 'jetpack-videopress', 'active', 'Jetpack VideoPress' ) ],
+			'3 features deactivated. Also deactivated these plugins: Jetpack Boost, Jetpack VideoPress.',
+		],
+		[
+			'no plugin the site could not switch off',
+			[ pluginState( 'jetpack-protect', 'active', 'Jetpack Protect' ) ],
+			'2 features deactivated. Also deactivated the Jetpack Boost plugin.',
+		],
+	] )( 'names %s, unless the feature already carries its name', async ( _label, extra, notice ) => {
+		mockApiFetch.mockImplementation( () =>
+			settled(
+				extra.some( state => state.feature.slug === 'jetpack-protect' )
+					? [ { type: 'plugin', slug: 'jetpack-protect', message: 'Nope.' } ]
+					: []
+			)
+		);
+		const sameName = {
+			...pluginState( 'akismet', 'active' ),
+			feature: { slug: 'akismet', name: 'Akismet Anti-spam', plugin_name: 'Akismet Anti-spam' },
+		} as FeatureState;
+
+		const { result } = renderBulk();
+
+		await act( () =>
+			result.current.bulk.run(
+				[ pluginState( 'jetpack-boost', 'active', 'Jetpack Boost' ), sameName, ...extra ],
+				false
+			)
+		);
+
+		expect( mockSuccess ).toHaveBeenCalledWith( notice, { type: 'snackbar' } );
 	} );
 
 	it( 'resolves to the features that failed, so they can be kept for a retry', async () => {
