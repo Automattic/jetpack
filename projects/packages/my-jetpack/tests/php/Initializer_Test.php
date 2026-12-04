@@ -725,6 +725,7 @@ class Initializer_Test extends BaseTestCase {
 		remove_all_filters( 'jetpack_feature_flag_enabled_my-jetpack-modules-to-features' );
 		remove_all_filters( 'jetpack_my_jetpack_offline_features' );
 		Initializer::forget_onboarding_module_limit();
+		delete_option( Initializer::ONBOARDING_HELD_MODULES_OPTION );
 
 		// Connection_Manager memoizes is_connected() in a process-wide static that
 		// WorDBless teardown does not reset. The admin_init tests that depend on that
@@ -864,36 +865,61 @@ class Initializer_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Get started must not switch on the modules the features step is there to offer.
+	 * Data provider for REST dispatches, by route, `from` and the wizard's flag.
+	 *
+	 * @return array
 	 */
-	public function test_wizard_registration_keeps_only_background_modules() {
-		$offered = array( 'stats', 'protect', 'blaze', 'blocks', 'json-api', 'seo-dashboard', 'seo-tools', 'subscriptions' );
-		$request = new \WP_REST_Request( 'POST', '/jetpack/v4/connection/register' );
-		$request->set_param( 'from', Initializer::ONBOARDING_WIZARD_FROM );
+	public static function provide_registration_cases() {
+		$register = '/jetpack/v4/connection/register';
 
-		Initializer::note_onboarding_registration( null, rest_get_server(), $request );
-
-		$this->assertSame(
-			array( 'protect', 'blocks', 'json-api', 'seo-dashboard', 'seo-tools' ),
-			Initializer::limit_onboarding_default_modules( $offered )
+		return array(
+			'wizard registration'            => array( $register, Initializer::ONBOARDING_WIZARD_FROM, true, true ),
+			'another screen\'s registration' => array( $register, 'jetpack-onboarding', true, false ),
+			'wizard flag off'                => array( $register, Initializer::ONBOARDING_WIZARD_FROM, false, false ),
+			'another route'                  => array( '/jetpack/v4/connection', Initializer::ONBOARDING_WIZARD_FROM, true, false ),
 		);
-
-		Initializer::forget_onboarding_module_limit();
-
-		$this->assertSame( $offered, Initializer::limit_onboarding_default_modules( $offered ) );
 	}
 
 	/**
-	 * Another screen's registration keeps the full list.
+	 * Get started holds back only the modules the features step is there to offer, and records them.
+	 *
+	 * @dataProvider provide_registration_cases
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param string $route       The dispatched route.
+	 * @param string $from        The request's `from`.
+	 * @param bool   $wizard_flag Whether the wizard's feature flag is on.
+	 * @param bool   $limited     Whether the held-back modules are dropped.
 	 */
-	public function test_other_registrations_keep_default_modules() {
-		$offered = array( 'stats', 'blocks', 'json-api' );
-		$request = new \WP_REST_Request( 'POST', '/jetpack/v4/connection/register' );
-		$request->set_param( 'from', 'jetpack-onboarding' );
+	#[DataProvider( 'provide_registration_cases' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_registration_limits_only_the_wizard( $route, $from, $wizard_flag, $limited ) {
+		$this->run_jetpack_plugin();
+		if ( $wizard_flag ) {
+			$this->enable_wizard_flag();
+		}
+		add_filter( 'jetpack_offline_mode', '__return_false' );
+		Initializer::init();
+		// Jetpack's default modules, from the `Auto Activate` headers in its modules directory.
+		$defaults = array( 'activity-log', 'ai', 'backup', 'blaze', 'blocks', 'contact-form', 'json-api', 'monetize', 'notes', 'podcast', 'protect', 'protect-dashboard', 'seo-dashboard', 'seo-tools', 'stats', 'subscriptions', 'verification-tools', 'woocommerce-analytics' );
+		$request  = new \WP_REST_Request( 'POST', $route );
+		$request->set_param( 'from', $from );
 
-		Initializer::note_onboarding_registration( null, rest_get_server(), $request );
+		apply_filters( 'rest_pre_dispatch', null, rest_get_server(), $request );
+		$modules = apply_filters( 'jetpack_get_default_modules', $defaults );
 
-		$this->assertSame( $offered, Initializer::limit_onboarding_default_modules( $offered ) );
+		if ( $limited ) {
+			$this->assertSame(
+				array( 'activity-log', 'backup', 'blocks', 'json-api', 'monetize', 'notes', 'podcast', 'protect', 'protect-dashboard', 'seo-dashboard', 'seo-tools', 'verification-tools', 'woocommerce-analytics' ),
+				$modules
+			);
+			$this->assertSame( array( 'ai', 'blaze', 'contact-form', 'stats', 'subscriptions' ), get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+		} else {
+			$this->assertSame( $defaults, $modules );
+			$this->assertFalse( get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+		}
 	}
 
 	/**
@@ -924,7 +950,7 @@ class Initializer_Test extends BaseTestCase {
 	 *
 	 * @param array $data        The authorize request.
 	 * @param bool  $wizard_flag Whether the wizard's feature flag is on.
-	 * @param bool  $limited     Whether only the background modules survive.
+	 * @param bool  $limited     Whether the held-back modules are dropped.
 	 */
 	#[DataProvider( 'provide_account_authorize_cases' )]
 	#[RunInSeparateProcess]
@@ -949,6 +975,7 @@ class Initializer_Test extends BaseTestCase {
 		do_action( 'jetpack_authorize_ending_authorized', $data );
 
 		$this->assertSame( $limited ? array( 'backup', 'notes', 'activity-log' ) : $offered, $modules );
+		$this->assertSame( $limited ? array( 'ai', 'subscriptions' ) : false, get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
 		$this->assertSame( $offered, Initializer::limit_onboarding_default_modules( $offered ) );
 	}
 

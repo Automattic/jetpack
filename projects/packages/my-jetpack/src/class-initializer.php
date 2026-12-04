@@ -86,22 +86,29 @@ class Initializer {
 	const ONBOARDING_WIZARD_FROM = 'my_jetpack_onboarding';
 
 	/**
-	 * Default modules the wizard's connection keeps: what a fresh connection needs, SEO with its switch,
-	 * and what visitors never see. Of these, only SEO has a row in the features step.
+	 * Default modules the wizard's connection holds back, so the features step decides them.
+	 *
+	 * The features step's rows, less SEO, which stays on with its switch. Blaze has no row and stays off.
+	 * Every other default, current or future, keeps Jetpack's normal behavior.
 	 *
 	 * @var string[]
 	 */
-	const ONBOARDING_BACKGROUND_MODULES = array(
-		'blocks',
-		'json-api',
-		'seo-dashboard',
-		'seo-tools',
-		'verification-tools',
-		'protect',
-		'activity-log',
-		'notes',
-		'backup',
+	const ONBOARDING_HELD_BACK_MODULES = array(
+		'stats',
+		'contact-form',
+		'publicize',
+		'ai',
+		'subscriptions',
+		'monitor',
+		'blaze',
 	);
+
+	/**
+	 * Option listing the default modules the wizard's connection held back, for a skip to switch on.
+	 *
+	 * Not autoloaded: it is read only when setup is settled.
+	 */
+	const ONBOARDING_HELD_MODULES_OPTION = 'jetpack_my_jetpack_onboarding_held_modules';
 
 	/**
 	 * Whether Jetpack is switching its default modules on for the setup wizard.
@@ -786,6 +793,7 @@ class Initializer {
 	 * Remember a registration that came from the setup wizard.
 	 *
 	 * @since $$next-version$$
+	 * @internal
 	 *
 	 * @param mixed            $result  Response to short-circuit with, or null.
 	 * @param \WP_REST_Server  $server  Server instance.
@@ -793,9 +801,12 @@ class Initializer {
 	 * @return mixed
 	 */
 	public static function note_onboarding_registration( $result, $server, $request ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- WordPress REST filter signature.
-		self::$limit_onboarding_modules = $request instanceof \WP_REST_Request
-			&& '/jetpack/v4/connection/register' === $request->get_route()
-			&& self::ONBOARDING_WIZARD_FROM === (string) $request->get_param( 'from' );
+		if ( ! $request instanceof \WP_REST_Request || '/jetpack/v4/connection/register' !== $request->get_route() ) {
+			return $result;
+		}
+
+		self::$limit_onboarding_modules = self::ONBOARDING_WIZARD_FROM === (string) $request->get_param( 'from' )
+			&& self::is_onboarding_wizard_enabled();
 
 		return $result;
 	}
@@ -804,6 +815,7 @@ class Initializer {
 	 * Remember an account connection that returns to the setup wizard.
 	 *
 	 * @since $$next-version$$
+	 * @internal
 	 *
 	 * @param array|\ArrayAccess $data The authorize request: the browser's query, or WordPress.com's call.
 	 * @return void
@@ -855,9 +867,10 @@ class Initializer {
 	}
 
 	/**
-	 * Drop the user-facing default modules while the setup wizard connects the site.
+	 * Hold back the features step's modules while the setup wizard connects the site, and record them.
 	 *
 	 * @since $$next-version$$
+	 * @internal
 	 *
 	 * @param array $modules Modules Jetpack would otherwise switch on.
 	 * @return array
@@ -867,13 +880,21 @@ class Initializer {
 			return $modules;
 		}
 
-		return array_values( array_intersect( $modules, self::ONBOARDING_BACKGROUND_MODULES ) );
+		$held = array_values( array_intersect( $modules, self::ONBOARDING_HELD_BACK_MODULES ) );
+		if ( $held ) {
+			$recorded = get_option( self::ONBOARDING_HELD_MODULES_OPTION, array() );
+			$recorded = is_array( $recorded ) ? $recorded : array();
+			update_option( self::ONBOARDING_HELD_MODULES_OPTION, array_values( array_unique( array_merge( $recorded, $held ) ) ), false );
+		}
+
+		return array_values( array_diff( $modules, self::ONBOARDING_HELD_BACK_MODULES ) );
 	}
 
 	/**
 	 * Give any later activation Jetpack's full defaults again.
 	 *
 	 * @since $$next-version$$
+	 * @internal
 	 *
 	 * @return void
 	 */
