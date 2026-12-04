@@ -2,21 +2,35 @@
  * Internal dependencies
  */
 import { buildCompanyRows, buildOtherCompaniesRow } from '../build-company-rows';
-import type { StatsAiCompany } from '@jetpack-premium-analytics/data';
+import type { StatsAiCompanyComparison } from '@jetpack-premium-analytics/data';
 
-function company( name: string, requests: number, blocked = 0 ): StatsAiCompany {
+function company(
+	name: string,
+	requests: number,
+	{
+		blocked = 0,
+		previousValue,
+		previousBlocked,
+	}: { blocked?: number; previousValue?: number; previousBlocked?: number } = {}
+): StatsAiCompanyComparison {
 	return {
 		key: name.toLowerCase(),
 		name,
 		requests,
 		blocked,
+		previousValue,
+		previousBlocked,
 		bots: [ { name: `${ name }Bot`, type: 'ai_training', requests, blocked } ],
+		botsHaveComparison: false,
 	};
 }
 
 describe( 'buildCompanyRows', () => {
 	it( 'lists every company, each opening onto its bots', () => {
-		const rows = buildCompanyRows( [ company( 'OpenAI', 40, 6 ), company( 'Anthropic', 25 ) ] );
+		const rows = buildCompanyRows( [
+			company( 'OpenAI', 40, { blocked: 6 } ),
+			company( 'Anthropic', 25 ),
+		] );
 
 		expect( rows.map( row => [ row.label, row.value, row.figures?.blocked?.value ] ) ).toEqual( [
 			[ 'OpenAI', 40, 6 ],
@@ -45,7 +59,10 @@ describe( 'buildCompanyRows', () => {
 
 describe( 'buildOtherCompaniesRow', () => {
 	it( 'sums the companies it folds and opens onto them, headed Companies', () => {
-		const hidden = buildCompanyRows( [ company( 'Meta', 8, 3 ), company( 'Amazon', 2, 5 ) ] );
+		const hidden = buildCompanyRows( [
+			company( 'Meta', 8, { blocked: 3 } ),
+			company( 'Amazon', 2, { blocked: 5 } ),
+		] );
 		const row = buildOtherCompaniesRow( hidden );
 
 		expect( [ row.label, row.value, row.figures?.blocked?.value ] ).toEqual( [
@@ -55,5 +72,27 @@ describe( 'buildOtherCompaniesRow', () => {
 		] );
 		expect( row.childrenLabel ).toBe( 'Companies' );
 		expect( row.children ).toBe( hidden );
+	} );
+
+	it.each( [
+		[ 'counts a folded company missing from the comparison period as none', 6, 3, 6, 3 ],
+		[
+			'leaves the change out when no folded company is in the comparison period',
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+		],
+	] )( '%s', ( _, metaPrevious, metaPreviousBlocked, otherPrevious, otherPreviousBlocked ) => {
+		const row = buildOtherCompaniesRow(
+			buildCompanyRows( [
+				company( 'Meta', 8, { previousValue: metaPrevious, previousBlocked: metaPreviousBlocked } ),
+				company( 'Amazon', 2 ),
+			] )
+		);
+
+		expect( row.previousValue ).toBe( otherPrevious );
+		expect( row.figures?.blocked?.previousValue ).toBe( otherPreviousBlocked );
+		expect( row.childrenHaveComparison ).toBe( otherPrevious !== undefined );
 	} );
 } );

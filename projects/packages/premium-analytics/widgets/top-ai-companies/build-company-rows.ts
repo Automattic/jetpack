@@ -1,7 +1,10 @@
 /**
  * External dependencies
  */
-import { AI_COMPANY_UNKNOWN_KEY, type StatsAiCompany } from '@jetpack-premium-analytics/data';
+import {
+	AI_COMPANY_UNKNOWN_KEY,
+	type StatsAiCompanyComparison,
+} from '@jetpack-premium-analytics/data';
 import { getAiBotLabel, getAiCompanyLabel } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
 import type { LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-toolkit';
@@ -9,29 +12,48 @@ import type { LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-too
 /** The row the companies past the list's slots fold into. */
 export const OTHER_COMPANIES_ID = 'other-companies';
 
-function toCompanyRow( company: StatsAiCompany ): LeaderboardRowInput {
+function toCompanyRow( company: StatsAiCompanyComparison ): LeaderboardRowInput {
 	return {
 		id: company.key,
 		label: getAiCompanyLabel( company ),
 		value: company.requests,
-		figures: { blocked: { value: company.blocked } },
+		previousValue: company.previousValue,
+		figures: { blocked: { value: company.blocked, previousValue: company.previousBlocked } },
 		childrenLabel: __( 'Bots', 'jetpack-premium-analytics-pkg' ),
+		childrenHaveComparison: company.botsHaveComparison,
 		children: company.bots.map( bot => ( {
 			id: `${ company.key }/${ bot.name }`,
 			label: getAiBotLabel( bot ),
 			value: bot.requests,
-			figures: { blocked: { value: bot.blocked } },
+			previousValue: bot.previousValue,
+			figures: { blocked: { value: bot.blocked, previousValue: bot.previousBlocked } },
 		} ) ),
 	};
 }
 
 /**
+ * A sum over the folded rows in the comparison period, counting a row missing there as none;
+ * `undefined` when none of them is there.
+ */
+function sumPrevious(
+	rows: readonly LeaderboardRowInput[],
+	getPrevious: ( row: LeaderboardRowInput ) => number | undefined
+) {
+	if ( ! rows.some( row => getPrevious( row ) !== undefined ) ) {
+		return undefined;
+	}
+	return rows.reduce( ( sum, row ) => sum + ( getPrevious( row ) ?? 0 ), 0 );
+}
+
+/**
  * The rows of the Top AI companies list: every company, and the bots nobody owns pinned last.
  *
- * @param companies - The companies, most served requests first.
+ * @param companies - The companies, most served requests first, with their comparison values.
  * @return One row per company.
  */
-export function buildCompanyRows( companies: readonly StatsAiCompany[] ): LeaderboardRowInput[] {
+export function buildCompanyRows(
+	companies: readonly StatsAiCompanyComparison[]
+): LeaderboardRowInput[] {
 	const unattributed = companies.find( company => company.key === AI_COMPANY_UNKNOWN_KEY );
 	const rows = companies.filter( company => company !== unattributed ).map( toCompanyRow );
 
@@ -53,12 +75,15 @@ export function buildOtherCompaniesRow( hidden: LeaderboardRowInput[] ): Leaderb
 		id: OTHER_COMPANIES_ID,
 		label: __( 'Other companies', 'jetpack-premium-analytics-pkg' ),
 		value: hidden.reduce( ( sum, row ) => sum + row.value, 0 ),
+		previousValue: sumPrevious( hidden, row => row.previousValue ),
 		figures: {
 			blocked: {
 				value: hidden.reduce( ( sum, row ) => sum + ( row.figures?.blocked?.value ?? 0 ), 0 ),
+				previousValue: sumPrevious( hidden, row => row.figures?.blocked?.previousValue ),
 			},
 		},
 		childrenLabel: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
 		children: hidden,
+		childrenHaveComparison: hidden.some( row => row.previousValue !== undefined ),
 	};
 }

@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Users screen: Offer the connection transfer flow when deleting the connection owner, point to support where the owner cannot be changed from there, and skip the notice where the owner cannot be deleted. Add Manager::current_user_may_change_owner() to tell whether a screen may offer the current user an owner change.

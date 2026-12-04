@@ -1457,9 +1457,7 @@ class Manager {
 	 * owner — so the two can never disagree about the same site. Anything needing a user search or
 	 * a reachability probe is a different question and is not answered here.
 	 *
-	 * `is_current_user_the_po` reads the current user's own stored binding, never a search for
-	 * whoever holds the anchored ID, so it cannot be confused by a second user carrying the same
-	 * meta, and never costs a network call. It is a hint for copy, not a gate.
+	 * `is_current_user_the_po` is a hint for copy, not a gate.
 	 *
 	 * @since 9.4.0
 	 *
@@ -1469,11 +1467,7 @@ class Manager {
 		$anchor     = Protected_Owner::get_locked();
 		$current_id = get_current_user_id();
 
-		// Only meaningful against an anchor: with none, there is nothing for the user to be.
-		// Reads the stored binding rather than resolving it, so classifying a state never costs a
-		// WordPress.com round trip. An unbound user reads as false and gets the generic copy.
-		$is_current_user_the_po = $anchor
-			&& Utils::get_wpcom_user_id( $current_id ) === (int) $anchor['wpcom_user_id'];
+		$is_current_user_the_po = $this->current_user_holds_anchor();
 
 		if ( ! $anchor ) {
 			$roles = new Roles();
@@ -1852,7 +1846,7 @@ class Manager {
 
 		// A local hint that spares an obvious refusal a round trip. WordPress.com is asked anyway
 		// whenever this passes, and its answer is the one that decides.
-		if ( Utils::get_wpcom_user_id( get_current_user_id() ) !== (int) $anchor['wpcom_user_id'] ) {
+		if ( ! $this->current_user_holds_anchor() ) {
 			return $this->protected_owner_release_refused();
 		}
 
@@ -2163,7 +2157,10 @@ class Manager {
 	public function update_connection_owner( $new_owner_id ) {
 		// Answered before the arguments are validated: no candidate is valid while ownership is
 		// locked, and an argument error would suggest a retry that cannot work.
-		if ( ! $this->is_ownership_transferable() && ! $this->current_user_may_move_locked_ownership() ) {
+		// The anchored owner may still move it. The local check is only a hint: WordPress.com decides,
+		// marking a switch `po_signed` only when the signing token belongs to the owner of record.
+		$may_move_locked = $this->is_user_connected( get_current_user_id() ) && $this->current_user_holds_anchor();
+		if ( ! $this->is_ownership_transferable() && ! $may_move_locked ) {
 			return new WP_Error(
 				'ownership_locked',
 				__( 'The connection owner is locked on this site.', 'jetpack-connection' ),
@@ -2224,37 +2221,34 @@ class Manager {
 	}
 
 	/**
-	 * Whether the current user may move the connection despite a locked anchor.
+	 * Whether the current user may change the connection owner, connecting first if they aren't.
 	 *
-	 * The anchor protects an identity, so the owner it names is the one person it is not against.
+	 * Ignores the user's connection, which each screen checks: connecting gives a locked site back
+	 * to its protected owner. Atomic is refused only here until CONNECT-599.
 	 *
-	 * A local hint rather than proof of who that is: the binding is not unique site-wide, and the
-	 * anchored owner is often not the connection owner here — taking a site back from an agency is
-	 * the point — so there is no stronger identity to check. WordPress.com decides, marking a
-	 * switch `po_signed` only when the signing token belongs to the owner of record.
-	 *
-	 * @since 9.9.0
-	 * @since 9.11.0 No longer refused by the deprecated `jetpack_connection_ownership_transferable` filter.
+	 * @since $$next-version$$
 	 *
 	 * @return bool
 	 */
-	private function current_user_may_move_locked_ownership() {
+	public function current_user_may_change_owner() {
+		return current_user_can( 'jetpack_connect' )
+			&& ! ( new Host() )->is_woa_site()
+			&& ( $this->is_ownership_transferable() || $this->current_user_holds_anchor() );
+	}
+
+	/**
+	 * Whether the current user's stored binding is the identity a locked anchor names.
+	 *
+	 * This user's own binding, never a search for whoever holds the anchored ID, which would hand
+	 * the site to the first match, and never a network call. It says nothing about the connection.
+	 *
+	 * @return bool
+	 */
+	private function current_user_holds_anchor() {
 		$anchor  = Protected_Owner::get_locked();
 		$user_id = get_current_user_id();
 
-		if ( ! $anchor || ! $user_id ) {
-			return false;
-		}
-
-		// Both halves, as everywhere else the binding is trusted: it outlives the token, so a
-		// disconnected user can still carry the anchored ID.
-		if ( ! $this->is_user_connected( $user_id ) ) {
-			return false;
-		}
-
-		// This user's own binding, never a search for whoever holds the anchored ID, which would
-		// hand the site to the first match.
-		return Utils::get_wpcom_user_id( $user_id ) === (int) $anchor['wpcom_user_id'];
+		return $anchor && $user_id && Utils::get_wpcom_user_id( $user_id ) === (int) $anchor['wpcom_user_id'];
 	}
 
 	/**
