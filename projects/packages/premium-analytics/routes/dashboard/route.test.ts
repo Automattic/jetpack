@@ -9,7 +9,6 @@ import { DASHBOARD_SECTIONS_QUERY } from './hooks/use-dashboard-sections';
 import { route } from './route';
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
-	ensureCoreSettingsReady: jest.fn( () => Promise.resolve() ),
 	getPolicyDefaultPreset: jest.fn( () => undefined ),
 	getSectionDatePolicy: () => ( { lockedIntervals: [] } ),
 	isPresetLockedByPolicy: () => true,

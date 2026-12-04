@@ -47,7 +47,9 @@ class Widget_Modules_Test extends TestCase {
 	 */
 	public function test_rest_preload_joins_the_generated_page_preloads() {
 		$this->assertNotFalse( has_filter( 'jpa_jetpack_premium_analytics_wp_admin_preload_paths', __NAMESPACE__ . '\\preload_dashboard_rest_responses' ) );
-		$this->assertSame( array( 'existing', '/wp/v2/settings' ), array_slice( preload_dashboard_rest_responses( array( 'existing' ) ), 0, 2 ) );
+		$this->assertSame( array( 'existing', '/' . DASHBOARD_REST_NAMESPACE . '/dashboards/' . DASHBOARD_NAME . '/sections?per_page=100&_locale=user' ), array_slice( preload_dashboard_rest_responses( array( 'existing' ) ), 0, 2 ) );
+		// Only the Stats settings form reads the site settings, so the dashboard does not preload them.
+		$this->assertNotContains( '/wp/v2/settings', preload_dashboard_rest_responses( array() ) );
 	}
 
 	/**

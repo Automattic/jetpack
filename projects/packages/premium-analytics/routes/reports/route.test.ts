@@ -1,15 +1,10 @@
-import {
-	ensureCoreSettingsReady,
-	needsReportDateParamsSeed,
-	normalizeReportParams,
-} from '@jetpack-premium-analytics/data';
+import { needsReportDateParamsSeed, normalizeReportParams } from '@jetpack-premium-analytics/data';
 import { isPremiumAnalyticsSiteConnected } from '../site-readiness';
 import { limitStatsDateSearch } from '../stats-date-window';
 import { getReportDefinition } from './registry';
 import { route } from './route';
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
-	ensureCoreSettingsReady: jest.fn( () => Promise.resolve() ),
 	getPolicyDefaultPreset: jest.fn( () => undefined ),
 	getSectionDatePolicy: ( section?: string ) => ( { lockedIntervals: [], section } ),
 	isStatsFeatureLocked: () => false,
@@ -77,12 +72,6 @@ describe( 'report route.beforeLoad', () => {
 
 	it( 'redirects home for an unknown report', async () => {
 		await expect( beforeLoad( { report: 'unknown' } ) ).rejects.toMatchObject( { to: '/' } );
-	} );
-
-	it( 'asks for no site settings: the site URL comes with the page', async () => {
-		await beforeLoad( { report: 'posts' }, { from: '2026-06-01', to: '2026-06-16' } );
-
-		expect( ensureCoreSettingsReady ).not.toHaveBeenCalled();
 	} );
 
 	it( 'passes through a settled URL without redirecting', async () => {
