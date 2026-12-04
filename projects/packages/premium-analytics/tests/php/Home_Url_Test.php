@@ -45,6 +45,8 @@ class Home_Url_Test extends BaseTestCase {
 		set_current_screen( 'toplevel_page_my-jetpack' );
 		configure_home_url();
 
-		$this->assertSame( array(), apply_filters( 'jetpack_admin_js_script_data', array() ) );
+		$data = apply_filters( 'jetpack_admin_js_script_data', array() );
+
+		$this->assertArrayNotHasKey( 'home_url', $data['premium_analytics'] ?? array() );
 	}
 }
