@@ -215,19 +215,51 @@ describe( 'Applying the wizard’s switches', () => {
 		}
 	);
 
-	it( 'switches off a module that went on elsewhere while the user left it off', async () => {
-		mockApiFetch.mockResolvedValueOnce( { stats: { activated: true } } );
-		mockRequestModuleSwitch.mockResolvedValue( true );
+	it.each( [
+		[ 'switches a held-back module back off', [ 'stats' ], true ],
+		[ 'leaves any other module as the site now has it', [], false ],
+	] )(
+		'%s when it went on elsewhere while the user left it alone',
+		async ( _name, heldModules, reverted ) => {
+			mockApiFetch.mockResolvedValueOnce( { stats: { activated: true } } );
+			mockRequestModuleSwitch.mockResolvedValue( true );
+			window.myJetpackInitialState.onboardingWizard = {
+				exitUrl: '',
+				featuresUrl: '',
+				dashboardUrl: '',
+				runScope: '',
+				heldModules,
+			};
+			const { result } = renderHook( () => useApplySetupModules() );
+
+			let results;
+			try {
+				await act( async () => {
+					results = await result.current.apply( [ module( 'stats', false ) ], {} );
+				} );
+			} finally {
+				delete window.myJetpackInitialState.onboardingWizard;
+			}
+
+			expect( mockRequestModuleSwitch ).toHaveBeenCalledTimes( reverted ? 1 : 0 );
+			expect( results ).toEqual( [
+				{ slug: 'stats', name: 'stats', wanted: ! reverted, ok: true, changed: reverted },
+			] );
+		}
+	);
+
+	it( 'switches against the site when the user moved the switch', async () => {
+		mockApiFetch.mockResolvedValueOnce( { monitor: { activated: true } } );
 		const { result } = renderHook( () => useApplySetupModules() );
 
 		let results;
 		await act( async () => {
-			results = await result.current.apply( [ module( 'stats', false ) ], {} );
+			results = await result.current.apply( [ module( 'monitor', false ) ], { monitor: true } );
 		} );
 
-		expect( mockRequestModuleSwitch ).toHaveBeenCalledWith( expect.anything(), 'stats', false );
+		expect( mockRequestModuleSwitch ).not.toHaveBeenCalled();
 		expect( results ).toEqual( [
-			{ slug: 'stats', name: 'stats', wanted: false, ok: true, changed: true },
+			{ slug: 'monitor', name: 'monitor', wanted: true, ok: true, changed: false },
 		] );
 	} );
 

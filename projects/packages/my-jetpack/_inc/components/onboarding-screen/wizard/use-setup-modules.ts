@@ -274,14 +274,21 @@ export function useApplySetupModules() {
 					return typeof activated === 'boolean' ? activated : module.activated;
 				};
 
+				// An untouched held-back module keeps the state the user saw; any other keeps the site's.
+				const held = new Set(
+					getMyJetpackWindowInitialState( 'onboardingWizard' )?.heldModules ?? []
+				);
+
 				// One at a time: the queue serializes them anyway, and a module that fails
 				// should not be reported against whatever a parallel request did next.
 				for ( const module of modules ) {
-					const want = isWanted( wanted, module );
+					const now = current( module );
+					const want =
+						module.slug in wanted || held.has( module.slug ) ? isWanted( wanted, module ) : now;
 					// A module already in the wanted state is not asked to change, and must
 					// not be counted as though it had: the finish screen reports what this
 					// run did, and a run that sent no request did nothing.
-					const changed = want !== current( module );
+					const changed = want !== now;
 					let ok = ! changed;
 
 					if ( changed && ! stalled ) {

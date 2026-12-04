@@ -219,7 +219,7 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 		return () => window.removeEventListener( 'pageshow', onPageShow );
 	}, [ resumeRun ] );
 
-	// Missing entries mean "leave it as the site has it". Written only when the user moves a switch.
+	// Missing entries mean "leave it as the site has it", or as shown for a held-back module. Written only when a switch moves.
 	const [ wantedModules, setWantedModules ] = useState< Record< string, boolean > >(
 		saved?.wanted ?? {}
 	);

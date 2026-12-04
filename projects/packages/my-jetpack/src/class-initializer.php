@@ -782,6 +782,7 @@ class Initializer {
 
 		/** This filter is documented in projects/packages/seo/src/class-seo-tools.php */
 		$seo_plugin = apply_filters( 'jetpack_seo_conflicting_plugin', null );
+		$held       = get_option( self::ONBOARDING_HELD_MODULES_OPTION, array() );
 
 		return array(
 			// Where skipping the wizard lands: the admin menu is hidden, so leaving is always one click.
@@ -800,6 +801,8 @@ class Initializer {
 			'runScope'     => substr( md5( admin_url() . '|' . get_current_user_id() ), 0, 12 ),
 			// Jetpack's SEO switches itself off beside another SEO plugin, so the wizard leaves its row out.
 			'seoPlugin'    => is_string( $seo_plugin ) && '' !== trim( $seo_plugin ) ? trim( $seo_plugin ) : null,
+			// Untouched, these keep the state the user saw even if something switches them mid-run.
+			'heldModules'  => is_array( $held ) ? array_values( array_filter( $held, 'is_string' ) ) : array(),
 		);
 	}
 

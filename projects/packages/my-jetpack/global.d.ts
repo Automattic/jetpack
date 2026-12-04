@@ -489,6 +489,8 @@ type OnboardingWizardState = {
 	runScope: string;
 	// The SEO plugin running instead of Jetpack's SEO, or null when there is none.
 	seoPlugin?: string | null;
+	// Default modules the wizard's connection held back for the features step to decide.
+	heldModules?: string[];
 };
 
 type MainFeaturePluginStatus = 'not-installed' | 'inactive' | 'active';

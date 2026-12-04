@@ -1793,6 +1793,41 @@ class Initializer_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Data provider for the held-back record, as the wizard receives it.
+	 *
+	 * @return array
+	 */
+	public static function provide_held_module_records() {
+		return array(
+			'recorded'      => array( array( 'stats', 'blaze' ), array( 'stats', 'blaze' ) ),
+			'none recorded' => array( null, array() ),
+			'not a list'    => array( 'stats', array() ),
+		);
+	}
+
+	/**
+	 * The wizard learns which defaults were held back, so it can keep them as the user saw them.
+	 *
+	 * @dataProvider provide_held_module_records
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param mixed    $record   The stored record, or null for none.
+	 * @param string[] $expected What the wizard is given.
+	 */
+	#[DataProvider( 'provide_held_module_records' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_the_wizard_state_lists_the_held_back_modules( $record, $expected ) {
+		$this->enable_wizard();
+		if ( null !== $record ) {
+			update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, $record, false );
+		}
+
+		$this->assertSame( $expected, Initializer::get_onboarding_wizard_state()['heldModules'] );
+	}
+
+	/**
 	 * The run is stored per site and per user, so two admins sharing a browser tab,
 	 * or two subdirectory sites on one domain, never resume each other's.
 	 *
