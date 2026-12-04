@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Allow for 64-byte hashes, in case a repo is using `--object-format=sha256`.
