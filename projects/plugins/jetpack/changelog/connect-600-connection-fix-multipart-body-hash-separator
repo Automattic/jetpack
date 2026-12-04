@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Connection: Fix media uploads from WordPress.com failing on hosts that change PHP's arg_separator.output setting.
