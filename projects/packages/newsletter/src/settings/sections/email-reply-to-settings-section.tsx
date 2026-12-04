@@ -108,7 +108,7 @@ function getPendingFallback( saved: ReplyToOption, confirmedEmail: string ): str
 						__( 'Until then, replies go to %s.', 'jetpack-newsletter' ),
 						confirmedEmail
 					)
-				: __( 'Until then, replies go to your current reply-to address.', 'jetpack-newsletter' );
+				: __( 'Until then, replies aren’t delivered.', 'jetpack-newsletter' );
 		default:
 			return __( 'Until then, replies are posted as public comments.', 'jetpack-newsletter' );
 	}

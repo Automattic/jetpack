@@ -14,7 +14,7 @@ export interface ReplyToStatus {
 	reply_to: ReplyToOption;
 	/** The address WordPress.com confirmed, or an empty string. */
 	email: string;
-	/** The site's own stored copy of the address; absent on Simple, which has only one copy. */
+	/** The address the site stores, which can differ from `email` if WordPress.com's write-back failed. */
 	site_email?: string;
 	pending: null | {
 		email: string;
