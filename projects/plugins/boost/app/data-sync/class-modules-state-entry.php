@@ -40,6 +40,11 @@ class Modules_State_Entry implements Entry_Can_Get, Entry_Can_Merge {
 				continue;
 			}
 
+			// The settings form can report an unavailable module as off while its saved setting is on.
+			if ( false === $module_state['active'] && false === ( $module_state['available'] ?? null ) ) {
+				continue;
+			}
+
 			$updated = $this->modules[ $module_slug ]->update( $module_state['active'] );
 			if ( $updated ) {
 				/**
