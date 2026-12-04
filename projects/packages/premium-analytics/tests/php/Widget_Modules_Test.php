@@ -48,8 +48,22 @@ class Widget_Modules_Test extends TestCase {
 	public function test_rest_preload_joins_the_generated_page_preloads() {
 		$this->assertNotFalse( has_filter( 'jpa_jetpack_premium_analytics_wp_admin_preload_paths', __NAMESPACE__ . '\\preload_dashboard_rest_responses' ) );
 		$this->assertSame( array( 'existing', '/' . DASHBOARD_REST_NAMESPACE . '/dashboards/' . DASHBOARD_NAME . '/sections?per_page=100&_locale=user' ), array_slice( preload_dashboard_rest_responses( array( 'existing' ) ), 0, 2 ) );
-		// Only the Stats settings form reads the site settings, so the dashboard does not preload them.
+	}
+
+	/**
+	 * Only an administrator gets the site settings the Settings route reads.
+	 */
+	public function test_rest_preload_adds_the_site_settings_for_administrators() {
 		$this->assertNotContains( '/wp/v2/settings', preload_dashboard_rest_responses( array() ) );
+
+		$grant = static function ( $allcaps ) {
+			return array_merge( $allcaps, array( 'manage_options' => true ) );
+		};
+		add_filter( 'user_has_cap', $grant );
+		$paths = preload_dashboard_rest_responses( array() );
+		remove_filter( 'user_has_cap', $grant );
+
+		$this->assertContains( '/wp/v2/settings', $paths );
 	}
 
 	/**
