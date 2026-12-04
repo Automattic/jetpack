@@ -267,7 +267,10 @@ class Jetpack_Activity_Log {
 				'Activity Log',
 				'manage_options',
 				self::PAGE_SLUG,
-				$render_callback
+				$render_callback,
+				null,
+				// The admin shell reads this to check the module is still on each time the page is opened.
+				array( 'module' => 'activity-log' )
 			);
 		}
 
@@ -406,6 +409,13 @@ class Jetpack_Activity_Log {
 			array_merge(
 				WP_Build_Polyfills::SCRIPT_HANDLES,
 				WP_Build_Polyfills::MODULE_IDS
+			),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_activity_log',
+					'slug'   => self::WP_BUILD_PAGE_SLUG,
+				),
 			)
 		);
 	}

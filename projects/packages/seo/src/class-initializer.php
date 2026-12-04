@@ -1,6 +1,6 @@
 <?php
 /**
- * Bootstrap the Jetpack SEO dashboard and its discoverability cohort.
+ * Bootstrap the Jetpack SEO dashboard and its services.
  *
  * @package automattic/jetpack-seo-package
  */
@@ -8,9 +8,7 @@
 namespace Automattic\Jetpack\SEO;
 
 use Automattic\Jetpack\Admin_UI\Admin_Shell;
-use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Modules;
-use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 
 /**
@@ -24,7 +22,7 @@ class Initializer {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.12.0';
+	const PACKAGE_VERSION = '0.14.0';
 
 	/**
 	 * Key under `window.JetpackScriptData` the React app reads its state from
@@ -50,21 +48,18 @@ class Initializer {
 	const SUPPRESS_WP_SITEMAP_OPTION = 'jetpack_seo_suppress_wp_sitemap';
 
 	/**
-	 * Option recording whether the Jetpack SEO surface is discoverable on this site.
+	 * Jetpack module that switches the SEO page, and the SEO modules with it, on and off.
 	 *
-	 * Gates whether the SEO admin menu registers on self-hosted sites. Seeded once by the
-	 * Jetpack plugin on install/upgrade: fresh installs default to visible, existing
-	 * installs default to hidden and opt in via the legacy Traffic page or My Jetpack.
-	 * WordPress.com (Simple + Atomic) bypasses this option entirely and is always visible.
-	 * Absent until seeded, in which case self-hosted defaults to hidden (the non-disruptive
-	 * default). See {@see Surface_Visibility::is_visible()}.
-	 *
-	 * Replaces `jetpack_seo_surface_visible`, which was seeded before the self-hosted rollout and
-	 * marked every install since as fresh; a new key makes every site re-seed once on upgrade.
-	 *
-	 * @var string
+	 * @since 0.14.0
 	 */
-	const VISIBILITY_OPTION = 'jetpack_seo_surface_visible_v2';
+	const DASHBOARD_MODULE = 'seo-dashboard';
+
+	/**
+	 * Jetpack modules held off while the {@see self::DASHBOARD_MODULE} switch is off.
+	 *
+	 * @since 0.14.0
+	 */
+	const SEO_MODULES = array( 'seo-tools', 'sitemaps', 'canonical-urls', 'verification-tools' );
 
 	/**
 	 * Whether the package has been initialized.
@@ -87,31 +82,20 @@ class Initializer {
 		self::$initialized = true;
 
 		if ( ! self::is_available() ) {
+			// Without the SEO page here, its switch would turn nothing on.
+			add_filter( 'jetpack_get_available_modules', array( __CLASS__, 'remove_dashboard_module' ) );
 			return;
 		}
+
+		Llms_Txt::register_redirect_filters();
 
 		// Before anything can read the AI crawler choices.
 		Ai_Crawlers::register_legacy_migration();
 
-		// The opt-in endpoint must be reachable even before the surface is visible, so
-		// existing self-hosted installs can switch to the new experience from the legacy
-		// Traffic page or My Jetpack (JETPACK-1700). Registered ahead of the cohort gate.
-		add_action( 'rest_api_init', array( Surface_Visibility::class, 'register_optin_route' ) );
+		// Legacy admin surfaces use this signal to hide their replaced controls.
+		add_filter( 'jetpack_admin_js_script_data', array( Surface_Visibility::class, 'inject_surface_visibility' ) );
 
-		// Hidden self-hosted installs need the opt-in signal before the cohort gate.
-		add_filter( 'jetpack_admin_js_script_data', array( Surface_Visibility::class, 'inject_optin_availability' ) );
-
-		// Sitemap output is a front-end concern tied to the SEO feature itself, not to
-		// whether the admin dashboard is visible — so register it here, ahead of the
-		// cohort gate. This keeps the deliberate-off behavior consistent in the two
-		// edges the surface gate would otherwise break: a site that turns the sitemap
-		// off while the dashboard is still hidden (an existing self-hosted install that
-		// hasn't opted in), and a flag set while the dashboard was visible that must
-		// stay honored if the dashboard is later hidden.
-		//
-		// Maintain the deliberate-off flag as the sitemap is toggled: these fire only on
-		// a genuine module toggle (not wpcomsh's private-site suppression, which is a
-		// filter, not a deactivation), and are registered before the toggle's REST write.
+		// Honor a deliberate sitemap-off choice independently of dashboard visibility.
 		add_action( 'jetpack_deactivate_module_sitemaps', array( __CLASS__, 'flag_sitemap_user_disabled' ) );
 		add_action( 'jetpack_activate_module_sitemaps', array( __CLASS__, 'clear_sitemap_user_disabled' ) );
 
@@ -128,22 +112,23 @@ class Initializer {
 			add_filter( 'wp_sitemaps_enabled', '__return_false' );
 		}
 
-		// Discoverability cohort gate: the SEO surface is auto-discoverable for fresh
-		// installs and all WordPress.com sites; existing self-hosted installs opt in via
-		// the legacy Traffic page or My Jetpack (JETPACK-1700). Until it's visible we
-		// register nothing else here and let those opt-in surfaces drive discovery.
-		if ( ! self::is_seo_surface_visible() ) {
-			return;
-		}
-
 		// Each SEO module's configure URL defaults to Jetpack › Settings filtered to the
 		// module. Once the surface is visible that view only points here, so link here.
+		// While the SEO switch is off, My Jetpack shows a turn-on card at this URL instead.
 		foreach ( array( 'seo-tools', 'verification-tools', 'sitemaps' ) as $module ) {
 			add_filter( 'jetpack_module_configuration_url_' . $module, array( Admin_Page::class, 'get_url' ) );
 		}
 
-		// The page registers whenever the surface is visible, even with `seo-tools` off, so
-		// a saved link still offers "Enable SEO tools"; the menu item hides with the module.
+		// Cache invalidation keeps running, so nothing is stale when SEO is switched back on.
+		self::register_write_hooks();
+
+		// Like other switched-off Jetpack features, the page and everything below stay unregistered.
+		if ( ! self::is_dashboard_on() ) {
+			return;
+		}
+
+		// The page registers even with `seo-tools` off, since Settings still manages the
+		// modules that work without it; the menu item follows the SEO switch.
 		//
 		// Priority 1: load the wp-build bundle (and define its render function)
 		// before `add_menu_item()` runs at the default priority and needs it.
@@ -162,46 +147,25 @@ class Initializer {
 		// Overview).
 		add_action( 'rest_api_init', array( Dashboard_Data::class, 'register_rest_reads' ) );
 
-		self::register_write_hooks();
+		Indexnow::init();
 
-		// The settings surface only comes online once SEO tools are active — there's
-		// nothing to configure while the module is off, so we don't register its REST
-		// endpoints until then. Everything the dashboard saves is exposed to WordPress
-		// core's `/wp/v2/settings` endpoint, which exists on every platform the package
-		// runs on and capability-gates writes itself; module activation, the one thing
-		// `register_setting()` can't express, has its own package-owned route.
-		if ( self::is_seo_tools_module_active() ) {
-			// Front-end JSON-LD schema output and author profile schema fields.
-			// Intentionally NOT gated: every site keeps emitting its structured data —
-			// a plan-gated site loses the schema *settings* card (a paid control), but
-			// stripping the schema its pages already carry would hurt SEO it has today.
-			// (Finer per-type gating — e.g. sitewide LocalBusiness to paid plans on
-			// self-hosted — is a separate follow-up, tracked in the schema project.)
+		Indexnow_Client::init();
+		add_action( 'rest_api_init', array( Data_Sharing::class, 'register_routes' ) );
+
+		// Sitemap, verification and canonical URL settings work without SEO Tools. Register
+		// after init-time conflict filters and before core builds its settings route.
+		add_action( 'rest_api_init', array( Dashboard_Data::class, 'register_rest_settings' ), 5 );
+		add_action( 'rest_api_init', array( Dashboard_Data::class, 'register_module_routes' ) );
+
+		// SEO-dependent output and schema editing follow the saved SEO Tools choice.
+		if ( self::is_seo_tools_active() ) {
 			Share_Image::init();
 			Schema_Builder::init();
 			Author_Schema_Node::init();
+			Canonical_Urls::init();
+			Llms_Txt::init();
+			Ai_Crawlers::init();
 
-			// Paid front-end output. A plan-gated WordPress.com site has these controls
-			// hidden from its dashboard, so it must not keep emitting their output either —
-			// otherwise it would still serve /llms.txt, AI-crawler robots.txt directives and
-			// Simple's archive canonical tags it doesn't qualify for. Self-hosted is never gated.
-			if ( ! self::is_gated() ) {
-				Canonical_Urls::init();
-				// The /llms.txt handler. Self-hooks a front-end action, so it no-ops off
-				// the front end and stays behind the same gates as the schema above.
-				Llms_Txt::init();
-				// robots.txt directives for blocked AI crawlers. Self-hooks the
-				// `robots_txt` filter, so it stays inert off the front end.
-				Ai_Crawlers::init();
-			}
-
-			// On `rest_api_init` rather than here: which option the front page description
-			// is stored in depends on `jetpack_disable_seo_tools`, which a conflicting SEO
-			// plugin can add from anywhere up to the end of `init`. Priority 5 is after all
-			// of those and before core builds the settings route at 99.
-			add_action( 'rest_api_init', array( Dashboard_Data::class, 'register_rest_settings' ), 5 );
-			// Package-owned route for the three settings whose write switches a Jetpack module.
-			add_action( 'rest_api_init', array( Dashboard_Data::class, 'register_module_routes' ) );
 			// Package-owned route for the site-level Schema settings (see the controller).
 			add_action( 'rest_api_init', array( Schema_Settings_Controller::class, 'register_routes' ) );
 		}
@@ -215,13 +179,14 @@ class Initializer {
 	}
 
 	/**
-	 * Hook what any request that saves content needs: the page fields the SEO page saves, and
-	 * clearing the Overview counts and the stored llms.txt. WordPress.com calls this on its API
-	 * requests, which skip init().
+	 * Register content-write hooks for ordinary and centralized API requests.
+	 * Centralized API requests select their site after plugins_loaded and skip init().
 	 *
 	 * @return void
 	 */
 	public static function register_write_hooks() {
+		Indexnow_Events::init();
+		Indexnow_Queue::init();
 		Content_Coverage::register_invalidation();
 		Llms_Txt::register_always_include();
 		Llms_Txt::register_invalidation();
@@ -248,72 +213,60 @@ class Initializer {
 	}
 
 	/**
-	 * Whether to offer an existing install the chance to opt into the new SEO experience.
+	 * Whether the SEO page and the SEO modules may run.
+	 *
+	 * True where SEO isn't offered, so VIP keeps its SEO modules running. WordPress.com Simple
+	 * reports every module on.
+	 *
+	 * @since 0.14.0
 	 *
 	 * @return bool
 	 */
-	public static function is_optin_available() {
-		return Surface_Visibility::is_optin_available();
-	}
-
-	/**
-	 * Whether the SEO dashboard is plan-gated for this site.
-	 *
-	 * Gating applies only on WordPress.com (Simple + Atomic): `advanced-seo` is in the
-	 * FREE plan's supports list, so `Current_Plan::supports( 'advanced-seo' )` returns
-	 * true on self-hosted (never gated) and hijacks to `wpcom_site_has_feature()` on
-	 * WordPress.com, where it's false below the Premium plan. Mirrors the AI SEO
-	 * Enhancer's plan check in {@see Dashboard_Data::get_geo_data()}.
-	 *
-	 * Public because {@see Admin_Page::inject_script_data()} reads it to build the
-	 * dashboard's gating payload, and {@see self::init()} uses it to decide whether the
-	 * paid front-end output registers at all.
-	 *
-	 * @return bool
-	 */
-	public static function is_gated() {
-		return ( new Host() )->is_wpcom_platform()
-			&& ! Current_Plan::supports( 'advanced-seo' );
-	}
-
-	/**
-	 * Return the Premium checkout URL, or an empty string when upgrades are unavailable.
-	 *
-	 * @return string
-	 */
-	public static function get_upsell_url() {
-		$host = new Host();
-		if ( $host->is_p2_site() ) {
-			return '';
+	public static function is_dashboard_on() {
+		if ( ! self::is_available() ) {
+			return true;
 		}
 
-		$plan       = $host->is_wpcom_simple() && class_exists( '\WPCOM_Store_API' )
-			? \WPCOM_Store_API::get_current_plan( get_current_blog_id() )
-			: Current_Plan::get();
-		$term       = substr( $plan['product_slug'] ?? '', -3 );
-		$product    = in_array( $term, array( '-2y', '-3y' ), true ) ? 'value_bundle' . $term : 'value_bundle';
-		$site_slug  = ( new Status() )->get_site_suffix();
-		$return_url = rawurlencode( Admin_Page::get_url() );
-
-		return add_query_arg(
-			array(
-				'redirect_to'     => $return_url,
-				'checkoutBackUrl' => $return_url,
-			),
-			sprintf( 'https://wordpress.com/checkout/%s/%s', $site_slug, $product )
-		);
+		return ( new Modules() )->is_active( self::DASHBOARD_MODULE );
 	}
 
 	/**
-	 * Whether the `seo-tools` Jetpack module is currently active.
+	 * The saved-on SEO modules the switch holds off, which Jetpack then leaves unloaded.
+	 *
+	 * Their saved states stay as they are, so switching SEO back on restores them.
+	 *
+	 * @since 0.14.0
+	 *
+	 * @return string[] Module slugs, empty while the switch is on.
+	 */
+	public static function get_paused_modules() {
+		return self::is_dashboard_on() ? array() : self::SEO_MODULES;
+	}
+
+	/**
+	 * Whether SEO Tools runs: its module is on, and the SEO switch isn't holding it off.
+	 *
+	 * @since 0.14.0
 	 *
 	 * @return bool
 	 */
-	private static function is_seo_tools_module_active() {
-		if ( ! class_exists( 'Automattic\\Jetpack\\Modules' ) ) {
-			return false;
+	public static function is_seo_tools_active() {
+		return ( new Modules() )->is_active( 'seo-tools' ) && self::is_dashboard_on();
+	}
+
+	/**
+	 * Drop the SEO switch from Jetpack's modules where the SEO page isn't offered.
+	 *
+	 * @since 0.14.0
+	 *
+	 * @param array $modules Module slug => version introduced.
+	 * @return array
+	 */
+	public static function remove_dashboard_module( $modules ) {
+		if ( is_array( $modules ) ) {
+			unset( $modules[ self::DASHBOARD_MODULE ] );
 		}
-		return ( new Modules() )->is_active( 'seo-tools' );
+		return $modules;
 	}
 
 	/**

@@ -800,9 +800,8 @@ class PayPal_Payment_Buttons {
 	/**
 	 * Side-load the sibling style.css and register it under STYLE_HANDLE.
 	 *
-	 * A `file:` style in block.json would also make core register the editor bundle a
-	 * second time, so the block takes this handle as its `style` arg. Both bootstraps
-	 * call it.
+	 * Not the block's `style` arg: sites that opt out of on-demand block assets load every
+	 * block's style on every page. Only the BUTTON and QR formats enqueue it, as they render.
 	 *
 	 * @since 0.9.0
 	 * @return void
@@ -831,7 +830,6 @@ class PayPal_Payment_Buttons {
 			array(
 				'render_callback' => array( __CLASS__, 'render_block' ),
 				'plan_check'      => true,
-				'style'           => self::STYLE_HANDLE,
 			)
 		);
 	}
@@ -1213,6 +1211,8 @@ class PayPal_Payment_Buttons {
 				)
 				: '';
 
+			wp_enqueue_style( self::STYLE_HANDLE );
+
 			// No attribution line: the `Show "Powered by PayPal"` checkbox is
 			// the button's alone, so the QR draws the code and its caption and
 			// nothing else.
@@ -1381,6 +1381,8 @@ class PayPal_Payment_Buttons {
 		$button_class = 'jetpack-paypal-button__checkout-link wp-element-button'
 			. ( self::is_outline_button( $attributes ) ? ' is-style-outline' : '' );
 		$button_style = self::style_attr( self::get_button_style( $attributes ) );
+
+		wp_enqueue_style( self::STYLE_HANDLE );
 
 		return sprintf(
 			'<div %6$s>
@@ -1675,6 +1677,8 @@ class PayPal_Payment_Buttons {
 			)
 		);
 		wp_enqueue_style( $handle );
+		// The canvas previews the block with its front-end styles.
+		wp_enqueue_style( self::STYLE_HANDLE );
 	}
 
 	/**
@@ -1694,14 +1698,16 @@ class PayPal_Payment_Buttons {
 			)
 		);
 
-		// The stacked preview needs a same-origin URL it can point an iframe at, and
-		// the connection wizard a page PayPal can send the seller back to.
+		// The stacked preview needs a same-origin URL it can point an iframe at, the
+		// connection wizard a page PayPal can send the seller back to, and the editor
+		// bundle the URL its images load from.
 		wp_add_inline_script(
 			'jp-paypal-payments-ncps-blocks',
 			'window.jetpackPayPalPayments = ' . wp_json_encode(
 				array(
 					'sdkHostUrl'          => self::get_sdk_host_url(),
 					'onboardingReturnUrl' => self::get_onboarding_return_url(),
+					'assetsUrl'           => self::get_assets_url(),
 				),
 				JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
 			) . ';',
@@ -1716,6 +1722,18 @@ class PayPal_Payment_Buttons {
 	 */
 	public static function get_onboarding_return_url() {
 		return admin_url( 'admin-post.php?action=' . self::ONBOARDING_RETURN_ACTION );
+	}
+
+	/**
+	 * URL of the package build dir, which the editor script loads its images from.
+	 *
+	 * Passed in because JS concatenation on WordPress.com Simple serves the editor
+	 * script from a `_static` URL, which points at the wrong dir.
+	 *
+	 * @return string
+	 */
+	public static function get_assets_url() {
+		return trailingslashit( Assets::normalize_path( plugins_url( '../../dist', __FILE__ ) ) );
 	}
 
 	/**

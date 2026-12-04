@@ -103,7 +103,8 @@ class Initial_State {
 	/**
 	 * Get the Safe Mode state the shared Safe Mode screen reads.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.18.3
+	 * @since 9.19.0 Adds `pluginLogos`.
 	 *
 	 * @param Status $status Status instance.
 	 * @return array|null Null outside Safe Mode.
@@ -134,13 +135,15 @@ class Initial_State {
 			'isDevelopmentSite'              => (bool) Status::is_development_site(),
 			'possibleDynamicSiteUrlDetected' => (bool) Identity_Crisis::detect_possible_dynamic_site_url(),
 			'logoUrl'                        => Jetpack_Connector::get_connector_logo_url(),
+			// Guarded: an older Jetpack_Connector may already be loaded.
+			'pluginLogos'                    => method_exists( Jetpack_Connector::class, 'get_connected_plugin_logos' ) ? Jetpack_Connector::get_connected_plugin_logos() : array(),
 		);
 	}
 
 	/**
 	 * Get the mismatched URLs, including once Safe Mode is confirmed.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.18.3
 	 *
 	 * @return array{wpcom_url: string, current_url: string}|false
 	 */
@@ -191,7 +194,7 @@ class Initial_State {
 		 * coupling the analytics package to that schema would widen its surface unnecessarily.
 		 * When both are present, `JetpackScriptData.site.wpcom.blog_id` is populated via
 		 * `set_connection_script_data()` above for other consumers.
-		 * Jetpack_Connector::enqueue_script_module() prints the same line on the Connectors screen.
+		 * Other screens without this state print the same line.
 		 */
 		return 'var JP_CONNECTION_INITIAL_STATE; typeof JP_CONNECTION_INITIAL_STATE === "object" || (JP_CONNECTION_INITIAL_STATE = ' . wp_json_encode( self::get_data(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) . ');'
 			. sprintf( 'window.jpTracksContext = window.jpTracksContext || {}; window.jpTracksContext.blog_id = %s;', absint( \Jetpack_Options::get_option( 'id', 0 ) ) );

@@ -13,6 +13,8 @@ use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Status\Cache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
 
 /**
@@ -63,9 +65,7 @@ class Social_Admin_Page_Test extends BaseTestCase {
 
 		remove_action( 'admin_enqueue_scripts', array( Social_Admin_Page::class, 'alias_screen_id_for_wp_build' ) );
 		remove_action( 'admin_enqueue_scripts', array( Social_Admin_Page::class, 'restore_screen_id_after_wp_build' ) );
-		remove_action( 'admin_enqueue_scripts', array( Social_Admin_Page::init(), 'enqueue_guest_scripts' ) );
-		wp_dequeue_script( Social_Admin_Page::GUEST_DATA_HANDLE );
-		wp_deregister_script( Social_Admin_Page::GUEST_DATA_HANDLE );
+		remove_action( 'admin_enqueue_scripts', array( Social_Admin_Page::init(), 'enqueue_admin_scripts' ) );
 		$this->set_wp_build_index( null );
 		unset( $_GET['refresh_plan_data'], $_GET['_wpnonce'], $_GET['page'], $GLOBALS['current_screen'] );
 		$this->refresh_called = false;
@@ -151,6 +151,34 @@ class Social_Admin_Page_Test extends BaseTestCase {
 	}
 
 	/**
+	 * The page leaves the media library to the image picker, which loads it when clicked.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_admin_init_does_not_load_the_media_library() {
+		Social_Admin_Page::init()->admin_init();
+
+		$this->assertSame( 0, did_action( 'wp_enqueue_media' ) );
+	}
+
+	/**
+	 * The picker's endpoint is hooked without the admin menu, which admin-ajax never builds.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_init_hooks_the_media_library_endpoint() {
+		Social_Admin_Page::init();
+
+		$this->assertNotFalse( has_action( 'wp_ajax_jetpack_media_library' ) );
+	}
+
+	/**
 	 * The wp-build dashboard owns its own enqueue pipeline, so the enqueue step
 	 * never registers a legacy admin script.
 	 */
@@ -218,7 +246,7 @@ class Social_Admin_Page_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Who the admin shell offers Social to: the users the Social menu shows it to, on a built, non-Simple site.
+	 * Who the admin shell offers Social to: the users the Social menu shows it to, on a built site.
 	 *
 	 * @return array
 	 */
@@ -228,7 +256,7 @@ class Social_Admin_Page_Test extends BaseTestCase {
 			'author, Publicize off' => array( 'author', false, true, false, true, false ),
 			'author, Publicize on'  => array( 'author', true, true, false, true, true ),
 			'unbuilt'               => array( 'administrator', false, false, false, true, false ),
-			'Simple'                => array( 'administrator', false, true, true, true, false ),
+			'Simple, no blog token' => array( 'administrator', false, true, true, false, true ),
 			'not connected'         => array( 'administrator', false, true, false, false, false ),
 		);
 	}
@@ -284,17 +312,25 @@ class Social_Admin_Page_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Hosted by another dashboard, Social hydrates its connection store on a script of its own when assets print.
+	 * Hosted by another dashboard, Social loads its scripts and hydrates its connection store from the shell member's data.
 	 */
 	public function test_admin_shell_guest_hydrates_the_connection_store() {
 		$this->set_wp_build_index( __DIR__ . '/files/build-entry/build.php' );
-		Social_Admin_Page::init()->load_as_admin_shell_guest();
+		( new Tokens() )->update_blog_token( 'blog.token' );
+		( new Connection_Manager() )->reset_connection_status();
 
-		set_current_screen( 'toplevel_page_jetpack' );
-		do_action( 'admin_enqueue_scripts', 'toplevel_page_jetpack' );
+		$script = '';
+		try {
+			$members = Social_Admin_Page::init()->add_admin_shell_member( array() );
+			call_user_func( $members['jetpack-social']['load'] );
+			$script = call_user_func( $members['jetpack-social']['data'] );
+		} finally {
+			Jetpack_Options::delete_option( 'blog_token' );
+			( new Connection_Manager() )->reset_connection_status();
+		}
 
-		$this->assertTrue( wp_script_is( Social_Admin_Page::GUEST_DATA_HANDLE, 'enqueued' ) );
-		$this->assertNotEmpty( wp_scripts()->get_data( Social_Admin_Page::GUEST_DATA_HANDLE, 'before' ) );
+		$this->assertNotFalse( has_action( 'admin_enqueue_scripts', array( Social_Admin_Page::init(), 'enqueue_admin_scripts' ) ) );
+		$this->assertStringContainsString( 'JP_CONNECTION_INITIAL_STATE', $script );
 	}
 
 	/**

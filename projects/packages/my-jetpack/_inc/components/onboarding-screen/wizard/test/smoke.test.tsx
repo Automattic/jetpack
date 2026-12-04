@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { border, drafts, published } from '@wordpress/icons';
 import { Children, isValidElement } from 'react';
+import useAnalytics from '../../../../hooks/use-analytics';
 import { startBenefits } from '../lib';
 import { Wizard } from '../wizard';
 import type { UserEvent } from '@testing-library/user-event';
@@ -34,21 +35,12 @@ jest.mock( '@automattic/jetpack-connection', () => ( {
 	__esModule: true,
 	CONNECTION_FROM: jest.requireActual( '@automattic/jetpack-connection' ).CONNECTION_FROM,
 	useConnection: ( ...args: unknown[] ) => mockUseConnection( ...( args as [] ) ),
-	// The real helpers: what counts as a mapped message is part of what is under test.
-	getRegistrationErrorSummary: jest.requireActual( '@automattic/jetpack-connection' )
-		.getRegistrationErrorSummary,
-	getRegistrationErrorCode: jest.requireActual( '@automattic/jetpack-connection' )
-		.getRegistrationErrorCode,
-	getConnectScreenErrorMessage: jest.requireActual( '@automattic/jetpack-connection' )
-		.getConnectScreenErrorMessage,
+	// The real helper: what counts as a mapped message is part of what is under test.
+	getRegistrationErrorDisplay: jest.requireActual( '@automattic/jetpack-connection' )
+		.getRegistrationErrorDisplay,
 } ) );
 
-const mockRecordEvent = jest.fn();
-
-jest.mock( '../../../../hooks/use-analytics', () => ( {
-	__esModule: true,
-	default: () => ( { recordEvent: mockRecordEvent } ),
-} ) );
+const mockRecordEvent = jest.mocked( jest.mocked( useAnalytics )().recordEvent );
 
 const mockApiFetch = jest.fn( () => Promise.resolve( {} ) );
 
@@ -303,9 +295,7 @@ describe( 'Wizard start screen', () => {
 		mockConnection.connectError = error;
 		refresh();
 
-		expect(
-			screen.getByText( /The connection request got an unexpected response/ )
-		).toBeInTheDocument();
+		expect( screen.getByText( /Your site sent an unexpected response/ ) ).toBeInTheDocument();
 		expect( screen.getByText( 'We could not connect this site.' ) ).toBeInTheDocument();
 		expect( getStarted() ).not.toHaveAttribute( 'aria-disabled', 'true' );
 

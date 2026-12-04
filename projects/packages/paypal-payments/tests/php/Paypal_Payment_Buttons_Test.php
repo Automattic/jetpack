@@ -52,9 +52,10 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 	 */
 	protected function tearDown(): void {
 		parent::tearDown();
-		// Clean up any registered scripts.
-		global $wp_scripts;
+		// Clean up any registered scripts and styles.
+		global $wp_scripts, $wp_styles;
 		$wp_scripts = null;
+		$wp_styles  = null;
 
 		\WP_Block_Supports::$block_to_render = null;
 
@@ -271,6 +272,55 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 		$this->assertTrue( wp_script_is( PayPal_Payment_Buttons::STYLE_HANDLE, 'registered' ) );
 
 		wp_deregister_script( PayPal_Payment_Buttons::STYLE_HANDLE );
+	}
+
+	public function test_register_block_attaches_no_style_handle() {
+		PayPal_Payment_Buttons::register_block();
+		$block_type = \WP_Block_Type_Registry::get_instance()->get_registered( PayPal_Payment_Buttons::BLOCK_NAME );
+		unregister_block_type( PayPal_Payment_Buttons::BLOCK_NAME );
+
+		$this->assertNotNull( $block_type );
+		$this->assertSame( array(), $block_type->style_handles );
+	}
+
+	public function test_load_editor_styles_enqueues_the_front_end_style() {
+		wp_register_style( PayPal_Payment_Buttons::STYLE_HANDLE, 'https://example.org/style.css', array(), '1' );
+
+		PayPal_Payment_Buttons::load_editor_styles();
+
+		$this->assertTrue( wp_style_is( PayPal_Payment_Buttons::STYLE_HANDLE, 'enqueued' ) );
+	}
+
+	/**
+	 * Test that only the formats drawing `.jetpack-paypal-button` markup load the stylesheet.
+	 *
+	 * @dataProvider provide_formats_and_whether_they_load_the_style
+	 * @param string $format    The display format to render.
+	 * @param bool   $loads_css Whether the format should enqueue the stylesheet.
+	 */
+	#[DataProvider( 'provide_formats_and_whether_they_load_the_style' )]
+	public function test_render_block_enqueues_the_front_end_style_only_for_styled_formats( $format, $loads_css ) {
+		// register_block_style() needs a built dist/, so register the handle directly.
+		wp_register_style( PayPal_Payment_Buttons::STYLE_HANDLE, 'https://example.org/style.css', array(), '1' );
+		$attributes = $this->stacked_attributes( array( 'format' => $format ) );
+		$this->set_up_block_render_context( $attributes );
+
+		$this->assertNotEmpty( PayPal_Payment_Buttons::render_block( $attributes, '' ) );
+		$this->assertSame( $loads_css, wp_style_is( PayPal_Payment_Buttons::STYLE_HANDLE, 'enqueued' ) );
+	}
+
+	/**
+	 * Each API-managed format, and whether it uses style.scss.
+	 *
+	 * @return array<string, array{0: string, 1: bool}>
+	 */
+	public static function provide_formats_and_whether_they_load_the_style() {
+		return array(
+			'BUTTON'  => array( 'BUTTON', true ),
+			'QR'      => array( 'QR', true ),
+			'STACKED' => array( 'STACKED', false ),
+			'LINK'    => array( 'LINK', false ),
+		);
 	}
 
 	public function test_init_admin_registers_nothing_while_the_flag_is_off() {
@@ -556,8 +606,8 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 	}
 
 	/**
-	 * Any editor user loads the editor script data, so it has only the SDK host URL. The
-	 * client id comes with an admin's read of a payment.
+	 * Any editor user loads the editor script data, so it has only URLs. The client id
+	 * comes with an admin's read of a payment.
 	 *
 	 * @dataProvider provide_flag_states
 	 *
@@ -576,11 +626,17 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 					array(
 						'sdkHostUrl'          => PayPal_Payment_Buttons::get_sdk_host_url(),
 						'onboardingReturnUrl' => PayPal_Payment_Buttons::get_onboarding_return_url(),
+						'assetsUrl'           => PayPal_Payment_Buttons::get_assets_url(),
 					),
 					JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
 				) . ';',
 			),
 			array_values( array_filter( (array) wp_scripts()->get_data( 'jp-paypal-payments-ncps-blocks', 'before' ) ) )
+		);
+		// The bundle appends `images/...` to the assets URL, so it must be the build dir, one level above the script's dir.
+		$this->assertSame(
+			PayPal_Payment_Buttons::get_assets_url() . 'paypal-payment-buttons/editor.js',
+			strtok( wp_scripts()->registered['jp-paypal-payments-ncps-blocks']->src, '?' )
 		);
 	}
 

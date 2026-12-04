@@ -5,6 +5,83 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.0] - 2026-11-30
+### Security
+- Data proxy: Limit subscriber data to subscriber counts, so users who can view Stats cannot read the subscriber list. [#55502]
+
+### Added
+- Add the eligibility check that decides which sites and users see the Upgrade to Parse.ly prompts. [#55232]
+- Add the promo cards the Upgrade to Parse.ly prompts render in the Stats options menu and Settings. [#55372]
+- AI tab: Add the Requests by source widget, behind the AI tab feature flag. [#55331]
+- AI tab: Add the Top AI companies widget, behind the AI tab feature flag. [#55334]
+- AI tab: Let a click on a total bring out its source in the Requests by source chart, behind the AI tab feature flag. [#55390]
+- AI tab: Show the comparison period in Requests by source, behind the AI tab feature flag. [#55544]
+- Dashboard: Let a section declare that it runs without a Jetpack connection, and open the dashboard on a disconnected site that has one, with a connect prompt in the other tabs. [#55290]
+- Devices: Add a bar chart of views by device over time, with the previous period's total beside each bar. Stacked bar tooltips, such as Requests by source, now end with a Total row. Chart tooltips in narrow cards now shorten their dates and stay inside the card instead of adding a scrollbar. [#54776]
+- Offer an Upgrade to Parse.ly card at the foot of the Stats Settings page. [#55429]
+- Offer an Upgrade to Parse.ly item in the Stats options menu. [#55470]
+- Tags & categories report: Add Tags and Categories tabs, and open the matching tab from the widget's View all. [#55537]
+- Top tags & categories: Let the widget show only tags or only categories. [#55481]
+- Widgets toolkit: Add a stacked area chart component. [#55348]
+
+### Changed
+- AI tab: Offer the date comparison in the date picker, behind the AI tab feature flag. [#55542]
+- Dashboard: Hide the Subscribers tab on sites without the Jetpack plugin, which is the only plugin that ships Newsletter. [#55531]
+- Dashboard: Skip the analytics sync check while the site is disconnected. [#55289]
+- Drop the "N more" count below the Latest subscribers list. [#55374]
+- Let WordPress.com decide which sites see the Upgrade to Parse.ly prompts, in place of the feature flag. [#55476]
+- Single-report pages: Open a page's own report, /report/page/<id>, from the Top posts & pages card and the Posts & pages report. [#55098]
+- Top pages: Announce the published-in-period mark when its title link gets focus. [#55333]
+
+### Removed
+- Stop starting WooCommerce store tracking, which WooCommerce Stats now starts, and drop the WooCommerce Analytics dependency. [#55377]
+
+### Fixed
+- Charts: Name a month the date range cuts by its days in the Post views, Video and Author performance tooltips. [#55339]
+- Hide the views limit notice and the plan usage card on WordPress.com sites, which have no views limit, and open the upgrade page from old classic Stats purchase links. [#55388]
+- Keep the Download CSV action in place while a widget refreshes its data, so the Traffic summary chart no longer jumps when returning to the tab. [#55489]
+- Keep the Download CSV button on report pages while the report refreshes, so it no longer blinks or drops keyboard focus. [#55490]
+- Load Stats report rows as the table scrolls, so a report with thousands of rows opens without freezing the browser. [#55480]
+- Reports: Wrap long titles in the report tables so the other columns stay in view on narrow screens. [#55283]
+- Retry loading the site settings after a failed load, so the Homepage link in Posts & Pages and the Settings page can recover without reloading the page. [#55486]
+- Stop the pinned report header from jumping when a trackpad scroll overshoots the end of a report. [#55491]
+
+## [0.19.0] - 2026-11-23
+### Added
+- Add a feature flag for the AI tab. [#55284]
+- Dashboard: Add a What's new teaser with the announcements of the dashboard, behind a feature flag that is off by default. [#55054]
+- Dashboard: Track how readers use the Arrange tabs dialog. [#54983]
+- Date control: Add a zoom-out button beside the arrows that returns to the period a chart was zoomed in from. [#54774]
+- Email tabs: Add a time-since-send control to the opens and clicks charts on the post page's email tabs: the first 24 hours by the hour, the first week or 30 days by the day, or all time by the month. [#54835]
+- Join the Jetpack admin shell, so switching to and from Stats does not reload the page. [#54915]
+- Reload the analytics dashboard once when part of it fails to load after an update, instead of showing an error. [#54669]
+- Report uncaught dashboard JavaScript errors to WordPress.com for WordPress.com users on WordPress.com Simple and Atomic sites. [#54669]
+- Settings: Add a switch that turns the What's new teaser off, behind the feature flag of the teaser. [#55245]
+- Single-report pages: Add a report for an individual page at /report/page/<id>, with the same sections as a post. [#54991]
+
+### Changed
+- Dashboard: Let another plugin load the dashboard API and the shared script modules without booting Stats v2. [#55149]
+- Dashboard: Show a What's new announcement only on the pages it is published for, with a channel per page. [#55255]
+- Single-report pages: Offer a post type's page only where the type is registered in REST, and give the page report its own section and cards. [#55152]
+- Stats: Retire the classic Stats page by default, so Stats and old Stats links open the new Stats on every site. [#55286]
+- Stats options menu: Rename the page options menu to Stats options, and show it on the report, connect and upgrade pages so Settings can be reached from every page. [#55086]
+
+### Removed
+- Settings: Remove the WordPress.com Reader "Show post views for this site" setting, which no longer has any effect. [#54987]
+
+### Fixed
+- Charts: Decide a percentage axis from the series the legend leaves visible, so hiding a rate above 100% returns the others to a 0% to 100% axis. [#54979]
+- Charts: Name a whole month by its month and year in tooltips, not by its first day. [#55330]
+- Date control: Step from a chart bar clicked today by the bar's own unit, so the arrows land on the whole of yesterday, last week or last month. [#54777]
+- Draw the legend labels and values in breakdown charts such as Devices, and the links in a video's Used on posts & pages card, at the same 14px size as the rest of the widget text. [#55235]
+- Keep the days, the Locations tab and the video an old Stats link names when it opens the dashboard. [#54981]
+- Number formatting: Keep the decimal in short figures shown in lakh, crore or 万, so 9.5 lakh no longer shows as 9 lakh. [#55288]
+- Open the matching report for old Stats links to a summary page, such as referrers or search terms, and today by the hour for the old hourly Traffic link, instead of the Traffic tab or the dashboard root. [#54935]
+- Stop the customize buttons covering the breadcrumb trail on a narrow screen. [#55138]
+- Top pages: Mark the posts and pages published in the selected period, as classic Stats did. [#55166]
+- Traffic chart: Open today's bar over the whole day, so its hourly chart keeps 24 bars all day. [#55072]
+- Upgrade page: Price the Stats tiers for the visitor's location instead of the site's server when the user has not connected a WordPress.com account. [#55296]
+
 ## [0.18.0] - 2026-11-16
 ### Added
 - Add Download CSV to the Devices and Top platforms cards. [#54843]
@@ -805,6 +882,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VideoPress: Add a video detail page with plays leaderboard, video highlights, and embed locations. [#50311] [#50536]
 - WordAds: Add widgets for ads served, average CPM and revenue over time, all-time earnings highlights, and earnings, sponsored content and adjustments history. [#50314] [#50490]
 
+[0.20.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.19.0...0.20.0
+[0.19.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.17.0...0.18.0
 [0.17.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.16.0...0.17.0
 [0.16.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.15.0...0.16.0

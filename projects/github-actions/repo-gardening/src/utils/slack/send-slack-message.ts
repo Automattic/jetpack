@@ -1,5 +1,6 @@
 import { getInput, setFailed } from '@actions/core';
 import { WebClient, ErrorCode } from '@slack/web-api';
+import escapeMrkdwn from './escape-mrkdwn.ts';
 import type { PullRequestEvent, IssuesEvent, IssueCommentEvent } from '../../types.ts';
 import type { ChatPostMessageArguments } from '@slack/web-api';
 
@@ -55,7 +56,7 @@ async function sendSlackMessage(
 					type: 'section',
 					text: {
 						type: 'mrkdwn',
-						text: `PR created by ${ user?.login ?? '<unknown>' } in the <${ repository.html_url }|${
+						text: `PR created by ${ user?.login ?? 'unknown user' } in the <${ repository.html_url }|${
 							repository.full_name
 						}> repo.`,
 					},
@@ -67,7 +68,7 @@ async function sendSlackMessage(
 					type: 'section',
 					text: {
 						type: 'mrkdwn',
-						text: `<${ html_url }|${ title }>`,
+						text: `<${ html_url }|${ escapeMrkdwn( title ) }>`,
 					},
 					accessory: {
 						type: 'button',
@@ -82,7 +83,7 @@ async function sendSlackMessage(
 					},
 				},
 			],
-			text: `${ message } -- <${ html_url }|${ title }>`, // Fallback text for display in notifications.
+			text: `${ message } -- <${ html_url }|${ escapeMrkdwn( title ) }>`, // Fallback text for display in notifications.
 			mrkdwn: true, // Formatting of the fallback text.
 			unfurl_links: false,
 			unfurl_media: false,
@@ -133,7 +134,7 @@ async function sendSlackMessage(
 					type: 'section',
 					text: {
 						type: 'mrkdwn',
-						text: `<${ html_url }|${ title }>`,
+						text: `<${ html_url }|${ escapeMrkdwn( title ) }>`,
 					},
 					accessory: {
 						type: 'button',
@@ -148,7 +149,7 @@ async function sendSlackMessage(
 					},
 				},
 			],
-			text: `Error sending message to Slack: -- <${ html_url }|${ title }>`, // Fallback text for display in notifications.
+			text: `Error sending message to Slack: -- <${ html_url }|${ escapeMrkdwn( title ) }>`, // Fallback text for display in notifications.
 			mrkdwn: true, // Formatting of the fallback text.
 			unfurl_links: false,
 			unfurl_media: false,

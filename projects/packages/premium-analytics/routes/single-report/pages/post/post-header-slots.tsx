@@ -10,6 +10,7 @@ import { envelope as envelopeIcon } from '@wordpress/icons';
  */
 import {
 	DETAIL_HEADER_GLYPH_SIZE,
+	chartWindowSentence,
 	formatPublishedDate,
 	performanceSentence,
 } from '../../detail-header';
@@ -17,7 +18,7 @@ import placeholders from '../../detail-header.module.scss';
 import { isEmailSection } from './config';
 import styles from './post-header-slots.module.scss';
 import type { PostSummary } from './use-post-summary';
-import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
+import type { HeaderContext, ReportPageHeaderSlots } from '../../../components';
 
 /**
  * The post/page identity for the page header: featured-image thumbnail (or a
@@ -35,7 +36,7 @@ import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
 export function postHeaderSlots(
 	summary: PostSummary,
 	{ title, section, performanceRange }: HeaderContext
-): SingleReportHeaderSlots {
+): ReportPageHeaderSlots {
 	const { type, publishedDate, imageUrl } = summary;
 	const variant = section && isEmailSection( section.section.slug ) ? 'email' : 'post';
 	// Until the send check answers, the email header stays a skeleton, so it never
@@ -64,9 +65,11 @@ export function postHeaderSlots(
 					);
 	}
 
-	const subtitle = [ publishedSentence, performanceSentence( performanceRange ) ]
-		.filter( Boolean )
-		.join( ' ' );
+	const windowSentence =
+		variant === 'email'
+			? chartWindowSentence( performanceRange )
+			: performanceSentence( performanceRange );
+	const subtitle = [ publishedSentence, windowSentence ].filter( Boolean ).join( ' ' );
 
 	// Email variant always shows the envelope tile, even with a featured
 	// image, so email tabs read as the newsletter send, not the post.

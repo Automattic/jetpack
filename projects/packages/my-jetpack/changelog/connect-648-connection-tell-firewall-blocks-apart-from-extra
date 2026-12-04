@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Onboarding: Record the HTTP status of a failed connection request.

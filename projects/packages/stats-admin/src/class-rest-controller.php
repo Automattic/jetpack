@@ -182,24 +182,20 @@ class REST_Controller {
 					'callback'            => array( $this, 'update_stats_settings' ),
 					'permission_callback' => array( $this, 'can_user_manage_stats_settings_callback' ),
 					'args'                => array(
-						'admin_bar'                  => array(
+						'admin_bar'   => array(
 							'description' => 'Show a chart of the last 48 hours of views in the admin bar',
 							'type'        => 'boolean',
 						),
-						'roles'                      => array(
+						'roles'       => array(
 							'description' => 'Roles that can view Stats. `administrator` is always kept.',
 							'type'        => 'array',
 							'items'       => array( 'type' => 'string' ),
 							'minItems'    => 1,
 						),
-						'count_roles'                => array(
+						'count_roles' => array(
 							'description' => 'Roles whose logged-in page views are counted',
 							'type'        => 'array',
 							'items'       => array( 'type' => 'string' ),
-						),
-						'wpcom_reader_views_enabled' => array(
-							'description' => 'Show post views in the WordPress.com Reader',
-							'type'        => 'boolean',
 						),
 					),
 				),
@@ -673,6 +669,17 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_single_resource_stats( $req ) {
+		// Stats access can go to any role, and WPCOM cannot tell who asks: the request is signed as the site.
+		$post_id = intval( $req->get_param( 'resource_id' ) );
+		// ID 0 is the "latest posts" homepage; get_post( 0 ) would read the global post instead.
+		$post = $post_id > 0 ? get_post( $post_id ) : null;
+		// A published post passes `read_post` on plain `read`, so a type with no public page is out first.
+		$can_open = ! $post || ( is_post_type_viewable( $post->post_type )
+			&& ( is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID ) ) );
+		if ( ! $can_open ) {
+			return new WP_Error( 'unknown_post', __( 'Unknown post', 'jetpack-stats-admin' ), array( 'status' => 404 ) );
+		}
+
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'post':
 				return $this->wpcom_stats->get_post_views(
@@ -701,6 +708,13 @@ class REST_Controller {
 		$post = get_post( intval( $req->get_param( 'resource_id' ) ), 'OBJECT', 'display' );
 		if ( is_wp_error( $post ) || empty( $post ) ) {
 			return $post;
+		}
+
+		// Stats access can go to any role, so a post the user cannot open on the site reads as a missing one.
+		// A type with no page of its own, like a form response, maps `read_post` to plain `read` once published.
+		$can_open = is_post_type_viewable( $post->post_type ) && ( is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID ) );
+		if ( ! $can_open ) {
+			return null;
 		}
 
 		// The endpoint should be as compatible as possible with `/sites/$site_id/posts/$post_id`.
@@ -835,30 +849,21 @@ class REST_Controller {
 		$keys   = self::get_stats_settings_keys();
 
 		$stats_values = array_intersect_key( $params, array_flip( $keys ) );
-		if ( empty( $stats_values ) && ! isset( $params['wpcom_reader_views_enabled'] ) ) {
+		if ( empty( $stats_values ) ) {
 			return new WP_Error(
 				'jetpack_stats_missing_setting_field',
 				sprintf(
 					/* translators: %s: comma-separated list of the settings that can be changed. */
 					__( 'Provide at least one of: %s.', 'jetpack-stats-admin' ),
-					implode( ', ', array_merge( $keys, array( 'wpcom_reader_views_enabled' ) ) )
+					implode( ', ', $keys )
 				),
 				array( 'status' => 400 )
 			);
 		}
 
-		if ( ! empty( $stats_values ) ) {
-			$result = Stats_Settings::update( $stats_values, $keys );
-			if ( is_wp_error( $result ) ) {
-				return $result;
-			}
-		}
-
-		if ( isset( $params['wpcom_reader_views_enabled'] ) ) {
-			$result = Stats_Settings::update_reader_views( (bool) $params['wpcom_reader_views_enabled'] );
-			if ( is_wp_error( $result ) ) {
-				return $result;
-			}
+		$result = Stats_Settings::update( $stats_values, $keys );
+		if ( is_wp_error( $result ) ) {
+			return $result;
 		}
 
 		return $this->get_stats_settings_response();
@@ -893,10 +898,7 @@ class REST_Controller {
 		}
 
 		return array(
-			'settings' => array_merge(
-				Stats_Settings::get( self::get_stats_settings_keys() ),
-				array( 'wpcom_reader_views_enabled' => (bool) get_option( 'wpcom_reader_views_enabled', true ) )
-			),
+			'settings' => Stats_Settings::get( self::get_stats_settings_keys() ),
 			'roles'    => $roles,
 		);
 	}

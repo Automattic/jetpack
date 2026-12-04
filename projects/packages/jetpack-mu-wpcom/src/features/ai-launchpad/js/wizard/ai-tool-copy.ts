@@ -2,9 +2,9 @@ import { __, sprintf } from '@wordpress/i18n';
 import type { AiTool } from './lib.ts';
 
 /**
- * The "Bring your AI tool" experiment's copy: the setup choice and the "Which AI do you use?" view.
+ * The setup choice and "Which AI do you use?" copy, shared by the experiment and the `start=ai-tool` link.
  *
- * @return The experiment's copy.
+ * @return The copy.
  */
 export function bringYourAiToolCopy() {
 	const toolName = ( aiTool: AiTool ) =>
@@ -37,6 +37,22 @@ export function bringYourAiToolCopy() {
 			'Add WordPress.com and allow full access. This page updates once you’re connected.',
 			'jetpack-mu-wpcom'
 		),
+		stuckTitle: ( aiTool: AiTool ) =>
+			sprintf(
+				/* translators: %s: the AI tool's name, ChatGPT or Claude. */
+				__( '%s isn’t connected', 'jetpack-mu-wpcom' ),
+				toolName( aiTool )
+			),
+		stuckAnnouncement: ( aiTool: AiTool ) =>
+			sprintf(
+				/* translators: %s: the AI tool's name, ChatGPT or Claude. Read out by screen readers. */
+				__( '%s isn’t connected. Try again whenever you’re ready.', 'jetpack-mu-wpcom' ),
+				toolName( aiTool )
+			),
+		stuckSubtitle: __(
+			'Try again whenever you’re ready. This page updates once you’re connected.',
+			'jetpack-mu-wpcom'
+		),
 		connectedTitle: ( aiTool: AiTool ) =>
 			sprintf(
 				/* translators: %s: the AI tool's name, ChatGPT or Claude. */
@@ -58,16 +74,16 @@ export function bringYourAiToolCopy() {
 		readOnlyTitle: ( aiTool: AiTool ) =>
 			sprintf(
 				/* translators: %s: the AI tool's name, ChatGPT or Claude. */
-				__( '%s can’t build your site yet', 'jetpack-mu-wpcom' ),
+				__( 'Let %s make changes to your site', 'jetpack-mu-wpcom' ),
 				toolName( aiTool )
 			),
 		readOnlySubtitle: __(
-			'It has read-only access, so it can view your site but not change it.',
+			'It can view your site right now. Allow full access so it can build it for you.',
 			'jetpack-mu-wpcom'
 		),
-		bothReadOnlyTitle: __( 'ChatGPT and Claude can’t build your site yet', 'jetpack-mu-wpcom' ),
+		bothReadOnlyTitle: __( 'Let ChatGPT and Claude make changes to your site', 'jetpack-mu-wpcom' ),
 		bothReadOnlySubtitle: __(
-			'They have read-only access, so they can view your site but not change it.',
+			'They can view your site right now. Allow full access so they can build it for you.',
 			'jetpack-mu-wpcom'
 		),
 		readOnlyDescription: __( 'Can view your site, but not change it', 'jetpack-mu-wpcom' ),
@@ -86,6 +102,9 @@ export function bringYourAiToolCopy() {
 		),
 		connectedToAccount: __( 'Connected to your WordPress.com account', 'jetpack-mu-wpcom' ),
 		connect: __( 'Connect', 'jetpack-mu-wpcom' ),
+		notConnectedYet: __( 'Not connected yet', 'jetpack-mu-wpcom' ),
+		/* translators: Opens ChatGPT or Claude again in a new tab, to finish connecting it. */
+		tryAgain: __( 'Try again', 'jetpack-mu-wpcom' ),
 		otherToolTitle: __( 'Another AI tool', 'jetpack-mu-wpcom' ),
 		otherToolDescription: __( 'Copy a prompt and paste it into your AI', 'jetpack-mu-wpcom' ),
 		copyPrompt: __( 'Copy prompt', 'jetpack-mu-wpcom' ),

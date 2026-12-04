@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Subscribers: Require and forward the paid-subscription choice when starting a bulk remove.

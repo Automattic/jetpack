@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/jetpack-seo",
-	"version": "0.12.0",
+	"version": "0.14.0",
 	"private": true,
 	"description": "Jetpack SEO — the visibility command center for WordPress sites in the agentic web.",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/packages/seo/#readme",
@@ -48,6 +48,7 @@
 		"@wordpress/core-data": "9.1.0",
 		"@wordpress/data": "11.1.0",
 		"@wordpress/dataviews": "22.0.0",
+		"@wordpress/date": "6.1.0",
 		"@wordpress/element": "10.1.0",
 		"@wordpress/html-entities": "5.1.0",
 		"@wordpress/i18n": "7.1.0",
@@ -59,14 +60,14 @@
 		"clsx": "2.1.1"
 	},
 	"devDependencies": {
-		"@babel/core": "7.29.13",
+		"@babel/core": "7.29.16",
 		"@jest/globals": "30.5.2",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/jest-dom": "6.9.1",
 		"@testing-library/react": "16.3.3",
 		"@types/jest": "30.0.0",
 		"@types/node": "^24.12.0",
-		"@types/react": "19.3.0",
+		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"@wordpress/base-styles": "15.0.0",

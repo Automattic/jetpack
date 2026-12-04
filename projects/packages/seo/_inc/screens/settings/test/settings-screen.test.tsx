@@ -1,26 +1,24 @@
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useCallback } from 'react';
 import type { SettingsResponse } from '../../../data/settings-types';
 import type { SettingsForm } from '../../../data/use-settings';
 import type { ReactElement, ReactNode } from 'react';
 
 // `--experimental-vm-modules` (true ESM): mock with `jest.unstable_mockModule`
 // and import the components under test dynamically after the mocks are registered.
-jest.unstable_mockModule( '../../../data/is-gated', () => ( {
-	isGated: () => false,
-	getUpsellUrl: () => 'https://wordpress.com/checkout/example.com/value_bundle',
-} ) );
 
+const useSearch = jest.fn< () => { focus?: string } >( () => ( {} ) );
 jest.unstable_mockModule( '@wordpress/route', () => ( {
-	useSearch: () => ( {} ),
+	useSearch,
 	Link: ( { children }: { children?: ReactNode } ) => <a href="#">{ children }</a>,
 } ) );
 
 // Stub the cards that own their own header, so each assertion below is
 // unambiguously about the module it names. The verification card is left real —
-// its completion threshold is one of the rules under test — but the Google field
-// inside it reaches for the verify endpoint, so that one field is stubbed.
+// its completion threshold is one of the rules under test — but the keyring fields
+// inside it reach for the verify endpoints, so those are stubbed.
 jest.unstable_mockModule( '../author-profile-card', () => ( {
 	default: ( { disabled }: { disabled?: boolean } ) => (
 		<div data-testid="author" aria-disabled={ disabled }>
@@ -45,11 +43,65 @@ jest.unstable_mockModule( '../social-previews-card', () => ( {
 jest.unstable_mockModule( '../title-structure-field', () => ( {
 	default: () => <div>title structure</div>,
 } ) );
-jest.unstable_mockModule( '../google-verification-field', () => ( {
-	default: () => <div>google field</div>,
+jest.unstable_mockModule( '../site-verification-field', () => ( {
+	default: ( { service }: { service: { key: string } } ) => <div>{ service.key } field</div>,
 } ) );
 
+const IndexnowSettings = jest.fn< ( props: Record< string, unknown > ) => ReactElement >( () => (
+	<div>notification settings</div>
+) );
+jest.unstable_mockModule( '../indexnow-settings', () => ( { default: IndexnowSettings } ) );
+const SeoToolsCard = ( {
+	active,
+	onChange,
+	disabled,
+}: {
+	active: boolean;
+	onChange: ( next: boolean ) => void;
+	disabled: boolean;
+} ) => {
+	const flip = useCallback( () => onChange( ! active ), [ active, onChange ] );
+	return (
+		<button
+			data-testid="seo-tools-switch"
+			data-active={ String( active ) }
+			disabled={ disabled }
+			onClick={ flip }
+		/>
+	);
+};
+jest.unstable_mockModule( '../seo-tools-card', () => ( { default: SeoToolsCard } ) );
+jest.unstable_mockModule( '../seo-tools-off-notice', () => ( {
+	default: ( { onTurnOn, disabled }: { onTurnOn: () => void; disabled: boolean } ) => (
+		<button data-testid="seo-tools-off" disabled={ disabled } onClick={ onTurnOn } />
+	),
+} ) );
+
+let routeForm: SettingsForm;
+let routeSeoToolsActive = false;
+jest.unstable_mockModule( '../../../dashboard/dashboard-page', () => ( {
+	default: ( { children, showTabs }: { children: ReactNode; showTabs?: boolean } ) => (
+		<div data-testid="page" data-show-tabs={ String( showTabs ?? true ) }>
+			{ children }
+		</div>
+	),
+} ) );
+jest.unstable_mockModule( '../../../data/is-seo-tools-active', () => ( {
+	default: () => routeSeoToolsActive,
+	useSeoToolsActive: () => routeSeoToolsActive,
+} ) );
+jest.unstable_mockModule( '../../../data/use-ensure-tab-data', () => ( {
+	default: () => ( { status: 'ready' } ),
+} ) );
+jest.unstable_mockModule( '../../../data/use-settings', () => ( {
+	useSettingsForm: () => routeForm,
+} ) );
+
+const sharingFetch = jest.fn< ( options: unknown ) => Promise< unknown > >();
+jest.unstable_mockModule( '@wordpress/api-fetch', () => ( { default: sharingFetch } ) );
+
 const { default: SettingsScreen } = await import( '../index' );
+const { stage: SettingsStage } = await import( '../../../../routes/settings/stage' );
 
 const EMPTY_VERIFICATION = {
 	google: '',
@@ -74,6 +126,7 @@ const buildForm = ( overrides: Partial< SettingsResponse > = {} ): SettingsForm 
 		title_separator: '-',
 		title_formats_editable: true,
 		verification_tools_active: true,
+		seo_tools_active: false,
 		verification: { ...EMPTY_VERIFICATION },
 		search_engines_visible: false,
 		site_is_private: false,
@@ -155,51 +208,23 @@ describe( 'Jetpack SEO output paused', () => {
 
 	// A filter can switch Jetpack's output off without a plugin; the lock can't depend on the name.
 	it.each( [
-		[
-			'Yoast SEO',
-			'Yoast SEO is managing your site’s SEO, so Jetpack has paused its SEO titles, descriptions, canonical URLs, structured data and llms.txt. Your saved settings are kept. Deactivate Yoast SEO to use them.',
-			'Paused while Yoast SEO is active.',
-		],
-		[
-			'',
-			'Jetpack’s SEO titles, descriptions, structured data and llms.txt are turned off on this site. Your saved settings are kept.',
-			'Paused on this site.',
-		],
-	] )(
-		'with "%s" in charge, explains it once and locks the cards it feeds',
-		async ( plugin, banner, line ) => {
-			setPaused( plugin );
-			render( <SettingsScreen form={ buildForm( { title_formats_editable: false } ) } /> );
+		[ 'Yoast SEO', 'Paused while Yoast SEO is active.' ],
+		[ '', 'Paused on this site.' ],
+	] )( 'with "%s" in charge, locks the cards it feeds', async ( plugin, line ) => {
+		setPaused( plugin );
+		render( <SettingsScreen form={ buildForm( { title_formats_editable: false } ) } /> );
 
-			expect( screen.getByText( banner ) ).toBeInTheDocument();
-			expect( statusFor( 'Front-page description' ) ).toBe( 'Paused' );
-			expect( screen.getByTestId( 'schema' ) ).toHaveAttribute( 'aria-disabled', 'true' );
-			expect( screen.getByTestId( 'author' ) ).toHaveAttribute( 'aria-disabled', 'true' );
-			await expect( openDescription() ).resolves.toBeDisabled();
-			expect( screen.getByText( line ) ).toBeInTheDocument();
-			// The description keeps its usual help; the banner carries the cause.
-			expect( screen.getByText( /^Shown under your site name/ ) ).toBeInTheDocument();
-			// The previews stay visible, read-only, with the same line.
-			expect( SocialPreviewsCard.mock.lastCall?.[ 0 ] ).toEqual(
-				expect.objectContaining( { paused: true } )
-			);
-		}
-	);
-
-	it( 'links to the Plugins screen only when a plugin is named', () => {
-		setPaused( 'Yoast SEO' );
-		const { unmount } = render( <SettingsScreen form={ buildForm() } /> );
-
-		expect( screen.getByRole( 'link', { name: 'Manage plugins' } ) ).toHaveAttribute(
-			'href',
-			'https://example.com/wp-admin/plugins.php'
+		expect( statusFor( 'Front-page description' ) ).toBe( 'Paused' );
+		expect( screen.getByTestId( 'schema' ) ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( screen.getByTestId( 'author' ) ).toHaveAttribute( 'aria-disabled', 'true' );
+		await expect( openDescription() ).resolves.toBeDisabled();
+		expect( screen.getByText( line ) ).toBeInTheDocument();
+		// The description keeps its usual help; the banner carries the cause.
+		expect( screen.getByText( /^Shown under your site name/ ) ).toBeInTheDocument();
+		// The previews stay visible, read-only, with the same line.
+		expect( SocialPreviewsCard.mock.lastCall?.[ 0 ] ).toEqual(
+			expect.objectContaining( { paused: true, disabled: true } )
 		);
-
-		unmount();
-		setPaused( '' );
-		render( <SettingsScreen form={ buildForm() } /> );
-
-		expect( screen.queryByRole( 'link', { name: 'Manage plugins' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'leaves everything alone while Jetpack owns the output', async () => {
@@ -221,7 +246,7 @@ describe( 'Indexing toggle on an unpublished site', () => {
 	} );
 
 	const indexingToggle = () =>
-		screen.getByRole( 'checkbox', { name: /Allow search engines to index this site/i } );
+		screen.getByRole( 'switch', { name: /Allow search engines to index this site/i } );
 
 	const visibilityLink = () => screen.queryByRole( 'link', { name: 'Manage site visibility' } );
 	const visibilityUrl = 'http://example.com/wp-admin/options-reading.php';
@@ -238,8 +263,8 @@ describe( 'Indexing toggle on an unpublished site', () => {
 			<SettingsScreen form={ buildForm( { ...overrides, site_visibility_url: visibilityUrl } ) } />
 		);
 
-		expect( indexingToggle() ).toBeDisabled();
-		expect( screen.getByText( help ) ).toBeInTheDocument();
+		expect( indexingToggle() ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( indexingToggle() ).toHaveAccessibleDescription( help );
 		expect( visibilityLink() ).toHaveAttribute( 'href', visibilityUrl );
 		expect( statusFor( 'Site visibility' ) ).toBeUndefined();
 	} );
@@ -271,11 +296,24 @@ describe( 'Indexing toggle on an unpublished site', () => {
 	it( 'is enabled with the usual help text on a public site', () => {
 		render( <SettingsScreen form={ buildForm( { site_visibility_url: visibilityUrl } ) } /> );
 
-		expect( indexingToggle() ).toBeEnabled();
+		expect( indexingToggle() ).not.toHaveAttribute( 'aria-disabled' );
 		expect(
 			screen.queryByText( /Your site is (private|in Coming Soon)/i )
 		).not.toBeInTheDocument();
 		expect( visibilityLink() ).not.toBeInTheDocument();
+	} );
+} );
+
+describe( 'Overview deep link', () => {
+	it( 'moves keyboard focus to the linked section', async () => {
+		// eslint-disable-next-line jest/prefer-spy-on -- jsdom has no scrollIntoView to spy on.
+		Element.prototype.scrollIntoView = jest.fn();
+		useSearch.mockReturnValueOnce( { focus: 'visibility' } );
+		render( <SettingsScreen form={ buildForm() } /> );
+
+		await waitFor( () =>
+			expect( screen.getByRole( 'button', { name: /Site visibility/ } ) ).toHaveFocus()
+		);
 	} );
 } );
 
@@ -296,12 +334,15 @@ describe( 'Settings module completion status', () => {
 				} ) }
 			/>
 		);
-		expect( screen.getByRole( 'checkbox', { name: /Generate an XML sitemap/i } ) ).toBeDisabled();
+		expect( screen.getByRole( 'switch', { name: /Generate an XML sitemap/i } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
 		// eslint-disable-next-line testing-library/prefer-user-event -- Match the package's existing disclosure tests without adding a dependency.
 		fireEvent.click( screen.getByRole( 'button', { name: 'Canonical URLs' } ) );
 		await expect(
-			screen.findByRole( 'checkbox', { name: /Add canonical URLs/i } )
-		).resolves.toBeDisabled();
+			screen.findByRole( 'switch', { name: /Add canonical URLs/i } )
+		).resolves.toHaveAttribute( 'aria-disabled', 'true' );
 		expect( screen.getAllByText( /managed by your hosting platform/i ) ).toHaveLength( 2 );
 	} );
 
@@ -315,8 +356,8 @@ describe( 'Settings module completion status', () => {
 		// eslint-disable-next-line testing-library/prefer-user-event -- Match the package's existing disclosure tests without adding a dependency.
 		fireEvent.click( screen.getByRole( 'button', { name: 'Canonical URLs' } ) );
 		await expect(
-			screen.findByRole( 'checkbox', { name: /Add canonical URLs/i, checked: true } )
-		).resolves.toBeDisabled();
+			screen.findByRole( 'switch', { name: /Add canonical URLs/i, checked: true } )
+		).resolves.toHaveAttribute( 'aria-disabled', 'true' );
 		// Its saved "on" no longer prints a tag, so the header doesn't call it complete.
 		expect( statusFor( 'Canonical URLs' ) ).toBe( 'Paused' );
 		expect( screen.getAllByText( 'Paused while Yoast SEO is active.' ) ).not.toHaveLength( 0 );
@@ -330,8 +371,8 @@ describe( 'Settings module completion status', () => {
 		// eslint-disable-next-line testing-library/prefer-user-event -- Match the package's existing disclosure tests without adding a dependency.
 		fireEvent.click( screen.getByRole( 'button', { name: 'Canonical URLs' } ) );
 		await expect(
-			screen.findByRole( 'checkbox', { name: /Add canonical URLs/i, checked: true } )
-		).resolves.toBeEnabled();
+			screen.findByRole( 'switch', { name: /Add canonical URLs/i, checked: true } )
+		).resolves.not.toHaveAttribute( 'aria-disabled' );
 		expect( statusFor( 'Canonical URLs' ) ).toBe( 'Complete' );
 	} );
 
@@ -498,8 +539,8 @@ describe( 'WordPress.com Simple settings', () => {
 		// eslint-disable-next-line testing-library/prefer-user-event -- Match this file's existing disclosure tests.
 		fireEvent.click( screen.getByRole( 'button', { name: 'Canonical URLs' } ) );
 
-		const toggle = screen.getByRole( 'checkbox', { name: /Add canonical URLs/i, checked: active } );
-		expect( toggle ).toBeEnabled();
+		const toggle = screen.getByRole( 'switch', { name: /Add canonical URLs/i, checked: active } );
+		expect( toggle ).not.toHaveAttribute( 'aria-disabled' );
 		// eslint-disable-next-line testing-library/prefer-user-event -- Exercise the module-switch callback directly.
 		fireEvent.click( toggle );
 
@@ -527,15 +568,15 @@ describe( 'WordPress.com Simple settings', () => {
 			// eslint-disable-next-line testing-library/prefer-user-event -- Match this file's existing disclosure tests.
 			fireEvent.click( screen.getByRole( 'button', { name: 'Site verification' } ) );
 
-			const input = screen.getByRole( 'textbox', { name: /Bing/ } );
+			const input = screen.getByRole( 'textbox', { name: /Yandex/ } );
 			expect( input ).toBeEnabled();
 			// eslint-disable-next-line testing-library/prefer-user-event -- Exercise the controlled field's change callback directly.
-			fireEvent.change( input, { target: { value: 'bing-code' } } );
+			fireEvent.change( input, { target: { value: 'yandex-code' } } );
 			fireEvent.blur( input );
-			expect( form.setVerification ).toHaveBeenCalledWith( 'bing', 'bing-code' );
+			expect( form.setVerification ).toHaveBeenCalledWith( 'yandex', 'yandex-code' );
 			expect( form.commitFields ).toHaveBeenCalledWith( [ 'verification' ] );
 
-			const toggle = screen.queryByRole( 'checkbox', { name: /Enable site verification/ } );
+			const toggle = screen.queryByRole( 'switch', { name: /Enable site verification/ } );
 			expect( toggle !== null ).toBe( switchable );
 			if ( toggle ) {
 				// eslint-disable-next-line testing-library/prefer-user-event -- Exercise only the module-switch callback.
@@ -560,11 +601,11 @@ describe( 'WordPress.com Simple settings', () => {
 
 			render( <SettingsScreen form={ form } /> );
 
-			const toggle = screen.getByRole( 'checkbox', {
+			const toggle = screen.getByRole( 'switch', {
 				name: /Generate an XML sitemap/i,
 				checked: searchEnginesVisible,
 			} );
-			expect( toggle ).toBeDisabled();
+			expect( toggle ).toHaveAttribute( 'aria-disabled', 'true' );
 			expect( statusFor( 'Site visibility' ) ).toBe(
 				searchEnginesVisible ? 'Complete' : 'Not started'
 			);
@@ -587,7 +628,9 @@ describe( 'WordPress.com Simple settings', () => {
 
 		render( <SettingsScreen form={ buildForm( { search_engines_visible: true } ) } /> );
 
-		expect( screen.getByRole( 'checkbox', { name: /Generate an XML sitemap/i } ) ).toBeEnabled();
+		expect(
+			screen.getByRole( 'switch', { name: /Generate an XML sitemap/i } )
+		).not.toHaveAttribute( 'aria-disabled' );
 		expect(
 			screen.queryByText(
 				'WordPress.com manages sitemap generation for this site. Additional hosting features let you turn sitemap generation on or off.'
@@ -652,4 +695,233 @@ describe( 'Search & social previews', () => {
 			expect.objectContaining( { frontPageTitleFormat: [] } )
 		);
 	} );
+
+	it( 'keeps the default share image editable in the manual settings', () => {
+		const image = { id: 12, src: 'https://example.com/share.jpg', alt_text: 'Share image' };
+		const form = buildForm( { default_share_image: image, share_image_preview: image.src } );
+
+		render( <SettingsScreen form={ form } /> );
+
+		const props = SocialPreviewsCard.mock.lastCall?.[ 0 ];
+		expect( props ).toEqual(
+			expect.objectContaining( {
+				defaultImage: image,
+				resolvedImage: image.src,
+				disabled: false,
+			} )
+		);
+		( props?.onImageChange as ( image: number ) => void )( 34 );
+		expect( form.commit ).toHaveBeenCalledWith( { default_share_image: 34 } );
+	} );
+} );
+
+describe( 'Notification settings inside Site visibility', () => {
+	beforeEach( () => {
+		( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData = {
+			seo: { indexnow_available: true },
+		};
+		IndexnowSettings.mockClear();
+	} );
+
+	afterEach( () => {
+		delete ( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData;
+	} );
+
+	it.each( [ false, undefined ] )(
+		'does not mount notifications when host availability is %s',
+		available => {
+			( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData = {
+				seo: { indexnow_available: available },
+			};
+			render( <SettingsScreen form={ buildForm() } /> );
+			expect( IndexnowSettings ).not.toHaveBeenCalled();
+			expect( screen.queryByText( 'notification settings' ) ).not.toBeInTheDocument();
+		}
+	);
+
+	it( 'places notifications after the sitemap and forwards the parent save state', () => {
+		const form = { ...buildForm(), isSaving: true };
+		render( <SettingsScreen form={ form } /> );
+		expect( IndexnowSettings.mock.lastCall?.[ 0 ] ).toEqual(
+			expect.objectContaining( { isSaving: true, onSavingChange: expect.any( Function ) } )
+		);
+		const sitemap = screen.getByRole( 'switch', { name: /Generate an XML sitemap/i } );
+		const notifications = screen.getByText( 'notification settings' );
+		expect( sitemap.compareDocumentPosition( notifications ) ).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING
+		);
+		// eslint-disable-next-line testing-library/no-node-access -- The section anchor owns the inline controls.
+		expect( notifications.closest( '#visibility' ) ).not.toBeNull();
+	} );
+
+	it( 'locks visibility toggles only while a notification save is in flight', () => {
+		render( <SettingsScreen form={ buildForm( { search_engines_visible: true } ) } /> );
+		const indexing = screen.getByRole( 'switch', { name: /Allow search engines/i } );
+		const sitemap = screen.getByRole( 'switch', { name: /Generate an XML sitemap/i } );
+		const onSavingChange = IndexnowSettings.mock.lastCall?.[ 0 ].onSavingChange as (
+			saving: boolean
+		) => void;
+		act( () => onSavingChange( true ) );
+		expect( indexing ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( sitemap ).toHaveAttribute( 'aria-disabled', 'true' );
+		act( () => onSavingChange( false ) );
+		expect( indexing ).not.toHaveAttribute( 'aria-disabled' );
+		expect( sitemap ).not.toHaveAttribute( 'aria-disabled' );
+	} );
+} );
+
+describe( 'Settings and the SEO tools switch', () => {
+	afterEach( () => {
+		delete ( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData;
+		routeSeoToolsActive = false;
+	} );
+
+	it.each( [ false, true ] )(
+		'keeps the module-independent settings when SEO tools active is %s',
+		async active => {
+			routeSeoToolsActive = active;
+			routeForm = buildForm( { search_engines_visible: true } );
+			render( <SettingsStage /> );
+
+			expect(
+				screen.getByRole( 'switch', { name: 'Generate an XML sitemap' } )
+			).toBeInTheDocument();
+			expect( screen.getByText( 'google field' ) ).toBeInTheDocument();
+			// eslint-disable-next-line testing-library/prefer-user-event -- Existing disclosure-test convention.
+			fireEvent.click( screen.getByRole( 'button', { name: 'Canonical URLs' } ) );
+			await expect(
+				screen.findByRole( 'switch', { name: 'Add canonical URLs to archive pages' } )
+			).resolves.toBeInTheDocument();
+			expect( screen.queryByTestId( 'schema' ) !== null ).toBe( active );
+			expect( screen.queryByText( 'title structure' ) !== null ).toBe( active );
+			expect( routeForm.commit ).not.toHaveBeenCalled();
+		}
+	);
+
+	it( 'drops the tabs, tops Settings with the off notice and ends it with the switch while SEO tools are off', () => {
+		routeForm = buildForm();
+		render( <SettingsStage /> );
+
+		expect( screen.getByTestId( 'page' ) ).toHaveAttribute( 'data-show-tabs', 'false' );
+		const notice = screen.getByTestId( 'seo-tools-off' );
+		const googleField = screen.getByText( 'google field' );
+		const toggle = screen.getByTestId( 'seo-tools-switch' );
+		expect( notice.compareDocumentPosition( googleField ) ).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING
+		);
+		expect( googleField.compareDocumentPosition( toggle ) ).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING
+		);
+		expect( toggle ).toHaveAttribute( 'data-active', 'false' );
+	} );
+
+	it( 'hides the tabs as soon as SEO tools are being turned off', () => {
+		routeSeoToolsActive = true;
+		routeForm = buildForm( { seo_tools_active: false } );
+		render( <SettingsStage /> );
+
+		expect( screen.getByTestId( 'page' ) ).toHaveAttribute( 'data-show-tabs', 'false' );
+	} );
+
+	it.each( [
+		[ 'Settings switch', 'seo-tools-switch', true ],
+		[ '"Turn on SEO tools" notice button', 'seo-tools-off', false ],
+	] )(
+		'the %s waits for another setting to save, then saves through the form',
+		( _control, testId, active ) => {
+			routeSeoToolsActive = active;
+			routeForm = { ...buildForm( { seo_tools_active: active } ), isSaving: true };
+			const { rerender } = render( <SettingsStage /> );
+
+			expect( screen.getByTestId( testId ) ).toBeDisabled();
+
+			routeForm = { ...routeForm, isSaving: false };
+			rerender( <SettingsStage /> );
+			// eslint-disable-next-line testing-library/prefer-user-event -- fireEvent keeps this off the @testing-library/user-event devDep.
+			fireEvent.click( screen.getByTestId( testId ) );
+
+			expect( routeForm.commit ).toHaveBeenCalledWith( { seo_tools_active: ! active } );
+		}
+	);
+
+	it( 'keeps the tabs and ends Settings with the switch while SEO tools are on', () => {
+		routeSeoToolsActive = true;
+		routeForm = buildForm( { seo_tools_active: true } );
+		render( <SettingsStage /> );
+
+		expect( screen.getByTestId( 'page' ) ).toHaveAttribute( 'data-show-tabs', 'true' );
+		expect(
+			screen
+				.getByText( 'social previews' )
+				.compareDocumentPosition( screen.getByTestId( 'seo-tools-switch' ) )
+		).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
+		expect( screen.getByTestId( 'seo-tools-switch' ) ).toHaveAttribute( 'data-active', 'true' );
+		expect( screen.queryByTestId( 'seo-tools-off' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'leaves the switch out on WordPress.com Simple, which runs SEO tools on every site', () => {
+		( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData = {
+			site: { host: 'wpcom' },
+		};
+		render( <SettingsScreen form={ buildForm() } /> );
+
+		expect( screen.queryByTestId( 'seo-tools-switch' ) ).not.toBeInTheDocument();
+	} );
+} );
+
+describe( 'sharing save coordination', () => {
+	it.each( [ 'saved', 'rejected' ] )(
+		'locks other settings until consent is %s and confirmed',
+		async outcome => {
+			sharingFetch.mockReset();
+			const initial = {
+				prevent_sharing: false,
+				locked: false,
+				privacy_url: '/wp-admin/options-reading.php',
+			};
+			sharingFetch.mockResolvedValueOnce( initial );
+			const form = buildForm( { data_sharing_available: true, search_engines_visible: true } );
+			render( <SettingsScreen form={ form } /> );
+			const sharing = await screen.findByRole( 'switch', { name: 'Prevent third-party sharing' } );
+			await waitFor( () => expect( sharing ).toBeEnabled() );
+			let resolveSave!: ( value: unknown ) => void;
+			let rejectSave!: ( reason: Error ) => void;
+			sharingFetch.mockReturnValueOnce(
+				new Promise( ( resolve, reject ) => {
+					resolveSave = resolve;
+					rejectSave = reject;
+				} )
+			);
+			// eslint-disable-next-line testing-library/prefer-user-event -- Match the package settings tests.
+			fireEvent.click( sharing );
+			const indexing = screen.getByRole( 'switch', {
+				name: 'Allow search engines to index this site',
+			} );
+			expect( indexing ).toHaveAttribute( 'aria-disabled', 'true' );
+			expect( SocialPreviewsCard.mock.lastCall?.[ 0 ] ).toEqual(
+				expect.objectContaining( { disabled: true } )
+			);
+			indexing.click();
+			expect( form.commit ).not.toHaveBeenCalled();
+			let confirm!: ( value: unknown ) => void;
+			sharingFetch.mockReturnValueOnce(
+				new Promise( resolve => {
+					confirm = resolve;
+				} )
+			);
+			await act( async () => {
+				if ( outcome === 'saved' ) {
+					resolveSave( { ...initial, prevent_sharing: true } );
+				} else {
+					rejectSave( new Error( 'Rejected' ) );
+				}
+			} );
+			expect( indexing ).toHaveAttribute( 'aria-disabled', 'true' );
+			await act( async () => confirm( outcome === 'saved' ? { crawlers: {} } : initial ) );
+			await waitFor( () => expect( indexing ).not.toHaveAttribute( 'aria-disabled' ) );
+			// eslint-disable-next-line jest-dom/prefer-checked -- Compare the table's expected state without conditional assertions.
+			expect( sharing ).toHaveAttribute( 'aria-checked', String( outcome === 'saved' ) );
+			expect( sharingFetch ).toHaveBeenCalledTimes( 3 );
+		}
+	);
 } );

@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Launchpad: Reject requests to the Launchpad endpoint that include keys it does not declare, instead of saving them as site options.

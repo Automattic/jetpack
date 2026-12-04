@@ -110,9 +110,9 @@ class Admin_Page {
 			self::MENU_SLUG,
 			$callback,
 			null,
-			// Hidden while seo-tools is off, like other Jetpack modules; My Jetpack turns it back on.
+			// Hidden while the SEO switch is off, like other Jetpack features; My Jetpack turns it back on.
 			array(
-				'module' => 'seo-tools',
+				'module' => Initializer::DASHBOARD_MODULE,
 				'key'    => 'jetpack-seo',
 			)
 		);
@@ -170,12 +170,12 @@ class Admin_Page {
 	 * @return array
 	 */
 	public static function add_admin_shell_member( $members ) {
-		if ( ( new Host() )->is_wpcom_simple() || ! file_exists( self::wp_build_index_path() ) ) {
+		if ( ! file_exists( self::wp_build_index_path() ) ) {
 			return $members;
 		}
 
-		// The menu item hides while seo-tools is off, so there is no link to switch to.
-		if ( ! ( new Modules() )->is_active( 'seo-tools' ) ) {
+		// The menu item hides while its module is off, so there is no link to switch to.
+		if ( ! ( new Modules() )->is_active( Initializer::DASHBOARD_MODULE ) ) {
 			return $members;
 		}
 
@@ -330,7 +330,14 @@ class Admin_Page {
 
 		WP_Build_Polyfills::register(
 			'jetpack-seo',
-			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS )
+			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS ),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_seo',
+					'slug'   => self::WP_BUILD_SLUG,
+				),
+			)
 		);
 	}
 
@@ -424,28 +431,25 @@ class Admin_Page {
 		// raw payloads, which the app read synchronously once and couldn't recover from
 		// when momentarily absent (the load-error dead-end). See Dashboard_Data::register_rest_reads()
 		// and the client readers `_inc/data/get-preloaded.ts` + `_inc/data/use-ensure-tab-data.ts`.
+		$indexnow_available = ! ( new Host() )->is_vip_site();
+		$preload_paths      = Dashboard_Data::rest_read_paths();
+		if ( $indexnow_available ) {
+			// Lets the notification toggle draw with the rest of the Settings form.
+			$preload_paths[] = '/jetpack/v4/seo/indexnow';
+		}
 		$data[ Initializer::SCRIPT_DATA_KEY ]['preload'] = array_reduce(
-			Dashboard_Data::rest_read_paths(),
+			$preload_paths,
 			'rest_preload_api_request',
 			array()
 		);
 
 		// Small synchronous reads used outside the per-tab data stores, and not part of
 		// the load-error path.
-		$data[ Initializer::SCRIPT_DATA_KEY ]['google_verify'] = Dashboard_Data::get_google_verify_data();
-		$data[ Initializer::SCRIPT_DATA_KEY ]['site']          = Dashboard_Data::get_site_data();
-		$data[ Initializer::SCRIPT_DATA_KEY ]['output']        = Dashboard_Data::get_output_data();
-
-		// Plan-gating signal for below-Premium WordPress.com sites: when gated, the
-		// dashboard reduces to a free subset and surfaces the upsell banner. Self-hosted
-		// is never gated (see Initializer::is_gated()). The upsell URL is only meaningful
-		// when gated, so it's built only then — every ungated and self-hosted admin load
-		// otherwise pays for a site-suffix lookup it never uses.
-		$is_gated                                       = Initializer::is_gated();
-		$data[ Initializer::SCRIPT_DATA_KEY ]['gating'] = array(
-			'is_gated'   => $is_gated,
-			'upsell_url' => $is_gated ? Initializer::get_upsell_url() : '',
-		);
+		$data[ Initializer::SCRIPT_DATA_KEY ]['google_verify']      = Dashboard_Data::get_google_verify_data();
+		$data[ Initializer::SCRIPT_DATA_KEY ]['bing_verify']        = Dashboard_Data::get_bing_verify_data();
+		$data[ Initializer::SCRIPT_DATA_KEY ]['site']               = Dashboard_Data::get_site_data();
+		$data[ Initializer::SCRIPT_DATA_KEY ]['output']             = Dashboard_Data::get_output_data();
+		$data[ Initializer::SCRIPT_DATA_KEY ]['indexnow_available'] = $indexnow_available;
 
 		return $data;
 	}

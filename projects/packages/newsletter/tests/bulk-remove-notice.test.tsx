@@ -101,13 +101,34 @@ describe( 'BulkRemoveNotice', () => {
 		).toBeInTheDocument();
 	} );
 
-	it( 'says where a stalled removal stopped', () => {
-		render( <BulkRemoveNotice job={ buildJob( { stalled: true, updated_at: now() - 7200 } ) } /> );
+	it( 'says where a stalled removal stopped, without offering a restart', () => {
+		render(
+			<BulkRemoveNotice enabled job={ buildJob( { stalled: true, updated_at: now() - 7200 } ) } />
+		);
 
 		expect(
 			screen.getByText( /The removal stopped after removing 6,000 of 15,000 subscribers\./ )
 		).toBeInTheDocument();
+		expect( screen.queryByText( /start it again/ ) ).not.toBeInTheDocument();
 	} );
+
+	it.each( [
+		[ 'failed', true, true ],
+		[ 'failed', false, false ],
+		[ 'stopped', true, false ],
+	] )(
+		'for a %s job with removal enabled %s, shows the restart advice: %s',
+		( status, enabled, shown ) => {
+			render(
+				<BulkRemoveNotice
+					enabled={ enabled }
+					job={ buildJob( { status: status as BulkRemoveJob[ 'status' ], finished_at: now() } ) }
+				/>
+			);
+
+			expect( !! screen.queryByText( /start it again/ ) ).toBe( shown );
+		}
+	);
 
 	it( 'hides a removal that finished more than a day ago', () => {
 		const { container } = render(

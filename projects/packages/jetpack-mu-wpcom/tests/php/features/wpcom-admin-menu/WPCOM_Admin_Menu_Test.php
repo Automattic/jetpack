@@ -8,6 +8,7 @@
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan;
+use Automattic\Jetpack\Monetize\Dashboard as Monetize_Dashboard;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -31,6 +32,15 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 			\Automattic\Jetpack\Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => $slug ) ) );
 			$this->assertSame( $available, apply_filters( 'jetpack_my_jetpack_modules_management_available', true ), $slug );
 		}
+
+		$flag_filter = 'jetpack_feature_flag_enabled_' . WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG;
+		$resolutions = did_filter( $flag_filter );
+		apply_filters( 'jetpack_my_jetpack_modules_management_available', true );
+		$this->assertSame( $resolutions, did_filter( $flag_filter ), 'business-bundle must not resolve the flag' );
+
+		add_filter( $flag_filter, '__return_true' );
+		\Automattic\Jetpack\Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => 'personal-bundle' ) ) );
+		$this->assertTrue( apply_filters( 'jetpack_my_jetpack_modules_management_available', true ), 'personal-bundle with the flag on' );
 	}
 
 	/**
@@ -87,9 +97,22 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function tear_down() {
 		Constants::clear_single_constant( 'IS_WPCOM' );
+		Constants::clear_single_constant( 'JETPACK__VERSION' );
+		remove_all_filters( 'jetpack_get_available_standalone_modules' );
 		Status_Cache::clear();
 		remove_all_filters( 'rsm_jetpack_ui_modernization_newsletter' );
 		remove_all_filters( 'rsm_jetpack_ui_modernization_backup' );
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG );
+		$reset_plan_cache = Closure::bind(
+			/** @phan-closure-scope \Automattic\Jetpack\Current_Plan */
+			static function () {
+				// An empty array is a cache miss for Current_Plan::get().
+				self::$active_plan_cache = array();
+			},
+			null,
+			\Automattic\Jetpack\Current_Plan::class
+		);
+		$reset_plan_cache();
 		WPCOM_Scan::reset();
 		unset( $GLOBALS['wpcom_site_stickers_test_value'] );
 		delete_option( 'wpcom_admin_interface' );
@@ -495,6 +518,19 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The package skips the shell on Simple, so this package adds the page, and only while it shows the native page.
+	 */
+	public function test_activity_log_joins_the_admin_shell_with_the_native_page() {
+		require_once __DIR__ . '/fixtures/class-jetpack-activity-log.php';
+
+		$this->assertArrayHasKey( 'jetpack-activity-log', wpcom_add_activity_log_admin_shell_member( array() ) );
+
+		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_NATIVE_ACTIVITY_LOG_FLAG, '__return_false' );
+		$this->assertSame( array(), wpcom_add_activity_log_admin_shell_member( array() ) );
+		remove_filter( 'jetpack_feature_flag_enabled_' . WPCOM_NATIVE_ACTIVITY_LOG_FLAG, '__return_false' );
+	}
+
+	/**
 	 * Exactly one Backup entry shows: wp-admin's once the flag is on and the page exists, else Calypso's.
 	 *
 	 * @dataProvider provide_backup_entry_cases
@@ -597,6 +633,57 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Jetpack > Monetize opens the wp-admin page once it has loaded, nothing where a WoA owner turned the module off, and Calypso otherwise.
+	 *
+	 * @dataProvider provide_monetize_page_states
+	 *
+	 * @param bool        $loaded    Whether the Monetize page loaded.
+	 * @param string|null $version   The Jetpack version, or null for none.
+	 * @param bool        $available Whether Jetpack offers the `monetize` module.
+	 * @param bool        $active    Whether the module is on.
+	 * @param string|null $expected  The Jetpack > Monetize item's slug, `%domain%` standing for the site's, or null for no item.
+	 */
+	#[DataProvider( 'provide_monetize_page_states' )]
+	public function test_jetpack_submenu_opens_monetize_where_its_page_loaded( $loaded, $version, $available, $active, $expected ) {
+		global $submenu;
+
+		\Jetpack_Options::update_option( 'id', 200 );
+		\Jetpack_Options::update_option( 'active_modules', $active ? array( 'monetize' ) : array() );
+		if ( null !== $version ) {
+			Constants::set_constant( 'JETPACK__VERSION', $version );
+		}
+		if ( $available ) {
+			add_filter( 'jetpack_get_available_standalone_modules', fn( $modules ) => array_merge( $modules, array( 'monetize' ) ) );
+		}
+		if ( $loaded ) {
+			Monetize_Dashboard::init();
+		}
+
+		wpcom_add_jetpack_submenu();
+
+		$monetize = array_values( array_filter( $submenu['jetpack'], fn( $item ) => 'Monetize' === $item[0] ) );
+		$this->assertSame( null === $expected ? array() : array( str_replace( '%domain%', self::$domain, $expected ) ), array_column( $monetize, 2 ) );
+	}
+
+	/**
+	 * Data provider for test_jetpack_submenu_opens_monetize_where_its_page_loaded.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_monetize_page_states() {
+		$earn = 'https://wordpress.com/earn/%domain%';
+
+		return array(
+			'page loaded'                         => array( true, '16.5', true, true, Monetize_Dashboard::MENU_SLUG ),
+			'page not loaded, no Jetpack'         => array( false, null, false, false, $earn ),
+			'Jetpack 16.5, module off'            => array( false, '16.5', true, false, null ),
+			'Jetpack 16.5 beta, module off'       => array( false, '16.5-beta', true, false, $earn ),
+			'Jetpack 16.5, module unavailable'    => array( false, '16.5', false, false, $earn ),
+			'Jetpack 16.5, module on, not loaded' => array( false, '16.5', true, true, $earn ),
+		);
+	}
+
+	/**
 	 * Tests wpcom_add_hosting_menu
 	 */
 	public function test_add_hosting_menu() {
@@ -607,14 +694,14 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 		// Find the Hosting menu item.
 		$hosting_menu = null;
 		foreach ( $menu as $item ) {
-			if ( strpos( $item[2], 'https://wordpress.com/overview/' ) !== false ) {
+			if ( strpos( $item[2], 'https://my.wordpress.com/sites/' ) !== false ) {
 				$hosting_menu = $item;
 				break;
 			}
 		}
 
 		$this->assertNotNull( $hosting_menu, 'Hosting menu item should exist.' );
-		$this->assertSame( 'https://wordpress.com/overview/' . self::$domain, $hosting_menu[2] );
+		$this->assertSame( 'https://my.wordpress.com/sites/' . self::$domain, $hosting_menu[2] );
 		$this->assertStringContainsString( 'inline-icon', $hosting_menu[0] );
 		$this->assertStringContainsString( 'dashicons-external', $hosting_menu[0] );
 	}

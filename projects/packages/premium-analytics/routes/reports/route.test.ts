@@ -79,6 +79,12 @@ describe( 'report route.beforeLoad', () => {
 		await expect( beforeLoad( { report: 'unknown' } ) ).rejects.toMatchObject( { to: '/' } );
 	} );
 
+	it( 'starts loading the site settings on a URL that already carries its dates', async () => {
+		await beforeLoad( { report: 'posts' }, { from: '2026-06-01', to: '2026-06-16' } );
+
+		expect( ensureCoreSettingsReady ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'passes through a settled URL without redirecting', async () => {
 		await expect(
 			beforeLoad( { report: 'authors' }, { from: '2026-06-01', to: '2026-06-16' } )
@@ -138,6 +144,16 @@ describe( 'report route.beforeLoad', () => {
 		expect( thrown?.search ).toMatchObject( { from: expect.any( String ) } );
 		expect( thrown?.search ).not.toHaveProperty( 'post_id' );
 		expect( thrown?.search ).not.toHaveProperty( 'author_id' );
+	} );
+
+	it( 'drops the detail-page scopes from a URL that already carries its dates', async () => {
+		const redirect = beforeLoad(
+			{ report: 'authors' },
+			{ from: '2026-06-01', to: '2026-06-07', post_id: '42' }
+		);
+
+		await expect( redirect ).rejects.toMatchObject( { search: { from: '2026-06-01' } } );
+		await expect( redirect ).rejects.not.toHaveProperty( 'search.post_id' );
 	} );
 
 	it( 'keeps the dashboard origin through the seeding redirect', async () => {

@@ -4,7 +4,7 @@ import { rejectBodyError, toFetchOptions, toWpcomApiError } from './wpcom-reques
 import type { WpcomRequest } from './wpcom-request';
 
 /**
- * Call a WordPress.com endpoint for this site, as the current user, on any host.
+ * Call a WordPress.com endpoint for this site, on any host.
  *
  * @param  request - The request.
  * @return The response body.
