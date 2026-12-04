@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'rea
 /**
  * Internal dependencies
  */
+import { buildInitialView } from '../../helpers/build-initial-view';
 import { WidgetState, resolveWidgetStateError, type WidgetStateError } from '../widget-state';
 import './style.scss';
 import styles from './style.module.scss';
@@ -133,20 +134,12 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 	const { isLoading, isFetching, isError, refetch } = status;
 
 	const [ defaultView ] = useState< View >( () => {
-		const primaryColumnFields = [
-			initialView?.titleField,
-			initialView?.mediaField,
-			initialView?.descriptionField,
-		];
+		const initial = buildInitialView( fields, initialView );
 
 		return {
-			type: 'table',
-			page: 1,
 			perPage: PER_PAGE,
-			search: '',
-			fields: fields.map( field => field.id ).filter( id => ! primaryColumnFields.includes( id ) ),
-			...initialView,
-			layout: { ...initialView?.layout, enableMoving: false },
+			...initial,
+			layout: { ...initial.layout, enableMoving: false },
 		} as View;
 	} );
 	const [ ownView, setOwnView ] = useState< View >( () => withSettings( defaultView, settings ) );
