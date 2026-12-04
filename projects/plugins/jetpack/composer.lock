@@ -3933,10 +3933,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/search",
-                "reference": "b128fece09fd62748683221e7a67736105f9b716"
+                "reference": "fe5fe6bcc9d2cbb798fb3921115086b7901b8b23"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
+                "automattic/jetpack-blocks": "@dev",
                 "automattic/jetpack-config": "@dev",
                 "automattic/jetpack-connection": "@dev",
                 "automattic/jetpack-constants": "@dev",

@@ -168,9 +168,20 @@ class Blocks {
 			if ( ! $block_type || empty( $block_type->style_handles ) ) {
 				continue;
 			}
-			$block_type->view_style_handles = array_values( array_unique( array_merge( $block_type->style_handles, $block_type->view_style_handles ) ) );
-			$block_type->style_handles      = array();
+			self::load_style_only_where_rendered( $block_type );
 		}
+	}
+
+	/**
+	 * Move a block type's styles to its view styles, so they load only on pages where the block renders.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param \WP_Block_Type $block_type Block type to update.
+	 */
+	public static function load_style_only_where_rendered( \WP_Block_Type $block_type ) {
+		$block_type->view_style_handles = array_values( array_unique( array_merge( $block_type->style_handles, $block_type->view_style_handles ) ) );
+		$block_type->style_handles      = array();
 	}
 
 	/**
