@@ -135,7 +135,8 @@ function wpcom_marketplace_splice_search_results( $result, $action, $args ) {
 	}
 
 	// Tag and author searches, and the browse tabs, name no term to match.
-	$term = is_object( $args ) && isset( $args->search ) ? (string) $args->search : '';
+	// Core's live search sends the term URL-encoded and passes it on as is, so "a b" arrives as "a%20b".
+	$term = is_object( $args ) && isset( $args->search ) ? urldecode( (string) $args->search ) : '';
 	$page = is_object( $args ) && isset( $args->page ) ? (int) $args->page : 1;
 	if ( '' === $term || $page > 1 ) {
 		return $result;

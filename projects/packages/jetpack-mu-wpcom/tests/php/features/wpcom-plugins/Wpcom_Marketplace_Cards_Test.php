@@ -225,6 +225,11 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 				),
 				array( 'woocommerce-subscriptions', 'subscriptions-lite', 'woocommerce' ),
 			),
+			'URL-encoded, as the live search sends it'   => array(
+				'woocommerce%20subscriptions',
+				array( 'woocommerce' ),
+				array( 'woocommerce-subscriptions', 'woocommerce' ),
+			),
 		);
 	}
 
