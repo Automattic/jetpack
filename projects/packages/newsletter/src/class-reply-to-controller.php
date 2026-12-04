@@ -207,6 +207,12 @@ class Reply_To_Controller extends WP_REST_Controller {
 			return new WP_Error( 'invalid_email', __( 'Invalid email address.', 'jetpack-newsletter' ), array( 'status' => 400 ) );
 		}
 
+		// A retry after our earlier answer was lost: already applied, so confirm it without re-checking.
+		$state = $this->local_state();
+		if ( 'custom' === $state['reply_to'] && strtolower( $state['email'] ) === strtolower( $email ) ) {
+			return $state;
+		}
+
 		// The admin picked another option after the email was sent, and that change may not have synced yet.
 		$expected = $request->get_param( 'expected_reply_to' );
 		if ( null !== $expected && $expected !== $this->local_state()['reply_to'] ) {

@@ -117,6 +117,22 @@ class Reply_To_Controller_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_receive_confirmed_email_accepts_a_retry_already_applied() {
+		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'custom' );
+		update_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION, 'Replies@example.com' );
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_param( 'email', 'replies@example.com' );
+		$request->set_param( 'expected_reply_to', 'author' );
+
+		$this->assertSame(
+			array(
+				'reply_to' => 'custom',
+				'email'    => 'Replies@example.com',
+			),
+			$this->controller->receive_confirmed_email( $request )
+		);
+	}
+
 	public function test_send_confirmation_tells_wpcom_the_saved_reply_to() {
 		$this->connect_user( $this->login_as_admin() );
 		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'no-reply' );
