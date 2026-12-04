@@ -125,6 +125,19 @@ class My_Jetpack_Abilities extends Registrar {
 	}
 
 	/**
+	 * Whether WordPress.com answered both plan lookups with data products can use.
+	 *
+	 * @return bool
+	 */
+	private static function can_read_plans_from_wpcom(): bool {
+		if ( ! is_array( Wpcom_Products::get_site_current_purchases() ) ) {
+			return false;
+		}
+		$features = Product::get_site_features_from_wpcom();
+		return is_array( $features ) && is_array( $features['active'] ?? null );
+	}
+
+	/**
 	 * Same checks as the My Jetpack page: off where a host turns it off, and narrowed to plugin managers offline.
 	 *
 	 * @return bool
@@ -154,10 +167,8 @@ class My_Jetpack_Abilities extends Registrar {
 			}
 		}
 
-		// Products treat a failed lookup as "not owned" and "not paid for".
-		if ( $classes && ( new Connection_Manager() )->is_connected()
-			&& ( is_wp_error( Wpcom_Products::get_site_current_purchases() ) || is_wp_error( Product::get_site_features_from_wpcom() ) )
-		) {
+		// Products treat a failed or unreadable lookup as "not owned" and "not paid for".
+		if ( $classes && ( new Connection_Manager() )->is_connected() && ! self::can_read_plans_from_wpcom() ) {
 			return new WP_Error(
 				'jetpack_my_jetpack_plans_data_unavailable',
 				__( 'Could not read this site\'s plans from WordPress.com, so which products it owns or pays for is unknown. Try again later.', 'jetpack-my-jetpack' ),
