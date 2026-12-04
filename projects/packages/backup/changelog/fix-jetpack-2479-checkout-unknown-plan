@@ -1,5 +1,4 @@
 Significance: patch
 Type: fixed
-Comment: Legacy connection screen only: let the shared checkout hook report a failed plan check instead of guessing "no plan" locally.
 
-
+Connection screen: Show an error with a retry when the plan check fails, instead of redirecting to checkout.
