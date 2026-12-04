@@ -107,8 +107,8 @@ function wpcom_discover_screen_url( array $args ) {
 function wpcom_discover_sections() {
 	return array(
 		'premium'      => array(
-			'title'        => __( 'Must-have premium plugins', 'jetpack-mu-wpcom' ),
-			'description'  => __( 'Take your site further with these premium plugins.', 'jetpack-mu-wpcom' ),
+			'title'        => __( 'Hand-picked premium plugins', 'jetpack-mu-wpcom' ),
+			'description'  => __( 'A selection of paid plugins from the WordPress.com Marketplace.', 'jetpack-mu-wpcom' ),
 			'browse_label' => __( 'Browse all premium plugins', 'jetpack-mu-wpcom' ),
 			'browse_url'   => wpcom_discover_screen_url( array( 'tab' => WPCOM_MARKETPLACE_TAB ) ),
 		),
