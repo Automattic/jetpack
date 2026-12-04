@@ -2865,10 +2865,12 @@ class Stats_Abilities extends Registrar {
 		if ( isset( $input['from'] ) && '' !== $input['from'] ) {
 			$from = self::resolve_date( $input['from'], 'from' );
 		} else {
-			$from = Plan_Window::get_site_created() ?? new WP_Error(
+			$created = Plan_Window::get_site_created();
+			// The creation day is in UTC and `to` in the site's timezone, so a site created today can look created tomorrow.
+			$from = null === $created ? new WP_Error(
 				self::ERROR_PREFIX . 'invalid_date',
 				__( 'This site\'s creation day is unknown, so `from` is needed.', 'jetpack-stats-pkg' )
-			);
+			) : min( $created, $to );
 		}
 		if ( is_wp_error( $from ) ) {
 			return $from;

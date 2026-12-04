@@ -1850,14 +1850,21 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	public static function download_history_cases(): array {
 		return array(
-			'months since the site was created' => array(
+			'months since the site was created'        => array(
 				array( 'to' => '2026-11-30' ),
 				array( 'month', 81, '2026-11-30' ),
 				'2020-03-15',
 				'2026-11-30',
 				null,
 			),
-			'days beyond one page'              => array(
+			'created after to in the site\'s timezone' => array(
+				array( 'to' => '2020-03-14' ),
+				array( 'month', 1, '2020-03-14' ),
+				'2020-03-14',
+				'2020-03-14',
+				null,
+			),
+			'days beyond one page'                     => array(
 				array(
 					'period' => 'day',
 					'from'   => '2025-01-01',
@@ -1868,7 +1875,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'2026-01-01',
 				'2026-01-02',
 			),
-			'weeks from a Wednesday'            => array(
+			'weeks from a Wednesday'                   => array(
 				array(
 					'period' => 'week',
 					'from'   => '2026-11-04',
@@ -1879,7 +1886,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'2026-11-30',
 				null,
 			),
-			'quarters'                          => array(
+			'quarters'                                 => array(
 				array(
 					'period' => 'quarter',
 					'from'   => '2025-02-10',
@@ -1890,7 +1897,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'2026-11-30',
 				null,
 			),
-			'years'                             => array(
+			'years'                                    => array(
 				array(
 					'period' => 'year',
 					'from'   => '2020-03-15',
