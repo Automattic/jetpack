@@ -44,7 +44,7 @@ function makeStatus( overrides: Partial< ReplyToStatus > = {} ): ReplyToStatus {
  * @param status - The status the API returns.
  * @return The onChange spy.
  */
-async function renderSection( saved: ReplyToOption, status: ReplyToStatus = makeStatus() ) {
+async function mountSection( saved: ReplyToOption, status: ReplyToStatus = makeStatus() ) {
 	( fetchReplyToStatus as jest.Mock ).mockResolvedValue( status );
 	const onChange = jest.fn();
 	render(
@@ -55,7 +55,7 @@ async function renderSection( saved: ReplyToOption, status: ReplyToStatus = make
 		/>
 	);
 	await waitFor( () => expect( fetchReplyToStatus ).toHaveBeenCalled() );
-	await act( async () => {} );
+	await act( () => Promise.resolve() );
 	return onChange;
 }
 
@@ -82,7 +82,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 	} );
 
 	it( 'saves a built-in option immediately', async () => {
-		const onChange = await renderSection( 'comment' );
+		const onChange = await mountSection( 'comment' );
 
 		fireEvent.click( screen.getByRole( 'radio', { name: 'Replies are not allowed' } ) );
 
@@ -90,7 +90,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 	} );
 
 	it( 'enables sending only for a valid new address, then shows the pending notice', async () => {
-		const onChange = await renderSection( 'author' );
+		const onChange = await mountSection( 'author' );
 		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
 		const input = screen.getByRole( 'textbox', { name: 'Reply-to email address' } );
 		const send = screen.getByRole( 'button', { name: SEND_LABEL } );
@@ -110,9 +110,9 @@ describe( 'EmailReplyToSettingsSection', () => {
 		fireEvent.click( send );
 
 		expect( sendReplyToConfirmation ).toHaveBeenCalledWith( 'hello@example.com' );
-		expect(
-			await screen.findByText( 'Confirm this address to start getting replies.' )
-		).toBeInTheDocument();
+		await expect(
+			screen.findByText( 'Confirm this address to start getting replies.' )
+		).resolves.toBeInTheDocument();
 		expect( screen.getByText( /Until then, replies go to the post author\./ ) ).toBeInTheDocument();
 		expect( onChange ).not.toHaveBeenCalled();
 	} );
@@ -122,7 +122,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 		[ 'no-reply', 'replies stay turned off' ],
 		[ 'custom', 'replies go to old@example.com' ],
 	] as const )( 'tells a %s site where replies go while pending', async ( saved, fallback ) => {
-		await renderSection(
+		await mountSection(
 			saved,
 			makeStatus( {
 				reply_to: saved,
@@ -131,14 +131,14 @@ describe( 'EmailReplyToSettingsSection', () => {
 			} )
 		);
 
-		expect(
-			await screen.findByText( new RegExp( `Until then, ${ fallback }\\.` ) )
-		).toBeInTheDocument();
+		await expect(
+			screen.findByText( new RegExp( `Until then, ${ fallback }\\.` ) )
+		).resolves.toBeInTheDocument();
 		expect( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) ).toBeChecked();
 	} );
 
 	it( 'turns a confirmed address back on without a new confirmation', async () => {
-		const onChange = await renderSection( 'comment', makeStatus( { email: 'hello@example.com' } ) );
+		const onChange = await mountSection( 'comment', makeStatus( { email: 'hello@example.com' } ) );
 
 		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
 
@@ -148,7 +148,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 
 	it( 'cancels a pending confirmation when another option is picked', async () => {
 		( cancelReplyToConfirmation as jest.Mock ).mockResolvedValue( makeStatus() );
-		const onChange = await renderSection(
+		const onChange = await mountSection(
 			'comment',
 			makeStatus( {
 				pending: { email: 'new@example.com', expires_at: '', resend_available_at: null },
@@ -165,7 +165,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 	} );
 
 	it( 'shows the confirmed line and keeps sending off for the confirmed address', async () => {
-		await renderSection(
+		await mountSection(
 			'custom',
 			makeStatus( { reply_to: 'custom', email: 'hello@example.com' } )
 		);
@@ -188,7 +188,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 	} );
 
 	it( 'does not claim an address is confirmed when the site never stored it', async () => {
-		await renderSection(
+		await mountSection(
 			'custom',
 			makeStatus( { reply_to: 'custom', email: 'hello@example.com', site_email: '' } )
 		);
@@ -247,7 +247,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 		( cancelReplyToConfirmation as jest.Mock ).mockResolvedValue(
 			makeStatus( { reply_to: 'custom', email: 'old@example.com' } )
 		);
-		const onChange = await renderSection(
+		const onChange = await mountSection(
 			'custom',
 			makeStatus( {
 				reply_to: 'custom',
@@ -264,13 +264,13 @@ describe( 'EmailReplyToSettingsSection', () => {
 		expect( cancelReplyToConfirmation ).toHaveBeenCalled();
 		expect( sendReplyToConfirmation ).not.toHaveBeenCalled();
 		expect( onChange ).not.toHaveBeenCalled();
-		expect(
-			await screen.findByText( 'Confirmed. Replies go to this address.' )
-		).toBeInTheDocument();
+		await expect(
+			screen.findByText( 'Confirmed. Replies go to this address.' )
+		).resolves.toBeInTheDocument();
 	} );
 
 	it( 'turns Resend back on once WordPress.com allows another email', async () => {
-		await renderSection(
+		await mountSection(
 			'comment',
 			makeStatus( {
 				pending: {
@@ -299,7 +299,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 				isNewsletterEnabled
 			/>
 		);
-		await act( async () => {} );
+		await act( () => Promise.resolve() );
 
 		expect( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) ).toBeChecked();
 		expect( screen.getByText( 'Confirmed. Replies go to this address.' ) ).toBeInTheDocument();
@@ -314,7 +314,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 			code,
 			data: { resend_available_at: '2026-12-05T10:00:00Z' },
 		} );
-		await renderSection( 'comment' );
+		await mountSection( 'comment' );
 		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
 		fireEvent.change( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
 			target: { value: 'hello@example.com' },
@@ -322,7 +322,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 
 		fireEvent.click( screen.getByRole( 'button', { name: SEND_LABEL } ) );
 
-		expect( await screen.findByText( message ) ).toBeInTheDocument();
+		await expect( screen.findByText( message ) ).resolves.toBeInTheDocument();
 	} );
 
 	it.each( [
@@ -331,7 +331,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 		[ 'http_request_failed', 'Couldn’t send the confirmation email. Try again.' ],
 	] )( 'reports a %s error in a snackbar', async ( code, message ) => {
 		( sendReplyToConfirmation as jest.Mock ).mockRejectedValue( { code } );
-		await renderSection( 'comment' );
+		await mountSection( 'comment' );
 		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
 		fireEvent.change( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
 			target: { value: 'hello@example.com' },
@@ -350,7 +350,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 
 	it( 'saves custom when WordPress.com says the address is already confirmed', async () => {
 		( sendReplyToConfirmation as jest.Mock ).mockRejectedValue( { code: 'already_confirmed' } );
-		const onChange = await renderSection( 'comment' );
+		const onChange = await mountSection( 'comment' );
 		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
 		fireEvent.change( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
 			target: { value: 'hello@example.com' },
@@ -371,7 +371,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 			'/wp-admin/admin.php?page=jetpack-newsletter&reply_to_confirmed=1'
 		);
 
-		await renderSection(
+		await mountSection(
 			'custom',
 			makeStatus( { reply_to: 'custom', email: 'hello@example.com' } )
 		);
@@ -385,7 +385,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 	} );
 
 	it( 'keeps arrow keys in the email field from changing the selected option', async () => {
-		await renderSection( 'comment' );
+		await mountSection( 'comment' );
 		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
 
 		fireEvent.keyDown( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
