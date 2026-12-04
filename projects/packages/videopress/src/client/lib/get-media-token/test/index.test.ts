@@ -37,6 +37,8 @@ describe( 'getMediaToken', () => {
 
 	afterEach( () => {
 		jest.restoreAllMocks();
+		delete window.GBKit;
+		delete ( window as { wp?: unknown } ).wp;
 	} );
 
 	it( 'omits undefined params from the request body instead of serializing them as "undefined"', async () => {
@@ -68,6 +70,49 @@ describe( 'getMediaToken', () => {
 		const body = requestBody();
 		expect( body.get( 'action' ) ).toBe( 'videopress-get-upload-token' );
 		expect( body.get( 'filename' ) ).toBe( 'clip.mp4' );
+	} );
+
+	describe( 'request transport', () => {
+		const apiFetch = jest.fn();
+		const gbkitGlobals = { GBKit: {}, wp: { apiFetch } };
+
+		beforeEach( () => {
+			apiFetch.mockReset().mockResolvedValue( mockResponse( { jwt: 'jwt-token' } ) );
+			global.fetch.mockResolvedValue( mockResponse( { jwt: 'jwt-token' } ) );
+		} );
+
+		it.each( [
+			[ 'apiFetch', 'GBKit is on the window', () => Object.assign( window, gbkitGlobals ) ],
+			[
+				'apiFetch',
+				'GBKit is on the parent window',
+				() => jest.spyOn( window, 'parent', 'get' ).mockReturnValue( gbkitGlobals as never ),
+			],
+			[ 'fetch', 'GBKit is absent', () => {} ],
+			[
+				'fetch',
+				'the parent window is cross-origin',
+				() =>
+					jest.spyOn( window, 'parent', 'get' ).mockReturnValue(
+						new Proxy(
+							{},
+							{
+								get() {
+									throw new DOMException( 'Blocked a frame', 'SecurityError' );
+								},
+							}
+						) as never
+					),
+			],
+		] )( 'uses %s when %s', async ( transport, _description, setUp ) => {
+			setUp();
+
+			const result = await getMediaToken( 'playback', { id: 5, guid: 'abc' } );
+
+			expect( result ).toEqual( { token: 'jwt-token' } );
+			expect( apiFetch ).toHaveBeenCalledTimes( transport === 'apiFetch' ? 1 : 0 );
+			expect( global.fetch ).toHaveBeenCalledTimes( transport === 'fetch' ? 1 : 0 );
+		} );
 	} );
 
 	it( 'resolves a null token when the request rejects', async () => {
