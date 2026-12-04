@@ -85,16 +85,19 @@ import {
 import { isLegacyBlock, recordPaymentRead } from './utils/sync-on-save';
 import { toast } from './utils/toast';
 import {
+	CHARACTER_LIMIT_ERROR,
 	getUserFriendlyError,
 	getValidationErrors,
 	hasBlockingError,
 	hasCheckoutOptionError,
 	isNotFound,
+	MAX_CUSTOMER_NOTE_LABEL_LENGTH,
 	MAX_CUSTOMER_NOTES,
 	MAX_DESCRIPTION_LENGTH,
 	MAX_NAME_LENGTH,
 	MAX_PRODUCT_ID_LENGTH,
 	MAX_QUANTITY,
+	REQUIRED_FIELD_ERROR,
 	SHIPPING_MODES_WITH_FEE,
 	validateMaxQuantity,
 } from './utils/validation';
@@ -437,7 +440,7 @@ export default function ApiManagedEdit( {
 	);
 
 	/**
-	 * Customer note errors, one per row with a blank label (empty array if valid).
+	 * Customer note errors, at most one per row (empty array if valid).
 	 */
 	const customerNoteErrors = useMemo(
 		() => validateCustomerNotes( customerNotes ),
@@ -515,15 +518,20 @@ export default function ApiManagedEdit( {
 
 	/**
 	 * Show a row's error once the merchant leaves the field, or right away on a saved
-	 * button - the same rule as VariantBuilder's showAll.
+	 * button - the same rule as VariantBuilder's showAll. A blank label shows its own
+	 * message; a label over the limit shows PayPal's copy.
 	 *
 	 * @param {number} noteIndex - Which row.
 	 * @return {string|undefined} The message, or undefined while it is still hidden.
 	 */
-	const noteErrorFor = noteIndex =>
-		hasButton || touchedFields[ noteFieldKey( noteIndex ) ]
-			? customerNoteErrors.find( e => e.index === noteIndex )?.message
-			: undefined;
+	const noteErrorFor = noteIndex => {
+		const message =
+			hasButton || touchedFields[ noteFieldKey( noteIndex ) ]
+				? customerNoteErrors.find( e => e.index === noteIndex )?.message
+				: undefined;
+
+		return message && message !== REQUIRED_FIELD_ERROR ? CHARACTER_LIMIT_ERROR : message;
+	};
 
 	/**
 	 * Patch one note row.
@@ -1260,19 +1268,32 @@ export default function ApiManagedEdit( {
 					hasPayment={ !! resourceId }
 				/>
 			</PanelBody>
-			{ /* A closed panel renders no children, so open it when an option needs
-			     fixing - otherwise the error is invisible on a saved button. */ }
+			{ /* A closed panel renders nothing, so it opens itself when the Product ID or a
+			     variant needs fixing, putting a saved button's error on screen. */ }
 			<PanelBody
 				title={ __( 'Product Options', 'jetpack-paypal-payments' ) }
-				initialOpen={ ! hasButton || variantErrors.length > 0 }
+				initialOpen={ ! hasButton || variantErrors.length > 0 || !! validationErrors.productId }
 			>
 				<TextControl
 					label={ __( 'Product ID (optional)', 'jetpack-paypal-payments' ) }
 					value={ productId || '' }
 					onChange={ value => setAttributes( { productId: value } ) }
+					onBlur={ () => markTouched( 'productId' ) }
 					disabled={ isBusy }
-					maxLength={ MAX_PRODUCT_ID_LENGTH }
 					placeholder={ __( 'SKU number or other identifiers', 'jetpack-paypal-payments' ) }
+					help={
+						// Product ID's only error is its length, so show PayPal's copy.
+						( errorFor( 'productId' ) && CHARACTER_LIMIT_ERROR ) ||
+						sprintf(
+							/* translators: 1: current character count, 2: maximum allowed */
+							__( '%1$d / %2$d characters', 'jetpack-paypal-payments' ),
+							( productId || '' ).length,
+							MAX_PRODUCT_ID_LENGTH
+						)
+					}
+					className={
+						errorFor( 'productId' ) ? 'jetpack-paypal-payment-buttons__has-error' : undefined
+					}
 				/>
 				<VariantBuilder
 					enabled={ variantsEnabled }
@@ -1340,7 +1361,15 @@ export default function ApiManagedEdit( {
 										onChange={ value => updateNote( noteIndex, { label: value } ) }
 										placeholder={ __( 'For example: Gift message', 'jetpack-paypal-payments' ) }
 										onBlur={ () => markTouched( noteFieldKey( noteIndex ) ) }
-										help={ noteError }
+										help={
+											noteError ||
+											sprintf(
+												/* translators: 1: current character count, 2: maximum allowed */
+												__( '%1$d / %2$d characters', 'jetpack-paypal-payments' ),
+												( note.label || '' ).length,
+												MAX_CUSTOMER_NOTE_LABEL_LENGTH
+											)
+										}
 										className={ clsx( 'jetpack-paypal-payment-buttons__field', {
 											'jetpack-paypal-payment-buttons__has-error': noteError,
 										} ) }

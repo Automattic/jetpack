@@ -1339,6 +1339,10 @@ class PayPal_REST_Controller {
 			$attributes['productDescription'] = $first_item['description'];
 		}
 
+		if ( ! empty( $first_item['customer_notes'] ) && is_array( $first_item['customer_notes'] ) ) {
+			$attributes['customerNotes'] = $first_item['customer_notes'];
+		}
+
 		$return_url = $request->get_param( 'return_url' );
 		if ( ! empty( $return_url ) ) {
 			$attributes['returnUrl'] = $return_url;

@@ -462,6 +462,62 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 	}
 
 	/**
+	 * Test that a customer note label over 127 characters is rejected on any note.
+	 */
+	public function test_validate_rejects_customer_note_label_too_long() {
+		$result = PayPal_Attribute_Mapper::validate_attributes(
+			array(
+				'productName'   => 'Widget',
+				'price'         => '10.00',
+				'currencyCode'  => 'USD',
+				'customerNotes' => array(
+					array( 'label' => 'Engraving' ),
+					array( 'label' => str_repeat( 'L', 128 ) ),
+				),
+			)
+		);
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertEquals( 'customer_note_label_too_long', $result->get_error_code() );
+		$this->assertEquals( 400, $result->get_error_data()['status'] );
+		$this->assertEquals( 'Customer note label must be 127 characters or fewer.', $result->get_error_message() );
+	}
+
+	/**
+	 * Test that a customer note label at the 127-character limit is accepted.
+	 *
+	 * @param string $label The label to test.
+	 * @dataProvider customer_note_label_at_max_length_provider
+	 */
+	#[DataProvider( 'customer_note_label_at_max_length_provider' )]
+	public function test_validate_accepts_customer_note_label_at_max_length( $label ) {
+		$result = PayPal_Attribute_Mapper::validate_attributes(
+			array(
+				'productName'   => 'Widget',
+				'price'         => '10.00',
+				'currencyCode'  => 'USD',
+				'customerNotes' => array(
+					array( 'label' => $label ),
+				),
+			)
+		);
+
+		$this->assertTrue( $result );
+	}
+
+	/**
+	 * Data provider for customer note labels at the limit.
+	 *
+	 * @return array[] Test cases.
+	 */
+	public static function customer_note_label_at_max_length_provider(): array {
+		return array(
+			'plain'                  => array( str_repeat( 'L', 127 ) ),
+			'accented, 2 bytes each' => array( str_repeat( 'é', 127 ) ),
+		);
+	}
+
+	/**
 	 * Test that a maximum quantity outside 1-100 is rejected.
 	 *
 	 * @param int    $max_quantity The maximum quantity to test.

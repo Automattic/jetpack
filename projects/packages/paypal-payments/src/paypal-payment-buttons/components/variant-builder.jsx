@@ -16,7 +16,11 @@ import GridiconTrash from 'gridicons/dist/trash';
 import { getPriceStep } from '../utils/currency-symbols';
 import { getImageGroupIndex } from '../utils/images';
 import { turnGateOff } from '../utils/resource-sync';
-import { REQUIRED_FIELD_ERROR, validatePrice } from '../utils/validation';
+import {
+	MAX_CUSTOMER_NOTE_LABEL_LENGTH,
+	REQUIRED_FIELD_ERROR,
+	validatePrice,
+} from '../utils/validation';
 import { OptionImage } from './product-images';
 
 // Pre-extract translated strings used in ternaries to avoid i18n build errors.
@@ -295,20 +299,38 @@ export function validateVariants( enabled, variants, currencyCode = 'USD' ) {
 /**
  * Validate the customer note rows a merchant has added.
  *
- * buildRequestData() drops a note with a blank label, so catch it here. Each error
- * comes back with its row index, so the editor can place the message on the right row.
+ * buildRequestData() drops a note with a blank label, and PayPal caps the label length,
+ * so catch both here. Each error comes back with its row index, so the editor can place
+ * the message on the right row.
  *
  * @param {Array} customerNotes - The customerNotes attribute.
- * @return {Array} Errors as { index, message }. Empty when every label is filled.
+ * @return {Array} Errors as { index, message }, at most one per row. Empty when every label is valid.
  */
 export function validateCustomerNotes( customerNotes ) {
 	if ( ! customerNotes?.length ) {
 		return [];
 	}
 
-	return customerNotes.flatMap( ( note, index ) =>
-		note.label?.trim() ? [] : [ { index, message: REQUIRED_FIELD_ERROR } ]
-	);
+	return customerNotes.flatMap( ( note, index ) => {
+		if ( ! note.label?.trim() ) {
+			return [ { index, message: REQUIRED_FIELD_ERROR } ];
+		}
+
+		if ( note.label.length > MAX_CUSTOMER_NOTE_LABEL_LENGTH ) {
+			return [
+				{
+					index,
+					message: sprintf(
+						/* translators: %d: maximum number of characters allowed for a customer note label */
+						__( 'Customer note label must be %d characters or fewer.', 'jetpack-paypal-payments' ),
+						MAX_CUSTOMER_NOTE_LABEL_LENGTH
+					),
+				},
+			];
+		}
+
+		return [];
+	} );
 }
 
 /**

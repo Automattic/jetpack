@@ -123,9 +123,22 @@ class PayPal_Attribute_Mapper {
 	/**
 	 * Maximum product id (SKU) length.
 	 *
+	 * Anything longer is a 400 `INVALID_STRING_LENGTH` from PayPal. Mirrored in
+	 * `utils/validation.js`; change both together.
+	 *
 	 * @var int
 	 */
 	const MAX_PRODUCT_ID_LENGTH = 50;
+
+	/**
+	 * Maximum customer note label length.
+	 *
+	 * PayPal's partner limit; its API takes more. Mirrored in `utils/validation.js`;
+	 * change both together.
+	 *
+	 * @var int
+	 */
+	const MAX_CUSTOMER_NOTE_LABEL_LENGTH = 127;
 
 	/**
 	 * Maximum quantity a buyer can pick.
@@ -716,6 +729,21 @@ class PayPal_Attribute_Mapper {
 					sprintf( __( 'Maximum quantity must be %d or less.', 'jetpack-paypal-payments' ), self::MAX_QUANTITY ),
 					array( 'status' => 400 )
 				);
+			}
+		}
+
+		// Optional: customer note label length.
+		if ( ! empty( $attributes['customerNotes'] ) && is_array( $attributes['customerNotes'] ) ) {
+			foreach ( $attributes['customerNotes'] as $note ) {
+				$label = sanitize_text_field( $note['label'] ?? '' );
+				if ( mb_strlen( $label ) > self::MAX_CUSTOMER_NOTE_LABEL_LENGTH ) {
+					return new WP_Error(
+						'customer_note_label_too_long',
+						/* translators: %d: maximum allowed characters */
+						sprintf( __( 'Customer note label must be %d characters or fewer.', 'jetpack-paypal-payments' ), self::MAX_CUSTOMER_NOTE_LABEL_LENGTH ),
+						array( 'status' => 400 )
+					);
+				}
 			}
 		}
 
