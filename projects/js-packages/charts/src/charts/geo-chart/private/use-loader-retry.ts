@@ -42,7 +42,6 @@ const startNewRound = () => {
 const handleLoaderError = ( attempt: number ) => {
 	// Another bundle's copy of the loader may have run since; loading it again would run it twice.
 	if (
-		attempt !== pageAttempt ||
 		attempt === handledAttempt ||
 		( window as { google?: { charts?: unknown } } ).google?.charts
 	) {
