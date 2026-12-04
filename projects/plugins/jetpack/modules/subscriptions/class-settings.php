@@ -23,6 +23,8 @@ class Settings {
 	/**
 	 * Option holding the confirmed custom reply-to address. Only WordPress.com writes it, once the address is confirmed.
 	 *
+	 * Never clear it when switching away from `custom`: WordPress.com only honours `custom` while this matches its confirmed record.
+	 *
 	 * @var string
 	 */
 	const REPLY_TO_EMAIL_OPTION = 'jetpack_subscriptions_reply_to_email';
