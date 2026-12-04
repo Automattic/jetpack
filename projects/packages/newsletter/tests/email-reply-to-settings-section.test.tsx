@@ -62,7 +62,8 @@ async function mountSection( saved: ReplyToOption, status: ReplyToStatus = makeS
 		/>
 	);
 	await waitFor( () => expect( fetchReplyToStatus ).toHaveBeenCalled() );
-	await act( () => Promise.resolve() );
+	// The card's own `.then` was attached first, so it has run once this resolves.
+	await act( () => ( fetchReplyToStatus as jest.Mock ).mock.results[ 0 ].value );
 	return onChange;
 }
 
@@ -301,14 +302,16 @@ describe( 'EmailReplyToSettingsSection', () => {
 				pending: {
 					email: 'new@example.com',
 					expires_at: '',
-					resend_available_at: new Date( Date.now() + 300 ).toISOString(),
+					resend_available_at: new Date( Date.now() + 1500 ).toISOString(),
 				},
 			} )
 		);
 		const resend = screen.getByRole( 'button', { name: 'Resend email' } );
 		expect( resend ).toHaveAttribute( 'aria-disabled', 'true' );
 
-		await waitFor( () => expect( resend ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
+		await waitFor( () => expect( resend ).not.toHaveAttribute( 'aria-disabled', 'true' ), {
+			timeout: 4000,
+		} );
 	} );
 
 	it( 'keeps a saved custom address visible with the flag off and no status', async () => {
