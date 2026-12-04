@@ -175,11 +175,12 @@ describe( 'WidgetDataTable', () => {
 		const rebuilt = data.map( row => ( { ...row } ) );
 		rerender( table( rebuilt, { onChangePageItems } ) );
 
-		expect( onChangePageItems.mock.calls.map( ( [ items ] ) => items[ 0 ].label ) ).toEqual( [
-			'Row 1',
-			'Row 11',
-			'Row 21',
-		] );
+		const ids = data.map( row => row.id );
+		const reportedIds = onChangePageItems.mock.calls.map( ( [ items ]: [ Row[] ] ) =>
+			items.map( item => item.id )
+		);
+
+		expect( reportedIds ).toEqual( [ ids.slice( 0, 10 ), ids.slice( 10, 20 ), ids.slice( 20 ) ] );
 	} );
 
 	it( 'keeps the rows on screen when a refetch fails', () => {
