@@ -44,14 +44,17 @@ const THANKS = 'Thanks, your feedback has gone to the team.';
 const PROMO: Promo = {
 	slug: 'acme/offer',
 	placement: 'options-menu',
+	target: null,
 	order: 10,
 	title: 'Grow with Acme',
+	title_icon: null,
 	description: 'Reach more readers.',
 	cta_label: 'Try Acme',
 	cta_url: 'https://example.com/acme',
 	cta_variant: 'primary',
 	dismissible: false,
 	snooze_days: 0,
+	render_module: null,
 };
 
 // What the settings route echoes once the opt-in is off.

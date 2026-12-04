@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/jetpack-components",
-	"version": "8.0.1",
+	"version": "8.0.2",
 	"description": "Jetpack Components Package",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/js-packages/components/#readme",
 	"bugs": {
@@ -145,7 +145,7 @@
 	},
 	"devDependencies": {
 		"@automattic/jetpack-base-styles": "workspace:*",
-		"@babel/core": "7.29.13",
+		"@babel/core": "7.29.16",
 		"@jest/globals": "30.5.2",
 		"@storybook/addon-docs": "10.6.3",
 		"@storybook/react": "10.6.3",

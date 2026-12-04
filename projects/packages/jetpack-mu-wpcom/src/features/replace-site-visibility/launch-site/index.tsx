@@ -54,7 +54,6 @@ const LaunchSite = ( {
 		source: 'options-reading.php',
 		new: siteTitle,
 		search: 'yes',
-		ref: 'wp-admin/options-reading.php',
 	} );
 
 	const showPreviewLink = isAnyComingSoonEnabled && hasSitePreviewLink;

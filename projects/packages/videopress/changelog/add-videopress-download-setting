@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add a site setting that turns off downloads for every video and stops them from being turned on for individual videos.

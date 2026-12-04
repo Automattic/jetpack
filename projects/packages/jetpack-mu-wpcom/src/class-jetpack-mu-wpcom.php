@@ -22,39 +22,6 @@ class Jetpack_Mu_Wpcom {
 	// Gutenberg plugin releases known to break with React 19.
 	const REACT_19_INCOMPATIBLE_GUTENBERG = array( '23.9.0' );
 
-	/*
-	 * Themes (by template slug) and plugins (by basename) known to break with React 19,
-	 * each mapped to the release that fixed it. Null means no fixed release exists yet.
-	 */
-	const REACT_19_INCOMPATIBLE_THEMES  = array(
-		'divi'     => null,
-		'woodmart' => '8.6.1',
-	);
-	const REACT_19_INCOMPATIBLE_PLUGINS = array(
-		'wp-table-builder/wp-table-builder.php'          => null,
-		'ultimate-blocks/ultimate-blocks.php'            => '3.6.0',
-		'beehive-analytics/beehive-analytics.php'        => null,
-		'xspeed/xspeed.php'                              => null,
-		'classified-listing/classified-listing.php'      => null,
-		'advanced-coupons-for-woocommerce-free/advanced-coupons-for-woocommerce-free.php' => null,
-		'advanced-coupons-for-woocommerce/advanced-coupons-for-woocommerce.php' => null,
-		'sb-analytics/sb-analytics-pro.php'              => null,
-		'brave-popup-builder/index.php'                  => null,
-		'bravepopup-pro/index.php'                       => null,
-		'astra-sites/astra-sites.php'                    => null,
-		'llms-full-txt-generator/llms-txt-generator.php' => null,
-		'wp-post-author/aft-wp-post-author.php'          => null,
-		'adminify/adminify.php'                          => null,
-		'meetinghub/meetinghub.php'                      => null,
-		'mail-mint/mail-mint.php'                        => null,
-		'wp-letsencrypt-ssl-pro/wp-letsencrypt.php'      => null,
-		'astra-pro-sites/astra-pro-sites.php'            => null,
-		'echo-rewards/echo-rewards.php'                  => null,
-		'forminator/forminator.php'                      => null,
-		'iron-security/iron-security.php'                => null,
-		'stackable-ultimate-gutenberg-blocks/plugin.php' => null,
-	);
-
 	/**
 	 * Initialize the class.
 	 */
@@ -149,14 +116,17 @@ class Jetpack_Mu_Wpcom {
 
 		if ( ( defined( 'IS_WPCOM' ) && IS_WPCOM ) || Constants::is_true( 'IS_ATOMIC' ) ) {
 			add_filter( 'jetpack_feature_upgrade', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Upgrades::class, 'filter_monetize_upgrade' ), 10, 2 );
+			add_filter( 'jetpack_my_jetpack_feature_definitions', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Definitions::class, 'filter_feature_definitions' ) );
 		}
 
 		// At mu-plugin scope, because the Jetpack plugin can resolve these filters before plugins_loaded loads the pages.
 		if ( Constants::is_true( 'IS_ATOMIC' ) ) {
 			add_filter( 'jetpack_backup_dashboard_enabled', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Backup::class, 'filter_jetpack_backup_dashboard' ) );
+			add_filter( 'jetpack_backup_page_provided_by_host', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Backup::class, 'filter_backup_page_provided_by_host' ) );
 			add_filter( 'jetpack_get_available_modules', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan::class, 'filter_available_modules' ) );
 			add_filter( 'jetpack_feature_upgrade', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Upgrades::class, 'filter_feature_upgrade' ), 10, 3 );
 			add_filter( 'jetpack_my_jetpack_plan_urls', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Upgrades::class, 'filter_plan_urls' ) );
+			add_filter( 'jetpack_my_jetpack_feature_docs_url', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Docs::class, 'filter_docs_url' ), 10, 2 );
 			// WoA runs a platform firewall, which is why Jetpack's stays off there.
 			add_filter( 'jetpack_protect_firewall_provided_by_host', '__return_true' );
 			// WoA sites should list threats, but not announce them.
@@ -446,7 +416,9 @@ class Jetpack_Mu_Wpcom {
 		require_once __DIR__ . '/features/post-categories/quick-actions.php';
 		require_once __DIR__ . '/features/post-like-from-email/post-like-from-email.php';
 		require_once __DIR__ . '/features/podcast-feed-credit/podcast-feed-credit.php';
+		require_once __DIR__ . '/features/proposals/proposals.php';
 		require_once __DIR__ . '/features/repost-notifications/repost-notifications.php';
+		require_once __DIR__ . '/features/repost-notifications/delayed-repost-pingbacks.php';
 		require_once __DIR__ . '/features/site-editor-dashboard-link/site-editor-dashboard-link.php';
 		if ( ( defined( 'IS_WPCOM' ) && IS_WPCOM ) || Constants::is_true( 'IS_ATOMIC' ) ) {
 			require_once __DIR__ . '/features/webmcp-origin-trial/webmcp-origin-trial.php';
@@ -493,6 +465,7 @@ class Jetpack_Mu_Wpcom {
 		\Automattic\Jetpack\Classic_Theme_Helper\Featured_Content::setup();
 
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\AI_Launchpad::init();
+		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Editor_Abilities\Editor_Abilities::init();
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Holiday_Snow::init();
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Dashboard::init();
 
@@ -552,6 +525,7 @@ class Jetpack_Mu_Wpcom {
 		require_once __DIR__ . '/features/wpcom-plugins/wpcom-plugins.php';
 		require_once __DIR__ . '/features/wpcom-plugins/wpcom-marketplace-tab.php';
 		require_once __DIR__ . '/features/wpcom-plugins/wpcom-marketplace-cards.php';
+		require_once __DIR__ . '/features/wpcom-plugins/wpcom-discover-tab.php';
 		require_once __DIR__ . '/features/wpcom-profile-settings/profile-settings-link-to-wpcom.php';
 		require_once __DIR__ . '/features/wpcom-profile-settings/profile-settings-notices.php';
 		require_once __DIR__ . '/features/wpcom-sidebar-notice/wpcom-sidebar-notice.php';
@@ -892,11 +866,19 @@ class Jetpack_Mu_Wpcom {
 	}
 
 	/**
+	 * Whether this is a public-api request, which boots on its own blog: decide per site once it fires `rest_api_switched_to_blog`.
+	 *
+	 * @return bool
+	 */
+	private static function is_public_api_request() {
+		return 'public-api.wordpress.com' === wp_parse_url( home_url(), PHP_URL_HOST );
+	}
+
+	/**
 	 * Load Verbum Comments.
 	 */
 	public static function load_verbum_comments() {
-		// public-api boots on its own blog, so decide once the request has switched to its target.
-		if ( 'public-api.wordpress.com' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+		if ( self::is_public_api_request() ) {
 			// Now, for reads across sites that never switch: avatars only touch comments with our stored photo.
 			\Automattic\Jetpack\Comments\Avatars::init();
 			add_action( 'rest_api_switched_to_blog', array( __CLASS__, 'load_verbum_comments' ) );
@@ -1013,6 +995,12 @@ class Jetpack_Mu_Wpcom {
 		}
 
 		\Automattic\Jetpack\Monetize\Dashboard::register_feature_flag();
+
+		if ( self::is_public_api_request() ) {
+			add_action( 'rest_api_switched_to_blog', array( __CLASS__, 'load_monetize' ) );
+			return;
+		}
+
 		if ( \Automattic\Jetpack\Monetize\Dashboard::is_enabled() ) {
 			\Automattic\Jetpack\Monetize\Dashboard::init();
 		}
@@ -1069,8 +1057,8 @@ class Jetpack_Mu_Wpcom {
 	 * Load the Random Redirect feature.
 	 */
 	public static function load_wpcom_random_redirect() {
-		// WordPress 7.2 handles random content redirects (/random/, ?random) in core; every 7.2 beta includes it.
-		if ( version_compare( $GLOBALS['wp_version'], '7.2-beta', '>=' ) ) {
+		// Core's random redirect functions deploy before WP::handle_random() uses them, so check the method, not a function or the version.
+		if ( method_exists( 'WP', 'handle_random' ) ) {
 			return;
 		}
 		require_once __DIR__ . '/features/random-redirect/random-redirect.php';
@@ -1100,12 +1088,14 @@ class Jetpack_Mu_Wpcom {
 	}
 
 	/**
-	 * Add `gutenberg-react-19` to the list of enabled Gutenberg experiments.
+	 * Override the `gutenberg-react-19` experiment with blog stickers.
 	 *
-	 * The `disable-gutenberg-react-19` blog sticker force-disables the experiment,
-	 * the `gutenberg-react-19` sticker opts the site in. With neither sticker,
-	 * the experiment is enabled on a certain percentage of Atomic sites,
-	 * known incompatible plugins and themes are excluded.
+	 * Stickers always win: `disable-gutenberg-react-19` force-disables,
+	 * `gutenberg-react-19` force-enables. With neither sticker, Gutenberg's own
+	 * default (on, minus known-incompatible extensions) is left alone.
+	 *
+	 * Must write false on disable: Gutenberg defaults the experiment on when the
+	 * option key is absent.
 	 *
 	 * @param mixed $experiments The current value of the gutenberg-experiments option.
 	 * @return mixed Original option value or the filtered experiments.
@@ -1118,42 +1108,21 @@ class Jetpack_Mu_Wpcom {
 		$blog_id = get_wpcom_blog_id();
 
 		if ( wpcom_has_blog_sticker( 'disable-gutenberg-react-19', $blog_id ) ) {
-			return $experiments;
-		}
-
-		$is_enabled = wpcom_has_blog_sticker( 'gutenberg-react-19', $blog_id );
-
-		if ( ! $is_enabled && function_exists( 'wpcomsh_get_atomic_site_id' ) ) {
-			$site_id = wpcomsh_get_atomic_site_id();
-
-			// Don't enable if the site ID is unknown (zero).
-			if ( ! $site_id ) {
-				$is_enabled = false;
-			} elseif ( self::has_react_19_incompatible_extension() ) {
-				$is_enabled = false;
-			} else {
-				$current_segment = 70; // Segment of Atomic sites in the experiment, in %.
-				$site_segment    = $site_id % 100;
-
-				/*
-				 * Sites whose Atomic site ID ends in digits < $current_segment are in the segment.
-				 * Must stay in sync with the error reporting rollout in wpcomsh
-				 * (wpcomsh_enable_error_reporting_for_react_19), so that every site in
-				 * the experiment also reports JS errors.
-				 */
-				$is_enabled = $site_segment < $current_segment;
+			if ( ! is_array( $experiments ) ) {
+				$experiments = array();
 			}
-		}
-
-		if ( ! $is_enabled ) {
+			$experiments['gutenberg-react-19'] = false;
 			return $experiments;
 		}
 
-		if ( ! is_array( $experiments ) ) {
-			$experiments = array();
+		if ( wpcom_has_blog_sticker( 'gutenberg-react-19', $blog_id ) ) {
+			if ( ! is_array( $experiments ) ) {
+				$experiments = array();
+			}
+			$experiments['gutenberg-react-19'] = true;
+			return $experiments;
 		}
 
-		$experiments['gutenberg-react-19'] = true;
 		return $experiments;
 	}
 
@@ -1234,58 +1203,6 @@ class Jetpack_Mu_Wpcom {
 
 		$experiments['gutenberg-extensible-site-editor'] = true;
 		return $experiments;
-	}
-
-	/**
-	 * Whether the site runs an extension that's known to break with React 19.
-	 *
-	 * @return bool
-	 */
-	private static function has_react_19_incompatible_extension() {
-		// Outside wp-admin the plugin check is unavailable, and the experiment isn't needed.
-		if ( ! function_exists( 'is_plugin_active' ) ) {
-			return true;
-		}
-
-		$template = strtolower( get_template() );
-		if ( array_key_exists( $template, self::REACT_19_INCOMPATIBLE_THEMES ) ) {
-			$theme_version = (string) wp_get_theme( get_template() )->get( 'Version' );
-
-			if ( self::is_react_19_incompatible_version( $theme_version, self::REACT_19_INCOMPATIBLE_THEMES[ $template ] ) ) {
-				return true;
-			}
-		}
-
-		foreach ( self::REACT_19_INCOMPATIBLE_PLUGINS as $plugin_file => $fixed_in ) {
-			if ( ! is_plugin_active( $plugin_file ) ) {
-				continue;
-			}
-
-			$plugin_data = get_plugin_data( WP_PLUGIN_DIR . '/' . $plugin_file, false, false );
-
-			if ( self::is_react_19_incompatible_version( (string) $plugin_data['Version'], $fixed_in ) ) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	/**
-	 * Whether an installed version predates the release that fixed its React 19 incompatibility.
-	 *
-	 * An unreadable version counts as incompatible, so a missing header can't opt a site in.
-	 *
-	 * @param string      $version  The installed version.
-	 * @param string|null $fixed_in The release that fixed the incompatibility, or null if there is none.
-	 * @return bool
-	 */
-	private static function is_react_19_incompatible_version( $version, $fixed_in ) {
-		if ( null === $fixed_in || '' === $version ) {
-			return true;
-		}
-
-		return version_compare( $version, $fixed_in, '<' );
 	}
 
 	/**

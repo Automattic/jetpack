@@ -939,6 +939,53 @@ export const WithCompositionLegend: Story = {
 		},
 	},
 };
+const aiCompanies: LeaderboardEntry[] = [
+	[ 'OpenAI', 1600 ],
+	[ 'Anthropic', 869 ],
+	[ 'Meta', 723 ],
+	[ 'ByteDance', 356 ],
+	[ 'Amazon', 335 ],
+	[ 'Perplexity', 218 ],
+	[ 'Google', 163 ],
+	[ 'Apple', 119 ],
+].map( ( [ label, currentValue ]: [ string, number ] ) => ( {
+	id: label.toLowerCase(),
+	label,
+	currentValue,
+} ) );
+
+const getOtherCompanies = ( hidden: LeaderboardEntry[] ): LeaderboardEntry => ( {
+	id: 'other',
+	label: `Other companies (${ hidden.length })`,
+	currentValue: hidden.reduce( ( sum, entry ) => sum + entry.currentValue, 0 ),
+} );
+
+export const FitRowsWithOverflowRow: Story = {
+	render: args => (
+		<LeaderboardChartUnresponsive { ...args } fitRows getOverflowEntry={ getOtherCompanies } />
+	),
+	args: {
+		data: [
+			...aiCompanies,
+			{ id: 'unattributed', label: 'Unattributed', currentValue: 130, pinned: 'end' },
+		],
+		withComparison: false,
+		loading: false,
+		containerWidth: '360px',
+		containerHeight: '220px',
+		withPadding: false,
+		resize: 'vertical',
+	},
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"With `getOverflowEntry`, the rows `fitRows` hides are handed to the caller, and the row it returns stands in for them. A row marked `pinned: 'end'` is kept after it. Drag the resize handle: rows move in and out of the overflow row as the height changes.",
+			},
+		},
+	},
+};
+
 export const FitRows: Story = {
 	render: args => <LeaderboardChartUnresponsive { ...args } fitRows />,
 	args: {

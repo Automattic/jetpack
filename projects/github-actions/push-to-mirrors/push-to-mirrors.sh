@@ -18,7 +18,7 @@
 # - COMMIT_MESSAGE: Commit message to use for the mirror commits. Will be read from commit `GITHUB_SHA` in `SOURCE_DIR` if not specified.
 # - DEFAULT_BRANCH: Branch to base new commits on if the `GITHUB_REF` branch doesn't already exist in the mirror and a better commit can't be found.
 # - GITHUB_RUN_ID: GH Actions run ID, used in the commit message if `COMMIT_MESSAGE` is not specified.
-# - GITHUB_SHA: Head SHA1. HEAD will be assumed if not specified.
+# - GITHUB_SHA: Head sha. HEAD will be assumed if not specified.
 # - NO_UPSTREAM_REFS: Set to 'true' to suppress the "Upstream-Ref" footer in commit messages. Note this will make `DEFAULT_BRANCH` be used more often.
 # - UPSTREAM_REF_COUNT: When checking Upstream-Ref to find a base commit for a new mirror branch, only consider this many monorepo commits at most.
 # - UPSTREAM_REF_SINCE: When checking Upstream-Ref to find a base commit for a new mirror branch, only consider monorepo commits since this date (in any format accepted by `git log`'s `--since` or `--since-as-filter` parameter).
@@ -103,13 +103,13 @@ if [[ "$NO_UPSTREAM_REFS" != 'true' ]]; then
 	mapfile -t REFS < <( cd "$SOURCE_DIR" && git log "${ARGS[@]}" --format=%H "${GITHUB_SHA:-HEAD}" || true )
 	echo "Considering ${#REFS[@]} monorepo commits for Upstream-Ref matching."
 
-	# Batch the commits into sets of 3180 to keep each call later under the 128KiB limit on argument length.
-	# 3180 40-byte shas + 3179 separators + 23 bytes of static text leaves 670 bytes for $GITHUB_REPOSITORY.
+	# Batch the commits into sets of 2000 to keep each call later under the 128KiB limit on argument length.
+	# 2000 64-byte shas (if using sha256 objects) + 1999 separators + 23 bytes of static text leaves 1050 bytes for $GITHUB_REPOSITORY.
 	# Current max repo name seems to be either 140 or 557 (39 for the owner, 100 for the name, and '/'), depending on whether they've started allowing non-ASCII alphanumerics yet.
 	UPSTREAM_REGEXES=()
 	NL=$'\n'
-	for (( i=0; i<"${#REFS[@]}"; i+=3180 )); do
-		UPSTREAM_REGEXES+=( "${NL}Upstream-Ref: $GITHUB_REPOSITORY@($( IFS="|"; echo "${REFS[*]:$i:3180}" ))($|${NL})" )
+	for (( i=0; i<"${#REFS[@]}"; i+=2000 )); do
+		UPSTREAM_REGEXES+=( "${NL}Upstream-Ref: $GITHUB_REPOSITORY@($( IFS="|"; echo "${REFS[*]:$i:2000}" ))($|${NL})" )
 	done
 fi
 
@@ -198,7 +198,7 @@ while read -r GIT_SLUG; do
 	# If we're updating and existing branch (i.e. FORCE_COMMIT is empty) and we have an Upstream-Ref, check that the commit we're about to mirror isn't an ancestor of the Upstream-Ref commit.
 	# If it is, that probably means the Actions runs for multiple source commits happened in the wrong order and we'd be reverting later commits that were already mirrored.
 	if [[ -z "$FORCE_COMMIT" ]]; then
-		LAST_COMMIT=$( git log -1 | sed -n -E -e 's!^[ \t]*Upstream-Ref: '"$GITHUB_REPOSITORY"'@([0-9a-f]{40})[ \t]*$!\1!p' || true )
+		LAST_COMMIT=$( git log -1 | sed -n -E -e 's!^[ \t]*Upstream-Ref: '"$GITHUB_REPOSITORY"'@([0-9a-f]{40}|[0-9a-f]{64})[ \t]*$!\1!p' || true )
 		if [[ -n "$LAST_COMMIT" ]]; then
 			echo "Commit we're mirroring is $SHA"
 			echo "Last Upstream-Ref commit was $LAST_COMMIT"

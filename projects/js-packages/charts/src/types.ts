@@ -276,6 +276,12 @@ type LeaderboardEntryFields = {
 	 * label — to give assistive tech a deterministic, human-readable name.
 	 */
 	ariaLabel?: string;
+
+	/**
+	 * With `fitRows`, keeps the row when others are hidden for lack of room, after them and
+	 * after the overflow row, which is kept first when the two do not fit together.
+	 */
+	pinned?: 'end';
 };
 
 export type LeaderboardEntry = LeaderboardEntryFields &

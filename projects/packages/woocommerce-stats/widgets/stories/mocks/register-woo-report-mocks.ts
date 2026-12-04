@@ -9,11 +9,14 @@ import apiFetch from '@wordpress/api-fetch';
 // failure can originate in Premium Analytics source with nothing in this package to say so.
 import { resetForcedStateQueries } from '../../../../premium-analytics/packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
 import {
+	buildCustomersNewReturningResponse,
 	buildOrderAttributionByProductDeviceResponse,
 	buildOrderAttributionDeviceResponse,
+	buildOrderAttributionUtmResponse,
 	buildOrdersByDateResponse,
 	buildProductDetailsResponse,
 	buildProductsResponse,
+	buildSessionsByConversionRateResponse,
 	buildSessionsByDeviceResponse,
 	buildVisitorsByDateResponse,
 } from './data';
@@ -31,11 +34,16 @@ const WC_PRODUCTS_PATH = `${ WC_REST_PATH }products`;
  * typing a fragment that no request contains.
  */
 export const WOO_REPORT_PATHS = {
+	customersNewReturning: `${ REPORTS_FRAGMENT }customers/new-returning`,
 	orderAttributionByProductDevice: `${ REPORTS_FRAGMENT }order-attribution-by-product/device/summary`,
+	orderAttributionCampaign: `${ REPORTS_FRAGMENT }order-attribution/campaign/summary`,
+	orderAttributionChannel: `${ REPORTS_FRAGMENT }order-attribution/channel/summary`,
 	orderAttributionDevice: `${ REPORTS_FRAGMENT }order-attribution/device/summary`,
+	orderAttributionSource: `${ REPORTS_FRAGMENT }order-attribution/source/summary`,
 	ordersByDate: `${ REPORTS_FRAGMENT }orders/by-date`,
 	ordersByProductType: `${ REPORTS_FRAGMENT }orders-by-product-type/by-date`,
 	products: `${ REPORTS_FRAGMENT }products`,
+	sessionsByConversionRate: `${ REPORTS_FRAGMENT }sessions/by-conversion-rate`,
 	sessionsByDate: `${ REPORTS_FRAGMENT }sessions/by-date`,
 	sessionsByDevice: `${ REPORTS_FRAGMENT }sessions/by-device`,
 } as const;
@@ -43,11 +51,28 @@ export const WOO_REPORT_PATHS = {
 const subPathOf = ( reportPath: string ) => reportPath.slice( REPORTS_FRAGMENT.length );
 
 const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown >( [
+	// Reads any product_type filter as the bookings one, the only filtered caller.
+	[
+		subPathOf( WOO_REPORT_PATHS.customersNewReturning ),
+		query => buildCustomersNewReturningResponse( query, { productTypeShare: BOOKINGS_SHARE } ),
+	],
 	[
 		subPathOf( WOO_REPORT_PATHS.orderAttributionByProductDevice ),
 		buildOrderAttributionByProductDeviceResponse,
 	],
+	[
+		subPathOf( WOO_REPORT_PATHS.orderAttributionCampaign ),
+		buildOrderAttributionUtmResponse( 'campaign' ),
+	],
+	[
+		subPathOf( WOO_REPORT_PATHS.orderAttributionChannel ),
+		buildOrderAttributionUtmResponse( 'channel' ),
+	],
 	[ subPathOf( WOO_REPORT_PATHS.orderAttributionDevice ), buildOrderAttributionDeviceResponse ],
+	[
+		subPathOf( WOO_REPORT_PATHS.orderAttributionSource ),
+		buildOrderAttributionUtmResponse( 'source' ),
+	],
 	[ subPathOf( WOO_REPORT_PATHS.ordersByDate ), buildOrdersByDateResponse ],
 	// Assumes the bookings product_type filter, the only caller; it does not read the filter it is given.
 	[
@@ -55,12 +80,23 @@ const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown 
 		query => buildOrdersByDateResponse( query, { share: BOOKINGS_SHARE } ),
 	],
 	[ subPathOf( WOO_REPORT_PATHS.products ), buildProductsResponse ],
+	// Assumes any product_type filter is the bookings one, the only filter a caller sends.
+	[
+		subPathOf( WOO_REPORT_PATHS.sessionsByConversionRate ),
+		query =>
+			buildSessionsByConversionRateResponse( query, {
+				filtered: { share: BOOKINGS_SHARE, rates: BOOKINGS_FUNNEL_RATES },
+			} ),
+	],
 	[ subPathOf( WOO_REPORT_PATHS.sessionsByDate ), buildVisitorsByDateResponse ],
 	[ subPathOf( WOO_REPORT_PATHS.sessionsByDevice ), buildSessionsByDeviceResponse ],
 ] );
 
 /** The bookings subset's share of the store's order volume. */
 const BOOKINGS_SHARE = 0.28;
+
+// Fewer sessions start a booking, and more of those finish, so the bookings funnel reads differently.
+const BOOKINGS_FUNNEL_RATES = { cart: 0.07, checkout: 0.62, purchase: 0.7 };
 
 export type WooReportMockState = 'error' | 'error-retryable' | 'loading' | 'empty';
 
