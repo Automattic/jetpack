@@ -141,6 +141,12 @@ async function fixDeps( pkg ) {
 		pkg.dependencies[ 'js-yaml' ] = '^4.2.0';
 	}
 
+	// Outdated, overly strict dep. Already fixed upstream, but not yet released.
+	// https://github.com/socketio/socket.io/issues/5654
+	if ( pkg.name === 'engine.io-client' && pkg.dependencies?.ws === '~8.21.0' ) {
+		pkg.dependencies.ws = '^8.23.0';
+	}
+
 	// A one-off script (`projects/packages/jetpack-mu-wpcom/bin/sync-newspack-blocks.sh`) runs `jscodeshift`, which relies on
 	// outdated dependencies that fails our trust policy. Specifically, `jscodeshift` → `@babel/register` → really old `make-dir` v2 (to still support node <10.12) → `semver` v5.
 	if ( pkg.name === 'make-dir' && pkg.dependencies?.semver === '^5.6.0' ) {

@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\My_Jetpack;
 
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
@@ -34,11 +35,14 @@ class Google_Analytics_Settings_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Undo the flag, the plan and the stored settings.
+	 * Undo the flag, the plan, the host's answer, offline mode and the stored settings.
 	 */
 	public function tear_down() {
 		remove_filter( self::FLAG_FILTER, '__return_true' );
 		remove_filter( self::FLAG_FILTER, '__return_false' );
+		remove_all_filters( 'jetpack_feature_upgrade' );
+		remove_all_filters( 'jetpack_offline_mode' );
+		Status_Cache::clear();
 		unset( $GLOBALS['my_jetpack_test_site_features'] );
 		delete_option( 'jetpack_wga' );
 		Feature_Flags::reset();
@@ -64,39 +68,104 @@ class Google_Analytics_Settings_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Each case removes one condition the panel needs.
+	 * Answer `jetpack_feature_upgrade` for Google Analytics as a host would.
+	 *
+	 * @param array $answer What the host merges into the upgrade.
+	 */
+	private function answer_upgrade( array $answer ) {
+		add_filter(
+			'jetpack_feature_upgrade',
+			static function ( $upgrade, $slug ) use ( $answer ) {
+				return Google_Analytics_Settings::SLUG === $slug ? $answer + $upgrade : $upgrade;
+			},
+			10,
+			2
+		);
+	}
+
+	/**
+	 * Each case removes one condition from the panel's row, on a plan with the feature, or the upgrade's, on one without.
 	 *
 	 * @return array
 	 */
 	public static function provide_missing_conditions() {
 		return array(
-			'plan without the feature' => array( 'feature' ),
-			'editor'                   => array( 'role' ),
-			'flag off'                 => array( 'flag' ),
+			'plan without the feature' => array( 'feature', true ),
+			'editor'                   => array( 'role', true ),
+			'flag off'                 => array( 'flag', true ),
+			'offline'                  => array( 'offline', true ),
+			'upgrade row, editor'      => array( 'role', false ),
+			'upgrade row, flag off'    => array( 'flag', false ),
+			'upgrade row, offline'     => array( 'offline', false ),
 		);
 	}
 
 	/**
-	 * The entry and the route need the flag, an administrator and the plan feature.
+	 * Both rows need the flag, an administrator and an online site; the panel's also needs the plan feature.
 	 *
-	 * @param string $missing The condition to remove.
+	 * @param string $missing  The condition to remove.
+	 * @param bool   $has_plan Whether the plan includes the feature, which makes the row the panel's.
 	 * @dataProvider provide_missing_conditions
 	 */
 	#[DataProvider( 'provide_missing_conditions' )]
-	public function test_needs_flag_admin_and_plan_feature( $missing ) {
+	public function test_rows_need_flag_admin_and_online_site( $missing, $has_plan ) {
+		if ( ! $has_plan ) {
+			$GLOBALS['my_jetpack_test_site_features'] = array();
+			$this->answer_upgrade( array( 'url' => 'https://wordpress.com/setup/plan-upgrade' ) );
+		}
 		$this->assertSame( array( 'google-analytics' ), array_column( Main_Features::get_settings_entries(), 'slug' ) );
 
 		if ( 'feature' === $missing ) {
 			$GLOBALS['my_jetpack_test_site_features'] = array();
 		} elseif ( 'role' === $missing ) {
 			wp_set_current_user( $this->user( 'editor' ) );
-		} else {
+		} elseif ( 'flag' === $missing ) {
 			remove_filter( self::FLAG_FILTER, '__return_true' );
 			add_filter( self::FLAG_FILTER, '__return_false' );
+		} else {
+			add_filter( 'jetpack_offline_mode', '__return_true' );
+			Status_Cache::clear();
 		}
 
 		$this->assertFalse( Google_Analytics_Settings::is_available() );
 		$this->assertSame( array(), Main_Features::get_settings_entries() );
+	}
+
+	/**
+	 * What the host answers for a plan without Google Analytics, and the upgrade the row carries.
+	 *
+	 * @return array
+	 */
+	public static function provide_host_answers() {
+		$plans = array(
+			'path' => '',
+			'name' => 'WordPress.com',
+			'url'  => 'https://wordpress.com/setup/plan-upgrade?feature=google-analytics',
+		);
+
+		return array(
+			'its plans'       => array( $plans, $plans ),
+			'nothing to sell' => array( array( 'url' => '' ), null ),
+			'no answer'       => array( array(), null ),
+		);
+	}
+
+	/**
+	 * Without the plan feature the row stays only where the host sells a plan with it, offering that in place of the panel.
+	 *
+	 * @param array      $answer   What the host's filter merges into the upgrade.
+	 * @param array|null $expected The row's upgrade, or null for no row.
+	 * @dataProvider provide_host_answers
+	 */
+	#[DataProvider( 'provide_host_answers' )]
+	public function test_plan_without_the_feature_lists_the_row_with_the_hosts_upgrade( $answer, $expected ) {
+		$GLOBALS['my_jetpack_test_site_features'] = array();
+		$this->answer_upgrade( $answer );
+
+		$entries = Main_Features::get_settings_entries();
+
+		$this->assertSame( null === $expected ? array() : array( 'inactive' ), array_column( $entries, 'status' ) );
+		$this->assertSame( $expected, $entries[0]['upgrade'] ?? null );
 	}
 
 	/**

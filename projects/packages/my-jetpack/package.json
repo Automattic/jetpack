@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/jetpack-my-jetpack",
-	"version": "6.20.1",
+	"version": "6.21.0",
 	"private": true,
 	"description": "WP Admin page with information and configuration shared among all Jetpack stand-alone plugins",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/packages/my-jetpack/#readme",
@@ -74,7 +74,6 @@
 		"@wordpress/dataviews": "22.0.0",
 		"@wordpress/date": "6.1.0",
 		"@wordpress/element": "10.1.0",
-		"@wordpress/html-entities": "5.1.0",
 		"@wordpress/i18n": "7.1.0",
 		"@wordpress/icons": "20.0.0",
 		"@wordpress/notices": "6.1.0",
@@ -91,7 +90,7 @@
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
-		"@babel/core": "7.29.13",
+		"@babel/core": "7.29.16",
 		"@storybook/addon-docs": "10.6.3",
 		"@storybook/react": "10.6.3",
 		"@testing-library/dom": "10.4.2",
@@ -120,7 +119,7 @@
 		"typescript": "6.0.3",
 		"webpack": "5.113.0",
 		"webpack-cli": "7.2.1",
-		"webpack-dev-server": "6.0.0"
+		"webpack-dev-server": "6.1.0"
 	},
 	"wpPlugin": {
 		"name": "jetpack_my_jetpack",

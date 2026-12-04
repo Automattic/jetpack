@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\Sync;
 
+use Automattic\Jetpack\Connection\Rest_Authentication;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Sync\Queue\Queue_Storage_Table;
 
@@ -202,6 +203,9 @@ class Settings {
 	public static function update_settings( $new_settings ) {
 		$validated_settings = array_intersect_key( $new_settings, self::$valid_settings );
 		foreach ( $validated_settings as $setting => $value ) {
+			if ( self::is_network_setting( $setting ) && ! self::can_update_network_settings() ) {
+				continue;
+			}
 
 			/**
 			 * Custom table migration logic.
@@ -335,6 +339,15 @@ class Settings {
 	 */
 	public static function is_network_setting( $setting ) {
 		return str_starts_with( $setting, 'network_' );
+	}
+
+	/**
+	 * Whether the current request may change network settings, which apply to every site in the network.
+	 *
+	 * @return bool
+	 */
+	private static function can_update_network_settings() {
+		return current_user_can( 'manage_network_options' ) || Rest_Authentication::is_signed_with_blog_token();
 	}
 
 	/**

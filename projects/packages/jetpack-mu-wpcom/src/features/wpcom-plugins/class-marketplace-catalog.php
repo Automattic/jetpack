@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 
 /**
  * Reads the plugins WordPress.com sells and normalizes them into the array shape
@@ -25,7 +26,7 @@ class Marketplace_Catalog {
 	const CACHE_VERSION = 9;
 
 	/**
-	 * Transient holding the normalized product list.
+	 * Transient holding the normalized product list. See list_cache_key().
 	 */
 	const LIST_CACHE_KEY = 'wpcom_marketplace_catalog_v' . self::CACHE_VERSION;
 
@@ -129,7 +130,8 @@ class Marketplace_Catalog {
 	 * @return array<string, array> Normalized product data, empty when the catalog cannot be read.
 	 */
 	public static function get_products() {
-		$cached = get_transient( self::LIST_CACHE_KEY );
+		$cache_key = self::list_cache_key();
+		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) ) {
 			return $cached;
 		}
@@ -137,15 +139,29 @@ class Marketplace_Catalog {
 		$response = self::request( '/marketplace/products?type=launched' );
 
 		if ( ! is_array( $response ) || ! is_array( $response['results'] ?? null ) ) {
-			set_transient( self::LIST_CACHE_KEY, array(), self::MISS_CACHE_TTL );
+			set_transient( $cache_key, array(), self::MISS_CACHE_TTL );
 			return array();
 		}
 
 		$products = self::attach_pricing( self::to_catalog( $response['results'] ), self::fetch_store_products() );
 
-		set_transient( self::LIST_CACHE_KEY, $products, self::CACHE_TTL );
+		set_transient( $cache_key, $products, self::CACHE_TTL );
 
 		return $products;
+	}
+
+	/**
+	 * The transient the catalog is cached in for the current viewer.
+	 *
+	 * One per signed-in user: the prices are in their currency, so one viewer's catalog
+	 * would show everyone else theirs.
+	 *
+	 * @return string
+	 */
+	public static function list_cache_key() {
+		$user_id = get_current_user_id();
+
+		return $user_id > 0 ? self::LIST_CACHE_KEY . '_' . $user_id : self::LIST_CACHE_KEY;
 	}
 
 	/**
@@ -434,15 +450,18 @@ class Marketplace_Catalog {
 		 */
 		$response = apply_filters( 'wpcom_marketplace_store_products', null );
 
-		// Site-scoped first, so prices come back in the site's own currency. Calypso
-		// reads the same two paths in the same order, for the same reason.
 		if ( ! is_array( $response ) ) {
+			// The site asks with no user, so WordPress.com would price it for the server's location.
+			// Naming the viewer's currency gets what Calypso shows them. Site-scoped first, as Calypso reads it.
+			$currency = self::viewer_currency();
+			$query    = '' === $currency ? '' : '?currency=' . $currency;
 			$blog_id  = self::blog_id();
-			$response = $blog_id > 0 ? self::request( '/sites/' . $blog_id . '/products', '1.1', 'rest' ) : null;
-		}
 
-		if ( ! is_array( $response ) ) {
-			$response = self::request( '/products', '1.1', 'rest' );
+			$response = $blog_id > 0 ? self::request( '/sites/' . $blog_id . '/products' . $query, '1.1', 'rest' ) : null;
+
+			if ( ! is_array( $response ) ) {
+				$response = self::request( '/products' . $query, '1.1', 'rest' );
+			}
 		}
 
 		if ( ! is_array( $response ) ) {
@@ -465,6 +484,22 @@ class Marketplace_Catalog {
 		}
 
 		return $store;
+	}
+
+	/**
+	 * The currency the current user's WordPress.com account pays in, as the connection caches it.
+	 *
+	 * @return string ISO 4217 code, or an empty string when the user isn't connected or it's unknown.
+	 */
+	private static function viewer_currency() {
+		if ( ! class_exists( Connection_Manager::class ) ) {
+			return '';
+		}
+
+		$user     = ( new Connection_Manager() )->get_connected_user_data();
+		$currency = is_array( $user ) && is_string( $user['user_currency'] ?? null ) ? strtoupper( $user['user_currency'] ) : '';
+
+		return 1 === preg_match( '/^[A-Z]{3}$/', $currency ) ? $currency : '';
 	}
 
 	/**

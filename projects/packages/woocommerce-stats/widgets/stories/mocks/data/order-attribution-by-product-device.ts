@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { deviceNetSales, windowOf } from './device-net-sales';
+import { attributionNetSales, windowOf } from './attribution-net-sales';
 
 const DEVICES = [
 	{ item: 'Mobile', share: 0.58 },
@@ -30,7 +30,7 @@ export function buildOrderAttributionByProductDeviceResponse( query: URLSearchPa
 		order_by: 'net_sales',
 		data: DEVICES.map( ( { item, share } ) => ( {
 			item,
-			...deviceNetSales( windowQuery, BOOKINGS_NET_SALES_TREND, share ),
+			...attributionNetSales( windowQuery, BOOKINGS_NET_SALES_TREND, share ),
 		} ) ),
 	};
 }

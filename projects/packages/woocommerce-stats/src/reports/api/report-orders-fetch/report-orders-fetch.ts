@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { fetchReport } from '../../fetch-report';
+import { fetchReport, type ReportRequestOptions } from '../../fetch-report';
 import { hasProductFilters } from '../../utils/product-filters';
 import type { FilterCondition } from '../../types/filter-condition';
 import type { BaseReportParams } from '../../utils/types';
@@ -40,22 +40,23 @@ export type RequestReportOrdersParams = BaseReportParams & {
 	filters?: FilterCondition[];
 };
 
-export async function fetchReportOrders( {
-	from,
-	to,
-	interval,
-	filters,
-	date_type,
-}: RequestReportOrdersParams ): Promise< ReportsOrdersByDateResponse > {
+export async function fetchReportOrders(
+	{ from, to, interval, filters, date_type }: RequestReportOrdersParams,
+	options?: ReportRequestOptions
+): Promise< ReportsOrdersByDateResponse > {
 	const endpoint = hasProductFilters( filters )
 		? 'orders-by-product-type/by-date'
 		: 'orders/by-date';
 
-	return fetchReport< ReportsOrdersByDateResponse >( endpoint, {
-		from,
-		to,
-		interval,
-		filters,
-		date_type,
-	} );
+	return fetchReport< ReportsOrdersByDateResponse >(
+		endpoint,
+		{
+			from,
+			to,
+			interval,
+			filters,
+			date_type,
+		},
+		options
+	);
 }

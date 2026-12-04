@@ -17,4 +17,10 @@ export interface SiteVerifyStatus {
 	webmaster_tools_url?: string;
 	/** Save this to `verification_services_codes` before requesting verification. */
 	token?: string;
+	/** Why the service returned no token; `status` 429 means it is throttling requests. */
+	token_error?: {
+		code: string;
+		message: string;
+		status?: number;
+	};
 }
