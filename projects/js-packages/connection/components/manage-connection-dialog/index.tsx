@@ -16,25 +16,9 @@ import ManageConnectionActionCard from '../shared/manage-connection-action-card'
 import TransferConnectionOwnership from '../transfer-connection-ownership';
 import useConnection from '../use-connection';
 import type { ConnectionPlacement } from '../../helpers/connection-tracking.ts';
-import type { ConnectionUserPermissions } from '../use-connection/types';
+import type { UserConnectionData } from '../use-connection/types';
 import type { MouseEvent } from 'react';
 import './style.scss';
-
-interface ManageConnectionUser {
-	/** The currently logged-in user's connection details. */
-	currentUser?: {
-		/** The user's local WordPress user ID. */
-		id?: number;
-		/** The user's WordPress.com login. */
-		username?: string;
-		/** Whether the user is connected to WordPress.com. */
-		isConnected?: boolean;
-		/** Whether the user is the connection owner. */
-		isMaster?: boolean;
-		/** The user's capabilities. */
-		permissions?: ConnectionUserPermissions;
-	};
-}
 
 /** Which view the dialog is showing. */
 type TransferView = 'choosing' | 'transferred';
@@ -61,7 +45,7 @@ interface ManageConnectionDialogProps {
 	 *
 	 * @deprecated $$next-version$$
 	 */
-	connectedUser?: ManageConnectionUser;
+	connectedUser?: UserConnectionData;
 	/** ID of the currently connected site. */
 	connectedSiteId?: number;
 	/** Whether or not the dialog modal should be open. */
@@ -95,7 +79,6 @@ const ManageConnectionDialog = ( {
 	const [ isTransferring, setIsTransferring ] = useState( false );
 	const headingRef = useRef< HTMLHeadingElement >( null );
 
-	// The hook seeds the REST API singleton from these values, so the dialog needs no initializer of its own.
 	const { userConnectionData } = useConnection( { apiRoot, apiNonce } );
 	const currentUser = userConnectionData?.currentUser;
 

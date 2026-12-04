@@ -15,8 +15,7 @@ const mockSetConnectionOwner = jest.fn< ( id: number ) => Promise< unknown > >()
 const mockUseConnection =
 	jest.fn< () => { userConnectionData: UserConnectionData; isOfflineMode: boolean } >();
 
-// Mocks the seam rather than seeding the store: a completed transfer clears isMaster in the store
-// for every later test in this file. ./owner.tsx and ./non-owner.tsx run on the real store.
+// Mocked so each test can set its own viewer; the store has no setter.
 jest.unstable_mockModule( '../../use-connection', () => ( {
 	__esModule: true,
 	default: mockUseConnection,

@@ -27,7 +27,6 @@ jest.unstable_mockModule( '@automattic/jetpack-script-data', () => ( {
 	isWoASite: () => false,
 } ) );
 
-// Own file: the completed transfer clears isMaster in the store for every later test in the file.
 window.JP_CONNECTION_INITIAL_STATE = {
 	userConnectionData: {
 		currentUser: { isConnected: true, isMaster: true, permissions: { manage_options: true } },
