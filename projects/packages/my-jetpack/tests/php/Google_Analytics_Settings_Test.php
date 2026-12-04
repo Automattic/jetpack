@@ -129,6 +129,7 @@ class Google_Analytics_Settings_Test extends BaseTestCase {
 
 		$this->assertFalse( Google_Analytics_Settings::is_available() );
 		$this->assertSame( array(), Main_Features::get_settings_entries() );
+		$this->assertFalse( Main_Features::offers_google_analytics_upgrade() );
 	}
 
 	/**
@@ -166,6 +167,7 @@ class Google_Analytics_Settings_Test extends BaseTestCase {
 
 		$this->assertSame( null === $expected ? array() : array( 'inactive' ), array_column( $entries, 'status' ) );
 		$this->assertSame( $expected, $entries[0]['upgrade'] ?? null );
+		$this->assertSame( null !== $expected, Main_Features::offers_google_analytics_upgrade() );
 	}
 
 	/**
@@ -207,16 +209,20 @@ class Google_Analytics_Settings_Test extends BaseTestCase {
 		$this->assertSame( $expected, Google_Analytics_Settings::get_entry()['status'] );
 	}
 
-	public function test_script_data_tells_the_settings_page_whether_the_panel_is_available() {
+	public function test_script_data_tells_the_settings_page_where_google_analytics_went() {
 		$_GET['page'] = 'jetpack';
+		$where        = static function () {
+			$data = Initializer::add_admin_script_data( array() )['myJetpack'];
+			return array( $data['googleAnalyticsPanel'], $data['googleAnalyticsUpgrade'] );
+		};
 		try {
-			$this->assertSame(
-				Initializer::get_settings_panel_url( 'google-analytics' ),
-				Initializer::add_admin_script_data( array() )['myJetpack']['googleAnalyticsPanel']
-			);
+			$this->assertSame( array( Initializer::get_settings_panel_url( 'google-analytics' ), false ), $where() );
 
 			$GLOBALS['my_jetpack_test_site_features'] = array();
-			$this->assertFalse( Initializer::add_admin_script_data( array() )['myJetpack']['googleAnalyticsPanel'] );
+			$this->assertSame( array( false, false ), $where() );
+
+			$this->answer_upgrade( array( 'url' => 'https://wordpress.com/setup/plan-upgrade' ) );
+			$this->assertSame( array( false, admin_url( 'admin.php?page=my-jetpack#/features?search=google%20analytics' ) ), $where() );
 		} finally {
 			unset( $_GET['page'] );
 		}

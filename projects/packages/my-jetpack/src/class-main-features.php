@@ -1257,8 +1257,30 @@ class Main_Features {
 			return array( Google_Analytics_Settings::get_entry() );
 		}
 
+		$upgrade = self::get_google_analytics_upgrade();
+
+		return null === $upgrade ? array() : array( Google_Analytics_Settings::get_upgrade_entry( $upgrade ) );
+	}
+
+	/**
+	 * Whether Features lists Google Analytics with an Upgrade for the current user, which replaces Jetpack › Settings' upsell.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function offers_google_analytics_upgrade() {
+		return null !== self::get_google_analytics_upgrade();
+	}
+
+	/**
+	 * The upgrade the Google Analytics row offers on a plan without it.
+	 *
+	 * @return array|null The host's upgrade, or null where Features offers none.
+	 */
+	private static function get_google_analytics_upgrade() {
 		if ( ! Google_Analytics_Settings::is_upgradable() ) {
-			return array();
+			return null;
 		}
 
 		// No Jetpack plan includes it, so the row shows only where the host sells one that does: an empty `url` sells nothing.
@@ -1271,7 +1293,7 @@ class Main_Features {
 			false
 		);
 
-		return empty( $upgrade['url'] ) ? array() : array( Google_Analytics_Settings::get_upgrade_entry( $upgrade ) );
+		return empty( $upgrade['url'] ) ? null : $upgrade;
 	}
 
 	/**

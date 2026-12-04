@@ -1403,9 +1403,12 @@ class Initializer {
 		$data['myJetpack']['showsSettingsNotices']  = self::shows_settings_notices();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only selects which navigation data to seed.
 		if ( in_array( $_GET['page'] ?? '', array( 'my-jetpack', 'jetpack-settings', 'jetpack' ), true ) ) {
-			$data['myJetpack']['modulesManagementUrl'] = self::get_modules_management_url();
-			$data['myJetpack']['googleAnalyticsPanel'] = Google_Analytics_Settings::is_available()
+			$data['myJetpack']['modulesManagementUrl']   = self::get_modules_management_url();
+			$data['myJetpack']['googleAnalyticsPanel']   = Google_Analytics_Settings::is_available()
 				? self::get_settings_panel_url( Google_Analytics_Settings::SLUG )
+				: false;
+			$data['myJetpack']['googleAnalyticsUpgrade'] = Main_Features::offers_google_analytics_upgrade()
+				? admin_url( 'admin.php?page=my-jetpack#/features?search=google%20analytics' )
 				: false;
 		}
 
