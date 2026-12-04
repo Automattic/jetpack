@@ -49,6 +49,29 @@ class WPCOM_JSON_API_Endpoint_Cast_And_Filter_Test extends WP_UnitTestCase {
 
 		$this->assertSame( array( 'count' => 3 ), $result );
 	}
+
+	/**
+	 * An array value for an enum field, e.g. from `?context[`, falls back to the default instead of a TypeError.
+	 *
+	 * @group json-api
+	 */
+	#[Group( 'json-api' )]
+	public function test_array_value_for_enum_field_uses_default() {
+		$endpoint = new WPCOM_JSON_API_Cast_And_Filter_Test_Endpoint( array( 'stat' => 'test' ) );
+
+		$result = $endpoint->cast_and_filter(
+			array( 'context' => array( '' ) ),
+			array(
+				'context' => array(
+					'display' => 'Formatted for display.',
+					'edit'    => 'Formatted for editing.',
+				),
+			),
+			true
+		);
+
+		$this->assertSame( array( 'context' => 'display' ), $result );
+	}
 }
 
 /**
