@@ -17,6 +17,63 @@ type ReportParamValue =
 
 export type ReportRequestParams = Record< string, ReportParamValue >;
 
+export type ReportRequestOptions = {
+	/** A registered provider, such as `wpcom` or `local`, or `auto` to follow the site setting. */
+	provider?: string;
+	/** The summary fields the caller reads, checked against the report's contract. */
+	reportFields?: readonly string[];
+};
+
+// Failures a retry cannot heal: the request is wrong, the site is not set up, or the provider broke the contract.
+const FINAL_ERROR_CODES = [ 'local_unavailable', 'needs_connection', 'contract_violation' ];
+const TEMPORARY_CLIENT_STATUSES = [ 408, 429 ];
+const NO_RETRY = Symbol.for( 'jetpack-premium-analytics.no-retry' );
+
+/**
+ * The options with their fields deduplicated and sorted, so the same set gives the same URL and key.
+ *
+ * @param options - The request options.
+ * @return The options, or undefined when they ask for nothing.
+ */
+export function normalizeReportOptions(
+	options?: ReportRequestOptions
+): ReportRequestOptions | undefined {
+	const fields = new Set(
+		( options?.reportFields ?? [] )
+			.flatMap( field => field.split( ',' ) )
+			.map( field => field.trim() )
+			.filter( Boolean )
+	);
+	const normalized: ReportRequestOptions = {};
+
+	if ( options?.provider ) {
+		normalized.provider = options.provider;
+	}
+	// The server answers an empty `report_fields` with a 422, and its absence means every field.
+	if ( fields.size ) {
+		normalized.reportFields = [ ...fields ].sort();
+	}
+
+	return Object.keys( normalized ).length ? normalized : undefined;
+}
+
+function isFinalReportError( error: Record< string, unknown > ): boolean {
+	const data = isPlainErrorBody( error.data ) ? error.data : {};
+	const status = typeof error.status === 'number' ? error.status : data.status;
+	const code = error.code;
+
+	if ( typeof code === 'string' && FINAL_ERROR_CODES.includes( code ) ) {
+		return true;
+	}
+
+	return (
+		typeof status === 'number' &&
+		status >= 400 &&
+		status < 500 &&
+		! TEMPORARY_CLIENT_STATUSES.includes( status )
+	);
+}
+
 function cleanQueryParams( params?: ReportRequestParams ) {
 	if ( ! params ) {
 		return undefined;
@@ -117,16 +174,41 @@ async function fetchPreservingStatus< TResponse >( path: string ): Promise< TRes
 /**
  * Fetch a WooCommerce report through the package's proxy.
  *
+ * With options, a failure no retry can heal is marked so the dashboard does not retry it.
+ *
  * @param endpoint - Report endpoint below `analytics/reports`, e.g. `orders/by-date`.
  * @param params   - Query params of the report request.
+ * @param options  - Where to read the report from, and the fields the caller reads.
  * @return The report response.
  */
 export async function fetchReport< TResponse = unknown >(
 	endpoint: string,
-	params?: ReportRequestParams
+	params?: ReportRequestParams,
+	options?: ReportRequestOptions
 ): Promise< TResponse > {
 	const path = `${ REPORTS_PATH }/${ endpoint.replace( /^\/+/, '' ) }`;
-	const query = cleanQueryParams( params );
+	const normalized = normalizeReportOptions( options );
+	const query = cleanQueryParams(
+		normalized
+			? {
+					...params,
+					provider: normalized.provider,
+					report_fields: normalized.reportFields?.join( ',' ),
+				}
+			: params
+	);
+	const url = query ? addQueryArgs( path, query ) : path;
 
-	return fetchPreservingStatus< TResponse >( query ? addQueryArgs( path, query ) : path );
+	if ( ! normalized ) {
+		return fetchPreservingStatus< TResponse >( url );
+	}
+
+	try {
+		return await fetchPreservingStatus< TResponse >( url );
+	} catch ( error ) {
+		if ( isPlainErrorBody( error ) && isFinalReportError( error ) ) {
+			throw { ...error, [ NO_RETRY ]: true };
+		}
+		throw error;
+	}
 }

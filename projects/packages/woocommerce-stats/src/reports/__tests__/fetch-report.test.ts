@@ -117,3 +117,103 @@ describe( 'fetchReport', () => {
 		await expect( fetchReport( 'orders/by-date' ) ).rejects.toBe( offline );
 	} );
 } );
+
+describe( 'fetchReport options', () => {
+	const NO_RETRY = Symbol.for( 'jetpack-premium-analytics.no-retry' );
+
+	const requestedQuery = () => {
+		const { path } = mockApiFetch.mock.calls[ 0 ][ 0 ] as { path: string };
+		return decodeURIComponent( path ).split( '?' )[ 1 ];
+	};
+
+	it.each( [
+		[ 'none', undefined, 'from=2026-06-01' ],
+		[ 'an empty field list', { reportFields: [] }, 'from=2026-06-01' ],
+		[ 'a provider', { provider: 'auto' }, 'from=2026-06-01&provider=auto' ],
+		[
+			'fields',
+			{ reportFields: [ 'total_sales', 'orders_no' ] },
+			'from=2026-06-01&report_fields=orders_no,total_sales',
+		],
+		[
+			'both',
+			{ provider: 'local', reportFields: [ 'orders_no' ] },
+			'from=2026-06-01&provider=local&report_fields=orders_no',
+		],
+		[
+			'fields to normalize',
+			{ reportFields: [ ' total_sales', 'orders_no,total_sales', '' ] },
+			'from=2026-06-01&report_fields=orders_no,total_sales',
+		],
+	] )( 'sends %s', async ( _, options, query ) => {
+		mockApiFetch.mockResolvedValue( response( 200, async () => ( { data: [] } ) ) );
+
+		await fetchReport( 'orders/by-date', { from: '2026-06-01' }, options );
+
+		expect( requestedQuery() ).toBe( query );
+	} );
+
+	// The server's errors are `WP_Error` bodies, which `toError` gives the response status.
+	const wpError = ( status: number, code: string ) =>
+		response( status, async () => ( { code, message: code, data: { status } } ) );
+
+	it.each( [
+		[ 'missing_parameter', wpError( 400, 'missing_parameter' ), false ],
+		[ 'invalid_parameter', wpError( 400, 'invalid_parameter' ), false ],
+		[ 'rest_invalid_param', wpError( 400, 'rest_invalid_param' ), false ],
+		[ 'no_connection', wpError( 403, 'no_connection' ), false ],
+		[ 'unknown_report', wpError( 404, 'unknown_report' ), false ],
+		[ 'unsupported_provider', wpError( 422, 'unsupported_provider' ), false ],
+		[ 'fields_not_described', wpError( 422, 'fields_not_described' ), false ],
+		[ 'unknown_field', wpError( 422, 'unknown_field' ), false ],
+		[ 'unsupported_parameter', wpError( 422, 'unsupported_parameter' ), false ],
+		[ 'unsupported_fields', wpError( 422, 'unsupported_fields' ), false ],
+		[ 'too_many_intervals', wpError( 422, 'too_many_intervals' ), false ],
+		[ 'contract_violation', wpError( 502, 'contract_violation' ), false ],
+		[ 'local_unavailable', wpError( 503, 'local_unavailable' ), false ],
+		[ 'needs_connection', wpError( 503, 'needs_connection' ), false ],
+		[ 'a timeout', wpError( 408, 'request_timeout' ), true ],
+		[ 'a rate limit', wpError( 429, 'too_many_requests' ), true ],
+		[ 'a core 500', wpError( 500, 'internal_server_error' ), true ],
+		[ 'a core 503', wpError( 503, 'service_unavailable' ), true ],
+		[
+			'a WordPress.com 503',
+			response( 503, async () => ( { error: 'woocommerce_analytics_tables_not_ready' } ) ),
+			true,
+		],
+		[ 'a gateway 502', response( 502, async () => ( { error: 'http_request_failed' } ) ), true ],
+		[ 'a network error', new TypeError( 'Failed to fetch' ), true ],
+	] )( 'leaves %s to the retry rule: %s', async ( _, thrown, retryable ) => {
+		mockApiFetch.mockRejectedValue( thrown );
+
+		const error = await fetchReport< object >( 'orders/by-date', {}, { provider: 'auto' } ).catch(
+			( e: unknown ) => e as object
+		);
+
+		expect( NO_RETRY in error ).toBe( ! retryable );
+	} );
+
+	it( 'marks a final error that a nonce replay throws', async () => {
+		mockApiFetch
+			.mockRejectedValueOnce(
+				response( 403, async () => ( { code: 'rest_cookie_invalid_nonce', message: 'Expired.' } ) )
+			)
+			.mockRejectedValueOnce( { code: 'unknown_field', data: { status: 422 } } );
+
+		const error = await fetchReport< object >( 'orders/by-date', {}, { provider: 'local' } ).catch(
+			( e: unknown ) => e as object
+		);
+
+		expect( error ).toMatchObject( { code: 'unknown_field', [ NO_RETRY ]: true } );
+	} );
+
+	it( 'marks nothing on a request without options', async () => {
+		mockApiFetch.mockRejectedValue( wpError( 422, 'unknown_field' ) );
+
+		const error = await fetchReport< object >( 'orders/by-date' ).catch(
+			( e: unknown ) => e as object
+		);
+
+		expect( NO_RETRY in error ).toBe( false );
+	} );
+} );

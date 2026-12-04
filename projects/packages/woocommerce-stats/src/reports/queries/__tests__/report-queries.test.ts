@@ -7,6 +7,7 @@ import apiFetch from '@wordpress/api-fetch';
  */
 import { productDetailsQuery } from '../product-details-query';
 import { reportOrderAttributionSummaryQuery } from '../report-order-attribution-summary-query';
+import { reportOrdersQuery } from '../report-orders-query';
 import { reportVisitorsQuery } from '../report-visitors-query';
 
 jest.mock( '@wordpress/api-fetch' );
@@ -106,5 +107,66 @@ describe( 'productDetailsQuery', () => {
 		const queryFn = productDetailsQuery( [ 7 ] ).queryFn as () => Promise< unknown >;
 
 		await expect( queryFn() ).rejects.toThrow( 'rest_forbidden' );
+	} );
+} );
+
+describe( 'reportOrdersQuery', () => {
+	const BOOKINGS = [ { key: 'product_type', value: [ 'booking' ], compare: 'IN' as const } ];
+	// Today's key: options must leave it as it is.
+	const PLAIN_KEY = [
+		'reports',
+		'orders',
+		'2026-06-01',
+		'2026-06-07',
+		'day',
+		undefined,
+		[],
+		'Asia/Taipei',
+	];
+
+	it.each( [
+		[ 'no options', PERIOD, undefined, PLAIN_KEY ],
+		[ 'an empty field list', PERIOD, { reportFields: [] }, PLAIN_KEY ],
+		[
+			'product filters',
+			{ ...PERIOD, filters: BOOKINGS },
+			undefined,
+			[
+				'reports',
+				'orders',
+				'2026-06-01',
+				'2026-06-07',
+				'day',
+				undefined,
+				BOOKINGS,
+				'Asia/Taipei',
+			],
+		],
+		[ 'a provider', PERIOD, { provider: 'wpcom' }, [ ...PLAIN_KEY, { provider: 'wpcom' } ] ],
+		[
+			'fields in any order',
+			PERIOD,
+			{ reportFields: [ 'total_sales', 'orders_no' ] },
+			[ ...PLAIN_KEY, { reportFields: [ 'orders_no', 'total_sales' ] } ],
+		],
+		[
+			'both',
+			PERIOD,
+			{ provider: 'auto', reportFields: [ 'orders_no' ] },
+			[ ...PLAIN_KEY, { provider: 'auto', reportFields: [ 'orders_no' ] } ],
+		],
+	] )( 'keys a request with %s', ( _, params, options, key ) => {
+		expect( reportOrdersQuery( params, options ).queryKey ).toStrictEqual( key );
+	} );
+
+	it( 'requests the report with its options', async () => {
+		mockApiFetch.mockResolvedValue( { data: [], summary: {} } );
+
+		const query = reportOrdersQuery( PERIOD, { provider: 'auto' } );
+		await ( query.queryFn as () => Promise< unknown > )();
+
+		expect( ( mockApiFetch.mock.calls[ 0 ][ 0 ] as { path: string } ).path ).toContain(
+			'provider=auto'
+		);
 	} );
 } );
