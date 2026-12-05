@@ -41,3 +41,8 @@ Several collections are checked by default. The effective configuration works si
 }
 ```
 <!-- end extracted defaults -->
+
+## Related rules
+
+* [`no-empty-collections`](./no-empty-collections.md) - Remove collections if they're empty; may conflict with this rule's requirements.
+* [`prohibit-properties`](./prohibit-properties.md) - Require properties be omitted entirely; may conflict with this rule's requirements.

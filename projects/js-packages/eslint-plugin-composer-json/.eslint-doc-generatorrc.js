@@ -8,10 +8,20 @@ const config = {
 				`./src/rules/${ path.basename( filename, '.md' ) }.js`
 			);
 			if ( defaultOptions !== undefined ) {
+				let defaultOptionsJson = JSON.stringify( defaultOptions, undefined, '\t' );
+
+				// Special comment for this doc.
+				if ( filename.endsWith( '/docs/rules/no-empty-collections.md' ) ) {
+					defaultOptionsJson = defaultOptionsJson.replace(
+						/: false,$/gm,
+						': false,  // Not checked by default to avoid conflict with the `require-properties` defaults.'
+					);
+				}
+
 				content = content.replace(
 					/<!-- begin extracted defaults -->.*<!-- end extracted defaults -->/s,
 					// prettier-ignore
-					`<!-- begin extracted defaults -->\n\`\`\`js\n${ JSON.stringify( defaultOptions, undefined, '\t' ) }\n\`\`\`\n<!-- end extracted defaults -->`
+					`<!-- begin extracted defaults -->\n\`\`\`js\n${ defaultOptionsJson }\n\`\`\`\n<!-- end extracted defaults -->`
 				);
 			}
 		} catch {

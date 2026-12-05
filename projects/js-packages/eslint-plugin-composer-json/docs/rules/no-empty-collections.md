@@ -8,6 +8,8 @@
 
 <!-- end auto-generated rule header -->
 
+Note that properties that are not collections (objects or arrays) are not checked. No error is raised.
+
 ## Options
 
 The options object specifies the collections to check, with keys being the collection path (e.g. `requires` or `extra.foo.bar`) and values being a boolean.
@@ -18,7 +20,7 @@ Several collections are checked by default. The effective configuration works si
 ```js
 {
 	"archive": true,
-	"authors": false,
+	"authors": false,  // Not checked by default to avoid conflict with the `require-properties` defaults.
 	"autoload": true,
 	"autoload.psr-4": true,
 	"autoload.psr-0": true,
@@ -60,3 +62,8 @@ Several collections are checked by default. The effective configuration works si
 }
 ```
 <!-- end extracted defaults -->
+
+## Related rules
+
+* [`prohibit-properties`](./prohibit-properties.md) - Require properties be omitted entirely.
+* [`require-properties`](./require-properties.md) - Require properties be present; may conflict with this rule's removals.

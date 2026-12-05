@@ -115,3 +115,7 @@ Several collections are sorted by default. The effective configuration works sim
 }
 ```
 <!-- end extracted defaults -->
+
+## Related rules
+
+* [`order-properties`](./order-properties.md) - Sort the top-level object's properties.
