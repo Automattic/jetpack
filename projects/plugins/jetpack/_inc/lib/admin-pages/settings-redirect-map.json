@@ -23,6 +23,7 @@
 		"googleAnalyticsPanel": "Automattic\\Jetpack\\My_Jetpack\\Google_Analytics_Settings::is_available().",
 		"googleAnalyticsUpgrade": "Automattic\\Jetpack\\My_Jetpack\\Main_Features::offers_google_analytics_upgrade() (script data myJetpack.googleAnalyticsUpgrade): the plan lacks Google Analytics and Features lists it with the host's Upgrade, so the Traffic tab drops its upsell. Its value is the destination, which searches Features for the row's translated name; the destinations below show the English term.",
 		"googleAnalyticsCard": "Jetpack_Settings_React_Page::has_plan_card( 'google-analytics', 'googleAnalytics' ): the Traffic tab's Google Analytics card shows its settings (the plan includes Google Analytics) or its upsell. False on a plan without it where the host answers jetpack_feature_upgrade with an empty `url` (siteData.hostUpgradeUrls.googleAnalytics is ''): it sells nothing there, the card renders nothing, and get_remaining_tabs() doesn't keep Traffic for it.",
+		"adsModuleAvailable": "The wordads module is in Jetpack::get_available_modules(). Without it there is no Ads card, and get_remaining_tabs() keeps no Monetize tab.",
 		"adsCard": "Jetpack_Settings_React_Page::has_plan_card( 'wordads', 'ads' ): the same for the Monetize tab's Ads card and siteData.hostUpgradeUrls.ads, which WPCOM_Feature_Upgrades::filter_monetize_upgrade() empties on staging and fully managed agency sites.",
 		"settingsTabsLeft": "Jetpack_Settings_React_Page::get_remaining_tabs() lists a tab (siteData.settingsTabs), so Settings keeps its sidebar entry. Without one, the entry is hidden."
 	},
@@ -172,11 +173,10 @@
 					"alreadyRedirects": true
 				},
 				{
-					"when": { "adsCard": false },
-					"destination": "admin.php?page=my-jetpack#/features",
-					"alreadyRedirects": true
+					"when": { "adsModuleAvailable": true, "adsCard": true },
+					"pending": [ "monetize-page" ]
 				},
-				{ "pending": [ "monetize-page" ] }
+				{ "destination": "admin.php?page=my-jetpack#/features", "alreadyRedirects": true }
 			],
 			"outsideRepo": [ "wpcom: help search key" ]
 		},
