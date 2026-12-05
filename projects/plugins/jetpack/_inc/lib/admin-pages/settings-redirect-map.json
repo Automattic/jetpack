@@ -171,9 +171,13 @@
 					"destinationFrom": "Jetpack_Ads_Settings_Home::get_url()",
 					"alreadyRedirects": true
 				},
+				{
+					"when": { "adsCard": false },
+					"destination": "admin.php?page=my-jetpack#/features",
+					"alreadyRedirects": true
+				},
 				{ "pending": [ "monetize-page" ] }
 			],
-			"note": "Where adsCard is false the Monetize tab is gone, but nothing redirects this route yet: it opens an empty page there, and needs a destination.",
 			"outsideRepo": [ "wpcom: help search key" ]
 		},
 		{
