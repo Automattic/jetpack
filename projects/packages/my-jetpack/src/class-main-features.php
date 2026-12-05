@@ -139,7 +139,7 @@ class Main_Features {
 				),
 				// WordPress.com does not sell the bundles that the history line names.
 				'paid_highlights'  => array_merge(
-					$is_wpcom_platform ? array() : array( __( '30 days of history with VaultPress Backup or Jetpack Security, a full year with Jetpack Complete', 'jetpack-my-jetpack' ) ),
+					$is_wpcom_platform ? array() : array( self::get_activity_log_history_line() ),
 					array( __( 'Filter events by activity type and date range', 'jetpack-my-jetpack' ) )
 				),
 				'delivery'         => array(
@@ -429,6 +429,7 @@ class Main_Features {
 				),
 				'plans'            => array( 'growth', 'pro', 'complete' ),
 				// Every WordPress.com plan can run a paid newsletter; the plan sets the fee.
+				// jetpack-mu-wpcom's WPCOM_Feature_Definitions steps aside on this value: remove it together with the copy branches.
 				'paid_feature'     => $is_wpcom_platform ? 'recurring-payments' : '',
 			),
 			'podcast'           => array(
@@ -652,22 +653,29 @@ class Main_Features {
 	 * @return array<string, array<string, mixed>> The catalog's slugs, with any valid host values.
 	 */
 	private static function apply_host_changes( array $definitions ) {
-		if ( ! has_filter( 'jetpack_my_jetpack_feature_definitions' ) ) {
+		static $applying = false;
+
+		if ( $applying || ! has_filter( 'jetpack_my_jetpack_feature_definitions' ) ) {
 			return $definitions;
 		}
 
-		/**
-		 * Filters the My Jetpack › Features catalog, so a host can describe a feature the way it sells it.
-		 *
-		 * Only `description`, `long_description`, `paid_feature` ('' for none) and the string lists `free_highlights` and
-		 * `paid_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
-		 * Runs on every read of the catalog, often several times a request, so a callback should do no lookups.
-		 *
-		 * @since $$next-version$$
-		 *
-		 * @param array<string, array<string, mixed>> $definitions Feature definitions keyed by feature slug, as Main_Features::get_feature_definitions() describes them.
-		 */
-		$filtered = apply_filters( 'jetpack_my_jetpack_feature_definitions', $definitions );
+		$applying = true;
+		try {
+			/**
+			 * Filters the My Jetpack › Features catalog, so a host can describe a feature the way it sells it.
+			 *
+			 * Only `description`, `long_description`, `paid_feature` ('' for none) and the string lists `free_highlights` and
+			 * `paid_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
+			 * Runs on every read of the catalog, so a callback should do no lookups. A read of My Jetpack's features or products from inside it gets the catalog as built.
+			 *
+			 * @since $$next-version$$
+			 *
+			 * @param array<string, array<string, mixed>> $definitions Feature definitions keyed by feature slug, as Main_Features::get_feature_definitions() describes them.
+			 */
+			$filtered = apply_filters( 'jetpack_my_jetpack_feature_definitions', $definitions );
+		} finally {
+			$applying = false;
+		}
 
 		if ( ! is_array( $filtered ) ) {
 			return $definitions;
@@ -1449,7 +1457,8 @@ class Main_Features {
 				// Read even without Jetpack, whose module list would otherwise say so.
 				'needs_account'    => ! empty( $definition['needs_account'] ),
 			);
-			if ( 'activity-log' === $slug && ! $local && ! ( new Host() )->is_wpcom_platform() ) {
+			// Only the catalog's own line follows pricing: a host may have replaced or removed it.
+			if ( 'activity-log' === $slug && ! $local && self::get_activity_log_history_line() === ( $feature['paid_highlights'][0] ?? null ) ) {
 				if ( true === ( Products\Pro::get_pricing_for_ui()['catalog_available'] ?? false ) ) {
 					$feature['paid_highlights'][0] = __( '30 days of history with VaultPress Backup or Jetpack Pro, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
 				} elseif ( false === ( Products\Security::get_pricing_for_ui()['available'] ?? null ) ) {
@@ -1470,6 +1479,15 @@ class Main_Features {
 		);
 
 		return $features;
+	}
+
+	/**
+	 * The Activity Log history line the catalog lists, which get_features() swaps for the bundles on sale.
+	 *
+	 * @return string
+	 */
+	private static function get_activity_log_history_line() {
+		return __( '30 days of history with VaultPress Backup or Jetpack Security, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
 	}
 
 	/**
