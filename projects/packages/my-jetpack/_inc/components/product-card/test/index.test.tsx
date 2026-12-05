@@ -6,6 +6,8 @@ let mockStatus = 'can_upgrade';
 let mockHostPurchaseUrl: string | undefined;
 let mockModules: Record< string, Partial< MyJetpackModule > > = {};
 let mockModulesLoaded = true;
+let mockProductLoading = false;
+let mockHostMaySell = false;
 const mockGetJetpackModules = jest.fn( () => mockModules );
 
 jest.mock( '../../../data/products/use-product', () => () => ( {
@@ -15,8 +17,9 @@ jest.mock( '../../../data/products/use-product', () => () => ( {
 		manageUrl: 'https://example.org/manage',
 		purchaseUrl: 'https://example.org/purchase',
 		hostPurchaseUrl: mockHostPurchaseUrl,
+		hostMaySell: mockHostMaySell,
 	},
-	isLoading: false,
+	isLoading: mockProductLoading,
 	isRefetching: false,
 } ) );
 jest.mock( '../../../data/products/use-products-by-ownership', () => () => ( {
@@ -90,6 +93,8 @@ describe( 'ProductCard, for a product whose module the plan cannot run', () => {
 	beforeEach( () => {
 		mockModules = { videopress: notSupported };
 		mockModulesLoaded = true;
+		mockProductLoading = false;
+		mockHostMaySell = false;
 		mockGetJetpackModules.mockClear();
 	} );
 
@@ -141,14 +146,25 @@ describe( 'ProductCard, for a product whose module the plan cannot run', () => {
 		expect( mockGetJetpackModules ).not.toHaveBeenCalled();
 	} );
 
-	it( 'holds its actions until the module list says whether the plan locks it', () => {
+	it( 'asks for the module list while the products request is still out, where a host may sell the product', () => {
+		mockStatus = 'can_upgrade';
+		mockHostPurchaseUrl = undefined;
+		mockHostMaySell = true;
+		mockProductLoading = true;
+		renderCard();
+
+		expect( mockGetJetpackModules ).toHaveBeenCalled();
+	} );
+
+	it( 'keeps its own actions while the module list loads', () => {
 		mockStatus = 'can_upgrade';
 		mockHostPurchaseUrl = hostUrl;
 		mockModules = {};
 		mockModulesLoaded = false;
 		renderCard();
 
-		expect( screen.queryByRole( 'link' ) ).not.toBeInTheDocument();
+		expect( hrefOf( 'Upgrade' ) ).toBe( 'https://example.org/purchase' );
+		expect( hrefOf( 'View' ) ).toBe( 'https://example.org/manage' );
 		expect( screen.queryByText( locked ) ).not.toBeInTheDocument();
 	} );
 } );

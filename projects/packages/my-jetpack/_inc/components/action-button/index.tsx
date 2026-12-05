@@ -22,8 +22,6 @@ type ActionButtonProps = {
 	className?: string;
 	tracksIdentifier?: `${ string }_${ string }`;
 	labelSuffixId?: string;
-	// Busy while the caller waits on something that could replace the action.
-	isPending?: boolean;
 };
 
 const ActionButton: FC< ActionButtonProps > = ( {
@@ -35,23 +33,17 @@ const ActionButton: FC< ActionButtonProps > = ( {
 	className,
 	tracksIdentifier,
 	labelSuffixId,
-	isPending = false,
 } ) => {
 	const [ isDropdownOpen, setIsDropdownOpen ] = useState( false );
 	const [ currentAction, setCurrentAction ] = useState< SecondaryButtonProps >( {} );
 	const dropdownRef = useRef( null );
 	const chevronRef = useRef( null );
 	const { recordEvent } = useAnalytics();
-	const {
-		action,
-		isBusy: isActionBusy,
-		forcedOffReason,
-	} = useProductStatusAction( slug, {
+	const { action, isBusy, forcedOffReason } = useProductStatusAction( slug, {
 		primaryActionOverride,
 		fixSiteConnectionHandler,
 		tracksIdentifier,
 	} );
-	const isBusy = isActionBusy || isPending;
 
 	const hasAdditionalActions = additionalActions?.length > 0;
 	const labelledBy = `${ getActionButtonId( slug ) } ${ labelSuffixId || '' }`.trim();

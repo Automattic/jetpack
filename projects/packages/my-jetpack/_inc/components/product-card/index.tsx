@@ -88,10 +88,8 @@ const ProductCard: FC< ProductCardProps > = props => {
 	const isAbsent =
 		status === PRODUCT_STATUSES.ABSENT || status === PRODUCT_STATUSES.ABSENT_WITH_PLAN;
 	const isPurchaseRequired = status === PRODUCT_STATUSES.NEEDS_PLAN;
-	const { lock: planLock, isPending: isLockPending } = usePlanLock(
-		slug,
-		__( 'Activate', 'jetpack-my-jetpack' )
-	);
+	// The card keeps its own actions while the lock is still unknown, and swaps when it arrives.
+	const { lock: planLock } = usePlanLock( slug, __( 'Activate', 'jetpack-my-jetpack' ) );
 	// A product that needs a plan keeps the card's own offer of one.
 	const lock = isPurchaseRequired ? null : planLock;
 	const lockReasonId = useId();
@@ -144,10 +142,6 @@ const ProductCard: FC< ProductCardProps > = props => {
 			label: __( 'View', 'jetpack-my-jetpack' ),
 			onClick: manageHandler,
 		};
-	}
-
-	if ( secondaryAction && isLockPending ) {
-		secondaryAction = { ...secondaryAction, disabled: true };
 	}
 
 	/**
@@ -272,7 +266,6 @@ const ProductCard: FC< ProductCardProps > = props => {
 								setIsActionLoading={ setIsActionLoading }
 								tracksIdentifier="product_card"
 								labelSuffixId={ getProductCardTitleId( slug ) }
-								isPending={ isLockPending }
 							/>
 							{ secondaryAction && ! secondaryAction?.positionFirst && admin && (
 								<SecondaryButton { ...secondaryAction } />
