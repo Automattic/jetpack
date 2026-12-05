@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import clsx from 'clsx';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { PRODUCT_STATUSES } from '../../constants';
 import { useAllProducts } from '../../data/products/use-all-products';
 import useProductsByOwnership from '../../data/products/use-products-by-ownership';
@@ -13,6 +13,7 @@ import ActionButton from '../action-button';
 import SecondaryButton from '../action-button/secondary-button';
 import Card from '../card';
 import LoadingBlock from '../loading-block';
+import usePlanLock from '../product-cards-section/overview-item/use-plan-lock';
 import PriceComponent from './pricing-component';
 import RecommendationActions from './recommendation-actions';
 import Status from './status';
@@ -87,6 +88,13 @@ const ProductCard: FC< ProductCardProps > = props => {
 	const isAbsent =
 		status === PRODUCT_STATUSES.ABSENT || status === PRODUCT_STATUSES.ABSENT_WITH_PLAN;
 	const isPurchaseRequired = status === PRODUCT_STATUSES.NEEDS_PLAN;
+	const { lock: planLock, isPending: isLockPending } = usePlanLock(
+		slug,
+		__( 'Activate', 'jetpack-my-jetpack' )
+	);
+	// A product that needs a plan keeps the card's own offer of one.
+	const lock = isPurchaseRequired ? null : planLock;
+	const lockReasonId = useId();
 
 	const containerClassName = clsx( {
 		[ styles.plugin_absent ]: isAbsent,
@@ -136,6 +144,10 @@ const ProductCard: FC< ProductCardProps > = props => {
 			label: __( 'View', 'jetpack-my-jetpack' ),
 			onClick: manageHandler,
 		};
+	}
+
+	if ( secondaryAction && isLockPending ) {
+		secondaryAction = { ...secondaryAction, disabled: true };
 	}
 
 	/**
@@ -227,8 +239,27 @@ const ProductCard: FC< ProductCardProps > = props => {
 						isInstallingStandalone={ false }
 						isOwned={ isOwned }
 						suppressNeedsAttention={ slug === 'protect' }
+						lockedReason={ lock?.reason }
+						id={ lockReasonId }
 					/>
-					{ admin && (
+					{ admin && lock && (
+						<div className={ styles.buttons }>
+							<SecondaryButton
+								label={ lock.actionLabel }
+								disabled
+								aria-describedby={ lockReasonId }
+							/>
+							{ lock.upgrade && (
+								<SecondaryButton
+									variant="primary"
+									label={ lock.upgrade.label }
+									href={ lock.upgrade.href }
+									onClick={ lock.upgrade.onClick }
+								/>
+							) }
+						</div>
+					) }
+					{ admin && ! lock && (
 						<div className={ clsx( styles.buttons, isForcedOff && styles[ 'is-forced-off' ] ) }>
 							{ secondaryAction && secondaryAction?.positionFirst && (
 								<SecondaryButton { ...secondaryAction } />
@@ -241,6 +272,7 @@ const ProductCard: FC< ProductCardProps > = props => {
 								setIsActionLoading={ setIsActionLoading }
 								tracksIdentifier="product_card"
 								labelSuffixId={ getProductCardTitleId( slug ) }
+								isPending={ isLockPending }
 							/>
 							{ secondaryAction && ! secondaryAction?.positionFirst && admin && (
 								<SecondaryButton { ...secondaryAction } />

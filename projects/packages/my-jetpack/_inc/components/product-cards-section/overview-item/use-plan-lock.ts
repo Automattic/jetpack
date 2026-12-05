@@ -21,13 +21,13 @@ type PlanLockState = {
 };
 
 /**
- * What a product's Overview item shows while the plan, which a host answers for, keeps the product off.
+ * What a product's Overview item or card shows while the plan, which a host answers for, keeps the product off.
  *
- * @param {JetpackModuleWithCard} slug        - The product slug.
- * @param {string}                actionLabel - The label of the action that would switch the product on.
+ * @param {JetpackModule} slug        - The product slug.
+ * @param {string}        actionLabel - The label of the action that would switch the product on.
  * @return {PlanLockState} The lock, null when the plan does not keep the product off, and whether that is still unknown.
  */
-const usePlanLock = ( slug: JetpackModuleWithCard, actionLabel: string ): PlanLockState => {
+const usePlanLock = ( slug: JetpackModule, actionLabel: string ): PlanLockState => {
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
 	const { recordEvent } = useAnalytics();
 	const hostUrl = detail?.hostPurchaseUrl;
