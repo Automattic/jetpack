@@ -161,7 +161,7 @@ class Jetpack_Settings_React_Page_Test extends WP_UnitTestCase {
 			self::markTestSkipped( 'With wpcomsh active, plan features come from Atomic purchases, which the suite cannot set.' );
 		}
 
-		$modules              = array_fill_keys( array_merge( $site['modules'], array( 'monetize' ) ), '1.0' );
+		$modules              = array_fill_keys( array_merge( $site['modules'] ?? array(), array( 'monetize' ) ), '1.0' );
 		$this->moved_out_site = array(
 			'active_modules' => Jetpack_Options::get_option( 'active_modules' ),
 			'protect_page'   => $GLOBALS['wp_actions']['jetpack_protect_dashboard_initialized'] ?? null,
