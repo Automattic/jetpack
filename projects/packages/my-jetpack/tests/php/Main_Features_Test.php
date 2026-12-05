@@ -1350,11 +1350,10 @@ class Main_Features_Test extends TestCase {
 		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
 		try {
 			$features = array_column( Main_Features::get_features(), null, 'slug' );
+			$this->assertSame( array( 'A year of history on every plan' ), $features['activity-log']['paid_highlights'] );
 		} finally {
 			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
 		}
-
-		$this->assertSame( array( 'A year of history on every plan' ), $features['activity-log']['paid_highlights'] );
 	}
 
 	public function test_activity_log_names_no_bundle_on_wpcom() {
