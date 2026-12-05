@@ -21,21 +21,25 @@ type PlanLockState = {
 };
 
 /**
- * What a product's Overview item shows while the plan, which a host answers for, keeps the product off.
+ * What a product's Overview item or card shows while the plan, which a host answers for, keeps the product off.
  *
- * @param {JetpackModuleWithCard} slug        - The product slug.
- * @param {string}                actionLabel - The label of the action that would switch the product on.
+ * @param {JetpackModule} slug        - The product slug.
+ * @param {string}        actionLabel - The label of the action that would switch the product on.
  * @return {PlanLockState} The lock, null when the plan does not keep the product off, and whether that is still unknown.
  */
-const usePlanLock = ( slug: JetpackModuleWithCard, actionLabel: string ): PlanLockState => {
+const usePlanLock = ( slug: JetpackModule, actionLabel: string ): PlanLockState => {
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
 	const { recordEvent } = useAnalytics();
 	const hostUrl = detail?.hostPurchaseUrl;
 	const moduleSlug = getProductModules()[ slug ] || slug;
+	// Until the products request answers, the page's data only says a host may sell it: ask then too, so the two requests overlap.
+	const mayModuleLock = isProductLoading
+		? Boolean( detail?.hostMaySell )
+		: canModuleLockProduct( detail );
 	// Only the Jetpack plugin serves the module list.
 	const asksModule =
 		( JETPACK_MODULES as readonly string[] ).includes( moduleSlug ) &&
-		canModuleLockProduct( detail ) &&
+		mayModuleLock &&
 		isJetpackPluginActive();
 	const { $module, isPending: isModulePending } = useSelect(
 		select => {
