@@ -139,7 +139,7 @@ class Main_Features {
 				),
 				// WordPress.com does not sell the bundles that the history line names.
 				'paid_highlights'  => array_merge(
-					$is_wpcom_platform ? array() : array( __( '30 days of history with VaultPress Backup or Jetpack Security, a full year with Jetpack Complete', 'jetpack-my-jetpack' ) ),
+					$is_wpcom_platform ? array() : array( self::get_activity_log_history_line() ),
 					array( __( 'Filter events by activity type and date range', 'jetpack-my-jetpack' ) )
 				),
 				'delivery'         => array(
@@ -1449,7 +1449,8 @@ class Main_Features {
 				// Read even without Jetpack, whose module list would otherwise say so.
 				'needs_account'    => ! empty( $definition['needs_account'] ),
 			);
-			if ( 'activity-log' === $slug && ! $local && ! ( new Host() )->is_wpcom_platform() ) {
+			// Only the catalog's own line follows pricing: a host may have replaced or removed it.
+			if ( 'activity-log' === $slug && ! $local && self::get_activity_log_history_line() === ( $feature['paid_highlights'][0] ?? null ) ) {
 				if ( true === ( Products\Pro::get_pricing_for_ui()['catalog_available'] ?? false ) ) {
 					$feature['paid_highlights'][0] = __( '30 days of history with VaultPress Backup or Jetpack Pro, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
 				} elseif ( false === ( Products\Security::get_pricing_for_ui()['available'] ?? null ) ) {
@@ -1470,6 +1471,15 @@ class Main_Features {
 		);
 
 		return $features;
+	}
+
+	/**
+	 * The Activity Log history line the catalog lists, which get_features() swaps for the bundles on sale.
+	 *
+	 * @return string
+	 */
+	private static function get_activity_log_history_line() {
+		return __( '30 days of history with VaultPress Backup or Jetpack Security, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
 	}
 
 	/**

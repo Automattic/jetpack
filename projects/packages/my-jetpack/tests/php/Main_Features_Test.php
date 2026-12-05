@@ -1297,6 +1297,22 @@ class Main_Features_Test extends TestCase {
 		$this->assertSame( ! $available, false !== strpos( $copy, 'Jetpack Security' ) );
 	}
 
+	/**
+	 * The history line follows pricing only while it is the catalog's own, never a line a host put first.
+	 */
+	public function test_activity_log_keeps_a_host_first_line() {
+		$this->set_pro_available( true );
+		$host = static function ( $definitions ) {
+			$definitions['activity-log']['paid_highlights'] = array( 'A year of history on every plan' );
+			return $definitions;
+		};
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		$features = array_column( Main_Features::get_features(), null, 'slug' );
+		remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+
+		$this->assertSame( array( 'A year of history on every plan' ), $features['activity-log']['paid_highlights'] );
+	}
+
 	public function test_activity_log_names_no_bundle_on_wpcom() {
 		$features = $this->on_host(
 			true,
