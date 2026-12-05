@@ -8,7 +8,6 @@ import {
 } from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
-	WIDGET_ROW_LIMIT,
 	WidgetRoot,
 	aiCompaniesCsvExporter,
 	describeError,
@@ -22,7 +21,7 @@ import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import { OTHER_COMPANIES_ID, buildCompanyRows } from './build-company-rows';
+import { OTHER_COMPANIES_ID, buildCompanyRows, buildOtherCompaniesRow } from './build-company-rows';
 import styles from './style.module.css';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { ComponentProps } from 'react';
@@ -56,10 +55,7 @@ function TopAiCompaniesInner() {
 	const isRangeTooLong = isEdgeWindowTooLong( reportParams );
 	// A window too long to request still holds the previous window's rows as placeholder data.
 	const companies = isRangeTooLong ? undefined : comparisonRows?.rows;
-	const rows = useMemo(
-		() => buildCompanyRows( companies ?? [], WIDGET_ROW_LIMIT ),
-		[ companies ]
-	);
+	const rows = useMemo( () => buildCompanyRows( companies ?? [] ), [ companies ] );
 
 	// On a post's page the rows count that post, and the report and its CSV would count the site.
 	const isPostScoped = toPostId( reportParams.post_id ) > 0;
@@ -123,6 +119,7 @@ function TopAiCompaniesInner() {
 				}
 				columns={ columns }
 				drillDown={ drillDown }
+				overflowRow={ buildOtherCompaniesRow }
 			/>
 		</div>
 	);

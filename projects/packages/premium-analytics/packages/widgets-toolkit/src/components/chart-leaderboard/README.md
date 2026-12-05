@@ -41,6 +41,8 @@ Pass `error` as `describeError()` builds it, so an access-denied failure offers 
 
 Rows may carry `children`. With a `drillDown` (`backLabel`, `rowAriaLabel`) every such row becomes a button that shows its children under a back link, headed by the row's `childrenLabel` when it has one, any number of levels deep; the selection heals itself when the settled data no longer backs it, and a widget whose rows change under a control of its own resets it by giving the leaderboard a `key`.
 
+With `overflowRow`, the rows the tile has no room for fold into one row the widget builds from them, such as an "Other" row that opens onto them. The tile's height then decides how many rows show, so `maxRows` no longer applies, and a row marked `pinned: 'end'` stays last, after the fold.
+
 The rest of this document covers the chart on its own.
 
 ## Features

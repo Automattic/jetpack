@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 /**
  * Internal dependencies
  */
+import { mockLeaderboardLayout } from '../../../../../../tests/js/leaderboard-layout-test-utils';
 import { setMockRouteSearch } from '../../../../../../tests/js/route-test-utils';
 import { WIDGET_ROW_LIMIT } from '../../../constants/rows';
 import { describeError } from '../../../helpers/describe-error';
@@ -198,6 +199,48 @@ describe( 'Leaderboard', () => {
 		await userEvent.click( screen.getByRole( 'button', { name: 'View all referrers' } ) );
 
 		expect( screen.getByText( 'Direct' ) ).toBeInTheDocument();
+	} );
+
+	it( 'folds the rows the tile has no room for into the row overflowRow builds, and opens it', async () => {
+		const layout = mockLeaderboardLayout( 3 );
+		const rows = Array.from( { length: 6 }, ( _, index ) => ( {
+			id: `row-${ index }`,
+			label: `Row ${ index }`,
+			value: 60 - index,
+		} ) );
+		const overflowRow = ( hidden: LeaderboardRowInput[] ): LeaderboardRowInput => ( {
+			id: 'other',
+			label: `${ hidden.length } more`,
+			value: hidden.reduce( ( sum, row ) => sum + row.value, 0 ),
+			children: hidden,
+		} );
+		renderLeaderboard(
+			<Leaderboard
+				rows={ rows }
+				status={ READY }
+				maxRows={ 2 }
+				overflowRow={ overflowRow }
+				drillDown={ {
+					backLabel: 'All rows',
+					backAriaLabel: 'View all rows',
+					rowAriaLabel: row => `View ${ row.label }`,
+				} }
+			/>
+		);
+
+		// The tile's height decides, not maxRows: two rows and the fold fit.
+		expect( screen.getByText( 'Row 1' ) ).toBeVisible();
+		expect( screen.getByText( 'Row 2' ) ).not.toBeVisible();
+
+		await userEvent.click( screen.getByRole( 'button', { name: 'View 4 more' } ) );
+
+		expect( screen.getByText( 'Row 2' ) ).toBeVisible();
+		expect( screen.queryByText( 'Row 0' ) ).not.toBeInTheDocument();
+
+		await userEvent.click( screen.getByRole( 'button', { name: 'View all rows' } ) );
+
+		expect( screen.getByText( 'Row 0' ) ).toBeVisible();
+		layout.mockRestore();
 	} );
 
 	describe( 'when the drilled row leaves the data', () => {
