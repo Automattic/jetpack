@@ -8,6 +8,7 @@
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\My_Jetpack\Google_Analytics_Settings;
 use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
 use Automattic\Jetpack\My_Jetpack\Main_Features;
@@ -287,13 +288,13 @@ class Jetpack_Settings_React_Page extends Jetpack_Admin_Page {
 		$has_stats_page = Stats_Options::get_option( 'enable_odyssey_stats' ) || $has_stats_v2;
 		if (
 			( ! $has_seo_page && $has_any( array( 'seo-tools', 'canonical-urls', 'verification-tools', 'sitemaps' ) ) )
-			|| ( ( new Host() )->is_woa_site() && ! $has_analytics_panel && ! self::is_google_analytics_upgrade_in_features() )
+			|| ( ( new Host() )->is_woa_site() && ! $has_analytics_panel && ! self::is_google_analytics_upgrade_in_features() && self::has_plan_card( 'google-analytics', 'googleAnalytics' ) )
 			|| ( ! $has_stats_page && $has_any( array( 'stats' ) ) )
 		) {
 			$tabs[] = 'traffic';
 		}
 
-		if ( $has_any( array( 'wordads' ) ) && ! Jetpack_Ads_Settings_Home::is_moved_off_settings() ) {
+		if ( $has_any( array( 'wordads' ) ) && ! Jetpack_Ads_Settings_Home::is_moved_off_settings() && self::has_plan_card( 'wordads', 'ads' ) ) {
 			$tabs[] = 'earn';
 		}
 
@@ -307,6 +308,18 @@ class Jetpack_Settings_React_Page extends Jetpack_Admin_Page {
 	 */
 	private static function is_google_analytics_upgrade_in_features() {
 		return method_exists( Main_Features::class, 'offers_google_analytics_upgrade' ) && Main_Features::offers_google_analytics_upgrade();
+	}
+
+	/**
+	 * Whether a plan feature's card has anything to show, as SettingsCard decides it: an upsell, or its settings on a plan with the feature.
+	 *
+	 * @param string $feature The plan feature.
+	 * @param string $upgrade The card's key in Jetpack_Redux_State_Helper::get_host_upgrade_urls().
+	 * @return bool
+	 */
+	private static function has_plan_card( $feature, $upgrade ) {
+		// An empty URL is a host that sells nothing here, which leaves the card no upsell.
+		return '' !== Jetpack_Redux_State_Helper::get_host_upgrade_urls()[ $upgrade ] || Current_Plan::supports( $feature );
 	}
 
 	/**
