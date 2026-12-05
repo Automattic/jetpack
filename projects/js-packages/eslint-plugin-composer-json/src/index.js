@@ -10,10 +10,10 @@ import uniqueDependencies from './rules/unique-dependencies.js';
 const rules = [
 	noEmptyCollections,
 	orderProperties,
+	prohibitProperties,
 	requireProperties,
 	sortCollections,
 	uniqueDependencies,
-	...prohibitProperties,
 ];
 
 const plugin = {

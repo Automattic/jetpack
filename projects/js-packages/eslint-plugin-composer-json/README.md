@@ -31,22 +31,10 @@ npm i --save-dev eslint-plugin-composer-json
 | :--------------------------------------------------------- | :---------------------------------------------------------------------------- | :- | :- | :- |
 | [no-empty-collections](docs/rules/no-empty-collections.md) | disallow empty collections.                                                   | ✅  | 🔧 |    |
 | [order-properties](docs/rules/order-properties.md)         | enforce that package properties are declared in a consistent order.           | ✅  | 🔧 |    |
+| [prohibit-properties](docs/rules/prohibit-properties.md)   | require that properties be omitted.                                           | ✅  | 🔧 |    |
 | [require-properties](docs/rules/require-properties.md)     | require that properties be present.                                           | ✅  | 🔧 | 💡 |
 | [sort-collections](docs/rules/sort-collections.md)         | require that various collections are sorted.                                  | ✅  | 🔧 |    |
 | [unique-dependencies](docs/rules/unique-dependencies.md)   | requires that dependencies aren't listed in both `require` and `require-dev`. | ✅  | 🔧 |    |
-
-### Prohibit properties
-
-This group of rules allows you to prohibit certain top-level properties, which are recognized by Composer but normally should not be set in `composer.json`.
-
-| Name                                                             | Description                                       | 💼 | 🔧 | 💡 |
-| :--------------------------------------------------------------- | :------------------------------------------------ | :- | :- | :- |
-| [prohibit-default-branch](docs/rules/prohibit-default-branch.md) | require the `default-branch` property be omitted. | ✅  | 🔧 |    |
-| [prohibit-dist](docs/rules/prohibit-dist.md)                     | require the `dist` property be omitted.           | ✅  | 🔧 |    |
-| [prohibit-include-path](docs/rules/prohibit-include-path.md)     | require the `include-path` property be omitted.   | ✅  |    |    |
-| [prohibit-source](docs/rules/prohibit-source.md)                 | require the `source` property be omitted.         | ✅  | 🔧 |    |
-| [prohibit-target-dir](docs/rules/prohibit-target-dir.md)         | require the `target-dir` property be omitted.     | ✅  |    |    |
-| [prohibit-version](docs/rules/prohibit-version.md)               | require the `version` property be omitted.        | ✅  | 🔧 |    |
 
 <!-- end auto-generated rules list -->
 
