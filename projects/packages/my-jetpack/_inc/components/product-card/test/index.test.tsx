@@ -108,11 +108,11 @@ describe( 'ProductCard, for a product whose module the plan cannot run', () => {
 		mockHostPurchaseUrl = url;
 		renderCard();
 
-		const activate = screen.getByRole( 'button', { name: 'Activate' } );
+		const activate = screen.getByRole( 'button', { name: 'Activate VideoPress' } );
 		expect( isDisabled( activate ) ).toBe( true );
 		expect( activate ).toHaveAccessibleDescription( locked );
 		expect( screen.queryByText( 'Active' ) ).not.toBeInTheDocument();
-		expect( hrefOf( 'Upgrade' ) ).toBe( url || null );
+		expect( hrefOf( 'Upgrade VideoPress' ) ).toBe( url || null );
 		expect( screen.queryByText( 'View' ) ).not.toBeInTheDocument();
 	} );
 

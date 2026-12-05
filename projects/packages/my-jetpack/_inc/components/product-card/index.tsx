@@ -93,6 +93,10 @@ const ProductCard: FC< ProductCardProps > = props => {
 	// A product that needs a plan keeps the card's own offer of one.
 	const lock = isPurchaseRequired ? null : planLock;
 	const lockReasonId = useId();
+	// As ActionButton does, so a locked card's buttons are named after the product too.
+	const lockLabelledBy = ( id: string ) => `${ id } ${ getProductCardTitleId( slug ) }`;
+	const lockActionId = `${ lockReasonId }-action`;
+	const lockUpgradeId = `${ lockReasonId }-upgrade`;
 
 	const containerClassName = clsx( {
 		[ styles.plugin_absent ]: isAbsent,
@@ -239,12 +243,16 @@ const ProductCard: FC< ProductCardProps > = props => {
 					{ admin && lock && (
 						<div className={ styles.buttons }>
 							<SecondaryButton
+								id={ lockActionId }
+								aria-labelledby={ lockLabelledBy( lockActionId ) }
 								label={ lock.actionLabel }
 								disabled
 								aria-describedby={ lockReasonId }
 							/>
 							{ lock.upgrade && (
 								<SecondaryButton
+									id={ lockUpgradeId }
+									aria-labelledby={ lockLabelledBy( lockUpgradeId ) }
 									variant="primary"
 									label={ lock.upgrade.label }
 									href={ lock.upgrade.href }
