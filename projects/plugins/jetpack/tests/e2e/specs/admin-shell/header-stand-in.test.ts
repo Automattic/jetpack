@@ -119,11 +119,13 @@ function expectHeldHeader( slug: string, header: Declared[ 'header' ], frames: H
  */
 async function firstVisit( page: Page, slug: string ): Promise< HeaderFrame[] > {
 	await openMember( page, HOST );
-	await page.evaluate( () =>
-		Object.keys( localStorage )
-			.filter( key => key.startsWith( 'jetpack-admin-shell-header:' ) )
-			.forEach( key => localStorage.removeItem( key ) )
-	);
+	await page.evaluate( () => {
+		for ( const area of [ localStorage, sessionStorage ] ) {
+			Object.keys( area )
+				.filter( key => key.startsWith( 'jetpack-admin-shell-header:' ) )
+				.forEach( key => area.removeItem( key ) );
+		}
+	} );
 	await page.reload();
 	await waitForShown( page, HOST );
 	await expect.poll( () => hasSavedHeader( page, HOST ) ).toBe( true );
