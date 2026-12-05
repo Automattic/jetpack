@@ -129,9 +129,8 @@ export function getHostUpgradeUrl( feature: Pick< MainFeature, 'upgrade' > ): st
 }
 
 /**
- * Whether the plan, which a host answers for, is what keeps the feature off: its card then shows
- * the control the plan would bring, disabled, with the host's Upgrade beside it. A control that
- * works without the plan, such as a free module, is not locked.
+ * Whether the plan, which a host answers for, is what keeps the feature off. A control that works
+ * without the plan, such as a free module, is not locked.
  *
  * @param state - The feature's live state.
  * @return True when the plan locks the feature's control.
