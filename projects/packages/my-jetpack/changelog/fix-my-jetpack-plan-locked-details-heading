@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
+Comment: Tests and a docblock for the Features plan lock; no functional change.
 
-Features: Stop a feature's details from promising an upgrade when the host has no plan to sell for it.

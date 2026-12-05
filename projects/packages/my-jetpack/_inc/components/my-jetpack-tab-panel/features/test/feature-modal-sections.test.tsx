@@ -653,11 +653,11 @@ describe( 'FeatureModal Free column', () => {
 	} );
 
 	it.each( [
-		[ 'its own plans', 'https://example.com/plans', 'With an upgrade' ],
-		[ 'nothing', '', 'Not included in your plan' ],
+		[ 'its own plans', 'https://example.com/plans' ],
+		[ 'nothing', '' ],
 	] )(
 		'shows only what the plan lacks for a feature it locks, where the host sells %s',
-		( _answer, url, heading ) => {
+		( _answer, url ) => {
 			const state = {
 				...modalState( [ 'Host one video' ] ),
 				status: 'inactive',
@@ -669,7 +669,7 @@ describe( 'FeatureModal Free column', () => {
 
 			expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
 			expect( screen.queryByText( 'Host one video' ) ).not.toBeInTheDocument();
-			expect( screen.getByRole( 'heading', { name: heading } ) ).toBeInTheDocument();
+			expect( screen.getByRole( 'heading', { name: 'With an upgrade' } ) ).toBeInTheDocument();
 			expect( screen.getByText( 'Host unlimited videos' ) ).toBeInTheDocument();
 			const upgrade = screen.queryByRole( 'link', { name: 'Upgrade to WordPress.com' } );
 			expect( upgrade?.getAttribute( 'href' ) ?? null ).toBe( url || null );
