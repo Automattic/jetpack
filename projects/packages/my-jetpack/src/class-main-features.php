@@ -429,6 +429,7 @@ class Main_Features {
 				),
 				'plans'            => array( 'growth', 'pro', 'complete' ),
 				// Every WordPress.com plan can run a paid newsletter; the plan sets the fee.
+				// jetpack-mu-wpcom's WPCOM_Feature_Definitions steps aside on this value: remove it together with the copy branches.
 				'paid_feature'     => $is_wpcom_platform ? 'recurring-payments' : '',
 			),
 			'podcast'           => array(
