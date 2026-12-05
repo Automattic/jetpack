@@ -652,22 +652,30 @@ class Main_Features {
 	 * @return array<string, array<string, mixed>> The catalog's slugs, with any valid host values.
 	 */
 	private static function apply_host_changes( array $definitions ) {
-		if ( ! has_filter( 'jetpack_my_jetpack_feature_definitions' ) ) {
+		static $applying = false;
+
+		if ( $applying || ! has_filter( 'jetpack_my_jetpack_feature_definitions' ) ) {
 			return $definitions;
 		}
 
-		/**
-		 * Filters the My Jetpack › Features catalog, so a host can describe a feature the way it sells it.
-		 *
-		 * Only `description`, `long_description`, `paid_feature` ('' for none) and the string lists `free_highlights` and
-		 * `paid_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
-		 * Runs on every read of the catalog, often several times a request, so a callback should do no lookups.
-		 *
-		 * @since $$next-version$$
-		 *
-		 * @param array<string, array<string, mixed>> $definitions Feature definitions keyed by feature slug, as Main_Features::get_feature_definitions() describes them.
-		 */
-		$filtered = apply_filters( 'jetpack_my_jetpack_feature_definitions', $definitions );
+		$applying = true;
+		try {
+			/**
+			 * Filters the My Jetpack › Features catalog, so a host can describe a feature the way it sells it.
+			 *
+			 * Only `description`, `long_description`, `paid_feature` ('' for none) and the string lists `free_highlights` and
+			 * `paid_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
+			 * Runs on every read of the catalog, often several times a request, so a callback should do no lookups.
+			 * A callback that reads My Jetpack's features or products gets the catalog as built, not filtered again.
+			 *
+			 * @since $$next-version$$
+			 *
+			 * @param array<string, array<string, mixed>> $definitions Feature definitions keyed by feature slug, as Main_Features::get_feature_definitions() describes them.
+			 */
+			$filtered = apply_filters( 'jetpack_my_jetpack_feature_definitions', $definitions );
+		} finally {
+			$applying = false;
+		}
 
 		if ( ! is_array( $filtered ) ) {
 			return $definitions;

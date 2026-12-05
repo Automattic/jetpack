@@ -947,6 +947,34 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * A host callback that reads the catalog gets it unfiltered instead of running again, and its own changes still apply.
+	 */
+	public function test_host_callback_can_read_the_catalog() {
+		$catalog = Main_Features::get_feature_definitions()['newsletter']['description'];
+		$entries = 0;
+		$inner   = null;
+		$host    = static function ( $definitions ) use ( &$entries, &$inner ) {
+			// Do not remove: without this return, a missing guard recurses until memory runs out.
+			if ( ++$entries > 1 ) {
+				return $definitions;
+			}
+			$inner                                    = Main_Features::get_feature_definitions()['newsletter']['description'];
+			$definitions['newsletter']['description'] = 'Host description';
+			return $definitions;
+		};
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		try {
+			$outer = Main_Features::get_feature_definitions()['newsletter']['description'];
+		} finally {
+			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
+
+		$this->assertSame( 1, $entries, 'The filter ran inside its own callback' );
+		$this->assertSame( $catalog, $inner );
+		$this->assertSame( 'Host description', $outer );
+	}
+
+	/**
 	 * Host results the catalog ignores.
 	 *
 	 * @return array[]
