@@ -5,6 +5,8 @@ export type MonitorState = {
 	available: boolean;
 	active: boolean;
 	uptimeDays: number;
+	/** Whether the site is registered with WordPress.com. */
+	siteConnected: boolean;
 	/** Whether the current user has a WordPress.com connection. */
 	userConnected: boolean;
 	/** The email address of the user's WordPress.com account, where their alerts go; null when unknown. */

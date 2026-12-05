@@ -10,6 +10,17 @@ jest.mock( '@wordpress/api-fetch', () => ( { __esModule: true, default: jest.fn(
 
 const mockApiFetch = apiFetch as unknown as jest.Mock;
 
+// The connect link's query: who sent it, and where it returns.
+const connectQuery = ( link: HTMLElement ) =>
+	Object.fromEntries( new URL( link.getAttribute( 'href' ), 'https://example.com/' ).searchParams );
+
+const CONNECT_QUERY = {
+	page: 'jetpack',
+	connect_url_redirect: '1',
+	from: 'jetpack_protect_monitor',
+	redirect_after_auth: window.location.href,
+};
+
 const days: UptimeDay[] = [
 	{ date: '2026-03-12', status: 'monitor_inactive', downtimeInMinutes: 0 },
 	{ date: '2026-03-13', status: 'down', downtimeInMinutes: 12 },
@@ -27,6 +38,7 @@ const renderCard = (
 				available: true,
 				active: true,
 				uptimeDays: 40,
+				siteConnected: true,
 				userConnected: true,
 				alertEmail: null,
 				...state,
@@ -105,14 +117,13 @@ describe( 'MonitorCard', () => {
 		[ 'at page load', { userConnected: false }, 0 ],
 		[ 'since page load', {}, 1 ],
 	] )(
-		'points a user who is not connected %s to the connection page',
+		'starts the account connection for a user who is not connected %s',
 		async ( _name, state, requests ) => {
 			mockApiFetch.mockRejectedValue( { code: 'not_connected' } );
 			renderCard( {}, state );
 
-			await expect(
-				screen.findByRole( 'link', { name: 'Connect your account' } )
-			).resolves.toHaveAttribute( 'href', 'admin.php?page=my-jetpack#/connection' );
+			const link = await screen.findByRole( 'link', { name: 'Connect your account' } );
+			expect( connectQuery( link ) ).toMatchObject( CONNECT_QUERY );
 			expect( screen.getByText( 'On' ) ).toBeInTheDocument();
 			expect(
 				screen.getByText( /^Downtime monitoring is on\. .* get alerts/ )
@@ -131,9 +142,18 @@ describe( 'MonitorCard', () => {
 		expect(
 			screen.getByText( 'Connect your WordPress.com account to turn on downtime monitoring.' )
 		).toBeInTheDocument();
+		expect(
+			connectQuery( screen.getByRole( 'link', { name: 'Connect your account' } ) )
+		).toMatchObject( CONNECT_QUERY );
+	} );
+
+	// The direct link would register the site without recording the Terms of Service.
+	it( 'sends a site that is not registered to the connection screen', () => {
+		renderCard( {}, { active: false, siteConnected: false, userConnected: false } );
+
 		expect( screen.getByRole( 'link', { name: 'Connect your account' } ) ).toHaveAttribute(
 			'href',
-			'admin.php?page=my-jetpack#/connection'
+			'admin.php?page=my-jetpack#/connection?from=jetpack_protect_monitor'
 		);
 	} );
 
@@ -148,6 +168,7 @@ describe( 'MonitorCard', () => {
 						available: true,
 						active: true,
 						uptimeDays: 40,
+						siteConnected: true,
 						userConnected: true,
 						alertEmail: null,
 					} }

@@ -16,7 +16,14 @@ const card = ( {
 	refresh = jest.fn(),
 } = {} ) => (
 	<MonitorSettingsCard
-		state={ { available, active: monitor, uptimeDays: 40, userConnected, alertEmail } }
+		state={ {
+			available,
+			active: monitor,
+			uptimeDays: 40,
+			siteConnected: true,
+			userConnected,
+			alertEmail,
+		} }
 		settings={
 			{
 				settings: { monitor, monitor_receive_notifications: true },

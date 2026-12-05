@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\Protect\Sections;
 
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -365,6 +366,15 @@ class Monitor_Test extends BaseTestCase {
 
 		$this->assertTrue( $state['userConnected'] );
 		$this->assertSame( $alert_email, $state['alertEmail'] );
+	}
+
+	public function test_get_state_tells_a_registered_site_from_an_unregistered_one() {
+		Jetpack_Options::delete_option( 'user_tokens' );
+		$this->assertTrue( ( new Monitor() )->get_state()['siteConnected'] );
+
+		Jetpack_Options::delete_option( array( 'id', 'blog_token' ) );
+		( new Connection_Manager() )->reset_connection_status();
+		$this->assertFalse( ( new Monitor() )->get_state()['siteConnected'] );
 	}
 
 	public function test_get_state_asks_wpcom_nothing_for_a_disconnected_user() {

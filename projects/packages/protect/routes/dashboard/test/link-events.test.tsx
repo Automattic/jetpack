@@ -73,6 +73,7 @@ it.each( [
 					available: true,
 					active: true,
 					uptimeDays: 30,
+					siteConnected: true,
 					userConnected: false,
 					alertEmail: null,
 				} }
@@ -81,7 +82,12 @@ it.each( [
 			/>
 		),
 		'Connect your account',
-		[ [ 'jetpack_protect_monitor_connect_link_click', beacon ] ],
+		[
+			[
+				'jetpack_protect_monitor_connect_link_click',
+				{ from: 'jetpack_protect_monitor', ...beacon },
+			],
+		],
 	],
 ] )( 'records %s', async ( _name, renderCard: () => ReactElement, link, expected ) => {
 	render( renderCard() );
