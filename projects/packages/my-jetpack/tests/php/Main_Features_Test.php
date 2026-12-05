@@ -999,7 +999,7 @@ class Main_Features_Test extends TestCase {
 			'an added feature'            => array( static fn( $d ) => $d + array( 'example' => $d['newsletter'] ) ),
 			'a field hosts cannot change' => array( static fn( $d ) => array_replace_recursive( $d, array( 'boost' => array( 'delivery' => array( 'plugin' => 'hello-dolly' ) ) ) ) ),
 			'a removed or mistyped field' => array( static fn( $d ) => array_replace( $d, array( 'newsletter' => array( 'paid_highlights' => 'One line' ) + array_diff_key( $d['newsletter'], array( 'description' => true ) ) ) ) ),
-			'a string field given a bool' => array( static fn( $d ) => array_replace_recursive( $d, array( 'newsletter' => array( 'paid_feature' => false ) ) ) ),
+			'a string field given a bool' => array( static fn( $d ) => array_replace_recursive( $d, array( 'newsletter' => array( 'paid_feature' => true ) ) ) ),
 			'a line that is not a string' => array( static fn( $d ) => array_replace_recursive( $d, array( 'newsletter' => array( 'paid_highlights' => array( array( 'text' => 'One line' ) ) ) ) ) ),
 		);
 	}
@@ -1348,8 +1348,11 @@ class Main_Features_Test extends TestCase {
 			return $definitions;
 		};
 		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
-		$features = array_column( Main_Features::get_features(), null, 'slug' );
-		remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		try {
+			$features = array_column( Main_Features::get_features(), null, 'slug' );
+		} finally {
+			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
 
 		$this->assertSame( array( 'A year of history on every plan' ), $features['activity-log']['paid_highlights'] );
 	}

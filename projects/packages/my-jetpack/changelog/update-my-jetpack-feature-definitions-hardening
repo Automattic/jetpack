@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
+Comment: Hardens the feature definitions filter, which is new in this release.
 
-Features: Keep the Activity Log highlights a host sets, and stop the page from failing when a host's feature definitions filter reads My Jetpack's features or products.
