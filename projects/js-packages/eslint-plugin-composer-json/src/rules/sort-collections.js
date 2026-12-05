@@ -174,151 +174,174 @@ const rule = {
 		],
 	},
 	create( context ) {
-		const { sourceCode } = context;
-
-		const collmap = { sub: {}, compare: sorters.none };
-		for ( const [ key, val ] of Object.entries( context.options[ 0 ] ) ) {
-			let sorter, order;
-			if ( typeof val === 'string' ) {
-				sorter = sorters[ val ];
-				order = [];
-			} else if ( Array.isArray( val ) ) {
-				sorter = sorters.natural;
-				order = val;
-			} else {
-				sorter = sorters[ val.sort ];
-				order = val.order;
-			}
-			let collsub = collmap;
-			for ( const k of key.split( '.' ) ) {
-				collsub.sub[ k ] ??= { sub: {}, compare: sorters.none };
-				collsub = collsub.sub[ k ];
-			}
-			if ( order.length ) {
-				const orderMap = Object.fromEntries( order.map( ( v, k ) => [ v, k ] ) );
-				collsub.compare = ( a, b ) => {
-					const aIdx = orderMap[ a ] ?? order.length;
-					const bIdx = orderMap[ b ] ?? order.length;
-					return aIdx !== bIdx ? aIdx - bIdx : sorter( a, b );
-				};
-			} else {
-				collsub.compare = sorter;
-			}
-		}
-
-		const doSub = ( value, collsub ) => {
-			if ( value.type === 'Object' ) {
-				sortObject( value, collsub );
-			} else if ( value.type === 'Array' ) {
-				sortArray( value, collsub );
-			}
-		};
-
-		const sortArray = ( node, collsub ) => {
-			let makeFixer;
-			if ( node.elements.every( e => e.value.type === 'String' ) ) {
-				// It's all strings. We can sort the whole array in one fix.
-				const doFix = function* ( fixer ) {
-					const sorted = Array.from( node.elements ).sort( ( a, b ) =>
-						collsub.compare( a.value.value, b.value.value )
-					);
-
-					for ( let i = 0, l = sorted.length; i < l; i++ ) {
-						if ( node.elements[ i ] !== sorted[ i ] ) {
-							yield fixer.replaceText(
-								node.elements[ i ].value,
-								sourceCode.getText( sorted[ i ].value )
-							);
-						}
-					}
-
-					// Extend range of the fix to the whole collection.
-					yield fixer.insertTextBefore( node, '' );
-					yield fixer.insertTextAfter( node, '' );
-				};
-				makeFixer = () => doFix;
-			} else {
-				// Fall back to bubble sorting, which will handle non-strings properly.
-				makeFixer = ( cur, prev ) => fixer => {
-					return [
-						fixer.replaceText( cur.value, sourceCode.getText( prev.value ) ),
-						fixer.replaceText( prev.value, sourceCode.getText( cur.value ) ),
-					];
-				};
-			}
-
-			for ( let i = 0, l = node.elements.length; i < l; i++ ) {
-				if (
-					i > 0 &&
-					node.elements[ i ].value.type === 'String' &&
-					node.elements[ i - 1 ].value.type === 'String' &&
-					collsub.compare( node.elements[ i ].value.value, node.elements[ i - 1 ].value.value ) < 0
-				) {
-					context.report( {
-						loc: node.elements[ i ].loc,
-						messageId: 'incorrectOrder',
-						data: {
-							thisName: sourceCode.getText( node.elements[ i ].value, -1, -1 ),
-							prevName: sourceCode.getText( node.elements[ i - 1 ].value, -1, -1 ),
-						},
-						fix: makeFixer( node.elements[ i ], node.elements[ i - 1 ] ),
-					} );
-				} else if ( collsub.sub[ i ] ) {
-					doSub( node.elements[ i ].value, collsub.sub[ i ] );
-				} else if ( collsub.sub[ '[]' ] ) {
-					doSub( node.elements[ i ].value, collsub.sub[ '[]' ] );
-				}
-			}
-		};
-
-		const sortObject = ( node, collsub ) => {
-			let prev, prevName;
-
-			for ( const cur of node.members ) {
-				const curName = getKey( cur );
-
-				if ( prev && collsub.compare( curName, prevName ) < 0 ) {
-					context.report( {
-						loc: cur.name.loc,
-						messageId: 'incorrectOrder',
-						data: {
-							thisName: getSourceKey( cur, sourceCode ),
-							prevName: getSourceKey( prev, sourceCode ),
-						},
-						fix: function* ( fixer ) {
-							// Fix the whole collection at once. This will probably cause lots of conflicts, but eslint should handle that ok.
-							const sorted = Array.from( node.members, m => ( { name: getKey( m ), m } ) ).sort(
-								( a, b ) => collsub.compare( a.name, b.name )
-							);
-
-							for ( let i = 0, l = sorted.length; i < l; i++ ) {
-								if ( node.members[ i ] !== sorted[ i ].m ) {
-									yield fixer.replaceText( node.members[ i ], sourceCode.getText( sorted[ i ].m ) );
-								}
-							}
-
-							// Extend range of the fix to the whole file-node.
-							yield fixer.insertTextBefore( node, '' );
-							yield fixer.insertTextAfter( node, '' );
-						},
-					} );
-				} else if ( collsub.sub[ curName ] ) {
-					doSub( cur.value, collsub.sub[ curName ] );
-				} else if ( collsub.sub[ '[]' ] ) {
-					doSub( cur.value, collsub.sub[ '[]' ] );
-				}
-
-				prev = cur;
-				prevName = curName;
-			}
-		};
-
-		return {
-			Document( node ) {
-				sortObject( node.body, collmap );
-			},
-		};
+		const collmap = parseCollmap( context.options[ 0 ] );
+		return createCollectionSorter( context, collmap );
 	},
 };
+
+/**
+ * Parse the options to a collmap object.
+ *
+ * @param {object} options - Options object. See schema.
+ * @return {object} - Collmap object.
+ */
+export function parseCollmap( options ) {
+	const collmap = { sub: {}, compare: sorters.none };
+
+	for ( const [ key, val ] of Object.entries( options ) ) {
+		let sorter, order;
+		if ( typeof val === 'string' ) {
+			sorter = sorters[ val ];
+			order = [];
+		} else if ( Array.isArray( val ) ) {
+			sorter = sorters.natural;
+			order = val;
+		} else {
+			sorter = sorters[ val.sort ];
+			order = val.order;
+		}
+		let collsub = collmap;
+		for ( const k of key.split( '.' ) ) {
+			collsub.sub[ k ] ??= { sub: {}, compare: sorters.none };
+			collsub = collsub.sub[ k ];
+		}
+		if ( order.length ) {
+			const orderMap = Object.fromEntries( order.map( ( v, k ) => [ v, k ] ) );
+			collsub.compare = ( a, b ) => {
+				const aIdx = orderMap[ a ] ?? order.length;
+				const bIdx = orderMap[ b ] ?? order.length;
+				return aIdx !== bIdx ? aIdx - bIdx : sorter( a, b );
+			};
+		} else {
+			collsub.compare = sorter;
+		}
+	}
+
+	return collmap;
+}
+
+/**
+ * Create the rule visitor.
+ *
+ * @param {import("eslint").Rule.RuleContext} context - Eslint context object.
+ * @param {object}                            collmap - Collmap object.
+ * @return {import("eslint").Rule.RuleListener} - Rule listener.
+ */
+export function createCollectionSorter( context, collmap ) {
+	const doSub = ( value, collsub ) => {
+		if ( value.type === 'Object' ) {
+			sortObject( value, collsub );
+		} else if ( value.type === 'Array' ) {
+			sortArray( value, collsub );
+		}
+	};
+
+	const { sourceCode } = context;
+
+	const sortArray = ( node, collsub ) => {
+		let makeFixer;
+		if ( node.elements.every( e => e.value.type === 'String' ) ) {
+			// It's all strings. We can sort the whole array in one fix.
+			const doFix = function* ( fixer ) {
+				const sorted = Array.from( node.elements ).sort( ( a, b ) =>
+					collsub.compare( a.value.value, b.value.value )
+				);
+
+				for ( let i = 0, l = sorted.length; i < l; i++ ) {
+					if ( node.elements[ i ] !== sorted[ i ] ) {
+						yield fixer.replaceText(
+							node.elements[ i ].value,
+							sourceCode.getText( sorted[ i ].value )
+						);
+					}
+				}
+
+				// Extend range of the fix to the whole collection.
+				yield fixer.insertTextBefore( node, '' );
+				yield fixer.insertTextAfter( node, '' );
+			};
+			makeFixer = () => doFix;
+		} else {
+			// Fall back to bubble sorting, which will handle non-strings properly.
+			makeFixer = ( cur, prev ) => fixer => {
+				return [
+					fixer.replaceText( cur.value, sourceCode.getText( prev.value ) ),
+					fixer.replaceText( prev.value, sourceCode.getText( cur.value ) ),
+				];
+			};
+		}
+
+		for ( let i = 0, l = node.elements.length; i < l; i++ ) {
+			if (
+				i > 0 &&
+				node.elements[ i ].value.type === 'String' &&
+				node.elements[ i - 1 ].value.type === 'String' &&
+				collsub.compare( node.elements[ i ].value.value, node.elements[ i - 1 ].value.value ) < 0
+			) {
+				context.report( {
+					loc: node.elements[ i ].loc,
+					messageId: 'incorrectOrder',
+					data: {
+						thisName: sourceCode.getText( node.elements[ i ].value, -1, -1 ),
+						prevName: sourceCode.getText( node.elements[ i - 1 ].value, -1, -1 ),
+					},
+					fix: makeFixer( node.elements[ i ], node.elements[ i - 1 ] ),
+				} );
+			} else if ( collsub.sub[ i ] ) {
+				doSub( node.elements[ i ].value, collsub.sub[ i ] );
+			} else if ( collsub.sub[ '[]' ] ) {
+				doSub( node.elements[ i ].value, collsub.sub[ '[]' ] );
+			}
+		}
+	};
+
+	const sortObject = ( node, collsub ) => {
+		let prev, prevName;
+
+		for ( const cur of node.members ) {
+			const curName = getKey( cur );
+
+			if ( prev && collsub.compare( curName, prevName ) < 0 ) {
+				context.report( {
+					loc: cur.name.loc,
+					messageId: 'incorrectOrder',
+					data: {
+						thisName: getSourceKey( cur, sourceCode ),
+						prevName: getSourceKey( prev, sourceCode ),
+					},
+					fix: function* ( fixer ) {
+						// Fix the whole collection at once. This will probably cause lots of conflicts, but eslint should handle that ok.
+						const sorted = Array.from( node.members, m => ( { name: getKey( m ), m } ) ).sort(
+							( a, b ) => collsub.compare( a.name, b.name )
+						);
+
+						for ( let i = 0, l = sorted.length; i < l; i++ ) {
+							if ( node.members[ i ] !== sorted[ i ].m ) {
+								yield fixer.replaceText( node.members[ i ], sourceCode.getText( sorted[ i ].m ) );
+							}
+						}
+
+						// Extend range of the fix to the whole file-node.
+						yield fixer.insertTextBefore( node, '' );
+						yield fixer.insertTextAfter( node, '' );
+					},
+				} );
+			} else if ( collsub.sub[ curName ] ) {
+				doSub( cur.value, collsub.sub[ curName ] );
+			} else if ( collsub.sub[ '[]' ] ) {
+				doSub( cur.value, collsub.sub[ '[]' ] );
+			}
+
+			prev = cur;
+			prevName = curName;
+		}
+	};
+
+	return {
+		Document( node ) {
+			sortObject( node.body, collmap );
+		},
+	};
+}
 
 export default rule;
