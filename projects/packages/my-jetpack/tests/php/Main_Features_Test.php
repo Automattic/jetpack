@@ -928,22 +928,34 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * A host's changes apply to a catalog already cached, and leave with the host's filter.
+	 * A host's changes apply to the read that builds the catalog and to the cached one, and leave with the host's filter.
 	 */
 	public function test_host_changes_apply_on_every_read_and_are_never_cached() {
-		$catalog = Main_Features::get_feature_definitions();
-		$host    = static function ( $definitions ) {
+		$host  = static function ( $definitions ) {
 			$definitions['newsletter']['paid_feature']    = 'recurring-payments';
 			$definitions['newsletter']['free_highlights'] = array( 'fee' => 'The plan sets the fee' );
 			return $definitions;
 		};
-		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
-		$newsletter = Main_Features::get_feature_definitions()['newsletter'];
-		remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		$reads = $this->on_host(
+			false,
+			'host_listens_before_the_first_read',
+			static function () use ( $host ) {
+				add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+				$reads = array(
+					'first read'  => Main_Features::get_feature_definitions()['newsletter'],
+					'cached read' => Main_Features::get_feature_definitions()['newsletter'],
+				);
+				remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+				return $reads + array( 'host gone' => Main_Features::get_feature_definitions()['newsletter'] );
+			}
+		);
 
-		$this->assertSame( 'recurring-payments', $newsletter['paid_feature'] );
-		$this->assertSame( array( 'The plan sets the fee' ), $newsletter['free_highlights'] );
-		$this->assertSame( $catalog, Main_Features::get_feature_definitions() );
+		foreach ( array( 'first read', 'cached read' ) as $read ) {
+			$this->assertSame( 'recurring-payments', $reads[ $read ]['paid_feature'], $read );
+			$this->assertSame( array( 'The plan sets the fee' ), $reads[ $read ]['free_highlights'], $read );
+		}
+		$this->assertSame( '', $reads['host gone']['paid_feature'] );
+		$this->assertNotContains( 'The plan sets the fee', $reads['host gone']['free_highlights'] );
 	}
 
 	/**
@@ -987,6 +999,7 @@ class Main_Features_Test extends TestCase {
 			'an added feature'            => array( static fn( $d ) => $d + array( 'example' => $d['newsletter'] ) ),
 			'a field hosts cannot change' => array( static fn( $d ) => array_replace_recursive( $d, array( 'boost' => array( 'delivery' => array( 'plugin' => 'hello-dolly' ) ) ) ) ),
 			'a removed or mistyped field' => array( static fn( $d ) => array_replace( $d, array( 'newsletter' => array( 'paid_highlights' => 'One line' ) + array_diff_key( $d['newsletter'], array( 'description' => true ) ) ) ) ),
+			'a string field given a bool' => array( static fn( $d ) => array_replace_recursive( $d, array( 'newsletter' => array( 'paid_feature' => false ) ) ) ),
 			'a line that is not a string' => array( static fn( $d ) => array_replace_recursive( $d, array( 'newsletter' => array( 'paid_highlights' => array( array( 'text' => 'One line' ) ) ) ) ) ),
 		);
 	}
