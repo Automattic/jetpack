@@ -294,7 +294,13 @@ function jetpack_og_tags() {
 
 	// Shorten the description if it's too long.
 	if ( isset( $tags['og:description'] ) ) {
-		$tags['og:description'] = strlen( $tags['og:description'] ) > $description_length ? mb_substr( $tags['og:description'], 0, $description_length ) . '…' : $tags['og:description'];
+		if ( strlen( $tags['og:description'] ) > $description_length ) {
+			// Truncate decoded text so the cut can't split an HTML entity (e.g. "&#8217;"); esc_attr() escapes the output later.
+			$decoded_description = html_entity_decode( $tags['og:description'], ENT_QUOTES, 'UTF-8' );
+			if ( mb_strlen( $decoded_description ) > $description_length ) {
+				$tags['og:description'] = mb_substr( $decoded_description, 0, $description_length ) . '…';
+			}
+		}
 	}
 
 	// Try to add OG locale tag if the WP->FB data mapping exists.

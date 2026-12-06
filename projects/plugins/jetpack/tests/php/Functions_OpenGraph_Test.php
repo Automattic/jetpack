@@ -392,6 +392,26 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 	}
 
 	/**
+	 * Truncating a long description must not cut an HTML entity in half.
+	 */
+	public function test_jetpack_og_tags_truncation_does_not_split_entity() {
+		// The apostrophe becomes "&#8217;" and its start lands just before the 197-character cut.
+		$post_id = self::factory()->post->create(
+			array(
+				'post_content' => str_repeat( 'abcdefgh ', 21 ) . "abcd's more words follow here.",
+				'post_excerpt' => '',
+			)
+		);
+		$this->go_to( get_permalink( $post_id ) );
+
+		$output = $this->get_og_output();
+
+		$this->assertStringContainsString( 'og:description', $output );
+		$this->assertStringNotContainsString( '&amp;#', $output );
+		$this->assertStringContainsString( 'abcd’s m…', $output );
+	}
+
+	/**
 	 * A paywalled post describes itself with the teaser the front end publishes.
 	 */
 	public function test_jetpack_og_tags_uses_the_paywall_teaser() {
