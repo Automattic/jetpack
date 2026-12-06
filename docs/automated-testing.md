@@ -48,7 +48,7 @@ These tests are used to test both plugins and packages code. Depending on develo
 
 Unit tests are used to test individual units of code, such as a function or a class. They are meant to be run in isolation, without any external dependencies. They are fast and easy to write. This is a preferred approach to PHP testing, that leads to decoupled and testable code.
 
-Refer to PHPUnit [documentation](https://phpunit.readthedocs.io/en/9.5/writing-tests-for-phpunit.html) for more details on how to write tests. Also, there are various examples in the repo such as [here](/projects/packages/a8c-mc-stats/tests/php/StatsTest.php).
+Refer to PHPUnit [documentation](https://docs.phpunit.de/en/9.6/writing-tests-for-phpunit.html) for more details on how to write tests. Also, there are various examples in the repo such as [here](/projects/packages/a8c-mc-stats/tests/php/StatsTest.php).
 
 Note: Jetpack monorepo is using a bit different code style to one that used in documentation examples.
 
