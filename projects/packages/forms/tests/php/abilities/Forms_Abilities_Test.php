@@ -456,11 +456,11 @@ class Forms_Abilities_Test extends BaseTestCase {
 		$this->assertEquals( 'Test Form', $result['title'] );
 		$this->assertEquals( 'publish', $result['status'] );
 		$this->assertIsArray( $result['fields'] );
-		$this->assertCount( 2, $result['fields'], 'Expected every jetpack/field-* block, labelled or not.' );
+		$this->assertCount( 2, $result['fields'], 'Expected every jetpack/field-* block, with the default label of one that sets none.' );
 		$this->assertSame( 'Name', $result['fields'][0]['label'] );
 		$this->assertSame( 'text', $result['fields'][0]['type'] );
 		$this->assertTrue( $result['fields'][0]['required'] );
-		$this->assertSame( '', $result['fields'][1]['label'] );
+		$this->assertSame( 'Consent', $result['fields'][1]['label'] );
 		$this->assertSame( 'consent', $result['fields'][1]['type'] );
 		$this->assertStringContainsString( 'post=' . $post_id, $result['edit_url'] );
 	}
@@ -501,7 +501,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 		return array(
 			'one field'                      => array( self::form_markup( self::stored_settings(), self::FIELDS ), array( 'Email' ), self::form_markup( self::stored_settings(), array( 'name:Name' ) ) ),
 			'two fields'                     => array( self::form_markup( array(), array( 'name:Name', 'email:Email', 'url:Website' ) ), array( 'Name', 'Website' ), self::form_markup( array(), array( 'email:Email' ) ) ),
-			'consent field, no label'        => array( self::form_markup( array(), array( 'name:Name', 'consent' ) ), array( 'consent' ), self::form_markup( array(), array( 'name:Name' ) ) ),
+			'field with its default label'   => array( self::form_markup( array(), array( 'name:Name', 'consent' ) ), array( 'Consent' ), self::form_markup( array(), array( 'name:Name' ) ) ),
 			'checkbox named by its option'   => array( str_replace( $close, $checkbox . $close, self::form_markup( array(), array( 'name:Name' ) ) ), array( 'I accept the terms' ), self::form_markup( array(), array( 'name:Name' ) ) ),
 			'label read from its last block' => array( str_replace( $close, $relabeled . $close, self::form_markup( array(), array( 'name:Name' ) ) ), array( 'Subscribe' ), self::form_markup( array(), array( 'name:Name' ) ) ),
 			'label holding markup'           => array( str_replace( $close, $markup . $close, self::form_markup( array(), array( 'name:Name' ) ) ), array( 'Terms & conditions' ), self::form_markup( array(), array( 'name:Name' ) ) ),
@@ -739,7 +739,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 		};
 
 		return array(
-			'missing id'                        => array(
+			'missing id'                             => array(
 				array(
 					'id'    => null,
 					'title' => 'Get in touch',
@@ -747,8 +747,8 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'missing_id',
 				array(),
 			),
-			'nothing to change'                 => array( array( 'confirm' => true ), 'missing_changes', array() ),
-			'unknown form'                      => array(
+			'nothing to change'                      => array( array( 'confirm' => true ), 'missing_changes', array() ),
+			'unknown form'                           => array(
 				array(
 					'id'    => 999999,
 					'title' => 'Get in touch',
@@ -756,8 +756,8 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'rest_post_invalid_id',
 				array(),
 			),
-			'two stored form blocks'            => array( array( 'subject' => 'New lead' ), 'unsupported_form', array(), $form . $form ),
-			'default subject field'             => array(
+			'two stored form blocks'                 => array( array( 'subject' => 'New lead' ), 'unsupported_form', array(), $form . $form ),
+			'default subject field'                  => array(
 				$fields(
 					array(
 						'type'  => 'text',
@@ -768,7 +768,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				array(),
 				'<!-- wp:jetpack/contact-form {"show_subject":"yes"} /-->',
 			),
-			'setting without a form'            => array(
+			'setting without a form'                 => array(
 				array(
 					'notification_email' => 'someone@example.net',
 					'confirm'            => true,
@@ -777,7 +777,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				array( 'block editor' ),
 				'<!-- wp:paragraph --><p>Closed.</p><!-- /wp:paragraph -->',
 			),
-			'form showing another form'         => array(
+			'form showing another form'              => array(
 				$fields(
 					array(
 						'type'  => 'text',
@@ -788,7 +788,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				array( 'block editor' ),
 				self::form_markup( array( 'ref' => 12 ), self::FIELDS ),
 			),
-			'field added to a multi-step form'  => array(
+			'field added to a multi-step form'       => array(
 				$fields(
 					array(
 						'type'  => 'text',
@@ -799,7 +799,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				array( 'block editor' ),
 				str_replace( '<!-- wp:jetpack/field-name', '<!-- wp:jetpack/form-step-container /--><!-- wp:jetpack/field-name', $form ),
 			),
-			'empty label'                       => array(
+			'empty label'                            => array(
 				$fields(
 					array(
 						'type'  => 'text',
@@ -809,7 +809,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'invalid_add_fields',
 				array(),
 			),
-			'label with only markup'            => array(
+			'label with only markup'                 => array(
 				$fields(
 					array(
 						'type'  => 'text',
@@ -819,7 +819,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'invalid_add_fields',
 				array(),
 			),
-			'shortcode in a label'              => array(
+			'shortcode in a label'                   => array(
 				$fields(
 					array(
 						'type'  => 'text',
@@ -829,7 +829,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'invalid_add_fields',
 				array( '[ or ]' ),
 			),
-			'bracket in an option'              => array(
+			'bracket in an option'                   => array(
 				$fields(
 					array(
 						'type'    => 'select',
@@ -840,7 +840,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'invalid_add_fields',
 				array(),
 			),
-			'choice field with an empty option' => array(
+			'choice field with an empty option'      => array(
 				$fields(
 					array(
 						'type'    => 'radio',
@@ -851,7 +851,17 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'invalid_add_fields',
 				array(),
 			),
-			'choice field without options'      => array(
+			'type outside the list'                  => array(
+				$fields(
+					array(
+						'type'  => 'time',
+						'label' => 'Arrival',
+					)
+				),
+				'invalid_add_fields',
+				array(),
+			),
+			'choice field without options'           => array(
 				$fields(
 					array(
 						'type'  => 'radio',
@@ -861,7 +871,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'invalid_add_fields',
 				array(),
 			),
-			'text field with options'           => array(
+			'text field with options'                => array(
 				$fields(
 					array(
 						'type'    => 'text',
@@ -872,7 +882,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'invalid_add_fields',
 				array(),
 			),
-			'removed field the form lacks'      => array(
+			'removed field the form lacks'           => array(
 				array(
 					'remove_fields' => array( 'Phone' ),
 					'confirm'       => true,
@@ -880,7 +890,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'invalid_remove_fields',
 				array( 'get-form' ),
 			),
-			'removed field shares its name'     => array(
+			'removed field shares its name'          => array(
 				array(
 					'remove_fields' => array( 'Email' ),
 					'confirm'       => true,
@@ -889,7 +899,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				array( 'block editor' ),
 				self::form_markup( array(), array( 'name:Name', 'email:Email', 'text:Email' ) ),
 			),
-			'email changed on a shortcode form' => array(
+			'email changed on a shortcode form'      => array(
 				array(
 					'notification_email' => 'new@example.net',
 					'confirm'            => true,
@@ -898,7 +908,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				array( 'block editor' ),
 				'<!-- wp:jetpack/contact-form -->[contact-form to="owner@example.com"][contact-field label="Name" type="name" /][/contact-form]<!-- /wp:jetpack/contact-form -->',
 			),
-			'form with a [contact-field]'       => array(
+			'form with a [contact-field]'            => array(
 				$fields(
 					array(
 						'type'  => 'text',
@@ -909,7 +919,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				array( 'block editor' ),
 				'<!-- wp:jetpack/contact-form --><!-- wp:paragraph --><p>[contact-field label="Phone" type="text" /]</p><!-- /wp:paragraph --><!-- wp:jetpack/field-name {"label":"Name"} /--><!-- /wp:jetpack/contact-form -->',
 			),
-			'form inside a form'                => array(
+			'form inside a form'                     => array(
 				$fields(
 					array(
 						'type'  => 'text',
@@ -920,19 +930,41 @@ class Forms_Abilities_Test extends BaseTestCase {
 				array( 'block editor' ),
 				str_replace( '<!-- /wp:jetpack/contact-form -->', self::form_markup( array(), array( 'text:Notes' ) ) . '<!-- /wp:jetpack/contact-form -->', $form ),
 			),
-			'field hidden on some devices'      => array(
-				array( 'subject' => 'New lead' ),
+			'field hidden on some devices'           => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					)
+				),
 				'unsupported_form',
 				array( 'block editor' ),
 				str_replace( '<!-- wp:jetpack/field-name {"label":"Name"} /-->', '<!-- wp:jetpack/field-name {"label":"Name","metadata":{"blockVisibility":{"viewport":{"mobile":false}}}} /-->', $form ),
 			),
-			'unknown block in the form'         => array(
-				array( 'subject' => 'New lead' ),
+			'unknown block in the form'              => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => 'Company',
+					)
+				),
 				'unsupported_form',
 				array( 'block editor' ),
 				str_replace( '<!-- /wp:jetpack/contact-form -->', '<!-- wp:html --><p>Hi</p><!-- /wp:html --><!-- /wp:jetpack/contact-form -->', $form ),
 			),
-			'every field removed'               => array(
+			'subject on a form with a pattern'       => array(
+				array( 'subject' => 'New lead' ),
+				'unsupported_form',
+				array( 'block editor' ),
+				str_replace( '<!-- /wp:jetpack/contact-form -->', '<!-- wp:block {"ref":12} /--><!-- /wp:jetpack/contact-form -->', $form ),
+			),
+			'subject on a form with a template part' => array(
+				array( 'subject' => 'New lead' ),
+				'unsupported_form',
+				array( 'block editor' ),
+				str_replace( '<!-- /wp:jetpack/contact-form -->', '<!-- wp:template-part {"slug":"form-extra"} /--><!-- /wp:jetpack/contact-form -->', $form ),
+			),
+			'every field removed'                    => array(
 				array(
 					'remove_fields' => array( 'Name', 'Email' ),
 					'confirm'       => true,
@@ -940,7 +972,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'no_fields_left',
 				array(),
 			),
-			'added field named like a kept one' => array(
+			'added field named like a kept one'      => array(
 				$fields(
 					array(
 						'type'  => 'email',
@@ -950,7 +982,18 @@ class Forms_Abilities_Test extends BaseTestCase {
 				'duplicate_field_name',
 				array(),
 			),
-			'two added fields with one name'    => array(
+			'added field named like a default'       => array(
+				$fields(
+					array(
+						'type'  => 'text',
+						'label' => 'Name',
+					)
+				),
+				'duplicate_field_name',
+				array(),
+				self::form_markup( array(), array( 'name', 'email' ) ),
+			),
+			'two added fields with one name'         => array(
 				array(
 					'add_fields' => array(
 						array(
@@ -1080,6 +1123,97 @@ class Forms_Abilities_Test extends BaseTestCase {
 		return array(
 			'nothing set'   => array( array(), array( 'notification_email' => '' ) ),
 			'every setting' => array( self::stored_settings(), array( 'notification_email' => 'owner@example.com' ) ),
+			'messages'      => array(
+				self::stored_messages(),
+				array(
+					'subject'           => 'New lead',
+					'thank_you_heading' => 'Thanks!',
+					'thank_you_message' => 'See you soon.',
+				),
+			),
+		);
+	}
+
+	/**
+	 * Test update-form reports the messages it changes, and none it leaves as they are.
+	 */
+	public function test_update_form_reports_changed_messages() {
+		$form_id = self::make_form( 'Contact', self::form_markup( self::stored_messages(), self::FIELDS ) );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'                => $form_id,
+				'subject'           => 'New lead',
+				'thank_you_heading' => 'Welcome!',
+				'thank_you_message' => '',
+			)
+		);
+
+		$this->assertSame( array( 'thank_you_heading', 'thank_you_message' ), $result['changed_settings'] );
+	}
+
+	/**
+	 * Roles, and whether get-form shows them the notification email.
+	 *
+	 * @return array
+	 */
+	public static function provide_settings_readers() {
+		return array(
+			'administrator' => array( 'administrator', true ),
+			'editor'        => array( 'editor', false ),
+		);
+	}
+
+	/**
+	 * Test get-form returns the messages, and the notification email only to those who can change it.
+	 *
+	 * @dataProvider provide_settings_readers
+	 *
+	 * @param string $role       Role of the user asking.
+	 * @param bool   $sees_email Whether get-form should return the notification email.
+	 */
+	#[DataProvider( 'provide_settings_readers' )]
+	public function test_get_form_returns_settings( string $role, bool $sees_email ) {
+		$form_id = self::make_form( 'Contact', self::form_markup( self::stored_settings() + self::stored_messages(), self::FIELDS ) );
+		wp_set_current_user( 'administrator' === $role ? self::$user_id : self::$editor_user_id );
+
+		$result = Forms_Abilities::get_form( array( 'id' => $form_id ) );
+
+		$messages = array(
+			'subject'           => 'New lead',
+			'thank_you_heading' => 'Thanks!',
+			'thank_you_message' => 'See you soon.',
+		);
+		$this->assertSame( $sees_email ? $messages + array( 'notification_email' => 'owner@example.com' ) : $messages, $result['settings'] );
+	}
+
+	/**
+	 * Test get-form returns no settings for a form whose settings come from another form.
+	 */
+	public function test_get_form_returns_no_settings_for_a_form_showing_another_form() {
+		wp_set_current_user( self::$user_id );
+		$form_id = self::make_form( 'Contact', '<!-- wp:jetpack/contact-form {"ref":123} /-->' );
+
+		$this->assertNull( Forms_Abilities::get_form( array( 'id' => $form_id ) )['settings'] );
+	}
+
+	/**
+	 * Test get-form returns empty settings for a form that sets none.
+	 */
+	public function test_get_form_returns_empty_settings_for_a_form_setting_none() {
+		wp_set_current_user( self::$user_id );
+		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ) );
+
+		$result = Forms_Abilities::get_form( array( 'id' => $form_id ) );
+
+		$this->assertSame(
+			array(
+				'subject'            => '',
+				'thank_you_heading'  => '',
+				'thank_you_message'  => '',
+				'notification_email' => '',
+			),
+			$result['settings']
 		);
 	}
 
@@ -1372,6 +1506,48 @@ class Forms_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Forms update-form cannot add or remove fields in, but whose messages and notification email it can change.
+	 *
+	 * @return array
+	 */
+	public static function provide_forms_taking_settings_only() {
+		$form = self::form_markup( array(), self::FIELDS );
+		return array(
+			'multi-step form'              => array( str_replace( '<!-- wp:jetpack/field-name', '<!-- wp:jetpack/form-step-container /--><!-- wp:jetpack/field-name', $form ) ),
+			'form holding an image'        => array( str_replace( '<!-- /wp:jetpack/contact-form -->', '<!-- wp:image --><figure class="wp-block-image"><img src="https://example.com/a.png" alt=""/></figure><!-- /wp:image --><!-- /wp:jetpack/contact-form -->', $form ) ),
+			'field hidden on some devices' => array( str_replace( '<!-- wp:jetpack/field-name {"label":"Name"} /-->', '<!-- wp:jetpack/field-name {"label":"Name","metadata":{"blockVisibility":{"viewport":{"mobile":false}}}} /-->', $form ) ),
+			'default subject field'        => array( '<!-- wp:jetpack/contact-form {"show_subject":"yes"} /-->' ),
+		);
+	}
+
+	/**
+	 * Test update-form changes the messages and notification email of a form whose fields it cannot change, and nothing else.
+	 *
+	 * @dataProvider provide_forms_taking_settings_only
+	 *
+	 * @param string $stored Stored form markup.
+	 */
+	#[DataProvider( 'provide_forms_taking_settings_only' )]
+	public function test_update_form_changes_settings_of_a_form_whose_fields_it_cannot_change( string $stored ) {
+		$form_id = self::make_form( 'Contact', $stored );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'                 => $form_id,
+				'subject'            => 'New lead',
+				'thank_you_message'  => 'Thanks!',
+				'notification_email' => 'team@example.org',
+				'confirm'            => true,
+			)
+		);
+
+		$this->assertSame( array( 'subject', 'thank_you_message', 'notification_email' ), $result['changed_settings'] );
+		$attrs = self::stored_form_attributes( $form_id );
+		$this->assertSame( array( 'New lead', 'Thanks!', 'team@example.org' ), array( $attrs['subject'], $attrs['customThankyouMessage'], $attrs['to'] ) );
+		$this->assertSame( parse_blocks( $stored )[0]['innerBlocks'], parse_blocks( self::stored_content( $form_id ) )[0]['innerBlocks'] );
+	}
+
+	/**
 	 * Test get-form lists the Subject field a form's show_subject attribute adds to the default fields.
 	 */
 	public function test_get_form_lists_the_default_subject_field() {
@@ -1446,6 +1622,33 @@ class Forms_Abilities_Test extends BaseTestCase {
 		);
 
 		$this->assertSame( 'form_locked', $result->get_error_code() );
+		$this->assertSame( 'Contact', get_post( $form_id )->post_title );
+	}
+
+	/**
+	 * Test update-form refuses a form while the page it was made on is open in the block editor.
+	 */
+	public function test_update_form_refuses_a_form_whose_source_page_is_being_edited() {
+		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ) );
+		$page_id = (int) wp_insert_post(
+			array(
+				'post_type'   => 'page',
+				'post_title'  => 'Contact us',
+				'post_status' => 'publish',
+			)
+		);
+		update_post_meta( $form_id, Contact_Form::SOURCE_META_KEY, $page_id );
+		update_post_meta( $page_id, '_edit_lock', time() . ':' . self::$subscriber_user_id );
+
+		$result = Forms_Abilities::update_form(
+			array(
+				'id'    => $form_id,
+				'title' => 'Get in touch',
+			)
+		);
+
+		$this->assertSame( 'form_locked', $result->get_error_code() );
+		$this->assertStringContainsString( 'page it was made on', $result->get_error_message() );
 		$this->assertSame( 'Contact', get_post( $form_id )->post_title );
 	}
 
@@ -1617,6 +1820,19 @@ class Forms_Abilities_Test extends BaseTestCase {
 			'saveResponses'          => false,
 			'confirmationType'       => 'redirect',
 			'customThankyouRedirect' => 'https://example.com/thanks',
+		);
+	}
+
+	/**
+	 * Contact-form attributes with every message set.
+	 *
+	 * @return array
+	 */
+	private static function stored_messages(): array {
+		return array(
+			'subject'               => 'New lead',
+			'customThankyouHeading' => 'Thanks!',
+			'customThankyouMessage' => 'See you soon.',
 		);
 	}
 

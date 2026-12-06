@@ -81,12 +81,13 @@ class Forms_Abilities extends Registrar {
 	const OPTION_FIELD_TYPES = array( 'radio', 'checkbox-multiple', 'select' );
 
 	/**
-	 * Inputs of update-form that set a message, by the contact-form attribute that stores it.
+	 * Inputs of update-form that set a contact-form attribute, with the attribute each sets.
 	 */
-	const MESSAGE_INPUTS = array(
-		'subject'           => 'subject',
-		'thank_you_heading' => 'customThankyouHeading',
-		'thank_you_message' => 'customThankyouMessage',
+	const ATTRIBUTE_INPUTS = array(
+		'subject'            => 'subject',
+		'thank_you_heading'  => 'customThankyouHeading',
+		'thank_you_message'  => 'customThankyouMessage',
+		'notification_email' => 'to',
 	);
 
 	/**
@@ -219,7 +220,7 @@ class Forms_Abilities extends Registrar {
 	private static function spec_get_form(): array {
 		return array(
 			'label'               => __( 'Get form details', 'jetpack-forms' ),
-			'description'         => 'Get a single form with its fields, status, and edit URL. Fields lists what the form block itself renders, in order, as plain text: no fields hidden on every device or outside the form block, and none for a form that shows another form (ref). A field with no label is named by its type.',
+			'description'         => 'Get a single form with its fields, messages, status, and edit URL. Settings holds the messages and, for site administrators, the notification email, as update-form takes them; null for a form only the block editor can change. Fields lists what the form block itself renders, in order, as plain text: no fields hidden on every device or outside the form block, and none for a form that shows another form (ref). A field with no label is named by its type.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'id' ),
@@ -301,7 +302,7 @@ class Forms_Abilities extends Registrar {
 	private static function spec_update_form(): array {
 		return array(
 			'label'               => __( 'Update a form', 'jetpack-forms' ),
-			'description'         => 'Change the title, status, fields, messages, or notification email of an existing form. Pass only what should change. Removing a field, unpublishing the form, or changing the notification email fails with confirmation_required until the site owner agrees and you call again with confirm set to true. The notification email also needs a site administrator. Unpublishing matters because visitors no longer see the form on any page that embeds it. Anything else, such as the layout, a redirect after submitting, or other places responses go, is changed by the site owner in the block editor, as are forms holding more than fields, a submit button, and text or layout blocks.',
+			'description'         => 'Change the title, status, fields, messages, or notification email of an existing form. Pass only what should change. Removing a field, unpublishing the form, or changing the notification email fails and asks for the site owner’s approval until they agree and you call again with confirm set to true. The notification email also needs a site administrator. Unpublishing matters because visitors no longer see the form on any page that embeds it. Anything else, such as the layout, a redirect after submitting, or other places responses go, is changed by the site owner in the block editor, as are the fields of forms holding more than fields, a submit button, and text or layout blocks.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'id' ),
@@ -842,11 +843,19 @@ class Forms_Abilities extends Registrar {
 			return $data;
 		}
 
+		$blocks   = parse_blocks( $data['content']['raw'] ?? '' );
+		$index    = self::form_index( $blocks, false );
+		$settings = null === $index ? null : self::form_settings( $blocks[ $index ] );
+		if ( $settings && ! current_user_can( 'manage_options' ) ) {
+			unset( $settings['notification_email'] );
+		}
+
 		return array(
 			'id'       => $data['id'],
 			'title'    => $data['title']['raw'] ?? $data['title']['rendered'] ?? '',
 			'status'   => $data['status'],
-			'fields'   => self::extract_fields( parse_blocks( $data['content']['raw'] ?? '' ) ),
+			'fields'   => self::extract_fields( $blocks ),
+			'settings' => $settings,
 			'date'     => $data['date'],
 			'modified' => $data['modified'],
 			'edit_url' => get_edit_post_link( $data['id'], 'raw' ),
@@ -905,21 +914,21 @@ class Forms_Abilities extends Registrar {
 			return new \WP_Error( 'missing_id', __( 'Form ID is required.', 'jetpack-forms' ) );
 		}
 
-		$changes        = array_intersect_key( $args, array_flip( array( 'title', 'status' ) ) );
-		$settings       = array_intersect_key( $args, array_flip( array( 'notification_email' ) ) );
-		$messages       = array_intersect_key( $args, self::MESSAGE_INPUTS );
-		$fields_removed = array_values( array_unique( (array) ( $args['remove_fields'] ?? array() ) ) );
-		$adding         = self::new_field_blocks( (array) ( $args['add_fields'] ?? array() ) );
+		$changes      = array_intersect_key( $args, array_flip( array( 'title', 'status' ) ) );
+		$attributes   = array_intersect_key( $args, self::ATTRIBUTE_INPUTS );
+		$email        = $attributes['notification_email'] ?? null;
+		$remove_names = array_values( array_unique( (array) ( $args['remove_fields'] ?? array() ) ) );
+		$adding       = self::new_field_blocks( (array) ( $args['add_fields'] ?? array() ) );
 		if ( is_wp_error( $adding ) ) {
 			return $adding;
 		}
 
-		$edits_form = $settings || $messages || $fields_removed || $adding;
+		$edits_form = $attributes || $remove_names || $adding;
 		if ( ! $changes && ! $edits_form ) {
 			return new \WP_Error( 'missing_changes', __( 'Give a title, status, fields, message, or notification email to change.', 'jetpack-forms' ), array( 'status' => 400 ) );
 		}
 
-		$error = self::setting_input_error( $settings );
+		$error = self::notification_email_error( $email ?? '' );
 		if ( $error ) {
 			return $error;
 		}
@@ -934,19 +943,22 @@ class Forms_Abilities extends Registrar {
 			return $current;
 		}
 
-		$raw    = $current['content']['raw'] ?? '';
-		$blocks = parse_blocks( $raw );
-		$index  = $edits_form ? self::simple_form_index( $blocks ) : null;
+		$raw          = $current['content']['raw'] ?? '';
+		$blocks       = parse_blocks( $raw );
+		$edits_fields = $remove_names || $adding;
+		$index        = $edits_form ? self::form_index( $blocks, $edits_fields ) : null;
 		if ( $edits_form && null === $index ) {
 			return new \WP_Error(
 				'unsupported_form',
-				__( 'Only a form made of one form block holding fields, a submit button, and text or layout blocks can change here. Change this form in the block editor.', 'jetpack-forms' ),
+				$edits_fields
+					? __( 'Fields can only be added or removed here in a form made of one form block holding fields, a submit button, and text or layout blocks. Change this form’s fields in the block editor.', 'jetpack-forms' )
+					: __( 'Only a form made of one form block, holding no other form, pattern, template part or form shortcode, can change here. Change this form in the block editor.', 'jetpack-forms' ),
 				array( 'status' => 400 )
 			);
 		}
 
 		$form = null === $index ? null : $blocks[ $index ];
-		if ( $form && ( $fields_removed || $adding ) ) {
+		if ( $form && $edits_fields ) {
 			$form = self::with_default_fields( $form );
 		}
 		$fields = array();
@@ -958,8 +970,8 @@ class Forms_Abilities extends Registrar {
 			$fields
 		);
 		// Names, not positions, so a confirmed call cannot remove a field the form has since moved into that place.
-		$removing = array();
-		foreach ( $fields_removed as $name ) {
+		$remove_positions = array();
+		foreach ( $remove_names as $name ) {
 			$matches = array_keys( $names, $name, true );
 			if ( 1 !== count( $matches ) ) {
 				return new \WP_Error(
@@ -968,11 +980,11 @@ class Forms_Abilities extends Registrar {
 					array( 'status' => 400 )
 				);
 			}
-			$removing[] = $matches[0];
+			$remove_positions[] = $matches[0];
 		}
 		$fields_added = array_map( array( __CLASS__, 'field_name' ), $adding );
 		// remove_fields can only name a field whose name no other field shares.
-		$kept_names = array_diff_key( $names, array_flip( $removing ) );
+		$kept_names = array_diff_key( $names, array_flip( $remove_positions ) );
 		if ( array_intersect( $fields_added, $kept_names ) || count( array_unique( $fields_added ) ) !== count( $fields_added ) ) {
 			return new \WP_Error(
 				'duplicate_field_name',
@@ -981,7 +993,7 @@ class Forms_Abilities extends Registrar {
 			);
 		}
 		// A form with no fields renders Contact_Form's default fields instead.
-		if ( $removing && count( $removing ) === count( $fields ) && ! $adding ) {
+		if ( $remove_positions && count( $remove_positions ) === count( $fields ) && ! $adding ) {
 			return new \WP_Error(
 				'no_fields_left',
 				__( 'A form needs at least one field. Add a field in the same call, or delete the form instead.', 'jetpack-forms' ),
@@ -989,16 +1001,13 @@ class Forms_Abilities extends Registrar {
 			);
 		}
 
-		$stored           = self::stored_settings( $form['attrs'] ?? array() );
-		$changed_settings = array();
-		foreach ( $settings as $name => $value ) {
-			if ( $value !== $stored[ $name ] ) {
-				$changed_settings[] = $name;
-			}
-		}
-		$unpublishing = isset( $changes['status'] ) && 'publish' === ( $current['status'] ?? '' ) && 'publish' !== $changes['status'];
+		$stored = self::form_settings( $form ?? array() );
+		// Resending a stored value changes nothing, so needs no administrator or confirm.
+		$attributes    = array_diff_assoc( $attributes, $stored );
+		$email_changed = isset( $attributes['notification_email'] );
+		$unpublishing  = isset( $changes['status'] ) && 'publish' === ( $current['status'] ?? '' ) && 'publish' !== $changes['status'];
 
-		if ( $changed_settings && ! current_user_can( 'manage_options' ) ) {
+		if ( $email_changed && ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
 				'forbidden_setting',
 				__( 'Only a site administrator can change where this form emails responses. Ask one to make this change.', 'jetpack-forms' ),
@@ -1007,41 +1016,39 @@ class Forms_Abilities extends Registrar {
 		}
 
 		// An open editor would save over this change, even the current user's own, which wp_check_post_lock() ignores.
-		$locked_at = (int) strtok( (string) get_post_meta( $current['id'], '_edit_lock', true ), ':' );
-		/** This filter is documented in wp-admin/includes/post.php */
-		if ( $locked_at > time() - apply_filters( 'wp_check_post_lock_window', 150 ) ) {
+		// The page a form was made on edits the form in place, under the page's own lock.
+		$source_id = (int) get_post_meta( $current['id'], Contact_Form::SOURCE_META_KEY, true );
+		if ( self::is_open_in_editor( $current['id'] ) || ( $source_id && self::is_open_in_editor( $source_id ) ) ) {
 			return new \WP_Error(
 				'form_locked',
-				__( 'Someone has this form open in the block editor. Try again once they have closed it.', 'jetpack-forms' ),
+				__( 'Someone has this form, or the page it was made on, open in the block editor. Try again once they have closed it.', 'jetpack-forms' ),
 				array( 'status' => 409 )
 			);
 		}
 
-		if ( ( $fields_removed || $changed_settings || $unpublishing ) && ! rest_sanitize_boolean( $args['confirm'] ?? false ) ) {
-			return self::confirmation_required_error( $fields_removed, $unpublishing, $changed_settings, $settings, $stored );
+		if ( ( $remove_names || $email_changed || $unpublishing ) && ! rest_sanitize_boolean( $args['confirm'] ?? false ) ) {
+			return self::confirmation_required_error( $remove_names, $unpublishing, $email_changed ? array( $stored['notification_email'], $email ) : null );
 		}
 
 		if ( $form && null !== $index ) {
 			// Remove later fields first, so the paths of earlier ones stay valid.
-			rsort( $removing );
-			foreach ( $removing as $field ) {
+			rsort( $remove_positions );
+			foreach ( $remove_positions as $field ) {
 				$form = self::remove_inner_block( $form, $fields[ $field ]['path'] );
 			}
-			$form         = self::add_fields( $form, $adding );
-			$new_settings = array_intersect_key( $settings, array_flip( $changed_settings ) );
-			$attributes   = self::MESSAGE_INPUTS + array( 'notification_email' => 'to' );
-			foreach ( array_intersect_key( $messages + $new_settings, $attributes ) as $name => $value ) {
+			$form = self::add_fields( $form, $adding );
+			foreach ( $attributes as $name => $value ) {
 				if ( '' === $value ) {
-					unset( $form['attrs'][ $attributes[ $name ] ] );
+					unset( $form['attrs'][ self::ATTRIBUTE_INPUTS[ $name ] ] );
 				} else {
-					$form['attrs'][ $attributes[ $name ] ] = $value;
+					$form['attrs'][ self::ATTRIBUTE_INPUTS[ $name ] ] = $value;
 				}
 			}
 			$blocks[ $index ] = $form;
 		}
 
 		// A call that only resends stored settings has nothing to save.
-		if ( $removing || $adding || $messages || $changed_settings ) {
+		if ( $remove_positions || $adding || $attributes ) {
 			$changes['content'] = serialize_blocks( $blocks );
 		}
 
@@ -1063,8 +1070,8 @@ class Forms_Abilities extends Registrar {
 			'status'           => $data['status'],
 			'fields'           => self::extract_fields( $blocks ),
 			'fields_added'     => $fields_added,
-			'fields_removed'   => $fields_removed,
-			'changed_settings' => $changed_settings,
+			'fields_removed'   => $remove_names,
+			'changed_settings' => array_keys( $attributes ),
 			'edit_url'         => get_edit_post_link( $data['id'], 'raw' ),
 		);
 	}
@@ -1332,30 +1339,30 @@ class Forms_Abilities extends Registrar {
 	}
 
 	/**
-	 * The stored value of each setting update-form changes, by input name.
+	 * Whether anyone holds a current block editor lock on a post.
 	 *
-	 * @param array $attrs Contact-form block attributes.
-	 * @return array<string, string>
+	 * @param int $post_id Post ID.
+	 * @return bool
 	 */
-	private static function stored_settings( array $attrs ): array {
-		return array( 'notification_email' => is_string( $attrs['to'] ?? null ) ? $attrs['to'] : '' );
+	private static function is_open_in_editor( int $post_id ): bool {
+		$locked_at = (int) strtok( (string) get_post_meta( $post_id, '_edit_lock', true ), ':' );
+		/** This filter is documented in wp-admin/includes/post.php */
+		return $locked_at > time() - apply_filters( 'wp_check_post_lock_window', 150 );
 	}
 
 	/**
-	 * Why a setting update-form was given cannot be saved, if one cannot.
+	 * Why a notification email cannot be saved, if it cannot.
 	 *
-	 * @param array $settings Settings to apply, by input name.
+	 * @param string $email Comma-separated addresses, or '' for the default address.
 	 * @return \WP_Error|null
 	 */
-	private static function setting_input_error( array $settings ): ?\WP_Error {
+	private static function notification_email_error( string $email ): ?\WP_Error {
 		// Contact_Form skips each address it finds unsafe, so refuse them here rather than lose them.
-		$email = $settings['notification_email'] ?? '';
 		foreach ( '' === $email ? array() : explode( ',', str_replace( ' ', '', $email ) ) as $address ) {
 			if ( ! is_email( $address ) || ( function_exists( 'is_email_address_unsafe' ) && is_email_address_unsafe( $address ) ) ) {
 				return new \WP_Error( 'invalid_notification_email', __( 'notification_email must be email addresses the site can send to, separated by commas, like owner@example.com, or an empty string to use the default address instead.', 'jetpack-forms' ), array( 'status' => 400 ) );
 			}
 		}
-
 		return null;
 	}
 
@@ -1364,14 +1371,12 @@ class Forms_Abilities extends Registrar {
 	 *
 	 * MCP clients receive only the message, not the error data, so it names every change.
 	 *
-	 * @param string[]              $fields_removed   Names of the fields the update removes.
-	 * @param bool                  $unpublishing     Whether the update takes a published form out of publication.
-	 * @param string[]              $changed_settings Names of the settings the update changes.
-	 * @param string[]              $settings         The settings given, by input name.
-	 * @param array<string, string> $stored The stored value of each setting, by input name.
+	 * @param string[]      $fields_removed Names of the fields the update removes.
+	 * @param bool          $unpublishing   Whether the update takes a published form out of publication.
+	 * @param string[]|null $email_change   The stored and the new notification email, or null when it stays the same.
 	 * @return \WP_Error
 	 */
-	private static function confirmation_required_error( array $fields_removed, bool $unpublishing, array $changed_settings, array $settings, array $stored ): \WP_Error {
+	private static function confirmation_required_error( array $fields_removed, bool $unpublishing, ?array $email_change ): \WP_Error {
 		$described = array();
 		if ( $fields_removed ) {
 			$described[] = sprintf(
@@ -1383,13 +1388,13 @@ class Forms_Abilities extends Registrar {
 		if ( $unpublishing ) {
 			$described[] = __( 'It unpublishes the form, so visitors no longer see it on any page that embeds it.', 'jetpack-forms' );
 		}
-		foreach ( $changed_settings as $name ) {
+		if ( $email_change ) {
 			$described[] = sprintf(
 				/* translators: 1: a setting name, such as notification_email, 2: its stored value, 3: the value the call would store. */
 				__( 'It changes %1$s from %2$s to %3$s.', 'jetpack-forms' ),
-				$name,
-				self::describe_setting_value( $stored[ $name ] ),
-				self::describe_setting_value( $settings[ $name ] )
+				'notification_email',
+				self::describe_email( $email_change[0] ),
+				self::describe_email( $email_change[1] )
 			);
 		}
 
@@ -1404,18 +1409,18 @@ class Forms_Abilities extends Registrar {
 				'status'           => 400,
 				'fields_removed'   => $fields_removed,
 				'unpublishing'     => $unpublishing,
-				'changed_settings' => $changed_settings,
+				'changed_settings' => $email_change ? array( 'notification_email' ) : array(),
 			)
 		);
 	}
 
 	/**
-	 * A setting's value as the confirmation message names it.
+	 * A notification email as the confirmation message names it.
 	 *
-	 * @param string $value The notification email, as stored_settings() gives it.
+	 * @param string $value Comma-separated addresses, or '' for the default address.
 	 * @return string
 	 */
-	private static function describe_setting_value( string $value ): string {
+	private static function describe_email( string $value ): string {
 		if ( '' !== $value ) {
 			return $value;
 		}
@@ -1438,7 +1443,8 @@ class Forms_Abilities extends Registrar {
 			$options = $field['options'] ?? array();
 			$texts   = array_merge( array( $label ), (array) $options );
 			// The form takes a [contact-form] shortcode in its rendered fields as its own settings.
-			$valid = ! in_array( '', array_map( array( __CLASS__, 'plain_text' ), $texts ), true )
+			$valid = in_array( $type, self::FIELD_TYPES, true )
+				&& ! in_array( '', array_map( array( __CLASS__, 'plain_text' ), $texts ), true )
 				&& ! preg_match( '/[\[\]]/', implode( '', $texts ) )
 				&& in_array( $type, self::OPTION_FIELD_TYPES, true ) === (bool) $options;
 			if ( ! $valid ) {
@@ -1499,7 +1505,7 @@ class Forms_Abilities extends Registrar {
 	private static function with_listed_default_fields( array $form ): array {
 		$fields = array();
 		self::collect_field_blocks( array( $form ), $fields );
-		if ( $fields || isset( $form['attrs']['ref'] ) || self::holds_contact_shortcode( $form ) || self::holds_field_source( $form['innerBlocks'] ) ) {
+		if ( $fields || ! self::is_self_contained( $form ) ) {
 			return $form;
 		}
 		// Listed after the form's own blocks, so none of them can hide the defaults.
@@ -1556,12 +1562,28 @@ class Forms_Abilities extends Registrar {
 	}
 
 	/**
+	 * The messages and notification email a form block stores, keyed by update-form input; empty when unset.
+	 *
+	 * @param array $form A parsed form block.
+	 * @return array<string, string>
+	 */
+	private static function form_settings( array $form ): array {
+		$settings = array();
+		foreach ( self::ATTRIBUTE_INPUTS as $input => $attribute ) {
+			$value              = $form['attrs'][ $attribute ] ?? '';
+			$settings[ $input ] = is_string( $value ) ? $value : '';
+		}
+		return $settings;
+	}
+
+	/**
 	 * Where a form's content holds the form block update-form can change, or null when only the block editor can.
 	 *
-	 * @param array $blocks Parsed blocks of a form's content.
+	 * @param array $blocks       Parsed blocks of a form's content.
+	 * @param bool  $edits_fields Whether the change adds or removes fields, not just settings and messages.
 	 * @return int|null
 	 */
-	private static function simple_form_index( array $blocks ): ?int {
+	private static function form_index( array $blocks, bool $edits_fields ): ?int {
 		$found = array_filter(
 			$blocks,
 			static function ( array $block ): bool {
@@ -1569,20 +1591,36 @@ class Forms_Abilities extends Registrar {
 			}
 		);
 		$index = array_key_first( $found );
-		return 1 === count( $found ) && self::is_simple_form( $found[ $index ] ) ? $index : null;
+		if ( 1 !== count( $found ) ) {
+			return null;
+		}
+		$form = $found[ $index ];
+		return ( $edits_fields ? self::is_simple_form( $form ) : self::is_self_contained( $form ) ) ? $index : null;
 	}
 
 	/**
-	 * Whether a block is a form block whose fields update-form can read in full from its blocks.
+	 * Whether a block is a form block whose fields and settings all come from its own blocks and attributes.
+	 *
+	 * @param array $form A parsed block.
+	 * @return bool
+	 */
+	private static function is_self_contained( array $form ): bool {
+		// A shortcode, or a pattern or template part that may hold one, renders with fields and settings of its own.
+		return 'jetpack/contact-form' === $form['blockName']
+			&& ! isset( $form['attrs']['ref'] )
+			&& ! self::holds_contact_shortcode( $form )
+			&& ! self::holds_field_source( $form['innerBlocks'] );
+	}
+
+	/**
+	 * Whether a block is a self-contained form block whose fields update-form can also add and remove.
 	 *
 	 * @param array $form A parsed block.
 	 * @return bool
 	 */
 	private static function is_simple_form( array $form ): bool {
-		return 'jetpack/contact-form' === $form['blockName']
-			&& ! isset( $form['attrs']['ref'] )
+		return self::is_self_contained( $form )
 			&& self::has_only_simple_blocks( $form['innerBlocks'] )
-			&& ! self::holds_contact_shortcode( $form )
 			&& ! self::has_visibility_settings( array( $form ) )
 			// Contact_Form adds a Subject field to its defaults, which no block can stand for.
 			&& 'yes' !== strtolower( (string) ( $form['attrs']['show_subject'] ?? '' ) );
@@ -1805,7 +1843,7 @@ class Forms_Abilities extends Registrar {
 	/**
 	 * Project a single `jetpack/field-*` block into the compact field shape.
 	 *
-	 * A field with no label attribute, label block or option block, such as a hidden field, has an empty `label`.
+	 * A field whose type has no default label, such as a hidden field, has an empty `label` when it sets none.
 	 *
 	 * @param array $block Parsed block array.
 	 * @return array Field summary.
@@ -1814,8 +1852,10 @@ class Forms_Abilities extends Registrar {
 		$attrs       = $block['attrs'] ?? array();
 		$inner_attrs = self::collect_inner_attrs( $block['innerBlocks'] ?? array() );
 		$input_attrs = $inner_attrs['jetpack/input'] ?? array();
-		$label       = $attrs['label'] ?? '';
-		$options     = $attrs['options'] ?? array();
+		$type        = str_replace( 'jetpack/field-', '', (string) ( $block['blockName'] ?? '' ) );
+		// Like the form, a field that sets no label at all takes the default label of its type.
+		$label   = $attrs['label'] ?? Contact_Form::get_default_label_from_type( $type );
+		$options = $attrs['options'] ?? array();
 		foreach ( $block['innerBlocks'] ?? array() as $child ) {
 			if ( in_array( $child['blockName'], array( 'jetpack/label', 'jetpack/option' ), true ) ) {
 				$label = $child['attrs']['label'] ?? $child['attrs']['defaultLabel'] ?? '';
@@ -1831,7 +1871,7 @@ class Forms_Abilities extends Registrar {
 
 		$field = array(
 			'label'    => self::plain_text( $label ),
-			'type'     => str_replace( 'jetpack/field-', '', (string) ( $block['blockName'] ?? '' ) ),
+			'type'     => $type,
 			'required' => ! empty( $attrs['required'] ),
 		);
 
