@@ -24,8 +24,9 @@ const COPY: Record<
 	{
 		title: string;
 		description: string;
-		secondsLabel: string;
-		scrollLabel: string;
+		/** For forms with timing rules. */
+		secondsLabel?: string;
+		scrollLabel?: string;
 		upgradeNote: string;
 	}
 > = {
@@ -39,6 +40,17 @@ const COPY: Record<
 		scrollLabel: __( 'Scroll depth (%)', 'jetpack-newsletter' ),
 		upgradeNote: __(
 			'Your overlay keeps its standard timing until you upgrade.',
+			'jetpack-newsletter'
+		),
+	},
+	floating_button: {
+		title: __( 'Floating button rules', 'jetpack-newsletter' ),
+		description: __(
+			"The Subscribe button in the bottom corner. Subscribers don't see it when they're logged in.",
+			'jetpack-newsletter'
+		),
+		upgradeNote: __(
+			'Your floating button shows on every page until you upgrade.',
 			'jetpack-newsletter'
 		),
 	},

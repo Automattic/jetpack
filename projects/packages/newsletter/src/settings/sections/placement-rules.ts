@@ -32,15 +32,17 @@ export type RulesDraft = {
 	tags: number[];
 };
 
-export type RulesPlacement = 'overlay';
+export type RulesPlacement = 'overlay' | 'floating_button';
 
 export const RULE_GROUPS: Record< RulesPlacement, RuleGroup[] > = {
 	overlay: [ 'timing', 'dismiss' ],
+	floating_button: [ 'where' ],
 };
 
 /** Today's fixed behaviour, for settings saved before the rules existed. */
 export const DEFAULT_RULES: Record< RulesPlacement, SubscribeFormRules > = {
 	overlay: { delay: 0, scroll: null, dismiss_wait: 'session' },
+	floating_button: { category_mode: 'include', categories: [], tag_mode: 'include', tags: [] },
 };
 
 // Must match Subscribe_Form_Rules::MAX_DELAY.

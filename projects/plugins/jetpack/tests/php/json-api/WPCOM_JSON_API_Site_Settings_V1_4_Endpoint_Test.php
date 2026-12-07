@@ -739,6 +739,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 					'page_on_front'                        => '(string) The page ID of the page to use as the site\'s homepage. It will apply only if \'show_on_front\' is set to \'page\'.',
 					'page_for_posts'                       => '(string) The page ID of the page to use as the site\'s posts page. It will apply only if \'show_on_front\' is set to \'page\'.',
 					'jetpack_subscribe_overlay_rules'      => '(array) Subscribe overlay rules',
+					'jetpack_subscribe_floating_button_rules' => '(array) Floating subscribe button rules',
 					'subscription_options'                 => '(array) Array of options used in subscription email templates and the Subscribe block: \'invitation\', \'welcome\', \'comment_follow\' and \'subscribe_modal_heading\' strings.',
 					'mcp_abilities'                        => '(array) List of MCP Abilities',
 				),
@@ -883,6 +884,16 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 					'delay'        => 0,
 					'scroll'       => 40,
 					'dismiss_wait' => 'session',
+				),
+			),
+			'jetpack_subscribe_floating_button_rules'   => array(
+				'jetpack_subscribe_floating_button_rules',
+				array( 'categories' => array( '7' ) ),
+				array(
+					'category_mode' => 'include',
+					'categories'    => array( 7 ),
+					'tag_mode'      => 'include',
+					'tags'          => array(),
 				),
 			),
 			'jetpack_protect_whitelist'                 => array(

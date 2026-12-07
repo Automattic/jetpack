@@ -40,19 +40,23 @@ const PLACEMENT_SLUG_BY_KEY: Record< string, string > = {
 	jetpack_subscribe_floating_button_enabled: 'floating_button',
 };
 
+type RulesSetting = 'jetpack_subscribe_overlay_rules' | 'jetpack_subscribe_floating_button_rules';
+
 // The forms with an "Edit rules" link, and the setting that holds their rules.
-const RULES_BY_KEY: Record<
-	string,
-	{ placement: RulesPlacement; setting: 'jetpack_subscribe_overlay_rules' }
-> = {
+const RULES_BY_KEY: Record< string, { placement: RulesPlacement; setting: RulesSetting } > = {
 	jetpack_subscribe_overlay_enabled: {
 		placement: 'overlay',
 		setting: 'jetpack_subscribe_overlay_rules',
 	},
+	jetpack_subscribe_floating_button_enabled: {
+		placement: 'floating_button',
+		setting: 'jetpack_subscribe_floating_button_rules',
+	},
 };
 
-const RULES_SETTING_BY_PLACEMENT: Record< RulesPlacement, 'jetpack_subscribe_overlay_rules' > = {
+const RULES_SETTING_BY_PLACEMENT: Record< RulesPlacement, RulesSetting > = {
 	overlay: 'jetpack_subscribe_overlay_rules',
+	floating_button: 'jetpack_subscribe_floating_button_rules',
 };
 
 // The Action Bar is a WordPress.com Simple feature, so its documentation only

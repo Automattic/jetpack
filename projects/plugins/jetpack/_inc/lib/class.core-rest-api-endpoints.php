@@ -2221,6 +2221,13 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'validate_callback' => __CLASS__ . '::validate_subscribe_overlay_rules',
 				'jp_group'          => 'subscriptions',
 			),
+			'jetpack_subscribe_floating_button_rules'   => array(
+				'description'       => esc_html__( 'Which posts the floating subscribe button shows on: category_mode and tag_mode (include or exclude), categories and tags (term IDs).', 'jetpack' ),
+				'type'              => 'object',
+				'default'           => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_defaults( 'floating_button' ),
+				'validate_callback' => __CLASS__ . '::validate_subscribe_floating_button_rules',
+				'jp_group'          => 'subscriptions',
+			),
 			'jetpack_subscribe_floating_button_enabled' => array(
 				'description'       => esc_html__( 'Show a floating subscribe button.', 'jetpack' ),
 				'type'              => 'boolean',
@@ -3299,6 +3306,20 @@ class Jetpack_Core_Json_Api_Endpoints {
 	 */
 	public static function validate_subscribe_overlay_rules( $value ) {
 		$rules = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( 'overlay', $value );
+
+		return is_wp_error( $rules ) ? $rules : true;
+	}
+
+	/**
+	 * Validates the jetpack_subscribe_floating_button_rules parameter.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $value Changed rules.
+	 * @return bool|WP_Error
+	 */
+	public static function validate_subscribe_floating_button_rules( $value ) {
+		$rules = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( 'floating_button', $value );
 
 		return is_wp_error( $rules ) ? $rules : true;
 	}

@@ -411,8 +411,19 @@ describe( 'SubscriptionsSection — Action Bar toggle', () => {
 } );
 
 describe( 'SubscriptionsSection — Edit rules', () => {
-	const rules = { delay: null, scroll: 50, dismiss_wait: 'day' };
-	const data = buildData( { [ OVERLAY_KEY ]: true, jetpack_subscribe_overlay_rules: rules } );
+	const overlayRules = { delay: null, scroll: 50, dismiss_wait: 'day' };
+	const floatingButtonRules = {
+		category_mode: 'exclude',
+		categories: [ 3 ],
+		tag_mode: 'include',
+		tags: [],
+	};
+	const data = buildData( {
+		[ OVERLAY_KEY ]: true,
+		jetpack_subscribe_overlay_rules: overlayRules,
+		jetpack_subscribe_floating_button_enabled: true,
+		jetpack_subscribe_floating_button_rules: floatingButtonRules,
+	} as Partial< NewsletterSettings > );
 
 	beforeEach( () => {
 		jest.mocked( getNewsletterScriptData ).mockReturnValue( {
@@ -437,20 +448,23 @@ describe( 'SubscriptionsSection — Edit rules', () => {
 		expect( screen.queryByRole( 'link', { name: 'Edit rules' } ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'saves the overlay rules at once instead of staging them with the section', () => {
-		const onChange = jest.fn();
-		const onSaveRules = jest.fn();
-		renderSection( {
-			data,
-			onChange,
-			onSaveRules,
-		} );
+	it.each( [
+		[ 'overlay', { jetpack_subscribe_overlay_rules: overlayRules } ],
+		[ 'floating_button', { jetpack_subscribe_floating_button_rules: floatingButtonRules } ],
+	] )(
+		'saves the %s rules at once instead of staging them with the section',
+		( placement, saved ) => {
+			const onChange = jest.fn();
+			const onSaveRules = jest.fn();
+			const { container } = renderSection( { data, onChange, onSaveRules } );
 
-		expect( screen.getAllByRole( 'link', { name: 'Edit rules' } ) ).toHaveLength( 1 );
-		fireEvent.click( screen.getByRole( 'link', { name: 'Edit rules' } ) );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Save rules' } ) );
+			expect( screen.getAllByRole( 'link', { name: 'Edit rules' } ) ).toHaveLength( 2 );
+			// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- The links share a name.
+			fireEvent.click( container.querySelector( `[data-placement="${ placement }"]` ) as Element );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Save rules' } ) );
 
-		expect( onSaveRules ).toHaveBeenCalledWith( { jetpack_subscribe_overlay_rules: rules } );
-		expect( onChange ).not.toHaveBeenCalled();
-	} );
+			expect( onSaveRules ).toHaveBeenCalledWith( saved );
+			expect( onChange ).not.toHaveBeenCalled();
+		}
+	);
 } );
