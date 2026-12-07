@@ -79,9 +79,10 @@ export async function pollPlugins( slug: string, deps: Deps ): Promise< Outcome 
 /**
  * Waits for the move to Atomic to finish, which WordPress.com follows with the install.
  *
+ * After the limit, a transfer that was seen running gets a message that does not call it failed.
+ *
  * @param deps - Fetch, timers and strings.
  * @return The tab on the new site once the transfer is done, or a message on failure or after the limit.
- *         After the limit, a transfer that was seen running gets a message that does not call it failed.
  */
 export async function pollTransfer( deps: Deps ): Promise< Outcome > {
 	const start = deps.now();
@@ -207,6 +208,8 @@ export function bindIncludedInstall( root: HTMLElement, deps: Deps, page: Page )
 
 		const card = button.closest< HTMLElement >( '.plugin-card' ) ?? button.parentElement;
 		const label = button.textContent;
+		// Read before the install starts, because the install removes the attribute.
+		// eslint-disable-next-line @wordpress/no-unused-vars-before-return
 		const ariaLabel = button.getAttribute( 'aria-label' );
 
 		busy.add( slug );
