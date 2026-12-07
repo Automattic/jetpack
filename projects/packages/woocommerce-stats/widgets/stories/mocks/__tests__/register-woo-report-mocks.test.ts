@@ -550,20 +550,6 @@ describe( 'visitors by location report', () => {
 		expect( codes( primary ) ).toContain( 'JP' );
 		expect( codes( comparison ) ).not.toContain( 'JP' );
 	} );
-
-	it( 'answers a region request with the regions of the requested country only', async () => {
-		const { data } = await fetchReportVisitorsByLocation( {
-			...locationParams( PRIMARY_WINDOW ),
-			group_by: 'region',
-			country_code: 'US',
-		} );
-
-		expect( data ).not.toHaveLength( 0 );
-		data.forEach( row => {
-			expect( row.country_code ).toBe( 'US' );
-			expect( row.region ).toBe( row.label );
-		} );
-	} );
 } );
 
 it( 'falls through for a path it does not own', async () => {

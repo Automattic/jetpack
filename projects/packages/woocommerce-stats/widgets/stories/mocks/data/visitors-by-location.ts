@@ -41,84 +41,40 @@ const COUNTRIES: Country[] = [
 	{ country_code: 'SG', country_name: 'Singapore', share: 0.004 },
 ];
 
-/** Each region's share of its country's visitors. */
-const REGIONS: Record< string, { region: string; share: number }[] > = {
-	US: [
-		{ region: 'California', share: 0.24 },
-		{ region: 'Texas', share: 0.15 },
-		{ region: 'New York', share: 0.13 },
-		{ region: 'Florida', share: 0.09 },
-	],
-	GB: [
-		{ region: 'England', share: 0.78 },
-		{ region: 'Scotland', share: 0.11 },
-		{ region: 'Wales', share: 0.06 },
-	],
-	CA: [
-		{ region: 'Ontario', share: 0.41 },
-		{ region: 'Quebec', share: 0.22 },
-		{ region: 'British Columbia', share: 0.16 },
-	],
-};
-
 type LocationRow = {
 	country_code: string;
-	country_name?: string | null;
+	country_name: string | null;
 	label: string;
-	region?: string;
 	visitors: number;
 };
 
 /**
- * The report's rows for a level, unranked: one per country, or one per region of the countries the
- * request keeps.
+ * The report's country rows, unranked.
  *
- * @param {URLSearchParams} query         - The request's query params (`group_by`, `country_code`).
- * @param {number}          totalVisitors - The window's visitors, which the rows split.
- * @param {number}          dayIndex      - The window's first day, which moves each country's share.
- * @param {number}          lastDayIndex  - The window's last day.
- * @return {LocationRow[]} The rows of the level.
+ * @param {number} totalVisitors - The window's visitors, which the rows split.
+ * @param {number} dayIndex      - The window's first day, which moves each country's share.
+ * @param {number} lastDayIndex  - The window's last day.
+ * @return {LocationRow[]} One row per country with visitors in the window.
  */
-function rowsFor(
-	query: URLSearchParams,
-	totalVisitors: number,
-	dayIndex: number,
-	lastDayIndex: number
-): LocationRow[] {
-	const countryCode = query.get( 'country_code' )?.toUpperCase();
-	const countries = COUNTRIES.map( ( country, phase ) => ( {
+function rowsFor( totalVisitors: number, dayIndex: number, lastDayIndex: number ): LocationRow[] {
+	return COUNTRIES.map( ( country, phase ) => ( {
 		...country,
 		visitors: totalVisitors * country.share * ( 1 + 0.08 * Math.sin( dayIndex / 11 + phase ) ),
-	} ) ).filter(
-		country =>
-			( ! countryCode || country.country_code === countryCode ) &&
-			( ! country.firstSeen || lastDayIndex >= dayIndexOf( country.firstSeen ) )
-	);
-
-	if ( query.get( 'group_by' ) !== 'region' ) {
-		return countries.map( ( { country_code, country_name, visitors } ) => ( {
+	} ) )
+		.filter( country => ! country.firstSeen || lastDayIndex >= dayIndexOf( country.firstSeen ) )
+		.map( ( { country_code, country_name, visitors } ) => ( {
 			country_code,
 			country_name,
 			label: country_name ?? country_code,
 			visitors,
 		} ) );
-	}
-
-	return countries.flatMap( country =>
-		( REGIONS[ country.country_code ] ?? [] ).map( ( { region, share } ) => ( {
-			country_code: country.country_code,
-			label: region,
-			region,
-			visitors: country.visitors * share,
-		} ) )
-	);
 }
 
 /**
- * The sessions-by-location report of a window: the locations of the requested level ranked by
- * visitors and cut to `limit`, under a summary that counts every visitor of the window.
+ * The sessions-by-location report of a window: its countries ranked by visitors and cut to
+ * `limit`, under a summary that counts every visitor of the window.
  *
- * @param {URLSearchParams} query - The request's query params (`from`, `to`, `group_by`, `country_code`, `limit`).
+ * @param {URLSearchParams} query - The request's query params (`from`, `to`, `limit`).
  * @return {unknown} The raw report response.
  */
 export function buildVisitorsByLocationResponse( query: URLSearchParams ): unknown {
@@ -128,7 +84,7 @@ export function buildVisitorsByLocationResponse( query: URLSearchParams ): unkno
 	const totalVisitors = Math.round( sessionsPerDay( dayIndex ) * days * VISITOR_SHARE );
 	const limit = Number( query.get( 'limit' ) );
 
-	const rows = rowsFor( query, totalVisitors, dayIndex, dayIndex + days - 1 )
+	const rows = rowsFor( totalVisitors, dayIndex, dayIndex + days - 1 )
 		.map( row => ( { ...row, visitors: Math.round( row.visitors ) } ) )
 		.filter( row => row.visitors > 0 )
 		.sort( ( a, b ) => b.visitors - a.visitors )
