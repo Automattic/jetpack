@@ -43,7 +43,7 @@ class Feedback {
 	/**
 	 * Comment type for notes left on a response.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @var string
 	 */

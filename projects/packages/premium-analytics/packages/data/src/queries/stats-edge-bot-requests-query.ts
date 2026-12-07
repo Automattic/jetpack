@@ -6,7 +6,13 @@ import { toLocalTZ } from '@jetpack-premium-analytics/datetime';
  * Internal dependencies
  */
 import { resolveReportTimeZone, type ReportTimeZoneParams } from '../utils/report-timezone';
-import { EDGE_RAW_MAX_DAYS, EDGE_ROLLUP_MAX_DAYS, edgeTable, edgeWindow } from './edge-window';
+import {
+	EDGE_RAW_MAX_DAYS,
+	EDGE_ROLLUP_MAX_DAYS,
+	edgeCompanyFilter,
+	edgeTable,
+	edgeWindow,
+} from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { StatsChartBucketPeriod } from '../processing/stats';
 import type { ReportParams } from '../utils/search';
@@ -109,6 +115,7 @@ export const statsEdgeBotRequestsQuery = (
 			granularity,
 			table: granularity === 'hour' ? 'raw' : bounds && edgeTable( bounds.start, bounds.end ),
 			timezone: params.timezone,
+			...edgeCompanyFilter( params ),
 		},
 		sanitizerParams:
 			bounds && 'from' in bounds

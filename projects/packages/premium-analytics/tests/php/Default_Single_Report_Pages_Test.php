@@ -18,6 +18,7 @@ require_once __DIR__ . '/traits/trait-analytics-capabilities.php';
 /**
  * The package's own pages register through the API like any plugin's: author, post and page, for readers with Stats access.
  *
+ * @covers ::Automattic\Jetpack\PremiumAnalytics\get_ai_company_single_report_page_default_layout
  * @covers ::Automattic\Jetpack\PremiumAnalytics\get_author_single_report_page_default_layout
  * @covers ::Automattic\Jetpack\PremiumAnalytics\get_email_clicks_single_report_section_default_layout
  * @covers ::Automattic\Jetpack\PremiumAnalytics\get_email_opens_single_report_section_default_layout
@@ -31,6 +32,7 @@ require_once __DIR__ . '/traits/trait-analytics-capabilities.php';
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\get_email_opens_single_report_section_default_layout' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\get_email_clicks_single_report_section_default_layout' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\get_author_single_report_page_default_layout' )]
+#[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\get_ai_company_single_report_page_default_layout' )]
 class Default_Single_Report_Pages_Test extends BaseTestCase {
 	use Analytics_Capabilities_Trait;
 
@@ -62,6 +64,8 @@ class Default_Single_Report_Pages_Test extends BaseTestCase {
 
 		wp_set_current_user( 0 );
 		$this->reset_analytics_capabilities();
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG );
+		remove_all_filters( AI_Traffic::AVAILABLE_FILTER );
 
 		parent::tear_down();
 	}
@@ -143,9 +147,11 @@ class Default_Single_Report_Pages_Test extends BaseTestCase {
 
 	public function test_every_detail_page_type_a_layout_places_is_declared() {
 		$this->login_as( 'administrator' );
+		add_filter( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG, '__return_true' );
+		add_filter( AI_Traffic::AVAILABLE_FILTER, '__return_true' );
 
 		$placed = array();
-		foreach ( array( 'analytics/author', 'analytics/post', 'analytics/page' ) as $id ) {
+		foreach ( array( 'analytics/author', 'analytics/post', 'analytics/page', 'analytics/ai-company' ) as $id ) {
 			$record  = get_registered_single_report_page( DASHBOARD_NAME, $id )->to_array();
 			$layouts = array_merge( array( $record['default_layout'] ), array_column( $record['sections'], 'default_layout' ) );
 			foreach ( $layouts as $layout ) {

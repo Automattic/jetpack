@@ -1,10 +1,8 @@
 /**
  * External dependencies
  */
-import {
-	AI_PROVIDER_UNKNOWN,
-	type StatsBotActivityComparisonGroup,
-} from '@jetpack-premium-analytics/data';
+import type { StatsBotActivityComparisonGroup } from '@jetpack-premium-analytics/data';
+import { getAiBotLabel } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
 import type { LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-toolkit';
 
@@ -46,10 +44,7 @@ export function buildBotGroupRows(
 		childrenHaveComparison: group.botsHaveComparison,
 		children: group.bots.map( bot => ( {
 			id: `${ group.key }/${ bot.name }`,
-			label:
-				bot.name === AI_PROVIDER_UNKNOWN
-					? __( 'Unnamed bots', 'jetpack-premium-analytics-pkg' )
-					: bot.name,
+			label: getAiBotLabel( bot ),
 			value: bot.requests,
 			previousValue: bot.previousValue,
 		} ) ),

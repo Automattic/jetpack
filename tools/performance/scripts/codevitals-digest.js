@@ -495,7 +495,8 @@ async function main( { env = process.env, WebClientClass = WebClient } = {} ) {
 			// contract-broken data that must fail loud, never silently switch the gate to
 			// rawValue (where a server-flagged regression could read as flat).
 			const v = p ? p.value : NaN;
-			const badHash = ! p || typeof p.hash !== 'string' || ! /^[0-9a-f]{40}$/i.test( p.hash ); // the hash lands in a Slack link — a crafted one could inject <!channel> or a hostile URL — and a non-string (e.g. an array) would pass RegExp coercion only to crash the dedup below
+			const badHash =
+				! p || typeof p.hash !== 'string' || ! /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test( p.hash ); // the hash lands in a Slack link — a crafted one could inject <!channel> or a hostile URL — and a non-string (e.g. an array) would pass RegExp coercion only to crash the dedup below
 			// A legit single-point response may OMIT the flag, but a present flag must be a real
 			// boolean on any series: a singleton with isRegression:"false" is contract drift and
 			// would otherwise fabricate a pending flag via truthiness.

@@ -801,6 +801,41 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * A host's documentation URL reaches only the feature it names, and only as a web address.
+	 *
+	 * @dataProvider provide_host_docs_urls
+	 *
+	 * @param string $url      The URL the host sends for the Backup feature.
+	 * @param string $expected The docs URL the Backup feature carries.
+	 */
+	#[DataProvider( 'provide_host_docs_urls' )]
+	public function test_host_docs_url( $url, $expected ) {
+		$send_to_host = static function ( $docs_url, $slug ) use ( $url ) {
+			return 'backup' === $slug ? $url : $docs_url;
+		};
+		add_filter( 'jetpack_my_jetpack_feature_docs_url', $send_to_host, 10, 2 );
+
+		$docs_urls = array_column( Main_Features::get_features(), 'docs_url', 'slug' );
+		remove_filter( 'jetpack_my_jetpack_feature_docs_url', $send_to_host, 10 );
+
+		$this->assertSame( $expected, $docs_urls['backup'] );
+		$this->assertSame( 'https://jetpack.com/support/blaze/', $docs_urls['blaze'] );
+	}
+
+	/**
+	 * Data provider for test_host_docs_url.
+	 *
+	 * @return array
+	 */
+	public static function provide_host_docs_urls() {
+		return array(
+			'host URL'        => array( 'https://example.com/backups/', 'https://example.com/backups/' ),
+			'javascript: URL' => array( 'javascript:alert(1)', 'https://jetpack.com/support/backup/' ),
+			'mailto: URL'     => array( 'mailto:support@example.com', 'https://jetpack.com/support/backup/' ),
+		);
+	}
+
+	/**
 	 * A product's purchase link follows its feature's host URL, asked for from the Overview once per
 	 * description; a bundle's never does.
 	 *
@@ -858,12 +893,14 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * A host is told the link is on My Jetpack's Features tab, and that address stays out of the feature's data.
+	 * A host is told the link is on My Jetpack's Features tab and comes from My Jetpack; both stay out of the feature's data.
 	 */
 	public function test_upgrade_filter_gets_the_features_tab_as_back_url() {
 		$back_urls = array();
-		$record    = static function ( $upgrade ) use ( &$back_urls ) {
+		$sources   = array();
+		$record    = static function ( $upgrade ) use ( &$back_urls, &$sources ) {
 			$back_urls[] = $upgrade['back_url'] ?? null;
+			$sources[]   = $upgrade['source'] ?? null;
 			return $upgrade;
 		};
 		add_filter( 'jetpack_feature_upgrade', $record );
@@ -872,7 +909,9 @@ class Main_Features_Test extends TestCase {
 		remove_filter( 'jetpack_feature_upgrade', $record );
 
 		$this->assertSame( array( admin_url( 'admin.php?page=my-jetpack#/features' ) ), array_values( array_unique( $back_urls ) ) );
+		$this->assertSame( array( 'my-jetpack' ), array_values( array_unique( $sources ) ) );
 		$this->assertArrayNotHasKey( 'back_url', $upgrades['backup'] );
+		$this->assertArrayNotHasKey( 'source', $upgrades['backup'] );
 	}
 
 	/**
@@ -886,6 +925,101 @@ class Main_Features_Test extends TestCase {
 		remove_filter( 'jetpack_feature_upgrade', '__return_empty_string' );
 
 		$this->assertSame( $before, $after );
+	}
+
+	/**
+	 * A host's changes apply to the read that builds the catalog and to the cached one, and leave with the host's filter.
+	 */
+	public function test_host_changes_apply_on_every_read_and_are_never_cached() {
+		$host  = static function ( $definitions ) {
+			$definitions['newsletter']['paid_feature']    = 'recurring-payments';
+			$definitions['newsletter']['free_highlights'] = array( 'fee' => 'The plan sets the fee' );
+			return $definitions;
+		};
+		$reads = $this->on_host(
+			false,
+			'host_listens_before_the_first_read',
+			static function () use ( $host ) {
+				add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+				$reads = array(
+					'first read'  => Main_Features::get_feature_definitions()['newsletter'],
+					'cached read' => Main_Features::get_feature_definitions()['newsletter'],
+				);
+				remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+				return $reads + array( 'host gone' => Main_Features::get_feature_definitions()['newsletter'] );
+			}
+		);
+
+		foreach ( array( 'first read', 'cached read' ) as $read ) {
+			$this->assertSame( 'recurring-payments', $reads[ $read ]['paid_feature'], $read );
+			$this->assertSame( array( 'The plan sets the fee' ), $reads[ $read ]['free_highlights'], $read );
+		}
+		$this->assertSame( '', $reads['host gone']['paid_feature'] );
+		$this->assertNotContains( 'The plan sets the fee', $reads['host gone']['free_highlights'] );
+	}
+
+	/**
+	 * A host callback that reads the catalog gets it unfiltered instead of running again, and its own changes still apply.
+	 */
+	public function test_host_callback_can_read_the_catalog() {
+		$catalog = Main_Features::get_feature_definitions()['newsletter']['description'];
+		$entries = 0;
+		$inner   = null;
+		$host    = static function ( $definitions ) use ( &$entries, &$inner ) {
+			// Do not remove: without this return, a missing guard recurses until memory runs out.
+			if ( ++$entries > 1 ) {
+				return $definitions;
+			}
+			$inner                                    = Main_Features::get_feature_definitions()['newsletter']['description'];
+			$definitions['newsletter']['description'] = 'Host description';
+			return $definitions;
+		};
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		try {
+			$outer = Main_Features::get_feature_definitions()['newsletter']['description'];
+		} finally {
+			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
+
+		$this->assertSame( 1, $entries, 'The filter ran inside its own callback' );
+		$this->assertSame( $catalog, $inner );
+		$this->assertSame( 'Host description', $outer );
+	}
+
+	/**
+	 * Host results the catalog ignores.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_ignored_host_changes() {
+		return array(
+			'an object, not an array'     => array( static fn( $d ) => (object) $d ),
+			'an entry that is an object'  => array( static fn( $d ) => array_replace( $d, array( 'newsletter' => (object) $d['newsletter'] ) ) ),
+			'a dropped feature'           => array( static fn( $d ) => array_diff_key( $d, array( 'newsletter' => true ) ) ),
+			'an added feature'            => array( static fn( $d ) => $d + array( 'example' => $d['newsletter'] ) ),
+			'a field hosts cannot change' => array( static fn( $d ) => array_replace_recursive( $d, array( 'boost' => array( 'delivery' => array( 'plugin' => 'hello-dolly' ) ) ) ) ),
+			'a removed or mistyped field' => array( static fn( $d ) => array_replace( $d, array( 'newsletter' => array( 'paid_highlights' => 'One line' ) + array_diff_key( $d['newsletter'], array( 'description' => true ) ) ) ) ),
+			'a string field given a bool' => array( static fn( $d ) => array_replace_recursive( $d, array( 'newsletter' => array( 'paid_feature' => true ) ) ) ),
+			'a line that is not a string' => array( static fn( $d ) => array_replace_recursive( $d, array( 'newsletter' => array( 'paid_highlights' => array( array( 'text' => 'One line' ) ) ) ) ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_ignored_host_changes
+	 *
+	 * @param callable $host The host's filter callback.
+	 */
+	#[DataProvider( 'provide_ignored_host_changes' )]
+	public function test_host_changes_the_catalog_ignores( $host ) {
+		$catalog = Main_Features::get_feature_definitions();
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		try {
+			$filtered = Main_Features::get_feature_definitions();
+		} finally {
+			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
+
+		$this->assertSame( $catalog, $filtered );
 	}
 
 	/**
@@ -1202,6 +1336,24 @@ class Main_Features_Test extends TestCase {
 		$copy     = $features['activity-log']['paid_highlights'][0];
 		$this->assertSame( $available, false !== strpos( $copy, 'Jetpack Pro' ) );
 		$this->assertSame( ! $available, false !== strpos( $copy, 'Jetpack Security' ) );
+	}
+
+	/**
+	 * The history line follows pricing only while it is the catalog's own, never a line a host put first.
+	 */
+	public function test_activity_log_keeps_a_host_first_line() {
+		$this->set_pro_available( true );
+		$host = static function ( $definitions ) {
+			$definitions['activity-log']['paid_highlights'] = array( 'A year of history on every plan' );
+			return $definitions;
+		};
+		add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		try {
+			$features = array_column( Main_Features::get_features(), null, 'slug' );
+			$this->assertSame( array( 'A year of history on every plan' ), $features['activity-log']['paid_highlights'] );
+		} finally {
+			remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+		}
 	}
 
 	public function test_activity_log_names_no_bundle_on_wpcom() {
