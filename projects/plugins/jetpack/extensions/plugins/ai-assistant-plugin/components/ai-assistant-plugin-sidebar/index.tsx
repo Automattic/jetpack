@@ -27,7 +27,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { comment, image, postExcerpt, title as titleIcon } from '@wordpress/icons';
 import { Icon, Link } from '@wordpress/ui';
 import debugFactory from 'debug';
-import { ComponentType, useCallback, useMemo } from 'react';
+import { ComponentType, useCallback, useEffect, useMemo, useState } from 'react';
 /**
  * Internal dependencies
  */
@@ -305,7 +305,16 @@ export default function AiAssistantPluginSidebar() {
 
 	const planType = usePlanType( currentTier );
 	const boxVariant = hasWordPressAgent() ? 'agent' : 'external';
-	const showDocumentPanel = useIsConnectAgentBoxVisible( boxVariant );
+	const isBoxVisible = useIsConnectAgentBoxVisible( boxVariant );
+
+	// Plugin panels show in the order they mount, and there is no priority to set.
+	// Mounting a tick late puts this one below every panel registered at load.
+	const [ canMountDocumentPanel, setCanMountDocumentPanel ] = useState( false );
+	useEffect( () => {
+		const timer = setTimeout( () => setCanMountDocumentPanel( true ), 0 );
+		return () => clearTimeout( timer );
+	}, [] );
+	const showDocumentPanel = isBoxVisible && canMountDocumentPanel;
 
 	// A post-new.php?openSidebar=jetpack-ai-assistant URL asks for the sidebar to start open.
 	const sidebarOpenRequested = useSidebarOpenFromUrl();

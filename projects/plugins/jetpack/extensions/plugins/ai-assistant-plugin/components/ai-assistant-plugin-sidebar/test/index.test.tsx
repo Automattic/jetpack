@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { applyFilters } from '@wordpress/hooks';
 import AiAssistantPluginSidebar from '..';
@@ -204,20 +204,29 @@ describe( 'AiAssistantPluginSidebar', () => {
 		it.each( [
 			[ 'the connect box', false, 'external' ],
 			[ 'the WordPress Agent box', true, 'agent' ],
-		] )( 'holds only %s, with none of the AI tools', ( _name, hasAgent, variant ) => {
+		] )( 'holds only %s, with none of the AI tools', async ( _name, hasAgent, variant ) => {
 			mockHasAgent = hasAgent;
 			render( <AiAssistantPluginSidebar /> );
 
-			const panel = within( screen.getByTestId( 'document-panel' ) );
+			const panel = within( await screen.findByTestId( 'document-panel' ) );
 			expect( panel.getByTestId( 'connect-agent-box' ) ).toHaveAttribute( 'data-variant', variant );
 			expect( panel.queryByRole( 'button' ) ).not.toBeInTheDocument();
 			expect( panel.queryByTestId( 'usage-panel' ) ).not.toBeInTheDocument();
 		} );
 
-		it( 'goes away with its box, and leaves the other panels in place', () => {
+		it( 'mounts after the first paint, so it lands below the panels other plugins add', async () => {
+			render( <AiAssistantPluginSidebar /> );
+
+			expect( screen.queryByTestId( 'document-panel' ) ).not.toBeInTheDocument();
+			await expect( screen.findByTestId( 'document-panel' ) ).resolves.toBeInTheDocument();
+		} );
+
+		it( 'goes away with its box, and leaves the other panels in place', async () => {
 			mockIsBoxVisible = false;
 			render( <AiAssistantPluginSidebar /> );
 
+			// Long enough for the late mount to have happened if it were going to.
+			await act( () => new Promise( resolve => setTimeout( resolve, 20 ) ) );
 			expect( screen.queryByTestId( 'document-panel' ) ).not.toBeInTheDocument();
 			expect( rowNames( 'jetpack-sidebar' ) ).toEqual( ROWS );
 		} );
