@@ -75,7 +75,8 @@ export type LeaderboardRowInput = {
 	 */
 	childrenHaveComparison?: boolean;
 	/**
-	 * Keeps the row when others are folded for lack of room, after them.
+	 * Keeps the row when others are folded for lack of room, after them, unless keeping it would
+	 * leave no other row, when it folds in too.
 	 */
 	pinned?: 'end';
 };
