@@ -1,5 +1,6 @@
 import { formatCurrency, formatNumber } from '@automattic/number-formatters';
 import { DataViews } from '@wordpress/dataviews';
+import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { ButtonLink, Card, Link, Notice, Spinner, Stack, Text } from '@wordpress/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -38,10 +39,23 @@ const CONFIG = { perPageSizes: [ SUBSCRIBERS_PER_PAGE ] };
  */
 function SubscriberCell( { item }: { item: PaidSubscription } ) {
 	return (
-		<Stack direction="column" gap="xs">
+		<Stack direction="column" gap="xs" className="jp-monetize-cell-text">
 			<span>{ item.name || item.email }</span>
 			{ item.name && item.email && <Text variant="body-sm">{ item.email }</Text> }
 		</Stack>
+	);
+}
+
+/**
+ * The plan column.
+ *
+ * @param props      - Field render props.
+ * @param props.item - The subscription.
+ * @return The cell.
+ */
+function PlanCell( { item }: { item: PaidSubscription } ) {
+	return (
+		<span className="jp-monetize-cell-text jp-monetize-cell-text--fit">{ item.planTitle }</span>
 	);
 }
 
@@ -74,6 +88,7 @@ function useFields(): Field< PaidSubscription >[] {
 				id: 'plan',
 				label: __( 'Plan', 'jetpack-monetize' ),
 				getValue: ( { item } ) => item.planTitle,
+				render: PlanCell,
 				...FIXED,
 			},
 			{
@@ -179,13 +194,21 @@ export default function Subscribers() {
 	} else if ( ! total && ! isPlaceholderData ) {
 		content = (
 			<Text>
-				{ __( 'You don’t have any paid subscribers yet.', 'jetpack-monetize' ) }{ ' ' }
-				<Link href={ getDocUrl( 'payments' ) } openInNewTab>
-					{ __( 'Learn how to collect payments', 'jetpack-monetize' ) }
-				</Link>
+				{ createInterpolateElement(
+					__(
+						'You don’t have any paid subscribers yet. Learn how to <payments>collect payments</payments> or <newsletter>start a paid newsletter</newsletter>.',
+						'jetpack-monetize'
+					),
+					{
+						payments: <Link href={ getDocUrl( 'payments' ) } openInNewTab />,
+						newsletter: <Link href={ getDocUrl( 'paidNewsletter' ) } openInNewTab />,
+					}
+				) }
 			</Text>
 		);
 	} else {
+		// The previous page's rows stand in while a page loads, but not once it fails.
+		const pageFailed = isError && isPlaceholderData;
 		content = (
 			<Stack direction="column" gap="md">
 				{ isError && (
@@ -194,18 +217,23 @@ export default function Subscribers() {
 							{ error.message ||
 								__( 'This page could not be loaded. Please try again.', 'jetpack-monetize' ) }
 						</Notice.Description>
+						<Notice.Actions>
+							<Notice.ActionButton onClick={ retry } loading={ isFetching } disabled={ isFetching }>
+								{ __( 'Try again', 'jetpack-monetize' ) }
+							</Notice.ActionButton>
+						</Notice.Actions>
 					</Notice.Root>
 				) }
 				<div className="jp-monetize-subscribers__table">
 					<DataViews< PaidSubscription >
-						data={ data?.subscriptions ?? [] }
+						data={ pageFailed ? [] : data.subscriptions }
 						fields={ fields }
 						view={ view }
 						onChangeView={ setView }
 						actions={ actions }
 						getItemId={ getItemId }
 						onClickItem={ openDetails }
-						isLoading={ isPlaceholderData }
+						isLoading={ isPlaceholderData && ! pageFailed }
 						paginationInfo={ { totalItems: total, totalPages } }
 						defaultLayouts={ DEFAULT_LAYOUTS }
 						config={ CONFIG }

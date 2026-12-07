@@ -46,7 +46,7 @@ export default function FreeTierDialog( {
 			{
 				onSuccess: () => {
 					trackPaymentsEvent( 'free_tier_update', { hide_free_tier: hidden } );
-					showSuccessSnackbar( __( 'Free plan updated.', 'jetpack-monetize' ) );
+					showSuccessSnackbar( __( 'Free tier updated.', 'jetpack-monetize' ) );
 					onClose();
 				},
 			}
@@ -74,12 +74,14 @@ export default function FreeTierDialog( {
 							onChange={ onDescriptionChange }
 							disabled={ isPending }
 						/>
-						<CheckboxControl
-							label={ __( 'Hide the free tier from subscribers', 'jetpack-monetize' ) }
-							checked={ hidden }
-							onCheckedChange={ setHidden }
-							disabled={ isPending }
-						/>
+						<div className="jp-monetize-payments__checkbox-row">
+							<CheckboxControl
+								label={ __( 'Hide the free tier from subscribers', 'jetpack-monetize' ) }
+								checked={ hidden }
+								onCheckedChange={ setHidden }
+								disabled={ isPending }
+							/>
+						</div>
 						{ isError && (
 							<Notice.Root intent="error">
 								<Notice.Description>
@@ -97,7 +99,7 @@ export default function FreeTierDialog( {
 					<Button variant="outline" tone="neutral" onClick={ onClose } disabled={ isPending }>
 						{ __( 'Cancel', 'jetpack-monetize' ) }
 					</Button>
-					<Button onClick={ onSave } disabled={ isTooLong } loading={ isPending }>
+					<Button onClick={ onSave } disabled={ isTooLong || isPending } loading={ isPending }>
 						{ __( 'Save', 'jetpack-monetize' ) }
 					</Button>
 				</Dialog.Footer>

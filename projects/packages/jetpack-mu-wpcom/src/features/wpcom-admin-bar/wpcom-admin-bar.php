@@ -14,6 +14,21 @@ use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Status;
 
 /**
+ * Whether the site is being viewed in a support session.
+ *
+ * @return bool
+ */
+function wpcom_is_support_session() {
+	if ( defined( 'WPCOM_SUPPORT_SESSION' ) && WPCOM_SUPPORT_SESSION ) {
+		return true;
+	}
+
+	return defined( 'AT_PROXIED_REQUEST' ) && AT_PROXIED_REQUEST
+		&& class_exists( 'WPCOMSH_Support_Session_Detect' )
+		&& WPCOMSH_Support_Session_Detect::is_probably_support_session();
+}
+
+/**
  * Enqueue assets needed by the WordPress.com admin bar.
  */
 function wpcom_enqueue_admin_bar_assets() {
@@ -43,6 +58,15 @@ function wpcom_enqueue_admin_bar_assets() {
 			'var wpcomAdminBarUpsellSource = ' . wp_json_encode( wpcom_admin_bar_upsell_get_source(), JSON_HEX_TAG | JSON_HEX_AMP ) . ';'
 			. 'var wpcomAdminBarFreeDomainUpsellSource = ' . wp_json_encode( Free_Domain_Upsell_Experiment::get_upsell_source(), JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
 			'before'
+		);
+	}
+
+	if ( wpcom_is_support_session() ) {
+		wp_enqueue_style(
+			'wpcom-admin-bar-support-session',
+			plugins_url( 'build/wpcom-admin-bar-support-session/wpcom-admin-bar-support-session.css', Jetpack_Mu_Wpcom::BASE_FILE ),
+			array( 'wpcom-admin-bar' ),
+			Jetpack_Mu_Wpcom::PACKAGE_VERSION
 		);
 	}
 
@@ -217,16 +241,18 @@ function wpcom_add_shopping_cart( $wp_admin_bar ) {
 		return;
 	}
 
+	$icon = function_exists( 'wp_is_valid_icon_name' ) ? 'core-admin/cart' : false;
+
 	// Add the cart menu item to the WordPress admin bar.
 	$wp_admin_bar->add_menu(
 		array(
 			'id'     => 'cart', // Unique ID for the cart menu item.
-			'title'  => '<span class="ab-item cart-icon" aria-hidden="true"></span>' .
-						'<div class="cart-icon__dot"></div>' .
+			'title'  => ( $icon ? '' : '<span class="ab-item cart-icon" aria-hidden="true"></span><div class="cart-icon__dot"></div>' ) .
 						'<span class="screen-reader-text">' .
 						/* translators: Hidden accessibility text. */
 						__( 'Cart', 'jetpack-mu-wpcom' ) .
 						'</span>',
+			'icon'   => $icon,
 			'href'   => 'https://wordpress.com/checkout/' . esc_attr( $calypso_site_slug ), // Link to the checkout page.
 			'meta'   => array(
 				'class' => 'wp-admin-bar-cart', // Custom class for styling the cart menu item.

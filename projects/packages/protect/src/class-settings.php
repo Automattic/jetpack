@@ -30,6 +30,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Settings {
 
 	/**
+	 * Matches `Protect_Status::CHECKS_OPTION_NAME`.
+	 *
+	 * @var string
+	 */
+	private const CHECKS_OPTION_NAME = 'jetpack_protect_vulnerability_checks';
+
+	/**
 	 * Modules the dashboard can switch on and off.
 	 *
 	 * @var string[]
@@ -116,13 +123,14 @@ class Settings {
 	}
 
 	/**
-	 * Every supported key and its current value; keys for features this site can't run are left out.
+	 * Return the daily vulnerability check setting and the other dashboard settings that apply to the site.
 	 *
 	 * @return array
 	 */
 	public static function get_settings() {
+		// Always return the saved choice (on by default), even when a Scan plan keeps checks on.
 		$modules  = new Modules();
-		$settings = array();
+		$settings = array( self::CHECKS_OPTION_NAME => (bool) get_option( self::CHECKS_OPTION_NAME, true ) );
 
 		foreach ( self::MODULES as $module ) {
 			if ( $modules->is_module( $module ) ) {
@@ -176,7 +184,7 @@ class Settings {
 				if ( $modules->is_active( $key ) !== (bool) $value ) {
 					return self::error( 'module_update_failed', $key );
 				}
-			} elseif ( isset( self::SSO_OPTIONS[ $key ] ) && $modules->is_module( 'sso' ) ) {
+			} elseif ( self::CHECKS_OPTION_NAME === $key || ( isset( self::SSO_OPTIONS[ $key ] ) && $modules->is_module( 'sso' ) ) ) {
 				// An integer, because update_option() won't create an option whose value is `false`.
 				update_option( $key, (int) (bool) $value );
 			} elseif ( self::MONITOR_NOTIFICATIONS === $key ) {

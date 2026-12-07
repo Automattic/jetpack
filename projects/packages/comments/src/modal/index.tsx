@@ -207,6 +207,9 @@ export const Dialog = ( { internals }: { internals: ElementInternals } ) => {
 		}
 
 		if ( formSettings.subscriptions.length ) {
+			if ( result.subscribedBlog ) {
+				setSubscribed( current => ( { ...current, subscribe_blog: true } ) );
+			}
 			setStep( 'subscribe' );
 			return;
 		}

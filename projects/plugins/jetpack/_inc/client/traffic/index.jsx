@@ -27,7 +27,6 @@ import { GoogleAnalyticsMoved } from './google-analytics-moved';
 import { RelatedPosts } from './related-posts';
 import { RelatedPostsMoved } from './related-posts-moved';
 import SEO from './seo';
-import SeoOptInBanner from './seo-optin-banner';
 import Shortlinks from './shortlinks';
 import { SiteStats } from './site-stats';
 import Sitemaps from './sitemaps';
@@ -63,21 +62,22 @@ export class Traffic extends Component {
 			foundRelated = this.props.isModuleFound( 'related-posts' ),
 			foundVerification = this.props.isModuleFound( 'verification-tools' ),
 			foundSitemaps = this.props.isModuleFound( 'sitemaps' ),
-			// Once the panel holds GA, the pointer shows only in a search that names it.
+			// A search shows GA only when it names it; the tab keeps the card until Features holds its panel or its upgrade.
 			gaPanelUrl =
 				isSettingsConsolidationEnabled() && getScriptData()?.myJetpack?.googleAnalyticsPanel,
-			gaInPanel = !! gaPanelUrl,
+			gaFeaturesUrl =
+				gaPanelUrl ||
+				( isSettingsConsolidationEnabled() && getScriptData()?.myJetpack?.googleAnalyticsUpgrade ),
 			foundAnalytics =
-				isWoASite() && ( ! gaInPanel || searchFindsGoogleAnalytics( this.props.searchTerm ) ),
+				isWoASite() &&
+				( this.props.searchTerm
+					? searchFindsGoogleAnalytics( this.props.searchTerm )
+					: ! gaFeaturesUrl ),
 			foundBlaze = this.props.isModuleFound( 'blaze' );
 
-		// Once the site is on the new SEO experience (fresh install / opted-in /
-		// WordPress.com), the SEO, Sitemaps, and Verification sections live in the
-		// dedicated SEO dashboard, so hide those legacy sections here. Existing
-		// self-hosted installs that haven't opted in keep them (JETPACK-1682).
+		// Eligible sites use the dedicated SEO dashboard. Hosts excluded from that
+		// experience retain their existing Traffic controls.
 		const seoMovedToDashboard = getScriptData()?.seo?.surface_visible === true;
-		// The opt-in notice covers every section that moves, so show it for any of those,
-		// including a "sitemap" or "verification" search that misses the SEO section.
 		const foundMovedToDashboard =
 			foundSeo || foundCanonicalUrls || foundSitemaps || foundVerification;
 
@@ -108,7 +108,6 @@ export class Traffic extends Component {
 					) : (
 						<RelatedPosts { ...commonProps } />
 					) ) }
-				{ foundMovedToDashboard && <SeoOptInBanner /> }
 				{ ! seoMovedToDashboard && ( foundSeo || foundCanonicalUrls ) && (
 					<SEO
 						{ ...commonProps }
@@ -125,8 +124,8 @@ export class Traffic extends Component {
 						<SiteStats { ...commonProps } />
 					) ) }
 				{ foundAnalytics &&
-					( gaInPanel ? (
-						<GoogleAnalyticsMoved href={ gaPanelUrl } />
+					( gaFeaturesUrl ? (
+						<GoogleAnalyticsMoved href={ gaFeaturesUrl } upgrade={ ! gaPanelUrl } />
 					) : (
 						<GoogleAnalytics
 							{ ...commonProps }

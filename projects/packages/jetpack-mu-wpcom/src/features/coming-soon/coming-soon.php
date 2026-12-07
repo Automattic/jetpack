@@ -156,7 +156,22 @@ function render_fallback_coming_soon_page() {
 	add_filter( 'jetpack_twitter_cards_image_default', __NAMESPACE__ . '\coming_soon_share_image' ); // Set the default Twitter Card image.
 	wp_enqueue_style( 'recoleta-font', '//s1.wp.com/i/fonts/recoleta/css/400.min.css', array(), Jetpack_Mu_Wpcom::PACKAGE_VERSION );
 
+	// The page is not the site, so the theme's and plugins' styles would only restyle it.
+	add_action( 'wp_enqueue_scripts', __NAMESPACE__ . '\dequeue_site_styles', PHP_INT_MAX );
+	add_action( 'wp_footer', __NAMESPACE__ . '\dequeue_site_styles', 19 );
+	remove_action( 'wp_head', 'wp_custom_css_cb', 101 );
+
 	include __DIR__ . '/fallback-coming-soon-page.php';
+}
+
+/**
+ * Keeps only the styles the coming soon page itself needs, plus the admin bar's for logged-in viewers.
+ *
+ * Runs again before the footer prints late styles, as styles such as global styles are also enqueued there.
+ */
+function dequeue_site_styles() {
+	$styles        = wp_styles();
+	$styles->queue = array_values( array_intersect( $styles->queue, array( 'recoleta-font', 'admin-bar', 'dashicons' ) ) );
 }
 
 /**

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Mailchimp block: Show visitors why a sign-up failed when they can fix it, and warn site owners in Settings › Writing when sign-ups are failing.

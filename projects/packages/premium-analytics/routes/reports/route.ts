@@ -87,7 +87,7 @@ export const route = {
 				delete seeded.author_id;
 				return seeded;
 			},
-			needsSeed: needsSectionSeed,
+			needsSeed: needsSectionSeed || 'post_id' in currentSearch || 'author_id' in currentSearch,
 			requested: currentSearch,
 		} );
 		if ( limited ) {

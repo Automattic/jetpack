@@ -13,6 +13,12 @@ import FirewallOverviewCard, {
 } from '../overview-card';
 import type { FirewallContext } from '../types';
 
+const mockIsWpcomPlatformSite = jest.fn( () => false );
+
+jest.mock( '@automattic/jetpack-script-data', () => ( {
+	...jest.requireActual( '@automattic/jetpack-script-data' ),
+	isWpcomPlatformSite: () => mockIsWpcomPlatformSite(),
+} ) );
 jest.mock( '@wordpress/api-fetch', () => ( { __esModule: true, default: jest.fn() } ) );
 jest.mock( '../../../data/tracks' );
 jest.mock( '../firewall-test', () => ( {
@@ -67,14 +73,19 @@ const BLOCKED = {
 };
 
 describe( 'FirewallOverviewCard', () => {
-	beforeEach( resetFirewallBlocks );
+	beforeEach( () => {
+		resetFirewallBlocks();
+		mockIsWpcomPlatformSite.mockReturnValue( false );
+	} );
 
 	it.each( [
-		[ 'Active', true, /Your host provides a firewall/ ],
-		[ 'Unavailable', false, /isn’t available on your site/ ],
+		[ 'Active', true, false, /^Your host provides a firewall/ ],
+		[ 'Active', true, true, /^WordPress\.com provides a firewall/ ],
+		[ 'Unavailable', false, false, /isn’t available on your site/ ],
 	] )(
-		'shows %s, with nothing to test, where Jetpack’s firewall can’t run (host firewall: %s)',
-		( badge, providedByHost, message ) => {
+		'shows %s, with nothing to test, where Jetpack’s firewall can’t run (host firewall: %s, WordPress.com: %s)',
+		( badge, providedByHost, isWpcomPlatform, message ) => {
+			mockIsWpcomPlatformSite.mockReturnValue( isWpcomPlatform );
 			render(
 				<FirewallOverviewCard
 					{ ...props }

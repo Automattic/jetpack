@@ -1,6 +1,6 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { Button, Stack, Text } from '@wordpress/ui';
-import { getCheckedCounts } from './labels';
+import { getExtensionCounts } from './labels';
 import type { ScanState } from './types';
 
 type Props = {
@@ -20,7 +20,11 @@ type Props = {
  * @return The scanning state.
  */
 export default function ScanningState( { scan, onCheckAgain, isChecking }: Props ) {
-	const { plugins: pluginsText, themes: themesText } = getCheckedCounts( scan );
+	// Installed, not checked: a first check has covered nothing yet.
+	const { plugins: pluginsText, themes: themesText } = getExtensionCounts(
+		scan.pluginsInstalled,
+		scan.themesInstalled
+	);
 	const progress =
 		typeof scan.progress === 'number' && scan.progress > 0 ? scan.progress : undefined;
 

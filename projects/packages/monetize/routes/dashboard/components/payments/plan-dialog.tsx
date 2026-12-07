@@ -2,7 +2,8 @@ import { formatCurrency } from '@automattic/number-formatters';
 import { __, sprintf } from '@wordpress/i18n';
 import {
 	Button,
-	Collapsible,
+	Card,
+	CollapsibleCard,
 	Dialog,
 	InputControl,
 	Notice,
@@ -124,14 +125,13 @@ export default function PlanDialog( { plan, currencies, startAsTier = false, onC
 		[]
 	);
 
-	const currencyItems = useMemo(
-		() =>
-			( Object.keys( currencies.minimumAmounts ).length
-				? Object.keys( currencies.minimumAmounts )
-				: [ form.currency ]
-			).map( code => ( { label: code, value: code } ) ),
-		[ currencies.minimumAmounts, form.currency ]
-	);
+	const currencyItems = useMemo( () => {
+		const offered = Object.keys( currencies.minimumAmounts );
+		// An existing plan may be in a currency the account no longer offers.
+		return ( offered.includes( form.currency ) ? offered : [ ...offered, form.currency ] ).map(
+			code => ( { label: code, value: code } )
+		);
+	}, [ currencies.minimumAmounts, form.currency ] );
 	const intervalItems = useMemo(
 		() => [
 			{ label: __( 'Monthly', 'jetpack-monetize' ), value: '1 month' },
@@ -375,14 +375,12 @@ export default function PlanDialog( { plan, currencies, startAsTier = false, onC
 										)
 							}
 						/>
-						<Collapsible.Root>
-							<Collapsible.Trigger
-								render={ <Button variant="minimal" tone="neutral" size="compact" /> }
-							>
-								{ __( 'Advanced options', 'jetpack-monetize' ) }
-							</Collapsible.Trigger>
-							<Collapsible.Panel>
-								<Stack direction="column" gap="md" className="jp-monetize-payments__advanced">
+						<CollapsibleCard.Root>
+							<CollapsibleCard.Header>
+								<Card.Title>{ __( 'Advanced options', 'jetpack-monetize' ) }</Card.Title>
+							</CollapsibleCard.Header>
+							<CollapsibleCard.Content>
+								<Stack direction="column" gap="md">
 									{ ! form.isTier && (
 										<SwitchControl
 											label={ __(
@@ -413,8 +411,8 @@ export default function PlanDialog( { plan, currencies, startAsTier = false, onC
 										disabled={ isPending }
 									/>
 								</Stack>
-							</Collapsible.Panel>
-						</Collapsible.Root>
+							</CollapsibleCard.Content>
+						</CollapsibleCard.Root>
 						{ isError && (
 							<Notice.Root intent="error">
 								<Notice.Description>
