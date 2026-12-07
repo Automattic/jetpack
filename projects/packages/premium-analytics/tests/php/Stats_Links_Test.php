@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use WorDBless\BaseTestCase;
 
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
+require_once __DIR__ . '/../../src/single-report-pages.php';
 require_once __DIR__ . '/traits/trait-analytics-capabilities.php';
 
 /**
@@ -52,6 +53,12 @@ class Stats_Links_Test extends BaseTestCase {
 		( new \Automattic\Jetpack\Connection\Manager() )->reset_connection_status();
 		$this->reset_analytics_capabilities();
 		wp_set_current_user( 0 );
+
+		$registry = new \ReflectionProperty( Single_Report_Page_Registry::class, 'instance' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$registry->setAccessible( true );
+		}
+		$registry->setValue( null, null );
 
 		parent::tear_down();
 	}
@@ -167,6 +174,69 @@ class Stats_Links_Test extends BaseTestCase {
 					'id'   => 123,
 				)
 			)
+		);
+	}
+
+	/**
+	 * @param string     $post_type The entry's post type.
+	 * @param array|null $page      Arguments of a page registered for the type, or null for none.
+	 * @param string     $path      The report page the link opens.
+	 * @dataProvider provide_post_types
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'provide_post_types' )]
+	public function test_post_view_opens_the_report_page_of_the_post_type( $post_type, $page, $path ) {
+		$this->login_as( 'administrator' );
+
+		$registers_type = ! post_type_exists( $post_type );
+		if ( $registers_type ) {
+			register_post_type( $post_type, array( 'show_in_rest' => true ) );
+		}
+
+		try {
+			if ( null !== $page ) {
+				$entity = array(
+					'kind' => 'postType',
+					'name' => $post_type,
+				);
+
+				register_single_report_page( DASHBOARD_NAME, 'example/' . $post_type, array( 'entity' => $entity ) + $page );
+			}
+
+			$post_id = wp_insert_post(
+				array(
+					'post_type'  => $post_type,
+					'post_title' => 'Entry',
+				)
+			);
+
+			$this->assertSame(
+				'http://example.org/wp-admin/admin.php?page=jetpack-premium-analytics-wp-admin&p=%2Freport%2F' . $path . '%2F' . $post_id,
+				Stats_Links::filter_url(
+					self::LEGACY_URL,
+					array(
+						'view' => 'post',
+						'id'   => $post_id,
+					)
+				)
+			);
+		} finally {
+			if ( $registers_type ) {
+				unregister_post_type( $post_type );
+			}
+		}
+	}
+
+	/**
+	 * Data for test_post_view_opens_the_report_page_of_the_post_type.
+	 *
+	 * @return array
+	 */
+	public static function provide_post_types() {
+		return array(
+			'a page'                           => array( 'page', null, 'page' ),
+			'a type without a page of its own' => array( 'jpa-type', null, 'post' ),
+			'a type with a page of its own'    => array( 'jpa-type', array(), 'jpa-type' ),
+			'a type whose page is unavailable' => array( 'jpa-type', array( 'is_available' => false ), 'post' ),
 		);
 	}
 
