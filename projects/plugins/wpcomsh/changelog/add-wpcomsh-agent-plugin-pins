@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Keep the plugins a site agent runs on at the releases WordPress.com pins, through core's update check, and install them only with the pinned SHA-256.
