@@ -24,11 +24,13 @@ export {
 	isPromoDismissed,
 	pickPromo,
 	type Promo,
+	type PromoCtaVariant,
 	type PromoDismissal,
 	type PromoPlacement,
 } from './promos';
 export { resolveReportTimeZone, type ReportTimeZoneParams } from './report-timezone';
 export { saveBlob } from './save-blob';
+export { decodeHtmlText } from './text';
 export { findAuthorRow, toAuthorId, toPostId } from './to-post-id';
 export { withoutComparison } from './without-comparison';
 export { useSiteHomeUrl } from './use-site-home-url';

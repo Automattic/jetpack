@@ -387,22 +387,22 @@ class Admin {
 	/**
 	 * Whether the modern dashboard is enabled. It always is, now that the legacy dashboard is gone.
 	 *
-	 * @deprecated $$next-version$$
+	 * @deprecated 4.10.0
 	 *
 	 * @return bool Always true.
 	 */
 	public static function is_modernization_enabled() {
-		_deprecated_function( __METHOD__, 'jetpack-boost-$$next-version$$' );
+		_deprecated_function( __METHOD__, 'jetpack-boost-4.10.0' );
 		return true;
 	}
 
 	/**
 	 * Render the page body the legacy dashboard used to mount into.
 	 *
-	 * @deprecated $$next-version$$ Renders the missing-build notice, since the legacy dashboard is gone.
+	 * @deprecated 4.10.0 Renders the missing-build notice, since the legacy dashboard is gone.
 	 */
 	public function render_settings() {
-		_deprecated_function( __METHOD__, 'jetpack-boost-$$next-version$$' );
+		_deprecated_function( __METHOD__, 'jetpack-boost-4.10.0' );
 		$this->render_missing_build_notice();
 	}
 }

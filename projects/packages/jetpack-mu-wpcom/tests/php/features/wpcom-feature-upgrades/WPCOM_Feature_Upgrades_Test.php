@@ -39,6 +39,7 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 'wordads-instant', $query['feature'] );
 		$this->assertStringEndsWith( $expected, $query['back_to'] );
 		$this->assertSame( $query['back_to'], $query['redirect_to'] );
+		$this->assertArrayNotHasKey( 'source', $query );
 	}
 
 	/**
@@ -85,18 +86,19 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 	 *
 	 * @dataProvider provide_plan_feature_upgrades
 	 *
-	 * @param string $slug    The My Jetpack feature slug.
-	 * @param string $feature The plan feature the flow filters on, '' for none.
+	 * @param string      $slug    The My Jetpack feature slug.
+	 * @param string      $feature The plan feature the flow filters on, '' for none.
+	 * @param string|null $source  The source the caller names, or null when it names none.
 	 */
 	#[DataProvider( 'provide_plan_feature_upgrades' )]
-	public function test_feature_upgrade_goes_to_the_plans_with_the_feature( $slug, $feature ) {
+	public function test_feature_upgrade_goes_to_the_plans_with_the_feature( $slug, $feature, $source = 'my-jetpack' ) {
 		$back    = admin_url( 'admin.php?page=my-jetpack#/features' );
 		$upgrade = WPCOM_Feature_Upgrades::filter_feature_upgrade(
 			array(
 				'path'     => '/add-' . $slug,
 				'name'     => 'Jetpack',
 				'back_url' => $back,
-			),
+			) + ( null === $source ? array() : array( 'source' => $source ) ),
 			$slug,
 			false
 		);
@@ -107,6 +109,7 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( $feature, $query['feature'] ?? '' );
 		$this->assertSame( $back, $query['back_to'] );
 		$this->assertSame( $back, $query['redirect_to'] );
+		$this->assertSame( $source, $query['source'] ?? null );
 	}
 
 	/**
@@ -116,9 +119,14 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_plan_feature_upgrades() {
 		return array(
-			'Social'   => array( 'social', 'republicize' ),
-			'Podcast'  => array( 'podcast', '' ),
-			'Monetize' => array( 'monetize', 'wordads-instant' ),
+			'Social'                    => array( 'social', 'republicize' ),
+			'Podcast'                   => array( 'podcast', '' ),
+			'Monetize'                  => array( 'monetize', 'wordads-instant' ),
+			'Google Analytics'          => array( 'google-analytics', 'google-analytics' ),
+			'Forms'                     => array( 'jetpack-forms', 'field-file' ),
+			'VideoPress'                => array( 'videopress', 'videopress' ),
+			// Settings' Google Analytics upsell names no source, so checkout gets none.
+			'Settings Google Analytics' => array( 'google-analytics', 'google-analytics', null ),
 		);
 	}
 

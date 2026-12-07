@@ -1,6 +1,11 @@
 /**
+ * External dependencies
+ */
+import { useMemo } from 'react';
+/**
  * Internal dependencies
  */
+import { withEdgeComparisonWindow } from '../queries/edge-window';
 import { statsEdgeBotRequestsQuery } from '../queries/stats-edge-bot-requests-query';
 import { useStatsReport } from './use-stats-report';
 import type { UseStatsOptions } from './use-stats-report';
@@ -14,8 +19,10 @@ export function useStatsEdgeBotRequests(
 	params: StatsEdgeBotRequestsParams,
 	options?: UseStatsOptions
 ) {
+	const reportParams = useMemo( () => withEdgeComparisonWindow( params ), [ params ] );
+
 	return useStatsReport<
 		StatsReportParams & StatsEdgeBotRequestsParams,
 		StatsEdgeBotRequestsReport
-	>( statsEdgeBotRequestsQuery, params, 'edge-bot-requests', options );
+	>( statsEdgeBotRequestsQuery, reportParams, 'edge-bot-requests', options );
 }

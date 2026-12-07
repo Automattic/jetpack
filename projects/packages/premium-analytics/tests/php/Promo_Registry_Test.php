@@ -101,6 +101,17 @@ class Promo_Registry_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_register_refuses_an_unknown_cta_variant() {
+		$this->assert_refused(
+			'acme/offer',
+			array(
+				'placement'   => 'settings',
+				'title'       => 'Offer',
+				'cta_variant' => 'outline',
+			)
+		);
+	}
+
 	public function test_register_refuses_an_options_menu_promo_without_a_cta_label() {
 		$this->assert_refused(
 			'acme/offer',
@@ -170,6 +181,63 @@ class Promo_Registry_Test extends BaseTestCase {
 			'site relative'   => array( '/acme' ),
 			'protocol scheme' => array( '//example.com/acme' ),
 		);
+	}
+
+	public function test_section_footer_promo_registers_with_a_namespaced_target() {
+		$promo = ( new Promo_Registry() )->register(
+			'acme/offer',
+			array(
+				'placement' => 'section-footer',
+				'target'    => 'analytics/traffic',
+				'title'     => 'Offer',
+			)
+		);
+
+		$this->assertInstanceOf( Promo::class, $promo );
+	}
+
+	public function test_section_footer_promo_without_a_target_is_refused() {
+		$this->assert_refused(
+			'acme/offer',
+			array(
+				'placement' => 'section-footer',
+				'title'     => 'Offer',
+			)
+		);
+	}
+
+	public function test_section_footer_promo_with_a_bare_slug_target_is_refused() {
+		$this->assert_refused(
+			'acme/offer',
+			array(
+				'placement' => 'section-footer',
+				'target'    => 'traffic',
+				'title'     => 'Offer',
+			)
+		);
+	}
+
+	public function test_section_footer_promo_without_a_title_is_refused() {
+		$this->assert_refused(
+			'acme/offer',
+			array(
+				'placement' => 'section-footer',
+				'target'    => 'analytics/traffic',
+			)
+		);
+	}
+
+	public function test_a_render_module_promo_still_needs_its_card_copy() {
+		$args = array(
+			'placement'     => 'section-footer',
+			'target'        => 'analytics/traffic',
+			'render_module' => 'acme/offer-card',
+		);
+
+		$promo = ( new Promo_Registry() )->register( 'acme/offer', $args + array( 'title' => 'Offer' ) );
+		$this->assertInstanceOf( Promo::class, $promo );
+
+		$this->assert_refused( 'acme/other', $args );
 	}
 
 	public function test_the_gated_list_is_computed_once_per_request() {

@@ -141,6 +141,7 @@ describe( 'REPORTS', () => {
 			insights: [ 'annual-insights', 'comments' ],
 			subscribers: [ 'comment-followers', 'emails' ],
 			ads: [ 'earnings' ],
+			ai: [ 'ai-companies' ],
 		} );
 	} );
 } );

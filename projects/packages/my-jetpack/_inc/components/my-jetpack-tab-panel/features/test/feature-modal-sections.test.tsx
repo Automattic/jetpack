@@ -219,6 +219,22 @@ describe( 'FeaturePaid', () => {
 		}
 	);
 
+	it( 'leaves out the Jetpack plans on WordPress.com, which does not sell them', () => {
+		const previous = window.JetpackScriptData;
+		window.JetpackScriptData = {
+			...previous,
+			site: { ...previous?.site, is_wpcom_platform: true },
+		};
+		try {
+			render( <FeaturePaid state={ moduleState( false, 'inactive' ) } /> );
+
+			expect( screen.queryByText( /Included in/ ) ).not.toBeInTheDocument();
+			expect( screen.getByText( 'Secure file uploads' ) ).toBeInTheDocument();
+		} finally {
+			window.JetpackScriptData = previous;
+		}
+	} );
+
 	it( 'leaves out the plans for a module a host forced off', () => {
 		render( <FeaturePaid state={ moduleState( 'inactive', 'inactive' ) } /> );
 
@@ -635,6 +651,30 @@ describe( 'FeatureModal Free column', () => {
 
 		expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
 	} );
+
+	it.each( [
+		[ 'its own plans', 'https://example.com/plans' ],
+		[ 'nothing', '' ],
+	] )(
+		'shows only what the plan lacks for a feature it locks, where the host sells %s',
+		( _answer, url ) => {
+			const state = {
+				...modalState( [ 'Host one video' ] ),
+				status: 'inactive',
+				control: { kind: 'plan' },
+			} as FeatureState;
+			state.feature.paid_highlights = [ 'Host unlimited videos' ];
+			state.feature.upgrade = { path: '', name: 'WordPress.com', url };
+			renderModal( state );
+
+			expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( 'Host one video' ) ).not.toBeInTheDocument();
+			expect( screen.getByRole( 'heading', { name: 'With an upgrade' } ) ).toBeInTheDocument();
+			expect( screen.getByText( 'Host unlimited videos' ) ).toBeInTheDocument();
+			const upgrade = screen.queryByRole( 'link', { name: 'Upgrade to WordPress.com' } );
+			expect( upgrade?.getAttribute( 'href' ) ?? null ).toBe( url || null );
+		}
+	);
 
 	it( 'says how a feature sold without a plan is paid for, only when the catalog does', () => {
 		const withNotes = modalState( [] );

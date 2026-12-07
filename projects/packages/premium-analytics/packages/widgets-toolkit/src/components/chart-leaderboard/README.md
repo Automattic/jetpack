@@ -39,7 +39,7 @@ A row's `media` defaults to none and its `action` to static. A `postLink` or `vi
 
 Pass `error` as `describeError()` builds it, so an access-denied failure offers no Retry. Without an `error`, the component shows the generic message with a Retry bound to `status.refetch`.
 
-Rows may carry `children`. With a `drillDown` (`backLabel`, `rowAriaLabel`) every such row becomes a button that shows its children under a back link, any number of levels deep; the selection heals itself when the settled data no longer backs it, and a widget whose rows change under a control of its own resets it by giving the leaderboard a `key`.
+Rows may carry `children`. With a `drillDown` (`backLabel`, `rowAriaLabel`) every such row becomes a button that shows its children under a back link, headed by the row's `childrenLabel` when it has one, any number of levels deep; the selection heals itself when the settled data no longer backs it, and a widget whose rows change under a control of its own resets it by giving the leaderboard a `key`.
 
 The rest of this document covers the chart on its own.
 
@@ -153,7 +153,7 @@ rejects it on a row that links out as a whole:
 A `postLink` or `videoLink` row in the `list` variant can also take an `indicator`, the name of a
 mark drawn at the row's start, as Top pages does for a post published in the selected period. The
 row draws the mark and its name describes the title link, so focusing the title announces it while
-the link keeps its own name:
+the link keeps its own name. Hovering the mark shows the same name in a tooltip:
 
 ```tsx
 ...buildLeaderboardRow( {
@@ -275,22 +275,22 @@ inline padding.
 
 ## Props
 
-| Prop               | Type                   | Default                                                        | Description                                                                                                                                                    |
-| ------------------ | ---------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `data`             | `LeaderboardChartData` | required                                                       | Array of leaderboard items with label and values; shares and deltas are optional                                                                               |
-| `className`        | `string`               | -                                                              | Additional CSS classes for container                                                                                                                           |
-| `loading`          | `boolean`              | `false`                                                        | Shows loading skeleton when true                                                                                                                               |
-| `withComparison`   | `boolean`              | `false`                                                        | Enables comparison mode with previous period data                                                                                                              |
-| `withOverlayLabel` | `boolean`              | `false`                                                        | Places labels on top of bars instead of beside them                                                                                                            |
-| `legendLabels`     | `LegendLabels`         | `{ primary: 'Current period', comparison: 'Previous period' }` | Custom legend labels                                                                                                                                           |
-| `showLegend`       | `boolean`              | `true`                                                         | Whether to show the legend                                                                                                                                     |
-| `dataFormat`       | `DataFormat`           | `{ type: 'currency', options: { useMultipliers: true } }`      | Value formatting configuration                                                                                                                                 |
-| `emptyState`       | `ReactNode`            | -                                                              | Custom empty state content (overrides default)                                                                                                                 |
-| `emptyStateIcon`   | `ReactNode`            | The `search` magnifier                                         | Icon to display in default empty state                                                                                                                         |
-| `emptyStateText`   | `string`               | `'We couldn’t find results for this time period.'`             | Text for default empty state                                                                                                                                   |
-| `fitRows`          | `boolean`              | `true`                                                         | Show only the rows that fit the widget height instead of scrolling                                                                                             |
-| `columns`          | `LeaderboardColumns`   | -                                                              | Names the rows (`label`) and the metric in a header, hidden on height-1 tiles; the metric also adds the unit to an abbreviated value's tooltip (`4,186 views`) |
-| `chartTitle`       | `string`               | -                                                              | What the chart shows; the chart is named "Chart: <title>"                                                                                                      |
+| Prop               | Type                   | Default                                                        | Description                                                                                                                                                                                                                                                      |
+| ------------------ | ---------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data`             | `LeaderboardChartData` | required                                                       | Array of leaderboard items with label and values; shares and deltas are optional                                                                                                                                                                                 |
+| `className`        | `string`               | -                                                              | Additional CSS classes for container                                                                                                                                                                                                                             |
+| `loading`          | `boolean`              | `false`                                                        | Shows loading skeleton when true                                                                                                                                                                                                                                 |
+| `withComparison`   | `boolean`              | `false`                                                        | Enables comparison mode with previous period data                                                                                                                                                                                                                |
+| `withOverlayLabel` | `boolean`              | `false`                                                        | Places labels on top of bars instead of beside them                                                                                                                                                                                                              |
+| `legendLabels`     | `LegendLabels`         | `{ primary: 'Current period', comparison: 'Previous period' }` | Custom legend labels                                                                                                                                                                                                                                             |
+| `showLegend`       | `boolean`              | `true`                                                         | Whether to show the legend                                                                                                                                                                                                                                       |
+| `dataFormat`       | `DataFormat`           | `{ type: 'currency', options: { useMultipliers: true } }`      | Value formatting configuration                                                                                                                                                                                                                                   |
+| `emptyState`       | `ReactNode`            | -                                                              | Custom empty state content (overrides default)                                                                                                                                                                                                                   |
+| `emptyStateIcon`   | `ReactNode`            | The `search` magnifier                                         | Icon to display in default empty state                                                                                                                                                                                                                           |
+| `emptyStateText`   | `string`               | `'We couldn’t find results for this time period.'`             | Text for default empty state                                                                                                                                                                                                                                     |
+| `fitRows`          | `boolean`              | `true`                                                         | Show only the rows that fit the widget height instead of scrolling                                                                                                                                                                                               |
+| `columns`          | `LeaderboardColumns`   | -                                                              | Names the rows (`label`) and the metric in a header, hidden on height-1 tiles; the metric also adds the unit to an abbreviated value's tooltip (`4,186 views`). `figures` names further metrics, each drawn in a column after the value from the rows' `figures` |
+| `chartTitle`       | `string`               | -                                                              | What the chart shows; the chart is named "Chart: <title>"                                                                                                                                                                                                        |
 
 ### LeaderboardChartData Type
 
@@ -305,6 +305,7 @@ type LeaderboardChartData = Array< {
 	currentShare?: number; // Percentage of the largest value; derived when omitted
 	previousShare?: number; // Percentage of the largest value; derived when omitted
 	delta?: number; // Percentage change; derived when omitted
+	figures?: Partial< Record< ListMetric, { value: number; previousValue?: number } > >; // One per `columns.figures` entry
 } >;
 ```
 

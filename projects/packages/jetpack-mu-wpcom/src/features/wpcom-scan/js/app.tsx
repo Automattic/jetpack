@@ -3,7 +3,14 @@ import { shield } from '@wordpress/icons';
 import { useMemo } from 'react';
 import { HostingFeaturePage } from '../../wpcom-hosting-feature-page/js/page.tsx';
 import { scanCalloutIllustration } from './illustration.ts';
-import type { FeatureConfig } from '../../wpcom-hosting-feature-page/js/types.ts';
+import type { FeatureConfig, InitialState } from '../../wpcom-hosting-feature-page/js/types.ts';
+
+declare global {
+	interface Window {
+		/** WPCOM_Scan::INITIAL_STATE_VAR. */
+		wpcomScanInitialState?: InitialState;
+	}
+}
 
 /**
  * The Scan page's copy, imagery and Tracks IDs.
@@ -37,22 +44,6 @@ function getScanConfig(): FeatureConfig {
 			action: __( 'Activate Protect', 'jetpack-mu-wpcom' ),
 			failed: __(
 				'There was a problem activating Protect. Please contact our support team for help.',
-				'jetpack-mu-wpcom'
-			),
-		},
-		enable: {
-			title: __( 'Protect is turned off', 'jetpack-mu-wpcom' ),
-			description: __(
-				'Your plan includes Protect, but it’s turned off on this site. Turn it on to review scan results, fix threats, and manage your firewall and login protection.',
-				'jetpack-mu-wpcom'
-			),
-			action: __( 'Turn on Protect', 'jetpack-mu-wpcom' ),
-			failed: __(
-				'There was a problem turning on Protect. Contact our support team for help.',
-				'jetpack-mu-wpcom'
-			),
-			connectionFailed: __(
-				'Protect couldn’t be turned on because your site isn’t connected to WordPress.com. Contact our support team to reconnect it.',
 				'jetpack-mu-wpcom'
 			),
 		},
@@ -99,5 +90,5 @@ function getScanConfig(): FeatureConfig {
 export function App() {
 	const config = useMemo( getScanConfig, [] );
 
-	return <HostingFeaturePage config={ config } />;
+	return <HostingFeaturePage config={ config } initialState={ window.wpcomScanInitialState } />;
 }

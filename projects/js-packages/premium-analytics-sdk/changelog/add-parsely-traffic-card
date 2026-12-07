@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add the promo types and the call-to-action component a promo's render module draws its card with, as the Upgrade to Parse.ly card on the Traffic tab does.

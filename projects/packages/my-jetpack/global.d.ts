@@ -434,6 +434,8 @@ type ProtectData = {
 	};
 	// Protect's badge count, without threats fixed since the last scan; null when unknown.
 	threatCount: number | null;
+	// How many of those are critical; null when threatCount is.
+	criticalThreatCount: number | null;
 	// Fields marked optional are only sent to users with `manage_options`.
 	wafConfig: {
 		automatic_rules_available?: boolean;
@@ -481,8 +483,16 @@ type VideopressData = {
 type OnboardingWizardState = {
 	// Where skipping the wizard lands: the My Jetpack dashboard.
 	exitUrl: string;
+	// Where finishing lands: My Jetpack's Features page.
+	featuresUrl: string;
 	// Where leaving Jetpack altogether lands: wp-admin's own dashboard.
 	dashboardUrl: string;
+	// This site and user, hashed: what the saved run is stored under.
+	runScope: string;
+	// The SEO plugin running instead of Jetpack's SEO, or null when there is none.
+	seoPlugin?: string | null;
+	// Default modules the wizard's connection held back for the features step to decide.
+	heldModules?: string[];
 };
 
 type MainFeaturePluginStatus = 'not-installed' | 'inactive' | 'active';
@@ -505,6 +515,8 @@ type MainFeatureSettingsEntry = {
 	description: string;
 	// On but missing what it needs to work, such as GA's Measurement ID, is `needs-setup`.
 	status: 'active' | 'inactive' | 'needs-setup';
+	// Set when the plan lacks the setting: the host's plans that include it, offered instead of the panel.
+	upgrade?: MainFeature[ 'upgrade' ];
 };
 
 type OfflineFeaturesSeed = {
@@ -601,6 +613,8 @@ interface Window {
 		// Localized on the My Jetpack page only, with a trailing slash; `assetUrl()`
 		// falls back to script data elsewhere.
 		assetsUrl?: string;
+		// The build dir, with a trailing slash, for webpack's lazy chunks.
+		webpackPublicPath?: string;
 		blogID: string;
 		fileSystemWriteAccess: 'yes' | 'no';
 		isStatsModuleActive: string;
@@ -637,6 +651,7 @@ interface Window {
 		};
 		myJetpackUrl: string;
 		myJetpackVersion: string;
+		planSlug?: string;
 		plugins: {
 			[ key: string ]: {
 				Name: string;
@@ -805,7 +820,6 @@ interface Window {
 		sandboxedDomain: string;
 		isDevVersion: boolean;
 		userIsAdmin: string;
-		userFirstName: string;
 		isWelcomeTourActive: boolean;
 		// Security modules whose settings live on the Protect page, keyed by module slug; empty without that page.
 		protectPageModuleUrls?: Record< string, string >;

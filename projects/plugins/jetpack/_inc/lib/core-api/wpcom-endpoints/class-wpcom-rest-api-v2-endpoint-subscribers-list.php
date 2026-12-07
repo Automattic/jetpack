@@ -129,6 +129,10 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 							'required' => true,
 							'minimum'  => 1,
 						),
+						'cancel_paid'    => array(
+							'type'     => 'boolean',
+							'required' => true,
+						),
 					),
 				),
 			)
@@ -251,6 +255,18 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_subscriber_totals' ),
+					'permission_callback' => array( $this, 'permission_check' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/subscribers/owner-email-status',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_owner_email_status' ),
 					'permission_callback' => array( $this, 'permission_check' ),
 				),
 			)
@@ -487,6 +503,22 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 	}
 
 	/**
+	 * Proxy GET /wpcom/v2/sites/{blog_id}/subscribers/owner-email-status: whether the site owner's
+	 * WordPress.com account email is unconfirmed, which blocks every new subscriber.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function get_owner_email_status() {
+		$blog_id = Connection_Manager::get_site_id();
+
+		if ( is_wp_error( $blog_id ) ) {
+			return $blog_id;
+		}
+
+		return $this->wpcom_get( sprintf( '/sites/%d/subscribers/owner-email-status', (int) $blog_id ) );
+	}
+
+	/**
 	 * Remove a subscriber by cancelling any paid subscriptions and deleting both the WPCOM
 	 * follower and email follower records, mirroring Calypso's `useSubscriberRemoveMutation`.
 	 *
@@ -560,8 +592,8 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 	/**
 	 * Proxy POST /wpcom/v2/sites/{blog_id}/subscribers/bulk-remove, which starts a background job
 	 * on WP.com that saves a backup and then removes every subscriber matching `filters` and
-	 * `search` (everyone with the default filter). Paid subscriptions are always cancelled, as
-	 * with the single remove route.
+	 * `search` (everyone with the default filter). `cancel_paid` says whether paid subscriptions
+	 * are cancelled too.
 	 *
 	 * The job refuses to start when the list no longer holds `expected_count` subscribers, or
 	 * when another removal is running. Those errors come back with their WP.com code and data
@@ -589,7 +621,7 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 					'filters'        => array_values( array_map( 'strval', (array) $request->get_param( 'filters' ) ) ),
 					'search'         => (string) $request->get_param( 'search' ),
 					'expected_count' => (int) $request->get_param( 'expected_count' ),
-					'cancel_paid'    => true,
+					'cancel_paid'    => (bool) $request->get_param( 'cancel_paid' ),
 				),
 				JSON_UNESCAPED_SLASHES
 			),

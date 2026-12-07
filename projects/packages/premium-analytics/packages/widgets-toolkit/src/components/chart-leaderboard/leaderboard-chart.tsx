@@ -18,6 +18,7 @@ import { useMemo } from 'react';
 import {
 	formatListMetricCount,
 	getListMetricLabel,
+	isListMetricAlarming,
 	type ListMetric,
 } from '../../helpers/list-metrics';
 import { useChartName } from '../../hooks/use-chart-name';
@@ -41,6 +42,8 @@ export type LeaderboardColumns = {
 	/** The rows, e.g. "Pages". */
 	label: string;
 	metric: ListMetric;
+	/** Further figures after the value, each in a column of its own, in this order. */
+	figures?: ListMetric[];
 };
 
 export type LeaderboardChartProps = {
@@ -112,6 +115,7 @@ export function LeaderboardChart( {
 	const { getElementStyles } = useGlobalChartsContext();
 
 	const metric = columns?.metric;
+	const figureMetrics = columns?.figures;
 	const valueFormatter = useMemo(
 		() => ( value: number ) => (
 			<AbbreviatedValue
@@ -123,6 +127,21 @@ export function LeaderboardChart( {
 			/>
 		),
 		[ dataFormat, metric ]
+	);
+	const figureColumns = useMemo(
+		() =>
+			figureMetrics?.map( figureMetric => ( {
+				id: figureMetric,
+				label: getListMetricLabel( figureMetric ),
+				format: ( value: number ) => (
+					<span
+						className={ clsx( isListMetricAlarming( figureMetric, value ) && styles.alarmFigure ) }
+					>
+						<AbbreviatedValue value={ value } dataFormat={ dataFormat } />
+					</span>
+				),
+			} ) ),
+		[ dataFormat, figureMetrics ]
 	);
 
 	// A translucent `primaryColor` would not survive `getElementStyles`, which strips
@@ -151,7 +170,14 @@ export function LeaderboardChart( {
 			{ columns && (
 				<div className={ styles.columns }>
 					<span className={ styles.columnsLabel }>{ columns.label }</span>
-					<span className={ styles.columnsMetric }>{ getListMetricLabel( columns.metric ) }</span>
+					<span className={ styles.columnsMetric }>
+						{ getListMetricLabel( columns.metric ) }
+						{ columns.figures?.map( figureMetric => (
+							<span key={ figureMetric } className={ styles.columnsFigure }>
+								{ getListMetricLabel( figureMetric ) }
+							</span>
+						) ) }
+					</span>
 				</div>
 			) }
 			<BaseLeaderboardChart
@@ -160,6 +186,7 @@ export function LeaderboardChart( {
 				loading={ loading }
 				withComparison={ withComparison }
 				valueFormatter={ valueFormatter }
+				figureColumns={ figureColumns }
 				legendLabels={ legendLabels }
 				primaryColor={ barColor }
 				withOverlayLabel={ withOverlayLabel }

@@ -17,6 +17,8 @@
 require_once __DIR__ . '/../../vendor/autoload.php';
 
 define( 'WP_DEBUG', true );
+// Block external HTTP requests. Tests mock the ones they need.
+define( 'WP_HTTP_BLOCK_EXTERNAL', true );
 
 if ( ! defined( 'AUTH_KEY' ) ) {
 	define( 'AUTH_KEY', 'test-auth-key-for-phpunit-not-for-production' );
