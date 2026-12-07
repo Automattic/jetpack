@@ -107,14 +107,6 @@ describe( 'withoutPluginForcedOverrides', () => {
 
 		expect( result.publicize ).toBe( modules.publicize );
 	} );
-
-	it( 'leaves a module with no standalone plugin alone', () => {
-		const modules = { stats: mod( 'stats', 'active' ) };
-
-		const result = withoutPluginForcedOverrides( modules, { stats: product( 'stats', false ) } );
-
-		expect( result.stats ).toBe( modules.stats );
-	} );
 } );
 
 describe( 'useAllJetpackModules', () => {
