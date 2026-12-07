@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Imports: Widen text columns to fit multibyte values in latin1 tables, instead of truncating them or failing the restore.

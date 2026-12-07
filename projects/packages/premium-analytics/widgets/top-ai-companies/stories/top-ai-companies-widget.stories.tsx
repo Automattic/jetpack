@@ -25,9 +25,11 @@ const ENDPOINT = 'stats/ua-queries';
 const storyWidgetType = createStoryWidgetType( widgetManifest );
 
 // Distinct preset → own query-cache entry; see forceStatsMockState.
-function renderOnPreset( preset: PresetType ) {
+function renderOnPreset( preset: PresetType, withComparison = false ) {
 	return (
-		<TopAiCompaniesRender attributes={ { reportParams: getDefaultQueryParams( false, preset ) } } />
+		<TopAiCompaniesRender
+			attributes={ { reportParams: getDefaultQueryParams( withComparison, preset ) } }
+		/>
 	);
 }
 
@@ -55,6 +57,11 @@ type Story = StoryObj< ComponentProps< typeof TopAiCompaniesRender > >;
 
 export const Default: Story = {
 	render: () => renderOnPreset( 'last-30-days' ),
+	decorators: [ withWidgetCanvas ],
+};
+
+export const WithComparison: Story = {
+	render: () => renderOnPreset( 'last-30-days', true ),
 	decorators: [ withWidgetCanvas ],
 };
 

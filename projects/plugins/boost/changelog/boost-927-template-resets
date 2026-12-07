@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Regenerate Cloud CSS, suggest regenerating Critical CSS, and re-analyze cornerstone pages' LCP images after resetting a template or template part.

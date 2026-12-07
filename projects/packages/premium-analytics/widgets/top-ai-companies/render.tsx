@@ -5,7 +5,6 @@ import {
 	isEdgeWindowTooLong,
 	toPostId,
 	useStatsAiCompanies,
-	withoutComparison,
 } from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
@@ -52,12 +51,11 @@ function rowAriaLabel( row: LeaderboardRowInput ) {
 
 function TopAiCompaniesInner() {
 	const { reportParams } = useWidgetRootContext();
-	// The widget shows no comparison yet, so the comparison period is not requested.
-	const params = useMemo( () => withoutComparison( reportParams ), [ reportParams ] );
-	const { primary, isLoading, isFetching, isError, error, refetch } = useStatsAiCompanies( params );
+	const { comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
+		useStatsAiCompanies( reportParams );
 	const isRangeTooLong = isEdgeWindowTooLong( reportParams );
 	// A window too long to request still holds the previous window's rows as placeholder data.
-	const companies = isRangeTooLong ? undefined : primary.data?.data;
+	const companies = isRangeTooLong ? undefined : comparisonRows?.rows;
 	const rows = useMemo(
 		() => buildCompanyRows( companies ?? [], WIDGET_ROW_LIMIT ),
 		[ companies ]
@@ -82,6 +80,7 @@ function TopAiCompaniesInner() {
 		() => ( {
 			label: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
 			metric: 'crawl-requests' as const,
+			figures: [ 'blocked' as const ],
 		} ),
 		[]
 	);
@@ -98,7 +97,13 @@ function TopAiCompaniesInner() {
 			<Leaderboard
 				rows={ rows }
 				// Placeholder rows from the previous window outlive a failed refetch.
-				status={ { isLoading, isFetching, isError: isError && ! rows.length, refetch } }
+				status={ {
+					isLoading,
+					isFetching,
+					isError: isError && ! rows.length,
+					hasComparison,
+					refetch,
+				} }
 				error={ describeError( error, {
 					retryDescription: __(
 						"We couldn't load the AI companies. Please try again in a moment.",

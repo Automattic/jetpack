@@ -80,6 +80,7 @@ export function SubscriptionEdit( props ) {
 		select => !! select( 'jetpack/membership-products' )?.getNewsletterTierProducts()?.length,
 		[]
 	);
+	const paidPlanLink = getPaidPlanLink( hasTierPlans );
 	const blockProps = useBlockProps();
 	const validatedAttributes = getValidatedAttributes( metadata.attributes, attributes );
 	if ( ! isEqual( validatedAttributes, attributes ) ) {
@@ -278,15 +279,17 @@ export function SubscriptionEdit( props ) {
 					successMessage={ successMessage }
 				/>
 			</InspectorControls>
-			<BlockControls>
-				<ToolbarGroup>
-					<ToolbarButton href={ getPaidPlanLink( hasTierPlans ) } target="_blank">
-						{ hasTierPlans
-							? _x( 'Manage plans', 'unused context to distinguish translations', 'jetpack' )
-							: __( 'Set up a paid plan', 'jetpack' ) }
-					</ToolbarButton>
-				</ToolbarGroup>
-			</BlockControls>
+			{ paidPlanLink && (
+				<BlockControls>
+					<ToolbarGroup>
+						<ToolbarButton href={ paidPlanLink } target="_blank">
+							{ hasTierPlans
+								? _x( 'Manage plans', 'unused context to distinguish translations', 'jetpack' )
+								: __( 'Set up a paid plan', 'jetpack' ) }
+						</ToolbarButton>
+					</ToolbarGroup>
+				</BlockControls>
+			) }
 			<div style={ cssVars }>
 				<div className="wp-block-jetpack-subscriptions__container is-not-subscriber">
 					<div className="wp-block-jetpack-subscriptions__form" role="form">

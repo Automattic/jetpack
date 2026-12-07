@@ -105,7 +105,7 @@ class FileRestorer extends \Imports\Backup_Import_Action {
 	/**
 	 * Restores files from the source directory to the destination directory.
 	 *
-	 * This method dequeues files from the queue and copies them from the source directory to the destination directory.
+	 * This method dequeues files from the queue and moves them from the source directory to the destination directory.
 	 * It skips files that are inside a symlinked theme or plugin, or that are symbolic links themselves.
 	 * It also creates any necessary directories in the destination directory.
 	 * If a file cannot be copied for any reason, it is logged and the copy operation continues with the next file.
@@ -152,7 +152,7 @@ class FileRestorer extends \Imports\Backup_Import_Action {
 				}
 			}
 
-			if ( ! copy( $file_path, $dest_path ) ) {
+			if ( ! $this->move_file( $file_path, $dest_path ) ) {
 				++$failed_count;
 				$this->log( "$file_seen_count/$this->total_count entries seen. Failed to copy: $relative_path" );
 			} else {
@@ -166,6 +166,31 @@ class FileRestorer extends \Imports\Backup_Import_Action {
 		if ( $copied_count === 0 ) {
 			return new \WP_Error( 'file_restoration_failed', __( 'No files are restored.', 'wpcomsh' ) );
 		}
+
+		return true;
+	}
+
+	/**
+	 * Moves a file, falling back to copy and delete when rename fails (e.g. across filesystems).
+	 *
+	 * Moving instead of copying keeps a single copy of each file on disk, so a 3 GB preview
+	 * quota doesn't have to hold the extracted backup twice. Skipped and excluded files are
+	 * never moved, so later steps can still read them (the SQLite database, wp-config.php).
+	 *
+	 * @param string $source The source file path.
+	 * @param string $dest   The destination file path.
+	 * @return bool True if the file was moved, false otherwise.
+	 */
+	private function move_file( $source, $dest ) {
+		if ( @rename( $source, $dest ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename
+			return true;
+		}
+
+		if ( ! copy( $source, $dest ) ) {
+			return false;
+		}
+
+		wp_delete_file( $source );
 
 		return true;
 	}
@@ -233,10 +258,9 @@ class FileRestorer extends \Imports\Backup_Import_Action {
 	 * @return bool True if the file should be enqueued, false otherwise.
 	 */
 	private function should_enqueue_file( $fileinfo ) {
-		$source_file_path   = $fileinfo->getRealPath();
-		$relative_file_path = str_replace( $this->source_dir, '', $source_file_path );
+		$relative_file_path = substr( $fileinfo->getPathname(), strlen( $this->source_dir ) );
 
-		if ( $this->is_file_excluded( $source_file_path ) ) {
+		if ( $this->is_file_excluded( $relative_file_path ) ) {
 			$this->log( "Excluded: $relative_file_path" );
 			return false;
 		}
@@ -393,7 +417,7 @@ class FileRestorer extends \Imports\Backup_Import_Action {
 	 * This method checks if a file matches any of the exclusion patterns
 	 * defined in the get_file_exclusion_list method.
 	 *
-	 * @param string $path The path of the file to check.
+	 * @param string $path The file's path relative to the restored site's root, like `wp-admin/index.php`.
 	 * @return bool True if the file should be excluded, false otherwise.
 	 */
 	public function is_file_excluded( $path ) {
@@ -443,11 +467,11 @@ class FileRestorer extends \Imports\Backup_Import_Action {
 	public function get_file_exclusion_list() {
 		return array(
 			array(
-				'pattern' => '/\/wp-admin\//',
+				'pattern' => '#^wp-admin/#',
 				'message' => 'Excluded because path includes /wp-admin/.',
 			),
 			array(
-				'pattern' => '/\/wp-includes\//',
+				'pattern' => '#^wp-includes/#',
 				'message' => 'Excluded because path includes /wp-includes/.',
 			),
 			array(
@@ -455,27 +479,27 @@ class FileRestorer extends \Imports\Backup_Import_Action {
 				'message' => 'Excluded because path is a .sql file.',
 			),
 			array(
-				'pattern' => '/\/wp-content\/mu-plugins\//',
+				'pattern' => '#^wp-content/mu-plugins/#',
 				'message' => 'Excluded because path includes /wp-content/mu-plugins/',
 			),
 			array(
-				'pattern' => '/\/wp-content\/database\//',
+				'pattern' => '#^wp-content/database/#',
 				'message' => 'Excluded because path includes /wp-content/database/.',
 			),
 			array(
-				'pattern' => '/\/wp-content\/plugins\/wordpress-importer\//',
+				'pattern' => '#^wp-content/plugins/wordpress-importer/#',
 				'message' => 'Excluded because path includes /wp-content/plugins/wordpress-importer/.',
 			),
 			array(
-				'pattern' => '/\/wp-content\/plugins\/sqlite-database-integration\//',
+				'pattern' => '#^wp-content/plugins/sqlite-database-integration/#',
 				'message' => 'Excluded because path includes /wp-content/plugins/sqlite-database-integration/.',
 			),
 			array(
-				'pattern' => '/\/wp-config\.php$/',
+				'pattern' => '#^wp-config\.php$#',
 				'message' => 'Excluded because file is wp-config.php.',
 			),
 			array(
-				'pattern' => '/\/wp-content\/themes\/twentytwenty.*/',
+				'pattern' => '#^wp-content/themes/twentytwenty#',
 				'message' => 'Excluded because path includes a theme starting with twentytwenty.',
 			),
 		);

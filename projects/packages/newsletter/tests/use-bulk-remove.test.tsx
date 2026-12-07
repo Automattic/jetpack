@@ -70,10 +70,10 @@ describe( 'isBulkRemoveActive', () => {
 		} );
 	} );
 
-	it( 'is false for a finished, failed or stalled job, and for none', () => {
+	it( 'is true for a stalled job, false for a finished or failed one, and for none', () => {
 		expect( isBulkRemoveActive( buildJob( { status: 'done' } ) ) ).toBe( false );
 		expect( isBulkRemoveActive( buildJob( { status: 'failed' } ) ) ).toBe( false );
-		expect( isBulkRemoveActive( buildJob( { stalled: true } ) ) ).toBe( false );
+		expect( isBulkRemoveActive( buildJob( { stalled: true } ) ) ).toBe( true );
 		expect( isBulkRemoveActive( null ) ).toBe( false );
 	} );
 } );
@@ -194,6 +194,31 @@ describe( 'useBulkRemoveStatus', () => {
 		expect( mockRecordTracksEvent ).toHaveBeenCalledWith(
 			'jetpack_subscribers_bulk_remove_finished',
 			expect.objectContaining( { job_id: 7, status: 'done', removed: 100 } )
+		);
+	} );
+
+	it( 'does not record a finish while a job is stalled, and records one when it ends', async () => {
+		mockFetchBulkRemoveStatus.mockResolvedValue( { job: buildJob() } );
+		const { queryClient, wrapper } = setup();
+		const { result } = renderHook( () => useBulkRemoveStatus( true ), { wrapper } );
+		await waitFor( () => expect( result.current.isActive ).toBe( true ) );
+
+		const setJob = ( job: BulkRemoveJob ) =>
+			act( () => {
+				queryClient.setQueryData( BULK_REMOVE_QUERY_KEY, { job, enabled: true } );
+			} );
+
+		setJob( buildJob( { stalled: true } ) );
+		await waitFor( () => expect( result.current.job?.stalled ).toBe( true ) );
+		expect( mockRecordTracksEvent ).not.toHaveBeenCalled();
+
+		setJob( buildJob( { stalled: false, processed: 60, removed: 60 } ) );
+		setJob( buildJob( { status: 'done', processed: 100, removed: 100, finished_at: 3 } ) );
+
+		await waitFor( () => expect( mockRecordTracksEvent ).toHaveBeenCalledTimes( 1 ) );
+		expect( mockRecordTracksEvent ).toHaveBeenCalledWith(
+			'jetpack_subscribers_bulk_remove_finished',
+			expect.objectContaining( { status: 'done' } )
 		);
 	} );
 

@@ -16,6 +16,7 @@ import type { RenderItem, RenderPostIntent } from '../../utils/render-messages';
 
 const MESSAGE_DEBOUNCE_MS = 1500;
 const EMPTY_POST_INTENT: RenderPostIntent = {};
+const EMPTY_CONNECTIONS: Connection[] = [];
 
 /**
  * Normalize editor values before sending them to the render endpoint.
@@ -139,17 +140,8 @@ export function useRenderMessageInputs(): {
 	// a disabled connection's message must still update the items array. Including
 	// disabled connections also keeps their preview cached for instant display when
 	// the user re-enables them.
-	const { connections, siteMessageTemplate } = useSelect(
-		select => {
-			if ( ! templatesEnabled ) {
-				return { connections: [], siteMessageTemplate: '' };
-			}
-			const store = select( socialStore );
-			return {
-				connections: store.getConnections(),
-				siteMessageTemplate: store.getSocialSettings().messageTemplate ?? '',
-			};
-		},
+	const connections = useSelect(
+		select => ( templatesEnabled ? select( socialStore ).getConnections() : EMPTY_CONNECTIONS ),
 		[ templatesEnabled ]
 	);
 
@@ -187,22 +179,15 @@ export function useRenderMessageInputs(): {
 
 	const items = useMemo< RenderItem[] >( () => {
 		return connections.map( connection => {
-			/*
-			 * Mirror the form's rule in `per-network.tsx`: in per-network mode,
-			 * fall back to the saved site template (not `globalMessage` /
-			 * `_wpas_mess`) when the connection has no per-post override and
-			 * no connection-template default.
-			 */
-			const raw = ctx.isPerNetworkMode
-				? ( connection.message ?? siteMessageTemplate )
-				: globalMessage;
+			// An empty message renders through the connection, site and network-default chain.
+			const raw = ctx.isPerNetworkMode ? ( connection.message ?? '' ) : globalMessage;
 			return {
 				connection_id: connection.connection_id,
 				message: raw.trim(),
 				is_social_post: connectionHasMedia( connection, ctx ),
 			};
 		} );
-	}, [ connections, globalMessage, siteMessageTemplate, ctx ] );
+	}, [ connections, globalMessage, ctx ] );
 
 	const inputs = useMemo( () => ( { items, postIntent } ), [ items, postIntent ] );
 
