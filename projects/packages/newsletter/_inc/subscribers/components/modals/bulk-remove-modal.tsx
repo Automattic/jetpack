@@ -403,6 +403,10 @@ export default function BulkRemoveModal( {
 						) : null }
 						<Text variant="body-md">
 							{ consequence }{ ' ' }
+							{ paid
+								? __( 'Paid subscribers lose access and are not refunded.', 'jetpack-newsletter' ) +
+									' '
+								: '' }
 							{ ! isAll && listReady
 								? sprintf(
 										// translators: %s: number of subscribers who are not removed.

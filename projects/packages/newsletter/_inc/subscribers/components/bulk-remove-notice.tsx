@@ -6,6 +6,7 @@ import { isBulkRemoveActive } from '../data/use-bulk-remove';
 import { isNarrowed } from '../lib/bulk-remove-scope';
 import type { BulkRemoveJob } from '../data/types';
 import type { JSX } from 'react';
+import './bulk-remove-notice.scss';
 
 // A finished removal stays on the screen for a day, so someone who left the page sees how it went.
 const SHOW_FINISHED_FOR_SECONDS = 24 * 60 * 60;
@@ -116,8 +117,9 @@ export default function BulkRemoveNotice( { job, enabled = false }: Props ): JSX
 						value={ total ? processed : null }
 						max={ total || 1 }
 						aria-label={ __( 'Subscriber removal progress', 'jetpack-newsletter' ) }
+						className="jetpack-newsletter__bulk-remove-progress"
 					>
-						<Progress.Track>
+						<Progress.Track className="jetpack-newsletter__bulk-remove-track">
 							<Progress.Indicator />
 						</Progress.Track>
 						<Progress.Value>
