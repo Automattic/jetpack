@@ -113,12 +113,26 @@ class Meta_Tags_Test extends BaseTestCase {
 
 	/**
 	 * Test that meta tags don't get rendered when a conflicting plugin is active.
+	 *
+	 * @dataProvider open_graph_conflicting_plugins_provider
+	 * @param string $plugin Conflicting plugin file.
 	 */
-	public function test_meta_tags_dont_get_rendered_when_conflicting_plugin_is_active() {
+	#[DataProvider( 'open_graph_conflicting_plugins_provider' )]
+	public function test_meta_tags_dont_get_rendered_when_conflicting_plugin_is_active( $plugin ) {
 		Monkey\Functions\when( 'is_singular' )->justReturn( true );
 		$this->assertTrue( $this->meta_tags->should_render_meta_tags() );
-		update_option( 'active_plugins', array( 'og-tags/og-tags.php' ) );
+		update_option( 'active_plugins', array( $plugin ) );
 		$this->assertFalse( $this->meta_tags->should_render_meta_tags() );
+	}
+
+	/**
+	 * @return array<string, string[]>
+	 */
+	public static function open_graph_conflicting_plugins_provider() {
+		return array(
+			'OG Tags' => array( 'og-tags/og-tags.php' ),
+			'OG'      => array( 'og/og.php' ),
+		);
 	}
 
 	/**

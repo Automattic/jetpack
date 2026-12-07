@@ -1,6 +1,6 @@
 import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
-import { useEffect, useId, useState } from '@wordpress/element';
+import { useCallback, useEffect, useId, useRef, useState } from '@wordpress/element';
 import { comment, copySmall } from '@wordpress/icons';
 import { Button, ButtonLink, Dialog, Icon, Stack, Text, Tooltip } from '@wordpress/ui';
 import {
@@ -14,8 +14,10 @@ import {
 	AI_TOOL_URLS,
 	aiToolRowStatus,
 	aiToolView,
+	checkOnReturn,
 	CONNECT_YOURSELF_PROMPT,
 	COPIED_RESET_MS,
+	existingConnections,
 	findNewConnections,
 	isReadOnlyAccess,
 	MCP_POLL_TIMEOUT_MS,
@@ -25,6 +27,7 @@ import {
 	otherWaitBaseline,
 	rewaitOnReturn,
 	rewaitOtherOnReturn,
+	stuckTool,
 	type AiTool,
 	type GoalsVariation,
 } from './lib.ts';
@@ -72,8 +75,9 @@ interface Props {
  * The "Which AI do you use?" view, shown when Continue is clicked on "Build with AI".
  *
  * After a Connect click it waits for the new connection, checking when the tab is shown again and on
- * `mcpPollSchedule()`'s timer, then shows the tool as connected. With read-only access it keeps checking, so
- * allowing full access shows the tool as connected.
+ * `mcpPollSchedule()`'s timer; with no wait running it checks once on each return to the tab or window. With read-only
+ * access it keeps checking, so allowing full access shows the tool as connected. A tool still not connected offers Try
+ * again, per `stuckTool()`.
  *
  * @param props                       - Component props.
  * @param props.variation             - The goals_variation the view's events report.
@@ -110,12 +114,18 @@ export default function AiToolStep( {
 	const [ clicked, setClicked ] = useState< AiTool[] >( [] );
 	// The tool clicked most recently, while still waiting for a connection.
 	const [ waitingFor, setWaitingFor ] = useState< AiTool | null >( null );
-	// The tool whose wait last timed out.
-	const [ timedOut, setTimedOut ] = useState< AiTool | null >( null );
+	// When Connect or Try again was last clicked, so each click restarts the timeout and the wait before Try again.
+	const [ waitStartedAt, setWaitStartedAt ] = useState( 0 );
+	// Whether the page is back in view since that click: set on return to the tab or window, cleared when the tab hides.
+	const backOnTab = useRef( false );
+	// The tool offering Try again, per `stuckTool()`. Left set once it connects, since Connected shows first.
+	const [ stuck, setStuck ] = useState< AiTool | null >( null );
 	// When Copy prompt last copied, in milliseconds, or 0 while it shows Copy prompt.
 	const [ copiedAt, setCopiedAt ] = useState( 0 );
 	// The tools that were connected before the view opened.
 	const [ existingTools, setExistingTools ] = useState< AiTool[] >( [] );
+	// Whether the tools connected before the view opened are known.
+	const [ existingKnown, setExistingKnown ] = useState( false );
 	// Whether a copy is waiting for another AI tool to connect.
 	const [ waitingForOther, setWaitingForOther ] = useState( false );
 	// The count to beat while waiting: the first count read after the copy, lowered if it drops.
@@ -128,7 +138,7 @@ export default function AiToolStep( {
 		{ tool: 'chatgpt' as const, icon: chatGptIcon },
 		{ tool: 'claude' as const, icon: claudeIcon },
 	];
-	const view = aiToolView( connected, waitingFor, readOnly );
+	const view = aiToolView( connected, waitingFor, readOnly, stuck, otherConnected );
 	let title: string = copy.viewTitle;
 	let subtitle: string = copy.viewSubtitle;
 	if ( view === 'read_only' && connected.length === 2 ) {
@@ -140,6 +150,9 @@ export default function AiToolStep( {
 	} else if ( view === 'both_connected' ) {
 		title = copy.bothConnectedTitle;
 		subtitle = copy.bothConnectedSubtitle;
+	} else if ( view === 'stuck' && stuck ) {
+		title = copy.stuckTitle( stuck );
+		subtitle = copy.stuckSubtitle;
 	} else if ( view === 'waiting' && waitingFor ) {
 		title = copy.waitingTitle( waitingFor );
 		subtitle = copy.waitingSubtitle;
@@ -152,7 +165,47 @@ export default function AiToolStep( {
 		subtitle = copy.allowFullAccessFailed;
 	}
 
+	// Only the first read that succeeds counts, so a slow open-time read can't overwrite what a check found first.
+	const existingRecorded = useRef( false );
+
 	// Tools connected before the view opened show as connected from the start.
+	const recordExisting = useCallback(
+		( existing: AiTool[] ) => {
+			if ( existingRecorded.current ) {
+				return;
+			}
+			existingRecorded.current = true;
+			setExistingKnown( true );
+			if ( ! existing.length ) {
+				return;
+			}
+			setExistingTools( existing );
+			existing.forEach( tool => onConnected( tool, true ) );
+		},
+		[ onConnected ]
+	);
+
+	// Until the open-time read succeeds, the first check that does stands in for it.
+	const recordConnections = useCallback(
+		( data: McpConnections, waitedFor: AiTool | null ) => {
+			onReadOnlyChange( data?.access_level ?? null );
+			const connections = data?.connections ?? [];
+			if ( ! existingKnown ) {
+				recordExisting( existingConnections( { connections, clicked, connected } ) );
+			}
+			const newTools = findNewConnections( {
+				connections,
+				clicked,
+				waitingFor: waitedFor,
+				connected,
+				existingKnown,
+			} );
+			newTools.forEach( tool => onConnected( tool ) );
+			return newTools;
+		},
+		[ clicked, connected, existingKnown, onConnected, onReadOnlyChange, recordExisting ]
+	);
+
 	useEffect( () => {
 		if ( ! detectsConnections ) {
 			return;
@@ -162,23 +215,25 @@ export default function AiToolStep( {
 			path: MCP_CONNECTIONS_PATH,
 		} )
 			.then( data => {
-				if ( stopped ) {
+				if ( stopped || existingRecorded.current ) {
 					return;
 				}
-				// Newest first from the endpoint, so reverse it to keep the most recent connection last.
-				const existing = ( ( data?.connections ?? [] ) as AiTool[] ).reverse();
-				if ( ! existing.length ) {
-					return;
+				// Sent as the view opens, so every tool it returns was connected before then.
+				const existing = existingConnections( {
+					connections: data?.connections ?? [],
+					clicked: [],
+					connected: [],
+				} );
+				if ( existing.length ) {
+					onReadOnlyChange( data?.access_level ?? null );
 				}
-				onReadOnlyChange( data?.access_level ?? null );
-				setExistingTools( existing );
-				existing.forEach( tool => onConnected( tool, true ) );
+				recordExisting( existing );
 			} )
 			.catch( () => {} );
 		return () => {
 			stopped = true;
 		};
-	}, [ detectsConnections, onConnected, onReadOnlyChange ] );
+	}, [ detectsConnections, onReadOnlyChange, recordExisting ] );
 
 	useEffect( () => {
 		if ( ! waitingFor && ( ! waitingForOther || otherConnected ) ) {
@@ -192,6 +247,21 @@ export default function AiToolStep( {
 				return;
 			}
 			inFlight = true;
+			const checkedAt = Date.now();
+			const checkedBackOnTab = backOnTab.current;
+			const markStuck = ( connectedNow: AiTool[] ) => {
+				const tool = stuckTool( {
+					waitingFor,
+					connected: connectedNow,
+					waitStartedAt,
+					now: checkedAt,
+					backOnTab: checkedBackOnTab,
+					timedOut: false,
+				} );
+				if ( tool ) {
+					setStuck( tool );
+				}
+			};
 			apiFetch< McpConnections >( {
 				path: waitingForOther ? MCP_CONNECTIONS_WITH_OTHERS_PATH : MCP_CONNECTIONS_PATH,
 			} )
@@ -199,7 +269,7 @@ export default function AiToolStep( {
 					if ( stopped ) {
 						return;
 					}
-					onReadOnlyChange( data?.access_level ?? null );
+					const newTools = recordConnections( data, waitingFor );
 					const count = otherConnectionCount( data?.other_connections );
 					if ( waitingForOther && otherToolConnected( otherBaseline, count ) ) {
 						onOtherConnected();
@@ -208,45 +278,60 @@ export default function AiToolStep( {
 					} else if ( waitingForOther ) {
 						setOtherBaseline( current => otherWaitBaseline( current, count ) );
 					}
-					if ( ! waitingFor ) {
-						return;
-					}
 					const readOnlyAccess = isReadOnlyAccess( data?.access_level );
-					const newTools = findNewConnections(
-						data?.connections ?? [],
-						clicked,
-						waitingFor,
-						connected
-					);
-					newTools.forEach( tool => onConnected( tool ) );
 					// Read-only access keeps the wait going until full access is allowed.
 					if (
+						waitingFor &&
 						! readOnlyAccess &&
 						( newTools.includes( waitingFor ) || connected.includes( waitingFor ) )
 					) {
 						setWaitingFor( null );
 					}
+					markStuck( [ ...connected, ...newTools ] );
 				} )
-				.catch( () => {} )
+				.catch( () => {
+					// A failed check can't confirm a connection, so it shouldn't hold back Try again.
+					if ( ! stopped ) {
+						markStuck( connected );
+					}
+				} )
 				.finally( () => {
 					inFlight = false;
 				} );
 		};
 		const onVisibilityChange = () => {
-			if ( document.visibilityState === 'visible' ) {
+			backOnTab.current = document.visibilityState === 'visible';
+			if ( backOnTab.current ) {
 				check();
 			}
 		};
 		const schedule = mcpPollSchedule( pollsRemotely );
+		// Switching windows fires only focus: it counts as a return, but local checks leave the check to the timer.
+		const onFocus = () => {
+			backOnTab.current = true;
+			if ( schedule.onFocus ) {
+				check();
+			}
+		};
 		const interval = setInterval( () => {
 			if ( schedule.whileHidden || document.visibilityState === 'visible' ) {
 				check();
 			}
 		}, schedule.intervalMs );
-		// Restarts whenever this effect re-runs: a Connect click, a copy, or a change in what is waited for.
+		// Restarts whenever this effect re-runs: a Connect or Try again click, a copy, or a change to what it reads.
 		const timeout = setTimeout( () => {
+			const tool = stuckTool( {
+				waitingFor,
+				connected,
+				waitStartedAt,
+				now: Date.now(),
+				backOnTab: false,
+				timedOut: true,
+			} );
+			if ( tool ) {
+				setStuck( tool );
+			}
 			if ( waitingFor ) {
-				setTimedOut( waitingFor );
 				setWaitingFor( null );
 			}
 			if ( waitingForOther ) {
@@ -256,9 +341,7 @@ export default function AiToolStep( {
 			}
 		}, MCP_POLL_TIMEOUT_MS );
 		document.addEventListener( 'visibilitychange', onVisibilityChange );
-		if ( schedule.onFocus ) {
-			window.addEventListener( 'focus', check );
-		}
+		window.addEventListener( 'focus', onFocus );
 		// A wait restarted on return to the tab starts after that event, so the next interval would be the first check.
 		if ( schedule.onStart ) {
 			check();
@@ -268,21 +351,73 @@ export default function AiToolStep( {
 			clearInterval( interval );
 			clearTimeout( timeout );
 			document.removeEventListener( 'visibilitychange', onVisibilityChange );
-			window.removeEventListener( 'focus', check );
+			window.removeEventListener( 'focus', onFocus );
 		};
 	}, [
 		waitingFor,
+		waitStartedAt,
 		waitingForOther,
 		otherBaseline,
 		otherWaitStartedAt,
 		otherConnected,
 		pollsRemotely,
-		clicked,
 		connected,
-		onConnected,
 		onOtherConnected,
-		onReadOnlyChange,
+		recordConnections,
 	] );
+
+	const checkingOnReturn =
+		detectsConnections &&
+		checkOnReturn( {
+			waitingFor,
+			waitingForOther,
+			otherConnected,
+			readOnly,
+			connected,
+			stuck,
+			otherTimedOut,
+			pollsRemotely,
+		} );
+
+	// One check per return, for a connection made without Connect, such as from a copied link in another browser.
+	useEffect( () => {
+		if ( ! checkingOnReturn ) {
+			return;
+		}
+		let stopped = false;
+		let inFlight = false;
+		const check = () => {
+			if ( inFlight || document.visibilityState !== 'visible' ) {
+				return;
+			}
+			inFlight = true;
+			apiFetch< McpConnections >( { path: MCP_CONNECTIONS_PATH } )
+				.then( data => {
+					if ( ! stopped ) {
+						recordConnections( data, null );
+					}
+				} )
+				.catch( () => {} )
+				.finally( () => {
+					inFlight = false;
+				} );
+		};
+		document.addEventListener( 'visibilitychange', check );
+		window.addEventListener( 'focus', check );
+		return () => {
+			stopped = true;
+			document.removeEventListener( 'visibilitychange', check );
+			window.removeEventListener( 'focus', check );
+		};
+	}, [ checkingOnReturn, recordConnections ] );
+
+	// The row's new description isn't a live region, so a row turning to Try again is announced here.
+	const stuckAnnouncement = stuck ? copy.stuckAnnouncement( stuck ) : '';
+	useEffect( () => {
+		if ( stuckAnnouncement ) {
+			speak( stuckAnnouncement );
+		}
+	}, [ stuckAnnouncement ] );
 
 	// Like Copy prompt on /me/mcp, the label goes back after a moment.
 	useEffect( () => {
@@ -303,7 +438,7 @@ export default function AiToolStep( {
 	useEffect( () => {
 		const tool = waitingFor
 			? null
-			: rewaitOnReturn( { readOnly, connected, timedOut, pollsRemotely } );
+			: rewaitOnReturn( { readOnly, connected, stuck, pollsRemotely } );
 		if ( ! tool ) {
 			return;
 		}
@@ -321,7 +456,7 @@ export default function AiToolStep( {
 			document.removeEventListener( 'visibilitychange', onVisibilityChange );
 			window.removeEventListener( 'focus', rewait );
 		};
-	}, [ readOnly, waitingFor, connected, timedOut, pollsRemotely ] );
+	}, [ readOnly, waitingFor, connected, stuck, pollsRemotely ] );
 
 	useEffect( () => {
 		const baseline = waitingForOther
@@ -385,20 +520,23 @@ export default function AiToolStep( {
 				{ tools.map( item => {
 					const titleId = `${ id }-${ item.tool }-title`;
 					const descriptionId = `${ id }-${ item.tool }-description`;
-					const rowStatus = aiToolRowStatus( item.tool, connected, waitingFor, readOnly );
+					const rowStatus = aiToolRowStatus( item.tool, connected, waitingFor, readOnly, stuck );
 					let description: string = copy.opensInNewTab;
 					if ( rowStatus === 'read_only' ) {
 						description = copy.readOnlyDescription;
 					} else if ( rowStatus === 'connected' ) {
 						description = copy.connectedToAccount;
+					} else if ( rowStatus === 'stuck' ) {
+						description = copy.notConnectedYet;
 					} else if ( clicked.includes( item.tool ) ) {
 						description = copy.openedInNewTab;
 					}
-					const status = rowStatus
-						? { connected: copy.connected, read_only: copy.readOnly, waiting: copy.waiting }[
-								rowStatus
-							]
-						: '';
+					const status =
+						rowStatus && rowStatus !== 'stuck'
+							? { connected: copy.connected, read_only: copy.readOnly, waiting: copy.waiting }[
+									rowStatus
+								]
+							: '';
 					return (
 						<div
 							key={ item.tool }
@@ -455,7 +593,10 @@ export default function AiToolStep( {
 										rel="noopener noreferrer"
 										aria-describedby={ `${ titleId } ${ descriptionId }` }
 										onClick={ () => {
-											trackWizardMcpLinkClicked( item.tool, { goals_variation: variation } );
+											trackWizardMcpLinkClicked( item.tool, {
+												goals_variation: variation,
+												try_again: rowStatus === 'stuck' ? 'true' : 'false',
+											} );
 											setClicked( current =>
 												current.includes( item.tool ) ? current : [ ...current, item.tool ]
 											);
@@ -465,12 +606,14 @@ export default function AiToolStep( {
 													integration: item.tool,
 												} );
 												setWaitingFor( item.tool );
-												// A new wait replaces a timed-out one, so a return can't bring the old one back.
-												setTimedOut( null );
+												setWaitStartedAt( Date.now() );
+												backOnTab.current = false;
+												// A new wait replaces a stuck one, so a return can't bring the old one back.
+												setStuck( null );
 											}
 										} }
 									>
-										{ copy.connect }
+										{ rowStatus === 'stuck' ? copy.tryAgain : copy.connect }
 									</ButtonLink>
 								) }
 							</span>

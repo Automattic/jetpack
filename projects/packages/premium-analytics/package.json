@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/jetpack-premium-analytics",
-	"version": "0.19.0",
+	"version": "0.20.0",
 	"private": true,
 	"type": "module",
 	"scripts": {
@@ -61,6 +61,7 @@
 		"@jetpack-premium-analytics/formatters": "link:packages/formatters",
 		"@jetpack-premium-analytics/icons": "link:packages/icons",
 		"@jetpack-premium-analytics/init": "link:packages/init",
+		"@jetpack-premium-analytics/parsely-promo-card": "link:packages/parsely-promo-card",
 		"@jetpack-premium-analytics/routing": "link:packages/routing",
 		"@jetpack-premium-analytics/site-sync": "link:packages/site-sync",
 		"@jetpack-premium-analytics/ui": "link:packages/ui",
@@ -103,7 +104,7 @@
 		"@automattic/jetpack-premium-analytics-sdk": "workspace:*",
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
-		"@babel/core": "7.29.13",
+		"@babel/core": "7.29.16",
 		"@storybook/react": "10.6.3",
 		"@tanstack/react-query-devtools": "5.102.8",
 		"@tanstack/react-router": "1.167.1",
@@ -111,7 +112,7 @@
 		"@testing-library/react": "16.3.3",
 		"@testing-library/user-event": "14.6.8",
 		"@types/jest": "30.0.0",
-		"@types/react": "19.3.0",
+		"@types/react": "19.3.3",
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"@wordpress/base-styles": "15.0.0",
 		"@wordpress/build": "0.27.0",

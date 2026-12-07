@@ -183,7 +183,7 @@ class Comment_Form {
 
 		$greeting = get_option( 'highlander_comment_form_prompt' );
 		if ( is_string( $greeting ) && $greeting !== '' ) {
-			$defaults['title_reply'] = $greeting;
+			$defaults['title_reply'] = esc_html( $greeting );
 		}
 
 		$this->defaults = array_merge( (array) $args, $defaults );

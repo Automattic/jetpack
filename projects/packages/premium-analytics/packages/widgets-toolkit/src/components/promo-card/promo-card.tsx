@@ -1,50 +1,122 @@
 /**
  * External dependencies
  */
-import { Card, IconButton, Stack, Text } from '@jetpack-premium-analytics/externals';
+import { reportError } from '@jetpack-premium-analytics/error-reporting';
+import { Card, Icon, IconButton, Stack, Text } from '@jetpack-premium-analytics/externals';
 import { __ } from '@wordpress/i18n';
-import { close } from '@wordpress/icons';
-import { useCallback, useEffect, useId, useRef } from 'react';
+import { arrowUpRight, close } from '@wordpress/icons';
+import {
+	Component,
+	lazy,
+	Suspense,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from 'react';
 /**
  * Internal dependencies
  */
-import { usePromoDismissal, useTrackEvent } from '../../hooks';
+import { promoSlotKey, usePromoDismissal, useTrackEvent } from '../../hooks';
+import styles from './promo-card.module.scss';
 import { PromoCta } from './promo-cta';
-import type { Promo, PromoPlacement } from '@jetpack-premium-analytics/data';
+import type { PromoRenderProps } from './types';
+import type { Promo } from '@jetpack-premium-analytics/data';
+import type { ComponentType, ErrorInfo, JSX, ReactNode } from 'react';
 
 export type PromoCardProps = {
 	promo: Promo;
+	// Pass one stable function: a new one each render starts the import again and never settles.
+	resolveModule?: ( id: string ) => Promise< { default: ComponentType< PromoRenderProps > } >;
 };
 
-const viewedPlacements = new Set< PromoPlacement >();
+const importPromoModule = ( id: string ) => import( /* webpackIgnore: true */ id );
+
+const reportedLoadFailures = new WeakSet< object >();
+
+const isReportedLoadFailure = ( error: unknown ) =>
+	typeof error === 'object' && error !== null && reportedLoadFailures.has( error );
+
+// React rethrows a failed import into the boundary, which would file it as a render crash.
+const reportLoadFailure = ( moduleId: string ) => ( error: unknown ) => {
+	reportError( error, 'module', { module: moduleId } );
+
+	if ( typeof error === 'object' && error !== null ) {
+		reportedLoadFailures.add( error );
+	}
+
+	throw error;
+};
+
+type PromoModuleBoundaryProps = {
+	moduleId: string;
+	fallback: ReactNode;
+	onFailure: () => void;
+	children: ReactNode;
+};
+
+class PromoModuleBoundary extends Component< PromoModuleBoundaryProps, { failed: boolean } > {
+	state = { failed: false };
+
+	static getDerivedStateFromError() {
+		return { failed: true };
+	}
+
+	// The fallback hides the failure from the page's own handlers, so it is reported here.
+	componentDidCatch( error: unknown, info: ErrorInfo ) {
+		if ( ! isReportedLoadFailure( error ) ) {
+			reportError( error, 'boundary', {
+				componentStack: info.componentStack ?? undefined,
+				module: this.props.moduleId,
+			} );
+		}
+
+		this.props.onFailure();
+	}
+
+	render() {
+		return this.state.failed ? this.props.fallback : this.props.children;
+	}
+}
+
+// A promo is registered in PHP, so it names its icon rather than carrying one.
+const TITLE_ICONS: Record< string, JSX.Element > = {
+	'arrow-up-right': arrowUpRight,
+};
+
+const viewedSlots = new Set< string >();
 
 /**
- * Forget the placements whose view was recorded this load. Test-only.
+ * Forget the slots whose view was recorded this load. Test-only.
  */
 export function resetPromoViewsForTesting() {
-	viewedPlacements.clear();
+	viewedSlots.clear();
 }
 
 /**
- * A promo as a card, drawing the payload's own copy and CTA.
+ * A promo as a card, drawing the payload's own copy and CTA, or the content region the promo's
+ * render module draws in their place.
  *
- * @param {PromoCardProps} props - The component props.
+ * @param {PromoCardProps} props               - The component props.
+ * @param {Promo}          props.promo         - The promo to draw.
+ * @param {Function}       props.resolveModule - Loads the promo's render module; the script module `import()` by default.
  * @return The card, or null once the promo is dismissed.
  */
-export function PromoCard( { promo }: PromoCardProps ) {
-	const { slug, placement, dismissible } = promo;
+export function PromoCard( { promo, resolveModule = importPromoModule }: PromoCardProps ) {
+	const { slug, placement, dismissible, render_module: renderModule } = promo;
 	const { isDismissed, willBeFinal, dismiss } = usePromoDismissal( promo );
 	const trackEvent = useTrackEvent();
 
 	const cardRef = useRef< HTMLDivElement >( null );
-	const titleId = useId();
+	const slotKey = promoSlotKey( placement, promo.target );
 
 	// On its first intersection, not on mount: the Settings card is the last thing on the page, so a
 	// view recorded on load would report an impression that nobody had.
 	useEffect( () => {
 		const card = cardRef.current;
 
-		if ( isDismissed || ! card || viewedPlacements.has( placement ) ) {
+		if ( isDismissed || ! card || viewedSlots.has( slotKey ) ) {
 			return;
 		}
 
@@ -55,8 +127,8 @@ export function PromoCard( { promo }: PromoCardProps ) {
 
 			observer.disconnect();
 
-			if ( ! viewedPlacements.has( placement ) ) {
-				viewedPlacements.add( placement );
+			if ( ! viewedSlots.has( slotKey ) ) {
+				viewedSlots.add( slotKey );
 				trackEvent( 'jetpack_premium_analytics_promo_view', { slug, placement } );
 			}
 		} );
@@ -64,11 +136,23 @@ export function PromoCard( { promo }: PromoCardProps ) {
 		observer.observe( card );
 
 		return () => observer.disconnect();
-	}, [ isDismissed, placement, slug, trackEvent ] );
+	}, [ isDismissed, slotKey, placement, slug, trackEvent ] );
 
 	const trackClick = useCallback(
-		() => trackEvent( 'jetpack_premium_analytics_promo_click', { slug, placement, label: 'cta' } ),
+		( label: string ) =>
+			trackEvent( 'jetpack_premium_analytics_promo_click', { slug, placement, label } ),
 		[ trackEvent, slug, placement ]
+	);
+
+	const [ moduleFailed, setModuleFailed ] = useState( false );
+	const handleModuleFailure = useCallback( () => setModuleFailed( true ), [] );
+
+	const ModuleContent = useMemo(
+		() =>
+			renderModule && ! moduleFailed
+				? lazy( () => resolveModule( renderModule ).catch( reportLoadFailure( renderModule ) ) )
+				: null,
+		[ renderModule, moduleFailed, resolveModule ]
 	);
 
 	const handleDismiss = useCallback( () => {
@@ -97,19 +181,43 @@ export function PromoCard( { promo }: PromoCardProps ) {
 		return null;
 	}
 
+	const promoCopy = (
+		<Stack direction="column" gap="md" align="flex-start">
+			<Text variant="body-md">{ promo.description }</Text>
+			<PromoCta
+				href={ promo.cta_url }
+				label={ promo.cta_label }
+				variant={ promo.cta_variant }
+				trackClick={ () => trackClick( 'cta' ) }
+			/>
+		</Stack>
+	);
+
+	const titleIcon = promo.title_icon ? TITLE_ICONS[ promo.title_icon ] : undefined;
+
+	const title = promo.title ? (
+		<Stack direction="row" gap="sm" align="center" className={ styles.title }>
+			{ titleIcon && <Icon icon={ titleIcon } size={ 20 } data-testid="promo-card-title-icon" /> }
+			<Card.Title render={ <h2 /> }>{ promo.title }</Card.Title>
+		</Stack>
+	) : null;
+
 	return (
 		<Card.Root
 			ref={ cardRef }
 			role="complementary"
-			aria-labelledby={ titleId }
+			aria-label={ promo.title || undefined }
 			data-testid="promo-card"
 		>
 			{ /* Keep this the card's first child: Card.Root gives a later one different padding. */ }
 			<Card.Header>
-				<Stack direction="row" justify="space-between" align="center" gap="md">
-					<Card.Title id={ titleId } render={ <h3 /> }>
-						{ promo.title }
-					</Card.Title>
+				<Stack
+					direction="row"
+					justify={ title ? 'space-between' : 'flex-end' }
+					align="center"
+					gap="md"
+				>
+					{ title }
 					{ dismissible && (
 						<IconButton
 							icon={ close }
@@ -123,15 +231,19 @@ export function PromoCard( { promo }: PromoCardProps ) {
 				</Stack>
 			</Card.Header>
 			<Card.Content>
-				<Stack direction="column" gap="md" align="flex-start">
-					<Text variant="body-md">{ promo.description }</Text>
-					<PromoCta
-						href={ promo.cta_url }
-						label={ promo.cta_label }
-						variant={ promo.cta_variant }
-						trackClick={ trackClick }
-					/>
-				</Stack>
+				{ ModuleContent && renderModule ? (
+					<PromoModuleBoundary
+						moduleId={ renderModule }
+						fallback={ promoCopy }
+						onFailure={ handleModuleFailure }
+					>
+						<Suspense fallback={ promoCopy }>
+							<ModuleContent promo={ promo } trackClick={ trackClick } />
+						</Suspense>
+					</PromoModuleBoundary>
+				) : (
+					promoCopy
+				) }
 			</Card.Content>
 		</Card.Root>
 	);

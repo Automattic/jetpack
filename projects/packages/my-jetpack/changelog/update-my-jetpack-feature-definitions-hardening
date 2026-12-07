@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+Comment: Hardens the feature definitions filter, which is new in this release.
+

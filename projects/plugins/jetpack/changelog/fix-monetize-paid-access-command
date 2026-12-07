@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Newsletter: Stop the "Limit post access to paid subscribers" command from adding a paywall and saying the post is paid-only when paid subscribers isn't set up.
