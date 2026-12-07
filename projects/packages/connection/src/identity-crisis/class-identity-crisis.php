@@ -9,6 +9,7 @@ namespace Automattic\Jetpack;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\Connection\Jetpack_Connector;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Urls;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
@@ -281,20 +282,27 @@ class Identity_Crisis {
 		$href = wp_nonce_url( add_query_arg( 'jetpack_idc_clear_confirmation', '1', self::get_admin_bar_button_target() ), 'jetpack_idc_clear_confirmation' );
 
 		if ( self::is_new_screen_enabled() ) {
-			// The new screen names the connection the plugins share, so a plugin's own label no longer applies.
-			$label = esc_html__( 'Jetpack Connection Safe Mode', 'jetpack-connection' );
+			// The logos of the plugins sharing the connection replace a plugin's own label. Screen readers get the
+			// full label as one string, so each translation keeps its own word order.
+			$title = sprintf(
+				'<span class="jp-idc-admin-bar"><span class="jp-idc-admin-bar__logos"><img src="%1$s" alt="" /></span><span class="jp-idc-admin-bar__label" aria-hidden="true">%2$s</span><span class="screen-reader-text">%3$s</span></span>',
+				esc_url( Jetpack_Connector::get_inline_connector_logo_url() ),
+				/* translators: Visible label of the Safe Mode admin bar item. Use the same words as for "Safe Mode" in "Jetpack Connection Safe Mode". */
+				esc_html__( 'Safe Mode', 'jetpack-connection' ),
+				/* translators: Screen reader label of the Safe Mode admin bar item. Must contain the translation of the visible "Safe Mode" label. */
+				esc_html__( 'Jetpack Connection Safe Mode', 'jetpack-connection' )
+			);
 		} else {
 			$consumer_data = UI::get_consumer_data();
 			$label         = isset( $consumer_data['customContent']['adminBarSafeModeLabel'] )
 				? esc_html( $consumer_data['customContent']['adminBarSafeModeLabel'] )
 				: esc_html__( 'Jetpack Safe Mode', 'jetpack-connection' );
+			$title         = sprintf(
+				'<span class="jp-idc-admin-bar">%s %s</span>',
+				'<span class="dashicons dashicons-info-outline"></span>',
+				$label
+			);
 		}
-
-		$title = sprintf(
-			'<span class="jp-idc-admin-bar">%s %s</span>',
-			'<span class="dashicons dashicons-info-outline"></span>',
-			$label
-		);
 
 		$menu = array(
 			'id'     => 'jetpack-idc',
@@ -338,14 +346,26 @@ class Identity_Crisis {
 			return;
 		}
 
-		wp_add_inline_style(
-			'admin-bar',
-			'#wpadminbar #wp-admin-bar-jetpack-idc { margin-inline-end: 5px; }
-			#wpadminbar #wp-admin-bar-jetpack-idc .ab-item { padding: 0; background: #e68b28; }
+		$styles = '#wpadminbar #wp-admin-bar-jetpack-idc { margin-inline-end: 5px; }
+			#wpadminbar #wp-admin-bar-jetpack-idc .ab-item { padding: 0; background: #e68b28; }';
+
+		if ( self::is_new_screen_enabled() ) {
+			// The admin bar resets every element's size and font, so the image and the label set their own.
+			// Core's light blue focus outline does not show on the orange background.
+			$styles .= '
+			#wpadminbar #wp-admin-bar-jetpack-idc .ab-item:focus-visible { outline: 2px solid #1d2327; outline-offset: -4px; }
+			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar { display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 8px; }
+			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar__logos { display: flex; padding: 2px 4px; border-radius: 12px; background: #fff; }
+			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar__logos img { width: auto; height: 20px; }
+			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar__label { font-weight: 500; font-size: 14px; line-height: 20px; color: #efeff0; }';
+		} else {
+			$styles .= '
 			#wpadminbar #wp-admin-bar-jetpack-idc .jp-idc-admin-bar { border-radius: 2px; font-weight: 500; font-size: 14px; line-height: 20px; color: #efeff0; padding: 6px 8px; }
 			#wpadminbar #wp-admin-bar-jetpack-idc .dashicons { font-family: dashicons; margin-block-start: -6px; }
-			#wpadminbar #wp-admin-bar-jetpack-idc .dashicons::before { font-size: 18px; }'
-		);
+			#wpadminbar #wp-admin-bar-jetpack-idc .dashicons::before { font-size: 18px; }';
+		}
+
+		wp_add_inline_style( 'admin-bar', $styles );
 	}
 
 	/**
