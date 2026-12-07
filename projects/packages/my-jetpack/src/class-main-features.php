@@ -75,11 +75,12 @@ class Main_Features {
 	 * The catalog fields `jetpack_my_jetpack_feature_definitions` may change, and the type each must keep.
 	 */
 	private const HOST_FIELDS = array(
-		'description'      => 'string',
-		'long_description' => 'string',
-		'free_highlights'  => 'list',
-		'paid_highlights'  => 'list',
-		'paid_feature'     => 'string',
+		'description'         => 'string',
+		'long_description'    => 'string',
+		'free_highlights'     => 'list',
+		'paid_highlights'     => 'list',
+		'included_highlights' => 'list',
+		'paid_feature'        => 'string',
 	);
 
 	/**
@@ -706,8 +707,8 @@ class Main_Features {
 			/**
 			 * Filters the My Jetpack › Features catalog, so a host can describe a feature the way it sells it.
 			 *
-			 * Only `description`, `long_description`, `paid_feature` ('' for none) and the string lists `free_highlights` and
-			 * `paid_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
+			 * Only `description`, `long_description`, `paid_feature` ('' for none) and the string lists `free_highlights`,
+			 * `paid_highlights` and `included_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
 			 * Runs on every read of the catalog, so a callback should do no lookups. A read of My Jetpack's features or products from inside it gets the catalog as built.
 			 *
 			 * @since $$next-version$$

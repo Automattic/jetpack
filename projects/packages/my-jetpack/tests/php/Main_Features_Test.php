@@ -932,8 +932,9 @@ class Main_Features_Test extends TestCase {
 	 */
 	public function test_host_changes_apply_on_every_read_and_are_never_cached() {
 		$host  = static function ( $definitions ) {
-			$definitions['newsletter']['paid_feature']    = 'recurring-payments';
-			$definitions['newsletter']['free_highlights'] = array( 'fee' => 'The plan sets the fee' );
+			$definitions['newsletter']['paid_feature']        = 'recurring-payments';
+			$definitions['newsletter']['free_highlights']     = array( 'fee' => 'The plan sets the fee' );
+			$definitions['newsletter']['included_highlights'] = array( 'Paid newsletters on every plan' );
 			return $definitions;
 		};
 		$reads = $this->on_host(
@@ -953,6 +954,7 @@ class Main_Features_Test extends TestCase {
 		foreach ( array( 'first read', 'cached read' ) as $read ) {
 			$this->assertSame( 'recurring-payments', $reads[ $read ]['paid_feature'], $read );
 			$this->assertSame( array( 'The plan sets the fee' ), $reads[ $read ]['free_highlights'], $read );
+			$this->assertSame( array( 'Paid newsletters on every plan' ), $reads[ $read ]['included_highlights'], $read );
 		}
 		$this->assertSame( '', $reads['host gone']['paid_feature'] );
 		$this->assertNotContains( 'The plan sets the fee', $reads['host gone']['free_highlights'] );
