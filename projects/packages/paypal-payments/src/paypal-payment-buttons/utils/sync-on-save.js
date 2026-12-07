@@ -18,7 +18,12 @@ import {
 import { API_BASE } from './api-base';
 import { addExistingLink, markExistingLinksDirty, removeExistingLink } from './existing-links';
 import { buildRequestData } from './request-data';
-import { getResourceAttributeUpdates } from './resource-sync';
+import {
+	emptyBlock,
+	getResourceAttributeUpdates,
+	isSameValue,
+	withTrimmedNames,
+} from './resource-sync';
 import {
 	firstBlockingError,
 	getUserFriendlyError,
@@ -180,6 +185,31 @@ export function heldBackReason( attributes ) {
 }
 
 /**
+ * Whether a block is still empty, with its payment and image fields at their defaults.
+ * Only those are compared, so a block with only style choices is still empty.
+ *
+ * @param {object} attributes - Block attributes.
+ * @return {boolean} True when the payment fields and the image are at their defaults.
+ */
+function isEmptyBlock( attributes ) {
+	return Object.entries( emptyBlock() ).every( ( [ key, value ] ) =>
+		isSameValue( key, attributes[ key ], value )
+	);
+}
+
+/**
+ * Whether a block is a paste-code block, which the editor draws with LegacyBlock.
+ *
+ * @param {object} attributes - Block attributes.
+ * @return {boolean} True for a paste-code block.
+ */
+export function isLegacyBlock( attributes ) {
+	const { isApiManaged, scriptSrc, hostedButtonId } = attributes;
+
+	return ! isApiManaged && !! ( scriptSrc || hostedButtonId );
+}
+
+/**
  * Whether a block's form is complete enough to send to PayPal.
  *
  * @param {object} attributes - Block attributes.
@@ -275,6 +305,11 @@ async function syncBlock(
 	stackedResources,
 	written
 ) {
+	// An empty block has nothing to send, so it is skipped quietly.
+	if ( isEmptyBlock( attributes ) ) {
+		return false;
+	}
+
 	const reason = heldBackReason( attributes );
 	if ( reason ) {
 		reportHeldBack?.( { clientId, attributes }, reason );
@@ -298,9 +333,21 @@ async function syncBlock(
 		return false;
 	}
 
+	// PayPal stores names trimmed, so send them that way and trim the block to match.
+	// Trimmed before the request, so an edit made while it runs is kept.
+	const variants = withTrimmedNames( attributes.variants );
+	const trimmed = isSameValue( 'variants', attributes.variants, variants ) ? {} : { variants };
+	const sent = { ...attributes, ...trimmed };
+
+	let changed = false;
+	if ( trimmed.variants ) {
+		updateBlockAttributes( clientId, trimmed );
+		changed = true;
+	}
+
 	const ownBody = buildRequestData(
-		attributes,
-		hasVariantPricing( attributes.variantsEnabled, attributes.variants )
+		sent,
+		hasVariantPricing( sent.variantsEnabled, sent.variants )
 	);
 
 	// Every block sharing a stacked block's payment sends BUTTON, so all of them keep it in the
@@ -323,10 +370,9 @@ async function syncBlock(
 		// Nothing was written, so nothing new is known — the block still lacks an SDK URL
 		// and still renders the fallback, so say so again.
 		reportStackedUnavailable( { clientId, attributes }, attributes.scriptSrc, reportError );
-		return false;
+		return changed;
 	}
 
-	let changed = false;
 	try {
 		let result;
 
@@ -345,12 +391,12 @@ async function syncBlock(
 				// Compared with what was read once every PUT has settled.
 				written.set( resourceId, [
 					...( written.get( resourceId ) || [] ),
-					{ attributes, mode: body.integration_mode },
+					{ attributes: sent, mode: body.integration_mode },
 				] );
 
 				// The read-back is how a block switching to stacked gets its scriptSrc in the same
 				// save. Without one the response is the echo, which changes nothing.
-				result = { response, created: false, updates: resourceUpdatesFrom( attributes, response ) };
+				result = { response, created: false, updates: resourceUpdatesFrom( sent, response ) };
 			} catch ( err ) {
 				if ( ! isNotFound( err ) ) {
 					throw err;
@@ -358,14 +404,14 @@ async function syncBlock(
 				// Gone from PayPal, or deleted from the admin page: give the block a new one, in
 				// its own mode — a fresh payment is the block's alone, with no sibling to match.
 				removeExistingLink( resourceId );
-				result = await createPayment( request, clientId, attributes, {
+				result = await createPayment( request, clientId, sent, {
 					...ownBody,
 					// Tracked as a replacement for the payment PayPal lost.
 					recreated: true,
 				} );
 			}
 		} else {
-			result = await createPayment( request, clientId, attributes, ownBody );
+			result = await createPayment( request, clientId, sent, ownBody );
 		}
 
 		const { response, created, updates } = result;
