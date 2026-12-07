@@ -1,6 +1,6 @@
 import { Component } from 'react';
 import { reportError } from './report-error';
-import type { ErrorInfo, ReactNode } from 'react';
+import type { ErrorInfo, ReactElement, ReactNode } from 'react';
 
 interface State {
 	caught: { error: unknown } | null;
@@ -10,7 +10,7 @@ interface State {
 interface Props {
 	children: ReactNode;
 	/** Shown in place of the children after a crash. Without it, the host's boundary gets the error. */
-	fallback?: ReactNode;
+	fallback?: ReactElement;
 }
 
 export class StatsErrorBoundary extends Component< Props, State > {
