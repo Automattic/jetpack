@@ -81,20 +81,24 @@ describe( 'Subscribe overlay', () => {
 		expect( isOpen() ).toBe( true );
 	} );
 
+	// The page scrolls 3000px, so 50% is 1500px whatever the window's height.
 	it( 'opens when the reader scrolls far enough, before the delay ends', () => {
 		loadOverlay( { delay: 30, scroll: 50 } );
-		window.scrollY = 900;
+		window.scrollY = 1499;
 		window.dispatchEvent( new Event( 'scroll' ) );
 		expect( isOpen() ).toBe( false );
 
-		window.scrollY = 1000;
+		window.scrollY = 1500;
 		window.dispatchEvent( new Event( 'scroll' ) );
 		expect( isOpen() ).toBe( true );
 	} );
 
-	it( 'opens at once on a page already scrolled far enough', () => {
-		pageHeight = 1500;
-		loadOverlay( { delay: null, scroll: 50 } );
+	it( 'stays closed on load with a low scroll depth, and opens at once on a page too short to scroll', () => {
+		loadOverlay( { delay: null, scroll: 10 } );
+		expect( isOpen() ).toBe( false );
+
+		pageHeight = window.innerHeight;
+		reloadOverlay( { delay: null, scroll: 10 } );
 		expect( isOpen() ).toBe( true );
 	} );
 
@@ -118,6 +122,8 @@ describe( 'Subscribe overlay', () => {
 	it( 'records when it is shown and dismissed, but not a subscription', () => {
 		const tracks = { blog_id: 1, platform: 'simple' };
 		loadOverlay( { delay: null, scroll: 10 }, tracks );
+		window.scrollY = 300;
+		window.dispatchEvent( new Event( 'scroll' ) );
 		document.querySelector( 'form' ).dispatchEvent( new Event( 'subscription-modal-loaded' ) );
 		window.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape' } ) );
 		document.querySelector( '.jetpack-subscribe-overlay__close' ).click();
