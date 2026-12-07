@@ -1677,7 +1677,7 @@ class Forms_Abilities extends Registrar {
 				$label = $child['attrs']['label'] ?? $child['attrs']['defaultLabel'] ?? '';
 			} elseif ( 'jetpack/input' === $child['blockName'] ) {
 				$input_attrs = $child['attrs'];
-			} elseif ( 'jetpack/options' === $child['blockName'] ) {
+			} elseif ( in_array( $child['blockName'], array( 'jetpack/options', 'jetpack/fieldset-image-options' ), true ) ) {
 				$options = array();
 				foreach ( $child['innerBlocks'] as $option ) {
 					$options[] = self::plain_text( $option['attrs']['label'] ?? '' );

@@ -1311,6 +1311,17 @@ class Forms_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Test get-form lists the choices of an image-select field, which sit in their own kind of options block.
+	 */
+	public function test_get_form_lists_the_choices_of_an_image_select_field() {
+		$form_id = self::make_form( 'Contact', self::form_holding( array(), '<!-- wp:jetpack/field-image-select --><!-- wp:jetpack/label {"label":"Pick a style"} /--><!-- wp:jetpack/fieldset-image-options --><!-- wp:jetpack/input-image-option {"label":"Modern"} --><!-- wp:image /--><!-- /wp:jetpack/input-image-option --><!-- wp:jetpack/input-image-option {"label":"Classic"} --><!-- wp:image /--><!-- /wp:jetpack/input-image-option --><!-- /wp:jetpack/fieldset-image-options --><!-- /wp:jetpack/field-image-select -->' ) );
+
+		$fields = Forms_Abilities::get_form( array( 'id' => $form_id ) )['fields'];
+
+		$this->assertSame( array( 'Modern', 'Classic' ), $fields[0]['options'] );
+	}
+
+	/**
 	 * Test get-form lists fields inside another plugin's container block that has a render callback.
 	 */
 	public function test_get_form_lists_fields_inside_a_dynamic_container_block() {
