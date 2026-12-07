@@ -165,13 +165,14 @@ function render_fallback_coming_soon_page() {
 }
 
 /**
- * Keeps only the styles the coming soon page itself needs, plus the admin bar's for logged-in viewers.
+ * Keeps only the styles the coming soon page itself needs, plus the admin bar's for logged-in viewers
+ * and the Debug Bar's, whose panel otherwise prints unstyled on the page.
  *
  * Runs again before the footer prints late styles, as styles such as global styles are also enqueued there.
  */
 function dequeue_site_styles() {
 	$styles        = wp_styles();
-	$styles->queue = array_values( array_intersect( $styles->queue, array( 'recoleta-font', 'admin-bar', 'dashicons' ) ) );
+	$styles->queue = array_values( array_intersect( $styles->queue, array( 'recoleta-font', 'admin-bar', 'dashicons', 'debug-bar' ) ) );
 }
 
 /**
