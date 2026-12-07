@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add Main_Features::offers_google_analytics_upgrade(), so Jetpack › Settings can drop its Google Analytics upsell where Features sells it.

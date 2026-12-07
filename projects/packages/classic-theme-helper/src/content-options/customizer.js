@@ -21,6 +21,25 @@ function applyStyles( selectors, styles ) {
 	} );
 }
 
+// An absolutely positioned box with an auto width sizes itself to its content. Content that
+// measures its container, such as a Slideshow block, then widens it on every resize until
+// the preview runs out of memory, so the hidden box needs a fixed size.
+const hiddenStyles = {
+	clip: 'rect(1px, 1px, 1px, 1px)',
+	height: '1px',
+	overflow: 'hidden',
+	position: 'absolute',
+	width: '1px',
+};
+
+const visibleStyles = {
+	clip: 'auto',
+	height: 'auto',
+	overflow: 'visible',
+	position: 'relative',
+	width: 'auto',
+};
+
 // Blog Display
 wp.customize( 'jetpack_content_blog_display', function ( value ) {
 	/**
@@ -33,44 +52,35 @@ wp.customize( 'jetpack_content_blog_display', function ( value ) {
 		const featuredContentSelectors = '.featured-content .jetpack-blog-display';
 
 		if ( to === 'content' ) {
-			applyStyles( `${ excerptSelectors }, ${ featuredContentSelectors }.jetpack-the-excerpt`, {
-				clip: 'rect(1px, 1px, 1px, 1px)',
-				position: 'absolute',
-			} );
-			applyStyles( `${ contentSelectors }, ${ featuredContentSelectors }.jetpack-the-content`, {
-				clip: 'auto',
-				position: 'relative',
-			} );
+			applyStyles(
+				`${ excerptSelectors }, ${ featuredContentSelectors }.jetpack-the-excerpt`,
+				hiddenStyles
+			);
+			applyStyles(
+				`${ contentSelectors }, ${ featuredContentSelectors }.jetpack-the-content`,
+				visibleStyles
+			);
 		} else if ( to === 'excerpt' ) {
-			applyStyles( `${ contentSelectors }, ${ featuredContentSelectors }.jetpack-the-content`, {
-				clip: 'rect(1px, 1px, 1px, 1px)',
-				position: 'absolute',
-			} );
-			applyStyles( `${ excerptSelectors }, ${ featuredContentSelectors }.jetpack-the-excerpt`, {
-				clip: 'auto',
-				position: 'relative',
-			} );
+			applyStyles(
+				`${ contentSelectors }, ${ featuredContentSelectors }.jetpack-the-content`,
+				hiddenStyles
+			);
+			applyStyles(
+				`${ excerptSelectors }, ${ featuredContentSelectors }.jetpack-the-excerpt`,
+				visibleStyles
+			);
 		} else if ( to === 'mixed' ) {
 			applyStyles(
 				`${ contentSelectors }.output-the-content, ${ featuredContentSelectors }.jetpack-the-content.output-the-content`,
-				{
-					clip: 'auto',
-					position: 'relative',
-				}
+				visibleStyles
 			);
 			applyStyles(
 				`${ excerptSelectors }.output-the-content, ${ contentSelectors }.output-the-excerpt, ${ featuredContentSelectors }.jetpack-the-excerpt.output-the-content, ${ featuredContentSelectors }.jetpack-the-content.output-the-excerpt`,
-				{
-					clip: 'rect(1px, 1px, 1px, 1px)',
-					position: 'absolute',
-				}
+				hiddenStyles
 			);
 			applyStyles(
 				`${ excerptSelectors }.output-the-excerpt, ${ featuredContentSelectors }.jetpack-the-excerpt.output-the-excerpt`,
-				{
-					clip: 'auto',
-					position: 'relative',
-				}
+				visibleStyles
 			);
 		}
 

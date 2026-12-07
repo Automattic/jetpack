@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+My Jetpack: Open the site's Backup page from the Backup card on plans without self-serve backups, not Jetpack Cloud.

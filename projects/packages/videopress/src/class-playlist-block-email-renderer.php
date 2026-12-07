@@ -65,7 +65,7 @@ class Playlist_Block_Email_Renderer {
 			$videos[] = self::video_details( $entry['guid'], $index + 1 );
 		}
 
-		$width = self::layout_width( $parsed_block, $rendering_context );
+		$width = Video_Block_Email_Renderer::layout_width( $parsed_block, $rendering_context );
 
 		$title = isset( $attributes['playlistTitle'] ) && is_string( $attributes['playlistTitle'] ) ? trim( $attributes['playlistTitle'] ) : '';
 		$html  = (bool) ( $attributes['showPlaylistTitle'] ?? true ) && '' !== $title
@@ -139,8 +139,7 @@ class Playlist_Block_Email_Renderer {
 	 * @return array{title: string, poster: string}
 	 */
 	private static function video_details( $guid, $position ) {
-		$details = function_exists( 'videopress_get_video_details' ) ? videopress_get_video_details( $guid ) : null;
-		$details = is_object( $details ) && ! is_wp_error( $details ) && empty( $details->is_private ) ? $details : null;
+		$details = Video_Block_Email_Renderer::get_public_video_details( $guid );
 
 		$title  = $details && ! empty( $details->title ) && is_string( $details->title ) ? $details->title : '';
 		$poster = $details && ! empty( $details->poster ) && is_string( $details->poster ) ? esc_url_raw( $details->poster ) : '';
@@ -163,20 +162,7 @@ class Playlist_Block_Email_Renderer {
 	 */
 	private static function render_first_video( $video, $post_url, $rendering_context ) {
 		if ( '' !== $video['poster'] ) {
-			$video_block = array(
-				'blockName' => 'core/video',
-				'attrs'     => array(
-					'poster'   => $video['poster'],
-					'videoUrl' => $post_url,
-				),
-				'innerHTML' => '<figure class="wp-block-video"></figure>',
-			);
-
-			// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, checked with class_exists() in render().
-			$video_renderer = new \Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Video();
-
-			// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, checked with class_exists() in render().
-			return $video_renderer->render( $video_block['innerHTML'], $video_block, $rendering_context );
+			return Video_Block_Email_Renderer::render_poster( $video['poster'], $post_url, array(), $rendering_context );
 		}
 
 		return sprintf(
@@ -237,29 +223,5 @@ class Playlist_Block_Email_Renderer {
 			'<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="width: 100%%; margin-top: 16px; border-collapse: collapse; table-layout: fixed;">%s</table>',
 			$rows
 		);
-	}
-
-	/**
-	 * The block's width in the email, e.g. narrower inside a column; else the content width, else 600px.
-	 *
-	 * @param array  $parsed_block      The parsed block data, with the email editor's email_attrs.
-	 * @param object $rendering_context Email rendering context.
-	 *
-	 * @return int Width in pixels.
-	 */
-	private static function layout_width( $parsed_block, $rendering_context ) {
-		$block_width = (int) ( $parsed_block['email_attrs']['width'] ?? 0 );
-		if ( $block_width > 0 ) {
-			return $block_width;
-		}
-
-		if ( is_object( $rendering_context ) && method_exists( $rendering_context, 'get_layout_width_without_padding' ) ) {
-			$width = (int) $rendering_context->get_layout_width_without_padding();
-			if ( $width > 0 ) {
-				return $width;
-			}
-		}
-
-		return 600;
 	}
 }

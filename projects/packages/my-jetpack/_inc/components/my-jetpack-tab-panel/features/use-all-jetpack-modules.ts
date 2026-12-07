@@ -17,7 +17,7 @@ const offlineModuleSnapshots = new WeakMap<
  * Drop the forced-on override that a product's own standalone plugin causes.
  *
  * VideoPress's plugin forces its module on through `jetpack_active_modules`, which reads the
- * same as a host pinning it; the plugin is the real switch, so it keeps its usual control.
+ * same as a host pinning it; the plugin is the real switch, so the module is flagged `forcedOnByPlugin`.
  *
  * @param modules  - Modules keyed by slug, as the modules store returns them.
  * @param products - Products keyed by slug.
@@ -40,7 +40,7 @@ export function withoutPluginForcedOverrides(
 
 		if ( $module?.override === 'active' && product?.standalonePluginInfo?.isStandaloneActive ) {
 			normalized = normalized === modules ? { ...modules } : normalized;
-			normalized[ moduleSlug ] = { ...$module, override: false };
+			normalized[ moduleSlug ] = { ...$module, override: false, forcedOnByPlugin: true };
 		}
 	}
 

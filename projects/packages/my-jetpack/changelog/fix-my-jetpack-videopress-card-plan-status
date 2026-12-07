@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Overview: Show a product card as not included in the plan, rather than Active, when a host's plan can't run the product's module.

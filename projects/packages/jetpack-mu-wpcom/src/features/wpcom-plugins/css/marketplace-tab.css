@@ -1,8 +1,8 @@
 /**
  * Marketplace cards on Add Plugins, on the tab and in search results.
  *
- * The cards are core's `.plugin-card`, laid out by core's CSS. This only styles
- * the label and the price in each card's bottom strip.
+ * The cards are core's `.plugin-card`, laid out by core's CSS. This styles the
+ * label and price in each card's bottom strip, and the search form by the tabs.
  */
 
 .wpcom-marketplace-card__headline,
@@ -32,7 +32,10 @@
 
 .wpcom-marketplace-card__note {
 	color: #646970;
-	font-size: 12px;
+}
+
+.wpcom-marketplace-card__requirement {
+	color: #996800;
 }
 
 /*
@@ -74,10 +77,15 @@
 	min-block-size: 18px;
 }
 
+/* Kept to that row's 18px, or the strip outgrows its neighbours'. */
+.plugin-card .plugin-card-bottom .wpcom-marketplace-card__alternative .wpcom-marketplace-card__saving {
+	padding-block: 1px;
+}
+
 /*
- * Room for the price and its saving on one line. Core keeps 180px for
- * ratings, but this row only shares its line with "Last Updated", which
- * needs at most 190px.
+ * Room for each price row on one line. Core keeps 180px for ratings and
+ * installs, but "Last Updated" needs at most 190px, and "Compatible with
+ * your version of WordPress" 290px with its icon.
  */
 .plugin-card .plugin-card-bottom .wpcom-marketplace-card__headline {
 	max-inline-size: max(180px, 100% - 190px);
@@ -87,23 +95,12 @@
 	inline-size: min(190px, 100% - 180px);
 }
 
-/*
- * "Upgrade and purchase" is wider than the 120px core keeps beside each card's
- * name for its buttons, so it wraps onto two lines, centred, at the widths
- * where core puts them there.
- */
-@media (min-width: 1101px), (min-width: 481px) and (max-width: 781px) {
+.plugin-card .plugin-card-bottom .wpcom-marketplace-card__alternative {
+	max-inline-size: max(180px, 100% - 290px);
+}
 
-	.plugin-card .plugin-action-buttons .button.wpcom-marketplace-card__upgrade {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		block-size: auto;
-		padding-block: 4px;
-		line-height: 1.4;
-		text-align: center;
-		white-space: normal;
-	}
+.plugin-card .plugin-card-bottom .wpcom-marketplace-card__alternative + .column-compatibility {
+	inline-size: min(290px, 100% - 180px);
 }
 
 /* Core's "required" heading, hidden until the card script swaps in ours. */
@@ -114,7 +111,7 @@
 .wpcom-marketplace-label {
 	display: block;
 	inline-size: fit-content;
-	margin-block-end: 6px;
+	margin-block: -10px 6px;
 	border-radius: 3px;
 	padding: 2px 6px;
 	background: #f0f6fc;
@@ -125,13 +122,75 @@
 }
 
 /*
- * Core renders the other tabs' descriptions as unclassed <p>s, so they keep
- * the admin's 1em block margins. Match those rather than zeroing the top,
- * which left this tab's text riding up against the filter bar.
+ * Our extra tabs can push core's search form onto its own row, flush against
+ * the tabs and the bar's edge. The margins line it up with the tab labels.
  */
-.wpcom-marketplace-tab .wpcom-marketplace-intro {
-	max-inline-size: 60em;
-	margin-block: 1em;
-	margin-inline: 0;
-	color: #50575e;
+.plugin-install-php .wp-filter .search-form.search-plugins {
+	margin-block: 10px;
+}
+
+/* Below this, core stretches the form to the bar's full width. */
+@media screen and (min-width: 783px) {
+
+	.plugin-install-php .wp-filter .search-form.search-plugins {
+		margin-inline-start: 10px;
+	}
+}
+
+/* "Upgrade and purchase" wraps where it doesn't fit, as on narrow phones. */
+.plugin-card .plugin-action-buttons .button.wpcom-marketplace-card__upgrade {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	block-size: auto;
+	padding-block: 4px;
+	line-height: 1.4;
+	text-align: center;
+	white-space: normal;
+}
+
+/*
+ * It is wider than core's 120px button column. Where core sets the buttons
+ * beside the title, these cards put the title and a wider column in one grid
+ * row, so the description starts below the taller of the two, at core's
+ * width, however many lines the label takes.
+ */
+@media (min-width: 1101px), (min-width: 481px) and (max-width: 781px) {
+
+	.plugin-card .plugin-action-buttons .button.wpcom-marketplace-card__upgrade {
+		padding-inline: 8px;
+	}
+
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .plugin-card-top {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: 8px;
+		align-items: start;
+	}
+
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .plugin-card-top > :not(.name, .action-links) {
+		grid-column: 1 / -1;
+	}
+
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .name {
+		margin-inline-end: 0;
+	}
+
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .action-links {
+		position: relative;
+		inset: auto;
+		grid-area: 1 / 2;
+		inline-size: 160px;
+	}
+
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .plugin-action-buttons {
+		margin-block-end: 0;
+	}
+
+	/* "More Details" hangs below, so the button alone sets the row height. */
+	.plugin-card:has(.wpcom-marketplace-card__upgrade) .plugin-action-buttons li + li {
+		position: absolute;
+		inset-block-start: 100%;
+		inset-inline-end: 0;
+	}
 }

@@ -1,0 +1,3 @@
+Significance: patch
+Type: changed
+Comment: Add Storybook stories for the Coupon usage over time and Sales by coupon widgets and the report mocks they read
