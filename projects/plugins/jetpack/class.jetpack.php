@@ -741,7 +741,6 @@ class Jetpack {
 		// After a successful connection.
 		add_action( 'jetpack_site_registered', array( $this, 'activate_default_modules_on_site_register' ) );
 		add_action( 'jetpack_site_registered', array( $this, 'handle_unique_registrations_stats' ) );
-		add_action( 'jetpack_site_registered', array( Reader_Link::class, 'activate_on_connection' ), 9 );
 		add_action( 'jetpack_site_registered', array( \Automattic\Jetpack\Reprint_Export\Reprint_Exporter::class, 'discard_credentials' ) );
 
 		// Actions for Manager::authorize().
@@ -3308,6 +3307,9 @@ p {
 	 *                                           require a user connection activated.
 	 */
 	private static function handle_default_module_activation( $should_activate_user_modules ) {
+		// Not only on `jetpack_site_registered`: another plugin may have registered the site before Jetpack was active.
+		Reader_Link::activate_on_connection();
+
 		$active_modules = Jetpack_Options::get_option( 'active_modules' );
 		if ( $active_modules ) {
 			self::delete_active_modules();
