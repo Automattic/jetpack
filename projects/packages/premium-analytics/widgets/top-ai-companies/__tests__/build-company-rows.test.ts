@@ -1,7 +1,11 @@
 /**
  * Internal dependencies
  */
-import { buildCompanyRows, buildOtherCompaniesRow } from '../build-company-rows';
+import {
+	buildCompanyRows,
+	buildMoreCompaniesRow,
+	buildOtherCompaniesRow,
+} from '../build-company-rows';
 import type { StatsAiCompanyComparison } from '@jetpack-premium-analytics/data';
 
 function company(
@@ -59,11 +63,12 @@ describe( 'buildCompanyRows', () => {
 
 describe( 'buildOtherCompaniesRow', () => {
 	it( 'sums the companies it folds and opens onto them, headed Companies', () => {
-		const hidden = buildCompanyRows( [
-			company( 'Meta', 8, { blocked: 3 } ),
-			company( 'Amazon', 2, { blocked: 5 } ),
-		] );
-		const row = buildOtherCompaniesRow( hidden );
+		const row = buildOtherCompaniesRow(
+			buildCompanyRows( [
+				company( 'Meta', 8, { blocked: 3 } ),
+				company( 'Amazon', 2, { blocked: 5 } ),
+			] )
+		);
 
 		expect( [ row.label, row.value, row.figures?.blocked?.value ] ).toEqual( [
 			'Other companies',
@@ -71,7 +76,19 @@ describe( 'buildOtherCompaniesRow', () => {
 			8,
 		] );
 		expect( row.childrenLabel ).toBe( 'Companies' );
-		expect( row.children ).toBe( hidden );
+		expect( row.children?.map( child => child.label ) ).toEqual( [ 'Meta', 'Amazon' ] );
+	} );
+
+	it( 'unpins the ownerless bots it folds, so they do not hold the end of the opened list', () => {
+		const row = buildOtherCompaniesRow(
+			buildCompanyRows( [ company( 'Meta', 8 ), company( 'Unknown', 4 ) ] )
+		);
+
+		expect( row.value ).toBe( 12 );
+		expect( row.children?.map( child => [ child.label, child.pinned ] ) ).toEqual( [
+			[ 'Meta', undefined ],
+			[ 'Unattributed', undefined ],
+		] );
 	} );
 
 	it.each( [
@@ -94,5 +111,25 @@ describe( 'buildOtherCompaniesRow', () => {
 		expect( row.previousValue ).toBe( otherPrevious );
 		expect( row.figures?.blocked?.previousValue ).toBe( otherPreviousBlocked );
 		expect( row.childrenHaveComparison ).toBe( otherPrevious !== undefined );
+	} );
+} );
+
+describe( 'buildMoreCompaniesRow', () => {
+	it( 'counts and sums the companies it stands for, and opens nothing but the report', () => {
+		const row = buildMoreCompaniesRow(
+			buildCompanyRows( [
+				company( 'Meta', 8, { blocked: 3 } ),
+				company( 'Amazon', 2, { blocked: 5 } ),
+			] ),
+			'/reports/ai-companies'
+		);
+
+		expect( [ row.label, row.value, row.figures?.blocked?.value ] ).toEqual( [
+			'2 more companies',
+			10,
+			8,
+		] );
+		expect( row.children ).toBeUndefined();
+		expect( row.action ).toEqual( { kind: 'link', href: '/reports/ai-companies' } );
 	} );
 } );

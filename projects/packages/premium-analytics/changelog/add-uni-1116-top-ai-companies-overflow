@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-AI tab: Keep Other companies and Unattributed in view when the Top AI companies tile is too short for every company.
+AI tab: Fold the companies a short Top AI companies tile has no room for into Other companies, and end its opened list with a link to the full report.

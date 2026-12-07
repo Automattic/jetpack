@@ -115,6 +115,11 @@ export type LeaderboardProps = {
 	 * `maxRows`: the tile's height decides how many rows show.
 	 */
 	overflowRow?: ( hiddenRows: LeaderboardRowInput[] ) => LeaderboardRowInput;
+	/**
+	 * Folds the rows an opened row's list has no room for into one row that opens no further
+	 * list, e.g. one linking to the full report.
+	 */
+	moreRow?: ( hiddenRows: LeaderboardRowInput[] ) => LeaderboardRowInput;
 };
 
 const DEFAULT_FORMAT: DataFormat = {
@@ -145,6 +150,7 @@ export function Leaderboard( {
 	navigation,
 	chartTitle,
 	overflowRow,
+	moreRow,
 }: LeaderboardProps ): JSX.Element {
 	const { reportParams } = useWidgetRootContext();
 	const detailSearch = useWidgetNavigationSearch( navigation );
@@ -214,27 +220,29 @@ export function Leaderboard( {
 	);
 
 	const getOverflowEntry = useMemo( () => {
-		if ( ! overflowRow || parent ) {
+		const build = parent ? moreRow : overflowRow;
+		if ( ! build ) {
 			return undefined;
 		}
 		return ( hiddenEntries: { id: string }[] ) => {
 			const hiddenIds = new Set( hiddenEntries.map( entry => entry.id ) );
-			const row = overflowRow( activeRows.filter( candidate => hiddenIds.has( candidate.id ) ) );
+			const row = build( activeRows.filter( candidate => hiddenIds.has( candidate.id ) ) );
 			return buildLeaderboardChartData( [ row ], {
 				detailSearch,
-				drillDown: drillDown
-					? {
-							onSelect: selected => {
-								setFolded( { rows, row: selected } );
-								select( selected );
-							},
-							rowAriaLabel: drillDown.rowAriaLabel,
-						}
-					: undefined,
+				drillDown:
+					drillDown && ! parent
+						? {
+								onSelect: selected => {
+									setFolded( { rows, row: selected } );
+									select( selected );
+								},
+								rowAriaLabel: drillDown.rowAriaLabel,
+							}
+						: undefined,
 				variant,
 			} )[ 0 ];
 		};
-	}, [ overflowRow, parent, rows, activeRows, detailSearch, drillDown, select, variant ] );
+	}, [ overflowRow, moreRow, parent, rows, activeRows, detailSearch, drillDown, select, variant ] );
 
 	const legendLabels = useMemo(
 		() => ( variant === 'bars' ? ( legend ?? formatLegendLabels( reportParams ) ) : undefined ),

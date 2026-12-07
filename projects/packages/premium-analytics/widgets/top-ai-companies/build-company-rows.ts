@@ -6,11 +6,14 @@ import {
 	type StatsAiCompanyComparison,
 } from '@jetpack-premium-analytics/data';
 import { getAiBotLabel, getAiCompanyLabel } from '@jetpack-premium-analytics/widgets-toolkit';
-import { __ } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import type { LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-toolkit';
 
 /** The row the companies past the list's slots fold into. */
 export const OTHER_COMPANIES_ID = 'other-companies';
+
+/** The row the companies an opened Other companies has no room for fold into. */
+export const MORE_COMPANIES_ID = 'more-companies';
 
 function toCompanyRow( company: StatsAiCompanyComparison ): LeaderboardRowInput {
 	return {
@@ -83,7 +86,39 @@ export function buildOtherCompaniesRow( hidden: LeaderboardRowInput[] ): Leaderb
 			},
 		},
 		childrenLabel: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
-		children: hidden,
+		// Unattributed folds in when the tile is too short to keep it; inside, it is just another row.
+		children: hidden.map( row => ( { ...row, pinned: undefined } ) ),
 		childrenHaveComparison: hidden.some( row => row.previousValue !== undefined ),
+	};
+}
+
+/**
+ * The last row of an opened Other companies when its companies do not all fit: it sums them and
+ * leads to the report that lists every company, rather than opening a further level.
+ *
+ * @param hidden - The rows of the companies that do not fit.
+ * @param href   - The AI companies report, or none where the report would count another scope.
+ * @return The "N more companies" row.
+ */
+export function buildMoreCompaniesRow(
+	hidden: LeaderboardRowInput[],
+	href?: string
+): LeaderboardRowInput {
+	return {
+		id: MORE_COMPANIES_ID,
+		label: sprintf(
+			/* translators: %d: number of AI companies not shown. */
+			_n( '%d more company', '%d more companies', hidden.length, 'jetpack-premium-analytics-pkg' ),
+			hidden.length
+		),
+		value: hidden.reduce( ( sum, row ) => sum + row.value, 0 ),
+		previousValue: sumPrevious( hidden, row => row.previousValue ),
+		figures: {
+			blocked: {
+				value: hidden.reduce( ( sum, row ) => sum + ( row.figures?.blocked?.value ?? 0 ), 0 ),
+				previousValue: sumPrevious( hidden, row => row.figures?.blocked?.previousValue ),
+			},
+		},
+		...( href ? { action: { kind: 'link' as const, href } } : {} ),
 	};
 }
