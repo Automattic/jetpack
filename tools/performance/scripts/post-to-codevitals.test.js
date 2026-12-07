@@ -2668,28 +2668,32 @@ test( 'getGitInfo: plain commit → hash is mirror HEAD and committedAtMs is %ct
 	}
 } );
 
-test( 'getGitInfo: an Upstream-Ref footer wins over the mirror hash (monorepo SHA is posted)', () => {
-	const savedCommit = process.env.GIT_COMMIT;
-	delete process.env.GIT_COMMIT;
-	const upstream = 'a'.repeat( 40 );
-	const dir = initTempGitRepo( `Upstream-Ref: Automattic/jetpack@${ upstream }` );
-	try {
-		const head = execFileSync( 'git', [ 'rev-parse', 'HEAD' ], { cwd: dir, stdio: 'pipe' } )
-			.toString()
-			.trim();
-		const info = getGitInfo( dir );
-		assert.equal( info.hash, upstream, 'hash comes from the Upstream-Ref, not mirror HEAD' );
-		assert.equal( info.mirrorHash, head, 'mirrorHash still tracks the real checkout' );
-		assert.ok( info.committedAtMs > 0 );
-	} finally {
-		if ( savedCommit === undefined ) {
-			delete process.env.GIT_COMMIT;
-		} else {
-			process.env.GIT_COMMIT = savedCommit;
+for ( const length of [ 40, 64 ] ) {
+	test( `getGitInfo: a ${ length }-character Upstream-Ref hash wins over the mirror hash`, () => {
+		const savedCommit = process.env.GIT_COMMIT;
+		delete process.env.GIT_COMMIT;
+		const upstream = 'a'.repeat( length );
+		const dir = initTempGitRepo(
+			`Upstream-Ref: Automattic/jetpack@${ upstream }\nOther-Trailer: value`
+		);
+		try {
+			const head = execFileSync( 'git', [ 'rev-parse', 'HEAD' ], { cwd: dir, stdio: 'pipe' } )
+				.toString()
+				.trim();
+			const info = getGitInfo( dir );
+			assert.equal( info.hash, upstream, 'hash comes from the Upstream-Ref, not mirror HEAD' );
+			assert.equal( info.mirrorHash, head, 'mirrorHash still tracks the real checkout' );
+			assert.ok( info.committedAtMs > 0 );
+		} finally {
+			if ( savedCommit === undefined ) {
+				delete process.env.GIT_COMMIT;
+			} else {
+				process.env.GIT_COMMIT = savedCommit;
+			}
+			fs.rmSync( dir, { recursive: true, force: true } );
 		}
-		fs.rmSync( dir, { recursive: true, force: true } );
-	}
-} );
+	} );
+}
 
 test( 'getGitInfo: a non-git directory degrades to unknown hash and null commit time', () => {
 	const savedCommit = process.env.GIT_COMMIT;
