@@ -39,6 +39,7 @@ class Settings {
 			'music.amazon.ca',
 			'music.amazon.es',
 		),
+		'iheartradio'  => array( 'iheart.com' ),
 		'podcastindex' => array( 'podcastindex.org' ),
 	);
 

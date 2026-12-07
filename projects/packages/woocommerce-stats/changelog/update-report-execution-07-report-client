@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Reports: Let a report request name its provider and the fields it reads, and stop retrying failures a retry cannot fix.

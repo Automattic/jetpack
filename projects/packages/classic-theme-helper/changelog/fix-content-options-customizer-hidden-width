@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Content Options: Keep the hidden Blog Display output at a fixed size in the Customizer preview, so content such as a Slideshow block can no longer grow it until the preview freezes.

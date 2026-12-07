@@ -1,0 +1,3 @@
+Significance: patch
+Type: changed
+Comment: Add Storybook stories for the Orders fulfillment, Payment status and Total returns widgets and the order status filters their report mock reads

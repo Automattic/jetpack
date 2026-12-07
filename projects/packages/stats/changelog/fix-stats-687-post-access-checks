@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Abilities: Only report on a post or video the user can open on the site, and keep recent comments behind a post's password.

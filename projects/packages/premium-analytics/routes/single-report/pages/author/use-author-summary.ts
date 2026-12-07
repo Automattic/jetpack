@@ -9,7 +9,7 @@ import { useCallback } from '@wordpress/element';
  */
 import { useAuthorAllTimeStart } from './use-author-all-time-start';
 import { toGmtInstant, useAuthorStats } from './use-author-stats';
-import type { EntitySummary } from '../adapter';
+import type { EntitySummary } from '../../../components';
 import type { AuthorPostsRecord } from '@jetpack-premium-analytics/data';
 
 export type AuthorSummary = EntitySummary & {

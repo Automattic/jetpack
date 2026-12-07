@@ -14,6 +14,7 @@ import { useCanQueryWpcom } from './use-connection';
 import { useRecentRestores } from './use-recent-restores';
 import { useStickyError } from './use-sticky-error';
 import type { ActivityItem } from '../types/activity';
+import type { QueryClient } from '@tanstack/react-query';
 
 type Args = {
 	page: number;
@@ -407,6 +408,26 @@ export function useHasRestorePoints(): {
 		// that as unanswered would pull the first-run panel off a genuinely empty site.
 		isPaused: query.isPending && query.isPaused,
 	};
+}
+
+/**
+ * The period of a backup whose row any loaded page of the log holds, or null.
+ *
+ * @param queryClient - The query client.
+ * @param rewindId    - The backup's rewind id.
+ * @return The row's `backupPeriod`, or null when no loaded row has one.
+ */
+export function cachedBackupPeriod( queryClient: QueryClient, rewindId: string ): number | null {
+	const cached = queryClient.getQueriesData< WpcomActivityLogResponse >( {
+		queryKey: keys.activityLogRoot(),
+	} );
+	for ( const [ , data ] of cached ) {
+		const item = findById( data?.current?.orderedItems, rewindId );
+		if ( item?.kind === 'backup' && item.backupPeriod !== null ) {
+			return item.backupPeriod;
+		}
+	}
+	return null;
 }
 
 /**

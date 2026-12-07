@@ -36,7 +36,7 @@ class Dashboard {
 	const PACKAGE_VERSION = '0.4.0';
 
 	/**
-	 * Feature flag that makes the dashboard available while it is built.
+	 * Feature flag that makes the dashboard available; turning it off hides the page and its module.
 	 *
 	 * @var string
 	 */
@@ -120,8 +120,8 @@ class Dashboard {
 		Feature_Flags::register(
 			self::FEATURE_FLAG,
 			array(
-				'default'     => false,
-				'description' => 'Make the Monetize dashboard available while it is built.',
+				'default'     => true,
+				'description' => 'Make the Monetize dashboard available. Turn it off to hide the page and its module.',
 				'owner'       => 'jetpack',
 			)
 		);

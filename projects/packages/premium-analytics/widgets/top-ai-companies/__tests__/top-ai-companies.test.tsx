@@ -6,12 +6,15 @@ import {
 	queryClient,
 	type ReportParams,
 } from '@jetpack-premium-analytics/data';
+import { DashboardSectionProvider } from '@jetpack-premium-analytics/widgets-toolkit';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
+import { getMockRouteLinkUrl } from '../../../tests/js/route-test-utils';
 import TopAiCompanies from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -21,7 +24,7 @@ jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mo
 const mockApiFetch = apiFetch as unknown as jest.Mock;
 
 // One row per company, as the `ai-companies` template answers.
-const PROVIDERS_RESPONSE = [
+const COMPANIES_RESPONSE = [
 	{
 		company_key: 'openai',
 		company: 'OpenAI',
@@ -38,6 +41,13 @@ const PROVIDERS_RESPONSE = [
 		],
 	},
 	{
+		company_key: 'unknown',
+		company: 'Unknown',
+		crawl_requests: '300',
+		blocked: '0',
+		bots: [ { bot_name: 'Unknown', bot_type: '', crawl_requests: '300', blocked: '0' } ],
+	},
+	{
 		company_key: 'anthropic',
 		company: 'Anthropic',
 		crawl_requests: '250',
@@ -45,13 +55,6 @@ const PROVIDERS_RESPONSE = [
 		bots: [
 			{ bot_name: 'ClaudeBot', bot_type: 'ai_training', crawl_requests: '250', blocked: '0' },
 		],
-	},
-	{
-		company_key: 'unknown',
-		company: 'Unknown',
-		crawl_requests: '50',
-		blocked: '0',
-		bots: [ { bot_name: 'Unknown', bot_type: '', crawl_requests: '50', blocked: '0' } ],
 	},
 ];
 
@@ -64,7 +67,7 @@ describe( 'TopAiCompanies', () => {
 		jest.useFakeTimers();
 		queryClient.clear();
 		mockApiFetch.mockReset();
-		mockApiFetch.mockResolvedValue( PROVIDERS_RESPONSE );
+		mockApiFetch.mockResolvedValue( COMPANIES_RESPONSE );
 	} );
 
 	afterEach( () => {
@@ -86,11 +89,70 @@ describe( 'TopAiCompanies', () => {
 			'View the bots of Anthropic',
 			'View the bots of Unattributed',
 		] );
+		expect(
+			screen.getByText( 'Blocked', { selector: 'span:not([data-visually-hidden])' } )
+		).toBeVisible();
+		expect( screen.getByText( '12' ) ).toBeVisible();
 		expect( mockApiFetch ).toHaveBeenCalledWith(
 			expect.objectContaining( {
-				path: expect.stringMatching( /template=ai-companies/ ),
+				path: expect.stringMatching(
+					/template=ai-companies.*table=raw|table=raw.*template=ai-companies/
+				),
 			} )
 		);
+	} );
+
+	it( "links a company's name to the page of its company_key, back to the AI tab, and not the unowned bots, the overflow or a key the page refuses", async () => {
+		mockApiFetch.mockResolvedValue( [
+			...COMPANIES_RESPONSE,
+			{
+				company_key: 'bright-data',
+				company: 'Bright Data Ltd.',
+				crawl_requests: '200',
+				blocked: '0',
+				bots: [
+					{ bot_name: 'BrightBot', bot_type: 'ai_training', crawl_requests: '200', blocked: '0' },
+				],
+			},
+			{
+				company_key: 'Odd_Key',
+				company: 'Odd Co',
+				crawl_requests: '50',
+				blocked: '0',
+				bots: [
+					{ bot_name: 'OddBot', bot_type: 'ai_training', crawl_requests: '50', blocked: '0' },
+				],
+			},
+			{
+				company_key: 'other',
+				company: 'Other',
+				crawl_requests: '20',
+				blocked: '0',
+				bots: [
+					{ bot_name: 'TailBot', bot_type: 'ai_training', crawl_requests: '20', blocked: '0' },
+				],
+			},
+		] );
+
+		render(
+			<DashboardSectionProvider section="ai">
+				<TopAiCompanies
+					attributes={ { reportParams: getDefaultQueryParams( false, 'last-7-days' ) } }
+				/>
+			</DashboardSectionProvider>
+		);
+
+		const openAi = getMockRouteLinkUrl( await screen.findByRole( 'link', { name: 'OpenAI' } ) );
+
+		expect( openAi.pathname ).toBe( '/report/ai-company/openai' );
+		expect( openAi.searchParams.get( 'ds' ) ).toBe( 'ai' );
+		expect(
+			getMockRouteLinkUrl( screen.getByRole( 'link', { name: 'Bright Data Ltd.' } ) ).pathname
+		).toBe( '/report/ai-company/bright-data' );
+		expect( screen.queryByRole( 'link', { name: 'Unattributed' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: 'Other' } ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Odd Co' ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: 'Odd Co' } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [
@@ -99,7 +161,7 @@ describe( 'TopAiCompanies', () => {
 	] )( 'on the page of the post at %s, counts only its path', async ( permalink, encodedPath ) => {
 		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
 			Promise.resolve(
-				path.includes( 'stats/post/41' ) ? { post: { permalink } } : PROVIDERS_RESPONSE
+				path.includes( 'stats/post/41' ) ? { post: { permalink } } : COMPANIES_RESPONSE
 			)
 		);
 
@@ -118,6 +180,62 @@ describe( 'TopAiCompanies', () => {
 		).toBe( true );
 	} );
 
+	it( 'shows the change in served and blocked requests on each company, and on each of its bots once opened', async () => {
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+		const reportParams = getDefaultQueryParams( true, 'last-7-days' );
+		const comparisonStart = `start=${ reportParams.compare_from?.slice( 0, 10 ) }`;
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve(
+				path.includes( comparisonStart )
+					? [
+							// Another company and another bot rank first here, so rows must match by key.
+							{
+								company_key: 'anthropic',
+								company: 'Anthropic',
+								crawl_requests: '500',
+								blocked: '0',
+								bots: [],
+							},
+							{
+								company_key: 'openai',
+								company: 'OpenAI',
+								crawl_requests: '200',
+								blocked: '8',
+								bots: [
+									{
+										bot_name: 'ChatGPT-User',
+										bot_type: 'ai_assistants_agents',
+										crawl_requests: '150',
+										blocked: '0',
+									},
+									{
+										bot_name: 'GPTBot',
+										bot_type: 'ai_training',
+										crawl_requests: '100',
+										blocked: '3',
+									},
+								],
+							},
+						]
+					: COMPANIES_RESPONSE
+			)
+		);
+
+		renderWidget( reportParams );
+
+		const openAi = await screen.findByRole( 'button', { name: 'View the bots of OpenAI' } );
+		const openAiRow = screen.getAllByRole( 'listitem' )[ 0 ];
+		expect( within( openAiRow ).getByText( '+100%' ) ).toBeVisible();
+		expect( within( openAiRow ).getByText( '+50%' ) ).toBeVisible();
+
+		await user.click( openAi );
+
+		const gptBot = ( await screen.findAllByRole( 'listitem' ) )[ 0 ];
+		expect( within( gptBot ).getByText( 'GPTBot' ) ).toBeInTheDocument();
+		expect( within( gptBot ).getByText( '+200%' ) ).toBeVisible();
+		expect( within( gptBot ).getByText( '+300%' ) ).toBeVisible();
+	} );
+
 	it( 'opens a company onto its bots, headed as bots, and comes back to the companies', async () => {
 		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 		renderWidget();
@@ -131,6 +249,10 @@ describe( 'TopAiCompanies', () => {
 		expect( screen.getByText( 'Bots' ) ).toBeVisible();
 		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
 		expect( screen.queryByText( 'Companies' ) ).not.toBeInTheDocument();
+		expect(
+			screen.getByText( 'Blocked', { selector: 'span:not([data-visually-hidden])' } )
+		).toBeVisible();
+		expect( within( bots ).getByText( '12' ) ).toBeVisible();
 
 		await user.click( screen.getByRole( 'button', { name: 'All AI companies' } ) );
 
@@ -139,6 +261,29 @@ describe( 'TopAiCompanies', () => {
 		).resolves.toBeInTheDocument();
 		expect( screen.getByText( 'Companies' ) ).toBeVisible();
 		expect( screen.getByText( 'Crawl requests' ) ).toBeVisible();
+		expect(
+			screen.getByText( 'Blocked', { selector: 'span:not([data-visually-hidden])' } )
+		).toBeVisible();
+	} );
+
+	it( 'links its footer to the AI companies report', () => {
+		const { declaredLink } = renderWithActionsHost(
+			<TopAiCompanies attributes={ { reportParams: getDefaultQueryParams() } } />
+		);
+
+		expect( decodeURIComponent( declaredLink( 'view-all' )?.href ?? '' ) ).toContain(
+			'/reports/ai-companies'
+		);
+	} );
+
+	it( 'on a post page, offers no link to the site-wide report', () => {
+		const { declaredLink } = renderWithActionsHost(
+			<TopAiCompanies
+				attributes={ { reportParams: { ...getDefaultQueryParams(), post_id: 41 } } }
+			/>
+		);
+
+		expect( declaredLink( 'view-all' ) ).toBeUndefined();
 	} );
 
 	it( 'shows the shared empty state rather than an empty list', async () => {
