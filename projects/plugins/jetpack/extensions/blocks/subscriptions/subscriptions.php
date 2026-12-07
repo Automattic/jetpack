@@ -137,6 +137,23 @@ function register_block() {
 		)
 	);
 
+	if ( \Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
+		register_post_meta(
+			'post',
+			META_NAME_FOR_POST_ACCESS_SET_BY_HAND,
+			array(
+				'show_in_rest'  => true,
+				'single'        => true,
+				'type'          => 'boolean',
+				/* translators: Keep the quoted values and meta keys in English. */
+				'description'   => __( 'True when the creator picked this post\'s _jetpack_newsletter_access and _jetpack_newsletter_tier_id by hand, so site-wide paywall rules do not apply to it. False or unset means a paywall rule that covers the post decides who can read it. Set it only for a choice the creator made for this post.', 'jetpack' ),
+				'auth_callback' => function () {
+					return wp_get_current_user()->has_cap( 'edit_posts' );
+				},
+			)
+		);
+	}
+
 	register_post_meta(
 		'post',
 		META_NAME_CONTAINS_PAYWALLED_CONTENT,
