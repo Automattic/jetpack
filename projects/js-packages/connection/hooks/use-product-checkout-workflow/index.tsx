@@ -120,7 +120,7 @@ export default function useProductCheckoutWorkflow(
 	debug( 'connectAfterCheckout is %s', connectAfterCheckout );
 	debug( 'checkoutUrl is %s', checkoutUrl );
 
-	// Run the handler inside the chain so a synchronous throw also reaches `run`'s failure path.
+	// Inside the chain so a sync throw is caught too.
 	const handleAfterRegistration = ( redirect: string | null = null ) => {
 		return Promise.resolve()
 			.then( () => siteProductAvailabilityHandler?.() )

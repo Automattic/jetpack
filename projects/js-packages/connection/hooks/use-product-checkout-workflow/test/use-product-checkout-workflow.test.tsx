@@ -58,36 +58,35 @@ describe( 'useProductCheckoutWorkflow', () => {
 		expect( result.current.checkoutError ).toBe( 'Registration failed' );
 	} );
 
-	it( 'stops the busy state and reports the error when the product lookup fails', async () => {
-		registerSite.mockResolvedValue( {} );
-		const siteProductAvailabilityHandler = jest.fn< () => Promise< boolean > >();
-		siteProductAvailabilityHandler.mockRejectedValue( new Error( 'Lookup failed' ) );
-		const { result } = renderHook( () =>
-			useProductCheckoutWorkflow( { ...props, siteProductAvailabilityHandler } )
-		);
+	it.each( [
+		[
+			'rejects on an unregistered site',
+			false,
+			() => Promise.reject( new Error( 'Lookup failed' ) ),
+		],
+		[
+			'throws on a registered site',
+			true,
+			() => {
+				throw new Error( 'Lookup failed' );
+			},
+		],
+	] )(
+		'stops the busy state and reports the error when the product lookup %s',
+		async ( _, registered, impl ) => {
+			isRegistered = registered;
+			registerSite.mockResolvedValue( {} );
+			const siteProductAvailabilityHandler = jest.fn< () => Promise< boolean > >( impl );
+			const { result } = renderHook( () =>
+				useProductCheckoutWorkflow( { ...props, siteProductAvailabilityHandler } )
+			);
 
-		await act( async () => {
-			await result.current.run();
-		} );
+			await act( async () => {
+				await result.current.run();
+			} );
 
-		expect( result.current.hasCheckoutStarted ).toBe( false );
-		expect( result.current.checkoutError ).toBe( 'Lookup failed' );
-	} );
-
-	it( 'stops the busy state when the product lookup throws synchronously on a registered site', async () => {
-		isRegistered = true;
-		const siteProductAvailabilityHandler = jest.fn< () => boolean >( () => {
-			throw new Error( 'Lookup threw' );
-		} );
-		const { result } = renderHook( () =>
-			useProductCheckoutWorkflow( { ...props, siteProductAvailabilityHandler } )
-		);
-
-		await act( async () => {
-			await result.current.run();
-		} );
-
-		expect( result.current.hasCheckoutStarted ).toBe( false );
-		expect( result.current.checkoutError ).toBe( 'Lookup threw' );
-	} );
+			expect( result.current.hasCheckoutStarted ).toBe( false );
+			expect( result.current.checkoutError ).toBe( 'Lookup failed' );
+		}
+	);
 } );
