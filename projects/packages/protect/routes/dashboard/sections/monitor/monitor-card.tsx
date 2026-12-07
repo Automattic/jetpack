@@ -17,9 +17,9 @@ import type { CardStatus } from '../../components/card';
 import './style.scss';
 
 const UPTIME_PATH = '/jetpack/v4/protect-dashboard/uptime';
-const CONNECT_FROM = CONNECTION_FROM.jetpackProtectMonitor;
-// A site that isn't registered needs My Jetpack's connection screen, which records the Terms of Service.
-const SITE_CONNECT_URL = `admin.php?page=my-jetpack#/connection?from=${ CONNECT_FROM }`;
+const CONNECT_FROM = CONNECTION_FROM.jetpackProtectDashboardMonitor;
+// A site that isn't registered needs the Connectors card, which records the Terms of Service.
+const SITE_CONNECT_URL = 'options-connectors.php?connector=wordpress_com';
 const MINUTES_PER_DAY = 1440;
 const onConnect = () =>
 	recordEvent( 'jetpack_protect_monitor_connect_link_click', {
@@ -175,7 +175,8 @@ export default function MonitorCard( { state: monitor, settings, openTab }: Moni
 
 	const title = __( 'Downtime monitoring', 'jetpack-protect-pkg' );
 	const { data: toggleData } = useMonitorToggleData( settings );
-	const connectLink = (
+	// Nothing can connect in offline mode, and the direct link doesn't check for it.
+	const connectLink = monitor?.offlineMode ? null : (
 		<Link
 			href={
 				monitor?.siteConnected

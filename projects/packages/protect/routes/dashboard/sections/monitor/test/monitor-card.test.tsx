@@ -17,7 +17,7 @@ const connectQuery = ( link: HTMLElement ) =>
 const CONNECT_QUERY = {
 	page: 'jetpack',
 	connect_url_redirect: '1',
-	from: 'jetpack_protect_monitor',
+	from: 'jetpack_protect_dashboard_monitor',
 	redirect_after_auth: window.location.href,
 };
 
@@ -39,6 +39,7 @@ const renderCard = (
 				active: true,
 				uptimeDays: 40,
 				siteConnected: true,
+				offlineMode: false,
 				userConnected: true,
 				alertEmail: null,
 				...state,
@@ -148,13 +149,24 @@ describe( 'MonitorCard', () => {
 	} );
 
 	// The direct link would register the site without recording the Terms of Service.
-	it( 'sends a site that is not registered to the connection screen', () => {
+	it( 'sends a site that is not registered to the Connectors card', () => {
 		renderCard( {}, { active: false, siteConnected: false, userConnected: false } );
 
 		expect( screen.getByRole( 'link', { name: 'Connect your account' } ) ).toHaveAttribute(
 			'href',
-			'admin.php?page=my-jetpack#/connection?from=jetpack_protect_monitor'
+			'options-connectors.php?connector=wordpress_com'
 		);
+	} );
+
+	it( 'offers no connect link in offline mode', () => {
+		renderCard( {}, { active: false, userConnected: false, offlineMode: true } );
+
+		expect(
+			screen.getByText( 'Connect your WordPress.com account to turn on downtime monitoring.' )
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'link', { name: 'Connect your account' } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'offers the toggle when the server says Monitor was turned off elsewhere', async () => {
@@ -169,6 +181,7 @@ describe( 'MonitorCard', () => {
 						active: true,
 						uptimeDays: 40,
 						siteConnected: true,
+						offlineMode: false,
 						userConnected: true,
 						alertEmail: null,
 					} }

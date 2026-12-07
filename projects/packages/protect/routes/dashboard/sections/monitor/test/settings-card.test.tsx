@@ -21,6 +21,7 @@ const card = ( {
 			active: monitor,
 			uptimeDays: 40,
 			siteConnected: true,
+			offlineMode: false,
 			userConnected,
 			alertEmail,
 		} }

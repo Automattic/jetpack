@@ -74,6 +74,7 @@ it.each( [
 					active: true,
 					uptimeDays: 30,
 					siteConnected: true,
+					offlineMode: false,
 					userConnected: false,
 					alertEmail: null,
 				} }
@@ -85,7 +86,7 @@ it.each( [
 		[
 			[
 				'jetpack_protect_monitor_connect_link_click',
-				{ from: 'jetpack_protect_monitor', ...beacon },
+				{ from: 'jetpack_protect_dashboard_monitor', ...beacon },
 			],
 		],
 	],
