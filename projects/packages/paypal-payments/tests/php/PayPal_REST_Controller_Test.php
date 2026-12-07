@@ -489,6 +489,106 @@ class PayPal_REST_Controller_Test extends TestCase {
 	}
 
 	/**
+	 * Test that create and update reject a maximum quantity outside 1-100 before calling PayPal.
+	 *
+	 * @param string $method  HTTP method.
+	 * @param string $route   Route to dispatch against.
+	 * @param int    $maximum The maximum quantity sent.
+	 * @param string $code    The expected error code.
+	 * @dataProvider rejected_max_quantity_provider
+	 */
+	#[DataProvider( 'rejected_max_quantity_provider' )]
+	public function test_create_and_update_reject_max_quantity_outside_1_to_100_before_calling_paypal( $method, $route, $maximum, $code ) {
+		$this->set_up_connected_admin_state();
+		$this->register_paypal_routes();
+		$requests = array();
+		$this->mock_http_routes( array(), $requests );
+		$line_item                        = $this->one_line_item()[0];
+		$line_item['adjustable_quantity'] = array( 'maximum' => $maximum );
+
+		$response = $this->dispatch_json( $method, $route, array( 'line_items' => array( $line_item ) ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( $code, $response->get_data()['code'] );
+		$this->assertSame( array(), $requests, 'The request reached PayPal.' );
+	}
+
+	/**
+	 * Create and update with a maximum quantity over 100, and create with one below 1.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: int, 3: string}>
+	 */
+	public static function rejected_max_quantity_provider() {
+		return array(
+			'create, over 100' => array( 'POST', '/wpcom/v2/paypal/buttons', 101, 'max_quantity_too_high' ),
+			'update, over 100' => array( 'PUT', '/wpcom/v2/paypal/buttons/PLB-CREATED123', 101, 'max_quantity_too_high' ),
+			'create, zero'     => array( 'POST', '/wpcom/v2/paypal/buttons', 0, 'max_quantity_too_low' ),
+		);
+	}
+
+	/**
+	 * Test that create and update reject a customer note label over 127 characters before calling PayPal.
+	 *
+	 * @param string $method HTTP method.
+	 * @param string $route  Route to dispatch against.
+	 * @dataProvider write_endpoints_provider
+	 */
+	#[DataProvider( 'write_endpoints_provider' )]
+	public function test_create_and_update_reject_customer_note_label_too_long_before_calling_paypal( $method, $route ) {
+		$this->set_up_connected_admin_state();
+		$this->register_paypal_routes();
+		$requests = array();
+		// Routed so a request that gets past validation fails here instead of reaching the real PayPal API.
+		$this->mock_http_routes(
+			array( '/v1/checkout/payment-resources' => $this->http_response( 422, array( 'name' => 'UNPROCESSABLE_ENTITY' ) ) ),
+			$requests
+		);
+		$line_item                   = $this->one_line_item()[0];
+		$line_item['customer_notes'] = array(
+			array(
+				'label'    => str_repeat( 'L', 128 ),
+				'required' => false,
+			),
+		);
+
+		$response = $this->dispatch_json( $method, $route, array( 'line_items' => array( $line_item ) ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'customer_note_label_too_long', $response->get_data()['code'] );
+		$this->assertSame( array(), $requests, 'The request reached PayPal.' );
+	}
+
+	/**
+	 * Create and update, for tests that stop before calling PayPal.
+	 *
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function write_endpoints_provider() {
+		return array(
+			'create' => array( 'POST', '/wpcom/v2/paypal/buttons' ),
+			'update' => array( 'PUT', '/wpcom/v2/paypal/buttons/PLB-CREATED123' ),
+		);
+	}
+
+	/**
+	 * Test that a create missing the maximum quantity sends PayPal the default of 10.
+	 */
+	public function test_create_with_a_missing_maximum_quantity_sends_the_default_of_10() {
+		$this->set_up_connected_admin_state();
+		$this->register_paypal_routes();
+		$store = array();
+		$this->mock_paypal_store( $store );
+		$line_item = $this->one_line_item()[0];
+		// Any key but maximum, so the sanitizer fills in its default.
+		$line_item['adjustable_quantity'] = array( 'note' => 'x' );
+
+		$response = $this->dispatch_json( 'POST', '/wpcom/v2/paypal/buttons', array( 'line_items' => array( $line_item ) ) );
+
+		$this->assertSame( 201, $response->get_status(), wp_json_encode( $response->get_data(), JSON_UNESCAPED_SLASHES ) );
+		$this->assertSame( array( 'maximum' => 10 ), $store['line_items'][0]['adjustable_quantity'] );
+	}
+
+	/**
 	 * Test that a valid create button request passes validation and proceeds to API call.
 	 */
 	public function test_create_button_valid_request_calls_api() {
@@ -3000,12 +3100,14 @@ class PayPal_REST_Controller_Test extends TestCase {
 	/**
 	 * A small PNG in the media library, as the media modal leaves one.
 	 *
-	 * @param string $mime  The attachment's MIME type.
-	 * @param int    $width The width kept in its metadata.
+	 * @param string $mime      The attachment's MIME type.
+	 * @param int    $width     The width kept in its metadata.
+	 * @param string $file_name Optional. The attachment's file name. Random by default.
 	 * @return int The attachment id.
 	 */
-	private function create_image_attachment( $mime = 'image/png', $width = 20 ) {
-		$path = tempnam( sys_get_temp_dir(), 'ppimg' );
+	private function create_image_attachment( $mime = 'image/png', $width = 20, $file_name = '' ) {
+		$path = '' === $file_name ? tempnam( sys_get_temp_dir(), 'ppimg' ) : trailingslashit( sys_get_temp_dir() ) . uniqid( 'ppimg' ) . '/' . $file_name;
+		wp_mkdir_p( dirname( $path ) );
 		imagepng( imagecreatetruecolor( 20, 20 ), $path );
 
 		$attachment_id = wp_insert_attachment(
@@ -3160,6 +3262,36 @@ class PayPal_REST_Controller_Test extends TestCase {
 		$this->assertSame( array(), $requests );
 		$this->assertSame( 'DIMENSION_OUT_OF_RANGE', $rows[0]['error']['name'] );
 		$this->assertSame( 'IMAGE_NOT_FOUND', $rows[1]['error']['name'] );
+	}
+
+	public function test_upload_images_reports_a_format_paypal_refused() {
+		$this->set_up_connected_admin_state();
+		$png      = $this->create_image_attachment( 'image/png', 20, 'photo.png' );
+		$requests = array();
+		$this->mock_http_routes(
+			array(
+				PayPal_API_Client::IMAGES_ENDPOINT => $this->upload_response(
+					array(
+						array(
+							'error'       => array( 'name' => 'UNSUPPORTED_FORMAT' ),
+							'input_index' => 0,
+						),
+					)
+				),
+			),
+			$requests
+		);
+
+		$rows = PayPal_REST_Controller::handle_upload_images( $this->upload_request( array( $png ) ) )->get_data()['images'];
+
+		$this->assertCount( 1, $requests );
+		$this->assertSame(
+			array(
+				'name'    => 'UNSUPPORTED_FORMAT',
+				'message' => 'PayPal does not accept the format of photo.png. Use a JPEG, PNG or BMP image.',
+			),
+			$rows[0]['error']
+		);
 	}
 
 	/**
