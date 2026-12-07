@@ -388,7 +388,7 @@ define( \'WP_CACHE\', true ); // ' . Page_Cache::ADVANCED_CACHE_SIGNATURE,
 			return;
 		}
 		$content = implode( '', $lines );
-		Filesystem_Utils::write_to_file( $config_file, $content );
+		self::write_to_file_direct( $config_file, $content );
 		self::clear_opcache( $config_file );
 	}
 
@@ -415,7 +415,7 @@ define( \'WP_CACHE\', true ); // ' . Page_Cache::ADVANCED_CACHE_SIGNATURE,
 			return;
 		}
 		$content = implode( '', $lines );
-		Filesystem_Utils::write_to_file( $config_file, $content );
+		self::write_to_file_direct( $config_file, $content );
 		self::clear_opcache( $config_file );
 	}
 

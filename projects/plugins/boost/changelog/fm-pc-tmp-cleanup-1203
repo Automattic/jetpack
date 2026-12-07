@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Page Cache: Keep wp-config.php file permissions when Boost is deactivated, and remove leftover temporary files after a failed save.

@@ -617,6 +617,17 @@ class Filesystem_Utils_Test extends TestCase {
 		$this->assertEquals( $test_data, file_get_contents( $test_file ) );
 	}
 
+	public function test_write_to_file_removes_temporary_file_when_rename_fails() {
+		$target = $this->boost_cache_dir . '/target-is-a-directory';
+		mkdir( $target );
+
+		$result = @Filesystem_Utils::write_to_file( $target, 'Test content' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+
+		$this->assertInstanceOf( Boost_Cache_Error::class, $result );
+		$this->assertSame( 'could-not-rename', $result->get_error_code() );
+		$this->assertSame( array(), glob( $target . '*.tmp' ) );
+	}
+
 	public function test_delete_file() {
 		$test_file = $this->boost_cache_dir . '/test.html';
 		file_put_contents( $test_file, 'Test content' );
