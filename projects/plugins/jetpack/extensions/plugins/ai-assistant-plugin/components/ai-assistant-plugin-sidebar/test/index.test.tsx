@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { applyFilters } from '@wordpress/hooks';
 import AiAssistantPluginSidebar from '..';
 import { getFeatureAvailability } from '../../../../../blocks/ai-assistant/lib/utils/get-feature-availability';
-import { requestExcerptGeneration } from '../../../../ai-content-lens/extend/ai-post-excerpt/request-excerpt';
 
 type TriggerProps = {
 	disabled?: boolean;
@@ -14,6 +13,7 @@ const mockEditPost = jest.fn();
 const mockRecordEvent = jest.fn();
 const mockStartTitle = jest.fn();
 const mockStartFeedback = jest.fn();
+const mockStartExcerpt = jest.fn();
 const mockOpenFeaturedImage = jest.fn();
 let mockHasAgent = false;
 let mockIsBoxVisible = true;
@@ -125,9 +125,10 @@ jest.mock( '../../../../../shared/ai-agents', () => ( {
 	useIsConnectAgentBoxVisible: () => mockIsBoxVisible,
 } ) );
 
-jest.mock( '../../../../ai-content-lens/extend/ai-post-excerpt/request-excerpt', () => ( {
-	requestExcerptGeneration: jest.fn(),
-	isExcerptGenerationAvailable: () => true,
+jest.mock( '../../excerpt', () => ( {
+	__esModule: true,
+	default: ( { disabled, renderTrigger }: TriggerProps ) =>
+		renderTrigger( mockStartExcerpt, !! disabled ),
 } ) );
 
 jest.mock( '../../../../../shared/jetpack-plugin-sidebar', () => ( {
@@ -269,7 +270,7 @@ describe( 'AiAssistantPluginSidebar', () => {
 
 			expect( mockStartTitle ).toHaveBeenCalledTimes( 1 );
 			expect( mockOpenFeaturedImage ).toHaveBeenCalledTimes( 1 );
-			expect( requestExcerptGeneration ).toHaveBeenCalledTimes( 1 );
+			expect( mockStartExcerpt ).toHaveBeenCalledTimes( 1 );
 			expect( mockStartFeedback ).toHaveBeenCalledTimes( 1 );
 		} );
 

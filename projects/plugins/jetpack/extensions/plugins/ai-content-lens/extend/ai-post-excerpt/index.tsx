@@ -25,7 +25,6 @@ import { count } from '@wordpress/wordcount';
  */
 import { isBetaExtension } from '../../../../editor';
 import { AiExcerptControl } from '../../components/ai-excerpt-control';
-import { useExcerptGenerationRequest } from './request-excerpt';
 /**
  * Types and constants
  */
@@ -219,17 +218,9 @@ ${ postContent }
 	}
 
 	const { requireUpgrade, isOverLimit } = useAiFeature();
-	const containerRef = useRef< HTMLDivElement >( null );
-
-	useExcerptGenerationRequest( () => {
-		containerRef.current?.scrollIntoView( { behavior: 'smooth', block: 'nearest' } );
-		if ( postContent && ! requireUpgrade ) {
-			requestExcerpt();
-		}
-	} );
 
 	return (
-		<div className="jetpack-ai-post-excerpt" ref={ containerRef }>
+		<div className="jetpack-ai-post-excerpt">
 			<TextareaControl
 				__nextHasNoMarginBottom
 				label={ __( 'Write an excerpt (optional)', 'jetpack' ) }

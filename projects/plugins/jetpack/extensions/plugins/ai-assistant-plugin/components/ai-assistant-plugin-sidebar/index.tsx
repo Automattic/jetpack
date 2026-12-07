@@ -40,12 +40,9 @@ import {
 	useIsConnectAgentBoxVisible,
 } from '../../../../shared/ai-agents';
 import JetpackPluginSidebar from '../../../../shared/jetpack-plugin-sidebar';
-import {
-	isExcerptGenerationAvailable,
-	requestExcerptGeneration,
-} from '../../../ai-content-lens/extend/ai-post-excerpt/request-excerpt';
 import { Breve, registerBreveHighlights, Highlight } from '../breve';
 import { getBreveAvailability, canWriteBriefBeEnabled } from '../breve/utils/get-availability';
+import Excerpt from '../excerpt';
 import Feedback from '../feedback';
 import TitleOptimization from '../title-optimization';
 import UsagePanel from '../usage-panel';
@@ -230,11 +227,13 @@ const ImproveWithAiContent = ( {
 				) }
 				{ isAIExcerptAvailable && supportsExcerpt && (
 					<TaskRow icon={ postExcerpt } label={ excerptLabel }>
-						{ renderMenu(
-							'excerpt',
-							excerptLabel,
-							isExcerptGenerationAvailable() ? requestExcerptGeneration : undefined
-						) }
+						<Excerpt
+							placement={ placement }
+							disabled={ requireUpgrade }
+							renderTrigger={ ( start, isDisabled ) =>
+								renderMenu( 'excerpt', excerptLabel, start, isDisabled )
+							}
+						/>
 					</TaskRow>
 				) }
 				{ isAIFeedbackAvailable && (
