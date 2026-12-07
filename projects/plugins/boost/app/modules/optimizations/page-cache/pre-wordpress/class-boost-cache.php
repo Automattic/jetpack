@@ -73,13 +73,33 @@ class Boost_Cache {
 	private $ignored_get_parameters = '';
 
 	/**
-	 * @param ?Storage\Storage $storage - Optionally provide a Storage subclass to handle actually storing and retrieving cached content. Defaults to a new instance of File_Storage.
+	 * @param ?Storage\Storage $storage - Optionally provide a Storage subclass to handle actually storing and retrieving cached content. Defaults to a new instance of File_Storage, or to a storage that does nothing when there is a host that is not a plain host name, or no host outside the command line.
 	 */
 	public function __construct( $storage = null ) {
 		$this->settings = Boost_Cache_Settings::get_instance();
 		$home           = isset( $_SERVER['HTTP_HOST'] ) ? strtolower( $_SERVER['HTTP_HOST'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
 		$this->storage  = $storage ?? new Storage\File_Storage( $home );
 		$this->request  = Request::current();
+
+		// The folder name drops some characters from the host, so two hosts could share one; only a plain host name with an optional port gets a cache.
+		// With no host the folder is the top one, which holds every host's files, so only command-line runs such as WP-CLI may use it.
+		if ( null === $storage && ( '' === $home ? 'cli' !== php_sapi_name() : ! preg_match( '/\A[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]+)?\z/', $home ) ) ) {
+			$this->storage = new class() implements Storage\Storage {
+				public function write( $_request_uri, $_parameters, $_data ) {
+					return new Boost_Cache_Error( 'invalid-host', 'Not caching for a host that is not a plain host name' );
+				}
+				public function read( $_request_uri, $_parameters ) {
+					return false;
+				}
+				public function reset_rebuild_file( $_request_uri, $_parameters ) {
+					return false;
+				}
+				public function clear( $_path, $_args = array() ) {}
+				public function garbage_collect( $_cache_ttl = JETPACK_BOOST_CACHE_DURATION ) {
+					return false;
+				}
+			};
+		}
 	}
 
 	/**

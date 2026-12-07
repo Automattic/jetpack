@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Page Cache: Skip caching for web requests with no host or a host that is not a plain host name.
