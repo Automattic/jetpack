@@ -136,6 +136,7 @@ class Initial_State_Test extends TestCase {
 			'calypsoEnv'                 => 'wpcalypso',
 			'isOwnershipTransferable'    => ( new Manager() )->is_ownership_transferable(),
 			'canTakeOwnerSlot'           => ( new Manager() )->can_take_owner_slot(),
+			'canChangeOwner'             => ( new Manager() )->current_user_may_change_owner(),
 			'connectionOwner'            => null,
 			'hasProtectedOwner'          => null,
 			'requiresProtectedOwner'     => null,
@@ -143,7 +144,7 @@ class Initial_State_Test extends TestCase {
 			'identityCrisis'             => null,
 		);
 		$expected_value = 'var JP_CONNECTION_INITIAL_STATE; typeof JP_CONNECTION_INITIAL_STATE === "object" || (JP_CONNECTION_INITIAL_STATE = ' . wp_json_encode( $expected_state, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) . ');'
-			. sprintf( 'window.jpTracksContext = window.jpTracksContext || {}; window.jpTracksContext.blog_id = %s;', absint( \Jetpack_Options::get_option( 'id', 0 ) ) );
+			. sprintf( 'window.jpTracksContext = window.jpTracksContext || {}; window.jpTracksContext.blog_id = %d;', absint( \Jetpack_Options::get_option( 'id', 0 ) ) );
 
 		$actual_value = Initial_State::render();
 

@@ -217,12 +217,10 @@ class Connection_Notice {
 				'enqueue'    => true,
 			)
 		);
-		// The analytics package adds blog_id to every event from this global; same line as Initial_State::render().
-		wp_add_inline_script(
-			'jetpack-connection-delete-owner-notice',
-			sprintf( 'window.jpTracksContext = window.jpTracksContext || {}; window.jpTracksContext.blog_id = %d;', \Jetpack_Options::get_option( 'id', 0 ) ),
-			'before'
-		);
+		// A partial update can load an Initial_State that predates the method; events then go without blog_id.
+		if ( method_exists( Initial_State::class, 'get_tracks_context_script' ) ) {
+			wp_add_inline_script( 'jetpack-connection-delete-owner-notice', Initial_State::get_tracks_context_script(), 'before' );
+		}
 		// Also loads the transfer flow's stylesheet, which a script dependency doesn't.
 		Assets::enqueue_script( 'jetpack-connection' );
 	}

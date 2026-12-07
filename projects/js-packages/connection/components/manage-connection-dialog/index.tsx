@@ -3,12 +3,14 @@
  */
 import { isWoASite } from '@automattic/jetpack-script-data';
 import { Modal } from '@wordpress/components';
+import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { Button, Text } from '@wordpress/ui';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 /**
  * Internal dependencies
  */
+import { STORE_ID } from '../../state/store';
 import DisconnectDialog from '../disconnect-dialog';
 import DisconnectUserDialog from '../disconnect-user-dialog';
 import SharedHelpFooter from '../shared/help-footer';
@@ -19,6 +21,8 @@ import type { ConnectionPlacement } from '../../helpers/connection-tracking.ts';
 import type { UserConnectionData } from '../use-connection/types';
 import type { MouseEvent } from 'react';
 import './style.scss';
+
+type StoreSelector = ( storeId: string ) => Record< string, ( ...args: unknown[] ) => unknown >;
 
 /** Which view the dialog is showing. */
 type TransferView = 'choosing' | 'transferred';
@@ -107,6 +111,10 @@ const ManageConnectionDialog = ( {
 	const isCurrentUserAdmin = !! currentUser?.permissions?.manage_options;
 	const isCurrentUserConnected = !! currentUser?.isConnected;
 	const isCurrentUserOwner = !! currentUser?.isMaster;
+	const canChangeOwner = useSelect(
+		( select: StoreSelector ) => select( STORE_ID ).getCanChangeOwner() as boolean | null,
+		[]
+	);
 
 	// Map the connected user into the shape DisconnectDialog expects. Memoized so a
 	// fresh object literal each render doesn't re-fire the dialog's analytics effect.
@@ -218,7 +226,8 @@ const ManageConnectionDialog = ( {
 							{ ! transferView &&
 								isCurrentUserAdmin &&
 								isCurrentUserConnected &&
-								isCurrentUserOwner && (
+								// An older server sends no answer, so only the owner is offered it, as before.
+								( canChangeOwner ?? isCurrentUserOwner ) && (
 									<ManageConnectionActionCard
 										title={ __( 'Transfer ownership to another admin', 'jetpack-connection-js' ) }
 										onClick={ openTransferDialog }
