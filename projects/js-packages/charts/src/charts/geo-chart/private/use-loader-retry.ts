@@ -28,31 +28,27 @@ const advance = () => {
 };
 
 // Once the retries run out, a new map, the browser coming back online, or the tab returning starts a new round.
-const startNewRound = () => {
+const restartIfStalled = () => {
 	if ( ! isStalled || document.visibilityState === 'hidden' ) {
 		return;
 	}
 	isStalled = false;
 	retriesLeft = MAX_RETRIES;
-	window.removeEventListener( 'online', startNewRound );
-	document.removeEventListener( 'visibilitychange', startNewRound );
+	window.removeEventListener( 'online', restartIfStalled );
+	document.removeEventListener( 'visibilitychange', restartIfStalled );
 	advance();
 };
 
 const handleLoaderError = ( attempt: number ) => {
-	// Another bundle's copy of the loader may have run since; loading it again would run it twice.
-	if (
-		attempt === handledAttempt ||
-		( window as { google?: { charts?: unknown } } ).google?.charts
-	) {
+	if ( attempt === handledAttempt ) {
 		return;
 	}
 	handledAttempt = attempt;
 
 	if ( retriesLeft === 0 ) {
 		isStalled = true;
-		window.addEventListener( 'online', startNewRound );
-		document.addEventListener( 'visibilitychange', startNewRound );
+		window.addEventListener( 'online', restartIfStalled );
+		document.addEventListener( 'visibilitychange', restartIfStalled );
 		return;
 	}
 	retriesLeft--;
@@ -76,7 +72,7 @@ export function useLoaderRetry() {
 	// Runs after the chart's own effect has added the script tag for this URL.
 	useEffect( () => watchLoaderScript( attempt ), [ attempt ] );
 
-	useEffect( startNewRound, [] );
+	useEffect( restartIfStalled, [] );
 
 	return { attempt, loaderUrl: getLoaderUrl( attempt ) };
 }

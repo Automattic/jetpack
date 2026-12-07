@@ -92,12 +92,12 @@ describe( 'useLoaderRetry', () => {
 		expect( result.current.attempt ).toBe( 4 );
 	} );
 
-	it( 'does not load the loader again once it has run', () => {
+	it( 'retries even when another copy of the loader already defined google.charts', () => {
 		const { result } = renderMap();
 		( window as { google?: unknown } ).google = { charts: {} };
 
 		failLoader( LOADER_URL );
 
-		expect( result.current.attempt ).toBe( 0 );
+		expect( result.current.attempt ).toBe( 1 );
 	} );
 } );
