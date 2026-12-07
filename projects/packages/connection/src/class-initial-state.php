@@ -188,22 +188,18 @@ class Initial_State {
 	 * @return string
 	 */
 	public static function render() {
+		/*
+		 * `window.jpTracksContext` is an intentionally minimal, Tracks-specific global used by the
+		 * @automattic/jetpack-analytics package to read `blog_id` at event-fire time. It exists
+		 * separately from `window.JetpackScriptData` because the analytics package is consumed in
+		 * contexts (e.g. Boost frontend) where `JetpackScriptData` is not reliably available, and
+		 * coupling the analytics package to that schema would widen its surface unnecessarily.
+		 * When both are present, `JetpackScriptData.site.wpcom.blog_id` is populated via
+		 * `set_connection_script_data()` above for other consumers.
+		 * Other screens without this state print the same line.
+		 */
 		return 'var JP_CONNECTION_INITIAL_STATE; typeof JP_CONNECTION_INITIAL_STATE === "object" || (JP_CONNECTION_INITIAL_STATE = ' . wp_json_encode( self::get_data(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) . ');'
-			. self::get_tracks_context_script();
-	}
-
-	/**
-	 * The inline script that gives the analytics package the site's `blog_id` for every Tracks event.
-	 *
-	 * `window.jpTracksContext` is separate from `window.JetpackScriptData` because the analytics
-	 * package also runs where `JetpackScriptData` isn't reliably available (e.g. Boost's frontend).
-	 *
-	 * @since $$next-version$$
-	 *
-	 * @return string
-	 */
-	public static function get_tracks_context_script() {
-		return sprintf( 'window.jpTracksContext = window.jpTracksContext || {}; window.jpTracksContext.blog_id = %d;', absint( \Jetpack_Options::get_option( 'id', 0 ) ) );
+			. sprintf( 'window.jpTracksContext = window.jpTracksContext || {}; window.jpTracksContext.blog_id = %s;', absint( \Jetpack_Options::get_option( 'id', 0 ) ) );
 	}
 
 	/**
