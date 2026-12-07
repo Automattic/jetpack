@@ -116,6 +116,7 @@ export function SubscriptionsSection( {
 	const newsletterScriptData = getNewsletterScriptData();
 	// Missing data means a Jetpack plugin that can't tell, so fail closed like the server does.
 	const rulesReadOnly = ! newsletterScriptData?.subscribeFormRulesSupported;
+	const showRules = Boolean( newsletterScriptData?.formRulesEnabled );
 	const [ editingRules, setEditingRules ] = useState< RulesPlacement | null >( null );
 	const closeRules = useCallback( () => setEditingRules( null ), [] );
 	const handleEditRulesClick = useCallback( ( event: MouseEvent< HTMLAnchorElement > ) => {
@@ -326,7 +327,9 @@ export function SubscriptionsSection( {
 										const rules = RULES_BY_KEY[ placement.key ];
 										const showPreview = isChecked && Boolean( placement.previewUrl );
 										// Shown while the form is switched on, if the site's Jetpack knows the rules.
-										const showRules = Boolean( rules && isChecked && data[ rules.setting ] );
+										const hasRules = Boolean(
+											showRules && rules && isChecked && data[ rules.setting ]
+										);
 										return (
 											<CheckboxCard
 												key={ placement.key }
@@ -337,7 +340,7 @@ export function SubscriptionsSection( {
 												checked={ isChecked }
 												onChange={ handlePlacementChange }
 												actions={
-													showPreview || showRules ? (
+													showPreview || hasRules ? (
 														<>
 															{ showPreview && (
 																<PlacementPreviewLink
@@ -349,7 +352,7 @@ export function SubscriptionsSection( {
 																	onClick={ handlePlacementPreviewClick }
 																/>
 															) }
-															{ showRules && (
+															{ hasRules && (
 																<Link
 																	href="#"
 																	data-placement={ rules.placement }

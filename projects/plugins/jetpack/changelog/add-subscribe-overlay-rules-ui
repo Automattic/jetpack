@@ -1,4 +1,5 @@
-Significance: minor
-Type: enhancement
+Significance: patch
+Type: other
+Comment: The overlay rules dialog ships behind a feature flag that is off by default, so nothing changes for users yet.
 
-Newsletter: Add an "Edit rules" dialog to choose when the homepage subscription overlay opens and how long it stays away after a reader closes it.
+
