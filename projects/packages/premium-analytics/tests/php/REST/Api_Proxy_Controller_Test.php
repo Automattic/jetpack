@@ -1497,6 +1497,47 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		$this->assertSame( 1, $calls, 'the later reads are served from the cache' );
 	}
 
+	public function test_post_lists_leave_out_posts_the_reader_cannot_open() {
+		$admin_id = wp_insert_user(
+			array(
+				'user_login' => 'jpa_list_admin',
+				'user_pass'  => 'password',
+				'role'       => 'administrator',
+			)
+		);
+		$post_of  = static function ( string $status ) use ( $admin_id ) {
+			return wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_status' => $status,
+					'post_author' => $admin_id,
+				)
+			);
+		};
+		$public   = $post_of( 'publish' );
+		$private  = $post_of( 'private' );
+		$ids      = array();
+		$calls    = $this->with_connected_site(
+			function () use ( &$ids, $admin_id, $private ) {
+				$this->sign_in_stats_reader( 'subscriber' );
+				$ids['single'] = array_column( $this->read_stats( 'stats/top-posts' )['summary']['postviews'], 'id' );
+				$ids['batch']  = array_column( $this->dispatch_batch( array( '/v1.1/stats/top-posts' ) )[0]['body']['summary']['postviews'], 'id' );
+				$ids['query']  = $this->controller->handle_data_request( $this->build_data_request( 'GET', 'stats/utm/utm_source', array( 'post_id' => $private ), '1.1' ) );
+
+				wp_set_current_user( $admin_id );
+				$ids['admin'] = array_column( $this->read_stats( 'stats/top-posts' )['summary']['postviews'], 'id' );
+			},
+			array( 'summary' => array( 'postviews' => array( array( 'id' => 0 ), array( 'id' => $private ), array( 'id' => $public ) ) ) )
+		);
+
+		$this->assertSame( array( 0, $public ), $ids['single'] );
+		$this->assertSame( array( 0, $public ), $ids['batch'] );
+		$this->assertInstanceOf( \WP_Error::class, $ids['query'] );
+		$this->assertSame( 'unknown_post', $ids['query']->get_error_code() );
+		$this->assertSame( array( 0, $private, $public ), $ids['admin'], 'whole for an admin from the cache' );
+		$this->assertSame( 1, $calls, 'the later reads are served from the cache' );
+	}
+
 	/**
 	 * Sign in a new user of a role, granted view_stats as a site's Stats settings would.
 	 *
@@ -1517,11 +1558,12 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	/**
 	 * Run a callback against a connected site whose WPCOM answers with the fixture for the path read.
 	 *
-	 * @param callable $callback Reads to run.
+	 * @param callable   $callback Reads to run.
+	 * @param array|null $body     What WPCOM answers for every path, instead of the fixtures.
 	 *
 	 * @return int Number of requests that reached WPCOM.
 	 */
-	private function with_connected_site( callable $callback ): int {
+	private function with_connected_site( callable $callback, ?array $body = null ): int {
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
 		\Jetpack_Options::update_option( 'id', 4242 );
 		\Jetpack_Options::update_option( 'blog_token', 'blog_token.secret' );
@@ -1530,9 +1572,9 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		$calls = 0;
 		add_filter(
 			'pre_http_request',
-			function ( $pre, $args, $url ) use ( &$calls ) {
+			function ( $pre, $args, $url ) use ( &$calls, $body ) {
 				++$calls;
-				$body = false !== stripos( $url, 'followers' ) ? self::FOLLOWERS_RESPONSE : self::COMMENTS_RESPONSE;
+				$body = $body ?? ( false !== stripos( $url, 'followers' ) ? self::FOLLOWERS_RESPONSE : self::COMMENTS_RESPONSE );
 				// As WPCOM wraps a reply for `http_envelope`.
 				if ( false !== stripos( $url, 'http_envelope' ) ) {
 					$body = array(

@@ -380,6 +380,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 		$results       = array();
 		$pending       = array();
 		$redactions    = array();
+		$endpoints     = array();
 
 		foreach ( array_values( (array) $request->get_param( 'requests' ) ) as $index => $item ) {
 			$sub = $this->build_batch_item_request( (string) $item, $force_refresh );
@@ -395,10 +396,11 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			if ( ! is_wp_error( $sub ) && ! $this->check_data_permission( $sub ) ) {
 				$sub = new WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'jetpack-premium-analytics-pkg' ), array( 'status' => rest_authorization_required_code() ) );
 			}
-			if ( ! is_wp_error( $sub ) && ! $this->can_open_stats_post( (string) $sub->get_param( 'endpoint' ) ) ) {
+			if ( ! is_wp_error( $sub ) && ! $this->can_open_stats_post( (string) $sub->get_param( 'endpoint' ), (array) $sub->get_query_params() ) ) {
 				$sub = $this->unknown_post_error();
 			}
 			if ( ! is_wp_error( $sub ) ) {
+				$endpoints[ $index ]  = (string) $sub->get_param( 'endpoint' );
 				$redactions[ $index ] = $this->redactions_for( (string) $sub->get_param( 'endpoint' ) );
 				$sub                  = $this->refuse_blocked_params( $sub, $redactions[ $index ] ) ?? $sub;
 			}
@@ -413,7 +415,8 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 
 		$results = $this->fetch_batched_reads( $pending ) + $results;
 		foreach ( $results as $index => $response ) {
-			$results[ $index ] = $this->batch_item_result( $this->redact_emails( $redactions[ $index ] ?? array(), $response ) );
+			$response          = $this->redact_emails( $redactions[ $index ] ?? array(), $response );
+			$results[ $index ] = $this->batch_item_result( $this->remove_hidden_posts( $endpoints[ $index ] ?? '', $response ) );
 		}
 
 		ksort( $results );
@@ -688,7 +691,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			);
 		}
 
-		if ( ! $this->can_open_stats_post( $endpoint ) ) {
+		if ( ! $this->can_open_stats_post( $endpoint, (array) $request->get_query_params() ) ) {
 			return $this->unknown_post_error();
 		}
 
@@ -704,7 +707,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			$this->forward_opts( $endpoint, (string) $request->get_param( 'version' ) )
 		);
 
-		return $this->redact_emails( $redactions, $response );
+		return $this->remove_hidden_posts( $endpoint, $this->redact_emails( $redactions, $response ) );
 	}
 
 	/**
@@ -835,25 +838,46 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * Whether the current user may see the stats of the post a per-post Stats endpoint names.
+	 * Whether the current user may see the stats of the post a Stats endpoint names in its path or query.
 	 *
 	 * WPCOM cannot ask, since the request is signed as the site.
 	 *
 	 * @param string $endpoint The validated sub-path.
+	 * @param array  $query    The request's query params.
 	 *
 	 * @return bool
 	 */
-	private function can_open_stats_post( string $endpoint ): bool {
-		if ( ! preg_match( '#^stats/+(?:post|video|[^/]+/+emails)/+(\d+)#i', $endpoint, $matches ) ) {
-			return true;
-		}
-
+	private function can_open_stats_post( string $endpoint, array $query ): bool {
 		// Another plugin can load an older jetpack-stats without the shared check; only editors read every post.
-		if ( ! class_exists( Post_Access::class ) ) {
-			return current_user_can( 'edit_others_posts' );
+		if ( ! method_exists( Post_Access::class, 'can_view_request_stats' ) ) {
+			$names_post = preg_match( '#^stats/+(?:post|video|[^/]+/+emails)/+\\d#i', $endpoint ) || ! empty( $query['post_id'] );
+			return ! $names_post || current_user_can( 'edit_others_posts' );
 		}
 
-		return Post_Access::can_view_post_stats( (int) $matches[1] );
+		return Post_Access::can_view_request_stats( $endpoint, $query );
+	}
+
+	/**
+	 * Remove the posts the current user may not open from a Stats response's post lists. Like
+	 * `redact_emails()`, it runs after the cache.
+	 *
+	 * @param string                    $endpoint The validated sub-path.
+	 * @param WP_REST_Response|WP_Error $response The proxied response.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	private function remove_hidden_posts( string $endpoint, $response ) {
+		if ( ! $response instanceof WP_REST_Response || ! preg_match( '#^stats/#i', $endpoint ) ) {
+			return $response;
+		}
+
+		// An older jetpack-stats loaded by another plugin leaves the lists as they were.
+		if ( ! method_exists( Post_Access::class, 'remove_hidden_posts' ) ) {
+			return $response;
+		}
+
+		$response->set_data( Post_Access::remove_hidden_posts( $response->get_data() ) );
+		return $response;
 	}
 
 	/**
