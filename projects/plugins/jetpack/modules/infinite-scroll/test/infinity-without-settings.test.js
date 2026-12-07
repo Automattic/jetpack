@@ -1,8 +1,6 @@
-/**
+/*
  * @jest-environment-options {"url": "https://example.org/"}
- */
-
-/**
+ *
  * Tests for loading infinity.js on an HTTPS page that has no Infinite Scroll settings.
  */
 
