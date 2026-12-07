@@ -24,7 +24,13 @@
 		min-block-size: 52px;
 		margin: 0;
 		padding-block: 8px;
-		padding-inline: 12px 8px;
+		// Tighter than the mockup: the sidebar is 280px, not 320px.
+		padding-inline: 12px 4px;
+
+		.jetpack-ai-generate-menu__trigger.jetpack-ai-generate-menu__trigger {
+			min-block-size: 32px;
+			padding-inline: 2px;
+		}
 
 		& + & {
 			border-block-start: 1px solid #e0e0e0;
@@ -47,6 +53,25 @@
 		padding: 16px;
 		border: 1px solid #e0e0e0;
 		border-radius: 4px;
+
+		.components-base-control__label {
+			font-weight: 500;
+			letter-spacing: 0.04em;
+		}
+
+		.jetpack-ai-usage-panel__available-requests {
+			font-weight: 400;
+		}
+
+		.jetpack-ai-usage-panel-upgrade-button {
+			margin-block-start: 12px;
+
+			.components-button {
+				block-size: 40px;
+				padding-inline: 16px;
+				font-weight: 500;
+			}
+		}
 	}
 
 	&__section-label {
