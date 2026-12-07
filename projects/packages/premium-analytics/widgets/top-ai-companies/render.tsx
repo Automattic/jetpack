@@ -26,7 +26,7 @@ import { useCallback, useMemo } from 'react';
 import {
 	OTHER_COMPANIES_ID,
 	buildCompanyRows,
-	buildMoreCompaniesRow,
+	buildMoreRow,
 	buildOtherCompaniesRow,
 } from './build-company-rows';
 import styles from './style.module.css';
@@ -84,7 +84,8 @@ function TopAiCompaniesInner() {
 		? undefined
 		: buildDashboardHref( '/reports/ai-companies', navigationSearch );
 	const moreRow = useCallback(
-		( hidden: LeaderboardRowInput[] ) => buildMoreCompaniesRow( hidden, reportHref ),
+		( hidden: LeaderboardRowInput[], parent: LeaderboardRowInput ) =>
+			buildMoreRow( hidden, parent, reportHref ),
 		[ reportHref ]
 	);
 

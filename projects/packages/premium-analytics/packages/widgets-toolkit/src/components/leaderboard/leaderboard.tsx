@@ -117,9 +117,12 @@ export type LeaderboardProps = {
 	overflowRow?: ( hiddenRows: LeaderboardRowInput[] ) => LeaderboardRowInput;
 	/**
 	 * Folds the rows an opened row's list has no room for into one row that opens no further
-	 * list, e.g. one linking to the full report.
+	 * list, e.g. one linking to the full report. Gets the opened row, to name what it folds.
 	 */
-	moreRow?: ( hiddenRows: LeaderboardRowInput[] ) => LeaderboardRowInput;
+	moreRow?: (
+		hiddenRows: LeaderboardRowInput[],
+		parent: LeaderboardRowInput
+	) => LeaderboardRowInput;
 };
 
 const DEFAULT_FORMAT: DataFormat = {
@@ -220,7 +223,9 @@ export function Leaderboard( {
 	);
 
 	const getOverflowEntry = useMemo( () => {
-		const build = parent ? moreRow : overflowRow;
+		const build = parent
+			? moreRow && ( ( hidden: LeaderboardRowInput[] ) => moreRow( hidden, parent ) )
+			: overflowRow;
 		if ( ! build ) {
 			return undefined;
 		}

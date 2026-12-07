@@ -220,9 +220,9 @@ describe( 'Leaderboard', () => {
 				status={ READY }
 				maxRows={ 2 }
 				overflowRow={ overflowRow }
-				moreRow={ hidden => ( {
+				moreRow={ ( hidden, parent ) => ( {
 					id: 'more',
-					label: `${ hidden.length } further`,
+					label: `${ hidden.length } further in ${ parent.label }`,
 					value: hidden.reduce( ( sum, row ) => sum + row.value, 0 ),
 				} ) }
 				drillDown={ {
@@ -241,8 +241,10 @@ describe( 'Leaderboard', () => {
 
 		expect( screen.getByText( 'Row 3' ) ).toBeVisible();
 		expect( screen.getByText( 'Row 4' ) ).not.toBeVisible();
-		expect( screen.getByText( '2 further' ) ).toBeVisible();
-		expect( screen.queryByRole( 'button', { name: 'View 2 further' } ) ).not.toBeInTheDocument();
+		expect( screen.getByText( '2 further in 4 more' ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'button', { name: 'View 2 further in 4 more' } )
+		).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Row 0' ) ).not.toBeInTheDocument();
 
 		await userEvent.click( screen.getByRole( 'button', { name: 'View all rows' } ) );
