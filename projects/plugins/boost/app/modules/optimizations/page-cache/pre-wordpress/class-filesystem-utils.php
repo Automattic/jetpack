@@ -341,14 +341,15 @@ class Filesystem_Utils {
 	/**
 	 * Restore a file that was rebuilt so the cache file can be used for other visitors.
 	 *
-	 * @param string $file_path - The rebuilt file
-	 * @return bool - True if the file was restored, false otherwise.
+	 * @param string $file_path - The rebuilt file. Its path must end in the rebuild suffix.
+	 * @return bool - True if the file was restored, false otherwise, including when the path does not end in the rebuild suffix.
 	 */
 	public static function restore_file( $file_path ) {
+		// Strip only the trailing suffix, since a folder name can contain it too.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable
-		if ( is_writable( $file_path ) ) {
+		if ( self::is_rebuild_file( $file_path ) && is_writable( $file_path ) ) {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename, WordPress.PHP.NoSilencedErrors.Discouraged
-			return @rename( $file_path, str_replace( self::REBUILD_FILE_EXTENSION, '', $file_path ) );
+			return @rename( $file_path, substr( $file_path, 0, -strlen( self::REBUILD_FILE_EXTENSION ) ) );
 		}
 
 		return false;

@@ -12,6 +12,7 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Path
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Request;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Storage\File_Storage;
 use Brain\Monkey\Functions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class Filesystem_Utils_Test extends TestCase {
@@ -589,6 +590,64 @@ class Filesystem_Utils_Test extends TestCase {
 			$this->assertSame( 'root', $storage->read( '/', $parameters ) );
 			$this->assertSame( 'section', $storage->read( '/section/', $parameters ) );
 		}
+	}
+
+	public function test_restoring_a_rebuild_file_keeps_it_in_its_own_folder() {
+		$parameters  = array(
+			'cookies' => array(),
+			'get'     => array(),
+		);
+		$suffix_host = new File_Storage( 'exam.rebuild.htmlple.test' );
+		$plain_host  = new File_Storage( 'example.test' );
+		$plain_host->write( '/page/', $parameters, '<html>plain</html>' );
+		$suffix_host->write( '/page/', $parameters, '<html>suffix</html>' );
+		( new Boost_Cache( $suffix_host ) )->rebuild_page( 'https://exam.rebuild.htmlple.test/page/', $parameters );
+
+		$this->assertTrue( $suffix_host->reset_rebuild_file( '/page/', $parameters ) );
+		$this->assertSame( '<html>suffix</html>', $suffix_host->read( '/page/', $parameters ) );
+		$plain_file = $this->boost_cache_dir . '/cache/example.test/page/' . Filesystem_Utils::get_request_filename( '/page/', $parameters );
+		$this->assertFalse( Filesystem_Utils::restore_file( $plain_file ) );
+		$this->assertSame( '<html>plain</html>', $plain_host->read( '/page/', $parameters ) );
+	}
+
+	/**
+	 * @dataProvider provide_request_hosts
+	 */
+	#[DataProvider( 'provide_request_hosts' )]
+	public function test_page_cache_reads_and_writes_only_for_a_plain_host_name_or_no_host_on_the_command_line( $host, $sapi, $cached ) {
+		$parameters = array(
+			'cookies' => array(),
+			'get'     => array(),
+		);
+		$folder     = new File_Storage( $host );
+		$folder->write( '/page/', $parameters, 'stored' );
+		$saved_host = $_SERVER['HTTP_HOST'] ?? null;
+		Functions\when( 'php_sapi_name' )->justReturn( $sapi );
+
+		try {
+			$_SERVER['HTTP_HOST'] = $host;
+			$storage              = ( new Boost_Cache() )->get_storage();
+			$this->assertSame( $cached ? 'stored' : false, $storage->read( '/page/', $parameters ) );
+			$storage->write( '/page/', $parameters, 'new' );
+			$this->assertSame( $cached ? 'new' : 'stored', $folder->read( '/page/', $parameters ) );
+		} finally {
+			if ( null === $saved_host ) {
+				unset( $_SERVER['HTTP_HOST'] );
+			} else {
+				$_SERVER['HTTP_HOST'] = $saved_host;
+			}
+		}
+	}
+
+	public static function provide_request_hosts() {
+		return array(
+			'plain host'                  => array( 'example.test', 'fpm-fcgi', true ),
+			'host with a port'            => array( 'example.test:8080', 'fpm-fcgi', true ),
+			'host with a parenthesis'     => array( 'exam(ple.test', 'fpm-fcgi', false ),
+			'host with two dots in a row' => array( 'exam..ple.test', 'fpm-fcgi', false ),
+			'no host on the web'          => array( '', 'fpm-fcgi', false ),
+			'no host on the command line' => array( '', 'cli', true ),
+		);
 	}
 
 	public function test_is_rebuild_file() {
