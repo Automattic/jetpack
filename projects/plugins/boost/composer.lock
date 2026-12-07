@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a01f085f171cdaff98e96006e8afba15",
+    "content-hash": "1ef5bd1ff3d5836512a87489fa514b1d",
     "packages": [
         {
             "name": "automattic/jetpack-a8c-mc-stats",
@@ -2391,16 +2391,16 @@
     "packages-dev": [
         {
             "name": "antecedent/patchwork",
-            "version": "dev-master",
+            "version": "2.2.6",
             "source": {
                 "type": "git",
                 "url": "https://github.com/antecedent/patchwork.git",
-                "reference": "3d8fe261eb35069a95202032e86f4c11d997c518"
+                "reference": "d588654e5c1304810b038db2b5c98d39b6f76c61"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/antecedent/patchwork/zipball/3d8fe261eb35069a95202032e86f4c11d997c518",
-                "reference": "3d8fe261eb35069a95202032e86f4c11d997c518",
+                "url": "https://api.github.com/repos/antecedent/patchwork/zipball/d588654e5c1304810b038db2b5c98d39b6f76c61",
+                "reference": "d588654e5c1304810b038db2b5c98d39b6f76c61",
                 "shasum": ""
             },
             "require": {
@@ -2411,7 +2411,6 @@
                 "phpunit/phpunit": ">=4",
                 "squizlabs/php_codesniffer": "^3.13.5 || ^4.0"
             },
-            "default-branch": true,
             "type": "library",
             "notification-url": "https://packagist.org/downloads/",
             "license": [
@@ -2436,10 +2435,10 @@
             ],
             "support": {
                 "issues": "https://github.com/antecedent/patchwork/issues",
-                "source": "https://github.com/antecedent/patchwork/tree/master"
+                "source": "https://github.com/antecedent/patchwork/tree/2.2.6"
             },
             "time": "2026-11-25T15:28:12+00:00",
-            "published-time": "2026-11-25T15:28:18+00:00"
+            "published-time": "2026-12-02T11:27:06+00:00"
         },
         {
             "name": "automattic/jetpack-test-environment",
@@ -4569,17 +4568,9 @@
             "published-time": "2025-02-09T19:10:16+00:00"
         }
     ],
-    "aliases": [
-        {
-            "package": "antecedent/patchwork",
-            "version": "9999999-dev",
-            "alias": "2.2.6",
-            "alias_normalized": "2.2.6.0"
-        }
-    ],
+    "aliases": [],
     "minimum-stability": "dev",
     "stability-flags": {
-        "antecedent/patchwork": 20,
         "automattic/jetpack-activity-log": 20,
         "automattic/jetpack-admin-ui": 20,
         "automattic/jetpack-assets": 20,

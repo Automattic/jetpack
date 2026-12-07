@@ -37,7 +37,6 @@
 		"matthiasmullie/minify": "^1.3"
 	},
 	"require-dev": {
-		"antecedent/patchwork": "dev-master#3d8fe261eb35069a95202032e86f4c11d997c518 as 2.2.6",
 		"automattic/jetpack-test-environment": "@dev",
 		"automattic/phpunit-select-config": "@dev",
 		"brain/monkey": "^2.6.2",
@@ -45,8 +44,10 @@
 	},
 	"scripts": {
 		"phpunit": [
+			"patch -p1 < hack.patch",
 			"phpunit-select-config phpunit.#.xml.dist --bootstrap tests/bootstrap.php --testsuite unit --colors=always --debug --filter Filesystem_Utils_Test",
-			"phpunit-select-config phpunit.#.xml.dist --bootstrap tests/bootstrap-wordbless.php --testsuite with-wordpress --colors=always"
+			"phpunit-select-config phpunit.#.xml.dist --bootstrap tests/bootstrap-wordbless.php --testsuite with-wordpress --colors=always",
+			"patch -R -p1 < hack.patch"
 		],
 		"test-js": "pnpm run test",
 		"test-js-coverage": "pnpm run test-coverage",

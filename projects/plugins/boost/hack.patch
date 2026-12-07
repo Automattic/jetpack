@@ -1,0 +1,11 @@
+--- a/vendor/antecedent/patchwork/src/CodeManipulation/Stream.php	2026-12-07 16:44:42.152183477 -0500
++++ b/vendor/antecedent/patchwork/src/CodeManipulation/Stream.php	2026-12-07 16:44:51.076250915 -0500
+@@ -45,8 +45,6 @@
+         foreach (static::$protocols as $protocol) {
+             set_error_handler(function () {
+             });
+-            // `stream_wrapper_restore()` alone never frees the user wrapper's resource.
+-            stream_wrapper_unregister($protocol);
+             stream_wrapper_restore($protocol);
+             restore_error_handler();
+         }
