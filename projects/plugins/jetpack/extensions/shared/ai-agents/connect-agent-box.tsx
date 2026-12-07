@@ -91,7 +91,7 @@ export default function ConnectAgentBox( {
 				className="jetpack-ai-connect-agent-box__dismiss"
 				variant="minimal"
 				tone="neutral"
-				size="small"
+				size="compact"
 				icon={ closeSmall }
 				label={ __( 'Dismiss', 'jetpack' ) }
 				onClick={ dismiss }
@@ -102,8 +102,14 @@ export default function ConnectAgentBox( {
 						{ /* translators: "WordPress Agent" is a product name. */ }
 						{ __( 'Use the WordPress Agent here.', 'jetpack' ) }
 					</p>
-					<Button variant="solid" tone="brand" onClick={ openAgent } disabled={ ! isAgentReady }>
-						<Icon icon={ bigSkyIcon } size={ 20 } />
+					<Button
+						className="jetpack-ai-connect-agent-box__open-agent"
+						variant="solid"
+						tone="brand"
+						onClick={ openAgent }
+						disabled={ ! isAgentReady }
+					>
+						<Icon icon={ bigSkyIcon } size={ 16 } />
 						{ /* translators: Button that opens the WordPress Agent chat. "WordPress Agent" is a product name. */ }
 						{ __( 'Open WordPress Agent', 'jetpack' ) }
 					</Button>

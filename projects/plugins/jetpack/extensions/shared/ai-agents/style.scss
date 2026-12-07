@@ -5,12 +5,15 @@ $jetpack-ai-agents-logo-size: 40px;
 .jetpack-ai-generate-menu__trigger.jetpack-ai-generate-menu__trigger {
 	flex: none;
 	gap: 4px;
+	min-block-size: 28px;
 	padding-inline: 4px;
 	font-weight: 400;
 }
 
 .jetpack-ai-generate-menu__popup.jetpack-ai-generate-menu__popup {
 	inline-size: 224px;
+	border-color: #c3c4c7;
+	border-radius: 6px;
 
 	&.jetpack-ai-generate-menu__popup--wide {
 		inline-size: 248px;
@@ -23,12 +26,32 @@ $jetpack-ai-agents-logo-size: 40px;
 	block-size: 16px;
 }
 
+.jetpack-ai-generate-menu__item.jetpack-ai-generate-menu__item {
+	min-block-size: 34px;
+}
+
+.jetpack-ai-generate-menu__logo,
+.jetpack-ai-generate-menu__icon {
+	margin-inline-end: 6px;
+}
+
 .jetpack-ai-generate-menu__brand-icon {
 	color: $jetpack-ai-agents-blue;
 }
 
+// The highlighted item is filled blue, so its icons follow the text.
+[data-highlighted] .jetpack-ai-generate-menu__brand-icon,
+[data-highlighted] .jetpack-ai-generate-menu__new-tab {
+	color: inherit;
+}
+
+.jetpack-ai-generate-menu__new-tab {
+	color: #50575e;
+}
+
 .jetpack-ai-generate-menu__connect.jetpack-ai-generate-menu__connect {
 	min-block-size: 24px;
+	padding-block: 0;
 	font-size: 11px;
 	line-height: 16px;
 	color: #50575e;
@@ -52,6 +75,15 @@ $jetpack-ai-agents-logo-size: 40px;
 		position: absolute;
 		inset-block-start: 8px;
 		inset-inline-end: 8px;
+	}
+
+	&__open-agent#{&}__open-agent {
+		justify-content: center;
+		gap: 8px;
+		min-block-size: 44px;
+		padding-inline: 16px;
+		font-size: 14px;
+		font-weight: 500;
 	}
 
 	&__text {

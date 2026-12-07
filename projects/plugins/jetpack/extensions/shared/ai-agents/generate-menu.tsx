@@ -49,6 +49,7 @@ function ExternalAgentItem( {
 } ): JSX.Element {
 	return (
 		<Menu.Item
+			className="jetpack-ai-generate-menu__item"
 			disabled={ disabled }
 			onClick={ () => onSend( agent ) }
 			prefix={
@@ -58,7 +59,9 @@ function ExternalAgentItem( {
 					alt=""
 				/>
 			}
-			suffix={ <Icon icon={ arrowUpRight } size={ 14 } /> }
+			suffix={
+				<Icon className="jetpack-ai-generate-menu__new-tab" icon={ arrowUpRight } size={ 14 } />
+			}
 		>
 			<Menu.ItemLabel>
 				{ label } <VisuallyHidden>{ __( '(opens in a new tab)', 'jetpack' ) }</VisuallyHidden>
@@ -108,7 +111,7 @@ export default function GenerateMenu( {
 			>
 				<Icon icon={ sparkleFilled } size={ 14 } />
 				{ label ?? __( 'Generate', 'jetpack' ) }
-				<Icon icon={ chevronDown } size={ 16 } />
+				<Icon icon={ chevronDown } size={ 12 } />
 			</Menu.Trigger>
 			<Menu.Popup
 				className={ clsx( 'jetpack-ai-generate-menu__popup', {
@@ -119,11 +122,12 @@ export default function GenerateMenu( {
 				{ children && <Menu.Separator /> }
 				{ hasAgent && (
 					<Menu.Item
+						className="jetpack-ai-generate-menu__item"
 						disabled={ disabled || ! isAgentReady }
 						onClick={ () => send( 'wordpress-agent', tasks ) }
 						prefix={
 							<Menu.PrefixIcon
-								className="jetpack-ai-generate-menu__brand-icon"
+								className="jetpack-ai-generate-menu__icon jetpack-ai-generate-menu__brand-icon"
 								icon={ bigSkyIcon }
 							/>
 						}
@@ -136,11 +140,12 @@ export default function GenerateMenu( {
 				) }
 				{ ! hasAgent && onGenerateWithJetpackAi && (
 					<Menu.Item
+						className="jetpack-ai-generate-menu__item"
 						disabled={ disabled || isJetpackAiDisabled }
 						onClick={ generateWithJetpackAi }
 						prefix={
 							<Menu.PrefixIcon
-								className="jetpack-ai-generate-menu__brand-icon"
+								className="jetpack-ai-generate-menu__icon jetpack-ai-generate-menu__brand-icon"
 								icon={ sparkleFilled }
 							/>
 						}
@@ -165,9 +170,10 @@ export default function GenerateMenu( {
 				/>
 				<Menu.Separator />
 				<Menu.Item
+					className="jetpack-ai-generate-menu__item"
 					disabled={ disabled }
 					onClick={ () => send( 'copy', tasks ) }
-					prefix={ <Menu.PrefixIcon icon={ copy } /> }
+					prefix={ <Menu.PrefixIcon className="jetpack-ai-generate-menu__icon" icon={ copy } /> }
 				>
 					<Menu.ItemLabel>{ __( 'Copy for another agent', 'jetpack' ) }</Menu.ItemLabel>
 				</Menu.Item>
