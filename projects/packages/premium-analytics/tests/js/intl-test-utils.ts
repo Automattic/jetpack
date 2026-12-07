@@ -1,7 +1,7 @@
 const UTC_OFFSET = /^[+-]\d{2}:?\d{2}$/;
 
 /**
- * Make `Intl.DateTimeFormat` reject UTC-offset zones, as runtimes before Chrome 120 do.
+ * Make `Intl.DateTimeFormat` reject UTC-offset zones, as older runtimes do.
  *
  * @return Puts the real constructor back.
  */

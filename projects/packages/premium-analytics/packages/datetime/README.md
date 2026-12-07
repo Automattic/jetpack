@@ -136,9 +136,9 @@ const withTZ = dateToISOStringWithLocalTZ( new Date() );
 #### `calendarTimeZone( timeZone, now? )`
 
 The zone to hand a date picker for a site zone, with the moves of a day into and out of it.
-Runtimes that reject a UTC offset in `Intl` (Chrome before 120, Firefox before 121, Safari
-before 17.4) get a whole-hour `Etc/GMT` zone on the site's date at `now`, so the picker shows
-the site's days and today. Everywhere else the zone passes through unchanged.
+Runtimes whose `Intl` rejects a UTC offset get a whole-hour zone (`Etc/GMT±N`, or `UTC` for
+`+00:00`) on the site's date at `now`, so the picker shows the site's days and today. Everywhere
+else the zone passes through unchanged.
 
 ```typescript
 const calendar = calendarTimeZone( '+05:30' );
@@ -151,7 +151,7 @@ const calendar = calendarTimeZone( '+05:30' );
 - `timeZone`: `string` - The site's zone, an IANA name or a `±HH:MM` offset
 - `now` (optional): `number` - The instant "today" is read at, `Date.now()` by default
 
-**Returns:** `CalendarTimeZone` - `{ timeZone, toCalendar, fromCalendar }`
+**Returns:** `{ timeZone, toCalendar, fromCalendar }` - The zone to hand the picker, and the day moves into and out of it
 
 ### Comparison Range Calculations
 

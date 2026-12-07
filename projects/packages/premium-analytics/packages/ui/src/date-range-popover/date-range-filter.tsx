@@ -91,7 +91,7 @@ export function DateRangePopoverContent( {
 	 * consumers only receive complete ranges.
 	 */
 	const [ draftRange, setDraftRange ] = useState< DateRange | null >( null );
-	// Read every render, as the picker reads today, so an open popover follows the site's midnight.
+	// Not memoized: the fallback zone depends on `Date.now()`, so it must follow the site's day.
 	const calendar = calendarTimeZone( timeZone );
 
 	const handleChange = ( nextRange?: DateRange, nextPrimaryPresetId?: PrimaryPresetId ) => {
