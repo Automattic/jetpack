@@ -1,4 +1,4 @@
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import {
 	createStoryWidgetType,
 	DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
@@ -169,11 +169,21 @@ export const WidgetDashboardWithWidget: DashboardStory = {
 	render: args => <StorePerformanceDashboardStory { ...args } />,
 	args: {
 		...DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
+		// The dashboard gives this widget the full row, the width at which its metrics are tabs.
+		widgetWidth: 3,
 		withComparison: true,
 		chartType: 'line',
 	},
 	argTypes: {
 		...widgetDashboardWithWidgetArgTypes,
 		...storyControlArgTypes,
+	},
+	play: async ( { canvasElement } ) => {
+		const canvas = within( canvasElement );
+
+		// One figure from each report other than orders, which `Default` covers.
+		await expect( await canvas.findByText( '1,804' ) ).toBeInTheDocument();
+		await expect( canvas.getByText( '58,583' ) ).toBeInTheDocument();
+		await expect( canvas.getByText( '+2.2%' ) ).toBeInTheDocument();
 	},
 };
