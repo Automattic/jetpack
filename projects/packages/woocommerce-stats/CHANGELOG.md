@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-07
+### Added
+- Reports: Let a report request name its provider and the fields it reads, and stop retrying failures a retry cannot fix. [#55835]
+
+### Changed
+- Hide the WooCommerce tab on self-hosted stores by default while keeping it available on WordPress.com sites. [#55436]
+- Start WooCommerce store tracking only where the WooCommerce tab is enabled. [#55483]
+- Update package dependencies. [#55619] [#55621]
+
+### Fixed
+- Sales by coupon: count an order that used several of the remaining coupons once in Other. [#55864]
+- WooCommerce Stats: Count unpaid orders by creation date in Payment status, and show Orders fulfillment only with WooCommerce's fulfillments feature. [#55732]
+
+## [0.6.0] - 2026-11-30
+### Added
+- Let the WooCommerce tab work on a disconnected store that reads local data first, and show WooCommerce Analytics' Data status there. [#55289]
+- Start WooCommerce Analytics store tracking, which Premium Analytics used to start. Add a filter that lets the host turn it off. [#55377]
+- Store performance: Add Items sold as a metric. [#55225]
+
+### Changed
+- Hide the WooCommerce tab and skip the WooCommerce Analytics sync on WooCommerce versions older than 7.5, which do not store the order dates the tab needs. [#55535]
+- Stop turning on proxy tracking for store events. A host opts in with the `woocommerce_analytics_experimental_proxy_tracking_enabled` filter. [#55428]
+- Update package dependencies. [#55526]
+
+### Fixed
+- Handle various PHP deprecation notices. [#55168]
+
 ## [0.5.0] - 2026-11-23
 ### Added
 - Add an Items sold widget to the WooCommerce analytics dashboard. [#55140]
@@ -110,6 +137,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial version.
 
+[0.7.0]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.3.3...v0.4.0
 [0.3.3]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.3.2...v0.3.3

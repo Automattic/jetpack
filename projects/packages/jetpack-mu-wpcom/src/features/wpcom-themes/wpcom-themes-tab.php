@@ -122,6 +122,10 @@ function wpcom_themes_tab_enqueue_script() {
 			'price'          => __( '%s/mo, billed annually', 'jetpack-mu-wpcom' ),
 			/* translators: 1: Price per month, for example $7.20. 2: Plan name, for example Personal plan. */
 			'priceWithPlan'  => __( '%1$s/mo, billed annually + %2$s', 'jetpack-mu-wpcom' ),
+			'previewDemo'    => __( 'Preview demo site', 'jetpack-mu-wpcom' ),
+			'newTab'         => __( '(opens in a new tab)', 'jetpack-mu-wpcom' ),
+			/* translators: %s: Theme name. */
+			'screenshotAlt'  => __( 'Screenshot of the %s theme', 'jetpack-mu-wpcom' ),
 		)
 	);
 	wp_enqueue_style(
@@ -269,9 +273,16 @@ function wpcom_themes_tab_add_subscription( $theme ) {
 	$slug         = (string) ( $theme->slug ?? '' );
 	$subscription = wpcom_themes_tab_subscription( $slug );
 
-	// A theme already paid for is core's to install, and one the store does not sell is not ours
-	// to sell. Both are left to core's own button, which a partner theme still defeats. DOTCOM-18722.
-	if ( array() === $subscription || $subscription['owned'] ) {
+	// A theme the store does not sell, or that a failed lookup hides, is not ours to sell.
+	if ( array() === $subscription ) {
+		return $theme;
+	}
+
+	// A theme already paid for is core's to install. wpcom reads the flag to offer Install, because
+	// a missing purchase_url alone cannot tell owned from unsold. DOTCOM-18722.
+	if ( $subscription['owned'] ) {
+		$theme->wpcom_owned = true;
+
 		return $theme;
 	}
 

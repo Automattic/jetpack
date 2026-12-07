@@ -22,7 +22,7 @@ class Initializer {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.13.0';
+	const PACKAGE_VERSION = '0.15.0';
 
 	/**
 	 * Key under `window.JetpackScriptData` the React app reads its state from
@@ -50,14 +50,14 @@ class Initializer {
 	/**
 	 * Jetpack module that switches the SEO page, and the SEO modules with it, on and off.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.14.0
 	 */
 	const DASHBOARD_MODULE = 'seo-dashboard';
 
 	/**
 	 * Jetpack modules held off while the {@see self::DASHBOARD_MODULE} switch is off.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.14.0
 	 */
 	const SEO_MODULES = array( 'seo-tools', 'sitemaps', 'canonical-urls', 'verification-tools' );
 
@@ -218,7 +218,7 @@ class Initializer {
 	 * True where SEO isn't offered, so VIP keeps its SEO modules running. WordPress.com Simple
 	 * reports every module on.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.14.0
 	 *
 	 * @return bool
 	 */
@@ -235,7 +235,7 @@ class Initializer {
 	 *
 	 * Their saved states stay as they are, so switching SEO back on restores them.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.14.0
 	 *
 	 * @return string[] Module slugs, empty while the switch is on.
 	 */
@@ -246,7 +246,7 @@ class Initializer {
 	/**
 	 * Whether SEO Tools runs: its module is on, and the SEO switch isn't holding it off.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.14.0
 	 *
 	 * @return bool
 	 */
@@ -257,7 +257,7 @@ class Initializer {
 	/**
 	 * Drop the SEO switch from Jetpack's modules where the SEO page isn't offered.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.14.0
 	 *
 	 * @param array $modules Module slug => version introduced.
 	 * @return array

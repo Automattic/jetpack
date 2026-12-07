@@ -5,6 +5,91 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.0] - 2026-12-07
+### Security
+- Data proxy: Hide subscriber email addresses from users who can view Stats but are not admins, and commenter email addresses from those who also cannot moderate comments. [#55559]
+
+### Added
+- Add a dismissible Upgrade to Parse.ly card at the foot of the Traffic tab. [#55375]
+- Add a jetpack_premium_analytics_proxy_batch_size filter, so a host can shrink the dashboard's batched reads or turn batching off. [#55398]
+- AI tab: Add a page for each AI company, opened from Top AI companies and the AI companies report, behind the AI tab feature flag. [#55714]
+- AI tab: Add the AI companies report, opened from View all on Top AI companies, with served and blocked requests for each company and bot. [#55638]
+- AI tab: Add the Bot activity widget, behind the AI tab feature flag. [#55485]
+- AI tab: Add the Pages by AI bot requests report, opened from View all on Top pages by AI bot requests, listing every page AI bots requested in the period. [#55785]
+- AI tab: Add the Top pages by AI bot requests widget, behind the AI tab feature flag. [#55335]
+- AI tab: Let the Requests by source widget switch between hours, days, weeks and months, behind the AI tab feature flag. [#55552]
+- AI tab: Show the comparison period in Top AI companies and Top pages by AI bot requests, behind the AI tab feature flag. [#55717]
+- AI tab: Show the requests we blocked beside each AI company's crawl requests. [#55662]
+- Post page: Add the Bot activity widget for the post, behind the AI tab feature flag. [#55540]
+- Post page: Add the Top AI companies widget for the post, behind the AI tab feature flag. [#55541]
+- Reports: Add `register_reports_page()`, so a plugin registers a reports page composed of widgets. [#55655]
+
+### Changed
+- AI tab: Add View all and Download CSV to the Top AI companies footer. [#55638]
+- AI tab: Add View all and Download CSV to the Top pages by AI bot requests footer. [#55785]
+- AI tab: Head the Top AI companies figures as Crawl requests, the rows as Bots once a company is opened, and return to All AI companies. [#55578]
+- AI tab: Read Top AI companies from the grouped companies query, which counts served and blocked requests apart. [#55590]
+- AI tab: Requests by source brings out a source through the charts themselves. [#55622]
+- AI tab: Show post titles in place of paths in Top pages by AI bot requests and its report. [#55785]
+- Dashboard: Do not retry a report failure that its widget marks as final. [#55835]
+- Onboarding: Word the Stats welcome dialog and tour for sites that never used the old Stats. [#55294]
+- Single-report pages: Render a page bound to an entity through one adapter that reads the entity's record, so the page needs no code of its own. [#55153]
+- Stats links: Link a post's stats to its report page directly, without a redirect. [#55636]
+- Top pages: Explain the mark beside a post published in the selected period in a tooltip. [#55597]
+- Update package dependencies. [#55619] [#55621]
+
+### Fixed
+- Admin shell: Don't show a temporary header or two loading indicators at once while Stats opens. [#55684]
+- AI tab: Hide the Requests by source chart when the widget is too short to draw it legibly. [#55585]
+- Devices: Give each device a fixed color, so it matches between the half ring and the bar chart. [#55575]
+- Link the Posts report's homepage row and the Top pages by AI bot requests rows for Stats readers who are not administrators, by reading the site URL from the page instead of the settings endpoint. [#55798]
+- Load the dashboard's data in batches, and keep a widget's numbers on screen when its comparison fails to load. [#55398]
+- Post page: Show the link to the live post for post types that are not in the REST API, also when the post page is opened directly. [#55541]
+- Show the loading state while offline instead of the previous period's data, its CSV download, or a false "No data found". [#55536]
+- Stats: Only forward a request for one post's email stats when the user can open that post on the site. [#55846]
+- Stats: Only forward a request for one post's or video's stats when the user can open that post on the site. [#55668]
+
+## [0.20.0] - 2026-11-30
+### Security
+- Data proxy: Limit subscriber data to subscriber counts, so users who can view Stats cannot read the subscriber list. [#55502]
+
+### Added
+- Add the eligibility check that decides which sites and users see the Upgrade to Parse.ly prompts. [#55232]
+- Add the promo cards the Upgrade to Parse.ly prompts render in the Stats options menu and Settings. [#55372]
+- AI tab: Add the Requests by source widget, behind the AI tab feature flag. [#55331]
+- AI tab: Add the Top AI companies widget, behind the AI tab feature flag. [#55334]
+- AI tab: Let a click on a total bring out its source in the Requests by source chart, behind the AI tab feature flag. [#55390]
+- AI tab: Show the comparison period in Requests by source, behind the AI tab feature flag. [#55544]
+- Dashboard: Let a section declare that it runs without a Jetpack connection, and open the dashboard on a disconnected site that has one, with a connect prompt in the other tabs. [#55290]
+- Devices: Add a bar chart of views by device over time, with the previous period's total beside each bar. Stacked bar tooltips, such as Requests by source, now end with a Total row. Chart tooltips in narrow cards now shorten their dates and stay inside the card instead of adding a scrollbar. [#54776]
+- Offer an Upgrade to Parse.ly card at the foot of the Stats Settings page. [#55429]
+- Offer an Upgrade to Parse.ly item in the Stats options menu. [#55470]
+- Tags & categories report: Add Tags and Categories tabs, and open the matching tab from the widget's View all. [#55537]
+- Top tags & categories: Let the widget show only tags or only categories. [#55481]
+- Widgets toolkit: Add a stacked area chart component. [#55348]
+
+### Changed
+- AI tab: Offer the date comparison in the date picker, behind the AI tab feature flag. [#55542]
+- Dashboard: Hide the Subscribers tab on sites without the Jetpack plugin, which is the only plugin that ships Newsletter. [#55531]
+- Dashboard: Skip the analytics sync check while the site is disconnected. [#55289]
+- Drop the "N more" count below the Latest subscribers list. [#55374]
+- Let WordPress.com decide which sites see the Upgrade to Parse.ly prompts, in place of the feature flag. [#55476]
+- Single-report pages: Open a page's own report, /report/page/<id>, from the Top posts & pages card and the Posts & pages report. [#55098]
+- Top pages: Announce the published-in-period mark when its title link gets focus. [#55333]
+
+### Removed
+- Stop starting WooCommerce store tracking, which WooCommerce Stats now starts, and drop the WooCommerce Analytics dependency. [#55377]
+
+### Fixed
+- Charts: Name a month the date range cuts by its days in the Post views, Video and Author performance tooltips. [#55339]
+- Hide the views limit notice and the plan usage card on WordPress.com sites, which have no views limit, and open the upgrade page from old classic Stats purchase links. [#55388]
+- Keep the Download CSV action in place while a widget refreshes its data, so the Traffic summary chart no longer jumps when returning to the tab. [#55489]
+- Keep the Download CSV button on report pages while the report refreshes, so it no longer blinks or drops keyboard focus. [#55490]
+- Load Stats report rows as the table scrolls, so a report with thousands of rows opens without freezing the browser. [#55480]
+- Reports: Wrap long titles in the report tables so the other columns stay in view on narrow screens. [#55283]
+- Retry loading the site settings after a failed load, so the Homepage link in Posts & Pages and the Settings page can recover without reloading the page. [#55486]
+- Stop the pinned report header from jumping when a trackpad scroll overshoots the end of a report. [#55491]
+
 ## [0.19.0] - 2026-11-23
 ### Added
 - Add a feature flag for the AI tab. [#55284]
@@ -841,6 +926,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VideoPress: Add a video detail page with plays leaderboard, video highlights, and embed locations. [#50311] [#50536]
 - WordAds: Add widgets for ads served, average CPM and revenue over time, all-time earnings highlights, and earnings, sponsored content and adjustments history. [#50314] [#50490]
 
+[0.21.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.20.0...0.21.0
+[0.20.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.19.0...0.20.0
 [0.19.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.17.0...0.18.0
 [0.17.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.16.0...0.17.0

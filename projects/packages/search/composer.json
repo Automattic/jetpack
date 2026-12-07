@@ -7,6 +7,7 @@
 		"php": ">=7.4",
 		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-assets": "@dev",
+		"automattic/jetpack-blocks": "@dev",
 		"automattic/jetpack-constants": "@dev",
 		"automattic/jetpack-status": "@dev",
 		"automattic/jetpack-config": "@dev",
@@ -72,11 +73,6 @@
 		},
 		"version-constants": {
 			"::VERSION": "src/class-package.php"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

@@ -59,6 +59,7 @@ class Jetpack_Newsletter_Dashboard_Widget {
 			'showChart'              => false,
 			'isWidgetVisible'        => false,
 			'newsletterSettingsUrl'  => \Automattic\Jetpack\Newsletter\Urls::get_newsletter_settings_url(),
+			'monetizeUrl'            => class_exists( 'Jetpack_Monetize_Feature_Flags' ) ? Jetpack_Monetize_Feature_Flags::get_tab_url( 'overview' ) : '',
 		);
 
 		if ( Jetpack::is_connection_ready() ) {

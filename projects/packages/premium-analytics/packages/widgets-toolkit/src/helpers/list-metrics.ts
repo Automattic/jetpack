@@ -5,7 +5,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 
 /** What a list widget's values count. */
 export type ListMetric =
-	'views' | 'clicks' | 'downloads' | 'shares' | 'comments' | 'opens' | 'requests';
+	'views' | 'clicks' | 'downloads' | 'shares' | 'comments' | 'opens' | 'crawl-requests' | 'blocked';
 
 /** The column heading for a list metric, e.g. "Views". */
 export function getListMetricLabel( metric: ListMetric ): string {
@@ -20,11 +20,18 @@ export function getListMetricLabel( metric: ListMetric ): string {
 			return __( 'Comments', 'jetpack-premium-analytics-pkg' );
 		case 'opens':
 			return __( 'Opens', 'jetpack-premium-analytics-pkg' );
-		case 'requests':
-			return __( 'Requests', 'jetpack-premium-analytics-pkg' );
+		case 'crawl-requests':
+			return __( 'Crawl requests', 'jetpack-premium-analytics-pkg' );
+		case 'blocked':
+			return __( 'Blocked', 'jetpack-premium-analytics-pkg' );
 		case 'views':
 			return __( 'Views', 'jetpack-premium-analytics-pkg' );
 	}
+}
+
+/** Whether a count reads as a warning: blocked requests do, once there are any. */
+export function isListMetricAlarming( metric: ListMetric, value: number ): boolean {
+	return metric === 'blocked' && value > 0;
 }
 
 /** A count with its unit, e.g. "22,008 views"; `value` picks the plural form of `exact`. */
@@ -60,10 +67,16 @@ export function formatListMetricCount( metric: ListMetric, value: number, exact:
 				_n( '%s open', '%s opens', value, 'jetpack-premium-analytics-pkg' ),
 				exact
 			);
-		case 'requests':
+		case 'crawl-requests':
 			return sprintf(
-				/* translators: %s: number of requests a site received, e.g. "1,287". */
-				_n( '%s request', '%s requests', value, 'jetpack-premium-analytics-pkg' ),
+				/* translators: %s: number of requests from crawlers a site served, e.g. "1,287". */
+				_n( '%s crawl request', '%s crawl requests', value, 'jetpack-premium-analytics-pkg' ),
+				exact
+			);
+		case 'blocked':
+			return sprintf(
+				/* translators: %s: number of requests the firewall blocked, e.g. "1,287". */
+				_n( '%s blocked request', '%s blocked requests', value, 'jetpack-premium-analytics-pkg' ),
 				exact
 			);
 		case 'views':

@@ -1,6 +1,7 @@
 /**
  * External
  */
+import { store as blockEditorStore } from '@wordpress/block-editor';
 import { parse, serialize, createBlock } from '@wordpress/blocks';
 import { dispatch } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
@@ -13,7 +14,6 @@ import { BlockHandler } from '../block-handler';
 /**
  * Types
  */
-import type { BlockEditorDispatch } from '../types';
 import type { Block as WPBlock } from '@wordpress/blocks';
 
 export class JetpackFormHandler extends BlockHandler {
@@ -33,9 +33,7 @@ export class JetpackFormHandler extends BlockHandler {
 	}
 
 	private setContent( newContent: string, isRequestDone = false ): void {
-		const { replaceInnerBlocks, updateBlockAttributes } = dispatch(
-			'core/block-editor'
-		) as BlockEditorDispatch;
+		const { replaceInnerBlocks, updateBlockAttributes } = dispatch( blockEditorStore );
 
 		// Parse the content first to extract variation name properly
 		const parsedBlocks = parse( newContent );

@@ -14,10 +14,7 @@ use WP_Post;
  */
 class Meta_Tags {
 	/**
-	 * This list is copied verbatim from class.jetpack.php
-	 *
-	 * Note: All in One SEO Pack, All in one SEO Pack Pro, WordPress SEO by Yoast, and WordPress SEO Premium by Yoast automatically deactivate
-	 * Jetpack's Open Graph tags via filter when their Social Meta modules are active.
+	 * Other plugins that provide Open Graph metadata.
 	 *
 	 * @var array Array of plugin slugs.
 	 */
@@ -42,6 +39,7 @@ class Meta_Tags {
 		'nextgen-facebook/nextgen-facebook.php',                 // NextGEN Facebook OG.
 		'social-networks-auto-poster-facebook-twitter-g/NextScripts_SNAP.php', // NextScripts SNAP.
 		'og-tags/og-tags.php',                                   // OG Tags.
+		'og/og.php',                                             // OG — Better Share on Social Media.
 		'opengraph/opengraph.php',                               // Open Graph.
 		'open-graph-protocol-framework/open-graph-protocol-framework.php', // Open Graph Protocol Framework.
 		'seo-facebook-comments/seofacebook.php',                 // SEO Facebook Comments.

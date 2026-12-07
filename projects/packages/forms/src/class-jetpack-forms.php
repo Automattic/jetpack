@@ -16,7 +16,7 @@ use Automattic\Jetpack\Forms\Dashboard\Dashboard;
  */
 class Jetpack_Forms {
 
-	const PACKAGE_VERSION = '8.4.1';
+	const PACKAGE_VERSION = '8.5.0';
 
 	/**
 	 * Plan feature slug gating field conditional logic.

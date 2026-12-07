@@ -67,8 +67,41 @@ export {
 	sanitizeStatsDevicesPeriodsResponse,
 	sanitizeStatsDevicesResponse,
 } from './devices';
-export { AI_PROVIDER_UNKNOWN, sanitizeStatsAiProvidersResponse } from './ai-providers';
-export type { StatsAiProvider, StatsAiProviderBot, StatsAiProvidersReport } from './ai-providers';
+export {
+	AI_BOT_UNKNOWN,
+	AI_COMPANY_OTHER_KEY,
+	AI_COMPANY_UNKNOWN_KEY,
+	mergeStatsAiCompaniesComparisonRows,
+	sanitizeStatsAiCompaniesResponse,
+} from './ai-companies';
+export type {
+	StatsAiCompany,
+	StatsAiCompanyBot,
+	StatsAiCompanyComparison,
+	StatsAiCompanyComparisonBot,
+	StatsAiCompaniesReport,
+} from './ai-companies';
+export {
+	mergeStatsTopAiUrlsComparisonRows,
+	sanitizeStatsAiUrlRequestsResponse,
+	sanitizeStatsTopAiUrlsResponse,
+} from './top-ai-urls';
+export type {
+	StatsAiUrlRequestsReport,
+	StatsTopAiUrl,
+	StatsTopAiUrlComparison,
+	StatsTopAiUrlsReport,
+} from './top-ai-urls';
+export {
+	mergeStatsBotActivityComparisonRows,
+	sanitizeStatsBotActivityResponse,
+} from './bot-activity';
+export type {
+	StatsBotActivityBot,
+	StatsBotActivityComparisonGroup,
+	StatsBotActivityGroup,
+	StatsBotActivityReport,
+} from './bot-activity';
 export { EDGE_REQUEST_SOURCES, sanitizeStatsEdgeBotRequestsResponse } from './edge-bot-requests';
 export type {
 	EdgeRequestSource,

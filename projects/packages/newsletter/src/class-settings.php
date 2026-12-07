@@ -23,7 +23,7 @@ use Jetpack_Tracks_Client;
  */
 class Settings {
 
-	const PACKAGE_VERSION = '0.19.1';
+	const PACKAGE_VERSION = '0.20.0';
 
 	const ADMIN_PAGE_SLUG = 'jetpack-newsletter';
 
@@ -405,13 +405,26 @@ class Settings {
 		$current_user = wp_get_current_user();
 		$theme        = wp_get_theme();
 
-		$host                   = new Host();
-		$status                 = new Status();
-		$site_suffix            = $status->get_site_suffix();
-		$blog_id                = (int) $host->get_wpcom_site_id();
-		$is_wpcom               = $host->is_wpcom_platform();
-		$is_block_theme         = wp_is_block_theme();
-		$setup_payment_plan_url = ( $is_wpcom ? 'https://wordpress.com/earn/payments/' : 'https://cloud.jetpack.com/monetize/payments/' ) . $site_suffix;
+		$host           = new Host();
+		$status         = new Status();
+		$site_suffix    = $status->get_site_suffix();
+		$blog_id        = (int) $host->get_wpcom_site_id();
+		$is_wpcom       = $host->is_wpcom_platform();
+		$is_block_theme = wp_is_block_theme();
+
+		$default_payment_plan_url = ( $is_wpcom ? 'https://wordpress.com/earn/payments/' : 'https://cloud.jetpack.com/monetize/payments/' ) . $site_suffix;
+		/**
+		 * Filters where the Paid newsletter card's "Add plans" and "Manage plans" buttons go.
+		 *
+		 * @since 0.20.0
+		 *
+		 * @param string $url The site's Payments page on WordPress.com or Jetpack Cloud.
+		 */
+		$filtered_payment_plan_url = apply_filters( 'jetpack_newsletter_payment_plans_url', $default_payment_plan_url );
+		$setup_payment_plan_url    = is_string( $filtered_payment_plan_url ) ? esc_url_raw( $filtered_payment_plan_url ) : '';
+		if ( '' === $setup_payment_plan_url ) {
+			$setup_payment_plan_url = $default_payment_plan_url;
+		}
 
 		$wp_admin_subscriber_management_enabled = self::is_wp_admin_subscriber_management_enabled();
 

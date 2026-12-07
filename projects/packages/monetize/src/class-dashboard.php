@@ -33,10 +33,10 @@ class Dashboard {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.3.0';
+	const PACKAGE_VERSION = '0.5.0';
 
 	/**
-	 * Feature flag that makes the dashboard available while it is built.
+	 * Feature flag that makes the dashboard available; turning it off hides the page and its module.
 	 *
 	 * @var string
 	 */
@@ -120,8 +120,8 @@ class Dashboard {
 		Feature_Flags::register(
 			self::FEATURE_FLAG,
 			array(
-				'default'     => false,
-				'description' => 'Make the Monetize dashboard available while it is built.',
+				'default'     => true,
+				'description' => 'Make the Monetize dashboard available. Turn it off to hide the page and its module.',
 				'owner'       => 'jetpack',
 			)
 		);
@@ -158,6 +158,7 @@ class Dashboard {
 		}
 
 		add_filter( 'jetpack_admin_js_script_data', array( __CLASS__, 'add_script_data' ) );
+		add_filter( 'jetpack_newsletter_payment_plans_url', array( __CLASS__, 'get_payment_plans_url' ) );
 		add_action( 'admin_enqueue_scripts', array( Tracks::class, 'enqueue_transport' ) );
 
 		self::register_sections();
@@ -247,7 +248,7 @@ class Dashboard {
 	}
 
 	/**
-	 * Where the page's upgrade links go: Jetpack Creator, unless a host sends them to its own plans.
+	 * Where the page's upgrade links go: Jetpack Pro, unless a host sends them to its own plans.
 	 *
 	 * A host that sets `url` to an empty string offers no upgrade, and the page hides its links.
 	 *
@@ -261,7 +262,7 @@ class Dashboard {
 			'jetpack_feature_upgrade',
 			array(
 				'path'     => '',
-				'name'     => 'Jetpack Creator', // Product name, do not translate.
+				'name'     => 'Jetpack Pro', // Product name, do not translate.
 				'back_url' => admin_url( 'admin.php?page=' . self::MENU_SLUG ),
 			),
 			self::UPGRADE_SLUG,
@@ -274,15 +275,15 @@ class Dashboard {
 
 		$url = is_array( $upgrade ) ? esc_url_raw( (string) ( $upgrade['url'] ?? '' ) ) : '';
 
-		return $url ? $url : self::get_jetpack_creator_url();
+		return $url ? $url : self::get_jetpack_pro_url();
 	}
 
 	/**
-	 * Jetpack Creator's checkout, with the arguments Jetpack's other upgrade links carry.
+	 * Jetpack Pro's checkout, with the arguments Jetpack's other upgrade links carry.
 	 *
 	 * @return string
 	 */
-	private static function get_jetpack_creator_url() {
+	private static function get_jetpack_pro_url() {
 		$connection = new Connection_Manager();
 		$blog_id    = Jetpack_Options::get_option( 'id' );
 		$partner    = Partner::init();
@@ -299,7 +300,7 @@ class Dashboard {
 		$query['redirect_to'] = admin_url( 'admin.php?page=' . self::MENU_SLUG );
 
 		return Redirect::get_url(
-			'jetpack-creator-cta',
+			'jetpack-monetize-pro-cta',
 			array(
 				'site'         => $blog_id ? (string) $blog_id : ( new Status() )->get_site_suffix(),
 				'aff'          => $partner->get_partner_code( Partner::AFFILIATE_CODE ),
@@ -360,7 +361,7 @@ class Dashboard {
 	/**
 	 * Whether the request prints the dashboard's page data: its own page, or the admin shell loading it into another dashboard's page.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.4.0
 	 *
 	 * @return bool
 	 */
@@ -371,6 +372,17 @@ class Dashboard {
 		// An older admin-ui under the jetpack-autoloader may predate requested_guest().
 		return method_exists( Admin_Shell::class, 'requested_guest' )
 			&& self::MENU_SLUG === Admin_Shell::requested_guest();
+	}
+
+	/**
+	 * Send Newsletter's paid plan buttons to the Payments tab.
+	 *
+	 * @since 0.5.0
+	 *
+	 * @return string
+	 */
+	public static function get_payment_plans_url() {
+		return self::get_tab_url( 'payments' );
 	}
 
 	/**
@@ -452,7 +464,7 @@ class Dashboard {
 	/**
 	 * Register Monetize with the admin shell, which switches between Jetpack dashboards without a page load.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.4.0
 	 *
 	 * @param array $members Shell members keyed by admin page slug.
 	 * @return array
@@ -483,7 +495,7 @@ class Dashboard {
 	/**
 	 * Ready the Monetize routes and page data while another dashboard's page is open, without the screen ID alias.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.4.0
 	 *
 	 * @return void
 	 */

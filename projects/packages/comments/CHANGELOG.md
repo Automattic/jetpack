@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.4] - 2026-12-07
+### Security
+- Comments: Escape the greeting text in the comment form heading. [#55661]
+
+### Changed
+- Update package dependencies. [#55595] [#55619] [#55621]
+
+### Fixed
+- Turn the site subscription switch on after a WordPress.com sign-in when the account already subscribes. [#55613]
+
+## [0.9.3] - 2026-11-30
+### Changed
+- Keep readers signed in with WordPress.com until 30 days after their latest comment, instead of 30 days after they signed in. [#55583]
+
 ## [0.9.2] - 2026-11-23
 ### Fixed
 - Keep the block editor working for commenters on older browsers, such as Chrome 109 on Windows 7. [#55004]
@@ -155,6 +169,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add an on-site comment form with a textarea, guest name and email fields, and reply threading when the `jetpack_comments_new_hotness` filter returns true. [#51466]
 - Initial version. [#51210]
 
+[0.9.4]: https://github.com/Automattic/jetpack-comments/compare/v0.9.3...v0.9.4
+[0.9.3]: https://github.com/Automattic/jetpack-comments/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/Automattic/jetpack-comments/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/Automattic/jetpack-comments/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Automattic/jetpack-comments/compare/v0.8.2...v0.9.0
