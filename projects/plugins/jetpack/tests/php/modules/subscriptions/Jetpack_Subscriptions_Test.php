@@ -401,6 +401,43 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * @return array
+	 */
+	public static function newsletter_send_default_provider() {
+		return array(
+			'send turned off after registration' => array( 1, 0, true ),
+			'send turned on after registration'  => array( 0, 1, false ),
+		);
+	}
+
+	/**
+	 * A post without the meta takes its default from the option as it is when the meta is read.
+	 *
+	 * @dataProvider newsletter_send_default_provider
+	 *
+	 * @param int  $option_at_registration Option value while the meta is registered.
+	 * @param int  $option_at_read         Option value when the post is read.
+	 * @param bool $expected               Expected `_jetpack_dont_email_post_to_subs` value.
+	 */
+	#[DataProvider( 'newsletter_send_default_provider' )]
+	public function test_dont_email_default_follows_send_default_option_when_read( $option_at_registration, $option_at_read, $expected ) {
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		update_option( 'wpcom_newsletter_send_default', $option_at_registration );
+		register_subscription_block();
+
+		update_option( 'wpcom_newsletter_send_default', $option_at_read );
+		$post_id = $this->factory->post->create( array( 'post_status' => 'draft' ) );
+		wp_set_current_user( $this->admin_user_id );
+
+		$response = rest_do_request( new WP_REST_Request( 'GET', "/wp/v2/posts/$post_id" ) );
+
+		$this->assertSame( $expected, $response->get_data()['meta'][ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ], 'REST response, as the editor reads it.' );
+		$this->assertSame( $expected, get_post_meta( $post_id, META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS, true ), 'get_post_meta(), as server-side readers use it.' );
+
+		delete_option( 'wpcom_newsletter_send_default' );
+	}
+
+	/**
 	 * A simple helpful function to get the parameters name when filling the array
 	 *
 	 * @param string      $user_id

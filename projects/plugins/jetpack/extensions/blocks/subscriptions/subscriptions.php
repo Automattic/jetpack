@@ -101,14 +101,12 @@ function register_block() {
 		)
 	);
 
-	// The meta is a "don't send" flag, so invert the blog option (which defaults to true = "send").
-	$dont_email_default = ! get_option( 'wpcom_newsletter_send_default', true );
-
 	register_post_meta(
 		'post',
 		META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
 		array(
-			'default'       => $dont_email_default,
+			// Static fallback: get_dont_email_post_to_subs_default() resolves the real default per blog.
+			'default'       => false,
 			'show_in_rest'  => true,
 			'single'        => true,
 			'type'          => 'boolean',
@@ -119,6 +117,9 @@ function register_block() {
 			},
 		)
 	);
+
+	// After core's filter_default_metadata(), which applies the static default at priority 10.
+	add_filter( 'default_post_metadata', __NAMESPACE__ . '\get_dont_email_post_to_subs_default', 11, 4 );
 
 	register_post_meta(
 		'post',
@@ -224,6 +225,27 @@ add_action( 'init', __NAMESPACE__ . '\register_block', 9 );
  */
 function is_wpcom() {
 	return defined( 'IS_WPCOM' ) && IS_WPCOM;
+}
+
+/**
+ * Defaults the "don't email" flag of a post from its site's newsletter settings, when the post is read.
+ * On WordPress.com the meta is registered on `init` while the API's own blog is current, not the site's.
+ *
+ * @param mixed  $value     Default value so far.
+ * @param int    $object_id Post ID.
+ * @param string $meta_key  Meta key being read.
+ * @param bool   $single    Whether a single value was requested.
+ * @return mixed
+ */
+function get_dont_email_post_to_subs_default( $value, $object_id, $meta_key, $single ) {
+	if ( META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS !== $meta_key || 'post' !== get_post_type( $object_id ) ) {
+		return $value;
+	}
+
+	// The meta is a "don't send" flag, so invert the blog option (which defaults to true = "send").
+	$dont_email = ! get_option( 'wpcom_newsletter_send_default', true );
+
+	return $single ? $dont_email : array( $dont_email );
 }
 
 /**
