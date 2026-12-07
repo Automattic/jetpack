@@ -44,7 +44,7 @@
 	},
 	"scripts": {
 		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --bootstrap tests/bootstrap.php --testsuite unit --colors=always --debug --filter Filesystem_Utils_Test::test_iterate_files_returns_error_for_unreadable_directory",
+			"phpunit-select-config phpunit.#.xml.dist --bootstrap tests/bootstrap.php --testsuite unit --colors=always --debug --filter Filesystem_Utils_Test",
 			"phpunit-select-config phpunit.#.xml.dist --bootstrap tests/bootstrap-wordbless.php --testsuite with-wordpress --colors=always"
 		],
 		"test-js": "pnpm run test",
