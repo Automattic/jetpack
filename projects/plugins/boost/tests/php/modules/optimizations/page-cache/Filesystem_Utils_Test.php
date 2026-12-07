@@ -11,6 +11,7 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Path
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Path_Actions\Simple_Delete;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Request;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Storage\File_Storage;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Storage\Home_Storage;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -614,12 +615,14 @@ class Filesystem_Utils_Test extends TestCase {
 	 * @dataProvider provide_request_hosts
 	 */
 	#[DataProvider( 'provide_request_hosts' )]
-	public function test_page_cache_reads_and_writes_only_for_a_plain_host_name_or_no_host_on_the_command_line( $host, $sapi, $cached ) {
+	public function test_page_cache_reads_and_writes_only_for_a_plain_host_name_or_no_host_on_the_command_line( $host, $sapi, $cached, $folder_host = null ) {
 		$parameters = array(
 			'cookies' => array(),
 			'get'     => array(),
 		);
-		$folder     = new File_Storage( $host );
+		Functions\when( 'home_url' )->justReturn( 'https://example.test:8443/' );
+		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+		$folder = new File_Storage( $folder_host ?? $host );
 		$folder->write( '/page/', $parameters, 'stored' );
 		$saved_host = $_SERVER['HTTP_HOST'] ?? null;
 		Functions\when( 'php_sapi_name' )->justReturn( $sapi );
@@ -646,8 +649,46 @@ class Filesystem_Utils_Test extends TestCase {
 			'host with a parenthesis'     => array( 'exam(ple.test', 'fpm-fcgi', false ),
 			'host with two dots in a row' => array( 'exam..ple.test', 'fpm-fcgi', false ),
 			'no host on the web'          => array( '', 'fpm-fcgi', false ),
-			'no host on the command line' => array( '', 'cli', true ),
+			'no host on the command line' => array( '', 'cli', true, 'example.test:8443' ),
 		);
+	}
+
+	public function test_command_line_clears_reach_the_home_host_folder() {
+		$parameters = array(
+			'cookies' => array(),
+			'get'     => array(),
+		);
+		Functions\when( 'php_sapi_name' )->justReturn( 'cli' );
+		Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
+		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+		$storage    = new File_Storage( 'example.test' );
+		$saved_host = $_SERVER['HTTP_HOST'] ?? null;
+
+		try {
+			unset( $_SERVER['HTTP_HOST'] );
+			require_once __DIR__ . '/../../../../../app/modules/optimizations/page-cache/pre-wordpress/boost-cache-actions.php';
+			$storage->write( '/page/', $parameters, 'cached' );
+			jetpack_boost_delete_cache_for_url( 'https://example.test/page/' );
+			$this->assertFalse( $storage->read( '/page/', $parameters ) );
+		} finally {
+			if ( null !== $saved_host ) {
+				$_SERVER['HTTP_HOST'] = $saved_host;
+			}
+		}
+	}
+
+	public function test_home_storage_garbage_collects_every_host_folder() {
+		$parameters = array(
+			'cookies' => array(),
+			'get'     => array(),
+		);
+		$filename   = Filesystem_Utils::get_request_filename( '/page/', $parameters );
+		foreach ( array( 'example.test', 'other.test' ) as $host ) {
+			( new File_Storage( $host ) )->write( '/page/', $parameters, $host );
+			touch( $this->boost_cache_dir . "/cache/$host/page/$filename", time() - 3600 );
+		}
+
+		$this->assertSame( 2, ( new Home_Storage() )->garbage_collect( 1800 ) );
 	}
 
 	public function test_is_rebuild_file() {
