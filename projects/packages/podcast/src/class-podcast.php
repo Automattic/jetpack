@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Podcast;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Podcast\Feed\Customize_Feed;
+use Automattic\Jetpack\Podcast\Feed\Episode_Block_Tags;
 use Automattic\Jetpack\Status\Host;
 
 /**
@@ -16,7 +17,7 @@ use Automattic\Jetpack\Status\Host;
  */
 class Podcast {
 
-	const PACKAGE_VERSION = '2.2.8';
+	const PACKAGE_VERSION = '2.2.9';
 
 	/**
 	 * Whether the class has been initialized.
@@ -26,16 +27,15 @@ class Podcast {
 	private static $initialized = false;
 
 	/**
-	 * Limit a posts REST query for the podcast category to posts with an audio
-	 * or podcast episode block.
+	 * Limit a posts REST query to posts with an audio or podcast episode block
+	 * when the episode dashboard asks for it.
 	 *
 	 * @param array            $args    WP_Query args.
 	 * @param \WP_REST_Request $request REST request.
 	 * @return array
 	 */
 	public static function limit_episode_query( $args, $request ) {
-		$requested = array_map( 'intval', (array) $request->get_param( 'categories' ) );
-		if ( 1 !== count( $requested ) || 0 === $requested[0] || Customize_Feed::resolve_category_id() !== $requested[0] ) {
+		if ( ! rest_sanitize_boolean( $request->get_param( 'jetpack_podcast_episodes' ) ) ) {
 			return $args;
 		}
 
@@ -63,6 +63,48 @@ class Podcast {
 	}
 
 	/**
+	 * Add a thumbnail of each episode's own cover art (the episode block's, else the featured image) to posts the episode dashboard lists.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param \WP_REST_Response $response REST response.
+	 * @param \WP_Post          $post     Post object.
+	 * @param \WP_REST_Request  $request  REST request.
+	 * @return \WP_REST_Response
+	 */
+	public static function add_episode_cover_art( $response, $post, $request ) {
+		if ( ! rest_sanitize_boolean( $request->get_param( 'jetpack_podcast_episodes' ) ) ) {
+			return $response;
+		}
+
+		$cover = Podcast_Episode_Block::get_cover_art_url( Episode_Block_Tags::get_block_attrs( $post ), 'thumbnail' );
+		if ( '' === $cover ) {
+			$cover = (string) get_the_post_thumbnail_url( $post, 'thumbnail' );
+		}
+
+		$data                              = $response->get_data();
+		$data['jetpack_podcast_cover_art'] = $cover;
+		$response->set_data( $data );
+		return $response;
+	}
+
+	/**
+	 * Mark posts in the podcast category in the Posts list.
+	 *
+	 * @param string[] $post_states Post states.
+	 * @param \WP_Post $post        Post object.
+	 * @return string[]
+	 */
+	public static function add_episode_post_state( $post_states, $post ) {
+		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+		if ( $category_id > 0 && has_category( $category_id, $post ) ) {
+			$post_states['jetpack_podcast_episode'] = __( 'Podcast episode', 'jetpack-podcast' );
+		}
+
+		return $post_states;
+	}
+
+	/**
 	 * Initialize the package. Loads unconditionally; callers decide whether to.
 	 */
 	public static function init() {
@@ -85,6 +127,7 @@ class Podcast {
 
 		add_filter( 'rest_post_query', array( __CLASS__, 'limit_episode_query' ), 10, 2 );
 		add_filter( 'posts_where', array( __CLASS__, 'limit_episode_where' ), 10, 2 );
+		add_filter( 'rest_prepare_post', array( __CLASS__, 'add_episode_cover_art' ), 10, 3 );
 
 		Tracks::init();
 
@@ -92,6 +135,7 @@ class Podcast {
 
 		if ( is_admin() ) {
 			New_Episode_Prefill::init();
+			add_filter( 'display_post_states', array( __CLASS__, 'add_episode_post_state' ), 10, 2 );
 		}
 
 		$host = new Host();

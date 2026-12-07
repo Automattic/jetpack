@@ -103,9 +103,7 @@ compare `WIDGET_API_VERSION`, and call `register_widget_types_from_manifest()` t
 manifest that plugin's wp-build generates. A renamed type declares `former_names`, and one that
 shows a paid Stats feature declares `plan_feature`; `docs/dashboard-widgets.md` covers both.
 
-Promos are internal to this package for now: `register_promo()` takes a placement, the copy, a CTA
-and an `is_available` rule, and `src/promos.php` gates and publishes them. It is not an extension
-point other plugins register through, so it carries no version to compare.
+Promos are internal to this package for now: `register_promo()` takes a placement, the copy, a CTA and an `is_available` rule, and `src/promos.php` gates and publishes them. A `section-footer` promo's `target` is the namespaced section ID that `register_dashboard_section()` takes, such as `analytics/traffic`, which the server resolves to the bare section slug when it publishes the payload. The card's header draws `title` as its heading, beside the dismiss control, with the icon `title_icon` names from the set the card knows. A promo that names a `render_module` has that script module draw the content region below it; the card keeps the frame, the dismiss control, the snooze rule and the Tracks events, and falls back to the promo's own description and CTA if the module fails to load. It is not an extension point other plugins register through, so it carries no version to compare.
 
 ### Timing-dependent JS tests use fake timers
 
@@ -159,15 +157,30 @@ under `wpcom/v2` (see "Choosing a REST namespace" below).
 
 `manage_options` is always accepted too. `POST` is rejected (`405 rest_read_only`) outside the
 Writes column. Query params pass through except control params (`endpoint`, `version`,
-`force_refresh`) and `site`. Successful `GET`s are cached 5 min (key: path+version+params+generation);
+`force_refresh`), `_method` (WPCOM would honour it as the HTTP method), `http_envelope` and `site`. Successful `GET`s are cached 5 min (key: path+version+params+generation);
 add `force_refresh` to bypass, e.g. when a screen looks stale. A dashboard load returning from a
 Stats checkout (`statsPurchaseSuccess`) also drops every cached read and the cached notices, at most
 once a minute. `x-wp-total` / `x-wp-totalpages` are forwarded back. Errors:
 `403 no_connection`, `500`/`502 api_error`, `405 rest_read_only`, `401`/`403` on a failed cap.
 
+`POST /jetpack-premium-analytics/v1/proxy/batch` takes `{ "requests": [ "/v1.1/stats/visits?…", … ] }`
+(up to 20 paths below `proxy`) and answers `[ { status, body, headers }, … ]` in the same order. Each
+item is a read checked exactly as the single route checks it (allowlist, version, capability,
+`redact`, cache), and the cache misses go to WPCOM in parallel through
+`Client::wpcom_json_api_get_multiple_as_blog()`. The client batches its local GETs, whatever the
+protocol, in batches of `premium_analytics.proxy_batch_size`: 10 by default, 0 without cURL multi, and
+filterable through `jetpack_premium_analytics_proxy_batch_size` (0 turns batching off). HTTP/1.1, whose
+six connections per host would queue the dashboard's reads in waves, gains most. A batch that fails as
+a whole (no route, a 5xx, no reply) is replayed as single reads, and the page stops batching. See
+`packages/data/src/api/proxy-scheduler.ts`.
+
 The `jetpack-stats` write is the one body the proxy rewrites: it gains the submitting user's
 `user_email` (`inject_user_email`), because the blog token names no user and WPCOM would
 otherwise attribute the feedback to the first administrator it finds.
+
+The one response rewrite is `redact`: `stats/followers` drops subscriber addresses (and refuses
+`search`) for readers without `manage_options`, and `stats/comments` unlinks guest commenters for
+readers without `moderate_comments`. See `redact_emails()` for why it runs after the cache.
 
 ### Notices
 
@@ -667,7 +680,8 @@ return href ? <Link href={ href }>{ label }</Link> : <span>{ label }</span>;
 ```
 
 Pass `{ allowRelative: true }` only where the endpoint is known to return a root-relative path
-— currently just the file-download sinks, whose `relative_url` fallback has no scheme.
+on the site itself, such as the file-download sinks' `relative_url` fallback or the paths the edge
+logs keep for a page.
 
 Guard in the widget or route layer, either where the row is mapped or at the link itself, but
 never in `packages/data/`: some modules key comparison rows on the raw URL. Locally constructed

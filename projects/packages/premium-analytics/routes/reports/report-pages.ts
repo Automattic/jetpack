@@ -4,6 +4,8 @@
 /**
  * Internal dependencies
  */
+import AiCompaniesPage from './ai-companies/page';
+import AiPagesPage from './ai-pages/page';
 import AnnualInsightsPage from './annual-insights/page';
 import AuthorsPage from './authors/page';
 import ClicksPage from './clicks/page';
@@ -28,6 +30,8 @@ import type { ComponentType } from 'react';
  * while this component registry belongs only in the route's content bundle.
  */
 export const REPORT_PAGES: Record< string, ComponentType > = {
+	'ai-companies': AiCompaniesPage,
+	'ai-pages': AiPagesPage,
 	'annual-insights': AnnualInsightsPage,
 	authors: AuthorsPage,
 	'comment-followers': CommentFollowersPage,

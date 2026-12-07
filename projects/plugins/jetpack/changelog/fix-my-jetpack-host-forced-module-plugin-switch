@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+My Jetpack: Show "Enabled by your host or site administrator" for a module a host forces on while its standalone plugin is active, instead of a switch that turns the plugin off.

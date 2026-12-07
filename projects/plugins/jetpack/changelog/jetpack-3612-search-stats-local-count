@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Search: Load the post counts for pricing and the dashboard much faster on sites with many posts.
