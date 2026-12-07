@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Admin menu: Hide Jetpack › Monetize when the Monetize module is turned off, as on other Jetpack sites.

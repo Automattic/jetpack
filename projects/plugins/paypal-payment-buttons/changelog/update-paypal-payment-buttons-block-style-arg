@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+Comment: Register the block stylesheet as the block's style again. No user-visible change.
+

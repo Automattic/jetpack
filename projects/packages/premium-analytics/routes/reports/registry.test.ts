@@ -122,6 +122,13 @@ describe( 'REPORTS', () => {
 		expect( misKeyed ).toEqual( [] );
 	} );
 
+	// A copied entry keeps its source's label, and two reports then read the same in every list.
+	it( 'labels every report differently', () => {
+		const labels = Object.values( REPORTS ).map( report => report.getLabel() );
+
+		expect( labels.filter( ( label, index ) => labels.indexOf( label ) !== index ) ).toEqual( [] );
+	} );
+
 	// Most reports are Traffic, so a new one lands on the right tab by accident far more
 	// often than by intent; a wrong tab is silent until a hidden tab hides the report.
 	it( 'places every report on its intended tab', () => {
@@ -141,6 +148,7 @@ describe( 'REPORTS', () => {
 			insights: [ 'annual-insights', 'comments' ],
 			subscribers: [ 'comment-followers', 'emails' ],
 			ads: [ 'earnings' ],
+			ai: [ 'ai-companies', 'ai-pages' ],
 		} );
 	} );
 } );

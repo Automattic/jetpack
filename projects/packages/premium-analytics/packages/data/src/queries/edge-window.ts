@@ -118,3 +118,16 @@ export function withEdgeComparisonWindow< T extends ReportParams >( params: T ):
 
 	return { ...params, compare_to: trimmedDay + compareTo.slice( 10 ) };
 }
+
+/** The filter the edge templates take to count one AI company's bots. */
+const EDGE_COMPANY_PARAM = 'company';
+
+/**
+ * The company filter of an edge template, on an AI company's page.
+ *
+ * @param params - The report params, scoped to a company by `company`.
+ * @return The filter param, or none outside a company's page.
+ */
+export function edgeCompanyFilter( params: Pick< ReportParams, 'company' > ) {
+	return params.company ? { [ EDGE_COMPANY_PARAM ]: params.company } : {};
+}

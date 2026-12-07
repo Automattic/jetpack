@@ -8,7 +8,7 @@ import { useCallback } from '@wordpress/element';
 import { getNoticeAnnouncement, getNoticeText } from '../../../tests/js/notice-test-utils';
 import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../../widget-module-i18n';
 import { stage } from '../stage';
-import type { EntitySummary, SingleReportAdapter } from '../pages';
+import type { EntitySummary, ReportPageAdapter } from '../../components';
 import type { PeriodChange } from '@jetpack-premium-analytics/data';
 import type { DataFormControlProps } from '@jetpack-premium-analytics/externals';
 import type { ReactNode } from 'react';
@@ -29,7 +29,7 @@ const mockChangeDateRange = jest.fn();
 const mockApplyDateRange = jest.fn();
 type AnySummary = EntitySummary & Record< string, unknown >;
 const mockUseSummary = jest.fn< AnySummary, [ string ] >();
-let mockAdapters: Record< string, SingleReportAdapter > = {};
+let mockAdapters: Record< string, ReportPageAdapter > = {};
 
 const VIDEO_PAGE = {
 	id: 'analytics/video',
@@ -590,7 +590,7 @@ describe( 'single-report stage', () => {
 		expect( mockNavigate ).not.toHaveBeenCalled();
 	} );
 
-	it( 'hands the adapter a non-numeric id as the URL carries it', () => {
+	it( 'hands the adapter a non-numeric id as the URL carries it, with the page record', () => {
 		mockParams = { kind: 'recap', id: 'launch-recap' };
 		mockSearch = { ...mockSearch, post_id: 'launch-recap' };
 		mockAdapters = { recap: mockAdapters.video };
@@ -598,7 +598,10 @@ describe( 'single-report stage', () => {
 
 		render( stage() );
 
-		expect( mockUseSummary ).toHaveBeenCalledWith( 'launch-recap' );
+		expect( mockUseSummary ).toHaveBeenCalledWith(
+			'launch-recap',
+			expect.objectContaining( { id: 'demo/recap' } )
+		);
 	} );
 
 	// A single-report page offers no comparison: the control hides Compare and `WidgetRoot` strips

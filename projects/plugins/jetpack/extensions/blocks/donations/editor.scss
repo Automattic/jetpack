@@ -45,6 +45,13 @@
 		max-width: none;
 	}
 
+	.donations__loading-error-detail {
+		flex-basis: 100%;
+		margin: 0;
+		color: colors.$gray-700;
+		font-size: 12px;
+	}
+
 	// Trigger button preview (pop-up display mode).
 	.donations__trigger-button {
 		display: inline-flex;

@@ -135,11 +135,23 @@ const PageCache = () => {
 								</Notice.Description>
 							</Notice.Root>
 						) ) }
-					<Health
-						error={ pageCacheError.data }
-						setError={ pageCacheErrorMutation.mutate }
-						cacheSetup={ pageCacheSetup }
-					/>
+					{ /* When Page Cache is unavailable, for example because the host already caches pages, no one can change it, so skip the network-administrator line. */ }
+					{ moduleState?.can_manage === false && moduleState.available && (
+						<Notice.Root intent="info">
+							<Notice.Description>
+								<p>
+									{ __( 'Only a network administrator can change Page Cache.', 'jetpack-boost' ) }
+								</p>
+							</Notice.Description>
+						</Notice.Root>
+					) }
+					{ moduleState?.can_manage !== false && (
+						<Health
+							error={ pageCacheError.data }
+							setError={ pageCacheErrorMutation.mutate }
+							cacheSetup={ pageCacheSetup }
+						/>
+					) }
 				</>
 			}
 		>

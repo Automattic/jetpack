@@ -9,14 +9,20 @@ import apiFetch from '@wordpress/api-fetch';
 // failure can originate in Premium Analytics source with nothing in this package to say so.
 import { resetForcedStateQueries } from '../../../../premium-analytics/packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
 import {
+	buildBookingsByDateResponse,
+	buildCouponsByDateResponse,
+	buildCouponsResponse,
+	buildCustomersNewReturningResponse,
 	buildOrderAttributionByProductDeviceResponse,
 	buildOrderAttributionDeviceResponse,
+	buildOrderAttributionUtmResponse,
 	buildOrdersByDateResponse,
 	buildProductDetailsResponse,
 	buildProductsResponse,
 	buildSessionsByConversionRateResponse,
 	buildSessionsByDeviceResponse,
 	buildVisitorsByDateResponse,
+	buildVisitorsByLocationResponse,
 } from './data';
 import type { APIFetchMiddleware, APIFetchOptions } from '@wordpress/api-fetch';
 
@@ -28,28 +34,57 @@ const WC_PRODUCTS_PATH = `${ WC_REST_PATH }products`;
 /**
  * The report each mocked endpoint answers, as the path fragment that identifies it.
  *
- * `forceWooReportState` matches by substring, so a story names its report from here rather than
- * typing a fragment that no request contains.
+ * `forceWooReportState` matches the end of the request path, so a story names its report from here
+ * rather than typing a fragment that no request ends with.
  */
 export const WOO_REPORT_PATHS = {
+	bookingsByDate: `${ REPORTS_FRAGMENT }bookings/by-date`,
+	// The coupons fetcher requests this path with its trailing slash.
+	coupons: `${ REPORTS_FRAGMENT }coupons/`,
+	couponsByDate: `${ REPORTS_FRAGMENT }coupons/by-date`,
+	customersNewReturning: `${ REPORTS_FRAGMENT }customers/new-returning`,
 	orderAttributionByProductDevice: `${ REPORTS_FRAGMENT }order-attribution-by-product/device/summary`,
+	orderAttributionCampaign: `${ REPORTS_FRAGMENT }order-attribution/campaign/summary`,
+	orderAttributionChannel: `${ REPORTS_FRAGMENT }order-attribution/channel/summary`,
 	orderAttributionDevice: `${ REPORTS_FRAGMENT }order-attribution/device/summary`,
+	orderAttributionSource: `${ REPORTS_FRAGMENT }order-attribution/source/summary`,
 	ordersByDate: `${ REPORTS_FRAGMENT }orders/by-date`,
 	ordersByProductType: `${ REPORTS_FRAGMENT }orders-by-product-type/by-date`,
 	products: `${ REPORTS_FRAGMENT }products`,
 	sessionsByConversionRate: `${ REPORTS_FRAGMENT }sessions/by-conversion-rate`,
 	sessionsByDate: `${ REPORTS_FRAGMENT }sessions/by-date`,
 	sessionsByDevice: `${ REPORTS_FRAGMENT }sessions/by-device`,
+	sessionsByLocation: `${ REPORTS_FRAGMENT }sessions/by-location`,
 } as const;
 
 const subPathOf = ( reportPath: string ) => reportPath.slice( REPORTS_FRAGMENT.length );
 
 const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown >( [
+	[ subPathOf( WOO_REPORT_PATHS.bookingsByDate ), buildBookingsByDateResponse ],
+	[ subPathOf( WOO_REPORT_PATHS.coupons ), buildCouponsResponse ],
+	[ subPathOf( WOO_REPORT_PATHS.couponsByDate ), buildCouponsByDateResponse ],
+	// Reads any product_type filter as the bookings one, the only filtered caller.
+	[
+		subPathOf( WOO_REPORT_PATHS.customersNewReturning ),
+		query => buildCustomersNewReturningResponse( query, { productTypeShare: BOOKINGS_SHARE } ),
+	],
 	[
 		subPathOf( WOO_REPORT_PATHS.orderAttributionByProductDevice ),
 		buildOrderAttributionByProductDeviceResponse,
 	],
+	[
+		subPathOf( WOO_REPORT_PATHS.orderAttributionCampaign ),
+		buildOrderAttributionUtmResponse( 'campaign' ),
+	],
+	[
+		subPathOf( WOO_REPORT_PATHS.orderAttributionChannel ),
+		buildOrderAttributionUtmResponse( 'channel' ),
+	],
 	[ subPathOf( WOO_REPORT_PATHS.orderAttributionDevice ), buildOrderAttributionDeviceResponse ],
+	[
+		subPathOf( WOO_REPORT_PATHS.orderAttributionSource ),
+		buildOrderAttributionUtmResponse( 'source' ),
+	],
 	[ subPathOf( WOO_REPORT_PATHS.ordersByDate ), buildOrdersByDateResponse ],
 	// Assumes the bookings product_type filter, the only caller; it does not read the filter it is given.
 	[
@@ -67,6 +102,7 @@ const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown 
 	],
 	[ subPathOf( WOO_REPORT_PATHS.sessionsByDate ), buildVisitorsByDateResponse ],
 	[ subPathOf( WOO_REPORT_PATHS.sessionsByDevice ), buildSessionsByDeviceResponse ],
+	[ subPathOf( WOO_REPORT_PATHS.sessionsByLocation ), buildVisitorsByLocationResponse ],
 ] );
 
 /** The bookings subset's share of the store's order volume. */
@@ -81,12 +117,16 @@ export type WooReportPath = ( typeof WOO_REPORT_PATHS )[ keyof typeof WOO_REPORT
 
 const mockStateOverrides = new Map< string, WooReportMockState >();
 
-// Fragments some request has actually contained since they were forced. A forced state the widget
+// Fragments some request has actually matched since they were forced. A forced state the widget
 // never asks for is the failure this set exists to catch.
 const matchedOverrides = new Set< string >();
 
 const queryOf = ( requestPath: string ) =>
 	new URLSearchParams( requestPath.split( '?' )[ 1 ] ?? '' );
+
+// Matched at the end of the path, so forcing `coupons/` leaves `coupons/by-date` alone.
+const requestsPath = ( requestPath: string, fragment: string ) =>
+	requestPath.split( '?' )[ 0 ].endsWith( fragment );
 
 /**
  * The response a forced state owes a request, if any override matches its path.
@@ -97,7 +137,7 @@ const queryOf = ( requestPath: string ) =>
 function forcedResponse( requestPath: string ): Promise< unknown > | undefined {
 	// The four states behave as the toolkit's `register-report-mocks.ts` does, which documents them.
 	for ( const [ fragment, state ] of mockStateOverrides ) {
-		if ( ! requestPath.includes( fragment ) ) {
+		if ( ! requestsPath( requestPath, fragment ) ) {
 			continue;
 		}
 		matchedOverrides.add( fragment );
@@ -172,9 +212,9 @@ export function registerWooReportMocks(): void {
 }
 
 /**
- * Forces every request whose path contains `pathFragment` into a state, or clears it with `null`.
+ * Forces every request whose path ends with `pathFragment` into a state, or clears it with `null`.
  *
- * @param {string}                  pathFragment - Substring matched against the request path.
+ * @param {string}                  pathFragment - The end of the request path, query string excluded.
  * @param {WooReportMockState|null} state        - The forced state, or `null` to clear.
  * @return {void}
  */
@@ -195,10 +235,10 @@ const MATCH_TIMEOUT_MS = 1000;
 const MATCH_POLL_MS = 20;
 
 /**
- * Waits for a request to contain a forced fragment, up to the match timeout.
+ * Waits for a request to match a forced fragment, up to the match timeout.
  *
  * @param {string} pathFragment - The forced fragment.
- * @return {Promise<boolean>} Whether a request contained it in time.
+ * @return {Promise<boolean>} Whether a request matched it in time.
  */
 async function requestMatched( pathFragment: string ): Promise< boolean > {
 	const deadline = Date.now() + MATCH_TIMEOUT_MS;

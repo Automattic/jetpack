@@ -1,0 +1,104 @@
+/**
+ * The upgrade banner on every Add Plugins tab, for sites whose plan
+ * can't install plugins.
+ */
+
+@font-face {
+	font-display: swap;
+	font-family: Recoleta;
+	font-weight: 400;
+	src:
+		url(https://s1.wp.com/i/fonts/recoleta/400.woff2) format("woff2"),
+		url(https://s1.wp.com/i/fonts/recoleta/400.woff) format("woff");
+}
+
+.wpcom-plugins-upsell {
+	margin-block: 24px 0;
+	border-radius: 10px;
+	padding: 24px 32px;
+	background: #242424 url(../images/banner-background.webp) no-repeat right 48px bottom / 346px auto;
+	color: #fff;
+}
+
+.rtl .wpcom-plugins-upsell {
+	background-position: left 48px bottom;
+}
+
+.wpcom-plugins-upsell__logo {
+	display: block;
+	inline-size: 120px;
+	block-size: auto;
+}
+
+/* Over core's `.wrap h2`. */
+.wrap .wpcom-plugins-upsell__title {
+	margin: 12px 0 0;
+	padding: 0;
+	color: #fff;
+	font-family: Recoleta, serif;
+	font-size: 26px;
+	font-weight: 400;
+	line-height: 1.25;
+	text-wrap: balance;
+}
+
+.wpcom-plugins-upsell__description {
+	max-inline-size: 540px;
+	margin: 10px 0 0;
+	color: #a7aaad;
+	font-size: 14px;
+	line-height: 20px;
+	text-wrap: pretty;
+}
+
+.wpcom-plugins-upsell__button,
+.wpcom-plugins-upsell__button:visited {
+	display: inline-block;
+	margin-block-start: 24px;
+	border-radius: 2px;
+	padding: 10px 16px;
+	background: #3858e9;
+	color: #fff;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 20px;
+	text-decoration: none;
+}
+
+.wpcom-plugins-upsell__button:hover,
+.wpcom-plugins-upsell__button:focus {
+	background: #fff;
+	color: #1d2327;
+}
+
+@media (max-width: 1200px) {
+
+	.wpcom-plugins-upsell {
+		background-position: right 24px bottom;
+		background-size: 260px auto;
+	}
+
+	.rtl .wpcom-plugins-upsell {
+		background-position: left 24px bottom;
+	}
+}
+
+/* The description would run under the logos. */
+@media (max-width: 1024px) {
+
+	.wpcom-plugins-upsell,
+	.rtl .wpcom-plugins-upsell {
+		background-image: none;
+	}
+}
+
+@media (max-width: 782px) {
+
+	.wpcom-plugins-upsell {
+		padding: 24px;
+	}
+
+	.wrap .wpcom-plugins-upsell__title {
+		font-size: 22px;
+	}
+}

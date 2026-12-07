@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Random Redirect: Restore random post redirects on WordPress.com sites whose WordPress version does not include them yet.

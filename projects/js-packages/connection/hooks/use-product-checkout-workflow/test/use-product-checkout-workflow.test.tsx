@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react';
 
 const registerSite = jest.fn< () => Promise< unknown > >();
+let isRegistered = false;
 jest.unstable_mockModule( '@automattic/jetpack-api', () => ( {
 	__esModule: true,
 	default: { setApiRoot: jest.fn(), setApiNonce: jest.fn() },
@@ -17,7 +18,7 @@ jest.unstable_mockModule( '../../../components/use-connection', () => ( {
 	__esModule: true,
 	default: () => ( {
 		isUserConnected: false,
-		isRegistered: false,
+		isRegistered,
 		handleConnectUser: jest.fn(),
 	} ),
 } ) );
@@ -41,6 +42,10 @@ const props = {
 };
 
 describe( 'useProductCheckoutWorkflow', () => {
+	afterEach( () => {
+		isRegistered = false;
+	} );
+
 	it( 'stops the busy state and reports the error when site registration fails', async () => {
 		registerSite.mockRejectedValue( new Error( 'Registration failed' ) );
 		const { result } = renderHook( () => useProductCheckoutWorkflow( props ) );
@@ -53,19 +58,35 @@ describe( 'useProductCheckoutWorkflow', () => {
 		expect( result.current.checkoutError ).toBe( 'Registration failed' );
 	} );
 
-	it( 'stops the busy state and reports the error when the product lookup fails', async () => {
-		registerSite.mockResolvedValue( {} );
-		const siteProductAvailabilityHandler = jest.fn< () => Promise< boolean > >();
-		siteProductAvailabilityHandler.mockRejectedValue( new Error( 'Lookup failed' ) );
-		const { result } = renderHook( () =>
-			useProductCheckoutWorkflow( { ...props, siteProductAvailabilityHandler } )
-		);
+	it.each( [
+		[
+			'rejects on an unregistered site',
+			false,
+			() => Promise.reject( new Error( 'Lookup failed' ) ),
+		],
+		[
+			'throws on a registered site',
+			true,
+			() => {
+				throw new Error( 'Lookup failed' );
+			},
+		],
+	] )(
+		'stops the busy state and reports the error when the product lookup %s',
+		async ( _, registered, impl ) => {
+			isRegistered = registered;
+			registerSite.mockResolvedValue( {} );
+			const siteProductAvailabilityHandler = jest.fn< () => Promise< boolean > >( impl );
+			const { result } = renderHook( () =>
+				useProductCheckoutWorkflow( { ...props, siteProductAvailabilityHandler } )
+			);
 
-		await act( async () => {
-			await result.current.run();
-		} );
+			await act( async () => {
+				await result.current.run();
+			} );
 
-		expect( result.current.hasCheckoutStarted ).toBe( false );
-		expect( result.current.checkoutError ).toBe( 'Lookup failed' );
-	} );
+			expect( result.current.hasCheckoutStarted ).toBe( false );
+			expect( result.current.checkoutError ).toBe( 'Lookup failed' );
+		}
+	);
 } );
