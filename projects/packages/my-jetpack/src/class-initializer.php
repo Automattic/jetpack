@@ -50,7 +50,7 @@ class Initializer {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '6.21.0';
+	const PACKAGE_VERSION = '6.22.0';
 
 	/**
 	 * Feature flag that swaps the single-screen onboarding takeover for the setup wizard.
@@ -810,7 +810,7 @@ class Initializer {
 	/**
 	 * Remember a registration that came from the setup wizard.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @param mixed            $result  Response to short-circuit with, or null.
@@ -832,7 +832,7 @@ class Initializer {
 	/**
 	 * Remember an account connection that returns to the setup wizard.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @param array|\ArrayAccess $data The authorize request: the browser's query, or WordPress.com's call.
@@ -845,7 +845,7 @@ class Initializer {
 	/**
 	 * Whether an authorize request sends the user back to the setup wizard.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 *
 	 * @param array|\ArrayAccess $data The authorize request.
 	 * @return bool
@@ -887,7 +887,7 @@ class Initializer {
 	/**
 	 * Hold back the features step's modules while the setup wizard connects the site, and record them.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @param array $modules Modules Jetpack would otherwise switch on.
@@ -913,7 +913,7 @@ class Initializer {
 	 *
 	 * Read once and written once, so a request that exits mid-activation leaves the record whole.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @return void
@@ -964,7 +964,7 @@ class Initializer {
 	/**
 	 * Treat landing on My Jetpack outside the wizard, with modules still held back, as a skip.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @return void
@@ -993,7 +993,7 @@ class Initializer {
 	/**
 	 * Drop one module from the held-back record once something switches it.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @param string $module Module slug.
@@ -1020,7 +1020,7 @@ class Initializer {
 	/**
 	 * Forget the held-back record: the features step has applied, or the site has disconnected.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @return void
@@ -1032,7 +1032,7 @@ class Initializer {
 	/**
 	 * Give any later activation Jetpack's full defaults again.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @return void
@@ -1801,7 +1801,7 @@ class Initializer {
 	/**
 	 * Get the base URL of the package's build directory, with a trailing slash.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 *
 	 * @return string
 	 */

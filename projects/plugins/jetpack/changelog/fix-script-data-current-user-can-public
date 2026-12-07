@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Blocks: Fix a crash in front-end editors that showed a block error instead of the unavailable-block notice.

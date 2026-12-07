@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Return false from currentUserCan() when the script data has no user, as on front-end pages, instead of throwing.
