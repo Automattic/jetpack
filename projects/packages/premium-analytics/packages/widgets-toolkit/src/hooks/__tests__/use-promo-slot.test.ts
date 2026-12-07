@@ -3,6 +3,7 @@ import { DASHBOARD_PREFERENCES_SCOPE, type Promo } from '@jetpack-premium-analyt
 import { act, renderHook } from '@testing-library/react';
 import { dispatch, select } from '@wordpress/data';
 import { store as preferencesStore } from '@wordpress/preferences';
+import { makePromo } from '../../../../../tests/js/promo-test-utils';
 import { resetPromoDismissalForTesting, usePromoDismissal, usePromoSlot } from '../use-promo-slot';
 
 jest.mock(
@@ -13,20 +14,6 @@ jest.mock(
 const KEY = 'dismissedPromos';
 const DAY = 86400000;
 const daysAgo = ( days: number ) => new Date( Date.now() - days * DAY ).toISOString();
-
-const makePromo = ( overrides: Partial< Promo > = {} ): Promo => ( {
-	slug: 'acme/offer',
-	placement: 'settings',
-	order: 10,
-	title: 'Offer',
-	description: 'An offer.',
-	cta_label: 'Get it',
-	cta_url: 'https://example.com',
-	cta_variant: 'primary',
-	dismissible: true,
-	snooze_days: 90,
-	...overrides,
-} );
 
 const first = makePromo( { slug: 'acme/first' } );
 const second = makePromo( { slug: 'acme/second' } );
@@ -131,6 +118,46 @@ describe( 'usePromoSlot', () => {
 		act( () => result.current.dismissal.dismiss() );
 
 		expect( result.current.promo ).toBe( menu );
+	} );
+
+	it( "leaves another section's footer alone when one section's promo is closed", () => {
+		const traffic = makePromo( {
+			slug: 'acme/traffic',
+			placement: 'section-footer',
+			target: 'traffic',
+		} );
+		const subscribers = makePromo( {
+			slug: 'acme/subscribers',
+			placement: 'section-footer',
+			target: 'subscribers',
+		} );
+		registerPromos( [ traffic, subscribers ] );
+		const { result } = renderHook( () => ( {
+			promo: usePromoSlot( 'section-footer', 'subscribers' ),
+			dismissal: usePromoDismissal( traffic ),
+		} ) );
+
+		act( () => result.current.dismissal.dismiss() );
+
+		expect( result.current.promo ).toBe( subscribers );
+	} );
+
+	it( 'picks only a promo whose target is the section asked for', () => {
+		const traffic = makePromo( {
+			slug: 'acme/traffic',
+			placement: 'section-footer',
+			target: 'traffic',
+		} );
+		const insights = makePromo( {
+			slug: 'acme/insights',
+			placement: 'section-footer',
+			target: 'insights',
+		} );
+		registerPromos( [ traffic, insights ] );
+
+		const { result } = renderHook( () => usePromoSlot( 'section-footer', 'insights' ) );
+
+		expect( result.current ).toBe( insights );
 	} );
 
 	it( 'offers the next promo from that placement on the following load', () => {

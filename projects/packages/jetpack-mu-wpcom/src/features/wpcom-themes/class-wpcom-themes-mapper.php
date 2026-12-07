@@ -43,10 +43,14 @@ class WPCom_Themes_Mapper {
 		$wp_theme      = wp_get_theme( $wpcom_theme->id );
 		$current_theme = wp_get_theme();
 
-		$theme                 = new stdClass();
-		$theme->name           = $wpcom_theme->name;
-		$theme->slug           = $wpcom_theme->id;
-		$theme->preview_url    = add_query_arg(
+		// A partner hosts its own demo, which may refuse to be framed, so it is opened rather than previewed.
+		$is_externally_managed = 'managed-external' === ( $wpcom_theme->theme_type ?? '' );
+
+		$theme                        = new stdClass();
+		$theme->name                  = $wpcom_theme->name;
+		$theme->slug                  = $wpcom_theme->id;
+		$theme->is_externally_managed = $is_externally_managed;
+		$theme->preview_url           = $is_externally_managed ? $wpcom_theme->demo_uri : add_query_arg(
 			array(
 				'demo'          => 'true',
 				'iframe'        => 'true',
@@ -54,6 +58,10 @@ class WPCom_Themes_Mapper {
 			),
 			$wpcom_theme->demo_uri
 		);
+		if ( $is_externally_managed ) {
+			// Only the single-theme endpoint carries the full-length screenshot.
+			$theme->preview_screenshot_url = $wpcom_theme->screenshots[0] ?? $wpcom_theme->screenshot;
+		}
 		$theme->author         = array( 'display_name' => $wpcom_theme->author );
 		$theme->screenshot_url = $wpcom_theme->screenshot;
 		$theme->homepage       = "https://wordpress.com/theme/$wpcom_theme->id";

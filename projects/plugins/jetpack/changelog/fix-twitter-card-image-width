@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Twitter Cards: Send X a 1200px wide image for link cards, so shared posts no longer show a blurry preview.

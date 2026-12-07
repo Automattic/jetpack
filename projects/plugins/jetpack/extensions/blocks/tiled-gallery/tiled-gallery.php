@@ -609,19 +609,12 @@ class Tiled_Gallery {
 	private static function build_columns_layout_content( $images, $cell_padding, $columns, $border_radius, $attr, $target_width ) {
 		$content_parts       = array();
 		$border_radius_style = self::generate_border_radius_style( '', $border_radius );
-		$column_widths       = self::split_width( $target_width - 2 * $cell_padding * $columns, $columns );
-
-		// Distribute images across columns using round-robin approach for better balance
-		$column_arrays = array_fill( 0, $columns, array() );
-		foreach ( $images as $index => $image ) {
-			$column_index                     = $index % $columns;
-			$column_arrays[ $column_index ][] = $image;
-		}
+		$column_arrays       = self::group_images_into_columns( $images, $columns );
+		$column_widths       = self::get_balanced_column_widths( $column_arrays, $target_width - 2 * $cell_padding * count( $column_arrays ), 2 * $cell_padding );
 
 		// Build table cells for columns layout
 		$row_cells = '';
 		foreach ( $column_arrays as $column_index => $column_images ) {
-			// An empty column still gets its cell, for balance.
 			$cell_attrs = array(
 				'style' => sprintf(
 					'width: %s%%; padding: %dpx; vertical-align: top;',
@@ -630,21 +623,16 @@ class Tiled_Gallery {
 				),
 			);
 
-			// Generate mosaic-style groupings within this column
-			$column_rows = self::generate_column_mosaic_rows( $column_images );
-
 			$cell_content = '';
-			foreach ( $column_rows as $row_index => $row_images ) {
-				foreach ( $row_images as $image ) {
-					$image_styles = self::generate_image_styles( $column_widths[ $column_index ] . 'px' );
+			foreach ( $column_images as $image_index => $image ) {
+				$image_styles = self::generate_image_styles( $column_widths[ $column_index ] . 'px' );
 
-					// Add top margin to all images except the first one in the column
-					if ( $row_index > 0 || $cell_content !== '' ) {
-						$image_styles .= ' margin-top: ' . ( $cell_padding * 2 ) . 'px;';
-					}
-
-					$cell_content .= self::generate_image_html( $image, $image_styles, $border_radius_style, $attr, self::get_image_size( $image, $column_widths[ $column_index ] ) );
+				// Add top margin to all images except the first one in the column
+				if ( $image_index > 0 ) {
+					$image_styles .= ' margin-top: ' . ( $cell_padding * 2 ) . 'px;';
 				}
+
+				$cell_content .= self::generate_image_html( $image, $image_styles, $border_radius_style, $attr, self::get_image_size( $image, $column_widths[ $column_index ] ) );
 			}
 
 			$row_cells .= \Automattic\WooCommerce\EmailEditor\Integrations\Utils\Table_Wrapper_Helper::render_table_cell(
@@ -911,55 +899,75 @@ class Tiled_Gallery {
 	}
 
 	/**
-	 * Generate mosaic-style rows within a single column for columns layout.
+	 * Fill columns with images in order, each taking about an equal share of the total aspect ratio, as ratiosToColumns() in layout/mosaic/ratios.js does.
 	 *
-	 * @param array $images Array of image data for this column.
-	 * @return array Array of rows, each containing 1-2 images for variety.
+	 * @param array $images Array of image data.
+	 * @param int   $column_count Number of columns.
+	 * @return array Non-empty columns, each an array of images.
 	 */
-	private static function generate_column_mosaic_rows( $images ) {
-		$rows        = array();
+	private static function group_images_into_columns( $images, $column_count ) {
 		$image_count = count( $images );
-
-		if ( $image_count <= 2 ) {
-			// For 2 or fewer images, each gets its own row
-			foreach ( $images as $image ) {
-				$rows[] = array( $image );
-			}
-		} else {
-			// Create varied patterns: mix of single and paired images
-			$image_index = 0;
-
-			while ( $image_index < $image_count ) {
-				$remaining = $image_count - $image_index;
-
-				if ( $remaining === 1 ) {
-					// Last image - single row
-					$rows[] = array( $images[ $image_index ] );
-					++$image_index;
-				} elseif ( $remaining === 3 ) {
-					// 3 remaining - do 1 + 2 for better balance
-					$rows[] = array( $images[ $image_index ] );
-					++$image_index;
-					$rows[]       = array( $images[ $image_index ], $images[ $image_index + 1 ] );
-					$image_index += 2;
-				} else {
-					// 2 or more remaining - alternate between single and pairs
-					$use_pair = ( count( $rows ) % 2 === 1 ); // Alternate pattern
-
-					if ( $use_pair && $remaining >= 2 ) {
-						// Create a pair
-						$rows[]       = array( $images[ $image_index ], $images[ $image_index + 1 ] );
-						$image_index += 2;
-					} else {
-						// Single image
-						$rows[] = array( $images[ $image_index ] );
-						++$image_index;
-					}
-				}
-			}
+		if ( $image_count <= $column_count ) {
+			return array_map(
+				function ( $image ) {
+					return array( $image );
+				},
+				$images
+			);
 		}
 
-		return $rows;
+		$ratios      = array_map( array( __CLASS__, 'get_image_ratio' ), $images );
+		$target      = array_sum( $ratios ) / $column_count;
+		$accumulated = 0;
+		$next        = 0;
+		$columns     = array();
+		for ( $i = 0; $i < $column_count - 1; $i++ ) {
+			$column = array();
+			while ( $next < $image_count && $accumulated <= ( $i + 1 ) * $target ) {
+				$accumulated += $ratios[ $next ];
+				$column[]     = $images[ $next ];
+				++$next;
+			}
+			$columns[] = $column;
+		}
+		$columns[] = array_slice( $images, $next );
+
+		return array_values( array_filter( $columns ) );
+	}
+
+	/**
+	 * Get whole-pixel column widths that end every column at the same height, as layout/mosaic/resize.js does.
+	 *
+	 * @param array $columns Columns, each a non-empty array of images.
+	 * @param int   $width Width the columns fill, in pixels.
+	 * @param int   $gutter Space between images in a column, in pixels.
+	 * @return array Width of each column in pixels.
+	 */
+	private static function get_balanced_column_widths( $columns, $width, $gutter ) {
+		$column_ratios = array();
+		$gutter_ratio  = 0;
+		foreach ( $columns as $column ) {
+			$inverse_sum = 0;
+			foreach ( $column as $image ) {
+				$inverse_sum += 1 / self::get_image_ratio( $image );
+			}
+			$column_ratios[] = 1 / $inverse_sum;
+			$gutter_ratio   += ( 1 / $inverse_sum ) * ( count( $column ) - 1 );
+		}
+
+		$height    = ( $width + $gutter * $gutter_ratio ) / array_sum( $column_ratios );
+		$widths    = array();
+		$remaining = $width;
+		foreach ( $columns as $index => $column ) {
+			$columns_left = count( $columns ) - $index - 1;
+			$column_width = 0 === $columns_left ? $remaining : (int) round( $column_ratios[ $index ] * ( $height - $gutter * ( count( $column ) - 1 ) ) );
+			// A column whose gaps outgrow its height comes out at zero or less; keep 1px for it and each column after it so the row fits.
+			$column_width = max( 1, min( $column_width, $remaining - $columns_left ) );
+			$remaining   -= $column_width;
+			$widths[]     = $column_width;
+		}
+
+		return $widths;
 	}
 
 	/**

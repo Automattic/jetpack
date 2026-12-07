@@ -72,6 +72,17 @@ class Main_Features {
 	private const FILTER_GROUPS = array( 'security', 'growth' );
 
 	/**
+	 * The catalog fields `jetpack_my_jetpack_feature_definitions` may change, and the type each must keep.
+	 */
+	private const HOST_FIELDS = array(
+		'description'      => 'string',
+		'long_description' => 'string',
+		'free_highlights'  => 'list',
+		'paid_highlights'  => 'list',
+		'paid_feature'     => 'string',
+	);
+
+	/**
 	 * Whether module metadata proves it can run without either connection.
 	 *
 	 * @since 6.10.0
@@ -92,6 +103,8 @@ class Main_Features {
 	 * only that. `needs_account` repeats the feature module's "Requires User Connection" header.
 	 * `offline_long_description` replaces `long_description` in offline Features.
 	 *
+	 * @since 6.22.0 Applies the `jetpack_my_jetpack_feature_definitions` filter.
+	 *
 	 * @return array<string, array<string, mixed>> Feature definitions keyed by feature slug.
 	 */
 	public static function get_feature_definitions() {
@@ -103,7 +116,7 @@ class Main_Features {
 		$locale = get_user_locale();
 
 		if ( isset( $definitions[ $locale ] ) ) {
-			return $definitions[ $locale ];
+			return self::apply_host_changes( $definitions[ $locale ] );
 		}
 
 		$is_wpcom_platform = ( new Host() )->is_wpcom_platform();
@@ -126,7 +139,7 @@ class Main_Features {
 				),
 				// WordPress.com does not sell the bundles that the history line names.
 				'paid_highlights'  => array_merge(
-					$is_wpcom_platform ? array() : array( __( '30 days of history with VaultPress Backup or Jetpack Security, a full year with Jetpack Complete', 'jetpack-my-jetpack' ) ),
+					$is_wpcom_platform ? array() : array( self::get_activity_log_history_line() ),
 					array( __( 'Filter events by activity type and date range', 'jetpack-my-jetpack' ) )
 				),
 				'delivery'         => array(
@@ -416,6 +429,7 @@ class Main_Features {
 				),
 				'plans'            => array( 'growth', 'pro', 'complete' ),
 				// Every WordPress.com plan can run a paid newsletter; the plan sets the fee.
+				// jetpack-mu-wpcom's WPCOM_Feature_Definitions steps aside on this value: remove it together with the copy branches.
 				'paid_feature'     => $is_wpcom_platform ? 'recurring-payments' : '',
 			),
 			'podcast'           => array(
@@ -629,7 +643,61 @@ class Main_Features {
 			),
 		);
 
-		return $definitions[ $locale ];
+		return self::apply_host_changes( $definitions[ $locale ] );
+	}
+
+	/**
+	 * The catalog with a host's changes, applied on every read so the cache never holds them.
+	 *
+	 * @param array<string, array<string, mixed>> $definitions The catalog, as built.
+	 * @return array<string, array<string, mixed>> The catalog's slugs, with any valid host values.
+	 */
+	private static function apply_host_changes( array $definitions ) {
+		static $applying = false;
+
+		if ( $applying || ! has_filter( 'jetpack_my_jetpack_feature_definitions' ) ) {
+			return $definitions;
+		}
+
+		$applying = true;
+		try {
+			/**
+			 * Filters the My Jetpack › Features catalog, so a host can describe a feature the way it sells it.
+			 *
+			 * Only `description`, `long_description`, `paid_feature` ('' for none) and the string lists `free_highlights` and
+			 * `paid_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
+			 * Runs on every read of the catalog, so a callback should do no lookups. A read of My Jetpack's features or products from inside it gets the catalog as built.
+			 *
+			 * @since 6.22.0
+			 *
+			 * @param array<string, array<string, mixed>> $definitions Feature definitions keyed by feature slug, as Main_Features::get_feature_definitions() describes them.
+			 */
+			$filtered = apply_filters( 'jetpack_my_jetpack_feature_definitions', $definitions );
+		} finally {
+			$applying = false;
+		}
+
+		if ( ! is_array( $filtered ) ) {
+			return $definitions;
+		}
+
+		foreach ( array_keys( $definitions ) as $slug ) {
+			if ( ! is_array( $filtered[ $slug ] ?? null ) ) {
+				continue;
+			}
+
+			foreach ( self::HOST_FIELDS as $field => $type ) {
+				$value = $filtered[ $slug ][ $field ] ?? null;
+
+				if ( 'string' === $type && is_string( $value ) ) {
+					$definitions[ $slug ][ $field ] = $value;
+				} elseif ( 'list' === $type && is_array( $value ) && array_filter( $value, 'is_string' ) === $value ) {
+					$definitions[ $slug ][ $field ] = array_values( $value );
+				}
+			}
+		}
+
+		return $definitions;
 	}
 
 	/**
@@ -684,13 +752,23 @@ class Main_Features {
 		 * @since 6.16.0 No longer reads `manage_url`; a feature's manage link is always My Jetpack's own.
 		 * @since 6.19.0 Also asked for the purchase links of the feature's product, with the Overview as `back_url`.
 		 * @since 6.20.0 An empty `url` offers nothing to buy.
+		 * @since 6.21.0 Passes `source`, which names My Jetpack as the origin of the link.
 		 *
 		 * @param array  $upgrade          `path` (a My Jetpack route) and `name` (the product sold), both empty when nothing is,
-		 *                                 and `back_url`, the admin page the link is on, for a host flow to return to.
+		 *                                 `back_url`, the admin page the link is on, for a host flow to return to,
+		 *                                 and `source`, where the link comes from, for a host to attribute a purchase.
 		 * @param string $slug             The My Jetpack feature slug.
 		 * @param bool   $site_has_feature Whether the site already has the feature.
 		 */
-		$filtered = apply_filters( 'jetpack_feature_upgrade', $upgrade + array( 'back_url' => admin_url( 'admin.php?page=my-jetpack' . $back_route ) ), $slug, $site_has_feature );
+		$filtered = apply_filters(
+			'jetpack_feature_upgrade',
+			$upgrade + array(
+				'back_url' => admin_url( 'admin.php?page=my-jetpack' . $back_route ),
+				'source'   => 'my-jetpack',
+			),
+			$slug,
+			$site_has_feature
+		);
 
 		if ( ! is_array( $filtered ) ) {
 			return $upgrade;
@@ -721,6 +799,30 @@ class Main_Features {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Let a host send a feature's documentation link to its own support site.
+	 *
+	 * @param string $docs_url The catalog's documentation URL.
+	 * @param string $slug     The My Jetpack feature slug.
+	 * @return string The host's address when it is a web address, else the catalog's.
+	 */
+	private static function filter_docs_url( $docs_url, $slug ) {
+		/**
+		 * Filters where a feature's documentation link goes, so a host can send it to its own support site.
+		 *
+		 * @since 6.21.0
+		 *
+		 * @param string $docs_url The documentation URL of the feature, Jetpack's by default.
+		 * @param string $slug     The My Jetpack feature slug.
+		 */
+		$filtered = apply_filters( 'jetpack_my_jetpack_feature_docs_url', $docs_url, $slug );
+
+		// An address that doesn't survive sanitizing keeps the catalog's link.
+		$url = is_string( $filtered ) ? esc_url_raw( $filtered, array( 'http', 'https' ) ) : '';
+
+		return '' !== $url ? $url : $docs_url;
 	}
 
 	/**
@@ -1213,11 +1315,53 @@ class Main_Features {
 	 * Settings that have no module but open in the settings panel, for the current user on this site.
 	 *
 	 * @since 6.18.0
+	 * @since 6.21.0 Also lists a setting the plan lacks wherever the host sells one that includes it, with `upgrade`.
 	 *
-	 * @return array[] Entries with `slug`, `name`, `description` and `status` (`active`, `inactive` or `needs-setup`) keys.
+	 * @return array[] Entries with `slug`, `name`, `description` and `status` (`active`, `inactive` or `needs-setup`) keys,
+	 *                 and `upgrade` (`path`, `name` and the host's `url`) on one the plan lacks.
 	 */
 	public static function get_settings_entries() {
-		return Google_Analytics_Settings::is_available() ? array( Google_Analytics_Settings::get_entry() ) : array();
+		if ( Google_Analytics_Settings::is_available() ) {
+			return array( Google_Analytics_Settings::get_entry() );
+		}
+
+		$upgrade = self::get_google_analytics_upgrade();
+
+		return null === $upgrade ? array() : array( Google_Analytics_Settings::get_upgrade_entry( $upgrade ) );
+	}
+
+	/**
+	 * Whether Features lists Google Analytics with an Upgrade for the current user, which replaces Jetpack › Settings' upsell.
+	 *
+	 * @since 6.22.0
+	 *
+	 * @return bool
+	 */
+	public static function offers_google_analytics_upgrade() {
+		return null !== self::get_google_analytics_upgrade();
+	}
+
+	/**
+	 * The upgrade the Google Analytics row offers on a plan without it.
+	 *
+	 * @return array|null The host's upgrade, or null where Features offers none.
+	 */
+	private static function get_google_analytics_upgrade() {
+		if ( ! Google_Analytics_Settings::is_upgradable() ) {
+			return null;
+		}
+
+		// No Jetpack plan includes it, so the row shows only where the host sells one that does: an empty `url` sells nothing.
+		$upgrade = self::filter_upgrade(
+			array(
+				'path' => '',
+				'name' => '',
+			),
+			Google_Analytics_Settings::SLUG,
+			false
+		);
+
+		return empty( $upgrade['url'] ) ? null : $upgrade;
 	}
 
 	/**
@@ -1305,7 +1449,7 @@ class Main_Features {
 				// The filter pills' categories, kept when those bundles go off sale and drop out of `plans`.
 				'groups'           => array_values( array_intersect( array_merge( $definition['plans'] ?? array(), $definition['also_included_in'] ?? array() ), self::FILTER_GROUPS ) ),
 				'info_url'         => $definition['info_url'],
-				'docs_url'         => $definition['docs_url'],
+				'docs_url'         => self::filter_docs_url( $definition['docs_url'], $slug ),
 				// Join keys: the UI reads live state from the module and plugin it names,
 				// so the catalog never ships a status of its own.
 				'product'          => $definition['product'] ?? '',
@@ -1313,7 +1457,8 @@ class Main_Features {
 				// Read even without Jetpack, whose module list would otherwise say so.
 				'needs_account'    => ! empty( $definition['needs_account'] ),
 			);
-			if ( 'activity-log' === $slug && ! $local && ! ( new Host() )->is_wpcom_platform() ) {
+			// Only the catalog's own line follows pricing: a host may have replaced or removed it.
+			if ( 'activity-log' === $slug && ! $local && self::get_activity_log_history_line() === ( $feature['paid_highlights'][0] ?? null ) ) {
 				if ( true === ( Products\Pro::get_pricing_for_ui()['catalog_available'] ?? false ) ) {
 					$feature['paid_highlights'][0] = __( '30 days of history with VaultPress Backup or Jetpack Pro, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
 				} elseif ( false === ( Products\Security::get_pricing_for_ui()['available'] ?? null ) ) {
@@ -1334,6 +1479,15 @@ class Main_Features {
 		);
 
 		return $features;
+	}
+
+	/**
+	 * The Activity Log history line the catalog lists, which get_features() swaps for the bundles on sale.
+	 *
+	 * @return string
+	 */
+	private static function get_activity_log_history_line() {
+		return __( '30 days of history with VaultPress Backup or Jetpack Security, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
 	}
 
 	/**

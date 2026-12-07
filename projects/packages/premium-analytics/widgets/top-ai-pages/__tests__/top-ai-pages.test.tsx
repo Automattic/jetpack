@@ -6,12 +6,13 @@ import {
 	queryClient,
 	type ReportParams,
 } from '@jetpack-premium-analytics/data';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
 import TopAiPages from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -58,13 +59,152 @@ describe( 'TopAiPages', () => {
 			'href',
 			'https://example.com/about'
 		);
-		expect( mockApiFetch ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				path: expect.stringMatching(
-					/template=top-ai-urls.*table=rollup|table=rollup.*template=top-ai-urls/
-				),
-			} )
+	} );
+
+	describe( 'with a comparison period', () => {
+		// `edge-bot-requests-by-url` answers only the URLs that had requests in the window.
+		const BY_URL_RESPONSE = [
+			{ url: '/blog/caf%C3%A9', ai_requests: '150', blocked_requests: '9' },
+			{ url: '/about', ai_requests: '120', blocked_requests: '0' },
+		];
+
+		beforeEach( () => {
+			mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+				Promise.resolve(
+					path.includes( 'template=edge-bot-requests-by-url' ) ? BY_URL_RESPONSE : URLS_RESPONSE
+				)
+			);
+		} );
+
+		function byUrlPath() {
+			const path = mockApiFetch.mock.calls
+				.map( ( [ call ] ) => call.path as string )
+				.find( candidate => candidate.includes( 'template=edge-bot-requests-by-url' ) );
+			return decodeURIComponent( path ?? '' );
+		}
+
+		it( 'counts the listed pages in the comparison period and shows the change on each', async () => {
+			renderWidget( getDefaultQueryParams( true, 'last-7-days' ) );
+
+			await expect(
+				screen.findByRole( 'link', { name: /\/blog\/café/ } )
+			).resolves.toBeInTheDocument();
+			const cafe = screen.getAllByRole( 'listitem' )[ 0 ];
+			expect( within( cafe ).getByText( '/blog/café' ) ).toBeInTheDocument();
+			expect( within( cafe ).getByText( '+100%' ) ).toBeVisible();
+			expect( byUrlPath() ).toMatch(
+				/urls\[0\]=\/blog\/caf%C3%A9&urls\[1\]=\/about&urls\[2\]=\/robots\.txt/
+			);
+		} );
+
+		it( 'counts every day of the comparison period when the selected week reads the raw table', async () => {
+			jest.setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
+			const reportParams = getDefaultQueryParams( true, 'last-7-days' );
+			const lastCompareDay = Date.parse( `${ reportParams.compare_to?.slice( 0, 10 ) }T00:00:00Z` );
+			const comparisonEnd = new Date( lastCompareDay + 24 * 60 * 60 * 1000 )
+				.toISOString()
+				.slice( 0, 10 );
+
+			renderWidget( reportParams );
+
+			await expect( screen.findByText( '+100%' ) ).resolves.toBeVisible();
+			expect( byUrlPath() ).toContain( `end=${ comparisonEnd }` );
+		} );
+
+		it( 'drops the changes when the comparison is turned off', async () => {
+			const { rerender } = renderWidget( getDefaultQueryParams( true, 'last-7-days' ) );
+			await expect( screen.findByText( '+100%' ) ).resolves.toBeVisible();
+
+			rerender(
+				<TopAiPages
+					attributes={ { reportParams: getDefaultQueryParams( false, 'last-7-days' ) } }
+				/>
+			);
+
+			expect( screen.getByText( '/robots.txt' ) ).toBeInTheDocument();
+			expect( screen.queryByText( '+100%' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'shows no change from the previous range while the new comparison loads', async () => {
+			const week = getDefaultQueryParams( true, 'last-7-days' );
+			const month = getDefaultQueryParams( true, 'last-30-days' );
+			const monthComparisonStart = `start=${ month.compare_from?.slice( 0, 10 ) }`;
+			const monthComparison = new Promise( () => {} );
+			mockApiFetch.mockImplementation( ( { path }: { path: string } ) => {
+				if ( ! path.includes( 'template=edge-bot-requests-by-url' ) ) {
+					return Promise.resolve( URLS_RESPONSE );
+				}
+				return path.includes( monthComparisonStart )
+					? monthComparison
+					: Promise.resolve( BY_URL_RESPONSE );
+			} );
+
+			const { rerender } = renderWidget( week );
+			await expect( screen.findByText( '+100%' ) ).resolves.toBeVisible();
+			rerender( <TopAiPages attributes={ { reportParams: month } } /> );
+			await waitFor( () =>
+				expect(
+					mockApiFetch.mock.calls.some( ( [ call ] ) =>
+						( call.path as string ).includes( monthComparisonStart )
+					)
+				).toBe( true )
+			);
+
+			expect( screen.getByText( '/robots.txt' ) ).toBeInTheDocument();
+			expect( screen.queryByText( '+100%' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'counts only the new period’s pages in the comparison period after the range changes', async () => {
+			const week = getDefaultQueryParams( true, 'last-7-days' );
+			const month = getDefaultQueryParams( true, 'last-30-days' );
+			const monthStart = `start=${ month.from?.slice( 0, 10 ) }`;
+			mockApiFetch.mockImplementation( ( { path }: { path: string } ) => {
+				if ( path.includes( 'template=edge-bot-requests-by-url' ) ) {
+					return Promise.resolve( BY_URL_RESPONSE );
+				}
+				return Promise.resolve(
+					path.includes( monthStart ) ? [ { url: '/new-page', ai_requests: '50' } ] : URLS_RESPONSE
+				);
+			} );
+
+			const { rerender } = renderWidget( week );
+			await expect( screen.findByText( '+100%' ) ).resolves.toBeVisible();
+			rerender( <TopAiPages attributes={ { reportParams: month } } /> );
+			await expect( screen.findByText( '/new-page' ) ).resolves.toBeInTheDocument();
+
+			const monthComparisonStart = `start=${ month.compare_from?.slice( 0, 10 ) }`;
+			const monthComparisonPaths = mockApiFetch.mock.calls
+				.map( ( [ call ] ) => decodeURIComponent( call.path as string ) )
+				.filter(
+					path =>
+						path.includes( 'template=edge-bot-requests-by-url' ) &&
+						path.includes( monthComparisonStart )
+				);
+			expect( monthComparisonPaths ).toHaveLength( 1 );
+			expect( monthComparisonPaths[ 0 ] ).toContain( 'urls[0]=/new-page' );
+			expect( monthComparisonPaths[ 0 ] ).not.toContain( '/about' );
+		} );
+	} );
+
+	it( 'links its footer to the AI pages report', () => {
+		const { declaredLink } = renderWithActionsHost(
+			<TopAiPages attributes={ { reportParams: getDefaultQueryParams() } } />
 		);
+
+		expect( decodeURIComponent( declaredLink( 'view-all' )?.href ?? '' ) ).toContain(
+			'/reports/ai-pages'
+		);
+	} );
+
+	it( "keeps only the CSV on a company's page, since the report would list every company's pages", async () => {
+		const { declaredLink, findDeclaredAction } = renderWithActionsHost(
+			<TopAiPages
+				attributes={ { reportParams: { ...getDefaultQueryParams(), company: 'openai' } } }
+			/>
+		);
+
+		await findDeclaredAction( 'download-csv' );
+		expect( declaredLink( 'view-all' ) ).toBeUndefined();
 	} );
 
 	it( 'shows the shared empty state rather than an empty list', async () => {

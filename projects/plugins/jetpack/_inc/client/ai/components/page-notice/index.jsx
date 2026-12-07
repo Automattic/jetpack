@@ -1,9 +1,11 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
 import { ConnectionError } from '@automattic/jetpack-connection';
+import { CONNECTION_FROM } from '@automattic/jetpack-connection/connection-from';
 import { speak } from '@wordpress/a11y';
 import { useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
+import { getAccountConnectionUrl, getSiteConnectionUrl } from '../../connect-url';
 import { GATED_VIEWS } from '../../constants';
 
 // Listed in the order getPageNoticeState resolves them.
@@ -24,7 +26,7 @@ const PAGE_NOTICE_STATES = {
  *
  * @param {object}  options                      - Options.
  * @param {string}  options.view                 - The view being rendered.
- * @param {number}  [options.blogId]             - Site's blog ID; falsy when not connected.
+ * @param {number}  [options.blogId]             - Site's blog ID; falsy when not registered.
  * @param {boolean} [options.isUserConnected]    - Whether this user's account is linked.
  * @param {boolean} [options.isConnected]        - Whether the site has a connected owner.
  * @param {boolean} [options.isOfflineMode]      - Whether the site is in offline mode.
@@ -117,8 +119,14 @@ function getSiteDisconnectedAction( pageData ) {
 		};
 	}
 
+	const from = CONNECTION_FROM.jetpackAiHubNoticeSite;
+
+	// The direct link bounces a viewer who is already linked straight back; My Jetpack's screen re-authorizes them.
 	return {
-		href: pageData.userConnectionUrl,
+		href:
+			pageData.blogId && pageData.isUserConnected === false
+				? getAccountConnectionUrl( from, pageData )
+				: getSiteConnectionUrl( from, pageData ),
 		label: __( 'Connect Jetpack', 'jetpack' ),
 	};
 }
@@ -179,7 +187,7 @@ function getNoticeContent( state, pageData ) {
 			return {
 				title: __( 'Your WordPress.com account isn’t connected.', 'jetpack' ),
 				action: {
-					href: pageData.userConnectionUrl,
+					href: getAccountConnectionUrl( CONNECTION_FROM.jetpackAiHubNoticeUser, pageData ),
 					label: __( 'Connect account', 'jetpack' ),
 				},
 			};
@@ -211,7 +219,9 @@ function getNoticeContent( state, pageData ) {
  * @param {object}      props                     - Component props.
  * @param {string|null} props.state               - The resolved state, from getPageNoticeState.
  * @param {string}      [props.masterForcedOff]   - Which hook custom code used to hold AI off.
- * @param {string}      [props.userConnectionUrl] - Where this host links an account.
+ * @param {number}      [props.blogId]            - Site's blog ID; falsy when not registered.
+ * @param {boolean}     [props.isUserConnected]   - Whether this user's account is linked.
+ * @param {string}      [props.userConnectionUrl] - My Jetpack's connection screen, or the host's own page.
  * @param {string}      [props.manageUrl]         - Where this host manages the AI module.
  * @param {boolean}     [props.hasMyJetpack]      - Whether My Jetpack is loaded on this host.
  * @param {boolean}     [props.canConnectSite]    - Whether this user may connect the site.
@@ -236,7 +246,11 @@ export default function PageNotice( props ) {
 	if ( state === PAGE_NOTICE_STATES.CONNECTION_ERROR ) {
 		return (
 			<div className="jetpack-ai-admin__page-notice">
-				<ConnectionError trackingContext="jetpack-ai" />
+				<ConnectionError
+					trackingContext="jetpack-ai"
+					reconnectFrom={ CONNECTION_FROM.jetpackAiHubNoticeReconnect }
+					reconnectRedirectUrl={ window.location.href }
+				/>
 			</div>
 		);
 	}

@@ -1,7 +1,13 @@
 /**
  * Internal dependencies
  */
-import { edgeTable, edgeWindow, isEdgeWindowTooLong, type EdgeScopeParams } from './edge-window';
+import {
+	edgeCompanyFilter,
+	edgeTable,
+	edgeWindow,
+	isEdgeWindowTooLong,
+	type EdgeScopeParams,
+} from './edge-window';
 import {
 	statsProxyQuery,
 	type StatsReportParams,
@@ -29,6 +35,7 @@ export const statsBotActivityQuery = (
 			end,
 			table: start && end ? edgeTable( start, end ) : undefined,
 			...( params.url ? { url: params.url } : {} ),
+			...edgeCompanyFilter( params ),
 		},
 		sanitizer: 'botActivity',
 		enabled: !! ( start && end ) && ! isEdgeWindowTooLong( params ),

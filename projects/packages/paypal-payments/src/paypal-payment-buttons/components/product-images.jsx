@@ -21,7 +21,7 @@ import { MAX_PRODUCT_IMAGES, mediaName } from '../utils/images';
 const helpProductImages = sprintf(
 	/* translators: %d: maximum number of product images */
 	__(
-		'Add up to %d product images to your product checkout page. JPEG, PNG, BMP or TIFF. 12 MB per file.',
+		'Add up to %d product images to your product checkout page. JPEG, PNG or BMP. 12 MB per file.',
 		'jetpack-paypal-payments'
 	),
 	MAX_PRODUCT_IMAGES

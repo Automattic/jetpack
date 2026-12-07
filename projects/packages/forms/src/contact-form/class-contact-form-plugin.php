@@ -234,6 +234,7 @@ class Contact_Form_Plugin {
 			add_action( 'wp_ajax_feedback_export', array( $this, 'download_feedback_as_csv' ) );
 			add_action( 'wp_ajax_create_new_form', array( $this, 'create_new_form' ) );
 			add_action( 'wp_ajax_grunion_export_to_gdrive', array( $this, 'export_to_gdrive' ) );
+			Response_Export_Link::init();
 		}
 		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
 		// Priority 1000: after Dashboard::add_admin_submenu() (999) registers the Forms submenu,
@@ -2792,7 +2793,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Exports notes left on responses, which core's comment exporter skips because of their comment type.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param string $email Email address.
 	 * @param int    $page  Page to export.
@@ -2805,7 +2806,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Anonymizes notes left on responses, which core's comment eraser skips because of their comment type.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param string $email Email address.
 	 * @param int    $page  Page to erase.
@@ -3382,7 +3383,7 @@ class Contact_Form_Plugin {
 			check_admin_referer( 'feedback_export', 'feedback_export_nonce_gdrive' );
 		}
 
-		if ( ! current_user_can( 'export' ) ) {
+		if ( ! self::user_can_export() ) {
 			return null;
 		}
 
@@ -3401,9 +3402,9 @@ class Contact_Form_Plugin {
 		if ( ! empty( $_POST['after'] ) && ! empty( $_POST['before'] ) ) {
 			$before      = sanitize_text_field( wp_unslash( $_POST['before'] ) );
 			$after       = sanitize_text_field( wp_unslash( $_POST['after'] ) );
-			$after_time  = strtotime( $after );
-			$before_time = strtotime( $before );
-			if ( $after_time && $before_time && $after_time < $before_time ) {
+			$after_date  = self::parse_export_date( $after );
+			$before_date = self::parse_export_date( $before );
+			if ( $after_date && $before_date && $after_date < $before_date ) {
 				$filters['after']  = $after;
 				$filters['before'] = $before;
 			}
@@ -3425,6 +3426,32 @@ class Contact_Form_Plugin {
 	}
 
 	/**
+	 * Whether a user may export responses, which hold the personal data of everyone who wrote in.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param int|null $user_id User to check. Defaults to the current user.
+	 *
+	 * @return bool
+	 */
+	public static function user_can_export( $user_id = null ) {
+		return null === $user_id ? current_user_can( 'export' ) : user_can( (int) $user_id, 'export' );
+	}
+
+	/**
+	 * Reads an export date filter in site time, unless the date names its own timezone.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param mixed $date Any format strtotime() accepts.
+	 *
+	 * @return \DateTime|false False when the date is empty or unreadable.
+	 */
+	public static function parse_export_date( $date ) {
+		return is_string( $date ) && '' !== $date ? date_create( $date, wp_timezone() ) : false;
+	}
+
+	/**
 	 * Returns the IDs of the responses an export covers, oldest first.
 	 *
 	 * Does no permission checks; callers must.
@@ -3437,23 +3464,41 @@ class Contact_Form_Plugin {
 	 *     @type int    $form     Only responses to the form on this post ID.
 	 *     @type string $status   'spam' or 'trash'; anything else exports the inbox.
 	 *     @type string $search   Search term.
-	 *     @type string $after    Only responses after this date; any format strtotime() accepts.
-	 *     @type string $before   Only responses before this date; any format strtotime() accepts.
+	 *     @type string $after    Only responses after this date; see parse_export_date().
+	 *     @type string $before   Only responses before this date; see parse_export_date().
 	 *     @type int[]  $selected Only these response IDs.
 	 *     @type int    $source   Only responses from this source post ID.
+	 *     @type bool   $exclude_test_responses Leave out responses flagged as form preview tests.
 	 * }
 	 *
 	 * @return int[]
 	 */
 	public function get_export_feedback_ids( $filters = array() ) {
+		return array_map( 'intval', $this->query_export_feedback( $filters )['posts'] );
+	}
+
+	/**
+	 * Runs the export's response query.
+	 *
+	 * @param array $filters   See get_export_feedback_ids().
+	 * @param array $overrides WP_Query arguments that replace the export's own.
+	 *
+	 * @return array{posts: array, found: int} The query's result, and how many rows match when the query counts them.
+	 */
+	private function query_export_feedback( $filters, $overrides = array() ) {
 		$args = array(
-			'posts_per_page'   => -1,
-			'post_type'        => Feedback::POST_TYPE,
-			'post_status'      => array( 'publish', 'draft' ),
-			'order'            => 'ASC',
-			'fields'           => 'ids',
-			'suppress_filters' => false,
-			'date_query'       => array(),
+			'posts_per_page'      => -1,
+			'post_type'           => Feedback::POST_TYPE,
+			'post_status'         => array( 'publish', 'draft' ),
+			'orderby'             => 'date',
+			'order'               => 'ASC',
+			'fields'              => 'ids',
+			'suppress_filters'    => false,
+			'ignore_sticky_posts' => true,
+			'no_found_rows'       => true,
+			// An export's ID list can be too large for one object cache entry.
+			'cache_results'       => false,
+			'date_query'          => array(),
 		);
 
 		if ( ! empty( $filters['form'] ) ) {
@@ -3468,17 +3513,29 @@ class Contact_Form_Plugin {
 			$args['s'] = $filters['search'];
 		}
 
-		// date_query expects date strings/arrays, not timestamps.
+		// date_query compares with post_date, which is in site time; a date with no timezone already is.
 		foreach ( array( 'after', 'before' ) as $bound ) {
-			$time = ! empty( $filters[ $bound ] ) ? strtotime( $filters[ $bound ] ) : false;
-			if ( $time ) {
-				$args['date_query'][ $bound ] = gmdate( 'Y-m-d H:i:s', $time );
+			$date = self::parse_export_date( $filters[ $bound ] ?? '' );
+			if ( $date ) {
+				$args['date_query'][ $bound ] = $date->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' );
 			}
 		}
 
-		if ( ! empty( $filters['selected'] ) ) {
-			$args['include'] = array_filter( array_map( 'intval', (array) $filters['selected'] ) );
+		$selected = ! empty( $filters['selected'] ) ? array_filter( array_map( 'intval', (array) $filters['selected'] ) ) : array();
+		if ( $selected ) {
+			$args['post__in'] = $selected;
 		}
+
+		if ( ! empty( $filters['exclude_test_responses'] ) ) {
+			$args['meta_query'] = array(
+				array(
+					'key'     => Feedback::IS_TEST_META_KEY,
+					'compare' => 'NOT EXISTS',
+				),
+			);
+		}
+
+		$args = array_merge( $args, $overrides );
 
 		$source_id = ! empty( $filters['source'] ) ? absint( $filters['source'] ) : 0;
 		$join_cb   = null;
@@ -3505,8 +3562,9 @@ class Contact_Form_Plugin {
 			add_filter( 'posts_where', $where_cb, 10, 2 );
 		}
 
+		$query = new \WP_Query();
 		try {
-			$feedbacks = get_posts( $args );
+			$feedbacks = $query->query( $args );
 		} finally {
 			if ( is_callable( $join_cb ) ) {
 				remove_filter( 'posts_join', $join_cb, 10 );
@@ -3516,7 +3574,10 @@ class Contact_Form_Plugin {
 			}
 		}
 
-		return array_map( 'intval', $feedbacks );
+		return array(
+			'posts' => $feedbacks,
+			'found' => (int) $query->found_posts,
+		);
 	}
 
 	/**
@@ -3530,26 +3591,37 @@ class Contact_Form_Plugin {
 			return;
 		}
 
-		$export = $this->prepare_export( $request['ids'], $request['include_test_responses'] );
+		$form_id = ! empty( $post_data['post'] ) && $post_data['post'] !== 'all' ? (int) $post_data['post'] : 0;
+		if ( $this->stream_export_csv( $request['ids'], $request['include_test_responses'], $form_id ) ) {
+			exit( 0 );
+		}
+	}
+
+	/**
+	 * Sends responses to the browser as a CSV file download.
+	 *
+	 * Does no permission checks; callers must.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param int[] $feedback_ids           Feedback IDs to export.
+	 * @param bool  $include_test_responses Whether to include responses submitted from form preview.
+	 * @param int   $form_id                The post the form lives on, used to name the file. 0 for all forms.
+	 *
+	 * @return int Number of responses sent. Sends nothing when no response qualifies.
+	 */
+	public function stream_export_csv( $feedback_ids, $include_test_responses, $form_id = 0 ) {
+		$export = $this->prepare_export( $feedback_ids, $include_test_responses );
 		$rows   = $this->get_prepared_export_rows( $export );
 		if ( ! $rows->valid() ) {
-			return;
+			return 0;
 		}
 
-		// Check if we want to download all the feedbacks or just a certain contact form
-		if ( ! empty( $post_data['post'] ) && $post_data['post'] !== 'all' ) {
-			$filename = sprintf(
-				'%s - %s.csv',
-				Util::get_export_filename( get_the_title( (int) $post_data['post'] ) ),
-				gmdate( 'Y-m-d H:i' )
-			);
-		} else {
-			$filename = sprintf(
-				'%s - %s.csv',
-				Util::get_export_filename(),
-				gmdate( 'Y-m-d H:i' )
-			);
-		}
+		$filename = sprintf(
+			'%s - %s.csv',
+			$form_id ? Util::get_export_filename( get_the_title( $form_id ) ) : Util::get_export_filename(),
+			gmdate( 'Y-m-d H:i' )
+		);
 
 		// Forces the download of the CSV instead of echoing
 		header( 'Content-Disposition: attachment; filename=' . $filename );
@@ -3560,11 +3632,74 @@ class Contact_Form_Plugin {
 		header( 'X-Jetpack-Forms-Export-Count: ' . count( $export['ids'] ) );
 
 		$output = fopen( 'php://output', 'w' );
-		$this->write_export_csv( $output, $rows );
+		$count  = $this->write_export_csv( $output, $rows );
 		fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 
 		$this->record_tracks_event( 'forms_export_responses', array( 'format' => 'csv' ) );
-		exit( 0 );
+		return $count;
+	}
+
+	/**
+	 * Counts the responses an export covers and lists the forms they came from.
+	 *
+	 * Does no permission checks; callers must.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @param array $filters   See get_export_feedback_ids().
+	 * @param int   $max_forms Most form IDs to return.
+	 *
+	 * @return array{count: int, form_ids: int[], forms_total: int} Form IDs are the posts the forms live on.
+	 */
+	public function get_export_summary( $filters = array(), $max_forms = 50 ) {
+		$count = $this->query_export_feedback(
+			$filters,
+			array(
+				'posts_per_page' => 1,
+				'no_found_rows'  => false,
+				'orderby'        => 'none',
+			)
+		)['found'];
+		if ( 0 === $count ) {
+			return array(
+				'count'       => 0,
+				'form_ids'    => array(),
+				'forms_total' => 0,
+			);
+		}
+
+		$group_by_form = static function ( $groupby, $query ) {
+			global $wpdb;
+			return Feedback::POST_TYPE === $query->get( 'post_type' ) ? "{$wpdb->posts}.post_parent" : $groupby;
+		};
+		// Strict SQL modes refuse a selected column that is neither grouped nor aggregated.
+		$one_row_per_form = static function ( $fields, $query ) {
+			global $wpdb;
+			return Feedback::POST_TYPE === $query->get( 'post_type' ) ? "MIN({$wpdb->posts}.ID) AS ID, {$wpdb->posts}.post_parent" : $fields;
+		};
+		add_filter( 'posts_groupby', $group_by_form, 10, 2 );
+		add_filter( 'posts_fields', $one_row_per_form, 10, 2 );
+		try {
+			$forms = $this->query_export_feedback(
+				$filters,
+				array(
+					'fields'              => 'id=>parent',
+					'posts_per_page'      => (int) $max_forms,
+					'no_found_rows'       => false,
+					'post_parent__not_in' => array( 0 ),
+					'orderby'             => 'parent',
+				)
+			);
+		} finally {
+			remove_filter( 'posts_groupby', $group_by_form, 10 );
+			remove_filter( 'posts_fields', $one_row_per_form, 10 );
+		}
+
+		return array(
+			'count'       => $count,
+			'form_ids'    => array_values( array_unique( array_map( 'intval', $forms['posts'] ) ) ),
+			'forms_total' => $forms['found'],
+		);
 	}
 
 	/**
@@ -4035,7 +4170,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Only people who can manage responses can leave notes, so spam and trash verdicts don't apply.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param int|string|\WP_Error $approved    The approval status.
 	 * @param array                $commentdata Comment data.
@@ -4054,7 +4189,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Core's REST API only accepts core types on create, and Akismet sets its REST verdict after the approval check.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param array|\WP_Error $commentdata Comment data.
 	 * @return array|\WP_Error
@@ -4077,7 +4212,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Notes don't appear in wp-admin's Spam view, so Akismet would otherwise delete them unseen.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param string      $new_status New comment status.
 	 * @param string      $old_status Previous comment status.
@@ -4094,7 +4229,7 @@ class Contact_Form_Plugin {
 	 *
 	 * This keeps them out of the Comments screen, its counts, and the Activity dashboard widget.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param \WP_Comment_Query $query Comment query.
 	 */
@@ -4111,7 +4246,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Keep notes off the Comments screen even when its URL asks for their type, as core does for its `note` type.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param array $args Comments list table query arguments.
 	 * @return array
@@ -4125,7 +4260,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Don't email moderators about notes, which are held by design rather than awaiting review.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param bool $maybe_notify Whether to notify the moderators.
 	 * @param int  $comment_id   Comment ID.
@@ -4443,7 +4578,7 @@ class Contact_Form_Plugin {
 	 * @return bool True if the request is valid, false otherwise.
 	 */
 	public function validate_export_to_gdrive_request( $post_data ) {
-		if ( ! current_user_can( 'export' ) ) {
+		if ( ! self::user_can_export() ) {
 			return false;
 		}
 

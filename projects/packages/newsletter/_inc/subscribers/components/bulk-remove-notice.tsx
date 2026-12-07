@@ -6,6 +6,7 @@ import { isBulkRemoveActive } from '../data/use-bulk-remove';
 import { isNarrowed } from '../lib/bulk-remove-scope';
 import type { BulkRemoveJob } from '../data/types';
 import type { JSX } from 'react';
+import './bulk-remove-notice.scss';
 
 // A finished removal stays on the screen for a day, so someone who left the page sees how it went.
 const SHOW_FINISHED_FOR_SECONDS = 24 * 60 * 60;
@@ -40,6 +41,7 @@ function writeDismissed( jobId: number ): void {
 
 type Props = {
 	job: BulkRemoveJob | null;
+	enabled?: boolean;
 };
 
 /**
@@ -47,11 +49,12 @@ type Props = {
  * many subscribers are left. Shows the site's running removal on load too, so leaving the page
  * and coming back keeps the progress.
  *
- * @param props     - Component props.
- * @param props.job - The current or latest removal, from the status route.
+ * @param props         - Component props.
+ * @param props.job     - The current or latest removal, from the status route.
+ * @param props.enabled - Whether the site can start a removal.
  * @return Notice, or null when there is nothing to show.
  */
-export default function BulkRemoveNotice( { job }: Props ): JSX.Element | null {
+export default function BulkRemoveNotice( { job, enabled = false }: Props ): JSX.Element | null {
 	const [ dismissed, setDismissed ] = useState( readDismissed );
 	const dismiss = useCallback( () => {
 		if ( job ) {
@@ -67,7 +70,7 @@ export default function BulkRemoveNotice( { job }: Props ): JSX.Element | null {
 	const matching = isNarrowed( job.filters ?? [], job.search ?? '' );
 	const total = job.total;
 
-	if ( isBulkRemoveActive( job ) ) {
+	if ( isBulkRemoveActive( job ) && ! job.stalled ) {
 		// `total` stays 0 until the backup is written. Removing everyone removes the whole list, so
 		// its size from before can stand in; a filtered removal has no count until then.
 		const expected = total || ( matching ? 0 : ( job.counts_before?.total ?? 0 ) );
@@ -114,8 +117,9 @@ export default function BulkRemoveNotice( { job }: Props ): JSX.Element | null {
 						value={ total ? processed : null }
 						max={ total || 1 }
 						aria-label={ __( 'Subscriber removal progress', 'jetpack-newsletter' ) }
+						className="jetpack-newsletter__bulk-remove-progress"
 					>
-						<Progress.Track>
+						<Progress.Track className="jetpack-newsletter__bulk-remove-track">
 							<Progress.Indicator />
 						</Progress.Track>
 						<Progress.Value>
@@ -199,14 +203,16 @@ export default function BulkRemoveNotice( { job }: Props ): JSX.Element | null {
 		formatNumber( job.removed ),
 		formatNumber( total )
 	);
+	const canRestart = enabled && job.status !== 'stopped' && ! job.stalled;
 	return (
 		<Notice.Root intent="error" className="jetpack-newsletter__bulk-remove-notice">
 			<Notice.Description>
-				{ stoppedLine }{ ' ' }
-				{ __(
-					'You can start it again from the menu above, or contact support if it keeps stopping.',
-					'jetpack-newsletter'
-				) }
+				{ stoppedLine }
+				{ canRestart &&
+					` ${ __(
+						'You can start it again from the menu above, or contact support if it keeps stopping.',
+						'jetpack-newsletter'
+					) }` }
 			</Notice.Description>
 			<Notice.CloseIconButton onClick={ dismiss } />
 		</Notice.Root>

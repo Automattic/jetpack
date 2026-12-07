@@ -156,7 +156,7 @@ export function buildRequestData( attributes, usesVariantPricing ) {
 							),
 						}
 					: {} ),
-				...( adjustableQuantity && maxQuantity > 1
+				...( adjustableQuantity && maxQuantity >= 1
 					? { adjustable_quantity: { maximum: parseInt( maxQuantity, 10 ) } }
 					: {} ),
 				...( customerNotes?.length > 0
