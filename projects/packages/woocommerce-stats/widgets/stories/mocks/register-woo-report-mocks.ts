@@ -286,7 +286,9 @@ export function forceWooReportStates(
 
 			if ( unmatched.length > 0 ) {
 				throw new Error(
-					`No request matched the forced report path "${ unmatched.join(
+					`No request matched the forced report ${
+						unmatched.length === 1 ? 'path' : 'paths'
+					} "${ unmatched.join(
 						'", "'
 					) }", so this story rendered its default state. Force the report the widget actually requests.`
 				);

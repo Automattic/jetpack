@@ -47,7 +47,7 @@ function segmentsFor( totals: OrderTotals, dayIndex: number ): BucketSegments {
 
 /**
  * The summary fields of one customer type, with the store's gross, discounts and refunds split by
- * the type's share of net sales.
+ * the type's share of net sales. Items per order is the store's figure for both types.
  *
  * @param {string}        prefix  - The field prefix of the customer type.
  * @param {SegmentTotals} segment - The customer type's totals for the window.

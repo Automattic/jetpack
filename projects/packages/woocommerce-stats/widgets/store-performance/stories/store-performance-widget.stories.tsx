@@ -147,6 +147,11 @@ export const Empty: Story = {
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
 	...forceWooReportStates( STORE_PERFORMANCE_REPORT_PATHS, 'empty' ),
+	play: async ( { canvasElement } ) => {
+		const canvas = withinWidgetCanvas( canvasElement );
+
+		await expect( await canvas.findByText( /find results for this time period/ ) ).toBeVisible();
+	},
 };
 
 export const ErrorState: Story = {
@@ -185,6 +190,8 @@ export const WidgetDashboardWithWidget: DashboardStory = {
 		// One figure from each report other than orders, which `Default` covers.
 		await expect( await canvas.findByText( '1,804' ) ).toBeInTheDocument();
 		await expect( canvas.getByText( '58,583' ) ).toBeInTheDocument();
-		await expect( canvas.getByText( '+2.2%' ) ).toBeInTheDocument();
+		await expect( canvas.getByRole( 'tab', { name: /conversion rate/i } ) ).toHaveTextContent(
+			'2.2%'
+		);
 	},
 };

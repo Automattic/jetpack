@@ -37,7 +37,7 @@ export type OrderTotals = {
 	paidNet: number;
 };
 
-export const NO_ORDERS: OrderTotals = {
+export const NO_ORDERS: Readonly< OrderTotals > = {
 	orders: 0,
 	items: 0,
 	gross: 0,
