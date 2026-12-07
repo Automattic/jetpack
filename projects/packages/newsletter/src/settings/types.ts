@@ -55,6 +55,8 @@ export interface NewsletterScriptData {
 	subscriberManagementUrl: string;
 	subscriberManagementEnabled: boolean;
 	overviewEnabled: boolean;
+	/** The `newsletter-form-rules` feature flag, which shows the "Edit rules" links. */
+	formRulesEnabled?: boolean;
 	isSubscriptionSiteEditSupported: boolean;
 	setupPaymentPlansUrl: string;
 	/** Null when this site has no email design screen to link to. */

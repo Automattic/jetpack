@@ -412,12 +412,36 @@ describe( 'SubscriptionsSection — Action Bar toggle', () => {
 
 describe( 'SubscriptionsSection — Edit rules', () => {
 	const rules = { delay: null, scroll: 50, dismiss_wait: 'day' };
+	const data = buildData( { [ OVERLAY_KEY ]: true, jetpack_subscribe_overlay_rules: rules } );
+
+	beforeEach( () => {
+		jest.mocked( getNewsletterScriptData ).mockReturnValue( {
+			formRulesEnabled: true,
+		} as ReturnType< typeof getNewsletterScriptData > );
+	} );
+
+	afterEach( () => {
+		jest.mocked( getNewsletterScriptData ).mockReturnValue( {
+			isBlockTheme: true,
+			themeStylesheet: 'twentytwentyfive',
+			isSubscriptionSiteEditSupported: true,
+		} as ReturnType< typeof getNewsletterScriptData > );
+	} );
+
+	it( 'hides the link while the newsletter-form-rules flag is off', () => {
+		jest.mocked( getNewsletterScriptData ).mockReturnValue( {
+			formRulesEnabled: false,
+		} as ReturnType< typeof getNewsletterScriptData > );
+		renderSection( { data } );
+
+		expect( screen.queryByRole( 'link', { name: 'Edit rules' } ) ).not.toBeInTheDocument();
+	} );
 
 	it( 'saves the overlay rules at once instead of staging them with the section', () => {
 		const onChange = jest.fn();
 		const onSaveRules = jest.fn();
 		renderSection( {
-			data: buildData( { [ OVERLAY_KEY ]: true, jetpack_subscribe_overlay_rules: rules } ),
+			data,
 			onChange,
 			onSaveRules,
 		} );
