@@ -144,6 +144,13 @@ describe( 'buildRequestData', () => {
 		).toBe( '0' );
 	} );
 
+	it( 'sends a maximum quantity of 1', () => {
+		expect(
+			buildRequestData( { ...attributes, maxQuantity: 1 }, true ).line_items[ 0 ]
+				.adjustable_quantity
+		).toEqual( { maximum: 1 } );
+	} );
+
 	// PayPal wants exactly one primary group even when no option is priced.
 	it( 'flags the first group primary when pricing is off', () => {
 		const item = buildRequestData(

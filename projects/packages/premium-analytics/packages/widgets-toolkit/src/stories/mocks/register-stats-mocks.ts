@@ -1279,19 +1279,42 @@ function buildStatsLocationViewsResponse(
 	};
 }
 
+/**
+ * A count for the requested window: scaled by its length, and moved by its first day so a
+ * comparison period never mirrors the current one.
+ *
+ * @param count - The count for 30 days, as the templates return it.
+ * @param query - The request's query string.
+ * @param index - The row's position, so rows do not all move together.
+ * @return The count, as a string.
+ */
+function scaleForWindow( count: string, query: URLSearchParams, index: number ): string {
+	const dayMs = 24 * 60 * 60 * 1000;
+	const start = Date.parse( query.get( 'start' ) ?? '' );
+	const end = Date.parse( query.get( 'end' ) ?? '' );
+	if ( ! Number.isFinite( start ) || ! Number.isFinite( end ) ) {
+		return count;
+	}
+	const drift = 1 + 0.25 * Math.sin( start / dayMs / 5 + index );
+
+	return String( Math.round( ( Number( count ) * drift * ( end - start ) ) / dayMs / 30 ) );
+}
+
 /** One row per URL, as the `top-ai-urls` template answers: paths, and not only pages. */
-const MOCK_TOP_AI_URLS = [
-	[ '/', 9120 ],
-	[ '/robots.txt', 7480 ],
-	[ '/2026/11/how-we-rebuilt-our-search/', 5310 ],
-	[ '/pricing/', 4275 ],
-	[ '/2026/10/a-field-guide-to-ai-crawlers/', 3960 ],
-	[ '/docs/getting-started/', 2840 ],
-	[ '/sitemap.xml', 2105 ],
-	[ '/about/', 1490 ],
-	[ '/2026/09/caf%C3%A9-culture-in-lisbon/', 980 ],
-	[ '/contact/', 455 ],
-].map( ( [ url, ai_requests ] ) => ( { url, ai_requests: String( ai_requests ) } ) );
+const MOCK_TOP_AI_URLS = (
+	[
+		[ '/', 9120, '' ],
+		[ '/robots.txt', 7480, '' ],
+		[ '/2026/11/how-we-rebuilt-our-search/', 5310, 'How we rebuilt our search' ],
+		[ '/pricing/', 4275, 'Pricing' ],
+		[ '/2026/10/a-field-guide-to-ai-crawlers/', 3960, 'A field guide to AI crawlers' ],
+		[ '/docs/getting-started/', 2840, '' ],
+		[ '/sitemap.xml', 2105, '' ],
+		[ '/about/', 1490, 'About us' ],
+		[ '/2026/09/caf%C3%A9-culture-in-lisbon/', 980, 'Café culture in Lisbon' ],
+		[ '/contact/', 455, 'Contact' ],
+	] as const
+ ).map( ( [ url, ai_requests, title ] ) => ( { url, ai_requests: String( ai_requests ), title } ) );
 
 /** One row per company, as the `ai-companies` template answers, counts as strings. */
 const MOCK_AI_COMPANIES = (
@@ -1467,11 +1490,41 @@ export function getStatsMock( path: string ): unknown | null {
 	}
 
 	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'top-ai-urls' ) {
-		return MOCK_TOP_AI_URLS;
+		return MOCK_TOP_AI_URLS.map( ( row, index ) => ( {
+			...row,
+			ai_requests: scaleForWindow( row.ai_requests, query, index ),
+		} ) );
+	}
+
+	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'edge-bot-requests-by-url' ) {
+		const urls = [ ...query.entries() ].flatMap( ( [ key, value ] ) =>
+			/^urls\[\d+\]$/.test( key ) ? [ value ] : []
+		);
+
+		return MOCK_TOP_AI_URLS.flatMap( ( row, index ) =>
+			urls.includes( String( row.url ) )
+				? [ { url: row.url, ai_requests: scaleForWindow( row.ai_requests, query, index ) } ]
+				: []
+		);
 	}
 
 	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'ai-companies' ) {
-		return MOCK_AI_COMPANIES;
+		return MOCK_AI_COMPANIES.map( ( company, index ) => {
+			const bots = company.bots.map( ( bot, botIndex ) => ( {
+				...bot,
+				crawl_requests: scaleForWindow( bot.crawl_requests, query, index + botIndex ),
+				blocked: scaleForWindow( bot.blocked, query, index + botIndex + 1 ),
+			} ) );
+
+			return {
+				...company,
+				crawl_requests: String(
+					bots.reduce( ( sum, bot ) => sum + Number( bot.crawl_requests ), 0 )
+				),
+				blocked: String( bots.reduce( ( sum, bot ) => sum + Number( bot.blocked ), 0 ) ),
+				bots,
+			};
+		} );
 	}
 
 	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'bot-activity' ) {

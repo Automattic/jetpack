@@ -194,7 +194,8 @@ function get_requested_route_content_module( $routes ) {
 
 /**
  * Add the REST responses the dashboard reads before it can place a widget to the page's preloads:
- * the settings, then the sections and widget types, two round trips before the first widget mounts.
+ * the sections and widget types, two round trips before the first widget mounts. Administrators
+ * also get the site settings, which the Settings route reads.
  *
  * Each path is the exact form the client requests, `_locale` included, or the preload goes unused.
  * Not on Simple: there the client calls public-api, and wp-admin cannot answer these routes.
@@ -207,9 +208,13 @@ function preload_dashboard_rest_responses( $preload_paths ) {
 		return $preload_paths;
 	}
 
-	$preload_paths[] = '/wp/v2/settings';
 	$preload_paths[] = '/' . DASHBOARD_REST_NAMESPACE . '/dashboards/' . DASHBOARD_NAME . '/sections?per_page=100&_locale=user';
 	$preload_paths[] = '/' . DASHBOARD_REST_NAMESPACE . '/widget-modules?per_page=100&_locale=user';
+
+	// Anyone else gets a 403 for it, and never opens Settings.
+	if ( current_user_can( 'manage_options' ) ) {
+		$preload_paths[] = '/wp/v2/settings';
+	}
 
 	return $preload_paths;
 }

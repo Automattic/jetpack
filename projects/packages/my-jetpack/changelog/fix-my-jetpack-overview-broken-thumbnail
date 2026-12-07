@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Overview: Show a green tile instead of a broken image when a What's new thumbnail fails to load, behind the Overview v1 feature flag.

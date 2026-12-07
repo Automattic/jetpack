@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { clickEvent, trackMarketplaceTab } from './marketplace-tab-tracks.ts';
+import {
+	clickEvent,
+	discoverClickEvent,
+	trackDiscoverTab,
+	trackMarketplaceTab,
+	trackUpsell,
+} from './marketplace-tab-tracks.ts';
 
 describe( 'clickEvent', () => {
 	it( 'names each tracked link and sends the props Calypso sends', () => {
@@ -84,5 +90,156 @@ describe( 'trackMarketplaceTab', () => {
 		trackMarketplaceTab( doc, ( ...event ) => events.push( event ) );
 
 		assert.deepEqual( events, [ [ 'wpcom_marketplace_tab_view', { plugin_count: 0 } ] ] );
+	} );
+} );
+
+describe( 'discoverClickEvent', () => {
+	/**
+	 * Something clicked on the Discover tab, which finds its ancestors by the selectors the tab uses.
+	 *
+	 * @param ancestors - Each ancestor `closest()` should find, keyed by selector.
+	 * @return The clicked element.
+	 */
+	function clicked( ancestors: Record< string, object > ) {
+		return { closest: ( selector: string ) => ancestors[ selector ] ?? null } as unknown as Element;
+	}
+
+	const section = { dataset: { section: 'popular' } };
+	const classes = ( ...names: string[] ) => ( {
+		contains: ( name: string ) => names.includes( name ),
+	} );
+	const card = { classList: classes(), dataset: {} };
+	const marketplaceCard = {
+		classList: classes( 'wpcom-marketplace-card' ),
+		dataset: { plugin: 'gravityforms', needsPlan: 'true' },
+	};
+	const button = ( slug: string, className: string, href = '' ) => ( {
+		dataset: { slug },
+		classList: classes( className ),
+		getAttribute: () => href,
+	} );
+
+	const cases: [ string, Record< string, object >, unknown ][] = [
+		[
+			'a Browse all link, with its section',
+			{
+				'.wpcom-discover-section': section,
+				'a[data-wpcom-discover-track]': { dataset: { wpcomDiscoverTrack: 'browse_all' } },
+			},
+			[ 'wpcom_plugins_discover_browse_all_click', { section: 'popular' } ],
+		],
+		[
+			"a Marketplace card's purchase, as the Premium tab records it plus where it was",
+			{
+				'.wpcom-discover-section': section,
+				'.plugin-card': marketplaceCard,
+				'a[data-wpcom-marketplace-track]': { dataset: { wpcomMarketplaceTrack: 'purchase' } },
+			},
+			[
+				'wpcom_marketplace_tab_purchase_click',
+				{
+					plugin: 'gravityforms',
+					is_saas_product: false,
+					needs_plan_upgrade: true,
+					tab: 'discover',
+					section: 'popular',
+				},
+			],
+		],
+		[
+			"a free plugin's Install Now",
+			{
+				'.wpcom-discover-section': section,
+				'.plugin-card': card,
+				'.plugin-action-buttons .button': button( 'akismet', 'install-now' ),
+			},
+			[
+				'wpcom_plugins_discover_plugin_click',
+				{ plugin: 'akismet', action: 'install', section: 'popular' },
+			],
+		],
+		[
+			"a free plugin's Upgrade, on a Simple site",
+			{
+				'.wpcom-discover-section': section,
+				'.plugin-card': card,
+				'.plugin-action-buttons .button': button( 'akismet', 'wpcom-plugin-install-upgrade' ),
+			},
+			[
+				'wpcom_plugins_discover_plugin_click',
+				{ plugin: 'akismet', action: 'upgrade', section: 'popular' },
+			],
+		],
+		[
+			"a free plugin's Install Now on a Simple site, which leads to Calypso",
+			{
+				'.wpcom-discover-section': section,
+				'.plugin-card': card,
+				'.plugin-action-buttons .button': button(
+					'akismet',
+					'button',
+					'https://wordpress.com/marketplace/plugin/akismet/install/example.com'
+				),
+			},
+			[
+				'wpcom_plugins_discover_plugin_click',
+				{ plugin: 'akismet', action: 'install', section: 'popular' },
+			],
+		],
+	];
+
+	for ( const [ name, ancestors, expected ] of cases ) {
+		it( `records ${ name }`, () => {
+			assert.deepEqual( discoverClickEvent( clicked( ancestors ) ), expected );
+		} );
+	}
+
+	it( 'ignores clicks on cards in search results, which belong to no section', () => {
+		assert.equal(
+			discoverClickEvent(
+				clicked( {
+					'.plugin-card': card,
+					'.plugin-action-buttons .button': button( 'akismet', 'install-now' ),
+				} )
+			),
+			null
+		);
+	} );
+} );
+
+describe( 'trackDiscoverTab', () => {
+	it( 'records nothing and says so on any other tab, so the Premium tab is tracked instead', () => {
+		const events: unknown[] = [];
+		const doc = { querySelector: () => null } as unknown as Document;
+
+		assert.equal(
+			trackDiscoverTab( doc, ( ...event ) => events.push( event ) ),
+			false
+		);
+		assert.deepEqual( events, [] );
+	} );
+} );
+
+describe( 'trackUpsell', () => {
+	it( 'records the banner and its click with the tab, and nothing on a page without it', () => {
+		const events: unknown[] = [];
+		let onClick: ( () => void ) | undefined;
+		const button = {
+			addEventListener: ( _type: string, handler: () => void ) => ( onClick = handler ),
+		};
+		const banner = { dataset: { tab: 'popular' }, querySelector: () => button };
+
+		trackUpsell( { querySelector: () => null } as unknown as Document, ( ...event ) =>
+			events.push( event )
+		);
+		trackUpsell( { querySelector: () => banner } as unknown as Document, ( ...event ) =>
+			events.push( event )
+		);
+		onClick?.();
+
+		assert.deepEqual( events, [
+			[ 'wpcom_plugins_upsell_view', { tab: 'popular' } ],
+			[ 'wpcom_plugins_upsell_click', { tab: 'popular' } ],
+		] );
 	} );
 } );
