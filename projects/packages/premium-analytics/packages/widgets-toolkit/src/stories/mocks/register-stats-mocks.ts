@@ -7,6 +7,7 @@
  * External dependencies
  */
 import apiFetch from '@wordpress/api-fetch';
+import { format, subDays } from 'date-fns';
 import type { APIFetchMiddleware, APIFetchOptions } from '@wordpress/api-fetch';
 
 const STATS_BASE = '/jetpack-premium-analytics/v1/proxy/v1.1/stats';
@@ -214,11 +215,14 @@ const MOCK_CLICKS_COMPARISON = {
 	},
 };
 
+// Two posts fall inside the default range, so the stories draw the published-in-period mark.
+const daysAgo = ( days: number ) => format( subDays( new Date(), days ), 'yyyy-MM-dd' );
+
 const MOCK_TOP_POSTS_POSTVIEWS = [
 	{
 		id: 1,
 		href: 'https://example.com/hello-world/',
-		date: '2026-06-01',
+		date: daysAgo( 2 ),
 		title: 'Hello World Post',
 		type: 'post',
 		status: 'publish',
@@ -251,7 +255,7 @@ const MOCK_TOP_POSTS_POSTVIEWS = [
 	{
 		id: 4,
 		href: 'https://example.com/build-times/',
-		date: '2026-06-18',
+		date: daysAgo( 4 ),
 		title: 'How we cut our build times in half',
 		type: 'post',
 		status: 'publish',
@@ -1275,31 +1279,135 @@ function buildStatsLocationViewsResponse(
 	};
 }
 
-/** One row per bot, as the `ai-providers-with-drill` template answers, counts as strings. */
-const MOCK_AI_PROVIDERS = [
-	[ 'OpenAI', 'GPTBot', 'AI Crawler', 18420 ],
-	[ 'OpenAI', 'ChatGPT-User', 'AI Assistant', 6310 ],
-	[ 'OpenAI', 'OAI-SearchBot', 'AI Search', 2204 ],
-	[ 'Anthropic', 'ClaudeBot', 'AI Crawler', 12950 ],
-	[ 'Anthropic', 'Claude-User', 'AI Assistant', 1876 ],
-	[ 'Meta', 'meta-externalagent', 'AI Crawler', 9480 ],
-	[ 'Perplexity', 'PerplexityBot', 'AI Search', 5120 ],
-	[ 'Perplexity', 'Perplexity-User', 'AI Assistant', 940 ],
-	[ 'Amazon', 'Amazonbot', 'AI Crawler', 4730 ],
-	[ 'ByteDance', 'Bytespider', 'AI Crawler', 3890 ],
-	[ 'Google', 'Google-Extended', 'AI Crawler', 3105 ],
-	[ 'Apple', 'Applebot-Extended', 'AI Crawler', 2260 ],
-	[ 'Mistral', 'MistralAI-User', 'AI Assistant', 1430 ],
-	[ 'Cohere', 'cohere-ai', 'AI Crawler', 870 ],
-	[ 'DuckDuckGo', 'DuckAssistBot', 'AI Assistant', 612 ],
-	[ 'You.com', 'YouBot', 'AI Search', 405 ],
-	[ 'Unknown', 'Unknown', 'AI Crawler', 1290 ],
-].map( ( [ bot_owner, bot_name, bot_type, total ] ) => ( {
-	bot_owner,
-	bot_name,
-	bot_type,
-	total: String( total ),
+/**
+ * A count for the requested window: scaled by its length, and moved by its first day so a
+ * comparison period never mirrors the current one.
+ *
+ * @param count - The count for 30 days, as the templates return it.
+ * @param query - The request's query string.
+ * @param index - The row's position, so rows do not all move together.
+ * @return The count, as a string.
+ */
+function scaleForWindow( count: string, query: URLSearchParams, index: number ): string {
+	const dayMs = 24 * 60 * 60 * 1000;
+	const start = Date.parse( query.get( 'start' ) ?? '' );
+	const end = Date.parse( query.get( 'end' ) ?? '' );
+	if ( ! Number.isFinite( start ) || ! Number.isFinite( end ) ) {
+		return count;
+	}
+	const drift = 1 + 0.25 * Math.sin( start / dayMs / 5 + index );
+
+	return String( Math.round( ( Number( count ) * drift * ( end - start ) ) / dayMs / 30 ) );
+}
+
+/** One row per URL, as the `top-ai-urls` template answers: paths, and not only pages. */
+const MOCK_TOP_AI_URLS = (
+	[
+		[ '/', 9120, '' ],
+		[ '/robots.txt', 7480, '' ],
+		[ '/2026/11/how-we-rebuilt-our-search/', 5310, 'How we rebuilt our search' ],
+		[ '/pricing/', 4275, 'Pricing' ],
+		[ '/2026/10/a-field-guide-to-ai-crawlers/', 3960, 'A field guide to AI crawlers' ],
+		[ '/docs/getting-started/', 2840, '' ],
+		[ '/sitemap.xml', 2105, '' ],
+		[ '/about/', 1490, 'About us' ],
+		[ '/2026/09/caf%C3%A9-culture-in-lisbon/', 980, 'Café culture in Lisbon' ],
+		[ '/contact/', 455, 'Contact' ],
+	] as const
+ ).map( ( [ url, ai_requests, title ] ) => ( { url, ai_requests: String( ai_requests ), title } ) );
+
+/** One row per company, as the `ai-companies` template answers, counts as strings. */
+const MOCK_AI_COMPANIES = (
+	[
+		[
+			'OpenAI',
+			[
+				[ 'GPTBot', 'ai_training', 18420, 640 ],
+				[ 'ChatGPT-User', 'ai_assistants_agents', 6310, 0 ],
+				[ 'OAI-SearchBot', 'ai_search', 2204, 0 ],
+			],
+		],
+		[
+			'Anthropic',
+			[
+				[ 'ClaudeBot', 'ai_training', 12950, 310 ],
+				[ 'Claude-User', 'ai_assistants_agents', 1876, 0 ],
+			],
+		],
+		[ 'Meta', [ [ 'meta-externalagent', 'ai_training', 9480, 2150 ] ] ],
+		[
+			'Perplexity',
+			[
+				[ 'PerplexityBot', 'ai_search', 5120, 0 ],
+				[ 'Perplexity-User', 'ai_assistants_agents', 940, 0 ],
+			],
+		],
+		[ 'Amazon', [ [ 'Amazonbot', 'ai_training', 4730, 0 ] ] ],
+		[ 'ByteDance', [ [ 'Bytespider', 'ai_training', 3890, 4120 ] ] ],
+		[ 'Google', [ [ 'Google-Extended', 'ai_training', 3105, 0 ] ] ],
+		[ 'Apple', [ [ 'Applebot-Extended', 'ai_training', 2260, 0 ] ] ],
+		[ 'Mistral', [ [ 'MistralAI-User', 'ai_assistants_agents', 1430, 0 ] ] ],
+		[ 'Unknown', [ [ 'Unknown', '', 1290, 85 ] ] ],
+		[ 'Cohere', [ [ 'cohere-ai', 'ai_training', 870, 0 ] ] ],
+		[ 'DuckDuckGo', [ [ 'DuckAssistBot', 'ai_assistants_agents', 612, 0 ] ] ],
+		[ 'You.com', [ [ 'YouBot', 'ai_search', 405, 0 ] ] ],
+	] as const
+ ).map( ( [ company, bots ] ) => ( {
+	company_key: company.toLowerCase().replace( /[^a-z0-9]+/g, '-' ),
+	company,
+	crawl_requests: String( bots.reduce( ( sum, bot ) => sum + bot[ 2 ], 0 ) ),
+	blocked: String( bots.reduce( ( sum, bot ) => sum + bot[ 3 ], 0 ) ),
+	bots: bots.map( ( [ bot_name, bot_type, crawl_requests, blocked ] ) => ( {
+		bot_name,
+		bot_type,
+		crawl_requests: String( crawl_requests ),
+		blocked: String( blocked ),
+	} ) ),
 } ) );
+
+/** Bots per group for 30 days, in the `bot-activity` template's display order. */
+const MOCK_BOT_ACTIVITY: [ string, [ string, number ][] ][] = [
+	[
+		'ai_training',
+		[
+			[ 'GPTBot', 41220 ],
+			[ 'ClaudeBot', 23480 ],
+			[ 'meta-externalagent', 9105 ],
+		],
+	],
+	[
+		'ai_search',
+		[
+			[ 'Applebot', 61840 ],
+			[ 'OAI-SearchBot', 12210 ],
+		],
+	],
+	[
+		'ai_assistants_agents',
+		[
+			[ 'ChatGPT-User', 8640 ],
+			[ 'Perplexity-User', 1550 ],
+		],
+	],
+	[
+		'search_engines',
+		[
+			[ 'Googlebot', 459020 ],
+			[ 'bingbot', 88310 ],
+		],
+	],
+	[
+		'other_known',
+		[
+			[ 'facebookexternalhit', 98420 ],
+			[ 'Generic Feed Fetcher', 55570 ],
+			[ 'WordPress', 31240 ],
+			[ 'AhrefsBot', 24740 ],
+			[ 'axios', 11020 ],
+		],
+	],
+	[ 'unidentified', [ [ 'Generic Bot', 209800 ] ] ],
+];
 
 /**
  * One row per bucket of the requested window, as ClickHouse answers: counts as
@@ -1381,8 +1489,64 @@ export function getStatsMock( path: string ): unknown | null {
 		return { top_utm_values: {}, top_posts: {} };
 	}
 
-	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'ai-providers-with-drill' ) {
-		return MOCK_AI_PROVIDERS;
+	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'top-ai-urls' ) {
+		return MOCK_TOP_AI_URLS.map( ( row, index ) => ( {
+			...row,
+			ai_requests: scaleForWindow( row.ai_requests, query, index ),
+		} ) );
+	}
+
+	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'edge-bot-requests-by-url' ) {
+		const urls = [ ...query.entries() ].flatMap( ( [ key, value ] ) =>
+			/^urls\[\d+\]$/.test( key ) ? [ value ] : []
+		);
+
+		return MOCK_TOP_AI_URLS.flatMap( ( row, index ) =>
+			urls.includes( String( row.url ) )
+				? [ { url: row.url, ai_requests: scaleForWindow( row.ai_requests, query, index ) } ]
+				: []
+		);
+	}
+
+	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'ai-companies' ) {
+		return MOCK_AI_COMPANIES.map( ( company, index ) => {
+			const bots = company.bots.map( ( bot, botIndex ) => ( {
+				...bot,
+				crawl_requests: scaleForWindow( bot.crawl_requests, query, index + botIndex ),
+				blocked: scaleForWindow( bot.blocked, query, index + botIndex + 1 ),
+			} ) );
+
+			return {
+				...company,
+				crawl_requests: String(
+					bots.reduce( ( sum, bot ) => sum + Number( bot.crawl_requests ), 0 )
+				),
+				blocked: String( bots.reduce( ( sum, bot ) => sum + Number( bot.blocked ), 0 ) ),
+				bots,
+			};
+		} );
+	}
+
+	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'bot-activity' ) {
+		const days =
+			( Date.parse( query.get( 'end' ) ?? '' ) - Date.parse( query.get( 'start' ) ?? '' ) ) /
+			( 24 * 60 * 60 * 1000 );
+		// A different start gives different figures, so a comparison period never mirrors the current one.
+		const startDay = Date.parse( query.get( 'start' ) ?? '' ) / ( 24 * 60 * 60 * 1000 );
+
+		return MOCK_BOT_ACTIVITY.flatMap( ( [ bot_group, bots ], index ) => {
+			const drift = 1 + 0.25 * Math.sin( startDay / 5 + index );
+			const scale = ( requests: number ) => Math.round( ( requests * days * drift ) / 30 );
+			const group_total = bots.reduce( ( sum, [ , requests ] ) => sum + scale( requests ), 0 );
+
+			return bots.map( ( [ bot_name, requests ] ) => ( {
+				bot_group,
+				group_order: index + 1,
+				bot_name,
+				total: scale( requests ),
+				group_total,
+			} ) );
+		} );
 	}
 
 	if ( subPath === '/ua-queries' && query.get( 'template' ) === 'edge-bot-requests' ) {

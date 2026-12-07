@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Sales by coupon: count an order that used several of the remaining coupons once in Other.

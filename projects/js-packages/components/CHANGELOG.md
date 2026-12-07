@@ -2,6 +2,17 @@
 
 ### This is a list detailing changes for the Jetpack RNA Components package releases.
 
+## [8.0.2] - 2026-12-04
+### Changed
+- Update package dependencies. [#55619] [#55621]
+
+### Fixed
+- Pricing table: Line up the last feature row's name with its values. [#55688]
+
+## [8.0.1] - 2026-12-01
+### Changed
+- Update package dependencies. [#55595]
+
 ## [8.0.0] - 2026-11-30
 ### Added
 - Add an optional `closeOnClickOutsideExceptRef` prop to `IconTooltip`, for a caller's own field whose clicks shouldn't close the tooltip. Escape still closes the tooltip while focus is in that field. [#54943]
@@ -2097,6 +2108,8 @@
 ### Changed
 - Update node version requirement to 14.16.1
 
+[8.0.2]: https://github.com/Automattic/jetpack-components/compare/8.0.1...8.0.2
+[8.0.1]: https://github.com/Automattic/jetpack-components/compare/8.0.0...8.0.1
 [8.0.0]: https://github.com/Automattic/jetpack-components/compare/7.1.0...8.0.0
 [7.1.0]: https://github.com/Automattic/jetpack-components/compare/7.0.0...7.1.0
 [7.0.0]: https://github.com/Automattic/jetpack-components/compare/6.3.0...7.0.0

@@ -815,7 +815,7 @@
 			} else {
 				selectSlideAtIndex( index );
 				// We have to force swiper to slide to the index onHasChange.
-				swiper.slideTo( index + 1 );
+				swiper.slideToLoop( index );
 			}
 		}
 
@@ -1630,7 +1630,7 @@
 			var indicesToPreload = [];
 			var totalSlides = carousel.slides.length;
 
-			// Only preload adjacent images if we have more than one slide (matching loop condition)
+			// Only preload adjacent images if we have more than one slide; the carousel wraps around either way.
 			if ( totalSlides > 1 ) {
 				// Previous image (with loop handling)
 				var prevIndex = currentIndex > 0 ? currentIndex - 1 : totalSlides - 1;
@@ -1923,6 +1923,9 @@
 
 			initCarouselSlides( images, settings.startIndex );
 
+			// Swiper's loop mode shows slides out of order on quick swipes with fewer than 4 slides.
+			var canLoop = carousel.slides.length >= 4;
+
 			swiper = new window.JetpackSwiper( '.jp-carousel-swiper-container', {
 				centeredSlides: true,
 				/*
@@ -1931,7 +1934,8 @@
 				*/
 				speed: domUtil.prefersReducedMotion() ? 0 : 250,
 				zoom: true,
-				loop: carousel.slides.length > 1,
+				loop: canLoop,
+				rewind: ! canLoop,
 				// Turn off interactions and hide navigation arrows if there is only one slide.
 				enabled: carousel.slides.length > 1,
 				pagination: {

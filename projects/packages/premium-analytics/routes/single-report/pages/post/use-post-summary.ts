@@ -16,7 +16,7 @@ import { useSearch } from '@wordpress/route';
 /**
  * Internal dependencies
  */
-import type { EntitySummary } from '../adapter';
+import type { EntitySummary } from '../../../components';
 
 export type PostSummary = EntitySummary & {
 	/** Post type slug (e.g. `post`, `page`). */
@@ -73,7 +73,7 @@ export function usePostSummary( id: string ): PostSummary {
 	const postId = Number( id );
 	// The header only needs the post row, so scope the query to the `post` field
 	// instead of pulling the full stats payload.
-	const { data, isLoading, isPending, isPaused, isError, error, refetch } = useStatsPost( {
+	const { data, isLoading, isError, error, refetch } = useStatsPost( {
 		postId,
 		fields: [ 'post' ],
 	} );
@@ -127,11 +127,10 @@ export function usePostSummary( id: string ): PostSummary {
 		publishedDate,
 		allTimeStart: publishedDate,
 		imageUrl,
-		// The entity permalink is authoritative; the carried URL only covers the
-		// post types core data cannot resolve.
-		url: url ?? carriedUrl,
-		// React Query calls a first load paused offline or in a hidden tab not loading.
-		isLoading: isLoading || ( isPending && isPaused ),
+		// The entity permalink is authoritative; the carried URL and then the Stats
+		// permalink cover the post types core data cannot resolve.
+		url: url ?? carriedUrl ?? post?.permalink,
+		isLoading,
 		isError: hasFailed,
 		error: hasFailed ? error : null,
 		isNotFound,

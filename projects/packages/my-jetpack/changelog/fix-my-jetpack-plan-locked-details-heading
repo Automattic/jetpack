@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+Comment: Tests and a docblock for the Features plan lock; no functional change.
+

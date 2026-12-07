@@ -81,7 +81,7 @@ function jetpack_og_gate_twitter_cards( $tags ) {
 		) {
 			if ( (int) $image['src_width'] >= 300 && (int) $image['src_height'] >= 157 ) {
 				$card_type             = 'summary_large_image';
-				$tags['twitter:image'] = esc_url( add_query_arg( 'w', 640, $image['src'] ) );
+				$tags['twitter:image'] = esc_url( add_query_arg( 'w', 1200, $image['src'] ) );
 			} else {
 				$tags['twitter:image'] = esc_url( add_query_arg( 'w', 144, $image['src'] ) );
 			}

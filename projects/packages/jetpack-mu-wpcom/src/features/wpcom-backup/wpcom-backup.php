@@ -80,6 +80,16 @@ class WPCOM_Backup extends WPCOM_Hosting_Feature_Page {
 	public static function filter_jetpack_backup_dashboard( $enabled ) {
 		return $enabled && self::has_feature();
 	}
+
+	/**
+	 * Tell My Jetpack when this page serves the Backup slug and Backup opens in wp-admin, so its Backup links open it rather than Jetpack Cloud.
+	 *
+	 * @param bool $provided Whether a host page serves `admin.php?page=jetpack-backup`.
+	 * @return bool
+	 */
+	public static function filter_backup_page_provided_by_host( $provided ) {
+		return $provided || ( static::should_register() && static::has_build() && static::is_modernized() );
+	}
 }
 
 add_action( 'init', array( WPCOM_Backup::class, 'init' ) );

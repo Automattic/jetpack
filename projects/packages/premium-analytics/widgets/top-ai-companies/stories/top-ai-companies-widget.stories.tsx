@@ -25,9 +25,11 @@ const ENDPOINT = 'stats/ua-queries';
 const storyWidgetType = createStoryWidgetType( widgetManifest );
 
 // Distinct preset → own query-cache entry; see forceStatsMockState.
-function renderOnPreset( preset: PresetType ) {
+function renderOnPreset( preset: PresetType, withComparison = false ) {
 	return (
-		<TopAiCompaniesRender attributes={ { reportParams: getDefaultQueryParams( false, preset ) } } />
+		<TopAiCompaniesRender
+			attributes={ { reportParams: getDefaultQueryParams( withComparison, preset ) } }
+		/>
 	);
 }
 
@@ -43,7 +45,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					'The "Top AI companies" widget of the AI tab. Ranks the AI companies by the requests their bots sent in the dashboard date range; a company opens onto its bots, the companies past the row limit fold into one row, and bots with no known owner come last.',
+					'The "Top AI companies" widget of the AI tab. Ranks the AI companies by the requests their bots were served in the dashboard date range, blocked ones aside; a company opens onto its bots, the companies past the row limit fold into one row, and bots with no known owner come last.',
 			},
 		},
 	},
@@ -55,6 +57,11 @@ type Story = StoryObj< ComponentProps< typeof TopAiCompaniesRender > >;
 
 export const Default: Story = {
 	render: () => renderOnPreset( 'last-30-days' ),
+	decorators: [ withWidgetCanvas ],
+};
+
+export const WithComparison: Story = {
+	render: () => renderOnPreset( 'last-30-days', true ),
 	decorators: [ withWidgetCanvas ],
 };
 

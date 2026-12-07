@@ -3,8 +3,8 @@ import { __ } from '@wordpress/i18n';
 import { PRODUCT_STATUSES } from '../../../constants';
 import {
 	PRODUCT_SLUGS,
-	QUERY_BACKUP_HISTORY_KEY,
-	REST_API_REWINDABLE_BACKUP_EVENTS_ENDPOINT,
+	QUERY_LATEST_BACKUP_KEY,
+	REST_API_LATEST_BACKUP_ENDPOINT,
 } from '../../../data/constants';
 import useProduct from '../../../data/products/use-product';
 import useSimpleQuery from '../../../data/use-simple-query';
@@ -18,13 +18,13 @@ const BackupOverviewItem: ProductCardComponent = ( { admin } ) => {
 	const { detail } = useProduct( PRODUCT_SLUGS.BACKUP );
 	const { status, doesModuleNeedAttention } = detail || {};
 	const hasBackups = status === PRODUCT_STATUSES.ACTIVE || status === PRODUCT_STATUSES.CAN_UPGRADE;
-	// The history route needs `manage_options`, so only admins ask for it.
+	// The latest-backup route needs `manage_options`, so only admins ask for it.
 	const showsHistory = admin && hasBackups;
 	const { data, isLoading, isFetching, isError, refetch } = useSimpleQuery< {
-		last_rewindable_event?: { published?: string };
+		last_backup_time?: string | null;
 	} >( {
-		name: QUERY_BACKUP_HISTORY_KEY,
-		query: { path: REST_API_REWINDABLE_BACKUP_EVENTS_ENDPOINT },
+		name: QUERY_LATEST_BACKUP_KEY,
+		query: { path: REST_API_LATEST_BACKUP_ENDPOINT },
 		options: { enabled: showsHistory },
 	} );
 	const { reasonContent } = useGetReadableFailedBackupReason() || {};
@@ -32,7 +32,7 @@ const BackupOverviewItem: ProductCardComponent = ( { admin } ) => {
 	const { siteUrl = '' } = getMyJetpackWindowInitialState();
 
 	const lastBackup = showsHistory
-		? getTimeSinceLastRenewableEvent( data?.last_rewindable_event?.published )
+		? getTimeSinceLastRenewableEvent( data?.last_backup_time )
 		: undefined;
 	const attention = doesModuleNeedAttention ? doesModuleNeedAttention.data : undefined;
 	const isDeactivated =
