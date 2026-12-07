@@ -628,11 +628,11 @@ class Simple_Payments {
 	 * @return string[]
 	 */
 	public function map_ownership_meta_cap( $caps, $cap, $user_id, $args ) {
-		if ( empty( $args[0] ) || ! is_numeric( $args[0] ) ) {
+		if ( ! isset( $args[0] ) || ! in_array( $cap, array( 'edit_posts', 'delete_posts' ), true ) ) {
 			return $caps;
 		}
 
-		$post = get_post( (int) $args[0] );
+		$post = get_post( $args[0] );
 		if ( ! $post instanceof WP_Post || ! in_array( $post->post_type, array( self::$post_type_product, self::$post_type_order ), true ) ) {
 			return $caps;
 		}

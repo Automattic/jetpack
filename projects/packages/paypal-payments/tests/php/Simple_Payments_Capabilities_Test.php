@@ -91,6 +91,7 @@ class Simple_Payments_Capabilities_Test extends BaseTestCase {
 		foreach ( array( 'author', 'contributor' ) as $role ) {
 			wp_set_current_user( $this->create_user( $role ) );
 			$this->assertFalse( current_user_can( 'edit_post', $post_id ), $role );
+			$this->assertFalse( current_user_can( 'edit_post', get_post( $post_id ) ), $role );
 			$this->assertFalse( current_user_can( 'delete_post', $post_id ), $role );
 			$this->assertFalse( current_user_can( 'edit_post_meta', $post_id, 'spay_email' ), $role );
 		}
