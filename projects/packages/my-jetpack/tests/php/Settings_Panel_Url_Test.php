@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\My_Jetpack;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\My_Jetpack\Products\Creator;
 use Automattic\Jetpack\My_Jetpack\Products\Related_Posts;
+use Automattic\Jetpack\My_Jetpack\Products\Site_Accelerator;
 use Automattic\Jetpack\My_Jetpack\Products\Videopress;
 use Automattic\Jetpack\VideoPress\Initializer as VideoPress_Initializer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -27,18 +28,21 @@ class Settings_Panel_Url_Test extends BaseTestCase {
 	const INIT_FILTER = 'jetpack_my_jetpack_should_initialize';
 
 	/**
-	 * Start from a registered flag, with no admin page: the shape of a REST request.
+	 * Start from a registered flag turned off, with no admin page: the shape of a REST request.
 	 */
 	public function set_up() {
 		parent::set_up();
 		Feature_Flags::reset();
 		Initializer::register_feature_flags();
+		// A test's later `__return_true` runs after this one, so it turns the flag on.
+		add_filter( self::FLAG_FILTER, '__return_false' );
 	}
 
 	/**
-	 * Drop the flag override and the registry.
+	 * Drop the flag overrides and the registry.
 	 */
 	public function tear_down() {
+		remove_filter( self::FLAG_FILTER, '__return_false' );
 		remove_filter( self::FLAG_FILTER, '__return_true' );
 		remove_filter( self::HOST_FILTER, '__return_false' );
 		remove_filter( self::INIT_FILTER, '__return_false' );
@@ -116,14 +120,17 @@ class Settings_Panel_Url_Test extends BaseTestCase {
 	 */
 	public static function provide_moved_manage_urls() {
 		return array(
-			'creator, flag off'                    => array( Creator::class, false, 'admin.php?page=jetpack#/settings?term=creator' ),
-			'creator, flag on'                     => array( Creator::class, true, 'admin.php?page=jetpack-newsletter' ),
-			'videopress, flag off'                 => array( Videopress::class, false, 'admin.php?page=jetpack#/settings?term=videopress' ),
-			'videopress, flag on'                  => array( Videopress::class, true, 'admin.php?page=my-jetpack#/features?search=videopress' ),
-			'creator, host hides My Jetpack'       => array( Creator::class, true, 'admin.php?page=jetpack#/settings?term=creator', self::HOST_FILTER ),
-			'videopress, host hides My Jetpack'    => array( Videopress::class, true, 'admin.php?page=jetpack#/settings?term=videopress', self::HOST_FILTER ),
-			'related posts, host hides My Jetpack' => array( Related_Posts::class, true, 'admin.php?page=jetpack#/traffic?term=related%20posts', self::HOST_FILTER ),
-			'related posts, My Jetpack off'        => array( Related_Posts::class, true, 'admin.php?page=jetpack#/traffic?term=related%20posts', self::INIT_FILTER ),
+			'creator, flag off'                       => array( Creator::class, false, 'admin.php?page=jetpack#/settings?term=creator' ),
+			'creator, flag on'                        => array( Creator::class, true, 'admin.php?page=jetpack-newsletter' ),
+			'videopress, flag off'                    => array( Videopress::class, false, 'admin.php?page=jetpack#/settings?term=videopress' ),
+			'videopress, flag on'                     => array( Videopress::class, true, 'admin.php?page=my-jetpack#/features?search=videopress' ),
+			'site accelerator, flag off'              => array( Site_Accelerator::class, false, 'admin.php?page=jetpack#/settings?term=site%20accelerator' ),
+			'site accelerator, flag on'               => array( Site_Accelerator::class, true, 'admin.php?page=my-jetpack#/features?search=cdn' ),
+			'creator, host hides My Jetpack'          => array( Creator::class, true, 'admin.php?page=jetpack#/settings?term=creator', self::HOST_FILTER ),
+			'videopress, host hides My Jetpack'       => array( Videopress::class, true, 'admin.php?page=jetpack#/settings?term=videopress', self::HOST_FILTER ),
+			'site accelerator, host hides My Jetpack' => array( Site_Accelerator::class, true, 'admin.php?page=jetpack#/settings?term=site%20accelerator', self::HOST_FILTER ),
+			'related posts, host hides My Jetpack'    => array( Related_Posts::class, true, 'admin.php?page=jetpack#/traffic?term=related%20posts', self::HOST_FILTER ),
+			'related posts, My Jetpack off'           => array( Related_Posts::class, true, 'admin.php?page=jetpack#/traffic?term=related%20posts', self::INIT_FILTER ),
 		);
 	}
 }

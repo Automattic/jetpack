@@ -14,26 +14,36 @@ import type { SchemaSettingsForm } from '../../../data/use-schema-settings';
 // keeps the card test off the network while exercising the real section + card UI.
 const setOrganizationField = jest.fn();
 const commitBreadcrumbList = jest.fn();
+const commitSiteRepresents = jest.fn();
 const setLocalBusinessField = jest.fn();
+const setPersonField = jest.fn();
 const saveOrganizationEntity = jest.fn();
+const savePerson = jest.fn();
 
 // Resettable per test so each can vary the configured state the card reflects.
 let mockForm: SchemaSettingsForm;
 
 const makeForm = ( overrides: Partial< SchemaSettingsForm > = {} ): SchemaSettingsForm => ( {
 	// No stored override; the Site Title / Tagline come through as placeholder defaults.
+	siteRepresents: 'organization',
 	breadcrumbList: { enabled: true },
 	organization: { name: '', description: '', sameAs: [], email: '' },
 	defaults: { name: 'Acme Co', description: 'We make things' },
 	localBusiness: EMPTY_LOCAL_BUSINESS,
 	localBusinessDefaults: EMPTY_LOCAL_BUSINESS_DEFAULTS,
+	person: { name: '', description: '', sameAs: [] },
+	personDefaults: { name: 'Acme Co', description: 'We make things' },
 	isSaving: false,
 	isOrganizationDirty: false,
 	isLocalBusinessDirty: false,
+	isPersonDirty: false,
 	commitBreadcrumbList,
+	commitSiteRepresents,
 	setOrganizationField,
 	setLocalBusinessField,
+	setPersonField,
 	saveOrganizationEntity,
+	savePerson,
 	...overrides,
 } );
 
@@ -92,50 +102,76 @@ describe( 'SchemaCard', () => {
 		delete ( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData;
 	} );
 
-	it( 'keeps saved schema values visible and disables every editing action during a conflict', () => {
-		( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData = {
-			seo: { output: { paused: true, conflicting_plugin: 'Yoast SEO' } },
-		};
-		mockForm = makeForm( {
-			organization: {
-				name: 'Saved studio',
-				description: 'Saved description',
-				email: 'hello@example.test',
-				sameAs: [ 'https://example.test/studio' ],
-			},
-			localBusiness: { ...EMPTY_LOCAL_BUSINESS, enabled: true },
-			isOrganizationDirty: true,
-		} );
-		render( <SchemaCard initialSettings={ bootstrap } disabled /> );
-		expandCard();
-		expect( screen.getByDisplayValue( 'Saved studio' ) ).toBeDisabled();
-		expect( screen.getByText( 'Paused', { exact: true } ) ).toBeInTheDocument();
-		// One short line; the tab's banner explains the cause.
-		expect( screen.getByRole( 'group', { name: 'Schema settings' } ) ).toHaveAccessibleDescription(
-			'Paused while Yoast SEO is active.'
-		);
-		for ( const control of [
-			...screen.getAllByRole( 'textbox' ),
-			...screen.getAllByRole( 'checkbox' ),
-		] ) {
-			expect( control ).toBeDisabled();
+	it.each( [ 'organization', 'person' ] as const )(
+		'keeps saved %s values visible and disables every editing action during a conflict',
+		siteRepresents => {
+			( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData = {
+				seo: { output: { paused: true, conflicting_plugin: 'Yoast SEO' } },
+			};
+			mockForm = makeForm( {
+				siteRepresents,
+				person: {
+					name: 'Saved person',
+					description: 'Saved bio',
+					sameAs: [ 'https://example.test/person' ],
+				},
+				isPersonDirty: true,
+				organization: {
+					name: 'Saved studio',
+					description: 'Saved description',
+					email: 'hello@example.test',
+					sameAs: [ 'https://example.test/studio' ],
+				},
+				localBusiness: { ...EMPTY_LOCAL_BUSINESS, enabled: true },
+				isOrganizationDirty: true,
+			} );
+			render( <SchemaCard initialSettings={ bootstrap } disabled /> );
+			expandCard();
+			expect(
+				screen.getByDisplayValue( siteRepresents === 'person' ? 'Saved person' : 'Saved studio' )
+			).toBeDisabled();
+			expect( screen.getByText( 'Paused', { exact: true } ) ).toBeInTheDocument();
+			expect(
+				screen.getByRole( 'group', { name: 'Schema settings' } )
+			).toHaveAccessibleDescription( 'Paused while Yoast SEO is active.' );
+			for ( const control of [
+				...screen.getAllByRole( 'textbox' ),
+				...screen.getAllByRole( 'radio' ),
+			] ) {
+				expect( control ).toBeDisabled();
+			}
+			for ( const control of screen.getAllByRole( 'switch' ) ) {
+				expect( control ).toHaveAttribute( 'aria-disabled', 'true' );
+			}
+			const saveLabel = siteRepresents === 'person' ? 'Save person' : 'Save schema settings';
+			expect( screen.getByRole( 'button', { name: saveLabel } ) ).toHaveAttribute(
+				'aria-disabled',
+				'true'
+			);
+			expect( screen.getByRole( 'button', { name: 'Add profile' } ) ).toHaveAttribute(
+				'aria-disabled',
+				'true'
+			);
+			expect( screen.getByRole( 'button', { name: 'Remove profile' } ) ).toBeDisabled();
+			// eslint-disable-next-line testing-library/prefer-user-event
+			fireEvent.click( screen.getByRole( 'button', { name: saveLabel } ) );
+			// eslint-disable-next-line testing-library/prefer-user-event
+			fireEvent.click( screen.getByRole( 'switch', { name: 'Breadcrumbs' } ) );
+			// eslint-disable-next-line testing-library/prefer-user-event
+			fireEvent.click(
+				screen.getByRole( 'radio', {
+					name: siteRepresents === 'person' ? /An organization/ : /A person/,
+				} )
+			);
+			expect( commitSiteRepresents ).not.toHaveBeenCalled();
+			expect( savePerson ).not.toHaveBeenCalled();
+			expect( screen.getByRole( 'button', { name: saveLabel } ) ).toHaveAccessibleDescription(
+				'Paused while Yoast SEO is active.'
+			);
+			expect( saveOrganizationEntity ).not.toHaveBeenCalled();
+			expect( commitBreadcrumbList ).not.toHaveBeenCalled();
 		}
-		expect( screen.getByRole( 'button', { name: 'Save schema settings' } ) ).toHaveAttribute(
-			'aria-disabled',
-			'true'
-		);
-		expect( screen.getByRole( 'button', { name: 'Add profile' } ) ).toHaveAttribute(
-			'aria-disabled',
-			'true'
-		);
-		expect( screen.getByRole( 'button', { name: 'Remove profile' } ) ).toBeDisabled();
-		// eslint-disable-next-line testing-library/prefer-user-event
-		fireEvent.click( screen.getByRole( 'button', { name: 'Save schema settings' } ) );
-		// eslint-disable-next-line testing-library/prefer-user-event
-		fireEvent.click( screen.getByRole( 'checkbox', { name: 'Breadcrumbs' } ) );
-		expect( saveOrganizationEntity ).not.toHaveBeenCalled();
-		expect( commitBreadcrumbList ).not.toHaveBeenCalled();
-	} );
+	);
 
 	it( 'renders one collapsed module, not a card per schema type', () => {
 		renderCard();
@@ -267,11 +303,98 @@ describe( 'SchemaCard', () => {
 		expect( screen.getByRole( 'button', { name: /Schema/ } ) ).toHaveTextContent( 'Not started' );
 	} );
 
+	it( 'computes the status from the Person entity when the site represents a person', () => {
+		mockForm = makeForm( {
+			siteRepresents: 'person',
+			person: { name: '', description: '', sameAs: [ 'https://linkedin.com/in/jane' ] },
+		} );
+		renderCard();
+
+		expect( screen.getByRole( 'button', { name: /Schema/ } ) ).toHaveTextContent( 'Complete' );
+	} );
+
+	it( 'does not count an empty Person profile row toward completion', () => {
+		mockForm = makeForm( {
+			siteRepresents: 'person',
+			person: { name: '', description: '', sameAs: [ '' ] },
+		} );
+		renderCard();
+
+		expect( screen.getByRole( 'button', { name: /Schema/ } ) ).toHaveTextContent( 'Incomplete' );
+	} );
+
+	it( 'offers an Organization/Person choice with Organization selected by default', () => {
+		renderCard();
+		expandCard();
+
+		expect( screen.getByRole( 'radio', { name: /An organization/ } ) ).toBeChecked();
+		expect( screen.getByRole( 'radio', { name: /A person/ } ) ).not.toBeChecked();
+	} );
+
+	it( 'switches the site entity through the hook', () => {
+		renderCard();
+		expandCard();
+
+		// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
+		fireEvent.click( screen.getByRole( 'radio', { name: /A person/ } ) );
+		expect( commitSiteRepresents ).toHaveBeenCalledWith( 'person' );
+	} );
+
+	it( 'shows the Person fields (and no Organization branch) when Person is selected', () => {
+		mockForm = makeForm( { siteRepresents: 'person' } );
+		renderCard();
+		expandCard();
+
+		expect( screen.getByRole( 'textbox', { name: 'Short bio' } ) ).toBeInTheDocument();
+		// No local-business affordance, and no Organization fieldset, on this branch.
+		expect( screen.queryByRole( 'switch', { name: /local business/ } ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'group', { name: 'Organization details' } )
+		).not.toBeInTheDocument();
+	} );
+
+	it( 'edits and saves Person fields through the hook', () => {
+		mockForm = makeForm( { siteRepresents: 'person', isPersonDirty: true } );
+		renderCard();
+		expandCard();
+
+		// eslint-disable-next-line testing-library/prefer-user-event -- single controlled change; see note above.
+		fireEvent.change( screen.getByRole( 'textbox', { name: 'Person name' } ), {
+			target: { value: 'Jane Rivera' },
+		} );
+		expect( setPersonField ).toHaveBeenCalledWith( { name: 'Jane Rivera' } );
+
+		// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save person' } ) );
+		expect( savePerson ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'disables saving a Person with an invalid social profile URL', () => {
+		mockForm = makeForm( {
+			siteRepresents: 'person',
+			isPersonDirty: true,
+			person: { name: '', description: '', sameAs: [ 'not a url' ] },
+		} );
+		renderCard();
+		expandCard();
+
+		expect(
+			screen.getByText( 'Enter a valid URL that starts with http:// or https://.' )
+		).toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Save person' } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+		expect( screen.getByRole( 'button', { name: 'Save person' } ) ).toHaveAccessibleDescription(
+			'Fix the highlighted fields to save.'
+		);
+	} );
+
 	it( 'renders the Breadcrumbs toggle on and turns it off through the hook', () => {
 		renderCard();
 		expandCard();
 
-		const toggle = screen.getByRole( 'checkbox', { name: 'Breadcrumbs' } );
+		const toggle = screen.getByRole( 'switch', { name: 'Breadcrumbs' } );
 		expect( toggle ).toBeChecked();
 
 		// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
@@ -286,7 +409,7 @@ describe( 'SchemaCard', () => {
 		renderCard();
 		expandCard();
 
-		const toggle = screen.getByRole( 'checkbox', { name: 'Breadcrumbs' } );
+		const toggle = screen.getByRole( 'switch', { name: 'Breadcrumbs' } );
 		expect( toggle ).not.toBeChecked();
 
 		// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
@@ -301,7 +424,7 @@ describe( 'SchemaCard', () => {
 		const nameField = screen.getByRole( 'textbox', { name: orgNameField } );
 		expect( nameField ).toHaveValue( '' );
 		expect( nameField ).toHaveAttribute( 'placeholder', 'Acme Co' );
-		expect( screen.getByRole( 'checkbox', { name: /local business/ } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'switch', { name: /local business/ } ) ).toBeInTheDocument();
 	} );
 
 	it( 'adds an Organization social-profile row through the hook', () => {
@@ -335,7 +458,7 @@ describe( 'SchemaCard', () => {
 		expandCard();
 
 		// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
-		fireEvent.click( screen.getByRole( 'checkbox', { name: /local business/ } ) );
+		fireEvent.click( screen.getByRole( 'switch', { name: /local business/ } ) );
 
 		expect( setLocalBusinessField ).toHaveBeenCalledWith( { enabled: true } );
 	} );
@@ -399,7 +522,10 @@ describe( 'SchemaCard', () => {
 			'aria-disabled',
 			'true'
 		);
-		expect( screen.getByRole( 'checkbox', { name: 'Breadcrumbs' } ) ).toBeDisabled();
+		expect( screen.getByRole( 'switch', { name: 'Breadcrumbs' } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
 	} );
 
 	it( 'enables the Save when a valid local business and valid profile links are set', () => {

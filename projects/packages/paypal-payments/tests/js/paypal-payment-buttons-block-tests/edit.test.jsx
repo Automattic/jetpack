@@ -44,6 +44,9 @@ const apiFetch = require( '@wordpress/api-fetch' );
 // Used by the control mocks below to id each instance.
 const mockReact = require( 'react' );
 
+// PayPal's copy under Product ID or a note label over its limit.
+const OVER_LIMIT = 'You have exceeded the character limit.';
+
 // The API-managed editor only renders while the feature flag is on.
 jest.mock( '@automattic/jetpack-script-data', () => ( {
 	getAdminUrl: path => `https://example.test/wp-admin/${ path }`,
@@ -80,6 +83,16 @@ jest.mock( '@wordpress/ui', () => ( {
 			</div>
 		),
 		Description: ( { children } ) => <span>{ children }</span>,
+		CloseIconButton: ( { onClick } ) => (
+			<button type="button" onClick={ onClick }>
+				Dismiss
+			</button>
+		),
+	},
+	Field: {
+		VisualLabel: ( { children } ) => (
+			<span className="components-base-control__label">{ children }</span>
+		),
 	},
 	Link: ( { href, children, openInNewTab } ) => (
 		<a
@@ -116,10 +129,14 @@ jest.mock( '@wordpress/icons', () => {
 		chevronLeft: icon( 'chevron-left' ),
 		chevronRight: icon( 'chevron-right' ),
 		copy: icon( 'copy' ),
+		image: icon( 'image' ),
+		lineSolid: icon( 'line-solid' ),
 		moreVertical: icon( 'more-vertical' ),
+		plus: icon( 'plus' ),
 		pencil: icon( 'pencil' ),
 		replace: icon( 'replace' ),
 		trash: icon( 'trash' ),
+		update: icon( 'update' ),
 	};
 } );
 
@@ -131,6 +148,8 @@ jest.mock( 'qrcode', () => ( {
 const mockMarkNotPersistent = jest.fn();
 // What the save sync writes onto a block, by clientId.
 const mockUpdateBlockAttributes = jest.fn();
+// Which sidebar the block asks the editor to open.
+const mockEnableComplementaryArea = jest.fn();
 /**
  * Run editor.savePost, as core/editor does once the post has saved.
  *
@@ -142,7 +161,10 @@ const postSaved = ( options = {} ) =>
 // Whether the block renders in an inserter or pattern preview. Set per test.
 let mockIsPreviewMode = false;
 jest.mock( '@wordpress/data', () => ( {
-	dispatch: () => ( { updateBlockAttributes: mockUpdateBlockAttributes } ),
+	dispatch: store =>
+		store === 'core/interface'
+			? { enableComplementaryArea: mockEnableComplementaryArea }
+			: { updateBlockAttributes: mockUpdateBlockAttributes },
 	useDispatch: () => ( {
 		__unstableMarkNextChangeAsNotPersistent: mockMarkNotPersistent,
 	} ),
@@ -165,6 +187,9 @@ jest.mock( '@wordpress/block-editor', () => ( {
 	store: { name: 'core/block-editor' },
 	useBlockProps: () => ( { className: 'wp-block-paypal-payment-buttons' } ),
 	BlockControls: ( { children } ) => <div data-testid="block-controls">{ children }</div>,
+	// The media modal is the browser's business; the button that opens it is enough here.
+	MediaUploadCheck: ( { children } ) => children,
+	MediaUpload: ( { render: renderButton } ) => renderButton( { open: () => {} } ),
 	InspectorControls: ( { children, group } ) => (
 		<div data-testid={ group ? `inspector-controls-${ group }` : 'inspector-controls' }>
 			{ children }
@@ -496,6 +521,7 @@ jest.mock( '@wordpress/components', () => ( {
 		);
 	},
 	Spinner: () => <div data-testid="spinner">Loading...</div>,
+	Icon: ( { icon } ) => <span data-testid="icon">{ icon }</span>,
 	SearchControl: ( { label, value, onChange, placeholder } ) => (
 		<input
 			type="search"
@@ -564,7 +590,7 @@ jest.mock( '@wordpress/components', () => ( {
 				<input
 					id={ id }
 					aria-label={ label }
-					value={ value || '' }
+					value={ value ?? '' }
 					onChange={ e => onChange( e.target.value ) }
 					onBlur={ onBlur }
 					type={ type || 'text' }
@@ -588,8 +614,8 @@ jest.mock( '@wordpress/components', () => ( {
 			{ help && <span className="components-base-control__help">{ help }</span> }
 		</div>
 	),
-	ToolbarButton: ( { label, onClick } ) => (
-		<button data-testid={ `toolbar-${ label }` } onClick={ onClick }>
+	ToolbarButton: ( { label, onClick, disabled } ) => (
+		<button data-testid={ `toolbar-${ label }` } onClick={ onClick } disabled={ disabled }>
 			{ label }
 		</button>
 	),
@@ -709,6 +735,15 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			.find( body => body.getAttribute( 'data-title' ) === title );
 
 	/**
+	 * The inspector panel an element sits in.
+	 *
+	 * @param {Element} element - An element inside a panel.
+	 * @return {Element} The panel element.
+	 */
+	const panelHolding = element =>
+		screen.getAllByTestId( 'panel-body' ).find( body => body.contains( element ) );
+
+	/**
 	 * The <p> beside a select that holds its profile hint. One shows at a time.
 	 *
 	 * @return {Element} The hint element.
@@ -815,10 +850,17 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 	const openSavedForm = async () => {
 		await waitFor( () => {
 			if ( ! screen.queryByLabelText( 'Product Name' ) ) {
-				expect( screen.getByRole( 'button', { name: 'Edit' } ) ).toBeInTheDocument();
+				expect(
+					within( screen.getByTestId( 'inspector-controls' ) ).getByRole( 'button', {
+						name: 'Edit',
+					} )
+				).toBeInTheDocument();
 			}
 		} );
-		const edit = screen.queryByRole( 'button', { name: 'Edit' } );
+		// Look in the sidebar: the toolbar has an Edit too.
+		const edit = within( screen.getByTestId( 'inspector-controls' ) ).queryByRole( 'button', {
+			name: 'Edit',
+		} );
 		if ( edit ) {
 			await userEvent.setup().click( edit );
 		}
@@ -2723,17 +2765,15 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( setAttributes ).toHaveBeenCalledWith( { productName: 'T' } );
 		} );
 
-		it( 'writes the product id and caps it at 50', async () => {
+		it( 'keeps a pasted product id over the limit', async () => {
 			const user = userEvent.setup();
-
+			const pasted = 'abcdefghi1'.repeat( 6 );
 			render( <Edit attributes={ {} } setAttributes={ setAttributes } /> );
 
-			const idInput = await screen.findByLabelText( 'Product ID (optional)' );
-			await user.type( idInput, 'S' );
+			await user.click( await screen.findByLabelText( 'Product ID (optional)' ) );
+			await user.paste( pasted );
 
-			expect( setAttributes ).toHaveBeenCalledWith( { productId: 'S' } );
-			// A longer id comes back from the server as product_id_too_long.
-			expect( idInput ).toHaveAttribute( 'maxlength', '50' );
+			expect( setAttributes ).toHaveBeenCalledWith( { productId: pasted } );
 		} );
 
 		it( 'holds the payment back while the form is invalid', async () => {
@@ -3221,17 +3261,19 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 		/**
 		 * Run the save sync on one block.
 		 *
-		 * @param {string} clientId   - The block's client id.
-		 * @param {object} attributes - The block's attributes.
+		 * @param {string}   clientId         - The block's client id.
+		 * @param {object}   attributes       - The block's attributes.
+		 * @param {Function} [reportHeldBack] - Told when the block is held back.
 		 * @return {Promise<Function>} The request mock.
 		 */
-		const saveBlock = async ( clientId, attributes ) => {
+		const saveBlock = async ( clientId, attributes, reportHeldBack ) => {
 			const request = jest.fn( () => Promise.resolve( { id: 'PLB-NEW' } ) );
 			await act( () =>
 				syncBlocksBeforeSave( [ { clientId, attributes } ], {
 					request,
 					updateBlockAttributes: jest.fn(),
 					reportError: jest.fn(),
+					reportHeldBack,
 				} )
 			);
 			return request;
@@ -3780,6 +3822,91 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( screen.getByRole( 'button', { name: /Baguette/ } ) ).toBeInTheDocument();
 		} );
 
+		const croissant = {
+			isApiManaged: true,
+			resourceId: 'PLB-A1',
+			paymentLink: 'https://www.paypal.com/ncp/payment/PLB-A1',
+			productName: 'Croissant',
+			price: '12.00',
+			currencyCode: 'USD',
+		};
+
+		/**
+		 * Delete the block's link from the toolbar, then rerender the block with the
+		 * setAttributes payload that turned off isApiManaged.
+		 *
+		 * @param {object}   user     - userEvent instance.
+		 * @param {Function} rerender - The render result's rerender.
+		 * @return {Promise<object>} The payload.
+		 */
+		const deleteFromToolbar = async ( user, rerender ) => {
+			await user.click( await screen.findByTestId( 'toolbar-Delete payment button' ) );
+			await user.click( screen.getByLabelText( 'I understand this cannot be undone.' ) );
+			await user.click( screen.getByRole( 'button', { name: 'Delete permanently' } ) );
+			await waitFor( () =>
+				expect( mockToast ).toHaveBeenCalledWith( 'success', 'Payment button deleted.' )
+			);
+			const reset = letGoCall();
+			rerender(
+				<Edit
+					attributes={ { ...croissant, ...reset } }
+					setAttributes={ setAttributes }
+					clientId="a"
+					isSelected
+				/>
+			);
+			return reset;
+		};
+
+		it( 'goes back to the list of the other links after a delete', async () => {
+			const user = userEvent.setup();
+			mockLinks(
+				[ resource( 'PLB-A1', 'Croissant' ), resource( 'PLB-B2', 'Baguette' ) ],
+				croissant
+			);
+			const { rerender } = render(
+				<Edit attributes={ croissant } setAttributes={ setAttributes } clientId="a" isSelected />
+			);
+
+			await deleteFromToolbar( user, rerender );
+
+			await expect(
+				screen.findByRole( 'button', { name: 'Create new' } )
+			).resolves.toBeInTheDocument();
+			expect( screen.getByRole( 'button', { name: /Baguette/ } ) ).toBeInTheDocument();
+			expect( screen.queryByRole( 'button', { name: /Croissant/ } ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'opens the empty form after deleting the last link', async () => {
+			const user = userEvent.setup();
+			mockLinks( [ resource( 'PLB-A1', 'Croissant' ) ], croissant );
+			const { rerender } = render(
+				<Edit attributes={ croissant } setAttributes={ setAttributes } clientId="a" isSelected />
+			);
+
+			await deleteFromToolbar( user, rerender );
+
+			await expect( screen.findByLabelText( 'Product Name' ) ).resolves.toHaveValue( '' );
+			expect( screen.getByLabelText( 'Price' ) ).toHaveValue( null );
+			expect( screen.getByLabelText( 'Product Name' ) ).toBeEnabled();
+		} );
+
+		it( 'skips the block quietly on the next save after a delete', async () => {
+			const user = userEvent.setup();
+			forgetSyncedRequests();
+			mockLinks( [ resource( 'PLB-A1', 'Croissant' ) ], croissant );
+			const { rerender } = render(
+				<Edit attributes={ croissant } setAttributes={ setAttributes } clientId="a" isSelected />
+			);
+			const reportHeldBack = jest.fn();
+
+			const reset = await deleteFromToolbar( user, rerender );
+			const request = await saveBlock( 'a', { ...croissant, ...reset }, reportHeldBack );
+
+			expect( reportHeldBack ).not.toHaveBeenCalled();
+			expect( request ).not.toHaveBeenCalled();
+		} );
+
 		it( 'drops a link from the list when another block finds it deleted at PayPal', async () => {
 			apiFetch.mockImplementation( ( { path } ) => {
 				if ( path === listPath ) {
@@ -4097,7 +4224,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			);
 
 			await expect(
-				screen.findByText( 'Prices are set on variant 2.' )
+				screen.findByText( 'Images and prices are set on variant 2.' )
 			).resolves.toBeInTheDocument();
 			expect( screen.getByLabelText( 'Add price per variant' ) ).toBeChecked();
 
@@ -4250,6 +4377,48 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			] );
 
 			expect( optionsPanel() ).toHaveAttribute( 'data-initial-open', 'false' );
+		} );
+
+		// Save stays disabled while names repeat, so this starts from a saved button that already holds them.
+		it( 'opens the form on a saved button with repeated names, flagging each one', async () => {
+			const product = {
+				productName: 'Test Widget',
+				price: '29.99',
+				currencyCode: 'USD',
+				paymentLink: 'https://www.paypal.com/ncp/payment/PLB-OPT1',
+				variantsEnabled: true,
+				variants: {
+					dimensions: [
+						{ name: 'Shirt', options: [ { label: 'Red' }, { label: 'Red' } ] },
+						{ name: 'Shirt', options: [ { label: 'Blue' } ] },
+					],
+				},
+			};
+			apiFetch.mockImplementation( ( { path } ) =>
+				path.endsWith( '/connection' )
+					? Promise.resolve( { connected: true, environment: 'sandbox' } )
+					: Promise.resolve( { attributes: product } )
+			);
+
+			render(
+				<Edit
+					attributes={ { isApiManaged: true, resourceId: 'PLB-OPT1', ...product } }
+					setAttributes={ setAttributes }
+				/>
+			);
+
+			await expect( screen.findByLabelText( 'Product Name' ) ).resolves.toBeInTheDocument();
+			expect( optionsPanel() ).toHaveAttribute( 'data-initial-open', 'true' );
+			[ variantControl( 0 ), variantControl( 1 ) ].forEach( field =>
+				expect( within( field ).getByText( 'That variant name is already in use.' ) ).toBeVisible()
+			);
+			[
+				screen.getAllByTestId( 'control-Option 1' )[ 0 ],
+				screen.getByTestId( 'control-Option 2' ),
+			].forEach( field =>
+				expect( within( field ).getByText( 'That option name is already in use.' ) ).toBeVisible()
+			);
+			expect( screen.getByRole( 'button', { name: 'Save payment button' } ) ).toBeDisabled();
 		} );
 
 		// The design labels every variant the same, so the number only exists for screen
@@ -6459,6 +6628,26 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			);
 		} );
 
+		it( 'flags a label over 127 characters on its own row once the merchant leaves the note', async () => {
+			const user = userEvent.setup();
+			renderWith( [
+				{ label: 'Engraving', required: false },
+				{ label: 'x'.repeat( 128 ), required: false },
+			] );
+
+			const fields = await screen.findAllByLabelText( 'Customer note label' );
+			expect( noteControl( 0 ).getByText( '9 / 127 characters' ) ).toBeInTheDocument();
+			expect( noteControl( 1 ).getByText( '128 / 127 characters' ) ).toBeInTheDocument();
+
+			await visit( user, fields[ 1 ] );
+
+			expect( noteControl( 1 ).getByText( OVER_LIMIT ) ).toBeInTheDocument();
+			expect( screen.getAllByTestId( 'control-Customer note label' )[ 1 ] ).toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
+			expect( noteControl( 0 ).getByText( '9 / 127 characters' ) ).toBeInTheDocument();
+		} );
+
 		it( 'stays quiet on a note the merchant just added', async () => {
 			const user = userEvent.setup();
 			const { rerender } = renderWith( [] );
@@ -6470,8 +6659,12 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 		} );
 
 		// A blank label blocks the save, so the reason shows before the merchant clicks in.
-		it( 'flags a blank label that was already in the post', async () => {
-			renderWith( [ { label: '', required: false } ] );
+		// 128 spaces is blank and over the limit at once: the blank error wins.
+		it.each( [
+			[ 'an empty label', '' ],
+			[ 'a label of 128 spaces', ' '.repeat( 128 ) ],
+		] )( 'shows the required error for %s already in the post', async ( _name, label ) => {
+			renderWith( [ { label, required: false } ] );
 
 			await expect( screen.findByLabelText( 'Customer note label' ) ).resolves.toBeInTheDocument();
 			expect( noteControl( 0 ).getByText( REQUIRED_FIELD_ERROR ) ).toBeInTheDocument();
@@ -6567,10 +6760,12 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 		} );
 
 		// Ask validateCustomerNotes what each state produces, then require all of it on
-		// screen in the row it names.
+		// screen in the row it names. A label over the limit shows PayPal's copy instead.
 		describe( 'Every customer note error reaches the merchant', () => {
-			// Between them these cover an empty label and a whitespace-only one, in the
-			// first row, the second, and both at once.
+			const shown = ( { message } ) => ( message === REQUIRED_FIELD_ERROR ? message : OVER_LIMIT );
+
+			// Between them these cover an empty label, a whitespace-only one and one over
+			// the limit, in the first row, the second, and both at once.
 			const fixtures = [
 				[ { label: '', required: false } ],
 				[
@@ -6580,6 +6775,10 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				[
 					{ label: '   ', required: false },
 					{ label: '', required: false },
+				],
+				[
+					{ label: 'Engraving', required: false },
+					{ label: 'x'.repeat( 128 ), required: false },
 				],
 			];
 
@@ -6595,17 +6794,17 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 						customerNotes.length
 					);
 
-					errors.forEach( ( { index, message } ) => {
-						expect( noteControl( index ).getByText( message ) ).toBeVisible();
+					errors.forEach( error => {
+						expect( noteControl( error.index ).getByText( shown( error ) ) ).toBeVisible();
 					} );
 
 					customerNotes.forEach( ( _note, index ) => {
 						if ( errors.some( error => error.index === index ) ) {
 							return;
 						}
-						expect(
-							noteControl( index ).queryByText( REQUIRED_FIELD_ERROR )
-						).not.toBeInTheDocument();
+						errors.forEach( error => {
+							expect( noteControl( index ).queryByText( shown( error ) ) ).not.toBeInTheDocument();
+						} );
 					} );
 				}
 			);
@@ -6826,6 +7025,24 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				'jetpack-paypal-payment-buttons__has-error'
 			);
 		} );
+
+		it( 'shows the product id error once the field is left', async () => {
+			const user = userEvent.setup();
+			renderForm( { productId: 'x'.repeat( 51 ) } );
+
+			const field = await screen.findByLabelText( 'Product ID (optional)' );
+			expect(
+				control( 'Product ID (optional)' ).getByText( '51 / 50 characters' )
+			).toBeInTheDocument();
+			expect( screen.queryByText( OVER_LIMIT ) ).not.toBeInTheDocument();
+
+			await visit( user, field );
+
+			expect( control( 'Product ID (optional)' ).getByText( OVER_LIMIT ) ).toBeInTheDocument();
+			expect( screen.getByTestId( 'control-Product ID (optional)' ) ).toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
+		} );
 	} );
 
 	// A key of validationErrors has to reach both the save gate and a control's `help`,
@@ -6936,6 +7153,25 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				carrier: 'components-base-control__help',
 				visit: 'Return URL (optional)',
 			},
+			productId: {
+				// Saved, since a new block always opens Product Options.
+				attributes: {
+					isApiManaged: true,
+					resourceId: 'PLB-ID1',
+					paymentLink: 'https://www.paypal.com/ncp/payment/PLB-ID1',
+					productId: 'x'.repeat( 51 ),
+				},
+				testId: 'control-Product ID (optional)',
+				message: OVER_LIMIT,
+				carrier: 'components-base-control__help',
+				visit: 'Product ID (optional)',
+			},
+			maxQuantity: {
+				attributes: { adjustableQuantity: true, maxQuantity: 101 },
+				testId: 'control-Maximum quantity',
+				message: 'Maximum quantity must be 100 or less.',
+				carrier: 'components-base-control__help',
+			},
 		};
 
 		/**
@@ -7025,6 +7261,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			// A message inside a collapsed panel goes unread, so the panel opens for its own
 			// fields. Membership comes from where the control sits in the DOM, keeping the
 			// assertion independent of the source's list.
+			expect( panelHolding( field ) ).toHaveAttribute( 'data-initial-open', 'true' );
 			const checkoutOptions = panel( 'Checkout Options' );
 			expect( checkoutOptions ).toHaveAttribute(
 				'data-initial-open',
@@ -7056,24 +7293,75 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 
 		// maxQuantity is a number attribute, so the string the field hands back is
 		// parsed before it is saved.
-		it( 'writes the maximum quantity as a number', async () => {
+		it.each( [
+			[ '5', 5 ],
+			[ '0', 0 ],
+		] )( 'writes a typed %s as a number', async ( typed, written ) => {
 			const user = userEvent.setup();
 			renderForm( { adjustableQuantity: true } );
 
-			await user.type( await screen.findByLabelText( 'Maximum quantity' ), '5' );
+			await user.type( await screen.findByLabelText( 'Maximum quantity' ), typed );
 
-			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: 5 } );
+			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: written } );
 		} );
 
-		// Emptying the box cannot leave the attribute empty, so it falls back to 10
-		// rather than saving NaN.
-		it( 'writes a maximum of 10 when the field is emptied', async () => {
+		it( 'leaves the maximum empty when the field is emptied', async () => {
 			const user = userEvent.setup();
 			renderForm( { adjustableQuantity: true, maxQuantity: 4 } );
 
 			await user.clear( await screen.findByLabelText( 'Maximum quantity' ) );
 
-			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: 10 } );
+			expect( setAttributes ).toHaveBeenCalledWith( { maxQuantity: undefined } );
+		} );
+
+		it( 'asks for at least 1 when the maximum is 0', async () => {
+			renderForm( { adjustableQuantity: true, maxQuantity: 0 } );
+
+			await expect( screen.findByLabelText( 'Maximum quantity' ) ).resolves.toHaveValue( 0 );
+			expect(
+				control( 'Maximum quantity' ).getByText( 'Maximum quantity must be at least 1.' )
+			).toBeInTheDocument();
+			expect( screen.getByRole( 'button', { name: 'Create payment button' } ) ).toBeDisabled();
+		} );
+
+		it( 'asks for a maximum once the merchant leaves the empty field', async () => {
+			const user = userEvent.setup();
+			const form = {
+				productName: 'Test Widget',
+				price: '29.99',
+				currencyCode: 'USD',
+				adjustableQuantity: true,
+			};
+			const { rerender } = render(
+				<Edit attributes={ { ...form, maxQuantity: 10 } } setAttributes={ setAttributes } />
+			);
+			const field = await screen.findByLabelText( 'Maximum quantity' );
+			// setAttributes is a mock, so the cleared field arrives as a rerender.
+			rerender( <Edit attributes={ form } setAttributes={ setAttributes } /> );
+			expect(
+				control( 'Maximum quantity' ).getByText( 'Customers can buy up to this number' )
+			).toBeInTheDocument();
+			expect( screen.getByTestId( 'control-Maximum quantity' ) ).not.toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
+
+			await visit( user, field );
+
+			expect(
+				control( 'Maximum quantity' ).getByText( 'Add a maximum quantity to continue.' )
+			).toBeInTheDocument();
+			expect( screen.getByTestId( 'control-Maximum quantity' ) ).toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
+			expect( screen.getByRole( 'button', { name: 'Create payment button' } ) ).toBeDisabled();
+		} );
+
+		it( 'marks the maximum quantity field as an error over 100', async () => {
+			renderForm( { adjustableQuantity: true, maxQuantity: 101 } );
+
+			await expect( screen.findByTestId( 'control-Maximum quantity' ) ).resolves.toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
 		} );
 
 		// The same help sits under the toggle in both states, while the field below appears.
@@ -7088,12 +7376,15 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			}
 		);
 
-		it( 'shows the help under the maximum quantity field', async () => {
-			renderForm( { adjustableQuantity: true } );
+		it( 'accepts a maximum quantity of 100', async () => {
+			renderForm( { adjustableQuantity: true, maxQuantity: 100 } );
 
 			await expect(
 				screen.findByText( 'Customers can buy up to this number' )
 			).resolves.toBeInTheDocument();
+			expect( screen.getByTestId( 'control-Maximum quantity' ) ).not.toHaveClass(
+				'jetpack-paypal-payment-buttons__has-error'
+			);
 		} );
 	} );
 
@@ -7347,7 +7638,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 		} );
 
 		// PayPal 404s a link already deleted from the admin page or another block.
-		it( 'clears the payment and reports success when PayPal already deleted the link', async () => {
+		it( 'resets the block and reports success when PayPal already deleted the link', async () => {
 			const user = userEvent.setup();
 			apiFetch.mockImplementation( request => {
 				if ( request.path.endsWith( '/connection' ) ) {
@@ -7361,8 +7652,15 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				}
 				return Promise.resolve( {} );
 			} );
+			const product = {
+				productDescription: 'Hand made',
+				taxEnabled: true,
+				taxValue: '7.5',
+				imageUrl: 'https://example.com/widget.png',
+				imageId: 7,
+			};
 
-			const { unmount } = renderForm( saved );
+			renderForm( { ...saved, ...product } );
 
 			await user.click( await screen.findByTestId( 'toolbar-Delete payment button' ) );
 			await user.click( screen.getByLabelText( 'I understand this cannot be undone.' ) );
@@ -7374,24 +7672,24 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 					'The payment button was already removed from PayPal.'
 				)
 			);
-
-			const cleared = setAttributes.mock.calls.at( -1 )[ 0 ];
-			expect( cleared ).toStrictEqual( {
+			const [ reset ] = setAttributes.mock.lastCall;
+			expect( reset ).toMatchObject( {
 				isApiManaged: false,
-				resourceId: undefined,
-				paymentLink: undefined,
-				scriptSrc: undefined,
-				integrationMode: undefined,
+				resourceId: '',
+				paymentLink: '',
+				scriptSrc: '',
+				integrationMode: '',
+				productName: '',
+				price: '',
+				productDescription: '',
+				taxEnabled: false,
+				taxValue: '',
 			} );
-
-			// The block reopens on the V2 form.
-			unmount();
-			renderForm( { ...saved, ...cleared } );
-			await expect( screen.findByLabelText( 'Product Name' ) ).resolves.toBeInTheDocument();
-			expect( screen.queryByText( /legacy paste-code format/ ) ).not.toBeInTheDocument();
+			expect( reset ).toHaveProperty( 'imageUrl', undefined );
+			expect( reset ).toHaveProperty( 'imageId', undefined );
 		} );
 
-		it( 'cancelling closes the dialog without deleting', async () => {
+		it( 'cancelling closes the dialog and keeps the block as it was', async () => {
 			const user = userEvent.setup();
 			mockConnectedRoutes();
 			renderForm( saved );
@@ -7404,9 +7702,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				screen.queryByRole( 'dialog', { name: 'Delete payment button' } )
 			).not.toBeInTheDocument();
 			expect( deleteRequests() ).toHaveLength( 0 );
-			expect( setAttributes ).not.toHaveBeenCalledWith(
-				expect.objectContaining( { resourceId: undefined } )
-			);
+			expect( setAttributes ).not.toHaveBeenCalled();
 		} );
 
 		// The acknowledgement is for this delete, not the next one.
@@ -7444,7 +7740,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( deleteRequests()[ 0 ][ 0 ].path ).toContain( '/buttons/PLB-DELETE1' );
 		} );
 
-		it( 'disables Delete in the details menu while PayPal is disconnected', async () => {
+		it( 'disables Edit and Delete while PayPal is disconnected', async () => {
 			apiFetch.mockResolvedValue( { connected: false, environment: 'sandbox' } );
 			renderForm( saved );
 
@@ -7452,6 +7748,11 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				screen.findByText( /PayPal account is disconnected/ )
 			).resolves.toBeInTheDocument();
 			expect( screen.getByRole( 'button', { name: 'Delete' } ) ).toBeDisabled();
+			expect( screen.getByTestId( 'toolbar-Edit' ) ).toBeDisabled();
+			// Look in the sidebar: the toolbar has an Edit too.
+			expect(
+				within( screen.getByTestId( 'inspector-controls' ) ).getByRole( 'button', { name: 'Edit' } )
+			).toBeDisabled();
 		} );
 	} );
 
@@ -7643,6 +7944,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 
 			await waitFor( () => expect( mockToast ).toHaveBeenCalledWith( 'error', refused ) );
 
+			expect( setAttributes ).not.toHaveBeenCalled();
 			expect( screen.getByTestId( 'paypal-button-preview' ) ).toBeInTheDocument();
 			// A refused delete is reported in the snackbar alone - the sidebar
 			// carries no notice of its own for it.
@@ -8171,7 +8473,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				);
 				await expect( screen.findByLabelText( 'Embed as' ) ).resolves.toBeInTheDocument();
 
-				await user.click( screen.getByRole( 'button', { name: 'Edit' } ) );
+				await openSavedForm();
 
 				expect( screen.getByLabelText( 'Product Name' ) ).toBeInTheDocument();
 				expect( screen.queryByLabelText( 'Embed as' ) ).not.toBeInTheDocument();
@@ -8940,7 +9242,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			} );
 		} );
 
-		it( 'offers the delete toolbar button when a button exists', async () => {
+		it( 'offers Edit, Change item and Delete in the toolbar when a button exists', async () => {
 			render(
 				<Edit
 					attributes={ {
@@ -8958,7 +9260,11 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			await expect(
 				screen.findByTestId( 'toolbar-Delete payment button' )
 			).resolves.toBeInTheDocument();
-			expect( screen.queryByTestId( 'toolbar-Edit' ) ).not.toBeInTheDocument();
+			expect(
+				within( screen.getByTestId( 'block-controls' ) )
+					.getAllByRole( 'button' )
+					.map( button => button.textContent )
+			).toEqual( [ 'Edit', 'Change item', 'Delete payment button' ] );
 			expect( screen.queryByTestId( 'toolbar-Preview' ) ).not.toBeInTheDocument();
 		} );
 
@@ -8984,7 +9290,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( screen.getByTestId( 'paypal-button-preview' ) ).toBeInTheDocument();
 			expect( screen.queryByLabelText( 'Product Name' ) ).not.toBeInTheDocument();
 
-			await user.click( screen.getByRole( 'button', { name: 'Edit' } ) );
+			await openSavedForm();
 
 			expect( screen.getByLabelText( 'Product Name' ) ).toBeInTheDocument();
 			expect( screen.getByTestId( 'paypal-button-preview' ) ).toBeInTheDocument();
@@ -9126,22 +9432,57 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			expect( detail( 'Used on' ) ).toBe( '—' );
 		} );
 
+		const longId = 'abcdefghi1'.repeat( 6 );
+
 		// A closed form would hide the error, and the details view has nowhere to show it.
-		it( 'opens on the form when the saved link has something to fix, and says what is wrong', async () => {
-			mockResource( { id: 'PLB-DETAIL1', embeds: 0, attributes: saved } );
+		it.each( [
+			// Blanked in the block. PayPal still has the name.
+			[ 'Product Name', { productName: '' }, saved, 'Product name is required.' ],
+			// A link made at PayPal can carry an id over 50 characters.
+			[
+				'Product ID (optional)',
+				{ productId: longId },
+				{ ...saved, productId: longId },
+				OVER_LIMIT,
+			],
+		] )(
+			'opens on the form when the saved link has something to fix, and says what is wrong in %s',
+			async ( label, overrides, readBack, message ) => {
+				mockResource( { id: 'PLB-DETAIL1', embeds: 0, attributes: readBack } );
+
+				render(
+					<Edit
+						attributes={ { ...saved, ...overrides } }
+						setAttributes={ setAttributes }
+						clientId="a"
+					/>
+				);
+
+				await expect( screen.findByLabelText( label ) ).resolves.toBeInTheDocument();
+				expect( screen.queryByText( 'Hosted ID' ) ).not.toBeInTheDocument();
+				// Nothing has been touched yet, and a saved link still says what is wrong.
+				expect( control( label ).getByText( message ) ).toBeInTheDocument();
+				// The real panel shows the message only while open.
+				expect( panelHolding( screen.getByTestId( `control-${ label }` ) ) ).toHaveAttribute(
+					'data-initial-open',
+					'true'
+				);
+			}
+		);
+
+		it( 'opens Product Options and keeps Checkout Options closed on a saved link whose Product ID is too long', async () => {
+			const productId = 'x'.repeat( 60 );
+			mockResource( { id: 'PLB-DETAIL1', embeds: 0, attributes: { ...saved, productId } } );
 
 			render(
-				<Edit
-					attributes={ { ...saved, productName: '' } }
-					setAttributes={ setAttributes }
-					clientId="a"
-				/>
+				<Edit attributes={ { ...saved, productId } } setAttributes={ setAttributes } clientId="a" />
 			);
 
-			await expect( screen.findByLabelText( 'Product Name' ) ).resolves.toBeInTheDocument();
-			expect( screen.queryByText( 'Hosted ID' ) ).not.toBeInTheDocument();
-			// Nothing has been touched yet, and a saved link still says what is wrong.
-			expect( screen.getByText( 'Product name is required.' ) ).toBeInTheDocument();
+			await expect(
+				screen.findByLabelText( 'Product ID (optional)' )
+			).resolves.toBeInTheDocument();
+			expect( panel( 'Product Options' ) ).toHaveAttribute( 'data-initial-open', 'true' );
+			expect( panel( 'Checkout Options' ) ).toHaveAttribute( 'data-initial-open', 'false' );
 		} );
 
 		// The screen is chosen when the block first sees the link. Chosen per render, the
@@ -9229,7 +9570,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 
 			await expect( screen.findByText( 'Hosted ID' ) ).resolves.toBeInTheDocument();
 			expect( panel( 'PayPal Connection' ) ).toBeUndefined();
-			await userEvent.setup().click( screen.getByRole( 'button', { name: 'Edit' } ) );
+			await openSavedForm();
 
 			expect( panel( 'Details' ) ).toBeInTheDocument();
 			expect( panel( 'Product Options' ) ).toBeInTheDocument();
@@ -9247,7 +9588,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			);
 
 			await expect( screen.findByText( 'Hosted ID' ) ).resolves.toBeInTheDocument();
-			await userEvent.setup().click( screen.getByRole( 'button', { name: 'Edit' } ) );
+			await openSavedForm();
 			expect( screen.getByLabelText( 'Product Name' ) ).toBeInTheDocument();
 
 			rerender(
@@ -9280,7 +9621,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 					<Edit attributes={ saved } setAttributes={ setAttributes } clientId="a" />
 				);
 				await expect( screen.findByText( 'Hosted ID' ) ).resolves.toBeInTheDocument();
-				await user.click( screen.getByRole( 'button', { name: 'Edit' } ) );
+				await openSavedForm();
 				view.rerender(
 					<Edit attributes={ attributes } setAttributes={ setAttributes } clientId="a" />
 				);
@@ -9641,7 +9982,10 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 				/>
 			);
 
-		const changeItem = () => screen.getByRole( 'button', { name: 'Change item' } );
+		const changeItem = () =>
+			within( screen.getByTestId( 'inspector-controls' ) ).getByRole( 'button', {
+				name: 'Change item',
+			} );
 
 		it( 'is greyed out while the account has no other link', async () => {
 			mockLinks( [ resource( 'PLB-A1', 'Croissant' ) ] );
@@ -9650,7 +9994,10 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 
 			await expect( screen.findByText( 'Hosted ID' ) ).resolves.toBeInTheDocument();
 			await waitFor( () => expect( changeItem() ).toBeDisabled() );
-			expect( screen.getByRole( 'button', { name: 'Edit' } ) ).toBeEnabled();
+			expect( screen.getByTestId( 'toolbar-Change item' ) ).toBeDisabled();
+			expect(
+				within( screen.getByTestId( 'inspector-controls' ) ).getByRole( 'button', { name: 'Edit' } )
+			).toBeEnabled();
 		} );
 
 		it( 'is greyed out while PayPal is disconnected', async () => {
@@ -9660,6 +10007,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 
 			await expect( screen.findByText( 'Hosted ID' ) ).resolves.toBeInTheDocument();
 			expect( changeItem() ).toBeDisabled();
+			expect( screen.getByTestId( 'toolbar-Change item' ) ).toBeDisabled();
 			expect( listRequests() ).toHaveLength( 0 );
 		} );
 
@@ -9679,6 +10027,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 
 			await waitFor( () => expect( listRequests() ).toHaveLength( 1 ) );
 			await waitFor( () => expect( changeItem() ).toBeEnabled() );
+			expect( screen.getByTestId( 'toolbar-Change item' ) ).toBeEnabled();
 		} );
 
 		it( 'offers the other links, without the one the block has, and goes back to the details', async () => {
@@ -9699,7 +10048,7 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			// The current button stays on the canvas while another link is picked.
 			expect( screen.getByTestId( 'paypal-button-preview' ) ).toBeInTheDocument();
 
-			await user.click( screen.getByRole( 'button', { name: 'Change item' } ) );
+			await user.click( changeItem() );
 
 			expect( screen.getByText( 'Hosted ID' ) ).toBeInTheDocument();
 			expect( setAttributes ).not.toHaveBeenCalled();
@@ -9882,6 +10231,88 @@ describe( 'PayPalPaymentButtonsEdit (V2)', () => {
 			);
 			expect( setAttributes ).not.toHaveBeenCalled();
 			expect( screen.getByRole( 'button', { name: /Baguette/ } ) ).toBeEnabled();
+		} );
+
+		it( 'opens the form and the sidebar from toolbar Edit, then the list from Change item', async () => {
+			const user = userEvent.setup();
+			mockLinks( [ resource( 'PLB-A1', 'Croissant' ), resource( 'PLB-B2', 'Baguette' ) ] );
+			renderSelected();
+			await waitFor( () => expect( changeItem() ).toBeEnabled() );
+			await user.click( changeItem() );
+
+			await user.click( screen.getByTestId( 'toolbar-Edit' ) );
+
+			expect( screen.getByLabelText( 'Product Name' ) ).toHaveValue( 'Croissant' );
+			expect( screen.queryByText( 'Choose a button to change' ) ).not.toBeInTheDocument();
+			expect( mockEnableComplementaryArea ).toHaveBeenCalledWith( 'core', 'edit-post/block' );
+
+			// Nothing changed, so no dialog.
+			await user.click( screen.getByTestId( 'toolbar-Change item' ) );
+
+			expect( screen.getByText( 'Choose a button to change' ) ).toBeInTheDocument();
+			expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'opens the list and the sidebar from toolbar Change item', async () => {
+			const user = userEvent.setup();
+			mockLinks( [ resource( 'PLB-A1', 'Croissant' ), resource( 'PLB-B2', 'Baguette' ) ] );
+			renderSelected();
+			await waitFor( () => expect( changeItem() ).toBeEnabled() );
+
+			await user.click( screen.getByTestId( 'toolbar-Change item' ) );
+
+			expect( screen.getByText( 'Choose a button to change' ) ).toBeInTheDocument();
+			expect( mockEnableComplementaryArea ).toHaveBeenCalledWith( 'core', 'edit-post/block' );
+		} );
+
+		it( 'asks before leaving an edited form from toolbar Change item, and X keeps the edits', async () => {
+			const user = userEvent.setup();
+			mockLinks( [ resource( 'PLB-A1', 'Croissant' ), resource( 'PLB-B2', 'Baguette' ) ] );
+			const view = renderSelected();
+			await openSavedForm();
+			view.rerender(
+				<Edit
+					attributes={ { ...saved, productName: 'Pain au chocolat' } }
+					setAttributes={ setAttributes }
+					clientId="a"
+					isSelected
+				/>
+			);
+
+			await user.click( screen.getByTestId( 'toolbar-Change item' ) );
+			expect( screen.getByRole( 'dialog', { name: 'Changes made' } ) ).toBeInTheDocument();
+			await user.click( screen.getByTestId( 'modal-close' ) );
+
+			expect( screen.getByLabelText( 'Product Name' ) ).toHaveValue( 'Pain au chocolat' );
+			// X forgets Change item, so Back then leaves for the details.
+			await user.click( screen.getByRole( 'button', { name: 'Edit Button' } ) );
+			await user.click( screen.getByRole( 'button', { name: 'Don’t save' } ) );
+			expect( screen.getByText( 'Hosted ID' ) ).toBeInTheDocument();
+		} );
+
+		it.each( [
+			[ 'Don’t save', user => user.click( screen.getByRole( 'button', { name: 'Don’t save' } ) ) ],
+			[ 'Save', user => user.click( screen.getByRole( 'button', { name: 'Save' } ) ) ],
+			[ 'a post save', () => act( () => postSaved() ) ],
+		] )( 'shows the list after %s in Changes made', async ( _name, answer ) => {
+			const user = userEvent.setup();
+			mockLinks( [ resource( 'PLB-A1', 'Croissant' ), resource( 'PLB-B2', 'Baguette' ) ] );
+			const view = renderSelected();
+			await openSavedForm();
+			view.rerender(
+				<Edit
+					attributes={ { ...saved, productName: 'Pain au chocolat' } }
+					setAttributes={ setAttributes }
+					clientId="a"
+					isSelected
+				/>
+			);
+			await user.click( screen.getByTestId( 'toolbar-Change item' ) );
+
+			await answer( user );
+
+			await expect( screen.findByText( 'Choose a button to change' ) ).resolves.toBeInTheDocument();
+			expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 		} );
 	} );
 

@@ -5,6 +5,53 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.91.0] - 2026-12-04
+### Added
+- Abilities: Add Jetpack Social abilities to list a post's share history and the site's scheduled shares. [#55706]
+
+### Changed
+- Abilities: write ability and schema descriptions as plain English for agents, and keep only labels translated. [#55611]
+- Update package dependencies. [#55595] [#55619] [#55621] [#55736]
+
+### Fixed
+- Abilities: Share the post when the share-post ability is called with no connections to skip. [#55572]
+- Fix a false "File too big" warning that disabled sharing when media had no recorded file size or a generated image was attached. [#55830]
+- Keep untouched share messages in sync with message templates, and add a link to reset an edited message to its template. [#55755]
+- Show the Classic editor custom message placeholder as an example when connection templates apply. [#55825]
+- Use connection templates when the Classic editor's custom share message is left empty. [#55751]
+
+## [0.90.1] - 2026-11-30
+### Changed
+- Admin shell: Decide whether the dashboard joins the shell with the same check that registers its page. [#55310]
+- Admin shell: Pass the dashboard page data through the shell member `data` key. [#55309]
+
+## [0.90.0] - 2026-11-23
+### Added
+- Social: Add abilities to list connections, share a published post and delete a connection. [#54547]
+
+### Changed
+- Abilities: Mark abilities as public with the `meta.public` flag. [#55104]
+- Abilities: Register the Jetpack Social abilities by default when sharing is on, and leave their output shape and the other abilities out of their descriptions. [#53563]
+- Admin shell: Let Social join the shell on WordPress.com Simple sites too. [#55084]
+- Admin shell: Record one tab view, not two, when the shell reopens Social at another tab. [#55089]
+- Admin shell: Record the tab view again when the shell shows the Social page again. [#55078]
+- Dashboard: Load the media library when the default image picker opens it, instead of on every page load. [#55123]
+- Update dependencies. [#55058]
+
+## [0.89.0] - 2026-11-16
+### Added
+- Admin shell: Join the admin shell, loading the dashboard's page data from a new REST endpoint when it opens from another Jetpack dashboard, so switching between dashboards skips the page load when the admin shell flag is on. [#54821]
+- Block editor: Add a "Social preview" item to the Preview dropdown that opens the link preview. [#54636]
+
+### Changed
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on. [#54945]
+- Replace the deprecated ResponsiveWrapper component in the media picker. [#54743]
+- Social Image Generator: Allow WebP background images. [#54733]
+- Update package dependencies. [#54703]
+
+### Fixed
+- Fix the missing icon on the remove button of the default image picker. [#54743]
+
 ## [0.88.10] - 2026-11-09
 ### Changed
 - Connections list: Use the design system switch for the connection toggles. [#54512]
@@ -1743,6 +1790,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Update package.json metadata.
 
+[0.91.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.90.1...v0.91.0
+[0.90.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.90.0...v0.90.1
+[0.90.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.89.0...v0.90.0
+[0.89.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.10...v0.89.0
 [0.88.10]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.9...v0.88.10
 [0.88.9]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.8...v0.88.9
 [0.88.8]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.7...v0.88.8

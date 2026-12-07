@@ -1,22 +1,25 @@
 /**
  * External dependencies
  */
-import { Icon, Skeleton, VisuallyHidden } from '@jetpack-premium-analytics/externals';
-import {
-	DETAIL_HEADER_GLYPH_SIZE,
-	getPostTypeCopy,
-} from '@jetpack-premium-analytics/widgets-toolkit';
+import { Icon } from '@jetpack-premium-analytics/externals';
+import { getPostTypeCopy } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __, sprintf } from '@wordpress/i18n';
 import { envelope as envelopeIcon } from '@wordpress/icons';
 /**
  * Internal dependencies
  */
-import { formatPublishedDate, performanceSentence } from '../../../detail-header';
-import placeholders from '../../../detail-header.module.scss';
+import {
+	DETAIL_HEADER_GLYPH_SIZE,
+	chartWindowSentence,
+	formatPublishedDate,
+	performanceSentence,
+	publishedSentence,
+} from '../../detail-header';
+import { detailHeaderSlots } from '../../detail-header-slots';
 import { isEmailSection } from './config';
 import styles from './post-header-slots.module.scss';
 import type { PostSummary } from './use-post-summary';
-import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
+import type { HeaderContext, ReportPageHeaderSlots } from '../../../components';
 
 /**
  * The post/page identity for the page header: featured-image thumbnail (or a
@@ -25,16 +28,17 @@ import type { HeaderContext, SingleReportHeaderSlots } from '../adapter';
  * instead: envelope tile, "Email sent on…".
  *
  * @param summary                  - The post summary, in any state.
- * @param context                  - The active section and the window the page reports over.
+ * @param context                  - The title the page states, the active section and the window it reports over.
+ * @param context.title            - The title the page states: the post's, or the untitled one for its type.
  * @param context.section          - The active section, if the page has sections.
  * @param context.performanceRange - The committed report date range.
  * @return The header slots for this post.
  */
 export function postHeaderSlots(
 	summary: PostSummary,
-	{ section, performanceRange }: HeaderContext
-): SingleReportHeaderSlots {
-	const { title, type, publishedDate, imageUrl } = summary;
+	{ title, section, performanceRange }: HeaderContext
+): ReportPageHeaderSlots {
+	const { type, publishedDate, imageUrl } = summary;
 	const variant = section && isEmailSection( section.section.slug ) ? 'email' : 'post';
 	// Until the send check answers, the email header stays a skeleton, so it never
 	// names a send that the not-sent state then replaces.
@@ -45,26 +49,21 @@ export function postHeaderSlots(
 
 	// Reuses the publish date: the newsletter sends when the post publishes,
 	// and `stats/emails/summary` exposes no separate send timestamp.
-	let publishedSentence;
-	if ( formattedDate ) {
-		publishedSentence =
-			variant === 'email'
-				? sprintf(
-						/* translators: %s: the date the newsletter was sent, e.g. "Aug 19, 2025". */
-						__( 'Email sent on %s.', 'jetpack-premium-analytics-pkg' ),
-						formattedDate
-					)
-				: sprintf(
-						/* translators: %1$s: "Post", "Page" or "Product". %2$s: the publish date, e.g. "Aug 19, 2025". */
-						__( '%1$s published on %2$s.', 'jetpack-premium-analytics-pkg' ),
-						copy.label,
-						formattedDate
-					);
+	let sentence = publishedSentence( copy.label, publishedDate );
+	if ( variant === 'email' ) {
+		sentence = formattedDate
+			? sprintf(
+					/* translators: %s: the date the newsletter was sent, e.g. "Aug 19, 2025". */
+					__( 'Email sent on %s.', 'jetpack-premium-analytics-pkg' ),
+					formattedDate
+				)
+			: undefined;
 	}
 
-	const subtitle = [ publishedSentence, performanceSentence( performanceRange ) ]
-		.filter( Boolean )
-		.join( ' ' );
+	const windowSentence =
+		variant === 'email'
+			? chartWindowSentence( performanceRange )
+			: performanceSentence( performanceRange );
 
 	// Email variant always shows the envelope tile, even with a featured
 	// image, so email tabs read as the newsletter send, not the post.
@@ -81,32 +80,16 @@ export function postHeaderSlots(
 		visual = <Icon icon={ copy.icon } size={ DETAIL_HEADER_GLYPH_SIZE } />;
 	}
 
-	// The title lands on its own request, so the header would otherwise read as
-	// blank until well after the grid has drawn (WOOA7S-2059).
-	if ( isLoading ) {
-		return {
+	return detailHeaderSlots(
+		{ isLoading, isError: summary.isError, isNotFound: summary.isNotFound },
+		{
 			visual,
-			busy: true,
-			title: (
-				<>
-					<VisuallyHidden>{ __( 'Loading…', 'jetpack-premium-analytics-pkg' ) }</VisuallyHidden>
-					<Skeleton className={ placeholders.titlePlaceholder } />
-				</>
-			),
-			subTitle: <Skeleton className={ placeholders.subTitlePlaceholder } />,
-		};
-	}
-
-	// Matches the video header: a failed or missing post has no title or window to state.
-	if ( summary.isError || summary.isNotFound ) {
-		return {
-			visual,
-			title: summary.isNotFound
+			title,
+			sentence,
+			windowSentence,
+			failedTitle: summary.isNotFound
 				? __( 'Post not found', 'jetpack-premium-analytics-pkg' )
 				: copy.unavailable,
-		};
-	}
-
-	// A post saved without a title still owes the reader an `h1`.
-	return { visual, title: title?.trim() || copy.untitled, subTitle: subtitle || undefined };
+		}
+	);
 }

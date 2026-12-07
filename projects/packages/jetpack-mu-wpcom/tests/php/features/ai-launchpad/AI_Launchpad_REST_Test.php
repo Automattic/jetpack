@@ -336,6 +336,10 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 		// Not a Simple site, so no DIFM offer. AI_Launchpad_Difm_Offer_Test covers the rules.
 		$this->assertArrayHasKey( 'difm_offer', $data );
 		$this->assertNull( $data['difm_offer'] );
+		// wpcom's connections helper isn't loaded here, so the page can't detect a new AI connection.
+		$this->assertFalse( $data['mcp_detection'] );
+		// Nor is its access-level setter, so the page can't allow full access in place.
+		$this->assertFalse( $data['mcp_allow_full'] );
 
 		$this->assertCount( 6, $data['tasks'] );
 
@@ -1292,25 +1296,102 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * On a Simple site, which has no wp-admin plugin screens, plugin CTAs (the WooCommerce install task's and a
-	 * catalog task's) route to Calypso. Runs in a separate process so IS_WPCOM does not leak.
+	 * `start=ai-tool` skips the goals experiment on a Free site, and links Back to Calypso's setup chooser.
 	 *
+	 * @param array|null  $query     The read's query params.
+	 * @param string|null $variation The expected goals_variation.
+	 * @param string|null $back_url  The expected ai_tool_back_url.
+	 * @param string|null $home      The site's home URL, when not the default.
+	 * @dataProvider provide_ai_tool_start_reads
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
+	#[DataProvider( 'provide_ai_tool_start_reads' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_get_routes_plugin_ctas_to_calypso_on_simple() {
+	public function test_get_reads_the_ai_tool_start( $query, $variation, $back_url, $home = null ) {
 		define( 'IS_WPCOM', true );
-		// Resolves install_custom_plugin's catalog CTA to plugins.php.
-		update_option( 'wpcom_admin_interface', 'wp-admin' );
+		if ( null !== $home ) {
+			update_option( 'home', $home );
+			update_option( 'siteurl', $home );
+		}
+		add_filter( 'wpcom_ai_launchpad_bring_your_ai_tool_override_is_treatment', '__return_true' );
+
+		$data = $this->call_api( Requests::GET, '', null, $query )->get_data();
+
+		$this->assertSame( $variation, $data['goals_variation'] );
+		$this->assertSame( $back_url, $data['ai_tool_back_url'] );
+	}
+
+	/**
+	 * Data provider for test_get_reads_the_ai_tool_start.
+	 *
+	 * @return array
+	 */
+	public static function provide_ai_tool_start_reads() {
+		return array(
+			'plain read'                        => array( null, 'bring_your_ai_tool', null ),
+			'start=ai-tool'                     => array(
+				array( 'start' => 'ai-tool' ),
+				null,
+				'https://wordpress.com/setup/onboarding/setup-your-site-ai?siteSlug=example.org',
+			),
+			'start=ai-tool on the full catalog' => array(
+				array(
+					'start'     => 'ai-tool',
+					'all_tasks' => '1',
+				),
+				null,
+				null,
+			),
+			'subdirectory site'                 => array(
+				array( 'start' => 'ai-tool' ),
+				null,
+				'https://wordpress.com/setup/onboarding/setup-your-site-ai?siteSlug=example.org%3A%3Asub',
+				'https://example.org/sub',
+			),
+		);
+	}
+
+	/**
+	 * On a Simple site, plugin CTAs (the WooCommerce install task's and a catalog task's) lead where its Plugins
+	 * menu does: Add Plugins on Classic, Calypso on Default. Runs in a separate process so IS_WPCOM does not leak.
+	 *
+	 * @param string $admin_interface The `wpcom_admin_interface` option.
+	 * @param string $woocommerce     Expected WooCommerce CTA, with `{add_plugins}` and `{site}` placeholders.
+	 * @param string $custom_plugin   Expected install_custom_plugin CTA, with the same placeholders.
+	 * @dataProvider provide_simple_plugin_ctas
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[DataProvider( 'provide_simple_plugin_ctas' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_get_routes_plugin_ctas_by_admin_interface_on_simple( $admin_interface, $woocommerce, $custom_plugin ) {
+		define( 'IS_WPCOM', true );
+		update_option( 'wpcom_admin_interface', $admin_interface );
 		$this->seed_ai_output_with_tasks( array( 'install_custom_plugin', 'site_launched' ), 'sell' );
 
 		$paths = $this->rendered_paths();
 
-		$site = rawurlencode( wpcom_get_site_slug() );
-		$this->assertSame( '/plugins/woocommerce/' . $site, $paths['install_woocommerce'] );
-		$this->assertSame( '/plugins/' . $site, $paths['install_custom_plugin'] );
+		$placeholders = array(
+			'{add_plugins}' => admin_url( 'plugins.php?page=wpcom-install-plugin' ),
+			'{site}'        => rawurlencode( wpcom_get_site_slug() ),
+		);
+		$this->assertSame( strtr( $woocommerce, $placeholders ), $paths['install_woocommerce'] );
+		$this->assertSame( strtr( $custom_plugin, $placeholders ), $paths['install_custom_plugin'] );
+	}
+
+	/**
+	 * Admin interfaces and their CTAs for test_get_routes_plugin_ctas_by_admin_interface_on_simple.
+	 *
+	 * @return array
+	 */
+	public static function provide_simple_plugin_ctas() {
+		return array(
+			'Classic' => array( 'wp-admin', '{add_plugins}&s=woocommerce&tab=search&type=term', '{add_plugins}' ),
+			'Default' => array( 'calypso', '/plugins/woocommerce/{site}', '/plugins/{site}#install-plugin' ),
+		);
 	}
 
 	/**
@@ -1835,6 +1916,9 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 		$result = $this->call_api( Requests::DELETE );
 		$this->assertSame( 403, $result->get_status() );
 
+		$result = $this->call_api( Requests::POST, '/mcp-access' );
+		$this->assertSame( 403, $result->get_status() );
+
 		$result = $this->call_api( Requests::GET );
 		$this->assertSame( 403, $result->get_status() );
 
@@ -2178,5 +2262,216 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 		$this->assertFalse( get_option( 'wpcom_ai_launchpad_completed' ) );
 		$this->assertTrue( (bool) get_option( 'wpcom_ai_launchpad_dismissed' ) );
 		$this->assertSame( array( 'first_post_published' => true ), get_option( 'launchpad_checklist_tasks_statuses' ) );
+	}
+
+	/**
+	 * GET /mcp-connections returns the current user's ChatGPT and Claude connections from wpcom, with the account's access
+	 * level and, when asked, how many other AI tools are connected.
+	 *
+	 * In its own process, since Brain Monkey's stubs of wpcom's functions would otherwise outlive the test that made them.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_get_mcp_connections_returns_the_ai_tool_connections() {
+		$user_id = get_current_user_id();
+		$clients = array( 7 => array( 'integration' => '' ) );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_get_user_connected_clients' )
+			->once()
+			->with( $user_id )
+			->andReturn( $clients );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_get_user_connections' )
+			->once()
+			->with( $user_id, $clients )
+			->andReturn(
+				array(
+					array(
+						'integration'  => 'claude',
+						'connected_at' => 1762430000,
+					),
+					array(
+						'integration'  => 'cursor',
+						'connected_at' => 1762430100,
+					),
+					array(
+						'integration'  => 'chatgpt',
+						'connected_at' => 1762430200,
+					),
+				)
+			);
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_get_user_access_level' )
+			->once()
+			->with( $user_id )
+			->andReturn( 'read_only' );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_count_user_connections_excluding' )
+			->once()
+			->with( $user_id, array( 'chatgpt', 'claude' ), $clients )
+			->andReturn( 1 );
+
+		$result = $this->call_api( Requests::GET, '/mcp-connections', null, array( 'other_connections' => '1' ) );
+
+		$this->assertSame( 200, $result->get_status() );
+		$this->assertSame(
+			array(
+				'connections'       => array( 'claude', 'chatgpt' ),
+				'access_level'      => 'read_only',
+				'other_connections' => 1,
+			),
+			$result->get_data()
+		);
+	}
+
+	/**
+	 * GET /mcp-connections leaves out the count of other AI tools unless asked, so ChatGPT and Claude checks don't pay for it.
+	 *
+	 * In its own process, since Brain Monkey's stubs of wpcom's functions would otherwise outlive the test that made them.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_get_mcp_connections_counts_other_tools_only_when_asked() {
+		\Brain\Monkey\Functions\when( 'wpcom_mcp_get_user_connections' )->justReturn( array() );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_get_user_connected_clients' )->never();
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_count_user_connections_excluding' )->never();
+
+		$result = $this->call_api( Requests::GET, '/mcp-connections' );
+
+		$this->assertSame( 200, $result->get_status() );
+		$this->assertNull( $result->get_data()['other_connections'] );
+	}
+
+	/**
+	 * GET /mcp-connections returns an empty list where wpcom's connections function is not defined.
+	 *
+	 * In its own process, since Brain Monkey's stub of the function would otherwise outlive the test that made it.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_get_mcp_connections_is_empty_without_wpcom() {
+		$this->assertFalse( function_exists( 'wpcom_mcp_get_user_connections' ) );
+
+		$result = $this->call_api( Requests::GET, '/mcp-connections' );
+
+		$this->assertSame( 200, $result->get_status() );
+		$this->assertSame(
+			array(
+				'connections'       => array(),
+				'access_level'      => null,
+				'other_connections' => null,
+			),
+			$result->get_data()
+		);
+	}
+
+	/**
+	 * POST /mcp-access sets the current user's MCP access level to full through wpcom, and ignores a user ID in the
+	 * request, so it can't change anyone else's.
+	 *
+	 * In its own process, since Brain Monkey's stub of wpcom's function would otherwise outlive the test that made it.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_post_mcp_access_allows_full_access_for_the_current_user() {
+		$user_id = get_current_user_id();
+		\Brain\Monkey\Functions\when( 'wpcom_mcp_get_user_access_level' )->justReturn( 'read_only' );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_set_user_access_level' )
+			->once()
+			->with( $user_id, 'full' )
+			->andReturn( true );
+
+		$result = $this->call_api(
+			Requests::POST,
+			'/mcp-access',
+			array( 'user_id' => $this->subscriber_id )
+		);
+
+		$this->assertSame( 200, $result->get_status() );
+		$this->assertSame( array( 'access_level' => 'full' ), $result->get_data() );
+	}
+
+	/**
+	 * POST /mcp-access passes on wpcom's failure as a server error.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_post_mcp_access_reports_a_failed_write() {
+		\Brain\Monkey\Functions\when( 'wpcom_mcp_get_user_access_level' )->justReturn( 'read_only' );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_set_user_access_level' )
+			->once()
+			->andReturn( new WP_Error( 'mcp_settings_unavailable', 'MCP settings are not available in this request.' ) );
+
+		$result = $this->call_api( Requests::POST, '/mcp-access' );
+
+		$this->assertSame( 500, $result->get_status() );
+		$this->assertSame( 'mcp_settings_unavailable', $result->as_error()->get_error_code() );
+	}
+
+	/**
+	 * POST /mcp-access changes only a read-only account, so it never clears a tuned account's per-tool settings.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_post_mcp_access_leaves_an_account_that_is_not_read_only() {
+		\Brain\Monkey\Functions\when( 'wpcom_mcp_get_user_access_level' )->justReturn( null );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_set_user_access_level' )->never();
+
+		$result = $this->call_api( Requests::POST, '/mcp-access' );
+
+		$this->assertSame( 409, $result->get_status() );
+		$this->assertSame( 'mcp_access_not_read_only', $result->as_error()->get_error_code() );
+	}
+
+	/**
+	 * POST /mcp-access needs a site admin, so an editor, who can read the wizard, can't change the account's access.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_post_mcp_access_is_denied_without_manage_options() {
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_set_user_access_level' )->never();
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'dummy_editor',
+					'user_pass'  => 'dummy_pass',
+					'role'       => 'editor',
+				)
+			)
+		);
+
+		$result = $this->call_api( Requests::POST, '/mcp-access' );
+
+		$this->assertSame( 403, $result->get_status() );
+		$this->assertFalse( $this->call_api( Requests::GET )->get_data()['mcp_allow_full'] );
+	}
+
+	/**
+	 * POST /mcp-access returns 501 where wpcom's setter is not defined, so the wizard falls back to the settings link.
+	 */
+	public function test_post_mcp_access_is_unavailable_without_wpcom() {
+		$this->assertFalse( function_exists( 'wpcom_mcp_set_user_access_level' ) );
+
+		$result = $this->call_api( Requests::POST, '/mcp-access' );
+
+		$this->assertSame( 501, $result->get_status() );
+		$this->assertSame( 'mcp_access_unavailable', $result->as_error()->get_error_code() );
 	}
 }

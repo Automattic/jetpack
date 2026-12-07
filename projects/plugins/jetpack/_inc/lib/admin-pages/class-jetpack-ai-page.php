@@ -96,18 +96,14 @@ class Jetpack_AI_Page {
 	/**
 	 * Register Jetpack AI with the admin shell, which switches between Jetpack dashboards without a page load.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param array $members Shell members keyed by admin page slug.
 	 * @return array
 	 */
 	public function add_admin_shell_member( $members ) {
-		// Simple registers the page through mu-wpcom, and add_actions() only adds it once the site can use it.
-		if (
-			( new Host() )->is_wpcom_simple()
-			|| ! file_exists( JETPACK__PLUGIN_DIR . 'build/build.php' )
-			|| ( ! Jetpack::is_connection_ready() && ! ( new Status() )->is_offline_mode() )
-		) {
+		// On Simple, mu-wpcom registers the page and hooks this, as Jetpack_Admin never runs there.
+		if ( ! file_exists( JETPACK__PLUGIN_DIR . 'build/build.php' ) || ! $this->should_add_menu() ) {
 			return $members;
 		}
 
@@ -117,6 +113,10 @@ class Jetpack_AI_Page {
 			'init_modules' => array( '@jetpack-plugin/init' ),
 			// "Jetpack AI" is a product name and should not be translated.
 			'title'        => 'Jetpack AI',
+			'header'       => array(
+				'title'    => 'Jetpack AI',
+				'subtitle' => __( 'Create, connect, and automate with Jetpack AI.', 'jetpack' ),
+			),
 			'capability'   => 'manage_options',
 			'handles'      => array( 'jetpack-ai-admin', 'jetpack-script-data', 'jp-tracks-functions', 'wp-jp-i18n-loader' ),
 			'load'         => array( $this, 'load_as_admin_shell_guest' ),
@@ -127,7 +127,7 @@ class Jetpack_AI_Page {
 	/**
 	 * Ready the AI Hub routes and page data while another dashboard's page is open, without the screen ID alias.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @return void
 	 */
@@ -135,6 +135,21 @@ class Jetpack_AI_Page {
 		if ( Jetpack_WP_Build_Page::load( self::WP_BUILD_PAGE_ID, false ) ) {
 			add_action( 'admin_enqueue_scripts', array( $this, 'page_admin_scripts' ) );
 		}
+	}
+
+	/**
+	 * Whether add_actions() registers the page, and so whether the admin shell may serve it.
+	 *
+	 * @return bool
+	 */
+	private function should_add_menu() {
+		$is_offline_mode = ( new Status() )->is_offline_mode();
+
+		if ( ! current_user_can( 'manage_options' ) && ( $is_offline_mode || ! Jetpack::is_connection_ready() ) ) {
+			return false;
+		}
+
+		return Jetpack::is_connection_ready() || $is_offline_mode;
 	}
 
 	/**
@@ -146,13 +161,7 @@ class Jetpack_AI_Page {
 	 * request-wide Jetpack_Admin_Page compatibility stub.
 	 */
 	public function add_actions() {
-		$is_offline_mode = ( new Status() )->is_offline_mode();
-
-		if ( ! current_user_can( 'manage_options' ) && ( $is_offline_mode || ! Jetpack::is_connection_ready() ) ) {
-			return;
-		}
-
-		if ( ! Jetpack::is_connection_ready() && ! $is_offline_mode ) {
+		if ( ! $this->should_add_menu() ) {
 			return;
 		}
 
@@ -394,6 +403,9 @@ class Jetpack_AI_Page {
 				),
 				// Self-hosted sites get the Hub's `-self-hosted` ChatGPT and Claude connect links.
 				'isSelfHosted'      => ! $host->is_wpcom_platform(),
+				// WordPress.com MCP runs a site's own abilities on every Jetpack site,
+				// Atomic included, as Calypso's MCP page shows them.
+				'showSiteAbilities' => ! $host->is_wpcom_simple(),
 			)
 		);
 
@@ -479,6 +491,7 @@ class Jetpack_AI_Page {
 			'tracksUserData'      => $can_send_tracks ? self::get_tracks_user_data() : null,
 			'mcpSettingsApi'      => $config['mcpSettingsApi'] ?? array(),
 			'isSelfHosted'        => true === ( $config['isSelfHosted'] ?? false ),
+			'showSiteAbilities'   => true === ( $config['showSiteAbilities'] ?? false ),
 		);
 
 		wp_add_inline_script(
@@ -588,7 +601,7 @@ class Jetpack_AI_Page {
 	 *
 	 * A host that removes the page on `admin_menu` isn't seen here.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @return bool
 	 */

@@ -8,6 +8,7 @@
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Marketplace_Catalog;
 use Brain\Monkey\Functions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
@@ -319,6 +320,74 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( array( 'gravityforms', 'second' ), array_column( $result->plugins, 'slug' ) );
 		$this->assertSame( 2, $result->info['results'] );
 		$this->assertSame( 1, $result->info['pages'] );
+	}
+
+	/**
+	 * Cases for test_core_sees_installed_products_without_rechecking_updates().
+	 *
+	 * @return array[]
+	 */
+	public static function provide_installed_product_versions() {
+		return array(
+			'older, no update entry'   => array( '3.1.0', false, '3.1.0', 'latest_installed' ),
+			'older, update entry'      => array( '3.1.0', true, '3.1.1', 'update_available' ),
+			'same version as the card' => array( '3.1.1', false, '3.1.1', 'latest_installed' ),
+		);
+	}
+
+	/**
+	 * An installed product older than its card must not send core back to the update API, once per card.
+	 *
+	 * @dataProvider provide_installed_product_versions
+	 *
+	 * @param string $installed     Version installed on the site.
+	 * @param bool   $has_update    Whether update_plugins lists an update for it.
+	 * @param string $core_version  Version core should be handed.
+	 * @param string $core_status   Status core should then report.
+	 */
+	#[DataProvider( 'provide_installed_product_versions' )]
+	public function test_core_sees_installed_products_without_rechecking_updates( $installed, $has_update, $core_version, $core_status ) {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+
+		// wp_mkdir_p() refuses the test environment's "../" plugin path.
+		$dir = realpath( WP_PLUGIN_DIR ) . '/gravityforms';
+		wp_mkdir_p( $dir );
+		file_put_contents( $dir . '/gravityforms.php', "<?php\n/**\n * Plugin Name: Gravity Forms\n * Version: {$installed}\n */\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		wp_cache_delete( 'plugins', 'plugins' );
+
+		set_site_transient(
+			'update_plugins',
+			(object) array(
+				'response' => $has_update ? array(
+					'gravityforms/gravityforms.php' => (object) array(
+						'slug'        => 'gravityforms',
+						'new_version' => '3.1.1',
+					),
+				) : array(),
+			)
+		);
+
+		$requests = 0;
+		$count    = function ( $pre ) use ( &$requests ) {
+			++$requests;
+			return $pre;
+		};
+		add_filter( 'pre_http_request', $count );
+
+		try {
+			$card = wpcom_marketplace_for_core( Marketplace_Catalog::to_card( self::PRODUCT ) );
+
+			$this->assertSame( $core_version, $card['version'] );
+			$this->assertSame( $core_status, install_plugin_install_status( $card )['status'] );
+			$this->assertTrue( wpcom_marketplace_is_installed( $card ) );
+			$this->assertSame( 0, $requests, 'Core reran the update check.' );
+		} finally {
+			remove_filter( 'pre_http_request', $count );
+			wp_delete_file( $dir . '/gravityforms.php' );
+			rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+			wp_cache_delete( 'plugins', 'plugins' );
+		}
 	}
 
 	/**
@@ -896,34 +965,27 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The tab sells one term, and a stray query string does not change it.
+	 * The card's action buys the plugin by the month, or by the year when it has no priced monthly term.
 	 */
-	public function test_the_tab_sells_yearly_only() {
-		require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
-
-		$this->assertSame( 'yearly', WPCOM_MARKETPLACE_TERM );
-
-		$_GET['billing'] = 'monthly';
-		$button          = wpcom_marketplace_card_button( $this->priced_card() );
-		unset( $_GET['billing'] );
-
-		$this->assertStringContainsString( 'gravityforms_yearly', $button );
-	}
-
-	/**
-	 * The card's action buys the plugin, at the one term the tab sells, styled as core's Install Now.
-	 */
-	public function test_button_targets_yearly_checkout() {
+	public function test_button_targets_monthly_checkout() {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 
 		$button = wpcom_marketplace_card_button( $this->priced_card() );
 
-		$this->assertStringContainsString( 'gravityforms_yearly', $button );
-		$this->assertStringNotContainsString( 'gravityforms_monthly', $button );
+		$this->assertStringContainsString( 'gravityforms_monthly', $button );
+		$this->assertStringNotContainsString( 'gravityforms_yearly', $button );
 		$this->assertStringContainsString( 'class="button button-compact"', $button );
 		$this->assertStringContainsString( 'Purchase', $button );
+
+		$yearly_only = $this->priced_card();
+		unset( $yearly_only['wpcom_pricing']['monthly'] );
+		$this->assertStringContainsString( 'gravityforms_yearly', wpcom_marketplace_card_button( $yearly_only ) );
+
+		// The card shows the yearly price then, so checkout must not sell the month.
+		$unpriced_month = $this->priced_card();
+		unset( $unpriced_month['wpcom_pricing']['monthly']['price'] );
+		$this->assertStringContainsString( 'gravityforms_yearly', wpcom_marketplace_card_button( $unpriced_month ) );
 	}
 
 	/**
@@ -955,7 +1017,7 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The tab is core's list table, inside #plugin-filter with the intro, which core's live search empties.
+	 * The tab is core's list table, inside #plugin-filter, which core's live search empties.
 	 */
 	public function test_the_tab_draws_cores_list_table_inside_the_form() {
 		global $wp_list_table;
@@ -976,7 +1038,7 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$wp_list_table = $previous;
 
-		$this->assertMatchesRegularExpression( '#^<form id="plugin-filter" method="post"><p class="wpcom-marketplace-intro">.+</p><div id="the-list">cards</div></form>$#s', $html );
+		$this->assertMatchesRegularExpression( '#^<form id="plugin-filter" method="post"><div id="the-list">cards</div></form>$#s', $html );
 	}
 
 	/**
@@ -1016,84 +1078,50 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The intro is the only thing on the screen explaining why these buttons cost money.
+	 * The headline is the month, which is what the button charges, and never the year divided by twelve.
 	 */
-	public function test_intro_renders() {
-		ob_start();
-		wpcom_marketplace_intro();
-		$html = ob_get_clean();
+	public function test_the_headline_is_the_monthly_price() {
+		$rows = wpcom_marketplace_price_rows( $this->priced_card() );
 
-		$this->assertStringContainsString( 'wpcom-marketplace-intro', $html );
-		$this->assertStringContainsString( 'subscription', $html );
+		$this->assertStringContainsString( '$13.00', $rows['headline'] );
+		$this->assertStringContainsString( '/month', $rows['headline'] );
+		$this->assertStringNotContainsString( 'Save', $rows['headline'] );
+		$this->assertStringNotContainsString( '$11.00', $this->price_html( $this->priced_card() ) );
 	}
 
 	/**
-	 * The headline is the year, which is what the button charges, and the saving sits
-	 * with it. Neither figure is the year divided by twelve, which is an amount nobody
-	 * is ever charged.
+	 * The yearly price and its saving follow, for a site that can buy the plugin as it is.
 	 */
-	public function test_the_headline_is_the_yearly_price_with_the_saving() {
-		$html = $this->price_html( $this->priced_card() );
+	public function test_the_yearly_price_and_its_saving_follow() {
+		$note = wpcom_marketplace_price_rows( $this->priced_card() )['note'];
 
-		$this->assertStringContainsString( '$132.00', $html );
-		$this->assertStringContainsString( '/year', $html );
-		$this->assertStringContainsString( 'Save 15%', $html );
-
-		// $11.00 would be the year divided by twelve.
-		$this->assertStringNotContainsString( '$11.00', $html );
-
-		// The saving belongs to the headline, ahead of the monthly alternative.
-		$this->assertLessThan(
-			strpos( $html, 'if billed monthly' ),
-			strpos( $html, 'Save 15%' ),
-			'The saving should sit with the price it applies to.'
-		);
+		$this->assertStringContainsString( '<span class="wpcom-marketplace-card__note">or $132.00/year</span>', $note );
+		$this->assertStringContainsString( 'Save 15%', $note );
 	}
 
 	/**
-	 * The monthly price follows in small type, so the saving can be checked rather
-	 * than taken on trust. Phrased as a condition, not an offer: "or" read as a
-	 * second option the reader could pick here, and the button only buys the year.
-	 */
-	public function test_the_monthly_price_is_shown_as_a_comparison() {
-		$html = $this->price_html( $this->priced_card() );
-
-		$this->assertStringContainsString( '$13.00/month if billed monthly', $html );
-		$this->assertStringContainsString( 'wpcom-marketplace-card__note', $html );
-		$this->assertStringNotContainsString( 'or $13.00', $html );
-	}
-
-	/**
-	 * A site that buys a plan with the product is told so where the monthly price was.
+	 * A site that buys a plan with the product is told so where the yearly price was.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_the_note_names_the_plan_a_purchase_needs() {
+	public function test_the_note_says_the_purchase_needs_a_plan_upgrade() {
 		Functions\when( 'wpcom_site_has_feature' )->justReturn( false );
 
 		$html = $this->price_html( $this->priced_card() );
-		$this->assertStringContainsString( '<span class="wpcom-marketplace-card__note">Needs a paid plan</span>', $html );
-		$this->assertStringNotContainsString( 'if billed monthly', $html );
-
-		$personal = static function () {
-			return 'Plus a <Personal> plan';
-		};
-		add_filter( 'wpcom_marketplace_plan_note', $personal );
-		$this->assertStringContainsString( 'Plus a &lt;Personal&gt; plan', $this->price_html( $this->priced_card() ) );
-		remove_filter( 'wpcom_marketplace_plan_note', $personal );
+		$this->assertStringContainsString( '<span class="wpcom-marketplace-card__requirement">Requires a plan upgrade</span>', $html );
+		$this->assertStringNotContainsString( '/year', $html );
 
 		$referral                                     = $this->priced_card();
 		$referral['wpcom_pricing']['yearly']['type']  = 'saas_plugin';
 		$referral['wpcom_pricing']['monthly']['type'] = 'saas_plugin';
-		$this->assertStringNotContainsString( 'Needs a paid plan', $this->price_html( $referral ), 'Bought from the vendor.' );
+		$this->assertStringNotContainsString( 'Requires a plan upgrade', $this->price_html( $referral ), 'Bought from the vendor.' );
 	}
 
 	/**
-	 * A product with no monthly variation has nothing to compare against, so it
-	 * shows the year alone.
+	 * A product with no monthly variation is priced by the year, with nothing under it.
 	 */
 	public function test_a_yearly_only_product_shows_no_alternative() {
 		$card = $this->priced_card();
@@ -1103,11 +1131,11 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertStringContainsString( '$132.00', $html );
 		$this->assertStringContainsString( '/year', $html );
-		$this->assertStringNotContainsString( 'if billed monthly', $html );
+		$this->assertStringNotContainsString( 'or $', $html );
 	}
 
 	/**
-	 * A product we cannot sell by the year is priced by the month instead of vanishing.
+	 * A product we cannot sell by the year is priced by the month, with nothing under it.
 	 */
 	public function test_a_monthly_only_product_prices_at_the_month() {
 		$card = $this->priced_card();
@@ -1117,7 +1145,7 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertStringContainsString( '$13.00', $html );
 		$this->assertStringContainsString( '/month', $html );
-		$this->assertStringNotContainsString( 'Save', $html );
+		$this->assertStringNotContainsString( '/year', $html );
 	}
 
 	/**

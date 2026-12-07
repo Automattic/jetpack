@@ -68,11 +68,10 @@ export const LoggedOut = ( { login, loginWindow }: LoggedOutProps ) => {
 
 		switch ( service ) {
 			case 'wordpress':
-			case 'facebook':
 				login( service );
 				break;
 			case 'guest':
-				if ( [ 'wordpress', 'facebook' ].includes( activeService ) ) {
+				if ( activeService === 'wordpress' ) {
 					loginWindow?.close();
 				}
 				break;
@@ -132,7 +131,7 @@ export const LoggedOut = ( { login, loginWindow }: LoggedOutProps ) => {
 									);
 								} ) }
 							</div>
-							{ [ 'wordpress', 'facebook' ].includes( activeService ) && (
+							{ activeService === 'wordpress' && (
 								<div
 									className={ clsx( 'verbum-login__social-loading', {
 										'must-login': mustLogIn,

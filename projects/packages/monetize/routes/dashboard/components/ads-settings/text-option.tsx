@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { Button, InputControl, Stack, TextareaControl } from '@wordpress/ui';
 import { useCallback, useState } from 'react';
+import { showSuccessSnackbar } from '../../data/notices';
 import type { AdsOption } from '../../data/use-ads-settings';
 
 interface TextOptionProps {
@@ -9,7 +10,8 @@ interface TextOptionProps {
 	value: string;
 	disabled: boolean;
 	isSaving: boolean;
-	onSave: ( name: AdsOption, value: string ) => void;
+	onSave: ( name: AdsOption, value: string ) => Promise< boolean >;
+	savedMessage: string;
 	multiline?: boolean;
 	hideLabelFromVision?: boolean;
 	placeholder?: string;
@@ -25,7 +27,8 @@ interface TextOptionProps {
  * @param props.value               - The stored value.
  * @param props.disabled            - Whether the option can't change now.
  * @param props.isSaving            - Whether its save is running.
- * @param props.onSave              - Saves the option.
+ * @param props.onSave              - Saves the option, resolving to whether it saved.
+ * @param props.savedMessage        - The snackbar shown once it saves.
  * @param props.multiline           - A textarea instead of a URL input.
  * @param props.hideLabelFromVision - Keep the label for screen readers only.
  * @param props.placeholder         - The field placeholder.
@@ -39,6 +42,7 @@ export function TextOption( {
 	disabled,
 	isSaving,
 	onSave,
+	savedMessage,
 	multiline = false,
 	hideLabelFromVision = false,
 	placeholder,
@@ -46,7 +50,11 @@ export function TextOption( {
 }: TextOptionProps ) {
 	const [ draft, setDraft ] = useState( value );
 
-	const save = useCallback( () => onSave( name, draft ), [ name, draft, onSave ] );
+	const save = useCallback( async () => {
+		if ( await onSave( name, draft ) ) {
+			showSuccessSnackbar( savedMessage );
+		}
+	}, [ name, draft, onSave, savedMessage ] );
 
 	const field = {
 		label,
@@ -59,21 +67,23 @@ export function TextOption( {
 	};
 
 	return (
-		<Stack direction="column" gap="sm" align="start">
+		<Stack direction="column" gap="sm">
 			{ multiline ? (
 				<TextareaControl { ...field } rows={ 6 } />
 			) : (
 				<InputControl { ...field } type="url" />
 			) }
-			<Button
-				variant="outline"
-				size="compact"
-				disabled={ disabled || draft === value }
-				loading={ isSaving }
-				onClick={ save }
-			>
-				{ __( 'Save', 'jetpack-monetize' ) }
-			</Button>
+			<div>
+				<Button
+					variant="outline"
+					size="compact"
+					disabled={ disabled || draft === value }
+					loading={ isSaving }
+					onClick={ save }
+				>
+					{ __( 'Save', 'jetpack-monetize' ) }
+				</Button>
+			</div>
 		</Stack>
 	);
 }

@@ -28,7 +28,7 @@ echo "::group::Install WordPress"
 wp core install --url="$WP_DOMAIN" --title="$WP_TITLE" --admin_user="$WP_ADMIN_USER" --admin_password="$WP_ADMIN_PASSWORD" --admin_email="$WP_ADMIN_EMAIL" --skip-email
 rm -f index.html
 mkdir -p wp-content/mu-plugins
-cp "$GITHUB_WORKSPACE/trunk/.github/files/test-plugin-update/mu-plugin.php" wp-content/mu-plugins/hack.php
+cp "$GITHUB_WORKSPACE/monorepo/.github/files/test-plugin-update/mu-plugin.php" wp-content/mu-plugins/hack.php
 # wp-cron's async requests sometimes wind up running during the upgrade, causing spurious fatals. Disable it.
 wp config add DISABLE_WP_CRON true --raw
 echo "::endgroup::"

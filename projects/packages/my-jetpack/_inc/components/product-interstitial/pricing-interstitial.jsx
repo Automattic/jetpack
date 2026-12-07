@@ -23,18 +23,24 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MyJetpackRoutes } from '../../constants';
 import useActivatePlugins from '../../data/products/use-activate-plugins';
 import useActivateSearchFreeProduct from '../../data/products/use-activate-search-free-product';
+import useBundleOffer from '../../data/products/use-bundle-offer';
 import useProduct from '../../data/products/use-product';
+import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import { tierPricePerMonth } from '../../data/utils/prepare-product-data';
 import useAnalytics from '../../hooks/use-analytics';
 import { useGoBack } from '../../hooks/use-go-back';
 import { useInterstitialsState } from '../../hooks/use-interstitials-state';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import useMyJetpackNavigate from '../../hooks/use-my-jetpack-navigate';
+import { productsFrom } from '../../utils/connect-url';
 import { getMyJetpackRouteUrl } from '../../utils/route-href';
+import CantInstallPluginNotice, { isPluginInstallBlocked } from '../cant-install-plugin-notice';
 import GoBackLink from '../go-back-link';
 import { getFeatureCheckoutReturnUrl } from '../my-jetpack-tab-panel/utils';
 import ProductDetailCard from '../product-detail-card';
+import ProductDetailCardSkeleton from '../product-detail-card/skeleton';
 import { getProductConfigs } from './config';
+import InterstitialHeading from './interstitial-heading';
 import ProductInterstitial from './product-interstitial';
 import { reloadIfActivationChangesAdminMenu } from './reload-after-activation';
 import styles from './style.module.scss';
@@ -49,20 +55,11 @@ import styles from './style.module.scss';
 export default function PricingInterstitial( { slug } ) {
 	const config = getProductConfigs()[ slug ];
 	const { detail, isLoading: isProductLoading } = useProduct( slug );
-	const { detail: proDetail } = useProduct( 'pro' );
-	const { detail: legacyBundleDetail } = useProduct( config?.bundle );
-	const proIsOnSale = proDetail?.pricingForUi?.catalogAvailable === true;
-	const legacyIsRetired = legacyBundleDetail?.pricingForUi?.available === false;
-	const useNewBundleOffer = proIsOnSale || legacyIsRetired;
-	const preferredBundle =
-		proDetail?.pricingForUi?.available === true && ! proDetail?.hasPaidPlanForProduct
-			? 'pro'
-			: 'complete';
-	const fallbackBundle =
-		legacyIsRetired && ! legacyBundleDetail?.hasPaidPlanForProduct
-			? legacyBundleDetail?.purchaseReplacement?.slug
-			: config?.bundle;
-	const bundleSlug = proIsOnSale ? preferredBundle : fallbackBundle;
+	const {
+		bundleSlug,
+		isNewBundleOffer,
+		isResolving: isBundleOfferResolving,
+	} = useBundleOffer( config?.bundle );
 	const { detail: bundleDetail, isLoading: isBundleLoading } = useProduct( bundleSlug );
 	const { recordEvent } = useAnalytics();
 	const { onClickGoBack, backTo } = useGoBack( { slug, fallback: MyJetpackRoutes.Features } );
@@ -71,6 +68,7 @@ export default function PricingInterstitial( { slug } ) {
 	const { siteIsRegistering, handleRegisterSite } = useMyJetpackConnection( {
 		skipUserConnection: true,
 		redirectUri: detail?.postActivationUrl || null,
+		from: productsFrom( slug ),
 	} );
 	const navigateToMyJetpackOverviewPage = useMyJetpackNavigate( MyJetpackRoutes.Home );
 
@@ -133,6 +131,10 @@ export default function PricingInterstitial( { slug } ) {
 
 	// Disable all buttons when any action is in progress or data is loading.
 	const buttonsDisabled = Boolean( loadingButton ) || isProductLoading || isActivatingSearchFree;
+	const cantInstallPlugin = isPluginInstallBlocked(
+		detail?.status,
+		getMyJetpackWindowInitialState( 'fileSystemWriteAccess' )
+	);
 
 	// Handle tiered pricing like trunk does - check for tiers.upgraded first
 	const productPricing = useMemo( () => {
@@ -438,110 +440,88 @@ export default function PricingInterstitial( { slug } ) {
 	const currencyCode = productPricing?.currencyCode || bundlePricing?.currencyCode || 'USD';
 
 	return (
-		<AdminPage
-			showBackground={ false }
-			breadcrumbs={
-				<GoBackLink
-					onClick={ handleGoBack }
-					to={ backTo }
-					label={ __( 'My Jetpack', 'jetpack-my-jetpack' ) }
-				/>
-			}
-			actions={
-				<ButtonLink
-					size="compact"
-					variant="outline"
-					href={ getMyJetpackRouteUrl( '/add-license' ) }
-					onClick={ handleLicenseActivationClick }
-				>
-					{ __( 'Use license key', 'jetpack-my-jetpack' ) }
-				</ButtonLink>
-			}
-		>
-			<Container
-				className={ styles.interstitialContainer }
-				horizontalSpacing={ 3 }
-				horizontalGap={ 2 }
-			>
-				<Col>
-					<PricingTable
-						title={ config.title }
-						items={ config.features }
-						showIntroOfferDisclaimer={ false }
-						headerLogo={ config.logo ? <config.logo height={ 32 } /> : null }
-						breakpoint="xlarge"
+		<>
+			<InterstitialHeading name={ detail?.title } />
+			<AdminPage
+				showBackground={ false }
+				breadcrumbs={
+					<GoBackLink
+						onClick={ handleGoBack }
+						to={ backTo }
+						label={ __( 'My Jetpack', 'jetpack-my-jetpack' ) }
+					/>
+				}
+				actions={
+					<ButtonLink
+						size="compact"
+						variant="outline"
+						href={ getMyJetpackRouteUrl( '/add-license' ) }
+						onClick={ handleLicenseActivationClick }
 					>
-						{ config.tiers.free && (
-							<PricingTableColumn className={ styles[ 'pricing-column' ] }>
-								<PricingTableHeader title={ config.tiers.free.name }>
-									<ProductPrice
-										price={ 0 }
-										legend=""
-										currency={ currencyCode }
-										hidePriceFraction
-										variant="simple"
-									/>
-									<Button
-										className={ styles[ 'tier-cta' ] }
-										variant="outline"
-										onClick={ handleFreeActivation }
-										loading={ loadingButton === 'free' }
-										disabled={ buttonsDisabled }
-									>
-										{ config.tiers.free.cta }
-									</Button>
-								</PricingTableHeader>
-								{ config.features.map( ( feature, index ) => (
-									<PricingTableItem
-										key={ index }
-										isIncluded={ feature.free?.included || false }
-										label={ feature.free?.label || '' }
-									/>
-								) ) }
-							</PricingTableColumn>
-						) }
-						<PricingTableColumn primary className={ styles[ 'pricing-column' ] }>
-							<PricingTableHeader title={ config.tiers.paid.name }>
-								{ productPricing ? (
-									<ProductPrice
-										price={ productPricing.fullPricePerMonth }
-										offPrice={
-											productPricing.discountPricePerMonth === productPricing.fullPricePerMonth
-												? null
-												: productPricing.discountPricePerMonth
-										}
-										legend="/month, billed yearly"
-										currency={ currencyCode }
-										hidePriceFraction
-										variant="simple"
-									/>
-								) : (
-									<Spinner className={ styles.spinner } />
-								) }
-								<Button
-									className={ styles[ 'tier-cta' ] }
-									onClick={ handleGetProduct }
-									loading={ loadingButton === 'paid' }
-									disabled={ buttonsDisabled }
-								>
-									{ config.tiers.paid.cta }
-								</Button>
-							</PricingTableHeader>
-							{ config.features.map( ( feature, index ) => (
-								<PricingTableItem
-									key={ index }
-									isIncluded={ feature.paid.included }
-									label={ feature.paid.label }
-								/>
-							) ) }
-						</PricingTableColumn>
-						{ ! useNewBundleOffer && (
-							<PricingTableColumn className={ styles[ 'pricing-column' ] }>
-								<PricingTableHeader title={ config.tiers.bundle.name }>
-									{ bundlePricing ? (
+						{ __( 'Use license key', 'jetpack-my-jetpack' ) }
+					</ButtonLink>
+				}
+			>
+				<Container
+					className={ styles.interstitialContainer }
+					horizontalSpacing={ 3 }
+					horizontalGap={ 2 }
+				>
+					{ cantInstallPlugin && (
+						<Col>
+							<CantInstallPluginNotice
+								productName={ detail.title }
+								pluginSlug={ detail.pluginSlug }
+							/>
+						</Col>
+					) }
+					<Col>
+						<PricingTable
+							title={ config.title }
+							items={ config.features }
+							showIntroOfferDisclaimer={ false }
+							headerLogo={ config.logo ? <config.logo height={ 32 } /> : null }
+							breakpoint="xlarge"
+						>
+							{ config.tiers.free && (
+								<PricingTableColumn className={ styles[ 'pricing-column' ] }>
+									<PricingTableHeader title={ config.tiers.free.name }>
 										<ProductPrice
-											price={ bundlePricing.fullPricePerMonth }
-											offPrice={ bundlePricing.discountPricePerMonth }
+											price={ 0 }
+											legend=""
+											currency={ currencyCode }
+											hidePriceFraction
+											variant="simple"
+										/>
+										<Button
+											className={ styles[ 'tier-cta' ] }
+											variant="outline"
+											onClick={ handleFreeActivation }
+											loading={ loadingButton === 'free' }
+											disabled={ buttonsDisabled || cantInstallPlugin }
+										>
+											{ config.tiers.free.cta }
+										</Button>
+									</PricingTableHeader>
+									{ config.features.map( ( feature, index ) => (
+										<PricingTableItem
+											key={ index }
+											isIncluded={ feature.free?.included || false }
+											label={ feature.free?.label || '' }
+										/>
+									) ) }
+								</PricingTableColumn>
+							) }
+							<PricingTableColumn primary className={ styles[ 'pricing-column' ] }>
+								<PricingTableHeader title={ config.tiers.paid.name }>
+									{ productPricing ? (
+										<ProductPrice
+											price={ productPricing.fullPricePerMonth }
+											offPrice={
+												productPricing.discountPricePerMonth === productPricing.fullPricePerMonth
+													? null
+													: productPricing.discountPricePerMonth
+											}
 											legend="/month, billed yearly"
 											currency={ currencyCode }
 											hidePriceFraction
@@ -552,38 +532,77 @@ export default function PricingInterstitial( { slug } ) {
 									) }
 									<Button
 										className={ styles[ 'tier-cta' ] }
-										variant="outline"
-										onClick={ handleGetBundle }
-										loading={ loadingButton === 'bundle' }
-										disabled={ buttonsDisabled || isBundleLoading }
+										onClick={ handleGetProduct }
+										loading={ loadingButton === 'paid' }
+										disabled={ buttonsDisabled || cantInstallPlugin }
 									>
-										{ config.tiers.bundle.cta }
+										{ config.tiers.paid.cta }
 									</Button>
 								</PricingTableHeader>
 								{ config.features.map( ( feature, index ) => (
 									<PricingTableItem
 										key={ index }
-										isIncluded={ feature.bundle.included }
-										label={ feature.bundle.label }
+										isIncluded={ feature.paid.included }
+										label={ feature.paid.label }
 									/>
 								) ) }
 							</PricingTableColumn>
-						) }
-					</PricingTable>
-				</Col>
-				{ useNewBundleOffer &&
-					( bundleDetail?.pricingForUi?.available === true ||
-						bundleDetail?.hasPaidPlanForProduct ) && (
+							{ ! isBundleOfferResolving && ! isNewBundleOffer && (
+								<PricingTableColumn className={ styles[ 'pricing-column' ] }>
+									<PricingTableHeader title={ config.tiers.bundle.name }>
+										{ bundlePricing ? (
+											<ProductPrice
+												price={ bundlePricing.fullPricePerMonth }
+												offPrice={ bundlePricing.discountPricePerMonth }
+												legend="/month, billed yearly"
+												currency={ currencyCode }
+												hidePriceFraction
+												variant="simple"
+											/>
+										) : (
+											<Spinner className={ styles.spinner } />
+										) }
+										<Button
+											className={ styles[ 'tier-cta' ] }
+											variant="outline"
+											onClick={ handleGetBundle }
+											loading={ loadingButton === 'bundle' }
+											disabled={ buttonsDisabled || isBundleLoading }
+										>
+											{ config.tiers.bundle.cta }
+										</Button>
+									</PricingTableHeader>
+									{ config.features.map( ( feature, index ) => (
+										<PricingTableItem
+											key={ index }
+											isIncluded={ feature.bundle.included }
+											label={ feature.bundle.label }
+										/>
+									) ) }
+								</PricingTableColumn>
+							) }
+						</PricingTable>
+					</Col>
+					{ isBundleOfferResolving && (
 						<Col>
-							<ProductDetailCard
-								slug={ bundleSlug }
-								isUpsell
-								onClick={ handleGetBundleOffer }
-								isFetching={ buttonsDisabled }
-							/>
+							<ProductDetailCardSkeleton />
 						</Col>
 					) }
-			</Container>
-		</AdminPage>
+					{ ! isBundleOfferResolving &&
+						isNewBundleOffer &&
+						( bundleDetail?.pricingForUi?.available === true ||
+							bundleDetail?.hasPaidPlanForProduct ) && (
+							<Col>
+								<ProductDetailCard
+									slug={ bundleSlug }
+									isUpsell
+									onClick={ handleGetBundleOffer }
+									isFetching={ buttonsDisabled }
+								/>
+							</Col>
+						) }
+				</Container>
+			</AdminPage>
+		</>
 	);
 }
