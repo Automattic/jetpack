@@ -8,7 +8,7 @@
 /**
  * Keeps settings on Jetpack › Settings until WordPress.com's support docs cover their new homes; remove it to move them.
  *
- * Priority 5 leaves the last word to the a8c Feature Flags screen's per-site override at 10.
+ * A site can still turn it on with a `jetpack_feature_flag_enabled_my-jetpack-settings-consolidation` filter, which runs after this one.
  *
  * @param bool   $enabled Whether the flag is enabled.
  * @param string $name    Feature flag name.
