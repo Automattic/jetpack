@@ -292,7 +292,7 @@ class Forms_Abilities extends Registrar {
 	private static function spec_update_form(): array {
 		return array(
 			'label'               => __( 'Update a form', 'jetpack-forms' ),
-			'description'         => 'Change a form’s title, status, fields, messages or notification email. Pass only what should change. Some changes fail until the site owner approves them and you call again with confirm.',
+			'description'         => 'Change a form’s title, status, fields, messages or notification email. Pass only what should change. Some changes fail until the site owner approves them and you call again with confirm. Pass on any notice in the result.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'id' ),
@@ -985,13 +985,11 @@ class Forms_Abilities extends Registrar {
 			);
 		}
 
-		// An open editor would save over this change, even the current user's own, which wp_check_post_lock() ignores.
-		// The page a form was made on edits the form in place, under the page's own lock.
-		$source_id = (int) get_post_meta( $current['id'], Contact_Form::SOURCE_META_KEY, true );
-		if ( $writes && ( self::is_open_in_editor( $current['id'] ) || ( $source_id && self::is_open_in_editor( $source_id ) ) ) ) {
+		// An editor open on a draft autosaves its own copy to the post within a minute, so would undo this change unasked.
+		if ( $writes && 'draft' === ( $changes['status'] ?? $current['status'] ?? '' ) && self::is_open_in_editor( $current['id'] ) ) {
 			return new \WP_Error(
 				'form_locked',
-				__( 'Someone has this form, or the page it was made on, open in the block editor. Try again a few minutes after they have closed it.', 'jetpack-forms' ),
+				__( 'This draft form is open in the block editor, or was in the last few minutes, and the editor would undo this change. Try again a few minutes after the site owner has closed the editor.', 'jetpack-forms' ),
 				array( 'status' => 409 )
 			);
 		}
@@ -1016,7 +1014,8 @@ class Forms_Abilities extends Registrar {
 			$changes['content'] = serialize_blocks( $blocks );
 		}
 
-		$data = $current;
+		$data   = $current;
+		$notice = array();
 		if ( $changes ) {
 			$request = new \WP_REST_Request( 'POST', $route );
 			$request->set_body_params( $changes );
@@ -1026,9 +1025,16 @@ class Forms_Abilities extends Registrar {
 			if ( is_wp_error( $data ) ) {
 				return $data;
 			}
+
+			// A save from an open editor writes its own copy over this change, even the current user's, which wp_check_post_lock() ignores.
+			// The page a form was made on edits the form in place, under the page's own lock.
+			$source_id = (int) get_post_meta( $current['id'], Contact_Form::SOURCE_META_KEY, true );
+			if ( self::is_open_in_editor( $current['id'] ) || ( $source_id && self::is_open_in_editor( $source_id ) ) ) {
+				$notice['notice'] = __( 'This form, or the page it was made on, may be open in the block editor. Tell the site owner to reload the editor before saving there, or that save will undo this change. A reload drops unsaved changes in the editor.', 'jetpack-forms' );
+			}
 		}
 
-		return array(
+		return $notice + array(
 			'id'               => $data['id'],
 			'title'            => $data['title']['raw'] ?? $data['title']['rendered'] ?? '',
 			'status'           => $data['status'],

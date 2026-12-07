@@ -1515,49 +1515,34 @@ class Forms_Abilities_Test extends BaseTestCase {
 
 		$this->assertIsArray( $result );
 		$this->assertSame( array(), $result['changed_settings'] );
+		$this->assertArrayNotHasKey( 'notice', $result );
 	}
 
 	/**
-	 * Test update-form refuses a form another user has open in the block editor.
+	 * The form's stored status, the status sent if any, and whether the lock is on the page the form was made on.
+	 *
+	 * @return array
 	 */
-	public function test_update_form_refuses_a_form_another_user_is_editing() {
-		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ) );
-		update_post_meta( $form_id, '_edit_lock', time() . ':' . self::$subscriber_user_id );
-
-		$result = Forms_Abilities::update_form(
-			array(
-				'id'    => $form_id,
-				'title' => 'Get in touch',
-			)
+	public static function provide_locked_forms_that_save() {
+		return array(
+			'published form'             => array( 'publish', null, false ),
+			'draft form being published' => array( 'draft', 'publish', false ),
+			'draft form, page locked'    => array( 'draft', null, true ),
 		);
-
-		$this->assertSame( 'form_locked', $result->get_error_code() );
-		$this->assertSame( 'Contact', get_post( $form_id )->post_title );
 	}
 
 	/**
-	 * Test update-form refuses a form the current user has open in the block editor.
+	 * Test update-form saves a form that is open in the block editor, and says the editor needs a reload.
+	 *
+	 * @dataProvider provide_locked_forms_that_save
+	 *
+	 * @param string      $stored_status Status the form starts with.
+	 * @param string|null $status        Status sent, if any.
+	 * @param bool        $lock_page     Whether the lock is on the page the form was made on.
 	 */
-	public function test_update_form_refuses_a_form_the_current_user_is_editing() {
-		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ) );
-		update_post_meta( $form_id, '_edit_lock', time() . ':' . self::$user_id );
-
-		$result = Forms_Abilities::update_form(
-			array(
-				'id'    => $form_id,
-				'title' => 'Get in touch',
-			)
-		);
-
-		$this->assertSame( 'form_locked', $result->get_error_code() );
-		$this->assertSame( 'Contact', get_post( $form_id )->post_title );
-	}
-
-	/**
-	 * Test update-form refuses a form while the page it was made on is open in the block editor.
-	 */
-	public function test_update_form_refuses_a_form_whose_source_page_is_being_edited() {
-		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ) );
+	#[DataProvider( 'provide_locked_forms_that_save' )]
+	public function test_update_form_saves_a_form_being_edited_with_a_notice( string $stored_status, ?string $status, bool $lock_page ) {
+		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ), $stored_status );
 		$page_id = (int) wp_insert_post(
 			array(
 				'post_type'   => 'page',
@@ -1566,22 +1551,64 @@ class Forms_Abilities_Test extends BaseTestCase {
 			)
 		);
 		update_post_meta( $form_id, Contact_Form::SOURCE_META_KEY, $page_id );
-		update_post_meta( $page_id, '_edit_lock', time() . ':' . self::$subscriber_user_id );
+		update_post_meta( $lock_page ? $page_id : $form_id, '_edit_lock', time() . ':' . self::$user_id );
 
 		$result = Forms_Abilities::update_form(
-			array(
-				'id'    => $form_id,
-				'title' => 'Get in touch',
+			array_filter(
+				array(
+					'id'     => $form_id,
+					'title'  => 'Get in touch',
+					'status' => $status,
+				)
+			)
+		);
+
+		$this->assertSame( 'Get in touch', get_post( $form_id )->post_title );
+		$this->assertStringContainsString( 'reload', $result['notice'] );
+	}
+
+	/**
+	 * The form's stored status and the status sent, if any.
+	 *
+	 * @return array
+	 */
+	public static function provide_locked_drafts() {
+		return array(
+			'draft form'             => array( 'draft', null ),
+			'form being unpublished' => array( 'publish', 'draft' ),
+		);
+	}
+
+	/**
+	 * Test update-form refuses a form that stays or becomes a draft while it is open in the block editor.
+	 *
+	 * @dataProvider provide_locked_drafts
+	 *
+	 * @param string      $stored_status Status the form starts with.
+	 * @param string|null $status        Status sent, if any.
+	 */
+	#[DataProvider( 'provide_locked_drafts' )]
+	public function test_update_form_refuses_a_draft_form_being_edited( string $stored_status, ?string $status ) {
+		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ), $stored_status );
+		update_post_meta( $form_id, '_edit_lock', time() . ':' . self::$user_id );
+
+		$result = Forms_Abilities::update_form(
+			array_filter(
+				array(
+					'id'      => $form_id,
+					'title'   => 'Get in touch',
+					'status'  => $status,
+					'confirm' => true,
+				)
 			)
 		);
 
 		$this->assertSame( 'form_locked', $result->get_error_code() );
-		$this->assertStringContainsString( 'page it was made on', $result->get_error_message() );
 		$this->assertSame( 'Contact', get_post( $form_id )->post_title );
 	}
 
 	/**
-	 * Test update-form updates a form whose editor lock has expired.
+	 * Test update-form gives no notice for a form whose editor lock has expired.
 	 */
 	public function test_update_form_ignores_an_expired_lock() {
 		$form_id = self::make_form( 'Contact', self::form_markup( array(), self::FIELDS ) );
@@ -1595,6 +1622,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 		);
 
 		$this->assertSame( 'Get in touch', $result['title'] );
+		$this->assertArrayNotHasKey( 'notice', $result );
 	}
 
 	/**
