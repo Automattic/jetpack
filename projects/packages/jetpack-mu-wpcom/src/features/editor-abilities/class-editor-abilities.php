@@ -69,7 +69,8 @@ class Editor_Abilities extends Registrar {
 					'required'   => array( 'block_names' ),
 				),
 				'output_schema'       => array( 'type' => 'object' ),
-				'execute_callback'    => static fn( array $input ) => Block_Schemas::compact_schemas_for( $input['block_names'] ),
+				// The array schema also accepts a comma-separated string, and validation doesn't convert the input.
+				'execute_callback'    => static fn( array $input ) => Block_Schemas::compact_schemas_for( rest_sanitize_array( $input['block_names'] ) ),
 				'permission_callback' => array( __CLASS__, 'can_edit_posts' ),
 				'meta'                => array(
 					'instructions' => Block_Schemas::FORMAT_INSTRUCTIONS,
