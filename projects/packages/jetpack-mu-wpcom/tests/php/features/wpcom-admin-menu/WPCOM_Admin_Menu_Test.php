@@ -602,7 +602,7 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 			$submenu['jetpack'][] = array( 'Protect', 'manage_options', 'jetpack-protect', 'Protect' );
 		}
 		if ( 'hidden protect page' === $served_by ) {
-			// As WPCOM_Scan::register_page() leaves it while the owner has the dashboard switched off.
+			// As wpcom_hide_submenu_page() leaves an entry it hides.
 			$submenu['jetpack'][] = array( 'Protect', 'manage_options', 'jetpack-protect', 'Protect', 'hide-if-js' );
 		}
 		if ( 'upgrade prompt' === $served_by ) {
@@ -631,9 +631,10 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 		return array(
 			'Protect page'        => array( 'protect page', array( 'jetpack-protect', 'jetpack-search' ) ),
 			'upgrade prompt'      => array( 'upgrade prompt', array( 'jetpack-protect', 'jetpack-search' ) ),
-			// The owner switched the dashboard off: Scan stays as the way back in.
+			// A hidden entry doesn't replace Scan.
 			'hidden Protect page' => array( 'hidden protect page', array( 'calypso', 'jetpack-search' ) ),
-			// As while the dashboard's feature flag is off on a plan that includes Scan.
+			// As on WoA while the owner has the Protect dashboard switched off, or its feature flag
+			// is off on a plan that includes Scan: Scan stays as the way back in.
 			'nothing'             => array( 'nothing', array( 'calypso', 'jetpack-search' ) ),
 		);
 	}
