@@ -1,3 +1,4 @@
+export { buildBookingsByDateResponse } from './bookings-by-date';
 export { buildCouponsResponse } from './coupons';
 export { buildCouponsByDateResponse } from './coupons-by-date';
 export { buildCustomersNewReturningResponse } from './customers-new-returning';
