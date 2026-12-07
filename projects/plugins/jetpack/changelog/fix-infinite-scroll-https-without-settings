@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Infinite Scroll: Avoid a JavaScript error when the script loads on an HTTPS page without Infinite Scroll settings.

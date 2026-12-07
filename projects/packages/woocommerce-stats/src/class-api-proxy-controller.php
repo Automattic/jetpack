@@ -94,7 +94,7 @@ class Api_Proxy_Controller {
 	 * Refuse the store reports the dashboard package serves itself while WooCommerce Stats is off:
 	 * the `analytics` group of its proxy and its CSV export, until both move to this package.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.7.0
 	 *
 	 * @param mixed           $response Result so far: null, or the error that already stops the request.
 	 * @param array           $handler  Route handler matched to the request.

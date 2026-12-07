@@ -1,5 +1,0 @@
-Significance: patch
-Type: changed
-Comment: Extract the report page component from the single-report stage. No change to functionality.
-
-

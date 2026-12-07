@@ -103,7 +103,7 @@ class Main_Features {
 	 * only that. `needs_account` repeats the feature module's "Requires User Connection" header.
 	 * `offline_long_description` replaces `long_description` in offline Features.
 	 *
-	 * @since $$next-version$$ Applies the `jetpack_my_jetpack_feature_definitions` filter.
+	 * @since 6.22.0 Applies the `jetpack_my_jetpack_feature_definitions` filter.
 	 *
 	 * @return array<string, array<string, mixed>> Feature definitions keyed by feature slug.
 	 */
@@ -668,7 +668,7 @@ class Main_Features {
 			 * `paid_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
 			 * Runs on every read of the catalog, so a callback should do no lookups. A read of My Jetpack's features or products from inside it gets the catalog as built.
 			 *
-			 * @since $$next-version$$
+			 * @since 6.22.0
 			 *
 			 * @param array<string, array<string, mixed>> $definitions Feature definitions keyed by feature slug, as Main_Features::get_feature_definitions() describes them.
 			 */
@@ -1333,7 +1333,7 @@ class Main_Features {
 	/**
 	 * Whether Features lists Google Analytics with an Upgrade for the current user, which replaces Jetpack › Settings' upsell.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 *
 	 * @return bool
 	 */
