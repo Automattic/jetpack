@@ -5,6 +5,11 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		loginForm = document.getElementById( 'loginform' ),
 		overflow = document.createElement( 'div' );
 
+	// Other plugins reuse #loginform for their own steps (e.g. Two-Factor); leave those forms alone.
+	if ( ! loginForm || ! ssoWrap ) {
+		return;
+	}
+
 	overflow.className = 'jetpack-sso-clear';
 
 	loginForm.appendChild( overflow );
