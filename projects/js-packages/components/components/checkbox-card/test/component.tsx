@@ -62,6 +62,32 @@ describe( 'CheckboxCard', () => {
 		expect( screen.queryAllByText( 'Preview and edit' ) ).toHaveLength( count );
 	} );
 
+	// Catches the new-tab option no longer reaching the link.
+	it( 'opens the preview in a new tab when asked', () => {
+		renderCard( { previewUrl: '#preview', previewInNewTab: true } );
+
+		expect( screen.getByRole( 'link', { name: /Preview and edit/ } ) ).toHaveAttribute(
+			'target',
+			'_blank'
+		);
+	} );
+
+	// Catches a disabled preview still navigating, or losing the reason screen readers hear.
+	it( 'greys out the preview link with a reason', async () => {
+		const { onPreviewClick } = renderCard( {
+			previewUrl: '#preview',
+			previewDisabledReason: 'Save first',
+		} );
+
+		const preview = screen.getByRole( 'link', { name: 'Preview and edit' } );
+		expect( preview ).not.toHaveAttribute( 'href' );
+		expect( preview ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( preview ).toHaveAccessibleDescription( 'Save first' );
+
+		await userEvent.click( preview );
+		expect( onPreviewClick ).not.toHaveBeenCalled();
+	} );
+
 	// Catches the preview handler losing the name the parent uses to tell cards apart.
 	it( 'passes its name to the preview handler', async () => {
 		const { onPreviewClick } = renderCard( { previewUrl: '#preview' } );

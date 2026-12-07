@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+CheckboxCard: Add options to open "Preview and edit" in a new tab, or show it greyed out with a reason in a tooltip.

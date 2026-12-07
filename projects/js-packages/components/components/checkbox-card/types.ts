@@ -30,6 +30,14 @@ export type CheckboxCardProps = {
 	 */
 	previewUrl?: string;
 	/**
+	 * Opens the "Preview and edit" link in a new tab.
+	 */
+	previewInNewTab?: boolean;
+	/**
+	 * Shows "Preview and edit" greyed out instead of as a link, with this reason in a tooltip.
+	 */
+	previewDisabledReason?: string;
+	/**
 	 * Called with the card's `name` when the "Preview and edit" link is clicked.
 	 */
 	onPreviewClick?: ( name: string ) => void;

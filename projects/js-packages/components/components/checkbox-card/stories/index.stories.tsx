@@ -52,6 +52,14 @@ WithPreviewLink.args = {
 	previewUrl: '#',
 };
 
+export const WithPreviewUnavailable = Template.bind( {} );
+WithPreviewUnavailable.args = {
+	..._default.args,
+	checked: true,
+	previewUrl: '#',
+	previewDisabledReason: "You can preview and edit once you've clicked Save",
+};
+
 export const Disabled = Template.bind( {} );
 Disabled.args = {
 	..._default.args,
