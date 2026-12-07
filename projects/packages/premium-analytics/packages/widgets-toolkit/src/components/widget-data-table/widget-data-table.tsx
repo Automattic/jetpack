@@ -11,8 +11,9 @@ import {
 } from '@jetpack-premium-analytics/externals';
 import { usePaginatedView } from '@jetpack-premium-analytics/ui';
 import { Button } from '@wordpress/components';
+import { useEvent } from '@wordpress/compose';
 import fastDeepEqual from 'fast-deep-equal';
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 /**
  * Internal dependencies
  */
@@ -145,27 +146,40 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 	const [ ownView, setOwnView ] = useState< View >( () => withSettings( defaultView, settings ) );
 
 	const isStored = !! onChangeSettings;
+	// By value: a widget may build `settings` in its render, and a new view sorts every row again.
 	const view = useMemo( () => {
 		if ( ! isStored ) {
 			return ownView;
 		}
 
-		const { sort, perPage, layout } = withSettings( defaultView, settings );
+		const { sort, perPage, layout } = withSettings( defaultView, {
+			sort:
+				settings?.sort?.field && settings?.sort?.direction
+					? { field: settings.sort.field, direction: settings.sort.direction }
+					: undefined,
+			perPage: settings?.perPage,
+			density: settings?.density,
+		} );
 
 		return { ...ownView, sort, perPage, layout } as View;
-	}, [ ownView, defaultView, settings, isStored ] );
+	}, [
+		ownView,
+		defaultView,
+		isStored,
+		settings?.sort?.field,
+		settings?.sort?.direction,
+		settings?.perPage,
+		settings?.density,
+	] );
 
-	const setView = useCallback(
-		( nextView: View ) => {
-			setOwnView( nextView );
+	const setView = useEvent( ( nextView: View ) => {
+		setOwnView( nextView );
 
-			const nextSettings = settingsOf( nextView );
-			if ( ! fastDeepEqual( nextSettings, settingsOf( view ) ) ) {
-				onChangeSettings?.( nextSettings );
-			}
-		},
-		[ view, onChangeSettings ]
-	);
+		const nextSettings = settingsOf( nextView );
+		if ( ! fastDeepEqual( nextSettings, settingsOf( view ) ) ) {
+			onChangeSettings?.( nextSettings );
+		}
+	} );
 	const page = usePaginatedView( data, view, fields, setView );
 
 	const shownIds = useRef< string[] >( [] );

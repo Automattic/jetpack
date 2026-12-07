@@ -147,6 +147,25 @@ describe( 'WidgetDataTable', () => {
 		] );
 	} );
 
+	it( 'does not sort the rows again when the widget passes the same settings as a new object', () => {
+		const data = rows( 3 );
+		const sort = jest.fn( ( a: Row, b: Row ) => a.views - b.views );
+		const fields: Field< Row >[] = [ FIELDS[ 0 ], { ...FIELDS[ 1 ], sort } ];
+		const stored = () =>
+			table( data, {
+				fields,
+				onChangeSettings: () => undefined,
+				settings: { sort: { field: 'views', direction: 'desc' } },
+			} );
+		const { rerender } = render( stored() );
+		expect( sort ).toHaveBeenCalled();
+		sort.mockClear();
+
+		rerender( stored() );
+
+		expect( sort ).not.toHaveBeenCalled();
+	} );
+
 	it( 'follows the stored settings when the widget changes them', () => {
 		const onChangeSettings = jest.fn();
 		const initialView = {
