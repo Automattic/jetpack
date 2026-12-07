@@ -163,8 +163,9 @@ class User_Role_Update_Test extends BaseTestCase {
 		);
 		get_userdata( $this->user_id )->set_role( $demote_owner ? 'editor' : 'administrator' );
 
+		// Tokens in reverse ID order, so picking the first connected admin would fail.
 		$tokens = array( $this->user_id => 'userkey.usersecret.' . $this->user_id );
-		foreach ( $users as $user_id ) {
+		foreach ( array_reverse( $users ) as $user_id ) {
 			$tokens[ $user_id ] = 'userkey.usersecret.' . $user_id;
 		}
 		Jetpack_Options::update_option( 'user_tokens', $tokens );
