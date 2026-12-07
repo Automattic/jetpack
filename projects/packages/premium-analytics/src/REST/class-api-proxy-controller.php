@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\PremiumAnalytics\REST;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Stats\Post_Access;
 use Jetpack_Options;
 use WP_Error;
 use WP_REST_Controller;
@@ -834,30 +835,25 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * Whether the current user may open the post a per-post Stats endpoint names.
+	 * Whether the current user may see the stats of the post a per-post Stats endpoint names.
 	 *
-	 * Stats access can go to any role, and WPCOM cannot ask: the request is signed as the site.
-	 * A post this site no longer holds passes, since its stats outlive it.
+	 * WPCOM cannot ask, since the request is signed as the site.
 	 *
 	 * @param string $endpoint The validated sub-path.
 	 *
 	 * @return bool
 	 */
 	private function can_open_stats_post( string $endpoint ): bool {
-		if ( ! preg_match( '#^stats/+(?:post|video)/+(\d+)#i', $endpoint, $matches ) ) {
+		if ( ! preg_match( '#^stats/+(?:post|video|[^/]+/+emails)/+(\d+)#i', $endpoint, $matches ) ) {
 			return true;
 		}
 
-		// ID 0 is the "latest posts" homepage; get_post( 0 ) would read the global post instead.
-		$post = (int) $matches[1] > 0 ? get_post( (int) $matches[1] ) : null;
-
-		if ( ! $post ) {
-			return true;
+		// Another plugin can load an older jetpack-stats without the shared check; only editors read every post.
+		if ( ! class_exists( Post_Access::class ) ) {
+			return current_user_can( 'edit_others_posts' );
 		}
 
-		// A published post passes `read_post` on plain `read`, so a type with no public page is out first.
-		return is_post_type_viewable( $post->post_type )
-			&& ( is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID ) );
+		return Post_Access::can_view_post_stats( (int) $matches[1] );
 	}
 
 	/**
