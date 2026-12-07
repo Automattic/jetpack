@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "27a3905c51d8a25112d8239c2673e2df",
+    "content-hash": "25ad856e757420905575bccde89abed3",
     "packages": [
         {
             "name": "automattic/jetpack-a8c-mc-stats",
@@ -1160,16 +1160,16 @@
         },
         {
             "name": "automattic/jetpack-my-jetpack",
-            "version": "v6.20.1",
+            "version": "v6.20.1.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-my-jetpack.git",
-                "reference": "bb6d7eddfa1790fdc4ae58cb5f4cb9145ac1c775"
+                "reference": "6b028e1d803bafc78421335e432bcb9a71ce19a1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-my-jetpack/zipball/bb6d7eddfa1790fdc4ae58cb5f4cb9145ac1c775",
-                "reference": "bb6d7eddfa1790fdc4ae58cb5f4cb9145ac1c775",
+                "url": "https://api.github.com/repos/Automattic/jetpack-my-jetpack/zipball/6b028e1d803bafc78421335e432bcb9a71ce19a1",
+                "reference": "6b028e1d803bafc78421335e432bcb9a71ce19a1",
                 "shasum": ""
             },
             "require": {
@@ -1233,10 +1233,10 @@
             ],
             "description": "WP Admin page with information and configuration shared among all Jetpack stand-alone plugins",
             "support": {
-                "source": "https://github.com/Automattic/jetpack-my-jetpack/tree/v6.20.1"
+                "source": "https://github.com/Automattic/jetpack-my-jetpack/tree/v6.20.1.1"
             },
-            "time": "2026-12-01T13:23:18+00:00",
-            "published-time": "2026-12-01T13:23:34+00:00"
+            "time": "2026-12-07T12:05:25+00:00",
+            "published-time": "2026-12-07T12:05:42+00:00"
         },
         {
             "name": "automattic/jetpack-password-checker",
