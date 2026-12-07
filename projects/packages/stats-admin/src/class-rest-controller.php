@@ -1441,7 +1441,7 @@ class REST_Controller {
 	 * @param mixed $post_id The post ID from the request.
 	 * @return bool
 	 */
-	protected function can_view_post_stats( $post_id ) {
+	private function can_view_post_stats( $post_id ) {
 		// Another plugin can load an older jetpack-stats without the shared check; only editors read every post.
 		if ( ! class_exists( Post_Access::class ) ) {
 			return current_user_can( 'edit_others_posts' );
@@ -1455,7 +1455,7 @@ class REST_Controller {
 	 *
 	 * @return WP_Error
 	 */
-	protected function get_unknown_post_error() {
+	private function get_unknown_post_error() {
 		return new WP_Error( 'unknown_post', __( 'Unknown post', 'jetpack-stats-admin' ), array( 'status' => 404 ) );
 	}
 
