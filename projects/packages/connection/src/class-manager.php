@@ -2223,8 +2223,12 @@ class Manager {
 
 			$this->release_anchor_after_transfer( $new_owner_id, $owner_updated_wpcom );
 
-			// Track it.
-			( new Tracking() )->record_user_event( 'set_connection_owner_success' );
+			// Track it. A change the site signs wasn't made by a user, so it's recorded for the new owner.
+			if ( 0 === $signer_id ) {
+				( new Tracking() )->record_user_event( 'set_connection_owner_success', array( 'automatic' => true ), $new_owner_id );
+			} else {
+				( new Tracking() )->record_user_event( 'set_connection_owner_success' );
+			}
 
 			return true;
 		}
