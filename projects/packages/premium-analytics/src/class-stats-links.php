@@ -305,7 +305,9 @@ class Stats_Links {
 		$post_type = get_post_type( $post_id );
 
 		foreach ( get_available_single_report_pages( DASHBOARD_NAME ) as $page ) {
-			if ( 'postType' === ( $page->entity['kind'] ?? null ) && $post_type === $page->entity['name'] ) {
+			$entity = $page->entity;
+
+			if ( null !== $entity && 'postType' === $entity['kind'] && $post_type === $entity['name'] ) {
 				return $page->path;
 			}
 		}
