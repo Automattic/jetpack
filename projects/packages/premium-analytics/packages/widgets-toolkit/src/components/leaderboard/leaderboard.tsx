@@ -156,15 +156,16 @@ export function Leaderboard( {
 		drillDown: setPath,
 		resetDrillDown,
 	} = useWidgetDrillDown< string[] >();
-	// The overflow row is built by the chart, so it is kept once opened to stay on the trail,
-	// for as long as the rows it folds are the ones it was built from.
-	const [ folded, setFolded ] = useState< {
-		rows: readonly LeaderboardRowInput[];
-		row: LeaderboardRowInput;
-	} | null >( null );
+	// The chart builds the overflow row, so the opened one is rebuilt from the rows it folded, which
+	// keeps it open, with fresh numbers, when a refetch or the comparison brings new rows.
+	const [ foldedIds, setFoldedIds ] = useState< ReadonlySet< string > | null >( null );
+	const foldedRow = useMemo( () => {
+		const hidden = foldedIds ? rows.filter( row => foldedIds.has( row.id ) ) : [];
+		return overflowRow && hidden.length ? overflowRow( hidden ) : null;
+	}, [ overflowRow, foldedIds, rows ] );
 	const trail = useMemo(
-		() => resolveDrillDownTrail( folded?.rows === rows ? [ ...rows, folded.row ] : rows, path ),
-		[ rows, folded, path ]
+		() => resolveDrillDownTrail( foldedRow ? [ ...rows, foldedRow ] : rows, path ),
+		[ rows, foldedRow, path ]
 	);
 	const parent = trail.length ? trail[ trail.length - 1 ] : null;
 
@@ -225,7 +226,7 @@ export function Leaderboard( {
 				drillDown: drillDown
 					? {
 							onSelect: selected => {
-								setFolded( { rows, row: selected } );
+								setFoldedIds( hiddenIds );
 								select( selected );
 							},
 							rowAriaLabel: drillDown.rowAriaLabel,
@@ -234,7 +235,7 @@ export function Leaderboard( {
 				variant,
 			} )[ 0 ];
 		};
-	}, [ overflowRow, parent, rows, activeRows, detailSearch, drillDown, select, variant ] );
+	}, [ overflowRow, parent, activeRows, detailSearch, drillDown, select, variant ] );
 
 	const legendLabels = useMemo(
 		() => ( variant === 'bars' ? ( legend ?? formatLegendLabels( reportParams ) ) : undefined ),

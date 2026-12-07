@@ -203,18 +203,19 @@ describe( 'Leaderboard', () => {
 
 	it( 'folds the rows the tile has no room for into the row overflowRow builds, and opens it', async () => {
 		const layout = mockLeaderboardLayout( 3 );
-		const rows = Array.from( { length: 6 }, ( _, index ) => ( {
-			id: `row-${ index }`,
-			label: `Row ${ index }`,
-			value: 60 - index,
-		} ) );
+		const buildRows = ( scale: number ) =>
+			Array.from( { length: 6 }, ( _, index ) => ( {
+				id: `row-${ index }`,
+				label: `Row ${ index }`,
+				value: ( 60 - index ) * scale,
+			} ) );
 		const overflowRow = ( hidden: LeaderboardRowInput[] ): LeaderboardRowInput => ( {
 			id: 'other',
 			label: `${ hidden.length } more`,
 			value: hidden.reduce( ( sum, row ) => sum + row.value, 0 ),
 			children: hidden,
 		} );
-		renderLeaderboard(
+		const renderRows = ( rows: LeaderboardRowInput[] ) => (
 			<Leaderboard
 				rows={ rows }
 				status={ READY }
@@ -227,6 +228,7 @@ describe( 'Leaderboard', () => {
 				} }
 			/>
 		);
+		const { rerender } = renderLeaderboard( renderRows( buildRows( 1 ) ) );
 
 		// The tile's height decides, not maxRows: two rows and the fold fit.
 		expect( screen.getByText( 'Row 1' ) ).toBeVisible();
@@ -235,6 +237,12 @@ describe( 'Leaderboard', () => {
 		await userEvent.click( screen.getByRole( 'button', { name: 'View 4 more' } ) );
 
 		expect( screen.getByText( 'Row 2' ) ).toBeVisible();
+		expect( screen.queryByText( 'Row 0' ) ).not.toBeInTheDocument();
+
+		// A refetch hands over new rows: the fold stays open on their numbers.
+		rerender( renderRows( buildRows( 10 ) ) );
+
+		expect( screen.getByText( '580' ) ).toBeVisible();
 		expect( screen.queryByText( 'Row 0' ) ).not.toBeInTheDocument();
 
 		await userEvent.click( screen.getByRole( 'button', { name: 'View all rows' } ) );
