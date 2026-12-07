@@ -102,6 +102,8 @@ export {
 	type PostDetailLinkProps,
 	AuthorDetailLink,
 	authorDetailLinkProps,
+	AiCompanyDetailLink,
+	aiCompanyDetailLinkProps,
 	HighlightField,
 	HighlightGroup,
 	type HighlightFieldProps,
