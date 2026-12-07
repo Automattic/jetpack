@@ -146,8 +146,8 @@
 .theme-install-overlay .wpcom-themes-tab__demo img {
 	display: block;
 	box-sizing: border-box;
-	max-width: 100%;
-	height: auto;
+	max-inline-size: 100%;
+	block-size: auto;
 	margin-block-start: 24px;
 	margin-inline: auto;
 	border: 1px solid #dcdcde;
