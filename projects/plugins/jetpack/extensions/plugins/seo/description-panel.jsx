@@ -19,7 +19,7 @@ class SeoDescriptionPanel extends Component {
 				placeholder={ __( 'Add a summary that appears in search results', 'jetpack' ) }
 				action={ action }
 				suggestedLimit={ 156 }
-				rows={ 4 }
+				rows={ 3 }
 			/>
 		);
 	}

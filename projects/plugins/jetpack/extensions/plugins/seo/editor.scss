@@ -27,7 +27,8 @@
 	justify-content: space-between;
 	gap: 8px;
 	padding-block: 8px;
-	padding-inline: 12px 8px;
+	// Tighter than the mockup: the sidebar is 280px, not 320px.
+	padding-inline: 12px 4px;
 	border-radius: 8px;
 	background: #eef1fd;
 
@@ -38,7 +39,21 @@
 	}
 
 	&__status {
-		font-size: 12px;
+		font-size: 11px;
+		line-height: 16px;
+		color: #787c82;
+	}
+
+	[data-highlighted] &__status {
+		color: inherit;
+	}
+
+	&__group-label#{&}__group-label {
+		font-size: 11px;
+		font-weight: 500;
+		line-height: 16px;
+		letter-spacing: 0.02em;
+		text-transform: uppercase;
 		color: #50575e;
 	}
 }
@@ -46,7 +61,7 @@
 .jetpack-seo-field {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 6px;
 
 	&__header,
 	&__footer {
@@ -57,13 +72,14 @@
 	}
 
 	&__header {
-		min-block-size: 24px;
+		min-block-size: 28px;
 	}
 
 	&__label {
 		font-size: 11px;
 		font-weight: 500;
 		line-height: 16px;
+		letter-spacing: 0.02em;
 		text-transform: uppercase;
 	}
 
@@ -75,8 +91,16 @@
 
 	// Doubled selector outranks the link button's own colour.
 	&__preview#{&}__preview {
+		min-block-size: 24px;
 		font-size: 12px;
+		line-height: 16px;
 		color: #50575e;
+	}
+
+	textarea.components-textarea-control__input {
+		padding: 8px 12px;
+		border-color: #949494;
+		line-height: 20px;
 	}
 
 	textarea::placeholder {
@@ -88,12 +112,14 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
+	gap: 6px 12px;
+	// This section sits 8px under its header; the text fields sit 6px.
+	margin-block-start: 2px;
 
 	&__images {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px;
+		gap: 6px;
 	}
 
 	&__image {
@@ -103,8 +129,8 @@
 		box-sizing: border-box;
 		inline-size: 24px;
 		block-size: 24px;
-		border-radius: 2px;
-		background: #a7aaad;
+		border-radius: 3px;
+		background: #c3c4c7;
 		color: #fff;
 
 		&.is-missing {
@@ -123,7 +149,7 @@
 .jetpack-seo-auto-generate {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	gap: 10px;
 	padding: 12px;
 	border-radius: 8px;
 	background: #eef1fd;
@@ -136,14 +162,17 @@
 
 	&__icon {
 		flex: none;
+		margin-block-start: 1px;
 		color: var(--wp-admin-theme-color, #3858e9);
 	}
 
 	&__title {
 		display: block;
+		margin-block-end: 2px;
 		font-size: 11px;
 		font-weight: 500;
 		line-height: 16px;
+		letter-spacing: 0.02em;
 		text-transform: uppercase;
 	}
 
@@ -178,10 +207,25 @@
 		}
 	}
 
+	&__confirm-action#{&}__confirm-action {
+		min-block-size: 36px;
+		// 12px in the 320px mockup; 10px keeps Cancel beside it at 280px.
+		padding-inline: 10px;
+		font-weight: 500;
+	}
+
+	&__cancel#{&}__cancel {
+		min-block-size: 36px;
+		min-inline-size: 0;
+		padding-inline: 0;
+		font-weight: 400;
+	}
+
 	&__actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
+		// 16px in the mockup; 8px keeps both buttons on one line at 280px.
 		gap: 8px;
 	}
 }

@@ -59,10 +59,13 @@ export default function GenerateAllBox( { placement, canUseJetpackAi } ) {
 				isWide
 			>
 				<Menu.Group>
-					<Menu.GroupLabel>{ __( 'Generate', 'jetpack' ) }</Menu.GroupLabel>
+					<Menu.GroupLabel className="jetpack-seo-generate-all__group-label">
+						{ __( 'Generate', 'jetpack' ) }
+					</Menu.GroupLabel>
 					{ fields.map( field => (
 						<Menu.CheckboxItem
 							key={ field.feature }
+							className="jetpack-ai-generate-menu__item"
 							checked={ isTicked( field ) }
 							disabled={ field.isUnavailable }
 							onCheckedChange={ checked =>

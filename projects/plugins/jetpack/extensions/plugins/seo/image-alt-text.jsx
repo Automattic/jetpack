@@ -46,7 +46,7 @@ export default function ImageAltText( { action } ) {
 								key={ index }
 								className={ clsx( 'jetpack-seo-alt-text__image', { 'is-missing': ! hasAlt } ) }
 							>
-								{ hasAlt && <Icon icon={ check } size={ 16 } /> }
+								{ hasAlt && <Icon icon={ check } size={ 14 } /> }
 							</span>
 						) ) }
 					</span>

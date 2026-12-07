@@ -50,7 +50,7 @@ export default function AutoGenerateBox( { placement } ) {
 	return (
 		<div className="jetpack-seo-auto-generate">
 			<div className="jetpack-seo-auto-generate__summary">
-				<Icon className="jetpack-seo-auto-generate__icon" icon={ bigSkyIcon } size={ 20 } />
+				<Icon className="jetpack-seo-auto-generate__icon" icon={ bigSkyIcon } size={ 16 } />
 				<div>
 					<span className="jetpack-seo-auto-generate__title">
 						{ isEnabled
@@ -84,12 +84,19 @@ export default function AutoGenerateBox( { placement } ) {
 								) }
 					</p>
 					<div className="jetpack-seo-auto-generate__actions">
-						<Button variant="solid" tone="brand" size="compact" onClick={ confirm }>
+						<Button
+							className="jetpack-seo-auto-generate__confirm-action"
+							variant="solid"
+							tone="brand"
+							size="compact"
+							onClick={ confirm }
+						>
 							{ isEnabled
 								? __( 'Turn off for all posts', 'jetpack' )
 								: __( 'Turn on for all posts', 'jetpack' ) }
 						</Button>
 						<Button
+							className="jetpack-seo-auto-generate__cancel"
 							variant="minimal"
 							tone="brand"
 							size="compact"
