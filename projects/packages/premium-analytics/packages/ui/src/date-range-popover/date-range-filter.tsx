@@ -3,14 +3,14 @@
  */
 import {
 	PRESET_CUSTOM,
-	toLocalTZ,
+	calendarTimeZone,
 	type DateRange,
 	type PrimaryPresetId,
 } from '@jetpack-premium-analytics/datetime';
 import { Button, RangeCalendar, Stack } from '@jetpack-premium-analytics/externals';
 import { __ } from '@wordpress/i18n';
 import clsx from 'clsx';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 /**
  * Internal dependencies
  */
@@ -19,8 +19,8 @@ import './date-range-filter.scss';
 
 /**
  * The calendar's own range type, from `@wordpress/ui`. Its bounds are typed as
- * plain `Date`, so a day leaves here through `toLocalTZ` to say in the type what
- * the picker already does at runtime.
+ * plain `Date`, so a day leaves here through `fromCalendar` to say in the type
+ * what the picker already does at runtime.
  */
 type CalendarRange = NonNullable< Parameters< typeof RangeCalendar >[ 0 ][ 'value' ] >;
 
@@ -98,6 +98,7 @@ export function DateRangePopoverContent( {
 	 * consumers only receive complete ranges.
 	 */
 	const [ draftRange, setDraftRange ] = useState< DateRange | null >( null );
+	const calendar = useMemo( () => calendarTimeZone( timeZone ), [ timeZone ] );
 
 	const handleChange = ( nextRange?: DateRange, nextPrimaryPresetId?: PrimaryPresetId ) => {
 		setDraftRange( null );
@@ -118,9 +119,7 @@ export function DateRangePopoverContent( {
 	 * complete range on click, it only moves the nearest endpoint.
 	 */
 	const handleCalendarChange = ( _nextRange: CalendarRange | null, triggerDate: Date ) => {
-		// The picker already builds its days in `timeZone`; this restates that in
-		// the type, since its `onValueChange` signature says plain `Date`.
-		const day = toLocalTZ( triggerDate, timeZone );
+		const day = calendar.fromCalendar( triggerDate );
 
 		if ( draftRange?.from && ! draftRange.to ) {
 			const [ from, to ] =
@@ -137,10 +136,14 @@ export function DateRangePopoverContent( {
 	// Widened to the calendar's shape, which requires both keys where a
 	// `DateRange` leaves them optional.
 	const selected = draftRange ?? range;
-	const calendarRange: CalendarRange = { from: selected.from, to: selected.to };
+	const calendarRange: CalendarRange = {
+		from: selected.from && calendar.toCalendar( selected.from ),
+		to: selected.to && calendar.toCalendar( selected.to ),
+	};
 
 	// Apply commits the staged range, not the draft: disable it mid-selection.
 	const effectiveCanApply = canApply && ! draftRange;
+	const earliest = earliestDate && calendar.toCalendar( earliestDate );
 
 	return (
 		<div className="date-range-popover-content date-range-popover-content--calendar-only">
@@ -165,11 +168,11 @@ export function DateRangePopoverContent( {
 					value={ calendarRange }
 					onValueChange={ handleCalendarChange }
 					numberOfMonths={ isWideScreen ? 2 : 1 }
-					month={ displayedMonth }
-					onMonthChange={ setDisplayedMonth }
-					timeZone={ timeZone }
-					disabled={ earliestDate ? { before: earliestDate } : undefined }
-					startMonth={ earliestDate }
+					month={ calendar.toCalendar( displayedMonth ) }
+					onMonthChange={ month => setDisplayedMonth( calendar.fromCalendar( month ) ) }
+					timeZone={ calendar.timeZone }
+					disabled={ earliest ? { before: earliest } : undefined }
+					startMonth={ earliest }
 				/>
 			</Stack>
 
