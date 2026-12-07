@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.20.1.1] - 2026-12-07
+### Fixed
+- Connection and Golden Token screens: Give each screen a page heading, so the dashboard's progress bar disappears as soon as the screen shows. [#55778]
+- Purchase pages: Give each page a heading for screen readers, so the dashboard's progress bar disappears as soon as the page shows. [#55754]
+
 ## [6.20.1] - 2026-12-01
 ### Changed
 - Features: Restyle the SEO artwork. [#55469]
@@ -3356,6 +3361,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created package
 
+[6.20.1.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.20.1...6.20.1.1
 [6.20.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.20.0...6.20.1
 [6.20.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.19.0...6.20.0
 [6.19.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.18.2...6.19.0

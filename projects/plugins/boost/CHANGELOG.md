@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.10.0] - 2026-12-07
+### Security
+- Page Cache: Fix how a refreshed cached page is restored.
+- Page Cache: Keep wp-config.php file permissions when Boost is deactivated, and remove leftover temporary files after a failed save.
+- Page Cache: Require a network administrator on multisite to turn Page Cache on or off, change its settings, clear it, view its debug log or switch off WP Super Cache.
+- Page Cache: Skip caching for web requests with no host or a host that is not a plain host name.
+
+### Fixed
+- Concatenate: Avoid repeated database writes when combining unchanged CSS and JavaScript files. [#55669]
+- My Jetpack: Give each purchase page a heading for screen readers. [#55754]
+- My Jetpack: Give the connection screen a heading for screen readers. [#55778]
+
 ## [4.10.0-beta] - 2026-12-01
 ### Added
 - Add a Defer Web Fonts module that loads theme fonts after the rest of the page, so text and images appear sooner. [#55352]
@@ -1177,6 +1189,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First public alpha release
 
+[4.10.0]: https://github.com/Automattic/jetpack-boost-production/compare/4.10.0-beta...4.10.0
 [4.10.0-beta]: https://github.com/Automattic/jetpack-boost-production/compare/4.9.0...4.10.0-beta
 [4.9.0]: https://github.com/Automattic/jetpack-boost-production/compare/4.8.2...4.9.0
 [4.8.2]: https://github.com/Automattic/jetpack-boost-production/compare/4.8.1...4.8.2

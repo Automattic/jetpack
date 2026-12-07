@@ -1,4 +1,0 @@
-Significance: patch
-Type: security
-
-Page Cache: Fix how a refreshed cached page is restored.

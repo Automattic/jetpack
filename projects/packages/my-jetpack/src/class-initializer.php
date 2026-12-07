@@ -49,7 +49,7 @@ class Initializer {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '6.20.1';
+	const PACKAGE_VERSION = '6.20.1.1';
 
 	/**
 	 * Feature flag that swaps the single-screen onboarding takeover for the setup wizard.
