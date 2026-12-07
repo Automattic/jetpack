@@ -210,7 +210,7 @@ class Forms_Abilities extends Registrar {
 	private static function spec_get_form(): array {
 		return array(
 			'label'               => __( 'Get form details', 'jetpack-forms' ),
-			'description'         => 'Get a single form with its fields, settings, status, and edit URL. Fields lists what visitors see, in order. Content is the form’s block markup for update-form. Content and settings are null for a form only the block editor can change.',
+			'description'         => 'Get a single form with its fields, settings, status, and edit URL. Fields lists what visitors see, in order. Content is the form’s block markup, which can be edited and saved. Content and settings are null for a form only the block editor can change.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'required'             => array( 'id' ),
@@ -314,12 +314,12 @@ class Forms_Abilities extends Registrar {
 					),
 					'content'            => array(
 						'type'        => 'string',
-						'description' => 'The content get-form returns, edited, to change fields or layout. Needs modified. A field is a block such as <!-- wp:jetpack/field-telephone {"label":"Phone","required":true} /-->, and a choice field takes "options":["A","B"]. Put no settings on the form block itself: messages and the notification email have their own inputs.',
+						'description' => 'The form’s block markup, read from the form and then edited, to change fields or layout. Needs modified. A field is a block such as <!-- wp:jetpack/field-telephone {"label":"Phone","required":true} /-->, and a choice field takes "options":["A","B"]. Put no settings on the form block itself: messages and the notification email have their own inputs.',
 						'minLength'   => 1,
 					),
 					'modified'           => array(
 						'type'        => 'string',
-						'description' => 'The modified value get-form returned. Needed with content.',
+						'description' => 'The form’s modified value, read along with its content. Needed with content.',
 					),
 					'subject'            => array(
 						'type'        => 'string',
