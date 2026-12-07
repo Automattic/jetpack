@@ -25,7 +25,7 @@ const EMPTY_BUCKET_SHARE = 1 / 3;
 /** The shortest window with room for a zero-order bucket beside buckets that have orders. */
 const MIN_BUCKETS_WITH_EMPTY = 3;
 
-type OrderTotals = {
+export type OrderTotals = {
 	orders: number;
 	items: number;
 	gross: number;
@@ -37,7 +37,7 @@ type OrderTotals = {
 	paidNet: number;
 };
 
-const NO_ORDERS: OrderTotals = {
+export const NO_ORDERS: Readonly< OrderTotals > = {
 	orders: 0,
 	items: 0,
 	gross: 0,
@@ -90,7 +90,7 @@ function totalsFor( bucket: ReportBucket ): OrderTotals {
 	};
 }
 
-const addTotals = ( left: OrderTotals, right: OrderTotals ): OrderTotals => ( {
+export const addTotals = ( left: OrderTotals, right: OrderTotals ): OrderTotals => ( {
 	orders: left.orders + right.orders,
 	items: left.items + right.items,
 	gross: left.gross + right.gross,
@@ -192,6 +192,28 @@ function toRawRow( totals: OrderTotals, bounds: Record< string, string > ) {
 }
 
 /**
+ * The order totals of a window's buckets, one of them with no orders once the window is long
+ * enough to hold one.
+ *
+ * @param {ReportBucket[]} buckets - The window's buckets, oldest first.
+ * @param {number}         [share] - Share of the store's volume the totals cover. Defaults to 1.
+ * @return {OrderTotals[]} The totals of each bucket, in bucket order.
+ */
+export function orderTotalsFor( buckets: ReportBucket[], share = 1 ): OrderTotals[] {
+	const hasEmptyBucket = buckets.length >= MIN_BUCKETS_WITH_EMPTY;
+	const emptyBucket = Math.floor( buckets.length * EMPTY_BUCKET_SHARE );
+
+	return buckets.map( ( bucket, index ) => {
+		if ( hasEmptyBucket && index === emptyBucket ) {
+			return NO_ORDERS;
+		}
+		const bucketTotals = totalsFor( bucket );
+
+		return share === 1 ? bucketTotals : scaleTotals( bucketTotals, share );
+	} );
+}
+
+/**
  * The orders-by-date report of a window: one row per interval bucket, every figure derived from
  * the window alone, plus one bucket with no orders once the window is long enough to hold one.
  * Only the shipped story windows read lower in the comparison period; an arbitrary pair does not.
@@ -206,19 +228,9 @@ export function buildOrdersByDateResponse(
 	{ share = 1 }: { share?: number } = {}
 ): unknown {
 	const buckets = bucketsForWindow( query );
-	const hasEmptyBucket = buckets.length >= MIN_BUCKETS_WITH_EMPTY;
-	const emptyBucket = Math.floor( buckets.length * EMPTY_BUCKET_SHARE );
-	const volume = share * fulfillmentShare( query );
+	const requested = orderTotalsFor( buckets, share * fulfillmentShare( query ) );
 	const includesPending = requestedFilterValues( query, 'status' ).includes( PENDING_STATUS );
-	const totals = buckets.map( ( bucket, index ) => {
-		if ( hasEmptyBucket && index === emptyBucket ) {
-			return NO_ORDERS;
-		}
-		const bucketTotals = totalsFor( bucket );
-		const requested = volume === 1 ? bucketTotals : scaleTotals( bucketTotals, volume );
-
-		return includesPending ? withPendingOrders( requested ) : requested;
-	} );
+	const totals = includesPending ? requested.map( withPendingOrders ) : requested;
 
 	return {
 		data: buckets.map( ( bucket, index ) =>
