@@ -439,7 +439,6 @@ function do_create_prerelease_PR {
 function do_create_backport_PR {
 	changelog_commit=$(git log -n1 --format=%H --grep="^$CHANGELOG_COMMIT_MSG\$" "origin/$BASE_BRANCH..$RELEASE_BRANCH")
 	[[ -n $changelog_commit ]] || die "No changelog commit found on $RELEASE_BRANCH."
-	patch_range="origin/$BASE_BRANCH..$changelog_commit^"
 
 	yellow "Recreating prerelease branch from trunk."
 	git fetch origin trunk
@@ -449,9 +448,11 @@ function do_create_backport_PR {
 	wait_for_no_stray_untracked_files
 	pnpm jetpack install --root
 
-	if [[ $(git rev-list --count "$patch_range") -gt 0 ]]; then
+	# Skip patches already on trunk so their released change files don't come back.
+	patches=$(git rev-list --reverse --right-only --cherry-pick --no-merges "HEAD...$changelog_commit^" "^origin/$BASE_BRANCH")
+	if [[ -n $patches ]]; then
 		yellow "Cherry-picking patches from $RELEASE_BRANCH."
-		if ! git cherry-pick --empty=drop "$patch_range"; then
+		if ! git cherry-pick --empty=drop --stdin <<<"$patches"; then
 			warn "Merge conflict during cherry-pick!"
 			echo "In another terminal, resolve the conflicts."
 			while git rev-parse -q --verify CHERRY_PICK_HEAD &>/dev/null; do
