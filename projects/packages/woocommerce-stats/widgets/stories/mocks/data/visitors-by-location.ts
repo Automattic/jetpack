@@ -27,7 +27,7 @@ const COUNTRIES: Country[] = [
 	{ country_code: 'JP', country_name: 'Japan', share: 0.06, firstSeen: '2026-10-01' },
 	{ country_code: 'AU', country_name: 'Australia', share: 0.052 },
 	{ country_code: 'FR', country_name: 'France', share: 0.045 },
-	// The live report sends no name for a country it cannot name, and the code as the label.
+	// The report type allows a `null` name, and the code is then the label.
 	{ country_code: 'XK', country_name: null, share: 0.038 },
 	{ country_code: 'IN', country_name: 'India', share: 0.032 },
 	{ country_code: 'NL', country_name: 'Netherlands', share: 0.027 },

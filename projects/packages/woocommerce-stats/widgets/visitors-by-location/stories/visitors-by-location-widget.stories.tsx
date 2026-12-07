@@ -100,8 +100,8 @@ type Story = StoryObj< VisitorsByLocationStoryControls >;
 type DashboardStory = StoryObj< VisitorsByLocationDashboardStoryProps >;
 
 /**
- * The report ranks fifteen countries, of which the list shows the first ten. One has no name, so
- * the widget labels it with its code.
+ * The report ranks more countries than the list shows. One has no name, so the widget labels it
+ * with its code.
  */
 export const Default: Story = {
 	render: renderVisitorsByLocationWidget,
