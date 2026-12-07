@@ -74,7 +74,7 @@ class Plan_Window {
 	 *
 	 * @return string|null YYYY-MM-DD, or null when unknown.
 	 */
-	private static function get_site_created(): ?string {
+	public static function get_site_created(): ?string {
 		if ( function_exists( 'get_blog_details' ) && is_multisite() ) {
 			$details = get_blog_details( get_current_blog_id() );
 			$date    = $details ? (string) $details->registered : '';

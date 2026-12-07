@@ -73,9 +73,8 @@ export function usePostTitleLinks( originSection: ReportPostsTabId ): PostTitleL
  * detail page, carrying the report's current date window for its breadcrumbs
  * to return to; the public URL is the external fallback for rows without one.
  *
- * The API sends no URL for homepage rows, so they fall back to the site home
- * resolved from core settings. They never take the detail page: the homepage
- * is not a single post.
+ * The API sends no URL for homepage rows, so they take the site's home URL from
+ * the page. They never take the detail page: the homepage is not a single post.
  *
  * @param {PostTitleProps} props - Component props.
  * @return The linked or plain post title.

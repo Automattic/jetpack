@@ -50,6 +50,7 @@ module.exports = {
 	allowScripts: true,
 	ignoreScripts: false,
 	gitAuthor: 'Renovate Bot (self-hosted) <bot@renovateapp.com>',
+	exitCodeForErrors: true,
 	platform: 'github',
 	repositories: [ 'Automattic/jetpack' ],
 	minimumReleaseAge: `${ minimumReleaseAge } minutes`,

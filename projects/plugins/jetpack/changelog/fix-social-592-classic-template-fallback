@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Social: Use connection templates when the Classic editor's custom share message is left empty.

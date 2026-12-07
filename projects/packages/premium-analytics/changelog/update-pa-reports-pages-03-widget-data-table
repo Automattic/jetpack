@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Rework the toolkit's WidgetDataTable for the reports pages that will use it. No change to functionality.
+
+

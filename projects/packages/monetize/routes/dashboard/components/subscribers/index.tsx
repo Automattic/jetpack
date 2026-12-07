@@ -39,10 +39,23 @@ const CONFIG = { perPageSizes: [ SUBSCRIBERS_PER_PAGE ] };
  */
 function SubscriberCell( { item }: { item: PaidSubscription } ) {
 	return (
-		<Stack direction="column" gap="xs">
+		<Stack direction="column" gap="xs" className="jp-monetize-cell-text">
 			<span>{ item.name || item.email }</span>
 			{ item.name && item.email && <Text variant="body-sm">{ item.email }</Text> }
 		</Stack>
+	);
+}
+
+/**
+ * The plan column.
+ *
+ * @param props      - Field render props.
+ * @param props.item - The subscription.
+ * @return The cell.
+ */
+function PlanCell( { item }: { item: PaidSubscription } ) {
+	return (
+		<span className="jp-monetize-cell-text jp-monetize-cell-text--fit">{ item.planTitle }</span>
 	);
 }
 
@@ -75,6 +88,7 @@ function useFields(): Field< PaidSubscription >[] {
 				id: 'plan',
 				label: __( 'Plan', 'jetpack-monetize' ),
 				getValue: ( { item } ) => item.planTitle,
+				render: PlanCell,
 				...FIXED,
 			},
 			{

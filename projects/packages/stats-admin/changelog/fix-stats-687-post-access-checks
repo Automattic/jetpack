@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Only return a post's details to a user who can open that post on the site.

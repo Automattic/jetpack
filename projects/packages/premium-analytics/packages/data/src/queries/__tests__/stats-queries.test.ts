@@ -7,7 +7,7 @@ import { getSettings, setSettings } from '@wordpress/date';
 /**
  * Internal dependencies
  */
-import { isAiProvidersRangeTooLong, statsAiProvidersQuery } from '../stats-ai-providers-query';
+import { statsAiCompaniesQuery } from '../stats-ai-companies-query';
 import { statsAppNoticesQuery, updateStatsAppNotice } from '../stats-app-notices-query';
 import { statsAppPurchasesQuery } from '../stats-app-purchases-query';
 import { statsAppProxyQuery } from '../stats-app-query';
@@ -1483,6 +1483,21 @@ describe( 'Stats query factories', () => {
 		} );
 	} );
 
+	it( 'asks the raw table for days when the window ends before the rollup has rows for them', () => {
+		jest.useFakeTimers().setSystemTime( new Date( '2026-11-07T12:00:00Z' ) );
+		try {
+			const query = statsEdgeBotRequestsQuery( {
+				from: '2026-11-01',
+				to: '2026-11-07',
+				interval: 'day',
+			} );
+
+			expect( query.queryKey[ 5 ] ).toMatchObject( { granularity: 'day', table: 'raw' } );
+		} finally {
+			jest.useRealTimers();
+		}
+	} );
+
 	it( 'closes an hourly window with a bare `to` at the end of that day', () => {
 		const query = statsEdgeBotRequestsQuery( {
 			from: '2026-11-01',
@@ -1719,9 +1734,9 @@ describe( 'Stats query factories', () => {
 		} );
 	} );
 
-	describe( 'statsAiProvidersQuery', () => {
+	describe( 'statsAiCompaniesQuery', () => {
 		it( 'asks the rollup table for the window as whole days with an exclusive end', () => {
-			const query = statsAiProvidersQuery( {
+			const query = statsAiCompaniesQuery( {
 				from: '2026-11-01T00:00:00+08:00',
 				to: '2026-11-07T23:59:59+08:00',
 				interval: 'day',
@@ -1740,9 +1755,7 @@ describe( 'Stats query factories', () => {
 		it( 'sends nothing for a window longer than the table serves', () => {
 			const tooLong = { from: '2025-11-01', to: '2026-11-07', interval: 'day' } as const;
 
-			expect( isAiProvidersRangeTooLong( tooLong ) ).toBe( true );
-			expect( statsAiProvidersQuery( tooLong ).enabled ).toBe( false );
-			expect( isAiProvidersRangeTooLong( { from: '2025-11-08', to: '2026-11-07' } ) ).toBe( false );
+			expect( statsAiCompaniesQuery( tooLong ).enabled ).toBe( false );
 		} );
 	} );
 
@@ -1763,6 +1776,22 @@ describe( 'Stats query factories', () => {
 				table: 'rollup',
 				limit: 10,
 			} );
+		} );
+
+		it( 'asks the raw table for days the rollup has no rows for yet', () => {
+			jest.useFakeTimers().setSystemTime( new Date( '2026-11-07T12:00:00Z' ) );
+			try {
+				const query = statsTopAiUrlsQuery( {
+					from: '2026-11-01',
+					to: '2026-11-07',
+					interval: 'day',
+					limit: 10,
+				} );
+
+				expect( query.queryKey[ 5 ] ).toMatchObject( { table: 'raw' } );
+			} finally {
+				jest.useRealTimers();
+			}
 		} );
 
 		it( 'sends nothing for a window longer than the table serves', () => {

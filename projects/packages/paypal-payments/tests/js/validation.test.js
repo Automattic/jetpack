@@ -18,6 +18,8 @@ import {
 	validatePrice,
 	validateProductName,
 	validateDescription,
+	validateProductId,
+	validateMaxQuantity,
 	validateMoney,
 	validatePercentage,
 	validateDiscountPercentage,
@@ -151,6 +153,35 @@ describe( 'validateDescription', () => {
 	} );
 	it( 'accepts a description padded with blank lines', () => {
 		expect( validateDescription( `\n\n${ 'D'.repeat( MAX_DESCRIPTION_LENGTH ) }\n\n` ) ).toBeNull();
+	} );
+} );
+
+describe( 'validateProductId', () => {
+	it( 'returns null when value is null or empty (product id is optional)', () => {
+		expect( validateProductId( null ) ).toBeNull();
+		expect( validateProductId( '' ) ).toBeNull();
+	} );
+
+	it( 'accepts a product id of exactly 50 characters, and rejects one more', () => {
+		const atLimit = 'a'.repeat( 50 );
+		expect( validateProductId( atLimit ) ).toBeNull();
+		expect( validateProductId( `${ atLimit }a` ) ).toBe(
+			'Product ID must be 50 characters or fewer.'
+		);
+	} );
+} );
+
+describe( 'validateMaxQuantity', () => {
+	it.each( [ 1, 100 ] )( 'accepts %p', value => {
+		expect( validateMaxQuantity( value ) ).toBeNull();
+	} );
+
+	it.each( [ 0, -1 ] )( 'asks for at least 1 when given %p', value => {
+		expect( validateMaxQuantity( value ) ).toBe( 'Maximum quantity must be at least 1.' );
+	} );
+
+	it( 'asks for a maximum when given undefined', () => {
+		expect( validateMaxQuantity( undefined ) ).toBe( 'Add a maximum quantity to continue.' );
 	} );
 } );
 
@@ -449,6 +480,16 @@ describe( 'getValidationErrors', () => {
 
 		expect( errors.taxType ).toBeNull();
 		expect( errors.shippingMode ).toBeNull();
+	} );
+
+	it( 'accepts a maximum quantity over 100 with the toggle off', () => {
+		const errors = getValidationErrors( {
+			...product,
+			adjustableQuantity: false,
+			maxQuantity: 150,
+		} );
+
+		expect( errors.maxQuantity ).toBeNull();
 	} );
 } );
 
