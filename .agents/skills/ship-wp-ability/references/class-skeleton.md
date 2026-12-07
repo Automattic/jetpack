@@ -30,7 +30,7 @@ public static function get_category_slug(): string {
 public static function get_category_definition(): array {
     return array(
         'label'       => __( 'Site', 'jetpack-<pkg>' ),
-        'description' => __( 'Site-wide management abilities (registered upstream).', 'jetpack-<pkg>' ),
+        'description' => 'Site-wide management abilities (registered upstream).',
     );
 }
 
@@ -84,7 +84,7 @@ class <Name>_Abilities extends Registrar {
 		return array(
 			// "Jetpack" is a product name and should not be translated.
 			'label'       => 'Jetpack <Domain-Label>',
-			'description' => __( 'Abilities for <one-line purpose>.', 'jetpack' ),
+			'description' => 'Abilities for <one-line purpose>.',
 		);
 	}
 
@@ -104,24 +104,24 @@ class <Name>_Abilities extends Registrar {
 			// Do NOT add a second `get-<object>` ability — the single-id case is handled here.
 			'jetpack-<name>/get-<objects>' => array(
 				'label'               => __( 'Get <objects>', 'jetpack' ),
-				'description'         => __( 'Return zero or more <objects> as an array. Combine id/status/search filters to narrow the result. When id is provided, returns at most one element.', 'jetpack' ),
+				'description'         => 'Return zero or more <objects> as an array. Combine id/status/search filters to narrow the result. When id is provided, returns at most one element.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
 					'properties'           => array(
 						'id'     => array(
 							'type'        => 'string',
-							'description' => __( 'Return a single <object> by id. Unknown ids yield an empty array.', 'jetpack' ),
+							'description' => 'Return a single <object> by id. Unknown ids yield an empty array.',
 							'minLength'   => 1,
 						),
 						'status' => array(
 							'type'        => 'string',
-							'description' => __( 'Filter by status.', 'jetpack' ),
+							'description' => 'Filter by status.',
 							'enum'        => array( 'active', 'inactive' ),
 						),
 						'search' => array(
 							'type'        => 'string',
-							'description' => __( 'Case-insensitive substring match against name.', 'jetpack' ),
+							'description' => 'Case-insensitive substring match against name.',
 							'minLength'   => 1,
 						),
 					),
@@ -152,19 +152,19 @@ class <Name>_Abilities extends Registrar {
 			// Do NOT ship a symmetric verb pair (activate/deactivate, enable/disable) — merge here.
 			'jetpack-<name>/set-<object>-status' => array(
 				'label'               => __( 'Set <object> status', 'jetpack' ),
-				'description'         => __( 'Set the status of a single <object>. Idempotent: setting a <object> to its current status returns changed=false.', 'jetpack' ),
+				'description'         => 'Set the status of a single <object>. Idempotent: setting a <object> to its current status returns changed=false.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'required'             => array( 'id', 'status' ),
 					'properties'           => array(
 						'id'     => array(
 							'type'        => 'string',
-							'description' => __( 'Identifier of the <object>.', 'jetpack' ),
+							'description' => 'Identifier of the <object>.',
 							'minLength'   => 1,
 						),
 						'status' => array(
 							'type'        => 'string',
-							'description' => __( 'Desired status.', 'jetpack' ),
+							'description' => 'Desired status.',
 							'enum'        => array( 'active', 'inactive' ),
 						),
 					),
@@ -342,7 +342,7 @@ class <Name>_Abilities extends Registrar {
 	public static function get_category_definition(): array {
 		return array(
 			'label'       => 'Jetpack <Pkg-Label>',
-			'description' => __( 'Abilities for <one-line purpose>.', 'jetpack-<pkg>' ),
+			'description' => 'Abilities for <one-line purpose>.',
 		);
 	}
 
@@ -358,13 +358,22 @@ class <Name>_Abilities extends Registrar {
 
 ## Wiring template
 
-Add one line to the host project's bootstrap (`class.jetpack.php` for the plugin, `Jetpack_<Pkg>::init_boot()` or equivalent for packages):
+Where the call goes depends on the case in `module-colocation.md`. For a module-backed ability (Case A), load the file and call `init()` at the bottom of `modules/<slug>.php`:
+
+```php
+require_once __DIR__ . '/<slug>/abilities/class-<slug>-abilities.php';
+\Automattic\Jetpack\Plugin\Abilities\<Slug>_Abilities::init();
+```
+
+The `require_once` is needed there: the Jetpack plugin's `composer.json` uses `"autoload": { "classmap": ["src"] }`, so files under `modules/` aren't autoloaded.
+
+For a package (Case B) or a plugin-core ability in `src/abilities/` (Case C), add only the `init()` line, to the package's bootstrap (`Jetpack_<Pkg>::init_boot()` or equivalent) or to `class.jetpack.php`:
 
 ```php
 \Automattic\Jetpack\Plugin\Abilities\<Name>_Abilities::init();
 ```
 
-**Do not add a `require_once`.** The Jetpack plugin's `composer.json` uses `"autoload": { "classmap": ["src"] }`, which means Composer's classmap autoloader picks up every class under `projects/plugins/jetpack/src/` once `composer dump-autoload` has been run. Packages use PSR-4 autoload and behave the same way — the namespace-to-path mapping is enough.
+**Do not add a `require_once` for these.** Composer's classmap autoloader picks up every class under `projects/plugins/jetpack/src/` once `composer dump-autoload` has been run. Packages use PSR-4 autoload and behave the same way — the namespace-to-path mapping is enough.
 
 If you see an older `require_once JETPACK__PLUGIN_DIR . 'src/abilities/class-<x>-abilities.php';` line next to an existing `::init()` call (e.g. `class.jetpack.php:758` for `Modules_Abilities`), it's redundant with the classmap and exists only to survive a stale autoloader. The correct fix for "class not found" after adding a new file is `composer dump-autoload`, not a `require_once` line.
 
