@@ -16,6 +16,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 
 	public function tear_down() {
 		delete_option( 'jetpack_subscribe_overlay_rules' );
+		delete_option( 'jetpack_subscribe_floating_button_rules' );
 		remove_all_filters( 'jetpack_subscribe_form_rules_supported' );
 		Jetpack_Options::delete_option( 'tos_agreed' );
 		parent::tear_down();
@@ -232,6 +233,62 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 			'except a category, not a post'             => array( $except_news, 'none', true ),
 			'only a category and a tag, has just one'   => array( $news_featured, 'news', false ),
 			'except a category and a tag, has just one' => array( $except_both, 'tagged', false ),
+		);
+	}
+
+	public function test_the_floating_button_leaves_excluded_posts_only_on_the_plan() {
+		$news = self::factory()->category->create();
+		$post = self::factory()->post->create( array( 'post_category' => array( $news ) ) );
+		update_option(
+			'jetpack_subscribe_floating_button_rules',
+			array(
+				'category_mode' => 'exclude',
+				'categories'    => array( $news ),
+			)
+		);
+
+		$this->go_to( get_permalink( $post ) );
+		$this->assertFalse( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
+
+		add_filter( 'jetpack_subscribe_form_rules_supported', '__return_false' );
+		$this->assertTrue( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
+	}
+
+	public function test_floating_button_rules_take_term_ids_and_ignore_timing() {
+		$this->assertSame(
+			array(
+				'category_mode' => 'include',
+				'categories'    => array( 3, 5 ),
+				'tag_mode'      => 'exclude',
+				'tags'          => array(),
+			),
+			Subscribe_Form_Rules::sanitize(
+				'floating_button',
+				array(
+					'categories' => array( '3', 3, 5 ),
+					'tag_mode'   => 'exclude',
+					'delay'      => 10,
+				)
+			)
+		);
+	}
+
+	/**
+	 * @dataProvider provide_invalid_where_changes
+	 *
+	 * @param array $change Rules sent by the client.
+	 */
+	#[DataProvider( 'provide_invalid_where_changes' )]
+	public function test_invalid_where_rules_are_refused( $change ) {
+		$this->assertWPError( Subscribe_Form_Rules::sanitize( 'floating_button', $change ) );
+	}
+
+	public static function provide_invalid_where_changes() {
+		return array(
+			'unknown mode'      => array( array( 'category_mode' => 'only' ) ),
+			'terms not a list'  => array( array( 'tags' => '4,5' ) ),
+			'term ID not whole' => array( array( 'categories' => array( 0 ) ) ),
+			'term by name'      => array( array( 'tags' => array( 'news' ) ) ),
 		);
 	}
 }

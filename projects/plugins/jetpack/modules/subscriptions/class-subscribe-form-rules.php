@@ -60,13 +60,18 @@ class Subscribe_Form_Rules {
 	 * The forms that take rules, with their option and the rules they follow today.
 	 */
 	const FORMS = array(
-		'overlay' => array(
+		'overlay'         => array(
 			'option'   => 'jetpack_subscribe_overlay_rules',
 			'defaults' => array(
 				'delay'        => 0,
 				'scroll'       => null,
 				'dismiss_wait' => 'session',
 			),
+		),
+		// Always on screen with no close control, so only "where" applies.
+		'floating_button' => array(
+			'option'   => 'jetpack_subscribe_floating_button_rules',
+			'defaults' => self::WHERE_DEFAULTS,
 		),
 	);
 

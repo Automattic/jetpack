@@ -1073,8 +1073,9 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 					break;
 
 				case 'jetpack_subscribe_overlay_rules':
+				case 'jetpack_subscribe_floating_button_rules':
 					require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-subscribe-form-rules.php';
-					$sub_value = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( 'overlay', $value );
+					$sub_value = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( 'jetpack_subscribe_overlay_rules' === $option ? 'overlay' : 'floating_button', $value );
 					if ( is_wp_error( $sub_value ) ) {
 						$error   = $sub_value->get_error_message();
 						$updated = false;
