@@ -27,10 +27,10 @@ function company(
 
 describe( 'buildCompanyRows', () => {
 	it( 'lists every company, each opening onto its bots', () => {
-		const rows = buildCompanyRows( [
-			company( 'OpenAI', 40, { blocked: 6 } ),
-			company( 'Anthropic', 25 ),
-		] );
+		const rows = buildCompanyRows(
+			[ company( 'OpenAI', 40, { blocked: 6 } ), company( 'Anthropic', 25 ) ],
+			{}
+		);
 
 		expect( rows.map( row => [ row.label, row.value, row.figures?.blocked?.value ] ) ).toEqual( [
 			[ 'OpenAI', 40, 6 ],
@@ -43,11 +43,10 @@ describe( 'buildCompanyRows', () => {
 	} );
 
 	it( 'moves the ownerless bots last and pins them there', () => {
-		const rows = buildCompanyRows( [
-			company( 'OpenAI', 40 ),
-			company( 'Unknown', 30 ),
-			company( 'Anthropic', 25 ),
-		] );
+		const rows = buildCompanyRows(
+			[ company( 'OpenAI', 40 ), company( 'Unknown', 30 ), company( 'Anthropic', 25 ) ],
+			{}
+		);
 
 		expect( rows.map( row => [ row.label, row.pinned ] ) ).toEqual( [
 			[ 'OpenAI', undefined ],
@@ -60,10 +59,10 @@ describe( 'buildCompanyRows', () => {
 describe( 'buildOtherCompaniesRow', () => {
 	it( 'sums the companies it folds and opens onto them, headed Companies', () => {
 		const row = buildOtherCompaniesRow(
-			buildCompanyRows( [
-				company( 'Meta', 8, { blocked: 3 } ),
-				company( 'Amazon', 2, { blocked: 5 } ),
-			] )
+			buildCompanyRows(
+				[ company( 'Meta', 8, { blocked: 3 } ), company( 'Amazon', 2, { blocked: 5 } ) ],
+				{}
+			)
 		);
 
 		expect( [ row.label, row.value, row.figures?.blocked?.value ] ).toEqual( [
@@ -77,7 +76,7 @@ describe( 'buildOtherCompaniesRow', () => {
 
 	it( 'unpins the ownerless bots it folds, so they do not hold the end of the opened list', () => {
 		const row = buildOtherCompaniesRow(
-			buildCompanyRows( [ company( 'Meta', 8 ), company( 'Unknown', 4 ) ] )
+			buildCompanyRows( [ company( 'Meta', 8 ), company( 'Unknown', 4 ) ], {} )
 		);
 
 		expect( row.value ).toBe( 12 );
@@ -98,10 +97,16 @@ describe( 'buildOtherCompaniesRow', () => {
 		],
 	] )( '%s', ( _, metaPrevious, metaPreviousBlocked, otherPrevious, otherPreviousBlocked ) => {
 		const row = buildOtherCompaniesRow(
-			buildCompanyRows( [
-				company( 'Meta', 8, { previousValue: metaPrevious, previousBlocked: metaPreviousBlocked } ),
-				company( 'Amazon', 2 ),
-			] )
+			buildCompanyRows(
+				[
+					company( 'Meta', 8, {
+						previousValue: metaPrevious,
+						previousBlocked: metaPreviousBlocked,
+					} ),
+					company( 'Amazon', 2 ),
+				],
+				{}
+			)
 		);
 
 		expect( row.previousValue ).toBe( otherPrevious );

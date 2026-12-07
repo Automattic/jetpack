@@ -17,6 +17,7 @@ import {
 } from '../stats-app-referrers-spam-query';
 import { statsArchivesQuery } from '../stats-archives-query';
 import { statsAuthorAllTimeOrApproximateQuery, statsAuthorQuery } from '../stats-author-query';
+import { statsBotActivityQuery } from '../stats-bot-activity-query';
 import { statsClicksQuery } from '../stats-clicks-query';
 import { statsCountryViewsQuery } from '../stats-country-views-query';
 import { statsDevicesPeriodsQuery, statsDevicesQuery } from '../stats-devices-query';
@@ -1481,6 +1482,21 @@ describe( 'Stats query factories', () => {
 			granularity,
 			table,
 		} );
+	} );
+
+	it.each( [
+		[ 'edge-bot-requests', statsEdgeBotRequestsQuery ],
+		[ 'top-ai-urls', statsTopAiUrlsQuery ],
+		[ 'bot-activity', statsBotActivityQuery ],
+	] as const )( "counts only the page's company in %s", ( _template, query ) => {
+		const { queryKey } = query( {
+			from: '2026-11-01',
+			to: '2026-11-07',
+			interval: 'day',
+			company: 'openai',
+		} );
+
+		expect( queryKey[ 5 ] ).toMatchObject( { company: 'openai' } );
 	} );
 
 	it( 'asks the raw table for days when the window ends before the rollup has rows for them', () => {

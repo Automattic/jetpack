@@ -6,6 +6,7 @@ import {
 	queryClient,
 	type ReportParams,
 } from '@jetpack-premium-analytics/data';
+import { DashboardSectionProvider } from '@jetpack-premium-analytics/widgets-toolkit';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
@@ -14,6 +15,7 @@ import apiFetch from '@wordpress/api-fetch';
  */
 import { mockLeaderboardLayout } from '../../../tests/js/leaderboard-layout-test-utils';
 import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
+import { getMockRouteLinkUrl } from '../../../tests/js/route-test-utils';
 import TopAiCompanies from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -101,6 +103,59 @@ describe( 'TopAiCompanies', () => {
 				),
 			} )
 		);
+	} );
+
+	it( "links a company's name to the page of its company_key, back to the AI tab, and not the unowned bots, the overflow or a key the page refuses", async () => {
+		mockApiFetch.mockResolvedValue( [
+			...COMPANIES_RESPONSE,
+			{
+				company_key: 'bright-data',
+				company: 'Bright Data Ltd.',
+				crawl_requests: '200',
+				blocked: '0',
+				bots: [
+					{ bot_name: 'BrightBot', bot_type: 'ai_training', crawl_requests: '200', blocked: '0' },
+				],
+			},
+			{
+				company_key: 'Odd_Key',
+				company: 'Odd Co',
+				crawl_requests: '50',
+				blocked: '0',
+				bots: [
+					{ bot_name: 'OddBot', bot_type: 'ai_training', crawl_requests: '50', blocked: '0' },
+				],
+			},
+			{
+				company_key: 'other',
+				company: 'Other',
+				crawl_requests: '20',
+				blocked: '0',
+				bots: [
+					{ bot_name: 'TailBot', bot_type: 'ai_training', crawl_requests: '20', blocked: '0' },
+				],
+			},
+		] );
+
+		render(
+			<DashboardSectionProvider section="ai">
+				<TopAiCompanies
+					attributes={ { reportParams: getDefaultQueryParams( false, 'last-7-days' ) } }
+				/>
+			</DashboardSectionProvider>
+		);
+
+		const openAi = getMockRouteLinkUrl( await screen.findByRole( 'link', { name: 'OpenAI' } ) );
+
+		expect( openAi.pathname ).toBe( '/report/ai-company/openai' );
+		expect( openAi.searchParams.get( 'ds' ) ).toBe( 'ai' );
+		expect(
+			getMockRouteLinkUrl( screen.getByRole( 'link', { name: 'Bright Data Ltd.' } ) ).pathname
+		).toBe( '/report/ai-company/bright-data' );
+		expect( screen.queryByRole( 'link', { name: 'Unattributed' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: 'Other' } ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Odd Co' ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: 'Odd Co' } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [

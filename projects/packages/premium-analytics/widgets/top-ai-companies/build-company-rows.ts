@@ -5,19 +5,45 @@ import {
 	AI_COMPANY_UNKNOWN_KEY,
 	type StatsAiCompanyComparison,
 } from '@jetpack-premium-analytics/data';
-import { getAiBotLabel, getAiCompanyLabel } from '@jetpack-premium-analytics/widgets-toolkit';
+import {
+	aiCompanyDetailLinkProps,
+	getAiBotLabel,
+	getAiCompanyLabel,
+} from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
 import type { LeaderboardRowInput } from '@jetpack-premium-analytics/widgets-toolkit';
 
 /** The row the companies past the list's slots fold into. */
 export const OTHER_COMPANIES_ID = 'other-companies';
 
-function toCompanyRow( company: StatsAiCompanyComparison ): LeaderboardRowInput {
+type LinkSearch = Record< string, unknown >;
+
+/**
+ * The action of a company's row: its name opens the company's page.
+ *
+ * @param company    - The company.
+ * @param linkSearch - The window and the dashboard tab the company's page opens with.
+ * @return The row action, or none for the bots no company owns and for the summed overflow.
+ */
+function companyPageAction(
+	company: StatsAiCompanyComparison,
+	linkSearch: LinkSearch
+): LeaderboardRowInput[ 'action' ] {
+	const link = aiCompanyDetailLinkProps( company.key );
+
+	return link ? { kind: 'static', link: { ...link, search: linkSearch } } : undefined;
+}
+
+function toCompanyRow(
+	company: StatsAiCompanyComparison,
+	linkSearch: LinkSearch
+): LeaderboardRowInput {
 	return {
 		id: company.key,
 		label: getAiCompanyLabel( company ),
 		value: company.requests,
 		previousValue: company.previousValue,
+		action: companyPageAction( company, linkSearch ),
 		figures: { blocked: { value: company.blocked, previousValue: company.previousBlocked } },
 		childrenLabel: __( 'Bots', 'jetpack-premium-analytics-pkg' ),
 		childrenHaveComparison: company.botsHaveComparison,
@@ -48,17 +74,20 @@ function sumPrevious(
 /**
  * The rows of the Top AI companies list: every company, and the bots nobody owns pinned last.
  *
- * @param companies - The companies, most served requests first, with their comparison values.
+ * @param companies  - The companies, most served requests first, with their comparison values.
+ * @param linkSearch - The window and the dashboard tab a company's page opens with.
  * @return One row per company.
  */
 export function buildCompanyRows(
-	companies: readonly StatsAiCompanyComparison[]
+	companies: readonly StatsAiCompanyComparison[],
+	linkSearch: LinkSearch
 ): LeaderboardRowInput[] {
+	const toRow = ( company: StatsAiCompanyComparison ) => toCompanyRow( company, linkSearch );
 	const unattributed = companies.find( company => company.key === AI_COMPANY_UNKNOWN_KEY );
-	const rows = companies.filter( company => company !== unattributed ).map( toCompanyRow );
+	const rows = companies.filter( company => company !== unattributed ).map( toRow );
 
 	if ( unattributed ) {
-		rows.push( { ...toCompanyRow( unattributed ), pinned: 'end' } );
+		rows.push( { ...toRow( unattributed ), pinned: 'end' } );
 	}
 
 	return rows;

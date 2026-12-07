@@ -12,6 +12,7 @@ import {
 	aiCompaniesCsvExporter,
 	describeError,
 	useReportActions,
+	useWidgetNavigationSearch,
 	useWidgetRootContext,
 	type LeaderboardRowInput,
 	type ReportParamsFieldAttributes,
@@ -55,7 +56,11 @@ function TopAiCompaniesInner() {
 	const isRangeTooLong = isEdgeWindowTooLong( reportParams );
 	// A window too long to request still holds the previous window's rows as placeholder data.
 	const companies = isRangeTooLong ? undefined : comparisonRows?.rows;
-	const rows = useMemo( () => buildCompanyRows( companies ?? [] ), [ companies ] );
+	const linkSearch = useWidgetNavigationSearch();
+	const rows = useMemo(
+		() => buildCompanyRows( companies ?? [], linkSearch ),
+		[ companies, linkSearch ]
+	);
 
 	// On a post's page the rows count that post, and the report and its CSV would count the site.
 	const isPostScoped = toPostId( reportParams.post_id ) > 0;

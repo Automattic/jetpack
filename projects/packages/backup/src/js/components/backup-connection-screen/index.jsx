@@ -40,9 +40,8 @@ export const BackupConnectionScreen = () => {
 	const registrationNonce = useSelect( select => select( STORE_ID ).getRegistrationNonce(), [] );
 	const { price, priceAfter } = useBackupProductInfo();
 
-	// An unknown plan answers as no plan, so a failed lookup still sends the user to checkout.
 	const checkSiteHasBackupProduct = useCallback(
-		() => apiFetch( { path: '/jetpack/v4/has-backup-plan' } ).catch( () => false ),
+		() => apiFetch( { path: '/jetpack/v4/has-backup-plan' } ),
 		[]
 	);
 
