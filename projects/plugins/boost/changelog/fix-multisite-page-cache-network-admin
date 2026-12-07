@@ -1,4 +1,0 @@
-Significance: patch
-Type: security
-
-Page Cache: Require a network administrator on multisite to turn Page Cache on or off, change its settings, clear it, view its debug log or switch off WP Super Cache.
