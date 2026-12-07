@@ -33,6 +33,7 @@ export const cleanOrganization = ( organization: OrganizationSettings ): Organiz
 export const cleanPerson = ( person: PersonSettings ): PersonSettings => ( {
 	...person,
 	sameAs: cleanProfileUrls( person.sameAs ),
+	identifier: person.identifier?.trim() ?? '',
 } );
 
 const trim = ( value: string ): string => value.trim();
