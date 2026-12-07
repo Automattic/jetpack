@@ -140,11 +140,14 @@ export function useFittedRowCount(
 				}
 			}
 
-			// No leading row fits beside the whole tail: the pinned rows fold away so one does.
-			if ( foldsOverflow && tail.length > 1 && leading.length > 0 ) {
-				if ( stack( [ leading[ 0 ], tail[ 0 ] ] ) <= available ) {
-					settle( 1, 1, true );
-					return;
+			// No leading row fits beside the whole tail: the pinned rows fold away, and leading rows fill
+			// the room they leave.
+			if ( foldsOverflow && tail.length > 1 ) {
+				for ( let fits = leading.length - 1; fits >= 1; fits-- ) {
+					if ( stack( [ ...leading.slice( 0, fits ), tail[ 0 ] ] ) <= available ) {
+						settle( fits, 1, true );
+						return;
+					}
 				}
 			}
 
