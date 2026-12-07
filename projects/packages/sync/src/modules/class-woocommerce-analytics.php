@@ -259,14 +259,15 @@ class WooCommerce_Analytics extends Module {
 		foreach ( $orders as $order ) {
 			$order_id          = $order->get_id();
 			$found_order_ids[] = $order_id;
+			// Check first: the fix it triggers rewrites a refund's stored status, which the payload reads.
+			if ( isset( $order_stats_data[ $order_id ] ) ) {
+				$this->do_order_status_discrepancy_check( $order, $order_stats_data[ $order_id ] );
+			}
 			if ( 'order' === $object_type ) {
 				// Sync everything if the object type is order.
 				$orders_data[ $order_id ] = $this->build_woocommerce_analytics_reports_data( $order );
 			} else {
 				$orders_data[ $order_id ] = $this->build_woocommerce_analytics_reports_lookup_data( $order, $object_type );
-			}
-			if ( isset( $order_stats_data[ $order_id ] ) ) {
-				$this->do_order_status_discrepancy_check( $order, $order_stats_data[ $order_id ] );
 			}
 		}
 
@@ -732,9 +733,10 @@ class WooCommerce_Analytics extends Module {
 			return $this->build_order_stats_data_from_core_row( $order, $core_row );
 		}
 		if ( false === $core_row ) {
-			// Core skips the order now, but a row it stored earlier (a test order imported before
-			// core excluded them) is still in the local table the checksum compares against.
-			return $this->get_order_stats_data_from_db( $order->get_id() );
+			// Core builds no row now, but one stored earlier (e.g. a test order imported before core
+			// excluded them) is still in the local table the checksum compares against.
+			$stored = $this->get_order_stats_data_from_db( $order->get_id() );
+			return $stored ? self::add_hosted_only_columns( $order, $stored ) : $stored;
 		}
 
 		$order_stats_item         = null;
@@ -824,7 +826,7 @@ class WooCommerce_Analytics extends Module {
 	 * Get the wc_order_stats row WooCommerce would store for the order.
 	 *
 	 * @param WC_Abstract_Order $order Order or refund.
-	 * @return array|false|null The row, false when WooCommerce would not store one, or null when WooCommerce cannot build it.
+	 * @return array|false|null The row, false when WooCommerce builds none for it, or null when WooCommerce cannot build it.
 	 */
 	private static function get_core_order_stats_row( $order ) {
 		$callback = array( OrderStatsDataStore::class, 'get_order_stats_row_data' );
@@ -848,24 +850,14 @@ class WooCommerce_Analytics extends Module {
 		$data = array_merge(
 			$row,
 			array(
-				'date_created'   => self::datetime_to_object( new WC_DateTime( $row['date_created_gmt'], new DateTimeZone( 'UTC' ) ) ),
+				'date_created'   => self::row_date_to_object( $row['date_created'], $order->get_date_created() ),
 				'date_paid'      => self::row_date_to_object( $row['date_paid'], $order instanceof WC_Order ? $order->get_date_paid() : $order->get_date_created() ),
 				'date_completed' => self::row_date_to_object( $row['date_completed'], $order instanceof WC_Order ? $order->get_date_completed() : $order->get_date_created() ),
-				'total_fees'     => $order->get_total_fees(),
-				'total_fees_tax' => self::get_total_fees_tax( $order ),
-				'shipping_tax'   => $order->get_shipping_tax(),
-				'discount_total' => $order->get_discount_total(),
-				'discount_tax'   => $order->get_discount_tax(),
 			)
 		);
+		$data = self::add_hosted_only_columns( $order, $data );
 
-		// Core leaves the status out when the store lacks the column, but the hosted table has one.
-		if ( ! array_key_exists( 'fulfillment_status', $data ) ) {
-			$data['fulfillment_status'] = $order instanceof WC_Order ? self::get_order_fulfillment_status( $order ) : null;
-		}
-
-		// The WooCommerce Analytics plugin rewrites a stored refund's status after the write, and older
-		// WooCommerce versions set refund dates the parent lacks. Follow the stored row so the checksum matches.
+		// Follow the stored refund row: the Analytics plugin rewrites its status, and rows from older WooCommerce keep dates the parent lacks.
 		if ( 'shop_order_refund' === $order->get_type() ) {
 			$stored = $this->get_order_stats_item( $order->get_id() );
 			if ( $stored ) {
@@ -879,10 +871,37 @@ class WooCommerce_Analytics extends Module {
 	}
 
 	/**
+	 * Add the columns only the hosted table has to a row from core or from the local table.
+	 *
+	 * @param WC_Abstract_Order $order Order or refund.
+	 * @param array             $row   Order stats row.
+	 * @return array
+	 */
+	private static function add_hosted_only_columns( $order, array $row ) {
+		$row = array_merge(
+			$row,
+			array(
+				'total_fees'     => self::get_total_fees( $order ),
+				'total_fees_tax' => self::get_total_fees_tax( $order ),
+				'shipping_tax'   => $order->get_shipping_tax(),
+				'discount_total' => $order->get_discount_total(),
+				'discount_tax'   => $order->get_discount_tax(),
+			)
+		);
+
+		// Core omits it unless the column exists, fulfillments are on and the order is not a refund.
+		if ( ! array_key_exists( 'fulfillment_status', $row ) ) {
+			$row['fulfillment_status'] = $order instanceof WC_Order ? self::get_order_fulfillment_status( $order ) : null;
+		}
+
+		return $row;
+	}
+
+	/**
 	 * Convert a site-local date from core's row to an object for encoding.
 	 *
 	 * Uses the order's own date when the row holds it unchanged, because a local time inside the hour a DST
-	 * change repeats does not say which instant it was. Otherwise parses it in the site's own timezone.
+	 * change repeats does not say which instant it was.
 	 *
 	 * @param string|null      $date       Date as 'Y-m-d H:i:s' in the site's timezone.
 	 * @param WC_DateTime|null $order_date The order's date the row was built from.
