@@ -191,7 +191,13 @@ If you run into compatibility issues, please do let us know. You can drop us a l
 4. Historical performance tracking with the upgraded plan.
 
 == Changelog ==
-### 4.10.0-beta - 2026-12-01
+### 4.10.0 - 2026-12-07
+#### Security
+- Page Cache: Fix how a refreshed cached page is restored.
+- Page Cache: Keep wp-config.php file permissions when Boost is deactivated, and remove leftover temporary files after a failed save.
+- Page Cache: Require a network administrator on multisite to turn Page Cache on or off, change its settings, clear it, view its debug log or switch off WP Super Cache.
+- Page Cache: Skip caching for web requests with no host or a host that is not a plain host name.
+
 #### Added
 - Add a Defer Web Fonts module that loads theme fonts after the rest of the page, so text and images appear sooner.
 
@@ -213,6 +219,7 @@ If you run into compatibility issues, please do let us know. You can drop us a l
 
 #### Fixed
 - Announce the same connection status on the header's account button as in its panel, and read that status first when the panel opens from the keyboard.
+- Concatenate: Avoid repeated database writes when combining unchanged CSS and JavaScript files.
 - Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode.
 - Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response.
 - Cornerstone Pages: Fix prerendering on sites that use a custom port.
@@ -224,6 +231,8 @@ If you run into compatibility issues, please do let us know. You can drop us a l
 - My Jetpack: Explain why a Jetpack Pro license can't be activated on a site.
 - My Jetpack: Fix oversized text and buttons in notices.
 - My Jetpack: Fix the Learn more, Manage and Connect buttons on recommendation cards, which did nothing.
+- My Jetpack: Give each purchase page a heading for screen readers.
+- My Jetpack: Give the connection screen a heading for screen readers.
 - My Jetpack: Show the manual-install notice and disable the install buttons on product pricing pages when the site cannot install plugins.
 - Optimize LCP Images: Avoid re-analyzing cornerstone pages when the editor first loads for a theme.
 - Page Cache: Fix the Exceptions examples popover not closing with Escape or a click outside it.
