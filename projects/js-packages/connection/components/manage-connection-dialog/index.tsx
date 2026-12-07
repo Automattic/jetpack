@@ -112,7 +112,9 @@ const ManageConnectionDialog = ( {
 	const isCurrentUserConnected = !! currentUser?.isConnected;
 	const isCurrentUserOwner = !! currentUser?.isMaster;
 	const canChangeOwner = useSelect(
-		( select: StoreSelector ) => select( STORE_ID ).getCanChangeOwner() as boolean | null,
+		// Optional: an older shared connection bundle can register the store without this selector.
+		( select: StoreSelector ) =>
+			( select( STORE_ID ).getCanChangeOwner?.() as boolean | null ) ?? null,
 		[]
 	);
 	// The server decides; an older one sends no answer, so only the owner is offered it, as before.
