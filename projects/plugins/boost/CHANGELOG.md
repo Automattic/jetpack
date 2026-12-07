@@ -12,12 +12,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Page Cache: Require a network administrator on multisite to turn Page Cache on or off, change its settings, clear it, view its debug log or switch off WP Super Cache.
 - Page Cache: Skip caching for web requests with no host or a host that is not a plain host name.
 
-### Fixed
-- Concatenate: Avoid repeated database writes when combining unchanged CSS and JavaScript files. [#55669]
-- My Jetpack: Give each purchase page a heading for screen readers. [#55754]
-- My Jetpack: Give the connection screen a heading for screen readers. [#55778]
-
-## [4.10.0-beta] - 2026-12-01
 ### Added
 - Add a Defer Web Fonts module that loads theme fonts after the rest of the page, so text and images appear sooner. [#55352]
 
@@ -39,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Announce the same connection status on the header's account button as in its panel, and read that status first when the panel opens from the keyboard. [#55431]
+- Concatenate: Avoid repeated database writes when combining unchanged CSS and JavaScript files. [#55669]
 - Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode. [#55402]
 - Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response. [#55435]
 - Cornerstone Pages: Fix prerendering on sites that use a custom port. [#55511]
@@ -50,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - My Jetpack: Explain why a Jetpack Pro license can't be activated on a site. [#55383]
 - My Jetpack: Fix oversized text and buttons in notices. [#55509]
 - My Jetpack: Fix the Learn more, Manage and Connect buttons on recommendation cards, which did nothing. [#55177]
+- My Jetpack: Give each purchase page a heading for screen readers. [#55754]
+- My Jetpack: Give the connection screen a heading for screen readers. [#55778]
 - My Jetpack: Show the manual-install notice and disable the install buttons on product pricing pages when the site cannot install plugins. [#54825]
 - Optimize LCP Images: Avoid re-analyzing cornerstone pages when the editor first loads for a theme. [#55632]
 - Page Cache: Fix the Exceptions examples popover not closing with Escape or a click outside it. [#54943]
@@ -1190,7 +1187,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First public alpha release
 
 [4.10.0]: https://github.com/Automattic/jetpack-boost-production/compare/4.10.0-beta...4.10.0
-[4.10.0-beta]: https://github.com/Automattic/jetpack-boost-production/compare/4.9.0...4.10.0-beta
 [4.9.0]: https://github.com/Automattic/jetpack-boost-production/compare/4.8.2...4.9.0
 [4.8.2]: https://github.com/Automattic/jetpack-boost-production/compare/4.8.1...4.8.2
 [4.8.1]: https://github.com/Automattic/jetpack-boost-production/compare/4.8.0...4.8.1
