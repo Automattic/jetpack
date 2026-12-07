@@ -102,6 +102,16 @@ export const Default: Story = {
 	},
 };
 
+/**
+ * A widget that names no sort: the rows sort by the first sortable column, the title last, descending.
+ */
+export const WithoutSort: Story = {
+	args: {
+		...Default.args,
+		initialView: { ...Default.args?.initialView, sort: undefined },
+	},
+};
+
 export const Loading: Story = {
 	args: { ...Default.args, status: { isLoading: true } },
 };

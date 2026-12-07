@@ -65,6 +65,14 @@ const changedSettings = ( previous: View, next: View ): WidgetDataTableSettings 
 	);
 };
 
+const defaultSortOf = ( fields: Field< unknown >[], view: View ): View[ 'sort' ] => {
+	const field = [ ...( view.fields ?? [] ), view.titleField ].find( id =>
+		fields.some( candidate => candidate.id === id && candidate.enableSorting !== false )
+	);
+
+	return field ? { field, direction: 'desc' } : undefined;
+};
+
 export type WidgetDataTableProps< Item > = {
 	/**
 	 * Every row of the report: the table searches, sorts and paginates them.
@@ -90,7 +98,8 @@ export type WidgetDataTableProps< Item > = {
 	error?: WidgetStateError;
 	/**
 	 * The view the table starts from: title and media fields, columns, sort, page size. Without
-	 * `fields`, every field but the title, media and description ones is a column.
+	 * `fields`, every field but the title, media and description ones is a column. Without
+	 * `sort`, the rows sort by the first sortable column, the title last, descending.
 	 */
 	initialView?: Partial< View >;
 	/**
@@ -150,6 +159,8 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 		return {
 			perPage: PER_PAGE,
 			...initial,
+			// DataViews offers the page sizes only for a sorted view.
+			sort: initial.sort ?? defaultSortOf( fields, initial ),
 			layout: { ...initial.layout, enableMoving: false },
 		} as View;
 	} );
