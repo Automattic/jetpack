@@ -4,7 +4,7 @@
 	"title": "Summary",
 	"description": "One AI company's crawl requests, blocked requests and total attempts over the selected period.",
 	"help": {
-		"content": "The requests from this company's bots that your site served, the requests it blocked, and the two together as total attempts. Pick one to chart it over the selected period. The figures include requests from this company's search crawler, if it has one, because the same crawl supplies its AI."
+		"content": "The requests from this company's bots that your site served, the requests it blocked, and the two together as total attempts. Pick one to chart it over the selected period."
 	},
 	"category": "traffic",
 	"presentation": "framed",

@@ -102,7 +102,7 @@ describe( 'TopAiCompanies', () => {
 		);
 	} );
 
-	it( "links a company's name to the page of its company_key, back to the AI tab, and not the unowned bots or the overflow", async () => {
+	it( "links a company's name to the page of its company_key, back to the AI tab, and not the unowned bots, the overflow or a key the page refuses", async () => {
 		mockApiFetch.mockResolvedValue( [
 			...COMPANIES_RESPONSE,
 			{
@@ -112,6 +112,15 @@ describe( 'TopAiCompanies', () => {
 				blocked: '0',
 				bots: [
 					{ bot_name: 'BrightBot', bot_type: 'ai_training', crawl_requests: '200', blocked: '0' },
+				],
+			},
+			{
+				company_key: 'Odd_Key',
+				company: 'Odd Co',
+				crawl_requests: '50',
+				blocked: '0',
+				bots: [
+					{ bot_name: 'OddBot', bot_type: 'ai_training', crawl_requests: '50', blocked: '0' },
 				],
 			},
 			{
@@ -142,6 +151,8 @@ describe( 'TopAiCompanies', () => {
 		).toBe( '/report/ai-company/bright-data' );
 		expect( screen.queryByRole( 'link', { name: 'Unattributed' } ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: 'Other' } ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Odd Co' ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: 'Odd Co' } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [

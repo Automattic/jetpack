@@ -121,6 +121,7 @@ export {
 	type DashboardSectionSlug,
 } from './utils/dashboard-sections';
 export { getPostReportKind } from './utils/single-report-pages';
+export { toAiCompanyScope } from './utils/ai-company';
 export { DASHBOARD_ONBOARDING_KEY, DASHBOARD_STORE_ONBOARDING_KEY } from './utils/onboarding-keys';
 export {
 	getLockedFeature,
@@ -259,7 +260,6 @@ export type {
 } from './processing/stats';
 export {
 	AI_BOT_UNKNOWN,
-	AI_COMPANY_OTHER_KEY,
 	AI_COMPANY_UNKNOWN_KEY,
 	compareEmailBreakdownItems,
 	EDGE_REQUEST_SOURCES,

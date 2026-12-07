@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { AI_COMPANY_OTHER_KEY, AI_COMPANY_UNKNOWN_KEY } from '@jetpack-premium-analytics/data';
+import { AI_COMPANY_UNKNOWN_KEY, toAiCompanyScope } from '@jetpack-premium-analytics/data';
 import { pickReportNavigationParams } from '@jetpack-premium-analytics/routing';
 /**
  * Internal dependencies
@@ -26,10 +26,10 @@ const aiCompanyDetailSearch = ( current: Record< string, unknown > ) =>
  * The route, params and search of an AI company's page link, carrying the report window.
  *
  * @param companyKey - The company's `company_key`.
- * @return Props for an `InternalLink`, or undefined for the bots no company owns and the summed overflow, which have no page.
+ * @return Props for an `InternalLink`, or undefined for the bots no company owns and any key the company page route turns away.
  */
 export function aiCompanyDetailLinkProps( companyKey: string ) {
-	if ( companyKey === AI_COMPANY_UNKNOWN_KEY || companyKey === AI_COMPANY_OTHER_KEY ) {
+	if ( companyKey === AI_COMPANY_UNKNOWN_KEY || ! toAiCompanyScope( companyKey ) ) {
 		return undefined;
 	}
 

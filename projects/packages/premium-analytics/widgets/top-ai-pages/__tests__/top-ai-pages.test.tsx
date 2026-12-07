@@ -196,6 +196,17 @@ describe( 'TopAiPages', () => {
 		);
 	} );
 
+	it( "keeps only the CSV on a company's page, since the report would list every company's pages", async () => {
+		const { declaredLink, findDeclaredAction } = renderWithActionsHost(
+			<TopAiPages
+				attributes={ { reportParams: { ...getDefaultQueryParams(), company: 'openai' } } }
+			/>
+		);
+
+		await findDeclaredAction( 'download-csv' );
+		expect( declaredLink( 'view-all' ) ).toBeUndefined();
+	} );
+
 	it( 'shows the shared empty state rather than an empty list', async () => {
 		mockApiFetch.mockResolvedValue( [] );
 

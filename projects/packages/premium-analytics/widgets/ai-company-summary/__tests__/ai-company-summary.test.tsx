@@ -54,6 +54,33 @@ describe( 'AiCompanySummary', () => {
 		expect( mockApiFetch ).not.toHaveBeenCalled();
 	} );
 
+	it( "counts the company's served requests, its blocked ones and both together over the period", async () => {
+		mockApiFetch.mockResolvedValue( [
+			{
+				ts: SITE_PARAMS.from.slice( 0, 10 ),
+				human_requests: '0',
+				ai_requests: '1000',
+				other_requests: '0',
+				blocked_requests: '100',
+			},
+			{
+				ts: SITE_PARAMS.to.slice( 0, 10 ),
+				human_requests: '0',
+				ai_requests: '200',
+				other_requests: '0',
+				blocked_requests: '200',
+			},
+		] );
+
+		render(
+			<AiCompanySummary attributes={ { reportParams: { ...SITE_PARAMS, company: 'openai' } } } />
+		);
+
+		await expect( screen.findByText( '1,200' ) ).resolves.toBeVisible();
+		expect( screen.getByText( '300' ) ).toBeVisible();
+		expect( screen.getByText( '1,500' ) ).toBeVisible();
+	} );
+
 	it( 'asks for a company, not the cached site-wide totals, when placed without one', async () => {
 		mockApiFetch.mockResolvedValue( [
 			{
