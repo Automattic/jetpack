@@ -881,7 +881,7 @@ class Error_Handler {
 	 *
 	 * Checked from the site's state, since nothing deletes the error when the owner is promoted back or replaced.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.20.0
 	 *
 	 * @param string|int $user_id  The user ID the error is stored under.
 	 * @param int        $owner_id The current connection owner's user ID.
@@ -950,7 +950,7 @@ class Error_Handler {
 	/**
 	 * The sentence telling a viewer that the connection owner is no longer an administrator.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.20.0
 	 *
 	 * @param string $owner_name The owner's display name, or '' when the viewer may not see it.
 	 * @return string
@@ -968,7 +968,7 @@ class Error_Handler {
 	/**
 	 * Builds the displayable message for the connection-owner-not-admin error.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.20.0
 	 *
 	 * @param array $error The stored error array (unused; part of the message_callback contract).
 	 * @return string The message.

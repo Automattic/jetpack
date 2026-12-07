@@ -31,28 +31,6 @@ function wireDownloadButton( downloadBtn, canvas ) {
 }
 
 /**
- * Wire a copy-link button to copy the given URL to the clipboard.
- *
- * @param {HTMLButtonElement|null} copyBtn - The copy button, or null to no-op.
- * @param {string}                 url     - The URL to copy. Empty leaves the button alone.
- */
-function wireCopyButton( copyBtn, url ) {
-	if ( ! copyBtn || ! url ) {
-		return;
-	}
-	copyBtn.addEventListener( 'click', () => {
-		navigator.clipboard.writeText( url ).then( () => {
-			const copiedLabel = copyBtn.dataset.copiedLabel || 'Copied!';
-			const copyLabel = copyBtn.dataset.copyLabel || copyBtn.textContent;
-			copyBtn.textContent = copiedLabel;
-			setTimeout( () => {
-				copyBtn.textContent = copyLabel;
-			}, 2000 );
-		} );
-	} );
-}
-
-/**
  * Initialize standalone QR codes (QR format — no toggle, renders immediately on load).
  *
  * The PHP render callback emits a `<canvas class="jetpack-paypal-button__qr-canvas--standalone"
@@ -75,10 +53,8 @@ function initStandaloneQRCodes() {
 		}
 
 		const downloadBtn = container.querySelector( '.jetpack-paypal-button__qr-download' );
-		const copyBtn = container.querySelector( '.jetpack-paypal-button__qr-copy' );
 
 		wireDownloadButton( downloadBtn, canvas );
-		wireCopyButton( copyBtn, qrUrl );
 	} );
 }
 

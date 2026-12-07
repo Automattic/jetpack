@@ -446,6 +446,36 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 	}
 
 	/**
+	 * `/subscribers/owner-email-status` forwards to the wpcom
+	 * `/sites/{blog_id}/subscribers/owner-email-status` (v2) endpoint and returns its body unchanged.
+	 */
+	public function test_owner_email_status_forwards_to_wpcom() {
+		$body         = array(
+			'owner_email_unverified' => true,
+			'owner_email'            => 'owner@example.com',
+			'is_current_user_owner'  => true,
+		);
+		$captured_url = '';
+		$filter       = function ( $preempt, $parsed_args, $url ) use ( &$captured_url, $body ) {
+			$captured_url = $url;
+
+			return $this->fake_wpcom_response( 200, $body );
+		};
+		add_filter( 'pre_http_request', $filter, 10, 3 );
+
+		$response = $this->server->dispatch( new WP_REST_Request( Requests::GET, '/wpcom/v2/subscribers/owner-email-status' ) );
+
+		remove_filter( 'pre_http_request', $filter, 10 );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $body, $response->get_data() );
+		$this->assertStringContainsString(
+			'/wpcom/v2/sites/' . static::$blog_id . '/subscribers/owner-email-status',
+			$captured_url
+		);
+	}
+
+	/**
 	 * `/subscribers/bulk-remove` forwards the filters, search and expected count to the wpcom
 	 * `/sites/{blog_id}/subscribers/bulk-remove` (v2) endpoint as JSON, always asks it to cancel
 	 * paid subscriptions, and returns the started job unchanged.
@@ -477,6 +507,7 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 					'filters'        => array( 'paid' ),
 					'search'         => 'example.com',
 					'expected_count' => 12,
+					'cancel_paid'    => false,
 				),
 				JSON_UNESCAPED_SLASHES
 			)
@@ -497,7 +528,7 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 				'filters'        => array( 'paid' ),
 				'search'         => 'example.com',
 				'expected_count' => 12,
-				'cancel_paid'    => true,
+				'cancel_paid'    => false,
 			),
 			json_decode( (string) $captured['body'], true )
 		);
@@ -517,7 +548,15 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 
 		$request = new WP_REST_Request( Requests::POST, '/wpcom/v2/subscribers/bulk-remove' );
 		$request->set_header( 'content_type', 'application/json' );
-		$request->set_body( wp_json_encode( array( 'expected_count' => 3 ), JSON_UNESCAPED_SLASHES ) );
+		$request->set_body(
+			wp_json_encode(
+				array(
+					'expected_count' => 3,
+					'cancel_paid'    => true,
+				),
+				JSON_UNESCAPED_SLASHES
+			)
+		);
 
 		$response = $this->server->dispatch( $request );
 
@@ -572,7 +611,15 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 
 		$request = new WP_REST_Request( Requests::POST, '/wpcom/v2/subscribers/bulk-remove' );
 		$request->set_header( 'content_type', 'application/json' );
-		$request->set_body( wp_json_encode( array( 'expected_count' => 12 ), JSON_UNESCAPED_SLASHES ) );
+		$request->set_body(
+			wp_json_encode(
+				array(
+					'expected_count' => 12,
+					'cancel_paid'    => true,
+				),
+				JSON_UNESCAPED_SLASHES
+			)
+		);
 
 		$response = $this->server->dispatch( $request );
 
@@ -660,7 +707,10 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List_Test extends Jetpack_REST_Test
 			'start'  => array(
 				Requests::POST,
 				'/wpcom/v2/subscribers/bulk-remove',
-				array( 'expected_count' => 5 ),
+				array(
+					'expected_count' => 5,
+					'cancel_paid'    => true,
+				),
 				'Could not start removing subscribers.',
 			),
 			'status' => array(

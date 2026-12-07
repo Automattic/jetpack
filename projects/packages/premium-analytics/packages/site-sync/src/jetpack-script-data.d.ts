@@ -109,6 +109,8 @@ declare module '@automattic/jetpack-script-data' {
 			offers_parsely_prompts?: boolean;
 			// URL of the dashboard's copied `build/images/` directory, with a trailing slash. Dashboard only.
 			assets_url?: string;
+			// The site's home URL, for links to its pages. Dashboard only.
+			home_url?: string;
 			// Whether the dashboard reports its errors, the package version sent with them, and the URL prefixes that mark a stack frame as dashboard code. Dashboard only.
 			error_reporting?: { enabled: boolean; version: string; script_origins: string[] };
 			// The Stats purchase this page load returned from checkout with; absent on every other load.

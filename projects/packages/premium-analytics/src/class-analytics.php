@@ -373,6 +373,10 @@ class Analytics {
 		require_once __DIR__ . '/default-single-report-pages.php';
 		configure_single_report_pages_script_data();
 
+		// Reports page API.
+		require_once __DIR__ . '/reports-pages.php';
+		configure_reports_pages_script_data();
+
 		// Default-on CSV export settings and server-side disable filter.
 		require_once __DIR__ . '/csv-exports.php';
 		configure_csv_exports();
@@ -408,6 +412,10 @@ class Analytics {
 
 		require_once __DIR__ . '/assets-url.php';
 		configure_assets_url();
+
+		// The site's address, so links to its pages need no settings request.
+		require_once __DIR__ . '/home-url.php';
+		configure_home_url();
 
 		// The locale's default date format, for site formats the dashboard cannot shorten.
 		require_once __DIR__ . '/date-format.php';

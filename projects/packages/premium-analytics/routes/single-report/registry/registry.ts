@@ -14,6 +14,15 @@ import type { ReportPageRecord, ReportPageSection } from '../../components';
  */
 export type SingleReportPageRecord = ReportPageRecord & {
 	/*
+	 * The core-data entity the page is about. Null when the page names none.
+	 */
+	entity?: {
+		kind: string;
+		name: string;
+		key?: string;
+	} | null;
+
+	/*
 	 * The report param that carries the entity id to the widgets.
 	 */
 	scope_param: string;

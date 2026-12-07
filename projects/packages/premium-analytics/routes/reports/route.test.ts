@@ -1,15 +1,10 @@
-import {
-	ensureCoreSettingsReady,
-	needsReportDateParamsSeed,
-	normalizeReportParams,
-} from '@jetpack-premium-analytics/data';
+import { needsReportDateParamsSeed, normalizeReportParams } from '@jetpack-premium-analytics/data';
 import { isPremiumAnalyticsSiteConnected } from '../site-readiness';
 import { limitStatsDateSearch } from '../stats-date-window';
 import { getReportDefinition } from './registry';
 import { route } from './route';
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
-	ensureCoreSettingsReady: jest.fn( () => Promise.resolve() ),
 	getPolicyDefaultPreset: jest.fn( () => undefined ),
 	getSectionDatePolicy: ( section?: string ) => ( { lockedIntervals: [], section } ),
 	isStatsFeatureLocked: () => false,
@@ -79,12 +74,6 @@ describe( 'report route.beforeLoad', () => {
 		await expect( beforeLoad( { report: 'unknown' } ) ).rejects.toMatchObject( { to: '/' } );
 	} );
 
-	it( 'starts loading the site settings on a URL that already carries its dates', async () => {
-		await beforeLoad( { report: 'posts' }, { from: '2026-06-01', to: '2026-06-16' } );
-
-		expect( ensureCoreSettingsReady ).toHaveBeenCalledTimes( 1 );
-	} );
-
 	it( 'passes through a settled URL without redirecting', async () => {
 		await expect(
 			beforeLoad( { report: 'authors' }, { from: '2026-06-01', to: '2026-06-16' } )
@@ -117,19 +106,6 @@ describe( 'report route.beforeLoad', () => {
 		await expect( beforeLoad( { report: 'authors' }, {} ) ).rejects.toMatchObject( {
 			search: { comp: '1', compare_preset: 'previous-period' },
 		} );
-	} );
-
-	it( 'seeds the URL while the site settings are still loading', async () => {
-		( needsReportDateParamsSeed as jest.Mock ).mockReturnValueOnce( true );
-		( ensureCoreSettingsReady as jest.Mock ).mockImplementationOnce(
-			() => new Promise< void >( () => {} )
-		);
-		const stalled = new Promise( resolve => setTimeout( resolve, 0, 'stalled' ) );
-
-		await expect(
-			Promise.race( [ beforeLoad( { report: 'authors' } ), stalled ] )
-		).rejects.toMatchObject( { to: '/reports/$report', search: expect.any( Object ) } );
-		expect( ensureCoreSettingsReady ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'drops the detail-page scopes that arrived on the URL while seeding', async () => {

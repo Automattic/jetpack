@@ -28,6 +28,7 @@ class LCP_Invalidator {
 		add_action( 'post_updated', array( self::class, 'handle_post_update' ) );
 		add_action( 'save_post', array( self::class, 'handle_style_save' ), 10, 3 );
 		add_action( 'deleted_post', array( self::class, 'handle_template_reset' ), 10, 2 );
+		add_action( 'transition_post_status', array( self::class, 'handle_template_unpublish' ), 10, 3 );
 		add_action( self::STYLE_REANALYSIS_HOOK, array( self::class, 'reanalyze_cornerstone_pages' ) );
 	}
 
@@ -120,6 +121,21 @@ class LCP_Invalidator {
 	public static function handle_template_reset( $post_id, $post = null ) {
 		if ( $post instanceof \WP_Post && in_array( $post->post_type, Environment_Change_Detector::TEMPLATE_POST_TYPES, true ) ) {
 			self::handle_style_save( $post_id, $post );
+		}
+	}
+
+	/**
+	 * Treat trashing or unpublishing a template as a reset, as Environment_Change_Detector::handle_template_unpublish() does.
+	 *
+	 * @since $$next-version$$
+	 * @param string   $new_status The post's new status.
+	 * @param string   $old_status The post's previous status.
+	 * @param \WP_Post $post       The post.
+	 * @return void
+	 */
+	public static function handle_template_unpublish( $new_status, $old_status, $post ) {
+		if ( Environment_Change_Detector::is_template_unpublish( $new_status, $old_status, $post ) ) {
+			self::schedule_style_reanalysis();
 		}
 	}
 

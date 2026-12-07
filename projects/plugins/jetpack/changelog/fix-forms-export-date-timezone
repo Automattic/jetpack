@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Forms: Read response export date filters that name a timezone in the site's timezone.
