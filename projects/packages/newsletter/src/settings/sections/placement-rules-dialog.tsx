@@ -1,5 +1,5 @@
 /**
- * "Edit rules" dialog for the subscribe forms that show by themselves, starting with the homepage overlay.
+ * "Edit rules" dialog for the subscribe forms that show by themselves, with the rule groups each form takes.
  * On plans without rules it is read-only with an upgrade note.
  */
 import { useCallback, useState } from '@wordpress/element';
@@ -7,13 +7,16 @@ import { __ } from '@wordpress/i18n';
 import { Button, Dialog, InputControl, Notice, SelectControl, Stack } from '@wordpress/ui';
 import {
 	MAX_DELAY,
+	RULE_GROUPS,
 	fromDraft,
 	getDraftError,
 	toDraft,
 	type DismissWait,
 	type RulesPlacement,
 	type SubscribeFormRules,
+	type TermMode,
 } from './placement-rules';
+import TermRulesField, { type Taxonomy } from './term-rules-field';
 import type { JSX } from 'react';
 
 const COPY: Record<
@@ -102,7 +105,8 @@ export default function PlacementRulesDialog( {
 }: Props ): JSX.Element {
 	const [ draft, setDraft ] = useState( () => toDraft( rules ) );
 	const copy = COPY[ placement ];
-	const error = getDraftError( draft );
+	const groups = RULE_GROUPS[ placement ];
+	const error = getDraftError( draft, groups );
 
 	const handleOpenChange = useCallback(
 		( open: boolean ) => {
@@ -112,7 +116,10 @@ export default function PlacementRulesDialog( {
 		},
 		[ onClose ]
 	);
-	const handleSave = useCallback( () => onSave( fromDraft( draft ) ), [ draft, onSave ] );
+	const handleSave = useCallback(
+		() => onSave( fromDraft( draft, groups ) ),
+		[ draft, groups, onSave ]
+	);
 	const handleSecondsChange = useCallback(
 		( value: string ) => setDraft( current => ( { ...current, seconds: value } ) ),
 		[]
@@ -124,6 +131,20 @@ export default function PlacementRulesDialog( {
 	const handleDismissWaitChange = useCallback(
 		( item: { value: string } | null ) =>
 			item && setDraft( current => ( { ...current, dismissWait: item.value as DismissWait } ) ),
+		[]
+	);
+
+	const handleTermsChange = useCallback(
+		( taxonomy: Taxonomy, patch: { mode?: TermMode; ids?: number[] } ) =>
+			setDraft( current => ( {
+				...current,
+				...( 'categories' === taxonomy
+					? {
+							categoryMode: patch.mode ?? current.categoryMode,
+							categories: patch.ids ?? current.categories,
+						}
+					: { tagMode: patch.mode ?? current.tagMode, tags: patch.ids ?? current.tags } ),
+			} ) ),
 		[]
 	);
 
@@ -165,41 +186,66 @@ export default function PlacementRulesDialog( {
 							</Notice.Root>
 						) }
 
-						<div role="group" aria-label={ __( 'When it appears', 'jetpack-newsletter' ) }>
-							<Stack direction="row" gap="md">
-								<div style={ { flex: 1 } }>
-									<InputControl
-										type="number"
-										min={ 0 }
-										max={ MAX_DELAY }
-										label={ copy.secondsLabel }
-										value={ draft.seconds }
-										disabled={ readOnly }
-										onValueChange={ handleSecondsChange }
-									/>
-								</div>
-								<div style={ { flex: 1 } }>
-									<InputControl
-										type="number"
-										min={ 0 }
-										max={ 100 }
-										label={ copy.scrollLabel }
-										value={ draft.scroll }
-										disabled={ readOnly }
-										onValueChange={ handleScrollChange }
-									/>
-								</div>
-							</Stack>
-							<p style={ error && ! readOnly ? ERROR_STYLE : HELP_STYLE }>{ timingHelp }</p>
-						</div>
+						{ groups.includes( 'timing' ) && (
+							<div role="group" aria-label={ __( 'When it appears', 'jetpack-newsletter' ) }>
+								<Stack direction="row" gap="md">
+									<div style={ { flex: 1 } }>
+										<InputControl
+											type="number"
+											min={ 0 }
+											max={ MAX_DELAY }
+											label={ copy.secondsLabel }
+											value={ draft.seconds }
+											disabled={ readOnly }
+											onValueChange={ handleSecondsChange }
+										/>
+									</div>
+									<div style={ { flex: 1 } }>
+										<InputControl
+											type="number"
+											min={ 0 }
+											max={ 100 }
+											label={ copy.scrollLabel }
+											value={ draft.scroll }
+											disabled={ readOnly }
+											onValueChange={ handleScrollChange }
+										/>
+									</div>
+								</Stack>
+								<p style={ error && ! readOnly ? ERROR_STYLE : HELP_STYLE }>{ timingHelp }</p>
+							</div>
+						) }
 
-						<SelectControl
-							label={ __( 'After a reader closes it', 'jetpack-newsletter' ) }
-							items={ DISMISS_WAIT_ITEMS }
-							value={ dismissWaitItem }
-							disabled={ readOnly }
-							onValueChange={ handleDismissWaitChange }
-						/>
+						{ groups.includes( 'where' ) && (
+							<div role="group" aria-label={ __( 'Where it shows', 'jetpack-newsletter' ) }>
+								<Stack direction="column" gap="lg">
+									<TermRulesField
+										taxonomy="categories"
+										mode={ draft.categoryMode }
+										ids={ draft.categories }
+										readOnly={ readOnly }
+										onChange={ handleTermsChange }
+									/>
+									<TermRulesField
+										taxonomy="tags"
+										mode={ draft.tagMode }
+										ids={ draft.tags }
+										readOnly={ readOnly }
+										onChange={ handleTermsChange }
+									/>
+								</Stack>
+							</div>
+						) }
+
+						{ groups.includes( 'dismiss' ) && (
+							<SelectControl
+								label={ __( 'After a reader closes it', 'jetpack-newsletter' ) }
+								items={ DISMISS_WAIT_ITEMS }
+								value={ dismissWaitItem }
+								disabled={ readOnly }
+								onValueChange={ handleDismissWaitChange }
+							/>
+						) }
 					</Stack>
 				</Dialog.Content>
 				<Dialog.Footer>

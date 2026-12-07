@@ -161,4 +161,77 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 			),
 		);
 	}
+
+	/**
+	 * @dataProvider provide_where_rules
+	 *
+	 * @param array  $where    Category and tag rules, by term slug.
+	 * @param string $post     `news`, `news-local`, `tagged`, `uncategorized` or `none` for a page that is not a post.
+	 * @param bool   $expected Whether the form shows.
+	 */
+	#[DataProvider( 'provide_where_rules' )]
+	public function test_category_and_tag_rules( $where, $post, $expected ) {
+		$news  = self::factory()->category->create( array( 'slug' => 'news' ) );
+		$local = self::factory()->category->create(
+			array(
+				'slug'   => 'news-local',
+				'parent' => $news,
+			)
+		);
+		$tag   = self::factory()->tag->create( array( 'slug' => 'featured' ) );
+		$ids   = array(
+			'news'          => $news,
+			'news-local'    => $local,
+			'uncategorized' => (int) get_option( 'default_category' ),
+			'featured'      => $tag,
+		);
+
+		$posts = array(
+			'news'          => self::factory()->post->create( array( 'post_category' => array( $news ) ) ),
+			'news-local'    => self::factory()->post->create( array( 'post_category' => array( $local ) ) ),
+			'tagged'        => self::factory()->post->create( array( 'tags_input' => array( 'featured' ) ) ),
+			'uncategorized' => self::factory()->post->create(),
+			'none'          => 0,
+		);
+
+		$rules = Subscribe_Form_Rules::WHERE_DEFAULTS;
+		foreach ( $where as $field => $value ) {
+			$rules[ $field ] = is_array( $value ) ? array_map( fn( $slug ) => $ids[ $slug ], $value ) : $value;
+		}
+
+		$this->assertSame( $expected, Subscribe_Form_Rules::post_matches( $rules, $posts[ $post ] ) );
+	}
+
+	public static function provide_where_rules() {
+		$only_news     = array( 'categories' => array( 'news' ) );
+		$except_news   = array(
+			'category_mode' => 'exclude',
+			'categories'    => array( 'news' ),
+		);
+		$news_featured = array(
+			'categories' => array( 'news' ),
+			'tags'       => array( 'featured' ),
+		);
+		$except_both   = array(
+			'category_mode' => 'exclude',
+			'categories'    => array( 'news' ),
+			'tag_mode'      => 'exclude',
+			'tags'          => array( 'featured' ),
+		);
+
+		return array(
+			'no rules, any post'                        => array( array(), 'news', true ),
+			'no rules, not a post'                      => array( array(), 'none', true ),
+			'only a category, in it'                    => array( $only_news, 'news', true ),
+			'only a category, in a sub-category'        => array( $only_news, 'news-local', true ),
+			'only a category, outside it'               => array( $only_news, 'tagged', false ),
+			'only a category, not a post'               => array( $only_news, 'none', false ),
+			'only Uncategorized, a post with none'      => array( array( 'categories' => array( 'uncategorized' ) ), 'uncategorized', true ),
+			'except a category, in a sub-category'      => array( $except_news, 'news-local', false ),
+			'except a category, outside it'             => array( $except_news, 'tagged', true ),
+			'except a category, not a post'             => array( $except_news, 'none', true ),
+			'only a category and a tag, has just one'   => array( $news_featured, 'news', false ),
+			'except a category and a tag, has just one' => array( $except_both, 'tagged', false ),
+		);
+	}
 }

@@ -1,6 +1,6 @@
 <?php
 /**
- * Rules for the subscribe forms that show by themselves: when they open and how long they stay away once closed.
+ * Rules for the subscribe forms that show by themselves: when they open, on which posts, and how long they stay away once closed.
  *
  * @package automattic/jetpack-subscriptions
  */
@@ -31,6 +31,30 @@ class Subscribe_Form_Rules {
 	const DISMISS_WAITS = array( 'session', 'day', 'week', 'month', 'forever' );
 
 	const MAX_DELAY = 3600;
+
+	/**
+	 * `include` limits a form to posts with one of the chosen terms; `exclude` keeps it off them.
+	 */
+	const TERM_MODES = array( 'include', 'exclude' );
+
+	/**
+	 * The rule groups a form can take, by the fields that make them up. A form has a group when its defaults hold its fields.
+	 */
+	const GROUPS = array(
+		'timing'  => array( 'delay', 'scroll' ),
+		'dismiss' => array( 'dismiss_wait' ),
+		'where'   => array( 'category_mode', 'categories', 'tag_mode', 'tags' ),
+	);
+
+	/**
+	 * Where a form shows when no categories or tags are chosen: everywhere.
+	 */
+	const WHERE_DEFAULTS = array(
+		'category_mode' => 'include',
+		'categories'    => array(),
+		'tag_mode'      => 'include',
+		'tags'          => array(),
+	);
 
 	/**
 	 * The forms that take rules, with their option and the rules they follow today.
@@ -132,6 +156,60 @@ class Subscribe_Form_Rules {
 	}
 
 	/**
+	 * Whether a form takes a group of rules.
+	 *
+	 * @param string $form  Form key.
+	 * @param string $group Key of GROUPS.
+	 * @return bool
+	 */
+	public static function has_group( $form, $group ) {
+		return array_key_exists( self::GROUPS[ $group ][0], self::get_defaults( $form ) );
+	}
+
+	/**
+	 * Whether the form's category and tag rules let it show on the page being viewed.
+	 *
+	 * @param string $form Form key.
+	 * @return bool
+	 */
+	public static function shows_on_current_page( $form ) {
+		if ( ! self::has_group( $form, 'where' ) ) {
+			return true;
+		}
+
+		$post_id = is_singular( 'post' ) ? (int) get_queried_object_id() : 0;
+
+		return self::post_matches( self::get_effective( $form ), $post_id );
+	}
+
+	/**
+	 * Whether a post passes the category and tag rules. When both are set, it must pass each.
+	 *
+	 * @param array $rules   Rules with the `where` fields.
+	 * @param int   $post_id Post, or 0 for a page that is not a single post, which no `include` rule matches.
+	 * @return bool
+	 */
+	public static function post_matches( array $rules, $post_id ) {
+		$checks = array(
+			'category' => array( $rules['category_mode'], $rules['categories'] ),
+			'post_tag' => array( $rules['tag_mode'], $rules['tags'] ),
+		);
+
+		foreach ( $checks as $taxonomy => list( $mode, $term_ids ) ) {
+			if ( empty( $term_ids ) ) {
+				continue;
+			}
+
+			$has_term = $post_id && has_term( self::with_children( $taxonomy, $term_ids ), $taxonomy, $post_id );
+			if ( ( 'include' === $mode ) !== $has_term ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
 	 * Merge a change into the saved rules and validate the result, ready to save.
 	 *
 	 * @param string $form  Form key.
@@ -222,40 +300,99 @@ class Subscribe_Form_Rules {
 			return self::get_defaults( $form );
 		}
 
-		$rules = self::normalize( array_merge( self::get_defaults( $form ), $saved ) );
+		$rules = self::normalize( array_merge( self::get_defaults( $form ), array_intersect_key( $saved, self::get_defaults( $form ) ) ) );
 
 		return is_wp_error( $rules ) ? self::get_defaults( $form ) : $rules;
 	}
 
 	/**
-	 * Validate a complete set of rules.
+	 * Validate a complete set of rules, group by group.
 	 *
-	 * @param array $rules Every rule of the form.
+	 * @param array $rules Every rule of the form, and nothing else.
 	 * @return array|WP_Error
 	 */
 	private static function normalize( array $rules ) {
-		$delay  = self::to_optional_int( $rules['delay'], 0, self::MAX_DELAY );
-		$scroll = self::to_optional_int( $rules['scroll'], 0, 100 );
+		if ( array_key_exists( 'delay', $rules ) ) {
+			$delay  = self::to_optional_int( $rules['delay'], 0, self::MAX_DELAY );
+			$scroll = self::to_optional_int( $rules['scroll'], 0, 100 );
 
-		if ( false === $delay ) {
-			/* translators: %d is the longest delay allowed, in seconds. */
-			return new WP_Error( 'invalid_param', esc_html( sprintf( __( 'The delay must be a whole number of seconds from 0 to %d.', 'jetpack' ), self::MAX_DELAY ) ) );
+			if ( false === $delay ) {
+				/* translators: %d is the longest delay allowed, in seconds. */
+				return new WP_Error( 'invalid_param', esc_html( sprintf( __( 'The delay must be a whole number of seconds from 0 to %d.', 'jetpack' ), self::MAX_DELAY ) ) );
+			}
+			if ( false === $scroll ) {
+				return new WP_Error( 'invalid_param', esc_html__( 'The scroll depth must be a whole percentage from 0 to 100.', 'jetpack' ) );
+			}
+			if ( null === $delay && null === $scroll ) {
+				return new WP_Error( 'invalid_param', esc_html__( 'Set a delay, a scroll depth or both, so the form can open.', 'jetpack' ) );
+			}
+			$rules['delay']  = $delay;
+			$rules['scroll'] = $scroll;
 		}
-		if ( false === $scroll ) {
-			return new WP_Error( 'invalid_param', esc_html__( 'The scroll depth must be a whole percentage from 0 to 100.', 'jetpack' ) );
-		}
-		if ( null === $delay && null === $scroll ) {
-			return new WP_Error( 'invalid_param', esc_html__( 'Set a delay, a scroll depth or both, so the form can open.', 'jetpack' ) );
-		}
-		if ( ! in_array( $rules['dismiss_wait'], self::DISMISS_WAITS, true ) ) {
+
+		if ( array_key_exists( 'dismiss_wait', $rules ) && ! in_array( $rules['dismiss_wait'], self::DISMISS_WAITS, true ) ) {
 			return new WP_Error( 'invalid_param', esc_html__( 'The wait after closing must be session, day, week, month or forever.', 'jetpack' ) );
 		}
 
-		return array(
-			'delay'        => $delay,
-			'scroll'       => $scroll,
-			'dismiss_wait' => $rules['dismiss_wait'],
-		);
+		if ( array_key_exists( 'categories', $rules ) ) {
+			if ( ! in_array( $rules['category_mode'], self::TERM_MODES, true ) || ! in_array( $rules['tag_mode'], self::TERM_MODES, true ) ) {
+				return new WP_Error( 'invalid_param', esc_html__( 'The category and tag modes must be include or exclude.', 'jetpack' ) );
+			}
+			foreach ( array( 'categories', 'tags' ) as $field ) {
+				$ids = self::to_term_ids( $rules[ $field ] );
+				if ( false === $ids ) {
+					return new WP_Error( 'invalid_param', esc_html__( 'Categories and tags must be lists of term IDs.', 'jetpack' ) );
+				}
+				$rules[ $field ] = $ids;
+			}
+		}
+
+		return $rules;
+	}
+
+	/**
+	 * Read a list of term IDs. Deleted terms are kept: they match no post, and the dialog shows them for removal.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return int[]|false The unique IDs, or false when invalid.
+	 */
+	private static function to_term_ids( $value ) {
+		if ( ! is_array( $value ) ) {
+			return false;
+		}
+
+		$ids = array();
+		foreach ( $value as $id ) {
+			$id = filter_var( $id, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
+			if ( false === $id ) {
+				return false;
+			}
+			$ids[] = $id;
+		}
+
+		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * Add the sub-terms of hierarchical terms, so a rule on a category covers its sub-categories.
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 * @param int[]  $term_ids Chosen terms.
+	 * @return int[]
+	 */
+	private static function with_children( $taxonomy, array $term_ids ) {
+		if ( ! is_taxonomy_hierarchical( $taxonomy ) ) {
+			return $term_ids;
+		}
+
+		foreach ( $term_ids as $term_id ) {
+			$children = get_term_children( $term_id, $taxonomy );
+			if ( is_array( $children ) ) {
+				$term_ids = array_merge( $term_ids, $children );
+			}
+		}
+
+		return array_map( 'intval', $term_ids );
 	}
 
 	/**
