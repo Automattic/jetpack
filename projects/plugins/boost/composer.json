@@ -37,7 +37,7 @@
 		"matthiasmullie/minify": "^1.3"
 	},
 	"require-dev": {
-		"antecedent/patchwork": "dev-master#26100c0c134cc052078ff06af7fe706f4bef3ce1 as 2.2.6",
+		"antecedent/patchwork": "dev-master#3d8fe261eb35069a95202032e86f4c11d997c518 as 2.2.6",
 		"automattic/jetpack-test-environment": "@dev",
 		"automattic/phpunit-select-config": "@dev",
 		"brain/monkey": "^2.6.2",
