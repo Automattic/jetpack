@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8161eda5ff1d53cc3b95bfb28ccbd3bb",
+    "content-hash": "3b22a5bfa3340b8b5e898ffb4024d51b",
     "packages": [
         {
             "name": "automattic/jetpack-a8c-mc-stats",
@@ -4551,6 +4551,7 @@
         "automattic/jetpack-config": 20,
         "automattic/jetpack-connection": 20,
         "automattic/jetpack-device-detection": 20,
+        "automattic/jetpack-feature-flags": 20,
         "automattic/jetpack-image-cdn": 20,
         "automattic/jetpack-menu-badges": 20,
         "automattic/jetpack-my-jetpack": 20,

@@ -71,6 +71,7 @@ test( 'preserves the exact cornerstone URL for cached and regenerated scores', a
 		wpApiSettings.nonce,
 		expect.objectContaining( { signal: expect.any( AbortSignal ) } )
 	);
+	expect( result.current[ 0 ].measuredUrl ).toBe( 'https://example.org/' );
 	await act( async () => result.current[ 1 ]( true ) );
 	expect( requestSpeedScores ).toHaveBeenLastCalledWith(
 		true,
@@ -79,6 +80,7 @@ test( 'preserves the exact cornerstone URL for cached and regenerated scores', a
 		wpApiSettings.nonce,
 		expect.objectContaining( { signal: expect.any( AbortSignal ) } )
 	);
+	expect( result.current[ 0 ].measuredUrl ).toBe( 'https://example.org/' );
 } );
 
 test.each( [ undefined, { predefined_pages: [] }, { predefined_pages: [ '' ] } ] )(
