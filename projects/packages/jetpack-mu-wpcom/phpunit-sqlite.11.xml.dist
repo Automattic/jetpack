@@ -27,6 +27,7 @@
 
 	<source>
 		<include>
+			<directory suffix=".php">src/features/editor-abilities</directory>
 			<directory suffix=".php">src/features/proposals</directory>
 		</include>
 	</source>

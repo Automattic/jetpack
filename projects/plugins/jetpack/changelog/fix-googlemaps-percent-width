@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Shortcodes: Keep percentage widths, such as w=100%, in the Google Maps shortcode.
