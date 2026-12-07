@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b7b746af6e4afca57aacb5cbdd001ade",
+    "content-hash": "cd9e4910dd65c13f02bbd695f8b8e973",
     "packages": [
         {
             "name": "automattic/jetpack-a8c-mc-stats",
@@ -2395,12 +2395,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/antecedent/patchwork.git",
-                "reference": "b6551b7d1beb1905504212978a6159522b55c938"
+                "reference": "ab5b1bdd01d629a7b4e9ffaa64d7375c0a786709"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/antecedent/patchwork/zipball/b6551b7d1beb1905504212978a6159522b55c938",
-                "reference": "b6551b7d1beb1905504212978a6159522b55c938",
+                "url": "https://api.github.com/repos/antecedent/patchwork/zipball/ab5b1bdd01d629a7b4e9ffaa64d7375c0a786709",
+                "reference": "ab5b1bdd01d629a7b4e9ffaa64d7375c0a786709",
                 "shasum": ""
             },
             "require": {
