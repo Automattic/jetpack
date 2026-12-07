@@ -243,3 +243,26 @@ async function createCategoryViaWpApi( name: string ): Promise< Category > {
 
 	return { id: category.id, name: category.name };
 }
+
+/**
+ * Fetch tags by search text, or by ID to name the ones a rule already holds.
+ *
+ * @param {object}   query        - What to fetch.
+ * @param {string}   query.search - Text the tag names contain.
+ * @param {number[]} query.ids    - Tag IDs.
+ * @return {Promise<Category[]>} Matching tags, at most 100.
+ */
+export async function fetchTags( query: {
+	search?: string;
+	ids?: number[];
+} ): Promise< Category[] > {
+	const params = new URLSearchParams( { per_page: '100', _fields: 'id,name' } );
+	if ( query.search ) {
+		params.set( 'search', query.search );
+	}
+	if ( query.ids ) {
+		params.set( 'include', query.ids.join( ',' ) );
+	}
+	const tags = ( await apiFetch( { path: `/wp/v2/tags?${ params }` } ) ) as Category[];
+	return tags.map( tag => ( { id: tag.id, name: tag.name } ) );
+}
