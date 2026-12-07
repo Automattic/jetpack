@@ -1980,7 +1980,7 @@ test( 'alerts describe observed comparison ranges and label flags as observation
 			)
 			.join( '\n' );
 		const range = text.match(
-			/(?:observed between|within the comparison window) <[^|]+\/([a-f0-9]{40}|[a-f0-9]{64})\|[^>]+> (?:and|to) <[^|]+\/([a-f0-9]{40}|[a-f0-9]{64})\|/
+			/(?:observed between|within the comparison window) <[^|]+\/([a-f0-9]{40})\|[^>]+> (?:and|to) <[^|]+\/([a-f0-9]{40})\|/
 		);
 		assert.deepEqual( range?.slice( 1 ), [ hx( start ), hx( end ) ], text );
 		assert.equal(
@@ -2062,7 +2062,7 @@ test( 'September weight rises use eight earlier and ten later readings', async (
 		assert.ok( line, result.out );
 		assert.ok( line.includes( `median ${ rise }` ), line );
 		assert.deepEqual(
-			[ ...line.matchAll( /\/commit\/([a-f0-9]{40}|[a-f0-9]{64})\|/g ) ].map( match => match[ 1 ] ),
+			[ ...line.matchAll( /\/commit\/([a-f0-9]{40})\|/g ) ].map( match => match[ 1 ] ),
 			[ hx( prefix + '0' ), hx( prefix + '18' ) ]
 		);
 	}

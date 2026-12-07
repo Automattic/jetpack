@@ -2695,6 +2695,27 @@ for ( const length of [ 40, 64 ] ) {
 	} );
 }
 
+for ( const length of [ 41, 65 ] ) {
+	test( `getGitInfo: a ${ length }-character Upstream-Ref hash falls back to mirror HEAD`, () => {
+		const savedCommit = process.env.GIT_COMMIT;
+		delete process.env.GIT_COMMIT;
+		const dir = initTempGitRepo( `Upstream-Ref: Automattic/jetpack@${ 'a'.repeat( length ) }` );
+		try {
+			const head = execFileSync( 'git', [ 'rev-parse', 'HEAD' ], { cwd: dir, stdio: 'pipe' } )
+				.toString()
+				.trim();
+			assert.equal( getGitInfo( dir ).hash, head );
+		} finally {
+			if ( savedCommit === undefined ) {
+				delete process.env.GIT_COMMIT;
+			} else {
+				process.env.GIT_COMMIT = savedCommit;
+			}
+			fs.rmSync( dir, { recursive: true, force: true } );
+		}
+	} );
+}
+
 test( 'getGitInfo: a non-git directory degrades to unknown hash and null commit time', () => {
 	const savedCommit = process.env.GIT_COMMIT;
 	delete process.env.GIT_COMMIT;
