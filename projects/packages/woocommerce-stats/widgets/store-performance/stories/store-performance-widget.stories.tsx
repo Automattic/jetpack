@@ -1,0 +1,179 @@
+import { expect } from 'storybook/test';
+import {
+	createStoryWidgetType,
+	DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
+	forceWooReportStates,
+	registerWooReportMocks,
+	storyReportParams,
+	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
+	widgetDashboardWithWidgetArgTypes,
+	withinWidgetCanvas,
+	withWidgetCanvas,
+	WOO_REPORT_PATHS,
+	type WidgetDashboardWithWidgetControls,
+} from '../../stories/shared';
+import StorePerformanceRender from '../render';
+import widgetManifest from '../widget.json';
+import type { Meta, StoryObj } from '@storybook/react';
+import type { WidgetRenderProps } from '@wordpress/widget-primitives';
+import type { ComponentProps, ComponentType } from 'react';
+
+registerWooReportMocks();
+
+const STORE_PERFORMANCE_RENDER_MODULE = 'storybook/store-performance';
+
+// One per report the widget's own metrics read, so a forced state covers every tab.
+const STORE_PERFORMANCE_REPORT_PATHS = [
+	WOO_REPORT_PATHS.customersByDate,
+	WOO_REPORT_PATHS.ordersByDate,
+	WOO_REPORT_PATHS.sessionsByConversionRate,
+	WOO_REPORT_PATHS.sessionsByDate,
+];
+
+const storyWidgetType = createStoryWidgetType( widgetManifest );
+
+interface StorePerformanceStoryControls {
+	withComparison: boolean;
+	chartType: 'line' | 'bar';
+}
+
+interface StorePerformanceDashboardStoryProps
+	extends WidgetDashboardWithWidgetControls, StorePerformanceStoryControls {}
+
+const storyControlArgTypes = {
+	withComparison: {
+		control: 'boolean',
+		description: 'Include previous-period comparison report params.',
+	},
+	chartType: {
+		control: 'inline-radio',
+		options: [ 'line', 'bar' ],
+		description: 'How the selected metric is drawn.',
+	},
+} as const;
+
+/**
+ * Renders the widget close-up with the story controls as its attributes.
+ *
+ * @param controls                - The story controls.
+ * @param controls.withComparison - Whether the report params carry a comparison window.
+ * @param controls.chartType      - How the selected metric is drawn.
+ * @return The widget.
+ */
+function renderStorePerformanceWidget( {
+	withComparison,
+	chartType,
+}: StorePerformanceStoryControls ) {
+	return (
+		<StorePerformanceRender
+			attributes={ { reportParams: storyReportParams( { withComparison } ), chartType } }
+		/>
+	);
+}
+
+/**
+ * Mounts the real widget dashboard around the widget, with the story controls as its attributes.
+ *
+ * @param props                - The dashboard controls plus the story controls.
+ * @param props.withComparison - Whether the report params carry a comparison window.
+ * @param props.chartType      - How the selected metric is drawn.
+ * @return The dashboard.
+ */
+function StorePerformanceDashboardStory( {
+	withComparison,
+	chartType,
+	...dashboardArgs
+}: StorePerformanceDashboardStoryProps ) {
+	return (
+		<WidgetDashboardWithWidgetStory
+			{ ...dashboardArgs }
+			widgetType={ storyWidgetType }
+			renderModule={ STORE_PERFORMANCE_RENDER_MODULE }
+			renderComponent={ StorePerformanceRender as ComponentType< WidgetRenderProps< unknown > > }
+			attributes={ { reportParams: storyReportParams( { withComparison } ), chartType } }
+		/>
+	);
+}
+
+const meta = {
+	title: 'Packages/WooCommerce Stats/Widgets/StorePerformance',
+	component: StorePerformanceRender,
+	tags: [ 'autodocs' ],
+	argTypes: storyControlArgTypes,
+	parameters: {
+		docs: {
+			description: {
+				component:
+					'The "Store performance" widget. Shows net sales, orders, store visitors, store conversion rate, customers and items sold as tabs over one chart of the selected metric per interval, from the orders-by-date, sessions-by-date, sessions-by-conversion-rate and customers-by-date reports, with an optional previous-period comparison.',
+			},
+		},
+	},
+} satisfies Meta< ComponentProps< typeof StorePerformanceRender > & StorePerformanceStoryControls >;
+
+export default meta;
+
+type Story = StoryObj< StorePerformanceStoryControls >;
+type DashboardStory = StoryObj< StorePerformanceDashboardStoryProps >;
+
+export const Default: Story = {
+	render: renderStorePerformanceWidget,
+	args: { withComparison: false, chartType: 'line' },
+	decorators: [ withWidgetCanvas ],
+	play: async ( { canvasElement } ) => {
+		const canvas = withinWidgetCanvas( canvasElement );
+
+		await expect( await canvas.findByText( '$76,657.87' ) ).toBeVisible();
+	},
+};
+
+export const WithComparison: Story = {
+	render: renderStorePerformanceWidget,
+	args: { withComparison: true, chartType: 'line' },
+	decorators: [ withWidgetCanvas ],
+};
+
+export const Loading: Story = {
+	render: renderStorePerformanceWidget,
+	args: { withComparison: false, chartType: 'line' },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	...forceWooReportStates( STORE_PERFORMANCE_REPORT_PATHS, 'loading' ),
+};
+
+export const Empty: Story = {
+	render: renderStorePerformanceWidget,
+	args: { withComparison: false, chartType: 'line' },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	...forceWooReportStates( STORE_PERFORMANCE_REPORT_PATHS, 'empty' ),
+};
+
+export const ErrorState: Story = {
+	render: renderStorePerformanceWidget,
+	args: { withComparison: false, chartType: 'line' },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	...forceWooReportStates( STORE_PERFORMANCE_REPORT_PATHS, 'error' ),
+};
+
+export const ErrorRetryable: Story = {
+	render: renderStorePerformanceWidget,
+	args: { withComparison: false, chartType: 'line' },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	...forceWooReportStates( STORE_PERFORMANCE_REPORT_PATHS, 'error-retryable' ),
+};
+
+export const WidgetDashboardWithWidget: DashboardStory = {
+	tags: [ 'widget-dashboard' ],
+	render: args => <StorePerformanceDashboardStory { ...args } />,
+	args: {
+		...DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
+		withComparison: true,
+		chartType: 'line',
+	},
+	argTypes: {
+		...widgetDashboardWithWidgetArgTypes,
+		...storyControlArgTypes,
+	},
+};
