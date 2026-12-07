@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { buildCompanyRows, buildMoreRow, buildOtherCompaniesRow } from '../build-company-rows';
+import { buildCompanyRows, buildOtherCompaniesRow } from '../build-company-rows';
 import type { StatsAiCompanyComparison } from '@jetpack-premium-analytics/data';
 
 function company(
@@ -107,27 +107,5 @@ describe( 'buildOtherCompaniesRow', () => {
 		expect( row.previousValue ).toBe( otherPrevious );
 		expect( row.figures?.blocked?.previousValue ).toBe( otherPreviousBlocked );
 		expect( row.childrenHaveComparison ).toBe( otherPrevious !== undefined );
-	} );
-} );
-
-describe( 'buildMoreRow', () => {
-	const hidden = buildCompanyRows( [
-		company( 'Meta', 8, { blocked: 3 } ),
-		company( 'Amazon', 2, { blocked: 5 } ),
-	] );
-
-	it( 'sums the rows it stands for, and opens nothing but the report', () => {
-		const row = buildMoreRow( hidden, buildOtherCompaniesRow( hidden ), '/reports/ai-companies' );
-
-		expect( [ row.value, row.figures?.blocked?.value ] ).toEqual( [ 10, 8 ] );
-		expect( row.children ).toBeUndefined();
-		expect( row.action ).toEqual( { kind: 'link', href: '/reports/ai-companies' } );
-	} );
-
-	it.each( [
-		[ 'companies under Other companies', 'other-companies', '2 more companies' ],
-		[ 'bots under a company', 'openai', '2 more bots' ],
-	] )( 'counts %s', ( _, parentId, label ) => {
-		expect( buildMoreRow( hidden, { id: parentId, label: '', value: 0 } ).label ).toBe( label );
 	} );
 } );

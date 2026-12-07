@@ -201,7 +201,7 @@ describe( 'Leaderboard', () => {
 		expect( screen.getByText( 'Direct' ) ).toBeInTheDocument();
 	} );
 
-	it( 'folds the rows the tile has no room for into the row overflowRow builds, and opens it onto rows that moreRow ends', async () => {
+	it( 'folds the rows the tile has no room for into the row overflowRow builds, and opens it', async () => {
 		const layout = mockLeaderboardLayout( 3 );
 		const rows = Array.from( { length: 6 }, ( _, index ) => ( {
 			id: `row-${ index }`,
@@ -220,11 +220,6 @@ describe( 'Leaderboard', () => {
 				status={ READY }
 				maxRows={ 2 }
 				overflowRow={ overflowRow }
-				moreRow={ ( hidden, parent ) => ( {
-					id: 'more',
-					label: `${ hidden.length } further in ${ parent.label }`,
-					value: hidden.reduce( ( sum, row ) => sum + row.value, 0 ),
-				} ) }
 				drillDown={ {
 					backLabel: 'All rows',
 					backAriaLabel: 'View all rows',
@@ -239,12 +234,7 @@ describe( 'Leaderboard', () => {
 
 		await userEvent.click( screen.getByRole( 'button', { name: 'View 4 more' } ) );
 
-		expect( screen.getByText( 'Row 3' ) ).toBeVisible();
-		expect( screen.getByText( 'Row 4' ) ).not.toBeVisible();
-		expect( screen.getByText( '2 further in 4 more' ) ).toBeVisible();
-		expect(
-			screen.queryByRole( 'button', { name: 'View 2 further in 4 more' } )
-		).not.toBeInTheDocument();
+		expect( screen.getByText( 'Row 2' ) ).toBeVisible();
 		expect( screen.queryByText( 'Row 0' ) ).not.toBeInTheDocument();
 
 		await userEvent.click( screen.getByRole( 'button', { name: 'View all rows' } ) );

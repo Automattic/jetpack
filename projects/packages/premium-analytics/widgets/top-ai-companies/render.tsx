@@ -6,29 +6,22 @@ import {
 	toPostId,
 	useStatsAiCompanies,
 } from '@jetpack-premium-analytics/data';
-import { buildDashboardHref } from '@jetpack-premium-analytics/routing';
 import {
 	Leaderboard,
 	WidgetRoot,
 	aiCompaniesCsvExporter,
 	describeError,
 	useReportActions,
-	useWidgetNavigationSearch,
 	useWidgetRootContext,
 	type LeaderboardRowInput,
 	type ReportParamsFieldAttributes,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __, sprintf } from '@wordpress/i18n';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import {
-	OTHER_COMPANIES_ID,
-	buildCompanyRows,
-	buildMoreRow,
-	buildOtherCompaniesRow,
-} from './build-company-rows';
+import { OTHER_COMPANIES_ID, buildCompanyRows, buildOtherCompaniesRow } from './build-company-rows';
 import styles from './style.module.css';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { ComponentProps } from 'react';
@@ -79,16 +72,6 @@ function TopAiCompaniesInner() {
 				}
 	);
 
-	const navigationSearch = useWidgetNavigationSearch( {} );
-	const reportHref = isPostScoped
-		? undefined
-		: buildDashboardHref( '/reports/ai-companies', navigationSearch );
-	const moreRow = useCallback(
-		( hidden: LeaderboardRowInput[], parent: LeaderboardRowInput ) =>
-			buildMoreRow( hidden, parent, reportHref ),
-		[ reportHref ]
-	);
-
 	const columns = useMemo(
 		() => ( {
 			label: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
@@ -137,7 +120,6 @@ function TopAiCompaniesInner() {
 				columns={ columns }
 				drillDown={ drillDown }
 				overflowRow={ buildOtherCompaniesRow }
-				moreRow={ moreRow }
 			/>
 		</div>
 	);
