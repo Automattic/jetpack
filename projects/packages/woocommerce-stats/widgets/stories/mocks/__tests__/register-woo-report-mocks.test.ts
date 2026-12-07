@@ -5,6 +5,7 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { fetchReportBookings } from '../../../../src/reports/api/report-bookings-fetch';
 import { fetchReportConversionRate } from '../../../../src/reports/api/report-conversion-rate-fetch';
 import { fetchReportCouponsByDate } from '../../../../src/reports/api/report-coupons-by-date-fetch';
 import { fetchReportCoupons } from '../../../../src/reports/api/report-coupons-fetch';
@@ -389,6 +390,23 @@ describe( 'coupons report', () => {
 			Number( primary.summary.total_sales )
 		);
 	} );
+} );
+
+it.each( [
+	'attendance_status_booked',
+	'attendance_status_checked_in',
+	'attendance_status_no_show',
+	'status_cancelled',
+] as const )( 'reads %s lower in the comparison window, as a string', async field => {
+	const params = { interval: STORY_PARAMS.interval };
+	const primary = await fetchReportBookings( { ...PRIMARY_WINDOW, ...params } );
+	const comparison = await fetchReportBookings( { ...COMPARISON_WINDOW, ...params } );
+
+	expect( typeof primary.summary[ field ] ).toBe( 'string' );
+	expect( Number( comparison.summary[ field ] ) ).toBeGreaterThan( 0 );
+	expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+		Number( primary.summary[ field ] )
+	);
 } );
 
 it( 'omits one requested product from the details response', async () => {

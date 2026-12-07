@@ -9,6 +9,7 @@ import apiFetch from '@wordpress/api-fetch';
 // failure can originate in Premium Analytics source with nothing in this package to say so.
 import { resetForcedStateQueries } from '../../../../premium-analytics/packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
 import {
+	buildBookingsByDateResponse,
 	buildCouponsByDateResponse,
 	buildCouponsResponse,
 	buildCustomersNewReturningResponse,
@@ -36,6 +37,7 @@ const WC_PRODUCTS_PATH = `${ WC_REST_PATH }products`;
  * rather than typing a fragment that no request ends with.
  */
 export const WOO_REPORT_PATHS = {
+	bookingsByDate: `${ REPORTS_FRAGMENT }bookings/by-date`,
 	// The coupons fetcher requests this path with its trailing slash.
 	coupons: `${ REPORTS_FRAGMENT }coupons/`,
 	couponsByDate: `${ REPORTS_FRAGMENT }coupons/by-date`,
@@ -56,6 +58,7 @@ export const WOO_REPORT_PATHS = {
 const subPathOf = ( reportPath: string ) => reportPath.slice( REPORTS_FRAGMENT.length );
 
 const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown >( [
+	[ subPathOf( WOO_REPORT_PATHS.bookingsByDate ), buildBookingsByDateResponse ],
 	[ subPathOf( WOO_REPORT_PATHS.coupons ), buildCouponsResponse ],
 	[ subPathOf( WOO_REPORT_PATHS.couponsByDate ), buildCouponsByDateResponse ],
 	// Reads any product_type filter as the bookings one, the only filtered caller.
