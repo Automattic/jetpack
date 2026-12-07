@@ -275,7 +275,6 @@ for ( const [ name, isExternallyManaged ] of [
 			iframeLoaded: () => ( loaded = true ),
 		} );
 
-		// Core's spinner waits on the frame, so a swapped-out frame has to clear it.
 		assert.equal( loaded, isExternallyManaged );
 		if ( ! isExternallyManaged ) {
 			assert.equal( frame.children.length, 0 );
