@@ -1,5 +1,6 @@
 $jetpack-ai-agents-blue: var(--wp-admin-theme-color, #3858e9);
-$jetpack-ai-agents-logo-size: 40px;
+// 40px in the 320px mockup; 36px leaves the same room beside the row at 280px.
+$jetpack-ai-agents-logo-size: 36px;
 
 // Doubled selectors outrank the component library's own single-class rules.
 .jetpack-ai-generate-menu__trigger.jetpack-ai-generate-menu__trigger {
@@ -109,7 +110,7 @@ $jetpack-ai-agents-logo-size: 40px;
 
 	&__item {
 		margin: 0;
-		margin-inline-start: -15px;
+		margin-inline-start: -13px;
 
 		&:first-child {
 			margin-inline-start: 0;
@@ -119,6 +120,10 @@ $jetpack-ai-agents-logo-size: 40px;
 	&__link {
 		position: relative;
 		display: block;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
 		inline-size: $jetpack-ai-agents-logo-size;
 		block-size: $jetpack-ai-agents-logo-size;
 		text-decoration: none;
@@ -153,10 +158,12 @@ $jetpack-ai-agents-logo-size: 40px;
 		box-shadow: 0 4px 12px rgba(0, 0, 0, var(--jetpack-ai-logo-shadow, 0));
 		transition: transform 0.28s ease-out, box-shadow 0.28s ease-out;
 
+		// The logo files are cropped tight, so the mark takes half the circle.
 		img {
 			display: block;
-			inline-size: 30px;
-			block-size: 30px;
+			inline-size: 18px;
+			block-size: 18px;
+			object-fit: contain;
 		}
 	}
 
@@ -170,7 +177,7 @@ $jetpack-ai-agents-logo-size: 40px;
 
 	&__tip {
 		position: absolute;
-		inset-block-end: 58px;
+		inset-block-end: 54px;
 		inset-inline-start: 50%;
 		display: none;
 		padding: 6px 10px;

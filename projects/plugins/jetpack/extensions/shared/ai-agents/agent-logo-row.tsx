@@ -1,13 +1,20 @@
+import { useDispatch } from '@wordpress/data';
+import { __ } from '@wordpress/i18n';
+import { store as noticesStore } from '@wordpress/notices';
 import { Icon } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useRef } from 'react';
-import { getAgentLogoUrl, getConnectAgents, getConnectPageUrl } from './connect-agents';
+import { getAgentLogoUrl, getConnectAgents } from './connect-agents';
 import { plus } from './icons';
+import { copyText } from './use-send-to-agent';
+import type { ConnectAgent } from './connect-agents';
 import type { JSX, MouseEvent } from 'react';
 import './style.scss';
 
 const PEAK_GROWTH = 0.28;
 const SPREAD_PX = 30;
+// One id, so copying from a second logo replaces the first one's snackbar.
+const NOTICE_ID = 'jetpack-ai-agent-connect';
 
 type AgentLogoRowProps = {
 	onAgentClick?: ( agentKey: string ) => void;
@@ -35,6 +42,7 @@ function getTipAlignment( index: number, count: number ): string {
  */
 export default function AgentLogoRow( { onAgentClick }: AgentLogoRowProps ): JSX.Element {
 	const rowRef = useRef< HTMLUListElement >( null );
+	const { createSuccessNotice, createErrorNotice } = useDispatch( noticesStore );
 	const agents = getConnectAgents();
 
 	const magnify = ( event: MouseEvent ) => {
@@ -65,6 +73,18 @@ export default function AgentLogoRow( { onAgentClick }: AgentLogoRowProps ): JSX
 		} );
 	};
 
+	const copy = ( agent: ConnectAgent ) => {
+		onAgentClick?.( agent.key );
+		copyText( agent.copy.text ).then( copied =>
+			copied
+				? createSuccessNotice( agent.copy.notice, { type: 'snackbar', id: NOTICE_ID } )
+				: createErrorNotice( __( 'Couldn’t copy. Try “See all options”.', 'jetpack' ), {
+						type: 'snackbar',
+						id: NOTICE_ID,
+					} )
+		);
+	};
+
 	return (
 		<ul
 			ref={ rowRef }
@@ -72,16 +92,9 @@ export default function AgentLogoRow( { onAgentClick }: AgentLogoRowProps ): JSX
 			onMouseMove={ magnify }
 			onMouseLeave={ settle }
 		>
-			{ agents.map( ( agent, index ) => (
-				<li key={ agent.key } className="jetpack-ai-agent-logos__item">
-					<a
-						className="jetpack-ai-agent-logos__link"
-						href={ getConnectPageUrl( agent.key ) }
-						target="_blank"
-						rel="noreferrer"
-						aria-label={ `${ agent.name }. ${ agent.hint }` }
-						onClick={ () => onAgentClick?.( agent.key ) }
-					>
+			{ agents.map( ( agent, index ) => {
+				const content = (
+					<>
 						<span className="jetpack-ai-agent-logos__logo">
 							{ agent.logo ? (
 								<img src={ getAgentLogoUrl( agent.logo ) } alt="" />
@@ -99,9 +112,36 @@ export default function AgentLogoRow( { onAgentClick }: AgentLogoRowProps ): JSX
 							<strong>{ agent.name }</strong>
 							<span>{ agent.hint }</span>
 						</span>
-					</a>
-				</li>
-			) ) }
+					</>
+				);
+				const label = `${ agent.name }. ${ agent.hint }`;
+
+				return (
+					<li key={ agent.key } className="jetpack-ai-agent-logos__item">
+						{ agent.copy ? (
+							<button
+								type="button"
+								className="jetpack-ai-agent-logos__link"
+								aria-label={ label }
+								onClick={ () => copy( agent ) }
+							>
+								{ content }
+							</button>
+						) : (
+							<a
+								className="jetpack-ai-agent-logos__link"
+								href={ agent.href }
+								target="_blank"
+								rel="noreferrer"
+								aria-label={ label }
+								onClick={ () => onAgentClick?.( agent.key ) }
+							>
+								{ content }
+							</a>
+						) }
+					</li>
+				);
+			} ) }
 		</ul>
 	);
 }

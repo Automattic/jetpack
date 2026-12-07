@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { dispatch, select } from '@wordpress/data';
+import { store as noticesStore } from '@wordpress/notices';
 import { store as preferencesStore } from '@wordpress/preferences';
 import {
 	resumeWordPressAgentChat,
@@ -29,7 +30,7 @@ jest.mock( '../connect-agents', () => ( {
 	...jest.requireActual( '../connect-agents' ),
 	canConnectAgent: () => mockCanConnect,
 	getAgentLogoUrl: ( file: string ) => `/images/${ file }`,
-	getConnectPageUrl: ( agent?: string ) => `https://example.com/connect/${ agent ?? '' }`,
+	getConnectPageUrl: () => 'https://example.com/connect',
 } ) );
 
 describe( 'ConnectAgentBox', () => {
@@ -38,14 +39,49 @@ describe( 'ConnectAgentBox', () => {
 		dispatch( preferencesStore ).set( PREFERENCE_SCOPE, DISMISSED_PREFERENCE, false );
 	} );
 
-	it( 'links each agent to its own connect steps', () => {
+	it.each( [
+		[ 'ChatGPT', 'https://wp.me/chatgpt' ],
+		[ 'Claude', 'https://wp.me/claude' ],
+	] )( 'opens the WordPress.com connector for %s', ( name, url ) => {
 		render( <ConnectAgentBox variant="external" placement="document-settings" /> );
 
-		expect( screen.getByRole( 'link', { name: /^Claude Code\./ } ) ).toHaveAttribute(
+		expect( screen.getByRole( 'link', { name: new RegExp( `^${ name }\\.` ) } ) ).toHaveAttribute(
 			'href',
-			'https://example.com/connect/claude-code'
+			url
 		);
 		expect( screen.getAllByRole( 'listitem' ) ).toHaveLength( 8 );
+	} );
+
+	it.each( [
+		[ 'Claude Code', /^claude mcp add /, 'Command copied. Run it in your terminal.' ],
+		[ 'Cursor', /^\/add-plugin wordpress-com$/, 'Command copied. Paste it into the Cursor chat.' ],
+		[
+			'VS Code',
+			/^code --add-mcp '\{.*"type":"http".*\}'$/,
+			'Command copied. Run it in your terminal.',
+		],
+		[ 'Codex', /^codex mcp add /, 'Command copied. Run it in your terminal.' ],
+		[
+			'Any MCP agent',
+			/^https:\/\/public-api\.wordpress\.com\/wpcom\/v2\/mcp\/v1$/,
+			'Server URL copied. Add it to your agent as an MCP server.',
+		],
+	] )( 'copies what %s needs and confirms it', async ( name, text, notice ) => {
+		const user = userEvent.setup();
+		// userEvent.setup() installs its own clipboard, so spy on that one.
+		const writeText = jest.spyOn( window.navigator.clipboard, 'writeText' );
+		render( <ConnectAgentBox variant="external" placement="document-settings" /> );
+
+		await user.click( screen.getByRole( 'button', { name: new RegExp( `^${ name }\\.` ) } ) );
+
+		expect( writeText ).toHaveBeenCalledWith( expect.stringMatching( text ) );
+		await waitFor( () =>
+			expect( select( noticesStore ).getNotices() ).toEqual(
+				expect.arrayContaining( [
+					expect.objectContaining( { status: 'success', content: notice } ),
+				] )
+			)
+		);
 	} );
 
 	it( 'stays gone once dismissed', async () => {

@@ -1,11 +1,32 @@
 import { currentUserCan, getAdminUrl } from '@automattic/jetpack-script-data';
 import { __ } from '@wordpress/i18n';
+import {
+	CLAUDE_CODE_COMMAND,
+	HELPER_PROMPT,
+	MCP_SERVER_NAME,
+	MCP_SERVER_URL,
+} from '../../../_inc/client/ai/mcp/connect-agents';
+
+// Opening one of these starts the WordPress.com connector in that app.
+const CHATGPT_URL = 'https://wp.me/chatgpt';
+const CLAUDE_URL = 'https://wp.me/claude';
+
+const CURSOR_CHAT_COMMAND = '/add-plugin wordpress-com';
+const CODEX_COMMAND = `codex mcp add ${ MCP_SERVER_NAME } --url ${ MCP_SERVER_URL }`;
+const VSCODE_COMMAND = `code --add-mcp '${ JSON.stringify( {
+	name: MCP_SERVER_NAME,
+	type: 'http',
+	url: MCP_SERVER_URL,
+} ) }'`;
 
 export type ConnectAgent = {
 	key: string;
 	name: string;
 	hint: string;
 	logo?: string;
+	// An agent either opens a page or copies what the user pastes into the agent.
+	href?: string;
+	copy?: { text: string; notice: string };
 };
 
 type WindowWithInitialState = Window & {
@@ -18,48 +39,72 @@ type WindowWithInitialState = Window & {
  * @return {ConnectAgent[]} Agents for the logo row.
  */
 export function getConnectAgents(): ConnectAgent[] {
+	const terminalNotice = __( 'Command copied. Run it in your terminal.', 'jetpack' );
+
 	return [
 		{
 			key: 'chatgpt',
 			name: 'ChatGPT',
 			hint: __( 'OpenAI’s chat app', 'jetpack' ),
 			logo: 'chatgpt.svg',
+			href: CHATGPT_URL,
 		},
-		{ key: 'claude', name: 'Claude', hint: __( 'App and desktop', 'jetpack' ), logo: 'claude.svg' },
+		{
+			key: 'claude',
+			name: 'Claude',
+			hint: __( 'App and desktop', 'jetpack' ),
+			logo: 'claude.svg',
+			href: CLAUDE_URL,
+		},
 		{
 			key: 'claude-code',
 			name: 'Claude Code',
 			hint: __( 'Copy the terminal command', 'jetpack' ),
 			logo: 'claude-code.svg',
+			copy: { text: CLAUDE_CODE_COMMAND, notice: terminalNotice },
 		},
 		{
 			key: 'cursor',
 			name: 'Cursor',
 			hint: __( 'Copy the chat command', 'jetpack' ),
 			logo: 'cursor.svg',
+			copy: {
+				text: CURSOR_CHAT_COMMAND,
+				notice: __( 'Command copied. Paste it into the Cursor chat.', 'jetpack' ),
+			},
 		},
 		{
 			key: 'vscode',
 			name: 'VS Code',
 			hint: __( 'Copy the terminal command', 'jetpack' ),
 			logo: 'vscode.svg',
+			copy: { text: VSCODE_COMMAND, notice: terminalNotice },
 		},
 		{
 			key: 'codex',
 			name: 'Codex',
 			hint: __( 'Copy the terminal command', 'jetpack' ),
 			logo: 'openai.svg',
+			copy: { text: CODEX_COMMAND, notice: terminalNotice },
 		},
 		{
 			key: 'antigravity',
 			name: 'Antigravity',
-			hint: __( 'Google’s coding agent', 'jetpack' ),
+			hint: __( 'Copy the connect prompt', 'jetpack' ),
 			logo: 'antigravity.svg',
+			copy: {
+				text: HELPER_PROMPT,
+				notice: __( 'Prompt copied. Paste it into the Antigravity agent chat.', 'jetpack' ),
+			},
 		},
 		{
 			key: 'mcp',
 			name: __( 'Any MCP agent', 'jetpack' ),
 			hint: __( 'Copy the server URL', 'jetpack' ),
+			copy: {
+				text: MCP_SERVER_URL,
+				notice: __( 'Server URL copied. Add it to your agent as an MCP server.', 'jetpack' ),
+			},
 		},
 	];
 }
@@ -76,15 +121,12 @@ export function getAgentLogoUrl( file: string ): string {
 }
 
 /**
- * URL of the "Connect an external AI agent" page, optionally at one agent's tile.
+ * URL of the "Connect an external AI agent" page.
  *
- * @param {string} [agentKey] - Agent to point at.
  * @return {string} The admin URL.
  */
-export function getConnectPageUrl( agentKey?: string ): string {
-	return getAdminUrl(
-		'admin.php?page=jetpack-ai#/mcp' + ( agentKey ? `/connect/${ agentKey }` : '' )
-	);
+export function getConnectPageUrl(): string {
+	return getAdminUrl( 'admin.php?page=jetpack-ai#/mcp' );
 }
 
 /**
