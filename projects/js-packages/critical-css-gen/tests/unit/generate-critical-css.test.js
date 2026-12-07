@@ -4,7 +4,12 @@ const { chromium } = require( 'playwright' );
 const dedupe = require( '../../build/deduplicate-css.js' );
 const { deduplicateCss } = dedupe;
 const { minifyCss } = require( '../../build/minify-css.js' );
-const { generateCriticalCSS, BrowserInterfacePlaywright } = require( '../../build/playwright.js' );
+const {
+	generateCriticalCSS,
+	BrowserInterface,
+	BrowserInterfacePlaywright,
+	HttpError,
+} = require( '../../build/playwright.js' );
 const { dataDirectory } = require( '../lib/data-directory.js' );
 const mockFetch = require( '../lib/mock-fetch.js' );
 const TestServer = require( '../lib/test-server.js' );
@@ -52,6 +57,125 @@ async function runTestSet( testSets ) {
 		}
 	}
 }
+
+describe( 'Stylesheet order', () => {
+	const origin = 'https://example.test';
+	const firstPage = origin + '/first';
+	const secondPage = origin + '/second';
+	const base = '.top{font-size:16px}';
+	const theme = '.top{font-size:24px}';
+	const override = '.top{font-size:32px}';
+
+	let browserInterface;
+
+	beforeEach( () => {
+		jest.useFakeTimers();
+		browserInterface = new BrowserInterface();
+		browserInterface.getInternalStyles = async () => '';
+		browserInterface.runInPage = async ( _url, _viewport, _method, selectors, pageSelectors ) =>
+			pageSelectors ?? Object.keys( selectors );
+	} );
+
+	afterEach( () => {
+		jest.useRealTimers();
+	} );
+
+	/**
+	 * Run the generator with links and fetch responses supplied by the test.
+	 *
+	 * @param {object} includes    - Stylesheet paths in link order, keyed by page URL.
+	 * @param {object} stylesheets - Delayed fetch responses keyed by stylesheet path.
+	 * @return {Promise<Array>} Generated CSS and warnings.
+	 */
+	function generate( includes, stylesheets ) {
+		browserInterface.getCssIncludes = async page =>
+			Object.fromEntries( includes[ page ].map( url => [ url, { media: '' } ] ) );
+		jest.spyOn( browserInterface, 'fetch' ).mockImplementation( async url => {
+			const { css, delay, status = 200 } = stylesheets[ new URL( url ).pathname ];
+			await new Promise( resolve => setTimeout( resolve, delay ) );
+			return { ok: status === 200, status, text: async () => css };
+		} );
+
+		return generateCriticalCSS( {
+			urls: Object.keys( includes ),
+			viewports: [ { width: 640, height: 480 } ],
+			browserInterface,
+		} );
+	}
+
+	it( 'Keeps page order when a later stylesheet finishes downloading first', async () => {
+		const result = generate(
+			{ [ firstPage ]: [ '/base.css', '/theme.css' ] },
+			{
+				'/base.css': { css: base, delay: 100 },
+				'/theme.css': { css: theme, delay: 10 },
+			}
+		);
+
+		await jest.advanceTimersByTimeAsync( 0 );
+		expect( browserInterface.fetch ).toHaveBeenCalledTimes( 2 );
+		await jest.runAllTimersAsync();
+		await expect( result ).resolves.toEqual( [ base + theme, [] ] );
+	} );
+
+	it( 'Keeps the order of successful stylesheets when one between them fails to load', async () => {
+		const result = generate(
+			{ [ firstPage ]: [ '/base.css', '/missing.css', '/theme.css' ] },
+			{
+				'/base.css': { css: base, delay: 100 },
+				'/missing.css': { status: 404, delay: 50 },
+				'/theme.css': { css: theme, delay: 10 },
+			}
+		);
+
+		await jest.runAllTimersAsync();
+		await expect( result ).resolves.toEqual( [
+			base + theme,
+			[ new HttpError( { url: origin + '/missing.css', code: 404 } ) ],
+		] );
+	} );
+
+	it( 'Keeps a shared stylesheet in its first position across pages', async () => {
+		const shared = theme + '.shared{margin:0}';
+		const result = generate(
+			{
+				[ firstPage ]: [ '/base.css', '/shared.css' ],
+				[ secondPage ]: [ '/override.css', '/shared.css' ],
+			},
+			{
+				'/base.css': { css: base, delay: 100 },
+				'/shared.css': { css: shared, delay: 10 },
+				'/override.css': { css: override, delay: 10 },
+			}
+		);
+
+		await jest.runAllTimersAsync();
+		await expect( result ).resolves.toEqual( [ base + shared + override, [] ] );
+		expect( browserInterface.fetch ).toHaveBeenCalledTimes( 3 );
+	} );
+
+	it.each( [
+		[ 10, 20, 30 ],
+		[ 30, 20, 10 ],
+	] )(
+		'Uses the last link for identical stylesheets with fetch delays of %i, %i and %i ms',
+		async ( firstDelay, middleDelay, lastDelay ) => {
+			const red = '.top{color:red}';
+			const blue = '.top{color:#00f}';
+			const result = generate(
+				{ [ firstPage ]: [ '/red.css', '/blue.css', '/red-copy.css' ] },
+				{
+					'/red.css': { css: red, delay: firstDelay },
+					'/blue.css': { css: blue, delay: middleDelay },
+					'/red-copy.css': { css: red, delay: lastDelay },
+				}
+			);
+
+			await jest.runAllTimersAsync();
+			await expect( result ).resolves.toEqual( [ blue + red, [] ] );
+		}
+	);
+} );
 
 describe( 'Generate Critical CSS', () => {
 	// Open test pages in tabs ready for tests.
