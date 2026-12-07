@@ -1660,11 +1660,11 @@ class WooCommerce_Analytics extends Module {
 	}
 
 	/**
-	 * Get the site timezone as a fixed offset.
+	 * Get the site timezone: the named zone when one is set, so each date keeps its own DST offset.
 	 *
 	 * @return DateTimeZone The site timezone.
 	 */
 	protected static function get_site_datetimezone() {
-		return new DateTimeZone( self::format_utc_offset( wc_timezone_offset() ) );
+		return wp_timezone();
 	}
 }
