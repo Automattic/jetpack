@@ -1,11 +1,7 @@
-import { getJetpackExtensionAvailability } from '@automattic/jetpack-shared-extension-utils';
 import { Component } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { CountedTextArea } from './counted-textarea';
 import { withSeoHelper } from './with-seo-helper';
-
-const isSeoEnhancerEnabled =
-	getJetpackExtensionAvailability( 'ai-seo-enhancer' )?.available === true;
 
 class SeoTitlePanel extends Component {
 	onTitleChange = value => {
@@ -13,20 +9,15 @@ class SeoTitlePanel extends Component {
 	};
 
 	render() {
-		const { metaValue } = this.props;
-
-		const placeholder = __( 'Write a title…', 'jetpack' );
-		const enhancerPlaceholder = __(
-			'Enter a clear, keyword-focused title (ideally under 70 characters)',
-			'jetpack'
-		);
+		const { metaValue, action } = this.props;
 
 		return (
 			<CountedTextArea
 				value={ metaValue }
 				onChange={ this.onTitleChange }
 				label={ __( 'SEO Title', 'jetpack' ) }
-				placeholder={ isSeoEnhancerEnabled ? enhancerPlaceholder : placeholder }
+				placeholder={ __( 'Enter a clear, keyword-focused title', 'jetpack' ) }
+				action={ action }
 				suggestedLimit={ 70 }
 				rows={ 2 }
 			/>

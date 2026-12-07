@@ -1,7 +1,8 @@
 import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { act, renderHook } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
-import { dispatch } from '@wordpress/data';
+import { dispatch, select } from '@wordpress/data';
+import { store as noticesStore } from '@wordpress/notices';
 import { store } from '../store';
 import { useSeoModuleSettings } from '../use-seo-module-settings';
 
@@ -38,13 +39,45 @@ describe( 'useSeoModuleSettings', () => {
 		expect( result.current.isEnabled ).toBe( true );
 	} );
 
-	it( 'keeps the toggle off on Simple when WordPress settings ignore the setting', async () => {
-		( isSimpleSite as jest.Mock ).mockReturnValue( true );
-		( apiFetch as unknown as jest.Mock ).mockResolvedValue( {} );
+	it.each( [
+		[ 'WordPress settings on Simple ignore the setting', true, () => Promise.resolve( {} ) ],
+		[ 'the save fails', false, () => Promise.reject( new Error( 'offline' ) ) ],
+	] )( 'puts the setting back and says so when %s', async ( _label, isSimple, respond ) => {
+		( isSimpleSite as jest.Mock ).mockReturnValue( isSimple );
+		( apiFetch as unknown as jest.Mock ).mockImplementation( respond );
 		const { result } = renderHook( () => useSeoModuleSettings() );
 
 		await act( () => result.current.toggleEnhancer( { placement: 'jetpack-sidebar' } ) );
 
 		expect( result.current.isEnabled ).toBe( false );
+		expect( select( noticesStore ).getNotices() ).toEqual(
+			expect.arrayContaining( [
+				expect.objectContaining( {
+					status: 'error',
+					content: 'Couldn’t change Auto Generate. Please try again.',
+				} ),
+			] )
+		);
+	} );
+
+	it( 'shows the new setting while the save is still on its way', async () => {
+		( isSimpleSite as jest.Mock ).mockReturnValue( false );
+		let finishSave: ( value: unknown ) => void;
+		( apiFetch as unknown as jest.Mock ).mockReturnValue(
+			new Promise( resolve => ( finishSave = resolve ) )
+		);
+		const { result } = renderHook( () => useSeoModuleSettings() );
+
+		let saving: Promise< boolean >;
+		act( () => {
+			saving = result.current.toggleEnhancer( { placement: 'jetpack-sidebar' } );
+		} );
+		expect( result.current.isEnabled ).toBe( true );
+
+		await act( async () => {
+			finishSave( { code: 'success' } );
+			await saving;
+		} );
+		expect( result.current.isEnabled ).toBe( true );
 	} );
 } );

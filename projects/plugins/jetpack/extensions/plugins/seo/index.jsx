@@ -1,16 +1,15 @@
 /**
  * External dependencies
  */
-import { LinkPreviewModalWithTrigger } from '@automattic/jetpack-publicize/link-preview';
 import {
 	useModuleStatus,
 	getJetpackExtensionAvailability,
 	getRequiredPlan,
 } from '@automattic/jetpack-shared-extension-utils';
 import { JetpackEditorPanelLogo } from '@automattic/jetpack-shared-extension-utils/components';
-import { PanelBody, PanelRow } from '@wordpress/components';
+import { PanelBody } from '@wordpress/components';
 import { store as coreStore } from '@wordpress/core-data';
-import { useSelect, select as globalSelect, useDispatch } from '@wordpress/data';
+import { useSelect, select as globalSelect } from '@wordpress/data';
 import {
 	PluginDocumentSettingPanel,
 	PluginPrePublishPanel,
@@ -18,24 +17,25 @@ import {
 	store as editorStore,
 } from '@wordpress/editor';
 import { useEffect, useRef } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
-import clsx from 'clsx';
+import { __, sprintf } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */
 import JetpackPluginSidebar from '../../shared/jetpack-plugin-sidebar';
-import { SeoEnhancer } from '../ai-assistant-plugin/components/seo-enhancer';
+import '../ai-assistant-plugin/components/seo-enhancer';
 import { canAutoEnhanceMetadata } from '../ai-assistant-plugin/components/seo-enhancer/can-auto-enhance-metadata';
 import { isAiSeoEnabled } from '../ai-assistant-plugin/components/seo-enhancer/is-ai-seo-enabled';
-import { SeoSummary } from '../ai-assistant-plugin/components/seo-enhancer/seo-summary';
 import { useSeoModuleSettings } from '../ai-assistant-plugin/components/seo-enhancer/use-seo-module-settings';
 import { useSeoRequests } from '../ai-assistant-plugin/components/seo-enhancer/use-seo-requests';
+import AutoGenerateBox from './auto-generate-box';
 import { SeoPlaceholder } from './components/placeholder';
 import { SeoSkeletonLoader } from './components/skeleton-loader';
 import SeoDescriptionPanel from './description-panel';
+import GenerateAllBox from './generate-all-box';
+import ImageAltText from './image-alt-text';
 import SeoNoindexPanel from './noindex-panel';
 import SeoSchemaPanel from './schema-panel';
-import { showSeoSection } from './show-seo-section';
+import SeoGenerateMenu from './seo-generate-menu';
 import SeoTitlePanel from './title-panel';
 import './editor.scss';
 
@@ -50,8 +50,6 @@ const isSeoEnhancerAvailable =
 	supportsPublishSidebar;
 
 const canHaveAutoEnhance = canAutoEnhanceMetadata();
-
-const hideAutoEnhanceToggle = ! canHaveAutoEnhance;
 
 // The AI SEO feature covers manual and automatic generation alike (host and
 // master gates folded in server-side); with it off the enhancer is not
@@ -87,6 +85,41 @@ const SeoAutoEnhance = () => {
 	return null;
 };
 
+// The same panel in every placement: generation first, then the fields it fills, then
+// the settings AI never touches.
+const SeoPanelContent = ( { placement } ) => {
+	const canUseJetpackAi =
+		isSeoEnhancerAvailable && ! getRequiredPlan( 'ai-seo-enhancer' ) && isAiSeoFeatureEnabled;
+
+	const renderMenu = ( feature, label ) =>
+		isAiSeoFeatureEnabled && (
+			<SeoGenerateMenu
+				features={ [ feature ] }
+				canUseJetpackAi={ canUseJetpackAi }
+				placement={ placement }
+				// translators: %s: the field to generate, e.g. "SEO title".
+				ariaLabel={ sprintf( __( 'Generate: %s', 'jetpack' ), label ) }
+			/>
+		);
+
+	return (
+		<div className="jetpack-seo-panel__content">
+			{ isAiSeoFeatureEnabled && (
+				<GenerateAllBox placement={ placement } canUseJetpackAi={ canUseJetpackAi } />
+			) }
+			<SeoTitlePanel action={ renderMenu( 'seo-title', __( 'SEO title', 'jetpack' ) ) } />
+			<SeoDescriptionPanel
+				action={ renderMenu( 'seo-meta-description', __( 'SEO description', 'jetpack' ) ) }
+			/>
+			<ImageAltText action={ renderMenu( 'images-alt-text', __( 'Image alt text', 'jetpack' ) ) } />
+			{ canUseJetpackAi && canHaveAutoEnhance && <AutoGenerateBox placement={ placement } /> }
+			<hr className="jetpack-seo-panel__divider" />
+			<SeoNoindexPanel />
+			<SeoSchemaPanel />
+		</div>
+	);
+};
+
 const Seo = () => {
 	const { isLoadingModules, isChangingStatus, isModuleActive, changeStatus } =
 		useModuleStatus( 'seo-tools' );
@@ -96,19 +129,11 @@ const Seo = () => {
 
 		return postTypeObject?.viewable;
 	}, [] );
-	const { closePublishSidebar } = useDispatch( editorStore );
-
-	const handleSummaryEdit = async () => {
-		await closePublishSidebar();
-		showSeoSection();
-	};
 
 	// If the post type is not viewable, do not render my plugin.
 	if ( ! isViewable ) {
 		return null;
 	}
-
-	const hasRequiredPlanForEnhancer = ! getRequiredPlan( 'ai-seo-enhancer' );
 
 	if ( ! isModuleActive ) {
 		const moduleInactiveContent = isLoadingModules ? (
@@ -150,57 +175,15 @@ const Seo = () => {
 		initialOpen: isSeoEnhancerAvailable && isAiSeoFeatureEnabled,
 	};
 
-	// TODO: remove all code related to the SeoAssistantWizard if it's a no-go
 	return (
 		<>
 			<JetpackPluginSidebar>
-				<PanelBody title={ __( 'Optimize SEO', 'jetpack' ) } className="jetpack-seo-panel">
-					{ isSeoEnhancerAvailable && hasRequiredPlanForEnhancer && isAiSeoFeatureEnabled && (
-						<SeoEnhancer
-							placement="jetpack-sidebar"
-							hideAutoEnhanceToggle={ hideAutoEnhanceToggle }
-						/>
-					) }
-					<PanelRow
-						className={ clsx( {
-							'jetpack-seo-sidebar__feature-section':
-								isSeoEnhancerAvailable && isAiSeoFeatureEnabled,
-						} ) }
-					>
-						<SeoTitlePanel />
-					</PanelRow>
-					<PanelRow
-						className={ clsx( {
-							'jetpack-seo-sidebar__feature-section':
-								isSeoEnhancerAvailable && isAiSeoFeatureEnabled,
-						} ) }
-					>
-						<SeoDescriptionPanel />
-					</PanelRow>
-					<PanelRow
-						className={ clsx( {
-							'jetpack-seo-sidebar__feature-section':
-								isSeoEnhancerAvailable && isAiSeoFeatureEnabled,
-						} ) }
-					>
-						<LinkPreviewModalWithTrigger />
-					</PanelRow>
-					<PanelRow
-						className={ clsx( {
-							'jetpack-seo-sidebar__feature-section':
-								isSeoEnhancerAvailable && isAiSeoFeatureEnabled,
-						} ) }
-					>
-						<SeoNoindexPanel />
-					</PanelRow>
-					<PanelRow
-						className={ clsx( {
-							'jetpack-seo-sidebar__feature-section':
-								isSeoEnhancerAvailable && isAiSeoFeatureEnabled,
-						} ) }
-					>
-						<SeoSchemaPanel />
-					</PanelRow>
+				<PanelBody
+					title={ __( 'Optimize SEO', 'jetpack' ) }
+					icon={ <JetpackEditorPanelLogo /> }
+					className="jetpack-seo-panel"
+				>
+					<SeoPanelContent placement="jetpack-sidebar" />
 				</PanelBody>
 			</JetpackPluginSidebar>
 
@@ -210,59 +193,19 @@ const Seo = () => {
 				name="jetpack-seo"
 				icon={ <JetpackEditorPanelLogo /> }
 			>
-				{ isSeoEnhancerAvailable && hasRequiredPlanForEnhancer && isAiSeoFeatureEnabled && (
-					<SeoEnhancer
-						placement="document-settings"
-						hideAutoEnhanceToggle={ hideAutoEnhanceToggle }
-					/>
-				) }
-				<PanelRow>
-					<SeoTitlePanel />
-				</PanelRow>
-				<PanelRow>
-					<SeoDescriptionPanel />
-				</PanelRow>
-				<PanelRow>
-					<LinkPreviewModalWithTrigger />
-				</PanelRow>
-				<PanelRow>
-					<SeoNoindexPanel />
-				</PanelRow>
-				<PanelRow>
-					<SeoSchemaPanel />
-				</PanelRow>
+				<SeoPanelContent placement="document-settings" />
 			</PluginDocumentSettingPanel>
 
 			<PluginPrePublishPanel { ...jetpackSeoPublishPanelsProps }>
 				<div className="jetpack-seo-panel">
-					{ isSeoEnhancerAvailable && hasRequiredPlanForEnhancer && isAiSeoFeatureEnabled && (
-						<SeoEnhancer
-							placement="jetpack-prepublish-sidebar"
-							hideAutoEnhanceToggle={ hideAutoEnhanceToggle }
-						/>
-					) }
-					<PanelRow>
-						<SeoTitlePanel />
-					</PanelRow>
-					<PanelRow>
-						<SeoDescriptionPanel />
-					</PanelRow>
-					<PanelRow>
-						<LinkPreviewModalWithTrigger />
-					</PanelRow>
-					<PanelRow>
-						<SeoNoindexPanel />
-					</PanelRow>
-					<PanelRow>
-						<SeoSchemaPanel />
-					</PanelRow>
+					<SeoPanelContent placement="jetpack-prepublish-sidebar" />
 				</div>
 			</PluginPrePublishPanel>
 
 			{ isSeoEnhancerAvailable && isAiSeoFeatureEnabled && (
 				<PluginPostPublishPanel { ...jetpackSeoPublishPanelsProps }>
 					<div className="jetpack-seo-panel">
-						<SeoSummary onEdit={ handleSummaryEdit } />
+						<SeoPanelContent placement="jetpack-postpublish-sidebar" />
 					</div>
 				</PluginPostPublishPanel>
 			) }

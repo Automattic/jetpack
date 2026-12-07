@@ -11,13 +11,14 @@ import {
 import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
 import { select as globalSelect, useDispatch, useSelect } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
-import { useCallback, useState } from '@wordpress/element';
+import { useCallback } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import debugFactory from 'debug';
 /**
  * Internal dependencies
  */
 import { preprocessImageContent } from '../../../../blocks/ai-assistant/extensions/lib/preprocess-image-content';
+import { FEATURES } from './constants';
 import { store } from './store';
 /**
  * Types
@@ -25,6 +26,8 @@ import { store } from './store';
 import type { PromptType } from './types';
 import type { Block } from '@automattic/jetpack-ai-client';
 const debug = debugFactory( 'seo-enhancer:use-seo-requests' );
+
+type Trigger = 'manual' | 'auto';
 
 const parseResponse = ( response: string ) => {
 	const parsedResponse: {
@@ -46,18 +49,12 @@ export const useSeoRequests = () => {
 	const { updateBlockAttributes } = useDispatch( 'core/block-editor' );
 	const postId = useSelect( select => select( editorStore ).getCurrentPostId(), [] );
 	const { getPostContent } = usePostContent();
-	const { isBusy, enabledFeatures } = useSelect( select => {
-		const busy = select( store ).isBusy();
-		const features = select( store ).getEnabledFeatures();
-
-		return { isBusy: busy, enabledFeatures: features };
-	}, [] );
+	const isBusy = useSelect( select => select( store ).isBusy(), [] );
 	const { setBusy, setTitleBusy, setDescriptionBusy } = useDispatch( store );
 	const { isImageBusy, hasImageFailed } = useSelect( select => select( store ), [] );
 	const { setImageBusy, setImageFailed } = useDispatch( store );
 	const { createInfoNotice } = useDispatch( 'core/notices' );
 	const { increaseRequestsCount, dequeueAsyncRequest, requireUpgrade } = useAiFeature();
-	const [ triggerType, setTriggerType ] = useState< 'manual' | 'auto' >( null );
 
 	const request = useCallback(
 		async ( type: PromptType, block?: Block, useBase64Image: boolean = false ) => {
@@ -105,7 +102,7 @@ export const useSeoRequests = () => {
 	);
 
 	const updateTitle = useCallback(
-		async ( force: boolean = false ) => {
+		async ( force: boolean = false, trigger: Trigger = 'manual' ) => {
 			const hasTitle =
 				!! globalSelect( editorStore ).getEditedPostAttribute( 'meta' )?.jetpack_seo_html_title;
 
@@ -124,7 +121,7 @@ export const useSeoRequests = () => {
 					} );
 				}
 
-				if ( triggerType === 'auto' && globalSelect( editorStore ).isCurrentPostPublished() ) {
+				if ( trigger === 'auto' && globalSelect( editorStore ).isCurrentPostPublished() ) {
 					return false;
 				}
 
@@ -142,11 +139,11 @@ export const useSeoRequests = () => {
 				setTitleBusy( false );
 			}
 		},
-		[ setTitleBusy, request, editPost, tracks, triggerType ]
+		[ setTitleBusy, request, editPost, tracks ]
 	);
 
 	const updateDescription = useCallback(
-		async ( force: boolean = false ) => {
+		async ( force: boolean = false, trigger: Trigger = 'manual' ) => {
 			const hasDescription =
 				!! globalSelect( editorStore ).getEditedPostAttribute( 'meta' )?.advanced_seo_description;
 
@@ -165,7 +162,7 @@ export const useSeoRequests = () => {
 					} );
 				}
 
-				if ( triggerType === 'auto' && globalSelect( editorStore ).isCurrentPostPublished() ) {
+				if ( trigger === 'auto' && globalSelect( editorStore ).isCurrentPostPublished() ) {
 					return false;
 				}
 
@@ -183,11 +180,11 @@ export const useSeoRequests = () => {
 				setDescriptionBusy( false );
 			}
 		},
-		[ setDescriptionBusy, request, editPost, tracks, triggerType ]
+		[ setDescriptionBusy, request, editPost, tracks ]
 	);
 
 	const updateAltText = useCallback(
-		async ( block: Block, useBase64Image: boolean = false ) => {
+		async ( block: Block, useBase64Image: boolean = false, trigger: Trigger = 'manual' ) => {
 			if ( requireUpgrade ) {
 				debug( 'Upgrade required, skipping' );
 				return null;
@@ -213,7 +210,7 @@ export const useSeoRequests = () => {
 
 				const altText = parseResponse( response ).texts?.[ 0 ];
 
-				if ( triggerType === 'auto' && globalSelect( editorStore ).isCurrentPostPublished() ) {
+				if ( trigger === 'auto' && globalSelect( editorStore ).isCurrentPostPublished() ) {
 					setImageBusy( block.clientId, false );
 					return false;
 				}
@@ -229,7 +226,7 @@ export const useSeoRequests = () => {
 				// If the image URL is invalid, try again with a base64 image.
 				if ( error?.message.includes( 'The image URL is invalid' ) && ! useBase64Image ) {
 					debug( 'Retrying with base64 image' );
-					return updateAltText( block, true );
+					return updateAltText( block, true, trigger );
 				}
 
 				if ( error?.code !== 'fetch_error' ) {
@@ -249,18 +246,19 @@ export const useSeoRequests = () => {
 			increaseRequestsCount,
 			updateBlockAttributes,
 			setImageFailed,
-			triggerType,
 		]
 	);
 
 	const updateAltTexts = useCallback(
-		async ( force: boolean = false ) => {
+		async ( force: boolean = false, trigger: Trigger = 'manual' ) => {
 			const imageBlocks = getAllBlocks().filter( block => block.name === 'core/image' );
 			const imageBlocksWithoutAltText = imageBlocks.filter( block => ! block.attributes.alt );
-			const blocks = force ? imageBlocks : imageBlocksWithoutAltText;
+			// Asked to redo when nothing is missing means redo them all.
+			const blocks =
+				force && imageBlocksWithoutAltText.length === 0 ? imageBlocks : imageBlocksWithoutAltText;
 
 			const promises = blocks.map( async block => {
-				return await updateAltText( block );
+				return await updateAltText( block, false, trigger );
 			} );
 
 			return await Promise.all( promises );
@@ -269,43 +267,32 @@ export const useSeoRequests = () => {
 	);
 
 	const updateSeoData = useCallback(
-		async ( { trigger = 'manual' }: { trigger?: 'manual' | 'auto' } = {} ) => {
+		async ( {
+			trigger = 'manual',
+			features = FEATURES,
+		}: { trigger?: Trigger; features?: PromptType[] } = {} ) => {
+			// Auto fills every empty field. Manual redoes the chosen fields, filled or not.
+			const chosen = trigger === 'auto' ? FEATURES : features;
+			const force = trigger === 'manual';
 			const promises = [];
 			setBusy( true );
-			setTriggerType( trigger );
 
-			const trackData = {
-				trigger,
-				seo_title: false,
-				seo_meta_description: false,
-				images_alt_text: false,
-			};
-
-			if ( trigger === 'auto' ) {
-				promises.push( updateTitle() );
-				promises.push( updateDescription() );
-				promises.push( updateAltTexts() );
-				trackData.seo_title = true;
-				trackData.seo_meta_description = true;
-				trackData.images_alt_text = true;
-			} else {
-				enabledFeatures.forEach( feature => {
-					if ( feature === 'seo-title' ) {
-						promises.push( updateTitle() );
-						trackData.seo_title = true;
-					}
-					if ( feature === 'seo-meta-description' ) {
-						promises.push( updateDescription() );
-						trackData.seo_meta_description = true;
-					}
-					if ( feature === 'images-alt-text' ) {
-						promises.push( updateAltTexts() );
-						trackData.images_alt_text = true;
-					}
-				} );
+			if ( chosen.includes( 'seo-title' ) ) {
+				promises.push( updateTitle( force, trigger ) );
+			}
+			if ( chosen.includes( 'seo-meta-description' ) ) {
+				promises.push( updateDescription( force, trigger ) );
+			}
+			if ( chosen.includes( 'images-alt-text' ) ) {
+				promises.push( updateAltTexts( force, trigger ) );
 			}
 
-			tracks.recordEvent( 'jetpack_seo_enhancer_trigger', trackData );
+			tracks.recordEvent( 'jetpack_seo_enhancer_trigger', {
+				trigger,
+				seo_title: chosen.includes( 'seo-title' ),
+				seo_meta_description: chosen.includes( 'seo-meta-description' ),
+				images_alt_text: chosen.includes( 'images-alt-text' ),
+			} );
 
 			const result = ( await Promise.all( promises ) ).flat();
 			setBusy( false );
@@ -315,15 +302,7 @@ export const useSeoRequests = () => {
 				createInfoNotice( __( 'SEO metadata added', 'jetpack' ), { type: 'snackbar' } );
 			}
 		},
-		[
-			setBusy,
-			enabledFeatures,
-			createInfoNotice,
-			updateTitle,
-			updateDescription,
-			updateAltTexts,
-			tracks,
-		]
+		[ setBusy, createInfoNotice, updateTitle, updateDescription, updateAltTexts, tracks ]
 	);
 
 	return { updateSeoData, updateAltText, isBusy };

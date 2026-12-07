@@ -12,7 +12,8 @@ let mockEnhancerRequiresPlan = false;
 let mockSeoRequiresPlan = false;
 let mockIsWpcomPlatform = false;
 let mockCanAutoEnhance = true;
-const mockEnhancer = jest.fn( () => null );
+let mockAiSeoEnabled = true;
+const mockMenu = jest.fn( () => null );
 let mockIsModuleActive = true;
 let mockPublishSidebarOpen = false;
 const mockUpdateSeoData = jest.fn();
@@ -25,12 +26,7 @@ jest.mock( '../../ai-assistant-plugin/components/seo-enhancer/use-seo-requests',
 	useSeoRequests: ( ...args ) => mockUseSeoRequests( ...args ),
 } ) );
 
-jest.mock( '../../ai-assistant-plugin/components/seo-enhancer', () => ( {
-	SeoEnhancer: props => mockEnhancer( props ),
-} ) );
-jest.mock( '../../ai-assistant-plugin/components/seo-enhancer/seo-summary', () => ( {
-	SeoSummary: () => null,
-} ) );
+jest.mock( '../../ai-assistant-plugin/components/seo-enhancer', () => ( {} ) );
 jest.mock( '../../ai-assistant-plugin/components/seo-enhancer/use-seo-module-settings', () => ( {
 	useSeoModuleSettings: () => ( { isEnabled: true, isToggling: false } ),
 } ) );
@@ -38,7 +34,7 @@ jest.mock( '../../ai-assistant-plugin/components/seo-enhancer/can-auto-enhance-m
 	canAutoEnhanceMetadata: () => mockCanAutoEnhance,
 } ) );
 jest.mock( '../../ai-assistant-plugin/components/seo-enhancer/is-ai-seo-enabled', () => ( {
-	isAiSeoEnabled: () => true,
+	isAiSeoEnabled: () => mockAiSeoEnabled,
 } ) );
 
 jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
@@ -55,9 +51,6 @@ jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
 } ) );
 jest.mock( '@automattic/jetpack-shared-extension-utils/components', () => ( {
 	JetpackEditorPanelLogo: () => null,
-} ) );
-jest.mock( '@automattic/jetpack-publicize/link-preview', () => ( {
-	LinkPreviewModalWithTrigger: () => null,
 } ) );
 jest.mock( '@automattic/jetpack-script-data', () => ( {
 	isWpcomPlatformSite: () => mockIsWpcomPlatform,
@@ -84,7 +77,6 @@ jest.mock( '@wordpress/data', () => {
 	const mocks = {
 		select: store => stores[ store ] ?? actual.select( store ),
 		useSelect: selector => selector( store => stores[ store ] ?? actual.select( store ) ),
-		useDispatch: () => ( { editPost: jest.fn(), closePublishSidebar: jest.fn() } ),
 	};
 	// Keep the real registry so @wordpress/components' own stores still work.
 	return new Proxy( actual, {
@@ -100,13 +92,31 @@ jest.mock(
 		( { children } ) =>
 			children
 );
-jest.mock( '../title-panel', () => () => <span>Manual title settings</span> );
-jest.mock( '../description-panel', () => () => null );
+jest.mock( '../title-panel', () => ( { action } ) => (
+	<span>
+		Manual title settings
+		{ action }
+	</span>
+) );
+jest.mock(
+	'../description-panel',
+	() =>
+		( { action } ) =>
+			action
+);
+jest.mock(
+	'../image-alt-text',
+	() =>
+		( { action } ) =>
+			action
+);
+jest.mock( '../seo-generate-menu', () => props => mockMenu( props ) );
+jest.mock( '../generate-all-box', () => () => <span>Generate all box</span> );
+jest.mock( '../auto-generate-box', () => () => <span>Auto Generate box</span> );
 jest.mock( '../noindex-panel', () => () => null );
 jest.mock( '../schema-panel', () => () => null );
 jest.mock( '../components/placeholder', () => ( { SeoPlaceholder: () => null } ) );
 jest.mock( '../components/skeleton-loader', () => ( { SeoSkeletonLoader: () => null } ) );
-jest.mock( '../show-seo-section', () => ( { showSeoSection: jest.fn() } ) );
 
 // The AI gates are module-scope constants, so the module is re-evaluated per case.
 const renderSeo = () => {
@@ -121,7 +131,8 @@ describe( 'Seo panel', () => {
 	beforeEach( () => {
 		mockUseSeoRequests.mockClear();
 		mockUpdateSeoData.mockClear();
-		mockEnhancer.mockClear();
+		mockMenu.mockClear();
+		mockAiSeoEnabled = true;
 		mockEnhancerAvailable = false;
 		mockEnhancerRequiresPlan = false;
 		mockSeoRequiresPlan = false;
@@ -140,8 +151,11 @@ describe( 'Seo panel', () => {
 
 		renderSeo();
 
-		expect( screen.getAllByText( 'Manual title settings' ) ).toHaveLength( 3 );
-		expect( mockEnhancer ).not.toHaveBeenCalled();
+		expect( screen.getAllByText( 'Manual title settings' ) ).toHaveLength( 4 );
+		expect( mockMenu ).toHaveBeenCalled();
+		for ( const [ props ] of mockMenu.mock.calls ) {
+			expect( props.canUseJetpackAi ).toBe( false );
+		}
 	} );
 
 	it( 'does not reach the AI feature when the SEO enhancer is unavailable', () => {
@@ -181,18 +195,27 @@ describe( 'Seo panel', () => {
 	} );
 
 	it.each( [
-		[ 'hides the auto-generate toggle where auto mode cannot run', false ],
-		[ 'shows the auto-generate toggle where auto mode can run', true ],
-	] )( '%s', ( _label, canAutoEnhance ) => {
+		[ 'leaves out the Auto Generate box where auto mode cannot run', false, 0 ],
+		[ 'shows the Auto Generate box in every placement where auto mode can run', true, 4 ],
+	] )( '%s', ( _label, canAutoEnhance, boxes ) => {
 		mockEnhancerAvailable = true;
 		mockCanAutoEnhance = canAutoEnhance;
 
 		renderSeo();
 
-		expect( mockEnhancer ).toHaveBeenCalled();
-		for ( const [ props ] of mockEnhancer.mock.calls ) {
-			expect( props.hideAutoEnhanceToggle ).toBe( ! canAutoEnhance );
-		}
+		expect( screen.queryAllByText( 'Auto Generate box' ) ).toHaveLength( boxes );
+	} );
+
+	it( 'keeps the fields but offers no generation when AI SEO is turned off', () => {
+		mockEnhancerAvailable = true;
+		mockAiSeoEnabled = false;
+
+		renderSeo();
+
+		expect( screen.getAllByText( 'Manual title settings' ) ).toHaveLength( 3 );
+		expect( screen.queryByText( 'Generate all box' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Auto Generate box' ) ).not.toBeInTheDocument();
+		expect( mockMenu ).not.toHaveBeenCalled();
 	} );
 
 	it( 'generates metadata once when the pre-publish sidebar opens', () => {

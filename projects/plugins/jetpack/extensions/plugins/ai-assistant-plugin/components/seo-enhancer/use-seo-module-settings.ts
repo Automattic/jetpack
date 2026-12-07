@@ -6,6 +6,8 @@ import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
 import apiFetch from '@wordpress/api-fetch';
 import { useSelect, useDispatch } from '@wordpress/data';
 import { useCallback } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
+import { store as noticesStore } from '@wordpress/notices';
 import debugFactory from 'debug';
 /**
  * Internal dependencies
@@ -22,14 +24,13 @@ export const useSeoModuleSettings = () => {
 	const isToggling = useSelect( select => select( store ).isTogglingAutoEnhance(), [] );
 	const setIsToggling = useDispatch( store ).setIsTogglingAutoEnhance;
 	const setIsEnabled = useDispatch( store ).setIsAutoEnhanceEnabled;
+	const { createErrorNotice } = useDispatch( noticesStore );
 
 	const toggleEnhancer = useCallback(
-		async ( {
-			placement,
-		}: {
-			placement: 'jetpack-sidebar' | 'document-settings' | 'jetpack-prepublish-sidebar';
-		} ) => {
+		async ( { placement }: { placement: string } ) => {
 			setIsToggling( true );
+			// Show the new state at once; a failed save puts the old one back.
+			setIsEnabled( ! isEnabled );
 			try {
 				const isSimple = isSimpleSite();
 				const response = await apiFetch< { ai_seo_enhancer_enabled?: boolean } >( {
@@ -46,19 +47,24 @@ export const useSeoModuleSettings = () => {
 					toggled: ! isEnabled ? 'on' : 'off',
 					placement,
 				} );
-				setIsEnabled( ! isEnabled );
+				return true;
 			} catch ( error ) {
+				setIsEnabled( isEnabled );
+				createErrorNotice( __( 'Couldn’t change Auto Generate. Please try again.', 'jetpack' ), {
+					type: 'snackbar',
+				} );
 				debug( 'Error toggling SEO enhancer', error );
 				tracks.recordEvent( 'jetpack_seo_enhancer_toggle_error', {
 					toggled: ! isEnabled ? 'on' : 'off',
 					error: error?.message,
 					placement,
 				} );
+				return false;
 			} finally {
 				setIsToggling( false );
 			}
 		},
-		[ isEnabled, setIsEnabled, setIsToggling, tracks ]
+		[ isEnabled, setIsEnabled, setIsToggling, tracks, createErrorNotice ]
 	);
 
 	return {

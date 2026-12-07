@@ -1,33 +1,39 @@
+import { LinkPreviewModalWithTrigger } from '@automattic/jetpack-publicize/link-preview';
 import { TextareaControl } from '@wordpress/components';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
-export const CountedTextArea = ( { suggestedLimit, value, label, ...inputProps } ) => {
-	const help =
-		! suggestedLimit || value.length <= suggestedLimit
-			? sprintf(
-					/* translators: %d: the number of characters in a sentence. */
-					_n( '%d character', '%d characters', value.length, 'jetpack' ),
-					value.length
-				)
-			: sprintf(
-					/* translators: %1$d: suggested character limit, %2$d: number of characters in a sentence. */
-					__(
-						'It is recommended to use less than %1$d characters in this field. (%2$d/%1$d)',
-						'jetpack'
-					),
-					suggestedLimit,
-					value.length
-				);
-
-	return (
-		<div className="jetpack-seo-message-box">
-			<TextareaControl
-				__nextHasNoMarginBottom={ true }
-				label={ label }
-				help={ help }
-				value={ value }
-				{ ...inputProps }
+export const CountedTextArea = ( { suggestedLimit, value, label, action, ...inputProps } ) => (
+	<div className="jetpack-seo-field jetpack-seo-message-box">
+		<div className="jetpack-seo-field__header">
+			<span className="jetpack-seo-field__label" aria-hidden="true">
+				{ label }
+			</span>
+			{ action }
+		</div>
+		<TextareaControl
+			__nextHasNoMarginBottom={ true }
+			label={ label }
+			hideLabelFromVision
+			value={ value }
+			{ ...inputProps }
+		/>
+		<div className="jetpack-seo-field__footer">
+			<span>
+				{ sprintf(
+					/* translators: %1$d: number of characters typed. %2$d: suggested character limit. */
+					__( '%1$d of %2$d characters', 'jetpack' ),
+					value.length,
+					suggestedLimit
+				) }
+			</span>
+			<LinkPreviewModalWithTrigger
+				triggerButtonProps={ {
+					variant: 'link',
+					size: 'default',
+					className: 'jetpack-seo-field__preview',
+					children: __( 'Preview', 'jetpack' ),
+				} }
 			/>
 		</div>
-	);
-};
+	</div>
+);

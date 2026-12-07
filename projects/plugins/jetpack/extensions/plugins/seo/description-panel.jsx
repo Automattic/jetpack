@@ -1,11 +1,7 @@
-import { getJetpackExtensionAvailability } from '@automattic/jetpack-shared-extension-utils';
 import { Component } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { CountedTextArea } from './counted-textarea';
 import { withSeoHelper } from './with-seo-helper';
-
-const isSeoEnhancerEnabled =
-	getJetpackExtensionAvailability( 'ai-seo-enhancer' )?.available === true;
 
 class SeoDescriptionPanel extends Component {
 	onMessageChange = value => {
@@ -13,20 +9,15 @@ class SeoDescriptionPanel extends Component {
 	};
 
 	render() {
-		const { metaValue } = this.props;
-
-		const placeholder = __( 'Write a description…', 'jetpack' );
-		const enhancerPlaceholder = __(
-			'Add a compelling, keyword-rich summary that appears in search results (ideally under 156 characters)',
-			'jetpack'
-		);
+		const { metaValue, action } = this.props;
 
 		return (
 			<CountedTextArea
 				value={ metaValue }
 				onChange={ this.onMessageChange }
 				label={ __( 'SEO Description', 'jetpack' ) }
-				placeholder={ isSeoEnhancerEnabled ? enhancerPlaceholder : placeholder }
+				placeholder={ __( 'Add a summary that appears in search results', 'jetpack' ) }
+				action={ action }
 				suggestedLimit={ 156 }
 				rows={ 4 }
 			/>
