@@ -1624,6 +1624,8 @@ function ExpandedDetails( {
 	const detailsLinkRef = useRef( null );
 	const transferOwnershipRef = useRef( null );
 	const transferredRef = useRef( false );
+	// The server decides; an older one sends no answer, so only the owner is offered it, as before.
+	const canOfferTransfer = Boolean( viewer ) && ( canChangeOwner ?? viewer.isOwner );
 	const confirmTriggerRef = useRef( null );
 	const disconnectAccountRef = useRef( null );
 
@@ -1664,8 +1666,7 @@ function ExpandedDetails( {
 									// The links right-align themselves; an alignment prop here would fight the mobile reset.
 									VStack,
 									{ spacing: 1 },
-									// An older server sends no answer, so only the owner is offered it, as before.
-									( canChangeOwner ?? viewer.isOwner )
+									canOfferTransfer
 										? createElement(
 												Button,
 												{
@@ -1827,10 +1828,12 @@ function ExpandedDetails( {
 						setIsDisconnectUserOpen( false );
 						focusWhenReady( disconnectAccountRef.current );
 					},
-					onTransferOwnership: () => {
-						setIsDisconnectUserOpen( false );
-						setIsTransferOpen( true );
-					},
+					onTransferOwnership: canOfferTransfer
+						? () => {
+								setIsDisconnectUserOpen( false );
+								setIsTransferOpen( true );
+							}
+						: undefined,
 				} )
 			: null,
 		isTransferOpen

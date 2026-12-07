@@ -115,6 +115,9 @@ const ManageConnectionDialog = ( {
 		( select: StoreSelector ) => select( STORE_ID ).getCanChangeOwner() as boolean | null,
 		[]
 	);
+	// The server decides; an older one sends no answer, so only the owner is offered it, as before.
+	const canOfferTransfer =
+		isCurrentUserConnected && ( canChangeOwner ?? ( isCurrentUserAdmin && isCurrentUserOwner ) );
 
 	// Map the connected user into the shape DisconnectDialog expects. Memoized so a
 	// fresh object literal each render doesn't re-fire the dialog's analytics effect.
@@ -223,19 +226,15 @@ const ManageConnectionDialog = ( {
 									trackingPlacement={ placement }
 								/>
 							) }
-							{ ! transferView &&
-								isCurrentUserAdmin &&
-								isCurrentUserConnected &&
-								// An older server sends no answer, so only the owner is offered it, as before.
-								( canChangeOwner ?? isCurrentUserOwner ) && (
-									<ManageConnectionActionCard
-										title={ __( 'Transfer ownership to another admin', 'jetpack-connection-js' ) }
-										onClick={ openTransferDialog }
-										key="transfer"
-										action="transfer"
-										disabled={ isTransferring }
-									/>
-								) }
+							{ ! transferView && canOfferTransfer && (
+								<ManageConnectionActionCard
+									title={ __( 'Transfer ownership to another admin', 'jetpack-connection-js' ) }
+									onClick={ openTransferDialog }
+									key="transfer"
+									action="transfer"
+									disabled={ isTransferring }
+								/>
+							) }
 							{ ! transferView && isCurrentUserConnected && (
 								<ManageConnectionActionCard
 									title={ __( 'Disconnect my user account', 'jetpack-connection-js' ) }
@@ -282,7 +281,7 @@ const ManageConnectionDialog = ( {
 								apiRoot={ apiRoot }
 								apiNonce={ apiNonce }
 								onUnlinked={ handleUnlinked }
-								onTransferOwnership={ openTransferFromOwnerDialog }
+								onTransferOwnership={ canOfferTransfer ? openTransferFromOwnerDialog : undefined }
 								context={ context }
 								placement={ placement }
 							/>
