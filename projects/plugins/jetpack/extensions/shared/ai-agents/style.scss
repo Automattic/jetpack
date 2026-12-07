@@ -1,15 +1,18 @@
 $jetpack-ai-agents-blue: var(--wp-admin-theme-color, #3858e9);
 $jetpack-ai-agents-logo-size: 40px;
 
-.jetpack-ai-generate-menu__trigger {
+// Doubled selectors outrank the component library's own single-class rules.
+.jetpack-ai-generate-menu__trigger.jetpack-ai-generate-menu__trigger {
+	flex: none;
 	gap: 4px;
+	padding-inline: 4px;
 	font-weight: 400;
 }
 
-.jetpack-ai-generate-menu__popup {
+.jetpack-ai-generate-menu__popup.jetpack-ai-generate-menu__popup {
 	inline-size: 224px;
 
-	&--wide {
+	&.jetpack-ai-generate-menu__popup--wide {
 		inline-size: 248px;
 	}
 }
@@ -20,10 +23,19 @@ $jetpack-ai-agents-logo-size: 40px;
 	block-size: 16px;
 }
 
-.jetpack-ai-generate-menu__connect {
+.jetpack-ai-generate-menu__brand-icon {
+	color: $jetpack-ai-agents-blue;
+}
+
+.jetpack-ai-generate-menu__connect.jetpack-ai-generate-menu__connect {
+	min-block-size: 24px;
 	font-size: 11px;
+	line-height: 16px;
 	color: #50575e;
-	text-decoration: underline;
+
+	u {
+		color: #1e1e1e;
+	}
 }
 
 .jetpack-ai-connect-agent-box {

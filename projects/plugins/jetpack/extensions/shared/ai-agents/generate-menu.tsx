@@ -1,3 +1,4 @@
+import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { chevronDown, copy } from '@wordpress/icons';
 import { Button, Icon, Menu, VisuallyHidden } from '@wordpress/ui';
@@ -120,7 +121,12 @@ export default function GenerateMenu( {
 					<Menu.Item
 						disabled={ disabled || ! isAgentReady }
 						onClick={ () => send( 'wordpress-agent', tasks ) }
-						prefix={ <Menu.PrefixIcon icon={ bigSkyIcon } /> }
+						prefix={
+							<Menu.PrefixIcon
+								className="jetpack-ai-generate-menu__brand-icon"
+								icon={ bigSkyIcon }
+							/>
+						}
 					>
 						<Menu.ItemLabel>
 							{ /* translators: "WordPress Agent" is a product name. */ }
@@ -132,7 +138,12 @@ export default function GenerateMenu( {
 					<Menu.Item
 						disabled={ disabled || isJetpackAiDisabled }
 						onClick={ generateWithJetpackAi }
-						prefix={ <Menu.PrefixIcon icon={ sparkleFilled } /> }
+						prefix={
+							<Menu.PrefixIcon
+								className="jetpack-ai-generate-menu__brand-icon"
+								icon={ sparkleFilled }
+							/>
+						}
 					>
 						<Menu.ItemLabel>
 							{ /* translators: "Jetpack AI" is a product name. */ }
@@ -169,7 +180,11 @@ export default function GenerateMenu( {
 							openInNewTab
 							onClick={ () => record( 'connect', tasks ) }
 						>
-							<Menu.ItemLabel>{ __( 'Not connected yet? Connect', 'jetpack' ) }</Menu.ItemLabel>
+							<Menu.ItemLabel>
+								{ createInterpolateElement( __( 'Not connected yet? <u>Connect</u>', 'jetpack' ), {
+									u: <u />,
+								} ) }
+							</Menu.ItemLabel>
 						</Menu.LinkItem>
 					</>
 				) }
