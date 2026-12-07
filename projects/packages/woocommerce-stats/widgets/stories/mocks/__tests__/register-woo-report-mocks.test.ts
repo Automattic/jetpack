@@ -9,6 +9,7 @@ import { fetchReportBookings } from '../../../../src/reports/api/report-bookings
 import { fetchReportConversionRate } from '../../../../src/reports/api/report-conversion-rate-fetch';
 import { fetchReportCouponsByDate } from '../../../../src/reports/api/report-coupons-by-date-fetch';
 import { fetchReportCoupons } from '../../../../src/reports/api/report-coupons-fetch';
+import { fetchReportCustomersByDate } from '../../../../src/reports/api/report-customers-by-date-fetch';
 import { fetchReportCustomers } from '../../../../src/reports/api/report-customers-fetch';
 import { fetchReportOrders } from '../../../../src/reports/api/report-orders-fetch';
 import { fetchReportProducts } from '../../../../src/reports/api/report-products-fetch';
@@ -411,6 +412,53 @@ it.each( [
 	);
 } );
 
+describe( 'customers by date report', () => {
+	const customersParams = ( reportWindow: ReportWindow ) => ( {
+		...reportWindow,
+		interval: STORY_PARAMS.interval,
+	} );
+
+	it( 'splits the customers of every bucket into new and returning, as strings', async () => {
+		const { data, summary } = await fetchReportCustomersByDate( customersParams( PRIMARY_WINDOW ) );
+		const rowTotal = data.reduce( ( total, row ) => total + Number( row.total_customers ), 0 );
+
+		expect( data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+		[ summary, ...data ].forEach( row => {
+			expect( typeof row.total_customers ).toBe( 'string' );
+			expect( typeof row.new_customers ).toBe( 'string' );
+			expect( typeof row.returning_customers ).toBe( 'string' );
+			expect( Number( row.new_customers ) + Number( row.returning_customers ) ).toBe(
+				Number( row.total_customers )
+			);
+		} );
+		expect( Number( summary.total_customers ) ).toBe( rowTotal );
+		expect( Number( summary.new_customers ) ).toBeGreaterThan( 0 );
+	} );
+
+	it( 'never counts more customers in a bucket than the orders report has orders', async () => {
+		const customers = await fetchReportCustomersByDate( customersParams( PRIMARY_WINDOW ) );
+		const orders = await fetchReportOrders( customersParams( PRIMARY_WINDOW ) );
+
+		customers.data.forEach( ( row, index ) => {
+			expect( row.orders_count ).toBe( orders.data[ index ].orders_no );
+			expect( Number( row.total_customers ) ).toBeLessThanOrEqual( Number( row.orders_count ) );
+		} );
+		expect( customers.data.some( row => row.total_customers === '0' ) ).toBe( true );
+		expect( customers.summary.total_net_sales ).toBe( orders.summary.orders_value_net );
+	} );
+
+	it( 'serves fewer customers of both types for the comparison window', async () => {
+		const primary = await fetchReportCustomersByDate( customersParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportCustomersByDate( customersParams( COMPARISON_WINDOW ) );
+
+		( [ 'new_customers', 'returning_customers' ] as const ).forEach( field =>
+			expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+				Number( primary.summary[ field ] )
+			)
+		);
+	} );
+} );
+
 it( 'omits one requested product from the details response', async () => {
 	// The deleted-product case: fewer products back than ids asked for.
 	const products = await request< ProductDetail[] >(
@@ -732,6 +780,23 @@ describe( 'setWooReportMockState', () => {
 		await expect( Promise.race( [ request( PRIMARY_ORDERS ), nextTask ] ) ).resolves.toBe(
 			pending
 		);
+	} );
+
+	it.each( [
+		[ WOO_REPORT_PATHS.customersByDate, 'customers/new-returning' ],
+		[ WOO_REPORT_PATHS.customersNewReturning, 'customers/by-date' ],
+	] )( 'leaves the other customers report alone when %s is forced', async ( forced, other ) => {
+		setWooReportMockState( forced, 'error' );
+
+		try {
+			const response = await request< { data: unknown[] } >(
+				reportPath( other, { ...PRIMARY_WINDOW, interval: STORY_PARAMS.interval } )
+			);
+
+			expect( response.data ).not.toHaveLength( 0 );
+		} finally {
+			setWooReportMockState( forced, null );
+		}
 	} );
 
 	it( 'stops forcing once cleared with null', async () => {

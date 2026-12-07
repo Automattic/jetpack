@@ -12,6 +12,7 @@ import {
 	buildBookingsByDateResponse,
 	buildCouponsByDateResponse,
 	buildCouponsResponse,
+	buildCustomersByDateResponse,
 	buildCustomersNewReturningResponse,
 	buildOrderAttributionByProductDeviceResponse,
 	buildOrderAttributionDeviceResponse,
@@ -42,6 +43,7 @@ export const WOO_REPORT_PATHS = {
 	// The coupons fetcher requests this path with its trailing slash.
 	coupons: `${ REPORTS_FRAGMENT }coupons/`,
 	couponsByDate: `${ REPORTS_FRAGMENT }coupons/by-date`,
+	customersByDate: `${ REPORTS_FRAGMENT }customers/by-date`,
 	customersNewReturning: `${ REPORTS_FRAGMENT }customers/new-returning`,
 	orderAttributionByProductDevice: `${ REPORTS_FRAGMENT }order-attribution-by-product/device/summary`,
 	orderAttributionCampaign: `${ REPORTS_FRAGMENT }order-attribution/campaign/summary`,
@@ -63,6 +65,7 @@ const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown 
 	[ subPathOf( WOO_REPORT_PATHS.bookingsByDate ), buildBookingsByDateResponse ],
 	[ subPathOf( WOO_REPORT_PATHS.coupons ), buildCouponsResponse ],
 	[ subPathOf( WOO_REPORT_PATHS.couponsByDate ), buildCouponsByDateResponse ],
+	[ subPathOf( WOO_REPORT_PATHS.customersByDate ), buildCustomersByDateResponse ],
 	// Reads any product_type filter as the bookings one, the only filtered caller.
 	[
 		subPathOf( WOO_REPORT_PATHS.customersNewReturning ),
