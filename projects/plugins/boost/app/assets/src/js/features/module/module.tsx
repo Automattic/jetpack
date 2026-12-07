@@ -57,6 +57,7 @@ const Module = ( {
 	} );
 	const isModuleActive = status?.active ?? false;
 	const isModuleAvailable = status?.available ?? false;
+	const canManage = status?.can_manage !== false;
 	// When the Atomic platform's own cache makes Page Cache unavailable, show the module as active.
 	const isFakeActive = ! isModuleAvailable && isAtomicPlatform() && slug === 'page_cache';
 
@@ -93,7 +94,8 @@ const Module = ( {
 	};
 
 	useEffect( () => {
-		if ( isModuleActive ) {
+		// Skip the on-load setup for a user who may not manage the module; the server would refuse it.
+		if ( isModuleActive && canManage ) {
 			onMountEnable?.();
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -112,7 +114,7 @@ const Module = ( {
 			) }
 		</>
 	);
-	const extras = showOfflineMessage ? offlineMessage : isModuleActive && children;
+	const extras = showOfflineMessage ? offlineMessage : isModuleActive && canManage && children;
 
 	return (
 		<ModuleRow
@@ -124,7 +126,7 @@ const Module = ( {
 					? {
 							className: `jb-feature-toggle-${ slug }`,
 							checked: isModuleActive || isFakeActive,
-							disabled: ! isModuleAvailable,
+							disabled: ! isModuleAvailable || ! canManage,
 							onChange: handleToggle,
 						}
 					: undefined
