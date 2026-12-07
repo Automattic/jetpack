@@ -1598,7 +1598,7 @@ class Stats_Abilities extends Registrar {
 					'stat_fields' => 'views,visitors',
 				)
 			),
-			'top_posts' => $stats->get_top_posts( $day + array( 'max' => $post_rows ) ),
+			'top_posts' => Post_Access::remove_hidden_posts( $stats->get_top_posts( $day + array( 'max' => $post_rows ) ) ),
 			'referrers' => $stats->get_referrers( $day + array( 'max' => 1 ) ),
 		);
 
@@ -1746,7 +1746,7 @@ class Stats_Abilities extends Registrar {
 		}
 
 		$stats = self::get_wpcom_stats();
-		$raw   = self::fetch_top_content_raw( $stats, $type, $args, $utm_param );
+		$raw   = Post_Access::remove_hidden_posts( self::fetch_top_content_raw( $stats, $type, $args, $utm_param ) );
 		if ( is_wp_error( $raw ) ) {
 			$is_plan_refusal = 'stats_error' === $raw->get_error_code() && 403 === ( $raw->get_error_data()['status'] ?? null )
 				&& ( isset( self::DAYS_WINDOW_TYPES[ $type ] ) || isset( self::LOCATION_TYPES[ $type ] ) );
@@ -1759,7 +1759,7 @@ class Stats_Abilities extends Registrar {
 		if ( $utm_posts ) {
 			$values = array_slice( array_keys( is_array( $raw['top_utm_values'] ?? null ) ? $raw['top_utm_values'] : array() ), 0, $max );
 			foreach ( $values as $i => $value ) {
-				$posts = $stats->get_utm_top_posts( $utm_param, (string) $value, array( 'max' => $max ) + $args );
+				$posts = Post_Access::remove_hidden_posts( $stats->get_utm_top_posts( $utm_param, (string) $value, array( 'max' => $max ) + $args ) );
 				if ( is_wp_error( $posts ) ) {
 					$errors = array( 'children' );
 					continue;

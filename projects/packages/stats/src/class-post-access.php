@@ -98,7 +98,7 @@ class Post_Access {
 	 * @return mixed
 	 */
 	public static function remove_hidden_posts( $data ) {
-		if ( ! is_array( $data ) && ! is_object( $data ) ) {
+		if ( is_wp_error( $data ) || ( ! is_array( $data ) && ! is_object( $data ) ) ) {
 			return $data;
 		}
 
