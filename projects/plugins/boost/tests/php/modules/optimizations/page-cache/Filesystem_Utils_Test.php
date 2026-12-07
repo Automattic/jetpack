@@ -27,6 +27,7 @@ class Filesystem_Utils_Test extends TestCase {
 				return $args[0];
 			}
 		);
+		Functions\when( 'is_ssl' )->justReturn( false );
 
 		if ( ! defined( 'WP_CONTENT_DIR' ) ) {
 			define( 'WP_CONTENT_DIR', '/tmp/wordpress/wp-content' );
@@ -119,6 +120,17 @@ class Filesystem_Utils_Test extends TestCase {
 		$filename = Filesystem_Utils::get_request_filename( '/first/', $parameters );
 		$this->assertNotSame( $filename, Filesystem_Utils::get_request_filename( '/second/', $parameters ) );
 		$this->assertSame( $filename, Filesystem_Utils::get_request_filename( '/first?param=value', $parameters ) );
+	}
+
+	public function test_request_filename_includes_scheme() {
+		$parameters = array(
+			'cookies' => array(),
+			'get'     => array(),
+		);
+
+		$http_filename = Filesystem_Utils::get_request_filename( '/page/', $parameters );
+		Functions\when( 'is_ssl' )->justReturn( true );
+		$this->assertNotSame( $http_filename, Filesystem_Utils::get_request_filename( '/page/', $parameters ) );
 	}
 
 	public function test_unparseable_request_paths_are_not_cached() {

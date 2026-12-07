@@ -262,6 +262,8 @@ class Filesystem_Utils {
 			return false;
 		}
 		$key_components['uri'] = $request_uri;
+		// Pages render absolute URLs with the request's scheme, so HTTP and HTTPS need separate copies.
+		$key_components['ssl'] = is_ssl();
 
 		$encoded_key = json_encode( // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
 			$key_components,
