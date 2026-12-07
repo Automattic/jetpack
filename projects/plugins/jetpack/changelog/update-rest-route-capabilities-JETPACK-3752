@@ -1,4 +1,4 @@
 Significance: patch
 Type: other
 
-Dashboard: Check stats and backup permissions on the routes that return that data.
+Dashboard: Require the matching permissions to read stats, backup state and plugin updates, and to dismiss notices.

@@ -337,12 +337,12 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 	/**
 	 * Only administrators can read the Backup state.
 	 *
-	 * @dataProvider provider_backup_state_roles
+	 * @dataProvider provider_admin_only_roles
 	 *
 	 * @param string $role    Role of the current user.
-	 * @param bool   $allowed Whether the role may read the Backup state.
+	 * @param bool   $allowed Whether the role passes the check.
 	 */
-	#[DataProvider( 'provider_backup_state_roles' )]
+	#[DataProvider( 'provider_admin_only_roles' )]
 	public function test_rewind_state_requires_manage_options( $role, $allowed ) {
 		Jetpack_Options::update_option( 'id', 1234 );
 		set_transient( 'jetpack_rewind_state', (object) array( 'state' => 'active' ) );
@@ -354,12 +354,12 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 	/**
 	 * Only administrators can read VaultPress data; past the permission check it is 404 without VaultPress.
 	 *
-	 * @dataProvider provider_backup_state_roles
+	 * @dataProvider provider_admin_only_roles
 	 *
 	 * @param string $role    Role of the current user.
-	 * @param bool   $allowed Whether the role may read the Backup state.
+	 * @param bool   $allowed Whether the role passes the check.
 	 */
-	#[DataProvider( 'provider_backup_state_roles' )]
+	#[DataProvider( 'provider_admin_only_roles' )]
 	public function test_vaultpress_data_requires_manage_options( $role, $allowed ) {
 		wp_set_current_user( $this->create_and_get_user( $role )->ID );
 
@@ -385,11 +385,48 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Roles and whether they may read the Backup state.
+	 * Only administrators can dismiss a dashboard notice, which hides it for everyone.
+	 *
+	 * @dataProvider provider_admin_only_roles
+	 *
+	 * @param string $role    Role of the current user.
+	 * @param bool   $allowed Whether the role passes the check.
+	 */
+	#[DataProvider( 'provider_admin_only_roles' )]
+	public function test_dismiss_notice_requires_manage_options( $role, $allowed ) {
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$response = $this->create_and_get_request( 'notice/welcome', array( 'dismissed' => true ), 'POST' );
+
+		$this->assertResponseStatus( $allowed ? 200 : 403, $response );
+		$this->assertSame( $allowed, ! empty( get_option( 'jetpack_dismissed_notices', array() )['welcome'] ) );
+	}
+
+	/**
+	 * Only users who can update plugins, super admins on multisite, can read the plugin update count.
+	 *
+	 * @dataProvider provider_admin_only_roles
+	 *
+	 * @param string $role    Role of the current user.
+	 * @param bool   $allowed Whether the role passes the check.
+	 */
+	#[DataProvider( 'provider_admin_only_roles' )]
+	public function test_plugin_update_count_requires_update_plugins( $role, $allowed ) {
+		$user = $this->create_and_get_user( $role );
+		if ( $allowed && is_multisite() ) {
+			grant_super_admin( $user->ID );
+		}
+		wp_set_current_user( $user->ID );
+
+		$this->assertResponseStatus( $allowed ? 200 : 403, $this->create_and_get_request( 'updates/plugins' ) );
+	}
+
+	/**
+	 * Roles and whether they pass a check limited to administrators.
 	 *
 	 * @return array[]
 	 */
-	public static function provider_backup_state_roles() {
+	public static function provider_admin_only_roles() {
 		return array(
 			'contributor'   => array( 'contributor', false ),
 			'editor'        => array( 'editor', false ),
