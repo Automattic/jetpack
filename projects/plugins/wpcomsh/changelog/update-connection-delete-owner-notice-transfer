@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Connection: Stop warning about the connection owner on the Delete Users screen, where the owner cannot be deleted.

@@ -326,8 +326,9 @@ class Premium_Features_Test extends Base_TestCase {
 		$callback();
 		$this->assertSame(
 			array(
-				'active'    => true,
-				'available' => true,
+				'active'     => true,
+				'available'  => true,
+				'can_manage' => true,
 			),
 			$entry->get()['cloud_css']
 		);

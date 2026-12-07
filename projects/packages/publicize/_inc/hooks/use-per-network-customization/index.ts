@@ -36,9 +36,7 @@ export function usePerNetworkCustomization() {
 	}, [] );
 
 	const syncConnections = useCallback( () => {
-		/*
-		 * Don't sync on paid sites — server-side defaults handle the templates.
-		 */
+		// Don't sync on paid sites: an untouched connection follows its template.
 		if ( hasSocialPaidFeatures() ) {
 			return;
 		}

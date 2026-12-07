@@ -66,7 +66,7 @@ class Page_Cache implements Feature, Has_Deactivate, Has_Data_Sync, Optimization
 			)
 		)->nullable();
 
-		$instance->register_readonly( 'cache_debug_log', Schema::as_unsafe_any(), array( Logger::class, 'read' ) );
+		$instance->register_readonly( 'cache_debug_log', Schema::as_unsafe_any(), array( self::class, 'read_debug_log' ) );
 		$instance->register_readonly( 'cache_engine_loading', Schema::as_unsafe_any(), array( Boost_Cache::class, 'is_loaded' ) );
 
 		$instance->register( 'page_cache', $page_cache_schema, new Page_Cache_Entry() );
@@ -77,6 +77,40 @@ class Page_Cache implements Feature, Has_Deactivate, Has_Data_Sync, Optimization
 
 		$instance->register_action( 'page_cache', 'clear-page-cache', Schema::as_void(), new Clear_Page_Cache() );
 		$instance->register_action( 'page_cache', 'deactivate-wpsc', Schema::as_void(), new Deactivate_WPSC() );
+	}
+
+	/**
+	 * Whether the current user may change Page Cache or read its debug log.
+	 *
+	 * Every site on a multisite network shares one advanced-cache.php drop-in, one cache settings file
+	 * and one debug log, so on multisite only network administrators may manage them.
+	 *
+	 * @return bool
+	 */
+	public static function current_user_can_manage() {
+		return ! is_multisite() || current_user_can( 'manage_network_options' );
+	}
+
+	/**
+	 * Returns an error for a Page Cache request the current user may not make.
+	 *
+	 * @return \WP_Error
+	 */
+	public static function get_permission_error() {
+		return new \WP_Error( 'jetpack_boost_page_cache_network_admin_only', __( 'On a multisite network, only a network administrator can change Page Cache.', 'jetpack-boost' ) );
+	}
+
+	/**
+	 * Reads the cache debug log, or returns an empty log for a user who may not manage Page Cache.
+	 *
+	 * @return string
+	 */
+	public static function read_debug_log() {
+		if ( ! self::current_user_can_manage() ) {
+			return '';
+		}
+
+		return Logger::read();
 	}
 
 	public function handle_page_output_change() {

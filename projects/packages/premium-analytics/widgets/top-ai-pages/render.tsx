@@ -5,13 +5,15 @@ import {
 	isTopAiUrlsRangeTooLong,
 	useSiteHomeUrl,
 	useStatsTopAiUrls,
-	withoutComparison,
 } from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
 	WIDGET_ROW_LIMIT,
 	WidgetRoot,
+	aiPagesCsvExporter,
+	buildAiPageRecords,
 	describeError,
+	useReportActions,
 	useWidgetRootContext,
 	type ReportParamsFieldAttributes,
 } from '@jetpack-premium-analytics/widgets-toolkit';
@@ -20,7 +22,6 @@ import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import { buildPageRows } from './build-page-rows';
 import styles from './style.module.css';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { ComponentProps } from 'react';
@@ -38,16 +39,37 @@ type TopAiPagesProps = WidgetRenderProps< TopAiPagesRenderAttributes > & {
 function TopAiPagesInner() {
 	const { reportParams } = useWidgetRootContext();
 	const homeUrl = useSiteHomeUrl();
-	// The widget shows no comparison yet, so the comparison period is not requested.
 	const params = useMemo(
-		() => ( { ...withoutComparison( reportParams ), limit: WIDGET_ROW_LIMIT } ),
+		() => ( { ...reportParams, limit: WIDGET_ROW_LIMIT } ),
 		[ reportParams ]
 	);
-	const { primary, isLoading, isFetching, isError, error, refetch } = useStatsTopAiUrls( params );
+	const { comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
+		useStatsTopAiUrls( params );
 	const isRangeTooLong = isTopAiUrlsRangeTooLong( reportParams );
 	// A window too long to request still holds the previous window's rows as placeholder data.
-	const urls = isRangeTooLong ? undefined : primary.data?.data;
-	const rows = useMemo( () => buildPageRows( urls ?? [], homeUrl ), [ urls, homeUrl ] );
+	const urls = isRangeTooLong ? undefined : comparisonRows.rows;
+	const rows = useMemo( () => {
+		const sources = urls ?? [];
+		// `buildAiPageRecords` keeps the order it is given, so each record lines up with its source row.
+		return buildAiPageRecords( sources, homeUrl ).map( ( { id, label, href, requests }, i ) => ( {
+			id,
+			label,
+			value: requests,
+			previousValue: sources[ i ].previousValue,
+			...( href ? { action: { kind: 'link' as const, href } } : {} ),
+		} ) );
+	}, [ urls, homeUrl ] );
+
+	// On a company's page the rows count that company, and the report would count every company.
+	useReportActions( {
+		...( ! reportParams.company && { report: 'ai-pages' } ),
+		csv: {
+			exporter: aiPagesCsvExporter,
+			status: { isLoading, isError },
+			rowCount: rows.length,
+		},
+	} );
+
 	const columns = useMemo(
 		() => ( {
 			label: __( 'Pages', 'jetpack-premium-analytics-pkg' ),
@@ -61,7 +83,13 @@ function TopAiPagesInner() {
 			<Leaderboard
 				rows={ rows }
 				// Placeholder rows from the previous window outlive a failed refetch.
-				status={ { isLoading, isFetching, isError: isError && ! rows.length, refetch } }
+				status={ {
+					isLoading,
+					isFetching,
+					isError: isError && ! rows.length,
+					hasComparison,
+					refetch,
+				} }
 				error={ describeError( error, {
 					retryDescription: __(
 						"We couldn't load the pages. Please try again in a moment.",
