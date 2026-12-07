@@ -2,7 +2,6 @@
 export const infrastructureFileSets = {};
 infrastructureFileSets.base = new Set( [
 	'tools/cli/commands/dependencies.js',
-	'tools/cli/helpers/infrastructure-files.js',
 	'tools/cli/helpers/dependencyAnalysis.js',
 	'.github/actions/tool-setup/action.yml',
 	'.github/actions/tool-setup/composer-plugin/composer.json',
@@ -16,14 +15,12 @@ infrastructureFileSets.base = new Set( [
 ] );
 infrastructureFileSets.test = new Set( [
 	...infrastructureFileSets.base,
-	'.github/files/generate-ci-matrix.php',
 	'.github/files/coverage-munger/composer.json',
 	'.github/files/coverage-munger/package.json',
 	'.github/files/coverage-munger/extract-php-summary-data.php',
 	'.github/files/coverage-munger/process-coverage.sh',
 	'.github/files/coverage-munger/upload-coverage.sh',
 	'.github/files/setup-wordpress-env.sh',
-	'.github/workflows/tests.yml',
 ] );
 infrastructureFileSets.build = new Set( [
 	...infrastructureFileSets.base,

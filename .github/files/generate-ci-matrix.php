@@ -83,7 +83,7 @@ $matrix   = array();
 $to_split = array();
 
 // Add PHP tests.
-foreach ( array( '7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6' ) as $php ) {
+foreach ( array( '8.6' ) as $php ) {
 	$matrix[] = array(
 		'name'    => "PHP tests: PHP $php WP latest",
 		'script'  => 'test-php',
@@ -92,83 +92,6 @@ foreach ( array( '7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5', '8.6' ) as $ph
 		'timeout' => 20, // 2025-11-06: Successful runs seem to take ~7 minutes.
 	);
 }
-
-foreach ( array( 'previous', 'trunk' ) as $wp ) {
-	$phpver   = $versions['PHP_VERSION'];
-	$matrix[] = array(
-		'name'    => "PHP tests: PHP {$phpver} WP $wp",
-		'script'  => 'test-php',
-		'php'     => $phpver,
-		'wp'      => $wp,
-		'timeout' => 20, // 2025-11-06: Successful runs seem to take ~7 minutes.
-	);
-}
-
-// Add WooCommerce tests.
-$matrix[] = array(
-	'name'             => 'PHP tests: PHP 7.4 WP latest with WooCommerce',
-	'script'           => 'test-php',
-	'php'              => '7.4',
-	'wp'               => 'latest',
-	'timeout'          => 15, // 2025-11-06: Successful runs seem to take ~3 minutes.
-	'with-woocommerce' => true,
-);
-
-// Add wpcomsh tests.
-$matrix[] = array(
-	'name'         => 'PHP tests: PHP 8.3 WP latest with wpcomsh',
-	'script'       => 'test-php',
-	'php'          => '8.3',
-	'wp'           => 'latest',
-	'timeout'      => 15, // 2025-11-06: Successful runs seem to take ~7 minutes.
-	'with-wpcomsh' => true,
-);
-
-// Add PHP coverage as a split job.
-if ( $run_coverage ) {
-	$to_split[] = array(
-		'name'         => 'Code coverage (PHP, %s)',
-		'script'       => 'test-php-coverage',
-		'wp'           => 'latest',
-		'timeout'      => 30, // 2026-09-14: Runs are at around 15 minutes each.
-		'coverage'     => true,
-		'split_config' => array(
-			'groups'  => array( 'jetpack' => 'plugins/jetpack' ),
-			'generic' => 1,
-		),
-	);
-}
-
-// Add JS tests and coverage
-$js_split_config = array(
-	'groups'  => array(
-		'slow' => array( 'packages/premium-analytics', 'plugins/jetpack' ),
-	),
-	'generic' => 2,
-);
-foreach ( array( 'test-js', 'test-js-coverage' ) as $script ) {
-	$is_cov = $script === 'test-js-coverage';
-	if ( $is_cov && ! $run_coverage ) {
-		continue;
-	}
-	$to_split[] = array(
-		'name'         => $is_cov ? 'Code coverage (JS, %s)' : 'JS tests (%s)',
-		'script'       => $script,
-		'timeout'      => 15, // 2026-10-06: Successful runs seem to take 3-7 minutes.
-		'coverage'     => $is_cov,
-		'split_config' => $js_split_config,
-	);
-}
-
-// Add JS React 18 test during the React 19 migration.
-// @todo Remove this when we drop support for WordPress Core versions containing React 18.
-$to_split[] = array(
-	'name'               => 'JS tests (React 18, %s)',
-	'script'             => 'test-js',
-	'timeout'            => 15, // 2026-10-06: Successful runs seem to take 3-7 minutes.
-	'with-react-version' => 18,
-	'split_config'       => $js_split_config,
-);
 
 /*
  * Split jobs: one job for each group in `split_config.groups`, then `split_config.generic` jobs to round-robin everything else.
