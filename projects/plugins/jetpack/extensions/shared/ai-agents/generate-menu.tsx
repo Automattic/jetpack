@@ -1,0 +1,179 @@
+import { __ } from '@wordpress/i18n';
+import { chevronDown, copy } from '@wordpress/icons';
+import { Button, Icon, Menu, VisuallyHidden } from '@wordpress/ui';
+import clsx from 'clsx';
+import bigSkyIcon from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/big-sky-icon';
+import { useIsWordPressAgentReady } from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/open-agent';
+import { canConnectAgent, getAgentLogoUrl, getConnectPageUrl } from './connect-agents';
+import { EXTERNAL_AGENTS } from './external-agents';
+import { arrowUpRight, sparkleFilled } from './icons';
+import useSendToAgent from './use-send-to-agent';
+import { hasWordPressAgent } from './wordpress-agent';
+import type { AgentTask, ExternalAgentKey } from './types';
+import type { JSX, ReactNode } from 'react';
+import './style.scss';
+
+type GenerateMenuProps = {
+	tasks: AgentTask[];
+	placement: string;
+	label?: string;
+	ariaLabel?: string;
+	onGenerateWithJetpackAi?: () => void;
+	isJetpackAiDisabled?: boolean;
+	disabled?: boolean;
+	isWide?: boolean;
+	children?: ReactNode;
+};
+
+/**
+ * One external agent's menu item.
+ *
+ * @param {object}           props          - Component props.
+ * @param {ExternalAgentKey} props.agent    - The agent.
+ * @param {string}           props.label    - Item label.
+ * @param {boolean}          props.disabled - Whether the item is disabled.
+ * @param {Function}         props.onSend   - Called with the agent key.
+ * @return {JSX.Element} The menu item.
+ */
+function ExternalAgentItem( {
+	agent,
+	label,
+	disabled,
+	onSend,
+}: {
+	agent: ExternalAgentKey;
+	label: string;
+	disabled: boolean;
+	onSend: ( agent: ExternalAgentKey ) => void;
+} ): JSX.Element {
+	return (
+		<Menu.Item
+			disabled={ disabled }
+			onClick={ () => onSend( agent ) }
+			prefix={
+				<img
+					className="jetpack-ai-generate-menu__logo"
+					src={ getAgentLogoUrl( EXTERNAL_AGENTS[ agent ].logo ) }
+					alt=""
+				/>
+			}
+			suffix={ <Icon icon={ arrowUpRight } size={ 14 } /> }
+		>
+			<Menu.ItemLabel>
+				{ label } <VisuallyHidden>{ __( '(opens in a new tab)', 'jetpack' ) }</VisuallyHidden>
+			</Menu.ItemLabel>
+		</Menu.Item>
+	);
+}
+
+/**
+ * The "Generate" dropdown: the WordPress Agent or Jetpack AI, then external agents.
+ *
+ * @param {GenerateMenuProps} props - Component props.
+ * @return {JSX.Element} The menu.
+ */
+export default function GenerateMenu( {
+	tasks,
+	placement,
+	label,
+	ariaLabel,
+	onGenerateWithJetpackAi,
+	isJetpackAiDisabled = false,
+	disabled = false,
+	isWide = false,
+	children,
+}: GenerateMenuProps ): JSX.Element {
+	const hasAgent = hasWordPressAgent();
+	const isAgentReady = useIsWordPressAgentReady();
+	const { send, record } = useSendToAgent( { placement } );
+
+	const generateWithJetpackAi = () => {
+		record( 'jetpack-ai', tasks );
+		onGenerateWithJetpackAi?.();
+	};
+
+	return (
+		<Menu.Root>
+			<Menu.Trigger
+				render={
+					<Button
+						variant="minimal"
+						tone="brand"
+						size="small"
+						className="jetpack-ai-generate-menu__trigger"
+						aria-label={ ariaLabel }
+					/>
+				}
+			>
+				<Icon icon={ sparkleFilled } size={ 14 } />
+				{ label ?? __( 'Generate', 'jetpack' ) }
+				<Icon icon={ chevronDown } size={ 16 } />
+			</Menu.Trigger>
+			<Menu.Popup
+				className={ clsx( 'jetpack-ai-generate-menu__popup', {
+					'jetpack-ai-generate-menu__popup--wide': isWide,
+				} ) }
+			>
+				{ children }
+				{ children && <Menu.Separator /> }
+				{ hasAgent && (
+					<Menu.Item
+						disabled={ disabled || ! isAgentReady }
+						onClick={ () => send( 'wordpress-agent', tasks ) }
+						prefix={ <Menu.PrefixIcon icon={ bigSkyIcon } /> }
+					>
+						<Menu.ItemLabel>
+							{ /* translators: "WordPress Agent" is a product name. */ }
+							{ __( 'Open in WordPress Agent', 'jetpack' ) }
+						</Menu.ItemLabel>
+					</Menu.Item>
+				) }
+				{ ! hasAgent && onGenerateWithJetpackAi && (
+					<Menu.Item
+						disabled={ disabled || isJetpackAiDisabled }
+						onClick={ generateWithJetpackAi }
+						prefix={ <Menu.PrefixIcon icon={ sparkleFilled } /> }
+					>
+						<Menu.ItemLabel>
+							{ /* translators: "Jetpack AI" is a product name. */ }
+							{ __( 'Generate with Jetpack AI', 'jetpack' ) }
+						</Menu.ItemLabel>
+					</Menu.Item>
+				) }
+				<ExternalAgentItem
+					agent="chatgpt"
+					label={ __( 'Open in ChatGPT', 'jetpack' ) }
+					disabled={ disabled }
+					onSend={ agent => send( agent, tasks ) }
+				/>
+				<ExternalAgentItem
+					agent="claude"
+					label={ __( 'Open in Claude', 'jetpack' ) }
+					disabled={ disabled }
+					onSend={ agent => send( agent, tasks ) }
+				/>
+				<Menu.Separator />
+				<Menu.Item
+					disabled={ disabled }
+					onClick={ () => send( 'copy', tasks ) }
+					prefix={ <Menu.PrefixIcon icon={ copy } /> }
+				>
+					<Menu.ItemLabel>{ __( 'Copy for another agent', 'jetpack' ) }</Menu.ItemLabel>
+				</Menu.Item>
+				{ canConnectAgent() && (
+					<>
+						<Menu.Separator />
+						<Menu.LinkItem
+							className="jetpack-ai-generate-menu__connect"
+							href={ getConnectPageUrl() }
+							openInNewTab
+							onClick={ () => record( 'connect', tasks ) }
+						>
+							<Menu.ItemLabel>{ __( 'Not connected yet? Connect', 'jetpack' ) }</Menu.ItemLabel>
+						</Menu.LinkItem>
+					</>
+				) }
+			</Menu.Popup>
+		</Menu.Root>
+	);
+}

@@ -1,0 +1,132 @@
+import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
+import { speak } from '@wordpress/a11y';
+import { useDispatch, useSelect } from '@wordpress/data';
+import { __ } from '@wordpress/i18n';
+import { closeSmall } from '@wordpress/icons';
+import { store as preferencesStore } from '@wordpress/preferences';
+import { Button, Icon, IconButton, Link } from '@wordpress/ui';
+import bigSkyIcon from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/big-sky-icon';
+import {
+	resumeWordPressAgentChat,
+	setWordPressAgentChatOpen,
+	useIsWordPressAgentReady,
+} from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/open-agent';
+import AgentLogoRow from './agent-logo-row';
+import { canConnectAgent, getConnectPageUrl } from './connect-agents';
+import type { JSX } from 'react';
+import './style.scss';
+
+export const PREFERENCE_SCOPE = 'jetpack/ai-assistant';
+export const DISMISSED_PREFERENCE = 'connectAgentBoxDismissed';
+
+type ConnectAgentBoxVariant = 'agent' | 'external';
+
+type ConnectAgentBoxProps = {
+	variant: ConnectAgentBoxVariant;
+	placement: string;
+};
+
+type PreferencesSelect = {
+	get: ( scope: string, name: string ) => unknown;
+};
+
+/**
+ * Whether the box has anything to show: not dismissed, and something this user can act on.
+ *
+ * @param {ConnectAgentBoxVariant} variant - Which box.
+ * @return {boolean} True when the box renders.
+ */
+export function useIsConnectAgentBoxVisible( variant: ConnectAgentBoxVariant ): boolean {
+	const isDismissed = useSelect(
+		select =>
+			!! ( select( preferencesStore ) as unknown as PreferencesSelect ).get(
+				PREFERENCE_SCOPE,
+				DISMISSED_PREFERENCE
+			),
+		[]
+	);
+
+	return ! isDismissed && ( variant === 'agent' || canConnectAgent() );
+}
+
+/**
+ * The dismissible box that points people to the WordPress Agent or to connecting their own.
+ *
+ * @param {ConnectAgentBoxProps} props - Component props.
+ * @return {JSX.Element | null} The box, or nothing once dismissed.
+ */
+export default function ConnectAgentBox( {
+	variant,
+	placement,
+}: ConnectAgentBoxProps ): JSX.Element | null {
+	const { tracks } = useAnalytics();
+	const { set } = useDispatch( preferencesStore );
+	const isVisible = useIsConnectAgentBoxVisible( variant );
+	const isAgentReady = useIsWordPressAgentReady();
+
+	if ( ! isVisible ) {
+		return null;
+	}
+
+	const canConnect = canConnectAgent();
+
+	const recordClick = ( action: string, agent?: string ) =>
+		tracks.recordEvent( 'jetpack_ai_connect_agent_box_click', { action, agent, placement } );
+
+	const openAgent = () => {
+		recordClick( 'open_agent' );
+		resumeWordPressAgentChat();
+		setWordPressAgentChatOpen( true );
+	};
+
+	const dismiss = () => {
+		tracks.recordEvent( 'jetpack_ai_connect_agent_box_dismiss', { variant, placement } );
+		set( PREFERENCE_SCOPE, DISMISSED_PREFERENCE, true );
+		speak( __( 'Notice dismissed.', 'jetpack' ), 'polite' );
+	};
+
+	return (
+		<div className="jetpack-ai-connect-agent-box">
+			<IconButton
+				className="jetpack-ai-connect-agent-box__dismiss"
+				variant="minimal"
+				tone="neutral"
+				size="small"
+				icon={ closeSmall }
+				label={ __( 'Dismiss', 'jetpack' ) }
+				onClick={ dismiss }
+			/>
+			{ variant === 'agent' && (
+				<>
+					<p className="jetpack-ai-connect-agent-box__text">
+						{ /* translators: "WordPress Agent" is a product name. */ }
+						{ __( 'Use the WordPress Agent here.', 'jetpack' ) }
+					</p>
+					<Button variant="solid" tone="brand" onClick={ openAgent } disabled={ ! isAgentReady }>
+						<Icon icon={ bigSkyIcon } size={ 20 } />
+						{ /* translators: Button that opens the WordPress Agent chat. "WordPress Agent" is a product name. */ }
+						{ __( 'Open WordPress Agent', 'jetpack' ) }
+					</Button>
+				</>
+			) }
+			{ canConnect && (
+				<>
+					<p className="jetpack-ai-connect-agent-box__text">
+						{ variant === 'agent'
+							? __( 'Or connect your own AI agent.', 'jetpack' )
+							: __( 'Connect your own AI agent.', 'jetpack' ) }
+					</p>
+					<AgentLogoRow onAgentClick={ agent => recordClick( 'connect_agent', agent ) } />
+					<Link
+						className="jetpack-ai-connect-agent-box__link"
+						href={ getConnectPageUrl() }
+						openInNewTab
+						onClick={ () => recordClick( 'see_all' ) }
+					>
+						{ __( 'See all options', 'jetpack' ) }
+					</Link>
+				</>
+			) }
+		</div>
+	);
+}
