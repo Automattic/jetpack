@@ -142,33 +142,49 @@ describe( 'DateRangePopoverContent selection', () => {
 } );
 
 describe( 'DateRangePopoverContent where Intl rejects UTC offsets', () => {
+	const zone = '+05:30';
 	let restore: () => void;
+	let clock: jest.SpyInstance | undefined;
 
 	beforeEach( () => {
 		restore = rejectOffsetTimeZones();
 	} );
 
-	afterEach( () => restore() );
-
-	it.each( [ '+05:30', '-05:00' ] )( 'shows and reports the site days at %s', async zone => {
-		const user = userEvent.setup();
-		const { onChange } = renderContent( {
-			timeZone: zone,
-			range: {
-				from: new TZDate( 2026, 6, 5, zone ),
-				to: new TZDate( 2026, 6, 10, 23, 59, 59, 999, zone ),
-			},
-		} );
-
-		expect( isSelected( 4 ) || isSelected( 11 ) ).toBe( false );
-		expect( isSelected( 5 ) && isSelected( 10 ) ).toBe( true );
-
-		await user.click( day( 20 ) );
-		await user.click( day( 22 ) );
-
-		expect( onChange ).toHaveBeenCalledWith(
-			{ from: new TZDate( 2026, 6, 20, zone ), to: new TZDate( 2026, 6, 22, zone ) },
-			'custom'
-		);
+	afterEach( () => {
+		restore();
+		clock?.mockRestore();
 	} );
+
+	// Site times 23:30 and 00:15, which run the calendar at +05:00 and +06:00.
+	it.each( [ '2026-07-10T18:00:00Z', '2026-07-10T18:45:00Z' ] )(
+		'shows and reports the site days at %s',
+		async now => {
+			clock = jest.spyOn( Date, 'now' ).mockReturnValue( Date.parse( now ) );
+			const user = userEvent.setup();
+			const { onChange } = renderContent( {
+				timeZone: zone,
+				range: {
+					from: new TZDate( 2026, 6, 5, zone ),
+					to: new TZDate( 2026, 6, 10, 23, 59, 59, 999, zone ),
+				},
+				earliestDate: new TZDate( 2026, 6, 3, zone ),
+			} );
+
+			expect( isSelected( 4 ) || isSelected( 11 ) ).toBe( false );
+			expect( isSelected( 5 ) && isSelected( 10 ) ).toBe( true );
+			expect( day( 2 ) ).toBeDisabled();
+			expect( day( 3 ) ).toBeEnabled();
+
+			await user.click( day( 20 ) );
+			await user.click( day( 22 ) );
+
+			expect( onChange ).toHaveBeenCalledWith(
+				{ from: new TZDate( 2026, 6, 20, zone ), to: new TZDate( 2026, 6, 22, zone ) },
+				'custom'
+			);
+
+			await user.click( screen.getByRole( 'button', { name: /next month/i } ) );
+			expect( screen.getByRole( 'grid', { name: /August 2026/ } ) ).toBeInTheDocument();
+		}
+	);
 } );

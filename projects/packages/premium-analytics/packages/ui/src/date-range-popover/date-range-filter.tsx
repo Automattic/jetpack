@@ -10,18 +10,14 @@ import {
 import { Button, RangeCalendar, Stack } from '@jetpack-premium-analytics/externals';
 import { __ } from '@wordpress/i18n';
 import clsx from 'clsx';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 /**
  * Internal dependencies
  */
 import { DateRangeInput } from '../date-range-input';
 import './date-range-filter.scss';
 
-/**
- * The calendar's own range type, from `@wordpress/ui`. Its bounds are typed as
- * plain `Date`, so a day leaves here through `fromCalendar` to say in the type
- * what the picker already does at runtime.
- */
+/** The calendar's own range type, from `@wordpress/ui`. */
 type CalendarRange = NonNullable< Parameters< typeof RangeCalendar >[ 0 ][ 'value' ] >;
 
 type DateRangePopoverContentProps = {
@@ -40,10 +36,7 @@ type DateRangePopoverContentProps = {
 	 */
 	isWideScreen?: boolean;
 
-	/**
-	 * IANA timezone string (e.g., 'America/New_York', 'Europe/London').
-	 * Required for proper date/time handling.
-	 */
+	/** The site's zone: an IANA name, or a `±HH:MM` offset. */
 	timeZone: string;
 
 	/** The earliest day a custom range may include; earlier days cannot be picked or typed. */
@@ -98,7 +91,8 @@ export function DateRangePopoverContent( {
 	 * consumers only receive complete ranges.
 	 */
 	const [ draftRange, setDraftRange ] = useState< DateRange | null >( null );
-	const calendar = useMemo( () => calendarTimeZone( timeZone ), [ timeZone ] );
+	// Read every render, as the picker reads today, so an open popover follows the site's midnight.
+	const calendar = calendarTimeZone( timeZone );
 
 	const handleChange = ( nextRange?: DateRange, nextPrimaryPresetId?: PrimaryPresetId ) => {
 		setDraftRange( null );

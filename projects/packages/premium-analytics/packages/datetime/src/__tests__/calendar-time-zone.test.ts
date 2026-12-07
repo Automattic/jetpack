@@ -34,12 +34,18 @@ describe( 'calendarTimeZone', () => {
 			expect( calendarTimeZone( zone ).timeZone ).toBe( expected );
 		} );
 
-		// 23:30 and 00:15 at +05:30, either side of the site's midnight.
+		// Site times 23:30 and 00:15 at +05:30, then 23:15 and 00:15 at -09:30.
 		it.each( [
-			[ '2026-07-10T18:00:00Z', 'Etc/GMT-5' ],
-			[ '2026-07-10T18:45:00Z', 'Etc/GMT-6' ],
-		] )( 'runs +05:30 at %s in %s, a zone on the site date', ( now, expected ) => {
-			expect( calendarTimeZone( '+05:30', Date.parse( now ) ).timeZone ).toBe( expected );
+			[ '+05:30', '2026-07-10T18:00:00Z', 'Etc/GMT-5' ],
+			[ '+05:30', '2026-07-10T18:45:00Z', 'Etc/GMT-6' ],
+			[ '-09:30', '2026-07-10T08:45:00Z', 'Etc/GMT+10' ],
+			[ '-09:30', '2026-07-10T09:45:00Z', 'Etc/GMT+9' ],
+		] )( 'runs %s at %s in %s, a zone on the site date', ( zone, now, expected ) => {
+			expect( calendarTimeZone( zone, Date.parse( now ) ).timeZone ).toBe( expected );
+		} );
+
+		it( 'leaves a zone Intl does not know for the picker to report', () => {
+			expect( calendarTimeZone( 'Mars/Olympus' ).timeZone ).toBe( 'Mars/Olympus' );
 		} );
 
 		it( 'keeps each day across the move in and out', () => {
