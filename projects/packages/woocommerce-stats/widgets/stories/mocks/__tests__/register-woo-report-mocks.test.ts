@@ -26,6 +26,7 @@ import {
 import { storyReportParams } from '../../story-report-params';
 import {
 	forceWooReportState,
+	forceWooReportStates,
 	registerWooReportMocks,
 	setWooReportMockState,
 	WOO_REPORT_PATHS,
@@ -830,6 +831,43 @@ describe( 'forceWooReportState', () => {
 
 		await Promise.all( [
 			expect( unmatched.afterEach() ).rejects.toThrow( /No request matched/ ),
+			jest.advanceTimersByTimeAsync( 1000 ),
+		] );
+	} );
+} );
+
+describe( 'forceWooReportStates', () => {
+	const FORCED = [ WOO_REPORT_PATHS.ordersByDate, WOO_REPORT_PATHS.sessionsByDate ];
+	const PRIMARY_VISITORS = visitorsPath( PRIMARY_WINDOW );
+
+	afterEach( () => {
+		jest.useRealTimers();
+		FORCED.forEach( forced => setWooReportMockState( forced, null ) );
+	} );
+
+	it( 'forces every listed report and releases them all on cleanup', async () => {
+		const clear = forceWooReportStates( FORCED, 'empty' ).beforeEach();
+
+		await expect( request( PRIMARY_ORDERS ) ).resolves.toMatchObject( { data: [] } );
+		await expect( request( PRIMARY_VISITORS ) ).resolves.toMatchObject( { data: [] } );
+
+		clear();
+
+		const visitors = await request< VisitorsResponse >( PRIMARY_VISITORS );
+		expect( visitors.data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+	} );
+
+	it( 'fails the story naming only the forced report no request matched', async () => {
+		const hooks = forceWooReportStates( FORCED, 'error' );
+		hooks.beforeEach();
+		await request( PRIMARY_ORDERS ).catch( () => {} );
+
+		jest.useFakeTimers();
+
+		await Promise.all( [
+			expect( hooks.afterEach() ).rejects.toThrow(
+				`No request matched the forced report path "${ WOO_REPORT_PATHS.sessionsByDate }",`
+			),
 			jest.advanceTimersByTimeAsync( 1000 ),
 		] );
 	} );
