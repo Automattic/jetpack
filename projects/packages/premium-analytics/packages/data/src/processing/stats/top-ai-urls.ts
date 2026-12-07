@@ -2,6 +2,7 @@
  * Internal dependencies
  */
 import { safeParseFloat } from '../../utils/parsing';
+import { decodeHtmlText } from '../../utils/text';
 import {
 	coerceStatsArray,
 	coerceStatsRecord,
@@ -43,7 +44,7 @@ export function sanitizeStatsTopAiUrlsResponse( response: unknown ): StatsTopAiU
 		data: coerceStatsArray( response )
 			.map( item => {
 				const row = coerceStatsRecord( item );
-				const title = String( row.title ?? '' ).trim();
+				const title = decodeHtmlText( String( row.title ?? '' ) ).trim();
 				return {
 					url: String( row.url ?? '' ),
 					requests: safeParseFloat( row.ai_requests ),
