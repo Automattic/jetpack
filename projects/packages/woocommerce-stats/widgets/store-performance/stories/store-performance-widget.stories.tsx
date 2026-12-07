@@ -13,6 +13,7 @@ import {
 	type WidgetDashboardWithWidgetControls,
 } from '../../stories/shared';
 import StorePerformanceRender from '../render';
+import widgetDefinition from '../widget';
 import widgetManifest from '../widget.json';
 import type { Meta, StoryObj } from '@storybook/react';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
@@ -30,7 +31,7 @@ const STORE_PERFORMANCE_REPORT_PATHS = [
 	WOO_REPORT_PATHS.sessionsByDate,
 ];
 
-const storyWidgetType = createStoryWidgetType( widgetManifest );
+const storyWidgetType = createStoryWidgetType( widgetManifest, widgetDefinition );
 
 interface StorePerformanceStoryControls {
 	withComparison: boolean;
