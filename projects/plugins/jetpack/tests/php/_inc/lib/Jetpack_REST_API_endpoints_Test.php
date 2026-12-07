@@ -9,6 +9,8 @@
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\REST_Connector;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Stats\Main as Stats_Main;
+use Automattic\Jetpack\Stats\Options as Stats_Options;
 use Automattic\Jetpack\Status\Cache as StatusCache;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -329,6 +331,114 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 		return array(
 			'editor'        => array( 'editor', 403 ),
 			'administrator' => array( 'administrator', 200 ),
+		);
+	}
+
+	/**
+	 * Only administrators can read the Backup state.
+	 *
+	 * @dataProvider provider_backup_state_roles
+	 *
+	 * @param string $role    Role of the current user.
+	 * @param bool   $allowed Whether the role may read the Backup state.
+	 */
+	#[DataProvider( 'provider_backup_state_roles' )]
+	public function test_rewind_state_requires_manage_options( $role, $allowed ) {
+		Jetpack_Options::update_option( 'id', 1234 );
+		set_transient( 'jetpack_rewind_state', (object) array( 'state' => 'active' ) );
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$this->assertResponseStatus( $allowed ? 200 : 403, $this->create_and_get_request( 'rewind' ) );
+	}
+
+	/**
+	 * Only administrators can read VaultPress data; past the permission check it is 404 without VaultPress.
+	 *
+	 * @dataProvider provider_backup_state_roles
+	 *
+	 * @param string $role    Role of the current user.
+	 * @param bool   $allowed Whether the role may read the Backup state.
+	 */
+	#[DataProvider( 'provider_backup_state_roles' )]
+	public function test_vaultpress_data_requires_manage_options( $role, $allowed ) {
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$this->assertResponseStatus( $allowed ? 404 : 403, $this->create_and_get_request( 'module/vaultpress/data' ) );
+	}
+
+	/**
+	 * Other module data keeps the Jetpack admin page check, so editors get past it to a 404 for an inactive module.
+	 */
+	public function test_other_module_data_allows_editors() {
+		wp_set_current_user( $this->create_and_get_user( 'editor' )->ID );
+
+		$this->assertResponseStatus( 404, $this->create_and_get_request( 'module/monitor/data' ) );
+	}
+
+	/**
+	 * Roles and whether they may read the Backup state.
+	 *
+	 * @return array[]
+	 */
+	public static function provider_backup_state_roles() {
+		return array(
+			'contributor'   => array( 'contributor', false ),
+			'editor'        => array( 'editor', false ),
+			'administrator' => array( 'administrator', true ),
+		);
+	}
+
+	/**
+	 * Stats data follows the roles chosen in the Stats settings, here administrators and authors.
+	 *
+	 * @dataProvider provider_stats_data_roles
+	 *
+	 * @param string $role    Role of the current user.
+	 * @param bool   $allowed Whether the role may read stats.
+	 */
+	#[DataProvider( 'provider_stats_data_roles' )]
+	public function test_stats_data_requires_view_stats( $role, $allowed ) {
+		add_filter( 'map_meta_cap', array( Stats_Main::class, 'map_meta_caps' ), 10, 3 );
+		add_filter( 'pre_http_request', array( $this, 'mock_stats_response' ) );
+		Stats_Options::set_option( 'roles', array( 'administrator', 'author' ) );
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$response = $this->create_and_get_request( 'module/stats/data' );
+
+		remove_filter( 'pre_http_request', array( $this, 'mock_stats_response' ) );
+		remove_filter( 'map_meta_cap', array( Stats_Main::class, 'map_meta_caps' ) );
+		$this->assertResponseStatus( $allowed ? 200 : 403, $response );
+	}
+
+	/**
+	 * Roles and whether they may read stats.
+	 *
+	 * @return array[]
+	 */
+	public static function provider_stats_data_roles() {
+		return array(
+			'contributor'   => array( 'contributor', false ),
+			'editor'        => array( 'editor', false ),
+			'author'        => array( 'author', true ),
+			'administrator' => array( 'administrator', true ),
+		);
+	}
+
+	/**
+	 * Answers the WordPress.com stats request with an empty summary.
+	 *
+	 * @return array
+	 */
+	public function mock_stats_response() {
+		return array(
+			'headers'  => array(),
+			'body'     => '{"stats":{},"visits":{}}',
+			'response' => array(
+				'code'    => 200,
+				'message' => 'OK',
+			),
+			'cookies'  => array(),
+			'filename' => null,
 		);
 	}
 

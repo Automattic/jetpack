@@ -1798,10 +1798,22 @@ class Jetpack_Core_API_Module_Data_Endpoint {
 	 * decides if the current user has enough privileges to act.
 	 *
 	 * @since 4.3.0
+	 * @since $$next-version$$ Stats data requires `view_stats`, and VaultPress data requires `manage_options`.
+	 *
+	 * @param WP_REST_Request|null $request The request sent to the WP REST API.
 	 *
 	 * @return bool does a current user have enough privileges.
 	 */
-	public function can_request() {
+	public function can_request( $request = null ) {
+		$slug = $request instanceof WP_REST_Request ? $request['slug'] : '';
+
+		switch ( $slug ) {
+			case 'stats':
+				return current_user_can( 'view_stats' );
+			case 'vaultpress':
+				return current_user_can( 'manage_options' );
+		}
+
 		return current_user_can( 'jetpack_admin_page' );
 	}
 }
