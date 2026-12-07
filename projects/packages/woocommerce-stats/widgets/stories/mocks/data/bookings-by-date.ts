@@ -13,7 +13,7 @@ const bookingsPerDay = dailyTrend( { base: 20, growth: 0.2, amplitude: 3 } );
 
 const CANCELLED_SHARE = 0.08;
 
-/** Attendance of all bookings; the rest are still booked. */
+/** Shares of all bookings; the rest of those not cancelled are still booked. */
 const ATTENDANCE_SHARES = { checkedIn: 0.55, noShow: 0.06 };
 
 /** Booking status of the bookings that were not cancelled; the rest are unpaid. */
@@ -34,7 +34,8 @@ const BOOKING_FIELDS = [
 type BookingTotals = Record< ( typeof BOOKING_FIELDS )[ number ], number >;
 
 /**
- * A bucket's bookings by status and by attendance, each split adding up to the bucket's bookings.
+ * A bucket's bookings by status and by attendance. The attendance fields add up to the bucket's
+ * bookings with `status_cancelled`, and so do the six status fields.
  *
  * @param {ReportBucket} bucket - The bucket to total.
  * @return {BookingTotals} The bucket's totals.
@@ -46,10 +47,11 @@ function totalsFor( bucket: ReportBucket ): BookingTotals {
 	const active = bookings - cancelled;
 	const checkedIn = Math.round( bookings * ATTENDANCE_SHARES.checkedIn );
 	const noShow = Math.round( bookings * ATTENDANCE_SHARES.noShow );
-	const complete = Math.round( active * STATUS_SHARES.complete );
-	const paid = Math.round( active * STATUS_SHARES.paid );
-	const confirmed = Math.round( active * STATUS_SHARES.confirmed );
-	const pendingConfirmation = Math.round( active * STATUS_SHARES.pendingConfirmation );
+	// Rounded down, so the unpaid remainder cannot go below zero in a small bucket.
+	const complete = Math.floor( active * STATUS_SHARES.complete );
+	const paid = Math.floor( active * STATUS_SHARES.paid );
+	const confirmed = Math.floor( active * STATUS_SHARES.confirmed );
+	const pendingConfirmation = Math.floor( active * STATUS_SHARES.pendingConfirmation );
 
 	return {
 		status_unpaid: active - complete - paid - confirmed - pendingConfirmation,

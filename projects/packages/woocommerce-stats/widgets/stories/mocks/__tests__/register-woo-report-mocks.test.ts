@@ -403,6 +403,7 @@ it.each( [
 	const comparison = await fetchReportBookings( { ...COMPARISON_WINDOW, ...params } );
 
 	expect( typeof primary.summary[ field ] ).toBe( 'string' );
+	expect( typeof primary.data[ 0 ][ field ] ).toBe( 'string' );
 	expect( Number( comparison.summary[ field ] ) ).toBeGreaterThan( 0 );
 	expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
 		Number( primary.summary[ field ] )
