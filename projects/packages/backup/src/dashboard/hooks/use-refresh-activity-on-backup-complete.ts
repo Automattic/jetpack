@@ -109,6 +109,8 @@ export function useRefreshActivityOnBackupComplete(
 			sawInProgress.current = false;
 			setFinishedRuns( count => count + 1 );
 			queryClient.invalidateQueries( { queryKey: keys.activityLogRoot() } );
+			// The known-threat counts map restore points to backups, and the new backup isn't in them yet.
+			queryClient.invalidateQueries( { queryKey: keys.backupsKnownThreatsRoot() } );
 			if ( state === 'complete' && latestBackupId !== lastSeenBackupId.current ) {
 				// The run's attempt is the new restore point, so its warnings are this backup's.
 				announce(

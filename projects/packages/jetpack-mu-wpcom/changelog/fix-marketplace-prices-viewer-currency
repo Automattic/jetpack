@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Plugins: Show Marketplace prices on Add Plugins in the viewer's currency, as Calypso does, instead of the first viewer's or the server's.
