@@ -15,6 +15,7 @@ import {
 	turnGateOff,
 	withCurrency,
 	withPrimaryDimension,
+	withTrimmedNames,
 } from '../../src/paypal-payment-buttons/utils/resource-sync';
 
 const blockAttributes = {
@@ -505,6 +506,53 @@ describe( 'withCurrency', () => {
 	it( 'passes through variants it cannot price', () => {
 		expect( withCurrency( null, 'EUR' ) ).toBeNull();
 		expect( withCurrency( { dimensions: [] }, 'EUR' ) ).toEqual( { dimensions: [] } );
+	} );
+} );
+
+describe( 'withTrimmedNames', () => {
+	it( 'trims the space around every name and label and keeps the rest', () => {
+		const red = { currency_code: 'USD', value: '10.00' };
+		const image = { assetId: 'ASSET-1', status: 'APPROVED', name: 'red.png' };
+
+		const variants = withTrimmedNames( {
+			dimensions: [
+				{
+					_key: 'k1',
+					name: ' Shirt ',
+					primary: true,
+					options: [
+						{ _key: 'k2', label: ' Red ', unit_amount: red, images: [ image ] },
+						{ _key: 'k3', label: 'Navy Blue ' },
+					],
+				},
+				{
+					_key: 'k4',
+					name: 'Sleeve length ',
+					primary: false,
+					options: [ { _key: 'k5', label: ' S' } ],
+				},
+			],
+		} );
+
+		expect( variants ).toEqual( {
+			dimensions: [
+				{
+					_key: 'k1',
+					name: 'Shirt',
+					primary: true,
+					options: [
+						{ _key: 'k2', label: 'Red', unit_amount: red, images: [ image ] },
+						{ _key: 'k3', label: 'Navy Blue' },
+					],
+				},
+				{
+					_key: 'k4',
+					name: 'Sleeve length',
+					primary: false,
+					options: [ { _key: 'k5', label: 'S' } ],
+				},
+			],
+		} );
 	} );
 } );
 

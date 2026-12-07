@@ -97,6 +97,8 @@ class Publicize_UI {
 					'refreshConnections'          => '/wpcom/v2/publicize/connections?test_connections=1',
 					'isReshareSupported'          => Current_Plan::supports( 'republicize' ),
 					'areMessageTemplatesEnabled'  => $this->publicize->has_paid_features(),
+					/* translators: %s: Example share message, built from the post title. */
+					'messagePlaceholderExample'   => __( 'Example: %s', 'jetpack-publicize-pkg' ),
 					'siteType'                    => $site_type,
 				),
 				JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
@@ -149,6 +151,13 @@ jQuery( function($) {
 		<?php // phpcs:ignore ?>
 		var defaultMessage = $.trim( <?php printf( $default_prefix, 'url' ); ?> + <?php printf( $default_message, 'e.currentTarget.value', 'url' ); ?> + <?php printf( $default_suffix, 'url' ); ?> )
 			.replace( /<[^>]+>/g,'');
+
+		// With templates, an empty box shares each connection's template, so this is only an example.
+		if ( jetpackSocialClassicEditorOptions.areMessageTemplatesEnabled ) {
+			defaultMessage = jetpackSocialClassicEditorOptions.messagePlaceholderExample.replace( '%s', function() {
+				return defaultMessage;
+			} );
+		}
 
 		wpasTitle.attr( 'placeholder', defaultMessage );
 		wpasTitle.trigger( 'keyup' );

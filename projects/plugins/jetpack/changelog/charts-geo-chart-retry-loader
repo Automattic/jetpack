@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Stats: Retry loading the location map in Premium Analytics and Podcast stats when Google's chart loader fails to download, instead of showing "Loading map" until the page is reloaded.
