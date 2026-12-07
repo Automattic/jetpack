@@ -100,12 +100,12 @@ describe( 'withoutPluginForcedOverrides', () => {
 		expect( result.videopress.override ).toBe( 'inactive' );
 	} );
 
-	it( 'follows a product to the module it runs when the slugs differ', () => {
+	it( 'keeps the override on Social, whose plugin never forces its module on', () => {
 		const modules = { publicize: mod( 'publicize', 'active' ) };
 
 		const result = withoutPluginForcedOverrides( modules, { social: product( 'social', true ) } );
 
-		expect( result.publicize.override ).toBe( false );
+		expect( result.publicize ).toBe( modules.publicize );
 	} );
 
 	it( 'leaves a module with no standalone plugin alone', () => {
