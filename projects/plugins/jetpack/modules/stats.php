@@ -20,6 +20,7 @@ use Automattic\Jetpack\PremiumAnalytics\Classic_Stats;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Stats\Main as Stats;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
+use Automattic\Jetpack\Stats\Post_Access;
 use Automattic\Jetpack\Stats\Tracking_Pixel as Stats_Tracking_Pixel;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use Automattic\Jetpack\Stats\XMLRPC_Provider as Stats_XMLRPC;
@@ -699,6 +700,24 @@ function stats_convert_post_titles( $html ) {
 }
 
 /**
+ * Whether the current user may open a post, so Stats can name it to them.
+ *
+ * @since $$next-version$$
+ *
+ * @param WP_Post|int $post The post or its ID.
+ * @return bool
+ */
+function jetpack_stats_can_open_post( $post ) {
+	$post = get_post( $post );
+	// An older jetpack-stats loaded by another plugin has no shared check.
+	if ( ! method_exists( Post_Access::class, 'can_open' ) ) {
+		return $post instanceof WP_Post && current_user_can( 'read_post', $post->ID );
+	}
+
+	return Post_Access::can_open( $post );
+}
+
+/**
  * Stats Convert Post Title Matches.
  *
  * @access public
@@ -708,6 +727,9 @@ function stats_convert_post_titles( $html ) {
 function stats_convert_post_title( $matches ) {
 	global $stats_posts;
 	$post_id = $matches[1];
+	if ( isset( $stats_posts[ $post_id ] ) && ! jetpack_stats_can_open_post( $stats_posts[ $post_id ] ) ) {
+		return '';
+	}
 	if ( isset( $stats_posts[ $post_id ] ) ) {
 		return '<a href="' . get_permalink( $post_id ) . '" target="_blank">' . get_the_title( $post_id ) . '</a>';
 	}
@@ -1090,7 +1112,7 @@ function stats_dashboard_widget_content() {
 					<?php
 				} else {
 					foreach ( $top_posts as $post ) {
-						if ( ! get_post( $post['post_id'] ) ) {
+						if ( ! jetpack_stats_can_open_post( $post['post_id'] ) ) {
 							continue;
 						}
 						?>

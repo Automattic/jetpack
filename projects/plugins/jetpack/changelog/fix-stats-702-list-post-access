@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Stats: Hide private and draft posts from Stats lists for users who cannot open them.
