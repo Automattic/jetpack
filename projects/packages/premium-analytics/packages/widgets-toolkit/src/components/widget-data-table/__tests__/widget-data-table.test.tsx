@@ -143,8 +143,19 @@ describe( 'WidgetDataTable', () => {
 		await user.click( screen.getByRole( 'button', { name: 'Views' } ) );
 
 		expect( onChangeSettings.mock.calls ).toEqual( [
-			[ { sort: { field: 'views', direction: 'desc' }, perPage: 10 } ],
+			[ { sort: { field: 'views', direction: 'desc' } } ],
 		] );
+	} );
+
+	it( 'reports only the setting the reader changes', async () => {
+		const user = userEvent.setup();
+		const onChangeSettings = jest.fn();
+		render( table( 3, { onChangeSettings } ) );
+
+		await user.click( screen.getByRole( 'button', { name: 'View options' } ) );
+		await user.click( screen.getByRole( 'radio', { name: 'Compact' } ) );
+
+		expect( onChangeSettings.mock.calls ).toEqual( [ [ { density: 'compact' } ] ] );
 	} );
 
 	it( 'does not sort the rows again when the widget passes the same settings as a new object', () => {

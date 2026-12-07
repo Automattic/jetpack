@@ -55,6 +55,16 @@ const settingsOf = ( view: View ): WidgetDataTableSettings => {
 	};
 };
 
+const changedSettings = ( previous: View, next: View ): WidgetDataTableSettings => {
+	const before: Record< string, unknown > = settingsOf( previous );
+
+	return Object.fromEntries(
+		Object.entries( settingsOf( next ) ).filter(
+			( [ key, value ] ) => ! fastDeepEqual( value, before[ key ] )
+		)
+	);
+};
+
 export type WidgetDataTableProps< Item > = {
 	/**
 	 * Every row of the report: the table searches, sorts and paginates them.
@@ -89,8 +99,8 @@ export type WidgetDataTableProps< Item > = {
 	 */
 	settings?: WidgetDataTableSettings;
 	/**
-	 * Called with the settings when the reader changes one, for the widget to store them.
-	 * Without it the table keeps them in its own state.
+	 * Called with the settings the reader changed, and only those, for the widget to merge into
+	 * the ones it stores. Without it the table keeps them in its own state.
 	 */
 	onChangeSettings?: ( settings: WidgetDataTableSettings ) => void;
 	/**
@@ -175,9 +185,9 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 	const setView = useEvent( ( nextView: View ) => {
 		setOwnView( nextView );
 
-		const nextSettings = settingsOf( nextView );
-		if ( ! fastDeepEqual( nextSettings, settingsOf( view ) ) ) {
-			onChangeSettings?.( nextSettings );
+		const changed = changedSettings( view, nextView );
+		if ( Object.keys( changed ).length ) {
+			onChangeSettings?.( changed );
 		}
 	} );
 	const page = usePaginatedView( data, view, fields, setView );
