@@ -76,6 +76,21 @@ describe( 'StatsErrorBoundary', () => {
 		expect( screen.getByTestId( 'outer-fallback' ) ).toBeInTheDocument();
 	} );
 
+	it( 'keeps the error and shows the fallback when given one', () => {
+		const onCatch = jest.fn();
+		render(
+			<OuterBoundary onCatch={ onCatch }>
+				<StatsErrorBoundary fallback={ <p data-testid="local-fallback">local</p> }>
+					<Thrower error={ new Error( 'boom' ) } />
+				</StatsErrorBoundary>
+			</OuterBoundary>
+		);
+
+		expect( screen.getByTestId( 'local-fallback' ) ).toBeInTheDocument();
+		expect( onCatch ).not.toHaveBeenCalled();
+		expect( reportError ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'renders its children unchanged when nothing throws', () => {
 		render(
 			<StatsErrorBoundary>

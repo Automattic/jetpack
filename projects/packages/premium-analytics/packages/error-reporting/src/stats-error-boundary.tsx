@@ -7,7 +7,13 @@ interface State {
 	rethrow: boolean;
 }
 
-export class StatsErrorBoundary extends Component< { children: ReactNode }, State > {
+interface Props {
+	children: ReactNode;
+	/** Shown in place of the children after a crash. Without it, the host's boundary gets the error. */
+	fallback?: ReactNode;
+}
+
+export class StatsErrorBoundary extends Component< Props, State > {
 	state: State = { caught: null, rethrow: false };
 
 	static getDerivedStateFromError( error: unknown ): Partial< State > {
@@ -16,8 +22,10 @@ export class StatsErrorBoundary extends Component< { children: ReactNode }, Stat
 
 	componentDidCatch( error: unknown, info: ErrorInfo ) {
 		reportError( error, 'boundary', { componentStack: info.componentStack ?? undefined } );
-		// Rethrowing needs a commit to schedule from, so render null once and throw on the sync re-render.
-		this.setState( { rethrow: true } );
+		if ( this.props.fallback === undefined ) {
+			// Rethrowing needs a commit to schedule from, so render null once and throw on the sync re-render.
+			this.setState( { rethrow: true } );
+		}
 	}
 
 	render() {
@@ -25,6 +33,9 @@ export class StatsErrorBoundary extends Component< { children: ReactNode }, Stat
 		if ( caught && rethrow ) {
 			throw caught.error;
 		}
-		return caught ? null : this.props.children;
+		if ( caught ) {
+			return this.props.fallback ?? null;
+		}
+		return this.props.children;
 	}
 }
