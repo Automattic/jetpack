@@ -1,4 +1,4 @@
-import { Component } from 'react';
+import { Component, isValidElement } from 'react';
 import { reportError } from './report-error';
 import type { ErrorInfo, ReactElement, ReactNode } from 'react';
 
@@ -22,7 +22,7 @@ export class StatsErrorBoundary extends Component< Props, State > {
 
 	componentDidCatch( error: unknown, info: ErrorInfo ) {
 		reportError( error, 'boundary', { componentStack: info.componentStack ?? undefined } );
-		if ( this.props.fallback === undefined ) {
+		if ( ! isValidElement( this.props.fallback ) ) {
 			// Rethrowing needs a commit to schedule from, so render null once and throw on the sync re-render.
 			this.setState( { rethrow: true } );
 		}
