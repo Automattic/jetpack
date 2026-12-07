@@ -171,28 +171,225 @@ class Podcast_Episode_Block {
 	}
 
 	/**
-	 * Resolve the episode cover art URL: episode override → post featured
-	 * image → show-level `podcasting_image` option → empty string.
+	 * Resolve the episode cover art URL and attachment ID: episode override →
+	 * post featured image → show-level `podcasting_image` option → empty.
 	 *
 	 * @param array    $attributes Block attributes.
 	 * @param \WP_Post $post       Episode post.
 	 * @param string   $size       Featured-image size to request.
-	 * @return string
+	 * @return array{url: string, id: int}
 	 */
-	private static function resolve_cover_art_url( array $attributes, $post, $size ) {
-		if ( isset( $attributes['coverArt'] ) && is_array( $attributes['coverArt'] ) && ! empty( $attributes['coverArt']['url'] ) ) {
-			return esc_url_raw( $attributes['coverArt']['url'] );
+	private static function resolve_cover_art( array $attributes, $post, $size ) {
+		$block_cover = self::block_cover_art( $attributes );
+		if ( null !== $block_cover ) {
+			return $block_cover;
 		}
 
 		$featured_id = (int) get_post_thumbnail_id( $post );
 		if ( $featured_id ) {
 			$featured_url = (string) wp_get_attachment_image_url( $featured_id, $size );
 			if ( '' !== $featured_url ) {
-				return $featured_url;
+				return array(
+					'url' => $featured_url,
+					'id'  => $featured_id,
+				);
 			}
 		}
 
-		return (string) get_option( 'podcasting_image', '' );
+		$show_url = (string) get_option( 'podcasting_image', '' );
+		return array(
+			'url' => $show_url,
+			'id'  => '' !== $show_url ? (int) get_option( 'podcasting_image_id', 0 ) : 0,
+		);
+	}
+
+	/**
+	 * Get the cover art the episode block sets itself, without the featured-image or show fallbacks.
+	 *
+	 * @param array $attributes Block attributes.
+	 * @return array{url: string, id: int}|null Cover art, or null when the block sets none.
+	 */
+	private static function block_cover_art( array $attributes ) {
+		if ( ! isset( $attributes['coverArt'] ) || ! is_array( $attributes['coverArt'] ) || empty( $attributes['coverArt']['url'] ) ) {
+			return null;
+		}
+
+		return array(
+			'url' => esc_url_raw( (string) $attributes['coverArt']['url'] ),
+			'id'  => isset( $attributes['coverArt']['id'] ) ? (int) $attributes['coverArt']['id'] : 0,
+		);
+	}
+
+	/**
+	 * Get the URL of the cover art the episode block sets itself, at the given size when it is a local attachment.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param array  $attributes Block attributes.
+	 * @param string $size       Image size to return when the saved URL belongs to its attachment.
+	 * @return string Cover art URL, or an empty string when the block sets none.
+	 */
+	public static function get_cover_art_url( array $attributes, $size ) {
+		$cover = self::block_cover_art( $attributes );
+		if ( null === $cover ) {
+			return '';
+		}
+
+		if ( null !== self::cover_attachment_meta( $cover['url'], $cover['id'] ) ) {
+			$sized_url = wp_get_attachment_image_url( $cover['id'], $size );
+			if ( $sized_url ) {
+				return $sized_url;
+			}
+		}
+
+		return $cover['url'];
+	}
+
+	/**
+	 * Get an image attachment's metadata when the cover URL is one of its own files.
+	 *
+	 * @param string $url           Cover URL.
+	 * @param int    $attachment_id Attachment ID.
+	 * @return array|null Image metadata, or null when the URL does not belong to the attachment.
+	 */
+	private static function cover_attachment_meta( $url, $attachment_id ) {
+		if ( $attachment_id <= 0 || ! wp_attachment_is_image( $attachment_id ) ) {
+			return null;
+		}
+
+		$image_meta = wp_get_attachment_metadata( $attachment_id );
+		return is_array( $image_meta ) && self::cover_matches_attachment( $url, $attachment_id, $image_meta ) ? $image_meta : null;
+	}
+
+	/**
+	 * Get the location and filename of an attachment or cover URL.
+	 *
+	 * @param string|false $url Image URL.
+	 * @return array{directory: array{string, string, int, string}, filename: string}|null URL location, or null if it isn't an absolute HTTP(S) URL.
+	 */
+	private static function cover_url_location( $url ) {
+		if ( ! is_string( $url ) ) {
+			return null;
+		}
+
+		// Normalize spaces and keep PHP's locale-dependent URL parser from replacing raw non-ASCII bytes.
+		$url = preg_replace_callback(
+			'/[ \x80-\xff]+/',
+			static function ( $bytes ) {
+				return rawurlencode( $bytes[0] );
+			},
+			$url
+		);
+
+		if ( '/' === ( $url[0] ?? '' ) ) {
+			$home_url = home_url( '/' );
+			$url      = '/' === ( $url[1] ?? '' )
+				? wp_parse_url( $home_url, PHP_URL_SCHEME ) . ':' . $url
+				: \WP_Http::make_absolute_url( $url, $home_url );
+		}
+
+		$parts  = wp_parse_url( $url );
+		$scheme = strtolower( $parts['scheme'] ?? '' );
+		if ( ! in_array( $scheme, array( 'http', 'https' ), true ) || empty( $parts['host'] ) || empty( $parts['path'] ) || isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return null;
+		}
+
+		// Keep every separator in the path. Some CDNs use repeated slashes in object names.
+		$filename_start = strrpos( $parts['path'], '/' ) + 1;
+		// CDN URLs can encode filenames that WordPress stores unencoded in the metadata.
+		$filename = rawurldecode( substr( $parts['path'], $filename_start ) );
+		if ( '' === $filename ) {
+			return null;
+		}
+		$directory = preg_replace_callback(
+			'/%[0-9a-fA-F]{2}/',
+			static function ( $escape ) {
+				return strtoupper( $escape[0] );
+			},
+			substr( $parts['path'], 0, $filename_start )
+		);
+
+		return array(
+			'directory' => array( $scheme, strtolower( $parts['host'] ), $parts['port'] ?? ( 'https' === $scheme ? 443 : 80 ), $directory ),
+			'filename'  => $filename,
+		);
+	}
+
+	/**
+	 * Check the attachment location as well as the upload-relative filename.
+	 *
+	 * @param string $url           Cover URL.
+	 * @param int    $attachment_id Attachment ID.
+	 * @param array  $image_meta    Attachment image metadata.
+	 * @return bool Whether the cover URL belongs to the attachment.
+	 */
+	private static function cover_matches_attachment( $url, $attachment_id, $image_meta ) {
+		$location = self::cover_url_location( $url );
+		if ( null === $location ) {
+			return false;
+		}
+
+		$sizes                = $image_meta['sizes'] ?? array();
+		$attachment_filenames = array_merge(
+			array( wp_basename( $image_meta['file'] ?? '' ), $image_meta['original_image'] ?? '' ),
+			array_column( is_array( $sizes ) ? $sizes : array(), 'file' )
+		);
+		if ( ! in_array( $location['filename'], $attachment_filenames, true ) ) {
+			return false;
+		}
+
+		$locations = array( $location );
+		// WordPress.com can save an editor URL that its attachment filter rewrites on a mapped domain.
+		$same_origin_filter = 'force_same_origin_files';
+		if ( has_filter( 'wp_get_attachment_url', $same_origin_filter ) ) {
+			// @phan-suppress-next-line PhanUndeclaredFunctionInCallable -- Defined by WordPress.com, and only called once it is registered as a filter.
+			$mapped_location = self::cover_url_location( $same_origin_filter( $url ) );
+			if ( $mapped_location && $mapped_location['directory'][1] !== $location['directory'][1] && $mapped_location['filename'] === $location['filename'] ) {
+				$locations[] = $mapped_location;
+			}
+		}
+
+		// A saved HTTP cover can still belong to the attachment after an HTTPS upgrade.
+		foreach ( $locations as $candidate ) {
+			if ( 'http' === $candidate['directory'][0] && 80 === $candidate['directory'][2] ) {
+				$candidate['directory'][0] = 'https';
+				$candidate['directory'][2] = 443;
+				$locations[]               = $candidate;
+			}
+		}
+
+		// A CDN can share one origin across sites, so the URL directory must also match.
+		$directories = array_column( $locations, 'directory' );
+		return in_array( self::cover_url_location( wp_get_attachment_url( $attachment_id ) )['directory'] ?? null, $directories, true )
+			|| in_array( self::cover_url_location( wp_get_attachment_image_url( $attachment_id, 'full' ) )['directory'] ?? null, $directories, true )
+			|| in_array( self::cover_url_location( wp_get_original_image_url( $attachment_id ) ), $locations, true );
+	}
+
+	/**
+	 * `loading` and `sizes` for the square poster. The CSS crops covers with `object-fit: cover`,
+	 * so a landscape image fills the square by its height and needs a source wider than the box.
+	 * WordPress prepends `auto` to `sizes` on lazy images, and browsers then pick a source by the
+	 * box width alone, so landscape covers load eagerly to keep their wider `sizes`.
+	 *
+	 * @param array $image_meta Attachment image metadata.
+	 * @return array{loading: string, sizes: string} Image attributes.
+	 */
+	private static function poster_loading_and_sizes( $image_meta ) {
+		$width  = (int) ( $image_meta['width'] ?? 0 );
+		$height = (int) ( $image_meta['height'] ?? 0 );
+		if ( $height <= 0 || $width <= $height ) {
+			return array(
+				'loading' => 'lazy',
+				'sizes'   => '(max-width: 600px) 100vw, 160px',
+			);
+		}
+
+		$ratio = $width / $height;
+		return array(
+			'loading' => 'eager',
+			// %F ignores the locale, so the CSS always gets a dot decimal.
+			'sizes'   => sprintf( '(max-width: 600px) calc(100vw * %.3F), %dpx', $ratio, (int) ceil( 160 * $ratio ) ),
+		);
 	}
 
 	/**
@@ -299,7 +496,28 @@ class Podcast_Episode_Block {
 
 		// Resolve cover art unconditionally so schema always carries the image;
 		// `$show_poster` only gates the visible figure/poster.
-		$image_url = self::resolve_cover_art_url( $attributes, $post, 'full' );
+		$cover            = self::resolve_cover_art( $attributes, $post, 'full' );
+		$image_url        = $cover['url'];
+		$poster_img       = '';
+		$video_poster_url = $image_url;
+		$image_meta       = $image_url && $show_poster ? self::cover_attachment_meta( $image_url, $cover['id'] ) : null;
+		if ( null !== $image_meta ) {
+			$poster_img = wp_get_attachment_image(
+				$cover['id'],
+				'medium_large',
+				false,
+				array(
+					'alt'      => '',
+					'itemprop' => 'image',
+				) + self::poster_loading_and_sizes( $image_meta )
+			);
+			if ( '' !== $poster_img && 'video' === $media_type ) {
+				$sized_poster_url = wp_get_attachment_image_url( $cover['id'], 'medium_large' );
+				if ( is_string( $sized_poster_url ) && '' !== $sized_poster_url ) {
+					$video_poster_url = $sized_poster_url;
+				}
+			}
+		}
 
 		$media_object_type = 'video' === $media_type ? 'VideoObject' : 'AudioObject';
 
@@ -314,12 +532,16 @@ class Podcast_Episode_Block {
 				<?php endif; ?>
 				<?php if ( $image_url && $show_poster ) : ?>
 					<figure class="jetpack-podcast-episode__poster">
-						<img
-							src="<?php echo esc_url( $image_url ); ?>"
-							alt=""
-							itemprop="image"
-							loading="lazy"
-						/>
+						<?php if ( '' !== $poster_img ) : ?>
+							<?php echo $poster_img; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_get_attachment_image() returns escaped markup. ?>
+						<?php else : ?>
+							<img
+								src="<?php echo esc_url( $image_url ); ?>"
+								alt=""
+								itemprop="image"
+								loading="lazy"
+							/>
+						<?php endif; ?>
 					</figure>
 				<?php elseif ( $image_url ) : ?>
 					<meta itemprop="image" content="<?php echo esc_url( $image_url ); ?>" />
@@ -417,7 +639,7 @@ class Podcast_Episode_Block {
 								<?php
 								if ( $image_url && $show_poster ) :
 									?>
-									poster="<?php echo esc_url( $image_url ); ?>"<?php endif; ?>
+									poster="<?php echo esc_url( $video_poster_url ); ?>"<?php endif; ?>
 								<?php
 								if ( $mime_type ) :
 									?>
@@ -642,7 +864,7 @@ class Podcast_Episode_Block {
 		$season_number  = isset( $attrs['seasonNumber'] ) ? (int) $attrs['seasonNumber'] : 0;
 		$episode_number = isset( $attrs['episodeNumber'] ) ? (int) $attrs['episodeNumber'] : 0;
 
-		$image_url = self::resolve_cover_art_url( $attrs, $post, 'thumbnail' );
+		$image_url = self::resolve_cover_art( $attrs, $post, 'thumbnail' )['url'];
 		if ( '' !== $image_url && ! wp_http_validate_url( $image_url ) ) {
 			$image_url = '';
 		}

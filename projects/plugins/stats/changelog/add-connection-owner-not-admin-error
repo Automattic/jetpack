@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Connection: Tell administrators when the connection owner is no longer an administrator, and let them take over the connection where the site allows it.

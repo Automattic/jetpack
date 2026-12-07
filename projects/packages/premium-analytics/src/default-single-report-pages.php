@@ -178,6 +178,19 @@ function get_email_clicks_single_report_section_default_layout() {
 }
 
 /**
+ * The AI company page's fixed composition: the summary chart, then the company's top pages and its bots by type.
+ *
+ * @return array
+ */
+function get_ai_company_single_report_page_default_layout() {
+	return array(
+		get_dashboard_default_widget_instance( 'ai-company-summary', 'ai-traffic/ai-company-summary', 1, 3, 2 ),
+		get_dashboard_default_widget_instance( 'ai-company-top-pages', 'ai-traffic/top-ai-pages--company', 2, 2, DASHBOARD_TILE_LIST ),
+		get_dashboard_default_widget_instance( 'ai-company-bots', 'ai-traffic/bot-activity--company', 3, 1, DASHBOARD_TILE_LIST ),
+	);
+}
+
+/**
  * Registers the package's own single-report pages into the registry being hydrated.
  *
  * @param Single_Report_Page_Registry|null $registry The registry the action hands over.
@@ -208,7 +221,7 @@ function register_default_single_report_pages( $registry = null ) {
 	);
 
 	$pages = array(
-		'analytics/author' => array(
+		'analytics/author'     => array(
 			'path'              => 'author',
 			'label'             => __( 'Author', 'jetpack-premium-analytics-pkg' ),
 			'dashboard_section' => 'traffic',
@@ -219,7 +232,7 @@ function register_default_single_report_pages( $registry = null ) {
 			'default_layout'    => __NAMESPACE__ . '\\get_author_single_report_page_default_layout',
 			'preferences_scope' => 'jetpack-premium-analytics/author-detail',
 		),
-		'analytics/post'   => array(
+		'analytics/post'       => array(
 			'entity'            => array(
 				'kind' => 'postType',
 				'name' => 'post',
@@ -230,7 +243,7 @@ function register_default_single_report_pages( $registry = null ) {
 			// Its adapter reads the entry from Stats, so the type need not be in REST.
 			'is_available'      => array( Capabilities::class, 'current_user_can_view_stats' ),
 		),
-		'analytics/page'   => array(
+		'analytics/page'       => array(
 			'entity'            => array(
 				'kind' => 'postType',
 				'name' => 'page',
@@ -246,6 +259,18 @@ function register_default_single_report_pages( $registry = null ) {
 					'default_layout' => __NAMESPACE__ . '\\get_page_traffic_single_report_section_default_layout',
 				),
 			),
+		),
+		'analytics/ai-company' => array(
+			'path'              => 'ai-company',
+			'label'             => __( 'AI company', 'jetpack-premium-analytics-pkg' ),
+			'dashboard_section' => 'ai',
+			'scope_param'       => 'company',
+			// The keys the edge templates give companies: lowercase words joined by hyphens, except `other`, the sum of the companies past the template's limit.
+			'id_pattern'        => '^(?!other$)[a-z0-9]+(-[a-z0-9]+)*$',
+			'icon'              => 'jpa/cloud',
+			'reports_page'      => 'ai-companies',
+			'default_layout'    => __NAMESPACE__ . '\\get_ai_company_single_report_page_default_layout',
+			'is_available'      => array( AI_Traffic::class, 'is_available' ),
 		),
 	);
 

@@ -89,7 +89,8 @@ function parseSimpleValues( { settings = {} }: WpcomAdsSettings ): AdsValues {
 	const display = settings.display_options ?? {};
 	const values = {
 		wordads: false,
-		logged_out_only: settings.show_to_logged_in === 'no',
+		// Kept through a pause, which `show_to_logged_in` forgets; older responses only have the latter.
+		logged_out_only: settings.logged_out_only ?? settings.show_to_logged_in === 'no',
 	} as AdsValues;
 	for ( const name of ADS_OPTIONS ) {
 		values[ name ] = TEXT_OPTIONS.includes( name ) ? '' : false;

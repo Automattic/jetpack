@@ -37,6 +37,13 @@ export const areSettingsNoticesInMyJetpack = () =>
 export const getAdsSettingsUrl = () => getScriptData()?.monetize?.adsSettingsUrl || null;
 
 /**
+ * The Monetize page's Payments tab, from the Jetpack plugin's `Jetpack_Monetize_Feature_Flags`.
+ *
+ * @return {string|null} The URL, or null where payment links still go to WordPress.com.
+ */
+export const getMonetizePaymentsUrl = () => getScriptData()?.monetize?.paymentsUrl || null;
+
+/**
  * Modules whose Settings card is gone once settings move out, with no pointer left, so a search for them finds nothing here.
  *
  * @param {object} [state] - Global state tree, which adds the modules gone for this site and user.
