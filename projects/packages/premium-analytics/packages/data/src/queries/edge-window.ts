@@ -97,20 +97,11 @@ export function edgeTable( start: string, end: string ): 'raw' | 'rollup' {
  * window reads from the rollup before it has rows for them, so both count the same days.
  *
  * @param params - The report params.
- * @param table  - The table the selected window reads; defaults to the one `edgeTable` picks.
  * @return The params, with an earlier `compare_to` when the selected window misses days.
  */
-export function withEdgeComparisonWindow< T extends ReportParams >(
-	params: T,
-	table?: 'raw' | 'rollup'
-): T {
+export function withEdgeComparisonWindow< T extends ReportParams >( params: T ): T {
 	const { start, end } = edgeWindow( params );
-	if (
-		! start ||
-		! end ||
-		! hasComparisonEnabled( params ) ||
-		( table ?? edgeTable( start, end ) ) === 'raw'
-	) {
+	if ( ! start || ! end || ! hasComparisonEnabled( params ) || edgeTable( start, end ) === 'raw' ) {
 		return params;
 	}
 

@@ -1,3 +1,6 @@
+export { buildBookingsByDateResponse } from './bookings-by-date';
+export { buildCouponsResponse } from './coupons';
+export { buildCouponsByDateResponse } from './coupons-by-date';
 export { buildCustomersNewReturningResponse } from './customers-new-returning';
 export { bucketsForWindow, type ReportBucket } from './interval-buckets';
 export { buildOrderAttributionByProductDeviceResponse } from './order-attribution-by-product-device';
@@ -9,3 +12,4 @@ export { buildProductDetailsResponse } from './product-details';
 export { buildSessionsByConversionRateResponse } from './sessions-by-conversion-rate';
 export { buildSessionsByDeviceResponse } from './sessions-by-device';
 export { buildVisitorsByDateResponse } from './visitors-by-date';
+export { buildVisitorsByLocationResponse } from './visitors-by-location';

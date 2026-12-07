@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Disable Edit on a saved payment button while PayPal is disconnected, as Delete already is.

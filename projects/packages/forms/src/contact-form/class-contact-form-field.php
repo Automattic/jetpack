@@ -1677,16 +1677,22 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 							type="button"
 							data-wp-on--click="actions.phoneComboboxToggle"
 							data-wp-bind--aria-expanded="context.comboboxOpen">
+							<span class="jetpack-combobox-visually-hidden"><?php echo esc_html__( 'Country code:', 'jetpack-forms' ); ?></span>
 							<span
 								class="jetpack-combobox-selected wp-exclude-emoji"
+								aria-hidden="true"
 								data-wp-watch="callbacks.updateSelectedFlag">&#8203;</span>
 							<span
 								class="jetpack-combobox-trigger-arrow"
+								aria-hidden="true"
 								data-wp-class--is-open="context.comboboxOpen">
 								<svg width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
 									<path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 								</svg>
 							</span>
+							<span
+								class="jetpack-combobox-visually-hidden"
+								data-wp-text="context.selectedCountry.country"></span>
 							<span
 								class="jetpack-combobox-selected"
 								data-wp-text="context.selectedCountry.value"></span>
@@ -1740,7 +1746,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 					data-wp-on--focus='actions.phoneNumberFocusHandler'
 					data-wp-class--has-value='context.phoneNumber'
 					data-wp-init="callbacks.registerPhoneInput"
-					data-wp-init--phone-field-custom-combobox="callbacks.initializePhoneFieldCustomComboBox"
+					data-wp-init---phone-field-custom-combobox="callbacks.initializePhoneFieldCustomComboBox"
 					<?php echo $this->get_hidden_label_aria_label_attr(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- attribute value is escaped in the helper. ?>
 					/>
 				<input type="hidden"

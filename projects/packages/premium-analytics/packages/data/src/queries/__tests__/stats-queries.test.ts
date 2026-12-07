@@ -1778,6 +1778,22 @@ describe( 'Stats query factories', () => {
 			} );
 		} );
 
+		it( 'asks the raw table for days the rollup has no rows for yet', () => {
+			jest.useFakeTimers().setSystemTime( new Date( '2026-11-07T12:00:00Z' ) );
+			try {
+				const query = statsTopAiUrlsQuery( {
+					from: '2026-11-01',
+					to: '2026-11-07',
+					interval: 'day',
+					limit: 10,
+				} );
+
+				expect( query.queryKey[ 5 ] ).toMatchObject( { table: 'raw' } );
+			} finally {
+				jest.useRealTimers();
+			}
+		} );
+
 		it( 'sends nothing for a window longer than the table serves', () => {
 			const tooLong = { from: '2025-11-01', to: '2026-11-07', interval: 'day' } as const;
 

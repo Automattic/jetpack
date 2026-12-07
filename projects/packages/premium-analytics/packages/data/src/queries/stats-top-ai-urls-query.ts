@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { edgeWindow, isEdgeWindowTooLong } from './edge-window';
+import { edgeTable, edgeWindow, isEdgeWindowTooLong } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { ReportParams } from '../utils/search';
 
@@ -11,7 +11,7 @@ export type StatsTopAiUrlsParams = ReportParams & {
 };
 
 /**
- * The URLs AI bots requested most, read from the pre-aggregated table.
+ * The URLs AI bots requested most.
  *
  * @param params - The report window and row count.
  * @return The query options.
@@ -25,7 +25,13 @@ export const statsTopAiUrlsQuery = (
 		name: 'top-ai-urls',
 		version: '1.1',
 		endpoint: 'stats/ua-queries',
-		params: { template: 'top-ai-urls', start, end, table: 'rollup', limit: params.limit },
+		params: {
+			template: 'top-ai-urls',
+			start,
+			end,
+			table: start && end ? edgeTable( start, end ) : undefined,
+			limit: params.limit,
+		},
 		sanitizer: 'topAiUrls',
 		enabled: !! ( start && end ) && ! isTopAiUrlsRangeTooLong( params ),
 		windowEnd: params.to || null,
@@ -56,8 +62,7 @@ export const statsAiUrlRequestsQuery = (
 			template: 'edge-bot-requests-by-url',
 			start,
 			end,
-			// The table `top-ai-urls` reads, so both count the same requests.
-			table: 'rollup',
+			table: start && end ? edgeTable( start, end ) : undefined,
 			urls: params.urls,
 		},
 		sanitizer: 'aiUrlRequests',

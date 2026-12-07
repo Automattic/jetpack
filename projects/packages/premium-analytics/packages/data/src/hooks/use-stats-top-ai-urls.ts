@@ -30,7 +30,7 @@ export { isTopAiUrlsRangeTooLong } from '../queries/stats-top-ai-urls-query';
  * @return The report, with the comparison values in `comparisonRows`.
  */
 export function useStatsTopAiUrls( params: StatsTopAiUrlsParams, options?: UseStatsOptions ) {
-	const reportParams = withEdgeComparisonWindow( params, 'rollup' );
+	const reportParams = withEdgeComparisonWindow( params );
 	const comparisonEnabled = hasComparisonEnabled( reportParams );
 	const report = useStatsReport< StatsReportParams & StatsTopAiUrlsParams, StatsTopAiUrlsReport >(
 		statsTopAiUrlsQuery,
