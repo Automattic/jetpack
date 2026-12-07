@@ -376,6 +376,15 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The module in the route decides the check, not a `slug` query argument.
+	 */
+	public function test_module_data_ignores_slug_query_argument() {
+		wp_set_current_user( $this->create_and_get_user( 'editor' )->ID );
+
+		$this->assertResponseStatus( 403, $this->create_and_get_request( 'module/vaultpress/data', array(), 'GET', array( 'slug' => 'monitor' ) ) );
+	}
+
+	/**
 	 * Roles and whether they may read the Backup state.
 	 *
 	 * @return array[]
@@ -403,11 +412,7 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 		Stats_Options::set_option( 'roles', array( 'administrator', 'author' ) );
 		wp_set_current_user( $this->create_and_get_user( $role )->ID );
 
-		$response = $this->create_and_get_request( 'module/stats/data' );
-
-		remove_filter( 'pre_http_request', array( $this, 'mock_stats_response' ) );
-		remove_filter( 'map_meta_cap', array( Stats_Main::class, 'map_meta_caps' ) );
-		$this->assertResponseStatus( $allowed ? 200 : 403, $response );
+		$this->assertResponseStatus( $allowed ? 200 : 403, $this->create_and_get_request( 'module/stats/data' ) );
 	}
 
 	/**
