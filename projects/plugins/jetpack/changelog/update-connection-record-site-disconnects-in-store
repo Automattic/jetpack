@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+Connection: Show the site as disconnected on the Connectors card as soon as disconnecting it succeeds.
