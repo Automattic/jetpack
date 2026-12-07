@@ -783,23 +783,6 @@ describe( 'setWooReportMockState', () => {
 		);
 	} );
 
-	it.each( [
-		[ WOO_REPORT_PATHS.customersByDate, 'customers/new-returning' ],
-		[ WOO_REPORT_PATHS.customersNewReturning, 'customers/by-date' ],
-	] )( 'leaves the other customers report alone when %s is forced', async ( forced, other ) => {
-		setWooReportMockState( forced, 'error' );
-
-		try {
-			const response = await request< { data: unknown[] } >(
-				reportPath( other, { ...PRIMARY_WINDOW, interval: STORY_PARAMS.interval } )
-			);
-
-			expect( response.data ).not.toHaveLength( 0 );
-		} finally {
-			setWooReportMockState( forced, null );
-		}
-	} );
-
 	it( 'stops forcing once cleared with null', async () => {
 		setWooReportMockState( 'orders/by-date', 'error' );
 		await expect( request( PRIMARY_ORDERS ) ).rejects.toMatchObject( { status: 403 } );

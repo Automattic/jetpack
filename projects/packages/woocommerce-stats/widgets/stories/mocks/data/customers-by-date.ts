@@ -30,7 +30,7 @@ const addSegments = ( left: SegmentTotals, right: SegmentTotals ): SegmentTotals
  */
 function segmentsFor( totals: OrderTotals, dayIndex: number ): BucketSegments {
 	const { orders, net } = totals;
-	const customers = orders ? Math.max( 1, Math.round( orders * CUSTOMERS_PER_ORDER ) ) : 0;
+	const customers = orders ? Math.round( orders * CUSTOMERS_PER_ORDER ) : 0;
 	const returningCustomers = Math.round( customers * returningShare( dayIndex ) );
 	const newCustomers = customers - returningCustomers;
 	const newNet = orders ? ( net * newCustomers ) / orders : 0;
