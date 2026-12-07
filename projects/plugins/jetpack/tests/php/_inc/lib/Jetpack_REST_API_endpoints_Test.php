@@ -419,6 +419,10 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 		wp_set_current_user( $user->ID );
 		// Sync tests leave a mocked core update without `current`, which core warns about.
 		delete_site_transient( 'update_core' );
+		if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC ) {
+			// wpcomsh denies `update_plugins` to everyone on sites without the plugins feature.
+			$allowed = $allowed && current_user_can( 'update_plugins' );
+		}
 
 		$this->assertResponseStatus( $allowed ? 200 : 403, $this->create_and_get_request( 'updates/plugins' ) );
 	}
