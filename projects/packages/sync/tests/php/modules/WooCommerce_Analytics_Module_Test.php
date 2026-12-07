@@ -372,6 +372,7 @@ class WooCommerce_Analytics_Module_Test extends BaseTestCase {
 
 		$this->assertSame( array( 'date', 'timezone_type', 'timezone' ), array_keys( (array) $synced ) );
 		$this->assertSame( $expected_local . '.000000', $synced->date );
+		$this->assertSame( 1, $synced->timezone_type, 'The receiver expects a fixed UTC offset.' );
 		$moment = new \DateTime( $synced->date, new \DateTimeZone( $synced->timezone ) );
 		$this->assertSame( $expected_utc, $moment->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ) );
 	}
@@ -383,12 +384,14 @@ class WooCommerce_Analytics_Module_Test extends BaseTestCase {
 	 */
 	public static function provide_site_dates() {
 		return array(
-			'manual offset, local string'   => array( '', 5.5, '2024-01-02 03:04:05', false, '2024-01-02 03:04:05', '2024-01-01 21:34:05' ),
-			'manual offset, UTC date'       => array( '', 5.5, '2024-01-01 21:34:05', true, '2024-01-02 03:04:05', '2024-01-01 21:34:05' ),
-			'DST zone, winter local string' => array( 'Europe/Amsterdam', 0, '2024-01-10 10:00:00', false, '2024-01-10 10:00:00', '2024-01-10 09:00:00' ),
-			'DST zone, summer local string' => array( 'Europe/Amsterdam', 0, '2024-07-10 10:00:00', false, '2024-07-10 10:00:00', '2024-07-10 08:00:00' ),
-			'DST zone, winter UTC date'     => array( 'Europe/Amsterdam', 0, '2024-01-10 09:00:00', true, '2024-01-10 10:00:00', '2024-01-10 09:00:00' ),
-			'DST zone, summer UTC date'     => array( 'Europe/Amsterdam', 0, '2024-07-10 08:00:00', true, '2024-07-10 10:00:00', '2024-07-10 08:00:00' ),
+			'manual offset, local string'    => array( '', 5.5, '2024-01-02 03:04:05', false, '2024-01-02 03:04:05', '2024-01-01 21:34:05' ),
+			'manual offset, UTC date'        => array( '', 5.5, '2024-01-01 21:34:05', true, '2024-01-02 03:04:05', '2024-01-01 21:34:05' ),
+			'DST zone, winter local string'  => array( 'Europe/Amsterdam', 0, '2024-01-10 10:00:00', false, '2024-01-10 10:00:00', '2024-01-10 09:00:00' ),
+			'DST zone, summer local string'  => array( 'Europe/Amsterdam', 0, '2024-07-10 10:00:00', false, '2024-07-10 10:00:00', '2024-07-10 08:00:00' ),
+			'DST zone, winter UTC date'      => array( 'Europe/Amsterdam', 0, '2024-01-10 09:00:00', true, '2024-01-10 10:00:00', '2024-01-10 09:00:00' ),
+			'DST zone, summer UTC date'      => array( 'Europe/Amsterdam', 0, '2024-07-10 08:00:00', true, '2024-07-10 10:00:00', '2024-07-10 08:00:00' ),
+			'DST zone, first repeated hour'  => array( 'Europe/Amsterdam', 0, '2024-10-27 00:30:00', true, '2024-10-27 02:30:00', '2024-10-27 00:30:00' ),
+			'DST zone, second repeated hour' => array( 'Europe/Amsterdam', 0, '2024-10-27 01:30:00', true, '2024-10-27 02:30:00', '2024-10-27 01:30:00' ),
 		);
 	}
 

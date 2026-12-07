@@ -1631,7 +1631,9 @@ class WooCommerce_Analytics extends Module {
 		}
 
 		if ( $wc_datetime instanceof \WC_DateTime ) {
+			// Pin the site's offset at this moment: a named zone cannot tell the two hours a DST change repeats apart.
 			$wc_datetime->setTimezone( self::get_site_datetimezone() );
+			$wc_datetime->setTimezone( new DateTimeZone( self::format_utc_offset( $wc_datetime->getOffset() ) ) );
 			$date_properties = (array) $wc_datetime;
 
 			// Remove protected properties, whose NUL-prefixed names cannot be processed by the receiver.
@@ -1660,7 +1662,7 @@ class WooCommerce_Analytics extends Module {
 	}
 
 	/**
-	 * Get the site timezone: the named zone when one is set, so each date keeps its own DST offset.
+	 * Get the site timezone: the named zone when one is set, so each date gets its own DST offset.
 	 *
 	 * @return DateTimeZone The site timezone.
 	 */
