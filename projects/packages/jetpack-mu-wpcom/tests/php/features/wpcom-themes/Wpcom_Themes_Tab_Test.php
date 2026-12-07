@@ -132,8 +132,9 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 			wp_deregister_script( $handle );
 		}
 
-		// The shared reader caches in the object cache.
+		// The shared reader caches in the object cache, and remembers failures for the request.
 		wp_cache_flush();
+		\WPCom_Themes_Cache::forget_failures();
 
 		unset( $GLOBALS['wpcom_get_site_purchases_test_value'] );
 		if ( $this->mocking ) {
@@ -453,7 +454,8 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		$this->enable_tab();
 		$this->answer_wpcom_with( 500, '{}' );
 
-		$first  = $this->query( array( 'browse' => WPCOM_THEMES_TAB ) );
+		$first = $this->query( array( 'browse' => WPCOM_THEMES_TAB ) );
+		\WPCom_Themes_Cache::forget_failures();
 		$second = $this->query( array( 'browse' => WPCOM_THEMES_TAB ) );
 
 		$this->assertSame( array(), $first->themes );
@@ -686,6 +688,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		// The theme lists its monthly product first, and the one to quote is still the yearly one.
 		$this->assertSame( 'theme_stax_yearly', $theme->price_product );
 		$this->assertSame( '', $theme->required_plan );
+		$this->assertFalse( isset( $theme->wpcom_owned ) );
 		$this->assertStringContainsString( 'theme_stax_yearly', $theme->purchase_url );
 		$this->assertStringContainsString(
 			'redirect_to=' . rawurlencode( admin_url( 'theme-install.php?theme=organic-stax' ) ),
@@ -710,15 +713,34 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A theme the site already subscribes to is core's to install, so it is not sold again.
+	 * Simple sites can't request the store, so wpcom supplies it through the filter instead.
 	 */
-	public function test_a_subscribed_partner_theme_claims_nothing() {
+	public function test_a_partner_theme_is_sold_from_the_supplied_store() {
+		$this->site_has_plan( true );
+		$this->answer_wpcom( array( 'tier=partner' => array( 'body' => self::PARTNER_THEMES ) ) );
+		$supplied = static function () {
+			return self::STORE_PRODUCTS + array( 'personal-bundle' => array( 'product_type' => 'bundle' ) );
+		};
+
+		add_filter( 'wpcom_marketplace_store_products', $supplied );
+		$theme = $this->add_plan_to_partner_theme();
+		remove_filter( 'wpcom_marketplace_store_products', $supplied );
+
+		$this->assertSame( 'theme_stax_yearly', $theme->price_product );
+		$this->assertSame( array(), preg_grep( '#/products#', $this->requests ) );
+	}
+
+	/**
+	 * A theme the site already subscribes to is flagged as owned, so it is not sold again.
+	 */
+	public function test_a_subscribed_partner_theme_is_owned_and_not_sold() {
 		$this->answer_with_partner_prices();
 		// Matched on the billing slug, so the monthly subscription answers for the yearly product.
 		$GLOBALS['wpcom_get_site_purchases_test_value'] = array( (object) array( 'billing_product_slug' => 'theme-stax' ) );
 
 		$theme = $this->add_plan_to_partner_theme();
 
+		$this->assertTrue( $theme->wpcom_owned );
 		$this->assertFalse( isset( $theme->price_product ) );
 		$this->assertFalse( isset( $theme->purchase_url ) );
 	}
@@ -733,6 +755,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertFalse( isset( $theme->price_product ) );
 		$this->assertFalse( isset( $theme->purchase_url ) );
+		$this->assertFalse( isset( $theme->wpcom_owned ) );
 	}
 
 	/**
@@ -747,6 +770,23 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertFalse( isset( $theme->price_product ) );
 		$this->assertFalse( isset( $theme->purchase_url ) );
+		$this->assertFalse( isset( $theme->wpcom_owned ) );
+	}
+
+	/**
+	 * A failed lookup is neither owned nor sold, and is not asked again for the rest of the request.
+	 */
+	public function test_a_failed_lookup_is_asked_once_per_request() {
+		$this->answer_wpcom_with( 500, '{}' );
+
+		foreach ( array( 'first', 'second' ) as $card ) {
+			$theme = $this->add_plan_to_partner_theme();
+
+			$this->assertFalse( isset( $theme->wpcom_owned ), "The $card card." );
+			$this->assertFalse( isset( $theme->purchase_url ), "The $card card." );
+		}
+		$this->assertCount( 1, preg_grep( '#tier=partner#', $this->requests ) );
+		$this->assertCount( 1, preg_grep( '#/products#', $this->requests ) );
 	}
 
 	/**
@@ -935,8 +975,9 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		foreach ( array( 'first', 'second' ) as $call ) {
 			$this->assertNull( wpcom_themes_tab_api()->fetch_wporg_slugs( array( 'theme-1' ) ), "The $call call." );
+			\WPCom_Themes_Cache::forget_failures();
 		}
-		// Two for the first call; the second asks again, which a cached failure would not.
+		// Two for the first call; the second request asks again, which a cached failure would not.
 		$this->assertSame( 3, $count->n );
 	}
 

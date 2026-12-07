@@ -51,11 +51,14 @@ follow their own report (`posts`, `videos`, `authors`) rather than declaring a t
 
 ```text
 src/class-analytics.php                 # entry: loads build, registers menu + routes
+src/class-dashboard-support.php         # entry without Stats v2: dashboard API + shared script modules
 src/dashboard-sections.php              # section API: registry helpers, section script data, REST
 src/default-dashboard-sections.php      # the package's own sections, registered through that API
 docs/dashboard-sections.md              # how a section is registered, served and rendered (diagrams)
 src/widget-types.php                    # widget type API: registry helpers, metadata, availability filters
 docs/dashboard-widgets.md               # how a widget type is registered, served and imported (diagram)
+src/promos.php                          # promos: internal registry, availability gates, promo script data
+docs/whats-new-channels.md              # which page shows a What's new announcement: channels by route
 src/REST/class-api-proxy-controller.php # the WPCOM data proxy (PREFIX_CONFIG)
 src/REST/class-notices-controller.php   # /notices route
 src/Reports/Export/                     # /reports/csv-export route
@@ -81,17 +84,9 @@ when charts exports look stale. After an edit, `pnpm run build` is enough and ta
 seconds. `pnpm run watch` is faster but skips the text-domain stamp, so strings stay
 English until the next `pnpm run build`.
 
-### Storybook serves the built artifact of some internal packages
+### Storybook reads the internal packages from source
 
-Storybook's Vite config maps bare `@jetpack-premium-analytics/*` imports to `src/`, but that only
-takes effect for packages whose `package.json` declares no `module` field (`datetime`,
-`formatters`, `icons`, `routing`). The rest — `data`, `error-reporting`, `externals`, `fields`,
-`init`, `sdk`, `site-sync`, `ui`, `widgets-toolkit` — point `module` at `build-module/index.mjs`, and Storybook
-loads that artifact instead, so an edit to their source is invisible there until it is rebuilt. A
-newly added export surfaces as `The requested module '…/build-module/index.mjs' does not provide an
-export named 'X'`, and a changed one silently renders the old behaviour. Run `pnpm run build` (or
-`jetpack build --deps packages/premium-analytics`) before trusting what Storybook shows for those
-packages.
+Most of these packages point `module` at `build-module/index.mjs`, so a story would be expected to serve a stale build. It does not: the `premium-analytics-source-package-imports` plugin in `projects/js-packages/storybook/storybook/main.js` resolves every bare `@jetpack-premium-analytics/*` import to that package's `src/index.ts`, and a subpath import reaches the source through the `@jetpack-premium-analytics` alias. An edit to any of them shows in Storybook without a rebuild.
 
 Add a route: create `routes/<name>/package.json` (with `route.path` + `route.page`) and a
 `stage.tsx` exporting `stage()`; rebuild — routes are auto-discovered.
@@ -107,6 +102,8 @@ Add widget types from another plugin: hook `jetpack_premium_analytics_register_w
 compare `WIDGET_API_VERSION`, and call `register_widget_types_from_manifest()` there with the
 manifest that plugin's wp-build generates. A renamed type declares `former_names`, and one that
 shows a paid Stats feature declares `plan_feature`; `docs/dashboard-widgets.md` covers both.
+
+Promos are internal to this package for now: `register_promo()` takes a placement, the copy, a CTA and an `is_available` rule, and `src/promos.php` gates and publishes them. A `section-footer` promo's `target` is the namespaced section ID that `register_dashboard_section()` takes, such as `analytics/traffic`, which the server resolves to the bare section slug when it publishes the payload. The card's header draws `title` as its heading, beside the dismiss control, with the icon `title_icon` names from the set the card knows. A promo that names a `render_module` has that script module draw the content region below it; the card keeps the frame, the dismiss control, the snooze rule and the Tracks events, and falls back to the promo's own description and CTA if the module fails to load. It is not an extension point other plugins register through, so it carries no version to compare.
 
 ### Timing-dependent JS tests use fake timers
 
@@ -150,25 +147,40 @@ under `wpcom/v2` (see "Choosing a REST namespace" below).
 | `analytics` (Woo store reports)                          | `view_woocommerce_reports`                  | —                               |
 | `stats`                                                  | `view_stats`                                | `stats/referrers/spam/`         |
 | `wordads`                                                | `activate_wordads` (no role has it: admins) | —                               |
-| `subscribers` / `site-has-never-published-post`          | `view_stats`                                | —                               |
+| `subscribers` (only `counts`)                            | `view_stats`                                | —                               |
+| `site-has-never-published-post`                          | `view_stats`                                | —                               |
 | `jetpack-stats`                                          | `view_stats`                                | `jetpack-stats/user-feedback`   |
 | `jetpack-stats-dashboard`                                | `view_stats`                                | whole prefix (busts read cache) |
 | `commercial-classification`                              | `view_stats`                                | exact path                      |
 | `upgrades` (not under `/sites/`)                         | `view_stats`                                | —                               |
-| `products` (fixed: `products?type=jetpack`)              | `view_stats`                                | —                               |
 | `posts` (only `<id>/likes` and `<id>/replies`, unsigned) | `view_stats`                                | —                               |
 
 `manage_options` is always accepted too. `POST` is rejected (`405 rest_read_only`) outside the
 Writes column. Query params pass through except control params (`endpoint`, `version`,
-`force_refresh`) and `site`. Successful `GET`s are cached 5 min (key: path+version+params+generation);
+`force_refresh`), `_method` (WPCOM would honour it as the HTTP method), `http_envelope` and `site`. Successful `GET`s are cached 5 min (key: path+version+params+generation);
 add `force_refresh` to bypass, e.g. when a screen looks stale. A dashboard load returning from a
 Stats checkout (`statsPurchaseSuccess`) also drops every cached read and the cached notices, at most
 once a minute. `x-wp-total` / `x-wp-totalpages` are forwarded back. Errors:
 `403 no_connection`, `500`/`502 api_error`, `405 rest_read_only`, `401`/`403` on a failed cap.
 
+`POST /jetpack-premium-analytics/v1/proxy/batch` takes `{ "requests": [ "/v1.1/stats/visits?…", … ] }`
+(up to 20 paths below `proxy`) and answers `[ { status, body, headers }, … ]` in the same order. Each
+item is a read checked exactly as the single route checks it (allowlist, version, capability,
+`redact`, cache), and the cache misses go to WPCOM in parallel through
+`Client::wpcom_json_api_get_multiple_as_blog()`. The client batches its local GETs, whatever the
+protocol, in batches of `premium_analytics.proxy_batch_size`: 10 by default, 0 without cURL multi, and
+filterable through `jetpack_premium_analytics_proxy_batch_size` (0 turns batching off). HTTP/1.1, whose
+six connections per host would queue the dashboard's reads in waves, gains most. A batch that fails as
+a whole (no route, a 5xx, no reply) is replayed as single reads, and the page stops batching. See
+`packages/data/src/api/proxy-scheduler.ts`.
+
 The `jetpack-stats` write is the one body the proxy rewrites: it gains the submitting user's
 `user_email` (`inject_user_email`), because the blog token names no user and WPCOM would
 otherwise attribute the feedback to the first administrator it finds.
+
+The one response rewrite is `redact`: `stats/followers` drops subscriber addresses (and refuses
+`search`) for readers without `manage_options`, and `stats/comments` unlinks guest commenters for
+readers without `moderate_comments`. See `redact_emails()` for why it runs after the cache.
 
 ### Notices
 
@@ -187,9 +199,9 @@ under `packages/data/src/api/`.
 Simple has no local proxy, notices, sync, or dashboard support routes — WPCOM serves the dashboard
 and reaches `public-api.wordpress.com` directly. The `wpcom` repo's
 `wp-content/mu-plugins/jetpack/wpcom-premium-analytics.php` boots the package via
-`Analytics::init_wpcom_simple()`, behind the site's own `jetpack_premium_analytics_enabled`
-opt-in or the `jetpack-premium-analytics` blog sticker, whichever says yes. Both answer the
-shared `jetpack_premium_analytics_enabled` filter, as they do on the other platforms.
+`Analytics::init_wpcom_simple()` when the shared `jetpack_premium_analytics_enabled` filter says
+yes, over the same default as the other platforms: the site's own opt-in, or classic Stats
+being retired.
 
 ### Route guards must use the shared site-readiness helpers
 
@@ -301,10 +313,9 @@ of it folding into `@automattic/charts`), so treat its module paths as provision
   `link:` for internal packages (e.g.
   `"@jetpack-premium-analytics/widgets-toolkit": "link:../../packages/widgets-toolkit"`).
 
-### REQUIRED: Storybook story for every widget
+### Storybook story for every widget
 
-Every widget MUST have a story at `widgets/<widget-name>/stories/<widget-name>-widget.stories.tsx`;
-new widgets without one should not be merged.
+`.agents/rules/widgets.md` carries the requirement itself, for every package whose widgets this dashboard hosts. This section is what it means here: the file is `widgets/<widget-name>/stories/<widget-name>-widget.stories.tsx`, and the rest is below.
 
 1. **Stories**: a `Default` close-up (current period only) and a `WidgetDashboardWithWidget`
    story that mounts the real `WidgetDashboard` through the shared helper in
@@ -669,7 +680,8 @@ return href ? <Link href={ href }>{ label }</Link> : <span>{ label }</span>;
 ```
 
 Pass `{ allowRelative: true }` only where the endpoint is known to return a root-relative path
-— currently just the file-download sinks, whose `relative_url` fallback has no scheme.
+on the site itself, such as the file-download sinks' `relative_url` fallback or the paths the edge
+logs keep for a page.
 
 Guard in the widget or route layer, either where the row is mapped or at the link itself, but
 never in `packages/data/`: some modules key comparison rows on the raw URL. Locally constructed

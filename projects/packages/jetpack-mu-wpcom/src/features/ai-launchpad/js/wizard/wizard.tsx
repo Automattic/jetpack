@@ -13,6 +13,7 @@ import {
 	trackWizardMcpAllowFullAccessClicked,
 	trackWizardMcpConnectedViewed,
 	trackWizardMcpGoToDashboardClicked,
+	trackWizardMcpOpenToolClicked,
 	trackWizardMcpReadOnlyViewed,
 	trackWizardMcpScreenViewed,
 	trackWizardSetupChoiceSelected,
@@ -28,6 +29,7 @@ import {
 	AI_TOOL_CHAT_URLS,
 	buildWizardPayload,
 	canContinue,
+	connectedFooterLead,
 	dashboardIntegration,
 	firstScreen,
 	footerExit,
@@ -38,7 +40,7 @@ import {
 	isLastStep,
 	isReadOnlyAccess,
 	MCP_SETTINGS_URL,
-	TOTAL_STEPS,
+	progressFraction,
 	viewedStep,
 	type AiTool,
 	type WizardState,
@@ -144,7 +146,9 @@ export function Wizard( {
 	// After a failed attempt, "Allow full access" opens the MCP settings instead.
 	const [ allowFullAccessFailed, setAllowFullAccessFailed ] = useState( false );
 	const [ promptCopied, setPromptCopied ] = useState( false );
+	const [ otherConnected, setOtherConnected ] = useState( false );
 	const readOnly = readOnlyAccess && connectedTools.length > 0;
+	const footerLead = connectedFooterLead( connectedTools, otherConnected );
 	// The treatment opens on "Guide me" or "Build with AI" before the goals, unless the URL opened the AI tool view.
 	const [ choosing, setChoosing ] = useState( first === 'setup_choice' );
 	const [ setupChoice, setSetupChoice ] = useState< SetupChoice | null >( null );
@@ -181,7 +185,7 @@ export function Wizard( {
 		}
 	}, [ showAiTool, reportedVariation ] );
 
-	// The tools that were connected before the AI tool view opened.
+	// The tools recorded as connected before the AI tool view opened.
 	const alreadyConnected = useRef< AiTool[] >( [] );
 	const handleConnected = useCallback( ( tool: AiTool, already = false ) => {
 		setConnectedTools( current => {
@@ -195,8 +199,10 @@ export function Wizard( {
 		} );
 	}, [] );
 
-	// Connected is recorded once per tool, when it can build: on connecting, or once full access is allowed.
+	// Connected is recorded once per tool, another AI tool included, when it can build: on connecting, or once full
+	// access is allowed.
 	const connectedTracked = useRef< AiTool[] >( [] );
+	const otherConnectedTracked = useRef( false );
 	useEffect( () => {
 		if ( readOnly ) {
 			return;
@@ -211,7 +217,38 @@ export function Wizard( {
 					already_connected: alreadyConnected.current.includes( tool ),
 				} );
 			} );
-	}, [ readOnly, connectedTools, reportedVariation ] );
+		if ( otherConnected && ! otherConnectedTracked.current ) {
+			otherConnectedTracked.current = true;
+			trackWizardMcpConnectedViewed( {
+				goals_variation: reportedVariation,
+				integration: 'other',
+				already_connected: false,
+			} );
+		}
+	}, [ readOnly, connectedTools, otherConnected, reportedVariation ] );
+
+	const handleOtherConnected = useCallback( () => setOtherConnected( true ), [] );
+
+	// A connection removes the focused Connect or Copy prompt and swaps the footer, so focus would fall to the dialog.
+	useEffect( () => {
+		const doc = aiToolTitleRef.current?.ownerDocument;
+		const win = doc?.defaultView;
+		if ( ! showAiTool || footerLead === null || ! doc || ! win ) {
+			return;
+		}
+		// A frame later, so it runs after Base UI moves focus back to the dialog.
+		const frame = win.requestAnimationFrame( () => {
+			const active = doc.activeElement;
+			if ( active && active !== doc.body && ! active.matches( '[role="dialog"]' ) ) {
+				return;
+			}
+			const actions = doc.querySelectorAll< HTMLElement >(
+				'.ai-launchpad-wizard__connected-footer a[href], .ai-launchpad-wizard__connected-footer button'
+			);
+			actions[ actions.length - 1 ]?.focus();
+		} );
+		return () => win.cancelAnimationFrame( frame );
+	}, [ showAiTool, footerLead, connectedTools, otherConnected ] );
 
 	useEffect( () => {
 		if ( readOnly ) {
@@ -262,7 +299,8 @@ export function Wizard( {
 	const handleGoToDashboard = () => {
 		trackWizardMcpGoToDashboardClicked( {
 			goals_variation: reportedVariation,
-			integration: dashboardIntegration( connectedTools, promptCopied ),
+			// Back resets promptCopied, but another AI tool that connected stays connected.
+			integration: dashboardIntegration( connectedTools, promptCopied || otherConnected ),
 		} );
 		window.location.assign( 'index.php' );
 	};
@@ -326,6 +364,9 @@ export function Wizard( {
 
 	const handleBack = () => {
 		if ( showAiTool || step === 0 ) {
+			if ( showAiTool ) {
+				trackWizardBackClicked( { step: 'ai_tool' } );
+			}
 			setShowAiTool( false );
 			setPromptCopied( false );
 			setChoosing( true );
@@ -358,6 +399,22 @@ export function Wizard( {
 		startOnAiTool,
 		hasBackUrl: !! aiToolBackUrl,
 	} );
+	// Used by both footers, so Back stays once an AI tool connects.
+	const back =
+		exit === 'back' &&
+		( startOnAiTool && aiToolBackUrl ? (
+			<ButtonLink
+				variant="minimal"
+				href={ aiToolBackUrl }
+				onClick={ trackWizardBackToSetupChooser }
+			>
+				{ __( 'Back', 'jetpack-mu-wpcom' ) }
+			</ButtonLink>
+		) : (
+			<Button variant="minimal" onClick={ handleBack }>
+				{ __( 'Back', 'jetpack-mu-wpcom' ) }
+			</Button>
+		) );
 
 	return (
 		// The wizard cannot be dismissed: Escape and backdrop clicks are ignored.
@@ -374,9 +431,8 @@ export function Wizard( {
 					<div className="ai-launchpad-wizard__progress" aria-hidden="true">
 						<div
 							className="ai-launchpad-wizard__progress-bar"
-							// The AI tool view ends its path, so it fills the bar.
 							style={ {
-								width: `${ ( showAiTool ? 1 : ( step + 1 ) / TOTAL_STEPS ) * 100 }%`,
+								width: `${ progressFraction( step, showAiTool, footerLead !== null ) * 100 }%`,
 							} }
 						/>
 					</div>
@@ -400,6 +456,8 @@ export function Wizard( {
 							onReadOnlyChange={ handleReadOnlyChange }
 							allowFullAccessFailed={ allowFullAccessFailed }
 							onPromptCopied={ () => setPromptCopied( true ) }
+							otherConnected={ otherConnected }
+							onOtherConnected={ handleOtherConnected }
 						/>
 					) }
 					{ step === 0 && ! showAiTool && ! choosing && (
@@ -425,56 +483,67 @@ export function Wizard( {
 						/>
 					) }
 				</Dialog.Content>
-				{ showAiTool && connectedTools.length > 0 ? (
-					// With read-only access, allowing full access leads; with one AI connected, opening it does; with
-					// both, the dashboard does.
+				{ showAiTool && footerLead !== null ? (
+					// With read-only access, allowing full access leads; with one AI connected, opening it does;
+					// otherwise the dashboard does.
 					<Stack
 						render={ <Dialog.Footer /> }
+						className="ai-launchpad-wizard__connected-footer"
 						align="center"
-						justify={ readOnly || connectedTools.length === 1 ? 'space-between' : 'flex-end' }
+						justify={ exit === 'back' ? 'space-between' : 'flex-end' }
 						gap="md"
+						wrap="wrap"
 					>
-						{ readOnly || connectedTools.length === 1 ? (
-							<>
-								<Button variant="minimal" onClick={ handleGoToDashboard }>
+						{ back }
+						<Stack gap="sm">
+							{ readOnly || footerLead !== 'dashboard' ? (
+								<>
+									<Button variant="outline" onClick={ handleGoToDashboard }>
+										{ aiCopy.goToDashboard }
+									</Button>
+									{ readOnly && allowsFullAccessInPlace ? (
+										<Button
+											variant="solid"
+											onClick={ handleAllowFullAccess }
+											loading={ allowingFullAccess }
+											loadingAnnouncement={ aiCopy.allowingFullAccess }
+											disabled={ allowingFullAccess }
+										>
+											{ aiCopy.allowFullAccess }
+										</Button>
+									) : (
+										<ButtonLink
+											variant="solid"
+											href={
+												readOnly ? MCP_SETTINGS_URL : AI_TOOL_CHAT_URLS[ connectedTools[ 0 ] ]
+											}
+											target="_blank"
+											rel="noopener noreferrer"
+											onClick={
+												readOnly
+													? () =>
+															trackWizardMcpAllowFullAccessClicked( {
+																goals_variation: reportedVariation,
+																integration: connectedTools[ connectedTools.length - 1 ],
+																result: 'settings_link',
+															} )
+													: () =>
+															trackWizardMcpOpenToolClicked( {
+																goals_variation: reportedVariation,
+																integration: connectedTools[ 0 ],
+															} )
+											}
+										>
+											{ readOnly ? aiCopy.allowFullAccess : aiCopy.openTool( connectedTools[ 0 ] ) }
+										</ButtonLink>
+									) }
+								</>
+							) : (
+								<Button variant="solid" onClick={ handleGoToDashboard }>
 									{ aiCopy.goToDashboard }
 								</Button>
-								{ readOnly && allowsFullAccessInPlace ? (
-									<Button
-										variant="solid"
-										onClick={ handleAllowFullAccess }
-										loading={ allowingFullAccess }
-										loadingAnnouncement={ aiCopy.allowingFullAccess }
-										disabled={ allowingFullAccess }
-									>
-										{ aiCopy.allowFullAccess }
-									</Button>
-								) : (
-									<ButtonLink
-										variant="solid"
-										href={ readOnly ? MCP_SETTINGS_URL : AI_TOOL_CHAT_URLS[ connectedTools[ 0 ] ] }
-										target="_blank"
-										rel="noopener noreferrer"
-										onClick={
-											readOnly
-												? () =>
-														trackWizardMcpAllowFullAccessClicked( {
-															goals_variation: reportedVariation,
-															integration: connectedTools[ connectedTools.length - 1 ],
-															result: 'settings_link',
-														} )
-												: undefined
-										}
-									>
-										{ readOnly ? aiCopy.allowFullAccess : aiCopy.openTool( connectedTools[ 0 ] ) }
-									</ButtonLink>
-								) }
-							</>
-						) : (
-							<Button variant="solid" onClick={ handleGoToDashboard }>
-								{ aiCopy.goToDashboard }
-							</Button>
-						) }
+							) }
+						</Stack>
 					</Stack>
 				) : (
 					<Stack
@@ -483,20 +552,7 @@ export function Wizard( {
 						justify={ exit ? 'space-between' : 'flex-end' }
 						gap="md"
 					>
-						{ exit === 'back' &&
-							( startOnAiTool && aiToolBackUrl ? (
-								<ButtonLink
-									variant="minimal"
-									href={ aiToolBackUrl }
-									onClick={ trackWizardBackToSetupChooser }
-								>
-									{ __( 'Back', 'jetpack-mu-wpcom' ) }
-								</ButtonLink>
-							) : (
-								<Button variant="minimal" onClick={ handleBack }>
-									{ __( 'Back', 'jetpack-mu-wpcom' ) }
-								</Button>
-							) ) }
+						{ back }
 						{ exit === 'skip' && (
 							<Button variant="minimal" onClick={ handleSkip } disabled={ skipping }>
 								{ __( 'Skip', 'jetpack-mu-wpcom' ) }

@@ -1,10 +1,13 @@
+import { isSimpleSite, isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { useCallback } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { currencyDollar, envelope, lock, megaphone, payment, tip } from '@wordpress/icons';
 import { Button, ButtonLink, Card, Icon, Link, Stack, Text } from '@wordpress/ui';
 import { getPageData } from '../../data/state';
 import { trackOverviewClick } from '../../data/tracking';
+import { useStoredAdsValues } from '../../data/use-ads-settings';
 import { useSiteHasFeature } from '../../data/use-site-feature';
+import { useAdsAccount } from '../../data/wordads';
 import { getDocUrl } from './docs';
 import { getOverviewState } from './state';
 import type { DocKey } from './docs';
@@ -31,16 +34,23 @@ interface PromoCardProps {
 function PromoCard( { icon, title, children, actions }: PromoCardProps ) {
 	return (
 		<Card.Root className="jp-monetize-overview__promo">
-			<Card.Content>
-				<Stack direction="column" gap="md">
-					<Icon icon={ icon } />
-					<Text variant="heading-md" render={ <h3 /> }>
-						{ title }
-					</Text>
-					<Text render={ <div /> }>{ children }</Text>
-					<Stack direction="row" gap="sm" align="center" wrap="wrap">
-						{ actions }
-					</Stack>
+			<Card.Content
+				className="jp-monetize-overview__promo-content"
+				render={ <Stack direction="column" gap="md" /> }
+			>
+				<Icon icon={ icon } />
+				<Text variant="heading-md" render={ <h3 /> }>
+					{ title }
+				</Text>
+				<Text render={ <div /> }>{ children }</Text>
+				<Stack
+					direction="row"
+					gap="sm"
+					align="center"
+					wrap="wrap"
+					className="jp-monetize-overview__promo-actions"
+				>
+					{ actions }
 				</Stack>
 			</Card.Content>
 		</Card.Root>
@@ -53,32 +63,20 @@ interface TrackedProps {
 }
 
 /**
- * A support doc, styled as the card's button.
+ * A link to a support doc.
  *
  * @param props         - Component props.
  * @param props.doc     - The doc.
  * @param props.feature - The `feature` the click is recorded under.
- * @param props.asLink  - Render as a plain link beside another button.
  * @return The link.
  */
-function LearnMore( { doc, feature, asLink }: TrackedProps & { doc: DocKey; asLink?: boolean } ) {
+function LearnMore( { doc, feature }: TrackedProps & { doc: DocKey } ) {
 	const onClick = useCallback( () => trackOverviewClick( feature, 'learn-more' ), [ feature ] );
-	const label = __( 'Learn more', 'jetpack-monetize' );
 
-	return asLink ? (
+	return (
 		<Link href={ getDocUrl( doc ) } openInNewTab onClick={ onClick }>
-			{ label }
+			{ __( 'Learn more', 'jetpack-monetize' ) }
 		</Link>
-	) : (
-		<ButtonLink
-			variant="outline"
-			size="compact"
-			href={ getDocUrl( doc ) }
-			openInNewTab
-			onClick={ onClick }
-		>
-			{ label }
-		</ButtonLink>
 	);
 }
 
@@ -109,7 +107,14 @@ function Upgrade( { feature }: TrackedProps ) {
  */
 function AdsCard( { openTab }: { openTab: ( tab: TabValue ) => void } ) {
 	const state = getOverviewState();
-	const { isWordAdsActive } = state;
+	const simple = isSimpleSite();
+	// Simple switches ads on WordPress.com, so only it knows whether they are on there.
+	const account = useAdsAccount( simple );
+	// Never fetched here: Settings fills this cache and updates it when ads are switched.
+	const stored = useStoredAdsValues( false );
+	const isWordAdsActive = simple
+		? Boolean( account.data?.active )
+		: ( stored.data?.wordads ?? state.isWordAdsActive );
 	const hasWordAds = useSiteHasFeature( 'wordads', state.hasWordAds );
 	const open = useCallback( () => {
 		trackOverviewClick( 'ads', 'open' );
@@ -120,7 +125,9 @@ function AdsCard( { openTab }: { openTab: ( tab: TabValue ) => void } ) {
 		: __( 'Earn ad revenue', 'jetpack-monetize' );
 
 	let actions: ReactNode = null;
-	if ( hasWordAds || isWordAdsActive ) {
+	// No action until WordPress.com says whether ads are on, so it can't point at the wrong tab.
+	const activeKnown = ! simple || ! account.isPending;
+	if ( activeKnown && ( hasWordAds || isWordAdsActive ) ) {
 		actions = (
 			<Button variant="outline" size="compact" onClick={ open }>
 				{ title }
@@ -130,7 +137,7 @@ function AdsCard( { openTab }: { openTab: ( tab: TabValue ) => void } ) {
 		actions = (
 			<>
 				<Upgrade feature="ads" />
-				<LearnMore doc="ads" feature="ads" asLink />
+				<LearnMore doc="ads" feature="ads" />
 			</>
 		);
 	}
@@ -152,7 +159,9 @@ function AdsCard( { openTab }: { openTab: ( tab: TabValue ) => void } ) {
 						<>
 							{ ' ' }
 							<em>
-								{ __( 'Available with Jetpack Creator, or a bundled plan.', 'jetpack-monetize' ) }
+								{ isWpcomPlatformSite()
+									? __( 'Available with an upgraded plan.', 'jetpack-monetize' )
+									: __( 'Available with Jetpack Pro and other paid plans.', 'jetpack-monetize' ) }
 							</em>
 						</>
 					) }

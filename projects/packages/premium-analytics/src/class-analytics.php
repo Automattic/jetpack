@@ -24,7 +24,7 @@ use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills;
  */
 class Analytics {
 
-	const PACKAGE_VERSION = '0.18.0';
+	const PACKAGE_VERSION = '0.20.0';
 
 	/**
 	 * Whether the class has been initialized.
@@ -74,7 +74,7 @@ class Analytics {
 	 * notices, sync bootstrap, and the dashboard support routes itself.
 	 *
 	 * Hosts call this on every request once the flag is on, never only on admin ones: the
-	 * store-event tracker listens on the front end. {@see self::load_dashboard_surface()} is what
+	 * Jetpack Stats tracker listens on the front end. {@see self::load_dashboard_surface()} is what
 	 * keeps the admin-only work off those requests.
 	 *
 	 * @param array $options Optional configuration options.
@@ -146,6 +146,7 @@ class Analytics {
 	 * @return void
 	 */
 	private static function load_dashboard() {
+		Dashboard_Support::load();
 		self::load_dashboard_components();
 		self::load_build();
 		self::remove_full_page_interceptor();
@@ -237,8 +238,7 @@ class Analytics {
 		// Must be hooked before admin_menu and rest_api_init check the capability.
 		Capabilities::register();
 
-		// Emit WooCommerce store events into the Woo pipeline (ClickHouse + proxy).
-		WooCommerce_Analytics_Tracker::configure();
+		AI_Traffic::register_feature_flag();
 
 		// CSV report export pipeline (WOOA7S-1581): hooks rest_api_init, so it must
 		// register on all requests. Self-gates on WooCommerce + Jetpack connection.
@@ -356,7 +356,7 @@ class Analytics {
 	}
 
 	/**
-	 * Load the dashboard components every platform renders with.
+	 * Load the package's own dashboard components, over the API Dashboard_Support::load() provides.
 	 *
 	 * Admin-only, via load_dashboard_surface(); boot_routes() requires these
 	 * again for REST.
@@ -364,14 +364,7 @@ class Analytics {
 	 * @return void
 	 */
 	private static function load_dashboard_components() {
-		// Widget modules for the client's dynamic import() map.
-		require_once __DIR__ . '/widget-modules.php';
-
-		// Default layout primitives and the bundled defaults' seed.
-		require_once __DIR__ . '/dashboard-layout.php';
-
-		// Dashboard section API, then the package's own sections registered through it.
-		require_once __DIR__ . '/dashboard-sections.php';
+		// The package's own sections, registered through the section API.
 		require_once __DIR__ . '/default-dashboard-sections.php';
 		configure_dashboard_sections_script_data();
 
@@ -379,6 +372,10 @@ class Analytics {
 		require_once __DIR__ . '/single-report-pages.php';
 		require_once __DIR__ . '/default-single-report-pages.php';
 		configure_single_report_pages_script_data();
+
+		// Reports page API.
+		require_once __DIR__ . '/reports-pages.php';
+		configure_reports_pages_script_data();
 
 		// Default-on CSV export settings and server-side disable filter.
 		require_once __DIR__ . '/csv-exports.php';
@@ -393,6 +390,18 @@ class Analytics {
 		require_once __DIR__ . '/stats-plan-gates.php';
 		configure_stats_plan_gates();
 
+		// Whether this site and user see the Upgrade to Parse.ly prompts.
+		require_once __DIR__ . '/parsely-prompts.php';
+		configure_parsely_prompts();
+
+		// The promo slot, for the options menu, Settings and the foot of a dashboard section.
+		require_once __DIR__ . '/promos.php';
+		configure_promos();
+
+		// The Upgrade to Parse.ly prompts, registered into that slot.
+		require_once __DIR__ . '/parsely-promo.php';
+		configure_parsely_promos();
+
 		// The purchase a Stats checkout returned with, for the thank-you notice.
 		require_once __DIR__ . '/purchase-success.php';
 		configure_purchase_success();
@@ -403,6 +412,10 @@ class Analytics {
 
 		require_once __DIR__ . '/assets-url.php';
 		configure_assets_url();
+
+		// The site's address, so links to its pages need no settings request.
+		require_once __DIR__ . '/home-url.php';
+		configure_home_url();
 
 		// The locale's default date format, for site formats the dashboard cannot shorten.
 		require_once __DIR__ . '/date-format.php';
@@ -423,7 +436,8 @@ class Analytics {
 	}
 
 	/**
-	 * Load the wp-build output (interceptor, modules, routes, page render).
+	 * Load the wp-build output (interceptor, routes, page render); Dashboard_Support::load()
+	 * already registered its script modules.
 	 *
 	 * Admin-only, via load_dashboard_surface(). REST does not need it:
 	 * boot_routes() and ensure_widget_registry_ready() load what they use.
@@ -434,7 +448,6 @@ class Analytics {
 		$build_entry = self::build_entry_path();
 		if ( file_exists( $build_entry ) ) {
 			require_once $build_entry;
-			require_once __DIR__ . '/sdk-module.php';
 		}
 	}
 
@@ -467,7 +480,14 @@ class Analytics {
 	private static function register_polyfills() {
 		WP_Build_Polyfills::register(
 			'jetpack-premium-analytics',
-			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS )
+			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS ),
+			null,
+			array(
+				array(
+					'prefix' => 'jpa',
+					'slug'   => 'jetpack-premium-analytics',
+				),
+			)
 		);
 	}
 
@@ -553,7 +573,7 @@ class Analytics {
 	/**
 	 * Register the dashboard with the admin shell.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.19.0
 	 *
 	 * @param array $members Shell members keyed by admin page slug.
 	 * @return array
@@ -571,6 +591,8 @@ class Analytics {
 			'build_page'   => 'jetpack-premium-analytics',
 			'init_modules' => array( '@jetpack-premium-analytics/init' ),
 			'title'        => self::menu_title(),
+			// Stats puts its titles in breadcrumbs, so a borrowed header doesn't line up, and its saved one can be another view's.
+			'header'       => false,
 			'capability'   => Capabilities::dashboard_page_capability(),
 			'handles'      => array( 'jetpack-script-data', 'wp-api-fetch', 'wp-jp-i18n-loader', 'jp-tracks' ),
 			'load'         => array( static::class, 'load_as_admin_shell_guest' ),
@@ -583,7 +605,7 @@ class Analytics {
 	/**
 	 * Ready the dashboard's routes and page data while another dashboard's page is open.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.19.0
 	 *
 	 * @return void
 	 */
@@ -651,7 +673,7 @@ class Analytics {
 	 *
 	 * The shell also loads it on a menu hover, so code that marks a visit or writes anything checks is_dashboard_request() instead.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.19.0
 	 *
 	 * @return bool
 	 */

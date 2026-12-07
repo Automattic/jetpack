@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+AI tab: Hide the Requests by source chart when the widget is too short to draw it legibly.

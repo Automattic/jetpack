@@ -102,17 +102,6 @@ export function getCardConnection(
 		ownerIsViewer,
 		viewerConnectionType,
 		connectedPlugins,
-		// Stats and Backups are Jetpack-plugin features, so only cite them as examples
-		// of paused features when a Jetpack-family plugin is actually connected.
-		// Other plugin families (WooCommerce, Automattic for Agencies) fall back to the
-		// generic "features that sync with WordPress.com" wording.
-		hasJetpackPlugin: connectedPlugins.some(
-			plugin => plugin.slug === 'jetpack' || plugin.slug.startsWith( 'jetpack-' )
-		),
-		// Per the Jetpack Connection language guidelines, use "store" whenever a
-		// WooCommerce-family plugin is connected (Woo is the user's primary context),
-		// and "site" otherwise.
-		hasWooPlugin: connectedPlugins.some( plugin => plugin.slug.startsWith( 'woocommerce' ) ),
 	};
 }
 
@@ -173,4 +162,35 @@ export function decorateAuthUrl( url ) {
 	} catch {
 		return url;
 	}
+}
+
+/**
+ * Add `skip_pricing` to an authorize URL whose `from` the server already set.
+ *
+ * Calypso skips the plans page for a standard `from` only when it receives `redirect_after_auth`.
+ *
+ * @param {string} url - Calypso authorize URL.
+ * @return {string} The URL with `skip_pricing` (unchanged if it can't be parsed).
+ */
+export function withSkipPricing( url ) {
+	try {
+		const parsed = new URL( url );
+		parsed.searchParams.set( 'skip_pricing', 'true' );
+		return parsed.toString();
+	} catch {
+		return url;
+	}
+}
+
+/**
+ * Drop the arguments the admin bar's Safe Mode link adds.
+ *
+ * @param {string} url - The page's address.
+ * @return {string} The address without `jetpack_idc_clear_confirmation` and `_wpnonce`.
+ */
+export function withoutClearConfirmation( url ) {
+	const parsed = new URL( url );
+	parsed.searchParams.delete( 'jetpack_idc_clear_confirmation' );
+	parsed.searchParams.delete( '_wpnonce' );
+	return parsed.toString();
 }

@@ -32,6 +32,7 @@ class IndexnowQueueTest extends SeoTestCase {
 		}
 		remove_filter( 'rsm_jetpack_seo', '__return_true' );
 		remove_all_filters( 'jetpack_active_modules' );
+		add_filter( 'jetpack_active_modules', 'jetpack_seo_test_switch_on', 1000 );
 		remove_all_filters( 'pre_http_request' );
 		remove_all_filters( 'jetpack_seo_indexnow_queue_capacity' );
 		remove_all_filters( 'jetpack_seo_indexnow_batch_size' );
@@ -225,9 +226,10 @@ class IndexnowQueueTest extends SeoTestCase {
 		);
 		$this->make_pending_due();
 		wp_clear_scheduled_hook( Indexnow_Queue::HOOK );
+		$started_at = time();
 		Indexnow_Queue::work();
 		$item = json_decode( Indexnow_Queue::rows()[0]['option_value'], true );
-		$this->assertGreaterThanOrEqual( time() + DAY_IN_SECONDS - 1, $item['due'] );
+		$this->assertGreaterThanOrEqual( $started_at + DAY_IN_SECONDS, $item['due'] );
 		$this->assertGreaterThanOrEqual( $item['due'], wp_next_scheduled( Indexnow_Queue::HOOK ) );
 	}
 	public function test_restricted_deletion_does_not_revive_an_older_removal_notification() {

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Turn the site subscription switch on after a WordPress.com sign-in when the account already subscribes.

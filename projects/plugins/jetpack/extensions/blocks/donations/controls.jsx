@@ -41,6 +41,7 @@ import {
 	minimumTransactionAmountForCurrency,
 	SUPPORTED_CURRENCIES,
 } from '../../shared/currencies';
+import getMonetizeUrl from '../../shared/get-monetize-url';
 import { store as membershipProductsStore } from '../../store/membership-products';
 import { TRIGGER_ICONS } from './icons';
 import { firstShownInterval } from './utils';
@@ -63,6 +64,10 @@ const Controls = props => {
 		[]
 	);
 	const stripeConnected = ! stripeConnectUrl;
+	const earningsUrl = getMonetizeUrl(
+		'overview',
+		`https://wordpress.com/earn/${ getSiteFragment() }`
+	);
 
 	const recordSettingChange = useCallback(
 		( settingName, settingValue ) => {
@@ -476,11 +481,13 @@ const Controls = props => {
 							</FlexBlock>
 						</Flex>
 					) }
-					<p style={ { marginTop: 24 } }>
-						<ExternalLink href={ `https://wordpress.com/earn/${ getSiteFragment() }` }>
-							{ __( 'View donation earnings', 'jetpack' ) }
-						</ExternalLink>
-					</p>
+					{ earningsUrl && (
+						<p style={ { marginTop: 24 } }>
+							<ExternalLink href={ earningsUrl }>
+								{ __( 'View donation earnings', 'jetpack' ) }
+							</ExternalLink>
+						</p>
+					) }
 					<p>
 						<ExternalLink href={ getRedirectUrl( 'jetpack-support-donation-block-stripe-reqs' ) }>
 							{ __( 'View Stripe requirements', 'jetpack' ) }
