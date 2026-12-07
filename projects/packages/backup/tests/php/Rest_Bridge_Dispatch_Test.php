@@ -360,7 +360,10 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 				'POST',
 				'/jetpack/v4/site/backup/retention',
 				array( 'retention_days' => 30 ),
-				array( array( 'body' => '{"success":true}' ) ),
+				array(
+					array( 'body' => '{"policies":{"storage_limit_bytes":10737418240}}' ),
+					array( 'body' => '{"success":true}' ),
+				),
 				array(
 					'ok'             => true,
 					'retention_days' => 30,

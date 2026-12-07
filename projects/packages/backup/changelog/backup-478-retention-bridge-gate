@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Retention: Refuse a backup retention change on a plan with no storage limit, where it would be saved but never applied.

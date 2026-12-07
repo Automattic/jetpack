@@ -66,6 +66,11 @@ class Retention_Bridge {
 			return $blog_id;
 		}
 
+		$refusal = self::get_policy_refusal();
+		if ( null !== $refusal ) {
+			return $refusal;
+		}
+
 		$days = (int) $request->get_param( 'retention_days' );
 
 		$response = Client::wpcom_json_api_request_as_user(
@@ -107,6 +112,33 @@ class Retention_Bridge {
 				'ok'             => true,
 				'retention_days' => $days,
 			)
+		);
+	}
+
+	/**
+	 * Refuse sites whose plan has no storage limit, as every retention UI does: WordPress.com stores a value there but never enforces it.
+	 *
+	 * @return WP_Error|null Why the site cannot set a retention, or null when it can.
+	 */
+	private static function get_policy_refusal() {
+		$policies = Jetpack_Backup::get_site_backup_policies();
+		if ( is_wp_error( $policies ) ) {
+			return $policies;
+		}
+
+		$data  = $policies->get_data();
+		$limit = is_array( $data ) && is_array( $data['policies'] ?? null )
+			? (int) ( $data['policies']['storage_limit_bytes'] ?? 0 )
+			: 0;
+
+		if ( $limit > 0 ) {
+			return null;
+		}
+
+		return new WP_Error(
+			'retention_not_available',
+			__( 'This site’s plan does not let you change how long backups are kept.', 'jetpack-backup-pkg' ),
+			array( 'status' => 403 )
 		);
 	}
 }

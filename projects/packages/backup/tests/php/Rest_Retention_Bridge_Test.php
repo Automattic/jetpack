@@ -45,6 +45,8 @@ class Rest_Retention_Bridge_Test extends TestCase {
 		add_filter( Jetpack_Backup::MODERNIZATION_FILTER, '__return_true' );
 		add_action( 'rest_api_init', array( Rest_Controller::class, 'register_routes' ) );
 		do_action( 'rest_api_init' );
+
+		set_transient( Jetpack_Backup::SITE_POLICIES_TRANSIENT, array( 'policies' => array( 'storage_limit_bytes' => 10737418240 ) ) );
 	}
 
 	/**
@@ -86,7 +88,6 @@ class Rest_Retention_Bridge_Test extends TestCase {
 	#[DataProvider( 'provide_update_outcomes' )]
 	public function test_forgets_the_cached_storage_figures( $status ) {
 		set_transient( Jetpack_Backup::SITE_SIZE_TRANSIENT, array( 'retention_days' => 30 ) );
-		set_transient( Jetpack_Backup::SITE_POLICIES_TRANSIENT, array( 'policies' => array() ) );
 		$this->arrange_wpcom( array( 'success' => 200 === $status ), $status );
 
 		$request = new WP_REST_Request( 'POST', '/jetpack/v4/site/backup/retention' );
@@ -143,5 +144,56 @@ class Rest_Retention_Bridge_Test extends TestCase {
 
 		$this->assertSame( 400, $response->get_status() );
 		$this->assertNull( $this->captured_body );
+	}
+
+	/**
+	 * WordPress.com stores a retention for a plan with no storage limit, such as WoA's, but never enforces it.
+	 *
+	 * @param array $policies The cached `/rewind/policies` answer.
+	 * @dataProvider provide_policies_without_a_limit
+	 */
+	#[DataProvider( 'provide_policies_without_a_limit' )]
+	public function test_refuses_a_plan_without_a_storage_limit( $policies ) {
+		set_transient( Jetpack_Backup::SITE_POLICIES_TRANSIENT, $policies );
+		$this->arrange_wpcom( array( 'success' => true ) );
+
+		$request = new WP_REST_Request( 'POST', '/jetpack/v4/site/backup/retention' );
+		$request->set_param( 'retention_days', 30 );
+
+		$response = Retention_Bridge::update_retention( $request );
+
+		$this->assertInstanceOf( WP_Error::class, $response );
+		$this->assertSame( 'retention_not_available', $response->get_error_code() );
+		$this->assertSame( array(), $this->captured_urls );
+	}
+
+	/**
+	 * Policies answers that carry no usable storage limit.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_policies_without_a_limit() {
+		return array(
+			'no policy'    => array( array( 'policies' => null ) ),
+			'no limit'     => array( array( 'policies' => array( 'activity_log_limit_days' => null ) ) ),
+			'a zero limit' => array( array( 'policies' => array( 'storage_limit_bytes' => 0 ) ) ),
+		);
+	}
+
+	/**
+	 * A policy read that fails must not let the update through.
+	 */
+	public function test_refuses_when_the_policies_cannot_be_read() {
+		delete_transient( Jetpack_Backup::SITE_POLICIES_TRANSIENT );
+		$this->arrange_wpcom_answers( array( array( 'status' => 503 ) ) );
+
+		$request = new WP_REST_Request( 'POST', '/jetpack/v4/site/backup/retention' );
+		$request->set_param( 'retention_days', 30 );
+
+		$response = Retention_Bridge::update_retention( $request );
+
+		$this->assertInstanceOf( WP_Error::class, $response );
+		$this->assertCount( 1, $this->captured_urls );
+		$this->assertStringContainsString( '/rewind/policies', $this->captured_urls[0] );
 	}
 }
