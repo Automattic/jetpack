@@ -12,6 +12,7 @@ import { fetchReportCoupons } from '../../../../src/reports/api/report-coupons-f
 import { fetchReportCustomers } from '../../../../src/reports/api/report-customers-fetch';
 import { fetchReportOrders } from '../../../../src/reports/api/report-orders-fetch';
 import { fetchReportProducts } from '../../../../src/reports/api/report-products-fetch';
+import { fetchReportVisitorsByLocation } from '../../../../src/reports/api/report-visitors-by-location-fetch';
 import {
 	FULFILLED_ORDERS_FILTER,
 	PAYMENT_STATUS_FILTERS,
@@ -630,6 +631,41 @@ it( 'answers the by-product attribution endpoint flat, one window at a time', as
 	expect( typeof primary.data[ 0 ].value ).toBe( 'string' );
 	expect( Array.isArray( primary.data[ 0 ].intervals ) ).toBe( true );
 	expect( Number( comparison.data[ 0 ].value ) ).toBeLessThan( Number( primary.data[ 0 ].value ) );
+} );
+
+describe( 'visitors by location report', () => {
+	const locationParams = ( reportWindow: ReportWindow ) => ( {
+		...reportWindow,
+		interval: STORY_PARAMS.interval,
+		group_by: 'country' as const,
+		limit: 15,
+	} );
+
+	it( 'ranks countries by visitors as strings and honours `limit`', async () => {
+		const { data, summary } = await fetchReportVisitorsByLocation(
+			locationParams( PRIMARY_WINDOW )
+		);
+		const visitors = data.map( row => Number( row.visitors ) );
+
+		expect( data ).toHaveLength( 15 );
+		expect( visitors ).toEqual( [ ...visitors ].sort( ( a, b ) => b - a ) );
+		data.forEach( row => expect( typeof row.visitors ).toBe( 'string' ) );
+		expect( Number( summary?.visitors ) ).toBeGreaterThan(
+			visitors.reduce( ( total, value ) => total + value, 0 )
+		);
+	} );
+
+	it( 'serves fewer visitors and no row for a new country in the comparison window', async () => {
+		const primary = await fetchReportVisitorsByLocation( locationParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportVisitorsByLocation( locationParams( COMPARISON_WINDOW ) );
+		const codes = ( report: typeof primary ) => report.data.map( row => row.country_code );
+
+		expect( Number( comparison.summary?.visitors ) ).toBeLessThan(
+			Number( primary.summary?.visitors )
+		);
+		expect( codes( primary ) ).toContain( 'JP' );
+		expect( codes( comparison ) ).not.toContain( 'JP' );
+	} );
 } );
 
 it( 'falls through for a path it does not own', async () => {

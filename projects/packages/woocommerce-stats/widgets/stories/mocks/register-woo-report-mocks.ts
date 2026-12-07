@@ -22,6 +22,7 @@ import {
 	buildSessionsByConversionRateResponse,
 	buildSessionsByDeviceResponse,
 	buildVisitorsByDateResponse,
+	buildVisitorsByLocationResponse,
 } from './data';
 import type { APIFetchMiddleware, APIFetchOptions } from '@wordpress/api-fetch';
 
@@ -53,6 +54,7 @@ export const WOO_REPORT_PATHS = {
 	sessionsByConversionRate: `${ REPORTS_FRAGMENT }sessions/by-conversion-rate`,
 	sessionsByDate: `${ REPORTS_FRAGMENT }sessions/by-date`,
 	sessionsByDevice: `${ REPORTS_FRAGMENT }sessions/by-device`,
+	sessionsByLocation: `${ REPORTS_FRAGMENT }sessions/by-location`,
 } as const;
 
 const subPathOf = ( reportPath: string ) => reportPath.slice( REPORTS_FRAGMENT.length );
@@ -100,6 +102,7 @@ const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown 
 	],
 	[ subPathOf( WOO_REPORT_PATHS.sessionsByDate ), buildVisitorsByDateResponse ],
 	[ subPathOf( WOO_REPORT_PATHS.sessionsByDevice ), buildSessionsByDeviceResponse ],
+	[ subPathOf( WOO_REPORT_PATHS.sessionsByLocation ), buildVisitorsByLocationResponse ],
 ] );
 
 /** The bookings subset's share of the store's order volume. */

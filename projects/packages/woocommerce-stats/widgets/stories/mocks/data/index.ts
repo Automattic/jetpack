@@ -12,3 +12,4 @@ export { buildProductDetailsResponse } from './product-details';
 export { buildSessionsByConversionRateResponse } from './sessions-by-conversion-rate';
 export { buildSessionsByDeviceResponse } from './sessions-by-device';
 export { buildVisitorsByDateResponse } from './visitors-by-date';
+export { buildVisitorsByLocationResponse } from './visitors-by-location';
