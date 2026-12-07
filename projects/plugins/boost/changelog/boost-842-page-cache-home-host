@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Page Cache: Only cache pages requested on the site's own domain. Use the `jetpack_boost_cache_allowed_hosts` filter to cache other domains that serve the site.
