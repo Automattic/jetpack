@@ -25,6 +25,7 @@ import { getFeatureAvailability } from '../../../../blocks/ai-assistant/lib/util
 import TitleOptimizationKeywords from './title-optimization-keywords';
 import TitleOptimizationOptions from './title-optimization-options';
 import './style.scss';
+import type { ReactNode } from 'react';
 
 /**
  * Determine if the AI Title Optimization Keywords feature is available.
@@ -72,31 +73,16 @@ const TitleOptimizationErrorMessage = ( { error }: { error: TitleOptimizationErr
 
 export default function TitleOptimization( {
 	placement,
-	busy,
 	disabled,
+	renderTrigger,
 }: {
 	placement: string;
-	busy: boolean;
 	disabled: boolean;
+	renderTrigger: ( start: () => void, isDisabled: boolean ) => ReactNode;
 } ) {
 	const currentModalTitle = __( 'Optimize post title', 'jetpack' );
 	const SEOModalTitle = __( 'Improve title for SEO', 'jetpack' );
 	const modalTitle = isKeywordsFeatureAvailable ? SEOModalTitle : currentModalTitle;
-
-	const currentSidebarDescription = __( 'Based on your post content.', 'jetpack' );
-	const SEOSidebarDescription = __(
-		'Based on your post content and SEO best practices.',
-		'jetpack'
-	);
-	const sidebarDescription = isKeywordsFeatureAvailable
-		? SEOSidebarDescription
-		: currentSidebarDescription;
-
-	const currentSidebarButtonLabel = __( 'Generate title options', 'jetpack' );
-	const SEOSidebarButtonLabel = __( 'Generate title options', 'jetpack' );
-	const sidebarButtonLabel = isKeywordsFeatureAvailable
-		? SEOSidebarButtonLabel
-		: currentSidebarButtonLabel;
 
 	const { getPostContent, isEditedPostEmpty } = usePostContent();
 	const [ selected, setSelected ] = useState( null );
@@ -227,17 +213,8 @@ export default function TitleOptimization( {
 	const showReplaceTitleButton = ! error;
 
 	return (
-		<div>
-			<p className="jetpack-ai-assistant__help-text">{ sidebarDescription }</p>
-			<Button
-				isBusy={ busy }
-				disabled={ isEditedPostEmpty() || disabled }
-				onClick={ handleTitleOptimization }
-				variant="secondary"
-				__next40pxDefaultSize
-			>
-				{ sidebarButtonLabel }
-			</Button>
+		<>
+			{ renderTrigger( handleTitleOptimization, isEditedPostEmpty() || disabled ) }
 			{ isTitleOptimizationModalVisible && (
 				<AiAssistantModal
 					handleClose={ handleClose }
@@ -308,6 +285,6 @@ export default function TitleOptimization( {
 					</div>
 				</AiAssistantModal>
 			) }
-		</div>
+		</>
 	);
 }

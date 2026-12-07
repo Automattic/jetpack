@@ -14,7 +14,7 @@ import {
 	usePlanType,
 } from '@automattic/jetpack-shared-extension-utils';
 import { JetpackEditorPanelLogo } from '@automattic/jetpack-shared-extension-utils/components';
-import { PanelBody, PanelRow, BaseControl, Button, Notice } from '@wordpress/components';
+import { PanelBody } from '@wordpress/components';
 import { store as coreStore } from '@wordpress/core-data';
 import { useSelect, useDispatch } from '@wordpress/data';
 import {
@@ -23,8 +23,9 @@ import {
 	store as editorStore,
 } from '@wordpress/editor';
 import { applyFilters } from '@wordpress/hooks';
-import { __ } from '@wordpress/i18n';
-import { Link } from '@wordpress/ui';
+import { __, sprintf } from '@wordpress/i18n';
+import { comment, image, postExcerpt, title as titleIcon } from '@wordpress/icons';
+import { Icon, Link } from '@wordpress/ui';
 import debugFactory from 'debug';
 import { ComponentType, useCallback, useMemo } from 'react';
 /**
@@ -32,13 +33,22 @@ import { ComponentType, useCallback, useMemo } from 'react';
  */
 import useAiProductPage from '../../../../blocks/ai-assistant/hooks/use-ai-product-page';
 import { getFeatureAvailability } from '../../../../blocks/ai-assistant/lib/utils/get-feature-availability';
+import {
+	ConnectAgentBox,
+	GenerateMenu,
+	hasWordPressAgent,
+	useIsConnectAgentBoxVisible,
+} from '../../../../shared/ai-agents';
 import JetpackPluginSidebar from '../../../../shared/jetpack-plugin-sidebar';
+import {
+	isExcerptGenerationAvailable,
+	requestExcerptGeneration,
+} from '../../../ai-content-lens/extend/ai-post-excerpt/request-excerpt';
 import { Breve, registerBreveHighlights, Highlight } from '../breve';
 import { getBreveAvailability, canWriteBriefBeEnabled } from '../breve/utils/get-availability';
 import Feedback from '../feedback';
 import TitleOptimization from '../title-optimization';
 import UsagePanel from '../usage-panel';
-import WordPressAgentNotice, { useWordPressAgentNotice } from '../wordpress-agent-notice';
 import {
 	PLACEMENT_DOCUMENT_SETTINGS,
 	PLACEMENT_JETPACK_SIDEBAR,
@@ -51,14 +61,16 @@ import './style.scss';
  * Types
  */
 import type { CoreSelect, JetpackSettingsContentProps, PanelProps } from './types';
+import type { AgentTask } from '../../../../shared/ai-agents';
+import type { JSX, ReactNode } from 'react';
 
 const PrePublishPanel = PluginPrePublishPanel as ComponentType< PanelProps >;
 const DocumentPanel = PluginDocumentSettingPanel as ComponentType< PanelProps >;
 
 const debug = debugFactory( 'jetpack-ai-assistant-plugin:sidebar' );
 /**
- * Which sections the panel shows. The title and feedback sections follow the
- * Writing Assistant switch on the AI settings page, the image section follows
+ * Which sections the panel shows. The title, excerpt and feedback rows follow the
+ * Writing Assistant switch on the AI settings page, the image row follows
  * the Image Editor switch, and the usage meter follows the AI master switch
  * alone. The panel itself stays while AI is on for the site.
  *
@@ -68,21 +80,36 @@ const getSectionAvailability = () => ( {
 	usagePanel: getFeatureAvailability( 'ai-assistant-usage-panel' ),
 	featuredImage: getFeatureAvailability( 'ai-featured-image-generator' ),
 	titleOptimization: getFeatureAvailability( 'ai-title-optimization' ),
-	titleOptimizationKeywords: getFeatureAvailability( 'ai-title-optimization-keywords-support' ),
+	excerpt: getFeatureAvailability( 'ai-content-lens' ),
 	// The feedback section has no flag of its own; ai-assistant-support is set
 	// exactly when the Writing Assistant is on.
 	feedback: getFeatureAvailability( 'ai-assistant-support' ),
 } );
 
-const JetpackAndSettingsContent = ( {
+const TaskRow = ( {
+	icon,
+	label,
+	children,
+}: {
+	icon: JSX.Element;
+	label: string;
+	children: ReactNode;
+} ) => (
+	<li className="jetpack-ai-sidebar__task">
+		<Icon className="jetpack-ai-sidebar__task-icon" icon={ icon } size={ 20 } />
+		<span className="jetpack-ai-sidebar__task-label">{ label }</span>
+		{ children }
+	</li>
+);
+
+const ImproveWithAiContent = ( {
 	placement,
 	requireUpgrade,
 	upgradeType,
 	showUsagePanel,
 	showFairUsageNotice,
-	supportsTitle = true,
-	supportsThumbnail = true,
 }: JetpackSettingsContentProps ) => {
+	const hasAgent = hasWordPressAgent();
 	const { checkoutUrl } = useAICheckout();
 	const { productPageUrl } = useAiProductPage();
 	const isBreveAvailable = getBreveAvailability();
@@ -91,16 +118,26 @@ const JetpackAndSettingsContent = ( {
 		usagePanel: isUsagePanelAvailable,
 		featuredImage: isAIFeaturedImageAvailable,
 		titleOptimization: isAITitleOptimizationAvailable,
-		titleOptimizationKeywords: isAITitleOptimizationKeywordsFeatureAvailable,
+		excerpt: isAIExcerptAvailable,
 		feedback: isAIFeedbackAvailable,
 	} = getSectionAvailability();
-	const showTitleOptimization = isAITitleOptimizationAvailable && supportsTitle;
-	const isPostEmpty = useSelect( select => select( editorStore ).isEditedPostEmpty(), [] );
+	// A post type that has not loaded its supports yet is treated as supporting everything.
+	const { supportsTitle, supportsThumbnail, supportsExcerpt } = useSelect( select => {
+		const postTypeName = select( editorStore ).getCurrentPostType();
+		const supports = ( select( coreStore ) as unknown as CoreSelect ).getPostType( postTypeName )
+			?.supports;
+
+		return {
+			supportsTitle: supports ? !! supports.title : true,
+			supportsThumbnail: supports ? !! supports.thumbnail : true,
+			supportsExcerpt: supports ? !! supports.excerpt : true,
+		};
+	}, [] );
 	const { editPost } = useDispatch( editorStore );
 
 	const onImageSelect = useCallback(
-		( image: { id: number; url: string; mime?: string } ) => {
-			editPost( { featured_media: image.id } );
+		( selected: { id: number; url: string; mime?: string } ) => {
+			editPost( { featured_media: selected.id } );
 		},
 		[ editPost ]
 	);
@@ -138,113 +175,118 @@ const JetpackAndSettingsContent = ( {
 		return typeof result === 'function' ? ( result as () => void ) : null;
 	}, [ onImageSelect, placement, requireUpgrade ] );
 
-	const showFeaturedImage =
-		( !! imageGenerationHandler || isAIFeaturedImageAvailable ) && supportsThumbnail;
+	const renderMenu = (
+		task: AgentTask,
+		label: string,
+		onGenerateWithJetpackAi?: () => void,
+		isJetpackAiDisabled = requireUpgrade
+	) => (
+		<GenerateMenu
+			tasks={ [ task ] }
+			placement={ placement }
+			// translators: %s: what gets generated, e.g. "Featured Image".
+			ariaLabel={ sprintf( __( 'Generate: %s', 'jetpack' ), label ) }
+			onGenerateWithJetpackAi={ onGenerateWithJetpackAi }
+			isJetpackAiDisabled={ isJetpackAiDisabled }
+		/>
+	);
 
-	const currentTitleOptimizationSectionLabel = __( 'Optimize Publishing', 'jetpack' );
-	const SEOTitleOptimizationSectionLabel = __( 'Optimize Title', 'jetpack' );
-	const titleOptimizationSectionLabel = isAITitleOptimizationKeywordsFeatureAvailable
-		? SEOTitleOptimizationSectionLabel
-		: currentTitleOptimizationSectionLabel;
+	const titleLabel = __( 'Optimize title', 'jetpack' );
+	const imageLabel = __( 'Featured Image', 'jetpack' );
+	const excerptLabel = __( 'Excerpt', 'jetpack' );
+	const feedbackLabel = __( 'Get feedback', 'jetpack' );
 
 	return (
-		<>
-			{ showFairUsageNotice && (
-				<PanelRow className="jetpack-ai-sidebar__feature-section">
-					<BaseControl __nextHasNoMarginBottom={ true }>
-						<FairUsageNotice variant="muted" />
-					</BaseControl>
-				</PanelRow>
-			) }
-			{ isPostEmpty && ( showWriteBrief || showTitleOptimization || isAIFeedbackAvailable ) && (
-				<PanelRow className="jetpack-ai-sidebar__warning-content">
-					<Notice isDismissible={ false } status="warning">
-						{ __( 'The following features require content to work.', 'jetpack' ) }
-					</Notice>
-				</PanelRow>
-			) }
-			{ showWriteBrief && (
-				<PanelRow>
-					<BaseControl __nextHasNoMarginBottom={ true }>
-						<BaseControl.VisualLabel>
-							{ __( 'Write Brief (Beta)', 'jetpack' ) }
-						</BaseControl.VisualLabel>
-						<Breve />
-					</BaseControl>
-				</PanelRow>
-			) }
-			{ showTitleOptimization && (
-				<PanelRow className="jetpack-ai-sidebar__feature-section">
-					<BaseControl __nextHasNoMarginBottom={ true }>
-						<BaseControl.VisualLabel>{ titleOptimizationSectionLabel }</BaseControl.VisualLabel>
-						<TitleOptimization placement={ placement } busy={ false } disabled={ requireUpgrade } />
-					</BaseControl>
-				</PanelRow>
-			) }
-			{ showFeaturedImage && (
-				<PanelRow className="jetpack-ai-sidebar__feature-section">
-					<BaseControl __nextHasNoMarginBottom={ true }>
-						<BaseControl.VisualLabel>
-							{ __( 'Get Featured Image', 'jetpack' ) }
-						</BaseControl.VisualLabel>
-						{ imageGenerationHandler ? (
-							<Button
-								onClick={ imageGenerationHandler }
-								variant="secondary"
-								disabled={ requireUpgrade }
-							>
-								{ __( 'Generate image', 'jetpack' ) }
-							</Button>
+		<div className="jetpack-ai-sidebar">
+			<ConnectAgentBox variant="external" placement={ placement } />
+			{ showFairUsageNotice && ! hasAgent && <FairUsageNotice variant="muted" /> }
+			<ul className="jetpack-ai-sidebar__tasks">
+				{ isAITitleOptimizationAvailable && supportsTitle && (
+					<TaskRow icon={ titleIcon } label={ titleLabel }>
+						<TitleOptimization
+							placement={ placement }
+							disabled={ requireUpgrade }
+							renderTrigger={ ( start, isDisabled ) =>
+								renderMenu( 'title', titleLabel, start, isDisabled )
+							}
+						/>
+					</TaskRow>
+				) }
+				{ ( imageGenerationHandler || isAIFeaturedImageAvailable ) && supportsThumbnail && (
+					<TaskRow icon={ image } label={ imageLabel }>
+						{ imageGenerationHandler || hasAgent ? (
+							renderMenu( 'featured-image', imageLabel, imageGenerationHandler ?? undefined )
 						) : (
-							<FeaturedImage busy={ false } disabled={ requireUpgrade } placement={ placement } />
+							<FeaturedImage
+								busy={ false }
+								disabled={ requireUpgrade }
+								placement={ placement }
+								renderTrigger={ ( open, isDisabled ) =>
+									renderMenu( 'featured-image', imageLabel, open, isDisabled )
+								}
+							/>
 						) }
-					</BaseControl>
-				</PanelRow>
+					</TaskRow>
+				) }
+				{ isAIExcerptAvailable && supportsExcerpt && (
+					<TaskRow icon={ postExcerpt } label={ excerptLabel }>
+						{ renderMenu(
+							'excerpt',
+							excerptLabel,
+							isExcerptGenerationAvailable() ? requestExcerptGeneration : undefined
+						) }
+					</TaskRow>
+				) }
+				{ isAIFeedbackAvailable && (
+					<TaskRow icon={ comment } label={ feedbackLabel }>
+						<Feedback
+							placement={ placement }
+							disabled={ requireUpgrade }
+							renderTrigger={ ( start, isDisabled ) =>
+								renderMenu( 'feedback', feedbackLabel, start, isDisabled )
+							}
+						/>
+					</TaskRow>
+				) }
+			</ul>
+			{ showWriteBrief && (
+				<div className="jetpack-ai-sidebar__write-brief">
+					<span className="jetpack-ai-sidebar__section-label">
+						{ __( 'Write Brief (Beta)', 'jetpack' ) }
+					</span>
+					<Breve />
+				</div>
 			) }
-			{ isAIFeedbackAvailable && (
-				<PanelRow className="jetpack-ai-sidebar__feature-section">
-					<BaseControl __nextHasNoMarginBottom={ true }>
-						<BaseControl.VisualLabel>{ __( 'Get Feedback', 'jetpack' ) }</BaseControl.VisualLabel>
-						<Feedback placement={ placement } busy={ false } disabled={ requireUpgrade } />
-					</BaseControl>
-				</PanelRow>
+			{ ! hasAgent && requireUpgrade && ! showUsagePanel && (
+				<Upgrade placement={ placement } type={ upgradeType } upgradeUrl={ checkoutUrl } />
 			) }
-			{ requireUpgrade && ! showUsagePanel && (
-				<PanelRow>
-					<Upgrade placement={ placement } type={ upgradeType } upgradeUrl={ checkoutUrl } />
-				</PanelRow>
-			) }
-			{ isUsagePanelAvailable && showUsagePanel && (
-				<PanelRow className="jetpack-ai-sidebar__feature-section">
+			{ ! hasAgent && isUsagePanelAvailable && showUsagePanel && (
+				<div className="jetpack-ai-sidebar__usage">
 					<UsagePanel placement={ placement } />
-				</PanelRow>
+				</div>
 			) }
-			<PanelRow className="jetpack-ai-sidebar__external-link">
-				<Link openInNewTab href={ productPageUrl }>
-					{ __( 'Learn more about Jetpack AI', 'jetpack' ) }
-				</Link>
-			</PanelRow>
-			<PanelRow className="jetpack-ai-sidebar__external-link">
+			<div className="jetpack-ai-sidebar__links">
+				{ ! hasAgent && (
+					<Link openInNewTab href={ productPageUrl }>
+						{ __( 'Learn more about Jetpack AI', 'jetpack' ) }
+					</Link>
+				) }
 				<Link openInNewTab href="https://jetpack.com/redirect/?source=jetpack-ai-feedback">
 					{ __( 'Give us feedback', 'jetpack' ) }
 				</Link>
-			</PanelRow>
-			<PanelRow className="jetpack-ai-sidebar__external-link">
 				<Link openInNewTab href="https://jetpack.com/redirect/?source=ai-guidelines">
 					{ __( 'AI guidelines', 'jetpack' ) }
 				</Link>
-			</PanelRow>
-			{ canWriteBriefBeEnabled() && ! isBreveAvailable && (
-				<PanelRow className="jetpack-ai-sidebar__external-link">
+				{ canWriteBriefBeEnabled() && ! isBreveAvailable && (
 					<Link
 						openInNewTab
 						href="https://jetpack.com/support/publish-better-content-with-write-brief-with-ai/"
 					>
 						{ __( 'Update on Write Brief (Beta)', 'jetpack' ) }
 					</Link>
-				</PanelRow>
-			) }
-		</>
+				) }
+			</div>
+		</div>
 	);
 };
 
@@ -252,28 +294,22 @@ export default function AiAssistantPluginSidebar() {
 	const { requireUpgrade, upgradeType, currentTier, isOverLimit } = useAiFeature();
 	const { tracks } = useAnalytics();
 
-	const { isViewable, supportsTitle, supportsThumbnail } = useSelect( select => {
+	const isViewable = useSelect( select => {
 		const postTypeName = select( editorStore ).getCurrentPostType();
 		// The coreStore select type lacks the getPostType method, so we need to cast it to the correct type
 		const postTypeObject = ( select( coreStore ) as unknown as CoreSelect ).getPostType(
 			postTypeName
 		);
 
-		return {
-			isViewable: postTypeObject?.viewable,
-			supportsTitle: postTypeObject?.supports ? !! postTypeObject.supports.title : true,
-			supportsThumbnail: postTypeObject?.supports ? !! postTypeObject.supports.thumbnail : true,
-		};
+		return postTypeObject?.viewable;
 	}, [] );
 
 	const planType = usePlanType( currentTier );
+	const boxVariant = hasWordPressAgent() ? 'agent' : 'external';
+	const showDocumentPanel = useIsConnectAgentBoxVisible( boxVariant );
 
-	const { isVisible: showAgentNotice, isDismissed: agentNoticeDismissed } =
-		useWordPressAgentNotice();
-
-	// A post-new.php?openSidebar=jetpack-ai-assistant URL asks for the sidebar to start open,
-	// but not once the notice is dismissed and there is nothing left to show.
-	const sidebarOpenRequested = useSidebarOpenFromUrl( ! agentNoticeDismissed );
+	// A post-new.php?openSidebar=jetpack-ai-assistant URL asks for the sidebar to start open.
+	const sidebarOpenRequested = useSidebarOpenFromUrl();
 
 	// If the post type is not viewable, do not render my plugin.
 	if ( ! isViewable ) {
@@ -281,18 +317,6 @@ export default function AiAssistantPluginSidebar() {
 	}
 
 	const isBreveAvailable = getBreveAvailability();
-	const { titleOptimization: isAITitleOptimizationAvailable, feedback: isAIFeedbackAvailable } =
-		getSectionAvailability();
-	const showTitleOptimization = isAITitleOptimizationAvailable && supportsTitle;
-	// The pre-publish panel only holds writing sections, so it goes with them.
-	const showPrePublishPanel = showAgentNotice || showTitleOptimization || isAIFeedbackAvailable;
-
-	// The panels close up rather than sit empty. Write Brief's highlights stay on,
-	// but its on/off control lived in the panel above and now has no home.
-	if ( agentNoticeDismissed ) {
-		return isBreveAvailable ? <Highlight /> : null;
-	}
-
 	const title = __( 'Improve with AI', 'jetpack' );
 
 	const panelToggleTracker = placement => {
@@ -300,8 +324,12 @@ export default function AiAssistantPluginSidebar() {
 		tracks.recordEvent( 'jetpack_ai_panel_open', { placement } );
 	};
 
-	const showUsagePanel = planType === PLAN_TYPE_FREE;
-	const showFairUsageNotice = planType === PLAN_TYPE_UNLIMITED && isOverLimit;
+	const contentProps = {
+		requireUpgrade,
+		upgradeType,
+		showUsagePanel: planType === PLAN_TYPE_FREE,
+		showFairUsageNotice: planType === PLAN_TYPE_UNLIMITED && isOverLimit,
+	};
 
 	return (
 		<>
@@ -309,76 +337,35 @@ export default function AiAssistantPluginSidebar() {
 			<JetpackPluginSidebar>
 				<PanelBody
 					title={ title }
-					initialOpen={ showAgentNotice || sidebarOpenRequested }
+					icon={ <JetpackEditorPanelLogo /> }
+					initialOpen={ sidebarOpenRequested }
 					onToggle={ isOpen => {
 						isOpen && panelToggleTracker( PLACEMENT_JETPACK_SIDEBAR );
 					} }
 					className="jetpack-ai-assistant-panel"
 				>
-					{ showAgentNotice ? (
-						<WordPressAgentNotice placement={ PLACEMENT_JETPACK_SIDEBAR } />
-					) : (
-						<JetpackAndSettingsContent
-							placement={ PLACEMENT_JETPACK_SIDEBAR }
-							requireUpgrade={ requireUpgrade }
-							upgradeType={ upgradeType }
-							showUsagePanel={ showUsagePanel }
-							showFairUsageNotice={ showFairUsageNotice }
-							supportsTitle={ supportsTitle }
-							supportsThumbnail={ supportsThumbnail }
-						/>
-					) }
+					<ImproveWithAiContent placement={ PLACEMENT_JETPACK_SIDEBAR } { ...contentProps } />
 				</PanelBody>
 			</JetpackPluginSidebar>
 
-			<DocumentPanel
-				title={ title }
-				name="jetpack-ai-assistant"
-				icon={ <JetpackEditorPanelLogo /> }
-			>
-				{ showAgentNotice ? (
-					<WordPressAgentNotice placement={ PLACEMENT_DOCUMENT_SETTINGS } />
-				) : (
-					<JetpackAndSettingsContent
-						placement={ PLACEMENT_DOCUMENT_SETTINGS }
-						requireUpgrade={ requireUpgrade }
-						upgradeType={ upgradeType }
-						showUsagePanel={ showUsagePanel }
-						showFairUsageNotice={ showFairUsageNotice }
-						supportsTitle={ supportsTitle }
-						supportsThumbnail={ supportsThumbnail }
-					/>
-				) }
-			</DocumentPanel>
-
-			{ showPrePublishPanel && (
-				<PrePublishPanel
+			{ showDocumentPanel && (
+				<DocumentPanel
 					title={ title }
+					name="jetpack-ai-assistant"
+					className="jetpack-ai-improve-panel"
 					icon={ <JetpackEditorPanelLogo /> }
-					initialOpen={ showAgentNotice }
 				>
-					{ showAgentNotice ? (
-						<WordPressAgentNotice placement={ PLACEMENT_PRE_PUBLISH } />
-					) : (
-						<>
-							{ showTitleOptimization && (
-								<TitleOptimization
-									placement={ PLACEMENT_PRE_PUBLISH }
-									busy={ false }
-									disabled={ requireUpgrade }
-								/>
-							) }
-							{ isAIFeedbackAvailable && (
-								<Feedback
-									placement={ PLACEMENT_PRE_PUBLISH }
-									busy={ false }
-									disabled={ requireUpgrade }
-								/>
-							) }
-						</>
-					) }
-				</PrePublishPanel>
+					<ConnectAgentBox variant={ boxVariant } placement={ PLACEMENT_DOCUMENT_SETTINGS } />
+				</DocumentPanel>
 			) }
+
+			<PrePublishPanel
+				title={ title }
+				icon={ <JetpackEditorPanelLogo /> }
+				className="jetpack-ai-improve-panel"
+			>
+				<ImproveWithAiContent placement={ PLACEMENT_PRE_PUBLISH } { ...contentProps } />
+			</PrePublishPanel>
 		</>
 	);
 }

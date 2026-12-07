@@ -3,56 +3,39 @@ import userEvent from '@testing-library/user-event';
 import { applyFilters } from '@wordpress/hooks';
 import AiAssistantPluginSidebar from '..';
 import { getFeatureAvailability } from '../../../../../blocks/ai-assistant/lib/utils/get-feature-availability';
-import { useSidebarOpenFromUrl } from '../open-sidebar-from-url';
+import { requestExcerptGeneration } from '../../../../ai-content-lens/extend/ai-post-excerpt/request-excerpt';
+
+type TriggerProps = {
+	disabled?: boolean;
+	renderTrigger: ( start: () => void, isDisabled: boolean ) => React.ReactNode;
+};
 
 const mockEditPost = jest.fn();
 const mockRecordEvent = jest.fn();
-let mockIsAgentNoticeDismissed = false;
-let mockIsPostEmpty = false;
+const mockStartTitle = jest.fn();
+const mockStartFeedback = jest.fn();
+const mockOpenFeaturedImage = jest.fn();
+let mockHasAgent = false;
+let mockIsBoxVisible = true;
+let mockSupports: Record< string, boolean > | undefined;
 let mockRequireUpgrade = false;
 let mockPlanType = 'free';
-let mockPostTypeSupports: Record< string, boolean > | undefined;
 
-jest.mock( '@wordpress/hooks', () => ( {
-	applyFilters: jest.fn(),
-} ) );
+jest.mock( '@wordpress/hooks', () => ( { applyFilters: jest.fn() } ) );
 
-jest.mock( '@wordpress/preferences', () => ( { store: 'core/preferences' } ) );
-
-// The hook's own behaviour is covered in open-sidebar-from-url.test.ts. Here we
-// only need to see what the sidebar asks of it.
-jest.mock( '../open-sidebar-from-url', () => ( {
-	useSidebarOpenFromUrl: jest.fn( () => false ),
-} ) );
+jest.mock( '../open-sidebar-from-url', () => ( { useSidebarOpenFromUrl: () => false } ) );
 
 jest.mock( '@wordpress/data', () => ( {
 	useSelect: ( selector: ( select: ( store: string ) => unknown ) => unknown ) => {
 		const stores: Record< string, unknown > = {
-			'core/editor': {
-				getCurrentPostType: () => 'post',
-				isEditedPostEmpty: () => mockIsPostEmpty,
-			},
+			'core/editor': { getCurrentPostType: () => 'post' },
 			core: {
-				getPostType: () => ( { viewable: true, supports: mockPostTypeSupports } ),
-			},
-			'core/preferences': {
-				get: () => mockIsAgentNoticeDismissed,
+				getPostType: () => ( { viewable: true, supports: mockSupports } ),
 			},
 		};
 		return selector( ( store: string ) => stores[ store ] );
 	},
-	useDispatch: ( store: string ) => {
-		if ( store === 'core/editor' ) {
-			return { editPost: mockEditPost };
-		}
-		return {};
-	},
-} ) );
-
-// Importing this for real pulls @wordpress/components, and with it the rich-text
-// store, which the @wordpress/data mock above cannot satisfy.
-jest.mock( '@automattic/jetpack-components', () => ( {
-	getRedirectUrl: ( url: string ) => url,
+	useDispatch: () => ( { editPost: mockEditPost } ),
 } ) );
 
 jest.mock( '@automattic/jetpack-ai-client', () => ( {
@@ -64,7 +47,8 @@ jest.mock( '@automattic/jetpack-ai-client', () => ( {
 		isOverLimit: false,
 	} ),
 	FairUsageNotice: () => null,
-	FeaturedImage: () => <button>Generate using AI</button>,
+	FeaturedImage: ( { disabled, renderTrigger }: TriggerProps ) =>
+		renderTrigger( mockOpenFeaturedImage, !! disabled ),
 } ) );
 
 jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
@@ -75,20 +59,12 @@ jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
 } ) );
 
 jest.mock( '@automattic/jetpack-shared-extension-utils/components', () => ( {
-	JetpackEditorPanelLogo: () => <span>Logo</span>,
+	JetpackEditorPanelLogo: () => null,
 } ) );
 
 jest.mock( '@wordpress/editor', () => ( {
-	PluginPrePublishPanel: ( {
-		children,
-		initialOpen,
-	}: {
-		children: React.ReactNode;
-		initialOpen?: boolean;
-	} ) => (
-		<div data-testid="pre-publish-panel" data-initial-open={ String( !! initialOpen ) }>
-			{ children }
-		</div>
+	PluginPrePublishPanel: ( { children }: { children: React.ReactNode } ) => (
+		<div data-testid="pre-publish-panel">{ children }</div>
 	),
 	PluginDocumentSettingPanel: ( { children }: { children: React.ReactNode } ) => (
 		<div data-testid="document-panel">{ children }</div>
@@ -97,117 +73,25 @@ jest.mock( '@wordpress/editor', () => ( {
 } ) );
 
 jest.mock( '@wordpress/components', () => ( {
-	Icon: () => <span data-testid="agent-icon" />,
 	PanelBody: ( {
 		children,
-		title,
-		initialOpen,
+		onToggle,
 	}: {
 		children: React.ReactNode;
-		title: string;
-		initialOpen?: boolean;
 		onToggle?: ( isOpen: boolean ) => void;
-		className?: string;
-	} ) => (
-		<div
-			data-testid="panel-body"
-			data-title={ title }
-			data-initial-open={ String( !! initialOpen ) }
-		>
-			{ children }
-		</div>
-	),
-	PanelRow: ( { children, className }: { children: React.ReactNode; className?: string } ) => (
-		<div data-testid="panel-row" className={ className }>
-			{ children }
-		</div>
-	),
-	BaseControl: Object.assign(
-		( {
-			children,
-			// eslint-disable-next-line @typescript-eslint/no-unused-vars
-			__nextHasNoMarginBottom,
-		}: {
-			children: React.ReactNode;
-			__nextHasNoMarginBottom?: boolean;
-		} ) => <div data-testid="base-control">{ children }</div>,
-		{
-			VisualLabel: ( { children }: { children: React.ReactNode } ) => <span>{ children }</span>,
-		}
-	),
-	Button: ( {
-		children,
-		onClick,
-		disabled,
-		variant,
-		isPressed,
-	}: {
-		children: React.ReactNode;
-		onClick?: () => void;
-		disabled?: boolean;
-		variant?: string;
-		isPressed?: boolean;
-		icon?: React.ReactNode;
-	} ) => (
-		<button
-			onClick={ onClick }
-			disabled={ disabled }
-			data-variant={ variant }
-			aria-pressed={ isPressed }
-		>
-			{ children }
-		</button>
-	),
-	Notice: ( {
-		children,
-		actions = [],
-	}: {
-		children: React.ReactNode;
-		actions?: Array< { label: string; onClick: () => void } >;
 	} ) => (
 		<div>
+			<button onClick={ () => onToggle?.( true ) }>Open panel</button>
 			{ children }
-			{ actions.map( ( { label, onClick } ) => (
-				<button key={ label } onClick={ onClick }>
-					{ label }
-				</button>
-			) ) }
 		</div>
 	),
 } ) );
 
 jest.mock( '@wordpress/ui', () => ( {
-	Icon: () => <span data-testid="agent-icon" />,
-	Button: Object.assign(
-		( { children, onClick }: { children: React.ReactNode; onClick?: () => void } ) => (
-			<button onClick={ onClick }>{ children }</button>
-		),
-		{ Icon: () => <span data-testid="button-icon" /> }
-	),
-	ButtonLink: ( { children, href }: { children: React.ReactNode; href: string } ) => (
-		<a href={ href }>{ children }</a>
-	),
+	Icon: () => null,
 	Link: ( { children, href }: { children: React.ReactNode; href: string } ) => (
 		<a href={ href }>{ children }</a>
 	),
-	Notice: {
-		Root: ( { children }: { children: React.ReactNode } ) => <div>{ children }</div>,
-		Description: ( { children }: { children: React.ReactNode } ) => <span>{ children }</span>,
-		Actions: ( { children }: { children: React.ReactNode } ) => <div>{ children }</div>,
-		ActionButton: ( {
-			children,
-			onClick,
-		}: {
-			children: React.ReactNode;
-			onClick?: () => void;
-		} ) => <button onClick={ onClick }>{ children }</button>,
-		ActionLink: ( { children, href }: { children: React.ReactNode; href: string } ) => (
-			<a href={ href }>{ children }</a>
-		),
-		CloseIconButton: ( { onClick }: { onClick?: () => void } ) => (
-			<button onClick={ onClick }>Dismiss</button>
-		),
-	},
 } ) );
 
 jest.mock( '@wordpress/core-data', () => ( { store: 'core' } ) );
@@ -218,6 +102,32 @@ jest.mock( '../../../../../blocks/ai-assistant/hooks/use-ai-product-page', () =>
 
 jest.mock( '../../../../../blocks/ai-assistant/lib/utils/get-feature-availability', () => ( {
 	getFeatureAvailability: jest.fn( () => false ),
+} ) );
+
+jest.mock( '../../../../../shared/ai-agents', () => ( {
+	ConnectAgentBox: ( { variant }: { variant: string } ) => (
+		<div data-testid="connect-agent-box" data-variant={ variant } />
+	),
+	GenerateMenu: ( {
+		ariaLabel,
+		onGenerateWithJetpackAi,
+		isJetpackAiDisabled,
+	}: {
+		ariaLabel: string;
+		onGenerateWithJetpackAi?: () => void;
+		isJetpackAiDisabled?: boolean;
+	} ) => (
+		<button onClick={ onGenerateWithJetpackAi } disabled={ isJetpackAiDisabled }>
+			{ ariaLabel }
+		</button>
+	),
+	hasWordPressAgent: () => mockHasAgent,
+	useIsConnectAgentBoxVisible: () => mockIsBoxVisible,
+} ) );
+
+jest.mock( '../../../../ai-content-lens/extend/ai-post-excerpt/request-excerpt', () => ( {
+	requestExcerptGeneration: jest.fn(),
+	isExcerptGenerationAvailable: () => true,
 } ) );
 
 jest.mock( '../../../../../shared/jetpack-plugin-sidebar', () => ( {
@@ -238,8 +148,16 @@ jest.mock( '../../breve/utils/get-availability', () => ( {
 	canWriteBriefBeEnabled: () => false,
 } ) );
 
-jest.mock( '../../feedback', () => ( { __esModule: true, default: () => null } ) );
-jest.mock( '../../title-optimization', () => ( { __esModule: true, default: () => null } ) );
+jest.mock( '../../feedback', () => ( {
+	__esModule: true,
+	default: ( { disabled, renderTrigger }: TriggerProps ) =>
+		renderTrigger( mockStartFeedback, !! disabled ),
+} ) );
+jest.mock( '../../title-optimization', () => ( {
+	__esModule: true,
+	default: ( { disabled, renderTrigger }: TriggerProps ) =>
+		renderTrigger( mockStartTitle, !! disabled ),
+} ) );
 jest.mock( '../../usage-panel', () => ( {
 	__esModule: true,
 	default: () => <div data-testid="usage-panel" />,
@@ -248,291 +166,171 @@ jest.mock( '../upgrade', () => ( {
 	__esModule: true,
 	default: () => <div data-testid="upgrade-row" />,
 } ) );
-jest.mock( '../style.scss', () => ( {} ) );
 
-const AGENT_NOTICE_FEATURE = 'ai-sidebar-agent-notice';
-const AGENT_ENABLE_FEATURE = 'ai-sidebar-agent-enable';
-// What a site with AI on, the writing assistant and the image editor exposes.
-const DEFAULT_FEATURES = [
+const ALL_FEATURES = [
 	'ai-assistant-usage-panel',
 	'ai-featured-image-generator',
+	'ai-title-optimization',
+	'ai-content-lens',
 	'ai-assistant-support',
 ];
 const withFeatures = ( features: string[] ) =>
 	jest.mocked( getFeatureAvailability ).mockImplementation( f => features.includes( f ) );
-const AGENT_NOTICE_START = 'AI tools have moved';
-const AGENT_NOTICE_TEXT =
-	'AI tools have moved to the WordPress Agent. Look for the "Agent" button at the top of the screen.';
+const ROWS = [
+	'Generate: Optimize title',
+	'Generate: Featured Image',
+	'Generate: Excerpt',
+	'Generate: Get feedback',
+];
+const rowNames = ( panel: string ) =>
+	within( screen.getByTestId( panel ) )
+		.getAllByRole( 'button', { name: /^Generate: / } )
+		.map( button => button.textContent );
 
 describe( 'AiAssistantPluginSidebar', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
 		jest.mocked( applyFilters ).mockReturnValue( null );
-		withFeatures( DEFAULT_FEATURES );
-		mockIsAgentNoticeDismissed = false;
-		mockIsPostEmpty = false;
+		withFeatures( ALL_FEATURES );
+		mockHasAgent = false;
+		mockIsBoxVisible = true;
+		mockSupports = { title: true, thumbnail: true, excerpt: true };
 		mockRequireUpgrade = false;
 		mockPlanType = 'free';
-		mockPostTypeSupports = undefined;
-		// The notice reads this to decide whether to offer its action, so stand in
-		// for a loaded Agents Manager the way production has one.
-		( window as unknown as { __agentsManagerActions?: unknown } ).__agentsManagerActions = {
-			isReady: true,
-			setChatOpen: jest.fn(),
-		};
 	} );
 
-	afterEach( () => {
-		delete ( window as unknown as { __agentsManagerActions?: unknown } ).__agentsManagerActions;
-		delete ( window as unknown as { agentsManagerData?: unknown } ).agentsManagerData;
+	describe( 'main sidebar', () => {
+		it.each( [
+			[ 'the connect box', false, 'external' ],
+			[ 'the WordPress Agent box', true, 'agent' ],
+		] )( 'holds only %s, with none of the AI tools', ( _name, hasAgent, variant ) => {
+			mockHasAgent = hasAgent;
+			render( <AiAssistantPluginSidebar /> );
+
+			const panel = within( screen.getByTestId( 'document-panel' ) );
+			expect( panel.getByTestId( 'connect-agent-box' ) ).toHaveAttribute( 'data-variant', variant );
+			expect( panel.queryByRole( 'button' ) ).not.toBeInTheDocument();
+			expect( panel.queryByTestId( 'usage-panel' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'goes away with its box, and leaves the other panels in place', () => {
+			mockIsBoxVisible = false;
+			render( <AiAssistantPluginSidebar /> );
+
+			expect( screen.queryByTestId( 'document-panel' ) ).not.toBeInTheDocument();
+			expect( rowNames( 'jetpack-sidebar' ) ).toEqual( ROWS );
+		} );
 	} );
 
-	describe( 'WordPress Agent notice', () => {
-		beforeEach( () => {
-			jest
-				.mocked( getFeatureAvailability )
-				.mockImplementation(
-					feature => feature === AGENT_NOTICE_FEATURE || feature === AGENT_ENABLE_FEATURE
-				);
-			( window as unknown as { agentsManagerData?: unknown } ).agentsManagerData = {
-				jetpackAiSidebar: { agentNoticeActionAvailable: true },
-			};
-		} );
+	describe( 'Jetpack sidebar and pre-publish panel', () => {
+		it.each( [ 'jetpack-sidebar', 'pre-publish-panel' ] )(
+			'%s lists every task with a Generate menu',
+			panel => {
+				render( <AiAssistantPluginSidebar /> );
 
-		it( 'shows the notice in the Jetpack sidebar, the document panel and the pre-publish panel', () => {
+				expect( rowNames( panel ) ).toEqual( ROWS );
+			}
+		);
+
+		it( 'keeps only the image row when the writing assistant is off', () => {
+			withFeatures( [ 'ai-assistant-usage-panel', 'ai-featured-image-generator' ] );
 			render( <AiAssistantPluginSidebar /> );
 
-			expect(
-				within( screen.getByTestId( 'jetpack-sidebar' ) ).getByText( AGENT_NOTICE_START, {
-					exact: false,
-				} )
-			).toHaveTextContent( AGENT_NOTICE_TEXT );
-			expect(
-				within( screen.getByTestId( 'document-panel' ) ).getByText( AGENT_NOTICE_START, {
-					exact: false,
-				} )
-			).toHaveTextContent( AGENT_NOTICE_TEXT );
-			expect(
-				within( screen.getByTestId( 'pre-publish-panel' ) ).getByText( AGENT_NOTICE_START, {
-					exact: false,
-				} )
-			).toHaveTextContent( AGENT_NOTICE_TEXT );
-		} );
-
-		it( 'takes the place of the AI tools rather than sitting beside them', () => {
-			render( <AiAssistantPluginSidebar /> );
-
-			expect( screen.queryByText( 'Get Feedback' ) ).not.toBeInTheDocument();
-			expect(
-				screen.queryByRole( 'button', { name: 'Generate using AI' } )
-			).not.toBeInTheDocument();
-			expect( screen.queryByText( 'Learn more about Jetpack AI' ) ).not.toBeInTheDocument();
-		} );
-
-		it( 'offers the action to open the Agent', () => {
-			render( <AiAssistantPluginSidebar /> );
-
-			expect(
-				within( screen.getByTestId( 'document-panel' ) ).getByRole( 'button', {
-					name: 'Open WordPress Agent',
-				} )
-			).toBeInTheDocument();
+			expect( rowNames( 'jetpack-sidebar' ) ).toEqual( [ 'Generate: Featured Image' ] );
 		} );
 
 		it.each( [
-			[ 'jetpack-sidebar', 'jetpack-sidebar' ],
-			[ 'document-panel', 'document-settings' ],
-			[ 'pre-publish-panel', 'pre-publish' ],
-		] )( 'reports %s as placement %s', async ( testId, placement ) => {
+			[ 'title', 'Generate: Optimize title' ],
+			[ 'thumbnail', 'Generate: Featured Image' ],
+			[ 'excerpt', 'Generate: Excerpt' ],
+		] )( 'leaves a row out for a post type without %s support', ( support, row ) => {
+			mockSupports = { title: true, thumbnail: true, excerpt: true, [ support ]: false };
+			render( <AiAssistantPluginSidebar /> );
+
+			expect( rowNames( 'jetpack-sidebar' ) ).toEqual( ROWS.filter( name => name !== row ) );
+		} );
+
+		it( 'shows every row while the post type has not loaded its supports', () => {
+			mockSupports = undefined;
+			render( <AiAssistantPluginSidebar /> );
+
+			expect( rowNames( 'jetpack-sidebar' ) ).toEqual( ROWS );
+		} );
+
+		it( 'starts each Jetpack AI tool from its own row', async () => {
+			const user = userEvent.setup();
+			render( <AiAssistantPluginSidebar /> );
+			const sidebar = within( screen.getByTestId( 'jetpack-sidebar' ) );
+
+			await user.click( sidebar.getByRole( 'button', { name: 'Generate: Optimize title' } ) );
+			await user.click( sidebar.getByRole( 'button', { name: 'Generate: Featured Image' } ) );
+			await user.click( sidebar.getByRole( 'button', { name: 'Generate: Excerpt' } ) );
+			await user.click( sidebar.getByRole( 'button', { name: 'Generate: Get feedback' } ) );
+
+			expect( mockStartTitle ).toHaveBeenCalledTimes( 1 );
+			expect( mockOpenFeaturedImage ).toHaveBeenCalledTimes( 1 );
+			expect( requestExcerptGeneration ).toHaveBeenCalledTimes( 1 );
+			expect( mockStartFeedback ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		it( 'holds back the Jetpack AI route when an upgrade is required', () => {
+			mockRequireUpgrade = true;
+			render( <AiAssistantPluginSidebar /> );
+
+			for ( const button of within( screen.getByTestId( 'jetpack-sidebar' ) ).getAllByRole(
+				'button',
+				{ name: /^Generate: / }
+			) ) {
+				expect( button ).toBeDisabled();
+			}
+		} );
+
+		it( 'records the Jetpack sidebar panel being opened', async () => {
 			const user = userEvent.setup();
 			render( <AiAssistantPluginSidebar /> );
 
-			await user.click(
-				within( screen.getByTestId( testId ) ).getByRole( 'button', {
-					name: 'Open WordPress Agent',
-				} )
-			);
+			await user.click( screen.getByRole( 'button', { name: 'Open panel' } ) );
 
-			expect( mockRecordEvent ).toHaveBeenCalledWith(
-				'jetpack_big_sky_agent_notice_click',
-				expect.objectContaining( { placement } )
-			);
-		} );
-
-		it( 'still replaces the AI panel, without the action, on a site merely eligible for the Agent', () => {
-			( window as unknown as { agentsManagerData?: unknown } ).agentsManagerData = {
-				jetpackAiSidebar: { agentNoticeActionAvailable: false },
-			};
-
-			render( <AiAssistantPluginSidebar /> );
-
-			expect(
-				within( screen.getByTestId( 'document-panel' ) ).getByText(
-					'AI tools have moved to the WordPress Agent.'
-				)
-			).toBeInTheDocument();
-			expect( screen.queryByText( 'Get Feedback' ) ).not.toBeInTheDocument();
-			expect(
-				within( screen.getByTestId( 'document-panel' ) ).queryByRole( 'button', {
-					name: 'Open WordPress Agent',
-				} )
-			).not.toBeInTheDocument();
-			expect(
-				within( screen.getByTestId( 'document-panel' ) ).getByRole( 'link', {
-					name: 'Enable WordPress Agent',
-				} )
-			).toBeInTheDocument();
-		} );
-
-		it( 'offers to enable the Agent when the server sends no payload at all', () => {
-			delete ( window as unknown as { agentsManagerData?: unknown } ).agentsManagerData;
-
-			render( <AiAssistantPluginSidebar /> );
-
-			expect(
-				within( screen.getByTestId( 'document-panel' ) ).getByRole( 'link', {
-					name: 'Enable WordPress Agent',
-				} )
-			).toBeInTheDocument();
-		} );
-
-		it( 'leaves the collapsed panels alone when there is no notice to show', () => {
-			withFeatures( DEFAULT_FEATURES );
-
-			render( <AiAssistantPluginSidebar /> );
-
-			expect( screen.getByTestId( 'panel-body' ) ).toHaveAttribute( 'data-initial-open', 'false' );
-			expect( screen.getByTestId( 'pre-publish-panel' ) ).toHaveAttribute(
-				'data-initial-open',
-				'false'
-			);
-		} );
-
-		it( 'opens the panels that are collapsed by default, so the notice is visible', () => {
-			render( <AiAssistantPluginSidebar /> );
-
-			expect( screen.getByTestId( 'panel-body' ) ).toHaveAttribute( 'data-initial-open', 'true' );
-			expect( screen.getByTestId( 'pre-publish-panel' ) ).toHaveAttribute(
-				'data-initial-open',
-				'true'
-			);
-		} );
-
-		it( 'renders nothing once the notice is dismissed', () => {
-			mockIsAgentNoticeDismissed = true;
-
-			render( <AiAssistantPluginSidebar /> );
-
-			expect( screen.queryByTestId( 'jetpack-sidebar' ) ).not.toBeInTheDocument();
-			expect( screen.queryByTestId( 'document-panel' ) ).not.toBeInTheDocument();
-			expect( screen.queryByTestId( 'pre-publish-panel' ) ).not.toBeInTheDocument();
-		} );
-
-		it( 'stops the "Try it out" link opening a sidebar it has emptied', () => {
-			mockIsAgentNoticeDismissed = true;
-
-			render( <AiAssistantPluginSidebar /> );
-
-			expect( useSidebarOpenFromUrl ).toHaveBeenCalledWith( false );
-		} );
-
-		it( 'still lets the "Try it out" link open the sidebar while the notice is there', () => {
-			render( <AiAssistantPluginSidebar /> );
-
-			expect( useSidebarOpenFromUrl ).toHaveBeenCalledWith( true );
-		} );
-
-		it( 'keeps the AI tools when the notice is not available for the site', () => {
-			withFeatures( DEFAULT_FEATURES );
-
-			render( <AiAssistantPluginSidebar /> );
-
-			expect( screen.queryByText( AGENT_NOTICE_START, { exact: false } ) ).not.toBeInTheDocument();
-			expect(
-				within( screen.getByTestId( 'document-panel' ) ).getByText( 'Get Feedback' )
-			).toBeInTheDocument();
+			expect( mockRecordEvent ).toHaveBeenCalledWith( 'jetpack_ai_panel_open', {
+				placement: 'jetpack-sidebar',
+			} );
 		} );
 	} );
 
-	describe( 'writing assistant switch', () => {
-		it( 'shows the feedback section and the pre-publish panel when the writing assistant is on', () => {
+	describe( 'requests meter and upgrade', () => {
+		it( 'shows the meter and the Jetpack AI link on a free site without the Agent', () => {
 			render( <AiAssistantPluginSidebar /> );
+			const sidebar = within( screen.getByTestId( 'jetpack-sidebar' ) );
 
-			expect(
-				within( screen.getByTestId( 'document-panel' ) ).getByText( 'Get Feedback' )
-			).toBeInTheDocument();
-			expect( screen.getByTestId( 'pre-publish-panel' ) ).toBeInTheDocument();
+			expect( sidebar.getByTestId( 'usage-panel' ) ).toBeInTheDocument();
+			expect( sidebar.queryByTestId( 'upgrade-row' ) ).not.toBeInTheDocument();
+			expect( sidebar.getByRole( 'link', { name: 'Learn more about Jetpack AI' } ) ).toBeVisible();
 		} );
 
-		it( 'hides only the writing sections when the writing assistant is off', () => {
-			withFeatures( [ 'ai-featured-image-generator' ] );
-
-			render( <AiAssistantPluginSidebar /> );
-
-			const documentPanel = screen.getByTestId( 'document-panel' );
-			expect( within( documentPanel ).queryByText( 'Get Feedback' ) ).not.toBeInTheDocument();
-			expect(
-				within( documentPanel ).getByRole( 'button', { name: 'Generate using AI' } )
-			).toBeInTheDocument();
-			expect(
-				within( documentPanel ).getByText( 'Learn more about Jetpack AI' )
-			).toBeInTheDocument();
-			expect( screen.queryByTestId( 'pre-publish-panel' ) ).not.toBeInTheDocument();
-		} );
-
-		it( 'warns about an empty post only when a section that needs content is shown', () => {
-			mockIsPostEmpty = true;
-			const warning = 'The following features require content to work.';
-
-			const { unmount } = render( <AiAssistantPluginSidebar /> );
-			expect( screen.getAllByText( warning ).length ).toBeGreaterThan( 0 );
-			unmount();
-
-			withFeatures( [ 'ai-featured-image-generator' ] );
-			render( <AiAssistantPluginSidebar /> );
-			expect( screen.queryByText( warning ) ).not.toBeInTheDocument();
-		} );
-
-		it( 'keeps the panel when every feature is off, so the upgrade and usage rows still have a home', () => {
-			withFeatures( [] );
-
-			render( <AiAssistantPluginSidebar /> );
-
-			expect( screen.getByTestId( 'jetpack-sidebar' ) ).toBeInTheDocument();
-			expect( screen.getByTestId( 'document-panel' ) ).toBeInTheDocument();
-			expect( screen.queryByText( 'Get Feedback' ) ).not.toBeInTheDocument();
-			expect(
-				screen.queryByRole( 'button', { name: 'Generate using AI' } )
-			).not.toBeInTheDocument();
-		} );
-	} );
-
-	describe( 'upgrade prompt', () => {
-		it( 'shows the usage meter, not the upgrade row, on the free plan', () => {
-			mockRequireUpgrade = true;
-
-			render( <AiAssistantPluginSidebar /> );
-
-			const documentPanel = screen.getByTestId( 'document-panel' );
-			expect( within( documentPanel ).getByTestId( 'usage-panel' ) ).toBeInTheDocument();
-			expect( within( documentPanel ).queryByTestId( 'upgrade-row' ) ).not.toBeInTheDocument();
-		} );
-
-		it( 'shows the upgrade row on a paid plan that is over its limit, even with every feature off', () => {
-			mockRequireUpgrade = true;
+		it( 'shows the upgrade row, not the meter, on a paid plan over its limit', () => {
 			mockPlanType = 'tiered';
-			withFeatures( [] );
+			mockRequireUpgrade = true;
+			render( <AiAssistantPluginSidebar /> );
+			const sidebar = within( screen.getByTestId( 'jetpack-sidebar' ) );
 
+			expect( sidebar.getByTestId( 'upgrade-row' ) ).toBeInTheDocument();
+			expect( sidebar.queryByTestId( 'usage-panel' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'shows no Jetpack AI meter, upgrade or link on a site with the WordPress Agent', () => {
+			mockHasAgent = true;
+			mockRequireUpgrade = true;
 			render( <AiAssistantPluginSidebar /> );
 
-			const documentPanel = screen.getByTestId( 'document-panel' );
-			expect( within( documentPanel ).getByTestId( 'upgrade-row' ) ).toBeInTheDocument();
-			expect( within( documentPanel ).queryByTestId( 'usage-panel' ) ).not.toBeInTheDocument();
+			expect( screen.queryByTestId( 'usage-panel' ) ).not.toBeInTheDocument();
+			expect( screen.queryByTestId( 'upgrade-row' ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'link', { name: /Jetpack AI/ } ) ).not.toBeInTheDocument();
+			expect( screen.getAllByRole( 'link', { name: 'AI guidelines' } ) ).toHaveLength( 2 );
 		} );
 	} );
 
 	describe( 'imageGenerationHandler filter', () => {
-		it( 'should call applyFilters with correct arguments for featured-image entry point', () => {
+		it( 'passes the featured-image entry point and the placement to the filter', () => {
 			render( <AiAssistantPluginSidebar /> );
 
 			expect( applyFilters ).toHaveBeenCalledWith(
@@ -541,122 +339,37 @@ describe( 'AiAssistantPluginSidebar', () => {
 				expect.objectContaining( {
 					entryPoint: 'featured-image',
 					onImageSelect: expect.any( Function ),
-					extra: expect.objectContaining( {
-						placement: expect.any( String ),
-						disabled: false,
-					} ),
+					extra: { placement: 'jetpack-sidebar', disabled: false },
 				} )
 			);
 		} );
 
-		it( 'should render custom "Generate image" button when filter provides a handler', () => {
-			const mockHandler = jest.fn();
-			jest.mocked( applyFilters ).mockReturnValue( mockHandler );
-
-			render( <AiAssistantPluginSidebar /> );
-
-			expect( screen.getAllByRole( 'button', { name: 'Generate image' } ).length ).toBeGreaterThan(
-				0
-			);
-		} );
-
-		it( 'should call custom handler when clicking "Generate image" button', async () => {
+		it( 'uses a handler from the filter in place of the built-in image generator', async () => {
 			const user = userEvent.setup();
-			const mockHandler = jest.fn();
-			jest.mocked( applyFilters ).mockReturnValue( mockHandler );
-
+			const handler = jest.fn();
+			jest.mocked( applyFilters ).mockReturnValue( handler );
+			withFeatures( [] );
 			render( <AiAssistantPluginSidebar /> );
 
-			const documentPanel = screen.getByTestId( 'document-panel' );
-			const generateButton = within( documentPanel ).getByRole( 'button', {
-				name: 'Generate image',
-			} );
-			await user.click( generateButton );
-
-			expect( mockHandler ).toHaveBeenCalled();
-		} );
-
-		it( 'should render FeaturedImage component when filter returns null and isAIFeaturedImageAvailable is true', () => {
-			jest.mocked( applyFilters ).mockReturnValue( null );
-
-			render( <AiAssistantPluginSidebar /> );
-
-			const documentPanel = screen.getByTestId( 'document-panel' );
-			expect(
-				within( documentPanel ).getByRole( 'button', { name: 'Generate using AI' } )
-			).toBeInTheDocument();
-			expect(
-				within( documentPanel ).queryByRole( 'button', { name: 'Generate image' } )
-			).not.toBeInTheDocument();
-		} );
-
-		it( 'should call editPost with featured_media when onImageSelect is called', () => {
-			let capturedOnImageSelect:
-				( ( image: { id: number; url: string; mime?: string } ) => void ) | null = null;
-
-			( applyFilters as jest.Mock ).mockImplementation(
-				(
-					filterName: string,
-					defaultValue: unknown,
-					args: { onImageSelect: ( image: { id: number; url: string; mime?: string } ) => void }
-				) => {
-					if ( filterName === 'jetpack.ai.imageGenerationHandler' ) {
-						capturedOnImageSelect = args.onImageSelect;
-					}
-					return null;
-				}
+			await user.click(
+				within( screen.getByTestId( 'jetpack-sidebar' ) ).getByRole( 'button', {
+					name: 'Generate: Featured Image',
+				} )
 			);
 
-			render( <AiAssistantPluginSidebar /> );
+			expect( handler ).toHaveBeenCalledTimes( 1 );
+			expect( mockOpenFeaturedImage ).not.toHaveBeenCalled();
+		} );
 
-			expect( capturedOnImageSelect ).not.toBeNull();
-			capturedOnImageSelect!( {
-				id: 123,
-				url: 'https://example.com/generated-image.png',
-				mime: 'image/png',
-			} );
+		it( 'sets the image the handler returns as the featured image', () => {
+			render( <AiAssistantPluginSidebar /> );
+			const { onImageSelect } = jest.mocked( applyFilters ).mock.calls[ 0 ][ 2 ] as {
+				onImageSelect: ( image: { id: number; url: string } ) => void;
+			};
+
+			onImageSelect( { id: 123, url: 'https://example.com/image.jpg' } );
 
 			expect( mockEditPost ).toHaveBeenCalledWith( { featured_media: 123 } );
-		} );
-	} );
-
-	describe( 'post type supports', () => {
-		it( 'hides title optimization across panels when post type lacks title support', () => {
-			withFeatures( [ ...DEFAULT_FEATURES, 'ai-title-optimization' ] );
-			mockPostTypeSupports = { editor: true, thumbnail: true };
-
-			render( <AiAssistantPluginSidebar /> );
-
-			const documentPanel = screen.getByTestId( 'document-panel' );
-			expect(
-				within( documentPanel ).queryByText( 'Optimize Publishing' )
-			).not.toBeInTheDocument();
-			expect( within( documentPanel ).getByText( 'Get Featured Image' ) ).toBeInTheDocument();
-			expect( within( documentPanel ).getByText( 'Get Feedback' ) ).toBeInTheDocument();
-		} );
-
-		it( 'hides pre-publish panel when only title optimization is enabled and title is unsupported', () => {
-			withFeatures( [ 'ai-title-optimization' ] );
-			mockPostTypeSupports = { editor: true };
-
-			render( <AiAssistantPluginSidebar /> );
-
-			expect( screen.queryByTestId( 'pre-publish-panel' ) ).not.toBeInTheDocument();
-		} );
-
-		it( 'hides featured image section when post type lacks thumbnail support, even with custom handler', () => {
-			withFeatures( DEFAULT_FEATURES );
-			jest.mocked( applyFilters ).mockReturnValue( jest.fn() );
-			mockPostTypeSupports = { editor: true, title: true };
-
-			render( <AiAssistantPluginSidebar /> );
-
-			const documentPanel = screen.getByTestId( 'document-panel' );
-			expect( within( documentPanel ).queryByText( 'Get Featured Image' ) ).not.toBeInTheDocument();
-			expect(
-				within( documentPanel ).queryByRole( 'button', { name: 'Generate image' } )
-			).not.toBeInTheDocument();
-			expect( within( documentPanel ).getByText( 'Get Feedback' ) ).toBeInTheDocument();
 		} );
 	} );
 } );

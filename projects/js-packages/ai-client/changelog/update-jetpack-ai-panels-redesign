@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Featured Image: Add a renderTrigger prop so another control can open the image generator.

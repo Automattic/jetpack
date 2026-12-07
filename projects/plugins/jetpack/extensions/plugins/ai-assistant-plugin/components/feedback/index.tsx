@@ -5,21 +5,20 @@ import {
 	renderHTMLFromMarkdown,
 } from '@automattic/jetpack-ai-client';
 import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
-import { Button } from '@wordpress/components';
 import { useSelect, useDispatch } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
 import { RawHTML, useCallback, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
 import './style.scss';
+import type { ReactNode } from 'react';
 
 export default function Feedback( {
 	disabled = false,
-	busy = false,
 	placement,
+	renderTrigger,
 }: {
 	placement: string;
 	disabled?: boolean;
-	busy?: boolean;
+	renderTrigger: ( start: () => void, isDisabled: boolean ) => ReactNode;
 } ) {
 	const [ isFeedbackModalVisible, setIsFeedbackModalVisible ] = useState( false );
 	const [ suggestion, setSuggestion ] = useState< string >( '' );
@@ -85,24 +84,13 @@ export default function Feedback( {
 	};
 
 	return (
-		<div>
+		<>
 			{ isFeedbackModalVisible && (
 				<AiAssistantModal requestingState={ requestingState } handleClose={ toggleFeedbackModal }>
 					<RawHTML className="ai-assistant-post-feedback__suggestion">{ suggestion }</RawHTML>
 				</AiAssistantModal>
 			) }
-			<p className="jetpack-ai-assistant__help-text">
-				{ __( 'Get feedback on content structure.', 'jetpack' ) }
-			</p>
-			<Button
-				onClick={ handleRequest }
-				variant="secondary"
-				disabled={ isEditedPostEmpty() || disabled }
-				isBusy={ busy }
-				__next40pxDefaultSize
-			>
-				{ __( 'Generate feedback', 'jetpack' ) }
-			</Button>
-		</div>
+			{ renderTrigger( handleRequest, isEditedPostEmpty() || disabled ) }
+		</>
 	);
 }

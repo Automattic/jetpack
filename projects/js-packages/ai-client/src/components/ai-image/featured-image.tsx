@@ -26,7 +26,7 @@ import {
 } from './types.ts';
 import type { ImageResponse } from './hooks/use-ai-image.ts';
 import type { EditorSelectors } from './types.ts';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 const debug = debugFactory( 'jetpack-ai-client:featured-image' );
 
@@ -35,6 +35,7 @@ type FeaturedImageProps = {
 	disabled: boolean;
 	placement: string;
 	onClose?: () => void;
+	renderTrigger?: ( open: () => void, isDisabled: boolean ) => ReactNode;
 };
 
 /**
@@ -47,6 +48,7 @@ export default function FeaturedImage( {
 	disabled,
 	placement,
 	onClose = () => {},
+	renderTrigger,
 }: FeaturedImageProps ) {
 	const [ isFeaturedImageModalVisible, setIsFeaturedImageModalVisible ] = useState(
 		placement === PLACEMENT_MEDIA_SOURCE_DROPDOWN
@@ -373,23 +375,25 @@ export default function FeaturedImage( {
 
 	return (
 		<>
-			{ ( placement === PLACEMENT_JETPACK_SIDEBAR ||
-				placement === PLACEMENT_DOCUMENT_SETTINGS ) && (
-				<>
-					<p className="jetpack-ai-assistant__help-text">
-						{ __( 'Based on your post content.', 'jetpack-ai-client' ) }
-					</p>
-					<Button
-						onClick={ handleModalOpen }
-						isBusy={ busy }
-						disabled={ disabled || notEnoughRequests }
-						variant="secondary"
-						__next40pxDefaultSize
-					>
-						{ __( 'Generate image', 'jetpack-ai-client' ) }
-					</Button>
-				</>
-			) }
+			{ renderTrigger?.( handleModalOpen, disabled || notEnoughRequests ) }
+			{ ! renderTrigger &&
+				( placement === PLACEMENT_JETPACK_SIDEBAR ||
+					placement === PLACEMENT_DOCUMENT_SETTINGS ) && (
+					<>
+						<p className="jetpack-ai-assistant__help-text">
+							{ __( 'Based on your post content.', 'jetpack-ai-client' ) }
+						</p>
+						<Button
+							onClick={ handleModalOpen }
+							isBusy={ busy }
+							disabled={ disabled || notEnoughRequests }
+							variant="secondary"
+							__next40pxDefaultSize
+						>
+							{ __( 'Generate image', 'jetpack-ai-client' ) }
+						</Button>
+					</>
+				) }
 			<AiImageModal
 				autoStart={ hasContent && ! postFeaturedMediaId }
 				autoStartAction={ handleFirstGenerate }

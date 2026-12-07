@@ -1,14 +1,12 @@
-import { PLACEMENT_DOCUMENT_SETTINGS, PLACEMENT_JETPACK_SIDEBAR } from './constants';
+import { PLACEMENT_JETPACK_SIDEBAR, PLACEMENT_PRE_PUBLISH } from './constants';
 import type { JSX, ReactNode } from 'react';
 
 export type JetpackSettingsContentProps = {
-	placement: typeof PLACEMENT_JETPACK_SIDEBAR | typeof PLACEMENT_DOCUMENT_SETTINGS;
+	placement: typeof PLACEMENT_JETPACK_SIDEBAR | typeof PLACEMENT_PRE_PUBLISH;
 	requireUpgrade: boolean;
 	upgradeType: string;
 	showUsagePanel: boolean;
 	showFairUsageNotice: boolean;
-	supportsTitle?: boolean;
-	supportsThumbnail?: boolean;
 };
 
 export type CoreSelect = {
@@ -17,6 +15,7 @@ export type CoreSelect = {
 		supports?: {
 			title?: boolean;
 			thumbnail?: boolean;
+			excerpt?: boolean;
 			[ key: string ]: boolean | undefined;
 		};
 	};
@@ -27,5 +26,6 @@ export interface PanelProps {
 	icon?: JSX.Element;
 	initialOpen?: boolean;
 	name?: string;
+	className?: string;
 	children: ReactNode;
 }

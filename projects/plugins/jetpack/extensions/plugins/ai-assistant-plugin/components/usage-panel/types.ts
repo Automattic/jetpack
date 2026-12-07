@@ -2,6 +2,7 @@ import { PlanType } from '@automattic/jetpack-shared-extension-utils';
 import {
 	PLACEMENT_DOCUMENT_SETTINGS,
 	PLACEMENT_JETPACK_SIDEBAR,
+	PLACEMENT_PRE_PUBLISH,
 } from '../ai-assistant-plugin-sidebar/constants';
 import type { MouseEvent } from 'react';
 
@@ -14,6 +15,7 @@ export type UsagePanelProps = {
 	placement?:
 		| typeof PLACEMENT_JETPACK_SIDEBAR
 		| typeof PLACEMENT_DOCUMENT_SETTINGS
+		| typeof PLACEMENT_PRE_PUBLISH
 		| typeof USAGE_PANEL_PLACEMENT_BLOCK_SETTINGS_SIDEBAR;
 };
 
