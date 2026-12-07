@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Use connection templates when the Classic editor's custom share message is left empty.

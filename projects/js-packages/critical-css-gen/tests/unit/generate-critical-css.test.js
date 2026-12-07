@@ -225,10 +225,68 @@ describe( 'Generate Critical CSS', () => {
 			} );
 		} );
 
-		it( 'Moves a layer statement ahead of style rules in its group', () => {
-			expect(
-				deduplicateCss( '@media screen{.top{color:red}@layer alpha;.top{color:blue}}' )
-			).toBe( '@media screen{@layer alpha;.top{color:red}.top{color:blue}}' );
+		it.each( [
+			[
+				'ahead of ordinary rules in the same group',
+				'@media screen{.top{color:red}@layer alpha;.top{color:blue}}',
+				'@media screen{@layer alpha;.top{color:red}.top{color:blue}}',
+			],
+			[
+				'ahead of ordinary rules inside a named layer',
+				'@layer x{.a{color:red}@layer y;.a{color:blue}}',
+				'@layer x;@layer x{@layer y;.a{color:red}.a{color:blue}}',
+			],
+			[
+				'after a group containing a layer statement',
+				'@media screen{@layer a;}.x{color:red}@layer c;',
+				'@media screen{@layer a;}@layer c;.x{color:red}',
+			],
+			[
+				'after a style rule containing a layer block',
+				'.a{@layer x{color:red}}.b{color:red}@layer c;',
+				'.a{@layer x{color:red}}@layer c;.b{color:red}',
+			],
+			[
+				'after a group containing an import',
+				'@media screen{@import url(x.css);}.b{color:red}@layer c;',
+				'@media screen{@import url(x.css);}@layer c;.b{color:red}',
+			],
+		] )( 'Orders layer registrations %s', ( _case, input, expected ) => {
+			expect( deduplicateCss( input ) ).toBe( expected );
+		} );
+
+		it( 'Keeps layer order without repeatedly searching nested groups', () => {
+			jest.isolateModules( () => {
+				const tree = require( 'css-tree' );
+				const originalFind = tree.find;
+				let visits = 0;
+				const find = jest.spyOn( tree, 'find' ).mockImplementation( ( node, predicate ) =>
+					originalFind( node, child => {
+						++visits;
+						return predicate( child );
+					} )
+				);
+				try {
+					const isolatedDedupe = require( '../../build/deduplicate-css.js' );
+					const red = '.top{color:red}';
+					const blueAndTheme = '.top{color:blue}@layer theme{.top{color:green}}';
+					const [ shallowVisits, deepVisits ] = [ 32, 64 ].map( depth => {
+						const open = '@media screen{'.repeat( depth );
+						const close = '}'.repeat( depth );
+						const input = `${ open }${ red }@layer base;${ blueAndTheme }${ close }.top{color:black}@layer overrides;`;
+
+						visits = 0;
+						expect( isolatedDedupe.deduplicateCss( input ) ).toBe(
+							`${ open }@layer base;@layer theme;${ red }${ blueAndTheme }${ close }@layer overrides;.top{color:black}`
+						);
+						return visits;
+					} );
+					expect( shallowVisits ).toBeGreaterThan( 0 );
+					expect( deepVisits ).toBeLessThan( shallowVisits * 2.5 );
+				} finally {
+					find.mockRestore();
+				}
+			} );
 		} );
 
 		it( 'Handles long layer names and conditional preludes without repeating context keys per rule', () => {

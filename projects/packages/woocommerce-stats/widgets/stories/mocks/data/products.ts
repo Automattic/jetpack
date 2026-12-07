@@ -2,6 +2,7 @@
  * Internal dependencies
  */
 import { ANCHOR_DAY, bucketsForWindow, count, money, windowDays } from './interval-buckets';
+import { requestedFilterValues } from './request-filters';
 
 /** How much the store grows per day, and how far a product's season swings its share. */
 const GROWTH_PER_DAY = 0.004;
@@ -161,27 +162,13 @@ function storeRevenue( catalogue: CatalogueProduct[], dayIndex: number, spanDays
 }
 
 /**
- * The product types a request filters by. `addQueryArgs` flattens `filters` into bracketed keys
- * such as `filters[0][value][1]`, so the filter's key and its values are matched by index.
- * Every `product_type` filter is treated as `IN`; its `compare` operator is not read.
+ * The product types a request filters by.
  *
  * @param {URLSearchParams} query - The request's query params.
  * @return {string[]} The requested product types, empty when the request has no such filter.
  */
 export function requestedProductTypes( query: URLSearchParams ): string[] {
-	const filterIndexes = [ ...query ]
-		.filter(
-			( [ name, value ] ) => /^filters\[\d+\]\[key\]$/.test( name ) && value === 'product_type'
-		)
-		.map( ( [ name ] ) => name.match( /\d+/ )?.[ 0 ] );
-
-	return [ ...query ]
-		.filter( ( [ name ] ) =>
-			filterIndexes.some( index =>
-				new RegExp( `^filters\\[${ index }\\]\\[value\\](\\[\\d+\\])?$` ).test( name )
-			)
-		)
-		.map( ( [ , value ] ) => value );
+	return requestedFilterValues( query, 'product_type' );
 }
 
 /**

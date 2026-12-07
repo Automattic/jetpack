@@ -64,7 +64,7 @@ export function getModuleFeatureState(
 
 /**
  * A settings entry as a feature row: no switch, its status from the setting, and Configure to open its
- * panel, or Upgrade where the plan lacks the setting.
+ * panel, disabled beside Upgrade where the plan lacks the setting.
  *
  * @param entry  - The settings entry.
  * @param groups - The filter pills its heading puts it under.
@@ -86,7 +86,7 @@ export function getSettingsEntryFeatureState(
 
 	// Sold like a plan-driven feature, and with no panel to open until the plan includes it.
 	if ( entry.upgrade ) {
-		return { feature, status: 'inactive', control: { kind: 'plan' } };
+		return { feature, status: 'inactive', control: { kind: 'plan' }, settingsEntry: true };
 	}
 
 	return {
