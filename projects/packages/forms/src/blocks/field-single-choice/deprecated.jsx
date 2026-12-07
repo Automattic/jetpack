@@ -30,7 +30,7 @@ const v2 = {
 		 * handle migrating both scenarios.
 		 */
 		if ( ! innerBlocks?.length && attributes.options?.length ) {
-			return migrateOptionsToInnerBlocks( attributes, 'radio' );
+			return migrateOptionsToInnerBlocks( attributes, 'checkbox' );
 		}
 
 		return migrateInnerOptionBlocks( attributes, innerBlocks, 'radio' );

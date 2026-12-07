@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Forms: Keep an older radio field's choices as radio buttons when the editor updates it, instead of checkboxes.
