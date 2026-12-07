@@ -133,11 +133,24 @@ export function useFittedRowCount(
 				);
 			}
 
-			for ( let fits = leading.length - 1; fits >= 0; fits-- ) {
+			for ( let fits = leading.length - 1; fits >= 1; fits-- ) {
 				if ( stack( [ ...leading.slice( 0, fits ), ...tail ] ) <= available ) {
 					settle( fits, tail.length, foldsOverflow );
 					return;
 				}
+			}
+
+			// No leading row fits beside the whole tail: the pinned rows fold away so one does.
+			if ( foldsOverflow && tail.length > 1 && leading.length > 0 ) {
+				if ( stack( [ leading[ 0 ], tail[ 0 ] ] ) <= available ) {
+					settle( 1, 1, true );
+					return;
+				}
+			}
+
+			if ( stack( tail ) <= available ) {
+				settle( 0, tail.length, foldsOverflow );
+				return;
 			}
 
 			// Not even the tail fits whole: show as much of it as does.
