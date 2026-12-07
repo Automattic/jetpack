@@ -557,7 +557,7 @@ class REST_Controller {
 				return $this->wpcom_stats->get_file_downloads( $req->get_params() );
 
 			case 'video-plays':
-				return $this->wpcom_stats->get_video_plays( $req->get_params() );
+				return $this->remove_hidden_posts( $this->wpcom_stats->get_video_plays( $req->get_params() ) );
 
 			case 'clicks':
 				return $this->wpcom_stats->get_clicks( $req->get_params() );
@@ -566,7 +566,7 @@ class REST_Controller {
 				return $this->wpcom_stats->get_search_terms( $req->get_params() );
 
 			case 'top-authors':
-				return $this->wpcom_stats->get_top_authors( $req->get_params() );
+				return $this->remove_hidden_posts( $this->wpcom_stats->get_top_authors( $req->get_params() ) );
 
 			case 'country-views':
 				return $this->wpcom_stats->get_views_by_country( $req->get_params() );
@@ -575,7 +575,7 @@ class REST_Controller {
 				return $this->wpcom_stats->get_referrers( $req->get_params() );
 
 			case 'top-posts':
-				return $this->wpcom_stats->get_top_posts( $req->get_params() );
+				return $this->remove_hidden_posts( $this->wpcom_stats->get_top_posts( $req->get_params() ) );
 
 			case 'archives':
 				return $this->wpcom_stats->get_archives( $req->get_params() );
@@ -593,7 +593,7 @@ class REST_Controller {
 				return $this->wpcom_stats->get_visits( $req->get_params() );
 
 			case 'comments':
-				return $this->wpcom_stats->get_top_comments( $req->get_params() );
+				return $this->remove_hidden_posts( $this->wpcom_stats->get_top_comments( $req->get_params() ) );
 
 			case 'comment-followers':
 				return $this->wpcom_stats->get_comment_followers( $req->get_params() );
@@ -1006,17 +1006,19 @@ class REST_Controller {
 	public function get_email_stats_list( $req ) {
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'summary':
-				return WPCOM_Client::request_as_blog_cached(
-					sprintf(
-						'/sites/%d/stats/emails/%s?%s',
-						Jetpack_Options::get_option( 'id' ),
-						$req->get_param( 'resource' ),
-						$this->filter_and_build_query_string(
-							$req->get_params()
-						)
-					),
-					'v1.1',
-					array( 'timeout' => 5 )
+				return $this->remove_hidden_posts(
+					WPCOM_Client::request_as_blog_cached(
+						sprintf(
+							'/sites/%d/stats/emails/%s?%s',
+							Jetpack_Options::get_option( 'id' ),
+							$req->get_param( 'resource' ),
+							$this->filter_and_build_query_string(
+								$req->get_params()
+							)
+						),
+						'v1.1',
+						array( 'timeout' => 5 )
+					)
 				);
 			default:
 				return $this->get_forbidden_error();
@@ -1132,17 +1134,23 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_utm_stats_time_series( $req ) {
-		return WPCOM_Client::request_as_blog_cached(
-			sprintf(
-				'/sites/%d/stats/utm/%s?%s',
-				Jetpack_Options::get_option( 'id' ),
-				$req->get_param( 'utm_params' ),
-				$this->filter_and_build_query_string(
-					$req->get_params()
-				)
-			),
-			'v1.1',
-			array( 'timeout' => 10 )
+		if ( $req->get_param( 'post_id' ) && ! $this->can_view_post_stats( $req->get_param( 'post_id' ) ) ) {
+			return $this->get_unknown_post_error();
+		}
+
+		return $this->remove_hidden_posts(
+			WPCOM_Client::request_as_blog_cached(
+				sprintf(
+					'/sites/%d/stats/utm/%s?%s',
+					Jetpack_Options::get_option( 'id' ),
+					$req->get_param( 'utm_params' ),
+					$this->filter_and_build_query_string(
+						$req->get_params()
+					)
+				),
+				'v1.1',
+				array( 'timeout' => 10 )
+			)
 		);
 	}
 
@@ -1448,6 +1456,21 @@ class REST_Controller {
 		}
 
 		return Post_Access::can_view_post_stats( (int) $post_id );
+	}
+
+	/**
+	 * Remove the posts the current user may not open from a Stats response's post lists.
+	 *
+	 * @param mixed $data The WPCOM response, or an error.
+	 * @return mixed
+	 */
+	private function remove_hidden_posts( $data ) {
+		// An older jetpack-stats loaded by another plugin leaves the lists as they were.
+		if ( is_wp_error( $data ) || ! method_exists( Post_Access::class, 'remove_hidden_posts' ) ) {
+			return $data;
+		}
+
+		return Post_Access::remove_hidden_posts( $data );
 	}
 
 	/**

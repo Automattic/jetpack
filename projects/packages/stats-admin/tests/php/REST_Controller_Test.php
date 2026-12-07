@@ -483,6 +483,55 @@ class REST_Controller_Test extends Stats_TestCase {
 		$this->assertNotSame( 404, $homepage );
 	}
 
+	public function test_post_lists_leave_out_posts_a_stats_viewer_cannot_open() {
+		$post_of  = function ( string $status ) {
+			return wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_status' => $status,
+					'post_author' => $this->admin_id,
+				)
+			);
+		};
+		$public   = $post_of( 'publish' );
+		$private  = $post_of( 'private' );
+		$wpcom    = function ( $response, $args, $url ) use ( $public, $private ) {
+			if ( false === strpos( $url, '/stats/top-posts' ) ) {
+				return $response;
+			}
+			$rows = array( array( 'id' => 0 ), array( 'id' => $private ), array( 'id' => $public ) );
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => (string) wp_json_encode( array( 'summary' => array( 'postviews' => $rows ) ), JSON_UNESCAPED_SLASHES ),
+				'headers'  => array(),
+			);
+		};
+		$reader   = wp_insert_user(
+			array(
+				'user_login' => 'stats_list_reader',
+				'user_pass'  => 'pass',
+				'role'       => 'subscriber',
+			)
+		);
+		$can_view = static function ( $caps ) {
+			$caps['view_stats'] = true;
+			return $caps;
+		};
+		add_filter( 'pre_http_request', $wpcom, 11, 3 );
+		add_filter( 'user_has_cap', $can_view );
+		wp_set_current_user( $reader );
+
+		$top_posts = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/top-posts' ) )->get_data();
+		$utm       = new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/utm/utm_source' );
+		$utm->set_query_params( array( 'post_id' => $private ) );
+		$utm_status = $this->server->dispatch( $utm )->get_status();
+		remove_filter( 'pre_http_request', $wpcom, 11 );
+		remove_filter( 'user_has_cap', $can_view );
+
+		$this->assertSame( array( 0, $public ), array_column( (array) $top_posts['summary']['postviews'], 'id' ) );
+		$this->assertSame( 404, $utm_status );
+	}
+
 	public function test_single_post_reads_as_missing_to_a_stats_viewer_who_cannot_open_it() {
 		$reader_id = wp_insert_user(
 			array(
