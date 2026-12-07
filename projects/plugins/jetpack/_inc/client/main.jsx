@@ -288,6 +288,15 @@ export class Main extends Component {
 					window.location.replace( getAdsSettingsUrl() );
 					break;
 				}
+				// Without its tab the route would open an empty page.
+				if (
+					'/earn' === route &&
+					this.props.remainingTabs &&
+					! this.props.remainingTabs.includes( 'earn' )
+				) {
+					window.location.replace( getAdminUrl( 'admin.php?page=my-jetpack#/features' ) );
+					break;
+				}
 			// Falls through.
 			case '/performance':
 				// The Performance tab is gone once settings move out.

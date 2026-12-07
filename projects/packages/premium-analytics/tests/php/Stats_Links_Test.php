@@ -29,7 +29,7 @@ class Stats_Links_Test extends BaseTestCase {
 	 * sides of the assertion together. WorDBless pins the site URL.
 	 */
 	const DASHBOARD_URL = 'http://example.org/wp-admin/admin.php?page=jetpack-premium-analytics-wp-admin&p=%2F';
-	const DETAIL_URL    = 'http://example.org/wp-admin/admin.php?page=jetpack-premium-analytics-wp-admin&p=%2Fpost%2F123';
+	const DETAIL_URL    = 'http://example.org/wp-admin/admin.php?page=jetpack-premium-analytics-wp-admin&p=%2Freport%2Fpost%2F123';
 
 	/**
 	 * Hook the capability mapping, the way an entry point would, on a connected site.
@@ -319,10 +319,10 @@ class Stats_Links_Test extends BaseTestCase {
 			'store'                => array( '#!/stats/store/orders/day/example.org', '%2F%3Fsection%3Dwoocommerce' ),
 			'ads'                  => array( '#!/stats/ads/day/example.org', '%2F%3Fsection%3Dads' ),
 			'settings'             => array( '#!/stats/settings', '%2Fsettings' ),
-			'post'                 => array( '#!/stats/post/29/123', '%2Fpost%2F29' ),
+			'post'                 => array( '#!/stats/post/29/123', '%2Freport%2Fpost%2F29' ),
 			'post without an ID'   => array( '#!/stats/post/0/123', '%2F' ),
-			'email opens'          => array( '#!/stats/email/opens/day/29/123', '%2Fpost%2F29%3Fsection%3Demail-opens' ),
-			'email clicks'         => array( '#!/stats/email/clicks/day/29/123', '%2Fpost%2F29%3Fsection%3Demail-clicks' ),
+			'email opens'          => array( '#!/stats/email/opens/day/29/123', '%2Freport%2Fpost%2F29%3Fsection%3Demail-opens' ),
+			'email clicks'         => array( '#!/stats/email/clicks/day/29/123', '%2Freport%2Fpost%2F29%3Fsection%3Demail-clicks' ),
 			'traffic on days'      => array( '#!/stats/week/123?chartStart=2026-08-01&chartEnd=2026-08-07', '%2F%3Fsection%3Dtraffic%26' . $august ),
 			'days without zeros'   => array( '#!/stats/day/123?chartStart=2026-8-1&chartEnd=2026-8-7', '%2F%3Fsection%3Dtraffic%26' . $august ),
 			'days ending first'    => array( '#!/stats/day/123?chartStart=2026-08-07&chartEnd=2026-08-01', '%2F%3Fsection%3Dtraffic' ),

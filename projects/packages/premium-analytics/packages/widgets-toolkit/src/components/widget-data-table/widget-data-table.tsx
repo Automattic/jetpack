@@ -11,8 +11,9 @@ import {
 } from '@jetpack-premium-analytics/externals';
 import { usePaginatedView } from '@jetpack-premium-analytics/ui';
 import { Button } from '@wordpress/components';
+import { useEvent } from '@wordpress/compose';
 import fastDeepEqual from 'fast-deep-equal';
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 /**
  * Internal dependencies
  */
@@ -54,6 +55,24 @@ const settingsOf = ( view: View ): WidgetDataTableSettings => {
 	};
 };
 
+const changedSettings = ( previous: View, next: View ): WidgetDataTableSettings => {
+	const before: Record< string, unknown > = settingsOf( previous );
+
+	return Object.fromEntries(
+		Object.entries( settingsOf( next ) ).filter(
+			( [ key, value ] ) => ! fastDeepEqual( value, before[ key ] )
+		)
+	);
+};
+
+const defaultSortOf = ( fields: Field< unknown >[], view: View ): View[ 'sort' ] => {
+	const field = [ ...( view.fields ?? [] ), view.titleField ].find( id =>
+		fields.some( candidate => candidate.id === id && candidate.enableSorting !== false )
+	);
+
+	return field ? { field, direction: 'desc' } : undefined;
+};
+
 export type WidgetDataTableProps< Item > = {
 	/**
 	 * Every row of the report: the table searches, sorts and paginates them.
@@ -79,7 +98,8 @@ export type WidgetDataTableProps< Item > = {
 	error?: WidgetStateError;
 	/**
 	 * The view the table starts from: title and media fields, columns, sort, page size. Without
-	 * `fields`, every field but the title, media and description ones is a column.
+	 * `fields`, every field but the title, media and description ones is a column. Without
+	 * `sort`, the rows sort by the first sortable column, the title last, descending.
 	 */
 	initialView?: Partial< View >;
 	/**
@@ -88,8 +108,8 @@ export type WidgetDataTableProps< Item > = {
 	 */
 	settings?: WidgetDataTableSettings;
 	/**
-	 * Called with the settings when the reader changes one, for the widget to store them.
-	 * Without it the table keeps them in its own state.
+	 * Called with the settings the reader changed, and only those, for the widget to merge into
+	 * the ones it stores. Without it the table keeps them in its own state.
 	 */
 	onChangeSettings?: ( settings: WidgetDataTableSettings ) => void;
 	/**
@@ -139,33 +159,48 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 		return {
 			perPage: PER_PAGE,
 			...initial,
+			// DataViews offers the page sizes only for a sorted view.
+			sort: initial.sort ?? defaultSortOf( fields, initial ),
 			layout: { ...initial.layout, enableMoving: false },
 		} as View;
 	} );
 	const [ ownView, setOwnView ] = useState< View >( () => withSettings( defaultView, settings ) );
 
 	const isStored = !! onChangeSettings;
+	// By value: a widget may build `settings` in its render, and a new view sorts every row again.
 	const view = useMemo( () => {
 		if ( ! isStored ) {
 			return ownView;
 		}
 
-		const { sort, perPage, layout } = withSettings( defaultView, settings );
+		const { sort, perPage, layout } = withSettings( defaultView, {
+			sort:
+				settings?.sort?.field && settings?.sort?.direction
+					? { field: settings.sort.field, direction: settings.sort.direction }
+					: undefined,
+			perPage: settings?.perPage,
+			density: settings?.density,
+		} );
 
 		return { ...ownView, sort, perPage, layout } as View;
-	}, [ ownView, defaultView, settings, isStored ] );
+	}, [
+		ownView,
+		defaultView,
+		isStored,
+		settings?.sort?.field,
+		settings?.sort?.direction,
+		settings?.perPage,
+		settings?.density,
+	] );
 
-	const setView = useCallback(
-		( nextView: View ) => {
-			setOwnView( nextView );
+	const setView = useEvent( ( nextView: View ) => {
+		setOwnView( nextView );
 
-			const nextSettings = settingsOf( nextView );
-			if ( ! fastDeepEqual( nextSettings, settingsOf( view ) ) ) {
-				onChangeSettings?.( nextSettings );
-			}
-		},
-		[ view, onChangeSettings ]
-	);
+		const changed = changedSettings( view, nextView );
+		if ( Object.keys( changed ).length ) {
+			onChangeSettings?.( changed );
+		}
+	} );
 	const page = usePaginatedView( data, view, fields, setView );
 
 	const shownIds = useRef< string[] >( [] );

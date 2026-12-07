@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
  * Internal dependencies
  */
 import { WidgetDataTable } from '../widget-data-table';
-import type { Field } from '@jetpack-premium-analytics/externals';
+import type { Field, View } from '@jetpack-premium-analytics/externals';
 import type { ComponentProps } from 'react';
 
 interface Row {
@@ -30,6 +30,9 @@ function rows( count: number ): Row[] {
 	} ) );
 }
 
+// The rows come sorted by views, so this sort keeps their order.
+const BY_VIEWS: Partial< View > = { sort: { field: 'views', direction: 'asc' } };
+
 const table = (
 	data: Row[] | number,
 	props: Partial< ComponentProps< typeof WidgetDataTable< Row > > > = {}
@@ -39,6 +42,7 @@ const table = (
 		fields={ FIELDS }
 		getItemId={ item => item.id }
 		status={ { isLoading: false } }
+		initialView={ BY_VIEWS }
 		{ ...props }
 	/>
 );
@@ -74,18 +78,27 @@ describe( 'WidgetDataTable', () => {
 		] );
 	} );
 
-	it( 'leaves the title field out of the columns it lists by default', () => {
+	it( 'lists every field but the title as a column, sorted by the first one, by default', () => {
 		render( table( 3, { initialView: { titleField: 'label' } } ) );
 
 		expect( screen.getAllByRole( 'columnheader' ).map( header => header.textContent ) ).toEqual( [
 			'Label',
-			'Views',
+			'Views↓',
 		] );
+		expect( shownRows() ).toEqual( [ 'Row 3', 'Row 2', 'Row 1' ] );
 	} );
 
 	it( 'sorts a column from its header button, toggling the direction', async () => {
 		const user = userEvent.setup();
-		render( table( 3, { initialView: { titleField: 'label', fields: [ 'views' ] } } ) );
+		render(
+			table( 3, {
+				initialView: {
+					titleField: 'label',
+					fields: [ 'views' ],
+					sort: { field: 'label', direction: 'asc' },
+				},
+			} )
+		);
 
 		await user.click( screen.getByRole( 'button', { name: 'Views' } ) );
 		expect( shownRows() ).toEqual( [ 'Row 3', 'Row 2', 'Row 1' ] );
@@ -99,9 +112,9 @@ describe( 'WidgetDataTable', () => {
 		expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'changes the page size from the view options', async () => {
+	it( 'changes the page size from the view options, with no sort from the widget', async () => {
 		const user = userEvent.setup();
-		render( table( 25, { initialView: { sort: { field: 'views', direction: 'asc' } } } ) );
+		render( table( 25, { initialView: {} } ) );
 
 		await user.click( screen.getByRole( 'button', { name: 'View options' } ) );
 		await user.click( screen.getByRole( 'radio', { name: '20' } ) );
@@ -143,8 +156,38 @@ describe( 'WidgetDataTable', () => {
 		await user.click( screen.getByRole( 'button', { name: 'Views' } ) );
 
 		expect( onChangeSettings.mock.calls ).toEqual( [
-			[ { sort: { field: 'views', direction: 'desc' }, perPage: 10 } ],
+			[ { sort: { field: 'views', direction: 'desc' } } ],
 		] );
+	} );
+
+	it( 'reports only the setting the reader changes', async () => {
+		const user = userEvent.setup();
+		const onChangeSettings = jest.fn();
+		render( table( 3, { onChangeSettings } ) );
+
+		await user.click( screen.getByRole( 'button', { name: 'View options' } ) );
+		await user.click( screen.getByRole( 'radio', { name: 'Compact' } ) );
+
+		expect( onChangeSettings.mock.calls ).toEqual( [ [ { density: 'compact' } ] ] );
+	} );
+
+	it( 'does not sort the rows again when the widget passes the same settings as a new object', () => {
+		const data = rows( 3 );
+		const sort = jest.fn( ( a: Row, b: Row ) => a.views - b.views );
+		const fields: Field< Row >[] = [ FIELDS[ 0 ], { ...FIELDS[ 1 ], sort } ];
+		const stored = () =>
+			table( data, {
+				fields,
+				onChangeSettings: () => undefined,
+				settings: { sort: { field: 'views', direction: 'desc' } },
+			} );
+		const { rerender } = render( stored() );
+		expect( sort ).toHaveBeenCalled();
+		sort.mockClear();
+
+		rerender( stored() );
+
+		expect( sort ).not.toHaveBeenCalled();
 	} );
 
 	it( 'follows the stored settings when the widget changes them', () => {

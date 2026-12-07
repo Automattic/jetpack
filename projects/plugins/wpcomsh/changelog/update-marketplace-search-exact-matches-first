@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Plugins: Show the plugin whose name or slug matches a search exactly first on the Add Plugins screen, ahead of Marketplace plugins.
