@@ -299,11 +299,8 @@ function OverviewBody() {
 		<>
 			<StorageNotice returnFocusTo={ storageRef } />
 			{ /*
-			 * A backup running on a site that already has restore points, or whose
-			 * backups stopped for storage, is reported alongside the list rather
-			 * than in place of it. The banner is a sibling of `.jpb-overview` —
-			 * not a child — because that element is a two-column grid above
-			 * 960px, and a third child would be auto-placed into it.
+			 * Keep the banner outside `.jpb-overview` so it is not auto-placed
+			 * as a third child in the two-column grid above 960px.
 			 */ }
 			{ ( backupsState === 'in-progress' || isBackupRequested ) && (
 				<BackupStatusBanner
