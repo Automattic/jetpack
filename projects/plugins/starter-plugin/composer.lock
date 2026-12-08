@@ -1158,7 +1158,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/my-jetpack",
-                "reference": "8e1210e439b5ad6373098959746e16140668477c"
+                "reference": "02f060eadf9e0d92d4b5b77488e24e2a00f26d39"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1186,6 +1186,7 @@
                 "automattic/jetpack-test-environment": "@dev",
                 "automattic/jetpack-videopress": "@dev",
                 "automattic/jetpack-waf": "@dev",
+                "automattic/jetpack-wp-abilities": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "yoast/phpunit-polyfills": "^4.0.0"
             },
@@ -1200,7 +1201,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-my-jetpack/compare/${old}...${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "6.21.x-dev"
+                    "dev-trunk": "6.22.x-dev"
                 },
                 "version-constants": {
                     "::PACKAGE_VERSION": "src/class-initializer.php"
@@ -1210,7 +1211,8 @@
                         "packages/protect",
                         "packages/search",
                         "packages/videopress",
-                        "packages/waf"
+                        "packages/waf",
+                        "packages/wp-abilities"
                     ]
                 }
             },

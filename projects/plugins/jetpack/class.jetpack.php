@@ -795,6 +795,11 @@ class Jetpack {
 		// Jetpack plugin for now: the Connection package no longer auto-wires these, so
 		// connection-only consumers (Boost, Protect, Search, etc.) do not register them yet.
 		\Automattic\Jetpack\Connection\Abilities\Connection_Abilities::init();
+
+		// Register My Jetpack product abilities, scoped like Connection's; an older My Jetpack loaded by another plugin lacks the class.
+		if ( class_exists( \Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities::class ) ) {
+			\Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities::init();
+		}
 	}
 
 	/**

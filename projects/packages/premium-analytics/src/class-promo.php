@@ -33,7 +33,7 @@ final class Promo {
 	/**
 	 * Namespaced ID of the dashboard section a `section-footer` promo attaches to.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.21.0
 	 * @var string|null
 	 */
 	public $target = null;
@@ -41,7 +41,7 @@ final class Promo {
 	/**
 	 * Script module that draws the card's content region; the card keeps the frame.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.21.0
 	 * @var string|null
 	 */
 	public $render_module = null;
@@ -65,7 +65,7 @@ final class Promo {
 	/**
 	 * Name of the icon the card draws beside the title, from the set the card knows.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.21.0
 	 * @var string|null
 	 */
 	public $title_icon = null;

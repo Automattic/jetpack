@@ -120,7 +120,7 @@ class Jetpack_Copy_Post {
 	/**
 	 * Whether the current user can copy a post: they can edit it, and Copy Post supports its post type.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param WP_Post|null $post Post to copy.
 	 * @return bool
@@ -134,7 +134,7 @@ class Jetpack_Copy_Post {
 	/**
 	 * Whether Copy Post supports the post's type.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param WP_Post $post Post to copy.
 	 * @return bool
@@ -146,7 +146,7 @@ class Jetpack_Copy_Post {
 	/**
 	 * Copy a post into a new draft owned by the current user, without the post editor.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param WP_Post     $source_post Post to copy. Check can_copy() first.
 	 * @param string|null $title       Title for the copy. Default null, which keeps the source post's title.
