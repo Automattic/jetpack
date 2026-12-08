@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: E2E tests: Expect the message WordPress 7.2 shows for a page that does not exist.
+
+

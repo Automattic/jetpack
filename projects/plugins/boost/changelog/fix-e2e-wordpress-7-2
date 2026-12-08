@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: E2E tests: Match the test post link by its exact name, for the default theme in WordPress 7.2.
+
+
