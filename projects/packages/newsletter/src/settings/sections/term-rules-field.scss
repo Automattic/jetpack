@@ -1,0 +1,17 @@
+// FormTokenField has no hideLabelFromVision, so hide its label here
+// to line the input up with the Include/Exclude select.
+.jetpack-rules-terms {
+
+	.components-form-token-field__label {
+		position: absolute !important;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.components-form-token-field__input-container {
+		box-sizing: border-box;
+	}
+}

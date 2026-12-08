@@ -10,6 +10,7 @@ import { SelectControl } from '@wordpress/ui';
 import { fetchCategories, fetchTags, type Category } from '../api';
 import type { TermMode } from './placement-rules';
 import type { JSX } from 'react';
+import './term-rules-field.scss';
 
 export type Taxonomy = 'categories' | 'tags';
 
@@ -201,7 +202,7 @@ export default function TermRulesField( {
 						onValueChange={ handleModeChange }
 					/>
 				</div>
-				<div style={ { flex: 1, minWidth: 0 } }>
+				<div style={ { flex: 1, minWidth: 0 } } className="jetpack-rules-terms">
 					<FormTokenField
 						__next40pxDefaultSize
 						__nextHasNoMarginBottom
