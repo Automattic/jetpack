@@ -115,7 +115,7 @@ function jetpack_googlemaps_shortcode( $atts ) {
 		if ( isset( $arg['w'] ) ) {
 			$w_value = (string) $arg['w'];
 			$percent = str_ends_with( $w_value, '%' ) ? '%' : '';
-			$width   = (int) $w_value . $percent;
+			$width   = absint( $w_value ) . $percent;
 			unset( $arg['w'] );
 		}
 
@@ -160,10 +160,10 @@ function jetpack_googlemaps_shortcode( $atts ) {
 
 		return sprintf(
 			'<div class="%1$s">
-				<iframe width="%2$d" height="%3$d" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" %5$s src="%4$s"></iframe>
+				<iframe width="%2$s" height="%3$d" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" %5$s src="%4$s"></iframe>
 			</div>',
 			esc_attr( $css_class ),
-			absint( $width ),
+			esc_attr( (string) $width ),
 			absint( $height ),
 			esc_url( $url ),
 			$sandbox

@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.28] - 2026-12-07
+### Changed
+- Update dependencies.
+
 ## [0.2.27] - 2026-12-04
 ### Changed
 - Update package dependencies. [#55619] [#55621]
@@ -152,6 +156,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Update package dependencies. [#49757]
 
+[0.2.28]: https://github.com/Automattic/jetpack-shared-stores/compare/v0.2.27...v0.2.28
 [0.2.27]: https://github.com/Automattic/jetpack-shared-stores/compare/v0.2.26...v0.2.27
 [0.2.26]: https://github.com/Automattic/jetpack-shared-stores/compare/v0.2.25...v0.2.26
 [0.2.25]: https://github.com/Automattic/jetpack-shared-stores/compare/v0.2.24...v0.2.25
