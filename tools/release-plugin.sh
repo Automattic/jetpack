@@ -394,7 +394,7 @@ function do_push_release_branch {
 	# So we need to do that here.
 	git checkout "$RELEASE_BRANCH"
 	yellow "Updating $PLUGIN to the released package versions."
-	tools/check-intra-monorepo-deps.sh -U "$PLUGIN"
+	tools/check-intra-monorepo-deps.sh -aU "$PLUGIN"
 	if ! git diff --quiet; then
 		git commit -am "Update package versions for $PLUGIN"
 	fi
