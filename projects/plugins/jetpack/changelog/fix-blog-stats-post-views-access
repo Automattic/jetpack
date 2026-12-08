@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Blog Stats: Return post views only for posts the current user can open.

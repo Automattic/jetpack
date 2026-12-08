@@ -9,6 +9,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+use Automattic\Jetpack\Stats\Post_Access;
+
 if ( ! class_exists( 'Jetpack_Blog_Stats_Helper' ) ) {
 	require_once JETPACK__PLUGIN_DIR . '/_inc/lib/class-jetpack-blog-stats-helper.php';
 }
@@ -58,18 +60,20 @@ class WPCOM_REST_API_V2_Endpoint_Blog_Stats extends WP_REST_Controller {
 	 *
 	 * @param \WP_REST_Request $request Request object.
 	 *
-	 * @return array Blog stats.
+	 * @return array Blog stats. `post-views` is null for a post the user may not open.
 	 */
 	public function get_blog_stats( $request ) {
 		$post_id = $request->get_param( 'post_id' );
 
 		return array(
-			'post-views'    => Jetpack_Blog_Stats_Helper::get_stats(
-				array(
-					'statsOption' => 'post',
-					'postId'      => $post_id,
+			'post-views'    => Post_Access::can_view_post_stats( $post_id )
+				? Jetpack_Blog_Stats_Helper::get_stats(
+					array(
+						'statsOption' => 'post',
+						'postId'      => $post_id,
+					)
 				)
-			),
+				: null,
 			'blog-visitors' => Jetpack_Blog_Stats_Helper::get_stats(
 				array(
 					'statsOption' => 'blog',
