@@ -1,5 +1,5 @@
 /**
- * Tests for the PingHub bridge chunking round-trip.
+ * Tests for the PingHub bridge: token requests and the chunking round-trip.
  *
  * Regression guard for DOTCOM-17708: messages larger than the single-frame
  * threshold must survive the send -> chunk -> receive -> reassemble round-trip.
@@ -15,6 +15,7 @@ jest.unstable_mockModule( '@wordpress/api-fetch', () => ( {
 } ) );
 
 const { PingHubBridge } = await import( '../pinghub-bridge' );
+const { default: apiFetch } = await import( '@wordpress/api-fetch' );
 
 // Mirror of the (module-private) wire constants in pinghub-bridge.ts.
 const CHUNK_MAGIC = 0xfe;
@@ -229,5 +230,32 @@ describe( 'PingHubBridge chunking', () => {
 
 		expect( received ).toHaveLength( 1 );
 		expect( Array.from( received[ 0 ] ) ).toEqual( Array.from( payload ) );
+	} );
+} );
+
+describe( 'PingHubBridge token request', () => {
+	afterEach( () => {
+		delete ( globalThis as Record< string, unknown > ).WebSocket;
+		delete ( window as Record< string, unknown > )._currentSiteId;
+		delete ( window as Record< string, unknown > ).jetpackRTC;
+	} );
+
+	it( 'sends the ID of the post being edited', async () => {
+		( globalThis as Record< string, unknown > ).WebSocket = MockWebSocket;
+		( window as Record< string, unknown > )._currentSiteId = 123;
+		( window as Record< string, unknown > ).jetpackRTC = {
+			currentPostType: 'post',
+			currentPostId: 42,
+		};
+
+		new PingHubBridge().connect( 'post-42' );
+		await flush();
+
+		expect( apiFetch ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				path: '/wpcom/v2/rtc/pinghub-token',
+				data: { post_id: 42 },
+			} )
+		);
 	} );
 } );

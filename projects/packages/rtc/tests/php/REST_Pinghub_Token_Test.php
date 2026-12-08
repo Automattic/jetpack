@@ -8,6 +8,7 @@
 declare( strict_types = 1 );
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for the REST_Pinghub_Token controller.
@@ -53,6 +54,7 @@ class REST_Pinghub_Token_Test extends \WorDBless\BaseTestCase {
 		delete_option( 'wpcom_blog_id_stub' );
 		delete_option( 'wp_collaboration_enabled' );
 		remove_all_filters( 'jetpack_rtc_enabled' );
+		unset( $GLOBALS['post'] );
 		parent::tear_down();
 	}
 
@@ -61,34 +63,148 @@ class REST_Pinghub_Token_Test extends \WorDBless\BaseTestCase {
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Allows users who are members of the blog and can edit posts.
+	 * Create a user with the given role and make them the current user.
+	 *
+	 * @param string $role Role slug.
+	 * @return int User ID.
 	 */
-	public function test_create_item_permissions_check_allows_user_who_can_edit_posts(): void {
-		$user_id = wp_create_user( 'rtc_author', 'password', 'rtc-author@test.example' );
-		$user    = new WP_User( $user_id );
-		$user->set_role( 'author' );
+	private function log_in_as( string $role ): int {
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'rtc_' . $role,
+				'user_pass'  => 'password',
+				'user_email' => 'rtc-' . $role . '@test.example',
+				'role'       => $role,
+			)
+		);
 		wp_set_current_user( $user_id );
-
-		$request = new WP_REST_Request( 'POST', '/wpcom/v2/rtc/pinghub-token' );
-
-		$this->assertTrue( $this->endpoint->create_item_permissions_check( $request ) );
+		return $user_id;
 	}
 
 	/**
-	 * Rejects users who are members of the blog but cannot edit posts.
+	 * Create a post owned by a separate administrator.
+	 *
+	 * @return int Post ID.
 	 */
-	public function test_create_item_permissions_check_rejects_user_without_edit_posts_capability(): void {
-		$user_id = wp_create_user( 'rtc_subscriber', 'password', 'rtc-subscriber@test.example' );
-		$user    = new WP_User( $user_id );
-		$user->set_role( 'subscriber' );
-		wp_set_current_user( $user_id );
+	private function create_others_post(): int {
+		$owner_id = wp_insert_user(
+			array(
+				'user_login' => 'rtc_owner',
+				'user_pass'  => 'password',
+				'user_email' => 'rtc-owner@test.example',
+				'role'       => 'administrator',
+			)
+		);
+		return $this->create_post( $owner_id );
+	}
 
+	/**
+	 * Create a draft post.
+	 *
+	 * @param int $author_id Post author.
+	 * @return int Post ID.
+	 */
+	private function create_post( int $author_id ): int {
+		return wp_insert_post(
+			array(
+				'post_author' => $author_id,
+				'post_title'  => 'RTC test post',
+				'post_status' => 'draft',
+			)
+		);
+	}
+
+	/**
+	 * Build a token request for the given post ID.
+	 *
+	 * @param int|null $post_id Post ID, or null to omit it.
+	 * @return WP_REST_Request
+	 */
+	private function token_request( ?int $post_id ): WP_REST_Request {
 		$request = new WP_REST_Request( 'POST', '/wpcom/v2/rtc/pinghub-token' );
-		$result  = $this->endpoint->create_item_permissions_check( $request );
+		if ( null !== $post_id ) {
+			$request->set_param( 'post_id', $post_id );
+		}
+		return $request;
+	}
 
+	/**
+	 * Assert that the permission check refused the request.
+	 *
+	 * @param mixed $result Permission check result.
+	 */
+	private function assert_forbidden( $result ): void {
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( 'rest_forbidden', $result->get_error_code() );
 		$this->assertSame( 403, $result->get_error_data()['status'] );
+	}
+
+	/**
+	 * Allows an author to get a token for their own post.
+	 */
+	public function test_create_item_permissions_check_allows_author_of_post(): void {
+		$user_id = $this->log_in_as( 'author' );
+		$post_id = $this->create_post( $user_id );
+
+		$this->assertTrue( $this->endpoint->create_item_permissions_check( $this->token_request( $post_id ) ) );
+	}
+
+	/**
+	 * Allows an editor to get a token for another user's post.
+	 */
+	public function test_create_item_permissions_check_allows_editor_of_others_post(): void {
+		$post_id = $this->create_others_post();
+		$this->log_in_as( 'editor' );
+
+		$this->assertTrue( $this->endpoint->create_item_permissions_check( $this->token_request( $post_id ) ) );
+	}
+
+	/**
+	 * Refuses a contributor who can edit posts in general but not this post.
+	 */
+	public function test_create_item_permissions_check_rejects_contributor_on_others_post(): void {
+		$post_id = $this->create_others_post();
+		$this->log_in_as( 'contributor' );
+
+		$this->assert_forbidden( $this->endpoint->create_item_permissions_check( $this->token_request( $post_id ) ) );
+	}
+
+	/**
+	 * Refuses users who cannot edit posts at all.
+	 */
+	public function test_create_item_permissions_check_rejects_user_without_edit_posts_capability(): void {
+		$post_id = $this->create_others_post();
+		$this->log_in_as( 'subscriber' );
+
+		$this->assert_forbidden( $this->endpoint->create_item_permissions_check( $this->token_request( $post_id ) ) );
+	}
+
+	/**
+	 * Refuses a missing or invalid post ID, even when a global post the user can edit is set.
+	 *
+	 * @dataProvider provide_invalid_post_ids
+	 *
+	 * @param int|null $post_id Post ID to send, or null to omit it.
+	 */
+	#[DataProvider( 'provide_invalid_post_ids' )]
+	public function test_create_item_permissions_check_rejects_invalid_post_id( ?int $post_id ): void {
+		$user_id         = $this->log_in_as( 'author' );
+		$GLOBALS['post'] = get_post( $this->create_post( $user_id ) );
+
+		$this->assert_forbidden( $this->endpoint->create_item_permissions_check( $this->token_request( $post_id ) ) );
+	}
+
+	/**
+	 * Data provider for test_create_item_permissions_check_rejects_invalid_post_id.
+	 *
+	 * @return array<string, array{0: int|null}>
+	 */
+	public static function provide_invalid_post_ids(): array {
+		return array(
+			'missing'     => array( null ),
+			'zero'        => array( 0 ),
+			'nonexistent' => array( PHP_INT_MAX ),
+		);
 	}
 
 	// -------------------------------------------------------------------------
@@ -109,7 +225,7 @@ class REST_Pinghub_Token_Test extends \WorDBless\BaseTestCase {
 		$user_id = wp_create_user( 'rtc_test_user', 'password', 'rtc@test.example' );
 		wp_set_current_user( $user_id );
 
-		$result = $this->generate_token->invoke( $this->endpoint, 123 );
+		$result = $this->generate_token->invoke( $this->endpoint, 123, 1 );
 
 		// Without a real WPCOM connection, the blog-token API call returns null.
 		$this->assertNull( $result );
