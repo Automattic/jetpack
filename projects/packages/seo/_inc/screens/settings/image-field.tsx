@@ -1,3 +1,4 @@
+import { loadMediaLibrary } from '@automattic/jetpack-components/tools/load-media-library';
 import { useCallback, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Button, Notice, Stack } from '@wordpress/ui';
@@ -37,17 +38,23 @@ interface Props {
 export default function ImageField( props: Props ) {
 	const { title, label, description, previewAlt, previewWidth, image, disabled, onChange } = props;
 	const [ error, setError ] = useState( '' );
-	const choose = useCallback( () => {
+	const [ isLoading, setIsLoading ] = useState( false );
+	const choose = useCallback( async () => {
 		setError( '' );
-		const media = ( window as unknown as { wp?: { media?: ( options: object ) => MediaFrame } } ).wp
-			?.media;
-		if ( ! media ) {
+		setIsLoading( true );
+		try {
+			// Opening SEO from another Jetpack dashboard skips the page load that enqueues `wp.media`.
+			await loadMediaLibrary();
+		} catch {
 			setError(
 				__( 'The Media Library is unavailable. Reload this page and try again.', 'jetpack-seo' )
 			);
 			return;
+		} finally {
+			setIsLoading( false );
 		}
-		const frame = media( {
+		const { wp } = window as unknown as { wp: { media: ( options: object ) => MediaFrame } };
+		const frame = wp.media( {
 			title,
 			button: { text: __( 'Use image', 'jetpack-seo' ) },
 			multiple: false,
@@ -75,7 +82,7 @@ export default function ImageField( props: Props ) {
 			) }
 			{ description }
 			<Stack direction="row" gap="sm">
-				<Button variant="outline" onClick={ choose } disabled={ disabled }>
+				<Button variant="outline" onClick={ choose } disabled={ disabled || isLoading }>
 					{ image ? __( 'Replace image', 'jetpack-seo' ) : __( 'Choose image', 'jetpack-seo' ) }
 				</Button>
 				{ image && (

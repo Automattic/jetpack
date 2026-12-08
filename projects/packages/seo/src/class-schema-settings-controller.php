@@ -158,10 +158,16 @@ class Schema_Settings_Controller {
 			$params = $request->get_params();
 		}
 
+		// The form always sends the image, so an unchanged one must not block saving the other fields.
 		$image_id = Schema_Settings::sanitize_image_id( $params['person']['image'] ?? null );
-		$error    = $image_id ? Share_Image::get_selection_error( $image_id ) : null;
+		if ( $image_id && Schema_Settings::get_person()['image'] !== $image_id ) {
+			$error = Share_Image::get_selection_error( $image_id );
+			if ( $error ) {
+				return $error;
+			}
+		}
 
-		return $error ?? rest_ensure_response( Schema_Settings::update( $params ) );
+		return rest_ensure_response( Schema_Settings::update( $params ) );
 	}
 
 	/**

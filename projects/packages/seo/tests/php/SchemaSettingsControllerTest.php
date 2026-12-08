@@ -388,7 +388,8 @@ class SchemaSettingsControllerTest extends TestCase {
 
 	/**
 	 * The Person image round-trips as the form sends it, an unsupported file is refused
-	 * without touching the saved image, and null clears it.
+	 * without touching the saved image, and null clears it. A form still holding a
+	 * since-deleted image can save.
 	 */
 	public function test_person_image_saves_rejects_unsupported_files_and_clears() {
 		wp_set_current_user( $this->make_user( array( 'role' => 'administrator' ) )->ID );
@@ -414,6 +415,10 @@ class SchemaSettingsControllerTest extends TestCase {
 
 		$this->assertNull( $this->save_person_image( null )->get_data()['person']['image'] );
 		$this->assertSame( 0, Schema_Settings::get_person()['image'] );
+
+		$this->save_person_image( array( 'id' => $image_id ) );
+		wp_delete_attachment( $image_id, true );
+		$this->assertSame( 200, $this->save_person_image( array( 'id' => $image_id ) )->get_status() );
 	}
 
 	/**
