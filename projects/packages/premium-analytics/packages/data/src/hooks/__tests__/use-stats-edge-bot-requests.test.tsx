@@ -69,6 +69,33 @@ describe( 'useStatsEdgeBotRequests', () => {
 		] );
 	} );
 
+	it( "holds no data on a post's page whose path cannot be read, though the site's is cached", async () => {
+		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve( path.includes( 'stats/post/41' ) ? { post: { permalink: '' } } : [] )
+		);
+		const params = {
+			from: '2026-11-01',
+			to: '2026-11-07',
+			interval: 'day',
+			period: 'day',
+		} as const;
+		const view = renderHook( () => useStatsEdgeBotRequests( params ), { wrapper } );
+		await waitFor( () => expect( view.result.current.primary.data ).toBeDefined() );
+		view.unmount();
+
+		const { result } = renderHook( () => useStatsEdgeBotRequests( { ...params, post_id: 41 } ), {
+			wrapper,
+		} );
+
+		await waitFor( () =>
+			expect( mockApiFetch ).toHaveBeenCalledWith(
+				expect.objectContaining( { path: expect.stringContaining( 'stats/post/41' ) } )
+			)
+		);
+		expect( result.current.primary.data ).toBeUndefined();
+	} );
+
 	it( 'leaves the days the rollup has no rows for yet out of the comparison period too', () => {
 		// The rollup has no rows for 25 and 26 Nov yet, and 90 days is past what the raw table serves.
 		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
