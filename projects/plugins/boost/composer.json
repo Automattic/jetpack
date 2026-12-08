@@ -108,6 +108,7 @@
 		"wp-plugin-slug": "jetpack-boost",
 		"wp-svn-autopublish": true,
 		"changelogger": {
+			"versioning": "wordpress",
 			"link-template": "https://github.com/Automattic/jetpack-boost-production/compare/${old}...${new}"
 		}
 	}
