@@ -5,7 +5,6 @@ import { getScriptData } from '@automattic/jetpack-script-data';
 import {
 	computePrimaryRange,
 	isYearPresetId,
-	MENU_SURFACE_PRESETS_WITH_ALL_TIME,
 	parseSiteDateTime,
 	PRESET_ALL_TIME,
 	PRESET_LAST_12_MONTHS,
@@ -34,6 +33,7 @@ import {
 } from './interval';
 import { isStatsFeatureLocked, type StatsFeatureKey } from './plan-gates';
 import { computeDateRangeFromPreset } from './preset-date-range';
+import { presetsStartingBefore } from './report-controls-policy';
 import { hasComparisonEnabled, type PresetType, type ReportParams } from './search';
 import { withoutComparison } from './without-comparison';
 
@@ -112,10 +112,7 @@ export function deriveStatsDatePolicy(
 		return {
 			feature: 'recent-7-days',
 			earliestDate,
-			lockedPresetIds: MENU_SURFACE_PRESETS_WITH_ALL_TIME.filter( id => {
-				const from = computePrimaryRange( id, timeZone )?.from;
-				return ! from || from < earliestDate;
-			} ),
+			lockedPresetIds: presetsStartingBefore( earliestDate, timeZone ),
 			fallbackPresetId: PRESET_LAST_7_DAYS,
 			lockedIntervals,
 			// The previous period lies outside the window.
