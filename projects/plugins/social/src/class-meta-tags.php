@@ -221,12 +221,7 @@ class Meta_Tags {
 		 * (55 words or the localized equivalent).
 		 * This limit can be customized with the wp_trim_words filter.
 		 */
-		$description = wp_trim_words( $description );
-
-		// In languages where that limit counts characters, it can cut an HTML entity in half. Drop what's left of it (e.g. "&#821").
-		if ( str_starts_with( wp_get_word_count_type(), 'characters' ) ) {
-			$description = preg_replace( '/&(?!#?[a-zA-Z0-9]+;)#?[a-zA-Z0-9]*/', '', $description );
-		}
+		$description = $this->drop_entity_split_by_wordpress( wp_trim_words( $description ) );
 
 		// Let's set a default if we have no text by now.
 		if ( empty( $description ) ) {
@@ -249,10 +244,26 @@ class Meta_Tags {
 	}
 
 	/**
+	 * Drops what's left of an HTML entity (e.g. "&#821") that wp_trim_words() cut in half.
+	 *
+	 * That only happens in languages where it counts characters instead of words.
+	 *
+	 * @param string $text Text shortened by wp_trim_words().
+	 * @return string
+	 */
+	private function drop_entity_split_by_wordpress( $text ) {
+		if ( ! str_starts_with( wp_get_word_count_type(), 'characters' ) ) {
+			return $text;
+		}
+
+		return preg_replace( '/&(?!#?[a-zA-Z0-9]+;)#?[a-zA-Z0-9]*/', '', $text );
+	}
+
+	/**
 	 * To set a custom OG:title for social notes.
 	 */
 	public function get_og_title_for_social_notes() {
-		$text     = wp_strip_all_tags( get_the_excerpt() );
+		$text     = $this->drop_entity_split_by_wordpress( wp_strip_all_tags( get_the_excerpt() ) );
 		$length   = 55;
 		$ellipsis = "\u{2026}";
 
@@ -266,7 +277,7 @@ class Meta_Tags {
 			$title = $matches[0];
 		}
 
-		// Drop an HTML entity cut off here or by the excerpt (e.g. "&#821"), so it isn't escaped into visible text later.
+		// Drop an HTML entity cut off here (e.g. "&#821"), so it isn't escaped into visible text later.
 		return preg_replace( '/&#?[a-zA-Z0-9]*$/', '', $title ) . $ellipsis;
 	}
 

@@ -317,9 +317,42 @@ class Meta_Tags_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'wp_trim_words_suffix_provider' )]
 	public function test_entity_split_by_wordpress_is_dropped( $suffix ) {
-		global $post, $wp_locale;
+		$text      = str_repeat( 'あ', 52 ) . "'" . str_repeat( 'い', 40 );
+		$translate = function ( $translation, $text ) use ( $suffix ) {
+			return '&hellip;' === $text ? $suffix : $translation;
+		};
 
-		$text = str_repeat( 'あ', 52 ) . "'" . str_repeat( 'い', 40 );
+		add_filter( 'gettext', $translate, 10, 2 );
+		list( $description, $title ) = $this->get_description_and_note_title_where_characters_are_counted( $text );
+		remove_filter( 'gettext', $translate, 10 );
+
+		$this->assertSame( str_repeat( 'あ', 52 ) . $suffix, $description );
+		$this->assertSame( str_repeat( 'あ', 52 ) . '…', $title );
+	}
+
+	/**
+	 * A theme can make excerpts so short that the title doesn't need shortening again.
+	 */
+	public function test_entity_split_by_short_excerpt_is_dropped_from_note_title() {
+		$excerpt_length = function () {
+			return 40;
+		};
+
+		add_filter( 'excerpt_length', $excerpt_length );
+		list( , $title ) = $this->get_description_and_note_title_where_characters_are_counted( str_repeat( 'あ', 37 ) . "'" . str_repeat( 'い', 40 ) );
+		remove_filter( 'excerpt_length', $excerpt_length );
+
+		$this->assertSame( str_repeat( 'あ', 37 ) . ' [&hellip;]', $title );
+	}
+
+	/**
+	 * Gets the description and note title for a text, as in a language where WordPress counts characters.
+	 *
+	 * @param string $text The text.
+	 * @return string[] The description and the note title.
+	 */
+	private function get_description_and_note_title_where_characters_are_counted( $text ) {
+		global $post, $wp_locale;
 
 		$post               = get_post( self::$post );
 		$post->post_content = $text;
@@ -328,26 +361,17 @@ class Meta_Tags_Test extends BaseTestCase {
 		$charset         = function () {
 			return 'UTF-8';
 		};
-		$translate       = function ( $translation, $text ) use ( $suffix ) {
-			return '&hellip;' === $text ? $suffix : $translation;
-		};
 		$word_count_type = $wp_locale->word_count_type;
 
 		add_filter( 'pre_option_blog_charset', $charset );
-		add_filter( 'gettext', $translate, 10, 2 );
-		$wp_locale->word_count_type = 'characters_excluding_spaces';
+		$wp_locale->word_count_type = 'characters_including_spaces';
 
 		try {
-			$description = $this->meta_tags->get_description( $text );
-			$title       = $this->meta_tags->get_og_title_for_social_notes();
+			return array( $this->meta_tags->get_description( $text ), $this->meta_tags->get_og_title_for_social_notes() );
 		} finally {
 			$wp_locale->word_count_type = $word_count_type;
-			remove_filter( 'gettext', $translate, 10 );
 			remove_filter( 'pre_option_blog_charset', $charset );
 		}
-
-		$this->assertSame( str_repeat( 'あ', 52 ) . $suffix, $description );
-		$this->assertSame( str_repeat( 'あ', 52 ) . '…', $title );
 	}
 
 	/**
@@ -433,6 +457,10 @@ class Meta_Tags_Test extends BaseTestCase {
 			'non_latin_under_the_limit'          => array(
 				'これは日本語のとても長いソーシャルノートのテキストです。',
 				'これは日本語のとても長いソーシャルノートのテキストです。',
+			),
+			'non_latin_words'                    => array(
+				'Сегодня мы выпустили новую версию плагина и хотим рассказать о ней подробнее',
+				'Сегодня мы выпустили новую версию плагина и хотим' . $ellipsis,
 			),
 			'non_latin_entity_at_the_limit'      => array(
 				str_repeat( 'あ', 53 ) . '&amp;' . str_repeat( 'い', 10 ),
