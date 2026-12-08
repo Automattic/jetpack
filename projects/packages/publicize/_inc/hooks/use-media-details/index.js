@@ -1,6 +1,6 @@
 import { store as coreStore } from '@wordpress/core-data';
 import { useSelect } from '@wordpress/data';
-import { useCallback, useEffect, useState } from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 
 /**
  * Get meta data from a VideoPress video.
@@ -31,6 +31,38 @@ const getVideoPressMetadata = async video => {
 	};
 };
 
+// One request per file: several sidebar hooks load the same media at once.
+const fileSizeRequests = new Map();
+
+/**
+ * Get a file's size from its URL, for media WordPress could not measure.
+ *
+ * @param {string} url - The file URL.
+ * @return {Promise<number|undefined>} The size in bytes, if the server reports it.
+ */
+const getFileSizeFromUrl = url => {
+	if ( ! fileSizeRequests.has( url ) ) {
+		const request = fetch( url, { method: 'HEAD' } )
+			.then( response => {
+				const size = Number( response.headers.get( 'content-length' ) );
+				return response.ok && size > 0 ? size : undefined;
+			} )
+			// A host that blocks cross-origin requests leaves the size unknown.
+			.catch( () => undefined )
+			.then( size => {
+				// Forget a failed lookup, so choosing the file again retries it.
+				if ( size === undefined ) {
+					fileSizeRequests.delete( url );
+				}
+				return size;
+			} );
+
+		fileSizeRequests.set( url, request );
+	}
+
+	return fileSizeRequests.get( url );
+};
+
 /**
  * Get relevant details from a WordPress media object.
  *
@@ -44,12 +76,15 @@ const getMediaDetails = async media => {
 
 	let metaData = {
 		mime: media.mime_type,
-		fileSize: media.media_details.filesize,
+		// WordPress 7.0+ exposes `filesize` and reads it from disk when the metadata lacks it.
+		fileSize: media.filesize ?? media.media_details?.filesize,
 		length: media.media_details?.length,
 	};
 
 	if ( media.mime_type === 'video/videopress' ) {
 		metaData = await getVideoPressMetadata( media );
+	} else if ( ! metaData.fileSize && media.source_url ) {
+		metaData.fileSize = await getFileSizeFromUrl( media.source_url );
 	}
 
 	const sizes = media?.media_details?.sizes ?? {};
@@ -118,18 +153,18 @@ export default function useMediaDetails( mediaId = null ) {
 		[ mediaId ]
 	);
 
-	const getAsyncDetails = useCallback( async () => {
-		try {
-			const details = await getMediaDetails( mediaObject );
-			setMediaDetails( [ details ?? {} ] );
-		} catch {
-			setMediaDetails( [ {} ] );
-		}
-	}, [ mediaObject ] );
-
 	useEffect( () => {
-		getAsyncDetails();
-	}, [ getAsyncDetails ] );
+		// Drop a result that arrives after the media has changed or the component is gone.
+		let isCurrent = true;
+
+		getMediaDetails( mediaObject )
+			.then( details => isCurrent && setMediaDetails( [ details ?? {} ] ) )
+			.catch( () => isCurrent && setMediaDetails( [ {} ] ) );
+
+		return () => {
+			isCurrent = false;
+		};
+	}, [ mediaObject ] );
 
 	// Media was resolved but the attachment doesn't exist (deleted)
 	const isNotFound = mediaObject === null && !! mediaId;

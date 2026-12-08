@@ -24,7 +24,7 @@ use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills;
  */
 class Analytics {
 
-	const PACKAGE_VERSION = '0.20.0';
+	const PACKAGE_VERSION = '0.21.0';
 
 	/**
 	 * Whether the class has been initialized.
@@ -412,6 +412,10 @@ class Analytics {
 
 		require_once __DIR__ . '/assets-url.php';
 		configure_assets_url();
+
+		// The site's address, so links to its pages need no settings request.
+		require_once __DIR__ . '/home-url.php';
+		configure_home_url();
 
 		// The locale's default date format, for site formats the dashboard cannot shorten.
 		require_once __DIR__ . '/date-format.php';

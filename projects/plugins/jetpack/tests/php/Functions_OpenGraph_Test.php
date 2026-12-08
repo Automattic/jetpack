@@ -392,6 +392,73 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 	}
 
 	/**
+	 * Truncating a long description must not leave half an HTML entity, and the text stays encoded.
+	 */
+	public function test_jetpack_og_tags_truncation_does_not_split_entity() {
+		// The apostrophe becomes "&#8217;" and its start lands just before the 197-character cut.
+		$post_id = self::factory()->post->create(
+			array(
+				'post_content' => str_repeat( 'abcdefgh ', 21 ) . "abcd's more words follow here.",
+				'post_excerpt' => '',
+			)
+		);
+		$this->go_to( get_permalink( $post_id ) );
+
+		$description = '';
+		$capture     = function ( $tags ) use ( &$description ) {
+			$description = $tags['og:description'];
+			return $tags;
+		};
+		add_filter( 'jetpack_open_graph_tags', $capture, 99 );
+		$output = $this->get_og_output();
+		remove_filter( 'jetpack_open_graph_tags', $capture, 99 );
+
+		$this->assertStringEndsWith( 'abcd…', $description );
+		$this->assertStringNotContainsString( '&', $description );
+		$this->assertStringNotContainsString( '&amp;#', $output );
+	}
+
+	/**
+	 * Long and short descriptions both reach the filter with entities still encoded.
+	 */
+	public function test_jetpack_og_tags_description_stays_encoded() {
+		$long_id  = self::factory()->post->create(
+			array(
+				'post_content' => '&lt;b&gt; it&#8217;s ' . str_repeat( 'abcdefgh ', 30 ),
+				'post_excerpt' => '',
+			)
+		);
+		$short_id = self::factory()->post->create(
+			array(
+				'post_content' => '&lt;b&gt; it&#8217;s short',
+				'post_excerpt' => '',
+			)
+		);
+
+		$description = '';
+		$capture     = function ( $tags ) use ( &$description ) {
+			$description = $tags['og:description'];
+			return $tags;
+		};
+		add_filter( 'jetpack_open_graph_tags', $capture, 99 );
+
+		$this->go_to( get_permalink( $long_id ) );
+		$this->get_og_output();
+		$long = $description;
+
+		$this->go_to( get_permalink( $short_id ) );
+		$this->get_og_output();
+		$short = $description;
+
+		remove_filter( 'jetpack_open_graph_tags', $capture, 99 );
+
+		$this->assertStringStartsWith( '&lt;b&gt; it&#8217;s abcdefgh', $long );
+		$this->assertStringEndsWith( '…', $long );
+		$this->assertStringContainsString( '&lt;b&gt;', $short );
+		$this->assertStringContainsString( '&#8217;', $short );
+	}
+
+	/**
 	 * A paywalled post describes itself with the teaser the front end publishes.
 	 */
 	public function test_jetpack_og_tags_uses_the_paywall_teaser() {

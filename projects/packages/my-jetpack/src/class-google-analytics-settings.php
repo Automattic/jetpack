@@ -50,7 +50,7 @@ class Google_Analytics_Settings {
 	/**
 	 * Whether the site's plan lacks the built-in setup, so the Features row can offer a plan that includes it.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.21.0
 	 *
 	 * @return bool
 	 */
@@ -92,7 +92,7 @@ class Google_Analytics_Settings {
 	/**
 	 * The Features row for a site whose plan lacks Google Analytics, which offers the host's upgrade instead of the panel.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.21.0
 	 *
 	 * @param array $upgrade Where the host sells a plan that includes it, as `jetpack_feature_upgrade` answered.
 	 * @return array{slug: string, name: string, description: string, status: string, upgrade: array}

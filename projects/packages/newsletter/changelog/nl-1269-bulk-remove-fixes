@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Subscribers: Fix bulk remove restart advice, stalled job handling, and the typed count confirmation.

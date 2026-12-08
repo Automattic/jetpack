@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Stats: Only load one post's or video's stats for a user who can open that post on the site.

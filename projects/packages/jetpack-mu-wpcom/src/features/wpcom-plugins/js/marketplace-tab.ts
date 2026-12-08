@@ -1,8 +1,15 @@
 import { wpcomTrackEvent } from '../../../common/tracks';
 import { keepDetailsModals } from './details-modal.js';
-import { trackMarketplaceTab } from './marketplace-tab-tracks.ts';
+import { trackDiscoverTab, trackMarketplaceTab, trackUpsell } from './marketplace-tab-tracks.ts';
 
 document.addEventListener( 'DOMContentLoaded', () => {
-	trackMarketplaceTab( document, wpcomTrackEvent );
-	keepDetailsModals( document );
+	trackUpsell( document, wpcomTrackEvent );
+
+	// The upgrade banner loads this on every tab, and only these two are ours.
+	if ( trackDiscoverTab( document, wpcomTrackEvent ) ) {
+		keepDetailsModals( document );
+	} else if ( document.body.classList.contains( 'wpcom-marketplace-tab' ) ) {
+		trackMarketplaceTab( document, wpcomTrackEvent );
+		keepDetailsModals( document );
+	}
 } );

@@ -47,6 +47,7 @@ class Environment_Change_Detector {
 		add_action( 'after_switch_theme', array( $this, 'handle_theme_change' ) );
 		add_action( 'save_post', array( $this, 'handle_post_change' ), 10, 3 );
 		add_action( 'deleted_post', array( $this, 'handle_template_reset' ), 10, 2 );
+		add_action( 'transition_post_status', array( $this, 'handle_template_unpublish' ), 10, 3 );
 		add_action( 'activated_plugin', array( $this, 'handle_plugin_change' ) );
 		add_action( 'deactivated_plugin', array( $this, 'handle_plugin_change' ) );
 	}
@@ -75,6 +76,33 @@ class Environment_Change_Detector {
 		if ( $post instanceof \WP_Post && in_array( $post->post_type, self::TEMPLATE_POST_TYPES, true ) ) {
 			$this->handle_post_change( $post_id, $post, true );
 		}
+	}
+
+	/**
+	 * Treat trashing or unpublishing a template as a reset: core only renders published ones.
+	 *
+	 * @since $$next-version$$
+	 * @param string   $new_status The post's new status.
+	 * @param string   $old_status The post's previous status.
+	 * @param \WP_Post $post       The post.
+	 */
+	public function handle_template_unpublish( $new_status, $old_status, $post ) {
+		if ( self::is_template_unpublish( $new_status, $old_status, $post ) ) {
+			$this->do_action( false, $this->get_post_change_type( $post ) );
+		}
+	}
+
+	/**
+	 * Whether a status change takes a published template or template part off the site.
+	 *
+	 * @since $$next-version$$
+	 * @param string   $new_status The post's new status.
+	 * @param string   $old_status The post's previous status.
+	 * @param \WP_Post $post       The post.
+	 * @return bool
+	 */
+	public static function is_template_unpublish( $new_status, $old_status, $post ) {
+		return 'publish' === $old_status && 'publish' !== $new_status && in_array( $post->post_type, self::TEMPLATE_POST_TYPES, true );
 	}
 
 	/**

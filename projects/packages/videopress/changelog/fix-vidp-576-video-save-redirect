@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-VideoPress: Keep saving a video on its edit screen instead of redirecting to the VideoPress dashboard, which showed a blank or plan page.
