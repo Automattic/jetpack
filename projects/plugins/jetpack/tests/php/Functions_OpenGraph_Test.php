@@ -419,6 +419,47 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 	}
 
 	/**
+	 * Where WordPress counts characters instead of words, it can split an entity before we shorten the text.
+	 *
+	 * @dataProvider wp_trim_words_suffix_provider
+	 * @param string $suffix What WordPress adds to shortened text.
+	 */
+	#[DataProvider( 'wp_trim_words_suffix_provider' )]
+	public function test_jetpack_og_get_description_drops_entity_split_by_wordpress( $suffix ) {
+		global $wp_locale;
+
+		$translate = function ( $translation, $text ) use ( $suffix ) {
+			return '&hellip;' === $text ? $suffix : $translation;
+		};
+
+		$word_count_type            = $wp_locale->word_count_type;
+		$wp_locale->word_count_type = 'characters_excluding_spaces';
+		add_filter( 'gettext', $translate, 10, 2 );
+
+		try {
+			$description = jetpack_og_get_description( 'R&D ' . str_repeat( 'あ', 43 ) . "'" . str_repeat( 'い', 40 ) );
+		} finally {
+			remove_filter( 'gettext', $translate, 10 );
+			$wp_locale->word_count_type = $word_count_type;
+		}
+
+		$this->assertStringEndsWith( 'あ' . $suffix, $description );
+		$this->assertStringStartsWith( 'R&#038;D ', $description );
+	}
+
+	/**
+	 * Suffixes used by WordPress translations.
+	 *
+	 * @return array<string, string[]>
+	 */
+	public static function wp_trim_words_suffix_provider() {
+		return array(
+			'default'             => array( '&hellip;' ),
+			'Traditional Chinese' => array( '...' ),
+		);
+	}
+
+	/**
 	 * Long and short descriptions both reach the filter with entities still encoded.
 	 */
 	public function test_jetpack_og_tags_description_stays_encoded() {
