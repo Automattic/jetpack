@@ -795,6 +795,11 @@ class Jetpack {
 		// Jetpack plugin for now: the Connection package no longer auto-wires these, so
 		// connection-only consumers (Boost, Protect, Search, etc.) do not register them yet.
 		\Automattic\Jetpack\Connection\Abilities\Connection_Abilities::init();
+
+		// Register My Jetpack product abilities, scoped like Connection's; an older My Jetpack loaded by another plugin lacks the class.
+		if ( class_exists( \Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities::class ) ) {
+			\Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities::init();
+		}
 	}
 
 	/**
@@ -3290,7 +3295,15 @@ p {
 		}
 
 		if ( self::is_connection_ready() ) {
+			$first_module_setup = ! Jetpack_Options::get_option( 'active_modules_initialized' );
+
 			self::handle_default_module_activation( true );
+
+			// For a site another plugin registered, which `jetpack_site_registered` never reached. Not before
+			// handle_default_module_activation(): a non-empty module list would change which defaults it picks.
+			if ( $first_module_setup ) {
+				( new Modules() )->activate( 'wpcom-reader', false, false );
+			}
 		}
 
 		self::load_modules();

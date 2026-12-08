@@ -279,7 +279,7 @@ type LeaderboardEntryFields = {
 
 	/**
 	 * With `fitRows`, keeps the row when others are hidden for lack of room, after them and
-	 * after the overflow row, which is kept first when the two do not fit together.
+	 * after the overflow row. Folds into the overflow row when keeping it would leave no other row.
 	 */
 	pinned?: 'end';
 };
