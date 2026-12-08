@@ -436,15 +436,15 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 		$wp_locale->word_count_type = 'characters_excluding_spaces';
 		add_filter( 'gettext', $translate, 10, 2 );
 
+		$description = '';
 		try {
-			$description = jetpack_og_get_description( 'R&D ' . str_repeat( 'あ', 43 ) . "'" . str_repeat( 'い', 40 ) );
+			$description = jetpack_og_get_description( "it's " . str_repeat( 'あ', 41 ) . "'" . str_repeat( 'い', 40 ) );
 		} finally {
 			remove_filter( 'gettext', $translate, 10 );
 			$wp_locale->word_count_type = $word_count_type;
 		}
 
-		$this->assertStringEndsWith( 'あ' . $suffix, $description );
-		$this->assertStringStartsWith( 'R&#038;D ', $description );
+		$this->assertSame( 'it&#8217;s ' . str_repeat( 'あ', 41 ) . $suffix, $description );
 	}
 
 	/**
