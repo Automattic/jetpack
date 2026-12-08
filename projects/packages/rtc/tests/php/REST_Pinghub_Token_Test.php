@@ -210,6 +210,51 @@ class REST_Pinghub_Token_Test extends \WorDBless\BaseTestCase {
 		);
 	}
 
+	/**
+	 * Dispatching through the registered route reads post_id from the JSON body the bridge sends.
+	 *
+	 * @dataProvider provide_dispatched_requests
+	 *
+	 * @param string|null $body_post   'own', 'others', or null to send no post_id.
+	 * @param int         $status_code Expected HTTP status.
+	 */
+	#[DataProvider( 'provide_dispatched_requests' )]
+	public function test_route_dispatch_checks_post_from_body( ?string $body_post, int $status_code ): void {
+		$others_post = $this->create_others_post();
+		$user_id     = $this->log_in_as( 'contributor' );
+		$own_post    = $this->create_post( $user_id );
+
+		global $wp_rest_server;
+		$wp_rest_server = new WP_REST_Server();
+		add_action( 'rest_api_init', array( $this->endpoint, 'register_routes' ) );
+		do_action( 'rest_api_init', $wp_rest_server );
+
+		$request = new WP_REST_Request( 'POST', '/wpcom/v2/rtc/pinghub-token' );
+		$request->set_header( 'Content-Type', 'application/json' );
+		if ( null !== $body_post ) {
+			$request->set_body( wp_json_encode( array( 'post_id' => 'own' === $body_post ? $own_post : $others_post ), JSON_UNESCAPED_SLASHES ) );
+		}
+		$response       = $wp_rest_server->dispatch( $request );
+		$wp_rest_server = null;
+		remove_action( 'rest_api_init', array( $this->endpoint, 'register_routes' ) );
+
+		$this->assertSame( $status_code, $response->get_status() );
+	}
+
+	/**
+	 * Data provider for test_route_dispatch_checks_post_from_body.
+	 *
+	 * @return array<string, array{0: string|null, 1: int}>
+	 */
+	public static function provide_dispatched_requests(): array {
+		return array(
+			'missing post_id' => array( null, 400 ),
+			'others post'     => array( 'others', 403 ),
+			// Passes the permission check, then create_item() fails without a blog ID.
+			'own post'        => array( 'own', 500 ),
+		);
+	}
+
 	// -------------------------------------------------------------------------
 	// generate_token – unconnected user uses blog token path
 	// -------------------------------------------------------------------------
