@@ -12,6 +12,10 @@
 			storageKey: 'jetpack_post_subscribe_overlay_dismissed',
 			source: 'subscribe-overlay',
 		},
+		modal: {
+			storageKey: 'jetpack_post_subscribe_modal_dismissed',
+			source: 'subscribe-modal',
+		},
 		// No storage key: it cannot be closed.
 		floating_button: {
 			source: 'subscribe-floating-button',
@@ -64,11 +68,13 @@
 		 * @param {string}      data.form   - Form key, e.g. `overlay`.
 		 * @param {object}      data.rules  - `delay`, `scroll` and `dismiss_wait`.
 		 * @param {object|null} data.tracks - Properties every event carries, or null when events are off.
+		 * @param {number}      data.waitMs - Length of the `day` wait in ms, where a site filter changes it.
 		 */
-		constructor( { form, rules, tracks } ) {
+		constructor( { form, rules, tracks, waitMs } ) {
 			this.form = form;
 			this.rules = rules;
 			this.tracks = tracks;
+			this.waitMs = waitMs;
 			this.storageKey = FORMS[ form ].storageKey;
 			this.source = FORMS[ form ].source;
 		}
@@ -87,7 +93,8 @@
 			if ( ! shown ) {
 				return false;
 			}
-			return 'forever' === wait || Date.now() - Number( shown ) < ( WAIT_IN_MS[ wait ] || 0 );
+			const waitMs = 'day' === wait && undefined !== this.waitMs ? this.waitMs : WAIT_IN_MS[ wait ];
+			return 'forever' === wait || Date.now() - Number( shown ) < ( waitMs || 0 );
 		}
 
 		/**
@@ -101,6 +108,7 @@
 		/**
 		 * Call `open` once, when the delay ends or the reader scrolls far enough, whichever comes first.
 		 * A null `delay` or `scroll` switches that trigger off. A page too short to scroll counts as scrolled.
+		 * When `open` returns false the form could not open, and the scroll trigger stays armed.
 		 *
 		 * @param {Function} open   - Receives `delay` or `scroll`.
 		 * @param {Element}  target - Element the scroll depth is measured on.
@@ -125,22 +133,22 @@
 				window.removeEventListener( 'scroll', onScroll );
 			};
 			const fire = trigger => {
-				if ( ! fired ) {
+				if ( ! fired && false !== open( trigger ) ) {
 					fired = true;
 					cancel();
-					open( trigger );
 				}
 			};
 
 			if ( 0 === delay ) {
 				fire( 'delay' );
-			} else if ( null !== scroll && hasScrolledFarEnough() ) {
-				fire( 'scroll' );
-			} else {
-				if ( null !== delay ) {
-					timer = setTimeout( () => fire( 'delay' ), delay * 1000 );
+			} else if ( null !== delay ) {
+				timer = setTimeout( () => fire( 'delay' ), delay * 1000 );
+			}
+			if ( ! fired && null !== scroll ) {
+				if ( hasScrolledFarEnough() ) {
+					fire( 'scroll' );
 				}
-				if ( null !== scroll ) {
+				if ( ! fired ) {
 					window.addEventListener( 'scroll', onScroll, { passive: true } );
 				}
 			}
