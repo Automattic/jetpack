@@ -404,6 +404,10 @@ function do_push_release_branch {
 }
 
 function do_create_release_branch {
+	if [[ -n "$(git status --porcelain)" ]]; then
+		die "Working directory not clean, make sure you're working from a clean checkout and try again."
+	fi
+
 	git checkout prerelease
 	yellow "Creating release branch for $PLUGIN $VERSION"
 	tools/create-release-branch.sh "$PLUGIN" "$VERSION"
@@ -411,6 +415,10 @@ function do_create_release_branch {
 }
 
 function do_create_prerelease_PR {
+	if [[ -n "$(git status --porcelain)" ]]; then
+		die "Working directory not clean, make sure you're working from a clean checkout and try again."
+	fi
+
 	yellow "Creating a PR to merge the prerelease branch into trunk."
 	git checkout prerelease
 
@@ -418,7 +426,7 @@ function do_create_prerelease_PR {
 	git fetch
 	git merge origin/trunk
 	tools/fixup-project-versions.sh
-	if [[ -n "$(git status --porcelain)" ]]; then
+	if ! git diff --quiet; then
 		git commit -am 'Version bumps'
 	fi
 	git push
@@ -431,7 +439,7 @@ function do_create_prerelease_PR {
 		rm -f "$README_FILE.bak"
 	fi
 
-	if [[ -n "$(git status --porcelain)" ]]; then
+	if ! git diff --quiet; then
 		git commit -am 'Update stable tag in readme.txt'
 	fi
 	git push
@@ -441,6 +449,10 @@ function do_create_prerelease_PR {
 
 # Rebuild prerelease from trunk with the release branch's patches and changelogs, then open a PR.
 function do_create_backport_PR {
+	if [[ -n "$(git status --porcelain)" ]]; then
+		die "Working directory not clean, make sure you're working from a clean checkout and try again."
+	fi
+
 	changelog_commit=$(git log -n1 --format=%H --grep="^$CHANGELOG_COMMIT_MSG\$" "origin/$BASE_BRANCH..$RELEASE_BRANCH")
 	[[ -n $changelog_commit ]] || die "No changelog commit found on $RELEASE_BRANCH."
 
