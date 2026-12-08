@@ -365,6 +365,10 @@ EXPECTED;
 	 */
 	#[DataProvider( 'provide_plugin_initialize_reader_cases' )]
 	public function test_plugin_initialize_on_connected_site_activates_reader_once( $modules_initialized, $saved_modules, $expected ) {
+		if ( getenv( 'JETPACK_TEST_WPCOMSH' ) ) {
+			self::markTestSkipped( 'With wpcomsh active, a site-level connection is not ready without an owner, and Atomic forces the Reader on.' );
+		}
+
 		Jetpack_Options::update_option( 'id', 1234 );
 		Jetpack_Options::update_option( 'blog_token', 'dummy.blogtoken' );
 		Jetpack_Options::update_option( 'active_modules_initialized', $modules_initialized );
