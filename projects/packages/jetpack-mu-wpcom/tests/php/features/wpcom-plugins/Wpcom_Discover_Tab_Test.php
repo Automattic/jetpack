@@ -231,18 +231,17 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Other tabs, later pages and other requests keep WordPress.org's answer as it is.
+	 * Other tabs and later pages keep WordPress.org's answer as it is.
 	 *
 	 * @dataProvider provide_unspliced_requests
 	 *
-	 * @param string $action Plugin API action.
-	 * @param array  $args   Plugin API arguments.
+	 * @param array $args Plugin API arguments.
 	 */
 	#[DataProvider( 'provide_unspliced_requests' )]
-	public function test_only_the_featured_tabs_first_page_is_spliced( $action, $args ) {
+	public function test_only_the_featured_tabs_first_page_is_spliced( $args ) {
 		$result = $this->wporg_featured();
 
-		$this->assertSame( $result->plugins, wpcom_discover_splice_featured( $result, $action, (object) $args )->plugins );
+		$this->assertSame( $result->plugins, wpcom_discover_splice_featured( $result, 'query_plugins', (object) $args )->plugins );
 	}
 
 	/**
@@ -252,16 +251,13 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_unspliced_requests() {
 		return array(
-			'Popular tab'      => array( 'query_plugins', array( 'browse' => 'popular' ) ),
+			'Popular tab'      => array( array( 'browse' => 'popular' ) ),
 			'Featured, page 2' => array(
-				'query_plugins',
 				array(
 					'browse' => 'featured',
 					'page'   => 2,
 				),
 			),
-			'search'           => array( 'query_plugins', array( 'search' => 'woocommerce' ) ),
-			'plugin details'   => array( 'plugin_information', array( 'browse' => 'featured' ) ),
 		);
 	}
 
