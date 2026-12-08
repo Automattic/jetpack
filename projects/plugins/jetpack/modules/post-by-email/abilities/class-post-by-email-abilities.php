@@ -70,7 +70,7 @@ class Post_By_Email_Abilities extends Registrar {
 		return array(
 			'jetpack-post-by-email/create-address' => array(
 				'label'               => __( 'Create a Post by Email address', 'jetpack' ),
-				'description'         => 'Turn on, or enable, Post by Email for the current user by creating their secret email address; they can then publish posts by sending an email to it. Also replaces (regenerates, resets) a leaked address when `replace_existing` is true: the old address stops working at once and cannot be restored, so confirm with the user first. Without `replace_existing`, a user who already has an address keeps it and `status` is `unchanged`. Acts only on the current user\'s own address. The address is a secret and is not returned: send the user to `profile_url` (Users > Profile > Post by Email) to see it. The current user must be connected to WordPress.com. To turn Post by Email off, use jetpack-post-by-email/delete-address.',
+				'description'         => 'Turn on, or enable, Post by Email for the current user by creating their secret email address; they can then publish posts by sending an email to it. A user who already has an address keeps it, unless `replace_existing` is true: then a new address replaces (regenerates, resets) it, and the old one stops working at once and cannot be restored. Acts only on the current user\'s own address. The address is not returned: the user sees it on their profile screen, under Post by Email. The current user must be connected to WordPress.com.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -78,7 +78,7 @@ class Post_By_Email_Abilities extends Registrar {
 						'replace_existing' => array(
 							'type'        => 'boolean',
 							'default'     => false,
-							'description' => 'Replace the address the user already has with a new one. The old address stops working at once. Only when the user asked for it and confirmed.',
+							'description' => 'True replaces the address the user already has with a new one. False, the default, keeps it.',
 						),
 					),
 					'additionalProperties' => false,
@@ -109,7 +109,7 @@ class Post_By_Email_Abilities extends Registrar {
 			),
 			'jetpack-post-by-email/delete-address' => array(
 				'label'               => __( 'Delete a Post by Email address', 'jetpack' ),
-				'description'         => 'Turn off, or disable, Post by Email for the current user by deleting their secret email address. Emails sent to it are no longer published, and the address cannot be restored: a later jetpack-post-by-email/create-address call makes a different one. Confirm with the user first. `deleted` is false when the user had no address. Acts only on the current user\'s own address. The current user must be connected to WordPress.com. To replace a leaked address in one step, use jetpack-post-by-email/create-address with `replace_existing` instead.',
+				'description'         => 'Turn off, or disable, Post by Email for the current user by deleting their secret email address. Emails sent to it are no longer published, and the address cannot be restored: turning Post by Email on again makes a different one. Does nothing when the user has no address. Acts only on the current user\'s own address. The current user must be connected to WordPress.com.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
