@@ -76,7 +76,7 @@ class Monitor_Abilities extends Registrar {
 		return array(
 			'jetpack-monitor/get-monitor-status' => array(
 				'label'               => __( 'Get downtime monitoring status', 'jetpack' ),
-				'description'         => 'Return the current downtime monitoring state as { module_active, user_connected, notifications_enabled, last_status_change }. notifications_enabled is a boolean (does the current user receive downtime alerts). last_status_change is the timestamp of the most recent up/down status transition recorded by the downtime monitoring service, as a "YYYY-MM-DD HH:mm:ss" UTC string, or null when no transition has been recorded — this reflects the legacy last_status_change projection, not necessarily the last time downtime began. Fails with jetpack_monitor_not_connected when the current user is not connected to Jetpack (connect first via the My Jetpack admin page), or jetpack_monitor_service_unreachable when the remote downtime monitoring service cannot be reached. These abilities are only registered while the Downtime monitoring module (slug `monitor`) is active; if they are absent from wp_get_abilities(), activate that module first.',
+				'description'         => 'Return the current downtime monitoring state as { user_connected, notifications_enabled, last_status_change }. notifications_enabled is a boolean (does the current user receive downtime alerts). last_status_change is the timestamp of the most recent up/down status transition recorded by the downtime monitoring service, as a "YYYY-MM-DD HH:mm:ss" UTC string, or null when no transition has been recorded — this reflects the legacy last_status_change projection, not necessarily the last time downtime began. Fails with jetpack_monitor_not_connected when the current user is not connected to Jetpack (connect first via the My Jetpack admin page), or jetpack_monitor_service_unreachable when the remote downtime monitoring service cannot be reached. These abilities are only registered while the Downtime monitoring module (slug `monitor`) is active; if they are absent from wp_get_abilities(), activate that module first.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'additionalProperties' => false,
@@ -84,7 +84,6 @@ class Monitor_Abilities extends Registrar {
 				'output_schema'       => array(
 					'type'       => 'object',
 					'properties' => array(
-						'module_active'         => array( 'type' => 'boolean' ),
 						'user_connected'        => array( 'type' => 'boolean' ),
 						'notifications_enabled' => array( 'type' => 'boolean' ),
 						'last_status_change'    => array( 'type' => array( 'string', 'null' ) ),
@@ -167,7 +166,7 @@ class Monitor_Abilities extends Registrar {
 
 	/**
 	 * Execute: overview read. Returns the full
-	 * `{ module_active, user_connected, notifications_enabled, last_status_change }`
+	 * `{ user_connected, notifications_enabled, last_status_change }`
 	 * shape on the happy path. Surfaces precondition and transport failures as
 	 * `WP_Error` so callers (especially AI agents) get an actionable next step
 	 * instead of opaque null fields:
@@ -190,16 +189,14 @@ class Monitor_Abilities extends Registrar {
 	 * @return array|\WP_Error
 	 */
 	public static function get_monitor_status( $input = null ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- Abilities API contract requires execute callbacks to accept the input array even when the schema declares no parameters.
-		$module_active  = Jetpack::is_module_active( self::MODULE_SLUG );
-		$user_connected = static::is_user_connected_to_jetpack();
-
-		if ( ! $module_active ) {
+		if ( ! Jetpack::is_module_active( self::MODULE_SLUG ) ) {
 			return new \WP_Error(
 				'jetpack_monitor_module_inactive',
 				__( 'The Downtime monitoring module is not active. Activate it before reading the downtime monitoring status.', 'jetpack' )
 			);
 		}
 
+		$user_connected = static::is_user_connected_to_jetpack();
 		if ( ! $user_connected ) {
 			return new \WP_Error(
 				'jetpack_monitor_not_connected',
@@ -226,7 +223,6 @@ class Monitor_Abilities extends Registrar {
 		}
 
 		return array(
-			'module_active'         => $module_active,
 			'user_connected'        => $user_connected,
 			'notifications_enabled' => (bool) $state,
 			'last_status_change'    => $status_change,

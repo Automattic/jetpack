@@ -552,9 +552,7 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 
 	/**
 	 * Happy-path: module active, user connected, both remote reads succeed.
-	 * The returned shape is the documented four-key contract with no nulls
-	 * except the (legitimate) `last_status_change=null` "no transition recorded
-	 * yet" signal.
+	 * The returned shape matches the output schema key for key.
 	 */
 	public function test_get_monitor_status_returns_full_shape_on_success() {
 		wp_set_current_user( $this->admin_id );
@@ -572,11 +570,18 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 
 		$result = Monitor_Abilities_Test_Stub::get_monitor_status();
 
-		$this->assertIsArray( $result );
-		$this->assertTrue( $result['module_active'] );
-		$this->assertTrue( $result['user_connected'] );
-		$this->assertTrue( $result['notifications_enabled'] );
-		$this->assertSame( '2024-01-15 12:34:56', $result['last_status_change'] );
+		$this->assertSame(
+			array(
+				'user_connected'        => true,
+				'notifications_enabled' => true,
+				'last_status_change'    => '2024-01-15 12:34:56',
+			),
+			$result
+		);
+		$this->assertSame(
+			array_keys( Monitor_Abilities::get_abilities()['jetpack-monitor/get-monitor-status']['output_schema']['properties'] ),
+			array_keys( $result )
+		);
 	}
 
 	/**

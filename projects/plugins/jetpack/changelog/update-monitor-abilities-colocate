@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+
+Abilities: Remove the module_active field from the Monitor status, since it was always true.
