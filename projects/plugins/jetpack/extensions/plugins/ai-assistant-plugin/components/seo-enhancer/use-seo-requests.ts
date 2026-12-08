@@ -11,7 +11,7 @@ import {
 import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
 import { select as globalSelect, useDispatch, useSelect } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
-import { useCallback } from '@wordpress/element';
+import { useCallback, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import debugFactory from 'debug';
 /**
@@ -53,8 +53,10 @@ export const useSeoRequests = () => {
 	const { setBusy, setTitleBusy, setDescriptionBusy } = useDispatch( store );
 	const { isImageBusy, hasImageFailed } = useSelect( select => select( store ), [] );
 	const { setImageBusy, setImageFailed } = useDispatch( store );
-	const { createInfoNotice } = useDispatch( 'core/notices' );
+	const { createInfoNotice, createErrorNotice } = useDispatch( 'core/notices' );
 	const { increaseRequestsCount, dequeueAsyncRequest, requireUpgrade } = useAiFeature();
+	// Why the last image failed, as the service put it, e.g. an unsupported format.
+	const lastImageError = useRef< string | null >( null );
 
 	const request = useCallback(
 		async ( type: PromptType, block?: Block, useBase64Image: boolean = false ) => {
@@ -196,8 +198,12 @@ export const useSeoRequests = () => {
 			}
 
 			if ( hasImageFailed( block.clientId ) ) {
-				debug( 'Image failed, skipping' );
-				return null;
+				if ( trigger === 'auto' ) {
+					debug( 'Image failed, skipping' );
+					return null;
+				}
+				// Asking by hand is a request to try that image again.
+				setImageFailed( block.clientId, false );
 			}
 
 			try {
@@ -232,6 +238,7 @@ export const useSeoRequests = () => {
 				if ( error?.code !== 'fetch_error' ) {
 					setImageFailed( block.clientId, true );
 				}
+				lastImageError.current = error?.message ?? null;
 				debug( 'Error updating alt text', error );
 				return false;
 			}
@@ -276,6 +283,7 @@ export const useSeoRequests = () => {
 			const force = trigger === 'manual';
 			const promises = [];
 			setBusy( true );
+			lastImageError.current = null;
 
 			if ( chosen.includes( 'seo-title' ) ) {
 				promises.push( updateTitle( force, trigger ) );
@@ -298,12 +306,29 @@ export const useSeoRequests = () => {
 			setBusy( false );
 
 			// The notice is only shown if at least one value was updated
-			if ( result.some( value => value === true ) ) {
+			const hasUpdates = result.some( value => value === true );
+			if ( hasUpdates ) {
 				createInfoNotice( __( 'SEO metadata added', 'jetpack' ), { type: 'snackbar' } );
 			}
+
+			// A manual run that wrote less than it was asked for says so; auto stays quiet.
+			if ( trigger === 'manual' && result.some( value => value === false ) ) {
+				const fallback = hasUpdates
+					? __( 'Jetpack AI couldn’t write some of these. Please try again.', 'jetpack' )
+					: __( 'Jetpack AI couldn’t write this. Please try again.', 'jetpack' );
+				createErrorNotice( lastImageError.current ?? fallback, { type: 'snackbar' } );
+			}
 		},
-		[ setBusy, createInfoNotice, updateTitle, updateDescription, updateAltTexts, tracks ]
+		[
+			setBusy,
+			createInfoNotice,
+			createErrorNotice,
+			updateTitle,
+			updateDescription,
+			updateAltTexts,
+			tracks,
+		]
 	);
 
-	return { updateSeoData, updateAltText, isBusy };
+	return { updateSeoData, updateAltText, isBusy, requireUpgrade };
 };

@@ -5,6 +5,9 @@ import { useSeoRequests } from '../use-seo-requests';
 const mockEditPost = jest.fn();
 const mockUpdateBlockAttributes = jest.fn();
 let mockMeta: Record< string, string > = {};
+let mockFailedImages: string[] = [];
+const mockSetImageFailed = jest.fn();
+const mockCreateErrorNotice = jest.fn();
 
 jest.mock( '@automattic/jetpack-ai-client', () => ( {
 	askQuestionSync: jest.fn(),
@@ -39,7 +42,7 @@ jest.mock( '@wordpress/data', () => {
 		'jetpack/seo-enhancer': {
 			isBusy: () => false,
 			isImageBusy: () => false,
-			hasImageFailed: () => false,
+			hasImageFailed: ( clientId: string ) => mockFailedImages.includes( clientId ),
 		},
 	};
 	const actions = {
@@ -49,8 +52,9 @@ jest.mock( '@wordpress/data', () => {
 		setTitleBusy: jest.fn(),
 		setDescriptionBusy: jest.fn(),
 		setImageBusy: jest.fn(),
-		setImageFailed: jest.fn(),
+		setImageFailed: ( ...args: unknown[] ) => mockSetImageFailed( ...args ),
 		createInfoNotice: jest.fn(),
+		createErrorNotice: ( ...args: unknown[] ) => mockCreateErrorNotice( ...args ),
 	};
 	return {
 		select: ( store: string ) => stores[ store ],
@@ -75,6 +79,7 @@ const image = ( clientId: string, alt: string ) => ( {
 describe( 'useSeoRequests', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
+		mockFailedImages = [];
 		mockMeta = { jetpack_seo_html_title: 'Existing title', advanced_seo_description: '' };
 		jest
 			.mocked( askQuestionSync )
@@ -124,5 +129,34 @@ describe( 'useSeoRequests', () => {
 		expect( mockUpdateBlockAttributes.mock.calls.map( ( [ clientId ] ) => clientId ) ).toEqual(
 			updated
 		);
+	} );
+
+	it.each( [
+		[ 'tries a failed image again when asked by hand', 'manual', [ 'two' ] ],
+		[ 'leaves a failed image alone when publishing triggers it', 'auto', [] ],
+	] as const )( '%s', async ( _label, trigger, updated ) => {
+		mockFailedImages = [ 'two' ];
+		jest.mocked( getAllBlocks ).mockReturnValue( [ image( 'two', '' ) ] as never );
+		const { result } = renderHook( () => useSeoRequests() );
+
+		await act( () => result.current.updateSeoData( { trigger, features: [ 'images-alt-text' ] } ) );
+
+		expect( mockUpdateBlockAttributes.mock.calls.map( ( [ clientId ] ) => clientId ) ).toEqual(
+			updated
+		);
+	} );
+
+	it( 'gives the reason when a manual request could not be written', async () => {
+		jest.mocked( askQuestionSync ).mockRejectedValue( new Error( 'The image format is invalid.' ) );
+		jest.mocked( getAllBlocks ).mockReturnValue( [ image( 'two', '' ) ] as never );
+		const { result } = renderHook( () => useSeoRequests() );
+
+		await act( () =>
+			result.current.updateSeoData( { trigger: 'manual', features: [ 'images-alt-text' ] } )
+		);
+
+		expect( mockCreateErrorNotice ).toHaveBeenCalledWith( 'The image format is invalid.', {
+			type: 'snackbar',
+		} );
 	} );
 } );

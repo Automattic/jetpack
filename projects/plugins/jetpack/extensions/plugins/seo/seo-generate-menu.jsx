@@ -1,5 +1,7 @@
+import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { GenerateMenu } from '../../shared/ai-agents';
+import { store } from '../ai-assistant-plugin/components/seo-enhancer/store';
 import { useSeoRequests } from '../ai-assistant-plugin/components/seo-enhancer/use-seo-requests';
 
 // What the agent prompts call each field the enhancer can generate.
@@ -12,13 +14,26 @@ const AGENT_TASKS = {
 // Its own component because `useSeoRequests` reaches the AI feature endpoint, and a hook
 // cannot be called conditionally.
 const JetpackAiGenerateMenu = ( { features, menuProps } ) => {
-	const { updateSeoData, isBusy } = useSeoRequests();
+	const { updateSeoData, isBusy, requireUpgrade } = useSeoRequests();
+	// Only the menu whose fields are being written shows progress.
+	const isWriting = useSelect(
+		select => {
+			const enhancer = select( store );
+			return (
+				( features.includes( 'seo-title' ) && enhancer.isTitleBusy() ) ||
+				( features.includes( 'seo-meta-description' ) && enhancer.isDescriptionBusy() ) ||
+				( features.includes( 'images-alt-text' ) && enhancer.isAnyImageBusy() )
+			);
+		},
+		[ features ]
+	);
 
 	return (
 		<GenerateMenu
 			{ ...menuProps }
 			onGenerateWithJetpackAi={ () => updateSeoData( { trigger: 'manual', features } ) }
-			isJetpackAiDisabled={ isBusy }
+			isJetpackAiDisabled={ isBusy || requireUpgrade }
+			isBusy={ isWriting }
 		/>
 	);
 };
