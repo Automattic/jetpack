@@ -16,13 +16,14 @@ class Post_Access {
 
 	/**
 	 * Keys of the WPCOM stats lists that name posts, with each row's post ID field: top posts, an author's
-	 * posts, commented and emailed posts, a UTM value's posts and video plays.
+	 * posts, commented and emailed posts, a UTM value's posts and video plays (`data` with `complete_stats`).
 	 */
 	const POST_LISTS = array(
 		'postviews' => 'id',
 		'posts'     => 'id',
 		'top_posts' => 'id',
 		'plays'     => 'post_id',
+		'data'      => 'post_id',
 	);
 
 	/**

@@ -189,7 +189,13 @@ class Post_Access_Test extends StatsBaseTestCase {
 			return array( array( $field => 0 ), array( $field => $public ) );
 		};
 		$data    = array(
-			'days'      => array( '2026-12-01' => array( 'postviews' => $rows( 'id' ) ) ),
+			'days'      => array(
+				'2026-12-01' => array(
+					'postviews' => $rows( 'id' ),
+					'data'      => $rows( 'post_id' ),
+				),
+			),
+			'data'      => array( array( '2026-12-01', 5 ) ),
 			'authors'   => array(
 				array(
 					'name'  => 'Ana',
@@ -203,7 +209,13 @@ class Post_Access_Test extends StatsBaseTestCase {
 
 		$this->assertSame(
 			array(
-				'days'      => array( '2026-12-01' => array( 'postviews' => $kept( 'id' ) ) ),
+				'days'      => array(
+					'2026-12-01' => array(
+						'postviews' => $kept( 'id' ),
+						'data'      => $kept( 'post_id' ),
+					),
+				),
+				'data'      => array( array( '2026-12-01', 5 ) ),
 				'authors'   => array(
 					array(
 						'name'  => 'Ana',
