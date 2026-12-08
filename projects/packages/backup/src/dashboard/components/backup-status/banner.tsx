@@ -26,8 +26,7 @@ type Props = {
 };
 
 /**
- * Notice shown above the activity list while a backup runs on a site that
- * already has restore points.
+ * Notice shown above the activity list while a backup runs and the Overview keeps its list.
  *
  * Non-destructive: the list stays usable while the backup runs. Without
  * `progress` it shows a spinner, and the same element then updates in place.

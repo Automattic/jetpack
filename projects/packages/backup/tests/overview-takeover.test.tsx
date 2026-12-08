@@ -309,7 +309,7 @@ describe( 'Backups stopped for storage', () => {
 		).resolves.toBeInTheDocument();
 	} );
 
-	it( 'shows the storage-full notice and the run, not the first-backup panel, while a stopped site backs up', async () => {
+	it( 'shows the storage-full notice and the progress banner, not the first-run panel, while a stopped site backs up', async () => {
 		const running = {
 			...UNUSABLE_BACKUP,
 			status: 'started',
@@ -331,40 +331,37 @@ describe( 'Backups stopped for storage', () => {
 	it.each( [
 		[ 'is not stopped', { ...STOPPED_UNDER_LIMIT, backups_stopped: false }, LIMIT ],
 		[ 'is stopped but its storage limit read fails', STOPPED_UNDER_LIMIT, null ],
-	] )(
-		'keeps the first-backup panel while a site that %s backs up',
-		async ( _, size, policies ) => {
-			const running = {
-				...UNUSABLE_BACKUP,
-				status: 'started',
-				percent: '40',
-				discarded: '0',
-				stats: undefined,
-			};
-			mockEndpoints( { backups: [ running ], size, policies: policies ?? {} } );
-			const answer = mockApiFetch.getMockImplementation()!;
-			mockApiFetch.mockImplementation( ( o: { path?: string } ) =>
-				! policies && o?.path?.includes( '/site/backup/policies' )
-					? Promise.reject( new Error( 'Could not fetch the storage limit.' ) )
-					: answer( o )
-			);
+	] )( 'keeps the first-run panel while a site that %s backs up', async ( _, size, policies ) => {
+		const running = {
+			...UNUSABLE_BACKUP,
+			status: 'started',
+			percent: '40',
+			discarded: '0',
+			stats: undefined,
+		};
+		mockEndpoints( { backups: [ running ], size, policies: policies ?? {} } );
+		const answer = mockApiFetch.getMockImplementation()!;
+		mockApiFetch.mockImplementation( ( o: { path?: string } ) =>
+			! policies && o?.path?.includes( '/site/backup/policies' )
+				? Promise.reject( new Error( 'Could not fetch the storage limit.' ) )
+				: answer( o )
+		);
 
-			render( <OverviewStage /> );
+		render( <OverviewStage /> );
 
-			await expect(
-				screen.findByRole( 'progressbar', { name: FIRST_BACKUP } )
-			).resolves.toHaveValue( 40 );
-			await waitFor( () =>
-				expect( mockApiFetch ).toHaveBeenCalledWith(
-					expect.objectContaining( { path: expect.stringContaining( '/site/backup/policies' ) } )
-				)
-			);
-			expect(
-				screen.queryByText( /^You have reached your storage limit/, { ignore: SPEECH } )
-			).not.toBeInTheDocument();
-			expect( screen.getByText( 'Generating backup…' ) ).toBeInTheDocument();
-		}
-	);
+		await expect( screen.findByRole( 'progressbar', { name: FIRST_BACKUP } ) ).resolves.toHaveValue(
+			40
+		);
+		await waitFor( () =>
+			expect( mockApiFetch ).toHaveBeenCalledWith(
+				expect.objectContaining( { path: expect.stringContaining( '/site/backup/policies' ) } )
+			)
+		);
+		expect(
+			screen.queryByText( /^You have reached your storage limit/, { ignore: SPEECH } )
+		).not.toBeInTheDocument();
+		expect( screen.getByText( 'Generating backup…' ) ).toBeInTheDocument();
+	} );
 
 	it( 'shows the trouble banner while the storage reads are in flight, then the panel once the site reads as not stopped', async () => {
 		mockEndpoints( { backups: [ UNUSABLE_BACKUP ] } );

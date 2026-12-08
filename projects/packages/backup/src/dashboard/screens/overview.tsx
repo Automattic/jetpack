@@ -233,9 +233,9 @@ function OverviewBody() {
 
 	// Out of storage, each new backup is discarded once it finishes, so none reads as usable.
 	// The storage-full notice then says why and how to resume, so it replaces the takeover panel
-	// and the trouble banner, and the progress banner reports a daily run that will be discarded
-	// too. Without usable figures there is no notice, so both stay. While the storage reads load,
-	// the failure panel waits but the banner shows, so the page is never unexplained.
+	// and the trouble banner; a daily run still going shows in the progress banner instead.
+	// Without usable figures there is no notice, so the panel and the trouble banner stay. While
+	// the storage reads load, the failure panel waits but the trouble banner shows.
 	const { backupsStopped } = useSiteSize();
 	const storage = useStorageUsage();
 	const isStoppedForStorage =
@@ -298,8 +298,9 @@ function OverviewBody() {
 		<>
 			<StorageNotice returnFocusTo={ storageRef } />
 			{ /*
-			 * A backup running on a site that already has restore points is
-			 * reported alongside the list rather than in place of it. The
+			 * A backup running on a site that already has restore points, or whose
+			 * backups stopped for storage, is reported alongside the list rather
+			 * than in place of it. The
 			 * banner is a sibling of `.jpb-overview` — not a child — because
 			 * that element is a two-column grid above 960px, and a third
 			 * child would be auto-placed into it.
@@ -349,7 +350,8 @@ function OverviewBody() {
 			 * dashboard twice in two different shapes. `isError` is not
 			 * loading, so the terminal case still reports immediately.
 			 *
-			 * Not so for the storage reads: see `holdsTakeover`.
+			 * The storage reads are the exception: the banner does not wait for
+			 * them, and gives way to the storage-full notice; see `isStoppedForStorage`.
 			 */ }
 			{ ! restorePointsLoading && ! isStoppedForStorage && (
 				<BackupTroubleBanner

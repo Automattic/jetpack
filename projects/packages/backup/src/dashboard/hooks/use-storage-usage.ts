@@ -16,7 +16,7 @@ import { useSiteSizeQuery } from './use-site-size';
 const SITE_POLICIES_STALE_MS = 5 * 60_000;
 
 type Figures = {
-	/** Level driving the meter's colour and the notice: `Full` whenever backups stopped, else from the figures. */
+	/** Level driving the meter's colour and the notice: `Full` when backups stopped and the figures are usable, else derived from the figures. */
 	usageLevel: StorageUsageLevelName | null;
 	/**
 	 * True only while a request is genuinely in flight. React Query v5
