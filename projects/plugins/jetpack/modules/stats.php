@@ -702,12 +702,13 @@ function stats_convert_post_titles( $html ) {
 /**
  * Whether the current user may open a post, so Stats can name it to them.
  *
+ * @access private
  * @since $$next-version$$
  *
  * @param WP_Post|int $post The post or its ID.
  * @return bool
  */
-function jetpack_stats_can_open_post( $post ) {
+function _jetpack_stats_can_open_post( $post ) {
 	$post = get_post( $post );
 	// An older jetpack-stats loaded by another plugin has no shared check.
 	if ( ! method_exists( Post_Access::class, 'can_open' ) ) {
@@ -1109,7 +1110,7 @@ function stats_dashboard_widget_content() {
 					<?php
 				} else {
 					foreach ( $top_posts as $post ) {
-						if ( ! jetpack_stats_can_open_post( $post['post_id'] ) ) {
+						if ( ! _jetpack_stats_can_open_post( $post['post_id'] ) ) {
 							continue;
 						}
 						?>
