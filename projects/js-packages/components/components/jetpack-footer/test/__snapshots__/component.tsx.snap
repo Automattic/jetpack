@@ -85,7 +85,6 @@ exports[`JetpackFooter Render the component should match the snapshot: all props
       aria-label="An Automattic Airline"
       class="jetpack-footer__a8c"
       href="https://jetpack.com/redirect/?source=a8c-about"
-      rel="noopener noreferrer"
       target="_blank"
     >
       <svg
