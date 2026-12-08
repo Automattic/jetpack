@@ -2409,7 +2409,7 @@ class Stats_Abilities extends Registrar {
 			}
 		}
 
-		$raw = self::get_wpcom_stats()->get_email_summary( $args );
+		$raw = Post_Access::remove_hidden_posts( self::get_wpcom_stats()->get_email_summary( $args ) );
 		if ( is_wp_error( $raw ) ) {
 			return $raw;
 		}

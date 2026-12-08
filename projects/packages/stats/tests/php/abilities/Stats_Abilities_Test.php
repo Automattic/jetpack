@@ -738,7 +738,10 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			);
 		};
 		$this->filter_wpcom_stats(
-			array( 'get_top_posts' => self::days_fixture( 'postviews', array( $row( $private, 90 ), $row( $public, 40 ) ) ) ) + self::overview_responses()
+			array(
+				'get_top_posts'     => self::days_fixture( 'postviews', array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+				'get_email_summary' => array( 'posts' => array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+			) + self::overview_responses()
 		);
 		wp_set_current_user(
 			wp_insert_user(
@@ -757,9 +760,11 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			)
 		);
 		$overview    = Stats_Abilities::get_site_overview();
+		$emails      = Stats_Abilities::get_email_stats();
 
 		$this->assertSame( array( $public ), array_column( $top_content['items'], 'id' ) );
 		$this->assertSame( $public, $overview['top_post']['id'] );
+		$this->assertSame( array( $public ), array_column( $emails['posts'], 'id' ) );
 	}
 
 	public function test_get_top_content_posts_uniform_shape(): void {
