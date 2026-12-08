@@ -61,11 +61,15 @@ function activityEntry( gridicon: string ) {
  *                              HTTP 200, so the request resolves rather than rejecting.
  * @param options.activity      - Rewindable-activity entries.
  * @param options.activityFails - Make `/site/rewindable-activity` reject.
+ * @param options.size          - Merged into what `/site/backup/size` returns.
+ * @param options.policies      - What `/site/backup/policies` returns.
  */
 function mockEndpoints( {
 	backups = [] as unknown[] | null,
 	activity = [] as unknown[],
 	activityFails = false,
+	size = {} as Record< string, unknown >,
+	policies = {} as Record< string, unknown >,
 } = {} ) {
 	mockApiFetch.mockImplementation( ( o: { path?: string } ) => {
 		const path = o?.path ?? '';
@@ -82,7 +86,10 @@ function mockEndpoints( {
 					} );
 		}
 		if ( path.includes( '/site/backup/size' ) ) {
-			return Promise.resolve( { ok: true, backups_stopped: false } );
+			return Promise.resolve( { ok: true, backups_stopped: false, ...size } );
+		}
+		if ( path.includes( '/site/backup/policies' ) ) {
+			return Promise.resolve( policies );
 		}
 		if ( path === '/jetpack/v4/backups' ) {
 			return Promise.resolve( backups );
@@ -146,7 +153,9 @@ describe( 'Overview takeover', () => {
 		render( <OverviewStage /> );
 
 		// The list renders its backup row...
-		await expect( screen.findByText( 'Backup complete' ) ).resolves.toBeInTheDocument();
+		await expect(
+			screen.findByRole( 'row', { name: /Backup complete/ } )
+		).resolves.toBeInTheDocument();
 		// ...and the takeover panel stays away.
 		expect(
 			screen.queryByText( 'We are having trouble backing up your site' )
@@ -237,6 +246,45 @@ describe( 'Overview takeover', () => {
 	} );
 } );
 
+// Out of storage, each new backup is discarded as soon as it finishes, so none is usable.
+describe( 'Backups stopped for storage', () => {
+	const GB = 1024 ** 3;
+	const SPEECH = { ignore: '.a11y-speak-region, script, style' };
+
+	it( 'shows the storage notice instead of the trouble report', async () => {
+		mockEndpoints( {
+			backups: [ UNUSABLE_BACKUP ],
+			size: { backups_stopped: true, size: 100 * GB },
+			policies: { policies: { storage_limit_bytes: 100 * GB } },
+		} );
+
+		render( <OverviewStage /> );
+
+		await expect(
+			screen.findByText( 'You have reached your storage limit', SPEECH )
+		).resolves.toBeInTheDocument();
+		// The panel's title has no full stop and the banner's has one: neither may show.
+		expect(
+			screen.queryByText( /We are having trouble backing up your site/ )
+		).not.toBeInTheDocument();
+		expect( screen.getByRole( 'group', { name: 'Backup activity' } ) ).toBeInTheDocument();
+	} );
+
+	it( 'keeps the takeover when storage does not read as full', async () => {
+		mockEndpoints( {
+			backups: [ UNUSABLE_BACKUP ],
+			size: { backups_stopped: true, size: 10 * GB },
+			policies: { policies: { storage_limit_bytes: 100 * GB } },
+		} );
+
+		render( <OverviewStage /> );
+
+		await expect(
+			screen.findByText( 'We are having trouble backing up your site' )
+		).resolves.toBeInTheDocument();
+	} );
+} );
+
 // Suppressing the takeover must not also suppress the *message*. Only the
 // panel carried "your backups are failing" and its support link, so every
 // case where the panel correctly stands down used to drop that too — which
@@ -248,7 +296,9 @@ describe( 'Failing backups with the takeover suppressed', () => {
 		render( <OverviewStage /> );
 
 		// The list is kept...
-		await expect( screen.findByText( 'Backup complete' ) ).resolves.toBeInTheDocument();
+		await expect(
+			screen.findByRole( 'row', { name: /Backup complete/ } )
+		).resolves.toBeInTheDocument();
 		// ...and the reader is told anyway, with a way to get help.
 		expect( screen.getByText( 'We are having trouble backing up your site.' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /Get in touch with us/ } ) ).toBeInTheDocument();
@@ -293,7 +343,9 @@ describe( 'Backup-state read failure', () => {
 		// reader came for are still listed beside it. Both halves are
 		// asserted — the row alone renders on trunk too, so without the
 		// notice assertion this test would pass with the fix reverted.
-		await expect( screen.findByText( 'Backup complete' ) ).resolves.toBeInTheDocument();
+		await expect(
+			screen.findByRole( 'row', { name: /Backup complete/ } )
+		).resolves.toBeInTheDocument();
 		expect(
 			screen.getByText( "We couldn't check your site's backup status.", {
 				ignore: '.a11y-speak-region, script, style',
@@ -349,7 +401,9 @@ describe( 'The Learn more link on failing backups', () => {
 		queryClient.clear();
 		mockEndpoints( { backups: [ failed( status ) ], activity: [ activityEntry( 'cloud' ) ] } );
 		render( <OverviewStage /> );
-		await expect( screen.findByText( 'Backup complete' ) ).resolves.toBeInTheDocument();
+		await expect(
+			screen.findByRole( 'row', { name: /Backup complete/ } )
+		).resolves.toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /^Learn more/ } ) ).toHaveAttribute( 'href', href );
 	} );
 } );

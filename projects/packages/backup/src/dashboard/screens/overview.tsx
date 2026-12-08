@@ -18,6 +18,7 @@ import NextScheduledBackup from '../components/next-scheduled-backup';
 import QueryError from '../components/query-error';
 import StorageSpace, { StorageNotice } from '../components/storage-space';
 import { isRestoreRowId } from '../data/normalize/restores';
+import { StorageUsageLevels } from '../data/storage-usage-levels';
 import {
 	ACTIVITY_LOG_DEFAULT_PER_PAGE,
 	ACTIVITY_LOG_NEWEST_FIRST,
@@ -31,6 +32,8 @@ import { failedAttemptReference, isUsableBackup, useBackups } from '../hooks/use
 import { useBackupRequested } from '../hooks/use-enqueue-backup';
 import { useRefreshActivityOnBackupComplete } from '../hooks/use-refresh-activity-on-backup-complete';
 import { useRevealDetail } from '../hooks/use-reveal-detail';
+import { useSiteSize } from '../hooks/use-site-size';
+import { useStorageUsage } from '../hooks/use-storage-usage';
 import { isBackupItem } from '../types/activity';
 import { isValidRewindId } from '../types/rewind-id';
 import { overviewState } from './overview-state';
@@ -229,6 +232,14 @@ function OverviewBody() {
 	const activity = useActivityLog( { page, pageSize, sortOrder } );
 	const activityFailed = activity.error !== null && activity.totalPages === null;
 
+	// Out of storage, each new backup is discarded once it finishes, so none reads as usable.
+	// The Full notice says backups stopped and how to resume them, so it replaces the trouble
+	// report; no lower level's notice says that, so below Full the takeover stays.
+	const { backupsStopped } = useSiteSize();
+	const { usageLevel } = useStorageUsage();
+	const isStoppedForStorage =
+		backupsState === 'no-good-backups' && backupsStopped && usageLevel === StorageUsageLevels.Full;
+
 	const overviewRef = useRef< HTMLDivElement >( null );
 	const revealDetail = useRevealDetail( overviewRef, selectedId );
 	const storageRef = useRef< HTMLElement >( null );
@@ -261,6 +272,7 @@ function OverviewBody() {
 	}, [ navigate ] );
 
 	if (
+		! isStoppedForStorage &&
 		replacesOverview(
 			backupsState,
 			isInitialBackup,
@@ -332,7 +344,7 @@ function OverviewBody() {
 			 * dashboard twice in two different shapes. `isError` is not
 			 * loading, so the terminal case still reports immediately.
 			 */ }
-			{ ! restorePointsLoading && (
+			{ ! restorePointsLoading && ! isStoppedForStorage && (
 				<BackupTroubleBanner
 					state={ backupsState }
 					reference={ failedAttemptReference( backups ) }
