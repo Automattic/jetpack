@@ -189,28 +189,12 @@ export default function BulkRemoveModal( {
 			csv_link_clicked: csvDownloaded ? 1 : 0,
 		} );
 		try {
-			const job = await start.mutateAsync( {
+			await start.mutateAsync( {
 				scope: isAll ? 'all' : 'matching',
 				filters: query.filters,
 				search: query.search,
 				expectedCount: total,
 			} );
-			if ( job && ! isAll && query.filters.some( filter => ! job.filters.includes( filter ) ) ) {
-				const recordedLines = describeScope( job.filters, '' );
-				return {
-					close: false,
-					error: recordedLines.length
-						? sprintf(
-								// translators: %s: the filters the removal uses, e.g. "Subscription type is Paid".
-								__(
-									'The removal started with different filters than you chose. It uses: %s.',
-									'jetpack-newsletter'
-								),
-								recordedLines.join( ', ' )
-							)
-						: __( 'The removal started without the filters you chose.', 'jetpack-newsletter' ),
-				};
-			}
 			onClose();
 			return { close: true };
 		} catch ( err ) {

@@ -254,6 +254,7 @@ export default function SubscribersDataViews( {
 				getValue: ( { item }: { item: Subscriber } ) => ( item.is_imported ? 'imported' : '' ),
 				elements: [ { label: __( 'Imported', 'jetpack-newsletter' ), value: 'imported' } ],
 				filterBy: { operators: [ 'is' ] },
+				enableSorting: false,
 			},
 			{
 				id: 'date_subscribed',
