@@ -11,6 +11,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once JETPACK__PLUGIN_DIR . 'modules/post-by-email.php';
+// The module file loads the registrar only while the module is on.
+require_once JETPACK__PLUGIN_DIR . 'modules/post-by-email/abilities/class-post-by-email-abilities.php';
 
 /**
  * Tests for the Post_By_Email_Abilities registrar.
@@ -136,17 +138,34 @@ class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The module file wires the registrar, so it registers only while Post by Email is on.
+	 * Module states and whether loading the module file should hook the registrar.
+	 *
+	 * @return array[]
 	 */
-	public function test_module_file_wires_the_registrar() {
-		$this->assertStringContainsString(
-			'Post_By_Email_Abilities::init()',
-			file_get_contents( JETPACK__PLUGIN_DIR . 'modules/post-by-email.php' )
+	public static function provide_module_states() {
+		return array(
+			'module on'  => array( array( 'post-by-email' ), true ),
+			'module off' => array( array(), false ),
 		);
-		$this->assertStringNotContainsString(
-			'Post_By_Email_Abilities::init()',
-			file_get_contents( JETPACK__PLUGIN_DIR . 'class.jetpack.php' )
-		);
+	}
+
+	/**
+	 * A settings read loads the module file even while the module is off, and must not register the abilities then.
+	 *
+	 * @dataProvider provide_module_states
+	 *
+	 * @param string[] $active_modules Active module slugs.
+	 * @param bool     $expected       Whether the registrar should be hooked.
+	 */
+	#[DataProvider( 'provide_module_states' )]
+	public function test_module_file_registers_only_while_the_module_is_on( $active_modules, $expected ) {
+		$hook = array( Post_By_Email_Abilities::class, 'register_abilities' );
+		remove_action( Registrar::ABILITIES_INIT_ACTION, $hook );
+		Jetpack::update_active_modules( $active_modules );
+
+		include JETPACK__PLUGIN_DIR . 'modules/post-by-email.php';
+
+		$this->assertSame( $expected, false !== has_action( Registrar::ABILITIES_INIT_ACTION, $hook ) );
 	}
 
 	/**
