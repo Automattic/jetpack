@@ -490,16 +490,7 @@ function wpcom_discover_splice_featured( $result, $action, $args ) {
 		return $result;
 	}
 
-	$slugs  = array_column( $ours, 'slug' );
-	$others = array_filter(
-		(array) $result->plugins,
-		function ( $plugin ) use ( $slugs ) {
-			$slug = is_array( $plugin ) ? ( $plugin['slug'] ?? '' ) : ( $plugin->slug ?? '' );
-			return ! in_array( $slug, $slugs, true );
-		}
-	);
-
-	$result->plugins = array_merge( $ours, array_values( $others ) );
+	$result->plugins = array_merge( $ours, wpcom_marketplace_without_slugs( $result->plugins, array_column( $ours, 'slug' ) ) );
 
 	return $result;
 }

@@ -147,15 +147,7 @@ function wpcom_marketplace_splice_search_results( $result, $action, $args ) {
 		return $result;
 	}
 
-	$ours   = array_column( $matches, 'slug' );
-	$others = array_filter(
-		(array) $result->plugins,
-		function ( $plugin ) use ( $ours ) {
-			$slug = is_array( $plugin ) ? ( $plugin['slug'] ?? '' ) : ( $plugin->slug ?? '' );
-			return ! in_array( $slug, $ours, true );
-		}
-	);
-	$others = array_values( $others );
+	$others = wpcom_marketplace_without_slugs( $result->plugins, array_column( $matches, 'slug' ) );
 
 	$needle = wpcom_marketplace_search_key( $term );
 	$first  = array();
@@ -175,6 +167,25 @@ function wpcom_marketplace_splice_search_results( $result, $action, $args ) {
 	$result->plugins = array_merge( $first, $after, $others );
 
 	return $result;
+}
+
+/**
+ * Plugin API results without the plugins that have the given slugs.
+ *
+ * @param array    $plugins Plugins as the Plugin API lists them, each an array or an object.
+ * @param string[] $slugs   Slugs to leave out.
+ * @return array The rest, in order and reindexed.
+ */
+function wpcom_marketplace_without_slugs( $plugins, array $slugs ) {
+	return array_values(
+		array_filter(
+			(array) $plugins,
+			function ( $plugin ) use ( $slugs ) {
+				$slug = is_array( $plugin ) ? ( $plugin['slug'] ?? '' ) : ( $plugin->slug ?? '' );
+				return ! in_array( $slug, $slugs, true );
+			}
+		)
+	);
 }
 
 /**
