@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Settings: Return a 403 or 503 status instead of 500 when Search can't be turned on.
