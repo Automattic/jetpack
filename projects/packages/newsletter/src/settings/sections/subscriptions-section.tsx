@@ -246,6 +246,14 @@ export function SubscriptionsSection( {
 								<Text variant="heading-sm" render={ <h3 /> }>
 									{ __( 'Homepage and posts', 'jetpack-newsletter' ) }
 								</Text>
+								{ ! newsletterScriptData?.isBlockTheme && (
+									<Text variant="body-sm">
+										{ __(
+											'The overlay, pop-up, and floating button use a default design. You can only edit their text and appearance with a block theme.',
+											'jetpack-newsletter'
+										) }
+									</Text>
+								) }
 								<CheckboxCardGrid>
 									{ placements.map( placement => {
 										// Surface "Preview and edit" only when the placement is
