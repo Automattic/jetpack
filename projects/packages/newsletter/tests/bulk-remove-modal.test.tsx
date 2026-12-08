@@ -300,6 +300,27 @@ describe( 'BulkRemoveModal', () => {
 		expect( onClose ).not.toHaveBeenCalled();
 	} );
 
+	const startImportedRemoval = async ( recorded: string[] ) => {
+		mockCounts.imported = { total: 300, paid: 0 };
+		mockMutateAsync.mockResolvedValue( { id: 1, filters: recorded } );
+		const { onClose } = renderModal( {
+			scope: 'matching',
+			query: { ...wholeList, filters: [ 'imported' ] },
+		} );
+		fireEvent.change( screen.getByLabelText( 'Type 300 to confirm' ), {
+			target: { value: '300' },
+		} );
+		fireEvent.click( confirmButton() );
+		await waitFor( () => expect( mockMutateAsync ).toHaveBeenCalled() );
+		return onClose;
+	};
+
+	it( 'closes once the job records the chosen filter', async () => {
+		const onClose = await startImportedRemoval( [ 'imported' ] );
+
+		await waitFor( () => expect( onClose ).toHaveBeenCalled() );
+	} );
+
 	it.each( [
 		[
 			[ 'paid' ],
@@ -309,17 +330,7 @@ describe( 'BulkRemoveModal', () => {
 	] )(
 		'reports a job that recorded %j instead of the chosen filter',
 		async ( recorded, message ) => {
-			mockCounts.imported = { total: 300, paid: 0 };
-			mockMutateAsync.mockResolvedValue( { id: 1, filters: recorded } );
-			const { onClose } = renderModal( {
-				scope: 'matching',
-				query: { ...wholeList, filters: [ 'imported' ] },
-			} );
-
-			fireEvent.change( screen.getByLabelText( 'Type 300 to confirm' ), {
-				target: { value: '300' },
-			} );
-			fireEvent.click( confirmButton() );
+			const onClose = await startImportedRemoval( recorded );
 
 			await expect( screen.findAllByText( message ) ).resolves.not.toHaveLength( 0 );
 			expect( onClose ).not.toHaveBeenCalled();
