@@ -350,7 +350,7 @@ export function DatePeriodDropdown( {
 					// Inside the condition, so reopening the menu tries the calendar again.
 					<StatsErrorBoundary
 						fallback={
-							<p className="date-period-dropdown__calendar-error">
+							<p className="date-period-dropdown__calendar-error" role="alert">
 								{ __(
 									"The calendar couldn't be shown. Choose a period from the list instead.",
 									'jetpack-premium-analytics-pkg'

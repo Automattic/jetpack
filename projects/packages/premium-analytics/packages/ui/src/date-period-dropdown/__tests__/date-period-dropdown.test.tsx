@@ -480,7 +480,7 @@ describe( 'DatePeriodDropdown when the calendar crashes', () => {
 
 		await user.click( screen.getByRole( 'menuitemradio', { name: 'Custom range' } ) );
 
-		expect( screen.getByText( /The calendar couldn't be shown/ ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( /The calendar couldn't be shown/ );
 		expect( screen.getByRole( 'menuitemradio', { name: 'Today' } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Last 30 days' } ) ).toBeInTheDocument();
 	} );
