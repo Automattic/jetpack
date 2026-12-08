@@ -239,7 +239,8 @@ function OverviewBody() {
 	// Out of storage, each new backup is discarded once it finishes. The storage-full notice says why,
 	// so it replaces the takeover panel, the trouble banner and its announcement; a running backup
 	// keeps its banner, without the promise that it will be ready.
-	// While storage loads, the trouble banner shows and the panel waits, so nothing goes unexplained.
+	// While storage loads, a site with no good backup gets the trouble banner instead of the panel;
+	// a first backup keeps its panel until storage answers.
 	const isStoppedForStorage =
 		showsStorageFull &&
 		( backupsState === 'no-good-backups' || ( backupsState === 'in-progress' && isInitialBackup ) );
@@ -299,8 +300,11 @@ function OverviewBody() {
 		<>
 			<StorageNotice returnFocusTo={ storageRef } />
 			{ /*
-			 * Keep the banner outside `.jpb-overview` so it is not auto-placed
-			 * as a third child in the two-column grid above 960px.
+			 * A backup running on a site that already has restore points, or whose
+			 * backups stopped for storage, is reported alongside the list rather
+			 * than in place of it. The banner is a sibling of `.jpb-overview` —
+			 * not a child — because that element is a two-column grid above
+			 * 960px, and a third child would be auto-placed into it.
 			 */ }
 			{ ( backupsState === 'in-progress' || isBackupRequested ) && (
 				<BackupStatusBanner

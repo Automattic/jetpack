@@ -106,9 +106,21 @@ export function BackupCompleteBanner( {
 // of a run this screen watched, and a page load stays quiet.
 
 /**
- * Report backup trouble alongside the activity list.
+ * Strip shown when the site's backups are failing but the takeover panel
+ * has stood down.
  *
- * The Overview screen owns visibility; see `isStoppedForStorage` there.
+ * `replacesOverview()` was quietly doing two jobs: deciding whether the
+ * panel takes the body over, *and* — because only that panel carries the
+ * support link — deciding whether the reader is told their backups are
+ * failing at all. Every case where the takeover correctly steps aside
+ * therefore also dropped the message. Two of those exist: restore points
+ * are still listed from earlier in the retention window, and the activity
+ * request failed so we cannot know either way. In both, "we can't back
+ * your site up" is exactly what the reader came to find out.
+ *
+ * Splitting the two jobs keeps the takeover conservative — the short
+ * `/backups` window really can be wrong about `no-good-backups` — without
+ * paying for that caution in silence.
  *
  * @param props           - Component props.
  * @param props.state     - Derived backup state.
