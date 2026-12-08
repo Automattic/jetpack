@@ -240,7 +240,7 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 1, substr_count( $html, 'id="wpcom-view-token-frame"' ) );
 		$this->assertMatchesRegularExpression( '/window\.wpcomViewToken=(\{.*?\});\n/', $html );
 		preg_match( '/window\.wpcomViewToken=(\{.*?\});\n/', $html, $matches );
-		$config = json_decode( $matches[1], true );
+		$config = (array) json_decode( $matches[1], true );
 		$this->assertSame( $expected, $config['state'] );
 		$this->assertContains( 'https://claude.ai', $config['allowedHosts'] );
 		$this->assertSame( 'valid' === $expected, isset( $config['wp'] ) );
