@@ -40,8 +40,7 @@ const THRESHOLD_VALUES = Object.keys( THRESHOLDS )
 /**
  * Derive the storage usage level from usage, limit and retention counts.
  *
- * Drives the meter's colour and the upsell copy, and at `Full` lets the Overview show the
- * storage notice in place of its takeover panel. Whether
+ * Presentation only — the meter's colour and the upsell copy. Whether
  * WordPress.com has actually stopped backing the site up is a separate,
  * server-owned flag (`backups_stopped`), read by
  * `use-site-size.ts`. The two can legitimately disagree.

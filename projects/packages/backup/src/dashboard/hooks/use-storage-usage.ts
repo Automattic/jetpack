@@ -2,7 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { fetchSitePolicies } from '../data/api/policies';
 import { keys } from '../data/query-client';
-import { getUsageLevel, type StorageUsageLevelName } from '../data/storage-usage-levels';
+import {
+	getUsageLevel,
+	StorageUsageLevels,
+	type StorageUsageLevelName,
+} from '../data/storage-usage-levels';
 import { useCanQueryWpcom } from './use-connection';
 import { useSiteSizeQuery } from './use-site-size';
 
@@ -129,7 +133,7 @@ export function useStorageUsage(): Result {
 			? Math.floor( storageLimit / lastBackupSize )
 			: null;
 
-	const usageLevel = getUsageLevel(
+	const computedLevel = getUsageLevel(
 		storageUsed,
 		storageLimit,
 		minDaysOfBackupsAllowed,
@@ -137,6 +141,11 @@ export function useStorageUsage(): Result {
 		retentionDays,
 		daysOfBackupsSaved
 	);
+	const hasUsableFigures = storageUsed !== null && storageLimit !== null && storageLimit > 0;
+	// WordPress.com stops backups when storage cannot keep the plan's fewest days, then drops the
+	// backup it refused, so the figures can read under the limit. Its flag wins over them.
+	const usageLevel =
+		hasUsableFigures && size?.backups_stopped ? StorageUsageLevels.Full : computedLevel;
 
 	const figures: Figures = {
 		usageLevel,
@@ -152,7 +161,7 @@ export function useStorageUsage(): Result {
 	// A limit of zero is not a limit anyone can be measured against, and a
 	// site whose policy read came back empty would otherwise render a
 	// full-width empty bar.
-	if ( storageUsed !== null && storageLimit !== null && storageLimit > 0 ) {
+	if ( hasUsableFigures ) {
 		return { ...figures, hasUsableFigures: true, storageUsed, storageLimit };
 	}
 

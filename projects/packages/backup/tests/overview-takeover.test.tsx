@@ -1,11 +1,10 @@
-// When the first-run panel, or the storage-full notice in its place, takes the Overview body.
+// When the first-run panel is allowed to replace the Overview body.
 //
 // `replacesOverview` is unit-tested directly; this covers the wiring in
 // `overview.tsx` that feeds it, because the two inputs come from two
 // different endpoints and getting the combination wrong fails silently
 // in both directions — either the panel never appears, or it appears
-// over a list that still had restore points in it. The storage gate adds
-// the size and policies reads to that combination.
+// over a list that still had restore points in it.
 
 const mockApiFetch = jest.fn();
 const mockSearch = jest.fn< Record< string, unknown >, [] >();
@@ -250,58 +249,86 @@ describe( 'Overview takeover', () => {
 describe( 'Backups stopped for storage', () => {
 	const GB = 1024 ** 3;
 	const SPEECH = '.a11y-speak-region, script, style';
+	// Figures WordPress.com reports once it has dropped the backup it refused: under the limit.
+	const STOPPED_UNDER_LIMIT = {
+		backups_stopped: true,
+		size: 9.6 * GB,
+		days_of_backups_saved: 6,
+		days_of_backups_allowed: 7,
+		min_days_of_backups_allowed: 7,
+		retention_days: 30,
+	};
+	const LIMIT = { policies: { storage_limit_bytes: 10 * GB, activity_log_limit_days: 30 } };
+	const KEPT_BACKUP = { ...UNUSABLE_BACKUP, discarded: '0' };
 
-	it( 'shows the storage notice instead of the takeover panel and trouble banner', async () => {
-		mockEndpoints( {
-			backups: [ UNUSABLE_BACKUP ],
-			size: { backups_stopped: true, size: 100 * GB },
-			policies: { policies: { storage_limit_bytes: 100 * GB } },
-		} );
+	it.each( [
+		[ 'under its limit', [ UNUSABLE_BACKUP ], STOPPED_UNDER_LIMIT, LIMIT ],
+		[
+			'on a 7-day plan at 60%',
+			[ UNUSABLE_BACKUP ],
+			{ ...STOPPED_UNDER_LIMIT, size: 6 * GB, days_of_backups_saved: 1, retention_days: 7 },
+			{ policies: { storage_limit_bytes: 10 * GB, activity_log_limit_days: 7 } },
+		],
+		[ 'whose newest backup is still good', [ KEPT_BACKUP ], STOPPED_UNDER_LIMIT, LIMIT ],
+	] )(
+		'shows the storage-full notice, not the trouble panel or banner, on a site %s',
+		async ( _, backups, size, policies ) => {
+			mockEndpoints( { backups, size, policies } );
 
-		render( <OverviewStage /> );
+			render( <OverviewStage /> );
 
-		await expect(
-			screen.findByText( 'You have reached your storage limit', { ignore: SPEECH } )
-		).resolves.toBeInTheDocument();
-		// The panel's title has no full stop and the banner's has one: neither may show.
-		expect(
-			screen.queryByText( /We are having trouble backing up your site/ )
-		).not.toBeInTheDocument();
-		expect( screen.getByRole( 'group', { name: 'Backup activity' } ) ).toBeInTheDocument();
-	} );
+			await expect(
+				screen.findByText( /^You have reached your storage limit/, { ignore: SPEECH } )
+			).resolves.toBeInTheDocument();
+			expect( screen.queryByRole( 'button', { name: /close|dismiss/i } ) ).not.toBeInTheDocument();
+			// The panel's title has no full stop and the banner's has one: neither may show.
+			expect(
+				screen.queryByText( /We are having trouble backing up your site/ )
+			).not.toBeInTheDocument();
+			expect( screen.getByRole( 'group', { name: 'Backup activity' } ) ).toBeInTheDocument();
+		}
+	);
 
-	it( 'holds the takeover panel and banner back while the storage reads are in flight', async () => {
-		mockEndpoints( { backups: [ UNUSABLE_BACKUP ] } );
+	it.each( [
+		[ 'comes back empty', false ],
+		[ 'fails', true ],
+	] )( 'keeps the takeover when the storage limit read %s', async ( _, fails ) => {
+		mockEndpoints( { backups: [ UNUSABLE_BACKUP ], size: STOPPED_UNDER_LIMIT } );
 		const answer = mockApiFetch.getMockImplementation()!;
 		mockApiFetch.mockImplementation( ( o: { path?: string } ) =>
-			o?.path?.includes( '/site/backup/size' ) ? new Promise( () => {} ) : answer( o )
+			fails && o?.path?.includes( '/site/backup/policies' )
+				? Promise.reject( new Error( 'Could not fetch the storage limit.' ) )
+				: answer( o )
 		);
 
 		render( <OverviewStage /> );
 
-		// Wait for the backups and activity reads: until both answer, the activity veto holds the takeover back anyway.
-		await waitFor( () => {
-			expect( queryClient.getQueryState( keys.backups() )?.status ).toBe( 'success' );
-			expect(
-				queryClient.getQueryState(
-					keys.activityLogPage( 1, ACTIVITY_LOG_DEFAULT_PER_PAGE, 'desc' )
-				)?.status
-			).toBe( 'success' );
-		} );
-		expect(
-			screen.queryByText( /We are having trouble backing up your site/ )
-		).not.toBeInTheDocument();
-		expect( screen.getByRole( 'group', { name: 'Backup activity' } ) ).toBeInTheDocument();
+		await expect(
+			screen.findByText( 'We are having trouble backing up your site' )
+		).resolves.toBeInTheDocument();
 	} );
 
-	it( 'keeps the takeover when storage does not read as full', async () => {
-		mockEndpoints( {
-			backups: [ UNUSABLE_BACKUP ],
-			size: { backups_stopped: true, size: 10 * GB },
-			policies: { policies: { storage_limit_bytes: 100 * GB } },
-		} );
+	it( 'explains a failing site while the storage reads are in flight', async () => {
+		mockEndpoints( { backups: [ UNUSABLE_BACKUP ] } );
+		const answer = mockApiFetch.getMockImplementation()!;
+		let answerSize: ( value: unknown ) => void = () => {};
+		mockApiFetch.mockImplementation( ( o: { path?: string } ) =>
+			o?.path?.includes( '/site/backup/size' )
+				? new Promise( resolve => ( answerSize = resolve ) )
+				: answer( o )
+		);
 
 		render( <OverviewStage /> );
+
+		// The banner, not the panel, until storage says whether the site is stopped.
+		await expect(
+			screen.findByText( 'We are having trouble backing up your site.' )
+		).resolves.toBeInTheDocument();
+		expect(
+			screen.queryByText( 'We are having trouble backing up your site' )
+		).not.toBeInTheDocument();
+
+		await act( async () => answerSize( { ok: true, backups_stopped: false } ) );
 
 		await expect(
 			screen.findByText( 'We are having trouble backing up your site' )

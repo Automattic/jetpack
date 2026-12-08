@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Dashboard: When a site runs out of backup storage, show the storage-full notice instead of the backup error message.
+Dashboard: Show the storage-full notice instead of the whole-page backup error on sites whose backups stopped because their storage is full.

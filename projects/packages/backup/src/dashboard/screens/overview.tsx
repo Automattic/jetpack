@@ -18,7 +18,6 @@ import NextScheduledBackup from '../components/next-scheduled-backup';
 import QueryError from '../components/query-error';
 import StorageSpace, { StorageNotice } from '../components/storage-space';
 import { isRestoreRowId } from '../data/normalize/restores';
-import { StorageUsageLevels } from '../data/storage-usage-levels';
 import {
 	ACTIVITY_LOG_DEFAULT_PER_PAGE,
 	ACTIVITY_LOG_NEWEST_FIRST,
@@ -233,14 +232,15 @@ function OverviewBody() {
 	const activityFailed = activity.error !== null && activity.totalPages === null;
 
 	// Out of storage, each new backup is discarded once it finishes, so none reads as usable.
-	// At `Full` the storage notice says backups stopped and how to resume them, so it stands in
-	// for the takeover panel and the trouble banner; no lower level's notice says that. Both
-	// wait for the storage reads, or the panel flashes before the notice.
+	// The storage-full notice then says why and how to resume, so it replaces the takeover panel
+	// and the trouble banner. Without usable figures there is no notice, so both stay. While the
+	// storage reads load, the panel waits but the banner shows, so the page is never unexplained.
 	const { backupsStopped } = useSiteSize();
 	const storage = useStorageUsage();
-	const isStoppedForStorage = backupsStopped && storage.usageLevel === StorageUsageLevels.Full;
-	const defersToStorageNotice =
-		backupsState === 'no-good-backups' && ( storage.isLoading || isStoppedForStorage );
+	const isStoppedForStorage =
+		backupsState === 'no-good-backups' && backupsStopped && storage.hasUsableFigures;
+	const holdsTakeover =
+		isStoppedForStorage || ( backupsState === 'no-good-backups' && storage.isLoading );
 
 	const overviewRef = useRef< HTMLDivElement >( null );
 	const revealDetail = useRevealDetail( overviewRef, selectedId );
@@ -274,7 +274,7 @@ function OverviewBody() {
 	}, [ navigate ] );
 
 	if (
-		! defersToStorageNotice &&
+		! holdsTakeover &&
 		replacesOverview(
 			backupsState,
 			isInitialBackup,
@@ -333,8 +333,7 @@ function OverviewBody() {
 			 * The takeover panel has stood down but the site's backups are
 			 * still failing, so the report moves here rather than vanishing
 			 * with it. See `BackupTroubleBanner` for why those were two jobs
-			 * in one predicate. Not when the storage-full notice stands in for
-			 * both (see `defersToStorageNotice`).
+			 * in one predicate.
 			 *
 			 * Held back while the activity log is still loading. Both
 			 * queries start together and `/jetpack/v4/backups` is one round
@@ -347,7 +346,7 @@ function OverviewBody() {
 			 * dashboard twice in two different shapes. `isError` is not
 			 * loading, so the terminal case still reports immediately.
 			 */ }
-			{ ! restorePointsLoading && ! defersToStorageNotice && (
+			{ ! restorePointsLoading && ! isStoppedForStorage && (
 				<BackupTroubleBanner
 					state={ backupsState }
 					reference={ failedAttemptReference( backups ) }
