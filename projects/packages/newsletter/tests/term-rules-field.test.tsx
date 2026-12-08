@@ -1,24 +1,25 @@
 import { render, screen, act } from '@testing-library/react';
 import TermRulesField from '../src/settings/sections/term-rules-field';
 
-const mockTokenField: { value?: string[]; onChange?: ( tokens: string[] ) => void } = {};
+type Item = { value: string; label: string };
+const mockChipSelect: { value?: Item[]; onValueChange?: ( items: Item[] ) => void } = {};
 
-jest.mock( '@wordpress/components', () => ( {
-	FormTokenField: ( props: { value: string[]; onChange: ( tokens: string[] ) => void } ) => {
-		mockTokenField.value = props.value;
-		mockTokenField.onChange = props.onChange;
+jest.mock( '@wordpress/ui', () => ( {
+	SelectControl: () => null,
+	SearchableChipSelectControl: ( props: {
+		value: Item[];
+		onValueChange: ( items: Item[] ) => void;
+	} ) => {
+		mockChipSelect.value = props.value;
+		mockChipSelect.onValueChange = props.onValueChange;
 		return (
 			<ul>
-				{ props.value.map( token => (
-					<li key={ token }>{ token }</li>
+				{ props.value.map( item => (
+					<li key={ item.value }>{ item.label }</li>
 				) ) }
 			</ul>
 		);
 	},
-} ) );
-
-jest.mock( '@wordpress/ui', () => ( {
-	SelectControl: () => null,
 } ) );
 
 jest.mock( '../src/settings/api', () => ( {
@@ -27,7 +28,7 @@ jest.mock( '../src/settings/api', () => ( {
 } ) );
 
 describe( 'TermRulesField', () => {
-	it( 'keeps a deleted tag as a removable token and drops names that match no tag', async () => {
+	it( 'keeps a deleted tag as a removable chip and saves the chosen IDs', async () => {
 		const onChange = jest.fn();
 		render(
 			<TermRulesField
@@ -40,9 +41,12 @@ describe( 'TermRulesField', () => {
 		);
 
 		await expect( screen.findByText( 'Deleted (#9)' ) ).resolves.toBeInTheDocument();
-		expect( mockTokenField.value ).toEqual( [ 'Featured', 'Deleted (#9)' ] );
+		expect( mockChipSelect.value?.map( item => item.label ) ).toEqual( [
+			'Featured',
+			'Deleted (#9)',
+		] );
 
-		act( () => mockTokenField.onChange?.( [ 'featured', 'Typo' ] ) );
+		act( () => mockChipSelect.onValueChange?.( [ { value: '5', label: 'Featured' } ] ) );
 		expect( onChange ).toHaveBeenCalledWith( 'tags', { ids: [ 5 ] } );
 	} );
 } );
