@@ -249,7 +249,7 @@ export function SubscriptionsSection( {
 								{ ! newsletterScriptData?.isBlockTheme && (
 									<Text variant="body-sm">
 										{ __(
-											'The overlay, pop-up, and floating button use a default design. You can only edit their text and appearance with a block theme.',
+											'These subscription forms use a default design. You can only edit their text and appearance with a block theme.',
 											'jetpack-newsletter'
 										) }
 									</Text>
