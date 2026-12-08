@@ -311,8 +311,12 @@ class Meta_Tags_Test extends BaseTestCase {
 
 	/**
 	 * Where WordPress counts characters instead of words, it can split an entity before we shorten the text.
+	 *
+	 * @dataProvider wp_trim_words_suffix_provider
+	 * @param string $suffix What WordPress adds to shortened text.
 	 */
-	public function test_entity_split_by_wordpress_is_dropped() {
+	#[DataProvider( 'wp_trim_words_suffix_provider' )]
+	public function test_entity_split_by_wordpress_is_dropped( $suffix ) {
 		global $post, $wp_locale;
 
 		$text = str_repeat( 'あ', 52 ) . "'" . str_repeat( 'い', 40 );
@@ -324,19 +328,36 @@ class Meta_Tags_Test extends BaseTestCase {
 		$charset         = function () {
 			return 'UTF-8';
 		};
+		$translate       = function ( $translation, $text ) use ( $suffix ) {
+			return '&hellip;' === $text ? $suffix : $translation;
+		};
 		$word_count_type = $wp_locale->word_count_type;
 
 		add_filter( 'pre_option_blog_charset', $charset );
+		add_filter( 'gettext', $translate, 10, 2 );
 		$wp_locale->word_count_type = 'characters_excluding_spaces';
 
 		$description = $this->meta_tags->get_description( $text );
 		$title       = $this->meta_tags->get_og_title_for_social_notes();
 
 		$wp_locale->word_count_type = $word_count_type;
+		remove_filter( 'gettext', $translate, 10 );
 		remove_filter( 'pre_option_blog_charset', $charset );
 
-		$this->assertSame( str_repeat( 'あ', 52 ) . '&hellip;', $description );
+		$this->assertSame( str_repeat( 'あ', 52 ) . $suffix, $description );
 		$this->assertSame( str_repeat( 'あ', 52 ) . '…', $title );
+	}
+
+	/**
+	 * Suffixes used by WordPress translations.
+	 *
+	 * @return array<string, string[]>
+	 */
+	public static function wp_trim_words_suffix_provider() {
+		return array(
+			'default'             => array( '&hellip;' ),
+			'Traditional Chinese' => array( '...' ),
+		);
 	}
 
 	/**

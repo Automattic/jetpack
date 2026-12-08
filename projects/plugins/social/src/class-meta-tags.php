@@ -223,6 +223,9 @@ class Meta_Tags {
 		 */
 		$description = wp_trim_words( $description );
 
+		// In languages where that limit counts characters, it can cut an HTML entity in half. Drop what's left of it (e.g. "&#821").
+		$description = preg_replace( '/&(?!#?[a-zA-Z0-9]+;)#?[a-zA-Z0-9]*/', '', $description );
+
 		// Let's set a default if we have no text by now.
 		if ( empty( $description ) ) {
 			/** This filter is documented in projects/plugins/jetpack/functions.opengraph.php */
@@ -237,8 +240,8 @@ class Meta_Tags {
 		$description_length = 197;
 		$description        = mb_strimwidth( $description, 0, $description_length, '…' );
 
-		// Drop an HTML entity cut off here or by wp_trim_words() (e.g. "&#821…"), so it isn't escaped into visible text later.
-		$description = preg_replace( '/&#?[a-zA-Z0-9]*(…|&hellip;)$/', '$1', $description );
+		// Drop an HTML entity cut off by this trim too (e.g. "&#821…"), so it isn't escaped into visible text later.
+		$description = preg_replace( '/&#?[a-zA-Z0-9]*…$/', '…', $description );
 
 		return $description;
 	}
