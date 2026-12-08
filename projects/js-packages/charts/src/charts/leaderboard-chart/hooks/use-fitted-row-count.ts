@@ -151,12 +151,7 @@ export function useFittedRowCount(
 				}
 			}
 
-			if ( stack( tail ) <= available ) {
-				settle( 0, tail.length, foldsOverflow );
-				return;
-			}
-
-			// Not even the tail fits whole: show as much of it as does.
+			// No leading row fits: show as much of the tail as does.
 			let shownTail = tail.length;
 			while ( shownTail > 0 && stack( tail.slice( 0, shownTail ) ) > available ) {
 				shownTail--;
