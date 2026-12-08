@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Open Graph: Avoid splitting an HTML entity when truncating og:description, which left "&amp;#8217" in share previews.
+Open Graph: Avoid leaving a partial HTML entity at the end of a truncated og:description, which showed up as "&amp;#8217" in share previews.

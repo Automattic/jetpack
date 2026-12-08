@@ -295,11 +295,9 @@ function jetpack_og_tags() {
 	// Shorten the description if it's too long.
 	if ( isset( $tags['og:description'] ) ) {
 		if ( strlen( $tags['og:description'] ) > $description_length ) {
-			// Truncate decoded text so the cut can't split an HTML entity (e.g. "&#8217;"); esc_attr() escapes the output later.
-			$decoded_description = html_entity_decode( $tags['og:description'], ENT_QUOTES, 'UTF-8' );
-			if ( mb_strlen( $decoded_description ) > $description_length ) {
-				$tags['og:description'] = mb_substr( $decoded_description, 0, $description_length ) . '…';
-			}
+			$tags['og:description'] = mb_substr( $tags['og:description'], 0, $description_length );
+			// Drop an HTML entity cut off by the truncation (e.g. "&#821"), so it isn't escaped into visible text later.
+			$tags['og:description'] = preg_replace( '/&#?[a-zA-Z0-9]*$/', '', $tags['og:description'] ) . '…';
 		}
 	}
 
