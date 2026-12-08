@@ -196,6 +196,10 @@ function OverviewBody() {
 		refetch: refetchBackups,
 	} = useBackups();
 	const isBackupRequested = useBackupRequested();
+	const { backupsStopped } = useSiteSize();
+	const storage = useStorageUsage();
+	// Stopped, with the figures the storage-full notice needs; see `isStoppedForStorage`.
+	const showsStorageFull = backupsStopped && storage.hasUsableFigures;
 	// Owned here, and only here. `BackupNowButton` reads the same query
 	// through its own `useBackups`, so this screen has two observers of
 	// the state below — but the refresh must fire once per finished
@@ -206,7 +210,8 @@ function OverviewBody() {
 			isBackupRequested,
 			backups.find( isUsableBackup )?.id ?? null,
 			backups[ 0 ] ?? null,
-			defaultSelectedId
+			defaultSelectedId,
+			showsStorageFull
 		);
 	// A second opinion on whether anything is restorable, from the
 	// paginated activity log rather than the short `/backups` window.
@@ -231,16 +236,12 @@ function OverviewBody() {
 	const activity = useActivityLog( { page, pageSize, sortOrder } );
 	const activityFailed = activity.error !== null && activity.totalPages === null;
 
-	// Out of storage, each new backup is discarded once it finishes, so none reads as usable.
-	// The storage-full notice then says why and how to resume, so it replaces the takeover panel
-	// and the trouble banner; a daily run still going shows in the progress banner instead.
-	// Without usable figures there is no notice, so the panel and the trouble banner stay. While
-	// the storage reads load, the failure panel waits but the trouble banner shows.
-	const { backupsStopped } = useSiteSize();
-	const storage = useStorageUsage();
+	// Out of storage, each new backup is discarded once it finishes. The storage-full notice says why,
+	// so it replaces the takeover panel, the trouble banner and its announcement; a running backup
+	// keeps its banner, without the promise that it will be ready.
+	// While storage loads, the trouble banner shows and the panel waits, so nothing goes unexplained.
 	const isStoppedForStorage =
-		backupsStopped &&
-		storage.hasUsableFigures &&
+		showsStorageFull &&
 		( backupsState === 'no-good-backups' || ( backupsState === 'in-progress' && isInitialBackup ) );
 	const holdsTakeover =
 		isStoppedForStorage || ( backupsState === 'no-good-backups' && storage.isLoading );
@@ -300,13 +301,15 @@ function OverviewBody() {
 			{ /*
 			 * A backup running on a site that already has restore points, or whose
 			 * backups stopped for storage, is reported alongside the list rather
-			 * than in place of it. The
-			 * banner is a sibling of `.jpb-overview` — not a child — because
-			 * that element is a two-column grid above 960px, and a third
-			 * child would be auto-placed into it.
+			 * than in place of it. The banner is a sibling of `.jpb-overview` —
+			 * not a child — because that element is a two-column grid above
+			 * 960px, and a third child would be auto-placed into it.
 			 */ }
 			{ ( backupsState === 'in-progress' || isBackupRequested ) && (
-				<BackupStatusBanner progress={ backupsState === 'in-progress' ? progress : undefined } />
+				<BackupStatusBanner
+					progress={ backupsState === 'in-progress' ? progress : undefined }
+					keepsBackup={ ! showsStorageFull }
+				/>
 			) }
 			{ /*
 			 * The backup-state read failed. Reported here rather than as a

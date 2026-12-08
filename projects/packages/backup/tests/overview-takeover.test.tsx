@@ -261,6 +261,13 @@ describe( 'Backups stopped for storage', () => {
 	const LIMIT = { policies: { storage_limit_bytes: 10 * GB, activity_log_limit_days: 30 } };
 	const KEPT_BACKUP = { ...UNUSABLE_BACKUP, discarded: '0' };
 	const FIRST_BACKUP = 'Preparing your first cloud backup';
+	const RUNNING = {
+		...UNUSABLE_BACKUP,
+		status: 'started',
+		percent: '40',
+		discarded: '0',
+		stats: undefined,
+	};
 
 	it.each( [
 		[ 'under its limit', [ UNUSABLE_BACKUP ], STOPPED_UNDER_LIMIT, LIMIT ],
@@ -309,15 +316,8 @@ describe( 'Backups stopped for storage', () => {
 		).resolves.toBeInTheDocument();
 	} );
 
-	it( 'shows the storage-full notice and the progress banner, not the first-run panel, while a stopped site backs up', async () => {
-		const running = {
-			...UNUSABLE_BACKUP,
-			status: 'started',
-			percent: '40',
-			discarded: '0',
-			stats: undefined,
-		};
-		mockEndpoints( { backups: [ running ], size: STOPPED_UNDER_LIMIT, policies: LIMIT } );
+	it( 'shows the storage-full notice and a progress banner that does not promise the backup, not the first-run panel, while a stopped site backs up', async () => {
+		mockEndpoints( { backups: [ RUNNING ], size: STOPPED_UNDER_LIMIT, policies: LIMIT } );
 
 		render( <OverviewStage /> );
 
@@ -325,6 +325,7 @@ describe( 'Backups stopped for storage', () => {
 			screen.findByText( /^You have reached your storage limit/, { ignore: SPEECH } )
 		).resolves.toBeInTheDocument();
 		expect( screen.getByText( 'Generating backup… (40% progress)' ) ).toBeInTheDocument();
+		expect( screen.queryByText( 'Your backup will be ready soon' ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'progressbar', { name: FIRST_BACKUP } ) ).not.toBeInTheDocument();
 	} );
 
@@ -332,14 +333,7 @@ describe( 'Backups stopped for storage', () => {
 		[ 'is not stopped', { ...STOPPED_UNDER_LIMIT, backups_stopped: false }, LIMIT ],
 		[ 'is stopped but its storage limit read fails', STOPPED_UNDER_LIMIT, null ],
 	] )( 'keeps the first-run panel while a site that %s backs up', async ( _, size, policies ) => {
-		const running = {
-			...UNUSABLE_BACKUP,
-			status: 'started',
-			percent: '40',
-			discarded: '0',
-			stats: undefined,
-		};
-		mockEndpoints( { backups: [ running ], size, policies: policies ?? {} } );
+		mockEndpoints( { backups: [ RUNNING ], size, policies: policies ?? {} } );
 		const answer = mockApiFetch.getMockImplementation()!;
 		mockApiFetch.mockImplementation( ( o: { path?: string } ) =>
 			! policies && o?.path?.includes( '/site/backup/policies' )

@@ -23,6 +23,8 @@ import type { RefObject } from 'react';
 type Props = {
 	/** Completion of the running backup, 0–100. Omit while the backup is requested but not yet reported. */
 	progress?: number;
+	/** False while the storage-full notice shows, so the banner does not say the backup will be ready. */
+	keepsBackup?: boolean;
 };
 
 /**
@@ -31,18 +33,21 @@ type Props = {
  * Non-destructive: the list stays usable while the backup runs. Without
  * `progress` it shows a spinner, and the same element then updates in place.
  *
- * @param props          - Component props.
- * @param props.progress - Completion of the running backup, 0–100. Omit before WPCOM reports it.
+ * @param props             - Component props.
+ * @param props.progress    - Completion of the running backup, 0–100. Omit before WPCOM reports it.
+ * @param props.keepsBackup - False while the storage-full notice shows.
  * @return The rendered banner.
  */
-export default function BackupStatusBanner( { progress }: Props ) {
+export default function BackupStatusBanner( { progress, keepsBackup = true }: Props ) {
 	const isStarting = progress === undefined;
 	const readySoon = __( 'Your backup will be ready soon', 'jetpack-backup-pkg' );
 
 	// Constant, so a progress poll never re-announces the notice.
 	useEffect( () => {
-		speak( readySoon, 'polite' );
-	}, [ readySoon ] );
+		if ( keepsBackup ) {
+			speak( readySoon, 'polite' );
+		}
+	}, [ readySoon, keepsBackup ] );
 
 	return (
 		<Notice.Root className="jpb-backup-status-banner" intent="info" icon={ cloudUpload }>
@@ -56,7 +61,7 @@ export default function BackupStatusBanner( { progress }: Props ) {
 						) }
 				{ isStarting && <Spinner className="jpb-backup-status-banner__spinner" /> }
 			</Notice.Title>
-			<Notice.Description>{ readySoon }</Notice.Description>
+			{ keepsBackup && <Notice.Description>{ readySoon }</Notice.Description> }
 		</Notice.Root>
 	);
 }
