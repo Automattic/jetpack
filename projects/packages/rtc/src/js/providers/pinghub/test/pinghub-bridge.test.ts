@@ -234,6 +234,10 @@ describe( 'PingHubBridge chunking', () => {
 } );
 
 describe( 'PingHubBridge token request', () => {
+	beforeEach( () => {
+		jest.mocked( apiFetch ).mockClear();
+	} );
+
 	afterEach( () => {
 		delete ( globalThis as Record< string, unknown > ).WebSocket;
 		delete ( window as Record< string, unknown > )._currentSiteId;
@@ -251,6 +255,7 @@ describe( 'PingHubBridge token request', () => {
 		new PingHubBridge().connect( 'post-42' );
 		await flush();
 
+		expect( apiFetch ).toHaveBeenCalledTimes( 1 );
 		expect( apiFetch ).toHaveBeenCalledWith(
 			expect.objectContaining( {
 				path: '/wpcom/v2/rtc/pinghub-token',

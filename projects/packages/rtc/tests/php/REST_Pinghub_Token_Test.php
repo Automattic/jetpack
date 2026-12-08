@@ -52,6 +52,9 @@ class REST_Pinghub_Token_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function tear_down(): void {
 		delete_option( 'wpcom_blog_id_stub' );
+		\Jetpack_Options::delete_option( array( 'blog_token', 'id' ) );
+		\Automattic\Jetpack\Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+		remove_all_filters( 'pre_http_request' );
 		delete_option( 'wp_collaboration_enabled' );
 		remove_all_filters( 'jetpack_rtc_enabled' );
 		unset( $GLOBALS['post'] );
@@ -229,6 +232,40 @@ class REST_Pinghub_Token_Test extends \WorDBless\BaseTestCase {
 
 		// Without a real WPCOM connection, the blog-token API call returns null.
 		$this->assertNull( $result );
+	}
+
+	/**
+	 * Sends the local user and the post to the WordPress.com signer on the blog-token path.
+	 */
+	public function test_generate_token_sends_post_id_for_unconnected_user(): void {
+		\Jetpack_Options::update_option( 'blog_token', 'abcdefghijkl.mnopqrstuvwx' );
+		\Jetpack_Options::update_option( 'id', 123 );
+		\Automattic\Jetpack\Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$user_id = $this->log_in_as( 'author' );
+
+		$sent_body = null;
+		$intercept = function ( $preempt, $args ) use ( &$sent_body ) {
+			$sent_body = $args['body'];
+			return array(
+				'headers'  => array(),
+				'body'     => wp_json_encode( array( 'jwt' => 'signed-jwt' ), JSON_UNESCAPED_SLASHES ),
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+			);
+		};
+		add_filter( 'pre_http_request', $intercept, 10, 2 );
+		$result = $this->generate_token->invoke( $this->endpoint, 123, 42 );
+
+		$this->assertSame( 'signed-jwt', $result );
+		$this->assertSame(
+			array(
+				'local_user_id' => $user_id,
+				'post_id'       => 42,
+			),
+			$sent_body
+		);
 	}
 
 	// -------------------------------------------------------------------------
