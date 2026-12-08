@@ -355,6 +355,7 @@ EXPECTED;
 
 	/**
 	 * Jetpack's first module setup on a connected site turns the Reader on; a later one leaves it alone.
+	 * Either way, a site without a connected account gets no module that needs one.
 	 *
 	 * @dataProvider provide_plugin_initialize_reader_cases
 	 *
@@ -375,7 +376,9 @@ EXPECTED;
 		try {
 			Jetpack::plugin_initialize();
 
-			$this->assertSame( $expected, in_array( 'wpcom-reader', Jetpack::get_active_modules(), true ) );
+			$active = Jetpack::get_active_modules();
+			$this->assertSame( $expected, in_array( 'wpcom-reader', $active, true ) );
+			$this->assertNotContains( 'subscriptions', $active, 'Modules that need an account must wait for one.' );
 		} finally {
 			$connection->reset_connection_status();
 		}
