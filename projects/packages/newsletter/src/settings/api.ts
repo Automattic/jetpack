@@ -245,17 +245,18 @@ async function createCategoryViaWpApi( name: string ): Promise< Category > {
 }
 
 /**
- * Fetch tags by search text, or by ID to name the ones a rule already holds.
+ * Fetch a taxonomy's terms: the first 100, those matching a search, or the ones with given IDs.
  *
+ * @param {string}   restBase     - The taxonomy's REST base, e.g. `tags`.
  * @param {object}   query        - What to fetch.
- * @param {string}   query.search - Text the tag names contain.
- * @param {number[]} query.ids    - Tag IDs.
- * @return {Promise<Category[]>} Matching tags, at most 100.
+ * @param {string}   query.search - Text the term names contain.
+ * @param {number[]} query.ids    - Term IDs.
+ * @return {Promise<Category[]>} Matching terms, at most 100.
  */
-export async function fetchTags( query: {
-	search?: string;
-	ids?: number[];
-} ): Promise< Category[] > {
+export async function fetchTerms(
+	restBase: string,
+	query: { search?: string; ids?: number[] } = {}
+): Promise< Category[] > {
 	const params = new URLSearchParams( { per_page: '100', _fields: 'id,name' } );
 	if ( query.search ) {
 		params.set( 'search', query.search );
@@ -263,6 +264,50 @@ export async function fetchTags( query: {
 	if ( query.ids ) {
 		params.set( 'include', query.ids.join( ',' ) );
 	}
-	const tags = ( await apiFetch( { path: `/wp/v2/tags?${ params }` } ) ) as Category[];
-	return tags.map( tag => ( { id: tag.id, name: tag.name } ) );
+	const terms = ( await apiFetch( { path: `/wp/v2/${ restBase }?${ params }` } ) ) as Category[];
+	return terms.map( term => ( { id: term.id, name: term.name } ) );
+}
+
+/** A taxonomy the subscribe form rules can use, with the labels the Edit rules dialog shows. */
+export type RuleTaxonomy = {
+	slug: string;
+	restBase: string;
+	hierarchical: boolean;
+	name: string;
+	allItems: string;
+	searchItems: string;
+};
+
+type RestTaxonomy = {
+	slug: string;
+	rest_base: string;
+	hierarchical: boolean;
+	name: string;
+	labels?: { all_items?: string; search_items?: string };
+	visibility?: { public?: boolean };
+};
+
+/**
+ * Fetch the public taxonomies on posts, which Subscribe_Form_Rules::is_usable_taxonomy() accepts.
+ *
+ * @return {Promise<RuleTaxonomy[]>} The taxonomies.
+ */
+export async function fetchRuleTaxonomies(): Promise< RuleTaxonomy[] > {
+	const taxonomies = ( await apiFetch( {
+		path: '/wp/v2/taxonomies?type=post&context=edit',
+	} ) ) as Record< string, RestTaxonomy >;
+
+	return (
+		Object.values( taxonomies )
+			// Post formats follow the theme, not the post's subject, so they make poor rules.
+			.filter( taxonomy => taxonomy.visibility?.public && 'post_format' !== taxonomy.slug )
+			.map( taxonomy => ( {
+				slug: taxonomy.slug,
+				restBase: taxonomy.rest_base,
+				hierarchical: taxonomy.hierarchical,
+				name: taxonomy.name,
+				allItems: taxonomy.labels?.all_items ?? taxonomy.name,
+				searchItems: taxonomy.labels?.search_items ?? taxonomy.name,
+			} ) )
+	);
 }

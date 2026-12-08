@@ -18,7 +18,7 @@ import {
 	type SubscribeFormRules,
 	type TermMode,
 } from './placement-rules';
-import TermRulesField, { SHOWN_TAXONOMIES, type Taxonomy } from './term-rules-field';
+import TermRulesField, { useRuleTaxonomies } from './term-rules-field';
 import type { JSX } from 'react';
 
 const COPY: Record<
@@ -120,6 +120,7 @@ export default function PlacementRulesDialog( {
 	const [ draft, setDraft ] = useState( () => toDraft( rules ) );
 	const copy = COPY[ placement ];
 	const groups = RULE_GROUPS[ placement ];
+	const taxonomies = useRuleTaxonomies( groups.includes( 'where' ) );
 	const error = getDraftError( draft, groups );
 
 	const handleOpenChange = useCallback(
@@ -149,7 +150,7 @@ export default function PlacementRulesDialog( {
 	);
 
 	const handleTermsChange = useCallback(
-		( taxonomy: Taxonomy, patch: { mode?: TermMode; ids?: number[] } ) =>
+		( taxonomy: string, patch: { mode?: TermMode; ids?: number[] } ) =>
 			setDraft( current => ( {
 				...current,
 				terms: setTermRule( current.terms, taxonomy, patch ),
@@ -228,11 +229,17 @@ export default function PlacementRulesDialog( {
 						{ groups.includes( 'where' ) && (
 							<div role="group" aria-label={ __( 'Where it shows', 'jetpack-newsletter' ) }>
 								<Stack direction="column" gap="lg">
-									{ SHOWN_TAXONOMIES.map( taxonomy => {
-										const rule = getTermRule( draft.terms, taxonomy );
+									<p style={ { ...HELP_STYLE, margin: 0 } }>
+										{ __(
+											'These rules match single posts. An Include rule also keeps it off pages, the homepage and archives.',
+											'jetpack-newsletter'
+										) }
+									</p>
+									{ taxonomies.map( taxonomy => {
+										const rule = getTermRule( draft.terms, taxonomy.slug );
 										return (
 											<TermRulesField
-												key={ taxonomy }
+												key={ taxonomy.slug }
 												taxonomy={ taxonomy }
 												mode={ rule.mode }
 												ids={ rule.ids }

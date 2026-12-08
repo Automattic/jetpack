@@ -1,24 +1,53 @@
 /**
- * Include or exclude categories or tags, for the "where it shows" rules in the Edit rules dialog.
+ * Include or exclude a taxonomy's terms, for the "where it shows" rules in the Edit rules dialog.
  */
 import { useDebounce } from '@wordpress/compose';
 import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { SearchableChipSelectControl, SelectControl } from '@wordpress/ui';
-import { fetchCategories, fetchTags, type Category } from '../api';
+import {
+	fetchCategories,
+	fetchRuleTaxonomies,
+	fetchTerms,
+	type Category,
+	type RuleTaxonomy,
+} from '../api';
 import type { TermMode } from './placement-rules';
 import type { JSX } from 'react';
-
-/** Taxonomies the dialog shows. Saved rules may hold others; the dialog keeps them as they are. */
-export const SHOWN_TAXONOMIES = [ 'category', 'post_tag' ] as const;
-export type Taxonomy = ( typeof SHOWN_TAXONOMIES )[ number ];
 
 const MODE_ITEMS: Array< { value: TermMode; label: string } > = [
 	{ value: 'include', label: __( 'Include', 'jetpack-newsletter' ) },
 	{ value: 'exclude', label: __( 'Exclude', 'jetpack-newsletter' ) },
 ];
 
-const COPY = {
+/** Shown before the site's taxonomies load, and if they fail to. */
+const BUILT_IN_TAXONOMIES: RuleTaxonomy[] = [
+	{
+		slug: 'category',
+		restBase: 'categories',
+		hierarchical: true,
+		name: __( 'Categories', 'jetpack-newsletter' ),
+		allItems: __( 'All Categories', 'jetpack-newsletter' ),
+		searchItems: __( 'Search Categories', 'jetpack-newsletter' ),
+	},
+	{
+		slug: 'post_tag',
+		restBase: 'tags',
+		hierarchical: false,
+		name: __( 'Tags', 'jetpack-newsletter' ),
+		allItems: __( 'All Tags', 'jetpack-newsletter' ),
+		searchItems: __( 'Search Tags', 'jetpack-newsletter' ),
+	},
+];
+
+type Copy = {
+	label: string;
+	modeLabel: string;
+	include: { placeholder: string; help: string };
+	exclude: { placeholder: string; help: string };
+};
+
+const BUILT_IN_COPY: Record< string, Copy > = {
 	category: {
 		label: __( 'Categories', 'jetpack-newsletter' ),
 		modeLabel: __( 'Include or exclude these categories', 'jetpack-newsletter' ),
@@ -52,7 +81,87 @@ const COPY = {
 			),
 		},
 	},
-} as const;
+};
+
+/**
+ * The field's wording: written out for categories and tags, built from the taxonomy's own labels for others.
+ *
+ * @param taxonomy - The taxonomy.
+ * @return The wording.
+ */
+function getCopy( taxonomy: RuleTaxonomy ): Copy {
+	if ( BUILT_IN_COPY[ taxonomy.slug ] ) {
+		return BUILT_IN_COPY[ taxonomy.slug ];
+	}
+	const { name, hierarchical } = taxonomy;
+	return {
+		label: name,
+		/* translators: %s: plural name of a taxonomy, such as Genres. */
+		modeLabel: sprintf( __( 'Include or exclude these %s', 'jetpack-newsletter' ), name ),
+		include: {
+			placeholder: taxonomy.allItems,
+			help: hierarchical
+				? sprintf(
+						/* translators: %s: plural name of a hierarchical taxonomy, such as Genres. */
+						__(
+							'Posts with any of these %s or the ones under them. Leave empty for all of them.',
+							'jetpack-newsletter'
+						),
+						name
+					)
+				: sprintf(
+						/* translators: %s: plural name of a taxonomy, such as Genres. */
+						__( 'Posts with any of these %s. Leave empty for all of them.', 'jetpack-newsletter' ),
+						name
+					),
+		},
+		exclude: {
+			placeholder: taxonomy.searchItems,
+			help: hierarchical
+				? sprintf(
+						/* translators: %s: plural name of a hierarchical taxonomy, such as Genres. */
+						__(
+							'Posts with any of these %s or the ones under them are left out. Leave empty to leave none out.',
+							'jetpack-newsletter'
+						),
+						name
+					)
+				: sprintf(
+						/* translators: %s: plural name of a taxonomy, such as Genres. */
+						__(
+							'Posts with any of these %s are left out. Leave empty to leave none out.',
+							'jetpack-newsletter'
+						),
+						name
+					),
+		},
+	};
+}
+
+/**
+ * The taxonomies the dialog offers, categories and tags first.
+ *
+ * @param enabled - Whether the form takes term rules; the list is only fetched when it does.
+ * @return The taxonomies.
+ */
+export function useRuleTaxonomies( enabled: boolean ): RuleTaxonomy[] {
+	const [ taxonomies, setTaxonomies ] = useState( BUILT_IN_TAXONOMIES );
+	useEffect( () => {
+		if ( ! enabled ) {
+			return;
+		}
+		fetchRuleTaxonomies()
+			.then( found => {
+				const builtIn = BUILT_IN_TAXONOMIES.filter( known =>
+					found.some( taxonomy => taxonomy.slug === known.slug )
+				);
+				const others = found.filter( taxonomy => ! BUILT_IN_COPY[ taxonomy.slug ] );
+				setTaxonomies( [ ...builtIn, ...others ] );
+			} )
+			.catch( () => undefined );
+	}, [ enabled ] );
+	return taxonomies;
+}
 
 const SECTION_LABEL_STYLE = {
 	margin: '0 0 8px',
@@ -74,15 +183,15 @@ const isSameTerm = ( item: { value: string }, chosen: { value: string } ) =>
 	item.value === chosen.value;
 
 /**
- * Terms the field can name: every category, or the chosen tags plus those matching the search.
+ * Terms the field can name: every category, or the first terms, the chosen ones and those matching the search.
  *
- * @param taxonomy - Which terms.
+ * @param taxonomy - The taxonomy.
  * @param ids      - Chosen term IDs, named even when not in the search results.
- * @param search   - Tag search text.
+ * @param search   - Search text.
  * @return Known terms, and whether the chosen ones have been looked up.
  */
 function useTerms(
-	taxonomy: Taxonomy,
+	taxonomy: RuleTaxonomy,
 	ids: number[],
 	search: string
 ): { terms: Map< number, string >; loaded: boolean } {
@@ -100,36 +209,39 @@ function useTerms(
 
 	// The chosen terms only need naming once; later choices come from the suggestions.
 	const [ initialIds ] = useState( ids );
+	const { slug, restBase } = taxonomy;
 	useEffect( () => {
-		let request: Promise< Category[] > = Promise.resolve( [] );
-		if ( 'category' === taxonomy ) {
-			request = fetchCategories();
-		} else if ( initialIds.length ) {
-			request = fetchTags( { ids: initialIds } );
-		}
-		request
-			.then( addTerms )
+		// Categories have their own loader, which also works on WordPress.com Simple sites.
+		const requests =
+			'category' === slug
+				? [ fetchCategories() ]
+				: [
+						fetchTerms( restBase ),
+						initialIds.length ? fetchTerms( restBase, { ids: initialIds } ) : Promise.resolve( [] ),
+					];
+		Promise.all( requests )
+			.then( results => results.forEach( addTerms ) )
 			.catch( () => undefined )
 			.finally( () => setLoaded( true ) );
-	}, [ taxonomy, initialIds, addTerms ] );
+	}, [ slug, restBase, initialIds, addTerms ] );
 
 	useEffect( () => {
-		if ( 'post_tag' === taxonomy && search ) {
-			fetchTags( { search } )
+		if ( 'category' !== slug && search ) {
+			fetchTerms( restBase, { search } )
 				.then( addTerms )
 				.catch( () => undefined );
 		}
-	}, [ taxonomy, search, addTerms ] );
+	}, [ slug, restBase, search, addTerms ] );
 
 	return { terms, loaded };
 }
 
 type Props = {
-	taxonomy: Taxonomy;
+	taxonomy: RuleTaxonomy;
 	mode: TermMode;
 	ids: number[];
 	readOnly: boolean;
-	onChange: ( taxonomy: Taxonomy, patch: { mode?: TermMode; ids?: number[] } ) => void;
+	onChange: ( taxonomy: string, patch: { mode?: TermMode; ids?: number[] } ) => void;
 };
 
 /**
@@ -145,18 +257,19 @@ export default function TermRulesField( {
 	readOnly,
 	onChange,
 }: Props ): JSX.Element {
-	const copy = COPY[ taxonomy ];
+	const copy = getCopy( taxonomy );
+	const { slug } = taxonomy;
 	const [ search, setSearch ] = useState( '' );
 	const debouncedSetSearch = useDebounce( setSearch, 300 );
 	const { terms, loaded } = useTerms( taxonomy, ids, search );
 
-	// A chosen term that no longer exists keeps a token, so the creator can see and remove it.
+	// A chosen term that no longer exists keeps a chip, so the creator can see and remove it.
 	const labelFor = useCallback(
 		( id: number ): string =>
 			terms.get( id ) ??
 			( loaded
 				? sprintf(
-						/* translators: %d: ID of a category or tag that was deleted. */
+						/* translators: %d: ID of a category, tag or other term that was deleted. */
 						__( 'Deleted (#%d)', 'jetpack-newsletter' ),
 						id
 					)
@@ -167,7 +280,7 @@ export default function TermRulesField( {
 		() => ids.map( id => ( { value: String( id ), label: labelFor( id ) } ) ),
 		[ ids, labelFor ]
 	);
-	// Chosen terms stay in the list even when a tag search does not return them.
+	// Chosen terms stay in the list even when a search does not return them.
 	const items = useMemo( () => {
 		const chosen = new Set( value.map( item => item.value ) );
 		const others = Array.from( terms, ( [ id, name ] ) => ( {
@@ -179,13 +292,13 @@ export default function TermRulesField( {
 
 	const handleModeChange = useCallback(
 		( item: { value: string } | null ) =>
-			item && onChange( taxonomy, { mode: item.value as TermMode } ),
-		[ taxonomy, onChange ]
+			item && onChange( slug, { mode: item.value as TermMode } ),
+		[ slug, onChange ]
 	);
 	const handleValueChange = useCallback(
 		( chosen: Array< { value: string } > ) =>
-			onChange( taxonomy, { ids: chosen.map( item => Number( item.value ) ) } ),
-		[ taxonomy, onChange ]
+			onChange( slug, { ids: chosen.map( item => Number( item.value ) ) } ),
+		[ slug, onChange ]
 	);
 
 	const modeItem = MODE_ITEMS.find( item => item.value === mode ) ?? MODE_ITEMS[ 0 ];
