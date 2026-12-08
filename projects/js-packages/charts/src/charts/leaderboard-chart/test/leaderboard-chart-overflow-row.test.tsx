@@ -300,8 +300,39 @@ describe( 'LeaderboardChart fitRows overflow row', () => {
 			/>
 		);
 
-		expect( shownRows() ).toEqual( [ 'Other (Row 0, Row 1, Row 2, Row 3)' ] );
+		expect( shownRows() ).toEqual( [ 'Other (Row 0, Row 1, Row 2, Row 3, Unattributed)' ] );
 	} );
+
+	it.each( [
+		[
+			'one pinned row',
+			[ unattributed ],
+			2,
+			[ 'Row 0', 'Other (Row 1, Row 2, Row 3, Unattributed)' ],
+		],
+		[
+			'three pinned rows, filling the room they leave with leading rows',
+			[ 'A', 'B', 'C' ].map( name => ( { ...unattributed, id: name, label: `Pinned ${ name }` } ) ),
+			4,
+			[ 'Row 0', 'Row 1', 'Row 2', 'Other (Row 3, Pinned A, Pinned B, Pinned C)' ],
+		],
+	] )(
+		'folds the pinned rows in too when keeping them would leave no leading row: %s',
+		( _, pinned, rows, expected ) => {
+			layout = mockLayout( heightOfRows( rows ) );
+
+			render(
+				<LeaderboardChart
+					data={ [ ...makeData( 4 ), ...pinned ] }
+					fitRows
+					valueFormatter={ valueFormatter }
+					getOverflowEntry={ getOverflowEntry }
+				/>
+			);
+
+			expect( shownRows() ).toEqual( expected );
+		}
+	);
 
 	it( 'keeps a pinned row last when rows are hidden without an overflow row', () => {
 		layout = mockLayout( heightOfRows( 3 ) );
