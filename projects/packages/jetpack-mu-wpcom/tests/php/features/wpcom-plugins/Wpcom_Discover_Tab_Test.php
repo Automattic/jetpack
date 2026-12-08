@@ -219,6 +219,69 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The Featured tab lists our favorites first, then WordPress.org's picks without the ones already shown.
+	 */
+	public function test_featured_tab_lists_our_favorites_first() {
+		$result = wpcom_discover_splice_featured( $this->wporg_featured(), 'query_plugins', (object) array( 'browse' => 'featured' ) );
+
+		$this->assertSame(
+			array( 'woocommerce', 'gravityforms', 'mailpoet', 'astra-pro', 'google-site-kit', 'wpzoom-ai-connect', 'mailpuff' ),
+			array_column( $result->plugins, 'slug' )
+		);
+	}
+
+	/**
+	 * Other tabs, later pages and other requests keep WordPress.org's answer as it is.
+	 *
+	 * @dataProvider provide_unspliced_requests
+	 *
+	 * @param string $action Plugin API action.
+	 * @param array  $args   Plugin API arguments.
+	 */
+	#[DataProvider( 'provide_unspliced_requests' )]
+	public function test_only_the_featured_tabs_first_page_is_spliced( $action, $args ) {
+		$result = $this->wporg_featured();
+
+		$this->assertSame( $result->plugins, wpcom_discover_splice_featured( $result, $action, (object) $args )->plugins );
+	}
+
+	/**
+	 * Requests the Featured tab splice leaves alone.
+	 *
+	 * @return array
+	 */
+	public static function provide_unspliced_requests() {
+		return array(
+			'Popular tab'      => array( 'query_plugins', array( 'browse' => 'popular' ) ),
+			'Featured, page 2' => array(
+				'query_plugins',
+				array(
+					'browse' => 'featured',
+					'page'   => 2,
+				),
+			),
+			'search'           => array( 'query_plugins', array( 'search' => 'woocommerce' ) ),
+			'plugin details'   => array( 'plugin_information', array( 'browse' => 'featured' ) ),
+		);
+	}
+
+	/**
+	 * WordPress.org's Featured tab, with one of our favorites among its picks.
+	 *
+	 * @return object
+	 */
+	private function wporg_featured() {
+		return (object) array(
+			'info'    => array( 'results' => 3 ),
+			'plugins' => array(
+				array( 'slug' => 'wpzoom-ai-connect' ),
+				array( 'slug' => 'woocommerce' ),
+				array( 'slug' => 'mailpuff' ),
+			),
+		);
+	}
+
+	/**
 	 * Each Browse all leads to the tab that lists the rest of its section, and collections have none.
 	 */
 	public function test_browse_all_links_lead_to_the_full_list() {
@@ -266,6 +329,7 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 			'default view' => array( '', WPCOM_DISCOVER_TAB ),
 			'Discover'     => array( WPCOM_DISCOVER_TAB, WPCOM_DISCOVER_TAB ),
 			'Premium'      => array( WPCOM_MARKETPLACE_TAB, WPCOM_MARKETPLACE_TAB ),
+			'Featured'     => array( 'featured', 'featured' ),
 		);
 	}
 

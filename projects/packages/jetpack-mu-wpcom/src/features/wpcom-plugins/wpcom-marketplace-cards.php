@@ -201,7 +201,7 @@ function wpcom_marketplace_card_action_links( $links, $plugin ) {
  *
  * Core reads the term from the request for both the page and its Ajax live search.
  *
- * @return string Search results URL, or the Marketplace tab when there is no term.
+ * @return string Search results URL, or the tab the card is on when there is no term.
  */
 function wpcom_marketplace_back_url() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Core's handler verifies the Ajax search; this only echoes the term back.
@@ -213,6 +213,10 @@ function wpcom_marketplace_back_url() {
 		// Discover is the screen's default view, so no tab means it too.
 		if ( function_exists( 'wpcom_discover_tab_enabled' ) && wpcom_discover_tab_enabled() && in_array( $tab, array( '', WPCOM_DISCOVER_TAB ), true ) ) {
 			return wpcom_marketplace_url( array( 'tab' => WPCOM_DISCOVER_TAB ) );
+		}
+
+		if ( 'featured' === $tab ) {
+			return wpcom_marketplace_url( array( 'tab' => 'featured' ) );
 		}
 
 		return wpcom_marketplace_tab_url();
