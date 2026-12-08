@@ -257,7 +257,8 @@ Must exit 0 with no output. If it fails, fix and re-run; never suppress with `--
 
 ### 12) Run the tests
 
-- Plugin: `jp docker phpunit jetpack -- --filter=<Name>_Abilities_Test`. The Jetpack plugin's tests need the Docker WordPress (`jp docker up -d`, then `jp docker install`); see "Testing Prerequisites" in `AGENTS.md`.
+- Plugin: `jp docker phpunit jetpack --name <name> -- --filter=<Name>_Abilities_Test`. The Jetpack plugin's tests need the Docker WordPress: run `jp docker up -d`, then `jp docker install --name <name> --port <port>` (see "Testing Prerequisites" in `AGENTS.md`).
+  In a worktree, `<name>` is `COMPOSE_PROJECT_NAME` from `tools/docker/.env` without the `jetpack_` prefix, and `<port>` is its `PORT_WORDPRESS`. `up` reads that file, but `install` and `phpunit` don't: without `--name` they use the main checkout's `jetpack_dev` instance.
 - Package: `cd projects/packages/<pkg> && composer phpunit -- --filter <Name>AbilitiesTest`
 
 Every assertion group in `references/test-templates.md` (Registrar wiring, abstract getters, permissions, execute, schema edge cases) must pass before proceeding. If the autoloader can't find the new class, re-run `composer dump-autoload` inside the host project.
