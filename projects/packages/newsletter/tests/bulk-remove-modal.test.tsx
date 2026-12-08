@@ -270,16 +270,16 @@ describe( 'BulkRemoveModal', () => {
 	);
 
 	it.each( [
-		[ 'all', false ],
-		[ 'matching', true ],
-	] )( 'links the %s scope to a CSV of the subscribers it removes', ( scope, hasFilter ) => {
-		renderModal( { scope: scope as 'all' | 'matching', query: filtered } );
+		[ 'all', [] ],
+		[ 'matching', [ 'free' ] ],
+	] as const )( 'links the %s scope to a CSV of the subscribers it removes', ( scope, filters ) => {
+		renderModal( { scope, query: filtered } );
 
 		const href = screen
 			.getByRole( 'link', { name: /downloading these subscribers as a CSV/ } )
 			.getAttribute( 'href' );
 
-		expect( href?.includes( 'filters%5B%5D=free' ) ).toBe( hasFilter );
+		expect( new URL( href ?? '' ).searchParams.getAll( 'filters[]' ) ).toEqual( filters );
 	} );
 
 	it( 'asks again when the list changed since the dialog opened', async () => {

@@ -404,14 +404,7 @@ export default function BulkRemoveModal( {
 										'jetpack-newsletter'
 									),
 									{
-										link: (
-											<Link
-												href={ csvUrl }
-												openInNewTab
-												onClick={ handleDownload }
-												children={ null }
-											/>
-										),
+										link: <Link href={ csvUrl } openInNewTab onClick={ handleDownload } />,
 									}
 								) }
 							</Text>
