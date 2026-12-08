@@ -113,7 +113,6 @@ const SeoPanelContent = ( { placement } ) => {
 			/>
 			<ImageAltText action={ renderMenu( 'images-alt-text', __( 'Image alt text', 'jetpack' ) ) } />
 			{ canUseJetpackAi && canHaveAutoEnhance && <AutoGenerateBox placement={ placement } /> }
-			<hr className="jetpack-seo-panel__divider" />
 			<SeoNoindexPanel />
 			<SeoSchemaPanel />
 		</div>

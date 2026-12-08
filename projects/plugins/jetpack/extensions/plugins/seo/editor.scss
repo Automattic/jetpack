@@ -9,14 +9,6 @@
 	inline-size: 100%;
 }
 
-// The panel prefix outranks the admin stylesheet's own rule for hr.
-.jetpack-seo-panel .jetpack-seo-panel__divider {
-	inline-size: 100%;
-	margin: 0;
-	border: 0;
-	border-block-start: 1px solid #e0e0e0;
-}
-
 .jetpack-seo-panel .jetpack-editor-panel-logo path {
 	fill: #a7aaad;
 }
