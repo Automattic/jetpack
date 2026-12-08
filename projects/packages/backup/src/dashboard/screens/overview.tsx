@@ -234,11 +234,13 @@ function OverviewBody() {
 
 	// Out of storage, each new backup is discarded once it finishes, so none reads as usable.
 	// The Full notice says backups stopped and how to resume them, so it replaces the trouble
-	// report; no lower level's notice says that, so below Full the takeover stays.
+	// report; no lower level's notice says that, so below Full the takeover stays. Held while
+	// the storage reads are in flight, or the trouble report flashes before the notice.
 	const { backupsStopped } = useSiteSize();
-	const { usageLevel } = useStorageUsage();
+	const storage = useStorageUsage();
 	const isStoppedForStorage =
-		backupsState === 'no-good-backups' && backupsStopped && usageLevel === StorageUsageLevels.Full;
+		backupsState === 'no-good-backups' &&
+		( storage.isLoading || ( backupsStopped && storage.usageLevel === StorageUsageLevels.Full ) );
 
 	const overviewRef = useRef< HTMLDivElement >( null );
 	const revealDetail = useRevealDetail( overviewRef, selectedId );

@@ -270,6 +270,30 @@ describe( 'Backups stopped for storage', () => {
 		expect( screen.getByRole( 'group', { name: 'Backup activity' } ) ).toBeInTheDocument();
 	} );
 
+	it( 'does not flash the takeover while the storage reads are in flight', async () => {
+		mockEndpoints( { backups: [ UNUSABLE_BACKUP ] } );
+		const answer = mockApiFetch.getMockImplementation()!;
+		mockApiFetch.mockImplementation( ( o: { path?: string } ) =>
+			o?.path?.includes( '/site/backup/size' ) ? new Promise( () => {} ) : answer( o )
+		);
+
+		render( <OverviewStage /> );
+
+		// Until both settle the activity veto holds the takeover back anyway.
+		await waitFor( () => {
+			expect( queryClient.getQueryState( keys.backups() )?.status ).toBe( 'success' );
+			expect(
+				queryClient.getQueryState(
+					keys.activityLogPage( 1, ACTIVITY_LOG_DEFAULT_PER_PAGE, 'desc' )
+				)?.status
+			).toBe( 'success' );
+		} );
+		expect(
+			screen.queryByText( /We are having trouble backing up your site/ )
+		).not.toBeInTheDocument();
+		expect( screen.getByRole( 'group', { name: 'Backup activity' } ) ).toBeInTheDocument();
+	} );
+
 	it( 'keeps the takeover when storage does not read as full', async () => {
 		mockEndpoints( {
 			backups: [ UNUSABLE_BACKUP ],
