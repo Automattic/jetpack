@@ -85,7 +85,7 @@ class Post_Access {
 			return false;
 		}
 
-		return ! isset( $query['post_id'] ) || ! is_scalar( $query['post_id'] ) || self::can_view_post_stats( $query['post_id'] );
+		return ! isset( $query['post_id'] ) || ( is_scalar( $query['post_id'] ) && self::can_view_post_stats( (int) $query['post_id'] ) );
 	}
 
 	/**
