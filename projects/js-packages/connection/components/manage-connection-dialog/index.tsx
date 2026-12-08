@@ -22,7 +22,12 @@ import type { UserConnectionData } from '../use-connection/types';
 import type { MouseEvent } from 'react';
 import './style.scss';
 
-type StoreSelector = ( storeId: string ) => Record< string, ( ...args: unknown[] ) => unknown >;
+/** Optional: an older shared connection bundle can register the store without this selector. */
+interface StoreSelectors {
+	getCanChangeOwner?: () => boolean | null;
+}
+
+type StoreSelector = ( storeId: string ) => StoreSelectors;
 
 /** Which view the dialog is showing. */
 type TransferView = 'choosing' | 'transferred';
@@ -112,9 +117,7 @@ const ManageConnectionDialog = ( {
 	const isCurrentUserConnected = !! currentUser?.isConnected;
 	const isCurrentUserOwner = !! currentUser?.isMaster;
 	const canChangeOwner = useSelect(
-		// Optional: an older shared connection bundle can register the store without this selector.
-		( select: StoreSelector ) =>
-			( select( STORE_ID ).getCanChangeOwner?.() as boolean | null ) ?? null,
+		( select: StoreSelector ) => select( STORE_ID ).getCanChangeOwner?.() ?? null,
 		[]
 	);
 	// The server decides; an older one sends no answer, so only the owner is offered it, as before.
