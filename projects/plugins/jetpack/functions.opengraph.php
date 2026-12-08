@@ -907,6 +907,11 @@ function jetpack_og_get_description( $description = '', $data = null ) {
 	 */
 	$description = wp_trim_words( $description );
 
+	// In languages where that limit counts characters, it can cut an HTML entity in half. Drop what's left of it (e.g. "&#821").
+	if ( str_starts_with( wp_get_word_count_type(), 'characters' ) ) {
+		$description = preg_replace( '/&(?!#?[a-zA-Z0-9]+;)#?[a-zA-Z0-9]*/', '', $description );
+	}
+
 	// Let's set a default if we have no text by now.
 	if ( empty( $description ) ) {
 		/**
