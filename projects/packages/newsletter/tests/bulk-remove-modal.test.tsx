@@ -270,17 +270,22 @@ describe( 'BulkRemoveModal', () => {
 	);
 
 	it.each( [
-		[ 'all', [] ],
-		[ 'matching', [ 'free' ] ],
-	] as const )( 'links the %s scope to a CSV of the subscribers it removes', ( scope, filters ) => {
-		renderModal( { scope, query: filtered } );
+		[ 'all', [], null ],
+		[ 'matching', [ 'free' ], 'gmail' ],
+	] as const )(
+		'links the %s scope to a CSV of the subscribers it removes',
+		( scope, filters, search ) => {
+			renderModal( { scope, query: filtered } );
 
-		const href = screen
-			.getByRole( 'link', { name: /downloading these subscribers as a CSV/ } )
-			.getAttribute( 'href' );
+			const href = screen
+				.getByRole( 'link', { name: /downloading these subscribers as a CSV/ } )
+				.getAttribute( 'href' );
 
-		expect( new URL( href ?? '' ).searchParams.getAll( 'filters[]' ) ).toEqual( filters );
-	} );
+			const params = new URL( href ?? '' ).searchParams;
+			expect( params.getAll( 'filters[]' ) ).toEqual( filters );
+			expect( params.get( 'search' ) ).toBe( search );
+		}
+	);
 
 	it( 'asks again when the list changed since the dialog opened', async () => {
 		mockMutateAsync.mockRejectedValue( {
