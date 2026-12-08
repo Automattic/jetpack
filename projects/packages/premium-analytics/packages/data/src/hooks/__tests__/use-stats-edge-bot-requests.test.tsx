@@ -2,14 +2,17 @@
  * External dependencies
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
+import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
 import { useStatsEdgeBotRequests } from '../use-stats-edge-bot-requests';
 import type { ReactNode } from 'react';
 
-jest.mock( '@wordpress/api-fetch' );
+jest.mock( '@wordpress/api-fetch', () => jest.fn() );
+
+const mockApiFetch = apiFetch as unknown as jest.Mock;
 
 const queryClient = new QueryClient( {
 	defaultOptions: { queries: { retry: false, queryFn: async () => [] } },
@@ -22,7 +25,48 @@ function wrapper( { children }: { children: ReactNode } ) {
 describe( 'useStatsEdgeBotRequests', () => {
 	afterEach( () => {
 		queryClient.clear();
+		mockApiFetch.mockReset();
 		jest.useRealTimers();
+	} );
+
+	it( "on a post's page, asks for the post's path by the day, and never for the site", async () => {
+		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve(
+				path.includes( 'stats/post/41' )
+					? { post: { permalink: 'https://example.com/2026/11/21/hello-world/' } }
+					: []
+			)
+		);
+
+		renderHook(
+			() =>
+				useStatsEdgeBotRequests( {
+					from: '2026-11-01',
+					to: '2026-11-07',
+					interval: 'day',
+					period: 'day',
+					post_id: 41,
+				} ),
+			{ wrapper }
+		);
+
+		const edgePaths = () =>
+			mockApiFetch.mock.calls
+				.map( ( [ { path } ] ) => path as string )
+				.filter( path => path.includes( 'ua-queries' ) );
+		await waitFor( () => expect( edgePaths() ).not.toHaveLength( 0 ) );
+		expect(
+			edgePaths().map( path =>
+				Object.fromEntries( new URL( path, 'https://x.test' ).searchParams )
+			)
+		).toEqual( [
+			expect.objectContaining( {
+				template: 'edge-bot-requests-by-url',
+				'urls[0]': '/2026/11/21/hello-world/',
+				granularity: 'day',
+			} ),
+		] );
 	} );
 
 	it( 'leaves the days the rollup has no rows for yet out of the comparison period too', () => {
