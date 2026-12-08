@@ -539,14 +539,17 @@ class View_Token_Request {
 				'https://*.claudemcpcontent.com',
 			)
 		);
-		return array_values(
-			array_filter(
-				$ancestors,
-				function ( $source ) {
-					return is_string( $source ) && (bool) preg_match( "#^('self'|https://(\\*\\.[a-z0-9-]+\\.[a-z0-9.-]+|[a-z0-9.-]+)|http://(localhost|127\\.0\\.0\\.1):(\\*|[0-9]+))$#iD", $source );
-				}
-			)
-		);
+		return array_values( array_filter( $ancestors, array( __CLASS__, 'is_ancestor_source' ) ) );
+	}
+
+	/**
+	 * Whether a filtered frame ancestor is a source expression the CSP can take as is.
+	 *
+	 * @param mixed $source Source expression.
+	 * @return bool
+	 */
+	private static function is_ancestor_source( $source ): bool {
+		return is_string( $source ) && (bool) preg_match( "#^('self'|https://(\\*\\.[a-z0-9-]+\\.[a-z0-9.-]+|[a-z0-9.-]+)|http://(localhost|127\\.0\\.0\\.1):(\\*|[0-9]+))$#iD", $source );
 	}
 
 	/**

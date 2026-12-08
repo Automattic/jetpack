@@ -65,7 +65,7 @@ class View_Token {
 		if ( ! is_int( $iat ) || ! is_int( $exp ) ) {
 			return new WP_Error( 'malformed', 'Malformed view token.' );
 		}
-		$now = $now ?? time();
+		$now ??= time();
 		if ( $iat > $now + self::SKEW ) {
 			return new WP_Error( 'not_yet_valid', 'View token is not valid yet.' );
 		}

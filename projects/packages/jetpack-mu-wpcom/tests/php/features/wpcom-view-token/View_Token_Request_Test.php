@@ -68,7 +68,7 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 	 */
 	private function request( string $uri ): void {
 		$_SERVER['REQUEST_URI']  = $uri;
-		$_SERVER['QUERY_STRING'] = (string) substr( (string) strstr( $uri, '?' ), 1 ); // As the server sets it; wp_parse_url() fails on "///".
+		$_SERVER['QUERY_STRING'] = explode( '?', $uri, 2 )[1] ?? ''; // As the server sets it; wp_parse_url() fails on "///".
 		wp_parse_str( $_SERVER['QUERY_STRING'], $_GET );
 		$_REQUEST = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		View_Token_Request::init();
