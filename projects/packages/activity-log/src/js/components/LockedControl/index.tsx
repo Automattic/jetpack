@@ -43,7 +43,7 @@ export function LockedControl( { name, explanation, ...buttonProps }: LockedCont
 				// `aria-label`, not `label`: `label` would add the button's own tooltip.
 				render={ <Button aria-label={ name } description={ explanation } { ...buttonProps } /> }
 			/>
-			<Popover.Popup>
+			<Popover.Popup positioner={ <Popover.Positioner align="start" /> }>
 				{ /* Hidden but kept: the popup is aria-labelledby its Title. */ }
 				<VisuallyHidden render={ <Popover.Title /> }>{ name }</VisuallyHidden>
 				<Popover.Description>{ explanation }</Popover.Description>
