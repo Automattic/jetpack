@@ -90,11 +90,14 @@ class View_Token_Frame_Script {
 				$config['inspector'] = $inspector;
 			}
 		}
-		$js = (string) file_get_contents( __DIR__ . '/frame.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		printf(
-			"<script id=\"wpcom-view-token-frame\">window.wpcomViewToken=%s;\n%s</script>\n",
-			wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ),
-			$js // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Our own file.
-		);
+		$js   = (string) file_get_contents( __DIR__ . '/frame.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$slot = '/* wpcom-view-token-config */ {}';
+		if ( false === strpos( $js, $slot ) ) {
+			return;
+		}
+		// Passed in rather than set on window, so nothing on the page can read or replace it first.
+		$js = str_replace( $slot, (string) wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ), $js );
+		// Through core, so a site with a nonce-based policy can add its nonce with wp_inline_script_attributes.
+		wp_print_inline_script_tag( $js, array( 'id' => 'wpcom-view-token-frame' ) );
 	}
 }

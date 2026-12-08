@@ -1,10 +1,9 @@
 /*
  * View tokens, the frame side, printed inline. The messages it trades with the app are in README.md.
  */
-( function () {
+( function ( config ) {
 	// eslint-disable-next-line strict -- Printed inline as a classic script, not a module.
 	'use strict';
-	const config = window.wpcomViewToken || {};
 	const TOKEN_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
 	// Take the token out of the address, so links, copies and history don't hold it. Scripts on the page can still
@@ -85,7 +84,9 @@
 		config.state === 'valid' &&
 		config.inspector &&
 		typeof config.inspector.url === 'string' &&
-		config.inspector.url
+		config.inspector.url &&
+		typeof config.inspector.integrity === 'string' &&
+		config.inspector.integrity
 			? config.inspector
 			: null;
 	const capabilities = inspectorConfig
@@ -96,17 +97,22 @@
 	let inspectorLoaded = false;
 	const inspectorListeners = [];
 
+	let bridgeInstalled = false;
 	const ensureInspectorBridge = () => {
-		if ( window.__wpcomViewBridge ) {
+		// A closure flag, as an element with id="__wpcomViewBridge" would make the global look installed.
+		if ( bridgeInstalled ) {
 			return;
 		}
-		window.__wpcomViewBridge = Object.freeze( {
-			post: payload => post( { type: 'inspector', payload } ),
-			onMessage: listener => {
-				if ( typeof listener === 'function' ) {
-					inspectorListeners.push( listener );
-				}
-			},
+		bridgeInstalled = true;
+		Object.defineProperty( window, '__wpcomViewBridge', {
+			value: Object.freeze( {
+				post: payload => post( { type: 'inspector', payload } ),
+				onMessage: listener => {
+					if ( typeof listener === 'function' ) {
+						inspectorListeners.push( listener );
+					}
+				},
+			} ),
 		} );
 	};
 
@@ -120,9 +126,7 @@
 		script.src = inspectorConfig.url;
 		script.crossOrigin = 'anonymous';
 		script.async = true;
-		if ( typeof inspectorConfig.integrity === 'string' && inspectorConfig.integrity ) {
-			script.integrity = inspectorConfig.integrity;
-		}
+		script.integrity = inspectorConfig.integrity;
 		( document.head || document.documentElement ).appendChild( script );
 	};
 
@@ -227,7 +231,7 @@
 			}
 			let url;
 			try {
-				url = new URL( link.getAttribute( 'href' ), location.href );
+				url = new URL( link.getAttribute( 'href' ), document.baseURI );
 			} catch {
 				return;
 			}
@@ -265,7 +269,7 @@
 		true
 	);
 
-	document.addEventListener( 'submit', event => {
+	const addTokenToSubmit = event => {
 		if ( event.defaultPrevented || ! token ) {
 			return;
 		}
@@ -277,7 +281,13 @@
 				? submitter.getAttribute( 'form' + name )
 				: form.getAttribute( name );
 		const submitterAction = submitter ? submitter.getAttribute( 'formaction' ) : null;
-		const target = ( effective( 'target' ) || '' ).trim().toLowerCase();
+		const base = document.querySelector( 'base[target]' );
+		const declaredTarget = effective( 'target' );
+		const target = (
+			declaredTarget !== null ? declaredTarget : ( base && base.getAttribute( 'target' ) ) || ''
+		)
+			.trim()
+			.toLowerCase();
 		if ( target && target !== '_self' ) {
 			return;
 		}
@@ -322,6 +332,18 @@
 				}
 			}, 0 );
 		}
+	};
+	document.addEventListener( 'submit', event => {
+		// Last in line, as for links, so the page's own submit handlers never see the token.
+		window.addEventListener(
+			'submit',
+			late => {
+				if ( late === event ) {
+					addTokenToSubmit( event );
+				}
+			},
+			{ once: true }
+		);
 	} );
 
 	reloadHandler = preserveScroll => {
@@ -385,4 +407,4 @@
 	} );
 	window.addEventListener( 'popstate', reportPage );
 	window.addEventListener( 'hashchange', reportPage );
-} )();
+} )( /* wpcom-view-token-config */ {} );

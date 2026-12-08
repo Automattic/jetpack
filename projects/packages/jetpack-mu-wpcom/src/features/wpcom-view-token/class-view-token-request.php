@@ -81,6 +81,7 @@ class View_Token_Request {
 			add_action( 'send_headers', array( __CLASS__, 'clear_cookie' ), PHP_INT_MAX );
 		}
 		// phpcs:enable
+		self::scrub_cookie();
 
 		if ( null === self::$raw ) {
 			// History entries don't keep the token, so the back button in a cookieless frame lands here.
@@ -393,22 +394,44 @@ class View_Token_Request {
 	}
 
 	/**
+	 * Hides the token cookie from everything after us, which only ever needs the result.
+	 */
+	private static function scrub_cookie(): void {
+		unset( $_COOKIE[ self::COOKIE ] );
+		if ( isset( $_SERVER['HTTP_COOKIE'] ) && is_string( $_SERVER['HTTP_COOKIE'] ) ) {
+			$_SERVER['HTTP_COOKIE'] = implode(
+				'; ',
+				array_filter(
+					array_map( 'trim', explode( ';', $_SERVER['HTTP_COOKIE'] ) ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Rewritten in place, never output.
+					function ( $pair ) {
+						return '' !== $pair && self::COOKIE !== trim( explode( '=', $pair, 2 )[0] );
+					}
+				)
+			);
+		}
+	}
+
+	/**
 	 * Whether a host is one of this site's own (home or siteurl). Atomic sites only serve their primary domain.
 	 *
 	 * @param string $host Host, maybe with a port.
 	 * @return bool
 	 */
 	private static function own_host( string $host ): bool {
-		$host = (string) preg_replace( '/:\d+$/', '', strtolower( $host ) );
+		// Browsers leave out the default port, so any other port must be the one home or siteurl names.
+		$host = (string) preg_replace( '/:(80|443)$/', '', strtolower( $host ) );
+		if ( '' === $host ) {
+			return false;
+		}
+		$own = array();
 		// On Simple, siteurl is the *.wordpress.com address that WordPress.com keeps framed token requests on.
-		return in_array(
-			$host,
-			array(
-				strtolower( (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_HOST ) ),
-				strtolower( (string) wp_parse_url( (string) get_option( 'siteurl' ), PHP_URL_HOST ) ),
-			),
-			true
-		);
+		foreach ( array( 'home', 'siteurl' ) as $option ) {
+			$parts = wp_parse_url( (string) get_option( $option ) );
+			if ( is_array( $parts ) && ! empty( $parts['host'] ) ) {
+				$own[] = strtolower( $parts['host'] ) . ( empty( $parts['port'] ) || in_array( (int) $parts['port'], array( 80, 443 ), true ) ? '' : ':' . (int) $parts['port'] );
+			}
+		}
+		return in_array( $host, $own, true );
 	}
 
 	/**
@@ -575,14 +598,11 @@ class View_Token_Request {
 		 *
 		 * @since $$next-version$$
 		 *
-		 * @param string $integrity SRI integrity value (e.g. sha384-...), or ''.
+		 * @param string $integrity SRI integrity value (e.g. sha384-...). Required: without it the inspector stays off.
 		 */
 		$integrity = (string) apply_filters( 'wpcom_view_token_inspector_integrity', '' );
 		$integrity = trim( (string) preg_replace( '/\s+/', ' ', $integrity ) );
-		if ( '' === $integrity ) {
-			return array( 'url' => $url );
-		}
-		// A hash we can't pass on must not leave the script running unchecked, so it disables the inspector.
+		// The script runs on the owner's page, so it never loads without a hash to check it against.
 		$hash = '(?:sha256|sha384|sha512)-[A-Za-z0-9+\/]+=*';
 		if ( ! preg_match( '/^' . $hash . '(?: ' . $hash . ')*$/D', $integrity ) ) {
 			return array();
@@ -611,24 +631,30 @@ class View_Token_Request {
 			if ( 0 !== stripos( $line, 'Content-Security-Policy:' ) ) {
 				continue;
 			}
-			$directives = array_map( 'trim', explode( ';', substr( $line, strlen( 'Content-Security-Policy:' ) ) ) );
-			foreach ( $directives as $i => $directive ) {
-				if ( preg_match( '/^frame-ancestors(\s|$)/i', $directive ) ) {
-					$sources          = preg_split( '/\s+/', trim( substr( $directive, strlen( 'frame-ancestors' ) ) ), -1, PREG_SPLIT_NO_EMPTY );
-					$sources          = array_filter(
-						$sources,
-						function ( $source ) {
-							return "'none'" !== strtolower( $source );
-						}
-					);
-					$directives[ $i ] = 'frame-ancestors ' . implode( ' ', array_unique( array_merge( $sources, $ancestors ) ) );
-					$merged           = true;
+			// One header can carry several policies, separated by commas, and each is enforced on its own.
+			foreach ( explode( ',', substr( $line, strlen( 'Content-Security-Policy:' ) ) ) as $policy ) {
+				$directives = array_map( 'trim', explode( ';', $policy ) );
+				foreach ( $directives as $i => $directive ) {
+					if ( preg_match( '/^frame-ancestors(\s|$)/i', $directive ) ) {
+						$sources          = preg_split( '/\s+/', trim( substr( $directive, strlen( 'frame-ancestors' ) ) ), -1, PREG_SPLIT_NO_EMPTY );
+						$sources          = array_filter(
+							$sources,
+							function ( $source ) {
+								return "'none'" !== strtolower( $source );
+							}
+						);
+						$directives[ $i ] = 'frame-ancestors ' . implode( ' ', array_unique( array_merge( $sources, $ancestors ) ) );
+						$merged           = true;
+					}
+				}
+				if ( '' !== $script_origin ) {
+					$directives = self::allow_script_origin( $directives, $script_origin );
+				}
+				$policy = implode( '; ', array_filter( $directives, 'strlen' ) );
+				if ( '' !== $policy ) {
+					$policies[] = $policy;
 				}
 			}
-			if ( '' !== $script_origin ) {
-				$directives = self::allow_script_origin( $directives, $script_origin );
-			}
-			$policies[] = implode( '; ', array_filter( $directives, 'strlen' ) );
 		}
 		if ( ! $merged ) {
 			$policies[] = 'frame-ancestors ' . implode( ' ', $ancestors );
@@ -637,7 +663,8 @@ class View_Token_Request {
 	}
 
 	/**
-	 * Adds an origin to the directive a policy applies to script elements: script-src-elem, then script-src, then default-src.
+	 * Allows an origin for script elements only, in a script-src-elem copied from the directive that applies to them.
+	 * Widening script-src or default-src would also open workers, inline handlers, fetches and the rest.
 	 *
 	 * @param string[] $directives    One policy's directives.
 	 * @param string   $script_origin https:// origin to allow.
@@ -649,14 +676,19 @@ class View_Token_Request {
 				if ( ! preg_match( '/^' . $name . '(\s|$)/i', $directive ) ) {
 					continue;
 				}
-				$sources          = preg_split( '/\s+/', trim( substr( $directive, strlen( $name ) ) ), -1, PREG_SPLIT_NO_EMPTY );
-				$sources          = array_filter(
+				$sources = preg_split( '/\s+/', trim( substr( $directive, strlen( $name ) ) ), -1, PREG_SPLIT_NO_EMPTY );
+				$sources = array_filter(
 					$sources,
 					function ( $source ) {
 						return "'none'" !== strtolower( $source );
 					}
 				);
-				$directives[ $i ] = $name . ' ' . implode( ' ', array_unique( array_merge( $sources, array( $script_origin ) ) ) );
+				$elem    = 'script-src-elem ' . implode( ' ', array_unique( array_merge( $sources, array( $script_origin ) ) ) );
+				if ( 'script-src-elem' === $name ) {
+					$directives[ $i ] = $elem;
+				} else {
+					$directives[] = $elem;
+				}
 				return $directives;
 			}
 		}

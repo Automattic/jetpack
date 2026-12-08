@@ -238,8 +238,9 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 		$html = $this->printed_page_scripts();
 
 		$this->assertSame( 1, substr_count( $html, 'id="wpcom-view-token-frame"' ) );
-		$this->assertMatchesRegularExpression( '/window\.wpcomViewToken=(\{.*?\});\n/', $html );
-		preg_match( '/window\.wpcomViewToken=(\{.*?\});\n/', $html, $matches );
+		$this->assertStringNotContainsString( 'wpcomViewToken', $html );
+		$this->assertMatchesRegularExpression( '/\} \)\( (\{.*\}) \);\s*<\/script>/s', $html );
+		preg_match( '/\} \)\( (\{.*\}) \);\s*<\/script>/s', $html, $matches );
 		$config = (array) json_decode( $matches[1], true );
 		$this->assertSame( $expected, $config['state'] );
 		$this->assertContains( 'https://claude.ai', $config['allowedHosts'] );
@@ -291,10 +292,14 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 	public function test_cookie_only_for_in_frame_navigation( array $headers, bool $expected, bool $cleared ) {
 		unset( $_SERVER['HTTP_SEC_FETCH_DEST'] );
 		$_COOKIE[ View_Token_Request::COOKIE ] = self::mint();
+		$_SERVER['HTTP_COOKIE']                = 'a=1; ' . View_Token_Request::COOKIE . '=' . $_COOKIE[ View_Token_Request::COOKIE ] . '; b=2';
 		$_SERVER                               = array_merge( $_SERVER, $headers );
 		$this->request( '/about/' );
 		$this->assertSame( $expected, View_Token_Request::is_valid() );
 		$this->assertSame( $cleared, false !== has_action( 'send_headers', array( View_Token_Request::class, 'clear_cookie' ) ) );
+		// Read or not, nothing after us sees it.
+		$this->assertArrayNotHasKey( View_Token_Request::COOKIE, $_COOKIE );
+		$this->assertSame( 'a=1; b=2', $_SERVER['HTTP_COOKIE'] );
 	}
 
 	/**
@@ -390,12 +395,31 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A token for another host the site doesn't own is ignored.
+	 * A token counts only on the site's own host, on the port its address names.
+	 *
+	 * @param string $host     Host header.
+	 * @param bool   $expected Whether the token counts.
+	 * @dataProvider provide_hosts
 	 */
-	public function test_token_ignored_on_another_host() {
-		$_SERVER['HTTP_HOST'] = 'public-api.wordpress.com';
+	#[DataProvider( 'provide_hosts' )]
+	public function test_token_only_on_the_sites_own_host( string $host, bool $expected ) {
+		$_SERVER['HTTP_HOST'] = $host;
 		$this->request( '/?wpcom_view_token=abc.def' );
-		$this->assertFalse( View_Token_Request::has_token() );
+		$this->assertSame( $expected, View_Token_Request::has_token() );
+	}
+
+	/**
+	 * Host headers and whether a token counts on them.
+	 *
+	 * @return array
+	 */
+	public static function provide_hosts(): array {
+		return array(
+			'own host'     => array( 'example.wpcomstaging.com', true ),
+			'default port' => array( 'example.wpcomstaging.com:443', true ),
+			'another port' => array( 'example.wpcomstaging.com:8443', false ),
+			'another host' => array( 'public-api.wordpress.com', false ),
+		);
 	}
 
 	/**
@@ -460,6 +484,7 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 			'none'                => array( array( "Content-Security-Policy: frame-ancestors 'none'; img-src *" ), array( 'frame-ancestors https://claude.ai; img-src *' ) ),
 			'existing ancestors'  => array( array( "Content-Security-Policy: frame-ancestors 'self'" ), array( "frame-ancestors 'self' https://claude.ai" ) ),
 			'report-only ignored' => array( array( "Content-Security-Policy-Report-Only: frame-ancestors 'none'" ), array( 'frame-ancestors https://claude.ai' ) ),
+			'two in one header'   => array( array( "Content-Security-Policy: default-src 'self', frame-ancestors 'none'" ), array( "default-src 'self'", 'frame-ancestors https://claude.ai' ) ),
 		);
 	}
 
@@ -484,7 +509,7 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The inspector loads only from WordPress.com static hosts, and a bad integrity value disables it.
+	 * The inspector loads only from WordPress.com static hosts, and a missing or bad integrity value disables it.
 	 *
 	 * @param string $url       Filtered URL.
 	 * @param string $integrity Filtered integrity.
@@ -510,7 +535,7 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 		return array(
 			'off'                 => array( '', '', array() ),
 			'another host'        => array( 'https://evil.example/inspector.js', '', array() ),
-			'no integrity'        => array( $url, '', array( 'url' => $url ) ),
+			'no integrity'        => array( $url, '', array() ),
 			'one hash'            => array(
 				$url,
 				'sha384-abc123+/==',
@@ -554,9 +579,10 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_script_policies(): array {
 		return array(
-			'script-src'           => array( "script-src 'self'; frame-ancestors 'self'", array( "script-src 'self' https://s0.wp.com; frame-ancestors 'self' https://claude.ai" ) ),
+			'script-src'           => array( "script-src 'self'; frame-ancestors 'self'", array( "script-src 'self'; frame-ancestors 'self' https://claude.ai; script-src-elem 'self' https://s0.wp.com" ) ),
+			'script-src none'      => array( "script-src 'none'", array( "script-src 'none'; script-src-elem https://s0.wp.com", 'frame-ancestors https://claude.ai' ) ),
 			'script-src-elem wins' => array( "script-src 'self'; script-src-elem 'self'", array( "script-src 'self'; script-src-elem 'self' https://s0.wp.com", 'frame-ancestors https://claude.ai' ) ),
-			'default-src fallback' => array( "default-src 'self'", array( "default-src 'self' https://s0.wp.com", 'frame-ancestors https://claude.ai' ) ),
+			'default-src fallback' => array( "default-src 'self'", array( "default-src 'self'; script-src-elem 'self' https://s0.wp.com", 'frame-ancestors https://claude.ai' ) ),
 			'no script limit'      => array( "img-src 'self'", array( "img-src 'self'", 'frame-ancestors https://claude.ai' ) ),
 		);
 	}
