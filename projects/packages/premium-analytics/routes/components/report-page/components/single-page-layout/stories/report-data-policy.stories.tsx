@@ -2,8 +2,9 @@
  * External dependencies
  */
 import {
+	datePolicyFromDataPolicy,
 	ReportScopeProvider,
-	reportScopeFromDataPolicy,
+	reportScopeFromDatePolicy,
 	type LockableInterval,
 	type ReportDataPolicy,
 } from '@jetpack-premium-analytics/data';
@@ -70,7 +71,7 @@ function ReportDataPolicyStory( {
 		[ upsellDescription, supportUrl, upgradeUrl ]
 	);
 	const reportScope = useMemo(
-		() => reportScopeFromDataPolicy( policy, timeZone, upsell ),
+		() => reportScopeFromDatePolicy( datePolicyFromDataPolicy( policy, timeZone ), upsell ),
 		[ policy, timeZone, upsell ]
 	);
 
@@ -104,9 +105,10 @@ const meta: Meta< typeof ReportDataPolicyStory > = {
 				component:
 					'A report page that reflects a data policy, which says what the data of a report ' +
 					'offers: its history, its intervals and its comparison. ' +
-					'`reportScopeFromDataPolicy()` turns it into what the report scope carries, and ' +
-					'the controls read it from there. This page draws no interval control, so its ' +
-					'locked intervals show in the scope only.',
+					'`datePolicyFromDataPolicy()` turns it into a date policy, ' +
+					'`reportScopeFromDatePolicy()` puts that in the report scope, and the controls ' +
+					'read it from there. This page draws no interval control, so its locked ' +
+					'intervals show in the scope only.',
 			},
 		},
 	},

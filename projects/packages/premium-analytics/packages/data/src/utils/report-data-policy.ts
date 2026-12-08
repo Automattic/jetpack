@@ -2,16 +2,19 @@
  * External dependencies
  */
 import {
-	computePrimaryRange,
-	MENU_SURFACE_PRESETS_WITH_ALL_TIME,
+	PRESET_LAST_30_DAYS,
+	PRESET_LAST_365_DAYS,
+	PRESET_LAST_7_DAYS,
+	PRESET_LAST_90_DAYS,
+	PRESET_TODAY,
 	toLocalTZ,
-	type QuickSurfacePresetId,
 } from '@jetpack-premium-analytics/datetime';
 import { startOfDay, subDays } from 'date-fns';
 /**
  * Internal dependencies
  */
 import { NO_LOCKED_INTERVALS, type LockableInterval } from './interval';
+import { presetsStartingBefore, type StatsDatePolicy } from './stats-date-policy';
 import type { DateLimitUpsellCopy, ReportScope } from '../providers/report-scope';
 
 /**
@@ -45,64 +48,78 @@ export type ReportDataPolicy = {
 	comparison?: false;
 };
 
-/**
- * The periods a window locks: the ones that start before its first day.
- *
- * @param earliestDate - The first day the window shows.
- * @param timeZone     - The site's reporting timezone.
- * @return The locked presets.
- */
-export function presetsStartingBefore(
-	earliestDate: Date,
-	timeZone: string
-): QuickSurfacePresetId[] {
-	return MENU_SURFACE_PRESETS_WITH_ALL_TIME.filter( id => {
-		const from = computePrimaryRange( id, timeZone )?.from;
+// Where a window outside the history lands: the longest of these the history still shows.
+const HISTORY_FALLBACK_PRESETS = [
+	PRESET_LAST_365_DAYS,
+	PRESET_LAST_90_DAYS,
+	PRESET_LAST_30_DAYS,
+	PRESET_LAST_7_DAYS,
+] as const;
 
-		return ! from || from < earliestDate;
-	} );
+/**
+ * The date policy a data policy sets, which the date controls and the route guards both read.
+ *
+ * @param policy   - The policy; none sets no limit.
+ * @param timeZone - The site's reporting timezone.
+ * @return The date policy.
+ */
+export function datePolicyFromDataPolicy(
+	policy: ReportDataPolicy | null | undefined,
+	timeZone: string
+): StatsDatePolicy {
+	const { history, intervals, comparison } = policy ?? {};
+	const lockedIntervals = intervals?.locked ?? NO_LOCKED_INTERVALS;
+	const offersComparison = comparison !== false;
+
+	if ( ! history ) {
+		return { lockedPresetIds: [], lockedIntervals, offersComparison };
+	}
+
+	// A history shorter than a day fails closed, to today, rather than opening every date.
+	const days = Math.max( 1, Math.floor( history.days ) || 1 );
+	const today = startOfDay( toLocalTZ( undefined, timeZone ) );
+	const earliestDate = startOfDay( subDays( today, days - 1 ) );
+	const lockedPresetIds = presetsStartingBefore( earliestDate, timeZone );
+
+	return {
+		earliestDate,
+		lockedPresetIds,
+		fallbackPresetId:
+			HISTORY_FALLBACK_PRESETS.find( id => ! lockedPresetIds.includes( id ) ) ?? PRESET_TODAY,
+		lockedIntervals,
+		offersComparison,
+	};
 }
 
 /**
- * How a report scope reflects a data policy.
+ * How a report scope reflects a date policy.
  *
- * @param policy           - The policy; none sets no limit.
- * @param timeZone         - The site's reporting timezone.
- * @param upsell           - The copy beside what the policy withholds.
- * @param upsell.history   - Beside the periods the history locks.
+ * @param datePolicy       - The date policy.
+ * @param upsell           - The copy beside what the policy locks.
+ * @param upsell.history   - Beside the locked periods.
  * @param upsell.intervals - Beside the locked intervals.
  * @return The scope's date limits, and whether it offers a comparison.
  */
-export function reportScopeFromDataPolicy(
-	policy: ReportDataPolicy | null | undefined,
-	timeZone: string,
+export function reportScopeFromDatePolicy(
+	datePolicy: StatsDatePolicy,
 	upsell: { history?: DateLimitUpsellCopy; intervals?: DateLimitUpsellCopy } = {}
 ): Pick< ReportScope, 'dateLimits' | 'offersComparison' > {
-	const { history, intervals, comparison } = policy ?? {};
-	const offersComparison = comparison !== false;
+	const { earliestDate, lockedPresetIds, lockedIntervals, offersComparison } = datePolicy;
+	const limitsWindow = !! datePolicy.fallbackPresetId;
+	const locksIntervals = lockedIntervals.length > 0;
 
-	if ( ! history && ! intervals ) {
+	if ( ! limitsWindow && ! locksIntervals ) {
 		return { offersComparison };
-	}
-
-	let earliestDate: Date | undefined;
-
-	if ( history ) {
-		// A history shorter than a day fails closed, to today, rather than opening every date.
-		const days = Math.max( 1, Math.floor( history.days ) || 1 );
-		const today = startOfDay( toLocalTZ( undefined, timeZone ) );
-
-		earliestDate = startOfDay( subDays( today, days - 1 ) );
 	}
 
 	return {
 		offersComparison,
 		dateLimits: {
 			earliestDate,
-			lockedPresetIds: earliestDate ? presetsStartingBefore( earliestDate, timeZone ) : [],
-			lockedIntervals: intervals?.locked ?? NO_LOCKED_INTERVALS,
-			upsell: history ? upsell.history : undefined,
-			intervalUpsell: intervals ? upsell.intervals : undefined,
+			lockedPresetIds,
+			lockedIntervals,
+			upsell: limitsWindow ? upsell.history : undefined,
+			intervalUpsell: locksIntervals ? upsell.intervals : undefined,
 		},
 	};
 }

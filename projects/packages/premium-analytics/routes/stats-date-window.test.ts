@@ -6,6 +6,7 @@ import { dispatch } from '@wordpress/data';
 import { store as preferencesStore } from '@wordpress/preferences';
 import {
 	DASHBOARD_PREFERENCES_SCOPE,
+	datePolicyFromDataPolicy,
 	getStatsDatePolicy,
 	setSectionOrder,
 } from '@jetpack-premium-analytics/data';
@@ -63,6 +64,40 @@ describe( 'limitStatsDateSearch', () => {
 
 		expect( limited ).toBeDefined();
 		expect( limited ).not.toHaveProperty( 'step' );
+	} );
+
+	it( 'moves a window a data policy leaves outside its history', () => {
+		const requested = {
+			preset: 'last-90-days',
+			from: '2026-07-18',
+			to: '2026-10-15',
+			interval: 'day',
+		};
+		const policy = datePolicyFromDataPolicy( { history: { days: 30 } }, 'UTC' );
+
+		expect( limitStatsDateSearch( requested, policy, { requested } ) ).toMatchObject( {
+			preset: 'last-30-days',
+			from: '2026-09-16T00:00:00.000+00:00',
+		} );
+	} );
+
+	it( 'drops the comparison a data policy withholds and keeps the window', () => {
+		const requested = {
+			preset: 'last-90-days',
+			from: '2026-07-18',
+			to: '2026-10-15',
+			interval: 'day',
+			comp: '1',
+			compare_from: '2026-04-19',
+			compare_to: '2026-07-17',
+		};
+		const limited = limitStatsDateSearch(
+			requested,
+			datePolicyFromDataPolicy( { comparison: false }, 'UTC' )
+		);
+
+		expect( limited ).toMatchObject( { preset: 'last-90-days', from: '2026-07-18' } );
+		expect( limited ).not.toHaveProperty( 'comp' );
 	} );
 } );
 

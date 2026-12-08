@@ -142,7 +142,11 @@ export {
 	type PromoPlacement,
 } from './utils/promos';
 export { getStatsCheckoutUrl } from './utils/stats-checkout-url';
-export { reportScopeFromDataPolicy, type ReportDataPolicy } from './utils/report-data-policy';
+export {
+	datePolicyFromDataPolicy,
+	reportScopeFromDatePolicy,
+	type ReportDataPolicy,
+} from './utils/report-data-policy';
 export {
 	applyStatsDatePolicy,
 	getPolicyDefaultPreset,

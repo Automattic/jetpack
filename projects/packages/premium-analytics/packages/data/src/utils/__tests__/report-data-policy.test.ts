@@ -5,8 +5,8 @@ import { MENU_SURFACE_PRESETS_WITH_ALL_TIME } from '@jetpack-premium-analytics/d
 /**
  * Internal dependencies
  */
-import { reportScopeFromDataPolicy } from '../report-data-policy';
-import { deriveStatsDatePolicy } from '../stats-date-policy';
+import { datePolicyFromDataPolicy, reportScopeFromDatePolicy } from '../report-data-policy';
+import { deriveStatsDatePolicy, OPEN_DATE_POLICY } from '../stats-date-policy';
 
 jest.mock(
 	'@automattic/jetpack-script-data',
@@ -23,11 +23,9 @@ afterEach( () => {
 	jest.useRealTimers();
 } );
 
-describe( 'reportScopeFromDataPolicy', () => {
+describe( 'datePolicyFromDataPolicy', () => {
 	it.each( [ [ null ], [ {} ] ] )( 'sets no limits for %j', policy => {
-		expect( reportScopeFromDataPolicy( policy, 'UTC', { history: upsell } ) ).toEqual( {
-			offersComparison: true,
-		} );
+		expect( datePolicyFromDataPolicy( policy, 'UTC' ) ).toEqual( OPEN_DATE_POLICY );
 	} );
 
 	it.each( [
@@ -35,10 +33,10 @@ describe( 'reportScopeFromDataPolicy', () => {
 		[ 'America/Los_Angeles', '2026-09-16T07:00:00.000Z' ],
 		[ 'Asia/Tokyo', '2026-09-15T15:00:00.000Z' ],
 	] )( 'opens a 30-day history on its first day in %s', ( timeZone, firstDay ) => {
-		const { dateLimits } = reportScopeFromDataPolicy( { history: { days: 30 } }, timeZone );
-		const lockedPresetIds: readonly string[] = dateLimits?.lockedPresetIds ?? [];
+		const datePolicy = datePolicyFromDataPolicy( { history: { days: 30 } }, timeZone );
+		const lockedPresetIds: readonly string[] = datePolicy.lockedPresetIds;
 
-		expect( dateLimits?.earliestDate?.getTime() ).toBe( Date.parse( firstDay ) );
+		expect( datePolicy.earliestDate?.getTime() ).toBe( Date.parse( firstDay ) );
 		expect(
 			MENU_SURFACE_PRESETS_WITH_ALL_TIME.filter( id => ! lockedPresetIds.includes( id ) )
 		).toEqual( [
@@ -51,41 +49,71 @@ describe( 'reportScopeFromDataPolicy', () => {
 		] );
 	} );
 
-	it( 'draws a 7-day history the way the Stats plan gates do', () => {
+	it( 'sets a 7-day history the way the Stats plan gates do', () => {
 		const stats = deriveStatsDatePolicy( feature => feature === 'recent-7-days', 'Asia/Tokyo' );
-		const { dateLimits } = reportScopeFromDataPolicy( { history: { days: 7 } }, 'Asia/Tokyo' );
+		const declared = datePolicyFromDataPolicy( { history: { days: 7 } }, 'Asia/Tokyo' );
 
-		expect( dateLimits?.earliestDate?.getTime() ).toBe( stats.earliestDate?.getTime() );
-		expect( dateLimits?.lockedPresetIds ).toEqual( stats.lockedPresetIds );
+		expect( declared.earliestDate?.getTime() ).toBe( stats.earliestDate?.getTime() );
+		expect( declared.lockedPresetIds ).toEqual( stats.lockedPresetIds );
+	} );
+
+	it.each( [
+		[ 1, 'today' ],
+		[ 7, 'last-7-days' ],
+		[ 30, 'last-30-days' ],
+		[ 45, 'last-30-days' ],
+		[ 400, 'last-365-days' ],
+	] )( 'lands a window outside a %i-day history on %s', ( days, preset ) => {
+		expect( datePolicyFromDataPolicy( { history: { days } }, 'UTC' ).fallbackPresetId ).toBe(
+			preset
+		);
 	} );
 
 	it.each( [ 0, -3, NaN ] )( 'closes a history of %s days to today', days => {
-		const { dateLimits } = reportScopeFromDataPolicy( { history: { days } }, 'UTC' );
+		const { earliestDate } = datePolicyFromDataPolicy( { history: { days } }, 'UTC' );
 
-		expect( dateLimits?.earliestDate?.getTime() ).toBe( Date.parse( '2026-10-15T00:00:00.000Z' ) );
+		expect( earliestDate?.getTime() ).toBe( Date.parse( '2026-10-15T00:00:00.000Z' ) );
 	} );
 
-	it( 'locks the intervals without touching the periods', () => {
+	it( 'locks the intervals and withholds the comparison without touching the periods', () => {
 		expect(
-			reportScopeFromDataPolicy( { intervals: { locked: [ 'month', 'year' ] } }, 'UTC', {
-				history: upsell,
-				intervals: upsell,
-			} )
+			datePolicyFromDataPolicy(
+				{ intervals: { locked: [ 'month', 'year' ] }, comparison: false },
+				'UTC'
+			)
 		).toEqual( {
-			offersComparison: true,
-			dateLimits: {
-				lockedPresetIds: [],
-				lockedIntervals: [ 'month', 'year' ],
-				intervalUpsell: upsell,
-			},
+			lockedPresetIds: [],
+			lockedIntervals: [ 'month', 'year' ],
+			offersComparison: false,
+		} );
+	} );
+} );
+
+describe( 'reportScopeFromDatePolicy', () => {
+	const upsells = { history: upsell, intervals: upsell };
+
+	it( 'carries no date limits for a policy that only withholds the comparison', () => {
+		const datePolicy = datePolicyFromDataPolicy( { comparison: false }, 'UTC' );
+
+		expect( reportScopeFromDatePolicy( datePolicy, upsells ) ).toEqual( {
+			offersComparison: false,
 		} );
 	} );
 
-	it( 'withholds the comparison and shows the upsell beside the locked periods', () => {
-		expect(
-			reportScopeFromDataPolicy( { history: { days: 30 }, comparison: false }, 'UTC', {
-				history: upsell,
-			} )
-		).toMatchObject( { offersComparison: false, dateLimits: { upsell } } );
+	it( 'shows each upsell only beside what the policy locks', () => {
+		const history = datePolicyFromDataPolicy( { history: { days: 30 } }, 'UTC' );
+		const intervals = datePolicyFromDataPolicy( { intervals: { locked: [ 'year' ] } }, 'UTC' );
+
+		expect( reportScopeFromDatePolicy( history, upsells ).dateLimits ).toEqual( {
+			earliestDate: history.earliestDate,
+			lockedPresetIds: history.lockedPresetIds,
+			lockedIntervals: [],
+			upsell,
+		} );
+		expect( reportScopeFromDatePolicy( intervals, upsells ).dateLimits ).toEqual( {
+			lockedPresetIds: [],
+			lockedIntervals: [ 'year' ],
+			intervalUpsell: upsell,
+		} );
 	} );
 } );
