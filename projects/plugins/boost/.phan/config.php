@@ -17,7 +17,7 @@ return make_phan_config(
 		'exclude_file_regex' => array(
 			// Testing mocks
 			'tests/php/mocks/',
-			// CI analyses an unbuilt checkout, so the generated wp-build PHP is absent there.
+			// CI analyzes an unbuilt checkout, so the generated wp-build PHP is absent there.
 			// Exclude it locally too, or the `function_exists()` guards that reference it read as
 			// unused suppressions on a built checkout only.
 			'build/',
