@@ -202,29 +202,6 @@ class Jetpack_Post_By_Email {
 	}
 
 	/**
-	 * Ask WordPress.com whether the current user has a Post by Email address.
-	 *
-	 * @since $$next-version$$
-	 *
-	 * @return bool|WP_Error A WP_Error when WordPress.com doesn't answer.
-	 */
-	public function has_post_by_email_address() {
-		$xml = $this->init_rest_connection();
-
-		$xml->query( 'jetpack.getPostByEmailAddress' );
-
-		if ( $xml->isError() ) {
-			return new WP_Error(
-				'jetpack_post_by_email_address_data_unavailable',
-				__( 'Unable to check the Post by Email address. Please try again later.', 'jetpack' ),
-				array( 'status' => 503 )
-			);
-		}
-
-		return ! empty( $xml->getResponse() );
-	}
-
-	/**
 	 * Process the REST API request to modify the "Post by Email" settings.
 	 *
 	 * @param string $action Allowed values: 'create', 'regenerate', 'delete'.

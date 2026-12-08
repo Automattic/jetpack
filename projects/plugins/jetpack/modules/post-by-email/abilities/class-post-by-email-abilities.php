@@ -70,7 +70,7 @@ class Post_By_Email_Abilities extends Registrar {
 		return array(
 			'jetpack-post-by-email/create-address' => array(
 				'label'               => __( 'Create a Post by Email address', 'jetpack' ),
-				'description'         => 'Turn on, or enable, Post by Email for the current user by creating their secret email address; they can then publish posts by sending an email to it. Also replaces (regenerates, resets) a leaked address when `replace_existing` is true: the old address stops working at once and cannot be restored, so confirm with the user first. Without `replace_existing`, a user who already has an address keeps it and `status` is `unchanged`. Acts only on the current user\'s own address. The address is a secret and is not returned: send the user to `profile_url` (Users > Profile > Post by Email) to see it. The user\'s account must be linked to WordPress.com. To turn Post by Email off, use jetpack-post-by-email/delete-address.',
+				'description'         => 'Turn on, or enable, Post by Email for the current user by creating their secret email address; they can then publish posts by sending an email to it. Also replaces (regenerates, resets) a leaked address when `replace_existing` is true: the old address stops working at once and cannot be restored, so confirm with the user first. Without `replace_existing`, a user who already has an address keeps it and `status` is `unchanged`. Acts only on the current user\'s own address. The address is a secret and is not returned: send the user to `profile_url` (Users > Profile > Post by Email) to see it. The current user must be connected to WordPress.com. To turn Post by Email off, use jetpack-post-by-email/delete-address.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -109,7 +109,7 @@ class Post_By_Email_Abilities extends Registrar {
 			),
 			'jetpack-post-by-email/delete-address' => array(
 				'label'               => __( 'Delete a Post by Email address', 'jetpack' ),
-				'description'         => 'Turn off, or disable, Post by Email for the current user by deleting their secret email address. Emails sent to it are no longer published, and the address cannot be restored: a later jetpack-post-by-email/create-address call makes a different one. Confirm with the user first. `deleted` is false when the user had no address. Acts only on the current user\'s own address. The user\'s account must be linked to WordPress.com. To replace a leaked address in one step, use jetpack-post-by-email/create-address with `replace_existing` instead.',
+				'description'         => 'Turn off, or disable, Post by Email for the current user by deleting their secret email address. Emails sent to it are no longer published, and the address cannot be restored: a later jetpack-post-by-email/create-address call makes a different one. Confirm with the user first. `deleted` is false when the user had no address. Acts only on the current user\'s own address. The current user must be connected to WordPress.com. To replace a leaked address in one step, use jetpack-post-by-email/create-address with `replace_existing` instead.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -159,7 +159,7 @@ class Post_By_Email_Abilities extends Registrar {
 		}
 
 		$status = 'unchanged';
-		if ( ! $has_address || ! empty( $input['replace_existing'] ) ) {
+		if ( ! $has_address || rest_sanitize_boolean( $input['replace_existing'] ?? false ) ) {
 			$action = $has_address ? 'regenerate' : 'create';
 			$result = \Jetpack_Post_By_Email::init()->process_api_request( $action );
 			if ( ! is_string( $result ) ) {
@@ -201,20 +201,29 @@ class Post_By_Email_Abilities extends Registrar {
 	 * @return bool|\WP_Error
 	 */
 	private static function has_address() {
-		$post_by_email = \Jetpack_Post_By_Email::init();
-		if ( ! $post_by_email->check_user_connection() ) {
+		if ( ! \Jetpack_Post_By_Email::init()->check_user_connection() ) {
 			return new \WP_Error(
-				'jetpack_post_by_email_user_not_connected',
+				'jetpack_post_by_email_not_connected',
 				sprintf(
 					/* translators: %s: link to the user's profile screen. */
-					__( 'Post by Email needs this user account to be linked to WordPress.com. The user can link it from their profile: %s', 'jetpack' ),
+					__( 'The current user is not connected to WordPress.com. They can connect from their profile, then retry: %s', 'jetpack' ),
 					self::get_profile_url()
 				),
 				array( 'status' => 403 )
 			);
 		}
 
-		return $post_by_email->has_post_by_email_address();
+		$xml = new \Jetpack_IXR_Client( array( 'user_id' => get_current_user_id() ) );
+		$xml->query( 'jetpack.getPostByEmailAddress' );
+		if ( $xml->isError() ) {
+			return new \WP_Error(
+				'jetpack_post_by_email_address_data_unavailable',
+				__( 'Unable to check the Post by Email address. Please try again later.', 'jetpack' ),
+				array( 'status' => 503 )
+			);
+		}
+
+		return ! empty( $xml->getResponse() );
 	}
 
 	/**

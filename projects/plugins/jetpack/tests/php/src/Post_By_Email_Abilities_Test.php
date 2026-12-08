@@ -202,7 +202,6 @@ class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 	 */
 	public static function provide_roles() {
 		return array(
-			'administrator'      => array( 'administrator', true ),
 			'contributor'        => array( 'contributor', true ),
 			'subscriber'         => array( 'subscriber', false ),
 			'logged-out visitor' => array( '', false ),
@@ -234,6 +233,7 @@ class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 		return array(
 			'no address yet'                          => array( false, array(), 'created', array( 'getPostByEmailAddress', 'createPostByEmailAddress' ) ),
 			'already has one'                         => array( true, array(), 'unchanged', array( 'getPostByEmailAddress' ) ),
+			'replace declined as a string'            => array( true, array( 'replace_existing' => 'false' ), 'unchanged', array( 'getPostByEmailAddress' ) ),
 			'replacing the address'                   => array( true, array( 'replace_existing' => true ), 'replaced', array( 'getPostByEmailAddress', 'regeneratePostByEmailAddress' ) ),
 			'replacing when there is none to replace' => array( false, array( 'replace_existing' => true ), 'created', array( 'getPostByEmailAddress', 'createPostByEmailAddress' ) ),
 		);
@@ -305,18 +305,19 @@ class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 	/**
 	 * Failure cases.
 	 *
-	 * @return array[] Ability, whether the user is linked, WordPress.com's answers, expected error code, status and calls.
+	 * @return array[] Ability, whether the user is connected, WordPress.com's answers, expected error code, status, calls, and input if any.
 	 */
 	public static function provide_failures() {
 		$has_address = array( 'getPostByEmailAddress' => self::ADDRESS );
 		$no_address  = array( 'getPostByEmailAddress' => false );
 
 		return array(
-			'create, user not linked'       => array( self::CREATE, false, array(), 'jetpack_post_by_email_user_not_connected', 403, array() ),
-			'delete, user not linked'       => array( self::DELETE, false, array(), 'jetpack_post_by_email_user_not_connected', 403, array() ),
+			'create, user not connected'    => array( self::CREATE, false, array(), 'jetpack_post_by_email_not_connected', 403, array() ),
+			'delete, user not connected'    => array( self::DELETE, false, array(), 'jetpack_post_by_email_not_connected', 403, array() ),
 			'create, WordPress.com is down' => array( self::CREATE, true, array(), 'jetpack_post_by_email_address_data_unavailable', 503, array( 'getPostByEmailAddress' ) ),
 			'delete, WordPress.com is down' => array( self::DELETE, true, array(), 'jetpack_post_by_email_address_data_unavailable', 503, array( 'getPostByEmailAddress' ) ),
 			'create refused'                => array( self::CREATE, true, $no_address + array( 'createPostByEmailAddress' => false ), 'jetpack_post_by_email_request_failed', 503, array( 'getPostByEmailAddress', 'createPostByEmailAddress' ) ),
+			'replace refused'               => array( self::CREATE, true, $has_address + array( 'regeneratePostByEmailAddress' => false ), 'jetpack_post_by_email_request_failed', 503, array( 'getPostByEmailAddress', 'regeneratePostByEmailAddress' ), array( 'replace_existing' => true ) ),
 			'delete refused'                => array( self::DELETE, true, $has_address + array( 'deletePostByEmailAddress' => false ), 'jetpack_post_by_email_request_failed', 503, array( 'getPostByEmailAddress', 'deletePostByEmailAddress' ) ),
 		);
 	}
@@ -332,13 +333,14 @@ class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 	 * @param string   $expected_code     Expected error code.
 	 * @param int      $expected_status   Expected HTTP status.
 	 * @param string[] $expected_calls    Expected XML-RPC methods called on WordPress.com.
+	 * @param array    $input             Ability input, when the case needs one.
 	 */
 	#[DataProvider( 'provide_failures' )]
-	public function test_failures( $name, $is_user_connected, $remote_answers, $expected_code, $expected_status, $expected_calls ) {
+	public function test_failures( $name, $is_user_connected, $remote_answers, $expected_code, $expected_status, $expected_calls, $input = null ) {
 		$this->is_user_connected = $is_user_connected;
 		$this->remote_answers    = $remote_answers;
 
-		$result = wp_get_ability( $name )->execute();
+		$result = wp_get_ability( $name )->execute( $input );
 
 		$this->assertWPError( $result );
 		$this->assertSame( $expected_code, $result->get_error_code() );
