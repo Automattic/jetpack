@@ -568,7 +568,7 @@ while [[ $# -gt 0 ]]; do
 			shift
 			;;
 		-s|--step)
-			[[ $2 =~ ^[0-9]$ ]] || usage
+			[[ $2 =~ ^[0-9]+$ ]] || usage
 			CUR_STEP=$2
 			shift 2
 			;;
