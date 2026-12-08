@@ -214,7 +214,7 @@ class Jetpack_AI_Helper {
 	 * @return string
 	 */
 	public static function transient_name_for_ai_assistance_feature( $blog_id ) {
-		return 'jetpack_openai_ai_assistance_feature_' . $blog_id;
+		return 'jetpack_openai_ai_assistance_feature_' . $blog_id . '_' . get_current_user_id();
 	}
 
 	/**
@@ -472,6 +472,14 @@ class Jetpack_AI_Helper {
 
 		// Outside of WPCOM, we need to fetch the data from the site.
 		$blog_id = Jetpack_Options::get_option( 'id' );
+
+		if ( ! ( new Manager() )->is_user_connected() ) {
+			return new WP_Error(
+				'jetpack_ai_user_not_connected',
+				esc_html__( 'Connect your WordPress.com account to use Jetpack AI.', 'jetpack' ),
+				array( 'status' => 403 )
+			);
+		}
 
 		// Try to pick the AI Assistant feature from cache.
 		$transient_name = self::transient_name_for_ai_assistance_feature( $blog_id );

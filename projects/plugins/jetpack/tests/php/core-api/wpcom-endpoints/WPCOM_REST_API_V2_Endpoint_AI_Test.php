@@ -60,8 +60,10 @@ class WPCOM_REST_API_V2_Endpoint_AI_Test extends Jetpack_REST_TestCase {
 		remove_filter( 'jetpack_ai_chat_enabled', '__return_false' );
 		remove_filter( 'jetpack_ai_chat_enabled', '__return_true' );
 		remove_filter( 'pre_http_request', array( $this, 'mock_wpcom_ai_search_response' ) );
+		remove_filter( 'pre_http_request', array( $this, 'mock_wpcom_ai_feature_response' ) );
 		delete_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY );
-		\Jetpack_Options::delete_option( array( 'id', 'blog_token' ) );
+		\Jetpack_Options::delete_option( array( 'id', 'blog_token', 'user_tokens' ) );
+		$this->reset_ai_feature_failed_request();
 		( new \Automattic\Jetpack\Connection\Manager( 'jetpack' ) )->reset_connection_status();
 
 		parent::tear_down();
@@ -155,6 +157,87 @@ class WPCOM_REST_API_V2_Endpoint_AI_Test extends Jetpack_REST_TestCase {
 
 		$this->assertSame( 400, $response->get_status() );
 		$this->assertSame( 'invalid_ask_response', $response->get_data()['code'] );
+	}
+
+	/**
+	 * Stand-in for the wpcom `ai-assistant-feature` response. Answers with
+	 * $mocked_wpcom_response_status and $mocked_wpcom_response_body.
+	 *
+	 * @param false  $preempt A preemptive return value of an HTTP request.
+	 * @param array  $args    HTTP request arguments.
+	 * @param string $url     The request URL.
+	 * @return array|false
+	 */
+	public function mock_wpcom_ai_feature_response( $preempt, $args, $url ) {
+		if ( strpos( $url, 'jetpack-ai/ai-assistant-feature' ) === false ) {
+			return $preempt;
+		}
+		return array(
+			'body'     => wp_json_encode( $this->mocked_wpcom_response_body, JSON_UNESCAPED_SLASHES ),
+			'response' => array( 'code' => $this->mocked_wpcom_response_status ),
+		);
+	}
+
+	/**
+	 * Clear the helper's in-request failure memo, so each simulated page load starts clean.
+	 */
+	private function reset_ai_feature_failed_request() {
+		$property = new ReflectionProperty( 'Jetpack_AI_Helper', 'ai_assistant_failed_request' );
+		$property->setValue( null, null );
+	}
+
+	/**
+	 * Create an editor, connect them to WordPress.com when asked, and log them in.
+	 *
+	 * @param bool $connected Whether to give the user a WordPress.com connection.
+	 * @return int The user ID.
+	 */
+	private function log_in_editor( $connected ) {
+		$user_id = self::factory()->user->create( array( 'role' => 'editor' ) );
+		if ( $connected ) {
+			$tokens             = \Jetpack_Options::get_option( 'user_tokens', array() );
+			$tokens[ $user_id ] = "dummy.usertoken.$user_id";
+			\Jetpack_Options::update_option( 'user_tokens', $tokens );
+		}
+		wp_set_current_user( $user_id );
+		return $user_id;
+	}
+
+	/**
+	 * A user without a WordPress.com connection gets a 403 with a specific code, not a 500.
+	 */
+	public function test_ai_assistant_feature_returns_403_for_user_without_connection() {
+		$this->simulate_connection();
+		$this->log_in_editor( false );
+
+		$this->register_routes_on_fresh_server();
+		$response = $this->server->dispatch( new WP_REST_Request( 'GET', self::BASIC_ROUTE ) );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'jetpack_ai_user_not_connected', $response->get_data()['code'] );
+	}
+
+	/**
+	 * One user's cached error does not reach another user.
+	 */
+	public function test_ai_assistant_feature_cache_is_per_user() {
+		$this->simulate_connection();
+		add_filter( 'pre_http_request', array( $this, 'mock_wpcom_ai_feature_response' ), 10, 3 );
+		$this->register_routes_on_fresh_server();
+
+		$this->log_in_editor( true );
+		$this->mocked_wpcom_response_status = 500;
+		$this->mocked_wpcom_response_body   = array();
+		$response                           = $this->server->dispatch( new WP_REST_Request( 'GET', self::BASIC_ROUTE ) );
+		$this->assertSame( 500, $response->get_status() );
+
+		$this->reset_ai_feature_failed_request();
+		$this->log_in_editor( true );
+		$this->mocked_wpcom_response_status = 200;
+		$this->mocked_wpcom_response_body   = array( 'has-feature' => true );
+		$response                           = $this->server->dispatch( new WP_REST_Request( 'GET', self::BASIC_ROUTE ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertTrue( $response->get_data()['has-feature'] );
 	}
 
 	/**
