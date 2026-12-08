@@ -30,7 +30,7 @@ const COPY = {
 		exclude: {
 			placeholder: __( 'Choose categories to exclude', 'jetpack-newsletter' ),
 			help: __(
-				'Posts in any of these categories or their sub-categories are left out.',
+				'Posts in any of these categories or their sub-categories are left out. Leave empty to leave none out.',
 				'jetpack-newsletter'
 			),
 		},
@@ -44,7 +44,10 @@ const COPY = {
 		},
 		exclude: {
 			placeholder: __( 'Choose tags to exclude', 'jetpack-newsletter' ),
-			help: __( 'Posts with any of these tags are left out.', 'jetpack-newsletter' ),
+			help: __(
+				'Posts with any of these tags are left out. Leave empty to leave none out.',
+				'jetpack-newsletter'
+			),
 		},
 	},
 } as const;
