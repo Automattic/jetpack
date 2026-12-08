@@ -5,12 +5,12 @@ import SeoGenerateMenu from './seo-generate-menu';
 import useSeoStatus from './use-seo-status';
 
 /**
- * The "Generate all" box: pick which SEO fields to generate, then where to send them.
+ * The "Generate all" button: pick which SEO fields to generate, then where to send them.
  *
  * @param {object}  props                 - Component props.
  * @param {string}  props.placement       - Where the panel sits, for Tracks.
  * @param {boolean} props.canUseJetpackAi - Whether Jetpack AI can generate on this site.
- * @return {object} The box.
+ * @return {object} The button and its menu.
  */
 export default function GenerateAllBox( { placement, canUseJetpackAi } ) {
 	const { hasTitle, hasDescription, images } = useSeoStatus();
@@ -41,15 +41,9 @@ export default function GenerateAllBox( { placement, canUseJetpackAi } ) {
 	];
 	const isTicked = field => ! field.isUnavailable && ( choices[ field.feature ] ?? field.isEmpty );
 	const ticked = fields.filter( isTicked ).map( field => field.feature );
-	const isAllFilled = fields.every( field => ! field.isEmpty );
 
 	return (
 		<div className="jetpack-seo-generate-all">
-			<span className="jetpack-seo-generate-all__text">
-				{ isAllFilled
-					? __( 'All fields filled', 'jetpack' )
-					: __( 'Write these for me', 'jetpack' ) }
-			</span>
 			<SeoGenerateMenu
 				features={ ticked }
 				canUseJetpackAi={ canUseJetpackAi }

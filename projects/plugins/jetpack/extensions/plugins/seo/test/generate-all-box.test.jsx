@@ -46,7 +46,6 @@ describe( 'GenerateAllBox', () => {
 		expect( lastMenuProps().features ).toEqual( [ 'seo-title', 'images-alt-text' ] );
 		expect( screen.getByRole( 'checkbox', { name: /SEO description/ } ) ).not.toBeChecked();
 		expect( screen.getByText( '2 of 3 missing' ) ).toBeInTheDocument();
-		expect( screen.getByText( 'Write these for me' ) ).toBeInTheDocument();
 	} );
 
 	it( 'redoes a filled field once it is ticked', async () => {
@@ -77,11 +76,11 @@ describe( 'GenerateAllBox', () => {
 		expect( lastMenuProps().features ).toEqual( [ 'seo-title', 'seo-meta-description' ] );
 	} );
 
-	it( 'says so when there is nothing left to fill', () => {
+	it( 'leaves every field unticked when there is nothing left to fill', () => {
 		mockStatus = { hasTitle: true, hasDescription: true, images: [ true ] };
 		renderBox();
 
-		expect( screen.getByText( 'All fields filled' ) ).toBeInTheDocument();
+		expect( screen.getByText( 'all set' ) ).toBeInTheDocument();
 		expect( lastMenuProps().disabled ).toBe( true );
 	} );
 } );

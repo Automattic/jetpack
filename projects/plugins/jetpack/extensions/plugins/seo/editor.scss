@@ -22,20 +22,14 @@
 }
 
 .jetpack-seo-generate-all {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	padding-block: 8px;
-	// Tighter than the mockup: the sidebar is 280px, not 320px.
-	padding-inline: 12px 4px;
-	border-radius: 8px;
-	background: #eef1fd;
 
-	&__text {
-		font-size: 12px;
-		line-height: 16px;
-		white-space: nowrap;
+	// Doubled selector outranks the button component's own size and colour.
+	.jetpack-ai-generate-menu__trigger.jetpack-ai-generate-menu__trigger {
+		justify-content: center;
+		inline-size: 100%;
+		min-block-size: 40px;
+		border-radius: 8px;
+		background: #eef1fd;
 	}
 
 	&__status {
