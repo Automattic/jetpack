@@ -57,6 +57,8 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 		remove_all_filters( 'wp_redirect' );
 		remove_all_actions( 'send_headers' );
 		remove_all_actions( 'wp_head' );
+		remove_all_actions( 'wp_footer' );
+		View_Token_Frame_Script::reset();
 		View_Token_Request::reset();
 		parent::tear_down();
 	}
@@ -209,6 +211,70 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 		$this->assertFalse( View_Token_Request::is_locked_in_frame() );
 		$this->assertTrue( apply_filters( 'a8c_show_coming_soon_page', true ) );
 		$this->assertTrue( View_Token_Request::is_locked_in_frame() );
+	}
+
+	/**
+	 * A framed page the site isn't locking gets no script, so the script never rides on ordinary framed pages.
+	 */
+	public function test_frame_script_skips_framed_pages_that_are_not_locked() {
+		$this->request( '/about/' );
+		apply_filters( 'a8c_show_coming_soon_page', false );
+		$this->assertSame( '', $this->printed_page_scripts() );
+	}
+
+	/**
+	 * The script goes out once, from wp_head or wp_footer, and tells the app the state without the token itself.
+	 *
+	 * @param string $query    Query string, with any token.
+	 * @param bool   $locked   Whether Coming Soon shows.
+	 * @param string $expected State the app gets.
+	 * @dataProvider provide_frame_script_states
+	 */
+	#[DataProvider( 'provide_frame_script_states' )]
+	public function test_frame_script_reports_the_state_without_the_token( string $query, bool $locked, string $expected ) {
+		$token = str_replace( 'VALID', self::mint(), str_replace( 'EXPIRED', self::mint( time() - 1 ), $query ) );
+		$this->request( '/about/' . $token );
+		apply_filters( 'a8c_show_coming_soon_page', $locked );
+		$html = $this->printed_page_scripts();
+
+		$this->assertSame( 1, substr_count( $html, 'id="wpcom-view-token-frame"' ) );
+		$this->assertMatchesRegularExpression( '/window\.wpcomViewToken=(\{.*?\});\n/', $html );
+		preg_match( '/window\.wpcomViewToken=(\{.*?\});\n/', $html, $matches );
+		$config = json_decode( $matches[1], true );
+		$this->assertSame( $expected, $config['state'] );
+		$this->assertContains( 'https://claude.ai', $config['allowedHosts'] );
+		$this->assertSame( 'valid' === $expected, isset( $config['wp'] ) );
+		if ( '' !== $query ) {
+			$this->assertStringNotContainsString( explode( '=', $token, 2 )[1], $html );
+		}
+	}
+
+	/**
+	 * Requests that print the frame script, and the state each one reports.
+	 *
+	 * @return array
+	 */
+	public static function provide_frame_script_states(): array {
+		return array(
+			'valid token'           => array( '?wpcom_view_token=VALID', false, 'valid' ),
+			'expired token'         => array( '?wpcom_view_token=EXPIRED', true, 'expired' ),
+			'no token, Coming Soon' => array( '', true, 'missing' ),
+		);
+	}
+
+	/**
+	 * Prints from both of the script's hooks, as a template with wp_head() and wp_footer() does.
+	 *
+	 * @return string
+	 */
+	private function printed_page_scripts(): string {
+		ob_start();
+		foreach ( array( 'wp_head', 'wp_footer' ) as $hook ) {
+			if ( false !== has_action( $hook, array( View_Token_Frame_Script::class, 'print_script' ) ) ) {
+				View_Token_Frame_Script::print_script();
+			}
+		}
+		return (string) ob_get_clean();
 	}
 
 	/**
