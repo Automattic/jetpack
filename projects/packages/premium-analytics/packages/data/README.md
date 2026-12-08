@@ -236,6 +236,18 @@ The date options the surface's plan locks, as `DateLimits`: the policy's `locked
 `intervalUpsell` for locked chart intervals, each copy carrying its own `onUpgradeClick`.
 The date controls read it through `useReportScope()`; absent where the host applies no limits.
 
+### `reportScopeFromDataPolicy( policy, timeZone, upsell? )`
+
+Turns a `ReportDataPolicy` into what `ReportScopeProvider` takes: the `dateLimits` and
+`offersComparison` that reflect it. See
+[Report data policy](../../docs/report-data-policy.md).
+
+- `policy`: `ReportDataPolicy | null | undefined` - What the data offers; none sets no limit
+- `timeZone`: `string` - The site's reporting timezone
+- `upsell`: `{ history?, intervals? }` - The `DateLimitUpsellCopy` beside the locked periods and the locked intervals
+
+**Returns:** `{ dateLimits?, offersComparison }`
+
 ### Period changes a widget sets
 
 A widget never writes the surface's window itself. It calls `openPeriod` from `useReportScope()`,
@@ -344,6 +356,7 @@ This package exports the following public API:
 - `getPolicyDefaultPreset` - The preset a page opens on within a date policy
 - `isPresetLockedByPolicy` - Whether a date policy locks a preset
 - `isDateLimitedPolicy` - Whether a date policy sets any limit
+- `reportScopeFromDataPolicy` - What a report scope takes to reflect a data policy
 - `downloadReport` - Download one report as a CSV file
 
 ### Core Settings
@@ -364,3 +377,4 @@ This package exports the following public API:
 - `DateLimitFeature` - The Stats gate a date limit comes from
 - `DateLimits` - The date limits a report scope declares to its controls
 - `DateLimitUpsellCopy` - The copy, links and upgrade callback of an upsell beside locked date options
+- `ReportDataPolicy` - What the data of a report offers: its history, its intervals and its comparison
