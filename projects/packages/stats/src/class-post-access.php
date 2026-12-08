@@ -80,7 +80,7 @@ class Post_Access {
 	 * @return bool
 	 */
 	public static function can_view_request_stats( string $path, array $query = array() ): bool {
-		if ( preg_match( '#^/*stats/+(?:post|video|[^/]+/+emails)/+(\d+)#i', $path, $matches ) && ! self::can_view_post_stats( $matches[1] ) ) {
+		if ( preg_match( '#^/*stats/+(?:post|video|[^/]+/+emails)/+(\d+)#i', $path, $matches ) && ! self::can_view_post_stats( (int) $matches[1] ) ) {
 			return false;
 		}
 

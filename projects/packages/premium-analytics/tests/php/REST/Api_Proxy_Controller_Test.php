@@ -1516,25 +1516,25 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		};
 		$public   = $post_of( 'publish' );
 		$private  = $post_of( 'private' );
-		$ids      = array();
+		$ids      = new \stdClass();
 		$calls    = $this->with_connected_site(
-			function () use ( &$ids, $admin_id, $private ) {
+			function () use ( $ids, $admin_id, $private ) {
 				$this->sign_in_stats_reader( 'subscriber' );
-				$ids['single'] = array_column( $this->read_stats( 'stats/top-posts' )['summary']['postviews'], 'id' );
-				$ids['batch']  = array_column( $this->dispatch_batch( array( '/v1.1/stats/top-posts' ) )[0]['body']['summary']['postviews'], 'id' );
-				$ids['query']  = $this->controller->handle_data_request( $this->build_data_request( 'GET', 'stats/utm/utm_source', array( 'post_id' => $private ), '1.1' ) );
+				$ids->single = array_column( $this->read_stats( 'stats/top-posts' )['summary']['postviews'], 'id' );
+				$ids->batch  = array_column( $this->dispatch_batch( array( '/v1.1/stats/top-posts' ) )[0]['body']['summary']['postviews'], 'id' );
+				$ids->query  = $this->controller->handle_data_request( $this->build_data_request( 'GET', 'stats/utm/utm_source', array( 'post_id' => $private ), '1.1' ) );
 
 				wp_set_current_user( $admin_id );
-				$ids['admin'] = array_column( $this->read_stats( 'stats/top-posts' )['summary']['postviews'], 'id' );
+				$ids->admin = array_column( $this->read_stats( 'stats/top-posts' )['summary']['postviews'], 'id' );
 			},
 			array( 'summary' => array( 'postviews' => array( array( 'id' => 0 ), array( 'id' => $private ), array( 'id' => $public ) ) ) )
 		);
 
-		$this->assertSame( array( 0, $public ), $ids['single'] );
-		$this->assertSame( array( 0, $public ), $ids['batch'] );
-		$this->assertInstanceOf( \WP_Error::class, $ids['query'] );
-		$this->assertSame( 'unknown_post', $ids['query']->get_error_code() );
-		$this->assertSame( array( 0, $private, $public ), $ids['admin'], 'whole for an admin from the cache' );
+		$this->assertSame( array( 0, $public ), $ids->single );
+		$this->assertSame( array( 0, $public ), $ids->batch );
+		$this->assertInstanceOf( \WP_Error::class, $ids->query );
+		$this->assertSame( 'unknown_post', $ids->query->get_error_code() );
+		$this->assertSame( array( 0, $private, $public ), $ids->admin, 'whole for an admin from the cache' );
 		$this->assertSame( 1, $calls, 'the later reads are served from the cache' );
 	}
 
@@ -1574,7 +1574,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			'pre_http_request',
 			function ( $pre, $args, $url ) use ( &$calls, $body ) {
 				++$calls;
-				$body = $body ?? ( false !== stripos( $url, 'followers' ) ? self::FOLLOWERS_RESPONSE : self::COMMENTS_RESPONSE );
+				$body ??= ( false !== stripos( $url, 'followers' ) ? self::FOLLOWERS_RESPONSE : self::COMMENTS_RESPONSE );
 				// As WPCOM wraps a reply for `http_envelope`.
 				if ( false !== stripos( $url, 'http_envelope' ) ) {
 					$body = array(
