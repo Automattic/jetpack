@@ -337,12 +337,14 @@ class Meta_Tags_Test extends BaseTestCase {
 		add_filter( 'gettext', $translate, 10, 2 );
 		$wp_locale->word_count_type = 'characters_excluding_spaces';
 
-		$description = $this->meta_tags->get_description( $text );
-		$title       = $this->meta_tags->get_og_title_for_social_notes();
-
-		$wp_locale->word_count_type = $word_count_type;
-		remove_filter( 'gettext', $translate, 10 );
-		remove_filter( 'pre_option_blog_charset', $charset );
+		try {
+			$description = $this->meta_tags->get_description( $text );
+			$title       = $this->meta_tags->get_og_title_for_social_notes();
+		} finally {
+			$wp_locale->word_count_type = $word_count_type;
+			remove_filter( 'gettext', $translate, 10 );
+			remove_filter( 'pre_option_blog_charset', $charset );
+		}
 
 		$this->assertSame( str_repeat( 'あ', 52 ) . $suffix, $description );
 		$this->assertSame( str_repeat( 'あ', 52 ) . '…', $title );
