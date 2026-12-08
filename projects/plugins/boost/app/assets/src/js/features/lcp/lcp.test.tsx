@@ -1,4 +1,4 @@
-/* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-enabled-disabled -- This Jest project does not load jest-dom. */
+/* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-enabled-disabled, jest-dom/prefer-to-have-text-content -- This Jest project does not load jest-dom. */
 import { recordBoostEvent } from '$lib/utils/analytics';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useLcpState, useOptimizeLcpAction } from './lib/stores/lcp-state';
@@ -127,13 +127,9 @@ test( 'shows the HTTP error message with the returned status code', () => {
 	renderPageError( { type: 'http-error', meta: { code: 500 } } );
 
 	const row = screen.getByRole( 'listitem' );
-	expect(
-		within( screen.getByRole( 'list' ) ).getByText(
-			'Boost encountered an HTTP error when attempting to analyze this page. Please make sure it loads correctly in incognito mode, and try again.',
-			{ exact: false }
-		)
-	).toBeTruthy();
-	expect( within( row ).getByText( '500', { selector: 'strong' } ) ).toBeTruthy();
+	expect( row.textContent ).toContain(
+		'Boost encountered an HTTP error 500 when attempting to analyze this page. Please make sure it loads correctly in incognito mode, and try again.'
+	);
 	const link = within( row ).getByRole< HTMLAnchorElement >( 'link', { name: /Learn more/ } );
 	expect( new URL( link.href ).searchParams.get( 'anchor' ) ).toBe( 'http-error' );
 } );

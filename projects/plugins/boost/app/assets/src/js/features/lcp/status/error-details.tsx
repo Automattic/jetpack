@@ -13,8 +13,6 @@ type PageErrorProps = {
 	error: LcpErrorDetails;
 };
 
-const helpAnchors = new Map( [ [ 'load-failed', 'check-page-availability' ] ] );
-
 const PageError = ( { url, error }: PageErrorProps ) => {
 	const getErrorLabel = ( { type, meta }: LcpErrorDetails ) => {
 		if ( type === 'http-error' ) {
@@ -114,7 +112,7 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 			<Link
 				openInNewTab
 				href={ getRedirectUrl( 'jetpack-boost-lcp-errors', {
-					anchor: helpAnchors.get( error.type ) ?? error.type,
+					anchor: error.type === 'load-failed' ? 'check-page-availability' : error.type,
 				} ) }
 				onClick={ () => {
 					recordBoostEvent( 'lcp_learn_more', {

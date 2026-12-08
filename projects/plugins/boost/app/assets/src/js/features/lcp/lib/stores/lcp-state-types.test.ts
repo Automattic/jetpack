@@ -1,4 +1,4 @@
-import { LcpErrorTypeSchema, LcpStateSchema } from './lcp-state-types';
+import { LcpStateSchema } from './lcp-state-types';
 
 /**
  * Regression coverage for BOOST-604: an LCP state with a valid analysis was silently
@@ -126,7 +126,7 @@ describe( 'LcpStateSchema', () => {
 		expect( badPage?.errors?.[ 0 ] ).toEqual( { type: 'unknown', meta: {} } );
 	} );
 
-	it( 'normalizes an error object with no meta key to an empty meta', () => {
+	it.each( [ 'unknown', 'load-failed' ] )( 'normalizes missing meta on %s errors', type => {
 		// Dropping `.optional()` on `meta` means an absent key must still resolve to `{}` via
 		// `.catch({})` rather than staying undefined; guards that behavior against a future zod change.
 		const state = analyzedState( [
@@ -134,23 +134,13 @@ describe( 'LcpStateSchema', () => {
 				key: 'home',
 				url: 'https://example.com/',
 				status: 'error',
-				errors: [ { type: 'unknown' } ],
+				errors: [ { type } ],
 			},
 		] );
 
 		const result = LcpStateSchema.parse( state );
 
-		expect( result.pages[ 0 ].errors?.[ 0 ].meta ).toEqual( {} );
-	} );
-
-	it( 'recognizes a load-failed error without meta', () => {
-		const error = { type: 'load-failed' };
-		const state = analyzedState( [ { ...okPage( 'home' ), status: 'error', errors: [ error ] } ] );
-
-		expect( LcpErrorTypeSchema.parse( error.type ) ).toBe( 'load-failed' );
-		expect( LcpStateSchema.parse( state ).pages[ 0 ].errors ).toEqual( [
-			{ type: 'load-failed', meta: {} },
-		] );
+		expect( result.pages[ 0 ].errors ).toEqual( [ { type, meta: {} } ] );
 	} );
 
 	it( 'isolates a malformed page instead of collapsing the array', () => {
