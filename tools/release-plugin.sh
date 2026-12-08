@@ -386,12 +386,16 @@ function do_packagist_check {
 }
 
 function do_push_release_branch {
+	if [[ -n "$(git status --porcelain)" ]]; then
+		die "Working directory not clean, make sure you're working from a clean checkout and try again."
+	fi
+
 	# The do_changelogs step can't pin the plugin to the packages it just pushed, as they weren't on Packagist yet.
 	# So we need to do that here.
 	git checkout "$RELEASE_BRANCH"
 	yellow "Updating $PLUGIN to the released package versions."
 	tools/check-intra-monorepo-deps.sh -U "$PLUGIN"
-	if [[ -n "$(git status --porcelain)" ]]; then
+	if ! git diff --quiet; then
 		git commit -am "Update package versions for $PLUGIN"
 	fi
 
