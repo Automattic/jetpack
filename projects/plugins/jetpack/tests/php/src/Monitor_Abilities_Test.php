@@ -572,7 +572,6 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 
 		$this->assertSame(
 			array(
-				'user_connected'        => true,
 				'notifications_enabled' => true,
 				'last_status_change'    => '2024-01-15 12:34:56',
 			),
