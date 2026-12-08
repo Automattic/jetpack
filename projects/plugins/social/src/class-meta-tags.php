@@ -237,6 +237,9 @@ class Meta_Tags {
 		$description_length = 197;
 		$description        = mb_strimwidth( $description, 0, $description_length, '…' );
 
+		// Drop an HTML entity cut off by the trim (e.g. "&#821…"), so it isn't escaped into visible text later.
+		$description = preg_replace( '/&#?[a-zA-Z0-9]*…$/', '…', $description );
+
 		return $description;
 	}
 

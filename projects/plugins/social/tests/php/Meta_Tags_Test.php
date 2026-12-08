@@ -271,6 +271,14 @@ class Meta_Tags_Test extends BaseTestCase {
 				'<img src="https://example.org/jetpack-icon.jpg" />This string is exactly 197 characters long if you ignore the HTML tags, which should be removed by the function—after which we start enforcing the limit. Just making sure it works the way it should',
 				'This string is exactly 197 characters long if you ignore the HTML tags, which should be removed by the function—after which we start enforcing the limit. Just making sure it works the way it should',
 			),
+			'entity_split_by_the_limit_is_dropped'        => array(
+				str_repeat( 'abcdefgh ', 21 ) . "abcd's more words follow here.",
+				str_repeat( 'abcdefgh ', 21 ) . 'abcd…',
+			),
+			'entity_that_ends_at_the_limit_is_kept'       => array(
+				str_repeat( 'abcdefgh ', 21 ) . "'s more words follow here.",
+				str_repeat( 'abcdefgh ', 21 ) . '&#8216;…',
+			),
 		);
 	}
 
