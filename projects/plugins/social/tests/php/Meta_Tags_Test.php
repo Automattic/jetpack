@@ -296,13 +296,14 @@ class Meta_Tags_Test extends BaseTestCase {
 
 		wp_update_post(
 			array(
-				'ID'           => self::$post,
-				'post_type'    => Automattic\Jetpack\Social\Note::JETPACK_SOCIAL_NOTE_CPT,
-				'post_title'   => '',
-				'post_content' => $content,
+				'ID'         => self::$post,
+				'post_type'  => Automattic\Jetpack\Social\Note::JETPACK_SOCIAL_NOTE_CPT,
+				'post_title' => '',
 			)
 		);
 		$post = get_post( self::$post );
+		// Not saved with the post, because WorDBless can't save non-Latin text.
+		$post->post_content = $content;
 		setup_postdata( $post );
 
 		$this->assertEquals( $note_title, $this->meta_tags->get_og_title_for_social_notes() );
@@ -367,6 +368,18 @@ class Meta_Tags_Test extends BaseTestCase {
 			'leading_non_word_56'                => array(
 				'@#$#$@%#$%@#$%@#$%#$%#$%#$^#$^%#$%#$%#$%#$%#$%%Thisisate',
 				'@#$#$@%#$%@#$%@#$%#$%#$%#$^#$^%#$%#$%#$%#$%#$%%Thisisat' . $ellipsis,
+			),
+			'entity_at_the_limit'                => array(
+				'This is a fairly long social note and I think that we&#8217;re done here',
+				'This is a fairly long social note and I think that' . $ellipsis,
+			),
+			'non_latin_under_the_limit'          => array(
+				'これは日本語のとても長いソーシャルノートのテキストです。',
+				'これは日本語のとても長いソーシャルノートのテキストです。',
+			),
+			'non_latin_entity_at_the_limit'      => array(
+				str_repeat( 'あ', 53 ) . '&amp;' . str_repeat( 'い', 10 ),
+				str_repeat( 'あ', 53 ) . $ellipsis,
 			),
 		);
 	}

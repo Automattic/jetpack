@@ -251,28 +251,17 @@ class Meta_Tags {
 		$length   = 55;
 		$ellipsis = "\u{2026}";
 
-		if ( strlen( $text ) <= $length ) {
+		if ( mb_strlen( $text ) <= $length ) {
 			return $text;
 		}
 
-		$words   = str_word_count( $text, 2 );
-		$indices = array_keys( $words );
-
-		// There is only one word, or the first word plus initial non-word characters, is longer than 55 characters.
-		if ( count( $indices ) === 1 || $indices[0] + strlen( $words[ $indices[0] ] ) > $length ) {
-			return substr( $text, 0, $length ) . $ellipsis;
+		// Cut after the last word that fits.
+		if ( preg_match( '/^.{1,' . $length . '}(?<!\s)(?=\s)/us', $text, $matches ) ) {
+			return $matches[0] . $ellipsis;
 		}
 
-		$substring_index = 0;
-		foreach ( $indices as $current_index ) {
-			$current_length = $current_index + strlen( $words[ $current_index ] );
-			if ( $current_length > $length ) {
-				$substring_index = $current_index - 1;
-				break;
-			}
-			$substring_index = $current_length;
-		}
-		return substr( $text, 0, $substring_index ) . $ellipsis;
+		// No space to cut at, so cut mid-word, and drop an HTML entity that leaves incomplete (e.g. "&#821").
+		return preg_replace( '/&#?[a-zA-Z0-9]*$/', '', mb_substr( $text, 0, $length ) ) . $ellipsis;
 	}
 
 	/**
