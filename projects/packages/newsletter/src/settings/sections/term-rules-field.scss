@@ -1,0 +1,7 @@
+// The chip select's input takes the full control height inside its
+// border, so it would stand 2px taller than the select beside it.
+// The type selector outranks wp-admin's own min-height for text inputs.
+.jetpack-rules-terms input[type="text"] {
+	min-height: calc(var(--wpds-dimension-size-lg) - 2px);
+	padding-block: 0;
+}

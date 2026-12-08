@@ -14,6 +14,7 @@ import {
 } from '../api';
 import type { TermMode } from './placement-rules';
 import type { JSX } from 'react';
+import './term-rules-field.scss';
 
 const MODE_ITEMS: Array< { value: TermMode; label: string } > = [
 	{ value: 'include', label: __( 'Include', 'jetpack-newsletter' ) },
@@ -321,6 +322,7 @@ export default function TermRulesField( {
 				</div>
 				<div style={ { flex: 1, minWidth: 0 } }>
 					<SearchableChipSelectControl
+						className="jetpack-rules-terms"
 						label={ copy.label }
 						hideLabelFromVision
 						searchPlaceholder={ copy[ mode ].placeholder }

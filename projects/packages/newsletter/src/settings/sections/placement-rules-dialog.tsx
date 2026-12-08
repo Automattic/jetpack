@@ -229,12 +229,6 @@ export default function PlacementRulesDialog( {
 						{ groups.includes( 'where' ) && (
 							<div role="group" aria-label={ __( 'Where it shows', 'jetpack-newsletter' ) }>
 								<Stack direction="column" gap="lg">
-									<p style={ { ...HELP_STYLE, margin: 0 } }>
-										{ __(
-											'These rules match single posts. An Include rule also keeps it off pages, the homepage and archives.',
-											'jetpack-newsletter'
-										) }
-									</p>
 									{ taxonomies.map( taxonomy => {
 										const rule = getTermRule( draft.terms, taxonomy.slug );
 										return (
