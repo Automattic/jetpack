@@ -24,7 +24,9 @@ jest.mock( '@wordpress/ui', () => ( {
 
 jest.mock( '../src/settings/api', () => ( {
 	fetchCategories: jest.fn( () => Promise.resolve( [] ) ),
-	fetchTags: jest.fn( () => Promise.resolve( [ { id: 5, name: 'Featured' } ] ) ),
+	fetchTerms: jest.fn( ( restBase: string, query?: { ids?: number[] } ) =>
+		Promise.resolve( query?.ids ? [ { id: 5, name: 'Featured' } ] : [] )
+	),
 } ) );
 
 describe( 'TermRulesField', () => {
@@ -32,7 +34,14 @@ describe( 'TermRulesField', () => {
 		const onChange = jest.fn();
 		render(
 			<TermRulesField
-				taxonomy="post_tag"
+				taxonomy={ {
+					slug: 'post_tag',
+					restBase: 'tags',
+					hierarchical: false,
+					name: 'Tags',
+					allItems: 'All Tags',
+					searchItems: 'Search Tags',
+				} }
 				mode="include"
 				ids={ [ 5, 9 ] }
 				readOnly={ false }
