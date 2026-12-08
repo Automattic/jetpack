@@ -12,6 +12,7 @@ use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Status\Host;
 use WP_Error;
+use WP_Term;
 
 /**
  * Each form keeps its rules in one array option. The defaults reproduce the form's fixed behaviour.
@@ -195,11 +196,17 @@ class Subscribe_Form_Rules {
 	public static function post_matches( array $rules, $post_id ) {
 		foreach ( $rules['terms'] as $rule ) {
 			// A rule on a taxonomy that is no longer registered, say after its plugin was switched off, sets no limit.
-			if ( empty( $rule['ids'] ) || ! taxonomy_exists( $rule['taxonomy'] ) ) {
+			if ( ! taxonomy_exists( $rule['taxonomy'] ) ) {
 				continue;
 			}
 
-			$has_term = $post_id && has_term( self::with_children( $rule['taxonomy'], $rule['ids'] ), $rule['taxonomy'], $post_id );
+			// Deleted terms drop out, so an Include rule whose terms are all gone sets no limit rather than matching nothing.
+			$ids = self::existing_term_ids( $rule['taxonomy'], $rule['ids'] );
+			if ( ! $ids ) {
+				continue;
+			}
+
+			$has_term = $post_id && has_term( self::with_children( $rule['taxonomy'], $ids ), $rule['taxonomy'], $post_id );
 			if ( ( 'include' === $rule['mode'] ) !== $has_term ) {
 				return false;
 			}
@@ -233,12 +240,14 @@ class Subscribe_Form_Rules {
 		}
 
 		$known = array_intersect_key( $value, self::get_defaults( $form ) );
-		$rules = self::normalize( array_merge( self::get_saved( $form ), $known ) );
+		$saved = self::get_saved( $form );
+		$rules = self::normalize( array_merge( $saved, $known ) );
 
-		// Only new rules are checked against the registered taxonomies, so a saved rule never blocks saving.
+		// Only taxonomies new to the rules are checked, so a saved rule on a taxonomy that has since gone never blocks saving.
 		if ( ! is_wp_error( $rules ) && isset( $known['terms'] ) ) {
+			$saved_taxonomies = is_array( $saved['terms'] ?? null ) ? array_column( $saved['terms'], 'taxonomy' ) : array();
 			foreach ( $rules['terms'] as $rule ) {
-				if ( ! self::is_usable_taxonomy( $rule['taxonomy'] ) ) {
+				if ( ! in_array( $rule['taxonomy'], $saved_taxonomies, true ) && ! self::is_usable_taxonomy( $rule['taxonomy'] ) ) {
 					/* translators: %s is a taxonomy name, such as post_tag. */
 					return new WP_Error( 'invalid_param', esc_html( sprintf( __( 'The rules cannot use the taxonomy %s: it must be public and used by posts.', 'jetpack' ), $rule['taxonomy'] ) ) );
 				}
@@ -420,6 +429,24 @@ class Subscribe_Form_Rules {
 		}
 
 		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * The term IDs that still exist in a taxonomy.
+	 *
+	 * @param string $taxonomy Taxonomy name.
+	 * @param int[]  $term_ids Term IDs.
+	 * @return int[]
+	 */
+	private static function existing_term_ids( $taxonomy, array $term_ids ) {
+		return array_values(
+			array_filter(
+				$term_ids,
+				function ( $term_id ) use ( $taxonomy ) {
+					return get_term( $term_id, $taxonomy ) instanceof WP_Term;
+				}
+			)
+		);
 	}
 
 	/**

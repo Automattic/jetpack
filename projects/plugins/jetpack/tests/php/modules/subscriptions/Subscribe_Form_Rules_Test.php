@@ -180,11 +180,14 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 			)
 		);
 		$tag   = self::factory()->tag->create( array( 'slug' => 'featured' ) );
-		$ids   = array(
+		$gone  = self::factory()->category->create( array( 'slug' => 'deleted' ) );
+		wp_delete_term( $gone, 'category' );
+		$ids = array(
 			'news'          => $news,
 			'news-local'    => $local,
 			'uncategorized' => (int) get_option( 'default_category' ),
 			'featured'      => $tag,
+			'deleted'       => $gone,
 		);
 
 		$posts = array(
@@ -233,6 +236,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 			'only a category and a tag, has just one'   => array( $news_featured, 'news', false ),
 			'except a category and a tag, has just one' => array( $except_both, 'tagged', false ),
 			'a taxonomy no longer registered'           => array( array( 'gone' => array( 'include', array( 'news' ) ) ), 'tagged', true ),
+			'only a deleted category'                   => array( array( 'category' => array( 'include', array( 'deleted' ) ) ), 'tagged', true ),
 		);
 	}
 
@@ -294,6 +298,27 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 				)
 			)
 		);
+	}
+
+	public function test_a_saved_rule_on_a_taxonomy_since_gone_does_not_block_saving() {
+		$gone = array(
+			'taxonomy' => 'gone',
+			'mode'     => 'include',
+			'ids'      => array( 4 ),
+		);
+		update_option( 'jetpack_subscribe_floating_button_rules', array( 'terms' => array( $gone ) ) );
+
+		$change = array(
+			'terms' => array(
+				$gone,
+				array(
+					'taxonomy' => 'category',
+					'mode'     => 'exclude',
+					'ids'      => array( 5 ),
+				),
+			),
+		);
+		$this->assertSame( $change, Subscribe_Form_Rules::sanitize( 'floating_button', $change ) );
 	}
 
 	/**
