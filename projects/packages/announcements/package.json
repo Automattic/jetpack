@@ -1,5 +1,5 @@
 {
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"private": true,
 	"description": "A product-agnostic channel to tell Jetpack users what is new.",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/packages/announcements/#readme",
@@ -47,7 +47,7 @@
 		"@automattic/jetpack-announcements": "workspace:*",
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
-		"@babel/core": "7.29.13",
+		"@babel/core": "7.29.16",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",
 		"@testing-library/user-event": "14.6.8",

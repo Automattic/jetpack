@@ -8,7 +8,7 @@ It reports uncaught exceptions only. An API failure the UI already handles and s
 
 Every report carries one of four sources.
 
-- `boundary`: `StatsErrorBoundary` caught a render error. React already proved the error came from our tree, so the report is sent whether or not the stack has a dashboard frame. The boundary then rethrows, so the host's own boundary still renders the fallback UI.
+- `boundary`: `StatsErrorBoundary` caught a render error. React already proved the error came from our tree, so the report is sent whether or not the stack has a dashboard frame. The boundary then rethrows, so the host's own boundary still renders the fallback UI. Given a `fallback` element, it renders that in place instead and the error goes no further, for a part of the page the rest can do without, such as the period menu's calendar.
 - `module`: a widget module failed to load, reported from the resolver every widget import passes through. No boundary can see that failure, because the boundary is inside the module that never arrived.
 - `error`: the window `error` event, installed by `installGlobalErrorHandlers()`.
 - `unhandledrejection`: the window `unhandledrejection` event, installed by the same call.

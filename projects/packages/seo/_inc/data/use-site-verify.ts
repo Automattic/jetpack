@@ -154,7 +154,9 @@ export function useSiteVerify(
 					if ( ! status.token ) {
 						// Without a token the meta tag cannot be served, so verification
 						// cannot proceed; surface it as an actionable error.
-						throw new Error( strings.noToken );
+						throw new Error(
+							status.token_error?.status === 429 ? strings.throttled : strings.noToken
+						);
 					}
 					return saveCode( status.token );
 				} )

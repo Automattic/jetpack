@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { AI_PROVIDER_UNKNOWN } from '@jetpack-premium-analytics/data';
+import { AI_BOT_UNKNOWN } from '@jetpack-premium-analytics/data';
 import { buildBotGroupRows } from '../build-bot-groups';
 
 describe( 'buildBotGroupRows', () => {
@@ -36,7 +36,7 @@ describe( 'buildBotGroupRows', () => {
 			{
 				key: 'unidentified',
 				requests: 5,
-				bots: [ { name: AI_PROVIDER_UNKNOWN, requests: 5 } ],
+				bots: [ { name: AI_BOT_UNKNOWN, requests: 5 } ],
 				botsHaveComparison: false,
 			},
 		] );

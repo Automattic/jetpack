@@ -83,7 +83,7 @@ describe( 'ensureCoreSettingsReady', () => {
 
 		await expect( ensureCoreSettingsReady() ).rejects.toThrow( 'boom' );
 
-		// Stands in for `useSiteHomeUrl()` selecting again.
+		// Stands in for the settings form selecting again.
 		select( coreStore ).getEntityRecord( 'root', 'site' );
 		await flush();
 		expect( settingsRequests() ).toHaveLength( 1 );

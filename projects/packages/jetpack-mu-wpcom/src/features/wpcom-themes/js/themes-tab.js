@@ -279,7 +279,7 @@
 	 * Decorates what a core view renders, leaving its own markup to core.
 	 *
 	 * @param {object}   view     - A Backbone view class from core's theme.js.
-	 * @param {Function} decorate - Runs against the rendered element.
+	 * @param {Function} decorate - Runs against the rendered element, then the theme and the view.
 	 * @return {void}
 	 */
 	const afterRender = ( view, decorate ) => {
@@ -290,10 +290,62 @@
 			if ( this.model ) {
 				const theme = this.model.toJSON();
 				noteOrigin( theme );
-				decorate( this.el, theme );
+				decorate( this.el, theme, this );
 			}
 			return result;
 		};
+	};
+
+	/**
+	 * Swaps the preview frame for a screenshot linked to the demo, which a partner may not let us frame.
+	 *
+	 * @param {Element} el    - The preview overlay.
+	 * @param {object}  theme - The theme being previewed.
+	 * @param {object}  view  - Core's preview view, which waits on the frame to finish loading.
+	 * @return {void}
+	 */
+	const linkDemo = ( el, theme, view ) => {
+		if ( ! theme.is_externally_managed || ! theme.preview_url ) {
+			return;
+		}
+
+		const frame = el.querySelector( '.wp-full-overlay-main iframe' );
+		if ( ! frame ) {
+			return;
+		}
+
+		const link = document.createElement( 'a' );
+		link.className = 'wpcom-themes-tab__demo';
+		link.href = theme.preview_url;
+		link.target = '_blank';
+		link.rel = 'noopener noreferrer';
+
+		const button = document.createElement( 'span' );
+		button.className = 'button button-primary wpcom-themes-tab__demo-button';
+		button.textContent = config.previewDemo;
+		const icon = document.createElement( 'span' );
+		icon.className = 'dashicons dashicons-external';
+		icon.setAttribute( 'aria-hidden', 'true' );
+		const newTab = document.createElement( 'span' );
+		newTab.className = 'screen-reader-text';
+		newTab.textContent = config.newTab;
+		button.appendChild( icon );
+		button.appendChild( newTab );
+		link.appendChild( button );
+
+		if ( theme.preview_screenshot_url ) {
+			const screenshot = document.createElement( 'img' );
+			screenshot.src = theme.preview_screenshot_url;
+			screenshot.alt = config.screenshotAlt.replace( '%s', theme.name );
+			link.appendChild( screenshot );
+		}
+
+		frame.replaceWith( link );
+
+		// Core clears its spinner when the frame loads, which a removed frame never will.
+		if ( typeof view.iframeLoaded === 'function' ) {
+			view.iframeLoaded();
+		}
 	};
 
 	// On a card the badge sits over the screenshot; in the preview it follows the author line.
@@ -312,7 +364,8 @@
 	);
 
 	if ( views.Preview ) {
-		afterRender( views.Preview, ( el, theme ) =>
+		afterRender( views.Preview, ( el, theme, view ) => {
+			linkDemo( el, theme, view );
 			showPlan(
 				el,
 				theme,
@@ -323,8 +376,8 @@
 					}
 				},
 				'preview'
-			)
-		);
+			);
+		} );
 	}
 
 	const Collection = window.wp.themes.Collection;

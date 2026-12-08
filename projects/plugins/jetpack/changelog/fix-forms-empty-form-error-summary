@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Forms: List every invalid field in the error summary when a form is submitted completely empty.

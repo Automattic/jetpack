@@ -7,7 +7,7 @@ import { useCallback } from '@wordpress/element';
 /**
  * Internal dependencies
  */
-import type { EntitySummary } from '../adapter';
+import type { EntitySummary } from '../../../components';
 
 export type VideoSummary = EntitySummary & {
 	/** The upload date, as the report states it. */

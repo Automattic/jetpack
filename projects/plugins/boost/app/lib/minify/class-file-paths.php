@@ -29,6 +29,21 @@ final class File_Paths extends Cacheable {
 		$this->cache_buster = $cache_buster;
 	}
 
+	/**
+	 * Store the paths with a default expiry based on the next UTC midnight.
+	 *
+	 * @param int|null $expiry Optional expiry in seconds.
+	 * @return string The cache ID.
+	 */
+	public function store( $expiry = null ) {
+		if ( null === $expiry ) {
+			$now    = time();
+			$expiry = ( intdiv( $now, DAY_IN_SECONDS ) + 1 ) * DAY_IN_SECONDS + self::DEFAULT_EXPIRY - $now;
+		}
+
+		return parent::store( $expiry );
+	}
+
 	public function jsonSerialize(): array {
 		return array(
 			'paths'        => $this->paths,

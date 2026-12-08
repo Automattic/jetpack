@@ -102,6 +102,31 @@ class Parsely_Promo_Test extends BaseTestCase {
 		$this->assertFalse( $promo->dismissible );
 	}
 
+	public function test_traffic_promo_is_registered_for_the_traffic_section_footer() {
+		$promo = $this->register( 'parsely/traffic-upgrade' );
+
+		$this->assertInstanceOf( Promo::class, $promo );
+		$this->assertSame( 'section-footer', $promo->placement );
+		$this->assertSame( 'analytics/traffic', $promo->target );
+		$this->assertSame( PARSELY_PROMO_CARD_MODULE_ID, $promo->render_module );
+		$this->assertTrue( $promo->dismissible );
+		// The card's heading, drawn by the frame rather than the module.
+		$this->assertSame( 'The next step after Stats', $promo->title );
+		$this->assertSame( 'Upgrade to Parse.ly', $promo->cta_label );
+	}
+
+	public function test_traffic_promo_snoozes_for_ninety_days() {
+		$promo = $this->register( 'parsely/traffic-upgrade' );
+
+		$this->assertSame( 90, $promo->snooze_days );
+	}
+
+	public function test_traffic_promo_links_to_the_signup_url() {
+		$promo = $this->register( 'parsely/traffic-upgrade' );
+
+		$this->assertStringStartsWith( PARSELY_SIGNUP_URL, $promo->cta_url );
+	}
+
 	/**
 	 * @param string $slug Promo identifier.
 	 * @dataProvider provide_prompt_slugs
@@ -125,6 +150,7 @@ class Parsely_Promo_Test extends BaseTestCase {
 		return array(
 			'settings card' => array( 'parsely/settings-upgrade' ),
 			'menu item'     => array( 'parsely/menu-upgrade' ),
+			'traffic card'  => array( 'parsely/traffic-upgrade' ),
 		);
 	}
 }

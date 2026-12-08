@@ -12,7 +12,7 @@ namespace Automattic\Jetpack\Connection;
  */
 class Package_Version {
 
-	const PACKAGE_VERSION = '9.19.1';
+	const PACKAGE_VERSION = '9.20.1';
 
 	const PACKAGE_SLUG = 'connection';
 
