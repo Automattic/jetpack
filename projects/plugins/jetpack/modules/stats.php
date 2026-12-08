@@ -1079,6 +1079,14 @@ function stats_dashboard_widget_content() {
 	// Cache.
 	get_posts( array( 'include' => implode( ',', array_unique( $post_ids ) ) ) );
 
+	// Before the empty check, so a reader shown none gets "nothing to report".
+	$top_posts = array_filter(
+		$top_posts,
+		static function ( $post ) {
+			return _jetpack_stats_can_open_post( $post['post_id'] );
+		}
+	);
+
 	$searches     = array();
 	$search_terms = stats_get_csv( 'searchterms', "days=$options[search]$csv_args[search]" );
 	foreach ( $search_terms as $search_term ) {
@@ -1110,9 +1118,6 @@ function stats_dashboard_widget_content() {
 					<?php
 				} else {
 					foreach ( $top_posts as $post ) {
-						if ( ! _jetpack_stats_can_open_post( $post['post_id'] ) ) {
-							continue;
-						}
 						?>
 						<p>
 						<?php
