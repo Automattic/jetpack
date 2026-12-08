@@ -10,6 +10,7 @@ use Automattic\Jetpack\WP_Abilities\Registrar;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+require_once JETPACK__PLUGIN_DIR . 'modules/monitor/abilities/class-monitor-abilities.php';
 require_once __DIR__ . '/class-monitor-abilities-test-stub.php';
 
 /**
