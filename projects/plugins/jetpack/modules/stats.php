@@ -727,9 +727,6 @@ function jetpack_stats_can_open_post( $post ) {
 function stats_convert_post_title( $matches ) {
 	global $stats_posts;
 	$post_id = $matches[1];
-	if ( isset( $stats_posts[ $post_id ] ) && ! jetpack_stats_can_open_post( $stats_posts[ $post_id ] ) ) {
-		return '';
-	}
 	if ( isset( $stats_posts[ $post_id ] ) ) {
 		return '<a href="' . get_permalink( $post_id ) . '" target="_blank">' . get_the_title( $post_id ) . '</a>';
 	}
