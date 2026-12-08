@@ -1,11 +1,11 @@
-#loginform {
+#loginform:has(:where(#jetpack-sso-wrap)) {
 
 	/* We set !important because sometimes static is added inline */
 	position: relative !important;
 	padding-bottom: 92px;
 }
 
-.jetpack-sso-repositioned #loginform {
+.jetpack-sso-repositioned #loginform:has(:where(#jetpack-sso-wrap)) {
 	padding-bottom: 26px;
 }
 
@@ -78,9 +78,12 @@
 }
 
 
-/* Only hide the default fields on the form that carries the SSO block. Other plugins reuse #loginform (e.g. Two-Factor's code step). */
-.jetpack-sso-form-display #loginform:has( :where( #jetpack-sso-wrap ) ) > p,
-.jetpack-sso-form-display #loginform:has( :where( #jetpack-sso-wrap ) ) > div {
+/*
+ * Only hide the default fields on the form that carries the SSO block.
+ * Other plugins reuse #loginform (e.g. Two-Factor's code step).
+ */
+.jetpack-sso-form-display #loginform:has(:where(#jetpack-sso-wrap)) > p,
+.jetpack-sso-form-display #loginform:has(:where(#jetpack-sso-wrap)) > div {
 	display: none;
 }
 
@@ -88,7 +91,7 @@
 	display: block;
 }
 
-.jetpack-sso-form-display #loginform:has( :where( #jetpack-sso-wrap ) ) {
+.jetpack-sso-form-display #loginform:has(:where(#jetpack-sso-wrap)) {
 	padding: 26px 24px;
 }
 
