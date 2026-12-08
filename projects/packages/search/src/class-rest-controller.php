@@ -315,9 +315,9 @@ class REST_Controller {
 		// gate below, and a plain (bool) cast reads a JSON `"false"` string as true.
 		$ai_answers_enabled = isset( $request_body['ai_answers_enabled'] ) ? rest_sanitize_boolean( $request_body['ai_answers_enabled'] ) : null;
 
-		$search_suggestions_enabled = isset( $request_body['search_suggestions_enabled'] ) ? (bool) $request_body['search_suggestions_enabled'] : null;
+		$search_suggestions_enabled = isset( $request_body['search_suggestions_enabled'] ) ? rest_sanitize_boolean( $request_body['search_suggestions_enabled'] ) : null;
 
-		$override_woocommerce_search_template = isset( $request_body['override_woocommerce_search_template'] ) ? (bool) $request_body['override_woocommerce_search_template'] : null;
+		$override_woocommerce_search_template = isset( $request_body['override_woocommerce_search_template'] ) ? rest_sanitize_boolean( $request_body['override_woocommerce_search_template'] ) : null;
 
 		$error = $this->validate_search_settings( $module_active, $instant_search_enabled, $swap_classic_to_inline_search, $experience, $reader_chat, $ai_answers_enabled, $search_suggestions_enabled, $override_woocommerce_search_template );
 

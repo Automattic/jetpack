@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\Search;
 
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Search\Abilities\Search_Abilities;
 use Automattic\Jetpack\Search\TestCase as Search_TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -19,35 +20,43 @@ use WP_Error;
 #[CoversClass( Search_Abilities::class )]
 class Search_Abilities_Test extends Search_TestCase {
 
+	const CLASSIC_PLAN = array(
+		'supports_search'              => true,
+		'supports_instant_search'      => false,
+		'supports_only_classic_search' => true,
+	);
+
+	const INSTANT_PLAN = array(
+		'supports_search'         => true,
+		'supports_instant_search' => true,
+	);
+
 	public function setUp(): void {
 		parent::setUp();
-		update_option(
-			Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY,
-			array(
-				'supports_search'         => true,
-				'supports_instant_search' => false,
-			)
-		);
+		update_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY, self::INSTANT_PLAN );
 		wp_set_current_user( $this->admin_id );
 	}
 
-	public static function provide_search_support(): array {
-		return array(
-			'plan with Search'    => array( true ),
-			'plan without Search' => array( false ),
-		);
+	public function tearDown(): void {
+		foreach ( array_keys( Search_Abilities::get_abilities() ) as $slug ) {
+			if ( wp_has_ability( $slug ) ) {
+				wp_unregister_ability( $slug );
+			}
+		}
+		if ( wp_has_ability_category( 'jetpack-search' ) ) {
+			wp_unregister_ability_category( 'jetpack-search' );
+		}
+		remove_all_filters( 'jetpack_search_blocks_enabled' );
+		remove_all_filters( 'jetpack_search_overlay_block_template_enabled' );
+		Search_Blocks::reset_supports_paid_search_cache();
+		( new Connection_Manager() )->reset_connection_status();
+		parent::tearDown();
 	}
 
 	/**
-	 * @dataProvider provide_search_support
-	 *
-	 * @param bool $supports_search Whether the plan includes Search.
+	 * Register the category and abilities the way the Abilities API lifecycle does.
 	 */
-	#[DataProvider( 'provide_search_support' )]
-	public function test_abilities_register_only_when_the_plan_includes_search_even_with_search_off( bool $supports_search ): void {
-		update_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY, array( 'supports_search' => $supports_search ) );
-		$slugs = array_keys( Search_Abilities::get_abilities() );
-
+	private static function register(): void {
 		global $wp_current_filter;
 		$wp_current_filter[] = 'wp_abilities_api_categories_init';
 		Search_Abilities::register_category();
@@ -55,16 +64,54 @@ class Search_Abilities_Test extends Search_TestCase {
 		$wp_current_filter[] = 'wp_abilities_api_init';
 		Search_Abilities::register_abilities();
 		array_pop( $wp_current_filter );
-		$registered = array_values( array_filter( $slugs, 'wp_has_ability' ) );
-		foreach ( $registered as $slug ) {
-			wp_unregister_ability( $slug );
+	}
+
+	/**
+	 * Run an ability through the registry, so its input and output schemas apply.
+	 *
+	 * @param string $slug  Ability slug.
+	 * @param mixed  $input Ability input.
+	 * @return mixed
+	 */
+	private static function execute_ability( string $slug, $input = null ) {
+		if ( ! wp_has_ability( $slug ) ) {
+			self::register();
 		}
-		if ( wp_has_ability_category( 'jetpack-search' ) ) {
-			wp_unregister_ability_category( 'jetpack-search' );
+		return wp_get_ability( $slug )->execute( $input );
+	}
+
+	public static function provide_sites(): array {
+		return array(
+			'connected, plan with Search'     => array( true, true, true ),
+			'connected, plan without Search'  => array( true, false, false ),
+			'not connected, plan with Search' => array( false, true, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_sites
+	 *
+	 * @param bool $connected       Whether the site is connected.
+	 * @param bool $supports_search Whether the plan includes Search.
+	 * @param bool $expected        Whether the abilities register.
+	 */
+	#[DataProvider( 'provide_sites' )]
+	public function test_abilities_register_on_connected_sites_whose_plan_includes_search_even_with_search_off( bool $connected, bool $supports_search, bool $expected ): void {
+		update_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY, array( 'supports_search' => $supports_search ) );
+		$no_blog_id = function ( $value, $name ) {
+			return 'id' === $name ? false : $value;
+		};
+		if ( ! $connected ) {
+			add_filter( 'jetpack_options', $no_blog_id, 20, 2 );
 		}
+		( new Connection_Manager() )->reset_connection_status();
+		$slugs = array_keys( Search_Abilities::get_abilities() );
+
+		self::register();
+		remove_filter( 'jetpack_options', $no_blog_id, 20 );
 
 		$this->assertFalse( ( new Module_Control() )->is_active() );
-		$this->assertSame( $supports_search ? $slugs : array(), $registered );
+		$this->assertSame( $expected ? $slugs : array(), array_values( array_filter( $slugs, 'wp_has_ability' ) ) );
 	}
 
 	public function test_only_administrators_can_manage_search(): void {
@@ -74,10 +121,38 @@ class Search_Abilities_Test extends Search_TestCase {
 		$this->assertFalse( Search_Abilities::can_manage_search() );
 	}
 
-	public function test_update_settings_switches_the_experience_and_turns_search_on(): void {
-		$result = Search_Abilities::update_settings( array( 'experience' => Module_Control::EXPERIENCE_INLINE ) );
+	public static function provide_plans(): array {
+		return array(
+			'classic plan'                    => array( self::CLASSIC_PLAN, array(), array( 'off', 'inline' ) ),
+			'instant plan'                    => array( self::INSTANT_PLAN, array(), array( 'off', 'inline', 'overlay', 'embedded', 'overlay_blocks' ) ),
+			'instant plan, blocks off'        => array( self::INSTANT_PLAN, array( 'jetpack_search_blocks_enabled' ), array( 'off', 'inline', 'overlay' ) ),
+			'instant plan, block overlay off' => array( self::INSTANT_PLAN, array( 'jetpack_search_overlay_block_template_enabled' ), array( 'off', 'inline', 'overlay', 'embedded' ) ),
+		);
+	}
 
-		$this->assertSame( Module_Control::EXPERIENCE_INLINE, $result['settings']['experience'] );
+	/**
+	 * @dataProvider provide_plans
+	 *
+	 * @param array $plan_info Saved plan info.
+	 * @param array $off       Filters turned off.
+	 * @param array $expected  Expected available experiences.
+	 */
+	#[DataProvider( 'provide_plans' )]
+	public function test_get_settings_lists_the_experiences_the_dashboard_offers( array $plan_info, array $off, array $expected ): void {
+		update_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY, $plan_info );
+		foreach ( $off as $filter ) {
+			add_filter( $filter, '__return_false' );
+		}
+
+		$settings = self::execute_ability( 'jetpack-search/get-settings' );
+
+		$this->assertSame( $expected, $settings['available_experiences'] );
+	}
+
+	public function test_update_settings_switches_the_experience_and_turns_search_on(): void {
+		$result = self::execute_ability( 'jetpack-search/update-settings', array( 'experience' => Module_Control::EXPERIENCE_OVERLAY ) );
+
+		$this->assertSame( Module_Control::EXPERIENCE_OVERLAY, $result['settings']['experience'] );
 		$this->assertSame( array( 'experience' ), $result['changed'] );
 		$this->assertTrue( ( new Module_Control() )->is_active() );
 	}
@@ -100,7 +175,7 @@ class Search_Abilities_Test extends Search_TestCase {
 	public function test_update_settings_saves_booleans_and_lists_only_real_changes( $input, bool $expected, array $changed ): void {
 		update_option( 'jetpack_search_suggestions_enabled', true );
 
-		$result = Search_Abilities::update_settings( array( 'search_suggestions_enabled' => $input ) );
+		$result = self::execute_ability( 'jetpack-search/update-settings', array( 'search_suggestions_enabled' => $input ) );
 
 		$this->assertSame( $expected, $result['settings']['search_suggestions_enabled'] );
 		$this->assertSame( $changed, $result['changed'] );
@@ -108,17 +183,25 @@ class Search_Abilities_Test extends Search_TestCase {
 
 	public static function provide_refused_updates(): array {
 		return array(
-			'experience sent with another setting'     => array(
+			'experience sent with another setting' => array(
+				self::INSTANT_PLAN,
 				array(
 					'experience'                 => Module_Control::EXPERIENCE_INLINE,
 					'search_suggestions_enabled' => true,
 				),
-				'rest_invalid_arguments',
+				'jetpack_search_experience_not_alone',
 				400,
 			),
-			'overlay on a plan without instant search' => array(
+			'overlay on a classic plan'            => array(
+				self::CLASSIC_PLAN,
 				array( 'experience' => Module_Control::EXPERIENCE_OVERLAY ),
-				'not_supported',
+				'jetpack_search_experience_unavailable',
+				403,
+			),
+			'embedded on a classic plan'           => array(
+				self::CLASSIC_PLAN,
+				array( 'experience' => Module_Control::EXPERIENCE_EMBEDDED ),
+				'jetpack_search_experience_unavailable',
 				403,
 			),
 		);
@@ -127,16 +210,20 @@ class Search_Abilities_Test extends Search_TestCase {
 	/**
 	 * @dataProvider provide_refused_updates
 	 *
-	 * @param array  $input  Ability input.
-	 * @param string $code   Expected error code.
-	 * @param int    $status Expected HTTP status.
+	 * @param array  $plan_info Saved plan info.
+	 * @param array  $input     Ability input.
+	 * @param string $code      Expected error code.
+	 * @param int    $status    Expected HTTP status.
 	 */
 	#[DataProvider( 'provide_refused_updates' )]
-	public function test_update_settings_returns_the_dashboard_error_with_a_status( array $input, string $code, int $status ): void {
-		$result = Search_Abilities::update_settings( $input );
+	public function test_update_settings_refuses_without_changing_anything( array $plan_info, array $input, string $code, int $status ): void {
+		update_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY, $plan_info );
+
+		$result = self::execute_ability( 'jetpack-search/update-settings', $input );
 
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( $code, $result->get_error_code() );
 		$this->assertSame( $status, $result->get_error_data()['status'] );
+		$this->assertFalse( ( new Module_Control() )->is_active() );
 	}
 }
