@@ -98,7 +98,7 @@ const SeoPanelContent = ( { placement } ) => {
 				canUseJetpackAi={ canUseJetpackAi }
 				placement={ placement }
 				// translators: %s: the field to generate, e.g. "SEO title".
-				ariaLabel={ sprintf( __( 'Generate: %s', 'jetpack' ), label ) }
+				ariaLabel={ sprintf( __( 'Write: %s', 'jetpack' ), label ) }
 			/>
 		);
 

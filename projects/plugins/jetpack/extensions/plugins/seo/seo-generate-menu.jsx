@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { GenerateMenu } from '../../shared/ai-agents';
 import { useSeoRequests } from '../ai-assistant-plugin/components/seo-enhancer/use-seo-requests';
 
@@ -23,7 +24,7 @@ const JetpackAiGenerateMenu = ( { features, menuProps } ) => {
 };
 
 /**
- * A Generate menu for one or more SEO fields.
+ * A "Write" menu for one or more SEO fields.
  *
  * @param {object}   props                 - Component props.
  * @param {string[]} props.features        - Enhancer features to generate.
@@ -31,7 +32,13 @@ const JetpackAiGenerateMenu = ( { features, menuProps } ) => {
  * @return {object} The menu.
  */
 export default function SeoGenerateMenu( { features, canUseJetpackAi, ...menuProps } ) {
-	const props = { ...menuProps, tasks: features.map( feature => AGENT_TASKS[ feature ] ) };
+	const props = {
+		label: __( 'Write', 'jetpack' ),
+		/* translators: "Jetpack AI" is a product name. */
+		jetpackAiLabel: __( 'Write with Jetpack AI', 'jetpack' ),
+		...menuProps,
+		tasks: features.map( feature => AGENT_TASKS[ feature ] ),
+	};
 
 	return canUseJetpackAi ? (
 		<JetpackAiGenerateMenu features={ features } menuProps={ props } />
