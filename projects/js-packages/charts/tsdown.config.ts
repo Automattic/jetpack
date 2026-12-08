@@ -34,7 +34,6 @@ const shared: UserConfig = {
 	},
 	css: {
 		fileName: 'index.css',
-		splitting: false,
 		modules: {
 			generateScopedName: 'a8ccharts-[hash]-[local]',
 		},
@@ -74,7 +73,7 @@ export default defineConfig( [
 	{
 		...shared,
 		format: 'esm',
-		plugins: [ removeDataTestId(), filterCssOutput( true ) ],
+		plugins: [ filterCssOutput( true ) ],
 		onSuccess() {
 			assertChartsScopeEmitted( 'dist' );
 		},

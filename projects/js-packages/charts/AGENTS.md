@@ -42,12 +42,12 @@ The package is migrating to WordPress UI and Theme as its defaults. When adding 
 - **Resolve only what is read as a *string*:** the palette (visx's `colorScale`, and the palette generator deriving further colors), `geoChart`'s Google Charts config, and colour math like `hexToRgba` or the heatmap's contrast decision. Those are parsed, not painted, so a `var()` chain is useless to them.
 - **JS token resolution is element-scoped.** Pass the element from `useChartScopeElement()` to `resolveCssVariable`; never resolve against `document.documentElement`. Resolving at the chart's scope element is what picks up an override set inside the provider tree. That element is the wrapper the chart renders into, not the element its `className` lands on, so an override set on the chart's own class reaches only CSS-painted colors — CHARTS-255 tracks closing that gap.
 - **Two consumption paths — this changes what a charts change can break.**
-  `@wordpress/build` apps (premium-analytics, publicize, podcast, videopress)
-  consume the Rolldown output in `dist/` and load it as a **WordPress Script
-  Module** — native browser ESM, where `require` does not exist. Webpack apps
-  (My Jetpack and friends) resolve source through the `jetpack:src` export
-  condition instead. A change that only affects `dist/` can therefore break
-  four packages this one does not import.
+  Every `@wordpress/build` app (My Jetpack's routes and Premium Analytics among
+  them) consumes the Rolldown output in `dist/` and loads it as a **WordPress
+  Script Module** — native browser ESM, where `require` does not exist; that
+  build ignores the `jetpack:src` export condition. Webpack apps resolve source
+  through `jetpack:src` instead. A change that only affects `dist/` can
+  therefore break packages this one does not import.
 - **Referencing `process.env` in `src` breaks a consumer's typecheck.** Webpack
   consumers compile this package's source through `jetpack:src` under *their*
   tsconfig, and several (videopress among them) have no `@types/node`, so a bare
