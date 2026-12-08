@@ -893,7 +893,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 						array(
 							'taxonomy' => 'category',
 							'mode'     => 'include',
-							'ids'      => array( '7' ),
+							'ids'      => array( '1' ),
 						),
 					),
 				),
@@ -902,7 +902,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 						array(
 							'taxonomy' => 'category',
 							'mode'     => 'include',
-							'ids'      => array( 7 ),
+							'ids'      => array( 1 ),
 						),
 					),
 				),

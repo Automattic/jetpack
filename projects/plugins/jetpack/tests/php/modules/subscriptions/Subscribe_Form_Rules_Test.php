@@ -263,14 +263,17 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 		$this->assertTrue( Subscribe_Form_Rules::shows_on_current_page( 'floating_button' ) );
 	}
 
-	public function test_floating_button_rules_take_term_ids_and_ignore_timing() {
+	public function test_floating_button_rules_take_existing_term_ids_and_ignore_timing() {
+		list( $news, $sport, $deleted ) = self::factory()->category->create_many( 3 );
+		wp_delete_term( $deleted, 'category' );
+
 		$this->assertSame(
 			array(
 				'terms' => array(
 					array(
 						'taxonomy' => 'category',
 						'mode'     => 'include',
-						'ids'      => array( 3, 5 ),
+						'ids'      => array( $news, $sport ),
 					),
 					array(
 						'taxonomy' => 'post_tag',
@@ -286,7 +289,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 						array(
 							'taxonomy' => 'category',
 							'mode'     => 'include',
-							'ids'      => array( '3', 3, 5 ),
+							'ids'      => array( (string) $news, $news, $sport, $deleted ),
 						),
 						array(
 							'taxonomy' => 'post_tag',
@@ -301,6 +304,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 	}
 
 	public function test_a_saved_rule_on_a_taxonomy_since_gone_does_not_block_saving() {
+		$news = self::factory()->category->create();
 		$gone = array(
 			'taxonomy' => 'gone',
 			'mode'     => 'include',
@@ -314,7 +318,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 				array(
 					'taxonomy' => 'category',
 					'mode'     => 'exclude',
-					'ids'      => array( 5 ),
+					'ids'      => array( $news ),
 				),
 			),
 		);

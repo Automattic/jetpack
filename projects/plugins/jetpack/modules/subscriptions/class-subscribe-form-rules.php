@@ -246,10 +246,15 @@ class Subscribe_Form_Rules {
 		// Only taxonomies new to the rules are checked, so a saved rule on a taxonomy that has since gone never blocks saving.
 		if ( ! is_wp_error( $rules ) && isset( $known['terms'] ) ) {
 			$saved_taxonomies = is_array( $saved['terms'] ?? null ) ? array_column( $saved['terms'], 'taxonomy' ) : array();
-			foreach ( $rules['terms'] as $rule ) {
+			foreach ( $rules['terms'] as $i => $rule ) {
 				if ( ! in_array( $rule['taxonomy'], $saved_taxonomies, true ) && ! self::is_usable_taxonomy( $rule['taxonomy'] ) ) {
 					/* translators: %s is a taxonomy name, such as post_tag. */
 					return new WP_Error( 'invalid_param', esc_html( sprintf( __( 'The rules cannot use the taxonomy %s: it must be public and used by posts.', 'jetpack' ), $rule['taxonomy'] ) ) );
+				}
+
+				// Deleted terms are dropped; a taxonomy that is gone keeps its IDs, since they cannot be checked.
+				if ( taxonomy_exists( $rule['taxonomy'] ) ) {
+					$rules['terms'][ $i ]['ids'] = self::existing_term_ids( $rule['taxonomy'], $rule['ids'] );
 				}
 			}
 		}
