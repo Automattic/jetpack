@@ -1463,17 +1463,18 @@ describe( 'Stats query factories', () => {
 
 	// The endpoint's `end` is exclusive, and it counts both on the site's clock.
 	it.each( [
-		[ 'day', 'rollup' ],
-		[ 'hour', 'raw' ],
+		[ 'day', 'rollup', 'Asia/Taipei', '+08:00', '+08:00' ],
+		[ 'hour', 'raw', 'Asia/Taipei', '+08:00', '+08:00' ],
+		[ 'hour', 'raw', 'America/New_York', '-04:00', '-05:00' ],
 	] as const )(
-		"asks for edge requests by %s from the %s table, in the site's days",
-		( granularity, table ) => {
+		"asks for edge requests by %s from the %s table, in %s's days",
+		( granularity, table, timezone, fromOffset, toOffset ) => {
 			const query = statsEdgeBotRequestsQuery( {
-				from: '2026-11-01T00:00:00+08:00',
-				to: '2026-11-07T23:59:59+08:00',
+				from: `2026-11-01T00:00:00${ fromOffset }`,
+				to: `2026-11-07T23:59:59${ toOffset }`,
 				interval: 'day',
 				period: granularity,
-				timezone: 'Asia/Taipei',
+				timezone,
 			} );
 
 			expect( query.queryKey[ 3 ] ).toBe( 'stats/ua-queries' );

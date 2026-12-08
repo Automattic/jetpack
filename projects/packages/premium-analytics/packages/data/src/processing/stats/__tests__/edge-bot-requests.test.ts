@@ -64,20 +64,20 @@ describe( 'sanitizeStatsEdgeBotRequestsResponse', () => {
 	} );
 
 	it( "reads the hours on the site's clock and cuts them to the reader's window", () => {
-		// Taipei's November 2: 16:00 UTC on the 1st to 15:59 UTC on the 2nd.
+		// Taipei's 10 AM on November 2 to 9:59 AM on November 3, asked for as both whole days.
 		const report = sanitizeStatsEdgeBotRequestsResponse(
 			[
-				{ ts: '2026-11-01 23:00:00', human_requests: 99 },
-				{ ts: '2026-11-02 00:00:00', human_requests: 7 },
-				{ ts: '2026-11-02 23:00:00', human_requests: 3 },
-				{ ts: '2026-11-03 00:00:00', human_requests: 99 },
+				{ ts: '2026-11-02 09:00:00', human_requests: 99 },
+				{ ts: '2026-11-02 10:00:00', human_requests: 7 },
+				{ ts: '2026-11-03 09:00:00', human_requests: 3 },
+				{ ts: '2026-11-03 10:00:00', human_requests: 99 },
 			],
 			{
 				start: '2026-11-02',
-				end: '2026-11-03',
+				end: '2026-11-04',
 				granularity: 'hour',
-				window_start: '2026-11-01T16:00:00.000Z',
-				window_end: '2026-11-02T15:59:59.999Z',
+				window_start: '2026-11-02T02:00:00.000Z',
+				window_end: '2026-11-03T01:59:59.999Z',
 				timezone: 'Asia/Taipei',
 			}
 		);
@@ -85,11 +85,11 @@ describe( 'sanitizeStatsEdgeBotRequestsResponse', () => {
 		expect( report.summary.human ).toBe( 10 );
 		expect( report.data ).toHaveLength( 24 );
 		expect( report.data[ 0 ] ).toMatchObject( {
-			date_start: '2026-11-02T00:00:00',
-			date_end: '2026-11-02T00:59:59',
+			date_start: '2026-11-02T10:00:00',
+			date_end: '2026-11-02T10:59:59',
 			human: 7,
 		} );
-		expect( report.data[ 23 ] ).toMatchObject( { date_start: '2026-11-02T23:00:00', human: 3 } );
+		expect( report.data[ 23 ] ).toMatchObject( { date_start: '2026-11-03T09:00:00', human: 3 } );
 	} );
 
 	it( 'folds the repeated hour of a fall-back day into one bucket', () => {
