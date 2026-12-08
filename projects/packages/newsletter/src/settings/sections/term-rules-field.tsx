@@ -1,16 +1,13 @@
 /**
  * Include or exclude categories or tags, for the "where it shows" rules in the Edit rules dialog.
- * The token field works in names, like `CreatableCategoriesControl`; the rules keep term IDs.
  */
-import { FormTokenField } from '@wordpress/components';
 import { useDebounce } from '@wordpress/compose';
 import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { SelectControl } from '@wordpress/ui';
+import { SearchableChipSelectControl, SelectControl } from '@wordpress/ui';
 import { fetchCategories, fetchTags, type Category } from '../api';
 import type { TermMode } from './placement-rules';
 import type { JSX } from 'react';
-import './term-rules-field.scss';
 
 export type Taxonomy = 'categories' | 'tags';
 
@@ -67,6 +64,9 @@ const HELP_STYLE = {
 	lineHeight: '16px',
 	color: 'var(--wpds-color-foreground-content-neutral-weak, #757575)',
 };
+
+const isSameTerm = ( item: { value: string }, chosen: { value: string } ) =>
+	item.value === chosen.value;
 
 /**
  * Terms the field can name: every category, or the chosen tags plus those matching the search.
@@ -158,30 +158,29 @@ export default function TermRulesField( {
 				: `#${ id }` ),
 		[ terms, loaded ]
 	);
-	const idByName = useMemo( () => {
-		const map = new Map< string, number >();
-		terms.forEach( ( name, id ) => map.set( name.toLowerCase(), id ) );
-		// Chosen terms win over others with the same name.
-		ids.forEach( id => map.set( labelFor( id ).toLowerCase(), id ) );
-		return map;
-	}, [ terms, ids, labelFor ] );
+	const value = useMemo(
+		() => ids.map( id => ( { value: String( id ), label: labelFor( id ) } ) ),
+		[ ids, labelFor ]
+	);
+	// Chosen terms stay in the list even when a tag search does not return them.
+	const items = useMemo( () => {
+		const chosen = new Set( value.map( item => item.value ) );
+		const others = Array.from( terms, ( [ id, name ] ) => ( {
+			value: String( id ),
+			label: name,
+		} ) );
+		return [ ...value, ...others.filter( item => ! chosen.has( item.value ) ) ];
+	}, [ terms, value ] );
 
 	const handleModeChange = useCallback(
 		( item: { value: string } | null ) =>
 			item && onChange( taxonomy, { mode: item.value as TermMode } ),
 		[ taxonomy, onChange ]
 	);
-	const handleTokensChange = useCallback(
-		( tokens: Array< string | { value: string } > ) => {
-			const next = tokens
-				.map( token =>
-					idByName.get( ( 'string' === typeof token ? token : token.value ).toLowerCase() )
-				)
-				// A typed name that matches no term is dropped: the rules never create terms.
-				.filter( ( id ): id is number => undefined !== id );
-			onChange( taxonomy, { ids: Array.from( new Set( next ) ) } );
-		},
-		[ taxonomy, idByName, onChange ]
+	const handleValueChange = useCallback(
+		( chosen: Array< { value: string } > ) =>
+			onChange( taxonomy, { ids: chosen.map( item => Number( item.value ) ) } ),
+		[ taxonomy, onChange ]
 	);
 
 	const modeItem = MODE_ITEMS.find( item => item.value === mode ) ?? MODE_ITEMS[ 0 ];
@@ -202,19 +201,17 @@ export default function TermRulesField( {
 						onValueChange={ handleModeChange }
 					/>
 				</div>
-				<div style={ { flex: 1, minWidth: 0 } } className="jetpack-rules-terms">
-					<FormTokenField
-						__next40pxDefaultSize
-						__nextHasNoMarginBottom
+				<div style={ { flex: 1, minWidth: 0 } }>
+					<SearchableChipSelectControl
 						label={ copy.label }
-						placeholder={ copy[ mode ].placeholder }
-						value={ ids.map( labelFor ) }
-						suggestions={ Array.from( terms.values() ) }
-						onChange={ handleTokensChange }
-						onInputChange={ debouncedSetSearch }
+						hideLabelFromVision
+						searchPlaceholder={ copy[ mode ].placeholder }
+						items={ items }
+						value={ value }
+						isItemEqualToValue={ isSameTerm }
+						onValueChange={ handleValueChange }
+						onInputValueChange={ debouncedSetSearch }
 						disabled={ readOnly }
-						__experimentalExpandOnFocus
-						__experimentalShowHowTo={ false }
 					/>
 				</div>
 			</div>
