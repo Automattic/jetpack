@@ -39,7 +39,7 @@ function prefixPackageName( name ) {
 
 const sorters = {
 	natural: naturalCompare,
-	lexicographic: ( a, b ) => ( a < b ? -1 : 0 ),
+	lexicographic: ( a, b ) => ( String( a ) < String( b ) ? -1 : String( a ) > String( b ) ? 1 : 0 ), // eslint-disable-line no-nested-ternary -- More idiomatic this way.
 	packages: ( a, b ) => {
 		return naturalCompare( prefixPackageName( a ), prefixPackageName( b ) );
 	},
