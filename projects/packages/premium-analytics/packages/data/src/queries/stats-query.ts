@@ -6,6 +6,7 @@ import {
 } from '../api';
 import {
 	sanitizeStatsAiCompaniesResponse,
+	sanitizeStatsAiUrlRequestsResponse,
 	sanitizeStatsBotActivityResponse,
 	sanitizeStatsClicksResponse,
 	sanitizeStatsDevicesPeriodsResponse,
@@ -79,6 +80,7 @@ const statsSanitizers = {
 	passthrough: sanitizeStatsPassthroughResponse,
 	aiCompanies: sanitizeStatsAiCompaniesResponse,
 	topAiUrls: sanitizeStatsTopAiUrlsResponse,
+	aiUrlRequests: sanitizeStatsAiUrlRequestsResponse,
 	botActivity: sanitizeStatsBotActivityResponse,
 	author: sanitizeStatsAuthorResponse,
 	post: sanitizeStatsPostResponse,

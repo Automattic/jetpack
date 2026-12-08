@@ -180,11 +180,9 @@ class Podcast_Episode_Block {
 	 * @return array{url: string, id: int}
 	 */
 	private static function resolve_cover_art( array $attributes, $post, $size ) {
-		if ( isset( $attributes['coverArt'] ) && is_array( $attributes['coverArt'] ) && ! empty( $attributes['coverArt']['url'] ) ) {
-			return array(
-				'url' => esc_url_raw( $attributes['coverArt']['url'] ),
-				'id'  => isset( $attributes['coverArt']['id'] ) ? (int) $attributes['coverArt']['id'] : 0,
-			);
+		$block_cover = self::block_cover_art( $attributes );
+		if ( null !== $block_cover ) {
+			return $block_cover;
 		}
 
 		$featured_id = (int) get_post_thumbnail_id( $post );
@@ -203,6 +201,64 @@ class Podcast_Episode_Block {
 			'url' => $show_url,
 			'id'  => '' !== $show_url ? (int) get_option( 'podcasting_image_id', 0 ) : 0,
 		);
+	}
+
+	/**
+	 * Get the cover art the episode block sets itself, without the featured-image or show fallbacks.
+	 *
+	 * @param array $attributes Block attributes.
+	 * @return array{url: string, id: int}|null Cover art, or null when the block sets none.
+	 */
+	private static function block_cover_art( array $attributes ) {
+		if ( ! isset( $attributes['coverArt'] ) || ! is_array( $attributes['coverArt'] ) || empty( $attributes['coverArt']['url'] ) ) {
+			return null;
+		}
+
+		return array(
+			'url' => esc_url_raw( (string) $attributes['coverArt']['url'] ),
+			'id'  => isset( $attributes['coverArt']['id'] ) ? (int) $attributes['coverArt']['id'] : 0,
+		);
+	}
+
+	/**
+	 * Get the URL of the cover art the episode block sets itself, at the given size when it is a local attachment.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param array  $attributes Block attributes.
+	 * @param string $size       Image size to return when the saved URL belongs to its attachment.
+	 * @return string Cover art URL, or an empty string when the block sets none.
+	 */
+	public static function get_cover_art_url( array $attributes, $size ) {
+		$cover = self::block_cover_art( $attributes );
+		if ( null === $cover ) {
+			return '';
+		}
+
+		if ( null !== self::cover_attachment_meta( $cover['url'], $cover['id'] ) ) {
+			$sized_url = wp_get_attachment_image_url( $cover['id'], $size );
+			if ( $sized_url ) {
+				return $sized_url;
+			}
+		}
+
+		return $cover['url'];
+	}
+
+	/**
+	 * Get an image attachment's metadata when the cover URL is one of its own files.
+	 *
+	 * @param string $url           Cover URL.
+	 * @param int    $attachment_id Attachment ID.
+	 * @return array|null Image metadata, or null when the URL does not belong to the attachment.
+	 */
+	private static function cover_attachment_meta( $url, $attachment_id ) {
+		if ( $attachment_id <= 0 || ! wp_attachment_is_image( $attachment_id ) ) {
+			return null;
+		}
+
+		$image_meta = wp_get_attachment_metadata( $attachment_id );
+		return is_array( $image_meta ) && self::cover_matches_attachment( $url, $attachment_id, $image_meta ) ? $image_meta : null;
 	}
 
 	/**
@@ -444,23 +500,21 @@ class Podcast_Episode_Block {
 		$image_url        = $cover['url'];
 		$poster_img       = '';
 		$video_poster_url = $image_url;
-		if ( $image_url && $show_poster && $cover['id'] > 0 && wp_attachment_is_image( $cover['id'] ) ) {
-			$image_meta = wp_get_attachment_metadata( $cover['id'] );
-			if ( is_array( $image_meta ) && self::cover_matches_attachment( $image_url, $cover['id'], $image_meta ) ) {
-				$poster_img = wp_get_attachment_image(
-					$cover['id'],
-					'medium_large',
-					false,
-					array(
-						'alt'      => '',
-						'itemprop' => 'image',
-					) + self::poster_loading_and_sizes( $image_meta )
-				);
-				if ( '' !== $poster_img && 'video' === $media_type ) {
-					$sized_poster_url = wp_get_attachment_image_url( $cover['id'], 'medium_large' );
-					if ( is_string( $sized_poster_url ) && '' !== $sized_poster_url ) {
-						$video_poster_url = $sized_poster_url;
-					}
+		$image_meta       = $image_url && $show_poster ? self::cover_attachment_meta( $image_url, $cover['id'] ) : null;
+		if ( null !== $image_meta ) {
+			$poster_img = wp_get_attachment_image(
+				$cover['id'],
+				'medium_large',
+				false,
+				array(
+					'alt'      => '',
+					'itemprop' => 'image',
+				) + self::poster_loading_and_sizes( $image_meta )
+			);
+			if ( '' !== $poster_img && 'video' === $media_type ) {
+				$sized_poster_url = wp_get_attachment_image_url( $cover['id'], 'medium_large' );
+				if ( is_string( $sized_poster_url ) && '' !== $sized_poster_url ) {
+					$video_poster_url = $sized_poster_url;
 				}
 			}
 		}

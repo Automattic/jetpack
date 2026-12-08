@@ -19,6 +19,7 @@ export {
 export * from './hooks';
 export { STATS_SITE_SUMMARY_FIELDS } from './queries/stats-site-query';
 export { STATS_DEVICES_PERIODS, type StatsDevicesPeriod } from './queries/stats-devices-query';
+export { EDGE_ROLLUP_MAX_DAYS } from './queries/edge-window';
 export { ensureDashboardEntities } from './entities/dashboard-entities';
 export { latestPostQuery, postContentQuery, postsContentQuery } from './queries/latest-post-query';
 export type { LatestPost, LatestPostResponse } from './processing/latest-post';
@@ -37,6 +38,7 @@ export {
 	fetchStatsReferrersRows,
 	fetchStatsSearchTermsReport,
 	fetchStatsTagsRows,
+	fetchStatsTopAiUrls,
 	fetchStatsTopAuthorsRows,
 	fetchStatsTopPostsRows,
 	fetchStatsUtmRows,
@@ -76,6 +78,7 @@ export {
 	ensureCoreSettingsReady,
 	isSelectablePreset,
 	computeDateRangeFromPreset,
+	decodeHtmlText,
 	getApiErrorCode,
 	getApiErrorStatus,
 	emailSendWindowParams,
@@ -118,6 +121,7 @@ export {
 	type DashboardSectionSlug,
 } from './utils/dashboard-sections';
 export { getPostReportKind } from './utils/single-report-pages';
+export { toAiCompanyScope } from './utils/ai-company';
 export { DASHBOARD_ONBOARDING_KEY, DASHBOARD_STORE_ONBOARDING_KEY } from './utils/onboarding-keys';
 export {
 	getLockedFeature,
@@ -199,7 +203,9 @@ export type {
 	StatsDevicesItem,
 	EdgeRequestSource,
 	StatsAiCompany,
+	StatsAiCompanyComparison,
 	StatsTopAiUrl,
+	StatsTopAiUrlComparison,
 	StatsBotActivityComparisonGroup,
 	StatsFileDownloadsComparisonItem,
 	StatsFileDownloadsItem,

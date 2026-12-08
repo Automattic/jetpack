@@ -65,6 +65,7 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 		add_action( 'save_post', array( $this, 'handle_save_post' ), 10, 2 );
 		add_action( 'save_post', array( $this, 'handle_style_save' ), 10, 3 );
 		add_action( 'deleted_post', array( $this, 'handle_template_reset' ), 10, 2 );
+		add_action( 'transition_post_status', array( $this, 'handle_template_unpublish' ), 10, 3 );
 		add_action( self::STYLE_REGENERATION_HOOK, array( $this, 'regenerate_after_style_save' ) );
 		add_action( 'jetpack_boost_critical_css_invalidated', array( $this, 'handle_critical_css_invalidated' ) );
 		add_filter( 'jetpack_boost_total_problem_count', array( $this, 'update_total_problem_count' ) );
@@ -215,9 +216,7 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 			return;
 		}
 
-		// One Site Editor save writes several of these posts, so wait for the last.
-		wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
-		wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, self::STYLE_REGENERATION_HOOK );
+		$this->schedule_style_regeneration();
 	}
 
 	/**
@@ -232,6 +231,32 @@ class Cloud_CSS implements Feature, Has_Activate, Has_Always_Available_Endpoints
 		if ( $post instanceof \WP_Post && in_array( $post->post_type, Environment_Change_Detector::TEMPLATE_POST_TYPES, true ) ) {
 			$this->handle_style_save( $post_id, $post );
 		}
+	}
+
+	/**
+	 * Treat trashing or unpublishing a template as a reset, as Environment_Change_Detector::handle_template_unpublish() does.
+	 *
+	 * @since $$next-version$$
+	 * @param string   $new_status The post's new status.
+	 * @param string   $old_status The post's previous status.
+	 * @param \WP_Post $post       The post.
+	 * @return void
+	 */
+	public function handle_template_unpublish( $new_status, $old_status, $post ) {
+		if ( Environment_Change_Detector::is_template_unpublish( $new_status, $old_status, $post ) ) {
+			$this->schedule_style_regeneration();
+		}
+	}
+
+	/**
+	 * Schedule a regeneration of every provider five minutes from now, replacing any already scheduled.
+	 *
+	 * @return void
+	 */
+	private function schedule_style_regeneration() {
+		// One Site Editor save writes several of these posts, so wait for the last.
+		wp_clear_scheduled_hook( self::STYLE_REGENERATION_HOOK );
+		wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, self::STYLE_REGENERATION_HOOK );
 	}
 
 	/**

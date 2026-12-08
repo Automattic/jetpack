@@ -9,6 +9,10 @@ import apiFetch from '@wordpress/api-fetch';
 // failure can originate in Premium Analytics source with nothing in this package to say so.
 import { resetForcedStateQueries } from '../../../../premium-analytics/packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
 import {
+	buildBookingsByDateResponse,
+	buildCouponsByDateResponse,
+	buildCouponsResponse,
+	buildCustomersByDateResponse,
 	buildCustomersNewReturningResponse,
 	buildOrderAttributionByProductDeviceResponse,
 	buildOrderAttributionDeviceResponse,
@@ -19,6 +23,7 @@ import {
 	buildSessionsByConversionRateResponse,
 	buildSessionsByDeviceResponse,
 	buildVisitorsByDateResponse,
+	buildVisitorsByLocationResponse,
 } from './data';
 import type { APIFetchMiddleware, APIFetchOptions } from '@wordpress/api-fetch';
 
@@ -30,10 +35,15 @@ const WC_PRODUCTS_PATH = `${ WC_REST_PATH }products`;
 /**
  * The report each mocked endpoint answers, as the path fragment that identifies it.
  *
- * `forceWooReportState` matches by substring, so a story names its report from here rather than
- * typing a fragment that no request contains.
+ * `forceWooReportState` matches the end of the request path, so a story names its report from here
+ * rather than typing a fragment that no request ends with.
  */
 export const WOO_REPORT_PATHS = {
+	bookingsByDate: `${ REPORTS_FRAGMENT }bookings/by-date`,
+	// The coupons fetcher requests this path with its trailing slash.
+	coupons: `${ REPORTS_FRAGMENT }coupons/`,
+	couponsByDate: `${ REPORTS_FRAGMENT }coupons/by-date`,
+	customersByDate: `${ REPORTS_FRAGMENT }customers/by-date`,
 	customersNewReturning: `${ REPORTS_FRAGMENT }customers/new-returning`,
 	orderAttributionByProductDevice: `${ REPORTS_FRAGMENT }order-attribution-by-product/device/summary`,
 	orderAttributionCampaign: `${ REPORTS_FRAGMENT }order-attribution/campaign/summary`,
@@ -46,11 +56,16 @@ export const WOO_REPORT_PATHS = {
 	sessionsByConversionRate: `${ REPORTS_FRAGMENT }sessions/by-conversion-rate`,
 	sessionsByDate: `${ REPORTS_FRAGMENT }sessions/by-date`,
 	sessionsByDevice: `${ REPORTS_FRAGMENT }sessions/by-device`,
+	sessionsByLocation: `${ REPORTS_FRAGMENT }sessions/by-location`,
 } as const;
 
 const subPathOf = ( reportPath: string ) => reportPath.slice( REPORTS_FRAGMENT.length );
 
 const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown >( [
+	[ subPathOf( WOO_REPORT_PATHS.bookingsByDate ), buildBookingsByDateResponse ],
+	[ subPathOf( WOO_REPORT_PATHS.coupons ), buildCouponsResponse ],
+	[ subPathOf( WOO_REPORT_PATHS.couponsByDate ), buildCouponsByDateResponse ],
+	[ subPathOf( WOO_REPORT_PATHS.customersByDate ), buildCustomersByDateResponse ],
 	// Reads any product_type filter as the bookings one, the only filtered caller.
 	[
 		subPathOf( WOO_REPORT_PATHS.customersNewReturning ),
@@ -90,6 +105,7 @@ const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown 
 	],
 	[ subPathOf( WOO_REPORT_PATHS.sessionsByDate ), buildVisitorsByDateResponse ],
 	[ subPathOf( WOO_REPORT_PATHS.sessionsByDevice ), buildSessionsByDeviceResponse ],
+	[ subPathOf( WOO_REPORT_PATHS.sessionsByLocation ), buildVisitorsByLocationResponse ],
 ] );
 
 /** The bookings subset's share of the store's order volume. */
@@ -104,12 +120,16 @@ export type WooReportPath = ( typeof WOO_REPORT_PATHS )[ keyof typeof WOO_REPORT
 
 const mockStateOverrides = new Map< string, WooReportMockState >();
 
-// Fragments some request has actually contained since they were forced. A forced state the widget
+// Fragments some request has actually matched since they were forced. A forced state the widget
 // never asks for is the failure this set exists to catch.
 const matchedOverrides = new Set< string >();
 
 const queryOf = ( requestPath: string ) =>
 	new URLSearchParams( requestPath.split( '?' )[ 1 ] ?? '' );
+
+// Matched at the end of the path, so forcing `coupons/` leaves `coupons/by-date` alone.
+const requestsPath = ( requestPath: string, fragment: string ) =>
+	requestPath.split( '?' )[ 0 ].endsWith( fragment );
 
 /**
  * The response a forced state owes a request, if any override matches its path.
@@ -120,7 +140,7 @@ const queryOf = ( requestPath: string ) =>
 function forcedResponse( requestPath: string ): Promise< unknown > | undefined {
 	// The four states behave as the toolkit's `register-report-mocks.ts` does, which documents them.
 	for ( const [ fragment, state ] of mockStateOverrides ) {
-		if ( ! requestPath.includes( fragment ) ) {
+		if ( ! requestsPath( requestPath, fragment ) ) {
 			continue;
 		}
 		matchedOverrides.add( fragment );
@@ -195,9 +215,9 @@ export function registerWooReportMocks(): void {
 }
 
 /**
- * Forces every request whose path contains `pathFragment` into a state, or clears it with `null`.
+ * Forces every request whose path ends with `pathFragment` into a state, or clears it with `null`.
  *
- * @param {string}                  pathFragment - Substring matched against the request path.
+ * @param {string}                  pathFragment - The end of the request path, query string excluded.
  * @param {WooReportMockState|null} state        - The forced state, or `null` to clear.
  * @return {void}
  */
@@ -218,10 +238,10 @@ const MATCH_TIMEOUT_MS = 1000;
 const MATCH_POLL_MS = 20;
 
 /**
- * Waits for a request to contain a forced fragment, up to the match timeout.
+ * Waits for a request to match a forced fragment, up to the match timeout.
  *
  * @param {string} pathFragment - The forced fragment.
- * @return {Promise<boolean>} Whether a request contained it in time.
+ * @return {Promise<boolean>} Whether a request matched it in time.
  */
 async function requestMatched( pathFragment: string ): Promise< boolean > {
 	const deadline = Date.now() + MATCH_TIMEOUT_MS;
@@ -239,10 +259,46 @@ type ForcedWooReportStateHooks = {
 };
 
 /**
- * Story hooks, spread into a story, that force the matching requests into a state.
+ * Story hooks, spread into a story, that force every listed report into one state, for a widget
+ * that reads several reports.
  *
- * `afterEach` fails the story when no request ever matched, because the story then rendered as
- * `Default` does: without this, forcing a report the widget does not request is a silent pass.
+ * `afterEach` fails the story when any forced report matched no request, because that report then
+ * rendered as `Default` does: without this, forcing a report the widget does not request is a
+ * silent pass.
+ *
+ * @param {WooReportPath[]}    reportPaths - The reports to force, from `WOO_REPORT_PATHS`.
+ * @param {WooReportMockState} state       - The forced state.
+ * @return {ForcedWooReportStateHooks} The story's `beforeEach` and `afterEach`.
+ */
+export function forceWooReportStates(
+	reportPaths: readonly WooReportPath[],
+	state: WooReportMockState
+): ForcedWooReportStateHooks {
+	return {
+		beforeEach: () => {
+			reportPaths.forEach( reportPath => setWooReportMockState( reportPath, state ) );
+
+			return () => reportPaths.forEach( reportPath => setWooReportMockState( reportPath, null ) );
+		},
+		afterEach: async () => {
+			const matched = await Promise.all( reportPaths.map( requestMatched ) );
+			const unmatched = reportPaths.filter( ( _reportPath, index ) => ! matched[ index ] );
+
+			if ( unmatched.length > 0 ) {
+				throw new Error(
+					`No request matched the forced report ${
+						unmatched.length === 1 ? 'path' : 'paths'
+					} "${ unmatched.join(
+						'", "'
+					) }", so this story rendered its default state. Force the report the widget actually requests.`
+				);
+			}
+		},
+	};
+}
+
+/**
+ * Story hooks, spread into a story, that force one report into a state.
  *
  * @param {WooReportPath}      reportPath - The report to force, from `WOO_REPORT_PATHS`.
  * @param {WooReportMockState} state      - The forced state.
@@ -252,18 +308,5 @@ export function forceWooReportState(
 	reportPath: WooReportPath,
 	state: WooReportMockState
 ): ForcedWooReportStateHooks {
-	return {
-		beforeEach: () => {
-			setWooReportMockState( reportPath, state );
-
-			return () => setWooReportMockState( reportPath, null );
-		},
-		afterEach: async () => {
-			if ( ! ( await requestMatched( reportPath ) ) ) {
-				throw new Error(
-					`No request matched the forced report path "${ reportPath }", so this story rendered its default state. Force the report the widget actually requests.`
-				);
-			}
-		},
-	};
+	return forceWooReportStates( [ reportPath ], state );
 }

@@ -289,7 +289,7 @@ class Stats_Links {
 			return '/';
 		}
 
-		return '/post/' . $post_id . ( '' === $section ? '' : '?section=' . $section );
+		return '/report/post/' . $post_id . ( '' === $section ? '' : '?section=' . $section );
 	}
 
 	/**
@@ -380,7 +380,7 @@ class Stats_Links {
 			return $url;
 		}
 
-		return self::route_url( $url, '/post/' . $post_id );
+		return self::route_url( $url, '/report/post/' . $post_id );
 	}
 
 	/**

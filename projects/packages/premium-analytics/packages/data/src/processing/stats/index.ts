@@ -69,12 +69,29 @@ export {
 } from './devices';
 export {
 	AI_BOT_UNKNOWN,
+	AI_COMPANY_OTHER_KEY,
 	AI_COMPANY_UNKNOWN_KEY,
+	mergeStatsAiCompaniesComparisonRows,
 	sanitizeStatsAiCompaniesResponse,
 } from './ai-companies';
-export type { StatsAiCompany, StatsAiCompanyBot, StatsAiCompaniesReport } from './ai-companies';
-export { sanitizeStatsTopAiUrlsResponse } from './top-ai-urls';
-export type { StatsTopAiUrl, StatsTopAiUrlsReport } from './top-ai-urls';
+export type {
+	StatsAiCompany,
+	StatsAiCompanyBot,
+	StatsAiCompanyComparison,
+	StatsAiCompanyComparisonBot,
+	StatsAiCompaniesReport,
+} from './ai-companies';
+export {
+	mergeStatsTopAiUrlsComparisonRows,
+	sanitizeStatsAiUrlRequestsResponse,
+	sanitizeStatsTopAiUrlsResponse,
+} from './top-ai-urls';
+export type {
+	StatsAiUrlRequestsReport,
+	StatsTopAiUrl,
+	StatsTopAiUrlComparison,
+	StatsTopAiUrlsReport,
+} from './top-ai-urls';
 export {
 	mergeStatsBotActivityComparisonRows,
 	sanitizeStatsBotActivityResponse,

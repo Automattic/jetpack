@@ -187,6 +187,18 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		return $attachment_id;
 	}
 
+	public function test_cover_art_url_is_sized_from_its_own_attachment() {
+		$attachment_id = $this->create_cover_attachment( 'episode-cover' );
+		$attributes    = array(
+			'coverArt' => array(
+				'id'  => $attachment_id,
+				'url' => wp_get_attachment_url( $attachment_id ),
+			),
+		);
+
+		$this->assertStringEndsWith( '/episode-cover-300x300.jpg', Podcast_Episode_Block::get_cover_art_url( $attributes, 'medium' ) );
+	}
+
 	public function test_local_cover_renders_sized_responsive_poster() {
 		$attachment_id = $this->create_cover_attachment( 'show-cover' );
 		update_option( 'podcasting_image', wp_get_attachment_url( $attachment_id ) );

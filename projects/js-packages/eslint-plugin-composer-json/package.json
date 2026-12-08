@@ -28,7 +28,7 @@
 	"devDependencies": {
 		"@eslint/json": "2.1.1",
 		"c8": "^11.0.0",
-		"eslint": "10.14.0",
+		"eslint": "10.16.0",
 		"eslint-doc-generator": "^3.7.1",
 		"eslint-plugin-eslint-plugin": "^7.6.2"
 	},
