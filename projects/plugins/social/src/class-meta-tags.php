@@ -237,8 +237,8 @@ class Meta_Tags {
 		$description_length = 197;
 		$description        = mb_strimwidth( $description, 0, $description_length, '…' );
 
-		// Drop an HTML entity cut off by the trim (e.g. "&#821…"), so it isn't escaped into visible text later.
-		$description = preg_replace( '/&#?[a-zA-Z0-9]*…$/', '…', $description );
+		// Drop an HTML entity cut off here or by wp_trim_words() (e.g. "&#821…"), so it isn't escaped into visible text later.
+		$description = preg_replace( '/&#?[a-zA-Z0-9]*(…|&hellip;)$/', '$1', $description );
 
 		return $description;
 	}
@@ -255,13 +255,14 @@ class Meta_Tags {
 			return $text;
 		}
 
-		// Cut after the last word that fits, if that keeps at least half of the allowed length.
+		// Cut after the last word that fits, or mid-word if that would keep less than half of the allowed length.
+		$title = mb_substr( $text, 0, $length );
 		if ( preg_match( '/^.{' . intdiv( $length, 2 ) . ',' . $length . '}(?<!\s)(?=\s)/us', $text, $matches ) ) {
-			return $matches[0] . $ellipsis;
+			$title = $matches[0];
 		}
 
-		// Otherwise cut mid-word, and drop an HTML entity cut off by that (e.g. "&#821").
-		return preg_replace( '/&#?[a-zA-Z0-9]*$/', '', mb_substr( $text, 0, $length ) ) . $ellipsis;
+		// Drop an HTML entity cut off here or by the excerpt (e.g. "&#821"), so it isn't escaped into visible text later.
+		return preg_replace( '/&#?[a-zA-Z0-9]*$/', '', $title ) . $ellipsis;
 	}
 
 	/**

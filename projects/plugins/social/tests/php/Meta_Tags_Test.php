@@ -310,6 +310,36 @@ class Meta_Tags_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Where WordPress counts characters instead of words, it can split an entity before we shorten the text.
+	 */
+	public function test_entity_split_by_wordpress_is_dropped() {
+		global $post, $wp_locale;
+
+		$text = str_repeat( 'あ', 52 ) . "'" . str_repeat( 'い', 40 );
+
+		$post               = get_post( self::$post );
+		$post->post_content = $text;
+		setup_postdata( $post );
+
+		$charset         = function () {
+			return 'UTF-8';
+		};
+		$word_count_type = $wp_locale->word_count_type;
+
+		add_filter( 'pre_option_blog_charset', $charset );
+		$wp_locale->word_count_type = 'characters_excluding_spaces';
+
+		$description = $this->meta_tags->get_description( $text );
+		$title       = $this->meta_tags->get_og_title_for_social_notes();
+
+		$wp_locale->word_count_type = $word_count_type;
+		remove_filter( 'pre_option_blog_charset', $charset );
+
+		$this->assertSame( str_repeat( 'あ', 52 ) . '&hellip;', $description );
+		$this->assertSame( str_repeat( 'あ', 52 ) . '…', $title );
+	}
+
+	/**
 	 * Provides the test cases for the note titles.
 	 *
 	 * @return array An array of test case tuples. Input and expected title.
