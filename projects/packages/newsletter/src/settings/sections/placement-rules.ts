@@ -7,6 +7,9 @@ export type DismissWait = 'session' | 'day' | 'week' | 'month' | 'forever';
 
 export type TermMode = 'include' | 'exclude';
 
+/** Limits a form to posts with one of the terms (`include`), or keeps it off them (`exclude`). */
+export type TermRule = { taxonomy: string; mode: TermMode; ids: number[] };
+
 /** Groups of rules; each form takes some of them, matching Subscribe_Form_Rules::GROUPS. */
 export type RuleGroup = 'timing' | 'dismiss' | 'where';
 
@@ -15,10 +18,7 @@ export type SubscribeFormRules = {
 	delay?: number | null;
 	scroll?: number | null;
 	dismiss_wait?: DismissWait;
-	category_mode?: TermMode;
-	categories?: number[];
-	tag_mode?: TermMode;
-	tags?: number[];
+	terms?: TermRule[];
 };
 
 /** The dialog's values, where an empty box switches that trigger off. */
@@ -26,10 +26,7 @@ export type RulesDraft = {
 	seconds: string;
 	scroll: string;
 	dismissWait: DismissWait;
-	categoryMode: TermMode;
-	categories: number[];
-	tagMode: TermMode;
-	tags: number[];
+	terms: TermRule[];
 };
 
 export type RulesPlacement = 'overlay' | 'floating_button';
@@ -42,7 +39,7 @@ export const RULE_GROUPS: Record< RulesPlacement, RuleGroup[] > = {
 /** Today's fixed behaviour, for settings saved before the rules existed. */
 export const DEFAULT_RULES: Record< RulesPlacement, SubscribeFormRules > = {
 	overlay: { delay: 0, scroll: null, dismiss_wait: 'session' },
-	floating_button: { category_mode: 'include', categories: [], tag_mode: 'include', tags: [] },
+	floating_button: { terms: [] },
 };
 
 // Must match Subscribe_Form_Rules::MAX_DELAY.
@@ -65,10 +62,7 @@ export function toDraft( rules: SubscribeFormRules ): RulesDraft {
 		seconds: toBox( rules.delay ),
 		scroll: toBox( rules.scroll ),
 		dismissWait: rules.dismiss_wait ?? 'session',
-		categoryMode: rules.category_mode ?? 'include',
-		categories: rules.categories ?? [],
-		tagMode: rules.tag_mode ?? 'include',
-		tags: rules.tags ?? [],
+		terms: rules.terms ?? [],
 	};
 }
 
@@ -86,12 +80,7 @@ export function fromDraft( draft: RulesDraft, groups: RuleGroup[] ): SubscribeFo
 			scroll: fromBox( draft.scroll ),
 		} ),
 		...( groups.includes( 'dismiss' ) && { dismiss_wait: draft.dismissWait } ),
-		...( groups.includes( 'where' ) && {
-			category_mode: draft.categoryMode,
-			categories: draft.categories,
-			tag_mode: draft.tagMode,
-			tags: draft.tags,
-		} ),
+		...( groups.includes( 'where' ) && { terms: draft.terms } ),
 	};
 }
 
@@ -119,4 +108,34 @@ export function getDraftError(
 		return 'no_trigger';
 	}
 	return isWithin( delay, MAX_DELAY ) && isWithin( scroll, 100 ) ? null : 'out_of_range';
+}
+
+/**
+ * A taxonomy's rule, or one that sets no limit when there is none.
+ *
+ * @param terms    - Term rules.
+ * @param taxonomy - Taxonomy name, e.g. `category`.
+ * @return The rule.
+ */
+export function getTermRule( terms: TermRule[], taxonomy: string ): TermRule {
+	return terms.find( rule => rule.taxonomy === taxonomy ) ?? { taxonomy, mode: 'include', ids: [] };
+}
+
+/**
+ * Change one taxonomy's rule, keeping the others, including those of taxonomies the dialog does not show.
+ *
+ * @param terms    - Term rules.
+ * @param taxonomy - Taxonomy name.
+ * @param patch    - The new mode, IDs or both.
+ * @return The changed rules.
+ */
+export function setTermRule(
+	terms: TermRule[],
+	taxonomy: string,
+	patch: Partial< Pick< TermRule, 'mode' | 'ids' > >
+): TermRule[] {
+	const rule = { ...getTermRule( terms, taxonomy ), ...patch };
+	return terms.some( current => current.taxonomy === taxonomy )
+		? terms.map( current => ( current.taxonomy === taxonomy ? rule : current ) )
+		: [ ...terms, rule ];
 }

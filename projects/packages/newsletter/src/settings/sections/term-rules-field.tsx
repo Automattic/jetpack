@@ -9,7 +9,9 @@ import { fetchCategories, fetchTags, type Category } from '../api';
 import type { TermMode } from './placement-rules';
 import type { JSX } from 'react';
 
-export type Taxonomy = 'categories' | 'tags';
+/** Taxonomies the dialog shows. Saved rules may hold others; the dialog keeps them as they are. */
+export const SHOWN_TAXONOMIES = [ 'category', 'post_tag' ] as const;
+export type Taxonomy = ( typeof SHOWN_TAXONOMIES )[ number ];
 
 const MODE_ITEMS: Array< { value: TermMode; label: string } > = [
 	{ value: 'include', label: __( 'Include', 'jetpack-newsletter' ) },
@@ -17,7 +19,7 @@ const MODE_ITEMS: Array< { value: TermMode; label: string } > = [
 ];
 
 const COPY = {
-	categories: {
+	category: {
 		label: __( 'Categories', 'jetpack-newsletter' ),
 		modeLabel: __( 'Include or exclude these categories', 'jetpack-newsletter' ),
 		include: {
@@ -35,7 +37,7 @@ const COPY = {
 			),
 		},
 	},
-	tags: {
+	post_tag: {
 		label: __( 'Tags', 'jetpack-newsletter' ),
 		modeLabel: __( 'Include or exclude these tags', 'jetpack-newsletter' ),
 		include: {
@@ -100,7 +102,7 @@ function useTerms(
 	const [ initialIds ] = useState( ids );
 	useEffect( () => {
 		let request: Promise< Category[] > = Promise.resolve( [] );
-		if ( 'categories' === taxonomy ) {
+		if ( 'category' === taxonomy ) {
 			request = fetchCategories();
 		} else if ( initialIds.length ) {
 			request = fetchTags( { ids: initialIds } );
@@ -112,7 +114,7 @@ function useTerms(
 	}, [ taxonomy, initialIds, addTerms ] );
 
 	useEffect( () => {
-		if ( 'tags' === taxonomy && search ) {
+		if ( 'post_tag' === taxonomy && search ) {
 			fetchTags( { search } )
 				.then( addTerms )
 				.catch( () => undefined );

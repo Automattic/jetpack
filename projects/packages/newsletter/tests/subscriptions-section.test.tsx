@@ -412,12 +412,7 @@ describe( 'SubscriptionsSection — Action Bar toggle', () => {
 
 describe( 'SubscriptionsSection — Edit rules', () => {
 	const overlayRules = { delay: null, scroll: 50, dismiss_wait: 'day' };
-	const floatingButtonRules = {
-		category_mode: 'exclude',
-		categories: [ 3 ],
-		tag_mode: 'include',
-		tags: [],
-	};
+	const floatingButtonRules = { terms: [ { taxonomy: 'category', mode: 'exclude', ids: [ 3 ] } ] };
 	const data = buildData( {
 		[ OVERLAY_KEY ]: true,
 		jetpack_subscribe_overlay_rules: overlayRules,

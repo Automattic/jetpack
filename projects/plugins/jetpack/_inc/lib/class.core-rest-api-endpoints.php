@@ -2222,7 +2222,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'jp_group'          => 'subscriptions',
 			),
 			'jetpack_subscribe_floating_button_rules'   => array(
-				'description'       => esc_html__( 'Which posts the floating subscribe button shows on: category_mode and tag_mode (include or exclude), categories and tags (term IDs).', 'jetpack' ),
+				'description'       => esc_html__( 'Which posts the floating subscribe button shows on: terms, a list of rules each with a taxonomy, a mode (include or exclude) and ids (term IDs).', 'jetpack' ),
 				'type'              => 'object',
 				'default'           => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_defaults( 'floating_button' ),
 				'validate_callback' => __CLASS__ . '::validate_subscribe_floating_button_rules',

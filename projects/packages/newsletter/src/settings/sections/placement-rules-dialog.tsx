@@ -10,13 +10,15 @@ import {
 	RULE_GROUPS,
 	fromDraft,
 	getDraftError,
+	getTermRule,
+	setTermRule,
 	toDraft,
 	type DismissWait,
 	type RulesPlacement,
 	type SubscribeFormRules,
 	type TermMode,
 } from './placement-rules';
-import TermRulesField, { type Taxonomy } from './term-rules-field';
+import TermRulesField, { SHOWN_TAXONOMIES, type Taxonomy } from './term-rules-field';
 import type { JSX } from 'react';
 
 const COPY: Record<
@@ -150,12 +152,7 @@ export default function PlacementRulesDialog( {
 		( taxonomy: Taxonomy, patch: { mode?: TermMode; ids?: number[] } ) =>
 			setDraft( current => ( {
 				...current,
-				...( 'categories' === taxonomy
-					? {
-							categoryMode: patch.mode ?? current.categoryMode,
-							categories: patch.ids ?? current.categories,
-						}
-					: { tagMode: patch.mode ?? current.tagMode, tags: patch.ids ?? current.tags } ),
+				terms: setTermRule( current.terms, taxonomy, patch ),
 			} ) ),
 		[]
 	);
@@ -231,20 +228,19 @@ export default function PlacementRulesDialog( {
 						{ groups.includes( 'where' ) && (
 							<div role="group" aria-label={ __( 'Where it shows', 'jetpack-newsletter' ) }>
 								<Stack direction="column" gap="lg">
-									<TermRulesField
-										taxonomy="categories"
-										mode={ draft.categoryMode }
-										ids={ draft.categories }
-										readOnly={ readOnly }
-										onChange={ handleTermsChange }
-									/>
-									<TermRulesField
-										taxonomy="tags"
-										mode={ draft.tagMode }
-										ids={ draft.tags }
-										readOnly={ readOnly }
-										onChange={ handleTermsChange }
-									/>
+									{ SHOWN_TAXONOMIES.map( taxonomy => {
+										const rule = getTermRule( draft.terms, taxonomy );
+										return (
+											<TermRulesField
+												key={ taxonomy }
+												taxonomy={ taxonomy }
+												mode={ rule.mode }
+												ids={ rule.ids }
+												readOnly={ readOnly }
+												onChange={ handleTermsChange }
+											/>
+										);
+									} ) }
 								</Stack>
 							</div>
 						) }

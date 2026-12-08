@@ -43,17 +43,15 @@ class Subscribe_Form_Rules {
 	const GROUPS = array(
 		'timing'  => array( 'delay', 'scroll' ),
 		'dismiss' => array( 'dismiss_wait' ),
-		'where'   => array( 'category_mode', 'categories', 'tag_mode', 'tags' ),
+		'where'   => array( 'terms' ),
 	);
 
 	/**
-	 * Where a form shows when no categories or tags are chosen: everywhere.
+	 * Where a form shows with no term rules: everywhere. `terms` holds at most one rule per taxonomy,
+	 * each with `taxonomy`, `mode` and `ids`.
 	 */
 	const WHERE_DEFAULTS = array(
-		'category_mode' => 'include',
-		'categories'    => array(),
-		'tag_mode'      => 'include',
-		'tags'          => array(),
+		'terms' => array(),
 	);
 
 	/**
@@ -188,30 +186,38 @@ class Subscribe_Form_Rules {
 	}
 
 	/**
-	 * Whether a post passes the category and tag rules. When both are set, it must pass each.
+	 * Whether a post passes the term rules. When several are set, it must pass each.
 	 *
 	 * @param array $rules   Rules with the `where` fields.
 	 * @param int   $post_id Post, or 0 for a page that is not a single post, which no `include` rule matches.
 	 * @return bool
 	 */
 	public static function post_matches( array $rules, $post_id ) {
-		$checks = array(
-			'category' => array( $rules['category_mode'], $rules['categories'] ),
-			'post_tag' => array( $rules['tag_mode'], $rules['tags'] ),
-		);
-
-		foreach ( $checks as $taxonomy => list( $mode, $term_ids ) ) {
-			if ( empty( $term_ids ) ) {
+		foreach ( $rules['terms'] as $rule ) {
+			// A rule on a taxonomy that is no longer registered, say after its plugin was switched off, sets no limit.
+			if ( empty( $rule['ids'] ) || ! taxonomy_exists( $rule['taxonomy'] ) ) {
 				continue;
 			}
 
-			$has_term = $post_id && has_term( self::with_children( $taxonomy, $term_ids ), $taxonomy, $post_id );
-			if ( ( 'include' === $mode ) !== $has_term ) {
+			$has_term = $post_id && has_term( self::with_children( $rule['taxonomy'], $rule['ids'] ), $rule['taxonomy'], $post_id );
+			if ( ( 'include' === $rule['mode'] ) !== $has_term ) {
 				return false;
 			}
 		}
 
 		return true;
+	}
+
+	/**
+	 * Whether rules can use a taxonomy: a public one on posts, which the dialog can list over REST.
+	 *
+	 * @param string $taxonomy Taxonomy name.
+	 * @return bool
+	 */
+	public static function is_usable_taxonomy( $taxonomy ) {
+		$object = get_taxonomy( $taxonomy );
+
+		return $object && $object->public && $object->show_in_rest && is_object_in_taxonomy( 'post', $taxonomy );
 	}
 
 	/**
@@ -227,8 +233,19 @@ class Subscribe_Form_Rules {
 		}
 
 		$known = array_intersect_key( $value, self::get_defaults( $form ) );
+		$rules = self::normalize( array_merge( self::get_saved( $form ), $known ) );
 
-		return self::normalize( array_merge( self::get_saved( $form ), $known ) );
+		// Only new rules are checked against the registered taxonomies, so a saved rule never blocks saving.
+		if ( ! is_wp_error( $rules ) && isset( $known['terms'] ) ) {
+			foreach ( $rules['terms'] as $rule ) {
+				if ( ! self::is_usable_taxonomy( $rule['taxonomy'] ) ) {
+					/* translators: %s is a taxonomy name, such as post_tag. */
+					return new WP_Error( 'invalid_param', esc_html( sprintf( __( 'The rules cannot use the taxonomy %s: it must be public and used by posts.', 'jetpack' ), $rule['taxonomy'] ) ) );
+				}
+			}
+		}
+
+		return $rules;
 	}
 
 	/**
@@ -339,20 +356,47 @@ class Subscribe_Form_Rules {
 			return new WP_Error( 'invalid_param', esc_html__( 'The wait after closing must be session, day, week, month or forever.', 'jetpack' ) );
 		}
 
-		if ( array_key_exists( 'categories', $rules ) ) {
-			if ( ! in_array( $rules['category_mode'], self::TERM_MODES, true ) || ! in_array( $rules['tag_mode'], self::TERM_MODES, true ) ) {
-				return new WP_Error( 'invalid_param', esc_html__( 'The category and tag modes must be include or exclude.', 'jetpack' ) );
+		if ( array_key_exists( 'terms', $rules ) ) {
+			$terms = self::to_term_rules( $rules['terms'] );
+			if ( false === $terms ) {
+				return new WP_Error( 'invalid_param', esc_html__( 'Each term rule needs a taxonomy, a mode of include or exclude, and a list of term IDs, with one rule per taxonomy.', 'jetpack' ) );
 			}
-			foreach ( array( 'categories', 'tags' ) as $field ) {
-				$ids = self::to_term_ids( $rules[ $field ] );
-				if ( false === $ids ) {
-					return new WP_Error( 'invalid_param', esc_html__( 'Categories and tags must be lists of term IDs.', 'jetpack' ) );
-				}
-				$rules[ $field ] = $ids;
-			}
+			$rules['terms'] = $terms;
 		}
 
 		return $rules;
+	}
+
+	/**
+	 * Read the list of term rules.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return array|false The rules, or false when invalid.
+	 */
+	private static function to_term_rules( $value ) {
+		if ( ! is_array( $value ) || array_values( $value ) !== $value ) {
+			return false;
+		}
+
+		$rules = array();
+		foreach ( $value as $rule ) {
+			if ( ! is_array( $rule ) || array_diff( array( 'taxonomy', 'mode', 'ids' ), array_keys( $rule ) ) ) {
+				return false;
+			}
+			$taxonomy = $rule['taxonomy'];
+			$ids      = self::to_term_ids( $rule['ids'] );
+			if ( ! is_string( $taxonomy ) || '' === $taxonomy || sanitize_key( $taxonomy ) !== $taxonomy || isset( $rules[ $taxonomy ] )
+				|| ! in_array( $rule['mode'], self::TERM_MODES, true ) || false === $ids ) {
+				return false;
+			}
+			$rules[ $taxonomy ] = array(
+				'taxonomy' => $taxonomy,
+				'mode'     => $rule['mode'],
+				'ids'      => $ids,
+			);
+		}
+
+		return array_values( $rules );
 	}
 
 	/**

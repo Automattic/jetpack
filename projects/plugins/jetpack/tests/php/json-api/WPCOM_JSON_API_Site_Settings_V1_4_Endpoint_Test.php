@@ -888,12 +888,23 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 			),
 			'jetpack_subscribe_floating_button_rules'   => array(
 				'jetpack_subscribe_floating_button_rules',
-				array( 'categories' => array( '7' ) ),
 				array(
-					'category_mode' => 'include',
-					'categories'    => array( 7 ),
-					'tag_mode'      => 'include',
-					'tags'          => array(),
+					'terms' => array(
+						array(
+							'taxonomy' => 'category',
+							'mode'     => 'include',
+							'ids'      => array( '7' ),
+						),
+					),
+				),
+				array(
+					'terms' => array(
+						array(
+							'taxonomy' => 'category',
+							'mode'     => 'include',
+							'ids'      => array( 7 ),
+						),
+					),
 				),
 			),
 			'jetpack_protect_whitelist'                 => array(

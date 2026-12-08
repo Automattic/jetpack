@@ -166,7 +166,7 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 	/**
 	 * @dataProvider provide_where_rules
 	 *
-	 * @param array  $where    Category and tag rules, by term slug.
+	 * @param array  $where    Term rules as `taxonomy => [ mode, term slugs ]`.
 	 * @param string $post     `news`, `news-local`, `tagged`, `uncategorized` or `none` for a page that is not a post.
 	 * @param bool   $expected Whether the form shows.
 	 */
@@ -195,29 +195,28 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 			'none'          => 0,
 		);
 
-		$rules = Subscribe_Form_Rules::WHERE_DEFAULTS;
-		foreach ( $where as $field => $value ) {
-			$rules[ $field ] = is_array( $value ) ? array_map( fn( $slug ) => $ids[ $slug ], $value ) : $value;
+		$rules = array( 'terms' => array() );
+		foreach ( $where as $taxonomy => list( $mode, $slugs ) ) {
+			$rules['terms'][] = array(
+				'taxonomy' => $taxonomy,
+				'mode'     => $mode,
+				'ids'      => array_map( fn( $slug ) => $ids[ $slug ], $slugs ),
+			);
 		}
 
 		$this->assertSame( $expected, Subscribe_Form_Rules::post_matches( $rules, $posts[ $post ] ) );
 	}
 
 	public static function provide_where_rules() {
-		$only_news     = array( 'categories' => array( 'news' ) );
-		$except_news   = array(
-			'category_mode' => 'exclude',
-			'categories'    => array( 'news' ),
-		);
+		$only_news     = array( 'category' => array( 'include', array( 'news' ) ) );
+		$except_news   = array( 'category' => array( 'exclude', array( 'news' ) ) );
 		$news_featured = array(
-			'categories' => array( 'news' ),
-			'tags'       => array( 'featured' ),
+			'category' => array( 'include', array( 'news' ) ),
+			'post_tag' => array( 'include', array( 'featured' ) ),
 		);
 		$except_both   = array(
-			'category_mode' => 'exclude',
-			'categories'    => array( 'news' ),
-			'tag_mode'      => 'exclude',
-			'tags'          => array( 'featured' ),
+			'category' => array( 'exclude', array( 'news' ) ),
+			'post_tag' => array( 'exclude', array( 'featured' ) ),
 		);
 
 		return array(
@@ -227,12 +226,13 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 			'only a category, in a sub-category'        => array( $only_news, 'news-local', true ),
 			'only a category, outside it'               => array( $only_news, 'tagged', false ),
 			'only a category, not a post'               => array( $only_news, 'none', false ),
-			'only Uncategorized, a post with none'      => array( array( 'categories' => array( 'uncategorized' ) ), 'uncategorized', true ),
+			'only Uncategorized, a post with none'      => array( array( 'category' => array( 'include', array( 'uncategorized' ) ) ), 'uncategorized', true ),
 			'except a category, in a sub-category'      => array( $except_news, 'news-local', false ),
 			'except a category, outside it'             => array( $except_news, 'tagged', true ),
 			'except a category, not a post'             => array( $except_news, 'none', true ),
 			'only a category and a tag, has just one'   => array( $news_featured, 'news', false ),
 			'except a category and a tag, has just one' => array( $except_both, 'tagged', false ),
+			'a taxonomy no longer registered'           => array( array( 'gone' => array( 'include', array( 'news' ) ) ), 'tagged', true ),
 		);
 	}
 
@@ -242,8 +242,13 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 		update_option(
 			'jetpack_subscribe_floating_button_rules',
 			array(
-				'category_mode' => 'exclude',
-				'categories'    => array( $news ),
+				'terms' => array(
+					array(
+						'taxonomy' => 'category',
+						'mode'     => 'exclude',
+						'ids'      => array( $news ),
+					),
+				),
 			)
 		);
 
@@ -257,17 +262,35 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 	public function test_floating_button_rules_take_term_ids_and_ignore_timing() {
 		$this->assertSame(
 			array(
-				'category_mode' => 'include',
-				'categories'    => array( 3, 5 ),
-				'tag_mode'      => 'exclude',
-				'tags'          => array(),
+				'terms' => array(
+					array(
+						'taxonomy' => 'category',
+						'mode'     => 'include',
+						'ids'      => array( 3, 5 ),
+					),
+					array(
+						'taxonomy' => 'post_tag',
+						'mode'     => 'exclude',
+						'ids'      => array(),
+					),
+				),
 			),
 			Subscribe_Form_Rules::sanitize(
 				'floating_button',
 				array(
-					'categories' => array( '3', 3, 5 ),
-					'tag_mode'   => 'exclude',
-					'delay'      => 10,
+					'terms' => array(
+						array(
+							'taxonomy' => 'category',
+							'mode'     => 'include',
+							'ids'      => array( '3', 3, 5 ),
+						),
+						array(
+							'taxonomy' => 'post_tag',
+							'mode'     => 'exclude',
+							'ids'      => array(),
+						),
+					),
+					'delay' => 10,
 				)
 			)
 		);
@@ -284,11 +307,28 @@ class Subscribe_Form_Rules_Test extends WP_UnitTestCase {
 	}
 
 	public static function provide_invalid_where_changes() {
+		$rule = fn( $change ) => array(
+			'terms' => array(
+				array_merge(
+					array(
+						'taxonomy' => 'category',
+						'mode'     => 'include',
+						'ids'      => array( 4 ),
+					),
+					$change
+				),
+			),
+		);
+
 		return array(
-			'unknown mode'      => array( array( 'category_mode' => 'only' ) ),
-			'terms not a list'  => array( array( 'tags' => '4,5' ) ),
-			'term ID not whole' => array( array( 'categories' => array( 0 ) ) ),
-			'term by name'      => array( array( 'tags' => array( 'news' ) ) ),
+			'terms not a list'       => array( array( 'terms' => array( 'category' => array() ) ) ),
+			'unknown mode'           => array( $rule( array( 'mode' => 'only' ) ) ),
+			'IDs not a list'         => array( $rule( array( 'ids' => '4,5' ) ) ),
+			'term ID not whole'      => array( $rule( array( 'ids' => array( 0 ) ) ) ),
+			'term by name'           => array( $rule( array( 'ids' => array( 'news' ) ) ) ),
+			'unregistered taxonomy'  => array( $rule( array( 'taxonomy' => 'gone' ) ) ),
+			'taxonomy not for posts' => array( $rule( array( 'taxonomy' => 'nav_menu' ) ) ),
+			'taxonomy twice'         => array( array( 'terms' => array_merge( $rule( array() )['terms'], $rule( array() )['terms'] ) ) ),
 		);
 	}
 }
