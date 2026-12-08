@@ -150,7 +150,7 @@ const Seo = () => {
 			<>
 				<JetpackPluginSidebar>
 					<PanelBody
-						title={ __( 'Optimize SEO', 'jetpack' ) }
+						title={ __( 'SEO & AI Search', 'jetpack' ) }
 						initialOpen={ false }
 						className="jetpack-seo-panel"
 					>
@@ -159,7 +159,7 @@ const Seo = () => {
 				</JetpackPluginSidebar>
 				<PluginDocumentSettingPanel
 					className="jetpack-seo-panel"
-					title={ __( 'Optimize SEO', 'jetpack' ) }
+					title={ __( 'SEO & AI Search', 'jetpack' ) }
 					name="jetpack-seo"
 					icon={ <JetpackEditorPanelLogo /> }
 				>
@@ -179,7 +179,7 @@ const Seo = () => {
 		<>
 			<JetpackPluginSidebar>
 				<PanelBody
-					title={ __( 'Optimize SEO', 'jetpack' ) }
+					title={ __( 'SEO & AI Search', 'jetpack' ) }
 					icon={ <JetpackEditorPanelLogo /> }
 					className="jetpack-seo-panel"
 				>
@@ -189,7 +189,7 @@ const Seo = () => {
 
 			<PluginDocumentSettingPanel
 				className="jetpack-seo-panel"
-				title={ __( 'Optimize SEO', 'jetpack' ) }
+				title={ __( 'SEO & AI Search', 'jetpack' ) }
 				name="jetpack-seo"
 				icon={ <JetpackEditorPanelLogo /> }
 			>
