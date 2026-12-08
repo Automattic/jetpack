@@ -39,8 +39,7 @@ type Props = {
  * moment someone came looking for them, which is the same class of
  * mistake as the empty state this panel exists to replace.
  *
- * The Overview screen also holds the panel back while its storage reads load, and for a site
- * whose backups stopped for storage.
+ * The Overview screen adds a storage veto of its own: see `isStoppedForStorage` there.
  *
  * @param state            - Derived backup state.
  * @param isInitialBackup  - Whether the site is still waiting for its first restore point.

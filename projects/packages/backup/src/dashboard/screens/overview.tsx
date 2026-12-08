@@ -233,12 +233,15 @@ function OverviewBody() {
 
 	// Out of storage, each new backup is discarded once it finishes, so none reads as usable.
 	// The storage-full notice then says why and how to resume, so it replaces the takeover panel
-	// and the trouble banner. Without usable figures there is no notice, so both stay. While the
-	// storage reads load, the panel waits but the banner shows, so the page is never unexplained.
+	// and the trouble banner, and the progress banner reports a daily run that will be discarded
+	// too. Without usable figures there is no notice, so both stay. While the storage reads load,
+	// the failure panel waits but the banner shows, so the page is never unexplained.
 	const { backupsStopped } = useSiteSize();
 	const storage = useStorageUsage();
 	const isStoppedForStorage =
-		backupsState === 'no-good-backups' && backupsStopped && storage.hasUsableFigures;
+		backupsStopped &&
+		storage.hasUsableFigures &&
+		( backupsState === 'no-good-backups' || ( backupsState === 'in-progress' && isInitialBackup ) );
 	const holdsTakeover =
 		isStoppedForStorage || ( backupsState === 'no-good-backups' && storage.isLoading );
 
@@ -346,8 +349,7 @@ function OverviewBody() {
 			 * dashboard twice in two different shapes. `isError` is not
 			 * loading, so the terminal case still reports immediately.
 			 *
-			 * The storage reads are the exception: the banner shows while they
-			 * load, then gives way to the panel or the storage-full notice.
+			 * Not so for the storage reads: see `holdsTakeover`.
 			 */ }
 			{ ! restorePointsLoading && ! isStoppedForStorage && (
 				<BackupTroubleBanner

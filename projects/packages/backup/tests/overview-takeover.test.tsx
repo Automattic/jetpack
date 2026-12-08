@@ -260,6 +260,7 @@ describe( 'Backups stopped for storage', () => {
 	};
 	const LIMIT = { policies: { storage_limit_bytes: 10 * GB, activity_log_limit_days: 30 } };
 	const KEPT_BACKUP = { ...UNUSABLE_BACKUP, discarded: '0' };
+	const FIRST_BACKUP = 'Preparing your first cloud backup';
 
 	it.each( [
 		[ 'under its limit', [ UNUSABLE_BACKUP ], STOPPED_UNDER_LIMIT, LIMIT ],
@@ -307,6 +308,63 @@ describe( 'Backups stopped for storage', () => {
 			screen.findByText( 'We are having trouble backing up your site' )
 		).resolves.toBeInTheDocument();
 	} );
+
+	it( 'shows the storage-full notice and the run, not the first-backup panel, while a stopped site backs up', async () => {
+		const running = {
+			...UNUSABLE_BACKUP,
+			status: 'started',
+			percent: '40',
+			discarded: '0',
+			stats: undefined,
+		};
+		mockEndpoints( { backups: [ running ], size: STOPPED_UNDER_LIMIT, policies: LIMIT } );
+
+		render( <OverviewStage /> );
+
+		await expect(
+			screen.findByText( /^You have reached your storage limit/, { ignore: SPEECH } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByText( 'Generating backup… (40% progress)' ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'progressbar', { name: FIRST_BACKUP } ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ 'is not stopped', { ...STOPPED_UNDER_LIMIT, backups_stopped: false }, LIMIT ],
+		[ 'is stopped but its storage limit read fails', STOPPED_UNDER_LIMIT, null ],
+	] )(
+		'keeps the first-backup panel while a site that %s backs up',
+		async ( _, size, policies ) => {
+			const running = {
+				...UNUSABLE_BACKUP,
+				status: 'started',
+				percent: '40',
+				discarded: '0',
+				stats: undefined,
+			};
+			mockEndpoints( { backups: [ running ], size, policies: policies ?? {} } );
+			const answer = mockApiFetch.getMockImplementation()!;
+			mockApiFetch.mockImplementation( ( o: { path?: string } ) =>
+				! policies && o?.path?.includes( '/site/backup/policies' )
+					? Promise.reject( new Error( 'Could not fetch the storage limit.' ) )
+					: answer( o )
+			);
+
+			render( <OverviewStage /> );
+
+			await expect(
+				screen.findByRole( 'progressbar', { name: FIRST_BACKUP } )
+			).resolves.toHaveValue( 40 );
+			await waitFor( () =>
+				expect( mockApiFetch ).toHaveBeenCalledWith(
+					expect.objectContaining( { path: expect.stringContaining( '/site/backup/policies' ) } )
+				)
+			);
+			expect(
+				screen.queryByText( /^You have reached your storage limit/, { ignore: SPEECH } )
+			).not.toBeInTheDocument();
+			expect( screen.getByText( 'Generating backup…' ) ).toBeInTheDocument();
+		}
+	);
 
 	it( 'shows the trouble banner while the storage reads are in flight, then the panel once the site reads as not stopped', async () => {
 		mockEndpoints( { backups: [ UNUSABLE_BACKUP ] } );
