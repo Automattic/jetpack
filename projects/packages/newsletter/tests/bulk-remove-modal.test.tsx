@@ -269,16 +269,17 @@ describe( 'BulkRemoveModal', () => {
 		}
 	);
 
-	it( 'keeps the CSV button in place after a download, so focus is not lost', () => {
-		const open = jest.spyOn( window, 'open' ).mockImplementation( () => null );
-		renderModal();
+	it.each( [
+		[ 'all', false ],
+		[ 'matching', true ],
+	] )( 'links the %s scope to a CSV of the subscribers it removes', ( scope, hasFilter ) => {
+		renderModal( { scope: scope as 'all' | 'matching', query: filtered } );
 
-		const button = screen.getByRole( 'button', { name: 'download all your subscribers as a CSV' } );
-		fireEvent.click( button );
+		const href = screen
+			.getByRole( 'link', { name: /downloading these subscribers as a CSV/ } )
+			.getAttribute( 'href' );
 
-		expect( open ).toHaveBeenCalled();
-		expect( screen.getByRole( 'button', { name: 'Download it again' } ) ).toBe( button );
-		open.mockRestore();
+		expect( href?.includes( 'filters%5B%5D=free' ) ).toBe( hasFilter );
 	} );
 
 	it( 'asks again when the list changed since the dialog opened', async () => {

@@ -1,13 +1,9 @@
+// The Subscribers tab has no padding, so the notice keeps the page's 24px
+// gutter itself. The DataViews header below brings its own top padding.
 .jetpack-newsletter__bulk-remove-notice {
-	margin-inline: var(--wpds-dimension-padding-2xl);
-	margin-block-end: var(--wpds-dimension-padding-lg);
+	margin: var(--wpds-dimension-padding-2xl) var(--wpds-dimension-padding-2xl) 0;
 }
 
 .jetpack-newsletter__bulk-remove-progress {
 	inline-size: 100%;
-}
-
-.jetpack-newsletter__bulk-remove-track {
-	inline-size: 100%;
-	block-size: 8px;
 }
