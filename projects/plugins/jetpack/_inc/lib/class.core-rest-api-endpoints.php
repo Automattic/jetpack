@@ -2218,7 +2218,14 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'description'       => esc_html__( 'When the subscribe overlay opens and how long it stays away once seen: delay (seconds), scroll (percent) and dismiss_wait.', 'jetpack' ),
 				'type'              => 'object',
 				'default'           => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_defaults( 'overlay' ),
-				'validate_callback' => __CLASS__ . '::validate_subscribe_overlay_rules',
+				'validate_callback' => __CLASS__ . '::validate_subscribe_form_rules',
+				'jp_group'          => 'subscriptions',
+			),
+			'jetpack_subscribe_modal_rules'             => array(
+				'description'       => esc_html__( 'When and where the subscribe pop-up in posts opens, and how long it stays away once closed: delay (seconds), scroll (percent), dismiss_wait, and terms, a list of rules each with a taxonomy, a mode (include or exclude) and ids (term IDs).', 'jetpack' ),
+				'type'              => 'object',
+				'default'           => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_defaults( 'modal' ),
+				'validate_callback' => __CLASS__ . '::validate_subscribe_form_rules',
 				'jp_group'          => 'subscriptions',
 			),
 			'jetpack_subscribe_floating_button_rules'   => array(
@@ -3297,15 +3304,18 @@ class Jetpack_Core_Json_Api_Endpoints {
 	}
 
 	/**
-	 * Validates the jetpack_subscribe_overlay_rules parameter.
+	 * Validates a subscribe form's rules, e.g. the jetpack_subscribe_overlay_rules parameter.
 	 *
 	 * @since $$next-version$$
 	 *
-	 * @param array $value Changed rules.
+	 * @param array           $value   Changed rules.
+	 * @param WP_REST_Request $request The request sent to the WP REST API.
+	 * @param string          $param   Name of the parameter passed to endpoint holding $value.
 	 * @return bool|WP_Error
 	 */
-	public static function validate_subscribe_overlay_rules( $value ) {
-		$rules = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( 'overlay', $value );
+	public static function validate_subscribe_form_rules( $value, $request, $param ) {
+		$form  = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_form_for_option( $param );
+		$rules = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( $form, $value );
 
 		return is_wp_error( $rules ) ? $rules : true;
 	}

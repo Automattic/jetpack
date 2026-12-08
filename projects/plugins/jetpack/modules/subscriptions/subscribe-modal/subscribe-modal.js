@@ -1,14 +1,14 @@
-/* global Jetpack_Subscriptions */
+/* global Jetpack_Subscriptions, JetpackSubscribeFormRules, JetpackSubscribeModal */
 const { domReady } = wp;
 domReady( () => {
 	const modal = document.querySelector( '.jetpack-subscribe-modal' );
-	const modalDismissedCookie = 'jetpack_post_subscribe_modal_dismissed';
-	const skipUrlParam = 'jetpack_skip_subscription_popup';
-
-	function hasEnoughTimePassed() {
-		const lastDismissed = localStorage.getItem( modalDismissedCookie );
-		return lastDismissed ? Date.now() - lastDismissed > Jetpack_Subscriptions.modalInterval : true;
+	// A page cached before an update can load this script without its data or the helper.
+	if ( ! modal || ! window.JetpackSubscribeFormRules || ! window.JetpackSubscribeModal ) {
+		return;
 	}
+
+	const formRules = new JetpackSubscribeFormRules( JetpackSubscribeModal );
+	const skipUrlParam = 'jetpack_skip_subscription_popup';
 
 	// Subscriber ended up here e.g. from emails:
 	// we won't show the modal to them in future since they most likely are already a subscriber.
@@ -17,14 +17,14 @@ domReady( () => {
 		if ( url.searchParams.has( skipUrlParam ) ) {
 			url.searchParams.delete( skipUrlParam );
 			window.history.replaceState( {}, '', url );
-			storeCloseTimestamp();
+			formRules.markShown();
 			return true;
 		}
 
 		return false;
 	}
 
-	if ( ! modal || ! hasEnoughTimePassed() || skipModal() ) {
+	if ( formRules.isWaiting() || skipModal() ) {
 		return;
 	}
 
@@ -74,35 +74,11 @@ domReady( () => {
 		}
 	}
 
-	const modalLoadTimeout = setTimeout( openModal, Jetpack_Subscriptions.modalLoadTime );
-
-	const targetElement = (
-		document.querySelector( '.entry-content' ) || document.documentElement
-	).getBoundingClientRect();
-
-	function hasPassedScrollThreshold() {
-		const scrollPosition = window.scrollY + window.innerHeight / 2;
-		const scrollPositionThreshold =
-			targetElement.top +
-			( targetElement.height * Jetpack_Subscriptions.modalScrollThreshold ) / 100;
-		return scrollPosition > scrollPositionThreshold;
-	}
-
-	function onScroll() {
-		requestAnimationFrame( () => {
-			if ( hasPassedScrollThreshold() ) {
-				openModal();
-			}
-		} );
-	}
-
-	window.addEventListener( 'scroll', onScroll, { passive: true } );
-
 	// This take care of the case where the user has multiple tabs open.
 	function onLocalStorage( event ) {
-		if ( event.key === modalDismissedCookie ) {
+		if ( event.key === formRules.storageKey ) {
 			closeModal();
-			removeEventListeners();
+			cancelTriggers();
 		}
 	}
 	window.addEventListener( 'storage', onLocalStorage );
@@ -110,13 +86,16 @@ domReady( () => {
 	// When the form is submitted, and next modal loads, it'll fire "subscription-modal-loaded" signalling that this form can be hidden.
 	const form = modal.querySelector( 'form' );
 	if ( form ) {
-		form.addEventListener( 'subscription-modal-loaded', closeModal );
+		form.addEventListener( 'subscription-modal-loaded', () => {
+			closeModal();
+			formRules.recordSubscribed();
+		} );
 	}
 
 	// User can edit modal, and could remove close link.
 	function onCloseButtonClick( event ) {
 		event.preventDefault();
-		closeModal();
+		dismissModal( 'close_button' );
 	}
 	const close = document.getElementsByClassName( 'jetpack-subscribe-modal__close' )[ 0 ];
 	if ( close ) {
@@ -125,20 +104,20 @@ domReady( () => {
 
 	function closeOnWindowClick( event ) {
 		if ( event.target === modal ) {
-			closeModal();
+			dismissModal( 'outside_click' );
 		}
 	}
 
 	function closeModalOnEscapeKeydown( event ) {
 		if ( event.key === 'Escape' ) {
-			closeModal();
+			dismissModal( 'escape' );
 		}
 	}
 
-	function openModal() {
+	function openModal( trigger ) {
 		// If the user is typing in a form, don't open the modal or has anything else focused.
 		if ( document.activeElement && document.activeElement.tagName !== 'BODY' ) {
-			return;
+			return false;
 		}
 
 		modal.classList.add( 'open' );
@@ -160,7 +139,7 @@ domReady( () => {
 		}
 		window.addEventListener( 'keydown', closeModalOnEscapeKeydown );
 		window.addEventListener( 'click', closeOnWindowClick );
-		removeEventListeners();
+		formRules.recordShown( trigger );
 	}
 
 	function closeModal() {
@@ -175,16 +154,18 @@ domReady( () => {
 		window.removeEventListener( 'keydown', closeModalOnEscapeKeydown );
 		window.removeEventListener( 'storage', onLocalStorage );
 		window.removeEventListener( 'click', closeOnWindowClick );
-		storeCloseTimestamp();
+		// The wait starts when the reader closes the pop-up, not when it opens.
+		formRules.markShown();
 	}
 
-	// Remove all event listeners. That would add the modal again.
-	function removeEventListeners() {
-		window.removeEventListener( 'scroll', onScroll );
-		clearTimeout( modalLoadTimeout );
+	function dismissModal( method ) {
+		closeModal();
+		formRules.recordDismissed( method );
 	}
 
-	function storeCloseTimestamp() {
-		localStorage.setItem( modalDismissedCookie, Date.now() );
-	}
+	// The scroll depth is measured on the post, not the whole page.
+	const cancelTriggers = formRules.onTrigger(
+		openModal,
+		document.querySelector( '.entry-content' ) || document.documentElement
+	);
 } );

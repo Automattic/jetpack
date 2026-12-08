@@ -15,6 +15,7 @@ export interface NewsletterSettings {
 	jetpack_subscribe_overlay_enabled: boolean;
 	/** Missing when the Jetpack plugin is too old to know the rules. */
 	jetpack_subscribe_overlay_rules?: SubscribeFormRules;
+	jetpack_subscribe_modal_rules?: SubscribeFormRules;
 	jetpack_subscribe_floating_button_enabled: boolean;
 	/** Missing when the Jetpack plugin is too old to know the rules. */
 	jetpack_subscribe_floating_button_rules?: SubscribeFormRules;

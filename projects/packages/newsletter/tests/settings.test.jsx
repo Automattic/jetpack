@@ -651,6 +651,12 @@ describe( 'NewsletterSettingsApp', () => {
 		act( () =>
 			subscriptionsProps.current.onSaveRules( {
 				jetpack_subscribe_overlay_rules: { delay: 30, scroll: null, dismiss_wait: 'week' },
+				jetpack_subscribe_modal_rules: {
+					delay: 60,
+					scroll: 50,
+					dismiss_wait: 'day',
+					terms: [ { taxonomy: 'post_tag', mode: 'exclude', ids: [ 5 ] } ],
+				},
 				jetpack_subscribe_floating_button_rules: {
 					terms: [
 						{ taxonomy: 'category', mode: 'include', ids: [ 4, 7 ] },
@@ -661,10 +667,22 @@ describe( 'NewsletterSettingsApp', () => {
 			} )
 		);
 
-		await waitFor( () => expect( analytics.tracks.recordEvent ).toHaveBeenCalledTimes( 2 ) );
+		await waitFor( () => expect( analytics.tracks.recordEvent ).toHaveBeenCalledTimes( 3 ) );
 		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
 			'jetpack_newsletter_form_rules_save',
 			{ site_type: 'jetpack', form: 'overlay', delay: 30, scroll: 'off', dismiss_wait: 'week' }
+		);
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_newsletter_form_rules_save',
+			{
+				site_type: 'jetpack',
+				form: 'modal',
+				delay: 60,
+				scroll: 50,
+				dismiss_wait: 'day',
+				terms_count: 1,
+				taxonomies: 'post_tag:exclude',
+			}
 		);
 		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
 			'jetpack_newsletter_form_rules_save',

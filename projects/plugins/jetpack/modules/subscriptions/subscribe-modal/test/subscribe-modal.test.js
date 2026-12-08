@@ -15,8 +15,21 @@ const addModalMarkup = () => {
 	`;
 };
 
-const loadModalScript = () => {
+const STORAGE_KEY = 'jetpack_post_subscribe_modal_dismissed';
+const HOUR_IN_MS = 60 * 60 * 1000;
+
+const isOpen = () =>
+	document.querySelector( '.jetpack-subscribe-modal' ).classList.contains( 'open' );
+
+const loadModalScript = ( rules = {}, extra = {} ) => {
+	global.JetpackSubscribeModal = {
+		form: 'modal',
+		rules: { delay: 0, scroll: 50, dismiss_wait: 'day', ...rules },
+		tracks: null,
+		...extra,
+	};
 	jest.isolateModules( () => {
+		require( '../../subscribe-form-rules.js' );
 		require( '../subscribe-modal.js' );
 	} );
 	jest.runOnlyPendingTimers();
@@ -40,12 +53,8 @@ describe( 'Subscribe pop-up', () => {
 			windowListeners.push( args );
 			addEventListener( ...args );
 		} );
-		global.Jetpack_Subscriptions = {
-			modalLoadTime: 0,
-			modalScrollThreshold: 50,
-			modalInterval: 0,
-			modalLabel: 'Subscribe',
-		};
+		global.Jetpack_Subscriptions = { modalLabel: 'Subscribe' };
+		window._tkq = [];
 		addModalMarkup();
 	} );
 
@@ -134,5 +143,102 @@ describe( 'Subscribe pop-up', () => {
 		expect( document.querySelector( '.jetpack-subscribe-modal' ) ).not.toHaveClass( 'open' );
 		expect( dialog ).not.toContainElement( document.activeElement );
 		expect( document.body ).toHaveFocus();
+	} );
+
+	it( 'starts the wait when the reader closes it, not when it opens', () => {
+		loadModalScript();
+		expect( isOpen() ).toBe( true );
+
+		addModalMarkup();
+		loadModalScript();
+		expect( isOpen() ).toBe( true );
+
+		window.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape' } ) );
+		addModalMarkup();
+		loadModalScript();
+		expect( isOpen() ).toBe( false );
+	} );
+
+	describe( 'scroll depth, measured on the post', () => {
+		let postHeight;
+
+		// The post starts 500px down the page; the window is 1000px tall.
+		beforeEach( () => {
+			postHeight = 4000;
+			window.innerHeight = 1000;
+			jest
+				.spyOn( document.querySelector( '.entry-content' ), 'getBoundingClientRect' )
+				.mockImplementation( () => ( { top: 500 - window.scrollY, height: postHeight } ) );
+			jest.spyOn( window, 'requestAnimationFrame' ).mockImplementation( callback => callback() );
+		} );
+
+		afterEach( () => {
+			window.scrollY = 0;
+		} );
+
+		// The post scrolls 3000px past its top, so 50% is 1500px past it, 2000px down the page.
+		it( 'opens when the reader scrolls far enough through the post', () => {
+			loadModalScript( { delay: null } );
+			window.scrollY = 1999;
+			window.dispatchEvent( new Event( 'scroll' ) );
+			expect( isOpen() ).toBe( false );
+
+			window.scrollY = 2000;
+			window.dispatchEvent( new Event( 'scroll' ) );
+			expect( isOpen() ).toBe( true );
+		} );
+
+		it( 'opens at once on a post shorter than the window', () => {
+			postHeight = window.innerHeight;
+			loadModalScript( { delay: null } );
+
+			expect( isOpen() ).toBe( true );
+		} );
+	} );
+
+	it( 'keeps the hours a site filter sets for the day wait', () => {
+		window.localStorage.setItem( STORAGE_KEY, String( Date.now() - 2 * HOUR_IN_MS ) );
+		loadModalScript( {}, { waitMs: HOUR_IN_MS } );
+
+		expect( isOpen() ).toBe( true );
+	} );
+
+	it( 'waits while the reader has something focused, then opens on their next scroll', () => {
+		focusPageBehind();
+		loadModalScript( { delay: 5 } );
+		jest.advanceTimersByTime( 5000 );
+		expect( isOpen() ).toBe( false );
+
+		document.activeElement.blur();
+		jest.spyOn( window, 'requestAnimationFrame' ).mockImplementation( callback => callback() );
+		window.dispatchEvent( new Event( 'scroll' ) );
+		expect( isOpen() ).toBe( true );
+	} );
+
+	it( 'records when it is shown and when the reader subscribes from it', () => {
+		const tracks = { blog_id: 1, platform: 'simple' };
+		loadModalScript( {}, { tracks } );
+		document.querySelector( 'form' ).dispatchEvent( new Event( 'subscription-modal-loaded' ) );
+
+		expect( window._tkq ).toEqual( [
+			[
+				'recordEvent',
+				'jetpack_subscribe_form_shown',
+				{ ...tracks, form: 'modal', source: 'subscribe-modal', trigger: 'delay' },
+			],
+			[
+				'recordEvent',
+				'jetpack_subscribe_form_subscribed',
+				{ ...tracks, form: 'modal', source: 'subscribe-modal' },
+			],
+		] );
+	} );
+
+	it( 'stays closed without throwing on a page cached before the helper and its data existed', () => {
+		delete window.JetpackSubscribeFormRules;
+		delete window.JetpackSubscribeModal;
+
+		expect( () => jest.isolateModules( () => require( '../subscribe-modal.js' ) ) ).not.toThrow();
+		expect( isOpen() ).toBe( false );
 	} );
 } );

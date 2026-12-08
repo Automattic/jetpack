@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+Newsletter: Add settings for when and on which posts the subscribe pop-up opens, how long it stays away once a reader closes it, and to record when it is shown and dismissed.
