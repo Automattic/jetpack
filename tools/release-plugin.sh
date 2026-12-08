@@ -105,6 +105,15 @@ function verify_clean_tree {
 	fi
 }
 
+# With -R, list the commits in a range and confirm before pushing a branch.
+function confirm_push {
+	$FROM_RELEASE_BRANCH || return 0
+	yellow "The following commits are ready to be pushed to $1:"
+	git --no-pager log --reverse --format='  %h %s' "$2"
+	echo
+	proceed_p "" "Push $1?" Y || die "Aborted before pushing $1."
+}
+
 # Find the existing release branch on which to base the new release.
 # On a normal run, it'll return `trunk`.
 # On a -R run, it'll return the highest release branch below VERSION. For example:
@@ -338,6 +347,7 @@ function do_readme {
 
 function do_push_and_build {
 	verify_on_branch prerelease
+	confirm_push prerelease "origin/$BASE_BRANCH..HEAD"
 	HEADSHA=$(git rev-parse HEAD)
 	yellow "Pushing changes."
 	git push -u origin prerelease
@@ -399,6 +409,7 @@ function do_push_release_branch {
 		git commit -am "Update package versions for $PLUGIN"
 	fi
 
+	confirm_push "$RELEASE_BRANCH" "origin/$BASE_BRANCH..$RELEASE_BRANCH"
 	yellow "Pushing release branch $RELEASE_BRANCH."
 	git push -u origin "$RELEASE_BRANCH"
 }
@@ -518,6 +529,7 @@ function do_create_backport_PR {
 	fi
 
 	# Replaces the prerelease branch pushed from the release branch.
+	confirm_push prerelease origin/trunk..HEAD
 	git push -u --force-with-lease origin prerelease
 	RELEASED_PLUGIN="$(basename "$PLUGIN") $VERSION"
 	sed "s/%RELEASED_PLUGIN%/$RELEASED_PLUGIN/g" .github/files/BACKPORT_RELEASE_CHANGES.md | gh pr create --title "Backport $RELEASED_PLUGIN changes" --body-file - --label "[Status] Needs Review" --label "[Type] Janitorial" --head prerelease
