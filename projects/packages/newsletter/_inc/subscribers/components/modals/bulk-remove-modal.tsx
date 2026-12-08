@@ -11,7 +11,6 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { AlertDialog, Button, InputControl, Notice, Stack, Text } from '@wordpress/ui';
 import { useBulkRemoveCounts, useStartBulkRemoveMutation } from '../../data/use-bulk-remove';
 import {
-	describeFilter,
 	describeNarrowing,
 	describeScope,
 	isNarrowed,
@@ -196,11 +195,8 @@ export default function BulkRemoveModal( {
 				search: query.search,
 				expectedCount: total,
 			} );
-			const recorded = job?.filters ?? [];
-			if ( job && ! isAll && query.filters.some( filter => ! recorded.includes( filter ) ) ) {
-				const recordedLines = recorded
-					.filter( filter => filter !== 'all' )
-					.map( filter => describeFilter( filter ) ?? filter );
+			if ( job && ! isAll && query.filters.some( filter => ! job.filters.includes( filter ) ) ) {
+				const recordedLines = describeScope( job.filters, '' );
 				return {
 					close: false,
 					error: recordedLines.length
