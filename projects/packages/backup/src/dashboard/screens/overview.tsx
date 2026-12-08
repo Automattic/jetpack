@@ -345,6 +345,9 @@ function OverviewBody() {
 			 * nothing and avoids announcing the most alarming state in the
 			 * dashboard twice in two different shapes. `isError` is not
 			 * loading, so the terminal case still reports immediately.
+			 *
+			 * The storage reads are the exception: the banner shows while they
+			 * load, then gives way to the panel or the storage-full notice.
 			 */ }
 			{ ! restorePointsLoading && ! isStoppedForStorage && (
 				<BackupTroubleBanner

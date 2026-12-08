@@ -16,7 +16,7 @@ import { useSiteSizeQuery } from './use-site-size';
 const SITE_POLICIES_STALE_MS = 5 * 60_000;
 
 type Figures = {
-	/** Derived level driving the meter's colour. */
+	/** Level driving the meter's colour and the notice: `Full` whenever backups stopped, else from the figures. */
 	usageLevel: StorageUsageLevelName | null;
 	/**
 	 * True only while a request is genuinely in flight. React Query v5
@@ -142,8 +142,8 @@ export function useStorageUsage(): Result {
 		daysOfBackupsSaved
 	);
 	const hasUsableFigures = storageUsed !== null && storageLimit !== null && storageLimit > 0;
-	// WordPress.com stops backups when storage cannot keep the plan's fewest days, then drops the
-	// backup it refused, so the figures can read under the limit. Its flag wins over them.
+	// WordPress.com stops backups once storage cannot hold `min_days_of_backups_allowed` days, then
+	// drops the backup it refused, so the figures can read under the limit. `backups_stopped` wins.
 	const usageLevel =
 		hasUsableFigures && size?.backups_stopped ? StorageUsageLevels.Full : computedLevel;
 

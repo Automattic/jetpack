@@ -264,14 +264,14 @@ describe( 'Backups stopped for storage', () => {
 	it.each( [
 		[ 'under its limit', [ UNUSABLE_BACKUP ], STOPPED_UNDER_LIMIT, LIMIT ],
 		[
-			'on a 7-day plan at 60%',
+			'using 60% of its storage on a 7-day plan',
 			[ UNUSABLE_BACKUP ],
 			{ ...STOPPED_UNDER_LIMIT, size: 6 * GB, days_of_backups_saved: 1, retention_days: 7 },
 			{ policies: { storage_limit_bytes: 10 * GB, activity_log_limit_days: 7 } },
 		],
 		[ 'whose newest backup is still good', [ KEPT_BACKUP ], STOPPED_UNDER_LIMIT, LIMIT ],
 	] )(
-		'shows the storage-full notice, not the trouble panel or banner, on a site %s',
+		'shows the storage-full notice, with no close button and no trouble panel or banner, on a site %s',
 		async ( _, backups, size, policies ) => {
 			mockEndpoints( { backups, size, policies } );
 
@@ -308,7 +308,7 @@ describe( 'Backups stopped for storage', () => {
 		).resolves.toBeInTheDocument();
 	} );
 
-	it( 'explains a failing site while the storage reads are in flight', async () => {
+	it( 'shows the trouble banner while the storage reads are in flight, then the panel once the site reads as not stopped', async () => {
 		mockEndpoints( { backups: [ UNUSABLE_BACKUP ] } );
 		const answer = mockApiFetch.getMockImplementation()!;
 		let answerSize: ( value: unknown ) => void = () => {};
