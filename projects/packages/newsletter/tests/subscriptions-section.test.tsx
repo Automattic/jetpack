@@ -286,23 +286,19 @@ describe( 'SubscriptionsSection — Preview and edit gating', () => {
 	} );
 
 	it.each( [
-		[ true, false ],
-		[ false, true ],
-	] )(
-		'shows the block-theme note only on classic themes (isBlockTheme: %s)',
-		( isBlockTheme, shouldShowNote ) => {
-			( getNewsletterScriptData as jest.Mock ).mockReturnValueOnce( {
-				isBlockTheme,
-				themeStylesheet: 'twentytwentyfive',
-				isSubscriptionSiteEditSupported: isBlockTheme,
-			} );
-			renderSection();
-			const note = screen.queryByText(
-				/You can only edit their text and appearance with a block theme/
-			);
-			expect( note !== null ).toBe( shouldShowNote );
-		}
-	);
+		{ name: 'hides the block-theme note on a block theme', isBlockTheme: true, noteCount: 0 },
+		{ name: 'shows the block-theme note on a classic theme', isBlockTheme: false, noteCount: 1 },
+	] )( '$name', ( { isBlockTheme, noteCount } ) => {
+		( getNewsletterScriptData as jest.Mock ).mockReturnValueOnce( {
+			isBlockTheme,
+			themeStylesheet: 'twentytwentyfive',
+			isSubscriptionSiteEditSupported: isBlockTheme,
+		} );
+		renderSection();
+		expect(
+			screen.queryAllByText( /You can only edit their text and appearance with a block theme/ )
+		).toHaveLength( noteCount );
+	} );
 } );
 
 describe( 'SubscriptionsSection — Action Bar toggle', () => {
