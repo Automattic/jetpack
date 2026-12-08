@@ -10,7 +10,7 @@
 
 ## Options
 
-The options object specifies the properties to check, with keys being the property path (e.g. `requires` or `extra.foo.bar`) and values being false (to override a default), a string (indicating the message to emit when the property is present), or an object configuring the check. The object form has the following keys:
+The options object specifies the properties to check, with keys being the property path (e.g. `require` or `extra.foo.bar`) and values being false (to override a default), a string (indicating the message to emit when the property is present), or an object configuring the check. The object form has the following keys:
 
 | Name        | Description                                                | Type    |
 | :---------- | :--------------------------------------------------------- | :------ |

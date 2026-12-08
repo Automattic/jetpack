@@ -10,7 +10,7 @@
 
 ## Options
 
-The options object specifies the collections to sort, with keys being the collection path (e.g. `requires` or `extra.foo.bar`) and values being one of the following:
+The options object specifies the collections to sort, with keys being the collection path (e.g. `require` or `extra.foo.bar`) and values being one of the following:
 
 * A string naming a sorting method.
   * `natural`: Sort using a [natural sort order](https://en.wikipedia.org/wiki/Natural_sort_order).

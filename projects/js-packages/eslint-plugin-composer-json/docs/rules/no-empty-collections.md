@@ -12,7 +12,7 @@ Note that properties that are not collections (objects or arrays) are not checke
 
 ## Options
 
-The options object specifies the collections to check, with keys being the collection path (e.g. `requires` or `extra.foo.bar`) and values being a boolean.
+The options object specifies the collections to check, with keys being the collection path (e.g. `require` or `extra.foo.bar`) and values being a boolean.
 
 Several collections are checked by default. The effective configuration works similarly to `{ ...defaults, ...userOptions }`.
 

@@ -134,7 +134,7 @@ const rule = {
 						anyOf: [
 							{
 								description:
-									"Method for comparing strings: `natural` uses a natural sorting algorithm; `lexicographic` uses Unicode codepoint ordering; `packages` uses the algorithm Composer's `sort-packages` configuration uses; and `none` disabls sorting.",
+									"Method for comparing strings: `natural` uses a natural sorting algorithm; `lexicographic` uses Unicode codepoint ordering; `packages` uses the algorithm Composer's `sort-packages` configuration uses; and `none` disables sorting.",
 								enum: Object.keys( sorters ),
 							},
 							{
@@ -321,7 +321,7 @@ export function createCollectionSorter( context, collmap ) {
 							}
 						}
 
-						// Extend range of the fix to the whole file-node.
+						// Extend range of the fix to the whole collection.
 						yield fixer.insertTextBefore( node, '' );
 						yield fixer.insertTextAfter( node, '' );
 					},

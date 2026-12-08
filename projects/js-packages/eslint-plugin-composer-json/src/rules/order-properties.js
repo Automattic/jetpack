@@ -74,7 +74,7 @@ const rule = {
 						type: [ 'array' ],
 						uniqueItems: true,
 						description:
-							'Specifies the sorting order of top-level properties. Keys not listed are appended in lexicographical order.',
+							'Specifies the sorting order of top-level properties. Keys not listed are appended in natural order.',
 					},
 				},
 				type: 'object',
