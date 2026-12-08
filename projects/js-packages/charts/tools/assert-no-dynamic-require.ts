@@ -49,7 +49,7 @@ export function assertNoDynamicRequire( distDir: string ): void {
 			`This throws "Dynamic require of ... is not supported" during module evaluation in ` +
 			`WordPress Script Module consumers (premium-analytics, publicize, videopress, podcast), ` +
 			`breaking every widget on those screens — not just the feature that pulled it in.\n\n` +
-			`Find the culprit with: pnpm run build:prod && grep -n '__require' dist/index.js\n` +
+			`Find the culprit with: pnpm run build:prod && grep -rln '__require' dist --include='*.js'\n` +
 			`Then avoid the CommonJS dependency (prefer an ESM-only alternative) rather than ` +
 			`suppressing this check.`
 	);

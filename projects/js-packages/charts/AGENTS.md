@@ -71,7 +71,7 @@ The package is migrating to WordPress UI and Theme as its defaults. When adding 
   which is what CHARTS-163 worked around by pre-bundling; it now bundles any
   `@wordpress/*` package that declares neither `wpScriptModuleExports` nor
   `wpScript`, and `@wordpress/ui` declares `wpScript: false`. If a future
-  version reverts, `dist/index.js` keeps its clean `import … from
+  version reverts, `dist` keeps its clean `import … from
   "@wordpress/ui"`, the guard passes, the build passes, and every Script Module
   consumer breaks at runtime on `wp.ui` being undefined — the same blast radius
   as CHARTS-237, with no build-time signal. Verified against `@wordpress/build`
