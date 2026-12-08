@@ -22,6 +22,7 @@ type GenerateMenuProps = {
 	onGenerateWithJetpackAi?: () => void;
 	jetpackAiLabel?: string;
 	isJetpackAiDisabled?: boolean;
+	isBusy?: boolean;
 	disabled?: boolean;
 	isWide?: boolean;
 	children?: ReactNode;
@@ -85,6 +86,7 @@ export default function GenerateMenu( {
 	onGenerateWithJetpackAi,
 	jetpackAiLabel,
 	isJetpackAiDisabled = false,
+	isBusy = false,
 	disabled = false,
 	isWide = false,
 	children,
@@ -108,6 +110,8 @@ export default function GenerateMenu( {
 						size="small"
 						className="jetpack-ai-generate-menu__trigger"
 						aria-label={ ariaLabel }
+						loading={ isBusy }
+						loadingAnnouncement={ __( 'Jetpack AI is writing', 'jetpack' ) }
 					/>
 				}
 			>
