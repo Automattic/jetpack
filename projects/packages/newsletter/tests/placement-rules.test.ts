@@ -3,6 +3,7 @@ import {
 	RULE_GROUPS,
 	fromDraft,
 	getDraftError,
+	setTermRule,
 	toDraft,
 	type RulesDraft,
 } from '../src/settings/sections/placement-rules';
@@ -28,15 +29,19 @@ describe( 'placement rules', () => {
 	} );
 
 	it( 'saves only the fields of the form’s groups', () => {
-		const draft = toDraft( { category_mode: 'exclude', categories: [ 3 ], tags: [ 7 ] } );
-		expect( fromDraft( draft, [ 'where' ] ) ).toEqual( {
-			category_mode: 'exclude',
-			categories: [ 3 ],
-			tag_mode: 'include',
-			tags: [ 7 ],
-		} );
+		const terms = [ { taxonomy: 'category', mode: 'exclude' as const, ids: [ 3 ] } ];
+		const draft = toDraft( { terms } );
+		expect( fromDraft( draft, [ 'where' ] ) ).toEqual( { terms } );
 		// Empty timing boxes don't block a form that has no timing.
 		expect( getDraftError( draft, [ 'where' ] ) ).toBeNull();
+	} );
+
+	it( 'changes one taxonomy’s rule and keeps the rules of taxonomies the dialog does not show', () => {
+		const genre = { taxonomy: 'genre', mode: 'include' as const, ids: [ 9 ] };
+		const terms = setTermRule( setTermRule( [ genre ], 'post_tag', { ids: [ 7 ] } ), 'post_tag', {
+			mode: 'exclude',
+		} );
+		expect( terms ).toEqual( [ genre, { taxonomy: 'post_tag', mode: 'exclude', ids: [ 7 ] } ] );
 	} );
 
 	it.each( [

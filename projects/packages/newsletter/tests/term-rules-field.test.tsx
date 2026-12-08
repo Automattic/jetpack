@@ -32,7 +32,7 @@ describe( 'TermRulesField', () => {
 		const onChange = jest.fn();
 		render(
 			<TermRulesField
-				taxonomy="tags"
+				taxonomy="post_tag"
 				mode="include"
 				ids={ [ 5, 9 ] }
 				readOnly={ false }
@@ -47,6 +47,6 @@ describe( 'TermRulesField', () => {
 		] );
 
 		act( () => mockChipSelect.onValueChange?.( [ { value: '5', label: 'Featured' } ] ) );
-		expect( onChange ).toHaveBeenCalledWith( 'tags', { ids: [ 5 ] } );
+		expect( onChange ).toHaveBeenCalledWith( 'post_tag', { ids: [ 5 ] } );
 	} );
 } );
