@@ -2,6 +2,7 @@
  * View tokens, the frame side, printed inline. The messages it trades with the app are in README.md.
  */
 ( function () {
+	// eslint-disable-next-line strict -- Printed inline as a classic script, not a module.
 	'use strict';
 	const config = window.wpcomViewToken || {};
 	const TOKEN_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -62,7 +63,10 @@
 			}
 			const wildcardPort = pattern.match( /^(http:\/\/(?:localhost|127\.0\.0\.1)):\*$/i );
 			if ( wildcardPort ) {
-				return parsed.protocol + '//' + parsed.hostname === wildcardPort[ 1 ].toLowerCase() && parsed.port !== '';
+				return (
+					parsed.protocol + '//' + parsed.hostname === wildcardPort[ 1 ].toLowerCase() &&
+					parsed.port !== ''
+				);
 			}
 			const wildcardHost = pattern.match( /^(https:)\/\/\*\.(.+)$/i );
 			if ( wildcardHost ) {
@@ -84,7 +88,9 @@
 		config.inspector.url
 			? config.inspector
 			: null;
-	const capabilities = inspectorConfig ? [ 'navigate', 'reload', 'inspector' ] : [ 'navigate', 'reload' ];
+	const capabilities = inspectorConfig
+		? [ 'navigate', 'reload', 'inspector' ]
+		: [ 'navigate', 'reload' ];
 	const SCROLL_KEY = 'wpcom-view-scroll:' + location.pathname + location.search;
 	let reloadHandler = null;
 	let inspectorLoaded = false;
@@ -182,7 +188,8 @@
 		return;
 	}
 
-	const EXCLUDED_PATH = /\/(wp-admin|wp-login\.php|wp-signup\.php|wp-activate\.php|xmlrpc\.php|wp-cron\.php|wp-json)(\/|$)/i;
+	const EXCLUDED_PATH =
+		/\/(wp-admin|wp-login\.php|wp-signup\.php|wp-activate\.php|xmlrpc\.php|wp-cron\.php|wp-json)(\/|$)/i;
 	const isExcludedUrl = url => {
 		try {
 			const normalized = decodeURIComponent( url.pathname ).replace( /\/{2,}/g, '/' );
@@ -320,7 +327,10 @@
 	reloadHandler = preserveScroll => {
 		if ( preserveScroll ) {
 			try {
-				sessionStorage.setItem( SCROLL_KEY, JSON.stringify( { x: window.scrollX, y: window.scrollY } ) );
+				sessionStorage.setItem(
+					SCROLL_KEY,
+					JSON.stringify( { x: window.scrollX, y: window.scrollY } )
+				);
 			} catch {
 				// Storage may be unavailable in restricted frames.
 			}
