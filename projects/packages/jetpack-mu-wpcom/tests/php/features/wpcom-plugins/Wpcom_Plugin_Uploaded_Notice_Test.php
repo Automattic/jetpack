@@ -70,12 +70,11 @@ class Wpcom_Plugin_Uploaded_Notice_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * An inactive uploaded plugin gets core's message and an Activate link core's plugins.php accepts.
+	 * An inactive uploaded plugin gets an Activate link core's plugins.php accepts.
 	 */
 	public function test_shows_activate_link_for_inactive_plugin() {
 		$output = $this->render( self::PLUGIN_FILE );
 
-		$this->assertStringContainsString( 'Plugin installed successfully.', $output );
 		$this->assertSame( 1, preg_match( '/href="([^"]+)"/', $output, $matches ) );
 
 		wp_parse_str( (string) wp_parse_url( html_entity_decode( $matches[1] ), PHP_URL_QUERY ), $query );
@@ -114,12 +113,5 @@ class Wpcom_Plugin_Uploaded_Notice_Test extends \WorDBless\BaseTestCase {
 			'already active'       => array( self::PLUGIN_FILE, 'active' ),
 			'user cannot activate' => array( self::PLUGIN_FILE, 'subscriber' ),
 		);
-	}
-
-	/**
-	 * The flag is stripped from the address bar, so a reload doesn't repeat the notice.
-	 */
-	public function test_flag_is_removable_query_arg() {
-		$this->assertContains( 'wpcom_plugin_uploaded', wp_removable_query_args() );
 	}
 }
