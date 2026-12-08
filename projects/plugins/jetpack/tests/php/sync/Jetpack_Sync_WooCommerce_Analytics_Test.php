@@ -234,6 +234,7 @@ class Jetpack_Sync_WooCommerce_Analytics_Test extends Jetpack_Sync_TestBase {
 		$filter = static function ( $data ) {
 			$data['num_items_sold'] = 99;
 			$data['date_created']   = '2026-01-02 03:04:05';
+			$data['plugin_column']  = 'x';
 			return $data;
 		};
 		add_filter( 'woocommerce_analytics_update_order_stats_data', $filter );
@@ -242,6 +243,7 @@ class Jetpack_Sync_WooCommerce_Analytics_Test extends Jetpack_Sync_TestBase {
 
 		$this->assertSame( 99, $synced['num_items_sold'] );
 		$this->assertStringStartsWith( '2026-01-02 03:04:05', $synced['date_created']->date );
+		$this->assertArrayNotHasKey( 'plugin_column', $synced );
 	}
 
 	/**
@@ -257,10 +259,10 @@ class Jetpack_Sync_WooCommerce_Analytics_Test extends Jetpack_Sync_TestBase {
 		$refund = $this->refund( $order, 10 );
 		OrderStatsDataStore::sync_order( $refund->get_id() );
 
-		$wpdb->update( "{$wpdb->prefix}wc_order_stats", array( 'status' => 'wc-completed' ), array( 'order_id' => $refund->get_id() ) );
+		$wpdb->update( "{$wpdb->prefix}wc_order_stats", array( 'status' => 'wc-on-hold' ), array( 'order_id' => $refund->get_id() ) );
 		$synced = ( new WooCommerce_Analytics() )->get_object_by_id( 'order', $refund->get_id() )['order_stats'];
 
-		$this->assertSame( 'wc-completed', $synced['status'] );
+		$this->assertSame( 'wc-on-hold', $synced['status'] );
 	}
 
 	/**
@@ -278,13 +280,13 @@ class Jetpack_Sync_WooCommerce_Analytics_Test extends Jetpack_Sync_TestBase {
 
 		// Stands in for the WooCommerce Analytics plugin's OrderStatsFixer.
 		$fixer = static function ( $order_id ) use ( $wpdb ) {
-			$wpdb->update( "{$wpdb->prefix}wc_order_stats", array( 'status' => 'wc-completed' ), array( 'order_id' => $order_id ) );
+			$wpdb->update( "{$wpdb->prefix}wc_order_stats", array( 'status' => 'wc-on-hold' ), array( 'order_id' => $order_id ) );
 		};
 		add_action( 'woocommerce_analytics_incorrect_order_status_detected', $fixer );
 		$objects = ( new WooCommerce_Analytics() )->get_objects_by_id( 'order', array( $refund->get_id() ) );
 		remove_action( 'woocommerce_analytics_incorrect_order_status_detected', $fixer );
 
-		$this->assertSame( 'wc-completed', $objects[ $refund->get_id() ]['order_stats']['status'] );
+		$this->assertSame( 'wc-on-hold', $objects[ $refund->get_id() ]['order_stats']['status'] );
 	}
 
 	/**

@@ -52,6 +52,35 @@ class WooCommerce_Analytics extends Module {
 	private const MIN_WOOCOMMERCE_VERSION = '7.5';
 
 	/**
+	 * Order stats columns sent to WordPress.com. Others, such as ones a plugin adds to core's row, stay on the site.
+	 *
+	 * @var string[]
+	 */
+	private const SYNCED_ORDER_STATS_COLUMNS = array(
+		'order_id',
+		'parent_id',
+		'date_created',
+		'date_created_gmt',
+		'date_paid',
+		'date_completed',
+		'num_items_sold',
+		'total_sales',
+		'tax_total',
+		'total_fees',
+		'total_fees_tax',
+		'shipping_total',
+		'shipping_tax',
+		'discount_total',
+		'discount_tax',
+		'net_total',
+		'returning_customer',
+		'status',
+		'customer_id',
+		'payment_method',
+		'fulfillment_status',
+	);
+
+	/**
 	 * Whether the active WooCommerce is one consumers may register this module on.
 	 *
 	 * @return bool
@@ -848,7 +877,7 @@ class WooCommerce_Analytics extends Module {
 	 */
 	private function build_order_stats_data_from_core_row( $order, array $row ) {
 		$data = array_merge(
-			$row,
+			self::only_synced_order_stats_columns( $row ),
 			array(
 				'date_created'   => self::row_date_to_object( $row['date_created'], $order->get_date_created() ),
 				'date_paid'      => self::row_date_to_object( $row['date_paid'], $order instanceof WC_Order ? $order->get_date_paid() : $order->get_date_created() ),
@@ -868,6 +897,16 @@ class WooCommerce_Analytics extends Module {
 		}
 
 		return $data;
+	}
+
+	/**
+	 * Keep only the order stats columns sent to WordPress.com.
+	 *
+	 * @param array $row Order stats row.
+	 * @return array
+	 */
+	private static function only_synced_order_stats_columns( array $row ) {
+		return array_intersect_key( $row, array_flip( self::SYNCED_ORDER_STATS_COLUMNS ) );
 	}
 
 	/**
@@ -1528,6 +1567,7 @@ class WooCommerce_Analytics extends Module {
 		if ( ! $order_stats_data ) {
 			return false;
 		}
+		$order_stats_data = self::only_synced_order_stats_columns( $order_stats_data );
 
 		// Convert date strings to datetime objects.
 		$order_stats_data['date_created']   = self::datetime_to_object( $order_stats_data['date_created'] );
