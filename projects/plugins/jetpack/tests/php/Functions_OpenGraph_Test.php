@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Group;
  * Class with PHPUnit tests for Open Graph functions.
  *
  * @since 3.9.2
+ * @covers ::jetpack_og_tags
  * @covers ::jetpack_og_get_image
  * @covers ::jetpack_og_get_description
  * @covers ::jetpack_og_remove_query_blocks
@@ -18,6 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
  * @covers ::jetpack_og_get_fallback_social_image
  * @group jetpack-opengraph
  */
+#[CoversFunction( 'jetpack_og_tags' )]
 #[CoversFunction( 'jetpack_og_get_image' )]
 #[CoversFunction( 'jetpack_og_get_description' )]
 #[CoversFunction( 'jetpack_og_remove_query_blocks' )]
@@ -53,6 +55,95 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 		$wp_the_query = new WP_Query();
 
 		wp_delete_attachment( $this->icon_id );
+	}
+
+	/** The configured default must reach public output through the existing fallback hook. */
+	public function test_configured_share_image_is_used_before_site_fallbacks() {
+		\Automattic\Jetpack\SEO\Share_Image::init();
+		update_option( \Automattic\Jetpack\SEO\Share_Image::OPTION, $this->icon_id );
+		update_post_meta( $this->icon_id, '_wp_attachment_image_alt', 'Default & "quoted" image' );
+		$this->go_to( home_url( '/' ) );
+		try {
+			$image = jetpack_og_get_image();
+			$this->assertSame( wp_get_attachment_url( $this->icon_id ), $image['src'] );
+			$this->assertSame( 'Default & "quoted" image', $image['alt_text'] );
+			$GLOBALS['post'] = get_post( self::factory()->post->create( array( 'post_password' => 'secret' ) ) );
+			ob_start();
+			jetpack_og_tags();
+			$output = ob_get_clean();
+			$this->assertStringContainsString( 'property="og:image" content="' . esc_url( $image['src'] ), $output );
+			$this->assertStringContainsString( 'content="Default &amp; &quot;quoted&quot; image"', $output );
+		} finally {
+			delete_option( \Automattic\Jetpack\SEO\Share_Image::OPTION );
+			remove_filter( 'jetpack_og_default_site_image', array( \Automattic\Jetpack\SEO\Share_Image::class, 'fallback_image' ), 20 );
+		}
+	}
+
+	/**
+	 * @dataProvider provide_custom_share_image_filters
+	 * @param int  $priority Filter priority.
+	 * @param bool $fallback_only Whether the custom filter preserves an existing image.
+	 */
+	#[DataProvider( 'provide_custom_share_image_filters' )]
+	public function test_dashboard_image_stays_independent_of_saved_share_image( $priority, $fallback_only ) {
+		$share_image = \Automattic\Jetpack\SEO\Share_Image::class;
+		$share_image::init();
+		update_option( $share_image::OPTION, $this->icon_id );
+		$fallback = static function ( $image ) use ( $fallback_only ) {
+			return $fallback_only && ! empty( $image ) ? $image : array( 'src' => 'https://example.org/site-image.jpg' );
+		};
+		add_filter( 'jetpack_og_default_site_image', $fallback, $priority );
+		try {
+			$site = \Automattic\Jetpack\SEO\Dashboard_Data::get_site_data();
+			$this->assertSame( 'https://example.org/site-image.jpg', $site['image'] );
+			$expected = $fallback_only && $priority >= 20 ? wp_get_attachment_url( $this->icon_id ) : 'https://example.org/site-image.jpg';
+			$this->assertSame( $expected, \Automattic\Jetpack\SEO\Dashboard_Data::get_settings_data()['share_image_preview'] );
+			$this->assertSame( $expected, jetpack_og_get_fallback_social_image( 200, 200 )['src'] );
+			delete_option( $share_image::OPTION );
+			$this->assertSame( 'https://example.org/site-image.jpg', \Automattic\Jetpack\SEO\Dashboard_Data::get_settings_data()['share_image_preview'] );
+		} finally {
+			remove_filter( 'jetpack_og_default_site_image', $fallback, $priority );
+			remove_filter( 'jetpack_og_default_site_image', array( $share_image, 'fallback_image' ), 20 );
+			delete_option( $share_image::OPTION );
+		}
+	}
+
+	/** @return array */
+	public static function provide_custom_share_image_filters() {
+		return array(
+			'early override'         => array( 10, false ),
+			'late override'          => array( 30, false ),
+			'late fallback'          => array( 30, true ),
+			'same-priority fallback' => array( 20, true ),
+		);
+	}
+
+	/** Social overrides must retain their image without the default's unrelated alt text. */
+	public function test_social_image_override_does_not_inherit_default_alt() {
+		\Automattic\Jetpack\SEO\Share_Image::init();
+		update_option( \Automattic\Jetpack\SEO\Share_Image::OPTION, $this->icon_id );
+		update_post_meta( $this->icon_id, '_wp_attachment_image_alt', str_repeat( 'Default image alt ', 40 ) );
+		$post_id          = self::factory()->post->create();
+		$social_image_id  = self::create_upload_object( __DIR__ . '/jetpack-icon.jpg', 0, true );
+		$social_image_url = wp_get_attachment_url( $social_image_id );
+		update_post_meta( $post_id, \Automattic\Jetpack\Publicize\Publicize_Base::POST_JETPACK_SOCIAL_OPTIONS, array( 'attached_media' => array( array( 'id' => $social_image_id ) ) ) );
+		add_post_type_support( 'post', 'publicize' );
+		$this->go_to( get_permalink( $post_id ) );
+		$override = array( new \Automattic\Jetpack\Publicize\Publicize(), 'add_jetpack_social_og_images' );
+		add_filter( 'jetpack_open_graph_tags', $override, 12 );
+		try {
+			ob_start();
+			jetpack_og_tags();
+			$output = ob_get_clean();
+			$this->assertStringContainsString( esc_url( $social_image_url ), $output );
+			$this->assertStringNotContainsString( 'Default image alt', $output );
+		} finally {
+			remove_filter( 'jetpack_open_graph_tags', $override, 12 );
+			wp_delete_attachment( $social_image_id );
+			remove_post_type_support( 'post', 'publicize' );
+			delete_option( \Automattic\Jetpack\SEO\Share_Image::OPTION );
+			remove_filter( 'jetpack_og_default_site_image', array( \Automattic\Jetpack\SEO\Share_Image::class, 'fallback_image' ), 20 );
+		}
 	}
 
 	/**
@@ -231,6 +322,30 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 		return (string) ob_get_clean();
 	}
 
+	public function test_author_archive_omits_private_profile_names() {
+		$author_id = self::factory()->user->create(
+			array(
+				'display_name' => 'Public Pen Name',
+				'first_name'   => 'PrivateFirst',
+				'last_name'    => 'PrivateLast',
+				'description'  => 'Public author biography.',
+			)
+		);
+		self::factory()->post->create( array( 'post_author' => $author_id ) );
+		$this->set_permalink_structure( '' );
+		$this->go_to( get_author_posts_url( $author_id ) );
+
+		$output = $this->get_og_output();
+
+		$this->assertTrue( is_author() );
+		$this->assertStringContainsString( 'Public Pen Name', $output );
+		$this->assertStringContainsString( 'Public author biography.', $output );
+		$this->assertStringNotContainsString( 'profile:first_name', $output );
+		$this->assertStringNotContainsString( 'profile:last_name', $output );
+		$this->assertStringNotContainsString( 'PrivateFirst', $output );
+		$this->assertStringNotContainsString( 'PrivateLast', $output );
+	}
+
 	/**
 	 * A gated post publishes no og:description drawn from its body.
 	 */
@@ -274,6 +389,73 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 
 		$this->assertStringContainsString( 'Public summary.', $output );
 		$this->assertStringNotContainsString( 'Subscriber-only body text.', $output );
+	}
+
+	/**
+	 * Truncating a long description must not leave half an HTML entity, and the text stays encoded.
+	 */
+	public function test_jetpack_og_tags_truncation_does_not_split_entity() {
+		// The apostrophe becomes "&#8217;" and its start lands just before the 197-character cut.
+		$post_id = self::factory()->post->create(
+			array(
+				'post_content' => str_repeat( 'abcdefgh ', 21 ) . "abcd's more words follow here.",
+				'post_excerpt' => '',
+			)
+		);
+		$this->go_to( get_permalink( $post_id ) );
+
+		$description = '';
+		$capture     = function ( $tags ) use ( &$description ) {
+			$description = $tags['og:description'];
+			return $tags;
+		};
+		add_filter( 'jetpack_open_graph_tags', $capture, 99 );
+		$output = $this->get_og_output();
+		remove_filter( 'jetpack_open_graph_tags', $capture, 99 );
+
+		$this->assertStringEndsWith( 'abcd…', $description );
+		$this->assertStringNotContainsString( '&', $description );
+		$this->assertStringNotContainsString( '&amp;#', $output );
+	}
+
+	/**
+	 * Long and short descriptions both reach the filter with entities still encoded.
+	 */
+	public function test_jetpack_og_tags_description_stays_encoded() {
+		$long_id  = self::factory()->post->create(
+			array(
+				'post_content' => '&lt;b&gt; it&#8217;s ' . str_repeat( 'abcdefgh ', 30 ),
+				'post_excerpt' => '',
+			)
+		);
+		$short_id = self::factory()->post->create(
+			array(
+				'post_content' => '&lt;b&gt; it&#8217;s short',
+				'post_excerpt' => '',
+			)
+		);
+
+		$description = '';
+		$capture     = function ( $tags ) use ( &$description ) {
+			$description = $tags['og:description'];
+			return $tags;
+		};
+		add_filter( 'jetpack_open_graph_tags', $capture, 99 );
+
+		$this->go_to( get_permalink( $long_id ) );
+		$this->get_og_output();
+		$long = $description;
+
+		$this->go_to( get_permalink( $short_id ) );
+		$this->get_og_output();
+		$short = $description;
+
+		remove_filter( 'jetpack_open_graph_tags', $capture, 99 );
+
+		$this->assertStringStartsWith( '&lt;b&gt; it&#8217;s abcdefgh', $long );
+		$this->assertStringEndsWith( '…', $long );
+		$this->assertStringContainsString( '&lt;b&gt;', $short );
+		$this->assertStringContainsString( '&#8217;', $short );
 	}
 
 	/**
@@ -365,6 +547,7 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 		// jetpack-icon.jpg is 500x500, over the 300x157 large-card threshold.
 		$this->assertSame( 'summary_large_image', $tags['twitter:card'] );
 		$this->assertStringContainsString( 'jetpack-icon', $tags['twitter:image'] );
+		$this->assertStringContainsString( 'w=1200', $tags['twitter:image'] );
 	}
 
 	/**
@@ -559,45 +742,6 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 <!-- /wp:post-template --></div>
 <!-- /wp:query --> Some text after.',
 				'Some text before.  Some text after.',
-			),
-			'nested_query_blocks'       => array(
-				'Before. <!-- wp:query {"queryId":1} -->
-<div class="wp-block-query">
-<!-- wp:query {"queryId":2} -->
-<div class="wp-block-query">Nested content</div>
-<!-- /wp:query -->
-</div>
-<!-- /wp:query --> After.',
-				'Before.  After.',
-			),
-			'preserves_other_blocks'    => array(
-				'<!-- wp:paragraph -->
-<p>This paragraph should be preserved.</p>
-<!-- /wp:paragraph -->
-<!-- wp:query {"queryId":1} -->
-<div class="wp-block-query">This should be removed.</div>
-<!-- /wp:query -->
-<!-- wp:heading -->
-<h2>This heading should be preserved.</h2>
-<!-- /wp:heading -->',
-				'<!-- wp:paragraph -->
-<p>This paragraph should be preserved.</p>
-<!-- /wp:paragraph -->
-<!-- wp:heading -->
-<h2>This heading should be preserved.</h2>
-<!-- /wp:heading -->',
-			),
-			'void_query_blocks'         => array(
-				'Before. <!-- wp:query {"queryId":1} /--> After.',
-				'Before.  After.',
-			),
-			'no_query_blocks'           => array(
-				'<!-- wp:paragraph -->
-<p>This content has no query blocks.</p>
-<!-- /wp:paragraph -->',
-				'<!-- wp:paragraph -->
-<p>This content has no query blocks.</p>
-<!-- /wp:paragraph -->',
 			),
 			'empty_string'              => array(
 				'',

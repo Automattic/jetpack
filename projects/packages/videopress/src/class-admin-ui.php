@@ -8,6 +8,8 @@
 namespace Automattic\Jetpack\VideoPress;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
+use Automattic\Jetpack\Admin_UI\Admin_Shell;
+use Automattic\Jetpack\Admin_UI\Media_Library;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
 use Automattic\Jetpack\Status\Host;
@@ -90,6 +92,15 @@ class Admin_UI {
 		// to the VideoPress admin request, so it's inert on every other page.
 		add_action( 'admin_menu', array( __CLASS__, 'maybe_load_wp_build' ), 1 );
 
+		if ( class_exists( Admin_Shell::class ) ) {
+			add_filter( 'jetpack_admin_shell_members', array( __CLASS__, 'add_admin_shell_member' ) );
+		}
+
+		// The thumbnail picker loads the media library from this endpoint.
+		if ( method_exists( Media_Library::class, 'init' ) ) {
+			Media_Library::init();
+		}
+
 		// On WordPress.com Simple the standalone menu system (Admin_Menu) is not used:
 		// the Jetpack parent menu is created late (admin_menu priority 999999) by
 		// wpcom-admin-menu.php, which registers the VideoPress submenu directly via
@@ -108,8 +119,42 @@ class Admin_UI {
 		add_action( 'admin_footer-post.php', array( __CLASS__, 'attachment_details_template' ), 20 );
 
 		add_filter( 'get_edit_post_link', array( __CLASS__, 'edit_video_link' ), 10, 3 );
+		add_filter( 'redirect_post_location', array( __CLASS__, 'redirect_video_save_to_edit_screen' ), 10, 2 );
 
 		add_action( 'admin_init', array( __CLASS__, 'remove_jetpack_hooks' ) );
+
+		add_filter( 'jetpack_jitm_received_envelopes', array( __CLASS__, 'remove_license_activation_jitms' ), 10, 2 );
+	}
+
+	/**
+	 * Drops the license activation JITMs from the VideoPress page on free-plan sites.
+	 *
+	 * The dashboard's free-plan notice offers the license there, so the JITM would be a second upsell.
+	 *
+	 * @param array  $envelopes    The received JITMs.
+	 * @param string $message_path The message path the JITMs were requested for.
+	 * @return array The JITMs to show.
+	 */
+	public static function remove_license_activation_jitms( $envelopes, $message_path ) {
+		if (
+			! is_array( $envelopes )
+			|| ! is_string( $message_path )
+			|| ! str_contains( $message_path, 'jetpack_page_jetpack-videopress' )
+			|| false !== Initial_State::has_videopress_access()
+		) {
+			return $envelopes;
+		}
+
+		$license_jitm_ids = array( 'single_licensing_activation_notice', 'multiple_licensing_activation_notice' );
+
+		return array_values(
+			array_filter(
+				$envelopes,
+				function ( $envelope ) use ( $license_jitm_ids ) {
+					return ! is_object( $envelope ) || ! isset( $envelope->id ) || ! in_array( $envelope->id, $license_jitm_ids, true );
+				}
+			)
+		);
 	}
 
 	/**
@@ -129,13 +174,6 @@ class Admin_UI {
 		}
 
 		self::load_wp_build_with_screen_alias();
-
-		// wp-build registers standalone modules (e.g. the init module) on
-		// wp_default_scripts, which has already fired by admin_menu. Register them
-		// directly so the init module makes it into the import map.
-		if ( function_exists( 'jetpack_videopress_register_script_modules' ) ) {
-			jetpack_videopress_register_script_modules(); // @phan-suppress-current-line PhanUndeclaredFunction -- Checked with function_exists(); defined in the generated build/modules.php, which Phan excludes.
-		}
 	}
 
 	/**
@@ -189,8 +227,7 @@ class Admin_UI {
 	 * @return void
 	 */
 	private static function enable_dashboard_menu() {
-		$callback = self::get_dashboard_render_callback();
-		if ( null === $callback ) {
+		if ( ! self::should_add_dashboard_menu() ) {
 			return;
 		}
 
@@ -200,7 +237,7 @@ class Admin_UI {
 			'VideoPress',
 			'manage_options',
 			self::ADMIN_PAGE_SLUG,
-			$callback,
+			self::get_dashboard_render_callback(),
 			null,
 			array(
 				'product' => 'videopress',
@@ -208,6 +245,26 @@ class Admin_UI {
 			)
 		);
 		add_action( 'load-' . $page_suffix, array( __CLASS__, 'admin_init' ) );
+	}
+
+	/**
+	 * Whether enable_dashboard_menu() registers the dashboard page, and so whether the admin shell may serve it.
+	 *
+	 * @return bool
+	 */
+	private static function should_add_dashboard_menu() {
+		return VideoPress_Status::is_active() && null !== self::get_dashboard_render_callback();
+	}
+
+	/**
+	 * Whether wpcom-admin-menu.php registers the dashboard page on Simple, and so whether the admin shell may serve it there.
+	 *
+	 * @return bool
+	 */
+	private static function should_add_wp_admin_submenu() {
+		return function_exists( 'wpcom_site_has_feature' )
+			&& wpcom_site_has_feature( 'videopress' )
+			&& null !== self::get_dashboard_render_callback();
 	}
 
 	/**
@@ -344,6 +401,60 @@ class Admin_UI {
 	}
 
 	/**
+	 * Register VideoPress with the admin shell, which switches between Jetpack dashboards without a page load.
+	 *
+	 * @since 0.63.0
+	 *
+	 * @param array $members Shell members keyed by admin page slug.
+	 * @return array
+	 */
+	public static function add_admin_shell_member( $members ) {
+		$registers_page = ( new Host() )->is_wpcom_simple() ? self::should_add_wp_admin_submenu() : self::should_add_dashboard_menu();
+		if ( ! $registers_page || ! file_exists( dirname( __DIR__ ) . '/build/build.php' ) ) {
+			return $members;
+		}
+
+		$members[ self::ADMIN_PAGE_SLUG ] = array(
+			'build_prefix' => 'jetpack_videopress',
+			'build_page'   => 'jetpack-videopress-dashboard',
+			'init_modules' => array( '@jetpack-videopress/init' ),
+			// "VideoPress" is a product name, do not translate.
+			'title'        => 'Jetpack VideoPress',
+			'header'       => array(
+				'title'    => 'VideoPress',
+				'subtitle' => self::shell_header_subtitle(),
+			),
+			'capability'   => 'manage_options',
+			'handles'      => array( 'jetpack-videopress-dashboard-shell', Admin_Menu::DESIGN_TOKENS_HANDLE, 'jetpack-script-data', 'wp-jp-i18n-loader' ),
+			'data'         => array( Initial_State::class, 'get_script' ),
+			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
+		);
+		return $members;
+	}
+
+	/**
+	 * The dashboard's subtitle without its "Learn more" link, and the full stop after it in any script.
+	 *
+	 * @return string
+	 */
+	private static function shell_header_subtitle() {
+		$subtitle = __( 'Host, manage, customize, and track your videos — all in one place. <link>Learn more</link>.', 'jetpack-videopress-pkg' );
+		return trim( wp_strip_all_tags( (string) preg_replace( '#\s*<link>.*?</link>[.。．]?\s*#u', '', $subtitle ) ) );
+	}
+
+	/**
+	 * Ready the VideoPress routes and page data while another dashboard's page is open, without the screen ID alias.
+	 *
+	 * @since 0.63.0
+	 *
+	 * @return void
+	 */
+	public static function load_as_admin_shell_guest() {
+		self::load_wp_build();
+		self::admin_init();
+	}
+
+	/**
 	 * Remove extra fields from Attachment details modal
 	 *
 	 * @return void
@@ -390,18 +501,13 @@ class Admin_UI {
 			wp_enqueue_style( 'jetpack-videopress-dashboard-shell' );
 		}
 
-		// The Video details screen's thumbnail editor opens the WordPress
-		// media library (via window.wp.media) for the "Upload image"
-		// action, so the media scripts must be present here too.
-		wp_enqueue_media();
-
 		// The i18n loader is registered on every admin page by jetpack-assets but
 		// only enqueued when depended on; the esbuild bundles don't pull it in.
 		if ( wp_script_is( 'wp-jp-i18n-loader', 'registered' ) ) {
 			wp_enqueue_script( 'wp-jp-i18n-loader' );
 		}
 
-		// Beyond the shell stylesheet and the media library, wp-build
+		// Beyond the shell stylesheet, wp-build
 		// manages its own enqueue pipeline.
 	}
 
@@ -436,6 +542,29 @@ class Admin_UI {
 		}
 
 		return esc_url_raw( $url );
+	}
+
+	/**
+	 * Keeps the save of a VideoPress video on the screen the user saved from.
+	 *
+	 * WordPress redirects a saved attachment to its edit link, which this class points at the VideoPress
+	 * dashboard. That is not the edit screen the user was on, and on a site without a plan it shows the plan
+	 * page, so the save appears to have failed. Send the user back to the attachment's edit screen instead.
+	 *
+	 * @param string $location The redirect URL WordPress is about to use.
+	 * @param int    $post_id  The saved post ID.
+	 *
+	 * @return string
+	 */
+	public static function redirect_video_save_to_edit_screen( $location, $post_id ) {
+		$post_id = (int) $post_id;
+		$post    = get_post( $post_id );
+
+		if ( ! $post || 'attachment' !== $post->post_type || 'video/videopress' !== $post->post_mime_type ) {
+			return $location;
+		}
+
+		return add_query_arg( 'message', 1, admin_url( 'post.php?post=' . $post_id . '&action=edit' ) );
 	}
 
 	/**
@@ -652,6 +781,13 @@ class Admin_UI {
 
 		require_once $build_index;
 
+		// wp-build registers standalone modules (e.g. the init module) on
+		// wp_default_scripts, which has already fired by admin_menu. Register them
+		// directly so the init module makes it into the import map.
+		if ( function_exists( 'jetpack_videopress_register_script_modules' ) ) {
+			jetpack_videopress_register_script_modules(); // @phan-suppress-current-line PhanUndeclaredFunction -- Checked with function_exists(); defined in the generated build/modules.php, which Phan excludes.
+		}
+
 		// Defer the chapters-editor route stripping to the page init actions, at a
 		// priority ahead of the `build/routes.php` readers (default 10). Those
 		// actions fire from the page's `admin_enqueue_scripts` callback, one
@@ -667,6 +803,13 @@ class Admin_UI {
 			array_merge(
 				\Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills::SCRIPT_HANDLES,
 				\Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills::MODULE_IDS
+			),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_videopress',
+					'slug'   => 'jetpack-videopress-dashboard',
+				),
 			)
 		);
 	}

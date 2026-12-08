@@ -5,6 +5,74 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.66.0] - 2026-12-07
+### Added
+- Add a site setting that turns off downloads for every video and stops them from being turned on for individual videos. [#55716]
+
+### Changed
+- Update package dependencies. [#55595] [#55619] [#55621] [#55738]
+- Video block: Explain why a video preview failed to load, show the error in the standard error style, and make "Choose another video" return to the upload screen. [#55604]
+
+### Fixed
+- Newsletter: Show a sharp video thumbnail in emails. [#55728]
+- Stats: Fix an error when another plugin replaces the response from WordPress.com. [#55617]
+- VideoPress: Keep saving a video on its edit screen instead of redirecting to the VideoPress dashboard, which showed a blank or plan page. [#55775]
+
+## [0.65.0] - 2026-11-30
+### Changed
+- VideoPress block and shortcode: play videos in the page on iPhones by default, instead of opening the system fullscreen player. Turning "Play Inline" off still gets the fullscreen player. [#55068]
+
+## [0.64.0] - 2026-11-30
+### Added
+- Dashboard: Show a notice on every tab while only logged-in users can play your videos. [#55392]
+
+### Changed
+- Admin shell: Decide whether the dashboard joins the shell with the same check that registers its page. [#55310]
+- Admin shell: Open VideoPress on WordPress.com Simple sites from the Jetpack menu without a page load. [#55523]
+- Admin shell: Pass the dashboard page data through the shell member `data` key. [#55309]
+- Library: Always show the Upload to VideoPress button on local videos, in both grid and table layouts. [#55394]
+
+### Fixed
+- Dashboard: Offer an unused license in the free-plan notice instead of a second, separate license banner. [#55397]
+- Dashboard: Tell an administrator whose own WordPress.com account is not connected that only their account is missing, instead of asking them to set up VideoPress. [#55393]
+- Play private videos in block templates on views without a post, such as a 404 page. [#55496]
+- Video block: Keep the post from being saved or published while a video is still uploading, so the video is not lost. [#55492]
+
+## [0.63.1] - 2026-11-23
+### Changed
+- Admin shell: Record the page view again when the shell shows the VideoPress page again. [#55078]
+- Dashboard: Load the media library when a thumbnail upload opens it, instead of on every page load. [#55121]
+- Dashboard: Show portrait videos in a tall player on the video details page instead of a small letterboxed one. [#55298]
+- Dashboard: Skip the library count requests the Library page can answer without them. [#55210]
+- Dashboard: Tell free-plan users on the Overview tab that they have used their one video, not that one upload is allowed. [#55247]
+- Update dependencies. [#55058]
+
+### Fixed
+- Admin shell: Don't ask a second time about unsaved edits when the shell already asked before loading the page. [#55111]
+- Channel: Only match and quote private videos' transcripts in playlist searches for site members. [#55157]
+- Dashboard: Match the "Record a video" button height to the upload buttons beside it. [#55081]
+- Media Library: Delete selected VideoPress videos a few at a time, with progress and per-item errors, and stop reporting a video as deleted when WordPress.com did not confirm it. [#55197]
+- Private videos: Apply the post's password check to video access. [#55287]
+- Video block: Validate preview-on-hover timing values so incomplete block attributes no longer emit PHP warnings or invalid player data. [#55198]
+
+## [0.63.0] - 2026-11-16
+### Added
+- Channels: Find videos by words spoken in them, show the matching passage with its time, and open the video at that moment. [#54642]
+- Join the admin shell, so switching to and from other Jetpack dashboards skips the page load when the admin shell flag is on. [#54768]
+- Keep a searchable transcript of each channel video from its edited or VideoPress caption track, rebuilt when tracks change, and add a transcript REST route. [#54641]
+- Register the video single-report page on the Premium Analytics dashboard. [#54185]
+
+### Changed
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on. [#54945]
+- Dashboard: Switch the Library and Playlists between grid and table in one click. [#54990]
+- Latest Videos Playlist: Style the search, sort and length controls and pagination like the playlist, with the theme's font and button styles. [#54738]
+- Update package dependencies. [#54703]
+
+### Fixed
+- Dashboard: Ask before the Jetpack admin shell opens VideoPress at another screen while a video, trim, chapter or playlist edit is unsaved, and keep the trim and chapter editors from asking while another dashboard is on screen. [#54951]
+- Dashboard: Show an error when a video details or privacy change is not saved, instead of reporting success. [#54929]
+- Playlists: Load the Playlists tab on WordPress.com sites, where it showed "We couldn't load your playlists." [#54894]
+
 ## [0.62.0] - 2026-11-09
 ### Added
 - Dashboard: Add a Playlists tab to create, edit, publish and delete video playlists, with every Video Playlist block setting. [#54504]
@@ -2418,6 +2486,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created empty package [#24952]
 
+[0.66.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.65.0...v0.66.0
+[0.65.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.64.0...v0.65.0
+[0.64.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.63.1...v0.64.0
+[0.63.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.63.0...v0.63.1
+[0.63.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.62.0...v0.63.0
 [0.62.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.61.0...v0.62.0
 [0.61.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.60.1...v0.61.0
 [0.60.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.60.0...v0.60.1

@@ -17,12 +17,22 @@ use WorDBless\BaseTestCase;
  */
 #[CoversClass( Dashboard_Threats::class )]
 class Dashboard_Threats_Test extends BaseTestCase {
+	use Plugin_Cache;
 
 	/**
-	 * Forget the fixes each test records.
+	 * Start each test with no plugins installed.
+	 */
+	public function set_up() {
+		parent::set_up();
+		self::seed_plugin_cache();
+	}
+
+	/**
+	 * Forget the fixes and plugins each test records.
 	 */
 	public function tear_down() {
 		delete_option( Dashboard_Threats::RESOLVED_OPTION );
+		self::clear_plugin_cache();
 		parent::tear_down();
 	}
 
@@ -33,6 +43,10 @@ class Dashboard_Threats_Test extends BaseTestCase {
 	 */
 	public static function provider_format() {
 		$fixable = (object) array( 'fixer' => 'update' );
+		$update  = (object) array(
+			'fixer'  => 'update',
+			'target' => '2.3.0',
+		);
 
 		return array(
 			'plugin type is pluralized'      => array(
@@ -91,6 +105,35 @@ class Dashboard_Threats_Test extends BaseTestCase {
 				array( 'fixable' => $fixable ),
 				array( 'fixable' ),
 				$fixable,
+			),
+			'fixed version takes precedence' => array(
+				array(
+					'fixed_in' => '2.1.0',
+					'fixer'    => $update,
+				),
+				array( 'fixedIn' ),
+				'2.1.0',
+			),
+			'archived update target'         => array(
+				array(
+					'status'  => 'fixed',
+					'fixable' => false,
+					'fixer'   => $update,
+				),
+				array( 'fixedIn' ),
+				'2.3.0',
+			),
+			'archived zero update target'    => array(
+				array(
+					'status'  => 'fixed',
+					'fixable' => false,
+					'fixer'   => (object) array(
+						'fixer'  => 'update',
+						'target' => '0',
+					),
+				),
+				array( 'fixedIn' ),
+				null,
 			),
 			'context drops the marks'        => array(
 				array(
@@ -211,10 +254,7 @@ class Dashboard_Threats_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'provider_plugin_state' )]
 	public function test_plugin_state( $is_active, $expected ) {
-		$file = WP_PLUGIN_DIR . '/protect-state-test.php';
-		wp_mkdir_p( WP_PLUGIN_DIR );
-		file_put_contents( $file, "<?php\n/**\n * Plugin Name: Protect State Test\n */\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		wp_clean_plugins_cache( false );
+		self::seed_plugin_cache( array( 'protect-state-test.php' ) );
 		update_option( 'active_plugins', $is_active ? array( 'protect-state-test.php' ) : array() );
 
 		$threat = Dashboard_Threats::format(
@@ -225,7 +265,6 @@ class Dashboard_Threats_Test extends BaseTestCase {
 				),
 			)
 		);
-		wp_delete_file( $file );
 
 		$this->assertSame( $expected, $threat['extension']['state'] );
 	}
@@ -252,10 +291,7 @@ class Dashboard_Threats_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'provider_delete_action' )]
 	public function test_delete_action( $status, $expected ) {
-		$file = WP_PLUGIN_DIR . '/protect-state-test.php';
-		wp_mkdir_p( WP_PLUGIN_DIR );
-		file_put_contents( $file, "<?php\n/**\n * Plugin Name: Protect State Test\n */\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		wp_clean_plugins_cache( false );
+		self::seed_plugin_cache( array( 'protect-state-test.php' ) );
 		update_option( 'active_plugins', array() );
 		wp_set_current_user(
 			wp_insert_user(
@@ -276,7 +312,6 @@ class Dashboard_Threats_Test extends BaseTestCase {
 				),
 			)
 		);
-		wp_delete_file( $file );
 		wp_set_current_user( 0 );
 
 		$this->assertSame( $expected, ! empty( $threat['extension']['actions']['delete'] ) );

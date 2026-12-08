@@ -15,6 +15,8 @@ jest.mock( '@automattic/jetpack-analytics', () => ( {
 		tracks: { recordEvent: ( ...args: unknown[] ) => mockRecordEvent( ...args ) },
 	},
 } ) );
+// tests/jest.setup.js mocks this hook for every other test file.
+jest.unmock( '../index' );
 
 // Imports must come after the jest.mock factory above.
 import { CONNECTION_STORE_ID } from '@automattic/jetpack-connection';
@@ -124,5 +126,53 @@ describe( 'useAnalytics', () => {
 		} );
 
 		expect( mockInitialize ).toHaveBeenCalledWith( 99999, 'bobsacramento' );
+	} );
+
+	describe( 'plan and site_type defaults', () => {
+		const initialState = window.myJetpackInitialState;
+
+		afterEach( () => {
+			window.myJetpackInitialState = initialState;
+			delete window.JetpackScriptData;
+		} );
+
+		/**
+		 * Records an event from a page loaded with the given host and plan.
+		 *
+		 * @param scriptHost - The `site.host` value the script data reports.
+		 * @param planSlug   - The plan slug the initial state carries.
+		 * @param properties - Properties the caller passes to `recordEvent`.
+		 * @return The properties that reached `@automattic/jetpack-analytics`.
+		 */
+		function recordFrom(
+			scriptHost: string,
+			planSlug: string,
+			properties?: Record< string, unknown >
+		) {
+			window.myJetpackInitialState = { ...initialState, planSlug };
+			window.JetpackScriptData = {
+				site: { host: scriptHost },
+			} as unknown as typeof window.JetpackScriptData;
+
+			const { result } = renderHook( () => useAnalytics() );
+			result.current.recordEvent( 'jetpack_myjetpack_page_view', properties );
+
+			return mockRecordEvent.mock.calls[ 0 ][ 1 ];
+		}
+
+		it.each( [
+			[ 'woa', 'personal-bundle', 'atomic' ],
+			[ 'wpcom', 'value_bundle', 'simple' ],
+			[ 'unknown', 'jetpack_free', 'self-hosted' ],
+			[ 'atomic', 'jetpack_complete', 'self-hosted' ],
+		] )( 'reports the %s host with plan %s as %s', ( scriptHost, plan, siteType ) => {
+			expect( recordFrom( scriptHost, plan ) ).toMatchObject( { plan, site_type: siteType } );
+		} );
+
+		it( 'lets a caller override the defaults', () => {
+			expect(
+				recordFrom( 'woa', 'personal-bundle', { plan: 'custom', site_type: 'custom' } )
+			).toMatchObject( { plan: 'custom', site_type: 'custom' } );
+		} );
 	} );
 } );

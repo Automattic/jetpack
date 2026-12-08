@@ -115,24 +115,6 @@ class Jetpack_SEO {
 	}
 
 	/**
-	 * Gets the page set as the posts page in Settings > Reading, when that page is being viewed.
-	 *
-	 * @return WP_Post|null The published posts page, or null on any other view.
-	 */
-	private function get_viewed_posts_page() {
-		global $wp_query;
-
-		if ( empty( $wp_query->is_posts_page ) ) {
-			return null;
-		}
-
-		$page = get_queried_object();
-
-		// WordPress still lists posts at an unpublished page's URL, and that page's text must stay private.
-		return $page instanceof WP_Post && 'publish' === $page->post_status ? $page : null;
-	}
-
-	/**
 	 * Gets the posts page's SEO description, falling back to its excerpt.
 	 *
 	 * Jetpack_SEO_Posts::get_post_description() can't be used: it returns nothing off singular views.
@@ -148,6 +130,20 @@ class Jetpack_SEO {
 		$description = Jetpack_SEO_Posts::get_post_custom_description( $page );
 
 		return $description ? $description : $page->post_excerpt;
+	}
+
+	/**
+	 * Gets a post's SEO description, kept back while the post is behind its password.
+	 *
+	 * @param WP_Post|null $post The post.
+	 * @return string Description, or empty string if there is none to show.
+	 */
+	private function get_public_custom_description( $post ) {
+		if ( ! $post || post_password_required( $post ) ) {
+			return '';
+		}
+
+		return Jetpack_SEO_Posts::get_post_custom_description( $post );
 	}
 
 	/**
@@ -167,16 +163,16 @@ class Jetpack_SEO {
 		// the loop, whose description does not represent the page being viewed. Only use
 		// the per-post custom description when we are actually on that singular post/page.
 		$post_custom_description = is_singular()
-			? Jetpack_SEO_Posts::get_post_custom_description( get_post() )
+			? $this->get_public_custom_description( get_post() )
 			: '';
 		$front_page_meta         = Jetpack_SEO_Utils::get_front_page_meta_description();
 
-		$posts_page = Jetpack_SEO_Utils::is_enabled_jetpack_seo() ? $this->get_viewed_posts_page() : null;
+		$posts_page = Jetpack_SEO_Utils::is_enabled_jetpack_seo() ? Jetpack_SEO_Utils::get_viewed_posts_page() : null;
 
 		if ( $posts_page ) {
 			$posts_page_title = wp_kses( $posts_page->post_title, array() );
 
-			if ( $posts_page_title ) {
+			if ( $posts_page_title && empty( $custom_title ) ) {
 				$tags['og:title'] = $posts_page_title;
 			}
 
@@ -186,7 +182,7 @@ class Jetpack_SEO {
 		if ( class_exists( 'woocommerce' ) && is_shop() ) {
 			$shop_page_id = get_option( 'woocommerce_shop_page_id' );
 			if ( $shop_page_id ) {
-				$post_custom_description = Jetpack_SEO_Posts::get_post_custom_description( get_post( $shop_page_id ) );
+				$post_custom_description = $this->get_public_custom_description( get_post( $shop_page_id ) );
 			}
 		}
 
@@ -231,7 +227,7 @@ class Jetpack_SEO {
 		$front_page_meta     = Jetpack_SEO_Utils::get_front_page_meta_description();
 		$description         = $front_page_meta ? $front_page_meta : get_bloginfo( 'description' );
 		$meta['description'] = trim( $description );
-		$posts_page          = $this->get_viewed_posts_page();
+		$posts_page          = Jetpack_SEO_Utils::get_viewed_posts_page();
 
 		// Try to target things if we're on a "specific" page of any kind.
 		if ( is_singular() ) {

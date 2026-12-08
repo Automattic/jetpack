@@ -88,21 +88,20 @@
 		"react-redux": "9.3.0",
 		"redux": "5.0.1",
 		"refx": "3.1.1",
-		"strip": "3.0.0",
 		"tiny-lru": "7.0.6"
 	},
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
-		"@babel/core": "7.29.13",
-		"@babel/runtime": "7.29.13",
+		"@babel/core": "7.29.16",
+		"@babel/runtime": "7.29.16",
 		"@size-limit/file": "^12.1.0",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/preact": "3.2.4",
 		"@testing-library/react": "16.3.3",
 		"@testing-library/user-event": "^14.6.1",
 		"@types/jest": "30.0.0",
-		"@types/react": "19.3.0",
+		"@types/react": "19.3.3",
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"@wordpress/browserslist-config": "7.1.0",
 		"@wordpress/build": "0.27.0",
@@ -121,7 +120,7 @@
 		"sass-loader": "16.0.5",
 		"size-limit": "12.1.0",
 		"storybook": "10.6.3",
-		"webpack": "5.112.2",
+		"webpack": "5.113.0",
 		"webpack-cli": "7.2.1"
 	},
 	"wpPlugin": {

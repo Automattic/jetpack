@@ -7,8 +7,10 @@
 		"php": ">=7.4",
 		"automattic/jetpack-config": "@dev",
 		"automattic/jetpack-connection": "@dev",
+		"automattic/jetpack-feature-flags": "@dev",
 		"automattic/jetpack-premium-analytics": "@dev",
-		"automattic/jetpack-sync": "@dev"
+		"automattic/jetpack-sync": "@dev",
+		"automattic/woocommerce-analytics": "^0.19"
 	},
 	"require-dev": {
 		"yoast/phpunit-polyfills": "^4.0.0",
@@ -61,7 +63,7 @@
 		"autorelease": true,
 		"mirror-repo": "Automattic/jetpack-woocommerce-stats",
 		"branch-alias": {
-			"dev-trunk": "0.3.x-dev"
+			"dev-trunk": "0.7.x-dev"
 		},
 		"textdomain": "jetpack-woocommerce-stats-pkg",
 		"version-constants": {
@@ -69,11 +71,6 @@
 		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-woocommerce-stats/compare/v${old}...v${new}"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

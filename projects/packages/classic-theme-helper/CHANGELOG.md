@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.15] - 2026-12-07
+### Changed
+- Update package dependencies. [#55595] [#55619] [#55623]
+
+### Fixed
+- Content Options: Keep the hidden Blog Display output at a fixed size in the Customizer preview, so content such as a Slideshow block can no longer grow it until the preview freezes. [#55822]
+- Twenty Fourteen: Prevent a fatal error in Featured Content when the sticky posts option is corrupted. [#55803]
+
+## [0.15.14] - 2026-11-23
+### Fixed
+- Address various PHP deprecation warnings. [#55218]
+- Custom Content Types: Show the description and Learn More link in Settings > Writing. [#54831]
+
+## [0.15.13] - 2026-11-16
+### Changed
+- Update package dependencies. [#54703]
+
 ## [0.15.12] - 2026-11-09
 ### Changed
 - Update dependencies. [#54497]
@@ -624,6 +641,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Add wordpress folder on gitignore. [#37177]
 
+[0.15.15]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.14...v0.15.15
+[0.15.14]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.13...v0.15.14
+[0.15.13]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.12...v0.15.13
 [0.15.12]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.11...v0.15.12
 [0.15.11]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.10...v0.15.11
 [0.15.10]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.9...v0.15.10

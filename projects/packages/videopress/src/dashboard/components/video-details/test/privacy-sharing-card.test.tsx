@@ -88,4 +88,18 @@ describe( 'PrivacySharingCard', () => {
 			screen.getByText( 'Let viewers download this video to their device.' )
 		).toBeInTheDocument();
 	} );
+
+	it( 'shows downloads off and locked while the site turns downloads off', async () => {
+		const user = userEvent.setup();
+		renderCard( { allowDownloads: true, downloadDisabledForSite: true } );
+
+		await expandCard( user );
+
+		const toggle = screen.getByRole( 'checkbox', { name: 'Allow downloads' } );
+		expect( toggle ).not.toBeChecked();
+		expect( toggle ).toBeDisabled();
+		expect(
+			screen.getByText( 'Downloads are turned off for all videos in VideoPress Settings.' )
+		).toBeInTheDocument();
+	} );
 } );

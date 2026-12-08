@@ -1,9 +1,9 @@
-import { useGlobalNotices } from '@automattic/jetpack-components';
 import { store as modulesStore } from '@automattic/jetpack-shared-stores';
 import { useQueryClient } from '@tanstack/react-query';
 import apiFetch from '@wordpress/api-fetch';
 import { useDispatch } from '@wordpress/data';
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { store as noticesStore } from '@wordpress/notices';
 import { useCallback, useState } from 'react';
 import { QUERY_PRODUCT_BY_OWNERSHIP_KEY } from '../../../data/constants';
 import { hasPlainSwitch } from '../../../data/module-switch';
@@ -61,6 +61,27 @@ function getSwitch( state: FeatureState ): { type: 'module' | 'plugin'; slug: st
 		: { type: 'plugin', slug: control.kind === 'plugin' ? control.plugin : '' };
 }
 
+/**
+ * Which plugins a bulk Deactivate left off, leaving out any that share their feature's name.
+ *
+ * Read from the returned state, not the failures: a plugin goes off before its module, which can still fail.
+ *
+ * @param targets - The features sent.
+ * @param state   - The site's features after the batch.
+ * @return The plugins' names.
+ */
+function getDeactivatedPlugins( targets: FeatureState[], state: MainFeaturesState ): string[] {
+	return targets
+		.filter(
+			( { control, feature } ) =>
+				control.kind === 'plugin' &&
+				feature.plugin_name &&
+				feature.plugin_name !== feature.name &&
+				state.features.some( item => item.slug === feature.slug && item.plugin_status !== 'active' )
+		)
+		.map( ( { feature } ) => feature.plugin_name );
+}
+
 /** What a bulk run came back with, counted against what it actually sent. */
 export type BulkOutcome = {
 	// Rows already in the asked-for state are dropped before the request, so this is not
@@ -77,7 +98,7 @@ export type BulkOutcome = {
 export function useBulkFeatureSwitch() {
 	const queryClient = useQueryClient();
 	const { fetchModules } = useDispatch( modulesStore );
-	const { createSuccessNotice, createErrorNotice } = useGlobalNotices();
+	const { createSuccessNotice, createErrorNotice } = useDispatch( noticesStore );
 	const [ isRunning, setIsRunning ] = useState( false );
 
 	const run = useCallback(
@@ -122,7 +143,18 @@ export function useBulkFeatureSwitch() {
 				// let go of the asked-for value, or they flicker back to the old one first.
 				await fetchModules();
 
+				// One notice per reason, naming every feature it held back.
+				const namesByReason = new Map< string, string[] >();
+				failed.forEach( ( { type, slug, message } ) => {
+					const index = switches.findIndex( item => item.type === type && item.slug === slug );
+					const name = targets[ index ]?.feature.name ?? slug;
+					failedSlugs.push( targets[ index ]?.feature.slug ?? slug );
+					namesByReason.set( message, [ ...( namesByReason.get( message ) ?? [] ), name ] );
+				} );
+
 				const succeeded = targets.length - failed.length;
+				const plugins = active ? [] : getDeactivatedPlugins( targets, state );
+				const pluginList = plugins.join( ', ' );
 
 				if ( succeeded ) {
 					const activated = sprintf(
@@ -145,17 +177,37 @@ export function useBulkFeatureSwitch() {
 						),
 						succeeded
 					);
-					createSuccessNotice( active ? activated : deactivated );
+					const alsoPlugins =
+						plugins.length &&
+						sprintf(
+							/* translators: %s is a plugin name, or a comma-separated list of them, such as "Jetpack Boost, Jetpack VideoPress". */
+							_n(
+								'Also deactivated the %s plugin.',
+								'Also deactivated these plugins: %s.',
+								plugins.length,
+								'jetpack-my-jetpack'
+							),
+							pluginList
+						);
+					createSuccessNotice(
+						active ? activated : [ deactivated, alsoPlugins ].filter( Boolean ).join( ' ' ),
+						{ type: 'snackbar' }
+					);
+				} else if ( plugins.length ) {
+					createSuccessNotice(
+						sprintf(
+							/* translators: %s is a plugin name, or a comma-separated list of them, such as "Jetpack Boost, Jetpack VideoPress". */
+							_n(
+								'Deactivated the %s plugin.',
+								'Deactivated these plugins: %s.',
+								plugins.length,
+								'jetpack-my-jetpack'
+							),
+							pluginList
+						),
+						{ type: 'snackbar' }
+					);
 				}
-
-				// One notice per reason, naming every feature it held back.
-				const namesByReason = new Map< string, string[] >();
-				failed.forEach( ( { type, slug, message } ) => {
-					const index = switches.findIndex( item => item.type === type && item.slug === slug );
-					const name = targets[ index ]?.feature.name ?? slug;
-					failedSlugs.push( targets[ index ]?.feature.slug ?? slug );
-					namesByReason.set( message, [ ...( namesByReason.get( message ) ?? [] ), name ] );
-				} );
 				namesByReason.forEach( ( names, message ) =>
 					createErrorNotice(
 						sprintf(
@@ -163,7 +215,8 @@ export function useBulkFeatureSwitch() {
 							__( '%1$s: %2$s', 'jetpack-my-jetpack' ),
 							names.join( ', ' ),
 							message
-						)
+						),
+						{ type: 'snackbar' }
 					)
 				);
 			} catch ( error ) {
@@ -171,7 +224,8 @@ export function useBulkFeatureSwitch() {
 				failedSlugs = targets.map( state => state.feature.slug );
 				createErrorNotice(
 					( error as { message?: string } )?.message ||
-						__( 'Could not change the selected features. Please try again.', 'jetpack-my-jetpack' )
+						__( 'Could not change the selected features. Please try again.', 'jetpack-my-jetpack' ),
+					{ type: 'snackbar' }
 				);
 				// The run stays busy until this lands.
 				await queryClient.invalidateQueries( { queryKey: QUERY_KEY } );

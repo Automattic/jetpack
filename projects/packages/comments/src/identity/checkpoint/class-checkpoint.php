@@ -233,7 +233,7 @@ class Checkpoint {
 	 * @return void
 	 */
 	public function admit( $comment_post_id = 0 ) {
-		if ( ! Comment_Form::enabled_for_post_type( $comment_post_id ) || is_user_logged_in() ) {
+		if ( ! Comment_Form::enabled_for_post_type( $comment_post_id ) ) {
 			return;
 		}
 
@@ -241,6 +241,20 @@ class Checkpoint {
 		$code        = isset( $_POST[ self::CODE_FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::CODE_FIELD ] ) ) : '';
 		$on_passport = ! empty( $_POST[ self::PASSPORT_FIELD ] );
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		// Simple's remote login can land between the popup and submit, and dies with the WordPress.com
+		// session. Host-only: on *.wordpress.com the passport would span every site and skip Batcache.
+		if ( is_user_logged_in() ) {
+			if ( '' !== $code && ! COOKIE_DOMAIN && self::is_same_site_request() ) {
+				$identity = self::exchange( $code );
+
+				if ( ! is_wp_error( $identity ) ) {
+					Passport::issue( $identity );
+				}
+			}
+
+			return;
+		}
 
 		if ( '' === $code && ! $on_passport ) {
 			return;
@@ -259,6 +273,7 @@ class Checkpoint {
 				self::refuse( $identity );
 			}
 
+			// Ahead of core's checks. The code is spent, so a rejected comment must not cost the sign-in.
 			Passport::issue( $identity );
 		} else {
 			$identity = Passport::read();
@@ -268,6 +283,16 @@ class Checkpoint {
 			if ( null === $identity ) {
 				self::refuse( new WP_Error( 'code_expired', '', array( 'status' => 403 ) ) );
 			}
+
+			// Core fires this only once the submitted comment saves, so the passport lapses after LIFETIME without one.
+			add_action(
+				'set_comment_cookies',
+				static function ( $comment ) use ( $identity ) {
+					if ( $comment instanceof \WP_Comment && ! in_array( $comment->comment_approved, array( 'spam', 'trash' ), true ) ) {
+						Passport::issue( $identity );
+					}
+				}
+			);
 		}
 
 		$this->identity = $identity;
@@ -334,7 +359,7 @@ class Checkpoint {
 	 * Turn the comment away. Does not return.
 	 *
 	 * @param WP_Error $error From exchange().
-	 * @return void
+	 * @return never
 	 */
 	private static function refuse( WP_Error $error ) {
 		$data   = (array) $error->get_error_data();

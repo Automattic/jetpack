@@ -38,6 +38,9 @@
 		"phpunit": [
 			"phpunit-select-config phpunit.#.xml.dist --colors=always"
 		],
+		"test-js": [
+			"pnpm run test"
+		],
 		"test-php": [
 			"@composer phpunit"
 		],
@@ -60,7 +63,7 @@
 		"autorelease": true,
 		"mirror-repo": "Automattic/jetpack-podcast",
 		"branch-alias": {
-			"dev-trunk": "2.2.x-dev"
+			"dev-trunk": "2.3.x-dev"
 		},
 		"textdomain": "jetpack-podcast",
 		"version-constants": {
@@ -73,11 +76,6 @@
 			"test-only": [
 				"packages/my-jetpack"
 			]
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

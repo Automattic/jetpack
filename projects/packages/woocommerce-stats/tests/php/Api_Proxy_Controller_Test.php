@@ -9,10 +9,13 @@ namespace Automattic\Jetpack\WooCommerceStats;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\PremiumAnalytics\REST\Api_Proxy_Controller as Dashboard_Proxy_Controller;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Default_Reports;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Capability;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Definition;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Executor;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Handler;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Provider;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Registry;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Request;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Wpcom_Forward_Handler;
@@ -45,6 +48,8 @@ use WP_REST_Server;
 #[CoversClass( Wpcom_Report_Provider::class )]
 class Api_Proxy_Controller_Test extends BaseTestCase {
 
+	const FLAG_FILTER = 'jetpack_feature_flag_enabled_' . Analytics_Dashboard::FLAG;
+
 	/**
 	 * Requests that reached WordPress.com.
 	 *
@@ -70,6 +75,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		add_action( 'rest_api_init', array( Api_Proxy_Controller::class, 'init' ) );
 		do_action( 'rest_api_init' );
 		add_action( Report_Registry::REGISTER_ACTION, array( Default_Reports::class, 'register' ) );
+		add_filter( self::FLAG_FILTER, '__return_true' );
 
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
 		\Jetpack_Options::update_option( 'id', 4242 );
@@ -89,7 +95,9 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	public function tear_down() {
 		remove_filter( 'pre_http_request', array( $this, 'answer_as_wordpress_com' ) );
 		remove_action( 'rest_api_init', array( Api_Proxy_Controller::class, 'init' ) );
+		remove_filter( 'rest_request_before_callbacks', array( Api_Proxy_Controller::class, 'refuse_dashboard_store_reports' ) );
 		remove_all_actions( Report_Registry::REGISTER_ACTION );
+		remove_all_filters( self::FLAG_FILTER );
 
 		\Jetpack_Options::delete_option( 'blog_token' );
 		\Jetpack_Options::delete_option( 'id' );
@@ -147,6 +155,69 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			'stats reader'  => array( 'subscriber', 'view_stats', 403 ),
 			'shop manager'  => array( 'subscriber', 'view_woocommerce_reports', 200 ),
 			'administrator' => array( 'administrator', null, 200 ),
+		);
+	}
+
+	public function test_refuses_requests_when_woocommerce_stats_is_disabled() {
+		remove_all_filters( self::FLAG_FILTER );
+
+		$this->assertSame( 403, $this->get_report()->get_status() );
+		$this->assertSame( array(), $this->requests );
+	}
+
+	/**
+	 * @dataProvider data_dashboard_store_routes
+	 *
+	 * @param string $method HTTP method.
+	 * @param string $route  Route of the dashboard package.
+	 * @param array  $params Query params.
+	 */
+	#[DataProvider( 'data_dashboard_store_routes' )]
+	public function test_refuses_the_dashboard_store_reports_while_woocommerce_stats_is_off( $method, $route, array $params ) {
+		$this->register_dashboard_routes();
+		remove_all_filters( self::FLAG_FILTER );
+
+		$this->assertSame( 403, $this->dispatch_dashboard( $method, $route, $params )->get_status() );
+		$this->assertSame( array(), $this->requests );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: string, 2: array}>
+	 */
+	public static function data_dashboard_store_routes() {
+		return array(
+			'the analytics group of the proxy' => array( 'GET', '/jetpack-premium-analytics/v1/proxy/v2/analytics/reports/orders/by-date', array() ),
+			'a route in another letter case'   => array( 'GET', '/Jetpack-Premium-Analytics/v1/Proxy/v2/Analytics/reports/orders/by-date', array() ),
+			'a query-string endpoint'          => array( 'GET', '/jetpack-premium-analytics/v1/proxy/v2/stats/visits', array( 'endpoint' => 'analytics/reports/orders/by-date' ) ),
+			'the CSV export'                   => array( 'POST', '/jetpack-premium-analytics/v1/reports/csv-export', array() ),
+			'the CSV export before a newline'  => array( 'POST', "/jetpack-premium-analytics/v1/reports/csv-export\n", array() ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_dashboard_routes_left_alone
+	 *
+	 * @param bool   $is_on Whether WooCommerce Stats is on.
+	 * @param string $route Route of the dashboard package.
+	 */
+	#[DataProvider( 'data_dashboard_routes_left_alone' )]
+	public function test_leaves_the_other_dashboard_requests_alone( $is_on, $route ) {
+		$this->register_dashboard_routes();
+		if ( ! $is_on ) {
+			remove_all_filters( self::FLAG_FILTER );
+		}
+
+		$this->assertSame( 200, $this->dispatch_dashboard( 'GET', $route )->get_status() );
+		$this->assertCount( 1, $this->requests );
+	}
+
+	/**
+	 * @return array<string, array{0: bool, 1: string}>
+	 */
+	public static function data_dashboard_routes_left_alone() {
+		return array(
+			'another group while off'      => array( false, '/jetpack-premium-analytics/v1/proxy/v1.1/stats/visits' ),
+			'the analytics group while on' => array( true, '/jetpack-premium-analytics/v1/proxy/v2/analytics/reports/orders/by-date' ),
 		);
 	}
 
@@ -254,9 +325,41 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 		$this->assertSame( array(), $this->requests );
 	}
 
-	public function test_refuses_an_unknown_provider() {
-		$this->assertSame( 400, $this->get_report( 'orders/by-date', array( 'provider' => 'mars' ) )->get_status() );
+	/**
+	 * @dataProvider data_unknown_providers
+	 *
+	 * @param string $provider The `provider` param.
+	 * @param int    $status   Expected status.
+	 * @param string $code     Expected error code.
+	 */
+	#[DataProvider( 'data_unknown_providers' )]
+	public function test_refuses_an_unknown_provider( $provider, $status, $code ) {
+		$response = $this->get_report( 'orders/by-date', array( 'provider' => $provider ) );
+
+		$this->assertSame( $status, $response->get_status() );
+		$this->assertSame( $code, $response->get_data()['code'] );
 		$this->assertSame( array(), $this->requests );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: int, 2: string}>
+	 */
+	public static function data_unknown_providers() {
+		return array(
+			'an unregistered name' => array( 'mars', 422, 'unsupported_provider' ),
+			'a malformed name'     => array( 'Mars/../x', 400, 'rest_invalid_param' ),
+			'a trailing newline'   => array( "mars\n", 400, 'rest_invalid_param' ),
+		);
+	}
+
+	public function test_auto_names_the_registered_provider_that_lacks_a_handler() {
+		update_option( 'jetpack_woocommerce_stats_report_providers', 'mars,local' );
+		$this->register_partial_local_handler();
+
+		$response = $this->get_report( 'products', array( 'provider' => 'auto' ) );
+
+		$this->assertSame( 'unsupported_provider', $response->get_data()['code'] );
+		$this->assertStringContainsString( 'local provider', $response->get_data()['message'] );
 	}
 
 	public function test_answers_unsupported_provider_for_a_provider_without_a_handler() {
@@ -444,7 +547,282 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			)
 		);
 
-		$this->assertSame( array( 'x-wp-total' => '42' ), $this->get_report()->get_headers() );
+		$this->assertSame(
+			array(
+				'x-wp-total'                => '42',
+				'X-Jetpack-Report-Provider' => 'wpcom',
+				'X-Jetpack-Report-Contract' => 'orders.by_date@1',
+			),
+			$this->get_report()->get_headers()
+		);
+	}
+
+	/**
+	 * @dataProvider data_plain_reports
+	 *
+	 * @param string $route    Route requested.
+	 * @param string $contract Expected contract header.
+	 */
+	#[DataProvider( 'data_plain_reports' )]
+	public function test_names_the_provider_and_contract_without_changing_the_body( $route, $contract ) {
+		$body           = '{"summary":{"orders_no":3},"intervals":[]}';
+		$this->upstream = $this->upstream_response( 200, $body );
+
+		$fresh  = $this->get_report( $route );
+		$cached = $this->get_report( $route );
+
+		$this->assertCount( 1, $this->requests );
+		foreach ( array( $fresh, $cached ) as $response ) {
+			$this->assertEquals( json_decode( $body, false ), $response->get_data() );
+			$this->assertSame( 'wpcom', $response->get_headers()['X-Jetpack-Report-Provider'] );
+			$this->assertSame( $contract, $response->get_headers()['X-Jetpack-Report-Contract'] );
+		}
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function data_plain_reports() {
+		return array(
+			'a described report'    => array( 'orders/by-date', 'orders.by_date@1' ),
+			'an undescribed one'    => array( 'products', 'products@0' ),
+			'with a trailing slash' => array( 'coupons/', 'coupons@0' ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_unreadable_fields
+	 *
+	 * @param string $route  Route requested.
+	 * @param string $fields The `report_fields` param.
+	 * @param string $code   Expected error code.
+	 */
+	#[DataProvider( 'data_unreadable_fields' )]
+	public function test_refuses_fields_the_contract_does_not_list( $route, $fields, $code ) {
+		$response = $this->get_report( $route, array( 'report_fields' => $fields ) );
+
+		$this->assertSame( 422, $response->get_status() );
+		$this->assertSame( $code, $response->get_data()['code'] );
+		$this->assertSame( array(), $this->requests );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: string, 2: string}>
+	 */
+	public static function data_unreadable_fields() {
+		return array(
+			'an unknown field'         => array( 'orders/by-date', 'orders_no,orders_count', 'unknown_field' ),
+			'no field at all'          => array( 'orders/by-date', ' , ', 'unknown_field' ),
+			'fields of another report' => array( 'sessions/by-device', 'orders_no', 'unknown_field' ),
+			'an undescribed report'    => array( 'products', 'orders_no', 'fields_not_described' ),
+		);
+	}
+
+	public function test_forwards_the_fields_param_of_wordpress_com() {
+		$response = $this->get_report(
+			'taxes/breakdown',
+			array(
+				'fields'        => 'tax_rate,total_tax',
+				'force_refresh' => '1',
+			)
+		);
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertStringContainsString( 'fields=tax_rate%2Ctotal_tax', $this->requests[0]['url'] );
+	}
+
+	public function test_never_forwards_report_fields() {
+		$this->upstream = $this->upstream_response( 200, '{"summary":{"orders_no":3}}' );
+
+		$this->get_report( 'orders/by-date', array( 'report_fields' => 'orders_no' ) );
+
+		$this->assertStringNotContainsString( 'report_fields', $this->requests[0]['url'] );
+	}
+
+	/**
+	 * @dataProvider data_named_fields
+	 *
+	 * @param array $params Query params.
+	 * @param int   $status Expected status.
+	 */
+	#[DataProvider( 'data_named_fields' )]
+	public function test_refuses_an_answer_without_a_named_field( array $params, $status ) {
+		$this->upstream = $this->upstream_response( 200, '{"summary":{"orders_no":3}}' );
+
+		$response = $this->get_report( 'orders/by-date', $params );
+
+		$this->assertSame( $status, $response->get_status() );
+		if ( 502 === $status ) {
+			$this->assertSame( 'contract_violation', $response->get_data()['code'] );
+		}
+	}
+
+	/**
+	 * @return array<string, array{0: array, 1: int}>
+	 */
+	public static function data_named_fields() {
+		return array(
+			'a named field missing'   => array( array( 'report_fields' => 'orders_no,total_sales' ), 502 ),
+			'named fields present'    => array( array( 'report_fields' => 'orders_no' ), 200 ),
+			'no fields named'         => array( array(), 200 ),
+			'only wpcom fields named' => array( array( 'fields' => 'total_sales' ), 200 ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_uncovered_requests
+	 *
+	 * @param array       $params Query params, with `provider=local`.
+	 * @param int         $status Expected status.
+	 * @param string|null $code Expected error code.
+	 */
+	#[DataProvider( 'data_uncovered_requests' )]
+	public function test_refuses_a_forced_provider_that_cannot_cover_the_request( array $params, $status, $code ) {
+		$this->register_partial_local_handler();
+
+		$response = $this->get_report( 'orders/by-date', array( 'provider' => 'local' ) + $params );
+
+		$this->assertSame( $status, $response->get_status() );
+		if ( null !== $code ) {
+			$this->assertSame( $code, $response->get_data()['code'] );
+		}
+	}
+
+	/**
+	 * @return array<string, array{0: array, 1: int, 2: string|null}>
+	 */
+	public static function data_uncovered_requests() {
+		return array(
+			'the whole contract'        => array( array(), 422, 'unsupported_fields' ),
+			'an uncovered field'        => array( array( 'report_fields' => 'orders_no,total_sales' ), 422, 'unsupported_fields' ),
+			'an uncovered param'        => array(
+				array(
+					'report_fields' => 'orders_no',
+					'filters'       => 'status',
+				),
+				422,
+				'unsupported_parameter',
+			),
+			'covered fields and params' => array(
+				array(
+					'report_fields' => 'orders_no',
+					'from'          => '2026-01-01',
+				),
+				200,
+				null,
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider data_handler_bodies
+	 *
+	 * @param bool $as_object Whether the handler answers with an object, as decoded JSON is.
+	 */
+	#[DataProvider( 'data_handler_bodies' )]
+	public function test_lists_the_contract_fields_a_partial_handler_leaves_out( $as_object ) {
+		$this->register_partial_local_handler( $as_object );
+
+		$response = $this->get_report(
+			'orders/by-date',
+			array(
+				'provider'      => 'local',
+				'report_fields' => 'orders_no',
+			)
+		);
+
+		$data = (array) $response->get_data();
+		$this->assertContains( 'total_sales', $data['unsupported_fields'] );
+		$this->assertNotContains( 'orders_no', $data['unsupported_fields'] );
+		$this->assertSame( 3, ( (array) $data['summary'] )['orders_no'] );
+		$this->assertSame( 'local', $response->get_headers()['X-Jetpack-Report-Provider'] );
+	}
+
+	/**
+	 * @return array<string, array{0: bool}>
+	 */
+	public static function data_handler_bodies() {
+		return array(
+			'an array body'  => array( false ),
+			'an object body' => array( true ),
+		);
+	}
+
+	/**
+	 * Register a `local` provider whose `orders.by_date` handler serves only `orders_no`, by `from` and `to`.
+	 *
+	 * @param bool $as_object Whether the handler answers with an object.
+	 */
+	private function register_partial_local_handler( $as_object = false ) {
+		add_action(
+			Report_Registry::REGISTER_ACTION,
+			function ( Report_Registry $registry ) use ( $as_object ) {
+				$registry->register_provider(
+					'local',
+					// @phan-suppress-next-line PhanAccessClassInternal -- The test stands in for step 3's local provider.
+					new class() implements Report_Provider {
+						/**
+						 * Always ready.
+						 *
+						 * @return true
+						 */
+						public function check_ready() {
+							return true;
+						}
+					}
+				);
+				$registry->register_handler(
+					'orders.by_date',
+					'local',
+					// @phan-suppress-next-line PhanAccessClassInternal -- The test stands in for step 3's local handler.
+					new class( $as_object ) implements Report_Handler, Report_Capability {
+						/**
+						 * Whether to answer with an object.
+						 *
+						 * @var bool
+						 */
+						private $as_object;
+
+						/**
+						 * Constructor.
+						 *
+						 * @param bool $as_object Whether to answer with an object.
+						 */
+						public function __construct( $as_object ) {
+							$this->as_object = $as_object;
+						}
+
+						/**
+						 * Serves `orders_no` only.
+						 *
+						 * @return array
+						 */
+						public function get_capability() {
+							return array(
+								'fields' => array( 'orders_no' ),
+								'params' => array( 'from', 'to' ),
+							);
+						}
+
+						/**
+						 * Answer with the one field.
+						 *
+						 * @param Report_Request $request The request.
+						 * @return array
+						 */
+						public function run( Report_Request $request ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+							$summary = array( 'orders_no' => 3 );
+
+							return array(
+								'data'    => $this->as_object ? (object) array( 'summary' => (object) $summary ) : array( 'summary' => $summary ),
+								'status'  => 200,
+								'headers' => array(),
+							);
+						}
+					}
+				);
+			}
+		);
 	}
 
 	/**
@@ -501,6 +879,38 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 */
 	private function dispatch( $method, $path, array $params = array() ) {
 		$request = new WP_REST_Request( $method, '/' . Api_Proxy_Controller::REST_NAMESPACE . '/proxy/v2/' . $path );
+		$request->set_query_params( $params );
+
+		return rest_get_server()->dispatch( $request );
+	}
+
+	/**
+	 * Register the dashboard package's proxy, and a stand-in at the path of its CSV export, whose
+	 * controller needs WooCommerce to load.
+	 */
+	private function register_dashboard_routes() {
+		( new Dashboard_Proxy_Controller() )->register_routes();
+		register_rest_route(
+			'jetpack-premium-analytics/v1',
+			'/reports/csv-export',
+			array(
+				'methods'             => 'POST',
+				'callback'            => '__return_true',
+				'permission_callback' => '__return_true',
+			)
+		);
+	}
+
+	/**
+	 * Dispatch a request to a route of the dashboard package.
+	 *
+	 * @param string $method HTTP method.
+	 * @param string $route  Route.
+	 * @param array  $params Query params.
+	 * @return \WP_REST_Response
+	 */
+	private function dispatch_dashboard( $method, $route, array $params = array() ) {
+		$request = new WP_REST_Request( $method, $route );
 		$request->set_query_params( $params );
 
 		return rest_get_server()->dispatch( $request );

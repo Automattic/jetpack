@@ -25,6 +25,7 @@ jest.unstable_mockModule( '@automattic/jetpack-api', () => ( {
 
 window.JP_CONNECTION_INITIAL_STATE = {
 	hasProtectedOwner: true,
+	userConnectionData: { currentUser: { id: 1, isMaster: true } },
 } as typeof window.JP_CONNECTION_INITIAL_STATE;
 
 const { default: TransferConnectionOwnership } = await import( '../index' );

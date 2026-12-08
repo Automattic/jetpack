@@ -2,7 +2,7 @@
 import 'jetpack-js-tools/jest/setup-jest-dom';
 import { act, render, screen, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
-import { observeLegacyOnboarding } from '../../_inc/overview/lib/modules-state-bridge';
+import { observeAppOnboarding } from '../../_inc/overview/lib/modules-state-bridge';
 import { ONBOARDING_CHANGE_EVENT } from '../../_inc/runtime-contract';
 import { stage as Stage } from './stage';
 import type { ReactNode } from 'react';
@@ -114,6 +114,7 @@ beforeEach( () => {
 	window.history.replaceState( null, '', '/?page=jetpack-boost' );
 	Object.assign( window, {
 		wpApiSettings: { root: '/wp-json/', nonce: 'test-nonce' },
+		// With My Jetpack on, the "no Jetpack link" checks fail if the header's Jetpack crumb returns.
 		Jetpack_Boost: { site: { myJetpack: true } },
 	} );
 	mockNavigate.mockReset();
@@ -123,10 +124,10 @@ beforeEach( () => {
 const changeOnboarding = ( value: boolean ) =>
 	window.dispatchEvent( new CustomEvent( ONBOARDING_CHANGE_EVENT, { detail: value } ) );
 
-const observeLegacyGettingStarted = ( value: boolean ) => {
-	const legacy = new QueryClient();
-	legacy.setQueryData( [ 'getting_started' ], value );
-	return { legacy, stopObserving: observeLegacyOnboarding( legacy ) };
+const observeAppGettingStarted = ( value: boolean ) => {
+	const app = new QueryClient();
+	app.setQueryData( [ 'getting_started' ], value );
+	return { app, stopObserving: observeAppOnboarding( app ) };
 };
 
 const setGettingStarted = ( value: boolean ) => {
@@ -140,8 +141,7 @@ describe( 'Boost dashboard stage', () => {
 	it.each( [
 		[ 'Overview', '' ],
 		[ 'Settings', SETTINGS_ARG ],
-	] )( 'keeps the Boost title on %s when My Jetpack is unavailable', ( _page, query ) => {
-		Object.assign( window, { Jetpack_Boost: { site: { myJetpack: false } } } );
+	] )( 'titles the %s page "Boost", with no breadcrumbs', ( _page, query ) => {
 		window.history.replaceState( null, '', `/?page=jetpack-boost${ query }` );
 		render( <Stage /> );
 
@@ -149,19 +149,6 @@ describe( 'Boost dashboard stage', () => {
 		expect( screen.getAllByRole( 'heading', { level: 1, hidden: true } ) ).toHaveLength( 1 );
 		expect( screen.queryByRole( 'navigation', { name: 'Breadcrumbs' } ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: 'Jetpack' } ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'renders the Jetpack › Boost trail with one h1', () => {
-		render( <Stage /> );
-		expect( screen.getByRole( 'link', { name: 'Jetpack' } ) ).toHaveAttribute(
-			'href',
-			'admin.php?page=my-jetpack'
-		);
-		expect(
-			screen.getByText( 'Boost', { selector: '[aria-current="page"]' } )
-		).toBeInTheDocument();
-		expect( screen.queryByRole( 'link', { name: 'Boost' } ) ).not.toBeInTheDocument();
-		expect( screen.getAllByRole( 'heading', { level: 1, hidden: true } ) ).toHaveLength( 1 );
 	} );
 
 	it.each( [ '', SETTINGS_ARG, '&tab=settings', '&p=%2F%3Ftab%3Doverview' ] )(
@@ -413,11 +400,11 @@ describe( 'Boost dashboard stage', () => {
 		async ( _, navigate ) => {
 			setGettingStarted( true );
 			window.history.replaceState( null, '', '/?page=jetpack-boost#/purchase-successful' );
-			const { legacy, stopObserving } = observeLegacyGettingStarted( true );
+			const { app, stopObserving } = observeAppGettingStarted( true );
 			render( <Stage /> );
 
 			await act( async () => {
-				await legacy.fetchQuery( { queryKey: [ 'getting_started' ], queryFn: async () => false } );
+				await app.fetchQuery( { queryKey: [ 'getting_started' ], queryFn: async () => false } );
 			} );
 			if ( navigate ) {
 				act( () => window.history.pushState( null, '', '/?page=jetpack-boost' ) );
