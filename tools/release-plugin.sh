@@ -99,6 +99,12 @@ function verify_on_branch {
 	return 0
 }
 
+function verify_clean_tree {
+	if [[ -n "$(git status --porcelain)" ]]; then
+		die "Working directory not clean. Make sure you're working from a clean checkout and try again."
+	fi
+}
+
 # Find the existing release branch on which to base the new release.
 # On a normal run, it'll return `trunk`.
 # On a -R run, it'll return the highest release branch below VERSION. For example:
@@ -178,9 +184,7 @@ function wait_for_no_stray_untracked_files {
 
 # Create the prerelease branch from the local release branch with -R, else from origin/trunk.
 function do_prerelease_branch_prep() {
-	if [[ -n "$(git status --porcelain)" ]]; then
-		die "Working directory not clean, make sure you're working from a clean checkout and try again."
-	fi
+	verify_clean_tree
 
 	yellow "Checking out prerelease branch."
 	# Is there an upstream prerelease branch already?
@@ -230,9 +234,7 @@ function do_prerelease_branch_prep() {
 }
 
 function do_create_release_branch_from_release_branch {
-	if [[ -n "$(git status --porcelain)" ]]; then
-		die "Working directory not clean, make sure you're working from a clean checkout and try again."
-	fi
+	verify_clean_tree
 	if [[ -n "$(git ls-remote --heads origin "$RELEASE_BRANCH")" ]]; then
 		die "Release branch $RELEASE_BRANCH already exists on GitHub."
 	fi
@@ -386,9 +388,7 @@ function do_packagist_check {
 }
 
 function do_push_release_branch {
-	if [[ -n "$(git status --porcelain)" ]]; then
-		die "Working directory not clean, make sure you're working from a clean checkout and try again."
-	fi
+	verify_clean_tree
 
 	# The do_changelogs step can't pin the plugin to the packages it just pushed, as they weren't on Packagist yet.
 	# So we need to do that here.
@@ -404,9 +404,7 @@ function do_push_release_branch {
 }
 
 function do_create_release_branch {
-	if [[ -n "$(git status --porcelain)" ]]; then
-		die "Working directory not clean, make sure you're working from a clean checkout and try again."
-	fi
+	verify_clean_tree
 
 	git checkout prerelease
 	yellow "Creating release branch for $PLUGIN $VERSION"
@@ -415,9 +413,7 @@ function do_create_release_branch {
 }
 
 function do_create_prerelease_PR {
-	if [[ -n "$(git status --porcelain)" ]]; then
-		die "Working directory not clean, make sure you're working from a clean checkout and try again."
-	fi
+	verify_clean_tree
 
 	yellow "Creating a PR to merge the prerelease branch into trunk."
 	git checkout prerelease
@@ -449,9 +445,7 @@ function do_create_prerelease_PR {
 
 # Rebuild prerelease from trunk with the release branch's patches and changelogs, then open a PR.
 function do_create_backport_PR {
-	if [[ -n "$(git status --porcelain)" ]]; then
-		die "Working directory not clean, make sure you're working from a clean checkout and try again."
-	fi
+	verify_clean_tree
 
 	changelog_commit=$(git log -n1 --format=%H --grep="^$CHANGELOG_COMMIT_MSG\$" "origin/$BASE_BRANCH..$RELEASE_BRANCH")
 	[[ -n $changelog_commit ]] || die "No changelog commit found on $RELEASE_BRANCH."
