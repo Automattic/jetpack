@@ -5,7 +5,7 @@ import SeoGenerateMenu from './seo-generate-menu';
 import useSeoStatus from './use-seo-status';
 
 /**
- * The "Generate all" button: pick which SEO fields to generate, then where to send them.
+ * The "Write these for me" button: pick which SEO fields to generate, then where to send them.
  *
  * @param {object}  props                 - Component props.
  * @param {string}  props.placement       - Where the panel sits, for Tracks.
@@ -48,13 +48,13 @@ export default function GenerateAllBox( { placement, canUseJetpackAi } ) {
 				features={ ticked }
 				canUseJetpackAi={ canUseJetpackAi }
 				placement={ placement }
-				label={ __( 'Generate all', 'jetpack' ) }
+				label={ __( 'Write these for me', 'jetpack' ) }
 				disabled={ ticked.length === 0 }
 				isWide
 			>
 				<Menu.Group>
 					<Menu.GroupLabel className="jetpack-seo-generate-all__group-label">
-						{ __( 'Generate', 'jetpack' ) }
+						{ __( 'Write', 'jetpack' ) }
 					</Menu.GroupLabel>
 					{ fields.map( field => (
 						<Menu.CheckboxItem
