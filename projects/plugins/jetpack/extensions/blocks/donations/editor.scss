@@ -150,4 +150,9 @@
 		padding: 0;
 		border-block-start: 0;
 	}
+
+	// Core cuts off names that don't fit. Let longer translations wrap.
+	.block-editor-panel-color-gradient-settings__color-name {
+		white-space: normal;
+	}
 }
