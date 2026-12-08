@@ -704,6 +704,8 @@ export default function App() {
 		<PageNotice
 			state={ noticeState }
 			masterForcedOff={ masterForcedOff }
+			blogId={ blogId }
+			isUserConnected={ isUserConnected }
 			userConnectionUrl={ userConnectionUrl }
 			manageUrl={ manageUrl }
 			hasMyJetpack={ hasMyJetpack }
@@ -790,7 +792,11 @@ export default function App() {
 						) }
 
 						{ showConnectNotice && ! isMcpConnectionNotice && (
-							<McpConnectCallout userConnectionUrl={ userConnectionUrl } />
+							<McpConnectCallout
+								userConnectionUrl={ userConnectionUrl }
+								hasMyJetpack={ hasMyJetpack }
+								isOfflineMode={ isOfflineMode }
+							/>
 						) }
 
 						{ ! isLoading && ! error && !! blogId && ! userUnlinked && ! hasMcpAccess && (

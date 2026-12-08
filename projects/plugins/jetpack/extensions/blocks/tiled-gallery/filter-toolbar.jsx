@@ -1,20 +1,12 @@
-import { BlockControls } from '@wordpress/block-editor';
-import {
-	Dropdown,
-	MenuItem,
-	NavigableMenu,
-	Path,
-	SVG,
-	Toolbar,
-	ToolbarButton,
-} from '@wordpress/components';
+import { Path, SVG, ToolbarDropdownMenu, ToolbarGroup } from '@wordpress/components';
 import { __, _x } from '@wordpress/i18n';
 
+// These glyphs fill their whole box, so the wider viewBox gives them the margin WordPress icons have.
 const availableFilters = [
 	{
 		icon: (
 			/* No filter */
-			<SVG xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+			<SVG xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-3 -3 30 30">
 				<Path fill="none" d="M0 0h24v24H0V0z" />
 				<Path d="M3 5H1v16c0 1.1.9 2 2 2h16v-2H3V5zm18-4H7c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 16H7V3h14v14z" />
 			</SVG>
@@ -25,7 +17,7 @@ const availableFilters = [
 	{
 		icon: (
 			/* 1 */
-			<SVG xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+			<SVG xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-3 -3 30 30">
 				<Path fill="none" d="M0 0h24v24H0V0z" />
 				<Path d="M3 5H1v16c0 1.1.9 2 2 2h16v-2H3V5zm11 10h2V5h-4v2h2v8zm7-14H7c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 16H7V3h14v14z" />
 			</SVG>
@@ -36,7 +28,7 @@ const availableFilters = [
 	{
 		icon: (
 			/* 2 */
-			<SVG xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+			<SVG xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-3 -3 30 30">
 				<Path fill="none" d="M0 0h24v24H0V0z" />
 				<Path d="M3 5H1v16c0 1.1.9 2 2 2h16v-2H3V5zm18-4H7c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 16H7V3h14v14zm-4-4h-4v-2h2c1.1 0 2-.89 2-2V7c0-1.11-.9-2-2-2h-4v2h4v2h-2c-1.1 0-2 .89-2 2v4h6v-2z" />
 			</SVG>
@@ -47,7 +39,7 @@ const availableFilters = [
 	{
 		icon: (
 			/* 3 */
-			<SVG xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+			<SVG xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-3 -3 30 30">
 				<Path fill="none" d="M0 0h24v24H0V0z" />
 				<Path d="M21 1H7c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 16H7V3h14v14zM3 5H1v16c0 1.1.9 2 2 2h16v-2H3V5zm14 8v-1.5c0-.83-.67-1.5-1.5-1.5.83 0 1.5-.67 1.5-1.5V7c0-1.11-.9-2-2-2h-4v2h4v2h-2v2h2v2h-4v2h4c1.1 0 2-.89 2-2z" />
 			</SVG>
@@ -58,7 +50,7 @@ const availableFilters = [
 	{
 		icon: (
 			/* 4 */
-			<SVG xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+			<SVG xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-3 -3 30 30">
 				<Path fill="none" d="M0 0h24v24H0V0z" />
 				<Path d="M3 5H1v16c0 1.1.9 2 2 2h16v-2H3V5zm12 10h2V5h-2v4h-2V5h-2v6h4v4zm6-14H7c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 16H7V3h14v14z" />
 			</SVG>
@@ -69,7 +61,7 @@ const availableFilters = [
 	{
 		icon: (
 			/* 5 */
-			<SVG xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+			<SVG xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-3 -3 30 30">
 				<Path fill="none" d="M0 0h24v24H0z" />
 				<Path d="M21 1H7c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 16H7V3h14v14zM3 5H1v16c0 1.1.9 2 2 2h16v-2H3V5zm14 8v-2c0-1.11-.9-2-2-2h-2V7h4V5h-6v6h4v2h-4v2h4c1.1 0 2-.89 2-2z" />
 			</SVG>
@@ -90,48 +82,19 @@ const toolbarIcon = (
 
 export default function FilterToolbar( { value, onChange } ) {
 	return (
-		<Dropdown
-			placement="bottom-start"
-			className="editor-block-switcher"
-			contentClassName="editor-block-switcher__popover"
-			renderToggle={ ( { onToggle, isOpen } ) => {
-				return (
-					<BlockControls>
-						<Toolbar label={ label }>
-							<ToolbarButton
-								onClick={ onToggle }
-								aria-expanded={ isOpen }
-								aria-haspopup="true"
-								label={ label }
-								showTooltip={ true }
-								icon={ toolbarIcon }
-							/>
-						</Toolbar>
-					</BlockControls>
-				);
-			} }
-			renderContent={ ( { onClose } ) => {
-				const applyOrUnset = nextValue => () => {
-					onChange( value === nextValue ? undefined : nextValue );
-					onClose();
-				};
-				return (
-					<NavigableMenu className="tiled-gallery__filter-picker-menu">
-						{ availableFilters.map( ( { icon, title, value: filterValue } ) => (
-							<MenuItem
-								className={ value === filterValue ? 'is-active' : undefined }
-								icon={ icon }
-								isSelected={ value === filterValue }
-								key={ filterValue || 'original' }
-								onClick={ applyOrUnset( filterValue ) }
-								role="menuitemcheckbox"
-							>
-								{ title }
-							</MenuItem>
-						) ) }
-					</NavigableMenu>
-				);
-			} }
-		/>
+		<ToolbarGroup>
+			<ToolbarDropdownMenu
+				icon={ toolbarIcon }
+				label={ label }
+				popoverProps={ { placement: 'bottom-start' } }
+				controls={ availableFilters.map( ( { icon, title, value: filterValue } ) => ( {
+					icon,
+					title,
+					isActive: value === filterValue,
+					onClick: () => onChange( filterValue ),
+					role: 'menuitemradio',
+				} ) ) }
+			/>
+		</ToolbarGroup>
 	);
 }

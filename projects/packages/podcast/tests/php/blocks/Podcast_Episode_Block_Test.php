@@ -151,6 +151,182 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		);
 	}
 
+	private function create_cover_attachment( string $slug, int $width = 3000, int $height = 3000 ): int {
+		$medium_height       = (int) round( 300 * $height / $width );
+		$medium_large_height = (int) round( 768 * $height / $width );
+		$attachment_id       = wp_insert_attachment(
+			array(
+				'post_title'     => $slug,
+				'post_mime_type' => 'image/jpeg',
+				'post_status'    => 'inherit',
+			),
+			'2026/06/' . $slug . '.jpg'
+		);
+		wp_update_attachment_metadata(
+			$attachment_id,
+			array(
+				'width'  => $width,
+				'height' => $height,
+				'file'   => '2026/06/' . $slug . '.jpg',
+				'sizes'  => array(
+					'medium'       => array(
+						'file'      => $slug . '-300x' . $medium_height . '.jpg',
+						'width'     => 300,
+						'height'    => $medium_height,
+						'mime-type' => 'image/jpeg',
+					),
+					'medium_large' => array(
+						'file'      => $slug . '-768x' . $medium_large_height . '.jpg',
+						'width'     => 768,
+						'height'    => $medium_large_height,
+						'mime-type' => 'image/jpeg',
+					),
+				),
+			)
+		);
+		return $attachment_id;
+	}
+
+	public function test_cover_art_url_is_sized_from_its_own_attachment() {
+		$attachment_id = $this->create_cover_attachment( 'episode-cover' );
+		$attributes    = array(
+			'coverArt' => array(
+				'id'  => $attachment_id,
+				'url' => wp_get_attachment_url( $attachment_id ),
+			),
+		);
+
+		$this->assertStringEndsWith( '/episode-cover-300x300.jpg', Podcast_Episode_Block::get_cover_art_url( $attributes, 'medium' ) );
+	}
+
+	public function test_local_cover_renders_sized_responsive_poster() {
+		$attachment_id = $this->create_cover_attachment( 'show-cover' );
+		update_option( 'podcasting_image', wp_get_attachment_url( $attachment_id ) );
+		update_option( 'podcasting_image_id', $attachment_id );
+
+		$result = $this->render(
+			array(
+				'mediaUrl'  => 'https://example.com/episode.mp4',
+				'mediaType' => 'video',
+			)
+		);
+
+		$tags = new \WP_HTML_Tag_Processor( $result );
+		$this->assertTrue( $tags->next_tag( 'IMG' ) );
+		$this->assertStringEndsWith( '/show-cover-768x768.jpg', $tags->get_attribute( 'src' ) );
+		$this->assertNotNull( $tags->get_attribute( 'srcset' ) );
+		$this->assertStringEndsWith( '(max-width: 600px) 100vw, 160px', $tags->get_attribute( 'sizes' ) );
+		$this->assertSame( '768', $tags->get_attribute( 'width' ) );
+		$this->assertSame( '768', $tags->get_attribute( 'height' ) );
+		$this->assertTrue( $tags->next_tag( 'VIDEO' ) );
+		$this->assertStringEndsWith( '/show-cover-768x768.jpg', $tags->get_attribute( 'poster' ) );
+	}
+
+	public function test_wide_cover_asks_for_a_source_tall_enough_to_fill_the_square() {
+		$attachment_id = $this->create_cover_attachment( 'wide-cover', 4000, 500 );
+		update_option( 'podcasting_image', wp_get_attachment_url( $attachment_id ) );
+		update_option( 'podcasting_image_id', $attachment_id );
+
+		$result = $this->render( array() );
+
+		$tags = new \WP_HTML_Tag_Processor( $result );
+		$this->assertTrue( $tags->next_tag( 'IMG' ) );
+		// An `auto, ` prefix would make browsers ignore the wider slot and pick by the 160px box.
+		$this->assertSame( '(max-width: 600px) calc(100vw * 8.000), 1280px', $tags->get_attribute( 'sizes' ) );
+	}
+
+	public function test_featured_image_renders_sized_responsive_poster() {
+		$attachment_id = $this->create_cover_attachment( 'featured-cover' );
+		$post_id       = $this->create_episode_post();
+		set_post_thumbnail( $post_id, $attachment_id );
+
+		$result = Podcast_Episode_Block::render_block(
+			array_merge( $this->default_attrs, array( 'mediaUrl' => 'https://example.com/episode.mp3' ) ),
+			'',
+			$this->block_ctx( $post_id )
+		);
+		wp_delete_post( $post_id, true );
+
+		$tags = new \WP_HTML_Tag_Processor( $result );
+		$this->assertTrue( $tags->next_tag( 'IMG' ) );
+		$this->assertStringEndsWith( '/featured-cover-768x768.jpg', $tags->get_attribute( 'src' ) );
+		$this->assertNotNull( $tags->get_attribute( 'srcset' ) );
+	}
+
+	public function test_cover_saved_as_original_of_scaled_attachment_is_sized() {
+		$attachment_id = $this->create_cover_attachment( 'big-scaled' );
+		$image_meta    = wp_get_attachment_metadata( $attachment_id );
+
+		$image_meta['original_image'] = 'big.jpg';
+		wp_update_attachment_metadata( $attachment_id, $image_meta );
+
+		$result = $this->render(
+			array(
+				'coverArt' => array(
+					'id'  => $attachment_id,
+					'url' => dirname( wp_get_attachment_url( $attachment_id ) ) . '/big.jpg',
+				),
+			)
+		);
+
+		$tags = new \WP_HTML_Tag_Processor( $result );
+		$this->assertTrue( $tags->next_tag( 'IMG' ) );
+		$this->assertNotNull( $tags->get_attribute( 'srcset' ) );
+	}
+
+	/**
+	 * @param string $cover_url Saved cover URL, paired with the attachment's ID.
+	 * @param bool   $sized     Whether the URL belongs to the attachment, so the block sizes it.
+	 * @dataProvider provide_cover_urls
+	 */
+	#[DataProvider( 'provide_cover_urls' )]
+	public function test_sizes_cover_only_when_url_belongs_to_attachment( string $cover_url, bool $sized ) {
+		$attachment_id  = $this->create_cover_attachment( 'episode-cover' );
+		$attachment_url = static function ( $url, $id ) use ( $attachment_id ) {
+			return $id === $attachment_id ? 'https://example.org/files/2026/06/episode-cover.jpg' : $url;
+		};
+		$cdn_url        = static function ( $image, $id, $size ) use ( $attachment_id ) {
+			return $id === $attachment_id && 'full' === $size
+				? array( 'https://cdn.example.org/site-a/2026/06/episode-cover.jpg?ssl=1', 3000, 3000, false )
+				: $image;
+		};
+		add_filter( 'wp_get_attachment_url', $attachment_url, 10, 2 );
+		add_filter( 'image_downsize', $cdn_url, 10, 3 );
+
+		$result = $this->render(
+			array(
+				'coverArt' => array(
+					'id'  => $attachment_id,
+					'url' => $cover_url,
+				),
+			)
+		);
+
+		$tags = new \WP_HTML_Tag_Processor( $result );
+		$this->assertTrue( $tags->next_tag( 'IMG' ) );
+		$this->assertSame( $sized, null !== $tags->get_attribute( 'srcset' ) );
+		if ( ! $sized ) {
+			$this->assertSame( $cover_url, $tags->get_attribute( 'src' ) );
+		}
+	}
+
+	public static function provide_cover_urls(): array {
+		return array(
+			'attachment URL'             => array( 'https://example.org/files/2026/06/episode-cover.jpg', true ),
+			'CDN copy of the attachment' => array( 'https://cdn.example.org/site-a/2026/06/episode-cover.jpg?ssl=1', true ),
+			'other file, same ID'        => array( 'https://example.org/files/2026/06/imported-cover.jpg', false ),
+			'same path on another host'  => array( 'https://old.example.net/files/2026/06/episode-cover.jpg', false ),
+			'CDN copy from another site' => array( 'https://cdn.example.org/site-b/2026/06/episode-cover.jpg?ssl=1', false ),
+			'root-relative URL'          => array( '/files/2026/06/episode-cover.jpg', true ),
+			'protocol-relative URL'      => array( '//example.org/files/2026/06/episode-cover.jpg', true ),
+			'HTTP copy before HTTPS'     => array( 'http://example.org/files/2026/06/episode-cover.jpg', true ),
+			'percent-encoded filename'   => array( 'https://example.org/files/2026/06/episode%2Dcover.jpg', true ),
+			'non-HTTP scheme'            => array( 'ftp://example.org/files/2026/06/episode-cover.jpg', false ),
+			'URL with credentials'       => array( 'https://user:pass@example.org/files/2026/06/episode-cover.jpg', false ),
+			'URL without a filename'     => array( 'https://example.org/files/2026/06/', false ),
+		);
+	}
+
 	/**
 	 * @param array $attrs       Attributes merged over the defaults.
 	 * @param bool  $show_author Whether the author should render.

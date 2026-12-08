@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/jetpack-monetize",
-	"version": "0.4.0",
+	"version": "0.5.0",
 	"private": true,
 	"description": "The Monetize dashboard: payments, paid subscribers and ads in wp-admin.",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/packages/monetize/#readme",
@@ -73,7 +73,7 @@
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
-		"@babel/core": "7.29.13",
+		"@babel/core": "7.29.16",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",
 		"@testing-library/user-event": "14.6.8",

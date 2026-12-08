@@ -5,16 +5,36 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { fetchReportBookings } from '../../../../src/reports/api/report-bookings-fetch';
+import { fetchReportConversionRate } from '../../../../src/reports/api/report-conversion-rate-fetch';
+import { fetchReportCouponsByDate } from '../../../../src/reports/api/report-coupons-by-date-fetch';
+import { fetchReportCoupons } from '../../../../src/reports/api/report-coupons-fetch';
+import { fetchReportCustomersByDate } from '../../../../src/reports/api/report-customers-by-date-fetch';
+import { fetchReportCustomers } from '../../../../src/reports/api/report-customers-fetch';
+import { fetchReportOrders } from '../../../../src/reports/api/report-orders-fetch';
 import { fetchReportProducts } from '../../../../src/reports/api/report-products-fetch';
+import { fetchReportVisitorsByLocation } from '../../../../src/reports/api/report-visitors-by-location-fetch';
+import {
+	FULFILLED_ORDERS_FILTER,
+	PAYMENT_STATUS_FILTERS,
+	UNFULFILLED_ORDERS_FILTER,
+} from '../../../../src/reports/utils/order-filters';
 import {
 	BOOKINGS_FILTER,
 	PHYSICAL_PRODUCTS_FILTER,
 } from '../../../../src/reports/utils/product-filters';
 import { storyReportParams } from '../../story-report-params';
-import { registerWooReportMocks, setWooReportMockState } from '../register-woo-report-mocks';
+import {
+	forceWooReportState,
+	forceWooReportStates,
+	registerWooReportMocks,
+	setWooReportMockState,
+	WOO_REPORT_PATHS,
+} from '../register-woo-report-mocks';
 import type { APIFetchMiddleware } from '@wordpress/api-fetch';
 
-const REPORTS = '/jetpack/v4/woocommerce-stats/proxy/v2/analytics/reports';
+const PROXY = '/jetpack/v4/woocommerce-stats/proxy/v2/';
+const REPORTS = `${ PROXY }analytics/reports`;
 
 const FELL_THROUGH = { fellThrough: true };
 
@@ -93,6 +113,21 @@ const productsPath = ( reportWindow: ReportWindow ) =>
 	reportPath( 'products', { ...reportWindow, limit: '5' } );
 
 const PRIMARY_ORDERS = ordersPath( PRIMARY_WINDOW );
+
+// An entry with no responder leaves the widget fetching for real, which renders its error state.
+it.each( Object.entries( WOO_REPORT_PATHS ) )(
+	'answers the %s report path the stories force states on',
+	async ( _report, reportFragment ) => {
+		const response = await request(
+			`${ PROXY }${ reportFragment }?${ new URLSearchParams( {
+				...PRIMARY_WINDOW,
+				...STORY_PARAMS,
+			} ) }`
+		);
+
+		expect( response ).not.toBe( FELL_THROUGH );
+	}
+);
 
 it( 'buckets the orders report by the requested interval', async () => {
 	const daily = await request< OrdersResponse >( PRIMARY_ORDERS );
@@ -182,6 +217,47 @@ it( 'moves the margin and keeps total sales above net sales', async () => {
 	);
 } );
 
+describe( 'orders report filtered by order status', () => {
+	const ordersParams = { ...PRIMARY_WINDOW, interval: STORY_PARAMS.interval };
+
+	it( 'splits the store between fulfilled and unfulfilled orders', async () => {
+		const store = await fetchReportOrders( ordersParams );
+		const fulfilled = await fetchReportOrders( {
+			...ordersParams,
+			filters: [ FULFILLED_ORDERS_FILTER ],
+		} );
+		const unfulfilled = await fetchReportOrders( {
+			...ordersParams,
+			filters: [ UNFULFILLED_ORDERS_FILTER ],
+		} );
+
+		const storeOrders = Number( store.summary.orders_no );
+		const fulfilledOrders = Number( fulfilled.summary.orders_no );
+		const unfulfilledOrders = Number( unfulfilled.summary.orders_no );
+
+		expect( unfulfilledOrders ).toBeGreaterThan( 0 );
+		expect( unfulfilledOrders ).toBeLessThan( fulfilledOrders );
+		// Each bucket rounds its own count, so the two sides sum to the store within a few orders.
+		expect( Math.abs( fulfilledOrders + unfulfilledOrders - storeOrders ) ).toBeLessThan(
+			store.data.length
+		);
+	} );
+
+	it( 'adds pending orders to the unpaid revenue only for the payment status filter', async () => {
+		const store = await fetchReportOrders( ordersParams );
+		const withPending = await fetchReportOrders( {
+			...ordersParams,
+			filters: PAYMENT_STATUS_FILTERS,
+		} );
+
+		expect( Number( withPending.summary.unpaid_net_sales ) ).toBeGreaterThan(
+			Number( store.summary.unpaid_net_sales )
+		);
+		expect( withPending.summary.paid_net_sales ).toBe( store.summary.paid_net_sales );
+		expect( withPending.summary.refunds ).toBe( store.summary.refunds );
+	} );
+} );
+
 it( 'ranks products by net revenue and honours `limit`', async () => {
 	const { data } = await request< ProductsResponse >( productsPath( PRIMARY_WINDOW ) );
 	const revenues = data.map( row => Number( row.product_net_revenue ) );
@@ -232,6 +308,155 @@ describe( 'products report filtered by product type', () => {
 
 		expect( physical ).toEqual( unfiltered );
 		unfiltered.data.forEach( row => expect( BOOKING_TYPES ).not.toContain( row.product_type ) );
+	} );
+} );
+
+describe( 'customers new-returning report', () => {
+	const SALES_FIELDS = [ 'new_customer_sales', 'returning_customer_sales' ] as const;
+
+	it( 'reads lower for both customer types in the comparison window, as strings', async () => {
+		const primary = await fetchReportCustomers( PRIMARY_WINDOW );
+		const comparison = await fetchReportCustomers( COMPARISON_WINDOW );
+
+		for ( const field of SALES_FIELDS ) {
+			expect( typeof primary.summary[ field ] ).toBe( 'string' );
+			expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+				Number( primary.summary[ field ] )
+			);
+		}
+		expect( primary.data.map( row => row.customer_type ) ).toEqual( [ 'new', 'returning' ] );
+		primary.data.forEach( row => {
+			expect( typeof row.net_sales ).toBe( 'string' );
+			expect( typeof row.orders_count ).toBe( 'string' );
+		} );
+	} );
+
+	it( 'reports less revenue for the bookings filter than for the whole store', async () => {
+		const store = await fetchReportCustomers( PRIMARY_WINDOW );
+		const bookings = await fetchReportCustomers( {
+			...PRIMARY_WINDOW,
+			filters: [ BOOKINGS_FILTER ],
+		} );
+
+		for ( const field of SALES_FIELDS ) {
+			expect( Number( bookings.summary[ field ] ) ).toBeLessThan(
+				Number( store.summary[ field ] )
+			);
+			expect( Number( bookings.summary[ field ] ) ).toBeGreaterThan( 0 );
+		}
+	} );
+} );
+
+const couponParams = ( reportWindow: ReportWindow ) => ( {
+	...reportWindow,
+	interval: STORY_PARAMS.interval,
+} );
+
+it( 'reads lower with and without coupons in the comparison window, as strings', async () => {
+	const primary = await fetchReportCouponsByDate( couponParams( PRIMARY_WINDOW ) );
+	const comparison = await fetchReportCouponsByDate( couponParams( COMPARISON_WINDOW ) );
+
+	expect( primary.data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+	for ( const field of [ 'sales_with_coupon', 'sales_without_coupon' ] as const ) {
+		expect( typeof primary.summary[ field ] ).toBe( 'string' );
+		expect( typeof primary.data[ 0 ][ field ] ).toBe( 'string' );
+		expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+			Number( primary.summary[ field ] )
+		);
+		expect( Number( comparison.summary[ field ] ) ).toBeGreaterThan( 0 );
+	}
+} );
+
+describe( 'coupons report', () => {
+	it( 'ranks more coupons than a widget charts by total sales, as strings', async () => {
+		const { data } = await fetchReportCoupons( couponParams( PRIMARY_WINDOW ) );
+		const sales = data.map( row => Number( row.total_sales ) );
+
+		expect( data.length ).toBeGreaterThan( 3 );
+		expect( sales ).toEqual( [ ...sales ].sort( ( a, b ) => b - a ) );
+		data.forEach( row => {
+			expect( typeof row.total_sales ).toBe( 'string' );
+			expect( typeof row.orders_count ).toBe( 'string' );
+		} );
+	} );
+
+	it( 'gives every coupon a different figure in the comparison window', async () => {
+		const primary = await fetchReportCoupons( couponParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportCoupons( couponParams( COMPARISON_WINDOW ) );
+		const earlier = new Map( comparison.data.map( row => [ row.coupon_code, row.total_sales ] ) );
+
+		primary.data.forEach( row => {
+			expect( earlier.has( row.coupon_code ) ).toBe( true );
+			expect( earlier.get( row.coupon_code ) ).not.toBe( row.total_sales );
+		} );
+		expect( Number( comparison.summary.total_sales ) ).toBeLessThan(
+			Number( primary.summary.total_sales )
+		);
+	} );
+} );
+
+it.each( [
+	'attendance_status_booked',
+	'attendance_status_checked_in',
+	'attendance_status_no_show',
+	'status_cancelled',
+] as const )( 'reads %s lower in the comparison window, as a string', async field => {
+	const params = { interval: STORY_PARAMS.interval };
+	const primary = await fetchReportBookings( { ...PRIMARY_WINDOW, ...params } );
+	const comparison = await fetchReportBookings( { ...COMPARISON_WINDOW, ...params } );
+
+	expect( typeof primary.summary[ field ] ).toBe( 'string' );
+	expect( typeof primary.data[ 0 ][ field ] ).toBe( 'string' );
+	expect( Number( comparison.summary[ field ] ) ).toBeGreaterThan( 0 );
+	expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+		Number( primary.summary[ field ] )
+	);
+} );
+
+describe( 'customers by date report', () => {
+	const customersParams = ( reportWindow: ReportWindow ) => ( {
+		...reportWindow,
+		interval: STORY_PARAMS.interval,
+	} );
+
+	it( 'splits the customers of every bucket into new and returning, as strings', async () => {
+		const { data, summary } = await fetchReportCustomersByDate( customersParams( PRIMARY_WINDOW ) );
+		const rowTotal = data.reduce( ( total, row ) => total + Number( row.total_customers ), 0 );
+
+		expect( data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+		[ summary, ...data ].forEach( row => {
+			expect( typeof row.total_customers ).toBe( 'string' );
+			expect( typeof row.new_customers ).toBe( 'string' );
+			expect( typeof row.returning_customers ).toBe( 'string' );
+			expect( Number( row.new_customers ) + Number( row.returning_customers ) ).toBe(
+				Number( row.total_customers )
+			);
+		} );
+		expect( Number( summary.total_customers ) ).toBe( rowTotal );
+		expect( Number( summary.new_customers ) ).toBeGreaterThan( 0 );
+	} );
+
+	it( 'never counts more customers in a bucket than the orders report has orders', async () => {
+		const customers = await fetchReportCustomersByDate( customersParams( PRIMARY_WINDOW ) );
+		const orders = await fetchReportOrders( customersParams( PRIMARY_WINDOW ) );
+
+		customers.data.forEach( ( row, index ) => {
+			expect( row.orders_count ).toBe( orders.data[ index ].orders_no );
+			expect( Number( row.total_customers ) ).toBeLessThanOrEqual( Number( row.orders_count ) );
+		} );
+		expect( customers.data.some( row => row.total_customers === '0' ) ).toBe( true );
+		expect( customers.summary.total_net_sales ).toBe( orders.summary.orders_value_net );
+	} );
+
+	it( 'serves fewer customers of both types for the comparison window', async () => {
+		const primary = await fetchReportCustomersByDate( customersParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportCustomersByDate( customersParams( COMPARISON_WINDOW ) );
+
+		( [ 'new_customers', 'returning_customers' ] as const ).forEach( field =>
+			expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+				Number( primary.summary[ field ] )
+			)
+		);
 	} );
 } );
 
@@ -305,6 +530,63 @@ it( 'serves fewer visitors for the comparison window', async () => {
 	);
 } );
 
+describe( 'sessions by conversion rate report', () => {
+	const FUNNEL_FIELDS = [
+		'active_sessions',
+		'with_cart_addition',
+		'reached_checkout',
+		'completed_checkout',
+	] as const;
+
+	const funnelParams = ( reportWindow: ReportWindow ) => ( {
+		...reportWindow,
+		interval: STORY_PARAMS.interval,
+	} );
+
+	it.each( [
+		[ 'the store', undefined ],
+		[ 'bookings', [ BOOKINGS_FILTER ] ],
+	] )( 'never grows from one step to the next for %s', async ( _subset, filters ) => {
+		const { data, summary } = await fetchReportConversionRate( {
+			...funnelParams( PRIMARY_WINDOW ),
+			filters,
+		} );
+
+		expect( data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+		[ summary, ...data ].forEach( row => {
+			const steps = FUNNEL_FIELDS.map( field => row[ field ] );
+
+			steps.forEach( step => expect( typeof step ).toBe( 'string' ) );
+			expect( typeof row.visitors ).toBe( 'string' );
+			expect( steps.map( Number ) ).toEqual( steps.map( Number ).sort( ( a, b ) => b - a ) );
+			expect( Number( row.completed_checkout ) ).toBeGreaterThan( 0 );
+		} );
+	} );
+
+	it( 'serves a smaller funnel for the comparison window', async () => {
+		const primary = await fetchReportConversionRate( funnelParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportConversionRate( funnelParams( COMPARISON_WINDOW ) );
+
+		FUNNEL_FIELDS.forEach( field =>
+			expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+				Number( primary.summary[ field ] )
+			)
+		);
+	} );
+
+	it( 'serves bookings a smaller funnel than the store', async () => {
+		const store = await fetchReportConversionRate( funnelParams( PRIMARY_WINDOW ) );
+		const bookings = await fetchReportConversionRate( {
+			...funnelParams( PRIMARY_WINDOW ),
+			filters: [ BOOKINGS_FILTER ],
+		} );
+
+		FUNNEL_FIELDS.forEach( field =>
+			expect( Number( bookings.summary[ field ] ) ).toBeLessThan( Number( store.summary[ field ] ) )
+		);
+	} );
+} );
+
 it( 'splits order attribution by device and fills both periods from the query', async () => {
 	const response = await request< AttributionSummaryResponse >(
 		reportPath( 'order-attribution/device/summary', {
@@ -342,6 +624,42 @@ it( 'gives a request whose comparison window equals its primary an identical pre
 	);
 } );
 
+const utmPath = ( view: string ) =>
+	reportPath( `order-attribution/${ view }/summary`, {
+		...PRIMARY_WINDOW,
+		interval: STORY_PARAMS.interval,
+		view,
+		compare_from: COMPARISON_WINDOW.from,
+		compare_to: COMPARISON_WINDOW.to,
+	} );
+
+it.each( [ 'campaign', 'channel', 'source' ] )(
+	'ranks more %s values than the leaderboard shows, one of them unassigned',
+	async view => {
+		const { data } = await request< AttributionSummaryResponse >( utmPath( view ) );
+		const values = data.map( row => Number( row.current_period.value ) );
+
+		expect( data.length ).toBeGreaterThan( 4 );
+		expect( values ).toEqual( [ ...values ].sort( ( a, b ) => b - a ) );
+		expect( data.slice( 0, 4 ).map( row => row.item ) ).toContain( '' );
+	}
+);
+
+it( 'gives a campaign first seen in the primary window a zero previous figure', async () => {
+	const { data } = await request< AttributionSummaryResponse >( utmPath( 'campaign' ) );
+	const newCampaign = data.find( row => row.item === 'autumn-sale' );
+
+	expect( newCampaign?.previous_period.value ).toBe( '0.00' );
+	expect( typeof newCampaign?.current_period.value ).toBe( 'string' );
+	data
+		.filter( row => row !== newCampaign )
+		.forEach( row =>
+			expect( Number( row.previous_period.value ) ).toBeLessThan(
+				Number( row.current_period.value )
+			)
+		);
+} );
+
 it( 'answers the by-product attribution endpoint flat, one window at a time', async () => {
 	const primary = await request< AttributionByProductResponse >(
 		reportPath( 'order-attribution-by-product/device/summary', {
@@ -364,15 +682,60 @@ it( 'answers the by-product attribution endpoint flat, one window at a time', as
 	expect( Number( comparison.data[ 0 ].value ) ).toBeLessThan( Number( primary.data[ 0 ].value ) );
 } );
 
+describe( 'visitors by location report', () => {
+	const locationParams = ( reportWindow: ReportWindow ) => ( {
+		...reportWindow,
+		interval: STORY_PARAMS.interval,
+		group_by: 'country' as const,
+		limit: 15,
+	} );
+
+	it( 'ranks countries by visitors as strings and honours `limit`', async () => {
+		const { data, summary } = await fetchReportVisitorsByLocation(
+			locationParams( PRIMARY_WINDOW )
+		);
+		const visitors = data.map( row => Number( row.visitors ) );
+
+		expect( data ).toHaveLength( 15 );
+		expect( visitors ).toEqual( [ ...visitors ].sort( ( a, b ) => b - a ) );
+		data.forEach( row => expect( typeof row.visitors ).toBe( 'string' ) );
+		expect( Number( summary?.visitors ) ).toBeGreaterThan(
+			visitors.reduce( ( total, value ) => total + value, 0 )
+		);
+	} );
+
+	it( 'serves fewer visitors and no row for a new country in the comparison window', async () => {
+		const primary = await fetchReportVisitorsByLocation( locationParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportVisitorsByLocation( locationParams( COMPARISON_WINDOW ) );
+		const codes = ( report: typeof primary ) => report.data.map( row => row.country_code );
+
+		expect( Number( comparison.summary?.visitors ) ).toBeLessThan(
+			Number( primary.summary?.visitors )
+		);
+		expect( codes( primary ) ).toContain( 'JP' );
+		expect( codes( comparison ) ).not.toContain( 'JP' );
+	} );
+} );
+
 it( 'falls through for a path it does not own', async () => {
 	await expect( request( '/wp/v2/settings' ) ).resolves.toBe( FELL_THROUGH );
-	await expect( request( `${ REPORTS }/coupons` ) ).resolves.toBe( FELL_THROUGH );
+	await expect( request( `${ REPORTS }/taxes` ) ).resolves.toBe( FELL_THROUGH );
 } );
 
 describe( 'setWooReportMockState', () => {
 	afterEach( () => {
 		setWooReportMockState( 'orders/by-date', null );
 		setWooReportMockState( 'products', null );
+		setWooReportMockState( WOO_REPORT_PATHS.coupons, null );
+	} );
+
+	it( 'leaves a report alone when the forced path is only a prefix of its own', async () => {
+		setWooReportMockState( WOO_REPORT_PATHS.coupons, 'error' );
+
+		const params = couponParams( PRIMARY_WINDOW );
+
+		await expect( fetchReportCoupons( params ) ).rejects.toMatchObject( { status: 403 } );
+		await expect( fetchReportCouponsByDate( params ) ).resolves.toHaveProperty( 'data' );
 	} );
 
 	it( 'rejects with a 403 permission envelope for `error`', async () => {
@@ -428,5 +791,67 @@ describe( 'setWooReportMockState', () => {
 
 		const response = await request< OrdersResponse >( PRIMARY_ORDERS );
 		expect( response.data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+	} );
+} );
+
+describe( 'forceWooReportState', () => {
+	afterEach( () => {
+		jest.useRealTimers();
+		setWooReportMockState( WOO_REPORT_PATHS.ordersByDate, null );
+	} );
+
+	it( 'fails the story only when no request matched the forced report', async () => {
+		const matched = forceWooReportState( WOO_REPORT_PATHS.ordersByDate, 'error' );
+		const clearMatched = matched.beforeEach();
+		await request( PRIMARY_ORDERS ).catch( () => {} );
+
+		await expect( matched.afterEach() ).resolves.toBeUndefined();
+		clearMatched();
+
+		jest.useFakeTimers();
+		const unmatched = forceWooReportState( WOO_REPORT_PATHS.ordersByDate, 'error' );
+		unmatched.beforeEach();
+
+		await Promise.all( [
+			expect( unmatched.afterEach() ).rejects.toThrow( /No request matched/ ),
+			jest.advanceTimersByTimeAsync( 1000 ),
+		] );
+	} );
+} );
+
+describe( 'forceWooReportStates', () => {
+	const FORCED = [ WOO_REPORT_PATHS.ordersByDate, WOO_REPORT_PATHS.sessionsByDate ];
+	const PRIMARY_VISITORS = visitorsPath( PRIMARY_WINDOW );
+
+	afterEach( () => {
+		jest.useRealTimers();
+		FORCED.forEach( forced => setWooReportMockState( forced, null ) );
+	} );
+
+	it( 'forces every listed report and releases them all on cleanup', async () => {
+		const clear = forceWooReportStates( FORCED, 'empty' ).beforeEach();
+
+		await expect( request( PRIMARY_ORDERS ) ).resolves.toMatchObject( { data: [] } );
+		await expect( request( PRIMARY_VISITORS ) ).resolves.toMatchObject( { data: [] } );
+
+		clear();
+
+		const visitors = await request< VisitorsResponse >( PRIMARY_VISITORS );
+		expect( visitors.data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+	} );
+
+	it( 'fails the story naming only the forced report no request matched', async () => {
+		const hooks = forceWooReportStates( FORCED, 'error' );
+		hooks.beforeEach();
+		await request( PRIMARY_ORDERS ).catch( () => {} );
+
+		jest.useFakeTimers();
+
+		await Promise.all( [
+			expect( hooks.afterEach() ).rejects.toThrow(
+				`No request matched the forced report path "${ WOO_REPORT_PATHS.sessionsByDate }",`
+			),
+			jest.advanceTimersByTimeAsync( 1000 ),
+		] );
 	} );
 } );

@@ -267,7 +267,7 @@ review completes, and an attached `IN_REVIEW` image cannot be removed by an upda
 ### POST `/wpcom/v2/paypal/images`
 
 Send media library images to PayPal. Each attachment is checked against PayPal's limits first
-(JPEG, PNG, BMP or TIFF; 12 MB; 10 to 9000 px a side), then every file that passes goes in one
+(JPEG, PNG or BMP; 12 MB; 10 to 9000 px a side), then every file that passes goes in one
 multipart request.
 
 | Parameter | Type | Required | Description |
@@ -282,7 +282,7 @@ for the merchant. A failure of the whole call is an error response instead.
 {
   "images": [
     { "attachment_id": 12, "asset_id": "LzAw…", "status": "APPROVED", "url": "https://…", "thumbnail_url": "https://…" },
-    { "attachment_id": 13, "error": { "name": "UNSUPPORTED_FORMAT", "message": "PayPal does not accept the format of logo.gif. Use a JPEG, PNG, BMP or TIFF image." } }
+    { "attachment_id": 13, "error": { "name": "UNSUPPORTED_FORMAT", "message": "PayPal does not accept the format of logo.gif. Use a JPEG, PNG or BMP image." } }
   ]
 }
 ```

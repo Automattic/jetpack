@@ -174,8 +174,9 @@ class Modules_Setup implements Has_Setup, Has_Data_Sync {
 		$modules_state_schema = Schema::as_array(
 			Schema::as_assoc_array(
 				array(
-					'active'    => Schema::as_boolean()->fallback( false ),
-					'available' => Schema::as_boolean()->nullable(),
+					'active'     => Schema::as_boolean()->fallback( false ),
+					'available'  => Schema::as_boolean()->nullable(),
+					'can_manage' => Schema::as_boolean()->fallback( true ),
 				)
 			)
 		)->fallback( array() );

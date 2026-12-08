@@ -48,7 +48,7 @@ const setIdentityCrisisDisconnected = () => {
 };
 
 /**
- * Record that the server refused a fresh connection because the site is no longer in Safe Mode.
+ * Record that the server refused a fresh connection or a confirmation because the site is no longer in Safe Mode.
  *
  * @return {object} The action.
  */

@@ -5,10 +5,20 @@ import PageNotice, { getPageNoticeState, isConnectionNoticeState } from '../inde
 jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 
 jest.mock( '@automattic/jetpack-connection', () => ( {
-	ConnectionError: () => <div data-testid="connection-error" />,
+	ConnectionError: ( { reconnectFrom, reconnectRedirectUrl } ) => (
+		<div
+			data-testid="connection-error"
+			data-reconnect-from={ reconnectFrom }
+			data-reconnect-redirect-url={ reconnectRedirectUrl }
+		/>
+	),
 } ) );
 
 const IGNORE_A11Y = { ignore: 'script, style, .a11y-speak-region' };
+
+// The query of a direct account link: who sent it, and where it returns.
+const connectQuery = link =>
+	Object.fromEntries( new URL( link.getAttribute( 'href' ), 'https://example.com/' ).searchParams );
 
 // Every input is page data now; the resolver never reads the settings response.
 const resolve = ( overrides = {} ) =>
@@ -201,6 +211,14 @@ describe( 'PageNotice', () => {
 		expect(
 			screen.queryByText( 'This site is not connected to WordPress.com.', IGNORE_A11Y )
 		).not.toBeInTheDocument();
+		expect( screen.getByTestId( 'connection-error' ) ).toHaveAttribute(
+			'data-reconnect-from',
+			'jetpack_ai_hub_notice_reconnect'
+		);
+		expect( screen.getByTestId( 'connection-error' ) ).toHaveAttribute(
+			'data-reconnect-redirect-url',
+			window.location.href
+		);
 	} );
 
 	it( 'names the host switch and links to the support doc', () => {
@@ -280,7 +298,7 @@ describe( 'PageNotice', () => {
 		expect( screen.queryByRole( 'button', { name: 'Connect Jetpack' } ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: 'Connect Jetpack' } ) ).toHaveAttribute(
 			'href',
-			'admin.php?page=my-jetpack#/connection'
+			'admin.php?page=my-jetpack#/connection?from=jetpack_ai_hub_notice_site'
 		);
 	} );
 
@@ -315,12 +333,25 @@ describe( 'PageNotice', () => {
 		).not.toBeInTheDocument();
 	} );
 
-	it( 'offers a link, not the connect button, when the site is registered already', () => {
-		renderNotice( { state: 'site-disconnected' } );
+	it( 'links an unlinked viewer straight away when the site is registered already', () => {
+		renderNotice( { state: 'site-disconnected', blogId: 1, isUserConnected: false } );
 		expect( screen.queryByRole( 'button', { name: 'Connect Jetpack' } ) ).not.toBeInTheDocument();
+		expect( connectQuery( screen.getByRole( 'link', { name: 'Connect Jetpack' } ) ) ).toMatchObject(
+			{
+				page: 'jetpack',
+				connect_url_redirect: '1',
+				from: 'jetpack_ai_hub_notice_site',
+				redirect_after_auth: window.location.href,
+			}
+		);
+	} );
+
+	// The direct link would send a linked viewer straight back, so Connect Jetpack would loop.
+	it( 'sends a linked viewer on a site with no owner to the connection screen', () => {
+		renderNotice( { state: 'site-disconnected', blogId: 1, isUserConnected: true } );
 		expect( screen.getByRole( 'link', { name: 'Connect Jetpack' } ) ).toHaveAttribute(
 			'href',
-			'admin.php?page=my-jetpack#/connection'
+			'admin.php?page=my-jetpack#/connection?from=jetpack_ai_hub_notice_site'
 		);
 	} );
 
@@ -352,26 +383,34 @@ describe( 'PageNotice', () => {
 		} );
 
 		it( 'still offers the account link to a user who cannot connect the site', () => {
-			renderNotice( {
-				state: 'user-unlinked',
-				canConnectSite: false,
-				userConnectionUrl: 'admin.php?page=jetpack#/connect-user',
-			} );
-			expect( screen.getByRole( 'link', { name: 'Connect account' } ) ).toHaveAttribute(
-				'href',
-				'admin.php?page=jetpack#/connect-user'
-			);
+			renderNotice( { state: 'user-unlinked', canConnectSite: false } );
+			expect(
+				connectQuery( screen.getByRole( 'link', { name: 'Connect account' } ) )
+			).toMatchObject( { from: 'jetpack_ai_hub_notice_user' } );
 		} );
 	} );
 
-	it( 'sends an unlinked account to the URL page data gave it', () => {
-		renderNotice( {
-			state: 'user-unlinked',
-			userConnectionUrl: 'admin.php?page=jetpack#/connect-user',
-		} );
+	it( 'links an unlinked account straight away and returns to this page', () => {
+		renderNotice( { state: 'user-unlinked' } );
 		expect(
 			screen.getByText( 'Your WordPress.com account isn’t connected.', IGNORE_A11Y )
 		).toBeInTheDocument();
+		expect( connectQuery( screen.getByRole( 'link', { name: 'Connect account' } ) ) ).toMatchObject(
+			{
+				page: 'jetpack',
+				connect_url_redirect: '1',
+				from: 'jetpack_ai_hub_notice_user',
+				redirect_after_auth: window.location.href,
+			}
+		);
+	} );
+
+	it( 'sends an unlinked account to the URL page data gave it on a host without My Jetpack', () => {
+		renderNotice( {
+			state: 'user-unlinked',
+			hasMyJetpack: false,
+			userConnectionUrl: 'admin.php?page=jetpack#/connect-user',
+		} );
 		expect( screen.getByRole( 'link', { name: 'Connect account' } ) ).toHaveAttribute(
 			'href',
 			'admin.php?page=jetpack#/connect-user'
