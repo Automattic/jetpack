@@ -48,6 +48,8 @@ class WPCOM_REST_API_V2_Endpoint_Blog_Stats extends WP_REST_Controller {
 							'validate_callback' => function ( $param ) {
 								return is_numeric( $param );
 							},
+							// get_post_meta() reads the stats cache through absint(), so check the same ID.
+							'sanitize_callback' => 'absint',
 						),
 					),
 				),

@@ -74,10 +74,11 @@ class WPCOM_REST_API_V2_Endpoint_Blog_Stats_Test extends Jetpack_REST_TestCase {
 	 * @param string   $owner    Who owns the post: 'self' or 'admin'.
 	 * @param string   $status   The post status.
 	 * @param int|null $expected The expected post views.
+	 * @param int      $id_sign  Sign of the requested post ID.
 	 * @dataProvider provide_posts
 	 */
 	#[DataProvider( 'provide_posts' )]
-	public function test_post_views_follow_post_access( $owner, $status, $expected ) {
+	public function test_post_views_follow_post_access( $owner, $status, $expected, $id_sign = 1 ) {
 		$post_id = self::factory()->post->create(
 			array(
 				'post_author' => 'self' === $owner ? static::$contributor_id : static::$admin_id,
@@ -87,7 +88,7 @@ class WPCOM_REST_API_V2_Endpoint_Blog_Stats_Test extends Jetpack_REST_TestCase {
 		update_post_meta( $post_id, '_jetpack_restapi_stats_cache_', array( time() => array( 'views' => 4 ) ) );
 
 		$request = new WP_REST_Request( Requests::GET, '/wpcom/v2/blog-stats' );
-		$request->set_param( 'post_id', $post_id );
+		$request->set_param( 'post_id', $id_sign * $post_id );
 		$response = $this->server->dispatch( $request );
 
 		$this->assertSame( 200, $response->get_status() );
@@ -105,6 +106,7 @@ class WPCOM_REST_API_V2_Endpoint_Blog_Stats_Test extends Jetpack_REST_TestCase {
 			'published post'           => array( 'admin', 'publish', 4 ),
 			"another author's private" => array( 'admin', 'private', null ),
 			"another author's draft"   => array( 'admin', 'draft', null ),
+			'negative ID of a private' => array( 'admin', 'private', null, -1 ),
 		);
 	}
 }
