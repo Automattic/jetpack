@@ -389,6 +389,22 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A call without input reaches the callback (its module check) instead of failing input validation.
+	 */
+	public function test_get_monitor_status_runs_without_input() {
+		if ( ! function_exists( 'wp_get_ability' ) || ! function_exists( 'wp_register_ability' ) ) {
+			$this->markTestSkipped( 'Abilities API not available in this WP version.' );
+		}
+		wp_set_current_user( $this->admin_id );
+		$this->fire_abilities_lifecycle();
+
+		$result = wp_get_ability( 'jetpack-monitor/get-monitor-status' )->execute();
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_monitor_module_inactive', $result->get_error_code() );
+	}
+
+	/**
 	 * With the module active but no Jetpack user connection, get_monitor_status()
 	 * returns a `jetpack_monitor_not_connected` WP_Error with a message that
 	 * steers the caller to the My Jetpack admin page — agents need an actionable

@@ -79,6 +79,7 @@ class Monitor_Abilities extends Registrar {
 				'description'         => 'Return the current downtime monitoring state as { notifications_enabled, last_status_change }. notifications_enabled is a boolean (does the current user receive downtime alerts). last_status_change is the timestamp of the most recent up/down status transition recorded by the downtime monitoring service, as a "YYYY-MM-DD HH:mm:ss" UTC string, or null when no transition has been recorded — this reflects the legacy last_status_change projection, not necessarily the last time downtime began. Fails with jetpack_monitor_not_connected when the current user is not connected to Jetpack (connect first via the My Jetpack admin page), or jetpack_monitor_service_unreachable when the remote downtime monitoring service cannot be reached. These abilities are only registered while the Downtime monitoring module (slug `monitor`) is active; if they are absent from wp_get_abilities(), activate that module first.',
 				'input_schema'        => array(
 					'type'                 => 'object',
+					'default'              => array(),
 					'additionalProperties' => false,
 				),
 				'output_schema'       => array(
