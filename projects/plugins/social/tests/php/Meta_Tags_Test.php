@@ -373,6 +373,10 @@ class Meta_Tags_Test extends BaseTestCase {
 				'This is a fairly long social note and I think that we&#8217;re done here',
 				'This is a fairly long social note and I think that' . $ellipsis,
 			),
+			'short_word_then_long_link'          => array(
+				'Read https://example.com/2026/12/08/a-very-long-post-slug-that-goes-on-and-on/',
+				'Read https://example.com/2026/12/08/a-very-long-post-sl' . $ellipsis,
+			),
 			'non_latin_under_the_limit'          => array(
 				'これは日本語のとても長いソーシャルノートのテキストです。',
 				'これは日本語のとても長いソーシャルノートのテキストです。',

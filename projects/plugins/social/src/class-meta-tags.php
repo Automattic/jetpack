@@ -255,12 +255,12 @@ class Meta_Tags {
 			return $text;
 		}
 
-		// Cut after the last word that fits.
-		if ( preg_match( '/^.{1,' . $length . '}(?<!\s)(?=\s)/us', $text, $matches ) ) {
+		// Cut after the last word that fits, if that keeps at least half of the allowed length.
+		if ( preg_match( '/^.{' . intdiv( $length, 2 ) . ',' . $length . '}(?<!\s)(?=\s)/us', $text, $matches ) ) {
 			return $matches[0] . $ellipsis;
 		}
 
-		// No space to cut at, so cut mid-word, and drop an HTML entity that leaves incomplete (e.g. "&#821").
+		// Otherwise cut mid-word, and drop an HTML entity cut off by that (e.g. "&#821").
 		return preg_replace( '/&#?[a-zA-Z0-9]*$/', '', mb_substr( $text, 0, $length ) ) . $ellipsis;
 	}
 
