@@ -1,0 +1,4 @@
+Significance: major
+Type: removed
+
+Remove the `AutomatticBylineLogo` export; it is now an internal part of `JetpackFooter`.

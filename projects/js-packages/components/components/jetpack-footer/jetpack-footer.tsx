@@ -8,8 +8,8 @@ import { __ } from '@wordpress/i18n';
 import { Stack, Text, Link } from '@wordpress/ui';
 import clsx from 'clsx';
 import getRedirectUrl from '../../tools/jp-redirect/index.ts';
-import AutomatticBylineLogo from '../automattic-byline-logo/index.tsx';
 import JetpackLogo from '../jetpack-logo/index.tsx';
+import AutomatticBylineLogo from './automattic-byline-logo.tsx';
 import type { JetpackFooterProps, JetpackFooterMenuItem } from './types.ts';
 import type { FC } from 'react';
 
@@ -115,7 +115,7 @@ const UnstyledJetpackFooter: FC< JetpackFooterProps > = ( {
 				rel="noopener noreferrer"
 				target="_blank"
 			>
-				<AutomatticBylineLogo height={ 8 } />
+				<AutomatticBylineLogo />
 			</a>
 		</Stack>
 	);
