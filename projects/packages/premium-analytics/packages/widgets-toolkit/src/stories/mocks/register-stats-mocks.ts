@@ -1454,7 +1454,7 @@ function textUnit( text: string ): number {
 /** A post's human requests from the day it was published, as a share of its busiest day. */
 const POST_LAUNCH_SHARES = [ 0.35, 1, 0.45, 0.15, 0.08 ];
 
-/** People's requests by hour of the day, relative to the busiest: a news post's day on thedispatch.com. */
+/** People's requests by hour of the day, relative to the busiest, on a news post's day. */
 const HUMAN_HOUR_SHAPE = [
 	0.2, 0.15, 0.09, 0.08, 0.08, 0.15, 0.3, 0.9, 1, 1, 0.95, 0.8, 0.8, 0.7, 0.5, 0.5, 0.6, 0.5, 0.5,
 	0.4, 0.33, 0.37, 0.35, 0.23,
@@ -1462,10 +1462,7 @@ const HUMAN_HOUR_SHAPE = [
 const HUMAN_HOUR_TOTAL = HUMAN_HOUR_SHAPE.reduce( ( sum, share ) => sum + share, 0 );
 
 /**
- * One row per page and day, or page and hour, with requests, for any page asked for. The shape
- * follows news sites' edge logs: a dated post peaks the day after it is published and settles to a
- * tail, while AI bots keep a steady pace; any other page is steady. People follow the clock within a
- * day, bots much less. Buckets before a post's date, and buckets with no requests, have no row.
+ * One row per page and day, or page and hour, for any page asked for, shaped like a news site's edge logs. Buckets before a post's date, and buckets with no requests, have no row.
  *
  * @param urls  - The requested paths.
  * @param query - The request's query string.
