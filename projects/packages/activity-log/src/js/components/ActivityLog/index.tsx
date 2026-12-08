@@ -341,13 +341,21 @@ export default function ActivityLog() {
 		totalPages: hasActivityLogsAccess ? ( activityLogData?.totalPages ?? 0 ) : 0,
 	};
 
-	const fields = useActivityFields( {
+	const activityFields = useActivityFields( {
 		gmtOffset,
 		timezoneString,
 		activityLogTypes: groupCountsData?.groups,
 		actors: actorsData?.actors,
 		isAllAiAgentsActive: actorIdValues.includes( ALL_AI_AGENTS_ACTOR_ID ),
 	} );
+	// Without this, the table's column menus offer "Add filter" on the free tier too.
+	const fields = useMemo(
+		() =>
+			hasActivityLogsAccess
+				? activityFields
+				: activityFields.map( field => ( { ...field, filterBy: false as const } ) ),
+		[ activityFields, hasActivityLogsAccess ]
+	);
 
 	const actions = useActivityActions( { isLoading: isFetching, tracks } );
 

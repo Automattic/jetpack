@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import ActivityLog from '../../src/js/components/ActivityLog';
+import { DEFAULT_VIEW } from '../../src/js/components/ActivityLog/views';
 
 jest.mock( '@wordpress/api-fetch' );
 
@@ -26,6 +27,7 @@ describe( 'Activity Log on a free plan', () => {
 	} );
 
 	afterEach( () => {
+		window.localStorage.clear();
 		delete globals.JPACTIVITYLOG_INITIAL_STATE;
 	} );
 
@@ -53,5 +55,22 @@ describe( 'Activity Log on a free plan', () => {
 		await userEvent.click( control );
 
 		expect( control ).toHaveAttribute( 'aria-expanded', 'true' );
+	} );
+
+	it( 'offers no filter in a column menu', async () => {
+		window.localStorage.setItem(
+			'jetpack-activity-log:view:default',
+			JSON.stringify( { ...DEFAULT_VIEW, fields: [ 'activity_type' ] } )
+		);
+		jest.mocked( apiFetch ).mockResolvedValue( {
+			current: { orderedItems: [ { activity_id: '1', name: 'plugin__activated' } ] },
+			groups: { plugin: { name: 'Plugins', count: 1 } },
+		} );
+		renderPage();
+
+		await userEvent.click( await screen.findByRole( 'button', { name: 'Activity type' } ) );
+
+		await expect( screen.findByRole( 'menuitem', { name: 'Hide column' } ) ).resolves.toBeVisible();
+		expect( screen.queryByRole( 'menuitem', { name: 'Add filter' } ) ).not.toBeInTheDocument();
 	} );
 } );
