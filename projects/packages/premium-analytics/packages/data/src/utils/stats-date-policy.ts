@@ -33,7 +33,7 @@ import {
 } from './interval';
 import { isStatsFeatureLocked, type StatsFeatureKey } from './plan-gates';
 import { computeDateRangeFromPreset } from './preset-date-range';
-import { presetsStartingBefore } from './report-controls-policy';
+import { presetsStartingBefore } from './report-data-policy';
 import { hasComparisonEnabled, type PresetType, type ReportParams } from './search';
 import { withoutComparison } from './without-comparison';
 

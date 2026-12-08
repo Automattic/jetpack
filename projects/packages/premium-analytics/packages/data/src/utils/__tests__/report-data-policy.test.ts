@@ -5,13 +5,15 @@ import { MENU_SURFACE_PRESETS_WITH_ALL_TIME } from '@jetpack-premium-analytics/d
 /**
  * Internal dependencies
  */
-import { reportScopeFromControlsPolicy } from '../report-controls-policy';
+import { reportScopeFromDataPolicy } from '../report-data-policy';
 import { deriveStatsDatePolicy } from '../stats-date-policy';
 
 jest.mock(
 	'@automattic/jetpack-script-data',
 	() => jest.requireActual( '../../../../../tests/js/script-data-test-utils' ).mockJetpackScriptData
 );
+
+const upsell = { description: 'Upgrade.', supportUrl: '', upgradeUrl: '/plans' };
 
 beforeEach( () => {
 	jest.useFakeTimers().setSystemTime( new Date( '2026-10-15T12:00:00Z' ) );
@@ -21,9 +23,9 @@ afterEach( () => {
 	jest.useRealTimers();
 } );
 
-describe( 'reportScopeFromControlsPolicy', () => {
+describe( 'reportScopeFromDataPolicy', () => {
 	it.each( [ [ null ], [ {} ] ] )( 'sets no limits for %j', policy => {
-		expect( reportScopeFromControlsPolicy( policy, 'UTC' ) ).toEqual( {
+		expect( reportScopeFromDataPolicy( policy, 'UTC', { history: upsell } ) ).toEqual( {
 			offersComparison: true,
 		} );
 	} );
@@ -32,8 +34,8 @@ describe( 'reportScopeFromControlsPolicy', () => {
 		[ 'UTC', '2026-09-16T00:00:00.000Z' ],
 		[ 'America/Los_Angeles', '2026-09-16T07:00:00.000Z' ],
 		[ 'Asia/Tokyo', '2026-09-15T15:00:00.000Z' ],
-	] )( 'opens a 30-day period on its first day in %s', ( timeZone, firstDay ) => {
-		const { dateLimits } = reportScopeFromControlsPolicy( { period: { days: 30 } }, timeZone );
+	] )( 'opens a 30-day history on its first day in %s', ( timeZone, firstDay ) => {
+		const { dateLimits } = reportScopeFromDataPolicy( { history: { days: 30 } }, timeZone );
 		const lockedPresetIds: readonly string[] = dateLimits?.lockedPresetIds ?? [];
 
 		expect( dateLimits?.earliestDate?.getTime() ).toBe( Date.parse( firstDay ) );
@@ -49,25 +51,26 @@ describe( 'reportScopeFromControlsPolicy', () => {
 		] );
 	} );
 
-	it( 'draws a 7-day period the way the Stats plan gates do', () => {
+	it( 'draws a 7-day history the way the Stats plan gates do', () => {
 		const stats = deriveStatsDatePolicy( feature => feature === 'recent-7-days', 'Asia/Tokyo' );
-		const { dateLimits } = reportScopeFromControlsPolicy( { period: { days: 7 } }, 'Asia/Tokyo' );
+		const { dateLimits } = reportScopeFromDataPolicy( { history: { days: 7 } }, 'Asia/Tokyo' );
 
 		expect( dateLimits?.earliestDate?.getTime() ).toBe( stats.earliestDate?.getTime() );
 		expect( dateLimits?.lockedPresetIds ).toEqual( stats.lockedPresetIds );
 	} );
 
-	it.each( [ 0, -3, NaN ] )( 'closes a period of %s days to today', days => {
-		const { dateLimits } = reportScopeFromControlsPolicy( { period: { days } }, 'UTC' );
+	it.each( [ 0, -3, NaN ] )( 'closes a history of %s days to today', days => {
+		const { dateLimits } = reportScopeFromDataPolicy( { history: { days } }, 'UTC' );
 
 		expect( dateLimits?.earliestDate?.getTime() ).toBe( Date.parse( '2026-10-15T00:00:00.000Z' ) );
 	} );
 
-	it( 'locks the intervals without touching the period', () => {
-		const upsell = { description: 'Upgrade.', supportUrl: '', upgradeUrl: '/plans' };
-
+	it( 'locks the intervals without touching the periods', () => {
 		expect(
-			reportScopeFromControlsPolicy( { interval: { locked: [ 'month', 'year' ], upsell } }, 'UTC' )
+			reportScopeFromDataPolicy( { intervals: { locked: [ 'month', 'year' ] } }, 'UTC', {
+				history: upsell,
+				intervals: upsell,
+			} )
 		).toEqual( {
 			offersComparison: true,
 			dateLimits: {
@@ -78,11 +81,11 @@ describe( 'reportScopeFromControlsPolicy', () => {
 		} );
 	} );
 
-	it( 'withdraws the comparison and carries the period upsell', () => {
-		const upsell = { description: 'Upgrade.', supportUrl: '', upgradeUrl: '/plans' };
-
+	it( 'withholds the comparison and shows the upsell beside the locked periods', () => {
 		expect(
-			reportScopeFromControlsPolicy( { period: { days: 30, upsell }, comparison: false }, 'UTC' )
+			reportScopeFromDataPolicy( { history: { days: 30 }, comparison: false }, 'UTC', {
+				history: upsell,
+			} )
 		).toMatchObject( { offersComparison: false, dateLimits: { upsell } } );
 	} );
 } );

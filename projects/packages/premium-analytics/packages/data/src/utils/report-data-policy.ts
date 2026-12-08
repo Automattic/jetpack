@@ -14,40 +14,33 @@ import { startOfDay, subDays } from 'date-fns';
 import { NO_LOCKED_INTERVALS, type LockableInterval } from './interval';
 import type { DateLimitUpsellCopy, ReportScope } from '../providers/report-scope';
 
-/** What a surface declares about its report controls; a control it leaves out has no limit. */
-export type ReportControlsPolicy = {
+/**
+ * What the data of a report offers; a key left out sets no limit.
+ * The UI reflects it, and the endpoint serving the report is what enforces it.
+ */
+export type ReportDataPolicy = {
 	/**
-	 * The period control.
+	 * How far back the data goes.
 	 */
-	period?: {
+	history?: {
 		/**
-		 * How many days back the surface shows, today included.
+		 * How many days of data there are, today included.
 		 */
 		days: number;
-
-		/**
-		 * Explains the locked periods.
-		 */
-		upsell?: DateLimitUpsellCopy;
 	};
 
 	/**
-	 * The interval control.
+	 * The intervals the data groups by.
 	 */
-	interval?: {
+	intervals?: {
 		/**
-		 * The intervals the surface locks.
+		 * The intervals withheld.
 		 */
 		locked: readonly LockableInterval[];
-
-		/**
-		 * Explains the locked intervals.
-		 */
-		upsell?: DateLimitUpsellCopy;
 	};
 
 	/**
-	 * The comparison control: `false` withdraws it.
+	 * Whether two periods compare: `false` withholds it.
 	 */
 	comparison?: false;
 };
@@ -71,28 +64,32 @@ export function presetsStartingBefore(
 }
 
 /**
- * What a report scope takes from a controls policy.
+ * How a report scope reflects a data policy.
  *
- * @param policy   - The policy; none leaves every control without limits.
- * @param timeZone - The site's reporting timezone.
+ * @param policy           - The policy; none sets no limit.
+ * @param timeZone         - The site's reporting timezone.
+ * @param upsell           - The copy beside what the policy withholds.
+ * @param upsell.history   - Beside the periods the history locks.
+ * @param upsell.intervals - Beside the locked intervals.
  * @return The scope's date limits, and whether it offers a comparison.
  */
-export function reportScopeFromControlsPolicy(
-	policy: ReportControlsPolicy | null | undefined,
-	timeZone: string
+export function reportScopeFromDataPolicy(
+	policy: ReportDataPolicy | null | undefined,
+	timeZone: string,
+	upsell: { history?: DateLimitUpsellCopy; intervals?: DateLimitUpsellCopy } = {}
 ): Pick< ReportScope, 'dateLimits' | 'offersComparison' > {
-	const { period, interval, comparison } = policy ?? {};
+	const { history, intervals, comparison } = policy ?? {};
 	const offersComparison = comparison !== false;
 
-	if ( ! period && ! interval ) {
+	if ( ! history && ! intervals ) {
 		return { offersComparison };
 	}
 
 	let earliestDate: Date | undefined;
 
-	if ( period ) {
-		// A window shorter than a day fails closed, to today, rather than opening every date.
-		const days = Math.max( 1, Math.floor( period.days ) || 1 );
+	if ( history ) {
+		// A history shorter than a day fails closed, to today, rather than opening every date.
+		const days = Math.max( 1, Math.floor( history.days ) || 1 );
 		const today = startOfDay( toLocalTZ( undefined, timeZone ) );
 
 		earliestDate = startOfDay( subDays( today, days - 1 ) );
@@ -103,9 +100,9 @@ export function reportScopeFromControlsPolicy(
 		dateLimits: {
 			earliestDate,
 			lockedPresetIds: earliestDate ? presetsStartingBefore( earliestDate, timeZone ) : [],
-			lockedIntervals: interval?.locked ?? NO_LOCKED_INTERVALS,
-			upsell: period?.upsell,
-			intervalUpsell: interval?.upsell,
+			lockedIntervals: intervals?.locked ?? NO_LOCKED_INTERVALS,
+			upsell: history ? upsell.history : undefined,
+			intervalUpsell: intervals ? upsell.intervals : undefined,
 		},
 	};
 }
