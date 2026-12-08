@@ -483,7 +483,7 @@ function do_create_backport_PR {
 	while read -r file; do
 		dir=${file%/CHANGELOG.md}
 		# Note that `sed` reads to the end, as quitting early would SIGPIPE `git show`.
-		ver=$( { git show "$RELEASE_BRANCH:$file" || true; } | sed -n -E -e 's/^## \[?([0-9.]+(-[a-zA-Z0-9.+-]*)?)\]? - .*$/\1/p' -e 'tq' -e 'd' -e ':q' -e 'n' -e 'bq')
+		ver=$(git show "$RELEASE_BRANCH:$file" | sed -n -E -e 's/^## \[?([0-9.]+(-[a-zA-Z0-9.+-]*)?)\]? - .*$/\1/p' -e 'tq' -e 'd' -e ':q' -e 'n' -e 'bq')
 		[[ -n $ver ]] || die "No version found in $RELEASE_BRANCH:$file."
 		if [[ $dir == projects/packages/* && $ver =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
 			echo "Skipping $dir; released as four-point version $ver."
