@@ -20,6 +20,7 @@ type GenerateMenuProps = {
 	label?: string;
 	ariaLabel?: string;
 	onGenerateWithJetpackAi?: () => void;
+	jetpackAiLabel?: string;
 	isJetpackAiDisabled?: boolean;
 	disabled?: boolean;
 	isWide?: boolean;
@@ -82,6 +83,7 @@ export default function GenerateMenu( {
 	label,
 	ariaLabel,
 	onGenerateWithJetpackAi,
+	jetpackAiLabel,
 	isJetpackAiDisabled = false,
 	disabled = false,
 	isWide = false,
@@ -151,8 +153,9 @@ export default function GenerateMenu( {
 						}
 					>
 						<Menu.ItemLabel>
-							{ /* translators: "Jetpack AI" is a product name. */ }
-							{ __( 'Generate with Jetpack AI', 'jetpack' ) }
+							{ jetpackAiLabel ??
+								/* translators: "Jetpack AI" is a product name. */
+								__( 'Generate with Jetpack AI', 'jetpack' ) }
 						</Menu.ItemLabel>
 					</Menu.Item>
 				) }
