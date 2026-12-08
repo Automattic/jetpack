@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Backup: Show the storage-full notice instead of the backup error page when a site runs out of backup storage.
+Backup: When a site runs out of backup storage, show the storage-full notice instead of the backup error message.

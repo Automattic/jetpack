@@ -112,7 +112,8 @@ export function BackupCompleteBanner( {
  * therefore also dropped the message. Two of those exist: restore points
  * are still listed from earlier in the retention window, and the activity
  * request failed so we cannot know either way. In both, "we can't back
- * your site up" is exactly what the reader came to find out.
+ * your site up" is exactly what the reader came to find out. A third, backups
+ * stopped for storage, keeps this banner away too: the storage-full notice says it instead.
  *
  * Splitting the two jobs keeps the takeover conservative — the short
  * `/backups` window really can be wrong about `no-good-backups` — without

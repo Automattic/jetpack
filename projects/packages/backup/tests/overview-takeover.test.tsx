@@ -1,10 +1,11 @@
-// When the first-run panel is allowed to replace the Overview body.
+// When the first-run panel, or the storage-full notice in its place, takes the Overview body.
 //
 // `replacesOverview` is unit-tested directly; this covers the wiring in
 // `overview.tsx` that feeds it, because the two inputs come from two
 // different endpoints and getting the combination wrong fails silently
 // in both directions — either the panel never appears, or it appears
-// over a list that still had restore points in it.
+// over a list that still had restore points in it. The storage gate adds
+// the size and policies reads to that combination.
 
 const mockApiFetch = jest.fn();
 const mockSearch = jest.fn< Record< string, unknown >, [] >();
@@ -246,12 +247,11 @@ describe( 'Overview takeover', () => {
 	} );
 } );
 
-// Out of storage, each new backup is discarded as soon as it finishes, so none is usable.
 describe( 'Backups stopped for storage', () => {
 	const GB = 1024 ** 3;
-	const SPEECH = { ignore: '.a11y-speak-region, script, style' };
+	const SPEECH = '.a11y-speak-region, script, style';
 
-	it( 'shows the storage notice instead of the trouble report', async () => {
+	it( 'shows the storage notice instead of the takeover panel and trouble banner', async () => {
 		mockEndpoints( {
 			backups: [ UNUSABLE_BACKUP ],
 			size: { backups_stopped: true, size: 100 * GB },
@@ -261,7 +261,7 @@ describe( 'Backups stopped for storage', () => {
 		render( <OverviewStage /> );
 
 		await expect(
-			screen.findByText( 'You have reached your storage limit', SPEECH )
+			screen.findByText( 'You have reached your storage limit', { ignore: SPEECH } )
 		).resolves.toBeInTheDocument();
 		// The panel's title has no full stop and the banner's has one: neither may show.
 		expect(
@@ -270,7 +270,7 @@ describe( 'Backups stopped for storage', () => {
 		expect( screen.getByRole( 'group', { name: 'Backup activity' } ) ).toBeInTheDocument();
 	} );
 
-	it( 'does not flash the takeover while the storage reads are in flight', async () => {
+	it( 'holds the takeover panel and banner back while the storage reads are in flight', async () => {
 		mockEndpoints( { backups: [ UNUSABLE_BACKUP ] } );
 		const answer = mockApiFetch.getMockImplementation()!;
 		mockApiFetch.mockImplementation( ( o: { path?: string } ) =>
@@ -279,7 +279,7 @@ describe( 'Backups stopped for storage', () => {
 
 		render( <OverviewStage /> );
 
-		// Until both settle the activity veto holds the takeover back anyway.
+		// Wait for the backups and activity reads: until both answer, the activity veto holds the takeover back anyway.
 		await waitFor( () => {
 			expect( queryClient.getQueryState( keys.backups() )?.status ).toBe( 'success' );
 			expect(

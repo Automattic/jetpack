@@ -233,14 +233,14 @@ function OverviewBody() {
 	const activityFailed = activity.error !== null && activity.totalPages === null;
 
 	// Out of storage, each new backup is discarded once it finishes, so none reads as usable.
-	// The Full notice says backups stopped and how to resume them, so it replaces the trouble
-	// report; no lower level's notice says that, so below Full the takeover stays. Held while
-	// the storage reads are in flight, or the trouble report flashes before the notice.
+	// At `Full` the storage notice says backups stopped and how to resume them, so it stands in
+	// for the takeover panel and the trouble banner; no lower level's notice says that. Both
+	// wait for the storage reads, or the panel flashes before the notice.
 	const { backupsStopped } = useSiteSize();
 	const storage = useStorageUsage();
-	const isStoppedForStorage =
-		backupsState === 'no-good-backups' &&
-		( storage.isLoading || ( backupsStopped && storage.usageLevel === StorageUsageLevels.Full ) );
+	const isStoppedForStorage = backupsStopped && storage.usageLevel === StorageUsageLevels.Full;
+	const defersToStorageNotice =
+		backupsState === 'no-good-backups' && ( storage.isLoading || isStoppedForStorage );
 
 	const overviewRef = useRef< HTMLDivElement >( null );
 	const revealDetail = useRevealDetail( overviewRef, selectedId );
@@ -274,7 +274,7 @@ function OverviewBody() {
 	}, [ navigate ] );
 
 	if (
-		! isStoppedForStorage &&
+		! defersToStorageNotice &&
 		replacesOverview(
 			backupsState,
 			isInitialBackup,
@@ -333,7 +333,8 @@ function OverviewBody() {
 			 * The takeover panel has stood down but the site's backups are
 			 * still failing, so the report moves here rather than vanishing
 			 * with it. See `BackupTroubleBanner` for why those were two jobs
-			 * in one predicate.
+			 * in one predicate. Not when the storage-full notice stands in for
+			 * both (see `defersToStorageNotice`).
 			 *
 			 * Held back while the activity log is still loading. Both
 			 * queries start together and `/jetpack/v4/backups` is one round
@@ -346,7 +347,7 @@ function OverviewBody() {
 			 * dashboard twice in two different shapes. `isError` is not
 			 * loading, so the terminal case still reports immediately.
 			 */ }
-			{ ! restorePointsLoading && ! isStoppedForStorage && (
+			{ ! restorePointsLoading && ! defersToStorageNotice && (
 				<BackupTroubleBanner
 					state={ backupsState }
 					reference={ failedAttemptReference( backups ) }
