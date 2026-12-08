@@ -11,6 +11,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { AlertDialog, Button, InputControl, Notice, Stack, Text } from '@wordpress/ui';
 import { useBulkRemoveCounts, useStartBulkRemoveMutation } from '../../data/use-bulk-remove';
 import {
+	describeFilter,
 	describeNarrowing,
 	describeScope,
 	isNarrowed,
@@ -189,12 +190,31 @@ export default function BulkRemoveModal( {
 			csv_link_clicked: csvDownloaded ? 1 : 0,
 		} );
 		try {
-			await start.mutateAsync( {
+			const job = await start.mutateAsync( {
 				scope: isAll ? 'all' : 'matching',
 				filters: query.filters,
 				search: query.search,
 				expectedCount: total,
 			} );
+			const recorded = job?.filters ?? [];
+			if ( job && ! isAll && query.filters.some( filter => ! recorded.includes( filter ) ) ) {
+				const recordedLines = recorded
+					.filter( filter => filter !== 'all' )
+					.map( filter => describeFilter( filter ) ?? filter );
+				return {
+					close: false,
+					error: recordedLines.length
+						? sprintf(
+								// translators: %s: the filters the removal uses, e.g. "Subscription type is Paid".
+								__(
+									'The removal started with different filters than you chose. It uses: %s.',
+									'jetpack-newsletter'
+								),
+								recordedLines.join( ', ' )
+							)
+						: __( 'The removal started without the filters you chose.', 'jetpack-newsletter' ),
+				};
+			}
 			onClose();
 			return { close: true };
 		} catch ( err ) {

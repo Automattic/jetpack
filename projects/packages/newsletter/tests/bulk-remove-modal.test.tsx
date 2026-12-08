@@ -300,6 +300,32 @@ describe( 'BulkRemoveModal', () => {
 		expect( onClose ).not.toHaveBeenCalled();
 	} );
 
+	it.each( [
+		[
+			[ 'paid' ],
+			'The removal started with different filters than you chose. It uses: Subscription type is Paid.',
+		],
+		[ [ 'all' ], 'The removal started without the filters you chose.' ],
+	] )(
+		'reports a job that recorded %j instead of the chosen filter',
+		async ( recorded, message ) => {
+			mockCounts.imported = { total: 300, paid: 0 };
+			mockMutateAsync.mockResolvedValue( { id: 1, filters: recorded } );
+			const { onClose } = renderModal( {
+				scope: 'matching',
+				query: { ...wholeList, filters: [ 'imported' ] },
+			} );
+
+			fireEvent.change( screen.getByLabelText( 'Type 300 to confirm' ), {
+				target: { value: '300' },
+			} );
+			fireEvent.click( confirmButton() );
+
+			await expect( screen.findAllByText( message ) ).resolves.not.toHaveLength( 0 );
+			expect( onClose ).not.toHaveBeenCalled();
+		}
+	);
+
 	it( 'closes to show the running removal when one is already going', async () => {
 		mockMutateAsync.mockRejectedValue( { code: 'bulk_remove_in_progress', data: { status: 409 } } );
 		const { onClose } = renderModal();
