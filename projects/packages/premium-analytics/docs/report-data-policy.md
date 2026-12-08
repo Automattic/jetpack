@@ -24,13 +24,17 @@ The keys name the data, not a control. A surface reflects a key in the way that 
 
 ## How the UI reflects it
 
-`reportScopeFromDataPolicy()`, in the data package, turns a policy into what `ReportScopeProvider` takes. The controls under that provider read the scope, as they do for any other limit.
+`datePolicyFromDataPolicy()`, in the data package, turns a policy into the date policy the dashboard already works with for the Jetpack Stats plans. That one value has two readers.
+
+`reportScopeFromDatePolicy()` turns it into what `ReportScopeProvider` takes. The controls under that provider read the scope, as they do for any other limit.
 
 | Key          | Under the provider                                                                               |
 | ------------ | ------------------------------------------------------------------------------------------------ |
 | `history`    | The period menu locks the periods that start before the first day, and the calendar stops at it. |
 | `intervals`  | The interval menu locks those intervals, where the surface draws one. A report page draws none.  |
 | `comparison` | The date control offers no comparison.                                                           |
+
+`applyStatsDatePolicy()` keeps the report params within it. A period that starts before the first day moves to the longest of the last 365, 90, 30 or 7 days the history still shows, else to today, and a withheld comparison is dropped.
 
 The CSV export has no key of its own. It exports the period on screen, so `history` reaches it through the period.
 
@@ -42,7 +46,7 @@ An inner provider replaces the outer one. The two are not merged.
 
 ## The upsell copy
 
-The copy beside the locked options is not part of the policy, because it says how a limit is presented and not what the data offers. It is the third argument of `reportScopeFromDataPolicy()`, with one entry per key that locks options: `history` and `intervals`.
+The copy beside the locked options is not part of the policy, because it says how a limit is presented and not what the data offers. It is the second argument of `reportScopeFromDatePolicy()`, with one entry per key that locks options: `history` and `intervals`.
 
 ## Example
 
@@ -51,7 +55,8 @@ A consumer that reads its own feature, and mounts a report under the policy it g
 ```tsx
 const policy: ReportDataPolicy = hasFullHistory ? {} : { history: { days: 30 }, comparison: false };
 
-const scope = reportScopeFromDataPolicy( policy, reportingTimeZone(), {
+const datePolicy = datePolicyFromDataPolicy( policy, reportingTimeZone() );
+const scope = reportScopeFromDatePolicy( datePolicy, {
 	history: { description, supportUrl, upgradeUrl },
 } );
 
