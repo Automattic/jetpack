@@ -850,7 +850,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	private function can_open_stats_post( string $endpoint, array $query ): bool {
 		// Another plugin can load an older jetpack-stats without the shared check; only editors read every post.
 		if ( ! method_exists( Post_Access::class, 'can_view_request_stats' ) ) {
-			$names_post = preg_match( '#^stats/+(?:post|video|[^/]+/+emails)/+\\d#i', $endpoint ) || ! empty( $query['post_id'] );
+			$names_post = preg_match( '#^stats/+(?:post|video|[^/]+/+emails)/+\\d#i', $endpoint ) || ! empty( $query['post_id'] ) || ! empty( $query['post_ids'] );
 			return ! $names_post || current_user_can( 'edit_others_posts' );
 		}
 

@@ -145,6 +145,7 @@ class Post_Access_Test extends StatsBaseTestCase {
 			'no post named'      => array( 'stats/top-posts', array( 'max' => '%d' ), true ),
 			'homepage, ID 0'     => array( 'stats/utm/utm_source', array( 'post_id' => '0' ), true ),
 			'post_id not scalar' => array( 'stats/utm/utm_source', array( 'post_id' => array( '%d' ) ), false ),
+			'one of post_ids'    => array( 'stats/views/posts', array( 'post_ids' => '0,%d' ), false ),
 		);
 	}
 

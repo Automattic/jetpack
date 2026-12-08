@@ -72,7 +72,7 @@ class Post_Access {
 	}
 
 	/**
-	 * Whether the current user may see what a WPCOM stats path returns, when it names one post.
+	 * Whether the current user may see what a WPCOM stats path returns, when it names posts.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -85,7 +85,22 @@ class Post_Access {
 			return false;
 		}
 
-		return ! isset( $query['post_id'] ) || ( is_scalar( $query['post_id'] ) && self::can_view_post_stats( (int) $query['post_id'] ) );
+		// `stats/views/posts` takes a comma-separated `post_ids`.
+		foreach ( array( 'post_id', 'post_ids' ) as $param ) {
+			if ( ! isset( $query[ $param ] ) ) {
+				continue;
+			}
+			if ( ! is_scalar( $query[ $param ] ) ) {
+				return false;
+			}
+			foreach ( explode( ',', (string) $query[ $param ] ) as $post_id ) {
+				if ( ! self::can_view_post_stats( (int) $post_id ) ) {
+					return false;
+				}
+			}
+		}
+
+		return true;
 	}
 
 	/**
