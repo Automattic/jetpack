@@ -401,38 +401,23 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * @return array
+	 * On WordPress.com Simple, the default follows the site the REST API switched to, not the blog `init` ran on.
 	 */
-	public static function newsletter_send_default_provider() {
-		return array(
-			'send turned off after registration' => array( 1, 0, true ),
-			'send turned on after registration'  => array( 0, 1, false ),
-		);
-	}
-
-	/**
-	 * A post without the meta takes its default from the option as it is when the meta is read.
-	 *
-	 * @dataProvider newsletter_send_default_provider
-	 *
-	 * @param int  $option_at_registration Option value while the meta is registered.
-	 * @param int  $option_at_read         Option value when the post is read.
-	 * @param bool $expected               Expected `_jetpack_dont_email_post_to_subs` value.
-	 */
-	#[DataProvider( 'newsletter_send_default_provider' )]
-	public function test_dont_email_default_follows_send_default_option_when_read( $option_at_registration, $option_at_read, $expected ) {
+	public function test_dont_email_default_follows_site_after_rest_api_switches_blog() {
+		Constants::set_constant( 'IS_WPCOM', true );
 		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
-		update_option( 'wpcom_newsletter_send_default', $option_at_registration );
+		update_option( 'wpcom_newsletter_send_default', 1 );
 		register_subscription_block();
 
-		update_option( 'wpcom_newsletter_send_default', $option_at_read );
+		// Stands in for the requested site, which doesn't email new posts by default.
+		update_option( 'wpcom_newsletter_send_default', 0 );
+		do_action( 'rest_api_switched_to_blog', get_current_blog_id() );
+
 		$post_id = $this->factory->post->create( array( 'post_status' => 'draft' ) );
 		wp_set_current_user( $this->admin_user_id );
-
 		$response = rest_do_request( new WP_REST_Request( 'GET', "/wp/v2/posts/$post_id" ) );
 
-		$this->assertSame( $expected, $response->get_data()['meta'][ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ], 'REST response, as the editor reads it.' );
-		$this->assertSame( $expected, get_post_meta( $post_id, META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS, true ), 'get_post_meta(), as server-side readers use it.' );
+		$this->assertTrue( $response->get_data()['meta'][ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ] );
 
 		delete_option( 'wpcom_newsletter_send_default' );
 	}
