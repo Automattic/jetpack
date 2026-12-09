@@ -32,4 +32,32 @@ describe( 'sanitizeReportOrdersResponse', () => {
 			[ summary, data[ 0 ] ].flatMap( item => [ item.average_order_value, item.avg_items ] )
 		).toEqual( [ expected, expected, expected, expected ] );
 	} );
+
+	it( 'leaves a field the source did not send absent, and keeps the source meta', () => {
+		const meta = {
+			provider: 'local',
+			contract: 'orders.by_date@1',
+			unsupportedFields: [ 'refunds' ],
+		};
+		const sanitized = sanitizeReportOrdersResponse(
+			{ summary: row( '2', null ), data: [ row( '2', null ) ], meta } as never,
+			'UTC'
+		);
+
+		for ( const item of [ sanitized.summary, sanitized.data[ 0 ] ] ) {
+			expect( item ).toMatchObject( { orders_no: 2 } );
+			expect( item ).not.toHaveProperty( 'refunds' );
+			expect( item ).not.toHaveProperty( 'orders_value_gross' );
+		}
+		expect( sanitized.meta ).toBe( meta );
+	} );
+
+	it( 'keeps the cents of the coupon amount', () => {
+		const { summary } = sanitizeReportOrdersResponse(
+			{ summary: { ...( row( '1', '10' ) as object ), coupons: '12.50' }, data: [] } as never,
+			'UTC'
+		);
+
+		expect( summary.coupons ).toBe( 12.5 );
+	} );
 } );

@@ -114,7 +114,8 @@ const BOOKINGS_SHARE = 0.28;
 // Fewer sessions start a booking, and more of those finish, so the bookings funnel reads differently.
 const BOOKINGS_FUNNEL_RATES = { cart: 0.07, checkout: 0.62, purchase: 0.7 };
 
-export type WooReportMockState = 'error' | 'error-retryable' | 'loading' | 'empty';
+export type WooReportMockState =
+	'error' | 'error-retryable' | 'loading' | 'empty' | 'needs-connection';
 
 export type WooReportPath = ( typeof WOO_REPORT_PATHS )[ keyof typeof WOO_REPORT_PATHS ];
 
@@ -152,6 +153,13 @@ function forcedResponse( requestPath: string ): Promise< unknown > | undefined {
 			return Promise.resolve(
 				requestPath.startsWith( WC_REST_PATH ) ? [] : { summary: {}, data: [] }
 			);
+		}
+		if ( state === 'needs-connection' ) {
+			return Promise.reject( {
+				code: 'needs_connection',
+				message: 'Connect this site to WordPress.com to see this report.',
+				data: { status: 503 },
+			} );
 		}
 		if ( state === 'error-retryable' ) {
 			return Promise.reject( {

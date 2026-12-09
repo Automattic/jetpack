@@ -13,16 +13,20 @@ import {
 	type DataFormat,
 	type ReportResult,
 } from '@automattic/jetpack-premium-analytics-sdk';
+import { __ } from '@wordpress/i18n';
 import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
+import { isConnectToUnlockError, type ReportMeta } from '../reports/fetch-report';
 import styles from './report-metric-chart.module.css';
 
 /** What the chart reads from a report's rows and summary. */
 type Report = {
 	summary?: Record< string, unknown >;
 	data?: Array< { date_start: string } >;
+	/** The source's own list of the fields it cannot serve; a field missing from the summary alone is not unsupported. */
+	meta?: Pick< ReportMeta, 'unsupportedFields' >;
 };
 
 type ReportMetricChartProps = {
@@ -47,7 +51,7 @@ type ReportMetricChartProps = {
  * One metric of a report over time, with the previous period when the report compares.
  *
  * @param {ReportMetricChartProps} props - The component props.
- * @return {JSX.Element} The chart, or the loading, error or empty state of its report.
+ * @return {JSX.Element} The chart, or the loading, error, empty or unavailable state of its report.
  */
 export function ReportMetricChart( {
 	report,
@@ -64,6 +68,27 @@ export function ReportMetricChart( {
 	const { hasComparison, timezone, periodStarts } = report;
 	const { reportParams } = useWidgetRootContext();
 	const openBucket = useOpenChartBucket( reportParams.interval );
+	// The queries keep the previous range's rows on screen, so a failure only shows without them.
+	const hasFailed = report.isError && ! report.hasData;
+	// `hasData` counts the comparison period too, while the error is the primary request's.
+	const needsConnection = report.isError && ! primary && isConnectToUnlockError( report.error );
+	const isUnsupported = !! primary?.meta?.unsupportedFields.includes( field );
+	let unavailable: { description: string } | undefined;
+	if ( needsConnection ) {
+		unavailable = {
+			description: __(
+				'Connect Jetpack to WordPress.com to see this data.',
+				'jetpack-woocommerce-stats-pkg'
+			),
+		};
+	} else if ( isUnsupported ) {
+		unavailable = {
+			description: __(
+				'This data isn’t available from your store’s data source.',
+				'jetpack-woocommerce-stats-pkg'
+			),
+		};
+	}
 
 	const metrics = useMemo(
 		() => [
@@ -97,9 +122,9 @@ export function ReportMetricChart( {
 			<WidgetState
 				isLoading={ report.isLoading }
 				isFetching={ report.isFetching }
-				// The queries keep the previous range's rows on screen, so an error only shows without them.
-				isError={ report.isError && ! report.hasData }
-				isEmpty={ ! primary?.data?.length }
+				isError={ hasFailed && ! needsConnection }
+				isEmpty={ !! unavailable || ! primary?.data?.length }
+				empty={ unavailable }
 				error={ describeError( report.error, {
 					retryDescription: errorText,
 					onRetry: report.refetch,

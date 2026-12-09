@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Orders over time: Read from the site's report source, and show a field that source can't serve as unavailable instead of 0.

@@ -25,6 +25,10 @@ export type OrdersOverTimeAttributes = {
 type OrdersOverTimeRenderAttributes = OrdersOverTimeAttributes &
 	Partial< ReportParamsFieldAttributes >;
 
+const FIELD = 'orders_no';
+// Follows the site's report source, and names the one field the chart reads.
+const REQUEST = { provider: 'auto', reportFields: [ FIELD ] };
+
 const countLabel = ( count: number ) =>
 	/* translators: %s: number of orders. */
 	_n( '%s Order', '%s Orders', count, 'jetpack-woocommerce-stats-pkg' );
@@ -41,9 +45,9 @@ function OrdersOverTime( { chartType }: { chartType?: ChartDisplayChartType } ) 
 
 	return (
 		<ReportMetricChart
-			report={ useReportOrders( reportParams ) }
+			report={ useReportOrders( reportParams, REQUEST ) }
 			chartType={ chartType }
-			field="orders_no"
+			field={ FIELD }
 			label={ __( 'Orders', 'jetpack-woocommerce-stats-pkg' ) }
 			countLabel={ countLabel }
 			dataFormat={ { type: 'number' } }
