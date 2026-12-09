@@ -13,7 +13,6 @@
 /packages/**                                             production-exclude
 /tsconfig.json                                           production-exclude
 /build/**/*.map                                          production-exclude
-/src/**/test/**                                          production-exclude
 /src/**/*.ts                                             production-exclude
 /src/**/*.tsx                                            production-exclude
 /src/**/*.jsx                                            production-exclude
@@ -30,3 +29,6 @@
 /src/**/*.js                                             production-exclude
 /src/widgets/**/*.js                                     !production-exclude
 /src/customizer/**/*.js                                  !production-exclude
+
+# Keep last, so the re-includes above don't ship test files.
+/src/**/test/**                                          production-exclude
