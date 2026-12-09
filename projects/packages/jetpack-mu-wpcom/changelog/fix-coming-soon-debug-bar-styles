@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Coming Soon: Keep the Debug Bar stylesheet, so its panel no longer prints unstyled on the page.
