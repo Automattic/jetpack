@@ -84,7 +84,7 @@ class WPCOM_Feature_Upgrades {
 	);
 
 	/**
-	 * Send a feature's upgrade to the WordPress.com plans that include it, or offer none when no plan does.
+	 * Send a feature's upgrade to the WordPress.com plans that include it, or offer none for a feature in `UNSOLD_FEATURES`.
 	 *
 	 * A site that has the feature keeps Jetpack's own manage link; a site that can't buy a plan gets an empty `url`, which offers nothing.
 	 *

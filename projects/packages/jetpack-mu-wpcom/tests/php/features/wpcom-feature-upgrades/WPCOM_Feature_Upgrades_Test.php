@@ -146,14 +146,14 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A feature no WordPress.com plan includes offers no upgrade and no Jetpack plans.
+	 * A feature WordPress.com doesn't sell offers no upgrade and no Jetpack plans.
 	 *
 	 * @dataProvider provide_unsold_features
 	 *
 	 * @param string $slug The My Jetpack feature slug.
 	 */
 	#[DataProvider( 'provide_unsold_features' )]
-	public function test_feature_upgrade_offers_nothing_for_features_no_plan_includes( $slug ) {
+	public function test_feature_upgrade_offers_nothing_for_unsold_features( $slug ) {
 		$upgrade = WPCOM_Feature_Upgrades::filter_feature_upgrade( array( 'name' => 'Jetpack' ), $slug, false );
 
 		$this->assertSame( '', $upgrade['url'] );
@@ -174,7 +174,7 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Data provider for the features no WordPress.com plan includes.
+	 * Data provider for the features WordPress.com doesn't sell.
 	 *
 	 * @return array[]
 	 */
