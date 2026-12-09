@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\PremiumAnalytics;
 
+require_once __DIR__ . '/class-report-data-policy.php';
+
 /**
  * Represents a dashboard section.
  *
@@ -152,6 +154,23 @@ final class Dashboard_Section {
 	private $notice = null;
 
 	/**
+	 * What the data of the section's reports allows: a report data policy, a callable returning
+	 * one, or null for no limit.
+	 *
+	 * @since $$next-version$$
+	 * @var array|callable|null
+	 */
+	private $data_policy = null;
+
+	/**
+	 * The copy beside what the policy locks, by dimension, or a callable returning it.
+	 *
+	 * @since $$next-version$$
+	 * @var array|callable|null
+	 */
+	private $upsell = null;
+
+	/**
 	 * Availability flag or callback; null when the registration declared none.
 	 *
 	 * @var bool|callable|null
@@ -263,6 +282,28 @@ final class Dashboard_Section {
 	}
 
 	/**
+	 * Returns the section's report data policy, resolved for this request.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return array|null The policy the client reads, or null when the section sets no limit.
+	 */
+	public function get_data_policy() {
+		return Report_Data_Policy::resolve( $this->data_policy, $this );
+	}
+
+	/**
+	 * Returns the copy beside what the section's policy locks, resolved for this request.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return array|null The copy by dimension, or null when there is none.
+	 */
+	public function get_upsell() {
+		return Report_Data_Policy::resolve_upsell( $this->upsell, $this );
+	}
+
+	/**
 	 * Returns the widget types the section's inserter offers on top of its default layout, run
 	 * through the insertable-types filter.
 	 *
@@ -367,6 +408,14 @@ final class Dashboard_Section {
 
 		if ( array_key_exists( 'notice', $args ) ) {
 			$this->notice = $args['notice'];
+		}
+
+		if ( array_key_exists( 'data_policy', $args ) ) {
+			$this->data_policy = $args['data_policy'];
+		}
+
+		if ( array_key_exists( 'upsell', $args ) ) {
+			$this->upsell = $args['upsell'];
 		}
 
 		if ( array_key_exists( 'is_available', $args ) ) {

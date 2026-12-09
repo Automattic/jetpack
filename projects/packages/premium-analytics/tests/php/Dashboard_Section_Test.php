@@ -99,6 +99,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 		remove_all_filters( DASHBOARD_INSERTABLE_WIDGET_TYPES_FILTER );
 		delete_option( Enablement_Setting::ENABLED_OPTION );
 		delete_option( DASHBOARD_FIRST_VISIT_OPTION );
+		unset( $_GET['page'], $GLOBALS['current_screen'] );
 
 		if ( null !== $this->available_modules_filter ) {
 			remove_filter( 'jetpack_get_available_standalone_modules', $this->available_modules_filter );
@@ -1499,6 +1500,42 @@ class Dashboard_Section_Test extends BaseTestCase {
 			array( 'traffic' ),
 			inject_dashboard_sections_script_data( array() )['premium_analytics']['plan_date_limited_sections']
 		);
+	}
+
+	/**
+	 * The dashboard gets the policy of each section that declares one, and no other screen resolves it.
+	 */
+	public function test_section_data_policies_reach_the_dashboard_for_the_sections_that_declare_one() {
+		$this->enable_every_section();
+
+		$handed  = null;
+		$section = register_dashboard_section(
+			DASHBOARD_NAME,
+			'other/store',
+			array(
+				'data_policy' => static function ( $section ) use ( &$handed ) {
+					$handed = $section;
+
+					return array( 'period' => 'P30D' );
+				},
+				'upsell'      => array(
+					'period' => array( 'description' => 'See more.' ),
+				),
+			)
+		);
+		register_dashboard_section( DASHBOARD_NAME, 'other/open', array( 'upsell' => array( 'period' => array( 'description' => 'See more.' ) ) ) );
+
+		$this->assertArrayNotHasKey( 'section_data_policies', inject_dashboard_sections_script_data( array() )['premium_analytics'] );
+		$this->assertNull( $handed );
+
+		$_GET['page'] = Analytics::MENU_PAGE_SLUG;
+		set_current_screen( 'toplevel_page_' . Analytics::MENU_PAGE_SLUG );
+
+		$this->assertSame(
+			'{"store":{"data_policy":{"period":[{"last":{"days":30}}]},"upsell":{"period":{"description":"See more.","support_url":"","upgrade_url":""}}}}',
+			wp_json_encode( inject_dashboard_sections_script_data( array() )['premium_analytics']['section_data_policies'], JSON_UNESCAPED_SLASHES )
+		);
+		$this->assertSame( $section, $handed );
 	}
 
 	/**
