@@ -66,14 +66,14 @@ describe( 'limitStatsDateSearch', () => {
 		expect( limited ).not.toHaveProperty( 'step' );
 	} );
 
-	it( 'moves a window a data policy leaves outside its history', () => {
+	it( 'moves a window a data policy leaves outside its period', () => {
 		const requested = {
 			preset: 'last-90-days',
 			from: '2026-07-18',
 			to: '2026-10-15',
 			interval: 'day',
 		};
-		const policy = datePolicyFromDataPolicy( { history: { days: 30 } }, 'UTC' );
+		const policy = datePolicyFromDataPolicy( { period: [ { last: { days: 30 } } ] }, 'UTC' );
 
 		expect( limitStatsDateSearch( requested, policy, { requested } ) ).toMatchObject( {
 			preset: 'last-30-days',

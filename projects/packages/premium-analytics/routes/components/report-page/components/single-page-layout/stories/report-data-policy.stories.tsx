@@ -5,10 +5,13 @@ import {
 	datePolicyFromDataPolicy,
 	ReportScopeProvider,
 	reportScopeFromDatePolicy,
-	type LockableInterval,
 	type ReportDataPolicy,
 } from '@jetpack-premium-analytics/data';
-import { reportingTimeZone } from '@jetpack-premium-analytics/datetime';
+import {
+	INTERVAL_TYPES,
+	reportingTimeZone,
+	type IntervalType,
+} from '@jetpack-premium-analytics/datetime';
 import { Stack } from '@jetpack-premium-analytics/externals';
 import { useMemo } from '@wordpress/element';
 // eslint-disable-next-line no-restricted-imports -- Story only: no product bundle imports this file.
@@ -26,9 +29,19 @@ import type { Meta, StoryObj } from '@storybook/react';
 
 applyFixtureSiteSettings();
 
+// The windows the client reads, by the `period` a consumer would declare for them.
+const PERIODS = {
+	'No limit': undefined,
+	P7D: [ { last: { days: 7 } } ],
+	P30D: [ { last: { days: 30 } } ],
+	P90D: [ { last: { days: 90 } } ],
+	P12M: [ { last: { months: 12 } } ],
+	'2026-01-01/..': [ { from: '2026-01-01' } ],
+} satisfies Record< string, ReportDataPolicy[ 'period' ] >;
+
 type ReportDataPolicyStoryArgs = {
-	historyDays: number;
-	intervalsLocked: LockableInterval[];
+	period: keyof typeof PERIODS;
+	intervals: IntervalType[];
 	comparison: boolean;
 	upsellDescription: string;
 	upgradeUrl: string;
@@ -42,8 +55,8 @@ type ReportDataPolicyStoryArgs = {
  * @return The page, with the policy beside the report scope that reflects it.
  */
 function ReportDataPolicyStory( {
-	historyDays,
-	intervalsLocked,
+	period,
+	intervals,
 	comparison,
 	upsellDescription,
 	upgradeUrl,
@@ -57,16 +70,16 @@ function ReportDataPolicyStory( {
 	const controls = useMemo( () => buildControlFields( null ), [] );
 	const policy = useMemo< ReportDataPolicy >(
 		() => ( {
-			...( historyDays > 0 && { history: { days: historyDays } } ),
-			...( intervalsLocked.length > 0 && { intervals: { locked: intervalsLocked } } ),
+			...( PERIODS[ period ] && { period: PERIODS[ period ] } ),
+			...( intervals.length < INTERVAL_TYPES.length && { intervals } ),
 			...( ! comparison && { comparison: false as const } ),
 		} ),
-		[ historyDays, intervalsLocked, comparison ]
+		[ period, intervals, comparison ]
 	);
 	const upsell = useMemo(
 		() =>
 			upsellDescription
-				? { history: { description: upsellDescription, supportUrl, upgradeUrl } }
+				? { period: { description: upsellDescription, supportUrl, upgradeUrl } }
 				: {},
 		[ upsellDescription, supportUrl, upgradeUrl ]
 	);
@@ -104,7 +117,7 @@ const meta: Meta< typeof ReportDataPolicyStory > = {
 			description: {
 				component:
 					'A report page that reflects a data policy, which says what the data of a report ' +
-					'offers: its history, its intervals and its comparison. ' +
+					'allows: its period, its intervals and its comparison. ' +
 					'`datePolicyFromDataPolicy()` turns it into a date policy, ' +
 					'`reportScopeFromDatePolicy()` puts that in the report scope, and the controls ' +
 					'read it from there. This page draws no interval control, so its locked ' +
@@ -113,26 +126,29 @@ const meta: Meta< typeof ReportDataPolicyStory > = {
 		},
 	},
 	args: {
-		historyDays: 30,
-		intervalsLocked: [],
+		period: 'P30D',
+		intervals: [ ...INTERVAL_TYPES ],
 		comparison: false,
 		upsellDescription: 'See more than the last 30 days of this report. <link>Learn more</link>',
 		upgradeUrl: 'https://example.com/plans',
 		supportUrl: 'https://example.com/support',
 	},
 	argTypes: {
-		historyDays: {
-			control: { type: 'radio', labels: { 0: 'No limit' } },
-			options: [ 0, 7, 30, 90, 365 ],
-			description: '`history.days`: how many days of data there are, today included.',
+		period: {
+			control: { type: 'radio' },
+			options: Object.keys( PERIODS ),
+			description:
+				'`period`: the days that can be analyzed, as a consumer declares them in ISO 8601. The policy below shows the windows the client reads.',
 		},
-		intervalsLocked: {
+		intervals: {
 			control: { type: 'inline-check' },
-			options: [ 'week', 'month', 'quarter', 'year' ],
-			description: '`intervals.locked`: the intervals withheld.',
+			options: [ ...INTERVAL_TYPES ],
+			description:
+				'`intervals`: the intervals the data groups by. All of them checked declares no list.',
 		},
 		comparison: {
-			description: '`comparison`: off declares `false`, which withholds the comparison.',
+			description:
+				'`comparison`: off declares `false`, which withholds the comparison. A declared `period` withholds it too.',
 		},
 		upsellDescription: {
 			description:
@@ -153,5 +169,5 @@ type Story = StoryObj< typeof meta >;
 export const ThirtyDays: Story = {};
 
 export const NoLimits: Story = {
-	args: { historyDays: 0, comparison: true },
+	args: { period: 'No limit', comparison: true },
 };
