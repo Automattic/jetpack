@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+VideoPress: Only let a post authorize the private videos shown on its own page.

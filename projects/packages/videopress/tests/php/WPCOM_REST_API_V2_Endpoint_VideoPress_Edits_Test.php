@@ -44,6 +44,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Edits_Test extends BaseTestCase {
 				'post_author'    => $owner_id,
 			)
 		);
+		update_post_meta( $post_id, 'videopress_guid', 'AbCd1234' );
 		// WorDBless does not emulate the resolver's meta query.
 		set_transient( 'videopress_get_post_id_by_guid_AbCd1234', $post_id, HOUR_IN_SECONDS );
 		wp_cache_delete( 'get_post_by_guid_AbCd1234', 'videopress' );

@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Modules: Return false when activating the firewall on multisite leaves it off.

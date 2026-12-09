@@ -92,6 +92,7 @@ describe( 'ChaptersControl', () => {
 					description: 'Intro prose.',
 				} }
 				setAttributes={ setAttributes }
+				description="Intro prose."
 			/>
 		);
 
@@ -112,13 +113,18 @@ describe( 'ChaptersControl', () => {
 		] );
 	} );
 
-	it( 'stays disabled until the video has both a guid and an attachment id', async () => {
+	it.each( [
+		[ 'the video has no attachment id', { guid: 'abc123', title: 'Test video' }, '' ],
+		[ 'the block has no description to start from', { guid: 'abc123', id: 42 }, null ],
+		[ 'the description is missing', { guid: 'abc123', id: 42 }, undefined ],
+	] )( 'stays disabled when %s', async ( _, attributes, description ) => {
 		const user = userEvent.setup();
 
 		render(
 			<ChaptersControl
-				attributes={ { guid: 'abc123', title: 'Test video' } }
+				attributes={ attributes }
 				setAttributes={ jest.fn() }
+				description={ description }
 			/>
 		);
 
@@ -128,24 +134,30 @@ describe( 'ChaptersControl', () => {
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'passes the attachment id and privacy through so the modal can save and authenticate', async () => {
-		const user = userEvent.setup();
+	it.each( [
+		[ 'an empty description', '' ],
+		[ 'the given description', 'Loaded' ],
+	] )(
+		'passes the attachment id, privacy and %s, not the attribute, through to the modal',
+		async ( _, description ) => {
+			const user = userEvent.setup();
 
-		render(
-			<ChaptersControl
-				attributes={ { guid: 'abc123', id: 42, isPrivate: true } }
-				setAttributes={ jest.fn() }
-			/>
-		);
+			render(
+				<ChaptersControl
+					attributes={ { guid: 'abc123', id: 42, isPrivate: true, description: 'Stored' } }
+					setAttributes={ jest.fn() }
+					description={ description }
+				/>
+			);
 
-		await user.click( screen.getByText( 'Manage chapters' ) );
+			await user.click( screen.getByText( 'Manage chapters' ) );
 
-		const dialog = screen.getByRole( 'dialog', { name: 'Manage chapters' } );
-		expect( dialog ).toHaveAttribute( 'data-is-private', 'true' );
-		expect( dialog ).toHaveAttribute( 'data-attachment-id', '42' );
-		// An unset description reaches the modal as an empty string.
-		expect( dialog ).toHaveAttribute( 'data-description', '' );
-	} );
+			const dialog = screen.getByRole( 'dialog', { name: 'Manage chapters' } );
+			expect( dialog ).toHaveAttribute( 'data-is-private', 'true' );
+			expect( dialog ).toHaveAttribute( 'data-attachment-id', '42' );
+			expect( dialog ).toHaveAttribute( 'data-description', description );
+		}
+	);
 
 	describe( 'chapters editor gate', () => {
 		it( 'renders nothing when the chapters editor is off', () => {
@@ -155,6 +167,7 @@ describe( 'ChaptersControl', () => {
 				<ChaptersControl
 					attributes={ { guid: 'abc123', id: 42, title: 'Test video' } }
 					setAttributes={ jest.fn() }
+					description=""
 				/>
 			);
 
@@ -170,6 +183,7 @@ describe( 'ChaptersControl', () => {
 				<ChaptersControl
 					attributes={ { guid: 'abc123', id: 42, title: 'Test video' } }
 					setAttributes={ jest.fn() }
+					description=""
 				/>
 			);
 
@@ -183,6 +197,7 @@ describe( 'ChaptersControl', () => {
 				<ChaptersControl
 					attributes={ { guid: 'abc123', id: 42, title: 'Test video' } }
 					setAttributes={ jest.fn() }
+					description=""
 				/>
 			);
 

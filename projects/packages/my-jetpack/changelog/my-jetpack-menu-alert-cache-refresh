@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Only refresh the cached menu alerts when an administrator loads them.

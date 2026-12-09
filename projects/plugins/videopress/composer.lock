@@ -1902,7 +1902,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/videopress",
-                "reference": "46e024bc0c8ed1e0f18f5f4dfa01f2f70171845b"
+                "reference": "e8af84542892b1e2f9af53a1f9cb2d8626727710"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1916,6 +1916,7 @@
             },
             "require-dev": {
                 "automattic/jetpack-premium-analytics": "@dev",
+                "automattic/jetpack-seo": "@dev",
                 "automattic/jetpack-test-environment": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "brain/monkey": "^2.6.2",

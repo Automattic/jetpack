@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Flag comment backup reads as Sync reads.

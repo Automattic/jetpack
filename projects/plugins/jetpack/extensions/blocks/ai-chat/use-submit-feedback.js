@@ -3,14 +3,16 @@
  */
 import apiFetch from '@wordpress/api-fetch';
 import { useState } from '@wordpress/element';
+import getApiPath from './get-api-path';
 
 export default function useSubmitFeedback( blogType, blogId ) {
 	const [ isSubmittingFeedback, setIsSubmittingFeedback ] = useState( false );
 	const [ feedbackError, setFeedbackError ] = useState( false );
 	const submitFeedback = async ( feedbackData, cacheKey ) => {
-		let path = `/wpcom/v2/jetpack-search/ai/rank?cache_key=${ cacheKey }`;
-		if ( blogType === 'wpcom' ) {
-			path = `/wpcom/v2/sites/${ blogId }/jetpack-search/ai/rank?cache_key=${ cacheKey }`;
+		const path = getApiPath( blogType, blogId, 'rank', { cache_key: cacheKey } );
+		if ( ! path ) {
+			setFeedbackError( true );
+			return;
 		}
 
 		setIsSubmittingFeedback( true );

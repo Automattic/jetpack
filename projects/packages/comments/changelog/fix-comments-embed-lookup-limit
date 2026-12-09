@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Show at most two embeds per comment, and limit how many embeds a page view looks up from their providers.

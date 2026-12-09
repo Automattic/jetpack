@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Gravatar Profile widget: Only allow choosing users who belong to the current site.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Subscriptions: Only send comment subscriptions to WordPress.com for posts that are publicly viewable.

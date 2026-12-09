@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Upcoming Events: Skip events with unsupported dates or repeat rules so the rest of the calendar still shows.

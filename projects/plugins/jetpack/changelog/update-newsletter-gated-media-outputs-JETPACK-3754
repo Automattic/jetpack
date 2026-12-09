@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Newsletter: Keep the media of subscriber-only and paywalled posts out of feeds, podcast feeds, sitemaps, sharing buttons, Top Posts, VideoPress playlist lists and the posts API.

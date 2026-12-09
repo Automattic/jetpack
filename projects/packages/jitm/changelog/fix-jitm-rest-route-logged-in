@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Require a logged-in user to fetch messages from the REST API.

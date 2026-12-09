@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Forms: Fix Image Select option captions when a field ID or option letter contains special characters.

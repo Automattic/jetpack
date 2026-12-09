@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+bbPress: Show private topic and reply details, such as poster IP addresses, only to the author and forum moderators in WordPress.com API responses.

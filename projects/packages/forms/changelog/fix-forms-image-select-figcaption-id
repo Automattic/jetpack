@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Image Select field: Fix option captions when a field ID or option letter contains special characters.

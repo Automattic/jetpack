@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Flag immediate full sync sends and single object requests as Sync reads.

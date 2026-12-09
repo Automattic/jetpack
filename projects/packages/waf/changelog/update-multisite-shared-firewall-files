@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Multisite: Use the main site's firewall settings for the firewall files a multisite network shares.

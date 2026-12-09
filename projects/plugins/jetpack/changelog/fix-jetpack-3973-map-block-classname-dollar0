@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Map block: Render custom class names and map styles containing `$` or `\` characters correctly.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Reader: Only prefill a repost when starting a new post.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Shortcodes: Keep the surrounding text when converting pasted embed codes, and convert longer ones.

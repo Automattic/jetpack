@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Sharing: Prevent a malformed block comment in post content from slowing down page loads when Jetpack looks for an Open Graph image.

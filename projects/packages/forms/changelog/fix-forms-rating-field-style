@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Rating field: Keep style values inside the style attribute.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Forms: Only send responses to webhook, Post to URL and Salesforce destinations when the form's signed token says which post it is on.
