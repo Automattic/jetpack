@@ -204,6 +204,12 @@ class Search_Abilities_Test extends Search_TestCase {
 				'jetpack_search_experience_unavailable',
 				403,
 			),
+			'inline after the plan lost Search'    => array(
+				array( 'supports_search' => false ),
+				array( 'experience' => Module_Control::EXPERIENCE_INLINE ),
+				'not_supported',
+				403,
+			),
 		);
 	}
 
@@ -217,6 +223,7 @@ class Search_Abilities_Test extends Search_TestCase {
 	 */
 	#[DataProvider( 'provide_refused_updates' )]
 	public function test_update_settings_refuses_without_changing_anything( array $plan_info, array $input, string $code, int $status ): void {
+		self::register();
 		update_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY, $plan_info );
 
 		$result = self::execute_ability( 'jetpack-search/update-settings', $input );

@@ -42,6 +42,16 @@ class Search_Abilities extends Registrar {
 	);
 
 	/**
+	 * HTTP statuses for the dashboard handler's errors that carry none, which would otherwise read as server errors.
+	 */
+	const ERROR_STATUSES = array(
+		'site_offline'           => 503,
+		'connection_required'    => 403,
+		'not_supported'          => 403,
+		'search_module_inactive' => 400,
+	);
+
+	/**
 	 * {@inheritDoc}
 	 */
 	protected static function enabled_by_default(): bool {
@@ -259,6 +269,13 @@ class Search_Abilities extends Registrar {
 			}
 		}
 
+		// Before WordPress 7.2 ability input isn't sanitized, so "false" arrives as a string and the handler's (bool) cast reads it as true.
+		foreach ( $input as $key => $value ) {
+			if ( 'experience' !== $key ) {
+				$input[ $key ] = rest_sanitize_boolean( $value );
+			}
+		}
+
 		$before = self::read_values( $controller );
 
 		$request = new WP_REST_Request( 'POST', '/' . REST_Controller::$namespace . '/search/settings' );
@@ -267,6 +284,10 @@ class Search_Abilities extends Registrar {
 
 		$result = $controller->update_settings( $request );
 		if ( is_wp_error( $result ) ) {
+			$code = $result->get_error_code();
+			if ( isset( self::ERROR_STATUSES[ $code ] ) && null === $result->get_error_data() ) {
+				$result->add_data( array( 'status' => self::ERROR_STATUSES[ $code ] ) );
+			}
 			return $result;
 		}
 

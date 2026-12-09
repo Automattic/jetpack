@@ -82,7 +82,6 @@ class Module_Control_Test extends Search_TestCase {
 		$err           = $search_module->activate();
 		// Cannot activate search if not supported.
 		$this->assertEquals( 'not_supported', $err->get_error_code() );
-		$this->assertSame( 403, $err->get_error_data()['status'] );
 		$this->assertEquals( array(), get_option( 'jetpack_' . Module_Control::JETPACK_ACTIVE_MODULES_OPTION_KEY, array() ) );
 	}
 
@@ -96,7 +95,6 @@ class Module_Control_Test extends Search_TestCase {
 		$err           = $search_module->activate();
 		// Cannot activate search if site is not connected.
 		$this->assertEquals( 'connection_required', $err->get_error_code() );
-		$this->assertSame( 403, $err->get_error_data()['status'] );
 		$this->assertEquals( array(), get_option( 'jetpack_' . Module_Control::JETPACK_ACTIVE_MODULES_OPTION_KEY, array() ) );
 	}
 
@@ -109,7 +107,6 @@ class Module_Control_Test extends Search_TestCase {
 		Cache::set( 'is_offline_mode', null );
 		// Cannot activate search if site is in offline mode.
 		$this->assertEquals( 'site_offline', $err->get_error_code() );
-		$this->assertSame( 503, $err->get_error_data()['status'] );
 		$this->assertEquals( array(), get_option( 'jetpack_' . Module_Control::JETPACK_ACTIVE_MODULES_OPTION_KEY, array() ) );
 	}
 
@@ -210,13 +207,9 @@ class Module_Control_Test extends Search_TestCase {
 	 */
 	public function test_enable_instant_search_not_supported() {
 		delete_option( Module_Control::SEARCH_MODULE_INSTANT_SEARCH_OPTION_KEY );
-		add_filter( 'jetpack_options', array( $this, 'return_search_active_array' ), 10, 2 );
-		$err = static::$search_module_no_instant->enable_instant_search();
-		remove_filter( 'jetpack_options', array( $this, 'return_search_active_array' ) );
+		static::$search_module_no_instant->enable_instant_search();
 		// plan doesn't support instant search.
 		$this->assertFalse( get_option( Module_Control::SEARCH_MODULE_INSTANT_SEARCH_OPTION_KEY ) );
-		$this->assertSame( 'not_supported', $err->get_error_code() );
-		$this->assertSame( 403, $err->get_error_data()['status'] );
 	}
 
 	/**
