@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Tests: Sign test requests with the auth parameters in the request URI.
+
+

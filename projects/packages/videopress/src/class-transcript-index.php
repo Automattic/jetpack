@@ -680,7 +680,7 @@ class Transcript_Index {
 	}
 
 	/**
-	 * Transcripts are as visible as the video: anyone for a public video on a public site, members otherwise.
+	 * Transcripts are as visible as the video: whoever the player would let watch it.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return bool|WP_Error
@@ -694,13 +694,20 @@ class Transcript_Index {
 	}
 
 	/**
-	 * Whether the current visitor may read a video's transcript: anyone for a public video, members otherwise.
+	 * Whether the current visitor may read a video's transcript. It asks the player's own
+	 * access check, with no embedding post, so a private, paywalled or filtered video's
+	 * text stays with the people who may watch it outside any post.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 * @return bool
 	 */
 	public static function can_read_transcript( $attachment_id ) {
-		return current_user_can( 'read' ) || self::is_public_video( $attachment_id );
+		// blog_public 0 only discourages search engines; -1 is a private site, closed to visitors without read.
+		if ( '-1' === (string) get_option( 'blog_public', '1' ) && ! current_user_can( 'read' ) ) {
+			return false;
+		}
+		$guid = Channel::guid( (int) $attachment_id );
+		return '' !== $guid && Access_Control::instance()->is_current_user_authed_for_video( $guid, 0 );
 	}
 
 	/**
@@ -709,9 +716,6 @@ class Transcript_Index {
 	 * @return int[]
 	 */
 	private static function hidden_transcript_ids() {
-		if ( current_user_can( 'read' ) ) {
-			return array();
-		}
 		$ids = array_map(
 			'intval',
 			get_posts(
@@ -731,27 +735,10 @@ class Transcript_Index {
 			array_filter(
 				$ids,
 				function ( $id ) {
-					return ! self::is_public_video( $id );
+					return ! self::can_read_transcript( $id );
 				}
 			)
 		);
-	}
-
-	/**
-	 * Whether a video can be watched by anyone.
-	 *
-	 * @param int $attachment_id Attachment ID.
-	 * @return bool
-	 */
-	public static function is_public_video( $attachment_id ) {
-		$meta    = wp_get_attachment_metadata( (int) $attachment_id );
-		$privacy = is_array( $meta ) ? ( $meta['videopress']['privacy_setting'] ?? $meta['videopress']['is_private'] ?? null ) : null;
-		$private = 1 === (int) $privacy || true === $privacy;
-		if ( ! $private && 2 === (int) $privacy ) {
-			$private = (bool) get_option( 'videopress_private_enabled_for_site', false );
-		}
-		// blog_public 0 only discourages search engines; -1 is a private site.
-		return ! $private && '-1' !== (string) get_option( 'blog_public', '1' );
 	}
 
 	/**

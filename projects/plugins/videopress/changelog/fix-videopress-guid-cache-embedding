@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Private videos: Only let a post authorize the videos shown on its own page.

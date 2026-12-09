@@ -80,6 +80,12 @@ if ( ! function_exists( 'jetpack_matt_random_redirect' ) ) {
 			$post_type = 'post';
 		}
 
+		// The raw query below skips the access checks a post type relies on, so only pick from types visitors can browse and search.
+		$post_type_object = get_post_type_object( $post_type );
+		if ( ! $post_type_object || ! is_post_type_viewable( $post_type_object ) || $post_type_object->exclude_from_search ) {
+			return;
+		}
+
 		$where[]      = 'p.post_type = %s';
 		$where_args[] = $post_type;
 
