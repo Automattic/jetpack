@@ -58,4 +58,30 @@ describe( 'TermRulesField', () => {
 		act( () => mockChipSelect.onValueChange?.( [ { value: '5', label: 'Featured' } ] ) );
 		expect( onChange ).toHaveBeenCalledWith( 'post_tag', { ids: [ 5 ] } );
 	} );
+
+	it( 'names the row after another taxonomy and describes its terms without that name', async () => {
+		render(
+			<TermRulesField
+				taxonomy={ {
+					slug: 'genre',
+					restBase: 'genres',
+					hierarchical: true,
+					name: 'Genres',
+					allItems: 'All Genres',
+					searchItems: 'Search Genres',
+				} }
+				mode="exclude"
+				ids={ [] }
+				readOnly={ false }
+				onChange={ jest.fn() }
+			/>
+		);
+
+		expect( screen.getByRole( 'group', { name: 'Genres' } ) ).toBeInTheDocument();
+		await expect(
+			screen.findByText(
+				'Posts with any of these terms or their child terms are left out. Leave empty to leave none out.'
+			)
+		).resolves.toBeInTheDocument();
+	} );
 } );
