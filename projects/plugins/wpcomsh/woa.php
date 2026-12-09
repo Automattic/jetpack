@@ -532,18 +532,18 @@ function wpcomsh_woa_post_process_ensure_protect_key() {
 		}
 
 		$protect->get_protect_key();
-		$key = get_site_option( 'jetpack_protect_key' );
+		if ( get_site_option( 'jetpack_protect_key' ) ) {
+			return;
+		}
+		$reason = 'key-not-stored';
 	} catch ( Throwable ) {
-		$key = false;
-	}
-
-	if ( $key ) {
-		return;
+		$reason = 'provisioning-threw';
 	}
 
 	$message = 'Failed to provision a Jetpack Login Protection key after site setup.';
 	WP_CLI::warning( $message );
-	WPCOMSH_Log::unsafe_direct_log( 'wp wpcomsh: ' . $message );
+	WPCOMSH_Log::unsafe_direct_log( 'wp wpcomsh: ' . $message, array( 'reason' => $reason ) );
 }
-add_action( 'wpcomsh_woa_post_transfer', 'wpcomsh_woa_post_process_ensure_protect_key' );
-add_action( 'wpcomsh_woa_post_reset', 'wpcomsh_woa_post_process_ensure_protect_key' );
+// Request the key before another callback can end the CLI command.
+add_action( 'wpcomsh_woa_post_transfer', 'wpcomsh_woa_post_process_ensure_protect_key', 5 );
+add_action( 'wpcomsh_woa_post_reset', 'wpcomsh_woa_post_process_ensure_protect_key', 5 );

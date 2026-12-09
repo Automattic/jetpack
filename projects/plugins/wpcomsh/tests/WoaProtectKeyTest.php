@@ -28,9 +28,14 @@ class WoaProtectKeyTest extends WP_UnitTestCase {
 		require_once dirname( __DIR__ ) . '/woa.php';
 
 		$callback = 'wpcomsh_woa_post_process_ensure_protect_key';
-		$this->assertNotFalse( has_action( 'wpcomsh_woa_post_transfer', $callback ) );
-		$this->assertNotFalse( has_action( 'wpcomsh_woa_post_reset', $callback ) );
+		$this->assertSame( 5, has_action( 'wpcomsh_woa_post_transfer', $callback ) );
+		$this->assertSame( 5, has_action( 'wpcomsh_woa_post_reset', $callback ) );
 		$this->assertFalse( has_action( 'wpcomsh_woa_post_clone', $callback ) );
+
+		// @phan-suppress-next-line PhanUndeclaredClassReference -- The Protect plugin can supply the class in integration runs.
+		if ( class_exists( Brute_Force_Protection::class, false ) ) {
+			$this->markTestSkipped( 'The issuer test double requires the real WAF class to be unloaded.' );
+		}
 
 		$http_attempts = 0;
 		add_filter(
@@ -42,7 +47,7 @@ class WoaProtectKeyTest extends WP_UnitTestCase {
 			PHP_INT_MIN
 		);
 
-		// The wpcomsh test suite runs without the Jetpack plugin and WP-CLI.
+		// Replace the issuer so each outcome can be tested without contacting the service.
 		$protect = new class() {
 			/** @var int Number of calls to the issuer. */
 			public static $requests = 0;
@@ -88,9 +93,13 @@ class WoaProtectKeyTest extends WP_UnitTestCase {
 		};
 		class_alias( get_class( $cli ), 'WP_CLI' );
 
-		$logger = $this->createMock( WPCOMSH_Log::class );
-		$logger->expects( $this->exactly( 2 ) )->method( 'log' )
-			->with( 'wp wpcomsh: Failed to provision a Jetpack Login Protection key after site setup.', array() );
+		$logs   = array();
+		$logger = $this->createStub( WPCOMSH_Log::class );
+		$logger->method( 'log' )->willReturnCallback(
+			static function ( $message, $extra ) use ( &$logs ) {
+				$logs[] = array( $message, $extra );
+			}
+		);
 		( new ReflectionProperty( WPCOMSH_Log::class, 'instance' ) )->setValue( null, $logger );
 
 		$jetpack = array( 'jetpack/jetpack.php' );
@@ -142,5 +151,13 @@ class WoaProtectKeyTest extends WP_UnitTestCase {
 			);
 		}
 		$this->assertSame( 0, $http_attempts );
+		$log_message = 'wp wpcomsh: Failed to provision a Jetpack Login Protection key after site setup.';
+		$this->assertSame(
+			array(
+				array( $log_message, array( 'reason' => 'key-not-stored' ) ),
+				array( $log_message, array( 'reason' => 'provisioning-threw' ) ),
+			),
+			$logs
+		);
 	}
 }

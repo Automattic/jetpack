@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Fix repeated Login Protection math questions after Atomic transfers and resets.
+Prevent repeated Login Protection math questions on newly transferred or reset Atomic sites.
