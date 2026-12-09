@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Fix the default share image picker not opening when you reach SEO from another Jetpack page.

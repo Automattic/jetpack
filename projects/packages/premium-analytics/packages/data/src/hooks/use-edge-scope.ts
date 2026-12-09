@@ -21,13 +21,13 @@ type EdgeReport = {
  * @param params - The report params, scoped to a post by `post_id`.
  * @return The params to query with, and whether the post's path is known.
  */
-export function useEdgeScope( params: ReportParams ) {
+export function useEdgeScope< TParams extends ReportParams >( params: TParams ) {
 	const postId = toPostId( params.post_id );
 	const isPostScoped = postId > 0;
 	// The post page header reads the same query, so this is served from its cache.
 	const post = useStatsPost( { postId, fields: [ 'post' ] }, { enabled: isPostScoped } );
 	const url = toEdgePath( post.data?.post?.permalink );
-	const scopedParams: EdgeScopeParams = url ? { ...params, url } : params;
+	const scopedParams: TParams & EdgeScopeParams = url ? { ...params, url } : params;
 
 	return {
 		params: scopedParams,

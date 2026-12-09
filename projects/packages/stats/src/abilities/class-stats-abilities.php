@@ -10,6 +10,7 @@
 namespace Automattic\Jetpack\Stats\Abilities;
 
 use Automattic\Jetpack\Stats\Plan_Window;
+use Automattic\Jetpack\Stats\Post_Access;
 use Automattic\Jetpack\Stats\Settings;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use Automattic\Jetpack\Status\Host;
@@ -1794,20 +1795,6 @@ class Stats_Abilities extends Registrar {
 	}
 
 	/**
-	 * Whether the current user may open a post on the site, which Stats access alone does not say: it can go to any role.
-	 *
-	 * @param mixed $post The post, or whatever get_post() returned.
-	 * @return bool
-	 */
-	private static function can_open_post( $post ): bool {
-		// A type with no page of its own, like a form response, maps `read_post` to plain `read` once published.
-		if ( ! $post instanceof \WP_Post || ! is_post_type_viewable( $post->post_type ) ) {
-			return false;
-		}
-		return is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID );
-	}
-
-	/**
 	 * Execute: get-post-views.
 	 *
 	 * @param array|null $input Input matching the ability's input_schema.
@@ -1837,7 +1824,7 @@ class Stats_Abilities extends Registrar {
 		}
 
 		// WPCOM answers an unknown post with the same generic failure as an outage.
-		if ( ! self::can_open_post( get_post( $post_id ) ) ) {
+		if ( ! Post_Access::can_open( get_post( $post_id ) ) ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'post_not_found',
 				__( 'No post exists with that post_id.', 'jetpack-stats-pkg' ),
@@ -1892,7 +1879,7 @@ class Stats_Abilities extends Registrar {
 		$utm_param = isset( $input['utm_param'] ) && in_array( $input['utm_param'], self::UTM_PARAMS, true ) ? $input['utm_param'] : self::UTM_PARAMS[0];
 		$post      = get_post( $post_id );
 		// WPCOM answers an unknown post with zeros, which would read as a post nobody saw.
-		if ( ! self::can_open_post( $post ) ) {
+		if ( ! Post_Access::can_open( $post ) ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'post_not_found',
 				__( 'No post exists with that post_id.', 'jetpack-stats-pkg' ),
@@ -2473,7 +2460,7 @@ class Stats_Abilities extends Registrar {
 		$max     = self::clamp_int( $input['max'] ?? 10, 1, 100, 10 );
 		$post    = get_post( $post_id );
 		// WPCOM answers an unknown post with zeros, which would read as an email nobody opened.
-		if ( ! self::can_open_post( $post ) ) {
+		if ( ! Post_Access::can_open( $post ) ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'post_not_found',
 				__( 'No post exists with that post_id.', 'jetpack-stats-pkg' ),
@@ -2729,7 +2716,7 @@ class Stats_Abilities extends Registrar {
 			return $outside;
 		}
 		$video = get_post( $video_id );
-		if ( ! self::can_open_post( $video ) || 'attachment' !== $video->post_type ) {
+		if ( ! Post_Access::can_open( $video ) || 'attachment' !== $video->post_type ) {
 			return new WP_Error(
 				self::ERROR_PREFIX . 'video_not_found',
 				__( 'No video exists with that video_id.', 'jetpack-stats-pkg' ),

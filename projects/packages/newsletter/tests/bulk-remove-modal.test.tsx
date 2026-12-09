@@ -97,6 +97,22 @@ describe( 'BulkRemoveModal', () => {
 		expect( confirmButton() ).toHaveTextContent( /^Remove 15,000 subscribers$/ );
 	} );
 
+	it.each( [
+		[ 'all', wholeList, 1 ],
+		[ 'matching', filtered, 0 ],
+	] )(
+		'says paid subscribers are not refunded only when paid subscriptions are cancelled (%s)',
+		( scope, query, matches ) => {
+			renderModal( { scope: scope as 'all' | 'matching', query } );
+
+			expect(
+				screen.queryAllByText( 'Paid subscribers lose access and are not refunded.', {
+					exact: false,
+				} )
+			).toHaveLength( matches );
+		}
+	);
+
 	it( 'does not start until the count is typed', async () => {
 		renderModal();
 
@@ -253,17 +269,23 @@ describe( 'BulkRemoveModal', () => {
 		}
 	);
 
-	it( 'keeps the CSV button in place after a download, so focus is not lost', () => {
-		const open = jest.spyOn( window, 'open' ).mockImplementation( () => null );
-		renderModal();
+	it.each( [
+		[ 'all', [], null ],
+		[ 'matching', [ 'free' ], 'gmail' ],
+	] as const )(
+		'links the %s scope to a CSV of the subscribers it removes',
+		( scope, filters, search ) => {
+			renderModal( { scope, query: filtered } );
 
-		const button = screen.getByRole( 'button', { name: 'download all your subscribers as a CSV' } );
-		fireEvent.click( button );
+			const href = screen
+				.getByRole( 'link', { name: /downloading these subscribers as a CSV/ } )
+				.getAttribute( 'href' );
 
-		expect( open ).toHaveBeenCalled();
-		expect( screen.getByRole( 'button', { name: 'Download it again' } ) ).toBe( button );
-		open.mockRestore();
-	} );
+			const params = new URL( href ?? '' ).searchParams;
+			expect( params.getAll( 'filters[]' ) ).toEqual( filters );
+			expect( params.get( 'search' ) ).toBe( search );
+		}
+	);
 
 	it( 'asks again when the list changed since the dialog opened', async () => {
 		mockMutateAsync.mockRejectedValue( {

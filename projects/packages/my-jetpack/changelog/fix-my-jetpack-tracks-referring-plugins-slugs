@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Analytics: Report connected plugins by slug in Tracks events.

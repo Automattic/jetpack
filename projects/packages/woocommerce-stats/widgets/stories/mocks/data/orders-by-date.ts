@@ -9,6 +9,15 @@ import {
 	money,
 	type ReportBucket,
 } from './interval-buckets';
+import { requestedFilterValues } from './request-filters';
+
+/** The share of orders a `fulfillment_status` filter for fulfilled orders leaves; the rest are unfulfilled. */
+const FULFILLED_SHARE = 0.72;
+
+/** Orders awaiting payment, as a share of the orders the report counts when no `status` filter names them. */
+const PENDING_SHARE = 0.12;
+
+const PENDING_STATUS = 'wc-pending';
 
 /** Which bucket of a window has no orders, as a share of its length. */
 const EMPTY_BUCKET_SHARE = 1 / 3;
@@ -16,7 +25,7 @@ const EMPTY_BUCKET_SHARE = 1 / 3;
 /** The shortest window with room for a zero-order bucket beside buckets that have orders. */
 const MIN_BUCKETS_WITH_EMPTY = 3;
 
-type OrderTotals = {
+export type OrderTotals = {
 	orders: number;
 	items: number;
 	gross: number;
@@ -28,7 +37,7 @@ type OrderTotals = {
 	paidNet: number;
 };
 
-const NO_ORDERS: OrderTotals = {
+export const NO_ORDERS: Readonly< OrderTotals > = {
 	orders: 0,
 	items: 0,
 	gross: 0,
@@ -81,7 +90,7 @@ function totalsFor( bucket: ReportBucket ): OrderTotals {
 	};
 }
 
-const addTotals = ( left: OrderTotals, right: OrderTotals ): OrderTotals => ( {
+export const addTotals = ( left: OrderTotals, right: OrderTotals ): OrderTotals => ( {
 	orders: left.orders + right.orders,
 	items: left.items + right.items,
 	gross: left.gross + right.gross,
@@ -117,6 +126,39 @@ const scaleTotals = ( totals: OrderTotals, share: number ): OrderTotals => ( {
 } );
 
 /**
+ * A bucket's totals with its pending orders added. They are unpaid and not yet refunded, so the
+ * paid figures and the refunds stay as they were.
+ *
+ * @param {OrderTotals} totals - The totals the report counts without pending orders.
+ * @return {OrderTotals} The totals with pending orders.
+ */
+const withPendingOrders = ( totals: OrderTotals ): OrderTotals => ( {
+	...addTotals( totals, scaleTotals( totals, PENDING_SHARE ) ),
+	refunds: totals.refunds,
+	paidOrders: totals.paidOrders,
+	paidNet: totals.paidNet,
+} );
+
+/**
+ * The share of the store's volume a request's `fulfillment_status` filter leaves.
+ *
+ * @param {URLSearchParams} query - The request's query params.
+ * @return {number} The share, 1 when the request has no such filter.
+ */
+function fulfillmentShare( query: URLSearchParams ): number {
+	const statuses = requestedFilterValues( query, 'fulfillment_status' );
+
+	const namesFulfilled = statuses.includes( 'fulfilled' );
+	const namesUnfulfilled = statuses.some( status => status !== 'fulfilled' );
+
+	if ( namesFulfilled === namesUnfulfilled ) {
+		return 1;
+	}
+
+	return namesFulfilled ? FULFILLED_SHARE : 1 - FULFILLED_SHARE;
+}
+
+/**
  * One row of the orders report, in the string-valued shape the live endpoint sends.
  *
  * @param {OrderTotals}            totals - The period's totals.
@@ -150,11 +192,33 @@ function toRawRow( totals: OrderTotals, bounds: Record< string, string > ) {
 }
 
 /**
+ * The order totals of a window's buckets, one of them with no orders once the window is long
+ * enough to hold one.
+ *
+ * @param {ReportBucket[]} buckets - The window's buckets, oldest first.
+ * @param {number}         [share] - Share of the store's volume the totals cover. Defaults to 1.
+ * @return {OrderTotals[]} The totals of each bucket, in bucket order.
+ */
+export function orderTotalsFor( buckets: ReportBucket[], share = 1 ): OrderTotals[] {
+	const hasEmptyBucket = buckets.length >= MIN_BUCKETS_WITH_EMPTY;
+	const emptyBucket = Math.floor( buckets.length * EMPTY_BUCKET_SHARE );
+
+	return buckets.map( ( bucket, index ) => {
+		if ( hasEmptyBucket && index === emptyBucket ) {
+			return NO_ORDERS;
+		}
+		const bucketTotals = totalsFor( bucket );
+
+		return share === 1 ? bucketTotals : scaleTotals( bucketTotals, share );
+	} );
+}
+
+/**
  * The orders-by-date report of a window: one row per interval bucket, every figure derived from
  * the window alone, plus one bucket with no orders once the window is long enough to hold one.
  * Only the shipped story windows read lower in the comparison period; an arbitrary pair does not.
  *
- * @param {URLSearchParams} query           - The request's query params (`from`, `to`, `interval`).
+ * @param {URLSearchParams} query           - The request's query params (`from`, `to`, `interval`, `filters`).
  * @param {object}          [options]       - Report options.
  * @param {number}          [options.share] - Share of the store's volume the report covers. Defaults to 1.
  * @return {unknown} The raw report response.
@@ -164,16 +228,9 @@ export function buildOrdersByDateResponse(
 	{ share = 1 }: { share?: number } = {}
 ): unknown {
 	const buckets = bucketsForWindow( query );
-	const hasEmptyBucket = buckets.length >= MIN_BUCKETS_WITH_EMPTY;
-	const emptyBucket = Math.floor( buckets.length * EMPTY_BUCKET_SHARE );
-	const totals = buckets.map( ( bucket, index ) => {
-		if ( hasEmptyBucket && index === emptyBucket ) {
-			return NO_ORDERS;
-		}
-		const bucketTotals = totalsFor( bucket );
-
-		return share === 1 ? bucketTotals : scaleTotals( bucketTotals, share );
-	} );
+	const requested = orderTotalsFor( buckets, share * fulfillmentShare( query ) );
+	const includesPending = requestedFilterValues( query, 'status' ).includes( PENDING_STATUS );
+	const totals = includesPending ? requested.map( withPendingOrders ) : requested;
 
 	return {
 		data: buckets.map( ( bucket, index ) =>

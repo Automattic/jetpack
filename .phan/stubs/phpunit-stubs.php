@@ -1,6 +1,6 @@
 <?php
 /**
- * Stubs automatically generated from PHPUnit 12.5.45
+ * Stubs automatically generated from PHPUnit 12.5.47
  * using the definition file `tools/stubs/phpunit-stub-defs.php` in the Jetpack monorepo.
  *
  * Do not edit this directly! Run tools/stubs/update-stubs.sh to regenerate it.
@@ -6372,6 +6372,7 @@ abstract class Assert
     }
     /**
      * @throws ExpectationFailedException
+     * @phan-assert finite-float|int $actual
      */
     final public static function assertFinite(mixed $actual, string $message = ''): void
     {
@@ -7947,6 +7948,7 @@ function assertNotNull(mixed $actual, string $message = '', ...$func_get_args): 
 }
 /**
  * @throws ExpectationFailedException
+ * @phan-assert finite-float|int $actual
  * @no-named-arguments
  * @see Assert::assertFinite
  */
