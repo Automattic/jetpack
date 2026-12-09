@@ -687,15 +687,19 @@ class REST_Controller {
 
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'post':
-				return $this->wpcom_stats->get_post_views(
-					intval( $req->get_param( 'resource_id' ) ),
-					$req->get_params()
+				return $this->remove_hidden_posts(
+					$this->wpcom_stats->get_post_views(
+						intval( $req->get_param( 'resource_id' ) ),
+						$req->get_params()
+					)
 				);
 
 			case 'video':
-				return $this->wpcom_stats->get_video_details(
-					intval( $req->get_param( 'resource_id' ) ),
-					$req->get_params()
+				return $this->remove_hidden_posts(
+					$this->wpcom_stats->get_video_details(
+						intval( $req->get_param( 'resource_id' ) ),
+						$req->get_params()
+					)
 				);
 
 			default:
