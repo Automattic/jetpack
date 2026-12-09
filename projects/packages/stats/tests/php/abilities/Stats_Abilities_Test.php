@@ -741,6 +741,8 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			array(
 				'get_top_posts'     => self::days_fixture( 'postviews', array( $row( $private, 90 ), $row( $public, 40 ) ) ),
 				'get_email_summary' => array( 'posts' => array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+				'get_utm_views'     => array( 'top_utm_values' => array( 'email' => 130 ) ),
+				'get_utm_top_posts' => array( 'top_posts' => array( $row( $private, 90 ), $row( $public, 40 ) ) ),
 			) + self::overview_responses()
 		);
 		wp_set_current_user(
@@ -766,11 +768,20 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'max'  => 1,
 			)
 		);
+		$utm         = Stats_Abilities::get_top_content(
+			array(
+				'type'      => 'utm',
+				'utm_param' => 'utm_source',
+				'max'       => 2,
+				'expand'    => true,
+			)
+		);
 		$overview    = Stats_Abilities::get_site_overview();
 		$emails      = Stats_Abilities::get_email_stats();
 
 		$this->assertSame( array( $public ), array_column( $top_content['items'], 'id' ) );
 		$this->assertTrue( $top_one['truncated'], 'a hidden row still shows WordPress.com had more' );
+		$this->assertSame( array( $public ), array_column( $utm['items'][0]['children'], 'id' ) );
 		$this->assertSame( $public, $overview['top_post']['id'] );
 		$this->assertSame( array( $public ), array_column( $emails['posts'], 'id' ) );
 	}
