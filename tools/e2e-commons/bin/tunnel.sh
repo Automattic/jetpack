@@ -103,12 +103,14 @@ function health_check() {
 
 function up() {
 	local retry_count=0
-	local max_retries=1
+	local max_retries=3
 	
 	while [ $retry_count -le $max_retries ]; do
 		if [ $retry_count -gt 0 ]; then
-			log "Waiting 30 seconds before retry..."
-			sleep 30
+			# Back off linearly: trycloudflare.com answers bursts of quick tunnel requests with HTTP 429.
+			local retry_wait=$((retry_count * 30))
+			log "Waiting $retry_wait seconds before retry..."
+			sleep $retry_wait
 			log "Retrying tunnel setup (attempt $((retry_count + 1))/$((max_retries + 1)))..."
 		fi
 

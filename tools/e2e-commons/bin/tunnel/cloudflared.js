@@ -25,13 +25,18 @@ export default class CloudflaredProvider extends TunnelManager {
 			let tunnelUrl = '';
 			let resolved = false;
 
+			// cloudflared prints the URL before the edge serves it; until a connection registers, requests get HTTP 530.
 			const onData = data => {
 				const output = data.toString();
 				console.log( output );
 
 				const urlMatch = output.match( /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/ );
-				if ( urlMatch && ! resolved ) {
+				if ( urlMatch && ! tunnelUrl ) {
 					tunnelUrl = urlMatch[ 0 ];
+					console.log( `Cloudflare tunnel URL assigned: ${ tunnelUrl }` );
+				}
+
+				if ( tunnelUrl && ! resolved && output.includes( 'Registered tunnel connection' ) ) {
 					console.log( `Cloudflare tunnel started: ${ tunnelUrl }` );
 
 					this.storeUrl( tunnelUrl );
@@ -53,7 +58,7 @@ export default class CloudflaredProvider extends TunnelManager {
 
 			cloudflaredProcess.on( 'exit', code => {
 				console.log( `Cloudflared process exited with code ${ code }` );
-				if ( ! resolved && code !== 0 ) {
+				if ( ! resolved ) {
 					reject( new Error( `Cloudflared exited with code ${ code }` ) );
 				}
 			} );
