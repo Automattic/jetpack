@@ -13,6 +13,7 @@ import { useMainFeatures } from '../my-jetpack-tab-panel/features/use-main-featu
 import { FallbackSettings } from './fallback-settings';
 import { entrySettings, moduleSettings } from './registry';
 import styles from './styles.module.scss';
+import { useSettingsPanelTracking } from './use-settings-panel-tracking';
 import type { KeyboardEvent } from 'react';
 
 /**
@@ -30,14 +31,16 @@ export function SettingsPanel() {
 		modules && Object.hasOwn( modules, slug ) ? modules[ slug as keyof typeof modules ] : undefined;
 	const Settings = $module && moduleSettings[ slug ];
 	const { settings_entries: entries } = useMainFeatures();
-	// A settings entry needs no module, so it does not wait for the modules to load.
-	const entry = $module ? undefined : entries?.find( item => item.slug === slug );
+	// A settings entry needs no module, so it does not wait for the modules to load. One the plan
+	// lacks has no settings to read: its route refuses the request.
+	const entry = $module ? undefined : entries?.find( item => item.slug === slug && ! item.upgrade );
 	const EntrySettings =
 		entry && Object.hasOwn( entrySettings, slug ) ? entrySettings[ slug ] : undefined;
 	const headingId = useId();
 	const headingRef = useRef< HTMLHeadingElement >( null );
 	const rootRef = useRef< HTMLElement >( null );
 	const openerRef = useRef< HTMLElement | null >( null );
+	const { trackPanelClose } = useSettingsPanelTracking( slug );
 
 	const onClose = useCallback( () => {
 		type NavigateOptions = Parameters< typeof navigate >[ 0 ];
@@ -73,11 +76,17 @@ export function SettingsPanel() {
 	const onKeyDown = useCallback(
 		( event: KeyboardEvent< HTMLElement > ) => {
 			if ( event.key === 'Escape' && ! event.defaultPrevented ) {
+				trackPanelClose( 'escape' );
 				onClose();
 			}
 		},
-		[ onClose ]
+		[ onClose, trackPanelClose ]
 	);
+
+	const onCloseButton = useCallback( () => {
+		trackPanelClose( 'close-button' );
+		onClose();
+	}, [ onClose, trackPanelClose ] );
 
 	// Jetpack's own verdict, which covers offline mode, a missing connection or owner, and the plan.
 	const availability = $module ? getModuleAvailability( $module ) : undefined;
@@ -141,7 +150,7 @@ export function SettingsPanel() {
 						variant="minimal"
 						tone="neutral"
 						size="compact"
-						onClick={ onClose }
+						onClick={ onCloseButton }
 					/>
 				</Stack>
 				{ body }

@@ -1,8 +1,8 @@
 import { LoadingPlaceholder } from '@automattic/jetpack-components';
-import { getUserConnectionUrl } from '@automattic/jetpack-connection';
 import { __, sprintf } from '@wordpress/i18n';
 import { Button, ButtonLink, Link, Switch } from '@wordpress/ui';
 import { useCallback } from 'react';
+import { featuresFrom, getConnectUrl } from '../../../utils/connect-url';
 import { getProtectPageUrl } from '../../../utils/protect-page';
 import { leavePageFor } from '../../../utils/reload-page';
 import { isSettingsConsolidationEnabled } from '../../../utils/settings-consolidation';
@@ -16,7 +16,7 @@ import {
 	reloadToTurnOn,
 } from './connect-resume';
 import { UpgradeButton } from './feature-paid';
-import { getFeatureManageUrl, getForcedReason, offersConnect } from './feature-state';
+import { getFeatureManageUrl, getForcedReason, isPlanLocked, offersConnect } from './feature-state';
 import { useFeaturesTracking } from './features-tracking-context';
 import styles from './styles.module.scss';
 import { useFeaturePlugin } from './use-main-features';
@@ -34,7 +34,8 @@ export function useAccountConnection() {
 
 	return useCallback(
 		( state: FeatureState, origin: FeatureActionOrigin, action: ConnectionStartAction ) => {
-			tracking?.trackConnectionStart( state, origin, action );
+			const from = featuresFrom( state.feature.slug );
+			tracking?.trackConnectionStart( state, origin, action, from );
 			// Installing or activating Jetpack from a module's card is the first step of turning that
 			// module on, so the return finishes it. Another plugin's Install has already turned it on.
 			const remembers = action === 'connect' || state.control.kind === 'install-jetpack';
@@ -43,7 +44,7 @@ export function useAccountConnection() {
 				undefined,
 				intent ? { [ CONNECT_INTENT_PARAM ]: intent } : {}
 			);
-			leavePageFor( getUserConnectionUrl( { redirect_url: returnUrl } ) );
+			leavePageFor( getConnectUrl( from, returnUrl ) );
 		},
 		[ tracking ]
 	);
@@ -90,6 +91,54 @@ function PluginToggle( { state, origin, plugin, isOn, name, describedby }: Plugi
 			aria-label={ getSwitchLabel( isOn, name ) }
 			aria-describedby={ describedby }
 		/>
+	);
+}
+
+type PlanLockedActionProps = {
+	state: FeatureState;
+	describedby?: string;
+};
+
+/**
+ * The control the plan would bring, disabled and off, with the host's Upgrade beside it.
+ *
+ * A plan-driven feature has no switch of its own, so a switch stands in: it reads like every
+ * other card's control, and says the feature is off.
+ *
+ * @param {PlanLockedActionProps} props             - The component props.
+ * @param {FeatureState}          props.state       - Live state for the feature.
+ * @param {string}                props.describedby - Id of the element saying why it is disabled.
+ * @return The rendered component.
+ */
+function PlanLockedAction( { state, describedby }: PlanLockedActionProps ) {
+	const { name } = state.feature;
+
+	return (
+		<>
+			{ state.settingsEntry ? (
+				<Button
+					variant="minimal"
+					size="compact"
+					disabled
+					aria-label={ sprintf(
+						/* translators: %s is the feature name. */
+						__( 'Configure %s', 'jetpack-my-jetpack' ),
+						name
+					) }
+					aria-describedby={ describedby }
+				>
+					{ __( 'Configure', 'jetpack-my-jetpack' ) }
+				</Button>
+			) : (
+				<Switch
+					checked={ false }
+					disabled
+					aria-label={ getSwitchLabel( false, name ) }
+					aria-describedby={ describedby }
+				/>
+			) }
+			<UpgradeButton state={ state } asLink />
+		</>
 	);
 }
 
@@ -205,6 +254,10 @@ export function FeatureAction( { state, describedby, origin = 'card' }: FeatureA
 
 	if ( offersConnect( state ) ) {
 		return <ConnectButton state={ state } origin={ origin } />;
+	}
+
+	if ( isPlanLocked( state ) ) {
+		return <PlanLockedAction state={ state } describedby={ describedby } />;
 	}
 
 	switch ( control.kind ) {
@@ -330,6 +383,7 @@ type ConnectButtonProps = {
 	state: FeatureState;
 	origin: FeatureActionOrigin;
 	buttonRef?: Ref< HTMLButtonElement >;
+	disabled?: boolean;
 };
 
 /**
@@ -339,9 +393,10 @@ type ConnectButtonProps = {
  * @param {FeatureState}       props.state     - Live state for the feature.
  * @param {string}             props.origin    - Which control this is.
  * @param {Ref}                props.buttonRef - Ref to the button, for a caller that moves focus to it.
+ * @param {boolean}            props.disabled  - Whether the button is disabled. It stays focusable, so keyboard focus is not lost.
  * @return The rendered component.
  */
-export function ConnectButton( { state, origin, buttonRef }: ConnectButtonProps ) {
+export function ConnectButton( { state, origin, buttonRef, disabled }: ConnectButtonProps ) {
 	const connectAccount = useAccountConnection();
 	const onClick = useCallback(
 		() => connectAccount( state, origin, 'connect' ),
@@ -353,6 +408,8 @@ export function ConnectButton( { state, origin, buttonRef }: ConnectButtonProps 
 			ref={ buttonRef }
 			variant="outline"
 			size="compact"
+			disabled={ disabled }
+			focusableWhenDisabled
 			onClick={ onClick }
 			aria-label={ sprintf(
 				/* translators: %s is the feature name. */

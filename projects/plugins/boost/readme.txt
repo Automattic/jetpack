@@ -2,10 +2,10 @@
 Contributors: automattic, xwp, adnan007, bjorsch, danwalmsley, davidlonjon, dilirity, donncha, ebinnion, exelero, jeherve, jpolakovic, karthikbhatb, kraftbj, lsarsfield, luchad0res, pyronaur, rheinardkorf, scruffian, thingalon, dlocc
 Donate link: https://automattic.com
 Tags: performance, speed, web vitals, critical css, cache
-Requires at least: 7.0
-Tested up to: 7.1
+Requires at least: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 4.8.2
+Stable tag: 4.10.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -191,51 +191,46 @@ If you run into compatibility issues, please do let us know. You can drop us a l
 4. Historical performance tracking with the upgraded plan.
 
 == Changelog ==
-### 4.8.2 - 2026-11-06
+### 4.10.0-beta - 2026-12-01
 #### Added
-- Connection: Add a Connected view to the Users page, show connection errors on the Connectors card, and transfer connection ownership to another administrator without leaving your site, with a note that moving a Jetpack plan is an additional step.
-- Dashboard: Add breadcrumbs linking to My Jetpack.
-- My Jetpack: Add an Available filter to the Features list, and recognize Jetpack Pro subscriptions, licenses and catalog offers while preserving existing plans.
-- Site Health: Add Jetpack connection details to the Info tab and the copied site info report.
+- Add a Defer Web Fonts module that loads theme fonts after the rest of the page, so text and images appear sooner.
 
 #### Changed
-- Activity Log: Show the connection error notice only when a connection error has been recorded.
-- Connection: Clarify connection, Offline Mode and ownership notices, confirm account disconnections and list the plugins that stop working, and show clearer errors and owner details on the Connectors card.
-- Dashboard: Show "Checking site speed…" while a speed test runs, and show "Run speed test" as an icon on screens 480px wide or narrower.
-- Getting Started: Send premium upgrades to the My Jetpack upgrade page, where a license key can also be redeemed.
-- Image Guide: Render the overlay with React; administrators now load WordPress's data and React scripts on the front end.
-- My Jetpack: Ask for a WordPress.com account only when something in use needs one, and leave plugins included in a bundle plan out of the menu notification badge.
-- My Jetpack: Connect accounts from the feature cards that need one, turn a module on once Install or Activate Jetpack finishes, open Modules links in Features, and restore the "Included in plan" view.
-- My Jetpack: List VaultPress Backup among the plans that include Activity Log history, and simplify the Search paid-plan wording.
-- My Jetpack: Show the avatar and connection status control in the headers of My Jetpack and the modern Boost dashboard, with access to connection and plan details.
-- My Jetpack: Simplify the Features tab with switches instead of status badges, flat cards and aligned notices, and show it in Offline Mode.
+- Abilities: Make Boost's abilities available to AI agents by default. Return false from the jetpack_wp_abilities_enabled filter to turn them off.
+- Abilities: write ability and schema descriptions as plain English for agents, and keep only labels translated.
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on.
+- Admin shell: Record one page view, not two, when the shell reopens Boost at another page.
+- Admin shell: Record the page view again when the shell shows the Boost page again.
+- Call the header's connection panel and its button "Jetpack Connection", without repeating it in the button's name during a connection error.
+- Dashboard: Load the Boost page faster by skipping the plan features lookup when your plan hasn't changed.
+- Dashboard: Switch between My Jetpack and the Boost dashboard without a page load.
+- My Jetpack: Remove the Features link from the footer, since the header already links to it.
+- Safe Mode: Show the Jetpack Safe Mode admin bar item while the choice is still pending, style it on the front end of the site too, and have it open My Jetpack from Jetpack pages that can't show the Safe Mode screen.
 - Update package dependencies.
 
-#### Deprecated
-- Dashboard: Deprecate the filter that restores the legacy dashboard, which will be removed in a future release.
+#### Removed
+- Dashboard: Remove the legacy dashboard and the deprecated filter that restored it.
 
 #### Fixed
-- Accessibility: Announce the score history chart and a disabled Cornerstone Pages Save button correctly to screen readers, and show the selected history day's focus ring on any bar color.
-- Activity Log: Show an empty date picker on the free plan, instead of a date range it does not apply.
-- Cache cleanup: Prevent memory exhaustion when removing expired optimization data.
-- Concatenate: Improve loading of combined scripts and styles.
-- Concatenate: Improve minification reliability.
-- Concatenate JS: Fix scripts printed on their own failing to load on sites served from a custom port.
-- Connection: Fix reconnecting an account disconnecting other users, an empty Safe Mode window, owner names with characters like &, untranslated Connectors card text, and spurious Site Health connection failures.
-- Connection: Stop users who cannot set up the site connection from becoming the connection owner when the owner's connection is missing.
-- Critical CSS: Enable automatic regeneration after upgrading, reduce repeated styles, print after the page title, and reject generated CSS above 512 KiB with an error message.
-- Critical CSS: Keep generation running when the site returns an older status or a page never answers, and report a Regenerate that did not start or a request the site refused.
-- Dashboard: Fix "Something went wrong!" on WordPress 7.1 when the site data request fails, old scores in the header after a test started from My Jetpack, and oversized links in notices.
-- Footer: Show the Features link to administrators only.
-- Image CDN: Fix some images hosted on other sites failing to load when their file name ends in a size like -600x400.
-- Image Guide: Fix duplicate guides appearing after the guide is paused and resumed, and open popup links in separate new tabs.
-- LCP: Stop cropping optimized images when their box has a different shape, their URL has a query string, or their original file is offloaded or deleted, and size the image to its box when the theme sets `object-fit: cover`.
-- My Jetpack: Fetch a new speed score when the saved one is incomplete, and show the highest-priority notice first.
-- My Jetpack: Fix layout problems on the setup and connection screens and in the Help tab on narrow screens, scroll to the first Features results after filtering, and return to the previous tab from upgrade screens.
-- My Jetpack: Keep product switches, statuses and the Overview connection card in sync after changes, including failed changes, Beta or development plugin copies, and switching VideoPress off without Jetpack.
-- My Jetpack: Stop showing $0, NaN or $0.00 prices when prices cannot be loaded, and stop offering retired Security and Growth plans while preserving existing subscriptions.
-- Optimize LCP Images: Re-analyze cornerstone pages a few minutes after a template, Global Styles or Additional CSS change, show an error when a re-analysis can't start, and skip the analysis on a cornerstone page save when no results are stored.
-- Overview: Show grade ranges that match how the overall grade is calculated.
+- Announce the same connection status on the header's account button as in its panel, and read that status first when the panel opens from the keyboard.
+- Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode.
+- Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response.
+- Cornerstone Pages: Fix prerendering on sites that use a custom port.
+- Critical CSS: Speed up local generation for deeply nested stylesheets without cascade layers.
+- Critical CSS: Suggest regenerating after saving Global Styles or Additional CSS.
+- Format numbers in the site's full locale, so Traditional Chinese sites read 萬 instead of 万.
+- Keep disabled modules off when reactivating Boost.
+- My Jetpack: Don't install a product's plugin when plugin installs are turned off or the user can't install plugins.
+- My Jetpack: Explain why a Jetpack Pro license can't be activated on a site.
+- My Jetpack: Fix oversized text and buttons in notices.
+- My Jetpack: Fix the Learn more, Manage and Connect buttons on recommendation cards, which did nothing.
+- My Jetpack: Show the manual-install notice and disable the install buttons on product pricing pages when the site cannot install plugins.
+- Optimize LCP Images: Avoid re-analyzing cornerstone pages when the editor first loads for a theme.
+- Page Cache: Fix the Exceptions examples popover not closing with Escape or a click outside it.
+- Page Cache: Stop caching when disabled with WP-CLI and report deactivation failures.
+- Safe Mode: Show the WordPress.com address correctly instead of reversed after Safe Mode checks the connection again.
+- Safe Mode: Stop showing the Safe Mode screen to non-admins once an admin has chosen to stay in Safe Mode.
+- Send module status changes to WordPress.com right away.
 
 --------
 

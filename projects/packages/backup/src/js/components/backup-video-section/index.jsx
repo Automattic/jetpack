@@ -16,7 +16,11 @@ const BackupVideoSection = ( {
 	apiNonce,
 	registrationNonce,
 } ) => {
-	const { run: handleCheckoutWorkflow, hasCheckoutStarted } = useProductCheckoutWorkflow( {
+	const {
+		run: handleCheckoutWorkflow,
+		hasCheckoutStarted,
+		checkoutError,
+	} = useProductCheckoutWorkflow( {
 		productSlug: 'jetpack_backup_t1_yearly',
 		redirectUrl: 'admin.php?page=jetpack-backup',
 		siteProductAvailabilityHandler,
@@ -45,7 +49,7 @@ const BackupVideoSection = ( {
 		: getRegistrationErrorSummary( registrationError );
 
 	const buttonIsLoading = siteIsRegistering || userIsConnecting || hasCheckoutStarted;
-	const displayButtonError = Boolean( registrationError );
+	const displayButtonError = Boolean( registrationError || checkoutError );
 
 	return (
 		<div className="jp-backup-video-section">

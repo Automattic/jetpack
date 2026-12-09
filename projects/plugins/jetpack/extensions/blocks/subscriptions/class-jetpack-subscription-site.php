@@ -40,8 +40,61 @@ class Jetpack_Subscription_Site {
 	 * @return void
 	 */
 	public function handle_subscribe_block_placements() {
+		self::seed_missing_options(
+			array(
+				'jetpack_subscriptions_subscribe_post_end_enabled',
+				'jetpack_subscriptions_subscribe_navigation_enabled',
+			)
+		);
+
 		$this->handle_subscribe_block_post_end_placement();
 		$this->handle_subscribe_block_navigation_placement();
+	}
+
+	/**
+	 * Stores unset placement options as disabled, so they are autoloaded instead of queried on every request.
+	 *
+	 * @since 16.5
+	 *
+	 * @param string[] $option_names Option names.
+	 * @return void
+	 */
+	public static function seed_missing_options( $option_names ) {
+		// Only write from a back-end request, and never where a persistent cache already remembers the miss.
+		if (
+			wp_using_ext_object_cache()
+			|| ! ( is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) )
+		) {
+			return;
+		}
+
+		global $wpdb;
+		$missing = new \stdClass();
+		$seeded  = false;
+		foreach ( $option_names as $option_name ) {
+			if ( $missing !== get_option( $option_name, $missing ) ) {
+				continue;
+			}
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- add_option() can overwrite a concurrent enable.
+			$inserted = $wpdb->query(
+				$wpdb->prepare(
+					"INSERT IGNORE INTO $wpdb->options ( option_name, option_value, autoload ) VALUES ( %s, %s, %s )",
+					$option_name,
+					'0',
+					'yes'
+				)
+			);
+			if ( false !== $inserted ) {
+				wp_cache_delete( $option_name, 'options' );
+				$seeded = true;
+			}
+		}
+
+		if ( $seeded ) {
+			wp_cache_delete( 'notoptions', 'options' );
+			wp_cache_delete( 'alloptions', 'options' );
+		}
 	}
 
 	/**
@@ -163,7 +216,22 @@ class Jetpack_Subscription_Site {
 		add_filter(
 			'hooked_block_jetpack/subscriptions',
 			function ( $hooked_block, $hooked_block_type, $relative_position, $anchor_block ) {
+				if ( null === $hooked_block ) {
+					return null;
+				}
+
 				$is_navigation_anchor_block = isset( $anchor_block['blockName'] ) && $anchor_block['blockName'] === 'core/navigation';
+
+				if ( $is_navigation_anchor_block && $relative_position === 'last_child' && has_block( 'jetpack/subscriptions', serialize_blocks( $anchor_block['innerBlocks'] ?? array() ) ) ) {
+					// Empty output lets core still record this type in ignoredHookedBlocks when saving.
+					return array(
+						'blockName'    => null,
+						'attrs'        => array(),
+						'innerBlocks'  => array(),
+						'innerHTML'    => '',
+						'innerContent' => array(),
+					);
+				}
 
 				if ( $is_navigation_anchor_block ) {
 					$class_name = ( ! empty( $hooked_block['attrs'] ) && ! empty( $hooked_block['attrs']['className'] ) )

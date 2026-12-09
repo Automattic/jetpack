@@ -10,6 +10,8 @@ import useForcedOffReason from '../../hooks/use-forced-off-reason';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import useMyJetpackNavigate from '../../hooks/use-my-jetpack-navigate';
 import { connectionScreenRoute, getConnectUrl, productsFrom } from '../../utils/connect-url';
+import { hostSellsNothing } from '../../utils/host-sells-nothing';
+import { getStatusWithoutAccount, isAccountOptional } from '../../utils/status-without-account';
 import type { SecondaryButtonProps } from './secondary-button';
 import type { AdditionalAction } from './types';
 import type { MouseEvent } from 'react';
@@ -19,13 +21,15 @@ export type ProductStatusActionOptions = {
 	fixSiteConnectionHandler?: ( e: MouseEvent< HTMLButtonElement > ) => void;
 	tracksIdentifier?: `${ string }_${ string }`;
 	from?: string;
+	// Read Search and VideoPress as on or off when only an account is missing.
+	showStateWithoutAccount?: boolean;
 };
 
 /**
  * The action a product's card offers for its status.
  *
  * @param {JetpackModule}              slug      - The product slug.
- * @param {ProductStatusActionOptions} [options] - Label overrides, the site connection handler, the Tracks prefix and the connect links' `from`, `productsFrom( slug )` by default.
+ * @param {ProductStatusActionOptions} [options] - Label overrides, the site connection handler, the Tracks prefix, the connect links' `from` (`productsFrom( slug )` by default), and whether to skip the account Search and VideoPress don't need.
  * @return {{action: Partial<SecondaryButtonProps>, isBusy: boolean, forcedOffReason: string | null}} The action, whether it is busy, and why the host keeps the product off.
  */
 const useProductStatusAction = (
@@ -35,6 +39,7 @@ const useProductStatusAction = (
 		fixSiteConnectionHandler,
 		tracksIdentifier,
 		from,
+		showStateWithoutAccount = false,
 	}: ProductStatusActionOptions = {}
 ) => {
 	const {
@@ -45,11 +50,13 @@ const useProductStatusAction = (
 	const {
 		manageUrl,
 		purchaseUrl,
+		hostPurchaseUrl,
 		managePaidPlanPurchaseUrl,
 		renewPaidPlanPurchaseUrl,
-		status,
 		requiresUserConnection,
 	} = detail;
+	const skipsAccount = showStateWithoutAccount && isAccountOptional( detail );
+	const status = skipsAccount ? getStatusWithoutAccount( detail ) : detail.status;
 	const { siteIsRegistering, isRegistered, isUserConnected } = useMyJetpackConnection();
 	const isManageDisabled = ! manageUrl;
 	const { recordEvent } = useAnalytics();
@@ -80,7 +87,7 @@ const useProductStatusAction = (
 	 * Redirect only if connected
 	 */
 	const handleActivate = useCallback( () => {
-		if ( ( ! isRegistered || ! isUserConnected ) && requiresUserConnection ) {
+		if ( ( ! isRegistered || ( ! isUserConnected && ! skipsAccount ) ) && requiresUserConnection ) {
 			navigateToConnectionPage();
 			return;
 		}
@@ -94,6 +101,7 @@ const useProductStatusAction = (
 		activate,
 		isRegistered,
 		isUserConnected,
+		skipsAccount,
 		requiresUserConnection,
 		navigateToConnectionPage,
 		recordEvent,
@@ -133,11 +141,17 @@ const useProductStatusAction = (
 	}, [ slug, installStandalonePlugin, recordEvent, tracksIdentifier ] );
 
 	const action: Partial< SecondaryButtonProps > = useMemo( () => {
-		switch ( status ) {
+		// With nothing for sale, a product that would offer a plan gets the action of one the site has.
+		const offersPlan =
+			status === PRODUCT_STATUSES.CAN_UPGRADE || status === PRODUCT_STATUSES.NEEDS_PLAN;
+		const shownStatus =
+			offersPlan && hostSellsNothing( hostPurchaseUrl ) ? PRODUCT_STATUSES.ACTIVE : status;
+
+		switch ( shownStatus ) {
 			case PRODUCT_STATUSES.ABSENT: {
 				const buttonText = __( 'Learn more', 'jetpack-my-jetpack' );
 				return {
-					href: `#/add-${ slug }`,
+					href: hostPurchaseUrl || `#/add-${ slug }`,
 					variant: 'primary',
 					label: buttonText,
 					onClick: learnMoreHandler,
@@ -287,6 +301,7 @@ const useProductStatusAction = (
 		slug,
 		connectFrom,
 		purchaseUrl,
+		hostPurchaseUrl,
 		isManageDisabled,
 		manageUrl,
 		primaryActionOverride,

@@ -21,6 +21,7 @@ use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
 use Automattic\Jetpack\Plugin_Deactivation\Deactivation_Handler;
 use Automattic\Jetpack_Boost\Admin\Admin;
 use Automattic\Jetpack_Boost\Admin\Regenerate_Admin_Notice;
+use Automattic\Jetpack_Boost\Contracts\Sub_Feature;
 use Automattic\Jetpack_Boost\Data_Sync\Getting_Started_Entry;
 use Automattic\Jetpack_Boost\Lib\Analytics;
 use Automattic\Jetpack_Boost\Lib\Cleanup_Transients;
@@ -43,6 +44,7 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Page_Cache;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Page_Cache_Setup;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Settings;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Utils;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Storage\File_Storage;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\List_Cornerstone_Pages;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\List_LCP_Analysis;
@@ -208,23 +210,17 @@ class Jetpack_Boost {
 			jetpack_boost_minify_activation();
 		}
 
-		if ( ! get_option( 'jetpack_boost_page_cache_uri_keys' ) ) {
-			$home_url  = home_url();
-			$home_host = wp_parse_url( $home_url, PHP_URL_HOST );
-			if ( is_string( $home_host ) ) {
-				$home_port = wp_parse_url( $home_url, PHP_URL_PORT );
-				if ( is_int( $home_port ) ) {
-					$home_host .= ':' . $home_port;
-				}
-				( new Boost_Cache( new File_Storage( strtolower( $home_host ) ) ) )->delete_recursive( $home_url );
-			}
-			update_option( 'jetpack_boost_page_cache_uri_keys', 1, false );
-		}
+		delete_option( 'jetpack_boost_page_cache_uri_keys' );
 
 		$page_cache = new Module( new Page_Cache() );
 		if ( $page_cache->is_enabled() ) {
-			// Schedule the cronjob to preload the cache for Cornerstone Pages.
+			// Schedule the recurring preload first so a one-off from the purge cannot block it.
 			( new Cache_Preload() )->schedule_cornerstone_cronjob();
+		}
+
+		$home_host = Boost_Cache_Utils::get_home_host();
+		if ( false !== $home_host ) {
+			( new Boost_Cache( new File_Storage( $home_host ) ) )->delete_recursive( home_url() );
 		}
 
 		// Setup a cleanup job
@@ -301,7 +297,17 @@ class Jetpack_Boost {
 			! empty( $active_modules )
 			&& ( new Connection() )->is_connected()
 		) {
+			$available_modules = $modules_setup->get_available_modules_and_submodules();
 			foreach ( $active_modules as $module => $status ) {
+				if ( ! $status ) {
+					continue;
+				}
+
+				$module_instance = $available_modules[ $module ];
+				if ( $module_instance->feature instanceof Sub_Feature && empty( $module_instance->get_active_parent_modules() ) ) {
+					continue;
+				}
+
 				$modules_setup->on_module_status_update( $module, true );
 			}
 		}
@@ -410,7 +416,36 @@ class Jetpack_Boost {
 			)
 		);
 
+		add_action( 'added_option', array( $this, 'maybe_sync_module_status' ) );
+		add_action( 'updated_option', array( $this, 'maybe_sync_module_status' ) );
+		add_action( 'deleted_option', array( $this, 'maybe_sync_module_status' ) );
+
 		$jetpack_config->ensure( 'identity_crisis' );
+	}
+
+	/**
+	 * Queue a fresh `boost_modules` snapshot when a module status option changes.
+	 *
+	 * Sync sends callables only when something else triggers a send, so a toggle alone can leave WP.com stale.
+	 *
+	 * @param string $option Option name.
+	 */
+	public function maybe_sync_module_status( $option ) {
+		if ( ! str_starts_with( $option, Status::OPTION_PREFIX ) ) {
+			return;
+		}
+
+		// Deferred: some writes land before Sync's listener loads, and mapped modules change after the toggle.
+		add_action( 'shutdown', array( $this, 'sync_module_status' ) );
+	}
+
+	/**
+	 * Send the current module status map to WP.com.
+	 *
+	 * This skips Sync's callable checksum, so its next routine callables check may send the same map again.
+	 */
+	public function sync_module_status() {
+		do_action( 'jetpack_sync_callable', 'boost_modules', ( new Modules_Setup() )->get_status() );
 	}
 
 	/**

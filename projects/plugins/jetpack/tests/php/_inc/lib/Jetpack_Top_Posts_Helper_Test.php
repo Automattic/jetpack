@@ -31,6 +31,13 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 	const BLOG_ID = 1234;
 
 	/**
+	 * Published posts shared by every test; the tests only read them.
+	 *
+	 * @var int[]
+	 */
+	private static $post_pool = array();
+
+	/**
 	 * Post IDs listed in the faked Stats response.
 	 *
 	 * @var int[]
@@ -52,7 +59,16 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 	private $attached_media_calls = 0;
 
 	/**
-	 * Publishes posts and primes the Stats cache with a response listing them.
+	 * Publishes enough posts for the largest response any test fakes.
+	 *
+	 * @param WP_UnitTest_Factory $factory Test factory.
+	 */
+	public static function wpSetUpBeforeClass( $factory ) {
+		self::$post_pool = $factory->post->create_many( 100 );
+	}
+
+	/**
+	 * Primes the Stats cache with a response listing posts from the shared pool.
 	 *
 	 * IDs must be real and published; get_top_posts() drops anything else. Priming the
 	 * transient keeps the test offline and matches the block's front-end path.
@@ -68,7 +84,7 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 		$postviews = array();
 
 		foreach ( $spec as $type => $count ) {
-			foreach ( self::factory()->post->create_many( $count ) as $post_id ) {
+			foreach ( array_slice( self::$post_pool, count( $this->post_ids ), $count ) as $post_id ) {
 				$this->post_ids[] = $post_id;
 				$postviews[]      = array(
 					'id'     => $post_id,
@@ -93,6 +109,8 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 					sprintf( '/sites/%d/stats/top-posts', self::BLOG_ID ),
 					WPCOM_Stats::STATS_REST_API_VERSION,
 					wp_json_encode( $args, JSON_UNESCAPED_SLASHES ),
+					// The helper asks for no timeout of its own, so the entry is under the default.
+					WPCOM_Stats::REQUEST_TIMEOUT,
 				)
 			)
 		);
@@ -276,5 +294,28 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 		$top_posts = Jetpack_Top_Posts_Helper::get_top_posts( '7', 3, 'post' );
 
 		$this->assertSame( array_slice( $this->post_ids, 1, 3 ), array_column( $top_posts, 'id' ) );
+	}
+
+	/**
+	 * Without a featured image, a post's attached image stands in for it only when the body is public.
+	 */
+	public function test_get_top_posts_keeps_attached_images_of_gated_posts_out() {
+		$this->fake_stats_response( array( 'post' => 2 ) );
+		list( $public_id, $gated_id ) = $this->post_ids;
+		update_post_meta( $gated_id, '_jetpack_newsletter_access', 'subscribers' );
+		foreach ( $this->post_ids as $post_id ) {
+			self::factory()->attachment->create_object(
+				array(
+					'file'           => "attached-$post_id.jpg",
+					'post_parent'    => $post_id,
+					'post_mime_type' => 'image/jpeg',
+				)
+			);
+		}
+
+		$thumbnails = array_column( Jetpack_Top_Posts_Helper::get_top_posts( '7', 2, 'post' ), 'thumbnail', 'id' );
+
+		$this->assertStringEndsWith( "attached-$public_id.jpg", $thumbnails[ $public_id ] );
+		$this->assertFalse( $thumbnails[ $gated_id ] );
 	}
 }

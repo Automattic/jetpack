@@ -21,7 +21,6 @@ class Jetpack_Sync_Full_Immediately_Test extends Jetpack_Sync_TestBase {
 	/** @var \Automattic\Jetpack\Sync\Modules\Full_Sync_Immediately */
 	private $full_sync;
 
-	private $full_sync_end_checksum;
 	private $full_sync_end_range;
 	private $full_sync_start_config;
 	private $synced_user_ids;
@@ -202,6 +201,24 @@ class Jetpack_Sync_Full_Immediately_Test extends Jetpack_Sync_TestBase {
 
 		$comments = $this->server_replica_storage->get_comments();
 		$this->assertCount( 11, $comments );
+	}
+
+	public function test_full_sync_sends_comments_hidden_from_visitors() {
+		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		\Automattic\Jetpack\Extensions\Subscriptions\register_block();
+		$post = self::factory()->post->create();
+		update_post_meta( $post, '_jetpack_newsletter_access', 'subscribers' );
+		self::factory()->comment->create_post_comments( $post, 3 );
+		// Full Sync sends on shutdown of a visitor's request, such as a comment POST.
+		wp_set_current_user( 0 );
+		$this->server_replica_storage->reset();
+		$this->sender->reset_data();
+
+		$this->full_sync->start();
+		$this->sender->do_full_sync();
+
+		$this->assertCount( 3, $this->server_replica_storage->get_comments() );
 	}
 
 	public function test_full_sync_sends_all_terms() {
@@ -861,23 +878,6 @@ class Jetpack_Sync_Full_Immediately_Test extends Jetpack_Sync_TestBase {
 		$this->full_sync->start( $custom_config );
 		$this->sender->do_full_sync();
 		$this->assertEquals( $custom_config, $this->full_sync_start_config );
-	}
-
-	public function test_full_sync_end_sends_checksums() {
-		$this->markTestSkipped( "We don't send checksums in this version" );
-		// @phan-suppress-next-line PhanPluginUnreachableCode
-		add_action( 'jetpack_full_sync_end', array( $this, 'record_full_sync_end_checksum' ), 10, 1 );
-
-		$this->full_sync->start();
-		$this->sender->do_full_sync();
-		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional to ensure we get everything.
-		$this->sender->do_full_sync();
-		// @phan-suppress-next-line PhanPluginDuplicateAdjacentStatement -- Intentional to ensure we get everything.
-		$this->sender->do_full_sync();
-
-		$this->assertTrue( isset( $this->full_sync_end_checksum ) );
-		$this->assertTrue( isset( $this->full_sync_end_checksum['posts'] ) );
-		$this->assertTrue( isset( $this->full_sync_end_checksum['comments'] ) );
 	}
 
 	public function test_full_sync_end_sends_range() {

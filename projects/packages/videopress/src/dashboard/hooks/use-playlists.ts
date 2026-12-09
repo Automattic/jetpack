@@ -9,7 +9,9 @@ import type {
 } from '../types/playlists';
 import type { View } from '@wordpress/dataviews';
 
-const REST_PATH = '/jetpack/v4/videopress/playlists';
+// wpcom/v3, not jetpack/v4: WordPress.com's public API only proxies jetpack/v4
+// to Jetpack-connected sites, so Simple sites would 404.
+const REST_PATH = '/wpcom/v3/videopress/playlists';
 
 export const PLAYLISTS_QUERY_KEY = 'jetpack-videopress-playlists' as const;
 
@@ -94,16 +96,40 @@ export function usePlaylists( view: View ) {
 }
 
 /**
+ * Whether a value is a playlist key, as Playlist_Manager::KEY_PATTERN accepts it.
+ *
+ * @param key - The value to check.
+ * @return True for a playlist key.
+ */
+const isPlaylistKey = ( key: unknown ): boolean =>
+	typeof key === 'string' && /^[a-z0-9_-]+$/.test( key );
+
+/**
+ * Build the REST path of one playlist.
+ *
+ * @param  key - The playlist key.
+ * @return The path.
+ * @throws {Error} When the value is not a playlist key.
+ */
+function getPlaylistPath( key: string ): string {
+	if ( ! isPlaylistKey( key ) ) {
+		throw new Error( 'Invalid playlist key.' );
+	}
+
+	return `${ REST_PATH }/${ encodeURIComponent( key ) }`;
+}
+
+/**
  * Fetch one playlist.
  *
- * @param key - The playlist key.
+ * @param key - The playlist key. Anything else loads nothing.
  * @return The TanStack query.
  */
 export function usePlaylist( key: string ) {
 	return useQuery< PlaylistItem >( {
 		queryKey: [ PLAYLISTS_QUERY_KEY, 'item', key ],
-		queryFn: () => apiFetch< PlaylistItem >( { path: `${ REST_PATH }/${ key }` } ),
-		enabled: Boolean( key ),
+		queryFn: () => apiFetch< PlaylistItem >( { path: getPlaylistPath( key ) } ),
+		enabled: isPlaylistKey( key ),
 		// A missing playlist is final; don't retry the 404.
 		retry: false,
 	} );

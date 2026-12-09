@@ -12,6 +12,7 @@
 namespace Automattic\Jetpack\SEO;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use WP_Post;
 
@@ -35,10 +36,7 @@ class SchemaBuilderTest extends TestCase {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-		\Jetpack_SEO_Utils::$enabled     = true;
-		\Jetpack_SEO_Posts::$schema_type = '';
-		\Jetpack_SEO_Posts::$description = '';
-		\WooCommerce::$is_template       = false;
+		\WooCommerce::$is_template = false;
 		$this->remove_schema_builder_hooks();
 		$this->remove_woo_schema_hooks();
 		\WC()->structured_data->reset_data();
@@ -50,10 +48,13 @@ class SchemaBuilderTest extends TestCase {
 	 * @return void
 	 */
 	protected function tearDown(): void {
+		remove_all_filters( 'get_post_metadata' );
+		remove_all_filters( 'jetpack_disable_seo_tools' );
 		remove_all_filters( 'pre_option_blogname' );
 		remove_all_filters( 'pre_option_show_on_front' );
 		remove_all_filters( 'pre_option_page_on_front' );
 		remove_all_filters( 'home_url' );
+		remove_all_filters( 'jetpack_seo_schema_article_authors' );
 		\WooCommerce::$is_template = false;
 		$this->remove_schema_builder_hooks();
 		$this->remove_woo_schema_hooks();
@@ -117,6 +118,22 @@ class SchemaBuilderTest extends TestCase {
 	}
 
 	/**
+	 * Make every post report a schema-type override, including unsaved ones.
+	 *
+	 * @param string $type Schema type, e.g. "faq" or "article".
+	 */
+	private function set_schema_type( $type ) {
+		add_filter(
+			'get_post_metadata',
+			static function ( $value, $post_id, $key ) use ( $type ) {
+				return Content_Coverage::META_SCHEMA_TYPE === $key ? array( $type ) : $value;
+			},
+			10,
+			3
+		);
+	}
+
+	/**
 	 * Build a WP_Post from a field overrides array, with sensible publish defaults.
 	 *
 	 * @param array $fields Field overrides.
@@ -134,6 +151,8 @@ class SchemaBuilderTest extends TestCase {
 					'post_date'     => '2026-01-01 00:00:00',
 					'post_date_gmt' => '2026-01-01 00:00:00',
 					'post_author'   => 0,
+					// Marks the object as already loaded, so get_post() doesn't look this unsaved post up.
+					'filter'        => 'raw',
 				),
 				$fields
 			)
@@ -338,7 +357,7 @@ class SchemaBuilderTest extends TestCase {
 	 * Nothing is emitted when the SEO feature is disabled.
 	 */
 	public function test_emits_nothing_when_feature_disabled() {
-		\Jetpack_SEO_Utils::$enabled = false;
+		add_filter( 'jetpack_disable_seo_tools', '__return_true' );
 		$this->assertNull( $this->emit_document( $this->make_post() ) );
 	}
 
@@ -397,10 +416,6 @@ class SchemaBuilderTest extends TestCase {
 		$this->assertArrayHasKey( 'datePublished', $article );
 		$this->assertArrayHasKey( 'mainEntityOfPage', $article );
 		$this->assertArrayNotHasKey( 'author', $article, 'An unresolvable post author adds no author property.' );
-
-		// The full Organization node lives on the home page only; a post references
-		// it by @id (see test_post_references_publisher_by_id_without_organization_node).
-		$this->assertNull( $this->node_of_type( $doc, 'Organization' ), 'A post must not carry the Organization node.' );
 	}
 
 	/**
@@ -426,7 +441,7 @@ class SchemaBuilderTest extends TestCase {
 	 * A "faq" override emits a `@graph` document containing a FAQPage node.
 	 */
 	public function test_emits_graph_with_faqpage_for_faq_override() {
-		\Jetpack_SEO_Posts::$schema_type = 'faq';
+		$this->set_schema_type( 'faq' );
 
 		$content  = '<!-- wp:details -->';
 		$content .= '<details class="wp-block-details"><summary>What is SEO?</summary>';
@@ -458,27 +473,27 @@ class SchemaBuilderTest extends TestCase {
 	}
 
 	/**
-	 * A single post references the home-page Organization as its `publisher` by the
-	 * stable `@id`, without duplicating the full Organization node onto the post.
+	 * A post defines the Organization its `publisher` points to, matching the home page's.
 	 */
-	public function test_post_references_publisher_by_id_without_organization_node() {
+	public function test_post_defines_its_organization_publisher() {
 		$this->set_site_name( 'Acme Co' );
+		Schema_Settings::update( array( 'organization' => array( 'email' => 'hello@acme.test' ) ) );
 
 		$doc = $this->emit_document( $this->make_post() );
 
-		$article = $this->node_of_type( $doc, 'Article' );
+		$article      = $this->node_of_type( $doc, 'Article' );
+		$organization = $this->node_of_type( $doc, 'Organization' );
 		$this->assertIsArray( $article, 'Expected an Article node in the graph.' );
-		$this->assertSame( Schema_Node_Ids::organization(), $article['publisher']['@id'] );
-
-		// Site-level nodes live on the home page only, never duplicated onto a post.
-		$this->assertNull( $this->node_of_type( $doc, 'Organization' ), 'A post must not carry the Organization node.' );
+		$this->assertIsArray( $organization, 'Expected the Organization node in the graph.' );
+		$this->assertSame( $organization['@id'], $article['publisher']['@id'] );
 		$this->assertNull( $this->node_of_type( $doc, 'WebSite' ), 'A post must not carry the WebSite node.' );
+
+		$this->assertSame( $this->node_of_type( $this->emit_front_page_document(), 'Organization' ), $organization );
 	}
 
 	/**
 	 * The home page includes the site-level WebSite node, referenced to the
-	 * Organization by `publisher`. Like Organization, it lives on the home page
-	 * only — never on posts.
+	 * Organization by `publisher`.
 	 */
 	public function test_graph_includes_website_referenced_to_organization() {
 		$this->set_site_name( 'Acme Co' );
@@ -544,9 +559,171 @@ class SchemaBuilderTest extends TestCase {
 		$this->assertSame( 'Jane Doe', $person['name'] );
 		$this->assertSame( 'Creator', $person['jobTitle'] );
 		$this->assertSame( array( '@id' => Schema_Node_Ids::organization() ), $person['worksFor'] );
+	}
 
-		// Site-level nodes still live on the home page only.
-		$this->assertNull( $this->node_of_type( $doc, 'Organization' ), 'A post must not carry the Organization node.' );
+	/**
+	 * The authors filter can credit several Person nodes; the Article then
+	 * references each by `@id` and the graph carries every node.
+	 */
+	public function test_article_authors_filter_credits_multiple_authors() {
+		$user   = $this->make_user();
+		$guest  = array(
+			'@type' => 'Person',
+			'@id'   => 'https://example.test/author/guest/#person',
+			'name'  => 'Guest Author',
+		);
+		$filter = static function ( $authors ) use ( $guest ) {
+			$authors[] = $guest;
+			return $authors;
+		};
+		add_filter( 'jetpack_seo_schema_article_authors', $filter );
+
+		$doc = $this->emit_document( $this->make_post( array( 'post_author' => $user->ID ) ) );
+
+		$article = $this->node_of_type( $doc, 'Article' );
+		$this->assertSame(
+			array(
+				array( '@id' => Schema_Node_Ids::person( $user->ID, $user->user_nicename ) ),
+				array( '@id' => $guest['@id'] ),
+			),
+			$article['author']
+		);
+		$this->assertContains( $guest, $doc['@graph'], 'The filtered Person node must be in the graph.' );
+	}
+
+	/**
+	 * @dataProvider provide_coauthor_publisher_states
+	 *
+	 * @param string $site_name        The publisher's fallback name.
+	 * @param string $site_represents  Publisher type.
+	 * @param bool   $has_organization Whether an Organization resolves.
+	 */
+	#[DataProvider( 'provide_coauthor_publisher_states' )]
+	public function test_wordpress_coauthor_matches_the_same_users_primary_author_node( $site_name, $site_represents, $has_organization ) {
+		$this->set_site_name( $site_name );
+		Schema_Settings::update( array( 'siteRepresents' => $site_represents ) );
+		$user  = $this->make_user();
+		$other = $this->make_user();
+		update_user_meta( $user->ID, Author_Schema_Node::META_JOB_TITLE, 'Editor' );
+		update_user_meta( $user->ID, Author_Schema_Node::META_SAME_AS, array( 'https://example.test/editor' ) );
+
+		$id            = Schema_Node_Ids::person( $user->ID, $user->user_nicename );
+		$primary_doc   = $this->emit_document( $this->make_post( array( 'post_author' => $user->ID ) ) );
+		$primary_nodes = array_column( $primary_doc['@graph'], null, '@id' );
+		if ( $has_organization ) {
+			$this->assertSame( array( '@id' => home_url( '/#organization' ) ), $primary_nodes[ $id ]['worksFor'] );
+		} else {
+			$this->assertArrayNotHasKey( 'worksFor', $primary_nodes[ $id ] );
+		}
+
+		add_filter(
+			'jetpack_seo_schema_article_authors',
+			static function ( $authors ) use ( $user, $has_organization ) {
+				$authors[] = Schema_Builder::build_person_node( $user, $has_organization );
+				return $authors;
+			}
+		);
+		$coauthor_doc   = $this->emit_document( $this->make_post( array( 'post_author' => $other->ID ) ) );
+		$coauthor_nodes = array_column( $coauthor_doc['@graph'], null, '@id' );
+
+		$this->assertSame( $primary_nodes[ $id ], $coauthor_nodes[ $id ] );
+		$this->assertContains( array( '@id' => $id ), $this->node_of_type( $coauthor_doc, 'Article' )['author'] );
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public static function provide_coauthor_publisher_states() {
+		return array(
+			'Organization publisher' => array( 'Assessment publisher', 'organization', true ),
+			'Person publisher'       => array( 'Personal publication', 'person', false ),
+			'No Organization'        => array( '', 'organization', false ),
+		);
+	}
+
+	/**
+	 * An author returned twice is output once, and a single node returned
+	 * instead of a list still counts.
+	 */
+	public function test_article_authors_filter_dedupes_and_accepts_single_node() {
+		$user  = $this->make_user();
+		$guest = array(
+			'@type' => 'Person',
+			'@id'   => 'https://example.test/author/guest/#person',
+			'name'  => 'Guest Author',
+		);
+
+		add_filter(
+			'jetpack_seo_schema_article_authors',
+			static function ( $authors ) use ( $guest ) {
+				return array_merge( $authors, $authors, array( $guest ) );
+			}
+		);
+		$doc = $this->emit_document( $this->make_post( array( 'post_author' => $user->ID ) ) );
+		$this->assertCount( 2, $this->node_of_type( $doc, 'Article' )['author'] );
+		$this->assertCount( 2, array_filter( $doc['@graph'], static fn( $node ) => 'Person' === ( $node['@type'] ?? '' ) ) );
+
+		remove_all_filters( 'jetpack_seo_schema_article_authors' );
+		$guest['@id'] = '123';
+		add_filter(
+			'jetpack_seo_schema_article_authors',
+			static function () use ( $guest ) {
+				return $guest;
+			}
+		);
+		$doc = $this->emit_document( $this->make_post( array( 'post_author' => $user->ID ) ) );
+		$this->assertSame( array( '@id' => $guest['@id'] ), $this->node_of_type( $doc, 'Article' )['author'] );
+		$this->assertContains( $guest, $doc['@graph'] );
+		$this->assertCount( 1, array_filter( $doc['@graph'], static fn( $node ) => 'Person' === ( $node['@type'] ?? '' ) ) );
+	}
+
+	/**
+	 * Crediting the site's own Person as author references the publisher node
+	 * rather than adding it a second time.
+	 */
+	public function test_article_authors_filter_does_not_duplicate_site_person() {
+		Schema_Settings::update( array( 'siteRepresents' => 'person' ) );
+		add_filter(
+			'jetpack_seo_schema_article_authors',
+			static function () {
+				return array(
+					array(
+						'@type' => 'Person',
+						'@id'   => Schema_Node_Ids::site_person(),
+						'name'  => 'Site Owner',
+					),
+				);
+			}
+		);
+
+		$doc = $this->emit_document( $this->make_post( array( 'post_author' => $this->make_user()->ID ) ) );
+
+		$this->assertSame( array( '@id' => Schema_Node_Ids::site_person() ), $this->node_of_type( $doc, 'Article' )['author'] );
+		$this->assertCount( 1, array_filter( $doc['@graph'], static fn( $node ) => Schema_Node_Ids::site_person() === ( $node['@id'] ?? '' ) ) );
+	}
+
+	/**
+	 * Filtered entries without an `@id` are dropped, so an empty result leaves
+	 * the Article with no author rather than a broken reference.
+	 */
+	public function test_article_authors_filter_drops_entries_without_id() {
+		$user   = $this->make_user();
+		$filter = static function () {
+			return array(
+				array(
+					'@type' => 'Person',
+					'name'  => 'No Id',
+				),
+				'not-a-node',
+			);
+		};
+		add_filter( 'jetpack_seo_schema_article_authors', $filter );
+
+		$doc = $this->emit_document( $this->make_post( array( 'post_author' => $user->ID ) ) );
+
+		$article = $this->node_of_type( $doc, 'Article' );
+		$this->assertArrayNotHasKey( 'author', $article );
+		$this->assertNull( $this->node_of_type( $doc, 'Person' ) );
 	}
 
 	/**
@@ -569,8 +746,7 @@ class SchemaBuilderTest extends TestCase {
 	}
 
 	/**
-	 * With the Organization configured, the author-archive Person references it as
-	 * `worksFor` by `@id` — without duplicating the Organization node itself.
+	 * An author archive defines the Organization its Person's `worksFor` points to.
 	 */
 	public function test_author_archive_person_works_for_organization() {
 		$this->set_site_name( 'Acme Co' );
@@ -581,7 +757,10 @@ class SchemaBuilderTest extends TestCase {
 		$person = $this->node_of_type( $doc, 'Person' );
 		$this->assertIsArray( $person, 'Expected a Person node in the graph.' );
 		$this->assertSame( array( '@id' => Schema_Node_Ids::organization() ), $person['worksFor'] );
-		$this->assertNull( $this->node_of_type( $doc, 'Organization' ), 'An author archive must not carry the Organization node.' );
+
+		$organization = $this->node_of_type( $doc, 'Organization' );
+		$this->assertIsArray( $organization, 'Expected the Organization node in the graph.' );
+		$this->assertSame( $organization['@id'], $person['worksFor']['@id'] );
 	}
 
 	/**
@@ -800,19 +979,25 @@ class SchemaBuilderTest extends TestCase {
 
 	/**
 	 * A static Article front page defines its site publisher only once.
+	 *
+	 * @dataProvider provide_publisher_types
+	 *
+	 * @param string $site_represents Publisher type.
+	 * @param string $type            Expected `@type` of the publisher.
 	 */
-	public function test_static_article_front_page_defines_person_publisher_once() {
+	#[DataProvider( 'provide_publisher_types' )]
+	public function test_static_article_front_page_defines_publisher_once( $site_represents, $type ) {
 		$this->set_site_name( 'Jane Rivera' );
-		Schema_Settings::update( array( 'siteRepresents' => 'person' ) );
-		$author                          = $this->make_user();
-		$post                            = $this->make_post(
+		Schema_Settings::update( array( 'siteRepresents' => $site_represents ) );
+		$author = $this->make_user();
+		$post   = $this->make_post(
 			array(
 				'ID'          => 71,
 				'post_type'   => 'page',
 				'post_author' => $author->ID,
 			)
 		);
-		\Jetpack_SEO_Posts::$schema_type = 'article';
+		$this->set_schema_type( 'article' );
 		add_filter(
 			'pre_option_show_on_front',
 			static function () {
@@ -838,19 +1023,31 @@ class SchemaBuilderTest extends TestCase {
 			array_filter(
 				$doc['@graph'],
 				static function ( $node ) {
-					return Schema_Node_Ids::site_person() === ( $node['@id'] ?? '' );
+					return in_array( $node['@id'] ?? '', array( Schema_Node_Ids::site_person(), Schema_Node_Ids::organization() ), true );
 				}
 			)
 		);
 
 		$this->assertCount( 1, $publisher );
-		$this->assertSame( 'Person', $publisher[0]['@type'] );
+		$this->assertSame( $type, $publisher[0]['@type'] );
 		$this->assertSame( 'Jane Rivera', $publisher[0]['name'] );
 		$article = $this->node_of_type( $doc, 'Article' );
 		$website = $this->node_of_type( $doc, 'WebSite' );
 		$this->assertSame( array( '@id' => $publisher[0]['@id'] ), $article['publisher'] );
 		$this->assertSame( $article['publisher'], $website['publisher'] );
 		$this->assertNotSame( $article['publisher']['@id'], $article['author']['@id'] );
+	}
+
+	/**
+	 * Publisher types and the node each one emits.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_publisher_types() {
+		return array(
+			'person'       => array( 'person', 'Person' ),
+			'organization' => array( 'organization', 'Organization' ),
+		);
 	}
 
 	/**
@@ -952,12 +1149,11 @@ class SchemaBuilderTest extends TestCase {
 	}
 
 	/**
-	 * A FAQPage on a single post carries no `publisher` (only Article references
-	 * one) and, like any post, does not carry the site-level Organization node.
+	 * A FAQPage carries no `publisher`, so its post doesn't define the Organization.
 	 */
 	public function test_faqpage_has_no_publisher() {
 		$this->set_site_name( 'Acme Co' );
-		\Jetpack_SEO_Posts::$schema_type = 'faq';
+		$this->set_schema_type( 'faq' );
 
 		$content  = '<!-- wp:details -->';
 		$content .= '<details class="wp-block-details"><summary>What is SEO?</summary>';
@@ -970,6 +1166,6 @@ class SchemaBuilderTest extends TestCase {
 		$this->assertIsArray( $faq, 'Expected a FAQPage node in the graph.' );
 		$this->assertArrayNotHasKey( 'publisher', $faq );
 
-		$this->assertNull( $this->node_of_type( $doc, 'Organization' ), 'A post must not carry the Organization node.' );
+		$this->assertNull( $this->node_of_type( $doc, 'Organization' ), 'Nothing on a FAQ post references the Organization.' );
 	}
 }

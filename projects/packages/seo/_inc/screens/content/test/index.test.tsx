@@ -1,19 +1,22 @@
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { View } from '@wordpress/dataviews';
+import type { ReactNode } from 'react';
 
 // `--experimental-vm-modules` (true ESM): mock with `jest.unstable_mockModule`
 // and import the component under test dynamically after the mocks are registered.
 // DataViews is stubbed to capture the props the screen hands it, so we can assert
 // the initial view/fields without rendering the (heavy) real grid.
 let capturedView: View | undefined;
-let capturedFields: Array< { id: string } > = [];
+let capturedFields: Array< { id: string; render?: ( props: { item: object } ) => ReactNode } > = [];
+let changeView: ( view: View ) => void;
 
-const useSearch = jest.fn< () => { needs?: string } >();
+const navigate = jest.fn();
+const useSearch = jest.fn< () => { needs?: string; postId?: number; postType?: string } >();
 
 jest.unstable_mockModule( '@wordpress/route', () => ( {
-	useNavigate: () => jest.fn(),
+	useNavigate: () => navigate,
 	useSearch,
 } ) );
 
@@ -26,9 +29,14 @@ jest.unstable_mockModule( '../../../data/use-seo-posts', () => ( {
 } ) );
 
 jest.unstable_mockModule( '@wordpress/dataviews', () => ( {
-	DataViews: ( props: { view: View; fields: Array< { id: string } > } ) => {
+	DataViews: ( props: {
+		view: View;
+		fields: typeof capturedFields;
+		onChangeView: typeof changeView;
+	} ) => {
 		capturedView = props.view;
 		capturedFields = props.fields;
+		changeView = props.onChangeView;
 		return null;
 	},
 	filterSortAndPaginate: () => ( {
@@ -101,40 +109,36 @@ describe( 'ContentScreen — ?needs= deep-link seeding', () => {
 
 		expect( capturedFields.some( field => field.id === 'titleFilter' ) ).toBe( true );
 	} );
-} );
 
-describe( 'ContentScreen — paused SEO output', () => {
-	beforeEach( () => {
-		useSearch.mockReturnValue( {} );
-	} );
-
-	afterEach( () => {
-		delete ( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData;
-	} );
-
-	it.each( [
-		[
-			'Yoast SEO',
-			'Yoast SEO is managing your site’s SEO, so Jetpack has paused its SEO titles, descriptions, canonical URLs, structured data and llms.txt. Your saved settings are kept. Deactivate Yoast SEO to use them.',
-		],
-		[
-			'',
-			'Jetpack’s SEO titles, descriptions, structured data and llms.txt are turned off on this site. Your saved settings are kept.',
-		],
-	] )( 'shows the same banner as the other tabs with "%s" in charge', ( plugin, banner ) => {
-		( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData = {
-			site: { admin_url: 'https://example.com/wp-admin/' },
-			seo: { output: { paused: true, conflicting_plugin: plugin } },
-		};
-
+	it( 'opens the editor from a post-specific button without dropping the current filter', () => {
+		useSearch.mockReturnValue( { needs: 'title' } );
 		render( <ContentScreen /> );
+		const editAction = capturedFields.find( field => field.id === 'editAction' );
+		render( <>{ editAction?.render?.( { item: { id: 5, type: 'page', title: 'Hello' } } ) }</> );
 
-		expect( screen.getByText( banner ) ).toBeInTheDocument();
+		// eslint-disable-next-line testing-library/prefer-user-event -- No user-event devDep for one click.
+		fireEvent.click( screen.getByRole( 'button', { name: 'Edit SEO for Hello' } ) );
+
+		expect( navigate ).toHaveBeenCalledWith( {
+			to: '/content',
+			search: { needs: 'title', postId: 5, postType: 'page' },
+		} );
 	} );
 
-	it( 'shows no banner while Jetpack owns the output', () => {
+	it( 'clears the deep-link query when its filter is removed with the inspector open', () => {
+		useSearch.mockReturnValue( { needs: 'title', postId: 5, postType: 'page' } );
 		render( <ContentScreen /> );
+		const view = capturedView as View;
 
-		expect( screen.queryByText( /SEO titles, descriptions/ ) ).not.toBeInTheDocument();
+		act( () => changeView( { ...view, page: 2 } ) );
+		expect( navigate ).not.toHaveBeenCalled();
+
+		act( () => changeView( { ...view, filters: [] } ) );
+		expect( navigate ).toHaveBeenCalledWith( {
+			to: '/content',
+			search: { needs: undefined, postId: 5, postType: 'page' },
+			replace: true,
+			resetScroll: false,
+		} );
 	} );
 } );

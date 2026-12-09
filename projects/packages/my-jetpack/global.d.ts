@@ -432,6 +432,10 @@ type ProtectData = {
 		themes: ScanItem[];
 		threats?: ThreatItem[];
 	};
+	// Protect's badge count, without threats fixed since the last scan; null when unknown.
+	threatCount: number | null;
+	// How many of those are critical; null when threatCount is.
+	criticalThreatCount: number | null;
 	// Fields marked optional are only sent to users with `manage_options`.
 	wafConfig: {
 		automatic_rules_available?: boolean;
@@ -479,8 +483,16 @@ type VideopressData = {
 type OnboardingWizardState = {
 	// Where skipping the wizard lands: the My Jetpack dashboard.
 	exitUrl: string;
+	// Where finishing lands: My Jetpack's Features page.
+	featuresUrl: string;
 	// Where leaving Jetpack altogether lands: wp-admin's own dashboard.
 	dashboardUrl: string;
+	// This site and user, hashed: what the saved run is stored under.
+	runScope: string;
+	// The SEO plugin running instead of Jetpack's SEO, or null when there is none.
+	seoPlugin?: string | null;
+	// Default modules the wizard's connection held back for the features step to decide.
+	heldModules?: string[];
 };
 
 type MainFeaturePluginStatus = 'not-installed' | 'inactive' | 'active';
@@ -503,6 +515,8 @@ type MainFeatureSettingsEntry = {
 	description: string;
 	// On but missing what it needs to work, such as GA's Measurement ID, is `needs-setup`.
 	status: 'active' | 'inactive' | 'needs-setup';
+	// Set when the plan lacks the setting: the host's plans that include it, offered instead of the panel.
+	upgrade?: MainFeature[ 'upgrade' ];
 };
 
 type OfflineFeaturesSeed = {
@@ -532,6 +546,8 @@ type MainFeature = {
 	name: string;
 	description: string;
 	long_description: string;
+	// Comma-separated keywords the Features search also matches.
+	search_terms?: string;
 	icon: string;
 	manage_url: string;
 	essential: boolean;
@@ -548,7 +564,7 @@ type MainFeature = {
 	paid_highlights: string[];
 	pricing_notes?: string[];
 	// The My Jetpack route that sells the feature, such as `/add-akismet`, and the product it sells.
-	// A host may send it elsewhere instead, with an absolute `url`.
+	// A host may send it elsewhere instead, with an absolute `url`, or sell nothing, with an empty one.
 	upgrade: { path: string; name: string; url?: string };
 	// Whether the site already pays for the feature, directly or through a bundle.
 	included?: boolean;
@@ -597,6 +613,8 @@ interface Window {
 		// Localized on the My Jetpack page only, with a trailing slash; `assetUrl()`
 		// falls back to script data elsewhere.
 		assetsUrl?: string;
+		// The build dir, with a trailing slash, for webpack's lazy chunks.
+		webpackPublicPath?: string;
 		blogID: string;
 		fileSystemWriteAccess: 'yes' | 'no';
 		isStatsModuleActive: string;
@@ -606,6 +624,8 @@ interface Window {
 		isUserFromKnownHost: string;
 		loadAddLicenseScreen: string;
 		myJetpackCheckoutUri: string;
+		/** A host's own plan links, from `jetpack_my_jetpack_plan_urls`: '' keeps Jetpack's link, false hides the link. */
+		planUrls?: { purchase: string | false; manage: string | false };
 		myJetpackFlags: {
 			accountConnect?: boolean;
 			headerControls?: boolean;
@@ -631,6 +651,11 @@ interface Window {
 		};
 		myJetpackUrl: string;
 		myJetpackVersion: string;
+		planSlug?: string;
+		tracks?: {
+			isA11n: boolean;
+			isTest: boolean;
+		};
 		plugins: {
 			[ key: string ]: {
 				Name: string;
@@ -663,6 +688,8 @@ interface Window {
 					has_paid_plan_for_product: boolean;
 					has_protect_page?: boolean;
 					scan_results_url?: string;
+					host_may_sell?: boolean;
+					host_purchase_url?: string | null;
 					is_bundle: boolean;
 					is_feature: boolean;
 					is_plugin_active: boolean;
@@ -757,6 +784,7 @@ interface Window {
 						is_standalone_active: boolean;
 					};
 					status: ProductStatus;
+					status_without_account?: ProductStatus | null;
 					supported_products: string[];
 					tiers: string[];
 					title: string;
@@ -797,14 +825,15 @@ interface Window {
 		sandboxedDomain: string;
 		isDevVersion: boolean;
 		userIsAdmin: string;
-		userFirstName: string;
 		isWelcomeTourActive: boolean;
-		seoOptIn: {
-			showCard: boolean;
-			redirect: string;
-		};
 		// Security modules whose settings live on the Protect page, keyed by module slug; empty without that page.
 		protectPageModuleUrls?: Record< string, string >;
+		// Null while the notices Jetpack › Settings shows stay there.
+		settingsNotices?: {
+			jetpackState: import( './_inc/components/jetpack-state-notice' ).JetpackState;
+			jetpackVersion: string | null;
+			searchEnginesVisible: boolean;
+		} | null;
 		// Null unless the partner coupon screen replaces the dashboard.
 		partnerCoupon?: {
 			coupon: {

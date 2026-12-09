@@ -51,10 +51,9 @@ function wpcom_marketplace_tab_enabled() {
 /**
  * Adds the tab to the Add Plugins screen, ahead of Featured.
  *
- * Core lands on whichever tab comes first when none is requested, so this also
- * makes Marketplace the screen's default view. Placed before Featured rather than
- * at the very front, which leaves core's own Search Results and Beta Testing tabs
- * first on the screens that add them.
+ * Placed before Featured rather than at the very front, which leaves core's own
+ * Search Results and Beta Testing tabs first on the screens that add them. The
+ * Discover tab then goes ahead of it, as the screen's default view.
  *
  * @param string[] $tabs Tabs shown on the Add Plugins screen.
  * @return string[]
@@ -64,7 +63,7 @@ function wpcom_marketplace_add_tab( $tabs ) {
 		return $tabs;
 	}
 
-	$label = _x( 'Marketplace', 'Plugin Installer', 'jetpack-mu-wpcom' );
+	$label = _x( 'Premium', 'Plugin Installer', 'jetpack-mu-wpcom' );
 
 	$position = array_search( 'featured', array_keys( $tabs ), true );
 	if ( false === $position ) {
@@ -109,7 +108,7 @@ function wpcom_marketplace_serve_plugins_api( $result, $action, $args ) {
 				'pages'   => 1,
 				'results' => count( $products ),
 			),
-			'plugins' => array_values( $products ),
+			'plugins' => array_map( 'wpcom_marketplace_for_core', array_values( $products ) ),
 		);
 	}
 
@@ -177,7 +176,67 @@ function wpcom_marketplace_on_plugin_install_screen() {
  * @return bool
  */
 function wpcom_marketplace_is_installed( array $plugin ) {
-	return function_exists( 'install_plugin_install_status' ) && 'install' !== install_plugin_install_status( $plugin )['status'];
+	if ( ! function_exists( 'install_plugin_install_status' ) ) {
+		return false;
+	}
+
+	$slug = (string) ( $plugin['slug'] ?? '' );
+
+	return wpcom_marketplace_has_update( $slug ) || '' !== wpcom_marketplace_installed_version( $slug );
+}
+
+/**
+ * The version of the plugin installed in a slug's directory, as core finds it.
+ *
+ * @param string $slug Plugin slug.
+ * @return string Installed version, or an empty string when nothing is installed there.
+ */
+function wpcom_marketplace_installed_version( $slug ) {
+	if ( '' === $slug || ! function_exists( 'get_plugins' ) || ! is_dir( WP_PLUGIN_DIR . '/' . $slug ) ) {
+		return '';
+	}
+
+	$installed = get_plugins( '/' . $slug );
+
+	return $installed ? (string) ( reset( $installed )['Version'] ?? '' ) : '';
+}
+
+/**
+ * Whether the update_plugins transient has an update waiting for a slug.
+ *
+ * @param string $slug Plugin slug.
+ * @return bool
+ */
+function wpcom_marketplace_has_update( $slug ) {
+	$updates = get_site_transient( 'update_plugins' );
+
+	foreach ( (array) ( $updates->response ?? array() ) as $update ) {
+		if ( is_object( $update ) && isset( $update->slug ) && $update->slug === $slug ) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * A card as core's install status should see it: no newer than what this site can update to.
+ *
+ * Core takes an older installed copy with no update entry as stale update data and reruns
+ * wp_update_plugins() on every call, once per card; products updated from elsewhere never get one.
+ *
+ * @param array $card Normalized product data.
+ * @return array
+ */
+function wpcom_marketplace_for_core( array $card ) {
+	$slug      = (string) ( $card['slug'] ?? '' );
+	$installed = wpcom_marketplace_installed_version( $slug );
+
+	if ( '' !== $installed && version_compare( (string) ( $card['version'] ?? '' ), $installed, '>' ) && ! wpcom_marketplace_has_update( $slug ) ) {
+		$card['version'] = $installed;
+	}
+
+	return $card;
 }
 
 /**
@@ -190,13 +249,25 @@ function wpcom_marketplace_needs_plan() {
 }
 
 /**
- * The billing term the tab sells at.
+ * The billing term the cards price and sell at, when a product has it.
  *
- * Yearly only. Every product has both variations, but a switcher for the whole
- * screen was a lot of furniture for a choice that belongs to one purchase, and
- * checkout lets people change the term there with the product in front of them.
+ * Checkout lets people change the term there with the product in front of them.
  */
-const WPCOM_MARKETPLACE_TERM = 'yearly';
+const WPCOM_MARKETPLACE_TERM = 'monthly';
+
+/**
+ * The term a card prices and sells at: WPCOM_MARKETPLACE_TERM when the product has it with a price, or yearly.
+ *
+ * One answer for both, so the card never shows one term's price over the other term's checkout.
+ *
+ * @param array $card Normalized product data.
+ * @return string 'monthly' or 'yearly'.
+ */
+function wpcom_marketplace_checkout_term( array $card ) {
+	$term = $card['wpcom_pricing'][ WPCOM_MARKETPLACE_TERM ] ?? array();
+
+	return '' !== (string) ( $term['slug'] ?? '' ) && '' !== (string) ( $term['price'] ?? '' ) ? WPCOM_MARKETPLACE_TERM : 'yearly';
+}
 
 /**
  * The noun a price is read with, as in "$10.00/month".
@@ -233,9 +304,9 @@ function wpcom_marketplace_card_description( array $card ) {
 /**
  * The price as its two rows of markup: the headline, and the line under it.
  *
- * The headline is the yearly price, which is what the button charges, with the saving
- * beside it. The monthly price follows so the saving can be checked rather than taken on
- * trust. Both are prices a buyer can really be charged: neither is the year divided by twelve.
+ * The headline is the monthly price, which is what the button charges. Under it, the yearly
+ * price and its saving, or that the site needs a plan upgrade first. Both are prices a buyer
+ * can really be charged: neither is the year divided by twelve.
  *
  * @param array $card Normalized product data.
  * @return array{headline: string, note: string} Escaped markup, empty when there is nothing to show.
@@ -250,7 +321,7 @@ function wpcom_marketplace_price_rows( array $card ) {
 	}
 
 	$pricing = $card['wpcom_pricing'] ?? array();
-	$yearly  = (string) ( $pricing[ WPCOM_MARKETPLACE_TERM ]['price'] ?? '' );
+	$yearly  = (string) ( $pricing['yearly']['price'] ?? '' );
 	$monthly = (string) ( $pricing['monthly']['price'] ?? '' );
 	$saving  = (int) ( $card['wpcom_saving'] ?? 0 );
 
@@ -261,35 +332,25 @@ function wpcom_marketplace_price_rows( array $card ) {
 		);
 	}
 
-	// Only a product we cannot sell by the year falls back to pricing by the month.
-	$has_yearly = '' !== $yearly;
+	$by_month = 'monthly' === wpcom_marketplace_checkout_term( $card );
 
 	$headline = sprintf(
 		'<span class="wpcom-marketplace-card__amount">%s</span> <span class="wpcom-marketplace-card__per">/%s</span>',
-		esc_html( $has_yearly ? $yearly : $monthly ),
-		esc_html( wpcom_marketplace_term_noun( $has_yearly ? 'yearly' : 'monthly' ) )
+		esc_html( $by_month ? $monthly : $yearly ),
+		esc_html( wpcom_marketplace_term_noun( $by_month ? 'monthly' : 'yearly' ) )
 	);
-	if ( $has_yearly && $saving >= 5 ) {
-		/* translators: %d: Percentage saved, for example 31. */
-		$headline .= ' <span class="wpcom-marketplace-card__saving">' . esc_html( sprintf( __( 'Save %d%%', 'jetpack-mu-wpcom' ), $saving ) ) . '</span>';
-	}
 
 	$note = '';
 	if ( wpcom_marketplace_needs_plan() ) {
-		/**
-		 * Filters the line under a card's price on a site that buys a plan along with the product.
-		 *
-		 * It replaces the monthly price, since the plan is the other thing the buyer pays for.
-		 *
-		 * @since $$next-version$$
-		 *
-		 * @param string $note Plain text.
-		 */
-		$note = '<span class="wpcom-marketplace-card__note">' . esc_html( (string) apply_filters( 'wpcom_marketplace_plan_note', __( 'Needs a paid plan', 'jetpack-mu-wpcom' ) ) ) . '</span>';
-	} elseif ( $has_yearly && '' !== $monthly ) {
-		// Worded as a condition, not "or": the button buys the year, so this is only what it is measured against.
-		/* translators: %s: Price per month, for example $9.90. */
-		$note = '<span class="wpcom-marketplace-card__note">' . esc_html( sprintf( __( '%s/month if billed monthly', 'jetpack-mu-wpcom' ), $monthly ) ) . '</span>';
+		$note = '<span class="wpcom-marketplace-card__requirement">' . esc_html__( 'Requires a plan upgrade', 'jetpack-mu-wpcom' ) . '</span>';
+	} elseif ( $by_month && '' !== $yearly ) {
+		/* translators: %s: Price per year, for example $118.80. */
+		$note = '<span class="wpcom-marketplace-card__note">' . esc_html( sprintf( __( 'or %s/year', 'jetpack-mu-wpcom' ), $yearly ) ) . '</span>';
+
+		if ( $saving >= 5 ) {
+			/* translators: %d: Percentage saved, for example 31. */
+			$note .= ' <span class="wpcom-marketplace-card__saving">' . esc_html( sprintf( __( 'Save %d%%', 'jetpack-mu-wpcom' ), $saving ) ) . '</span>';
+		}
 	}
 
 	return array(
@@ -346,7 +407,7 @@ function wpcom_marketplace_card_button( array $card, $back_url = '' ) {
 		);
 	}
 
-	$checkout = Marketplace_Catalog::checkout_url( $card, WPCOM_MARKETPLACE_TERM, '' === $back_url ? wpcom_marketplace_tab_url() : $back_url );
+	$checkout = Marketplace_Catalog::checkout_url( $card, wpcom_marketplace_checkout_term( $card ), '' === $back_url ? wpcom_marketplace_tab_url() : $back_url );
 
 	/**
 	 * Filters where a Marketplace card's Purchase button leads.
@@ -398,7 +459,19 @@ function wpcom_marketplace_card_button( array $card, $back_url = '' ) {
  * @return string
  */
 function wpcom_marketplace_tab_url() {
-	return add_query_arg( 'tab', WPCOM_MARKETPLACE_TAB, self_admin_url( 'plugin-install.php' ) );
+	return wpcom_marketplace_url( array( 'tab' => WPCOM_MARKETPLACE_TAB ) );
+}
+
+/**
+ * A URL with query args, each one encoded. Simple sites point plugin-install.php at their own screen.
+ *
+ * @param array  $args Query args.
+ * @param string $url  Where to add them: the Add Plugins screen when empty.
+ * @return string
+ */
+function wpcom_marketplace_url( array $args, $url = '' ) {
+	// add_query_arg() does not encode values.
+	return add_query_arg( array_map( 'rawurlencode', $args ), '' === $url ? self_admin_url( 'plugin-install.php' ) : $url );
 }
 
 /**
@@ -416,11 +489,24 @@ function wpcom_marketplace_render_tab() {
 		(string) filemtime( __DIR__ . '/css/marketplace-tab.css' )
 	);
 
+	wpcom_marketplace_tab_scripts();
+}
+add_action( 'install_plugins_pre_' . WPCOM_MARKETPLACE_TAB, 'wpcom_marketplace_render_tab' );
+
+/**
+ * Loads the Add Plugins script and its Tracks, once: the Discover tab's upgrade banner wants them too.
+ *
+ * @return void
+ */
+function wpcom_marketplace_tab_scripts() {
+	if ( wp_script_is( 'jetpack-mu-wpcom-wpcom-marketplace-tab' ) ) {
+		return;
+	}
+
 	\Automattic\Jetpack\Jetpack_Mu_Wpcom\Common\wpcom_enqueue_tracking_scripts(
 		jetpack_mu_wpcom_enqueue_assets( 'wpcom-marketplace-tab', array( 'js' ) )
 	);
 }
-add_action( 'install_plugins_pre_' . WPCOM_MARKETPLACE_TAB, 'wpcom_marketplace_render_tab' );
 
 /**
  * Flags the screen so the stylesheet can scope itself to this tab.
@@ -435,9 +521,13 @@ function wpcom_marketplace_body_class( $classes ) {
 /**
  * Says what these plugins are, above the cards.
  *
+ * @deprecated $$next-version$$ The tab no longer has an intro.
+ *
  * @return void
  */
 function wpcom_marketplace_intro() {
+	_deprecated_function( __FUNCTION__, 'jetpack-mu-wpcom-$$next-version$$' );
+
 	printf(
 		'<p class="wpcom-marketplace-intro">%s</p>',
 		esc_html__( 'Premium plugins from WordPress.com and our partners. Each one comes with a subscription, and is installed, updated, and supported for you.', 'jetpack-mu-wpcom' )
@@ -448,8 +538,7 @@ function wpcom_marketplace_intro() {
  * Draws the tab with core's plugin list table, as core draws its own tabs.
  *
  * The cards are core's, shaped by the same filters as search results (see
- * wpcom-marketplace-cards.php). Mirrors display_plugins_table(), except the intro sits
- * inside #plugin-filter, which core's live search empties before showing its results.
+ * wpcom-marketplace-cards.php). Mirrors display_plugins_table().
  *
  * @return void
  */
@@ -457,7 +546,6 @@ function wpcom_marketplace_render_table() {
 	global $wp_list_table;
 
 	echo '<form id="plugin-filter" method="post">';
-	wpcom_marketplace_intro();
 	if ( is_object( $wp_list_table ) && method_exists( $wp_list_table, 'display' ) ) {
 		$wp_list_table->display();
 	}

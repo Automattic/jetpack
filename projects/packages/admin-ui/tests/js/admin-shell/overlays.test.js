@@ -11,6 +11,7 @@ beforeEach( () => {
 	visible = 'my-jetpack';
 	document.body.innerHTML = '';
 } );
+afterEach( () => jest.useRealTimers() );
 
 // The observer tags on the next microtask.
 const addToBody = async html => {
@@ -96,6 +97,74 @@ describe( 'overlays', () => {
 		expect( escapes ).toEqual( [ dialog ] );
 		expect( dialog ).not.toBeInTheDocument();
 		expect( otherModal ).toBeInTheDocument();
+	} );
+
+	const animatingOut = dialog => dialog.parentElement.classList.add( 'is-animating-out' );
+	const endingStyle = dialog => dialog.setAttribute( 'data-ending-style', '' );
+
+	it.each( [
+		[ 'a slow exit of a @wordpress/components dialog', animatingOut, 800, 800 ],
+		[ 'a slow exit of a @wordpress/ui dialog', endingStyle, 800, 800 ],
+		[ 'a dialog stuck closing, up to the cap', animatingOut, null, 5000 ],
+	] )( 'waits out %s', async ( _, startClosing, exitAfter, settlesAt ) => {
+		const modal = await addToBody( '<div><div role="dialog"></div></div>' );
+		modal.addEventListener( 'keydown', event => {
+			startClosing( event.target );
+			if ( exitAfter ) {
+				setTimeout( () => modal.remove(), exitAfter );
+			}
+		} );
+		jest.useFakeTimers();
+
+		const gone = jest.fn();
+		closeDialogsOf( 'my-jetpack' ).then( gone );
+		await jest.advanceTimersByTimeAsync( settlesAt - 100 );
+		expect( gone ).not.toHaveBeenCalled();
+		await jest.advanceTimersByTimeAsync( 200 );
+
+		expect( gone ).toHaveBeenCalled();
+	} );
+
+	const WRAP = '<div id="wpwrap"></div>';
+
+	// Exits past the 500 ms to start closing, so the wait for `#wpwrap` can't share that clock.
+	it.each( [
+		[ 'until a closed modal gives #wpwrap back', 800, 900, 900 ],
+		[ 'only 500 ms more when something else keeps #wpwrap hidden', 800, null, 1300 ],
+		[ 'only to start closing when a dialog stays open', null, null, 500 ],
+	] )( 'waits %s', async ( _, exitAfter, releaseAfter, settlesAt ) => {
+		const wrap = await addToBody( WRAP );
+		wrap.setAttribute( 'aria-hidden', 'true' );
+		const modal = await addToBody( '<div><div role="dialog"></div></div>' );
+		modal.addEventListener( 'keydown', event => {
+			if ( exitAfter ) {
+				animatingOut( event.target );
+				setTimeout( () => modal.remove(), exitAfter );
+			}
+			if ( releaseAfter ) {
+				setTimeout( () => wrap.removeAttribute( 'aria-hidden' ), releaseAfter );
+			}
+		} );
+		jest.useFakeTimers();
+
+		const done = jest.fn();
+		closeDialogsOf( 'my-jetpack' ).then( done );
+		await jest.advanceTimersByTimeAsync( settlesAt - 50 );
+		expect( done ).not.toHaveBeenCalled();
+		await jest.advanceTimersByTimeAsync( 100 );
+
+		expect( done ).toHaveBeenCalled();
+	} );
+
+	it( 'does not wait for a hidden page when no dialog was open', async () => {
+		( await addToBody( WRAP ) ).setAttribute( 'aria-hidden', 'true' );
+		jest.useFakeTimers();
+
+		const done = jest.fn();
+		closeDialogsOf( 'my-jetpack' ).then( done );
+		await jest.advanceTimersByTimeAsync( 0 );
+
+		expect( done ).toHaveBeenCalled();
 	} );
 
 	it( 'does not press Escape again on a dialog a link already closed', async () => {

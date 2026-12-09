@@ -218,14 +218,15 @@ own by default), or the policy's fallback when the policy locks it.
 
 ### `isPresetLockedByPolicy( presetId, policy )`
 
-Returns whether the policy locks a preset. Either date limit locks every single-year preset.
+Returns whether the policy locks a preset. A policy that limits the window locks every
+single-year preset.
 
 **Returns:** `boolean`
 
 ### `isDateLimitedPolicy( policy )`
 
-Returns whether the policy sets any limit: a locked feature, or a locked bucket. `OPEN_DATE_POLICY`
-sets none.
+Returns whether the policy sets any limit: a limited window, a locked bucket, or a withheld
+comparison. `OPEN_DATE_POLICY` sets none.
 
 **Returns:** `boolean`
 
@@ -236,20 +237,56 @@ The date options the surface's plan locks, as `DateLimits`: the policy's `locked
 `intervalUpsell` for locked chart intervals, each copy carrying its own `onUpgradeClick`.
 The date controls read it through `useReportScope()`; absent where the host applies no limits.
 
+### `datePolicyFromDataPolicy( policy, timeZone )`
+
+Turns a `ReportDataPolicy` into a `StatsDatePolicy`, so the date controls and
+`applyStatsDatePolicy()` read a declared policy as they read the plan's. Its fallback preset is
+the longest of the last 365, 90, 30 or 7 days the period still allows, else today. See
+[Report data policy](../../docs/report-data-policy.md).
+
+- `policy`: `ReportDataPolicy | null | undefined` - What the data allows; none sets no limit
+- `timeZone`: `string` - The site's reporting timezone
+
+**Returns:** `StatsDatePolicy`
+
+### `reportScopeFromDatePolicy( datePolicy, upsell? )`
+
+Turns a date policy into what `ReportScopeProvider` takes: the `dateLimits` and
+`offersComparison` that reflect it.
+
+- `datePolicy`: `StatsDatePolicy`
+- `upsell`: `{ period?, intervals? }` - The `DateLimitUpsellCopy` beside the locked periods and the locked intervals
+
+**Returns:** `{ dateLimits?, offersComparison }`
+
 ### Period changes a widget sets
 
 A widget never writes the surface's window itself. It calls `openPeriod` from `useReportScope()`,
-which the host built with `usePeriodHost()` (routing package). That call raises a period-change
-signal (`PeriodChangeSignalProvider`, mounted once per stage) and commits the range to the URL in
-one history entry. Once the host's control shows the applied range, `useSettlePeriodChange()`
-matches the pending signal to the surface and hands out an `attentionId` for 1.6 seconds, then
-drops it; a signal whose navigation landed elsewhere, or older than 5 seconds, is dropped unused,
-so a period the reader picked, a tab switch or Customize never replay it.
+which the host built with `usePeriodHost()` (routing package), or `useOpenSectionRange()` to open
+another dashboard section. Either call raises a period-change signal (`PeriodChangeSignalProvider`,
+mounted once per stage) naming the surface and the range, and commits the range to the URL in one
+history entry. `useSettlePeriodChange()` fires the signal as soon as it names the host's surface
+and the host's control shows, so a change on the same surface fires at once and one for another
+section waits for that section. It hands out the `PeriodChange` (`id` and `range`) for 1.6
+seconds, or until the control hides, the surface moves on, or the reader moves the applied range
+away from the one raised; a signal whose surface lands elsewhere, or older than 5 seconds, is
+dropped unused, so a period the reader picked, a tab switch or Customize never replay it.
 
-The host passes `attentionId` to the date control (`DatePeriodDropdown` draws a fading fill),
-to `PeriodChangeStatus` (the live region reads the new range out) and, on a detail page, to the
-layout's `returnToTopKey`. A host that renders its control through the `jpa/report-params` field
-puts `attentionId` on `ReportScopeProvider` next to `openPeriod`, and the field reads it there.
+The host passes the change's `id` to the date control (`DatePeriodDropdown` draws a fading fill)
+and, on a detail page, to the layout's `returnToTopKey`, and the change itself to
+`PeriodChangeStatus`, whose live region reads the range out. `ReportScope` also carries an
+`attentionId` for the `jpa/report-params` field to read; the stages in this package hand the `id`
+straight to their date control instead.
+
+A range the surface's plan will move (one starting before `dateLimits.earliestDate`) is committed
+but not signalled: the route redirects to the plan's window and explains it, and the control never
+draws attention to a period it does not show.
+
+A host that asks for it (`usePeriodHost(..., { withZoomOut: true })`, the dashboard) also keeps
+the window the widget zoomed in from in the URL (`up_*` params, the shape of a detail page's
+`ref_*`), and `useReportDateFilters().zoomOut` offers it back: `DateFiltersPanel` renders a
+zoom-out control before the arrows while the applied window is a hand-picked one inside it, or
+inside the period it was compared with. Any other range change clears it.
 
 ## Architecture
 
@@ -281,17 +318,17 @@ Timezone-aware date helpers live in `@jetpack-premium-analytics/datetime`.
 
 ### `ensureCoreSettingsReady()`
 
-Starts loading the WordPress core `site` record.
-Route guards call it without awaiting, so a page never waits on the settings
-request; components reading the record (e.g. `useSiteHomeUrl`) must handle
-`undefined` while they load.
+Starts loading the WordPress core `site` record for the Stats settings form.
+The settings route calls it without awaiting, so the page never waits on the
+request; the form handles `undefined` while it loads. Nothing else reads the
+record: the site's home URL comes with the page, through `useSiteHomeUrl()`.
 
 ```typescript
-// In route beforeLoad hooks
-ensureCoreSettingsReady().catch( () => {} );
+// In the settings route's beforeLoad hook
+void ensureCoreSettingsReady().catch( () => undefined );
 ```
 
-**Returns:** `Promise<void>` - Resolves when settings are loaded, rejects on failure
+**Returns:** `Promise<void>` - Resolves when settings are loaded, rejects on failure. The next call after a failure sends a new request.
 
 **Features:**
 
@@ -330,6 +367,8 @@ This package exports the following public API:
 - `getPolicyDefaultPreset` - The preset a page opens on within a date policy
 - `isPresetLockedByPolicy` - Whether a date policy locks a preset
 - `isDateLimitedPolicy` - Whether a date policy sets any limit
+- `datePolicyFromDataPolicy` - The date policy a data policy sets
+- `reportScopeFromDatePolicy` - What a report scope takes to reflect a date policy
 - `downloadReport` - Download one report as a CSV file
 
 ### Core Settings
@@ -346,7 +385,8 @@ This package exports the following public API:
 - `LockableInterval` - A bucket a plan can lock (`week`, `month`, `quarter`, `year`)
 - `IntervalRange` - A range as the interval helpers read it (`preset`, `from`, `to`)
 - `IntervalExtension` - The buckets a widget adds to its range (`extra`) or lists unpickable with a hint (`unavailable`)
-- `StatsDatePolicy` - The date limits a plan sets: open, the last 7 days, or no long presets
+- `StatsDatePolicy` - The date limits a plan or a data policy sets
 - `DateLimitFeature` - The Stats gate a date limit comes from
 - `DateLimits` - The date limits a report scope declares to its controls
 - `DateLimitUpsellCopy` - The copy, links and upgrade callback of an upsell beside locked date options
+- `ReportDataPolicy` - What the data of a report allows: its period, its intervals and its comparison

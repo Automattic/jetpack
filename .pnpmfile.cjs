@@ -132,18 +132,6 @@ async function fixDeps( pkg ) {
 		delete pkg.peerDependenciesMeta?.ajv;
 	}
 
-	// Types packages have outdated deps. Reset all their `@wordpress/*` deps to star-version,
-	// which pnpm should 🤞 dedupe to match whatever is in use elsewhere in the monorepo.
-	// https://github.com/Automattic/jetpack/pull/35904#discussion_r1508681777
-	// Currently @types/wordpress__block-editor is the only one still in use; see also https://github.com/WordPress/gutenberg/issues/67691
-	if ( pkg.name.startsWith( '@types/wordpress__' ) && pkg.dependencies ) {
-		for ( const k of Object.keys( pkg.dependencies ) ) {
-			if ( k.startsWith( '@wordpress/' ) || k === '@types/react' ) {
-				pkg.dependencies[ k ] = '*';
-			}
-		}
-	}
-
 	// Outdated, vulnerable dep. Seems to work with the updated version.
 	// https://github.com/istanbuljs/load-nyc-config/issues/26
 	if (
@@ -151,6 +139,12 @@ async function fixDeps( pkg ) {
 		pkg.dependencies?.[ 'js-yaml' ] === '^3.13.1'
 	) {
 		pkg.dependencies[ 'js-yaml' ] = '^4.2.0';
+	}
+
+	// Outdated, overly strict dep. Already fixed upstream, but not yet released.
+	// https://github.com/socketio/socket.io/issues/5654
+	if ( pkg.name === 'engine.io-client' && pkg.dependencies?.ws === '~8.21.0' ) {
+		pkg.dependencies.ws = '^8.23.0';
 	}
 
 	// A one-off script (`projects/packages/jetpack-mu-wpcom/bin/sync-newspack-blocks.sh`) runs `jscodeshift`, which relies on
@@ -355,7 +349,7 @@ function afterAllResolved( lockfile ) {
 		return lockfile;
 	}
 
-	for ( const [ k, v ] of Object.entries( lockfile.packages ) ) {
+	for ( const k of Object.keys( lockfile.packages ) ) {
 		// Forbid `@wordpress/scripts`. Brings in too many different versions of deps, like (as of March 2025) eslint 8 when we've already updated to eslint 9.
 		if ( k.startsWith( '@wordpress/scripts@' ) ) {
 			throw new Error(
@@ -397,14 +391,6 @@ function afterAllResolved( lockfile ) {
 			throw new Error(
 				// prettier-ignore
 				`We've moved to React 19. Something you've done has tried to install \`${ k }\`, which would be likely to cause problems.`
-			);
-		}
-
-		// Forbid installing webpack without webpack-cli. It results in lots of spurious lockfile changes.
-		// https://github.com/pnpm/pnpm/issues/3935
-		if ( k.startsWith( 'webpack@' ) && ! v.optionalDependencies?.[ 'webpack-cli' ] ) {
-			throw new Error(
-				"Something you've done is trying to add a dependency on webpack without webpack-cli.\nThis is not allowed, as it tends to result in pnpm lockfile flip-flopping.\nSee https://github.com/pnpm/pnpm/issues/3935 for the upstream bug report.\n"
 			);
 		}
 	}

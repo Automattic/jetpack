@@ -67,11 +67,22 @@ type LongDatePresetsPolicy = {
 	offersComparison: true;
 };
 
+// What a declared data policy sets: no Stats feature names its limit.
+type DeclaredDatePolicy = {
+	feature?: undefined;
+	earliestDate?: Date;
+	lockedPresetIds: readonly QuickSurfacePresetId[];
+	fallbackPresetId?: PresetType;
+	lockedIntervals: readonly LockableInterval[];
+	offersComparison: boolean;
+};
+
 /**
- * What the site's plan lets the date controls offer. `feature` names the lock whose upsell
- * explains the limit, and `fallbackPresetId` is where a locked or too-early window lands.
+ * What a surface's date controls offer. `feature` names the Stats lock whose upsell explains the
+ * limit, and `fallbackPresetId`, set when the window is limited, is where a locked one lands.
  */
-export type StatsDatePolicy = OpenDatePolicy | RecentDaysPolicy | LongDatePresetsPolicy;
+export type StatsDatePolicy =
+	OpenDatePolicy | RecentDaysPolicy | LongDatePresetsPolicy | DeclaredDatePolicy;
 
 // Classic Stats' basic plan locks these shortcuts, not ranges past 30 days.
 const LONG_DATE_PRESETS: readonly QuickSurfacePresetId[] = [
@@ -89,6 +100,24 @@ export const OPEN_DATE_POLICY: StatsDatePolicy = {
 	lockedIntervals: NO_LOCKED_INTERVALS,
 	offersComparison: true,
 };
+
+/**
+ * The periods a window locks: the ones that start before its first day.
+ *
+ * @param earliestDate - The first day the window shows.
+ * @param timeZone     - The site's reporting timezone.
+ * @return The locked presets.
+ */
+export function presetsStartingBefore(
+	earliestDate: Date,
+	timeZone: string
+): QuickSurfacePresetId[] {
+	return MENU_SURFACE_PRESETS_WITH_ALL_TIME.filter( id => {
+		const from = computePrimaryRange( id, timeZone )?.from;
+
+		return ! from || from < earliestDate;
+	} );
+}
 
 /**
  * Turn the plan's date locks into what the controls offer.
@@ -112,10 +141,7 @@ export function deriveStatsDatePolicy(
 		return {
 			feature: 'recent-7-days',
 			earliestDate,
-			lockedPresetIds: MENU_SURFACE_PRESETS_WITH_ALL_TIME.filter( id => {
-				const from = computePrimaryRange( id, timeZone )?.from;
-				return ! from || from < earliestDate;
-			} ),
+			lockedPresetIds: presetsStartingBefore( earliestDate, timeZone ),
 			fallbackPresetId: PRESET_LAST_7_DAYS,
 			lockedIntervals,
 			// The previous period lies outside the window.
@@ -168,13 +194,15 @@ export function getSectionDatePolicy( section: string | undefined ): StatsDatePo
 }
 
 /**
- * Whether a policy limits anything: a feature it locks, or a locked bucket.
+ * Whether a policy limits anything: the window, a bucket, or the comparison.
  *
  * @param policy - The policy.
  * @return Whether it sets a limit.
  */
 export function isDateLimitedPolicy( policy: StatsDatePolicy ): boolean {
-	return !! policy.feature || policy.lockedIntervals.length > 0;
+	return (
+		!! policy.fallbackPresetId || policy.lockedIntervals.length > 0 || ! policy.offersComparison
+	);
 }
 
 /**
@@ -192,9 +220,9 @@ export function isPresetLockedByPolicy(
 		return false;
 	}
 
-	// A single year is Insights' window, so a plan-limited surface locks every one.
+	// A single year is Insights' window, so a surface with a limited window locks every one.
 	if ( isYearPresetId( presetId ) ) {
-		return !! policy.feature;
+		return !! policy.fallbackPresetId;
 	}
 
 	return ( policy.lockedPresetIds as readonly string[] ).includes( presetId );
@@ -211,9 +239,23 @@ export function getPolicyDefaultPreset(
 	policy: StatsDatePolicy,
 	defaultPreset: PresetType = getDefaultPreset()
 ): PresetType {
-	return policy.feature && isPresetLockedByPolicy( defaultPreset, policy )
+	return policy.fallbackPresetId && isPresetLockedByPolicy( defaultPreset, policy )
 		? policy.fallbackPresetId
 		: defaultPreset;
+}
+
+/**
+ * Whether a window starting at `from` begins before the first day the policy shows.
+ *
+ * @param from   - The window's start, or undefined when it cannot be read.
+ * @param policy - The policy.
+ * @return Whether the policy would move the window.
+ */
+export function startsBeforePolicy(
+	from: Date | undefined,
+	policy: Pick< StatsDatePolicy, 'earliestDate' >
+): boolean {
+	return !! policy.earliestDate && ( ! from || from < policy.earliestDate );
 }
 
 /**
@@ -236,10 +278,12 @@ export function applyStatsDatePolicy(
 	let next = params;
 	let isWindowAdjusted = false;
 
-	const from = parseSiteDateTime( params.from );
-	const startsTooEarly = !! policy.earliestDate && ( ! from || from < policy.earliestDate );
+	const startsTooEarly = startsBeforePolicy( parseSiteDateTime( params.from ), policy );
 
-	if ( policy.feature && ( startsTooEarly || isPresetLockedByPolicy( params.preset, policy ) ) ) {
+	if (
+		policy.fallbackPresetId &&
+		( startsTooEarly || isPresetLockedByPolicy( params.preset, policy ) )
+	) {
 		const landing = landingPresetId
 			? getPolicyDefaultPreset( policy, landingPresetId )
 			: policy.fallbackPresetId;

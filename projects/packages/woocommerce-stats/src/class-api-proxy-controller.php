@@ -19,8 +19,8 @@ use WP_REST_Server;
 
 /**
  * Serves `/jetpack/v4/woocommerce-stats/proxy/v2/analytics/reports/<report>` through the report
- * executor, whose only provider is a read of the same path under the connected site on WordPress.com,
- * signed with the blog token and cached briefly.
+ * executor. Its WordPress.com provider reads the same path under the connected site, signed with
+ * the blog token and cached briefly.
  * Reports follow the store's WooCommerce Analytics date type unless the request names one.
  *
  * For now it carries its own forward. The route has the shape of the proxy controller the
@@ -71,12 +71,55 @@ class Api_Proxy_Controller {
 	private const FORWARDED_HEADERS = array( 'x-wp-total', 'x-wp-totalpages' );
 
 	/**
-	 * Register the proxy route. Called on `rest_api_init`.
+	 * Path prefix of the dashboard package's proxy routes, whose `analytics` group serves store reports too.
+	 */
+	private const DASHBOARD_PROXY_PREFIX = '/jetpack-premium-analytics/v1/proxy/';
+
+	/**
+	 * Route of the dashboard package's CSV export of store reports.
+	 */
+	private const DASHBOARD_CSV_EXPORT_ROUTE = '/jetpack-premium-analytics/v1/reports/csv-export';
+
+	/**
+	 * Register the proxy route and the refusal of the dashboard package's store report routes. Called on `rest_api_init`.
 	 *
 	 * @return void
 	 */
 	public static function init() {
 		( new self() )->register_routes();
+		add_filter( 'rest_request_before_callbacks', array( __CLASS__, 'refuse_dashboard_store_reports' ), 10, 3 );
+	}
+
+	/**
+	 * Refuse the store reports the dashboard package serves itself while WooCommerce Stats is off:
+	 * the `analytics` group of its proxy and its CSV export, until both move to this package.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param mixed           $response Result so far: null, or the error that already stops the request.
+	 * @param array           $handler  Route handler matched to the request.
+	 * @param WP_REST_Request $request  Request object.
+	 * @return mixed The result so far, or the error a reader without the capability gets.
+	 */
+	public static function refuse_dashboard_store_reports( $response, $handler, $request ) {
+		if ( ! $request instanceof WP_REST_Request || Analytics_Dashboard::is_enabled() ) {
+			return $response;
+		}
+
+		$route    = strtolower( $request->get_route() );
+		$endpoint = $request->get_param( 'endpoint' );
+		// Read as the dashboard's proxy reads it, so a query-string `endpoint` cannot name another group.
+		$is_store_group = is_string( $endpoint ) && 'analytics' === strtolower( explode( '/', $endpoint )[0] );
+
+		if ( ! str_starts_with( $route, self::DASHBOARD_CSV_EXPORT_ROUTE ) && ! ( $is_store_group && str_starts_with( $route, self::DASHBOARD_PROXY_PREFIX ) ) ) {
+			return $response;
+		}
+
+		return new WP_Error(
+			'rest_forbidden',
+			__( 'Sorry, you are not allowed to do that.', 'jetpack-woocommerce-stats-pkg' ),
+			array( 'status' => rest_authorization_required_code() )
+		);
 	}
 
 	/**
@@ -124,9 +167,9 @@ class Api_Proxy_Controller {
 						'validate_callback' => array( $this, 'validate_endpoint' ),
 					),
 					'provider'         => array(
-						'description'       => __( 'Provider to serve the report from. Defaults to WordPress.com.', 'jetpack-woocommerce-stats-pkg' ),
+						'description'       => __( 'A registered provider to serve the report from, such as wpcom or local, or auto to follow the site setting. Defaults to WordPress.com.', 'jetpack-woocommerce-stats-pkg' ),
 						'type'              => 'string',
-						'enum'              => Report_Executor::PROVIDERS,
+						'pattern'           => '^[a-z0-9_-]+\\z',
 						'validate_callback' => 'rest_validate_request_arg',
 					),
 					self::FIELDS_PARAM => array(

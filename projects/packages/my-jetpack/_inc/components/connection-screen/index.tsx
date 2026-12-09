@@ -24,6 +24,8 @@ const ConnectionScreen: FC = () => {
 	const { apiRoot, apiNonce, registrationNonce } = useMyJetpackConnection();
 	return (
 		<AdminPage className="jp-my-jetpack-connection" showHeader={ false } showBackground={ false }>
+			{ /* The admin shell keeps its progress bar up until the page has an h1 with text. */ }
+			<h1 className="screen-reader-text">{ __( 'Connect Jetpack', 'jetpack-my-jetpack' ) }</h1>
 			<Container horizontalSpacing={ 8 } horizontalGap={ 0 }>
 				<Col className={ styles[ 'relative-col' ] }>
 					<CloseLink

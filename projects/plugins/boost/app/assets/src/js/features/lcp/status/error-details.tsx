@@ -1,5 +1,4 @@
 import FoldingElement from '$features/critical-css/folding-element/folding-element';
-import { useModuleSurface } from '$features/module/surface';
 import { recordBoostEvent } from '$lib/utils/analytics';
 import { getRedirectUrl } from '@automattic/jetpack-components';
 import { createInterpolateElement } from '@wordpress/element';
@@ -29,6 +28,13 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 				{
 					b: <strong />,
 				}
+			);
+		}
+
+		if ( type === 'load-failed' ) {
+			return __(
+				'Boost could not load this page. Please make sure it loads correctly in incognito mode, and try again.',
+				'jetpack-boost'
 			);
 		}
 
@@ -106,11 +112,11 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 			<Link
 				openInNewTab
 				href={ getRedirectUrl( 'jetpack-boost-lcp-errors', {
-					anchor: error?.type,
+					anchor: error.type === 'load-failed' ? 'check-page-availability' : error.type,
 				} ) }
 				onClick={ () => {
 					recordBoostEvent( 'lcp_learn_more', {
-						error_type: error?.type,
+						error_type: error.type,
 					} );
 				} }
 			>
@@ -122,7 +128,6 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 
 export const ErrorDetails = () => {
 	const [ query ] = useLcpState();
-	const isModern = useModuleSurface() === 'row';
 	const lcpState = query?.data;
 
 	if ( lcpState?.status !== 'analyzed' ) {
@@ -144,7 +149,7 @@ export const ErrorDetails = () => {
 	);
 
 	return (
-		<Notice.Root intent="warning" className={ isModern ? styles[ 'is-modern' ] : undefined }>
+		<Notice.Root intent="warning" className={ styles.notice }>
 			<Notice.Title>{ __( 'LCP Optimization issues', 'jetpack-boost' ) }</Notice.Title>
 			<Notice.Description>
 				<div className={ styles.summary }>

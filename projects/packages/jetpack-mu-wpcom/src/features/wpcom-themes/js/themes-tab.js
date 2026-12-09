@@ -15,11 +15,55 @@
 		const item = document.createElement( 'li' );
 		item.appendChild( link );
 		list.prepend( item );
+
+		// Says which side has tabs scrolled out of view, for the stylesheet to fade.
+		if ( window.ResizeObserver ) {
+			const markClipped = () => {
+				const scrolled = Math.abs( list.scrollLeft );
+				list.classList.toggle( 'is-clipped-start', scrolled > 1 );
+				list.classList.toggle(
+					'is-clipped-end',
+					scrolled + list.clientWidth < list.scrollWidth - 1
+				);
+			};
+			list.addEventListener( 'scroll', markClipped, { passive: true } );
+			new window.ResizeObserver( markClipped ).observe( list );
+		}
+
+		// A mouse wheel only turns one way, so it scrolls the tabs while they have further to go.
+		list.addEventListener(
+			'wheel',
+			event => {
+				if ( event.ctrlKey || Math.abs( event.deltaX ) >= Math.abs( event.deltaY ) ) {
+					return;
+				}
+
+				// Firefox counts a wheel in lines, and a page is the whole of what shows.
+				const unit = [ 1, 16, list.clientWidth ][ event.deltaMode ] || 1;
+				const forward = document.dir === 'rtl' ? -1 : 1;
+				const before = list.scrollLeft;
+				list.scrollLeft += event.deltaY * unit * forward;
+
+				// At either end, and where the tabs do not scroll at all, the page scrolls as usual.
+				if ( list.scrollLeft !== before ) {
+					event.preventDefault();
+				}
+			},
+			{ passive: false }
+		);
 	}
 
 	const views = window.wp && window.wp.themes && window.wp.themes.view;
 	if ( ! views ) {
 		return;
+	}
+
+	// The stylesheet hides core's label to save room, so the search box says what it is for.
+	if ( views.InstallerSearch && config.searchLabel ) {
+		views.InstallerSearch.prototype.attributes = {
+			...views.InstallerSearch.prototype.attributes,
+			placeholder: config.searchLabel,
+		};
 	}
 
 	/**
@@ -235,7 +279,7 @@
 	 * Decorates what a core view renders, leaving its own markup to core.
 	 *
 	 * @param {object}   view     - A Backbone view class from core's theme.js.
-	 * @param {Function} decorate - Runs against the rendered element.
+	 * @param {Function} decorate - Runs against the rendered element, then the theme and the view.
 	 * @return {void}
 	 */
 	const afterRender = ( view, decorate ) => {
@@ -246,10 +290,62 @@
 			if ( this.model ) {
 				const theme = this.model.toJSON();
 				noteOrigin( theme );
-				decorate( this.el, theme );
+				decorate( this.el, theme, this );
 			}
 			return result;
 		};
+	};
+
+	/**
+	 * Swaps the preview frame for a screenshot linked to the demo, which a partner may not let us frame.
+	 *
+	 * @param {Element} el    - The preview overlay.
+	 * @param {object}  theme - The theme being previewed.
+	 * @param {object}  view  - Core's preview view, which waits on the frame to finish loading.
+	 * @return {void}
+	 */
+	const linkDemo = ( el, theme, view ) => {
+		if ( ! theme.is_externally_managed || ! theme.preview_url ) {
+			return;
+		}
+
+		const frame = el.querySelector( '.wp-full-overlay-main iframe' );
+		if ( ! frame ) {
+			return;
+		}
+
+		const link = document.createElement( 'a' );
+		link.className = 'wpcom-themes-tab__demo';
+		link.href = theme.preview_url;
+		link.target = '_blank';
+		link.rel = 'noopener noreferrer';
+
+		const button = document.createElement( 'span' );
+		button.className = 'button button-primary wpcom-themes-tab__demo-button';
+		button.textContent = config.previewDemo;
+		const icon = document.createElement( 'span' );
+		icon.className = 'dashicons dashicons-external';
+		icon.setAttribute( 'aria-hidden', 'true' );
+		const newTab = document.createElement( 'span' );
+		newTab.className = 'screen-reader-text';
+		newTab.textContent = config.newTab;
+		button.appendChild( icon );
+		button.appendChild( newTab );
+		link.appendChild( button );
+
+		if ( theme.preview_screenshot_url ) {
+			const screenshot = document.createElement( 'img' );
+			screenshot.src = theme.preview_screenshot_url;
+			screenshot.alt = config.screenshotAlt.replace( '%s', theme.name );
+			link.appendChild( screenshot );
+		}
+
+		frame.replaceWith( link );
+
+		// Core clears its spinner when the frame loads, which a removed frame never will.
+		if ( typeof view.iframeLoaded === 'function' ) {
+			view.iframeLoaded();
+		}
 	};
 
 	// On a card the badge sits over the screenshot; in the preview it follows the author line.
@@ -268,7 +364,8 @@
 	);
 
 	if ( views.Preview ) {
-		afterRender( views.Preview, ( el, theme ) =>
+		afterRender( views.Preview, ( el, theme, view ) => {
+			linkDemo( el, theme, view );
 			showPlan(
 				el,
 				theme,
@@ -279,8 +376,8 @@
 					}
 				},
 				'preview'
-			)
-		);
+			);
+		} );
 	}
 
 	const Collection = window.wp.themes.Collection;
@@ -315,10 +412,33 @@
 	pricing.appendChild( select );
 	list.insertAdjacentElement( 'afterend', pricing );
 
+	let onTab = false;
+	let tabFiltered = false;
+	let applyingFilters = false;
+
+	// Core's Feature Filter sends its tags without `browse`, which would leave the tab for WordPress.org.
+	const Installer = views.Installer;
+	if ( Installer && Installer.prototype.applyFilters ) {
+		const applyFilters = Installer.prototype.applyFilters;
+		Installer.prototype.applyFilters = function () {
+			applyingFilters = true;
+			try {
+				return applyFilters.apply( this, arguments );
+			} finally {
+				applyingFilters = false;
+			}
+		};
+	}
+
 	// Every view's request passes through here, so the filter shows only while the tab is listed.
 	const query = Collection.prototype.query;
 	Collection.prototype.query = function ( request ) {
-		const onTab = !! request && request.browse === config.sort;
+		if ( applyingFilters && onTab && request && request.tag ) {
+			request = { ...request, browse: config.sort };
+		}
+
+		onTab = !! request && request.browse === config.sort;
+		tabFiltered = onTab && !! request.tag;
 		pricing.hidden = ! onTab;
 
 		if ( onTab && select.value === config.included ) {
@@ -328,7 +448,13 @@
 		return query.call( this, request );
 	};
 
-	select.addEventListener( 'change', () =>
-		window.wp.themes.RunInstaller?.view?.browse( config.sort )
-	);
+	select.addEventListener( 'change', () => {
+		const installer = window.wp.themes.RunInstaller?.view;
+		// Core's applyFilters() requests nothing once every box is unchecked.
+		if ( tabFiltered && installer?.filtersChecked() ) {
+			installer.applyFilters();
+		} else {
+			installer?.browse( config.sort );
+		}
+	} );
 } )();

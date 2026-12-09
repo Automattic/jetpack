@@ -26,11 +26,22 @@ use WP_REST_Server;
 class Playlist_Manager {
 
 	/**
-	 * Route base under Rest_Controller::REST_NAMESPACE.
+	 * REST namespace for the playlist routes.
+	 *
+	 * The wpcom namespaces are the ones WordPress.com's public API serves for
+	 * Simple sites ( jetpack/v4 is only proxied to Jetpack-connected sites ), and
+	 * they resolve locally on Jetpack and Atomic sites.
 	 *
 	 * @var string
 	 */
-	const ROUTE = '/playlists';
+	const REST_NAMESPACE = 'wpcom/v3';
+
+	/**
+	 * Route base under REST_NAMESPACE.
+	 *
+	 * @var string
+	 */
+	const ROUTE = '/videopress/playlists';
 
 	/**
 	 * Accepted playlist keys, as sanitize_key() leaves them.
@@ -152,7 +163,7 @@ class Playlist_Manager {
 	 */
 	public static function register_rest_routes() {
 		register_rest_route(
-			Rest_Controller::REST_NAMESPACE,
+			self::REST_NAMESPACE,
 			self::ROUTE,
 			array(
 				array(
@@ -219,7 +230,7 @@ class Playlist_Manager {
 		);
 
 		register_rest_route(
-			Rest_Controller::REST_NAMESPACE,
+			self::REST_NAMESPACE,
 			self::ROUTE . '/(?P<key>' . self::KEY_PATTERN . ')',
 			array(
 				array(
@@ -1083,7 +1094,7 @@ class Playlist_Manager {
 
 	/**
 	 * Every playlist the dashboard lists, keyed by playlist key: the published
-	 * ones from the index, then those in unpublished posts the user can edit.
+	 * ones from the index, then those in posts it leaves out that the user can edit.
 	 *
 	 * @return array[] Records as Channel::playlists() lists them, plus `status`.
 	 */
@@ -1094,7 +1105,7 @@ class Playlist_Manager {
 			$records[ $playlist['key'] ] = $playlist;
 		}
 
-		foreach ( self::unpublished_posts() as $post ) {
+		foreach ( self::unindexed_posts( array_column( $records, 'post_id' ) ) as $post ) {
 			if ( ! current_user_can( 'edit_post', $post->ID ) ) {
 				continue;
 			}
@@ -1118,11 +1129,13 @@ class Playlist_Manager {
 	}
 
 	/**
-	 * Unpublished posts that hold a Video Playlist block, most recently modified first.
+	 * Posts outside the index that hold a Video Playlist block, most recently modified first:
+	 * unpublished ones, and published ones the index keeps out because their content is gated.
 	 *
+	 * @param int[] $indexed_post_ids Posts whose playlists the index already lists.
 	 * @return WP_Post[]
 	 */
-	private static function unpublished_posts() {
+	private static function unindexed_posts( array $indexed_post_ids ) {
 		$add_content_clause = function ( $where ) {
 			global $wpdb;
 
@@ -1136,7 +1149,8 @@ class Playlist_Manager {
 		$query = new WP_Query(
 			array(
 				'post_type'              => self::post_types(),
-				'post_status'            => array_values( array_diff( self::STATUSES, array( 'publish' ) ) ),
+				'post_status'            => self::STATUSES,
+				'post__not_in'           => array_values( array_unique( array_map( 'intval', $indexed_post_ids ) ) ),
 				'posts_per_page'         => self::UNPUBLISHED_LIMIT,
 				'orderby'                => 'modified',
 				'order'                  => 'DESC',

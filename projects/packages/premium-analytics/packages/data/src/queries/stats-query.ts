@@ -5,8 +5,13 @@ import {
 	type StatsProxyVersion,
 } from '../api';
 import {
+	sanitizeStatsAiCompaniesResponse,
+	sanitizeStatsAiUrlRequestsResponse,
+	sanitizeStatsBotActivityResponse,
 	sanitizeStatsClicksResponse,
+	sanitizeStatsDevicesPeriodsResponse,
 	sanitizeStatsDevicesResponse,
+	sanitizeStatsEdgeBotRequestsResponse,
 	sanitizeStatsFileDownloadsResponse,
 	sanitizeStatsHighlightsResponse,
 	sanitizeStatsLocationsResponse,
@@ -15,7 +20,6 @@ import {
 	sanitizeStatsCommentFollowersResponse,
 	sanitizeStatsFollowersResponse,
 	sanitizeStatsCommentsResponse,
-	sanitizeStatsHourOfDayResponse,
 	sanitizeStatsInsightsResponse,
 	sanitizeStatsStreakResponse,
 	sanitizeStatsVisitsResponse,
@@ -34,7 +38,7 @@ import {
 	sanitizeStatsSiteResponse,
 	sanitizeStatsSubscribersCountsResponse,
 	sanitizeStatsSubscribersResponse,
-	sanitizeStatsSummaryResponse,
+	sanitizeStatsTopAiUrlsResponse,
 	sanitizeStatsTopAuthorsResponse,
 	sanitizeStatsTopPostsResponse,
 	sanitizeStatsUtmResponse,
@@ -74,6 +78,10 @@ type StatsReportQuerySettings = {
 
 const statsSanitizers = {
 	passthrough: sanitizeStatsPassthroughResponse,
+	aiCompanies: sanitizeStatsAiCompaniesResponse,
+	topAiUrls: sanitizeStatsTopAiUrlsResponse,
+	aiUrlRequests: sanitizeStatsAiUrlRequestsResponse,
+	botActivity: sanitizeStatsBotActivityResponse,
 	author: sanitizeStatsAuthorResponse,
 	post: sanitizeStatsPostResponse,
 	postComments: sanitizeStatsPostCommentsResponse,
@@ -93,12 +101,13 @@ const statsSanitizers = {
 	followers: sanitizeStatsFollowersResponse,
 	comments: sanitizeStatsCommentsResponse,
 	devices: sanitizeStatsDevicesResponse,
+	devicesPeriods: sanitizeStatsDevicesPeriodsResponse,
+	edgeBotRequests: sanitizeStatsEdgeBotRequestsResponse,
 	insights: sanitizeStatsInsightsResponse,
 	streak: sanitizeStatsStreakResponse,
 	tags: sanitizeStatsTagsResponse,
 	utm: sanitizeStatsUtmResponse,
 	visits: sanitizeStatsVisitsResponse,
-	hourOfDay: sanitizeStatsHourOfDayResponse,
 	timeSeries: sanitizeStatsTimeSeriesResponse,
 	emailTimeSeries: sanitizeStatsEmailTimeSeriesResponse,
 	subscribers: sanitizeStatsSubscribersResponse,
@@ -108,7 +117,6 @@ const statsSanitizers = {
 	emailBreakdown: sanitizeStatsEmailBreakdownResponse,
 	emailSummary: sanitizeStatsEmailSummaryResponse,
 	singleVideo: sanitizeStatsSingleVideoResponse,
-	summary: sanitizeStatsSummaryResponse,
 } satisfies Record< string, StatsSanitizer >;
 
 export type StatsSanitizerKey = keyof typeof statsSanitizers;
@@ -170,13 +178,15 @@ export function statsProxyQuery( config: StatsQueryConfig ): StatsReportQueryOpt
 			...( sanitizerParams ? [ sanitizerParams ] : [] ),
 			timezone,
 		],
-		queryFn: async () => {
+		queryFn: async context => {
 			const response = await fetchStatsProxy( {
 				version,
 				endpoint,
 				params: apiParams,
 				method,
 				body,
+				group: context?.meta?.proxyGroup as string | undefined,
+				signal: context?.signal,
 			} );
 			return statsSanitizers[ sanitizer ]( response, {
 				...apiParams,

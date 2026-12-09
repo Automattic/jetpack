@@ -115,6 +115,13 @@ class Jetpack_Activity_Log {
 	private static $jitm_opt_out_screen_id = null;
 
 	/**
+	 * Whether activate_standalone_default() has run in this request.
+	 *
+	 * @var bool
+	 */
+	private static $standalone_default_attempted = false;
+
+	/**
 	 * Entry point. Idempotent: safe to call from multiple bootstraps.
 	 *
 	 * Bootstraps only while the `activity-log` module is on, so the toggle
@@ -202,6 +209,12 @@ class Jetpack_Activity_Log {
 	 * @return void
 	 */
 	public static function activate_standalone_default() {
+		// initialize() calls back into here, so the option alone cannot stop the cycle if it fails to read back.
+		if ( self::$standalone_default_attempted ) {
+			return;
+		}
+		self::$standalone_default_attempted = true;
+
 		if ( class_exists( 'Jetpack' ) || Jetpack_Options::get_option( self::DEFAULT_ACTIVATED_OPTION ) ) {
 			return;
 		}
@@ -210,7 +223,6 @@ class Jetpack_Activity_Log {
 			return;
 		}
 
-		// Record before re-entering initialize(), which calls back into here.
 		Jetpack_Options::update_option( self::DEFAULT_ACTIVATED_OPTION, true );
 
 		// initialize() ran before this and found the module off, so wire up now
@@ -267,7 +279,10 @@ class Jetpack_Activity_Log {
 				'Activity Log',
 				'manage_options',
 				self::PAGE_SLUG,
-				$render_callback
+				$render_callback,
+				null,
+				// The admin shell reads this to check the module is still on each time the page is opened.
+				array( 'module' => 'activity-log' )
 			);
 		}
 
@@ -284,7 +299,7 @@ class Jetpack_Activity_Log {
 	/**
 	 * Register the Activity Log with the admin shell, which switches between Jetpack dashboards without a page load.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.7.5
 	 *
 	 * @param array $members Shell members keyed by admin page slug.
 	 * @return array
@@ -300,6 +315,10 @@ class Jetpack_Activity_Log {
 			'init_modules' => array( '@jetpack-activity-log/init' ),
 			/** "Activity Log" is a product name, do not translate. */
 			'title'        => 'Activity Log',
+			'header'       => array(
+				'title'    => __( 'Activity Log', 'jetpack-activity-log' ),
+				'subtitle' => __( 'Every change made to your site, in one searchable timeline.', 'jetpack-activity-log' ),
+			),
 			'capability'   => 'manage_options',
 			'handles'      => array( self::DATA_SCRIPT_HANDLE, 'jetpack-script-data', 'jp-tracks', 'wp-jp-i18n-loader' ),
 			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
@@ -310,7 +329,7 @@ class Jetpack_Activity_Log {
 	/**
 	 * Ready the Activity Log routes and page data while another dashboard's page is open, without the screen ID alias.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.7.5
 	 *
 	 * @return void
 	 */
@@ -402,6 +421,13 @@ class Jetpack_Activity_Log {
 			array_merge(
 				WP_Build_Polyfills::SCRIPT_HANDLES,
 				WP_Build_Polyfills::MODULE_IDS
+			),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_activity_log',
+					'slug'   => self::WP_BUILD_PAGE_SLUG,
+				),
 			)
 		);
 	}

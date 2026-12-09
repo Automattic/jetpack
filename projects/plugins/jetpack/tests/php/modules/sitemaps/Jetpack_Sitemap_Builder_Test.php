@@ -7,6 +7,7 @@
  */
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 require_once JETPACK__PLUGIN_DIR . 'modules/sitemaps/sitemap-builder.php';
@@ -68,136 +69,32 @@ class Jetpack_Sitemap_Builder_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test sitemap index generation with multiple sitemaps
+	 * Posts that overflow one page sitemap continue in the next, each listed exactly once.
 	 */
-	public function test_sitemap_index_generation() {
-		// Create enough posts to generate multiple sitemaps
-		self::factory()->post->create_many(
-			2000,
-			array(
-				'post_type'   => 'post',
-				'post_status' => 'publish',
-			)
-		);
+	public function test_page_sitemaps_split_posts_by_id() {
+		global $wpdb;
 
-		// Run updates until we reach the index generation
-		for ( $i = 0; $i < 3; $i++ ) {
-			$this->builder->update_sitemap();
+		// One multi-row INSERT: the post factory takes ~20 s for this many posts.
+		$rows = array();
+		for ( $i = 0; $i <= JP_SITEMAP_MAX_ITEMS; $i++ ) {
+			$rows[] = $wpdb->prepare( "(1, '2024-01-01 00:00:00', '2024-01-01 00:00:00', '', %s, '', 'publish', 'post', %s, '', '', '', '2024-01-01 00:00:00', '2024-01-01 00:00:00')", "Post $i", "post-$i" );
 		}
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Each row is prepared above.
+		$wpdb->query( "INSERT INTO $wpdb->posts (post_author, post_date, post_date_gmt, post_content, post_title, post_excerpt, post_status, post_type, post_name, to_ping, pinged, post_content_filtered, post_modified, post_modified_gmt) VALUES " . implode( ',', $rows ) );
+		$expected = array_map( 'get_permalink', $wpdb->get_col( "SELECT ID FROM $wpdb->posts WHERE post_status = 'publish' AND post_type = 'post' ORDER BY ID" ) );
 
-		// Check that index files were created
+		$this->builder->update_sitemap();
+
 		$librarian = new Jetpack_Sitemap_Librarian();
-		$index     = $librarian->get_sitemap_text( 'sitemap-index-1.xml', JP_PAGE_SITEMAP_INDEX_TYPE );
-
-		$this->assertNotEmpty( $index );
-		$this->assertStringContainsString( '<sitemapindex', $index );
-		$this->assertStringContainsString( '<sitemap>', $index );
-	}
-
-	/**
-	 * Test master sitemap generation
-	 */
-	public function test_master_sitemap_generation() {
-		$this->markTestSkipped( 'Skipping master sitemap generation test since it assumed XMLWriter usage.' );
-		// Create content of different types
-		// @phan-suppress-next-line PhanPluginUnreachableCode -- Disabling until OOM issues are better understood/corrected.
-		self::factory()->post->create_many(
-			5,
-			array(
-				'post_type'   => 'post',
-				'post_status' => 'publish',
-			)
-		);
-
-		// Use jetpack-icon.jpg from tests/php folder
-		$filename = dirname( __DIR__, 3 ) . '/jetpack-icon.jpg';
-
-		// Create an attachment with proper image metadata
-		$attachment_id = self::factory()->attachment->create_object(
-			array(
-				'file'           => $filename,
-				'post_parent'    => 0,
-				'post_mime_type' => 'image/jpeg',
-				'post_title'     => 'Test Image',
-				'post_content'   => 'Test Image Description',
-				'post_excerpt'   => 'Test Image Caption',
-				'post_status'    => 'publish',
-			)
-		);
-
-		// Add image metadata
-		$attachment_metadata = array(
-			'width'      => 100,
-			'height'     => 100,
-			'file'       => 'test-image.jpg',
-			'sizes'      => array(
-				'thumbnail' => array(
-					'file'      => 'test-image-150x150.jpg',
-					'width'     => 150,
-					'height'    => 150,
-					'mime-type' => 'image/jpeg',
-				),
-			),
-			'image_meta' => array(
-				'title'   => 'Test Image',
-				'caption' => 'Test Image Caption',
-			),
-		);
-		wp_update_attachment_metadata( $attachment_id, $attachment_metadata );
-
-		// Add a filter to transform image:image to images format
-		add_filter(
-			'jetpack_sitemap_image_sitemap_item',
-			function ( $item_array ) use ( $attachment_id ) {
-				if ( isset( $item_array['url']['image:image'] ) ) {
-					$item_array['url']['images'] = array(
-						array(
-							'loc'     => $item_array['url']['image:image']['image:loc'],
-							'title'   => get_the_title( $attachment_id ),
-							'caption' => get_the_excerpt( $attachment_id ),
-						),
-					);
-					unset( $item_array['url']['image:image'] );
-				}
-				return $item_array;
-			}
-		);
-
-		// Run updates until we reach master sitemap generation
-		for ( $i = 0; $i < 10; $i++ ) {
-			$this->builder->update_sitemap();
+		$listed    = array();
+		foreach ( array( 'sitemap-1.xml', 'sitemap-2.xml' ) as $name ) {
+			preg_match_all( '#<loc>([^<]+)</loc>#', (string) $librarian->get_sitemap_text( $name, JP_PAGE_SITEMAP_TYPE ), $matches );
+			$listed = array_merge( $listed, $matches[1] );
 		}
+		$listed = array_values( array_diff( $listed, array( home_url( '/' ) ) ) );
 
-		// Check master sitemap
-		$librarian = new Jetpack_Sitemap_Librarian();
-		$master    = $librarian->get_sitemap_text( 'sitemap.xml', JP_MASTER_SITEMAP_TYPE );
-
-		$this->assertNotEmpty( $master );
-		$this->assertStringContainsString( '<sitemapindex', $master );
-		$this->assertStringContainsString( 'sitemap-1.xml', $master );
-		$this->assertStringContainsString( 'image-sitemap-1.xml', $master );
-
-		// Clean up
-		wp_delete_attachment( $attachment_id, true );
-		if ( file_exists( $filename ) && strpos( $filename, 'test-image-' ) !== false ) {
-			unlink( $filename );
-		}
-		remove_filter(
-			'jetpack_sitemap_image_sitemap_item',
-			function ( $item_array ) use ( $attachment_id ) {
-				if ( isset( $item_array['url']['image:image'] ) ) {
-					$item_array['url']['images'] = array(
-						array(
-							'loc'     => $item_array['url']['image:image']['image:loc'],
-							'title'   => get_the_title( $attachment_id ),
-							'caption' => get_the_excerpt( $attachment_id ),
-						),
-					);
-					unset( $item_array['url']['image:image'] );
-				}
-				return $item_array;
-			}
-		);
+		$this->assertCount( JP_SITEMAP_MAX_ITEMS + 1, $expected );
+		$this->assertSame( $expected, $listed );
 	}
 
 	/**
@@ -304,6 +201,148 @@ class Jetpack_Sitemap_Builder_Test extends WP_UnitTestCase {
 		remove_filter( 'jetpack_sitemap_flat_master_index', '__return_true' );
 
 		$this->assertSame( '2024-03-08T01:02:03Z', $result['last_modified'], 'Last modified date is not the one from the other_urls filter.' );
+	}
+
+	/**
+	 * Bytes XML can't hold in an attachment's file name are percent-encoded, so the image URL still resolves.
+	 *
+	 * @dataProvider provide_attached_files_with_invalid_xml_bytes
+	 * @group jetpack-sitemap
+	 *
+	 * @param string $file     The attachment's file name.
+	 * @param string $expected The end of the expected image:loc.
+	 */
+	#[DataProvider( 'provide_attached_files_with_invalid_xml_bytes' )]
+	#[Group( 'jetpack-sitemap' )]
+	public function test_image_loc_percent_encodes_invalid_xml_bytes( $file, $expected ) {
+		$parent_id     = self::factory()->post->create();
+		$attachment_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => '2019/07/test.jpg',
+				'post_parent'    => $parent_id,
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+		// Filtered, not stored: the utf8mb4 test database rejects the invalid bytes some rows need.
+		add_filter(
+			'wp_get_attachment_url',
+			static function () use ( $file ) {
+				return 'https://example.com/wp-content/uploads/' . $file;
+			}
+		);
+
+		$method = new ReflectionMethod( Jetpack_Sitemap_Builder::class, 'image_post_to_sitemap_item' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+		$item = $method->invoke( $this->builder, get_post( $attachment_id ) );
+
+		$this->assertStringEndsWith( $expected, $item['xml']['url']['image:image']['image:loc'] );
+	}
+
+	/**
+	 * Data provider for test_image_loc_percent_encodes_invalid_xml_bytes().
+	 *
+	 * @return array
+	 */
+	public static function provide_attached_files_with_invalid_xml_bytes() {
+		return array(
+			'control character' => array( "2019/07/te\x01st.jpg", '/2019/07/te%01st.jpg' ),
+			'non-UTF-8 byte'    => array( "2019/07/caf\xE9.jpg", '/2019/07/caf%E9.jpg' ),
+			'noncharacter'      => array( "2019/07/a\u{FFFE}b.jpg", '/2019/07/a%EF%BF%BEb.jpg' ),
+			'valid UTF-8 kept'  => array( "2019/07/caf\u{00E9}.jpg", "/2019/07/caf\u{00E9}.jpg" ),
+		);
+	}
+
+	/**
+	 * Video content and thumbnail URLs get the same encoding as image:loc, before esc_url() can strip anything.
+	 *
+	 * @group jetpack-sitemap
+	 */
+	#[Group( 'jetpack-sitemap' )]
+	public function test_video_locs_percent_encode_invalid_xml_bytes() {
+		$parent_id     = self::factory()->post->create();
+		$attachment_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => '2019/07/test.mp4',
+				'post_parent'    => $parent_id,
+				'post_mime_type' => 'video/mp4',
+			)
+		);
+		add_filter(
+			'wp_get_attachment_url',
+			static function () {
+				return "https://example.com/wp-content/uploads/2019/07/caf\xE9.mp4";
+			}
+		);
+		add_filter(
+			'jetpack_video_sitemap_default_thumbnail',
+			static function () {
+				return "https://example.com/wp-content/uploads/2019/07/th\x01umb.jpg";
+			}
+		);
+
+		$method = new ReflectionMethod( Jetpack_Sitemap_Builder::class, 'video_post_to_sitemap_item' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+		$video = $method->invoke( $this->builder, get_post( $attachment_id ) )['xml']['url']['video:video'];
+
+		$this->assertStringEndsWith( '/2019/07/caf%E9.mp4', $video['video:content_loc'] );
+		$this->assertStringEndsWith( '/2019/07/th%01umb.jpg', $video['video:thumbnail_loc'] );
+	}
+
+	/**
+	 * Media attached to a post whose body is withheld from visitors stays out of the image and video sitemaps.
+	 *
+	 * @dataProvider provide_media_parents
+	 * @group jetpack-sitemap
+	 *
+	 * @param string $method   Builder method for the media type.
+	 * @param string $mime     Attachment MIME type.
+	 * @param array  $parent   Parent post args.
+	 * @param string $access   Parent's Newsletter access level.
+	 * @param bool   $expected Whether the item is listed.
+	 */
+	#[DataProvider( 'provide_media_parents' )]
+	#[Group( 'jetpack-sitemap' )]
+	public function test_media_of_gated_posts_is_left_out( $method, $mime, $parent, $access, $expected ) {
+		$parent_id = self::factory()->post->create( $parent );
+		update_post_meta( $parent_id, '_jetpack_newsletter_access', $access );
+		$attachment_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => '2019/07/media',
+				'post_parent'    => $parent_id,
+				'post_mime_type' => $mime,
+			)
+		);
+
+		$method = new ReflectionMethod( Jetpack_Sitemap_Builder::class, $method );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+		$item = $method->invoke( $this->builder, get_post( $attachment_id ) );
+
+		$this->assertSame( $expected, null !== $item['xml'] );
+	}
+
+	/**
+	 * Data provider for test_media_of_gated_posts_is_left_out().
+	 *
+	 * @return array
+	 */
+	public static function provide_media_parents() {
+		$rows = array();
+		foreach ( array(
+			'image' => array( 'image_post_to_sitemap_item', 'image/jpeg' ),
+			'video' => array( 'video_post_to_sitemap_item', 'video/mp4' ),
+		) as $type => $media ) {
+			$rows[ "$type, public parent" ]      = array_merge( $media, array( array(), 'everybody', true ) );
+			$rows[ "$type, subscribers parent" ] = array_merge( $media, array( array(), 'subscribers', false ) );
+			$rows[ "$type, paywalled parent" ]   = array_merge( $media, array( array( 'post_content' => 'Teaser<!-- wp:jetpack/paywall /-->Body' ), 'everybody', false ) );
+			$rows[ "$type, password parent" ]    = array_merge( $media, array( array( 'post_password' => 'secret' ), 'everybody', false ) );
+		}
+		return $rows;
 	}
 
 	/**
@@ -510,6 +549,12 @@ class Jetpack_Sitemap_Builder_Test extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'sitemap-index-1.xml', $master );
 		$this->assertStringNotContainsString( 'sitemap-1.xml', $master );
+
+		$index = $librarian->get_sitemap_text( 'sitemap-index-1.xml', JP_PAGE_SITEMAP_INDEX_TYPE );
+
+		$this->assertStringContainsString( '<sitemapindex', $index );
+		$this->assertStringContainsString( 'sitemap-1.xml', $index );
+		$this->assertStringContainsString( 'sitemap-2.xml', $index );
 	}
 
 	/**

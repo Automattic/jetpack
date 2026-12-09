@@ -490,6 +490,151 @@ class Scan_Status_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Test that an expired status is fetched once, while other requests serve the stored one.
+	 *
+	 * @param string $lock              The lock row: free, held by another request, or stale.
+	 * @param bool   $refreshed         Whether another request stored a fresh status after this one loaded its options.
+	 * @param bool   $has_stored_status Whether this request loaded a stored status at boot.
+	 * @param int    $expected_fetches  How many times WordPress.com should be asked.
+	 *
+	 * @dataProvider concurrent_refresh_data
+	 */
+	#[DataProvider( 'concurrent_refresh_data' )]
+	public function test_get_status_while_another_request_refreshes( $lock, $refreshed, $has_stored_status, $expected_fetches ) {
+		global $wpdb;
+
+		$this->mock_connection();
+		if ( $has_stored_status ) {
+			update_option( Scan_Status::OPTION_NAME, maybe_serialize( $this->get_sample_response() ) );
+		}
+		update_option( Scan_Status::OPTION_TIMESTAMP_NAME, time() - 1 );
+
+		$fetches = 0;
+		$count   = function ( $response ) use ( &$fetches ) {
+			++$fetches;
+			return $response;
+		};
+		add_filter( 'pre_http_request', $count, 20 );
+
+		// No real database here, so stand in one holding what the other request wrote.
+		$original_wpdb = $wpdb;
+		$wpdb          = new class( $lock, $refreshed ? serialize( maybe_serialize( $this->get_sample_response() ) ) : null ) extends \Db_Less_Wpdb { // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize
+			/**
+			 * The lock row.
+			 *
+			 * @var string
+			 */
+			private $lock;
+
+			/**
+			 * The status row as stored, when another request refreshed it.
+			 *
+			 * @var string|null
+			 */
+			private $refreshed_row;
+
+			/**
+			 * Lock values this request deleted.
+			 *
+			 * @var string[]
+			 */
+			public $released = array();
+
+			/**
+			 * Constructor.
+			 *
+			 * @param string      $lock          The lock row.
+			 * @param string|null $refreshed_row The status row as stored.
+			 */
+			public function __construct( $lock, $refreshed_row ) {
+				parent::__construct();
+				$this->lock          = $lock;
+				$this->refreshed_row = $refreshed_row;
+			}
+
+			/**
+			 * Answer the lock queries.
+			 *
+			 * @param string $query The SQL query.
+			 * @return int|bool
+			 */
+			public function query( $query ) {
+				if ( false === strpos( $query, Scan_Status::REFRESH_LOCK_NAME ) ) {
+					return parent::query( $query );
+				}
+				if ( 0 === strpos( $query, 'INSERT' ) ) {
+					return 'free' === $this->lock ? 1 : 0;
+				}
+				return 'stale' === $this->lock ? 1 : 0;
+			}
+
+			/**
+			 * Return the status rows another request stored.
+			 *
+			 * @param string|null $query  The SQL query.
+			 * @param string      $output Output type.
+			 * @return array
+			 */
+			public function get_results( $query = null, $output = OBJECT ) {
+				if ( false === strpos( (string) $query, Scan_Status::OPTION_TIMESTAMP_NAME ) ) {
+					return parent::get_results( $query, $output );
+				}
+				if ( null === $this->refreshed_row ) {
+					return array();
+				}
+				return array(
+					Scan_Status::OPTION_NAME           => (object) array( 'option_value' => $this->refreshed_row ),
+					Scan_Status::OPTION_TIMESTAMP_NAME => (object) array( 'option_value' => (string) ( time() + 60 ) ),
+				);
+			}
+
+			/**
+			 * Record a released lock.
+			 *
+			 * @param string       $table        Table name.
+			 * @param array        $where        Columns to match.
+			 * @param array|string $where_format Formats.
+			 * @return int|false
+			 */
+			public function delete( $table, $where, $where_format = null ) {
+				if ( isset( $where['option_name'] ) && Scan_Status::REFRESH_LOCK_NAME === $where['option_name'] ) {
+					$this->released[] = $where['option_value'];
+					return 1;
+				}
+				return parent::delete( $table, $where, $where_format );
+			}
+		};
+		$wpdb->set_prefix( $original_wpdb->base_prefix );
+
+		$status   = null;
+		$released = array();
+		try {
+			$status   = Scan_Status::get_status();
+			$released = $wpdb->released;
+		} finally {
+			$wpdb = $original_wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			remove_filter( 'pre_http_request', $count, 20 );
+		}
+
+		$this->assertSame( $expected_fetches, $fetches );
+		$this->assertEquals( static::get_sample_status(), $status );
+		$this->assertCount( 'held' === $lock ? 0 : 1, $released, 'Only a lock this request took is released.' );
+	}
+
+	/**
+	 * Data provider for test_get_status_while_another_request_refreshes
+	 */
+	public static function concurrent_refresh_data() {
+		return array(
+			'lock held, stored status served'    => array( 'held', false, true, 0 ),
+			'lock held, nothing stored, fetched' => array( 'held', false, false, 1 ),
+			'lock taken after another refresh'   => array( 'free', true, false, 0 ),
+			'lock taken, still expired, fetched' => array( 'free', false, true, 1 ),
+			'stale lock taken over, fetched'     => array( 'stale', false, true, 1 ),
+		);
+	}
+
+	/**
 	 * A failed most recent scan is flagged, and the threats from earlier scans are kept.
 	 */
 	public function test_get_status_flags_failed_scan() {
@@ -514,15 +659,18 @@ class Scan_Status_Test extends BaseTestCase {
 	}
 
 	/**
-	 * A vulnerability is left out once its plugin or theme is updated to the fixed version, before Scan scans again.
+	 * Keep a flagged extension visible until it reaches the update fixer's target.
 	 *
-	 * @param string $plugin_version The installed WooCommerce version.
-	 * @param string $theme_version  The installed theme version.
-	 * @param array  $listed         The extension threats still listed.
+	 * @param string      $plugin_version    The installed WooCommerce version.
+	 * @param string      $theme_version     The installed theme version.
+	 * @param array       $listed            The extension threats still listed.
+	 * @param string|null $expected_fixed_in The fixed version expected in the threat list.
+	 * @param string|null $fixed_in          The fixed version reported by the Scan API.
+	 * @param string|null $update_target     The plugin's update target, or null for a delete fixer.
 	 * @dataProvider updated_extension_data
 	 */
 	#[DataProvider( 'updated_extension_data' )]
-	public function test_get_status_after_extension_update( $plugin_version, $theme_version, $listed ) {
+	public function test_get_status_after_extension_update( $plugin_version, $theme_version, $listed, $expected_fixed_in, $fixed_in = null, $update_target = '3.0.2' ) {
 		$this->mock_connection();
 		$update   = function ( $target ) {
 			return (object) array(
@@ -532,8 +680,11 @@ class Scan_Status_Test extends BaseTestCase {
 		};
 		$response = $this->get_sample_response();
 
-		$response->threats[1]->fixer = $update( '3.0.2' );
-		$response->threats[]         = (object) array(
+		$response->threats[1]->fixer = null === $update_target ? (object) array( 'fixer' => 'delete' ) : $update( $update_target );
+		if ( null !== $fixed_in ) {
+			$response->threats[1]->fixed_in = $fixed_in;
+		}
+		$response->threats[] = (object) array(
 			'id'        => 'malware',
 			'signature' => 'PHP.Generic.Malware',
 			'status'    => 'current',
@@ -544,7 +695,7 @@ class Scan_Status_Test extends BaseTestCase {
 				'version' => '3.0.0',
 			),
 		);
-		$response->threats[]         = (object) array(
+		$response->threats[] = (object) array(
 			'id'        => 'theme',
 			'signature' => 'Vulnerable.WP.Extension',
 			'status'    => 'current',
@@ -555,7 +706,7 @@ class Scan_Status_Test extends BaseTestCase {
 				'version' => '1.0.2',
 			),
 		);
-		$filters                     = array(
+		$filters             = array(
 			'pre_http_request'                 => function () use ( $response ) {
 				return array(
 					'body'     => wp_json_encode( $response, JSON_UNESCAPED_SLASHES ),
@@ -583,12 +734,13 @@ class Scan_Status_Test extends BaseTestCase {
 			add_filter( $hook, $filter, 11 );
 		}
 
-		$ids = array_column( Scan_Status::get_status()->threats, 'id' );
+		$threats = array_column( Scan_Status::get_status()->threats, null, 'id' );
 		foreach ( $filters as $hook => $filter ) {
 			remove_filter( $hook, $filter, 11 );
 		}
 
-		$this->assertEqualsCanonicalizing( $listed, array_values( array_intersect( $ids, array( '71625245', 'malware', 'theme' ) ) ) );
+		$this->assertEqualsCanonicalizing( $listed, array_values( array_intersect( array_map( 'strval', array_keys( $threats ) ), array( '71625245', 'malware', 'theme' ) ) ) );
+		$this->assertSame( $expected_fixed_in, $threats['71625245']->fixed_in ?? null );
 	}
 
 	/**
@@ -596,11 +748,14 @@ class Scan_Status_Test extends BaseTestCase {
 	 */
 	public static function updated_extension_data() {
 		return array(
-			'still below the fix' => array( '3.0.1', '1.0.2', array( '71625245', 'malware', 'theme' ) ),
-			'a rollback'          => array( '2.9', '1.0.2', array( '71625245', 'malware', 'theme' ) ),
-			'plugin at the fix'   => array( '3.0.2', '1.0.2', array( 'malware', 'theme' ) ),
-			'plugin past the fix' => array( '3.1', '1.0.2', array( 'malware', 'theme' ) ),
-			'theme at the fix'    => array( '3.0.0', '1.0.3', array( '71625245', 'malware' ) ),
+			'still below the fix'                   => array( '3.0.1', '1.0.2', array( '71625245', 'malware', 'theme' ), '3.0.2' ),
+			'a rollback'                            => array( '2.9', '1.0.2', array( '71625245', 'malware', 'theme' ), '3.0.2' ),
+			'plugin at the fix'                     => array( '3.0.2', '1.0.2', array( 'malware', 'theme' ), null ),
+			'plugin past the fix'                   => array( '3.1', '1.0.2', array( 'malware', 'theme' ), null ),
+			'theme at the fix'                      => array( '3.0.0', '1.0.3', array( '71625245', 'malware' ), '3.0.2' ),
+			'update target above the fixed version' => array( '3.0.1', '1.0.2', array( '71625245', 'malware', 'theme' ), '3.0.1', '3.0.1' ),
+			'delete fixer at the fixed version'     => array( '3.0.1', '1.0.2', array( '71625245', 'malware', 'theme' ), '3.0.1', '3.0.1', null ),
+			'zero update target'                    => array( '3.0.1', '1.0.2', array( '71625245', 'malware', 'theme' ), null, null, '0' ),
 		);
 	}
 

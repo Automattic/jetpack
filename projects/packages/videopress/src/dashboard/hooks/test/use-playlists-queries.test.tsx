@@ -17,6 +17,8 @@ const wrapper = ( { children }: { children: ReactNode } ) => (
 );
 
 const VIEW: View = { type: 'grid', page: 1, perPage: 12, filters: [], search: '' };
+const PLAYLIST_PATH = '/wpcom/v3/videopress/playlists';
+const UUID_KEY = '0b7ad8a4-3f2e-4c51-9a8e-5d1f2e3c4b6a';
 
 describe( 'playlist queries', () => {
 	beforeEach( () => {
@@ -62,7 +64,7 @@ describe( 'playlist queries', () => {
 		const { result: create } = renderHook( () => useCreatePlaylist(), { wrapper } );
 		await act( () => create.current.mutateAsync( { title: 'New', postType: 'page' } ) );
 		expect( api ).toHaveBeenCalledWith( {
-			path: '/jetpack/v4/videopress/playlists',
+			path: '/wpcom/v3/videopress/playlists',
 			method: 'POST',
 			data: { title: 'New', postType: 'page' },
 		} );
@@ -70,11 +72,32 @@ describe( 'playlist queries', () => {
 		const { result: remove } = renderHook( () => useDeletePlaylist(), { wrapper } );
 		await act( () => remove.current.mutateAsync( 'a' ) );
 		expect( api ).toHaveBeenCalledWith( {
-			path: '/jetpack/v4/videopress/playlists/a',
+			path: '/wpcom/v3/videopress/playlists/a',
 			method: 'DELETE',
 		} );
 		expect(
 			client.getQueryData( [ 'jetpack-videopress-playlists', 'item', 'a' ] )
 		).toBeUndefined();
+	} );
+
+	it.each( [
+		[ 'trip', [ `${ PLAYLIST_PATH }/trip`, `${ PLAYLIST_PATH }/trip` ] ],
+		[ UUID_KEY, [ `${ PLAYLIST_PATH }/${ UUID_KEY }`, `${ PLAYLIST_PATH }/${ UUID_KEY }` ] ],
+		[ '12-3', [ `${ PLAYLIST_PATH }/12-3`, `${ PLAYLIST_PATH }/12-3` ] ],
+		[ '', [] ],
+		[ 'Trip', [] ],
+		[ 'trip/..', [] ],
+		[ '../trip', [] ],
+		[ '..', [] ],
+		[ 'trip%2F..', [] ],
+		[ 'trip?a=b', [] ],
+		[ 'trip#a', [] ],
+	] )( 'loads and refetches key %p from %j', async ( key, paths ) => {
+		const api = mockApiFetch( async () => ( { key } ) );
+		const { result } = renderHook( () => usePlaylist( key ), { wrapper } );
+
+		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
+		await act( () => result.current.refetch() );
+		expect( api.mock.calls.map( ( [ options ] ) => options.path ) ).toEqual( paths );
 	} );
 } );

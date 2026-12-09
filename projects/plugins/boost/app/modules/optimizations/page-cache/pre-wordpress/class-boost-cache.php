@@ -38,6 +38,11 @@ if ( ! defined( 'JETPACK_BOOST_CACHE_REBUILD_DURATION' ) ) {
 
 class Boost_Cache {
 	/**
+	 * Post types whose changes can affect every page on the site.
+	 */
+	const SITE_WIDE_POST_TYPES = array( 'wp_template', 'wp_template_part', 'wp_global_styles' );
+
+	/**
 	 * @var Boost_Cache_Settings - The settings for the page cache.
 	 */
 	private $settings;
@@ -73,13 +78,40 @@ class Boost_Cache {
 	private $ignored_get_parameters = '';
 
 	/**
-	 * @param ?Storage\Storage $storage - Optionally provide a Storage subclass to handle actually storing and retrieving cached content. Defaults to a new instance of File_Storage.
+	 * @var string - The lowercase host of the current request, or an empty string when it has none.
+	 */
+	private $request_host = '';
+
+	/**
+	 * @param ?Storage\Storage $storage - Optionally provide a Storage subclass to handle actually storing and retrieving cached content. Defaults to a new instance of File_Storage, or to a storage that does nothing when there is a host that is not a plain host name, or no host outside the command line.
 	 */
 	public function __construct( $storage = null ) {
 		$this->settings = Boost_Cache_Settings::get_instance();
 		$home           = isset( $_SERVER['HTTP_HOST'] ) ? strtolower( $_SERVER['HTTP_HOST'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
 		$this->storage  = $storage ?? new Storage\File_Storage( $home );
 		$this->request  = Request::current();
+
+		$this->request_host = $home;
+
+		// The folder name drops some characters from the host, so two hosts could share one; only a plain host name with an optional port gets a cache.
+		// With no host the folder is the top one, which holds every host's files, so only command-line runs such as WP-CLI may use it.
+		if ( null === $storage && ( '' === $home ? 'cli' !== php_sapi_name() : ! preg_match( '/\A[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]+)?\z/', $home ) ) ) {
+			$this->storage = new class() implements Storage\Storage {
+				public function write( $_request_uri, $_parameters, $_data ) {
+					return new Boost_Cache_Error( 'invalid-host', 'Not caching for a host that is not a plain host name' );
+				}
+				public function read( $_request_uri, $_parameters ) {
+					return false;
+				}
+				public function reset_rebuild_file( $_request_uri, $_parameters ) {
+					return false;
+				}
+				public function clear( $_path, $_args = array() ) {}
+				public function garbage_collect( $_cache_ttl = JETPACK_BOOST_CACHE_DURATION ) {
+					return false;
+				}
+			};
+		}
 	}
 
 	/**
@@ -92,6 +124,7 @@ class Boost_Cache {
 		add_action( 'edit_comment', array( $this, 'rebuild_on_comment_edit' ), 10, 2 );
 		add_action( 'switch_theme', array( $this, 'rebuild_all' ) );
 		add_action( 'wp_trash_post', array( $this, 'delete_on_post_trash' ), 10, 2 );
+		add_action( 'deleted_post', array( $this, 'rebuild_on_site_wide_post_delete' ), 10, 2 );
 		add_filter( 'wp_php_error_message', array( $this, 'disable_caching_on_error' ) );
 		add_filter( 'init', array( $this, 'init_do_cache' ) );
 		add_filter( 'jetpack_boost_cache_parameters', array( $this, 'ignore_cookies' ) );
@@ -218,6 +251,19 @@ class Boost_Cache {
 				return $buffer;
 			}
 
+			if ( ! $this->is_allowed_host() ) {
+				Logger::debug( 'Request host is not the site\'s host, not caching' );
+				// serve_cached() may have restored an old rebuild file that nothing will replace.
+				$this->storage->clear(
+					$this->request->get_uri(),
+					array(
+						'rebuild'    => false,
+						'parameters' => $this->request->get_parameters(),
+					)
+				);
+				return $buffer;
+			}
+
 			$result = $this->storage->write( $this->request->get_uri(), $this->request->get_parameters(), $buffer );
 
 			if ( $result instanceof Boost_Cache_Error ) {
@@ -230,6 +276,31 @@ class Boost_Cache {
 		}
 
 		return $buffer;
+	}
+
+	/**
+	 * Checks whether pages requested on the current host may be cached.
+	 *
+	 * @return bool
+	 */
+	private function is_allowed_host() {
+		$home_host = Boost_Cache_Utils::get_home_host();
+
+		/**
+		 * Filters the hosts whose pages may be written to the cache, such as aliases of the site's domain.
+		 * Cache clears only reach the host they run on, so pages cached for other hosts update when they expire.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param string[] $hosts Lowercase host names, each with its port when the URL names one. Defaults to the home URL's host.
+		 */
+		$hosts = apply_filters( 'jetpack_boost_cache_allowed_hosts', false === $home_host ? array() : array( $home_host ) );
+
+		if ( ! is_array( $hosts ) ) {
+			return false;
+		}
+
+		return in_array( $this->request_host, array_map( 'strtolower', array_filter( $hosts, 'is_string' ) ), true );
 	}
 
 	/**
@@ -332,6 +403,24 @@ class Boost_Cache {
 	}
 
 	/**
+	 * Whether a Global Styles post holds only the keys core writes into an empty one.
+	 *
+	 * @param WP_Post $post - The Global Styles post.
+	 * @return bool
+	 */
+	private function is_empty_global_styles( $post ) {
+		$styles = json_decode( $post->post_content, true );
+
+		return is_array( $styles ) && array() === array_diff_key(
+			$styles,
+			array(
+				'version'                     => true,
+				'isGlobalStylesUserThemeJSON' => true,
+			)
+		);
+	}
+
+	/**
 	 * Delete the cached post if it transitioned from one state to another.
 	 *
 	 * @param string  $new_status - The new status of the post.
@@ -340,8 +429,12 @@ class Boost_Cache {
 	 */
 	public function invalidate_on_post_transition( $new_status, $old_status, $post ) {
 		// Special case: Delete cache if the post type can effect the whole site.
-		$special_post_types = array( 'wp_template', 'wp_template_part', 'wp_global_styles' );
-		if ( in_array( $post->post_type, $special_post_types, true ) ) {
+		if ( in_array( $post->post_type, self::SITE_WIDE_POST_TYPES, true ) ) {
+			// Core inserts an empty Global Styles post the first time the editor loads for a theme.
+			if ( 'wp_global_styles' === $post->post_type && 'new' === $old_status && $this->is_empty_global_styles( $post ) ) {
+				return;
+			}
+
 			Logger::debug( 'invalidate_on_post_transition: special post type ' . $post->post_type );
 			$this->rebuild_all();
 			return;
@@ -375,6 +468,18 @@ class Boost_Cache {
 		$this->rebuild_post_terms_cache( $post );
 		$this->rebuild_front_page();
 		$this->rebuild_author_page( (int) $post->post_author );
+	}
+
+	/**
+	 * Rebuild the whole cache when a site-wide post is deleted, which skips transition_post_status.
+	 *
+	 * @param int     $post_id - The id of the deleted post.
+	 * @param WP_Post $post - The deleted post.
+	 */
+	public function rebuild_on_site_wide_post_delete( $post_id, $post ) {
+		if ( in_array( $post->post_type, self::SITE_WIDE_POST_TYPES, true ) ) {
+			$this->rebuild_all();
+		}
 	}
 
 	/**

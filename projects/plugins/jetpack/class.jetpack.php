@@ -38,6 +38,7 @@ use Automattic\Jetpack\Plugin\Tracking as Plugin_Tracking;
 use Automattic\Jetpack\Podcast\Podcast;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\SEO\Initializer as Jetpack_SEO_Initializer;
+use Automattic\Jetpack\SEO\Seo_Tools as Jetpack_SEO_Tools;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Visitor;
@@ -310,6 +311,7 @@ class Jetpack {
 		'nextgen-facebook/nextgen-facebook.php',                 // NextGEN Facebook OG.
 		'social-networks-auto-poster-facebook-twitter-g/NextScripts_SNAP.php', // NextScripts SNAP.
 		'og-tags/og-tags.php',                                   // OG Tags.
+		'og/og.php',                                             // OG — Better Share on Social Media.
 		'opengraph/opengraph.php',                               // Open Graph.
 		'open-graph-protocol-framework/open-graph-protocol-framework.php', // Open Graph Protocol Framework.
 		'seo-facebook-comments/seofacebook.php',                 // SEO Facebook Comments.
@@ -497,11 +499,6 @@ class Jetpack {
 				// Upgrade to 4.3.0.
 				if ( Jetpack_Options::get_option( 'identity_crisis_whitelist' ) ) {
 					Jetpack_Options::delete_option( 'identity_crisis_whitelist' );
-				}
-
-				// Make sure Markdown for posts gets turned back on.
-				if ( ! get_option( 'wpcom_publish_posts_with_markdown' ) ) {
-					update_option( 'wpcom_publish_posts_with_markdown', true );
 				}
 
 				/*
@@ -798,6 +795,11 @@ class Jetpack {
 		// Jetpack plugin for now: the Connection package no longer auto-wires these, so
 		// connection-only consumers (Boost, Protect, Search, etc.) do not register them yet.
 		\Automattic\Jetpack\Connection\Abilities\Connection_Abilities::init();
+
+		// Register My Jetpack product abilities, scoped like Connection's; an older My Jetpack loaded by another plugin lacks the class.
+		if ( class_exists( \Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities::class ) ) {
+			\Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities::init();
+		}
 	}
 
 	/**
@@ -961,6 +963,23 @@ class Jetpack {
 	}
 
 	/**
+	 * Keep Stats v2 from starting WooCommerce Analytics store tracking while that module is off.
+	 *
+	 * @since 16.5
+	 *
+	 * @param bool $enabled Whether store tracking is on.
+	 * @return bool
+	 */
+	public static function premium_analytics_store_tracking_enabled( $enabled ) {
+		// The WooCommerce Analytics plugin defines this when it loads the package in place of the module.
+		if ( defined( 'WC_ANALYTICS' ) ) {
+			return $enabled;
+		}
+
+		return $enabled && self::is_module_active( 'woocommerce-analytics' );
+	}
+
+	/**
 	 * Expose the setting that turns the Premium Analytics dashboard on and off.
 	 *
 	 * Deliberately not behind is_premium_analytics_enabled(): this is the setting that flips that
@@ -1091,6 +1110,7 @@ class Jetpack {
 		// Analytics::init() for why.
 		if ( self::is_premium_analytics_enabled() ) {
 			\Automattic\Jetpack\PremiumAnalytics\Analytics::init();
+			add_filter( 'jetpack_woocommerce_stats_store_tracking_enabled', array( __CLASS__, 'premium_analytics_store_tracking_enabled' ) );
 			if ( class_exists( 'Automattic\Jetpack\WooCommerceStats\Analytics_Dashboard' ) ) {
 				\Automattic\Jetpack\WooCommerceStats\Analytics_Dashboard::init();
 			}
@@ -2039,7 +2059,15 @@ class Jetpack {
 			$is_site_connection = self::connection()->is_site_connection();
 		}
 
+		// The SEO switch holds these off. Skip them rather than drop them from $modules,
+		// which a failed include below saves as the active list.
+		$paused_modules = method_exists( Jetpack_SEO_Initializer::class, 'get_paused_modules' ) ? Jetpack_SEO_Initializer::get_paused_modules() : array();
+
 		foreach ( $modules as $index => $module ) {
+			if ( in_array( $module, $paused_modules, true ) ) {
+				continue;
+			}
+
 			// If we're in offline/site-connection mode, disable modules requiring a connection/user connection.
 			if ( $status->is_offline_mode() || $is_site_connection ) {
 				// Prime the pump if we need to.
@@ -2202,7 +2230,7 @@ class Jetpack {
 	 * @return void
 	 */
 	public function check_open_graph() {
-		if ( in_array( 'publicize', self::get_active_modules(), true ) || in_array( 'sharedaddy', self::get_active_modules(), true ) ) {
+		if ( in_array( 'publicize', self::get_active_modules(), true ) || in_array( 'sharedaddy', self::get_active_modules(), true ) || self::seo_enables_open_graph() ) {
 			include_once JETPACK__PLUGIN_DIR . 'enhanced-open-graph.php';
 			add_filter( 'jetpack_enable_open_graph', '__return_true', 0 );
 		}
@@ -2228,6 +2256,22 @@ class Jetpack {
 		if ( apply_filters( 'jetpack_enable_open_graph', false ) ) {
 			require_once JETPACK__PLUGIN_DIR . 'functions.opengraph.php';
 		}
+	}
+
+	/**
+	 * Whether Jetpack SEO turns on Open Graph tags: SEO Tools runs and prints its meta tags, on a site SEO is offered on.
+	 *
+	 * VIP is excluded so its existing SEO Tools activation doesn't start new output.
+	 *
+	 * @return bool
+	 */
+	private static function seo_enables_open_graph() {
+		return method_exists( Jetpack_SEO_Initializer::class, 'is_seo_tools_active' )
+			&& Jetpack_SEO_Initializer::is_available()
+			&& Jetpack_SEO_Initializer::is_seo_tools_active()
+			&& Jetpack_SEO_Tools::is_enabled()
+			/** This filter is documented in modules/seo-tools/class-jetpack-seo.php */
+			&& apply_filters( 'jetpack_seo_meta_tags_enabled', true );
 	}
 
 	/**
@@ -3008,10 +3052,6 @@ p {
 			Sync_Actions::do_only_first_initial_sync();
 		}
 
-		if ( ! defined( 'WC_ANALYTICS' ) && class_exists( 'Automattic\Woocommerce_Analytics' ) ) {
-			Woocommerce_Analytics::maybe_add_proxy_speed_module();
-		}
-
 		self::plugin_initialize();
 	}
 
@@ -3193,7 +3233,7 @@ p {
 	}
 
 	/**
-	 * Deletes obsolete SEO module-state options without changing module activation.
+	 * Deletes obsolete SEO state options without changing module activation.
 	 *
 	 * @since 16.3
 	 */
@@ -3201,29 +3241,8 @@ p {
 		delete_option( 'jetpack_seo_sitemap_enabled' );
 		delete_option( 'jetpack_seo_canonical_urls_enabled' );
 		delete_option( 'jetpack_seo_module_state_reconciled' );
-	}
-
-	/**
-	 * Seeds the Jetpack SEO discoverability cohort once, so the new SEO surface is
-	 * auto-discoverable on fresh installs but opt-in on existing ones (JETPACK-1700).
-	 *
-	 * Hooked on `updating_jetpack_version`, which fires on every install including the
-	 * first — with `$old_version === false` on a brand-new site (the same signal
-	 * {@see self::activate_subscriptions_module_for_existing_sites()} keys off). Fresh
-	 * installs are seeded visible; existing installs are seeded hidden and opt in later
-	 * via the legacy Traffic page or My Jetpack. Deactivation deletes the stored version,
-	 * so a reactivation before this option exists counts as fresh. `add_option()` makes
-	 * this seed-once: it never overrides a value a later opt-in (or opt-out) has set.
-	 * WordPress.com sites ignore this option entirely (always visible) — see
-	 * {@see \Automattic\Jetpack\SEO\Initializer::is_seo_surface_visible()}.
-	 *
-	 * @param string       $version     The new Jetpack version (unused).
-	 * @param string|false $old_version The previous version, or false on a fresh install.
-	 */
-	public static function seed_seo_visibility_cohort( $version, $old_version ) {
-		// Drop the superseded key (see VISIBILITY_OPTION); it plays no part in the seed.
 		delete_option( 'jetpack_seo_surface_visible' );
-		add_option( Jetpack_SEO_Initializer::VISIBILITY_OPTION, ! $old_version );
+		delete_option( 'jetpack_seo_surface_visible_v2' );
 	}
 
 	/**
@@ -3276,7 +3295,15 @@ p {
 		}
 
 		if ( self::is_connection_ready() ) {
+			$first_module_setup = ! Jetpack_Options::get_option( 'active_modules_initialized' );
+
 			self::handle_default_module_activation( true );
+
+			// For a site another plugin registered, which `jetpack_site_registered` never reached. Not before
+			// handle_default_module_activation(): a non-empty module list would change which defaults it picks.
+			if ( $first_module_setup ) {
+				( new Modules() )->activate( 'wpcom-reader', false, false );
+			}
 		}
 
 		self::load_modules();

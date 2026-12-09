@@ -15,6 +15,7 @@ namespace Automattic\Jetpack\Backup\V0005;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Rest_Authentication;
 use Automattic\Jetpack\Sync\Actions as Sync_Actions;
+use Automattic\Jetpack\Sync\Settings as Sync_Settings;
 use Automattic\WooCommerce\Internal\DataStores\Orders\OrdersTableDataStore;
 use Jetpack_Options;
 use WP_Error;
@@ -415,7 +416,14 @@ class REST_Controller {
 		Sync_Actions::mark_sync_read_only();
 
 		$comment_id = $request['id'];
-		$comment    = get_comment( $comment_id );
+		// Flagged as a Sync read, so readers that hide comments from visitors return it.
+		$was_syncing = Sync_Settings::$is_syncing;
+		Sync_Settings::set_is_syncing( true );
+		try {
+			$comment = get_comment( $comment_id );
+		} finally {
+			Sync_Settings::set_is_syncing( $was_syncing );
+		}
 
 		if ( empty( $comment ) ) {
 			return new WP_Error( 'comment_not_found', __( 'Comment not found', 'jetpack-backup-pkg' ), array( 'status' => 404 ) );

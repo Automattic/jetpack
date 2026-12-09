@@ -9,6 +9,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+require_once __DIR__ . '/embed-code-utils.php';
+
 /**
  * Original codes:
  *
@@ -31,7 +33,7 @@ function dailymotion_embed_to_shortcode( $content ) {
 		return $content;
 	}
 
-	$regexp     = '!<object.*>\s*(<param.*></param>\s*)*<embed((?:\s+\w+="[^"]*")*)\s+src="http(?:\:|&#0*58;)//(www\.dailymotion\.com/swf/[^"]*)"((?:\s+\w+="[^"]*")*)\s*(?:/>|>\s*</embed>)\s*</object><br /><b><a .*>.*</a></b><br /><i>.*</i>!';
+	$regexp     = '~<object(?:(?!>|<object).)*+>\s*+(<(?!object|/object|embed)(?:(?!>|<object).)*+>\s*+)*+<embed((?:(?!\s+src="http(?:\:|&#0*58;)//www\.dailymotion\.com/swf/)\s+\w+="[^"]*")*+)\s+src="http(?:\:|&#0*58;)//(www\.dailymotion\.com/swf/[^"]*)"((?:\s+\w+="[^"]*")*+)\s*(?:/>|>\s*</embed>)\s*</object><br /><b><a (?:(?!>|<object).)*+>(?:(?!</a>|<object).)*+</a></b><br /><i>(?:(?!</i>|<object).)*+</i>~';
 	$regexp_ent = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $regexp, ENT_NOQUOTES ) );
 
 	foreach ( compact( 'regexp', 'regexp_ent' ) as $reg => $regexp ) {
@@ -103,7 +105,7 @@ function dailymotion_shortcode( $atts ) {
 		$params = shortcode_new_to_old_params( $atts );
 		parse_str( $params, $atts_new );
 
-		foreach ( $atts_new as $k => $v ) {
+		foreach ( array_filter( $atts_new, 'is_scalar' ) as $k => $v ) {
 			$atts[ $k ] = $v;
 		}
 	}
@@ -309,10 +311,11 @@ function dailymotion_channel_reversal( $content ) {
 
 	$regexes = array();
 
-	$regexes[] = '#<iframe[^>]+?src=" (?:https?:)?//(?:www\.)?dailymotion\.com/badge/user/([^"\'/]++) "[^>]*+></iframe>#ix';
+	$src       = '(?:https?:)?//(?:www\.)?dailymotion\.com/badge/user/';
+	$regexes[] = '#<iframe(?:(?!<iframe|src="' . $src . '[^"\'/]++")[^>])++src="' . $src . '([^"\'/]++)"(?:(?!<iframe)[^>])*+></iframe>#i';
 
 	// Let's play nice with the visual editor too.
-	$regexes[] = '#&lt;iframe(?:[^&]|&(?!gt;))+?src=" (?:https?:)?//(?:www\.)?dailymotion\.com/badge/user/([^"\'/]++) "(?:[^&]|&(?!gt;))*+&gt;&lt;/iframe&gt;#ix';
+	$regexes[] = '#&lt;iframe(?:(?!&gt;|&lt;iframe|src="' . $src . '[^"\'/]++")[\s\S])++src="' . $src . '([^"\'/]++)"(?:(?!&gt;|&lt;iframe)[\s\S])*+&gt;&lt;/iframe&gt;#i';
 
 	foreach ( $regexes as $regex ) {
 		if ( ! preg_match_all( $regex, $content, $matches, PREG_SET_ORDER ) ) {
@@ -321,18 +324,21 @@ function dailymotion_channel_reversal( $content ) {
 
 		foreach ( $matches as $match ) {
 			$url_pieces = wp_parse_url( $match[1] );
+			if ( ! isset( $url_pieces['path'] ) ) {
+				continue;
+			}
 
-			if ( 'type=carousel' === $url_pieces['query'] ) {
+			$query = $url_pieces['query'] ?? '';
+			if ( 'type=carousel' === $query ) {
 				$type = 'carousel';
-			} elseif ( 'type=grid' === $url_pieces['query'] ) {
+			} elseif ( 'type=grid' === $query ) {
 				$type = 'grid';
 			} else {
 				$type = 'badge';
 			}
 
-			$shortcode     = '[dailymotion-channel user=' . esc_attr( $url_pieces['path'] ) . ' type=' . esc_attr( $type ) . ']';
-			$replace_regex = sprintf( '#\s*%s\s*#', preg_quote( $match[0], '#' ) );
-			$content       = preg_replace( $replace_regex, sprintf( "\n\n%s\n\n", $shortcode ), $content );
+			$shortcode = '[dailymotion-channel user=' . esc_attr( $url_pieces['path'] ) . ' type=' . esc_attr( $type ) . ']';
+			$content   = jetpack_replace_embed_code( $content, $match[0], $shortcode );
 		}
 	}
 
@@ -359,13 +365,18 @@ function jetpack_dailymotion_embed_reversal( $content ) {
 	$regexes = array();
 
 	// I'm Konstantin and I love regex.
-	$regexes[] = '#<iframe[^>]+?src=" (?:https?:)?//(?:www\.)?dailymotion\.com/embed/video/([^"\'/]++) "[^>]*+>\s*+</iframe>\s*+(?:<br\s*+/>)?\s*+
-	(?: <a[^>]+?href=" (?:https?:)?//(?:www\.)?dailymotion\.com/[^"\']++ "[^>]*+>.+?</a>\s*+ )?
-	(?: <i>.*?<a[^>]+?href=" (?:https?:)?//(?:www\.)?dailymotion\.com/[^"\']++ "[^>]*+>.+?</a>\s*+</i> )?#ix';
+	$src  = 'src="(?:https?:)?//(?:www\.)?dailymotion\.com/embed/video/';
+	$href = 'href="(?:https?:)?//(?:www\.)?dailymotion\.com/[^"\']++"';
 
-	$regexes[] = '#&lt;iframe(?:[^&]|&(?!gt;))+?src=" (?:https?:)?//(?:www\.)?dailymotion\.com/embed/video/([^"\'/]++) "(?:[^&]|&(?!gt;))*+&gt;\s*+&lt;/iframe&gt;\s*+(?:&lt;br\s*+/&gt;)?\s*+
-	(?: &lt;a(?:[^&]|&(?!gt;))+?href=" (?:https?:)?//(?:www\.)?dailymotion\.com/[^"\']++ "(?:[^&]|&(?!gt;))*+&gt;.+?&lt;/a&gt;\s*+ )?
-	(?: &lt;i&gt;.*?&lt;a(?:[^&]|&(?!gt;))+?href=" (?:https?:)?//(?:www\.)?dailymotion\.com/[^"\']++ "(?:[^&]|&(?!gt;))*+&gt;.+?&lt;/a&gt;\s*+&lt;/i&gt; )?#ix';
+	$link      = '<a(?:(?!' . $href . ')[^>])++' . $href . '[^>]*+>';
+	$regexes[] = '#<iframe(?:(?!<iframe|' . $src . '[^"\'/]++")[^>])++' . $src . '([^"\'/]++)"(?:(?!<iframe)[^>])*+>\s*+</iframe>\s*+(?:<br\s*+/>)?\s*+
+	(?: ' . $link . '(?:(?!</a>|<iframe).)++</a>\s*+ )?
+	(?: <i>(?:(?!</i>|<iframe|<a\b).|(?!' . $link . ')<a\b(?:(?!<iframe)[^>])*+>)*+' . $link . '(?:(?!</i>|<iframe|</a>\s*+</i>).)++</a>\s*+</i> )?#ix';
+
+	$link      = '&lt;a(?:(?!&gt;|' . $href . ')[\s\S])++' . $href . '(?:(?!&gt;)[\s\S])*+&gt;';
+	$regexes[] = '#&lt;iframe(?:(?!&gt;|&lt;iframe|' . $src . '[^"\'/]++")[\s\S])++' . $src . '([^"\'/]++)"(?:(?!&gt;|&lt;iframe)[\s\S])*+&gt;\s*+&lt;/iframe&gt;\s*+(?:&lt;br\s*+/&gt;)?\s*+
+	(?: ' . $link . '(?:(?!&lt;/a&gt;|&lt;iframe).)++&lt;/a&gt;\s*+ )?
+	(?: &lt;i&gt;(?:(?!&lt;/i&gt;|&lt;iframe|&lt;a\b).|(?!' . $link . ')&lt;a\b(?:(?!&gt;|&lt;iframe)[\s\S])*+&gt;)*+' . $link . '(?:(?!&lt;/i&gt;|&lt;iframe|&lt;/a&gt;\s*+&lt;/i&gt;).)++&lt;/a&gt;\s*+&lt;/i&gt; )?#ix';
 
 	foreach ( $regexes as $regex ) {
 		if ( ! preg_match_all( $regex, $content, $matches, PREG_SET_ORDER ) ) {
@@ -373,9 +384,8 @@ function jetpack_dailymotion_embed_reversal( $content ) {
 		}
 
 		foreach ( $matches as $match ) {
-			$url           = esc_url( sprintf( 'https://dailymotion.com/video/%s', $match[1] ) );
-			$replace_regex = sprintf( '#\s*%s\s*#', preg_quote( $match[0], '#' ) );
-			$content       = preg_replace( $replace_regex, sprintf( "\n\n%s\n\n", $url ), $content );
+			$url     = esc_url( sprintf( 'https://dailymotion.com/video/%s', $match[1] ) );
+			$content = jetpack_replace_embed_code( $content, $match[0], $url );
 
 			/** This action is documented in modules/shortcodes/youtube.php */
 			do_action( 'jetpack_embed_to_shortcode', 'dailymotion', $url );

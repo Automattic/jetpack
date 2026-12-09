@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Launch site: Hide the Launch site button while a migration into the site is in progress.

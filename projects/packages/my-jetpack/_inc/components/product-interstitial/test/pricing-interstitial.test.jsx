@@ -12,9 +12,11 @@ import { prepareProductData } from '../../../data/utils/prepare-product-data';
 import PricingInterstitial from '../pricing-interstitial';
 
 jest.mock( '../../../data/products/use-activate-plugins' );
+jest.mock( '../../product-detail-card/skeleton', () => () => (
+	<span data-testid="offer-skeleton" />
+) );
 jest.mock( '../../../data/products/use-activate-search-free-product' );
 jest.mock( '../../../data/products/use-product' );
-jest.mock( '../../../hooks/use-analytics', () => () => ( { recordEvent: jest.fn() } ) );
 jest.mock( '../../../hooks/use-go-back', () => ( {
 	useGoBack: () => ( { onClickGoBack: jest.fn() } ),
 } ) );
@@ -84,6 +86,12 @@ jest.mock( '@wordpress/ui', () => ( {
 		</button>
 	),
 	ButtonLink: ( { children } ) => <a href="https://example.org">{ children }</a>,
+	Link: ( { children, href } ) => <a href={ href }>{ children }</a>,
+	Notice: {
+		Root: ( { children } ) => <div role="status">{ children }</div>,
+		Description: ( { children } ) => <div>{ children }</div>,
+	},
+	Text: ( { render: element } ) => element,
 } ) );
 
 jest.mock( '@wordpress/components', () => ( { Spinner: () => <div /> } ) );
@@ -198,11 +206,20 @@ it.each( [ 'security', 'growth', 'complete' ] )(
 			[ legacyBundle ]: legacy,
 			pro,
 		};
+		let isLoading = true;
 		useProduct.mockImplementation( slug => ( {
 			detail: products[ slug ] || searchDetail,
-			isLoading: false,
+			isLoading,
 		} ) );
 		const { rerender } = render( <PricingInterstitial slug="search" /> );
+		expect(
+			screen.queryByRole( 'button', { name: `Get ${ legacyBundle }` } )
+		).not.toBeInTheDocument();
+		expect( screen.queryByTestId( 'bundle-offer' ) ).not.toBeInTheDocument();
+		expect( screen.getByTestId( 'offer-skeleton' ) ).toBeInTheDocument();
+		isLoading = false;
+		rerender( <PricingInterstitial slug="search" /> );
+		expect( screen.queryByTestId( 'offer-skeleton' ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: `Get ${ legacyBundle }` } ) ).toBeEnabled();
 		expect( screen.queryByTestId( 'bundle-offer' ) ).not.toBeInTheDocument();
 		pro.pricingForUi = { catalogAvailable: true, available: true };
@@ -253,3 +270,30 @@ it.each( [
 	expect( container ).not.toHaveTextContent( 'NaN' );
 	expect( screen.queryAllByText( /^\$\d+$/ ).map( price => price.textContent ) ).toEqual( prices );
 } );
+
+it.each( [
+	[ 'no', 'plugin_absent', true ],
+	[ 'yes', 'plugin_absent', false ],
+	[ 'no', 'active', false ],
+] )(
+	'with write access %s and status %s, blocks the install CTAs: %s',
+	( writeAccess, status, blocked ) => {
+		window.myJetpackInitialState = { fileSystemWriteAccess: writeAccess };
+		useProduct.mockReturnValue( {
+			detail: { ...searchDetail, status, pluginSlug: 'jetpack-search' },
+			isLoading: false,
+		} );
+		render( <PricingInterstitial slug="search" /> );
+		delete window.myJetpackInitialState;
+
+		const getPlugin = screen.queryByRole( 'link', { name: 'Get plugin' } );
+		expect( getPlugin?.getAttribute( 'href' ) ?? null ).toBe(
+			blocked ? 'https://wordpress.org/plugins/jetpack-search' : null
+		);
+		const installCtas = [ 'Start for free', 'Get Search' ].map( name =>
+			screen.getByRole( 'button', { name } )
+		);
+		expect( installCtas.map( button => button.disabled ) ).toEqual( [ blocked, blocked ] );
+		expect( screen.getByRole( 'button', { name: 'Get complete' } ) ).toBeEnabled();
+	}
+);

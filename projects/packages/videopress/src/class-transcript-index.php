@@ -88,7 +88,7 @@ class Transcript_Index {
 		/**
 		 * Filters whether VideoPress keeps a searchable transcript of each video.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.63.0
 		 *
 		 * @param bool $enabled Defaults to whether the channel feature is enabled.
 		 */
@@ -107,7 +107,7 @@ class Transcript_Index {
 		 * Filters the languages, in order, whose caption track becomes a video's transcript.
 		 * A video with tracks in none of them has no transcript; there is no implicit fallback.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.63.0
 		 *
 		 * @param string[] $languages Defaults to the site language.
 		 */
@@ -415,7 +415,7 @@ class Transcript_Index {
 		/**
 		 * Filters the video details whose `tracks` and `file_url_base` the transcript index reads.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.63.0
 		 *
 		 * @param object|null $details VideoPress video details, or null when unavailable.
 		 * @param string      $guid    VideoPress GUID.
@@ -585,7 +585,7 @@ class Transcript_Index {
 		/**
 		 * Filters whether channel searches match words spoken in the videos.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.63.0
 		 *
 		 * @param bool $enabled Defaults to whether the transcript index is enabled.
 		 */
@@ -610,17 +610,19 @@ class Transcript_Index {
 			return $search;
 		}
 		global $wpdb;
+		$hidden  = self::hidden_transcript_ids();
+		$scope   = $hidden ? ' AND vpt.post_id NOT IN (' . implode( ',', array_map( 'intval', $hidden ) ) . ')' : '';
 		$clauses = array();
 		foreach ( $terms as $term ) {
 			$like      = '%' . $wpdb->esc_like( $term ) . '%';
 			$clauses[] = $wpdb->prepare(
-				"({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR EXISTS ( SELECT 1 FROM {$wpdb->postmeta} vpt WHERE vpt.post_id = {$wpdb->posts}.ID AND vpt.meta_key = %s AND vpt.meta_value LIKE %s ))",
+				"({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR EXISTS ( SELECT 1 FROM {$wpdb->postmeta} vpt WHERE vpt.post_id = {$wpdb->posts}.ID AND vpt.meta_key = %s AND vpt.meta_value LIKE %s",
 				$like,
 				$like,
 				$like,
 				self::META_TEXT,
 				$like
-			);
+			) . $scope . ' ))';
 		}
 		return ' AND (' . implode( ' AND ', $clauses ) . ') ';
 	}
@@ -678,7 +680,7 @@ class Transcript_Index {
 	}
 
 	/**
-	 * Transcripts are as visible as the video: anyone for a public video on a public site, members otherwise.
+	 * Transcripts are as visible as the video: whoever the player would let watch it.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return bool|WP_Error
@@ -688,24 +690,55 @@ class Transcript_Index {
 		if ( ! $id || ! self::is_enabled() ) {
 			return new WP_Error( 'videopress_transcript_not_found', __( 'This video does not belong to this site.', 'jetpack-videopress-pkg' ), array( 'status' => 404 ) );
 		}
-		return self::is_public_video( $id ) || current_user_can( 'read' );
+		return self::can_read_transcript( $id );
 	}
 
 	/**
-	 * Whether a video can be watched by anyone.
+	 * Whether the current visitor may read a video's transcript. It asks the player's own
+	 * access check, with no embedding post, so a private, paywalled or filtered video's
+	 * text stays with the people who may watch it outside any post.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 * @return bool
 	 */
-	public static function is_public_video( $attachment_id ) {
-		$meta    = wp_get_attachment_metadata( (int) $attachment_id );
-		$privacy = is_array( $meta ) ? ( $meta['videopress']['privacy_setting'] ?? $meta['videopress']['is_private'] ?? null ) : null;
-		$private = 1 === (int) $privacy || true === $privacy;
-		if ( ! $private && 2 === (int) $privacy ) {
-			$private = (bool) get_option( 'videopress_private_enabled_for_site', false );
+	public static function can_read_transcript( $attachment_id ) {
+		// blog_public 0 only discourages search engines; -1 is a private site, closed to visitors without read.
+		if ( '-1' === (string) get_option( 'blog_public', '1' ) && ! current_user_can( 'read' ) ) {
+			return false;
 		}
-		// blog_public 0 only discourages search engines; -1 is a private site.
-		return ! $private && '-1' !== (string) get_option( 'blog_public', '1' );
+		$guid = Channel::guid( (int) $attachment_id );
+		return '' !== $guid && Access_Control::instance()->is_current_user_authed_for_video( $guid, 0 );
+	}
+
+	/**
+	 * Indexed videos whose transcripts the current visitor may not read, so searches skip their text.
+	 *
+	 * @return int[]
+	 */
+	private static function hidden_transcript_ids() {
+		$ids = array_map(
+			'intval',
+			get_posts(
+				array(
+					'post_type'              => 'attachment',
+					'post_status'            => 'inherit',
+					'meta_key'               => self::META_TEXT, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- IDs only, visitors' searches.
+					'fields'                 => 'ids',
+					'posts_per_page'         => -1,
+					'no_found_rows'          => true,
+					'update_post_term_cache' => false,
+				)
+			)
+		);
+		update_postmeta_cache( $ids );
+		return array_values(
+			array_filter(
+				$ids,
+				function ( $id ) {
+					return ! self::can_read_transcript( $id );
+				}
+			)
+		);
 	}
 
 	/**

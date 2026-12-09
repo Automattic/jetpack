@@ -1,13 +1,15 @@
 <?php
 /**
- * Tests for the SEO surface's discoverability cohort and opt-in.
+ * Tests for dashboard visibility on supported and excluded hosts.
  *
  * @package automattic/jetpack-seo
  */
 
 namespace Automattic\Jetpack\SEO;
 
+use Automattic\Jetpack\Constants;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -17,90 +19,40 @@ use PHPUnit\Framework\TestCase;
 class SurfaceVisibilityTest extends TestCase {
 
 	/**
-	 * On self-hosted sites, discoverability is driven by the durable cohort option:
-	 * hidden when absent (the non-disruptive default) or empty, visible when set.
+	 * @dataProvider hosts
+	 * @param bool $vip Whether the host is VIP.
+	 * @param bool $simple Whether the host is WordPress.com Simple.
 	 */
-	public function test_is_visible_reads_cohort_option_on_self_hosted() {
-		delete_option( Initializer::VISIBILITY_OPTION );
-		$this->assertFalse( Surface_Visibility::is_visible() );
-
-		update_option( Initializer::VISIBILITY_OPTION, '1' );
-		$this->assertTrue( Surface_Visibility::is_visible() );
-
-		update_option( Initializer::VISIBILITY_OPTION, '' );
-		$this->assertFalse( Surface_Visibility::is_visible() );
-
-		delete_option( Initializer::VISIBILITY_OPTION );
-	}
-
-	/**
-	 * WordPress.com sites (here: Simple, via the IS_WPCOM constant) are always
-	 * discoverable, bypassing the cohort option entirely.
-	 */
-	public function test_is_visible_always_true_on_wpcom() {
-		delete_option( Initializer::VISIBILITY_OPTION ); // Hidden for self-hosted...
-		\Automattic\Jetpack\Constants::set_constant( 'IS_WPCOM', true );
-
+	#[DataProvider( 'hosts' )]
+	public function test_script_data_preserves_host_visibility_and_other_values( $vip, $simple ) {
+		Constants::set_constant( 'WPCOM_IS_VIP_ENV', $vip );
+		Constants::set_constant( 'IS_WPCOM', $simple );
 		try {
-			$this->assertTrue( Surface_Visibility::is_visible() );
-		} finally {
-			\Automattic\Jetpack\Constants::clear_single_constant( 'IS_WPCOM' );
-		}
-	}
-
-	/**
-	 * The opt-in is offered only when the feature flag is on AND the surface is still
-	 * hidden (a self-hosted install that hasn't opted in).
-	 */
-	public function test_is_optin_available_requires_flag_and_hidden_surface() {
-		delete_option( Initializer::VISIBILITY_OPTION );
-
-		// Flag off → never available.
-		$this->assertFalse( Surface_Visibility::is_optin_available() );
-
-		add_filter( Initializer::FEATURE_FILTER, '__return_true' );
-		try {
-			// Flag on + surface hidden → available.
-			$this->assertTrue( Surface_Visibility::is_optin_available() );
-
-			// Flag on + surface visible (already opted in) → not available.
-			update_option( Initializer::VISIBILITY_OPTION, '1' );
-			$this->assertFalse( Surface_Visibility::is_optin_available() );
-		} finally {
-			remove_filter( Initializer::FEATURE_FILTER, '__return_true' );
-			delete_option( Initializer::VISIBILITY_OPTION );
-		}
-	}
-
-	/**
-	 * The script-data injector surfaces opt-in availability under the `seo.optin_available`
-	 * key (read by the legacy Traffic-page banner), and tolerates non-array input.
-	 */
-	public function test_inject_optin_availability_surfaces_flag_state() {
-		delete_option( Initializer::VISIBILITY_OPTION );
-
-		// Flag off → false, and non-array input is normalized to an array. Surface is also
-		// hidden (no cohort option set on this self-hosted test site).
-		$data = Surface_Visibility::inject_optin_availability( null );
-		$this->assertFalse( $data[ Initializer::SCRIPT_DATA_KEY ]['optin_available'] );
-		$this->assertFalse( $data[ Initializer::SCRIPT_DATA_KEY ]['surface_visible'] );
-
-		// Flag on + surface hidden → opt-in offered, surface not yet visible; existing keys preserved.
-		add_filter( Initializer::FEATURE_FILTER, '__return_true' );
-		try {
-			$data = Surface_Visibility::inject_optin_availability( array( 'keep' => 1 ) );
-			$this->assertTrue( $data[ Initializer::SCRIPT_DATA_KEY ]['optin_available'] );
-			$this->assertFalse( $data[ Initializer::SCRIPT_DATA_KEY ]['surface_visible'] );
+			$data = Surface_Visibility::inject_surface_visibility(
+				array(
+					'keep'                       => 1,
+					Initializer::SCRIPT_DATA_KEY => array( 'existing' => true ),
+				)
+			);
+			$this->assertSame( ! $vip, $data[ Initializer::SCRIPT_DATA_KEY ]['surface_visible'] );
+			$this->assertTrue( $data[ Initializer::SCRIPT_DATA_KEY ]['existing'] );
 			$this->assertSame( 1, $data['keep'] );
-
-			// Opted in → surface visible, opt-in no longer offered.
-			update_option( Initializer::VISIBILITY_OPTION, '1' );
-			$data = Surface_Visibility::inject_optin_availability( array() );
-			$this->assertTrue( $data[ Initializer::SCRIPT_DATA_KEY ]['surface_visible'] );
-			$this->assertFalse( $data[ Initializer::SCRIPT_DATA_KEY ]['optin_available'] );
+			$this->assertSame( ! $vip, Surface_Visibility::is_visible() );
 		} finally {
-			remove_filter( Initializer::FEATURE_FILTER, '__return_true' );
-			delete_option( Initializer::VISIBILITY_OPTION );
+			Constants::clear_single_constant( 'WPCOM_IS_VIP_ENV' );
+			Constants::clear_single_constant( 'IS_WPCOM' );
 		}
+	}
+
+	public static function hosts() {
+		return array(
+			'self-hosted' => array( false, false ),
+			'Simple'      => array( false, true ),
+			'VIP'         => array( true, false ),
+		);
+	}
+
+	public function test_missing_script_data_is_initialized() {
+		$this->assertSame( array( Initializer::SCRIPT_DATA_KEY => array( 'surface_visible' => true ) ), Surface_Visibility::inject_surface_visibility( null ) );
 	}
 }
