@@ -194,16 +194,27 @@ describe( 'createNumberFormatters()', () => {
 		} );
 
 		describe( 'isolateDirection', () => {
+			// Compared with the plain output, since ICU builds differ: Node formats `ckb` itself but `dv` as `en`.
+			const isolate = ( value: string ) =>
+				String.fromCharCode( 0x2068 ) + value + String.fromCharCode( 0x2069 );
+
 			it.each( [
-				[ 'en', -5, {}, '\u2068-$5.00\u2069' ],
-				[ 'en', -5, { isolateDirection: false }, '-$5.00' ],
-				[ 'en', 0, { signForPositive: true }, '$0.00' ],
-				// The locale's own direction marks stay inside the isolate.
-				[ 'he', -5, {}, '\u2068\u200f\u200e-5.00 \u200f$\u2069' ],
-			] )( 'in %s formats %s with %o as %j', ( locale, number, options, expected ) => {
+				[ 'ckb', -5, {}, true ],
+				[ 'dv', 5, { signForPositive: true }, true ],
+				[ 'ckb', 5, {}, false ],
+				[ 'ckb', -5, { isolateDirection: false }, false ],
+				[ 'he', -5, {}, false ],
+				[ 'en', -5, {}, false ],
+			] )( 'in %s formats %s with %o isolated: %s', ( locale, number, options, isolated ) => {
 				const formatters = createNumberFormatters();
 				formatters.setLocale( locale );
-				expect( formatters.formatCurrency( number, 'USD', options ) ).toBe( expected );
+				const plain = formatters.formatCurrency( number, 'USD', {
+					...options,
+					isolateDirection: false,
+				} );
+				expect( formatters.formatCurrency( number, 'USD', options ) ).toBe(
+					isolated ? isolate( plain ) : plain
+				);
 			} );
 		} );
 	} );

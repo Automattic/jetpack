@@ -244,7 +244,7 @@ function createNumberFormatters(): NumberFormatters {
 	 *
 	 * @return {string} The locale to use for formatting.
 	 */
-	const getBrowserSafeLocale = (): string => {
+	const getLocaleCandidates = (): ( string | undefined )[] => {
 		// Accessing the user's locale from `@wordpress/date` package.
 		// This is a bit hacky but it's better than importing `@wordpress/date` and using its `getSettings` function,
 		// because it drags moment.js with it even though we don't need it here.
@@ -254,7 +254,11 @@ function createNumberFormatters(): NumberFormatters {
 		const localeFromNavigator =
 			typeof window !== 'undefined' ? window?.navigator?.language : undefined;
 
-		for ( const candidate of [ localeState, localeFromUserSettings, localeFromNavigator ] ) {
+		return [ localeState, localeFromUserSettings, localeFromNavigator ];
+	};
+
+	const getBrowserSafeLocale = (): string => {
+		for ( const candidate of getLocaleCandidates() ) {
 			const locale = candidate && toSupportedLocale( candidate );
 
 			if ( locale ) {
@@ -264,6 +268,13 @@ function createNumberFormatters(): NumberFormatters {
 
 		return FALLBACK_LOCALE;
 	};
+
+	/**
+	 * Returns the first locale asked for, even one the browser has no number data for.
+	 *
+	 * @return {string} The locale the surrounding text is in.
+	 */
+	const getTextLocale = (): string => getLocaleCandidates().find( Boolean ) ?? FALLBACK_LOCALE;
 
 	const setGeoLocation = ( geoLocation: string ): void => {
 		geoLocationState = geoLocation;
@@ -329,6 +340,7 @@ function createNumberFormatters(): NumberFormatters {
 			forceLatin,
 			currencyOverrides: currencyOverridesState,
 			isolateDirection,
+			textLocale: getTextLocale(),
 		} );
 	};
 
