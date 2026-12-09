@@ -955,7 +955,7 @@ class WooCommerce_Analytics extends Module {
 			return self::datetime_to_object( clone $order_date );
 		}
 
-		return self::datetime_to_object( new WC_DateTime( $date, wp_timezone() ) );
+		return self::datetime_to_object( $date );
 	}
 
 	/**
@@ -1632,6 +1632,8 @@ class WooCommerce_Analytics extends Module {
 
 		if ( $wc_datetime instanceof \WC_DateTime ) {
 			$wc_datetime->setTimezone( self::get_site_datetimezone() );
+			// The receiver expects a fixed offset (timezone_type 1), and a zone name plus local time is ambiguous in a repeated DST hour.
+			$wc_datetime->setTimezone( new DateTimeZone( self::format_utc_offset( $wc_datetime->getOffset() ) ) );
 			$date_properties = (array) $wc_datetime;
 
 			// Remove protected properties, whose NUL-prefixed names cannot be processed by the receiver.
@@ -1660,11 +1662,11 @@ class WooCommerce_Analytics extends Module {
 	}
 
 	/**
-	 * Get the site timezone as a fixed offset.
+	 * Get the site timezone: the named zone when one is set, so each date gets its own DST offset.
 	 *
 	 * @return DateTimeZone The site timezone.
 	 */
 	protected static function get_site_datetimezone() {
-		return new DateTimeZone( self::format_utc_offset( wc_timezone_offset() ) );
+		return wp_timezone();
 	}
 }
