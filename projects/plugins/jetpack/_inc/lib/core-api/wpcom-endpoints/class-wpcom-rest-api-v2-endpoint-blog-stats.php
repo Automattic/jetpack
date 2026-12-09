@@ -5,6 +5,8 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\Stats\Post_Access;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
@@ -46,6 +48,8 @@ class WPCOM_REST_API_V2_Endpoint_Blog_Stats extends WP_REST_Controller {
 							'validate_callback' => function ( $param ) {
 								return is_numeric( $param );
 							},
+							// get_post_meta() reads the stats cache through absint(), so check the same ID.
+							'sanitize_callback' => 'absint',
 						),
 					),
 				),
@@ -64,12 +68,14 @@ class WPCOM_REST_API_V2_Endpoint_Blog_Stats extends WP_REST_Controller {
 		$post_id = $request->get_param( 'post_id' );
 
 		return array(
-			'post-views'    => Jetpack_Blog_Stats_Helper::get_stats(
-				array(
-					'statsOption' => 'post',
-					'postId'      => $post_id,
+			'post-views'    => $this->can_view_post_stats( $post_id )
+				? Jetpack_Blog_Stats_Helper::get_stats(
+					array(
+						'statsOption' => 'post',
+						'postId'      => $post_id,
+					)
 				)
-			),
+				: null,
 			'blog-visitors' => Jetpack_Blog_Stats_Helper::get_stats(
 				array(
 					'statsOption' => 'blog',
@@ -83,6 +89,20 @@ class WPCOM_REST_API_V2_Endpoint_Blog_Stats extends WP_REST_Controller {
 				)
 			),
 		);
+	}
+
+	/**
+	 * Whether the current user may see the views of a post.
+	 *
+	 * @param mixed $post_id The post ID from the request.
+	 * @return bool
+	 */
+	private function can_view_post_stats( $post_id ) {
+		if ( ! class_exists( Post_Access::class ) ) {
+			return current_user_can( 'edit_others_posts' );
+		}
+
+		return Post_Access::can_view_post_stats( (int) $post_id );
 	}
 }
 

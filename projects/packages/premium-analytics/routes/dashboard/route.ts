@@ -41,6 +41,18 @@ export const route = {
 			} );
 		}
 
+		// Only the AI company page scopes by company; carried here, it would filter the AI tab's widgets.
+		if ( current.company !== undefined ) {
+			const unscoped = { ...current };
+			delete unscoped.company;
+			throw redirect( {
+				to: '/',
+				replace: true,
+				// Cast for the same reason as the redirect below.
+				search: unscoped as unknown as never,
+			} );
+		}
+
 		const policy = getSectionDatePolicy( dashboardSectionOf( current.section ) );
 		const params = withoutCarriedYearWindow( current, policy );
 

@@ -219,7 +219,7 @@ export function FeaturePaid( { state }: FeaturePaidProps ) {
 		return null;
 	}
 
-	// A plan that locks a feature may itself be paid, so the heading names the Upgrade beside it instead.
+	// A plan that locks a feature may itself be paid, so the heading says "upgrade", not "paid plan".
 	const heading = isPlanLocked( state )
 		? __( 'With an upgrade', 'jetpack-my-jetpack' )
 		: __( 'With a paid plan', 'jetpack-my-jetpack' );

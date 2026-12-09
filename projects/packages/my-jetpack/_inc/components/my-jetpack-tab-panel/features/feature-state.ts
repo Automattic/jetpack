@@ -24,6 +24,8 @@ import {
 	getModuleAvailability,
 	getModuleStatus,
 	getOverrideReason,
+	getPlanLockedReason,
+	isModulePlanLocked,
 } from './module-availability';
 import { useAllJetpackModules } from './use-all-jetpack-modules';
 import type { ProductCamelCase } from '../../../data/types';
@@ -127,9 +129,8 @@ export function getHostUpgradeUrl( feature: Pick< MainFeature, 'upgrade' > ): st
 }
 
 /**
- * Whether the plan, which a host answers for, is what keeps the feature off: its card then shows
- * the control the plan would bring, disabled, with the host's Upgrade beside it. A control that
- * works without the plan, such as a free module, is not locked.
+ * Whether the plan, which a host answers for, is what keeps the feature off. A control that works
+ * without the plan, such as a free module, is not locked.
  *
  * @param state - The feature's live state.
  * @return True when the plan locks the feature's control.
@@ -145,10 +146,8 @@ export function isPlanLocked( state: FeatureState ): boolean {
 		case 'plan':
 			return state.status !== 'active' && ! state.feature.included && ! isPlanExpired( state );
 
-		case 'module': {
-			const { isAvailable, isMultisiteBlocked } = getModuleAvailability( control.module );
-			return ! isAvailable && ! isMultisiteBlocked && ! control.module.override;
-		}
+		case 'module':
+			return isModulePlanLocked( control.module );
 
 		// The plan stops the module, so installing the standalone plugin would not bring the feature.
 		case 'install-plugin':
@@ -157,6 +156,54 @@ export function isPlanLocked( state: FeatureState ): boolean {
 		default:
 			return false;
 	}
+}
+
+// Running, or offering to switch on: where a module the plan can't run would leave the product off.
+const MODULE_LOCK_STATUSES: string[] = [
+	PRODUCT_STATUSES.ACTIVE,
+	PRODUCT_STATUSES.CAN_UPGRADE,
+	PRODUCT_STATUSES.INACTIVE,
+	PRODUCT_STATUSES.MODULE_DISABLED,
+	PRODUCT_STATUSES.NEEDS_ACTIVATION,
+];
+
+type PlanLockProduct = Pick< ProductCamelCase, 'status' | 'hostPurchaseUrl' > | undefined;
+
+/**
+ * Whether the product's module decides if the plan locks it: a host answered, and the status is one a module lock covers.
+ *
+ * @param product - The product, once loaded.
+ * @return True when the module's availability is needed to tell.
+ */
+export function canModuleLockProduct( product: PlanLockProduct ): boolean {
+	return (
+		( product?.hostPurchaseUrl ?? null ) !== null &&
+		MODULE_LOCK_STATUSES.includes( product?.status ?? '' )
+	);
+}
+
+/**
+ * Whether the plan, which a host answers for, is what keeps a product off, as `isPlanLocked()` decides
+ * for a feature. A product whose free tier the plan runs is not locked, though the host sells more.
+ *
+ * @param product - The product, once loaded.
+ * @param $module - The product's Jetpack module, when Jetpack lists one.
+ * @return True when the plan locks the product.
+ */
+export function isProductPlanLocked(
+	product: PlanLockProduct,
+	$module?: MyJetpackModule
+): boolean {
+	if ( ! product || ( product.hostPurchaseUrl ?? null ) === null ) {
+		return false;
+	}
+
+	if ( product.status === PRODUCT_STATUSES.NEEDS_PLAN ) {
+		return true;
+	}
+
+	// A missing connection or account has statuses of its own, so it can't be what the module lacks here.
+	return Boolean( $module ) && canModuleLockProduct( product ) && isModulePlanLocked( $module );
 }
 
 /**
@@ -186,7 +233,7 @@ export function getForcedReason( state: FeatureState ): string | null {
 	const { control } = state;
 
 	if ( isPlanLocked( state ) ) {
-		return __( 'Not included in your plan', 'jetpack-my-jetpack' );
+		return getPlanLockedReason();
 	}
 
 	// Off without the plan is a sale, which Upgrade offers; off with it has no Upgrade, so it says why.

@@ -652,6 +652,10 @@ interface Window {
 		myJetpackUrl: string;
 		myJetpackVersion: string;
 		planSlug?: string;
+		tracks?: {
+			isA11n: boolean;
+			isTest: boolean;
+		};
 		plugins: {
 			[ key: string ]: {
 				Name: string;
@@ -780,6 +784,7 @@ interface Window {
 						is_standalone_active: boolean;
 					};
 					status: ProductStatus;
+					status_without_account?: ProductStatus | null;
 					supported_products: string[];
 					tiers: string[];
 					title: string;

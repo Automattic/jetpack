@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Simple Payments: Apply standard per-post edit permissions to payment buttons and orders, so authors and contributors can only edit their own.

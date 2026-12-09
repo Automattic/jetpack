@@ -2793,7 +2793,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Exports notes left on responses, which core's comment exporter skips because of their comment type.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param string $email Email address.
 	 * @param int    $page  Page to export.
@@ -2806,7 +2806,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Anonymizes notes left on responses, which core's comment eraser skips because of their comment type.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param string $email Email address.
 	 * @param int    $page  Page to erase.
@@ -3428,7 +3428,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Whether a user may export responses, which hold the personal data of everyone who wrote in.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param int|null $user_id User to check. Defaults to the current user.
 	 *
@@ -3441,7 +3441,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Reads an export date filter in site time, unless the date names its own timezone.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param mixed $date Any format strtotime() accepts.
 	 *
@@ -3602,7 +3602,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Does no permission checks; callers must.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param int[] $feedback_ids           Feedback IDs to export.
 	 * @param bool  $include_test_responses Whether to include responses submitted from form preview.
@@ -3644,7 +3644,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Does no permission checks; callers must.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param array $filters   See get_export_feedback_ids().
 	 * @param int   $max_forms Most form IDs to return.
@@ -4170,7 +4170,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Only people who can manage responses can leave notes, so spam and trash verdicts don't apply.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param int|string|\WP_Error $approved    The approval status.
 	 * @param array                $commentdata Comment data.
@@ -4189,7 +4189,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Core's REST API only accepts core types on create, and Akismet sets its REST verdict after the approval check.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param array|\WP_Error $commentdata Comment data.
 	 * @return array|\WP_Error
@@ -4212,7 +4212,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Notes don't appear in wp-admin's Spam view, so Akismet would otherwise delete them unseen.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param string      $new_status New comment status.
 	 * @param string      $old_status Previous comment status.
@@ -4229,7 +4229,7 @@ class Contact_Form_Plugin {
 	 *
 	 * This keeps them out of the Comments screen, its counts, and the Activity dashboard widget.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param \WP_Comment_Query $query Comment query.
 	 */
@@ -4246,7 +4246,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Keep notes off the Comments screen even when its URL asks for their type, as core does for its `note` type.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param array $args Comments list table query arguments.
 	 * @return array
@@ -4260,7 +4260,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Don't email moderators about notes, which are held by design rather than awaiting review.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param bool $maybe_notify Whether to notify the moderators.
 	 * @param int  $comment_id   Comment ID.

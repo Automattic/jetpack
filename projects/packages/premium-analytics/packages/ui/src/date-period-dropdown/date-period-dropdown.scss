@@ -37,10 +37,20 @@
 
 	// Owned here rather than by the calendar: it is the seam between the
 	// panel's two halves, and the calendar has no other neighbour.
-	&__panel > .date-range-popover-content {
+	&__panel > .date-range-popover-content,
+	&__calendar-error {
 		border-inline-start:
 			var(--wpds-border-width-xs) solid
 			var(--wpds-color-stroke-surface-neutral);
+	}
+
+	// The panel row is sized by its content, so the message sets its own width.
+	&__calendar-error {
+		flex: 0 0 auto;
+		inline-size: 240px;
+		margin: 0;
+		padding: var(--wpds-dimension-padding-lg);
+		color: var(--wpds-color-foreground-content-neutral-weak);
 	}
 
 	// The list stays put while the calendar arrives, so it opens from the seam
