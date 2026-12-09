@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Login protection: Give visitors more time to answer the math problem and keep their username if they need to retry.

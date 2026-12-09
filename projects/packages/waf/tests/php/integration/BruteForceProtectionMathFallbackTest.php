@@ -46,7 +46,7 @@ class BruteForceProtectionMathFallbackTest extends WorDBless\BaseTestCase {
 		$_REQUEST['redirect_to']   = 'https://example.com/wp-admin/post.php?post=1&action=edit';
 		$_REQUEST['interim-login'] = '1';
 
-		$page = $this->math_page();
+		$page = $this->math_page( array( Brute_Force_Protection_Math_Authenticate::class, 'generate_math_page' ) );
 
 		$this->assertStringContainsString( 'name="' . Brute_Force_Protection_Math_Authenticate::USER_LOGIN_FIELD . '" value="devin&quot;wp"', $page );
 		$this->assertStringContainsString( 'name="redirect_to" value="https://example.com/wp-admin/post.php?post=1&amp;action=edit"', $page );
@@ -66,6 +66,65 @@ class BruteForceProtectionMathFallbackTest extends WorDBless\BaseTestCase {
 			'login form'        => array( 'log' ),
 			'wrong math answer' => array( Brute_Force_Protection_Math_Authenticate::USER_LOGIN_FIELD ),
 		);
+	}
+
+	/**
+	 * Accept a correct inline answer after nine minutes.
+	 */
+	public function test_inline_answer_is_accepted_after_nine_minutes() {
+		$_POST['log']                    = 'example-user';
+		$_POST['jetpack_protect_num']    = '7';
+		$_POST['jetpack_protect_answer'] = $this->signed_answer( 9 );
+
+		$this->assertTrue( Brute_Force_Protection_Math_Authenticate::math_authenticate() );
+	}
+
+	/**
+	 * Offer another challenge with the username after a late or wrong inline answer.
+	 *
+	 * @dataProvider inline_retry_data_provider
+	 * @param int    $age Age of the challenge in minutes.
+	 * @param string $answer Submitted answer.
+	 */
+	#[DataProvider( 'inline_retry_data_provider' )]
+	public function test_inline_retry_keeps_username_without_password( $age, $answer ) {
+		$_POST['log']                    = 'example-user';
+		$_POST['pwd']                    = 'test-password';
+		$_POST['jetpack_protect_num']    = $answer;
+		$_POST['jetpack_protect_answer'] = $this->signed_answer( $age );
+
+		$page = $this->math_page( array( Brute_Force_Protection_Math_Authenticate::class, 'math_authenticate' ) );
+
+		$this->assertStringContainsString( 'Please try a new math problem.', $page );
+		$this->assertStringContainsString( 'name="jetpack_protect_num" value=""', $page );
+		$this->assertStringContainsString( 'name="' . Brute_Force_Protection_Math_Authenticate::USER_LOGIN_FIELD . '" value="example-user"', $page );
+		$this->assertStringNotContainsString( 'name="pwd"', $page );
+		$this->assertStringNotContainsString( 'test-password', $page );
+	}
+
+	/**
+	 * Inline answers that require a retry.
+	 *
+	 * @return array
+	 */
+	public static function inline_retry_data_provider(): array {
+		return array(
+			'expired correct answer' => array( 12, '7' ),
+			'fresh wrong answer'     => array( 0, '0' ),
+		);
+	}
+
+	/**
+	 * Sign the test answer as if the form had been rendered earlier.
+	 *
+	 * @param int $age Age of the challenge in minutes.
+	 * @return string
+	 */
+	private function signed_answer( $age ) {
+		$window = ceil( ( time() - $age * MINUTE_IN_SECONDS ) / ( 2 * MINUTE_IN_SECONDS ) );
+		$salt   = get_site_option( 'jetpack_protect_key' ) . '|' . get_site_option( 'admin_email' ) . '|';
+
+		return hash_hmac( 'sha1', '7', $salt . $window );
 	}
 
 	/**
@@ -112,16 +171,19 @@ class BruteForceProtectionMathFallbackTest extends WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Render the standalone math page.
+	 * Capture the standalone math page.
 	 *
+	 * @param callable $render_page Function expected to render the page.
 	 * @return string
 	 */
-	private function math_page() {
+	private function math_page( $render_page ) {
 		try {
-			Brute_Force_Protection_Math_Authenticate::generate_math_page();
+			$render_page();
 		} catch ( RuntimeException $page ) {
 			return $page->getMessage();
 		}
+
+		$this->fail( 'Expected a standalone math page.' );
 	}
 
 	/**

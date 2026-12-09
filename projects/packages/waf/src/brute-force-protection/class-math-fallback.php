@@ -24,6 +24,11 @@ if ( ! class_exists( 'Brute_Force_Protection_Math_Authenticate' ) ) {
 		const USER_LOGIN_FIELD = 'jetpack_protect_user_login';
 
 		/**
+		 * Accept five earlier two-minute windows so rendered challenges last 10 to 12 minutes.
+		 */
+		private const PREVIOUS_TIME_WINDOWS = 5;
+
+		/**
 		 * Class constructor.
 		 */
 		public function __construct() {
@@ -49,6 +54,26 @@ if ( ! class_exists( 'Brute_Force_Protection_Math_Authenticate' ) ) {
 		}
 
 		/**
+		 * Verify an answer against the current and recent time windows.
+		 *
+		 * @param int|string $answer The submitted answer.
+		 * @param string     $signed_answer The signed answer from the form.
+		 * @return bool Whether the answer matches.
+		 */
+		private static function is_valid_answer( $answer, $signed_answer ) {
+			$time_window = self::time_window();
+			$salt        = get_site_option( 'jetpack_protect_key' ) . '|' . get_site_option( 'admin_email' ) . '|';
+
+			for ( $offset = 0; $offset <= self::PREVIOUS_TIME_WINDOWS; ++$offset ) {
+				if ( hash_equals( hash_hmac( 'sha1', $answer, $salt . ( $time_window - $offset ) ), $signed_answer ) ) {
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		/**
 		 * Verifies that a user answered the math problem correctly while logging in.
 		 *
 		 * @return bool Returns true if the math is correct. Exits if not.
@@ -71,28 +96,13 @@ if ( ! class_exists( 'Brute_Force_Protection_Math_Authenticate' ) ) {
 				return true;
 			}
 
-			$ans         = isset( $_POST['jetpack_protect_num'] ) ? (int) $_POST['jetpack_protect_num'] : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- answers are salted.
+			$ans         = $_POST['jetpack_protect_num'] ?? ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Cast to int when checking the answer.
 			$correct_ans = isset( $_POST['jetpack_protect_answer'] ) ? sanitize_key( $_POST['jetpack_protect_answer'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 
-			$time_window  = self::time_window();
-			$salt         = get_site_option( 'jetpack_protect_key' ) . '|' . get_site_option( 'admin_email' ) . '|';
-			$salted_ans_1 = hash_hmac( 'sha1', $ans, $salt . $time_window );
-			$salted_ans_2 = hash_hmac( 'sha1', $ans, $salt . ( $time_window - 1 ) );
-
-			if ( ! $correct_ans || ! $ans ) {
+			if ( ! $correct_ans || '' === $ans ) {
 				self::generate_math_page();
-			} elseif ( ! hash_equals( $salted_ans_1, $correct_ans ) && ! hash_equals( $salted_ans_2, $correct_ans ) ) {
-				wp_die(
-					wp_kses(
-						__(
-							'<strong>You failed to correctly answer the math problem.</strong> This is used to combat spam when Jetpack’s login protection service is unavailable. Please use your browser’s back button to return to the login form, press the "refresh" button to generate a new math problem, and try to log in again.',
-							'jetpack-waf'
-						),
-						array( 'strong' => array() )
-					),
-					'',
-					array( 'response' => 401 )
-				);
+			} elseif ( ! self::is_valid_answer( (int) $ans, $correct_ans ) ) {
+				self::generate_math_page( true );
 			} else {
 				return true;
 			}
@@ -101,7 +111,7 @@ if ( ! class_exists( 'Brute_Force_Protection_Math_Authenticate' ) ) {
 		/**
 		 * Creates an interim page to collect answers to a math captcha
 		 *
-		 * @param string $error - the error message.
+		 * @param bool $error Whether to show the retry prompt.
 		 * @return never
 		 */
 		public static function generate_math_page( $error = false ) {
@@ -114,7 +124,7 @@ if ( ! class_exists( 'Brute_Force_Protection_Math_Authenticate' ) ) {
 				<h2><?php esc_html_e( 'Please solve this math problem to prove that you are not a bot. Once you solve it, you will need to log in again.', 'jetpack-waf' ); ?></h2>
 			<?php endif ?>
 			<?php if ( $error ) : ?>
-				<h3><?php esc_html_e( 'Your answer was incorrect, please try again.', 'jetpack-waf' ); ?></h3>
+				<h3><?php esc_html_e( 'Please try a new math problem.', 'jetpack-waf' ); ?></h3>
 			<?php endif ?>
 
 			<form action="<?php echo esc_url( wp_login_url() ); ?>" method="post" accept-charset="utf-8">
@@ -142,12 +152,7 @@ if ( ! class_exists( 'Brute_Force_Protection_Math_Authenticate' ) ) {
 			$ans         = isset( $_POST['jetpack_protect_num'] ) ? (int) $_POST['jetpack_protect_num'] : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- answers are salted.
 			$correct_ans = isset( $_POST['jetpack_protect_answer'] ) ? sanitize_key( $_POST['jetpack_protect_answer'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 
-			$time_window  = self::time_window();
-			$salt         = get_site_option( 'jetpack_protect_key' ) . '|' . get_site_option( 'admin_email' ) . '|';
-			$salted_ans_1 = hash_hmac( 'sha1', $ans, $salt . $time_window );
-			$salted_ans_2 = hash_hmac( 'sha1', $ans, $salt . ( $time_window - 1 ) );
-
-			if ( ! hash_equals( $salted_ans_1, $correct_ans ) && ! hash_equals( $salted_ans_2, $correct_ans ) ) {
+			if ( ! self::is_valid_answer( $ans, $correct_ans ) ) {
 				self::generate_math_page( true );
 			} else {
 				$temp_pass = substr( hash_hmac( 'sha1', (string) wp_rand( 1, 100000000 ), get_site_option( 'jetpack_protect_key' ) ), 5, 25 );

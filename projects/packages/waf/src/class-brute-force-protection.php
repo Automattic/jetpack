@@ -883,13 +883,14 @@ class Brute_Force_Protection {
 
 		$this->block_login_with_math = 1;
 		/**
-		 * Allow Math fallback for blocked IPs.
+		 * Allow math fallback for soft-blocked IPs or when the Protect API is unavailable.
+		 * Returning false blocks affected logins entirely, including during an API outage.
 		 *
 		 * @module protect
 		 *
 		 * @since 3.6.0
 		 *
-		 * @param bool true Should we fallback to the Math questions when an IP is blocked. Default to true.
+		 * @param bool $allow_math_fallback Whether to allow math fallback. Default true.
 		 */
 		$allow_math_fallback_on_fail = apply_filters( 'jpp_use_captcha_when_blocked', true );
 		if ( ! $allow_math_fallback_on_fail ) {
