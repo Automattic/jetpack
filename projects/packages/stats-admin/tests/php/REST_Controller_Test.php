@@ -593,7 +593,8 @@ class REST_Controller_Test extends Stats_TestCase {
 		$data = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/video/' . $video ) )->get_data();
 		remove_filter( 'pre_http_request', $wpcom, 11 );
 
-		$this->assertSame( array( home_url( '/' ) ), json_decode( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES ), true )['pages'] );
+		$reply = (array) json_decode( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES ), true );
+		$this->assertSame( array( home_url( '/' ) ), $reply['pages'] ?? null );
 	}
 
 	/**
