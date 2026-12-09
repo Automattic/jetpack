@@ -733,7 +733,7 @@ class Jetpack_Memberships {
 	}
 
 	/**
-	 * Resolve who can read a post: its saved setting, tightened by the strictest paywall rule unless the creator set it by hand.
+	 * Resolve who can read a post: the creator's hand choice, then the strictest paywall rule, then the post's saved setting.
 	 *
 	 * If no ID is provided, the method tries to get it from the global post object.
 	 *
@@ -765,32 +765,31 @@ class Jetpack_Memberships {
 			return self::$post_access_level_cache[ $cache_key ];
 		}
 
-		$post_access_level = get_post_meta( $post_id, self::$post_access_level_meta_name, true );
-		// Defaults to "everybody" when unset, and also when the stored value is not a
-		// string. Corrupt rows (e.g. a serialized array like a:1:{i:0;s:0:"";}) can be
-		// persisted by non-REST write paths, and an array flows unchanged into the
-		// strict string-typed `earn_user_has_access` callback on WPCOM, fataling the
-		// render. Coercing here keeps this canonical accessor's documented string
-		// contract regardless of how the meta was written.
-		if ( empty( $post_access_level ) || ! is_string( $post_access_level ) ) {
-			$post_access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY;
-		}
-		$access = array(
-			'access_level' => $post_access_level,
-			'tier_id'      => (int) get_post_meta( $post_id, self::$post_access_tier_meta_name, true ),
-			'rule_id'      => null,
-		);
-
 		$rule = Jetpack_Memberships_Paywall_Rules::is_enabled() && ! get_post_meta( $post_id, self::$post_access_set_by_hand_meta_name, true )
 			? Jetpack_Memberships_Paywall_Rules::match( $post_id )
 			: null;
 
-		// Posts saved before rules existed carry no hand mark, so a rule may tighten them but never loosen them.
-		if ( $rule && Jetpack_Memberships_Paywall_Rules::overrides( $rule, $access ) ) {
+		if ( $rule ) {
 			$access = array(
 				'access_level' => $rule['access'],
 				'tier_id'      => (int) $rule['tier_id'],
 				'rule_id'      => $rule['id'],
+			);
+		} else {
+			$post_access_level = get_post_meta( $post_id, self::$post_access_level_meta_name, true );
+			// Defaults to "everybody" when unset, and also when the stored value is not a
+			// string. Corrupt rows (e.g. a serialized array like a:1:{i:0;s:0:"";}) can be
+			// persisted by non-REST write paths, and an array flows unchanged into the
+			// strict string-typed `earn_user_has_access` callback on WPCOM, fataling the
+			// render. Coercing here keeps this canonical accessor's documented string
+			// contract regardless of how the meta was written.
+			if ( empty( $post_access_level ) || ! is_string( $post_access_level ) ) {
+				$post_access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY;
+			}
+			$access = array(
+				'access_level' => $post_access_level,
+				'tier_id'      => (int) get_post_meta( $post_id, self::$post_access_tier_meta_name, true ),
+				'rule_id'      => null,
 			);
 		}
 

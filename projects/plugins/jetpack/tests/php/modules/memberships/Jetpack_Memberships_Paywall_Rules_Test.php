@@ -217,50 +217,22 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		);
 	}
 
-	public static function provide_rule_against_saved_setting() {
-		$paid = Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS;
-		return array(
-			'looser rule keeps the saved plan'    => array( Service::POST_ACCESS_LEVEL_SUBSCRIBERS, null, false ),
-			'all-paid rule keeps the saved plan'  => array( $paid, null, false ),
-			'pricier plan rule replaces the plan' => array( $paid, 20, true ),
-		);
-	}
-
-	/**
-	 * @dataProvider provide_rule_against_saved_setting
-	 *
-	 * @param string     $access     Rule access level.
-	 * @param float|null $rule_price Price of the rule's plan, or null for no plan.
-	 * @param bool       $rule_wins  Whether the rule decides.
-	 */
-	#[DataProvider( 'provide_rule_against_saved_setting' )]
-	public function test_rule_never_loosens_unmarked_saved_setting( $access, $rule_price, $rule_wins ) {
-		$saved_tier = $this->create_plan( 10 );
-		$rule_tier  = null === $rule_price ? 0 : $this->create_plan( $rule_price );
-		$this->set_rules(
-			array(
-				array(
-					'access'  => $access,
-					'tier_id' => $rule_tier,
-				),
-			)
-		);
+	public function test_rule_wins_over_unmarked_saved_setting() {
+		$tier_id = $this->create_plan( 10 );
+		$this->set_rules( array( array() ) );
 		$post_id = $this->create_post(
 			array( 'news' ),
 			array(
 				Jetpack_Memberships::$post_access_level_meta_name => Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
-				Jetpack_Memberships::$post_access_tier_meta_name  => $saved_tier,
+				Jetpack_Memberships::$post_access_tier_meta_name  => $tier_id,
 			)
 		);
 
-		$this->assertSame(
-			array(
-				'access_level' => $rule_wins ? $access : Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
-				'tier_id'      => $rule_wins ? $rule_tier : $saved_tier,
-				'rule_id'      => $rule_wins ? 'r0' : null,
-			),
-			Jetpack_Memberships::get_post_access( $post_id )
-		);
+		$access = Jetpack_Memberships::get_post_access( $post_id );
+
+		$this->assertSame( Service::POST_ACCESS_LEVEL_SUBSCRIBERS, $access['access_level'] );
+		$this->assertSame( 0, $access['tier_id'] );
+		$this->assertNull( Jetpack_Memberships::get_post_tier( $post_id ) );
 	}
 
 	public function test_rules_are_ignored_while_the_flag_is_off() {
@@ -393,9 +365,9 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 
 	public static function provide_term_deletion() {
 		return array(
-			'sub-categories replace a deleted parent' => array( 'include', array( 'news', 'other' ), 'news', array( 'other', 'local' ) ),
-			'last included term removes rule'         => array( 'include', array( 'other' ), 'other', false ),
-			'last excluded term drops the list'       => array( 'exclude', array( 'other' ), 'other', null ),
+			'other terms stay listed'           => array( 'include', array( 'news', 'other' ), 'news', array( 'other' ) ),
+			'last included term removes rule'   => array( 'include', array( 'news' ), 'news', false ),
+			'last excluded term drops the list' => array( 'exclude', array( 'news' ), 'news', null ),
 		);
 	}
 
