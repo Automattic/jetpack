@@ -324,17 +324,18 @@ class Protect_Abilities extends Registrar {
 	 * @return array|WP_Error
 	 */
 	public static function start_scan() {
-		$state = ( new Scan() )->get_state();
-		if ( empty( $state['error'] ) && ! empty( $state['scanning'] ) ) {
+		$state    = ( new Scan() )->get_state();
+		$has_plan = (bool) $state['hasPlan'];
+		// Without Scan nothing is queued, and a first check that hasn't run yet also reads as scanning.
+		if ( $has_plan && empty( $state['error'] ) && ! empty( $state['scanning'] ) ) {
 			return array(
 				'queued'          => false,
 				'already_running' => true,
 			) + self::format_status( $state );
 		}
 
-		$has_plan = (bool) $state['hasPlan'];
-		$started  = did_action( 'jetpack_protect_dashboard_scan_started' );
-		$report   = Scan::start_scan();
+		$started = did_action( 'jetpack_protect_dashboard_scan_started' );
+		$report  = Scan::start_scan();
 		if ( is_wp_error( $report ) ) {
 			return self::prefix_error( $report );
 		}
@@ -755,7 +756,7 @@ class Protect_Abilities extends Registrar {
 						'version' => array( 'type' => $nullable_string ),
 						'state'   => array(
 							'type'        => $nullable_string,
-							'description' => 'active, inactive, or parent for the active theme\'s parent. Null when it is not installed.',
+							'description' => 'active, inactive, or parent for the active theme\'s parent. Null when unknown, such as when it is no longer installed.',
 						),
 					),
 				),

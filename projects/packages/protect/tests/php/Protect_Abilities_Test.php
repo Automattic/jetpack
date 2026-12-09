@@ -611,9 +611,10 @@ class Protect_Abilities_Test extends BaseTestCase {
 	 */
 	public static function provide_scan_starts() {
 		return array(
-			'Scan queues a scan'                        => array( true, false, true, false ),
-			'Scan, within a minute of the last request' => array( true, true, false, true ),
-			'free check only refreshes the report'      => array( false, false, false, false ),
+			'Scan queues a scan'                         => array( true, false, true, false ),
+			'Scan, within a minute of the last request'  => array( true, true, false, true ),
+			'free check only refreshes the report'       => array( false, false, false, false ),
+			'free check refreshes a first check not run' => array( false, false, false, false, 'unavailable' ),
 		);
 	}
 
@@ -622,19 +623,26 @@ class Protect_Abilities_Test extends BaseTestCase {
 	 *
 	 * @dataProvider provide_scan_starts
 	 *
-	 * @param bool $has_plan        Whether the site has Scan.
-	 * @param bool $locked          Whether a scan was requested less than a minute ago.
-	 * @param bool $queued          Whether a scan is queued.
-	 * @param bool $already_running Whether the result says one is already running.
+	 * @param bool   $has_plan        Whether the site has Scan.
+	 * @param bool   $locked          Whether a scan was requested less than a minute ago.
+	 * @param bool   $queued          Whether a scan is queued.
+	 * @param bool   $already_running Whether the result says one is already running.
+	 * @param string $report_status   The stored report's status.
 	 */
 	#[DataProvider( 'provide_scan_starts' )]
-	public function test_start_scan_queues_a_scan_only_with_scan_once_a_minute( $has_plan, $locked, $queued, $already_running ) {
+	public function test_start_scan_queues_a_scan_only_with_scan_once_a_minute( $has_plan, $locked, $queued, $already_running, $report_status = 'idle' ) {
 		if ( $has_plan ) {
 			self::give_scan_plan();
 		}
 		self::login();
 		self::connect();
-		self::set_report();
+		self::set_report(
+			array(),
+			array(
+				'status'       => $report_status,
+				'last_checked' => 'idle' === $report_status ? '2026-12-01 10:00:00' : null,
+			)
+		);
 		if ( $locked ) {
 			set_transient( Scan::REQUEST_LOCK, time(), MINUTE_IN_SECONDS );
 		}
@@ -659,6 +667,7 @@ class Protect_Abilities_Test extends BaseTestCase {
 		$this->assertSame( $queued, $result['queued'] );
 		$this->assertSame( $already_running, $result['already_running'] );
 		$this->assertSame( $queued, in_array( '/scan/enqueue', array_column( $this->requests, 1 ), true ) );
+		$this->assertContains( 'GET', array_column( $this->requests, 0 ), 'The report is fetched again.' );
 	}
 
 	/**
