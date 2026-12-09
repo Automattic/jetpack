@@ -537,6 +537,21 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Across every module, users without `manage_options` get exactly the allowlisted options.
+	 */
+	public function test_module_list_gives_non_admins_only_allowlisted_options() {
+		wp_set_current_user( $this->create_and_get_user( 'contributor' )->ID );
+
+		$keys = array();
+		foreach ( $this->create_and_get_request( 'module/all' )->get_data() as $module ) {
+			$keys = array_merge( $keys, array_keys( (array) $module['options'] ) );
+		}
+		sort( $keys );
+
+		$this->assertSame( array( 'ai_seo_enhancer_enabled', 'post_by_email_address' ), $keys );
+	}
+
+	/**
 	 * The site data that `/settings` adds after the options is left out for users without `manage_options`.
 	 *
 	 * @dataProvider provider_admin_only_roles
