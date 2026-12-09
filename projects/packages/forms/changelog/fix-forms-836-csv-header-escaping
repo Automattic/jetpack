@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Responses export: Escape field labels in the header row like answers, so spreadsheets show them as text.

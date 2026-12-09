@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.3.3] - 2026-12-09
+### Fixed
+- Flag comment backup reads as Sync reads.
+
 ## [5.3.2] - 2026-12-07
 ### Changed
 - Abilities: write ability and schema descriptions as plain English for agents, and keep only labels translated. [#55611]
@@ -1344,6 +1348,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add API endpoints and Jetpack Backup package for managing Help…
 
+[5.3.3]: https://github.com/Automattic/jetpack-backup/compare/v5.3.2...v5.3.3
 [5.3.2]: https://github.com/Automattic/jetpack-backup/compare/v5.3.1...v5.3.2
 [5.3.1]: https://github.com/Automattic/jetpack-backup/compare/v5.3.0...v5.3.1
 [5.3.0]: https://github.com/Automattic/jetpack-backup/compare/v5.2.5...v5.3.0

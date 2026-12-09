@@ -740,7 +740,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "9cde751a9b9c0b607343832df2735f6047218e34"
+                "reference": "c967e31cc43f97f9e88a7ab48f60df621d005829"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -777,7 +777,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.20.x-dev"
+                    "dev-trunk": "9.21.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -2236,7 +2236,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/waf",
-                "reference": "e9374355142e33173510c96374cdf4488b523637"
+                "reference": "292e94a16ac37c0218498ed474aa0f42d6f91c92"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -2262,7 +2262,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-waf/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.32.x-dev"
+                    "dev-trunk": "0.33.x-dev"
                 }
             },
             "autoload": {

@@ -69,7 +69,7 @@ function is_same_resource( $url1, $url2 ) {
  *
  * The `id` comes from block attributes, so a post author can point it at any post.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param array $media_file - The media attributes.
  *
@@ -498,7 +498,7 @@ function render_pagination( $settings ) {
 /**
  * Keep only the allowlisted scalar player settings from the block's `settings` attribute.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param mixed $settings - The block's saved settings.
  *

@@ -170,7 +170,7 @@ class Initializer {
 	/**
 	 * Denies user meta writes under a key the database matches to `videopress_guid` without being that exact key.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.66.1
 	 *
 	 * @param string[] $caps    Primitive capabilities the user needs.
 	 * @param string   $cap     Capability being checked.

@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Forms: Prevent shortcodes in submitted values from running when the form or its submission summary is displayed.

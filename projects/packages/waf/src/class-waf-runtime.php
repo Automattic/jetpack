@@ -742,7 +742,7 @@ class Waf_Runtime {
 	 *
 	 * An IPv4-mapped IPv6 address (::ffff:0:0/96) matches entries for either form.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.33.0
 	 *
 	 * @param mixed    $ip   The IP address to look for. A value that isn't a string matches nothing.
 	 * @param string[] $list Addresses, CIDR blocks and hyphenated ranges.

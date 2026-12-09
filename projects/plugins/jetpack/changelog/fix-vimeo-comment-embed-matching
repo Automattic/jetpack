@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Shortcode Embeds: Keep the text around incomplete Vimeo shortcodes in comments, and improve how Vimeo embeds are matched.

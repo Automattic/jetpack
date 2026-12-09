@@ -146,7 +146,7 @@ class Waf_Rules_Manager {
 	 *
 	 * On multisite, a failed rules request doesn't stop the rest, because old values from another site could stay in use.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.33.0
 	 *
 	 * @throws Waf_Exception If a file can't be written or the rules request fails.
 	 * @return void
@@ -199,7 +199,7 @@ class Waf_Rules_Manager {
 	/**
 	 * Take the error from the last rebuild after an option change, so a save can report it.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.33.0
 	 *
 	 * @return WP_Error|null Always null on a single site.
 	 */
@@ -427,7 +427,7 @@ class Waf_Rules_Manager {
 	/**
 	 * Empty the shared IP lists that exist, without changing which files are loaded.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.33.0
 	 *
 	 * @throws File_System_Exception If a list can't be emptied.
 	 * @return void

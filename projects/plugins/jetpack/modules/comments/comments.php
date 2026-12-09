@@ -767,7 +767,7 @@ HTML;
 	 * Access checks in comments_open() run before pre_comment_on_post(), so the iframe's cookie-less first POST
 	 * needs the same retry here, or comments only visible to logged-in users or subscribers can't be posted.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 */
 	public function retry_closed_comment_locally() {
 		// phpcs:ignore WordPress.Security.NonceVerification -- The POST is authenticated by its signature.

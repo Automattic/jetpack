@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Infinite Scroll: Stop adding the page's head tags to posts loaded while scrolling.

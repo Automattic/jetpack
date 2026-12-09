@@ -72,7 +72,7 @@ class WPCom_Markdown {
 	/**
 	 * Unused: XML-RPC requests no longer change the post cache.
 	 *
-	 * @deprecated $$next-version$$
+	 * @deprecated 16.5
 	 * @var array
 	 */
 	public $posts_to_uncache = array();
@@ -893,10 +893,10 @@ jQuery( function() {
 	/**
 	 * Formerly removed Markdown posts that XML-RPC requests had put in the post cache.
 	 *
-	 * @deprecated $$next-version$$ The post cache is no longer changed for XML-RPC requests.
+	 * @deprecated 16.5 The post cache is no longer changed for XML-RPC requests.
 	 */
 	public function uncache_munged_posts() {
-		_deprecated_function( __METHOD__, 'jetpack-$$next-version$$' );
+		_deprecated_function( __METHOD__, 'jetpack-16.5' );
 		foreach ( self::get_instance()->posts_to_uncache as $post_id ) {
 			wp_cache_delete( $post_id, 'posts' );
 		}

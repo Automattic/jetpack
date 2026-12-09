@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Shortcodes: Keep the original text when an embed can't be processed, and convert Dailymotion channel embeds that don't set a type.

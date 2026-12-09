@@ -2,6 +2,82 @@
 
 ### This is a list detailing changes for all Jetpack releases.
 
+## 16.5 - 2026-12-09
+### Enhancements
+- Brute force protection: Use each network's main site's allow list for logins on every site in a multisite network.
+- Firewall: Use the main site's firewall settings for the firewall files a multisite network shares.
+
+### Bug fixes
+- Account Protection: Run login checks after a correct verification code, and explain when one of them stops the login.
+- bbPress: Show private topic and reply details, such as poster IP addresses, only to the author and forum moderators in WordPress.com API responses.
+- Brightcove shortcode: Fix embeds that use URL-encoded video reference IDs.
+- Calendly block: Fix the link button URL so widget options also apply when it already has query parameters.
+- Comments: Show at most two embeds per comment, and limit how many embeds a page view looks up from their providers.
+- Cookie Consent: Improve sanitization of the saved banner.
+- Firewall: Match IPv4-mapped IPv6 addresses to IPv4 entries in the allow and block lists, and check them when saving the block list.
+- Firewall and Login protection: Match IP addresses only against IP ranges of the same IP version.
+- Forms: Escape field labels in exported responses like answers, so spreadsheets show them as text.
+- Forms: Fix Image Select option captions when a field ID or option letter contains special characters.
+- Forms: Fix the class attribute on Image Select options that use a color.
+- Forms: Keep Rating field style values inside the style attribute.
+- Forms: Only send responses to webhook, Post to URL and Salesforce destinations when the form's signed token says which post it is on.
+- Forms: Only use the MailPoet or Hostinger Reach list a form picks when an administrator authored the form; otherwise subscribe to the default list.
+- Forms: Prevent shortcodes in submitted values from running when the form or its submission summary is displayed.
+- Forms: Show the screen reader text of submitted ratings as plain text.
+- Forms: Store submitted request details so they are never treated as shortcodes.
+- Gravatar Profile widget: Only allow choosing users who belong to the current site.
+- Infinite Scroll: Stop adding the page's head tags to posts loaded while scrolling.
+- Jetpack AI Search: Load the block's front-end settings more reliably, and show every block when several appear on one page.
+- JSON API: Decode stored sharing results and post metadata as plain data.
+- JSON API: On multisite, let site administrators change only the settings on their site's Settings screens through the option endpoint; other options need a network administrator.
+- JSON API: On multisite, only let network super admins schedule cron events other than Jetpack Sync's through the cron schedule endpoint.
+- JSON API: Respect post status permissions when counting listed posts.
+- Map block: Only accept known map providers from the map_provider cookie and filter.
+- Map block: Only render the single-block fallback page for public posts.
+- Map block: Render custom class names and map styles containing `$` or `\` characters correctly.
+- Markdown: Stop XML-RPC requests from changing how Markdown posts display to visitors.
+- Newsletter: Apply post access settings to comments consistently.
+- Newsletter: Improve how post access settings apply to the Latest Posts and Footnotes blocks.
+- Newsletter: Improve Paywall block detection.
+- Newsletter: Keep the media of subscriber-only and paywalled posts out of feeds, podcast feeds, sitemaps, sharing buttons, Top Posts, VideoPress playlist lists and the posts API.
+- Presentation Shortcode: Only show content that is part of the post, and only let step settings point to other slides.
+- Random Redirect: Only redirect to post types that visitors can browse and search.
+- Reader: Only prefill a repost when starting a new post.
+- Recipe Shortcode: Show special characters in the title correctly when printing a recipe.
+- Related Posts: Load related posts faster for visitors arriving from another related post.
+- Related Posts: Make sure post excerpts are always displayed as plain text.
+- Search: Only search post types that are searchable when a classic or inline search is filtered by post type.
+- Search: Only show and follow search suggestions that link to an http(s) URL.
+- Security: Paid Content: Improve access checks for footnotes.
+- Sharing: Prevent a malformed block comment in post content from slowing down page loads when Jetpack looks for an Open Graph image.
+- Sharing: Respect post passwords and Newsletter access settings when building share text and Pinterest images.
+- Shortcode Embeds: Keep text around incomplete embed codes, and improve how Google Maps, Google Docs, Getty Images, and SmartFrame embed codes are matched.
+- Shortcode Embeds: Keep the text around incomplete Vimeo shortcodes in comments, and improve how Vimeo embeds are matched.
+- Shortcodes: Ignore invalid values in YouTube, SlideShare, Dailymotion, SoundCloud, Facebook, and Instagram embeds.
+- Shortcodes: Improve handling of attribute values in the Mailchimp popup shortcode.
+- Shortcodes: Keep the original text when an embed can't be processed, and convert Dailymotion channel embeds that don't set a type.
+- Shortcodes: Keep the surrounding text when converting pasted embed codes, and convert longer ones.
+- Social: Check that the user can share to the connection before editing or deleting a scheduled share.
+- Star Rating block: Cap the highest rating at 10 and keep the rating within it, so very large values can no longer stop a post from loading.
+- Story block: Only accept supported playback settings from the page URL and saved block settings.
+- Story block: Only show titles of media the viewer is allowed to see.
+- Subscriptions: Only send comment subscriptions to WordPress.com for posts that are publicly viewable.
+- Top Posts widget: Only list public post types, including in the shortcode.
+- Twitter embeds: Improve how embeds are fetched through WordPress.com.
+- Upcoming Events: Skip events with unsupported dates or repeat rules so the rest of the calendar still shows.
+- VideoPress: Apply a Paid Content block's plans to private videos a Latest Videos Playlist inside it shows.
+- VideoPress: In newsletter emails, show a link to the post instead of a video's poster or thumbnail for a Video block whose video is private, rated 17+ or no longer served.
+- VideoPress: Match each video only to the attachment that stores its exact VideoPress ID, and keep users from changing that ID through custom fields.
+- VideoPress: Only let a post authorize the private videos shown on its own page.
+- VideoPress: Only load VideoPress player addresses into the playlist player.
+- VideoPress: Open a dashboard video or playlist page only when its link holds a valid ID, and show the not-found page otherwise.
+- VideoPress: Send a private video's playback token only with requests for its own subtitle and chapter files, and offer subtitle Edit and Download once its track list has loaded.
+- VideoPress: Send the video block's poster, track and video detail requests only for a valid video ID.
+- VideoPress: Show a video's caption tracks only to people who can edit that video.
+- VideoPress: Show a video's transcript only to people who may watch the video.
+- VideoPress: Show no title, description or poster for private or 17+ videos in the Channel blocks.
+- VideoPress: Wait for a video's details to load in the VideoPress block before they can be edited, and save only the details changed in the block settings.
+
 ## 16.5-beta - 2026-12-07
 ### Enhancements
 - AI: Return to the Jetpack AI Hub after connecting or reconnecting a WordPress.com account from it, without stopping at My Jetpack's connection screen. [#55796]

@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Responses: Store submitted request details so they are never treated as shortcodes.

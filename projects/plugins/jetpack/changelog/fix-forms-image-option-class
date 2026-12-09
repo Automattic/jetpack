@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Forms: Fix the class attribute on Image Select options that use a color.

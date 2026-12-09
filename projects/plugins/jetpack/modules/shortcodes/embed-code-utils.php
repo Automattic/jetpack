@@ -13,7 +13,7 @@ if ( ! function_exists( 'jetpack_replace_embed_code' ) ) {
 	/**
 	 * Replaces every copy of an embed code, and the whitespace around it, with text on its own line.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param string $content     Content with the embed code.
 	 * @param string $embed_code  Embed code to replace. Can't be empty.

@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-JSON API: Decode stored sharing results and post metadata as plain data.

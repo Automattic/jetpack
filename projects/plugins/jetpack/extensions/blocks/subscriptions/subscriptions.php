@@ -357,7 +357,7 @@ function add_paywalled_content_post_meta( int $post_id, \WP_Post $post ) {
  *
  * Each meta is only recomputed where saving a post computes it.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param mixed $post_id     Post id being saved.
  * @param mixed $post        Post being saved, which other code firing the hook may not pass as a post.
@@ -1176,7 +1176,7 @@ function add_paywall( $the_content ) {
  * Keep the content above the first Paywall block, placed in the post or held by a synced pattern, and append the paywall.
  * Excerpts keep only that part. Without a Paywall, the paywall replaces the content.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param string            $content           Post content.
  * @param string            $paywalled_content Paywall markup shown to visitors without access.
@@ -1223,7 +1223,7 @@ function apply_paywall( $content, $paywalled_content, $post = null ) {
  * the content each listed post may show, keyed by post ID and emptied once printed. `rendering`
  * holds the IDs of posts being rendered, so a post listing itself doesn't recurse.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @return array{lists: array<int, array<int, string>|null>, rendering: int[]}
  */
@@ -1239,7 +1239,7 @@ function &get_full_post_list_state() {
 /**
  * Track a Latest Posts block, and gate the posts it queries when it shows full content.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param array $parsed_block Block being rendered.
  * @return array
@@ -1267,7 +1267,7 @@ function start_full_post_list( $parsed_block ) {
 /**
  * Stop tracking the Latest Posts block that just rendered.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param string $block_content Rendered block.
  * @return string
@@ -1285,7 +1285,7 @@ function end_full_post_list( $block_content ) {
 /**
  * Replace the content of listed posts the visitor may only partly see.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param \WP_Post[] $posts Posts the block queried.
  * @return \WP_Post[]
@@ -1321,7 +1321,7 @@ function gate_full_post_list_posts( $posts ) {
  *
  * Runs last and overrides other filters' output, which could otherwise come from the gated part.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param string|null    $pre_render   Content another filter already rendered.
  * @param array          $parsed_block Block being rendered.
@@ -1346,7 +1346,7 @@ function render_full_post_list_block( $pre_render, $parsed_block, $parent_block 
  * Skip shortcodes in a gated listed post: core runs them before its blocks, and one that resets
  * the global post would hide which post those blocks belong to.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param false|string $output Shortcode output another filter already returned.
  * @return false|string
@@ -1358,7 +1358,7 @@ function skip_full_post_list_shortcode( $output ) {
 /**
  * ID of the current post when the innermost Latest Posts block lists it with replaced content.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @return int
  */
@@ -1379,7 +1379,7 @@ function get_gated_full_post_list_post_id() {
  *
  * The access level applies only where `add_paywall()` gates the post's own page.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param \WP_Post $post Listed post.
  * @return string|null Rendered content, or null when the post can be printed as is.
@@ -1416,7 +1416,7 @@ function get_full_post_list_content( \WP_Post $post ) {
 /**
  * The top-level blocks above the first one that holds a Paywall, directly or through synced patterns.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param string $content Block markup.
  * @return array|null Parsed blocks, or null when no top-level block holds a Paywall.
@@ -1470,7 +1470,7 @@ function maybe_gate_existing_comments( $comment ) {
 /**
  * Whether comments are being read by a background task, such as Sync, cron or WP-CLI, rather than for a visitor.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @return bool
  */
@@ -1487,7 +1487,7 @@ function is_reading_comments_in_background() {
 /**
  * Leave comments on posts the visitor cannot view out of comment feeds, which keep the empty entries `get_comment()` returns for them.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param string    $where WHERE clause of the comment feed query.
  * @param \WP_Query $query Feed query.
@@ -1556,7 +1556,7 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 /**
  * JOIN clauses of the comment feed queries being built, keyed by query.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @return array<int, string>
  */
@@ -1569,7 +1569,7 @@ function &get_comment_feed_joins() {
 /**
  * Keep a comment feed query's JOIN clause, which archive and search feeds need to run their WHERE clause.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param string    $join  JOIN clause.
  * @param \WP_Query $query Query being built.
@@ -1587,7 +1587,7 @@ function remember_comment_feed_join( $join, $query ) {
  *
  * Hooked last on `rest_api_init`, so post types registered on that hook are covered too.
  *
- * @since $$next-version$$
+ * @since 16.5
  */
 function register_rest_footnotes_gate() {
 	foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $post_type ) {
@@ -1599,7 +1599,7 @@ function register_rest_footnotes_gate() {
 /**
  * Blank the footnotes of a post the current user can't read, since add_paywall() only gates the content.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param \WP_REST_Response|mixed $response Response for the post.
  * @param \WP_Post|mixed          $post     Post being prepared.
@@ -2114,7 +2114,7 @@ function get_paywall_simple(): string {
 /**
  * Hide the Footnotes block from visitors who can't view the post, since add_paywall() only gates the content.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param string          $block_content Rendered Footnotes block.
  * @param array           $parsed_block  Parsed block.

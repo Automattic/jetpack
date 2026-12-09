@@ -57,7 +57,7 @@ function render_subscriber_view_block( $attributes, $content, $block = null ) {
 /**
  * Determines whether the current visitor can see the content of a subscriber view.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param array       $attributes Block attributes.
  * @param object|null $block      Block, whose context holds the plans of its Paid Content block.
@@ -73,7 +73,7 @@ function subscriber_view_is_visible( $attributes, $block ) {
  *
  * Reads the post's blocks rather than what has rendered so far, so it holds whatever the block order or pagination.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param int $post_id Post ID.
  *
@@ -98,7 +98,7 @@ function get_hidden_footnote_ids( $post_id ) {
 /**
  * Collects the ids of the footnotes referenced from subscriber views the current visitor can't see.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param array $blocks  Parsed blocks.
  * @param array $context Block context available to these blocks.
@@ -134,7 +134,7 @@ function collect_hidden_footnote_ids( $blocks, $context = array() ) {
 /**
  * Collects the ids of the footnotes referenced from blocks.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param array $blocks Parsed blocks.
  *
@@ -173,7 +173,7 @@ function get_footnote_ids( $blocks ) {
 /**
  * Replaces the content of hidden footnotes with a note, keeping every footnote in place so the numbers still match.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param string   $footnotes_json Footnotes, as stored in the `footnotes` meta.
  * @param string[] $hidden_ids     Ids of the footnotes to hide.
@@ -198,7 +198,7 @@ function hide_footnotes_content( $footnotes_json, $hidden_ids ) {
 /**
  * Holds the Footnotes block being rendered: its post ID, and whether its footnotes were read through the filter.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @return array
  */
@@ -215,7 +215,7 @@ function &get_footnotes_render() {
  *
  * The block context is the first place the block's post ID is known before it renders.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param array $context      Block context.
  * @param array $parsed_block Parsed block.
@@ -240,7 +240,7 @@ function prepare_footnotes_block( $context, $parsed_block ) {
 /**
  * Serves the `footnotes` meta of the Footnotes block being rendered, with the content of hidden footnotes replaced.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param mixed  $value     Meta value, or null to read it from the database.
  * @param int    $object_id Post ID.
@@ -276,7 +276,7 @@ function serve_footnotes_without_hidden_ones( $value, $object_id, $meta_key ) {
  *
  * Prints nothing if the post has hidden footnotes that core didn't read through the filter.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param string          $block_content Rendered Footnotes block.
  * @param array           $parsed_block  Parsed block.
@@ -301,7 +301,7 @@ function finish_footnotes_block( $block_content, $parsed_block, $block ) {
 /**
  * Filters the footnotes in REST responses of every post type, once they're all registered.
  *
- * @since $$next-version$$
+ * @since 16.5
  */
 function register_rest_footnotes_filter() {
 	foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $post_type ) {
@@ -312,7 +312,7 @@ function register_rest_footnotes_filter() {
 /**
  * Replaces the content of hidden footnotes in a post's REST meta, unless the user can edit the post.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param \WP_REST_Response|mixed $response Response for the post.
  * @param \WP_Post|mixed          $post     Post being prepared.

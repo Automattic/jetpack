@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Match IP addresses only against hyphenated ranges of the same IP version, and treat IPv4-mapped IPv6 addresses as IPv4 in those ranges.

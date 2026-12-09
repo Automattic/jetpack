@@ -777,7 +777,7 @@ class Jetpack_Memberships {
 	 *
 	 * Core's has_block() doesn't follow `core/block` references, so on its own it misses a Paywall saved in a pattern.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param string           $block_name Full block name, e.g. `jetpack/paywall`.
 	 * @param WP_Post|int|null $post       Post, post ID, or null for the global post.
@@ -794,7 +794,7 @@ class Jetpack_Memberships {
 	/**
 	 * Whether block markup contains a block, including inside the synced patterns it references.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param string $block_name Full block name, e.g. `jetpack/paywall`.
 	 * @param string $content    Block markup.
@@ -815,7 +815,7 @@ class Jetpack_Memberships {
 	/**
 	 * Whether parsed blocks contain a block, including inside the synced patterns they reference.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param string $block_name Full block name, e.g. `jetpack/paywall`.
 	 * @param array  $blocks     Parsed blocks.

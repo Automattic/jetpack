@@ -947,7 +947,7 @@ EOT;
 	/**
 	 * Gets an array of related posts that match the given post_id.
 	 *
-	 * @since $$next-version$$ Added the `origin_post_id` arg.
+	 * @since 16.5 Added the `origin_post_id` arg.
 	 *
 	 * @param int   $post_id Post which we want to find related posts for.
 	 * @param array $args - params to use when building Elasticsearch filters to narrow down the search domain.

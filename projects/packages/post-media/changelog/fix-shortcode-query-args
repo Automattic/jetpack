@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Shortcodes: Ignore non-string query values when extracting YouTube IDs.

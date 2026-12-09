@@ -2346,7 +2346,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 	 * The file field's list keeps the core/image lightbox icon and responsive image attributes;
 	 * the lightbox trigger also needs `aria-haspopup`, which older WordPress versions don't allow.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.1
 	 *
 	 * @return array Allowed HTML, in wp_kses() format.
 	 */

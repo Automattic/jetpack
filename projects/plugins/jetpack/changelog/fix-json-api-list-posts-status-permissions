@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-JSON API: Respect post status permissions when counting listed posts.

@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Get the URL of the WordPress.com endpoint that proxies Twitter/X oEmbed requests.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @return string The endpoint URL, without a query string.
  */
@@ -34,7 +34,7 @@ function jetpack_twitter_oembed_proxy_url() {
 /**
  * Check whether a URL is the WordPress.com Twitter/X oEmbed proxy endpoint, with any query string.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param string $url The URL to check.
  *
@@ -47,7 +47,7 @@ function jetpack_is_twitter_oembed_proxy_url( $url ) {
 /**
  * Remove the hooks that add JP auth headers to a proxied oEmbed request.
  *
- * @since $$next-version$$
+ * @since 16.5
  */
 function jetpack_twitter_oembed_remove_hooks() {
 	remove_filter( 'oembed_remote_get_args', 'jetpack_twitter_oembed_remote_get_args', 10 );
@@ -131,7 +131,7 @@ function jetpack_twitter_oembed_remote_get_args( $args, $url ) {
 /**
  * Add JP auth headers to the XML request that WP_oEmbed::fetch() makes when the JSON one returns a 501.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param array|WP_Error $response     HTTP response or error.
  * @param string         $context      Context under which the hook is fired.

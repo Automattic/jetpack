@@ -14,7 +14,7 @@ use WP_Error;
 /**
  * On multisite, only the main site writes the shared firewall files, and logins use their network's main site's allow list.
  *
- * @since $$next-version$$
+ * @since 0.33.0
  */
 class Waf_Multisite {
 

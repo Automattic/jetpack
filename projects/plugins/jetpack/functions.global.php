@@ -460,7 +460,7 @@ function jetpack_is_frontend() {
 /**
  * Withhold a feed item's enclosures when the post's body is gated, as the audio or video belongs to it.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param string $enclosure Enclosure markup for the current feed item.
  * @return string

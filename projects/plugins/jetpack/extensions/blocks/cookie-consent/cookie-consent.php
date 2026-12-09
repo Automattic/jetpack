@@ -156,7 +156,7 @@ add_action( 'wp_footer', __NAMESPACE__ . '\render_cookie_consent_template' );
 /**
  * HTML allowed in the banner: the post allowlist plus the dialog's aria-modal.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @return array Allowed tags and attributes, as wp_kses() takes them.
  */
@@ -169,7 +169,7 @@ function get_allowed_html() {
 /**
  * Sanitize the cookie_consent_template option.
  *
- * @since $$next-version$$
+ * @since 16.5
  *
  * @param mixed $value Serialized block markup.
  * @return string The markup filtered with wp_kses() and, without edit_css, stripped of block Custom CSS; '' unless its first block is a Cookie Consent block.

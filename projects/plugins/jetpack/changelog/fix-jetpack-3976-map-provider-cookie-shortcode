@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Map block: Only accept known map providers from the map_provider cookie and filter.

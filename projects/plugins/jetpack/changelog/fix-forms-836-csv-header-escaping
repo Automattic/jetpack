@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Forms: Escape field labels in exported responses like answers, so spreadsheets show them as text.

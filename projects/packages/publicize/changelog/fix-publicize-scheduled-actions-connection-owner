@@ -1,4 +1,0 @@
-Significance: patch
-Type: security
-
-Scheduled shares: Check that the user can share to the connection before editing or deleting a scheduled share.

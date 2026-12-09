@@ -111,7 +111,7 @@ class Utils {
 	 *
 	 * Placeholders get that meta before transcoding fills in the metadata, so a metadata GUID only has to agree when present.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.66.1
 	 *
 	 * @param int    $attachment_id Attachment ID.
 	 * @param string $guid          VideoPress GUID.
