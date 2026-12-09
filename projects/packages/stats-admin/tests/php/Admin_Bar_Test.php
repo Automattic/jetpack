@@ -135,16 +135,16 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$this->assertStringContainsString( 'action=jetpack_stats_admin_bar_chart', $node->title, 'The chart image does not follow the Stats link.' );
 	}
 
-	public function test_hours_chart_gives_clients_that_cannot_show_its_image_a_text_label_and_no_seven_day_class() {
+	public function test_hours_chart_gives_clients_that_cannot_show_its_image_a_text_label_and_no_seven_day_data() {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 
 		$node = $this->render_chart_node();
 
 		$this->assertSame( 'Stats', $node->meta['menu_title'] );
-		$this->assertStringNotContainsString( Admin_Bar::SEVEN_DAY_CHART_CLASS, $node->meta['class'] ?? '' );
+		$this->assertArrayNotHasKey( Admin_Bar::SEVEN_DAY_CHART_META, $node->meta );
 	}
 
-	public function test_seven_day_chart_replaces_the_image_and_carries_the_class_clients_read() {
+	public function test_seven_day_chart_replaces_the_image_and_carries_the_data_clients_read() {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
 
@@ -153,8 +153,8 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$this->assertStringNotContainsString( '<img', $node->title );
 		$this->assertStringContainsString( 'id="jetpack-stats-admin-bar-panel"', $node->meta['html'] );
 		$this->assertSame( 'Stats', $node->meta['menu_title'] );
-		// The omnibar matches this literal, not the constant.
-		$this->assertContains( 'jp-stats-admin-bar--seven-day', explode( ' ', $node->meta['class'] ) );
+		// The omnibar reads this literal key, not the constant.
+		$this->assertSame( 7, $node->meta['jetpack_stats_chart']['days'] );
 	}
 
 	/**
@@ -196,8 +196,8 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$this->assertContains( $to, array( $before, $after ) );
 		$this->assertSame( 6, ( new \DateTimeImmutable( $from ) )->diff( new \DateTimeImmutable( $to ) )->days );
 		$this->assertStringEndsWith( "#!/stats/day/999?chartStart=$from&chartEnd=$to", $url );
-		// The omnibar reads the link from this footer.
-		$this->assertMatchesRegularExpression( '#class="[^"]*\\bjp-stats-admin-bar-panel__footer\\b[^"]*">.*?<a [^>]*href="https://example\\.org/new-traffic"#s', $node->meta['html'] );
+		$this->assertStringContainsString( 'href="https://example.org/new-traffic"', $node->meta['html'] );
+		$this->assertSame( 'https://example.org/new-traffic', $node->meta['jetpack_stats_chart']['url'] );
 	}
 
 	/**
