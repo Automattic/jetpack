@@ -13,7 +13,6 @@ use Automattic\Jetpack\Waf\Waf_Rules_Manager;
 use Automattic\Jetpack\Waf\Waf_Runner;
 use Automattic\Jetpack\Waf\Waf_Self_Check;
 use Automattic\Jetpack\Waf\Waf_Standalone_Bootstrap;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once JETPACK__PLUGIN_DIR . 'class.json-api.php';
@@ -24,12 +23,7 @@ require_once JETPACK__PLUGIN_DIR . 'json-endpoints/jetpack/class.wpcom-json-api-
 
 /**
  * The firewall files that every site on a network shares. Needs a real multisite.
- *
- * @covers \Automattic\Jetpack\Waf\REST_Controller
- * @covers \Automattic\Jetpack\Waf\Waf_Rules_Manager
  */
-#[CoversClass( Waf_REST_Controller::class )]
-#[CoversClass( Waf_Rules_Manager::class )]
 class Jetpack_Waf_Shared_Files_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 

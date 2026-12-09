@@ -1,15 +1,11 @@
 <?php
 
 use Automattic\Jetpack\Podcast\Feed\Customize_Feed;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The podcast feed query against a real database, where its SQL pages the episodes.
- *
- * @covers \Automattic\Jetpack\Podcast\Feed\Customize_Feed
  */
-#[CoversClass( Customize_Feed::class )]
 class Podcast_Feed_Gated_Episodes_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
