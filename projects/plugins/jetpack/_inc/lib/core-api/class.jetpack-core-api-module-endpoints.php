@@ -481,7 +481,10 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 
-		$response['categories'] = get_categories( array( 'get' => 'all' ) );
+		$can_manage_options = current_user_can( 'manage_options' );
+		if ( $can_manage_options ) {
+			$response['categories'] = get_categories( array( 'get' => 'all' ) );
+		}
 
 		foreach ( $settings as $setting => $properties ) {
 			switch ( $setting ) {
@@ -523,6 +526,11 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 					$response[ $setting ] = Jetpack_Core_Json_Api_Endpoints::cast_value( get_option( $setting, $default ), $settings[ $setting ] );
 					break;
 			}
+		}
+
+		// The site data below is read only by screens that need `manage_options`.
+		if ( ! $can_manage_options ) {
+			return rest_ensure_response( $response );
 		}
 
 		$response['akismet'] = is_plugin_active( 'akismet/akismet.php' );
