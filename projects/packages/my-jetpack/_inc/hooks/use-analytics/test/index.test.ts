@@ -128,7 +128,7 @@ describe( 'useAnalytics', () => {
 		expect( mockInitialize ).toHaveBeenCalledWith( 99999, 'bobsacramento' );
 	} );
 
-	describe( 'plan and site_type defaults', () => {
+	describe( 'default properties', () => {
 		const initialState = window.myJetpackInitialState;
 
 		afterEach( () => {
@@ -142,14 +142,16 @@ describe( 'useAnalytics', () => {
 		 * @param scriptHost - The `site.host` value the script data reports.
 		 * @param planSlug   - The plan slug the initial state carries.
 		 * @param properties - Properties the caller passes to `recordEvent`.
+		 * @param state      - Other initial state the page carries.
 		 * @return The properties that reached `@automattic/jetpack-analytics`.
 		 */
 		function recordFrom(
 			scriptHost: string,
 			planSlug: string,
-			properties?: Record< string, unknown >
+			properties?: Record< string, unknown >,
+			state: Partial< typeof window.myJetpackInitialState > = {}
 		) {
-			window.myJetpackInitialState = { ...initialState, planSlug };
+			window.myJetpackInitialState = { ...initialState, planSlug, ...state };
 			window.JetpackScriptData = {
 				site: { host: scriptHost },
 			} as unknown as typeof window.JetpackScriptData;
@@ -167,6 +169,17 @@ describe( 'useAnalytics', () => {
 			[ 'atomic', 'jetpack_complete', 'self-hosted' ],
 		] )( 'reports the %s host with plan %s as %s', ( scriptHost, plan, siteType ) => {
 			expect( recordFrom( scriptHost, plan ) ).toMatchObject( { plan, site_type: siteType } );
+		} );
+
+		it.each( [
+			[ 'staff on a production site', { isA11n: true, isTest: false }, true, false ],
+			[ 'a customer on a test site', { isA11n: false, isTest: true }, false, true ],
+			[ 'a page rendered without the flags', undefined, false, false ],
+		] )( 'reports the staff and test flags for %s', ( _site, tracks, isA11n, isTest ) => {
+			expect( recordFrom( 'woa', 'personal-bundle', undefined, { tracks } ) ).toMatchObject( {
+				is_a11n: isA11n,
+				is_test: isTest,
+			} );
 		} );
 
 		it( 'lets a caller override the defaults', () => {
