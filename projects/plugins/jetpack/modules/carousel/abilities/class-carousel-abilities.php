@@ -52,7 +52,7 @@ class Carousel_Abilities extends Registrar {
 		return array(
 			// "Jetpack" is a product name and should not be translated.
 			'label'       => 'Jetpack Carousel',
-			'description' => __( 'Abilities for the full-screen image carousel that opens when a visitor clicks a gallery image.', 'jetpack' ),
+			'description' => 'Abilities for the full-screen image carousel that opens when a visitor clicks a gallery image.',
 		);
 	}
 
@@ -74,7 +74,7 @@ class Carousel_Abilities extends Registrar {
 				),
 				'display_comments' => array(
 					'type'        => 'boolean',
-					'description' => 'Show the comments area under each image. Default true.',
+					'description' => 'Show the comments area under each image, when comments are open on it. Default true.',
 				),
 			),
 			'additionalProperties' => false,
@@ -92,7 +92,7 @@ class Carousel_Abilities extends Registrar {
 		return array(
 			'jetpack-carousel/get-settings'    => array(
 				'label'               => __( 'Get Carousel settings', 'jetpack' ),
-				'description'         => __( 'Shows the Jetpack Carousel settings: background color, photo details (Exif) and comments. The carousel is the full-screen viewer that opens when a visitor clicks a gallery image.', 'jetpack' ),
+				'description'         => 'Shows the Jetpack Carousel settings: background color, photo and camera details (Exif) and comments. The carousel is the full-screen viewer that opens when a visitor clicks a gallery image.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -113,7 +113,7 @@ class Carousel_Abilities extends Registrar {
 
 			'jetpack-carousel/update-settings' => array(
 				'label'               => __( 'Update Carousel settings', 'jetpack' ),
-				'description'         => __( 'Changes the Jetpack Carousel background color, and turns photo details (Exif) and comments on or off. Settings you leave out stay the same.', 'jetpack' ),
+				'description'         => 'Changes the Jetpack Carousel background color, and turns photo and camera details (Exif) and comments on or off. Settings you leave out stay the same.',
 				'input_schema'        => $settings_schema,
 				'output_schema'       => array(
 					'type'       => 'object',
