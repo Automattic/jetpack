@@ -450,20 +450,17 @@ describe( 'SubscriptionsSection — Edit rules', () => {
 	it.each( [
 		[ 'overlay', { jetpack_subscribe_overlay_rules: overlayRules } ],
 		[ 'floating_button', { jetpack_subscribe_floating_button_rules: floatingButtonRules } ],
-	] )(
-		'saves the %s rules at once instead of staging them with the section',
-		( placement, saved ) => {
-			const onChange = jest.fn();
-			const onSaveRules = jest.fn();
-			const { container } = renderSection( { data, onChange, onSaveRules } );
+	] )( 'saves the %s rules through onSaveRules, not as a staged change', ( placement, saved ) => {
+		const onChange = jest.fn();
+		const onSaveRules = jest.fn();
+		const { container } = renderSection( { data, onChange, onSaveRules } );
 
-			expect( screen.getAllByRole( 'link', { name: 'Edit rules' } ) ).toHaveLength( 2 );
-			// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- The links share a name.
-			fireEvent.click( container.querySelector( `[data-placement="${ placement }"]` ) as Element );
-			fireEvent.click( screen.getByRole( 'button', { name: 'Save rules' } ) );
+		expect( screen.getAllByRole( 'link', { name: 'Edit rules' } ) ).toHaveLength( 2 );
+		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- The links share a name.
+		fireEvent.click( container.querySelector( `[data-placement="${ placement }"]` ) as Element );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save rules' } ) );
 
-			expect( onSaveRules ).toHaveBeenCalledWith( saved );
-			expect( onChange ).not.toHaveBeenCalled();
-		}
-	);
+		expect( onSaveRules ).toHaveBeenCalledWith( saved );
+		expect( onChange ).not.toHaveBeenCalled();
+	} );
 } );

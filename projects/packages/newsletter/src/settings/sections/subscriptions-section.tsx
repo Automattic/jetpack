@@ -71,7 +71,7 @@ interface SubscriptionsSectionProps {
 	 */
 	savedData: NewsletterSettings | null;
 	onChange: ( updates: Partial< NewsletterSettings > ) => void;
-	/** Saves a form's rules at once, apart from the section's staged changes. */
+	/** Saves a form's rules at once, together with the section's staged changes. */
 	onSaveRules: ( updates: Partial< NewsletterSettings > ) => void;
 	onSave: () => void;
 	isSaving: boolean;

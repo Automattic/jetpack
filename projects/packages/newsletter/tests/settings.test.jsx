@@ -628,6 +628,20 @@ describe( 'NewsletterSettingsApp', () => {
 		} );
 	} );
 
+	it( "saves the section's staged changes along with a form's rules", async () => {
+		updateSettings.mockResolvedValue( {} );
+		render( <NewsletterSettingsBody isModernized /> );
+
+		await waitFor( () => expect( subscriptionsProps.current ).not.toBeNull() );
+		act( () => subscriptionsProps.current.onChange( { sm_enabled: true } ) );
+		await waitFor( () => expect( subscriptionsProps.current.hasChanges ).toBe( true ) );
+		const rules = { jetpack_subscribe_modal_rules: { delay: 30, scroll: null } };
+		act( () => subscriptionsProps.current.onSaveRules( rules ) );
+
+		await waitFor( () => expect( subscriptionsProps.current.hasChanges ).toBe( false ) );
+		expect( updateSettings ).toHaveBeenCalledWith( { sm_enabled: true, ...rules } );
+	} );
+
 	describe( 'EmailSenderSettingsSection wiring', () => {
 		beforeEach( () => {
 			useConnection.mockReturnValue( {
