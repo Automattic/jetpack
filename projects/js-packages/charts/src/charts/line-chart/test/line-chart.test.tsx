@@ -159,14 +159,14 @@ describe( 'LineChart', () => {
 			},
 		];
 
-		expect( () =>
-			rerender(
-				<GlobalChartsProvider>
-					{ /* @ts-expect-error TODO Fix the missing props */ }
-					<LineChart { ...defaultProps } data={ replacement } />
-				</GlobalChartsProvider>
-			)
-		).not.toThrow();
+		rerender(
+			<GlobalChartsProvider>
+				{ /* @ts-expect-error TODO Fix the missing props */ }
+				<LineChart { ...defaultProps } data={ replacement } />
+			</GlobalChartsProvider>
+		);
+
+		expect( screen.getByRole( 'application', { name: /line chart/i } ) ).toBeInTheDocument();
 	} );
 
 	test( 'passes a color-only tooltipStyle through with no background added', async () => {
