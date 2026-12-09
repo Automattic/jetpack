@@ -13,6 +13,7 @@ describe( 'bulk remove scope helpers', () => {
 		expect( describeFilter( 'blocked_subscriber' ) ).toBe(
 			'Email subscription is Not sending (any reason)'
 		);
+		expect( describeFilter( 'imported' ) ).toBe( 'Source is Imported' );
 	} );
 
 	it( 'skips `all` and unknown filters', () => {

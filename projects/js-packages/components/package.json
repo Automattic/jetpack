@@ -139,9 +139,7 @@
 		"js-sha256": "0.11.1",
 		"prop-types": "^15.7.2",
 		"qrcode.react": "4.2.0",
-		"social-logos": "workspace:*",
-		"uplot": "1.6.31",
-		"uplot-react": "1.1.4"
+		"social-logos": "workspace:*"
 	},
 	"devDependencies": {
 		"@automattic/jetpack-base-styles": "workspace:*",
