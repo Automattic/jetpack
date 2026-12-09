@@ -5,11 +5,15 @@
  * @package automattic/jetpack
  */
 
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Test class for the Threads oEmbed provider.
+ *
+ * @coversNothing
  */
+#[CoversNothing]
 class Jetpack_Shortcodes_Threads_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
