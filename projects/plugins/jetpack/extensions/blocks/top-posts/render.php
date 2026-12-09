@@ -80,7 +80,7 @@ function load_assets_implementation( $attributes ) {
 		 * @param string $permalink Post permalink.
 		 * @param array  $item      Information about the post.
 		 */
-		$item['href'] = apply_filters( 'jetpack_top_posts_block_permalink', $item['href'], $item );
+		$permalink = apply_filters( 'jetpack_top_posts_block_permalink', $item['href'] ?? '', $item );
 
 		$output .= '<div class="jetpack-top-posts-item">';
 
@@ -100,7 +100,7 @@ function load_assets_implementation( $attributes ) {
 		$output .= ob_get_clean();
 
 		if ( $attributes['displayThumbnail'] ) {
-			$output .= '<a class="jetpack-top-posts-thumbnail-link" href="' . esc_url( $item['href'] ) . '">';
+			$output .= '<a class="jetpack-top-posts-thumbnail-link" href="' . esc_url( $permalink ) . '">';
 
 			if ( ! empty( $item['thumbnail'] ) ) {
 				$output .= '<img class="jetpack-top-posts-thumbnail" src="' . esc_url( $item['thumbnail'] ) . '" alt="' . esc_attr( $item['title'] ) . '">';
@@ -111,7 +111,7 @@ function load_assets_implementation( $attributes ) {
 			$output .= '</a>';
 		}
 
-		$output .= '<span class="jetpack-top-posts-title"><a href="' . esc_url( $item['href'] ) . '">' . esc_html( $item['title'] ) . '</a></span>';
+		$output .= '<span class="jetpack-top-posts-title"><a href="' . esc_url( $permalink ) . '">' . esc_html( $item['title'] ) . '</a></span>';
 
 		if ( $attributes['displayDate'] ) {
 			$output .= '<span class="jetpack-top-posts-date has-small-font-size">' . esc_html( $item['date'] ) . '</span>';
