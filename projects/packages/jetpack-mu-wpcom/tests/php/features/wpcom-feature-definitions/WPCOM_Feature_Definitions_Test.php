@@ -99,7 +99,6 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 					'paid_highlights'     => array( 'Import as many subscribers as you like' ),
 					'included_highlights' => array(
 						'No limit on subscribers or email sends',
-						'Import as many subscribers as you like',
 						'Subscribe forms and pop-ups to collect subscribers on your site',
 						'New subscribers from the WordPress.com Reader',
 					),

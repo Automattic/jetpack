@@ -1073,24 +1073,32 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * A paying site's heading names the most complete bundle it bought, else the product, else nothing.
+	 * A paying site's heading names the most complete bundle it bought, else the product, else nothing;
+	 * a site whose only purchase lapsed gets no included list (null).
 	 *
 	 * @dataProvider provide_included_with
 	 *
-	 * @param string[] $purchases     Product slugs the site owns.
-	 * @param string   $slug          The feature slug.
-	 * @param string   $expected      The expected `included_with`.
-	 * @param string[] $site_features Site features a WordPress.com plan grants.
+	 * @param string[]    $purchases     Product slugs the site owns.
+	 * @param string      $slug          The feature slug.
+	 * @param string|null $expected      The expected `included_with`, or null for no included list.
+	 * @param string[]    $site_features Site features a WordPress.com plan grants.
+	 * @param string[]    $expired       Which of `$purchases` have expired.
 	 */
 	#[DataProvider( 'provide_included_with' )]
-	public function test_included_with( $purchases, $slug, $expected, $site_features = array() ) {
+	public function test_included_with( $purchases, $slug, $expected, $site_features = array(), $expired = array() ) {
 		$this->own( $purchases );
+		$owned = get_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY );
+		foreach ( $owned as $purchase ) {
+			$purchase->expiry_status = in_array( $purchase->product_slug, $expired, true ) ? 'expired' : 'active';
+		}
+		set_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY, $owned, HOUR_IN_SECONDS );
 		set_transient( Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY, array( 'active' => $site_features ), HOUR_IN_SECONDS );
 
 		$feature = array_column( Main_Features::get_features(), null, 'slug' )[ $slug ];
 
 		$this->assertTrue( $feature['included'] );
-		$this->assertSame( $expected, $feature['included_with'] );
+		$this->assertSame( $expected, $feature['included_with'] ?? null );
+		$this->assertSame( null !== $expected, isset( $feature['included_highlights'] ) );
 	}
 
 	/**
@@ -1107,6 +1115,8 @@ class Main_Features_Test extends TestCase {
 			'bundle over product alone'   => array( array( 'jetpack_ai_yearly', 'jetpack_pro_yearly' ), 'jetpack-ai', 'Jetpack Pro' ),
 			'free search and bundle'      => array( array( 'jetpack_search_free', 'jetpack_complete' ), 'search', 'Jetpack Complete' ),
 			'WordPress.com plan, no sale' => array( array(), 'activity-log', '', array( 'backups' ) ),
+			'lapsed product alone'        => array( array( 'jetpack_search' ), 'search', null, array(), array( 'jetpack_search' ) ),
+			'lapsed bundle, active one'   => array( array( 'jetpack_complete', 'jetpack_backup_t1_yearly' ), 'activity-log', 'Jetpack VaultPress Backup', array(), array( 'jetpack_complete' ) ),
 		);
 	}
 
@@ -1187,6 +1197,7 @@ class Main_Features_Test extends TestCase {
 		remove_filter( 'jetpack_get_available_modules', $jetpack_offer, PHP_INT_MAX );
 		remove_filter( 'locale', $locale );
 		$this->assertTrue( $monetize['included'] );
+		$this->assertSame( 'Jetpack Creator', $monetize['included_with'] );
 	}
 
 	/**

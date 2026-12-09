@@ -675,9 +675,11 @@ class Main_Features {
 			 *
 			 * Only `description`, `long_description`, `paid_feature` ('' for none) and the string lists `free_highlights`,
 			 * `paid_highlights` and `included_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
+			 * A host that rewrites a feature's tiers sets its `included_highlights` too, or sites that pay get the catalog's.
 			 * Runs on every read of the catalog, so a callback should do no lookups. A read of My Jetpack's features or products from inside it gets the catalog as built.
 			 *
 			 * @since 6.22.0
+			 * @since $$next-version$$ Also reads `included_highlights`.
 			 *
 			 * @param array<string, array<string, mixed>> $definitions Feature definitions keyed by feature slug, as Main_Features::get_feature_definitions() describes them.
 			 */
@@ -961,43 +963,93 @@ class Main_Features {
 	}
 
 	/**
+	 * Whether the site pays for a feature now: an unexpired purchase, or a site feature, that covers it.
+	 *
+	 * Unlike is_included_in_plan(), an expired purchase doesn't count, so a lapsed site still sees what it would buy.
+	 *
+	 * @param array       $definition    One feature's catalog entry.
+	 * @param string|null $product_class The product behind the feature, if any.
+	 * @return bool
+	 */
+	private static function pays_now( $definition, $product_class ) {
+		if ( $product_class ) {
+			$slugs = array_merge( $product_class::get_paid_plan_product_slugs(), $product_class::get_paid_bundles_that_include_product() );
+			if ( self::covered_by_site_feature( $product_class ) || self::holds_purchase( $slugs, $product_class::get_wpcom_free_product_slug(), true ) ) {
+				return true;
+			}
+		}
+
+		foreach ( self::get_bundle_classes( $definition ) as $bundle_class ) {
+			if ( self::covered_by_site_feature( $bundle_class ) || self::holds_purchase( $bundle_class::get_paid_plan_product_slugs(), null, true ) ) {
+				return true;
+			}
+		}
+
+		return ! empty( $definition['paid_feature'] ) && Product::does_site_have_feature( $definition['paid_feature'] );
+	}
+
+	/**
+	 * Whether the site has the site feature that identifies a product's paid plan.
+	 *
+	 * @param string $product_class The product or bundle.
+	 * @return bool
+	 */
+	private static function covered_by_site_feature( $product_class ) {
+		$feature = $product_class::$feature_identifying_paid_plan;
+
+		return $feature && Product::does_site_have_feature( $feature );
+	}
+
+	/**
+	 * The bundles that include a feature, cheapest first: those `also_included_in` names, then those it sells.
+	 *
+	 * @param array $definition One feature's catalog entry.
+	 * @return string[] Product classes.
+	 */
+	private static function get_bundle_classes( $definition ) {
+		$plans = array_merge( $definition['also_included_in'] ?? array(), $definition['plans'] ?? array() );
+
+		return array_values( array_filter( array_map( array( Products::class, 'get_product_class' ), $plans ) ) );
+	}
+
+	/**
 	 * The bundle or product a paying site bought that includes a feature, named for display.
 	 *
-	 * Purchases only: site features also come with WordPress.com plans, which would name a product the site never bought.
+	 * Unexpired purchases only: site features also come with WordPress.com plans, which would name a product the site never bought.
 	 *
 	 * @param array       $definition    One feature's catalog entry.
 	 * @param string|null $product_class The product behind the feature, if any.
 	 * @return string The most complete bundle bought, else the product bought on its own, else ''.
 	 */
 	private static function get_included_with( $definition, $product_class ) {
-		// Plans run cheapest first, so the last one bought gives the most.
-		foreach ( array_reverse( $definition['plans'] ?? array() ) as $plan ) {
-			$bundle_class = Products::get_product_class( $plan );
-			if ( $bundle_class && self::is_purchased( $bundle_class ) ) {
+		foreach ( array_reverse( self::get_bundle_classes( $definition ) ) as $bundle_class ) {
+			if ( self::holds_purchase( $bundle_class::get_paid_plan_product_slugs(), null, true ) ) {
 				return $bundle_class::get_title();
 			}
 		}
 
-		return $product_class && self::is_purchased( $product_class ) ? $product_class::get_title() : '';
+		return $product_class && self::holds_purchase( $product_class::get_paid_plan_product_slugs(), $product_class::get_wpcom_free_product_slug(), true )
+			? $product_class::get_title()
+			: '';
 	}
 
 	/**
-	 * Whether the site holds a purchase of the product itself, not counting its free plan or a bundle that includes it.
+	 * Whether the site holds a purchase whose slug contains one of the given product slugs.
 	 *
-	 * @param string $product_class The product or bundle.
+	 * @param string[]    $slugs       Product slugs, matched as substrings of the purchase's slug.
+	 * @param string|null $free_slug   A free plan's slug to skip: `jetpack_search_free` contains the paid slug `jetpack_search`.
+	 * @param bool        $active_only Skip expired purchases.
 	 * @return bool
 	 */
-	private static function is_purchased( $product_class ) {
-		$free_slug = $product_class::get_wpcom_free_product_slug();
+	private static function holds_purchase( array $slugs, $free_slug = null, $active_only = false ) {
 		$purchases = Wpcom_Products::get_site_current_purchases();
 
 		foreach ( is_array( $purchases ) ? $purchases : array() as $purchase ) {
-			// `jetpack_search_free` contains the paid slug `jetpack_search`.
-			if ( $free_slug && false !== strpos( $purchase->product_slug, $free_slug ) ) {
+			if ( ( $active_only && Products::STATUS_EXPIRED === ( $purchase->expiry_status ?? '' ) ) || ( $free_slug && false !== strpos( $purchase->product_slug, $free_slug ) ) ) {
 				continue;
 			}
-			foreach ( $product_class::get_paid_plan_product_slugs() as $paid_slug ) {
-				if ( false !== strpos( $purchase->product_slug, $paid_slug ) ) {
+			foreach ( $slugs as $slug ) {
+				if ( false !== strpos( $purchase->product_slug, $slug ) ) {
 					return true;
 				}
 			}
@@ -1017,35 +1069,16 @@ class Main_Features {
 			return false;
 		}
 
+		// A free plan such as `jetpack_search_free` gets the same site feature, so only a purchase besides it counts.
 		$free_slug = $product_class::get_wpcom_free_product_slug();
-		$purchases = Wpcom_Products::get_site_current_purchases();
-		$purchases = is_array( $purchases ) ? $purchases : array();
-		$paid      = $free_slug
-			? array_filter( $purchases, fn( $purchase ) => false === strpos( $purchase->product_slug, $free_slug ) )
-			: $purchases;
-
-		if ( count( $paid ) === count( $purchases ) ) {
+		if ( ! $free_slug || ! self::holds_purchase( array( $free_slug ) ) ) {
 			return true;
 		}
 
-		/*
-		 * A free plan such as `jetpack_search_free` matches the paid slug by substring and gets the
-		 * same site feature, so only a purchase besides it counts.
-		 */
-		$paid_slugs = array_merge(
-			$product_class::get_paid_bundles_that_include_product(),
-			$product_class::get_paid_plan_product_slugs()
+		return self::holds_purchase(
+			array_merge( $product_class::get_paid_bundles_that_include_product(), $product_class::get_paid_plan_product_slugs() ),
+			$free_slug
 		);
-
-		foreach ( $paid as $purchase ) {
-			foreach ( $paid_slugs as $paid_slug ) {
-				if ( false !== strpos( $purchase->product_slug, $paid_slug ) ) {
-					return true;
-				}
-			}
-		}
-
-		return false;
 	}
 
 	/**
@@ -1520,7 +1553,7 @@ class Main_Features {
 					$feature['paid_highlights'][0] = __( '30 days of history with VaultPress Backup, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
 				}
 			}
-			if ( $included ) {
+			if ( $included && self::pays_now( $definition, $product_class ) ) {
 				$feature['included_highlights'] = $definition['included_highlights'] ?? array_merge( $feature['free_highlights'], $feature['paid_highlights'] );
 				$feature['included_with']       = self::get_included_with( $definition, $product_class );
 			}

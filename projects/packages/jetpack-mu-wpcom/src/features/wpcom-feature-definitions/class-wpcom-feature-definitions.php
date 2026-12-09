@@ -80,9 +80,9 @@ class WPCOM_Feature_Definitions {
 				'paid_highlights'     => array(
 					__( 'Import as many subscribers as you like', 'jetpack-mu-wpcom' ),
 				),
+				// The free plan counts as including it too, so the list leaves out imports, whose limit differs by plan.
 				'included_highlights' => array(
 					__( 'No limit on subscribers or email sends', 'jetpack-mu-wpcom' ),
-					__( 'Import as many subscribers as you like', 'jetpack-mu-wpcom' ),
 					__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-mu-wpcom' ),
 					__( 'New subscribers from the WordPress.com Reader', 'jetpack-mu-wpcom' ),
 				),

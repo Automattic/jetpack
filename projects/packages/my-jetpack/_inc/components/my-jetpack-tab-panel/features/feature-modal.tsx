@@ -288,7 +288,7 @@ export function FeatureModal( {
 					</Dialog.Description>
 
 					<div className={ styles[ 'modal-panels' ] }>
-						{ feature.included ? (
+						{ feature.included_highlights ? (
 							<FeatureIncluded feature={ feature } />
 						) : (
 							<>
