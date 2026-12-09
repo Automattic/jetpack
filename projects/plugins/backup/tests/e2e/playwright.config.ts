@@ -14,6 +14,7 @@ export default {
 			name: 'jetpack backup e2e',
 			testMatch: '**/specs/**',
 			dependencies: [ 'global authentication' ],
+			use: { ...baseConfig.use, trace: 'on', video: 'on' },
 		},
 	],
 };

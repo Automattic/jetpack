@@ -30,10 +30,46 @@ export async function partnerProvisionConnection(
 
 	let response: string;
 	// catch a command failed error so that secrets are not logged
+	const startedAt = Date.now();
 	try {
 		response = await executeCommand( cmd );
-	} catch {
-		throw new Error( `Jetpack Start provisioning command failed.` );
+	} catch ( error ) {
+		const {
+			code,
+			stdout = '',
+			stderr = '',
+		} = error as {
+			code?: number | string;
+			stdout?: string;
+			stderr?: string;
+		};
+		const redact = ( value: unknown ) =>
+			String( value )
+				.split( String( clientID ) )
+				.join( '[redacted]' )
+				.split( String( clientSecret ) )
+				.join( '[redacted]' )
+				.replace( /[A-Za-z0-9_\-.~+/=%$#@!^&*]{20,}/g, match =>
+					/^[a-z_]+$/.test( match ) ? match : '[redacted]'
+				)
+				.slice( 0, 200 );
+		const fields: string[] = [];
+		for ( const line of `${ stderr }\n${ stdout }`.split( '\n' ) ) {
+			try {
+				const parsed = JSON.parse( line );
+				for ( const key of [ 'error', 'error_code', 'message', 'error_message' ] ) {
+					if ( parsed && typeof parsed === 'object' && key in parsed ) {
+						fields.push( `${ key }=${ redact( parsed[ key ] ) }` );
+					}
+				}
+			} catch {
+				// Not JSON; never logged.
+			}
+		}
+		const detail = `exit=${ redact( code ) } after ${ Date.now() - startedAt }ms, stderr ${ stderr.length } bytes, stdout ${ stdout.length } bytes, ${ fields.length ? fields.join( '; ' ) : 'no JSON error fields' }`;
+		logger.error( `Jetpack Start provisioning command failed: ${ detail }` );
+		// eslint-disable-next-line preserve-caught-error -- the caught error's message holds the secrets.
+		throw new Error( `Jetpack Start provisioning command failed: ${ detail }` );
 	}
 
 	const json = JSON.parse( response );

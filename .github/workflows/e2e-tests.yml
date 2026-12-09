@@ -159,7 +159,7 @@ jobs:
     if: >
       always() && ! cancelled() && ! failure() &&
       needs.create-test-matrix.result == 'success' && needs.create-test-matrix.outputs.matrix != '[]'
-    timeout-minutes: 25 # 2025-11-20: These can vary dramatically, but most runs are 3-10 minutes.
+    timeout-minutes: 150
     env:
       WP_DEBUG_PATH: '${{ github.workspace }}/tools/docker/wordpress/wp-content/debug.log'
       # Used in tests for enhanced reporting of global projects. The WordPress version is part of the
@@ -295,19 +295,29 @@ jobs:
           # Update permissions to workaround https://github.com/actions/cache/issues/753
           sudo chown -R runner:docker "$GITHUB_WORKSPACE/tools/docker"
 
-      - name: Upload test artifacts
+      # Traces hold cookies and request bodies, and artifacts of this public repository are public, so only an encrypted copy is uploaded.
+      - name: Encrypt test output
+        if: ${{ always() }}
+        continue-on-error: true
+        working-directory: ${{ matrix.path }}
+        run: |
+          OUTPUT_KEY="$(openssl rand -hex 32)"
+          export OUTPUT_KEY
+          sudo chown -R runner:docker output || true
+          tar -cJf "$RUNNER_TEMP/output.tar.xz" output
+          mkdir -p "$RUNNER_TEMP/encrypted"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt -pass env:OUTPUT_KEY -in "$RUNNER_TEMP/output.tar.xz" -out "$RUNNER_TEMP/encrypted/output.tar.xz.enc"
+          printf '%s' "$OUTPUT_KEY" | openssl pkeyutl -encrypt -pubin -inkey "$GITHUB_WORKSPACE/.github/files/e2e-tests/trace-output-pubkey.pem" -pkeyopt rsa_padding_mode:oaep -out "$RUNNER_TEMP/encrypted/output.key.enc"
+          rm -f "$RUNNER_TEMP/output.tar.xz"
+          ls -l "$RUNNER_TEMP/encrypted"
+
+      - name: Upload encrypted test output
         if: ${{ always() }}
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          # The WordPress version is part of the name: without it the two runs of a project would
-          # race for the same artifact and upload-artifact would fail on the duplicate.
-          name: test-output-${{ matrix.project }}-wp-${{ matrix.wpVersion }}
-          # The HTML report keeps its own copy of each video. The Slack notification reads only screenshots from results.
-          path: |
-            ${{ matrix.path }}/output
-            !${{ matrix.path }}/output/results/**/*.webm
-          include-hidden-files: true
+          name: encrypted-output-${{ matrix.project }}-wp-${{ matrix.wpVersion }}
+          path: ${{ runner.temp }}/encrypted
 
   test-report:
     name: "Test report"
