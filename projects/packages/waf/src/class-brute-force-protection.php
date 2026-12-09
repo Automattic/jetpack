@@ -868,19 +868,6 @@ class Brute_Force_Protection {
 	 * Check if we need to block with a math question to continue logging in.
 	 */
 	public function block_with_math() {
-		/**
-		 * By default, Protect will allow a user who has been blocked for too
-		 * many failed logins to start answering math questions to continue logging in
-		 *
-		 * For added security, you can disable this.
-		 *
-		 * @module protect
-		 *
-		 * @since 3.6.0
-		 *
-		 * @param bool Whether to allow math for blocked users or not.
-		 */
-
 		$this->block_login_with_math = 1;
 		/**
 		 * Allow math fallback for soft-blocked IPs or when the Protect API is unavailable.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Login protection: Replace the math error page with a fresh problem that keeps the username, and give visitors more time to answer.

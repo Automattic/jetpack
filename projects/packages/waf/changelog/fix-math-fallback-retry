@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Login protection: Give visitors more time to answer the math problem and keep their username if they need to retry.
+Login protection: Replace the math error page with a fresh problem that keeps the username, and give visitors more time to answer.
