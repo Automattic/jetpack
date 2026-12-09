@@ -181,7 +181,7 @@ Before adding a test, name the realistic bug it catches that no existing test do
 - For WorDBless-based tests: test classes extend `WorDBless\BaseTestCase`. The `self::factory()` helper is available for creating posts and other objects. For users specifically, prefer `wp_insert_user()` + `get_userdata()` as user factory support varies by project.
 - Test class names MUST end in "Test"
 - Every test class MUST be in a file with a matching name (e.g., class `My_Unit_Test` in `My_Unit_Test.php`)
-- Coverage annotations (`@covers`, `#[CoversClass]`, `#[CoversMethod]`, `#[CoversFunction]`) name only code in the test's own project. A plugin test that exercises a class from a bundled package (anything loaded from `jetpack_vendor/` or `vendor/`) gets no annotation for that class, in either form. If the test mainly checks the package's behavior, it belongs in that package's tests.
+- Coverage annotations (`@covers`, `#[CoversClass]`, `#[CoversTrait]`, `#[CoversMethod]`, `#[CoversFunction]`) name only code in the test's own project. A plugin test that exercises a class from a bundled package (anything loaded from `jetpack_vendor/` or `vendor/`) gets no coverage annotation for that class, in either form; `#[Uses*]` attributes are fine. If the test mainly checks the package's behavior, it belongs in that package's tests.
 - See `projects/packages/connection/tests/php/sso/Helpers_Test.php` for an example of a WorDBless-based test.
 
 See `docs/automated-testing.md` for full testing guidelines.
