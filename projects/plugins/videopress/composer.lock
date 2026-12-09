@@ -1245,7 +1245,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/my-jetpack",
-                "reference": "8e1210e439b5ad6373098959746e16140668477c"
+                "reference": "02f060eadf9e0d92d4b5b77488e24e2a00f26d39"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1273,6 +1273,7 @@
                 "automattic/jetpack-test-environment": "@dev",
                 "automattic/jetpack-videopress": "@dev",
                 "automattic/jetpack-waf": "@dev",
+                "automattic/jetpack-wp-abilities": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "yoast/phpunit-polyfills": "^4.0.0"
             },
@@ -1287,7 +1288,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-my-jetpack/compare/${old}...${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "6.21.x-dev"
+                    "dev-trunk": "6.22.x-dev"
                 },
                 "version-constants": {
                     "::PACKAGE_VERSION": "src/class-initializer.php"
@@ -1297,7 +1298,8 @@
                         "packages/protect",
                         "packages/search",
                         "packages/videopress",
-                        "packages/waf"
+                        "packages/waf",
+                        "packages/wp-abilities"
                     ]
                 }
             },
@@ -1900,7 +1902,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/videopress",
-                "reference": "7d7629a382d3cbf2b32a99cf9b4a41f81dc882ca"
+                "reference": "46e024bc0c8ed1e0f18f5f4dfa01f2f70171845b"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1929,7 +1931,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-videopress/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.65.x-dev"
+                    "dev-trunk": "0.66.x-dev"
                 },
                 "version-constants": {
                     "::PACKAGE_VERSION": "src/class-package-version.php"

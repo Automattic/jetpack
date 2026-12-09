@@ -33,7 +33,7 @@ class Dashboard {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.4.0';
+	const PACKAGE_VERSION = '0.5.0';
 
 	/**
 	 * Feature flag that makes the dashboard available; turning it off hides the page and its module.
@@ -292,10 +292,6 @@ class Dashboard {
 		if ( ! $connection->is_user_connected() ) {
 			$query['unlinked'] = 1;
 		}
-		// Lets an admin of a site with no connected user buy without a WordPress.com account.
-		if ( $connection->is_site_connection() && current_user_can( 'manage_options' ) ) {
-			$query['purchasetoken'] = self::get_purchase_token();
-		}
 		// Checkout sends the buyer back here instead of to Calypso.
 		$query['redirect_to'] = admin_url( 'admin.php?page=' . self::MENU_SLUG );
 
@@ -310,20 +306,6 @@ class Dashboard {
 				'calypso_env'  => ( new Host() )->get_calypso_env(),
 			)
 		);
-	}
-
-	/**
-	 * The site's token for buying without a WordPress.com account, created on first use.
-	 *
-	 * @return string
-	 */
-	private static function get_purchase_token() {
-		$token = Jetpack_Options::get_option( 'purchase_token' );
-		if ( ! $token ) {
-			$token = wp_generate_password( 12, false );
-			Jetpack_Options::update_option( 'purchase_token', $token, true );
-		}
-		return (string) $token;
 	}
 
 	/**
@@ -377,7 +359,7 @@ class Dashboard {
 	/**
 	 * Send Newsletter's paid plan buttons to the Payments tab.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.5.0
 	 *
 	 * @return string
 	 */

@@ -267,7 +267,6 @@
 	"projects/plugins/jetpack/extensions/blocks/contact-info/address/edit.jsx",
 	"projects/plugins/jetpack/extensions/blocks/cookie-consent/edit.jsx",
 	"projects/plugins/jetpack/extensions/blocks/donations/controls.jsx",
-	"projects/plugins/jetpack/extensions/blocks/donations/style-controls.jsx",
 	"projects/plugins/jetpack/extensions/blocks/goodreads/controls.jsx",
 	"projects/plugins/jetpack/extensions/blocks/image-compare/controls.jsx",
 	"projects/plugins/jetpack/extensions/blocks/instagram-gallery/controls.jsx",

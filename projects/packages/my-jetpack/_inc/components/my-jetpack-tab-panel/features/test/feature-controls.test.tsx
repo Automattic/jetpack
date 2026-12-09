@@ -1169,7 +1169,11 @@ describe( 'a feature the plan lacks', () => {
 		} );
 	const planDriven = ( upgrade: MainFeature[ 'upgrade' ] ) =>
 		buildState( { kind: 'plan' }, { feature: videoPress( upgrade ) } );
-	const unsupportedModule = ( upgrade: MainFeature[ 'upgrade' ], available = false ) =>
+	const unsupportedModule = (
+		upgrade: MainFeature[ 'upgrade' ],
+		available = false,
+		override: MyJetpackModule[ 'override' ] = false
+	) =>
 		buildState(
 			{
 				kind: 'module',
@@ -1179,6 +1183,7 @@ describe( 'a feature the plan lacks', () => {
 					activated: false,
 					available,
 					unavailable_reason: available ? false : notSupported,
+					override,
 				} as MyJetpackModule,
 			},
 			{ feature: videoPress( upgrade ) }
@@ -1240,11 +1245,22 @@ describe( 'a feature the plan lacks', () => {
 		}
 	);
 
-	it.each( [
+	it.each< [ string, FeatureState, () => HTMLElement, boolean? ] >( [
 		[
 			'offers Jetpack\u2019s Upgrade for a plan-driven feature',
 			planDriven( jetpackUpgrade ),
 			() => screen.getByRole( 'link', { name: 'Upgrade to Jetpack VideoPress' } ),
+		],
+		[
+			'offers Renew for a plan-driven feature whose plan expired, though the host sells one',
+			{
+				...planDriven( hostUpgrade( hostUrl ) ),
+				product: {
+					status: 'expired',
+					managePaidPlanPurchaseUrl: 'https://wordpress.com/me/purchases/example.com/123',
+				} as ProductCamelCase,
+			},
+			() => screen.getByRole( 'link', { name: 'Renew the plan for VideoPress' } ),
 		],
 		[
 			'says why a module the plan cannot run is unavailable',
@@ -1261,10 +1277,19 @@ describe( 'a feature the plan lacks', () => {
 			unsupportedModule( hostUpgrade( hostUrl ), true ),
 			() => screen.getByRole( 'switch', { name: 'Module toggle' } ),
 		],
-	] )( '%s, with nothing locked', ( _name, state, control ) => {
+		[
+			'leaves a module the host forced off to the host’s own note',
+			unsupportedModule( hostUpgrade( hostUrl ), false, 'inactive' ),
+			() => screen.getByText( 'Disabled by your host or site administrator' ),
+			true,
+		],
+	] )( '%s, with nothing locked', ( _name, state, control, accountConnect = false ) => {
+		// Only with the flag on does a card say a host forced its module.
+		setAccountConnect( accountConnect );
 		render( <FeatureItem state={ state } onOpen={ jest.fn() } /> );
 
 		expect( control() ).toBeInTheDocument();
+		expect( upgradeHref() ).toBeNull();
 		expect( screen.queryByText( locked ) ).not.toBeInTheDocument();
 		expect(
 			screen.queryByRole( 'switch', { name: 'Activate VideoPress' } )

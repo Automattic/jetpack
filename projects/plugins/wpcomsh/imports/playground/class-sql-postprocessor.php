@@ -206,7 +206,6 @@ class SQL_Postprocessor extends \Imports\Backup_Import_Action {
 			'jetpack_active_modules',
 			'jetpack_options',
 			'jetpack_private_options',
-			'permalink_structure',
 			'db_version',
 			// The schemes Jetpack Sync has seen for the site URLs. The restore runs in WP-CLI, where
 			// is_ssl() is false, so without this history Sync reports the site to WordPress.com as
