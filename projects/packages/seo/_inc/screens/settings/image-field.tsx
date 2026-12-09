@@ -1,7 +1,9 @@
+import { loadMediaLibrary } from '@automattic/jetpack-components/tools/load-media-library';
 import { useCallback, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Button, Notice, Stack, Text } from '@wordpress/ui';
+import { Button, Notice, Stack } from '@wordpress/ui';
 import type { ShareImage } from '../../data/settings-types';
+import type { ReactNode } from 'react';
 
 interface MediaFrame {
 	on: ( event: string, callback: () => void ) => void;
@@ -14,32 +16,46 @@ interface MediaFrame {
 }
 
 interface Props {
+	/** Names the field for assistive technology and titles the Media Library window. */
+	title: string;
+	/** The visible label. */
+	label: ReactNode;
+	description: ReactNode;
+	/** Describes the current image when it has no alt text. */
+	previewAlt: string;
+	previewWidth: number;
 	image?: ShareImage | null;
 	disabled?: boolean;
 	onChange: ( image: ShareImage | null ) => void;
 }
 
 /**
- * Select or clear the image used when a share has no content-specific image.
+ * Select or clear one Media Library image.
  *
  * @param props - Field properties.
  * @return The Media Library picker and current image.
  */
-export default function ShareImageField( props: Props ) {
-	const { image, disabled, onChange } = props;
+export default function ImageField( props: Props ) {
+	const { title, label, description, previewAlt, previewWidth, image, disabled, onChange } = props;
 	const [ error, setError ] = useState( '' );
-	const choose = useCallback( () => {
+	const [ isLoading, setIsLoading ] = useState( false );
+	const choose = useCallback( async () => {
 		setError( '' );
-		const media = ( window as unknown as { wp?: { media?: ( options: object ) => MediaFrame } } ).wp
-			?.media;
-		if ( ! media ) {
+		setIsLoading( true );
+		try {
+			// Opening SEO from another Jetpack dashboard skips the page load that enqueues `wp.media`.
+			await loadMediaLibrary();
+		} catch {
 			setError(
 				__( 'The Media Library is unavailable. Reload this page and try again.', 'jetpack-seo' )
 			);
 			return;
+		} finally {
+			setIsLoading( false );
 		}
-		const frame = media( {
-			title: __( 'Default share image', 'jetpack-seo' ),
+		const { wp } = window as unknown as { wp: { media: ( options: object ) => MediaFrame } };
+		const frame = wp.media( {
+			title,
 			button: { text: __( 'Use image', 'jetpack-seo' ) },
 			multiple: false,
 			library: { type: [ 'image/jpeg', 'image/png', 'image/gif', 'image/webp' ] },
@@ -51,29 +67,22 @@ export default function ShareImageField( props: Props ) {
 			}
 		} );
 		frame.open();
-	}, [ onChange ] );
+	}, [ onChange, title ] );
 	const remove = useCallback( () => onChange( null ), [ onChange ] );
 	return (
-		<Stack direction="column" gap="md" align="start">
-			<Text variant="heading-md" render={ <h3 /> }>
-				{ __( 'Default share image', 'jetpack-seo' ) }
-			</Text>
+		<Stack direction="column" gap="md" align="start" role="group" aria-label={ title }>
+			{ label }
 			{ image && (
 				<img
 					src={ image.src }
-					alt={ image.alt_text || __( 'Current default share image', 'jetpack-seo' ) }
-					width={ 300 }
+					alt={ image.alt_text || previewAlt }
+					width={ previewWidth }
 					style={ { maxInlineSize: '100%', blockSize: 'auto' } }
 				/>
 			) }
-			<Text variant="body-md" render={ <p /> }>
-				{ __(
-					'Used when a page has no content-specific share image. This image will be public when used in a share.',
-					'jetpack-seo'
-				) }
-			</Text>
+			{ description }
 			<Stack direction="row" gap="sm">
-				<Button variant="outline" onClick={ choose } disabled={ disabled }>
+				<Button variant="outline" onClick={ choose } disabled={ disabled || isLoading }>
 					{ image ? __( 'Replace image', 'jetpack-seo' ) : __( 'Choose image', 'jetpack-seo' ) }
 				</Button>
 				{ image && (
