@@ -12,15 +12,15 @@ import {
 	edgeCompanyFilter,
 	edgeTable,
 	edgeWindow,
+	type EdgeScopeParams,
 } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { StatsChartBucketPeriod } from '../processing/stats';
-import type { ReportParams } from '../utils/search';
 
 /** The endpoint serves hours and days; weeks and months fold from its days after the request. */
 type EdgeGranularity = 'hour' | 'day';
 
-export type StatsEdgeBotRequestsParams = ReportParams &
+export type StatsEdgeBotRequestsParams = EdgeScopeParams &
 	ReportTimeZoneParams & {
 		/** The bucket to draw. Defaults to days. */
 		period?: 'hour' | StatsChartBucketPeriod;
@@ -95,11 +95,11 @@ export function isEdgeBotRequestsRangeTooLong( params: StatsEdgeBotRequestsParam
 }
 
 /**
- * Requests the edge saw per day or hour, split by who sent them.
+ * Requests the edge saw per day or hour, split by who sent them, for the site or for one page.
  *
  * Hours exist only in the raw table; days read whichever one has rows for the window.
  *
- * @param params - The report window and bucket size.
+ * @param params - The report window and bucket size, and the page's path when it is scoped to one.
  * @return The query options.
  */
 export const statsEdgeBotRequestsQuery = (
@@ -114,12 +114,13 @@ export const statsEdgeBotRequestsQuery = (
 		version: '1.1',
 		endpoint: 'stats/ua-queries',
 		params: {
-			template: 'edge-bot-requests',
+			template: params.url ? 'edge-bot-requests-by-url' : 'edge-bot-requests',
 			start: bounds?.start,
 			end: bounds?.end,
 			granularity,
 			table: granularity === 'hour' ? 'raw' : bounds && edgeTable( bounds.start, bounds.end ),
 			timezone: params.timezone,
+			...( params.url ? { urls: [ params.url ] } : {} ),
 			...edgeCompanyFilter( params ),
 		},
 		sanitizerParams:
