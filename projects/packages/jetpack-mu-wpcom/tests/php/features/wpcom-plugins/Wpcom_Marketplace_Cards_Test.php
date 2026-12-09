@@ -586,6 +586,19 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The footer is hooked before core's and Simple's modal renderers, which exit at the default priority.
+	 */
+	public function test_the_details_modal_footer_is_hooked_before_the_modal_is_drawn() {
+		$priority = has_action( 'install_plugins_pre_plugin-information', 'wpcom_marketplace_details_start' );
+		$this->assertIsInt( $priority );
+		$this->assertLessThan( 10, $priority );
+
+		wpcom_marketplace_details_start();
+		$this->assertNotFalse( has_action( 'admin_footer', 'wpcom_marketplace_details_print_footer' ) );
+		remove_action( 'admin_footer', 'wpcom_marketplace_details_print_footer' );
+	}
+
+	/**
 	 * A priced card in the catalog, as the details modal reads it.
 	 *
 	 * @return array
