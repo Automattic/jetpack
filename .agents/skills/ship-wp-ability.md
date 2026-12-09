@@ -35,13 +35,14 @@ If any of these are ambiguous, stop and ask. Do not guess the capability.
 
 ### 1) Create an isolated worktree
 
-Work happens in a git worktree, not on the current branch. Invoke the `jetpack-worktree` skill to create one with an isolated Docker environment. Suggested branch name: `add/ship-<name>-abilities` (e.g. `add/ship-modules-abilities`, `add/ship-boost-cache-abilities`).
+Work happens in a git worktree, not on the current branch. Invoke the `work-on` skill to create one with an isolated Docker environment. Suggested branch name: `add/ship-<name>-abilities` (e.g. `add/ship-modules-abilities`, `add/ship-boost-cache-abilities`).
 
-If `jetpack-worktree` is unavailable, fall back to:
+If `work-on` is unavailable, fall back to:
 
 ```bash
 git worktree add -b add/ship-<name>-abilities ../jetpack-ship-<name> trunk
 cd ../jetpack-ship-<name>
+tools/docker/bin/seed-worktree-env.sh   # once, before the first `jp docker up`
 ```
 
 All subsequent steps run inside the worktree. Don't mix work with an existing branch.
@@ -111,20 +112,22 @@ Read `references/agent-ergonomics.md` first — it distills Anthropic's "Writing
 
 For every entry in `get_abilities()`:
 
-- `label` + `description` — both translatable via `__()`. Descriptions are what the agent reads at decision time; include **return shape, idempotency language, required preconditions, related abilities**. "Activate a module" is a label, not a description.
+- `label` — translatable via `__()`. It's short, and people see it.
+- `description` — a plain English string, not wrapped in `__()`. Ability, input and output schema, and category descriptions are text for agents that no Jetpack screen shows, so they aren't translated (#55611). Descriptions are what the agent reads at decision time; include **return shape, idempotency language, required preconditions, related abilities**. "Activate a module" is a label, not a description.
 - `input_schema` — JSON Schema, `type: object`, `additionalProperties: false`, explicit `properties`. Cross-link `wp-abilities-api/references/input-schema-gotchas.md` for three runtime traps:
   1. Schema defaults are NOT auto-injected into `$input`; normalize defaults at the top of the execute callback.
   2. Pagination key drift (`per_page` vs `pagesize`); translate before delegating.
   3. `empty()`-based ID validation misclassifies the string `'0'`; use `isset()` + type check + `'' === $value`.
 - `output_schema` — mirror the returned shape. Optional but recommended for the `/wp-abilities/v1/run` surface.
 - `execute_callback` — `[ __CLASS__, 'method_name' ]`. Method signature is `( $input = null )`. Return value is a plain array (or `WP_Error`). Keep the shape **high-signal** — don't return raw `$mod` / `WP_Post` / option dumps; summarize. See the anti-patterns section of `references/agent-ergonomics.md`.
+- **Failure paths** — check the return of every WordPress call that can fail. `wp_insert_post()` and `wp_update_post()` return `0` unless `$wp_error` is `true`. If a write fails halfway, delete what it created and return a `WP_Error`: unlike a wp-admin screen, no editor opens to finish a half-made object.
 - `permission_callback` — `[ __CLASS__, 'can_method' ]`. See the permissions table below.
 - `meta.annotations` — `readonly`, `destructive`, `idempotent` booleans. These must match execute behavior; `wp-abilities-verify` will flag mismatches.
 - `meta.public` — `true` for every agent-facing ability. This is the WordPress-level flag that marks an ability as available to clients. MCP adapter 0.6.0+ falls back to it when `meta.mcp.public` is not set, and WordPress 7.1+ uses it as the default for `show_in_rest`.
 - `meta.show_in_rest` — keep `true` explicit. WordPress 7.0 does not derive it from `meta.public`, so leaving it out hides the ability from `/wp-abilities/v1/abilities/` there.
 - `meta.mcp` — every ability also gets `'mcp' => array( 'public' => true, 'type' => 'tool' )`. MCP adapters older than 0.6.0 read only `meta.mcp.public`, so keep it alongside `meta.public`. For an ability meant only for internal callers, set both `meta.public` and `meta.mcp.public` to `false`: an explicit `meta.mcp.public` overrides `meta.public` for MCP. Also set `show_in_rest` to `false` unless those callers need REST, because an explicit `true` keeps the ability in `/wp-abilities/v1/abilities/` and in WordPress.com's remote ability discovery. Leave that slug out of the public-flag test in `references/test-templates.md`.
 - **Do NOT set `category`** in the spec. `Registrar` auto-injects it. Setting it duplicates info that drifts.
-- `WP_Error` codes — use the shared vocabulary in `wp-abilities-api/references/error-code-vocabulary.md` (`<plugin>_not_initialized`, `<plugin>_missing_<field>`, `<plugin>_invalid_<field>`, `<plugin>_<resource>_data_unavailable`). The **message** should tell the agent *what to do next* — e.g. "Unknown module slug. Call jetpack-modules/get-modules to enumerate." — not just restate the error condition.
+- `WP_Error` codes — use the shared vocabulary in `wp-abilities-api/references/error-code-vocabulary.md` (`<plugin>_not_initialized`, `<plugin>_missing_<field>`, `<plugin>_invalid_<field>`, `<plugin>_<resource>_data_unavailable`). The **message** should tell the agent *what to do next* — e.g. "Unknown module slug. Call jetpack-modules/get-modules to enumerate." — not just restate the error condition. Give each one an HTTP `status` too (see "Errors that guide the next call" in `references/agent-ergonomics.md`).
 - **Pagination** — any list-shaped read needs `page`/`per_page` (or `limit`/`cursor`) with a `default` of ~20 and a `maximum` of ~100. Enforce the max in the callback. Even if today's dataset is small, don't ship ability specs that return unbounded lists.
 
 ### 7) Pick permissions
@@ -150,12 +153,13 @@ Rules:
 
 ### 8) Wire into the host — choose based on the case from step 4
 
-**Where `::init()` is called determines when the ability registers.** Pick the wiring point that matches the case from step 4. A single line; the class is autoloaded, so no `require_once` is needed.
+**Where `::init()` is called determines when the ability registers.** Pick the wiring point that matches the case from step 4. Cases B and C need a single `::init()` line, because their classes are autoloaded. Case A also needs a `require_once`, because `modules/` isn't autoloaded.
 
 **Case A — module-backed:** wire from **inside the module file** so registration is gated by module activation automatically.
 
 ```php
 // projects/plugins/jetpack/modules/<slug>.php, at the bottom of the file:
+require_once __DIR__ . '/<slug>/abilities/class-<slug>-abilities.php';
 \Automattic\Jetpack\Plugin\Abilities\<Slug>_Abilities::init();
 ```
 
@@ -170,7 +174,7 @@ Jetpack's `load_modules()` only includes `modules/<slug>.php` when the module is
 \Automattic\Jetpack\Plugin\Abilities\<Name>_Abilities::init();
 ```
 
-The Jetpack plugin's `composer.json` declares `"autoload": { "classmap": ["src"] }` and modules are classmap-discovered too, so the class loads from whichever of the three locations you chose once `composer dump-autoload` runs (step 9). If you see the legacy `require_once JETPACK__PLUGIN_DIR . 'src/abilities/class-<x>-abilities.php';` pattern in `class.jetpack.php`, treat it as redundant: the class is already in the classmap, and adding `require_once` is the wrong fix for a stale-autoloader problem.
+The Jetpack plugin's `composer.json` declares `"autoload": { "classmap": ["src"] }`, so Case C classes load once `composer dump-autoload` runs (step 9), and packages (Case B) use their own autoload config. Files under `modules/` are not in the classmap, which is why Case A loads its class with `require_once`, as the trunk modules do (Copy Post, Related Posts, Shortlinks, Subscriptions). If you see the legacy `require_once JETPACK__PLUGIN_DIR . 'src/abilities/class-<x>-abilities.php';` pattern in `class.jetpack.php`, treat it as redundant: `src/` is already in the classmap, and adding `require_once` there is the wrong fix for a stale-autoloader problem.
 
 Placement timing matters: `::init()` must run before `wp_abilities_api_init` fires — for Case A that's automatic (modules load early), for Case B the package's bootstrap is already early enough, for Case C put it in the constructor or `plugins_loaded`.
 
@@ -190,7 +194,7 @@ composer dump-autoload               # cheap, catches stale autoload after addin
 
 Expected result: `composer.lock` in the host project updates (symlink / path repo target now points at the monorepo copy), and `vendor/composer/autoload_classmap.php` (or `autoload_psr4.php`) sees both the new `<Name>_Abilities` class and the `Automattic\Jetpack\WP_Abilities\Registrar` base.
 
-**`composer dump-autoload` is what makes the new class findable** — it's not optional. The Jetpack plugin uses classmap autoload, so until the classmap is regenerated, the bootstrap call to `<Name>_Abilities::init()` will fatal with "class not found" even though the file is on disk.
+**For Case B and Case C, `composer dump-autoload` is what makes the new class findable** — it's not optional. (Case A loads its file with `require_once`.) The Jetpack plugin uses classmap autoload, so until the classmap is regenerated, the bootstrap call to `<Name>_Abilities::init()` will fatal with "class not found" even though the file is on disk.
 
 If `composer update automattic/jetpack-wp-abilities` reports "Nothing to modify in lock," the dep was already linked — just run `composer dump-autoload`.
 
@@ -210,6 +214,8 @@ The test file lives at:
 
 - Plugin context: `projects/plugins/jetpack/tests/php/src/<Name>_Abilities_Test.php` (extends `WP_UnitTestCase`, uses `WP_UnitTestCase_Fix` trait + `#[CoversClass]` attribute).
 - Package context: `projects/packages/<pkg>/tests/php/abilities/<Name>AbilitiesTest.php` (extends `PHPUnit\Framework\TestCase`, uses Brain Monkey + Mockery).
+
+The Jetpack plugin's test bootstrap returns `false` from `jetpack_wp_abilities_enabled` (`tests/php/bootstrap.php`), so turn the filter on in `set_up()` before calling `init()`, as `references/test-templates.md` does. For Case A, also `require_once` the abilities file (or the module file) at the top of the test: `modules/` isn't autoloaded, and `composer dump-autoload` won't find it.
 
 Required coverage:
 
@@ -251,7 +257,8 @@ Must exit 0 with no output. If it fails, fix and re-run; never suppress with `--
 
 ### 12) Run the tests
 
-- Plugin: `cd projects/plugins/jetpack && composer phpunit -- --filter <Name>_Abilities_Test`
+- Plugin: `jp docker phpunit jetpack --name <name> -- --filter=<Name>_Abilities_Test`. The Jetpack plugin's tests need the Docker WordPress: run `jp docker up -d`, then `jp docker install --name <name> --port <port>` (see "Testing Prerequisites" in `AGENTS.md`).
+  In a worktree, `<name>` is `COMPOSE_PROJECT_NAME` from `tools/docker/.env` without the `jetpack_` prefix, and `<port>` is its `PORT_WORDPRESS`. `up` reads that file, but `install` and `phpunit` don't: without `--name` they use the main checkout's `jetpack_dev` instance.
 - Package: `cd projects/packages/<pkg> && composer phpunit -- --filter <Name>AbilitiesTest`
 
 Every assertion group in `references/test-templates.md` (Registrar wiring, abstract getters, permissions, execute, schema edge cases) must pass before proceeding. If the autoloader can't find the new class, re-run `composer dump-autoload` inside the host project.
@@ -262,7 +269,7 @@ Before committing, invoke the `simplify` skill on the changes. It reviews the ne
 
 - Accept findings that genuinely reduce code without losing test coverage.
 - Reject findings that would break the Registrar-wiring assertions (e.g. "inline `get_abilities()` since it's only called once" — no, the abstract method contract matters).
-- Re-run `composer phpunit -- --filter <Name>_Abilities_Test` (step 12) after each fix. All assertion groups must stay green.
+- Re-run the step 12 test command after each fix. All assertion groups must stay green.
 
 ### 14) Commit — include the updated `composer.lock`
 
@@ -292,7 +299,7 @@ Treat the review as a loop, not a one-shot:
 1. Run `/jetpack-review-pr <pr-number>`.
 2. For each finding, decide: **fix** (actionable bug/convention), **defer** (tracked separately, explain why in a PR comment), or **reject** (valid disagreement, explain).
 3. Apply fixes in follow-up commits on the same branch.
-4. Re-run `composer phpunit -- --filter <Name>_Abilities_Test` after each fix.
+4. Re-run the step 12 test command after each fix.
 5. Re-run `/jetpack-review-pr` once findings are addressed to confirm no regressions were introduced.
 
 Common issues this review tends to catch for Abilities PRs:
@@ -310,7 +317,7 @@ Mark the PR ready-for-review only after the review loop converges (no open block
 - Work landed in an isolated worktree (not `trunk` or a pre-existing branch).
 - `references/agent-ergonomics.md` end-of-file checklist walked for each ability — descriptions include return shape + preconditions + related abilities; outputs are high-signal; identifiers human-readable; lists paginated; errors steer the next call.
 - `references/consolidation-heuristic.md` end-of-file checklist walked — no unnecessary list+get splits; no verb pairs; uniform return shape per ability.
-- The target project's `composer phpunit -- --filter <Name>_Abilities_Test` passes — every assertion group in `references/test-templates.md` green.
+- The step 12 test command passes — every assertion group in `references/test-templates.md` green.
 - `composer.lock` in the host project is staged and committed; no lock drift in unrelated packages.
 - `/simplify` was run and its findings were applied, deferred, or rejected with reasoning.
 - `/jetpack-review-pr` was run against the open PR and converged — no open blocking findings.
@@ -335,7 +342,7 @@ Mark the PR ready-for-review only after the review loop converges (no open block
 - **Raw backing-object dump in the response.** Returning `Jetpack::get_module()` verbatim, a full `WP_Post`, or a REST controller payload unadapted leaks internal fields the agent can't use and wastes context. Summarize to the shape the agent actually consumes.
 - **Unbounded list response.** A `list-*` / `get-*s` read with no `per_page` or `limit` ceiling is a latent OOM on the agent side. Cap at ~100 items, paginate past that.
 - **Composer autoload out of date** after adding a new class → `composer dump-autoload` inside the host project. If the `Registrar` base class itself isn't found, step 9 was skipped; run `composer update automattic/jetpack-wp-abilities` (or `composer install`).
-- **Reaching for `require_once` to "fix" class-not-found.** Don't. The Jetpack plugin uses classmap autoload on `src/`; packages use PSR-4. Both are regenerated by `composer dump-autoload`. Adding a manual `require_once` patches the symptom but leaves the autoloader broken — future tests, REST dispatch, and CLI commands will all fail the same way until the autoloader is rebuilt.
+- **Reaching for `require_once` to "fix" class-not-found in `src/` or a package.** Don't. The Jetpack plugin uses classmap autoload on `src/`; packages use PSR-4. Both are regenerated by `composer dump-autoload`. Adding a manual `require_once` patches the symptom but leaves the autoloader broken — future tests, REST dispatch, and CLI commands will all fail the same way until the autoloader is rebuilt. A Case A file under `modules/` is the exception: it is outside the classmap and is loaded with `require_once` by design (step 8).
 - **CI fails with "lockfile out of date"** → step 14 was skipped. Commit the updated `composer.lock` for the host project.
 - **CI fails with "Invalid type" on the changelog entry.** Step 11 was bypassed by hand-writing the file instead of using `vendor/bin/changelogger add`. Delete the entry, re-run the `changelogger add` command, then `changelogger validate` — the tool knows which types the host project accepts.
 - **`/simplify` suggests deleting the `get_abilities()` method or inlining `Registrar::init()`.** Reject. These are abstract-contract methods; removing them breaks the subclassing relationship and every Registrar-wiring test.
