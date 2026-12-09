@@ -353,6 +353,53 @@ EXPECTED;
 		return $modules;
 	}
 
+	/**
+	 * Jetpack's first module setup on a connected site turns the Reader on; a later one leaves it alone.
+	 * Either way, a site without a connected account gets no module that needs one.
+	 *
+	 * @dataProvider provide_plugin_initialize_reader_cases
+	 *
+	 * @param bool     $modules_initialized Whether Jetpack set up modules on this site before.
+	 * @param string[] $saved_modules       Modules saved before Jetpack initializes.
+	 * @param bool     $expected            Whether the Reader module should end up active.
+	 */
+	#[DataProvider( 'provide_plugin_initialize_reader_cases' )]
+	public function test_plugin_initialize_on_connected_site_activates_reader_once( $modules_initialized, $saved_modules, $expected ) {
+		if ( getenv( 'JETPACK_TEST_WPCOMSH' ) ) {
+			self::markTestSkipped( 'With wpcomsh active, a site-level connection is not ready without an owner, and Atomic forces the Reader on.' );
+		}
+
+		Jetpack_Options::update_option( 'id', 1234 );
+		Jetpack_Options::update_option( 'blog_token', 'dummy.blogtoken' );
+		Jetpack_Options::update_option( 'active_modules_initialized', $modules_initialized );
+		Jetpack_Options::update_option( 'active_modules', $saved_modules );
+		StatusCache::set( 'is_offline_mode', false );
+		$connection = new Connection_Manager();
+		$connection->reset_connection_status();
+
+		try {
+			Jetpack::plugin_initialize();
+
+			$active = Jetpack::get_active_modules();
+			$this->assertSame( $expected, in_array( 'wpcom-reader', $active, true ) );
+			$this->assertNotContains( 'subscriptions', $active, 'Modules that need an account must wait for one.' );
+		} finally {
+			$connection->reset_connection_status();
+		}
+	}
+
+	/**
+	 * Data provider for test_plugin_initialize_on_connected_site_activates_reader_once.
+	 *
+	 * @return array
+	 */
+	public static function provide_plugin_initialize_reader_cases() {
+		return array(
+			'first module setup on a site registered by another plugin' => array( false, array(), true ),
+			'site that already set up modules without the Reader'      => array( true, array( 'stats' ), false ),
+		);
+	}
+
 	public function test_get_other_linked_admins_one_admin_returns_false() {
 		delete_transient( 'jetpack_other_linked_admins' );
 		$other_admins = Jetpack::get_other_linked_admins();

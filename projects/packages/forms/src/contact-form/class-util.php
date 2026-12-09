@@ -555,6 +555,20 @@ class Util {
 	}
 
 	/**
+	 * Encode `[` and `]` so the_content's do_shortcode() can't run shortcodes in visitor input.
+	 *
+	 * Safe in text and attribute values, where browsers and the HTML API decode the entities back; not in `<style>`.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $html HTML that may hold submitted values.
+	 * @return string
+	 */
+	public static function escape_shortcode_brackets( $html ) {
+		return str_replace( array( '[', ']' ), array( '&#x5b;', '&#x5d;' ), (string) $html );
+	}
+
+	/**
 	 * Ensures a field label ends with a colon, unless it ends with a question mark.
 	 *
 	 * @param string $label The field label.

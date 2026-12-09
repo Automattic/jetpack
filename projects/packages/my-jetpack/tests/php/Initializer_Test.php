@@ -802,6 +802,49 @@ class Initializer_Test extends BaseTestCase {
 	}
 
 	/**
+	 * How a site or request differs from a customer's production site, and the Tracks flags the state carries.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_tracks_flag_sites() {
+		return array(
+			'a customer on a production site' => array( array(), '{"isA11n":false,"isTest":false}' ),
+			'a request through the a8c proxy' => array( array( 'proxied' => true ), '{"isA11n":true,"isTest":false}' ),
+			'a WordPress.com staging site'    => array( array( 'staging' => true ), '{"isA11n":false,"isTest":true}' ),
+			'a Jurassic Ninja site'           => array( array( 'site_url' => 'https://bold-penguin.jurassic.ninja' ), '{"isA11n":false,"isTest":true}' ),
+		);
+	}
+
+	/**
+	 * The initial state flags Automattician requests and test sites, so Tracks counts can leave them out.
+	 *
+	 * @dataProvider provide_tracks_flag_sites
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param array  $site     How the site or request differs from a customer's production site.
+	 * @param string $expected The `tracks` object the state should carry, as JSON.
+	 */
+	#[DataProvider( 'provide_tracks_flag_sites' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_initial_state_flags_staff_requests_and_test_sites( $site, $expected ) {
+		if ( ! empty( $site['proxied'] ) ) {
+			Constants::set_constant( 'AT_PROXIED_REQUEST', true );
+		}
+		if ( ! empty( $site['staging'] ) ) {
+			update_option( 'wpcom_is_staging_site', 1 );
+		}
+		if ( isset( $site['site_url'] ) ) {
+			add_filter( 'site_url', static fn() => $site['site_url'] );
+		}
+
+		Initializer::enqueue_scripts();
+
+		$this->assertStringContainsString( '"tracks":' . $expected, (string) wp_scripts()->get_data( Initializer::DATA_SCRIPT_HANDLE, 'data' ) );
+	}
+
+	/**
 	 * Onboarding is available on regular (non-Simple) sites.
 	 */
 	public function test_onboarding_is_available_by_default() {

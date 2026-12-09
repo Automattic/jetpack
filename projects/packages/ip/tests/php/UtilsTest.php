@@ -845,6 +845,55 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 	}
 
 	/**
+	 * Test that `ip_address_is_in_range` only matches addresses and ranges of the same IP version.
+	 *
+	 * @dataProvider provide_ip_address_is_in_range_versions
+	 * @param bool        $expect     Expected return value.
+	 * @param string      $ip         IP address.
+	 * @param string      $range_low  Range low or CIDR notation.
+	 * @param string|null $range_high Range high.
+	 */
+	#[DataProvider( 'provide_ip_address_is_in_range_versions' )]
+	public function test_ip_address_is_in_range_versions( $expect, $ip, $range_low, $range_high ) {
+		$this->assertSame( $expect, Utils::ip_address_is_in_range( $ip, $range_low, $range_high ) );
+	}
+
+	/**
+	 * Data provider for `test_ip_address_is_in_range_versions`.
+	 */
+	public static function provide_ip_address_is_in_range_versions() {
+		return array(
+			'IPv6 address, IPv4 range'                   => array( false, '2001:db8::1', '32.0.0.0', '32.255.255.255' ),
+			'IPv4 address, IPv6 range'                   => array( false, '32.1.13.184', '2001:db7::', '2001:db9::' ),
+			'IPv4 address, IPv6 range it is a prefix of' => array( false, '32.1.13.184', '2001::', '2001:db8::' ),
+			'IPv4 address, IPv4 low and IPv6 high'       => array( false, '32.1.13.1', '32.0.0.0', '2001:db8::' ),
+			'IPv6 address, IPv4 low and IPv6 high'       => array( false, '2001:db8::1', '32.0.0.0', '2001:db8::ffff' ),
+			'IPv6 address, IPv6 low and IPv4 high'       => array( false, '2001:db8::1', '2001:db8::', '32.255.255.255' ),
+
+			'Mapped address at range low'                => array( true, '::ffff:192.0.2.1', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address at range high'               => array( true, '::ffff:192.0.2.10', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address outside the range'           => array( false, '::ffff:192.0.2.11', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address, hex'                        => array( true, '::ffff:c000:205', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address, uppercase'                  => array( true, '::FFFF:C000:0205', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address, uncompressed hex'           => array( true, '0000:0000:0000:0000:0000:ffff:c000:0205', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address, uncompressed dotted'        => array( true, '0:0:0:0:0:ffff:192.0.2.5', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address, range starting at 0.0.0.0'  => array( false, '::ffff:192.0.2.5', '0.0.0.0', '0.255.255.255' ),
+			'Mapped address, mapped range'               => array( true, '::ffff:192.0.2.5', '::ffff:192.0.2.1', '::ffff:c000:20a' ),
+			'IPv4 address, mapped range'                 => array( true, '192.0.2.5', '::ffff:192.0.2.1', '::ffff:192.0.2.10' ),
+			'IPv6 address, mapped range'                 => array( false, '2001:db8::1', '::ffff:32.0.0.0', '::ffff:32.255.255.255' ),
+			'Mapped address, IPv6 range'                 => array( false, '::ffff:192.0.2.5', '::', '2001:db8::' ),
+
+			'6to4 address is not treated as IPv4'        => array( false, '2002:c000:205::', '192.0.2.1', '192.0.2.10' ),
+			'NAT64 address is not treated as IPv4'       => array( false, '64:ff9b::192.0.2.5', '192.0.2.1', '192.0.2.10' ),
+			'IPv4-compatible address is not treated as IPv4' => array( false, '::192.0.2.5', '192.0.2.1', '192.0.2.10' ),
+			'IPv6 address with ffff before the last 32 bits' => array( false, '2001:db8::ffff:c000:205', '192.0.2.1', '192.0.2.10' ),
+
+			'Mapped address, IPv4 CIDR'                  => array( false, '::ffff:192.0.2.5', '192.0.2.0/24', null ),
+			'Mapped address, mapped CIDR'                => array( true, '::ffff:192.0.2.5', '::ffff:192.0.2.0/120', null ),
+		);
+	}
+
+	/**
 	 * Test `get_ip_addresses_from_string`.
 	 * Covers IPv4 and IPv6 addresses, including ranges, concatenated with various delimiters.
 	 */

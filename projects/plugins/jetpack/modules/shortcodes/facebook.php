@@ -9,6 +9,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+require_once __DIR__ . '/embed-code-utils.php';
+
 define( 'JETPACK_FACEBOOK_EMBED_REGEX', '#^https?://(www.)?facebook\.com/([^/]+)/(posts|photos)/([^/]+)?#' );
 define( 'JETPACK_FACEBOOK_ALTERNATE_EMBED_REGEX', '#^https?://(www.)?facebook\.com/permalink.php\?([^\s]+)#' );
 define( 'JETPACK_FACEBOOK_PHOTO_EMBED_REGEX', '#^https?://(www.)?facebook\.com/photo.php\?([^\s]+)#' );
@@ -155,8 +157,9 @@ function jetpack_facebook_embed_reversal( $content ) {
 	 */
 
 	$regexes   = array();
-	$regexes[] = '#<iframe[^>]+?src="((?:https?:)?//(?:www\.)?facebook\.com/plugins/post\.php\?[^"]+)"[^>]*?>\s*?</iframe>#i';
-	$regexes[] = '#&lt;iframe[^&]+?src="((?:https?:)?//(?:www\.)?facebook\.com/plugins/post\.php\?[^"]+)"[^&]*?&gt;\s*?&lt;/iframe&gt;#i';
+	$src       = '(?:https?:)?//(?:www\.)?facebook\.com/plugins/post\.php\?[^"]+';
+	$regexes[] = '#<iframe(?:(?!<iframe|src="' . $src . '")[^>])++src="(' . $src . ')"(?:(?!<iframe)[^>])*+>\s*+</iframe>#i';
+	$regexes[] = '#&lt;iframe(?:(?!src="' . $src . '")[^&])++src="(' . $src . ')"[^&]*+&gt;\s*+&lt;/iframe&gt;#i';
 
 	foreach ( $regexes as $regex ) {
 		if ( ! preg_match_all( $regex, $content, $matches, PREG_SET_ORDER ) ) {
@@ -176,15 +179,13 @@ function jetpack_facebook_embed_reversal( $content ) {
 
 			$query_args = array();
 			wp_parse_str( $parsed_url['query'], $query_args );
-			if ( empty( $query_args['href'] ) ) {
+			if ( empty( $query_args['href'] ) || ! is_scalar( $query_args['href'] ) ) {
 				continue;
 			}
 
 			// Since we support Facebook via oEmbed, we simply leave a link on a line by itself.
-			$replace_regex = sprintf( '#\s*%s\s*#', preg_quote( $match[0], '#' ) );
-			$url           = esc_url( $query_args['href'] );
-
-			$content = preg_replace( $replace_regex, sprintf( "\n\n%s\n\n", $url ), $content );
+			$url     = esc_url( $query_args['href'] );
+			$content = jetpack_replace_embed_code( $content, $match[0], $url );
 			/** This action is documented in modules/shortcodes/youtube.php */
 			do_action( 'jetpack_embed_to_shortcode', 'facebook', $url );
 		}

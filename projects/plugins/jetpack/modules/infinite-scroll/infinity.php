@@ -1622,9 +1622,6 @@ class The_Neverending_Home_Page {
 						 */
 						do_action( 'infinite_scroll_render' );
 
-						// Fire wp_head to ensure that all necessary scripts are enqueued. Output isn't used, but scripts are extracted in self::action_wp_footer.
-						wp_head();
-
 						$results['html'] = ob_get_clean();
 						remove_action( 'infinite_scroll_render', $callback );
 					}
@@ -1632,6 +1629,11 @@ class The_Neverending_Home_Page {
 						break;
 					}
 				}
+
+				// Print what the callbacks enqueued so it is marked done and sent as scripts and styles. Discard the output: it describes the queried post.
+				ob_start();
+				wp_head();
+				ob_end_clean();
 			}
 
 			// If primary and fallback rendering methods fail, prevent further IS rendering attempts. Otherwise, wrap the output if requested.
