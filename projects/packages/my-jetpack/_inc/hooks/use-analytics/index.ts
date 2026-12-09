@@ -20,7 +20,7 @@ const useAnalytics = () => {
 		userConnectionData = {},
 	} = useMyJetpackConnection();
 	const { login, ID } = userConnectionData.currentUser?.wpcomUser || {};
-	const { myJetpackVersion = '', planSlug = '' } = getMyJetpackWindowInitialState();
+	const { myJetpackVersion = '', planSlug = '', tracks } = getMyJetpackWindowInitialState();
 	const siteType = SITE_TYPES[ getSiteType() ];
 
 	/**
@@ -53,6 +53,8 @@ const useAnalytics = () => {
 			referring_plugins: connectedPluginsSlugs,
 			plan: planSlug,
 			site_type: siteType,
+			is_a11n: tracks?.isA11n ?? false,
+			is_test: tracks?.isTest ?? false,
 			...properties,
 		} );
 		// eslint-disable-next-line react-hooks/exhaustive-deps
