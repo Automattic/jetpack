@@ -27,6 +27,26 @@ function jetpack_boost_minify_cache_buster() {
 }
 
 /**
+ * Get the cache buster for a list of files, so script bundles can get new URLs without
+ * rebuilding stylesheet bundles.
+ *
+ * @since $$next-version$$
+ *
+ * @param string[] $paths File paths in list order. A list holds files of one type.
+ *
+ * @return int|string
+ */
+function jetpack_boost_minify_list_cache_buster( $paths ) {
+	if ( ! str_ends_with( (string) reset( $paths ), '.js' ) ) {
+		return jetpack_boost_minify_cache_buster();
+	}
+
+	// Raise the number after -js to give script bundles new URLs. js1: script bundles built by
+	// earlier versions could hold scripts the minifier had broken.
+	return jetpack_boost_minify_cache_buster() . '-js1';
+}
+
+/**
  * Whether a file should be treated as already minified (so the serving path must
  * not re-minify it).
  *
@@ -44,6 +64,38 @@ function jetpack_boost_minify_cache_buster() {
  */
 function jetpack_boost_page_optimize_is_already_minified( $fullpath ) {
 	return (bool) preg_match( '/\.min\.(css|js)$/', (string) $fullpath );
+}
+
+/**
+ * Whether a script's content is already minified, though its name does not say so.
+ *
+ * Re-minifying such a script saves almost nothing, and the bundled minifier can break it.
+ * A script counts as minified when lines of 500 bytes or more hold over half its bytes, so a
+ * short license comment does not change the result. Source map comment lines are not counted.
+ *
+ * @since $$next-version$$
+ *
+ * @param string $js The script's content.
+ *
+ * @return bool
+ */
+function jetpack_boost_page_optimize_is_minified_js( $js ) {
+	$code_bytes      = 0;
+	$long_line_bytes = 0;
+
+	foreach ( explode( "\n", (string) $js ) as $line ) {
+		if ( preg_match( '~^\s*//[#@]\s*sourceMappingURL=~', $line ) ) {
+			continue;
+		}
+
+		$length      = strlen( $line );
+		$code_bytes += $length;
+		if ( $length >= 500 ) {
+			$long_line_bytes += $length;
+		}
+	}
+
+	return $long_line_bytes * 2 > $code_bytes;
 }
 
 /**
@@ -639,7 +691,7 @@ function jetpack_boost_page_optimize_generate_concat_path( $url_paths, $dependen
 	}
 
 	$file_paths = new File_Paths();
-	$file_paths->set( $paths, $mtime, jetpack_boost_minify_cache_buster() );
+	$file_paths->set( $paths, $mtime, jetpack_boost_minify_list_cache_buster( (array) $url_paths ) );
 	$file_paths->store();
 
 	return $file_paths->get_cache_id();

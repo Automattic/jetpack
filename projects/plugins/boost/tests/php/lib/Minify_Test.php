@@ -7,6 +7,7 @@ use Automattic\Jetpack_Boost\Tests\Base_TestCase;
 use Brain\Monkey\Actions;
 use MatthiasMullie\Minify\JS as JSMinifier;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Class Minify_Test
@@ -101,6 +102,32 @@ var three = "three";';
 			ini_set( 'pcre.backtrack_limit', $old_limit );
 			ini_set( 'pcre.jit', $old_jit );
 		}
+	}
+
+	/**
+	 * @dataProvider provide_else_cases
+	 */
+	#[DataProvider( 'provide_else_cases' )]
+	public function test_js_removes_only_empty_else_statements( $source, $expected ) {
+		$this->assertSame( $expected, Minify::js( $source ) );
+	}
+
+	public static function provide_else_cases() {
+		return array(
+			'property read'                    => array( "let t = this.else;\nf();", 'let t=this.else;f()' ),
+			'space after the dot'              => array( "let t = this. else;\nf();", 'let t=this.else;f()' ),
+			'line break after the dot'         => array( "let t = this.\nelse;\nf();", 'let t=this.else;f()' ),
+			'optional chaining'                => array( "let t = this?.else;\nf();", 'let t=this?.else;f()' ),
+			'name ending in else'              => array( "let x = foo_else;\nf();", 'let x=foo_else;f()' ),
+			'private name'                     => array( "let t = this.#else;\nf();", 'let t=this.#else;f()' ),
+			'WooCommerce 11.3.1 schema parser' => array(
+				'let t=this.else;if(t){const e=t.optimizeNodes();t=this.else=Array.isArray(e)?new g(e):e}',
+				'let t=this.else;if(t){const e=t.optimizeNodes();t=this.else=Array.isArray(e)?new g(e):e}',
+			),
+			'empty else statement'             => array( 'if(true){if(true)console.log("test")else;}', 'if(!0){if(!0)console.log("test")}' ),
+			// Served as it is rather than have the placeholder turned into else.
+			'code using the placeholder name'  => array( "jetpack_boost_kept_word = 1;\nf();", "jetpack_boost_kept_word = 1;\nf();" ),
+		);
 	}
 
 	public function test_js_handles_empty_input() {
