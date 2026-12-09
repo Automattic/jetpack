@@ -526,7 +526,6 @@ class Jetpack_Mu_Wpcom {
 		require_once __DIR__ . '/features/wpcom-plugins/wpcom-marketplace-tab.php';
 		require_once __DIR__ . '/features/wpcom-plugins/wpcom-marketplace-cards.php';
 		require_once __DIR__ . '/features/wpcom-plugins/wpcom-discover-tab.php';
-		require_once __DIR__ . '/features/wpcom-plugins/wpcom-plugin-uploaded-notice.php';
 		require_once __DIR__ . '/features/wpcom-profile-settings/profile-settings-link-to-wpcom.php';
 		require_once __DIR__ . '/features/wpcom-profile-settings/profile-settings-notices.php';
 		require_once __DIR__ . '/features/wpcom-sidebar-notice/wpcom-sidebar-notice.php';
