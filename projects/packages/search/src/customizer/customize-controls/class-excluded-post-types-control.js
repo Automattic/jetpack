@@ -1,31 +1,24 @@
 /* eslint-disable no-var */
 /* global jQuery */
 
-// The Customizer injects control markup when its section embeds, after DOM ready, so bind in ready().
-window.wp.customize.controlConstructor[ 'excluded-post-types' ] =
-	window.wp.customize.Control.extend( {
-		ready: function () {
-			var control = this;
+jQuery( document ).ready( function ( $ ) {
+	// Refresh our hidden field value if any checkboxes change
+	$( '.customize-control-excluded-post-type-checkbox' ).on( 'change', function () {
+		var $parent = $( this ).parent().parent();
+		var newValue = $parent
+			.find( '.customize-control-excluded-post-type-checkbox:checked' )
+			.map( function () {
+				return $( this ).val();
+			} )
+			.toArray();
+		$parent.find( '.customize-control-excluded-post-types' ).val( newValue ).trigger( 'change' );
 
-			control.container.on(
-				'change',
-				'.customize-control-excluded-post-type-checkbox',
-				function () {
-					var $checkboxes = control.container.find(
-						'.customize-control-excluded-post-type-checkbox'
-					);
-					var newValue = $checkboxes
-						.filter( ':checked' )
-						.map( function () {
-							return jQuery( this ).val();
-						} )
-						.toArray();
-					control.setting.set( newValue.join( ',' ) );
-
-					// Disable the last unchecked checkbox to prevent the user from excluding all post types.
-					var $unchecked = $checkboxes.not( ':checked' );
-					$unchecked.prop( 'disabled', $unchecked.length <= 1 );
-				}
-			);
-		},
+		// Set the last unchecked checkbox disabled to prvevent user from excluding all post types
+		var excludedPostTypesCount = $parent.find(
+			'.customize-control-excluded-post-type-checkbox:not(:checked)'
+		).length;
+		$parent
+			.find( '.customize-control-excluded-post-type-checkbox:not(:checked)' )
+			.prop( 'disabled', excludedPostTypesCount <= 1 );
 	} );
+} );
