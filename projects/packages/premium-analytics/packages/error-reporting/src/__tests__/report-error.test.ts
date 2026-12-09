@@ -60,6 +60,24 @@ const foreignError = () => {
 	return error;
 };
 
+/**
+ * Builds a fetch rejection as a fetch-wrapping extension raises it: its own frames above ours.
+ *
+ * @param message - The browser's wording of the network failure.
+ * @param scheme  - The extension URL scheme of the browser.
+ * @return The error.
+ */
+function extensionFetchError( message = 'Failed to fetch', scheme = 'chrome-extension' ) {
+	const error = new TypeError( message );
+	error.stack = [
+		`TypeError: ${ message }`,
+		`    at o (${ scheme }://abcdefghijklmnop/frame.js:2:17856)`,
+		`    at window.fetch (${ scheme }://abcdefghijklmnop/frame.js:2:17921)`,
+		`    at queryFn (${ ORIGIN }modules/data/index.min.js:2:4646)`,
+	].join( '\n' );
+	return error;
+}
+
 const fetchMock = jest.fn();
 
 /**
@@ -506,6 +524,32 @@ describe( 'reportError', () => {
 		expect( sentPayload().properties?.dom_interference ).toBe( 'google-translate' );
 
 		document.documentElement.className = '';
+	} );
+
+	it.each( [
+		[ 'Chrome', 'Failed to fetch', 'chrome-extension' ],
+		[ 'Firefox', 'NetworkError when attempting to fetch resource.', 'moz-extension' ],
+		[ 'Safari', 'Load failed', 'safari-web-extension' ],
+	] )(
+		'does not report a %s fetch rejection an extension raised above our frames',
+		( _browser, message, scheme ) => {
+			reportError( extensionFetchError( message, scheme ), 'unhandledrejection' );
+
+			expect( fetchMock ).not.toHaveBeenCalled();
+		}
+	);
+
+	it( 'reports a fetch rejection of ours that no extension raised', () => {
+		reportError( dashboardError( 'Failed to fetch' ), 'unhandledrejection' );
+
+		expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+		expect( sentPayload() ).not.toHaveProperty( 'tags' );
+	} );
+
+	it( 'reports another error an extension raised above our frames', () => {
+		reportError( extensionFetchError( 'x is not a function' ), 'unhandledrejection' );
+
+		expect( fetchMock ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'sends no tags for an ordinary error', () => {
