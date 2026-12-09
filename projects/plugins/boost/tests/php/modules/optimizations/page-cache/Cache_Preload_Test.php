@@ -90,6 +90,10 @@ class Cache_Preload_Test extends TestCase {
 		if ( ! defined( 'ABSPATH' ) ) {
 			define( 'ABSPATH', '/pseudo' );
 		}
+		if ( ! defined( 'WP_CONTENT_DIR' ) ) {
+			define( 'WP_CONTENT_DIR', '/tmp/wordpress/wp-content' );
+		}
+		Functions\when( 'is_ssl' )->justReturn( false );
 
 		$urls = array( 'https://example.com', 'https://example.com/page' );
 

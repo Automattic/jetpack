@@ -339,7 +339,10 @@ class Boost_Cache {
 			 * Only delete the cache for visitors who clicked "remember me".
 			 */
 			if ( isset( $parameters['cookies'] ) && ! empty( $parameters['cookies'] ) ) {
-				$this->delete_page( get_permalink( $post->ID ), $parameters );
+				// The comment redirect can land on the other scheme, so clear both copies.
+				foreach ( array( false, true ) as $ssl ) {
+					$this->delete_page( get_permalink( $post->ID ), array_merge( $parameters, array( 'ssl' => $ssl ) ) );
+				}
 			}
 			return;
 		}
