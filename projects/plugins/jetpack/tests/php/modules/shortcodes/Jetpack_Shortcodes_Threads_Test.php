@@ -30,6 +30,7 @@ class Jetpack_Shortcodes_Threads_Test extends WP_UnitTestCase {
 	/**
 	 * Threads post URLs resolve to Meta's oEmbed endpoint.
 	 *
+	 * @dataProvider provide_threads_urls
 	 * @param string $url Threads post URL.
 	 */
 	#[DataProvider( 'provide_threads_urls' )]
