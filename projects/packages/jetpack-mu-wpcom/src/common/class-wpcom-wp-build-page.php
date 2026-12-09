@@ -300,7 +300,7 @@ abstract class WPCOM_WP_Build_Page {
 	}
 
 	/**
-	 * Load the wp-build generated asset registrations and the boot polyfills.
+	 * Load the wp-build generated asset registrations and register the polyfills.
 	 *
 	 * @return void
 	 */
@@ -308,7 +308,7 @@ abstract class WPCOM_WP_Build_Page {
 		$wp_build_index = static::build_dir() . '/build.php';
 		require_once $wp_build_index;
 
-		// Register polyfills for WP < 7.0 (must run before enqueue).
+		// Must run before enqueue.
 		WP_Build_Polyfills::register(
 			'jetpack-mu-wpcom',
 			array_merge(

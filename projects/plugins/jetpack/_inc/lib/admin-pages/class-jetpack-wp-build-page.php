@@ -35,8 +35,6 @@ class Jetpack_WP_Build_Page {
 	/**
 	 * Load wp-build for one page. Call it at `admin_menu` priority 1, and only on that page's request.
 	 *
-	 * Scoped to the page so WP_Build_Polyfills does not replace core scripts everywhere else.
-	 *
 	 * @param string $page_id The route's page id. It must not be the menu slug: the generated
 	 *                        standalone page.php intercepts `admin_init` for its own id and exits.
 	 * @param bool   $alias   Whether to alias the screen ID. Pass false to ready the page's routes on another page, which must not boot it.
