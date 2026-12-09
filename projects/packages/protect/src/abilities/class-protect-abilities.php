@@ -119,7 +119,7 @@ class Protect_Abilities extends Registrar {
 		return array(
 			'jetpack-protect/get-scan-status'    => array(
 				'label'               => __( 'Get scan status', 'jetpack-protect-pkg' ),
-				'description'         => 'Check whether the site is safe: the latest Jetpack Protect security scan result, with how many active threats (malware or vulnerabilities) it found by severity, when the site was last checked, and whether a scan is running and how far along it is. With a Jetpack Scan plan, Scan checks the site\'s files and database for malware and known vulnerabilities. Without one, Protect checks plugins, themes and WordPress core for known vulnerabilities once a day. Reads the stored result, fetched again from WordPress.com once it is out of date, and changes nothing.',
+				'description'         => 'Check whether the site is safe: the latest Jetpack Protect security scan result, with how many active threats (malware or vulnerabilities) it found by severity, when the site was last checked, and whether a scan is running and how far along it is. With a Jetpack Scan plan, Scan checks the site\'s files and database for malware and known vulnerabilities. Without one, Protect checks plugins, themes and WordPress core for known vulnerabilities once a day. Reads the result from WordPress.com each time and changes nothing.',
 				'input_schema'        => $no_input,
 				'output_schema'       => self::status_schema(),
 				'execute_callback'    => array( __CLASS__, 'get_scan_status' ),
@@ -157,7 +157,7 @@ class Protect_Abilities extends Registrar {
 						),
 						'id'       => array(
 							'type'        => array( 'integer', 'string' ),
-							'description' => 'Only the threat with this id. An unknown id returns no threats.',
+							'description' => 'Only the threat with this id, among threats with the chosen status. An unknown id returns no threats.',
 						),
 						'page'     => array(
 							'type'    => 'integer',
@@ -198,7 +198,7 @@ class Protect_Abilities extends Registrar {
 			),
 			'jetpack-protect/start-scan'         => array(
 				'label'               => __( 'Start a scan', 'jetpack-protect-pkg' ),
-				'description'         => 'Run, or start, a new Jetpack Protect security scan of the site. With a Jetpack Scan plan, this queues a scan on WordPress.com that checks files and the database for malware and known vulnerabilities. It runs in the background, and its results replace the scan status once it finishes. No new scan is queued while one is running, or within a minute of the last request. Without Scan, nothing is queued: Protect checks for vulnerabilities once a day, and this fetches the latest result. Returns the scan status.',
+				'description'         => 'Run, or start, a new Jetpack Protect security scan of the site. With a Jetpack Scan plan, this queues a scan on WordPress.com that checks files and the database for malware and known vulnerabilities. It runs in the background, can take a minute to show as running, and its results replace the scan status once it finishes. Without Scan, nothing is queued: Protect checks for vulnerabilities once a day, and this fetches the latest result. Returns the scan status.',
 				'input_schema'        => $no_input,
 				'output_schema'       => self::status_schema(
 					array(
@@ -224,14 +224,13 @@ class Protect_Abilities extends Registrar {
 			),
 			'jetpack-protect/set-threat-ignored' => array(
 				'label'               => __( 'Ignore or unignore a threat', 'jetpack-protect-pkg' ),
-				'description'         => 'Ignore a threat Jetpack Scan found, or unignore (restore) an ignored one. An ignored threat stays on the site, but Protect stops reporting it as active until it is unignored. Does nothing when the threat is already in that state, and refuses fixed threats. Needs a Jetpack Scan plan, and the current user must be connected to WordPress.com, because the change is sent to WordPress.com as them. A host can turn ignoring off; unignoring still works.',
+				'description'         => 'Ignore a threat Jetpack Scan found, or unignore (restore) an ignored one. An ignored threat stays on the site, but Protect stops reporting it as active until it is unignored. Asking again for the state a threat is already in changes nothing. Needs a Jetpack Scan plan, and the current user must be connected to WordPress.com, because the change is sent to WordPress.com as them.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'properties'           => array(
 						'id'      => array(
-							'type'        => 'integer',
-							'minimum'     => 1,
-							'description' => 'The threat\'s id.',
+							'type'        => array( 'integer', 'string' ),
+							'description' => 'The threat\'s id. Threats from the free check, without Scan, can\'t be ignored.',
 						),
 						'ignored' => array(
 							'type'        => 'boolean',
@@ -244,7 +243,7 @@ class Protect_Abilities extends Registrar {
 				'output_schema'       => array(
 					'type'       => 'object',
 					'properties' => array(
-						'id'      => array( 'type' => 'integer' ),
+						'id'      => array( 'type' => array( 'integer', 'string' ) ),
 						'title'   => array( 'type' => array( 'string', 'null' ) ),
 						'ignored' => array(
 							'type'        => 'boolean',
@@ -259,9 +258,10 @@ class Protect_Abilities extends Registrar {
 				'execute_callback'    => array( __CLASS__, 'set_threat_ignored' ),
 				'permission_callback' => array( Dashboard::class, 'can_manage' ),
 				'meta'                => array(
+					// Destructive, so site owners can let agents scan without letting them hide threats.
 					'annotations' => array(
 						'readonly'    => false,
-						'destructive' => false,
+						'destructive' => true,
 						'idempotent'  => true,
 					),
 				) + $meta,
@@ -275,7 +275,7 @@ class Protect_Abilities extends Registrar {
 	 * @return array|WP_Error
 	 */
 	public static function get_scan_status() {
-		$state = ( new Scan() )->get_state();
+		$state = self::get_fresh_state();
 		if ( ! empty( $state['error'] ) ) {
 			return self::data_unavailable();
 		}
@@ -314,7 +314,7 @@ class Protect_Abilities extends Registrar {
 
 		return array(
 			'total'   => count( $matches ),
-			'threats' => array_slice( $matches, ( $page - 1 ) * $per_page, $per_page ),
+			'threats' => array_slice( $matches, (int) min( count( $matches ), ( $page - 1 ) * $per_page ), $per_page ),
 		);
 	}
 
@@ -324,7 +324,7 @@ class Protect_Abilities extends Registrar {
 	 * @return array|WP_Error
 	 */
 	public static function start_scan() {
-		$state    = ( new Scan() )->get_state();
+		$state    = self::get_fresh_state();
 		$has_plan = (bool) $state['hasPlan'];
 		// Without Scan nothing is queued, and a first check that hasn't run yet also reads as scanning.
 		if ( $has_plan && empty( $state['error'] ) && ! empty( $state['scanning'] ) ) {
@@ -341,18 +341,22 @@ class Protect_Abilities extends Registrar {
 		}
 
 		$queued = did_action( 'jetpack_protect_dashboard_scan_started' ) > $started;
+		// With a plan, start_scan() queues nothing only while a request from the last minute holds its lock.
+		$already_running = $has_plan && ! $queued;
 		if ( ! empty( $report['error'] ) ) {
 			if ( ! $queued ) {
 				return self::data_unavailable();
 			}
-			// WordPress.com queued the scan but didn't send the new report back.
-			$report = array( 'scanning' => true );
+			$report = $state;
+		}
+		if ( $queued || $already_running ) {
+			// WordPress.com can take a minute to report a scan it was just asked for.
+			$report['scanning'] = true;
 		}
 
 		return array(
 			'queued'          => $queued,
-			// With a plan, start_scan() queues nothing only while a request from the last minute holds its lock.
-			'already_running' => $has_plan && ! $queued,
+			'already_running' => $already_running,
 		) + self::format_status( array( 'hasPlan' => $has_plan ) + $report );
 	}
 
@@ -363,24 +367,28 @@ class Protect_Abilities extends Registrar {
 	 * @return array|WP_Error
 	 */
 	public static function set_threat_ignored( $input = null ) {
-		$id      = (int) ( $input['id'] ?? 0 );
+		$id      = (string) ( $input['id'] ?? '' );
 		$ignored = rest_sanitize_boolean( $input['ignored'] ?? false );
 
 		$allowed = $ignored ? Scan::can_ignore_threats() : Scan::can_act_on_threats();
-		if ( is_wp_error( $allowed ) ) {
-			return self::prefix_error( $allowed );
+		if ( true !== $allowed ) {
+			return is_wp_error( $allowed ) ? self::prefix_error( $allowed ) : new WP_Error( 'jetpack_protect_forbidden', __( 'Only administrators can ignore or unignore threats.', 'jetpack-protect-pkg' ), array( 'status' => 403 ) );
 		}
 
 		if ( ! ( new Connection_Manager() )->is_user_connected() ) {
 			return new WP_Error(
 				'jetpack_protect_user_not_connected',
-				__( 'Ignoring a threat is sent to WordPress.com as the current user, who isn’t connected to it. They can connect their account from the Jetpack dashboard, then retry.', 'jetpack-protect-pkg' ),
+				__( 'Ignoring or unignoring a threat is sent to WordPress.com as the current user, who isn’t connected to it. They can connect their account from the Jetpack dashboard, then retry.', 'jetpack-protect-pkg' ),
 				array( 'status' => 403 )
 			);
 		}
 
 		$found = self::find_threat( $id );
-		if ( is_wp_error( $found ) ) {
+		// The report and history are cached for minutes, so confirm "not found" or "no change" with fresh ones.
+		if ( ! is_wp_error( $found ) && ( null === $found || ( 'ignored' === $found['status'] ) === $ignored ) ) {
+			$found = self::find_threat( $id, true );
+		}
+		if ( $found instanceof WP_Error ) {
 			return $found;
 		}
 		if ( null === $found ) {
@@ -401,7 +409,7 @@ class Protect_Abilities extends Registrar {
 		$changed = ( 'ignored' === $found['status'] ) !== $ignored;
 		if ( $changed ) {
 			$request = new WP_REST_Request( 'POST' );
-			$request->set_param( 'id', $id );
+			$request->set_param( 'id', (int) $found['threat']['id'] );
 			$result = $ignored ? Scan::ignore_threat( $request ) : Scan::unignore_threat( $request );
 			if ( is_wp_error( $result ) ) {
 				return self::prefix_error( $result );
@@ -409,7 +417,7 @@ class Protect_Abilities extends Registrar {
 		}
 
 		return array(
-			'id'      => $id,
+			'id'      => $found['threat']['id'],
 			'title'   => $found['threat']['title'] ?? null,
 			'ignored' => $ignored,
 			'changed' => $changed,
@@ -420,11 +428,12 @@ class Protect_Abilities extends Registrar {
 	 * The threats with one status, as the Protect page shapes them.
 	 *
 	 * @param string $status One of STATUSES.
+	 * @param bool   $fresh  Fetch the report from WordPress.com instead of the cache.
 	 * @return array|WP_Error
 	 */
-	private static function get_threats_with_status( $status ) {
+	private static function get_threats_with_status( $status, $fresh = false ) {
 		if ( 'active' === $status ) {
-			$state = ( new Scan() )->get_state();
+			$state = $fresh ? self::get_fresh_state() : ( new Scan() )->get_state();
 			return empty( $state['error'] ) ? (array) $state['threats'] : self::data_unavailable();
 		}
 
@@ -452,23 +461,36 @@ class Protect_Abilities extends Registrar {
 	/**
 	 * A threat from the latest scan or from Scan's history, and its status.
 	 *
-	 * @param int $id The threat id.
+	 * @param string $id    The threat id.
+	 * @param bool   $fresh Fetch the report and history from WordPress.com instead of the caches.
 	 * @return array{threat: array, status: string}|WP_Error|null Null when the site has no such threat.
 	 */
-	private static function find_threat( $id ) {
+	private static function find_threat( $id, $fresh = false ) {
+		if ( $fresh ) {
+			delete_transient( Scan::HISTORY_CACHE );
+		}
 		foreach ( self::STATUSES as $status ) {
-			$threats = self::get_threats_with_status( $status );
+			$threats = self::get_threats_with_status( $status, $fresh );
 			if ( $threats instanceof WP_Error ) {
 				return $threats;
 			}
 			foreach ( $threats as $threat ) {
-				if ( (int) ( $threat['id'] ?? 0 ) === $id ) {
+				if ( (string) ( $threat['id'] ?? '' ) === $id ) {
 					return compact( 'threat', 'status' );
 				}
 			}
 		}
 
 		return null;
+	}
+
+	/**
+	 * The Scan section's report fetched again from WordPress.com, as the Protect page reads it while a scan runs.
+	 *
+	 * @return array The report, with `hasPlan`.
+	 */
+	private static function get_fresh_state() {
+		return array( 'hasPlan' => Dashboard::has_scan_plan() ) + Scan::get_scan();
 	}
 
 	/**
@@ -489,7 +511,7 @@ class Protect_Abilities extends Registrar {
 		}
 
 		$counts = null;
-		if ( $checks_enabled && isset( $state['threats'] ) ) {
+		if ( $checks_enabled && $last_checked && isset( $state['threats'] ) ) {
 			$counts = array(
 				'total'    => 0,
 				'critical' => 0,
@@ -512,8 +534,8 @@ class Protect_Abilities extends Registrar {
 		return array(
 			'has_scan_plan' => ! empty( $state['hasPlan'] ),
 			'state'         => $scan_state,
-			'last_scan'     => $last_checked ? array(
-				'checked_at' => gmdate( DATE_ATOM, $last_checked ),
+			'last_scan'     => $last_checked || ! empty( $state['lastScanFailed'] ) ? array(
+				'checked_at' => $last_checked ? gmdate( DATE_ATOM, $last_checked ) : null,
 				'error'      => ! empty( $state['lastScanFailed'] ),
 			) : null,
 			'current_scan'  => $scanning ? array( 'progress' => $state['progress'] ?? null ) : null,
@@ -578,6 +600,9 @@ class Protect_Abilities extends Registrar {
 	 * @return string|null One of TYPES, or null when Scan doesn't say.
 	 */
 	private static function get_threat_type( array $threat ) {
+		if ( 'Vulnerable.WP.Core' === ( $threat['signature'] ?? null ) ) {
+			return 'core';
+		}
 		$extension_types = array(
 			'core'    => 'core',
 			'plugins' => 'plugin',
@@ -659,7 +684,7 @@ class Protect_Abilities extends Registrar {
 					'type'        => $nullable_object,
 					'description' => 'The most recent check. Null before the first one.',
 					'properties'  => array(
-						'checked_at' => array( 'type' => 'string' ),
+						'checked_at' => array( 'type' => array( 'string', 'null' ) ),
 						'error'      => array(
 							'type'        => 'boolean',
 							'description' => 'True when it ended in an error.',
@@ -677,7 +702,7 @@ class Protect_Abilities extends Registrar {
 				),
 				'threat_counts' => array(
 					'type'        => $nullable_object,
-					'description' => 'Active threats. Null while the check is disabled or the result is unknown.',
+					'description' => 'Active threats. Null before the first check finishes, or while the check is disabled. Threats from the free check have no severity, so critical, high and low can add up to less than total.',
 					'properties'  => array(
 						'total'    => array( 'type' => 'integer' ),
 						'critical' => array( 'type' => 'integer' ),

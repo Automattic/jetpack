@@ -127,7 +127,12 @@ class Dashboard {
 		}
 		Threat_Count::init();
 		Settings::init();
-		Protect_Abilities::init();
+		// On plugins_loaded, so any plugin can turn abilities off with `jetpack_wp_abilities_enabled`.
+		if ( did_action( 'plugins_loaded' ) ) {
+			Protect_Abilities::init();
+		} else {
+			add_action( 'plugins_loaded', array( Protect_Abilities::class, 'init' ) );
+		}
 		add_action( 'add_option_' . Scan_Status::OPTION_NAME, array( Dashboard_Threats::class, 'prune_on_stored_scan' ), 10, 2 );
 		add_action( 'update_option_' . Scan_Status::OPTION_NAME, array( Dashboard_Threats::class, 'prune_on_stored_scan' ), 10, 2 );
 

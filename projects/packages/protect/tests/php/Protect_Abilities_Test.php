@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\Protect;
 
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Protect\Abilities\Protect_Abilities;
@@ -86,8 +87,9 @@ class Protect_Abilities_Test extends BaseTestCase {
 		delete_option( Scan_Status::OPTION_TIMESTAMP_NAME );
 		delete_option( Current_Plan::SITE_PRODUCTS_OPTION );
 		delete_option( 'active_plugins' );
-		Plan::has_required_plan( true );
 		Jetpack_Options::delete_option( array( 'id', 'blog_token', 'user_tokens' ) );
+		( new Connection_Manager() )->reset_connection_status();
+		Plan::has_required_plan( true );
 		Status::$status = null;
 		Constants::clear_constants();
 		Status_Cache::clear();
@@ -133,6 +135,7 @@ class Protect_Abilities_Test extends BaseTestCase {
 			$user_id = get_current_user_id();
 			Jetpack_Options::update_option( 'user_tokens', array( $user_id => "token.secret.$user_id" ) );
 		}
+		( new Connection_Manager() )->reset_connection_status();
 	}
 
 	/**
@@ -175,6 +178,24 @@ class Protect_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A report as WordPress.com's Scan API sends it.
+	 *
+	 * @param array $threats    Its threats, as arrays.
+	 * @param array $properties Other report properties.
+	 * @return array
+	 */
+	private static function scan_report( array $threats = array(), array $properties = array() ) {
+		return array_merge(
+			array(
+				'state'       => 'idle',
+				'most_recent' => array( 'timestamp' => '2026-12-01T10:00:00+00:00' ),
+				'threats'     => $threats,
+			),
+			$properties
+		);
+	}
+
+	/**
 	 * Answer WordPress.com requests with what $answer returns for the path after `/sites/123`, and record them.
 	 *
 	 * @param callable $answer Takes the method and path, returns the status code and body.
@@ -209,37 +230,32 @@ class Protect_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Whether the site turns the abilities on.
-	 *
-	 * @return array[]
+	 * Test that init() hooks the abilities when no plugin turns them off.
 	 */
-	public static function provide_switch() {
-		return array(
-			'on'  => array( true ),
-			'off' => array( false ),
-		);
-	}
-
-	/**
-	 * Test that init() hooks the abilities only while Jetpack's abilities are on.
-	 *
-	 * @dataProvider provide_switch
-	 *
-	 * @param bool $enabled Whether `jetpack_wp_abilities_enabled` allows them.
-	 */
-	#[DataProvider( 'provide_switch' )]
-	public function test_init_follows_the_abilities_switch( $enabled ) {
-		add_filter( 'jetpack_wp_abilities_enabled', $enabled ? '__return_true' : '__return_false' );
-
+	public function test_init_hooks_the_abilities_by_default() {
 		Protect_Abilities::init();
 
-		$this->assertSame( $enabled, false !== has_action( 'wp_abilities_api_categories_init', array( Protect_Abilities::class, 'register_category' ) ) );
-		$this->assertSame( $enabled, false !== has_action( 'wp_abilities_api_init', array( Protect_Abilities::class, 'register_abilities' ) ) );
+		$this->assertNotFalse( has_action( 'wp_abilities_api_categories_init', array( Protect_Abilities::class, 'register_category' ) ) );
+		$this->assertNotFalse( has_action( 'wp_abilities_api_init', array( Protect_Abilities::class, 'register_abilities' ) ) );
 	}
 
 	/**
-	 * Test that every ability registers in the Protect category, open to agents.
+	 * Test that ignoring is the one destructive ability, so site owners can allow scans without it.
 	 */
+	public function test_only_ignoring_is_destructive() {
+		$destructive = array_map(
+			function ( $spec ) {
+				return $spec['meta']['annotations']['destructive'];
+			},
+			Protect_Abilities::get_abilities()
+		);
+
+		$this->assertSame( array( 'jetpack-protect/set-threat-ignored' ), array_keys( array_filter( $destructive ) ) );
+	}
+
+		/**
+		 * Test that every ability registers in the Protect category, open to agents.
+		 */
 	public function test_every_ability_registers_as_a_public_tool() {
 		foreach ( Protect_Abilities::get_abilities() as $slug => $spec ) {
 			$this->assertSame( 'jetpack-protect', wp_get_ability( $slug )->get_category(), $slug );
@@ -271,29 +287,38 @@ class Protect_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Reports, and what the scan status says about each.
+	 * Reports WordPress.com sends, and what the scan status says about each.
 	 *
 	 * @return array[]
 	 */
 	public static function provide_reports() {
 		$threats = array(
-			self::threat(
-				1,
-				array(
-					'severity' => 6,
-					'fixable'  => (object) array( 'fixer' => 'delete' ),
-				)
+			array(
+				'id'       => 1,
+				'status'   => 'current',
+				'severity' => 5,
+				'fixer'    => array( 'fixer' => 'delete' ),
 			),
-			self::threat( 2, array( 'severity' => 4 ) ),
-			self::threat( 3, array( 'severity' => 1 ) ),
-			self::threat( 4 ),
+			array(
+				'id'       => 2,
+				'status'   => 'current',
+				'severity' => 3,
+			),
+			array(
+				'id'       => 3,
+				'status'   => 'current',
+				'severity' => 1,
+			),
+			array(
+				'id'     => 4,
+				'status' => 'current',
+			),
 		);
 
 		return array(
 			'Scan, idle with threats' => array(
 				true,
-				$threats,
-				array(),
+				self::scan_report( $threats ),
 				array(
 					'has_scan_plan' => true,
 					'state'         => 'idle',
@@ -313,20 +338,30 @@ class Protect_Abilities_Test extends BaseTestCase {
 			),
 			'Scan, scanning'          => array(
 				true,
-				array(),
-				array(
-					'status'           => 'scanning',
-					'current_progress' => 40,
+				self::scan_report(
+					array(),
+					array(
+						'state'   => 'scanning',
+						'current' => array( 'progress' => 40 ),
+					)
 				),
 				array(
 					'state'        => 'scanning',
 					'current_scan' => array( 'progress' => 40 ),
 				),
 			),
+			'Scan, never scanned'     => array(
+				true,
+				array( 'state' => 'idle' ),
+				array(
+					'state'         => 'idle',
+					'last_scan'     => null,
+					'threat_counts' => null,
+				),
+			),
 			'free check turned off'   => array(
 				false,
-				$threats,
-				array(),
+				null,
 				array(
 					'has_scan_plan' => false,
 					'state'         => 'disabled',
@@ -339,24 +374,29 @@ class Protect_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Test that the scan status summarizes the latest report.
+	 * Test that the scan status summarizes the report WordPress.com sends now.
 	 *
 	 * @dataProvider provide_reports
 	 *
-	 * @param bool           $has_plan   Whether the site has Scan.
-	 * @param Threat_Model[] $threats    The report's threats.
-	 * @param array          $properties Other report properties.
-	 * @param array          $expected   Fields of the status.
+	 * @param bool       $has_plan Whether the site has Scan.
+	 * @param array|null $report   The report WordPress.com sends.
+	 * @param array      $expected Fields of the status.
 	 */
 	#[DataProvider( 'provide_reports' )]
-	public function test_scan_status_summarizes_the_report( $has_plan, $threats, $properties, $expected ) {
+	public function test_scan_status_summarizes_the_report( $has_plan, $report, $expected ) {
 		if ( $has_plan ) {
 			self::give_scan_plan();
 		} else {
 			update_option( Protect_Status::CHECKS_OPTION_NAME, 0 );
 		}
 		self::login();
-		self::set_report( $threats, $properties );
+		self::connect();
+		self::set_report( array(), array( 'status' => 'scanning' ) );
+		$this->answer_wpcom(
+			function () use ( $report ) {
+				return array( 200, $report );
+			}
+		);
 
 		$status = self::execute( 'get-scan-status' );
 
@@ -367,8 +407,14 @@ class Protect_Abilities_Test extends BaseTestCase {
 	 * Test that a report WordPress.com didn't send is an error to retry, not an empty report.
 	 */
 	public function test_scan_status_without_a_report_is_an_error_to_retry() {
+		self::give_scan_plan();
 		self::login();
-		self::set_report( array(), array( 'error' => true ) );
+		self::connect();
+		$this->answer_wpcom(
+			function () {
+				return array( 500, null );
+			}
+		);
 
 		$status = self::execute( 'get-scan-status' );
 
@@ -376,11 +422,11 @@ class Protect_Abilities_Test extends BaseTestCase {
 		$this->assertSame( 503, $status->get_error_data()['status'] );
 	}
 
-	/**
-	 * Filters, and the ids and total each one returns.
-	 *
-	 * @return array[]
-	 */
+		/**
+		 * Filters, and the ids and total each one returns.
+		 *
+		 * @return array[]
+		 */
 	public static function provide_threat_filters() {
 		return array(
 			'no filter'       => array( array(), array( 1, 2, 3, 4 ), 4 ),
@@ -388,6 +434,7 @@ class Protect_Abilities_Test extends BaseTestCase {
 			'file type'       => array( array( 'type' => 'file' ), array( 2 ), 1 ),
 			'database type'   => array( array( 'type' => 'database' ), array( 4 ), 1 ),
 			'plugin type'     => array( array( 'type' => 'plugin' ), array( 1 ), 1 ),
+			'core type'       => array( array( 'type' => 'core' ), array( 3 ), 1 ),
 			'id'              => array( array( 'id' => 3 ), array( 3 ), 1 ),
 			'id as a string'  => array( array( 'id' => '3' ), array( 3 ), 1 ),
 			'unknown id'      => array( array( 'id' => 99 ), array(), 0 ),
@@ -439,14 +486,15 @@ class Protect_Abilities_Test extends BaseTestCase {
 					3,
 					array(
 						'severity'  => 1,
-						'extension' => new Extension_Model( array( 'type' => 'core' ) ),
+						'signature' => 'Vulnerable.WP.Core',
 					)
 				),
 				self::threat( 4, array( 'table' => 'wp_options' ) ),
 			)
 		);
 
-		$result = self::execute( 'get-threats', $input );
+		// WordPress before 7.2 passes the callback the input unsanitized, so a string id arrives as a string.
+		$result = is_string( $input['id'] ?? null ) ? Protect_Abilities::get_threats( $input ) : self::execute( 'get-threats', $input );
 
 		$this->assertSame( $ids, array_column( $result['threats'], 'id' ) );
 		$this->assertSame( $total, $result['total'] );
@@ -583,16 +631,16 @@ class Protect_Abilities_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Test that a scan already running isn't queued again, and WordPress.com isn't asked.
+	 * Test that a scan WordPress.com reports running isn't queued again, even when the cached report says idle.
 	 */
 	public function test_start_scan_while_one_runs_queues_nothing() {
 		self::give_scan_plan();
 		self::login();
 		self::connect();
-		self::set_report( array(), array( 'status' => 'scanning' ) );
+		self::set_report();
 		$this->answer_wpcom(
 			function () {
-				return array( 500, null );
+				return array( 200, self::scan_report( array(), array( 'state' => 'scanning' ) ) );
 			}
 		);
 
@@ -601,62 +649,81 @@ class Protect_Abilities_Test extends BaseTestCase {
 		$this->assertFalse( $result['queued'] );
 		$this->assertTrue( $result['already_running'] );
 		$this->assertSame( 'scanning', $result['state'] );
-		$this->assertSame( array(), $this->requests );
+		$this->assertNotContains( '/scan/enqueue', array_column( $this->requests, 1 ) );
 	}
 
 	/**
-	 * Plans and request locks, and what starting a scan does with each.
+	 * Sites, and what starting a scan does on each.
 	 *
 	 * @return array[]
 	 */
 	public static function provide_scan_starts() {
 		return array(
-			'Scan queues a scan'                         => array( true, false, true, false ),
-			'Scan, within a minute of the last request'  => array( true, true, false, true ),
-			'free check only refreshes the report'       => array( false, false, false, false ),
-			'free check refreshes a first check not run' => array( false, false, false, false, 'unavailable' ),
+			'Scan queues a scan'                         => array( array(), true, false, 'scanning' ),
+			'Scan, within a minute of the last request'  => array( array( 'locked' => true ), false, true, 'scanning' ),
+			'Scan, the report after queueing fails'      => array( array( 'after' => 500 ), true, false, 'scanning' ),
+			'free check only refreshes the report'       => array( array( 'plan' => false ), false, false, 'idle' ),
+			'free check refreshes a first check not run' => array(
+				array(
+					'plan'    => false,
+					'checked' => false,
+				),
+				false,
+				false,
+				'scanning',
+			),
 		);
 	}
 
 	/**
-	 * Test that starting a scan queues one only with Scan, once a minute.
+	 * Test that starting a scan queues one only with Scan, once a minute, and says it is running.
 	 *
 	 * @dataProvider provide_scan_starts
 	 *
-	 * @param bool   $has_plan        Whether the site has Scan.
-	 * @param bool   $locked          Whether a scan was requested less than a minute ago.
+	 * @param array  $site            How the site differs from one with Scan and a past scan: `plan`, `locked`, `checked`, and `after`, the status code of the report after queueing.
 	 * @param bool   $queued          Whether a scan is queued.
 	 * @param bool   $already_running Whether the result says one is already running.
-	 * @param string $report_status   The stored report's status.
+	 * @param string $state           The state the result reports.
 	 */
 	#[DataProvider( 'provide_scan_starts' )]
-	public function test_start_scan_queues_a_scan_only_with_scan_once_a_minute( $has_plan, $locked, $queued, $already_running, $report_status = 'idle' ) {
-		if ( $has_plan ) {
+	public function test_start_scan_queues_a_scan_only_with_scan_once_a_minute( $site, $queued, $already_running, $state ) {
+		$site = array_merge(
+			array(
+				'plan'    => true,
+				'locked'  => false,
+				'checked' => true,
+				'after'   => 200,
+			),
+			$site
+		);
+		if ( $site['plan'] ) {
 			self::give_scan_plan();
 		}
 		self::login();
 		self::connect();
-		self::set_report(
-			array(),
-			array(
-				'status'       => $report_status,
-				'last_checked' => 'idle' === $report_status ? '2026-12-01 10:00:00' : null,
-			)
-		);
-		if ( $locked ) {
+		if ( $site['locked'] ) {
 			set_transient( Scan::REQUEST_LOCK, time(), MINUTE_IN_SECONDS );
 		}
+		$enqueued = false;
 		$this->answer_wpcom(
-			function ( $method, $path ) {
+			function ( $method, $path ) use ( $site, &$enqueued ) {
 				if ( '/scan/enqueue' === $path ) {
+					$enqueued = true;
 					return array( 200, array( 'success' => true ) );
 				}
+				if ( $enqueued && 200 !== $site['after'] ) {
+					return array( $site['after'], null );
+				}
+				$checked = $site['checked'] ? '2026-12-01 10:00:00' : null;
 				return array(
 					200,
-					array(
-						'state'        => 'scanning',
-						'status'       => 'idle',
-						'last_checked' => '2026-12-01 10:00:00',
+					self::scan_report(
+						array(),
+						array(
+							'state'        => $enqueued ? 'scanning' : 'idle',
+							'status'       => 'idle',
+							'last_checked' => $checked,
+						)
 					),
 				);
 			}
@@ -666,13 +733,13 @@ class Protect_Abilities_Test extends BaseTestCase {
 
 		$this->assertSame( $queued, $result['queued'] );
 		$this->assertSame( $already_running, $result['already_running'] );
+		$this->assertSame( $state, $result['state'] );
 		$this->assertSame( $queued, in_array( '/scan/enqueue', array_column( $this->requests, 1 ), true ) );
-		$this->assertContains( 'GET', array_column( $this->requests, 0 ), 'The report is fetched again.' );
 	}
 
-	/**
-	 * Test that a scan WordPress.com refused to queue comes back as an error with its reason.
-	 */
+		/**
+		 * Test that a scan WordPress.com refused to queue comes back as an error with its reason.
+		 */
 	public function test_start_scan_says_why_wordpress_com_refused() {
 		self::give_scan_plan();
 		self::login();
@@ -700,8 +767,8 @@ class Protect_Abilities_Test extends BaseTestCase {
 	/**
 	 * Put threat 5 somewhere, on a site where ignoring works unless $site says otherwise.
 	 *
-	 * @param string|null $where Where threat 5 is: `active`, `ignored`, `fixed`, or null for nowhere.
-	 * @param array       $site  Overrides of `plan`, `user`, `host_allows` and `answer`, WordPress.com's status code.
+	 * @param string|null $where Where the cached report and history have threat 5: `active`, `ignored`, `fixed`, or null for nowhere.
+	 * @param array       $site  Overrides of `plan`, `user`, `host_allows`, `answer` (WordPress.com's status code for the change) and `now` (where WordPress.com has the threat).
 	 */
 	private function arrange_threat( $where, array $site = array() ) {
 		$site = array_merge(
@@ -710,6 +777,7 @@ class Protect_Abilities_Test extends BaseTestCase {
 				'user'        => true,
 				'host_allows' => true,
 				'answer'      => 200,
+				'now'         => $where,
 			),
 			$site
 		);
@@ -717,33 +785,50 @@ class Protect_Abilities_Test extends BaseTestCase {
 			self::give_scan_plan();
 		}
 		self::login();
-		self::connect( $site['user'] );
-		self::set_report( 'active' === $where ? array( self::threat( 5 ) ) : array() );
-		set_transient(
-			Scan::HISTORY_CACHE,
-			in_array( $where, array( 'ignored', 'fixed' ), true ) ? array(
-				array(
-					'id'     => 5,
-					'title'  => 'Threat 5',
-					'status' => $where,
-				),
-			) : array()
+		self::connect( (bool) $site['user'] );
+		$threat = array(
+			'id'    => 5,
+			'title' => 'Threat 5',
 		);
+		self::set_report( 'active' === $where ? array( self::threat( 5 ) ) : array() );
+		set_transient( Scan::HISTORY_CACHE, in_array( $where, array( 'ignored', 'fixed' ), true ) ? array( $threat + array( 'status' => $where ) ) : array() );
 		if ( ! $site['host_allows'] ) {
 			add_filter( 'jetpack_protect_threat_ignoring_enabled', '__return_false' );
 		}
+		$now = $site['now'];
 		$this->answer_wpcom(
-			function () use ( $site ) {
-				return array( $site['answer'], array() );
+			function ( $method, $path ) use ( $site, $now, $threat ) {
+				if ( 'POST' === $method ) {
+					return array( $site['answer'], array() );
+				}
+				if ( '/scan/history' === $path ) {
+					return array( 200, array( 'threats' => in_array( $now, array( 'ignored', 'fixed' ), true ) ? array( $threat + array( 'status' => $now ) ) : array() ) );
+				}
+				return array( 200, self::scan_report( 'active' === $now ? array( $threat + array( 'status' => 'current' ) ) : array() ) );
 			}
 		);
 	}
 
 	/**
-	 * Where the threat is, what is asked, and what WordPress.com is sent.
+	 * The changes sent to WordPress.com, as path and body.
 	 *
 	 * @return array[]
 	 */
+	private function sent_changes() {
+		$changes = array();
+		foreach ( $this->requests as list( $method, $path, $body ) ) {
+			if ( 'POST' === $method ) {
+				$changes[] = array( $path, $body );
+			}
+		}
+		return $changes;
+	}
+
+		/**
+		 * Where the threat is, what is asked, and what WordPress.com is sent.
+		 *
+		 * @return array[]
+		 */
 	public static function provide_ignore_changes() {
 		return array(
 			'ignore an active threat'                    => array( 'active', true, true, '{"ignore":true}' ),
@@ -752,6 +837,7 @@ class Protect_Abilities_Test extends BaseTestCase {
 			'ignore an ignored threat'                   => array( 'ignored', true, false, null ),
 			'unignore an active threat'                  => array( 'active', false, false, null ),
 			'unignore while the host turns ignoring off' => array( 'ignored', false, true, '{"unignore":true}', array( 'host_allows' => false ) ),
+			'unignore one ignored since the cache'       => array( 'active', false, true, '{"unignore":true}', array( 'now' => 'ignored' ) ),
 		);
 	}
 
@@ -786,7 +872,7 @@ class Protect_Abilities_Test extends BaseTestCase {
 			),
 			$result
 		);
-		$this->assertSame( $sent ? array( array( 'POST', '/alerts/5', $sent ) ) : array(), $this->requests );
+		$this->assertSame( $sent ? array( array( '/alerts/5', $sent ) ) : array(), $this->sent_changes() );
 	}
 
 	/**
