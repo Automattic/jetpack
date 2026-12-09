@@ -114,19 +114,34 @@ var three = "three";';
 
 	public static function provide_else_cases() {
 		return array(
-			'property read'                    => array( "let t = this.else;\nf();", 'let t=this.else;f()' ),
-			'space after the dot'              => array( "let t = this. else;\nf();", 'let t=this.else;f()' ),
-			'line break after the dot'         => array( "let t = this.\nelse;\nf();", 'let t=this.else;f()' ),
-			'optional chaining'                => array( "let t = this?.else;\nf();", 'let t=this?.else;f()' ),
-			'name ending in else'              => array( "let x = foo_else;\nf();", 'let x=foo_else;f()' ),
-			'private name'                     => array( "let t = this.#else;\nf();", 'let t=this.#else;f()' ),
-			'WooCommerce 11.3.1 schema parser' => array(
+			'property read'                         => array( "let t = this.else;\nf();", 'let t=this.else;f()' ),
+			'space after the dot'                   => array( "let t = this. else;\nf();", 'let t=this.else;f()' ),
+			'line break after the dot'              => array( "let t = this.\nelse;\nf();", 'let t=this.else;f()' ),
+			'optional chaining'                     => array( "let t = this?.else;\nf();", 'let t=this?.else;f()' ),
+			'name ending in else'                   => array( "let x = foo_else;\nf();", 'let x=foo_else;f()' ),
+			'Unicode name ending in else'           => array( 'var café=1,caféelse=2;function read(){return caféelse;}', 'var café=1,caféelse=2;function read(){return caféelse}' ),
+			'empty else after nonbreaking space'    => array( "if(a){b()}\u{00A0}else;c()", "if(a){b()}\u{00A0}c()" ),
+			'private name'                          => array( "let t = this.#else;\nf();", 'let t=this.#else;f()' ),
+			'WooCommerce 11.3.1 schema parser'      => array(
 				'let t=this.else;if(t){const e=t.optimizeNodes();t=this.else=Array.isArray(e)?new g(e):e}',
 				'let t=this.else;if(t){const e=t.optimizeNodes();t=this.else=Array.isArray(e)?new g(e):e}',
 			),
-			'empty else statement'             => array( 'if(true){if(true)console.log("test")else;}', 'if(!0){if(!0)console.log("test")}' ),
+			'empty else statement'                  => array( 'if(true){if(true)console.log("test")else;}', 'if(!0){if(!0)console.log("test")}' ),
 			// Served as it is rather than have the placeholder turned into else.
-			'code using the placeholder name'  => array( "jetpack_boost_kept_word = 1;\nf();", "jetpack_boost_kept_word = 1;\nf();" ),
+			'code using the placeholder name'       => array( "jetpack_boost_kept_word = 1;\nf();", "jetpack_boost_kept_word = 1;\nf();" ),
+		);
+	}
+
+	public function test_js_whitespace_guard_preserves_invalid_utf8_behavior() {
+		$minifier = new class() extends \Automattic\Jetpack_Boost\Lib\Js_Minifier {
+			public function stripWhitespace( $content ) {
+				return parent::stripWhitespace( $content );
+			}
+		};
+
+		$this->assertSame(
+			"var caf\xe9else=1;let t=this.else;f()",
+			$minifier->stripWhitespace( "var caf\xe9else = 1;\nlet t = this.else;\nf();" )
 		);
 	}
 

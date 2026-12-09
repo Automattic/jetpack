@@ -38,7 +38,11 @@ class Js_Minifier extends JS {
 		}
 
 		// A real empty else follows `)`, `}`, `;` or a line break, never a dot, `#` or a name character.
-		$content = preg_replace( '/(\.\s*|(?<=[\w$#]))else(?=\s*;)/', '$1' . self::KEPT_ELSE, $content );
+		$protected_content = preg_replace( '/(\.\s*|(?<=[\w$#])|(?<=[\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}$_]))else(?=\s*;)/u', '$1' . self::KEPT_ELSE, $content );
+		if ( null === $protected_content && PREG_BAD_UTF8_ERROR === preg_last_error() ) {
+			$protected_content = preg_replace( '/(\.\s*|(?<=[\w$#]))else(?=\s*;)/', '$1' . self::KEPT_ELSE, $content );
+		}
+		$content = $protected_content;
 		if ( null === $content ) {
 			throw new \RuntimeException( 'Could not protect else in the JS.' );
 		}
