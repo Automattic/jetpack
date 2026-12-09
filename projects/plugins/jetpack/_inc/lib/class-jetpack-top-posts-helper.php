@@ -126,10 +126,13 @@ class Jetpack_Top_Posts_Helper {
 		// Fallback to random posts if user does not have enough top content.
 		if ( $posts_retrieved < $posts_to_obtain_count ) {
 			$args = array(
-				'numberposts' => $posts_to_obtain_count - $posts_retrieved,
-				'exclude'     => array_column( $data['summary']['postviews'], 'id' ),
-				'orderby'     => 'rand',
-				'post_status' => 'publish',
+				'numberposts'      => $posts_to_obtain_count - $posts_retrieved,
+				'exclude'          => array_column( $data['summary']['postviews'], 'id' ),
+				'orderby'          => 'rand',
+				'post_status'      => 'publish',
+				// Leave excluded posts out of the query, so they don't take random slots.
+				'category__not_in' => self::term_ids( $excluded_categories, 'category' ),
+				'tag__not_in'      => self::term_ids( $excluded_tags, 'post_tag' ),
 			);
 
 			$random_posts = get_posts( $args );
@@ -255,5 +258,32 @@ class Jetpack_Top_Posts_Helper {
 	private static function is_excluded( $post_id, $categories, $tags ) {
 		return ( $categories && has_term( $categories, 'category', $post_id ) )
 			|| ( $tags && has_term( $tags, 'post_tag', $post_id ) );
+	}
+
+	/**
+	 * IDs of the existing terms among the given term IDs or slugs.
+	 *
+	 * @param array  $terms    Term IDs or slugs.
+	 * @param string $taxonomy Taxonomy name.
+	 * @return int[]
+	 */
+	private static function term_ids( $terms, $taxonomy ) {
+		$ids = array();
+
+		foreach ( $terms as $term ) {
+			if ( is_numeric( $term ) ) {
+				$found = get_term( (int) $term, $taxonomy );
+			} elseif ( is_string( $term ) ) {
+				$found = get_term_by( 'slug', $term, $taxonomy );
+			} else {
+				continue;
+			}
+
+			if ( $found instanceof WP_Term ) {
+				$ids[] = $found->term_id;
+			}
+		}
+
+		return $ids;
 	}
 }

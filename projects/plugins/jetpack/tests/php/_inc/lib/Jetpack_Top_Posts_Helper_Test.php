@@ -273,6 +273,22 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Excluded posts must not take the random fallback's slots when Stats has nothing.
+	 */
+	public function test_get_top_posts_fallback_leaves_out_excluded_posts() {
+		$this->fake_stats_response( array() );
+		$sponsored = self::factory()->category->create( array( 'slug' => 'sponsored' ) );
+		foreach ( array_slice( self::$post_pool, 10 ) as $post_id ) {
+			wp_set_object_terms( $post_id, $sponsored, 'category' );
+		}
+		add_filter( 'jetpack_top_posts_excluded_categories', fn() => array( 'sponsored' ) );
+
+		$top_posts = Jetpack_Top_Posts_Helper::get_top_posts( '7', 10, 'post' );
+
+		$this->assertEqualsCanonicalizing( array_slice( self::$post_pool, 0, 10 ), array_column( $top_posts, 'id' ) );
+	}
+
+	/**
 	 * Posts removed by the posts filter must be backfilled up to the requested count.
 	 */
 	public function test_get_top_posts_filter_runs_before_trimming() {
