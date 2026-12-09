@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Build: Ship one file per module, so bundlers can leave out the charts a consumer does not import.
