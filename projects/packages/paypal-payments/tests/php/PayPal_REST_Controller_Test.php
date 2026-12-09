@@ -2651,6 +2651,42 @@ class PayPal_REST_Controller_Test extends TestCase {
 	}
 
 	/**
+	 * A signup link WordPress.com refuses hands the editor WordPress.com's error code.
+	 */
+	public function test_a_refused_signup_link_keeps_the_platform_error_code() {
+		$this->set_up_connected_admin_state();
+		$this->set_up_blog_connection();
+		$this->mock_http_routes(
+			array(
+				PayPal_Partner_Onboarding::WPCOM_SIGNUP_LINK_ROUTE => $this->http_response(
+					403,
+					array(
+						'code'    => 'platform_production_not_enabled',
+						'message' => 'PayPal is temporarily unavailable. Please try again later.',
+						'data'    => array( 'status' => 403 ),
+					)
+				),
+			)
+		);
+
+		$request = new \WP_REST_Request( 'POST', '/wpcom/v2/paypal/onboarding/signup-link' );
+		$request->set_param( 'return_url', 'https://example.com/return' );
+		$request->set_param( 'environment', 'production' );
+
+		$result = PayPal_REST_Controller::handle_generate_signup_link( $request );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'paypal_referral_failed', $result->get_error_code() );
+		$this->assertSame(
+			array(
+				'status'              => 403,
+				'platform_error_code' => 'platform_production_not_enabled',
+			),
+			$result->get_error_data()
+		);
+	}
+
+	/**
 	 * Completing partner-referrals onboarding records its success with the stored environment.
 	 */
 	public function test_onboarding_complete_records_connection_succeeded() {

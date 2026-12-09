@@ -6,6 +6,12 @@ jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
 	hasFeatureFlag: flag => mockHasFeatureFlag( flag ),
 } ) );
 
+let mockUnavailable = false;
+jest.mock( '../../../src/paypal-payment-buttons/utils/paypal-unavailable', () => ( {
+	isUnavailable: () => mockUnavailable,
+	subscribeToUnavailable: () => () => {},
+} ) );
+
 jest.mock( '../../../src/paypal-payment-buttons/edit-api-managed', () => () => (
 	<div data-testid="api-managed-edit" />
 ) );
@@ -45,6 +51,7 @@ const apiManagedAttributes = {
 describe( 'PayPal Payment Buttons edit switch', () => {
 	beforeEach( () => {
 		mockHasFeatureFlag.mockReset();
+		mockUnavailable = false;
 	} );
 
 	test( 'reads the API-managed buttons flag', () => {
@@ -95,6 +102,26 @@ describe( 'PayPal Payment Buttons edit switch', () => {
 		expect( screen.getByTestId( 'button-preview' ) ).toHaveTextContent( 'Coffee' );
 		expect( screen.getByTestId( 'notice' ) ).toHaveTextContent( 'cannot be edited right now' );
 		expect( screen.queryByTestId( 'paste-code-edit' ) ).not.toBeInTheDocument();
+		expect( screen.queryByTestId( 'api-managed-edit' ) ).not.toBeInTheDocument();
+	} );
+
+	test( 'shows a read-only preview of an API-managed button while PayPal is unavailable', () => {
+		mockHasFeatureFlag.mockReturnValue( true );
+		mockUnavailable = true;
+
+		render( <Edit attributes={ apiManagedAttributes } setAttributes={ jest.fn() } /> );
+
+		expect( screen.getByTestId( 'notice' ) ).toHaveTextContent( 'cannot be edited right now' );
+		expect( screen.queryByTestId( 'api-managed-edit' ) ).not.toBeInTheDocument();
+	} );
+
+	test( 'renders the paste-code editor for a new block while PayPal is unavailable', () => {
+		mockHasFeatureFlag.mockReturnValue( true );
+		mockUnavailable = true;
+
+		render( <Edit attributes={ {} } setAttributes={ jest.fn() } /> );
+
+		expect( screen.getByTestId( 'paste-code-edit' ) ).toBeInTheDocument();
 		expect( screen.queryByTestId( 'api-managed-edit' ) ).not.toBeInTheDocument();
 	} );
 
