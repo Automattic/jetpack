@@ -37,7 +37,7 @@ class Js_Minifier extends JS {
 			throw new \RuntimeException( 'The JS already contains the placeholder for a kept else.' );
 		}
 
-		// A real empty else follows `)`, `}`, `;` or a line break, never a dot, `#` or a name character.
+		// Keep property and identifier names intact when the parent removes empty else statements.
 		$protected_content = preg_replace( '/(\.\s*|(?<=[\w$#])|(?<=[\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}$_]))else(?=\s*;)/u', '$1' . self::KEPT_ELSE, $content );
 		if ( null === $protected_content && PREG_BAD_UTF8_ERROR === preg_last_error() ) {
 			$protected_content = preg_replace( '/(\.\s*|(?<=[\w$#]))else(?=\s*;)/', '$1' . self::KEPT_ELSE, $content );
