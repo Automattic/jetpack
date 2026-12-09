@@ -70,15 +70,21 @@ class WPCOM_Feature_Definitions {
 			),
 			// Every WordPress.com plan can run a paid newsletter, and the plan sets the fee, so no line names one.
 			'newsletter'    => array(
-				'paid_feature'    => 'recurring-payments',
-				'free_highlights' => array(
+				'paid_feature'        => 'recurring-payments',
+				'free_highlights'     => array(
 					__( 'No limit on subscribers or email sends', 'jetpack-mu-wpcom' ),
 					__( 'Import up to 100 subscribers', 'jetpack-mu-wpcom' ),
 					__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-mu-wpcom' ),
 					__( 'New subscribers from the WordPress.com Reader', 'jetpack-mu-wpcom' ),
 				),
-				'paid_highlights' => array(
+				'paid_highlights'     => array(
 					__( 'Import as many subscribers as you like', 'jetpack-mu-wpcom' ),
+				),
+				'included_highlights' => array(
+					__( 'No limit on subscribers or email sends', 'jetpack-mu-wpcom' ),
+					__( 'Import as many subscribers as you like', 'jetpack-mu-wpcom' ),
+					__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-mu-wpcom' ),
+					__( 'New subscribers from the WordPress.com Reader', 'jetpack-mu-wpcom' ),
 				),
 			),
 			// The WordPress.com site feature Podcast_Gate::has_product_access() checks.

@@ -1086,17 +1086,19 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * A paying site's heading names the product it bought alone, and nothing for a bundle.
+	 * A paying site's heading names the most complete bundle it bought, else the product, else nothing.
 	 *
 	 * @dataProvider provide_included_with
 	 *
-	 * @param string[] $purchases Product slugs the site owns.
-	 * @param string   $slug      The feature slug.
-	 * @param string   $expected  The expected `included_with`.
+	 * @param string[] $purchases     Product slugs the site owns.
+	 * @param string   $slug          The feature slug.
+	 * @param string   $expected      The expected `included_with`.
+	 * @param string[] $site_features Site features a WordPress.com plan grants.
 	 */
 	#[DataProvider( 'provide_included_with' )]
-	public function test_included_with( $purchases, $slug, $expected ) {
+	public function test_included_with( $purchases, $slug, $expected, $site_features = array() ) {
 		$this->own( $purchases );
+		set_transient( Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY, array( 'active' => $site_features ), HOUR_IN_SECONDS );
 
 		$feature = array_column( Main_Features::get_features(), null, 'slug' )[ $slug ];
 
@@ -1111,10 +1113,13 @@ class Main_Features_Test extends TestCase {
 	 */
 	public static function provide_included_with() {
 		return array(
-			'ai alone'               => array( array( 'jetpack_ai_yearly' ), 'jetpack-ai', 'Jetpack AI' ),
-			'backup alone'           => array( array( 'jetpack_backup_t1_yearly' ), 'backup', 'Jetpack VaultPress Backup' ),
-			'bundle'                 => array( array( 'jetpack_complete' ), 'jetpack-ai', '' ),
-			'free search and bundle' => array( array( 'jetpack_search_free', 'jetpack_complete' ), 'search', '' ),
+			'ai alone'                    => array( array( 'jetpack_ai_yearly' ), 'jetpack-ai', 'Jetpack AI' ),
+			'backup alone'                => array( array( 'jetpack_backup_t1_yearly' ), 'backup', 'Jetpack VaultPress Backup' ),
+			'bundle'                      => array( array( 'jetpack_complete' ), 'jetpack-ai', 'Jetpack Complete' ),
+			'bigger bundle over smaller'  => array( array( 'jetpack_backup_t1_yearly', 'jetpack_complete' ), 'activity-log', 'Jetpack Complete' ),
+			'bundle over product alone'   => array( array( 'jetpack_ai_yearly', 'jetpack_pro_yearly' ), 'jetpack-ai', 'Jetpack Pro' ),
+			'free search and bundle'      => array( array( 'jetpack_search_free', 'jetpack_complete' ), 'search', 'Jetpack Complete' ),
+			'WordPress.com plan, no sale' => array( array(), 'activity-log', '', array( 'backups' ) ),
 		);
 	}
 

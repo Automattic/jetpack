@@ -995,12 +995,33 @@ class Main_Features {
 	}
 
 	/**
-	 * Whether the site holds a purchase of the product itself, rather than a bundle or a free plan.
+	 * The bundle or product a paying site bought that includes a feature, named for display.
 	 *
-	 * @param string $product_class The product behind the feature.
+	 * Purchases only: site features also come with WordPress.com plans, which would name a product the site never bought.
+	 *
+	 * @param array       $definition    One feature's catalog entry.
+	 * @param string|null $product_class The product behind the feature, if any.
+	 * @return string The most complete bundle bought, else the product bought on its own, else ''.
+	 */
+	private static function get_included_with( $definition, $product_class ) {
+		// Plans run cheapest first, so the last one bought gives the most.
+		foreach ( array_reverse( $definition['plans'] ?? array() ) as $plan ) {
+			$bundle_class = Products::get_product_class( $plan );
+			if ( $bundle_class && self::is_purchased( $bundle_class ) ) {
+				return $bundle_class::get_title();
+			}
+		}
+
+		return $product_class && self::is_purchased( $product_class ) ? $product_class::get_title() : '';
+	}
+
+	/**
+	 * Whether the site holds a purchase of the product itself, not counting its free plan or a bundle that includes it.
+	 *
+	 * @param string $product_class The product or bundle.
 	 * @return bool
 	 */
-	private static function buys_product_alone( $product_class ) {
+	private static function is_purchased( $product_class ) {
 		$free_slug = $product_class::get_wpcom_free_product_slug();
 		$purchases = Wpcom_Products::get_site_current_purchases();
 
@@ -1535,7 +1556,7 @@ class Main_Features {
 			}
 			if ( $included ) {
 				$feature['included_highlights'] = $definition['included_highlights'] ?? array_merge( $feature['free_highlights'], $feature['paid_highlights'] );
-				$feature['included_with']       = $product_class && self::buys_product_alone( $product_class ) ? $product_class::get_title() : '';
+				$feature['included_with']       = self::get_included_with( $definition, $product_class );
 			}
 			if ( $local ) {
 				unset( $feature['included'], $feature['setup_note'] );
