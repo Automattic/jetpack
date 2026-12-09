@@ -18,7 +18,7 @@ class Jetpack_Shortcodes_Threads_Test extends WP_UnitTestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_threads_urls() {
+	public static function provide_threads_urls() {
 		return array(
 			'threads.com post' => array( 'https://www.threads.com/@meta/post/DDzbnVKx57R' ),
 			'threads.net post' => array( 'https://www.threads.net/@meta/post/DDzbnVKx57R' ),
