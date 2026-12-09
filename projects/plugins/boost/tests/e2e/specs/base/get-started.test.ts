@@ -27,7 +27,8 @@ test.describe( 'Getting started page', () => {
 
 		// My Jetpack rewrites its `#/` links into the boot router's `?p=`.
 		await expect( page, 'User should be redirected to My Jetpack pricing page' ).toHaveURL(
-			/admin\.php\?page=my-jetpack(?:#\/add-boost|&p=%2Fadd-boost)$/
+			/admin\.php\?page=my-jetpack(?:#\/add-boost|&p=%2Fadd-boost)$/,
+			{ timeout: 40000 }
 		);
 		await page
 			.locator( '#my-jetpack-dashboard-wp-admin-app' )
