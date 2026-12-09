@@ -206,6 +206,12 @@ class Post_Access_Test extends StatsBaseTestCase {
 			'top_posts' => array( 'newsletter' => $rows( 'id' ) ),
 			'plays'     => $rows( 'post_id' ),
 			'posts'     => 3,
+			'comments'  => array(
+				'most_commented_post' => array(
+					'id'   => $private,
+					'name' => 'Secret',
+				),
+			),
 		);
 
 		$this->assertSame(
@@ -226,6 +232,7 @@ class Post_Access_Test extends StatsBaseTestCase {
 				'top_posts' => array( 'newsletter' => $kept( 'id' ) ),
 				'plays'     => $kept( 'post_id' ),
 				'posts'     => 3,
+				'comments'  => array( 'most_commented_post' => null ),
 			),
 			Post_Access::remove_hidden_posts( $data )
 		);

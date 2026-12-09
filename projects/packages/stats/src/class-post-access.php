@@ -27,6 +27,13 @@ class Post_Access {
 	);
 
 	/**
+	 * Keys of the WPCOM stats fields that hold a single post, such as the comments' most commented post.
+	 */
+	const POST_ENTRIES = array(
+		'most_commented_post' => 'id',
+	);
+
+	/**
 	 * Whether the current user may open a post on the site.
 	 *
 	 * @since $$next-version$$
@@ -122,6 +129,10 @@ class Post_Access {
 		foreach ( $data as $key => $value ) {
 			if ( isset( self::POST_LISTS[ $key ] ) ) {
 				$value = self::filter_post_list( $value, self::POST_LISTS[ $key ] );
+			} elseif ( isset( self::POST_ENTRIES[ $key ] ) && null !== $value ) {
+				$field = self::POST_ENTRIES[ $key ];
+				$id    = is_object( $value ) ? $value->$field ?? 0 : ( is_array( $value ) ? $value[ $field ] ?? 0 : 0 );
+				$value = is_scalar( $id ) && self::can_view_post_stats( (int) $id ) ? $value : null;
 			}
 			$value = self::remove_hidden_posts( $value );
 			if ( is_object( $copy ) ) {
