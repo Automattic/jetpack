@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+SSO: Stop hiding the fields of other plugins that reuse the login form, such as the Two-Factor code step.

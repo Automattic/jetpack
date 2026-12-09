@@ -281,7 +281,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 		 *
 		 * A host can shrink batches, or return 0 to have the dashboard send each read on its own.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.21.0
 		 *
 		 * @param int $size Reads per batch, at most 20. Default 10.
 		 */

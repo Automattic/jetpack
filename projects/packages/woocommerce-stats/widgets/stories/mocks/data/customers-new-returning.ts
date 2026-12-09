@@ -9,7 +9,7 @@ const netSalesPerDay = dailyTrend( { base: 700, growth: 6, amplitude: 60 } );
 const AVERAGE_ORDER_VALUE = 46;
 
 // Falls slowly, so new customers grow faster than returning ones and both read lower in an earlier window.
-const returningShare = ( dayIndex: number ) => 0.66 - 0.0002 * ( dayIndex - ANCHOR_DAY );
+export const returningShare = ( dayIndex: number ) => 0.66 - 0.0002 * ( dayIndex - ANCHOR_DAY );
 
 /**
  * The new-against-returning customers report of a window: one row per customer type, with the

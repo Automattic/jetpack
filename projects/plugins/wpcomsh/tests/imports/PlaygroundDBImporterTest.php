@@ -530,6 +530,8 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 		}
 
 		$db->exec( "UPDATE \"{$prefix}options\" SET option_value = 'Pulled site' WHERE option_name = 'blogname'" );
+		// WordPress names the roles option after the prefix.
+		$db->exec( "UPDATE \"{$prefix}options\" SET option_name = '{$prefix}user_roles' WHERE option_name = 'wp_user_roles'" );
 		$db->close();
 
 		return $db_path;
@@ -538,20 +540,27 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 	/**
 	 * A database whose tables use another prefix, like a Studio site pulled from a `wpx_` site, is
 	 * restored under the output prefix. Before, its options table became `wpx_options`, so the restore
-	 * found no site URL.
+	 * found no site URL. Its `wpx_user_roles` option is renamed too: under the old name the restored
+	 * site had no roles, and no user could be created on it as an administrator.
 	 */
 	public function test_generate_sql_detects_the_table_prefix() {
 		global $wpdb;
 
 		$db_path = $this->get_database_with_table_prefix( 'wpx_', false );
-		$result  = $this->db_importer->generate_sql( $db_path );
+		// A roles option already under the output prefix is left over from another install.
+		$db = new SQLite3( $db_path );
+		$db->exec( "INSERT INTO wpx_options (option_name, option_value) VALUES ('{$wpdb->prefix}user_roles', 'stale roles')" );
+		$db->close();
+		$result = $this->db_importer->generate_sql( $db_path );
 		unlink( $db_path );
 
 		$this->assertNotWPError( $result );
+		$this->assertStringNotContainsString( 'stale roles', $result );
 		$this->assertStringContainsString( "CREATE TABLE `{$wpdb->prefix}options`", $result );
 		$this->assertStringContainsString( "CREATE TABLE `{$wpdb->prefix}posts`", $result );
 		$this->assertStringContainsString( "'blogname','Pulled site'", $result );
 		$this->assertStringContainsString( '  UNIQUE KEY `option_name` (`option_name`)', $result );
+		$this->assertStringContainsString( "'{$wpdb->prefix}user_roles','a:", $result );
 		$this->assertStringNotContainsString( 'wpx_', $result );
 	}
 
