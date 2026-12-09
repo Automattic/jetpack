@@ -23,6 +23,7 @@ require_once JETPACK__PLUGIN_DIR . 'modules/post-by-email/abilities/class-post-b
 class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
+	const STATUS  = 'jetpack-post-by-email/get-status';
 	const CREATE  = 'jetpack-post-by-email/create-address';
 	const DELETE  = 'jetpack-post-by-email/delete-address';
 	const ADDRESS = 'sample.email@post.wordpress.com';
@@ -87,7 +88,7 @@ class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 	 * Unregister this registrar's abilities and category so each test registers them fresh.
 	 */
 	private function reset_registry_state() {
-		foreach ( array( self::CREATE, self::DELETE ) as $ability ) {
+		foreach ( array( self::STATUS, self::CREATE, self::DELETE ) as $ability ) {
 			if ( wp_has_ability( $ability ) ) {
 				wp_unregister_ability( $ability );
 			}
@@ -169,14 +170,15 @@ class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Each ability and whether repeating it gives the same result.
+	 * Each ability and its expected annotations.
 	 *
 	 * @return array[]
 	 */
 	public static function provide_abilities() {
 		return array(
-			'create-address' => array( self::CREATE, false ),
-			'delete-address' => array( self::DELETE, true ),
+			'get-status'     => array( self::STATUS, true, false, true ),
+			'create-address' => array( self::CREATE, false, true, false ),
+			'delete-address' => array( self::DELETE, false, true, true ),
 		);
 	}
 
@@ -185,11 +187,13 @@ class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 	 *
 	 * @dataProvider provide_abilities
 	 *
-	 * @param string $name       Ability name.
-	 * @param bool   $idempotent Expected idempotent annotation.
+	 * @param string $name        Ability name.
+	 * @param bool   $readonly    Expected readonly annotation.
+	 * @param bool   $destructive Expected destructive annotation.
+	 * @param bool   $idempotent  Expected idempotent annotation.
 	 */
 	#[DataProvider( 'provide_abilities' )]
-	public function test_registers_public_destructive_abilities( $name, $idempotent ) {
+	public function test_registers_public_abilities_with_true_annotations( $name, $readonly, $destructive, $idempotent ) {
 		$ability = wp_get_ability( $name );
 		$this->assertNotNull( $ability );
 		$this->assertSame( 'jetpack-post-by-email', $ability->get_category() );
@@ -197,8 +201,8 @@ class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 		$meta = $ability->get_meta();
 		$this->assertSame(
 			array(
-				'readonly'    => false,
-				'destructive' => true,
+				'readonly'    => $readonly,
+				'destructive' => $destructive,
 				'idempotent'  => $idempotent,
 			),
 			$meta['annotations']
@@ -239,8 +243,44 @@ class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 	public function test_permission( $role, $expected ) {
 		wp_set_current_user( '' === $role ? 0 : self::factory()->user->create( array( 'role' => $role ) ) );
 
+		$this->assertSame( $expected, wp_get_ability( self::STATUS )->check_permissions() );
 		$this->assertSame( $expected, wp_get_ability( self::CREATE )->check_permissions( array() ) );
 		$this->assertSame( $expected, wp_get_ability( self::DELETE )->check_permissions() );
+	}
+
+	/**
+	 * Whether the user has an address.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_address_states() {
+		return array(
+			'has an address' => array( true ),
+			'has no address' => array( false ),
+		);
+	}
+
+	/**
+	 * The status read only asks WordPress.com, and never returns the secret address.
+	 *
+	 * @dataProvider provide_address_states
+	 *
+	 * @param bool $has_address Whether the user has an address.
+	 */
+	#[DataProvider( 'provide_address_states' )]
+	public function test_get_status( $has_address ) {
+		$this->remote_answers = array( 'getPostByEmailAddress' => $has_address ? self::ADDRESS : false );
+
+		$result = wp_get_ability( self::STATUS )->execute();
+
+		$this->assertSame(
+			array(
+				'has_address' => $has_address,
+				'profile_url' => get_edit_profile_url( $this->user_id ) . '#post-by-email',
+			),
+			$result
+		);
+		$this->assertSame( array( 'getPostByEmailAddress' ), $this->remote_calls );
 	}
 
 	/**
@@ -331,6 +371,8 @@ class Post_By_Email_Abilities_Test extends WP_UnitTestCase {
 		$no_address  = array( 'getPostByEmailAddress' => false );
 
 		return array(
+			'status, user not connected'    => array( self::STATUS, false, array(), 'jetpack_post_by_email_not_connected', 403, array() ),
+			'status, WordPress.com is down' => array( self::STATUS, true, array(), 'jetpack_post_by_email_address_data_unavailable', 503, array( 'getPostByEmailAddress' ) ),
 			'create, user not connected'    => array( self::CREATE, false, array(), 'jetpack_post_by_email_not_connected', 403, array() ),
 			'delete, user not connected'    => array( self::DELETE, false, array(), 'jetpack_post_by_email_not_connected', 403, array() ),
 			'create, WordPress.com is down' => array( self::CREATE, true, array(), 'jetpack_post_by_email_address_data_unavailable', 503, array( 'getPostByEmailAddress' ) ),

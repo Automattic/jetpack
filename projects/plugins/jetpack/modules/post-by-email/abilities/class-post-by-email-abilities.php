@@ -18,8 +18,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Registers Jetpack Post by Email abilities with the WordPress Abilities API.
  *
- * Exposes two write abilities that create, replace or delete the current user's
- * Post by Email address through the same code as the buttons on their profile.
+ * Exposes a read of whether the current user has a Post by Email address, and two write abilities
+ * that create, replace or delete it through the same code as the buttons on their profile.
  */
 class Post_By_Email_Abilities extends Registrar {
 
@@ -68,6 +68,37 @@ class Post_By_Email_Abilities extends Registrar {
 		);
 
 		return array(
+			'jetpack-post-by-email/get-status'     => array(
+				'label'               => __( 'Get Post by Email status', 'jetpack' ),
+				'description'         => 'Check whether Post by Email is on, or enabled, for the current user: whether they have a secret email address they can publish posts through. Reads only the current user\'s own status and changes nothing. The address is not returned: the user sees it on their profile screen, under Post by Email. The current user must be connected to WordPress.com.',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'default'              => array(),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'has_address' => array(
+							'type'        => 'boolean',
+							'description' => 'True when the user has an address, so Post by Email is on for them.',
+						),
+						'profile_url' => array(
+							'type'        => 'string',
+							'description' => 'Link to the profile screen that shows the address to the user.',
+						),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'get_status' ),
+				'permission_callback' => array( __CLASS__, 'can_manage_address' ),
+				'meta'                => array(
+					'annotations' => array(
+						'readonly'    => true,
+						'destructive' => false,
+						'idempotent'  => true,
+					),
+				) + $meta,
+			),
 			'jetpack-post-by-email/create-address' => array(
 				'label'               => __( 'Create a Post by Email address', 'jetpack' ),
 				'description'         => 'Turn on, or enable, Post by Email for the current user by creating their secret email address; they can then publish posts by sending an email to it. A user who already has an address keeps it, unless `replace_existing` is true: then a new address replaces (regenerates, resets) it, and the old one stops working at once and cannot be restored. Acts only on the current user\'s own address. The address is not returned: the user sees it on their profile screen, under Post by Email. The current user must be connected to WordPress.com.',
@@ -144,6 +175,23 @@ class Post_By_Email_Abilities extends Registrar {
 	 */
 	public static function can_manage_address(): bool {
 		return current_user_can( 'edit_posts' ) && current_user_can( 'jetpack_admin_page' );
+	}
+
+	/**
+	 * Execute: report whether the current user has an address.
+	 *
+	 * @return array|\WP_Error
+	 */
+	public static function get_status() {
+		$has_address = self::has_address();
+		if ( is_wp_error( $has_address ) ) {
+			return $has_address;
+		}
+
+		return array(
+			'has_address' => $has_address,
+			'profile_url' => self::get_profile_url(),
+		);
 	}
 
 	/**
