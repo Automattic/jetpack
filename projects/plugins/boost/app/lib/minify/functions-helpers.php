@@ -11,6 +11,8 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Minify\Minify_JS;
 
 // Version of the rules deciding what the minify caches may hold. Bump it in any release that changes
 // those rules, or bundles built under the old rules stay in place until cleanup removes them.
+// A script-only change raises jetpack_boost_minify_list_cache_buster() instead, because raising
+// this also empties the stylesheet caches.
 const JETPACK_BOOST_MINIFY_CACHE_RULES_VERSION = 1;
 
 /**
@@ -69,9 +71,8 @@ function jetpack_boost_page_optimize_is_already_minified( $fullpath ) {
 /**
  * Whether a script's content is already minified, though its name does not say so.
  *
- * Re-minifying such a script saves almost nothing, and the bundled minifier can break it.
- * A script counts as minified when lines of 500 bytes or more hold over half its bytes, so a
- * short license comment does not change the result. Source map comment lines are not counted.
+ * Re-minifying it saves almost nothing and the bundled minifier can break it. Lines of 500+
+ * bytes must hold over half its bytes; source map comment lines are not counted.
  *
  * @since $$next-version$$
  *

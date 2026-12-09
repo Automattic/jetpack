@@ -10,9 +10,9 @@ namespace Automattic\Jetpack_Boost\Lib;
 use MatthiasMullie\Minify\JS;
 
 /**
- * Minifies JS like the bundled minifier, but keeps `else;` where `else` is a name. The bundled
- * minifier deletes every `else;`, which turns `let t=this.else;if(t){` into the invalid
- * `let t=this.if(t){`.
+ * The bundled JS minifier, keeping `else;` where `else` is a name.
+ *
+ * The parent deletes every `else;`, turning `let t=this.else;if(t){` into invalid JS.
  *
  * @since $$next-version$$
  */
