@@ -161,11 +161,12 @@
 	margin-bottom: 16px;
 }
 
-.jetpack-sso-form-display #nav {
+/* These sit outside #loginform, so check the body for the SSO block. */
+.jetpack-sso-form-display:has(:where(#jetpack-sso-wrap)) #nav {
 	display: none;
 }
 
-.jetpack-sso-form-display #backtoblog {
+.jetpack-sso-form-display:has(:where(#jetpack-sso-wrap)) #backtoblog {
 	margin: 24px 0 0;
 }
 
