@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Line Chart: Fix a crash when the series change while a tooltip is open, and close a pointer tooltip that shows a replaced series.
+Fix a line chart crash when the series change while a tooltip is open, and close a line or area chart's pointer tooltip when its series is replaced.
