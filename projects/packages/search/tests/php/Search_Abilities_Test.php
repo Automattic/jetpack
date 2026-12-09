@@ -190,6 +190,16 @@ class Search_Abilities_Test extends Search_TestCase {
 		$this->assertSame( $changed, $result['changed'] );
 	}
 
+	public function test_update_settings_lists_ai_answers_turned_off_while_jetpack_ai_is_off(): void {
+		update_option( 'jetpack_search_ai_answers_enabled', true );
+		add_filter( 'jetpack_ai_enabled', '__return_false' );
+
+		$result = self::execute_ability( 'jetpack-search/update-settings', array( 'ai_answers_enabled' => false ) );
+
+		$this->assertFalse( AI_Answers::is_saved_on() );
+		$this->assertSame( array( 'ai_answers_enabled' ), $result['changed'] );
+	}
+
 	public static function provide_refused_updates(): array {
 		return array(
 			'AI answers with inline'            => array(

@@ -199,7 +199,7 @@ class Search_Abilities extends Registrar {
 						'changed'  => array(
 							'type'        => 'array',
 							'items'       => array( 'type' => 'string' ),
-							'description' => 'Settings whose value changed. Empty when nothing changed.',
+							'description' => 'Settings whose saved value changed. Empty when nothing changed.',
 						),
 					),
 				),
@@ -208,7 +208,8 @@ class Search_Abilities extends Registrar {
 				'meta'                => array(
 					'annotations'  => array(
 						'readonly'      => false,
-						'destructive'   => false,
+						// Turning Search off moves its widgets to Inactive widgets, and turning it on doesn't put them back.
+						'destructive'   => true,
 						'idempotent'    => true,
 						'openWorldHint' => false,
 					),
@@ -286,7 +287,7 @@ class Search_Abilities extends Registrar {
 			}
 		}
 
-		$before = self::read_values( $controller );
+		$before = self::read_values( $controller, true );
 
 		// The handler refuses `experience` alongside other settings, so send it first, on its own.
 		$batches = array();
@@ -303,10 +304,9 @@ class Search_Abilities extends Registrar {
 			}
 		}
 
-		$after = self::read_values( $controller );
 		return array(
-			'settings' => self::with_availability( $after, $controller->plan ),
-			'changed'  => array_keys( array_diff_assoc( $after, $before ) ),
+			'settings' => self::with_availability( self::read_values( $controller ), $controller->plan ),
+			'changed'  => array_keys( array_diff_assoc( self::read_values( $controller, true ), $before ) ),
 		);
 	}
 
@@ -336,11 +336,15 @@ class Search_Abilities extends Registrar {
 	 * Read the dashboard settings the abilities return from the dashboard's handler.
 	 *
 	 * @param REST_Controller $controller Search REST controller.
+	 * @param bool            $saved      Report AI answers as saved, not as shown, which also needs Jetpack AI and a paid plan.
 	 * @return array
 	 */
-	private static function read_values( REST_Controller $controller ): array {
+	private static function read_values( REST_Controller $controller, bool $saved = false ): array {
 		$settings = $controller->get_settings()->get_data();
-		$values   = array();
+		if ( $saved ) {
+			$settings['ai_answers_enabled'] = $settings['ai_answers_saved'];
+		}
+		$values = array();
 		foreach ( self::SETTINGS as $key ) {
 			$values[ $key ] = $settings[ $key ];
 		}
