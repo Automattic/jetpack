@@ -1473,7 +1473,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 	 * Covers control characters, bytes that aren't valid UTF-8 (e.g. a Latin-1 file name) and U+FFFE/U+FFFF.
 	 * Valid UTF-8 is kept as is. Stripping or scrubbing these instead would point the URL at a missing file.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param string|false $url URL to encode.
 	 * @return string

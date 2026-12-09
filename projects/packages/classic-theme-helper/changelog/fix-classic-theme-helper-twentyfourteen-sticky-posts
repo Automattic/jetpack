@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Twenty Fourteen: Prevent a fatal error in Featured Content when the sticky posts option is corrupted.

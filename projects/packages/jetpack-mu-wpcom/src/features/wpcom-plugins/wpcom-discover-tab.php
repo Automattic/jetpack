@@ -4,7 +4,8 @@
  *
  * Short sections of plugin cards: premium plugins, collections, WordPress.com's favorites and popular
  * plugins. The cards are core's, drawn by the same list table as every other tab, so they install,
- * upgrade and open their details as they do there. With the tab comes an upgrade banner on every tab.
+ * upgrade and open their details as they do there. With the tab comes an upgrade banner on every tab,
+ * and WordPress.com's favorites at the top of the Featured tab.
  *
  * @package automattic/jetpack-mu-wpcom
  */
@@ -369,26 +370,15 @@ function wpcom_discover_marketplace_product( $slug ) {
 }
 
 /**
- * The cards each section shows, in order. A section with nothing to show is left out.
+ * Cards for lists of slugs, in their order. Slugs neither the catalog nor the Plugin Directory knows are left out.
  *
  * Marketplace products are drawn from the catalog, so they get its prices and Purchase buttons,
  * and everything else from the Plugin Directory, in a single request.
  *
- * @return array<string, array[]> Card data, keyed by section.
+ * @param array<string, string[]> $lists Plugin and product slugs, keyed by list.
+ * @return array<string, array[]> Card data, keyed as the lists are.
  */
-function wpcom_discover_section_cards() {
-	$sections    = wpcom_discover_sections();
-	$collections = wpcom_discover_collections();
-	$featured    = array_slice( wpcom_discover_featured_slugs(), 0, WPCOM_DISCOVER_SECTION_SIZE );
-
-	$lists = array(
-		'premium'      => array_slice( array_keys( Marketplace_Catalog::get_products() ), 0, WPCOM_DISCOVER_SECTION_SIZE ),
-		'monetization' => $collections['monetization'],
-		'featured'     => $featured,
-		'business'     => $collections['business'],
-		'ecommerce'    => $collections['ecommerce'],
-	);
-
+function wpcom_discover_cards( array $lists ) {
 	$wporg = array();
 	foreach ( $lists as $slugs ) {
 		foreach ( $slugs as $slug ) {
@@ -400,19 +390,42 @@ function wpcom_discover_section_cards() {
 	$wporg = wpcom_discover_wporg_plugins( $wporg );
 
 	$cards = array();
-	foreach ( $lists as $section => $slugs ) {
-		$cards[ $section ] = array();
+	foreach ( $lists as $key => $slugs ) {
+		$cards[ $key ] = array();
 
 		foreach ( $slugs as $slug ) {
 			$product = wpcom_discover_marketplace_product( $slug );
 
 			if ( null !== $product ) {
-				$cards[ $section ][] = wpcom_marketplace_for_core( $product );
+				$cards[ $key ][] = wpcom_marketplace_for_core( $product );
 			} elseif ( isset( $wporg[ $slug ] ) ) {
-				$cards[ $section ][] = $wporg[ $slug ];
+				$cards[ $key ][] = $wporg[ $slug ];
 			}
 		}
 	}
+
+	return $cards;
+}
+
+/**
+ * The cards each section shows, in order. A section with nothing to show is left out.
+ *
+ * @return array<string, array[]> Card data, keyed by section.
+ */
+function wpcom_discover_section_cards() {
+	$sections    = wpcom_discover_sections();
+	$collections = wpcom_discover_collections();
+	$featured    = array_slice( wpcom_discover_featured_slugs(), 0, WPCOM_DISCOVER_SECTION_SIZE );
+
+	$cards = wpcom_discover_cards(
+		array(
+			'premium'      => array_slice( array_keys( Marketplace_Catalog::get_products() ), 0, WPCOM_DISCOVER_SECTION_SIZE ),
+			'monetization' => $collections['monetization'],
+			'featured'     => $featured,
+			'business'     => $collections['business'],
+			'ecommerce'    => $collections['ecommerce'],
+		)
+	);
 
 	// Calypso keeps the popular plugins already shown among the favorites out of this section.
 	$cards['popular'] = array_slice(
@@ -436,6 +449,50 @@ function wpcom_discover_section_cards() {
 	}
 
 	return $ordered;
+}
+
+/**
+ * Hooks WordPress.com's favorites into the Featured tab, on the Add Plugins screen only.
+ *
+ * @param WP_Screen $screen The current screen.
+ * @return void
+ */
+function wpcom_discover_featured_start( $screen ) {
+	if ( ! isset( $screen->base ) || 'plugin-install' !== $screen->base || ! wpcom_discover_tab_enabled() ) {
+		return;
+	}
+
+	add_filter( 'plugins_api_result', 'wpcom_discover_splice_featured', 10, 3 );
+}
+add_action( 'current_screen', 'wpcom_discover_featured_start' );
+
+/**
+ * Lists WordPress.com's favorites first on the Featured tab, then WordPress.org's picks that aren't among them.
+ *
+ * First page only, as Marketplace cards only get their buttons there (see wpcom_marketplace_cards_start()).
+ *
+ * @param object|WP_Error $result Plugin API response.
+ * @param string          $action Plugin API action.
+ * @param object          $args   Plugin API arguments.
+ * @return object|WP_Error
+ */
+function wpcom_discover_splice_featured( $result, $action, $args ) {
+	if ( 'query_plugins' !== $action || ! is_object( $result ) || is_wp_error( $result ) || ! isset( $result->plugins ) ) {
+		return $result;
+	}
+
+	if ( ! is_object( $args ) || 'featured' !== ( $args->browse ?? '' ) || (int) ( $args->page ?? 1 ) > 1 ) {
+		return $result;
+	}
+
+	$ours = wpcom_discover_cards( array( 'featured' => wpcom_discover_featured_slugs() ) )['featured'];
+	if ( array() === $ours ) {
+		return $result;
+	}
+
+	$result->plugins = array_merge( $ours, wpcom_marketplace_without_slugs( $result->plugins, array_column( $ours, 'slug' ) ) );
+
+	return $result;
 }
 
 /**

@@ -1,0 +1,4 @@
+Significance: minor
+Type: fixed
+
+WooCommerce Analytics: Sync order stats as WooCommerce stores them, including refund statuses and changes made through the order stats filter.

@@ -1461,28 +1461,32 @@ describe( 'Stats query factories', () => {
 		} );
 	} );
 
-	// The endpoint's `end` is exclusive. Days go out as the site's own; hours go
-	// out as the UTC days around the site's window, from the raw table.
+	// The endpoint's `end` is exclusive, and it counts both on the site's clock.
 	it.each( [
-		[ 'day', 'rollup', '2026-11-01' ],
-		[ 'hour', 'raw', '2026-10-31' ],
-	] as const )( 'asks for edge requests by %s from the %s table', ( granularity, table, start ) => {
-		const query = statsEdgeBotRequestsQuery( {
-			from: '2026-11-01T00:00:00+08:00',
-			to: '2026-11-07T23:59:59+08:00',
-			interval: 'day',
-			period: granularity,
-		} );
+		[ 'day', 'rollup', 'Asia/Taipei', '+08:00', '+08:00' ],
+		[ 'hour', 'raw', 'Asia/Taipei', '+08:00', '+08:00' ],
+		[ 'hour', 'raw', 'America/New_York', '-04:00', '-05:00' ],
+	] as const )(
+		"asks for edge requests by %s from the %s table, in %s's days",
+		( granularity, table, timezone, fromOffset, toOffset ) => {
+			const query = statsEdgeBotRequestsQuery( {
+				from: `2026-11-01T00:00:00${ fromOffset }`,
+				to: `2026-11-07T23:59:59${ toOffset }`,
+				interval: 'day',
+				period: granularity,
+				timezone,
+			} );
 
-		expect( query.queryKey[ 3 ] ).toBe( 'stats/ua-queries' );
-		expect( query.queryKey[ 5 ] ).toEqual( {
-			template: 'edge-bot-requests',
-			start,
-			end: '2026-11-08',
-			granularity,
-			table,
-		} );
-	} );
+			expect( query.queryKey[ 3 ] ).toBe( 'stats/ua-queries' );
+			expect( query.queryKey[ 5 ] ).toEqual( {
+				template: 'edge-bot-requests',
+				start: '2026-11-01',
+				end: '2026-11-08',
+				granularity,
+				table,
+			} );
+		}
+	);
 
 	it.each( [
 		[ 'edge-bot-requests', statsEdgeBotRequestsQuery ],

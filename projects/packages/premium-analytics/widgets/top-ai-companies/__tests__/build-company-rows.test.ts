@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { buildCompanyRows } from '../build-company-rows';
+import { buildCompanyRows, buildOtherCompaniesRow } from '../build-company-rows';
 import type { StatsAiCompanyComparison } from '@jetpack-premium-analytics/data';
 
 function company(
@@ -26,42 +26,64 @@ function company(
 }
 
 describe( 'buildCompanyRows', () => {
-	it( 'lists every company, each opening onto its bots, when they fit', () => {
+	it( 'lists every company, each opening onto its bots', () => {
 		const rows = buildCompanyRows(
 			[ company( 'OpenAI', 40, { blocked: 6 } ), company( 'Anthropic', 25 ) ],
-			4,
-			{}
-		);
-
-		expect( rows.map( row => [ row.label, row.value ] ) ).toEqual( [
-			[ 'OpenAI', 40 ],
-			[ 'Anthropic', 25 ],
-		] );
-		expect( rows[ 0 ].children ).toEqual( [
-			{ id: 'openai/OpenAIBot', label: 'OpenAIBot', value: 40, figures: { blocked: { value: 6 } } },
-		] );
-	} );
-
-	it( 'folds the companies past the limit into one row and keeps the ownerless bots last', () => {
-		const rows = buildCompanyRows(
-			[
-				company( 'OpenAI', 40, { blocked: 6 } ),
-				company( 'Anthropic', 25 ),
-				company( 'Unknown', 9, { blocked: 1 } ),
-				company( 'Meta', 8, { blocked: 3 } ),
-				company( 'Amazon', 2, { blocked: 5 } ),
-			],
-			4,
 			{}
 		);
 
 		expect( rows.map( row => [ row.label, row.value, row.figures?.blocked?.value ] ) ).toEqual( [
 			[ 'OpenAI', 40, 6 ],
 			[ 'Anthropic', 25, 0 ],
-			[ 'Other companies', 10, 8 ],
-			[ 'Unattributed', 9, 1 ],
 		] );
-		expect( rows[ 2 ].children?.map( row => row.label ) ).toEqual( [ 'Meta', 'Amazon' ] );
+		expect( rows[ 0 ].childrenLabel ).toBe( 'Bots' );
+		expect( rows[ 0 ].children ).toEqual( [
+			{ id: 'openai/OpenAIBot', label: 'OpenAIBot', value: 40, figures: { blocked: { value: 6 } } },
+		] );
+	} );
+
+	it( 'moves the ownerless bots last and pins them there', () => {
+		const rows = buildCompanyRows(
+			[ company( 'OpenAI', 40 ), company( 'Unknown', 30 ), company( 'Anthropic', 25 ) ],
+			{}
+		);
+
+		expect( rows.map( row => [ row.label, row.pinned ] ) ).toEqual( [
+			[ 'OpenAI', undefined ],
+			[ 'Anthropic', undefined ],
+			[ 'Unattributed', 'end' ],
+		] );
+	} );
+} );
+
+describe( 'buildOtherCompaniesRow', () => {
+	it( 'sums the companies it folds and opens onto them, headed Companies', () => {
+		const row = buildOtherCompaniesRow(
+			buildCompanyRows(
+				[ company( 'Meta', 8, { blocked: 3 } ), company( 'Amazon', 2, { blocked: 5 } ) ],
+				{}
+			)
+		);
+
+		expect( [ row.label, row.value, row.figures?.blocked?.value ] ).toEqual( [
+			'Other companies',
+			10,
+			8,
+		] );
+		expect( row.childrenLabel ).toBe( 'Companies' );
+		expect( row.children?.map( child => child.label ) ).toEqual( [ 'Meta', 'Amazon' ] );
+	} );
+
+	it( 'unpins the ownerless bots it folds, so they do not hold the end of the opened list', () => {
+		const row = buildOtherCompaniesRow(
+			buildCompanyRows( [ company( 'Meta', 8 ), company( 'Unknown', 4 ) ], {} )
+		);
+
+		expect( row.value ).toBe( 12 );
+		expect( row.children?.map( child => [ child.label, child.pinned ] ) ).toEqual( [
+			[ 'Meta', undefined ],
+			[ 'Unattributed', undefined ],
+		] );
 	} );
 
 	it.each( [
@@ -74,40 +96,21 @@ describe( 'buildCompanyRows', () => {
 			undefined,
 		],
 	] )( '%s', ( _, metaPrevious, metaPreviousBlocked, otherPrevious, otherPreviousBlocked ) => {
-		const rows = buildCompanyRows(
-			[
-				company( 'OpenAI', 40, { previousValue: 20 } ),
-				company( 'Anthropic', 25, { previousValue: 25 } ),
-				company( 'Meta', 8, {
-					previousValue: metaPrevious,
-					previousBlocked: metaPreviousBlocked,
-				} ),
-				company( 'Amazon', 2 ),
-			],
-			3,
-			{}
+		const row = buildOtherCompaniesRow(
+			buildCompanyRows(
+				[
+					company( 'Meta', 8, {
+						previousValue: metaPrevious,
+						previousBlocked: metaPreviousBlocked,
+					} ),
+					company( 'Amazon', 2 ),
+				],
+				{}
+			)
 		);
 
-		expect( rows[ 2 ].id ).toBe( 'other-companies' );
-		expect( rows[ 2 ].previousValue ).toBe( otherPrevious );
-		expect( rows[ 2 ].figures?.blocked?.previousValue ).toBe( otherPreviousBlocked );
-	} );
-
-	it( 'heads the bots of a company Bots, and the companies of the folded row Companies', () => {
-		const rows = buildCompanyRows(
-			Array.from( { length: 12 }, ( _, index ) =>
-				company( `Company ${ index }`, 120 - index, { blocked: index } )
-			),
-			10,
-			{}
-		);
-
-		expect( rows[ 0 ].childrenLabel ).toBe( 'Bots' );
-		expect( rows[ 0 ].figures ).toEqual( { blocked: { value: 0 } } );
-		expect( rows[ 1 ].figures ).toEqual( { blocked: { value: 1 } } );
-		expect( rows[ 9 ].id ).toBe( 'other-companies' );
-		expect( rows[ 9 ].figures ).toEqual( { blocked: { value: 9 + 10 + 11 } } );
-		expect( rows[ 9 ].childrenLabel ).toBe( 'Companies' );
-		expect( rows[ 9 ].children?.[ 0 ].childrenLabel ).toBe( 'Bots' );
+		expect( row.previousValue ).toBe( otherPrevious );
+		expect( row.figures?.blocked?.previousValue ).toBe( otherPreviousBlocked );
+		expect( row.childrenHaveComparison ).toBe( otherPrevious !== undefined );
 	} );
 } );

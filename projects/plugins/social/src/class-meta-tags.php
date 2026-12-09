@@ -221,7 +221,7 @@ class Meta_Tags {
 		 * (55 words or the localized equivalent).
 		 * This limit can be customized with the wp_trim_words filter.
 		 */
-		$description = wp_trim_words( $description );
+		$description = $this->drop_entity_split_by_wordpress( wp_trim_words( $description ) );
 
 		// Let's set a default if we have no text by now.
 		if ( empty( $description ) ) {
@@ -237,39 +237,48 @@ class Meta_Tags {
 		$description_length = 197;
 		$description        = mb_strimwidth( $description, 0, $description_length, '…' );
 
+		// Drop an HTML entity cut off by this trim too (e.g. "&#821…"), so it isn't escaped into visible text later.
+		$description = preg_replace( '/&#?[a-zA-Z0-9]*…$/', '…', $description );
+
 		return $description;
+	}
+
+	/**
+	 * Drops what's left of an HTML entity (e.g. "&#821") that wp_trim_words() cut in half.
+	 *
+	 * That only happens in languages where it counts characters instead of words.
+	 *
+	 * @param string $text Text shortened by wp_trim_words().
+	 * @return string
+	 */
+	private function drop_entity_split_by_wordpress( $text ) {
+		if ( ! str_starts_with( wp_get_word_count_type(), 'characters' ) ) {
+			return $text;
+		}
+
+		return preg_replace( '/&(?!#?[a-zA-Z0-9]+;)#?[a-zA-Z0-9]*/', '', $text );
 	}
 
 	/**
 	 * To set a custom OG:title for social notes.
 	 */
 	public function get_og_title_for_social_notes() {
-		$text     = wp_strip_all_tags( get_the_excerpt() );
+		$text     = $this->drop_entity_split_by_wordpress( wp_strip_all_tags( get_the_excerpt() ) );
 		$length   = 55;
 		$ellipsis = "\u{2026}";
 
-		if ( strlen( $text ) <= $length ) {
+		if ( mb_strlen( $text ) <= $length ) {
 			return $text;
 		}
 
-		$words   = str_word_count( $text, 2 );
-		$indices = array_keys( $words );
-
-		// There is only one word, or the first word plus initial non-word characters, is longer than 55 characters.
-		if ( count( $indices ) === 1 || $indices[0] + strlen( $words[ $indices[0] ] ) > $length ) {
-			return substr( $text, 0, $length ) . $ellipsis;
+		// Cut after the last word that fits, or mid-word if that would keep less than half of the allowed length.
+		$title = mb_substr( $text, 0, $length );
+		if ( preg_match( '/^.{' . intdiv( $length, 2 ) . ',' . $length . '}(?<!\s)(?=\s)/us', $text, $matches ) ) {
+			$title = $matches[0];
 		}
 
-		$substring_index = 0;
-		foreach ( $indices as $current_index ) {
-			$current_length = $current_index + strlen( $words[ $current_index ] );
-			if ( $current_length > $length ) {
-				$substring_index = $current_index - 1;
-				break;
-			}
-			$substring_index = $current_length;
-		}
-		return substr( $text, 0, $substring_index ) . $ellipsis;
+		// Drop an HTML entity cut off here (e.g. "&#821"), so it isn't escaped into visible text later.
+		return preg_replace( '/&#?[a-zA-Z0-9]*$/', '', $title ) . $ellipsis;
 	}
 
 	/**
