@@ -215,7 +215,7 @@ The test file lives at:
 - Plugin context: `projects/plugins/jetpack/tests/php/src/<Name>_Abilities_Test.php` (extends `WP_UnitTestCase`, uses `WP_UnitTestCase_Fix` trait + `#[CoversClass]` attribute).
 - Package context: `projects/packages/<pkg>/tests/php/abilities/<Name>AbilitiesTest.php` (extends `PHPUnit\Framework\TestCase`, uses Brain Monkey + Mockery).
 
-The Jetpack plugin's test bootstrap returns `false` from `jetpack_wp_abilities_enabled` (`tests/php/bootstrap.php`), so turn the filter on in `set_up()` before calling `init()`, as `references/test-templates.md` does.
+The Jetpack plugin's test bootstrap returns `false` from `jetpack_wp_abilities_enabled` (`tests/php/bootstrap.php`), so turn the filter on in `set_up()` before calling `init()`, as `references/test-templates.md` does. For Case A, also `require_once` the abilities file (or the module file) at the top of the test: `modules/` isn't autoloaded, and `composer dump-autoload` won't find it.
 
 Required coverage:
 

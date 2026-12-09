@@ -268,13 +268,15 @@ class <Name>_Abilities extends Registrar {
 		if ( ! isset( $input['id'] ) || ! is_string( $input['id'] ) || '' === $input['id'] ) {
 			return new \WP_Error(
 				'jetpack_<name>_missing_id',
-				__( 'A <object> id is required.', 'jetpack' )
+				__( 'A <object> id is required.', 'jetpack' ),
+				array( 'status' => 400 )
 			);
 		}
 		if ( ! isset( $input['status'] ) || ! is_string( $input['status'] ) ) {
 			return new \WP_Error(
 				'jetpack_<name>_missing_status',
-				__( 'A desired status is required.', 'jetpack' )
+				__( 'A desired status is required.', 'jetpack' ),
+				array( 'status' => 400 )
 			);
 		}
 
@@ -285,7 +287,8 @@ class <Name>_Abilities extends Registrar {
 		if ( null === $current ) {
 			return new \WP_Error(
 				'jetpack_<name>_invalid_id',
-				__( 'Unknown <object>.', 'jetpack' )
+				__( 'Unknown <object>.', 'jetpack' ),
+				array( 'status' => 404 )
 			);
 		}
 
