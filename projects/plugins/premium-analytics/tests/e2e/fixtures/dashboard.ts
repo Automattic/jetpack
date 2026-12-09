@@ -137,7 +137,7 @@ export class Dashboard {
 		page.on( 'response', response => {
 			const type = response.request().resourceType();
 			const url = decodeURIComponent( response.url() );
-			// The opted-out case expects a 403 page, and a broken page fails the specs' own assertions.
+			// The opted-out case expects a 403 or 404 page, and a broken page fails the specs' own assertions.
 			if ( type === 'document' || ! isOwn( url ) ) {
 				return;
 			}

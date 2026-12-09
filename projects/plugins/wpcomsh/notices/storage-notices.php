@@ -6,6 +6,25 @@
  */
 
 /**
+ * Appends a note that VideoPress videos don't count toward the upload limit, when VideoPress is active.
+ *
+ * @param string $message The storage usage message.
+ *
+ * @return string
+ */
+function wpcomsh_add_videopress_storage_note( $message ) {
+	if (
+		! class_exists( 'Jetpack' )
+		|| ! Jetpack::is_module_active( 'videopress' )
+		|| ! wpcom_site_has_feature( WPCOM_Features::VIDEOPRESS )
+	) {
+		return $message;
+	}
+
+	return $message . ' ' . __( 'Videos uploaded to VideoPress don’t count toward this limit.', 'wpcomsh' );
+}
+
+/**
  * Adds an admin notice if the site's space_used is 95% or higher of its space_quota.
  */
 function wpcomsh_storage_notices() {
@@ -47,6 +66,7 @@ function wpcomsh_storage_notices() {
 		size_format( $space_quota, 1 ),
 		number_format_i18n( ( $space_used / $space_quota ) * 100.0 )
 	);
+	$message = wpcomsh_add_videopress_storage_note( $message );
 
 	printf(
 		'<div class="notice notice-%s">
@@ -87,6 +107,7 @@ function wpcomsh_display_disk_space_usage() {
 		size_format( $space_quota, 1 ),
 		number_format_i18n( ( $space_used / $space_quota ) * 100.0 )
 	);
+	$message = wpcomsh_add_videopress_storage_note( $message );
 
 	printf( '<p>%s</p>', wp_kses_post( $message ) );
 }
