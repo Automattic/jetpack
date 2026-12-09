@@ -241,10 +241,10 @@ The date controls read it through `useReportScope()`; absent where the host appl
 
 Turns a `ReportDataPolicy` into a `StatsDatePolicy`, so the date controls and
 `applyStatsDatePolicy()` read a declared policy as they read the plan's. Its fallback preset is
-the longest of the last 365, 90, 30 or 7 days the history still shows, else today. See
+the longest of the last 365, 90, 30 or 7 days the period still allows, else today. See
 [Report data policy](../../docs/report-data-policy.md).
 
-- `policy`: `ReportDataPolicy | null | undefined` - What the data offers; none sets no limit
+- `policy`: `ReportDataPolicy | null | undefined` - What the data allows; none sets no limit
 - `timeZone`: `string` - The site's reporting timezone
 
 **Returns:** `StatsDatePolicy`
@@ -255,7 +255,7 @@ Turns a date policy into what `ReportScopeProvider` takes: the `dateLimits` and
 `offersComparison` that reflect it.
 
 - `datePolicy`: `StatsDatePolicy`
-- `upsell`: `{ history?, intervals? }` - The `DateLimitUpsellCopy` beside the locked periods and the locked intervals
+- `upsell`: `{ period?, intervals? }` - The `DateLimitUpsellCopy` beside the locked periods and the locked intervals
 
 **Returns:** `{ dateLimits?, offersComparison }`
 
@@ -389,4 +389,4 @@ This package exports the following public API:
 - `DateLimitFeature` - The Stats gate a date limit comes from
 - `DateLimits` - The date limits a report scope declares to its controls
 - `DateLimitUpsellCopy` - The copy, links and upgrade callback of an upsell beside locked date options
-- `ReportDataPolicy` - What the data of a report offers: its history, its intervals and its comparison
+- `ReportDataPolicy` - What the data of a report allows: its period, its intervals and its comparison

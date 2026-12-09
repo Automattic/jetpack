@@ -1,6 +1,6 @@
 # Report data policy
 
-A report data policy says what the data of a report offers: how far back it goes, which intervals it groups by, and whether two periods compare.
+A report data policy says what the data of a report allows: the days it can be analyzed for, the intervals it groups by, and whether two periods compare.
 
 A consumer declares it. The dashboard reflects it in its UI.
 
@@ -12,15 +12,43 @@ The policy does not protect the data. The endpoint that serves the report enforc
 
 ## What a policy says
 
-| Key                 | Says                                                              |
-| ------------------- | ----------------------------------------------------------------- |
-| `history.days`      | How many days of data there are, today included.                  |
-| `intervals.locked`  | The intervals withheld, among `week`, `month`, `quarter`, `year`. |
-| `comparison: false` | Two periods do not compare.                                       |
+Each key names one dimension of the data, and its value is what that dimension allows. A key left out sets no limit, and so does no policy at all.
 
-A key left out sets no limit, and so does no policy at all.
+| Key          | Says                              | Value                                                           |
+| ------------ | --------------------------------- | --------------------------------------------------------------- |
+| `period`     | The days that can be analyzed.    | One ISO 8601 value, or a list of them.                          |
+| `intervals`  | The intervals the data groups by. | A list among `hour`, `day`, `week`, `month`, `quarter`, `year`. |
+| `comparison` | Whether two periods compare.      | `false`, when they do not.                                      |
 
-The keys name the data, not a control. A surface reflects a key in the way that fits it, and the section below is how the date controls do.
+Whatever a reader asks for has to lie within what the policy allows. A comparison period is a period too, so `period` holds for it as for the one it is compared with.
+
+The keys name the data, not a control. A surface reflects a key in the way that fits it, and a section below is how the date controls do.
+
+### The period
+
+| Value                   | Allows                                  |
+| ----------------------- | --------------------------------------- |
+| `P30D`                  | The last 30 days, today included.       |
+| `P12M`                  | The last 12 months, today included.     |
+| `2025`                  | The year 2025.                          |
+| `2025-03`               | March 2025.                             |
+| `2025-01-10/2025-02-20` | From one day to another, both included. |
+| `2026-03-15/..`         | From a day on.                          |
+| `../2025-12-31`         | Up to a day.                            |
+
+A day is a day of the site, in its timezone. A year or a month stands for all of its days, as a value and as either end of a range. A list allows the days of any of its values.
+
+### What the client reads
+
+The client parses no ISO 8601. It reads `period` resolved into windows of site days, which is the `ReportDataPolicy` of the data package.
+
+| Declared        | Resolved                                   |
+| --------------- | ------------------------------------------ |
+| `P30D`          | `{ last: { days: 30 } }`                   |
+| `2025`          | `{ from: '2025-01-01', to: '2025-12-31' }` |
+| `2026-03-15/..` | `{ from: '2026-03-15' }`                   |
+
+A `last` window ends today, so the client works out its first day, and does it again when the site's day changes.
 
 ## How the UI reflects it
 
@@ -28,15 +56,15 @@ The keys name the data, not a control. A surface reflects a key in the way that 
 
 `reportScopeFromDatePolicy()` turns it into what `ReportScopeProvider` takes. The controls under that provider read the scope, as they do for any other limit.
 
-| Key          | Under the provider                                                                               |
-| ------------ | ------------------------------------------------------------------------------------------------ |
-| `history`    | The period menu locks the periods that start before the first day, and the calendar stops at it. |
-| `intervals`  | The interval menu locks those intervals, where the surface draws one. A report page draws none.  |
-| `comparison` | The date control offers no comparison.                                                           |
+| Key          | Under the provider                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `period`     | The period menu locks the periods that start before its first day, the calendar stops at that day, and no comparison is offered.                 |
+| `intervals`  | The interval menu locks `week`, `month`, `quarter` or `year` when the list leaves it out, where the surface draws one. A report page draws none. |
+| `comparison` | The date control offers no comparison.                                                                                                           |
 
-`applyStatsDatePolicy()` keeps the report params within it. A period that starts before the first day moves to the longest of the last 365, 90, 30 or 7 days the history still shows, else to today, and a withheld comparison is dropped.
+`applyStatsDatePolicy()` keeps the report params within it. A period that starts before the first day moves to the longest of the last 365, 90, 30 or 7 days the policy still allows, else to today, and a withheld comparison is dropped.
 
-The CSV export has no key of its own. It exports the period on screen, so `history` reaches it through the period.
+The CSV export has no key of its own. It exports the period on screen, so `period` reaches it through that one.
 
 ## How far a policy reaches
 
@@ -46,18 +74,20 @@ An inner provider replaces the outer one. The two are not merged.
 
 ## The upsell copy
 
-The copy beside the locked options is not part of the policy, because it says how a limit is presented and not what the data offers. It is the second argument of `reportScopeFromDatePolicy()`, with one entry per key that locks options: `history` and `intervals`.
+The copy beside the locked options is not part of the policy, because it says how a limit is presented and not what the data allows. It is where a consumer tells the reader why the limit is there, under the key it speaks for: `period` or `intervals`.
+
+It is the second argument of `reportScopeFromDatePolicy()`. A key with no copy shows its limit and no message.
 
 ## Example
 
 A consumer that reads its own feature, and mounts a report under the policy it gets from it:
 
 ```tsx
-const policy: ReportDataPolicy = hasFullHistory ? {} : { history: { days: 30 }, comparison: false };
+const policy: ReportDataPolicy = hasFullHistory ? {} : { period: [ { last: { days: 30 } } ] };
 
 const datePolicy = datePolicyFromDataPolicy( policy, reportingTimeZone() );
 const scope = reportScopeFromDatePolicy( datePolicy, {
-	history: { description, supportUrl, upgradeUrl },
+	period: { description, supportUrl, upgradeUrl },
 } );
 
 return <ReportScopeProvider { ...scope }>{ children }</ReportScopeProvider>;
