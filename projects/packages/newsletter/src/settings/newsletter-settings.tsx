@@ -405,11 +405,6 @@ export function NewsletterSettingsBody( {
 			handleAutoSave( updates, __( 'Email byline saved', 'jetpack-newsletter' ) ),
 		[ handleAutoSave ]
 	);
-	const autoSaveFormRules = useCallback(
-		( updates: Partial< NewsletterSettings > ) =>
-			handleAutoSave( updates, __( 'Rules saved', 'jetpack-newsletter' ) ),
-		[ handleAutoSave ]
-	);
 	const autoSaveReplyToSettings = useCallback(
 		( updates: Partial< NewsletterSettings > ) =>
 			handleAutoSave( updates, __( 'Reply-to settings saved', 'jetpack-newsletter' ) ),
@@ -469,33 +464,49 @@ export function NewsletterSettingsBody( {
 		setSubscriptionChanges( prev => ( { ...prev, ...updates } ) );
 	}, [] );
 
-	// Save subscription settings.
-	const saveSubscriptionSettings = useCallback( () => {
-		if ( ! data ) {
-			return;
-		}
+	// Save subscription settings, with any updates staged alongside them.
+	const saveSubscriptions = useCallback(
+		( updates: Partial< NewsletterSettings > = {} ) => {
+			if ( ! data ) {
+				return;
+			}
 
-		setIsSavingSubscriptions( true );
+			const submitted = { ...subscriptionChanges, ...updates };
+			setData( prev => ( { ...prev, ...updates } ) );
+			setSubscriptionChanges( submitted );
+			setIsSavingSubscriptions( true );
 
-		updateSettings( subscriptionChanges )
-			.then( () => {
-				// Advance the saved baseline so each placement's "Preview and edit"
-				// link reflects the just-saved enabled state.
-				setSavedData( prev => ( { ...prev, ...subscriptionChanges } ) );
-				setSubscriptionChanges( {} );
-				createSuccessNotice( __( 'Subscription settings saved', 'jetpack-newsletter' ) );
-			} )
-			.catch( ( err: Error ) => {
-				// eslint-disable-next-line no-console
-				console.error( 'Newsletter subscription settings save error:', err );
-				createErrorNotice(
-					err.message || __( 'Failed to save subscription settings', 'jetpack-newsletter' )
-				);
-			} )
-			.finally( () => {
-				setIsSavingSubscriptions( false );
-			} );
-	}, [ createErrorNotice, createSuccessNotice, subscriptionChanges, data ] );
+			updateSettings( submitted )
+				.then( () => {
+					// Advance the saved baseline so each placement's "Preview and edit"
+					// link reflects the just-saved enabled state.
+					setSavedData( prev => ( { ...prev, ...submitted } ) );
+					// Keep changes made while the request was out.
+					setSubscriptionChanges( current => {
+						const pending = { ...current };
+						for ( const key of Object.keys( submitted ) as Array< keyof NewsletterSettings > ) {
+							if ( current[ key ] === submitted[ key ] ) {
+								delete pending[ key ];
+							}
+						}
+						return pending;
+					} );
+					createSuccessNotice( __( 'Subscription settings saved', 'jetpack-newsletter' ) );
+				} )
+				.catch( ( err: Error ) => {
+					// eslint-disable-next-line no-console
+					console.error( 'Newsletter subscription settings save error:', err );
+					createErrorNotice(
+						err.message || __( 'Failed to save subscription settings', 'jetpack-newsletter' )
+					);
+				} )
+				.finally( () => {
+					setIsSavingSubscriptions( false );
+				} );
+		},
+		[ createErrorNotice, createSuccessNotice, subscriptionChanges, data ]
+	);
+	const saveSubscriptionSettings = useCallback( () => saveSubscriptions(), [ saveSubscriptions ] );
 
 	// Handle newsletter categories changes (staged, not auto-saved).
 	const handleNewsletterCategoriesChange = useCallback(
@@ -683,7 +694,7 @@ export function NewsletterSettingsBody( {
 									data={ data }
 									savedData={ savedData }
 									onChange={ handleSubscriptionChange }
-									onSaveRules={ autoSaveFormRules }
+									onSaveRules={ saveSubscriptions }
 									onSave={ saveSubscriptionSettings }
 									isSaving={ isSavingSubscriptions }
 									hasChanges={ hasSubscriptionChanges }
