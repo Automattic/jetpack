@@ -181,6 +181,18 @@ describe( 'discoverClickEvent', () => {
 				{ plugin: 'akismet', action: 'install', section: 'popular' },
 			],
 		],
+		[
+			'a button no class names, such as Install Now from a Simple screen without that class',
+			{
+				'.wpcom-discover-section': section,
+				'.plugin-card': card,
+				'.plugin-action-buttons .button': button( 'akismet', 'button' ),
+			},
+			[
+				'wpcom_plugins_discover_plugin_click',
+				{ plugin: 'akismet', action: 'other', section: 'popular' },
+			],
+		],
 	];
 
 	for ( const [ name, ancestors, expected ] of cases ) {
