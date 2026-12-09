@@ -48,6 +48,8 @@ class Admin_Bar_Test extends Stats_TestCase {
 		remove_all_filters( 'wp_die_handler' );
 		remove_all_filters( 'jetpack_stats_url' );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG );
+		remove_all_filters( 'jetpack_stats_admin_bar_seven_day_visits' );
+		wp_dequeue_script( Admin_Bar::SCRIPT_HANDLE );
 		wp_deregister_script( Admin_Bar::SCRIPT_HANDLE );
 		wp_deregister_style( Admin_Bar::SCRIPT_HANDLE );
 		delete_option( 'timezone_string' );
@@ -209,6 +211,94 @@ class Admin_Bar_Test extends Stats_TestCase {
 		return array(
 			'UTC+14' => array( 'Pacific/Kiritimati' ),
 			'UTC-11' => array( 'Pacific/Pago_Pago' ),
+		);
+	}
+
+	/**
+	 * @dataProvider host_visits_provider
+	 *
+	 * @param mixed      $supplied What the host filter returns.
+	 * @param array|null $expected The visits the page carries, or null when the browser fetches them.
+	 */
+	#[DataProvider( 'host_visits_provider' )]
+	public function test_seven_day_chart_carries_the_visits_a_host_supplies_instead_of_the_endpoint( $supplied, $expected ) {
+		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
+		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
+		add_filter(
+			'jetpack_stats_admin_bar_seven_day_visits',
+			static function () use ( $supplied ) {
+				return $supplied;
+			}
+		);
+
+		$this->admin_bar_inline_styles();
+		$inline = implode( '', (array) wp_scripts()->get_data( Admin_Bar::SCRIPT_HANDLE, 'before' ) );
+		$config = (array) json_decode( substr( $inline, strlen( 'window.jetpackStatsAdminBar = ' ), -1 ), true );
+
+		$this->assertSame( $expected, $config['visits'] ?? null );
+		$this->assertSame( null === $expected, isset( $config['restUrl'] ) );
+	}
+
+	/**
+	 * Data provider for test_seven_day_chart_carries_the_visits_a_host_supplies_instead_of_the_endpoint.
+	 *
+	 * @return array
+	 */
+	public static function host_visits_provider() {
+		$week = array(
+			'views'    => array( 1, 2, 3, 4, 5, 6, 7 ),
+			'visitors' => array( 1, 1, 2, 2, 3, 3, 4 ),
+		);
+		return array(
+			'seven days'       => array( $week, $week ),
+			'string counts'    => array(
+				array(
+					'views'    => array_map( 'strval', $week['views'] ),
+					'visitors' => $week['visitors'],
+				),
+				$week,
+			),
+			'too few days'     => array(
+				array(
+					'views'    => array( 1, 2 ),
+					'visitors' => array( 1, 1 ),
+				),
+				null,
+			),
+			'missing visitors' => array( array( 'views' => $week['views'] ), null ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_seven_day_flag
+	 *
+	 * @param bool $flag Whether the 7-day chart's flag is on.
+	 */
+	#[DataProvider( 'provide_seven_day_flag' )]
+	public function test_seven_day_only_init_adds_nothing_while_the_flag_is_off( $flag ) {
+		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
+		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, $flag ? '__return_true' : '__return_false' );
+		$admin_bar = $this->make_admin_bar();
+
+		Admin_Bar::init_seven_day_chart();
+		do_action( 'admin_bar_menu', $admin_bar );
+		do_action( 'admin_bar_init' );
+
+		$node = $admin_bar->get_node( 'stats' );
+		$this->assertSame( $flag, null !== $node );
+		$this->assertSame( $flag, wp_script_is( Admin_Bar::SCRIPT_HANDLE, 'enqueued' ) );
+		$this->assertNotNull( \Automattic\Jetpack\Feature_Flags\Feature_Flags::get( Admin_Bar::SEVEN_DAY_CHART_FLAG ) );
+	}
+
+	/**
+	 * Data provider for test_seven_day_only_init_adds_nothing_while_the_flag_is_off.
+	 *
+	 * @return array
+	 */
+	public static function provide_seven_day_flag() {
+		return array(
+			'flag on'  => array( true ),
+			'flag off' => array( false ),
 		);
 	}
 

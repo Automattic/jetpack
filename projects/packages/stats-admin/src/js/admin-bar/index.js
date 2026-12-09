@@ -142,9 +142,9 @@ function drawBars( el, values ) {
 function init() {
 	const chartEl = document.getElementById( 'jetpack-stats-admin-bar-chart' );
 	const panelEl = document.getElementById( 'jetpack-stats-admin-bar-panel' );
-	const { restUrl, nonce, days } = window.jetpackStatsAdminBar ?? {};
+	const { restUrl, nonce, days, visits } = window.jetpackStatsAdminBar ?? {};
 
-	if ( ! chartEl || ! panelEl || ! restUrl ) {
+	if ( ! chartEl || ! panelEl || ( ! restUrl && ! visits ) ) {
 		return;
 	}
 
@@ -153,7 +153,7 @@ function init() {
 	linkEl.setAttribute( 'aria-haspopup', 'true' );
 	linkEl.setAttribute( 'aria-expanded', 'false' );
 
-	fetchVisits( restUrl, nonce, days )
+	( visits ? Promise.resolve( visits ) : fetchVisits( restUrl, nonce, days ) )
 		.then( ( { views, visitors } ) => {
 			// Shortened like Stats does: 999, then 1K, 1.2K, 13.8M.
 			const formatCompact = numberFormatter( { notation: 'compact', maximumFractionDigits: 1 } );

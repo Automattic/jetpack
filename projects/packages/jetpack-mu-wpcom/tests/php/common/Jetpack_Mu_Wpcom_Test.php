@@ -10,6 +10,7 @@ use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Monetize\Dashboard;
+use Automattic\Jetpack\Stats_Admin\Admin_Bar as Stats_Admin_Bar;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -138,6 +139,26 @@ class Jetpack_Mu_Wpcom_Test extends TestCase {
 		$this->assertNotNull( Feature_Flags::get( Admin_Shell::FLAG ) );
 		$this->assertSame( 10, has_action( 'wp_ajax_' . Admin_Shell::GUEST_ACTION, array( Admin_Shell::class, 'ajax_guest_assets' ) ) );
 		$this->assertNotFalse( has_action( 'admin_enqueue_scripts', array( Admin_Shell::class, 'setup' ) ) );
+	}
+
+	/**
+	 * Simple offers the 7-day admin bar chart, which the Stats module starts everywhere else.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_init_offers_the_seven_day_admin_bar_chart_on_simple() {
+		unset( $GLOBALS['wp_actions']['jetpack_mu_wpcom_initialized'] );
+		define( 'IS_WPCOM', true );
+		Jetpack_Mu_Wpcom::init();
+		$this->assertSame( 10, has_action( 'plugins_loaded', array( Jetpack_Mu_Wpcom::class, 'load_stats_admin_bar_chart' ) ) );
+
+		Jetpack_Mu_Wpcom::load_stats_admin_bar_chart();
+
+		$this->assertNotNull( Feature_Flags::get( Stats_Admin_Bar::SEVEN_DAY_CHART_FLAG ) );
+		$this->assertSame( 100, has_action( 'admin_bar_menu', array( Stats_Admin_Bar::class, 'maybe_add_seven_day_chart_node' ) ) );
 	}
 
 	/**
