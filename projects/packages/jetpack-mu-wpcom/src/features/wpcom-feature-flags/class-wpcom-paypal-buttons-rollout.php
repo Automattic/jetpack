@@ -1,13 +1,11 @@
 <?php
 /**
- * PayPal API-managed buttons rollout on WordPress.com: a percent of Simple sites, Atomic once PERCENT is 100, behind a kill switch.
+ * PayPal API-managed buttons rollout on WordPress.com: a percent of Simple and Atomic sites, behind a kill switch.
  *
  * @package automattic/jetpack-mu-wpcom
  */
 
 namespace Automattic\Jetpack\Jetpack_Mu_Wpcom;
-
-use Automattic\Jetpack\Constants;
 
 /**
  * Turns the `paypal-payments-api-managed-buttons` flag on for a percent of sites. WordPress.com can force it off.
@@ -29,7 +27,7 @@ class Wpcom_PayPal_Buttons_Rollout {
 	const KILL_SWITCH_OPTION = 'wpcom_paypal_buttons_kill_switch';
 
 	/**
-	 * Percent of Simple sites with the flag on, 0-100. Atomic turns on at 100. Only ever raise it.
+	 * Percent of sites with the flag on, 0-100, bucketed by WordPress.com blog ID. Only ever raise it.
 	 */
 	const PERCENT = 0;
 
@@ -63,11 +61,14 @@ class Wpcom_PayPal_Buttons_Rollout {
 			return $enabled;
 		}
 
-		if ( Constants::is_true( 'IS_ATOMIC' ) ) {
-			return self::percent() >= 100;
+		$percent = self::percent();
+		if ( $percent >= 100 ) {
+			return true;
 		}
 
-		return self::blog_bucket( get_current_blog_id() ) < self::percent();
+		// Atomic falls back to blog 1 when no WordPress.com blog ID is stored. Those stay off until 100.
+		$blog_id = (int) get_wpcom_blog_id();
+		return $blog_id > 1 && self::blog_bucket( $blog_id ) < $percent;
 	}
 
 	/**
