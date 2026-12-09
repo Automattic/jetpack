@@ -146,23 +146,27 @@ class Carousel_Abilities_Test extends Jetpack_REST_TestCase {
 	}
 
 	/**
-	 * @param string $role    Role to log in as, or an empty string for a logged-out visitor.
-	 * @param bool   $allowed Whether the role may read and change the settings.
+	 * @param string $role       Role to log in as, or an empty string for a logged-out visitor.
+	 * @param bool   $can_view   Whether the role may read the settings.
+	 * @param bool   $can_manage Whether the role may change the settings.
 	 *
 	 * @dataProvider provide_roles
 	 */
 	#[DataProvider( 'provide_roles' )]
-	public function test_only_admins_can_use_the_abilities( $role, $allowed ) {
+	public function test_permissions_match_the_settings_route( $role, $can_view, $can_manage ) {
+		add_filter( 'jetpack_offline_mode', '__return_false' );
 		wp_set_current_user( '' === $role ? 0 : self::factory()->user->create( array( 'role' => $role ) ) );
 
-		$this->assertSame( $allowed, Carousel_Abilities::can_manage_settings() );
+		$this->assertSame( $can_view, Carousel_Abilities::can_view_settings() );
+		$this->assertSame( $can_manage, Carousel_Abilities::can_manage_settings() );
 	}
 
 	public static function provide_roles() {
 		return array(
-			'administrator' => array( 'administrator', true ),
-			'editor'        => array( 'editor', false ),
-			'logged out'    => array( '', false ),
+			'administrator' => array( 'administrator', true, true ),
+			'editor'        => array( 'editor', true, false ),
+			'subscriber'    => array( 'subscriber', false, false ),
+			'logged out'    => array( '', false, false ),
 		);
 	}
 }

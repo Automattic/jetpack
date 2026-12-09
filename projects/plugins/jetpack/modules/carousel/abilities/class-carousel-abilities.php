@@ -101,7 +101,7 @@ class Carousel_Abilities extends Registrar {
 				),
 				'output_schema'       => $settings_schema,
 				'execute_callback'    => array( __CLASS__, 'get_settings' ),
-				'permission_callback' => array( __CLASS__, 'can_manage_settings' ),
+				'permission_callback' => array( __CLASS__, 'can_view_settings' ),
 				'meta'                => array(
 					'annotations' => array(
 						'readonly'    => true,
@@ -143,7 +143,14 @@ class Carousel_Abilities extends Registrar {
 	}
 
 	/**
-	 * Mirrors the capability the jetpack/v4/settings route checks.
+	 * Mirrors the capability the jetpack/v4/settings route checks for reads.
+	 */
+	public static function can_view_settings(): bool {
+		return current_user_can( 'jetpack_admin_page' );
+	}
+
+	/**
+	 * Mirrors the capability the jetpack/v4/settings route checks for writes.
 	 */
 	public static function can_manage_settings(): bool {
 		return current_user_can( 'jetpack_configure_modules' );
