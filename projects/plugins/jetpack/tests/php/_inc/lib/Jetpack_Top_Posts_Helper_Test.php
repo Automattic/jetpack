@@ -221,4 +221,27 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 		$this->assertSame( array(), Jetpack_Top_Posts_Helper::get_top_posts( '7', 3, 'post' ) );
 		$this->assertSame( self::REQUESTED_MAX, $this->processed_count(), 'Did per-post work for the whole response.' );
 	}
+
+	/**
+	 * Without a featured image, a post's attached image stands in for it only when the body is public.
+	 */
+	public function test_get_top_posts_keeps_attached_images_of_gated_posts_out() {
+		$this->fake_stats_response( array( 'post' => 2 ) );
+		list( $public_id, $gated_id ) = $this->post_ids;
+		update_post_meta( $gated_id, '_jetpack_newsletter_access', 'subscribers' );
+		foreach ( $this->post_ids as $post_id ) {
+			self::factory()->attachment->create_object(
+				array(
+					'file'           => "attached-$post_id.jpg",
+					'post_parent'    => $post_id,
+					'post_mime_type' => 'image/jpeg',
+				)
+			);
+		}
+
+		$thumbnails = array_column( Jetpack_Top_Posts_Helper::get_top_posts( '7', 2, 'post' ), 'thumbnail', 'id' );
+
+		$this->assertStringEndsWith( "attached-$public_id.jpg", $thumbnails[ $public_id ] );
+		$this->assertFalse( $thumbnails[ $gated_id ] );
+	}
 }
