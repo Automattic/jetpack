@@ -150,7 +150,7 @@ it( 'opens the clicked bucket at the interval the report was requested in', () =
 } );
 
 describe( 'a field the site cannot read', () => {
-	const UNSUPPORTED = 'This data isn’t available from your store’s data source.';
+	const UNSUPPORTED = 'This data isn’t available for your store.';
 	const CONNECT = 'Connect Jetpack to WordPress.com to see this data.';
 	const loaded = ( data: object ) => ( {
 		primary: {

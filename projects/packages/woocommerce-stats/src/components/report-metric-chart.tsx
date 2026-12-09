@@ -84,7 +84,7 @@ export function ReportMetricChart( {
 	} else if ( isUnsupported ) {
 		unavailable = {
 			description: __(
-				'This data isn’t available from your store’s data source.',
+				'This data isn’t available for your store.',
 				'jetpack-woocommerce-stats-pkg'
 			),
 		};
