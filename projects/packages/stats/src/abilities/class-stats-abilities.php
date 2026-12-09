@@ -1745,8 +1745,9 @@ class Stats_Abilities extends Registrar {
 			$args = array_merge( $args, self::summary_window( $period, $num, $date ) );
 		}
 
-		$stats = self::get_wpcom_stats();
-		$raw   = Post_Access::remove_hidden_posts( self::fetch_top_content_raw( $stats, $type, $args, $utm_param ) );
+		$stats    = self::get_wpcom_stats();
+		$sent_raw = self::fetch_top_content_raw( $stats, $type, $args, $utm_param );
+		$raw      = Post_Access::remove_hidden_posts( $sent_raw );
 		if ( is_wp_error( $raw ) ) {
 			$is_plan_refusal = 'stats_error' === $raw->get_error_code() && 403 === ( $raw->get_error_data()['status'] ?? null )
 				&& ( isset( self::DAYS_WINDOW_TYPES[ $type ] ) || isset( self::LOCATION_TYPES[ $type ] ) );
@@ -1768,7 +1769,8 @@ class Stats_Abilities extends Registrar {
 			}
 		}
 		// Countries drops and folds rows, so whether WordPress.com held more is read from its own list.
-		$sent = 'countries' === $type ? count( self::rows_at( self::first_period_block( $raw, $summarized ), 'views' ) ) : count( $rows );
+		// Counted before hidden posts are dropped, so a hidden extra row still shows the list was cut.
+		$sent = 'countries' === $type ? count( self::rows_at( self::first_period_block( $raw, $summarized ), 'views' ) ) : count( self::top_content_rows( $type, $sent_raw, $summarized ) );
 		// WordPress.com stops at its authors cap without saying whether more authors had views.
 		$capped = 'authors' === $type && $sent >= self::TOP_AUTHORS_LIMIT && ( 0 === $max || $max >= self::TOP_AUTHORS_LIMIT );
 

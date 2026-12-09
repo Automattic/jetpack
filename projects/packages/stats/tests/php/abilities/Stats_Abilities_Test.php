@@ -759,10 +759,18 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'date' => '2026-04-23',
 			)
 		);
+		$top_one     = Stats_Abilities::get_top_content(
+			array(
+				'type' => 'posts',
+				'date' => '2026-04-23',
+				'max'  => 1,
+			)
+		);
 		$overview    = Stats_Abilities::get_site_overview();
 		$emails      = Stats_Abilities::get_email_stats();
 
 		$this->assertSame( array( $public ), array_column( $top_content['items'], 'id' ) );
+		$this->assertTrue( $top_one['truncated'], 'a hidden row still shows WordPress.com had more' );
 		$this->assertSame( $public, $overview['top_post']['id'] );
 		$this->assertSame( array( $public ), array_column( $emails['posts'], 'id' ) );
 	}
