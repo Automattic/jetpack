@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Jetpack AI Search: Load the block's front-end settings more reliably, and show every block when several appear on one page.

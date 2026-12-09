@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Image Select field: Sanitize the rendered option image markup.

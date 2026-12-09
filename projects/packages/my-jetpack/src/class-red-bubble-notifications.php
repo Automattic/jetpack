@@ -426,8 +426,10 @@ class Red_Bubble_Notifications {
 		// go find the alerts
 		$red_bubble_alerts = apply_filters( 'my_jetpack_red_bubble_notification_slugs', $red_bubble_alerts );
 
-		// cache the alerts for one hour
-		set_transient( self::MY_JETPACK_RED_BUBBLE_TRANSIENT_KEY, $red_bubble_alerts, 3600 );
+		// The cache feeds every admin's menu badge, so only an admin's alerts may replace it.
+		if ( current_user_can( 'manage_options' ) ) {
+			set_transient( self::MY_JETPACK_RED_BUBBLE_TRANSIENT_KEY, $red_bubble_alerts, 3600 );
+		}
 
 		return $red_bubble_alerts;
 	}

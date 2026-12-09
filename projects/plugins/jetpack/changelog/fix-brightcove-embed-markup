@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Brightcove shortcode: Fix embeds that use URL-encoded video reference IDs.

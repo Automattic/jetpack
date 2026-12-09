@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Caption manager: Allow managing a video's caption tracks only on the site that video belongs to.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Signed requests: Require a plain host and an unambiguous request URI before checking the signature.

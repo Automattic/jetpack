@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Top Posts widget: Only list public post types, including in the shortcode.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Run login checks after a correct verification code, and explain when one of them stops the login.

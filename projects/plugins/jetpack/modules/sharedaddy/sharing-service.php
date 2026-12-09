@@ -949,6 +949,11 @@ function sharing_process_requests() {
 
 	// Only process if: single post and share=X defined
 	if ( $post instanceof WP_Post && ( is_page() || is_single() ) && isset( $_GET['share'] ) && is_string( $_GET['share'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		// Like sharing_display(), offer nothing to share until the visitor unlocks the post.
+		if ( post_password_required( $post ) ) {
+			return;
+		}
+
 		$sharer = new Sharing_Service();
 
 		$service = $sharer->get_service( sanitize_text_field( wp_unslash( $_GET['share'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended

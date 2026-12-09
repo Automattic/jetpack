@@ -1625,7 +1625,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/post-media",
-                "reference": "79cf6d7bc7ee5e288b1fefa9e98740a66014add3"
+                "reference": "dcb81d17fc087330e30a10d8b4011f137bdf7a30"
             },
             "require": {
                 "automattic/block-delimiter": "@dev",
@@ -1634,6 +1634,7 @@
                 "php": ">=7.4"
             },
             "require-dev": {
+                "automattic/jetpack-seo": "@dev",
                 "automattic/jetpack-test-environment": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "yoast/phpunit-polyfills": "^4.0.0"

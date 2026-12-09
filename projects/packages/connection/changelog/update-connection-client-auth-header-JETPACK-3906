@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Send request signatures in a header instead of the URL by default. Sites can define `JETPACK_CLIENT__AUTH_LOCATION` as `query_string` to opt out.

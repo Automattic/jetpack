@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Prevent shortcodes in submitted values from running when the form or its submission summary is displayed.

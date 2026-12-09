@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+Comment: Tests: Serve the post before recording the Latest Videos Playlist GUID, now that only the served page records GUIDs.
+

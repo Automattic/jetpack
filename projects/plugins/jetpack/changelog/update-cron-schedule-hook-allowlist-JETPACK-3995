@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+JSON API: On multisite, only let network super admins schedule cron events other than Jetpack Sync's through the cron schedule endpoint.

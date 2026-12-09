@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Presentation Shortcode: Only show content that is part of the post, and only let step settings point to other slides.

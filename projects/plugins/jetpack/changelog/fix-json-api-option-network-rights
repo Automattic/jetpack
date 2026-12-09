@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+JSON API: On multisite, let site administrators change only the settings on their site's Settings screens through the option endpoint; other options need a network administrator.

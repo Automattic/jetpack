@@ -1978,7 +1978,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/post-media",
-                "reference": "01faef66658d2f4bbc6d9859fe2a9d6678f79d1e"
+                "reference": "a79c73238aa2e52a44abd75f80de8c29e7ebae1e"
             },
             "require": {
                 "automattic/block-delimiter": "@dev",
@@ -1987,6 +1987,7 @@
                 "php": ">=7.4"
             },
             "require-dev": {
+                "automattic/jetpack-seo": "@dev",
                 "automattic/jetpack-test-environment": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "yoast/phpunit-polyfills": "^4.0.0"

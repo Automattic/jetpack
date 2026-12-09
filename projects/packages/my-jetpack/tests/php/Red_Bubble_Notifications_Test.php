@@ -14,6 +14,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
+use WP_REST_Request;
+use WP_REST_Server;
 
 /**
  * Tests for Red_Bubble_Notifications.
@@ -53,6 +55,9 @@ class Red_Bubble_Notifications_Test extends TestCase {
 		remove_filter( 'map_meta_cap', array( $this->manager, 'jetpack_connection_custom_caps' ), 1 );
 		remove_all_filters( 'jetpack_disconnect_cap' );
 		remove_all_filters( 'jetpack_protect_threat_notifications_enabled' );
+		remove_all_filters( 'my_jetpack_red_bubble_notification_slugs' );
+		remove_action( 'rest_api_init', array( Red_Bubble_Notifications::class, 'register_rest_endpoints' ) );
+		delete_transient( 'my-jetpack-red-bubble-transient' );
 		Protect_Status::$status = null;
 		// Storing a different plan clears Current_Plan's cached copy, which outlives the option.
 		Current_Plan::update_from_site_record(
@@ -345,5 +350,56 @@ class Red_Bubble_Notifications_Test extends TestCase {
 
 		$this->assertFalse( Products\Protect::has_paid_plan_for_product() );
 		$this->assertContains( Products\Protect::get_name(), $alerts[ "$plan_slug--plan_expired" ]['products_effected'] ?? array() );
+	}
+
+	/**
+	 * Data provider for test_rest_refresh_caches_alerts_only_for_admins.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_page_viewer_roles() {
+		return array(
+			'author'        => array( 'author', false ),
+			'editor'        => array( 'editor', false ),
+			'administrator' => array( 'administrator', true ),
+		);
+	}
+
+	/**
+	 * Every My Jetpack viewer gets fresh alerts, but only an admin's refresh replaces the cached menu badge alerts.
+	 *
+	 * @param string $role           The requesting user's role.
+	 * @param bool   $updates_cache  Whether the refresh should replace the cached alerts.
+	 *
+	 * @dataProvider provide_page_viewer_roles
+	 */
+	#[DataProvider( 'provide_page_viewer_roles' )]
+	public function test_rest_refresh_caches_alerts_only_for_admins( $role, $updates_cache ) {
+		global $wp_rest_server;
+		$wp_rest_server = new WP_REST_Server();
+		add_action( 'rest_api_init', array( Red_Bubble_Notifications::class, 'register_rest_endpoints' ) );
+		do_action( 'rest_api_init' );
+
+		$cached = array( 'cached-alert' => array( 'is_silent' => false ) );
+		set_transient( 'my-jetpack-red-bubble-transient', $cached, HOUR_IN_SECONDS );
+		add_filter(
+			'my_jetpack_red_bubble_notification_slugs',
+			function ( $alerts ) {
+				$alerts['fresh-alert'] = array( 'is_silent' => false );
+				return $alerts;
+			},
+			20
+		);
+		$this->log_in_as( $role );
+
+		$response = $wp_rest_server->dispatch( new WP_REST_Request( 'POST', '/my-jetpack/v1/red-bubble-notifications' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertArrayHasKey( 'fresh-alert', $response->get_data() );
+		if ( $updates_cache ) {
+			$this->assertArrayHasKey( 'fresh-alert', get_transient( 'my-jetpack-red-bubble-transient' ) );
+		} else {
+			$this->assertSame( $cached, get_transient( 'my-jetpack-red-bubble-transient' ) );
+		}
 	}
 }

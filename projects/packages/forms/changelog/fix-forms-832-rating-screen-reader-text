@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Rating field: Show the screen reader text of submitted ratings as plain text.

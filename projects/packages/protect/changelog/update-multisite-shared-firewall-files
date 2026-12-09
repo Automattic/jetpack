@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Firewall: Save multisite firewall settings and run the firewall test from the main site.

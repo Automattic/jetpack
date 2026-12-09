@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Account_Protection;
 
 use Automattic\Jetpack\Assets\Logo as Jetpack_Logo;
+use Automattic\Jetpack\Connection\SSO\Notices as SSO_Notices;
 
 /**
  * Class Password_Detection
@@ -35,6 +36,13 @@ class Password_Detection {
 	private $attempt_locks = array();
 
 	/**
+	 * Whether the login checks are running after a correct code.
+	 *
+	 * @var bool
+	 */
+	private $is_running_login_checks = false;
+
+	/**
 	 * Password_Detection constructor.
 	 *
 	 * @param ?Email_Service      $email_service Email service instance.
@@ -57,6 +65,11 @@ class Password_Detection {
 		// First check if the user object and password are valid. Third-party plugins might pass
 		// incompatible types to authentication hooks, so we need this extra check.
 		if ( is_wp_error( $user ) || ! ( $user instanceof \WP_User ) || $password === null ) {
+			return $user;
+		}
+
+		// The checks run after a correct code have no password, and must not send another code.
+		if ( $this->is_running_login_checks && '' === $password ) {
 			return $user;
 		}
 
@@ -248,7 +261,24 @@ class Password_Detection {
 			if ( ! empty( $_POST['_wpnonce_verify'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce_verify'] ) ), 'verify_action' ) ) {
 				$user_input = isset( $_POST['user_input'] ) ? sanitize_text_field( wp_unslash( $_POST['user_input'] ) ) : null;
 
-				$this->handle_auth_form_submission( $user, $token, $transient_data, $user_input );
+				if ( $this->handle_auth_form_submission( $user, $token, $user_input ) ) {
+					$previous_user_id = get_current_user_id();
+					try {
+						$result = $this->log_in_verified_user( $user->ID );
+					} catch ( \Throwable $e ) {
+						// The code is used up, so explain that rather than show a fatal error, and drop any cookie already set.
+						$result = $this->login_refusal();
+						$this->clear_login( $previous_user_id );
+						$this->report_login_error( $e );
+					}
+					if ( $result instanceof \WP_Error ) {
+						$this->render_login_refusal( $result );
+						$this->exit();
+						// @phan-suppress-next-line PhanPluginUnreachableCode This would fall through in unit tests otherwise.
+						return;
+					}
+					$user = $result;
+				}
 			} else {
 				$this->set_transient_error(
 					$user->ID,
@@ -562,12 +592,11 @@ class Password_Detection {
 	 *
 	 * @param \WP_User    $user           The current user.
 	 * @param string      $token          The token.
-	 * @param array       $transient_data The stored data for the token.
 	 * @param string|null $user_input     The user input.
 	 *
-	 * @return void
+	 * @return bool Whether the code was correct.
 	 */
-	private function handle_auth_form_submission( \WP_User $user, string $token, array $transient_data, ?string $user_input ): void {
+	private function handle_auth_form_submission( \WP_User $user, string $token, ?string $user_input ): bool {
 		// One submission per user is checked at a time, so every wrong try is counted before the next is read.
 		if ( ! $this->acquire_attempt_lock( $user->ID ) ) {
 			$this->set_transient_error(
@@ -577,27 +606,42 @@ class Password_Detection {
 					'message' => __( 'Authentication code verification failed. Please try again.', 'jetpack-account-protection' ),
 				)
 			);
-			return;
+			return false;
 		}
 
 		try {
-			$this->check_auth_code( $user, $token, $transient_data, $user_input );
+			return $this->check_auth_code( $user, $token, $user_input );
 		} finally {
 			$this->release_attempt_lock( $user->ID );
 		}
 	}
 
 	/**
-	 * Check a submitted code against the stored one and count it when it is wrong.
+	 * Check a submitted code against the stored one. Use it up when it is correct, or count it when it is wrong.
 	 *
 	 * @param \WP_User    $user           The current user.
 	 * @param string      $token          The token.
-	 * @param array       $transient_data The stored data for the token.
 	 * @param string|null $user_input     The user input.
 	 *
-	 * @return void
+	 * @return bool Whether the code was correct.
 	 */
-	private function check_auth_code( \WP_User $user, string $token, array $transient_data, ?string $user_input ): void {
+	private function check_auth_code( \WP_User $user, string $token, ?string $user_input ): bool {
+		// The page read the code before the lock was taken, and a code sent since then may have replaced it.
+		$transient_key = Config::PREFIX . "_{$token}";
+		if ( ! wp_using_ext_object_cache() ) {
+			wp_cache_delete( '_transient_' . $transient_key, 'options' );
+		}
+		$transient_data = get_transient( $transient_key );
+		if ( ! is_array( $transient_data ) || (int) ( $transient_data['user_id'] ?? 0 ) !== $user->ID ) {
+			$this->set_transient_error(
+				$user->ID,
+				array(
+					'code'    => 'auth_code_error',
+					'message' => __( 'Authentication code verification failed. Please try again.', 'jetpack-account-protection' ),
+				)
+			);
+			return false;
+		}
 		$auth_code = $transient_data['auth_code'] ?? null;
 
 		// Wrong tries are counted per code, so a newly sent code starts from zero, and per user across the network.
@@ -609,22 +653,22 @@ class Password_Detection {
 			&& $user_attempts < Config::PASSWORD_DETECTION_USER_FAILED_ATTEMPT_LIMIT;
 
 		if ( $can_try && $auth_code && $auth_code === $user_input ) {
-			$this->set_transient_success(
-				$user->ID,
-				array(
-					'code'    => 'auth_code_success',
-					'message' => __( 'Authentication code verified successfully.', 'jetpack-account-protection' ),
-				)
-			);
-
-			delete_transient( Config::PREFIX . "_{$token}" );
+			// Only the request that deletes the code may use it.
+			$is_claimed = delete_transient( $transient_key );
 			delete_transient( Config::PREFIX . "_last_valid_token_{$user->ID}" );
 			delete_transient( $code_attempts_key );
-			delete_site_transient( $user_attempts_key );
-			delete_site_transient( Email_Service::get_user_email_count_key( $user->ID ) );
-			wp_set_auth_cookie( $user->ID, true );
-			wp_set_current_user( $user->ID );
-			return;
+			if ( $is_claimed ) {
+				return true;
+			}
+
+			$this->set_transient_error(
+				$user->ID,
+				array(
+					'code'    => 'auth_code_error',
+					'message' => __( 'Authentication code verification failed. Please try again.', 'jetpack-account-protection' ),
+				)
+			);
+			return false;
 		}
 
 		if ( $can_try ) {
@@ -640,7 +684,7 @@ class Password_Detection {
 					'message' => __( 'Too many incorrect verification codes. Please try again later.', 'jetpack-account-protection' ),
 				)
 			);
-			return;
+			return false;
 		}
 
 		if ( $code_attempts >= Config::PASSWORD_DETECTION_FAILED_ATTEMPT_LIMIT ) {
@@ -651,7 +695,7 @@ class Password_Detection {
 					'message' => __( 'Too many incorrect verification codes. Please request a new code.', 'jetpack-account-protection' ),
 				)
 			);
-			return;
+			return false;
 		}
 
 		$this->set_transient_error(
@@ -659,6 +703,311 @@ class Password_Detection {
 			array(
 				'code'    => 'auth_code_error',
 				'message' => __( 'Authentication code verification failed. Please try again.', 'jetpack-account-protection' ),
+			)
+		);
+
+		return false;
+	}
+
+	/**
+	 * Log in a user whose code was correct, unless a login check refuses.
+	 *
+	 * @param int $user_id The user ID.
+	 *
+	 * @return \WP_User|\WP_Error The logged-in user, or the refusal.
+	 * @throws \Throwable What a wp_login callback throws, after its new session is ended.
+	 */
+	private function log_in_verified_user( int $user_id ) {
+		global $wpdb;
+
+		$user = $this->check_login( $user_id );
+		if ( $user instanceof \WP_Error ) {
+			return $user;
+		}
+
+		$session_token = '';
+		$record_token  = static function ( $cookie, $expire = 0, $expiration = 0, $cookie_user_id = 0, $scheme = '', $token = '' ) use ( &$session_token ) {
+			$session_token = (string) $token;
+		};
+		add_action( 'set_logged_in_cookie', $record_token, 10, 6 );
+		try {
+			wp_set_auth_cookie( $user_id, true );
+		} finally {
+			remove_action( 'set_logged_in_cookie', $record_token, 10 );
+		}
+
+		try {
+			// The rest follows wp_signon().
+			if ( ! empty( $user->user_activation_key ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- As wp_signon() does.
+				$wpdb->update( $wpdb->users, array( 'user_activation_key' => '' ), array( 'ID' => $user_id ) );
+				$user->user_activation_key = '';
+			}
+
+			/** This action is documented in wp-includes/user.php */
+			do_action( 'wp_login', $user->user_login, $this->copy_user( $user ) );
+		} catch ( \Throwable $e ) {
+			// The login won't be completed, so its new session must not stay valid either.
+			if ( '' !== $session_token ) {
+				$this->run_every_step(
+					array(
+						static function () use ( $user_id, $session_token ) {
+							\WP_Session_Tokens::get_instance( $user_id )->destroy( $session_token );
+						},
+					)
+				);
+			}
+			throw $e;
+		}
+
+		// A wp_login callback may end the session, show its own page and exit, so nothing above reports success.
+		delete_site_transient( Config::PREFIX . "_failed_attempts_user_{$user_id}" );
+		delete_site_transient( Email_Service::get_user_email_count_key( $user_id ) );
+		wp_set_current_user( $user_id );
+		$this->set_transient_success(
+			$user_id,
+			array(
+				'code'    => 'auth_code_success',
+				'message' => __( 'Authentication code verified successfully.', 'jetpack-account-protection' ),
+			)
+		);
+
+		return $user;
+	}
+
+	/**
+	 * Run the login checks without letting core send login cookies, and clean up unless they all pass.
+	 *
+	 * @param int $user_id The user ID.
+	 *
+	 * @return \WP_User|\WP_Error A user that no check has received, or the refusal.
+	 */
+	private function check_login( int $user_id ) {
+		$refusal          = $this->login_refusal();
+		$previous_user_id = get_current_user_id();
+
+		/*
+		 * The values are hidden as well because a callback may keep them to send later. The flag turns off any filter
+		 * that can't be removed. Capturing it also keeps nested logins apart, as PHP may reuse a closure otherwise.
+		 */
+		$active  = true;
+		$filters = array(
+			'auth_cookie'       => static function ( $cookie ) use ( &$active ) {
+				return $active ? '' : $cookie;
+			},
+			'send_auth_cookies' => static function ( $send ) use ( &$active ) {
+				return $active ? false : $send;
+			},
+		);
+		// A callback that removes itself can make core skip the next priority, but not both of these.
+		$priorities = array( PHP_INT_MAX - 1, PHP_INT_MAX );
+
+		$passed = false;
+		$result = null;
+		try {
+			$user = $this->load_user( $user_id );
+			if ( ! $user instanceof \WP_User || ! $this->is_user( $user, $user_id ) ) {
+				return $refusal;
+			}
+
+			try {
+				foreach ( $filters as $hook_name => $filter ) {
+					foreach ( $priorities as $priority ) {
+						add_filter( $hook_name, $filter, $priority );
+					}
+				}
+				$result = $this->run_login_checks( $user );
+			} finally {
+				$active = false;
+				$steps  = array();
+				foreach ( $filters as $hook_name => $filter ) {
+					foreach ( $priorities as $priority ) {
+						$steps[] = static function () use ( $hook_name, $filter, $priority ) {
+							remove_filter( $hook_name, $filter, $priority );
+						};
+					}
+				}
+				$this->run_every_step( $steps );
+			}
+
+			if ( ! $this->is_user( $result, $user_id ) ) {
+				return $result instanceof \WP_Error ? $result : $refusal;
+			}
+
+			$user = $this->load_user( $user_id );
+			if ( ! $user instanceof \WP_User || ! $this->is_user( $user, $user_id ) ) {
+				return $refusal;
+			}
+
+			wp_set_current_user( $previous_user_id );
+			$passed = true;
+			return $this->copy_user( $user );
+		} finally {
+			if ( ! $passed ) {
+				$this->clear_login( $previous_user_id );
+			}
+		}
+	}
+
+	/**
+	 * Clear the login cookies as the given user, and leave that user current.
+	 *
+	 * @param int $previous_user_id ID of the user who was current before the login.
+	 *
+	 * @return void
+	 */
+	private function clear_login( int $previous_user_id ): void {
+		$restore_user = static function () use ( $previous_user_id ) {
+			wp_set_current_user( $previous_user_id );
+		};
+		// Callbacks that run when the cookies are cleared must not act on, or leave behind, a user set by a check.
+		$this->run_every_step( array( $restore_user, 'wp_clear_auth_cookie', $restore_user ) );
+	}
+
+	/**
+	 * Run the login checks that don't need the password, until one doesn't allow the user.
+	 *
+	 * @param \WP_User $user The user. Each check gets its own copy.
+	 *
+	 * @return mixed The last check's result.
+	 */
+	private function run_login_checks( \WP_User $user ) {
+		$result                        = null;
+		$was_running                   = $this->is_running_login_checks;
+		$this->is_running_login_checks = true;
+		try {
+			/** This filter is documented in wp-includes/user.php */
+			$result = apply_filters( 'wp_authenticate_user', $this->copy_user( $user ), '' );
+		} finally {
+			$this->is_running_login_checks = $was_running;
+		}
+
+		$checks = array(
+			array( SSO_Notices::class, 'disable_default_login_form' ),
+			// The class in older versions of the Jetpack plugin.
+			array( 'Jetpack_SSO_Notices', 'disable_default_login_form' ),
+			// The Two Factor plugin stops core sending the login cookie here, and asks for the second factor on wp_login.
+			array( 'Two_Factor_Core', 'filter_authenticate' ),
+			'wp_authenticate_spam_check',
+		);
+		foreach ( $checks as $check ) {
+			if ( ! $this->is_user( $result, $user->ID ) ) {
+				break;
+			}
+			if ( false !== has_filter( 'authenticate', $check ) ) {
+				$result = $this->run_login_check( $check, $this->copy_user( $user ) );
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Run one login check. Dependency decoupling.
+	 *
+	 * @param callable $check The check.
+	 * @param \WP_User $user  The user.
+	 *
+	 * @return mixed The check's result.
+	 */
+	protected function run_login_check( callable $check, \WP_User $user ) {
+		return call_user_func( $check, $user );
+	}
+
+	/**
+	 * Report an error that stopped a login after a correct code, so the site's administrator can find it.
+	 *
+	 * @param \Throwable $error The error.
+	 *
+	 * @return void
+	 */
+	private function report_login_error( \Throwable $error ): void {
+		if ( ! function_exists( 'wp_trigger_error' ) ) {
+			return;
+		}
+		$message = sprintf( '%s: %s in %s:%d', get_class( $error ), $error->getMessage(), $error->getFile(), $error->getLine() );
+		try {
+			wp_trigger_error( __METHOD__, $message, E_USER_WARNING );
+		} catch ( \Throwable $e ) {
+			// Reporting must not replace the result of the checks, or report itself again.
+			return;
+		}
+	}
+
+	/**
+	 * Run every step, even if one of them throws.
+	 *
+	 * @param callable[] $steps The steps.
+	 *
+	 * @return void
+	 */
+	private function run_every_step( array $steps ): void {
+		foreach ( $steps as $step ) {
+			try {
+				$step();
+			} catch ( \Throwable $e ) {
+				// An error here must not replace the result of the checks.
+				$this->report_login_error( $e );
+			}
+		}
+	}
+
+	/**
+	 * Whether a value is the user with the given ID.
+	 *
+	 * @param mixed $value   The value.
+	 * @param int   $user_id The user ID.
+	 *
+	 * @return bool
+	 */
+	private function is_user( $value, int $user_id ): bool {
+		return $value instanceof \WP_User && $value->ID === $user_id;
+	}
+
+	/**
+	 * Copy a user, including the data object that a clone would share.
+	 *
+	 * @param \WP_User $user The user.
+	 *
+	 * @return \WP_User
+	 */
+	private function copy_user( \WP_User $user ): \WP_User {
+		$copy       = clone $user;
+		$copy->data = clone $user->data;
+
+		return $copy;
+	}
+
+	/**
+	 * The generic refusal for a login that didn't complete after a correct code.
+	 *
+	 * @return \WP_Error
+	 */
+	private function login_refusal(): \WP_Error {
+		return new \WP_Error( 'login_not_completed', __( 'Your login could not be completed.', 'jetpack-account-protection' ) );
+	}
+
+	/**
+	 * Show why the login was refused after a correct code.
+	 *
+	 * @param \WP_Error $error The refusal.
+	 *
+	 * @return void
+	 */
+	private function render_login_refusal( \WP_Error $error ): void {
+		$messages = array_filter( $error->get_error_messages(), 'is_string' );
+		if ( '' === trim( implode( '', $messages ) ) ) {
+			$messages = $this->login_refusal()->get_error_messages();
+		}
+		$messages[] = __( 'Your verification code can’t be used again. Follow any instructions above before you log in again. If you still can’t log in, contact the site’s administrator.', 'jetpack-account-protection' );
+
+		wp_die(
+			wp_kses_post( '<p>' . implode( '</p><p>', $messages ) . '</p>' ),
+			esc_html__( 'Login not completed', 'jetpack-account-protection' ),
+			array(
+				'response'  => 403,
+				'link_url'  => esc_url( wp_login_url() ),
+				'link_text' => esc_html__( 'Go to the login page', 'jetpack-account-protection' ),
 			)
 		);
 	}

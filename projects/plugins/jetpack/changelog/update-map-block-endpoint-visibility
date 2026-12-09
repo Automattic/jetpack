@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Map block: Only render the single-block fallback page for public posts.

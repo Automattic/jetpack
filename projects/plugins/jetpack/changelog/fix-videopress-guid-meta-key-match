@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+VideoPress: Match each video only to the attachment that stores its exact VideoPress ID, and keep users from changing that ID through custom fields.

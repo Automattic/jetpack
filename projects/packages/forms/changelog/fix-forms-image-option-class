@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Image Select field: Fix the class attribute on image options that use a color.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Story block: Only accept supported playback settings from the page URL and saved block settings.
