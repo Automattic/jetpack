@@ -1271,8 +1271,9 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 	 * @param string $post_type_fixture 'admin_only' adds an allow-listed type only administrators can edit; 'post_only' allow-lists only posts;
 	 *                                  'readable_type' and 'edit_only_type' add a type whose private posts Authors may read, or Editors
 	 *                                  may only edit; 'edited_private' adds another user's edited private post and the requester's edited draft;
-	 *                                  'own_edited_private' adds the requester's edited private post; 'plugin_private_status' adds another user's
-	 *                                  posts in a plugin-defined private status; 'without_meta_cap' adds a type with `map_meta_cap` disabled.
+	 *                                  'own_edited_private' adds the requester's edited private post; 'plugin_private_status' registers a
+	 *                                  status with `private => true` and adds another user's posts in it.
+	 *                                  'without_meta_cap' adds a type with `map_meta_cap` disabled.
 	 */
 	#[Group( 'json-api' )]
 	#[DataProvider( 'data_provider_status_permissions' )]
@@ -1358,6 +1359,12 @@ class WPCOM_JSON_API_List_Posts_Endpoint_Test extends WP_UnitTestCase {
 					'capability_type' => 'post',
 					'map_meta_cap'    => false,
 					'capabilities'    => array( 'read_private_posts' => 'read_private_custom_types' ),
+				)
+			);
+			$this->create_post(
+				array(
+					'post_type'   => 'custom_type',
+					'post_status' => 'private',
 				)
 			);
 		}
