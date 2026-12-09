@@ -152,6 +152,17 @@ class Admin_Bar {
 	}
 
 	/**
+	 * Whether the current user gets the 7-day chart, so a host that draws its own chart knows when to step aside.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function shows_seven_day_chart() {
+		return self::use_seven_day_chart() && self::can_see_chart();
+	}
+
+	/**
 	 * Whether the current user should see the views chart.
 	 *
 	 * @return bool
@@ -191,7 +202,8 @@ class Admin_Bar {
 	 * @return void
 	 */
 	public static function maybe_add_chart() {
-		if ( ! self::can_see_chart() ) {
+		// A REST request, like the admin-bar endpoint, renders no page to run the script or style.
+		if ( ! self::can_see_chart() || Constants::is_true( 'REST_REQUEST' ) ) {
 			return;
 		}
 

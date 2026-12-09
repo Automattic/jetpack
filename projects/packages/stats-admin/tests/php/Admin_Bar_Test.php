@@ -312,6 +312,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 
 		$this->assertSame( $expected, null !== $admin_bar->get_node( 'stats' ) );
 		$this->assertSame( $expected, wp_script_is( Admin_Bar::SCRIPT_HANDLE, 'enqueued' ) );
+		$this->assertSame( $expected, Admin_Bar::shows_seven_day_chart() );
 		$this->assertNotNull( Feature_Flags::get( Admin_Bar::SEVEN_DAY_CHART_FLAG ) );
 	}
 
@@ -327,6 +328,26 @@ class Admin_Bar_Test extends Stats_TestCase {
 			'user cannot view stats' => array( true, false, true, false ),
 			'host not hooked in yet' => array( true, true, false, false ),
 		);
+	}
+
+	public function test_rest_request_does_not_ask_the_host_for_visits() {
+		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
+		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
+		$asked = 0;
+		add_filter(
+			'jetpack_stats_admin_bar_seven_day_visits',
+			static function () use ( &$asked ) {
+				++$asked;
+				return null;
+			}
+		);
+		Constants::set_constant( 'REST_REQUEST', true );
+
+		Admin_Bar::init_seven_day_chart();
+		do_action( 'admin_bar_init' );
+
+		$this->assertSame( 0, $asked );
+		$this->assertFalse( wp_script_is( Admin_Bar::SCRIPT_HANDLE, 'enqueued' ) );
 	}
 
 	public function test_seven_day_chart_enqueues_its_script_with_the_visits_endpoint_instead_of_the_image_styles() {
