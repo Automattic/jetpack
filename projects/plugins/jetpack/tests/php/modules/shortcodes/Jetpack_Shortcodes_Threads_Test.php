@@ -5,6 +5,8 @@
  * @package automattic/jetpack
  */
 
+use PHPUnit\Framework\Attributes\DataProvider;
+
 /**
  * Test class for the Threads oEmbed provider.
  */
@@ -28,9 +30,9 @@ class Jetpack_Shortcodes_Threads_Test extends WP_UnitTestCase {
 	/**
 	 * Threads post URLs resolve to Meta's oEmbed endpoint.
 	 *
-	 * @dataProvider provide_threads_urls
 	 * @param string $url Threads post URL.
 	 */
+	#[DataProvider( 'provide_threads_urls' )]
 	public function test_threads_url_has_oembed_provider( $url ) {
 		$this->assertStringStartsWith(
 			'https://graph.threads.com/v1.0/oembed',
