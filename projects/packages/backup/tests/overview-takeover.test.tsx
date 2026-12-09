@@ -278,6 +278,13 @@ describe( 'Backups stopped for storage', () => {
 			{ policies: { storage_limit_bytes: 10 * GB, activity_log_limit_days: 7 } },
 		],
 		[ 'whose newest backup is still good', [ KEPT_BACKUP ], STOPPED_UNDER_LIMIT, LIMIT ],
+		[
+			'whose newest attempt will be retried',
+			[ { ...UNUSABLE_BACKUP, status: 'error-will-retry', discarded: '0' } ],
+			STOPPED_UNDER_LIMIT,
+			LIMIT,
+		],
+		[ 'with no backup rows', [], STOPPED_UNDER_LIMIT, LIMIT ],
 	] )(
 		'shows the storage-full notice, with no close button and no trouble panel or banner, on a site %s',
 		async ( _, backups, size, policies ) => {

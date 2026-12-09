@@ -142,8 +142,8 @@ export function useStorageUsage(): Result {
 		daysOfBackupsSaved
 	);
 	const hasUsableFigures = storageUsed !== null && storageLimit !== null && storageLimit > 0;
-	// `backups_stopped` wins over the figures, which can read under the limit; see
-	// `isStoppedForStorage` in screens/overview.tsx.
+	// WordPress.com stops backups by discarding the backup it just made and recounting, so a stopped
+	// site's figures can read under the limit; `backups_stopped` wins over them.
 	const usageLevel =
 		hasUsableFigures && size?.backups_stopped ? StorageUsageLevels.Full : computedLevel;
 

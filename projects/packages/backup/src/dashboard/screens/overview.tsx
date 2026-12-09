@@ -196,9 +196,9 @@ function OverviewBody() {
 		refetch: refetchBackups,
 	} = useBackups();
 	const isBackupRequested = useBackupRequested();
-	const { backupsStopped } = useSiteSize();
+	const { backupsStopped, isLoading: sizeLoading } = useSiteSize();
 	const storage = useStorageUsage();
-	// Stopped, with the figures the storage-full notice needs; see `isStoppedForStorage`.
+	// Stopped, with the figures the storage-full notice needs; see `holdsTakeover`.
 	const showsStorageFull = backupsStopped && storage.hasUsableFigures;
 	// Owned here, and only here. `BackupNowButton` reads the same query
 	// through its own `useBackups`, so this screen has two observers of
@@ -236,16 +236,15 @@ function OverviewBody() {
 	const activity = useActivityLog( { page, pageSize, sortOrder } );
 	const activityFailed = activity.error !== null && activity.totalPages === null;
 
-	// Out of storage, each new backup is discarded once it finishes. The storage-full notice says why,
-	// so it replaces the takeover panel, the trouble banner and its announcement; a running backup
-	// keeps its banner, without the promise that it will be ready.
-	// While storage loads, a site with no good backup gets the trouble banner instead of the panel;
-	// a first backup keeps its panel until storage answers.
-	const isStoppedForStorage =
-		showsStorageFull &&
-		( backupsState === 'no-good-backups' || ( backupsState === 'in-progress' && isInitialBackup ) );
+	// Out of storage, each new backup is discarded once it finishes, so a stopped site can read as
+	// failing or as awaiting its first backup; the storage-full notice says why, so no panel replaces it.
+	// With no good backup the panel waits for the size read, and for the limit once the site is stopped.
 	const holdsTakeover =
-		isStoppedForStorage || ( backupsState === 'no-good-backups' && storage.isLoading );
+		showsStorageFull ||
+		( backupsState === 'no-good-backups' &&
+			( sizeLoading || ( backupsStopped && storage.isLoading ) ) );
+	// The notice already says what this banner would.
+	const hidesTroubleBanner = showsStorageFull && backupsState === 'no-good-backups';
 
 	const overviewRef = useRef< HTMLDivElement >( null );
 	const revealDetail = useRevealDetail( overviewRef, selectedId );
@@ -354,10 +353,9 @@ function OverviewBody() {
 			 * dashboard twice in two different shapes. `isError` is not
 			 * loading, so the terminal case still reports immediately.
 			 *
-			 * The storage reads are the exception: the banner does not wait for
-			 * them, and gives way to the storage-full notice; see `isStoppedForStorage`.
+			 * The storage reads are the exception; see `holdsTakeover`.
 			 */ }
-			{ ! restorePointsLoading && ! isStoppedForStorage && (
+			{ ! restorePointsLoading && ! hidesTroubleBanner && (
 				<BackupTroubleBanner
 					state={ backupsState }
 					reference={ failedAttemptReference( backups ) }
