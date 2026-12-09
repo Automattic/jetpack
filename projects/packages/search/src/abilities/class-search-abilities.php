@@ -190,7 +190,7 @@ class Search_Abilities extends Registrar {
 			),
 			'jetpack-search/update-settings' => array(
 				'label'               => __( 'Update Search settings', 'jetpack-search-pkg' ),
-				'description'         => 'Change how site search works: turn Jetpack Search on or off, switch to instant search in an overlay or another search experience, and turn search suggestions (autocomplete), AI answers or the WooCommerce product search template on or off. Only the settings sent change. Change `experience` in a call of its own. Any experience except off turns Jetpack Search on.',
+				'description'         => 'Change how site search works: turn Jetpack Search on or off, switch to instant search in an overlay or another search experience, and turn search suggestions (autocomplete), AI answers or the WooCommerce product search template on or off. Only the settings sent change, and several can be sent in one call. Any experience except off turns Jetpack Search on. Turning it off also moves any Search (Jetpack) widgets to Inactive widgets, and turning it back on does not restore them.',
 				'input_schema'        => $update_input,
 				'output_schema'       => array(
 					'type'       => 'object',
@@ -250,45 +250,57 @@ class Search_Abilities extends Registrar {
 	public static function update_settings( $input = null ) {
 		$input      = is_array( $input ) ? $input : array();
 		$controller = new REST_Controller();
-
-		if ( isset( $input['experience'] ) ) {
-			if ( count( $input ) > 1 ) {
-				return new WP_Error(
-					'jetpack_search_experience_not_alone',
-					__( 'Change the search experience in a call of its own, then send the other settings in a second call.', 'jetpack-search-pkg' ),
-					array( 'status' => 400 )
-				);
-			}
-			if ( ! in_array( $input['experience'], self::available_experiences( $controller->plan ), true ) ) {
-				return new WP_Error(
-					'jetpack_search_experience_unavailable',
-					/* translators: %s: a search experience slug, such as overlay. */
-					sprintf( __( 'The %s search experience is not available on this site.', 'jetpack-search-pkg' ), $input['experience'] ),
-					array( 'status' => 403 )
-				);
-			}
-		}
+		$experience = $input['experience'] ?? null;
+		unset( $input['experience'] );
 
 		// Before WordPress 7.2 ability input isn't sanitized, so "false" arrives as a string and the handler's (bool) cast reads it as true.
 		foreach ( $input as $key => $value ) {
-			if ( 'experience' !== $key ) {
-				$input[ $key ] = rest_sanitize_boolean( $value );
+			$input[ $key ] = rest_sanitize_boolean( $value );
+		}
+
+		if ( null !== $experience ) {
+			if ( ! in_array( $experience, self::available_experiences( $controller->plan ), true ) ) {
+				return new WP_Error(
+					'jetpack_search_experience_unavailable',
+					/* translators: %s: a search experience slug, such as overlay. */
+					sprintf( __( 'The %s search experience is not available on this site.', 'jetpack-search-pkg' ), $experience ),
+					array( 'status' => 403 )
+				);
+			}
+			// The handler checks AI answers only after the experience has changed, so check them here to change nothing on failure.
+			if ( true === ( $input['ai_answers_enabled'] ?? null ) ) {
+				if ( ! self::ai_answers_available() ) {
+					return new WP_Error(
+						'jetpack_search_ai_answers_unavailable',
+						__( 'AI answers are not available on this site.', 'jetpack-search-pkg' ),
+						array( 'status' => 403 )
+					);
+				}
+				if ( Module_Control::EXPERIENCE_OVERLAY !== $experience ) {
+					return new WP_Error(
+						'jetpack_search_ai_answers_need_overlay',
+						__( 'AI answers work only with the overlay experience.', 'jetpack-search-pkg' ),
+						array( 'status' => 400 )
+					);
+				}
 			}
 		}
 
 		$before = self::read_values( $controller );
 
-		$request = new WP_REST_Request( 'POST', '/' . REST_Controller::$namespace . '/search/settings' );
-		$request->set_header( 'content-type', 'application/json' );
-		$request->set_body( (string) wp_json_encode( $input, JSON_UNESCAPED_SLASHES ) );
-
-		$result = $controller->update_settings( $request );
-		if ( is_wp_error( $result ) ) {
-			$code = $result->get_error_code();
-			if ( isset( self::ERROR_STATUSES[ $code ] ) && null === $result->get_error_data() ) {
-				$result->add_data( array( 'status' => self::ERROR_STATUSES[ $code ] ) );
+		// The handler refuses `experience` alongside other settings, so send it first, on its own.
+		$batches = array();
+		if ( null !== $experience ) {
+			$batches[] = array( 'experience' => $experience );
+		}
+		if ( $input ) {
+			$batches[] = $input;
+		}
+		foreach ( $batches as $settings ) {
+			$result = self::save( $controller, $settings );
+			if ( is_wp_error( $result ) ) {
+				return $result;
 			}
-			return $result;
 		}
 
 		$after = self::read_values( $controller );
@@ -296,6 +308,28 @@ class Search_Abilities extends Registrar {
 			'settings' => self::with_availability( $after, $controller->plan ),
 			'changed'  => array_keys( array_diff_assoc( $after, $before ) ),
 		);
+	}
+
+	/**
+	 * Save settings through the dashboard's handler.
+	 *
+	 * @param REST_Controller $controller Search REST controller.
+	 * @param array           $settings   Settings to save.
+	 * @return mixed|WP_Error
+	 */
+	private static function save( REST_Controller $controller, array $settings ) {
+		$request = new WP_REST_Request( 'POST', '/' . REST_Controller::$namespace . '/search/settings' );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body( (string) wp_json_encode( $settings, JSON_UNESCAPED_SLASHES ) );
+
+		$result = $controller->update_settings( $request );
+		if ( is_wp_error( $result ) ) {
+			$code = $result->get_error_code();
+			if ( isset( self::ERROR_STATUSES[ $code ] ) && null === $result->get_error_data() ) {
+				$result->add_data( array( 'status' => self::ERROR_STATUSES[ $code ] ) );
+			}
+		}
+		return $result;
 	}
 
 	/**
@@ -322,8 +356,17 @@ class Search_Abilities extends Registrar {
 	 */
 	private static function with_availability( array $values, Plan $plan ): array {
 		$values['available_experiences'] = self::available_experiences( $plan );
-		$values['ai_answers_available']  = Search_Blocks::supports_paid_search() && AI_Answers::is_master_enabled();
+		$values['ai_answers_available']  = self::ai_answers_available();
 		return $values;
+	}
+
+	/**
+	 * Can the site turn AI answers on? The handler's own checks: a paid Search plan, with Jetpack AI on.
+	 *
+	 * @return bool
+	 */
+	private static function ai_answers_available(): bool {
+		return Search_Blocks::supports_paid_search() && AI_Answers::is_master_enabled();
 	}
 
 	/**

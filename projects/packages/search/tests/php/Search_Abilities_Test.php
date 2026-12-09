@@ -48,6 +48,7 @@ class Search_Abilities_Test extends Search_TestCase {
 		}
 		remove_all_filters( 'jetpack_search_blocks_enabled' );
 		remove_all_filters( 'jetpack_search_overlay_block_template_enabled' );
+		remove_all_filters( 'jetpack_ai_enabled' );
 		Search_Blocks::reset_supports_paid_search_cache();
 		( new Connection_Manager() )->reset_connection_status();
 		parent::tearDown();
@@ -149,11 +150,18 @@ class Search_Abilities_Test extends Search_TestCase {
 		$this->assertSame( $expected, $settings['available_experiences'] );
 	}
 
-	public function test_update_settings_switches_the_experience_and_turns_search_on(): void {
-		$result = self::execute_ability( 'jetpack-search/update-settings', array( 'experience' => Module_Control::EXPERIENCE_OVERLAY ) );
+	public function test_update_settings_applies_the_experience_before_the_other_settings(): void {
+		$result = self::execute_ability(
+			'jetpack-search/update-settings',
+			array(
+				'experience'         => Module_Control::EXPERIENCE_OVERLAY,
+				'ai_answers_enabled' => true,
+			)
+		);
 
 		$this->assertSame( Module_Control::EXPERIENCE_OVERLAY, $result['settings']['experience'] );
-		$this->assertSame( array( 'experience' ), $result['changed'] );
+		$this->assertTrue( $result['settings']['ai_answers_enabled'] );
+		$this->assertSame( array( 'experience', 'ai_answers_enabled' ), $result['changed'] );
 		$this->assertTrue( ( new Module_Control() )->is_active() );
 	}
 
@@ -184,28 +192,38 @@ class Search_Abilities_Test extends Search_TestCase {
 
 	public static function provide_refused_updates(): array {
 		return array(
-			'experience sent with another setting' => array(
+			'AI answers with inline'            => array(
 				self::INSTANT_PLAN,
 				array(
-					'experience'                 => Module_Control::EXPERIENCE_INLINE,
-					'search_suggestions_enabled' => true,
+					'experience'         => Module_Control::EXPERIENCE_INLINE,
+					'ai_answers_enabled' => true,
 				),
-				'jetpack_search_experience_not_alone',
+				'jetpack_search_ai_answers_need_overlay',
 				400,
 			),
-			'overlay on a classic plan'            => array(
+			'AI answers with Jetpack AI off'    => array(
+				self::INSTANT_PLAN,
+				array(
+					'experience'         => Module_Control::EXPERIENCE_OVERLAY,
+					'ai_answers_enabled' => true,
+				),
+				'jetpack_search_ai_answers_unavailable',
+				403,
+				array( 'jetpack_ai_enabled' ),
+			),
+			'overlay on a classic plan'         => array(
 				self::CLASSIC_PLAN,
 				array( 'experience' => Module_Control::EXPERIENCE_OVERLAY ),
 				'jetpack_search_experience_unavailable',
 				403,
 			),
-			'embedded on a classic plan'           => array(
+			'embedded on a classic plan'        => array(
 				self::CLASSIC_PLAN,
 				array( 'experience' => Module_Control::EXPERIENCE_EMBEDDED ),
 				'jetpack_search_experience_unavailable',
 				403,
 			),
-			'inline after the plan lost Search'    => array(
+			'inline after the plan lost Search' => array(
 				array( 'supports_search' => false ),
 				array( 'experience' => Module_Control::EXPERIENCE_INLINE ),
 				'not_supported',
@@ -221,11 +239,15 @@ class Search_Abilities_Test extends Search_TestCase {
 	 * @param array  $input     Ability input.
 	 * @param string $code      Expected error code.
 	 * @param int    $status    Expected HTTP status.
+	 * @param array  $off       Filters turned off.
 	 */
 	#[DataProvider( 'provide_refused_updates' )]
-	public function test_update_settings_refuses_without_changing_anything( array $plan_info, array $input, string $code, int $status ): void {
+	public function test_update_settings_refuses_without_changing_anything( array $plan_info, array $input, string $code, int $status, array $off = array() ): void {
 		self::register();
 		update_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY, $plan_info );
+		foreach ( $off as $filter ) {
+			add_filter( $filter, '__return_false' );
+		}
 
 		$result = self::execute_ability( 'jetpack-search/update-settings', $input );
 
