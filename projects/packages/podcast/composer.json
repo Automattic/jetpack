@@ -18,7 +18,8 @@
 		"yoast/phpunit-polyfills": "^4.0.0",
 		"automattic/jetpack-test-environment": "@dev",
 		"automattic/phpunit-select-config": "@dev",
-		"automattic/jetpack-my-jetpack": "@dev"
+		"automattic/jetpack-my-jetpack": "@dev",
+		"automattic/jetpack-seo": "@dev"
 	},
 	"suggest": {
 		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
@@ -63,7 +64,7 @@
 		"autorelease": true,
 		"mirror-repo": "Automattic/jetpack-podcast",
 		"branch-alias": {
-			"dev-trunk": "2.2.x-dev"
+			"dev-trunk": "2.3.x-dev"
 		},
 		"textdomain": "jetpack-podcast",
 		"version-constants": {

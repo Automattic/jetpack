@@ -262,7 +262,7 @@ class Post_Connection_JITM extends JITM {
 		$user = wp_get_current_user();
 
 		// Unauthenticated or invalid requests just bail.
-		if ( ! $user ) {
+		if ( ! $user->exists() ) {
 			return array();
 		}
 

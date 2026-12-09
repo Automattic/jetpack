@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Firewall and Login protection: Match IP addresses only against IP ranges of the same IP version.

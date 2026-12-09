@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Open Graph: Avoid duplicate metadata when the OG plugin is active.

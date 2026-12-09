@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+AI tab: Show hourly requests at the right hours for sites outside UTC, and keep today's requests on sites ahead of UTC.

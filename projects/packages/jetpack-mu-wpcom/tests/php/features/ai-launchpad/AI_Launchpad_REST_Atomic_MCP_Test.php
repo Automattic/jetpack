@@ -37,7 +37,7 @@ class AI_Launchpad_REST_Atomic_MCP_Test extends \WorDBless\BaseTestCase {
 	private $user_id;
 
 	/**
-	 * Every request the fake WordPress.com received, as `[ method, path, query params ]`.
+	 * Every request the fake WordPress.com received, as `[ method, path, query params, Authorization header ]`.
 	 *
 	 * @var array
 	 */
@@ -104,7 +104,7 @@ class AI_Launchpad_REST_Atomic_MCP_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function answer( $pre, $args, $url ) {
 		wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
-		$this->requests[] = array( $args['method'], wp_parse_url( $url, PHP_URL_PATH ), $query );
+		$this->requests[] = array( $args['method'], wp_parse_url( $url, PHP_URL_PATH ), $query, $args['headers']['Authorization'] ?? '' );
 
 		return $this->response;
 	}
@@ -372,14 +372,11 @@ class AI_Launchpad_REST_Atomic_MCP_Test extends \WorDBless\BaseTestCase {
 		$this->get( '/mcp-connections' );
 
 		$this->assertCount( 1, $this->requests );
-		list( $method, $path, $query ) = $this->requests[0];
+		list( $method, $path, $query, $auth ) = $this->requests[0];
 		$this->assertSame( 'GET', $method );
 		$this->assertSame( '/wpcom/v2/me/mcp-connections', $path );
-		$params = array_keys( $query );
-		sort( $params );
-		// Only the signature's own params, signed with this user's token.
-		$this->assertSame( array( 'body-hash', 'nonce', 'signature', 'timestamp', 'token' ), $params );
-		$this->assertSame( 'user:1:' . $this->user_id, $query['token'] );
+		$this->assertSame( array(), $query );
+		$this->assertStringContainsString( 'token="user:1:' . $this->user_id . '"', $auth );
 	}
 
 	/**

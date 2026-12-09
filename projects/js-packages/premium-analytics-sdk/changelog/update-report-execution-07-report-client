@@ -1,4 +1,0 @@
-Significance: patch
-Type: added
-
-Document how a report query marks a failure the dashboard should not retry.

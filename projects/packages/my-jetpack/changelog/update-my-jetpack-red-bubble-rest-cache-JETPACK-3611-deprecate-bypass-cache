@@ -1,0 +1,4 @@
+Significance: patch
+Type: deprecated
+
+Notifications: Deprecate the bypass_cache argument of Red_Bubble_Notifications::get_red_bubble_alerts().

@@ -119,7 +119,7 @@ export default function BulkRemoveNotice( { job, enabled = false }: Props ): JSX
 						aria-label={ __( 'Subscriber removal progress', 'jetpack-newsletter' ) }
 						className="jetpack-newsletter__bulk-remove-progress"
 					>
-						<Progress.Track className="jetpack-newsletter__bulk-remove-track">
+						<Progress.Track>
 							<Progress.Indicator />
 						</Progress.Track>
 						<Progress.Value>
