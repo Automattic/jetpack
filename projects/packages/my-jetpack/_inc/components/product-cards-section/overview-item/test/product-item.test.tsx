@@ -7,6 +7,7 @@ import type { MyJetpackModule } from '../../../../types';
 
 let mockName = 'AI';
 let mockStatus: string | undefined = 'active';
+let mockStatusWithoutAccount: string | undefined;
 let mockHostPurchaseUrl: string | null | undefined;
 let mockHostMaySell: boolean | undefined;
 let mockProductsLoading = false;
@@ -18,6 +19,7 @@ jest.mock( '../../../../data/products/use-product', () => () => ( {
 	detail: {
 		name: mockName,
 		status: mockStatus,
+		statusWithoutAccount: mockStatusWithoutAccount,
 		manageUrl: 'https://example.org/manage',
 		hostPurchaseUrl: mockHostPurchaseUrl,
 		hostMaySell: mockHostMaySell,
@@ -108,6 +110,7 @@ describe( 'ProductOverviewItem, for a product the plan cannot run', () => {
 
 	beforeEach( () => {
 		mockName = 'VideoPress';
+		mockStatusWithoutAccount = undefined;
 		mockModules = { videopress: notSupported };
 		mockModulesLoaded = true;
 		mockHostMaySell = undefined;
@@ -116,24 +119,29 @@ describe( 'ProductOverviewItem, for a product the plan cannot run', () => {
 	} );
 
 	it.each( [
-		[ 'needs_plan', hostUrl ],
-		[ 'needs_plan', '' ],
-		[ 'module_disabled', hostUrl ],
-		[ 'module_disabled', '' ],
-		[ 'can_upgrade', hostUrl ],
-	] )( 'disables its action when %s and the host sells %p', ( status, url ) => {
-		mockStatus = status;
-		mockHostPurchaseUrl = url;
-		renderVideoPress();
+		[ 'needs_plan', hostUrl, undefined ],
+		[ 'needs_plan', '', undefined ],
+		[ 'module_disabled', hostUrl, undefined ],
+		[ 'module_disabled', '', undefined ],
+		[ 'can_upgrade', hostUrl, undefined ],
+		[ 'user_connection_error', hostUrl, 'module_disabled' ],
+	] )(
+		'disables its action when %s and the host sells %p, %s without an account',
+		( status, url, statusWithoutAccount ) => {
+			mockStatus = status;
+			mockStatusWithoutAccount = statusWithoutAccount;
+			mockHostPurchaseUrl = url;
+			renderVideoPress();
 
-		const activate = screen.getByRole( 'button', { name: 'Activate VideoPress' } );
-		expect( isDisabled( activate ) ).toBe( true );
-		expect( activate ).toHaveAccessibleDescription( locked );
-		expect(
-			screen.queryByRole( 'link', { name: 'Upgrade' } )?.getAttribute( 'href' ) ?? null
-		).toBe( url || null );
-		expect( screen.queryByText( 'Upload to VideoPress' ) ).not.toBeInTheDocument();
-	} );
+			const activate = screen.getByRole( 'button', { name: 'Activate VideoPress' } );
+			expect( isDisabled( activate ) ).toBe( true );
+			expect( activate ).toHaveAccessibleDescription( locked );
+			expect(
+				screen.queryByRole( 'link', { name: 'Upgrade' } )?.getAttribute( 'href' ) ?? null
+			).toBe( url || null );
+			expect( screen.queryByText( 'Upload to VideoPress' ) ).not.toBeInTheDocument();
+		}
+	);
 
 	it.each( [
 		[ 'with no host answer', 'needs_plan', undefined, notSupported, 'Activate VideoPress' ],

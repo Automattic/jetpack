@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Stop adding an unused purchase token to the upgrade link.

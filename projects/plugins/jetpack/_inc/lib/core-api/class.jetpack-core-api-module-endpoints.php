@@ -1377,7 +1377,7 @@ class Jetpack_Core_API_Module_Data_Endpoint {
 	 * @return WP_REST_Response|WP_Error A REST response if the request was served successfully, otherwise an error.
 	 */
 	public function process( $request ) {
-		switch ( $request['slug'] ) {
+		switch ( self::get_route_slug( $request ) ) {
 			case 'protect':
 				return $this->get_protect_data();
 			case 'stats':
@@ -1798,11 +1798,38 @@ class Jetpack_Core_API_Module_Data_Endpoint {
 	 * decides if the current user has enough privileges to act.
 	 *
 	 * @since 4.3.0
+	 * @since $$next-version$$ Checks each module's own capability.
+	 *
+	 * @param WP_REST_Request|null $request The request sent to the WP REST API.
 	 *
 	 * @return bool does a current user have enough privileges.
 	 */
-	public function can_request() {
+	public function can_request( $request = null ) {
+		switch ( self::get_route_slug( $request ) ) {
+			case 'stats':
+				return current_user_can( 'view_stats' );
+			case 'vaultpress':
+				return current_user_can( 'manage_options' );
+		}
+
 		return current_user_can( 'jetpack_admin_page' );
+	}
+
+	/**
+	 * Get the module slug from the route, ignoring any `slug` query argument.
+	 *
+	 * @param WP_REST_Request|null $request The request sent to the WP REST API.
+	 *
+	 * @return string Module slug, or an empty string.
+	 */
+	private static function get_route_slug( $request ) {
+		if ( ! $request instanceof WP_REST_Request ) {
+			return '';
+		}
+
+		$url_params = $request->get_url_params();
+
+		return isset( $url_params['slug'] ) ? (string) $url_params['slug'] : '';
 	}
 }
 

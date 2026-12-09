@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { toBucketStamp } from '@jetpack-premium-analytics/datetime';
+import { toBucketStamp, toLocalTZ } from '@jetpack-premium-analytics/datetime';
 import { safeParseFloat } from '../../utils/parsing';
 import { getStatsChartBucketKey } from './chart-buckets';
 import { coerceStatsRecord, requireUaQueriesRows } from './utils';
@@ -36,32 +36,46 @@ function bucketKey( stamp: unknown, hourly: boolean ): string {
 		.slice( 0, hourly ? 13 : 10 );
 }
 
-function toBucketKey( time: number, hourly: boolean ): string {
-	return new Date( time ).toISOString().slice( 0, hourly ? 13 : 10 );
+/** A bucket's first and last second, offset-less like every Stats bucket label. */
+function bucketBounds( key: string, hourly: boolean ) {
+	return hourly
+		? { date_start: `${ key }:00:00`, date_end: `${ key }:59:59` }
+		: { date_start: `${ key }T00:00:00`, date_end: `${ key }T23:59:59` };
 }
 
 /**
- * A bucket's first and last second, offset-less like every Stats bucket label.
+ * The site's days or hours from `first` to `last`, as bucket keys, leaving out an hour the
+ * site's clock skips and any bucket that has not started yet.
  *
- * A day keeps its UTC date, which the site's calendar then stands in for. An hour
- * is exact, so it is moved to the wall time it has on the site.
- *
- * @param key    - The bucket's UTC day, or day and hour.
- * @param hourly - Whether the bucket is an hour.
- * @param zone   - The report's timezone.
- * @return The bucket's bounds.
+ * @param first  - The first bucket's start, as the site's wall time.
+ * @param last   - The last moment to cover, as the site's wall time.
+ * @param hourly - Whether the buckets are hours.
+ * @param zone   - The site's timezone.
+ * @return The keys, in order.
  */
-function bucketBounds( key: string, hourly: boolean, zone?: string ) {
-	if ( ! hourly ) {
-		return { date_start: `${ key }T00:00:00`, date_end: `${ key }T23:59:59` };
+function siteBucketKeys( first: string, last: string, hourly: boolean, zone: string ): string[] {
+	const step = hourly ? MS_PER_HOUR : MS_PER_DAY;
+	const length = hourly ? 13 : 10;
+	// Wall times step as if they were UTC, so every day has 24 hours to walk.
+	const from = Date.parse( `${ first.slice( 0, length ) }${ hourly ? ':00:00' : 'T00:00:00' }Z` );
+	const to = Date.parse( `${ last }Z` );
+	const keys: string[] = [];
+
+	for ( let wall = from; wall <= to; wall += step ) {
+		const key = new Date( wall ).toISOString().slice( 0, length );
+		const { date_start: stamp } = bucketBounds( key, hourly );
+		const startsAt = toLocalTZ( stamp, zone );
+		if ( startsAt.getTime() > Date.now() ) {
+			break;
+		}
+		// A spring-forward hour has no instant of its own: it reads back as the next hour.
+		if ( hourly && toBucketStamp( startsAt.toISOString(), zone ) !== stamp ) {
+			continue;
+		}
+		keys.push( key );
 	}
 
-	return zone
-		? {
-				date_start: toBucketStamp( `${ key }:00:00Z`, zone ),
-				date_end: toBucketStamp( `${ key }:59:59Z`, zone ),
-			}
-		: { date_start: `${ key }:00:00`, date_end: `${ key }:59:59` };
+	return keys;
 }
 
 /**
@@ -69,11 +83,12 @@ function bucketBounds( key: string, hourly: boolean, zone?: string ) {
  * day or hour of the window, with a total per source.
  *
  * The template returns only the buckets that had requests, as
- * `{ ts, human_requests, ai_requests, other_requests, blocked_requests }`, so
- * the buckets between `start` and the exclusive `end` are filled with zeroes.
- * A bucket that has not started yet is left out: it has no count to show.
+ * `{ ts, human_requests, ai_requests, other_requests, blocked_requests }`, with `ts` the
+ * bucket's start on the site's clock, so the buckets between `start` and the exclusive
+ * `end` are filled with zeroes. A bucket that has not started yet is left out: it has no
+ * count to show.
  *
- * An hourly request covers whole UTC days around the reader's window, so its hours
+ * An hourly request covers the whole site days around the reader's window, so its hours
  * are cut back to `window_start` and `window_end`. Days fold into the calendar
  * weeks or months `bucket` names.
  *
@@ -101,49 +116,31 @@ export function sanitizeStatsEdgeBotRequestsResponse(
 		counts.set( key, bucket );
 	}
 
-	const step = hourly ? MS_PER_HOUR : MS_PER_DAY;
+	const zone = query?.timezone || 'UTC';
 	const windowStart = hourly ? Date.parse( String( query?.window_start ) ) : NaN;
 	const windowEnd = hourly ? Date.parse( String( query?.window_end ) ) : NaN;
+	const lastDay = Date.parse( `${ query?.end }T00:00:00Z` ) - 1;
 	// The hour the window opens in counts whole, as the edge has no finer bucket.
-	const start = Number.isFinite( windowStart )
-		? Math.floor( windowStart / step ) * step
-		: Date.parse( `${ query?.start }T00:00:00Z` );
-	const end = Number.isFinite( windowEnd )
-		? windowEnd + 1
-		: Date.parse( `${ query?.end }T00:00:00Z` );
-	const keys: string[] = [];
-	if ( Number.isFinite( start ) && Number.isFinite( end ) ) {
-		// The edge's days are UTC days, so a site ahead of UTC asks for one that has not begun.
-		const lastStarted = Math.min( end, Date.now() + 1 );
-		for ( let time = start; time < lastStarted; time += step ) {
-			keys.push( toBucketKey( time, hourly ) );
-		}
-	} else {
-		keys.push( ...[ ...counts.keys() ].sort() );
-	}
+	const first = Number.isFinite( windowStart )
+		? toBucketStamp( new Date( windowStart ).toISOString(), zone )
+		: `${ query?.start }T00:00:00`;
+	const last = Number.isFinite( windowEnd )
+		? toBucketStamp( new Date( windowEnd ).toISOString(), zone )
+		: Number.isFinite( lastDay ) && new Date( lastDay ).toISOString().slice( 0, 19 );
+	const keys =
+		last && ! Number.isNaN( Date.parse( `${ first }Z` ) )
+			? siteBucketKeys( first, last, hourly, zone )
+			: [ ...counts.keys() ].sort();
 
 	const summary = emptyCounts();
-	// A fall-back day names two UTC hours by the same wall-clock hour, which the chart
-	// could only draw as two points on one instant, so they fold into one bucket.
-	const byStart = new Map< string, StatsEdgeBotRequestsDataPoint >();
-	for ( const key of keys ) {
+	// A fall-back day's repeated hour comes as two rows with one `ts`, so they share a bucket.
+	const buckets = keys.map( key => {
 		const bucket = counts.get( key ) ?? emptyCounts();
-		const bounds = bucketBounds( key, hourly, query?.timezone );
-		const seen = byStart.get( bounds.date_start );
 		for ( const source of EDGE_REQUEST_SOURCES ) {
 			summary[ source ] += bucket[ source ];
-			if ( seen ) {
-				seen[ source ] += bucket[ source ];
-			}
 		}
-		if ( seen ) {
-			seen.date_end = bounds.date_end;
-		} else {
-			byStart.set( bounds.date_start, { ...bounds, ...bucket } );
-		}
-	}
-
-	const buckets = [ ...byStart.values() ];
+		return { ...bucketBounds( key, hourly ), ...bucket };
+	} );
 
 	return { summary, data: query?.bucket ? foldDays( buckets, query.bucket ) : buckets };
 }
