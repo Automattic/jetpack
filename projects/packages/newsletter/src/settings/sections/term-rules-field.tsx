@@ -84,6 +84,30 @@ const BUILT_IN_COPY: Record< string, Copy > = {
 	},
 };
 
+// Separate strings, not a ternary around __(): minifying would merge the calls into one non-literal msgid.
+const OTHER_HELP = {
+	hierarchical: {
+		include: __(
+			'Posts with any of these terms or their child terms. Leave empty for every post.',
+			'jetpack-newsletter'
+		),
+		exclude: __(
+			'Posts with any of these terms or their child terms are left out. Leave empty to leave none out.',
+			'jetpack-newsletter'
+		),
+	},
+	flat: {
+		include: __(
+			'Posts with any of these terms. Leave empty for every post.',
+			'jetpack-newsletter'
+		),
+		exclude: __(
+			'Posts with any of these terms are left out. Leave empty to leave none out.',
+			'jetpack-newsletter'
+		),
+	},
+};
+
 /**
  * The field's wording: written out for categories and tags, and generic for others, whose names can't be inflected.
  *
@@ -94,31 +118,12 @@ function getCopy( taxonomy: RuleTaxonomy ): Copy {
 	if ( BUILT_IN_COPY[ taxonomy.slug ] ) {
 		return BUILT_IN_COPY[ taxonomy.slug ];
 	}
-	const { name, hierarchical } = taxonomy;
+	const help = OTHER_HELP[ taxonomy.hierarchical ? 'hierarchical' : 'flat' ];
 	return {
-		label: name,
+		label: taxonomy.name,
 		modeLabel: __( 'Include or exclude the chosen terms', 'jetpack-newsletter' ),
-		include: {
-			placeholder: taxonomy.allItems,
-			help: hierarchical
-				? __(
-						'Posts with any of these terms or their child terms. Leave empty for every post.',
-						'jetpack-newsletter'
-					)
-				: __( 'Posts with any of these terms. Leave empty for every post.', 'jetpack-newsletter' ),
-		},
-		exclude: {
-			placeholder: taxonomy.searchItems,
-			help: hierarchical
-				? __(
-						'Posts with any of these terms or their child terms are left out. Leave empty to leave none out.',
-						'jetpack-newsletter'
-					)
-				: __(
-						'Posts with any of these terms are left out. Leave empty to leave none out.',
-						'jetpack-newsletter'
-					),
-		},
+		include: { placeholder: taxonomy.allItems, help: help.include },
+		exclude: { placeholder: taxonomy.searchItems, help: help.exclude },
 	};
 }
 
