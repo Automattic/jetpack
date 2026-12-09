@@ -52,7 +52,7 @@ class Carousel_Abilities extends Registrar {
 		return array(
 			// "Jetpack" is a product name and should not be translated.
 			'label'       => 'Jetpack Carousel',
-			'description' => 'Abilities for the full-screen image carousel that opens when a visitor clicks a gallery image.',
+			'description' => __( 'Abilities for the full-screen image carousel that opens when a visitor clicks a gallery image.', 'jetpack' ),
 		);
 	}
 
@@ -92,7 +92,7 @@ class Carousel_Abilities extends Registrar {
 		return array(
 			'jetpack-carousel/get-settings'    => array(
 				'label'               => __( 'Get Carousel settings', 'jetpack' ),
-				'description'         => 'Return the site-wide settings of the Jetpack Carousel, the full-screen viewer that opens when a visitor clicks an image in a gallery, including Tiled Gallery blocks. Always returns { background_color: "black"|"white", display_exif: bool, display_comments: bool }, reflecting what visitors see. Read-only and idempotent. To change a value, call jetpack-carousel/update-settings.',
+				'description'         => __( 'Shows the Jetpack Carousel settings: background color, photo details (Exif) and comments. The carousel is the full-screen viewer that opens when a visitor clicks a gallery image.', 'jetpack' ),
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -113,7 +113,7 @@ class Carousel_Abilities extends Registrar {
 
 			'jetpack-carousel/update-settings' => array(
 				'label'               => __( 'Update Carousel settings', 'jetpack' ),
-				'description'         => 'Change one or more site-wide settings of the Jetpack Carousel, the full-screen viewer that opens when a visitor clicks a gallery image. Supply any subset of background_color, display_exif and display_comments; omitted fields stay as they are. Idempotent. Returns { settings: <all three values after the update>, changed: <names of the fields that changed> }; changed is empty when nothing needed to change. Invalid values are rejected before anything is saved. Turning the carousel itself on or off is done with jetpack/set-module-status.',
+				'description'         => __( 'Changes the Jetpack Carousel background color, and turns photo details (Exif) and comments on or off. Settings you leave out stay the same.', 'jetpack' ),
 				'input_schema'        => $settings_schema,
 				'output_schema'       => array(
 					'type'       => 'object',
