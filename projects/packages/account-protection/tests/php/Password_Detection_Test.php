@@ -762,10 +762,196 @@ class Password_Detection_Test extends BaseTestCase {
 		$this->store_code( '123456' );
 
 		$this->assertSame( 0, $this->submit_code( '123456', false ), 'The correct code should not log the user in without the lock.' );
-		$this->assertSame( 'auth_code_error', get_transient( Config::PREFIX . '_error_123' )['code'] );
+		$this->assertSame( 'auth_code_not_checked', get_transient( Config::PREFIX . '_error_123' )['code'] );
 
 		$this->submit_code( '837467', false );
 		$this->assertFalse( get_site_transient( Config::PREFIX . '_failed_attempts_user_123' ), 'A code that was not checked should not be counted.' );
+	}
+
+	/**
+	 * @dataProvider provide_attempt_lock_states
+	 */
+	#[DataProvider( 'provide_attempt_lock_states' )]
+	public function test_acquire_attempt_lock_uses_the_object_cache_only_when_the_table_refuses_the_row( $inserted, string $insert_error, ?string $lock_row, int $taken_over, bool $can_check, bool $releases_row ): void {
+		global $wpdb;
+		$original_wpdb = $wpdb;
+		$original_ext  = wp_using_ext_object_cache( true );
+		$suppressing   = 'previous';
+
+		$wpdb = $this->mock_attempt_lock_wpdb( $inserted, $insert_error, $lock_row, $taken_over, $suppressing );
+		$wpdb->expects( $this->exactly( $releases_row ? 1 : 0 ) )->method( 'delete' );
+
+		try {
+			$sut = $this->attempt_lock_sut();
+			$this->assertSame( $can_check, $sut->acquire( 123 ) );
+			$this->assertSame( 'previous', $suppressing, 'The previous error suppression should be restored.' );
+			$sut->release( 123 );
+			$this->assertFalse( wp_cache_get( 'attempt_lock_123', Config::PREFIX ), 'No cached lock should remain.' );
+		} finally {
+			$wpdb = $original_wpdb;
+			wp_using_ext_object_cache( $original_ext );
+		}
+	}
+
+	public static function provide_attempt_lock_states(): array {
+		$held_mariadb    = "Duplicate entry 'jetpack_account_protection_attempt_lock_123' for key 'option_name'";
+		$refused_mariadb = "Duplicate entry '0' for key 'PRIMARY'";
+		return array(
+			'lock row added'                               => array( 1, '', null, 0, true, true ),
+			'abandoned lock row taken over'                => array( false, $held_mariadb, null, 1, true, true ),
+			'lock held (MariaDB)'                          => array( false, $held_mariadb, null, 0, false, false ),
+			'lock held (MySQL 8)'                          => array( false, "Duplicate entry 'jetpack_account_protection_attempt_lock_123' for key 'primary_options.option_name'", null, 0, false, false ),
+			'lock held (SQLite)'                           => array( false, 'UNIQUE constraint failed: primary_options.option_name', null, 0, false, false ),
+			'lock held (SQLite integration)'               => array( false, self::error_from_sqlite_integration( 'option_name' ), null, 0, false, false ),
+			'insert fails with no error text'              => array( false, '', null, 0, false, false ),
+			'insert loses a deadlock to the holder'        => array( false, 'Deadlock found when trying to get lock; try restarting transaction', null, 0, false, false ),
+			'insert fails on a read-only server'           => array( false, 'The MySQL server is running with the --read-only option so it cannot execute this statement', null, 0, false, false ),
+			'table refuses the row (MariaDB)'              => array( false, $refused_mariadb, null, 0, true, false ),
+			'table refuses the row (MySQL 8)'              => array( false, "Duplicate entry '0' for key 'primary_options.PRIMARY'", null, 0, true, false ),
+			'table refuses the row (SQLite integration)'   => array( false, self::error_from_sqlite_integration( 'option_id' ), null, 0, true, false ),
+			'table has no option_id default (MySQL strict)' => array( false, "Field 'option_id' doesn't have a default value", null, 0, true, false ),
+			'table has no option_id default (SQLite)'      => array( false, 'NOT NULL constraint failed: primary_options.option_id', null, 0, true, false ),
+			'lock held in the row at option_id 0'          => array( false, $refused_mariadb, '0', 0, false, false ),
+			'abandoned lock row at option_id 0 taken over' => array( false, $refused_mariadb, '0', 1, true, true ),
+		);
+	}
+
+	public function test_acquire_attempt_lock_holds_the_cached_lock_until_it_is_released(): void {
+		global $wpdb;
+		$original_wpdb = $wpdb;
+		$original_ext  = wp_using_ext_object_cache( true );
+		$suppressing   = false;
+
+		$wpdb = $this->mock_attempt_lock_wpdb( false, "Duplicate entry '0' for key 'PRIMARY'", null, 0, $suppressing );
+		$wpdb->expects( $this->never() )->method( 'delete' );
+
+		try {
+			$first  = $this->attempt_lock_sut();
+			$second = $this->attempt_lock_sut();
+			$this->assertTrue( $first->acquire( 123 ) );
+			$this->assertFalse( $second->acquire( 123 ), 'A second request should not check a code while the first holds the lock.' );
+			$this->assertTrue( $second->acquire( 456 ), 'Another user should not share the lock.' );
+			$second->release( 456 );
+
+			$first->release( 123 );
+			$this->assertTrue( $second->acquire( 123 ) );
+
+			wp_cache_set( 'attempt_lock_123', 'taken over', Config::PREFIX );
+			$second->release( 123 );
+			$this->assertSame( 'taken over', wp_cache_get( 'attempt_lock_123', Config::PREFIX ), 'Release should leave a lock another request has taken since.' );
+		} finally {
+			$wpdb = $original_wpdb;
+			wp_using_ext_object_cache( $original_ext );
+			wp_cache_delete( 'attempt_lock_123', Config::PREFIX );
+		}
+	}
+
+	public function test_acquire_attempt_lock_backs_off_a_row_lock_while_a_cached_lock_is_held(): void {
+		global $wpdb;
+		$original_wpdb = $wpdb;
+		$suppressing   = false;
+
+		$wpdb = $this->mock_attempt_lock_wpdb( 1, '', null, 0, $suppressing );
+		$wpdb->expects( $this->once() )->method( 'delete' );
+		wp_cache_add_global_groups( Config::PREFIX );
+		wp_cache_set( 'attempt_lock_123', 'held', Config::PREFIX );
+
+		try {
+			$this->assertFalse( $this->attempt_lock_sut()->acquire( 123 ), 'A row lock should not be used beside a cached one.' );
+		} finally {
+			$wpdb = $original_wpdb;
+			wp_cache_delete( 'attempt_lock_123', Config::PREFIX );
+		}
+	}
+
+	/**
+	 * @dataProvider provide_unshared_cache_states
+	 */
+	#[DataProvider( 'provide_unshared_cache_states' )]
+	public function test_acquire_attempt_lock_does_not_check_unlocked_without_a_shared_object_cache( ?string $lock_row, int $taken_over, bool $can_check ): void {
+		global $wpdb;
+		$original_wpdb = $wpdb;
+		$suppressing   = false;
+
+		$original_ext = wp_using_ext_object_cache( false );
+
+		$wpdb = $this->mock_attempt_lock_wpdb( false, "Duplicate entry '0' for key 'PRIMARY'", $lock_row, $taken_over, $suppressing );
+		$wpdb->expects( $this->exactly( $can_check ? 1 : 0 ) )->method( 'delete' );
+
+		try {
+			$sut = $this->attempt_lock_sut();
+			$this->assertSame( $can_check, $sut->acquire( 123 ) );
+			$sut->release( 123 );
+		} finally {
+			$wpdb = $original_wpdb;
+			wp_using_ext_object_cache( $original_ext );
+		}
+	}
+
+	public static function provide_unshared_cache_states(): array {
+		return array(
+			'table refuses the row'                        => array( null, 0, false ),
+			'abandoned lock row at option_id 0 taken over' => array( '0', 1, true ),
+		);
+	}
+
+	/**
+	 * Mock a wpdb whose options table is primary_options and whose lock-row insert fails or succeeds as given.
+	 *
+	 * @param int|false   $inserted     What the INSERT returns.
+	 * @param string      $insert_error The error the INSERT leaves.
+	 * @param string|null $lock_row     The option_id of an existing lock row, or null when there is none.
+	 * @param int         $taken_over   What the takeover UPDATE returns.
+	 * @param mixed       $suppressing  Set to the current error suppression.
+	 * @return \wpdb&\PHPUnit\Framework\MockObject\MockObject
+	 */
+	private function mock_attempt_lock_wpdb( $inserted, string $insert_error, ?string $lock_row, int $taken_over, &$suppressing ) {
+		$wpdb          = $this->getMockBuilder( \wpdb::class )->disableOriginalConstructor()->onlyMethods( array( 'prepare', 'query', 'get_var', 'suppress_errors', 'delete' ) )->getMock();
+		$wpdb->options = 'primary_options';
+		$wpdb->method( 'prepare' )->willReturnArgument( 0 );
+		$wpdb->method( 'suppress_errors' )->willReturnCallback(
+			function ( $suppress = true ) use ( &$suppressing ) {
+				$previous    = $suppressing;
+				$suppressing = $suppress;
+				return $previous;
+			}
+		);
+		$wpdb->method( 'query' )->willReturnCallback(
+			function ( $query ) use ( $wpdb, $inserted, $insert_error, $taken_over ) {
+				$this->assertStringContainsString( 'primary_options', $query );
+				$is_insert        = 0 === strpos( $query, 'INSERT INTO' );
+				$wpdb->last_error = $is_insert ? $insert_error : '';
+				return $is_insert ? $inserted : $taken_over;
+			}
+		);
+		$wpdb->method( 'get_var' )->willReturnCallback(
+			function ( $query ) use ( $lock_row ) {
+				$this->assertStringContainsString( 'primary_options', $query );
+				return $lock_row;
+			}
+		);
+		return $wpdb;
+	}
+
+	/**
+	 * A Password_Detection that exposes its attempt lock.
+	 */
+	private function attempt_lock_sut() {
+		return new class( $this->createStub( Email_Service::class ), $this->createStub( Validation_Service::class ) ) extends Password_Detection {
+			public function acquire( int $user_id ): bool {
+				return $this->acquire_attempt_lock( $user_id );
+			}
+
+			public function release( int $user_id ): void {
+				$this->release_attempt_lock( $user_id );
+			}
+		};
+	}
+
+	private static function error_from_sqlite_integration( string $column ): string {
+		return "<div>MySQL query:</div><div>INSERT INTO primary_options (option_name, option_value, autoload) VALUES ('jetpack_account_protection_attempt_lock_123', '1795210420.000000001', 'off')</div>"
+			. "<div>SQLSTATE[23000]: Integrity constraint violation: 19 UNIQUE constraint failed: primary_options.{$column}</div>"
+			. '<pre>#0 /home/primary/wp-content/plugins/sqlite-database-integration/wp-includes/sqlite/class-wp-sqlite-db.php(310)</pre>';
 	}
 
 	public function test_login_form_password_detection_does_not_send_email_past_the_user_limit(): void {

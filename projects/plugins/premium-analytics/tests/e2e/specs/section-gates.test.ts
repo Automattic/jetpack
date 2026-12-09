@@ -17,10 +17,10 @@ test.describe( 'opt-in option', () => {
 
 		await dashboard.open();
 
-		// WordPress 7.2 reports an unregistered page as not found, and 7.0 still denies it.
+		// WordPress 7.2 reports an unregistered admin page as missing; older versions deny access to it.
 		await expect(
 			dashboard.page.getByText(
-				/Sorry, you are not allowed to access this page\.|The requested page does not exist\./
+				/^(The requested page does not exist|Sorry, you are not allowed to access this page)\.$/
 			)
 		).toBeVisible();
 
