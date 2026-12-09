@@ -14,6 +14,8 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Stor
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Storage\Home_Storage;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 class Filesystem_Utils_Test extends TestCase {
@@ -689,6 +691,47 @@ class Filesystem_Utils_Test extends TestCase {
 		}
 
 		$this->assertSame( 2, ( new Home_Storage() )->garbage_collect( 1800 ) );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_home_storage_created_before_home_url_clears_the_home_folder_once_it_loads() {
+		$parameters = array(
+			'cookies' => array(),
+			'get'     => array(),
+		);
+		$this->assertFalse( function_exists( 'home_url' ) );
+		$storage = new Home_Storage();
+		$home    = new File_Storage( 'example.test' );
+		$home->write( '/page/', $parameters, 'cached' );
+
+		$storage->clear( '/page/', array( 'rebuild' => false ) );
+		$this->assertSame( 'cached', $home->read( '/page/', $parameters ) );
+
+		Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
+		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+		$storage->clear( '/page/', array( 'rebuild' => false ) );
+		$this->assertFalse( $home->read( '/page/', $parameters ) );
+	}
+
+	public function test_home_storage_without_a_home_host_leaves_the_cache_alone() {
+		$parameters = array(
+			'cookies' => array(),
+			'get'     => array(),
+		);
+		Functions\when( 'home_url' )->justReturn( '/' );
+		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+		$top = new File_Storage( '' );
+		$top->write( '/page/', $parameters, 'top' );
+		$storage = new Home_Storage();
+
+		$storage->clear( '/page/', array( 'rebuild' => false ) );
+		$this->assertSame( 'top', $top->read( '/page/', $parameters ) );
+		$this->assertInstanceOf( Boost_Cache_Error::class, $storage->write( '/page/', $parameters, 'new' ) );
 	}
 
 	public function test_is_rebuild_file() {
