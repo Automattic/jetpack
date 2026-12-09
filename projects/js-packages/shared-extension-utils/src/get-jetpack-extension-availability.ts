@@ -32,3 +32,7 @@ export default function getJetpackExtensionAvailability( name: string ): Extensi
 		...( ! available && { details, unavailableReason } ),
 	};
 }
+
+// TEMP: intentional type error to test CI output.
+const brokenType: number = 'not a number';
+export { brokenType };

@@ -7,3 +7,7 @@ import '@wordpress/date';
 
 export const FALLBACK_LOCALE = 'en';
 export const FALLBACK_CURRENCY = 'USD';
+
+// TEMP: intentional type error to test CI output.
+const brokenType: number = 'not a number';
+export { brokenType };

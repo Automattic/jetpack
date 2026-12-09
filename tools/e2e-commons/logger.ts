@@ -69,3 +69,7 @@ export default createLogger( {
 		} ),
 	],
 } );
+
+// TEMP: intentional type error to test CI output.
+const brokenType: number = 'not a number';
+export { brokenType };
