@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { toLocalTZ } from '@jetpack-premium-analytics/datetime';
+import { toBucketStamp, toLocalTZ } from '@jetpack-premium-analytics/datetime';
 /**
  * Internal dependencies
  */
@@ -39,16 +39,21 @@ function edgeGranularity( params: StatsEdgeBotRequestsParams ): EdgeGranularity 
 	return params.period === 'hour' ? 'hour' : 'day';
 }
 
-function utcDay( time: number ): string {
-	return new Date( time ).toISOString().slice( 0, 10 );
+/** The site's calendar day an instant falls on, `days` later. */
+function siteDay( time: number, timezone: string, days = 0 ): string {
+	const day = toBucketStamp( new Date( time ).toISOString(), timezone ).slice( 0, 10 );
+
+	return new Date( Date.parse( `${ day }T00:00:00Z` ) + days * MS_PER_DAY )
+		.toISOString()
+		.slice( 0, 10 );
 }
 
 /**
- * The UTC days to ask the endpoint for, `end` exclusive, and for hours the instants
+ * The site's days to ask the endpoint for, `end` exclusive, and for hours the instants
  * the reader's window runs between.
  *
- * Days are sent as the site's calendar days, since the edge counts them in UTC.
- * Hours are exact, so their window is the site's own, widened to whole UTC days.
+ * The edge counts days and hours on the site's clock. Hours are cut to the reader's
+ * window afterwards, so their request covers the whole days around it.
  *
  * @param params - The report window and bucket size.
  * @return The request's bounds, or undefined when the window cannot be read.
@@ -64,7 +69,7 @@ function requestWindow( params: StatsEdgeBotRequestsParams ) {
 		).getTime();
 
 		return Number.isFinite( from ) && Number.isFinite( to )
-			? { start: utcDay( from ), end: utcDay( to + MS_PER_DAY ), from, to }
+			? { start: siteDay( from, timezone ), end: siteDay( to, timezone, 1 ), from, to }
 			: undefined;
 	}
 
