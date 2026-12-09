@@ -175,7 +175,8 @@ class Search_Abilities_Test extends Search_TestCase {
 	public function test_update_settings_saves_booleans_and_lists_only_real_changes( $input, bool $expected, array $changed ): void {
 		update_option( 'jetpack_search_suggestions_enabled', true );
 
-		$result = self::execute_ability( 'jetpack-search/update-settings', array( 'search_suggestions_enabled' => $input ) );
+		// Call the callback directly: before WordPress 7.2 the registry passes input to it unsanitized.
+		$result = Search_Abilities::update_settings( array( 'search_suggestions_enabled' => $input ) );
 
 		$this->assertSame( $expected, $result['settings']['search_suggestions_enabled'] );
 		$this->assertSame( $changed, $result['changed'] );
