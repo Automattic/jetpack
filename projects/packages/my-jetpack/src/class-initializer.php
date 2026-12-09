@@ -1395,6 +1395,7 @@ class Initializer {
 				'blogID'                 => Connection_Manager::get_site_id( true ),
 				'myJetpackVersion'       => self::PACKAGE_VERSION,
 				'planSlug'               => self::get_plan_slug(),
+				'tracks'                 => self::get_tracks_flags(),
 				'myJetpackFlags'         => self::get_my_jetpack_flags(),
 				'fileSystemWriteAccess'  => self::has_file_system_write_access(),
 				'loadAddLicenseScreen'   => self::is_licensing_ui_enabled(),
@@ -1462,6 +1463,28 @@ class Initializer {
 		$plan = Current_Plan::get();
 
 		return isset( $plan['product_slug'] ) ? (string) $plan['product_slug'] : '';
+	}
+
+	/**
+	 * Whether an Automattician is acting and whether the site is for testing, as Tracks events report them.
+	 *
+	 * Nested so `wp_localize_script()` keeps them booleans: it casts top-level scalars to strings.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return array{isA11n: bool, isTest: bool}
+	 */
+	private static function get_tracks_flags() {
+		$host = wp_parse_url( site_url(), PHP_URL_HOST );
+
+		return array(
+			'isA11n' => ( function_exists( 'is_automattician' ) && (bool) is_automattician() )
+				|| Jetpack_Constants::is_true( 'AT_PROXIED_REQUEST' ),
+			'isTest' => (bool) get_option( 'wpcom_is_staging_site' )
+				|| 'production' !== wp_get_environment_type()
+				|| ( new Status() )->is_local_site()
+				|| ( is_string( $host ) && 1 === preg_match( '/\.jurassic\.(ninja|tube)$/i', $host ) ),
+		);
 	}
 
 	/**

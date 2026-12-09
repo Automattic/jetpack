@@ -652,6 +652,10 @@ interface Window {
 		myJetpackUrl: string;
 		myJetpackVersion: string;
 		planSlug?: string;
+		tracks?: {
+			isA11n: boolean;
+			isTest: boolean;
+		};
 		plugins: {
 			[ key: string ]: {
 				Name: string;
