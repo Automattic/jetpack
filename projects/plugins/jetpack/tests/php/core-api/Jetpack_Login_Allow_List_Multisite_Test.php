@@ -8,7 +8,6 @@ use Automattic\Jetpack\Waf\REST_Controller as Waf_REST_Controller;
 use Automattic\Jetpack\Waf\Waf_Constants;
 use Automattic\Jetpack\Waf\Waf_Rules_Manager;
 use Automattic\Jetpack\Waf\Waf_Runner;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once JETPACK__PLUGIN_DIR . 'class.json-api.php';
@@ -16,12 +15,7 @@ require_once JETPACK__PLUGIN_DIR . 'class.json-api-endpoints.php';
 
 /**
  * Which allow list login checks use on a network. Needs a real multisite.
- *
- * @covers \Automattic\Jetpack\Waf\Brute_Force_Protection\Brute_Force_Protection
- * @covers \Automattic\Jetpack\Waf\Brute_Force_Protection\Brute_Force_Protection_Shared_Functions
  */
-#[CoversClass( Brute_Force_Protection::class )]
-#[CoversClass( Shared_Functions::class )]
 class Jetpack_Login_Allow_List_Multisite_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
