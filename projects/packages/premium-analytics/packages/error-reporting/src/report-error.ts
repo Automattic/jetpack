@@ -67,6 +67,9 @@ let pageCount = 0;
 let stoppedHour: number | null = null;
 const warnedStatuses = new Set< number >();
 
+// A fetch wrapper can hand the rejection of our own request to a second promise nobody catches.
+const ownRequestFailures = new WeakSet< object >();
+
 /**
  * Clears the dedupe set, the page counter, the stop flag and the warned statuses.
  */
@@ -345,7 +348,11 @@ function send(
 			credentials: 'omit',
 		} )
 		.then( response => handleResponse( response, hour ) )
-		.catch( () => {} );
+		.catch( failure => {
+			if ( typeof failure === 'object' && failure !== null ) {
+				ownRequestFailures.add( failure );
+			}
+		} );
 }
 
 /**
@@ -363,6 +370,10 @@ function isHandledElsewhere(
 ): boolean {
 	if ( source !== 'unhandledrejection' ) {
 		return false;
+	}
+
+	if ( typeof error === 'object' && error !== null && ownRequestFailures.has( error ) ) {
+		return true;
 	}
 
 	// A request we left uncaught still reaches us from every reader without such an extension.

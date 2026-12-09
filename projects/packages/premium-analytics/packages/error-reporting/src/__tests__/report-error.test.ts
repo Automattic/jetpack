@@ -552,6 +552,17 @@ describe( 'reportError', () => {
 		expect( fetchMock ).toHaveBeenCalledTimes( 1 );
 	} );
 
+	it( 'does not report the failure of its own request when that comes back as a rejection', async () => {
+		const failure = dashboardError( 'Failed to fetch', 'modules/error-reporting/index.min.js:2:1' );
+		fetchMock.mockRejectedValueOnce( failure );
+
+		reportError( dashboardError(), 'error' );
+		await flush();
+		reportError( failure, 'unhandledrejection' );
+
+		expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'sends no tags for an ordinary error', () => {
 		reportError( dashboardError(), 'boundary' );
 
