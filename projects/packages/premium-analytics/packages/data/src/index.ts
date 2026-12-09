@@ -157,7 +157,6 @@ export {
 	getPolicyDefaultPreset,
 	getStatsDatePolicy,
 	isDateLimitedPolicy,
-	isPlanDateLimitedSection,
 	isPresetLockedByPolicy,
 	OPEN_DATE_POLICY,
 	startsBeforePolicy,

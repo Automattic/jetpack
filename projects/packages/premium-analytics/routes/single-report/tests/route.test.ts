@@ -5,6 +5,7 @@ import {
 	normalizeReportParams,
 } from '@jetpack-premium-analytics/data';
 import { isPremiumAnalyticsSiteConnected } from '../../site-readiness';
+import { limitStatsDateSearch } from '../../stats-date-window';
 import { route } from '../route';
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
@@ -86,6 +87,18 @@ const CLIP_PAGE = {
 	reports_page: null,
 };
 
+// A plugin's page that limits its own data, whatever its section does.
+const CHAPTER_PAGE = {
+	...VIDEO_PAGE,
+	id: 'demo/chapter',
+	path: 'chapter',
+	label: 'Chapter',
+	feature: null,
+	reports_page: null,
+	data_policy: { intervals: [ 'hour', 'day' ] },
+	upsell: null,
+};
+
 const ownSearch = {
 	from: '2026-06-01T00:00:00',
 	to: '2026-06-16T23:59:59',
@@ -106,7 +119,7 @@ describe( 'single-report route.beforeLoad', () => {
 			configurable: true,
 			value: {
 				premium_analytics: {
-					single_report_pages: [ VIDEO_PAGE, AUTHOR_PAGE, POST_PAGE, CLIP_PAGE ],
+					single_report_pages: [ VIDEO_PAGE, AUTHOR_PAGE, POST_PAGE, CLIP_PAGE, CHAPTER_PAGE ],
 				},
 			},
 		} );
@@ -173,6 +186,16 @@ describe( 'single-report route.beforeLoad', () => {
 
 	it( 'passes through a settled URL without redirecting', async () => {
 		await expect( beforeLoad( video, settledSearch ) ).resolves.toBeUndefined();
+	} );
+
+	it( 'holds the window to the data policy the page declares', async () => {
+		await beforeLoad( { kind: 'chapter', id: '42' }, settledSearch );
+
+		expect( limitStatsDateSearch ).toHaveBeenCalledWith(
+			settledSearch,
+			expect.objectContaining( { lockedIntervals: [ 'week', 'month', 'quarter', 'year' ] } ),
+			expect.anything()
+		);
 	} );
 
 	it( 'settles a URL saved without an origin window as one opened without a window', async () => {
