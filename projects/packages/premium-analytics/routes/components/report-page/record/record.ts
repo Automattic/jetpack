@@ -1,6 +1,7 @@
 /**
  * External dependencies
  */
+import type { DataPolicyDeclaration } from '@jetpack-premium-analytics/data';
 import type { DashboardWidget } from '@wordpress/widget-dashboard';
 
 /**
@@ -48,9 +49,9 @@ export type ReportPageSection = {
 
 /**
  * What every report page declares, a reports page and a single-report page alike: its
- * identity, its controls and the widgets of each section.
+ * identity, its controls, its data policy and the widgets of each section.
  */
-export type ReportPageRecord = {
+export type ReportPageRecord = DataPolicyDeclaration & {
 	/*
 	 * The namespaced id the owner registered, e.g. `analytics/video`.
 	 */

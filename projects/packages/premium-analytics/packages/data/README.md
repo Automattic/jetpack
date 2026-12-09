@@ -373,7 +373,6 @@ This package exports the following public API:
 - `getStatsDatePolicy` - The date limits the site's plan sets
 - `getSectionDatePolicy` - The date limits a dashboard section follows
 - `getSurfaceDatePolicy` - The date limits a dashboard section or a report page follows, and their declared copy
-- `isPlanDateLimitedSection` - Whether a dashboard section's dates follow the plan
 - `applyStatsDatePolicy` - Keep report params within a date policy
 - `getPolicyDefaultPreset` - The preset a page opens on within a date policy
 - `isPresetLockedByPolicy` - Whether a date policy locks a preset

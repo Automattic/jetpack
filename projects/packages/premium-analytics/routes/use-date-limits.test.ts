@@ -7,7 +7,7 @@ import { act, renderHook } from '@testing-library/react';
  * Internal dependencies
  */
 import { planGatesScriptData } from '../tests/js/plan-gates-test-utils';
-import { useStatsDateLimits } from './use-stats-date-limits';
+import { useDateLimits } from './use-date-limits';
 
 jest.mock(
 	'@automattic/jetpack-script-data',
@@ -36,7 +36,7 @@ afterEach( () => {
 } );
 
 it( 'hands a limited surface its locks and the server upsell', () => {
-	const { result } = renderHook( () => useStatsDateLimits( true ) );
+	const { result } = renderHook( () => useDateLimits( { section: 'traffic' } ) );
 
 	expect( result.current.offersComparison ).toBe( false );
 	expect( result.current.dateLimits ).toMatchObject( {
@@ -56,7 +56,7 @@ it.each( [
 	( getScriptData as jest.Mock ).mockReturnValue(
 		planGatesScriptData( { 'recent-7-days': LOCKED, intervals: LOCKED } )
 	);
-	const { result } = renderHook( () => useStatsDateLimits( true ) );
+	const { result } = renderHook( () => useDateLimits( { section: 'traffic' } ) );
 
 	result.current.dateLimits?.[ upsell ]?.onUpgradeClick?.();
 
@@ -67,14 +67,49 @@ it.each( [
 } );
 
 it( 'hands an unlimited surface nothing', () => {
-	const { result } = renderHook( () => useStatsDateLimits( false ) );
+	const { result } = renderHook( () => useDateLimits( { section: 'insights' } ) );
 
 	expect( result.current ).toEqual( { offersComparison: true } );
 } );
 
+it.each( [
+	[ 'section', { section: 'traffic' } ],
+	[
+		'page under that section',
+		{ page: { dashboard_section: 'traffic', data_policy: null, upsell: null } },
+	],
+] )( 'hands a %s the limits and the copy the section declares, not the plan’s', ( _, surface ) => {
+	( getScriptData as jest.Mock ).mockReturnValue( {
+		premium_analytics: {
+			...planGatesScriptData( { 'recent-7-days': LOCKED } ).premium_analytics,
+			section_data_policies: {
+				traffic: {
+					data_policy: { intervals: [ 'hour', 'day' ] },
+					upsell: { intervals: { ...LOCKED, description: 'Group by week on a higher plan.' } },
+				},
+			},
+		},
+	} );
+	const { result } = renderHook( () => useDateLimits( surface ) );
+
+	expect( result.current ).toMatchObject( {
+		offersComparison: true,
+		dateLimits: {
+			lockedPresetIds: [],
+			lockedIntervals: [ 'week', 'month', 'quarter', 'year' ],
+			intervalUpsell: {
+				description: 'Group by week on a higher plan.',
+				supportUrl: '',
+				upgradeUrl: LOCKED.upgrade_url,
+			},
+		},
+	} );
+	expect( result.current.dateLimits?.upsell ).toBeUndefined();
+} );
+
 it( 'moves the limits forward when the site’s day turns over', () => {
 	jest.useFakeTimers().setSystemTime( new Date( '2026-10-15T23:59:00Z' ) );
-	const { result } = renderHook( () => useStatsDateLimits( true ) );
+	const { result } = renderHook( () => useDateLimits( { section: 'traffic' } ) );
 	const before = result.current.dateLimits?.earliestDate?.getTime() ?? 0;
 
 	act( () => {

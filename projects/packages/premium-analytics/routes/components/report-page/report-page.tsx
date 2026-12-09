@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { ReportScopeProvider, isPlanDateLimitedSection } from '@jetpack-premium-analytics/data';
+import { ReportScopeProvider } from '@jetpack-premium-analytics/data';
 import { PRESET_CUSTOM, type PrimaryPresetId } from '@jetpack-premium-analytics/datetime';
 import { Icon } from '@jetpack-premium-analytics/externals';
 import { jetpack, lookupWidgetIcon } from '@jetpack-premium-analytics/icons';
@@ -37,7 +37,7 @@ import { WidgetDashboard, type DashboardWidget } from '@wordpress/widget-dashboa
 import { useDateWindowNotice } from '../../date-window-notice';
 import { DETAIL_GRID } from '../../grid';
 import { getReportDefinition } from '../../reports/registry';
-import { useStatsDateLimits } from '../../use-stats-date-limits';
+import { useDateLimits } from '../../use-date-limits';
 import { useWidgetModules } from '../../use-widget-modules';
 import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../../widget-module-i18n';
 import { SinglePageLayout } from './components';
@@ -142,9 +142,7 @@ export function ReportPage( {
 
 	useDateWindowNotice();
 
-	const { dateLimits } = useStatsDateLimits(
-		isPlanDateLimitedSection( page.dashboard_section ?? undefined )
-	);
+	const { dateLimits } = useDateLimits( { page } );
 	const lockedIntervals = dateLimits?.lockedIntervals;
 
 	const dateFilters = useReportDateFilters( routeFrom, { dateLimits } );

@@ -20,7 +20,7 @@ import { useCallback } from 'react';
  */
 import { resetPromoDismissalForTesting } from '../../packages/widgets-toolkit/src/hooks/use-promo-slot';
 import { makePromo } from '../../tests/js/promo-test-utils';
-import { useStatsDateLimits } from '../use-stats-date-limits';
+import { useDateLimits } from '../use-date-limits';
 import { useWidgetTypesWithI18n } from '../widget-module-i18n';
 import { onboardingTourSteps } from './components';
 import { DATE_FILTER_RANGE, DATE_FILTER_YEAR } from './config';
@@ -223,8 +223,8 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	useTrackedDateRangeApply: ( ...args: unknown[] ) => mockUseTrackedDateRangeApply( ...args ),
 } ) );
 
-jest.mock( '../use-stats-date-limits', () => ( {
-	useStatsDateLimits: jest.fn( () => ( { offersComparison: true } ) ),
+jest.mock( '../use-date-limits', () => ( {
+	useDateLimits: jest.fn( () => ( { offersComparison: true } ) ),
 } ) );
 
 jest.mock( '@wordpress/admin-ui', () => ( {
@@ -565,7 +565,7 @@ function mockSection( overrides: Record< string, unknown > = {} ) {
 }
 
 beforeEach( () => {
-	jest.mocked( useStatsDateLimits ).mockReturnValue( { offersComparison: true } );
+	jest.mocked( useDateLimits ).mockReturnValue( { offersComparison: true } );
 } );
 
 describe( 'Dashboard page', () => {
@@ -662,7 +662,7 @@ describe( 'Dashboard report scope', () => {
 		useActiveSectionMock.mockReturnValue( [ 'traffic', jest.fn(), true ] );
 		mockActiveSectionSlug = 'traffic';
 		useSectionDateFilterMock.mockReturnValue( DATE_FILTER_RANGE );
-		jest.mocked( useStatsDateLimits ).mockReturnValue( { offersComparison: false } );
+		jest.mocked( useDateLimits ).mockReturnValue( { offersComparison: false } );
 
 		render( <Dashboard /> );
 
@@ -678,7 +678,7 @@ describe( 'Dashboard report scope', () => {
 		useActiveSectionMock.mockReturnValue( [ 'traffic', jest.fn(), true ] );
 		mockActiveSectionSlug = 'traffic';
 		useSectionDateFilterMock.mockReturnValue( DATE_FILTER_RANGE );
-		jest.mocked( useStatsDateLimits ).mockReturnValue( {
+		jest.mocked( useDateLimits ).mockReturnValue( {
 			offersComparison: false,
 			dateLimits: { lockedPresetIds: [ 'last-30-days' ], lockedIntervals: [ 'week' ] },
 		} );
@@ -693,12 +693,9 @@ describe( 'Dashboard report scope', () => {
 	} );
 
 	it.each( [
-		[ 'traffic', DATE_FILTER_RANGE, true ],
-		[ 'insights', DATE_FILTER_YEAR, false ],
-	] as const )( 'applies the plan date limits on %s: %p', ( slug, dateFilter, isLimited ) => {
-		window.JetpackScriptData = {
-			premium_analytics: { plan_date_limited_sections: [ 'traffic' ] },
-		} as typeof window.JetpackScriptData;
+		[ 'traffic', DATE_FILTER_RANGE ],
+		[ 'insights', DATE_FILTER_YEAR ],
+	] as const )( 'asks for the date limits of the %s section', ( slug, dateFilter ) => {
 		mockSection( { slug, date_filter: dateFilter } );
 		useActiveSectionMock.mockReturnValue( [ slug, jest.fn(), true ] );
 		mockActiveSectionSlug = slug;
@@ -706,7 +703,7 @@ describe( 'Dashboard report scope', () => {
 
 		render( <Dashboard /> );
 
-		expect( useStatsDateLimits ).toHaveBeenLastCalledWith( isLimited );
+		expect( useDateLimits ).toHaveBeenLastCalledWith( { section: slug } );
 	} );
 
 	it( 'holds the next tab’s widgets until the URL carries the switch', () => {
@@ -1104,7 +1101,7 @@ describe( 'Dashboard onboarding', () => {
 	it.each( [ true, false ] )(
 		'tells the tour whether the plan offers a comparison (%s)',
 		offersComparison => {
-			jest.mocked( useStatsDateLimits ).mockReturnValue( { offersComparison } );
+			jest.mocked( useDateLimits ).mockReturnValue( { offersComparison } );
 
 			render( <Dashboard /> );
 
