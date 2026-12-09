@@ -113,10 +113,11 @@ export function BackupCompleteBanner( {
  * panel takes the body over, *and* — because only that panel carries the
  * support link — deciding whether the reader is told their backups are
  * failing at all. Every case where the takeover correctly steps aside
- * therefore also dropped the message. Two of those exist: restore points
- * are still listed from earlier in the retention window, and the activity
- * request failed so we cannot know either way. In both, "we can't back
- * your site up" is exactly what the reader came to find out.
+ * therefore also dropped the message: for example, restore points are still
+ * listed from earlier in the retention window, or the activity request
+ * failed so we cannot know either way. There, "we can't back your site up"
+ * is exactly what the reader came to find out. The Overview's storage cases
+ * are in `holdsTakeover` there.
  *
  * Splitting the two jobs keeps the takeover conservative — the short
  * `/backups` window really can be wrong about `no-good-backups` — without
