@@ -9,15 +9,22 @@ declare( strict_types = 1 );
 
 namespace Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
-use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Covers the precedence: kill switch, then the per-site override, then the rollout default.
  *
  * Tests set the percent and the kill switch themselves. They pass at any shipped PERCENT or KILLED.
+ * Separate processes: get_wpcom_blog_id() reads IS_WPCOM and IS_ATOMIC with defined().
+ *
+ * @runTestsInSeparateProcesses
+ * @preserveGlobalState disabled
  */
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState( false )]
 class Wpcom_PayPal_Buttons_Rollout_Test extends \WorDBless\BaseTestCase {
 
 	/**
@@ -34,8 +41,8 @@ class Wpcom_PayPal_Buttons_Rollout_Test extends \WorDBless\BaseTestCase {
 	 * Each blog's bucket: crc32( 'paypal-payments-api-managed-buttons:' . $blog_id ) % 100.
 	 */
 	const BUCKETS = array(
-		1   => 14,
-		100 => 75,
+		100   => 75,
+		12345 => 47,
 	);
 
 	/**
@@ -77,7 +84,6 @@ class Wpcom_PayPal_Buttons_Rollout_Test extends \WorDBless\BaseTestCase {
 	 * Reset the global state these tests touch.
 	 */
 	public function tear_down() {
-		Constants::clear_constants();
 		$GLOBALS['blog_id'] = $this->original_blog_id;
 		delete_option( Wpcom_Feature_Flags::OVERRIDES_OPTION );
 		delete_site_option( self::KILL_SWITCH_OPTION );
@@ -96,13 +102,21 @@ class Wpcom_PayPal_Buttons_Rollout_Test extends \WorDBless\BaseTestCase {
 	 * @param bool      $registered_default The flag's registered default.
 	 * @param int       $blog_id            The current blog.
 	 * @param int       $percent            The rollout percent.
-	 * @param bool      $atomic             Whether the site is Atomic.
+	 * @param string    $host               'simple', 'atomic' (blog 1 locally, $blog_id on WordPress.com), or 'none' (neither, so get_wpcom_blog_id() is false).
 	 * @param bool|null $override           The site's Tools > Feature Flags override, or null for none.
 	 * @param bool      $killed             True sets the kill option. False forces the kill switch off.
 	 */
-	private function given( $registered_default, $blog_id, $percent, $atomic = false, $override = null, $killed = false ) {
+	private function given( $registered_default, $blog_id, $percent, $host = 'simple', $override = null, $killed = false ) {
 		Feature_Flags::register( self::FLAG, array( 'default' => $registered_default ) );
 		$GLOBALS['blog_id'] = $blog_id;
+		if ( 'simple' === $host && ! defined( 'IS_WPCOM' ) ) {
+			define( 'IS_WPCOM', true );
+		}
+		if ( 'atomic' === $host ) {
+			define( 'IS_ATOMIC', true );
+			update_option( 'jetpack_options', array( 'id' => $blog_id ) );
+			$GLOBALS['blog_id'] = 1;
+		}
 		remove_all_filters( 'wpcom_paypal_buttons_rollout_percent' );
 		add_filter(
 			'wpcom_paypal_buttons_rollout_percent',
@@ -110,9 +124,6 @@ class Wpcom_PayPal_Buttons_Rollout_Test extends \WorDBless\BaseTestCase {
 				return $percent;
 			}
 		);
-		if ( $atomic ) {
-			Constants::set_constant( 'IS_ATOMIC', true );
-		}
 		if ( null !== $override ) {
 			update_option( Wpcom_Feature_Flags::OVERRIDES_OPTION, array( self::FLAG => $override ) );
 		}
@@ -202,7 +213,7 @@ class Wpcom_PayPal_Buttons_Rollout_Test extends \WorDBless\BaseTestCase {
 	 * @dataProvider provide_precedence
 	 *
 	 * @param bool      $registered_default The flag's registered default.
-	 * @param bool      $atomic             Whether the site is Atomic.
+	 * @param string    $host               'simple', 'atomic' or 'none'. See given().
 	 * @param int       $blog_id            The current blog.
 	 * @param int       $percent            The rollout percent.
 	 * @param bool|null $override           The site's Tools > Feature Flags override, or null for none.
@@ -211,30 +222,33 @@ class Wpcom_PayPal_Buttons_Rollout_Test extends \WorDBless\BaseTestCase {
 	 * @param string    $merchant_id        The connected PayPal merchant id, or '' for none.
 	 */
 	#[DataProvider( 'provide_precedence' )]
-	public function test_precedence( $registered_default, $atomic, $blog_id, $percent, $override, $killed, $expected, $merchant_id = '' ) {
+	public function test_precedence( $registered_default, $host, $blog_id, $percent, $override, $killed, $expected, $merchant_id = '' ) {
 		if ( $merchant_id ) {
 			update_option( 'jetpack_paypal_payment_buttons_merchant_id', $merchant_id );
 		}
-		$this->given( $registered_default, $blog_id, $percent, $atomic, $override, $killed );
+		$this->given( $registered_default, $blog_id, $percent, $host, $override, $killed );
 
 		$this->assertSame( $expected, Feature_Flags::is_enabled( self::FLAG ) );
 	}
 
 	/**
-	 * Data for test_precedence(). At 50, blog 1 is in the bucket and blog 100 is out.
+	 * Data for test_precedence(). At 50, blog 12345 is in the bucket and blog 100 is out.
 	 *
-	 * @return array<string, array{bool, bool, int, int, bool|null, bool, bool, 7?: string}>
+	 * @return array<string, array{bool, string, int, int, bool|null, bool, bool, 7?: string}>
 	 */
 	public static function provide_precedence() {
 		return self::with_both_defaults(
 			array(
-				'Simple: in bucket'                    => array( false, 1, 50, null, false, true ),
-				'Simple: out of bucket'                => array( false, 100, 50, null, false, false ),
-				'Simple: Force on beats out of bucket' => array( false, 100, 50, true, false, true ),
-				'Simple: kill beats Force on'          => array( false, 1, 100, true, true, false ),
-				'Simple: connected seller off at 0'    => array( false, 1, 0, null, false, false, 'MERCHANT123' ),
-				'Atomic: off at 99 when in bucket'     => array( true, 1, 99, null, false, false ),
-				'Atomic: on at 100'                    => array( true, 1, 100, null, false, true ),
+				'Simple: in bucket'                    => array( 'simple', 12345, 50, null, false, true ),
+				'Simple: out of bucket'                => array( 'simple', 100, 50, null, false, false ),
+				'Simple: Force on beats out of bucket' => array( 'simple', 100, 50, true, false, true ),
+				'Simple: kill beats Force on'          => array( 'simple', 1, 100, true, true, false ),
+				'Simple: connected seller off at 0'    => array( 'simple', 1, 0, null, false, false, 'MERCHANT123' ),
+				'Atomic: in bucket'                    => array( 'atomic', 12345, 50, null, false, true ),
+				'Atomic: out of bucket'                => array( 'atomic', 100, 50, null, false, false ),
+				'Not WordPress.com: off at 99'         => array( 'none', 1, 99, null, false, false ),
+				'Not WordPress.com: on at 100'         => array( 'none', 1, 100, null, false, true ),
+				'Atomic blog 1 fallback: off at 99'    => array( 'atomic', 1, 99, null, false, false ),
 			)
 		);
 	}
@@ -290,7 +304,7 @@ class Wpcom_PayPal_Buttons_Rollout_Test extends \WorDBless\BaseTestCase {
 	 */
 	#[DataProvider( 'provide_other_flags' )]
 	public function test_other_flags_keep_their_registered_default( $flag, $default, $percent, $killed, $expected ) {
-		$this->given( false, 1, $percent, false, null, $killed );
+		$this->given( false, 1, $percent, 'simple', null, $killed );
 		Feature_Flags::register( $flag, array( 'default' => $default ) );
 
 		$this->assertSame( $expected, Feature_Flags::is_enabled( $flag ) );
