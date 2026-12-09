@@ -437,11 +437,13 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 			return undefined;
 		}
 		// Empty for one render when the data shrinks, until the rows are measured again.
-		const hidden = data.filter(
-			( _, index ) => ! rowSlots[ index ].tail && rowSlots[ index ].position >= fittedCount
-		);
+		// Pinned rows past the shown tail fold in too; the overflow row holds the tail's first slot.
+		const hidden = data.filter( ( _, index ) => {
+			const slot = rowSlots[ index ];
+			return slot.position >= ( slot.tail ? tailCount : fittedCount );
+		} );
 		return hidden.length > 0 ? getOverflowEntry( hidden ) : undefined;
-	}, [ shouldFitRows, needsOverflow, getOverflowEntry, data, rowSlots, fittedCount ] );
+	}, [ shouldFitRows, needsOverflow, getOverflowEntry, data, rowSlots, fittedCount, tailCount ] );
 
 	// The overflow row draws against the rows' scale without setting it, so their bars keep their length.
 	const resolvedData = useMemo(

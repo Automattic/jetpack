@@ -3295,7 +3295,15 @@ p {
 		}
 
 		if ( self::is_connection_ready() ) {
+			$first_module_setup = ! Jetpack_Options::get_option( 'active_modules_initialized' );
+
 			self::handle_default_module_activation( true );
+
+			// For a site another plugin registered, which `jetpack_site_registered` never reached. Not before
+			// handle_default_module_activation(): a non-empty module list would change which defaults it picks.
+			if ( $first_module_setup ) {
+				( new Modules() )->activate( 'wpcom-reader', false, false );
+			}
 		}
 
 		self::load_modules();

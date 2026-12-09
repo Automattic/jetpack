@@ -25,7 +25,6 @@ import {
 	ToggleControl,
 	__experimentalToggleGroupControl as ToggleGroupControl, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 	__experimentalToggleGroupControlOption as ToggleGroupControlOption, // eslint-disable-line @wordpress/no-unsafe-wp-apis
-	__experimentalToolsPanel as ToolsPanel, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 	__experimentalToolsPanelItem as ToolsPanelItem, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 	ToolbarGroup,
 	ToolbarItem,
@@ -532,42 +531,36 @@ const Controls = props => {
 			</InspectorControls>
 			{ displayMode !== 'modal' && (
 				<InspectorControls group="border">
-					<ToolsPanel
+					<ToolsPanelItem
 						label={ __( 'Border', 'jetpack' ) }
-						resetAll={ () =>
-							setAttributes( { blockBorder: undefined, blockBorderRadius: undefined } )
-						}
+						hasValue={ () => !! blockBorder }
+						onDeselect={ () => setAttributes( { blockBorder: undefined } ) }
+						resetAllFilter={ () => ( { blockBorder: undefined } ) }
+						isShownByDefault
 						panelId={ clientId }
 					>
-						<ToolsPanelItem
+						<BorderBoxControl
 							label={ __( 'Border', 'jetpack' ) }
-							hasValue={ () => !! blockBorder }
-							onDeselect={ () => setAttributes( { blockBorder: undefined } ) }
-							isShownByDefault
-							panelId={ clientId }
-						>
-							<BorderBoxControl
-								label={ __( 'Border', 'jetpack' ) }
-								value={ blockBorder }
-								onChange={ value => setAttributes( { blockBorder: value } ) }
-								enableAlpha
-								enableStyle
-								__next40pxDefaultSize
-							/>
-						</ToolsPanelItem>
-						<ToolsPanelItem
-							label={ __( 'Radius', 'jetpack' ) }
-							hasValue={ () => !! blockBorderRadius }
-							onDeselect={ () => setAttributes( { blockBorderRadius: undefined } ) }
-							isShownByDefault
-							panelId={ clientId }
-						>
-							<BorderRadiusControl
-								values={ blockBorderRadius }
-								onChange={ value => setAttributes( { blockBorderRadius: value } ) }
-							/>
-						</ToolsPanelItem>
-					</ToolsPanel>
+							value={ blockBorder }
+							onChange={ value => setAttributes( { blockBorder: value } ) }
+							enableAlpha
+							enableStyle
+							__next40pxDefaultSize
+						/>
+					</ToolsPanelItem>
+					<ToolsPanelItem
+						label={ __( 'Radius', 'jetpack' ) }
+						hasValue={ () => !! blockBorderRadius }
+						onDeselect={ () => setAttributes( { blockBorderRadius: undefined } ) }
+						resetAllFilter={ () => ( { blockBorderRadius: undefined } ) }
+						isShownByDefault
+						panelId={ clientId }
+					>
+						<BorderRadiusControl
+							values={ blockBorderRadius }
+							onChange={ value => setAttributes( { blockBorderRadius: value } ) }
+						/>
+					</ToolsPanelItem>
 				</InspectorControls>
 			) }
 		</>
