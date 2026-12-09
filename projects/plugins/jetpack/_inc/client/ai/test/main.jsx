@@ -120,6 +120,10 @@ function mockApiFetch( { featureGet = enabledSettings(), mcpGet = {}, featurePos
 // so a bare text query matches twice. Ignore that region.
 const IGNORE_A11Y = { ignore: 'script, style, .a11y-speak-region' };
 
+// The query of a direct account link: who sent it, and where it returns.
+const connectQuery = link =>
+	Object.fromEntries( new URL( link.getAttribute( 'href' ), 'https://example.com/' ).searchParams );
+
 // An MCP payload for a connected site with MCP enabled: account tools make
 // hasMcpAccess true, and the sites entry makes getSiteLevelEnabled true for
 // blogId 1 — so the hub body (rows included) renders.
@@ -838,9 +842,12 @@ describe( 'AI admin page (main.jsx)', () => {
 		await expect(
 			screen.findByText( 'Your WordPress.com account isn’t connected.', IGNORE_A11Y )
 		).resolves.toBeInTheDocument();
-		expect( screen.getByRole( 'link', { name: 'Connect account' } ) ).toHaveAttribute(
-			'href',
-			'admin.php?page=my-jetpack#/connection'
+		expect( connectQuery( screen.getByRole( 'link', { name: 'Connect account' } ) ) ).toMatchObject(
+			{
+				page: 'jetpack',
+				from: 'jetpack_ai_hub_notice_user',
+				redirect_after_auth: 'http://localhost/#/features',
+			}
 		);
 		// The notice needs no fetch; the switches do, so wait for them.
 		await expect(
@@ -1027,10 +1034,13 @@ describe( 'AI admin page (main.jsx)', () => {
 			expect(
 				screen.getByRole( 'heading', { name: 'Connect AI agents to your site' } )
 			).toBeInTheDocument();
-			expect( screen.getByRole( 'link', { name: 'Connect your user account' } ) ).toHaveAttribute(
-				'href',
-				'admin.php?page=my-jetpack#/connection'
-			);
+			expect(
+				connectQuery( screen.getByRole( 'link', { name: 'Connect your user account' } ) )
+			).toMatchObject( {
+				page: 'jetpack',
+				from: 'jetpack_ai_hub_mcp',
+				redirect_after_auth: 'http://localhost/#/mcp',
+			} );
 			expect(
 				screen.queryByText( 'Upgrade your plan to give external AI agents access to your site.' )
 			).not.toBeInTheDocument();
@@ -1041,11 +1051,33 @@ describe( 'AI admin page (main.jsx)', () => {
 			);
 		} );
 
-		test( 'the connect card uses the supplied connection screen', async () => {
+		// My Jetpack's connection screen blocks linking offline; the direct link would not.
+		test( 'the connect card keeps the connection screen in offline mode', async () => {
 			window.jetpackAiSettings = {
 				showFeaturesView: true,
 				blogId: 1,
 				isUserConnected: false,
+				isOfflineMode: true,
+			};
+			mockApiFetch( { mcpGet: { has_mcp_access: false, mcp_abilities: {} } } );
+
+			render( <App /> );
+
+			await expect(
+				screen.findByText( CONNECT_CARD_TEXT, IGNORE_A11Y )
+			).resolves.toBeInTheDocument();
+			expect( screen.getByRole( 'link', { name: 'Connect your user account' } ) ).toHaveAttribute(
+				'href',
+				'admin.php?page=my-jetpack#/connection'
+			);
+		} );
+
+		test( 'the connect card uses the supplied page on a host without My Jetpack', async () => {
+			window.jetpackAiSettings = {
+				showFeaturesView: true,
+				blogId: 1,
+				isUserConnected: false,
+				hasMyJetpack: false,
 				userConnectionUrl: 'admin.php?page=jetpack#/connect-user',
 			};
 			mockApiFetch( { mcpGet: { has_mcp_access: false, mcp_abilities: {} } } );

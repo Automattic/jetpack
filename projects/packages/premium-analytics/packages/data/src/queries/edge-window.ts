@@ -97,20 +97,11 @@ export function edgeTable( start: string, end: string ): 'raw' | 'rollup' {
  * window reads from the rollup before it has rows for them, so both count the same days.
  *
  * @param params - The report params.
- * @param table  - The table the selected window reads; defaults to the one `edgeTable` picks.
  * @return The params, with an earlier `compare_to` when the selected window misses days.
  */
-export function withEdgeComparisonWindow< T extends ReportParams >(
-	params: T,
-	table?: 'raw' | 'rollup'
-): T {
+export function withEdgeComparisonWindow< T extends ReportParams >( params: T ): T {
 	const { start, end } = edgeWindow( params );
-	if (
-		! start ||
-		! end ||
-		! hasComparisonEnabled( params ) ||
-		( table ?? edgeTable( start, end ) ) === 'raw'
-	) {
+	if ( ! start || ! end || ! hasComparisonEnabled( params ) || edgeTable( start, end ) === 'raw' ) {
 		return params;
 	}
 
@@ -126,4 +117,17 @@ export function withEdgeComparisonWindow< T extends ReportParams >(
 		.slice( 0, 10 );
 
 	return { ...params, compare_to: trimmedDay + compareTo.slice( 10 ) };
+}
+
+/** The filter the edge templates take to count one AI company's bots. */
+const EDGE_COMPANY_PARAM = 'company';
+
+/**
+ * The company filter of an edge template, on an AI company's page.
+ *
+ * @param params - The report params, scoped to a company by `company`.
+ * @return The filter param, or none outside a company's page.
+ */
+export function edgeCompanyFilter( params: Pick< ReportParams, 'company' > ) {
+	return params.company ? { [ EDGE_COMPANY_PARAM ]: params.company } : {};
 }

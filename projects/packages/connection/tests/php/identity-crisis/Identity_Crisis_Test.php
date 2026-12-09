@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
+use Automattic\Jetpack\Connection\Plugin_Storage;
 use Automattic\Jetpack\IdentityCrisis\UI;
 use Automattic\Jetpack\IdentityCrisis\URL_Secret;
 use Automattic\Jetpack\Status\Cache as StatusCache;
@@ -67,6 +68,7 @@ class Identity_Crisis_Test extends BaseTestCase {
 		$GLOBALS['show_admin_bar'] = null;
 		unset( $GLOBALS['current_screen'], $GLOBALS['wp_actions']['jetpack_identity_crisis_ui_init'] );
 		$this->reset_ui_consumers();
+		$this->set_connected_plugins( null );
 	}
 
 	/**
@@ -2165,19 +2167,23 @@ class Identity_Crisis_Test extends BaseTestCase {
 	/**
 	 * The admin bar item's styles load wherever the admin bar shows, for users who get the item.
 	 *
-	 * @param bool $can_resolve Whether the user can resolve Safe Mode.
+	 * @param bool $can_resolve    Whether the user can resolve Safe Mode.
+	 * @param bool $use_new_screen Whether the `connection-idc-screen` flag is on.
 	 *
 	 * @dataProvider data_provider_test_add_admin_bar_styles
 	 */
 	#[DataProvider( 'data_provider_test_add_admin_bar_styles' )]
-	public function test_add_admin_bar_styles( $can_resolve ) {
+	public function test_add_admin_bar_styles( $can_resolve, $use_new_screen ) {
 		$this->set_current_user( $can_resolve );
 		show_admin_bar( true );
+		add_filter( 'jetpack_feature_flag_enabled_' . Identity_Crisis::NEW_SCREEN_FLAG, $use_new_screen ? '__return_true' : '__return_false' );
 
 		Identity_Crisis::init()->add_admin_bar_styles();
 
 		$inline = implode( '', (array) wp_styles()->get_data( 'admin-bar', 'after' ) );
 		$this->assertSame( $can_resolve, false !== strpos( $inline, '#wp-admin-bar-jetpack-idc' ) );
+		// Without this rule the logo keeps its natural height, taller than the admin bar.
+		$this->assertSame( $can_resolve && $use_new_screen, false !== strpos( $inline, '.jp-idc-admin-bar__logos img' ) );
 	}
 
 	/**
@@ -2187,8 +2193,9 @@ class Identity_Crisis_Test extends BaseTestCase {
 	 */
 	public static function data_provider_test_add_admin_bar_styles() {
 		return array(
-			'admin'     => array( true ),
-			'non-admin' => array( false ),
+			'admin'             => array( true, false ),
+			'admin, new screen' => array( true, true ),
+			'non-admin'         => array( false, false ),
 		);
 	}
 
@@ -2203,16 +2210,18 @@ class Identity_Crisis_Test extends BaseTestCase {
 	}
 
 	/**
-	 * With the new screen, the admin bar item ignores a plugin's own label.
+	 * With the new screen, the admin bar item shows the connected plugins' logos instead of a plugin's own label.
 	 *
-	 * @param bool   $use_new_screen Whether the `connection-idc-screen` flag is on.
-	 * @param string $expected       The label.
+	 * @param bool     $use_new_screen    Whether the `connection-idc-screen` flag is on.
+	 * @param string[] $connected_plugins Slugs of the plugins sharing the connection.
+	 * @param string[] $expected          Fragments the item's title contains.
 	 *
 	 * @dataProvider data_provider_test_admin_bar_button_label
 	 */
 	#[DataProvider( 'data_provider_test_admin_bar_button_label' )]
-	public function test_admin_bar_button_label( $use_new_screen, $expected ) {
+	public function test_admin_bar_button_label( $use_new_screen, $connected_plugins, $expected ) {
 		$this->set_current_user( true );
+		$this->set_connected_plugins( $connected_plugins );
 		$consumers = static function () {
 			return array(
 				array(
@@ -2227,7 +2236,10 @@ class Identity_Crisis_Test extends BaseTestCase {
 
 		$node = $this->render_admin_bar_button();
 
-		$this->assertStringContainsString( $expected, $node->title );
+		foreach ( $expected as $fragment ) {
+			$this->assertStringContainsString( $fragment, $node->title );
+		}
+		$this->assertSame( ! $use_new_screen, false !== strpos( $node->title, 'WooPayments' ) );
 	}
 
 	/**
@@ -2237,8 +2249,10 @@ class Identity_Crisis_Test extends BaseTestCase {
 	 */
 	public static function data_provider_test_admin_bar_button_label() {
 		return array(
-			'old screen' => array( false, 'WooPayments Safe Mode' ),
-			'new screen' => array( true, 'Jetpack Connection Safe Mode' ),
+			'old screen'                   => array( false, array( 'jetpack' ), array( 'WooPayments Safe Mode' ) ),
+			'new screen'                   => array( true, array( 'jetpack' ), array( 'images/jetpack-connect.svg', '>Safe Mode<', '<span class="screen-reader-text">Jetpack Connection Safe Mode</span>' ) ),
+			// The Connectors card helper would return a stacked logo here, too tall for the admin bar.
+			'new screen, with WooCommerce' => array( true, array( 'jetpack', 'woocommerce' ), array( 'images/jetpack-connect-woo-inline.svg' ) ),
 		);
 	}
 
@@ -2376,6 +2390,26 @@ class Identity_Crisis_Test extends BaseTestCase {
 			$property->setAccessible( true );
 		}
 		$property->setValue( null, null );
+	}
+
+	/**
+	 * Set the plugins Plugin_Storage lists as sharing the connection, as it holds them after `plugins_loaded`.
+	 *
+	 * @param string[]|null $slugs The plugin slugs, or null for the state before `plugins_loaded`.
+	 */
+	private function set_connected_plugins( $slugs ) {
+		$values = array(
+			'configured' => null !== $slugs,
+			'plugins'    => array_fill_keys( (array) $slugs, array() ),
+		);
+		foreach ( $values as $name => $value ) {
+			$property = ( new \ReflectionClass( Plugin_Storage::class ) )->getProperty( $name );
+			// @todo Remove this call once we no longer need to support PHP <8.1.
+			if ( PHP_VERSION_ID < 80100 ) {
+				$property->setAccessible( true );
+			}
+			$property->setValue( null, $value );
+		}
 	}
 
 	/**

@@ -12,6 +12,7 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
 import TopAiPages from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -58,13 +59,6 @@ describe( 'TopAiPages', () => {
 			'href',
 			'https://example.com/about'
 		);
-		expect( mockApiFetch ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				path: expect.stringMatching(
-					/template=top-ai-urls.*table=rollup|table=rollup.*template=top-ai-urls/
-				),
-			} )
-		);
 	} );
 
 	describe( 'with a comparison period', () => {
@@ -103,12 +97,11 @@ describe( 'TopAiPages', () => {
 			);
 		} );
 
-		it( 'leaves the days the rollup has no rows for yet out of the comparison period too', async () => {
+		it( 'counts every day of the comparison period when the selected week reads the raw table', async () => {
 			jest.setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
 			const reportParams = getDefaultQueryParams( true, 'last-7-days' );
 			const lastCompareDay = Date.parse( `${ reportParams.compare_to?.slice( 0, 10 ) }T00:00:00Z` );
-			// The selected window reads the rollup, which has no rows for 25 and 26 Nov yet.
-			const comparisonEnd = new Date( lastCompareDay - 24 * 60 * 60 * 1000 )
+			const comparisonEnd = new Date( lastCompareDay + 24 * 60 * 60 * 1000 )
 				.toISOString()
 				.slice( 0, 10 );
 
@@ -191,6 +184,27 @@ describe( 'TopAiPages', () => {
 			expect( monthComparisonPaths[ 0 ] ).toContain( 'urls[0]=/new-page' );
 			expect( monthComparisonPaths[ 0 ] ).not.toContain( '/about' );
 		} );
+	} );
+
+	it( 'links its footer to the AI pages report', () => {
+		const { declaredLink } = renderWithActionsHost(
+			<TopAiPages attributes={ { reportParams: getDefaultQueryParams() } } />
+		);
+
+		expect( decodeURIComponent( declaredLink( 'view-all' )?.href ?? '' ) ).toContain(
+			'/reports/ai-pages'
+		);
+	} );
+
+	it( "keeps only the CSV on a company's page, since the report would list every company's pages", async () => {
+		const { declaredLink, findDeclaredAction } = renderWithActionsHost(
+			<TopAiPages
+				attributes={ { reportParams: { ...getDefaultQueryParams(), company: 'openai' } } }
+			/>
+		);
+
+		await findDeclaredAction( 'download-csv' );
+		expect( declaredLink( 'view-all' ) ).toBeUndefined();
 	} );
 
 	it( 'shows the shared empty state rather than an empty list', async () => {

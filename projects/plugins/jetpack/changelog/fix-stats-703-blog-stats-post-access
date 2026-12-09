@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Blog Stats block: Stop showing a post's views to users who cannot open that post.

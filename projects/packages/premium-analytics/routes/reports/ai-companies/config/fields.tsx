@@ -3,6 +3,7 @@
  */
 import { DrilldownLeafCell } from '@jetpack-premium-analytics/ui';
 import {
+	AiCompanyDetailLink,
 	MetricValue,
 	type AiCompanyRecord,
 	type DataFormat,
@@ -32,7 +33,7 @@ export function getAiCompanyFields(): Field< AiCompanyRecord >[] {
 				item.parentId ? (
 					<DrilldownLeafCell groupLabel={ item.companyLabel }>{ item.label }</DrilldownLeafCell>
 				) : (
-					item.label
+					<AiCompanyDetailLink companyKey={ item.id }>{ item.label }</AiCompanyDetailLink>
 				),
 		},
 		{

@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Show an error for a repeated variant or option name, and save names without surrounding spaces.

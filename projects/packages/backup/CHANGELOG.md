@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.3.2] - 2026-12-07
+### Changed
+- Abilities: write ability and schema descriptions as plain English for agents, and keep only labels translated. [#55611]
+- Update package dependencies. [#55595] [#55619] [#55621]
+
+### Fixed
+- Connection screen: Show an error with a retry when the plan check fails, instead of redirecting to checkout. [#55836]
+- Restore: Show the known-threats warning in the backup details and on the restore screen. Before, it only appeared when a restore point was exactly the start of its backup. [#55689]
+
 ## [5.3.1] - 2026-11-30
 ### Changed
 - Internal updates.
@@ -1335,6 +1344,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add API endpoints and Jetpack Backup package for managing Help…
 
+[5.3.2]: https://github.com/Automattic/jetpack-backup/compare/v5.3.1...v5.3.2
 [5.3.1]: https://github.com/Automattic/jetpack-backup/compare/v5.3.0...v5.3.1
 [5.3.0]: https://github.com/Automattic/jetpack-backup/compare/v5.2.5...v5.3.0
 [5.2.5]: https://github.com/Automattic/jetpack-backup/compare/v5.2.4...v5.2.5

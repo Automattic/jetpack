@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.0] - 2026-12-07
+### Added
+- Add a `jetpack_newsletter_payment_plans_url` filter for where the Paid newsletter card's plan buttons go, and open the new-tier form from "Add plans". [#55612]
+- Show a notice on the Subscribers and Settings tabs when the site owner's unconfirmed account email is blocking new subscribers. [#55686]
+
+### Changed
+- Subscribers: Tell owners that paid subscribers are not refunded in the bulk remove dialog. [#55869]
+- Update package dependencies. [#55595] [#55619] [#55621]
+
+### Fixed
+- Subscribers: Fix bulk remove restart advice, stalled job handling, and the typed count confirmation. [#55804]
+- Subscribers: Inset the bulk remove notice and give its progress bar a visible height. [#55868]
+
 ## [0.19.2] - 2026-11-30
 ### Changed
 - Admin shell: Decide whether the dashboard joins the shell with the same check that registers its page. [#55310]
@@ -511,6 +524,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Update package dependencies. [#46143]
 
+[0.20.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.2...v0.20.0
 [0.19.2]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.18.5...v0.19.0
