@@ -491,6 +491,87 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Users without `manage_options` get only the option values that the editor and their own settings read.
+	 *
+	 * @dataProvider provider_option_routes
+	 *
+	 * @param string   $role    Role of the current user.
+	 * @param string   $route   Route under /jetpack/v4/.
+	 * @param string[] $path    Keys leading to the options in the response.
+	 * @param bool     $is_full Whether the response holds every option.
+	 */
+	#[DataProvider( 'provider_option_routes' )]
+	public function test_option_values_are_limited_for_non_admins( $role, $route, $path, $is_full ) {
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$response = $this->create_and_get_request( $route );
+		$this->assertResponseStatus( 200, $response );
+
+		$options = $response->get_data();
+		foreach ( $path as $key ) {
+			$options = $options[ $key ];
+		}
+
+		$this->assertArrayHasKey( 'ai_seo_enhancer_enabled', $options );
+		$this->assertSame( $is_full, array_key_exists( 'advanced_seo_front_page_description', $options ) );
+	}
+
+	/**
+	 * Roles, option routes, and whether the response holds every option.
+	 *
+	 * @return array[]
+	 */
+	public static function provider_option_routes() {
+		$routes = array(
+			'settings'    => array( 'settings', array() ),
+			'module list' => array( 'module/all', array( 'seo-tools', 'options' ) ),
+			'module'      => array( 'module/seo-tools', array( 'options' ) ),
+		);
+
+		$rows = array();
+		foreach ( $routes as $name => $route ) {
+			$rows[ "contributor, $name" ]   = array( 'contributor', $route[0], $route[1], false );
+			$rows[ "administrator, $name" ] = array( 'administrator', $route[0], $route[1], true );
+		}
+		return $rows;
+	}
+
+	/**
+	 * Across every module, users without `manage_options` get exactly the allowlisted options.
+	 */
+	public function test_module_list_gives_non_admins_only_allowlisted_options() {
+		wp_set_current_user( $this->create_and_get_user( 'contributor' )->ID );
+
+		$keys = array();
+		foreach ( $this->create_and_get_request( 'module/all' )->get_data() as $module ) {
+			$keys = array_merge( $keys, array_keys( (array) $module['options'] ) );
+		}
+		sort( $keys );
+
+		$this->assertSame( array( 'ai_seo_enhancer_enabled', 'post_by_email_address' ), $keys );
+	}
+
+	/**
+	 * The site data that `/settings` adds after the options is left out for users without `manage_options`.
+	 *
+	 * @dataProvider provider_admin_only_roles
+	 *
+	 * @param string $role    Role of the current user.
+	 * @param bool   $allowed Whether the role gets the site data.
+	 */
+	#[DataProvider( 'provider_admin_only_roles' )]
+	public function test_settings_site_data_requires_manage_options( $role, $allowed ) {
+		wp_set_current_user( $this->create_and_get_user( $role )->ID );
+
+		$settings = $this->create_and_get_request( 'settings' )->get_data();
+
+		foreach ( array( 'categories', 'akismet', 'newsletter_has_active_plan', 'wpcom_newsletter_categories' ) as $key ) {
+			$this->assertSame( $allowed, array_key_exists( $key, $settings ), $key );
+		}
+		$this->assertArrayHasKey( 'seo-tools', $settings );
+	}
+
+	/**
 	 * WoA lists Scan threats like any other host; only the announcements are turned off there.
 	 */
 	public function test_scan_state_returns_threats_on_woa() {
