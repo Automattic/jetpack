@@ -21,8 +21,10 @@ require_once dirname( __DIR__, 2 ) . '/lib/Jetpack_REST_TestCase.php';
  * Class WPCOM_REST_API_V2_Endpoint_AI_Test
  *
  * @covers \WPCOM_REST_API_V2_Endpoint_AI
+ * @covers \Jetpack_AI_Helper
  */
 #[CoversClass( WPCOM_REST_API_V2_Endpoint_AI::class )]
+#[CoversClass( Jetpack_AI_Helper::class )]
 class WPCOM_REST_API_V2_Endpoint_AI_Test extends Jetpack_REST_TestCase {
 
 	use \Activates_Ai_Module;
