@@ -48,6 +48,26 @@ describe( 'Panel controls', () => {
 		expect( setAttributes ).toHaveBeenCalledWith( { autoplay: true } );
 	} );
 
+	test( 'allows setting autoplay delay beyond 5 seconds', async () => {
+		const user = userEvent.setup();
+		render(
+			<PanelControls
+				{ ...panelProps }
+				attributes={ { ...panelProps.attributes, autoplay: true, delay: 3 } }
+			/>
+		);
+
+		const delayInput = screen.getByRole( 'spinbutton', {
+			name: 'Delay between transitions (in seconds)',
+		} );
+		expect( delayInput ).toHaveAttribute( 'max', '60' );
+
+		await user.clear( delayInput );
+		await user.type( delayInput, '15' );
+
+		expect( setAttributes ).toHaveBeenLastCalledWith( { delay: 15 } );
+	} );
+
 	test( 'sets transition attribute', async () => {
 		const user = userEvent.setup();
 		render( <PanelControls { ...panelProps } /> );
