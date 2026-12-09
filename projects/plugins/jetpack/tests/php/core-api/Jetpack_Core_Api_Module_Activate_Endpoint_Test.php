@@ -119,7 +119,7 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 
 		$settings = ( new Jetpack_Core_API_Data() )->get_all_options()->get_data();
 
-		$this->assertArrayHasKey( 'wpcom_reader_views_enabled', $settings );
+		$this->assertArrayHasKey( 'ai_seo_enhancer_enabled', $settings );
 		$this->assertArrayNotHasKey( $option, $settings );
 	}
 
