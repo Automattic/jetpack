@@ -1538,7 +1538,10 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 		if ( ! is_array( $found ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.NotPrepared -- The feed's own clauses, plus integer IDs.
 			$found = $wpdb->get_col( $sql );
-			wp_cache_set( $cache_key, $found, 'comment-queries' );
+			// A failed query also returns an empty array, which would skip the access check until the next change.
+			if ( '' === $wpdb->last_error ) {
+				wp_cache_set( $cache_key, $found, 'comment-queries' );
+			}
 		}
 		$post_ids = array_diff( array_unique( array_map( 'intval', $found ) ), $checked );
 		if ( ! $post_ids ) {

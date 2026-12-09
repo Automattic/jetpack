@@ -1472,13 +1472,13 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->factory->comment->create_post_comments( $this->factory->post->create(), 3 );
 		add_filter( 'split_the_query', '__return_false' );
 
-		$first       = new WP_Query( self::COMMENT_FEED_QUERY_ARGS );
+		$first       = $this->get_comment_feed_post_ids();
 		$num_queries = get_num_queries();
-		$second      = new WP_Query( self::COMMENT_FEED_QUERY_ARGS );
+		$second      = $this->get_comment_feed_post_ids();
 
 		$this->assertSame( $num_queries + 1, get_num_queries() );
-		$this->assertSame( wp_list_pluck( $first->comments, 'comment_ID' ), wp_list_pluck( $second->comments, 'comment_ID' ) );
-		$this->assertCount( 3, $second->comments );
+		$this->assertSame( $first, $second );
+		$this->assertCount( 3, $second );
 	}
 
 	/**
@@ -1489,12 +1489,33 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		wp_set_current_user( $this->factory->user->create( array( 'role' => 'subscriber' ) ) );
 		$gated_post_id = $this->factory->post->create();
 		update_post_meta( $gated_post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, 'subscribers' );
-		new WP_Query( self::COMMENT_FEED_QUERY_ARGS );
+		$this->get_comment_feed_post_ids();
 
 		$this->factory->comment->create( array( 'comment_post_ID' => $gated_post_id ) );
-		$query = new WP_Query( self::COMMENT_FEED_QUERY_ARGS );
 
-		$this->assertSame( array( $post_id ), array_map( 'intval', wp_list_pluck( $query->comments, 'comment_post_ID' ) ) );
+		$this->assertSame( array( $post_id ), $this->get_comment_feed_post_ids() );
+	}
+
+	/**
+	 * A feed cached for a reader who can view a gated post still leaves its comments out for one who can't.
+	 */
+	public function test_comment_feed_cached_for_one_reader_is_gated_for_another() {
+		$gated_post_id = $this->create_post_with_comment( 'subscribers' )[0];
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertContains( $gated_post_id, $this->get_comment_feed_post_ids() );
+
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'subscriber' ) ) );
+
+		$this->assertNotContains( $gated_post_id, $this->get_comment_feed_post_ids() );
+	}
+
+	/**
+	 * Post IDs of the comments core's archive comment feed query returns.
+	 *
+	 * @return int[]
+	 */
+	private function get_comment_feed_post_ids() {
+		return array_map( 'intval', wp_list_pluck( (array) ( new WP_Query( self::COMMENT_FEED_QUERY_ARGS ) )->comments, 'comment_post_ID' ) );
 	}
 
 	/**
