@@ -78,6 +78,11 @@ class Boost_Cache {
 	private $ignored_get_parameters = '';
 
 	/**
+	 * @var string - The lowercase host of the current request, or an empty string when it has none.
+	 */
+	private $request_host = '';
+
+	/**
 	 * @param ?Storage\Storage $storage - Optionally provide a Storage subclass to handle actually storing and retrieving cached content. Defaults to a new instance of File_Storage, or to a storage that does nothing when there is a host that is not a plain host name, or no host outside the command line.
 	 */
 	public function __construct( $storage = null ) {
@@ -85,6 +90,8 @@ class Boost_Cache {
 		$home           = isset( $_SERVER['HTTP_HOST'] ) ? strtolower( $_SERVER['HTTP_HOST'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
 		$this->storage  = $storage ?? new Storage\File_Storage( $home );
 		$this->request  = Request::current();
+
+		$this->request_host = $home;
 
 		// The folder name drops some characters from the host, so two hosts could share one; only a plain host name with an optional port gets a cache.
 		// With no host the folder is the top one, which holds every host's files, so only command-line runs such as WP-CLI may use it.
@@ -244,6 +251,19 @@ class Boost_Cache {
 				return $buffer;
 			}
 
+			if ( ! $this->is_allowed_host() ) {
+				Logger::debug( 'Request host is not the site\'s host, not caching' );
+				// serve_cached() may have restored an old rebuild file that nothing will replace.
+				$this->storage->clear(
+					$this->request->get_uri(),
+					array(
+						'rebuild'    => false,
+						'parameters' => $this->request->get_parameters(),
+					)
+				);
+				return $buffer;
+			}
+
 			$result = $this->storage->write( $this->request->get_uri(), $this->request->get_parameters(), $buffer );
 
 			if ( $result instanceof Boost_Cache_Error ) {
@@ -256,6 +276,31 @@ class Boost_Cache {
 		}
 
 		return $buffer;
+	}
+
+	/**
+	 * Checks whether pages requested on the current host may be cached.
+	 *
+	 * @return bool
+	 */
+	private function is_allowed_host() {
+		$home_host = Boost_Cache_Utils::get_home_host();
+
+		/**
+		 * Filters the hosts whose pages may be written to the cache, such as aliases of the site's domain.
+		 * Cache clears only reach the host they run on, so pages cached for other hosts update when they expire.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param string[] $hosts Lowercase host names, each with its port when the URL names one. Defaults to the home URL's host.
+		 */
+		$hosts = apply_filters( 'jetpack_boost_cache_allowed_hosts', false === $home_host ? array() : array( $home_host ) );
+
+		if ( ! is_array( $hosts ) ) {
+			return false;
+		}
+
+		return in_array( $this->request_host, array_map( 'strtolower', array_filter( $hosts, 'is_string' ) ), true );
 	}
 
 	/**
