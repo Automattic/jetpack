@@ -138,7 +138,10 @@ class Admin_Bar_Test extends Stats_TestCase {
 	public function test_chart_gives_a_text_label_to_clients_that_cannot_show_its_image() {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 
-		$this->assertSame( 'Stats', $this->render_chart_node()->meta['menu_title'] );
+		$node = $this->render_chart_node();
+
+		$this->assertSame( 'Stats', $node->meta['menu_title'] );
+		$this->assertStringNotContainsString( Admin_Bar::SEVEN_DAY_CHART_CLASS, $node->meta['class'] ?? '' );
 	}
 
 	public function test_seven_day_chart_replaces_the_image_and_keeps_the_text_label() {
@@ -150,6 +153,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$this->assertStringNotContainsString( '<img', $node->title );
 		$this->assertStringContainsString( 'id="jetpack-stats-admin-bar-panel"', $node->meta['html'] );
 		$this->assertSame( 'Stats', $node->meta['menu_title'] );
+		$this->assertContains( Admin_Bar::SEVEN_DAY_CHART_CLASS, explode( ' ', $node->meta['class'] ) );
 	}
 
 	/**
