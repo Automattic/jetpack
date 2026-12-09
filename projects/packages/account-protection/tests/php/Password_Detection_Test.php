@@ -2,6 +2,7 @@
 
 namespace Automattic\Jetpack\Account_Protection;
 
+use Automattic\Jetpack\Status;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
@@ -106,6 +107,34 @@ class Password_Detection_Test extends BaseTestCase {
 		$user->add_cap( 'publish_posts' );
 		$return = $sut->login_form_password_detection( $user, 'pw' );
 		$this->assertSame( $user, $return, 'User should be returned.' );
+	}
+
+	public function test_login_form_password_detection_skips_sites_in_offline_mode(): void {
+		add_filter( 'check_password', '__return_true' );
+		add_filter( 'jetpack_offline_mode', '__return_true' );
+		Status\Cache::clear();
+
+		$validation_service_mock = $this->createMock( Validation_Service::class );
+		$validation_service_mock->expects( $this->never() )
+			->method( 'is_leaked_password' );
+
+		$email_service_mock = $this->createMock( Email_Service::class );
+		$email_service_mock->expects( $this->never() )
+			->method( 'api_send_auth_email' );
+
+		$sut = new Password_Detection( $email_service_mock, $validation_service_mock );
+
+		$user            = new \WP_User();
+		$user->ID        = 1;
+		$user->user_pass = 'pw';
+		$user->add_cap( 'publish_posts' );
+		$return = $sut->login_form_password_detection( $user, 'pw' );
+
+		remove_filter( 'jetpack_offline_mode', '__return_true' );
+		remove_filter( 'check_password', '__return_true' );
+		Status\Cache::clear();
+
+		$this->assertSame( $user, $return, 'User should be returned without a verification step.' );
 	}
 
 	public function test_login_form_password_detection_asks_validation_service_if_user_has_correct_password(): void {

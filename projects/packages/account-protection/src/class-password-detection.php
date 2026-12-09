@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Account_Protection;
 
 use Automattic\Jetpack\Assets\Logo as Jetpack_Logo;
+use Automattic\Jetpack\Status;
 
 /**
  * Class Password_Detection
@@ -64,6 +65,12 @@ class Password_Detection {
 		// First check if the user object and password are valid. Third-party plugins might pass
 		// incompatible types to authentication hooks, so we need this extra check.
 		if ( is_wp_error( $user ) || ! ( $user instanceof \WP_User ) || $password === null ) {
+			return $user;
+		}
+
+		// The verification code is sent through WordPress.com, which a site in Offline Mode
+		// (e.g. a local copy of a connected site) can't use, so the user could never get past it.
+		if ( $this->is_offline_mode() ) {
 			return $user;
 		}
 
@@ -482,6 +489,15 @@ class Password_Detection {
 	 */
 	protected function is_multisite(): bool {
 		return is_multisite();
+	}
+
+	/**
+	 * Whether Jetpack is in Offline Mode. Dependency decoupling.
+	 *
+	 * @return bool
+	 */
+	protected function is_offline_mode(): bool {
+		return ( new Status() )->is_offline_mode();
 	}
 
 	/**
