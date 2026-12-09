@@ -132,8 +132,9 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 			wp_deregister_script( $handle );
 		}
 
-		// The shared reader caches in the object cache.
+		// The shared reader caches in the object cache, and remembers failures for the request.
 		wp_cache_flush();
+		\WPCom_Themes_Cache::forget_failures();
 
 		unset( $GLOBALS['wpcom_get_site_purchases_test_value'] );
 		if ( $this->mocking ) {
@@ -453,7 +454,8 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		$this->enable_tab();
 		$this->answer_wpcom_with( 500, '{}' );
 
-		$first  = $this->query( array( 'browse' => WPCOM_THEMES_TAB ) );
+		$first = $this->query( array( 'browse' => WPCOM_THEMES_TAB ) );
+		\WPCom_Themes_Cache::forget_failures();
 		$second = $this->query( array( 'browse' => WPCOM_THEMES_TAB ) );
 
 		$this->assertSame( array(), $first->themes );
@@ -479,6 +481,40 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		// One request by slug, rather than paging through the whole catalog to find it.
 		$this->assertCount( 1, $this->requests );
 		$this->assertStringContainsString( '/rest/v1.2/themes/organic-stax', $this->requests[0] );
+	}
+
+	/**
+	 * A partner's demo is linked to as it is, with the screenshot the preview shows in its place.
+	 *
+	 * @dataProvider provide_partner_screenshots
+	 *
+	 * @param array  $screenshots The theme's `screenshots` field, if it has one.
+	 * @param string $expected    The screenshot the preview should show.
+	 */
+	#[DataProvider( 'provide_partner_screenshots' )]
+	public function test_a_partner_demo_is_linked_rather_than_framed( array $screenshots, string $expected ) {
+		$this->enable_tab();
+		$this->answer_with_theme( array_merge( self::THEME, array( 'theme_type' => 'managed-external' ), $screenshots ) );
+
+		$theme = $this->query( array( 'theme' => 'organic-stax' ) )->themes[0];
+
+		$this->assertTrue( $theme->is_externally_managed );
+		$this->assertSame( self::THEME['demo_uri'], $theme->preview_url );
+		$this->assertSame( $expected, $theme->preview_screenshot_url );
+	}
+
+	/**
+	 * The theme endpoint carries a full-length screenshot, but the catalog does not.
+	 *
+	 * @return array
+	 */
+	public static function provide_partner_screenshots() {
+		$full = 'https://i0.wp.com/theme.wordpress.com/wp-content/uploads/2023/02/stax-screenshot.png?ssl=1';
+
+		return array(
+			'full-length screenshot' => array( array( 'screenshots' => array( $full ) ), $full ),
+			'card screenshot'        => array( array(), self::THEME['screenshot'] ),
+		);
 	}
 
 	/**
@@ -686,6 +722,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		// The theme lists its monthly product first, and the one to quote is still the yearly one.
 		$this->assertSame( 'theme_stax_yearly', $theme->price_product );
 		$this->assertSame( '', $theme->required_plan );
+		$this->assertFalse( isset( $theme->wpcom_owned ) );
 		$this->assertStringContainsString( 'theme_stax_yearly', $theme->purchase_url );
 		$this->assertStringContainsString(
 			'redirect_to=' . rawurlencode( admin_url( 'theme-install.php?theme=organic-stax' ) ),
@@ -728,15 +765,16 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A theme the site already subscribes to is core's to install, so it is not sold again.
+	 * A theme the site already subscribes to is flagged as owned, so it is not sold again.
 	 */
-	public function test_a_subscribed_partner_theme_claims_nothing() {
+	public function test_a_subscribed_partner_theme_is_owned_and_not_sold() {
 		$this->answer_with_partner_prices();
 		// Matched on the billing slug, so the monthly subscription answers for the yearly product.
 		$GLOBALS['wpcom_get_site_purchases_test_value'] = array( (object) array( 'billing_product_slug' => 'theme-stax' ) );
 
 		$theme = $this->add_plan_to_partner_theme();
 
+		$this->assertTrue( $theme->wpcom_owned );
 		$this->assertFalse( isset( $theme->price_product ) );
 		$this->assertFalse( isset( $theme->purchase_url ) );
 	}
@@ -751,6 +789,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertFalse( isset( $theme->price_product ) );
 		$this->assertFalse( isset( $theme->purchase_url ) );
+		$this->assertFalse( isset( $theme->wpcom_owned ) );
 	}
 
 	/**
@@ -765,6 +804,23 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertFalse( isset( $theme->price_product ) );
 		$this->assertFalse( isset( $theme->purchase_url ) );
+		$this->assertFalse( isset( $theme->wpcom_owned ) );
+	}
+
+	/**
+	 * A failed lookup is neither owned nor sold, and is not asked again for the rest of the request.
+	 */
+	public function test_a_failed_lookup_is_asked_once_per_request() {
+		$this->answer_wpcom_with( 500, '{}' );
+
+		foreach ( array( 'first', 'second' ) as $card ) {
+			$theme = $this->add_plan_to_partner_theme();
+
+			$this->assertFalse( isset( $theme->wpcom_owned ), "The $card card." );
+			$this->assertFalse( isset( $theme->purchase_url ), "The $card card." );
+		}
+		$this->assertCount( 1, preg_grep( '#tier=partner#', $this->requests ) );
+		$this->assertCount( 1, preg_grep( '#/products#', $this->requests ) );
 	}
 
 	/**
@@ -953,8 +1009,9 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 
 		foreach ( array( 'first', 'second' ) as $call ) {
 			$this->assertNull( wpcom_themes_tab_api()->fetch_wporg_slugs( array( 'theme-1' ) ), "The $call call." );
+			\WPCom_Themes_Cache::forget_failures();
 		}
-		// Two for the first call; the second asks again, which a cached failure would not.
+		// Two for the first call; the second request asks again, which a cached failure would not.
 		$this->assertSame( 3, $count->n );
 	}
 

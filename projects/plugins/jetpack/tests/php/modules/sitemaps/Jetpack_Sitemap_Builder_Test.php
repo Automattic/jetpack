@@ -7,6 +7,7 @@
  */
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 require_once JETPACK__PLUGIN_DIR . 'modules/sitemaps/sitemap-builder.php';
@@ -200,6 +201,95 @@ class Jetpack_Sitemap_Builder_Test extends WP_UnitTestCase {
 		remove_filter( 'jetpack_sitemap_flat_master_index', '__return_true' );
 
 		$this->assertSame( '2024-03-08T01:02:03Z', $result['last_modified'], 'Last modified date is not the one from the other_urls filter.' );
+	}
+
+	/**
+	 * Bytes XML can't hold in an attachment's file name are percent-encoded, so the image URL still resolves.
+	 *
+	 * @dataProvider provide_attached_files_with_invalid_xml_bytes
+	 * @group jetpack-sitemap
+	 *
+	 * @param string $file     The attachment's file name.
+	 * @param string $expected The end of the expected image:loc.
+	 */
+	#[DataProvider( 'provide_attached_files_with_invalid_xml_bytes' )]
+	#[Group( 'jetpack-sitemap' )]
+	public function test_image_loc_percent_encodes_invalid_xml_bytes( $file, $expected ) {
+		$parent_id     = self::factory()->post->create();
+		$attachment_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => '2019/07/test.jpg',
+				'post_parent'    => $parent_id,
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+		// Filtered, not stored: the utf8mb4 test database rejects the invalid bytes some rows need.
+		add_filter(
+			'wp_get_attachment_url',
+			static function () use ( $file ) {
+				return 'https://example.com/wp-content/uploads/' . $file;
+			}
+		);
+
+		$method = new ReflectionMethod( Jetpack_Sitemap_Builder::class, 'image_post_to_sitemap_item' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+		$item = $method->invoke( $this->builder, get_post( $attachment_id ) );
+
+		$this->assertStringEndsWith( $expected, $item['xml']['url']['image:image']['image:loc'] );
+	}
+
+	/**
+	 * Data provider for test_image_loc_percent_encodes_invalid_xml_bytes().
+	 *
+	 * @return array
+	 */
+	public static function provide_attached_files_with_invalid_xml_bytes() {
+		return array(
+			'control character' => array( "2019/07/te\x01st.jpg", '/2019/07/te%01st.jpg' ),
+			'non-UTF-8 byte'    => array( "2019/07/caf\xE9.jpg", '/2019/07/caf%E9.jpg' ),
+			'noncharacter'      => array( "2019/07/a\u{FFFE}b.jpg", '/2019/07/a%EF%BF%BEb.jpg' ),
+			'valid UTF-8 kept'  => array( "2019/07/caf\u{00E9}.jpg", "/2019/07/caf\u{00E9}.jpg" ),
+		);
+	}
+
+	/**
+	 * Video content and thumbnail URLs get the same encoding as image:loc, before esc_url() can strip anything.
+	 *
+	 * @group jetpack-sitemap
+	 */
+	#[Group( 'jetpack-sitemap' )]
+	public function test_video_locs_percent_encode_invalid_xml_bytes() {
+		$parent_id     = self::factory()->post->create();
+		$attachment_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => '2019/07/test.mp4',
+				'post_parent'    => $parent_id,
+				'post_mime_type' => 'video/mp4',
+			)
+		);
+		add_filter(
+			'wp_get_attachment_url',
+			static function () {
+				return "https://example.com/wp-content/uploads/2019/07/caf\xE9.mp4";
+			}
+		);
+		add_filter(
+			'jetpack_video_sitemap_default_thumbnail',
+			static function () {
+				return "https://example.com/wp-content/uploads/2019/07/th\x01umb.jpg";
+			}
+		);
+
+		$method = new ReflectionMethod( Jetpack_Sitemap_Builder::class, 'video_post_to_sitemap_item' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+		$video = $method->invoke( $this->builder, get_post( $attachment_id ) )['xml']['url']['video:video'];
+
+		$this->assertStringEndsWith( '/2019/07/caf%E9.mp4', $video['video:content_loc'] );
+		$this->assertStringEndsWith( '/2019/07/th%01umb.jpg', $video['video:thumbnail_loc'] );
 	}
 
 	/**

@@ -70,7 +70,7 @@ interface IdentityCrisisBase {
 	isSafeModeConfirmed: boolean;
 	/** Set in the browser, not by the server, once a failed fresh connection has left the site disconnected. */
 	isDisconnected?: boolean;
-	/** Set in the browser, not by the server, once a fresh connection was refused because the site is no longer in Safe Mode. */
+	/** Set in the browser, not by the server, once a fresh connection or a confirmation was refused because the site is no longer in Safe Mode. */
 	isResolved?: boolean;
 }
 

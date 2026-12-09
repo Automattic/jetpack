@@ -255,7 +255,7 @@ export default function ScanCard( { openTab }: Pick< DashboardContext, 'openTab'
 			}
 			titleAside={
 				scan.lastChecked && ! scan.lastScanFailed ? (
-					<LastScanned lastChecked={ scan.lastChecked } />
+					<LastScanned lastChecked={ scan.lastChecked } hasPlan={ scan.hasPlan } />
 				) : undefined
 			}
 		>

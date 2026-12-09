@@ -4,7 +4,7 @@
 import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { Button, Stack } from '@wordpress/ui';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 /**
  * Internal dependencies
  */
@@ -15,6 +15,7 @@ import TransferConfirmStep from './confirm-step';
 import TransferDoneStep from './done-step';
 import useOwnershipTransfer, { type ConnectionOwnerCandidate } from './use-ownership-transfer';
 import type { ConnectionPlacement } from '../../helpers/connection-tracking.ts';
+import type { UserConnectionData } from '../use-connection/types';
 
 export type { ConnectionOwnerCandidate };
 
@@ -33,6 +34,8 @@ export interface TransferConnectionOwnershipProps {
 	trackingContext?: string;
 	/** Where on the page the flow sits, e.g. 'header'. Sent as `placement` when set. */
 	trackingPlacement?: ConnectionPlacement;
+	/** Local user IDs to leave out of the candidates, such as users the page is about to delete. */
+	excludeCandidateIds?: number[];
 }
 
 /**
@@ -50,6 +53,7 @@ const TransferConnectionOwnership = ( {
 	onBusyChange,
 	trackingContext,
 	trackingPlacement,
+	excludeCandidateIds,
 }: TransferConnectionOwnershipProps ) => {
 	const {
 		candidates,
@@ -68,6 +72,7 @@ const TransferConnectionOwnership = ( {
 		onTransferred,
 		trackingContext,
 		trackingPlacement,
+		excludeCandidateIds,
 	} );
 
 	// Null only while the request is in flight: a failure resolves to an empty list.
@@ -77,11 +82,20 @@ const TransferConnectionOwnership = ( {
 	useEffect( () => {
 		onBusyChange?.( isTransferring );
 	}, [ isTransferring, onBusyChange ] );
-	// True only of the connection owner, who is the person transferring: hence "you're".
-	const isProtectedOwner = useSelect(
+	const currentUser = useSelect(
+		( select: StoreSelector ) =>
+			( select( STORE_ID ).getUserConnectionData() as UserConnectionData | undefined )?.currentUser,
+		[]
+	);
+	// Settled on mount: a completed transfer moves isMaster, and the done step describes the viewer as they were.
+	const [ isViewerOwner ] = useState( () => !! currentUser?.isMaster );
+	// The store answers for the site; the copy says "you're", so only the owner gets it.
+	const hasProtectedOwner = useSelect(
 		( select: StoreSelector ) => !! select( STORE_ID ).getHasProtectedOwner(),
 		[]
 	);
+	const isProtectedOwner = isViewerOwner && hasProtectedOwner;
+	const isViewerNewOwner = !! selectedCandidate && selectedCandidate.id === currentUser?.id;
 	const currentOwner = useSelect( ( select: StoreSelector ) => {
 		const owner = select( STORE_ID ).getConnectionOwner();
 		return isConnectionOwner( owner ) ? owner : null;
@@ -90,7 +104,11 @@ const TransferConnectionOwnership = ( {
 	if ( 'done' === step && selectedCandidate ) {
 		return (
 			<Stack direction="column" gap="lg" className="jp-connection__transfer-ownership-form">
-				<TransferDoneStep candidate={ selectedCandidate } />
+				<TransferDoneStep
+					candidate={ selectedCandidate }
+					isViewerOwner={ isViewerOwner }
+					isViewerNewOwner={ isViewerNewOwner }
+				/>
 			</Stack>
 		);
 	}
@@ -107,12 +125,19 @@ const TransferConnectionOwnership = ( {
 				<TransferConfirmStep
 					candidate={ selectedCandidate }
 					currentOwner={ currentOwner }
+					isViewerOwner={ isViewerOwner }
+					isViewerNewOwner={ isViewerNewOwner }
 					isProtectedOwner={ isProtectedOwner }
 					error={ error }
 				/>
 
-				<Stack direction="row" align="center" justify="flex-end" gap="sm">
-					<Button variant="minimal" onClick={ back } disabled={ isTransferring }>
+				<Stack
+					direction="row"
+					align="center"
+					gap="sm"
+					className="jp-connection__transfer-ownership__actions"
+				>
+					<Button variant="outline" onClick={ back } disabled={ isTransferring }>
 						{ __( 'Back', 'jetpack-connection-js' ) }
 					</Button>
 					<Button
@@ -138,7 +163,12 @@ const TransferConnectionOwnership = ( {
 			/>
 
 			{ ( isLoading || hasCandidates ) && (
-				<Stack direction="row" align="center" justify="flex-end" gap="sm">
+				<Stack
+					direction="row"
+					align="center"
+					gap="sm"
+					className="jp-connection__transfer-ownership__actions"
+				>
 					<Button variant="solid" onClick={ confirm } disabled={ ! selectedId }>
 						{ __( 'Continue', 'jetpack-connection-js' ) }
 					</Button>

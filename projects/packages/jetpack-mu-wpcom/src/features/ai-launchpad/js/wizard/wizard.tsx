@@ -13,6 +13,7 @@ import {
 	trackWizardMcpAllowFullAccessClicked,
 	trackWizardMcpConnectedViewed,
 	trackWizardMcpGoToDashboardClicked,
+	trackWizardMcpOpenToolClicked,
 	trackWizardMcpReadOnlyViewed,
 	trackWizardMcpScreenViewed,
 	trackWizardSetupChoiceSelected,
@@ -298,7 +299,8 @@ export function Wizard( {
 	const handleGoToDashboard = () => {
 		trackWizardMcpGoToDashboardClicked( {
 			goals_variation: reportedVariation,
-			integration: dashboardIntegration( connectedTools, promptCopied ),
+			// Back resets promptCopied, but another AI tool that connected stays connected.
+			integration: dashboardIntegration( connectedTools, promptCopied || otherConnected ),
 		} );
 		window.location.assign( 'index.php' );
 	};
@@ -362,6 +364,9 @@ export function Wizard( {
 
 	const handleBack = () => {
 		if ( showAiTool || step === 0 ) {
+			if ( showAiTool ) {
+				trackWizardBackClicked( { step: 'ai_tool' } );
+			}
 			setShowAiTool( false );
 			setPromptCopied( false );
 			setChoosing( true );
@@ -394,6 +399,22 @@ export function Wizard( {
 		startOnAiTool,
 		hasBackUrl: !! aiToolBackUrl,
 	} );
+	// Used by both footers, so Back stays once an AI tool connects.
+	const back =
+		exit === 'back' &&
+		( startOnAiTool && aiToolBackUrl ? (
+			<ButtonLink
+				variant="minimal"
+				href={ aiToolBackUrl }
+				onClick={ trackWizardBackToSetupChooser }
+			>
+				{ __( 'Back', 'jetpack-mu-wpcom' ) }
+			</ButtonLink>
+		) : (
+			<Button variant="minimal" onClick={ handleBack }>
+				{ __( 'Back', 'jetpack-mu-wpcom' ) }
+			</Button>
+		) );
 
 	return (
 		// The wizard cannot be dismissed: Escape and backdrop clicks are ignored.
@@ -469,50 +490,60 @@ export function Wizard( {
 						render={ <Dialog.Footer /> }
 						className="ai-launchpad-wizard__connected-footer"
 						align="center"
-						justify={ readOnly || footerLead !== 'dashboard' ? 'space-between' : 'flex-end' }
+						justify={ exit === 'back' ? 'space-between' : 'flex-end' }
 						gap="md"
+						wrap="wrap"
 					>
-						{ readOnly || footerLead !== 'dashboard' ? (
-							<>
-								<Button variant="minimal" onClick={ handleGoToDashboard }>
+						{ back }
+						<Stack gap="sm">
+							{ readOnly || footerLead !== 'dashboard' ? (
+								<>
+									<Button variant="outline" onClick={ handleGoToDashboard }>
+										{ aiCopy.goToDashboard }
+									</Button>
+									{ readOnly && allowsFullAccessInPlace ? (
+										<Button
+											variant="solid"
+											onClick={ handleAllowFullAccess }
+											loading={ allowingFullAccess }
+											loadingAnnouncement={ aiCopy.allowingFullAccess }
+											disabled={ allowingFullAccess }
+										>
+											{ aiCopy.allowFullAccess }
+										</Button>
+									) : (
+										<ButtonLink
+											variant="solid"
+											href={
+												readOnly ? MCP_SETTINGS_URL : AI_TOOL_CHAT_URLS[ connectedTools[ 0 ] ]
+											}
+											target="_blank"
+											rel="noopener noreferrer"
+											onClick={
+												readOnly
+													? () =>
+															trackWizardMcpAllowFullAccessClicked( {
+																goals_variation: reportedVariation,
+																integration: connectedTools[ connectedTools.length - 1 ],
+																result: 'settings_link',
+															} )
+													: () =>
+															trackWizardMcpOpenToolClicked( {
+																goals_variation: reportedVariation,
+																integration: connectedTools[ 0 ],
+															} )
+											}
+										>
+											{ readOnly ? aiCopy.allowFullAccess : aiCopy.openTool( connectedTools[ 0 ] ) }
+										</ButtonLink>
+									) }
+								</>
+							) : (
+								<Button variant="solid" onClick={ handleGoToDashboard }>
 									{ aiCopy.goToDashboard }
 								</Button>
-								{ readOnly && allowsFullAccessInPlace ? (
-									<Button
-										variant="solid"
-										onClick={ handleAllowFullAccess }
-										loading={ allowingFullAccess }
-										loadingAnnouncement={ aiCopy.allowingFullAccess }
-										disabled={ allowingFullAccess }
-									>
-										{ aiCopy.allowFullAccess }
-									</Button>
-								) : (
-									<ButtonLink
-										variant="solid"
-										href={ readOnly ? MCP_SETTINGS_URL : AI_TOOL_CHAT_URLS[ connectedTools[ 0 ] ] }
-										target="_blank"
-										rel="noopener noreferrer"
-										onClick={
-											readOnly
-												? () =>
-														trackWizardMcpAllowFullAccessClicked( {
-															goals_variation: reportedVariation,
-															integration: connectedTools[ connectedTools.length - 1 ],
-															result: 'settings_link',
-														} )
-												: undefined
-										}
-									>
-										{ readOnly ? aiCopy.allowFullAccess : aiCopy.openTool( connectedTools[ 0 ] ) }
-									</ButtonLink>
-								) }
-							</>
-						) : (
-							<Button variant="solid" onClick={ handleGoToDashboard }>
-								{ aiCopy.goToDashboard }
-							</Button>
-						) }
+							) }
+						</Stack>
 					</Stack>
 				) : (
 					<Stack
@@ -521,20 +552,7 @@ export function Wizard( {
 						justify={ exit ? 'space-between' : 'flex-end' }
 						gap="md"
 					>
-						{ exit === 'back' &&
-							( startOnAiTool && aiToolBackUrl ? (
-								<ButtonLink
-									variant="minimal"
-									href={ aiToolBackUrl }
-									onClick={ trackWizardBackToSetupChooser }
-								>
-									{ __( 'Back', 'jetpack-mu-wpcom' ) }
-								</ButtonLink>
-							) : (
-								<Button variant="minimal" onClick={ handleBack }>
-									{ __( 'Back', 'jetpack-mu-wpcom' ) }
-								</Button>
-							) ) }
+						{ back }
 						{ exit === 'skip' && (
 							<Button variant="minimal" onClick={ handleSkip } disabled={ skipping }>
 								{ __( 'Skip', 'jetpack-mu-wpcom' ) }
