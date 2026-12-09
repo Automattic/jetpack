@@ -109,7 +109,7 @@ export const OnPostPage: StoryObj< RequestsBySourceStoryControls > = {
 			} }
 		/>
 	),
-	args: { withComparison: true },
+	args: { withComparison: false },
 	decorators: [ withWidgetCanvas ],
 };
 
