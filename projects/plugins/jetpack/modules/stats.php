@@ -1189,7 +1189,7 @@ function stats_print_wp_remote_error( $get, $url ) {
 			$content_length = strlen( wp_remote_retrieve_body( $get ) );
 			?>
 				Response code: "<?php print esc_html( $get_code ); ?>"
-				Content length: "<?php print esc_html( $content_length ); ?>"
+				Content length: "<?php print (int) $content_length; // @phan-suppress-current-line PhanRedundantCondition -- Redundant cast to make phpcs happy. ?>"
 			<?php
 		}
 		?>

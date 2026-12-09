@@ -93,9 +93,9 @@ function load_assets( $attr ) {
 		esc_attr( $blog_id ),
 		esc_attr( $type ),
 		esc_attr( $placeholder ),
-		esc_attr( isset( $attr['showCopy'] ) ? ( $attr['showCopy'] ? 1 : 0 ) : 1 ),
-		esc_attr( isset( $attr['showFeedback'] ) ? ( $attr['showFeedback'] ? 1 : 0 ) : 1 ),
-		esc_attr( isset( $attr['showSources'] ) ? ( $attr['showSources'] ? 1 : 0 ) : 1 )
+		isset( $attr['showCopy'] ) ? ( $attr['showCopy'] ? 1 : 0 ) : 1,
+		isset( $attr['showFeedback'] ) ? ( $attr['showFeedback'] ? 1 : 0 ) : 1,
+		isset( $attr['showSources'] ) ? ( $attr['showSources'] ? 1 : 0 ) : 1
 	);
 }
 

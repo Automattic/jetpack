@@ -994,7 +994,7 @@ class Admin_Menu {
 			$menu_title,
 			'manage_options',
 			esc_url( $upgrade_url ),
-			null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+			null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 			self::POSITION_UPGRADE
 		);
 

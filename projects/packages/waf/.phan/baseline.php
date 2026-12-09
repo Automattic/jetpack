@@ -9,9 +9,9 @@
  */
 return [
     // # Issue statistics:
+    // PhanRedefineFunction : 5 occurrences
     // PhanTypeMismatchReturn : 5 occurrences
     // PhanTypeMismatchReturnProbablyReal : 5 occurrences
-    // PhanRedefineFunction : 4 occurrences
     // PhanTypeMismatchArgument : 3 occurrences
     // PhanStaticCallToNonStatic : 2 occurrences
     // PhanTypeArraySuspiciousNullable : 2 occurrences

@@ -9,9 +9,9 @@
  */
 return [
     // # Issue statistics:
+    // PhanTypeMismatchReturn : 10+ occurrences
     // PhanTypeMismatchArgumentProbablyReal : 8 occurrences
-    // PhanTypeMismatchReturn : 8 occurrences
-    // PhanTypeMismatchReturnProbablyReal : 2 occurrences
+    // PhanTypeMismatchReturnProbablyReal : 3 occurrences
     // PhanTypeMismatchReturnNullable : 1 occurrence
 
     // Currently, file_suppressions and directory_suppressions are the only supported suppressions

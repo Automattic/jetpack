@@ -75,7 +75,7 @@ if ( ! function_exists( 'jetpack_rating_get_schema_for_symbol' ) ) {
 		if ( 1 === $position ) {
 			$schema = 'itemprop="worstRating" content="0.5"';
 		} elseif ( $max_rating === $position ) {
-			$schema = 'itemprop="bestRating" content="' . esc_attr( $max_rating ) . '"';
+			$schema = 'itemprop="bestRating" content="' . esc_attr( $max_rating ) . '"'; // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		}
 		return $schema;
 	}

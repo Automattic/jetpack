@@ -29,11 +29,11 @@ class DIFM_Lite_Admin_Menu extends Domain_Only_Admin_Menu {
 	public function reregister_menu_items() {
 		parent::reregister_menu_items();
 
-		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		add_menu_page( esc_attr__( 'Posts', 'jetpack-masterbar' ), __( 'Posts', 'jetpack-masterbar' ), 'edit_posts', 'edit.php', null, 'dashicons-admin-post' );
-		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		add_menu_page( esc_attr__( 'Media', 'jetpack-masterbar' ), __( 'Media', 'jetpack-masterbar' ), 'upload_files', 'upload.php', null, 'dashicons-admin-media' );
-		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		add_menu_page( esc_attr__( 'Pages', 'jetpack-masterbar' ), __( 'Pages', 'jetpack-masterbar' ), 'edit_pages', 'edit.php?post_type=page', null, 'dashicons-admin-page' );
 	}
 }

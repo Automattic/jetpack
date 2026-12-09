@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Update Phan suppressions for WP 7.2. Change one `esc_attr()` of an int to an int cast.
+
+

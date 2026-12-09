@@ -190,7 +190,7 @@ function amp_carousel( $attr, $block_ordinal ) {
 		esc_attr( $height ),
 		esc_attr__( 'Next Slide', 'jetpack' ),
 		esc_attr__( 'Previous Slide', 'jetpack' ),
-		$autoplay ? 'autoplay delay=' . esc_attr( $delay * 1000 ) : '',
+		$autoplay ? 'autoplay delay=' . ( $delay * 1000 ) : '',
 		absint( $block_ordinal ),
 		implode( '', slides( $ids, $width, $height ) )
 	);

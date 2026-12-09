@@ -61,7 +61,7 @@ function grofiles_add_settings() {
 	}
 
 	add_settings_field( 'gravatar_disable_hovercards', __( 'Gravatar Hovercards', 'jetpack' ), 'grofiles_setting_callback', 'discussion', 'avatars' );
-	register_setting( 'discussion', 'gravatar_disable_hovercards', 'grofiles_hovercard_option_sanitize' );
+	register_setting( 'discussion', 'gravatar_disable_hovercards', array( 'sanitize_callback' => 'grofiles_hovercard_option_sanitize' ) );
 }
 
 /**

@@ -136,6 +136,7 @@ class VaultPress_IXR_SSL_Client extends IXR_Client {
 		}
 		// Is the message a fault?
 		if ( $this->message->messageType == 'fault' ) {
+			// @phan-suppress-next-line PhanTypeMismatchArgument -- No typing in upstream class, and Phan guesses wrong.
 			$this->error = new IXR_Error( $this->message->faultCode, $this->message->faultString );
 			return false;
 		}
