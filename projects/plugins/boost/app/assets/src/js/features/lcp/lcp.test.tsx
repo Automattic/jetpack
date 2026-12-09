@@ -104,7 +104,7 @@ test( 'shows the page-load failure message', () => {
 
 	expect(
 		within( screen.getByRole( 'list' ) ).getByText(
-			'Boost could not load this page. Please check that it opens in a private browser window, then try again.',
+			'Boost could not load this page. Please make sure it loads correctly in incognito mode, and try again.',
 			{ exact: false }
 		)
 	).toBeTruthy();

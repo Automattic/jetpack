@@ -33,7 +33,7 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 
 		if ( type === 'load-failed' ) {
 			return __(
-				'Boost could not load this page. Please check that it opens in a private browser window, then try again.',
+				'Boost could not load this page. Please make sure it loads correctly in incognito mode, and try again.',
 				'jetpack-boost'
 			);
 		}
