@@ -112,8 +112,6 @@ class Jetpack_Mu_Wpcom {
 			add_action( 'plugins_loaded', array( __CLASS__, 'load_admin_shell' ) );
 			// Elsewhere the Jetpack plugin's `monetize` module loads the page.
 			add_action( 'plugins_loaded', array( __CLASS__, 'load_monetize' ) );
-			// Elsewhere the Stats module starts the admin bar chart, and Simple never loads that module.
-			add_action( 'plugins_loaded', array( __CLASS__, 'load_stats_admin_bar_chart' ) );
 		}
 
 		if ( ( defined( 'IS_WPCOM' ) && IS_WPCOM ) || Constants::is_true( 'IS_ATOMIC' ) ) {
@@ -981,22 +979,6 @@ class Jetpack_Mu_Wpcom {
 		\Automattic\Jetpack\Admin_UI\Admin_Shell::register_feature_flag();
 		// Not left to Admin_Menu: admin-ajax requests never build the menu, and the guest endpoint lives there.
 		\Automattic\Jetpack\Admin_UI\Admin_Shell::init();
-	}
-
-	/**
-	 * Offer the 7-day admin bar Stats chart on Simple, which shows it while its feature flag is on.
-	 *
-	 * @since $$next-version$$
-	 *
-	 * @return void
-	 */
-	public static function load_stats_admin_bar_chart() {
-		// Another plugin's autoloader may load an older Admin_Bar first.
-		if ( ! method_exists( \Automattic\Jetpack\Stats_Admin\Admin_Bar::class, 'init_seven_day_chart' ) ) {
-			return;
-		}
-
-		\Automattic\Jetpack\Stats_Admin\Admin_Bar::init_seven_day_chart();
 	}
 
 	/**
