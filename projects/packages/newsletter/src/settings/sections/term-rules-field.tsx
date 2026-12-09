@@ -21,7 +21,7 @@ const MODE_ITEMS: Array< { value: TermMode; label: string } > = [
 	{ value: 'exclude', label: __( 'Exclude', 'jetpack-newsletter' ) },
 ];
 
-/** Shown before the site's taxonomies load, and if they fail to. */
+/** Offered when the site's taxonomies fail to load. */
 const BUILT_IN_TAXONOMIES: RuleTaxonomy[] = [
 	{
 		slug: 'category',
@@ -123,13 +123,15 @@ function getCopy( taxonomy: RuleTaxonomy ): Copy {
 }
 
 /**
- * The taxonomies the dialog offers, categories and tags first.
+ * The taxonomies the Edit rules dialog offers, categories and tags first.
  *
- * @param enabled - Whether the form takes term rules; the list is only fetched when it does.
- * @return The taxonomies.
+ * Loaded with the settings page, so the dialog opens with all its rows.
+ *
+ * @param enabled - Whether the Edit rules links show; the list is only fetched when they do.
+ * @return The taxonomies, or null while they load.
  */
-export function useRuleTaxonomies( enabled: boolean ): RuleTaxonomy[] {
-	const [ taxonomies, setTaxonomies ] = useState( BUILT_IN_TAXONOMIES );
+export function useRuleTaxonomies( enabled: boolean ): RuleTaxonomy[] | null {
+	const [ taxonomies, setTaxonomies ] = useState< RuleTaxonomy[] | null >( null );
 	useEffect( () => {
 		if ( ! enabled ) {
 			return;
@@ -142,7 +144,7 @@ export function useRuleTaxonomies( enabled: boolean ): RuleTaxonomy[] {
 				const others = found.filter( taxonomy => ! BUILT_IN_COPY[ taxonomy.slug ] );
 				setTaxonomies( [ ...builtIn, ...others ] );
 			} )
-			.catch( () => undefined );
+			.catch( () => setTaxonomies( BUILT_IN_TAXONOMIES ) );
 	}, [ enabled ] );
 	return taxonomies;
 }

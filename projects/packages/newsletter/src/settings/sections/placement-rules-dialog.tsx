@@ -18,7 +18,8 @@ import {
 	type SubscribeFormRules,
 	type TermMode,
 } from './placement-rules';
-import TermRulesField, { useRuleTaxonomies } from './term-rules-field';
+import TermRulesField from './term-rules-field';
+import type { RuleTaxonomy } from '../api';
 import type { JSX } from 'react';
 
 const COPY: Record<
@@ -98,6 +99,8 @@ function openPlans(): void {
 type Props = {
 	placement: RulesPlacement;
 	rules: SubscribeFormRules;
+	/** The taxonomies the "where it shows" rules offer. */
+	taxonomies: RuleTaxonomy[];
 	onSave: ( rules: SubscribeFormRules ) => void;
 	onClose: () => void;
 	/** Shows the dialog read-only with an upgrade note, for plans without rules. */
@@ -113,6 +116,7 @@ type Props = {
 export default function PlacementRulesDialog( {
 	placement,
 	rules,
+	taxonomies,
 	onSave,
 	onClose,
 	readOnly = false,
@@ -120,7 +124,6 @@ export default function PlacementRulesDialog( {
 	const [ draft, setDraft ] = useState( () => toDraft( rules ) );
 	const copy = COPY[ placement ];
 	const groups = RULE_GROUPS[ placement ];
-	const taxonomies = useRuleTaxonomies( groups.includes( 'where' ) );
 	const error = getDraftError( draft, groups );
 
 	const handleOpenChange = useCallback(

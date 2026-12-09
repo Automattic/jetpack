@@ -22,6 +22,7 @@ import {
 } from './placement-illustrations';
 import PlacementPreviewLink from './placement-preview-link';
 import PlacementRulesDialog from './placement-rules-dialog';
+import { useRuleTaxonomies } from './term-rules-field';
 import type { RulesPlacement, SubscribeFormRules } from './placement-rules';
 import type { NewsletterSettings } from '../types';
 import type { JSX, MouseEvent, ReactNode } from 'react';
@@ -107,6 +108,7 @@ export function SubscriptionsSection( {
 	// Missing data means a Jetpack plugin that can't tell, so fail closed like the server does.
 	const rulesReadOnly = ! newsletterScriptData?.subscribeFormRulesSupported;
 	const showRules = Boolean( newsletterScriptData?.formRulesEnabled );
+	const ruleTaxonomies = useRuleTaxonomies( showRules );
 	const [ editingRules, setEditingRules ] = useState< RulesPlacement | null >( null );
 	const closeRules = useCallback( () => setEditingRules( null ), [] );
 	const handleEditRulesClick = useCallback( ( event: MouseEvent< HTMLAnchorElement > ) => {
@@ -465,11 +467,12 @@ export function SubscriptionsSection( {
 						{ saveText }
 					</Button>
 				</div>
-				{ editingRules && editingRulesValue && (
+				{ editingRules && editingRulesValue && ruleTaxonomies && (
 					<PlacementRulesDialog
 						key={ editingRules }
 						placement={ editingRules }
 						rules={ editingRulesValue }
+						taxonomies={ ruleTaxonomies }
 						onSave={ saveRules }
 						onClose={ closeRules }
 						readOnly={ rulesReadOnly }
