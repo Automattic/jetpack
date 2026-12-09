@@ -7,6 +7,8 @@
  * @author Automattic
  */
 
+use Automattic\Jetpack\SEO\Content_Gate;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
@@ -1496,6 +1498,20 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 	}
 
 	/**
+	 * Whether a media item is attached to a post whose body is withheld from visitors.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param WP_Post $post The attachment.
+	 * @return bool
+	 */
+	private static function has_gated_parent( $post ) {
+		return $post->post_parent > 0
+			&& class_exists( Content_Gate::class )
+			&& Content_Gate::is_gated( (int) $post->post_parent );
+	}
+
+	/**
 	 * Construct the image sitemap url entry for a WP_Post of image type.
 	 *
 	 * @link https://www.sitemaps.org/protocol.html#urldef
@@ -1532,7 +1548,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 
 		// Do not include the image if the attached parent is not published.
 		// Unattached will be published. Otherwise, will inherit parent status.
-		if ( 'publish' !== get_post_status( $post ) ) {
+		if ( 'publish' !== get_post_status( $post ) || self::has_gated_parent( $post ) ) {
 			return array(
 				'xml'           => null,
 				'last_modified' => null,
@@ -1613,7 +1629,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 
 		// Do not include the video if the attached parent is not published.
 		// Unattached will be published. Otherwise, will inherit parent status.
-		if ( 'publish' !== get_post_status( $post ) ) {
+		if ( 'publish' !== get_post_status( $post ) || self::has_gated_parent( $post ) ) {
 			return array(
 				'xml'           => null,
 				'last_modified' => null,

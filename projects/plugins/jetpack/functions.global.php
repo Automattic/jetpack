@@ -457,6 +457,28 @@ function jetpack_is_frontend() {
 	return Request::is_frontend();
 }
 
+/**
+ * Withhold a feed item's enclosures when the post's body is gated, as the audio or video belongs to it.
+ *
+ * @since $$next-version$$
+ *
+ * @param string $enclosure Enclosure markup for the current feed item.
+ * @return string
+ */
+function jetpack_withhold_gated_feed_enclosure( $enclosure ) {
+	if (
+		'' === $enclosure
+		|| ! class_exists( \Automattic\Jetpack\SEO\Content_Gate::class )
+		|| ! \Automattic\Jetpack\SEO\Content_Gate::is_gated( get_post() )
+	) {
+		return $enclosure;
+	}
+
+	return '';
+}
+add_filter( 'rss_enclosure', 'jetpack_withhold_gated_feed_enclosure', PHP_INT_MAX );
+add_filter( 'atom_enclosure', 'jetpack_withhold_gated_feed_enclosure', PHP_INT_MAX );
+
 if ( ! function_exists( 'jetpack_mastodon_get_instance_list' ) ) {
 	/**
 	 * Build a list of Mastodon instance hosts.

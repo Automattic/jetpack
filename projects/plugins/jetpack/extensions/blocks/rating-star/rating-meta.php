@@ -117,6 +117,10 @@ if ( ! function_exists( 'jetpack_rating_meta_render_block' ) ) {
 	 * @return string
 	 */
 	function jetpack_rating_meta_render_block( $attributes ) {
+		// Both values bound the render loops, so clamp them to the editor's range.
+		$attributes['maxRating'] = (int) min( max( (float) ( $attributes['maxRating'] ?? 5 ), 1 ), 10 );
+		$attributes['rating']    = min( max( (float) ( $attributes['rating'] ?? 1 ), 0 ), $attributes['maxRating'] );
+
 		$classname = empty( $attributes['className'] ) ? '' : ' ' . $attributes['className'];
 		return sprintf(
 			'<div class="%1$s" style="text-align:%4$s" itemprop="reviewRating" itemscope itemtype="http://schema.org/Rating">%2$s%3$s</div>',

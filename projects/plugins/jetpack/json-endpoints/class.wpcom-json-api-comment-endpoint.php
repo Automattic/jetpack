@@ -154,6 +154,15 @@ abstract class WPCOM_JSON_API_Comment_Endpoint extends WPCOM_JSON_API_Endpoint {
 			return $can_view;
 		}
 
+		// Comments on a subscriber-only post are as gated as the post itself, where Newsletter gates comments.
+		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+		if (
+			false !== has_filter( 'get_comment', 'Automattic\Jetpack\Extensions\Subscriptions\maybe_gate_existing_comments' )
+			&& ! Jetpack_Memberships::user_can_view_post( $post->ID )
+		) {
+			return new WP_Error( 'unknown_comment', 'Unknown comment', 404 );
+		}
+
 		$GLOBALS['comment'] = $comment;
 		$response           = array();
 

@@ -293,6 +293,59 @@ class Jetpack_Sitemap_Builder_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Media attached to a post whose body is withheld from visitors stays out of the image and video sitemaps.
+	 *
+	 * @dataProvider provide_media_parents
+	 * @group jetpack-sitemap
+	 *
+	 * @param string $method   Builder method for the media type.
+	 * @param string $mime     Attachment MIME type.
+	 * @param array  $parent   Parent post args.
+	 * @param string $access   Parent's Newsletter access level.
+	 * @param bool   $expected Whether the item is listed.
+	 */
+	#[DataProvider( 'provide_media_parents' )]
+	#[Group( 'jetpack-sitemap' )]
+	public function test_media_of_gated_posts_is_left_out( $method, $mime, $parent, $access, $expected ) {
+		$parent_id = self::factory()->post->create( $parent );
+		update_post_meta( $parent_id, '_jetpack_newsletter_access', $access );
+		$attachment_id = self::factory()->attachment->create_object(
+			array(
+				'file'           => '2019/07/media',
+				'post_parent'    => $parent_id,
+				'post_mime_type' => $mime,
+			)
+		);
+
+		$method = new ReflectionMethod( Jetpack_Sitemap_Builder::class, $method );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+		$item = $method->invoke( $this->builder, get_post( $attachment_id ) );
+
+		$this->assertSame( $expected, null !== $item['xml'] );
+	}
+
+	/**
+	 * Data provider for test_media_of_gated_posts_is_left_out().
+	 *
+	 * @return array
+	 */
+	public static function provide_media_parents() {
+		$rows = array();
+		foreach ( array(
+			'image' => array( 'image_post_to_sitemap_item', 'image/jpeg' ),
+			'video' => array( 'video_post_to_sitemap_item', 'video/mp4' ),
+		) as $type => $media ) {
+			$rows[ "$type, public parent" ]      = array_merge( $media, array( array(), 'everybody', true ) );
+			$rows[ "$type, subscribers parent" ] = array_merge( $media, array( array(), 'subscribers', false ) );
+			$rows[ "$type, paywalled parent" ]   = array_merge( $media, array( array( 'post_content' => 'Teaser<!-- wp:jetpack/paywall /-->Body' ), 'everybody', false ) );
+			$rows[ "$type, password parent" ]    = array_merge( $media, array( array( 'post_password' => 'secret' ), 'everybody', false ) );
+		}
+		return $rows;
+	}
+
+	/**
 	 * Every URL from the other URLs filter is listed, across batches and sitemap files.
 	 *
 	 * @group jetpack-sitemap

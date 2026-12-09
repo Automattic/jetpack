@@ -5,6 +5,7 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\SEO\Content_Gate;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 
 /**
@@ -130,7 +131,8 @@ class Jetpack_Top_Posts_Helper {
 			$post_id   = $post['id'];
 			$thumbnail = get_the_post_thumbnail_url( $post_id );
 
-			if ( ! $thumbnail ) {
+			// Attached images belong to the body, unlike the featured image.
+			if ( ! $thumbnail && ! Content_Gate::is_gated( $post_id ) ) {
 				$post_images = get_attached_media( 'image', $post_id );
 				$post_image  = reset( $post_images );
 				if ( $post_image ) {

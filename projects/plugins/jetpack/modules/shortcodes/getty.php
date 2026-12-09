@@ -99,12 +99,15 @@ function wpcom_shortcodereverse_getty( $content ) {
 		return $content;
 	}
 
-	$regexp     = '!<iframe\s+src=[\'"](https?:)?//embed\.gettyimages\.com/embed(/|/?\?assets=)([a-z0-9_-]+(,[a-z0-9_-]+)*)[^\'"]*?[\'"]((?:\s+\w+=[\'"][^\'"]*[\'"])*)((?:[\s\w]*))></iframe>!i';
+	$regexp     = '!<iframe\s+src=[\'"](https?:)?//embed\.gettyimages\.com/embed(/|/?\?assets=)([a-z0-9_-]++(,[a-z0-9_-]++)*+)[^\'"]*+[\'"]((?:\s+\w+=[\'"][^\'"]*[\'"])*)((?:[\s\w]*))></iframe>!i';
 	$regexp_ent = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $regexp, ENT_NOQUOTES ) );
 
-	// Markup pattern for 2017 embed syntax with significant differences from the prior pattern.
-	$regexp_2017     = '!<a.+?class=\'gie-(single|slideshow)\'.+?gie\.widgets\.load\({([^}]+)}\).+?embed-cdn\.gettyimages\.com/widgets\.js.+?</script>!';
-	$regexp_2017_ent = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $regexp_2017, ENT_NOQUOTES ) );
+	/*
+	 * Markup pattern for 2017 embed syntax with significant differences from the prior pattern.
+	 * Each part stops at its first match. If one is missing, none of the links on that line can match.
+	 */
+	$regexp_2017     = '!<a(?:(?>.+?class=\'gie-(single|slideshow)\')(?>.+?gie\.widgets\.load\({([^{}]++)}\))(?>.+?embed-cdn\.gettyimages\.com/widgets\.js)(?>.+?</script>)|.*+(*SKIP)(*F))!';
+	$regexp_2017_ent = str_replace( array( '(?&gt;', '&amp;#0*58;' ), array( '(?>', '&amp;#0*58;|&#0*58;' ), htmlspecialchars( $regexp_2017, ENT_NOQUOTES ) );
 
 	foreach ( compact( 'regexp_2017', 'regexp_2017_ent', 'regexp', 'regexp_ent' ) as $reg => $regexp ) {
 		if ( ! preg_match_all( $regexp, $content, $matches, PREG_SET_ORDER ) ) {
@@ -115,7 +118,7 @@ function wpcom_shortcodereverse_getty( $content ) {
 			if ( 'regexp_2017' === $reg || 'regexp_2017_ent' === $reg ) {
 				// Extract individual keys from the matched JavaScript object.
 				$params = $match[2];
-				if ( ! preg_match_all( '!(?P<key>\w+)\s*:\s*([\'"](?P<value>[^\'"]*?)(px)?[\'"])!', $params, $key_matches, PREG_SET_ORDER ) ) {
+				if ( ! preg_match_all( '#(?<!\w)(?P<key>\w++)\s*+:\s*+([\'"](?P<value>[^\'"]*?)(px)?[\'"])#', $params, $key_matches, PREG_SET_ORDER ) ) {
 					continue;
 				}
 
@@ -172,9 +175,17 @@ function wpcom_shortcodereverse_getty( $content ) {
 		}
 	}
 
-	// strip out enclosing div and any other markup.
-	$regexp     = '%<div class="getty\s[^>]*+>.*?<div[^>]*+>(\[getty[^\]]*+\])\s*</div>.*?</div>%is';
-	$regexp_ent = str_replace( array( '&amp;#0*58;', '[^&gt;]' ), array( '&amp;#0*58;|&#0*58;', '[^&]' ), htmlspecialchars( $regexp, ENT_NOQUOTES ) );
+	/*
+	 * strip out enclosing div and any other markup.
+	 * Find the first div that holds only a shortcode. `(*COMMIT)` stops the search if there isn't one.
+	 * The encoded pattern is written out by hand, so change both together.
+	 */
+	$regexp     = '%<div class="getty\s(*COMMIT)[^>]*+>'
+		. '(?>[^<]++|<(?!div)|<div[^>]*+>(?!\[getty)|<div[^>]*+>\[getty[^\]]*+(?!\]\s*+</div>))*+'
+		. '<div[^>]*+>(\[getty[^\]]*+\])\s*+</div>(?>.*?</div>)%is';
+	$regexp_ent = '%&lt;div class="getty\s[^&]*+&gt;(*COMMIT)'
+		. '(?>[^&]++|&(?!lt;div)|&lt;div[^&]*+(?!&gt;\[getty)|&lt;div[^&]*+&gt;\[getty[^\]]*+(?!\]\s*+&lt;/div&gt;))*+'
+		. '&lt;div[^&]*+&gt;(\[getty[^\]]*+\])\s*+&lt;/div&gt;(?>.*?&lt;/div&gt;)%is';
 
 	foreach ( compact( 'regexp', 'regexp_ent' ) as $reg => $regexp ) {
 		if ( ! preg_match_all( $regexp, $content, $matches, PREG_SET_ORDER ) ) {

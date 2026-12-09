@@ -52,6 +52,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 						'type'        => 'integer',
 						'required'    => true,
 					),
+					'guid'            => array(
+						'description' => __( 'The VideoPress GUID the attachment must have. The update is rejected when it does not match.', 'jetpack-videopress-pkg' ),
+						'type'        => 'string',
+					),
 					'title'           => array(
 						'description'       => __( 'The title of the video.', 'jetpack-videopress-pkg' ),
 						'type'              => 'string',
@@ -1024,6 +1028,9 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 
 		if ( ! defined( 'IS_WPCOM' ) || ! IS_WPCOM ) {
 			$guid = get_post_meta( $post_id, 'videopress_guid', true );
+			if ( $guid && ! Utils::attachment_has_guid( $post_id, $guid ) ) {
+				$guid = '';
+			}
 		} else {
 			$blog_id = get_current_blog_id();
 			$info    = video_get_info_by_blogpostid( $blog_id, $post_id );
@@ -1036,6 +1043,15 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					'error',
 					__( 'This attachment cannot be updated yet.', 'jetpack-videopress-pkg' )
 				)
+			);
+		}
+
+		// Callers that only know the id (dashboard, uploader) send no guid.
+		if ( isset( $json_params['guid'] ) && $json_params['guid'] !== $guid ) {
+			return new WP_Error(
+				'videopress_guid_mismatch',
+				__( 'The video does not match this attachment.', 'jetpack-videopress-pkg' ),
+				array( 'status' => 400 )
 			);
 		}
 

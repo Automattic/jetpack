@@ -64,11 +64,14 @@ function googleapps_embed_to_shortcode( $content ) {
 		return $content;
 	}
 
-	$regexp            = '#<iframe((?:\s+\w+="[^"]*")*?)\s*src="https?://(docs|drive|spreadsheets\d*|calendar|www)*\.google\.com/(?!maps)([-\w\./]+)(?:\?)?([^"]+)?"\s*((?:\s+\w+="[^"]*")*?)>.*?</iframe>#i';
+	// These patterns are also converted to their encoded forms below. They can't go past another iframe.
+	$content_end       = '(?:(?!<iframe|</iframe>).)*+';
+	$regexp            = '#<iframe((?:\s+\w+="[^"]*")*?)\s*src="https?://(docs|drive|spreadsheets\d*|calendar|www)*+\.google\.com/(?!maps)([-\w\./]++)\??+([^"]++)?+"((?:\s++\w++="[^"]*+")++|\s*+)>' . $content_end . '</iframe>#i';
 	$regexp_ent        = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $regexp, ENT_NOQUOTES ) );
 	$regexp_squot      = str_replace( '"', "'", $regexp );
 	$regexp_ent_squot  = str_replace( '"', "'", $regexp_ent );
-	$regexp_noquot     = '!<iframe(.*?)src=https://(docs|drive)\.google\.com/[-\.\w/]*?(viewer)\?(.*?)>(.*?)</iframe>!';
+	$noquot_url        = 'src=https://(?:docs|drive)\.google\.com/[-\.\w/]*?viewer\?';
+	$regexp_noquot     = '#<iframe((?:(?!<iframe|' . $noquot_url . ').)*+)src=https://(docs|drive)\.google\.com/[-\.\w/]*?(viewer)\?((?:(?!<iframe|>).)*+)>(' . $content_end . ')</iframe>#';
 	$regexp_ent_noquot = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $regexp_noquot, ENT_NOQUOTES ) );
 
 	foreach ( compact( 'regexp', 'regexp_ent', 'regexp_squot', 'regexp_ent_squot', 'regexp_noquot', 'regexp_ent_noquot' ) as $reg => $regexp ) {
@@ -222,7 +225,7 @@ function googleapps_validate_domain_and_dir( $domain, $dir ) {
 	}
 
 	// Docs.
-	if ( in_array( $domain, array( 'docs', 'drive' ), true ) && ! preg_match( '![-\.\w/]*(presentation/embed|presentation/d/(.*)|present/embed|document/pub|spreadsheets/d/(.*)|document/d/(e/)?[\w-]+/pub|file/d/[\w-]+/preview|viewer|forms/d/(.*)/viewform|spreadsheet/\w+)$!', $dir ) ) {
+	if ( in_array( $domain, array( 'docs', 'drive' ), true ) && ! preg_match( '!(?:presentation/embed|presentation/d/.*|present/embed|document/pub|spreadsheets/d/.*|document/d/(?:e/)?[\w-]+/pub|file/d/[\w-]+/preview|viewer|spreadsheet/\w+)$|^(?>.*?forms/d/).*/viewform$!', $dir ) ) {
 		return false;
 	}
 

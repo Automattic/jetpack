@@ -135,7 +135,7 @@ if ( ! class_exists( 'Presentations' ) ) :
 				'presentations',
 				Assets::get_file_url_for_environment( '_inc/build/shortcodes/js/main.min.js', 'modules/shortcodes/js/main.js' ),
 				array( 'jquery', 'jetpack-shortcode-deps' ),
-				JETPACK__VERSION,
+				JETPACK__VERSION . '-20261201',
 				true
 			);
 		}
@@ -274,7 +274,45 @@ if ( ! class_exists( 'Presentations' ) ) :
 
 			$this->presentation_initialized = false;
 
-			return $out;
+			return $this->clean_step_attributes( $out );
+		}
+
+		/**
+		 * Removes step attributes that presentations don't support.
+		 * The initStep callback in js/main.js handles the same attributes in the browser.
+		 *
+		 * @param string $html Presentation markup.
+		 * @return string Presentation markup with only the supported step attributes.
+		 */
+		private function clean_step_attributes( $html ) {
+			$processor = new WP_HTML_Tag_Processor( $html );
+
+			while ( $processor->next_tag() ) {
+				// jmpress keeps its own data under these names, so they can't be set in content.
+				$processor->remove_attribute( 'data-step-data' );
+				$processor->remove_attribute( 'data-substeps-data' );
+				$processor->remove_attribute( 'data-_template_' );
+				$processor->remove_attribute( 'data-_applied_template_' );
+
+				$selector_attributes = array( 'data-jmpress' );
+				$class               = $processor->get_attribute( 'class' );
+
+				// Class selectors ignore letter case in quirks mode, which has_class() can't know about here.
+				if ( is_string( $class ) && in_array( 'step', preg_split( '/[ \t\r\n\f]+/', strtolower( $class ) ), true ) ) {
+					$processor->remove_attribute( 'href' );
+					$processor->remove_attribute( 'data-src' );
+					array_push( $selector_attributes, 'data-delegate', 'data-next', 'data-prev' );
+				}
+
+				foreach ( $selector_attributes as $name ) {
+					$value = $processor->get_attribute( $name );
+					if ( is_string( $value ) && str_contains( $value, '<' ) ) {
+						$processor->remove_attribute( $name );
+					}
+				}
+			}
+
+			return $processor->get_updated_html();
 		}
 
 		/**

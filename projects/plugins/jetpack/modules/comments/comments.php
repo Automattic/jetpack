@@ -147,6 +147,7 @@ class Jetpack_Comments extends Highlander_Comments_Base {
 
 		// Before a comment is posted.
 		add_action( 'pre_comment_on_post', array( $this, 'pre_comment_on_post' ), 1 );
+		add_action( 'comment_closed', array( $this, 'retry_closed_comment_locally' ) );
 
 		// After a comment is posted.
 		add_action( 'comment_post', array( $this, 'add_comment_meta' ) );
@@ -760,6 +761,43 @@ HTML;
 		exit( 0 );
 	}
 
+	/**
+	 * Retry a signed comment form POST locally when it finds comments closed.
+	 *
+	 * Access checks in comments_open() run before pre_comment_on_post(), so the iframe's cookie-less first POST
+	 * needs the same retry here, or comments only visible to logged-in users or subscribers can't be posted.
+	 *
+	 * @since $$next-version$$
+	 */
+	public function retry_closed_comment_locally() {
+		// phpcs:ignore WordPress.Security.NonceVerification -- The POST is authenticated by its signature.
+		if ( isset( $_GET['only_once'] ) || ! self::is_signed_comment_post( stripslashes_deep( $_POST ) ) ) {
+			return;
+		}
+		$this->retry_submit_comment_form_locally();
+	}
+
+	/**
+	 * Whether a comment form POST carries a valid signature from the Jetpack comment form.
+	 *
+	 * @param array $post_array Unslashed POST data.
+	 * @return bool
+	 */
+	private static function is_signed_comment_post( $post_array ) {
+		if ( ! isset( $post_array['sig'] ) || ! isset( $post_array['token_key'] ) || ! is_string( $post_array['sig'] ) || ! is_string( $post_array['token_key'] ) ) {
+			return false;
+		}
+		if ( isset( $post_array['hc_avatar'] ) && is_string( $post_array['hc_avatar'] ) && str_contains( $post_array['hc_avatar'], '.gravatar.com' ) ) {
+			$post_array['hc_avatar'] = htmlentities( $post_array['hc_avatar'], ENT_COMPAT );
+		}
+		$blog_token = ( new Tokens() )->get_access_token( false, $post_array['token_key'] );
+		if ( ! $blog_token || is_wp_error( $blog_token ) ) {
+			return false;
+		}
+		$check = self::sign_remote_comment_parameters( $post_array, $blog_token->secret );
+		return ! is_wp_error( $check ) && hash_equals( $check, $post_array['sig'] );
+	}
+
 	/** Capabilities **********************************************************/
 
 	/**
@@ -777,18 +815,7 @@ HTML;
 		// The hc_* identity fields are only trustworthy on a signed request. pre_comment_on_post() checks
 		// that, but only on wp-comments-post.php, so re-check here for any other producer that reaches
 		// comment_post (e.g. Carousel's unauthenticated post_attachment_comment endpoint).
-		if ( ! isset( $post_array['sig'] ) || ! isset( $post_array['token_key'] ) || ! is_string( $post_array['sig'] ) || ! is_string( $post_array['token_key'] ) ) {
-			return;
-		}
-		if ( isset( $post_array['hc_avatar'] ) && is_string( $post_array['hc_avatar'] ) && str_contains( $post_array['hc_avatar'], '.gravatar.com' ) ) {
-			$post_array['hc_avatar'] = htmlentities( $post_array['hc_avatar'], ENT_COMPAT );
-		}
-		$blog_token = ( new Tokens() )->get_access_token( false, $post_array['token_key'] );
-		if ( ! $blog_token || is_wp_error( $blog_token ) ) {
-			return;
-		}
-		$check = self::sign_remote_comment_parameters( $post_array, $blog_token->secret );
-		if ( is_wp_error( $check ) || ! hash_equals( $check, $post_array['sig'] ) ) {
+		if ( ! self::is_signed_comment_post( $post_array ) ) {
 			return;
 		}
 

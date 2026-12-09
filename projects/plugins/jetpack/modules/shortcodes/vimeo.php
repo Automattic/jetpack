@@ -312,7 +312,7 @@ function vimeo_embed_to_shortcode( $content ) {
 		return $content;
 	}
 
-	$regexp     = '!<iframe\s+src=[\'"](https?:)?//player\.vimeo\.com/video/(\d+)[\w=&;?]*[\'"]((?:\s+\w+=[\'"][^\'"]*[\'"])*)((?:[\s\w]*))></iframe>!i';
+	$regexp     = '!<iframe\s+src=[\'"](https?:)?//player\.vimeo\.com/video/(\d++)[\w=&;?]*[\'"]((?:\s+\w+=[\'"][^\'"]*[\'"])*)((?:[\s\w]*))></iframe>!i';
 	$regexp_ent = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $regexp, ENT_NOQUOTES ) );
 
 	foreach ( compact( 'regexp', 'regexp_ent' ) as $reg => $regexp ) {
@@ -368,8 +368,10 @@ function vimeo_link( $content ) {
 	/**
 	 *  [vimeo 12345]
 	 *  [vimeo http://vimeo.com/12345]
+	 *
+	 * The ID must be in the same shortcode, so don't match past a square bracket to find it.
 	 */
-	$shortcode = '(?:\[vimeo\s+[^0-9]*)([0-9]+)(?:\])';
+	$shortcode = '(?:\[vimeo\s[^0-9\[\]]*+)([0-9]++)(?:\])';
 
 	/**
 	 * Regex to look for a Vimeo link.

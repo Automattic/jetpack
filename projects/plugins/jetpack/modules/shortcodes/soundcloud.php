@@ -24,6 +24,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+require_once __DIR__ . '/embed-code-utils.php';
+
 /**
  * SoundCloud shortcode handler
  *
@@ -69,7 +71,7 @@ function soundcloud_shortcode( $atts, $content = null ) {
 		parse_str( html_entity_decode( $shortcode_options['params'], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ), $shortcode_params );
 		$shortcode_options = array_merge(
 			$shortcode_options,
-			$shortcode_params
+			array_filter( $shortcode_params, 'is_scalar' )
 		);
 		unset( $shortcode_options['params'] );
 	}
@@ -217,8 +219,9 @@ function jetpack_soundcloud_embed_reversal( $content ) {
 
 	$regexes = array();
 
-	$regexes[] = '#<iframe[^>]+?src="((?:https?:)?//w\.soundcloud\.com/player/[^"\']++)"[^>]*+>\s*?</iframe>#i';
-	$regexes[] = '#&lt;iframe(?:[^&]|&(?!gt;))+?src="((?:https?:)?//w\.soundcloud\.com/player/[^"\']++)"(?:[^&]|&(?!gt;))*+&gt;\s*?&lt;/iframe&gt;#i';
+	$src       = '(?:https?:)?//w\.soundcloud\.com/player/[^"\']++';
+	$regexes[] = '#<iframe(?:(?!<iframe|src="' . $src . '")[^>])++src="(' . $src . ')"(?:(?!<iframe)[^>])*+>\s*+</iframe>#i';
+	$regexes[] = '#&lt;iframe(?:(?!&gt;|&lt;iframe|src="' . $src . '")[\s\S])++src="(' . $src . ')"(?:(?!&gt;|&lt;iframe)[\s\S])*+&gt;\s*+&lt;/iframe&gt;#i';
 
 	foreach ( $regexes as $regex ) {
 		if ( ! preg_match_all( $regex, $content, $matches, PREG_SET_ORDER ) ) {
@@ -231,9 +234,9 @@ function jetpack_soundcloud_embed_reversal( $content ) {
 			$match[1] = str_replace( '&amp;amp;', '&amp;', $match[1] );
 
 			$args = wp_parse_url( html_entity_decode( $match[1], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ), PHP_URL_QUERY );
-			$args = wp_parse_args( $args );
+			$args = array_filter( wp_parse_args( $args ), 'is_scalar' );
 
-			if ( ! preg_match( '#^(?:https?:)?//api\.soundcloud\.com/.+$#i', $args['url'], $url_matches ) ) {
+			if ( empty( $args['url'] ) || ! preg_match( '#^(?:https?:)?//api\.soundcloud\.com/.+$#i', $args['url'], $url_matches ) ) {
 				continue;
 			}
 
@@ -255,8 +258,7 @@ function jetpack_soundcloud_embed_reversal( $content ) {
 
 			$shortcode = '[soundcloud url="' . esc_url( $url_matches[0] ) . '" ' . $params . ' width="100%"' . $height . ' iframe="true" /]';
 
-			$replace_regex = sprintf( '#\s*%s\s*#', preg_quote( $match[0], '#' ) );
-			$content       = preg_replace( $replace_regex, sprintf( "\n\n%s\n\n", $shortcode ), $content );
+			$content = jetpack_replace_embed_code( $content, $match[0], $shortcode );
 
 			/** This action is documented in modules/shortcodes/youtube.php */
 			do_action( 'jetpack_embed_to_shortcode', 'soundcloud', $url_matches[0] );
