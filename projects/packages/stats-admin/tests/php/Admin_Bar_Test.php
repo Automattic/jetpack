@@ -196,7 +196,8 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$this->assertContains( $to, array( $before, $after ) );
 		$this->assertSame( 6, ( new \DateTimeImmutable( $from ) )->diff( new \DateTimeImmutable( $to ) )->days );
 		$this->assertStringEndsWith( "#!/stats/day/999?chartStart=$from&chartEnd=$to", $url );
-		$this->assertStringContainsString( 'href="https://example.org/new-traffic"', $node->meta['html'] );
+		// The omnibar reads the link from this footer.
+		$this->assertMatchesRegularExpression( '#class="[^"]*\\bjp-stats-admin-bar-panel__footer\\b[^"]*">.*?<a [^>]*href="https://example\\.org/new-traffic"#s', $node->meta['html'] );
 	}
 
 	/**
