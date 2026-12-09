@@ -182,7 +182,7 @@ describe( 'discoverClickEvent', () => {
 			],
 		],
 		[
-			'a button no class names, such as Install Now from a Simple screen without that class',
+			'a button with no known class as other',
 			{
 				'.wpcom-discover-section': section,
 				'.plugin-card': card,
