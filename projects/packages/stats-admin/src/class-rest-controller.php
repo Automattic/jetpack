@@ -1461,6 +1461,11 @@ class REST_Controller {
 	 * @return bool
 	 */
 	private function can_view_post_stats( $post_id ) {
+		// `(int)` would read `post_id[]=12` as post 1 while the array still reaches WPCOM.
+		if ( ! is_scalar( $post_id ) ) {
+			return false;
+		}
+
 		// Another plugin can load an older jetpack-stats without the shared check; only editors read every post.
 		if ( ! class_exists( Post_Access::class ) ) {
 			return current_user_can( 'edit_others_posts' );

@@ -559,10 +559,12 @@ class REST_Controller_Test extends Stats_TestCase {
 		);
 		$this->sign_in_stats_reader();
 
-		$utm = new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/utm/utm_source' );
-		$utm->set_query_params( array( 'post_id' => $private ) );
+		foreach ( array( $private, array( $private ) ) as $post_id ) {
+			$utm = new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/utm/utm_source' );
+			$utm->set_query_params( array( 'post_id' => $post_id ) );
 
-		$this->assertSame( 404, $this->server->dispatch( $utm )->get_status() );
+			$this->assertSame( 404, $this->server->dispatch( $utm )->get_status() );
+		}
 	}
 
 	/**
