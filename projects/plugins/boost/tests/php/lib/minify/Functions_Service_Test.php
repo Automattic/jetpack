@@ -252,7 +252,25 @@ class Functions_Service_Test extends Base_TestCase {
 			? $this->fallback_output( self::LIST_ID )
 			: jetpack_boost_build_minify_output( '/wp-content/boost-cache/static/' . self::LIST_ID . '.min.js' );
 
-		$this->assertSame( "one();\ntwo();", $output['content'] );
+		$this->assertSame( "one()\n;\ntwo()\n;", $output['content'] );
+	}
+
+	/**
+	 * @dataProvider provide_routes
+	 */
+	#[DataProvider( 'provide_routes' )]
+	public function test_trailing_line_comment_cannot_swallow_script_separator( $route ) {
+		$first  = str_repeat( 'var a=0;', 70 ) . "(function(){})()\n//# sourceMappingURL=a.js.map";
+		$second = '(function(){window.ready=true})()';
+		$this->write_fixture( 'a.js', $first );
+		$this->write_fixture( 'b.min.js', $second );
+		$this->mock_stored_paths( array( '/a.js', '/b.min.js' ) );
+
+		$output = 'fallback' === $route
+			? $this->fallback_output( self::LIST_ID )
+			: jetpack_boost_build_minify_output( '/wp-content/boost-cache/static/' . self::LIST_ID . '.min.js' );
+
+		$this->assertSame( "$first\n;\n$second\n;", $output['content'] );
 	}
 
 	/**
@@ -273,9 +291,9 @@ class Functions_Service_Test extends Base_TestCase {
 	public static function provide_scripts() {
 		$minified = 'let t=this.else;if(t){t=!0}' . str_repeat( 'var a=true;', 50 );
 		$cases    = array(
-			'unminified script'                  => array( 'one.js', "var one = true;\nvar two = 2;\n", 'var one=!0;var two=2;' ),
-			'minified content without .min name' => array( 'wc-schema-parser.js', $minified, $minified . ';' ),
-			'.min.js name'                       => array( 'one.min.js', "var one = true;\n", "var one = true;\n;" ),
+			'unminified script'                  => array( 'one.js', "var one = true;\nvar two = 2;\n", "var one=!0;var two=2\n;" ),
+			'minified content without .min name' => array( 'wc-schema-parser.js', $minified, $minified . "\n;" ),
+			'.min.js name'                       => array( 'one.min.js', "var one = true;\n", "var one = true;\n\n;" ),
 		);
 
 		$rows = array();

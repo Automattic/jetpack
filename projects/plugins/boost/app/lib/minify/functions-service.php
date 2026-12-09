@@ -331,7 +331,7 @@ function jetpack_boost_build_minify_output( $request_uri ) {
 				$buf = Minify::js( $buf );
 			}
 
-			$output .= "$buf;\n";
+			$output .= "$buf\n;\n";
 		}
 
 		jetpack_boost_page_optimize_check_output_size( strlen( $pre_output ) + strlen( $output ) );
