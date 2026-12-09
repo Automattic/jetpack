@@ -67,6 +67,8 @@ class WPCOM_REST_API_V2_Endpoint_Jetpack_Woo_Bundle_Extensions extends WP_REST_C
 			'v2',
 			array(
 				'method'  => 'POST',
+				// WordPress.com waits up to 40 seconds for the install job before it answers.
+				'timeout' => 60,
 				'headers' => array(
 					'content-type' => 'application/json',
 				),
