@@ -53,7 +53,7 @@ class Comments_Abilities extends Registrar {
 		return array(
 			// "Jetpack" is a product name and should not be translated.
 			'label'       => 'Jetpack Comments',
-			'description' => __( 'Abilities for the Jetpack comment form that visitors use to leave comments.', 'jetpack' ),
+			'description' => 'Abilities for the Jetpack comment form that visitors use to leave comments.',
 		);
 	}
 
