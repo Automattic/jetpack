@@ -55,7 +55,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 		remove_all_filters( self::FLAG_FILTER );
 		delete_option( Jetpack_Memberships_Paywall_Rules::OPTION );
 		remove_all_filters( self::PLAN_FILTER, 20 );
-		remove_all_filters( 'jetpack_is_connection_ready' );
+		remove_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 		self::set_plan_cache( null );
 		parent::tear_down();
 	}
@@ -244,7 +244,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 	 */
 	#[DataProvider( 'provide_invalid_rules' )]
 	public function test_invalid_rule_is_rejected( $rule ) {
-		add_filter( 'jetpack_is_connection_ready', '__return_true' );
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 		wp_set_current_user( self::$admin_id );
 		self::set_eligible( true );
 
@@ -256,7 +256,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 	}
 
 	public function test_valid_tier_is_accepted() {
-		add_filter( 'jetpack_is_connection_ready', '__return_true' );
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 		wp_set_current_user( self::$admin_id );
 		self::set_eligible( true );
 		$tier_id = self::factory()->post->create( array( 'post_type' => Jetpack_Memberships::$post_type_plan ) );
