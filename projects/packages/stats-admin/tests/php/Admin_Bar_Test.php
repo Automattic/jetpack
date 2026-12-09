@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Stats_Admin;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
 use Automattic\Jetpack\Stats_Admin\TestCase as Stats_TestCase;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
@@ -49,6 +50,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 		remove_all_filters( 'jetpack_stats_url' );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG );
 		remove_all_filters( 'jetpack_stats_admin_bar_seven_day_visits' );
+		Feature_Flags::reset();
 		wp_dequeue_script( Admin_Bar::SCRIPT_HANDLE );
 		wp_deregister_script( Admin_Bar::SCRIPT_HANDLE );
 		wp_deregister_style( Admin_Bar::SCRIPT_HANDLE );
@@ -217,11 +219,13 @@ class Admin_Bar_Test extends Stats_TestCase {
 	/**
 	 * @dataProvider host_visits_provider
 	 *
-	 * @param mixed      $supplied What the host filter returns.
-	 * @param array|null $expected The visits the page carries, or null when the browser fetches them.
+	 * @param mixed      $supplied  What the host filter returns.
+	 * @param array|null $expected  The visits the page carries, or null when it carries none.
+	 * @param bool       $host_mode Whether the host started only the 7-day chart, as Simple does.
+	 * @param bool|null  $fetches   Whether the page tells the browser to fetch the visits; null when it does whenever it carries none.
 	 */
 	#[DataProvider( 'host_visits_provider' )]
-	public function test_seven_day_chart_carries_the_visits_a_host_supplies_instead_of_the_endpoint( $supplied, $expected ) {
+	public function test_seven_day_chart_carries_the_visits_a_host_supplies_instead_of_the_endpoint( $supplied, $expected, $host_mode = false, $fetches = null ) {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
 		add_filter(
@@ -231,12 +235,17 @@ class Admin_Bar_Test extends Stats_TestCase {
 			}
 		);
 
-		$this->admin_bar_inline_styles();
+		if ( $host_mode ) {
+			Admin_Bar::init_seven_day_chart();
+			do_action( 'admin_bar_init' );
+		} else {
+			$this->admin_bar_inline_styles();
+		}
 		$inline = implode( '', (array) wp_scripts()->get_data( Admin_Bar::SCRIPT_HANDLE, 'before' ) );
 		$config = (array) json_decode( substr( $inline, strlen( 'window.jetpackStatsAdminBar = ' ), -1 ), true );
 
 		$this->assertSame( $expected, $config['visits'] ?? null );
-		$this->assertSame( null === $expected, isset( $config['restUrl'] ) );
+		$this->assertSame( $fetches ?? null === $expected, isset( $config['restUrl'] ) );
 	}
 
 	/**
@@ -250,55 +259,73 @@ class Admin_Bar_Test extends Stats_TestCase {
 			'visitors' => array( 1, 1, 2, 2, 3, 3, 4 ),
 		);
 		return array(
-			'seven days'       => array( $week, $week ),
-			'string counts'    => array(
+			'seven days'              => array( $week, $week ),
+			'string counts'           => array(
 				array(
 					'views'    => array_map( 'strval', $week['views'] ),
 					'visitors' => $week['visitors'],
 				),
 				$week,
 			),
-			'too few days'     => array(
+			'too few days'            => array(
 				array(
 					'views'    => array( 1, 2 ),
 					'visitors' => array( 1, 1 ),
 				),
 				null,
 			),
-			'missing visitors' => array( array( 'views' => $week['views'] ), null ),
+			'missing visitors'        => array( array( 'views' => $week['views'] ), null ),
+			'host mode, too few days' => array(
+				array(
+					'views'    => array( 1, 2 ),
+					'visitors' => array( 1, 1 ),
+				),
+				null,
+				true,
+				false,
+			),
 		);
 	}
 
 	/**
-	 * @dataProvider provide_seven_day_flag
+	 * @dataProvider provide_seven_day_only_cases
 	 *
-	 * @param bool $flag Whether the 7-day chart's flag is on.
+	 * @param bool $flag       Whether the 7-day chart's flag is on.
+	 * @param bool $view_stats Whether the user can view stats.
+	 * @param bool $host_hook  Whether the host hooks in to supply the visits.
+	 * @param bool $expected   Whether the chart shows.
 	 */
-	#[DataProvider( 'provide_seven_day_flag' )]
-	public function test_seven_day_only_init_adds_nothing_while_the_flag_is_off( $flag ) {
-		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
+	#[DataProvider( 'provide_seven_day_only_cases' )]
+	public function test_seven_day_only_init_shows_the_chart_only_with_the_flag_the_capability_and_the_host( $flag, $view_stats, $host_hook, $expected ) {
+		if ( $view_stats ) {
+			add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
+		}
 		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, $flag ? '__return_true' : '__return_false' );
+		if ( $host_hook ) {
+			add_filter( 'jetpack_stats_admin_bar_seven_day_visits', '__return_null' );
+		}
 		$admin_bar = $this->make_admin_bar();
 
 		Admin_Bar::init_seven_day_chart();
 		do_action( 'admin_bar_menu', $admin_bar );
 		do_action( 'admin_bar_init' );
 
-		$node = $admin_bar->get_node( 'stats' );
-		$this->assertSame( $flag, null !== $node );
-		$this->assertSame( $flag, wp_script_is( Admin_Bar::SCRIPT_HANDLE, 'enqueued' ) );
-		$this->assertNotNull( \Automattic\Jetpack\Feature_Flags\Feature_Flags::get( Admin_Bar::SEVEN_DAY_CHART_FLAG ) );
+		$this->assertSame( $expected, null !== $admin_bar->get_node( 'stats' ) );
+		$this->assertSame( $expected, wp_script_is( Admin_Bar::SCRIPT_HANDLE, 'enqueued' ) );
+		$this->assertNotNull( Feature_Flags::get( Admin_Bar::SEVEN_DAY_CHART_FLAG ) );
 	}
 
 	/**
-	 * Data provider for test_seven_day_only_init_adds_nothing_while_the_flag_is_off.
+	 * Data provider for test_seven_day_only_init_shows_the_chart_only_with_the_flag_the_capability_and_the_host.
 	 *
 	 * @return array
 	 */
-	public static function provide_seven_day_flag() {
+	public static function provide_seven_day_only_cases() {
 		return array(
-			'flag on'  => array( true ),
-			'flag off' => array( false ),
+			'flag on'                => array( true, true, true, true ),
+			'flag off'               => array( false, true, true, false ),
+			'user cannot view stats' => array( true, false, true, false ),
+			'host not hooked in yet' => array( true, true, false, false ),
 		);
 	}
 

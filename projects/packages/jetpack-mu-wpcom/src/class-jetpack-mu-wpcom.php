@@ -991,7 +991,7 @@ class Jetpack_Mu_Wpcom {
 	 * @return void
 	 */
 	public static function load_stats_admin_bar_chart() {
-		// Stats Admin ships with Jetpack, which deploys separately from this package.
+		// Another plugin's autoloader may load an older Admin_Bar first.
 		if ( ! method_exists( \Automattic\Jetpack\Stats_Admin\Admin_Bar::class, 'init_seven_day_chart' ) ) {
 			return;
 		}

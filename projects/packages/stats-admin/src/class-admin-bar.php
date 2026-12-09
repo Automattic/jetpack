@@ -70,11 +70,19 @@ class Admin_Bar {
 	const SEVEN_DAY_CHART_DAYS = 7;
 
 	/**
+	 * Whether the host supplies the chart's visits, as WordPress.com Simple does, instead of the browser fetching them.
+	 *
+	 * @var bool
+	 */
+	private static $host_supplies_visits = false;
+
+	/**
 	 * Register the hooks.
 	 *
 	 * @return void
 	 */
 	public static function init() {
+		self::$host_supplies_visits = false;
 		self::register_feature_flag();
 
 		add_action( 'admin_bar_menu', array( __CLASS__, 'maybe_add_chart_node' ), 100 );
@@ -88,11 +96,9 @@ class Admin_Bar {
 	/**
 	 * Register the 7-day chart's feature flag.
 	 *
-	 * @since $$next-version$$
-	 *
 	 * @return void
 	 */
-	public static function register_feature_flag() {
+	private static function register_feature_flag() {
 		Feature_Flags::register(
 			self::SEVEN_DAY_CHART_FLAG,
 			array(
@@ -111,6 +117,7 @@ class Admin_Bar {
 	 * @return void
 	 */
 	public static function init_seven_day_chart() {
+		self::$host_supplies_visits = true;
 		self::register_feature_flag();
 
 		add_action( 'admin_bar_menu', array( __CLASS__, 'maybe_add_seven_day_chart_node' ), 100 );
@@ -159,7 +166,9 @@ class Admin_Bar {
 	 * @return bool
 	 */
 	private static function use_seven_day_chart() {
-		return Feature_Flags::is_enabled( self::SEVEN_DAY_CHART_FLAG );
+		// Where the host supplies the visits, wait for it to hook in, since it deploys separately.
+		return Feature_Flags::is_enabled( self::SEVEN_DAY_CHART_FLAG )
+			&& ( ! self::$host_supplies_visits || has_filter( 'jetpack_stats_admin_bar_seven_day_visits' ) );
 	}
 
 	/**
@@ -322,7 +331,7 @@ class Admin_Bar {
 		$visits = self::get_preloaded_visits();
 		if ( null !== $visits ) {
 			$config['visits'] = $visits;
-		} else {
+		} elseif ( ! self::$host_supplies_visits ) {
 			$config['restUrl'] = add_query_arg(
 				array(
 					'unit'        => 'day',
@@ -348,7 +357,7 @@ class Admin_Bar {
 	 */
 	private static function get_preloaded_visits() {
 		/**
-		 * Supply the 7-day chart's daily views and visitors, oldest first, so the browser does not fetch them.
+		 * Supply the 7-day chart's daily views and visitors, one value per day oldest first, so the browser does not fetch them.
 		 *
 		 * WordPress.com Simple uses it, since its pages cannot reach the stats REST route.
 		 *

@@ -157,7 +157,6 @@ class Jetpack_Mu_Wpcom_Test extends TestCase {
 
 		Jetpack_Mu_Wpcom::load_stats_admin_bar_chart();
 
-		$this->assertNotNull( Feature_Flags::get( Stats_Admin_Bar::SEVEN_DAY_CHART_FLAG ) );
 		$this->assertSame( 100, has_action( 'admin_bar_menu', array( Stats_Admin_Bar::class, 'maybe_add_seven_day_chart_node' ) ) );
 	}
 

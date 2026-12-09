@@ -144,7 +144,7 @@ function init() {
 	const panelEl = document.getElementById( 'jetpack-stats-admin-bar-panel' );
 	const { restUrl, nonce, days, visits } = window.jetpackStatsAdminBar ?? {};
 
-	if ( ! chartEl || ! panelEl || ( ! restUrl && ! visits ) ) {
+	if ( ! chartEl || ! panelEl ) {
 		return;
 	}
 
@@ -153,7 +153,16 @@ function init() {
 	linkEl.setAttribute( 'aria-haspopup', 'true' );
 	linkEl.setAttribute( 'aria-expanded', 'false' );
 
-	( visits ? Promise.resolve( visits ) : fetchVisits( restUrl, nonce, days ) )
+	const loadVisits = () => {
+		if ( visits ) {
+			return Promise.resolve( visits );
+		}
+		return restUrl
+			? fetchVisits( restUrl, nonce, days )
+			: Promise.reject( new Error( 'No stats source.' ) );
+	};
+
+	loadVisits()
 		.then( ( { views, visitors } ) => {
 			// Shortened like Stats does: 999, then 1K, 1.2K, 13.8M.
 			const formatCompact = numberFormatter( { notation: 'compact', maximumFractionDigits: 1 } );
