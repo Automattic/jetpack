@@ -9,6 +9,7 @@ namespace Automattic\Jetpack;
 
 use Automattic\Jetpack\VideoPress\Channel;
 use Automattic\Jetpack\VideoPress\Channel_Data;
+use Automattic\Jetpack\VideoPress\Inline_Player;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use WorDBless\BaseTestCase;
@@ -179,6 +180,16 @@ class Channel_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A GUID row the attachment's own VideoPress metadata contradicts is not the attachment's GUID.
+	 */
+	public function test_guid_row_contradicted_by_metadata_is_ignored() {
+		$id = $this->video( 'ghiJKL34' );
+		wp_update_attachment_metadata( $id, array( 'videopress' => array( 'guid' => 'abcDEF12' ) ) );
+
+		$this->assertSame( '', Channel::guid( $id ) );
+	}
+
+	/**
 	 * WordPress.com Simple keeps the uploaded file's attachment ( video/mp4 ) and
 	 * maps GUIDs in the platform's videos table: a video/mp4 attachment with a
 	 * GUID is a video, and a GUID resolves through video_get_info_by_guid().
@@ -298,6 +309,50 @@ class Channel_Test extends BaseTestCase {
 			)
 		);
 		$this->assertSame( '', $none['attrs']['guid'] );
+	}
+
+	/**
+	 * A private or 17+ video still plays on its page, but the block carries no
+	 * title or poster and is marked private, so the player shows neither. This
+	 * holds for every visitor, as the page may be cached.
+	 */
+	public function test_queried_video_block_withholds_private_details() {
+		foreach ( array(
+			'abcDEF12' => array( 'is_private' => true ),
+			'ghiJKL34' => array( 'rating' => 'R-17' ),
+		) as $guid => $extra ) {
+			$id = $this->video( $guid, 'Secret title' );
+			set_transient(
+				'jetpack_videopress_' . $guid,
+				(object) array_merge(
+					array(
+						'guid'   => $guid,
+						'title'  => 'Secret title ( VideoPress )',
+						'poster' => 'https://videos.files.wordpress.com/' . $guid . '/poster.jpg',
+					),
+					$extra
+				),
+				HOUR_IN_SECONDS
+			);
+			$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+			$block = Channel::queried_video_block(
+				array(
+					'blockName' => 'videopress/video',
+					'attrs'     => array(
+						'useQueriedVideo' => true,
+						'title'           => 'Saved title',
+						'poster'          => 'https://example.org/saved.jpg',
+					),
+				)
+			);
+			$this->assertSame( $guid, $block['attrs']['guid'] );
+			$this->assertSame( $id, $block['attrs']['id'] );
+			$this->assertTrue( $block['attrs']['isPrivate'] );
+			$this->assertArrayNotHasKey( 'title', $block['attrs'] );
+			$this->assertArrayNotHasKey( 'poster', $block['attrs'] );
+			$this->assertNull( Inline_Player::get_poster_url( $guid, $block['attrs'] ) );
+		}
 	}
 
 	/**

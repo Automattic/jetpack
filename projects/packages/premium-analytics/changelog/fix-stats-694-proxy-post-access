@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Stats: Only forward a request for one post's or video's stats when the user can open that post on the site.

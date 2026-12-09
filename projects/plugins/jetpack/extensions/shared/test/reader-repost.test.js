@@ -11,6 +11,8 @@
  */
 
 let mockEditorBlocks;
+let mockIsNewPost;
+let mockIsEmptyPost;
 let mockStoreBlocks;
 let mockShowTemplate;
 let mockCanRemoveBlock;
@@ -114,7 +116,11 @@ jest.mock( '@wordpress/data', () => ( {
 	select: store => {
 		switch ( store ) {
 			case 'core/editor':
-				return { getEditorBlocks: () => mockEditorBlocks };
+				return {
+					getEditorBlocks: () => mockEditorBlocks,
+					isEditedPostNew: () => mockIsNewPost,
+					isEditedPostEmpty: () => mockIsEmptyPost,
+				};
 			case 'core/block-editor':
 				return {
 					getBlock: mockGetBlock,
@@ -256,6 +262,21 @@ describe( 'reader-repost', () => {
 		mockShowTemplate = false;
 		mockCanRemoveBlock = true;
 		mockReplacementRefused = false;
+		mockIsNewPost = true;
+		mockIsEmptyPost = true;
+	} );
+
+	it.each( [
+		{ post: 'an existing post', isNew: false, isEmpty: false },
+		{ post: 'an existing empty post', isNew: false, isEmpty: true },
+		{ post: 'a new post that already has content', isNew: true, isEmpty: false },
+	] )( 'leaves the blocks of $post alone', async ( { isNew, isEmpty } ) => {
+		mockIsNewPost = isNew;
+		mockIsEmptyPost = isEmpty;
+
+		const blocks = await loadWithQueryArgs( { url: 'https://example.com/', text: 'x' } );
+
+		expect( blocks ).toBeNull();
 	} );
 
 	it.each(
@@ -914,7 +935,11 @@ describe( 'reader-repost with the block-editor provider', () => {
 			data.createReduxStore( 'core/editor', {
 				reducer: ( state = [], action ) => action.blocks ?? state,
 				actions: { resetEditorBlocks: blocks => ( { type: 'RESET', blocks } ) },
-				selectors: { getEditorBlocks: state => state },
+				selectors: {
+					getEditorBlocks: state => state,
+					isEditedPostNew: () => true,
+					isEditedPostEmpty: () => true,
+				},
 			} )
 		);
 		registerBlockType( 'core/post-content', {

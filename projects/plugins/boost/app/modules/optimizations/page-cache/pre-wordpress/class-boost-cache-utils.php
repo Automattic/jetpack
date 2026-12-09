@@ -33,6 +33,25 @@ class Boost_Cache_Utils {
 		return $subject;
 	}
 
+	/**
+	 * Returns the home URL's host, with its port when the URL names one. Call it only after WordPress loads.
+	 *
+	 * @return string|false The lowercase host, or false when the home URL has none.
+	 */
+	public static function get_home_host() {
+		$home_url  = home_url();
+		$home_host = wp_parse_url( $home_url, PHP_URL_HOST );
+		if ( ! is_string( $home_host ) ) {
+			return false;
+		}
+		$home_port = wp_parse_url( $home_url, PHP_URL_PORT );
+		if ( is_int( $home_port ) ) {
+			$home_host .= ':' . $home_port;
+		}
+
+		return strtolower( $home_host );
+	}
+
 	public static function trailingslashit( $string ) {
 		return rtrim( $string, '/' ) . '/';
 	}

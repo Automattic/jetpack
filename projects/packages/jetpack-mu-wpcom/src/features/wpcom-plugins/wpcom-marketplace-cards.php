@@ -54,41 +54,75 @@ function wpcom_marketplace_cards_start( $screen ) {
 add_action( 'current_screen', 'wpcom_marketplace_cards_start' );
 
 /**
+ * Text as search compares it.
+ *
+ * @param string $text A search term or plugin name.
+ * @return string
+ */
+function wpcom_marketplace_search_key( $text ) {
+	return mb_strtolower( trim( wp_strip_all_tags( (string) $text ) ) );
+}
+
+/**
+ * Whether a plugin's slug or name is exactly what was searched for.
+ *
+ * @param array|object $plugin Plugin data, from the catalog or WordPress.org.
+ * @param string       $needle Search term, from wpcom_marketplace_search_key().
+ * @return bool
+ */
+function wpcom_marketplace_is_exact_match( $plugin, $needle ) {
+	$plugin = (array) $plugin;
+
+	return $needle === wpcom_marketplace_search_key( $plugin['slug'] ?? '' )
+		|| $needle === wpcom_marketplace_search_key( $plugin['name'] ?? '' );
+}
+
+/**
  * Our plugins that match a search term, best matches first.
  *
- * A match in the name ranks above one in the category or description. Within each, the
- * catalog's own order holds, which is by sales.
+ * An exact slug or name ranks first, then a name that starts with the term, one that contains
+ * it, and a match in the category or description. Within each, the catalog's sales order holds.
  *
  * @param string $term  What was searched for.
  * @param int    $limit How many to return at most.
  * @return array[] Normalized product data.
  */
 function wpcom_marketplace_search_matches( $term, $limit ) {
-	$needle = mb_strtolower( trim( wp_strip_all_tags( (string) $term ) ) );
+	$needle = wpcom_marketplace_search_key( $term );
 
 	// Anything shorter matches half the catalog.
 	if ( mb_strlen( $needle ) < 3 ) {
 		return array();
 	}
 
+	$exact     = array();
+	$prefix    = array();
 	$in_name   = array();
 	$elsewhere = array();
 
 	foreach ( Marketplace_Catalog::get_products() as $card ) {
+		$name  = wpcom_marketplace_search_key( $card['name'] ?? '' );
 		$about = ( $card['wpcom_category'] ?? '' ) . ' ' . wp_strip_all_tags( (string) ( $card['short_description'] ?? '' ) );
 
-		if ( false !== mb_strpos( mb_strtolower( (string) ( $card['name'] ?? '' ) ), $needle ) ) {
+		if ( wpcom_marketplace_is_exact_match( $card, $needle ) ) {
+			$exact[] = $card;
+		} elseif ( str_starts_with( $name, $needle ) ) {
+			$prefix[] = $card;
+		} elseif ( str_contains( $name, $needle ) ) {
 			$in_name[] = $card;
 		} elseif ( false !== mb_strpos( mb_strtolower( $about ), $needle ) ) {
 			$elsewhere[] = $card;
 		}
 	}
 
-	return array_slice( array_merge( $in_name, $elsewhere ), 0, $limit );
+	return array_slice( array_merge( $exact, $prefix, $in_name, $elsewhere ), 0, $limit );
 }
 
 /**
  * Adds matching Marketplace plugins to the top of a keyword search's first page.
+ *
+ * WordPress.org's top result stays first when its slug or name is the term, unless one of
+ * ours is an exact match too.
  *
  * @param object|WP_Error $result Plugin API response.
  * @param string          $action Plugin API action.
@@ -101,7 +135,8 @@ function wpcom_marketplace_splice_search_results( $result, $action, $args ) {
 	}
 
 	// Tag and author searches, and the browse tabs, name no term to match.
-	$term = is_object( $args ) && isset( $args->search ) ? (string) $args->search : '';
+	// Core's live search sends the term URL-encoded and passes it on as is, so "a b" arrives as "a%20b".
+	$term = is_object( $args ) && isset( $args->search ) ? urldecode( (string) $args->search ) : '';
 	$page = is_object( $args ) && isset( $args->page ) ? (int) $args->page : 1;
 	if ( '' === $term || $page > 1 ) {
 		return $result;
@@ -112,18 +147,45 @@ function wpcom_marketplace_splice_search_results( $result, $action, $args ) {
 		return $result;
 	}
 
-	$ours   = array_column( $matches, 'slug' );
-	$others = array_filter(
-		(array) $result->plugins,
-		function ( $plugin ) use ( $ours ) {
-			$slug = is_array( $plugin ) ? ( $plugin['slug'] ?? '' ) : ( $plugin->slug ?? '' );
-			return ! in_array( $slug, $ours, true );
-		}
-	);
+	$others = wpcom_marketplace_without_slugs( $result->plugins, array_column( $matches, 'slug' ) );
 
-	$result->plugins = array_merge( array_map( 'wpcom_marketplace_for_core', $matches ), array_values( $others ) );
+	$needle = wpcom_marketplace_search_key( $term );
+	$first  = array();
+	$after  = array();
+	foreach ( array_map( 'wpcom_marketplace_for_core', $matches ) as $card ) {
+		if ( wpcom_marketplace_is_exact_match( $card, $needle ) ) {
+			$first[] = $card;
+		} else {
+			$after[] = $card;
+		}
+	}
+
+	if ( $others && wpcom_marketplace_is_exact_match( $others[0], $needle ) ) {
+		$first[] = array_shift( $others );
+	}
+
+	$result->plugins = array_merge( $first, $after, $others );
 
 	return $result;
+}
+
+/**
+ * Plugin API results without the plugins that have the given slugs.
+ *
+ * @param array    $plugins Plugins as the Plugin API lists them, each an array or an object.
+ * @param string[] $slugs   Slugs to leave out.
+ * @return array The rest, in order and reindexed.
+ */
+function wpcom_marketplace_without_slugs( $plugins, array $slugs ) {
+	return array_values(
+		array_filter(
+			(array) $plugins,
+			function ( $plugin ) use ( $slugs ) {
+				$slug = is_array( $plugin ) ? ( $plugin['slug'] ?? '' ) : ( $plugin->slug ?? '' );
+				return ! in_array( $slug, $slugs, true );
+			}
+		)
+	);
 }
 
 /**
@@ -150,23 +212,33 @@ function wpcom_marketplace_card_action_links( $links, $plugin ) {
  *
  * Core reads the term from the request for both the page and its Ajax live search.
  *
- * @return string Search results URL, or the Marketplace tab when there is no term.
+ * @return string Search results URL, or the tab the card is on when there is no term.
  */
 function wpcom_marketplace_back_url() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Core's handler verifies the Ajax search; this only echoes the term back.
 	$term = isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '';
 	if ( '' === $term ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads which tab this is.
+		$tab = isset( $_REQUEST['tab'] ) ? sanitize_key( wp_unslash( $_REQUEST['tab'] ) ) : '';
+
+		// Discover is the screen's default view, so no tab means it too.
+		if ( function_exists( 'wpcom_discover_tab_enabled' ) && wpcom_discover_tab_enabled() && in_array( $tab, array( '', WPCOM_DISCOVER_TAB ), true ) ) {
+			return wpcom_marketplace_url( array( 'tab' => WPCOM_DISCOVER_TAB ) );
+		}
+
+		if ( 'featured' === $tab ) {
+			return wpcom_marketplace_url( array( 'tab' => 'featured' ) );
+		}
+
 		return wpcom_marketplace_tab_url();
 	}
 
-	// add_query_arg() does not encode values.
-	return add_query_arg(
+	return wpcom_marketplace_url(
 		array(
-			's'    => rawurlencode( $term ),
+			's'    => $term,
 			'tab'  => 'search',
 			'type' => 'term',
-		),
-		self_admin_url( 'plugin-install.php' )
+		)
 	);
 }
 

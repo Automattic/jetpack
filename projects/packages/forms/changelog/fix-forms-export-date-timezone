@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Response export: Read date filters that name a timezone in the site's timezone.

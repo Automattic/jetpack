@@ -425,7 +425,7 @@ class REST_Controller_Test extends Stats_TestCase {
 		$this->assertSame( array( 'administrator' ), Stats_Options::get_option( 'roles' ) );
 	}
 
-	public function test_single_resource_stats_read_as_unknown_to_a_stats_viewer_who_cannot_open_the_post() {
+	public function test_per_post_stats_read_as_unknown_to_a_stats_viewer_who_cannot_open_the_post() {
 		$reader_id = wp_insert_user(
 			array(
 				'user_login' => 'stats_post_reader',
@@ -440,7 +440,7 @@ class REST_Controller_Test extends Stats_TestCase {
 		};
 		add_filter( 'user_has_cap', $grant_view_stats );
 		register_post_type( 'stats_response', array( 'public' => false ) );
-		$status_of = function ( string $resource, string $post_status, string $post_type = 'post' ) {
+		$status_of = function ( string $path, string $post_status, string $post_type = 'post' ) {
 			$post_id = wp_insert_post(
 				array(
 					'post_title'  => 'Plans',
@@ -451,17 +451,21 @@ class REST_Controller_Test extends Stats_TestCase {
 			);
 			// The post a template would be showing, which is what get_post( 0 ) reads.
 			$GLOBALS['post'] = get_post( $post_id );
-			return $this->server->dispatch( new WP_REST_Request( 'GET', "/jetpack/v4/stats-app/sites/999/stats/$resource/$post_id" ) )->get_status();
+			return $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/' . sprintf( $path, $post_id ) ) )->get_status();
 		};
 
-		$private_post  = $status_of( 'post', 'private' );
-		$private_video = $status_of( 'video', 'draft' );
-		$form_response = $status_of( 'post', 'publish', 'stats_response' );
-		$public_post   = $status_of( 'post', 'publish' );
+		$private_post       = $status_of( 'post/%d', 'private' );
+		$private_video      = $status_of( 'video/%d', 'draft' );
+		$form_response      = $status_of( 'post/%d', 'publish', 'stats_response' );
+		$public_post        = $status_of( 'post/%d', 'publish' );
+		$email_opens        = $status_of( 'opens/emails/%d/rate', 'private' );
+		$email_clicks       = $status_of( 'clicks/emails/%d/link', 'draft' );
+		$email_time_series  = $status_of( 'opens/emails/%d', 'private' );
+		$public_email_click = $status_of( 'clicks/emails/%d/link', 'publish' );
 		wp_set_current_user( $this->editor_id );
-		$editor_private = $status_of( 'post', 'private' );
+		$editor_private = $status_of( 'post/%d', 'private' );
 		wp_set_current_user( $reader_id );
-		$status_of( 'post', 'private' );
+		$status_of( 'post/%d', 'private' );
 		$homepage = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/post/0' ) )->get_status();
 		unset( $GLOBALS['post'] );
 		remove_filter( 'user_has_cap', $grant_view_stats );
@@ -471,6 +475,10 @@ class REST_Controller_Test extends Stats_TestCase {
 		$this->assertSame( 404, $private_video );
 		$this->assertSame( 404, $form_response );
 		$this->assertNotSame( 404, $public_post );
+		$this->assertSame( 404, $email_opens );
+		$this->assertSame( 404, $email_clicks );
+		$this->assertSame( 404, $email_time_series );
+		$this->assertNotSame( 404, $public_email_click );
 		$this->assertNotSame( 404, $editor_private, 'an editor may read a private post' );
 		$this->assertNotSame( 404, $homepage );
 	}

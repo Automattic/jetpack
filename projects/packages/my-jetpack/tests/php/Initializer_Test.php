@@ -725,6 +725,8 @@ class Initializer_Test extends BaseTestCase {
 		remove_all_filters( 'jetpack_feature_flag_enabled_my-jetpack-onboarding-wizard' );
 		remove_all_filters( 'jetpack_feature_flag_enabled_my-jetpack-modules-to-features' );
 		remove_all_filters( 'jetpack_my_jetpack_offline_features' );
+		Initializer::forget_onboarding_module_limit();
+		delete_option( Initializer::ONBOARDING_HELD_MODULES_OPTION );
 
 		// Connection_Manager memoizes is_connected() in a process-wide static that
 		// WorDBless teardown does not reset. The admin_init tests that depend on that
@@ -800,6 +802,49 @@ class Initializer_Test extends BaseTestCase {
 	}
 
 	/**
+	 * How a site or request differs from a customer's production site, and the Tracks flags the state carries.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_tracks_flag_sites() {
+		return array(
+			'a customer on a production site' => array( array(), '{"isA11n":false,"isTest":false}' ),
+			'a request through the a8c proxy' => array( array( 'proxied' => true ), '{"isA11n":true,"isTest":false}' ),
+			'a WordPress.com staging site'    => array( array( 'staging' => true ), '{"isA11n":false,"isTest":true}' ),
+			'a Jurassic Ninja site'           => array( array( 'site_url' => 'https://bold-penguin.jurassic.ninja' ), '{"isA11n":false,"isTest":true}' ),
+		);
+	}
+
+	/**
+	 * The initial state flags Automattician requests and test sites, so Tracks counts can leave them out.
+	 *
+	 * @dataProvider provide_tracks_flag_sites
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param array  $site     How the site or request differs from a customer's production site.
+	 * @param string $expected The `tracks` object the state should carry, as JSON.
+	 */
+	#[DataProvider( 'provide_tracks_flag_sites' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_initial_state_flags_staff_requests_and_test_sites( $site, $expected ) {
+		if ( ! empty( $site['proxied'] ) ) {
+			Constants::set_constant( 'AT_PROXIED_REQUEST', true );
+		}
+		if ( ! empty( $site['staging'] ) ) {
+			update_option( 'wpcom_is_staging_site', 1 );
+		}
+		if ( isset( $site['site_url'] ) ) {
+			add_filter( 'site_url', static fn() => $site['site_url'] );
+		}
+
+		Initializer::enqueue_scripts();
+
+		$this->assertStringContainsString( '"tracks":' . $expected, (string) wp_scripts()->get_data( Initializer::DATA_SCRIPT_HANDLE, 'data' ) );
+	}
+
+	/**
 	 * Onboarding is available on regular (non-Simple) sites.
 	 */
 	public function test_onboarding_is_available_by_default() {
@@ -842,13 +887,387 @@ class Initializer_Test extends BaseTestCase {
 	}
 
 	/**
-	 * With its flag on, the wizard runs on a self-hosted site.
+	 * Load the mock Jetpack plugin. Only from a separate process: a class cannot be unloaded.
 	 */
-	public function test_wizard_is_enabled_on_self_hosted_with_the_flag_on() {
-		$this->enable_wizard_flag();
+	private function run_jetpack_plugin() {
+		require_once __DIR__ . '/assets/jetpack-mock-plugin.txt';
+	}
 
-		$this->assertTrue( Initializer::is_onboarding_wizard_enabled() );
-		$this->assertNotNull( Initializer::get_onboarding_wizard_state() );
+	/**
+	 * Everything the wizard needs on a self-hosted site: the flag and the Jetpack plugin.
+	 */
+	private function enable_wizard() {
+		$this->enable_wizard_flag();
+		$this->run_jetpack_plugin();
+	}
+
+	/**
+	 * Data provider for the wizard with and without the Jetpack plugin.
+	 *
+	 * @return array
+	 */
+	public static function provide_jetpack_plugin_cases() {
+		return array(
+			'with the Jetpack plugin' => array( true ),
+			// Its features step switches modules only the Jetpack plugin has.
+			'standalone plugins only' => array( false ),
+		);
+	}
+
+	/**
+	 * With the flag on, a self-hosted site gets the wizard only when the Jetpack plugin runs.
+	 *
+	 * @dataProvider provide_jetpack_plugin_cases
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param bool $with_jetpack Whether the Jetpack plugin is active, and so whether the wizard runs.
+	 */
+	#[DataProvider( 'provide_jetpack_plugin_cases' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_the_wizard_needs_the_jetpack_plugin( $with_jetpack ) {
+		$this->enable_wizard_flag();
+		if ( $with_jetpack ) {
+			$this->run_jetpack_plugin();
+		}
+
+		$this->assertSame( $with_jetpack, Initializer::is_onboarding_wizard_enabled() );
+		$this->assertSame( $with_jetpack, null !== Initializer::get_onboarding_wizard_state() );
+	}
+
+	/**
+	 * Data provider for REST dispatches, by route, `from` and the wizard's flag.
+	 *
+	 * @return array
+	 */
+	public static function provide_registration_cases() {
+		$register = '/jetpack/v4/connection/register';
+
+		return array(
+			'wizard registration'            => array( $register, Initializer::ONBOARDING_WIZARD_FROM, true, true ),
+			'another screen\'s registration' => array( $register, 'jetpack-onboarding', true, false ),
+			'wizard flag off'                => array( $register, Initializer::ONBOARDING_WIZARD_FROM, false, false ),
+			'another route'                  => array( '/jetpack/v4/connection', Initializer::ONBOARDING_WIZARD_FROM, true, false ),
+		);
+	}
+
+	/**
+	 * Get started holds back only the modules the features step is there to offer, and records them.
+	 *
+	 * @dataProvider provide_registration_cases
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param string $route       The dispatched route.
+	 * @param string $from        The request's `from`.
+	 * @param bool   $wizard_flag Whether the wizard's feature flag is on.
+	 * @param bool   $limited     Whether the held-back modules are dropped.
+	 */
+	#[DataProvider( 'provide_registration_cases' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_registration_limits_only_the_wizard( $route, $from, $wizard_flag, $limited ) {
+		$this->run_jetpack_plugin();
+		if ( $wizard_flag ) {
+			$this->enable_wizard_flag();
+		}
+		add_filter( 'jetpack_offline_mode', '__return_false' );
+		Initializer::init();
+		// Jetpack's default modules, from the `Auto Activate` headers in its modules directory.
+		$defaults = array( 'activity-log', 'ai', 'backup', 'blaze', 'blocks', 'contact-form', 'json-api', 'monetize', 'notes', 'podcast', 'protect', 'protect-dashboard', 'seo-dashboard', 'seo-tools', 'stats', 'subscriptions', 'verification-tools', 'woocommerce-analytics' );
+		$request  = new \WP_REST_Request( 'POST', $route );
+		$request->set_param( 'from', $from );
+
+		apply_filters( 'rest_pre_dispatch', null, rest_get_server(), $request );
+		$modules = apply_filters( 'jetpack_get_default_modules', $defaults );
+
+		if ( $limited ) {
+			$this->assertSame(
+				array( 'activity-log', 'backup', 'blocks', 'json-api', 'monetize', 'notes', 'podcast', 'protect', 'protect-dashboard', 'seo-dashboard', 'seo-tools', 'verification-tools', 'woocommerce-analytics' ),
+				$modules
+			);
+			$this->assertSame( array( 'ai', 'blaze', 'contact-form', 'stats', 'subscriptions' ), get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+		} else {
+			$this->assertSame( $defaults, $modules );
+			$this->assertFalse( get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+		}
+	}
+
+	/**
+	 * Data provider for the account connection, by where it sends the user back to.
+	 *
+	 * @return array
+	 */
+	public static function provide_account_authorize_cases() {
+		$webhook = 'https://example.org/wp-admin/admin.php?handler=jetpack-connection-webhooks&action=authorize&redirect=';
+		$wizard  = 'https://example.org/wp-admin/admin.php?page=my-jetpack&step=onboarding';
+
+		return array(
+			'wizard, from WordPress.com' => array( array( 'redirect_uri' => $webhook . rawurlencode( $wizard ) ), true, true ),
+			'wizard, in the browser'     => array( array( 'redirect' => $wizard ), true, true ),
+			'wizard, encoded twice'      => array( array( 'redirect_uri' => $webhook . rawurlencode( rawurlencode( $wizard ) ) ), true, true ),
+			'another screen'             => array( array( 'redirect_uri' => $webhook . rawurlencode( 'https://example.org/wp-admin/admin.php?page=my-jetpack' ) ), true, false ),
+			'another plugin\'s step'     => array( array( 'redirect_uri' => $webhook . rawurlencode( 'https://example.org/wp-admin/admin.php?page=acme&step=onboarding' ) ), true, false ),
+			'wizard flag off'            => array( array( 'redirect_uri' => $webhook . rawurlencode( $wizard ) ), false, false ),
+		);
+	}
+
+	/**
+	 * The wizard's own account connection keeps the user-connection modules off, and only while Jetpack's handler runs.
+	 *
+	 * @dataProvider provide_account_authorize_cases
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param array $data        The authorize request.
+	 * @param bool  $wizard_flag Whether the wizard's feature flag is on.
+	 * @param bool  $limited     Whether the held-back modules are dropped.
+	 */
+	#[DataProvider( 'provide_account_authorize_cases' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_account_authorize_limits_only_the_wizard( $data, $wizard_flag, $limited ) {
+		$this->run_jetpack_plugin();
+		if ( $wizard_flag ) {
+			$this->enable_wizard_flag();
+		}
+		add_filter( 'jetpack_offline_mode', '__return_false' );
+		Initializer::init();
+		$offered = array( 'ai', 'backup', 'notes', 'activity-log', 'subscriptions' );
+		$modules = null;
+		// Where Jetpack's own handler asks for its defaults.
+		add_action(
+			'jetpack_authorize_ending_authorized',
+			function () use ( &$modules, $offered ) {
+				$modules = Initializer::limit_onboarding_default_modules( $offered );
+			}
+		);
+
+		do_action( 'jetpack_authorize_ending_authorized', $data );
+
+		$this->assertSame( $limited ? array( 'backup', 'notes', 'activity-log' ) : $offered, $modules );
+		$this->assertSame( $limited ? array( 'ai', 'subscriptions' ) : false, get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+		$this->assertSame( $offered, Initializer::limit_onboarding_default_modules( $offered ) );
+	}
+
+	/**
+	 * Registration and the account connection each hold some back, and the record keeps them all once.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_held_back_modules_accumulate_across_registration_and_authorize() {
+		$this->enable_wizard();
+		add_filter( 'jetpack_offline_mode', '__return_false' );
+		Initializer::init();
+		$request = new \WP_REST_Request( 'POST', '/jetpack/v4/connection/register' );
+		$request->set_param( 'from', Initializer::ONBOARDING_WIZARD_FROM );
+
+		apply_filters( 'rest_pre_dispatch', null, rest_get_server(), $request );
+		apply_filters( 'jetpack_get_default_modules', array( 'stats', 'ai', 'blocks' ) );
+		Initializer::forget_onboarding_module_limit();
+		add_action(
+			'jetpack_authorize_ending_authorized',
+			function () {
+				apply_filters( 'jetpack_get_default_modules', array( 'ai', 'subscriptions' ) );
+			}
+		);
+		do_action( 'jetpack_authorize_ending_authorized', array( 'redirect' => 'https://example.org/wp-admin/admin.php?page=my-jetpack&step=onboarding' ) );
+
+		$this->assertSame( array( 'stats', 'ai', 'subscriptions' ), get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
+	 * Data provider for the ways a held-back module stops being the wizard's to restore.
+	 *
+	 * @return array
+	 */
+	public static function provide_held_module_switches() {
+		return array(
+			'about to be switched on'  => array( 'jetpack_pre_activate_module', array( 'stats', 'blaze' ), array( 'blaze' ) ),
+			'about to be switched off' => array( 'jetpack_pre_deactivate_module', array( 'stats', 'blaze' ), array( 'blaze' ) ),
+			'switched on in bulk'      => array( 'jetpack_activate_module', array( 'stats', 'blaze' ), array( 'blaze' ) ),
+			'switched off in bulk'     => array( 'jetpack_deactivate_module', array( 'stats', 'blaze' ), array( 'blaze' ) ),
+			'the last one'             => array( 'jetpack_pre_activate_module', array( 'stats' ), false ),
+		);
+	}
+
+	/**
+	 * Any switch of a held-back module is a choice a later skip must not undo.
+	 *
+	 * @dataProvider provide_held_module_switches
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param string      $hook     The module action that fires.
+	 * @param string[]    $held     The record before.
+	 * @param array|false $expected The record after.
+	 */
+	#[DataProvider( 'provide_held_module_switches' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_switching_a_held_back_module_drops_it_from_the_record( $hook, $held, $expected ) {
+		Initializer::init();
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, $held, false );
+
+		do_action( $hook, 'stats' );
+
+		$this->assertSame( $expected, get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
+	 * A disconnected site has nothing left for the wizard to restore.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_disconnecting_forgets_the_held_back_modules() {
+		Initializer::init();
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, array( 'stats' ), false );
+
+		do_action( 'jetpack_site_disconnected' );
+
+		$this->assertFalse( get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
+	 * A held-back module that won't switch on stays recorded for a retry, and without the Jetpack plugin so does
+	 * one the standalone list doesn't name.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_held_back_modules_that_fail_to_switch_on_are_kept() {
+		Initializer::init();
+		$available = array( 'stats', 'subscriptions' );
+		add_filter(
+			'jetpack_get_available_standalone_modules',
+			function () use ( &$available ) {
+				return $available;
+			}
+		);
+		// Stats refuses: it is gone by the time activate() checks it.
+		add_action(
+			'jetpack_pre_activate_module',
+			function ( $module ) use ( &$available ) {
+				$available = 'stats' === $module ? array( 'subscriptions' ) : $available;
+			}
+		);
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, array( 'stats', 'blaze', 'subscriptions' ), false );
+
+		Initializer::activate_held_modules();
+
+		$this->assertSame( array( 'subscriptions' ), array_values( (array) Jetpack_Options::get_option( 'active_modules', array() ) ) );
+		$this->assertSame( array( 'stats', 'blaze' ), get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
+	 * The restore's own switches are not the user's, so the record stays whole until it is written once at the end.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_restoring_held_back_modules_leaves_the_record_whole_until_done() {
+		Initializer::init();
+		add_filter(
+			'jetpack_get_available_standalone_modules',
+			function () {
+				return array( 'stats', 'subscriptions' );
+			}
+		);
+		$held = array( 'stats', 'subscriptions' );
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, $held, false );
+		$seen = array();
+		// After Initializer's own listener, as a request that exits mid-activation would leave it.
+		add_action(
+			'jetpack_pre_activate_module',
+			function () use ( &$seen ) {
+				$seen[] = get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION );
+			}
+		);
+
+		Initializer::activate_held_modules();
+
+		$this->assertSame( array( $held, $held ), $seen );
+		$this->assertFalse( get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+	}
+
+	/**
+	 * Data provider for landing on My Jetpack with modules still held back.
+	 *
+	 * @return array
+	 */
+	public static function provide_abandoned_wizard_cases() {
+		return array(
+			'left the wizard unsettled' => array( '', false, true, true ),
+			'still in the wizard'       => array( 'onboarding', false, true, false ),
+			'settled it'                => array( '', true, true, false ),
+			'wizard flag since off'     => array( '', true, false, true ),
+			'Jetpack plugin off'        => array( '', false, false, false, false ),
+		);
+	}
+
+	/**
+	 * Leaving the wizard for My Jetpack without settling it counts as a skip.
+	 *
+	 * @dataProvider provide_abandoned_wizard_cases
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param string $step        The My Jetpack step requested.
+	 * @param bool   $settled     Whether this user settled setup.
+	 * @param bool   $wizard_flag Whether the wizard's feature flag is on.
+	 * @param bool   $restored    Whether the held-back modules are switched on.
+	 * @param bool   $jetpack     Whether the Jetpack plugin runs.
+	 */
+	#[DataProvider( 'provide_abandoned_wizard_cases' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_leaving_the_wizard_unsettled_switches_the_held_back_modules_on( $step, $settled, $wizard_flag, $restored, $jetpack = true ) {
+		$user_id = $this->log_in_as_admin();
+		$this->connect_owner( $user_id );
+		if ( $jetpack ) {
+			$this->run_jetpack_plugin();
+		}
+		if ( $wizard_flag ) {
+			$this->enable_wizard_flag();
+		}
+		add_filter( 'jetpack_offline_mode', '__return_false' );
+		add_filter(
+			'jetpack_get_available_modules',
+			function () {
+				return array( 'stats' => '1.0' );
+			}
+		);
+		if ( $settled ) {
+			update_user_option( $user_id, Initializer::ONBOARDING_DISMISSED_USER_OPTION, true );
+		}
+		$_GET['step'] = $step;
+		update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, array( 'stats' ), false );
+		// The mock plugin's activation fails its plan check, so watch for the attempt.
+		$attempted = array();
+		add_action(
+			'jetpack_pre_activate_module',
+			function ( $module ) use ( &$attempted ) {
+				$attempted[] = $module;
+			}
+		);
+
+		Initializer::maybe_activate_abandoned_held_modules();
+
+		$this->assertSame( $restored ? array( 'stats' ) : array(), $attempted );
+		if ( ! $restored ) {
+			$this->assertSame( array( 'stats' ), get_option( Initializer::ONBOARDING_HELD_MODULES_OPTION ) );
+		}
 	}
 
 	/**
@@ -862,9 +1281,16 @@ class Initializer_Test extends BaseTestCase {
 	/**
 	 * The wizard never runs on WordPress.com Simple, even with its flag on: the
 	 * platform owns the connection and nobody chose to install Jetpack there.
+	 *
+	 * With the Jetpack plugin running, so only the platform check can say no.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
 	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
 	public function test_wizard_is_disabled_on_wpcom_simple() {
-		$this->enable_wizard_flag();
+		$this->enable_wizard();
 		Constants::set_constant( 'IS_WPCOM', true );
 		StatusCache::clear();
 
@@ -877,9 +1303,16 @@ class Initializer_Test extends BaseTestCase {
 	 *
 	 * Note this deliberately differs from is_onboarding_available(), which stays
 	 * true on WoA — only the wizard is gated, the existing takeover is untouched.
+	 *
+	 * With the Jetpack plugin running, so only the platform check can say no.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
 	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
 	public function test_wizard_is_disabled_on_woa() {
-		$this->enable_wizard_flag();
+		$this->enable_wizard();
 		Constants::set_constant( 'ATOMIC_SITE_ID', 123 );
 		Constants::set_constant( 'ATOMIC_CLIENT_ID', 123 );
 		Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/tmp/wpcomsh/wpcomsh.php' );
@@ -1179,7 +1612,7 @@ class Initializer_Test extends BaseTestCase {
 	public function test_admin_init_keeps_a_connected_user_on_the_wizard() {
 		$user_id = $this->log_in_as_admin();
 		$this->connect_owner( $user_id );
-		$this->enable_wizard_flag();
+		$this->enable_wizard();
 		$_GET['step'] = 'onboarding';
 
 		$this->assertNull( $this->capture_onboarding_redirect() );
@@ -1282,7 +1715,7 @@ class Initializer_Test extends BaseTestCase {
 		$this->assertArrayHasKey( '/my-jetpack/v1/site/onboarding/settled', $this->capture_rest_routes() );
 		$this->assertFalse( REST_Onboarding::permissions_callback() );
 
-		$this->enable_wizard_flag();
+		$this->enable_wizard();
 
 		$this->assertTrue( REST_Onboarding::permissions_callback() );
 	}
@@ -1421,7 +1854,7 @@ class Initializer_Test extends BaseTestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	public function test_the_wizard_runs_for_a_standalone_plugin_user() {
-		$this->enable_wizard_flag();
+		$this->enable_wizard();
 		// A blog ID with no token: registered by a standalone plugin, not connected now.
 		Jetpack_Options::update_option( 'id', 1234 );
 		( new Connection_Manager() )->reset_connection_status();
@@ -1429,6 +1862,70 @@ class Initializer_Test extends BaseTestCase {
 		$this->assertTrue( Initializer::has_never_registered_jetpack() );
 		$this->assertTrue( Initializer::is_onboarding_wizard_enabled() );
 		$this->assertNotNull( Initializer::get_onboarding_wizard_state() );
+	}
+
+	/**
+	 * Data provider for the held-back record, as the wizard receives it.
+	 *
+	 * @return array
+	 */
+	public static function provide_held_module_records() {
+		return array(
+			'recorded'      => array( array( 'stats', 'blaze' ), array( 'stats', 'blaze' ) ),
+			'none recorded' => array( null, array() ),
+			'not a list'    => array( 'stats', array() ),
+		);
+	}
+
+	/**
+	 * The wizard learns which defaults were held back, so it can keep them as the user saw them.
+	 *
+	 * @dataProvider provide_held_module_records
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param mixed    $record   The stored record, or null for none.
+	 * @param string[] $expected What the wizard is given.
+	 */
+	#[DataProvider( 'provide_held_module_records' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_the_wizard_state_lists_the_held_back_modules( $record, $expected ) {
+		$this->enable_wizard();
+		if ( null !== $record ) {
+			update_option( Initializer::ONBOARDING_HELD_MODULES_OPTION, $record, false );
+		}
+
+		$this->assertSame( $expected, Initializer::get_onboarding_wizard_state()['heldModules'] );
+	}
+
+	/**
+	 * The run is stored per site and per user, so two admins sharing a browser tab,
+	 * or two subdirectory sites on one domain, never resume each other's.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_the_wizard_scopes_its_run_to_the_user() {
+		$this->enable_wizard();
+		$this->log_in_as_admin();
+		$scope = Initializer::get_onboarding_wizard_state()['runScope'];
+
+		$this->assertMatchesRegularExpression( '/^[0-9a-f]{12}$/', $scope );
+		$this->assertSame( $scope, Initializer::get_onboarding_wizard_state()['runScope'] );
+
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'second_admin',
+					'user_pass'  => 'pass',
+					'role'       => 'administrator',
+				)
+			)
+		);
+		$this->assertNotSame( $scope, Initializer::get_onboarding_wizard_state()['runScope'] );
 	}
 
 	/**
@@ -1440,7 +1937,7 @@ class Initializer_Test extends BaseTestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	public function test_a_previous_jetpack_registration_closes_the_wizard() {
-		$this->enable_wizard_flag();
+		$this->enable_wizard();
 		Jetpack_Options::update_option( 'unique_registrations', 2 );
 
 		$this->assertFalse( Initializer::has_never_registered_jetpack() );
@@ -1462,7 +1959,7 @@ class Initializer_Test extends BaseTestCase {
 	#[PreserveGlobalState( false )]
 	public function test_connecting_mid_run_does_not_close_the_wizard() {
 		$user_id = $this->log_in_as_admin();
-		$this->enable_wizard_flag();
+		$this->enable_wizard();
 		$this->connect_owner( $user_id );
 		Jetpack_Options::update_option( 'unique_registrations', 1 );
 
@@ -1484,7 +1981,7 @@ class Initializer_Test extends BaseTestCase {
 	#[PreserveGlobalState( false )]
 	public function test_admin_init_sends_a_site_only_connection_back_into_setup() {
 		$this->log_in_as_admin();
-		$this->enable_wizard_flag();
+		$this->enable_wizard();
 		$this->connect_site_only();
 
 		$this->assertTrue( ( new Connection_Manager() )->is_connected() );
@@ -1523,7 +2020,7 @@ class Initializer_Test extends BaseTestCase {
 	#[PreserveGlobalState( false )]
 	public function test_a_skip_needs_the_site_connection( $site_connected, $expect_redirect ) {
 		$user_id = $this->log_in_as_admin();
-		$this->enable_wizard_flag();
+		$this->enable_wizard();
 		if ( $site_connected ) {
 			$this->connect_site_only();
 		}

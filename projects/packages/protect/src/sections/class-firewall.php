@@ -11,9 +11,11 @@ use Automattic\Jetpack\IP\Utils as IP_Utils;
 use Automattic\Jetpack\Protect\Dashboard;
 use Automattic\Jetpack\Protect\Dashboard_Section;
 use Automattic\Jetpack\Waf\Waf_Blocklog_Manager;
+use Automattic\Jetpack\Waf\Waf_Multisite;
 use Automattic\Jetpack\Waf\Waf_Request;
 use Automattic\Jetpack\Waf\Waf_Rules_Manager;
 use Automattic\Jetpack\Waf\Waf_Runner;
+use Automattic\Jetpack\Waf\Waf_Runtime;
 use Automattic\Jetpack\Waf\Waf_Self_Check;
 use Automattic\Jetpack\Waf\Waf_Stats;
 use WP_Error;
@@ -114,6 +116,11 @@ class Firewall implements Dashboard_Section {
 				__( 'Update Jetpack to test the firewall.', 'jetpack-protect-pkg' ),
 				array( 'status' => 501 )
 			);
+		}
+
+		$error = class_exists( Waf_Multisite::class ) ? Waf_Multisite::get_file_error() : null;
+		if ( $error ) {
+			return $error;
 		}
 
 		$token = Waf_Self_Check::create_token();
@@ -234,16 +241,28 @@ class Firewall implements Dashboard_Section {
 	 * The visitor's IP address as the firewall sees it, to offer on the allow list and keep off the block list.
 	 *
 	 * Empty when it may be a proxy's: allowing that address would let every visitor behind the proxy past the rules.
+	 * Also empty for an IPv4-mapped address, which login protection can read in a different form.
 	 *
 	 * @return string
 	 */
 	public static function get_current_ip() {
+		$ip = self::get_firewall_ip();
+		return null === self::get_mapped_ipv4( $ip ) ? $ip : '';
+	}
+
+	/**
+	 * The visitor's IP address in the form the firewall matches, or empty when it may be a proxy's.
+	 *
+	 * @return string
+	 */
+	private static function get_firewall_ip() {
 		if ( ! class_exists( Waf_Request::class ) ) {
 			return '';
 		}
 
-		$ip = (string) ( new Waf_Request() )->get_real_user_ip_address();
-		if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+		$ip         = (string) ( new Waf_Request() )->get_real_user_ip_address();
+		$normalized = self::get_mapped_ipv4( $ip ) ?? $ip;
+		if ( ! filter_var( $normalized, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
 			return '';
 		}
 
@@ -253,12 +272,33 @@ class Firewall implements Dashboard_Section {
 			}
 
 			$forwarded = trim( explode( ',', wp_unslash( $_SERVER[ $header ] ) )[0] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated as an IP address below.
-			if ( ! filter_var( $forwarded, FILTER_VALIDATE_IP ) || inet_pton( $forwarded ) !== inet_pton( $ip ) ) {
+			if ( ! filter_var( $forwarded, FILTER_VALIDATE_IP ) || inet_pton( self::get_mapped_ipv4( $forwarded ) ?? $forwarded ) !== inet_pton( $normalized ) ) {
 				return '';
 			}
 		}
 
 		return $ip;
+	}
+
+	/**
+	 * The IPv4 address in an IPv4-mapped IPv6 address (::ffff:0:0/96), or null for any other address.
+	 *
+	 * The WAF has a private copy: the two packages can be loaded in different versions.
+	 *
+	 * @param string $ip IP address.
+	 * @return string|null
+	 */
+	private static function get_mapped_ipv4( $ip ) {
+		if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ) {
+			return null;
+		}
+
+		$packed = (string) inet_pton( $ip );
+		if ( "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff" !== substr( $packed, 0, 12 ) ) {
+			return null;
+		}
+
+		return (string) inet_ntop( substr( $packed, 12 ) );
 	}
 
 	/**
@@ -270,7 +310,7 @@ class Firewall implements Dashboard_Section {
 	 * @return true|WP_Error
 	 */
 	public static function validate_ip_block_list( $list ) {
-		$ip = self::get_current_ip();
+		$ip = self::get_firewall_ip();
 		if ( '' === $ip ) {
 			return true;
 		}
@@ -278,6 +318,9 @@ class Firewall implements Dashboard_Section {
 		if ( ! self::ip_list_covers( $list, $ip ) ) {
 			return true;
 		}
+
+		// Name a mapped address the way the lists hold it.
+		$shown_ip = self::get_mapped_ipv4( $ip ) ?? $ip;
 
 		// The firewall checks the allow list first, so this address would never actually be blocked.
 		if (
@@ -290,7 +333,7 @@ class Firewall implements Dashboard_Section {
 				sprintf(
 					/* translators: %s is the visitor's IP address. */
 					__( 'Your IP address (%s) is on your allow list, so it can\'t be added to the block list. Remove it, or the range that includes it, from the block list and try again.', 'jetpack-protect-pkg' ),
-					$ip
+					$shown_ip
 				)
 			);
 		}
@@ -300,7 +343,7 @@ class Firewall implements Dashboard_Section {
 			sprintf(
 				/* translators: %s is the visitor's IP address. */
 				__( 'Your IP address (%s) is on the block list, so saving it would block you from your own site. Remove it, or the range that includes it, and try again.', 'jetpack-protect-pkg' ),
-				$ip
+				$shown_ip
 			)
 		);
 	}
@@ -313,12 +356,20 @@ class Firewall implements Dashboard_Section {
 	 * @return bool
 	 */
 	private static function ip_list_covers( $list, $ip ) {
-		foreach ( IP_Utils::get_ip_addresses_from_string( $list ) as $entry ) {
+		$entries   = IP_Utils::get_ip_addresses_from_string( $list );
+		$is_mapped = null !== self::get_mapped_ipv4( $ip );
+
+		// The firewall's matcher checks both forms. Without it, the loop below compares the address as written.
+		if ( $is_mapped && method_exists( Waf_Runtime::class, 'is_ip_in_list' ) ) {
+			return Waf_Runtime::is_ip_in_list( $ip, $entries );
+		}
+
+		foreach ( $entries as $entry ) {
 			// Split as the firewall does: a CIDR block, a hyphenated range or a single address.
 			$range    = strpos( $entry, '/' ) !== false ? array( $entry, null ) : explode( '-', $entry );
 			$is_match = count( $range ) === 2
 				? IP_Utils::ip_address_is_in_range( $ip, $range[0], $range[1] )
-				: inet_pton( $entry ) === inet_pton( $ip );
+				: ( $is_mapped ? $entry === $ip : inet_pton( $entry ) === inet_pton( $ip ) );
 
 			if ( $is_match ) {
 				return true;

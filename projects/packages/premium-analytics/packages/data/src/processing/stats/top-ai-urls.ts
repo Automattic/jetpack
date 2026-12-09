@@ -2,6 +2,7 @@
  * Internal dependencies
  */
 import { safeParseFloat } from '../../utils/parsing';
+import { decodeHtmlText } from '../../utils/text';
 import {
 	coerceStatsArray,
 	coerceStatsRecord,
@@ -13,6 +14,8 @@ export type StatsTopAiUrl = {
 	/** The requested path as the template returns it; only tracking parameters are stripped from its query string. */
 	url: string;
 	requests: number;
+	/** The post's title; absent when the URL has no post behind it or wpcom has no metadata for it. */
+	title?: string;
 };
 
 export type StatsTopAiUrlsReport = {
@@ -31,7 +34,7 @@ export type StatsAiUrlRequestsReport = {
 };
 
 /**
- * Normalize a `top-ai-urls` answer of `stats/ua-queries`, one `{ url, ai_requests }` row per URL.
+ * Normalize a `top-ai-urls` answer of `stats/ua-queries`, one `{ url, ai_requests, title }` row per URL.
  *
  * @param response - The endpoint's rows.
  * @return The URLs AI bots requested.
@@ -41,7 +44,12 @@ export function sanitizeStatsTopAiUrlsResponse( response: unknown ): StatsTopAiU
 		data: coerceStatsArray( response )
 			.map( item => {
 				const row = coerceStatsRecord( item );
-				return { url: String( row.url ?? '' ), requests: safeParseFloat( row.ai_requests ) };
+				const title = decodeHtmlText( String( row.title ?? '' ) ).trim();
+				return {
+					url: String( row.url ?? '' ),
+					requests: safeParseFloat( row.ai_requests ),
+					...( title ? { title } : {} ),
+				};
 			} )
 			.filter( row => row.url )
 			.sort( ( a, b ) => b.requests - a.requests ),
