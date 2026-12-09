@@ -35,6 +35,7 @@ import useAnalytics from '../index';
 function connectionSelectors() {
 	return select( CONNECTION_STORE_ID ) as unknown as {
 		getUserConnectionData: () => unknown;
+		getConnectedPlugins: () => unknown;
 	};
 }
 
@@ -187,5 +188,27 @@ describe( 'useAnalytics', () => {
 				recordFrom( 'woa', 'personal-bundle', { plan: 'custom', site_type: 'custom' } )
 			).toMatchObject( { plan: 'custom', site_type: 'custom' } );
 		} );
+	} );
+
+	// The connection package's initial state lists `{ name, slug }`; Backup's page keys them by slug.
+	it.each( [
+		[
+			'a list',
+			[
+				{ name: 'Jetpack Boost', slug: 'jetpack-boost' },
+				{ name: 'Jetpack', slug: 'jetpack' },
+				{ name: 'Jetpack VaultPress Backup', slug: 'jetpack-backup' },
+			],
+			'jetpack,backup,boost',
+		],
+		[ 'a map keyed by slug', { 'jetpack-boost': {}, jetpack: {} }, 'jetpack,boost' ],
+		[ 'nothing yet', {}, '' ],
+	] )( 'reports connected plugins given as %s by slug', ( _shape, plugins, expected ) => {
+		jest.spyOn( connectionSelectors(), 'getConnectedPlugins' ).mockReturnValue( plugins );
+
+		const { result } = renderHook( () => useAnalytics() );
+		result.current.recordEvent( 'jetpack_myjetpack_page_view' );
+
+		expect( mockRecordEvent.mock.calls[ 0 ][ 1 ] ).toMatchObject( { referring_plugins: expected } );
 	} );
 } );

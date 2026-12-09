@@ -3420,11 +3420,8 @@ class Jetpack_Core_Json_Api_Endpoints {
 	/**
 	 * Remove options the current user cannot read.
 	 *
-	 * Covers every `jetpack_waf_*` option, `jetpack_protect_global_whitelist` (populated from
-	 * `jetpack_waf_ip_allow_list`), the `jetpack_protect_key` shared secret, and
-	 * `wordpress_api_key`, the site's Akismet API key.
-	 *
 	 * @since 16.2
+	 * @since $$next-version$$ Returns only the options that screens open to users without `manage_options` read.
 	 *
 	 * @param array $options Option definitions keyed by option name.
 	 * @return array
@@ -3434,20 +3431,16 @@ class Jetpack_Core_Json_Api_Endpoints {
 			return $options;
 		}
 
-		$restricted = array(
-			'jetpack_protect_key',
-			'jetpack_protect_global_whitelist',
-			'wordpress_api_key',
+		/*
+		 * The user's own Post by Email address, shown under Writing, and the SEO enhancer
+		 * toggle that the block editor reads.
+		 */
+		$readable = array(
+			'post_by_email_address',
+			'ai_seo_enhancer_enabled',
 		);
 
-		return array_filter(
-			$options,
-			static function ( $option_name ) use ( $restricted ) {
-				return 0 !== strpos( $option_name, 'jetpack_waf_' )
-					&& ! in_array( $option_name, $restricted, true );
-			},
-			ARRAY_FILTER_USE_KEY
-		);
+		return array_intersect_key( $options, array_flip( $readable ) );
 	}
 
 	/**

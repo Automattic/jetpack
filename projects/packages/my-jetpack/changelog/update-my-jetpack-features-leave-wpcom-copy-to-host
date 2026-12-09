@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Features: Take WordPress.com's feature copy from the host instead of building it in.

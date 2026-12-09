@@ -33,8 +33,13 @@ const useAnalytics = () => {
 		}
 	}, [ ID, isUserConnected, login ] );
 
-	// Concatenated plugins slugs in alphabetical order
-	const connectedPluginsSlugs = Object.keys( connectedPlugins || {} )
+	// Concatenated plugins slugs in alphabetical order, from a list of `{ slug }` or a map keyed by slug.
+	const connectedPluginsSlugs = (
+		Array.isArray( connectedPlugins )
+			? connectedPlugins.map( plugin => ( plugin as { slug?: unknown } )?.slug )
+			: Object.keys( connectedPlugins || {} )
+	)
+		.filter( ( slug ): slug is string => typeof slug === 'string' && slug !== '' )
 		.sort()
 		.join( ',' )
 		.replaceAll( 'jetpack-', '' );
