@@ -21,7 +21,7 @@ use WP_REST_Request;
 /**
  * Swaps the PHP screen for the wp-build app, unless a site opts out.
  *
- * Everything here runs on the Sharing page only: the polyfills force-replace core script handles.
+ * Everything here runs on the Sharing page only: the polyfills can replace a Core script module and restyle the admin frame.
  */
 final class Settings_App {
 

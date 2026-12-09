@@ -103,7 +103,7 @@ class Settings_App_Test extends BaseTestCase {
 	}
 
 	/**
-	 * The polyfills force-replace core script handles, so loading anywhere else breaks other screens.
+	 * Loading anywhere but the Sharing page would leak the polyfills onto other screens.
 	 *
 	 * @param bool|null   $filter What the filter returns, or null to leave it unhooked.
 	 * @param string|null $page   The `page` query argument.
