@@ -671,7 +671,7 @@ describe( 'AI admin page (main.jsx)', () => {
 
 		test( 'gated host: with no Overview tab or AI features section, no page notice appears', async () => {
 			// showFeaturesView false means neither exists, so the page-level
-			// slot must not start speaking for the MCP-only page.
+			// slot must not start speaking for the Settings view.
 			window.jetpackAiSettings = { blogId: 1 };
 			window.location.hash = '#/mcp';
 			mockApiFetch( { featureGet: masterOffSettings(), mcpGet: connectedMcpGet() } );

@@ -434,7 +434,6 @@ export default function App() {
 	}, [] );
 
 	const tabViews = getTabViews();
-	const hasTabBar = tabViews.length > 1;
 	const isSubView = MCP_SUB_VIEWS.includes( view );
 	// Boot's stage gives up its width while a skill's side panel is open.
 	const isPanelOpen = !! useOpenSkillSlug();
@@ -460,14 +459,10 @@ export default function App() {
 	// parent tab (Settings) selected.
 	const activeTab = view.split( '/' )[ 0 ];
 
-	// Recorded wherever there are tabs to choose between. An old #/features
-	// link names the section it meant; the hash is current here, since the view
-	// always follows it.
+	// An old #/features link names the section it meant; the hash is current
+	// here, since the view always follows it.
 	const hiddenTab = useRef( activeTab );
 	useEffect( () => {
-		if ( ! hasTabBar ) {
-			return;
-		}
 		recordAiHubEvent( EVENTS.VIEWED, {
 			tab: activeTab,
 			...( showFeaturesView && isFeaturesHash() ? { section: 'ai_features' } : {} ),
@@ -496,7 +491,7 @@ export default function App() {
 			window.removeEventListener( 'jetpack-admin-shell:page-hidden', onHidden );
 			window.removeEventListener( 'jetpack-admin-shell:page-shown', onShown );
 		};
-	}, [ activeTab, hasTabBar, showFeaturesView ] );
+	}, [ activeTab, showFeaturesView ] );
 
 	useEffect( () => {
 		if ( ! isLoading && hasMcpAccess && isMcpContext && ! mcpViewedRecorded.current ) {
@@ -606,7 +601,7 @@ export default function App() {
 			observer.disconnect();
 			content.style.removeProperty( TABS_HEIGHT_PROPERTY );
 		};
-	}, [ hasTabBar ] );
+	}, [] );
 
 	useEffect( () => {
 		// A sub-view opened from Settings: the control that opened it left
@@ -624,7 +619,7 @@ export default function App() {
 		}
 		restoreFocusRef.current = false;
 		// Only act if the focused control unmounted, or sits in a closing skill panel; land on the
-		// selected tab. The MCP-only shape has no tab bar, so there is nothing to do.
+		// selected tab.
 		const tabsElement = tabsRef.current;
 		if ( ! tabsElement ) {
 			return;
@@ -725,37 +720,34 @@ export default function App() {
 			breadcrumbs={
 				isSubView ? <Breadcrumbs view={ view } onNavigate={ navigateBack } /> : undefined
 			}
-			// The tab bar visually separates the header from the content; the
-			// border is only needed in the MCP-only shape where no tabs render.
-			showBottomBorder={ isSubView && tabViews.length === 1 }
+			// The tab bar separates the header from the content.
+			showBottomBorder={ false }
 			apiRoot={ apiRoot }
 			apiNonce={ apiNonce }
 		>
-			{ tabViews.length > 1 && (
-				<div className="jp-admin-page-tabs jp-admin-page-tabs--minimal" ref={ tabsRef }>
-					<Tabs.Root value={ activeTab } onValueChange={ navigateToView }>
-						<Tabs.List variant="minimal" aria-label={ __( 'AI sections', 'jetpack' ) }>
-							{ tabViews.map( tab => (
-								<Tabs.Tab key={ tab } value={ tab } onClick={ handleTabClick }>
-									{ VIEW_TITLES[ tab ] }
-									{ /* Keep the badge when a host exposes these views to internal testers. */ }
-									{ showA12sBadge && GATED_VIEWS.includes( tab ) && (
-										<Badge intent="medium" className="jetpack-ai-admin__tab-badge">
-											{ __( 'A12s only', 'jetpack' ) }
-										</Badge>
-									) }
-								</Tabs.Tab>
-							) ) }
-						</Tabs.List>
-						{ /* These tabs navigate between sibling views rather than rendering
-						     their content inside the tab root. Keep empty panels so the
-						     design-system Tabs validator can pair every tab with a panel. */ }
+			<div className="jp-admin-page-tabs jp-admin-page-tabs--minimal" ref={ tabsRef }>
+				<Tabs.Root value={ activeTab } onValueChange={ navigateToView }>
+					<Tabs.List variant="minimal" aria-label={ __( 'AI sections', 'jetpack' ) }>
 						{ tabViews.map( tab => (
-							<Tabs.Panel key={ tab } value={ tab } />
+							<Tabs.Tab key={ tab } value={ tab } onClick={ handleTabClick }>
+								{ VIEW_TITLES[ tab ] }
+								{ /* Keep the badge when a host exposes these views to internal testers. */ }
+								{ showA12sBadge && GATED_VIEWS.includes( tab ) && (
+									<Badge intent="medium" className="jetpack-ai-admin__tab-badge">
+										{ __( 'A12s only', 'jetpack' ) }
+									</Badge>
+								) }
+							</Tabs.Tab>
 						) ) }
-					</Tabs.Root>
-				</div>
-			) }
+					</Tabs.List>
+					{ /* These tabs navigate between sibling views rather than rendering
+					     their content inside the tab root. Keep empty panels so the
+					     design-system Tabs validator can pair every tab with a panel. */ }
+					{ tabViews.map( tab => (
+						<Tabs.Panel key={ tab } value={ tab } />
+					) ) }
+				</Tabs.Root>
+			</div>
 			{ /* Outside the padded content div, so it takes the page gutter via `inset`. */ }
 			<JitmSlot inset />
 			{ /* Every tab shares one column width, so headings and cards keep the

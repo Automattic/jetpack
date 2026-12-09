@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 import analytics from 'lib/analytics';
+import { isCatalogPending, resetCatalog } from '../../discover/skills';
 import { SKILLS_INDEX } from '../../discover/test/fixtures';
 import AiOverview from '../index';
 import { depletedPayload, freePayload, paidPayload, tieredPayload } from './fixtures';
@@ -33,6 +34,7 @@ beforeEach( () => {
 
 afterEach( () => {
 	delete window.jetpackAiSettings;
+	resetCatalog();
 	jest.resetAllMocks();
 	document.removeEventListener( 'click', cancelNavigation );
 } );
@@ -512,6 +514,26 @@ describe( 'AiOverview', () => {
 			expect( card ).toHaveAttribute( 'rel', 'noopener noreferrer' );
 		}
 	} );
+	test( 'connect: with MCP access off, the opening points at Settings', () => {
+		render( <AiOverview { ...PROPS } canLoadUsage={ false } isMcpEnabled={ false } /> );
+
+		expect( screen.getByRole( 'link', { name: 'Settings' } ) ).toBeInTheDocument();
+	} );
+
+	test( 'skills: a catalog that fails to load leaves the rest of the tab', async () => {
+		window.jetpackAiSettings = { skills: null };
+		apiFetch.mockRejectedValue( new Error( 'Unavailable' ) );
+
+		render( <AiOverview { ...PROPS } canLoadUsage={ false } /> );
+
+		await waitFor( () => expect( isCatalogPending() ).toBe( false ) );
+		expect(
+			screen.getByRole( 'heading', { level: 2, name: 'Run your site from your AI agent' } )
+		).toBeInTheDocument();
+		expect( screen.queryByText( 'Start with a skill' ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Documentation' ) ).toBeInTheDocument();
+	} );
+
 	test( 'loading: announces the usage summary once the fetch lands', async () => {
 		apiFetch.mockResolvedValueOnce( freePayload() );
 

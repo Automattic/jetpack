@@ -12,7 +12,7 @@ describe( 'Discover skills', () => {
 
 	test.each( [
 		[ 'missing', undefined ],
-		[ 'null, as with the flag off', null ],
+		[ 'null, as when nothing is cached yet', null ],
 		[ 'malformed', { skills: 'nope' } ],
 	] )( 'an index that is %s reads as an empty catalog', ( _, skills ) => {
 		window.jetpackAiSettings = { skills };
