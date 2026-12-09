@@ -1,13 +1,9 @@
 /**
  * Webpack configuration for wp-build-polyfills.
  *
- * Bundles the `@wordpress` packages `WP_Build_Polyfills` registers, as both
- * classic scripts (IIFE) and script modules (ESM).
+ * Bundles the `@wordpress` packages `WP_Build_Polyfills` registers as script modules (ESM).
  *
- * IIFE builds use `@wordpress/dependency-extraction-webpack-plugin` (via
- * jetpack-webpack-config's StandardPlugins) for externals and .asset.php.
- *
- * ESM builds use a custom PolyfillModulePlugin because the dep extraction
+ * The builds use a custom PolyfillModulePlugin because the dep extraction
  * plugin doesn't support hybrid externals — ESM modules that import both
  * script modules (externalized as `import \@wordpress/route`) and classic
  * scripts (externalized as `var wp.notices` window globals).
@@ -143,57 +139,11 @@ const disabledPlugins = {
 
 // ── Polyfill definitions ────────────────────────────────────────────────────
 
-const classicPolyfills = [
-	{
-		name: 'private-apis',
-		packageName: '@wordpress/private-apis',
-		library: [ 'wp', 'privateApis' ],
-		// Re-allows the Core modules that the WordPress versions this polyfill
-		// replaces private-apis on still opt in with; see the wrapper.
-		entry: path.join( packageRoot, 'src', 'js', 'private-apis.mjs' ),
-	},
-];
-
 const modulePolyfills = [
 	// Never registered: built only for the asset file `provide-boot-asset-file` copies to consumers.
 	{ name: 'boot', packageName: '@wordpress/boot' },
 	{ name: 'widget-primitives', packageName: '@wordpress/widget-primitives' },
 ];
-
-// ── IIFE configs (classic scripts) ──────────────────────────────────────────
-//
-// Uses @wordpress/dependency-extraction-webpack-plugin (via StandardPlugins)
-// for externals handling and .asset.php generation. The requestMap prevents
-// externalization of the package being polyfilled so webpack bundles it.
-
-const iifeConfigs = classicPolyfills.map( polyfill => ( {
-	name: `script-${ polyfill.name }`,
-	...sharedConfig,
-	entry: {
-		index: polyfill.entry ?? resolveEntry( polyfill.packageName ),
-	},
-	output: {
-		...jetpackWebpackConfig.output,
-		path: path.join( outputBase, 'scripts', polyfill.name ),
-		library: {
-			name: polyfill.library,
-			type: 'window',
-		},
-	},
-	plugins: [
-		...jetpackWebpackConfig.StandardPlugins( {
-			DependencyExtractionPlugin: {
-				requestMap: Object.fromEntries(
-					[ polyfill.packageName, ...( polyfill.bundlePackages ?? [] ) ].map( pkg => [
-						pkg,
-						{ external: false },
-					] )
-				),
-			},
-			...disabledPlugins,
-		} ),
-	],
-} ) );
 
 // ── PolyfillModulePlugin ────────────────────────────────────────────────────
 //
@@ -402,4 +352,4 @@ const esmConfigs = modulePolyfills.map( polyfill => ( {
 	],
 } ) );
 
-module.exports = [ ...iifeConfigs, ...esmConfigs ];
+module.exports = esmConfigs;

@@ -159,12 +159,6 @@ class Dashboard_Test extends BaseTestCase {
 			$hooked->setAccessible( true );
 		}
 		$hooked->setValue( null, false );
-
-		$threshold = $ref->getProperty( 'wp_version_threshold' );
-		if ( PHP_VERSION_ID < 80100 ) {
-			$threshold->setAccessible( true );
-		}
-		$threshold->setValue( null, '7.0' );
 	}
 
 	/**

@@ -89,9 +89,8 @@ class Settings_App_Test extends BaseTestCase {
 		$this->set_static( Settings_App::class, 'loaded', false );
 		$this->set_static( Settings_App::class, 'original_screen_id', null );
 		foreach ( array(
-			'requested'            => array(),
-			'hooked'               => false,
-			'wp_version_threshold' => '7.0',
+			'requested' => array(),
+			'hooked'    => false,
 		) as $name => $value ) {
 			$this->set_static( WP_Build_Polyfills::class, $name, $value );
 		}

@@ -2,8 +2,7 @@
 /**
  * Polyfill registration for Core packages missing or incomplete in the WordPress versions Jetpack supports.
  *
- * On WordPress 7.0, wp-private-apis replaces Core's copy, whose allowlist rejects packages the dashboards
- * bundle. @wordpress/widget-primitives fills in for Core before 7.2 and replaces Core's copy from 7.2.
+ * @wordpress/widget-primitives fills in for Core before 7.2 and replaces Core's copy from 7.2.
  *
  * @package automattic/jetpack-wp-build-polyfills
  */
@@ -11,25 +10,19 @@
 namespace Automattic\Jetpack\WP_Build_Polyfills;
 
 /**
- * Registers polyfill scripts and modules for WordPress Core packages.
+ * Registers polyfill script modules for WordPress Core packages.
  */
 class WP_Build_Polyfills {
 
 	/**
-	 * Available polyfill handles for classic scripts.
+	 * Available polyfill handles for classic scripts: none since WordPress 7.1, kept for consumers that merge it.
 	 */
-	const SCRIPT_HANDLES = array( 'wp-private-apis' );
+	const SCRIPT_HANDLES = array();
 
 	/**
 	 * Available polyfill module IDs.
 	 */
 	const MODULE_IDS = array( '@wordpress/widget-primitives' );
-
-	/**
-	 * Minimum Gutenberg plugin version known to ship a private-apis allowlist
-	 * that includes the dashboard packages used by this package's current build.
-	 */
-	const GUTENBERG_PRIVATE_APIS_MIN_VERSION = '23.5.0';
 
 	/**
 	 * Minimum Gutenberg plugin version whose widget-primitives script module ships
@@ -65,15 +58,6 @@ class WP_Build_Polyfills {
 	private static $hooked = false;
 
 	/**
-	 * The WordPress version below which force-replacements are applied.
-	 * When multiple consumers call register() with different thresholds,
-	 * the highest threshold wins (most conservative approach).
-	 *
-	 * @var string
-	 */
-	private static $wp_version_threshold = '7.0';
-
-	/**
 	 * Overrides the build directory. Test seam, null in production.
 	 *
 	 * @var string|null
@@ -81,14 +65,12 @@ class WP_Build_Polyfills {
 	private static $build_dir_override = null;
 
 	/**
-	 * Register polyfill scripts and modules.
+	 * Register polyfill script modules.
 	 *
 	 * Call this early (e.g. during plugin load) — it hooks into wp_default_scripts
 	 * at priority 20 so Core (default) and Gutenberg (priority 10) register first.
 	 *
-	 * When multiple consumers call this method with different thresholds, the
-	 * highest threshold wins (most conservative — polyfills active on more versions).
-	 * Handles not in SCRIPT_HANDLES or MODULE_IDS are ignored, including ones earlier versions polyfilled.
+	 * Handles not in MODULE_IDS are ignored, including ones earlier versions polyfilled.
 	 *
 	 * Every call also arms WP_Build_Admin_Frame for the request, which keeps the boot
 	 * single-page layout in step with the wp-admin frame on every wp-build page.
@@ -96,9 +78,8 @@ class WP_Build_Polyfills {
 	 *
 	 * @param string      $consumer             A unique identifier for the consumer (e.g. plugin slug).
 	 * @param string[]    $polyfills            List of polyfill handles/module IDs to register.
-	 *                                          Use class constants SCRIPT_HANDLES and MODULE_IDS for reference.
-	 * @param string|null $wp_version_threshold The WordPress version below which force-replacements
-	 *                                          are applied. Null leaves the shared threshold unchanged.
+	 *                                          Use the class constant MODULE_IDS for reference.
+	 * @param string|null $wp_version_threshold Ignored: no polyfill is replaced by WordPress version any more.
 	 * @param array[]     $pages                wp-build pages, each with a 'slug' and an optional 'prefix'
 	 *                                          matching wpPlugin.name (defaults to 'gutenberg').
 	 */
@@ -114,7 +95,7 @@ class WP_Build_Polyfills {
 
 		$added = array();
 		foreach ( $polyfills as $handle ) {
-			if ( ! in_array( $handle, self::SCRIPT_HANDLES, true ) && ! in_array( $handle, self::MODULE_IDS, true ) ) {
+			if ( ! in_array( $handle, self::MODULE_IDS, true ) ) {
 				continue;
 			}
 
@@ -127,19 +108,13 @@ class WP_Build_Polyfills {
 			}
 		}
 
-		$raised = null !== $wp_version_threshold && version_compare( $wp_version_threshold, self::$wp_version_threshold, '>' );
-		if ( $raised ) {
-			self::$wp_version_threshold = $wp_version_threshold;
-		}
-
 		$package_root = dirname( __DIR__ );
 		$build_dir    = self::$build_dir_override ?? $package_root . '/build';
 		$base_file    = $package_root . '/composer.json';
 
 		if ( self::$hooked ) {
-			// Registration already ran, so apply this call's new polyfills and raised threshold to it.
-			if ( ( $raised || $added ) && did_action( 'wp_default_scripts' ) ) {
-				self::register_scripts( wp_scripts(), $build_dir, $base_file, self::$wp_version_threshold );
+			// Registration already ran, so apply this call's new polyfills to it.
+			if ( $added && did_action( 'wp_default_scripts' ) ) {
 				self::register_modules( $build_dir, $base_file, $added );
 			}
 			return;
@@ -150,15 +125,13 @@ class WP_Build_Polyfills {
 		// `init` if it was created before then. Once it has fired (common on admin requests by
 		// `admin_menu`), a hook added now may never run, so register synchronously instead.
 		if ( did_action( 'wp_default_scripts' ) ) {
-			self::register_scripts( wp_scripts(), $build_dir, $base_file, self::$wp_version_threshold );
 			self::register_modules( $build_dir, $base_file );
 			return;
 		}
 
 		add_action(
 			'wp_default_scripts',
-			function ( $scripts ) use ( $build_dir, $base_file ) {
-				self::register_scripts( $scripts, $build_dir, $base_file, self::$wp_version_threshold );
+			function () use ( $build_dir, $base_file ) {
 				self::register_modules( $build_dir, $base_file );
 			},
 			20
@@ -207,98 +180,9 @@ class WP_Build_Polyfills {
 	}
 
 	/**
-	 * Register polyfill classic scripts.
+	 * Check whether the active Gutenberg plugin can satisfy a polyfill.
 	 *
-	 * @param \WP_Scripts $scripts               The WP_Scripts instance.
-	 * @param string      $build_dir             Absolute path to the build directory.
-	 * @param string      $base_file             File path for plugins_url() computation.
-	 * @param string      $wp_version_threshold  WP version below which force-replacements apply.
-	 */
-	private static function register_scripts( $scripts, $build_dir, $base_file, $wp_version_threshold ) {
-		// Force-replace only when Core's bundled scripts are incomplete and
-		// Gutenberg cannot be trusted to provide a compatible implementation.
-		$gutenberg_version = defined( 'GUTENBERG_VERSION' ) ? GUTENBERG_VERSION : null;
-
-		$polyfills = array(
-			'wp-private-apis' => array(
-				'path'                  => 'private-apis',
-				'force_threshold'       => '7.1',
-				'gutenberg_min_version' => self::GUTENBERG_PRIVATE_APIS_MIN_VERSION,
-				// WP 7.0's private-apis allowlist rejects @wordpress/widget-dashboard,
-				// which Premium Analytics bundles. Active Gutenberg is only a safe
-				// substitute once its allowlist includes the dashboard packages too.
-			),
-		);
-
-		foreach ( $polyfills as $handle => $data ) {
-			if ( ! isset( self::$requested[ $handle ] ) ) {
-				continue;
-			}
-
-			$asset_file = $build_dir . '/scripts/' . $data['path'] . '/index.asset.php';
-
-			if ( ! file_exists( $asset_file ) ) {
-				continue;
-			}
-
-			$src = plugins_url( 'build/scripts/' . $data['path'] . '/index.js', $base_file );
-
-			// Already ours from an earlier register() call; replacing it would drop anything attached since.
-			$registered = $scripts->query( $handle, 'registered' );
-			if ( $registered && $src === $registered->src ) {
-				continue;
-			}
-
-			$force_threshold = $data['force_threshold'];
-			if ( version_compare( $wp_version_threshold, $force_threshold, '>' ) ) {
-				$force_threshold = $wp_version_threshold;
-			}
-
-			$force = ! self::is_gutenberg_version_safe( $data['gutenberg_min_version'], $gutenberg_version )
-				&& version_compare( $GLOBALS['wp_version'] ?? '0', $force_threshold, '<' );
-
-			if ( ! $force && $scripts->query( $handle, 'registered' ) ) {
-				continue;
-			}
-
-			// Deregister first when forcing replacement of an existing registration.
-			// `remove()` drops everything Core set up alongside the src — notably
-			// `$args` (Core registers package scripts with `1`, i.e. in the footer)
-			// and the registered translations. Both are restored after `add()` so
-			// the replacement is a drop-in for the registration it displaces.
-			$replaced = null;
-			if ( $force && $scripts->query( $handle, 'registered' ) ) {
-				$replaced = $scripts->registered[ $handle ];
-				$scripts->remove( $handle );
-			}
-
-			$asset = require $asset_file;
-
-			$scripts->add(
-				$handle,
-				$src,
-				$asset['dependencies'],
-				$asset['version'],
-				// Match Core's `wp_default_packages_scripts()`, which registers every
-				// `wp-*` package script in the footer.
-				null !== $replaced ? $replaced->args : 1
-			);
-
-			if ( null !== $replaced && null !== $replaced->textdomain ) {
-				$scripts->set_translations( $handle, $replaced->textdomain, $replaced->translations_path );
-			} elseif ( in_array( 'wp-i18n', $asset['dependencies'], true ) ) {
-				// Same rule Core applies when registering its own package scripts.
-				// Translations resolve via `{locale}-{handle}.json`, which is keyed
-				// by handle, so the polyfill's own src path does not break the lookup.
-				$scripts->set_translations( $handle );
-			}
-		}
-	}
-
-	/**
-	 * Check whether the active Gutenberg plugin can satisfy a forced script.
-	 *
-	 * @param string      $minimum_version   Minimum Gutenberg version required for the script.
+	 * @param string      $minimum_version   Minimum Gutenberg version required for the polyfill.
 	 * @param string|null $gutenberg_version Active Gutenberg version, or null when Gutenberg is inactive.
 	 * @return bool True when Gutenberg is active and new enough.
 	 */

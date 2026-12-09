@@ -106,13 +106,6 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 	private $build_dir;
 
 	/**
-	 * Original wp_version value.
-	 *
-	 * @var string
-	 */
-	private $original_wp_version;
-
-	/**
 	 * Original wp_script_modules global.
 	 *
 	 * @var mixed
@@ -157,10 +150,8 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 			throw new \RuntimeException( 'Failed to create temporary directory' );
 		}
 
-		mkdir( $this->build_dir . '/scripts/private-apis', 0755, true );
 		mkdir( $this->build_dir . '/modules/widget-primitives', 0755, true );
 
-		$this->original_wp_version        = $GLOBALS['wp_version'];
 		$this->original_wp_script_modules = $GLOBALS['wp_script_modules'] ?? null;
 		$this->original_wp_scripts        = $GLOBALS['wp_scripts'] ?? null;
 	}
@@ -172,7 +163,6 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 	 */
 	#[After]
 	public function tear_down() {
-		$GLOBALS['wp_version'] = $this->original_wp_version;
 		if ( null === $this->original_wp_script_modules ) {
 			unset( $GLOBALS['wp_script_modules'] );
 		} else {
@@ -191,12 +181,6 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 			$hooked->setAccessible( true );
 		}
 		$hooked->setValue( null, false );
-
-		$threshold = new \ReflectionProperty( WP_Build_Polyfills::class, 'wp_version_threshold' );
-		if ( PHP_VERSION_ID < 80100 ) {
-			$threshold->setAccessible( true );
-		}
-		$threshold->setValue( null, '7.0' );
 
 		$build_dir = new \ReflectionProperty( WP_Build_Polyfills::class, 'build_dir_override' );
 		if ( PHP_VERSION_ID < 80100 ) {
@@ -219,7 +203,7 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 	/**
 	 * Create a fake asset file.
 	 *
-	 * @param string $path    Relative path within the build dir (e.g. "scripts/private-apis/index.asset.php").
+	 * @param string $path    Relative path within the build dir (e.g. "modules/widget-primitives/index.asset.php").
 	 * @param array  $deps    Dependencies array.
 	 * @param string $version Version string.
 	 * @param array  $extra   Extra keys to merge into the asset array.
@@ -236,31 +220,17 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 		file_put_contents( $this->build_dir . '/' . $path, $contents ); }
 
 	/**
-	 * Create a WP_Scripts instance with the polyfilled handle removed.
-	 *
-	 * WP_Scripts::__construct() fires wp_default_scripts which registers core
-	 * scripts. We remove the handle under test so tests start clean.
-	 *
-	 * @return \WP_Scripts
-	 */
-	private function create_clean_scripts() {
-		$scripts = new \WP_Scripts();
-		$scripts->remove( 'wp-private-apis' );
-		return $scripts;
-	}
-
-	/**
 	 * Request all available polyfills for a test consumer.
 	 *
 	 * Populates the static $requested property via reflection so
-	 * register_scripts/register_modules will process all handles,
-	 * without triggering the wp_default_scripts hook.
+	 * register_modules will process all handles, without triggering
+	 * the wp_default_scripts hook.
 	 *
 	 * @param string[] $polyfills Optional specific polyfills to request. Defaults to all.
 	 */
 	private function request_polyfills( $polyfills = null ) {
 		if ( null === $polyfills ) {
-			$polyfills = array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS );
+			$polyfills = WP_Build_Polyfills::MODULE_IDS;
 		}
 
 		// Directly set the $requested static property via reflection.
@@ -276,22 +246,6 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 			$current[ $handle ][] = 'test';
 		}
 		$requested->setValue( null, $current );
-	}
-
-	/**
-	 * Invoke the private register_scripts method.
-	 *
-	 * @param \WP_Scripts $scripts              WP_Scripts instance.
-	 * @param string      $wp_version_threshold WP version below which force-replacements apply.
-	 */
-	private function invoke_register_scripts( $scripts, $wp_version_threshold = '7.0' ) {
-		$this->request_polyfills( WP_Build_Polyfills::SCRIPT_HANDLES );
-
-		$method = new \ReflectionMethod( WP_Build_Polyfills::class, 'register_scripts' );
-		if ( PHP_VERSION_ID < 80100 ) {
-			$method->setAccessible( true );
-		}
-		$method->invoke( null, $scripts, $this->build_dir, __FILE__, $wp_version_threshold );
 	}
 
 	/**
@@ -405,248 +359,6 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 				unlink( $item->getRealPath() );         }
 		}
 		rmdir( $dir );  }
-
-	/**
-	 * Test that the script is registered when its asset file exists.
-	 */
-	public function test_register_scripts_registers_when_asset_file_exists() {
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php' );
-
-		$scripts = $this->create_clean_scripts();
-		$this->invoke_register_scripts( $scripts );
-
-		$this->assertNotFalse( $scripts->query( 'wp-private-apis', 'registered' ) );
-	}
-
-	/**
-	 * Test that no script is registered when its asset file is missing.
-	 */
-	public function test_register_scripts_skips_when_asset_files_missing() {
-		$scripts = $this->create_clean_scripts();
-		$this->invoke_register_scripts( $scripts );
-
-		$this->assertFalse( $scripts->query( 'wp-private-apis', 'registered' ) );
-	}
-
-	/**
-	 * Test that wp-private-apis is force-replaced on older WP versions.
-	 */
-	public function test_register_scripts_force_replaces_wp_private_apis_on_old_wp() {
-		$GLOBALS['wp_version'] = '6.9';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '9.9.9' );
-
-		$scripts = $this->create_clean_scripts();
-		$scripts->add( 'wp-private-apis', 'https://example.com/old-private-apis.js', array(), '1.0.0-old' );
-
-		$this->invoke_register_scripts( $scripts );
-
-		$registered = $scripts->query( 'wp-private-apis', 'registered' );
-		$this->assertNotFalse( $registered );
-		$this->assertSame( '9.9.9', $registered->ver );
-	}
-
-	/**
-	 * Test that wp-private-apis is still force-replaced on WP 7.0.
-	 */
-	public function test_register_scripts_force_replaces_wp_private_apis_on_wp_7() {
-		$GLOBALS['wp_version'] = '7.0';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '9.9.9' );
-
-		$scripts = $this->create_clean_scripts();
-		$scripts->add( 'wp-private-apis', 'https://example.com/core-private-apis.js', array(), '1.0.0-core' );
-
-		$this->invoke_register_scripts( $scripts );
-
-		$private_apis = $scripts->query( 'wp-private-apis', 'registered' );
-		$this->assertSame( '9.9.9', $private_apis->ver );
-	}
-
-	/**
-	 * Test that wp-private-apis is not force-replaced on WP >= 7.1.
-	 */
-	public function test_register_scripts_does_not_force_replace_wp_private_apis_on_wp_7_1() {
-		$GLOBALS['wp_version'] = '7.1';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '9.9.9' );
-
-		$scripts = $this->create_clean_scripts();
-		$scripts->add( 'wp-private-apis', 'https://example.com/core-private-apis.js', array(), '1.0.0-core' );
-
-		$this->invoke_register_scripts( $scripts );
-
-		$private_apis = $scripts->query( 'wp-private-apis', 'registered' );
-		$this->assertSame( '1.0.0-core', $private_apis->ver );
-	}
-
-	/**
-	 * Test that old Gutenberg versions do not suppress private-apis replacement.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
-	public function test_register_scripts_force_replaces_wp_private_apis_with_old_gutenberg() {
-		define( 'GUTENBERG_VERSION', '23.4.0' );
-
-		$GLOBALS['wp_version'] = '7.0';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '9.9.9' );
-
-		$scripts = $this->create_clean_scripts();
-		$scripts->add( 'wp-private-apis', 'https://example.com/old-gutenberg-private-apis.js', array(), '1.0.0-gutenberg' );
-
-		$this->invoke_register_scripts( $scripts );
-
-		$private_apis = $scripts->query( 'wp-private-apis', 'registered' );
-		$this->assertSame( '9.9.9', $private_apis->ver );
-	}
-
-	/**
-	 * Test that new enough Gutenberg satisfies the private-apis allowlist.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
-	public function test_register_scripts_does_not_force_replace_wp_private_apis_with_supported_gutenberg() {
-		define( 'GUTENBERG_VERSION', '23.5.0' );
-
-		$GLOBALS['wp_version'] = '7.0';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '9.9.9' );
-
-		$scripts = $this->create_clean_scripts();
-		$scripts->add( 'wp-private-apis', 'https://example.com/new-gutenberg-private-apis.js', array(), '1.0.0-gutenberg' );
-
-		$this->invoke_register_scripts( $scripts );
-
-		$private_apis = $scripts->query( 'wp-private-apis', 'registered' );
-		$this->assertSame( '1.0.0-gutenberg', $private_apis->ver );
-	}
-
-	/**
-	 * Test that a force-replacement preserves the args of the registration it displaces.
-	 *
-	 * Core registers every wp-* package script with $args = 1 (footer). remove()
-	 * discards that, so a replacement that does not restore it silently moves the
-	 * script to the header.
-	 */
-	public function test_register_scripts_preserves_args_when_force_replacing() {
-		$GLOBALS['wp_version'] = '7.0';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '9.9.9' );
-
-		$scripts = $this->create_clean_scripts();
-		$scripts->add( 'wp-private-apis', 'https://example.com/core-private-apis.js', array(), '1.0.0-core', 1 );
-
-		$this->invoke_register_scripts( $scripts );
-
-		$this->assertSame( 1, $scripts->registered['wp-private-apis']->args );
-	}
-
-	/**
-	 * Test that a freshly added polyfill defaults to the footer, as Core does.
-	 */
-	public function test_register_scripts_defaults_new_registrations_to_footer() {
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '9.9.9' );
-
-		$scripts = $this->create_clean_scripts();
-
-		$this->invoke_register_scripts( $scripts );
-
-		$this->assertSame( 1, $scripts->registered['wp-private-apis']->args );
-	}
-
-	/**
-	 * Test that a force-replacement re-registers the translations Core had set.
-	 *
-	 * Calling remove() drops the textdomain, and add() does not restore it, so
-	 * without this the bundle's strings fall back to English on translated sites.
-	 */
-	public function test_register_scripts_preserves_translations_when_force_replacing() {
-		$GLOBALS['wp_version'] = '7.0';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array( 'wp-i18n' ), '9.9.9' );
-
-		$scripts = $this->create_clean_scripts();
-		$scripts->add( 'wp-private-apis', 'https://example.com/core-private-apis.js', array( 'wp-i18n' ), '1.0.0-core', 1 );
-		$scripts->set_translations( 'wp-private-apis', 'default', '/some/lang/path' );
-
-		$this->invoke_register_scripts( $scripts );
-
-		$private_apis = $scripts->registered['wp-private-apis'];
-		$this->assertSame( 'default', $private_apis->textdomain );
-		$this->assertSame( '/some/lang/path', $private_apis->translations_path );
-	}
-
-	/**
-	 * Test that a polyfill depending on wp-i18n gets translations registered even
-	 * when it replaces a registration that had none.
-	 */
-	public function test_register_scripts_sets_translations_for_i18n_dependent_polyfills() {
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array( 'wp-i18n' ), '9.9.9' );
-
-		$scripts = $this->create_clean_scripts();
-
-		$this->invoke_register_scripts( $scripts );
-
-		$this->assertSame( 'default', $scripts->registered['wp-private-apis']->textdomain );
-	}
-
-	/**
-	 * Test that polyfills without a wp-i18n dependency get no translations.
-	 */
-	public function test_register_scripts_skips_translations_without_i18n_dependency() {
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '9.9.9' );
-
-		$scripts = $this->create_clean_scripts();
-
-		$this->invoke_register_scripts( $scripts );
-
-		$this->assertNull( $scripts->registered['wp-private-apis']->textdomain );
-	}
-
-	/**
-	 * Test that an explicit higher threshold still applies to all force-replaced scripts.
-	 */
-	public function test_register_scripts_honors_higher_consumer_force_threshold() {
-		$GLOBALS['wp_version'] = '7.1';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '9.9.9' );
-
-		$scripts = $this->create_clean_scripts();
-		$scripts->add( 'wp-private-apis', 'https://example.com/core-private-apis.js', array(), '1.0.0-core' );
-
-		$this->invoke_register_scripts( $scripts, '7.2' );
-
-		$private_apis = $scripts->query( 'wp-private-apis', 'registered' );
-		$this->assertSame( '9.9.9', $private_apis->ver );
-	}
-
-	/**
-	 * Test that a forced script registers fine even when not pre-existing.
-	 */
-	public function test_register_scripts_force_registers_fresh() {
-		$GLOBALS['wp_version'] = '7.0';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '8.8.8' );
-
-		$scripts = $this->create_clean_scripts();
-		$this->invoke_register_scripts( $scripts );
-
-		$private_apis = $scripts->query( 'wp-private-apis', 'registered' );
-		$this->assertNotFalse( $private_apis );
-		$this->assertSame( '8.8.8', $private_apis->ver );
-	}
-
-	/**
-	 * Test that dependencies from asset files are passed through correctly.
-	 */
-	public function test_register_scripts_has_correct_dependencies() {
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array( 'wp-element', 'wp-data' ) );
-
-		$scripts = $this->create_clean_scripts();
-		$this->invoke_register_scripts( $scripts );
-
-		$registered = $scripts->query( 'wp-private-apis', 'registered' );
-		$this->assertNotFalse( $registered );
-		$this->assertSame( array( 'wp-element', 'wp-data' ), $registered->deps );
-	}
 
 	/**
 	 * Test that the module is registered when its asset file exists.
@@ -840,7 +552,7 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 		// Remove any existing hooks so we can verify the exact priority.
 		remove_all_filters( 'wp_default_scripts' );
 
-		WP_Build_Polyfills::register( 'test-plugin', array( 'wp-private-apis' ) );
+		WP_Build_Polyfills::register( 'test-plugin', WP_Build_Polyfills::MODULE_IDS );
 
 		global $wp_filter;
 		$this->assertArrayHasKey( 'wp_default_scripts', $wp_filter );
@@ -851,7 +563,7 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 	 * Test that register arms the admin frame backdrop for the request.
 	 */
 	public function test_register_arms_the_admin_frame() {
-		WP_Build_Polyfills::register( 'test-plugin', array( 'wp-private-apis' ) );
+		WP_Build_Polyfills::register( 'test-plugin', array() );
 
 		$this->assertSame( 10, has_action( 'admin_head', array( WP_Build_Admin_Frame::class, 'print_styles' ) ) );
 		$this->assertSame( 10, has_action( 'in_admin_header', array( WP_Build_Admin_Frame::class, 'print_script' ) ) );
@@ -864,76 +576,28 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 	 */
 	public function test_get_consumers_tracks_polyfill_consumers() {
 		WP_Build_Polyfills::register( 'plugin-a', array( 'wp-private-apis', '@wordpress/widget-primitives' ) );
-		WP_Build_Polyfills::register( 'plugin-b', array( 'wp-private-apis', 'wp-notices', '@wordpress/boot' ) );
+		WP_Build_Polyfills::register( 'plugin-b', array( 'wp-notices', '@wordpress/boot', '@wordpress/widget-primitives' ) );
 
 		$this->assertSame(
 			array(
-				'wp-private-apis'              => array( 'plugin-a', 'plugin-b' ),
-				'@wordpress/widget-primitives' => array( 'plugin-a' ),
+				'@wordpress/widget-primitives' => array( 'plugin-a', 'plugin-b' ),
 			),
 			WP_Build_Polyfills::get_consumers()
 		);
 	}
 
 	/**
-	 * Test that a threshold raised after synchronous registration still force-replaces.
-	 */
-	public function test_register_applies_a_threshold_raised_after_synchronous_registration() {
-		$GLOBALS['wp_version'] = '7.1';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '8.8.8' );
-		$this->use_fake_build();
-
-		// Constructing WP_Scripts fires wp_default_scripts, so register() registers synchronously.
-		$scripts               = $this->create_clean_scripts();
-		$GLOBALS['wp_scripts'] = $scripts;
-		$scripts->add( 'wp-private-apis', 'https://example.com/core-private-apis.js', array(), '1.0.0-core', 1 );
-
-		WP_Build_Polyfills::register( 'first', array( 'wp-private-apis' ) );
-
-		$this->assertSame( '1.0.0-core', $scripts->query( 'wp-private-apis', 'registered' )->ver );
-
-		WP_Build_Polyfills::register( 'second', array( 'wp-private-apis' ), '7.2' );
-
-		$this->assertSame( '8.8.8', $scripts->query( 'wp-private-apis', 'registered' )->ver );
-		$this->assertSame( 1, $scripts->query( 'wp-private-apis', 'registered' )->args );
-		$this->assertSame( array( 'first', 'second' ), WP_Build_Polyfills::get_consumers()['wp-private-apis'] );
-	}
-
-	/**
-	 * Test that a threshold raised after the deferred registration has run still force-replaces.
-	 */
-	public function test_register_applies_a_threshold_raised_after_deferred_registration() {
-		$GLOBALS['wp_version'] = '7.1';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '8.8.8' );
-		$this->use_fake_build();
-
-		WP_Build_Polyfills::register( 'first', array( 'wp-private-apis' ) );
-
-		// Constructing WP_Scripts fires wp_default_scripts, which runs the deferred registration.
-		$scripts               = new \WP_Scripts();
-		$GLOBALS['wp_scripts'] = $scripts;
-
-		$this->assertNotSame( '8.8.8', $scripts->query( 'wp-private-apis', 'registered' )->ver );
-
-		WP_Build_Polyfills::register( 'second', array( 'wp-private-apis' ), '7.2' );
-
-		$this->assertSame( '8.8.8', $scripts->query( 'wp-private-apis', 'registered' )->ver );
-	}
-
-	/**
 	 * Test that polyfills first requested after synchronous registration are still registered.
 	 */
 	public function test_register_applies_polyfills_requested_after_synchronous_registration() {
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '7.7.7' );
 		$this->create_asset_file( 'modules/widget-primitives/index.asset.php', array(), '6.6.6', array( 'module_dependencies' => array() ) );
 		$this->use_fake_build();
-		$GLOBALS['wp_scripts']        = $this->create_clean_scripts();
+		$GLOBALS['wp_scripts']        = new \WP_Scripts();
 		$GLOBALS['wp_script_modules'] = new \WP_Script_Modules();
 
 		WP_Build_Polyfills::register( 'first', array() );
-		WP_Build_Polyfills::register( 'second', array( 'wp-private-apis', '@wordpress/widget-primitives' ) );
+		WP_Build_Polyfills::register( 'second', array( '@wordpress/widget-primitives' ) );
 
-		$this->assertSame( '7.7.7', wp_scripts()->query( 'wp-private-apis', 'registered' )->ver ?? null );
 		$this->assertSame( '6.6.6', $this->get_module_data( '@wordpress/widget-primitives' )['version'] ?? null );
 	}
 
@@ -941,37 +605,15 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 	 * Test that polyfills first requested after the deferred registration has run are still registered.
 	 */
 	public function test_register_applies_polyfills_requested_after_deferred_registration() {
-		$GLOBALS['wp_version'] = '7.0';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '7.7.7' );
 		$this->create_asset_file( 'modules/widget-primitives/index.asset.php', array(), '6.6.6', array( 'module_dependencies' => array() ) );
 		$this->use_fake_build();
 
 		WP_Build_Polyfills::register( 'first', array() );
 		$GLOBALS['wp_scripts']        = new \WP_Scripts();
 		$GLOBALS['wp_script_modules'] = new \WP_Script_Modules();
-		WP_Build_Polyfills::register( 'second', array( 'wp-private-apis', '@wordpress/widget-primitives' ) );
+		WP_Build_Polyfills::register( 'second', array( '@wordpress/widget-primitives' ) );
 
-		$this->assertSame( '7.7.7', wp_scripts()->query( 'wp-private-apis', 'registered' )->ver ?? null );
 		$this->assertSame( '6.6.6', $this->get_module_data( '@wordpress/widget-primitives' )['version'] ?? null );
-	}
-
-	/**
-	 * Test that registering again leaves an already replaced script, and what was attached to it, alone.
-	 */
-	public function test_register_keeps_an_already_replaced_script_intact() {
-		$GLOBALS['wp_version'] = '7.0';
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php', array(), '8.8.8' );
-		$this->use_fake_build();
-		$scripts               = $this->create_clean_scripts();
-		$GLOBALS['wp_scripts'] = $scripts;
-		$scripts->add( 'wp-private-apis', 'https://example.com/core-private-apis.js', array(), '1.0.0-core', 1 );
-
-		WP_Build_Polyfills::register( 'first', array( 'wp-private-apis' ) );
-		$scripts->add_inline_script( 'wp-private-apis', 'window.attached = true;' );
-		WP_Build_Polyfills::register( 'second', array( 'wp-private-apis' ), '7.2' );
-
-		$this->assertSame( '8.8.8', $scripts->query( 'wp-private-apis', 'registered' )->ver );
-		$this->assertContains( 'window.attached = true;', (array) $scripts->get_data( 'wp-private-apis', 'after' ) );
 	}
 
 	/**
@@ -986,13 +628,13 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 		define( 'GUTENBERG_VERSION', '23.8.0' );
 		$this->create_asset_file( 'modules/widget-primitives/index.asset.php', array(), '9.9.9', array( 'module_dependencies' => array() ) );
 		$this->use_fake_build();
-		$GLOBALS['wp_scripts']        = $this->create_clean_scripts();
+		$GLOBALS['wp_scripts']        = new \WP_Scripts();
 		$GLOBALS['wp_script_modules'] = new \WP_Script_Modules();
 		wp_register_script_module( '@wordpress/widget-primitives', 'https://example.com/old-gutenberg-widget-primitives.js', array(), '1.0.0-gutenberg' );
 
 		WP_Build_Polyfills::register( 'first', array( '@wordpress/widget-primitives' ) );
 		wp_enqueue_script_module( '@wordpress/widget-primitives' );
-		WP_Build_Polyfills::register( 'second', array( 'wp-private-apis' ) );
+		WP_Build_Polyfills::register( 'second', array( '@wordpress/widget-primitives' ) );
 
 		$queue = new \ReflectionProperty( \WP_Script_Modules::class, 'queue' );
 		if ( PHP_VERSION_ID < 80100 ) {
@@ -1003,7 +645,7 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 
 	/**
 	 * Test that the built boot module asset file only contains script handles
-	 * that are registered by WordPress Core or polyfilled by this package.
+	 * that are registered by WordPress Core.
 	 *
 	 * This prevents silent runtime failures where WordPress skips printing
 	 * the entire prerequisites script because a dependency handle is missing.
@@ -1081,12 +723,7 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 			'wp-wordcount',
 		);
 
-		// Handles polyfilled by this package.
-		$polyfill_handles = WP_Build_Polyfills::SCRIPT_HANDLES;
-
-		$known_handles = array_merge( $core_handles, $polyfill_handles );
-
-		$unknown = array_diff( $asset['dependencies'], $known_handles );
+		$unknown = array_diff( $asset['dependencies'], $core_handles );
 		if ( ! empty( $unknown ) ) {
 			$this->fail(
 				sprintf(
@@ -1098,22 +735,5 @@ class WP_Build_Polyfills_Test extends BaseTestCase {
 				)
 			);
 		}
-	}
-
-	/**
-	 * Test that a polyfill nobody requested is not registered.
-	 */
-	public function test_register_scripts_only_registers_requested_handles() {
-		$this->create_asset_file( 'scripts/private-apis/index.asset.php' );
-
-		$scripts = $this->create_clean_scripts();
-
-		$method = new \ReflectionMethod( WP_Build_Polyfills::class, 'register_scripts' );
-		if ( PHP_VERSION_ID < 80100 ) {
-			$method->setAccessible( true );
-		}
-		$method->invoke( null, $scripts, $this->build_dir, __FILE__, '7.0' );
-
-		$this->assertFalse( $scripts->query( 'wp-private-apis', 'registered' ) );
 	}
 }

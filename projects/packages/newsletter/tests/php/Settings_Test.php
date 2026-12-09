@@ -108,9 +108,9 @@ class Settings_Test extends BaseTestCase {
 		wp_deregister_script( 'jp-tracks' );
 		wp_deregister_script( 'jetpack-newsletter' );
 
-		// The polyfill registrar keeps its request map, hook latch, and version
-		// threshold in process-global statics. Reset them so one test cannot
-		// leak state into — or read state from — another test.
+		// The polyfill registrar keeps its request map and hook latch in
+		// process-global statics. Reset them so one test cannot leak state
+		// into — or read state from — another test.
 		$this->reset_wp_build_polyfills_statics();
 
 		parent::tear_down();
@@ -120,9 +120,8 @@ class Settings_Test extends BaseTestCase {
 	 * Reset WP_Build_Polyfills' static state between tests.
 	 *
 	 * Mirrors WP_Build_Polyfills_Test's own tear_down: the registrar records
-	 * requested handles, whether it has hooked wp_default_scripts, and the
-	 * force-replacement version threshold in statics that otherwise persist
-	 * across tests in the same process.
+	 * requested handles and whether it has hooked wp_default_scripts in statics
+	 * that otherwise persist across tests in the same process.
 	 */
 	private function reset_wp_build_polyfills_statics() {
 		if ( ! class_exists( WP_Build_Polyfills::class ) ) {
@@ -130,9 +129,8 @@ class Settings_Test extends BaseTestCase {
 		}
 
 		$statics = array(
-			'requested'            => array(),
-			'hooked'               => false,
-			'wp_version_threshold' => '7.0',
+			'requested' => array(),
+			'hooked'    => false,
 		);
 
 		foreach ( $statics as $name => $value ) {

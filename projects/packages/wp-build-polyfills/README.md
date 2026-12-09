@@ -2,27 +2,25 @@
 
 Polyfills for WordPress Core packages missing or incomplete in the WordPress versions Jetpack supports.
 
-This package conditionally registers `@wordpress/*` packages as classic scripts (IIFE) and script modules (ESM) when Core or Gutenberg does not provide a compatible copy. It also holds the shared wp-build runtime and tooling described below.
+This package conditionally registers `@wordpress/*` script modules when Core or Gutenberg does not provide a compatible copy. It also holds the shared wp-build runtime and tooling described below.
 
 ## Problem
 
-Plugins built with [`@wordpress/build`](https://github.com/WordPress/gutenberg/tree/trunk/packages/wp-build) bundle `@wordpress/*` packages newer than the ones WordPress bundles. WordPress 7.0, Jetpack's minimum, has a `wp-private-apis` allowlist that rejects `@wordpress/widget-dashboard`. WordPress 7.0 and 7.1 ship no `@wordpress/widget-primitives` module, and WordPress 7.2's copy lacks exports the dashboards import.
+Plugins built with [`@wordpress/build`](https://github.com/WordPress/gutenberg/tree/trunk/packages/wp-build) bundle `@wordpress/*` packages newer than the ones WordPress bundles. WordPress 7.1, Jetpack's minimum, ships no `@wordpress/widget-primitives` module, and WordPress 7.2's copy lacks exports the dashboards import.
 
 ## What it polyfills
 
-| Handle or module ID            | Kind           | When the bundled copy is used                                                                  |
-| ------------------------------ | -------------- | ---------------------------------------------------------------------------------------------- |
-| `wp-private-apis`              | Classic script | Replaces Core's on WP < 7.1, unless Gutenberg >= 23.5.0 is active.                             |
-| `@wordpress/widget-primitives` | Script module  | Fills in before WP 7.2; replaces Core's copy from 7.2, and an active Gutenberg's below 24.4.0. |
+| Module ID                      | When the bundled copy is used                                                                  |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `@wordpress/widget-primitives` | Fills in before WP 7.2; replaces Core's copy from 7.2, and an active Gutenberg's below 24.4.0. |
 
-Every other `@wordpress/*` package the dashboards rely on comes from Core: WordPress 7.0 already ships it. `register()` ignores handles that earlier versions of this package polyfilled, so consumers bundling an older copy of their own code keep working.
+Every other `@wordpress/*` package the dashboards rely on comes from Core: WordPress 7.1 already ships it. `register()` ignores handles that earlier versions of this package polyfilled, so consumers bundling an older copy of their own code keep working.
 
 ## How it works
 
 1. `WP_Build_Polyfills::register()` hooks into `wp_default_scripts` at **priority 20**, after Core and Gutenberg (both at the default priority 10) have registered their scripts.
-2. For each polyfill, it checks whether a built asset file exists (`build/scripts/*/index.asset.php` or `build/modules/*/index.asset.php`).
-3. `wp-private-apis` is deregistered and re-registered with the polyfill version when the WordPress version is below its threshold and active Gutenberg is not known to provide a compatible allowlist. Otherwise an existing registration is left alone.
-4. `@wordpress/widget-primitives` first deregisters three copies: Core's, identified by a `src` under `wp-includes`; an active Gutenberg's below 24.4.0; and an older copy from another plugin that bundles this package. A copy from anywhere else keeps first-wins, because nothing exposes the package version behind a registration.
+2. For each polyfill, it checks whether a built asset file exists (`build/modules/*/index.asset.php`).
+3. `@wordpress/widget-primitives` first deregisters three copies: Core's, identified by a `src` under `wp-includes`; an active Gutenberg's below 24.4.0; and an older copy from another plugin that bundles this package. A copy from anywhere else keeps first-wins, because nothing exposes the package version behind a registration.
 
 ## Usage
 
@@ -37,17 +35,11 @@ WP_Build_Polyfills::register(
 );
 ```
 
-Available handles are listed in `WP_Build_Polyfills::SCRIPT_HANDLES` and `WP_Build_Polyfills::MODULE_IDS`.
+Available module IDs are listed in `WP_Build_Polyfills::MODULE_IDS`. `WP_Build_Polyfills::SCRIPT_HANDLES` is empty, and kept for consumers that merge it.
 
 Multiple plugins can call `register()` — the `wp_default_scripts` hook is only added once, and all requested polyfills are merged. You can inspect which consumers requested which polyfills via `WP_Build_Polyfills::get_consumers()`.
 
-The version threshold for force-replacements can be overridden with a third parameter:
-
-```php
-WP_Build_Polyfills::register( 'my-plugin', array( 'wp-private-apis' ), '7.2' );
-```
-
-For wp-admin pages generated by `@wordpress/build` 0.26.0 or later, pass their configuration as the fourth argument to enable the site-data preload, and pass `null` as the third argument to leave the threshold unchanged. Each page entry must be an array:
+For wp-admin pages generated by `@wordpress/build` 0.26.0 or later, pass their configuration as the fourth argument to enable the site-data preload. The third argument, a WordPress version threshold, is ignored; pass `null`. Each page entry must be an array:
 
 ```php
 WP_Build_Polyfills::register(
@@ -65,7 +57,7 @@ Use the build's `wpPlugin.name` for `prefix`. For `slug`, use the `id` of an obj
 
 ## Admin frame
 
-`WP_Build_Admin_Frame` reconciles the `@wordpress/boot` single-page layout with the wp-admin frame. On WordPress 7.0+ the boot module that runs is Core's bundled copy, so the fixes are applied from PHP around the page, and `WP_Build_Polyfills::register()` arms them:
+`WP_Build_Admin_Frame` reconciles the `@wordpress/boot` single-page layout with the wp-admin frame. The boot module that runs is Core's bundled copy, so the fixes are applied from PHP around the page, and `WP_Build_Polyfills::register()` arms them:
 
 - **Backdrop color.** `@wordpress/admin-ui` only knows Core's color schemes and paints a near-black backdrop for WordPress.com and third-party ones. A script on `in_admin_header` samples the `#adminmenuback` background into `--wp-build-admin-menu-background`, which a stylesheet on `admin_head` applies.
 - **First paint.** The same stylesheet paints the backdrop and a stage-shaped panel on the empty app container, so the page does not flash white before boot mounts.
