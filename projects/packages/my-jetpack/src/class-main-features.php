@@ -550,7 +550,6 @@ class Main_Features {
 				'included_highlights' => array(
 					__( 'Results as visitors type', 'jetpack-my-jetpack' ),
 					__( 'Filters for category, tag, date and author', 'jetpack-my-jetpack' ),
-					__( 'Room for more records and monthly searches as your site grows', 'jetpack-my-jetpack' ),
 					__( 'AI Answers', 'jetpack-my-jetpack' ),
 					__( 'No Jetpack branding, plus priority support', 'jetpack-my-jetpack' ),
 				),
