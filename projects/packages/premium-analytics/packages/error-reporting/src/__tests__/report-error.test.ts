@@ -552,6 +552,27 @@ describe( 'reportError', () => {
 		expect( sentPayload().tags ).toEqual( [ 'browser-extension' ] );
 	} );
 
+	it( 'tags an error with the masked frame Safari gives an extension', () => {
+		const error = new TypeError( 'x is not a function' );
+		error.stack = [
+			'extCall@webkit-masked-url://hidden/:10:12',
+			`queryFn@${ ORIGIN }modules/data/index.min.js:2:4646`,
+		].join( '\n' );
+
+		reportError( error, 'unhandledrejection' );
+
+		expect( sentPayload().tags ).toEqual( [ 'browser-extension' ] );
+	} );
+
+	it.each( [ 'error', 'boundary' ] as const )(
+		'reports a fetch failure an extension raised when it arrives as %s',
+		source => {
+			reportError( extensionFetchError(), source );
+
+			expect( sentPayload().tags ).toEqual( [ 'browser-extension' ] );
+		}
+	);
+
 	it( 'tags a fetch rejection of ours with an extension frame further down the stack', () => {
 		const error = dashboardError( 'Failed to fetch' );
 		error.stack += '\n    at run (chrome-extension://abcdefghijklmnop/content.js:1:1)';

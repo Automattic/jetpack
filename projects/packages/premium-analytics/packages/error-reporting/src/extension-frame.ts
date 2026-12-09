@@ -1,6 +1,8 @@
 import { FRAME_LINE } from './dashboard-frame';
 
-const EXTENSION_URL = /\b(?:chrome|moz|safari-web|safari|ms-browser)-extension:\/\//;
+// Safari reports an extension's script as `webkit-masked-url://hidden/`.
+const EXTENSION_URL =
+	/\b(?:chrome|moz|safari-web|safari|ms-browser)-extension:\/\/|\bwebkit-masked-url:\/\//;
 
 /**
  * The lines of a stack that are frames, without the message line some browsers put first.
