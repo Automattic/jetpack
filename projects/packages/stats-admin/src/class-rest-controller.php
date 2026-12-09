@@ -552,12 +552,23 @@ class REST_Controller {
 	 * @return array
 	 */
 	public function get_stats_resource( $req ) {
+		// Every reply is filtered, as the Premium Analytics proxy does, so a list no one listed cannot slip through.
+		return $this->remove_hidden_posts( $this->fetch_stats_resource( $req ) );
+	}
+
+	/**
+	 * Fetch a stats resource from WPCOM.
+	 *
+	 * @param WP_REST_Request $req The request object.
+	 * @return mixed
+	 */
+	private function fetch_stats_resource( $req ) {
 		switch ( $req->get_param( 'resource' ) ) {
 			case 'file-downloads':
 				return $this->wpcom_stats->get_file_downloads( $req->get_params() );
 
 			case 'video-plays':
-				return $this->remove_hidden_posts( $this->wpcom_stats->get_video_plays( $req->get_params() ) );
+				return $this->wpcom_stats->get_video_plays( $req->get_params() );
 
 			case 'clicks':
 				return $this->wpcom_stats->get_clicks( $req->get_params() );
@@ -566,7 +577,7 @@ class REST_Controller {
 				return $this->wpcom_stats->get_search_terms( $req->get_params() );
 
 			case 'top-authors':
-				return $this->remove_hidden_posts( $this->wpcom_stats->get_top_authors( $req->get_params() ) );
+				return $this->wpcom_stats->get_top_authors( $req->get_params() );
 
 			case 'country-views':
 				return $this->wpcom_stats->get_views_by_country( $req->get_params() );
@@ -575,7 +586,7 @@ class REST_Controller {
 				return $this->wpcom_stats->get_referrers( $req->get_params() );
 
 			case 'top-posts':
-				return $this->remove_hidden_posts( $this->wpcom_stats->get_top_posts( $req->get_params() ) );
+				return $this->wpcom_stats->get_top_posts( $req->get_params() );
 
 			case 'archives':
 				return $this->wpcom_stats->get_archives( $req->get_params() );
@@ -593,7 +604,7 @@ class REST_Controller {
 				return $this->wpcom_stats->get_visits( $req->get_params() );
 
 			case 'comments':
-				return $this->remove_hidden_posts( $this->wpcom_stats->get_top_comments( $req->get_params() ) );
+				return $this->wpcom_stats->get_top_comments( $req->get_params() );
 
 			case 'comment-followers':
 				return $this->wpcom_stats->get_comment_followers( $req->get_params() );

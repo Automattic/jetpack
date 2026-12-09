@@ -491,12 +491,13 @@ class REST_Controller_Test extends Stats_TestCase {
 	 */
 	public static function provide_post_lists(): array {
 		return array(
-			'top posts'     => array( 'stats/top-posts', 'summary.postviews', 'id' ),
-			'top authors'   => array( 'stats/top-authors', 'summary.authors.0.posts', 'id' ),
-			'comments'      => array( 'stats/comments', 'posts', 'id' ),
-			'video plays'   => array( 'stats/video-plays', 'days.2026-12-01.data', 'post_id' ),
-			'email summary' => array( 'stats/emails/summary', 'posts', 'id' ),
-			'UTM'           => array( 'stats/utm/utm_source', 'top_posts', 'id' ),
+			'top posts'         => array( 'stats/top-posts', 'summary.postviews', 'id' ),
+			'top authors'       => array( 'stats/top-authors', 'summary.authors.0.posts', 'id' ),
+			'comments'          => array( 'stats/comments', 'posts', 'id' ),
+			'comment followers' => array( 'stats/comment-followers', 'posts', 'id' ),
+			'video plays'       => array( 'stats/video-plays', 'days.2026-12-01.data', 'post_id' ),
+			'email summary'     => array( 'stats/emails/summary', 'posts', 'id' ),
+			'UTM'               => array( 'stats/utm/utm_source', 'top_posts', 'id' ),
 		);
 	}
 
