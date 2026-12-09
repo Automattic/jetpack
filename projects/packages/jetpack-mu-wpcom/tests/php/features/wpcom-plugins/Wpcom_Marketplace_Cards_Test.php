@@ -379,6 +379,23 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A Simple site's address changes with the move, so the tab to land on is at the address WordPress.com gives.
+	 */
+	public function test_the_tab_to_land_on_is_at_the_filtered_atomic_address() {
+		$moved = static function () {
+			return 'https://example.wpcomstaging.com/wp-admin/';
+		};
+		add_filter( 'wpcom_marketplace_atomic_admin_url', $moved );
+		wpcom_marketplace_card_assets();
+		remove_filter( 'wpcom_marketplace_atomic_admin_url', $moved );
+
+		$this->assertStringContainsString(
+			'"atomicTabUrl":"https://example.wpcomstaging.com/wp-admin/plugin-install.php?tab=wpcom-marketplace"',
+			(string) wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-marketplace-included-install', 'data' )
+		);
+	}
+
+	/**
 	 * An installed plugin's strip keeps core's right column but drops the price, as Calypso does.
 	 */
 	public function test_an_installed_plugins_strip_is_empty() {

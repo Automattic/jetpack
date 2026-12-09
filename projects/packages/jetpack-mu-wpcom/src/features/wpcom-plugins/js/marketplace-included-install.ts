@@ -1,5 +1,5 @@
 import apiFetch from '@wordpress/api-fetch';
-import { bindIncludedInstall, type Strings } from './included-install.ts';
+import { RESUME_PARAM, bindIncludedInstall, type Strings } from './included-install.ts';
 
 declare global {
 	interface Window {
@@ -27,6 +27,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		{
 			reload: () => window.location.reload(),
 			assign: url => window.location.assign( url ),
-		}
+		},
+		new URLSearchParams( window.location.search ).get( RESUME_PARAM ) ?? ''
 	);
 } );

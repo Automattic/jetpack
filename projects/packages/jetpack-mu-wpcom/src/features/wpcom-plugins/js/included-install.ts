@@ -31,6 +31,9 @@ export const POLL_INTERVAL = 5000;
 export const PLUGIN_POLL_LIMIT = 2 * 60 * 1000;
 export const TRANSFER_POLL_LIMIT = 5 * 60 * 1000;
 
+// On the tab of the moved site, names the product WordPress.com is still installing.
+export const RESUME_PARAM = 'wpcom-marketplace-installing';
+
 const TRANSFER_DONE = [ 'completed', 'complete' ];
 const TRANSFER_FAILED = [ 'error', 'failure', 'reverted' ];
 const TRANSFER_RUNNING = [ 'pending', 'active', 'provisioned', 'relocating_switcheroo' ];
@@ -81,10 +84,14 @@ export async function pollPlugins( slug: string, deps: Deps ): Promise< Outcome 
  *
  * After the limit, a transfer that was seen running gets a message that does not call it failed.
  *
+ * The transfer is done before WordPress.com queues the install, so the tab on the moved site
+ * is told which product to wait for.
+ *
+ * @param slug - Plugin slug.
  * @param deps - Fetch, timers and strings.
- * @return The tab on the new site once the transfer is done, or a message on failure or after the limit.
+ * @return The tab on the moved site once the transfer is done, or a message on failure or after the limit.
  */
-export async function pollTransfer( deps: Deps ): Promise< Outcome > {
+export async function pollTransfer( slug: string, deps: Deps ): Promise< Outcome > {
 	const start = deps.now();
 	let runningId: number | undefined;
 	let failed = false;
@@ -100,7 +107,10 @@ export async function pollTransfer( deps: Deps ): Promise< Outcome > {
 			const id = transfer?.atomic_transfer_id;
 
 			if ( TRANSFER_DONE.includes( status ) ) {
-				return { kind: 'navigate', url: deps.atomicTabUrl };
+				const url = new URL( deps.atomicTabUrl );
+				url.searchParams.set( RESUME_PARAM, slug );
+
+				return { kind: 'navigate', url: url.toString() };
 			}
 			if ( TRANSFER_RUNNING.includes( status ) ) {
 				runningId = id;
@@ -154,7 +164,7 @@ export async function installIncluded(
 			return pollPlugins( slug, deps );
 		case 'transferring':
 			onStatus( deps.strings.transferring );
-			return pollTransfer( deps );
+			return pollTransfer( slug, deps );
 		default:
 			return { kind: 'message', text: deps.strings.error, retry: true };
 	}
@@ -188,24 +198,33 @@ function showMessage( card: HTMLElement, text: string, alert: boolean ) {
 /**
  * Handles clicks on Install buttons anywhere in the results, which live search replaces.
  *
- * @param root - The results form, #plugin-filter.
- * @param deps - Fetch, timers and strings.
- * @param page - Reloads or leaves the page.
+ * @param root       - The results form, #plugin-filter.
+ * @param deps       - Fetch, timers and strings.
+ * @param page       - Reloads or leaves the page.
+ * @param resumeSlug - The product a move to Atomic left for WordPress.com to install, if this page follows one.
+ * @return Settles when the wait for that product ends, or at once without one.
  */
-export function bindIncludedInstall( root: HTMLElement, deps: Deps, page: Page ) {
+export function bindIncludedInstall(
+	root: HTMLElement,
+	deps: Deps,
+	page: Page,
+	resumeSlug: string = ''
+): Promise< void > {
 	// By slug, not button: live search redraws the cards, with a fresh Install button, mid-install.
 	const busy = new Set< string >();
 
-	root.addEventListener( 'click', async event => {
-		const button = ( event.target as Element ).closest< HTMLButtonElement >(
-			'button[data-wpcom-marketplace-slug]'
-		);
-		const slug = button?.dataset.wpcomMarketplaceSlug;
-
-		if ( ! button || ! slug || button.disabled || busy.has( slug ) ) {
-			return;
-		}
-
+	/**
+	 * Shows a card as installing while a job runs, then acts on its outcome.
+	 *
+	 * @param button - The card's Install button.
+	 * @param slug   - Plugin slug.
+	 * @param job    - Starts or follows the install.
+	 */
+	async function run(
+		button: HTMLButtonElement,
+		slug: string,
+		job: ( onStatus: ( text: string ) => void ) => Promise< Outcome >
+	) {
 		const card = button.closest< HTMLElement >( '.plugin-card' ) ?? button.parentElement;
 		const label = button.textContent;
 		// Read before the install starts, because the install removes the attribute.
@@ -220,7 +239,7 @@ export function bindIncludedInstall( root: HTMLElement, deps: Deps, page: Page )
 		button.removeAttribute( 'aria-label' );
 		card?.querySelector( '.wpcom-marketplace-card__message' )?.remove();
 
-		const outcome = await installIncluded( slug, deps, text => {
+		const outcome = await job( text => {
 			if ( card ) {
 				showMessage( card, text, false );
 			}
@@ -247,5 +266,37 @@ export function bindIncludedInstall( root: HTMLElement, deps: Deps, page: Page )
 				button.setAttribute( 'aria-label', ariaLabel );
 			}
 		}
+	}
+
+	root.addEventListener( 'click', async event => {
+		const button = ( event.target as Element ).closest< HTMLButtonElement >(
+			'button[data-wpcom-marketplace-slug]'
+		);
+		const slug = button?.dataset.wpcomMarketplaceSlug;
+
+		if ( ! button || ! slug || button.disabled || busy.has( slug ) ) {
+			return;
+		}
+
+		await run( button, slug, onStatus => installIncluded( slug, deps, onStatus ) );
+	} );
+
+	// Compared in script, not in a selector: the slug comes from the URL.
+	const waiting = resumeSlug
+		? Array.from(
+				root.querySelectorAll< HTMLButtonElement >( 'button[data-wpcom-marketplace-slug]' )
+			).find( button => button.dataset.wpcomMarketplaceSlug === resumeSlug )
+		: undefined;
+
+	if ( ! waiting ) {
+		return Promise.resolve();
+	}
+
+	// No request to install: WordPress.com queues the install itself after the move. This only watches for it.
+	return run( waiting, resumeSlug, async () => {
+		const outcome = await pollPlugins( resumeSlug, deps );
+
+		// Not a reload, which would keep the parameter that started this.
+		return outcome.kind === 'reload' ? { kind: 'navigate', url: deps.atomicTabUrl } : outcome;
 	} );
 }

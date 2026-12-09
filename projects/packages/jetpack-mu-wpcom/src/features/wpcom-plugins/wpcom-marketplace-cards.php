@@ -433,6 +433,18 @@ function wpcom_marketplace_card_assets() {
 		true
 	);
 
+	/**
+	 * Filters the admin URL this site has once it has moved to Atomic.
+	 *
+	 * WordPress.com supplies it for a Simple site, because the move changes the address of a site
+	 * without a custom domain, and the old address does not lead to the new Add Plugins screen.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $admin_url Admin URL, with a trailing slash.
+	 */
+	$atomic_admin_url = (string) apply_filters( 'wpcom_marketplace_atomic_admin_url', site_url( 'wp-admin/', 'admin' ) );
+
 	// An included product's Install button can show up in any search, not only on the tab.
 	$handle = jetpack_mu_wpcom_enqueue_assets( 'wpcom-marketplace-included-install', array( 'js' ) );
 	wp_localize_script(
@@ -440,7 +452,7 @@ function wpcom_marketplace_card_assets() {
 		'wpcomMarketplaceIncluded',
 		array(
 			// Not admin_url(): Simple rewrites this page's admin URLs to its own screen, and after the transfer the site has core's.
-			'atomicTabUrl' => add_query_arg( 'tab', WPCOM_MARKETPLACE_TAB, site_url( 'wp-admin/plugin-install.php', 'admin' ) ),
+			'atomicTabUrl' => add_query_arg( 'tab', WPCOM_MARKETPLACE_TAB, esc_url_raw( trailingslashit( $atomic_admin_url ) . 'plugin-install.php' ) ),
 			'strings'      => array(
 				'installing'     => __( 'Installing…', 'jetpack-mu-wpcom' ),
 				'transferring'   => __( 'Setting up your site for this plugin. This can take a few minutes.', 'jetpack-mu-wpcom' ),

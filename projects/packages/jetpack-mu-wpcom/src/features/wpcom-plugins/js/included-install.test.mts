@@ -17,6 +17,8 @@ const strings = {
 };
 
 const ATOMIC_TAB_URL = 'https://example.org/wp-admin/plugin-install.php?tab=wpcom-marketplace';
+// Where a finished transfer leads: the tab, told which product to wait for.
+const RESUME_URL = `${ ATOMIC_TAB_URL }&wpcom-marketplace-installing=woocommerce-bookings`;
 
 type Request = { path: string; method?: string };
 
@@ -125,7 +127,7 @@ describe( 'installIncluded', () => {
 		assert.deepEqual( await installIncluded( 'woocommerce-bookings', deps ), { kind: 'reload' } );
 	} );
 
-	it( 'polls the transfer after transferring, and goes to the Atomic tab URL from PHP once it completes', async () => {
+	it( 'polls the transfer after transferring, and goes to the Atomic tab URL from PHP, naming the product, once it completes', async () => {
 		const statuses: string[] = [];
 		const { deps, requests, posts } = fakes( ( request, now ) => {
 			if ( request.method === 'POST' ) {
@@ -138,7 +140,7 @@ describe( 'installIncluded', () => {
 			await installIncluded( 'woocommerce-bookings', deps, text => statuses.push( text ) ),
 			{
 				kind: 'navigate',
-				url: ATOMIC_TAB_URL,
+				url: RESUME_URL,
 			}
 		);
 		assert.deepEqual( statuses, [ 'Setting up' ] );
@@ -264,10 +266,11 @@ describe( 'bindIncludedInstall', () => {
 	/**
 	 * A card with an Install button, in a results form, recording what the page is told to do.
 	 *
-	 * @param answer - Answers each request.
-	 * @return The button, the message line, page actions, requests, and a way to click.
+	 * @param answer     - Answers each request.
+	 * @param resumeSlug - The product the page was told to wait for, if any.
+	 * @return The button, the message line, page actions, requests, a way to click, and the wait the page started.
 	 */
-	function page( answer: ( request: Request, now: number ) => unknown ) {
+	function page( answer: ( request: Request, now: number ) => unknown, resumeSlug = '' ) {
 		type OnClick = ( event: { target: unknown } ) => Promise< void >;
 
 		let onClick: OnClick | undefined;
@@ -311,13 +314,19 @@ describe( 'bindIncludedInstall', () => {
 		};
 		const root = {
 			addEventListener: ( _type: string, handler: OnClick ) => ( onClick = handler ),
+			querySelectorAll: () => [ button ],
 		} as unknown as HTMLElement;
 
 		const { deps, requests, posts } = fakes( answer );
-		bindIncludedInstall( root, deps, {
-			reload: () => actions.push( 'reload' ),
-			assign: url => actions.push( url ),
-		} );
+		const resumed = bindIncludedInstall(
+			root,
+			deps,
+			{
+				reload: () => actions.push( 'reload' ),
+				assign: url => actions.push( url ),
+			},
+			resumeSlug
+		);
 
 		return {
 			button,
@@ -326,6 +335,7 @@ describe( 'bindIncludedInstall', () => {
 			actions,
 			requests,
 			posts,
+			resumed,
 			click: ( target: unknown = { closest: button.closest } ) => onClick?.( { target } ),
 		};
 	}
@@ -371,7 +381,35 @@ describe( 'bindIncludedInstall', () => {
 
 		await click();
 
+		assert.deepEqual( actions, [ RESUME_URL ] );
+	} );
+
+	it( 'waits for the named product on the moved site without a POST, then goes to the tab', async () => {
+		const { button, actions, requests, posts, resumed } = page(
+			( _request, now ) =>
+				now >= 2 * POLL_INTERVAL ? [ { plugin: 'woocommerce-bookings/woocommerce-bookings' } ] : [],
+			'woocommerce-bookings'
+		);
+
+		assert.equal( button.disabled, true );
+		assert.equal( button.textContent, 'Installing…' );
+		await resumed;
+
+		assert.equal( posts().length, 0 );
+		assert.deepEqual(
+			requests.map( r => r.path ),
+			[ '/wp/v2/plugins', '/wp/v2/plugins' ]
+		);
 		assert.deepEqual( actions, [ ATOMIC_TAB_URL ] );
+	} );
+
+	it( 'does not wait for a product whose card has no Install button', async () => {
+		const { button, requests, resumed } = page( () => [], 'woocommerce-subscriptions' );
+
+		await resumed;
+
+		assert.equal( button.disabled, false );
+		assert.deepEqual( requests, [] );
 	} );
 
 	it( 'keeps the button off after the plugin poll runs out, so only a reload follows', async () => {
