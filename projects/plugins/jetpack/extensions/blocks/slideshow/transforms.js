@@ -33,7 +33,7 @@ const transforms = {
 		{
 			type: 'block',
 			blocks: [ 'core/gallery', 'jetpack/tiled-gallery' ],
-			transform: ( { images = [] }, innerBlocks ) => {
+			transform: ( { images = [], captions }, innerBlocks ) => {
 				if ( ! images.length && innerBlocks?.length ) {
 					images = innerBlocks
 						.filter( b => b.name === 'core/image' && b.attributes?.url )
@@ -50,7 +50,7 @@ const transforms = {
 					return createBlock( 'jetpack/slideshow', {
 						images: validImages.map( ( { alt, caption, id, url } ) => ( {
 							alt,
-							caption,
+							caption: caption || captions?.[ String( id ) ] || caption,
 							id,
 							url,
 						} ) ),
