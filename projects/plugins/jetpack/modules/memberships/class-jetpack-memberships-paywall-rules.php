@@ -33,20 +33,6 @@ class Jetpack_Memberships_Paywall_Rules {
 	private static $prepared = array();
 
 	/**
-	 * Direct sub-categories of categories being deleted, keyed by term ID.
-	 *
-	 * @var array
-	 */
-	private static $deleted_children = array();
-
-	/**
-	 * Monthly plan prices by plan ID, keyed by blog ID.
-	 *
-	 * @var array
-	 */
-	private static $prices = array();
-
-	/**
 	 * Register the feature flag, and hook term deletion and the cache flush.
 	 */
 	public static function init() {
@@ -58,7 +44,6 @@ class Jetpack_Memberships_Paywall_Rules {
 				'owner'       => 'jetpack-newsletter',
 			)
 		);
-		add_action( 'pre_delete_term', array( __CLASS__, 'remember_children' ), 10, 2 );
 		add_action( 'delete_term', array( __CLASS__, 'on_delete_term' ), 10, 3 );
 		add_action( 'add_option_' . self::OPTION, array( __CLASS__, 'flush' ) );
 		add_action( 'update_option_' . self::OPTION, array( __CLASS__, 'flush' ) );
@@ -70,7 +55,6 @@ class Jetpack_Memberships_Paywall_Rules {
 	 */
 	public static function flush() {
 		self::$prepared = array();
-		self::$prices   = array();
 		if ( class_exists( 'Jetpack_Memberships', false ) ) {
 			Jetpack_Memberships::clear_post_access_level_cache();
 		}
@@ -228,20 +212,7 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Note a category's direct sub-categories before WordPress moves them up to its parent.
-	 *
-	 * @param int    $term_id  Term about to be deleted.
-	 * @param string $taxonomy Taxonomy slug.
-	 */
-	public static function remember_children( $term_id, $taxonomy ) {
-		if ( 'category' !== $taxonomy || ! self::get() ) {
-			return;
-		}
-		self::$deleted_children[ (int) $term_id ] = array_map( 'intval', _get_term_hierarchy( 'category' )[ $term_id ] ?? array() );
-	}
-
-	/**
-	 * Replace a deleted term with its direct sub-categories in every rule. An Include list left empty removes its rule; an empty Exclude list goes alone.
+	 * Drop a deleted term from every rule. An Include list left empty removes its rule; an empty Exclude list goes alone.
 	 *
 	 * @param int    $term_id  Deleted term ID.
 	 * @param int    $tt_id    Term taxonomy ID.
@@ -253,10 +224,7 @@ class Jetpack_Memberships_Paywall_Rules {
 			return;
 		}
 
-		$term_id  = (int) $term_id;
-		$children = self::$deleted_children[ $term_id ] ?? array();
-		unset( self::$deleted_children[ $term_id ] );
-
+		$term_id = (int) $term_id;
 		$rules   = self::get();
 		$changed = false;
 		foreach ( $rules as $index => $rule ) {
@@ -265,7 +233,7 @@ class Jetpack_Memberships_Paywall_Rules {
 				continue;
 			}
 			$changed = true;
-			$terms   = array_values( array_unique( array_merge( array_diff( $list['terms'], array( $term_id ) ), $children ) ) );
+			$terms   = array_values( array_diff( $list['terms'], array( $term_id ) ) );
 			if ( $terms ) {
 				$rules[ $index ][ $key ]['terms'] = $terms;
 			} elseif ( 'include' === ( $list['mode'] ?? '' ) ) {
@@ -322,11 +290,11 @@ class Jetpack_Memberships_Paywall_Rules {
 			}
 		}
 
-		$prices = self::plan_prices( array_column( $rules, 'tier_id' ) );
+		$prices = self::tier_prices( $rules );
 		usort(
 			$rules,
 			function ( $a, $b ) use ( $prices ) {
-				return self::strictness( $b['access'], $b['tier_id'], $prices ) <=> self::strictness( $a['access'], $a['tier_id'], $prices );
+				return self::strictness( $b, $prices ) <=> self::strictness( $a, $prices );
 			}
 		);
 
@@ -356,62 +324,49 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Whether a matched rule is at least as strict as a post's saved access, so it may replace it.
+	 * Sort key: a named plan beats all paid subscribers, which beats all subscribers; the pricier plan wins.
 	 *
-	 * @param array $rule  Matched rule.
-	 * @param array $saved Saved access with `access_level` and `tier_id`.
-	 * @return bool
-	 */
-	public static function overrides( $rule, $saved ) {
-		$prices = self::plan_prices( array( $rule['tier_id'], $saved['tier_id'] ) );
-		return self::strictness( $rule['access'], $rule['tier_id'], $prices ) >= self::strictness( $saved['access_level'], $saved['tier_id'], $prices );
-	}
-
-	/**
-	 * Sort key: everyone, then subscribers, then all paid subscribers, then a named plan; the pricier plan wins.
-	 *
-	 * @param string $access_level Access level.
-	 * @param int    $tier_id      Plan ID, or 0.
-	 * @param array  $prices       Plan prices by plan ID.
+	 * @param array $rule   Rule.
+	 * @param array $prices Plan prices by plan ID.
 	 * @return array
 	 */
-	private static function strictness( $access_level, $tier_id, $prices ) {
-		switch ( $access_level ) {
-			case Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS:
-				return $tier_id ? array( 3, $prices[ $tier_id ] ?? 0 ) : array( 2, 0 );
-			case Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS:
-				return array( 2, 0 );
-			case Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS:
-				return array( 1, 0 );
+	private static function strictness( $rule, $prices ) {
+		if ( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS !== $rule['access'] ) {
+			return array( 0, 0 );
 		}
-		return array( 0, 0 );
+		if ( empty( $rule['tier_id'] ) ) {
+			return array( 1, 0 );
+		}
+		return array( 2, $prices[ $rule['tier_id'] ] ?? 0 );
 	}
 
 	/**
-	 * Monthly plan prices, read once per request and only when two or more plans need ordering.
+	 * Monthly price of each plan the rules name, read only when two or more plans need ordering.
 	 *
-	 * @param array $tier_ids Plan IDs to order.
+	 * @param array $rules Rules.
 	 * @return array Prices by plan ID.
 	 */
-	private static function plan_prices( $tier_ids ) {
-		if ( count( array_unique( array_filter( array_map( 'intval', $tier_ids ) ) ) ) < 2 ) {
+	private static function tier_prices( $rules ) {
+		$tier_ids = array_unique( array_filter( array_map( 'intval', array_column( $rules, 'tier_id' ) ) ) );
+		if ( count( $tier_ids ) < 2 ) {
 			return array();
 		}
 
-		$blog_id = get_current_blog_id();
-		if ( isset( self::$prices[ $blog_id ] ) ) {
-			return self::$prices[ $blog_id ];
+		$plans = Jetpack_Memberships::get_all_plans();
+		if ( ! is_array( $plans ) ) {
+			return array();
 		}
 
-		$plans  = Jetpack_Memberships::get_all_plans();
 		$prices = array();
-		foreach ( is_array( $plans ) ? $plans : array() as $plan ) {
+		foreach ( $plans as $plan ) {
+			if ( ! in_array( (int) $plan->ID, $tier_ids, true ) ) {
+				continue;
+			}
 			$price                     = $plan instanceof WP_Post
 				? $plan->jetpack_memberships_price
 				: ( wp_list_pluck( $plan->metadata, 'value', 'key' )['jetpack_memberships_price'] ?? 0 );
 			$prices[ (int) $plan->ID ] = (float) $price;
 		}
-		self::$prices[ $blog_id ] = $prices;
 		return $prices;
 	}
 
