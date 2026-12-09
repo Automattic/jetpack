@@ -92,7 +92,7 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		remove_all_filters( 'plugin_install_action_links' );
 		remove_all_filters( 'plugin_install_description' );
 		remove_action( 'admin_enqueue_scripts', 'wpcom_marketplace_card_assets' );
-		unset( $_REQUEST['s'], $_GET['paged'] );
+		unset( $_REQUEST['s'], $_REQUEST['plugin'], $_GET['paged'], $_SERVER['HTTP_REFERER'] );
 
 		parent::tear_down();
 	}
@@ -583,6 +583,112 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		wpcom_marketplace_remember_dependency( new WP_Error( 'http_request_failed', 'Timeout' ), 'plugin_information', $args );
 
 		$this->assertInstanceOf( WP_Error::class, wpcom_marketplace_cached_dependency( false, 'plugin_information', $args ) );
+	}
+
+	/**
+	 * A priced card in the catalog, as the details modal reads it.
+	 *
+	 * @return array
+	 */
+	private function seed_priced_usps() {
+		$card = Marketplace_Catalog::attach_pricing(
+			array( 'usps' => array_merge( $this->card( 'usps', 'USPS Shipping Method' ), array( 'wpcom_variations' => array( 'yearly' => 1 ) ) ) ),
+			array(
+				1 => array(
+					'slug'  => 'usps_yearly',
+					'price' => '$109.00',
+					'cost'  => 109.0,
+				),
+			)
+		)['usps'];
+
+		set_transient( Marketplace_Catalog::LIST_CACHE_KEY, array( 'usps' => $card ), HOUR_IN_SECONDS );
+
+		return $card;
+	}
+
+	/**
+	 * The details modal's footer for the plugin a request names.
+	 *
+	 * @param string $plugin Plugin slug.
+	 * @return string What the footer prints.
+	 */
+	private function details_footer( $plugin ) {
+		$_REQUEST['plugin'] = $plugin;
+
+		ob_start();
+		wpcom_marketplace_details_print_footer();
+		return ob_get_clean();
+	}
+
+	/**
+	 * A product's details modal sells it as its card does, leaving the frame for checkout and coming back to the page below.
+	 */
+	public function test_the_details_modal_has_the_cards_price_and_button() {
+		$this->seed_priced_usps();
+		$discover                = 'http://example.org/wp-admin/plugin-install.php?tab=wpcom-discover';
+		$_SERVER['HTTP_REFERER'] = $discover;
+
+		$footer = $this->details_footer( 'usps' );
+
+		$this->assertStringStartsWith( '<template id="wpcom-marketplace-details-footer"><div class="wpcom-marketplace-details" data-plugin="usps" data-saas="false" data-needs-plan="false">', $footer );
+		$this->assertStringContainsString( '$109.00', $footer );
+		$this->assertStringContainsString(
+			'<a target="_parent" class="button button-primary" href="https://wordpress.com/checkout/example.org/usps_yearly?checkoutBackUrl=' . rawurlencode( $discover ) . '#step2" data-wpcom-marketplace-track="purchase"',
+			$footer
+		);
+	}
+
+	/**
+	 * Back never leaves the site, whatever the referer says.
+	 */
+	public function test_the_details_modal_ignores_a_referer_off_the_site() {
+		$this->seed_priced_usps();
+		$_SERVER['HTTP_REFERER'] = 'https://elsewhere.example/';
+
+		$footer = $this->details_footer( 'usps' );
+
+		$this->assertStringNotContainsString( 'elsewhere', $footer );
+		$this->assertStringContainsString( 'checkoutBackUrl', $footer );
+	}
+
+	/**
+	 * A referral is bought on the vendor's site, so its button keeps opening a new tab.
+	 */
+	public function test_a_referrals_details_modal_keeps_its_new_tab() {
+		$card                                     = $this->card( 'usps', 'USPS Shipping Method' );
+		$card['wpcom_referral_url']               = 'https://vendor.example/start';
+		$card['wpcom_pricing']['yearly']['type']  = 'saas_plugin';
+		$card['wpcom_pricing']['monthly']['type'] = 'saas_plugin';
+		set_transient( Marketplace_Catalog::LIST_CACHE_KEY, array( 'usps' => $card ), HOUR_IN_SECONDS );
+
+		$footer = $this->details_footer( 'usps' );
+
+		$this->assertStringContainsString( 'data-saas="true"', $footer );
+		$this->assertStringContainsString( 'target="_blank"', $footer );
+		$this->assertStringNotContainsString( '_parent', $footer );
+	}
+
+	/**
+	 * WordPress.org plugins and installed products keep core's footer.
+	 */
+	public function test_the_details_modal_footer_is_only_for_products_not_yet_installed() {
+		$this->seed_priced_usps();
+
+		$this->assertSame( '', $this->details_footer( 'akismet' ) );
+
+		set_site_transient(
+			'update_plugins',
+			(object) array(
+				'response' => array(
+					'usps/usps.php' => (object) array(
+						'slug'        => 'usps',
+						'new_version' => '9.9.9',
+					),
+				),
+			)
+		);
+		$this->assertSame( '', $this->details_footer( 'usps' ) );
 	}
 
 	/**
