@@ -26,7 +26,8 @@ export async function partnerProvisionConnection(
 	const __dirname = url.fileURLToPath( new URL( '.', import.meta.url ) );
 
 	const scriptPath = path.resolve( __dirname, '../../partner-provision.sh' );
-	const cmd = `sh ${ scriptPath } --partner_id=${ clientID } --partner_secret=${ clientSecret } --user=${ user } --plan=${ plan } --url=${ pwConfig.use?.baseURL } --wpcom_user_id=${ userId }`;
+	// Tests disconnect right before connecting, and WordPress.com can still hold the old registration and sign the provision call with tokens the site already deleted.
+	const cmd = `sh ${ scriptPath } --partner_id=${ clientID } --partner_secret=${ clientSecret } --user=${ user } --plan=${ plan } --url=${ pwConfig.use?.baseURL } --wpcom_user_id=${ userId } --force_register=1`;
 
 	let response: string;
 	// catch a command failed error so that secrets are not logged
