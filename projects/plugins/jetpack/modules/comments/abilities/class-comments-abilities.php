@@ -113,7 +113,7 @@ class Comments_Abilities extends Registrar {
 		return array(
 			'jetpack-comments/get-settings'    => array(
 				'label'               => __( 'Get Comments settings', 'jetpack' ),
-				'description'         => __( 'Shows the Jetpack Comments form settings: the greeting above the comment box, the color scheme, and whether commenters can use blocks.', 'jetpack' ),
+				'description'         => 'Shows the Jetpack Comments form settings: the greeting above the comment box, the color scheme, and whether commenters can use blocks.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -134,7 +134,7 @@ class Comments_Abilities extends Registrar {
 
 			'jetpack-comments/update-settings' => array(
 				'label'               => __( 'Update Comments settings', 'jetpack' ),
-				'description'         => __( 'Changes the greeting above the Jetpack Comments box, the comment form color scheme, and whether commenters can use blocks. Settings you leave out stay the same. To change who can comment or how comments are moderated, use the WordPress discussion settings instead.', 'jetpack' ),
+				'description'         => 'Changes the greeting above the Jetpack Comments box, the comment form color scheme, and whether commenters can use blocks. Settings you leave out stay the same. To change who can comment or how comments are moderated, use the WordPress discussion settings instead.',
 				'input_schema'        => $input_schema,
 				'output_schema'       => array(
 					'type'       => 'object',
