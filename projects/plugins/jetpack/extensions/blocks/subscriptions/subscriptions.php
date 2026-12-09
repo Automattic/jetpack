@@ -1526,12 +1526,21 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 	$limit    = max( 1, (int) get_option( 'posts_per_rss' ) );
 	unset( $joins[ spl_object_id( $query ) ] );
 
-	$checked = array();
-	$hidden  = array();
+	// Only the SQL results are cached; access is still checked for the current reader below.
+	$last_changed = wp_cache_get_last_changed( 'comment' ) . ':' . wp_cache_get_last_changed( 'posts' ) . ':' . wp_cache_get_last_changed( 'terms' );
+	$checked      = array();
+	$hidden       = array();
 	for ( $round = 0; $round < 10; $round++ ) {
-		$not_in = $hidden ? " AND {$wpdb->comments}.comment_post_ID NOT IN (" . implode( ',', $hidden ) . ')' : '';
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The feed's own clauses, plus integer IDs.
-		$post_ids = array_diff( array_unique( array_map( 'intval', $wpdb->get_col( "SELECT {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments} $join $where $not_in $group_by ORDER BY comment_date_gmt DESC LIMIT $limit" ) ) ), $checked );
+		$not_in    = $hidden ? " AND {$wpdb->comments}.comment_post_ID NOT IN (" . implode( ',', $hidden ) . ')' : '';
+		$sql       = "SELECT {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments} $join $where $not_in $group_by ORDER BY comment_date_gmt DESC LIMIT $limit";
+		$cache_key = 'jetpack_gated_comment_feed:' . md5( $sql ) . ":$last_changed";
+		$found     = wp_cache_get( $cache_key, 'comment-queries' );
+		if ( ! is_array( $found ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.NotPrepared -- The feed's own clauses, plus integer IDs.
+			$found = $wpdb->get_col( $sql );
+			wp_cache_set( $cache_key, $found, 'comment-queries' );
+		}
+		$post_ids = array_diff( array_unique( array_map( 'intval', $found ) ), $checked );
 		if ( ! $post_ids ) {
 			break;
 		}

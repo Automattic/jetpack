@@ -42,6 +42,18 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	protected $plan_id;
 	protected $product_id = 1234;
 
+	/** Core's Tests_Query_CommentFeed::test_archive_comment_feed args. */
+	const COMMENT_FEED_QUERY_ARGS = array(
+		'withcomments'           => 1,
+		'feed'                   => 'comments-rss',
+		'post_type'              => 'post',
+		'update_post_meta_cache' => false,
+		'update_post_term_cache' => false,
+		'ignore_sticky_posts'    => false,
+		'no_found_rows'          => true,
+		'cache_results'          => false,
+	);
+
 	const PAYWALL_POST_CONTENT = "<!-- wp:paragraph -->\n<p>Free part</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:jetpack/paywall /-->\n\n<!-- wp:paragraph -->\n<p>Subscriber part</p>\n<!-- /wp:paragraph -->";
 
 	public function set_up() {
@@ -1450,6 +1462,39 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$comment_ids = wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_ID' );
 		sort( $comment_ids );
 		$this->assertSame( $expected, $comment_ids );
+	}
+
+	/**
+	 * Repeating an archive comment feed query costs one query, as core's Tests_Query_CommentFeed::test_archive_comment_feed expects.
+	 */
+	public function test_repeated_comment_feed_query_does_not_repeat_access_lookup() {
+		$this->create_post_with_comment( 'subscribers' );
+		$this->factory->comment->create_post_comments( $this->factory->post->create(), 3 );
+		add_filter( 'split_the_query', '__return_false' );
+
+		$first       = new WP_Query( self::COMMENT_FEED_QUERY_ARGS );
+		$num_queries = get_num_queries();
+		$second      = new WP_Query( self::COMMENT_FEED_QUERY_ARGS );
+
+		$this->assertSame( $num_queries + 1, get_num_queries() );
+		$this->assertSame( wp_list_pluck( $first->comments, 'comment_ID' ), wp_list_pluck( $second->comments, 'comment_ID' ) );
+		$this->assertCount( 3, $second->comments );
+	}
+
+	/**
+	 * A comment added to a gated post after the feed was built stays out of the next feed.
+	 */
+	public function test_comment_feed_leaves_out_new_comment_on_gated_post() {
+		$post_id = $this->create_post_with_comment( null )[0];
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'subscriber' ) ) );
+		$gated_post_id = $this->factory->post->create();
+		update_post_meta( $gated_post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, 'subscribers' );
+		new WP_Query( self::COMMENT_FEED_QUERY_ARGS );
+
+		$this->factory->comment->create( array( 'comment_post_ID' => $gated_post_id ) );
+		$query = new WP_Query( self::COMMENT_FEED_QUERY_ARGS );
+
+		$this->assertSame( array( $post_id ), array_map( 'intval', wp_list_pluck( $query->comments, 'comment_post_ID' ) ) );
 	}
 
 	/**
