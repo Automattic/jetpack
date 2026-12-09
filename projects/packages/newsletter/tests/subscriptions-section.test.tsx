@@ -192,6 +192,10 @@ jest.mock( '../src/settings/sections/placement-rules-dialog', () => ( {
 	),
 } ) );
 
+jest.mock( '../src/settings/sections/term-rules-field', () => ( {
+	useRuleTaxonomies: () => [],
+} ) );
+
 import analytics from '@automattic/jetpack-analytics';
 import { isSimpleSite, isWoASite } from '@automattic/jetpack-script-data';
 import { render, screen, fireEvent } from '@testing-library/react';
