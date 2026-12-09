@@ -759,6 +759,16 @@ class PayPal_Admin_Page {
 		$table = new PayPal_Payment_Links_List_Table();
 		$table->prepare_items();
 
+		// WordPress.com turned live PayPal off. The site only learns that from this call.
+		if ( $table->api_error && 'platform_production_not_enabled' === $table->api_error->get_error_code() ) {
+			printf(
+				'<div class="notice notice-warning"><p>%s</p></div>',
+				esc_html__( 'PayPal is temporarily unavailable. Please try again later.', 'jetpack-paypal-payments' )
+			);
+			echo '</div>';
+			return;
+		}
+
 		// Error state.
 		if ( $table->api_error ) {
 			printf(
