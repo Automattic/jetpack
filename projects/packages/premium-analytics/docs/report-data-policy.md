@@ -102,7 +102,7 @@ The CSV export has no key of its own. It exports the period on screen, so `perio
 
 A provider is mounted per surface: a dashboard section, a report page, one widget. A policy reaches as far as the provider it was turned into.
 
-An inner provider replaces the outer one. The two are not merged.
+An inner provider inherits the outer scope and overrides only what it is given. One with no date limits keeps the outer ones, and one with its own replaces them whole.
 
 ## The upsell copy
 
