@@ -6,6 +6,7 @@
  */
 
 use Automattic\Jetpack\Connection\Manager;
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Waf\Brute_Force_Protection\Brute_Force_Protection;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -137,7 +138,16 @@ class WoaProtectKeyTest extends WP_UnitTestCase {
 			}
 			( new Manager() )->reset_connection_status();
 
-			wpcomsh_woa_post_process_ensure_protect_key();
+			if ( false === $token ) {
+				Constants::set_constant( 'JETPACK_BLOG_TOKEN', false );
+			}
+			try {
+				wpcomsh_woa_post_process_ensure_protect_key();
+			} finally {
+				if ( false === $token ) {
+					Constants::clear_single_constant( 'JETPACK_BLOG_TOKEN' );
+				}
+			}
 
 			$key = $requests && is_string( $result ) ? $result : $existing_key;
 			$this->assertSame( $requests, $protect::$requests, $case );
