@@ -13,6 +13,7 @@ export const LcpErrorTypeSchema = z.enum( [
 	'unknown',
 	'element-not-unique',
 	'http-error',
+	'load-failed',
 	'lcp-timeout',
 	'lcp-metric-timeout',
 ] );

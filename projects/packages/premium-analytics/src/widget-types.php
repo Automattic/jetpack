@@ -631,6 +631,16 @@ function get_detail_page_widget_types() {
 			'title'          => __( 'Top bots by type', 'jetpack-premium-analytics-pkg' ),
 			'help'           => __( 'A breakdown of this company’s bot requests by category. Expand one to see its bots.', 'jetpack-premium-analytics-pkg' ),
 		),
+		'ai-traffic/requests-by-source--post'   => array(
+			'implementation' => 'ai-traffic/requests-by-source',
+			'title'          => __( 'Requests by source', 'jetpack-premium-analytics-pkg' ),
+			'help'           => __( 'Every request this post or page received, split by who made it. These are requests, not views, so totals include bots and will be higher than its views. AI bots does not include search engine crawlers, such as Googlebot or Bingbot. They count as Other bots.', 'jetpack-premium-analytics-pkg' ),
+		),
+		'ai-traffic/top-ai-companies--post'     => array(
+			'implementation' => 'ai-traffic/top-ai-companies',
+			'title'          => __( 'Top AI companies', 'jetpack-premium-analytics-pkg' ),
+			'help'           => __( 'The AI companies whose bots were served the most requests for this post or page. Crawl requests count only the requests we served. Requests we blocked are shown separately, in red. Open a company to see its bots. Company totals include requests from the company’s search crawler, such as Googlebot or Bingbot, because the same crawl supplies its AI. Those requests are counted under Search engines in Bot activity and are not part of AI bot requests.', 'jetpack-premium-analytics-pkg' ),
+		),
 		'jpa/views-over-years--author'          => array(
 			'implementation' => 'jpa/views-over-years',
 			'title'          => __( 'All-time traffic', 'jetpack-premium-analytics-pkg' ),

@@ -10,14 +10,14 @@ namespace Automattic\Jetpack\Stats;
 /**
  * Stats access can go to any role, so a post's own stats follow who may open the post on the site.
  *
- * @since $$next-version$$
+ * @since 0.27.0
  */
 class Post_Access {
 
 	/**
 	 * Whether the current user may open a post on the site.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.27.0
 	 *
 	 * @param mixed $post The post, or whatever get_post() returned.
 	 * @return bool False for anything that is not a post.
@@ -36,7 +36,7 @@ class Post_Access {
 	 *
 	 * A post this site no longer holds passes, since its stats outlive it.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.27.0
 	 *
 	 * @param int $post_id The post ID from the request.
 	 * @return bool

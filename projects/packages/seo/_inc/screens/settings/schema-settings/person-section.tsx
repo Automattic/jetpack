@@ -2,6 +2,7 @@
 
 import { __ } from '@wordpress/i18n';
 import { Button, InputControl, Stack, Text, TextareaControl } from '@wordpress/ui';
+import ImageField from '../image-field';
 import ProfileUrlList, { hasProfileUrlErrors } from './profile-url-list';
 import styles from './style.module.scss';
 import type { SchemaSettingsForm } from '../../../data/use-schema-settings';
@@ -28,17 +29,14 @@ interface Props {
  */
 const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId } ) => {
 	const { person, personDefaults, isSaving, isPersonDirty, setPersonField, savePerson } = form;
-	const { name, description, sameAs } = person;
+	const { name, description, sameAs, image } = person;
 	const hasBlockingErrors = hasProfileUrlErrors( sameAs );
 	const saveDescriptionId = disabled ? disabledReasonId : SAVE_ERROR_ID;
 
 	return (
 		<Stack direction="column" gap="lg">
 			<Text variant="body-sm" className={ styles.muted }>
-				{ __(
-					'Tell search engines and AI who this site is about. Your Site Logo or Site Icon is used as the photo.',
-					'jetpack-seo'
-				) }
+				{ __( 'Tell search engines and AI who this site is about.', 'jetpack-seo' ) }
 			</Text>
 
 			<InputControl
@@ -66,6 +64,28 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 				value={ description }
 				onValueChange={ next => setPersonField( { description: next } ) }
 				rows={ 3 }
+				disabled={ disabled || isSaving }
+			/>
+
+			<ImageField
+				title={ __( 'Person image', 'jetpack-seo' ) }
+				label={
+					<Text variant="heading-sm" className={ styles.fieldLabel }>
+						{ __( 'Person image', 'jetpack-seo' ) }
+					</Text>
+				}
+				description={
+					<Text variant="body-sm" className={ styles.muted }>
+						{ __(
+							'A photo of you. Leave empty to use your Site Logo or Site Icon.',
+							'jetpack-seo'
+						) }
+					</Text>
+				}
+				previewAlt={ __( 'Current person image', 'jetpack-seo' ) }
+				previewWidth={ 96 }
+				image={ image }
+				onChange={ next => setPersonField( { image: next } ) }
 				disabled={ disabled || isSaving }
 			/>
 

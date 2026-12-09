@@ -210,18 +210,17 @@ class Jetpack_Boost {
 			jetpack_boost_minify_activation();
 		}
 
-		if ( ! get_option( 'jetpack_boost_page_cache_uri_keys' ) ) {
-			$home_host = Boost_Cache_Utils::get_home_host();
-			if ( false !== $home_host ) {
-				( new Boost_Cache( new File_Storage( $home_host ) ) )->delete_recursive( home_url() );
-			}
-			update_option( 'jetpack_boost_page_cache_uri_keys', 1, false );
-		}
+		delete_option( 'jetpack_boost_page_cache_uri_keys' );
 
 		$page_cache = new Module( new Page_Cache() );
 		if ( $page_cache->is_enabled() ) {
-			// Schedule the cronjob to preload the cache for Cornerstone Pages.
+			// Schedule the recurring preload first so a one-off from the purge cannot block it.
 			( new Cache_Preload() )->schedule_cornerstone_cronjob();
+		}
+
+		$home_host = Boost_Cache_Utils::get_home_host();
+		if ( false !== $home_host ) {
+			( new Boost_Cache( new File_Storage( $home_host ) ) )->delete_recursive( home_url() );
 		}
 
 		// Setup a cleanup job
