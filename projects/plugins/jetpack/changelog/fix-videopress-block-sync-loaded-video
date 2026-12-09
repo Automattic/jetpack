@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-VideoPress: Wait for a video's details to load in the VideoPress block before they can be edited, and save only the details changed in the block settings.

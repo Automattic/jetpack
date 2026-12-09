@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Firewall: Check IPv4-mapped IPv6 addresses before saving a block list that includes the current visitor.

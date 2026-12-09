@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Shortcodes: Ignore invalid values in YouTube, SlideShare, Dailymotion, SoundCloud, Facebook, and Instagram embeds.

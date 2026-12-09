@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-VideoPress: Send the video block's poster, track and video detail requests only for a valid video ID.

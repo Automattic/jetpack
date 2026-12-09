@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Search: Only search post types that are searchable when a classic or inline search is filtered by post type.

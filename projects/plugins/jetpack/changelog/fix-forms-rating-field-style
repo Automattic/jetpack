@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Forms: Keep Rating field style values inside the style attribute.

@@ -1,4 +1,0 @@
-Significance: patch
-Type: security
-
-MailPoet and Hostinger Reach: Only use the list a form picks when an administrator authored the form; otherwise subscribe to the default list.

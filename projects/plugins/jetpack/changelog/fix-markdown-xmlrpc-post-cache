@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Markdown: Stop XML-RPC requests from changing how Markdown posts display to visitors.

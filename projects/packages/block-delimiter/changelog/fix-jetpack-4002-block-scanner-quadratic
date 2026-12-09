@@ -1,4 +1,0 @@
-Significance: patch
-Type: security
-
-Keep block scanning fast on long posts with malformed comments, and only match block delimiters that are a single HTML comment.

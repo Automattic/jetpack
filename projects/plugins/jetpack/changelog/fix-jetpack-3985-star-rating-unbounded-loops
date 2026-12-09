@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Star Rating block: Cap the highest rating at 10 and keep the rating within it, so very large values can no longer stop a post from loading.

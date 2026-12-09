@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Shortcode Embeds: Keep text around incomplete embed codes, and improve how Google Maps, Google Docs, Getty Images, and SmartFrame embed codes are matched.
