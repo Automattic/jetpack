@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\PremiumAnalytics;
 
+require_once __DIR__ . '/class-report-data-policy.php';
+
 /**
  * Describes one report page registered with the dashboard: its identity, its controls and
  * the widgets of each section.
@@ -91,6 +93,23 @@ abstract class Report_Page {
 	 * @var callable|bool|null
 	 */
 	protected $is_available = null;
+
+	/**
+	 * What the data of the page's reports allows: a report data policy, a callable returning
+	 * one, or null for no limit.
+	 *
+	 * @since $$next-version$$
+	 * @var array|callable|null
+	 */
+	protected $data_policy = null;
+
+	/**
+	 * The copy beside what the policy locks, by dimension, or a callable returning it.
+	 *
+	 * @since $$next-version$$
+	 * @var array|callable|null
+	 */
+	protected $upsell = null;
 
 	/**
 	 * Default layout of a page with one section: widget instances, or a callable returning them.
@@ -183,6 +202,28 @@ abstract class Report_Page {
 	}
 
 	/**
+	 * The page's report data policy, resolved for this request.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return array|null The policy the client reads, or null when the page sets no limit.
+	 */
+	public function get_data_policy() {
+		return Report_Data_Policy::resolve( $this->data_policy, $this );
+	}
+
+	/**
+	 * The copy beside what the page's policy locks, resolved for this request.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return array|null The copy by dimension, or null when there is none.
+	 */
+	public function get_upsell() {
+		return Report_Data_Policy::resolve_upsell( $this->upsell, $this );
+	}
+
+	/**
 	 * The page's default layout, or one inner section's, run through the default-layout filter.
 	 *
 	 * @param string|null $section_slug Inner section, or null for a page with one section.
@@ -243,6 +284,8 @@ abstract class Report_Page {
 			'icon'              => $this->icon,
 			'controls'          => $this->controls,
 			'preferences_scope' => $this->preferences_scope,
+			'data_policy'       => $this->get_data_policy(),
+			'upsell'            => $this->get_upsell(),
 			'default_layout'    => empty( $this->sections ) ? $this->get_default_layout() : array(),
 			'sections'          => $this->get_sections(),
 		);
@@ -306,6 +349,14 @@ abstract class Report_Page {
 
 		if ( array_key_exists( 'is_available', $args ) ) {
 			$this->is_available = $args['is_available'];
+		}
+
+		if ( array_key_exists( 'data_policy', $args ) ) {
+			$this->data_policy = $args['data_policy'];
+		}
+
+		if ( array_key_exists( 'upsell', $args ) ) {
+			$this->upsell = $args['upsell'];
 		}
 
 		if ( array_key_exists( 'default_layout', $args ) ) {

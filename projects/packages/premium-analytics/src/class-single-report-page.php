@@ -122,6 +122,8 @@ class Single_Report_Page extends Report_Page {
 			'controls'          => $this->controls,
 			'reports_page'      => $this->reports_page,
 			'preferences_scope' => $this->preferences_scope,
+			'data_policy'       => $this->get_data_policy(),
+			'upsell'            => $this->get_upsell(),
 			'default_layout'    => empty( $this->sections ) ? $this->get_default_layout() : array(),
 			'sections'          => $this->get_sections(),
 		);

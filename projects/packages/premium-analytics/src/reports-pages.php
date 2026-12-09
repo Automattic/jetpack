@@ -112,6 +112,8 @@ function get_reports_page_schema() {
 			'icon'              => array( 'type' => array( 'string', 'null' ) ),
 			'controls'          => Report_Page::get_controls_schema(),
 			'preferences_scope' => array( 'type' => 'string' ),
+			'data_policy'       => Report_Data_Policy::get_schema(),
+			'upsell'            => Report_Data_Policy::get_upsell_schema(),
 			'default_layout'    => $layout,
 			'sections'          => array(
 				'type'  => 'array',
