@@ -42,6 +42,17 @@ jest.mock( '../../src/paypal-payment-buttons/utils/toast', () => ( {
 	toast: ( ...args ) => mockToast( ...args ),
 } ) );
 
+// What editor.js needs to load, for the save sync it registers.
+jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( { hasFeatureFlag: () => true } ) );
+jest.mock( '../../src/block/register-jetpack-block', () => ( {
+	registerJetpackBlockFromMetadata: jest.fn(),
+} ) );
+jest.mock( '../../src/paypal-payment-buttons/edit', () => ( {
+	__esModule: true,
+	default: () => null,
+	API_MANAGED_BUTTONS_FLAG: 'paypal-payments-api-managed-buttons',
+} ) );
+
 // What the stub stores answer with. Set per test.
 const blocks = new Map();
 let savedContent = '';
@@ -653,6 +664,31 @@ describe( 'registerSaveSync', () => {
 				expect( recordEvent ).not.toHaveBeenCalled();
 			} );
 		} );
+	} );
+} );
+
+describe( 'the save sync editor.js registers', () => {
+	it( 'stops sending to PayPal once PayPal is unavailable', async () => {
+		require( '../../src/paypal-payment-buttons/editor' );
+		const [ middleware ] = apiFetch.use.mock.calls[ 0 ];
+		const [ , , callback ] = addFilter.mock.calls.find(
+			( [ hook ] ) => 'editor.preSavePost' === hook
+		);
+		blocks.set( 'a', payPalBlock( 'a', 'PLB-A1' ) );
+		recordPaymentRead( 'a', 'PLB-A1' );
+		const edits = { content: blockComment( 'PLB-A1' ) };
+
+		await callback( edits, {} );
+		expect( apiFetch ).toHaveBeenCalled();
+		apiFetch.mockClear();
+
+		const refusal = { code: 'platform_production_not_enabled', data: { status: 403 } };
+		await expect(
+			middleware( { path: `${ API_BASE }/buttons/PLB-A1` }, () => Promise.reject( refusal ) )
+		).rejects.toBe( refusal );
+		await callback( edits, {} );
+
+		expect( apiFetch ).not.toHaveBeenCalled();
 	} );
 } );
 

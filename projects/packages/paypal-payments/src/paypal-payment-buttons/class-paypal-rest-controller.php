@@ -2004,6 +2004,11 @@ class PayPal_REST_Controller {
 			);
 		}
 
+		// WordPress.com's own error code, for the editor.
+		if ( ! empty( $data['platform_error_code'] ) ) {
+			$rest_data['platform_error_code'] = $data['platform_error_code'];
+		}
+
 		return new WP_Error(
 			$error->get_error_code(),
 			$error->get_error_message(),

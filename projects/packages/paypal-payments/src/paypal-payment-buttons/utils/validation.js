@@ -643,6 +643,18 @@ export function isNotFound( err ) {
 	);
 }
 
+const PAYPAL_UNAVAILABLE = 'platform_production_not_enabled';
+
+/**
+ * Whether an API error says WordPress.com has turned live PayPal off.
+ *
+ * @param {object} err - The apiFetch error.
+ * @return {boolean} True for the refusal, directly or as the platform error code.
+ */
+export function isPayPalUnavailable( err ) {
+	return err?.code === PAYPAL_UNAVAILABLE || err?.data?.platform_error_code === PAYPAL_UNAVAILABLE;
+}
+
 /**
  * Whether an API error says this user may not manage PayPal on the site.
  *
