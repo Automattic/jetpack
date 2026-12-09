@@ -73,24 +73,6 @@ class Admin_Bar {
 	 * @return void
 	 */
 	public static function init() {
-		self::register_feature_flag();
-
-		add_action( 'admin_bar_menu', array( __CLASS__, 'maybe_add_chart_node' ), 100 );
-		add_action( 'admin_bar_init', array( __CLASS__, 'maybe_add_chart' ) );
-		add_action( 'wp_before_admin_bar_render', array( __CLASS__, 'add_site_menu_link' ) );
-		add_action( 'admin_init', array( __CLASS__, 'maybe_serve_chart' ), 1 );
-		add_action( 'admin_post_' . self::CHART_ACTION, array( __CLASS__, 'serve_chart' ) );
-		add_filter( 'pre_option_db_version', array( __CLASS__, 'ignore_db_version' ) );
-	}
-
-	/**
-	 * Register the 7-day chart flag, also for WordPress.com, which never runs the Stats module that calls init().
-	 *
-	 * @since $$next-version$$
-	 *
-	 * @return void
-	 */
-	public static function register_feature_flag() {
 		Feature_Flags::register(
 			self::SEVEN_DAY_CHART_FLAG,
 			array(
@@ -99,6 +81,13 @@ class Admin_Bar {
 				'owner'       => 'jetpack-stats',
 			)
 		);
+
+		add_action( 'admin_bar_menu', array( __CLASS__, 'maybe_add_chart_node' ), 100 );
+		add_action( 'admin_bar_init', array( __CLASS__, 'maybe_add_chart' ) );
+		add_action( 'wp_before_admin_bar_render', array( __CLASS__, 'add_site_menu_link' ) );
+		add_action( 'admin_init', array( __CLASS__, 'maybe_serve_chart' ), 1 );
+		add_action( 'admin_post_' . self::CHART_ACTION, array( __CLASS__, 'serve_chart' ) );
+		add_filter( 'pre_option_db_version', array( __CLASS__, 'ignore_db_version' ) );
 	}
 
 	/**

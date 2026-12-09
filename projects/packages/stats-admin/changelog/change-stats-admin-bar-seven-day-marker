@@ -1,4 +1,4 @@
 Significance: patch
 Type: added
 
-Admin bar: Mark the 7-day chart in the admin bar data, so the WordPress.com toolbar can show the same chart, and let WordPress.com register its feature flag.
+Admin bar: Mark the 7-day chart in the admin bar data, so the WordPress.com toolbar can show the same chart.
