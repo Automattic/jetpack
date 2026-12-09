@@ -77,11 +77,10 @@ function health_check() {
 			return 0
 		else
 			log "Attempt $attempt of $max_attempts failed: HTTP $http_code (curl exit: $curl_exit_code)"
-			# Cloudflare explains some failures in the body:
+			# Cloudflare sometimes provides an additional error code in the body:
 			# https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/
-			# Truncate to an arbitrary number just in case.
-			if [[ "$http_code" == [45]* && -n "$body" ]]; then
-				log "  Response: ${body:0:300}"
+			if [[ "$http_code" == [45]* && "$body" =~ errorCode:\ ([0-9]+) ]]; then
+				log "  Cloudflare error ${BASH_REMATCH[1]} (HTTP $http_code)"
 			fi
 
 			case $curl_exit_code in
