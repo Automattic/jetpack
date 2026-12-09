@@ -109,6 +109,15 @@ class Boost_Cache_Test extends TestCase {
 		$request->method( 'get_parameters' )->willReturn( array() );
 		$storage = $this->createMock( Storage::class );
 		$storage->expects( $writes ? $this->once() : $this->never() )->method( 'write' );
+		$storage->expects( $writes ? $this->never() : $this->once() )
+			->method( 'clear' )
+			->with(
+				'/page/',
+				array(
+					'rebuild'    => false,
+					'parameters' => array(),
+				)
+			);
 
 		$cache = ( new \ReflectionClass( Boost_Cache::class ) )->newInstanceWithoutConstructor();
 		$cache->init_do_cache();

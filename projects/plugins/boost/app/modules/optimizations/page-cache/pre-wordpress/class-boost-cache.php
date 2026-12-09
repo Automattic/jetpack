@@ -253,6 +253,14 @@ class Boost_Cache {
 
 			if ( ! $this->is_allowed_host() ) {
 				Logger::debug( 'Request host is not the site\'s host, not caching' );
+				// serve_cached() may have restored an old rebuild file that nothing will replace.
+				$this->storage->clear(
+					$this->request->get_uri(),
+					array(
+						'rebuild'    => false,
+						'parameters' => $this->request->get_parameters(),
+					)
+				);
 				return $buffer;
 			}
 
@@ -280,6 +288,7 @@ class Boost_Cache {
 
 		/**
 		 * Filters the hosts whose pages may be written to the cache, such as aliases of the site's domain.
+		 * Cache clears only reach the host they run on, so pages cached for other hosts update when they expire.
 		 *
 		 * @since $$next-version$$
 		 *
