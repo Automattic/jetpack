@@ -2,7 +2,7 @@ import { getScriptData } from '@automattic/jetpack-script-data';
 import { isChunkLoadError, recoverFromChunkLoad } from './chunk-recovery';
 import { findDashboardFrame, namesDashboardOrigin } from './dashboard-frame';
 import { detectDomInterference } from './dom-interference';
-import { isRaisedInExtension } from './extension-frame';
+import { hasExtensionFrame, isRaisedInExtension } from './extension-frame';
 import { maskEmails } from './mask-emails';
 import { redactQuery, routePathname, stripUrlCredentials } from './redact-query';
 import type { DashboardFrame } from './dashboard-frame';
@@ -285,6 +285,7 @@ function buildPayload(
 	const tags = [
 		...( chunkLoad ? [ 'chunk-load' ] : [] ),
 		...( domInterference ? [ 'dom-interference' ] : [] ),
+		...( hasExtensionFrame( stack ) ? [ 'browser-extension' ] : [] ),
 	];
 
 	return {

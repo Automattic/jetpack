@@ -546,10 +546,19 @@ describe( 'reportError', () => {
 		expect( sentPayload() ).not.toHaveProperty( 'tags' );
 	} );
 
-	it( 'reports another error an extension raised above our frames', () => {
+	it( 'reports and tags another error an extension raised above our frames', () => {
 		reportError( extensionFetchError( 'x is not a function' ), 'unhandledrejection' );
 
-		expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+		expect( sentPayload().tags ).toEqual( [ 'browser-extension' ] );
+	} );
+
+	it( 'tags a fetch rejection of ours with an extension frame further down the stack', () => {
+		const error = dashboardError( 'Failed to fetch' );
+		error.stack += '\n    at run (chrome-extension://abcdefghijklmnop/content.js:1:1)';
+
+		reportError( error, 'unhandledrejection' );
+
+		expect( sentPayload().tags ).toEqual( [ 'browser-extension' ] );
 	} );
 
 	it( 'does not report the failure of its own request when that comes back as a rejection', async () => {
