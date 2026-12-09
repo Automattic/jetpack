@@ -24,7 +24,7 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 	const BLOG_TOKEN = 'blogkey.blogsecret0123456789';
 
 	/**
-	 * Saved $_SERVER and $_GET.
+	 * Saved superglobals.
 	 *
 	 * @var array
 	 */
@@ -55,6 +55,8 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 		remove_all_filters( 'a8c_show_coming_soon_page' );
 		remove_all_filters( 'determine_current_user' );
 		remove_all_filters( 'wp_redirect' );
+		remove_all_filters( 'home_url' );
+		remove_all_filters( 'site_url' );
 		remove_all_actions( 'send_headers' );
 		remove_all_actions( 'wp_head' );
 		remove_all_actions( 'wp_footer' );
@@ -194,7 +196,9 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function test_plain_request_hooks_nothing() {
 		unset( $_SERVER['HTTP_SEC_FETCH_DEST'] );
+		$_SERVER['HTTP_COOKIE'] = 'a=1;b=2';
 		$this->request( '/about/' );
+		$this->assertSame( 'a=1;b=2', $_SERVER['HTTP_COOKIE'] );
 		$this->assertFalse( has_filter( 'a8c_show_coming_soon_page' ) );
 		$this->assertFalse( has_filter( 'determine_current_user', '__return_zero' ) );
 		$this->assertFalse( has_action( 'send_headers', array( View_Token_Request::class, 'clear_cookie' ) ) );
@@ -347,6 +351,58 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 			),
 			'no metadata'        => array( array(), false, false ),
 		);
+	}
+
+	/**
+	 * A valid URL token goes into a cookie scripts can't read and other sites' frames don't share; a refused cookie is
+	 * cleared; nothing else touches the cookie.
+	 *
+	 * @param string $carrier  Where the token comes from: 'url' or 'cookie'.
+	 * @param bool   $valid    Whether the token is valid.
+	 * @param string $expected Set-Cookie line, or '' for none.
+	 * @dataProvider provide_response_cookies
+	 */
+	#[DataProvider( 'provide_response_cookies' )]
+	public function test_response_cookie( string $carrier, bool $valid, string $expected ) {
+		$token = self::mint( $valid ? 0 : time() - 1 );
+		if ( 'cookie' === $carrier ) {
+			$_COOKIE[ View_Token_Request::COOKIE ] = $token;
+			$_SERVER['HTTP_SEC_FETCH_SITE']        = 'same-origin';
+			$this->request( '/about/' );
+		} else {
+			$this->request( '/about/?wpcom_view_token=' . $token );
+		}
+		$this->assertSame( $valid, View_Token_Request::is_valid() );
+		$this->assertSame(
+			str_replace( 'TOKEN', $token, $expected ),
+			preg_replace( '/Max-Age=(8[5-9]\d|900);/', 'Max-Age=LIFE;', View_Token_Request::response_cookie() )
+		);
+	}
+
+	/**
+	 * Token carriers and the cookie each response sets.
+	 *
+	 * @return array
+	 */
+	public static function provide_response_cookies(): array {
+		$attributes = 'Path=/; HttpOnly; Secure; SameSite=None; Partitioned';
+		return array(
+			'valid, from the URL'      => array( 'url', true, 'Set-Cookie: wp_view_token=TOKEN; Max-Age=LIFE; ' . $attributes ),
+			'refused, from the URL'    => array( 'url', false, '' ),
+			'valid, from the cookie'   => array( 'cookie', true, '' ),
+			'refused, from the cookie' => array( 'cookie', false, 'Set-Cookie: wp_view_token=; Max-Age=0; ' . $attributes ),
+		);
+	}
+
+	/**
+	 * Links stay on the host the frame loaded, without the default port, and another blog's links are left alone.
+	 */
+	public function test_links_stay_on_the_frame_host() {
+		update_option( 'home', 'https://example.com' );
+		$_SERVER['HTTP_HOST'] = 'example.wpcomstaging.com:443';
+		$this->request( '/?wpcom_view_token=' . self::mint() );
+		$this->assertSame( 'https://example.wpcomstaging.com/about/', home_url( '/about/' ) );
+		$this->assertSame( 'https://other.example/about/', View_Token_Request::filter_url( 'https://other.example/about/', '', null, 99 ) );
 	}
 
 	/**
@@ -553,12 +609,27 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 				),
 			),
 			'unusable integrity'  => array( $url, 'md5-abc', array() ),
+			'ends a directive'    => array( $url . ';x', 'sha384-abc=', array() ),
+			'ends a policy'       => array( $url . ',x', 'sha384-abc=', array() ),
 			'a hash with garbage' => array( $url, 'sha384-abc "onload', array() ),
 		);
 	}
 
 	/**
-	 * The inspector's origin goes into the directive that governs script elements.
+	 * The page's policy allows the inspector's own path, not everything its host serves.
+	 */
+	public function test_inspector_source_is_the_script_path() {
+		$this->assertSame( '', View_Token_Request::inspector_source() );
+		add_filter( 'wpcom_view_token_inspector_url', static fn () => 'https://S0.wp.com/view-token/inspector-v1.js?ver=2' );
+		add_filter( 'wpcom_view_token_inspector_integrity', static fn () => 'sha384-abc=' );
+		$source = View_Token_Request::inspector_source();
+		remove_all_filters( 'wpcom_view_token_inspector_url' );
+		remove_all_filters( 'wpcom_view_token_inspector_integrity' );
+		$this->assertSame( 'https://s0.wp.com/view-token/inspector-v1.js', $source );
+	}
+
+	/**
+	 * The inspector's source goes into the directive that governs script elements.
 	 *
 	 * @param string   $policy   Site's policy.
 	 * @param string[] $expected Policies to send.

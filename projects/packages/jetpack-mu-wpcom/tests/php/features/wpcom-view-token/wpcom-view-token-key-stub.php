@@ -6,12 +6,13 @@
  */
 
 /**
- * Test key: the same derivation as an Atomic site, from a fixed secret.
+ * Test key: the same derivation as an Atomic site, from the secret a test sets, or '' when it sets none.
  *
  * @param int $blog_id Blog ID.
  * @return string
  */
 function wpcom_view_token_key( $blog_id ) {
 	unset( $blog_id );
-	return hash_hmac( 'sha256', 'wpcom-view-token:v1', 'simple-secret', true );
+	$secret = $GLOBALS['wpcom_view_token_test_secret'] ?? '';
+	return is_string( $secret ) && '' !== $secret ? hash_hmac( 'sha256', 'wpcom-view-token:v1', $secret, true ) : '';
 }

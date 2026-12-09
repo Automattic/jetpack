@@ -211,6 +211,13 @@
 		return url;
 	};
 
+	// Whether a link or form with this target attribute (null when it has none) opens in this frame.
+	const opensHere = declared => {
+		const base = document.querySelector( 'base[target]' );
+		const target = declared !== null ? declared : ( base && base.getAttribute( 'target' ) ) || '';
+		return [ '', '_self' ].includes( target.trim().toLowerCase() );
+	};
+
 	document.addEventListener(
 		'click',
 		event => {
@@ -238,7 +245,9 @@
 			if ( url.protocol !== 'http:' && url.protocol !== 'https:' ) {
 				return;
 			}
-			if ( url.origin === location.origin && ! isExcludedUrl( url ) ) {
+			// A link that opens a tab or another frame goes to the app, as another site's does.
+			const inFrame = opensHere( link.getAttribute( 'target' ) );
+			if ( inFrame && url.origin === location.origin && ! isExcludedUrl( url ) ) {
 				if ( url.pathname === location.pathname && url.search === location.search && url.hash ) {
 					return;
 				}
@@ -281,14 +290,7 @@
 				? submitter.getAttribute( 'form' + name )
 				: form.getAttribute( name );
 		const submitterAction = submitter ? submitter.getAttribute( 'formaction' ) : null;
-		const base = document.querySelector( 'base[target]' );
-		const declaredTarget = effective( 'target' );
-		const target = (
-			declaredTarget !== null ? declaredTarget : ( base && base.getAttribute( 'target' ) ) || ''
-		)
-			.trim()
-			.toLowerCase();
-		if ( target && target !== '_self' ) {
+		if ( ! opensHere( effective( 'target' ) ) ) {
 			return;
 		}
 		let action;

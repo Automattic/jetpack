@@ -37,6 +37,7 @@ class View_Token_Test extends \WorDBless\BaseTestCase {
 	public function tear_down() {
 		Constants::clear_constants();
 		Jetpack_Options::delete_option( 'blog_token' );
+		unset( $GLOBALS['wpcom_view_token_test_secret'] );
 		parent::tear_down();
 	}
 
@@ -116,10 +117,11 @@ class View_Token_Test extends \WorDBless\BaseTestCase {
 	 * On Simple, the key comes from WordPress.com, never from a Jetpack blog token.
 	 */
 	public function test_simple_uses_wpcom_key() {
+		require_once __DIR__ . '/wpcom-view-token-key-stub.php';
 		Constants::set_constant( 'IS_WPCOM', true );
 		$this->assertSame( 'no_key', View_Token::validate( self::mint(), self::BLOG_ID, self::NOW )->get_error_code() );
 
-		require_once __DIR__ . '/wpcom-view-token-key-stub.php';
+		$GLOBALS['wpcom_view_token_test_secret'] = 'simple-secret';
 		$this->assertIsArray( View_Token::validate( self::mint( array(), 'simple-secret' ), self::BLOG_ID, self::NOW ) );
 		$this->assertSame( 'bad_signature', View_Token::validate( self::mint(), self::BLOG_ID, self::NOW )->get_error_code() );
 	}

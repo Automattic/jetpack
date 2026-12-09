@@ -48,7 +48,7 @@ class View_Token_Frame_Script {
 	}
 
 	/**
-	 * Lightweight WordPress page context for valid-token previews, used by future click-to-edit / annotation tools.
+	 * What a valid-token page shows, for the app: the post, its type and whether the theme is a block theme.
 	 *
 	 * @return array{postId: int|null, postType: string|null, isBlockTheme: bool}|null
 	 */
