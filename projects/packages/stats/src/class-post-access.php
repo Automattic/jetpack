@@ -34,6 +34,15 @@ class Post_Access {
 	);
 
 	/**
+	 * Keys of the WPCOM stats lists that name pages by URL, such as the pages a video played on, with
+	 * each row's URL field, or '' for a list of bare URLs.
+	 */
+	const PAGE_URL_LISTS = array(
+		'pages'        => '',
+		'pages_detail' => 'url',
+	);
+
+	/**
 	 * Whether the current user may open a post on the site.
 	 *
 	 * @since $$next-version$$
@@ -133,6 +142,17 @@ class Post_Access {
 				$field = self::POST_ENTRIES[ $key ];
 				$id    = is_object( $value ) ? $value->$field ?? 0 : ( is_array( $value ) ? $value[ $field ] ?? 0 : 0 );
 				$value = is_scalar( $id ) && self::can_view_post_stats( (int) $id ) ? $value : null;
+			} elseif ( isset( self::PAGE_URL_LISTS[ $key ] ) && is_array( $value ) && array_values( $value ) === $value ) {
+				$field = self::PAGE_URL_LISTS[ $key ];
+				$value = array_values(
+					array_filter(
+						$value,
+						static function ( $row ) use ( $field ) {
+							$url = '' === $field ? $row : ( is_object( $row ) ? $row->$field ?? null : ( is_array( $row ) ? $row[ $field ] ?? null : null ) );
+							return self::can_view_page_url( $url );
+						}
+					)
+				);
 			}
 			$value = self::remove_hidden_posts( $value );
 			if ( is_object( $copy ) ) {
@@ -143,6 +163,34 @@ class Post_Access {
 		}
 
 		return $copy;
+	}
+
+	/**
+	 * Whether the current user may see a page URL that WPCOM recorded, such as where a video played.
+	 *
+	 * @param mixed $url The URL.
+	 * @return bool True for anything off this site and for the home page.
+	 */
+	private static function can_view_page_url( $url ): bool {
+		if ( ! is_string( $url ) ) {
+			return true;
+		}
+
+		$host      = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		$home_host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		if ( '' === $host || preg_replace( '/^www\./', '', $host ) !== preg_replace( '/^www\./', '', $home_host ) ) {
+			return true;
+		}
+
+		$is_home = untrailingslashit( (string) wp_parse_url( $url, PHP_URL_PATH ) ) === untrailingslashit( (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
+		if ( $is_home && null === wp_parse_url( $url, PHP_URL_QUERY ) ) {
+			return true;
+		}
+
+		// url_to_postid() reads as the current user, so a private post resolves to 0 just like an unknown path.
+		$post_id = url_to_postid( $url );
+
+		return $post_id > 0 ? self::can_view_post_stats( $post_id ) : current_user_can( 'edit_others_posts' );
 	}
 
 	/**

@@ -172,6 +172,63 @@ class Post_Access_Test extends StatsBaseTestCase {
 	}
 
 	/**
+	 * Data provider for test_remove_hidden_posts_drops_page_urls_the_user_may_not_open.
+	 *
+	 * @return array
+	 */
+	public static function provide_page_url_readers(): array {
+		return array(
+			'subscriber' => array( 'subscriber', array( 'home', 'elsewhere', 'public' ) ),
+			'editor'     => array( 'editor', array( 'home', 'elsewhere', 'public', 'private', 'pretty' ) ),
+		);
+	}
+
+	/**
+	 * Pages a video played on lose the on-site URLs the user cannot open, including ones that resolve to no post.
+	 *
+	 * @dataProvider provide_page_url_readers
+	 *
+	 * @param string   $role Role of the current user.
+	 * @param string[] $kept Names of the URLs that stay.
+	 */
+	#[DataProvider( 'provide_page_url_readers' )]
+	public function test_remove_hidden_posts_drops_page_urls_the_user_may_not_open( string $role, array $kept ) {
+		$public  = $this->post_for( $role, 'publish' );
+		$private = wp_insert_post(
+			array(
+				'post_title'  => 'Secret',
+				'post_status' => 'private',
+				'post_author' => get_user_by( 'login', 'post_access_author' )->ID,
+			)
+		);
+		$urls    = array(
+			'home'      => home_url( '/' ),
+			'elsewhere' => 'https://elsewhere.example/watch/',
+			'public'    => home_url( '/?p=' . $public ),
+			'private'   => home_url( '/?p=' . $private ),
+			'pretty'    => home_url( '/2026/12/09/secret/' ),
+		);
+		$data    = array(
+			'pages'        => array_values( $urls ),
+			'pages_detail' => array_map(
+				static function ( $url ) {
+					return array(
+						'url'     => $url,
+						'post_id' => null,
+					);
+				},
+				array_values( $urls )
+			),
+		);
+
+		$filtered = Post_Access::remove_hidden_posts( $data );
+		$expected = array_values( array_intersect_key( $urls, array_flip( $kept ) ) );
+
+		$this->assertSame( $expected, $filtered['pages'] );
+		$this->assertSame( $expected, array_column( $filtered['pages_detail'], 'url' ) );
+	}
+
+	/**
 	 * Post lists lose the rows the user may not open, at any depth and in either decoded form.
 	 */
 	public function test_remove_hidden_posts() {
