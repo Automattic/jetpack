@@ -581,68 +581,14 @@ class View_Token_Request {
 	}
 
 	/**
-	 * Server-pinned external inspector script config, or empty array when disabled.
-	 * Only allowlisted WordPress.com static asset origins are accepted.
-	 *
-	 * @return array{url?: string, integrity?: string}
-	 */
-	public static function inspector_script(): array {
-		/**
-		 * Filters the optional WPCOM-hosted inspector bundle URL lazy-loaded on demand by frame.js.
-		 *
-		 * @since $$next-version$$
-		 *
-		 * @param string $url HTTPS URL on an allowlisted WPCOM static asset host, or '' when disabled.
-		 */
-		$url = (string) apply_filters( 'wpcom_view_token_inspector_url', '' );
-		// The path goes into the page's policy, so nothing that ends a source, a directive or a policy.
-		if ( ! preg_match( '#^https://(s0\.wp\.com|widgets\.wp\.com)/[^\s"\'<>;,]+$#iD', $url ) ) {
-			return array();
-		}
-		/**
-		 * Filters the optional SRI integrity hash for the external inspector script.
-		 *
-		 * @since $$next-version$$
-		 *
-		 * @param string $integrity SRI integrity value (e.g. sha384-...). Required: without it the inspector stays off.
-		 */
-		$integrity = (string) apply_filters( 'wpcom_view_token_inspector_integrity', '' );
-		$integrity = trim( (string) preg_replace( '/\s+/', ' ', $integrity ) );
-		// The script runs on the owner's page, so it never loads without a hash to check it against.
-		$hash = '(?:sha256|sha384|sha512)-[A-Za-z0-9+\/]+=*';
-		if ( ! preg_match( '/^' . $hash . '(?: ' . $hash . ')*$/D', $integrity ) ) {
-			return array();
-		}
-		return array(
-			'url'       => $url,
-			'integrity' => $integrity,
-		);
-	}
-
-	/**
-	 * CSP source for the inspector script: its own path, not everything its host serves. '' when disabled.
-	 *
-	 * @return string
-	 */
-	public static function inspector_source(): string {
-		$parts = wp_parse_url( self::inspector_script()['url'] ?? '' );
-		if ( ! is_array( $parts ) || empty( $parts['host'] ) || empty( $parts['path'] ) ) {
-			return '';
-		}
-		return 'https://' . strtolower( $parts['host'] ) . $parts['path'];
-	}
-
-	/**
 	 * Adds our ancestors to every enforced policy's frame-ancestors, or a directive when none has one.
 	 * A second policy would be enforced alongside the site's, so it could only narrow framing, never widen it.
-	 * When an inspector script source is given, also allows it for script elements in every policy that limits them.
 	 *
-	 * @param string[] $header_lines  Outgoing headers, as headers_list() returns them.
-	 * @param string[] $ancestors     Sources to allow.
-	 * @param string   $script_source Optional https:// source for the lazy-loaded inspector script.
+	 * @param string[] $header_lines Outgoing headers, as headers_list() returns them.
+	 * @param string[] $ancestors    Sources to allow.
 	 * @return string[] Content-Security-Policy values to send in place of the current ones.
 	 */
-	public static function merge_csp( array $header_lines, array $ancestors, string $script_source = '' ): array {
+	public static function merge_csp( array $header_lines, array $ancestors ): array {
 		$policies = array();
 		$merged   = false;
 		foreach ( $header_lines as $line ) {
@@ -666,9 +612,6 @@ class View_Token_Request {
 						$merged           = true;
 					}
 				}
-				if ( '' !== $script_source ) {
-					$directives = self::allow_script_source( $directives, $script_source );
-				}
 				$policy = implode( '; ', array_filter( $directives, 'strlen' ) );
 				if ( '' !== $policy ) {
 					$policies[] = $policy;
@@ -682,39 +625,6 @@ class View_Token_Request {
 	}
 
 	/**
-	 * Allows a source for script elements only, in a script-src-elem copied from the directive that applies to them.
-	 * Widening script-src or default-src would also open workers, inline handlers, fetches and the rest.
-	 *
-	 * @param string[] $directives    One policy's directives.
-	 * @param string   $script_source https:// source to allow.
-	 * @return string[]
-	 */
-	private static function allow_script_source( array $directives, string $script_source ): array {
-		foreach ( array( 'script-src-elem', 'script-src', 'default-src' ) as $name ) {
-			foreach ( $directives as $i => $directive ) {
-				if ( ! preg_match( '/^' . $name . '(\s|$)/i', $directive ) ) {
-					continue;
-				}
-				$sources = preg_split( '/\s+/', trim( substr( $directive, strlen( $name ) ) ), -1, PREG_SPLIT_NO_EMPTY );
-				$sources = array_filter(
-					$sources,
-					function ( $source ) {
-						return "'none'" !== strtolower( $source );
-					}
-				);
-				$elem    = 'script-src-elem ' . implode( ' ', array_unique( array_merge( $sources, array( $script_source ) ) ) );
-				if ( 'script-src-elem' === $name ) {
-					$directives[ $i ] = $elem;
-				} else {
-					$directives[] = $elem;
-				}
-				return $directives;
-			}
-		}
-		return $directives;
-	}
-
-	/**
 	 * Drops X-Frame-Options and merges our frame-ancestors into the outgoing policies.
 	 */
 	public static function merge_frame_headers(): void {
@@ -722,7 +632,7 @@ class View_Token_Request {
 			return;
 		}
 		header_remove( 'X-Frame-Options' );
-		$policies = self::merge_csp( headers_list(), self::frame_ancestors(), self::inspector_source() );
+		$policies = self::merge_csp( headers_list(), self::frame_ancestors() );
 		header_remove( 'Content-Security-Policy' );
 		foreach ( $policies as $policy ) {
 			header( 'Content-Security-Policy: ' . $policy, false );

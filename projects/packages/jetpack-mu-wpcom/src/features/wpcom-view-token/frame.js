@@ -80,55 +80,9 @@
 	};
 
 	const PROTOCOL_VERSION = 1;
-	const inspectorConfig =
-		config.state === 'valid' &&
-		config.inspector &&
-		typeof config.inspector.url === 'string' &&
-		config.inspector.url &&
-		typeof config.inspector.integrity === 'string' &&
-		config.inspector.integrity
-			? config.inspector
-			: null;
-	const capabilities = inspectorConfig
-		? [ 'navigate', 'reload', 'inspector' ]
-		: [ 'navigate', 'reload' ];
+	const capabilities = [ 'navigate', 'reload' ];
 	const SCROLL_KEY = 'wpcom-view-scroll:' + location.pathname + location.search;
 	let reloadHandler = null;
-	let inspectorLoaded = false;
-	const inspectorListeners = [];
-
-	let bridgeInstalled = false;
-	const ensureInspectorBridge = () => {
-		// A closure flag, as an element with id="__wpcomViewBridge" would make the global look installed.
-		if ( bridgeInstalled ) {
-			return;
-		}
-		bridgeInstalled = true;
-		Object.defineProperty( window, '__wpcomViewBridge', {
-			value: Object.freeze( {
-				post: payload => post( { type: 'inspector', payload } ),
-				onMessage: listener => {
-					if ( typeof listener === 'function' ) {
-						inspectorListeners.push( listener );
-					}
-				},
-			} ),
-		} );
-	};
-
-	const loadInspector = () => {
-		if ( inspectorLoaded || ! inspectorConfig ) {
-			return;
-		}
-		inspectorLoaded = true;
-		ensureInspectorBridge();
-		const script = document.createElement( 'script' );
-		script.src = inspectorConfig.url;
-		script.crossOrigin = 'anonymous';
-		script.async = true;
-		script.integrity = inspectorConfig.integrity;
-		( document.head || document.documentElement ).appendChild( script );
-	};
 
 	// On tokenless/invalid frames there is no frame-ancestors CSP, so wait for an allowlisted host's init
 	// instead of broadcasting ready to arbitrary framing sites.
@@ -174,16 +128,6 @@
 			token = data.token;
 		} else if ( data.type === 'reload' && reloadHandler ) {
 			reloadHandler( data.preserveScroll !== false );
-		} else if ( data.type === 'load-inspector' ) {
-			loadInspector();
-		} else if ( data.type === 'inspector' ) {
-			inspectorListeners.forEach( listener => {
-				try {
-					listener( data.payload );
-				} catch {
-					// Keep bridge resilient to inspector listener errors.
-				}
-			} );
 		}
 	} );
 

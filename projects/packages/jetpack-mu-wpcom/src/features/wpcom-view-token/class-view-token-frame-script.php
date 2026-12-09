@@ -84,12 +84,6 @@ class View_Token_Frame_Script {
 		if ( null !== $wp_context ) {
 			$config['wp'] = $wp_context;
 		}
-		if ( View_Token_Request::is_valid() ) {
-			$inspector = View_Token_Request::inspector_script();
-			if ( array() !== $inspector ) {
-				$config['inspector'] = $inspector;
-			}
-		}
 		$js   = (string) file_get_contents( __DIR__ . '/frame.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$slot = '/* wpcom-view-token-config */ {}';
 		if ( false === strpos( $js, $slot ) ) {
