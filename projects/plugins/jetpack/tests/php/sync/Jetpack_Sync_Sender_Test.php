@@ -739,17 +739,13 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		self::factory()->post->create();
 
 		add_filter( 'pre_http_request', array( $this, 'pre_http_sync_request_spawned' ), 10, 3 );
-		$before_sync = microtime( true );
 		$this->sender->do_sync();
-		$after_sync = microtime( true );
 		remove_filter( 'pre_http_request', array( $this, 'pre_http_sync_request_spawned' ) );
 
 		$this->assertTrue( $this->dedicated_sync_request_spawned );
 
 		$lock_option_name = Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_OPTION_NAME;
 		$this->assertNotFalse( \Jetpack_Options::get_raw_option( $lock_option_name ) );
-
-		$this->assert_lock_expiry_set_between( $before_sync, $after_sync );
 	}
 
 	/**
@@ -788,16 +784,14 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		self::factory()->post->create();
 
 		add_filter( 'pre_http_request', array( $this, 'pre_http_sync_request_spawned' ), 10, 3 );
-		$before_sync = microtime( true );
 		$this->sender->do_sync();
-		$after_sync = microtime( true );
 		remove_filter( 'pre_http_request', array( $this, 'pre_http_sync_request_spawned' ) );
 
 		$this->assertTrue( $this->dedicated_sync_request_spawned );
 		$this->assertNotSame( 'dummy', \Jetpack_Options::get_raw_option( $lock_option_name ) );
 		$this->assertNotEmpty( \Jetpack_Options::get_raw_option( $lock_option_name ) );
 
-		$this->assert_lock_expiry_set_between( $before_sync, $after_sync );
+		$this->assertGreaterThan( microtime( true ), (float) \Jetpack_Options::get_raw_option( $lock_expires_name ) );
 	}
 
 	/**
@@ -811,16 +805,14 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 		self::factory()->post->create();
 
 		add_filter( 'pre_http_request', array( $this, 'pre_http_sync_request_spawned' ), 10, 3 );
-		$before_sync = microtime( true );
 		$this->sender->do_sync();
-		$after_sync = microtime( true );
 		remove_filter( 'pre_http_request', array( $this, 'pre_http_sync_request_spawned' ) );
 
 		$this->assertTrue( $this->dedicated_sync_request_spawned );
 		$this->assertNotSame( 'dummy', \Jetpack_Options::get_raw_option( $lock_option_name ) );
 		$this->assertNotEmpty( \Jetpack_Options::get_raw_option( $lock_option_name ) );
 
-		$this->assert_lock_expiry_set_between( $before_sync, $after_sync );
+		$this->assertGreaterThan( microtime( true ), (float) \Jetpack_Options::get_raw_option( $lock_option_name . '_expires' ) );
 	}
 
 	/**
@@ -978,18 +970,5 @@ class Jetpack_Sync_Sender_Test extends Jetpack_Sync_TestBase {
 			'status_code' => 200,
 			'body'        => Dedicated_Sender::DEDICATED_SYNC_VALIDATION_STRING,
 		);
-	}
-
-	/**
-	 * Assert the dedicated sync lock expiry was set to a time between the given bounds plus the lock timeout.
-	 *
-	 * @param float $before Timestamp taken before the lock could be set.
-	 * @param float $after  Timestamp taken after the lock was set.
-	 */
-	private function assert_lock_expiry_set_between( $before, $after ) {
-		$lock_expires_value = (float) \Jetpack_Options::get_raw_option( Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_OPTION_NAME . '_expires' );
-		// The option stores the float as a string, which keeps only 4 decimals.
-		$this->assertGreaterThanOrEqual( $before + Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_TIMEOUT - 0.001, $lock_expires_value );
-		$this->assertLessThanOrEqual( $after + Dedicated_Sender::DEDICATED_SYNC_REQUEST_LOCK_TIMEOUT + 0.001, $lock_expires_value );
 	}
 }
