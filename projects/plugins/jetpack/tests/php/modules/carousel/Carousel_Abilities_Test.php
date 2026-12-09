@@ -98,6 +98,53 @@ class Carousel_Abilities_Test extends Jetpack_REST_TestCase {
 		$this->assertFalse( get_option( 'carousel_display_exif' ) );
 	}
 
+	public function test_abilities_run_through_the_abilities_api() {
+		$this->register_abilities();
+
+		$result = wp_get_ability( 'jetpack-carousel/update-settings' )->execute( array( 'background_color' => 'white' ) );
+
+		$this->assertSame( array( 'background_color' ), $result['changed'] );
+		$this->assertSame( 'white', wp_get_ability( 'jetpack-carousel/get-settings' )->execute()['background_color'] );
+	}
+
+	public function test_abilities_api_rejects_unknown_background_color() {
+		$this->register_abilities();
+
+		$result = wp_get_ability( 'jetpack-carousel/update-settings' )->execute( array( 'background_color' => 'pink' ) );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'ability_invalid_input', $result->get_error_code() );
+		$this->assertFalse( get_option( 'carousel_background_color' ) );
+	}
+
+	/**
+	 * Registers the category and abilities as if their Abilities API actions were running.
+	 */
+	private function register_abilities() {
+		global $wp_current_filter;
+
+		$wp_current_filter[] = 'wp_abilities_api_categories_init'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		Carousel_Abilities::register_category();
+		array_pop( $wp_current_filter );
+
+		$wp_current_filter[] = 'wp_abilities_api_init'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		Carousel_Abilities::register_abilities();
+		array_pop( $wp_current_filter );
+	}
+
+	public function tear_down() {
+		foreach ( array_keys( Carousel_Abilities::get_abilities() ) as $slug ) {
+			if ( wp_has_ability( $slug ) ) {
+				wp_unregister_ability( $slug );
+			}
+		}
+		if ( wp_has_ability_category( Carousel_Abilities::get_category_slug() ) ) {
+			wp_unregister_ability_category( Carousel_Abilities::get_category_slug() );
+		}
+
+		parent::tear_down();
+	}
+
 	/**
 	 * @param string $role    Role to log in as, or an empty string for a logged-out visitor.
 	 * @param bool   $allowed Whether the role may read and change the settings.
