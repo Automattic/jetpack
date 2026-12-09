@@ -85,7 +85,7 @@ const BUILT_IN_COPY: Record< string, Copy > = {
 };
 
 /**
- * The field's wording: written out for categories and tags, built from the taxonomy's own labels for others.
+ * The field's wording: written out for categories and tags, and generic for others, whose names can't be inflected.
  *
  * @param taxonomy - The taxonomy.
  * @return The wording.
@@ -97,43 +97,26 @@ function getCopy( taxonomy: RuleTaxonomy ): Copy {
 	const { name, hierarchical } = taxonomy;
 	return {
 		label: name,
-		/* translators: %s: plural name of a taxonomy, such as Genres. */
-		modeLabel: sprintf( __( 'Include or exclude these %s', 'jetpack-newsletter' ), name ),
+		modeLabel: __( 'Include or exclude the chosen terms', 'jetpack-newsletter' ),
 		include: {
 			placeholder: taxonomy.allItems,
 			help: hierarchical
-				? sprintf(
-						/* translators: %s: plural name of a hierarchical taxonomy, such as Genres. */
-						__(
-							'Posts with any of these %s or the ones under them. Leave empty for all of them.',
-							'jetpack-newsletter'
-						),
-						name
+				? __(
+						'Posts with any of these terms or their child terms. Leave empty for every post.',
+						'jetpack-newsletter'
 					)
-				: sprintf(
-						/* translators: %s: plural name of a taxonomy, such as Genres. */
-						__( 'Posts with any of these %s. Leave empty for all of them.', 'jetpack-newsletter' ),
-						name
-					),
+				: __( 'Posts with any of these terms. Leave empty for every post.', 'jetpack-newsletter' ),
 		},
 		exclude: {
 			placeholder: taxonomy.searchItems,
 			help: hierarchical
-				? sprintf(
-						/* translators: %s: plural name of a hierarchical taxonomy, such as Genres. */
-						__(
-							'Posts with any of these %s or the ones under them are left out. Leave empty to leave none out.',
-							'jetpack-newsletter'
-						),
-						name
+				? __(
+						'Posts with any of these terms or their child terms are left out. Leave empty to leave none out.',
+						'jetpack-newsletter'
 					)
-				: sprintf(
-						/* translators: %s: plural name of a taxonomy, such as Genres. */
-						__(
-							'Posts with any of these %s are left out. Leave empty to leave none out.',
-							'jetpack-newsletter'
-						),
-						name
+				: __(
+						'Posts with any of these terms are left out. Leave empty to leave none out.',
+						'jetpack-newsletter'
 					),
 		},
 	};
@@ -165,7 +148,7 @@ export function useRuleTaxonomies( enabled: boolean ): RuleTaxonomy[] {
 }
 
 const SECTION_LABEL_STYLE = {
-	margin: '0 0 8px',
+	marginBlockEnd: 8,
 	fontSize: 11,
 	lineHeight: '16px',
 	fontWeight: 500,
@@ -305,10 +288,8 @@ export default function TermRulesField( {
 	const modeItem = MODE_ITEMS.find( item => item.value === mode ) ?? MODE_ITEMS[ 0 ];
 
 	return (
-		<div>
-			<p style={ SECTION_LABEL_STYLE } aria-hidden="true">
-				{ copy.label }
-			</p>
+		<fieldset className="jetpack-rules-term-field">
+			<legend style={ SECTION_LABEL_STYLE }>{ copy.label }</legend>
 			<div style={ { display: 'flex', gap: 8, alignItems: 'flex-start' } }>
 				<div style={ { width: 128, flexShrink: 0 } }>
 					<SelectControl
@@ -336,6 +317,6 @@ export default function TermRulesField( {
 				</div>
 			</div>
 			<p style={ HELP_STYLE }>{ copy[ mode ].help }</p>
-		</div>
+		</fieldset>
 	);
 }
