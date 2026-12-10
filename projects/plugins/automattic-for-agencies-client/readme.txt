@@ -1,7 +1,7 @@
 === Automattic For Agencies Client ===
 Contributors: automattic, jeherve, njweller, rcanepa
 Tags: agency, dashboard, management, sites, monitoring
-Requires at least: 7.1
+Requires at least: 7.0
 Requires PHP: 7.4
 Tested up to: 7.2
 Stable tag: 0.10.0
