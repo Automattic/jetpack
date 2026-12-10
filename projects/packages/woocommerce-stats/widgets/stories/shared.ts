@@ -1,3 +1,4 @@
+export { AppDashboardWithWidget } from '../../../premium-analytics/widgets/stories/app-dashboard-with-widget';
 export {
 	DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
 	WidgetDashboardWithWidget,

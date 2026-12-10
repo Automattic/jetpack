@@ -3,6 +3,7 @@ import { expect, within } from 'storybook/test';
 import { bookingsMetric } from '../../../packages/store-performance-bookings/src/bookings-metric';
 import { STORE_PERFORMANCE_METRICS_FILTER } from '../../../src/store-performance/metric';
 import {
+	AppDashboardWithWidget as AppDashboardWithWidgetStory,
 	createStoryWidgetType,
 	DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
 	forceWooReportStates,
@@ -12,6 +13,7 @@ import {
 	widgetDashboardWithWidgetArgTypes,
 	withinWidgetCanvas,
 	withMockedSite,
+	withRealToday,
 	withWidgetCanvas,
 	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
@@ -238,4 +240,26 @@ export const WidgetDashboardWithWidget: DashboardStory = {
 			'2.2%'
 		);
 	},
+};
+
+export const AppDashboard: StoryObj< Record< never, never > > = {
+	tags: [ 'widget-dashboard', '!autodocs' ],
+	render: () => (
+		<AppDashboardWithWidgetStory
+			widgetType={ storyWidgetType }
+			renderModule={ STORE_PERFORMANCE_RENDER_MODULE }
+			renderComponent={ StorePerformanceRender as ComponentType< WidgetRenderProps< unknown > > }
+			// The section and the default instance `Analytics_Dashboard` registers.
+			section={ {
+				id: 'woocommerce-analytics/woocommerce',
+				slug: 'woocommerce',
+				label: 'WooCommerce',
+				order: 5,
+			} }
+			placement={ { width: 'full', height: 2, order: 0 } }
+		/>
+	),
+	beforeEach: withRealToday,
+	// The canvas owns every control: the window, edit mode, and the widget's size and settings.
+	parameters: { layout: 'fullscreen', controls: { disable: true } },
 };
