@@ -71,6 +71,37 @@ class Forms_Abilities extends Registrar {
 	const BLOCKS_DROPPING_FIELDS = array( 'jetpack/button', 'jetpack/form-progress-indicator' );
 
 	/**
+	 * Core blocks content may add: CORE_BLOCKS in blocks/shared/util/constants.js, and the blocks those hold.
+	 */
+	const CONTENT_CORE_BLOCKS = array(
+		'core/accordion',
+		'core/accordion-heading',
+		'core/accordion-item',
+		'core/accordion-panel',
+		'core/audio',
+		'core/button',
+		'core/code',
+		'core/column',
+		'core/columns',
+		'core/details',
+		'core/group',
+		'core/heading',
+		'core/html',
+		'core/icon',
+		'core/image',
+		'core/list',
+		'core/list-item',
+		'core/math',
+		'core/paragraph',
+		'core/row',
+		'core/separator',
+		'core/spacer',
+		'core/stack',
+		'core/subhead',
+		'core/video',
+	);
+
+	/**
 	 * Inputs of update-form that set a contact-form attribute, with the attribute each sets.
 	 */
 	const ATTRIBUTE_INPUTS = array(
@@ -331,7 +362,7 @@ class Forms_Abilities extends Registrar {
 					),
 					'thank_you_message'  => array(
 						'type'        => 'string',
-						'description' => 'The message visitors see after they submit, unless the form redirects them. Empty uses the default message.',
+						'description' => 'The message visitors see after they submit, unless the form redirects them. Empty shows no message.',
 					),
 					'notification_email' => array(
 						'type'        => 'string',
@@ -1447,10 +1478,14 @@ class Forms_Abilities extends Registrar {
 	 */
 	private static function content_error( array $form, array $stored_form ): ?\WP_Error {
 		$registry = \WP_Block_Type_Registry::get_instance();
-		$unknown  = array_filter(
+		// A block outside the editor's list can print nothing of the fields inside it, which would hide them with no confirm.
+		$unknown = array_filter(
 			array_diff( self::block_names( $form['innerBlocks'] ), self::block_names( $stored_form['innerBlocks'] ) ),
 			static function ( string $name ) use ( $registry ): bool {
-				return 0 === strpos( $name, 'jetpack/field-' ) && ! $registry->is_registered( $name );
+				if ( 0 === strpos( $name, 'jetpack/field-' ) ) {
+					return ! $registry->is_registered( $name );
+				}
+				return ! in_array( $name, self::CONTENT_CORE_BLOCKS, true ) && ! preg_match( '#^jetpack/(input|option|form-step|(label|button|dropzone|phone-input|fieldset-image-options|form-progress-indicator)$)#', $name );
 			}
 		);
 		if ( $unknown ) {
@@ -1458,7 +1493,7 @@ class Forms_Abilities extends Registrar {
 				'invalid_content',
 				sprintf(
 					/* translators: %s: list of block names, such as jetpack/field-phone. */
-					__( 'content names field blocks this site does not have: %s. Use the field blocks get-form returns, such as jetpack/field-text or jetpack/field-telephone.', 'jetpack-forms' ),
+					__( 'content adds blocks this form cannot take: %s. Add field blocks this site has, such as jetpack/field-text or jetpack/field-telephone, and text or layout blocks, such as core/paragraph or core/group.', 'jetpack-forms' ),
 					implode( ', ', array_unique( $unknown ) )
 				),
 				array( 'status' => 400 )

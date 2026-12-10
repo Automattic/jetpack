@@ -792,6 +792,7 @@ class Forms_Abilities_Test extends BaseTestCase {
 			'content with a synced pattern'               => array( $holding( '<!-- wp:block {"ref":12} /-->' ), 'invalid_content', array() ),
 			'content with a template part'                => array( $holding( '<!-- wp:template-part {"slug":"form-extra"} /-->' ), 'invalid_content', array() ),
 			'content with a field block the site lacks'   => array( $holding( '<!-- wp:jetpack/field-phone {"label":"Phone"} /-->' ), 'invalid_content', array( 'jetpack/field-phone' ) ),
+			'content with a block forms cannot hold'      => array( $holding( '<!-- wp:archives --><!-- wp:jetpack/field-text {"label":"Notes"} /--><!-- /wp:archives -->' ), 'invalid_content', array( 'core/archives' ) ),
 			'content with a form shortcode'               => array( $holding( '<!-- wp:paragraph --><p>[contact-form to="someone@example.net"][/contact-form]</p><!-- /wp:paragraph -->' ), 'invalid_content', array() ),
 			'subject on a form with a pattern in a field' => array( array( 'subject' => 'New lead' ), 'unsupported_form', array( 'block editor' ), '<!-- wp:jetpack/contact-form --><!-- wp:jetpack/field-text {"label":"Notes"} --><!-- wp:block {"ref":12} /--><!-- /wp:jetpack/field-text --><!-- /wp:jetpack/contact-form -->' ),
 			'content with no fields'                      => array( array( 'content' => self::form_markup( array(), array() ) ), 'no_fields_left', array( 'at least one field' ) ),
@@ -847,6 +848,19 @@ class Forms_Abilities_Test extends BaseTestCase {
 		}
 		$this->assertSame( 'Contact', get_post( $form_id )->post_title );
 		$this->assertSame( $original, self::stored_content( $form_id ) );
+	}
+
+	/**
+	 * A core block the editor allows in a form must be one content may add.
+	 */
+	public function test_update_form_content_blocks_cover_the_editor_list() {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a local source file.
+		$source = file_get_contents( dirname( __DIR__, 3 ) . '/src/blocks/shared/util/constants.js' );
+		$this->assertSame( 1, preg_match( '/export const CORE_BLOCKS = \[(.*?)\]/s', $source, $list ) );
+		preg_match_all( "#'(core/[a-z-]+)'#", $list[1], $names );
+
+		$this->assertNotEmpty( $names[1] );
+		$this->assertSame( array(), array_values( array_diff( $names[1], Forms_Abilities::CONTENT_CORE_BLOCKS ) ) );
 	}
 
 	/**
