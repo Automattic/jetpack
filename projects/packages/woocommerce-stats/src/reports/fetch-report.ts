@@ -17,17 +17,20 @@ type ReportParamValue =
 
 export type ReportRequestParams = Record< string, ReportParamValue >;
 
+// Open, because other plugins can register providers through the report registry.
+type ReportProvider = 'wpcom' | 'local' | ( string & {} );
+
 export type ReportRequestOptions = {
-	/** A registered provider, such as `wpcom` or `local`, or `auto` to follow the site setting. */
-	provider?: string;
+	/** A registered provider, or `auto` to follow the site setting. */
+	provider?: ReportProvider | 'auto';
 	/** The summary fields the caller reads, checked against the report's contract. */
 	reportFields?: readonly string[];
 };
 
 /** Where a report came from, and the contract fields that source does not serve. */
 export type ReportMeta = {
-	/** The provider that served the report, such as `wpcom` or `local`; null when the response does not say. */
-	provider: string | null;
+	/** The provider that served the report; null when the response does not say. */
+	provider: ReportProvider | null;
 	/** The report's contract as `id@version`; null when the response does not say. */
 	contract: string | null;
 	unsupportedFields: string[];
