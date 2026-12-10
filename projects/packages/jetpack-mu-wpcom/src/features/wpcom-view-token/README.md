@@ -5,6 +5,9 @@ WordPress.com in `?wpcom_view_token=`. A valid token shows the site as a signed-
 Soon, in a frame on the app hosts only. `frame.js` keeps the token on the site's own links and talks to the
 app with `postMessage`.
 
+Tokens are HS256 JWTs that live five minutes; the app sends fresh ones with `renew`. A token with an `app` claim
+(`chatgpt` or `claude`) can only be framed by that app's hosts.
+
 Tokens count only on front-end pages the browser loads in a frame (`Sec-Fetch-Dest: iframe`). Everywhere else,
 including tabs and clients that don't send Fetch Metadata, the token is only scrubbed from the request.
 

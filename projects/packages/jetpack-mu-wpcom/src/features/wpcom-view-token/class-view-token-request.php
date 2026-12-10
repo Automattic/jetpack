@@ -25,6 +25,21 @@ class View_Token_Request {
 	const COOKIE = 'wp_view_token';
 
 	/**
+	 * The hosts each app frames the site from. A token with an `app` claim may only be framed by that app's hosts.
+	 */
+	const APP_ANCESTORS = array(
+		'chatgpt' => array(
+			'https://chatgpt.com',
+			'https://*.web-sandbox.oaiusercontent.com',
+			'https://skybridge.oaistatic.com', // ChatGPT iOS: the page above the sandbox.
+		),
+		'claude'  => array(
+			'https://claude.ai',
+			'https://*.claudemcpcontent.com',
+		),
+	);
+
+	/**
 	 * Raw token, null when absent.
 	 *
 	 * @var string|null
@@ -141,6 +156,10 @@ class View_Token_Request {
 		// A private site's lock page still prints the frame script, so say why instead of reporting it as the site.
 		if ( self::is_valid() && ( new Status() )->is_private_site() ) {
 			self::$result = new \WP_Error( 'private_site', 'Private sites stay locked to view tokens.' );
+		}
+		$app = self::is_valid() ? ( self::$result['app'] ?? null ) : null;
+		if ( null !== $app && ( ! is_string( $app ) || ! isset( self::APP_ANCESTORS[ $app ] ) ) ) {
+			self::$result = new \WP_Error( 'wrong_app', 'View token is for an app this site does not know.' );
 		}
 
 		// An invalid token relaxes nothing. The frame script tells the app, which reloads with a fresh one.
@@ -543,25 +562,20 @@ class View_Token_Request {
 	 * @return string[]
 	 */
 	public static function frame_ancestors(): array {
+		$app      = self::claims()['app'] ?? null;
+		$defaults = is_string( $app ) && isset( self::APP_ANCESTORS[ $app ] )
+			? self::APP_ANCESTORS[ $app ]
+			: array_merge( ...array_values( self::APP_ANCESTORS ) );
 		/**
 		 * Filters the origins allowed to frame a site that has a valid view token.
 		 *
 		 * @since $$next-version$$
 		 *
-		 * @param string[] $ancestors CSP source expressions: 'self', https origins (with an optional
-		 *                            leading wildcard), or http://localhost and http://127.0.0.1 with a port.
+		 * @param string[]    $ancestors CSP source expressions: 'self', https origins (with an optional
+		 *                               leading wildcard), or http://localhost and http://127.0.0.1 with a port.
+		 * @param string|null $app       The app the token is bound to, or null when it names none.
 		 */
-		$ancestors = (array) apply_filters(
-			'wpcom_view_token_frame_ancestors',
-			array(
-				"'self'",
-				'https://chatgpt.com',
-				'https://*.web-sandbox.oaiusercontent.com',
-				'https://skybridge.oaistatic.com', // ChatGPT iOS: the page above the sandbox.
-				'https://claude.ai',
-				'https://*.claudemcpcontent.com',
-			)
-		);
+		$ancestors = (array) apply_filters( 'wpcom_view_token_frame_ancestors', array_merge( array( "'self'" ), $defaults ), is_string( $app ) ? $app : null );
 		return array_values( array_filter( $ancestors, array( __CLASS__, 'is_ancestor_source' ) ) );
 	}
 

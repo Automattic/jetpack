@@ -5,7 +5,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 
 const SITE = 'https://example.com';
 const APP = 'https://app.claudemcpcontent.com';
-const TOKEN = 'abc.def';
+const TOKEN = 'abc.def.ghi';
 const source = readFileSync( new URL( '../frame.js', import.meta.url ), 'utf8' );
 
 /**
@@ -119,6 +119,16 @@ describe( 'frame.js', () => {
 			`${ SITE }/index.php?p=1&wpcom_view_token=${ TOKEN }`,
 		] );
 		assert.ok( ! window.document.documentElement.outerHTML.includes( TOKEN ) );
+	} );
+
+	it( 'puts a renewed token on later links, and ignores one that is not a JWT', () => {
+		const { assigned, receive, click } = frame( { body: '<a id="link" href="/about/">About</a>' } );
+		receive( APP, { type: 'init' } );
+		receive( APP, { type: 'renew', token: 'not-a-jwt' } );
+		receive( APP, { type: 'renew', token: 'new.jwt.sig' } );
+		receive( APP, { type: 'renew', token: 'two.parts' } );
+		click( 'link' );
+		assert.deepEqual( assigned, [ `${ SITE }/about/?wpcom_view_token=new.jwt.sig` ] );
 	} );
 
 	it( 'hands the app a link to another site, to wp-admin, to a PHP file or to a new tab, without the token', () => {

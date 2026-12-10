@@ -85,31 +85,31 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 	/**
 	 * A valid token, minted the way WordPress.com does for this Atomic site.
 	 *
-	 * @param int $exp Expiry.
+	 * @param int         $exp Expiry.
+	 * @param string|null $app App the token is bound to, or null for none.
 	 * @return string
 	 */
-	private static function mint( int $exp = 0 ): string {
+	private static function mint( int $exp = 0, ?string $app = null ): string {
 		Jetpack_Options::update_option( 'blog_token', self::BLOG_TOKEN );
 		Jetpack_Options::update_option( 'id', self::BLOG_ID );
-		$exp  = $exp ? $exp : time() + 900;
-		$b64  = function ( $raw ) {
+		$exp    = $exp ? $exp : time() + 300;
+		$claims = array(
+			'v'     => 1,
+			'site'  => self::BLOG_ID,
+			'scope' => 'view',
+			'iat'   => $exp - 300,
+			'exp'   => $exp,
+			'jti'   => 'abc',
+		);
+		if ( null !== $app ) {
+			$claims['app'] = $app;
+		}
+		$b64    = function ( $raw ) {
 			return rtrim( strtr( base64_encode( $raw ), '+/', '-_' ), '=' );
 		};
-		$body = $b64(
-			wp_json_encode(
-				array(
-					'v'     => 1,
-					'site'  => self::BLOG_ID,
-					'scope' => 'view',
-					'iat'   => $exp - 900,
-					'exp'   => $exp,
-					'jti'   => 'abc',
-				),
-				JSON_UNESCAPED_SLASHES
-			)
-		);
-		$key  = hash_hmac( 'sha256', 'wpcom-view-token:v1', self::BLOG_TOKEN, true );
-		return $body . '.' . $b64( hash_hmac( 'sha256', $body, $key, true ) );
+		$signed = $b64( '{"alg":"HS256","typ":"JWT"}' ) . '.' . $b64( wp_json_encode( $claims, JSON_UNESCAPED_SLASHES ) );
+		$key    = hash_hmac( 'sha256', 'wpcom-view-token:v1', self::BLOG_TOKEN, true );
+		return $signed . '.' . $b64( hash_hmac( 'sha256', $signed, $key, true ) );
 	}
 
 	/**
@@ -154,7 +154,7 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 
 		View_Token_Request::reset();
 		remove_all_filters( 'a8c_show_coming_soon_page' );
-		$this->request( '/?wpcom_view_token=' . self::mint( time() - 1 ) );
+		$this->request( '/?wpcom_view_token=' . self::mint( time() - 60 ) );
 		$this->assertSame( 'expired', View_Token_Request::error_code() );
 		$this->assertTrue( apply_filters( 'a8c_show_coming_soon_page', true ) );
 		$this->assertSame( 0, apply_filters( 'determine_current_user', 5 ) );
@@ -168,6 +168,18 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 		$this->request( '/?wpcom_view_token=' . self::mint() );
 		$this->assertSame( 'private_site', View_Token_Request::error_code() );
 		$this->assertTrue( apply_filters( 'a8c_show_coming_soon_page', true ) );
+	}
+
+	/**
+	 * A token bound to an app may only be framed by that app's hosts, and an app the site doesn't know is refused.
+	 */
+	public function test_app_claim_narrows_frame_ancestors() {
+		$this->request( '/?wpcom_view_token=' . self::mint( 0, 'claude' ) );
+		$this->assertSame( array( "'self'", 'https://claude.ai', 'https://*.claudemcpcontent.com' ), View_Token_Request::frame_ancestors() );
+
+		View_Token_Request::reset();
+		$this->request( '/?wpcom_view_token=' . self::mint( 0, 'gemini' ) );
+		$this->assertSame( 'wrong_app', View_Token_Request::error_code() );
 	}
 
 	/**
@@ -249,7 +261,7 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 	 */
 	#[DataProvider( 'provide_frame_script_states' )]
 	public function test_frame_script_reports_the_state_without_the_token( string $query, bool $locked, string $expected ) {
-		$token = str_replace( 'VALID', self::mint(), str_replace( 'EXPIRED', self::mint( time() - 1 ), $query ) );
+		$token = str_replace( 'VALID', self::mint(), str_replace( 'EXPIRED', self::mint( time() - 60 ), $query ) );
 		$this->request( '/about/' . $token );
 		apply_filters( 'a8c_show_coming_soon_page', $locked );
 		$html = $this->printed_page_scripts();
@@ -377,7 +389,7 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 	 */
 	#[DataProvider( 'provide_response_cookies' )]
 	public function test_response_cookie( string $carrier, bool $valid, string $expected ) {
-		$token = self::mint( $valid ? 0 : time() - 1 );
+		$token = self::mint( $valid ? 0 : time() - 60 );
 		if ( 'cookie' === $carrier ) {
 			$_COOKIE[ View_Token_Request::COOKIE ] = $token;
 			$_SERVER['HTTP_SEC_FETCH_SITE']        = 'same-origin';
@@ -388,7 +400,7 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( $valid, View_Token_Request::is_valid() );
 		$this->assertSame(
 			str_replace( 'TOKEN', $token, $expected ),
-			preg_replace( '/Max-Age=(8[5-9]\d|900);/', 'Max-Age=LIFE;', View_Token_Request::response_cookie() )
+			preg_replace( '/Max-Age=(2[5-9]\d|300);/', 'Max-Age=LIFE;', View_Token_Request::response_cookie() )
 		);
 	}
 

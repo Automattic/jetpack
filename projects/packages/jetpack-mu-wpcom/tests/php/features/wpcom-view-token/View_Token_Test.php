@@ -46,16 +46,17 @@ class View_Token_Test extends \WorDBless\BaseTestCase {
 	 *
 	 * @param array  $claims Claims to override.
 	 * @param string $secret Secret the key is derived from.
+	 * @param mixed  $alg    Header algorithm.
 	 * @return string
 	 */
-	private static function mint( array $claims = array(), string $secret = self::BLOG_TOKEN ): string {
+	private static function mint( array $claims = array(), string $secret = self::BLOG_TOKEN, $alg = 'HS256' ): string {
 		$claims = array_merge(
 			array(
 				'v'     => 1,
 				'site'  => self::BLOG_ID,
 				'scope' => 'view',
 				'iat'   => self::NOW,
-				'exp'   => self::NOW + 900,
+				'exp'   => self::NOW + 300,
 				'jti'   => 'abc',
 			),
 			$claims
@@ -63,9 +64,9 @@ class View_Token_Test extends \WorDBless\BaseTestCase {
 		$b64    = function ( $raw ) {
 			return rtrim( strtr( base64_encode( $raw ), '+/', '-_' ), '=' );
 		};
-		$body   = $b64( wp_json_encode( $claims, JSON_UNESCAPED_SLASHES ) );
+		$signed = $b64( wp_json_encode( array( 'alg' => $alg ), JSON_UNESCAPED_SLASHES ) ) . '.' . $b64( wp_json_encode( $claims, JSON_UNESCAPED_SLASHES ) );
 		$key    = hash_hmac( 'sha256', 'wpcom-view-token:v1', $secret, true );
-		return $body . '.' . $b64( hash_hmac( 'sha256', $body, $key, true ) );
+		return $signed . '.' . $b64( hash_hmac( 'sha256', $signed, $key, true ) );
 	}
 
 	/**
@@ -74,21 +75,25 @@ class View_Token_Test extends \WorDBless\BaseTestCase {
 	 * @return array
 	 */
 	public static function provide_tokens(): array {
+		$valid = explode( '.', self::mint() );
 		return array(
 			'valid'              => array( self::mint(), '' ),
 			'signed by another'  => array( self::mint( array(), 'other.secret' ), 'bad_signature' ),
-			'tampered claims'    => array( 'x' . self::mint(), 'bad_signature' ),
+			'tampered claims'    => array( $valid[0] . '.' . explode( '.', self::mint( array( 'site' => 99 ) ) )[1] . '.' . $valid[2], 'bad_signature' ),
+			'unsigned'           => array( self::mint( array(), self::BLOG_TOKEN, 'none' ), 'malformed' ),
+			'another algorithm'  => array( self::mint( array(), self::BLOG_TOKEN, 'HS512' ), 'malformed' ),
+			'algorithm as array' => array( self::mint( array(), self::BLOG_TOKEN, array( 'HS256' ) ), 'malformed' ),
 			'another site'       => array( self::mint( array( 'site' => 99 ) ), 'wrong_site' ),
 			'site as a string'   => array( self::mint( array( 'site' => (string) self::BLOG_ID ) ), 'wrong_site' ),
 			'other scope'        => array( self::mint( array( 'scope' => 'edit' ) ), 'wrong_scope' ),
-			'expired'            => array( self::mint( array( 'exp' => self::NOW - 1 ) ), 'expired' ),
+			'expired'            => array( self::mint( array( 'exp' => self::NOW - 31 ) ), 'expired' ),
 			'issued in a minute' => array( self::mint( array( 'iat' => self::NOW + 60 ) ), 'not_yet_valid' ),
 			'lives an hour'      => array( self::mint( array( 'exp' => self::NOW + 3600 ) ), 'too_long' ),
 			'no issue time'      => array( self::mint( array( 'iat' => null ) ), 'malformed' ),
 			'expiry as a string' => array( self::mint( array( 'exp' => (string) ( self::NOW + 900 ) ) ), 'malformed' ),
 			'other version'      => array( self::mint( array( 'v' => 2 ) ), 'malformed' ),
 			'no signature'       => array( 'abc', 'malformed' ),
-			'too long'           => array( str_repeat( 'a', 600 ) . '.b', 'malformed' ),
+			'too long'           => array( str_repeat( 'a', 600 ) . '.b.c', 'malformed' ),
 		);
 	}
 

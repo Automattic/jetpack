@@ -4,7 +4,7 @@
 ( function ( config ) {
 	// eslint-disable-next-line strict -- Printed inline as a classic script, not a module.
 	'use strict';
-	const TOKEN_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+	const TOKEN_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/; // A JWT.
 
 	// Take the token out of the address, so links, copies and history don't hold it. Scripts on the page can still
 	// read the first address from performance entries; the token's short life is what bounds that.

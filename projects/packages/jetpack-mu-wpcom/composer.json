@@ -21,6 +21,7 @@
 		"automattic/jetpack-feature-flags": "@dev",
 		"automattic/jetpack-google-analytics": "@dev",
 		"automattic/jetpack-help-center": "@dev",
+		"automattic/jetpack-jwt": "@dev",
 		"automattic/jetpack-masterbar": "@dev",
 		"automattic/jetpack-redirect": "@dev",
 		"automattic/jetpack-rtc": "@dev",
