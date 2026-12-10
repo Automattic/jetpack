@@ -12,6 +12,31 @@ use Automattic\Jetpack\Connection\Manager as Connection_Manager;
  */
 class Jetpack_Signature {
 	/**
+	 * Query parameters that carry the request's signature data.
+	 *
+	 * @var string[]
+	 */
+	private const SIGNATURE_PARAMETERS = array( 'token', 'timestamp', 'nonce', 'body-hash', 'signature' );
+
+	/**
+	 * Request URIs made of the characters esc_url_raw() keeps, minus `#` and plus the space it encodes.
+	 *
+	 * @var string
+	 */
+	private const REQUEST_URI_PATTERN = '#^(?:/[A-Za-z0-9\-~+_.?=!&;,/:%@$|*\'()\[\] \x80-\xff]*)?$#D';
+
+	/**
+	 * Request URI characters that esc_url_raw() percent-encodes.
+	 *
+	 * @var string[]
+	 */
+	private const URI_ENCODINGS = array(
+		' ' => '%20',
+		'[' => '%5B',
+		']' => '%5D',
+	);
+
+	/**
 	 * Token part of the access token.
 	 *
 	 * @access public
@@ -82,8 +107,21 @@ class Jetpack_Signature {
 
 		$port = $this->get_current_request_port();
 
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidatedNotSanitized -- Sniff misses the esc_url_raw wrapper.
-		$this->current_request_url = esc_url_raw( wp_unslash( "{$scheme}://{$_SERVER['HTTP_HOST']}:{$port}" . ( $_SERVER['REQUEST_URI'] ?? '' ) ) );
+		$host        = $this->get_unslashed_server_value( 'HTTP_HOST' );
+		$request_uri = $this->get_unslashed_server_value( 'REQUEST_URI' );
+
+		$target_error = $this->validate_request_target( $host, $request_uri );
+		if ( is_wp_error( $target_error ) ) {
+			return $target_error;
+		}
+
+		// Encodes what esc_url_raw() would, without running its clean_url filter.
+		$this->current_request_url = "{$scheme}://{$host}:{$port}" . strtr( $request_uri, self::URI_ENCODINGS );
+
+		$url_error = $this->validate_hashed_url( $this->current_request_url, $request_uri, $this->get_unslashed_server_value( 'QUERY_STRING', null ), $override );
+		if ( is_wp_error( $url_error ) ) {
+			return $url_error;
+		}
 
 		if ( array_key_exists( 'body', $override ) && ! empty( $override['body'] ) ) {
 			$body = $override['body'];
@@ -129,6 +167,114 @@ class Jetpack_Signature {
 
 		$method = $override['method'] ?? ( isset( $_SERVER['REQUEST_METHOD'] ) ? filter_var( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : null );
 		return $this->sign_request( $a['token'], $a['timestamp'], $a['nonce'], $a['body-hash'], $method, $this->current_request_url, $body, true );
+	}
+
+	/**
+	 * Checks that the Host header and request URI hash the same request PHP parsed into `$_GET`.
+	 *
+	 * @param string $host        Unslashed Host header.
+	 * @param string $request_uri Unslashed request URI.
+	 * @return true|WP_Error True if the request is unambiguous, WP_Error otherwise.
+	 */
+	private function validate_request_target( $host, $request_uri ) {
+		if ( ! preg_match( '/^(?:[A-Za-z0-9_.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/D', $host ) ) {
+			return new WP_Error( 'invalid_signature', 'The request host is malformed.' );
+		}
+
+		if (
+			! preg_match( self::REQUEST_URI_PATTERN, $request_uri )
+			|| preg_match( '/%0[ad]/i', $request_uri )
+			|| str_contains( $request_uri, ';//' )
+		) {
+			return new WP_Error( 'invalid_signature', 'The request URI is malformed.' );
+		}
+
+		$query_start = strpos( $request_uri, '?' );
+		$query       = false === $query_start ? '' : substr( $request_uri, $query_start + 1 );
+
+		$seen = array();
+		foreach ( explode( '&', $query ) as $pair ) {
+			$raw_name = explode( '=', $pair, 2 )[0];
+			if ( '' === $raw_name ) {
+				continue;
+			}
+
+			parse_str( $raw_name . '=', $parsed_name );
+			$name = (string) key( $parsed_name );
+			if ( ! in_array( $name, self::SIGNATURE_PARAMETERS, true ) ) {
+				continue;
+			}
+
+			if ( urldecode( $raw_name ) !== $name || isset( $seen[ $name ] ) ) {
+				return new WP_Error( 'invalid_signature', sprintf( 'The "%s" parameter is ambiguous.', $name ) );
+			}
+			$seen[ $name ] = true;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Checks that the URL to be hashed keeps the request URI's path and the query PHP parsed into `$_GET`.
+	 *
+	 * @param string      $url          URL to be hashed.
+	 * @param string      $request_uri  Validated request URI.
+	 * @param string|null $query_string Unslashed query string PHP parsed, or null if the server didn't set one.
+	 * @param array       $override     Parameters that replace `$_GET` values.
+	 * @return true|WP_Error True if the URL matches the request, WP_Error otherwise.
+	 */
+	private function validate_hashed_url( $url, $request_uri, $query_string, $override ) {
+		$parsed   = wp_parse_url( $url );
+		$expected = explode( '?', strtr( $request_uri, self::URI_ENCODINGS ), 2 );
+		$query    = $expected[1] ?? '';
+		if (
+			! is_array( $parsed )
+			|| isset( $parsed['fragment'] )
+			|| ( $parsed['path'] ?? '' ) !== $expected[0]
+			|| ( $parsed['query'] ?? '' ) !== $query
+		) {
+			return new WP_Error( 'invalid_signature', 'The request URL does not match the request URI.' );
+		}
+
+		// Allows the `q=$uri&$args` prefix that older nginx configurations add.
+		if ( null !== $query_string ) {
+			$query_string = strtr( $query_string, self::URI_ENCODINGS );
+			$nginx_args   = preg_match( '/^q=[^&]*&(.*)$/sD', $query_string, $match ) ? $match[1] : null;
+			if ( $query_string !== $query && $nginx_args !== $query ) {
+				return new WP_Error( 'invalid_signature', 'The request URL does not match the query string.' );
+			}
+		}
+
+		parse_str( $query, $hashed_query );
+		$slashed = did_action( 'sanitize_comment_cookies' );
+		foreach ( self::SIGNATURE_PARAMETERS as $parameter ) {
+			if ( isset( $override[ $parameter ] ) ) {
+				continue;
+			}
+
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Only compared, unslashed below when wp_magic_quotes() has run.
+			$from_get = $_GET[ $parameter ] ?? null;
+			if ( ( $hashed_query[ $parameter ] ?? null ) !== ( $slashed && null !== $from_get ? wp_unslash( $from_get ) : $from_get ) ) {
+				return new WP_Error( 'invalid_signature', sprintf( 'The "%s" parameter does not match the request URL.', $parameter ) );
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Gets a `$_SERVER` string as the client sent it, whether or not wp_magic_quotes() has run.
+	 *
+	 * @param string      $key     `$_SERVER` key.
+	 * @param string|null $default Value if the key is missing or not a string.
+	 * @return string|null
+	 */
+	private function get_unslashed_server_value( $key, $default = '' ) {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Validated by the caller.
+		$value = isset( $_SERVER[ $key ] ) && is_string( $_SERVER[ $key ] ) ? $_SERVER[ $key ] : $default;
+
+		// wp_magic_quotes() runs just before this action; before it, a backslash is the client's own.
+		return is_string( $value ) && did_action( 'sanitize_comment_cookies' ) ? wp_unslash( $value ) : $value;
 	}
 
 	/**

@@ -1415,7 +1415,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "9cde751a9b9c0b607343832df2735f6047218e34"
+                "reference": "c967e31cc43f97f9e88a7ab48f60df621d005829"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -1452,7 +1452,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.20.x-dev"
+                    "dev-trunk": "9.21.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -3226,7 +3226,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/podcast",
-                "reference": "69b95a89d1e1406dd9db1b040dfbfd4f9241a950"
+                "reference": "d35632c5a492db5b2c46abed20ef90136daed883"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -3241,6 +3241,7 @@
             },
             "require-dev": {
                 "automattic/jetpack-my-jetpack": "@dev",
+                "automattic/jetpack-seo": "@dev",
                 "automattic/jetpack-test-environment": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "yoast/phpunit-polyfills": "^4.0.0"
@@ -3375,7 +3376,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/post-media",
-                "reference": "79cf6d7bc7ee5e288b1fefa9e98740a66014add3"
+                "reference": "dcb81d17fc087330e30a10d8b4011f137bdf7a30"
             },
             "require": {
                 "automattic/block-delimiter": "@dev",
@@ -3384,6 +3385,7 @@
                 "php": ">=7.4"
             },
             "require-dev": {
+                "automattic/jetpack-seo": "@dev",
                 "automattic/jetpack-test-environment": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "yoast/phpunit-polyfills": "^4.0.0"
@@ -4456,7 +4458,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/videopress",
-                "reference": "46e024bc0c8ed1e0f18f5f4dfa01f2f70171845b"
+                "reference": "e8af84542892b1e2f9af53a1f9cb2d8626727710"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -4470,6 +4472,7 @@
             },
             "require-dev": {
                 "automattic/jetpack-premium-analytics": "@dev",
+                "automattic/jetpack-seo": "@dev",
                 "automattic/jetpack-test-environment": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "brain/monkey": "^2.6.2",
@@ -4543,7 +4546,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/waf",
-                "reference": "e9374355142e33173510c96374cdf4488b523637"
+                "reference": "292e94a16ac37c0218498ed474aa0f42d6f91c92"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
@@ -4569,7 +4572,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-waf/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.32.x-dev"
+                    "dev-trunk": "0.33.x-dev"
                 }
             },
             "autoload": {

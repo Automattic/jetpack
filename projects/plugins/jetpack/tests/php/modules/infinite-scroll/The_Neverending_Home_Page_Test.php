@@ -285,6 +285,70 @@ class The_Neverending_Home_Page_Test extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'styles', $results );
 	}
 
+	public function test_query_returns_render_callback_output_without_wp_head_output() {
+		global $wp_styles;
+		$original_styles = $wp_styles;
+		$wp_styles       = new WP_Styles();
+		self::factory()->post->create( array( 'post_title' => 'Loaded post' ) );
+		add_theme_support( 'infinite-scroll' );
+		remove_all_actions( 'wp_head' );
+		remove_all_actions( 'wp_footer' );
+		remove_all_actions( 'wp_print_styles' );
+		add_action( 'wp_head', 'wp_print_styles' );
+		add_action(
+			'wp_head',
+			static function () {
+				echo '<meta property="og:title" content="Queried post title" />';
+			}
+		);
+		$callbacks = static function () {
+			return array(
+				'__return_null',
+				static function () {
+					wp_enqueue_style( 'is-callback-style', 'https://example.org/is-callback.css', array(), '1.0' );
+					echo '<article>Loaded post</article>';
+				},
+			);
+		};
+		add_filter( 'infinite_scroll_render_callbacks', $callbacks );
+		// query() ends in wp_send_json(), so read the results from the filter that runs just before it.
+		$results = array(
+			'type'   => '',
+			'html'   => '',
+			'styles' => array(),
+		);
+		/** @return never */
+		$capture = static function ( $value ) use ( &$results ) {
+			$results = $value;
+			throw new RuntimeException( 'Captured results' );
+		};
+		add_filter( 'infinite_scroll_results', array( $this->infinite_scroll, 'filter_infinite_scroll_results' ), 10, 3 );
+		add_filter( 'infinite_scroll_results', $capture, PHP_INT_MAX );
+		$_REQUEST['page']   = 1;
+		$_REQUEST['styles'] = array( 'is-theme' );
+
+		$level = ob_get_level();
+		ob_start();
+		try {
+			$this->infinite_scroll->query();
+		} catch ( RuntimeException $e ) {
+			$this->assertSame( 'Captured results', $e->getMessage() );
+		} finally {
+			while ( ob_get_level() > $level ) {
+				ob_end_clean();
+			}
+			unset( $_REQUEST['page'], $_REQUEST['styles'] );
+			remove_theme_support( 'infinite-scroll' );
+			$wp_styles = $original_styles;
+		}
+
+		$this->assertSame( 'success', $results['type'] );
+		$this->assertStringContainsString( '<article>Loaded post</article>', $results['html'] );
+		$this->assertStringNotContainsString( 'Queried post title', $results['html'] );
+		$this->assertStringNotContainsString( 'is-callback.css', $results['html'] );
+		$this->assertContains( 'is-callback-style', array_column( $results['styles'], 'handle' ) );
+	}
+
 	public function test_footer_keeps_duotone_svg_filters_and_restores_core_action() {
 		$html = do_blocks( '<!-- wp:image {"style":{"color":{"duotone":["#000000","#ff0000"]}}} --><figure class="wp-block-image"><img src="https://example.org/a.jpg" alt=""/></figure><!-- /wp:image -->' );
 		$this->assertSame( 1, preg_match( '/wp-duotone-000000-ff0000-\d+/', $html, $class ) );

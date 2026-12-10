@@ -582,12 +582,6 @@ importers:
       social-logos:
         specifier: workspace:*
         version: link:../social-logos
-      uplot:
-        specifier: 1.6.31
-        version: 1.6.31
-      uplot-react:
-        specifier: 1.1.4
-        version: 1.1.4(react@19.3.0)(uplot@1.6.31)
     devDependencies:
       '@automattic/jetpack-base-styles':
         specifier: workspace:*
@@ -1940,9 +1934,6 @@ importers:
       '@wordpress/browserslist-config':
         specifier: 7.1.0
         version: 7.1.0
-      '@wordpress/theme':
-        specifier: 4.0.0
-        version: 4.0.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       jest:
         specifier: 30.5.2
         version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
@@ -18084,16 +18075,6 @@ packages:
     peerDependencies:
       browserslist: '>= 4.21.0'
 
-  uplot-react@1.1.4:
-    resolution: {integrity: sha512-qO1UkQwjVKdj5vTm3O3yldvu1T6hwY4++rH4KznLhjqpnLdncq1zsRxq/zQz/HUHPVD0j7WBcEISbNM61JsuAQ==}
-    engines: {node: '>=8.10'}
-    peerDependencies:
-      react: '>=16.8.6'
-      uplot: ^1.6.7
-
-  uplot@1.6.31:
-    resolution: {integrity: sha512-sQZqSwVCbJGnFB4IQjQYopzj5CoTZJ4Br1fG/xdONimqgHmsacvCjNesdGDypNKFbrhLGIeshYhy89FxPF+H+w==}
-
   upper-case-first@2.0.2:
     resolution: {integrity: sha512-514ppYHBaKwfJRK/pNC6c/OxfGa0obSnAl106u97Ed0I625Nin96KAjttZF6ZL3e1XLtphxnqrOi9iWgm+u+bg==}
 
@@ -30972,13 +30953,6 @@ snapshots:
       browserslist: 4.29.6
       escalade: 3.2.0
       picocolors: 1.1.1
-
-  uplot-react@1.1.4(react@19.3.0)(uplot@1.6.31):
-    dependencies:
-      react: 19.3.0
-      uplot: 1.6.31
-
-  uplot@1.6.31: {}
 
   upper-case-first@2.0.2:
     dependencies:

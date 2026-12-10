@@ -18,7 +18,6 @@ export { default as JetpackVaultPressBackupLogo } from './components/jetpack-vau
 export { default as getRedirectUrl } from './tools/jp-redirect/index.ts';
 export { loadMediaLibrary } from './tools/load-media-library/index.ts';
 export { default as getProductCheckoutUrl } from './tools/get-product-checkout-url/index.ts';
-export { isFirstMonthTrial } from './tools/pricing-utils/index.ts';
 export { default as AutomatticBylineLogo } from './components/automattic-byline-logo/index.tsx';
 export { default as AutomatticIconLogo } from './components/automattic-icon-logo/index.tsx';
 export { default as AutomatticForAgenciesLogo } from './components/automattic-for-agencies-logo/index.tsx';
@@ -57,12 +56,10 @@ export {
 	PricingTableItem,
 } from './components/pricing-table/index.tsx';
 export { default as BoostScoreBar } from './components/boost-score-bar/index.tsx';
-export { default as BoostScoreGraph } from './components/boost-score-graph/index.tsx';
 export { default as ProductPrice } from './components/product-price/index.tsx';
 export { default as DotPager } from './components/dot-pager/index.tsx';
 export { default as DonutMeter } from './components/donut-meter/index.tsx';
 export { default as RecordMeterBar } from './components/record-meter-bar/index.tsx';
-export { default as Popover } from './components/popover/index.tsx';
 export { default as IndeterminateProgressBar } from './components/indeterminate-progress-bar/index.tsx';
 export { default as ActionPopover } from './components/action-popover/index.tsx';
 export { default as UpsellBanner } from './components/upsell-banner/index.tsx';

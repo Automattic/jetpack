@@ -86,16 +86,34 @@ function load_assets( $attr ) {
 		$type    = 'jetpack'; // Self-hosted (includes Atomic)
 	}
 
+	// Post content can forge any markup, so the view script reads its config from script data, never from the container.
+	// The random id stops a forged element from taking the real container's place.
+	$container_id = 'jetpack-ai-chat-' . wp_generate_password( 12, false );
+	$config       = array(
+		'askButtonLabel' => $ask_button_label,
+		'blogId'         => (int) $blog_id,
+		'blogType'       => $type,
+		'placeholder'    => $placeholder,
+		'showCopy'       => (bool) ( $attr['showCopy'] ?? true ),
+		'showFeedback'   => (bool) ( $attr['showFeedback'] ?? true ),
+		'showSources'    => (bool) ( $attr['showSources'] ?? true ),
+	);
+
+	$json_flags = JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP;
+	wp_add_inline_script(
+		'jetpack-block-ai-chat',
+		sprintf(
+			'var Jetpack_AIChatBlockInstances = Jetpack_AIChatBlockInstances || {}; Jetpack_AIChatBlockInstances[ %1$s ] = %2$s;',
+			wp_json_encode( $container_id, $json_flags ),
+			wp_json_encode( $config, $json_flags )
+		),
+		'before'
+	);
+
 	return sprintf(
-		'<div class="%1$s" data-ask-button-label="%2$s" id="jetpack-ai-chat" data-blog-id="%3$d" data-blog-type="%4$s" data-placeholder="%5$s" data-show-copy="%6$d" data-show-feedback="%7$d" data-show-sources="%8$d"></div>',
+		'<div class="%1$s" id="%2$s"></div>',
 		esc_attr( Blocks::classes( Blocks::get_block_feature( __DIR__ ), $attr ) ),
-		esc_attr( $ask_button_label ),
-		esc_attr( $blog_id ),
-		esc_attr( $type ),
-		esc_attr( $placeholder ),
-		esc_attr( isset( $attr['showCopy'] ) ? ( $attr['showCopy'] ? 1 : 0 ) : 1 ),
-		esc_attr( isset( $attr['showFeedback'] ) ? ( $attr['showFeedback'] ? 1 : 0 ) : 1 ),
-		esc_attr( isset( $attr['showSources'] ) ? ( $attr['showSources'] ? 1 : 0 ) : 1 )
+		esc_attr( $container_id )
 	);
 }
 
