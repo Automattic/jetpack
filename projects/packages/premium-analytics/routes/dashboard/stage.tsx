@@ -35,8 +35,10 @@ import {
 	ResetLayoutAction,
 	useHostLinkSearch,
 	usePromoSlot,
+	joinLayoutTypes,
 	useTrackCustomize,
 	useTrackedDateRangeApply,
+	useTrackView,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { Page } from '@wordpress/admin-ui';
 import { Spinner } from '@wordpress/components';
@@ -250,6 +252,16 @@ function Dashboard(): JSX.Element {
 			onEditChange( false );
 		}
 	}, [ editMode, canCustomizeSection, onEditChange ] );
+
+	// Recorded with the widgets the tab arrives with, so a tab's view counts its widgets' views.
+	useTrackView(
+		'jetpack_premium_analytics_section_view',
+		hasResolvedSections && isSectionCommitted ? activeSection : null,
+		{
+			section: activeSection,
+			widget_types: needsConnection( activeSection ) ? '' : joinLayoutTypes( visibleLayout ),
+		}
+	);
 
 	const resetToDefault = useCallback( () => {
 		trackCustomize.reset();

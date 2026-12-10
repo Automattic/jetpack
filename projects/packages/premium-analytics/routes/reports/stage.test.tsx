@@ -23,8 +23,15 @@ jest.mock( '@jetpack-premium-analytics/data', () => ( {
 	isStatsFeatureLocked: jest.fn( () => false ),
 } ) );
 
+const mockUseTrackView = jest.fn();
+let mockOrigin: Record< string, string > = {};
+
 jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	useTrackEvent: () => jest.fn(),
+	useTrackView: ( ...args: unknown[] ) => mockUseTrackView( ...args ),
+	trackingOrigin: jest.requireActual(
+		'../../packages/widgets-toolkit/src/hooks/use-widget-tracking'
+	).trackingOrigin,
 	ChartsProvider: ( { children }: { children: ReactNode } ) => (
 		<div data-testid="charts-provider">{ children }</div>
 	),
@@ -54,6 +61,7 @@ jest.mock( '@wordpress/route', () => ( {
 		compare_from: '2026-05-02T00:00:00+00:00',
 		compare_to: '2026-05-31T23:59:59+00:00',
 		compare_preset: 'previous-period',
+		...mockOrigin,
 	} ),
 } ) );
 
@@ -91,7 +99,21 @@ describe( 'Report stage report scope', () => {
 		jest.mocked( useStatsDateLimits ).mockReturnValue( { offersComparison: true } );
 		mockGetReportDefinition.mockReturnValue( { id: 'mock' } );
 		mockGetReportPage.mockClear();
+		mockOrigin = {};
 		delete window.JetpackScriptData;
+	} );
+
+	it( 'records the report view with its tab and the dashboard tab it was opened from', () => {
+		mockOrigin = { section: 'by-bot', ds: 'ai' };
+		mockGetReportDefinition.mockReturnValue( { id: 'ai-companies' } );
+
+		render( <ReportStage /> );
+
+		expect( mockUseTrackView ).toHaveBeenLastCalledWith(
+			'jetpack_premium_analytics_page_view',
+			'ai-companies:by-bot',
+			{ surface: 'ai-companies_report', section: 'by-bot', from: 'ai' }
+		);
 	} );
 
 	it( 'shows the locked page instead of rendering a report the plan lacks', async () => {

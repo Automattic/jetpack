@@ -23,9 +23,10 @@ import {
 	loadBundleI18nCatalog,
 	loadI18nManifest,
 } from '@automattic/jetpack-wp-build-polyfills/src/js/load-i18n-catalogs';
-import { useEffect, useMemo, useState } from '@wordpress/element';
+import { createElement, useEffect, useMemo, useState } from '@wordpress/element';
 import { useWidgetTypes } from '@wordpress/widget-primitives';
 import { reportError } from '@jetpack-premium-analytics/error-reporting';
+import { TrackedWidgetProvider } from '@jetpack-premium-analytics/widgets-toolkit';
 /**
  * Internal dependencies
  */
@@ -33,6 +34,7 @@ import { resolvePlanLockedWidgetModule, withPlanLockedRenderModules } from './pl
 import type {
 	ResolveWidgetModule,
 	WidgetModuleRecord,
+	WidgetRenderProps,
 	WidgetType,
 } from '@wordpress/widget-primitives';
 
@@ -237,6 +239,34 @@ export function resolveWidgetModuleWithI18n(
 }
 
 /**
+ * Wrap a widget's render so its Tracks events name the widget, after its directory.
+ *
+ * @param moduleId - The script-module id.
+ * @param load     - The pending import.
+ * @return The module, its render wrapped when the id names a widget's render.
+ */
+function withTrackedWidget(
+	moduleId: string,
+	load: Promise< WidgetModule >
+): Promise< WidgetModule > {
+	const match = WIDGET_MODULE_ID.exec( moduleId );
+	if ( ! match || match[ 2 ] !== 'render' ) {
+		return load;
+	}
+
+	return load.then( module => {
+		const Render = module.default;
+		const Tracked = ( props: WidgetRenderProps< unknown > ) =>
+			createElement( TrackedWidgetProvider, {
+				widget: match[ 1 ],
+				children: createElement( Render, props ),
+			} );
+
+		return { ...module, default: Tracked } as WidgetModule;
+	} );
+}
+
+/**
  * A `resolveWidgetModule` for a set of widget records, loading each module's
  * catalog from where its record says it lives.
  *
@@ -267,7 +297,10 @@ export function createWidgetModuleResolver(
 
 		return locked
 			? Promise.resolve( locked )
-			: resolveWidgetModuleWithI18n( moduleId, importModule, catalogs.get( moduleId ) );
+			: withTrackedWidget(
+					moduleId,
+					resolveWidgetModuleWithI18n( moduleId, importModule, catalogs.get( moduleId ) )
+				);
 	};
 }
 

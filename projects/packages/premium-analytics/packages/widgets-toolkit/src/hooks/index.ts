@@ -28,3 +28,11 @@ export { useSeriesStyles } from './use-series-styles';
 export { useStoredDetailLayout } from './use-stored-detail-layout';
 export { useTrackCustomize, useTrackEvent, useTrackedDateRangeApply } from './use-track-event';
 export { useWidgetDrillDown } from './use-widget-drill-down';
+export {
+	TrackedWidgetProvider,
+	TrackingPageProvider,
+	joinLayoutTypes,
+	trackingOrigin,
+	useTrackView,
+	useTrackWidgetEvent,
+} from './use-widget-tracking';

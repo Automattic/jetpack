@@ -1,11 +1,13 @@
+import analytics from '@automattic/jetpack-analytics';
 import {
 	loadBundleI18nCatalog,
 	loadI18nManifest,
 } from '@automattic/jetpack-wp-build-polyfills/src/js/load-i18n-catalogs';
-import { renderHook, waitFor } from '@testing-library/react';
+import { render, renderHook, waitFor } from '@testing-library/react';
 import { useEffect, useState } from '@wordpress/element';
 import { useWidgetTypes } from '@wordpress/widget-primitives';
 import { reportError } from '@jetpack-premium-analytics/error-reporting';
+import { useTrackWidgetEvent } from '@jetpack-premium-analytics/widgets-toolkit';
 import { LOCKED_RENDER_MODULE_PREFIX } from '../../routes/plan-locked-widgets';
 import {
 	createWidgetModuleResolver,
@@ -247,6 +249,30 @@ describe( 'createWidgetModuleResolver', () => {
 			'jetpack-premium-analytics-pkg',
 			'build/widgets/a/render.js'
 		);
+	} );
+
+	it( 'names the widget, after its directory, to the events its render records', async () => {
+		const recordEvent = jest.spyOn( analytics.tracks, 'recordEvent' ).mockImplementation();
+		const Probe = () => {
+			const trackWidgetEvent = useTrackWidgetEvent();
+			useEffect( () => trackWidgetEvent( 'probe' ), [ trackWidgetEvent ] );
+			return null;
+		};
+		const metadata = { default: Probe } as unknown as WidgetModule;
+		const resolve = createWidgetModuleResolver( RECORDS, () =>
+			Promise.resolve( { default: Probe } as unknown as WidgetModule )
+		);
+
+		const { default: Render } = await resolve( 'jetpack-premium-analytics/widgets/a/render' );
+		render( <Render attributes={ {} } /> );
+
+		expect( recordEvent ).toHaveBeenCalledWith( 'probe', { widget: 'a' } );
+		await expect(
+			createWidgetModuleResolver( RECORDS, () => Promise.resolve( metadata ) )(
+				'jetpack-premium-analytics/widgets/a/widget'
+			)
+		).resolves.toBe( metadata );
+		recordEvent.mockRestore();
 	} );
 
 	it( "treats a module no record claims as one of the package's own", async () => {

@@ -8,8 +8,12 @@ import {
 	ReportScopeProvider,
 } from '@jetpack-premium-analytics/data';
 import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
-import { ChartsProvider } from '@jetpack-premium-analytics/widgets-toolkit';
-import { useParams } from '@wordpress/route';
+import {
+	ChartsProvider,
+	trackingOrigin,
+	useTrackView,
+} from '@jetpack-premium-analytics/widgets-toolkit';
+import { useParams, useSearch } from '@wordpress/route';
 /**
  * Internal dependencies
  */
@@ -37,6 +41,19 @@ function ReportDispatcher(): JSX.Element | null {
 	const definition = getReportDefinition( report );
 	const lockedFeature =
 		definition?.feature && isStatsFeatureLocked( definition.feature ) ? definition.feature : null;
+
+	const search = useSearch( { strict: false } ) as Record< string, unknown > | undefined;
+	const section = typeof search?.section === 'string' ? search.section : undefined;
+	useTrackView(
+		'jetpack_premium_analytics_page_view',
+		definition ? `${ definition.id }:${ section ?? '' }` : null,
+		{
+			surface: `${ definition?.id }_report`,
+			...( section ? { section } : {} ),
+			...trackingOrigin( search ),
+			...( lockedFeature ? { locked: true } : {} ),
+		}
+	);
 
 	// The report's page is never rendered, so neither are its requests.
 	if ( definition && lockedFeature ) {

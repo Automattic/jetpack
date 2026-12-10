@@ -1,6 +1,7 @@
 /**
  * External dependencies
  */
+import analytics from '@automattic/jetpack-analytics';
 import { GlobalChartsProvider } from '@jetpack-premium-analytics/externals';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -12,6 +13,8 @@ import { setMockRouteSearch } from '../../../../../../tests/js/route-test-utils'
 import { WIDGET_ROW_LIMIT } from '../../../constants/rows';
 import { describeError } from '../../../helpers/describe-error';
 import { formatLegendLabels } from '../../../helpers/format-legend-labels';
+import { DashboardSectionProvider } from '../../../hooks/use-dashboard-origin-search';
+import { TrackedWidgetProvider } from '../../../hooks/use-widget-tracking';
 import { WidgetRootContext, type WidgetRootContextValue } from '../../widget-root';
 import { Leaderboard, type LeaderboardStatus } from '../leaderboard';
 import type { LeaderboardRowInput } from '../build-leaderboard-chart-data';
@@ -199,6 +202,48 @@ describe( 'Leaderboard', () => {
 		await userEvent.click( screen.getByRole( 'button', { name: 'View all referrers' } ) );
 
 		expect( screen.getByText( 'Direct' ) ).toBeInTheDocument();
+	} );
+
+	it( 'records each drill-down and each link click with the widget and the tab it sits on', async () => {
+		const recordEvent = jest.spyOn( analytics.tracks, 'recordEvent' ).mockImplementation();
+		const stayOnPage = ( event: Event ) => event.preventDefault();
+		document.addEventListener( 'click', stayOnPage );
+		const rows: LeaderboardRowInput[] = [
+			{
+				id: 'openai',
+				label: 'OpenAI',
+				value: 10,
+				children: [ { id: 'gptbot', label: 'GPTBot', value: 4 } ],
+			},
+			{
+				id: 'page',
+				label: 'Hello world',
+				value: 5,
+				action: { kind: 'link', href: '/hello-world/' },
+			},
+		];
+		renderLeaderboard(
+			<DashboardSectionProvider section="ai">
+				<TrackedWidgetProvider widget="top-ai-companies">
+					<Leaderboard
+						rows={ rows }
+						status={ READY }
+						drillDown={ { backLabel: 'All', rowAriaLabel: row => `View ${ row.label }` } }
+					/>
+				</TrackedWidgetProvider>
+			</DashboardSectionProvider>
+		);
+
+		await userEvent.click( screen.getByRole( 'link', { name: /Hello world/ } ) );
+		await userEvent.click( screen.getByRole( 'button', { name: 'View OpenAI' } ) );
+
+		const where = { widget: 'top-ai-companies', surface: 'dashboard', section: 'ai' };
+		expect( recordEvent.mock.calls ).toEqual( [
+			[ 'jetpack_premium_analytics_widget_link_click', { ...where, destination: 'site' } ],
+			[ 'jetpack_premium_analytics_widget_drill_down', { ...where, depth: 1 } ],
+		] );
+		document.removeEventListener( 'click', stayOnPage );
+		recordEvent.mockRestore();
 	} );
 
 	it( 'folds the rows the tile has no room for into the row overflowRow builds, and opens it', async () => {
