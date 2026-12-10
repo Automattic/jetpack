@@ -5,6 +5,7 @@ import { SocialScriptData } from './types';
 declare module '@automattic/jetpack-script-data' {
 	interface JetpackScriptData {
 		social: SocialScriptData;
+		socialDashboardUnavailable?: 'private' | 'disabled';
 	}
 }
 

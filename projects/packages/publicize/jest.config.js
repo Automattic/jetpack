@@ -2,7 +2,7 @@ const baseConfig = require( 'jetpack-js-tools/jest/config.base.js' );
 
 module.exports = {
 	...baseConfig,
-	roots: [ '<rootDir>/_inc' ],
+	roots: [ '<rootDir>/_inc', '<rootDir>/routes' ],
 	setupFiles: [ ...baseConfig.setupFiles, '<rootDir>/jest-globals.js' ],
 	transform: {
 		...baseConfig.transform,
