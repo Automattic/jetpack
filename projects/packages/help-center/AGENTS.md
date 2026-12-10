@@ -72,6 +72,7 @@ All routes are registered under the `help-center` namespace (`/wp-json/help-cent
 | `/csat`                                               | POST   | `Ticket_CSAT`               | `POST /help/csat`                             | Submit ticket CSAT rating             |
 | `/ticket/new`                                         | POST   | `Ticket`                    | `POST /help/ticket/new`                       | Create a support ticket               |
 | `/zendesk/user-fields`                                | POST   | `User_Fields`               | `POST /help/zendesk/update-user-fields`       | Update Zendesk user fields            |
+| `/zendesk/classify-chat`                              | POST   | `Classify_Chat`             | `POST /help/zendesk/classify-chat`            | Get classification tags for a chat    |
 
 ## Other Behaviors
 

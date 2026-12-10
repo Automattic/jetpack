@@ -12,7 +12,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/admin-ui",
-                "reference": "637005558a0adb7e36e2b2bf9f9961a234197474"
+                "reference": "020e9060d6100b2f0bb23e32d4f88d5441afdef5"
             },
             "require": {
                 "automattic/jetpack-feature-flags": "@dev",
@@ -38,7 +38,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-admin-ui/compare/${old}...${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "0.17.x-dev"
+                    "dev-trunk": "0.18.x-dev"
                 },
                 "dependencies": {
                     "test-only": [

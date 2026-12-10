@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Admin shell: Make sure screen readers hear the page title, and focus reaches the heading, after going back from a page with a dialog open.
