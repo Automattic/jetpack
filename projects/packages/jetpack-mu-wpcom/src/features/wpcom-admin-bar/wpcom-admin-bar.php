@@ -29,7 +29,7 @@ function jetpack_mu_wpcom_enable_notifications_v3( $wp_admin_bar ) {
 		return;
 	}
 
-	$notes->meta['html'] = str_replace( 'id="wpnt-notes-panel2"', 'id="wpnt-notes-panel3"', $notes->meta['html'] );
+	$notes->meta['html'] = str_replace( 'wpnt-notes-panel2', 'wpnt-notes-panel3', $notes->meta['html'] );
 	$wp_admin_bar->add_node( (array) $notes );
 }
 // Jetpack registers the notifications node at priority 120.
