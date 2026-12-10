@@ -131,6 +131,30 @@ describe( 'frame.js', () => {
 		);
 	} );
 
+	it( "lets the page's own click handlers run first, and respects their cancel", () => {
+		const { window, posted, assigned, receive, click } = frame( {
+			body:
+				'<a id="out" href="https://other.example/">Out</a>' +
+				'<a id="box" href="https://cdn.example/photo.jpg">Photo</a>' +
+				'<a id="link" href="/about/">About</a>',
+		} );
+		const seen = [];
+		window.document.body.addEventListener( 'click', event => {
+			seen.push( event.target.id );
+			if ( event.target.id === 'box' ) {
+				event.preventDefault();
+			}
+		} );
+		receive( APP, { type: 'init' } );
+		[ 'out', 'box', 'link' ].forEach( click );
+		assert.deepEqual( seen, [ 'out', 'box', 'link' ] );
+		assert.deepEqual(
+			posted.filter( message => message.type === 'open-link' ).map( message => message.url ),
+			[ 'https://other.example/' ]
+		);
+		assert.deepEqual( assigned, [ `${ SITE }/about/?wpcom_view_token=${ TOKEN }` ] );
+	} );
+
 	it( 'only tells the app about a refused token', () => {
 		const { posted, assigned, receive, click } = frame( {
 			state: 'expired',

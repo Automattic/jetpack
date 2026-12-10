@@ -16,7 +16,7 @@ Out, to `window.parent`, as `{ source: 'wpcom-view', type, ... }`:
 | --------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `ready`         | `protocolVersion`, `capabilities`, `state`                                   | On load for valid tokens, before the app identifies itself.            |
 | `page`          | `protocolVersion`, `capabilities`, `url`, `title`, `state`, `expires`, `wp?` | On every page. The URL never has the token.                            |
-| `token-invalid` | `reason`, `url`                                                              | Expired, refused or missing token: mint one, reload at url.            |
+| `token-invalid` | `reason`, `url`                                                              | Expired, refused or missing token: mint one, reload at url. Not for `private_site`. |
 | `open-link`     | `url`                                                                        | Another site, a non-front-end path or a new-tab link, to open outside. |
 
 In, only from `window.parent`, as `{ source: 'wpcom-view-host', type, ... }`:

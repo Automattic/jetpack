@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
+use Automattic\Jetpack\Status\Cache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -53,6 +54,8 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 		Constants::clear_constants();
 		Jetpack_Options::delete_option( array( 'blog_token', 'id' ) );
 		remove_all_filters( 'a8c_show_coming_soon_page' );
+		remove_all_filters( 'jetpack_is_private_site' );
+		Cache::clear();
 		remove_all_filters( 'determine_current_user' );
 		remove_all_filters( 'wp_redirect' );
 		remove_all_filters( 'home_url' );
@@ -155,6 +158,16 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 'expired', View_Token_Request::error_code() );
 		$this->assertTrue( apply_filters( 'a8c_show_coming_soon_page', true ) );
 		$this->assertSame( 0, apply_filters( 'determine_current_user', 5 ) );
+	}
+
+	/**
+	 * A private site (wpcomsh's privacy model on Atomic) keeps its lock page, so the frame script reports why.
+	 */
+	public function test_private_site_refuses_a_valid_token() {
+		add_filter( 'jetpack_is_private_site', '__return_true' );
+		$this->request( '/?wpcom_view_token=' . self::mint() );
+		$this->assertSame( 'private_site', View_Token_Request::error_code() );
+		$this->assertTrue( apply_filters( 'a8c_show_coming_soon_page', true ) );
 	}
 
 	/**

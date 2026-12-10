@@ -190,34 +190,36 @@
 				return;
 			}
 			// A link that opens a tab or another frame goes to the app, as another site's does.
-			const inFrame = opensHere( link.getAttribute( 'target' ) );
-			if ( inFrame && url.origin === location.origin && ! isExcludedUrl( url ) ) {
-				if ( url.pathname === location.pathname && url.search === location.search && url.hash ) {
-					return;
-				}
-				// Last in line, so the page's own handlers can still cancel; the token never touches the DOM.
-				window.addEventListener(
-					'click',
-					late => {
-						if ( late === event && ! event.defaultPrevented ) {
-							event.preventDefault();
-							location.assign( withToken( url.href ).href );
-						}
-					},
-					{ once: true }
-				);
+			const inSite =
+				opensHere( link.getAttribute( 'target' ) ) &&
+				url.origin === location.origin &&
+				! isExcludedUrl( url );
+			if ( inSite && url.pathname === location.pathname && url.search === location.search && url.hash ) {
 				return;
 			}
-			event.preventDefault();
-			event.stopImmediatePropagation();
-			url.searchParams.delete( config.param );
-			if ( token && url.href.indexOf( token ) !== -1 ) {
-				url.search = ''; // A copy nested in another parameter, such as redirect_to.
-				if ( url.hash.indexOf( token ) !== -1 ) {
-					url.hash = '';
-				}
-			}
-			post( { type: 'open-link', url: url.href } );
+			// Last in line, so the page's own handlers still run and can cancel; the token never touches the DOM.
+			window.addEventListener(
+				'click',
+				late => {
+					if ( late !== event || event.defaultPrevented ) {
+						return;
+					}
+					event.preventDefault();
+					if ( inSite ) {
+						location.assign( withToken( url.href ).href );
+						return;
+					}
+					url.searchParams.delete( config.param );
+					if ( token && url.href.indexOf( token ) !== -1 ) {
+						url.search = ''; // A copy nested in another parameter, such as redirect_to.
+						if ( url.hash.indexOf( token ) !== -1 ) {
+							url.hash = '';
+						}
+					}
+					post( { type: 'open-link', url: url.href } );
+				},
+				{ once: true }
+			);
 		},
 		true
 	);

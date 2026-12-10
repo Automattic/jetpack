@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Status;
 
 /**
  * Any token in a framed front-end page, valid or not: no signed-in user, no page cache, and the token scrubbed from
@@ -137,6 +138,10 @@ class View_Token_Request {
 		}
 		require_once __DIR__ . '/class-view-token.php';
 		self::$result = View_Token::validate( self::$raw, self::site_id() );
+		// A private site's lock page still prints the frame script, so say why instead of reporting it as the site.
+		if ( self::is_valid() && ( new Status() )->is_private_site() ) {
+			self::$result = new \WP_Error( 'private_site', 'Private sites stay locked to view tokens.' );
+		}
 
 		// An invalid token relaxes nothing. The frame script tells the app, which reloads with a fresh one.
 		if ( ! self::is_valid() ) {
@@ -144,7 +149,6 @@ class View_Token_Request {
 			return;
 		}
 
-		// Fully private sites stop before this filter runs, and stay locked.
 		add_filter( 'a8c_show_coming_soon_page', '__return_false', PHP_INT_MAX );
 		add_action( 'send_headers', array( __CLASS__, 'send_headers' ), PHP_INT_MAX );
 		// Headers can still be added or replaced after send_headers, so send ours again right before the template loads.
