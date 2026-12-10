@@ -54,6 +54,11 @@ const setupSelfHostedSite = () =>
 		site: { host: 'unknown', suffix: 'example.com', plan: { features: { active: [] } } },
 	} );
 
+const setupWoASite = () =>
+	mockScriptData( {
+		site: { host: 'woa', suffix: 'example.com', plan: { features: { active: [] } } },
+	} );
+
 beforeEach( stubStore );
 
 afterEach( () => {
@@ -96,6 +101,20 @@ describe( 'TrafficChartCard upgrade prompt', () => {
 			'href',
 			expect.stringContaining( 'source=jetpack-social-v1-plan-plugin-admin-page' )
 		);
+	} );
+
+	it( 'sends a WoA site to the WordPress.com plans page', () => {
+		setupWoASite();
+
+		render( <TrafficChartCard /> );
+
+		const url = new URL(
+			screen.getByRole( 'link', { name: 'Upgrade now' } ).getAttribute( 'href' )
+		);
+
+		expect( url.origin + url.pathname ).toBe( 'https://wordpress.com/plans/example.com' );
+		expect( url.searchParams.has( 'plan' ) ).toBe( false );
+		expect( url.searchParams.get( 'feature' ) ).toBe( 'social-enhanced-publishing' );
 	} );
 
 	it( 'keeps the plan-agnostic prompt on self-hosted sites', () => {

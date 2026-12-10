@@ -24,6 +24,12 @@ const setupSimpleSite = () => {
 	} );
 };
 
+const setupWoASite = () => {
+	mockScriptData( {
+		site: { host: 'woa', suffix: 'example.com', plan: { features: { active: [] } } },
+	} );
+};
+
 describe( 'ConnectionTemplateEditor', () => {
 	afterEach( () => {
 		clearMockedScriptData();
@@ -123,6 +129,21 @@ describe( 'ConnectionTemplateEditor', () => {
 			'href',
 			expect.stringContaining( 'source=jetpack-social-per-connection-template-upsell' )
 		);
+	} );
+
+	test( 'points WoA sites at the WordPress.com plans page', () => {
+		setupWoASite();
+		setup();
+
+		render( <ConnectionTemplateEditor connection={ FB } /> );
+
+		const url = new URL(
+			screen.getByRole( 'link', { name: /upgrade your plan/i } ).getAttribute( 'href' )
+		);
+
+		expect( url.origin + url.pathname ).toBe( 'https://wordpress.com/plans/example.com' );
+		expect( url.searchParams.has( 'plan' ) ).toBe( false );
+		expect( url.searchParams.get( 'feature' ) ).toBe( 'social-enhanced-publishing' );
 	} );
 
 	test( 'renders nothing when the user cannot manage the connection', () => {

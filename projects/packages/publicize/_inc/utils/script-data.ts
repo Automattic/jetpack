@@ -2,6 +2,7 @@ import {
 	getAdminUrl,
 	getScriptData,
 	isSimpleSite,
+	isWoASite,
 	siteHasFeature,
 } from '@automattic/jetpack-script-data';
 import { addQueryArgs } from '@wordpress/url';
@@ -55,17 +56,18 @@ export function getUpgradePlanName(): string | null {
 }
 
 /**
- * Build the upgrade URL for a WordPress.com Simple site.
+ * Build the upgrade URL for a WordPress.com site (Simple or Atomic).
  *
- * WordPress.com checkout rejects the standalone Jetpack Social plan the redirect
- * service points at, so Simple sites go to the plans page instead.
+ * WordPress.com sites get Social's paid features from the Business plan and up,
+ * so they go to the WordPress.com plans page instead of the standalone Jetpack
+ * Social plan.
  *
  * @param feature    - Feature slug, tagged onto the URL so the upsell is attributable.
  * @param redirectTo - Absolute URL to return to once the upgrade is done.
- * @return The plans page URL, or null when the site isn't a Simple site.
+ * @return The plans page URL, or null when the site isn't a WordPress.com site.
  */
-export function getSimpleSiteUpgradeUrl( feature: string, redirectTo: string ): string | null {
-	if ( ! isSimpleSite() ) {
+export function getWpcomUpgradeUrl( feature: string, redirectTo: string ): string | null {
+	if ( ! isSimpleSite() && ! isWoASite() ) {
 		return null;
 	}
 

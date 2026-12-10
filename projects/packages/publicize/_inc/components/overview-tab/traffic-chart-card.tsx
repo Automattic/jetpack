@@ -12,9 +12,9 @@ import { store as socialStore } from '../../social-store';
 import { features, hasSocialPaidFeatures } from '../../utils';
 import {
 	getRefreshPlanQuery,
-	getSimpleSiteUpgradeUrl,
 	getSocialAdminPageUrl,
 	getUpgradePlanName,
+	getWpcomUpgradeUrl,
 } from '../../utils/script-data';
 import { buildSeries } from '../../utils/traffic-series';
 import './traffic-chart-card.scss';
@@ -91,7 +91,7 @@ export default function TrafficChartCard(): JSX.Element {
 		const blogID = data?.site?.wpcom?.blog_id;
 		const siteSuffix = data?.site?.suffix;
 		upgradeUrl =
-			getSimpleSiteUpgradeUrl( features.ENHANCED_PUBLISHING, getSocialAdminPageUrl() ) ??
+			getWpcomUpgradeUrl( features.ENHANCED_PUBLISHING, getSocialAdminPageUrl() ) ??
 			getRedirectUrl( 'jetpack-social-v1-plan-plugin-admin-page', {
 				site: blogID ? String( blogID ) : siteSuffix,
 				query: getRefreshPlanQuery(),

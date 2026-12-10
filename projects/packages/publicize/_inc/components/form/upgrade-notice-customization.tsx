@@ -5,7 +5,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useCallback } from 'react';
 // Deep imports rather than the `../../utils` barrel, which pulls the social store in.
 import { features } from '../../utils/constants';
-import { getSimpleSiteUpgradeUrl, getUpgradePlanName } from '../../utils/script-data';
+import { getUpgradePlanName, getWpcomUpgradeUrl } from '../../utils/script-data';
 
 /**
  * A notice for upgrading to a plan that supports per-network customization.
@@ -20,7 +20,7 @@ export function UpgradeNoticeCustomization() {
 	}, [ recordEvent ] );
 
 	const redirectUrl =
-		getSimpleSiteUpgradeUrl( features.ENHANCED_PUBLISHING, window.location.href ) ??
+		getWpcomUpgradeUrl( features.ENHANCED_PUBLISHING, window.location.href ) ??
 		getRedirectUrl( 'jetpack-social-basic-plan-block-editor', {
 			site: getSiteFragment() || '',
 			query: 'redirect_to=' + encodeURIComponent( window.location.href ),
