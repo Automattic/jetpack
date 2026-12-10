@@ -50,6 +50,24 @@ class Featured_Image_Duplicate_Test extends WP_UnitTestCase {
 		$this->assertTrue( current_user_can( 'edit_post_meta', $post_id, Featured_Image_Duplicate\HIDE_META_KEY ) );
 	}
 
+	public function test_saving_an_unchanged_post_without_the_hide_setting_keeps_its_revisions() {
+		$post_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$this->assertFalse( metadata_exists( 'post', $post_id, Featured_Image_Duplicate\HIDE_META_KEY ) );
+
+		wp_update_post(
+			array(
+				'ID'         => $post_id,
+				'post_title' => 'Updated title',
+			)
+		);
+		$revisions = array_keys( wp_get_post_revisions( $post_id ) );
+		$this->assertNotEmpty( $revisions );
+
+		wp_update_post( array( 'ID' => $post_id ) );
+
+		$this->assertSame( $revisions, array_keys( wp_get_post_revisions( $post_id ) ) );
+	}
+
 	public function test_classic_theme_support_follows_content_options() {
 		switch_theme( 'default' );
 		$post = self::factory()->post->create_and_get();

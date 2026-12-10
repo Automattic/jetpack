@@ -259,4 +259,17 @@ class Coming_Soon_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertSame( '', $share_code );
 	}
+
+	/**
+	 * The page keeps its own, the admin bar's and the debug bar's styles, and drops the site's.
+	 */
+	public function test_dequeue_site_styles_keeps_only_the_page_and_its_bars() {
+		foreach ( array( 'recoleta-font', 'admin-bar', 'dashicons', 'debug-bar', 'theme-style', 'global-styles' ) as $handle ) {
+			wp_enqueue_style( $handle, 'https://example.com/' . $handle . '.css', array(), '1' );
+		}
+
+		dequeue_site_styles();
+
+		$this->assertSame( array( 'recoleta-font', 'admin-bar', 'dashicons', 'debug-bar' ), wp_styles()->queue );
+	}
 }

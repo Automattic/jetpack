@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Dashboard: Open a video or playlist page only when its link holds a valid ID, and show the not-found page otherwise.

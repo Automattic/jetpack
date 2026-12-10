@@ -1,10 +1,11 @@
 /**
- * Tracks events for the links on a Marketplace card, keyed by their `data-wpcom-marketplace-track`.
+ * Tracks events for the links and buttons on a Marketplace card, keyed by their `data-wpcom-marketplace-track`.
  */
 const CLICK_EVENTS = new Map( [
 	[ 'details', 'wpcom_marketplace_tab_details_click' ],
 	[ 'get_started', 'wpcom_marketplace_tab_get_started_click' ],
 	[ 'purchase', 'wpcom_marketplace_tab_purchase_click' ],
+	[ 'included_install', 'wpcom_marketplace_tab_included_install_click' ],
 ] );
 
 const VIEW_EVENT = 'wpcom_marketplace_tab_view';
@@ -57,7 +58,7 @@ export function trackMarketplaceTab( doc: Document, track: Track ) {
 	// On the grid, not the document: plugin-install.js stops a Details click at .wrap.
 	grid?.addEventListener( 'click', event => {
 		const link = ( event.target as Element ).closest< HTMLElement >(
-			'a[data-wpcom-marketplace-track]'
+			'a[data-wpcom-marketplace-track], button[data-wpcom-marketplace-track]'
 		);
 		const card = link?.closest< HTMLElement >( '.wpcom-marketplace-card' );
 		const tracked =
@@ -86,7 +87,10 @@ const DISCOVER_CLICK_EVENTS = new Map( [
  * @return 'install', 'upgrade', 'activate', 'update' or 'other'.
  */
 function buttonAction( button: HTMLElement ): string {
-	if ( button.classList.contains( 'install-now' ) ) {
+	if (
+		button.classList.contains( 'install-now' ) ||
+		button.classList.contains( 'wpcom-plugin-install-now' )
+	) {
 		return 'install';
 	}
 	if ( button.classList.contains( 'wpcom-plugin-install-upgrade' ) ) {
@@ -98,8 +102,7 @@ function buttonAction( button: HTMLElement ): string {
 	if ( button.classList.contains( 'update-now' ) ) {
 		return 'update';
 	}
-	// The Simple screen's Install Now leads to Calypso's install page.
-	return button.getAttribute( 'href' )?.includes( '/marketplace/plugin/' ) ? 'install' : 'other';
+	return 'other';
 }
 
 /**

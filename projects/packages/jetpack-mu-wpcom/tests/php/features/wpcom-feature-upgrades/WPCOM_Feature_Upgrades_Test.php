@@ -56,28 +56,43 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * @dataProvider provide_sites_without_purchases
+	 * A site that can't buy a plan gets no upgrade for what WordPress.com routes, and Jetpack's own for the rest.
 	 *
-	 * @param string $option The option that marks the site.
+	 * @dataProvider provide_upgrades_on_sites_without_purchases
+	 *
+	 * @param string      $option   The option that marks the site.
+	 * @param string      $filter   The filter method under test.
+	 * @param string      $slug     The feature slug.
+	 * @param string|null $expected The upgrade's `url`, or null when the upgrade is left as given.
 	 */
-	#[DataProvider( 'provide_sites_without_purchases' )]
-	public function test_monetize_upgrade_offers_nothing_where_the_site_cannot_buy( $option ) {
+	#[DataProvider( 'provide_upgrades_on_sites_without_purchases' )]
+	public function test_upgrade_where_the_site_cannot_buy( $option, $filter, $slug, $expected ) {
 		update_option( $option, 1 );
 
-		$upgrade = WPCOM_Feature_Upgrades::filter_monetize_upgrade( array( 'name' => 'Jetpack Creator' ), WPCOM_Feature_Upgrades::MONETIZE_SLUG );
+		$upgrade = WPCOM_Feature_Upgrades::$filter(
+			array(
+				'path' => '/add-' . $slug,
+				'name' => 'Jetpack',
+			),
+			$slug,
+			false
+		);
 
-		$this->assertSame( '', $upgrade['url'] );
+		$this->assertSame( $expected, $upgrade['url'] ?? null );
 	}
 
 	/**
-	 * Data provider for test_monetize_upgrade_offers_nothing_where_the_site_cannot_buy.
+	 * Data provider for test_upgrade_where_the_site_cannot_buy.
 	 *
 	 * @return array[]
 	 */
-	public static function provide_sites_without_purchases() {
+	public static function provide_upgrades_on_sites_without_purchases() {
 		return array(
-			'staging site' => array( 'wpcom_is_staging_site' ),
-			'agency site'  => array( 'is_fully_managed_agency_site' ),
+			'Monetize page, staging site' => array( 'wpcom_is_staging_site', 'filter_monetize_upgrade', WPCOM_Feature_Upgrades::MONETIZE_SLUG, '' ),
+			'Monetize page, agency site'  => array( 'is_fully_managed_agency_site', 'filter_monetize_upgrade', WPCOM_Feature_Upgrades::MONETIZE_SLUG, '' ),
+			'Backup, staging site'        => array( 'wpcom_is_staging_site', 'filter_feature_upgrade', 'backup', '' ),
+			'Social, agency site'         => array( 'is_fully_managed_agency_site', 'filter_feature_upgrade', 'social', '' ),
+			'Boost, staging site'         => array( 'wpcom_is_staging_site', 'filter_feature_upgrade', 'boost', null ),
 		);
 	}
 
@@ -127,6 +142,45 @@ class WPCOM_Feature_Upgrades_Test extends \WorDBless\BaseTestCase {
 			'VideoPress'                => array( 'videopress', 'videopress' ),
 			// Settings' Google Analytics upsell names no source, so checkout gets none.
 			'Settings Google Analytics' => array( 'google-analytics', 'google-analytics', null ),
+		);
+	}
+
+	/**
+	 * A feature WordPress.com doesn't sell offers no upgrade and no Jetpack plans.
+	 *
+	 * @dataProvider provide_unsold_features
+	 *
+	 * @param string $slug The My Jetpack feature slug.
+	 */
+	#[DataProvider( 'provide_unsold_features' )]
+	public function test_feature_upgrade_offers_nothing_for_unsold_features( $slug ) {
+		$upgrade = WPCOM_Feature_Upgrades::filter_feature_upgrade( array( 'name' => 'Jetpack' ), $slug, false );
+
+		$this->assertSame( '', $upgrade['url'] );
+	}
+
+	/**
+	 * A site that already has the feature keeps the answer it was given.
+	 *
+	 * @dataProvider provide_unsold_features
+	 *
+	 * @param string $slug The My Jetpack feature slug.
+	 */
+	#[DataProvider( 'provide_unsold_features' )]
+	public function test_feature_upgrade_keeps_the_answer_for_a_site_with_the_feature( $slug ) {
+		$upgrade = array( 'name' => 'Jetpack' );
+
+		$this->assertSame( $upgrade, WPCOM_Feature_Upgrades::filter_feature_upgrade( $upgrade, $slug, true ) );
+	}
+
+	/**
+	 * Data provider for the features WordPress.com doesn't sell.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_unsold_features() {
+		return array(
+			'CRM' => array( 'crm' ),
 		);
 	}
 
