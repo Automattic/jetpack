@@ -194,7 +194,12 @@
 				opensHere( link.getAttribute( 'target' ) ) &&
 				url.origin === location.origin &&
 				! isExcludedUrl( url );
-			if ( inSite && url.pathname === location.pathname && url.search === location.search && url.hash ) {
+			if (
+				inSite &&
+				url.pathname === location.pathname &&
+				url.search === location.search &&
+				url.hash
+			) {
 				return;
 			}
 			// Last in line, so the page's own handlers still run and can cancel; the token never touches the DOM.
