@@ -704,8 +704,14 @@ jobs:
           EXIT=0
           set -o pipefail
           for DIR in $( jq -r 'if .scripts.typecheck then input_filename | sub( "/package.json"; "" ) else empty end' projects/*/*/package.json projects/*/*/tests/e2e/package.json tools/*/package.json 2>/dev/null ); do
+            PROJECT="${DIR#projects/}"
+            echo "::group::Running typecheck on '$PROJECT'..."
             if ! ( cd "$DIR" && pnpm run typecheck ) | sed -uE 's#^.+\([0-9,]+\): error #'"$DIR"'/&#'; then
+              echo "::endgroup::"
+              echo "::error::Type checking failed in '$PROJECT'!"
               EXIT=1
+            else
+              echo "::endgroup::"
             fi
           done
           exit $EXIT
