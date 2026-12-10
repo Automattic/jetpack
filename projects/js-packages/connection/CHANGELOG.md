@@ -2,6 +2,10 @@
 
 ### This is a list detailing changes for the Jetpack RNA Connection Component releases.
 
+## [2.22.1] - 2026-12-10
+### Changed
+- Update dependencies.
+
 ## [2.22.0] - 2026-12-10
 ### Added
 - Add jetpack_protect_dashboard_monitor to CONNECTION_FROM. [#55797]
@@ -1675,6 +1679,7 @@
 - `Main` and `ConnectUser` components added.
 - `JetpackRestApiClient` API client added.
 
+[2.22.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.0...v2.22.1
 [2.22.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.3...v2.22.0
 [2.21.3]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.2...v2.21.3
 [2.21.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.1...v2.21.2

@@ -50,7 +50,7 @@ class Share_Image {
 	/**
 	 * Explain why the current user can't use an attachment as a site image.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.16.0
 	 *
 	 * @param int $id Attachment ID.
 	 * @return WP_Error|null Null when the attachment can be used.
