@@ -103,6 +103,18 @@
 	inline-size: min(290px, 100% - 180px);
 }
 
+/* Under the card's buttons, for an included install that did not finish. */
+.plugin-card .wpcom-marketplace-card__message {
+	clear: both;
+	margin: 8px 0 0;
+	color: #50575e;
+	font-size: 13px;
+}
+
+.plugin-card .wpcom-marketplace-card__message[role="alert"] {
+	color: #d63638;
+}
+
 /* Core's "required" heading, hidden until the card script swaps in ours. */
 .plugin-card:has(.wpcom-marketplace-strip[data-requires-label]) .plugin-dependencies-explainer-text {
 	visibility: hidden;
@@ -137,8 +149,12 @@
 	}
 }
 
-/* "Upgrade and purchase" wraps where it doesn't fit, as on narrow phones. */
-.plugin-card .plugin-action-buttons .button.wpcom-marketplace-card__upgrade {
+/*
+ * "Upgrade and purchase", and "Installing…" with its spinner, wrap where they
+ * don't fit, as on narrow phones.
+ */
+.plugin-card .plugin-action-buttons .button.wpcom-marketplace-card__upgrade,
+.plugin-card .plugin-action-buttons .button.wpcom-marketplace-card__include.updating-message {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;

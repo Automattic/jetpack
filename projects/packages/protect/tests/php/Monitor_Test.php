@@ -7,7 +7,9 @@
 
 namespace Automattic\Jetpack\Protect\Sections;
 
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -92,6 +94,8 @@ class Monitor_Test extends BaseTestCase {
 		remove_all_actions( 'rest_api_init' );
 		remove_all_actions( 'jetpack_activate_module_monitor' );
 		remove_all_actions( 'jetpack_deactivate_module_monitor' );
+		remove_filter( 'jetpack_offline_mode', '__return_true' );
+		Status_Cache::clear();
 		parent::tear_down();
 	}
 
@@ -365,6 +369,23 @@ class Monitor_Test extends BaseTestCase {
 
 		$this->assertTrue( $state['userConnected'] );
 		$this->assertSame( $alert_email, $state['alertEmail'] );
+	}
+
+	public function test_get_state_tells_a_registered_site_from_an_unregistered_one() {
+		Jetpack_Options::delete_option( 'user_tokens' );
+		$this->assertTrue( ( new Monitor() )->get_state()['siteConnected'] );
+
+		Jetpack_Options::delete_option( array( 'id', 'blog_token' ) );
+		( new Connection_Manager() )->reset_connection_status();
+		$this->assertFalse( ( new Monitor() )->get_state()['siteConnected'] );
+	}
+
+	public function test_get_state_reports_offline_mode() {
+		$this->assertFalse( ( new Monitor() )->get_state()['offlineMode'] );
+
+		add_filter( 'jetpack_offline_mode', '__return_true' );
+		Status_Cache::clear();
+		$this->assertTrue( ( new Monitor() )->get_state()['offlineMode'] );
 	}
 
 	public function test_get_state_asks_wpcom_nothing_for_a_disconnected_user() {

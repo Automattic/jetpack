@@ -906,7 +906,7 @@ class Jetpack {
 			return;
 		}
 
-		$backup = 'Automattic\\Jetpack\\Backup\\V0005\\Jetpack_Backup';
+		$backup = 'Automattic\\Jetpack\\Backup\\V0006\\Jetpack_Backup';
 
 		// An older package would take over the connection (see Jetpack_Backup::DEFAULT_INIT_OPTIONS);
 		// only the standalone plugin ships one that old, and it draws its own menu.
@@ -5991,6 +5991,10 @@ endif;
 			'jetpack_contact_form_use_package'             => array(
 				'replacement' => null,
 				'version'     => 'jetpack-13.4.0',
+			),
+			'jetpack_image_studio_can_generate_video_clips' => array(
+				'replacement' => null,
+				'version'     => 'jetpack-16.5',
 			),
 			// jetpack_implode_frontend_css has been removed, but is not listed here. The updated behavior is exactly the only use of the filter.
 			// We can reassess formally deprecating it here later; for now, it would be noise with no functional difference.
