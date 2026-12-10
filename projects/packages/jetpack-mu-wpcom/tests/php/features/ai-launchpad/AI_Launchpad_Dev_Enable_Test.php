@@ -22,7 +22,7 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 	 * Tear down.
 	 */
 	public function tear_down() {
-		unset( $_GET['enable-ai-launchpad'], $_GET['reset-ai-launchpad'] );
+		unset( $_GET['enable-ai-launchpad'], $_GET['reset-ai-launchpad'], $_GET['_wpnonce'] );
 		wp_set_current_user( 0 );
 		parent::tear_down();
 	}
@@ -42,6 +42,13 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 			)
 		);
 		wp_set_current_user( $user_id );
+	}
+
+	/**
+	 * Adds the nonce the confirmation screen's link carries.
+	 */
+	private function confirm_request() {
+		$_GET['_wpnonce'] = wp_create_nonce( AI_Launchpad_Dev_Enable::NONCE_ACTION );
 	}
 
 	/**
@@ -66,6 +73,7 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 		if ( null !== $param ) {
 			$_GET['enable-ai-launchpad'] = $param;
 		}
+		$this->confirm_request();
 
 		$this->assertSame( $expected_target, AI_Launchpad_Dev_Enable::handle() );
 		$this->assertSame( $expected_enabled, get_option( 'wpcom_ai_launchpad_enabled' ) );
@@ -97,6 +105,7 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 		update_option( 'wpcom_ai_launchpad_dismissed', 1 );
 		update_option( 'launchpad_checklist_tasks_statuses', array( 'x' => true ) );
 		$_GET['reset-ai-launchpad'] = '1';
+		$this->confirm_request();
 
 		$this->assertSame( AI_Launchpad_Dev_Enable::REDIRECT_PAGE, AI_Launchpad_Dev_Enable::handle() );
 		$this->assertFalse( get_option( 'wpcom_ai_launchpad_wizard' ) );
@@ -115,10 +124,76 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 		update_option( 'wpcom_ai_launchpad_no_guidance', 1 );
 		update_option( 'wpcom_ai_launchpad_dismissed', 1 );
 		$_GET['enable-ai-launchpad'] = '1';
+		$this->confirm_request();
 
 		$this->assertSame( AI_Launchpad_Dev_Enable::REDIRECT_PAGE, AI_Launchpad_Dev_Enable::handle() );
 		$this->assertFalse( get_option( 'wpcom_ai_launchpad_no_guidance' ) );
 		$this->assertFalse( get_option( 'wpcom_ai_launchpad_dismissed' ) );
 		$this->assertFalse( wpcom_launchpad_is_no_guidance() );
+	}
+
+	/**
+	 * Without a valid nonce the request changes nothing and asks for confirmation.
+	 *
+	 * @dataProvider provide_unconfirmed_requests
+	 *
+	 * @param string      $enable The `enable-ai-launchpad` value.
+	 * @param string|null $nonce  The `_wpnonce` value, or null to omit it.
+	 */
+	#[DataProvider( 'provide_unconfirmed_requests' )]
+	public function test_unconfirmed_request_changes_nothing( $enable, $nonce ) {
+		$this->login_as( 'administrator' );
+		$options = array_fill_keys( AI_Launchpad_Dev_Enable::RESET_OPTIONS, array( 'kept' => true ) );
+
+		$options['wpcom_ai_launchpad_enabled']     = 'kept';
+		$options['wpcom_ai_launchpad_no_guidance'] = 'kept';
+		foreach ( $options as $name => $value ) {
+			update_option( $name, $value );
+		}
+
+		$_GET['enable-ai-launchpad'] = $enable;
+		$_GET['reset-ai-launchpad']  = '1';
+		if ( null !== $nonce ) {
+			$_GET['_wpnonce'] = $nonce;
+		}
+
+		$this->assertSame( AI_Launchpad_Dev_Enable::CONFIRM, AI_Launchpad_Dev_Enable::handle() );
+		foreach ( $options as $name => $value ) {
+			$this->assertSame( $value, get_option( $name ), $name );
+		}
+	}
+
+	/**
+	 * Data provider for test_unconfirmed_request_changes_nothing.
+	 *
+	 * @return array
+	 */
+	public static function provide_unconfirmed_requests() {
+		return array(
+			'enable without a nonce'       => array( '1', null ),
+			'disable without a nonce'      => array( '0', null ),
+			'enable with an invalid nonce' => array( '1', 'invalid' ),
+		);
+	}
+
+	/**
+	 * The confirmation screen's link carries out the same request.
+	 */
+	public function test_confirmed_url_carries_out_the_request() {
+		$this->login_as( 'administrator' );
+		update_option( 'wpcom_ai_launchpad_enabled', 1 );
+		update_option( 'wpcom_ai_launchpad_wizard', array( 'foo' => 'bar' ) );
+		$_GET['enable-ai-launchpad'] = '0';
+		$_GET['reset-ai-launchpad']  = '1';
+
+		wp_parse_str( (string) wp_parse_url( AI_Launchpad_Dev_Enable::get_confirmed_url(), PHP_URL_QUERY ), $args );
+		unset( $_GET['enable-ai-launchpad'], $_GET['reset-ai-launchpad'] );
+		foreach ( $args as $name => $value ) {
+			$_GET[ $name ] = $value;
+		}
+
+		$this->assertSame( AI_Launchpad_Dev_Enable::REDIRECT_DASHBOARD, AI_Launchpad_Dev_Enable::handle() );
+		$this->assertFalse( get_option( 'wpcom_ai_launchpad_enabled' ) );
+		$this->assertFalse( get_option( 'wpcom_ai_launchpad_wizard' ) );
 	}
 }

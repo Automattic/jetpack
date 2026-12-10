@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+AI Launchpad: Ask for confirmation before a URL turns Site Setup on or off, or resets it.
