@@ -1,4 +1,4 @@
 Significance: patch
 Type: changed
 
-My Jetpack: List only what every WordPress.com plan that includes Backup, Jetpack AI, Newsletter or VideoPress actually gives, in a feature's details.
+My Jetpack: In a feature's details, list only what every WordPress.com plan that includes the feature gives, and nothing for Search, which those plans include only as Classic Search.

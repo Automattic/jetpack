@@ -675,6 +675,15 @@ describe( 'FeatureModal Free column', () => {
 		expect( screen.queryByText( /Included in/ ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'lists no tiers when the host lists nothing as included', () => {
+		const state = modalState( [ 'Unlimited forms' ] );
+		Object.assign( state.feature, { included: true, included_highlights: [] } );
+		renderModal( state );
+
+		expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', { name: /^Included with/ } ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'keeps the free tier for a site whose purchase lapsed', () => {
 		const state = modalState( [ 'Unlimited forms' ] );
 		state.feature.included = true;

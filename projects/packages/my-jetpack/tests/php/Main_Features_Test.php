@@ -948,6 +948,28 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * A host's empty included list reaches the site as empty, not as the free and paid lines merged.
+	 */
+	public function test_host_can_list_nothing_as_included() {
+		$this->own( array( 'jetpack_complete' ) );
+		$host   = static function ( $definitions ) {
+			$definitions['search']['included_highlights'] = array();
+			return $definitions;
+		};
+		$search = $this->in_fresh_locale(
+			'host_lists_nothing_as_included',
+			static function () use ( $host ) {
+				add_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+				$search = array_column( Main_Features::get_features(), null, 'slug' )['search'];
+				remove_filter( 'jetpack_my_jetpack_feature_definitions', $host );
+				return $search;
+			}
+		);
+
+		$this->assertSame( array(), $search['included_highlights'] );
+	}
+
+	/**
 	 * A host callback that reads the catalog gets it unfiltered instead of running again, and its own changes still apply.
 	 */
 	public function test_host_callback_can_read_the_catalog() {

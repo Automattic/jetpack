@@ -675,7 +675,7 @@ class Main_Features {
 			 *
 			 * Only `description`, `long_description`, `paid_feature` ('' for none) and the string lists `free_highlights`,
 			 * `paid_highlights` and `included_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
-			 * A host that rewrites a feature's tiers sets its `included_highlights` too, or sites that pay get the catalog's.
+			 * A host that rewrites a feature's tiers sets its `included_highlights` too, or sites that pay get the catalog's; an empty list shows them none.
 			 * Runs on every read of the catalog, so a callback should do no lookups. A read of My Jetpack's features or products from inside it gets the catalog as built.
 			 *
 			 * @since 6.22.0

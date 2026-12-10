@@ -105,6 +105,10 @@ class WPCOM_Feature_Definitions {
 			'podcast'       => array(
 				'paid_feature' => 'podcasting',
 			),
+			// Plans include Classic Search, while the catalog's lines describe Instant Search, so list none.
+			'search'        => array(
+				'included_highlights' => array(),
+			),
 			// Videos share the plan's storage, which is far below a terabyte.
 			'videopress'    => array(
 				'included_highlights' => array(
