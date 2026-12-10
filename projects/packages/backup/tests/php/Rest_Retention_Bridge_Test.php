@@ -5,9 +5,9 @@
  * @package automattic/jetpack-backup-plugin
  */
 
-namespace Automattic\Jetpack\Backup\V0006\REST;
+namespace Automattic\Jetpack\Backup\V0005\REST;
 
-use Automattic\Jetpack\Backup\V0006\Jetpack_Backup;
+use Automattic\Jetpack\Backup\V0005\Jetpack_Backup;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -24,7 +24,7 @@ require_once __DIR__ . '/trait-wpcom-request-mock.php';
 /**
  * Tests for the POST /jetpack/v4/site/backup/retention route.
  *
- * @covers \Automattic\Jetpack\Backup\V0006\REST\Retention_Bridge
+ * @covers \Automattic\Jetpack\Backup\V0005\REST\Retention_Bridge
  */
 #[CoversClass( Retention_Bridge::class )]
 class Rest_Retention_Bridge_Test extends TestCase {
