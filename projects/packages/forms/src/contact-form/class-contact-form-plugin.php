@@ -2530,6 +2530,7 @@ class Contact_Form_Plugin {
 	 */
 	private static function get_akismet_request_server_vars() {
 		if ( class_exists( 'Akismet' ) && method_exists( 'Akismet', 'get_request_server_vars' ) ) {
+			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Added in Akismet 5.8; remove once the Akismet stubs are regenerated from 5.8.
 			return \Akismet::get_request_server_vars();
 		}
 

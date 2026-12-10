@@ -2605,11 +2605,8 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 			)
 		);
 
-		try {
-			$result = Contact_Form_Plugin::init()->prepare_for_akismet( array( 'comment_content' => 'Hello' ) );
-		} finally {
-			$_SERVER = $server;
-		}
+		$result  = Contact_Form_Plugin::init()->prepare_for_akismet( array( 'comment_content' => 'Hello' ) );
+		$_SERVER = $server;
 
 		$this->assertSame( '203.0.113.1', $result['HTTP_X_FORWARDED_FOR'] );
 		$this->assertSame( '/contact/', $result['REQUEST_URI'] );
