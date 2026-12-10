@@ -339,6 +339,25 @@ describe( 'MetricTabsChart', () => {
 		expect( screen.queryByText( '300' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'replaces a locked metric with its description and action', () => {
+		const description = 'Your plan includes this data from July 1, 2026.';
+		const locked = {
+			...METRIC,
+			locked: { description, action: { label: 'Upgrade', href: 'https://example.com/plans' } },
+		};
+
+		render( <MetricTabsChart metrics={ [ locked ] } dataFormat={ DATA_FORMAT } /> );
+
+		expect( screen.queryByTestId( 'line-chart' ) ).not.toBeInTheDocument();
+		// Once in the plot, once in the headline's visually hidden note.
+		expect( screen.getAllByText( description ) ).toHaveLength( 2 );
+		expect( screen.queryByText( '300' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toHaveAttribute(
+			'href',
+			'https://example.com/plans'
+		);
+	} );
+
 	it( 'draws the previous period under a headline with no value', () => {
 		render(
 			<MetricTabsChart
@@ -811,6 +830,10 @@ describe( 'MetricTabsChart', () => {
 		[
 			'a counterpart whose series alone is unavailable',
 			[ VIEWS, { ...VISITORS, seriesUnavailable: "Hourly data isn't available." } ],
+		],
+		[
+			'a locked counterpart',
+			[ VIEWS, { ...VISITORS, locked: { description: 'Your plan includes no visitors.' } } ],
 		],
 	] )( 'draws the metric alone, with an inert legend, for %s', ( _case, metrics ) => {
 		render( <MetricTabsChart metrics={ metrics } dataFormat={ DATA_FORMAT } /> );

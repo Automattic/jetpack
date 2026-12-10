@@ -117,6 +117,13 @@
 	line-height: var(--wpds-typography-line-height-sm);
 }
 
+/* A locked metric's lock, in the line box of the value it stands in for. */
+.lockedIcon {
+	display: block;
+	block-size: var(--wpds-typography-line-height-sm);
+	inline-size: var(--wpds-typography-line-height-sm);
+}
+
 /* The same metric's chart area: the reason it has no data, centred where the
  * series would be. */
 .unavailableChart {
