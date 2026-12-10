@@ -185,7 +185,7 @@ export default function SubscribersBody( {
 		<>
 			{ /* Always mounted, so screen readers hear the notice appear and change. */ }
 			<Notice.List>
-				<BulkRemoveNotice job={ bulkRemoveJob ?? null } enabled={ isBulkRemoveEnabled } />
+				<BulkRemoveNotice job={ bulkRemoveJob } enabled={ isBulkRemoveEnabled } />
 			</Notice.List>
 			<SubscribersDataViews
 				onAddSubscribers={ openAdd }

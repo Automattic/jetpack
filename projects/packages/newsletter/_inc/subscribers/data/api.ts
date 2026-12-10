@@ -38,6 +38,16 @@ function normalizeSubscriber< T extends Subscriber >( subscriber: RawSubscriber<
 }
 
 /**
+ * WP.com's list and bulk remove routes take `all` for no filter.
+ *
+ * @param filters - Active filters.
+ * @return The filters, or `['all']` when there are none.
+ */
+function withAll( filters: SubscribersFilter[] ): SubscribersFilter[] {
+	return filters.length ? filters : [ 'all' ];
+}
+
+/**
  * Fetch the paginated subscribers list from the Jetpack REST proxy
  * (`GET /wpcom/v2/subscribers/list`), which forwards to WP.com.
  *
@@ -57,10 +67,8 @@ export function fetchSubscribers( params: SubscribersQueryParams ): Promise< Sub
 		queryArgs.search = params.search;
 	}
 
-	const filters = params.filters?.length ? params.filters : [ 'all' ];
-
 	const baseUrl = addQueryArgs( '/wpcom/v2/subscribers/list', queryArgs );
-	const filterQuery = filters
+	const filterQuery = withAll( params.filters )
 		.map( filter => `filters[]=${ encodeURIComponent( filter ) }` )
 		.join( '&' );
 
@@ -123,7 +131,7 @@ export function startBulkRemove( {
 		path: '/wpcom/v2/subscribers/bulk-remove',
 		method: 'POST',
 		data: {
-			filters: filters.length ? filters : [ 'all' ],
+			filters: withAll( filters ),
 			search,
 			expected_count: expectedCount,
 			cancel_paid: true,
@@ -132,18 +140,14 @@ export function startBulkRemove( {
 }
 
 /**
- * Fetch a bulk removal's progress. Without a job id, WP.com returns the running removal, or else
- * the latest one from the last 30 days, or `{ job: null }`. `enabled` says whether the site can
- * start a removal.
+ * Fetch the running bulk removal, or else the latest one from the last 30 days, or `{ job: null }`.
+ * `enabled` says whether the site can start a removal.
  *
- * @param jobId - Job to read, or undefined for the current one.
  * @return The job, or null, and whether removal is turned on for the site.
  */
-export function fetchBulkRemoveStatus( jobId?: number ): Promise< BulkRemoveStatusResponse > {
+export function fetchBulkRemoveStatus(): Promise< BulkRemoveStatusResponse > {
 	return apiFetch< BulkRemoveStatusResponse >( {
-		path: jobId
-			? addQueryArgs( '/wpcom/v2/subscribers/bulk-remove/status', { job_id: jobId } )
-			: '/wpcom/v2/subscribers/bulk-remove/status',
+		path: '/wpcom/v2/subscribers/bulk-remove/status',
 		method: 'GET',
 	} );
 }
