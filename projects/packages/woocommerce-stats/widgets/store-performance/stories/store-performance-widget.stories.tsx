@@ -8,6 +8,7 @@ import {
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
 	withinWidgetCanvas,
+	withMockedSite,
 	withWidgetCanvas,
 	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
@@ -36,6 +37,7 @@ const storyWidgetType = createStoryWidgetType( widgetManifest, widgetDefinition 
 interface StorePerformanceStoryControls {
 	withComparison: boolean;
 	chartType: 'line' | 'bar';
+	days?: number;
 }
 
 interface StorePerformanceDashboardStoryProps
@@ -51,6 +53,11 @@ const storyControlArgTypes = {
 		options: [ 'line', 'bar' ],
 		description: 'How the selected metric is drawn.',
 	},
+	days: {
+		control: 'inline-radio',
+		options: [ 30, 90 ],
+		description: 'How many days the report params ask for.',
+	},
 } as const;
 
 /**
@@ -59,15 +66,17 @@ const storyControlArgTypes = {
  * @param controls                - The story controls.
  * @param controls.withComparison - Whether the report params carry a comparison window.
  * @param controls.chartType      - How the selected metric is drawn.
+ * @param controls.days           - How many days the report params ask for.
  * @return The widget.
  */
 function renderStorePerformanceWidget( {
 	withComparison,
 	chartType,
+	days,
 }: StorePerformanceStoryControls ) {
 	return (
 		<StorePerformanceRender
-			attributes={ { reportParams: storyReportParams( { withComparison } ), chartType } }
+			attributes={ { reportParams: storyReportParams( { withComparison, days } ), chartType } }
 		/>
 	);
 }
@@ -78,11 +87,13 @@ function renderStorePerformanceWidget( {
  * @param props                - The dashboard controls plus the story controls.
  * @param props.withComparison - Whether the report params carry a comparison window.
  * @param props.chartType      - How the selected metric is drawn.
+ * @param props.days           - How many days the report params ask for.
  * @return The dashboard.
  */
 function StorePerformanceDashboardStory( {
 	withComparison,
 	chartType,
+	days,
 	...dashboardArgs
 }: StorePerformanceDashboardStoryProps ) {
 	return (
@@ -91,7 +102,7 @@ function StorePerformanceDashboardStory( {
 			widgetType={ storyWidgetType }
 			renderModule={ STORE_PERFORMANCE_RENDER_MODULE }
 			renderComponent={ StorePerformanceRender as ComponentType< WidgetRenderProps< unknown > > }
-			attributes={ { reportParams: storyReportParams( { withComparison } ), chartType } }
+			attributes={ { reportParams: storyReportParams( { withComparison, days } ), chartType } }
 		/>
 	);
 }
@@ -99,8 +110,10 @@ function StorePerformanceDashboardStory( {
 const meta = {
 	title: 'Packages/WooCommerce Stats/Widgets/StorePerformance',
 	component: StorePerformanceRender,
-	tags: [ 'autodocs' ],
+	tags: [ 'autodocs', 'mocked-site' ],
+	args: { days: 30 },
 	argTypes: storyControlArgTypes,
+	beforeEach: withMockedSite,
 	parameters: {
 		docs: {
 			description: {
