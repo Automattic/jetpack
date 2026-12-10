@@ -21,22 +21,6 @@ use PHPUnit\Framework\TestCase;
 class Jetpack_Mu_Wpcom_Test extends TestCase {
 
 	/**
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
-	public function test_init_enables_notifications_v3_only_on_atomic() {
-		$this->assertFalse( apply_filters( 'jetpack_notifications_v3_enabled', false ) );
-
-		unset( $GLOBALS['wp_actions']['jetpack_mu_wpcom_initialized'] );
-		Constants::set_constant( 'IS_ATOMIC', true );
-		Jetpack_Mu_Wpcom::init();
-
-		$this->assertTrue( apply_filters( 'jetpack_notifications_v3_enabled', false ) );
-	}
-
-	/**
 	 * The bootstrap's init() leaves notifications on off Atomic, and init() on Atomic turns them off.
 	 *
 	 * @runInSeparateProcess

@@ -131,7 +131,6 @@ class Jetpack_Mu_Wpcom {
 			add_filter( 'jetpack_protect_firewall_provided_by_host', '__return_true' );
 			// WoA sites should list threats, but not announce them.
 			add_filter( 'jetpack_protect_threat_notifications_enabled', '__return_false' );
-			add_filter( 'jetpack_notifications_v3_enabled', '__return_true' );
 		}
 
 		// These features run only on atomic sites.
