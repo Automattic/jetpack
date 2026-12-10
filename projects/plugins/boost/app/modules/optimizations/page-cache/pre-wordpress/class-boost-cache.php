@@ -25,6 +25,7 @@ require_once __DIR__ . '/class-logger.php';
 require_once __DIR__ . '/class-request.php';
 require_once __DIR__ . '/storage/interface-storage.php';
 require_once __DIR__ . '/storage/class-file-storage.php';
+require_once __DIR__ . '/storage/class-home-storage.php';
 
 // Define how many seconds the cache should last for each cached page.
 if ( ! defined( 'JETPACK_BOOST_CACHE_DURATION' ) ) {
@@ -78,7 +79,12 @@ class Boost_Cache {
 	private $ignored_get_parameters = '';
 
 	/**
-	 * @param ?Storage\Storage $storage - Optionally provide a Storage subclass to handle actually storing and retrieving cached content. Defaults to a new instance of File_Storage, or to a storage that does nothing when there is a host that is not a plain host name, or no host outside the command line.
+	 * @var string - The lowercase host of the current request, or an empty string when it has none.
+	 */
+	private $request_host = '';
+
+	/**
+	 * @param ?Storage\Storage $storage - Optionally provide a Storage subclass to handle actually storing and retrieving cached content. Defaults to a new instance of File_Storage, to Home_Storage when there is no host on the command line, or to a storage that does nothing when there is a host that is not a plain host name, or no host outside the command line.
 	 */
 	public function __construct( $storage = null ) {
 		$this->settings = Boost_Cache_Settings::get_instance();
@@ -86,8 +92,14 @@ class Boost_Cache {
 		$this->storage  = $storage ?? new Storage\File_Storage( $home );
 		$this->request  = Request::current();
 
+		$this->request_host = $home;
+
+		// Command-line runs such as WP-CLI and system cron have no host, so their pages live in the home URL's folder.
+		if ( null === $storage && '' === $home && 'cli' === php_sapi_name() ) {
+			$this->storage = new Storage\Home_Storage();
+		}
+
 		// The folder name drops some characters from the host, so two hosts could share one; only a plain host name with an optional port gets a cache.
-		// With no host the folder is the top one, which holds every host's files, so only command-line runs such as WP-CLI may use it.
 		if ( null === $storage && ( '' === $home ? 'cli' !== php_sapi_name() : ! preg_match( '/\A[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]+)?\z/', $home ) ) ) {
 			$this->storage = new class() implements Storage\Storage {
 				public function write( $_request_uri, $_parameters, $_data ) {
@@ -244,6 +256,19 @@ class Boost_Cache {
 				return $buffer;
 			}
 
+			if ( ! $this->is_allowed_host() ) {
+				Logger::debug( 'Request host is not the site\'s host, not caching' );
+				// serve_cached() may have restored an old rebuild file that nothing will replace.
+				$this->storage->clear(
+					$this->request->get_uri(),
+					array(
+						'rebuild'    => false,
+						'parameters' => $this->request->get_parameters(),
+					)
+				);
+				return $buffer;
+			}
+
 			$result = $this->storage->write( $this->request->get_uri(), $this->request->get_parameters(), $buffer );
 
 			if ( $result instanceof Boost_Cache_Error ) {
@@ -256,6 +281,31 @@ class Boost_Cache {
 		}
 
 		return $buffer;
+	}
+
+	/**
+	 * Checks whether pages requested on the current host may be cached.
+	 *
+	 * @return bool
+	 */
+	private function is_allowed_host() {
+		$home_host = Boost_Cache_Utils::get_home_host();
+
+		/**
+		 * Filters the hosts whose pages may be written to the cache, such as aliases of the site's domain.
+		 * Cache clears only reach the host they run on, so pages cached for other hosts update when they expire.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param string[] $hosts Lowercase host names, each with its port when the URL names one. Defaults to the home URL's host.
+		 */
+		$hosts = apply_filters( 'jetpack_boost_cache_allowed_hosts', false === $home_host ? array() : array( $home_host ) );
+
+		if ( ! is_array( $hosts ) ) {
+			return false;
+		}
+
+		return in_array( $this->request_host, array_map( 'strtolower', array_filter( $hosts, 'is_string' ) ), true );
 	}
 
 	/**
@@ -339,7 +389,10 @@ class Boost_Cache {
 			 * Only delete the cache for visitors who clicked "remember me".
 			 */
 			if ( isset( $parameters['cookies'] ) && ! empty( $parameters['cookies'] ) ) {
-				$this->delete_page( get_permalink( $post->ID ), $parameters );
+				// The comment redirect can land on the other scheme, so clear both copies.
+				foreach ( array( false, true ) as $ssl ) {
+					$this->delete_page( get_permalink( $post->ID ), array_merge( $parameters, array( 'ssl' => $ssl ) ) );
+				}
 			}
 			return;
 		}

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Page Cache: Keep separate cached copies of a page for HTTP and HTTPS visits.

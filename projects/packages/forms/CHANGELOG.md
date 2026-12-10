@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.5.1] - 2026-12-09
+### Security
+- Image Select field: Fix option captions when a field ID or option letter contains special characters.
+- MailPoet and Hostinger Reach: Only use the list a form picks when an administrator authored the form; otherwise subscribe to the default list.
+- Prevent shortcodes in submitted values from running when the form or its submission summary is displayed.
+- Webhooks: Only send responses to webhook, Post to URL and Salesforce destinations when the form's signed token says which post it is on.
+
+### Changed
+- Image Select field: Sanitize the rendered option image markup.
+
+### Fixed
+- Image Select field: Fix the class attribute on image options that use a color.
+- Rating field: Keep style values inside the style attribute.
+- Rating field: Show the screen reader text of submitted ratings as plain text.
+- Responses: Store submitted request details so they are never treated as shortcodes.
+- Responses export: Escape field labels in the header row like answers, so spreadsheets show them as text.
+
 ## [8.5.0] - 2026-12-07
 ### Added
 - Abilities: Add jetpack-forms/export-responses, which returns a 15-minute link that downloads responses as CSV. [#55482]
@@ -2890,6 +2907,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a new jetpack/forms package [#28409]
 - Added a public load_contact_form method for initializing the contact form module. [#28416]
 
+[8.5.1]: https://github.com/automattic/jetpack-forms/compare/v8.5.0...v8.5.1
 [8.5.0]: https://github.com/automattic/jetpack-forms/compare/v8.4.2...v8.5.0
 [8.4.2]: https://github.com/automattic/jetpack-forms/compare/v8.4.1...v8.4.2
 [8.4.1]: https://github.com/automattic/jetpack-forms/compare/v8.4.0...v8.4.1

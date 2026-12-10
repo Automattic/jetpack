@@ -904,7 +904,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "60934b6f0ed46fa933e3ad61197e43bbb6bbef59"
+                "reference": "1a2e865a8cbb891f231c6350ed6713c71d7e9659"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -941,7 +941,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "9.20.x-dev"
+                    "dev-trunk": "9.21.x-dev"
                 },
                 "dependencies": {
                     "test-only": [
@@ -1978,7 +1978,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/post-media",
-                "reference": "01faef66658d2f4bbc6d9859fe2a9d6678f79d1e"
+                "reference": "a79c73238aa2e52a44abd75f80de8c29e7ebae1e"
             },
             "require": {
                 "automattic/block-delimiter": "@dev",
@@ -1987,6 +1987,7 @@
                 "php": ">=7.4"
             },
             "require-dev": {
+                "automattic/jetpack-seo": "@dev",
                 "automattic/jetpack-test-environment": "@dev",
                 "automattic/phpunit-select-config": "@dev",
                 "yoast/phpunit-polyfills": "^4.0.0"

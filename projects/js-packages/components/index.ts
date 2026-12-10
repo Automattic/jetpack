@@ -18,7 +18,6 @@ export { default as JetpackVaultPressBackupLogo } from './components/jetpack-vau
 export { default as getRedirectUrl } from './tools/jp-redirect/index.ts';
 export { loadMediaLibrary } from './tools/load-media-library/index.ts';
 export { default as getProductCheckoutUrl } from './tools/get-product-checkout-url/index.ts';
-export { default as AutomatticBylineLogo } from './components/automattic-byline-logo/index.tsx';
 export { default as AutomatticIconLogo } from './components/automattic-icon-logo/index.tsx';
 export { default as AutomatticForAgenciesLogo } from './components/automattic-for-agencies-logo/index.tsx';
 export { default as JetpackFooter } from './components/jetpack-footer/index.tsx';
