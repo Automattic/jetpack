@@ -95,7 +95,7 @@ class BruteForceProtectionMathFallbackTest extends WorDBless\BaseTestCase {
 
 		$page = $this->math_page( array( Brute_Force_Protection_Math_Authenticate::class, 'math_authenticate' ) );
 
-		$this->assertStringContainsString( 'Please try a new math problem.', $page );
+		$this->assertStringContainsString( 'That answer was incorrect or expired. Please try this new problem.', $page );
 		$this->assertStringContainsString( 'name="jetpack_protect_num" value=""', $page );
 		$this->assertStringContainsString( 'name="' . Brute_Force_Protection_Math_Authenticate::USER_LOGIN_FIELD . '" value="example-user"', $page );
 		$this->assertStringNotContainsString( 'name="pwd"', $page );

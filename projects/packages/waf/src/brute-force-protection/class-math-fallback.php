@@ -124,7 +124,7 @@ if ( ! class_exists( 'Brute_Force_Protection_Math_Authenticate' ) ) {
 				<h2><?php esc_html_e( 'Please solve this math problem to prove that you are not a bot. Once you solve it, you will need to log in again.', 'jetpack-waf' ); ?></h2>
 			<?php endif ?>
 			<?php if ( $error ) : ?>
-				<h3><?php esc_html_e( 'Please try a new math problem.', 'jetpack-waf' ); ?></h3>
+				<h3><?php esc_html_e( 'That answer was incorrect or expired. Please try this new problem.', 'jetpack-waf' ); ?></h3>
 			<?php endif ?>
 
 			<form action="<?php echo esc_url( wp_login_url() ); ?>" method="post" accept-charset="utf-8">
