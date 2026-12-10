@@ -683,7 +683,6 @@ class Jetpack_Options {
 			'jetpack_testimonial',
 			'jetpack_testimonial_posts_per_page',
 			'sharedaddy_disable_resources',
-			'sharing-options',
 			'sharing-services',
 			'site_icon_temp_data',
 			'featured-content',

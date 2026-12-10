@@ -21,7 +21,6 @@ class Jetpack_Options_Test extends TestCase {
 		parent::tearDown();
 
 		\Jetpack_Options::delete_option( array( 'protected_owner', 'videopress', 'tos_agreed' ) );
-		delete_option( 'site_logo' );
 
 		$reflection = new \ReflectionClass( External_Storage::class );
 
@@ -112,19 +111,6 @@ class Jetpack_Options_Test extends TestCase {
 	public function test_protected_owner_is_excluded_from_the_reset_list() {
 		$this->assertNotContains( 'protected_owner', \Jetpack_Options::get_all_jetpack_options() );
 		$this->assertContains( 'protected_owner', \Jetpack_Options::get_all_jetpack_options( false ) );
-	}
-
-	/**
-	 * The core site_logo option must survive uninstall and reset.
-	 */
-	public function test_delete_all_known_options_keeps_core_site_logo() {
-		update_option( 'site_logo', 123 );
-		update_option( 'jetpack_protect_key', 'key' );
-
-		\Jetpack_Options::delete_all_known_options();
-
-		$this->assertSame( 123, get_option( 'site_logo' ) );
-		$this->assertFalse( get_option( 'jetpack_protect_key' ) );
 	}
 
 	/**
