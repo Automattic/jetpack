@@ -1,7 +1,7 @@
 === Jetpack VideoPress  ===
 Contributors: automattic, retrofox, oskosk, thehenridev, renatoagds, lhkowalski, nunyvega, leogermani, cgastrell
 Tags: video, video-hosting, video-player, cdn, video-streaming
-Requires at least: 7.1
+Requires at least: 7.0
 Tested up to: 7.2
 Stable tag: 3.9
 Requires PHP: 7.4
