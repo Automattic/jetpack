@@ -154,8 +154,9 @@ const Dashboard = () => {
 };
 
 const Stage = () => {
-	const unavailable = getScriptData()?.socialDashboardUnavailable;
-	if ( ! unavailable && getSocialScriptData()?.api_paths ) {
+	const social = getSocialScriptData();
+	const unavailable = social?.unavailable;
+	if ( ! unavailable && social?.api_paths ) {
 		return <Dashboard />;
 	}
 

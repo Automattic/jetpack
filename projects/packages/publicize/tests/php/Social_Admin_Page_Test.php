@@ -278,7 +278,7 @@ class Social_Admin_Page_Test extends BaseTestCase {
 
 		$this->assertContains( $build_index, get_included_files() );
 		$this->assertArrayNotHasKey( 'jetpack-social', $page->add_admin_shell_member( array() ) );
-		$this->assertSame( $expected_reason, $data['socialDashboardUnavailable'] ?? null );
+		$this->assertSame( array( 'unavailable' => $expected_reason ), $data['social'] ?? null );
 	}
 
 	public function test_alias_screen_id_round_trip() {

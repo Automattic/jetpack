@@ -229,7 +229,7 @@ class Social_Admin_Page {
 			add_filter(
 				'jetpack_admin_js_script_data',
 				static function ( $data ) use ( $reason ) {
-					$data['socialDashboardUnavailable'] = $reason;
+					$data['social'] = array( 'unavailable' => $reason );
 					return $data;
 				}
 			);

@@ -68,6 +68,7 @@ export interface SocialScriptData {
 	settings: SocialSettings;
 	store_initial_state: SocialStoreState;
 	supported_services: Array< ConnectionService >;
+	unavailable?: 'private' | 'disabled';
 	upgrade?: SocialUpgrade;
 	urls: SocialUrls;
 }

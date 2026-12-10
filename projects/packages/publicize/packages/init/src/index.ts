@@ -9,7 +9,7 @@ import type { SocialScriptData } from '../../../_inc/types';
 async function loadSocialScriptData(): Promise< void > {
 	const scriptData = getScriptData();
 	// Other Jetpack pages print `social` as `[]`, so check for a key Social always has.
-	if ( ! scriptData || scriptData.socialDashboardUnavailable || scriptData.social?.api_paths ) {
+	if ( ! scriptData || scriptData.social?.unavailable || scriptData.social?.api_paths ) {
 		return;
 	}
 	scriptData.social = await apiFetch< SocialScriptData >( {

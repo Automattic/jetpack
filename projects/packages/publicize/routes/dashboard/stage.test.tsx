@@ -14,7 +14,7 @@ it.each( [
 	window.JetpackScriptData = {
 		site: { admin_url: '/wp-admin/' },
 		user: { current_user: { capabilities: { manage_options: true } } },
-		socialDashboardUnavailable: reason,
+		social: { unavailable: reason },
 	} as typeof window.JetpackScriptData;
 
 	render( <Stage /> );
