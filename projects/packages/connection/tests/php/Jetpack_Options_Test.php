@@ -21,6 +21,7 @@ class Jetpack_Options_Test extends TestCase {
 		parent::tearDown();
 
 		\Jetpack_Options::delete_option( array( 'protected_owner', 'videopress', 'tos_agreed' ) );
+		delete_option( 'site_logo' );
 
 		$reflection = new \ReflectionClass( External_Storage::class );
 
@@ -116,9 +117,14 @@ class Jetpack_Options_Test extends TestCase {
 	/**
 	 * site_logo belongs to WordPress core, so uninstall and reset must leave it in place.
 	 */
-	public function test_core_site_logo_is_excluded_from_wp_option_deletion() {
-		$this->assertNotContains( 'site_logo', \Jetpack_Options::get_all_wp_options() );
-		$this->assertNotContains( 'site_logo', \Jetpack_Options::get_options_for_reset()['wp_options'] );
+	public function test_delete_all_known_options_keeps_core_site_logo() {
+		update_option( 'site_logo', 123 );
+		update_option( 'jetpack_protect_key', 'key' );
+
+		\Jetpack_Options::delete_all_known_options();
+
+		$this->assertSame( 123, get_option( 'site_logo' ) );
+		$this->assertFalse( get_option( 'jetpack_protect_key' ) );
 	}
 
 	/**
