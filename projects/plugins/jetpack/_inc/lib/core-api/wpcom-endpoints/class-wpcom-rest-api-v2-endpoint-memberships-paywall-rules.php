@@ -46,13 +46,16 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 					'permission_callback' => array( $this, 'can_read' ),
 				),
 				array(
-					'methods'             => WP_REST_Server::EDITABLE,
+					'methods'             => 'PUT',
 					'callback'            => array( $this, 'update_rules' ),
 					'permission_callback' => array( $this, 'can_edit' ),
 					'args'                => array(
 						'rules' => array(
-							'type'     => 'array',
-							'required' => true,
+							'type'              => 'array',
+							'required'          => true,
+							'validate_callback' => static function ( $rules ) {
+								return is_array( $rules );
+							},
 						),
 					),
 				),
@@ -111,7 +114,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 		if ( is_wp_error( $rules ) ) {
 			return $rules;
 		}
-		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, $rules, true );
+		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, $rules, false );
 		return rest_ensure_response( Jetpack_Memberships_Paywall_Rules::get() );
 	}
 
@@ -119,6 +122,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 	 * Load the memberships classes.
 	 */
 	private static function load() {
+		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 	}
 }

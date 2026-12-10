@@ -1566,7 +1566,7 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 		}
 
 		$checked = array_merge( $checked, $post_ids );
-		_prime_post_caches( $post_ids, false, true );
+		_prime_post_caches( $post_ids, \Jetpack_Memberships_Paywall_Rules::is_enabled(), true );
 		$newly_hidden = array();
 		foreach ( $post_ids as $post_id ) {
 			if ( ! Jetpack_Memberships::user_can_view_post( $post_id ) ) {

@@ -910,7 +910,15 @@ class Jetpack_Memberships {
 	 * @return WP_Post|null the actual post tier.
 	 */
 	public static function get_post_tier( $post_id = null ) {
-		$post_tier_id = self::get_post_access( $post_id )['tier_id'];
+		if ( ! $post_id ) {
+			$post_id = get_the_ID();
+		}
+		if ( ! $post_id ) {
+			return null;
+		}
+
+		$access       = self::get_post_access( $post_id );
+		$post_tier_id = null === $access['rule_id'] ? get_post_meta( $post_id, self::$post_access_tier_meta_name, true ) : $access['tier_id'];
 		if ( empty( $post_tier_id ) ) {
 			return null;
 		}

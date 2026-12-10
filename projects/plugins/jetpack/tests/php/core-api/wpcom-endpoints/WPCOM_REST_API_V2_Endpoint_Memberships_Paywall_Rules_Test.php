@@ -204,6 +204,15 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 					),
 				),
 			),
+			'negative term ID'  => array(
+				array(
+					'access'     => 'subscribers',
+					'categories' => array(
+						'mode'  => 'include',
+						'terms' => array( -1 ),
+					),
+				),
+			),
 			'empty term list'   => array(
 				array(
 					'access' => 'subscribers',
@@ -253,6 +262,17 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 		$this->assertSame( 400, $response->get_status() );
 		$this->assertSame( 'invalid_paywall_rule', $response->get_data()['code'] );
 		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
+	}
+
+	public function test_rules_that_are_not_a_list_keep_stored_rules() {
+		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, array( array( 'id' => 'kept' ) ) );
+		wp_set_current_user( self::$admin_id );
+		self::set_eligible( true );
+		$request = new WP_REST_Request( 'PUT', self::ROUTE );
+		$request->set_body_params( array( 'rules' => '' ) );
+
+		$this->assertSame( 400, $this->server->dispatch( $request )->get_status() );
+		$this->assertSame( 'kept', Jetpack_Memberships_Paywall_Rules::get()[0]['id'] );
 	}
 
 	public function test_valid_tier_is_accepted() {
