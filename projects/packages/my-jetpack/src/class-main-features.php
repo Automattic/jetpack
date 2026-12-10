@@ -997,6 +997,13 @@ class Main_Features {
 	 * @return bool
 	 */
 	private static function covered_by_site_feature( $product_class ) {
+		if ( Products\Anti_Spam::class === $product_class && ( new Host() )->is_wpcom_platform() && Product::does_site_have_feature( 'akismet' ) ) {
+			return true;
+		}
+		if ( Products\Social::class === $product_class && ( new Host() )->is_woa_site() && Product::does_site_have_feature( 'republicize' ) ) {
+			return true;
+		}
+
 		$feature = $product_class::$feature_identifying_paid_plan;
 
 		return $feature && Product::does_site_have_feature( $feature );
