@@ -1,6 +1,7 @@
-import { ProgressBar } from '@wordpress/components';
+import { speak } from '@wordpress/a11y';
 import { __ } from '@wordpress/i18n';
-import { Notice } from '@wordpress/ui';
+import { Notice, Progress } from '@wordpress/ui';
+import { useEffect } from 'react';
 import type { EditsJob } from '../../types/edits';
 import type { ReactElement } from 'react';
 
@@ -32,9 +33,7 @@ export default function StudioEditorStatusBanner( {
 	onReloadLatest,
 }: Props ): ReactElement | null {
 	const processing = job?.status === 'processing';
-	if ( ! conflict && ! processing && job?.status !== 'failed' ) {
-		return null;
-	}
+	const visible = conflict || processing || job?.status === 'failed';
 	let message =
 		job?.error?.message ||
 		__( 'Something went wrong applying your edits.', 'jetpack-videopress-pkg' );
@@ -54,16 +53,30 @@ export default function StudioEditorStatusBanner( {
 		action = undefined;
 		intent = 'info';
 	}
+	const spokenMessage = visible ? message : null;
+	const politeness = intent === 'error' ? 'assertive' : 'polite';
+	useEffect( () => {
+		if ( spokenMessage ) {
+			speak( spokenMessage, politeness );
+		}
+	}, [ spokenMessage, politeness ] );
+	if ( ! visible ) {
+		return null;
+	}
 	return (
-		<Notice.Root intent={ intent } className="vp-video-editor__notice" spokenMessage={ message }>
+		<Notice.Root intent={ intent } className="vp-video-editor__notice">
 			<Notice.Description>
 				{ message }
 				{ processing && ! conflict && (
-					<ProgressBar
+					<Progress.Root
 						className="vp-video-editor__progress"
 						aria-label={ message }
-						value={ job.progress == null ? undefined : job.progress * 100 }
-					/>
+						value={ job.progress == null ? null : job.progress * 100 }
+					>
+						<Progress.Track>
+							<Progress.Indicator />
+						</Progress.Track>
+					</Progress.Root>
 				) }
 			</Notice.Description>
 			{ action && (

@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\PremiumAnalytics\REST;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Stats\Post_Access;
 use Jetpack_Options;
 use WP_Error;
 use WP_REST_Controller;
@@ -65,11 +66,32 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	private const CACHE_GENERATIONS_OPTION = 'jetpack_premium_analytics_proxy_cache_generations';
 
 	/**
+	 * The generations entry that every cached read is keyed under, whatever its scope.
+	 *
+	 * @var string
+	 */
+	private const ALL_SCOPES = '*';
+
+	/**
 	 * Timeout for the outbound WPCOM request, in seconds.
 	 *
 	 * @var int
 	 */
 	private const API_TIMEOUT = 20;
+
+	/**
+	 * Most reads one batch request may carry.
+	 *
+	 * @var int
+	 */
+	private const BATCH_MAX_ITEMS = 20;
+
+	/**
+	 * Reads per batch by default, so a dashboard's reads fit one round of batches.
+	 *
+	 * @var int
+	 */
+	private const BATCH_SIZE = 10;
 
 	/**
 	 * Response headers worth forwarding back to the dashboard.
@@ -120,6 +142,10 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	 *                  stats-admin's Odyssey proxy does for post likes). For WPCOM endpoints
 	 *                  that reject blog-token auth but serve public data without credentials.
 	 *                  Reads only; the group's `capability` still gates the local request.
+	 *  - `redact`     (array, optional) Sub-path => `capability`, `redactor` method and optional
+	 *                  `blocked_params`. A reader without the capability gets the response with its
+	 *                  email addresses removed by the redactor, and a 403 for any blocked query param;
+	 *                  see `redact_emails()`.
 	 *
 	 * Maintaining endpoints (this table is the only edit needed for a pass-through endpoint):
 	 *  - ADD a group:   add a key with at least `capability`. Reads work immediately at
@@ -130,8 +156,8 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	 *  - Cover it with a row in `data_endpoint_matrix()` (capability / writable / WPCOM path).
 	 *  - NOTE: this is for transparent WPCOM forwards only. Endpoints needing local processing
 	 *    (DB reads, the Notices class, …) are NOT proxied — they get their own routes outside
-	 *    `proxy/`; do not add them here. `inject_user_email` is the one exception, and stays one:
-	 *    a rewrite that cannot be expressed as a flag on this table belongs in its own route.
+	 *    `proxy/`; do not add them here. `inject_user_email` and `redact` are the exceptions, and
+	 *    stay the only ones: a rewrite that cannot be expressed on this table belongs in its own route.
 	 *
 	 * @var array<string, array<string, mixed>>
 	 */
@@ -144,9 +170,27 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			'writes'      => array( 'stats/referrers/spam/' ),
 			// Marking a referrer as spam removes it from every referrers read.
 			'invalidates' => array( 'stats/referrers' ),
+			'redact'      => array(
+				// Email-only subscribers are labelled by their address; the subscriber list is admin-only.
+				'stats/followers' => array(
+					'capability'     => 'manage_options',
+					'redactor'       => 'redact_followers',
+					// WPCOM's search totals count the addresses that match, which confirms a guessed one.
+					'blocked_params' => array( 'search' ),
+				),
+				// Guest commenters are linked by address, which moderators already see in Comments.
+				'stats/comments'  => array(
+					'capability' => 'moderate_comments',
+					'redactor'   => 'redact_comment_authors',
+				),
+			),
 		),
 		'wordads'                       => array( 'capability' => 'activate_wordads' ),
-		'subscribers'                   => array( 'capability' => 'view_stats' ),
+		'subscribers'                   => array(
+			'capability' => 'view_stats',
+			// Counts only: the subscriber list carries every subscriber's email address.
+			'pattern'    => 'counts',
+		),
 		'site-has-never-published-post' => array( 'capability' => 'view_stats' ),
 		'jetpack-stats'                 => array(
 			'capability'        => 'view_stats',
@@ -195,6 +239,56 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 		$controller = new self();
 		add_action( 'rest_api_init', array( $controller, 'register_routes' ) );
 		add_filter( 'jetpack_stats_transient_cleanup_prefixes', array( $controller, 'register_transient_cleanup_prefix' ) );
+		add_filter( 'jetpack_admin_js_script_data', array( $controller, 'add_batch_script_data' ), 20 );
+	}
+
+	/**
+	 * Tell the dashboard how many reads to send per `proxy/batch` request, or 0 to send them one by one.
+	 *
+	 * @param array $data The script data.
+	 *
+	 * @return array
+	 */
+	public function add_batch_script_data( $data ) {
+		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+		if ( ! isset( $data['premium_analytics'] ) || ! is_array( $data['premium_analytics'] ) ) {
+			$data['premium_analytics'] = array();
+		}
+		$data['premium_analytics']['proxy_batch_size'] = self::batch_size();
+
+		return $data;
+	}
+
+	/**
+	 * Reads per `proxy/batch` request, or 0 where the server cannot fetch a batch in parallel.
+	 *
+	 * @return int
+	 */
+	private static function batch_size(): int {
+		// An older Connection package loaded by another plugin has no parallel client.
+		if (
+			! method_exists( Client::class, 'supports_parallel_requests' )
+			|| ! method_exists( Client::class, 'wpcom_json_api_get_multiple_as_blog' )
+			|| ! Client::supports_parallel_requests()
+		) {
+			return 0;
+		}
+
+		/**
+		 * Filters how many Stats reads the dashboard sends in one `proxy/batch` request.
+		 *
+		 * A host can shrink batches, or return 0 to have the dashboard send each read on its own.
+		 *
+		 * @since 0.21.0
+		 *
+		 * @param int $size Reads per batch, at most 20. Default 10.
+		 */
+		$size = (int) apply_filters( 'jetpack_premium_analytics_proxy_batch_size', self::BATCH_SIZE );
+
+		// A batch of one is a single read with extra steps.
+		return $size < 2 ? 0 : min( $size, self::BATCH_MAX_ITEMS );
 	}
 
 	/**
@@ -251,6 +345,211 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 				),
 			)
 		);
+
+		// proxy/batch — several reads in one local request, so HTTP/1.1 connections and PHP workers aren't held one per read.
+		register_rest_route(
+			$this->namespace,
+			'/proxy/batch',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'handle_batch_request' ),
+				// Each item runs its own prefix capability check in the callback.
+				'permission_callback' => 'is_user_logged_in',
+				'args'                => array(
+					'requests' => array(
+						'type'     => 'array',
+						'required' => true,
+						'minItems' => 1,
+						'maxItems' => self::BATCH_MAX_ITEMS,
+						'items'    => array( 'type' => 'string' ),
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Serve a batch of proxy reads: cache hits and errors locally, the misses through one parallel fan-out to WPCOM.
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function handle_batch_request( WP_REST_Request $request ): WP_REST_Response {
+		$force_refresh = null !== $request->get_param( 'force_refresh' );
+		$results       = array();
+		$pending       = array();
+		$redactions    = array();
+
+		foreach ( array_values( (array) $request->get_param( 'requests' ) ) as $index => $item ) {
+			$sub = $this->build_batch_item_request( (string) $item, $force_refresh );
+			if ( ! is_wp_error( $sub ) ) {
+				// Each item answers to what would gate it as a request of its own.
+				/** This filter is documented in wp-includes/rest-api/class-wp-rest-server.php */
+				$pre = apply_filters( 'rest_pre_dispatch', null, rest_get_server(), $sub );
+				if ( null !== $pre ) {
+					$results[ $index ] = $pre;
+					continue;
+				}
+			}
+			if ( ! is_wp_error( $sub ) && ! $this->check_data_permission( $sub ) ) {
+				$sub = new WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'jetpack-premium-analytics-pkg' ), array( 'status' => rest_authorization_required_code() ) );
+			}
+			if ( ! is_wp_error( $sub ) && ! $this->can_open_stats_post( (string) $sub->get_param( 'endpoint' ) ) ) {
+				$sub = $this->unknown_post_error();
+			}
+			if ( ! is_wp_error( $sub ) ) {
+				$redactions[ $index ] = $this->redactions_for( (string) $sub->get_param( 'endpoint' ) );
+				$sub                  = $this->refuse_blocked_params( $sub, $redactions[ $index ] ) ?? $sub;
+			}
+
+			$prepared = is_wp_error( $sub ) ? $sub : $this->prepare_batched_read( $sub );
+			if ( is_array( $prepared ) ) {
+				$pending[ $index ] = $prepared;
+			} else {
+				$results[ $index ] = $prepared;
+			}
+		}
+
+		$results = $this->fetch_batched_reads( $pending ) + $results;
+		foreach ( $results as $index => $response ) {
+			$results[ $index ] = $this->batch_item_result( $this->redact_emails( $redactions[ $index ] ?? array(), $response ) );
+		}
+
+		ksort( $results );
+
+		return new WP_REST_Response( array_values( $results ), 200 );
+	}
+
+	/**
+	 * Turn one batch item (`/v<version>/<endpoint>?<query>`) into the GET request the single route would see.
+	 *
+	 * @param string $item          The item path.
+	 * @param bool   $force_refresh Whether the batch asked to bypass the cache.
+	 *
+	 * @return WP_REST_Request|WP_Error
+	 */
+	private function build_batch_item_request( string $item, bool $force_refresh ) {
+		$path = (string) wp_parse_url( $item, PHP_URL_PATH );
+		if ( ! preg_match( '#^/v([0-9]+(?:\.[0-9]+)?)/(.+)$#', $path, $matches )
+			|| ! $this->validate_version( $matches[1] )
+			|| ! $this->validate_data_endpoint( $matches[2] )
+		) {
+			return new WP_Error( 'rest_no_route', __( 'No route was found matching the URL and request method.', 'jetpack-premium-analytics-pkg' ), array( 'status' => 404 ) );
+		}
+
+		parse_str( (string) wp_parse_url( $item, PHP_URL_QUERY ), $query );
+		// A real request's `get_param()` would let these shadow the route captures; here the route wins.
+		unset( $query['endpoint'], $query['version'] );
+		if ( $force_refresh ) {
+			$query['force_refresh'] = '1';
+		}
+
+		$sub = new WP_REST_Request( 'GET', '/' . $this->namespace . '/proxy' . $path );
+		$sub->set_url_params(
+			array(
+				'version'  => $matches[1],
+				'endpoint' => $matches[2],
+			)
+		);
+		$sub->set_query_params( $query );
+
+		return $sub;
+	}
+
+	/**
+	 * Run a batched read up to its WPCOM call: a cache hit or error is the answer, a miss what to fetch.
+	 *
+	 * Unsigned groups take the single-request path instead.
+	 *
+	 * @param WP_REST_Request $sub The item's GET request.
+	 *
+	 * @return WP_REST_Response|WP_Error|array{request: WP_REST_Request, path: string, version: string, base: string, cache_key: string|null}
+	 */
+	private function prepare_batched_read( WP_REST_Request $sub ) {
+		$endpoint = (string) $sub->get_param( 'endpoint' );
+		$opts     = $this->forward_opts( $endpoint, (string) $sub->get_param( 'version' ) );
+		if ( $opts['unauthenticated'] ) {
+			return $this->handle_data_request( $sub );
+		}
+
+		$wpcom_path = $this->build_data_path( $endpoint );
+		$cache_key  = $this->read_cache_key( $sub, $wpcom_path, $opts );
+
+		return $this->cached_response( $cache_key ) ?? $this->connection_error() ?? array(
+			'request'   => $sub,
+			'path'      => $this->append_forwarded_params( $sub, $wpcom_path ),
+			'version'   => $opts['version'],
+			'base'      => $opts['base'],
+			'cache_key' => $cache_key,
+		);
+	}
+
+	/**
+	 * Fetch the batch's cache misses from WPCOM in parallel, caching each success as the single route would.
+	 *
+	 * @param array<int, array> $pending Reads from `prepare_batched_read()`, keyed by batch index.
+	 *
+	 * @return array<int, WP_REST_Response|WP_Error> Keyed like `$pending`.
+	 */
+	private function fetch_batched_reads( array $pending ): array {
+		$results = array();
+
+		// Guarded as `batch_size()` is, since the route can be posted to by hand.
+		if ( ! method_exists( Client::class, 'wpcom_json_api_get_multiple_as_blog' ) ) {
+			foreach ( $pending as $index => $read ) {
+				$results[ $index ] = $this->handle_data_request( $read['request'] );
+			}
+			return $results;
+		}
+
+		try {
+			$responses = Client::wpcom_json_api_get_multiple_as_blog(
+				array_map(
+					static function ( $read ) {
+						return array(
+							'path'          => $read['path'],
+							'version'       => $read['version'],
+							'base_api_path' => $read['base'],
+							'args'          => array( 'timeout' => self::API_TIMEOUT ),
+						);
+					},
+					$pending
+				)
+			);
+		} catch ( \Exception $e ) {
+			// As `forward()` answers a throw; the client already fails a throwing read on its own.
+			return array_fill_keys(
+				array_keys( $pending ),
+				new WP_Error( 'api_error', __( 'Error processing the request.', 'jetpack-premium-analytics-pkg' ), array( 'status' => 500 ) )
+			);
+		}
+
+		foreach ( $pending as $index => $read ) {
+			$response          = $responses[ $index ] ?? null;
+			$results[ $index ] = is_array( $response )
+				? $this->cache_and_build_response( $response, $read['cache_key'] )
+				: new WP_Error( 'api_error', __( 'Error communicating with the data service.', 'jetpack-premium-analytics-pkg' ), array( 'status' => 500 ) );
+		}
+
+		return $results;
+	}
+
+	/**
+	 * One batch item as the client reads it: the status, body and headers the single route would have sent.
+	 *
+	 * @param WP_REST_Response|WP_Error $response The item's outcome.
+	 *
+	 * @return array{status: int, body: mixed, headers: array}
+	 */
+	private function batch_item_result( $response ): array {
+		$response = is_wp_error( $response ) ? rest_convert_error_to_response( $response ) : rest_ensure_response( $response );
+
+		return array(
+			'status'  => $response->get_status(),
+			'body'    => $response->get_data(),
+			'headers' => $response->get_headers(),
+		);
 	}
 
 	/**
@@ -286,7 +585,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 
 	/**
 	 * Permission for the data proxy: the prefix's configured capability grants access, and
-	 * `manage_options` always does (so `analytics`, whose capability is `manage_options`, stays
+	 * `manage_options` always does (so `wordads`, whose `activate_wordads` no role holds, stays
 	 * admin-only). The capability comes from {@see PREFIX_CONFIG}.
 	 *
 	 * @param WP_REST_Request $request Request object.
@@ -389,23 +688,250 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			);
 		}
 
-		$version = (string) $request->get_param( 'version' );
+		if ( ! $this->can_open_stats_post( $endpoint ) ) {
+			return $this->unknown_post_error();
+		}
 
-		$config = $this->config_for( $endpoint );
+		$redactions = $this->redactions_for( $endpoint );
+		$refusal    = $this->refuse_blocked_params( $request, $redactions );
+		if ( null !== $refusal ) {
+			return $refusal;
+		}
 
-		return $this->forward(
+		$response = $this->forward(
 			$request,
 			$this->build_data_path( $endpoint ),
-			array(
-				'version'           => $version,
-				'base'              => $this->base_for_version( $version ),
-				'bust_on_write'     => $this->busts_cache( $endpoint ),
-				'invalidates'       => $config['invalidates'] ?? array(),
-				'cache_scope'       => $this->cache_scope_for( $endpoint ),
-				'unauthenticated'   => ! empty( $config['unauthenticated'] ),
-				'inject_user_email' => ! empty( $config['inject_user_email'] ),
-			)
+			$this->forward_opts( $endpoint, (string) $request->get_param( 'version' ) )
 		);
+
+		return $this->redact_emails( $redactions, $response );
+	}
+
+	/**
+	 * The group's `redact` entries that cover an endpoint and whose capability the current user lacks.
+	 *
+	 * @param string $endpoint The validated sub-path.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	private function redactions_for( string $endpoint ): array {
+		$normalized = strtolower( trim( (string) preg_replace( '#/+#', '/', $endpoint ), '/' ) );
+		$config     = $this->config_for( $endpoint );
+
+		return array_filter(
+			$config['redact'] ?? array(),
+			function ( $redaction, $sub_path ) use ( $normalized ) {
+				// phpcs:ignore WordPress.WP.Capabilities.Unknown -- capability is from the PREFIX_CONFIG allowlist.
+				return $normalized === $sub_path && ! current_user_can( $redaction['capability'] );
+			},
+			ARRAY_FILTER_USE_BOTH
+		);
+	}
+
+	/**
+	 * A 403 when the request carries a query param one of the given redactions blocks.
+	 *
+	 * @param WP_REST_Request                     $request    Request object.
+	 * @param array<string, array<string, mixed>> $redactions From `redactions_for()`.
+	 *
+	 * @return WP_Error|null
+	 */
+	private function refuse_blocked_params( WP_REST_Request $request, array $redactions ): ?WP_Error {
+		foreach ( $redactions as $redaction ) {
+			if ( array_intersect_key( (array) $request->get_query_params(), array_flip( $redaction['blocked_params'] ?? array() ) ) ) {
+				return new WP_Error(
+					'rest_forbidden_param',
+					__( 'Sorry, you are not allowed to use these parameters.', 'jetpack-premium-analytics-pkg' ),
+					array( 'status' => 403 )
+				);
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Remove email addresses from a response with the given redactions. Both routes run it on the
+	 * response after the cache, so the per-site cache keeps the whole response for admins and
+	 * redaction applies to cached reads too. A second pass changes nothing.
+	 *
+	 * @param array<string, array<string, mixed>> $redactions From `redactions_for()`.
+	 * @param WP_REST_Response|WP_Error           $response   The proxied response.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	private function redact_emails( array $redactions, $response ) {
+		if ( ! $response instanceof WP_REST_Response ) {
+			return $response;
+		}
+
+		foreach ( $redactions as $redaction ) {
+			// Redact a deep copy: the cached payload shares these objects.
+			$data = json_decode( (string) wp_json_encode( $response->get_data(), JSON_UNESCAPED_SLASHES ) );
+			$response->set_data( $this->{ $redaction['redactor'] }( $data ) );
+		}
+
+		return $response;
+	}
+
+	/**
+	 * Drop subscriber addresses from a `stats/followers` reply. An email-only subscriber, left
+	 * with no name, is labelled "Email subscriber" and loses its avatar, a hash of the address.
+	 *
+	 * @param mixed $data Decoded response data.
+	 *
+	 * @return mixed
+	 */
+	private function redact_followers( $data ) {
+		if ( ! is_object( $data ) || ! isset( $data->subscribers ) || ! is_array( $data->subscribers ) ) {
+			return $data;
+		}
+
+		foreach ( $data->subscribers as $subscriber ) {
+			if ( ! is_object( $subscriber ) ) {
+				continue;
+			}
+
+			$had_address = isset( $subscriber->email );
+			unset( $subscriber->email );
+
+			foreach ( array( 'label', 'display_name', 'name', 'login' ) as $field ) {
+				if ( isset( $subscriber->$field ) && is_string( $subscriber->$field ) && is_email( html_entity_decode( $subscriber->$field, ENT_QUOTES ) ) ) {
+					unset( $subscriber->$field );
+					$had_address = true;
+				}
+			}
+
+			if ( $had_address && ! isset( $subscriber->label ) && ! isset( $subscriber->display_name ) && ! isset( $subscriber->name ) ) {
+				$subscriber->label  = __( 'Email subscriber', 'jetpack-premium-analytics-pkg' );
+				$subscriber->avatar = null;
+			}
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Unlink `stats/comments` authors whose link is not a site user ID, as guest commenters are
+	 * linked by email address (`?s=<address>`), and drop their Gravatar, a hash of that address.
+	 *
+	 * @param mixed $data Decoded response data.
+	 *
+	 * @return mixed
+	 */
+	private function redact_comment_authors( $data ) {
+		if ( ! is_object( $data ) || ! isset( $data->authors ) || ! is_array( $data->authors ) ) {
+			return $data;
+		}
+
+		foreach ( $data->authors as $author ) {
+			if ( is_object( $author ) && isset( $author->link ) && ! ( is_string( $author->link ) && preg_match( '/^\?user_id=[1-9]\d*$/', $author->link ) ) ) {
+				$author->link     = null;
+				$author->gravatar = null;
+			}
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Whether the current user may see the stats of the post a per-post Stats endpoint names.
+	 *
+	 * WPCOM cannot ask, since the request is signed as the site.
+	 *
+	 * @param string $endpoint The validated sub-path.
+	 *
+	 * @return bool
+	 */
+	private function can_open_stats_post( string $endpoint ): bool {
+		if ( ! preg_match( '#^stats/+(?:post|video|[^/]+/+emails)/+(\d+)#i', $endpoint, $matches ) ) {
+			return true;
+		}
+
+		// Another plugin can load an older jetpack-stats without the shared check; only editors read every post.
+		if ( ! class_exists( Post_Access::class ) ) {
+			return current_user_can( 'edit_others_posts' );
+		}
+
+		return Post_Access::can_view_post_stats( (int) $matches[1] );
+	}
+
+	/**
+	 * What WPCOM answers for a post it does not know, which a post the user may not open gets too.
+	 *
+	 * @return WP_Error
+	 */
+	private function unknown_post_error(): WP_Error {
+		return new WP_Error(
+			'unknown_post',
+			__( 'Unknown post', 'jetpack-premium-analytics-pkg' ),
+			array( 'status' => 404 )
+		);
+	}
+
+	/**
+	 * How `forward()` treats an endpoint, from its PREFIX_CONFIG group.
+	 *
+	 * @param string $endpoint The validated sub-path.
+	 * @param string $version  WPCOM API version.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function forward_opts( string $endpoint, string $version ): array {
+		$config = $this->config_for( $endpoint );
+
+		return array(
+			'version'           => $version,
+			'base'              => $this->base_for_version( $version ),
+			'bust_on_write'     => $this->busts_cache( $endpoint ),
+			'invalidates'       => $config['invalidates'] ?? array(),
+			'cache_scope'       => $this->cache_scope_for( $endpoint ),
+			'unauthenticated'   => ! empty( $config['unauthenticated'] ),
+			'inject_user_email' => ! empty( $config['inject_user_email'] ),
+		);
+	}
+
+	/**
+	 * The transient key a read is cached under, or null for a write or a `force_refresh`.
+	 *
+	 * @param WP_REST_Request      $request    Request object.
+	 * @param string               $wpcom_path WPCOM path without the forwarded query string.
+	 * @param array<string, mixed> $opts       From `forward_opts()`, plus any cache override.
+	 *
+	 * @return string|null
+	 */
+	private function read_cache_key( WP_REST_Request $request, string $wpcom_path, array $opts ): ?string {
+		$cacheable = 'GET' === strtoupper( $request->get_method() )
+			&& ( $opts['cache'] ?? true )
+			&& null === $request->get_param( 'force_refresh' );
+
+		return $cacheable
+			? $this->cache_key_for( $wpcom_path, $opts['version'] ?? '2', $opts['base'] ?? 'wpcom', $this->get_forwarded_params( $request, $wpcom_path ), $opts['cache_scope'] ?? null )
+			: null;
+	}
+
+	/**
+	 * The cached answer under a key, if there is one.
+	 *
+	 * @param string|null $cache_key Transient key, or null when the read is not cached.
+	 *
+	 * @return WP_REST_Response|null
+	 */
+	private function cached_response( ?string $cache_key ): ?WP_REST_Response {
+		$cached = null !== $cache_key ? get_transient( $cache_key ) : false;
+
+		return false !== $cached ? $this->build_response( $cached ) : null;
+	}
+
+	/**
+	 * The error a signed read answers with while the site has no connection, or null when it has one.
+	 *
+	 * @return WP_Error|null
+	 */
+	private function connection_error(): ?WP_Error {
+		return ( new Manager( self::SLUG ) )->is_connected()
+			? null
+			: new WP_Error( 'no_connection', __( 'Please connect Jetpack to load your data.', 'jetpack-premium-analytics-pkg' ), array( 'status' => 403 ) );
 	}
 
 	/**
@@ -538,20 +1064,47 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * The current generation of a cache scope, or '' for an unscoped read.
+	 * Make every cached read stale, as when a purchase changes what WPCOM returns.
+	 *
+	 * @since 0.13.0
+	 *
+	 * @return void
+	 */
+	public static function invalidate_cache(): void {
+		self::bump_cache_generation( self::ALL_SCOPES );
+	}
+
+	/**
+	 * The stored generation of each cache scope, keyed by scope.
+	 *
+	 * @return array<string, int>
+	 */
+	private static function cache_generations(): array {
+		$generations = get_option( self::CACHE_GENERATIONS_OPTION, array() );
+
+		return is_array( $generations ) ? $generations : array();
+	}
+
+	/**
+	 * The cache-key suffix: the all-scopes generation once bumped, then the read's scope generation, or '' when neither applies.
 	 *
 	 * @param string|null $scope The `invalidates` entry covering the read.
 	 *
 	 * @return string
 	 */
 	private function cache_generation( ?string $scope ): string {
-		if ( null === $scope ) {
-			return '';
+		$generations = self::cache_generations();
+
+		$parts = array();
+		// Left out until first bumped, so keys cached before it existed stay valid.
+		if ( ! empty( $generations[ self::ALL_SCOPES ] ) ) {
+			$parts[] = self::ALL_SCOPES . ':' . (int) $generations[ self::ALL_SCOPES ];
+		}
+		if ( null !== $scope ) {
+			$parts[] = $scope . ':' . (int) ( $generations[ $scope ] ?? 0 );
 		}
 
-		$generations = get_option( self::CACHE_GENERATIONS_OPTION, array() );
-
-		return $scope . ':' . (int) ( is_array( $generations ) ? ( $generations[ $scope ] ?? 0 ) : 0 );
+		return implode( '|', $parts );
 	}
 
 	/**
@@ -561,10 +1114,9 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	 *
 	 * @return void
 	 */
-	private function bump_cache_generation( string $scope ): void {
+	private static function bump_cache_generation( string $scope ): void {
 		$scope       = strtolower( $scope );
-		$generations = get_option( self::CACHE_GENERATIONS_OPTION, array() );
-		$generations = is_array( $generations ) ? $generations : array();
+		$generations = self::cache_generations();
 
 		$generations[ $scope ] = (int) ( $generations[ $scope ] ?? 0 ) + 1;
 		update_option( self::CACHE_GENERATIONS_OPTION, $generations, false );
@@ -584,18 +1136,10 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 		$base      = $opts['base'] ?? 'wpcom';
 		$method    = strtoupper( $request->get_method() );
 		$is_read   = 'GET' === $method;
-		$cacheable = $is_read
-			&& ( $opts['cache'] ?? true )
-			&& null === $request->get_param( 'force_refresh' );
-
-		$cache_key = $cacheable
-			? $this->cache_key_for( $wpcom_path, $version, $base, $this->get_forwarded_params( $request ), $this->cache_generation( $opts['cache_scope'] ?? null ) )
-			: null;
-		if ( null !== $cache_key ) {
-			$cached = get_transient( $cache_key );
-			if ( false !== $cached ) {
-				return $this->build_response( $cached );
-			}
+		$cache_key = $this->read_cache_key( $request, $wpcom_path, $opts );
+		$cached    = $this->cached_response( $cache_key );
+		if ( null !== $cached ) {
+			return $cached;
 		}
 
 		// Unsigned forwards need no tokens — only the blog id baked into the path —
@@ -609,12 +1153,9 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 			return $this->cache_and_build_response( $response, $cache_key );
 		}
 
-		if ( ! ( new Manager( self::SLUG ) )->is_connected() ) {
-			return new WP_Error(
-				'no_connection',
-				__( 'Please connect Jetpack to load your data.', 'jetpack-premium-analytics-pkg' ),
-				array( 'status' => 403 )
-			);
+		$no_connection = $this->connection_error();
+		if ( null !== $no_connection ) {
+			return $no_connection;
 		}
 
 		$args = array(
@@ -734,7 +1275,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 		}
 
 		foreach ( $opts['invalidates'] ?? array() as $scope ) {
-			$this->bump_cache_generation( $scope );
+			self::bump_cache_generation( $scope );
 		}
 	}
 
@@ -819,7 +1360,7 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	 * @return string
 	 */
 	private function append_forwarded_params( WP_REST_Request $request, string $wpcom_path ): string {
-		$params = $this->get_forwarded_params( $request );
+		$params = $this->get_forwarded_params( $request, $wpcom_path );
 		if ( empty( $params ) ) {
 			return $wpcom_path;
 		}
@@ -832,36 +1373,46 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	/**
 	 * Query params to forward to WPCOM, minus the WordPress routing params, the proxy's own
 	 * control params (`endpoint`, `version`, `force_refresh` — which a caller could also pass as
-	 * query params since `get_param()` prefers GET), and `site` (the proxy pins the site itself,
-	 * so a caller-supplied `site` must not reach the `upgrades` query string). Dropping the
-	 * control params also keeps them out of the cache key.
+	 * query params since `get_param()` prefers GET), and any arg the WPCOM path already sets (a
+	 * fixed `path` such as `products?type=jetpack` or `upgrades?site=<id>` owns its args, and a
+	 * repeated arg would override it). Dropping the control params also keeps them out of the cache key.
+	 * `http_envelope` is dropped too: WPCOM would wrap the reply, errors included, in a 200 whose
+	 * shape neither the status handling nor the redactors expect.
 	 *
-	 * @param WP_REST_Request $request Request object.
+	 * @param WP_REST_Request $request    Request object.
+	 * @param string          $wpcom_path WPCOM path that may already carry a query string.
 	 *
 	 * @return array
 	 */
-	private function get_forwarded_params( WP_REST_Request $request ): array {
+	private function get_forwarded_params( WP_REST_Request $request, string $wpcom_path ): array {
 		$params = $request->get_query_params();
-		unset( $params['rest_route'], $params['_locale'], $params['site'], $params['endpoint'], $params['version'], $params['force_refresh'] );
+		if ( ! is_array( $params ) ) {
+			return array();
+		}
+		// `_method` too: WPCOM would honour it as the HTTP method, turning a forwarded read into a write.
+		unset( $params['rest_route'], $params['_locale'], $params['_method'], $params['endpoint'], $params['version'], $params['force_refresh'], $params['http_envelope'] );
 
-		return is_array( $params ) ? $params : array();
+		parse_str( (string) wp_parse_url( $wpcom_path, PHP_URL_QUERY ), $fixed );
+
+		return array_diff_key( $params, $fixed );
 	}
 
 	/**
-	 * Transient key for a target path + API version/base + forwarded params (order-independent).
+	 * Transient key for a target path + API version/base + forwarded params (order-independent) + cache generations.
 	 * Version and base are part of the key so the same path at different versions doesn't collide.
 	 *
-	 * @param string $wpcom_path WPCOM path without the forwarded query string.
-	 * @param string $version    WPCOM API version.
-	 * @param string $base       WPCOM API base.
-	 * @param array  $params     Forwarded query params.
-	 * @param string $generation The read's cache-scope generation; '' for an unscoped read.
+	 * @param string      $wpcom_path WPCOM path without the forwarded query string.
+	 * @param string      $version    WPCOM API version.
+	 * @param string      $base       WPCOM API base.
+	 * @param array       $params     Forwarded query params.
+	 * @param string|null $scope      The `invalidates` entry covering the read, if any.
 	 *
 	 * @return string
 	 */
-	private function cache_key_for( string $wpcom_path, string $version, string $base, array $params, string $generation = '' ): string {
+	private function cache_key_for( string $wpcom_path, string $version, string $base, array $params, ?string $scope = null ): string {
 		ksort( $params );
-		$parts = array( $wpcom_path, $version, $base, (string) wp_json_encode( $params, JSON_UNESCAPED_SLASHES ) );
+		$generation = $this->cache_generation( $scope );
+		$parts      = array( $wpcom_path, $version, $base, (string) wp_json_encode( $params, JSON_UNESCAPED_SLASHES ) );
 		if ( '' !== $generation ) {
 			$parts[] = $generation;
 		}

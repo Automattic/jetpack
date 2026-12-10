@@ -47,7 +47,8 @@
 			"type": "boolean"
 		},
 		"playsinline": {
-			"type": "boolean"
+			"type": "boolean",
+			"default": true
 		},
 		"preload": {
 			"type": "string",
@@ -125,6 +126,10 @@
 			"type": "number"
 		},
 		"useQueriedVideo": {
+			"type": "boolean",
+			"default": false
+		},
+		"useLatestVideo": {
 			"type": "boolean",
 			"default": false
 		}

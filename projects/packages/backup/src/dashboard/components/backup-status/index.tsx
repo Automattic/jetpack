@@ -1,9 +1,8 @@
 import getRedirectUrl from '@automattic/jetpack-components/tools/jp-redirect';
-import { ProgressBar } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { cloudUpload, error as errorIcon } from '@wordpress/icons';
-import { Card, EmptyState, Link, Text } from '@wordpress/ui';
+import { Card, EmptyState, Link, Progress, Text } from '@wordpress/ui';
 import { useSiteSuffix } from '../../hooks/use-connection';
 import ErrorReference from '../error-reference';
 import './style.scss';
@@ -40,6 +39,8 @@ type Props = {
  * moment someone came looking for them, which is the same class of
  * mistake as the empty state this panel exists to replace.
  *
+ * The Overview screen adds a storage veto of its own: see `holdsTakeover` there.
+ *
  * @param state            - Derived backup state.
  * @param isInitialBackup  - Whether the site is still waiting for its first restore point.
  * @param hasRestorePoints - Whether the activity log has a backup to show. Pass true when not yet known.
@@ -60,6 +61,22 @@ export function replacesOverview(
 }
 
 /**
+ * The guide that matches why the newest backup attempt failed.
+ *
+ * @param code - The newest attempt's status, or null when it has none to quote.
+ * @return The redirect slug.
+ */
+export function troubleDocSlug( code: string | null | undefined ): string {
+	if ( code === 'credential-error' || code === 'http-only-error' ) {
+		return 'jetpack-backup-credentials';
+	}
+	if ( code === 'not-accessible' ) {
+		return 'jetpack-backup-site-unreachable';
+	}
+	return 'jetpack-backup-troubleshooting';
+}
+
+/**
  * The one line that turns "your backups are failing" into something the
  * reader can act on.
  *
@@ -68,26 +85,34 @@ export function replacesOverview(
  * who lands in either needs the same next step. Keeping one msgid also
  * stops the two copies drifting apart in translation.
  *
+ * @param props      - Component props.
+ * @param props.code - The newest attempt's status, which picks the guide.
  * @return The rendered support line.
  */
-export function ContactSupportLine() {
+export function ContactSupportLine( { code }: { code?: string | null } ) {
 	const siteSuffix = useSiteSuffix();
+	const site = siteSuffix ? { site: siteSuffix } : {};
 
-	return createInterpolateElement(
+	const support = createInterpolateElement(
 		__( '<a>Get in touch with us</a> to get your site backups going again.', 'jetpack-backup-pkg' ),
 		{
 			a: (
 				<Link
 					openInNewTab
-					className="jpb-backup-status__link"
 					// Omitted rather than passed as undefined — see `useSiteSuffix`.
-					href={ getRedirectUrl(
-						'jetpack-contact-support',
-						siteSuffix ? { site: siteSuffix } : {}
-					) }
+					href={ getRedirectUrl( 'jetpack-contact-support', site ) }
 				/>
 			),
 		}
+	);
+
+	return (
+		<>
+			{ support }{ ' ' }
+			<Link openInNewTab href={ getRedirectUrl( troubleDocSlug( code ), site ) }>
+				{ __( 'Learn more', 'jetpack-backup-pkg' ) }
+			</Link>
+		</>
 	);
 }
 
@@ -137,7 +162,7 @@ export default function BackupStatusPanel( {
 								{ __( 'We are having trouble backing up your site', 'jetpack-backup-pkg' ) }
 							</EmptyState.Title>
 							<EmptyState.Description>
-								<ContactSupportLine />
+								<ContactSupportLine code={ reference?.code } />
 							</EmptyState.Description>
 							{ reference && <ErrorReference { ...reference } /> }
 						</EmptyState.Root>
@@ -166,12 +191,16 @@ export default function BackupStatusPanel( {
 						</EmptyState.Visual>
 						{ showProgress && (
 							<div className="jpb-backup-status__progress">
-								{ /* Omitting `value` makes the bar indeterminate. The title is not associated with the bar — see `tests/progress-bar-names.test.tsx`. */ }
-								<ProgressBar
+								{ /* The title is not associated with the bar — see `tests/progress-bar-names.test.tsx`. */ }
+								<Progress.Root
 									className="jpb-backup-status__bar"
-									value={ isDeterminate ? progress : undefined }
+									value={ isDeterminate ? progress : null }
 									aria-label={ __( 'Preparing your first cloud backup', 'jetpack-backup-pkg' ) }
-								/>
+								>
+									<Progress.Track className="jpb-backup-status__track">
+										<Progress.Indicator className="jpb-backup-status__indicator" />
+									</Progress.Track>
+								</Progress.Root>
 							</div>
 						) }
 						<EmptyState.Title render={ <Text variant="body-xl" render={ <h2 /> } /> }>

@@ -16,6 +16,7 @@ use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authentication;
 use Automattic\Jetpack\Connection\Secrets;
 use Automattic\Jetpack\Connection\Tokens;
+use Automattic\Jetpack\Connection\Utils as Connection_Utils;
 use Automattic\Jetpack\Connection\Webhooks\Authorize_Redirect;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\CookieState;
@@ -36,8 +37,8 @@ use Automattic\Jetpack\Plugin\Deprecate;
 use Automattic\Jetpack\Plugin\Tracking as Plugin_Tracking;
 use Automattic\Jetpack\Podcast\Podcast;
 use Automattic\Jetpack\Redirect;
-use Automattic\Jetpack\Scan_Page\Jetpack_Scan as Scan_Page_Init;
 use Automattic\Jetpack\SEO\Initializer as Jetpack_SEO_Initializer;
+use Automattic\Jetpack\SEO\Seo_Tools as Jetpack_SEO_Tools;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Visitor;
@@ -80,6 +81,15 @@ require_once JETPACK__PLUGIN_DIR . '_inc/lib/class.media.php';
  * The Jetpack class.
  */
 class Jetpack {
+	/**
+	 * Marks a Jetpack plugin whose Backup dashboard follows the site's plan, not the backup module.
+	 *
+	 * @since 16.4
+	 *
+	 * @var bool
+	 */
+	const BACKUP_FOLLOWS_PLAN = true;
+
 	/**
 	 * XMLRPC server instance.
 	 *
@@ -301,6 +311,7 @@ class Jetpack {
 		'nextgen-facebook/nextgen-facebook.php',                 // NextGEN Facebook OG.
 		'social-networks-auto-poster-facebook-twitter-g/NextScripts_SNAP.php', // NextScripts SNAP.
 		'og-tags/og-tags.php',                                   // OG Tags.
+		'og/og.php',                                             // OG — Better Share on Social Media.
 		'opengraph/opengraph.php',                               // Open Graph.
 		'open-graph-protocol-framework/open-graph-protocol-framework.php', // Open Graph Protocol Framework.
 		'seo-facebook-comments/seofacebook.php',                 // SEO Facebook Comments.
@@ -490,11 +501,6 @@ class Jetpack {
 					Jetpack_Options::delete_option( 'identity_crisis_whitelist' );
 				}
 
-				// Make sure Markdown for posts gets turned back on.
-				if ( ! get_option( 'wpcom_publish_posts_with_markdown' ) ) {
-					update_option( 'wpcom_publish_posts_with_markdown', true );
-				}
-
 				/*
 				 * Minileven deprecation. 8.3.0.
 				 * Only delete options if not using
@@ -662,6 +668,7 @@ class Jetpack {
 		 * a longer investigation to see if code is expecting the Gutenberg class to always be available.
 		 */
 		require_once JETPACK__PLUGIN_DIR . 'class.jetpack-gutenberg.php';
+		\Automattic\Jetpack\Plugin\Unavailable_Blocks::init();
 		add_action( 'set_user_role', array( $this, 'maybe_clear_other_linked_admins_transient' ), 10, 3 );
 
 		add_action( 'jetpack_event_log', array( 'Jetpack', 'log' ), 10, 2 );
@@ -788,6 +795,11 @@ class Jetpack {
 		// Jetpack plugin for now: the Connection package no longer auto-wires these, so
 		// connection-only consumers (Boost, Protect, Search, etc.) do not register them yet.
 		\Automattic\Jetpack\Connection\Abilities\Connection_Abilities::init();
+
+		// Register My Jetpack product abilities, scoped like Connection's; an older My Jetpack loaded by another plugin lacks the class.
+		if ( class_exists( \Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities::class ) ) {
+			\Automattic\Jetpack\My_Jetpack\Abilities\My_Jetpack_Abilities::init();
+		}
 	}
 
 	/**
@@ -840,21 +852,34 @@ class Jetpack {
 	}
 
 	/**
-	 * Enable the bundled Backup dashboard.
+	 * What switching a module off leaves unchanged, for interfaces that still offer it; empty when nothing.
 	 *
-	 * The standalone plugin initializes the package first, so with both active this is a no-op.
+	 * @since 16.4
 	 *
-	 * @return void
+	 * @param string $module Module slug.
+	 * @return string
 	 */
-	public static function configure_backup_package() {
-		// Not offered on multisite, which the Backup package does not support, or without a
-		// connected owner, since buying and managing backups needs a linked account.
-		if ( is_multisite() || ! self::is_connection_ready() || ! self::connection()->has_connected_owner() ) {
-			return;
+	public static function get_module_deactivation_note( $module ) {
+		return 'backup' === $module
+			? __( 'Backups are controlled by your site’s plan.', 'jetpack' )
+			: '';
+	}
+
+	/**
+	 * Whether to offer the bundled Backup dashboard; Backup::offers_jetpack_dashboard() decides.
+	 *
+	 * @return bool
+	 */
+	private static function offers_backup_dashboard() {
+		$product = 'Automattic\\Jetpack\\My_Jetpack\\Products\\Backup';
+
+		if ( method_exists( $product, 'offers_jetpack_dashboard' ) ) {
+			return $product::offers_jetpack_dashboard();
 		}
 
-		if ( ! self::is_module_active( 'backup' ) ) {
-			return;
+		// Another plugin may have loaded an older My Jetpack without it: the same gates, on the current plan only.
+		if ( is_multisite() || ! self::is_connection_ready() || ! self::connection()->has_connected_owner() || ! Jetpack_Plan::supports( 'backups' ) ) {
+			return false;
 		}
 
 		/**
@@ -866,11 +891,22 @@ class Jetpack {
 		 *
 		 * @param bool $enabled Whether to initialize the bundled Backup dashboard. Default true.
 		 */
-		if ( ! apply_filters( 'jetpack_backup_dashboard_enabled', true ) ) {
+		return (bool) apply_filters( 'jetpack_backup_dashboard_enabled', true );
+	}
+
+	/**
+	 * Enable the bundled Backup dashboard.
+	 *
+	 * The standalone plugin initializes the package first, so with both active this is a no-op.
+	 *
+	 * @return void
+	 */
+	public static function configure_backup_package() {
+		if ( ! self::offers_backup_dashboard() ) {
 			return;
 		}
 
-		$backup = 'Automattic\\Jetpack\\Backup\\V0005\\Jetpack_Backup';
+		$backup = 'Automattic\\Jetpack\\Backup\\V0006\\Jetpack_Backup';
 
 		// An older package would take over the connection (see Jetpack_Backup::DEFAULT_INIT_OPTIONS);
 		// only the standalone plugin ships one that old, and it draws its own menu.
@@ -884,13 +920,8 @@ class Jetpack {
 	/**
 	 * Whether the bundled Stats v2 dashboard is enabled.
 	 *
-	 * Stats v2 (formerly "Premium Analytics") ships with the plugin behind this
-	 * flag while it rolls out (WOOA7S-1595). When enabled it adds its own admin
-	 * menu alongside the existing Stats UI; it never replaces or hides the
-	 * legacy Stats menu, admin-bar entries, post-list column, or WP dashboard
-	 * widget. The Stats module's tracking is unaffected either way, and Stats v2
-	 * reads what that module collects, so while the module is off the plugin
-	 * answers false here before even reading the flag.
+	 * Resolves `Enablement::is_enabled()` once per request (WOOA7S-1595). The classic Stats menu
+	 * stays beside Stats v2 until `jetpack-stats-classic-page-retired` retires it.
 	 *
 	 * The package has to be loadable for this to be true, so a site with the
 	 * flag on but a missing package answers false here and never adds the
@@ -905,24 +936,19 @@ class Jetpack {
 			return self::$premium_analytics_enabled;
 		}
 
-		if ( ! self::is_module_active( 'stats' ) ) {
-			self::$premium_analytics_enabled = false;
-			return false;
+		// The fallback covers an older package, loaded ahead of ours, that predates the shared rule and the retirement flag.
+		$enablement = 'Automattic\Jetpack\PremiumAnalytics\Enablement';
+		if ( method_exists( $enablement, 'is_enabled' ) ) {
+			$flag = $enablement::is_enabled();
+		} elseif ( ! self::is_module_active( 'stats' ) ) {
+			$flag = false;
+		} else {
+			/** This filter is documented in projects/packages/premium-analytics/src/class-enablement.php */
+			$flag = (bool) apply_filters(
+				'jetpack_premium_analytics_enabled',
+				(bool) get_option( 'jetpack_premium_analytics_enabled' )
+			);
 		}
-
-		/**
-		 * Filters whether the bundled Premium Analytics dashboard is enabled.
-		 *
-		 * Resolved once, from `Jetpack::configure()` on `plugins_loaded`, and only
-		 * while the Stats module is active. Register this from a mu-plugin or a
-		 * plugin's main file — a callback added on `plugins_loaded` or later runs
-		 * too late to be seen.
-		 *
-		 * @since 16.1
-		 *
-		 * @param bool $enabled Defaults to the `jetpack_premium_analytics_enabled` option (false).
-		 */
-		$flag = (bool) apply_filters( 'jetpack_premium_analytics_enabled', (bool) get_option( 'jetpack_premium_analytics_enabled' ) );
 
 		self::$premium_analytics_enabled = $flag && class_exists( 'Automattic\Jetpack\PremiumAnalytics\Analytics' );
 
@@ -934,6 +960,23 @@ class Jetpack {
 		}
 
 		return self::$premium_analytics_enabled;
+	}
+
+	/**
+	 * Keep Stats v2 from starting WooCommerce Analytics store tracking while that module is off.
+	 *
+	 * @since 16.5
+	 *
+	 * @param bool $enabled Whether store tracking is on.
+	 * @return bool
+	 */
+	public static function premium_analytics_store_tracking_enabled( $enabled ) {
+		// The WooCommerce Analytics plugin defines this when it loads the package in place of the module.
+		if ( defined( 'WC_ANALYTICS' ) ) {
+			return $enabled;
+		}
+
+		return $enabled && self::is_module_active( 'woocommerce-analytics' );
 	}
 
 	/**
@@ -1064,9 +1107,10 @@ class Jetpack {
 		}
 
 		// Stats v2 (WOOA7S-1595). Unlike Stats above it cannot be deferred when enabled — see
-		// Analytics::init() for why, and for why it takes no menu_title here.
+		// Analytics::init() for why.
 		if ( self::is_premium_analytics_enabled() ) {
 			\Automattic\Jetpack\PremiumAnalytics\Analytics::init();
+			add_filter( 'jetpack_woocommerce_stats_store_tracking_enabled', array( __CLASS__, 'premium_analytics_store_tracking_enabled' ) );
 			if ( class_exists( 'Automattic\Jetpack\WooCommerceStats\Analytics_Dashboard' ) ) {
 				\Automattic\Jetpack\WooCommerceStats\Analytics_Dashboard::init();
 			}
@@ -1184,11 +1228,17 @@ class Jetpack {
 			add_action( 'rest_api_init', array( My_Jetpack_Initializer::class, 'init' ), 0 );
 		}
 
-		Scan_Page_Init::initialize();
 		Jetpack_SEO_Initializer::init();
 
 		if ( ( new Modules() )->is_active( 'podcast' ) ) {
 			Podcast::init();
+		} else {
+			add_action(
+				'jetpack_register_gutenberg_extensions',
+				static function () {
+					Jetpack_Gutenberg::set_extension_unavailable( 'podcast-episode', 'missing_module', array( 'module' => 'podcast' ) );
+				}
+			);
 		}
 
 		/*
@@ -2009,7 +2059,15 @@ class Jetpack {
 			$is_site_connection = self::connection()->is_site_connection();
 		}
 
+		// The SEO switch holds these off. Skip them rather than drop them from $modules,
+		// which a failed include below saves as the active list.
+		$paused_modules = method_exists( Jetpack_SEO_Initializer::class, 'get_paused_modules' ) ? Jetpack_SEO_Initializer::get_paused_modules() : array();
+
 		foreach ( $modules as $index => $module ) {
+			if ( in_array( $module, $paused_modules, true ) ) {
+				continue;
+			}
+
 			// If we're in offline/site-connection mode, disable modules requiring a connection/user connection.
 			if ( $status->is_offline_mode() || $is_site_connection ) {
 				// Prime the pump if we need to.
@@ -2172,7 +2230,7 @@ class Jetpack {
 	 * @return void
 	 */
 	public function check_open_graph() {
-		if ( in_array( 'publicize', self::get_active_modules(), true ) || in_array( 'sharedaddy', self::get_active_modules(), true ) ) {
+		if ( in_array( 'publicize', self::get_active_modules(), true ) || in_array( 'sharedaddy', self::get_active_modules(), true ) || self::seo_enables_open_graph() ) {
 			include_once JETPACK__PLUGIN_DIR . 'enhanced-open-graph.php';
 			add_filter( 'jetpack_enable_open_graph', '__return_true', 0 );
 		}
@@ -2198,6 +2256,22 @@ class Jetpack {
 		if ( apply_filters( 'jetpack_enable_open_graph', false ) ) {
 			require_once JETPACK__PLUGIN_DIR . 'functions.opengraph.php';
 		}
+	}
+
+	/**
+	 * Whether Jetpack SEO turns on Open Graph tags: SEO Tools runs and prints its meta tags, on a site SEO is offered on.
+	 *
+	 * VIP is excluded so its existing SEO Tools activation doesn't start new output.
+	 *
+	 * @return bool
+	 */
+	private static function seo_enables_open_graph() {
+		return method_exists( Jetpack_SEO_Initializer::class, 'is_seo_tools_active' )
+			&& Jetpack_SEO_Initializer::is_available()
+			&& Jetpack_SEO_Initializer::is_seo_tools_active()
+			&& Jetpack_SEO_Tools::is_enabled()
+			/** This filter is documented in modules/seo-tools/class-jetpack-seo.php */
+			&& apply_filters( 'jetpack_seo_meta_tags_enabled', true );
 	}
 
 	/**
@@ -2978,10 +3052,6 @@ p {
 			Sync_Actions::do_only_first_initial_sync();
 		}
 
-		if ( ! defined( 'WC_ANALYTICS' ) && class_exists( 'Automattic\Woocommerce_Analytics' ) ) {
-			Woocommerce_Analytics::maybe_add_proxy_speed_module();
-		}
-
 		self::plugin_initialize();
 	}
 
@@ -3163,7 +3233,7 @@ p {
 	}
 
 	/**
-	 * Deletes obsolete SEO module-state options without changing module activation.
+	 * Deletes obsolete SEO state options without changing module activation.
 	 *
 	 * @since 16.3
 	 */
@@ -3171,26 +3241,8 @@ p {
 		delete_option( 'jetpack_seo_sitemap_enabled' );
 		delete_option( 'jetpack_seo_canonical_urls_enabled' );
 		delete_option( 'jetpack_seo_module_state_reconciled' );
-	}
-
-	/**
-	 * Seeds the Jetpack SEO discoverability cohort once, so the new SEO surface is
-	 * auto-discoverable on fresh installs but opt-in on existing ones (JETPACK-1700).
-	 *
-	 * Hooked on `updating_jetpack_version`, which fires on every install including the
-	 * first — with `$old_version === false` on a brand-new site (the same signal
-	 * {@see self::activate_subscriptions_module_for_existing_sites()} keys off). Fresh
-	 * installs are seeded visible; existing installs are seeded hidden and opt in later
-	 * via the legacy Traffic page or My Jetpack. `add_option()` makes this seed-once: it
-	 * never overrides a value a later opt-in (or opt-out) has set. WordPress.com sites
-	 * ignore this option entirely (always visible) — see
-	 * {@see \Automattic\Jetpack\SEO\Initializer::is_seo_surface_visible()}.
-	 *
-	 * @param string       $version     The new Jetpack version (unused).
-	 * @param string|false $old_version The previous version, or false on a fresh install.
-	 */
-	public static function seed_seo_visibility_cohort( $version, $old_version ) {
-		add_option( Jetpack_SEO_Initializer::VISIBILITY_OPTION, ! $old_version );
+		delete_option( 'jetpack_seo_surface_visible' );
+		delete_option( 'jetpack_seo_surface_visible_v2' );
 	}
 
 	/**
@@ -3243,7 +3295,15 @@ p {
 		}
 
 		if ( self::is_connection_ready() ) {
+			$first_module_setup = ! Jetpack_Options::get_option( 'active_modules_initialized' );
+
 			self::handle_default_module_activation( true );
+
+			// For a site another plugin registered, which `jetpack_site_registered` never reached. Not before
+			// handle_default_module_activation(): a non-empty module list would change which defaults it picks.
+			if ( $first_module_setup ) {
+				( new Modules() )->activate( 'wpcom-reader', false, false );
+			}
 		}
 
 		self::load_modules();
@@ -4137,14 +4197,18 @@ p {
 	 *
 	 * @since 16.2
 	 *
+	 * @see Automattic\Jetpack\Connection\Utils::get_registration_error_description()
+	 *
 	 * @param string $error_code The WP_Error code.
 	 * @param string $message    The WP_Error message.
 	 * @return string The description, empty when the message is not user-facing copy.
 	 */
 	public static function get_registration_error_description( $error_code, $message ) {
-		// Manager::validate_remote_register_response() does not always put user-facing copy in the
-		// message slot: wpcom_5??, wpcom_408 and wpcom_bad_response store the HTTP status there,
-		// and jetpack_id stores the raw response body, which can also overflow the state cookie.
+		if ( method_exists( Connection_Utils::class, 'get_registration_error_description' ) ) {
+			return Connection_Utils::get_registration_error_description( $error_code, $message );
+		}
+
+		// Fallback for connection packages that predate it. A raw body would also overflow the state cookie.
 		if ( 'jetpack_id' === $error_code || is_numeric( $message ) ) {
 			return '';
 		}
@@ -4186,7 +4250,7 @@ p {
 					if ( $from ) {
 						static::connection()->add_register_request_param( 'from', (string) $from );
 					}
-					$registered = static::connection()->try_registration();
+					$registered = static::connection()->try_registration( true, true );
 					if ( is_wp_error( $registered ) ) {
 						$error = $registered->get_error_code();
 						self::state( 'error', $error );
@@ -5003,7 +5067,7 @@ endif;
 				)
 			) {
 				$jp_user = get_user_by( 'email', $jpo_user );
-				if ( is_a( $jp_user, 'WP_User' ) ) {
+				if ( $jp_user instanceof \WP_User ) {
 					wp_set_current_user( $jp_user->ID );
 					$user_can = is_multisite()
 						? current_user_can_for_site( get_current_blog_id(), 'manage_options' )
@@ -5928,6 +5992,10 @@ endif;
 				'replacement' => null,
 				'version'     => 'jetpack-13.4.0',
 			),
+			'jetpack_image_studio_can_generate_video_clips' => array(
+				'replacement' => null,
+				'version'     => 'jetpack-16.5',
+			),
 			// jetpack_implode_frontend_css has been removed, but is not listed here. The updated behavior is exactly the only use of the filter.
 			// We can reassess formally deprecating it here later; for now, it would be noise with no functional difference.
 		);
@@ -6657,7 +6725,8 @@ endif;
 			return;
 		}
 
-		if ( ( new Tracking( 'jetpack', $this->connection_manager ) )->should_enable_tracking( new Terms_Of_Service(), new Status() ) || static::is_connection_ready() ) {
+		// Check the site first to avoid resolving the current user during plugins_loaded.
+		if ( static::is_connection_ready() || ( new Tracking( 'jetpack', $this->connection_manager ) )->should_enable_tracking( new Terms_Of_Service(), new Status() ) ) {
 			( new Plugin_Tracking() )->init();
 		}
 	}

@@ -5,6 +5,11 @@ import userEvent from '@testing-library/user-event';
 import { GlobalChartsProvider, useGlobalChartsContext } from '../../../providers';
 import PieChart from '../pie-chart';
 
+// jsdom runs no layout, so the real useParentSize never reports and the chart waits for good.
+jest.mock( '@visx/responsive', () => ( {
+	useParentSize: () => ( { parentRef: () => {}, width: 600, height: 600 } ),
+} ) );
+
 describe( 'PieChart', () => {
 	const defaultProps = {
 		size: 500,
@@ -780,25 +785,36 @@ describe( 'PieChart', () => {
 			{ label: 'Linux', value: 22000, valueDisplay: '22K' },
 		];
 
-		test.each( [
-			[ undefined, 'Pie chart' ],
-			[ 'Devices', 'Devices' ],
-		] )( 'names the focusable chart from ariaLabel %p', ( ariaLabel, name ) => {
-			render( <PieChart data={ data } ariaLabel={ ariaLabel } /> );
-			expect( screen.getByRole( 'application', { name } ) ).toHaveAttribute( 'tabindex', '0' );
-		} );
-
 		const expectRingOn = ( segment: HTMLElement ) =>
 			expect( screen.getByTestId( 'pie-selected-ring' ) ).toHaveAttribute(
 				'd',
 				segment.getAttribute( 'd' )
 			);
 
+		test( 'names every segment, so the application container is not empty', () => {
+			render( <PieChart data={ data } /> );
+
+			expect( screen.getByRole( 'img', { name: 'MacOS: 57.69%' } ) ).toBeInTheDocument();
+			expect( screen.getByRole( 'img', { name: 'Linux: 42.31%' } ) ).toBeInTheDocument();
+		} );
+
+		test( 'hides the drawn labels, which would repeat the names the segments carry', () => {
+			render( <PieChart data={ data } showLabels /> );
+
+			screen
+				.getAllByTestId( 'pie-label-group' )
+				.forEach( group => expect( group ).toHaveAttribute( 'aria-hidden', 'true' ) );
+		} );
+
 		test( 'arrow keys move the focused tooltip and highlight across segments', async () => {
 			const user = userEvent.setup();
 			render( <PieChart data={ data } withTooltips /> );
 			const [ macos, linux ] = screen.getAllByTestId( 'pie-segment' );
 			expect( screen.queryByTestId( 'pie-selected-ring' ) ).not.toBeInTheDocument();
+			expect( screen.getByRole( 'application', { name: 'Pie chart' } ) ).toHaveAttribute(
+				'tabindex',
+				'0'
+			);
 
 			await user.tab();
 			await user.keyboard( '{ArrowRight}' );

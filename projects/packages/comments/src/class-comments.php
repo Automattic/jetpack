@@ -15,29 +15,30 @@ class Comments {
 	/**
 	 * Package version.
 	 */
-	const PACKAGE_VERSION = '0.4.0';
+	const PACKAGE_VERSION = '0.9.5';
 
 	/**
-	 * Whether Jetpack Comments should load.
+	 * Whether Jetpack Comments handles comments on the current blog. Checked again where comments render,
+	 * since a process can load it for one blog and then switch to another.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @return bool
 	 */
 	public static function is_enabled() {
-		// Blog 522232 is jetpack.wordpress.com. It serves the Verbum iframe to Atomic and self-hosted sites, so no filter can turn this on there.
+		// Blog 522232 is jetpack.wordpress.com, which serves the Verbum iframe to sites on older Jetpack versions.
 		if ( defined( 'IS_WPCOM' ) && IS_WPCOM && 522232 === get_current_blog_id() ) {
 			return false;
 		}
 
 		/**
-		 * Load Jetpack Comments in place of the site's existing comment experience.
+		 * Whether Jetpack Comments handles comments on the current blog.
 		 *
-		 * @since 0.1.0
+		 * @since 0.9.2
 		 *
-		 * @param bool $enabled Whether to load Jetpack Comments. Default false.
+		 * @param bool $enabled Default true.
 		 */
-		return (bool) apply_filters( 'jetpack_comments_new_hotness', false );
+		return (bool) apply_filters( 'jetpack_comments_enabled', true );
 	}
 
 	/**

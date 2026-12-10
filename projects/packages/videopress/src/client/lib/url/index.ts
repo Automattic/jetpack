@@ -1,6 +1,9 @@
 import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
 import { VideoBlockAttributes, VideoGUID } from '../../block-editor/blocks/video/types';
+import { isVideoPressGuid } from './guid';
+
+export { isVideoPressGuid, getGuidPathSegment } from './guid';
 
 const VIDEOPRESS_URL_ARGS = [
 	'autoPlay',
@@ -110,21 +113,6 @@ export const pickGUIDFromUrl: ( url: string ) => null | string = url => {
 
 	return urlParts.groups.guid;
 };
-
-/**
- * Check if a string is a valid VideoPress GUID.
- *
- * @param {string} value - The string to check.
- * @return {boolean | VideoGUID} Video GUID if the string is valid, false otherwise.
- */
-export function isVideoPressGuid( value: string ): boolean | VideoGUID {
-	const guid = value.match( /^[a-zA-Z\d]{8}$/ );
-	if ( ! guid ) {
-		return false;
-	}
-
-	return guid[ 0 ];
-}
 
 type BuildVideoPressURLProps = {
 	url?: string;

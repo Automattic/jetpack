@@ -98,6 +98,26 @@ class Block_Delimiter_Test extends TestCase {
 					'match_length' => 25,
 				),
 			),
+			'after bad JSON comment'           => array(
+				'<!-- wp:a {x <!-- wp:b /--><!-- wp:c /-->',
+				0,
+				array(
+					'type'         => Block_Delimiter::VOID,
+					'block_type'   => 'core/c',
+					'match_offset' => 27,
+					'match_length' => 14,
+				),
+			),
+			'dashes in attributes'             => array(
+				'<!-- wp:a {"k":"x--y"} -->',
+				0,
+				array(
+					'type'         => Block_Delimiter::OPENER,
+					'block_type'   => 'core/a',
+					'match_offset' => 0,
+					'match_length' => 26,
+				),
+			),
 		);
 	}
 
@@ -126,6 +146,9 @@ class Block_Delimiter_Test extends TestCase {
 			'invalid block name'                => array( '<!-- wp:123invalid -->', 0, null ),
 			'empty input'                       => array( '', 0, null ),
 			'incomplete input'                  => array( '<!-- wp:paragraph', 0, Block_Delimiter::INCOMPLETE_INPUT ),
+			'spans a --!> comment end'          => array( '<!-- wp:a {"k":"x --!><!-- y"} -->', 0, null ),
+			'no JSON, spans a --!> end'         => array( '<!-- wp:a --!><!-- "} -->', 0, null ),
+			'ends with --!>'                    => array( '<!-- wp:a {"k":"x --!>', 0, null ),
 		);
 	}
 

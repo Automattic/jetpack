@@ -22,7 +22,7 @@ const mockGetScriptData = jest.mocked( getScriptData );
 const DISABLED_SCRIPT_DATA = {
 	premium_analytics: { csv_exports_enabled: false },
 } as ReturnType< typeof getScriptData >;
-const readyStatus = { isLoading: false, isFetching: false, isError: false };
+const readyStatus = { isLoading: false, isError: false };
 
 describe( 'useReportCsvExport', () => {
 	beforeEach( () => {
@@ -77,12 +77,6 @@ describe( 'useReportCsvExport', () => {
 			[ { title: 'Post', views: 1 } ],
 		],
 		[
-			'the report is fetching',
-			true,
-			{ ...readyStatus, isFetching: true },
-			[ { title: 'Post', views: 1 } ],
-		],
-		[
 			'the report failed',
 			true,
 			{ ...readyStatus, isError: true },
@@ -97,6 +91,31 @@ describe( 'useReportCsvExport', () => {
 				filenamePrefix: 'top-posts',
 				range: { from: '2026-06-01', to: '2026-06-30' },
 				status,
+			} )
+		);
+
+		expect( result.current.canExport ).toBe( false );
+	} );
+
+	it( 'disables export when the plan locks Stats CSV exports', () => {
+		mockGetScriptData.mockReturnValue( {
+			premium_analytics: {
+				plan_gates: {
+					tier: 'free',
+					locked_features: {
+						csv: { description: '', support_url: '', upgrade_url: '' },
+					},
+					locked_widget_types: {},
+				},
+			},
+		} as unknown as ReturnType< typeof getScriptData > );
+
+		const { result } = renderHook( () =>
+			useReportCsvExport( {
+				rows: [ { title: 'Post', views: 1 } ],
+				filenamePrefix: 'top-posts',
+				range: { from: '2026-06-01T00:00:00Z', to: '2026-06-30T23:59:59Z' },
+				status: readyStatus,
 			} )
 		);
 

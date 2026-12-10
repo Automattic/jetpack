@@ -2,6 +2,7 @@ import fs from 'fs';
 import { getInput } from '@actions/core';
 import { glob } from 'glob';
 import { debug } from './debug.js';
+import { escapeMrkdwn } from './escape-mrkdwn.js';
 
 /**
  * Parses multiple Playwright JSON reports and returns details about the failed tests.
@@ -26,12 +27,13 @@ export function getPlaywrightBlocks() {
 		specsCount += specs.length;
 		specs.forEach( spec => {
 			if ( ! spec.ok ) {
-				failedTests.push( `- ${ spec.title }` );
+				const title = escapeMrkdwn( spec.title );
+				failedTests.push( `- ${ title }` );
 
 				// Go through each test of the spec
 				spec.tests.forEach( t => {
 					t.results.forEach( r => {
-						const content = `\`\`\`${ r.error ? r.error.message : 'unknown error' }\`\`\``;
+						const content = `\`\`\`${ escapeMrkdwn( r.error?.message ?? 'unknown error' ) }\`\`\``;
 						failureDetailsBlocks.push(
 							{
 								type: 'divider',
@@ -41,7 +43,7 @@ export function getPlaywrightBlocks() {
 								elements: [
 									{
 										type: 'mrkdwn',
-										text: `*${ spec.title } ${ r.retry > 0 ? 'retry #' + r.retry : '' }*`,
+										text: `*${ title } ${ r.retry > 0 ? 'retry #' + r.retry : '' }*`,
 									},
 									{
 										type: 'mrkdwn',

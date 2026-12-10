@@ -216,6 +216,7 @@ class Error_Handler {
 		'signature_mismatch',        // Computed signature differs: wrong secret, or URL/body drift (domain change, proxy).
 		// Connection state problems (Manager::get_connection_owner, Connection_Health_Tests).
 		'invalid_connection_owner',  // The connection owner cannot be resolved: token missing or WP user deleted.
+		'connection_owner_not_admin', // The connection owner is no longer an administrator.
 		'xmlrpc_request_blocked',    // WP.com reached the site but the request was rejected (firewall, WAF, or server rule).
 		'wpcom_ssl_verification_failed',   // WP.com could not verify the site's SSL certificate when connecting to it (expired, self-signed, or incomplete chain).
 	);
@@ -274,11 +275,13 @@ class Error_Handler {
 	 * and consumer-injected errors are appended after the gate. See docs/error-handling.md.
 	 *
 	 * error_data.action is only set when it deviates from the default behavior
-	 * (e.g. 'none' to suppress the reconnect CTA); when absent, readers fall back
-	 * to offering the reconnect CTA.
+	 * (e.g. 'none' to suppress the reconnect CTA, or 'connect_user' with `action_url`
+	 * and `action_label` to link to the viewer's own account connection); when absent,
+	 * readers fall back to offering the reconnect CTA.
 	 *
 	 * @since 6.13.10
 	 * @since 9.8.0 Withholds a non-admin's reconnect CTA while a site connection error is on record.
+	 * @since 9.18.0 Offers `connect_user` to an admin without their own connection viewing an owner error.
 	 *
 	 * @return array Array of displayable errors with hierarchical structure.
 	 *               Example:
@@ -320,12 +323,16 @@ class Error_Handler {
 
 			$owner_id        = (int) \Jetpack_Options::get_option( 'master_user' );
 			$viewer_is_owner = $owner_id > 0 && $viewer_id === $owner_id;
-			$is_transferable = ( new Manager() )->is_ownership_transferable();
+			$manager         = new Manager();
+			$is_transferable = $manager->is_ownership_transferable();
 
 			// Viewer-wide, so resolved once rather than per error.
 			$viewer_can_connect      = current_user_can( 'jetpack_connect' );
 			$viewer_can_connect_user = current_user_can( 'jetpack_connect_user' );
-			$site_connection_broken  = ! $viewer_can_connect && $this->has_site_connection_error( $verified_errors, $owner_id );
+			$site_error_on_record    = $this->has_site_connection_error( $verified_errors, $owner_id );
+			$site_connection_broken  = ! $viewer_can_connect && $site_error_on_record;
+			// Connecting runs over the blog token, so a site error needs the reconnect CTA first.
+			$viewer_can_connect_directly = $viewer_id > 0 && $viewer_can_connect && ! $site_error_on_record && ! $manager->is_user_connected( $viewer_id );
 
 			foreach ( $verified_errors as $error_code => $users ) {
 				// Only process error codes that are meant to be displayed to users.
@@ -349,6 +356,10 @@ class Error_Handler {
 					if ( 'invalid_connection_owner' === $error_code
 						&& $owner_id > 0
 						&& (int) $user_id !== $owner_id ) {
+						continue;
+					}
+
+					if ( 'connection_owner_not_admin' === $error_code && ! $this->is_current_non_admin_owner( $user_id, $owner_id ) ) {
 						continue;
 					}
 
@@ -394,40 +405,49 @@ class Error_Handler {
 						&& ! ( $error['error_data']['has_user_token'] ?? true ) ) {
 						$message = __( 'You need to reconnect your WordPress.com account to restore the connection.', 'jetpack-connection' );
 					} elseif ( 'owner' === $audience && ! $viewer_is_owner ) {
-						// A secondary admin looking at the connection owner's token error. What
-						// they can usefully be told depends on whether ownership is transferable.
-						// Only name the owner, or describe what reconnecting would do, for
-						// viewers who can act on connection issues.
+						// A secondary admin reading the owner's token error: what they're told depends on whether
+						// they're connected and whether ownership is transferable. Name the owner only to viewers who can act.
 						$owner_name = '';
 						if ( $viewer_can_connect ) {
 							$owner      = get_userdata( $owner_id );
 							$owner_name = $owner instanceof \WP_User ? $owner->display_name : '';
 						}
 
-						if ( ! $is_transferable ) {
-							// Ownership is locked (a consumer declared it non-transferable).
-							// This admin cannot resolve the error themselves, so surface an
-							// informational notice naming the owner and offer no reconnect CTA.
-							$message = $owner_name
-								? sprintf(
-									/* translators: %s is the display name of the Jetpack connection owner. */
-									__( 'The connection owner (%s) needs to reconnect their WordPress.com account to restore the connection.', 'jetpack-connection' ),
-									$owner_name
-								)
-								: __( 'The connection owner needs to reconnect their WordPress.com account to restore the connection.', 'jetpack-connection' );
-							$action = 'none';
-						} elseif ( $viewer_can_connect ) {
-							// Ownership is transferable, so the reconnect CTA stays available
-							// to this admin — but it is destructive in a way the generic copy
-							// doesn't convey. Manager::restore() branches on the *clicking*
-							// user's tokens, not on whose token the error describes.
-							$message = $owner_name
-								? sprintf(
-									/* translators: %s is the display name of the Jetpack connection owner. */
-									__( 'The connection owner (%s) needs to reconnect their WordPress.com account to restore the connection. If you reconnect instead, you will become the new connection owner and every other user will be disconnected from WordPress.com.', 'jetpack-connection' ),
-									$owner_name
-								)
-								: __( 'The connection owner needs to reconnect their WordPress.com account to restore the connection. If you reconnect instead, you will become the new connection owner and every other user will be disconnected from WordPress.com.', 'jetpack-connection' );
+						// WordPress.com can still refuse a claim the site can't predict, so takeovers say "can", not "will".
+						$viewer_can_take_slot = $viewer_can_connect && $this->can_take_owner_slot( $manager, $viewer_id, $is_transferable );
+						// A deleted or demoted owner can't fix it by reconnecting, so the copy offers no "instead".
+						$owner_deleted   = $owner_id > 0 && ! get_userdata( $owner_id );
+						$owner_not_admin = 'connection_owner_not_admin' === $error_code;
+						if ( $owner_deleted ) {
+							$lead = __( "The connection owner's user account no longer exists on this site.", 'jetpack-connection' );
+						} elseif ( $owner_not_admin ) {
+							$lead = self::get_owner_not_admin_lead( $owner_name );
+						} else {
+							$lead = self::get_owner_reconnect_message( $owner_name );
+						}
+
+						if ( $viewer_can_connect_directly ) {
+							if ( ! $viewer_can_take_slot ) {
+								$next = __( 'You can still connect your own WordPress.com account.', 'jetpack-connection' );
+							} elseif ( $owner_deleted || $owner_not_admin ) {
+								$next = __( 'If you connect your account, you can become the new connection owner.', 'jetpack-connection' );
+							} else {
+								$next = __( 'If you connect your account instead, you can become the new connection owner.', 'jetpack-connection' );
+							}
+							$message = self::join_owner_error_sentences( $lead, $next );
+							$action  = 'connect_user';
+						} elseif ( $viewer_can_take_slot ) {
+							// Restore relinks this admin. The copy promises only the ownership change, never the disconnects a full reconnect adds.
+							$message = self::join_owner_error_sentences(
+								$lead,
+								$owner_deleted || $owner_not_admin
+									? __( 'If you reconnect, you can become the new connection owner.', 'jetpack-connection' )
+									: __( 'If you reconnect instead, you can become the new connection owner.', 'jetpack-connection' )
+							);
+						} else {
+							// Reconnecting would only link this admin, so only the owner can fix it.
+							$message = $lead;
+							$action  = 'none';
 						}
 					}
 
@@ -445,7 +465,7 @@ class Error_Handler {
 					// already fall back to the reconnect CTA when no action is set, and
 					// injecting an explicit 'reconnect' could trip consumer code paths
 					// reserved for custom actions.
-					$notice_link = $display_config['notice_link'] ?? null;
+					$notice_link = $display_config['notice_link'] ?? array();
 					$has_link    = ! empty( $notice_link['url'] ) && ! empty( $notice_link['label'] );
 
 					if ( null !== $action || ! empty( $display_config['support_link'] ) || $has_link ) {
@@ -453,6 +473,13 @@ class Error_Handler {
 
 						if ( null !== $action ) {
 							$error_data['action'] = $action;
+						}
+
+						// No consumer handles `connect_user`, so readers render this as a plain link.
+						if ( 'connect_user' === $action ) {
+							$error_data['action_url']     = $this->get_connect_user_url();
+							$error_data['action_label']   = __( 'Connect your account', 'jetpack-connection' );
+							$error_data['tracking_event'] = 'jetpack_connection_error_notice_reconnect_cta_click';
 						}
 
 						// Flags a reconnect-may-not-fix-it error so the notice offers a
@@ -657,22 +684,22 @@ class Error_Handler {
 			// Environmental in both directions — a malformed parameter or clock skew,
 			// neither of which a reconnect fixes.
 			'invalid_signature'             => false,
-			// Something altered the request in transit. Not a token problem, and
-			// signature_mismatch carries the same diagnosis with usable copy.
+			// Something altered the request in transit. Not a token problem.
 			'invalid_body_hash'             => false,
 			// A replay, or object-cache trouble. Self-resolving per request.
 			'invalid_nonce'                 => false,
-			// Ambiguous cause: could be a genuine secret desync (reconnect fixes it) or a
-			// proxy/CDN/WAF/security plugin altering the request in transit (reconnect
-			// doesn't help). Uses the generic message — support_link offers an
-			// alternative either way.
-			'signature_mismatch'            => array(
-				'support_link' => true,
-			),
+			// The token key matched, so this is usually a proxy, CDN or firewall altering the request,
+			// which a reconnect doesn't fix. Hidden until it has an action of its own.
+			'signature_mismatch'            => false,
 			// Two flavors with different remedies — see
 			// get_invalid_connection_owner_message().
 			'invalid_connection_owner'      => array(
 				'message_callback' => array( $this, 'get_invalid_connection_owner_message' ),
+			),
+			// The owner's token still works, so token errors stay actionable beside it.
+			'connection_owner_not_admin'    => array(
+				'message_callback'         => array( $this, 'get_connection_owner_not_admin_message' ),
+				'survives_owner_promotion' => true,
 			),
 			// The token can be perfectly valid here: the site is rejecting WordPress.com's
 			// requests, so a reconnect would be rejected the same way. The callback
@@ -841,7 +868,227 @@ class Error_Handler {
 	 * @return bool
 	 */
 	private function is_owner_scoped_error( $error_code, $audience ) {
+		// A demoted owner's token still works, so their connection is not broken.
+		if ( 'connection_owner_not_admin' === $error_code ) {
+			return false;
+		}
+
 		return 'owner' === $audience || 'invalid_connection_owner' === $error_code;
+	}
+
+	/**
+	 * Whether a `connection_owner_not_admin` error still describes the current owner.
+	 *
+	 * Checked from the site's state, since nothing deletes the error when the owner is promoted back or replaced.
+	 *
+	 * @since 9.20.0
+	 *
+	 * @param string|int $user_id  The user ID the error is stored under.
+	 * @param int        $owner_id The current connection owner's user ID.
+	 * @return bool
+	 */
+	private function is_current_non_admin_owner( $user_id, $owner_id ) {
+		return $owner_id > 0
+			&& (int) $user_id === $owner_id
+			&& method_exists( Manager::class, 'is_connection_owner_not_admin' )
+			&& ( new Manager() )->is_connection_owner_not_admin();
+	}
+
+	/**
+	 * The URL that starts the viewer's own account connection and returns them to the current admin page.
+	 *
+	 * Uses the webhook handler, so it works without the Jetpack plugin's page.
+	 * Sends `connection_notice_owner_error` (see CONNECTION_FROM in js-packages/connection) everywhere except Connectors.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @return string
+	 */
+	private function get_connect_user_url() {
+		$return_url = admin_url( 'admin.php?page=my-jetpack' );
+		$from       = 'connection_notice_owner_error';
+
+		// Errors reach a page in its own render; any other request has no page to return to.
+		if ( is_admin() && ! wp_doing_ajax() && isset( $_SERVER['REQUEST_URI'] ) ) {
+			$request = wp_parse_url( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) );
+
+			if ( ! empty( $request['path'] ) ) {
+				$file = basename( $request['path'] );
+
+				wp_parse_str( $request['query'] ?? '', $query_args );
+
+				$page = $query_args['page'] ?? '';
+				$page = is_string( $page ) ? $page : '';
+
+				// Only `page` is kept: other params (a nonce, an `action`) must not replay as a GET after auth.
+				// Re-encoded, because wp_parse_str() decoded it and add_query_arg() doesn't encode.
+				if ( '' !== $page ) {
+					$return_url = self_admin_url( add_query_arg( 'page', rawurlencode( $page ), $file ) );
+				} elseif ( '.php' === substr( $file, -4 ) ) {
+					$return_url = self_admin_url( $file );
+				}
+
+				// WordPress.com brands the Connectors screen on its exact legacy `from`.
+				if ( in_array( '' !== $page ? $page : $file, array( 'options-connectors.php', 'options-connectors-wp-admin' ), true ) ) {
+					$from = 'jetpack-connector';
+				}
+			}
+		}
+
+		return add_query_arg(
+			array(
+				'handler'              => 'jetpack-connection-webhooks',
+				'connect_url_redirect' => 1,
+				'redirect_after_auth'  => rawurlencode( $return_url ),
+				'from'                 => $from,
+				'skip_pricing'         => 1,
+			),
+			admin_url( 'admin.php' )
+		);
+	}
+
+	/**
+	 * The sentence telling a viewer that the connection owner is no longer an administrator.
+	 *
+	 * @since 9.20.0
+	 *
+	 * @param string $owner_name The owner's display name, or '' when the viewer may not see it.
+	 * @return string
+	 */
+	private static function get_owner_not_admin_lead( $owner_name ) {
+		return $owner_name
+			? sprintf(
+				/* translators: %s is the display name of the Jetpack connection owner. */
+				__( 'The connection owner (%s) is no longer an administrator.', 'jetpack-connection' ),
+				$owner_name
+			)
+			: __( 'The connection owner is no longer an administrator.', 'jetpack-connection' );
+	}
+
+	/**
+	 * Builds the displayable message for the connection-owner-not-admin error.
+	 *
+	 * @since 9.20.0
+	 *
+	 * @param array $error The stored error array (unused; part of the message_callback contract).
+	 * @return string The message.
+	 */
+	private function get_connection_owner_not_admin_message( $error ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		return self::get_owner_not_admin_lead( '' );
+	}
+
+	/**
+	 * The sentence telling a non-owner viewer that the connection owner has to reconnect.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @param string $owner_name The owner's display name, or '' when the viewer may not see it.
+	 * @return string
+	 */
+	private static function get_owner_reconnect_message( $owner_name ) {
+		return $owner_name
+			? sprintf(
+				/* translators: %s is the display name of the Jetpack connection owner. */
+				__( 'The connection owner (%s) needs to reconnect their WordPress.com account to restore the connection.', 'jetpack-connection' ),
+				$owner_name
+			)
+			: __( 'The connection owner needs to reconnect their WordPress.com account to restore the connection.', 'jetpack-connection' );
+	}
+
+	/**
+	 * Joins the owner-error lead with the sentence saying what the viewer can do.
+	 *
+	 * Translatable, since not every language separates sentences with a space.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @param string $lead What is wrong with the owner's connection.
+	 * @param string $next What the viewer can do about it.
+	 * @return string
+	 */
+	private static function join_owner_error_sentences( $lead, $next ) {
+		return sprintf(
+			/* translators: Joins two sentences of a connection error notice. 1: What is wrong with the connection owner's connection. 2: What the viewer can do about it. */
+			__( '%1$s %2$s', 'jetpack-connection' ),
+			$lead,
+			$next
+		);
+	}
+
+	/**
+	 * Whether a displayable error is on record for the current connection owner's own connection.
+	 *
+	 * Drives the notice and Restore; the owner claim uses the stricter has_owner_token_rejection().
+	 *
+	 * @since 9.18.0
+	 *
+	 * @return bool
+	 */
+	public function has_owner_connection_error() {
+		$owner_id = (int) \Jetpack_Options::get_option( 'master_user' );
+
+		if ( $owner_id <= 0 ) {
+			return false;
+		}
+
+		foreach ( $this->get_verified_errors() as $error_code => $users ) {
+			$display_config = $this->get_error_display_config( $error_code );
+
+			// Keyed on the owner's ID so a previous owner's `invalid_connection_owner` error does not count.
+			if ( null !== $display_config
+				&& is_array( $users )
+				&& isset( $users[ $owner_id ] )
+				&& ( 'connection_owner_not_admin' !== $error_code || $this->is_current_non_admin_owner( $owner_id, $owner_id ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether WordPress.com has rejected the connection owner's token on a request this site signed.
+	 *
+	 * Incoming errors don't count: an outsider who knows the owner's token key can get one verified.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @return bool
+	 */
+	public function has_owner_token_rejection() {
+		$owner_id = (int) \Jetpack_Options::get_option( 'master_user' );
+
+		if ( $owner_id <= 0 ) {
+			return false;
+		}
+
+		$rejection_codes = array( 'invalid_token', 'unknown_token', 'token_mismatch' );
+
+		foreach ( $this->get_verified_errors() as $error_code => $users ) {
+			if ( in_array( $error_code, $rejection_codes, true )
+				&& is_array( $users )
+				&& isset( $users[ $owner_id ]['error_direction'] )
+				&& self::DIRECTION_OUTGOING === $users[ $owner_id ]['error_direction'] ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether connecting or relinking would make the viewer the connection owner.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @param Manager $manager         The connection manager.
+	 * @param int     $viewer_id       The viewer's user ID.
+	 * @param bool    $is_transferable Whether ownership is transferable, the answer before Manager::can_take_owner_slot().
+	 * @return bool
+	 */
+	private function can_take_owner_slot( Manager $manager, $viewer_id, $is_transferable ) {
+		// A partial update can load this class alongside a Manager that predates the method.
+		return method_exists( $manager, 'can_take_owner_slot' ) ? $manager->can_take_owner_slot( $viewer_id ) : $is_transferable;
 	}
 
 	/**
@@ -1576,6 +1823,10 @@ class Error_Handler {
 		$this->delete_stored_errors();
 		$this->delete_verified_errors();
 
+		// Manager::get_connection_owner() records these whenever the owner is looked up, so only the gate would keep them hidden.
+		$this->reopen_reporting_gate( 'invalid_connection_owner' );
+		$this->reopen_reporting_gate( 'connection_owner_not_admin' );
+
 		// Invalidate cache since we deleted all errors
 		$this->invalidate_displayable_errors_cache();
 	}
@@ -1699,6 +1950,17 @@ class Error_Handler {
 	}
 
 	/**
+	 * Reopens the hourly reporting gate for an error code, in every direction it is keyed by.
+	 *
+	 * @param string $error_code The error code.
+	 */
+	private function reopen_reporting_gate( $error_code ) {
+		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' . self::DIRECTION_INCOMING );
+		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' . self::DIRECTION_OUTGOING );
+		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' );
+	}
+
+	/**
 	 * Deletes all stored and verified errors for a single error code.
 	 *
 	 * Used by self-healing flows that can positively confirm one specific error
@@ -1713,13 +1975,8 @@ class Error_Handler {
 	public function delete_error_by_code( $error_code ) {
 		$deleted = false;
 
-		// Reopen the reporting gate for this code: deletion means the condition was
-		// positively confirmed cleared, so a recurrence must be reportable immediately
-		// rather than suppressed for up to an hour. The gate is keyed by code + direction
-		// (see error_reporting_gate_transient()), so every direction variant is cleared.
-		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' . self::DIRECTION_INCOMING );
-		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' . self::DIRECTION_OUTGOING );
-		delete_transient( self::ERROR_REPORTING_GATE . $error_code . '_' );
+		// Deletion means the condition was positively confirmed cleared, so a recurrence must be reportable immediately.
+		$this->reopen_reporting_gate( $error_code );
 
 		$stored_errors = $this->get_stored_errors();
 		if ( isset( $stored_errors[ $error_code ] ) ) {

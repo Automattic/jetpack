@@ -1,5 +1,6 @@
 /* @jsxImportSource react */
-// First: it sets the translations the modules below read as they load.
+// First: they fill gaps and set translations the modules below rely on as they load.
+import './polyfills';
 import './locale';
 import {
 	BlockEditorProvider,
@@ -22,6 +23,7 @@ import {
 	createRoot,
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useReducer,
 	useRef,
@@ -30,8 +32,9 @@ import '@wordpress/format-library';
 import { unregisterFormatType } from '@wordpress/rich-text';
 import { registerEmbedBlock } from './embed';
 import { history } from './history';
+import { registerImageBlock } from './image';
 import { BlockToolbar } from './toolbar';
-import type { BoundaryProps, EditorProps, WritingAreaProps } from './types';
+import type { BoundaryProps, EditorProps, EditorSelection, WritingAreaProps } from './types';
 import type { KeyboardEvent, MouseEvent } from 'react';
 
 import './style.scss';
@@ -76,19 +79,24 @@ class Boundary extends Component< BoundaryProps, { failed: boolean } > {
 }
 
 // A draft from the editor is block markup; anything else is plain text for one paragraph.
-const toBlocks = ( content: string, placeholder: string ) =>
-	content.includes( '<!-- wp:' )
-		? parse( content )
-		: [
-				createBlock( 'core/paragraph', {
-					placeholder,
-					content: content
-						.trim()
-						.replace( /&/g, '&amp;' )
-						.replace( /</g, '&lt;' )
-						.replace( /\n/g, '<br>' ),
-				} ),
-			];
+// Markup can parse to nothing, as when its only block is no longer registered, and that gets
+// an empty paragraph: the editor reports itself ready only once it has a block to draw.
+const toBlocks = ( content: string ) => {
+	const parsed = content.includes( '<!-- wp:' ) ? parse( content ) : null;
+	if ( parsed ) {
+		return parsed.length ? parsed : [ createBlock( 'core/paragraph' ) ];
+	}
+
+	return [
+		createBlock( 'core/paragraph', {
+			content: content
+				.trim()
+				.replace( /&/g, '&amp;' )
+				.replace( /</g, '&lt;' )
+				.replace( /\n/g, '<br>' ),
+		} ),
+	];
+};
 
 // The reader reached into the textarea to get here, so the caret goes where they put it.
 const FocusOnMount = ( { offset }: { offset: () => number } ) => {
@@ -108,6 +116,19 @@ const FocusOnMount = ( { offset }: { offset: () => number } ) => {
 			}
 		}
 	}, [ last, offset, selectBlock, selectionChange ] );
+
+	return null;
+};
+
+// Before paint, once the provider has handed its blocks to the store and they are drawn.
+const ReadyWhenDrawn = ( { onReady }: { onReady: () => void } ) => {
+	const drawn = useSelect( select => select( blockEditorStore ).getBlockCount() > 0, [] );
+
+	useLayoutEffect( () => {
+		if ( drawn ) {
+			onReady();
+		}
+	}, [ drawn, onReady ] );
 
 	return null;
 };
@@ -135,18 +156,24 @@ const Editor = ( {
 	initialContent,
 	labels,
 	focus,
-	placeholder,
 	onChange,
-}: Omit< EditorProps, 'onError' > ) => {
+	onReady,
+}: Omit< EditorProps, 'onError' | 'placeholder' > ) => {
 	const [ { present }, dispatch ] = useReducer( history, null, () => {
-		const blocks = toBlocks( initialContent, placeholder );
+		const blocks = toBlocks( initialContent );
 
-		return { past: [], present: { blocks, markup: serialize( blocks ) }, future: [], editedAt: 0 };
+		return {
+			past: [],
+			present: { blocks, markup: serialize( blocks ), selection: undefined },
+			future: [],
+		};
 	} );
-	const { blocks, markup } = present;
-	const isEmpty = blocks.every(
-		( { name, attributes } ) =>
-			name === 'core/paragraph' && ! String( attributes.content ?? '' ).trim()
+	const { blocks, markup, selection } = present;
+	// An image or embed still waiting for its URL saves nothing, so the server would post an empty comment.
+	const isEmpty = blocks.every( ( { name, attributes } ) =>
+		name === 'core/paragraph'
+			? ! String( attributes.content ?? '' ).trim()
+			: ( name === 'core/image' || name === 'core/embed' ) && ! attributes.url
 	);
 
 	// Here, not in the handlers below, so an undo reaches the form too.
@@ -168,8 +195,15 @@ const Editor = ( {
 		[ isEmpty ]
 	);
 
-	const onEdit = useCallback(
-		( next: Block[] ) => dispatch( { type: 'edit', blocks: next, at: Date.now() } ),
+	// The block editor sends a persistent change to onChange and the rest of a burst to onInput.
+	const onBlocksInput = useCallback(
+		( next: Block[], options?: { selection?: EditorSelection } ) =>
+			dispatch( { type: 'edit', blocks: next, selection: options?.selection, persistent: false } ),
+		[]
+	);
+	const onBlocksChange = useCallback(
+		( next: Block[], options?: { selection?: EditorSelection } ) =>
+			dispatch( { type: 'edit', blocks: next, selection: options?.selection, persistent: true } ),
 		[]
 	);
 	const undo = useCallback( () => dispatch( { type: 'undo' } ), [] );
@@ -191,11 +225,14 @@ const Editor = ( {
 		<SlotFillProvider>
 			<BlockEditorProvider
 				value={ blocks }
-				onInput={ onEdit }
-				onChange={ onEdit }
+				// Read only when an undo or redo resets the blocks, which would otherwise drop the caret.
+				selection={ selection }
+				onInput={ onBlocksInput }
+				onChange={ onBlocksChange }
 				settings={ editorSettings }
 				useSubRegistry
 			>
+				{ onReady && <ReadyWhenDrawn onReady={ onReady } /> }
 				{ focus && <FocusOnMount offset={ offset } /> }
 				<WritingArea undo={ undo } redo={ redo }>
 					<div className="jetpack-comments__toolbar">
@@ -221,12 +258,24 @@ const Editor = ( {
  *
  * @param container - Where the editor renders.
  * @param props     - Editor props.
+ * @return A function that unmounts the editor, for a host whose form comes and goes.
  */
 export const mountEditor = ( container: HTMLElement, props: EditorProps ) => {
-	registerEmbedBlock( props.labels, props.previewEmbeds ?? true );
-	createRoot( container ).render(
+	registerEmbedBlock( props.labels, props.previewEmbeds ?? true, props.fetchEmbed );
+	registerImageBlock( props.labels, props.previewEmbeds ?? true );
+	// For the stylesheet rather than a block attribute, which a split copies and the draft keeps.
+	if ( props.placeholder ) {
+		container.style.setProperty(
+			'--jetpack-comments-placeholder',
+			JSON.stringify( props.placeholder )
+		);
+	}
+	const root = createRoot( container );
+	root.render(
 		<Boundary onError={ props.onError }>
 			<Editor { ...props } />
 		</Boundary>
 	);
+
+	return () => root.unmount();
 };

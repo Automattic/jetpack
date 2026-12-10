@@ -123,6 +123,30 @@ class Waf_Runner {
 	}
 
 	/**
+	 * Whether the host runs its own firewall where Jetpack's can't run.
+	 *
+	 * @since 0.31.0
+	 *
+	 * @return bool
+	 */
+	public static function is_provided_by_host() {
+		if ( self::is_supported_environment() ) {
+			return false;
+		}
+
+		/**
+		 * Filters whether the site's host runs its own firewall in place of Jetpack's.
+		 *
+		 * Only changes how the firewall's status is reported, as active rather than unavailable; it blocks nothing.
+		 *
+		 * @since 0.31.0
+		 *
+		 * @param bool $provided Whether the host provides the firewall. Default false.
+		 */
+		return (bool) apply_filters( 'jetpack_protect_firewall_provided_by_host', false );
+	}
+
+	/**
 	 * Determines if the WAF module is enabled on the site.
 	 *
 	 * @return bool
@@ -261,6 +285,9 @@ class Waf_Runner {
 			// phpcs:ignore
 			$waf = new Waf_Runtime( new Waf_Transforms(), new Waf_Operators() );
 
+			// Before the rules, which stop at the IP allow list without saying why.
+			Waf_Self_Check::maybe_block( $waf );
+
 			// execute waf rules.
 			$rules_file_path = self::get_waf_file_path( JETPACK_WAF_ENTRYPOINT );
 			if ( file_exists( $rules_file_path ) ) {
@@ -318,6 +345,8 @@ class Waf_Runner {
 	 * @return void
 	 */
 	public static function activate() {
+		Waf_Multisite::check_file_access();
+
 		$version = get_option( Waf_Rules_Manager::VERSION_OPTION_NAME );
 		if ( ! $version ) {
 			add_option( Waf_Rules_Manager::VERSION_OPTION_NAME, Waf_Rules_Manager::RULES_VERSION );
@@ -326,12 +355,11 @@ class Waf_Runner {
 		add_option( self::SHARE_DATA_OPTION_NAME, true );
 
 		self::initialize_filesystem();
-
-		Waf_Rules_Manager::generate_automatic_rules();
-		Waf_Rules_Manager::generate_ip_rules();
-		Waf_Rules_Manager::generate_rules();
-
-		Waf_Blocklog_Manager::create_blocklog_table();
+		try {
+			Waf_Rules_Manager::generate_all();
+		} finally {
+			Waf_Blocklog_Manager::create_blocklog_table();
+		}
 	}
 
 	/**
@@ -352,6 +380,9 @@ class Waf_Runner {
 		}
 
 		if ( ! $wp_filesystem->is_dir( JETPACK_WAF_DIR ) ) {
+			if ( ! Waf_Multisite::can_write_files() ) {
+				throw new File_System_Exception( 'Only the main site can create the WAF file directory: ' . JETPACK_WAF_DIR );
+			}
 			if ( ! $wp_filesystem->mkdir( JETPACK_WAF_DIR ) ) {
 				throw new File_System_Exception( 'Failed creating WAF file directory: ' . JETPACK_WAF_DIR );
 			}
@@ -366,6 +397,8 @@ class Waf_Runner {
 	 * @return void
 	 */
 	public static function deactivate() {
+		Waf_Multisite::check_file_access();
+
 		delete_option( self::MODE_OPTION_NAME );
 		delete_option( Waf_Rules_Manager::VERSION_OPTION_NAME );
 
@@ -387,14 +420,34 @@ class Waf_Runner {
 	/**
 	 * Handle updates to the WAF
 	 *
+	 * @throws Waf_Exception If the files can't be written or the rules request fails.
 	 * @return void
 	 */
 	public static function update_waf() {
-		Waf_Rules_Manager::update_rules_if_changed();
+		Waf_Multisite::check_file_access();
+		if ( Waf_Multisite::is_shared() && Waf_Multisite::is_firewall_off() ) {
+			// The files other sites use stay as they are until the main site's firewall is turned on.
+			return;
+		}
+
+		$api_error = null;
+		try {
+			Waf_Rules_Manager::update_rules_if_changed();
+		} catch ( Waf_Exception $e ) {
+			// On multisite the lists and rules.php are written before a rules request error, so the bootstrap is too.
+			if ( ! Waf_Multisite::is_shared() || $e instanceof File_System_Exception ) {
+				throw $e;
+			}
+			$api_error = $e;
+		}
 
 		// Re-generate the standalone bootstrap file on every update
 		// TODO: We may consider only doing this when the WAF version changes
 		( new Waf_Standalone_Bootstrap() )->generate();
+
+		if ( $api_error ) {
+			throw $api_error;
+		}
 	}
 
 	/**

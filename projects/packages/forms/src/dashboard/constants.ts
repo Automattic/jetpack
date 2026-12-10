@@ -8,6 +8,11 @@ import { __ } from '@wordpress/i18n';
 import type { QueryParams } from './inbox/stage/types.tsx';
 
 /**
+ * Comment type of response notes; matches `Feedback::NOTE_COMMENT_TYPE` in PHP.
+ */
+export const NOTE_COMMENT_TYPE = 'jetpack_form_note';
+
+/**
  * All form status filter values, including the virtual "all" filter.
  */
 export const FORM_STATUSES = [
@@ -55,15 +60,6 @@ export function getFormStatusLabel( status: string ): string {
 			return status;
 	}
 }
-
-/**
- * The dashboard's top tabs, named as the routes name them.
- *
- * Mirrored by `Dashboard::TOP_TABS`, which gates the cookie these are remembered in.
- */
-export const TOP_TABS = [ 'forms', 'responses' ] as const;
-
-export type TopTab = ( typeof TOP_TABS )[ number ];
 
 /**
  * The response lists, named as the `/responses/$view` route segment names them.

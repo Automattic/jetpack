@@ -268,6 +268,7 @@ class Jetpack_Memberships {
 	public function init_hook_action() {
 		add_filter( 'rest_api_allowed_post_types', array( $this, 'allow_rest_api_types' ) );
 		add_filter( 'jetpack_sync_post_meta_whitelist', array( $this, 'allow_sync_post_meta' ) );
+		add_filter( 'map_meta_cap', array( $this, 'map_plan_meta_cap' ), 10, 4 );
 		$this->setup_cpts();
 
 		if ( Jetpack::is_module_active( 'subscriptions' ) && Request::is_frontend() ) {
@@ -284,6 +285,52 @@ class Jetpack_Memberships {
 		}
 
 		Abstract_Token_Subscription_Service::clear_token_cookie();
+		Abstract_Token_Subscription_Service::pause_silent_subscriber_check();
+	}
+
+	/**
+	 * Require ownership before editing or deleting a plan or coupon.
+	 *
+	 * These post types register with `map_meta_cap => false`, so core maps `edit_post`/`delete_post`
+	 * to the flat `edit_posts`/`delete_posts` primitives with no author comparison, letting any
+	 * `edit_posts` role edit another author's plan (e.g. reprice an admin-owned tier). We can't flip
+	 * to `map_meta_cap => true` because code checks these types' meta caps without a post ID, which
+	 * trips core's 6.1 meta-cap `_doing_it_wrong` notice. Core rewrites the meta cap to its primitive
+	 * before this filter runs, so match the primitive and add the `_others_posts` cap for non-owners.
+	 *
+	 * @param string[] $caps    Primitive capabilities required of the user.
+	 * @param string   $cap     Capability being checked, already mapped to the post type's primitive.
+	 * @param int      $user_id User ID.
+	 * @param array    $args    Arguments; $args[0] is the post ID when checking a post capability.
+	 * @return string[]
+	 */
+	public function map_plan_meta_cap( $caps, $cap, $user_id, $args ) {
+		if ( empty( $args[0] ) ) {
+			return $caps;
+		}
+
+		// Bail before get_post(): for other caps $args[0] may be a comment, user or term ID, and missing posts are not cached.
+		if ( 'edit_posts' !== $cap && 'delete_posts' !== $cap ) {
+			return $caps;
+		}
+
+		$post = get_post( $args[0] );
+		if ( ! $post instanceof WP_Post || ! in_array( $post->post_type, array( self::$post_type_plan, self::$post_type_coupon ), true ) ) {
+			return $caps;
+		}
+
+		if ( (int) $post->post_author === (int) $user_id ) {
+			return $caps;
+		}
+
+		$post_type = get_post_type_object( $post->post_type );
+		if ( $cap === $post_type->cap->edit_post ) {
+			$caps[] = 'edit_others_posts';
+		} elseif ( $cap === $post_type->cap->delete_post ) {
+			$caps[] = 'delete_others_posts';
+		}
+
+		return $caps;
 	}
 
 	/**
@@ -715,7 +762,7 @@ class Jetpack_Memberships {
 		// The block's name constant isn't loaded everywhere this runs, hence the literal.
 		if (
 			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $post_access_level
-			&& has_block( 'jetpack/paywall', $post_id )
+			&& self::post_has_block( 'jetpack/paywall', $post_id )
 		) {
 			$post_access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS;
 		}
@@ -723,6 +770,86 @@ class Jetpack_Memberships {
 		self::$post_access_level_cache[ $cache_key ] = $post_access_level;
 
 		return $post_access_level;
+	}
+
+	/**
+	 * Whether a post contains a block, including inside the synced patterns it renders.
+	 *
+	 * Core's has_block() doesn't follow `core/block` references, so on its own it misses a Paywall saved in a pattern.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string           $block_name Full block name, e.g. `jetpack/paywall`.
+	 * @param WP_Post|int|null $post       Post, post ID, or null for the global post.
+	 * @return bool
+	 */
+	public static function post_has_block( $block_name, $post = null ) {
+		$post = get_post( $post );
+		if ( ! $post instanceof WP_Post ) {
+			return false;
+		}
+		return self::content_has_block( $block_name, $post->post_content );
+	}
+
+	/**
+	 * Whether block markup contains a block, including inside the synced patterns it references.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $block_name Full block name, e.g. `jetpack/paywall`.
+	 * @param string $content    Block markup.
+	 * @param array  $visited    Pattern IDs already searched, keyed by ID, so reference loops end.
+	 * @return bool
+	 */
+	public static function content_has_block( $block_name, $content, &$visited = array() ) {
+		if ( has_block( $block_name, $content ) ) {
+			return true;
+		}
+		if ( ! has_block( 'core/block', $content ) ) {
+			return false;
+		}
+
+		return self::blocks_have_block( $block_name, parse_blocks( $content ), $visited );
+	}
+
+	/**
+	 * Whether parsed blocks contain a block, including inside the synced patterns they reference.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $block_name Full block name, e.g. `jetpack/paywall`.
+	 * @param array  $blocks     Parsed blocks.
+	 * @param array  $visited    Pattern IDs already searched, keyed by ID, so reference loops end.
+	 * @return bool
+	 */
+	public static function blocks_have_block( $block_name, $blocks, &$visited = array() ) {
+		foreach ( $blocks as $block ) {
+			if ( $block_name === $block['blockName'] ) {
+				return true;
+			}
+
+			if ( 'core/block' === $block['blockName'] && ! empty( $block['attrs']['ref'] ) ) {
+				$ref = (int) $block['attrs']['ref'];
+				if ( ! isset( $visited[ $ref ] ) ) {
+					$visited[ $ref ] = true;
+
+					$pattern = get_post( $ref );
+					if (
+						$pattern instanceof WP_Post
+						&& 'wp_block' === $pattern->post_type
+						&& self::content_has_block( $block_name, $pattern->post_content, $visited )
+					) {
+						return true;
+					}
+				}
+			}
+
+			if ( ! empty( $block['innerBlocks'] ) && self::blocks_have_block( $block_name, $block['innerBlocks'], $visited ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -773,8 +900,17 @@ class Jetpack_Memberships {
 			self::$user_can_view_post_cache      = array();
 			return;
 		}
-		unset( self::$user_is_paid_subscriber_cache[ $user_id ] );
-		unset( self::$user_can_view_post_cache[ $user_id ] );
+		$prefix = $user_id . '_';
+		foreach ( array_keys( self::$user_is_paid_subscriber_cache ) as $cache_key ) {
+			if ( str_starts_with( $cache_key, $prefix ) ) {
+				unset( self::$user_is_paid_subscriber_cache[ $cache_key ] );
+			}
+		}
+		foreach ( array_keys( self::$user_can_view_post_cache ) as $cache_key ) {
+			if ( str_starts_with( $cache_key, $prefix ) ) {
+				unset( self::$user_can_view_post_cache[ $cache_key ] );
+			}
+		}
 	}
 
 	/**
@@ -832,7 +968,7 @@ class Jetpack_Memberships {
 	/**
 	 * Check the post's subscription requirement without granting access for editing it.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.4
 	 *
 	 * @param int|null $post_id Explicit post ID, or the loop post when omitted.
 	 * @return bool Whether the visitor meets the post's subscription requirement.
@@ -858,6 +994,13 @@ class Jetpack_Memberships {
 			$post_id = 0;
 		}
 
+		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
+
+		// Answered before the cache: it is keyed by user, and the same request still renders for that user afterwards.
+		if ( \Automattic\Jetpack\Extensions\Premium_Content\is_rendering_for_activitypub() ) {
+			return Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === self::get_post_access_level( $post_id );
+		}
+
 		$cache_key = sprintf( '%d_%d_%d', $user_id, $post_id, (int) $allow_editor_access );
 		if ( isset( self::$user_can_view_post_cache[ $cache_key ] ) ) {
 			return self::$user_can_view_post_cache[ $cache_key ];
@@ -875,7 +1018,6 @@ class Jetpack_Memberships {
 			return true;
 		}
 
-		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 		$paywall = \Automattic\Jetpack\Extensions\Premium_Content\subscription_service();
 
 		$all_newsletters_plan_ids = self::get_all_newsletter_plan_ids();
@@ -1093,24 +1235,63 @@ class Jetpack_Memberships {
 	}
 
 	/**
-	 * Transforms a number into it's short human-readable version.
+	 * Transforms a number into a human-readable join text string.
 	 *
-	 * @param int $subscribers_total The extrapolated excerpt string.
+	 * Supports short form (e.g. 45.8K), longer rounded format (e.g. 45,800), and raw count (e.g. 45,806)
+	 * via the `jetpack_memberships_subscriber_count_format` filter.
 	 *
-	 * @return string Human-readable version of the number. ie. 1.9 M.
+	 * @param int $subscribers_total Total number of subscribers.
+	 *
+	 * @return string Human-readable version of the number in context.
 	 */
 	public static function get_join_others_text( $subscribers_total ) {
-		if ( $subscribers_total >= 1000000 ) {
-			/* translators: %s: number of folks following the blog, millions(M) with one decimal. i.e. 1.1 */
-			return sprintf( __( 'Join %sM other subscribers', 'jetpack' ), floatval( number_format_i18n( $subscribers_total / 1000000, 1 ) ) );
-		}
-		if ( $subscribers_total >= 10000 ) {
-			/* translators: %s: number of folks following the blog, thousands(K) with one decimal. i.e. 1.1 */
-			return sprintf( __( 'Join %sK other subscribers', 'jetpack' ), floatval( number_format_i18n( $subscribers_total / 1000, 1 ) ) );
+		$subscribers_total = absint( $subscribers_total );
+
+		/**
+		 * Filter the format used for the subscriber count in the join others text.
+		 *
+		 * @since 16.4
+		 *
+		 * @param string $format            Subscriber count format: 'short', 'rounded', or 'raw'. Default 'short'.
+		 * @param int    $subscribers_total Total number of subscribers.
+		 */
+		$format = apply_filters( 'jetpack_memberships_subscriber_count_format', 'short', $subscribers_total );
+
+		switch ( strtolower( (string) $format ) ) {
+			case 'raw':
+				/* translators: %s: number of folks following the blog */
+				$text = sprintf( _n( 'Join %s other subscriber', 'Join %s other subscribers', $subscribers_total, 'jetpack' ), number_format_i18n( $subscribers_total ) );
+				break;
+
+			case 'rounded':
+				if ( $subscribers_total >= 1000000 ) {
+					$rounded_total = (int) round( round( $subscribers_total / 1000000, 1 ) * 1000000 );
+				} elseif ( $subscribers_total >= 10000 ) {
+					$rounded_total = (int) round( round( $subscribers_total / 1000, 1 ) * 1000 );
+				} else {
+					$rounded_total = $subscribers_total;
+				}
+
+				/* translators: %s: number of folks following the blog */
+				$text = sprintf( _n( 'Join %s other subscriber', 'Join %s other subscribers', $rounded_total, 'jetpack' ), number_format_i18n( $rounded_total ) );
+				break;
+
+			case 'short':
+			default:
+				if ( $subscribers_total >= 1000000 ) {
+					/* translators: %s: number of folks following the blog, millions(M) with one decimal. i.e. 1.1 */
+					$text = sprintf( __( 'Join %sM other subscribers', 'jetpack' ), floatval( number_format_i18n( $subscribers_total / 1000000, 1 ) ) );
+				} elseif ( $subscribers_total >= 10000 ) {
+					/* translators: %s: number of folks following the blog, thousands(K) with one decimal. i.e. 1.1 */
+					$text = sprintf( __( 'Join %sK other subscribers', 'jetpack' ), floatval( number_format_i18n( $subscribers_total / 1000, 1 ) ) );
+				} else {
+					/* translators: %s: number of folks following the blog */
+					$text = sprintf( _n( 'Join %s other subscriber', 'Join %s other subscribers', $subscribers_total, 'jetpack' ), number_format_i18n( $subscribers_total ) );
+				}
+				break;
 		}
 
-		/* translators: %s: number of folks following the blog */
-		return sprintf( _n( 'Join %s other subscriber', 'Join %s other subscribers', $subscribers_total, 'jetpack' ), number_format_i18n( $subscribers_total ) );
+		return $text;
 	}
 
 	/**

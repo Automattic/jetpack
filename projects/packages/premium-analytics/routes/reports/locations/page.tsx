@@ -1,28 +1,33 @@
 /**
  * External dependencies
  */
-import { usePrefetchViewerCountry } from '@jetpack-premium-analytics/data';
+import { isStatsFeatureLocked, usePrefetchViewerCountry } from '@jetpack-premium-analytics/data';
+import { Icon, type View } from '@jetpack-premium-analytics/externals';
+import { jetpack } from '@jetpack-premium-analytics/icons';
 import { useReportDateFilters, useSectionTab } from '@jetpack-premium-analytics/routing';
-import { StatsBreadcrumbs, StatsPageIcon } from '@jetpack-premium-analytics/ui';
+import { StatsBreadcrumbs } from '@jetpack-premium-analytics/ui';
 import {
 	ExporterCsvAction,
 	LOCATIONS_GEO_MODES,
 	ReportLocationsMap,
 	ReportPageLayout,
 	ReportErrorState,
-	ReportPageShell,
 	ReportPageTabs,
 	ReportRecordsTable,
+	LockedPage,
+	StatsOptionsMenu,
 	locationsCsvExporter,
 	supportsLocationsCountryFilter,
 	type LocationsGeoRow,
 } from '@jetpack-premium-analytics/widgets-toolkit';
+import { Page } from '@wordpress/admin-ui';
 import { useCallback, useMemo, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */
 import { route } from '../package.json';
+import reportPageStyles from '../page.module.scss';
 import { REPORTS } from '../registry';
 import { useReportParams } from '../use-report-params';
 import {
@@ -34,7 +39,6 @@ import {
 	type LocationRow,
 	type ReportLocationsTabId,
 } from './config';
-import type { View } from '@jetpack-premium-analytics/externals';
 import type { JSX } from 'react';
 
 const ROUTE_FROM = route.path;
@@ -101,6 +105,7 @@ export default function LocationsReportPage(): JSX.Element {
 		setPickedCountry( { tab: activeTab, code: '' } );
 	}
 	const countryFilter = pickedCountry.tab === activeTab ? pickedCountry.code : '';
+	const tabLocked = activeTab !== 'countries' && isStatsFeatureLocked( 'regions-cities' );
 	const records = useLocationsReportRecords( activeTab, reportParams, countryFilter || undefined );
 	const fields = useMemo(
 		() =>
@@ -160,51 +165,62 @@ export default function LocationsReportPage(): JSX.Element {
 	const showMap = !! countryFilter || records.table.rows.length > 0 || records.table.isLoading;
 
 	return (
-		<ReportPageShell
-			visual={ <StatsPageIcon /> }
+		<Page
+			className={ reportPageStyles.page }
+			visual={ <Icon icon={ jetpack } /> }
 			breadcrumbs={ <StatsBreadcrumbs items={ [ { label: getLabel() } ] } /> }
 			actions={
-				<ExporterCsvAction
-					exporter={ csvExporter }
-					items={ records.table.rows }
-					status={ records.table }
-					reportParams={ reportParams }
-				/>
+				<>
+					{ ! tabLocked && (
+						<ExporterCsvAction
+							exporter={ csvExporter }
+							items={ records.table.rows }
+							status={ records.table }
+							reportParams={ reportParams }
+						/>
+					) }
+					<StatsOptionsMenu />
+				</>
 			}
 		>
 			<ReportPageLayout
 				title={ getTabLabel( activeTab ) }
 				tabs={ <ReportPageTabs tabs={ tabs } value={ activeTab } onChange={ setActiveTab } /> }
 				dateFilters={ dateFilters }
+				withAllTime
 			>
-				<ReportErrorState
-					status={ records }
-					retryDescription={ __(
-						"We couldn't load locations. Please try again in a moment.",
-						'jetpack-premium-analytics-pkg'
-					) }
-				>
-					{ showMap && (
-						<ReportLocationsMap
-							rows={ geoRows }
-							mode={ LOCATIONS_GEO_MODES[ activeTab ] }
-							focusCountry={ focusCountry }
-							isLoading={ tableIsLoading }
+				{ tabLocked ? (
+					<LockedPage feature="regions-cities" />
+				) : (
+					<ReportErrorState
+						status={ records }
+						retryDescription={ __(
+							"We couldn't load locations. Please try again in a moment.",
+							'jetpack-premium-analytics-pkg'
+						) }
+					>
+						{ showMap && (
+							<ReportLocationsMap
+								rows={ geoRows }
+								mode={ LOCATIONS_GEO_MODES[ activeTab ] }
+								focusCountry={ focusCountry }
+								isLoading={ tableIsLoading }
+							/>
+						) }
+						<ReportRecordsTable< LocationRow >
+							key={ activeTab }
+							data={ records.table.rows }
+							fields={ fields }
+							getItemId={ getLocationRowId }
+							isLoading={ records.table.isLoading }
+							isFetching={ records.table.isFetching }
+							initialView={ RECORDS_VIEW }
+							searchLabel={ __( 'Search locations', 'jetpack-premium-analytics-pkg' ) }
+							onChangeView={ handleChangeView }
 						/>
-					) }
-					<ReportRecordsTable< LocationRow >
-						key={ activeTab }
-						data={ records.table.rows }
-						fields={ fields }
-						getItemId={ getLocationRowId }
-						isLoading={ records.table.isLoading }
-						isFetching={ records.table.isFetching }
-						initialView={ RECORDS_VIEW }
-						searchLabel={ __( 'Search locations', 'jetpack-premium-analytics-pkg' ) }
-						onChangeView={ handleChangeView }
-					/>
-				</ReportErrorState>
+					</ReportErrorState>
+				) }
 			</ReportPageLayout>
-		</ReportPageShell>
+		</Page>
 	);
 }

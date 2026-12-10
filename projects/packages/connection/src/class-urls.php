@@ -82,6 +82,8 @@ class Urls {
 	/**
 	 * Return URL with a normalized protocol.
 	 *
+	 * Records the scheme in the history, except on command-line runs, which only read it.
+	 *
 	 * @param string $callable Function name that was used to retrieve URL option.
 	 * @param string $new_value URL Protocol to set URLs to.
 	 * @return string Normalized URL.
@@ -105,6 +107,13 @@ class Urls {
 			$scheme_history = array();
 		}
 
+		// Don't record a scheme that says nothing about whether the site uses https.
+		if ( self::is_request_scheme_unknown() ) {
+			$has_https = 'https' === $scheme || in_array( 'https', $scheme_history, true );
+
+			return set_url_scheme( $new_value, $has_https ? 'https' : 'http' );
+		}
+
 		$scheme_history[] = $scheme;
 
 		// Limit length to self::HTTPS_CHECK_HISTORY.
@@ -115,6 +124,18 @@ class Urls {
 		$forced_scheme = in_array( 'https', $scheme_history, true ) ? 'https' : 'http';
 
 		return set_url_scheme( $new_value, $forced_scheme );
+	}
+
+	/**
+	 * Whether there is no web request to tell us if the site uses https, as during command-line cron or WP-CLI.
+	 *
+	 * Don't test request headers here: a web client can omit them to reach this branch.
+	 *
+	 * @return bool
+	 */
+	private static function is_request_scheme_unknown() {
+		return ! is_ssl()
+			&& ( Constants::is_true( 'WP_CLI' ) || ( 'cli' === PHP_SAPI && Constants::is_true( 'DOING_CRON' ) ) );
 	}
 
 	/**
@@ -133,9 +154,10 @@ class Urls {
 			! Constants::is_defined( 'JETPACK_SYNC_USE_RAW_URL' ) ||
 			Constants::get_constant( 'JETPACK_SYNC_USE_RAW_URL' )
 		) {
-			$scheme = is_ssl() ? 'https' : 'http';
-			$url    = (string) self::get_raw_url( $url_type );
-			$url    = set_url_scheme( $url, $scheme );
+			$url = (string) self::get_raw_url( $url_type );
+			if ( ! self::is_request_scheme_unknown() ) {
+				$url = set_url_scheme( $url, is_ssl() ? 'https' : 'http' );
+			}
 		} else {
 			$url = self::normalize_www_in_url( $url_type, $url_function );
 		}
@@ -191,26 +213,16 @@ class Urls {
 	}
 
 	/**
-	 * Maybe add the origin_site_id query parameter to a URL.
-	 *
-	 * The parameter is only added for users who are members of the current blog.
+	 * Formerly added the origin_site_id query parameter to a URL. WordPress.com no longer reads it.
 	 *
 	 * @since 7.1.0
+	 * @deprecated 9.14.0
 	 *
-	 * @param string $url The URL to add the query param to.
-	 * @return string The URL with the origin_site_id query parameter maybe added.
+	 * @param string $url The URL.
+	 * @return string The URL, unchanged.
 	 */
 	public static function maybe_add_origin_site_id( $url ) {
-		$site_id = Manager::get_site_id();
-		if ( is_wp_error( $site_id ) ) {
-			return $url;
-		}
-
-		// Add query param to URL only for users who can access wp-admin.
-		if ( ! is_user_member_of_blog() ) {
-			return $url;
-		}
-
-		return add_query_arg( 'origin_site_id', $site_id, $url );
+		_deprecated_function( __METHOD__, 'package-9.14.0' );
+		return $url;
 	}
 }

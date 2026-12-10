@@ -21,6 +21,22 @@ function wpcom_launchpad_should_use_wp_admin_link() {
 }
 
 /**
+ * Where a Monetize task leads: the Monetize page where it loaded, or WordPress.com's Earn page.
+ *
+ * @param string $tab       The Monetize tab, 'overview' or 'payments'.
+ * @param string $site_slug The site's encoded slug, for the Earn page.
+ * @param string $hash      A hash both pages read, like `#add-new-payment-plan`.
+ * @return string
+ */
+function wpcom_launchpad_get_monetize_path( $tab, $site_slug, $hash = '' ) {
+	$url = wpcom_get_monetize_url( $tab );
+	if ( '' === $url ) {
+		$url = ( 'payments' === $tab ? '/earn/payments/' : '/earn/' ) . $site_slug;
+	}
+	return $url . $hash;
+}
+
+/**
  * Returns whether the site was created through the onboarding flow.
  *
  * @return bool
@@ -126,15 +142,6 @@ function wpcom_launchpad_get_task_definitions() {
 				return admin_url( 'post-new.php' );
 			},
 		),
-		'generate_content'                => array(
-			'get_title'            => function () {
-				return __( 'Customize content with AI', 'jetpack-mu-wpcom' );
-			},
-			'is_complete_callback' => 'wpcom_launchpad_is_task_option_completed',
-			'get_calypso_path'     => function ( $task, $default, $data ) {
-				return '/setup/readymade-template/generateContent?siteSlug=' . $data['site_slug_encoded'];
-			},
-		),
 		'plan_completed'                  => array(
 			'get_title'            => function () {
 				return __( 'Choose a plan', 'jetpack-mu-wpcom' );
@@ -208,7 +215,7 @@ function wpcom_launchpad_get_task_definitions() {
 			},
 			'is_visible_callback' => 'wpcom_launchpad_has_goal_paid_subscribers',
 			'get_calypso_path'    => function ( $task, $default, $data ) {
-				return '/earn/payments/' . $data['site_slug_encoded'] . '#add-newsletter-payment-plan';
+				return wpcom_launchpad_get_monetize_path( 'payments', $data['site_slug_encoded'], '#add-newsletter-payment-plan' );
 			},
 		),
 		'setup_newsletter'                => array(
@@ -235,7 +242,7 @@ function wpcom_launchpad_get_task_definitions() {
 						? get_memberships_connected_account_redirect( $user_id, $blog_id, $source )
 						: get_memberships_connected_account_redirect( $user_id, $blog_id );
 				}
-				return '/earn/payments/' . $data['site_slug_encoded'];
+				return wpcom_launchpad_get_monetize_path( 'payments', $data['site_slug_encoded'] );
 			},
 		),
 		'subscribers_added'               => array(
@@ -463,7 +470,7 @@ function wpcom_launchpad_get_task_definitions() {
 			},
 			'is_complete_callback' => 'wpcom_launchpad_is_task_option_completed',
 			'get_calypso_path'     => function ( $task, $default, $data ) {
-				return '/earn/' . $data['site_slug_encoded'];
+				return wpcom_launchpad_get_monetize_path( 'overview', $data['site_slug_encoded'] );
 			},
 		),
 
@@ -528,7 +535,7 @@ function wpcom_launchpad_get_task_definitions() {
 			'is_complete_callback' => 'wpcom_launchpad_is_task_option_completed',
 			'is_visible_callback'  => 'wpcom_launchpad_has_goal_paid_subscribers',
 			'get_calypso_path'     => function ( $task, $default, $data ) {
-				return '/earn/payments/' . $data['site_slug_encoded'];
+				return wpcom_launchpad_get_monetize_path( 'payments', $data['site_slug_encoded'] );
 			},
 		),
 		'add_about_page'                  => array(
@@ -557,7 +564,7 @@ function wpcom_launchpad_get_task_definitions() {
 						'earn-launchpad'
 					);
 				}
-				return '/earn/payments/' . $data['site_slug_encoded'];
+				return wpcom_launchpad_get_monetize_path( 'payments', $data['site_slug_encoded'] );
 			},
 		),
 		'paid_offer_created'              => array(
@@ -567,7 +574,7 @@ function wpcom_launchpad_get_task_definitions() {
 			'is_complete_callback' => 'wpcom_launchpad_has_paid_membership_plans',
 			'is_visible_callback'  => '__return_true',
 			'get_calypso_path'     => function ( $task, $default, $data ) {
-				return '/earn/payments/' . $data['site_slug_encoded'] . '#add-new-payment-plan';
+				return wpcom_launchpad_get_monetize_path( 'payments', $data['site_slug_encoded'], '#add-new-payment-plan' );
 			},
 		),
 
@@ -1799,8 +1806,9 @@ function wpcom_launchpad_get_plan_selected_subtitle() {
 	}
 
 	return wpcom_global_styles_in_use() && wpcom_should_limit_global_styles()
+		/* translators: Launchpad task subtitle. Site styles are the sitewide changes made in the Styles panel (Global Styles). Visitors only see them on a paid plan. */
 		? __(
-			'Your site contains premium styles. Upgrade now to publish them and unlock tons of other features.',
+			'Upgrade now to publish your sitewide styles and unlock tons of other features.',
 			'jetpack-mu-wpcom'
 		) : '';
 }

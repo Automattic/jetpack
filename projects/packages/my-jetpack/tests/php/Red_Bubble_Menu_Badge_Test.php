@@ -8,6 +8,7 @@ use Automattic\Jetpack\Connection\Tokens;
 use Automattic\Jetpack\Menu_Badges\Notification_Counts;
 use Automattic\Jetpack\My_Jetpack\Products\Protect;
 use Jetpack_Options;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
@@ -20,14 +21,6 @@ use WorDBless\Users as WorDBless_Users;
  * @see \Automattic\Jetpack\My_Jetpack\Initializer::maybe_show_red_bubble
  */
 class Red_Bubble_Menu_Badge_Test extends TestCase {
-
-	/**
-	 * The red bubble transient key, mirrored from Red_Bubble_Notifications
-	 * (private there) so tests can seed the cached-alerts code path directly.
-	 *
-	 * @var string
-	 */
-	const RED_BUBBLE_TRANSIENT_KEY = 'my-jetpack-red-bubble-transient';
 
 	/**
 	 * The admin user id.
@@ -89,7 +82,7 @@ class Red_Bubble_Menu_Badge_Test extends TestCase {
 	 * @param array $alerts Alerts keyed by slug.
 	 */
 	private function seed_cached_alerts( array $alerts ) {
-		set_transient( self::RED_BUBBLE_TRANSIENT_KEY, $alerts, 3600 );
+		set_transient( Red_Bubble_Notifications::get_cache_key(), $alerts, 3600 );
 	}
 
 	/**
@@ -133,6 +126,26 @@ class Red_Bubble_Menu_Badge_Test extends TestCase {
 
 		$this->assertSame( 'my-jetpack', $entries['my-jetpack-backup_failure']['menu_slug'] );
 		$this->assertSame( 'attention', $entries['my-jetpack-backup_failure']['type'] );
+	}
+
+	/**
+	 * The cached alerts include dismissed ones, so the badge leaves out the ones this viewer dismissed.
+	 */
+	public function test_skips_alerts_the_viewer_dismissed() {
+		$this->seed_cached_alerts(
+			array(
+				'backup_failure'           => array( 'message' => 'Backup failed' ),
+				'plan--plan_expiring_soon' => array( 'product_name' => 'Plan' ),
+			)
+		);
+		$_COOKIE['backup_failure_dismissed'] = '1';
+
+		Initializer::maybe_show_red_bubble();
+		unset( $_COOKIE['backup_failure_dismissed'] );
+
+		$entries = Notification_Counts::all();
+		$this->assertArrayNotHasKey( 'my-jetpack-backup_failure', $entries );
+		$this->assertArrayHasKey( 'my-jetpack-plan--plan_expiring_soon', $entries );
 	}
 
 	/**
@@ -187,6 +200,23 @@ class Red_Bubble_Menu_Badge_Test extends TestCase {
 		$this->assertSame( 'attention', $entries['my-jetpack-protect_has_threats']['type'] );
 		$this->assertSame( 1, Notification_Counts::get_for_menu( 'my-jetpack' ) );
 		$this->assertSame( 1, Notification_Counts::get_total() );
+	}
+
+	public function test_skips_protect_has_threats_when_the_protect_dashboard_is_loaded() {
+		do_action( 'jetpack_protect_dashboard_initialized' );
+		$this->seed_cached_alerts(
+			array(
+				'protect_has_threats' => array( 'count' => 3 ),
+			)
+		);
+
+		try {
+			Initializer::maybe_show_red_bubble();
+		} finally {
+			unset( $GLOBALS['wp_actions']['jetpack_protect_dashboard_initialized'] );
+		}
+
+		$this->assertArrayNotHasKey( 'my-jetpack-protect_has_threats', Notification_Counts::all() );
 	}
 
 	/**
@@ -256,6 +286,41 @@ class Red_Bubble_Menu_Badge_Test extends TestCase {
 			has_action( 'admin_enqueue_scripts', array( Initializer::class, 'enqueue_red_bubble_script' ) ),
 			'The async warmer script should be enqueued on a cold cache.'
 		);
+	}
+
+	/**
+	 * Whether the Protect dashboard loaded, and the alerts the async badge must skip.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_async_exclusions() {
+		return array(
+			'Protect dashboard loaded'     => array( true, '["protect_has_threats"]' ),
+			'Protect dashboard not loaded' => array( false, '[]' ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_async_exclusions
+	 *
+	 * @param bool   $loaded   Whether the Protect dashboard loaded.
+	 * @param string $excluded JSON list of the alerts the async badge must skip.
+	 */
+	#[DataProvider( 'provide_async_exclusions' )]
+	public function test_async_badge_skips_the_alerts_the_server_skips( $loaded, $excluded ) {
+		if ( $loaded ) {
+			do_action( 'jetpack_protect_dashboard_initialized' );
+		}
+
+		try {
+			Initializer::enqueue_red_bubble_script();
+		} finally {
+			unset( $GLOBALS['wp_actions']['jetpack_protect_dashboard_initialized'] );
+		}
+
+		$data = (string) wp_scripts()->get_data( 'my-jetpack-notification-bubble', 'data' );
+		wp_deregister_script( 'my-jetpack-notification-bubble' );
+		$this->assertStringContainsString( '"excludedAlerts":' . $excluded, $data );
 	}
 
 	/**

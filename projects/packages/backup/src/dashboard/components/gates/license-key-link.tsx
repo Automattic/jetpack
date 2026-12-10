@@ -1,15 +1,11 @@
 import { __ } from '@wordpress/i18n';
-import { LinkButton } from '@wordpress/ui';
+import { ButtonLink } from '@wordpress/ui';
 
 /**
  * Where a license key is redeemed. My Jetpack owns redemption for the
  * standalone plugins; Backup has no redemption UI of its own.
  *
- * Relative on purpose: the legacy header built this from the connection
- * store's `adminUrl`, which comes from `JPBACKUP_INITIAL_STATE` — and
- * the modernized page deliberately does not emit that. This only ever
- * renders from `admin.php`, so the browser resolves a relative path
- * against the same directory the absolute form would have produced.
+ * Relative: this only renders from `admin.php`.
  */
 const ADD_LICENSE_URL = 'admin.php?page=my-jetpack#/add-license';
 
@@ -25,17 +21,21 @@ const ADD_LICENSE_URL = 'admin.php?page=my-jetpack#/add-license';
  * a deliberate widening: someone who bought a license and hit a "link
  * your account" wall is exactly who needs it.
  *
- * @return The rendered link.
+ * @return The rendered link, or nothing where My Jetpack's add-license screen is off.
  */
 export default function LicenseKeyLink() {
+	if ( window.JPBACKUP_DASHBOARD_STATE?.addLicense === false ) {
+		return null;
+	}
+
 	return (
-		<LinkButton
+		<ButtonLink
 			className="jpb-gates__license"
 			variant="minimal"
 			tone="brand"
 			href={ ADD_LICENSE_URL }
 		>
 			{ __( 'Use license key', 'jetpack-backup-pkg' ) }
-		</LinkButton>
+		</ButtonLink>
 	);
 }

@@ -10,10 +10,12 @@
 		"automattic/jetpack-config": "@dev",
 		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-my-jetpack": "@dev",
+		"automattic/jetpack-premium-analytics": "@dev",
 		"automattic/jetpack-stats": "@dev",
 		"automattic/jetpack-stats-admin": "@dev",
 		"automattic/jetpack-status": "@dev",
-		"automattic/jetpack-sync": "@dev"
+		"automattic/jetpack-sync": "@dev",
+		"automattic/jetpack-woocommerce-stats": "@dev"
 	},
 	"require-dev": {
 		"automattic/phpunit-select-config": "@dev",
@@ -61,12 +63,11 @@
 		}
 	},
 	"config": {
-		"sort-packages": true,
-		"autoloader-suffix": "29f459d83ca5f0666183989c5a327600_jetpack_statsⓥ1_0_0",
 		"allow-plugins": {
 			"automattic/jetpack-autoloader": true,
-			"automattic/jetpack-composer-plugin": true,
-			"roots/wordpress-core-installer": true
-		}
+			"automattic/jetpack-composer-plugin": true
+		},
+		"autoloader-suffix": "29f459d83ca5f0666183989c5a327600_jetpack_statsⓥ2_0_0",
+		"sort-packages": true
 	}
 }

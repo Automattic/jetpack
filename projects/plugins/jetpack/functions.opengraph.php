@@ -81,7 +81,7 @@ function jetpack_og_gate_twitter_cards( $tags ) {
 		) {
 			if ( (int) $image['src_width'] >= 300 && (int) $image['src_height'] >= 157 ) {
 				$card_type             = 'summary_large_image';
-				$tags['twitter:image'] = esc_url( add_query_arg( 'w', 640, $image['src'] ) );
+				$tags['twitter:image'] = esc_url( add_query_arg( 'w', 1200, $image['src'] ) );
 			} else {
 				$tags['twitter:image'] = esc_url( add_query_arg( 'w', 144, $image['src'] ) );
 			}
@@ -171,16 +171,14 @@ function jetpack_og_tags() {
 
 		$author = get_queried_object();
 
-		if ( is_a( $author, 'WP_User' ) ) {
+		if ( $author instanceof \WP_User ) {
 			$tags['og:title'] = $author->display_name;
 			if ( ! empty( $author->user_url ) ) {
 				$tags['og:url'] = $author->user_url;
 			} else {
 				$tags['og:url'] = get_author_posts_url( $author->ID );
 			}
-			$tags['og:description']     = $author->description;
-			$tags['profile:first_name'] = get_the_author_meta( 'first_name', $author->ID );
-			$tags['profile:last_name']  = get_the_author_meta( 'last_name', $author->ID );
+			$tags['og:description'] = $author->description;
 		}
 	} elseif ( is_archive() ) {
 		$tags['og:type']  = 'website';
@@ -194,7 +192,7 @@ function jetpack_og_tags() {
 				$tags['og:url']         = get_post_type_archive_link( $archive->name );
 				$tags['og:description'] = $archive->description;
 		}
-	} elseif ( is_singular() && is_a( $data, 'WP_Post' ) ) {
+	} elseif ( is_singular() && $data instanceof \WP_Post ) {
 		$tags['og:type'] = 'article';
 		if ( empty( $data->post_title ) ) {
 			$tags['og:title'] = ' ';
@@ -270,19 +268,22 @@ function jetpack_og_tags() {
 	$tags['og:site_name'] = get_bloginfo( 'name' );
 
 	// Get image info and build tags.
-	if ( ! post_password_required() ) {
-		$image_info       = jetpack_og_get_image( $image_width, $image_height );
-		$tags['og:image'] = $image_info['src'];
+	$image_info = array();
+	if ( ! is_singular() || ! post_password_required() ) {
+		$image_info = jetpack_og_get_image( $image_width, $image_height );
+		if ( ! empty( $image_info['src'] ) && 'https://s0.wp.com/i/blank.jpg' !== $image_info['src'] ) {
+			$tags['og:image'] = $image_info['src'];
 
-		if ( ! empty( $image_info['width'] ) ) {
-			$tags['og:image:width'] = (int) $image_info['width'];
-		}
-		if ( ! empty( $image_info['height'] ) ) {
-			$tags['og:image:height'] = (int) $image_info['height'];
-		}
-		// If we have an image, add the alt text even if it's empty.
-		if ( ! empty( $image_info['src'] ) && isset( $image_info['alt_text'] ) ) {
-			$tags['og:image:alt'] = esc_attr( $image_info['alt_text'] );
+			if ( ! empty( $image_info['width'] ) ) {
+				$tags['og:image:width'] = (int) $image_info['width'];
+			}
+			if ( ! empty( $image_info['height'] ) ) {
+				$tags['og:image:height'] = (int) $image_info['height'];
+			}
+			// If we have an image, add the alt text even if it's empty.
+			if ( ! empty( $image_info['src'] ) && isset( $image_info['alt_text'] ) ) {
+				$tags['og:image:alt'] = $image_info['alt_text'];
+			}
 		}
 	}
 
@@ -293,7 +294,11 @@ function jetpack_og_tags() {
 
 	// Shorten the description if it's too long.
 	if ( isset( $tags['og:description'] ) ) {
-		$tags['og:description'] = strlen( $tags['og:description'] ) > $description_length ? mb_substr( $tags['og:description'], 0, $description_length ) . '…' : $tags['og:description'];
+		if ( strlen( $tags['og:description'] ) > $description_length ) {
+			$tags['og:description'] = mb_substr( $tags['og:description'], 0, $description_length );
+			// Drop an HTML entity cut off by the truncation (e.g. "&#821"), so it isn't escaped into visible text later.
+			$tags['og:description'] = preg_replace( '/&#?[a-zA-Z0-9]*$/', '', $tags['og:description'] ) . '…';
+		}
 	}
 
 	// Try to add OG locale tag if the WP->FB data mapping exists.
@@ -324,6 +329,19 @@ function jetpack_og_tags() {
 	 * @param array $args Array of image size parameters.
 	 */
 	$tags = apply_filters( 'jetpack_open_graph_tags', $tags, compact( 'image_width', 'image_height' ) );
+
+	// A Social image override must not inherit the default image's alt text.
+	if ( 'seo_default' === ( $image_info['type'] ?? '' ) ) {
+		$image_alt = (string) ( $image_info['alt_text'] ?? '' );
+		$image_src = $image_info['src'] ?? '';
+		foreach ( array( 'og:image', 'twitter:image' ) as $tag ) {
+			$alt_tag     = $tag . ':alt';
+			$default_alt = 'twitter:image' === $tag ? mb_substr( $image_alt, 0, 420 ) : $image_alt;
+			if ( isset( $tags[ $tag ] ) && isset( $tags[ $alt_tag ] ) && $tags[ $tag ] !== $image_src && $tags[ $alt_tag ] === $default_alt ) {
+				unset( $tags[ $alt_tag ] );
+			}
+		}
+	}
 
 	// secure_urls need to go right after each og:image to work properly so we will abstract them here.
 	$tags['og:image:secure_url'] = ( empty( $tags['og:image:secure_url'] ) ) ? '' : $tags['og:image:secure_url'];
@@ -452,7 +470,7 @@ function jetpack_og_get_image( $width = 200, $height = 200, $deprecated = null )
 		}
 	} elseif ( is_author() ) {
 		$author = get_queried_object();
-		if ( is_a( $author, 'WP_User' ) ) {
+		if ( $author instanceof \WP_User ) {
 			$image['src']          = get_avatar_url(
 				$author->user_email,
 				array(
@@ -472,9 +490,11 @@ function jetpack_og_get_image( $width = 200, $height = 200, $deprecated = null )
 	if ( empty( $image ) ) {
 		$site_image = jetpack_og_get_fallback_social_image( $width, $height );
 		if ( ! empty( $site_image ) ) {
-			$image['src']    = $site_image['src'];
-			$image['width']  = $site_image['width'];
-			$image['height'] = $site_image['height'];
+			$image['src']      = $site_image['src'];
+			$image['width']    = $site_image['width'];
+			$image['height']   = $site_image['height'];
+			$image['alt_text'] = $site_image['alt_text'] ?? '';
+			$image['type']     = $site_image['type'] ?? '';
 		}
 	}
 
@@ -634,7 +654,7 @@ function jetpack_og_get_site_image( $width, $height ) {
 	}
 
 	// Fourth fall back, Core Site Icon, if valid in size.
-	if ( has_site_icon() ) {
+	if ( has_site_icon() && 'image/svg+xml' !== get_post_mime_type( get_option( 'site_icon' ) ) ) {
 		$image_id = get_option( 'site_icon' );
 		$icon     = wp_get_attachment_image_src( $image_id, 'full' );
 		if (
@@ -887,6 +907,11 @@ function jetpack_og_get_description( $description = '', $data = null ) {
 	 */
 	$description = wp_trim_words( $description );
 
+	// In languages where that limit counts characters, it can cut an HTML entity in half. Drop what's left of it (e.g. "&#821").
+	if ( str_starts_with( wp_get_word_count_type(), 'characters' ) ) {
+		$description = preg_replace( '/&(?!#?[a-zA-Z0-9]+;)#?[a-zA-Z0-9]*/', '', $description );
+	}
+
 	// Let's set a default if we have no text by now.
 	if ( empty( $description ) ) {
 		/**
@@ -921,6 +946,11 @@ function jetpack_og_remove_query_blocks( $description ) {
 	// Handle non-string input
 	if ( ! is_string( $description ) ) {
 		return '';
+	}
+
+	// An older block-delimiter copy can load first and lack remove_blocks(); the loop below covers it.
+	if ( method_exists( Block_Scanner::class, 'remove_blocks' ) ) {
+		return Block_Scanner::remove_blocks( $description, 'query' );
 	}
 
 	$output         = '';

@@ -79,14 +79,35 @@ class Initial_State {
 			return;
 		}
 
-		wp_add_inline_script( self::SCRIPT_HANDLE, ( new self() )->render(), 'before' );
+		self::attach_to( self::SCRIPT_HANDLE );
+	}
 
+	/**
+	 * Inline the initial-state payload, and the connection state, before a script.
+	 *
+	 * @since 0.63.0
+	 *
+	 * @param string $handle A registered script handle.
+	 * @return void
+	 */
+	public static function attach_to( $handle ) {
+		wp_add_inline_script( $handle, self::get_script(), 'before' );
+	}
+
+	/**
+	 * The initial-state payload and the connection state, as one inline script.
+	 *
+	 * @since 0.64.0
+	 *
+	 * @return string
+	 */
+	public static function get_script() {
 		// Hydrate the JP connection store (`window.JP_CONNECTION_INITIAL_STATE`)
 		// so shared connection-aware hooks — notably
 		// `useProductCheckoutWorkflow`, which powers the upgrade CTA — work on
 		// the modernized dashboard exactly as they do on the legacy one. This
 		// also sets `window.jpTracksContext.blog_id` for `@automattic/jetpack-analytics`.
-		Connection_Initial_State::render_script( self::SCRIPT_HANDLE );
+		return ( new self() )->render() . "\n" . Connection_Initial_State::render();
 	}
 
 	/**

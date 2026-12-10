@@ -32,7 +32,7 @@ fetch.mockFetchResponse = function ( body, init = {} ) {
 		ok: status < 300,
 		status: status,
 		statusText: statusText,
-		json: () => Promise.resolve( JSON.parse( rbody ) ),
+		json: async () => JSON.parse( rbody ),
 	} );
 };
 beforeEach( () => {
@@ -69,6 +69,35 @@ describe( 'restApi', () => {
 				headers: { 'Content-type': 'application/json', 'X-WP-Nonce': undefined },
 				method: 'post',
 			} );
+		} );
+
+		// `type: string` on the endpoint rejects a null `from` with a 400, so only a given one is sent.
+		it.each( [
+			[
+				'sends a given from',
+				'connection_safe_mode_notice',
+				{ from: 'connection_safe_mode_notice' },
+			],
+			[ 'leaves out a null from', null, {} ],
+		] )( 'startIDCFresh %s', async ( _, from, expectedFrom ) => {
+			fetch.mockFetchResponse(
+				JSON.stringify( 'https://jetpack.wordpress.com/jetpack.authorize/1/' )
+			);
+			await restApi.startIDCFresh( 'admin.php?page=jetpack', from );
+			expect( JSON.parse( fetch.mock.calls[ 0 ][ 1 ].body ) ).toEqual( {
+				redirect_uri: 'admin.php?page=jetpack',
+				...expectedFrom,
+			} );
+		} );
+
+		it.each( [
+			[ '<html>Access denied</html>', 403, 'JsonParseError' ],
+			[ 'Notice: … {"ok":true}', 200, 'JsonParseError' ],
+			[ { code: 'rest_forbidden', message: 'No.' }, 401, 'ApiError' ],
+			[ '', 404, 'Api404Error' ],
+		] )( 'puts the HTTP status on the error for %j', async ( body, status, name ) => {
+			fetch.mockFetchResponse( body, { status } );
+			await expect( restApi.registerSite( null, null ) ).rejects.toMatchObject( { name, status } );
 		} );
 
 		it( 'can fetchBackupPreflightStatus', async () => {

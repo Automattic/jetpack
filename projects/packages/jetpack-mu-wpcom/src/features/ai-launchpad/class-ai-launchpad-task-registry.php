@@ -294,7 +294,7 @@ class AI_Launchpad_Task_Registry {
 		 * its shipped entries — which is what makes it testable with a second definition at all. Callbacks
 		 * must be cheap: this map is rebuilt on every has() / task_ids() / is_complete() / is_visible() call.
 		 *
-		 * @since $$next-version$$
+		 * @since 6.11.0
 		 *
 		 * @param array $definitions Task definitions keyed by task id. See the docblock above for the shape.
 		 */
@@ -327,8 +327,8 @@ class AI_Launchpad_Task_Registry {
 	 * depend on how the directory's search happens to rank the slug that day.
 	 *
 	 * Run through the Simple rewrite here rather than in build_tasks(), which returns before the point where
-	 * it rewrites catalog CTAs: Simple sites cannot reach either wp-admin plugins screen, and the slug the
-	 * Calypso deep link needs is known here and nowhere else.
+	 * it rewrites catalog CTAs: Simple has no core `plugin-install.php`, and the slug that the Add Plugins
+	 * search or Calypso deep link needs is known here and nowhere else.
 	 *
 	 * @param string $plugin_slug The plugin's WordPress.org slug.
 	 * @return string

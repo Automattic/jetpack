@@ -82,6 +82,13 @@ class Contact_Form extends Contact_Form_Shortcode {
 	public static $current_form;
 
 	/**
+	 * Whether a form's content is being parsed right now, used to detect a nested [contact-form].
+	 *
+	 * @var bool
+	 */
+	private static $is_building_form = false;
+
+	/**
 	 * All found forms, indexed by hash.
 	 *
 	 * @var array
@@ -137,6 +144,13 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 * @var bool
 	 */
 	public $has_verified_jwt = false;
+
+	/**
+	 * Whether the form's source came from the submitted request rather than its signed JWT.
+	 *
+	 * @var bool
+	 */
+	public $has_unsigned_source = false;
 
 	/**
 	 * Whether the current submission originated from an authenticated form preview.
@@ -559,7 +573,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 			'formTitle'              => $attributes['formTitle'] ?? '',
 		);
 
-		$attributes = shortcode_atts( $this->defaults, $attributes, 'contact-form' );
+		$nested_attributes = $this->get_nested_form_attributes( $content, $attributes );
+		$attributes        = array_merge( shortcode_atts( $this->defaults, $attributes, 'contact-form' ), $nested_attributes );
 
 		// Transform boolean saveResponses to string for backend compatibility
 		if ( isset( $attributes['saveResponses'] ) && is_bool( $attributes['saveResponses'] ) ) {
@@ -574,24 +589,16 @@ class Contact_Form extends Contact_Form_Shortcode {
 		// We only enable the contact-field shortcode temporarily while processing the contact-form shortcode.
 		Contact_Form_Plugin::$using_contact_form_field = true;
 
+		self::$is_building_form = true;
 		parent::__construct( $attributes, $content );
+		self::$is_building_form = false;
 
 		// There were no fields in the contact form. The form was probably just [contact-form /]. Build a default form.
 		if ( empty( $this->fields ) ) {
-			// same as the original Grunion v1 form.
-			$default_form = '
-				[contact-field label="' . __( 'Name', 'jetpack-forms' ) . '" type="name"  required="true" /]
-				[contact-field label="' . __( 'Email', 'jetpack-forms' ) . '" type="email" required="true" /]
-				[contact-field label="' . __( 'Website', 'jetpack-forms' ) . '" type="url" /]';
-
-			if ( 'yes' === strtolower( $this->get_attribute( 'show_subject' ) ) ) {
-				$default_form .= '
-					[contact-field label="' . __( 'Subject', 'jetpack-forms' ) . '" type="subject" /]';
+			$default_form = '';
+			foreach ( self::get_default_fields( 'yes' === strtolower( (string) $this->get_attribute( 'show_subject' ) ) ) as $field ) {
+				$default_form .= '[contact-field label="' . $field['label'] . '" type="' . $field['type'] . '"' . ( $field['required'] ? ' required="true"' : '' ) . ' /]';
 			}
-
-			$default_form .= '
-				[contact-field label="' . __( 'Message', 'jetpack-forms' ) . '" type="textarea" /]';
-
 			$this->parse_content( $default_form );
 		}
 
@@ -599,6 +606,37 @@ class Contact_Form extends Contact_Form_Shortcode {
 		Contact_Form_Plugin::$using_contact_form_field = false;
 
 		$this->apply_initial_field_visibility();
+	}
+
+	/**
+	 * Attributes from [contact-form] shortcodes nested in this form's content that the form did not set itself.
+	 *
+	 * Resolved before fields are built, since fields read form attributes such as `subject` as they render.
+	 *
+	 * @param string|array|null $content             The form's inner content.
+	 * @param array             $explicit_attributes Attributes this form was given, before defaults were applied.
+	 * @return array
+	 */
+	private function get_nested_form_attributes( $content, $explicit_attributes ) {
+		if ( ! is_string( $content ) || ! preg_match_all( '/' . get_shortcode_regex( array( 'contact-form' ) ) . '/s', $content, $matches, PREG_SET_ORDER ) ) {
+			return array();
+		}
+
+		$nested_attributes = array();
+		foreach ( $matches as $match ) {
+			$attributes = shortcode_parse_atts( $match[3] );
+			// Skip escaped [[contact-form]], which renders as literal text.
+			if ( ( '[' !== $match[1] || ']' !== $match[6] ) && is_array( $attributes ) ) {
+				$nested_attributes += $attributes;
+			}
+		}
+
+		$internal_attributes = array_flip( array( 'id', 'ref', 'widget', 'block_template', 'block_template_part' ) );
+		return array_diff_key(
+			array_intersect_key( $nested_attributes, $this->defaults ),
+			$explicit_attributes,
+			$internal_attributes
+		);
 	}
 
 	/**
@@ -801,9 +839,11 @@ class Contact_Form extends Contact_Form_Shortcode {
 			throw new \Exception( 'Unsupported JWT version' );
 		}
 
-		$source = $data['source'] ?? array();
+		$source              = $data['source'] ?? array();
+		$has_unsigned_source = empty( $source );
 
-		if ( empty( $source ) ) {
+		// Legacy tokens carry no source, so it is rebuilt from the unsigned posted form id.
+		if ( $has_unsigned_source ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- check done by caller process_form_submission()
 			$source_post_id = ! empty( $_POST['contact-form-id'] ) && is_numeric( $_POST['contact-form-id'] ) ? absint( wp_unslash( $_POST['contact-form-id'] ) ) : 0;
 			$post           = get_post( $source_post_id );
@@ -824,6 +864,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 		$form->source           = Feedback_Source::from_serialized( $source );
 		$form->hash             = $data['hash'];
 		$form->has_verified_jwt = true;
+
+		$form->has_unsigned_source = $has_unsigned_source;
 
 		return $form;
 	}
@@ -1370,7 +1412,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 	/**
 	 * Store shortcode content for recall later
-	 *  - used to receate shortcode when user uses do_shortcode
+	 *  - used to recreate shortcode when user uses apply_shortcodes
 	 *
 	 * @deprecated 5.0.0
 	 */
@@ -1463,6 +1505,11 @@ class Contact_Form extends Contact_Form_Shortcode {
 		global $post, $page, $multipage; // $page is used in the contact-form submission redirect
 		if ( Settings::is_syncing() ) {
 			return '';
+		}
+
+		// A form nested in another form's content would reset the outer form's state; merge its fields into the outer form instead.
+		if ( self::$is_building_form ) {
+			return $content === null ? '' : apply_shortcodes( $content );
 		}
 
 		// Handle ref attribute - load form from jetpack_form post
@@ -1641,7 +1688,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 		$r .= "<div data-test='contact-form'
 			id='contact-form-" . esc_attr( $id ) . "'
 			class='{$container_classes_string}'
-			data-wp-interactive='jetpack/form' " . wp_interactivity_data_wp_context( $context ) . "
+			data-wp-interactive='jetpack/form' " . Util::escape_shortcode_brackets( wp_interactivity_data_wp_context( $context ) ) . "
 			data-wp-on--focusin=\"actions.trackFirstInteraction\"
 			data-wp-watch--scroll-to-wrapper=\"callbacks.scrollToWrapper\"
 		>\n";
@@ -1882,7 +1929,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 * @return void
 	 */
 	public static function add_submit_button_interactivity_attributes( $processor ) {
-		if ( ! $processor || ! is_a( $processor, \WP_HTML_Tag_Processor::class ) ) {
+		if ( ! $processor || ! $processor instanceof \WP_HTML_Tag_Processor ) {
 			return;
 		}
 		$processor->set_attribute( 'data-wp-class--is-submitting', 'state.isSubmitting' );
@@ -1901,7 +1948,6 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 */
 	private static function render_noscript_success_message( $is_reload_nonce_valid, $feedback_id, $form ) {
 		$back_url        = remove_query_arg( array( 'contact-form-id', 'contact-form-sent', '_wpnonce', 'contact-form-hash' ) );
-		$contact_form_id = sanitize_text_field( wp_unslash( $_GET['contact-form-id'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$disable_go_back = $form->get_attribute( 'disableGoBack' );
 
 		$message = '';
@@ -1911,7 +1957,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 				display: none;
 			}
 
-			#contact-form-' . $contact_form_id . ' form.contact-form {
+			#contact-form-' . esc_attr( $form->get_attribute( 'id' ) ) . ' form.contact-form {
 				display: none;
 			}
 		</style>';
@@ -2260,6 +2306,9 @@ class Contact_Form extends Contact_Form_Shortcode {
 					</div>
 				</template>';
 
+				// Only markup after this offset gets its shortcode brackets escaped; keep owner content above it.
+				$summary_start = strlen( $html );
+
 				// For each entry in the submission data array, render a div with the label and value.
 				// Structure must match the template above for proper hydration.
 				foreach ( $formatted_submission_data as $submission ) {
@@ -2361,6 +2410,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 					$html .= '</div></div>'; // Close field-files and summary.
 				}
+
+				$html = substr( $html, 0, $summary_start ) . Util::escape_shortcode_brackets( substr( $html, $summary_start ) );
 			}
 		}
 
@@ -2407,7 +2458,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 			if ( ! $disable_summary ) {
 				$compiled_form = self::get_compiled_form( $feedback_id );
 
-				$message .= '<div class="jetpack_forms_contact-form-success-summary"><p>' . implode( '</p><p>', $compiled_form ) . '</p></div>';
+				$message .= '<div class="jetpack_forms_contact-form-success-summary"><p>' . Util::escape_shortcode_brackets( implode( '</p><p>', $compiled_form ) ) . '</p></div>';
 			}
 		}
 
@@ -2570,7 +2621,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 
 		$value = wp_kses( $value, array() );
-		return nl2br( str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $value ) );
+		return nl2br( Util::escape_shortcode_brackets( $value ) );
 	}
 
 	/**
@@ -4193,6 +4244,47 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 
 		return $this->get_attribute( 'confirmationType' );
+	}
+
+	/**
+	 * The fields a form with no fields of its own shows, the same as the original Grunion v1 form.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param bool $show_subject Whether to include a Subject field.
+	 * @return array[] Each field's `type`, `label` and `required`.
+	 */
+	public static function get_default_fields( $show_subject = false ) {
+		$fields = array(
+			array(
+				'type'     => 'name',
+				'label'    => __( 'Name', 'jetpack-forms' ),
+				'required' => true,
+			),
+			array(
+				'type'     => 'email',
+				'label'    => __( 'Email', 'jetpack-forms' ),
+				'required' => true,
+			),
+			array(
+				'type'     => 'url',
+				'label'    => __( 'Website', 'jetpack-forms' ),
+				'required' => false,
+			),
+		);
+		if ( $show_subject ) {
+			$fields[] = array(
+				'type'     => 'subject',
+				'label'    => __( 'Subject', 'jetpack-forms' ),
+				'required' => false,
+			);
+		}
+		$fields[] = array(
+			'type'     => 'textarea',
+			'label'    => __( 'Message', 'jetpack-forms' ),
+			'required' => false,
+		);
+		return $fields;
 	}
 
 	/**

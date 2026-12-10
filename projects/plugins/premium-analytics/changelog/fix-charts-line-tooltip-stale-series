@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Charts: Fix a crash when the data changes while a tooltip is open.

@@ -215,6 +215,9 @@ Chart color defaults use `--a8c-charts-color-*` catalog roles, declared anywhere
 		--a8c-charts-color-trend-neutral: #707070;
 		--a8c-charts-color-trend-down: #cc1818;
 
+		/* A stacked bar chart's comparison total, toned at runtime to 3:1 against the background */
+		--a8c-charts-color-comparison: #707070;
+
 		/* Floating surfaces: the funnel plate, the geo dataless fill */
 		--a8c-charts-color-surface-secondary: #f4f4f4;
 	}` }
@@ -223,6 +226,8 @@ Chart color defaults use `--a8c-charts-color-*` catalog roles, declared anywhere
 Series colors work the same way, through the five `--a8c-charts-color-series-*` slots. See [The Series Palette](#the-series-palette).
 
 The `theme` prop carries shape and spacing — `tickLength`, stroke widths, font weights, the heatmap's compact sizing, the annotation geometry. Colors are not among them: each one is a role you set in CSS, as above. If you are upgrading from a version whose `theme` took colors, `TOKENS.md` maps each of those fields to the role that replaces it.
+
+Give `svgLabelSmall.fontSize` and `svgLabelBig.fontSize` in pixels. Chart margins and pie labels cannot measure `rem`, `em`, `%` or `var()` sizes, so labels can clip.
 
 <Source
 	language="tsx"

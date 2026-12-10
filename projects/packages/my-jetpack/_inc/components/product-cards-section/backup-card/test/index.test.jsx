@@ -1,38 +1,30 @@
 import { render, screen } from '@testing-library/react';
 
 let mockStatus = 'active';
+let mockLatestBackup = { state: 'complete', last_backup_time: '2026-09-08T14:05:00+00:00' };
 
 jest.mock( '../../../connected-product-card', () => {
 	const { createElement } = jest.requireActual( 'react' );
 	return {
 		__esModule: true,
-		default: ( { children } ) => createElement( 'div', null, children ),
+		default: ( { Description, children } ) =>
+			createElement( 'div', null, Description && createElement( Description ), children ),
 	};
 } );
 
 jest.mock( '../../../../data/products/use-product', () => ( {
 	__esModule: true,
-	default: () => ( { detail: { status: mockStatus, doesModuleNeedAttention: false } } ),
+	default: () => ( {
+		detail: {
+			status: mockStatus,
+			doesModuleNeedAttention: mockStatus === 'needs_attention_error' && { data: {} },
+		},
+	} ),
 } ) );
 
 jest.mock( '../../../../data/use-simple-query', () => ( {
 	__esModule: true,
-	default: () => ( {
-		data: {
-			last_rewindable_event: {
-				gridicon: 'history',
-				summary: 'Post published',
-				published: '2026-09-08T00:00:00+00:00',
-			},
-			undo_backup_id: 42,
-		},
-		isLoading: false,
-	} ),
-} ) );
-
-jest.mock( '../../../../hooks/use-analytics', () => ( {
-	__esModule: true,
-	default: () => ( { recordEvent: () => {} } ),
+	default: () => ( { data: mockLatestBackup, isLoading: false, isError: false } ),
 } ) );
 
 jest.mock(
@@ -58,8 +50,11 @@ jest.mock( '../../../../data/utils/get-my-jetpack-window-state', () => ( {
  * @return {Function} The BackupCard component compiled against that shape.
  */
 const loadBackupCard = withEsModuleFlag => {
+	const React = require( 'react' );
 	let BackupCard;
 	jest.isolateModules( () => {
+		// The card must share the renderer's React, or its hooks run against a second copy.
+		jest.doMock( 'react', () => React );
 		jest.doMock( 'gridicons', () => {
 			const actual = jest.requireActual( 'gridicons' );
 			return withEsModuleFlag ? actual : { default: actual.default };
@@ -69,11 +64,16 @@ const loadBackupCard = withEsModuleFlag => {
 	return BackupCard;
 };
 
-describe( 'BackupCard activity icon', () => {
+describe( 'BackupCard error icon', () => {
+	afterEach( () => {
+		mockStatus = 'active';
+	} );
+
 	it.each( [
 		[ 'exports __esModule (webpack, jest)', true ],
 		[ 'omits __esModule (esbuild node interop)', false ],
-	] )( 'renders the last activity gridicon when gridicons %s', ( _label, withEsModuleFlag ) => {
+	] )( 'renders the notice gridicon when gridicons %s', ( _label, withEsModuleFlag ) => {
+		mockStatus = 'needs_attention_error';
 		const BackupCard = loadBackupCard( withEsModuleFlag );
 
 		const { container } = render( <BackupCard admin={ true } /> );
@@ -81,9 +81,38 @@ describe( 'BackupCard activity icon', () => {
 		/* eslint-disable testing-library/no-container, testing-library/no-node-access -- gridicons renders a bare <svg> the test cannot give an attribute. */
 		const icon = container.querySelector( 'svg.gridicon' );
 		/* eslint-enable testing-library/no-container, testing-library/no-node-access */
-		expect( icon ).toHaveClass( 'gridicons-history' );
-		expect( icon ).toHaveAttribute( 'height', '24' );
-		expect( icon ).toHaveAttribute( 'width', '24' );
+		expect( icon ).toHaveClass( 'gridicons-notice' );
+		expect( icon ).toHaveAttribute( 'height', '16' );
+	} );
+} );
+
+describe( 'BackupCard with backups running', () => {
+	it.each( [
+		[ { state: 'no_backups', last_backup_time: null }, [ 'Generating backup…' ] ],
+		[ { state: 'in_progress', last_backup_time: null }, [ 'Generating backup…' ] ],
+		[
+			{ state: 'in_progress', last_backup_time: '2026-09-08T14:05:00+00:00' },
+			[ 'Generating backup…', 'Last backup: September 8, 2026 2:05 pm' ],
+		],
+		[
+			{ state: 'will_retry', last_backup_time: null },
+			[ 'Your latest backup didn’t complete. We’ll try again shortly.' ],
+		],
+		[
+			{ state: 'no_good_backups', last_backup_time: null },
+			[ 'We are having trouble backing up your site.' ],
+		],
+		[
+			{ state: 'complete', last_backup_time: '2026-09-08T14:05:00+00:00' },
+			[ 'Last backup: September 8, 2026 2:05 pm' ],
+		],
+	] )( 'describes %o', ( latestBackup, texts ) => {
+		mockLatestBackup = latestBackup;
+		const BackupCard = require( '../index' ).default;
+
+		render( <BackupCard admin={ true } /> );
+
+		texts.forEach( text => expect( screen.getByText( text ) ).toBeInTheDocument() );
 	} );
 } );
 

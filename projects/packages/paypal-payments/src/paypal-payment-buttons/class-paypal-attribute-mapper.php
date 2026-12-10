@@ -81,6 +81,15 @@ class PayPal_Attribute_Mapper {
 	const MAX_VARIANT_OPTIONS = 10;
 
 	/**
+	 * Line-item images PayPal shows on one payment. Mirrored in `utils/images.js`.
+	 *
+	 * @since 0.15.0
+	 *
+	 * @var int
+	 */
+	const MAX_PRODUCT_IMAGES = 5;
+
+	/**
 	 * Maximum product name length.
 	 *
 	 * @var int
@@ -114,9 +123,92 @@ class PayPal_Attribute_Mapper {
 	/**
 	 * Maximum product id (SKU) length.
 	 *
+	 * Anything longer is a 400 `INVALID_STRING_LENGTH` from PayPal. Mirrored in
+	 * `utils/validation.js`; change both together.
+	 *
 	 * @var int
 	 */
 	const MAX_PRODUCT_ID_LENGTH = 50;
+
+	/**
+	 * Maximum customer note label length.
+	 *
+	 * PayPal's partner limit; its API takes more. Mirrored in `utils/validation.js`;
+	 * change both together.
+	 *
+	 * @var int
+	 */
+	const MAX_CUSTOMER_NOTE_LABEL_LENGTH = 127;
+
+	/**
+	 * Maximum quantity a buyer can pick.
+	 *
+	 * Anything higher is a 400 `INVALID_INTEGER_MAX_VALUE` from PayPal. Mirrored in
+	 * `utils/validation.js`; change both together.
+	 *
+	 * @var int
+	 */
+	const MAX_QUANTITY = 100;
+
+	/**
+	 * Keys a GET returns that a PUT must not send back.
+	 *
+	 * `payment_link` is this package's own copy of the HATEOAS link.
+	 *
+	 * @since 0.13.0
+	 *
+	 * @var string[]
+	 */
+	const READ_ONLY_RESOURCE_KEYS = array(
+		'id',
+		'payment_link',
+		'links',
+		'create_time',
+		'update_time',
+		'status',
+		'code_snippets',
+	);
+
+	/**
+	 * Top-level keys the block edits, so a save clears one it leaves out.
+	 *
+	 * With OWNED_LINE_ITEM_KEYS, these are the keys api_response_to_attributes() reads
+	 * into editable attributes; change the three together.
+	 *
+	 * @since 0.13.0
+	 *
+	 * @var string[]
+	 */
+	const OWNED_RESOURCE_KEYS = array(
+		'integration_mode',
+		'return_url',
+		'line_items',
+	);
+
+	/**
+	 * Line item keys the block edits, so a save clears one it leaves out.
+	 *
+	 * `collect_shipping_address` is left off on purpose: PayPal turns address
+	 * collection on for a body without it, so it stays as PayPal had it when not sent.
+	 *
+	 * @since 0.13.0
+	 *
+	 * @var string[]
+	 */
+	const OWNED_LINE_ITEM_KEYS = array(
+		'name',
+		'unit_amount',
+		'description',
+		'product_id',
+		'images',
+		'variants',
+		'adjustable_quantity',
+		'customer_notes',
+		'taxes',
+		'shipping',
+		'handling',
+		'discounts',
+	);
 
 	/**
 	 * Convert block attributes to a PayPal API request body.
@@ -154,7 +246,7 @@ class PayPal_Attribute_Mapper {
 		// Adjustable quantity.
 		if ( ! empty( $attributes['adjustableQuantity'] ) && ! empty( $attributes['maxQuantity'] ) ) {
 			$max = absint( $attributes['maxQuantity'] );
-			if ( $max >= 2 ) {
+			if ( $max >= 1 ) {
 				$line_item['adjustable_quantity'] = array( 'maximum' => $max );
 			}
 		}
@@ -263,6 +355,10 @@ class PayPal_Attribute_Mapper {
 
 			if ( isset( $line_item['product_id'] ) && '' !== $line_item['product_id'] ) {
 				$attributes['productId'] = sanitize_text_field( $line_item['product_id'] );
+			}
+
+			if ( ! empty( $line_item['images'] ) && is_array( $line_item['images'] ) ) {
+				$attributes['images'] = self::images_to_attributes( $line_item['images'] );
 			}
 
 			if ( ! empty( $line_item['variants']['dimensions'] ) ) {
@@ -380,6 +476,92 @@ class PayPal_Attribute_Mapper {
 		$attributes['scriptSrc'] = self::extract_script_src( $response );
 
 		return $attributes;
+	}
+
+	/**
+	 * A payment's line-item images as the block stores them, the primary one first.
+	 *
+	 * An image still in review has no URLs yet; the block keeps the media library's
+	 * own thumbnail for it.
+	 *
+	 * @since 0.15.0
+	 *
+	 * @param array $images Images as PayPal returns them.
+	 * @return array Each with assetId, status, url and thumbnailUrl.
+	 */
+	public static function images_to_attributes( array $images ) {
+		$mapped = array();
+
+		foreach ( $images as $image ) {
+			$asset_id = is_array( $image ) ? trim( (string) ( $image['asset_id'] ?? '' ) ) : '';
+			if ( '' === $asset_id ) {
+				continue;
+			}
+
+			$row = array(
+				'assetId'      => sanitize_text_field( $asset_id ),
+				'status'       => 'IN_REVIEW' === ( $image['status'] ?? '' ) ? 'IN_REVIEW' : 'APPROVED',
+				'url'          => esc_url_raw( (string) ( $image['url'] ?? '' ) ),
+				'thumbnailUrl' => esc_url_raw( (string) ( $image['thumbnail_url'] ?? '' ) ),
+			);
+
+			if ( ! empty( $image['is_primary'] ) ) {
+				array_unshift( $mapped, $row );
+			} else {
+				$mapped[] = $row;
+			}
+		}
+
+		return $mapped;
+	}
+
+	/**
+	 * Lay a block's request body over the payment as PayPal holds it.
+	 *
+	 * A PUT replaces the whole payment, so a key the block does not model is lost
+	 * unless it is carried over from a GET. Owned keys are last-write-wins: set when
+	 * the body has them, dropped when it does not, since leaving one out is how a PUT
+	 * clears it. Line items merge per index, so a second item PayPal holds survives.
+	 *
+	 * @since 0.13.0
+	 *
+	 * @param array $current The payment as a GET returned it.
+	 * @param array $update  The body built from the block.
+	 * @return array The body to PUT.
+	 */
+	public static function merge_into_resource( array $current, array $update ) {
+		$merged = array_diff_key(
+			$current,
+			array_flip( self::READ_ONLY_RESOURCE_KEYS ),
+			array_flip( self::OWNED_RESOURCE_KEYS )
+		);
+
+		$current_items = isset( $current['line_items'] ) && is_array( $current['line_items'] )
+			? $current['line_items']
+			: array();
+
+		foreach ( $update as $key => $value ) {
+			if ( 'line_items' === $key ) {
+				continue;
+			}
+			$merged[ $key ] = $value;
+		}
+
+		if ( isset( $update['line_items'] ) && is_array( $update['line_items'] ) ) {
+			$merged['line_items'] = $current_items;
+			foreach ( $update['line_items'] as $index => $item ) {
+				$current_item = isset( $current_items[ $index ] ) && is_array( $current_items[ $index ] )
+					? $current_items[ $index ]
+					: array();
+
+				$merged['line_items'][ $index ] = array_merge(
+					array_diff_key( $current_item, array_flip( self::OWNED_LINE_ITEM_KEYS ) ),
+					$item
+				);
+			}
+		}
+
+		return $merged;
 	}
 
 	/**
@@ -526,6 +708,42 @@ class PayPal_Attribute_Mapper {
 					sprintf( __( 'Product ID must be %d characters or fewer.', 'jetpack-paypal-payments' ), self::MAX_PRODUCT_ID_LENGTH ),
 					array( 'status' => 400 )
 				);
+			}
+		}
+
+		// Optional: maximum quantity, 1-100. A missing one gets sanitize_line_items()'s default of 10.
+		if ( ! empty( $attributes['adjustableQuantity'] ) && isset( $attributes['maxQuantity'] ) ) {
+			// Check the raw number, so -5 fails here before the sanitizer's absint() turns it into 5.
+			$max_quantity = (int) $attributes['maxQuantity'];
+			if ( $max_quantity < 1 ) {
+				return new WP_Error(
+					'max_quantity_too_low',
+					__( 'Maximum quantity must be at least 1.', 'jetpack-paypal-payments' ),
+					array( 'status' => 400 )
+				);
+			}
+			if ( $max_quantity > self::MAX_QUANTITY ) {
+				return new WP_Error(
+					'max_quantity_too_high',
+					/* translators: %d: the largest maximum quantity allowed */
+					sprintf( __( 'Maximum quantity must be %d or less.', 'jetpack-paypal-payments' ), self::MAX_QUANTITY ),
+					array( 'status' => 400 )
+				);
+			}
+		}
+
+		// Optional: customer note label length.
+		if ( ! empty( $attributes['customerNotes'] ) && is_array( $attributes['customerNotes'] ) ) {
+			foreach ( $attributes['customerNotes'] as $note ) {
+				$label = sanitize_text_field( $note['label'] ?? '' );
+				if ( mb_strlen( $label ) > self::MAX_CUSTOMER_NOTE_LABEL_LENGTH ) {
+					return new WP_Error(
+						'customer_note_label_too_long',
+						/* translators: %d: maximum allowed characters */
+						sprintf( __( 'Customer note label must be %d characters or fewer.', 'jetpack-paypal-payments' ), self::MAX_CUSTOMER_NOTE_LABEL_LENGTH ),
+						array( 'status' => 400 )
+					);
+				}
 			}
 		}
 

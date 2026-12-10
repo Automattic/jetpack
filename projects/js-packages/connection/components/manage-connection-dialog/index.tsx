@@ -1,43 +1,27 @@
 /**
  * External dependencies
  */
-import jetpackAnalytics from '@automattic/jetpack-analytics';
-import restApi from '@automattic/jetpack-api';
-import { getRedirectUrl } from '@automattic/jetpack-components';
-import { getScriptData, isWoASite } from '@automattic/jetpack-script-data';
+import { isWoASite } from '@automattic/jetpack-script-data';
 import { Modal } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { Button, Text } from '@wordpress/ui';
-import { useCallback, useState, useMemo } from 'react';
-import useRestApiInit from '../../hooks/use-rest-api-init';
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import ConnectionErrorNotice from '../connection-error-notice';
 import DisconnectDialog from '../disconnect-dialog';
-import OwnerDisconnectDialog from '../owner-disconnect-dialog';
+import DisconnectUserDialog from '../disconnect-user-dialog';
 import SharedHelpFooter from '../shared/help-footer';
 import ManageConnectionActionCard from '../shared/manage-connection-action-card';
+import TransferConnectionOwnership from '../transfer-connection-ownership';
+import useConnection from '../use-connection';
+import type { ConnectionPlacement } from '../../helpers/connection-tracking.ts';
+import type { UserConnectionData } from '../use-connection/types';
 import type { MouseEvent } from 'react';
 import './style.scss';
 
-interface ManageConnectionUser {
-	/** The currently logged-in user's connection details. */
-	currentUser?: {
-		/** The user's WordPress.com ID. */
-		id?: number;
-		/** The user's WordPress.com login. */
-		username?: string;
-		/** Whether the user is connected to WordPress.com. */
-		isConnected?: boolean;
-		/** Whether the user is the connection owner. */
-		isMaster?: boolean;
-		/** The user's capabilities. */
-		permissions?: {
-			manage_options?: boolean;
-		};
-	};
-}
+/** Which view the dialog is showing. */
+type TransferView = 'choosing' | 'transferred';
 
 interface ManageConnectionDialogProps {
 	/** The modal title. */
@@ -52,10 +36,16 @@ interface ManageConnectionDialogProps {
 	onDisconnected?: () => void;
 	/** The callback to be called upon user unlink success. */
 	onUnlinked: () => void;
-	/** The context in which this component is being used. */
+	/** The context in which this component is being used, e.g. 'my-jetpack'. Sent as null when omitted. */
 	context?: string;
-	/** An object representing the connected user. */
-	connectedUser?: ManageConnectionUser;
+	/** Where on the page the dialog was opened from, e.g. 'header'. Sent as `placement` when set. */
+	placement?: ConnectionPlacement;
+	/**
+	 * Ignored: the dialog reads the viewer from the `jetpack-connection` store.
+	 *
+	 * @deprecated 2.21.2
+	 */
+	connectedUser?: UserConnectionData;
 	/** ID of the currently connected site. */
 	connectedSiteId?: number;
 	/** Whether or not the dialog modal should be open. */
@@ -77,21 +67,20 @@ const ManageConnectionDialog = ( {
 	connectedPlugins,
 	onDisconnected,
 	onUnlinked,
-	context = 'jetpack-dashboard',
-	connectedUser = {}, // Pass empty object to avoid undefined errors.
+	context,
+	placement,
 	connectedSiteId,
 	isOpen = false,
 	onClose,
 }: ManageConnectionDialogProps ) => {
 	const [ isDisconnectDialogOpen, setIsDisconnectDialogOpen ] = useState( false );
-	const [ isDisconnectingUser, setIsDisconnectingUser ] = useState( false );
-	const [ unlinkError, setUnlinkError ] = useState( '' );
-	const [ isOwnerDisconnectDialogOpen, setIsOwnerDisconnectDialogOpen ] = useState( false );
+	const [ isDisconnectUserDialogOpen, setIsDisconnectUserDialogOpen ] = useState( false );
+	const [ transferView, setTransferView ] = useState< TransferView | null >( null );
+	const [ isTransferring, setIsTransferring ] = useState( false );
+	const headingRef = useRef< HTMLHeadingElement >( null );
 
-	/**
-	 * Initialize the REST API.
-	 */
-	useRestApiInit( apiRoot, apiNonce );
+	const { userConnectionData } = useConnection( { apiRoot, apiNonce } );
+	const currentUser = userConnectionData?.currentUser;
 
 	/**
 	 * Open the Disconnect Dialog.
@@ -115,91 +104,80 @@ const ManageConnectionDialog = ( {
 		[ setIsDisconnectDialogOpen ]
 	);
 
-	const isCurrentUserAdmin = useMemo( () => {
-		return !! connectedUser.currentUser?.permissions?.manage_options;
-	}, [ connectedUser.currentUser ] );
+	const isCurrentUserAdmin = !! currentUser?.permissions?.manage_options;
+	const isCurrentUserConnected = !! currentUser?.isConnected;
+	const isCurrentUserOwner = !! currentUser?.isMaster;
 
 	// Map the connected user into the shape DisconnectDialog expects. Memoized so a
 	// fresh object literal each render doesn't re-fire the dialog's analytics effect.
 	const disconnectDialogUser = useMemo(
 		() => ( {
-			ID: connectedUser.currentUser?.id,
-			login: connectedUser.currentUser?.username,
+			ID: currentUser?.id,
+			login: currentUser?.username,
 		} ),
-		[ connectedUser.currentUser?.id, connectedUser.currentUser?.username ]
+		[ currentUser?.id, currentUser?.username ]
 	);
 
-	const _disconnectUser = useCallback( () => {
-		// Not connected to WPCOM? bail.
-		if ( ! connectedUser.currentUser?.isConnected ) {
-			return;
+	const handleDisconnectUser = useCallback( ( e?: MouseEvent< HTMLElement > ) => {
+		e && e.preventDefault();
+		setIsDisconnectUserDialogOpen( true );
+	}, [] );
+
+	const handleCloseDisconnectUserDialog = useCallback( () => {
+		setIsDisconnectUserDialogOpen( false );
+	}, [] );
+
+	// A finished unlink leaves nothing to come back to, so close the action list behind it.
+	const handleUnlinked = useCallback( () => {
+		setIsDisconnectUserDialogOpen( false );
+		onClose();
+		onUnlinked();
+	}, [ onClose, onUnlinked ] );
+
+	const openTransferDialog = useCallback( ( e?: MouseEvent< HTMLElement > ) => {
+		e && e.preventDefault();
+		setTransferView( 'choosing' );
+	}, [] );
+
+	// Transferring is the way out of the owner-disconnect warning, so hand the user to
+	// that flow rather than running a second copy of it inside the warning.
+	const openTransferFromOwnerDialog = useCallback( () => {
+		setIsDisconnectUserDialogOpen( false );
+		setTransferView( 'choosing' );
+	}, [] );
+
+	const recordNewOwner = useCallback( () => {
+		setTransferView( 'transferred' );
+	}, [] );
+
+	// Closing from anywhere starts the next open on the action list, so a finished
+	// transfer cannot come back as the first thing the user sees.
+	useEffect( () => {
+		if ( ! isOpen ) {
+			setTransferView( null );
+			setIsTransferring( false );
 		}
+	}, [ isOpen ] );
 
-		setIsDisconnectingUser( true );
-		setUnlinkError( '' );
+	// Swapping the view removes whatever was focused, which otherwise drops focus to the
+	// body and leaves a keyboard or screen reader user outside the dialog they are in.
+	useEffect( () => {
+		if ( isOpen ) {
+			headingRef.current?.focus();
+		}
+	}, [ isOpen, transferView ] );
 
-		restApi
-			// Passing true to unlink will force the user disconnection
-			// This is needed for an admin to disconnect themselves
-			.unlinkUser( isCurrentUserAdmin )
-			.then( () => {
-				setIsDisconnectingUser( false );
-				onClose();
-				onUnlinked();
-			} )
-			.catch( () => {
-				let errorMessage: string = __(
-					'There was some trouble disconnecting your user account, your Jetpack plugin(s) may be outdated. Please visit your plugins page and make sure all Jetpack plugins are updated.',
-					'jetpack-connection-js'
-				);
-				if ( ! isCurrentUserAdmin ) {
-					errorMessage = __(
-						'There was some trouble disconnecting your user account, your Jetpack plugin(s) may be outdated. Please ask a site admin to update Jetpack',
-						'jetpack-connection-js'
-					);
-				}
-				setUnlinkError( errorMessage );
-				setIsDisconnectingUser( false );
-			} );
-	}, [
-		setIsDisconnectingUser,
-		setUnlinkError,
-		isCurrentUserAdmin,
-		onUnlinked,
-		onClose,
-		connectedUser,
-	] );
+	// The dialog's own exit, which always closes it. It cannot read "Back": the step
+	// has its own Back, and this does something else. Statements rather than a ternary
+	// — the minifier folds two `__()` calls into one with a non-literal argument.
+	let footerDismissLabel: string = __( 'Cancel', 'jetpack-connection-js' );
+	if ( 'transferred' === transferView ) {
+		footerDismissLabel = __( 'Close', 'jetpack-connection-js' );
+	}
 
-	const handleDisconnectUser = useCallback(
-		( e?: MouseEvent< HTMLElement > ) => {
-			e && e.preventDefault();
-
-			// If user is connection owner, show warning modal instead of disconnecting
-			if ( connectedUser.currentUser?.isMaster ) {
-				setIsOwnerDisconnectDialogOpen( true );
-				return;
-			}
-
-			// Existing disconnect logic for non-owners
-			jetpackAnalytics.tracks.recordEvent(
-				'jetpack_manage_connection_dialog_disconnect_user_click',
-				{ context: context }
-			);
-			_disconnectUser();
-		},
-		[ _disconnectUser, context, connectedUser ]
-	);
-
-	const isControlsDisabled = useMemo( () => {
-		return isDisconnectingUser;
-	}, [ isDisconnectingUser ] );
-
-	// This is silly, but it's an optimizer workaround
-	const disconnectingText = __( 'Disconnecting…', 'jetpack-connection-js' );
-
-	const handleCloseOwnerDialog = useCallback( () => {
-		setIsOwnerDisconnectDialogOpen( false );
-	}, [ setIsOwnerDisconnectDialogOpen ] );
+	const heading = transferView
+		? __( 'Transfer connection ownership', 'jetpack-connection-js' )
+		: title;
 
 	return (
 		<>
@@ -207,65 +185,72 @@ const ManageConnectionDialog = ( {
 				<>
 					<Modal
 						title=""
-						contentLabel={ title }
+						contentLabel={ heading }
 						aria={ {
 							labelledby: 'jp-connection__manage-dialog__heading',
 						} }
 						onRequestClose={ onClose }
-						shouldCloseOnClickOutside={ false }
-						shouldCloseOnEsc={ false }
+						shouldCloseOnClickOutside={ 'transferred' === transferView }
+						shouldCloseOnEsc={ 'transferred' === transferView }
 						isDismissible={ false }
 						className={ 'jp-connection__manage-dialog' }
 					>
 						<div className="jp-connection__manage-dialog__content">
-							<h1 id="jp-connection__manage-dialog__heading">{ title }</h1>
+							<h1 id="jp-connection__manage-dialog__heading" ref={ headingRef } tabIndex={ -1 }>
+								{ heading }
+							</h1>
 							<Text className="jp-connection__manage-dialog__large-text">
 								{ __(
 									'At least one user must be connected for your Jetpack products to work properly.',
 									'jetpack-connection-js'
 								) }
 							</Text>
-							{ isCurrentUserAdmin &&
-								connectedUser.currentUser?.isConnected &&
-								connectedUser.currentUser?.isMaster && (
+							{ transferView && (
+								<TransferConnectionOwnership
+									apiRoot={ apiRoot }
+									apiNonce={ apiNonce }
+									onTransferred={ recordNewOwner }
+									onBusyChange={ setIsTransferring }
+									trackingContext={ context }
+									trackingPlacement={ placement }
+								/>
+							) }
+							{ ! transferView &&
+								isCurrentUserAdmin &&
+								isCurrentUserConnected &&
+								isCurrentUserOwner && (
 									<ManageConnectionActionCard
 										title={ __( 'Transfer ownership to another admin', 'jetpack-connection-js' ) }
-										link={ getRedirectUrl( 'calypso-settings-manage-connection', {
-											site: getScriptData()?.site?.suffix,
-										} ) }
-										isExternal={ true }
+										onClick={ openTransferDialog }
 										key="transfer"
 										action="transfer"
-										disabled={ isControlsDisabled }
+										disabled={ isTransferring }
 									/>
 								) }
-							{ connectedUser.currentUser?.isConnected && (
-								<>
-									{ '' !== unlinkError && <ConnectionErrorNotice message={ unlinkError } /> }
-									<ManageConnectionActionCard
-										title={
-											isDisconnectingUser
-												? disconnectingText
-												: __( 'Disconnect my user account', 'jetpack-connection-js' )
-										}
-										onClick={ handleDisconnectUser }
-										key="unlink"
-										action="unlink"
-										disabled={ isControlsDisabled }
-									/>
-								</>
+							{ ! transferView && isCurrentUserConnected && (
+								<ManageConnectionActionCard
+									title={ __( 'Disconnect my user account', 'jetpack-connection-js' ) }
+									onClick={ handleDisconnectUser }
+									key="unlink"
+									action="unlink"
+									disabled={ isTransferring }
+								/>
 							) }
-							{ isCurrentUserAdmin && ! isWoASite() && (
+							{ ! transferView && isCurrentUserAdmin && ! isWoASite() && (
 								<ManageConnectionActionCard
 									title={ __( 'Disconnect Jetpack', 'jetpack-connection-js' ) }
 									onClick={ openDisconnectDialog }
 									key="disconnect"
 									action="disconnect"
-									disabled={ isControlsDisabled }
+									disabled={ isTransferring }
 								/>
 							) }
 						</div>
-						<HelpFooter onClose={ onClose } disabled={ isControlsDisabled } />
+						<HelpFooter
+							onClose={ onClose }
+							disabled={ isTransferring }
+							dismissLabel={ footerDismissLabel }
+						/>
 
 						<DisconnectDialog
 							apiRoot={ apiRoot }
@@ -277,16 +262,22 @@ const ManageConnectionDialog = ( {
 							isOpen={ isDisconnectDialogOpen }
 							onClose={ closeDisconnectDialog }
 							context={ context }
+							placement={ placement }
 						/>
 
-						<OwnerDisconnectDialog
-							isOpen={ isOwnerDisconnectDialogOpen }
-							onClose={ handleCloseOwnerDialog }
-							apiRoot={ apiRoot }
-							apiNonce={ apiNonce }
-							onDisconnected={ onDisconnected }
-							onUnlinked={ onUnlinked }
-						/>
+						{ /* Mounted only while open, so a failed attempt cannot survive a reopen. */ }
+						{ isDisconnectUserDialogOpen && (
+							<DisconnectUserDialog
+								isOpen
+								onClose={ handleCloseDisconnectUserDialog }
+								apiRoot={ apiRoot }
+								apiNonce={ apiNonce }
+								onUnlinked={ handleUnlinked }
+								onTransferOwnership={ openTransferFromOwnerDialog }
+								context={ context }
+								placement={ placement }
+							/>
+						) }
 					</Modal>
 				</>
 			) }
@@ -299,9 +290,11 @@ interface HelpFooterProps {
 	onClose: () => void;
 	/** Whether the cancel button is disabled. */
 	disabled?: boolean;
+	/** Label for the dismiss button, which depends on where it takes the user. */
+	dismissLabel: string;
 }
 
-const HelpFooter = ( { onClose, disabled }: HelpFooterProps ) => {
+const HelpFooter = ( { onClose, disabled, dismissLabel }: HelpFooterProps ) => {
 	return (
 		<div className="jp-row jp-connection__manage-dialog__actions">
 			<div className="jp-connection__manage-dialog__text-wrap lg-col-span-9 md-col-span-7 sm-col-span-3">
@@ -315,7 +308,7 @@ const HelpFooter = ( { onClose, disabled }: HelpFooterProps ) => {
 					className="jp-connection__manage-dialog__btn-dismiss"
 					disabled={ disabled }
 				>
-					{ __( 'Cancel', 'jetpack-connection-js' ) }
+					{ dismissLabel }
 				</Button>
 			</div>
 		</div>

@@ -5,6 +5,8 @@ import {
 import { renderHook, waitFor } from '@testing-library/react';
 import { useEffect, useState } from '@wordpress/element';
 import { useWidgetTypes } from '@wordpress/widget-primitives';
+import { reportError } from '@jetpack-premium-analytics/error-reporting';
+import { LOCKED_RENDER_MODULE_PREFIX } from '../../routes/plan-locked-widgets';
 import {
 	createWidgetModuleResolver,
 	preloadWidgetModuleCatalogs,
@@ -13,6 +15,7 @@ import {
 	widgetModuleBundlePath,
 } from '../../routes/widget-module-i18n';
 import type { ResolveWidgetModule, WidgetModuleRecord } from '@wordpress/widget-primitives';
+import type { ReactElement } from 'react';
 
 type WidgetModule = Awaited< ReturnType< ResolveWidgetModule > >;
 
@@ -23,6 +26,10 @@ jest.mock( '@automattic/jetpack-wp-build-polyfills/src/js/load-i18n-catalogs', (
 
 jest.mock( '@wordpress/widget-primitives', () => ( {
 	useWidgetTypes: jest.fn(),
+} ) );
+
+jest.mock( '@jetpack-premium-analytics/error-reporting', () => ( {
+	reportError: jest.fn(),
 } ) );
 
 const loadCatalogMock = loadBundleI18nCatalog as jest.Mock;
@@ -68,6 +75,7 @@ beforeEach( () => {
 	loadManifestMock.mockClear();
 	useWidgetTypesMock.mockClear();
 	useWidgetTypesMock.mockImplementation( useWidgetTypesSyncStandIn );
+	jest.mocked( reportError ).mockClear();
 
 	idleCallbacks = [];
 	globalThis.requestIdleCallback = ( ( callback: () => void ) => {
@@ -160,6 +168,22 @@ describe( 'resolveWidgetModuleWithI18n', () => {
 		expect( importModule ).toHaveBeenCalledWith(
 			'jetpack-premium-analytics/widgets/search-terms/render'
 		);
+	} );
+
+	it( 'reports a module that fails to load and still rejects, so the host can fall back', async () => {
+		const failure = new TypeError( 'Failed to fetch dynamically imported module' );
+		const importModule = jest.fn( () => Promise.reject( failure ) );
+
+		// React.lazy takes the rejection, so no window handler ever sees this one.
+		await expect(
+			resolveWidgetModuleWithI18n(
+				'jetpack-premium-analytics/widgets/search-terms/render',
+				importModule
+			)
+		).rejects.toBe( failure );
+		expect( reportError ).toHaveBeenCalledWith( failure, 'module', {
+			module: 'jetpack-premium-analytics/widgets/search-terms/render',
+		} );
 	} );
 
 	it( 'imports non-widget module ids without a catalog request', async () => {
@@ -812,5 +836,59 @@ describe( 'useWidgetTypesWithI18n', () => {
 				} )
 			).toEqual( [] );
 		} );
+	} );
+} );
+
+describe( 'plan-locked widgets', () => {
+	const RECORDS = [
+		{
+			name: 'jpa/a',
+			widget_module: 'jetpack-premium-analytics/widgets/a/widget',
+			render_module: 'jetpack-premium-analytics/widgets/a/render',
+		},
+	] as WidgetModuleRecord[];
+
+	beforeEach( () => {
+		window.JetpackScriptData = {
+			premium_analytics: {
+				plan_gates: {
+					tier: 'paid',
+					locked_features: { utm: { description: '', support_url: '', upgrade_url: '' } },
+					locked_widget_types: { 'jpa/a': 'utm' },
+				},
+			},
+		} as unknown as typeof window.JetpackScriptData;
+	} );
+
+	afterEach( () => {
+		delete window.JetpackScriptData;
+	} );
+
+	it( 'points a locked type at the locked module', async () => {
+		useWidgetTypesMock.mockImplementation( records => [
+			records
+				? [ { name: 'jpa/a', renderModule: 'jetpack-premium-analytics/widgets/a/render' } ]
+				: [],
+			! records,
+		] );
+
+		const { result } = renderHook( () => useWidgetTypesWithI18n( RECORDS ) );
+
+		await waitFor( () =>
+			expect( result.current[ 0 ][ 0 ]?.renderModule ).toBe(
+				`${ LOCKED_RENDER_MODULE_PREFIX }jpa/a`
+			)
+		);
+	} );
+
+	it( 'resolves the locked module without importing the widget or its catalog', async () => {
+		const importModule = jest.fn( () => Promise.resolve( {} as WidgetModule ) );
+		const resolve = createWidgetModuleResolver( RECORDS, importModule );
+
+		const locked = await resolve( `${ LOCKED_RENDER_MODULE_PREFIX }jpa/a` );
+
+		expect( importModule ).not.toHaveBeenCalled();
+		expect( loadCatalogMock ).not.toHaveBeenCalled();
+		expect( ( locked.default as () => ReactElement )().props ).toEqual( { feature: 'utm' } );
 	} );
 } );

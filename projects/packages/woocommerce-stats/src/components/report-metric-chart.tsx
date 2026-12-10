@@ -3,14 +3,16 @@
  */
 import {
 	buildMetricTab,
+	ChartEmptyState,
+	describeError,
 	MetricTabsChart,
+	useOpenChartBucket,
+	useWidgetRootContext,
 	WidgetState,
 	type ChartDisplayChartType,
 	type DataFormat,
 	type ReportResult,
 } from '@automattic/jetpack-premium-analytics-sdk';
-import { __ } from '@wordpress/i18n';
-import { chartBar } from '@wordpress/icons';
 import { useMemo } from 'react';
 /**
  * Internal dependencies
@@ -36,8 +38,9 @@ type ReportMetricChartProps = {
 	dataFormat: DataFormat;
 	/** How the series is drawn. `MetricTabsChart` owns the default. */
 	chartType?: ChartDisplayChartType;
-	emptyText: string;
 	errorText: string;
+	/** Shown in place of the value when the summary has no reading, e.g. an average over no orders. */
+	noDataLabel?: string;
 };
 
 /**
@@ -53,12 +56,14 @@ export function ReportMetricChart( {
 	countLabel,
 	dataFormat,
 	chartType,
-	emptyText,
 	errorText,
+	noDataLabel,
 }: ReportMetricChartProps ) {
 	const primary = report.primary.data;
 	const comparison = report.comparison.data;
-	const { hasComparison, timezone } = report;
+	const { hasComparison, timezone, periodStarts } = report;
+	const { reportParams } = useWidgetRootContext();
+	const openBucket = useOpenChartBucket( reportParams.interval );
 
 	const metrics = useMemo(
 		() => [
@@ -69,10 +74,22 @@ export function ReportMetricChart( {
 				field,
 				label,
 				countLabel,
+				noDataLabel,
 				zone: timezone,
+				periodStarts,
 			} ),
 		],
-		[ primary, comparison, hasComparison, field, label, countLabel, timezone ]
+		[
+			primary,
+			comparison,
+			hasComparison,
+			field,
+			label,
+			countLabel,
+			noDataLabel,
+			timezone,
+			periodStarts,
+		]
 	);
 
 	return (
@@ -83,15 +100,19 @@ export function ReportMetricChart( {
 				// The queries keep the previous range's rows on screen, so an error only shows without them.
 				isError={ report.isError && ! report.hasData }
 				isEmpty={ ! primary?.data?.length }
-				error={ {
-					description: errorText,
-					actions: [
-						{ label: __( 'Retry', 'jetpack-woocommerce-stats-pkg' ), onClick: report.refetch },
-					],
-				} }
-				empty={ { icon: chartBar, description: emptyText } }
+				error={ describeError( report.error, {
+					retryDescription: errorText,
+					onRetry: report.refetch,
+				} ) }
 			>
-				<MetricTabsChart metrics={ metrics } dataFormat={ dataFormat } chartType={ chartType } />
+				<MetricTabsChart
+					metrics={ metrics }
+					dataFormat={ dataFormat }
+					chartType={ chartType }
+					empty={ <ChartEmptyState /> }
+					hideSingleMetricLabel
+					onDatumClick={ openBucket }
+				/>
 			</WidgetState>
 		</div>
 	);

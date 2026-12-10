@@ -40,6 +40,15 @@ class Manager {
 	const SITE_DATA_TRANSIENT_PREFIX = 'jetpack_site_data_';
 
 	/**
+	 * Per-site user option that carries an unusable owner across a Restore relink, which clears the stored errors.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @var string
+	 */
+	const RELINK_OWNER_UNUSABLE_META = 'jetpack_relink_owner_unusable';
+
+	/**
 	 * Why `has_protected_owner()` answered false, and what would change it.
 	 *
 	 * `RE_EVALUATE` is the race: the gate said false, and by the time the state was classified the
@@ -127,6 +136,13 @@ class Manager {
 	 * @var bool
 	 */
 	private static $connection_invalidators_added = false;
+
+	/**
+	 * The raw HTTP response of the registration request currently being processed.
+	 *
+	 * @var array|WP_Error|null
+	 */
+	private $last_register_response = null;
 
 	/**
 	 * Initialize the object.
@@ -423,7 +439,7 @@ class Manager {
 	 * @return WP_User|mixed authenticated user or error.
 	 */
 	public function authenticate_jetpack( $user, $username, $password ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		if ( is_a( $user, '\\WP_User' ) ) {
+		if ( $user instanceof \WP_User ) {
 			return $user;
 		}
 
@@ -599,7 +615,9 @@ class Manager {
 			array( 'body' => $body === null ? $this->raw_post_data : $body )
 		);
 
-		$signature_details['url'] = $jetpack_signature->current_request_url;
+		if ( null !== $jetpack_signature->current_request_url ) {
+			$signature_details['url'] = $jetpack_signature->current_request_url;
+		}
 
 		// This path currently can't ever be true, unless a new path is added resulting
 		// in $signature 'false', null or an empty string. Leaving for additional security.
@@ -1063,7 +1081,8 @@ class Manager {
 	}
 
 	/**
-	 * Unbind the WordPress.com user ID of any user whose token is new.
+	 * Drop the stored WordPress.com identity of any user whose token is new: the bound user ID, the
+	 * saved Tracks ID, and the cached user data either would be re-resolved from.
 	 *
 	 * Every path that changes a user's token writes the `user_tokens` option, so this covers
 	 * authorize, remote connect and the REST endpoint alike. A token that is added or replaced can
@@ -1073,6 +1092,7 @@ class Manager {
 	 *
 	 * @internal Hooked on `pre_update_jetpack_option_user_tokens`, which fires before the write.
 	 * @since 9.2.0
+	 * @since 9.19.0 Also drops the saved Tracks ID and the cached user data.
 	 *
 	 * @param string $name  The option name.
 	 * @param mixed  $value The tokens about to be written.
@@ -1092,6 +1112,9 @@ class Manager {
 		foreach ( $value as $user_id => $token ) {
 			if ( ( $previous[ $user_id ] ?? null ) !== $token ) {
 				Utils::delete_wpcom_user_id( $user_id );
+				delete_user_meta( $user_id, 'jetpack_tracks_wpcom_id' );
+				// Otherwise both IDs can be re-resolved from the previous account's cached data.
+				delete_transient( "jetpack_connected_user_data_$user_id" );
 			}
 		}
 	}
@@ -1294,7 +1317,35 @@ class Manager {
 			);
 		}
 
+		if ( $connection_owner && $this->is_connection_owner_not_admin() && method_exists( Error_Handler::class, 'build_connection_wp_error' ) ) {
+			Error_Handler::get_instance()->report_error(
+				Error_Handler::build_connection_wp_error(
+					'connection_owner_not_admin',
+					'Connection owner is not an administrator',
+					array( 'token' => '' ),
+					'local_state', // Error_Handler::ERROR_TYPE_LOCAL_STATE.
+					'',
+					array( 'user_id' => $connection_owner->ID )
+				),
+				false,
+				true
+			);
+		}
+
 		return $connection_owner;
+	}
+
+	/**
+	 * Whether the recorded connection owner still exists but is no longer an administrator.
+	 *
+	 * @since 9.20.0
+	 *
+	 * @return bool
+	 */
+	public function is_connection_owner_not_admin() {
+		$owner = get_userdata( (int) \Jetpack_Options::get_option( 'master_user' ) );
+
+		return $owner instanceof \WP_User && ! user_can( $owner, ( new Roles() )->translate_role_to_cap( 'administrator' ) );
 	}
 
 	/**
@@ -1315,14 +1366,13 @@ class Manager {
 	/**
 	 * Determines whether the connection ownership can be transferred to another user.
 	 *
-	 * The default Jetpack connection uses a transferable ownership model. A set protected owner
-	 * anchor locks it outright; otherwise a consumer can declare ownership locked by returning
-	 * `false` from the `jetpack_connection_ownership_transferable` filter. This is the single
-	 * chokepoint used both when deciding which connection-error CTA to surface and (eventually)
-	 * when performing an ownership change.
+	 * The default Jetpack connection uses a transferable ownership model; a set protected owner
+	 * anchor locks it. This is the single chokepoint used both when deciding which
+	 * connection-error CTA to surface and when performing an ownership change.
 	 *
 	 * @since 8.8.0
 	 * @since 9.3.0 A locked protected owner anchor makes ownership non-transferable.
+	 * @since 9.11.0 The `jetpack_connection_ownership_transferable` filter is deprecated.
 	 *
 	 * @return bool True if ownership can be transferred, false if it is locked.
 	 */
@@ -1336,13 +1386,15 @@ class Manager {
 		/**
 		 * Filters whether the Jetpack connection ownership can be transferred.
 		 *
-		 * Return `false` to lock ownership so it can never be taken over.
+		 * Return `false` to lock ownership on a site without a protected owner anchor. The
+		 * anchored owner may still transfer ownership despite this deprecated filter.
 		 *
 		 * @since 8.8.0
+		 * @deprecated 9.11.0 The protected owner anchor is the only supported ownership lock.
 		 *
 		 * @param bool $transferable Whether ownership can be transferred. Default true.
 		 */
-		return (bool) apply_filters( 'jetpack_connection_ownership_transferable', true );
+		return (bool) apply_filters_deprecated( 'jetpack_connection_ownership_transferable', array( true ), 'package-9.11.0', '', __( 'The protected owner anchor is the only ownership lock.', 'jetpack-connection' ) );
 	}
 
 	/**
@@ -1407,9 +1459,7 @@ class Manager {
 	 * owner — so the two can never disagree about the same site. Anything needing a user search or
 	 * a reachability probe is a different question and is not answered here.
 	 *
-	 * `is_current_user_the_po` reads the current user's own stored binding, never a search for
-	 * whoever holds the anchored ID, so it cannot be confused by a second user carrying the same
-	 * meta, and never costs a network call. It is a hint for copy, not a gate.
+	 * `is_current_user_the_po` is a hint for copy, not a gate.
 	 *
 	 * @since 9.4.0
 	 *
@@ -1419,11 +1469,7 @@ class Manager {
 		$anchor     = Protected_Owner::get_locked();
 		$current_id = get_current_user_id();
 
-		// Only meaningful against an anchor: with none, there is nothing for the user to be.
-		// Reads the stored binding rather than resolving it, so classifying a state never costs a
-		// WordPress.com round trip. An unbound user reads as false and gets the generic copy.
-		$is_current_user_the_po = $anchor
-			&& Utils::get_wpcom_user_id( $current_id ) === (int) $anchor['wpcom_user_id'];
+		$is_current_user_the_po = $this->current_user_holds_anchor();
 
 		if ( ! $anchor ) {
 			$roles = new Roles();
@@ -1802,7 +1848,7 @@ class Manager {
 
 		// A local hint that spares an obvious refusal a round trip. WordPress.com is asked anyway
 		// whenever this passes, and its answer is the one that decides.
-		if ( Utils::get_wpcom_user_id( get_current_user_id() ) !== (int) $anchor['wpcom_user_id'] ) {
+		if ( ! $this->current_user_holds_anchor() ) {
 			return $this->protected_owner_release_refused();
 		}
 
@@ -2113,7 +2159,10 @@ class Manager {
 	public function update_connection_owner( $new_owner_id ) {
 		// Answered before the arguments are validated: no candidate is valid while ownership is
 		// locked, and an argument error would suggest a retry that cannot work.
-		if ( ! $this->is_ownership_transferable() && ! $this->current_user_may_move_locked_ownership() ) {
+		// The anchored owner may still move it. The local check is only a hint: WordPress.com decides,
+		// marking a switch `po_signed` only when the signing token belongs to the owner of record.
+		$may_move_locked = $this->is_user_connected( get_current_user_id() ) && $this->current_user_holds_anchor();
+		if ( ! $this->is_ownership_transferable() && ! $may_move_locked ) {
 			return new WP_Error(
 				'ownership_locked',
 				__( 'The connection owner is locked on this site.', 'jetpack-connection' ),
@@ -2174,44 +2223,34 @@ class Manager {
 	}
 
 	/**
-	 * Whether the current user may move the connection despite a locked anchor.
+	 * Whether the current user may change the connection owner, connecting first if they aren't.
 	 *
-	 * The anchor protects an identity, so the owner it names is the one person it is not against.
+	 * Ignores the user's connection, which each screen checks: connecting gives a locked site back
+	 * to its protected owner. Atomic is refused only here until CONNECT-599.
 	 *
-	 * A local hint rather than proof of who that is: the binding is not unique site-wide, and the
-	 * anchored owner is often not the connection owner here — taking a site back from an agency is
-	 * the point — so there is no stronger identity to check. WordPress.com decides, marking a
-	 * switch `po_signed` only when the signing token belongs to the owner of record.
-	 *
-	 * A consumer locking ownership through the filter is a separate refusal that still applies to
-	 * everybody, so it is re-read here with the anchor out of the way.
-	 *
-	 * @since 9.9.0
+	 * @since 9.20.0
 	 *
 	 * @return bool
 	 */
-	private function current_user_may_move_locked_ownership() {
+	public function current_user_may_change_owner() {
+		return current_user_can( 'jetpack_connect' )
+			&& ! ( new Host() )->is_woa_site()
+			&& ( $this->is_ownership_transferable() || $this->current_user_holds_anchor() );
+	}
+
+	/**
+	 * Whether the current user's stored binding is the identity a locked anchor names.
+	 *
+	 * This user's own binding, never a search for whoever holds the anchored ID, which would hand
+	 * the site to the first match, and never a network call. It says nothing about the connection.
+	 *
+	 * @return bool
+	 */
+	private function current_user_holds_anchor() {
 		$anchor  = Protected_Owner::get_locked();
 		$user_id = get_current_user_id();
 
-		if ( ! $anchor || ! $user_id ) {
-			return false;
-		}
-
-		// Both halves, as everywhere else the binding is trusted: it outlives the token, so a
-		// disconnected user can still carry the anchored ID.
-		if ( ! $this->is_user_connected( $user_id ) ) {
-			return false;
-		}
-
-		// This user's own binding, never a search for whoever holds the anchored ID, which would
-		// hand the site to the first match.
-		if ( Utils::get_wpcom_user_id( $user_id ) !== (int) $anchor['wpcom_user_id'] ) {
-			return false;
-		}
-
-		/** This filter is documented in projects/packages/connection/src/class-manager.php */
-		return (bool) apply_filters( 'jetpack_connection_ownership_transferable', true );
+		return $anchor && $user_id && Utils::get_wpcom_user_id( $user_id ) === (int) $anchor['wpcom_user_id'];
 	}
 
 	/**
@@ -2343,10 +2382,41 @@ class Manager {
 	 * remain public because the call to action comes from the current site, not from
 	 * WordPress.com.
 	 *
+	 * Always attempts: the retry gate and the offline mode check live in
+	 * `try_registration()`, so unattended callers must go through that instead.
+	 *
 	 * @param string $api_endpoint (optional) an API endpoint to use, defaults to 'register'.
 	 * @return true|WP_Error The error object.
 	 */
 	public function register( $api_endpoint = 'register' ) {
+		$this->last_register_response = null;
+
+		$result = $this->do_register( $api_endpoint );
+
+		if ( is_wp_error( $result ) ) {
+			Registration_Failure::record(
+				$result,
+				$this->last_register_response,
+				$this->get_plugin_slug()
+			);
+		} else {
+			Registration_Failure::clear();
+		}
+
+		$this->last_register_response = null;
+
+		return $result;
+	}
+
+	/**
+	 * Perform the registration request and store the resulting connection data.
+	 *
+	 * @see Manager::register()
+	 *
+	 * @param string $api_endpoint An API endpoint to use.
+	 * @return true|WP_Error The error object.
+	 */
+	private function do_register( $api_endpoint ) {
 		// Clean-up leftover tokens just in-case.
 		// This fixes an edge case that was preventing users to register when the blog token was missing but
 		// there were still leftover user tokens present.
@@ -2412,7 +2482,7 @@ class Manager {
 					'jetpack_version'          => Constants::get_constant( 'JETPACK__VERSION' ),
 					'ABSPATH'                  => Constants::get_constant( 'ABSPATH' ),
 					'current_user_email'       => wp_get_current_user()->user_email,
-					'connect_plugin'           => $this->get_plugin() ? $this->get_plugin()->get_slug() : null,
+					'connect_plugin'           => $this->get_plugin_slug(),
 					'package_versions'         => $package_versions,
 					'active_connected_plugins' => $active_plugins_using_connection,
 				),
@@ -2437,6 +2507,10 @@ class Manager {
 			$args,
 			true
 		);
+
+		// Kept so that ::register() can read response headers such as `Retry-After`
+		// when recording the failure.
+		$this->last_register_response = $response;
 
 		// Make sure the response is valid and does not contain any Jetpack errors.
 		$registration_details = $this->validate_remote_register_response( $response );
@@ -2528,11 +2602,41 @@ class Manager {
 	/**
 	 * Attempts Jetpack registration.
 	 *
-	 * @param bool $tos_agree Whether the user agreed to TOS.
+	 * Automatic attempts are skipped in offline mode and held back while a previous
+	 * failure still stands. Pass `$force` for attempts a user or partner explicitly
+	 * asked for - those are never held back.
 	 *
-	 * @return bool|WP_Error
+	 * @see Registration_Failure
+	 *
+	 * @since 9.11.0 Added the `$force` parameter, the offline mode check, and the retry backoff.
+	 *
+	 * @param bool $tos_agree Whether the user agreed to TOS.
+	 * @param bool $force     Whether this attempt was explicitly requested by a user.
+	 *
+	 * @return true|WP_Error
 	 */
-	public function try_registration( $tos_agree = true ) {
+	public function try_registration( $tos_agree = true, $force = false ) {
+		if ( ! $force ) {
+			if ( ( new Status() )->is_offline_mode() ) {
+				return new WP_Error(
+					'offline_mode',
+					__( 'Site is in offline mode; WordPress.com registration is not attempted.', 'jetpack-connection' ),
+					array( 'status' => 400 )
+				);
+			}
+
+			$suppressed_error = Registration_Failure::get_suppressed_error();
+
+			if ( $suppressed_error ) {
+				Registration_Failure::record_suppressed_attempt(
+					$suppressed_error,
+					$this->get_plugin_slug()
+				);
+
+				return $suppressed_error;
+			}
+		}
+
 		if ( $tos_agree ) {
 			$terms_of_service = new Terms_Of_Service();
 			$terms_of_service->agree();
@@ -2551,8 +2655,8 @@ class Manager {
 
 		$tracking_data = array();
 
-		if ( null !== $this->get_plugin() ) {
-			$tracking_data['plugin_slug'] = $this->get_plugin()->get_slug();
+		if ( null !== $this->get_plugin_slug() ) {
+			$tracking_data['plugin_slug'] = $this->get_plugin_slug();
 		}
 
 		$tracking = new Tracking();
@@ -2565,11 +2669,54 @@ class Manager {
 		remove_filter( 'jetpack_register_request_body', array( Utils::class, 'filter_register_request_body' ) );
 
 		// If there was an error with registration and the site was not registered, record this so we can show a message.
-		if ( ! $result || is_wp_error( $result ) ) {
+		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
 
 		return true;
+	}
+
+	/**
+	 * Get the reason the last registration attempt failed, if it still stands.
+	 *
+	 * Lets consuming plugins tell the user why the site is not connected - for
+	 * example that WordPress.com cannot reach a site on a private address - instead
+	 * of leaving the connection silently unavailable.
+	 *
+	 * @since 9.11.0
+	 *
+	 * @return array|null Failure details, or null if the last attempt did not fail or the site is connected.
+	 */
+	public function get_registration_failure() {
+		if ( $this->is_connected() ) {
+			return null;
+		}
+
+		return Registration_Failure::get();
+	}
+
+	/**
+	 * Forget the last registration failure, so the next automatic attempt is not
+	 * held back by it.
+	 *
+	 * For consumers that trigger registration through code that cannot pass the
+	 * `$force` flag to `try_registration()`.
+	 *
+	 * @since 9.11.0
+	 *
+	 * @return void
+	 */
+	public function clear_registration_failure() {
+		Registration_Failure::clear();
+	}
+
+	/**
+	 * Get the slug of the plugin this connection is for, if any.
+	 *
+	 * @return string|null
+	 */
+	private function get_plugin_slug() {
+		return $this->get_plugin() ? $this->get_plugin()->get_slug() : null;
 	}
 
 	/**
@@ -2588,6 +2735,17 @@ class Manager {
 			throw new \InvalidArgumentException( 'name and value must be strings' );
 		}
 		self::$extra_register_params[ $name ] = $value;
+	}
+
+	/**
+	 * Whether PHP's XML extension, which the XML-RPC connection needs, is available.
+	 *
+	 * @since 9.14.0
+	 *
+	 * @return bool
+	 */
+	protected function is_xml_extension_available() {
+		return function_exists( 'xml_parser_create' );
 	}
 
 	/**
@@ -2623,20 +2781,18 @@ class Manager {
 		} elseif ( 408 === $code ) {
 			return new \WP_Error( 'wpcom_408', $code );
 		} elseif ( ! empty( $registration_response->error ) ) {
-			if (
-				'xml_rpc-32700' === $registration_response->error
-				&& ! function_exists( 'xml_parser_create' )
-			) {
-				$error_description = __( "PHP's XML extension is not available. Jetpack requires the XML extension to communicate with WordPress.com. Please contact your hosting provider to enable PHP's XML extension.", 'jetpack-connection' );
-			} else {
-				$error_description = isset( $registration_response->error_description )
-					? (string) $registration_response->error_description
-					: '';
+			// WordPress.com can't parse the site's XML-RPC reply without PHP's XML extension; name that cause.
+			if ( 'xml_rpc-32700' === $registration_response->error && ! $this->is_xml_extension_available() ) {
+				return new \WP_Error(
+					'xml_extension_missing',
+					__( "PHP's XML extension is not available. Jetpack requires the XML extension to communicate with WordPress.com. Please contact your hosting provider to enable PHP's XML extension.", 'jetpack-connection' ),
+					$code
+				);
 			}
 
 			return new \WP_Error(
 				(string) $registration_response->error,
-				$error_description,
+				isset( $registration_response->error_description ) ? (string) $registration_response->error_description : '',
 				$code
 			);
 		} elseif ( 200 !== $code ) {
@@ -3034,6 +3190,10 @@ class Manager {
 	/**
 	 * Validate the tokens, and refresh the invalid ones.
 	 *
+	 * Branches on the current user's tokens, not the owner's: a user with no token goes to authorize().
+	 * If both tokens are healthy but the owner has an error, only the current user is relinked.
+	 *
+	 * @since 9.18.0 Relink only the current user when the owner's connection is broken and both tokens are healthy.
 	 * @since 9.8.1 When token validation is inconclusive, check the blog token on its own instead of assuming both are broken.
 	 *
 	 * @return string|bool|WP_Error True if connection restored or string indicating what's to be done next. A `WP_Error` object or false otherwise.
@@ -3061,6 +3221,12 @@ class Manager {
 			$user_token_healthy = false; // Unknown, treated as unhealthy.
 		}
 
+		// Both healthy, but the owner is recorded as broken: relink only this user, not the whole site.
+		if ( $blog_token_healthy && $user_token_healthy && $this->can_relink_as_owner() ) {
+			$this->remember_unusable_owner();
+			return ( true === $this->refresh_user_token() ) ? 'authorize' : false;
+		}
+
 		// Tokens are both valid, or both invalid. We can't fix the problem we don't see, so the full reconnection is needed.
 		if ( $blog_token_healthy === $user_token_healthy ) {
 			$result = $this->reconnect();
@@ -3072,10 +3238,25 @@ class Manager {
 		}
 
 		if ( ! $user_token_healthy ) {
+			$this->remember_unusable_owner();
 			return ( true === $this->refresh_user_token() ) ? 'authorize' : false;
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether relinking the current user would repair a recorded broken connection owner.
+	 *
+	 * True when the owner has a recorded error and relinking would make the current user the owner.
+	 * Anyone else would only be linked, so unlinking them would fix nothing.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @return bool
+	 */
+	private function can_relink_as_owner() {
+		return $this->has_owner_connection_error() && $this->can_take_owner_slot();
 	}
 
 	/**
@@ -3285,11 +3466,17 @@ class Manager {
 	/**
 	 * Authorizes the user by obtaining and storing the user token.
 	 *
+	 * When ownership is transferable, the token request claims the owner slot, and a `connection_owner`
+	 * answer from WordPress.com decides the owner. Without an answer, a user with `jetpack_connect`
+	 * takes a vacant slot, unless a lock protects a recorded owner (see can_fill_unconnected_owner_slot()).
+	 * Anyone else is linked as a secondary user.
+	 *
 	 * @since 9.8.1 Only a user with `jetpack_connect` can take a vacant connection owner slot.
+	 * @since 9.18.0 Claim the owner slot, let WordPress.com's answer decide the owner, and stop replacing a locked owner with an unusable token.
 	 *
 	 * @param array $data The request data.
-	 * @return string|\WP_Error Returns a string on success.
-	 *                          Returns a \WP_Error on failure.
+	 * @return string|\WP_Error 'authorized' when the user is now the connection owner, 'linked'
+	 *                          when connected as a secondary user, or a \WP_Error on failure.
 	 */
 	public function authorize( $data = array() ) {
 		/**
@@ -3310,6 +3497,11 @@ class Manager {
 		$cap = $roles->translate_role_to_cap( $role );
 		if ( ! $cap ) {
 			return new \WP_Error( 'no_cap', 'Invalid request.', 400 );
+		}
+
+		// The role passes on its name alone; check the capability `Tokens::get()` will require before WordPress.com issues a token.
+		if ( ! current_user_can( $cap ) ) {
+			return new \WP_Error( 'current_user_cannot', 'The current user lacks the capability required for their role.', 400 );
 		}
 
 		if ( ! empty( $data['error'] ) ) {
@@ -3333,7 +3525,25 @@ class Manager {
 			return new \WP_Error( 'no_code', 'Request must include an authorization code.', 400 );
 		}
 
-		$token = $this->get_tokens()->get( $data, $this->api_url( 'token' ) );
+		// Only a user who may manage the site connection can own it; others link as secondary users.
+		$can_manage_connection = current_user_can( 'jetpack_connect' );
+		$recorded_owner_id     = (int) \Jetpack_Options::get_option( 'master_user' );
+
+		// A locked site never claims, so WordPress.com leaves the owner to the site's own rule.
+		$send_owner_claim = $can_manage_connection && $this->is_ownership_transferable();
+		$owner_claim      = $send_owner_claim ? array(
+			'owner_claim'          => 1,
+			// Read before the token write, which clears the stored errors this reads.
+			'local_owner_unusable' => $this->is_owner_slot_unusable() ? 1 : 0,
+		) : array();
+
+		$token_details = null;
+		$token         = $this->get_tokens()->get(
+			$data,
+			$this->api_url( 'token' ),
+			$owner_claim,
+			$token_details
+		);
 
 		if ( is_wp_error( $token ) ) {
 			$code = $token->get_error_code();
@@ -3347,10 +3557,23 @@ class Manager {
 			return new \WP_Error( 'no_token', 'Error generating token.', 400 );
 		}
 
-		// Only a user who may manage the site connection takes a vacant owner slot; others link as secondary users.
-		$is_connection_owner = ! $this->has_connected_owner() && current_user_can( 'jetpack_connect' );
+		// WordPress.com answers only a claim it doesn't block; without an answer, fall back to the vacant-slot rule.
+		$wpcom_answer        = $send_owner_claim && is_array( $token_details ) && isset( $token_details['connection_owner'] ) ? (bool) $token_details['connection_owner'] : null;
+		$wpcom_decided       = null !== $wpcom_answer;
+		$is_connection_owner = $wpcom_decided
+			? $wpcom_answer
+			: $can_manage_connection && ! $this->has_connected_owner() && $this->can_fill_unconnected_owner_slot( $current_user_id );
+		$owner_changed       = $is_connection_owner && $recorded_owner_id && $recorded_owner_id !== $current_user_id;
 
 		$this->get_tokens()->update_user_token( $current_user_id, sprintf( '%s.%d', $token, $current_user_id ), $is_connection_owner );
+
+		// Kept until the token request succeeds, so a failed one can retry with it. update_user_token() returns no usable result.
+		delete_user_option( $current_user_id, self::RELINK_OWNER_UNUSABLE_META );
+
+		if ( $owner_changed ) {
+			// The owner changed under the memoized ID.
+			$this->reset_connection_status();
+		}
 
 		// Delete cached connected user data, so a cached failure from the
 		// previous (broken) token doesn't linger after reconnecting.
@@ -3393,6 +3616,169 @@ class Manager {
 	}
 
 	/**
+	 * Whether this site has no usable connection owner: none recorded, a missing or malformed token, a token WordPress.com rejected, or an owner who is no longer an administrator.
+	 *
+	 * WordPress.com can't see a missing owner or a token the site holds but can't use, so the owner claim reports it.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @param int|null $user_id The authorizing user's ID, whose remembered state counts. Defaults to the current user.
+	 * @return bool
+	 */
+	private function is_owner_slot_unusable( $user_id = null ) {
+		return ! $this->has_connected_owner()
+			|| $this->has_owner_token_rejection()
+			|| $this->is_connection_owner_not_admin()
+			|| $this->is_unusable_owner_remembered( $user_id );
+	}
+
+	/**
+	 * Whether connecting or relinking this user would make them the connection owner.
+	 *
+	 * The one rule behind the owner-error notice, Restore's relink and the connect prompt, so their promises match authorize().
+	 * Where WordPress.com answers the claim, it can still refuse one for a blog with a protected owner there.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @param int|null $user_id The user's ID. Defaults to the current user.
+	 * @return bool
+	 */
+	public function can_take_owner_slot( $user_id = null ) {
+		$user_id = null === $user_id ? get_current_user_id() : (int) $user_id;
+
+		if ( $user_id <= 0 || ! user_can( $user_id, 'jetpack_connect' ) ) {
+			return false;
+		}
+
+		$owner_id = (int) \Jetpack_Options::get_option( 'master_user' );
+
+		// No owner, the owner themselves, or a deleted owner: authorize()'s fallback gives them the slot.
+		if ( $owner_id <= 0 || $owner_id === $user_id || ! get_userdata( $owner_id ) ) {
+			return true;
+		}
+
+		if ( ! $this->is_ownership_transferable() ) {
+			return false;
+		}
+
+		// WordPress.com ignores claims on Atomic and from non-administrator codes, leaving only the local fallback.
+		$wpcom_answers = ! ( new Host() )->is_woa_site()
+			&& 'administrator' === ( new Roles() )->translate_user_to_role( get_userdata( $user_id ) );
+
+		return $wpcom_answers ? $this->is_owner_slot_unusable( $user_id ) : ! $this->has_connected_owner();
+	}
+
+	/**
+	 * Records for the current user that the owner is unusable, before a Restore relink clears the evidence.
+	 *
+	 * Unlinking deletes every stored error, so authorize() would otherwise report a usable owner.
+	 * The record is tied to the owner's token, so the owner reconnecting voids every user's record at once.
+	 *
+	 * @since 9.18.0
+	 */
+	private function remember_unusable_owner() {
+		$user_id = get_current_user_id();
+
+		// The evidence alone, so a remembered record can't renew itself.
+		if ( $user_id && ( ! $this->has_connected_owner() || $this->has_owner_token_rejection() ) ) {
+			update_user_option(
+				$user_id,
+				self::RELINK_OWNER_UNUSABLE_META,
+				array(
+					'owner' => (int) \Jetpack_Options::get_option( 'master_user' ),
+					'token' => $this->get_owner_token_hash(),
+					'time'  => time(),
+				)
+			);
+		}
+	}
+
+	/**
+	 * A hash of the connection owner's stored token, or an empty string when there is none.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @return string
+	 */
+	private function get_owner_token_hash() {
+		$owner_id = (int) \Jetpack_Options::get_option( 'master_user' );
+		$tokens   = $this->get_tokens()->get_user_tokens();
+
+		return $owner_id > 0 && is_array( $tokens ) && ! empty( $tokens[ $owner_id ] ) && is_string( $tokens[ $owner_id ] )
+			? wp_hash( $tokens[ $owner_id ] )
+			: '';
+	}
+
+	/**
+	 * Whether remember_unusable_owner() recorded the current owner and owner token within the last hour.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @param int|null $user_id The user's ID. Defaults to the current user.
+	 * @return bool
+	 */
+	private function is_unusable_owner_remembered( $user_id = null ) {
+		$user_id = null === $user_id ? get_current_user_id() : (int) $user_id;
+		$record  = $user_id > 0 ? get_user_option( self::RELINK_OWNER_UNUSABLE_META, $user_id ) : null;
+
+		return is_array( $record )
+			&& isset( $record['owner'] )
+			&& isset( $record['token'] )
+			&& isset( $record['time'] )
+			&& (int) $record['owner'] === (int) \Jetpack_Options::get_option( 'master_user' )
+			&& hash_equals( $this->get_owner_token_hash(), (string) $record['token'] )
+			&& time() - (int) $record['time'] <= HOUR_IN_SECONDS;
+	}
+
+	/**
+	 * Whether WordPress.com has rejected the owner's token on a request this site signed.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @return bool
+	 */
+	private function has_owner_token_rejection() {
+		// A partial update can load this class alongside an Error_Handler that predates the method.
+		return method_exists( Error_Handler::class, 'has_owner_token_rejection' )
+			&& Error_Handler::get_instance()->has_owner_token_rejection();
+	}
+
+	/**
+	 * Whether the authorizing user may fill an owner slot that has no connected owner.
+	 *
+	 * A recorded owner whose token is missing or malformed is not a connected owner, but a lock must
+	 * still protect them. A deleted owner can never reconnect, so their slot counts as vacant.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @param int $user_id The authorizing user's ID.
+	 * @return bool
+	 */
+	private function can_fill_unconnected_owner_slot( $user_id ) {
+		$recorded_owner_id = (int) \Jetpack_Options::get_option( 'master_user' );
+
+		return ! $recorded_owner_id
+			|| $recorded_owner_id === $user_id
+			|| ! get_userdata( $recorded_owner_id )
+			|| $this->is_ownership_transferable();
+	}
+
+	/**
+	 * Whether an error on record says the connection owner's own connection is broken.
+	 *
+	 * Covers what has_connected_owner() cannot see: a token that is present but rejected by WordPress.com.
+	 *
+	 * @since 9.18.0
+	 *
+	 * @return bool
+	 */
+	private function has_owner_connection_error() {
+		// A partial update can load this class alongside an Error_Handler that predates the method.
+		return method_exists( Error_Handler::class, 'has_owner_connection_error' )
+			&& Error_Handler::get_instance()->has_owner_connection_error();
+	}
+
+	/**
 	 * Disconnects from the Jetpack servers.
 	 * Forgets all connection details and tells the Jetpack servers to do the same.
 	 *
@@ -3430,6 +3816,9 @@ class Manager {
 
 		// Remove tracked package versions, since they depend on the Jetpack Connection.
 		delete_option( Package_Version_Tracker::PACKAGE_VERSION_OPTION );
+
+		// A failure recorded before the site got connected some other way (a migration, a restore) no longer applies.
+		Registration_Failure::clear();
 
 		$jetpack_unique_connection = \Jetpack_Options::get_option( 'unique_connection' );
 		if ( $jetpack_unique_connection ) {

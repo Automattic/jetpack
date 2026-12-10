@@ -3,24 +3,25 @@
  */
 import {
 	DataViews,
+	filterSortAndPaginate,
 	type Action,
 	type Field,
 	type SupportedLayouts,
 	type View,
 } from '@jetpack-premium-analytics/externals';
-import { usePaginatedView } from '@jetpack-premium-analytics/ui';
-import { useCallback, useEffect, useState } from 'react';
+import { useRowBatches } from '@jetpack-premium-analytics/ui';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 /**
  * Internal dependencies
  */
 import { ReportTableEmptyState } from './report-empty-state';
-import { ReportPageSection } from './report-page-layout';
+import { ReportPageSection, useReportPeriodKey } from './report-page-layout';
 import styles from './report-records-table.module.scss';
 import './report-records-table.scss';
 import { useTableRevalidating } from './use-table-revalidating';
 import type { ComponentProps, ReactElement } from 'react';
 
-const DEFAULT_PER_PAGE_SIZES = [ 10, 25, 50, 100 ];
+const NO_PER_PAGE_SIZES: number[] = [];
 
 /**
  * `DataViews`' own `getItemId` prop is conditionally optional on `Item` having
@@ -55,7 +56,7 @@ export interface ReportRecordsTableProps< Item > {
 	fields: Field< Item >[];
 	/** Stable id per record (post ID, country code, search term, …). */
 	getItemId: ( item: Item ) => string;
-	/** Initial view overrides (default sort, visible fields, page size, …). */
+	/** Initial view overrides (default sort, visible fields, …). */
 	initialView?: Partial< View >;
 	/** Whether rows for the current params are still loading. */
 	isLoading?: boolean;
@@ -65,8 +66,6 @@ export interface ReportRecordsTableProps< Item > {
 	searchLabel?: string;
 	/** Optional row actions. */
 	actions?: Action< Item >[];
-	/** Page size choices (defaults to 10/25/50/100). */
-	perPageSizes?: number[];
 	/**
 	 * Called after every view change, with the view the table just moved to.
 	 *
@@ -77,7 +76,7 @@ export interface ReportRecordsTableProps< Item > {
 	 * request stays scoped by a filter the table no longer shows.
 	 */
 	onChangeView?: ( view: View ) => void;
-	/** Called with the rows on the current page after client-side view processing. */
+	/** Called with the rows the table has mounted, in display order. */
 	onChangePageItems?: ( items: Item[] ) => void;
 	/** Whether a record's primary field should render as an interactive link. */
 	isItemClickable?: ( item: Item ) => boolean;
@@ -91,10 +90,10 @@ export interface ReportRecordsTableProps< Item > {
 
 /**
  * The report page's records table: a Core DataViews table (search, sortable +
- * configurable columns, pagination) over the module's normalized report rows.
- * Filtering, sorting, and pagination run client-side via
- * `filterSortAndPaginate` — report modules return the full summarized list for
- * the selected range, so no server round-trip is needed.
+ * configurable columns) over every one of the module's normalized report rows,
+ * as Calypso's "View all" pages do, mounted in batches as it scrolls. Filtering
+ * and sorting run client-side via `filterSortAndPaginate` — report modules return
+ * the full summarized list for the selected range, so no server round-trip is needed.
  *
  * The module page supplies the data and field config; this owns the view
  * state, so every report table behaves the same. With no rows it renders the
@@ -112,7 +111,6 @@ export function ReportRecordsTable< Item >( {
 	isFetching = false,
 	searchLabel,
 	actions,
-	perPageSizes = DEFAULT_PER_PAGE_SIZES,
 	onChangeView,
 	onChangePageItems,
 	isItemClickable,
@@ -123,7 +121,6 @@ export function ReportRecordsTable< Item >( {
 			( {
 				type: 'table',
 				page: 1,
-				perPage: perPageSizes[ 0 ] ?? 10,
 				search: '',
 				// DataViews renders only the columns listed in `view.fields` —
 				// there is no "all fields" default — so seed it with every
@@ -152,17 +149,28 @@ export function ReportRecordsTable< Item >( {
 		[ onChangeView ]
 	);
 
-	const {
-		view: effectiveView,
-		data: pageItems,
-		paginationInfo,
-	} = usePaginatedView( data, view, fields, handleChangeView );
+	const { data: orderedItems, paginationInfo } = useMemo(
+		() => filterSortAndPaginate( data, { ...view, page: undefined, perPage: undefined }, fields ),
+		[ data, view, fields ]
+	);
+
+	// A background refetch keeps the rows mounted so far; a new order, match set or period starts over.
+	const periodKey = useReportPeriodKey();
+	const rowBatchesResetKey = `${ JSON.stringify( [ view.sort, view.search, view.filters ] ) }:${ periodKey }`;
+	const isRevalidating = useTableRevalidating( isFetching );
+	const { rowLimit, ref: rowBatchesRef } = useRowBatches(
+		orderedItems.length,
+		rowBatchesResetKey,
+		isLoading || isRevalidating
+	);
+	const mountedItems = useMemo(
+		() => orderedItems.slice( 0, rowLimit ),
+		[ orderedItems, rowLimit ]
+	);
 
 	useEffect( () => {
-		onChangePageItems?.( pageItems );
-	}, [ onChangePageItems, pageItems ] );
-
-	const isRevalidating = useTableRevalidating( isFetching );
+		onChangePageItems?.( mountedItems );
+	}, [ onChangePageItems, mountedItems ] );
 
 	// A filter the API applies server-side can scope the rows to none, and the table carries the control that clears it.
 	if ( data.length === 0 && ! view.filters?.length ) {
@@ -171,21 +179,23 @@ export function ReportRecordsTable< Item >( {
 
 	return (
 		<ReportPageSection className={ styles.root }>
-			<GenericDataViews< Item >
-				view={ effectiveView }
-				onChangeView={ handleChangeView }
-				fields={ fields }
-				data={ pageItems }
-				getItemId={ getItemId }
-				isLoading={ isLoading || isRevalidating }
-				paginationInfo={ paginationInfo }
-				defaultLayouts={ { table: {} } }
-				actions={ actions }
-				searchLabel={ searchLabel }
-				config={ { perPageSizes } }
-				isItemClickable={ isItemClickable }
-				renderItemLink={ renderItemLink }
-			/>
+			<div ref={ rowBatchesRef }>
+				<GenericDataViews< Item >
+					view={ view }
+					onChangeView={ handleChangeView }
+					fields={ fields }
+					data={ mountedItems }
+					getItemId={ getItemId }
+					isLoading={ isLoading || isRevalidating }
+					paginationInfo={ paginationInfo }
+					defaultLayouts={ { table: {} } }
+					actions={ actions }
+					searchLabel={ searchLabel }
+					config={ { perPageSizes: NO_PER_PAGE_SIZES } }
+					isItemClickable={ isItemClickable }
+					renderItemLink={ renderItemLink }
+				/>
+			</div>
 		</ReportPageSection>
 	);
 }

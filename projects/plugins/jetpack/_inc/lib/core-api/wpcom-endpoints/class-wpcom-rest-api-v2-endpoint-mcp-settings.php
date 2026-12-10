@@ -7,7 +7,7 @@
  *         MCP state. Reshapes the response into the { account, site, sites,
  *         site_level_enabled_default } structure the client utilities expect.
  * POST — proxies to WPCOM POST /sites/{blog_id}/mcp-abilities (user token auth) which
- *         persists { site_level_enabled, abilities } to user settings via SettingsHelper,
+ *         persists { site_level_enabled, abilities, remote_groups } to user settings via SettingsHelper,
  *         keeping Jetpack and Calypso in sync.
  *
  * @package automattic/jetpack
@@ -193,9 +193,8 @@ class WPCOM_REST_API_V2_Endpoint_MCP_Settings extends WP_REST_Controller {
 		// Use only the explicit per-site user overrides returned by WPCOM in user_overrides.abilities.
 		// These are the raw values stored via SettingsHelper — not the computed effective states
 		// (account defaults merged with overrides). Keeping only explicit overrides here lets the
-		// JS fall back to site_level_enabled as the default for any tool not yet overridden,
-		// matching Calypso's display behaviour (all tools on when site_level_enabled:true and no
-		// per-tool overrides exist).
+		// JS fall back to site_level_enabled for ordinary Read tools without overrides.
+		// Other tools without overrides use the enabled value from WPCOM.
 		$site_tool_abilities = array();
 		if ( isset( $body['user_overrides']['abilities'] ) && is_array( $body['user_overrides']['abilities'] ) ) {
 			foreach ( $body['user_overrides']['abilities'] as $name => $value ) {
@@ -203,21 +202,30 @@ class WPCOM_REST_API_V2_Endpoint_MCP_Settings extends WP_REST_Controller {
 			}
 		}
 
+		$remote_groups = array();
+		if ( isset( $body['user_overrides']['remote_groups'] ) && is_array( $body['user_overrides']['remote_groups'] ) ) {
+			foreach ( $body['user_overrides']['remote_groups'] as $key => $value ) {
+				$remote_groups[ (string) $key ] = (bool) $value;
+			}
+		}
+
 		return rest_ensure_response(
 			array(
 				'has_mcp_access' => true,
 				'mcp_abilities'  => array(
-					'account'                    => $account_abilities,
-					'site'                       => $site_abilities,
-					'sites'                      => array(
+					'account'                           => $account_abilities,
+					'site'                              => $site_abilities,
+					'sites'                             => array(
 						array(
 							'blog_id'            => (int) $blog_id,
 							'site_level_enabled' => $site_level_enabled,
 							'abilities'          => (object) $site_tool_abilities,
+							'remote_groups'      => (object) $remote_groups,
 						),
 					),
-					'site_level_enabled_default' => $site_level_enabled_default,
-					'groups'                     => $groups,
+					'site_level_enabled_default'        => $site_level_enabled_default,
+					'groups'                            => $groups,
+					'remote_abilities_requiring_opt_in' => $body['remote_abilities_requiring_opt_in'] ?? array(),
 				),
 			)
 		);
@@ -273,6 +281,17 @@ class WPCOM_REST_API_V2_Endpoint_MCP_Settings extends WP_REST_Controller {
 					$normalised[ $name ] = (bool) $value;
 				}
 				$wpcom_body['abilities'] = $normalised;
+			}
+
+			if ( isset( $site_update['remote_groups'] ) ) {
+				$groups     = is_object( $site_update['remote_groups'] )
+					? get_object_vars( $site_update['remote_groups'] )
+					: (array) $site_update['remote_groups'];
+				$normalised = array();
+				foreach ( $groups as $key => $value ) {
+					$normalised[ (string) $key ] = (bool) $value;
+				}
+				$wpcom_body['remote_groups'] = $normalised;
 			}
 		}
 

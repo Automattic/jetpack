@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Recommended tags modal: Rename its four Tracks events from the calypso_reader_ prefix to calypso_editor_recommended_tags_, since they fire from the block editor and not the Reader.

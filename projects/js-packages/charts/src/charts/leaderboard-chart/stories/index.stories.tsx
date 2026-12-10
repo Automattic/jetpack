@@ -13,6 +13,7 @@ import {
 	revenueMetricsData as largeValues,
 	decliningMetricsData as negativeGrowth,
 	categorizedMetricsData as dataWithImageColor,
+	netSalesBySourceData as netSalesData,
 	themeArgTypes,
 } from '../../../stories';
 import {
@@ -105,6 +106,14 @@ const meta: Meta< StoryArgs > = {
 				defaultValue: { summary: 'false' },
 			},
 		},
+		negativeBars: {
+			control: 'inline-radio',
+			options: [ 'diverge', 'clamp' ],
+			description: 'How a negative value draws: from a shared zero point, or as an empty bar',
+			table: {
+				defaultValue: { summary: 'diverge' },
+			},
+		},
 		legendLabels: {
 			control: 'object',
 			description: 'Custom labels for legend items',
@@ -171,6 +180,34 @@ export const WithoutComparison: Story = {
 	},
 };
 
+const blockedBySource: Record< string, [ number, number ] > = {
+	direct: [ 62, 21 ],
+	social: [ 26700, 2444 ],
+	search: [ 0, 0 ],
+	email: [ 5, 1 ],
+};
+
+export const WithFigureColumns: Story = {
+	args: {
+		...Default.args,
+		data: sampleData.map( entry => {
+			const [ value, previousValue ] = blockedBySource[ entry.id ] ?? [];
+			return value === undefined
+				? entry
+				: { ...entry, figures: { blocked: { value, previousValue } } };
+		} ),
+		figureColumns: [ { id: 'blocked', label: 'Blocked' } ],
+	},
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'A `figureColumns` entry draws the figure each row carries under its `id` in a column after the value, and its change after that when comparing. "Referral" carries none, so its cells stay blank.',
+			},
+		},
+	},
+};
+
 export const WithOverlayLabel: Story = {
 	args: {
 		data: sampleData,
@@ -185,9 +222,6 @@ const zeroChangeData: LeaderboardEntry[] = sampleData.map( ( entry, index ) =>
 				...entry,
 				currentValue: 0,
 				previousValue: 0,
-				currentShare: 0,
-				previousShare: 0,
-				delta: 0,
 			}
 		: entry
 );
@@ -219,8 +253,6 @@ const unavailableDeltaData: LeaderboardEntry[] = sampleData.map( ( entry, index 
 		? {
 				...entry,
 				previousValue: 0,
-				previousShare: 0,
-				delta: undefined,
 			}
 		: entry
 );
@@ -259,7 +291,6 @@ const missingComparisonData: LeaderboardEntry[] = sampleData.map( entry =>
 				id: entry.id,
 				label: entry.label,
 				currentValue: entry.currentValue,
-				currentShare: entry.currentShare,
 			}
 		: entry
 );
@@ -274,7 +305,7 @@ export const MissingComparisonRows: Story = {
 		docs: {
 			description: {
 				story:
-					'Rows without a matching comparison-period value ("Social Media" and "Referral" here) omit `previousValue`/`previousShare`/`delta`. Those rows render no comparison bar and show a placeholder in the delta column instead of a fabricated value.',
+					'Rows without a matching comparison-period value ("Social Media" and "Referral" here) omit `previousValue`. Those rows render no comparison bar and show a placeholder in the delta column instead of a fabricated value.',
 			},
 		},
 	},
@@ -317,19 +348,77 @@ export const Loading: Story = {
 
 const onLeaderboardItemClick = action( 'leaderboard-item-click' );
 
-const InteractiveRowLabel = ( { children }: { children: React.ReactNode } ) => (
+const InteractiveRowLabel = ( {
+	children,
+	title,
+}: {
+	children: React.ReactNode;
+	title: string;
+} ) => (
 	<span
+		data-testid="interactive-row-label"
 		style={ {
 			display: 'flex',
 			alignItems: 'center',
 			minHeight: '40px',
+			minWidth: 0,
 			padding: '0 6px',
 			fontSize: '13px',
 		} }
 	>
-		{ children }
+		<span
+			title={ title }
+			style={ { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }
+		>
+			{ children }
+		</span>
 	</span>
 );
+
+const interactiveData: LeaderboardEntry[] = [
+	...sampleData,
+	{
+		id: 'long-campaign',
+		label:
+			'black_friday_early_access_wordpress_hosting_bundle_2026_newsletter_campaign_for_returning_subscribers_in_europe_and_north_america',
+		currentValue: 1500,
+		previousValue: 1200,
+	},
+];
+
+const nearlyFullWidthLabel =
+	'Partner newsletter for returning subscribers in Europe and North America during the holiday sale week of 2026';
+
+export const Interactive: Story = {
+	args: {
+		data: [
+			...sampleData,
+			{ id: 'long-label', label: nearlyFullWidthLabel, currentValue: 1500, previousValue: 1200 },
+		].map( entry => ( { ...entry, onClick: () => onLeaderboardItemClick( entry.id ) } ) ),
+		withComparison: true,
+		containerWidth: '800px',
+	},
+	render: args => <LeaderboardChartUnresponsive { ...args } />,
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'Interactive rows with plain string labels and comparison bars. A string label on an interactive row stays on one line and ends in an ellipsis, so the narrower label on hover and focus never wraps and the rows below stay put.',
+			},
+		},
+	},
+	play: async ( { canvasElement } ) => {
+		const row = within( canvasElement ).getByRole( 'button', {
+			name: name => name.startsWith( nearlyFullWidthLabel ),
+		} );
+		const restingHeight = row.getBoundingClientRect().height;
+
+		row.focus();
+		await Promise.all( row.getAnimations( { subtree: true } ).map( ( { finished } ) => finished ) );
+
+		expect( row.getBoundingClientRect().height ).toBe( restingHeight );
+	},
+};
 
 const onLeaderboardLabelLinkClick = action( 'label-link-click' );
 
@@ -350,11 +439,13 @@ const DemoLabelLink = ( { entry }: { entry: LeaderboardEntry } ) => {
 	);
 };
 
-export const Interactive: Story = {
+export const InteractiveOverlayLabel: Story = {
 	args: {
-		data: sampleData.map( entry => ( {
+		data: interactiveData.map( entry => ( {
 			...entry,
-			label: <InteractiveRowLabel>{ entry.label }</InteractiveRowLabel>,
+			label: (
+				<InteractiveRowLabel title={ String( entry.label ) }>{ entry.label }</InteractiveRowLabel>
+			),
 			onClick: () => onLeaderboardItemClick( entry.id ),
 		} ) ),
 		withComparison: true,
@@ -372,16 +463,32 @@ export const Interactive: Story = {
 			},
 		},
 	},
+	play: async ( { canvasElement } ) => {
+		const canvas = within( canvasElement );
+		const longLabel = String( interactiveData[ interactiveData.length - 1 ].label );
+		const row = canvas.getByRole( 'button', { name: name => name.startsWith( longLabel ) } );
+		const label = within( row ).getByText( longLabel );
+		const value = within( row ).getByText( '1.5K' );
+		const valueRestingLeft = value.getBoundingClientRect().left;
+
+		row.focus();
+		await Promise.all( row.getAnimations( { subtree: true } ).map( ( { finished } ) => finished ) );
+
+		expect( value.getBoundingClientRect().left ).toBeLessThan( valueRestingLeft );
+		expect( label.getBoundingClientRect().right ).toBeLessThanOrEqual(
+			value.getBoundingClientRect().left
+		);
+	},
 };
 
-export const InteractiveLabel: Story = {
+export const InteractiveOverlayLabelLink: Story = {
 	args: {
 		...sharedThemeArgs,
-		data: sampleData.map( entry => ( {
+		data: interactiveData.map( entry => ( {
 			...entry,
 			// The span fills the label cell, so only the name itself is the link.
 			label: (
-				<InteractiveRowLabel>
+				<InteractiveRowLabel title={ String( entry.label ) }>
 					<DemoLabelLink entry={ entry } />
 				</InteractiveRowLabel>
 			),
@@ -413,6 +520,16 @@ export const InteractiveLabel: Story = {
 		expect( button ).not.toContainElement(
 			canvas.getByRole( 'link', { name: String( sampleData[ 0 ].label ) } )
 		);
+
+		// A focused nested control turns the row's hover inset off, but must not lift the label cap.
+		const longLabel = String( interactiveData[ interactiveData.length - 1 ].label );
+		const label = canvas.getAllByTestId( 'interactive-row-label' ).at( -1 );
+		const restingRight = label.getBoundingClientRect().right;
+
+		canvas.getByRole( 'link', { name: longLabel } ).focus();
+		await Promise.all( document.getAnimations().map( ( { finished } ) => finished ) );
+
+		expect( label.getBoundingClientRect().right ).toBeLessThan( restingRight );
 	},
 };
 
@@ -424,24 +541,28 @@ const MIXED_ROW_KINDS = [
 	'drill-down',
 ] as const;
 
-export const InteractiveMixed: Story = {
+export const InteractiveOverlayLabelMixed: Story = {
 	args: {
 		...sharedThemeArgs,
-		data: sampleData.map( ( entry, index ): LeaderboardEntry => {
+		data: interactiveData.map( ( entry, index ): LeaderboardEntry => {
 			const onClick = () => onLeaderboardItemClick( entry.id );
 
 			switch ( MIXED_ROW_KINDS[ index % MIXED_ROW_KINDS.length ] ) {
 				case 'drill-down':
 					return {
 						...entry,
-						label: <InteractiveRowLabel>{ entry.label }</InteractiveRowLabel>,
+						label: (
+							<InteractiveRowLabel title={ String( entry.label ) }>
+								{ entry.label }
+							</InteractiveRowLabel>
+						),
 						onClick,
 					};
 				case 'drill-down-with-link':
 					return {
 						...entry,
 						label: (
-							<InteractiveRowLabel>
+							<InteractiveRowLabel title={ String( entry.label ) }>
 								<DemoLabelLink entry={ entry } />
 							</InteractiveRowLabel>
 						),
@@ -453,7 +574,7 @@ export const InteractiveMixed: Story = {
 					return {
 						...entry,
 						label: (
-							<InteractiveRowLabel>
+							<InteractiveRowLabel title={ String( entry.label ) }>
 								<DemoLabelLink entry={ entry } />
 							</InteractiveRowLabel>
 						),
@@ -461,7 +582,11 @@ export const InteractiveMixed: Story = {
 				default:
 					return {
 						...entry,
-						label: <InteractiveRowLabel>{ entry.label }</InteractiveRowLabel>,
+						label: (
+							<InteractiveRowLabel title={ String( entry.label ) }>
+								{ entry.label }
+							</InteractiveRowLabel>
+						),
 					};
 			}
 		} ),
@@ -483,21 +608,21 @@ export const InteractiveMixed: Story = {
 	play: async ( { canvasElement } ) => {
 		const grid = canvasElement.querySelector( '[class*="leaderboardChart__content"] > *' );
 
-		// Every entry uses the same row wrapper; only the plain drill-down rows are buttons.
-		const rows = grid.querySelectorAll( ':scope > [class*="row"]' );
-		expect( rows ).toHaveLength( sampleData.length );
+		// Every entry is a list item; only the plain drill-down ones are a button directly.
+		const rows = grid.querySelectorAll( ':scope > [role="listitem"]' );
+		expect( rows ).toHaveLength( interactiveData.length );
 
 		// The story must actually mix both row types for the rest to mean anything.
-		const interactiveRows = grid.querySelectorAll( ':scope > button[class*="row"]' ).length;
+		const interactiveRows = grid.querySelectorAll( ':scope > [role="listitem"] > button' ).length;
 		expect( interactiveRows ).toBeGreaterThan( 0 );
-		expect( interactiveRows ).toBeLessThan( sampleData.length );
+		expect( interactiveRows ).toBeLessThan( interactiveData.length );
 
-		// Both wrapper types must have the same height.
+		// Interactive and static list items must have the same height.
 		const heights = new Set( [ ...rows ].map( row => row.getBoundingClientRect().height ) );
 		expect( heights.size ).toBe( 1 );
 
-		// Column edges are read off the cells themselves — the button wrapper spans
-		// the full row even when its padding insets the cells inside it.
+		// Column edges are read off the cells themselves, since the row padding
+		// insets them from the list item edge.
 		const edge = ( selector: string, side: 'left' | 'right' ) =>
 			new Set(
 				[ ...grid.querySelectorAll( selector ) ].map( cell => cell.getBoundingClientRect()[ side ] )
@@ -568,6 +693,27 @@ export const NegativeGrowth: Story = {
 		data: negativeGrowth,
 		withComparison: true,
 		loading: false,
+	},
+};
+
+export const NegativeValues: Story = {
+	args: {
+		data: netSalesData,
+		withComparison: true,
+		loading: false,
+		valueFormatter: ( value: number ) =>
+			formatMetricValue( value, 'currency', {
+				useMultipliers: false,
+				decimals: 0,
+			} ),
+	},
+	parameters: {
+		docs: {
+			description: {
+				story:
+					'A negative value puts every row on a shared zero point, placed in proportion to the range of shares derived from the values: negative bars extend toward the inline start and positive bars toward the inline end.',
+			},
+		},
 	},
 };
 
@@ -688,7 +834,23 @@ const LeaderboardChartWithOverlayLabel = ( args: StoryArgs ) => {
 
 export const OverlayLabelWithImage: Story = {
 	args: {
-		data: dataWithImageColor.map( entry => ( {
+		data: [
+			...dataWithImageColor,
+			{
+				id: 'affiliate',
+				label: 'Affiliate',
+				currentValue: 2100,
+				previousValue: -400,
+				imageColor: '#00A32A',
+			},
+			{
+				id: 'email',
+				label: 'Email',
+				currentValue: -1200,
+				previousValue: 800,
+				imageColor: '#D63638',
+			},
+		].map( entry => ( {
 			...entry,
 			label: (
 				<CustomLabelComponent
@@ -700,6 +862,7 @@ export const OverlayLabelWithImage: Story = {
 		} ) ),
 		withComparison: true,
 		withOverlayLabel: true,
+		negativeBars: 'clamp',
 		loading: false,
 		style: {
 			'--a8c-charts-border-radius-leaderboard-bar': '4px',
@@ -776,6 +939,53 @@ export const WithCompositionLegend: Story = {
 		},
 	},
 };
+const aiCompanies: LeaderboardEntry[] = [
+	[ 'OpenAI', 1600 ],
+	[ 'Anthropic', 869 ],
+	[ 'Meta', 723 ],
+	[ 'ByteDance', 356 ],
+	[ 'Amazon', 335 ],
+	[ 'Perplexity', 218 ],
+	[ 'Google', 163 ],
+	[ 'Apple', 119 ],
+].map( ( [ label, currentValue ]: [ string, number ] ) => ( {
+	id: label.toLowerCase(),
+	label,
+	currentValue,
+} ) );
+
+const getOtherCompanies = ( hidden: LeaderboardEntry[] ): LeaderboardEntry => ( {
+	id: 'other',
+	label: `Other companies (${ hidden.length })`,
+	currentValue: hidden.reduce( ( sum, entry ) => sum + entry.currentValue, 0 ),
+} );
+
+export const FitRowsWithOverflowRow: Story = {
+	render: args => (
+		<LeaderboardChartUnresponsive { ...args } fitRows getOverflowEntry={ getOtherCompanies } />
+	),
+	args: {
+		data: [
+			...aiCompanies,
+			{ id: 'unattributed', label: 'Unattributed', currentValue: 130, pinned: 'end' },
+		],
+		withComparison: false,
+		loading: false,
+		containerWidth: '360px',
+		containerHeight: '220px',
+		withPadding: false,
+		resize: 'vertical',
+	},
+	parameters: {
+		docs: {
+			description: {
+				story:
+					"With `getOverflowEntry`, the rows `fitRows` hides are handed to the caller, and the row it returns stands in for them. A row marked `pinned: 'end'` is kept after it. Drag the resize handle: rows move in and out of the overflow row as the height changes.",
+			},
+		},
+	},
+};
+
 export const FitRows: Story = {
 	render: args => <LeaderboardChartUnresponsive { ...args } fitRows />,
 	args: {
@@ -883,7 +1093,9 @@ export const FitRowsInteractive: Story = {
 	play: async ( { canvasElement } ) => {
 		await document.fonts.ready;
 
-		const rows = [ ...canvasElement.querySelectorAll< HTMLElement >( '[data-row-index]' ) ];
+		const rows = [
+			...canvasElement.querySelectorAll< HTMLElement >( '[data-row-index] > button' ),
+		];
 		const isHidden = ( row: HTMLElement ) => getComputedStyle( row ).visibility === 'hidden';
 
 		// The focus walk only means something if the height actually forces a cut.

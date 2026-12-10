@@ -52,6 +52,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 						'type'        => 'integer',
 						'required'    => true,
 					),
+					'guid'            => array(
+						'description' => __( 'The VideoPress GUID the attachment must have. The update is rejected when it does not match.', 'jetpack-videopress-pkg' ),
+						'type'        => 'string',
+					),
 					'title'           => array(
 						'description'       => __( 'The title of the video.', 'jetpack-videopress-pkg' ),
 						'type'              => 'string',
@@ -291,6 +295,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 							'description' => __( 'If videos should render an inline player from one shared script instead of one frame per video', 'jetpack-videopress-pkg' ),
 							'type'        => 'boolean',
 						),
+						'videopress_download_disabled'     => array(
+							'description' => __( 'If downloads should be turned off for every video, overriding each video’s own setting', 'jetpack-videopress-pkg' ),
+							'type'        => 'boolean',
+						),
 						'videopress_share_menu_disabled'   => array(
 							'description' => __( 'If the share menu should be hidden on every video, overriding each video’s own setting', 'jetpack-videopress-pkg' ),
 							'type'        => 'boolean',
@@ -317,6 +325,11 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 						'description' => __( 'The attachment id of the video to promote.', 'jetpack-videopress-pkg' ),
 						'type'        => 'integer',
 						'required'    => true,
+					),
+					'source'        => array(
+						'description' => __( 'The entry surface that initiated this promotion.', 'jetpack-videopress-pkg' ),
+						'type'        => 'string',
+						'enum'        => array( 'dashboard_promote', 'block_editor' ),
 					),
 				),
 				'methods'             => WP_REST_Server::EDITABLE,
@@ -368,6 +381,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 		$auto_subtitles_disabled = $request->get_param( 'videopress_auto_subtitles_disabled' );
 		$player_preload_disabled = $request->get_param( 'videopress_player_preload_disabled' );
 		$inline_player_enabled   = $request->get_param( 'videopress_inline_player_enabled' );
+		$download_disabled       = $request->get_param( 'videopress_download_disabled' );
 		$share_menu_disabled     = $request->get_param( 'videopress_share_menu_disabled' );
 
 		$ignored = array();
@@ -397,6 +411,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 
 		if ( null !== $inline_player_enabled ) {
 			update_option( 'videopress_inline_player_enabled', $inline_player_enabled );
+		}
+
+		if ( null !== $download_disabled ) {
+			update_option( 'videopress_download_disabled', $download_disabled );
 		}
 
 		if ( null !== $share_menu_disabled ) {
@@ -550,6 +568,19 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 			);
 		}
 
+		// A competing promotion may have finished between the first lookup and acquiring the lock.
+		$info = $this->promote_video_info( $blog_id, $attachment_id );
+		if ( $info && ! empty( $info->guid ) ) {
+			wp_cache_delete( $promote_lock, 'video-info' );
+			return rest_ensure_response(
+				array(
+					'guid'               => $info->guid,
+					'media_id'           => $attachment_id,
+					'already_videopress' => true,
+				)
+			);
+		}
+
 		/*
 		 * Creates the videos-table row (video_create_info()) and enqueues
 		 * the async transcode job. The fresh-upload path sleep(3)s before
@@ -573,6 +604,17 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 				array( 'status' => 500 )
 			);
 		}
+
+		/**
+		 * Fires after a new in-process VideoPress registration is verified, before processing completes.
+		 *
+		 * @since 0.62.0
+		 *
+		 * @param object      $info    Canonical video registration.
+		 * @param int         $blog_id Site where the attachment was promoted.
+		 * @param string|null $source  Client-reported entry surface, or null when omitted.
+		 */
+		do_action( 'jetpack_videopress_attachment_promoted', $info, $blog_id, $request->get_param( 'source' ) );
 
 		return rest_ensure_response(
 			array(
@@ -979,8 +1021,16 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 			unset( $json_params['display_embed'] );
 		}
 
+		// Likewise, the download setting overrides every video: drop attempts to allow downloads and keep the stored value.
+		if ( ! empty( $json_params['allow_download'] ) && Data::get_videopress_download_disabled() ) {
+			unset( $json_params['allow_download'] );
+		}
+
 		if ( ! defined( 'IS_WPCOM' ) || ! IS_WPCOM ) {
 			$guid = get_post_meta( $post_id, 'videopress_guid', true );
+			if ( $guid && ! Utils::attachment_has_guid( $post_id, $guid ) ) {
+				$guid = '';
+			}
 		} else {
 			$blog_id = get_current_blog_id();
 			$info    = video_get_info_by_blogpostid( $blog_id, $post_id );
@@ -993,6 +1043,15 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					'error',
 					__( 'This attachment cannot be updated yet.', 'jetpack-videopress-pkg' )
 				)
+			);
+		}
+
+		// Callers that only know the id (dashboard, uploader) send no guid.
+		if ( isset( $json_params['guid'] ) && $json_params['guid'] !== $guid ) {
+			return new WP_Error(
+				'videopress_guid_mismatch',
+				__( 'The video does not match this attachment.', 'jetpack-videopress-pkg' ),
+				array( 'status' => 400 )
 			);
 		}
 
@@ -1136,12 +1195,25 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					'data'    => 200,
 				)
 			);
-		} else {
+		} elseif ( is_object( $response_body ) && ! empty( $response_body->code ) && is_string( $response_body->code ) ) {
+			// WP_REST_Server reads the status only from an array; wpcom sends `{ status }` or a bare status code.
+			$error_data = $response_body->data ?? null;
+			if ( is_object( $error_data ) ) {
+				$error_data = (array) $error_data;
+			} elseif ( is_int( $error_data ) ) {
+				$error_data = array( 'status' => $error_data );
+			}
 			return rest_ensure_response(
-				new WP_Error(
-					$response_body->code,
-					$response_body->message,
-					$response_body->data
+				new WP_Error( $response_body->code, $response_body->message ?? '', $error_data )
+			);
+		} else {
+			// An HTML or empty body would otherwise build a WP_Error with no code.
+			return new WP_Error(
+				'videopress_meta_update_failed',
+				__( 'WordPress.com did not confirm the video update.', 'jetpack-videopress-pkg' ),
+				array(
+					'status'          => 502,
+					'upstream_status' => wp_remote_retrieve_response_code( $result ),
 				)
 			);
 		}

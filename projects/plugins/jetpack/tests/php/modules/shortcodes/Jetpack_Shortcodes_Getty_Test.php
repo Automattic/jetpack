@@ -3,10 +3,12 @@
 use PHPUnit\Framework\Attributes\Group;
 
 require_once __DIR__ . '/trait.http-request-cache.php';
+require_once __DIR__ . '/trait-low-backtrack-limit.php';
 
 class Jetpack_Shortcodes_Getty_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 	use Automattic\Jetpack\Tests\HttpRequestCacheTrait;
+	use Automattic\Jetpack\Tests\LowBacktrackLimitTrait;
 
 	const GETTY_IDENTIFIER = '82278805';
 
@@ -86,7 +88,7 @@ class Jetpack_Shortcodes_Getty_Test extends WP_UnitTestCase {
 	}
 
 	public function test_getty_shortcode() {
-		$parsed = do_shortcode( self::GETTY_SHORTCODE );
+		$parsed = apply_shortcodes( self::GETTY_SHORTCODE );
 
 		$doc = new DOMDocument();
 		$doc->loadHTML( $parsed );
@@ -164,7 +166,7 @@ class Jetpack_Shortcodes_Getty_Test extends WP_UnitTestCase {
 		$image_id = '82278805';
 		$content  = "[getty src='$image_id']";
 
-		$shortcode_content = do_shortcode( $content );
+		$shortcode_content = apply_shortcodes( $content );
 
 		$this->assertStringContainsString( $image_id, $shortcode_content );
 	}
@@ -182,8 +184,40 @@ class Jetpack_Shortcodes_Getty_Test extends WP_UnitTestCase {
 		$image_id = '82278805';
 		$content  = "[getty src='$image_id']";
 
-		$shortcode_content = do_shortcode( $content );
+		$shortcode_content = apply_shortcodes( $content );
 
 		$this->assertStringContainsString( $image_id, $shortcode_content );
+	}
+
+	/**
+	 * Test that an embed is still converted when it follows an incomplete one.
+	 */
+	public function test_getty_reverse_shortcode_after_incomplete_embed() {
+		$incomplete = '<iframe src="//embed.gettyimages.com/embed/' . str_repeat( '1', 2000 ) . ' ';
+
+		$this->assertSame(
+			$incomplete . self::GETTY_SHORTCODE,
+			$this->with_low_backtrack_limit( 'wpcom_shortcodereverse_getty', $incomplete . self::GETTY_OLD_EMBED )
+		);
+
+		$incomplete = htmlspecialchars( $incomplete, ENT_NOQUOTES );
+		$this->assertSame(
+			$incomplete . self::GETTY_SHORTCODE,
+			$this->with_low_backtrack_limit( 'wpcom_shortcodereverse_getty', $incomplete . htmlspecialchars( self::GETTY_OLD_EMBED, ENT_NOQUOTES ) )
+		);
+	}
+
+	/**
+	 * Test that several embeds in the same text are converted.
+	 */
+	public function test_getty_reverse_shortcode_several_embeds() {
+		$this->assertSame(
+			self::GETTY_SHORTCODE . ' text ' . self::GETTY_SHORTCODE_MULTI,
+			wpcom_shortcodereverse_getty( self::GETTY_EMBED . ' text ' . self::GETTY_EMBED_MULTI )
+		);
+		$this->assertSame(
+			self::GETTY_SHORTCODE_TLD . "\n" . self::GETTY_SHORTCODE_SLIDESHOW,
+			wpcom_shortcodereverse_getty( self::GETTY_EMBED_2017 . "\n" . self::GETTY_EMBED_2017_SLIDESHOW )
+		);
 	}
 }

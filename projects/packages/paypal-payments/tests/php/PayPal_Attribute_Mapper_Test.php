@@ -462,6 +462,131 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 	}
 
 	/**
+	 * Test that a customer note label over 127 characters is rejected on any note.
+	 */
+	public function test_validate_rejects_customer_note_label_too_long() {
+		$result = PayPal_Attribute_Mapper::validate_attributes(
+			array(
+				'productName'   => 'Widget',
+				'price'         => '10.00',
+				'currencyCode'  => 'USD',
+				'customerNotes' => array(
+					array( 'label' => 'Engraving' ),
+					array( 'label' => str_repeat( 'L', 128 ) ),
+				),
+			)
+		);
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertEquals( 'customer_note_label_too_long', $result->get_error_code() );
+		$this->assertEquals( 400, $result->get_error_data()['status'] );
+		$this->assertEquals( 'Customer note label must be 127 characters or fewer.', $result->get_error_message() );
+	}
+
+	/**
+	 * Test that a customer note label at the 127-character limit is accepted.
+	 *
+	 * @param string $label The label to test.
+	 * @dataProvider customer_note_label_at_max_length_provider
+	 */
+	#[DataProvider( 'customer_note_label_at_max_length_provider' )]
+	public function test_validate_accepts_customer_note_label_at_max_length( $label ) {
+		$result = PayPal_Attribute_Mapper::validate_attributes(
+			array(
+				'productName'   => 'Widget',
+				'price'         => '10.00',
+				'currencyCode'  => 'USD',
+				'customerNotes' => array(
+					array( 'label' => $label ),
+				),
+			)
+		);
+
+		$this->assertTrue( $result );
+	}
+
+	/**
+	 * Data provider for customer note labels at the limit.
+	 *
+	 * @return array[] Test cases.
+	 */
+	public static function customer_note_label_at_max_length_provider(): array {
+		return array(
+			'plain'                  => array( str_repeat( 'L', 127 ) ),
+			'accented, 2 bytes each' => array( str_repeat( 'é', 127 ) ),
+		);
+	}
+
+	/**
+	 * Test that a maximum quantity outside 1-100 is rejected.
+	 *
+	 * @param int    $max_quantity The maximum quantity to test.
+	 * @param string $code         The expected error code.
+	 * @dataProvider rejected_max_quantity_provider
+	 */
+	#[DataProvider( 'rejected_max_quantity_provider' )]
+	public function test_validate_rejects_max_quantity_outside_1_to_100( $max_quantity, $code ) {
+		$result = PayPal_Attribute_Mapper::validate_attributes(
+			array(
+				'productName'        => 'Widget',
+				'price'              => '10.00',
+				'currencyCode'       => 'USD',
+				'adjustableQuantity' => true,
+				'maxQuantity'        => $max_quantity,
+			)
+		);
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertEquals( $code, $result->get_error_code() );
+	}
+
+	/**
+	 * Data provider for maximum quantities that are rejected.
+	 *
+	 * @return array[] Test cases.
+	 */
+	public static function rejected_max_quantity_provider(): array {
+		return array(
+			'over the limit' => array( 101, 'max_quantity_too_high' ),
+			'zero'           => array( 0, 'max_quantity_too_low' ),
+			'negative'       => array( -5, 'max_quantity_too_low' ),
+		);
+	}
+
+	/**
+	 * Test that a maximum quantity from 1 to 100 is accepted.
+	 *
+	 * @param int $max_quantity The maximum quantity to test.
+	 * @dataProvider accepted_max_quantity_provider
+	 */
+	#[DataProvider( 'accepted_max_quantity_provider' )]
+	public function test_validate_accepts_max_quantity_from_1_to_100( $max_quantity ) {
+		$result = PayPal_Attribute_Mapper::validate_attributes(
+			array(
+				'productName'        => 'Widget',
+				'price'              => '10.00',
+				'currencyCode'       => 'USD',
+				'adjustableQuantity' => true,
+				'maxQuantity'        => $max_quantity,
+			)
+		);
+
+		$this->assertTrue( $result );
+	}
+
+	/**
+	 * Data provider for maximum quantities that are accepted.
+	 *
+	 * @return array[] Test cases.
+	 */
+	public static function accepted_max_quantity_provider(): array {
+		return array(
+			'one'          => array( 1 ),
+			'at the limit' => array( 100 ),
+		);
+	}
+
+	/**
 	 * Test that button text exceeding 50 characters is rejected.
 	 */
 	public function test_validate_rejects_button_text_too_long() {
@@ -1848,6 +1973,224 @@ class PayPal_Attribute_Mapper_Test extends TestCase {
 	}
 
 	// --- Constants ---
+
+	// --- Images ---
+
+	/**
+	 * The block keeps the primary image first, whatever order PayPal lists them in.
+	 */
+	public function test_api_response_to_attributes_reads_the_images_primary_first() {
+		$attributes = PayPal_Attribute_Mapper::api_response_to_attributes(
+			array(
+				'id'         => 'PLB-TEST123',
+				'line_items' => array(
+					array(
+						'name'   => 'Widget',
+						'images' => array(
+							array(
+								'asset_id' => 'SIDE',
+								'status'   => 'IN_REVIEW',
+							),
+							array(
+								'asset_id'      => 'HERO',
+								'status'        => 'APPROVED',
+								'is_primary'    => true,
+								'url'           => 'https://pics.paypal.com/m.jpg',
+								'thumbnail_url' => 'https://pics.paypal.com/t.jpg',
+							),
+							array( 'status' => 'APPROVED' ),
+						),
+					),
+				),
+			)
+		);
+
+		$this->assertSame(
+			array(
+				array(
+					'assetId'      => 'HERO',
+					'status'       => 'APPROVED',
+					'url'          => 'https://pics.paypal.com/m.jpg',
+					'thumbnailUrl' => 'https://pics.paypal.com/t.jpg',
+				),
+				array(
+					'assetId'      => 'SIDE',
+					'status'       => 'IN_REVIEW',
+					'url'          => '',
+					'thumbnailUrl' => '',
+				),
+			),
+			$attributes['images']
+		);
+	}
+
+	public function test_api_response_to_attributes_omits_missing_images() {
+		$attributes = PayPal_Attribute_Mapper::api_response_to_attributes(
+			array(
+				'id'         => 'PLB-TEST123',
+				'line_items' => array( array( 'name' => 'Widget' ) ),
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'images', $attributes );
+	}
+
+	/**
+	 * Leaving images out of a PUT is how a save removes them, so the merge must not carry them over.
+	 */
+	public function test_merge_drops_images_the_block_left_out() {
+		$current                            = self::stored_payment();
+		$current['line_items'][0]['images'] = array(
+			array(
+				'asset_id'   => 'HERO',
+				'is_primary' => true,
+			),
+		);
+
+		$merged = PayPal_Attribute_Mapper::merge_into_resource( $current, self::bare_update() );
+
+		$this->assertArrayNotHasKey( 'images', $merged['line_items'][0] );
+	}
+
+	// --- merge_into_resource ---
+
+	/**
+	 * A payment as a GET returns it, with keys the block does not model.
+	 *
+	 * @return array
+	 */
+	private static function stored_payment() {
+		return array(
+			'id'               => 'PLB-42',
+			'payment_link'     => 'https://www.paypal.com/ncp/payment/PLB-42',
+			'links'            => array(
+				array(
+					'rel'  => 'payment_link',
+					'href' => 'https://www.paypal.com/ncp/payment/PLB-42',
+				),
+			),
+			'create_time'      => '2026-09-11T17:32:35Z',
+			'update_time'      => '2026-10-01T09:00:00Z',
+			'status'           => 'ACTIVE',
+			'code_snippets'    => array( 'single' => array( 'body' => '<a>' ) ),
+			'type'             => 'BUY_NOW',
+			'integration_mode' => 'LINK',
+			'reusable'         => 'MULTIPLE',
+			'return_url'       => 'https://example.com/thanks',
+			'future_field'     => 'kept',
+			'line_items'       => array(
+				array(
+					'name'                     => 'Old name',
+					'unit_amount'              => array(
+						'currency_code' => 'USD',
+						'value'         => '10.00',
+					),
+					'taxes'                    => array(
+						array(
+							'type'  => 'PERCENTAGE',
+							'value' => '7.5',
+						),
+					),
+					'shipping'                 => array(
+						array(
+							'type'  => 'FLAT',
+							'value' => '5.00',
+						),
+					),
+					'collect_shipping_address' => true,
+					'future_detail'            => 'kept',
+				),
+				array(
+					'name'        => 'Second item',
+					'unit_amount' => array(
+						'currency_code' => 'USD',
+						'value'         => '3.00',
+					),
+				),
+			),
+		);
+	}
+
+	/**
+	 * The body a block builds when every optional field is off.
+	 *
+	 * @return array
+	 */
+	private static function bare_update() {
+		return array(
+			'type'             => 'BUY_NOW',
+			'integration_mode' => 'LINK',
+			'reusable'         => 'MULTIPLE',
+			'line_items'       => array(
+				array(
+					'name'        => 'New name',
+					'unit_amount' => array(
+						'currency_code' => 'USD',
+						'value'         => '12.00',
+					),
+				),
+			),
+		);
+	}
+
+	public function test_merge_keeps_keys_the_block_does_not_own() {
+		$merged = PayPal_Attribute_Mapper::merge_into_resource( self::stored_payment(), self::bare_update() );
+
+		$this->assertSame( 'kept', $merged['future_field'] );
+		$this->assertSame( 'kept', $merged['line_items'][0]['future_detail'] );
+		$this->assertSame( 'Second item', $merged['line_items'][1]['name'] );
+	}
+
+	public function test_merge_drops_an_owned_key_the_block_left_out() {
+		$merged = PayPal_Attribute_Mapper::merge_into_resource( self::stored_payment(), self::bare_update() );
+
+		$this->assertArrayNotHasKey( 'return_url', $merged );
+		$this->assertArrayNotHasKey( 'taxes', $merged['line_items'][0] );
+		$this->assertArrayNotHasKey( 'shipping', $merged['line_items'][0] );
+		$this->assertSame( 'New name', $merged['line_items'][0]['name'] );
+		$this->assertSame( '12.00', $merged['line_items'][0]['unit_amount']['value'] );
+	}
+
+	public function test_merge_strips_read_only_keys() {
+		$merged = PayPal_Attribute_Mapper::merge_into_resource( self::stored_payment(), self::bare_update() );
+
+		foreach ( PayPal_Attribute_Mapper::READ_ONLY_RESOURCE_KEYS as $key ) {
+			$this->assertArrayNotHasKey( $key, $merged );
+		}
+	}
+
+	/**
+	 * The flag always goes out: the block's value when sent, PayPal's when not.
+	 *
+	 * @param array $line_item The block's line item.
+	 * @param bool  $expected  What goes to PayPal.
+	 * @dataProvider address_collection_provider
+	 */
+	#[DataProvider( 'address_collection_provider' )]
+	public function test_merge_always_sends_address_collection( array $line_item, $expected ) {
+		$update               = self::bare_update();
+		$update['line_items'] = array( $line_item );
+
+		$merged = PayPal_Attribute_Mapper::merge_into_resource( self::stored_payment(), $update );
+
+		$this->assertSame( $expected, $merged['line_items'][0]['collect_shipping_address'] );
+	}
+
+	/**
+	 * @return array<string, array{0: array, 1: bool}>
+	 */
+	public static function address_collection_provider() {
+		return array(
+			'not sent keeps PayPal\'s' => array( array( 'name' => 'Widget' ), true ),
+			'sent off turns it off'    => array(
+				array(
+					'name'                     => 'Widget',
+					'collect_shipping_address' => false,
+				),
+				false,
+			),
+		);
+	}
 
 	/**
 	 * Test that length constant values are set correctly.

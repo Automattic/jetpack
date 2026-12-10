@@ -1,10 +1,10 @@
 === Jetpack Social  ===
 Contributors: automattic, pabline, siddarthan, gmjuhasz, manzoorwanijk
 Tags: social media automation, social media scheduling, auto share, social sharing, social media marketing
-Requires at least: 7.0
+Requires at least: 7.1
 Requires PHP: 7.4
-Tested up to: 7.1
-Stable tag: 9.0.3
+Tested up to: 7.2
+Stable tag: 11.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,7 +72,6 @@ You can connect to any of the following networks:
 * Mastodon
 * Instagram Business
 * Nextdoor
-* Mastodon
 * Threads
 * Bluesky
 
@@ -83,6 +82,12 @@ To make the connection available to all users, check the box labeled "Mark the c
 = To which social media platforms can I post using Jetpack Social? =
 
 You can post to Facebook, Bluesky, Threads, Instagram Business, Tumblr, Mastodon, Linkedin, and Nextdoor. We are working hard to increase our social share integrations.
+
+= Is Jetpack Social free? =
+
+Yes, and there is no limit on how many posts you can share. The free plan automatically shares your posts with their featured image to all your connected accounts. It also includes post previews, re-sharing and scheduling of published posts, and Social Notes.
+
+The paid Jetpack Social plan lets you upload a custom image or video for each share, write a custom message for each network, and create images with the Social Image Generator.
 
 = How do I share a post on social media using Jetpack Social? =
 
@@ -104,9 +109,16 @@ The easiest way is to use the Custom Message option in the publishing options bo
 6. Managing Social media accounts in the post editor
 
 == Changelog ==
-### 9.0.3 - 2026-06-26
+### 11.0.0 - 2026-12-10
+#### Changed
+- General: Update minimum WordPress version to 7.1, tested up to 7.2.
+- My Jetpack: When deactivating features in bulk, name the plugins that were deactivated with them.
+- Update package dependencies.
+
 #### Fixed
-- Fix fatal error on My Jetpack when the current stable Jetpack plugin is active.
+- Check media with no recorded file size against each network's limits, instead of asking to upload it again.
+- Open Graph: Avoid leaving a partial HTML entity at the end of a shortened description, which showed up as "&#8217" in share previews.
+- Social Notes: Fix share titles that ended in a partial HTML entity, or came out broken for long notes in languages such as Japanese.
 
 == Upgrade Notice ==
 

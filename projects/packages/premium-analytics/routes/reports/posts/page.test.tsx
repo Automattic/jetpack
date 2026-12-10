@@ -8,10 +8,11 @@ import {
 	ReportDrilldownTable,
 	ReportRecordsTable,
 } from '@jetpack-premium-analytics/widgets-toolkit';
-import { act, render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 /**
  * Internal dependencies
  */
+import { VIEW_LIVE_ACTION_ID } from '../view-live-action';
 import { usePostsReportRecords } from './config';
 import PostsReportPage from './page';
 import type { ReactNode } from 'react';
@@ -35,8 +36,9 @@ jest.mock( '@jetpack-premium-analytics/routing', () => ( {
 
 jest.mock( '@jetpack-premium-analytics/ui', () => ( {
 	DateFiltersPanel: () => null,
+	ROW_BATCH_SIZE: jest.requireActual( '@jetpack-premium-analytics/ui' ).ROW_BATCH_SIZE,
+	safeHttpUrl: jest.requireActual( '@jetpack-premium-analytics/ui' ).safeHttpUrl,
 	StatsBreadcrumbs: () => null,
-	StatsPageIcon: () => null,
 } ) );
 
 jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
@@ -45,37 +47,45 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 		return {
 			archivesCsvExporter: actual.archivesCsvExporter,
 			postsPagesCsvExporter: actual.postsPagesCsvExporter,
+			toViewLiveUrl: actual.toViewLiveUrl,
 		};
 	} )(),
 	formatLegendLabels: () => [],
 	ReportErrorState: jest.requireActual( '@jetpack-premium-analytics/widgets-toolkit' )
 		.ReportErrorState,
+	StatsOptionsMenu: () => null,
 	ReportPageLayout: ( { children }: { children: ReactNode } ) => <>{ children }</>,
-	ReportPageShell: ( { actions, children }: { actions?: ReactNode; children: ReactNode } ) => (
+	ReportPageTabs: () => null,
+	ReportDrilldownTable: jest.fn( () => null ),
+	ReportRecordsTable: jest.fn( () => null ),
+	ReportThumbnail: ( { thumbnailUrl }: { thumbnailUrl?: string } ) =>
+		thumbnailUrl ? <img alt="" src={ thumbnailUrl } /> : null,
+	ExporterCsvAction: jest.fn( () => <button>Download</button> ),
+} ) );
+
+jest.mock( '@wordpress/admin-ui', () => ( {
+	Page: ( { actions, children }: { actions?: ReactNode; children: ReactNode } ) => (
 		<>
 			{ actions ? <div data-testid="page-actions">{ actions }</div> : null }
 			{ children }
 		</>
 	),
-	ReportPageTabs: () => null,
-	ReportDrilldownTable: jest.fn( () => null ),
-	ReportRecordsTable: jest.fn( () => null ),
-	ExporterCsvAction: jest.fn( () => <button>Download</button> ),
-} ) );
-
-jest.mock( '@wordpress/admin-ui', () => ( {
 	Breadcrumbs: () => null,
 } ) );
 
-jest.mock( '@wordpress/route', () => ( {
-	Link: ( { children }: { children: ReactNode } ) => <a href="/post">{ children }</a>,
-	useNavigate: () => jest.fn(),
-	useSearch: () => ( {
+jest.mock( '@wordpress/route', () => {
+	// One object, as the router hands back while the search is unchanged.
+	const search = {
 		from: '2026-06-01T00:00:00+02:00',
 		to: '2026-06-30T23:59:59+02:00',
 		interval: 'day',
-	} ),
-} ) );
+	};
+	return {
+		Link: ( { children }: { children: ReactNode } ) => <a href="/post">{ children }</a>,
+		useNavigate: () => jest.fn(),
+		useSearch: () => search,
+	};
+} );
 
 const useRecordsMock = jest.mocked( usePostsReportRecords );
 const usePostThumbnailsMock = jest.mocked( usePostThumbnails );
@@ -133,7 +143,19 @@ describe( 'PostsReportPage', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
 		usePostThumbnailsMock.mockReturnValue( {} );
+		reportRecordsTableMock.mockImplementation( () => null );
 		useSectionTabMock.mockReturnValue( [ 'posts-pages', jest.fn() ] );
+	} );
+
+	it( 'offers the live post from the row menu', () => {
+		const records = buildRecords();
+		useRecordsMock.mockReturnValue( records );
+
+		render( <PostsReportPage /> );
+
+		const action = reportRecordsTableMock.mock.calls[ 0 ][ 0 ].actions?.[ 0 ];
+		expect( action?.id ).toBe( VIEW_LIVE_ACTION_ID );
+		expect( action?.isEligible?.( records.posts.rows[ 0 ] ) ).toBe( true );
 	} );
 
 	it( 'gives the Posts & pages export the posts request status', () => {
@@ -153,19 +175,20 @@ describe( 'PostsReportPage', () => {
 		expect( reportRecordsTableMock.mock.calls[ 0 ][ 0 ].isFetching ).toBe( true );
 	} );
 
-	it( 'resolves thumbnails for the visible posts page', () => {
+	it( 'resolves thumbnails for the rows the table has mounted', () => {
 		const records = buildRecords();
 		useRecordsMock.mockReturnValue( records );
 
 		render( <PostsReportPage /> );
 
-		expect( usePostThumbnailsMock ).toHaveBeenCalledWith( [] );
+		expect( usePostThumbnailsMock ).toHaveBeenCalledWith( [], 50 );
 
 		act( () => {
 			reportRecordsTableMock.mock.calls[ 0 ][ 0 ].onChangePageItems?.( records.posts.rows );
 		} );
 
-		expect( usePostThumbnailsMock ).toHaveBeenLastCalledWith( records.posts.rows );
+		expect( usePostThumbnailsMock ).toHaveBeenLastCalledWith( records.posts.rows, 50 );
+		expect( reportRecordsTableMock ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'draws each post thumbnail beside its title', () => {
@@ -177,6 +200,25 @@ describe( 'PostsReportPage', () => {
 			titleField: 'title',
 			mediaField: 'thumbnail',
 		} );
+	} );
+
+	it( "hands each resolved thumbnail to its row's thumbnail cell", () => {
+		const records = buildRecords();
+		useRecordsMock.mockReturnValue( records );
+		usePostThumbnailsMock.mockReturnValue( { 42: 'https://example.com/42.jpg' } );
+		reportRecordsTableMock.mockImplementation( ( { data, fields } ) => {
+			const thumbnail = fields.find( field => field.id === 'thumbnail' );
+			// eslint-disable-next-line testing-library/render-result-naming-convention -- `render` here is the DataViews field render component, not RTL's render result.
+			const Cell = thumbnail?.render;
+			return Cell ? <Cell item={ data[ 0 ] } field={ thumbnail as never } /> : null;
+		} );
+
+		render( <PostsReportPage /> );
+
+		expect( screen.getByRole( 'presentation' ) ).toHaveAttribute(
+			'src',
+			'https://example.com/42.jpg'
+		);
 	} );
 
 	it( 'gives the Archives export the archives request status', () => {
@@ -218,6 +260,8 @@ describe( 'PostsReportPage', () => {
 			expect.objectContaining( {
 				data: records.archives.rows,
 				hideLevelMarkers: true,
+				collapsible: true,
+				defaultExpanded: 'none',
 				isFetching: true,
 				searchLabel: 'Search archives',
 			} )

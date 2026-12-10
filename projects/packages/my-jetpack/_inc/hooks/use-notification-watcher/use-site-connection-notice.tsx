@@ -1,12 +1,15 @@
-import { Col, TermsOfService, Text } from '@automattic/jetpack-components';
-import { getUserConnectionUrl } from '@automattic/jetpack-connection';
+import { TermsOfService } from '@automattic/jetpack-components';
+import { CONNECTION_FROM } from '@automattic/jetpack-connection';
 import { __, sprintf } from '@wordpress/i18n';
+import { Stack, Text } from '@wordpress/ui';
 import { useContext, useEffect, useMemo } from 'react';
 import { NOTICE_PRIORITY_HIGH } from '../../context/constants';
 import { NoticeContext } from '../../context/notices/noticeContext';
 import { useAllProducts } from '../../data/products/use-all-products';
 import useProductsByOwnership from '../../data/products/use-products-by-ownership';
 import getProductSlugsThatRequireUserConnection from '../../data/utils/get-product-slugs-that-require-user-connection';
+import { getConnectUrl } from '../../utils/connect-url';
+import { leavePageFor } from '../../utils/reload-page';
 import useAnalytics from '../use-analytics';
 import useConnectSite from '../use-connect-site';
 import useMyJetpackConnection from '../use-my-jetpack-connection';
@@ -23,11 +26,15 @@ const useSiteConnectionNotice: NoticeHookType = ( redBubbleAlerts, isLoading ) =
 	const { data: products, isLoading: isAllProductsLoading, isError } = useAllProducts();
 	const redBubbleSlug = 'missing-connection';
 	const connectionError = redBubbleAlerts?.[ redBubbleSlug ];
+	// An older shared jetpack-connection script may lack CONNECTION_FROM: use the `my-jetpack` its links send.
+	const userFrom = CONNECTION_FROM?.myJetpackNoticeUser ?? 'my-jetpack';
+	const siteFrom = CONNECTION_FROM?.myJetpackNoticeSite ?? 'my-jetpack';
 	const { connectSite } = useConnectSite( {
 		tracksInfo: {
 			event: 'jetpack_my_jetpack_site_connection_notice_cta',
-			properties: {},
+			properties: { from: siteFrom },
 		},
+		from: siteFrom,
 	} );
 
 	const { refetch: refetchOwnershipData } = useProductsByOwnership();
@@ -48,8 +55,8 @@ const useSiteConnectionNotice: NoticeHookType = ( redBubbleAlerts, isLoading ) =
 
 		const onActionButtonClick = ( e: MouseEvent< HTMLButtonElement > ) => {
 			if ( requiresUserConnection ) {
-				recordEvent( 'jetpack_my_jetpack_user_connection_notice_cta_click' );
-				window.location.href = getUserConnectionUrl();
+				recordEvent( 'jetpack_my_jetpack_user_connection_notice_cta_click', { from: userFrom } );
+				leavePageFor( getConnectUrl( userFrom ) );
 			} else {
 				connectSite( e );
 			}
@@ -117,10 +124,10 @@ const useSiteConnectionNotice: NoticeHookType = ( redBubbleAlerts, isLoading ) =
 		const messageContent = requiresUserConnection ? (
 			userConnectionContent.message
 		) : (
-			<Col>
-				<Text mb={ 2 }>{ siteConnectionContent.message }</Text>
-				<TermsOfService agreeButtonLabel={ siteConnectionContent.buttonLabel } />
-			</Col>
+			<Stack direction="column" gap="sm">
+				<Text render={ <p /> }>{ siteConnectionContent.message }</Text>
+				<TermsOfService agreeButtonLabel={ siteConnectionContent.buttonLabel } variant="body-sm" />
+			</Stack>
 		);
 
 		if ( ! isLoading ) {
@@ -143,6 +150,7 @@ const useSiteConnectionNotice: NoticeHookType = ( redBubbleAlerts, isLoading ) =
 		refetchOwnershipData,
 		productSlugsThatRequireUserConnection,
 		isLoading,
+		userFrom,
 	] );
 };
 

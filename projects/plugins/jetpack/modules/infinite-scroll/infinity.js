@@ -4,21 +4,6 @@
 	// Local vars.
 	var Scroller, stats, type, text, totop, loading_text;
 
-	// IE requires special handling
-	var isIE = -1 !== navigator.userAgent.search( 'MSIE' );
-	if ( isIE ) {
-		var IEVersion = navigator.userAgent.match( /MSIE\s?(\d+)\.?\d*;/ );
-		IEVersion = parseInt( IEVersion[ 1 ] );
-	}
-
-	// HTTP ajaxurl when site is HTTPS causes Access-Control-Allow-Origin failure in Desktop and iOS Safari
-	if ( 'https:' === document.location.protocol ) {
-		infiniteScroll.settings.ajaxurl = infiniteScroll.settings.ajaxurl.replace(
-			'http://',
-			'https://'
-		);
-	}
-
 	/**
 	 * Loads new posts when users scroll near the bottom of the page.
 	 */
@@ -92,8 +77,8 @@
 			}, 250 );
 
 			// Ensure that enough posts are loaded to fill the initial viewport, to compensate for short posts and large displays.
-			self.ensureFilledViewport();
 			this.body.addEventListener( 'is.post-load', self.checkViewportOnLoadBound );
+			self.ensureFilledViewport();
 		} else if ( type === 'click' ) {
 			if ( this.click_handle ) {
 				this.element.appendChild( this.handle );
@@ -440,27 +425,64 @@
 
 			// If additional stylesheets are required by the incoming set of posts, parse them
 			if ( response.styles && Array.isArray( response.styles ) ) {
+				// Keep core's cascade order: CSS for a handle already on the page goes right after that handle's tag.
+				var customCss = document.getElementById( 'wp-custom-css' );
+				var insertStyle = function ( node, handle ) {
+					var existing = document.getElementById( handle + '-inline-css' );
+					if ( existing && existing.parentNode ) {
+						existing.parentNode.insertBefore( node, existing.nextSibling );
+					} else {
+						document.head.insertBefore(
+							node,
+							customCss && customCss.parentNode === document.head ? customCss : null
+						);
+					}
+				};
+
 				response.styles.forEach( function ( item ) {
-					// Add stylesheet handle to list of those already parsed
-					window.infiniteScroll.settings.styles.push( item.handle );
-
-					// Build link tag
-					var style = document.createElement( 'link' );
-					style.rel = 'stylesheet';
-					style.href = item.src;
-					style.id = item.handle + '-css';
-
-					// Destroy link tag if a conditional statement is present and either the browser isn't IE, or the conditional doesn't evaluate true
-					if (
-						item.conditional &&
-						( ! isIE || ! eval( item.conditional.replace( /%ver/g, IEVersion ) ) )
-					) {
-						style = false;
+					if ( 'string' !== typeof item.handle ) {
+						return;
 					}
 
-					// Append link tag if necessary
-					if ( style ) {
-						document.getElementsByTagName( 'head' )[ 0 ].appendChild( style );
+					if ( 'string' === typeof item.html ) {
+						var template = document.createElement( 'template' );
+						template.innerHTML = item.html;
+						// Stylesheets deferred to window load (Jetpack Boost) would never apply, since load has fired.
+						template.content
+							.querySelectorAll( 'link[media="not all"][data-media]:not([onload])' )
+							.forEach( function ( deferred ) {
+								deferred.media = deferred.dataset.media;
+								delete deferred.dataset.media;
+							} );
+						insertStyle( template.content, item.handle );
+					} else if ( 'string' === typeof item.src && ! item.conditional ) {
+						var link = document.createElement( 'link' );
+						link.rel = 'stylesheet';
+						link.href = item.src;
+						link.id = item.handle + '-css';
+						if ( 'string' === typeof item.media ) {
+							link.media = item.media;
+						}
+						insertStyle( link, item.handle );
+					} else {
+						return;
+					}
+
+					// Per-request handles come back on every page, so record each handle once.
+					if ( -1 === window.infiniteScroll.settings.styles.indexOf( item.handle ) ) {
+						window.infiniteScroll.settings.styles.push( item.handle );
+					}
+				} );
+			}
+
+			// Add the duotone SVG filters the new posts use, skipping any already on the page.
+			if ( 'string' === typeof response.svg_filters ) {
+				var svgTemplate = document.createElement( 'template' );
+				svgTemplate.innerHTML = response.svg_filters;
+				Array.prototype.slice.call( svgTemplate.content.children ).forEach( function ( svg ) {
+					var filter = svg.querySelector( 'filter[id]' );
+					if ( filter && ! document.getElementById( filter.id ) ) {
+						document.body.appendChild( svg );
 					}
 				} );
 			}
@@ -712,13 +734,12 @@
 			windowHeight = self.window.innerHeight,
 			wrapperMeasurements = self.measure( self.element, [ self.wrapperClass ] );
 
-		// Only load more posts once. This prevents infinite loops when there are no more posts.
-		self.body.removeEventListener( 'is.post-load', self.checkViewportOnLoadBound );
-
 		// Load more posts if space permits, otherwise stop checking for a full viewport.
 		if ( wrapperMeasurements.bottom !== 0 && wrapperMeasurements.bottom < windowHeight ) {
 			self.ready = true;
 			self.refresh();
+		} else {
+			self.body.removeEventListener( 'is.post-load', self.checkViewportOnLoadBound );
 		}
 	};
 
@@ -726,8 +747,20 @@
 	 * Event handler for ensureFilledViewport(), tied to the post-load trigger.
 	 * Necessary to ensure that the variable `this` contains the scroller when used in ensureFilledViewport(). Since this function is tied to an event, `this` becomes the DOM element the event is tied to.
 	 */
-	Scroller.prototype.checkViewportOnLoad = function () {
-		this.ensureFilledViewport();
+	Scroller.prototype.checkViewportOnLoad = function ( e ) {
+		// `disabled` is only set after this event fires, so read the last batch from the response.
+		if ( e.detail && e.detail.lastbatch ) {
+			this.body.removeEventListener( 'is.post-load', this.checkViewportOnLoadBound );
+			return;
+		}
+
+		// Wait until render() finishes, so its `ready = true` can't unlock a second request while ours is in flight.
+		var self = this;
+		setTimeout( function () {
+			if ( self.ready ) {
+				self.ensureFilledViewport();
+			}
+		}, 0 );
 	};
 
 	function fullscreenState() {
@@ -868,6 +901,14 @@
 		// Check for our variables
 		if ( 'object' !== typeof infiniteScroll ) {
 			return;
+		}
+
+		// HTTP ajaxurl when site is HTTPS causes Access-Control-Allow-Origin failure in Desktop and iOS Safari
+		if ( 'https:' === document.location.protocol ) {
+			infiniteScroll.settings.ajaxurl = infiniteScroll.settings.ajaxurl.replace(
+				'http://',
+				'https://'
+			);
 		}
 
 		var bodyClasses = infiniteScroll.settings.body_class.split( ' ' );

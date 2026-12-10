@@ -13,7 +13,7 @@ jest.mock( '@wordpress/ui', () => ( {
 		<button disabled={ disabled }>{ children }</button>
 	),
 	Text: ( { children }: { children: React.ReactNode } ) => <p>{ children }</p>,
-	LinkButton: ( {
+	ButtonLink: ( {
 		children,
 		href,
 		onClick,
@@ -72,15 +72,21 @@ describe( 'EmailDesignSection', () => {
 		expect( container ).toBeEmptyDOMElement();
 	} );
 
-	it( 'links to the email design screen the site reported', () => {
+	it( 'links to the email design screen the site reported, returning here afterwards', () => {
 		mockEmailDesignUrl( DESIGN_URL );
 
 		render( <EmailDesignSection isNewsletterEnabled /> );
 
-		expect( screen.getByRole( 'link', { name: 'Edit email design' } ) ).toHaveAttribute(
-			'href',
-			DESIGN_URL
+		const href = new URL(
+			screen.getByRole( 'link', { name: 'Edit email design' } ).getAttribute( 'href' )
 		);
+
+		expect( href.href.startsWith( DESIGN_URL ) ).toBe( true );
+		expect( href.searchParams.get( 'return' ) ).toBe( window.location.href );
+		// So the screen's view event can tell this route from its other two. NL-1088.
+		expect( href.searchParams.get( 'source' ) ).toBe( 'newsletter_settings' );
+		// Nothing else may ride along: the design screen reads `page`, and the other two are ours.
+		expect( [ ...href.searchParams.keys() ] ).toEqual( [ 'page', 'return', 'source' ] );
 	} );
 
 	it( 'offers a disabled button rather than a live link while the newsletter is off', () => {

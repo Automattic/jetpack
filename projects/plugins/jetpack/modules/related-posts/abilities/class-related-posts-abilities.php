@@ -36,6 +36,13 @@ class Related_Posts_Abilities extends Registrar {
 	private const DEFAULT_SIZE = 3;
 
 	/**
+	 * {@inheritDoc}
+	 */
+	protected static function enabled_by_default(): bool {
+		return true;
+	}
+
+	/**
 	 * Returns the category slug this registrar owns.
 	 */
 	public static function get_category_slug(): string {
@@ -49,7 +56,7 @@ class Related_Posts_Abilities extends Registrar {
 		return array(
 			// "Jetpack" is a product name and should not be translated.
 			'label'       => 'Jetpack Related Posts',
-			'description' => __( 'Abilities for reading related posts.', 'jetpack' ),
+			'description' => 'Abilities for reading related posts.',
 		);
 	}
 
@@ -73,38 +80,38 @@ class Related_Posts_Abilities extends Registrar {
 		return array(
 			'jetpack-related-posts/get-related-posts' => array(
 				'label'               => __( 'Get related posts', 'jetpack' ),
-				'description'         => __( 'Return related posts for a single post as an array of { id, url, title, excerpt, date, post_type, format }. The caller must be able to edit the source post (edit_post capability); unauthorized requests return jetpack_related_posts_forbidden. Backed by Elasticsearch via the Jetpack connection: when Related Posts is disabled, the post is unknown, or the ES backend is unreachable, the array is empty (not an error). Use per_page to control the result count (1..20, default 20); the underlying Elasticsearch query is hard-capped at 20, so values above 20 are rejected by the input schema and pagination beyond the first 20 results is not supported. The legacy "size" alias is accepted for backward compatibility and defaults to 3 when no per_page is supplied. Read-only and idempotent. Use jetpack/get-modules to confirm the related-posts module is active, jetpack/set-module-status to activate it.', 'jetpack' ),
+				'description'         => 'Return related posts for a single post as an array of { id, url, title, excerpt, date, post_type, format }. The caller must be able to edit the source post (edit_post capability); unauthorized requests return jetpack_related_posts_forbidden. Backed by Elasticsearch via the Jetpack connection: when Related Posts is disabled, the post is unknown, or the ES backend is unreachable, the array is empty (not an error). Use per_page to control the result count (1..20, default 20); the underlying Elasticsearch query is hard-capped at 20, so values above 20 are rejected by the input schema and pagination beyond the first 20 results is not supported. The legacy "size" alias is accepted for backward compatibility and defaults to 3 when no per_page is supplied. Read-only and idempotent. Use jetpack/get-modules to confirm the related-posts module is active, jetpack/set-module-status to activate it.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'required'             => array( 'post_id' ),
 					'properties'           => array(
 						'post_id'          => array(
 							'type'        => 'integer',
-							'description' => __( 'WordPress post ID to find related posts for. Must reference an existing post.', 'jetpack' ),
+							'description' => 'WordPress post ID to find related posts for. Must reference an existing post.',
 							'minimum'     => 1,
 						),
 						'per_page'         => array(
 							'type'        => 'integer',
-							'description' => __( 'Maximum number of related posts to return per call. Must be between 1 and 20 — the Elasticsearch backend hard-caps results at 20, so larger values are not supported and pagination past the first 20 results is unavailable. Defaults to 20.', 'jetpack' ),
+							'description' => 'Maximum number of related posts to return per call. Must be between 1 and 20 — the Elasticsearch backend hard-caps results at 20, so larger values are not supported and pagination past the first 20 results is unavailable. Defaults to 20.',
 							'minimum'     => 1,
 							'maximum'     => self::MAX_SIZE,
 							'default'     => self::MAX_SIZE,
 						),
 						'size'             => array(
 							'type'        => 'integer',
-							'description' => __( 'Deprecated alias for per_page. Defaults to 3 when per_page is omitted. Capped at 20.', 'jetpack' ),
+							'description' => 'Deprecated alias for per_page. Defaults to 3 when per_page is omitted. Capped at 20.',
 							'minimum'     => 1,
 							'maximum'     => self::MAX_SIZE,
 							'default'     => self::DEFAULT_SIZE,
 						),
 						'post_type'        => array(
 							'type'        => 'string',
-							'description' => __( 'Restrict matches to a single post type slug (e.g. "post", "page"). Defaults to the source post\'s type.', 'jetpack' ),
+							'description' => 'Restrict matches to a single post type slug (e.g. "post", "page"). Defaults to the source post\'s type.',
 							'minLength'   => 1,
 						),
 						'exclude_post_ids' => array(
 							'type'        => 'array',
-							'description' => __( 'Post IDs to exclude from the result.', 'jetpack' ),
+							'description' => 'Post IDs to exclude from the result.',
 							'items'       => array(
 								'type'    => 'integer',
 								'minimum' => 1,
@@ -126,6 +133,7 @@ class Related_Posts_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'show_in_rest' => true,
 					'mcp'          => array(
 						'public' => true,

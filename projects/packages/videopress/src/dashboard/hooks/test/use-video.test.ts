@@ -122,14 +122,29 @@ describe( 'useVideo', () => {
 		expect( ( result.current.error as Error ).message ).toBe( 'not found' );
 	} );
 
-	it( 'does not fetch when the id is empty', async () => {
-		const fetchMock = mockApiFetch( async () => ( { id: 1 } ) );
+	it.each( [
+		[ 42, [ '/wp/v2/media/42', '/wp/v2/media/42' ], false ],
+		[ '42', [ '/wp/v2/media/42', '/wp/v2/media/42' ], false ],
+		[ '', [], false ],
+		[ 0, [], false ],
+		[ -42, [], true ],
+		[ 4.2, [], true ],
+		[ 'abc', [], true ],
+		[ '42/..', [], true ],
+		[ '../42', [], true ],
+		[ '..', [], true ],
+		[ '42%2F..', [], true ],
+		[ '42?a=b', [], true ],
+		[ '42#a', [], true ],
+	] )( 'loads and refetches ID %p from %j', async ( id, paths, isError ) => {
+		const fetchMock = mockApiFetch( async () => ( { id: 42 } ) );
 
-		const { result } = renderHook( () => useVideo( '' ), { wrapper: createTestWrapper() } );
+		const { result } = renderHook( () => useVideo( id ), { wrapper: createTestWrapper() } );
 
 		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
-		expect( result.current.video ).toBeUndefined();
-		expect( fetchMock ).not.toHaveBeenCalled();
+		expect( result.current.isError ).toBe( isError );
+		await act( () => result.current.refetch() );
+		expect( fetchMock.mock.calls.map( ( [ options ] ) => options.path ) ).toEqual( paths );
 	} );
 
 	it( 'polls a new attachment through registration and stops when it is playable', async () => {

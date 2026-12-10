@@ -3,41 +3,45 @@
  */
 import {
 	BarChart,
+	COMPARISON_TOTAL_KEY,
 	Stack,
 	getBucketInfo,
+	useBarColors,
 	useGlobalChartsContext,
-	type TickResolution,
+	type BarChartLayout,
 } from '@jetpack-premium-analytics/externals';
 import {
 	formatDate,
 	formatMetricValue,
 	type DateFormatName,
 } from '@jetpack-premium-analytics/formatters';
-import { useResizeObserver } from '@wordpress/compose';
+import { __ } from '@wordpress/i18n';
 import clsx from 'clsx';
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo } from 'react';
 /**
  * Internal dependencies
  */
 import { RESIZE_DEBOUNCE_MS } from '../../constants';
-import { isEmptyChartData, getFixedYAxis, formatBucketTooltipDate } from '../../helpers';
+import {
+	isEmptyChartData,
+	getFixedYAxis,
+	getYTickDecimals,
+	formatBucketTooltipDate,
+	toTickResolution,
+	type BucketResolution,
+	type TooltipDateForm,
+} from '../../helpers';
 import { resolvePrimarySeriesByGroup } from '../../helpers/resolve-series-names';
-import { useLockedPrimaryLegendItems } from '../../hooks/use-locked-primary-legend-items';
+import { useChartName } from '../../hooks/use-chart-name';
+import { useComparativeLegend } from '../../hooks/use-comparative-legend';
 import { alignSeriesDates } from '../chart-comparative-line/utils';
 import { DatedTooltip, buildDatedTooltipModel } from '../chart-tooltip';
 import styles from './comparative-bar-chart.module.scss';
 import type { ComparativeBarChartSeries } from './types';
 import type { DataFormat } from '../../types';
 import type { ComparativeDatePointDate, TooltipExtraSeries } from '../chart-comparative-line/types';
-import type { TooltipStyle } from '../chart-tooltip';
+import type { DatedTooltipModel, TooltipStyle } from '../chart-tooltip';
 import type { ComponentProps } from 'react';
-
-/**
- * Chart-area height (px) below which `compactWhenShort` degrades the chart to
- * a sparkline (no axes, grid, or legend). Matches the comparative line chart
- * so a metric switching chart type keeps the same breakpoint.
- */
-const COMPACT_CHART_HEIGHT = 140;
 
 type BarChartProps = ComponentProps< typeof BarChart >;
 type RenderTooltipParams = Parameters< NonNullable< BarChartProps[ 'renderTooltip' ] > >[ 0 ];
@@ -55,6 +59,9 @@ export type ComparativeBarChartProps = {
 
 	className?: string;
 
+	/** What the chart shows, when that is not the widget title; the chart is named "Chart: <title>". */
+	chartTitle?: string;
+
 	/** Format for chart values: y-axis ticks and tooltips. */
 	dataFormat: DataFormat;
 
@@ -66,13 +73,17 @@ export type ComparativeBarChartProps = {
 	 * from a known granularity instead of measuring the gaps between points, which a
 	 * single-bucket or DST-shortened series gives it no way to read.
 	 */
-	tickResolution?: TickResolution;
+	tickResolution?: BucketResolution;
 
 	/**
-	 * Degrade to a sparkline (no axes, grid, or legend) when the chart area
-	 * is too short for readable axis labels. Defaults to false.
+	 * Drop the axes, grid and legend while the chart is shorter than
+	 * `theme.compactWhenShort.below`.
+	 * Forwarded to `BarChart`. Defaults to false.
 	 */
 	compactWhenShort?: boolean;
+
+	/** Draw the legend under the chart; false when the widget names the series itself. Defaults to true. */
+	showLegend?: boolean;
 
 	maxWidth?: number;
 
@@ -97,10 +108,33 @@ export type ComparativeBarChartProps = {
 	legendInteractive?: boolean;
 
 	/**
+	 * Names the comparison in each metric's previous-period legend item, e.g.
+	 * "Prev. 30 days". Defaults to "Previous period".
+	 */
+	comparisonLabel?: string;
+
+	/**
 	 * Series the tooltip reads out but the chart does not draw; see
 	 * `TooltipExtraSeries` for what listing one changes about the rows.
 	 */
 	tooltipExtras?: TooltipExtraSeries[];
+
+	/**
+	 * The bar chart's layout. `overlap` draws each `group` inside the one before it, with the previous period in a slot beside the current one; `stacked` stacks the groups and draws the previous period's total beside them, and its tooltip adds a Total row. In both, the tooltip and legend swatches take the chart's bar colors, and one legend item names the previous period.
+	 */
+	layout?: BarChartLayout;
+
+	/** Label of the series the reader picked, when it is not the first one drawn. Its legend item comes first and stays locked. */
+	primarySeries?: string;
+
+	/** Overlap and stacked layouts only. Whether the previous period is drawn; with `onPreviousPeriodShownChange`, its legend item becomes a toggle. See the README. */
+	previousPeriodShown?: boolean;
+
+	/** Called with the new value when the reader presses the previous-period legend item. */
+	onPreviousPeriodShownChange?: ( shown: boolean ) => void;
+
+	/** Label of the series to bring out; the other series dim, a comparison along with its primary. */
+	emphasizedSeries?: string | null;
 
 	/** Pointer-down on the plot, carrying the datum nearest the pointer. */
 	onPointerDown?: BarChartProps[ 'onPointerDown' ];
@@ -111,6 +145,44 @@ export type ComparativeBarChartProps = {
 	/** Enter or Space on the keyboard-selected bar, carrying its datum. */
 	onDatumActivate?: BarChartProps[ 'onDatumActivate' ];
 };
+
+/**
+ * Appends a Total row to a stack's tooltip, summing its series rows and, beside them, their previous values.
+ *
+ * @param model      - The tooltip model.
+ * @param dataFormat - How the values are formatted.
+ * @return The model with a Total row when more than one series has a reading.
+ */
+function withStackTotal( model: DatedTooltipModel, dataFormat: DataFormat ): DatedTooltipModel {
+	const series = model.rows.filter( row => row.indicator.kind === 'series' );
+	if ( series.filter( row => row.value !== null ).length < 2 ) {
+		return model;
+	}
+
+	const sum = ( values: ( number | null | undefined )[] ) => {
+		const readings = values.filter( ( value ): value is number => typeof value === 'number' );
+		return readings.length ? readings.reduce( ( total, value ) => total + value, 0 ) : null;
+	};
+	const blank = { kind: 'blank' } as const;
+	const hasPrevious = series.some( row => row.previous );
+
+	return {
+		...model,
+		rows: [
+			...model.rows,
+			{
+				key: '__stack_total',
+				name: __( 'Total', 'jetpack-premium-analytics-pkg' ),
+				dataFormat,
+				indicator: blank,
+				value: sum( series.map( row => row.value ) ),
+				...( hasPrevious && {
+					previous: { value: sum( series.map( row => row.previous?.value ) ), indicator: blank },
+				} ),
+			},
+		],
+	};
+}
 
 /**
  * A date-keyed bar chart with previous-period comparison, built on
@@ -124,33 +196,37 @@ export function ComparativeBarChart( {
 	series,
 	className,
 	chartId: providedChartId,
+	chartTitle,
 	dataFormat,
 	tickFormat: xTickFormatType,
 	tickResolution,
 	compactWhenShort = false,
+	showLegend = true,
 	maxWidth = Infinity,
 	defaultHiddenSeries,
 	legendInteractive = false,
+	comparisonLabel,
 	tooltipExtras,
+	layout,
+	primarySeries,
+	previousPeriodShown,
+	onPreviousPeriodShownChange,
+	emphasizedSeries = null,
 	onPointerDown,
 	onPointerUp,
 	onDatumActivate,
 }: ComparativeBarChartProps ) {
-	const { displayResolution } = getBucketInfo( series, tickResolution );
 	const fallbackChartId = useId();
+	const chartName = useChartName( chartTitle );
+	const libraryTickResolution = toTickResolution( tickResolution );
+	const { displayResolution } = getBucketInfo( series, libraryTickResolution );
 	const chartId = providedChartId ?? fallbackChartId;
-	const { getElementStyles, theme } = useGlobalChartsContext();
-
-	// The measured Stack fills its container (flex), so its height is independent
-	// of whether the axis/legend are shown — no measure/hide feedback loop.
-	const [ chartAreaHeight, setChartAreaHeight ] = useState( Infinity );
-	const measureRef = useResizeObserver< HTMLDivElement >( entries => {
-		const rect = entries[ 0 ]?.contentRect;
-		if ( rect ) {
-			setChartAreaHeight( rect.height );
-		}
-	} );
-	const isCompact = compactWhenShort && chartAreaHeight < COMPACT_CHART_HEIGHT;
+	const { isSeriesVisible } = useGlobalChartsContext();
+	const getBarColors = useBarColors();
+	const slotLayout = layout === 'overlap' || layout === 'stacked' ? layout : undefined;
+	const previousPeriodToggle = slotLayout !== undefined && previousPeriodShown !== undefined;
+	const interactiveLegend =
+		legendInteractive || ( previousPeriodToggle && onPreviousPeriodShownChange !== undefined );
 
 	// Aligning moves comparison dates onto the primary series' band slots; the
 	// originals survive in `realDate` for tooltips.
@@ -163,15 +239,13 @@ export function ComparativeBarChart( {
 		[ isEmptyData, tooltipExtras ]
 	);
 
-	// The opacity matters: a comparison series shares its primary's colour, dimmed
-	// only by the theme — without it the swatch reads as an identical twin.
+	// Each swatch takes the color its bar is drawn in.
 	const seriesStyles = useMemo< TooltipStyle[] >(
 		() =>
-			alignedSeries.map( ( seriesData, index ) => {
-				const { color, barStyles } = getElementStyles( { data: seriesData, index } );
-				return { stroke: color, opacity: barStyles?.opacity };
-			} ),
-		[ alignedSeries, getElementStyles ]
+			getBarColors( alignedSeries, { layout: layout ?? 'grouped' } ).map( stroke => ( {
+				stroke,
+			} ) ),
+		[ alignedSeries, getBarColors, layout ]
 	);
 
 	// Multipliers keep the tick labels short.
@@ -183,6 +257,7 @@ export function ComparativeBarChart( {
 			} ),
 		[ dataFormat ]
 	);
+	const yTickDecimals = getYTickDecimals( dataFormat.type, dataFormat.options?.currencyCode );
 
 	// `undefined` hands the axis to the chart's derived formatter; `formatDate`'s
 	// `medium` default would otherwise put full site-format dates on every tick.
@@ -192,17 +267,132 @@ export function ComparativeBarChart( {
 	);
 
 	const primarySeriesByGroup = useMemo( () => resolvePrimarySeriesByGroup( series ), [ series ] );
-	// A legend item names a metric; the solid mark against its previous-period twin
-	// is what tells the periods apart, so a metric's two periods always collapse.
-	const legendConfig = useMemo(
-		() => ( { collapseGroups: true, interactive: legendInteractive } ),
-		[ legendInteractive ]
+	const {
+		config: legendConfig,
+		items: comparativeLegendItems,
+		comparisonLabel: previousPeriodLabel,
+	} = useComparativeLegend(
+		alignedSeries,
+		interactiveLegend,
+		comparisonLabel,
+		undefined,
+		layout ?? 'grouped',
+		primarySeries
 	);
-	const legendItems = useLockedPrimaryLegendItems( alignedSeries, legendConfig );
+
+	const comparisonIndexes = useMemo(
+		() =>
+			alignedSeries.flatMap( ( item, index ) =>
+				item.options?.type === 'comparison' ? [ index ] : []
+			),
+		[ alignedSeries ]
+	);
+	const pickedOrFirstGroup = (
+		alignedSeries.find( item => item.label === primarySeries ) ?? alignedSeries[ 0 ]
+	)?.group;
+	const pickedComparisonIndex =
+		comparisonIndexes.find( index => alignedSeries[ index ].group === pickedOrFirstGroup ) ??
+		comparisonIndexes[ 0 ];
+
+	const drawnSeries = useMemo(
+		() =>
+			previousPeriodToggle && ! previousPeriodShown
+				? alignedSeries.filter( item => item.options?.type !== 'comparison' )
+				: alignedSeries,
+		[ previousPeriodToggle, alignedSeries, previousPeriodShown ]
+	);
+
+	// A metric's previous period is hidden and shown with it, as the line chart does under the same `chartId`.
+	const comparisonLabelsByGroup = useMemo( () => {
+		const labels = new Map< string | undefined, string[] >();
+		for ( const item of alignedSeries ) {
+			if ( item.options?.type === 'comparison' ) {
+				labels.set( item.group, [ ...( labels.get( item.group ) ?? [] ), item.label ] );
+			}
+		}
+		return labels;
+	}, [ alignedSeries ] );
+
+	// Overlap and stacked paint the previous period as one slot, so one item names it, in the color of the picked metric's previous bar, or else of its widest shown bar.
+	const legendItems = useMemo( () => {
+		if ( ! slotLayout ) {
+			return comparativeLegendItems;
+		}
+
+		const metricItems = comparativeLegendItems.filter( item => ! item.describesSeries );
+
+		if ( previousPeriodToggle ) {
+			const ownSeriesItems = metricItems.map( item => {
+				const group = alignedSeries.find( candidate => candidate.label === item.label )?.group;
+				return {
+					...item,
+					seriesLabels: [ item.label, ...( comparisonLabelsByGroup.get( group ) ?? [] ) ],
+				};
+			} );
+			if ( pickedComparisonIndex === undefined ) {
+				return ownSeriesItems;
+			}
+			const previousPeriodItem = {
+				label: previousPeriodLabel,
+				color: seriesStyles[ pickedComparisonIndex ].stroke,
+				shapeStyle: metricItems[ 0 ]?.shapeStyle,
+			};
+			if ( onPreviousPeriodShownChange ) {
+				return [
+					...ownSeriesItems,
+					{
+						...previousPeriodItem,
+						pressed: previousPeriodShown,
+						onToggle: () => onPreviousPeriodShownChange( ! previousPeriodShown ),
+					},
+				];
+			}
+			return previousPeriodShown
+				? [ ...ownSeriesItems, { ...previousPeriodItem, interactive: false } ]
+				: ownSeriesItems;
+		}
+
+		const pickedGroup = alignedSeries.find( item => item.label === primarySeries )?.group;
+		const shownPrevious = alignedSeries.flatMap( ( item, index ) =>
+			item.options?.type === 'comparison' && isSeriesVisible( chartId, item.label ) ? [ index ] : []
+		);
+		const legendPrevious =
+			shownPrevious.find( index => alignedSeries[ index ].group === pickedGroup ) ??
+			shownPrevious[ 0 ];
+
+		if ( legendPrevious === undefined ) {
+			return metricItems;
+		}
+
+		return [
+			...metricItems,
+			{
+				label: previousPeriodLabel,
+				color: seriesStyles[ legendPrevious ].stroke,
+				shapeStyle: metricItems[ 0 ]?.shapeStyle,
+				interactive: false,
+			},
+		];
+	}, [
+		slotLayout,
+		comparativeLegendItems,
+		previousPeriodToggle,
+		pickedComparisonIndex,
+		previousPeriodShown,
+		onPreviousPeriodShownChange,
+		comparisonLabelsByGroup,
+		alignedSeries,
+		primarySeries,
+		isSeriesVisible,
+		chartId,
+		previousPeriodLabel,
+		seriesStyles,
+	] );
 
 	const formatTooltipBucket = useCallback(
-		( point: ComparativeDatePointDate ) => formatBucketTooltipDate( point, displayResolution ),
-		[ displayResolution ]
+		( point: ComparativeDatePointDate, form?: TooltipDateForm ) =>
+			formatBucketTooltipDate( point, displayResolution, tickResolution, form ),
+		[ displayResolution, tickResolution ]
 	);
 
 	/**
@@ -224,6 +414,9 @@ export function ComparativeBarChart( {
 
 			const hoveredTime = hovered.date.getTime();
 			const augmented = { ...datumByKey };
+
+			// A stack's previous-period total is the chart's own bar, not a series; each group's previous value is read out instead.
+			delete augmented[ COMPARISON_TOTAL_KEY ];
 
 			for ( const [ index, seriesData ] of alignedSeries.entries() ) {
 				if ( seriesData.options?.type !== 'comparison' || augmented[ seriesData.label ] ) {
@@ -269,9 +462,17 @@ export function ComparativeBarChart( {
 				formatDate: formatTooltipBucket,
 			} );
 
-			return model && <DatedTooltip model={ model } indicatorType="rect" />;
+			return (
+				model && (
+					<DatedTooltip
+						model={ layout === 'stacked' ? withStackTotal( model, dataFormat ) : model }
+						indicatorType="rect"
+					/>
+				)
+			);
 		},
 		[
+			layout,
 			dataFormat,
 			seriesStyles,
 			alignedSeries,
@@ -282,26 +483,29 @@ export function ComparativeBarChart( {
 	);
 
 	/**
-	 * A pinned domain for percentage metrics and all-zero periods. Null lets the
-	 * chart scale to the data.
+	 * A pinned domain for percentage metrics and all-zero periods, read from the
+	 * bars the legend leaves visible. Null lets the chart scale to the data.
 	 */
 	const fixedYAxis = useMemo(
-		() => getFixedYAxis( dataFormat.type, isEmptyData ),
-		[ dataFormat.type, isEmptyData ]
+		() =>
+			getFixedYAxis(
+				dataFormat.type,
+				isEmptyData,
+				drawnSeries.filter( item => isSeriesVisible( chartId, item.label ) )
+			),
+		[ dataFormat.type, isEmptyData, drawnSeries, isSeriesVisible, chartId ]
 	);
 
 	const chartOptions = useMemo( () => {
-		const hiddenWhenCompact = isCompact ? { display: false } : {};
 		const baseOptions = {
 			axis: {
 				x: {
 					tickFormat: xTickFormat,
-					tickResolution,
-					...hiddenWhenCompact,
+					tickResolution: libraryTickResolution,
 				},
 				y: {
 					tickFormat: yTickFormat,
-					...hiddenWhenCompact,
+					tickDecimals: yTickDecimals,
 				},
 			},
 		};
@@ -311,24 +515,23 @@ export function ComparativeBarChart( {
 		}
 
 		return { ...baseOptions, yScale: { domain: fixedYAxis.domain } };
-	}, [ xTickFormat, tickResolution, yTickFormat, isCompact, fixedYAxis ] );
+	}, [ xTickFormat, libraryTickResolution, yTickFormat, yTickDecimals, fixedYAxis ] );
 
 	return (
-		<Stack ref={ measureRef } direction="column" className={ clsx( styles.chart, className ) }>
+		<Stack direction="column" className={ clsx( styles.chart, className ) }>
 			<BarChart
 				chartId={ chartId }
+				emphasizedSeries={ emphasizedSeries }
+				ariaLabel={ chartName }
 				className={ styles.chartContent }
-				data={ alignedSeries }
+				data={ drawnSeries }
+				layout={ layout }
 				options={ chartOptions }
 				defaultHiddenSeries={ defaultHiddenSeries }
 				legend={ legendConfig }
 				maxWidth={ maxWidth }
-				gridVisibility={ isCompact ? 'none' : undefined }
-				margin={ isCompact ? theme.sparkline.margin : undefined }
+				compactWhenShort={ compactWhenShort }
 				resizeDebounceTime={ RESIZE_DEBOUNCE_MS }
-				// A zero-value bar has no height, so a quiet day would otherwise read as
-				// missing data. This draws it as a hairline stub instead.
-				showZeroValues
 				showLegend={ false }
 				withTooltips={ hasTooltipRows }
 				renderTooltip={ renderTooltip }
@@ -336,11 +539,10 @@ export function ComparativeBarChart( {
 				onPointerUp={ onPointerUp }
 				onDatumActivate={ onDatumActivate }
 			>
-				{ /* Square swatches only name the metrics; the chart itself tells the periods apart. */ }
-				{ ! isCompact && (
+				{ showLegend && (
 					<BarChart.Legend
 						items={ legendItems }
-						interactive={ legendInteractive }
+						interactive={ interactiveLegend }
 						shape="rect"
 						className={ styles.legend }
 						itemClassName={ styles.legendItem }

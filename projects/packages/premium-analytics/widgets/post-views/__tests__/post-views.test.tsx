@@ -10,6 +10,8 @@ import type { ReactNode } from 'react';
 /**
  * Internal dependencies
  */
+import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
+import { captureCsvDownloads } from '../../test-utils';
 import PostViewsWidget from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -21,22 +23,31 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	MetricTabsChart: ( {
 		metrics,
 		chartType,
+		tickResolution,
+		chartTitle,
 		empty,
+		hideSingleMetricLabel,
 	}: {
 		metrics: {
 			key: string;
 			label: string;
 			value: number;
-			current: { date: Date; value: number }[];
+			current: { date: Date; endDate?: Date; value: number }[];
 			countLabel?: ( count: number ) => string;
 			dataFormat?: { type: string };
 		}[];
 		chartType?: string;
+		tickResolution?: string;
+		chartTitle?: string;
 		empty?: ReactNode;
+		hideSingleMetricLabel?: boolean;
 	} ) => (
 		<div
 			data-testid="metric-tabs-chart"
 			data-chart-type={ String( chartType ) }
+			data-tick-resolution={ tickResolution }
+			data-chart-title={ chartTitle }
+			data-hide-single-metric-label={ String( hideSingleMetricLabel ) }
 			data-metrics={ JSON.stringify(
 				metrics.map( metric => ( {
 					key: metric.key,
@@ -47,6 +58,11 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 					values: metric.current.map( point => point.value ),
 					firstDate: metric.current[ 0 ]?.date.toISOString(),
 					days: metric.current.map( point => point.date.getDate() ),
+					spans: metric.current.map( point =>
+						[ point.date, point.endDate ]
+							.map( day => day?.toISOString().slice( 0, 10 ) )
+							.join( '/' )
+					),
 				} ) )
 			) }
 		>
@@ -69,6 +85,7 @@ type ChartedMetric = {
 	format?: string;
 	values: number[];
 	firstDate?: string;
+	spans: string[];
 };
 
 /**
@@ -137,6 +154,7 @@ describe( 'PostViewsWidget', () => {
 		// defaults to bars.
 		expect( metrics[ 0 ].value ).toBe( 12 );
 		expect( chart ).toHaveAttribute( 'data-chart-type', 'bar' );
+		expect( chart ).toHaveAttribute( 'data-hide-single-metric-label', 'true' );
 		expect(
 			within( chart ).getByText( 'We couldn’t find results for this time period.' )
 		).toBeInTheDocument();
@@ -176,6 +194,54 @@ describe( 'PostViewsWidget', () => {
 		// Mon 6/29 (5 + 7), Mon 7/6 and Mon 7/13 (zero).
 		const chart = await screen.findByTestId( 'metric-tabs-chart' );
 		expect( chartedMetrics( chart )[ 0 ].values ).toEqual( [ 9, 12, 0, 0 ] );
+	} );
+
+	it( 'carries the days of a month the window cuts, so its tooltip does not name the whole month', async () => {
+		mockApiFetch.mockResolvedValue( STATS_POST_RESPONSE );
+
+		render(
+			<PostViewsWidget
+				attributes={ {
+					reportParams: {
+						...DEFAULT_PARAMS,
+						from: '2026-06-20T00:00:00.000+00:00',
+						to: '2026-10-10T23:59:59.999+00:00',
+						interval: 'month',
+						post_id: 779,
+					},
+				} }
+			/>
+		);
+
+		const chart = await screen.findByTestId( 'metric-tabs-chart' );
+		const [ views ] = chartedMetrics( chart );
+		// Declared, since a cut first bucket no longer sits a month from the next.
+		expect( chart ).toHaveAttribute( 'data-tick-resolution', 'month' );
+		expect( views.spans ).toEqual( [
+			'2026-06-20/2026-06-30',
+			'2026-07-01/2026-07-31',
+			'2026-08-01/2026-08-31',
+			'2026-09-01/2026-09-30',
+			'2026-10-01/2026-10-10',
+		] );
+		expect( views.values ).toEqual( [ 9, 12, 0, 0, 0 ] );
+	} );
+
+	it.each( [
+		[ 'page', 'Page views' ],
+		[ 'product', 'Product views' ],
+		[ 'post', 'Post views' ],
+	] )( 'names the chart for a %s post type', async ( postType, title ) => {
+		jest.useFakeTimers();
+		mockApiFetch.mockResolvedValue( {
+			...STATS_POST_RESPONSE,
+			post: { ID: 779, post_type: postType },
+		} );
+
+		render( <PostViewsWidget attributes={ { reportParams: WINDOW_PARAMS } } /> );
+
+		const chart = await screen.findByTestId( 'metric-tabs-chart' );
+		expect( chart ).toHaveAttribute( 'data-chart-title', title );
 	} );
 
 	it( 'draws a line when the chartType attribute says so', async () => {
@@ -247,5 +313,76 @@ describe( 'PostViewsWidget', () => {
 		await user.click( screen.getByRole( 'button', { name: 'Retry' } ) );
 
 		await waitFor( () => expect( statsPostCalls() ).toHaveLength( 2 ) );
+	} );
+	describe( 'CSV download', () => {
+		let downloads: ReturnType< typeof captureCsvDownloads > | undefined;
+		let defaultSettings: ReturnType< typeof getSettings >;
+
+		beforeEach( () => {
+			defaultSettings = getSettings();
+			setSettings( {
+				...defaultSettings,
+				timezone: { string: 'Pacific/Kiritimati', offset: 14, offsetFormatted: '14', abbr: '' },
+			} );
+		} );
+
+		afterEach( () => {
+			downloads?.restore();
+			downloads = undefined;
+			setSettings( defaultSettings );
+		} );
+
+		it( 'saves each bucket the chart draws, dated in the site zone', async () => {
+			downloads = captureCsvDownloads();
+			mockApiFetch.mockResolvedValue( STATS_POST_RESPONSE );
+
+			const { findDeclaredAction } = renderWithActionsHost(
+				<PostViewsWidget attributes={ { reportParams: WINDOW_PARAMS } } />
+			);
+			await downloads.runAndSave( await findDeclaredAction( 'download-csv' ) );
+
+			expect( downloads.files[ 0 ].filename ).toBe( 'post-779-views-2026-07-01_2026-07-07.csv' );
+			await expect( downloads.lines() ).resolves.toEqual( [
+				'"Date","Views"',
+				'"2026-07-01","0"',
+				'"2026-07-02","5"',
+				'"2026-07-03","0"',
+				'"2026-07-04","7"',
+				'"2026-07-05","0"',
+				'"2026-07-06","0"',
+				'"2026-07-07","0"',
+			] );
+		} );
+
+		it( 'names an All time file from its start to today, not all-time', async () => {
+			jest.useFakeTimers( { advanceTimers: true } );
+			jest.setSystemTime( new Date( '2026-07-20T05:00:00Z' ) );
+			downloads = captureCsvDownloads();
+			mockApiFetch.mockResolvedValue( STATS_POST_RESPONSE );
+
+			try {
+				const { findDeclaredAction } = renderWithActionsHost(
+					<PostViewsWidget
+						attributes={ { reportParams: { ...WINDOW_PARAMS, preset: 'all-time' } } }
+					/>
+				);
+				await downloads.runAndSave( await findDeclaredAction( 'download-csv' ) );
+
+				expect( downloads.files[ 0 ].filename ).toBe( 'post-779-views-2026-07-01_2026-07-20.csv' );
+			} finally {
+				jest.useRealTimers();
+			}
+		} );
+
+		it( 'offers no download for a window without views', async () => {
+			mockApiFetch.mockResolvedValue( { data: [ [ '2026-06-25', 9 ] ] } );
+
+			const { declaredAction } = renderWithActionsHost(
+				<PostViewsWidget attributes={ { reportParams: WINDOW_PARAMS } } />
+			);
+			await expect( screen.findByTestId( 'metric-tabs-chart' ) ).resolves.toBeInTheDocument();
+
+			expect( declaredAction( 'download-csv' ) ).toBeUndefined();
+		} );
 	} );
 } );
