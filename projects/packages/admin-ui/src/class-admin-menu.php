@@ -1040,11 +1040,12 @@ class Admin_Menu {
 	/**
 	 * Enqueues WPDS design tokens so `var(--wpds-*)` values resolve at runtime.
 	 *
-	 * Kept for existing callers; new code should call `wp_enqueue_style( 'wp-theme' )` directly.
+	 * @deprecated since $$next-version$$ Call `wp_enqueue_style( 'wp-theme' )` directly.
 	 *
 	 * @return void
 	 */
 	public static function enqueue_design_tokens() {
+		_deprecated_function( __METHOD__, 'admin-ui-$$next-version$$', "wp_enqueue_style( 'wp-theme' )" );
 		wp_enqueue_style( 'wp-theme' );
 	}
 
