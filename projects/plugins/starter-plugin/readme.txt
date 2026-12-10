@@ -4,7 +4,7 @@ Tags: jetpack, stuff
 Requires at least: 7.1
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 0.11.0
+Stable tag: 0.12.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
