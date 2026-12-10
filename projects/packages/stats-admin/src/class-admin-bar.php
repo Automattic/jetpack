@@ -54,7 +54,7 @@ class Admin_Bar {
 	const SEVEN_DAY_CHART_FLAG = 'jetpack-stats-admin-bar-seven-day-chart';
 
 	/**
-	 * The 7-day chart node's meta key with its `days` and Traffic `url`, for clients that read the admin bar as data, like the omnibar.
+	 * Meta key on the 7-day chart node holding its `days` and Traffic `url`.
 	 *
 	 * Do not rename: the WordPress.com omnibar reads this literal key.
 	 *
