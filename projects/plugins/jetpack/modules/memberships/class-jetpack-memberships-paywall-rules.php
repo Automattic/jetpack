@@ -57,6 +57,7 @@ class Jetpack_Memberships_Paywall_Rules {
 		self::$prepared = array();
 		if ( class_exists( 'Jetpack_Memberships', false ) ) {
 			Jetpack_Memberships::clear_post_access_level_cache();
+			Jetpack_Memberships::clear_cache();
 		}
 	}
 
@@ -100,9 +101,11 @@ class Jetpack_Memberships_Paywall_Rules {
 			return null;
 		}
 
-		update_object_term_cache( array( $post_id ), 'post' );
 		$post_terms = array();
 		$used       = array_merge( ...array_map( 'array_keys', array_column( $rules, 'sets' ) ) );
+		if ( $used ) {
+			update_object_term_cache( array( $post_id ), 'post' );
+		}
 		foreach ( array_intersect_key( self::LISTS, array_flip( $used ) ) as $taxonomy ) {
 			$terms                   = get_object_term_cache( $post_id, $taxonomy );
 			$post_terms[ $taxonomy ] = is_array( $terms ) ? array_flip( wp_list_pluck( $terms, 'term_id' ) ) : array();
@@ -184,7 +187,7 @@ class Jetpack_Memberships_Paywall_Rules {
 					return self::invalid( $index, sprintf( __( '%s.mode must be "include" or "exclude".', 'jetpack' ), $key ) );
 				}
 				$terms = $list['terms'] ?? null;
-				if ( ! is_array( $terms ) || ! $terms || count( array_filter( $terms, 'is_numeric' ) ) !== count( $terms ) ) {
+				if ( ! is_array( $terms ) || ! $terms || count( array_filter( $terms, fn( $term ) => is_numeric( $term ) && (int) $term > 0 ) ) !== count( $terms ) ) {
 					/* translators: %s: "categories" or "tags", in English. */
 					return self::invalid( $index, sprintf( __( '%s.terms must list at least one term ID.', 'jetpack' ), $key ) );
 				}
