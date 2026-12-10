@@ -222,10 +222,9 @@ class Admin_Bar_Test extends Stats_TestCase {
 	 * @param mixed      $supplied  What the host filter returns.
 	 * @param array|null $expected  The visits the page carries, or null when it carries none.
 	 * @param bool       $host_mode Whether the host started only the 7-day chart, as Simple does.
-	 * @param bool|null  $fetches   Whether the page tells the browser to fetch the visits; null when it does whenever it carries none.
 	 */
 	#[DataProvider( 'host_visits_provider' )]
-	public function test_seven_day_chart_carries_the_visits_a_host_supplies_instead_of_the_endpoint( $supplied, $expected, $host_mode = false, $fetches = null ) {
+	public function test_seven_day_chart_carries_the_visits_a_host_supplies_instead_of_the_endpoint( $supplied, $expected, $host_mode = false ) {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
 		add_filter(
@@ -245,7 +244,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$config = (array) json_decode( substr( $inline, strlen( 'window.jetpackStatsAdminBar = ' ), -1 ), true );
 
 		$this->assertSame( $expected, $config['visits'] ?? null );
-		$this->assertSame( $fetches ?? null === $expected, isset( $config['restUrl'] ) );
+		$this->assertSame( ! $host_mode && null === $expected, isset( $config['restUrl'] ) );
 	}
 
 	/**
@@ -303,7 +302,6 @@ class Admin_Bar_Test extends Stats_TestCase {
 				),
 				null,
 				true,
-				false,
 			),
 		);
 	}

@@ -70,7 +70,7 @@ class Admin_Bar {
 	const SEVEN_DAY_CHART_DAYS = 7;
 
 	/**
-	 * Whether the host supplies the chart's visits, as WordPress.com Simple does, instead of the browser fetching them.
+	 * Whether init_seven_day_chart() started the chart, so the host supplies its visits instead of the browser fetching them.
 	 *
 	 * @var bool
 	 */
@@ -111,6 +111,8 @@ class Admin_Bar {
 
 	/**
 	 * Register only the 7-day chart, for hosts that draw their own 48-hour chart, like WordPress.com Simple.
+	 *
+	 * It stays off until the host supplies the visits on the `jetpack_stats_admin_bar_seven_day_visits` filter.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -172,12 +174,12 @@ class Admin_Bar {
 	}
 
 	/**
-	 * Whether the admin bar shows the 7-day chart instead of the 48-hour image.
+	 * Whether the admin bar uses the 7-day chart instead of the 48-hour image, whoever the user is.
 	 *
 	 * @return bool
 	 */
 	private static function use_seven_day_chart() {
-		// Where the host supplies the visits, wait for it to hook in, since it deploys separately.
+		// A host that started only this chart must supply its visits, since nothing else fetches them.
 		return Feature_Flags::is_enabled( self::SEVEN_DAY_CHART_FLAG )
 			&& ( ! self::$host_supplies_visits || has_filter( 'jetpack_stats_admin_bar_seven_day_visits' ) );
 	}
@@ -197,7 +199,7 @@ class Admin_Bar {
 	}
 
 	/**
-	 * Add the views chart styles to the admin bar stylesheet when the current user should see the chart.
+	 * Add the 7-day chart's script, or the 48-hour image styles, when the current user should see the chart.
 	 *
 	 * @return void
 	 */
