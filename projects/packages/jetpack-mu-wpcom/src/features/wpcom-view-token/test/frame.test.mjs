@@ -109,25 +109,37 @@ describe( 'frame.js', () => {
 	} );
 
 	it( 'keeps the token on a link to the site, without writing it into the page', () => {
-		const { window, assigned, click } = frame( { body: '<a id="link" href="/about/">About</a>' } );
+		const { window, assigned, click } = frame( {
+			body: '<a id="link" href="/about/">About</a><a id="index" href="/index.php?p=1">Post</a>',
+		} );
 		click( 'link' );
-		assert.deepEqual( assigned, [ `${ SITE }/about/?wpcom_view_token=${ TOKEN }` ] );
+		click( 'index' );
+		assert.deepEqual( assigned, [
+			`${ SITE }/about/?wpcom_view_token=${ TOKEN }`,
+			`${ SITE }/index.php?p=1&wpcom_view_token=${ TOKEN }`,
+		] );
 		assert.ok( ! window.document.documentElement.outerHTML.includes( TOKEN ) );
 	} );
 
-	it( 'hands the app a link to another site, to wp-admin or to a new tab, without the token', () => {
+	it( 'hands the app a link to another site, to wp-admin, to a PHP file or to a new tab, without the token', () => {
 		const { posted, assigned, receive, click } = frame( {
 			body:
 				`<a id="out" href="https://other.example/?wpcom_view_token=${ TOKEN }&to=${ TOKEN }">Out</a>` +
 				'<a id="admin" href="/wp-admin/">Admin</a>' +
+				'<a id="php" href="/wp-content/plugins/x/go.php">Plugin</a>' +
 				'<a id="tab" href="/about/" target="_blank">Tab</a>',
 		} );
 		receive( APP, { type: 'init' } );
-		[ 'out', 'admin', 'tab' ].forEach( click );
+		[ 'out', 'admin', 'php', 'tab' ].forEach( click );
 		assert.deepEqual( assigned, [] );
 		assert.deepEqual(
 			posted.filter( message => message.type === 'open-link' ).map( message => message.url ),
-			[ 'https://other.example/', `${ SITE }/wp-admin/`, `${ SITE }/about/` ]
+			[
+				'https://other.example/',
+				`${ SITE }/wp-admin/`,
+				`${ SITE }/wp-content/plugins/x/go.php`,
+				`${ SITE }/about/`,
+			]
 		);
 	} );
 

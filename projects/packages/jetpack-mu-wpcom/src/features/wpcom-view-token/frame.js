@@ -136,11 +136,13 @@
 		return;
 	}
 
-	const EXCLUDED_PATH =
-		/\/(wp-admin|wp-login\.php|wp-signup\.php|wp-activate\.php|xmlrpc\.php|wp-cron\.php|wp-json)(\/|$)/i;
+	// Admin, REST, and any PHP file but index.php, as View_Token_Request::is_excluded_path() decides.
+	const EXCLUDED_PATH = /\/(wp-admin|wp-json)(\/|$)|\.php(\/|$)/i;
 	const isExcludedUrl = url => {
 		try {
-			const normalized = decodeURIComponent( url.pathname ).replace( /\/{2,}/g, '/' );
+			const normalized = decodeURIComponent( url.pathname )
+				.replace( /\/{2,}/g, '/' )
+				.replace( /\/index\.php(?=\/|$)/gi, '' );
 			return EXCLUDED_PATH.test( normalized ) || url.searchParams.has( 'rest_route' );
 		} catch {
 			return true;

@@ -342,23 +342,14 @@ class View_Token_Request {
 	}
 
 	/**
-	 * Admin, login, signup, XML-RPC and cron paths.
-	 *
-	 * @param string $path URL path.
-	 * @return bool
-	 */
-	public static function is_admin_path( string $path ): bool {
-		return (bool) preg_match( '#/(wp-admin(/|$)|wp-login\.php|wp-signup\.php|wp-activate\.php|xmlrpc\.php|wp-cron\.php)#i', $path );
-	}
-
-	/**
-	 * Non-front-end paths (admin, login, XML-RPC, cron, REST) that tokens never open or carry onto.
+	 * Paths tokens never open or carry onto: admin, REST, and any PHP file but index.php, such as a plugin's endpoint.
 	 *
 	 * @param string $path Normalized URL path.
 	 * @return bool
 	 */
 	public static function is_excluded_path( string $path ): bool {
-		return self::is_admin_path( $path ) || (bool) preg_match( '#/wp-json(/|$)#i', $path );
+		$path = (string) preg_replace( '#/index\.php(?=/|$)#i', '', $path );
+		return (bool) preg_match( '#/(wp-admin|wp-json)(/|$)|\.php(/|$)#i', $path );
 	}
 
 	/**

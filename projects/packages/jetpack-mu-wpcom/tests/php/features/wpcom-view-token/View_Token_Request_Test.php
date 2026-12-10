@@ -460,6 +460,7 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 			'wp-admin, ///'  => array( '///wp-admin/index.php?wpcom_view_token=abc.def' ),
 			'wp-admin upper' => array( '/WP-ADMIN/?wpcom_view_token=abc.def' ),
 			'REST upper'     => array( '/WP-JSON/wp/v2/posts?wpcom_view_token=abc.def' ),
+			'plugin PHP'     => array( '/wp-content/plugins/x/go.php?wpcom_view_token=abc.def' ),
 		);
 	}
 
@@ -526,6 +527,8 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 			'wp-admin upper'      => array( '/WP-ADMIN/', '/WP-ADMIN/' ),
 			'REST'                => array( '/wp-json/wp/v2/posts', '/wp-json/wp/v2/posts' ),
 			'rest_route'          => array( '/?rest_route=/wp/v2/posts', '/?rest_route=/wp/v2/posts' ),
+			'plugin PHP'          => array( '/wp-content/plugins/x/go.php', '/wp-content/plugins/x/go.php' ),
+			'index.php'           => array( '/index.php/about/', '/index.php/about/?wpcom_view_token=abc.def' ),
 		);
 	}
 
