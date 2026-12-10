@@ -610,7 +610,7 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 			'scan, no source'  => array( 'protect-dashboard', false, 'scan-self-serve', '/wp-admin/admin.php?page=jetpack-protect&checkout=complete', null ),
 			'backup, has plan' => array( 'backup', true, null, null ),
 			'scan, has plan'   => array( 'protect-dashboard', true, null, null ),
-			'another feature'  => array( 'stats', false, null, null ),
+			'another feature'  => array( 'boost', false, null, null ),
 		);
 	}
 

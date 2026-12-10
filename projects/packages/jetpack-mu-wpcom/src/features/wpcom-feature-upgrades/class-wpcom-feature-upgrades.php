@@ -44,7 +44,7 @@ class WPCOM_Feature_Upgrades {
 	 *
 	 * @var string[]
 	 */
-	const UNSOLD_FEATURES = array( 'boost', 'crm' );
+	const UNSOLD_FEATURES = array( 'crm' );
 
 	/**
 	 * The slug the Monetize page's upgrade links pass to `jetpack_feature_upgrade`.
