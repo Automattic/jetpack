@@ -83,7 +83,8 @@ class View_Token {
 	 */
 	private static function decode( string $token, string $key, int $now ) {
 		// The library's clock and leeway are shared statics, so set them for this call only.
-		$saved         = array( JWT::$timestamp, JWT::$leeway );
+		$saved = array( JWT::$timestamp, JWT::$leeway );
+		// @phan-suppress-next-line PhanTypeMismatchProperty -- The library documents its clock as a string, but compares it as a number.
 		JWT::$timestamp = $now;
 		JWT::$leeway    = self::SKEW;
 		try {
