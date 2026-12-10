@@ -1,11 +1,11 @@
 /**
- * Form block for when the Forms module is off: only the "Activate Forms" placeholder, so the
- * full Forms editor bundle stays off the page (FORMS-833).
+ * Form block for when the Forms module is off: only the "Activate Forms" placeholder. The full
+ * Forms editor is fetched once the module is turned on (FORMS-833).
  */
-import apiFetch from '@wordpress/api-fetch';
 import { useBlockProps } from '@wordpress/block-editor';
 import { registerBlockType } from '@wordpress/blocks';
 import { Button, Placeholder } from '@wordpress/components';
+import { useDispatch } from '@wordpress/data';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import defaultAttributes from './attributes.ts';
@@ -14,6 +14,30 @@ import deprecated from './deprecated.jsx';
 import { icon } from './icon.jsx';
 import save from './save.jsx';
 
+// The jetpack-shared-stores modules store, by ID: importing it pulls a large barrel into this bundle.
+const MODULES_STORE = 'jetpack-modules';
+
+let fullEditorLoaded;
+
+/**
+ * Swap in the full Form block without a reload. Shared, so several placeholders load it once.
+ *
+ * @return {Promise<boolean>} Whether the full editor loaded.
+ */
+function loadFullEditor() {
+	fullEditorLoaded ??= import( /* webpackChunkName: "editor-full" */ './load-full-editor.js' )
+		.then( async ( { default: load } ) => {
+			await load();
+			return true;
+		} )
+		.catch( error => {
+			// eslint-disable-next-line no-console
+			console.error( error );
+			return false;
+		} );
+	return fullEditorLoaded;
+}
+
 /**
  * Placeholder that turns the Forms module on.
  *
@@ -21,66 +45,53 @@ import save from './save.jsx';
  */
 function InactiveFormEdit() {
 	const blockProps = useBlockProps();
+	const { updateJetpackModuleStatus } = useDispatch( MODULES_STORE );
 	const [ status, setStatus ] = useState( 'idle' );
 
 	const activate = async () => {
-		setStatus( 'activating' );
-		try {
-			await apiFetch( {
-				path: '/jetpack/v4/module/contact-form/active',
-				method: 'POST',
-				data: { active: true },
-			} );
-			setStatus( 'activated' );
-		} catch {
+		setStatus( 'loading' );
+		if ( ! ( await updateJetpackModuleStatus( { name: 'contact-form', active: true } ) ) ) {
 			setStatus( 'error' );
+			return;
+		}
+		// On success the block re-registers and this placeholder unmounts.
+		if ( ! ( await loadFullEditor() ) ) {
+			setStatus( 'reload' );
 		}
 	};
 
-	if ( status === 'activated' ) {
-		return (
-			<div { ...blockProps }>
-				<Placeholder
-					icon={ icon }
-					label={ __( 'Form', 'jetpack-forms' ) }
-					instructions={ __(
-						'Forms is on. Reload the editor to start building your form.',
-						'jetpack-forms'
-					) }
-				>
-					<Button variant="primary" onClick={ () => window.location.reload() }>
-						{ __( 'Reload editor', 'jetpack-forms' ) }
-					</Button>
-				</Placeholder>
-			</div>
-		);
-	}
-
 	// Separate variables, not a ternary of __() calls: minification merges those and breaks i18n extraction.
-	const errorText = __( 'Forms could not be activated. Please try again.', 'jetpack-forms' );
 	const nudgeText = __(
 		'You’ll need to activate the Forms feature to use this block.',
 		'jetpack-forms'
 	);
+	const errorText = __( 'Forms could not be activated. Please try again.', 'jetpack-forms' );
+	const reloadText = __(
+		'Forms is on. Reload the editor to start building your form.',
+		'jetpack-forms'
+	);
 	const activatingText = __( 'Activating Forms', 'jetpack-forms' );
 	const activateText = __( 'Activate Forms', 'jetpack-forms' );
-	const isActivating = status === 'activating';
+	const isBusy = status === 'loading';
+
+	const instructions = { error: errorText, reload: reloadText }[ status ] ?? nudgeText;
 
 	return (
 		<div { ...blockProps }>
 			<Placeholder
 				icon={ icon }
 				label={ __( 'Form', 'jetpack-forms' ) }
-				instructions={ status === 'error' ? errorText : nudgeText }
+				instructions={ instructions }
 			>
-				<Button
-					variant="secondary"
-					disabled={ isActivating }
-					isBusy={ isActivating }
-					onClick={ activate }
-				>
-					{ isActivating ? activatingText : activateText }
-				</Button>
+				{ status === 'reload' ? (
+					<Button variant="primary" onClick={ () => window.location.reload() }>
+						{ __( 'Reload editor', 'jetpack-forms' ) }
+					</Button>
+				) : (
+					<Button variant="secondary" disabled={ isBusy } isBusy={ isBusy } onClick={ activate }>
+						{ isBusy ? activatingText : activateText }
+					</Button>
+				) }
 			</Placeholder>
 		</div>
 	);

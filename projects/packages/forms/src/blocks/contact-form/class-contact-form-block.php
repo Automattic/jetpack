@@ -1180,8 +1180,12 @@ class Contact_Form_Block {
 			return;
 		}
 
-		// The Blocks module's editor script registers the Form block's category.
-		$dependencies = ( new Modules() )->is_active( 'blocks' ) ? array( 'jetpack-blocks-editor' ) : array();
+		// Shared stores: the modules store the placeholder activates Forms through. i18n loader: the
+		// full editor's lazy chunk translations. Blocks editor: the Form block's category.
+		$dependencies = array( Shared_Stores_Assets::SCRIPT_HANDLE, 'wp-jp-i18n-loader' );
+		if ( ( new Modules() )->is_active( 'blocks' ) ) {
+			$dependencies[] = 'jetpack-blocks-editor';
+		}
 
 		Assets::register_script(
 			'jp-forms-blocks-inactive',
