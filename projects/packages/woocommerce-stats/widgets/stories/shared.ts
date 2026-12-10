@@ -15,6 +15,7 @@ export {
 	forceWooReportStates,
 	registerWooReportMocks,
 	withMockedSite,
+	withRealToday,
 	WOO_REPORT_PATHS,
 } from './mocks/register-woo-report-mocks';
 export { storyReportParams } from './story-report-params';

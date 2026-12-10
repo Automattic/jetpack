@@ -2,6 +2,7 @@
  * External dependencies
  */
 import apiFetch from '@wordpress/api-fetch';
+import { date } from '@wordpress/date';
 /**
  * Internal dependencies
  */
@@ -133,6 +134,11 @@ const UNLIMITED_PLAN: WooReportMockPlan = 'paid';
 
 let mockPlan: WooReportMockPlan = UNLIMITED_PLAN;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Whether the mocked store's today is the site's real day, or the last day of the fixed windows.
+let mockFollowsRealDay = false;
+
 export type WooReportMockState = 'error' | 'error-retryable' | 'loading' | 'empty';
 
 export type WooReportPath = ( typeof WOO_REPORT_PATHS )[ keyof typeof WOO_REPORT_PATHS ];
@@ -149,6 +155,23 @@ const queryOf = ( requestPath: string ) =>
 // Matched at the end of the path, so forcing `coupons/` leaves `coupons/by-date` alone.
 const requestsPath = ( requestPath: string, fragment: string ) =>
 	requestPath.split( '?' )[ 0 ].endsWith( fragment );
+
+/**
+ * The first day a plan covers, counting its days of history back from the mocked store's today.
+ *
+ * @param {number} days - The days of history, today included.
+ * @return {string} The day, as `YYYY-MM-DD`.
+ */
+function firstPlanDay( days: number ): string {
+	if ( ! mockFollowsRealDay ) {
+		return storyReportParams( { days } ).from.slice( 0, 10 );
+	}
+
+	// The site's day, read from the settings the date controls count their presets from.
+	const today = Date.parse( date( 'Y-m-d' ) );
+
+	return new Date( today - ( days - 1 ) * DAY_MS ).toISOString().slice( 0, 10 );
+}
 
 /**
  * The refusal the mocked store's plan owes a request: a limited report, asked for a window that
@@ -169,7 +192,7 @@ function planRefusal( requestPath: string ): object | undefined {
 		return undefined;
 	}
 
-	const earliestDate = storyReportParams( { days } ).from.slice( 0, 10 );
+	const earliestDate = firstPlanDay( days );
 
 	if ( from.slice( 0, 10 ) >= earliestDate ) {
 		return undefined;
@@ -330,6 +353,33 @@ export function withMockedSite( { globals, viewMode }: MockedSiteContext ): () =
 	setWooReportMockPlan( isMockPlan( plan ) ? plan : null );
 
 	return () => setWooReportMockPlan( null );
+}
+
+/**
+ * Says which day the mocked store takes as today.
+ *
+ * @param {boolean} followsRealDay - The site's real day, or the last day of the fixed windows.
+ * @return {void}
+ */
+function setMockFollowsRealDay( followsRealDay: boolean ): void {
+	if ( followsRealDay === mockFollowsRealDay ) {
+		return;
+	}
+
+	mockFollowsRealDay = followsRealDay;
+	resetForcedStateQueries();
+}
+
+/**
+ * Story `beforeEach` for a story whose date controls pick the window: the mocked store's today is
+ * the site's real day there, where the other stories end their fixed windows on it.
+ *
+ * @return {Function} Cleanup restoring the last day of the fixed windows.
+ */
+export function withRealToday(): () => void {
+	setMockFollowsRealDay( true );
+
+	return () => setMockFollowsRealDay( false );
 }
 
 const MATCH_TIMEOUT_MS = 1000;
