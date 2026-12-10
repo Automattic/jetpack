@@ -79,6 +79,7 @@ All routes are registered under the `help-center` namespace (`/wp-json/help-cent
 - **Admin bar icon**: The `wp-admin` and `wp-admin-disconnected` variants add a Help Center icon to the WordPress admin bar with a notification dot SVG.
 - **Logged-out support**: On support sites, logged-out users see the Help Center.
 - **Disconnected fallback**: When the user is not connected via Jetpack, the Help Center icon links to `wordpress.com/help` instead of opening the in-app experience.
+- **Own window (feature flag `help-center-popup`, off by default)**: The Help Center opens in a small separate WordPress.com window (`wordpress.com/help?popup`) instead of in place. The page loads only the light `*-disconnected` bundle plus an inline script that opens the window from the admin bar icon and from `data-target="wpcom-help-center"` links, and exposes `window.helpCenterPopup` (`url`, `features`) so other bundles open the same window. The `jetpack_help_center_popup_url` filter changes the URL, for example to test against a development Calypso.
 
 ## Development
 

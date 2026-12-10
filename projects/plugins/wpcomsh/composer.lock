@@ -1291,10 +1291,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/help-center",
-                "reference": "0aed4815f4252e2477aa8fe5563ef1a0da120483"
+                "reference": "5cea8a47d848933d2f2746a03fd873c499624a8c"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
+                "automattic/jetpack-feature-flags": "@dev",
                 "automattic/jetpack-status": "@dev",
                 "php": ">=7.4"
             },

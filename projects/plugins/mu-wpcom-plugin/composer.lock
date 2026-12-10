@@ -1106,10 +1106,11 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/help-center",
-                "reference": "850496f169df4cfa1353b0f44d346911bb5fc3b2"
+                "reference": "3dc80847f6027ad97d255312f5cf7d0f558aba82"
             },
             "require": {
                 "automattic/jetpack-connection": "@dev",
+                "automattic/jetpack-feature-flags": "@dev",
                 "automattic/jetpack-status": "@dev",
                 "php": ">=7.4"
             },

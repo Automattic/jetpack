@@ -5,6 +5,7 @@
  * @package automattic/jetpack-help-center
  */
 
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Help_Center\Help_Center;
 use Automattic\Jetpack\Help_Center\WP_REST_Help_Center_Support_Activity;
 use Automattic\Jetpack\Help_Center\Wpcom_Request_Client;
@@ -54,6 +55,7 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 			remove_filter( $hook, $callback );
 		}
 		$this->temporary_filters = array();
+		Feature_Flags::reset();
 
 		delete_transient( $this->get_help_label_cache_key() );
 
@@ -368,6 +370,75 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 			return $wp_admin_bar->get_node( 'help-center' );
 		} finally {
 			$GLOBALS['current_screen'] = null;
+		}
+	}
+
+	/**
+	 * Turns on the flag that opens the Help Center in its own window.
+	 */
+	private function enable_popup(): void {
+		$this->add_temporary_filter( 'jetpack_feature_flag_enabled_' . Help_Center::POPUP_FLAG, '__return_true' );
+	}
+
+	public function test_init_registers_the_popup_flag_off_by_default() {
+		Help_Center::init();
+
+		$this->assertArrayHasKey( Help_Center::POPUP_FLAG, Feature_Flags::all() );
+		$this->assertFalse( Help_Center::get_instance()->opens_in_popup() );
+	}
+
+	public function test_admin_bar_help_node_links_to_the_help_page_by_default() {
+		$this->assertSame( 'https://wordpress.com/help?help-center=home', $this->render_help_center_admin_bar_node()->href );
+	}
+
+	public function test_admin_bar_help_node_links_to_the_popup_window_with_the_flag() {
+		$this->enable_popup();
+
+		$this->assertSame(
+			'https://wordpress.com/help?popup&siteId=' . get_current_blog_id(),
+			$this->render_help_center_admin_bar_node()->href
+		);
+	}
+
+	public function test_popup_flag_loads_the_light_bundle_and_opens_the_window_on_click() {
+		$this->enable_popup();
+		$this->add_temporary_filter(
+			'jetpack_help_center_popup_url',
+			static function () {
+				return 'https://example.org/help?popup';
+			}
+		);
+		set_transient(
+			'help-center-asset-wp-admin-disconnected.asset.json',
+			array(
+				'dependencies' => array(),
+				'version'      => 'test-version',
+			),
+			HOUR_IN_SECONDS
+		);
+
+		try {
+			set_current_screen( 'dashboard' );
+			$this->help_center->enqueue_wp_admin_scripts();
+
+			// The in-place app must not load: the window is the only Help Center.
+			$this->assertStringContainsString(
+				'help-center-wp-admin-disconnected.min.js',
+				wp_scripts()->registered['help-center']->src
+			);
+			$this->assertFalse( $this->help_center->opens_help_center_in_place() );
+
+			$inline = implode( '', (array) wp_scripts()->get_data( 'help-center', 'before' ) );
+			$this->assertStringContainsString( 'window.helpCenterPopup = {"url":"https://example.org/help?popup","features":"popup=yes,noopener,width=420,height=720"};', $inline );
+			$this->assertStringContainsString( 'window.open(', $inline );
+			$this->assertStringNotContainsString( 'helpCenterData', $inline );
+		} finally {
+			$GLOBALS['current_screen'] = null;
+			delete_transient( 'help-center-asset-wp-admin-disconnected.asset.json' );
+			wp_dequeue_script( 'help-center' );
+			wp_deregister_script( 'help-center' );
+			wp_dequeue_style( 'help-center-wp-admin-disconnected-style' );
+			wp_deregister_style( 'help-center-wp-admin-disconnected-style' );
 		}
 	}
 

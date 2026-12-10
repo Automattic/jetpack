@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\Help_Center;
 
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Status\Host;
 
 /**
@@ -33,6 +34,20 @@ class Help_Center {
 	 * @var string
 	 */
 	const GET_HELP_VARIATION = 'treatment';
+
+	/**
+	 * Feature flag that opens the Help Center in its own WordPress.com window instead of in place.
+	 *
+	 * @var string
+	 */
+	const POPUP_FLAG = 'help-center-popup';
+
+	/**
+	 * Window features of the Help Center's own window.
+	 *
+	 * @var string
+	 */
+	const POPUP_WINDOW_FEATURES = 'popup=yes,noopener,width=420,height=720';
 
 	/**
 	 * Class instance.
@@ -223,6 +238,8 @@ class Help_Center {
 	 * @return self|null
 	 */
 	public static function init( ?Wpcom_Request_Client $wpcom_request_client = null, ?string $new_interactions_bot_slug = null, ?string $new_logged_out_interactions_bot_slug = null ) {
+		self::register_feature_flags();
+
 		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
 
 		if ( str_contains( $request_uri, 'wp-content/plugins/gutenberg-core' ) || str_contains( $request_uri, 'preview=true' ) ) {
@@ -254,6 +271,22 @@ class Help_Center {
 		}
 
 		return self::$instance;
+	}
+
+	/**
+	 * Registers the package's feature flags.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function register_feature_flags() {
+		Feature_Flags::register(
+			self::POPUP_FLAG,
+			array(
+				'default'     => false,
+				'description' => 'Open the Help Center in its own WordPress.com window instead of in place.',
+				'owner'       => 'help-center',
+			)
+		);
 	}
 
 	/**
@@ -313,6 +346,8 @@ class Help_Center {
 				. '} );',
 				'before'
 			);
+		} elseif ( $this->opens_in_popup() ) {
+			wp_add_inline_script( 'help-center', $this->get_popup_inline_script(), 'before' );
 		}
 
 		wp_enqueue_style(
@@ -737,7 +772,86 @@ class Help_Center {
 	 * @return string
 	 */
 	public function get_help_center_url() {
+		if ( $this->opens_in_popup() ) {
+			return $this->get_popup_url();
+		}
+
 		return 'https://wordpress.com/help?help-center=home';
+	}
+
+	/**
+	 * Whether the Help Center opens in its own WordPress.com window instead of in place.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public function opens_in_popup() {
+		return ! $this->is_support_site && Feature_Flags::is_enabled( self::POPUP_FLAG );
+	}
+
+	/**
+	 * Returns the URL the Help Center's own window loads.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return string
+	 */
+	public function get_popup_url() {
+		$site = $this->get_current_site();
+		$url  = 'https://wordpress.com/help?popup';
+
+		if ( ! empty( $site['ID'] ) ) {
+			$url = add_query_arg( 'siteId', (int) $site['ID'], $url );
+		}
+
+		/**
+		 * Filters the URL the Help Center's own window loads.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param string $url The window's URL.
+		 */
+		return (string) apply_filters( 'jetpack_help_center_popup_url', $url );
+	}
+
+	/**
+	 * Script that opens the Help Center's own window from the admin bar and from support links.
+	 *
+	 * Also hands the window's URL to the bundles, which open it from their own entry points.
+	 *
+	 * @return string
+	 */
+	private function get_popup_inline_script() {
+		$config = wp_json_encode(
+			array(
+				'url'      => $this->get_popup_url(),
+				'features' => self::POPUP_WINDOW_FEATURES,
+			),
+			JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+		);
+
+		return 'window.helpCenterPopup = ' . $config . ';'
+			. "document.addEventListener( 'click', function ( event ) {"
+			. "var entry = event.target.closest( '#wp-admin-bar-help-center > .ab-item' );"
+			. "var doc = entry ? null : event.target.closest( 'a[data-target=\"wpcom-help-center\"]' );"
+			// A modified click keeps the browser's own behaviour, such as opening a tab.
+			. 'if ( ( ! entry && ! doc ) || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ) { return; }'
+			. 'event.preventDefault();'
+			. 'var popup = window.helpCenterPopup;'
+			. "var url = doc ? popup.url + ( popup.url.indexOf( '?' ) === -1 ? '?' : '&' ) + 'link=' + encodeURIComponent( doc.href ) : popup.url;"
+			. 'var left = Math.max( 0, window.screenX + window.outerWidth - 444 );'
+			. "window.open( url, '_blank', popup.features + ',left=' + left + ',top=' + ( window.screenY + 96 ) );"
+			. '} );';
+	}
+
+	/**
+	 * Whether the entry points lead to WordPress.com, so the page only needs the light bundle.
+	 *
+	 * @return bool
+	 */
+	private function links_out() {
+		return $this->opens_in_popup() || $this->is_jetpack_disconnected();
 	}
 
 	/**
@@ -746,7 +860,8 @@ class Help_Center {
 	 * @return bool
 	 */
 	public function opens_help_center_in_place() {
-		return ! $this->is_jetpack_disconnected()
+		return ! $this->opens_in_popup()
+			&& ! $this->is_jetpack_disconnected()
 			&& ! ( $this->is_loading_on_frontend() && ! $this->is_support_site );
 	}
 
@@ -771,7 +886,7 @@ class Help_Center {
 	 * Enqueue Help Center assets for the customizer.
 	 */
 	public function enqueue_customizer_scripts() {
-		if ( $this->is_jetpack_disconnected() ) {
+		if ( $this->links_out() ) {
 			$variant = 'wp-admin-disconnected';
 		} else {
 			$variant = 'customizer';
@@ -845,7 +960,7 @@ class Help_Center {
 			return null;
 		}
 
-		$suffix = $this->is_jetpack_disconnected() ? '-disconnected' : '';
+		$suffix = $this->links_out() ? '-disconnected' : '';
 
 		if ( $should_load_logged_out ) {
 			$variant = 'logged-out';
