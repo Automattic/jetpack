@@ -131,8 +131,12 @@ export function trackingOrigin( search: Record< string, unknown > | undefined ) 
 	};
 }
 
-// Page-wide, so a page that remounts while it loads, such as after a URL redirect, is one view.
-let lastView: string | null = null;
+// A page that remounts this soon after unmounting, as it does after a redirect while it loads, is
+// the same view; one left for longer, such as for Settings, is a new view on return.
+const REMOUNT_WINDOW_MS = 1000;
+
+// Page-wide, since a remount starts the hook afresh.
+let lastView: { key: string; leftAt: number | null } | null = null;
 
 /**
  * Forget the last recorded view. Test-only.
@@ -142,7 +146,8 @@ export function resetTrackedViewForTesting() {
 }
 
 /**
- * Record a view event when `viewKey` names a view other than the last one recorded on this page.
+ * Record a view event when `viewKey` names a new view: another key, or the same one shown again
+ * after being left.
  *
  * @param eventName  - The event.
  * @param viewKey    - What was viewed, e.g. the tab; null while nothing is shown yet.
@@ -159,11 +164,21 @@ export function useTrackView(
 
 	// Not keyed on the properties: a layout edit on the same tab is no new view.
 	useEffect( () => {
-		const view = viewKey === null ? null : `${ eventName }:${ viewKey }`;
-		if ( view === null || view === lastView ) {
+		if ( viewKey === null ) {
 			return;
 		}
+		const key = `${ eventName }:${ viewKey }`;
+		const isRemount =
+			lastView?.key === key &&
+			( lastView.leftAt === null || Date.now() - lastView.leftAt < REMOUNT_WINDOW_MS );
+		if ( ! isRemount ) {
+			trackEvent( eventName, latestProperties.current );
+		}
+		const view = { key, leftAt: null as number | null };
 		lastView = view;
-		trackEvent( eventName, latestProperties.current );
+
+		return () => {
+			view.leftAt = Date.now();
+		};
 	}, [ eventName, viewKey, trackEvent ] );
 }

@@ -58,13 +58,19 @@ describe( 'use-widget-tracking', () => {
 		expect( linkDestination( href ) ).toBe( destination );
 	} );
 
-	it( 'records a page that remounts while it loads as one view', () => {
+	it.each( [
+		[ 'records a page that remounts while it loads as one view', 999, 1 ],
+		[ 'records a page shown again after being left, such as for Settings, as a new view', 1000, 2 ],
+	] )( '%s', ( _, awayMs, views ) => {
+		jest.useFakeTimers();
 		const useTrackPostsView = () =>
 			useTrackView( 'jetpack_premium_analytics_page_view', 'posts', {} );
 		renderHook( useTrackPostsView ).unmount();
+		jest.advanceTimersByTime( awayMs );
 		renderHook( useTrackPostsView );
 
-		expect( recordEvent ).toHaveBeenCalledTimes( 1 );
+		expect( recordEvent ).toHaveBeenCalledTimes( views );
+		jest.useRealTimers();
 	} );
 
 	it( 'records a view once for each new key, never while the key is null', () => {
