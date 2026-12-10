@@ -190,9 +190,12 @@ export function LeaderboardChart( {
 			} ),
 		[ getOverflowEntry, withDrillDownTracking ]
 	);
-	// The chart draws the row links, so they are caught on their way up.
+	// The chart draws the row links, so they are caught on their way up; a middle click opens a tab.
 	const trackLinkClick = useCallback(
 		( event: MouseEvent< HTMLElement > ) => {
+			if ( event.type === 'auxclick' && event.button !== 1 ) {
+				return;
+			}
 			const link = ( event.target as Element ).closest?.( 'a[href]' ) as HTMLAnchorElement | null;
 			if ( link ) {
 				trackWidgetEvent( 'jetpack_premium_analytics_widget_link_click', {
@@ -216,6 +219,7 @@ export function LeaderboardChart( {
 			gap={ columns ? 'sm' : 'lg' }
 			className={ clsx( styles.container, columns && styles.hasColumns, className ) }
 			onClickCapture={ trackLinkClick }
+			onAuxClickCapture={ trackLinkClick }
 		>
 			{ columns && (
 				<div className={ styles.columns }>

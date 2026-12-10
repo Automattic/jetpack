@@ -76,12 +76,20 @@ describe( 'LeaderboardChart', () => {
 			</GlobalChartsProvider>
 		);
 
-		await user.click( screen.getByRole( 'link', { name: /Hello world/ } ) );
+		const link = screen.getByRole( 'link', { name: /Hello world/ } );
+		await user.click( link );
+		await user.pointer( [ { keys: '[MouseMiddle]', target: link } ] );
+		await user.pointer( [ { keys: '[MouseRight]', target: link } ] );
 		await user.click( screen.getByRole( 'button', { name: 'View Google' } ) );
 
 		const where = { widget_type: 'jpa/referrers', surface: 'dashboard', section: 'traffic' };
+		const linkClick = [
+			'jetpack_premium_analytics_widget_link_click',
+			{ ...where, destination: 'site' },
+		];
 		expect( recordEvent.mock.calls ).toEqual( [
-			[ 'jetpack_premium_analytics_widget_link_click', { ...where, destination: 'site' } ],
+			linkClick,
+			linkClick,
 			[ 'jetpack_premium_analytics_widget_drill_down', where ],
 		] );
 		expect( drillDown ).toHaveBeenCalledTimes( 1 );
