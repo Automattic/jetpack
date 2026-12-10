@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+Comment: Enqueue the wp-theme style directly on legacy admin pages instead of through Admin_Menu::enqueue_design_tokens().
+

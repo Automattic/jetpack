@@ -1128,11 +1128,12 @@ class Contact_Form_Block {
 			'../../../dist/blocks/editor.js',
 			__FILE__,
 			array(
-				'dependencies' => array( 'jetpack-blocks-editor' ),
-				'in_footer'    => true,
-				'textdomain'   => 'jetpack-forms',
-				'enqueue'      => true,
-				'css_path'     => '../../../dist/blocks/editor.css',
+				'dependencies'     => array( 'jetpack-blocks-editor' ),
+				'css_dependencies' => array( 'wp-theme' ),
+				'in_footer'        => true,
+				'textdomain'       => 'jetpack-forms',
+				'enqueue'          => true,
+				'css_path'         => '../../../dist/blocks/editor.css',
 			)
 		);
 

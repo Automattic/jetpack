@@ -473,7 +473,7 @@ class Admin_UI {
 	public static function enqueue_admin_scripts() {
 		// This callback is registered via `load-{$page_suffix}` in `enable_menu()`,
 		// so it only fires on the VideoPress admin page — no need to re-check the page here.
-		Admin_Menu::enqueue_design_tokens();
+		wp_enqueue_style( 'wp-theme' );
 
 		// Page-level shell stylesheet: scopes the shared `jetpack-admin-page-layout`
 		// mixin to the dashboard body so every route inherits the proper
