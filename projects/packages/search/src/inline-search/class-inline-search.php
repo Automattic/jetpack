@@ -121,6 +121,11 @@ class Inline_Search extends Classic_Search {
 
 		$this->do_search( $query );
 
+		if ( $query->is_404() ) {
+			do_action( 'jetpack_search_abort', 'search_refused_404', $query );
+			return array();
+		}
+
 		if ( ! is_array( $this->search_result ) ) {
 			do_action( 'jetpack_search_abort', 'no_search_results_array', $this->search_result );
 

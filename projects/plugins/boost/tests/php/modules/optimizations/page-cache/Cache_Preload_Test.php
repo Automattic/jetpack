@@ -94,6 +94,7 @@ class Cache_Preload_Test extends TestCase {
 			define( 'WP_CONTENT_DIR', '/tmp/wordpress/wp-content' );
 		}
 		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+		Functions\when( 'is_ssl' )->justReturn( false );
 
 		$urls = array( 'https://example.com', 'https://example.com/page' );
 

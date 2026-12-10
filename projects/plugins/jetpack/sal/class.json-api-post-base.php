@@ -266,7 +266,17 @@ abstract class SAL_Post {
 	 * @return array
 	 */
 	public function get_attachments_and_count() {
-		$attachments  = array();
+		$attachments = array();
+
+		// Content_Gate does not know the reader, so only the post's editors get a gated post's media here.
+		if (
+			class_exists( \Automattic\Jetpack\SEO\Content_Gate::class )
+			&& \Automattic\Jetpack\SEO\Content_Gate::is_gated( $this->post )
+			&& ! current_user_can( 'edit_post', $this->post->ID )
+		) {
+			return array( (object) $attachments, 0 );
+		}
+
 		$_attachments = new WP_Query(
 			array(
 				'post_parent'    => $this->post->ID,
@@ -429,7 +439,7 @@ abstract class SAL_Post {
 		if ( $publicize ) {
 			// get_post_meta(..., true) will return a string if the value was stored as a scalar or serialized, so we may need to unserialize.
 			if ( is_string( $publicize ) ) {
-				$maybe_array_publicize = maybe_unserialize( $publicize );
+				$maybe_array_publicize = $this->safe_maybe_unserialize( $publicize );
 				if ( ! is_array( $maybe_array_publicize ) ) {
 					$maybe_array_publicize = json_decode( $publicize, true );
 				}
@@ -442,18 +452,21 @@ abstract class SAL_Post {
 
 			if ( is_array( $publicize ) ) {
 				foreach ( $publicize as $service => $data ) {
+					if ( ! is_array( $data ) ) {
+						continue;
+					}
 					switch ( $service ) {
 						// @todo explore removing once Twitter is removed from Publicize.
 						case 'twitter':
 							foreach ( $data as $datum ) {
-								if ( isset( $datum['user_id'] ) && isset( $datum['post_id'] ) ) {
+								if ( is_array( $datum ) && isset( $datum['user_id'] ) && isset( $datum['post_id'] ) ) {
 									$publicize_urls[] = esc_url_raw( "https://twitter.com/{$datum['user_id']}/status/{$datum['post_id']}" );
 								}
 							}
 							break;
 						case 'fb':
 							foreach ( $data as $datum ) {
-								if ( isset( $datum['user_id'] ) && isset( $datum['post_id'] ) ) {
+								if ( is_array( $datum ) && isset( $datum['user_id'] ) && isset( $datum['post_id'] ) ) {
 									$publicize_urls[] = esc_url_raw( "https://www.facebook.com/permalink.php?story_fbid={$datum['post_id']}&id={$datum['user_id']}" );
 								}
 							}
@@ -1085,19 +1098,19 @@ abstract class SAL_Post {
 	}
 
 	/**
-	 * Temporary wrapper around maybe_unserialize() to catch exceptions thrown by unserialize().
+	 * Like maybe_unserialize(), but only stdClass may be instantiated; other objects decode as __PHP_Incomplete_Class.
 	 *
-	 * Can be removed after https://core.trac.wordpress.org/ticket/45895 lands in Core.
+	 * Deliberately duplicated in WPCOM_JSON_API_Post_Endpoint::unserialize_meta_value(), as WordPress.com loads each file on its own.
 	 *
-	 * @param  string $original Serialized string.
+	 * @param  mixed $original Possibly serialized value.
 	 *
-	 * @return string Unserialized string or original string if an exception was raised.
+	 * @return mixed Unserialized value, or the original value if it is not serialized.
 	 **/
 	protected function safe_maybe_unserialize( $original ) {
-		try {
-			return maybe_unserialize( $original );
-		} catch ( Exception $e ) {
+		if ( ! is_string( $original ) || ! is_serialized( $original ) ) {
 			return $original;
 		}
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged -- Only stdClass is allowed; @ matches maybe_unserialize().
+		return @unserialize( trim( $original ), array( 'allowed_classes' => array( 'stdClass' ) ) );
 	}
 }
