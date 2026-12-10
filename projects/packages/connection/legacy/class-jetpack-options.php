@@ -687,7 +687,6 @@ class Jetpack_Options {
 			'sharing-services',
 			'site_icon_temp_data',
 			'featured-content',
-			'site_logo',
 			'jetpack_dismissed_notices',
 			'jetpack-twitter-cards-site-tag',
 			'jetpack-sitemap-state',

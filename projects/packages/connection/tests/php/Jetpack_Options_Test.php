@@ -114,6 +114,14 @@ class Jetpack_Options_Test extends TestCase {
 	}
 
 	/**
+	 * site_logo belongs to WordPress core, so uninstall and reset must leave it in place.
+	 */
+	public function test_core_site_logo_is_excluded_from_wp_option_deletion() {
+		$this->assertNotContains( 'site_logo', \Jetpack_Options::get_all_wp_options() );
+		$this->assertNotContains( 'site_logo', \Jetpack_Options::get_options_for_reset()['wp_options'] );
+	}
+
+	/**
 	 * The anchor is on the external storage allowlist, so a registered provider answers for it.
 	 */
 	public function test_protected_owner_is_read_from_external_storage() {
