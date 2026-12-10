@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Error reporting: Stop logging failed requests that a browser extension reports a second time, and tag reports that have a browser extension in the stack.
