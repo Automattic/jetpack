@@ -260,6 +260,7 @@ function wpcom_marketplace_card_description_markup( $description, $plugin ) {
 
 	$installed = wpcom_marketplace_is_installed( $plugin );
 	$referral  = Marketplace_Catalog::is_referral( $plugin );
+	$included  = ! $installed && wpcom_marketplace_is_included( $plugin );
 
 	// Checkout installs everything a product needs, so its card says so rather than core's "required".
 	$requires_label = '';
@@ -269,13 +270,14 @@ function wpcom_marketplace_card_description_markup( $description, $plugin ) {
 
 	// The data attributes are what the tab's Tracks and kept details modals read off a card.
 	return sprintf(
-		'<span class="wpcom-marketplace-label">%s</span>%s<template class="wpcom-marketplace-strip" data-plugin="%s" data-saas="%s" data-installed="%s" data-needs-plan="%s"%s>%s</template>',
+		'<span class="wpcom-marketplace-label">%s</span>%s<template class="wpcom-marketplace-strip" data-plugin="%s" data-saas="%s" data-installed="%s" data-included="%s" data-needs-plan="%s"%s>%s</template>',
 		esc_html__( 'WordPress.com Marketplace', 'jetpack-mu-wpcom' ),
 		esc_html( wpcom_marketplace_card_description( $plugin ) ),
 		esc_attr( (string) ( $plugin['wpcom_product_slug'] ?? $plugin['slug'] ?? '' ) ),
 		$referral ? 'true' : 'false',
 		$installed ? 'true' : 'false',
-		! $installed && ! $referral && wpcom_marketplace_needs_plan() ? 'true' : 'false',
+		$included ? 'true' : 'false',
+		! $installed && ! $referral && ! $included && wpcom_marketplace_needs_plan() ? 'true' : 'false',
 		$requires_label,
 		wpcom_marketplace_card_strip( $plugin ) // Built from escaped parts.
 	);
@@ -408,7 +410,8 @@ function wpcom_marketplace_card_strip( array $plugin ) {
 }
 
 /**
- * Loads the card styles and the script that places each card's strip, on every Add Plugins tab.
+ * Loads the card styles, the script that places each card's strip, and the one behind an
+ * included product's Install button, on every Add Plugins tab.
  *
  * Search can start from any of them.
  *
@@ -428,5 +431,50 @@ function wpcom_marketplace_card_assets() {
 		array(),
 		(string) filemtime( __DIR__ . '/js/marketplace-cards.js' ),
 		true
+	);
+
+	/**
+	 * Filters the admin URL this site has once it has moved to Atomic.
+	 *
+	 * WordPress.com supplies it for a Simple site, because the move changes the address of a site
+	 * without a custom domain, and the old address does not lead to the new Add Plugins screen.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $admin_url Admin URL, with a trailing slash.
+	 */
+	$atomic_admin_url = (string) apply_filters( 'wpcom_marketplace_atomic_admin_url', site_url( 'wp-admin/', 'admin' ) );
+
+	/**
+	 * Filters the settings of the "One more step" modal, which WordPress.com shows before it moves a Simple site to Atomic.
+	 *
+	 * With them, an included product's Install button starts the move through that modal. Without
+	 * them, it starts the move at once.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array|null $move Settings for window.wpcomTransferModal, with `blogId` and `showModal`. Null for no modal.
+	 */
+	$move = apply_filters( 'wpcom_marketplace_transfer_modal', null );
+
+	// An included product's Install button can show up in any search, not only on the tab.
+	$handle = jetpack_mu_wpcom_enqueue_assets( 'wpcom-marketplace-included-install', array( 'js' ) );
+	wp_localize_script(
+		$handle,
+		'wpcomMarketplaceIncluded',
+		array(
+			// Not admin_url(): Simple rewrites this page's admin URLs to its own screen, and after the transfer the site has core's.
+			'atomicTabUrl' => add_query_arg( 'tab', WPCOM_MARKETPLACE_TAB, esc_url_raw( trailingslashit( $atomic_admin_url ) . 'plugin-install.php' ) ),
+			'move'         => is_array( $move ) ? $move : null,
+			'strings'      => array(
+				'installing'     => __( 'Installing…', 'jetpack-mu-wpcom' ),
+				'transferring'   => __( 'Setting up your site for this plugin. This can take a few minutes.', 'jetpack-mu-wpcom' ),
+				'error'          => __( 'The plugin could not be installed. Please try again.', 'jetpack-mu-wpcom' ),
+				'reload'         => __( 'The plugin is still being installed. Reload the page in a minute to see it.', 'jetpack-mu-wpcom' ),
+				'transferFailed' => __( 'Your site could not be set up for this plugin. Please try again.', 'jetpack-mu-wpcom' ),
+				'transferSlow'   => __( 'This is taking longer than expected. Check your Plugins page in a few minutes.', 'jetpack-mu-wpcom' ),
+				'progressTitle'  => __( 'Installing plugin', 'jetpack-mu-wpcom' ),
+			),
+		)
 	);
 }

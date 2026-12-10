@@ -28,6 +28,24 @@ class Embeds extends WP_REST_Controller {
 	const ROUTE = 'comments/embed';
 
 	/**
+	 * Embeds a comment may draw; the rest show as links.
+	 */
+	const PER_COMMENT = 2;
+
+	/**
+	 * Provider lookups one request may wait on, across every comment it draws. Past it, an embed
+	 * not yet cached shows as a link, and a later page view fetches it.
+	 */
+	const LOOKUPS_PER_REQUEST = 3;
+
+	/**
+	 * Provider lookups made in this request.
+	 *
+	 * @var int
+	 */
+	private static $lookups = 0;
+
+	/**
 	 * The instance registered without the WPCOM loader, which otherwise holds it.
 	 *
 	 * @var Embeds|null
@@ -188,10 +206,11 @@ class Embeds extends WP_REST_Controller {
 		$ttl   = (int) apply_filters( 'rest_oembed_ttl', DAY_IN_SECONDS, $lookup, $args );
 		$fresh = '' === $cached || ( is_object( $cached ) && (int) ( $cached->jetpack_comments_fetched ?? 0 ) > time() - $ttl );
 
-		if ( $fresh || ! $fetch ) {
+		if ( $fresh || ! $fetch || self::$lookups >= self::LOOKUPS_PER_REQUEST ) {
 			return $cached;
 		}
 
+		++self::$lookups;
 		$oembed = _wp_oembed_get_object();
 		$data   = $oembed->get_data( $lookup, $args );
 
@@ -468,11 +487,13 @@ class Embeds extends WP_REST_Controller {
 	 *
 	 * @param array     $block  Parsed embed block.
 	 * @param bool|null $render Null while saving; at render, whether the comment may show the embed.
+	 * @param int       $count  Embeds the comment has kept so far, counted up here.
 	 * @return array|null The block to keep, if any.
 	 */
-	public static function block( array $block, $render = null ) {
+	public static function block( array $block, $render = null, &$count = 0 ) {
 		$raw = isset( $block['attrs']['url'] ) && is_string( $block['attrs']['url'] ) ? $block['attrs']['url'] : '';
-		$url = self::trusted_url( $raw );
+		// Past the comment's limit the block is a link either way, so skip the provider check.
+		$url = false !== $render && $count >= self::PER_COMMENT ? false : self::trusted_url( $raw );
 
 		if ( ! $url ) {
 			$raw  = trim( html_entity_decode( $raw, ENT_QUOTES ) );
@@ -480,6 +501,10 @@ class Embeds extends WP_REST_Controller {
 			$text = $link ? '<a href="' . esc_url( $link ) . '" rel="nofollow ugc">' . esc_html( $link ) . '</a>' : esc_html( $raw );
 
 			return '' === $text ? null : Block_Editor::paragraph( $text );
+		}
+
+		if ( false !== $render ) {
+			++$count;
 		}
 
 		if ( null === $render ) {

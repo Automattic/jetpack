@@ -83,6 +83,28 @@ describe( 'trackMarketplaceTab', () => {
 		] );
 	} );
 
+	it( 'records a click on a tracked button, which the included install control is', () => {
+		const { events, click } = page();
+		const button = {
+			dataset: { wpcomMarketplaceTrack: 'included_install' },
+			closest: () => ( {
+				dataset: { plugin: 'woocommerce-bookings', saas: 'false', needsPlan: 'false' },
+			} ),
+		};
+
+		click( {
+			closest: ( selector: string ) =>
+				selector.split( ', ' ).includes( 'button[data-wpcom-marketplace-track]' ) ? button : null,
+		} );
+
+		assert.deepEqual( events.slice( 1 ), [
+			[
+				'wpcom_marketplace_tab_included_install_click',
+				{ plugin: 'woocommerce-bookings', is_saas_product: false, needs_plan_upgrade: false },
+			],
+		] );
+	} );
+
 	it( 'still records the view when the catalog could not be loaded', () => {
 		const events: unknown[] = [];
 		const doc = { querySelector: () => null } as unknown as Document;
@@ -113,10 +135,9 @@ describe( 'discoverClickEvent', () => {
 		classList: classes( 'wpcom-marketplace-card' ),
 		dataset: { plugin: 'gravityforms', needsPlan: 'true' },
 	};
-	const button = ( slug: string, className: string, href = '' ) => ( {
+	const button = ( slug: string, className: string ) => ( {
 		dataset: { slug },
 		classList: classes( className ),
-		getAttribute: () => href,
 	} );
 
 	const cases: [ string, Record< string, object >, unknown ][] = [
@@ -171,19 +192,27 @@ describe( 'discoverClickEvent', () => {
 			],
 		],
 		[
-			"a free plugin's Install Now on a Simple site, which leads to Calypso",
+			"a free plugin's Install Now on a Simple site",
 			{
 				'.wpcom-discover-section': section,
 				'.plugin-card': card,
-				'.plugin-action-buttons .button': button(
-					'akismet',
-					'button',
-					'https://wordpress.com/marketplace/plugin/akismet/install/example.com'
-				),
+				'.plugin-action-buttons .button': button( 'akismet', 'wpcom-plugin-install-now' ),
 			},
 			[
 				'wpcom_plugins_discover_plugin_click',
 				{ plugin: 'akismet', action: 'install', section: 'popular' },
+			],
+		],
+		[
+			'a button with no known class as other',
+			{
+				'.wpcom-discover-section': section,
+				'.plugin-card': card,
+				'.plugin-action-buttons .button': button( 'akismet', 'button' ),
+			},
+			[
+				'wpcom_plugins_discover_plugin_click',
+				{ plugin: 'akismet', action: 'other', section: 'popular' },
 			],
 		],
 	];

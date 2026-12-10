@@ -432,6 +432,10 @@ class Initializer_Test extends BaseTestCase {
 			current_user_can( 'edit_post_meta', $attachment_id, 'videopress_guid' ),
 			'An author must not be able to rewrite an existing guid mapping.'
 		);
+		$this->assertFalse(
+			current_user_can( 'edit_post_meta', $attachment_id, 'Videopress_guid' ),
+			'A key the database matches to videopress_guid must be refused too.'
+		);
 		$this->assertTrue(
 			current_user_can( 'add_post_meta', $attachment_id, 'unrelated_meta_key' ),
 			'Unrelated meta keys must keep their normal capability handling.'
@@ -445,6 +449,84 @@ class Initializer_Test extends BaseTestCase {
 		// does not consult capabilities, so uploads and transcoding still work.
 		update_post_meta( $attachment_id, 'videopress_guid', 'wRiTe123' );
 		$this->assertSame( 'wRiTe123', get_post_meta( $attachment_id, 'videopress_guid', true ) );
+	}
+
+	/**
+	 * Keys the database would match to videopress_guid are refused, at one query per key at most.
+	 *
+	 * @dataProvider provide_guid_meta_key_variants
+	 *
+	 * @param string      $meta_key Meta key being written; the answer is memoized, so no two rows share one.
+	 * @param string|null $db_equal The database's answer, or null for a failed comparison.
+	 * @param bool        $denied   Whether the write is refused.
+	 * @param int         $queries  Database queries expected for two checks of the key.
+	 */
+	#[DataProvider( 'provide_guid_meta_key_variants' )]
+	public function test_meta_keys_the_database_matches_to_the_guid_key_are_denied( $meta_key, $db_equal, $denied, $queries ) {
+		$count  = 0;
+		$answer = function ( $results ) use ( $db_equal, &$count ) {
+			++$count;
+			return null === $db_equal ? $results : array( (object) array( 'equal' => $db_equal ) );
+		};
+		add_filter( 'wordbless_wpdb_query_results', $answer );
+
+		$is_denied = array();
+		foreach ( array( 'first check', 'repeated check' ) as $check ) {
+			$caps                = VideoPress_Initializer::deny_guid_meta_key_variants( array( 'edit_posts' ), 'edit_post_meta', 1, array( 123, $meta_key ) );
+			$is_denied[ $check ] = in_array( 'do_not_allow', $caps, true );
+		}
+		remove_filter( 'wordbless_wpdb_query_results', $answer );
+
+		$this->assertSame(
+			array(
+				'first check'    => $denied,
+				'repeated check' => $denied,
+			),
+			$is_denied
+		);
+		$this->assertSame( $queries, $count );
+	}
+
+	/**
+	 * Meta keys with the database's answer for them.
+	 *
+	 * @return array
+	 */
+	public static function provide_guid_meta_key_variants() {
+		return array(
+			'letter case'                      => array( 'VideoPress_GUID', null, true, 0 ),
+			'trailing space'                   => array( 'videopress_guid ', null, true, 0 ),
+			'ignorable control character'      => array( "video\x01press_guid", null, true, 0 ),
+			'ASCII key the database keeps'     => array( '0', '0', false, 1 ),
+			'ASCII key the database folds'     => array( 'vydeopress_guid', '1', true, 1 ),
+			'non-ASCII key the database folds' => array( "v\u{00ED}deopress_guid", '1', true, 1 ),
+			'non-ASCII key the database keeps' => array( "vid\u{00E9}o_titre", '0', false, 1 ),
+			'failed comparison, non-ASCII key' => array( "\u{FF56}ideopress_guid", null, true, 1 ),
+			'failed comparison, ASCII key'     => array( 'videopress_status', null, false, 1 ),
+			'failed comparison, over-long key' => array( str_repeat( 'k', 256 ), null, true, 1 ),
+		);
+	}
+
+	/**
+	 * An answer is not reused for another postmeta table, whose collation can differ on a network.
+	 */
+	public function test_guid_meta_key_answer_is_remembered_per_postmeta_table() {
+		global $wpdb;
+		$count  = 0;
+		$answer = function () use ( &$count ) {
+			++$count;
+			return array( (object) array( 'equal' => '0' ) );
+		};
+		add_filter( 'wordbless_wpdb_query_results', $answer );
+
+		$table = $wpdb->postmeta;
+		VideoPress_Initializer::deny_guid_meta_key_variants( array(), 'edit_post_meta', 1, array( 123, 'key_checked_on_two_sites' ) );
+		$wpdb->postmeta = 'wp_2_postmeta';
+		VideoPress_Initializer::deny_guid_meta_key_variants( array(), 'edit_post_meta', 1, array( 123, 'key_checked_on_two_sites' ) );
+		$wpdb->postmeta = $table;
+		remove_filter( 'wordbless_wpdb_query_results', $answer );
+
+		$this->assertSame( 2, $count );
 	}
 
 	/**

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Coming Soon: Keep the debug bar's styles, so it no longer prints unstyled over the page.

@@ -1,0 +1,3 @@
+Significance: patch
+Type: changed
+Comment: Replace generated SVG data URI workarounds with native SVG imports without changing the artwork.

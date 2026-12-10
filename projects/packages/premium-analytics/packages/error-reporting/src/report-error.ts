@@ -2,6 +2,7 @@ import { getScriptData } from '@automattic/jetpack-script-data';
 import { isChunkLoadError, recoverFromChunkLoad } from './chunk-recovery';
 import { findDashboardFrame, namesDashboardOrigin } from './dashboard-frame';
 import { detectDomInterference } from './dom-interference';
+import { hasExtensionFrame, isRaisedInExtension } from './extension-frame';
 import { maskEmails } from './mask-emails';
 import { redactQuery, routePathname, stripUrlCredentials } from './redact-query';
 import type { DashboardFrame } from './dashboard-frame';
@@ -33,6 +34,10 @@ const PATH_QUERY = /\/[^\s'"()?#]*[?#][^\s'")]*/g;
 // extension is what separates one from a sentence that happens to end in a question mark.
 const FILE_QUERY = /[A-Za-z0-9_-]+\.[A-Za-z0-9]{1,8}[?#][^\s'")]*/g;
 
+// How Chrome, Firefox and Safari each word a request that got no response.
+const NETWORK_FAILURE =
+	/^(?:Failed to fetch|NetworkError when attempting to fetch resource\.?|Load failed)$/;
+
 interface ErrorProperties {
 	source: ReportSource;
 	version: string;
@@ -61,6 +66,9 @@ const seen = new Set< string >();
 let pageCount = 0;
 let stoppedHour: number | null = null;
 const warnedStatuses = new Set< number >();
+
+// A fetch wrapper can hand the rejection of our own request to a second promise nobody catches.
+const ownRequestFailures = new WeakSet< object >();
 
 /**
  * Clears the dedupe set, the page counter, the stop flag and the warned statuses.
@@ -273,10 +281,11 @@ function buildPayload(
 	const { search } = window.location;
 	const chunkLoad = isChunkLoadError( details.message, name );
 	const domInterference = detectDomInterference();
-	// Both mark an error that is not our bug, so a search on this feature can exclude them.
+	// Each marks an error that may not be our bug, so a search on this feature can exclude it.
 	const tags = [
 		...( chunkLoad ? [ 'chunk-load' ] : [] ),
 		...( domInterference ? [ 'dom-interference' ] : [] ),
+		...( hasExtensionFrame( stack ) ? [ 'browser-extension' ] : [] ),
 	];
 
 	return {
@@ -340,7 +349,36 @@ function send(
 			credentials: 'omit',
 		} )
 		.then( response => handleResponse( response, hour ) )
-		.catch( () => {} );
+		.catch( failure => {
+			if ( typeof failure === 'object' && failure !== null ) {
+				ownRequestFailures.add( failure );
+			}
+		} );
+}
+
+/**
+ * Whether a rejection is one our code already handled, surfaced again by a browser extension.
+ *
+ * @param error   - The thrown value.
+ * @param details - Its message, name and stack.
+ * @param source  - Where the error was caught.
+ * @return Whether to drop it.
+ */
+function isHandledElsewhere(
+	error: unknown,
+	details: ThrownDetails,
+	source: ReportSource
+): boolean {
+	if ( source !== 'unhandledrejection' ) {
+		return false;
+	}
+
+	if ( typeof error === 'object' && error !== null && ownRequestFailures.has( error ) ) {
+		return true;
+	}
+
+	// A request we left uncaught still reaches us from every reader without such an extension.
+	return NETWORK_FAILURE.test( details.message ) && isRaisedInExtension( details.stack );
 }
 
 /**
@@ -367,6 +405,10 @@ export function reportError(
 		}
 
 		const details = describeThrown( error );
+		if ( isHandledElsewhere( error, details, source ) ) {
+			return;
+		}
+
 		const frame = findDashboardFrame( details.stack, config.script_origins );
 		const chunkLoad = isChunkLoadError( details.message, details.name );
 

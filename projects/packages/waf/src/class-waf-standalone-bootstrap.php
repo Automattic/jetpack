@@ -143,6 +143,7 @@ class Waf_Standalone_Bootstrap {
 	 * @return string Absolute path to the bootstrap file.
 	 */
 	public function generate() {
+		Waf_Multisite::check_file_access();
 
 		$this->initialize_filesystem();
 

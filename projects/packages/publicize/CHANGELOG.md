@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.91.2] - 2026-12-09
+### Security
+- Scheduled shares: Check that the user can share to the connection before editing or deleting a scheduled share.
+
 ## [0.91.1] - 2026-12-07
 ### Fixed
 - Check media with no recorded file size against each network's limits, instead of asking to upload it again. [#55831]
@@ -1794,6 +1798,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Update package.json metadata.
 
+[0.91.2]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.1...v0.91.2
 [0.91.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.0...v0.91.1
 [0.91.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.90.1...v0.91.0
 [0.90.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.90.0...v0.90.1
