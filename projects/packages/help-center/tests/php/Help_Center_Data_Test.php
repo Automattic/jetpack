@@ -429,7 +429,7 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 			$this->assertFalse( $this->help_center->opens_help_center_in_place() );
 
 			$inline = implode( '', (array) wp_scripts()->get_data( 'help-center', 'before' ) );
-			$this->assertStringContainsString( 'window.helpCenterPopup = {"url":"https://example.org/help?popup","features":"popup=yes,noopener,width=420,height=720"};', $inline );
+			$this->assertStringContainsString( 'window.helpCenterPopup = {"url":"https://example.org/help?popup","features":"popup=yes,width=420,height=720","name":"wpcom-help-center"};', $inline );
 			$this->assertStringContainsString( 'window.open(', $inline );
 			$this->assertStringNotContainsString( 'helpCenterData', $inline );
 		} finally {

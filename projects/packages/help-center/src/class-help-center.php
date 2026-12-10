@@ -47,7 +47,14 @@ class Help_Center {
 	 *
 	 * @var string
 	 */
-	const POPUP_WINDOW_FEATURES = 'popup=yes,noopener,width=420,height=720';
+	const POPUP_WINDOW_FEATURES = 'popup=yes,width=420,height=720';
+
+	/**
+	 * Name of the Help Center's own window, which is how a later click finds it again.
+	 *
+	 * @var string
+	 */
+	const POPUP_WINDOW_NAME = 'wpcom-help-center';
 
 	/**
 	 * Class instance.
@@ -816,9 +823,9 @@ class Help_Center {
 	}
 
 	/**
-	 * Script that opens the Help Center's own window from the admin bar and from support links.
+	 * Script that opens the Help Center's own window, or focuses it when it is already open.
 	 *
-	 * Also hands the window's URL to the bundles, which open it from their own entry points.
+	 * It answers the admin bar and support links, and hands the window to the bundles for their own entry points.
 	 *
 	 * @return string
 	 */
@@ -827,6 +834,7 @@ class Help_Center {
 			array(
 				'url'      => $this->get_popup_url(),
 				'features' => self::POPUP_WINDOW_FEATURES,
+				'name'     => self::POPUP_WINDOW_NAME,
 			),
 			JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
 		);
@@ -837,11 +845,19 @@ class Help_Center {
 			. "var doc = entry ? null : event.target.closest( 'a[data-target=\"wpcom-help-center\"]' );"
 			// A modified click keeps the browser's own behaviour, such as opening a tab.
 			. 'if ( ( ! entry && ! doc ) || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ) { return; }'
-			. 'event.preventDefault();'
 			. 'var popup = window.helpCenterPopup;'
-			. "var url = doc ? popup.url + ( popup.url.indexOf( '?' ) === -1 ? '?' : '&' ) + 'link=' + encodeURIComponent( doc.href ) : popup.url;"
 			. 'var left = Math.max( 0, window.screenX + window.outerWidth - 444 );'
-			. "window.open( url, '_blank', popup.features + ',left=' + left + ',top=' + ( window.screenY + 96 ) );"
+			// An empty URL returns the window of that name without reloading it, or a blank new one.
+			. "var opened = window.open( '', popup.name, popup.features + ',left=' + left + ',top=' + ( window.screenY + 96 ) );"
+			// When the browser blocks the window, the link still opens the page in a tab.
+			. 'if ( ! opened ) { return; }'
+			. 'event.preventDefault();'
+			. 'var isBlank = false;'
+			// Another origin's location can't be read: the window already shows the Help Center.
+			. "try { isBlank = opened.location.href === 'about:blank'; } catch ( error ) {}"
+			. "if ( doc ) { opened.location.href = popup.url + ( popup.url.indexOf( '?' ) === -1 ? '?' : '&' ) + 'link=' + encodeURIComponent( doc.href ); }"
+			. 'else if ( isBlank ) { opened.location.href = popup.url; }'
+			. 'opened.focus();'
 			. '} );';
 	}
 
