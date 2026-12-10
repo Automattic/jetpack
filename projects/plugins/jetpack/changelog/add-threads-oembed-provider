@@ -1,0 +1,4 @@
+Significance: minor
+Type: enhancement
+
+Embeds: Add Threads as an oEmbed provider so Threads post URLs render as embeds.

@@ -86,7 +86,10 @@ const DISCOVER_CLICK_EVENTS = new Map( [
  * @return 'install', 'upgrade', 'activate', 'update' or 'other'.
  */
 function buttonAction( button: HTMLElement ): string {
-	if ( button.classList.contains( 'install-now' ) ) {
+	if (
+		button.classList.contains( 'install-now' ) ||
+		button.classList.contains( 'wpcom-plugin-install-now' )
+	) {
 		return 'install';
 	}
 	if ( button.classList.contains( 'wpcom-plugin-install-upgrade' ) ) {
@@ -98,8 +101,7 @@ function buttonAction( button: HTMLElement ): string {
 	if ( button.classList.contains( 'update-now' ) ) {
 		return 'update';
 	}
-	// The Simple screen's Install Now leads to Calypso's install page.
-	return button.getAttribute( 'href' )?.includes( '/marketplace/plugin/' ) ? 'install' : 'other';
+	return 'other';
 }
 
 /**
