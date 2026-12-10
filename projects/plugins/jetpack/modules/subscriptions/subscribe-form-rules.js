@@ -158,6 +158,10 @@
 			this.recordEvent( 'jetpack_subscribe_form_dismissed', { method } );
 		}
 
+		recordSubscribed() {
+			this.recordEvent( 'jetpack_subscribe_form_subscribed', {} );
+		}
+
 		/**
 		 * Record a Tracks event, where the site allows it. Logged-out readers get an anonymous ID from w.js.
 		 *

@@ -119,7 +119,7 @@ describe( 'Subscribe overlay', () => {
 		}
 	);
 
-	it( 'records when it is shown and dismissed, but not a subscription', () => {
+	it( 'records when it is shown, subscribed to and dismissed', () => {
 		const tracks = { blog_id: 1, platform: 'simple' };
 		loadOverlay( { delay: null, scroll: 10 }, tracks );
 		window.scrollY = 300;
@@ -133,6 +133,11 @@ describe( 'Subscribe overlay', () => {
 				'recordEvent',
 				'jetpack_subscribe_form_shown',
 				{ ...tracks, form: 'overlay', source: 'subscribe-overlay', trigger: 'scroll' },
+			],
+			[
+				'recordEvent',
+				'jetpack_subscribe_form_subscribed',
+				{ ...tracks, form: 'overlay', source: 'subscribe-overlay' },
 			],
 			[
 				'recordEvent',

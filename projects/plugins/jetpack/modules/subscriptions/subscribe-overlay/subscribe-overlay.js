@@ -47,7 +47,10 @@ domReady( function () {
 	// When the form is submitted, and next modal loads, it'll fire "subscription-modal-loaded" signalling that this form can be hidden.
 	const subscribeForm = overlay.querySelector( 'form' );
 	if ( subscribeForm ) {
-		subscribeForm.addEventListener( 'subscription-modal-loaded', closeOverlay );
+		subscribeForm.addEventListener( 'subscription-modal-loaded', () => {
+			closeOverlay();
+			formRules.recordSubscribed();
+		} );
 	}
 
 	function closeOverlayOnEscapeKeydown( event ) {
