@@ -220,10 +220,10 @@ class Admin_Bar_Test extends Stats_TestCase {
 	 * @dataProvider host_visits_provider
 	 *
 	 * @param mixed      $supplied What the host filter returns.
-	 * @param array|null $expected The visits the page carries, or null when it carries none.
+	 * @param array|null $expected The visits the page carries, or null when the chart does not show.
 	 */
 	#[DataProvider( 'host_visits_provider' )]
-	public function test_seven_day_chart_carries_the_visits_a_host_supplies_instead_of_the_endpoint( $supplied, $expected ) {
+	public function test_seven_day_only_chart_carries_the_visits_its_host_supplies( $supplied, $expected ) {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
 		add_filter(
@@ -233,16 +233,17 @@ class Admin_Bar_Test extends Stats_TestCase {
 			}
 		);
 
-		$this->admin_bar_inline_styles();
+		Admin_Bar::init_seven_day_chart();
+		do_action( 'admin_bar_init' );
 		$inline = implode( '', (array) wp_scripts()->get_data( Admin_Bar::SCRIPT_HANDLE, 'before' ) );
 		$config = (array) json_decode( substr( $inline, strlen( 'window.jetpackStatsAdminBar = ' ), -1 ), true );
 
 		$this->assertSame( $expected, $config['visits'] ?? null );
-		$this->assertSame( null === $expected, isset( $config['restUrl'] ) );
+		$this->assertArrayNotHasKey( 'restUrl', $config );
 	}
 
 	/**
-	 * Data provider for test_seven_day_chart_carries_the_visits_a_host_supplies_instead_of_the_endpoint.
+	 * Data provider for test_seven_day_only_chart_carries_the_visits_its_host_supplies.
 	 *
 	 * @return array
 	 */
@@ -371,6 +372,16 @@ class Admin_Bar_Test extends Stats_TestCase {
 	public function test_seven_day_chart_enqueues_its_script_with_the_visits_endpoint_instead_of_the_image_styles() {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
+		// Only a host that started the 7-day chart itself supplies the visits.
+		add_filter(
+			'jetpack_stats_admin_bar_seven_day_visits',
+			static function () {
+				return array(
+					'views'    => array( 1, 2, 3, 4, 5, 6, 7 ),
+					'visitors' => array( 1, 1, 2, 2, 3, 3, 4 ),
+				);
+			}
+		);
 
 		$styles = $this->admin_bar_inline_styles();
 
@@ -379,6 +390,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$inline = implode( '', (array) wp_scripts()->get_data( Admin_Bar::SCRIPT_HANDLE, 'before' ) );
 		$this->assertMatchesRegularExpression( '/^window\.jetpackStatsAdminBar = (\{.*\});$/', $inline );
 		$config = (array) json_decode( substr( $inline, strlen( 'window.jetpackStatsAdminBar = ' ), -1 ), true );
+		$this->assertArrayNotHasKey( 'visits', $config );
 		$this->assertSame( wp_create_nonce( 'wp_rest' ), $config['nonce'] );
 		$this->assertSame(
 			rest_url( 'jetpack/v4/stats-app/sites/999/stats/visits' ),

@@ -375,11 +375,16 @@ class Admin_Bar {
 	}
 
 	/**
-	 * The daily views and visitors a host supplies with the page, or null to let the browser fetch them.
+	 * The daily views and visitors a host that started only the 7-day chart supplies with the page, or null.
 	 *
 	 * @return array{views: int[], visitors: int[]}|null
 	 */
 	private static function get_preloaded_visits() {
+		// Other sites fetch the visits in the browser, so only a host's own start asks it.
+		if ( ! self::$host_supplies_visits ) {
+			return null;
+		}
+
 		$blog_id = get_current_blog_id();
 		if ( ! array_key_exists( $blog_id, self::$preloaded_visits ) ) {
 			self::$preloaded_visits[ $blog_id ] = self::read_host_visits();
@@ -395,15 +400,14 @@ class Admin_Bar {
 	 */
 	private static function read_host_visits() {
 		/**
-		 * Supply the 7-day chart's daily views and visitors, one value per day oldest first, so the browser does not fetch them.
+		 * Supply the 7-day chart's daily views and visitors, one value per day oldest first, for a host that started only that chart.
 		 *
 		 * WordPress.com Simple uses it, since its pages cannot reach the stats REST route.
-		 * Longer lists keep their last days; a short list or a negative or non-numeric count is ignored, and then a host that
-		 * started only the 7-day chart keeps its own.
+		 * Longer lists keep their last days; a short list or a negative or non-numeric count is ignored, and the host keeps its own chart.
 		 *
 		 * @since $$next-version$$
 		 *
-		 * @param array{views: int[], visitors: int[]}|null $visits Null to let the browser fetch them, unless the host started only the 7-day chart.
+		 * @param array{views: int[], visitors: int[]}|null $visits Null, which keeps the host's own chart.
 		 * @param int                                        $days   How many days the chart shows, ending today.
 		 */
 		$visits = apply_filters( 'jetpack_stats_admin_bar_seven_day_visits', null, self::SEVEN_DAY_CHART_DAYS );
