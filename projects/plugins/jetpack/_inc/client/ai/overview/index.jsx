@@ -1,7 +1,6 @@
 /**
  * Overview view: the opening column (connect actions and two skills), usage meter, activity log
- * and documentation links. Shown as the landing tab while the
- * internal-testing gate is on.
+ * and documentation links. The landing tab on every host.
  */
 
 import { AiIcon, getRedirectUrl } from '@automattic/jetpack-components';
