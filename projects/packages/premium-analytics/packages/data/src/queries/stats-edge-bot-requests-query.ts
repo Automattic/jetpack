@@ -10,7 +10,6 @@ import {
 	EDGE_RAW_MAX_DAYS,
 	EDGE_ROLLUP_MAX_DAYS,
 	edgeCompanyFilter,
-	edgeTable,
 	edgeWindow,
 	type EdgeScopeParams,
 } from './edge-window';
@@ -97,7 +96,7 @@ export function isEdgeBotRequestsRangeTooLong( params: StatsEdgeBotRequestsParam
 /**
  * Requests the edge saw per day or hour, split by who sent them, for the site or for one page.
  *
- * Hours exist only in the raw table; days read whichever one has rows for the window.
+ * The endpoint picks the table and has every day up to today; hours cover at most 30 days.
  *
  * @param params - The report window and bucket size, and the page's path when it is scoped to one.
  * @return The query options.
@@ -118,7 +117,6 @@ export const statsEdgeBotRequestsQuery = (
 			start: bounds?.start,
 			end: bounds?.end,
 			granularity,
-			table: granularity === 'hour' ? 'raw' : bounds && edgeTable( bounds.start, bounds.end ),
 			timezone: params.timezone,
 			...( params.url ? { urls: [ params.url ] } : {} ),
 			...edgeCompanyFilter( params ),

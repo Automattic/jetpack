@@ -3,7 +3,6 @@
  */
 import {
 	edgeCompanyFilter,
-	edgeTable,
 	edgeWindow,
 	isEdgeWindowTooLong,
 	type EdgeScopeParams,
@@ -33,7 +32,6 @@ export const statsBotActivityQuery = (
 			template: 'bot-activity',
 			start,
 			end,
-			table: start && end ? edgeTable( start, end ) : undefined,
 			...( params.url ? { url: params.url } : {} ),
 			...edgeCompanyFilter( params ),
 		},

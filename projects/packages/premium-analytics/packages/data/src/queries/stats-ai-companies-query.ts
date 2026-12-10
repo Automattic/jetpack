@@ -1,7 +1,7 @@
 /**
  * Internal dependencies
  */
-import { edgeTable, edgeWindow, isEdgeWindowTooLong, type EdgeScopeParams } from './edge-window';
+import { edgeWindow, isEdgeWindowTooLong, type EdgeScopeParams } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 
 /** The template's most companies; past it the rest come summed, with no company to open. */
@@ -26,7 +26,6 @@ export const statsAiCompaniesQuery = (
 			template: 'ai-companies',
 			start,
 			end,
-			table: start && end ? edgeTable( start, end ) : undefined,
 			limit: AI_COMPANIES_LIMIT,
 			...( params.url ? { url: params.url } : {} ),
 		},

@@ -2,7 +2,6 @@
  * Internal dependencies
  */
 import { mergeStatsBotActivityComparisonRows } from '../processing/stats';
-import { withEdgeComparisonWindow } from '../queries/edge-window';
 import { statsBotActivityQuery } from '../queries/stats-bot-activity-query';
 import { useEdgeScope, withEdgeScope } from './use-edge-scope';
 import { useStatsReport } from './use-stats-report';
@@ -19,7 +18,7 @@ export function useStatsBotActivity( params: ReportParams, options?: UseStatsOpt
 		StatsReportParams,
 		StatsBotActivityReport,
 		StatsBotActivityComparisonGroup
-	>( statsBotActivityQuery, withEdgeComparisonWindow( scope.params ), 'bot-activity', {
+	>( statsBotActivityQuery, scope.params, 'bot-activity', {
 		...options,
 		enabled: options?.enabled !== false && scope.isReady,
 		mergeComparisonRows: mergeStatsBotActivityComparisonRows,
