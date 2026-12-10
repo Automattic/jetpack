@@ -74,16 +74,13 @@ async function addMissingAssets( fetched ) {
 }
 
 /**
- * The editor canvas iframe copies block styles from the admin page only when it mounts. Mirror
- * its test (does the sheet style blocks?) for the stylesheets added since.
+ * Give editor canvases the added stylesheets that style blocks, the test a canvas applies to admin
+ * styles. A canvas collects those once per page load, so this covers the current canvas and any
+ * mounted later, such as the one "Edit Form" opens.
  *
  * @param {HTMLLinkElement[]} stylesheets - Stylesheets added to this document.
  */
-async function copyStylesIntoEditorCanvas( stylesheets ) {
-	const canvas = document.querySelector( 'iframe[name="editor-canvas"]' )?.contentDocument;
-	if ( ! canvas ) {
-		return;
-	}
+async function addStylesToEditorCanvases( stylesheets ) {
 	await Promise.all(
 		stylesheets.map(
 			link =>
@@ -94,21 +91,48 @@ async function copyStylesIntoEditorCanvas( stylesheets ) {
 				} )
 		)
 	);
-	stylesheets.forEach( link => {
-		let rules;
+	const blockStyles = stylesheets.filter( link => {
 		try {
-			rules = [ ...( link.sheet?.cssRules ?? [] ) ];
+			return [ ...( link.sheet?.cssRules ?? [] ) ].some(
+				( { selectorText } ) =>
+					selectorText?.includes( '.wp-block' ) ||
+					selectorText?.includes( '.editor-styles-wrapper' )
+			);
 		} catch {
-			return;
-		}
-		const stylesBlocks = rules.some(
-			( { selectorText } ) =>
-				selectorText?.includes( '.wp-block' ) || selectorText?.includes( '.editor-styles-wrapper' )
-		);
-		if ( stylesBlocks && ! canvas.getElementById( link.id ) ) {
-			canvas.head.appendChild( link.cloneNode() );
+			return false;
 		}
 	} );
+	if ( ! blockStyles.length ) {
+		return;
+	}
+
+	const addTo = iframe => {
+		const head = iframe.contentDocument?.head;
+		blockStyles.forEach( link => {
+			if ( head && ! head.ownerDocument.getElementById( link.id ) ) {
+				head.appendChild( link.cloneNode() );
+			}
+		} );
+	};
+	// A canvas's document is replaced when its source loads, so add the styles again then.
+	const watch = iframe => {
+		addTo( iframe );
+		iframe.addEventListener( 'load', () => addTo( iframe ) );
+	};
+	const selector = 'iframe[name="editor-canvas"]';
+	document.querySelectorAll( selector ).forEach( watch );
+	new window.MutationObserver( records =>
+		records.forEach( ( { addedNodes } ) =>
+			addedNodes.forEach( node => {
+				if ( node.nodeType !== window.Node.ELEMENT_NODE ) {
+					return;
+				}
+				( node.matches( selector ) ? [ node ] : node.querySelectorAll( selector ) ).forEach(
+					watch
+				);
+			} )
+		)
+	).observe( document.body, { childList: true, subtree: true } );
 }
 
 /**
@@ -148,7 +172,7 @@ export default async function loadFullEditor( restorePlaceholder ) {
 		}
 		return false;
 	}
-	await copyStylesIntoEditorCanvas( stylesheets );
+	await addStylesToEditorCanvases( stylesheets );
 
 	// Fields already in the post were parsed as core/missing while their blocks were unregistered.
 	// Not replaceBlock(): right after re-registering the type it silently changes nothing.
