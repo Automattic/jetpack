@@ -224,7 +224,8 @@ class Social_Admin_Page {
 	 */
 	public function admin_init() {
 		if ( ! Publicize_Setup::should_load() ) {
-			$reason = ( new Status() )->is_private_site() ? 'private' : 'disabled';
+			$is_wpcom_private_site = ( new Host() )->is_wpcom_platform() && ( new Status() )->is_private_site();
+			$reason                = $is_wpcom_private_site ? 'private' : 'disabled';
 			add_filter(
 				'jetpack_admin_js_script_data',
 				static function ( $data ) use ( $reason ) {

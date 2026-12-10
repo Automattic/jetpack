@@ -230,13 +230,13 @@ class Social_Admin_Page_Test extends BaseTestCase {
 	}
 
 	/**
-	 * @return array[] Host and privacy states that prevent Publicize from loading.
+	 * @return array[] Host, privacy state, and expected reason for unavailable dashboards.
 	 */
 	public static function provide_unavailable_sites() {
 		return array(
-			'private Simple' => array( 'simple', true ),
-			'private Atomic' => array( 'atomic', true ),
-			'filter only'    => array( 'self-hosted', false ),
+			'private Atomic'                  => array( true, true, 'private' ),
+			'public self-hosted with filter'  => array( false, false, 'disabled' ),
+			'private self-hosted with filter' => array( false, true, 'disabled' ),
 		);
 	}
 
@@ -245,22 +245,21 @@ class Social_Admin_Page_Test extends BaseTestCase {
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 *
-	 * @param string $host       Hosting platform.
-	 * @param bool   $is_private Whether the site is private.
+	 * @param bool   $is_atomic       Whether the site is hosted on WordPress.com Atomic.
+	 * @param bool   $is_private      Whether the site is private.
+	 * @param string $expected_reason Expected dashboard unavailability reason.
 	 */
 	#[DataProvider( 'provide_unavailable_sites' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_unavailable_site_loads_the_dashboard_with_an_unavailability_reason( $host, $is_private ) {
+	public function test_unavailable_site_loads_the_dashboard_with_an_unavailability_reason( $is_atomic, $is_private, $expected_reason ) {
 		define( 'JETPACK_SOCIAL_PLUGIN_DIR', __DIR__ );
 		$build_index = __DIR__ . '/files/build-entry/build.php';
 		$this->set_wp_build_index( $build_index );
 		set_current_screen( 'jetpack_page_jetpack-social' );
 		$_GET['page'] = 'jetpack-social';
 
-		if ( 'simple' === $host ) {
-			Constants::set_constant( 'IS_WPCOM', true );
-		} elseif ( 'atomic' === $host ) {
+		if ( $is_atomic ) {
 			Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
 			Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
 			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', __FILE__ );
@@ -279,7 +278,7 @@ class Social_Admin_Page_Test extends BaseTestCase {
 
 		$this->assertContains( $build_index, get_included_files() );
 		$this->assertArrayNotHasKey( 'jetpack-social', $page->add_admin_shell_member( array() ) );
-		$this->assertSame( $is_private ? 'private' : 'disabled', $data['socialDashboardUnavailable'] ?? null );
+		$this->assertSame( $expected_reason, $data['socialDashboardUnavailable'] ?? null );
 	}
 
 	public function test_alias_screen_id_round_trip() {

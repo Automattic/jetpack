@@ -1,16 +1,18 @@
 import { getScriptData } from '@automattic/jetpack-script-data';
 import { loadI18nCatalogs } from '@automattic/jetpack-wp-build-polyfills/src/js/load-i18n-catalogs';
 import apiFetch from '@wordpress/api-fetch';
+import type { SocialScriptData } from '../../../_inc/types';
 
 /**
  * Fetch `JetpackScriptData.social` when the page didn't print it, as when the admin shell opens Social on another dashboard's page.
  */
 async function loadSocialScriptData(): Promise< void > {
 	const scriptData = getScriptData();
+	// Other Jetpack pages print `social` as `[]`, so check for a key Social always has.
 	if ( ! scriptData || scriptData.socialDashboardUnavailable || scriptData.social?.api_paths ) {
 		return;
 	}
-	scriptData.social = await apiFetch( {
+	scriptData.social = await apiFetch< SocialScriptData >( {
 		path: '/wpcom/v2/publicize/script-data',
 	} );
 }
