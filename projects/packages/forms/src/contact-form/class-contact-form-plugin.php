@@ -2529,19 +2529,20 @@ class Contact_Form_Plugin {
 	 * @return array<string, string>
 	 */
 	private static function get_akismet_request_server_vars() {
-		if ( class_exists( 'Akismet' ) && method_exists( 'Akismet', 'get_request_server_vars' ) ) {
+		if ( method_exists( 'Akismet', 'get_request_server_vars' ) ) {
 			// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Added in Akismet 5.8; remove once the Akismet stubs are regenerated from 5.8.
 			return \Akismet::get_request_server_vars();
 		}
 
-		// Akismet < 5.8: the original denylist; cookies and credentials never go, UA and referrer are sent separately.
+		// Akismet < 5.8: these keys and HTTP_* headers, minus cookies, credentials, and the UA and referrer sent separately.
+		$keep = array( 'REMOTE_ADDR', 'REQUEST_URI', 'DOCUMENT_URI' );
 		$skip = array( 'HTTP_COOKIE', 'HTTP_COOKIE2', 'HTTP_USER_AGENT', 'HTTP_REFERER', 'HTTP_AUTHORIZATION', 'HTTP_PROXY_AUTHORIZATION' );
 		$vars = array();
 		foreach ( $_SERVER as $key => $value ) {
 			if ( ! is_string( $value ) || in_array( $key, $skip, true ) ) {
 				continue;
 			}
-			if ( in_array( $key, array( 'REMOTE_ADDR', 'REQUEST_URI', 'DOCUMENT_URI' ), true ) || str_starts_with( $key, 'HTTP_' ) ) {
+			if ( in_array( $key, $keep, true ) || str_starts_with( $key, 'HTTP_' ) ) {
 				$vars[ $key ] = $value;
 			}
 		}
