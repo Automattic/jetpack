@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Send Akismet only the request headers it needs for spam checks, never credentials or cookies.

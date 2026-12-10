@@ -2590,6 +2590,35 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Test that prepare_for_akismet never sends cookies or credentials.
+	 */
+	public function test_prepare_for_akismet_omits_cookies_and_credentials() {
+		$server  = $_SERVER;
+		$_SERVER = array_merge(
+			$_SERVER,
+			array(
+				'HTTP_X_FORWARDED_FOR' => '203.0.113.1',
+				'REQUEST_URI'          => '/contact/',
+				'HTTP_AUTHORIZATION'   => 'Bearer secret',
+				'HTTP_COOKIE'          => 'wordpress_logged_in=secret',
+				'PHP_AUTH_PW'          => 'secret',
+			)
+		);
+
+		try {
+			$result = Contact_Form_Plugin::init()->prepare_for_akismet( array( 'comment_content' => 'Hello' ) );
+		} finally {
+			$_SERVER = $server;
+		}
+
+		$this->assertSame( '203.0.113.1', $result['HTTP_X_FORWARDED_FOR'] );
+		$this->assertSame( '/contact/', $result['REQUEST_URI'] );
+		$this->assertNotContains( 'secret', $result );
+		$this->assertNotContains( 'Bearer secret', $result );
+		$this->assertNotContains( 'wordpress_logged_in=secret', $result );
+	}
+
+	/**
 	 * Test that the block editor is disabled for the feedback post type.
 	 */
 	public function test_use_block_editor_for_post_type_feedback() {
