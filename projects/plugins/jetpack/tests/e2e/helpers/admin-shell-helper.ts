@@ -62,6 +62,15 @@ export const MEMBERS: Member[] = [
 		// Needs the Boost plugin.
 		optional: true,
 	},
+	{
+		slug: 'jetpack-monetize',
+		mountId: 'jetpack-monetize-dashboard-wp-admin-app',
+		title: 'Monetize',
+		heading: 'Monetize',
+		landing: /^\?page=jetpack-monetize$/,
+		// Needs the `jetpack-monetize-dashboard` feature flag, and the monetize module on.
+		optional: true,
+	},
 ];
 
 export const member = ( slug: string ): Member => {

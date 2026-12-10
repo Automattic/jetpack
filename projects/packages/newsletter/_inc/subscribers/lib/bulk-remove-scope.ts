@@ -20,6 +20,7 @@ export function describeFilter( filter: SubscribersFilter | string ): string | n
 		reader_subscriber: [ status, __( 'Not subscribed', 'jetpack-newsletter' ) ],
 		unconfirmed_subscriber: [ status, __( 'Not confirmed', 'jetpack-newsletter' ) ],
 		blocked_subscriber: [ status, __( 'Not sending (any reason)', 'jetpack-newsletter' ) ],
+		imported: [ __( 'Source', 'jetpack-newsletter' ), __( 'Imported', 'jetpack-newsletter' ) ],
 	};
 	const label = labels[ filter ];
 	if ( ! label ) {

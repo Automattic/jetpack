@@ -615,7 +615,9 @@ class Manager {
 			array( 'body' => $body === null ? $this->raw_post_data : $body )
 		);
 
-		$signature_details['url'] = $jetpack_signature->current_request_url;
+		if ( null !== $jetpack_signature->current_request_url ) {
+			$signature_details['url'] = $jetpack_signature->current_request_url;
+		}
 
 		// This path currently can't ever be true, unless a new path is added resulting
 		// in $signature 'false', null or an empty string. Leaving for additional security.

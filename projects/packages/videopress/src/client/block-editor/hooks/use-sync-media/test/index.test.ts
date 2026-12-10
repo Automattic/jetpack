@@ -82,6 +82,8 @@ const baseAttributes: VideoBlockAttributes = {
 	tracks: [],
 };
 
+const loadedVideoData = { guid: 'guid123', post_id: 123, description: '' };
+
 /**
  * Find the setAttributes call that wrote a `tracks` value, if any.
  *
@@ -94,27 +96,69 @@ function findTracksCall( setAttributes: jest.MockedFunction< VideoBlockSetAttrib
 	);
 }
 
+type EditAndSaveOptions = {
+	attributes?: VideoBlockAttributes;
+	edit?: VideoBlockAttributes;
+	attributesAtSave?: VideoBlockAttributes;
+	videoDataAtSave?: object;
+};
+
 /**
- * Render the hook through a save transition so the block-attributes => media
- * sync effect fires with `isOverwriteChapterAllowed` already settled to true.
+ * Mount the hook, enter `edit` through the block's own controls, then save the post.
  *
- * @return {object} The renderHook result and the setAttributes spy.
+ * @param {EditAndSaveOptions} options                  - Options.
+ * @param {object}             options.attributes       - Attributes at mount.
+ * @param {object}             options.edit             - Values entered through setAttributesToSync.
+ * @param {object}             options.attributesAtSave - Attributes during the save.
+ * @param {object}             options.videoDataAtSave  - useVideoData result during the save.
+ * @return {object} The renderHook result, the setAttributes spy, and `save` to save again.
+ */
+function editAndSave( {
+	attributes = baseAttributes,
+	edit = {},
+	attributesAtSave = { ...attributes, ...edit },
+	videoDataAtSave,
+}: EditAndSaveOptions = {} ) {
+	const setAttributes = jest.fn() as jest.MockedFunction< VideoBlockSetAttributesProps >;
+	const utils = renderHook( ( { attrs } ) => useSyncMedia( attrs, setAttributes ), {
+		initialProps: { attrs: attributes },
+	} );
+
+	act( () => utils.result.current.setAttributesToSync( edit ) );
+
+	if ( videoDataAtSave ) {
+		mockUseVideoData.mockReturnValue( videoDataAtSave );
+	}
+
+	const save = () => {
+		mockUseSelect.mockReturnValue( true );
+		utils.rerender( { attrs: attributesAtSave } );
+		mockUseSelect.mockReturnValue( false );
+		utils.rerender( { attrs: attributesAtSave } );
+	};
+	save();
+
+	return { ...utils, setAttributes, save };
+}
+
+/**
+ * Let the sync request and its follow-up state updates settle.
+ *
+ * @return {Promise} Resolves once pending promises have run.
+ */
+function settle() {
+	return act( async () => {
+		await new Promise( resolve => setTimeout( resolve, 0 ) );
+	} );
+}
+
+/**
+ * Save after entering the chapters description, so the auto-generated chapter upload runs.
+ *
+ * @return {object} The editAndSave result.
  */
 function renderThroughSave() {
-	const setAttributes = jest.fn() as jest.MockedFunction< VideoBlockSetAttributesProps >;
-
-	/*
-	 * First render: a save is in progress (no transition yet). This also lets
-	 * the chapter-detection effect flip `isOverwriteChapterAllowed` to true.
-	 */
-	mockUseSelect.mockReturnValue( true );
-	const utils = renderHook( () => useSyncMedia( baseAttributes, setAttributes ) );
-
-	// Second render: saving has finished -> postHasBeenJustSaved becomes true.
-	mockUseSelect.mockReturnValue( false );
-	utils.rerender();
-
-	return { ...utils, setAttributes };
+	return editAndSave( { edit: { description: baseAttributes.description } } );
 }
 
 beforeEach( () => {
@@ -126,7 +170,7 @@ beforeEach( () => {
 		__unstableMarkNextChangeAsNotPersistent: jest.fn(),
 	} );
 	mockUseVideoData.mockReturnValue( {
-		videoData: {},
+		videoData: loadedVideoData,
 		isRequestingVideoData: false,
 		videoBelongToSite: true,
 	} );
@@ -190,7 +234,7 @@ describe( 'useSyncMedia auto-generated chapter upload', () => {
 
 	it( 'passes the real video duration (ms) to the chapters file generator', async () => {
 		mockUseVideoData.mockReturnValue( {
-			videoData: { duration: 90000 },
+			videoData: { ...loadedVideoData, duration: 90000 },
 			isRequestingVideoData: false,
 			videoBelongToSite: true,
 		} );
@@ -240,32 +284,13 @@ describe( 'useSyncMedia auto-generated chapter upload', () => {
 } );
 
 describe( 'useSyncMedia embed invalidation', () => {
-	/**
-	 * Render a save transition with an empty description, so the auto-generated
-	 * chapter branch is skipped and the field-based invalidation path runs.
-	 *
-	 * @param {VideoBlockAttributes} attributes - Block attributes to sync.
-	 * @return {object} The renderHook result.
-	 */
-	function renderSaveWithoutChapters( attributes: VideoBlockAttributes ) {
-		const setAttributes = jest.fn() as jest.MockedFunction< VideoBlockSetAttributesProps >;
-
-		mockUseSelect.mockReturnValue( true );
-		const utils = renderHook( () => useSyncMedia( attributes, setAttributes ) );
-
-		mockUseSelect.mockReturnValue( false );
-		utils.rerender();
-
-		return utils;
-	}
-
 	it( 'refreshes the player when the rating changes', async () => {
 		/*
 		 * Raising or lowering the rating adds or removes the age gate, but the
 		 * rating is not part of the embed URL, so without an explicit
 		 * invalidation the cached preview keeps rendering the stale gate.
 		 */
-		renderSaveWithoutChapters( { ...baseAttributes, description: '', rating: 'G' } );
+		editAndSave( { edit: { rating: 'G' } } );
 
 		await waitFor( () =>
 			expect( invalidateResolution ).toHaveBeenCalledWith( 'getEmbedPreview', [
@@ -275,7 +300,9 @@ describe( 'useSyncMedia embed invalidation', () => {
 	} );
 
 	it( 'leaves the player alone for fields the embed does not depend on', async () => {
-		renderSaveWithoutChapters( { ...baseAttributes, description: '', duration: 42 } );
+		mockValidateChapters.mockReturnValue( false );
+
+		editAndSave( { edit: { description: 'No chapters here' } } );
 
 		await waitFor( () => expect( updateMediaHandler ).toHaveBeenCalled() );
 
@@ -286,5 +313,137 @@ describe( 'useSyncMedia embed invalidation', () => {
 		} );
 
 		expect( invalidateResolution ).not.toHaveBeenCalled();
+	} );
+} );
+
+describe( 'useSyncMedia save sync', () => {
+	// The block once the load has replaced its stored title and privacy with the video's.
+	const loadedAttributes: VideoBlockAttributes = {
+		...baseAttributes,
+		description: '',
+		title: 'Old title',
+		privacySetting: 1,
+		isPrivate: true,
+	};
+	const ownedVideo = {
+		videoData: { ...loadedVideoData, title: 'Old title', privacy_setting: 1, is_private: true },
+		isRequestingVideoData: false,
+		videoBelongToSite: true,
+	};
+	const notLoaded = { videoData: {}, isRequestingVideoData: false, videoBelongToSite: null };
+	const titleEdit = { title: 'New title' };
+	const editedAttributes = { ...loadedAttributes, ...titleEdit };
+	const storedTitle = { title: 'Stored title' };
+
+	beforeEach( () => {
+		mockUseVideoData.mockReturnValue( ownedVideo );
+	} );
+
+	it.each( [
+		[ 'sends a title entered in the Details panel', titleEdit, {}, { title: 'New title' } ],
+		[
+			'sends a privacy setting picked in the Privacy and rating panel',
+			{ privacySetting: 0, isPrivate: false },
+			{},
+			{ privacy_setting: 0, is_private: false },
+		],
+		[ 'sends nothing for a stored title that undo brought back', {}, storedTitle, null ],
+		[ 'sends nothing for an entered title undone to the stored one', titleEdit, storedTitle, null ],
+	] )( '%s', async ( _, edit, undoneTo, expected ) => {
+		editAndSave( {
+			attributes: loadedAttributes,
+			edit,
+			attributesAtSave: { ...loadedAttributes, ...edit, ...undoneTo },
+		} );
+		await settle();
+
+		expect( updateMediaHandler.mock.calls ).toEqual( expected ? [ [ expected ] ] : [] );
+		expect( mockUseMediaDataUpdate ).toHaveBeenLastCalledWith( 123, 'guid123' );
+	} );
+
+	it.each( [
+		[ 'resends an edit whose sync failed', () => Promise.reject( new Error( 'offline' ) ), 2 ],
+		[ 'does not resend an edit that synced', () => Promise.resolve(), 1 ],
+	] )( 'on the next save, %s', async ( _, firstSync, calls ) => {
+		updateMediaHandler.mockImplementationOnce( firstSync );
+		const { save } = editAndSave( { attributes: loadedAttributes, edit: titleEdit } );
+		await settle();
+
+		save();
+		await settle();
+
+		expect( updateMediaHandler ).toHaveBeenCalledTimes( calls );
+	} );
+
+	const describedVideo = {
+		...ownedVideo,
+		videoData: { ...ownedVideo.videoData, description: 'Loaded' },
+	};
+	const storedDescription = { description: 'Stored' };
+
+	it.each( [
+		[ 'an entered description', 'Typed', describedVideo, { description: 'Typed' }, {} ],
+		[
+			'a stored description that undo brought back',
+			'Loaded',
+			describedVideo,
+			{},
+			storedDescription,
+		],
+		[ 'a description that undo removed', 'Loaded', describedVideo, {}, { description: undefined } ],
+		[ 'a stored description before any data loaded', null, notLoaded, {}, storedDescription ],
+	] )(
+		'the chapter manager, given %s, starts from %p',
+		( _, expected, videoDataResult, edit, undoneTo ) => {
+			mockUseVideoData.mockReturnValue( videoDataResult );
+			const attributes = { ...loadedAttributes, description: 'Loaded' };
+			const { result, rerender } = renderHook( ( { attrs } ) => useSyncMedia( attrs, jest.fn() ), {
+				initialProps: { attrs: attributes },
+			} );
+			act( () => result.current.setAttributesToSync( edit ) );
+			rerender( { attrs: { ...attributes, ...edit, ...undoneTo } } );
+
+			expect( result.current.chaptersDescription ).toBe( expected );
+		}
+	);
+
+	const otherVideo = { ...ownedVideo, videoData: { ...ownedVideo.videoData, guid: 'guid456' } };
+
+	it.each( [
+		[ 'the lookup failed', notLoaded, {} ],
+		[
+			'the block has no guid',
+			notLoaded,
+			{ attributes: { ...loadedAttributes, guid: undefined } },
+		],
+		[ 'the block is still empty', notLoaded, { attributes: { tracks: [] } } ],
+		[
+			'a new lookup is in flight',
+			ownedVideo,
+			{ videoDataAtSave: { ...ownedVideo, isRequestingVideoData: true } },
+		],
+		[ 'the site does not own the video', { ...ownedVideo, videoBelongToSite: false }, {} ],
+		[ 'the ownership check failed', { ...ownedVideo, videoBelongToSite: null }, {} ],
+		[
+			'the block switched to another guid',
+			ownedVideo,
+			{ attributesAtSave: { ...editedAttributes, guid: 'guid456' } },
+		],
+		[
+			'the block switched to another id',
+			ownedVideo,
+			{ attributesAtSave: { ...editedAttributes, id: 456 } },
+		],
+		[
+			'the edit was made before another video loaded',
+			ownedVideo,
+			{ attributesAtSave: { ...editedAttributes, guid: 'guid456' }, videoDataAtSave: otherVideo },
+		],
+	] )( 'sends nothing when %s', ( _, videoDataResult, options: EditAndSaveOptions ) => {
+		mockUseVideoData.mockReturnValue( videoDataResult );
+
+		editAndSave( { attributes: loadedAttributes, edit: titleEdit, ...options } );
+
+		expect( updateMediaHandler ).not.toHaveBeenCalled();
 	} );
 } );
