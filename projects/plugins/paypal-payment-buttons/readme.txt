@@ -1,7 +1,7 @@
 === PayPal Payment Buttons ===
 Contributors: paypal,automattic,woocommerce
 Tags: paypal, payments, buy now, payment buttons, ecommerce
-Requires at least: 7.1
+Requires at least: 7.0
 Requires PHP: 7.4
 Tested up to: 7.2
 Stable tag: 0.5.0
