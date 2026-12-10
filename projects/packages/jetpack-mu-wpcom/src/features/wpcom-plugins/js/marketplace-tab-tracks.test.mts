@@ -83,6 +83,28 @@ describe( 'trackMarketplaceTab', () => {
 		] );
 	} );
 
+	it( 'records a click on a tracked button, which the included install control is', () => {
+		const { events, click } = page();
+		const button = {
+			dataset: { wpcomMarketplaceTrack: 'included_install' },
+			closest: () => ( {
+				dataset: { plugin: 'woocommerce-bookings', saas: 'false', needsPlan: 'false' },
+			} ),
+		};
+
+		click( {
+			closest: ( selector: string ) =>
+				selector.split( ', ' ).includes( 'button[data-wpcom-marketplace-track]' ) ? button : null,
+		} );
+
+		assert.deepEqual( events.slice( 1 ), [
+			[
+				'wpcom_marketplace_tab_included_install_click',
+				{ plugin: 'woocommerce-bookings', is_saas_product: false, needs_plan_upgrade: false },
+			],
+		] );
+	} );
+
 	it( 'still records the view when the catalog could not be loaded', () => {
 		const events: unknown[] = [];
 		const doc = { querySelector: () => null } as unknown as Document;
