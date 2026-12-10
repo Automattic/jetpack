@@ -143,6 +143,11 @@ export {
 } from './utils/promos';
 export { getStatsCheckoutUrl } from './utils/stats-checkout-url';
 export {
+	datePolicyFromDataPolicy,
+	reportScopeFromDatePolicy,
+	type ReportDataPolicy,
+} from './utils/report-data-policy';
+export {
 	applyStatsDatePolicy,
 	getPolicyDefaultPreset,
 	getSectionDatePolicy,

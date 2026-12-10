@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Suggestions: Only show and follow search suggestions that link to an http(s) URL.

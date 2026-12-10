@@ -7,6 +7,7 @@
 
 use Automattic\Jetpack\Device_Detection\User_Agent_Info;
 use Automattic\Jetpack\Post_Media\Images;
+use Automattic\Jetpack\SEO\Content_Gate;
 use Automattic\Jetpack\Sharing_Likes\Share_Destination;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -2402,7 +2403,9 @@ class Share_Custom extends Sharing_Advanced_Source {
 		if ( strpos( $url, '%post_excerpt%' ) !== false ) {
 			$url_excerpt = $post->post_excerpt;
 			if ( empty( $url_excerpt ) ) {
-				$url_excerpt = $post->post_content;
+				$url_excerpt = Content_Gate::is_gated( $post )
+					? Content_Gate::public_teaser( $post )
+					: $post->post_content;
 			}
 
 			$url_excerpt = wp_strip_all_tags( strip_shortcodes( $url_excerpt ) );
@@ -2716,7 +2719,17 @@ class Share_Pinterest extends Sharing_Source {
 	 * @return string
 	 */
 	public function get_image( $post ) {
-		$image = Images::get_image( $post->ID, array( 'fallback_to_avatars' => true ) );
+		$args = array( 'fallback_to_avatars' => true );
+		if ( Content_Gate::is_gated( $post ) ) {
+			$args += array(
+				'from_slideshow'  => false,
+				'from_gallery'    => false,
+				'from_attachment' => false,
+				'from_blocks'     => false,
+				'from_html'       => false,
+			);
+		}
+		$image = Images::get_image( $post->ID, $args );
 		if ( ! empty( $image ) ) {
 			return $image['src'];
 		}

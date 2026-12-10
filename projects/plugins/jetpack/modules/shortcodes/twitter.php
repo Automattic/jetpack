@@ -21,6 +21,40 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Get the URL of the WordPress.com endpoint that proxies Twitter/X oEmbed requests.
+ *
+ * @since $$next-version$$
+ *
+ * @return string The endpoint URL, without a query string.
+ */
+function jetpack_twitter_oembed_proxy_url() {
+	return esc_url_raw( Constants::get_constant( 'JETPACK__WPCOM_JSON_API_BASE' ) . '/wpcom/v2/oembed-proxy' );
+}
+
+/**
+ * Check whether a URL is the WordPress.com Twitter/X oEmbed proxy endpoint, with any query string.
+ *
+ * @since $$next-version$$
+ *
+ * @param string $url The URL to check.
+ *
+ * @return bool
+ */
+function jetpack_is_twitter_oembed_proxy_url( $url ) {
+	return explode( '?', (string) $url, 2 )[0] === jetpack_twitter_oembed_proxy_url();
+}
+
+/**
+ * Remove the hooks that add JP auth headers to a proxied oEmbed request.
+ *
+ * @since $$next-version$$
+ */
+function jetpack_twitter_oembed_remove_hooks() {
+	remove_filter( 'oembed_remote_get_args', 'jetpack_twitter_oembed_remote_get_args', 10 );
+	remove_action( 'http_api_debug', 'jetpack_twitter_oembed_prepare_retry', 10 );
+}
+
+/**
  * Update Twitter providers to use Automattic's Twitter/X oEmbed proxy.
  *
  * See paFLeq-3QD-p2.
@@ -30,6 +64,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return string The modified URL of the oEmbed provider.
  */
 function jetpack_proxy_twitter_oembed_provider( $provider ) {
+	// An earlier fetch may have stopped before its request was sent.
+	jetpack_twitter_oembed_remove_hooks();
+
 	if ( ! wp_startswith( $provider, 'https://publish.twitter.com/oembed' ) ) {
 		return $provider;
 	}
@@ -47,13 +84,7 @@ function jetpack_proxy_twitter_oembed_provider( $provider ) {
 			return $provider;
 		}
 
-		$oembed_proxy_url = esc_url_raw(
-			sprintf(
-				'%s/wpcom/v2/oembed-proxy',
-				JETPACK__WPCOM_JSON_API_BASE,
-				Jetpack_Options::get_option( 'id' )
-			)
-		);
+		$oembed_proxy_url = jetpack_twitter_oembed_proxy_url();
 
 		add_filter( 'oembed_remote_get_args', 'jetpack_twitter_oembed_remote_get_args', 10, 2 );
 	}
@@ -65,11 +96,17 @@ add_filter( 'oembed_fetch_url', 'jetpack_proxy_twitter_oembed_provider', 10 );
 /**
  * Add JP auth headers if we're proxying through WP.com.
  *
+ * Applies to one request, then removes itself.
+ *
  * @param array  $args oEmbed remote get arguments.
  * @param string $url  URL to be inspected.
+ *
+ * @return array
  */
 function jetpack_twitter_oembed_remote_get_args( $args, $url ) {
-	if ( ! wp_startswith( $url, Constants::get_constant( 'JETPACK__WPCOM_JSON_API_BASE' ) ) ) {
+	jetpack_twitter_oembed_remove_hooks();
+
+	if ( ! jetpack_is_twitter_oembed_proxy_url( $url ) ) {
 		return $args;
 	}
 
@@ -82,5 +119,35 @@ function jetpack_twitter_oembed_remote_get_args( $args, $url ) {
 		return $args;
 	}
 
+	$query = array();
+	wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+	if ( 'json' === ( $query['format'] ?? '' ) ) {
+		add_action( 'http_api_debug', 'jetpack_twitter_oembed_prepare_retry', 10, 5 );
+	}
+
 	return $signed_request['request'];
+}
+
+/**
+ * Add JP auth headers to the XML request that WP_oEmbed::fetch() makes when the JSON one returns a 501.
+ *
+ * @since $$next-version$$
+ *
+ * @param array|WP_Error $response     HTTP response or error.
+ * @param string         $context      Context under which the hook is fired.
+ * @param string         $transport    HTTP transport used.
+ * @param array          $request_args HTTP request arguments.
+ * @param string|false   $url          The request URL, or false if WordPress rejected it.
+ */
+function jetpack_twitter_oembed_prepare_retry( $response, $context, $transport, $request_args, $url ) {
+	// Skip other requests made while the proxied one is in progress.
+	if ( $url && ! jetpack_is_twitter_oembed_proxy_url( $url ) ) {
+		return;
+	}
+
+	jetpack_twitter_oembed_remove_hooks();
+
+	if ( 501 === wp_remote_retrieve_response_code( $response ) ) {
+		add_filter( 'oembed_remote_get_args', 'jetpack_twitter_oembed_remote_get_args', 10, 2 );
+	}
 }

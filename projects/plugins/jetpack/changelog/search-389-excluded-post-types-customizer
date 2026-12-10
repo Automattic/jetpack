@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Search: Save the Excluded Post Types checkboxes in the Customizer when they change, and open the search overlay in the preview again.

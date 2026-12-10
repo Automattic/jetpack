@@ -243,4 +243,27 @@ class PlaygroundPostprocessTest extends WP_UnitTestCase {
 			$this->assertSame( array( 'https' ), maybe_unserialize( $saved ) );
 		}
 	}
+
+	/**
+	 * The restore keeps the backup's permalink structure, which matches its rewrite rules. Before, the site's
+	 * own structure replaced it, so post links used one structure and only the other one resolved.
+	 */
+	public function test_save_whitelist_options_keeps_the_backup_permalink_structure(): void {
+		global $wpdb;
+
+		$tmp_options = self::TEMPORARY_PREFIX . $wpdb->prefix . 'options';
+		update_option( 'permalink_structure', '/%year%/%monthnum%/%day%/%postname%/' );
+		$wpdb->replace(
+			$tmp_options,
+			array(
+				'option_name'  => 'permalink_structure',
+				'option_value' => '/%year%/%monthnum%/%postname%/',
+			)
+		);
+
+		$processor = new SQL_Postprocessor( 'https://word.press', 'https://word.press', self::TEMPORARY_PREFIX, true );
+		$processor->save_whitelist_options();
+
+		$this->assertSame( '/%year%/%monthnum%/%postname%/', $wpdb->get_var( "SELECT option_value FROM {$tmp_options} WHERE option_name = 'permalink_structure'" ) );
+	}
 }
