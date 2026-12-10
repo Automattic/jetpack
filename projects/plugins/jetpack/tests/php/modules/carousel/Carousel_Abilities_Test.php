@@ -164,7 +164,7 @@ class Carousel_Abilities_Test extends Jetpack_REST_TestCase {
 	public static function provide_roles() {
 		return array(
 			'administrator' => array( 'administrator', true, true ),
-			'editor'        => array( 'editor', true, false ),
+			'editor'        => array( 'editor', false, false ),
 			'subscriber'    => array( 'subscriber', false, false ),
 			'logged out'    => array( '', false, false ),
 		);

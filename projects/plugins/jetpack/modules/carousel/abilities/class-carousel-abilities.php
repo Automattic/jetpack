@@ -143,10 +143,10 @@ class Carousel_Abilities extends Registrar {
 	}
 
 	/**
-	 * Mirrors the capability the jetpack/v4/settings route checks for reads.
+	 * Mirrors the jetpack/v4/settings route, which returns carousel options only to users who can manage options.
 	 */
 	public static function can_view_settings(): bool {
-		return current_user_can( 'jetpack_admin_page' );
+		return current_user_can( 'manage_options' );
 	}
 
 	/**
