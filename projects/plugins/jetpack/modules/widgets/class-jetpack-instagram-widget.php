@@ -209,13 +209,22 @@ class Jetpack_Instagram_Widget extends WP_Widget {
 		$result        = Client::wpcom_json_api_request_as_blog( $path, 2, array( 'headers' => array( 'content-type' => 'application/json' ) ), null, 'wpcom' );
 		$response_code = wp_remote_retrieve_response_code( $result );
 		if ( 200 !== $response_code ) {
-			return array(
+			$error = array(
 				// We assume the token is valid if the response_code is anything but the invalid
 				// token codes we send back. This is to make sure it's not reset, if the API is down
 				// or something.
 				'valid'  => ! ( 403 === $response_code || 401 === $response_code ),
 				'legacy' => 'ERROR',
 			);
+			// WordPress.com answers 403 `missing_data` when it has no such token. That is a definitive
+			// answer, unlike a timeout or another authorization error, so flag it for a short cache.
+			if ( 403 === $response_code ) {
+				$error_body = json_decode( wp_remote_retrieve_body( $result ), true );
+				if ( is_array( $error_body ) && 'missing_data' === ( $error_body['code'] ?? '' ) ) {
+					$error['missing_data'] = true;
+				}
+			}
+			return $error;
 		}
 		$status = json_decode( $result['body'], true );
 		return $status;
@@ -227,7 +236,7 @@ class Jetpack_Instagram_Widget extends WP_Widget {
 	 *
 	 * Only definitive answers are cached. When the API is unreachable, `get_token_status()` assumes the
 	 * token is valid and flags the result with `legacy => 'ERROR'`; that is not stored, so the next
-	 * render tries again.
+	 * render tries again. The exception is a 403 `missing_data`, which is cached for a few minutes.
 	 *
 	 * @param int $token_id A Keyring token ID.
 	 * @return array The status of the token's connection.
@@ -244,8 +253,13 @@ class Jetpack_Instagram_Widget extends WP_Widget {
 		}
 
 		$status = $this->get_token_status( $token_id );
-		if ( is_array( $status ) && isset( $status['valid'] ) && ( ! isset( $status['legacy'] ) || 'ERROR' !== $status['legacy'] ) ) {
-			set_transient( $transient_key, $status, HOUR_IN_SECONDS );
+		if ( is_array( $status ) && isset( $status['valid'] ) ) {
+			if ( ! empty( $status['missing_data'] ) ) {
+				// The token is missing on WordPress.com. Cache that briefly so a page render does not retry every time.
+				set_transient( $transient_key, $status, 5 * MINUTE_IN_SECONDS );
+			} elseif ( ! isset( $status['legacy'] ) || 'ERROR' !== $status['legacy'] ) {
+				set_transient( $transient_key, $status, HOUR_IN_SECONDS );
+			}
 		}
 
 		return $status;

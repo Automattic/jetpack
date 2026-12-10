@@ -16,49 +16,78 @@ class Instagram_Widget_Test extends WP_UnitTestCase {
 	const TOKEN_ID = 12345;
 
 	/**
-	 * Number of outbound HTTP requests made during a test.
+	 * Number of token status requests made during a test.
 	 *
 	 * @var int
 	 */
-	private $http_requests = 0;
+	private $status_requests = 0;
 
 	/**
-	 * Count outbound requests and short-circuit them.
+	 * The response the mocked WordPress.com status endpoint gives.
+	 *
+	 * @var array|WP_Error
+	 */
+	private $status_response;
+
+	/**
+	 * Connect the site and mock the WordPress.com token status endpoint, counting the requests made to it.
 	 */
 	public function set_up() {
 		parent::set_up();
-		$this->http_requests = 0;
+		$this->status_requests = 0;
+		$this->status_response = new WP_Error( 'http_request_blocked', 'Blocked in tests.' );
+
+		Jetpack_Options::update_option( 'id', 1234 );
+		Jetpack_Options::update_option( 'blog_token', 'blogkey.blogsecret' );
+
 		add_filter(
 			'pre_http_request',
-			function () {
-				++$this->http_requests;
-				return new WP_Error( 'http_request_blocked', 'Blocked in tests.' );
-			}
+			function ( $preempt, $args, $url ) {
+				if ( false !== strpos( $url, '/check-token' ) ) {
+					++$this->status_requests;
+				}
+				return $this->status_response;
+			},
+			10,
+			3
 		);
 	}
 
 	/**
-	 * Clean up the transients used by the tests.
+	 * Clean up the options and transients used by the tests.
 	 */
 	public function tear_down() {
+		Jetpack_Options::delete_option( 'id' );
+		Jetpack_Options::delete_option( 'blog_token' );
 		delete_transient( 'jetpack_instagram_widget_token_status_' . self::TOKEN_ID );
 		delete_transient( 'jetpack_instagram_widget|' . self::TOKEN_ID . '|3' );
 		parent::tear_down();
 	}
 
 	/**
-	 * With the images and the token status cached, rendering the widget makes no remote request.
+	 * Build a response like the WordPress.com API's.
+	 *
+	 * @param int   $code HTTP status code.
+	 * @param array $body Response body.
+	 * @return array
 	 */
-	public function test_widget_makes_no_remote_request_when_cached() {
-		set_transient( 'jetpack_instagram_widget|' . self::TOKEN_ID . '|3', array( 'images' => array() ), HOUR_IN_SECONDS );
-		set_transient(
-			'jetpack_instagram_widget_token_status_' . self::TOKEN_ID,
-			array(
-				'valid'  => true,
-				'legacy' => false,
+	private function api_response( $code, $body ) {
+		return array(
+			'headers'  => array(),
+			'body'     => wp_json_encode( $body ),
+			'response' => array(
+				'code'    => $code,
+				'message' => '',
 			),
-			HOUR_IN_SECONDS
+			'cookies'  => array(),
 		);
+	}
+
+	/**
+	 * Render the widget with the images already cached.
+	 */
+	private function render_widget() {
+		set_transient( 'jetpack_instagram_widget|' . self::TOKEN_ID . '|3', array( 'images' => array() ), HOUR_IN_SECONDS );
 
 		$widget = new Jetpack_Instagram_Widget();
 		ob_start();
@@ -75,8 +104,62 @@ class Instagram_Widget_Test extends WP_UnitTestCase {
 			)
 		);
 		ob_get_clean();
+	}
 
-		$this->assertSame( 0, $this->http_requests );
+	/**
+	 * With the images cached, rendering the widget twice asks WordPress.com for the token status once.
+	 */
+	public function test_status_is_requested_once_across_renders() {
+		$this->status_response = $this->api_response(
+			200,
+			array(
+				'valid'  => true,
+				'legacy' => false,
+			)
+		);
+
+		$this->render_widget();
+		$this->render_widget();
+
+		$this->assertSame( 1, $this->status_requests );
+		$this->assertIsArray( get_transient( 'jetpack_instagram_widget_token_status_' . self::TOKEN_ID ) );
+	}
+
+	/**
+	 * A 403 `missing_data` answer is cached briefly, so the second render makes no request.
+	 */
+	public function test_missing_data_status_is_cached_briefly() {
+		$this->status_response = $this->api_response( 403, array(
+				'code'    => 'missing_data',
+				'message' => 'Unable to find Instagram token',
+				'data'    => array( 'status' => 403 ),
+			) );
+
+		$this->render_widget();
+		$this->render_widget();
+
+		$this->assertSame( 1, $this->status_requests );
+		$cached = get_transient( 'jetpack_instagram_widget_token_status_' . self::TOKEN_ID );
+		$this->assertIsArray( $cached );
+		$this->assertFalse( $cached['valid'] );
+	}
+
+	/**
+	 * Other authorization errors and timeouts stay retryable.
+	 */
+	public function test_other_errors_are_not_cached() {
+		$this->status_response = $this->api_response( 403, array( 'code' => 'unauthorized' ) );
+		$this->render_widget();
+		$this->render_widget();
+		$this->assertSame( 2, $this->status_requests );
+		$this->assertFalse( get_transient( 'jetpack_instagram_widget_token_status_' . self::TOKEN_ID ) );
+
+		$this->status_requests = 0;
+		$this->status_response = new WP_Error( 'http_request_failed', 'Timed out.' );
+		$this->render_widget();
+		$this->render_widget();
+		$this->assertSame( 2, $this->status_requests );
+		$this->assertFalse( get_transient( 'jetpack_instagram_widget_token_status_' . self::TOKEN_ID ) );
 	}
 
 	/**
