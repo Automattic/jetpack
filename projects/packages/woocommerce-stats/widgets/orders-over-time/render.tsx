@@ -27,7 +27,7 @@ type OrdersOverTimeRenderAttributes = OrdersOverTimeAttributes &
 
 const FIELD = 'orders_no';
 // Follows the site's report source, and names the one field the chart reads.
-const REQUEST = { provider: 'auto', reportFields: [ FIELD ] };
+const REQUEST = { provider: 'auto', reportFields: [ FIELD ] } as const;
 
 const countLabel = ( count: number ) =>
 	/* translators: %s: number of orders. */
