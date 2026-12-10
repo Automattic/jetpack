@@ -259,23 +259,44 @@ class Admin_Bar_Test extends Stats_TestCase {
 			'visitors' => array( 1, 1, 2, 2, 3, 3, 4 ),
 		);
 		return array(
-			'seven days'              => array( $week, $week ),
-			'string counts'           => array(
+			'seven days'               => array( $week, $week ),
+			'string counts'            => array(
 				array(
 					'views'    => array_map( 'strval', $week['views'] ),
 					'visitors' => $week['visitors'],
 				),
 				$week,
 			),
-			'too few days'            => array(
+			'too few days'             => array(
 				array(
 					'views'    => array( 1, 2 ),
 					'visitors' => array( 1, 1 ),
 				),
 				null,
 			),
-			'missing visitors'        => array( array( 'views' => $week['views'] ), null ),
-			'host mode, too few days' => array(
+			'missing visitors'         => array( array( 'views' => $week['views'] ), null ),
+			'eight days keyed by date' => array(
+				array(
+					'views'    => array_combine( array( 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7' ), array_merge( array( 9 ), $week['views'] ) ),
+					'visitors' => array_combine( array( 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7' ), array_merge( array( 9 ), $week['visitors'] ) ),
+				),
+				$week,
+			),
+			'non-numeric count'        => array(
+				array(
+					'views'    => array( 1, 2, 3, 'n/a', 5, 6, 7 ),
+					'visitors' => $week['visitors'],
+				),
+				null,
+			),
+			'negative count'           => array(
+				array(
+					'views'    => $week['views'],
+					'visitors' => array( 1, 1, 2, -2, 3, 3, 4 ),
+				),
+				null,
+			),
+			'host mode, too few days'  => array(
 				array(
 					'views'    => array( 1, 2 ),
 					'visitors' => array( 1, 1 ),

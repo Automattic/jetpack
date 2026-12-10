@@ -372,10 +372,12 @@ class Admin_Bar {
 		 * Supply the 7-day chart's daily views and visitors, one value per day oldest first, so the browser does not fetch them.
 		 *
 		 * WordPress.com Simple uses it, since its pages cannot reach the stats REST route.
+		 * Longer lists keep their last days; a short list or a negative or non-numeric count is ignored, and then a host that
+		 * started only the 7-day chart gets no data.
 		 *
 		 * @since $$next-version$$
 		 *
-		 * @param array{views: int[], visitors: int[]}|null $visits Null to let the browser fetch them.
+		 * @param array{views: int[], visitors: int[]}|null $visits Null to let the browser fetch them, unless the host started only the 7-day chart.
 		 * @param int                                        $days   How many days the chart shows, ending today.
 		 */
 		$visits = apply_filters( 'jetpack_stats_admin_bar_seven_day_visits', null, self::SEVEN_DAY_CHART_DAYS );
@@ -385,6 +387,11 @@ class Admin_Bar {
 
 		$column   = static function ( $values ) {
 			$values = is_array( $values ) ? array_slice( array_values( $values ), -self::SEVEN_DAY_CHART_DAYS ) : array();
+			foreach ( $values as $value ) {
+				if ( ! is_numeric( $value ) || $value < 0 ) {
+					return null;
+				}
+			}
 			return count( $values ) === self::SEVEN_DAY_CHART_DAYS ? array_map( 'intval', $values ) : null;
 		};
 		$views    = $column( $visits['views'] ?? null );
