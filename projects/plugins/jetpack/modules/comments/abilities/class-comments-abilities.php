@@ -28,7 +28,6 @@ class Comments_Abilities extends Registrar {
 	 */
 	private const FIELD_OPTIONS = array(
 		'greeting'     => 'highlander_comment_form_prompt',
-		'color_scheme' => 'jetpack_comment_form_color_scheme',
 		'allow_blocks' => 'enable_blocks_comments',
 	);
 
@@ -67,11 +66,7 @@ class Comments_Abilities extends Registrar {
 			'properties' => array(
 				'greeting'     => array(
 					'type'        => 'string',
-					'description' => 'Plain-text prompt shown above the comment box. Default "Leave a Reply".',
-				),
-				'color_scheme' => array(
-					'type'        => 'string',
-					'description' => 'Color scheme of the comment form: "light", "dark" or "transparent". Default "light".',
+					'description' => 'Plain-text prompt shown above the comment box. Default "Leave a Reply". An empty value means the form shows the theme\'s default heading.',
 				),
 				'allow_blocks' => array(
 					'type'        => 'boolean',
@@ -87,11 +82,6 @@ class Comments_Abilities extends Registrar {
 					'type'        => 'string',
 					'minLength'   => 1,
 					'description' => 'Plain-text prompt shown above the comment box, such as "What do you think?". Markup is removed. Default "Leave a Reply".',
-				),
-				'color_scheme' => array(
-					'type'        => 'string',
-					'enum'        => Jetpack_Core_Json_Api_Endpoints::get_updateable_data_list( 'comments' )[ self::FIELD_OPTIONS['color_scheme'] ]['enum'],
-					'description' => 'Color scheme of the comment form: "light", "dark", or "transparent" to blend with the theme background. Default "light".',
 				),
 				'allow_blocks' => array(
 					'type'        => 'boolean',
@@ -113,7 +103,7 @@ class Comments_Abilities extends Registrar {
 		return array(
 			'jetpack-comments/get-settings'    => array(
 				'label'               => __( 'Get Comments settings', 'jetpack' ),
-				'description'         => 'Shows the Jetpack Comments form settings: the greeting above the comment box, the color scheme, and whether commenters can use blocks.',
+				'description'         => 'Shows the Jetpack Comments form settings: the greeting above the comment box and whether commenters can use blocks.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -134,7 +124,7 @@ class Comments_Abilities extends Registrar {
 
 			'jetpack-comments/update-settings' => array(
 				'label'               => __( 'Update Comments settings', 'jetpack' ),
-				'description'         => 'Changes the greeting above the Jetpack Comments box, the comment form color scheme, and whether commenters can use blocks. Settings you leave out stay the same. To change who can comment or how comments are moderated, use the WordPress discussion settings instead.',
+				'description'         => 'Changes the greeting above the Jetpack Comments box and whether commenters can use blocks. Settings you leave out stay the same. To change who can comment or how comments are moderated, use the WordPress discussion settings instead.',
 				'input_schema'        => $input_schema,
 				'output_schema'       => array(
 					'type'       => 'object',
@@ -219,7 +209,7 @@ class Comments_Abilities extends Registrar {
 		$params = array();
 		foreach ( self::FIELD_OPTIONS as $field => $option ) {
 			if ( array_key_exists( $field, $input ) ) {
-				$params[ $option ] = $input[ $field ];
+				$params[ $option ] = 'allow_blocks' === $field ? rest_sanitize_boolean( $input[ $field ] ) : $input[ $field ];
 			}
 		}
 

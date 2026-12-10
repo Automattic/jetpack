@@ -22,7 +22,6 @@ class Comments_Abilities_Test extends Jetpack_REST_TestCase {
 		parent::set_up();
 
 		delete_option( 'highlander_comment_form_prompt' );
-		delete_option( 'jetpack_comment_form_color_scheme' );
 		delete_option( 'enable_blocks_comments' );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
@@ -62,19 +61,16 @@ class Comments_Abilities_Test extends Jetpack_REST_TestCase {
 				array(),
 				array(
 					'greeting'     => 'Leave a Reply',
-					'color_scheme' => 'light',
 					'allow_blocks' => true,
 				),
 			),
 			'stored options' => array(
 				array(
-					'highlander_comment_form_prompt'    => 'What do you think?',
-					'jetpack_comment_form_color_scheme' => 'dark',
-					'enable_blocks_comments'            => '0',
+					'highlander_comment_form_prompt' => 'What do you think?',
+					'enable_blocks_comments'         => '0',
 				),
 				array(
 					'greeting'     => 'What do you think?',
-					'color_scheme' => 'dark',
 					'allow_blocks' => false,
 				),
 			),
@@ -84,10 +80,9 @@ class Comments_Abilities_Test extends Jetpack_REST_TestCase {
 	public function test_update_changes_only_the_supplied_field() {
 		update_option( 'highlander_comment_form_prompt', 'Say hello' );
 
-		$result = Comments_Abilities::update_settings( array( 'color_scheme' => 'dark' ) );
+		$result = Comments_Abilities::update_settings( array( 'allow_blocks' => false ) );
 
-		$this->assertSame( array( 'color_scheme' ), $result['changed'] );
-		$this->assertSame( 'dark', get_option( 'jetpack_comment_form_color_scheme' ) );
+		$this->assertSame( array( 'allow_blocks' ), $result['changed'] );
 		$this->assertSame( 'Say hello', get_option( 'highlander_comment_form_prompt' ) );
 	}
 
@@ -105,29 +100,14 @@ class Comments_Abilities_Test extends Jetpack_REST_TestCase {
 	}
 
 	public function test_update_matching_current_state_reports_no_change() {
-		update_option( 'jetpack_comment_form_color_scheme', 'dark' );
-
 		$result = Comments_Abilities::update_settings(
 			array(
 				'greeting'     => 'Leave a Reply',
-				'color_scheme' => 'dark',
+				'allow_blocks' => true,
 			)
 		);
 
 		$this->assertSame( array(), $result['changed'] );
-	}
-
-	public function test_settings_route_rejects_unknown_color_scheme_without_writing() {
-		$result = Comments_Abilities::update_settings(
-			array(
-				'greeting'     => 'What do you think?',
-				'color_scheme' => 'pink',
-			)
-		);
-
-		$this->assertWPError( $result );
-		$this->assertFalse( get_option( 'highlander_comment_form_prompt' ) );
-		$this->assertFalse( get_option( 'jetpack_comment_form_color_scheme' ) );
 	}
 
 	public function test_abilities_run_through_the_abilities_api() {
@@ -137,6 +117,15 @@ class Comments_Abilities_Test extends Jetpack_REST_TestCase {
 
 		$this->assertSame( array( 'greeting' ), $result['changed'] );
 		$this->assertSame( 'What do you think?', wp_get_ability( 'jetpack-comments/get-settings' )->execute()['greeting'] );
+	}
+
+	public function test_update_accepts_a_string_boolean_for_blocks() {
+		// WordPress 7.1 validates ability input but passes it through without converting it.
+		$result = Comments_Abilities::update_settings( array( 'allow_blocks' => 'false' ) );
+
+		$this->assertNotWPError( $result );
+		$this->assertSame( array( 'allow_blocks' ), $result['changed'] );
+		$this->assertFalse( $result['settings']['allow_blocks'] );
 	}
 
 	public function test_get_settings_reports_a_blank_greeting_saved_from_the_settings_screen() {
@@ -164,13 +153,11 @@ class Comments_Abilities_Test extends Jetpack_REST_TestCase {
 		$this->assertWPError( $result );
 		$this->assertSame( $error_code, $result->get_error_code() );
 		$this->assertFalse( get_option( 'highlander_comment_form_prompt' ) );
-		$this->assertFalse( get_option( 'jetpack_comment_form_color_scheme' ) );
 		$this->assertFalse( get_option( 'enable_blocks_comments' ) );
 	}
 
 	public static function provide_invalid_input() {
 		return array(
-			'unknown color scheme' => array( array( 'color_scheme' => 'pink' ), 'ability_invalid_input' ),
 			'empty greeting'       => array( array( 'greeting' => '' ), 'ability_invalid_input' ),
 			'whitespace greeting'  => array( array( 'greeting' => '   ' ), 'jetpack_comments_invalid_greeting' ),
 			'markup-only greeting' => array( array( 'greeting' => '<b></b>' ), 'jetpack_comments_invalid_greeting' ),
