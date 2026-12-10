@@ -3,7 +3,7 @@
  */
 import { Stack } from '@jetpack-premium-analytics/externals';
 import { __, sprintf } from '@wordpress/i18n';
-import { useCallback, useEffect, useMemo, useState, type JSX, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
 /**
  * Internal dependencies
  */
@@ -11,7 +11,6 @@ import { WIDGET_ROW_LIMIT } from '../../constants/rows';
 import { formatLegendLabels } from '../../helpers/format-legend-labels';
 import { useWidgetDrillDown } from '../../hooks/use-widget-drill-down';
 import { useWidgetNavigationSearch } from '../../hooks/use-widget-navigation-search';
-import { linkDestination, useTrackWidgetEvent } from '../../hooks/use-widget-tracking';
 import {
 	LeaderboardChart,
 	type LeaderboardColumns,
@@ -183,26 +182,9 @@ export function Leaderboard( {
 		}
 	}, [ path, trail, isLoading, isFetching, isError, setPath, resetDrillDown ] );
 
-	const trackWidgetEvent = useTrackWidgetEvent();
 	const select = useCallback(
-		( row: LeaderboardRowInput ) => {
-			const next = [ ...( path ?? [] ), row.id ];
-			setPath( next );
-			trackWidgetEvent( 'jetpack_premium_analytics_widget_drill_down', { depth: next.length } );
-		},
-		[ path, setPath, trackWidgetEvent ]
-	);
-	// The chart draws the row links, so they are caught here on their way up.
-	const trackLinkClick = useCallback(
-		( event: MouseEvent< HTMLElement > ) => {
-			const link = ( event.target as Element ).closest?.( 'a[href]' ) as HTMLAnchorElement | null;
-			if ( link ) {
-				trackWidgetEvent( 'jetpack_premium_analytics_widget_link_click', {
-					destination: linkDestination( link.href ),
-				} );
-			}
-		},
-		[ trackWidgetEvent ]
+		( row: LeaderboardRowInput ) => setPath( [ ...( path ?? [] ), row.id ] ),
+		[ path, setPath ]
 	);
 	const goBack = useCallback( () => {
 		const next = trail.slice( 0, -1 );
@@ -289,7 +271,7 @@ export function Leaderboard( {
 		) : null;
 
 	return (
-		<Stack direction="column" className={ styles.root } onClickCapture={ trackLinkClick }>
+		<Stack direction="column" className={ styles.root }>
 			<Stack direction="column" className={ styles.content }>
 				{ backLink }
 				<WidgetState

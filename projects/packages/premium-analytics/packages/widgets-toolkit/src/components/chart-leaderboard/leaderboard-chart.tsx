@@ -11,7 +11,7 @@ import {
 	Stack,
 } from '@jetpack-premium-analytics/externals';
 import clsx from 'clsx';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 /**
  * Internal dependencies
  */
@@ -22,13 +22,15 @@ import {
 	type ListMetric,
 } from '../../helpers/list-metrics';
 import { useChartName } from '../../hooks/use-chart-name';
+import { linkDestination, useTrackWidgetEvent } from '../../hooks/use-widget-tracking';
 import { AbbreviatedValue } from '../abbreviated-value';
 import { ChartEmptyState } from '../chart-empty-state';
 import styles from './leaderboard-chart.module.scss';
 import type { DataFormat } from '../../types';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 
 type LeaderboardChartData = ComponentProps< typeof BaseLeaderboardChart >[ 'data' ];
+type LeaderboardChartEntry = LeaderboardChartData[ number ];
 
 export type { LeaderboardChartData };
 
@@ -158,6 +160,49 @@ export function LeaderboardChart( {
 		return lightenHexColor( normalizeColorToHex( primaryColor ), 0.92 );
 	}, [ withOverlayLabel, getElementStyles ] );
 
+	// Only a drill-down row is a button, so its click is a drill-down, whichever widget built it.
+	const trackWidgetEvent = useTrackWidgetEvent();
+	const withDrillDownTracking = useCallback(
+		( entry: LeaderboardChartEntry ): LeaderboardChartEntry => {
+			const { onClick } = entry;
+			return onClick
+				? {
+						...entry,
+						onClick: ( ...args: Parameters< typeof onClick > ) => {
+							trackWidgetEvent( 'jetpack_premium_analytics_widget_drill_down' );
+							onClick( ...args );
+						},
+					}
+				: entry;
+		},
+		[ trackWidgetEvent ]
+	);
+	const trackedData = useMemo(
+		() => data?.map( withDrillDownTracking ),
+		[ data, withDrillDownTracking ]
+	);
+	const trackedOverflowEntry = useMemo(
+		() =>
+			getOverflowEntry &&
+			( ( ...args: Parameters< typeof getOverflowEntry > ) => {
+				const entry = getOverflowEntry( ...args );
+				return entry && withDrillDownTracking( entry );
+			} ),
+		[ getOverflowEntry, withDrillDownTracking ]
+	);
+	// The chart draws the row links, so they are caught on their way up.
+	const trackLinkClick = useCallback(
+		( event: MouseEvent< HTMLElement > ) => {
+			const link = ( event.target as Element ).closest?.( 'a[href]' ) as HTMLAnchorElement | null;
+			if ( link ) {
+				trackWidgetEvent( 'jetpack_premium_analytics_widget_link_click', {
+					destination: linkDestination( link.href ),
+				} );
+			}
+		},
+		[ trackWidgetEvent ]
+	);
+
 	const isEmptyData = ! data || data.length === 0;
 
 	if ( isEmptyData ) {
@@ -170,6 +215,7 @@ export function LeaderboardChart( {
 			justify="space-between"
 			gap={ columns ? 'sm' : 'lg' }
 			className={ clsx( styles.container, columns && styles.hasColumns, className ) }
+			onClickCapture={ trackLinkClick }
 		>
 			{ columns && (
 				<div className={ styles.columns }>
@@ -185,7 +231,7 @@ export function LeaderboardChart( {
 				</div>
 			) }
 			<BaseLeaderboardChart
-				data={ data }
+				data={ trackedData }
 				ariaLabel={ chartName }
 				loading={ loading }
 				withComparison={ withComparison }
@@ -198,7 +244,7 @@ export function LeaderboardChart( {
 				negativeBars={ withOverlayLabel ? 'clamp' : 'diverge' }
 				showLegend={ false }
 				fitRows={ fitRows }
-				getOverflowEntry={ getOverflowEntry }
+				getOverflowEntry={ trackedOverflowEntry }
 				style={ style }
 				className={ styles.chart }
 			>
