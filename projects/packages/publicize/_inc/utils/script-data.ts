@@ -59,8 +59,9 @@ export function getUpgradePlanName(): string | null {
  * Build the upgrade URL for a WordPress.com site (Simple or Atomic).
  *
  * WordPress.com sites get Social's paid features from the Business plan and up,
- * so they go to the WordPress.com plans page instead of the standalone Jetpack
- * Social plan.
+ * so they go to the WordPress.com plans page, filtered to that feature, instead
+ * of the standalone Jetpack Social plan. Only Simple sites get a plan
+ * preselected: the server sends the plan slug for them alone.
  *
  * @param feature    - Feature slug, tagged onto the URL so the upsell is attributable.
  * @param redirectTo - Absolute URL to return to once the upgrade is done.
@@ -109,6 +110,20 @@ export function getRefreshPlanQuery() {
 	}
 
 	return `${ baseQuery }&_wpnonce=${ encodeURIComponent( nonce ) }`;
+}
+
+/**
+ * Get the Social admin page URL that refreshes the site's plan data when it loads.
+ *
+ * @return The admin page URL with the refresh flag, and the nonce when available.
+ */
+export function getSocialAdminPageRefreshUrl() {
+	const nonce = getSocialScriptData().nonces?.refresh_plan;
+
+	return addQueryArgs( getSocialAdminPageUrl(), {
+		refresh_plan_data: 1,
+		...( nonce ? { _wpnonce: nonce } : {} ),
+	} );
 }
 
 /**

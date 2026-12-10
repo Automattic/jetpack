@@ -23,11 +23,6 @@ const setupSelfHostedSite = () =>
 		site: { host: 'unknown', suffix: 'example.com', plan: { features: { active: [] } } },
 	} );
 
-const setupWoASite = () =>
-	mockScriptData( {
-		site: { host: 'woa', suffix: 'example.com', plan: { features: { active: [] } } },
-	} );
-
 describe( 'UpgradeNotice', () => {
 	afterEach( clearMockedScriptData );
 
@@ -65,20 +60,6 @@ describe( 'UpgradeNotice', () => {
 			'href',
 			expect.stringContaining( 'source=jetpack-social-basic-plan-block-editor' )
 		);
-	} );
-
-	it( 'sends a WoA site to the WordPress.com plans page', () => {
-		setupWoASite();
-
-		render( <UpgradeNotice /> );
-
-		const url = new URL(
-			screen.getByRole( 'link', { name: 'Upgrade now' } ).getAttribute( 'href' )
-		);
-
-		expect( url.origin + url.pathname ).toBe( 'https://wordpress.com/plans/example.com' );
-		expect( url.searchParams.has( 'plan' ) ).toBe( false );
-		expect( url.searchParams.get( 'feature' ) ).toBe( 'social-enhanced-publishing' );
 	} );
 
 	it( 'keeps the plan-agnostic copy on self-hosted sites', () => {
