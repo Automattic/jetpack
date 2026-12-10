@@ -1,6 +1,6 @@
 /**
  * Form block for when the Forms module is off: only the "Activate Forms" placeholder. The full
- * Forms editor is fetched once the module is turned on (FORMS-833).
+ * Forms editor is loaded once the module is turned on (FORMS-833).
  */
 import { useBlockProps } from '@wordpress/block-editor';
 import { registerBlockType } from '@wordpress/blocks';
@@ -12,12 +12,14 @@ import defaultAttributes from './attributes.ts';
 import blockMetadata from './block.json';
 import deprecated from './deprecated.jsx';
 import { icon } from './icon.jsx';
+import loadFullEditorAssets from './load-full-editor.js';
 import save from './save.jsx';
 
 // The jetpack-shared-stores modules store, by ID: importing it pulls a large barrel into this bundle.
 const MODULES_STORE = 'jetpack-modules';
 
 let fullEditorLoaded;
+let fullEditorFailed = false;
 
 /**
  * Swap in the full Form block without a reload. Shared, so several placeholders load it once.
@@ -25,15 +27,15 @@ let fullEditorLoaded;
  * @return {Promise<boolean>} Whether the full editor loaded.
  */
 function loadFullEditor() {
-	fullEditorLoaded ??= import( /* webpackChunkName: "editor-full" */ './load-full-editor.js' )
-		.then( async ( { default: load } ) => {
-			await load();
-			return true;
-		} )
+	fullEditorLoaded ??= loadFullEditorAssets( registerPlaceholderBlock )
 		.catch( error => {
 			// eslint-disable-next-line no-console
 			console.error( error );
 			return false;
+		} )
+		.then( loaded => {
+			fullEditorFailed = ! loaded;
+			return loaded;
 		} );
 	return fullEditorLoaded;
 }
@@ -46,7 +48,8 @@ function loadFullEditor() {
 function InactiveFormEdit() {
 	const blockProps = useBlockProps();
 	const { updateJetpackModuleStatus } = useDispatch( MODULES_STORE );
-	const [ status, setStatus ] = useState( 'idle' );
+	// A placeholder registered again after a failed load starts at the reload prompt.
+	const [ status, setStatus ] = useState( fullEditorFailed ? 'reload' : 'idle' );
 
 	const activate = async () => {
 		setStatus( 'loading' );
@@ -99,19 +102,26 @@ function InactiveFormEdit() {
 
 const { editorScript, style, name, $schema, ...metadata } = blockMetadata;
 
-registerBlockType( name, {
-	...metadata,
-	title: __( 'Form', 'jetpack-forms' ),
-	description: __(
-		'Create forms to collect data from site visitors and manage their responses.',
-		'jetpack-forms'
-	),
-	icon,
-	attributes: defaultAttributes,
-	providesContext: {
-		'jetpack/form-class-name': 'className',
-	},
-	edit: InactiveFormEdit,
-	save,
-	deprecated,
-} );
+/**
+ * Register the placeholder-only Form block.
+ */
+function registerPlaceholderBlock() {
+	registerBlockType( name, {
+		...metadata,
+		title: __( 'Form', 'jetpack-forms' ),
+		description: __(
+			'Create forms to collect data from site visitors and manage their responses.',
+			'jetpack-forms'
+		),
+		icon,
+		attributes: defaultAttributes,
+		providesContext: {
+			'jetpack/form-class-name': 'className',
+		},
+		edit: InactiveFormEdit,
+		save,
+		deprecated,
+	} );
+}
+
+registerPlaceholderBlock();

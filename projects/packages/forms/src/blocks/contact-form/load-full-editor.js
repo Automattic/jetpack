@@ -2,50 +2,165 @@ import { store as blockEditorStore } from '@wordpress/block-editor';
 import { parse, serialize, unregisterBlockType } from '@wordpress/blocks';
 import { store as coreStore } from '@wordpress/core-data';
 import { dispatch, resolveSelect, select } from '@wordpress/data';
-import { childBlocks } from './child-blocks.js';
-import { name, settings } from './index.jsx';
-import registerJetpackBlock from './util/register-jetpack-block.js';
+import { store as editorStore } from '@wordpress/editor';
+import { addQueryArgs } from '@wordpress/url';
+
+const BLOCK_NAME = 'jetpack/contact-form';
 
 /**
- * The iframed editor canvas copies stylesheets only when it mounts, so add the lazy chunk's here.
+ * The editor URL to render again now that Forms is on. post-new.php would create another draft.
+ *
+ * @return {string} URL.
  */
-function copyStylesIntoEditorCanvas() {
+function getEditorUrl() {
+	const postId = select( editorStore )?.getCurrentPostId?.();
+	if ( postId && window.location.pathname.endsWith( '/post-new.php' ) ) {
+		return addQueryArgs( 'post.php', { post: postId, action: 'edit' } );
+	}
+	return window.location.href;
+}
+
+/**
+ * Copy a parsed node into this document as a live element, so scripts run.
+ *
+ * @param {Element} node - Node from the fetched page.
+ * @return {Element} The live element.
+ */
+function toLiveElement( node ) {
+	const element = document.createElement( node.tagName.toLowerCase() );
+	[ ...node.attributes ].forEach( ( { name, value } ) => element.setAttribute( name, value ) );
+	element.textContent = node.textContent;
+	return element;
+}
+
+/**
+ * Add the scripts and styles that the fetched page has and this one doesn't, in page order.
+ *
+ * @param {Document} fetched - The editor page as rendered with Forms on.
+ * @return {Promise<HTMLLinkElement[]>} The stylesheets added.
+ */
+async function addMissingAssets( fetched ) {
+	const isJs = node => ! node.type || /^(text|application)\/javascript$/.test( node.type );
+	const nodes = [
+		...fetched.querySelectorAll( 'link[rel="stylesheet"][id], style[id], script[id]' ),
+	]
+		.filter( node => ! document.getElementById( node.id ) )
+		.filter( node => node.tagName !== 'SCRIPT' || isJs( node ) );
+
+	const stylesheets = [];
+	for ( const node of nodes ) {
+		const element = toLiveElement( node );
+		if ( node.tagName === 'SCRIPT' ) {
+			// Scripts depend on the ones before them, so wait for each to run.
+			await new Promise( ( resolve, reject ) => {
+				if ( element.src ) {
+					element.async = false;
+					element.onload = resolve;
+					element.onerror = reject;
+				}
+				document.body.appendChild( element );
+				if ( ! element.src ) {
+					resolve();
+				}
+			} );
+		} else {
+			document.head.appendChild( element );
+			if ( node.tagName === 'LINK' ) {
+				stylesheets.push( element );
+			}
+		}
+	}
+	return stylesheets;
+}
+
+/**
+ * The editor canvas iframe copies block styles from the admin page only when it mounts. Mirror
+ * its test (does the sheet style blocks?) for the stylesheets added since.
+ *
+ * @param {HTMLLinkElement[]} stylesheets - Stylesheets added to this document.
+ */
+async function copyStylesIntoEditorCanvas( stylesheets ) {
 	const canvas = document.querySelector( 'iframe[name="editor-canvas"]' )?.contentDocument;
 	if ( ! canvas ) {
 		return;
 	}
-	document
-		.querySelectorAll( 'link[rel="stylesheet"][href*="/dist/blocks/editor-full"]' )
-		.forEach( link => {
-			if ( ! canvas.querySelector( `link[href="${ link.href }"]` ) ) {
-				canvas.head.appendChild( link.cloneNode() );
-			}
-		} );
+	await Promise.all(
+		stylesheets.map(
+			link =>
+				link.sheet ||
+				new Promise( resolve => {
+					link.addEventListener( 'load', resolve );
+					link.addEventListener( 'error', resolve );
+				} )
+		)
+	);
+	stylesheets.forEach( link => {
+		let rules;
+		try {
+			rules = [ ...( link.sheet?.cssRules ?? [] ) ];
+		} catch {
+			return;
+		}
+		const stylesBlocks = rules.some(
+			( { selectorText } ) =>
+				selectorText?.includes( '.wp-block' ) || selectorText?.includes( '.editor-styles-wrapper' )
+		);
+		if ( stylesBlocks && ! canvas.getElementById( link.id ) ) {
+			canvas.head.appendChild( link.cloneNode() );
+		}
+	} );
 }
 
 /**
- * Swap the placeholder-only Form block for the full one, once the Forms module is on.
+ * Swap the placeholder-only Form block for the full Forms editor, once the Forms module is on.
+ *
+ * @param {Function} restorePlaceholder - Registers the placeholder block again if loading fails.
+ * @return {Promise<boolean>} Whether the full editor loaded.
  */
-export default async function loadFullEditor() {
-	// The jetpack_form post type only exists once Forms is on; without its entity config, synced
-	// forms resolve as "not found".
+export default async function loadFullEditor( restorePlaceholder ) {
+	let fetched;
+	try {
+		const response = await window.fetch( getEditorUrl(), { credentials: 'same-origin' } );
+		if ( ! response.ok ) {
+			return false;
+		}
+		fetched = new window.DOMParser().parseFromString( await response.text(), 'text/html' );
+	} catch {
+		return false;
+	}
+
+	// Before the full block mounts: the jetpack_form post type only exists once Forms is on, and
+	// without its entity config, synced forms resolve as "not found".
 	dispatch( coreStore ).invalidateResolution( 'getEntitiesConfig', [ 'postType' ] );
 	await resolveSelect( coreStore ).getEntitiesConfig( 'postType' );
 
-	copyStylesIntoEditorCanvas();
-	unregisterBlockType( `jetpack/${ name }` );
-	registerJetpackBlock( name, settings, childBlocks );
+	// The full editor registers the block itself.
+	unregisterBlockType( BLOCK_NAME );
+	let stylesheets;
+	try {
+		stylesheets = await addMissingAssets( fetched );
+	} catch {
+		stylesheets = null;
+	}
+	if ( ! stylesheets || ! select( 'core/blocks' ).getBlockType( BLOCK_NAME ) ) {
+		if ( ! select( 'core/blocks' ).getBlockType( BLOCK_NAME ) ) {
+			restorePlaceholder();
+		}
+		return false;
+	}
+	await copyStylesIntoEditorCanvas( stylesheets );
 
 	// Fields already in the post were parsed as core/missing while their blocks were unregistered.
 	// Not replaceBlock(): right after re-registering the type it silently changes nothing.
 	const { getBlock, getBlocksByName } = select( blockEditorStore );
 	const { replaceInnerBlocks, __unstableMarkNextChangeAsNotPersistent } =
 		dispatch( blockEditorStore );
-	getBlocksByName( `jetpack/${ name }` ).forEach( clientId => {
+	getBlocksByName( BLOCK_NAME ).forEach( clientId => {
 		const [ reparsed ] = parse( serialize( getBlock( clientId ) ) );
 		if ( reparsed?.innerBlocks.length ) {
 			__unstableMarkNextChangeAsNotPersistent();
 			replaceInnerBlocks( clientId, reparsed.innerBlocks, false );
 		}
 	} );
+	return true;
 }
