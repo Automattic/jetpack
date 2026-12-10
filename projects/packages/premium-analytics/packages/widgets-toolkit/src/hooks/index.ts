@@ -32,7 +32,6 @@ export {
 	TrackedWidgetProvider,
 	TrackingPageProvider,
 	joinLayoutTypes,
-	trackingOrigin,
 	useTrackView,
 	useTrackWidgetEvent,
 } from './use-widget-tracking';

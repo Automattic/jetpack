@@ -670,7 +670,7 @@ describe( 'single-report stage', () => {
 		expect( screen.getByText( 'Page widgets' ) ).toBeInTheDocument();
 	} );
 
-	it( 'records the page view once the widgets show, with the ones shown and the report it came from', () => {
+	it( 'records the page view once the widgets show, with the ones shown', () => {
 		const recordEvent = jest.spyOn( analytics.tracks, 'recordEvent' ).mockImplementation();
 		resetTrackedViewForTesting();
 		mockSearch = { ...mockSearch, ref: 'videos', ds: 'traffic' };
@@ -686,8 +686,6 @@ describe( 'single-report stage', () => {
 		expect( recordEvent ).toHaveBeenCalledTimes( 1 );
 		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_page_view', {
 			surface: 'video_detail',
-			from: 'traffic',
-			ref: 'videos',
 			widget_types: 'jpa/video-detail-views-performance,jpa/video-detail-embeds',
 		} );
 	} );

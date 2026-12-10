@@ -783,7 +783,11 @@ describe( 'Dashboard report scope', () => {
 		expect( mockUseTrackView ).toHaveBeenLastCalledWith(
 			'jetpack_premium_analytics_section_view',
 			'traffic',
-			{ section: 'traffic', widget_types: 'ai-traffic/top-ai-companies,jpa/top-posts' }
+			{
+				surface: 'dashboard',
+				section: 'traffic',
+				widget_types: 'ai-traffic/top-ai-companies,jpa/top-posts',
+			}
 		);
 	} );
 } );

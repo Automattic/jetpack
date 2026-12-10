@@ -29,9 +29,6 @@ let mockOrigin: Record< string, string > = {};
 jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	useTrackEvent: () => jest.fn(),
 	useTrackView: ( ...args: unknown[] ) => mockUseTrackView( ...args ),
-	trackingOrigin: jest.requireActual(
-		'../../packages/widgets-toolkit/src/hooks/use-widget-tracking'
-	).trackingOrigin,
 	ChartsProvider: ( { children }: { children: ReactNode } ) => (
 		<div data-testid="charts-provider">{ children }</div>
 	),
@@ -103,8 +100,8 @@ describe( 'Report stage report scope', () => {
 		delete window.JetpackScriptData;
 	} );
 
-	it( 'records the report view with its tab and the dashboard tab it was opened from', () => {
-		mockOrigin = { section: 'by-bot', ds: 'ai' };
+	it( 'records the report view with the tab its URL names', () => {
+		mockOrigin = { section: 'by-bot', ds: 'ai', ref: 'posts' };
 		mockGetReportDefinition.mockReturnValue( { id: 'ai-companies' } );
 
 		render( <ReportStage /> );
@@ -112,7 +109,7 @@ describe( 'Report stage report scope', () => {
 		expect( mockUseTrackView ).toHaveBeenLastCalledWith(
 			'jetpack_premium_analytics_page_view',
 			'ai-companies:by-bot',
-			{ surface: 'ai-companies_report', section: 'by-bot', from: 'ai' }
+			{ surface: 'ai-companies_report', section: 'by-bot' }
 		);
 	} );
 

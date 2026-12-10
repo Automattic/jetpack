@@ -24,7 +24,6 @@ import {
 	useHostLinkSearch,
 	TrackingPageProvider,
 	joinLayoutTypes,
-	trackingOrigin,
 	useStoredDetailLayout,
 	useTrackView,
 	useTrackedDateRangeApply,
@@ -317,7 +316,6 @@ export function ReportPage( {
 		{
 			surface,
 			...( activeSlug ? { section: activeSlug } : {} ),
-			...trackingOrigin( search ),
 			widget_types: joinLayoutTypes( layout ),
 		}
 	);

@@ -73,6 +73,26 @@ describe( 'use-widget-tracking', () => {
 		jest.useRealTimers();
 	} );
 
+	it( 'names the view recorded before as where the reader came from', () => {
+		renderHook( () =>
+			useTrackView( 'jetpack_premium_analytics_section_view', 'traffic', {
+				surface: 'dashboard',
+				section: 'traffic',
+			} )
+		).unmount();
+		renderHook( () =>
+			useTrackView( 'jetpack_premium_analytics_page_view', 'post', { surface: 'post_detail' } )
+		);
+
+		expect( recordEvent.mock.calls ).toEqual( [
+			[ 'jetpack_premium_analytics_section_view', { surface: 'dashboard', section: 'traffic' } ],
+			[
+				'jetpack_premium_analytics_page_view',
+				{ surface: 'post_detail', previous_surface: 'dashboard', previous_section: 'traffic' },
+			],
+		] );
+	} );
+
 	it( 'records a view once for each new key, never while the key is null', () => {
 		const { rerender } = renderHook(
 			( { viewKey, count }: { viewKey: string | null; count: number } ) =>

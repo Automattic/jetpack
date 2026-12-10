@@ -258,6 +258,7 @@ function Dashboard(): JSX.Element {
 		'jetpack_premium_analytics_section_view',
 		hasResolvedSections && isSectionCommitted ? activeSection : null,
 		{
+			surface: 'dashboard',
 			section: activeSection,
 			widget_types: needsConnection( activeSection ) ? '' : joinLayoutTypes( visibleLayout ),
 		}

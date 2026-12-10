@@ -8,11 +8,7 @@ import {
 	ReportScopeProvider,
 } from '@jetpack-premium-analytics/data';
 import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
-import {
-	ChartsProvider,
-	trackingOrigin,
-	useTrackView,
-} from '@jetpack-premium-analytics/widgets-toolkit';
+import { ChartsProvider, useTrackView } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useParams, useSearch } from '@wordpress/route';
 /**
  * Internal dependencies
@@ -52,7 +48,6 @@ function ReportDispatcher(): JSX.Element | null {
 		{
 			surface: `${ definition?.id }_report`,
 			...( section ? { section } : {} ),
-			...trackingOrigin( search ),
 			...( lockedFeature ? { locked: true } : {} ),
 		}
 	);

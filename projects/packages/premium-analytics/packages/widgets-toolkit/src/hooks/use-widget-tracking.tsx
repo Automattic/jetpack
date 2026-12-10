@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { DASHBOARD_ORIGIN_PARAM, DASHBOARD_PAGE_SLUG } from '@jetpack-premium-analytics/routing';
+import { DASHBOARD_PAGE_SLUG } from '@jetpack-premium-analytics/routing';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 /**
  * Internal dependencies
@@ -115,28 +115,14 @@ export function joinLayoutTypes( layout: DashboardWidget[] ) {
 	return [ ...new Set( layout.map( widget => widget.type ) ) ].join( ',' );
 }
 
-/**
- * Where a page was opened from, as its URL carries it: the dashboard tab (`from`) and the report (`ref`).
- *
- * @param search - The page's search params.
- * @return The origin properties of a view event.
- */
-export function trackingOrigin( search: Record< string, unknown > | undefined ) {
-	const from = search?.[ DASHBOARD_ORIGIN_PARAM ];
-	const ref = search?.ref;
-
-	return {
-		...( typeof from === 'string' && from ? { from } : {} ),
-		...( typeof ref === 'string' && ref ? { ref } : {} ),
-	};
-}
-
 // A page that remounts this soon after unmounting, as it does after a redirect while it loads, is
 // the same view; one left for longer, such as for Settings, is a new view on return.
 const REMOUNT_WINDOW_MS = 1000;
 
-// Page-wide, since a remount starts the hook afresh.
-let lastView: { key: string; leftAt: number | null } | null = null;
+type View = { key: string; surface?: unknown; section?: unknown; leftAt: number | null };
+
+// Page-wide, since a remount starts the hook afresh, and the next view names it as where it came from.
+let lastView: View | null = null;
 
 /**
  * Forget the last recorded view. Test-only.
@@ -147,11 +133,12 @@ export function resetTrackedViewForTesting() {
 
 /**
  * Record a view event when `viewKey` names a new view: another key, or the same one shown again
- * after being left.
+ * after being left. It names the view recorded before it, the page the reader came from, as
+ * `previous_surface` and `previous_section`; links carry `ref` for their breadcrumb, not for this.
  *
  * @param eventName  - The event.
  * @param viewKey    - What was viewed, e.g. the tab; null while nothing is shown yet.
- * @param properties - The event's properties, read when it is recorded.
+ * @param properties - The event's properties, with its `surface` and `section`, read when it is recorded.
  */
 export function useTrackView(
 	eventName: string,
@@ -171,10 +158,15 @@ export function useTrackView(
 		const isRemount =
 			lastView?.key === key &&
 			( lastView.leftAt === null || Date.now() - lastView.leftAt < REMOUNT_WINDOW_MS );
+		const { surface, section } = latestProperties.current;
 		if ( ! isRemount ) {
-			trackEvent( eventName, latestProperties.current );
+			trackEvent( eventName, {
+				...latestProperties.current,
+				...( lastView?.surface ? { previous_surface: lastView.surface } : {} ),
+				...( lastView?.section ? { previous_section: lastView.section } : {} ),
+			} );
 		}
-		const view = { key, leftAt: null as number | null };
+		const view: View = { key, surface, section, leftAt: null };
 		lastView = view;
 
 		return () => {
