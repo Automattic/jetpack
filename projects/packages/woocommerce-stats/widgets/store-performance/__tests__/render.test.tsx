@@ -130,3 +130,32 @@ it( 'keeps Retry when an outdated schema fails beside a report that can recover'
 		actions: [ { label: 'Retry' } ],
 	} );
 } );
+
+it( 'locks the metric the plan refuses beside the charts of the others', () => {
+	mockMetrics = [ METRIC, VISITORS_METRIC ];
+	mockVisitorsReport = {
+		...REPORT,
+		primary: { data: undefined },
+		isError: true,
+		hasData: false,
+		error: {
+			code: 'jetpack_stats_requires_plan',
+			data: { status: 403, feature: 'history', earliest_date: '2026-11-11' },
+		},
+	};
+
+	render( <StorePerformanceRender attributes={ {} } /> );
+
+	const stateCalls = mockWidgetState.mock.calls;
+	expect( stateCalls[ stateCalls.length - 1 ][ 0 ].isError ).toBe( false );
+
+	const chartCalls = mockMetricTabsChart.mock.calls;
+	expect( chartCalls[ chartCalls.length - 1 ][ 0 ].metrics ).toEqual( [
+		expect.objectContaining( { key: 'orders', value: 1 } ),
+		expect.objectContaining( {
+			key: 'visitors',
+			value: null,
+			locked: { description: 'Your plan includes this data from November 11, 2026.' },
+		} ),
+	] );
+} );

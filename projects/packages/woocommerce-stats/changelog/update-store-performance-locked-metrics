@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Store performance: Show a metric the site's plan does not cover as locked, and keep the other metrics on screen.
