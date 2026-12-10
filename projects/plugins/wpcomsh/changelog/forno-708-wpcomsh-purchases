@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Retry failed purchase lookups in the shared WordPress.com features helper.
