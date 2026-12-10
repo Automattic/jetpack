@@ -115,7 +115,7 @@ class Jetpack_Options_Test extends TestCase {
 	}
 
 	/**
-	 * site_logo belongs to WordPress core, so uninstall and reset must leave it in place.
+	 * The core site_logo option must survive uninstall and reset.
 	 */
 	public function test_delete_all_known_options_keeps_core_site_logo() {
 		update_option( 'site_logo', 123 );
