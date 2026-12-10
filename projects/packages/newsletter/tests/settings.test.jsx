@@ -114,6 +114,7 @@ jest.mock( '../src/settings/sections', () => ( {
 	},
 } ) );
 
+import analytics from '@automattic/jetpack-analytics';
 import { useConnection } from '@automattic/jetpack-connection';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { useAdminShellLeaveGuard } from '../_inc/hooks/use-admin-shell-leave-guard';
@@ -640,6 +641,40 @@ describe( 'NewsletterSettingsApp', () => {
 
 		await waitFor( () => expect( subscriptionsProps.current.hasChanges ).toBe( false ) );
 		expect( updateSettings ).toHaveBeenCalledWith( { sm_enabled: true, ...rules } );
+	} );
+
+	it( "records each saved form's rules, without term IDs", async () => {
+		updateSettings.mockResolvedValue( {} );
+		render( <NewsletterSettingsBody isModernized /> );
+
+		await waitFor( () => expect( subscriptionsProps.current ).not.toBeNull() );
+		act( () =>
+			subscriptionsProps.current.onSaveRules( {
+				jetpack_subscribe_overlay_rules: { delay: 30, scroll: null, dismiss_wait: 'week' },
+				jetpack_subscribe_floating_button_rules: {
+					terms: [
+						{ taxonomy: 'category', mode: 'include', ids: [ 4, 7 ] },
+						{ taxonomy: 'genre', mode: 'exclude', ids: [ 9 ] },
+						{ taxonomy: 'post_tag', mode: 'include', ids: [] },
+					],
+				},
+			} )
+		);
+
+		await waitFor( () => expect( analytics.tracks.recordEvent ).toHaveBeenCalledTimes( 2 ) );
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_newsletter_form_rules_save',
+			{ site_type: 'jetpack', form: 'overlay', delay: 30, scroll: 'off', dismiss_wait: 'week' }
+		);
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_newsletter_form_rules_save',
+			{
+				site_type: 'jetpack',
+				form: 'floating_button',
+				terms_count: 2,
+				taxonomies: 'category:include,genre:exclude',
+			}
+		);
 	} );
 
 	describe( 'EmailSenderSettingsSection wiring', () => {

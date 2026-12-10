@@ -42,6 +42,50 @@ export const DEFAULT_RULES: Record< RulesPlacement, SubscribeFormRules > = {
 	floating_button: { terms: [] },
 };
 
+export type RulesSetting =
+	'jetpack_subscribe_overlay_rules' | 'jetpack_subscribe_floating_button_rules';
+
+/** The setting that holds each form's rules. */
+export const RULES_SETTING_BY_PLACEMENT: Record< RulesPlacement, RulesSetting > = {
+	overlay: 'jetpack_subscribe_overlay_rules',
+	floating_button: 'jetpack_subscribe_floating_button_rules',
+};
+
+/**
+ * Tracks properties for each form whose rules are in a settings update. Term IDs are never sent.
+ *
+ * @param updates - The settings being saved.
+ * @return One set of properties per form, for `jetpack_newsletter_form_rules_save`.
+ */
+export function getRulesSaveProperties(
+	updates: Partial< Record< RulesSetting, SubscribeFormRules > >
+): Record< string, string | number >[] {
+	return ( Object.keys( RULES_SETTING_BY_PLACEMENT ) as RulesPlacement[] ).flatMap( form => {
+		const rules = updates[ RULES_SETTING_BY_PLACEMENT[ form ] ];
+		if ( ! rules ) {
+			return [];
+		}
+
+		const properties: Record< string, string | number > = { form };
+		const groups = RULE_GROUPS[ form ];
+		if ( groups.includes( 'timing' ) ) {
+			properties.delay = rules.delay ?? 'off';
+			properties.scroll = rules.scroll ?? 'off';
+		}
+		if ( groups.includes( 'dismiss' ) && rules.dismiss_wait ) {
+			properties.dismiss_wait = rules.dismiss_wait;
+		}
+		if ( groups.includes( 'where' ) ) {
+			const limited = ( rules.terms ?? [] ).filter( rule => rule.ids.length > 0 );
+			properties.terms_count = limited.length;
+			properties.taxonomies = limited
+				.map( rule => `${ rule.taxonomy }:${ rule.mode }` )
+				.join( ',' );
+		}
+		return [ properties ];
+	} );
+}
+
 // Must match Subscribe_Form_Rules::MAX_DELAY.
 export const MAX_DELAY = 3600;
 

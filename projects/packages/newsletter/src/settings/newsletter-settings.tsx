@@ -38,6 +38,7 @@ import {
 	SubscriptionsSection,
 	WelcomeEmailSection,
 } from './sections';
+import { getRulesSaveProperties } from './sections/placement-rules';
 import type { NewsletterSettings } from './types';
 import type { JSX } from 'react';
 
@@ -481,6 +482,12 @@ export function NewsletterSettingsBody( {
 					// Advance the saved baseline so each placement's "Preview and edit"
 					// link reflects the just-saved enabled state.
 					setSavedData( prev => ( { ...prev, ...submitted } ) );
+					for ( const properties of getRulesSaveProperties( updates ) ) {
+						analytics.tracks.recordEvent( 'jetpack_newsletter_form_rules_save', {
+							site_type: siteType,
+							...properties,
+						} );
+					}
 					// Keep changes made while the request was out.
 					setSubscriptionChanges( current => {
 						const pending = { ...current };
@@ -504,7 +511,7 @@ export function NewsletterSettingsBody( {
 					setIsSavingSubscriptions( false );
 				} );
 		},
-		[ createErrorNotice, createSuccessNotice, subscriptionChanges, data ]
+		[ createErrorNotice, createSuccessNotice, subscriptionChanges, data, siteType ]
 	);
 	const saveSubscriptionSettings = useCallback( () => saveSubscriptions(), [ saveSubscriptions ] );
 
