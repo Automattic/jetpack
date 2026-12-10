@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Firewall: Match IPv4-mapped IPv6 addresses to IPv4 entries in the allow and block lists, and check them when saving the block list.
