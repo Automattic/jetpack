@@ -136,13 +136,13 @@
 		return;
 	}
 
-	// Admin, REST, and any PHP file but index.php, as View_Token_Request::is_excluded_path() decides.
+	// Admin, REST, and any PHP file but the root index.php, as View_Token_Request::is_excluded_path() decides.
 	const EXCLUDED_PATH = /\/(wp-admin|wp-json)(\/|$)|\.php(\/|$)/i;
 	const isExcludedUrl = url => {
 		try {
 			const normalized = decodeURIComponent( url.pathname )
 				.replace( /\/{2,}/g, '/' )
-				.replace( /\/index\.php(?=\/|$)/gi, '' );
+				.replace( /^\/index\.php(?=\/|$)/i, '' );
 			return EXCLUDED_PATH.test( normalized ) || url.searchParams.has( 'rest_route' );
 		} catch {
 			return true;

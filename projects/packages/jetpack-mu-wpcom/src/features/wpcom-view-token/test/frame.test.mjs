@@ -127,10 +127,11 @@ describe( 'frame.js', () => {
 				`<a id="out" href="https://other.example/?wpcom_view_token=${ TOKEN }&to=${ TOKEN }">Out</a>` +
 				'<a id="admin" href="/wp-admin/">Admin</a>' +
 				'<a id="php" href="/wp-content/plugins/x/go.php">Plugin</a>' +
+				'<a id="plugin-index" href="/wp-content/plugins/x/index.php">Plugin index</a>' +
 				'<a id="tab" href="/about/" target="_blank">Tab</a>',
 		} );
 		receive( APP, { type: 'init' } );
-		[ 'out', 'admin', 'php', 'tab' ].forEach( click );
+		[ 'out', 'admin', 'php', 'plugin-index', 'tab' ].forEach( click );
 		assert.deepEqual( assigned, [] );
 		assert.deepEqual(
 			posted.filter( message => message.type === 'open-link' ).map( message => message.url ),
@@ -138,6 +139,7 @@ describe( 'frame.js', () => {
 				'https://other.example/',
 				`${ SITE }/wp-admin/`,
 				`${ SITE }/wp-content/plugins/x/go.php`,
+				`${ SITE }/wp-content/plugins/x/index.php`,
 				`${ SITE }/about/`,
 			]
 		);

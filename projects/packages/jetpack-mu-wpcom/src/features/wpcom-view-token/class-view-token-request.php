@@ -342,13 +342,13 @@ class View_Token_Request {
 	}
 
 	/**
-	 * Paths tokens never open or carry onto: admin, REST, and any PHP file but index.php, such as a plugin's endpoint.
+	 * Paths tokens never open or carry onto: admin, REST, and any PHP file but the root index.php, such as a plugin's.
 	 *
 	 * @param string $path Normalized URL path.
 	 * @return bool
 	 */
 	public static function is_excluded_path( string $path ): bool {
-		$path = (string) preg_replace( '#/index\.php(?=/|$)#i', '', $path );
+		$path = (string) preg_replace( '#^/index\.php(?=/|$)#i', '', $path );
 		return (bool) preg_match( '#/(wp-admin|wp-json)(/|$)|\.php(/|$)#i', $path );
 	}
 
