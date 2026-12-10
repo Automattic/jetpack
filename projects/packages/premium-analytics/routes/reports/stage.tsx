@@ -43,7 +43,9 @@ function ReportDispatcher(): JSX.Element | null {
 		definition?.feature && isStatsFeatureLocked( definition.feature ) ? definition.feature : null;
 
 	const search = useSearch( { strict: false } ) as Record< string, unknown > | undefined;
-	const section = typeof search?.section === 'string' ? search.section : undefined;
+	const urlSection = typeof search?.section === 'string' ? search.section : undefined;
+	// The tab the report shows, which a URL naming none leaves to the report's default.
+	const section = definition?.resolveSection ? definition.resolveSection( urlSection ) : urlSection;
 	useTrackView(
 		'jetpack_premium_analytics_page_view',
 		definition ? `${ definition.id }:${ section ?? '' }` : null,

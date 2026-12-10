@@ -116,6 +116,21 @@ describe( 'Report stage report scope', () => {
 		);
 	} );
 
+	it( 'records the tab a report shows when the URL names none', () => {
+		mockGetReportDefinition.mockReturnValue( {
+			id: 'posts',
+			resolveSection: ( value?: string ) => value ?? 'posts-pages',
+		} );
+
+		render( <ReportStage /> );
+
+		expect( mockUseTrackView ).toHaveBeenLastCalledWith(
+			'jetpack_premium_analytics_page_view',
+			'posts:posts-pages',
+			expect.objectContaining( { surface: 'posts_report', section: 'posts-pages' } )
+		);
+	} );
+
 	it( 'shows the locked page instead of rendering a report the plan lacks', async () => {
 		jest.mocked( isStatsFeatureLocked ).mockReturnValue( true );
 		mockGetReportDefinition.mockReturnValue( {
