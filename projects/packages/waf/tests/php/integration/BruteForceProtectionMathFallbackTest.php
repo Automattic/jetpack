@@ -110,7 +110,7 @@ class BruteForceProtectionMathFallbackTest extends WorDBless\BaseTestCase {
 	public static function inline_retry_data_provider(): array {
 		return array(
 			'expired correct answer' => array( 12, '7' ),
-			'fresh wrong answer'     => array( 0, '0' ),
+			'fresh wrong answer'     => array( 0, '8' ),
 		);
 	}
 

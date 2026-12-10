@@ -870,8 +870,8 @@ class Brute_Force_Protection {
 	public function block_with_math() {
 		$this->block_login_with_math = 1;
 		/**
-		 * Allow math fallback for soft-blocked IPs or when the Protect API is unavailable.
-		 * Returning false blocks affected logins entirely, including during an API outage.
+		 * Allow math fallback for soft-blocked IPs or IPs without a cached status during a Protect API outage.
+		 * Returning false sends those visitors to the blocked-login page. Valid recovery links still work.
 		 *
 		 * @module protect
 		 *

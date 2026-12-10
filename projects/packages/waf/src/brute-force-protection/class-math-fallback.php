@@ -96,12 +96,12 @@ if ( ! class_exists( 'Brute_Force_Protection_Math_Authenticate' ) ) {
 				return true;
 			}
 
-			$ans         = $_POST['jetpack_protect_num'] ?? ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Cast to int when checking the answer.
+			$ans         = isset( $_POST['jetpack_protect_num'] ) ? (int) $_POST['jetpack_protect_num'] : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- answers are salted.
 			$correct_ans = isset( $_POST['jetpack_protect_answer'] ) ? sanitize_key( $_POST['jetpack_protect_answer'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 
-			if ( ! $correct_ans || '' === $ans ) {
+			if ( ! $correct_ans || ! $ans ) {
 				self::generate_math_page();
-			} elseif ( ! self::is_valid_answer( (int) $ans, $correct_ans ) ) {
+			} elseif ( ! self::is_valid_answer( $ans, $correct_ans ) ) {
 				self::generate_math_page( true );
 			} else {
 				return true;
