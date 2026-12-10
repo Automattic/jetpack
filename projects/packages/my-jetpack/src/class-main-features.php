@@ -973,8 +973,10 @@ class Main_Features {
 	 */
 	private static function pays_now( $definition, $product_class ) {
 		if ( $product_class ) {
-			$slugs = array_merge( $product_class::get_paid_plan_product_slugs(), $product_class::get_paid_bundles_that_include_product() );
-			if ( self::covered_by_site_feature( $product_class ) || self::holds_purchase( $slugs, $product_class::get_wpcom_free_product_slug(), true ) ) {
+			$slugs         = array_merge( $product_class::get_paid_plan_product_slugs(), $product_class::get_paid_bundles_that_include_product() );
+			$free_slug     = $product_class::get_wpcom_free_product_slug();
+			$free_purchase = $free_slug && self::holds_purchase( array( $free_slug ) );
+			if ( ( ! $free_purchase && self::covered_by_site_feature( $product_class ) ) || self::holds_purchase( $slugs, $free_slug, true ) ) {
 				return true;
 			}
 		}
