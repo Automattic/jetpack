@@ -77,12 +77,20 @@ class Admin_Bar {
 	private static $host_supplies_visits = false;
 
 	/**
+	 * The visits the host supplied, by blog ID, so it is asked once per request.
+	 *
+	 * @var array<int, array{views: int[], visitors: int[]}|null>
+	 */
+	private static $preloaded_visits = array();
+
+	/**
 	 * Register the hooks.
 	 *
 	 * @return void
 	 */
 	public static function init() {
 		self::$host_supplies_visits = false;
+		self::$preloaded_visits     = array();
 		self::register_feature_flag();
 
 		add_action( 'admin_bar_menu', array( __CLASS__, 'maybe_add_chart_node' ), 100 );
@@ -112,7 +120,7 @@ class Admin_Bar {
 	/**
 	 * Register only the 7-day chart, for hosts that draw their own 48-hour chart, like WordPress.com Simple.
 	 *
-	 * It stays off until the host supplies the visits on the `jetpack_stats_admin_bar_seven_day_visits` filter.
+	 * It shows only while the host supplies valid visits on the `jetpack_stats_admin_bar_seven_day_visits` filter.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -120,6 +128,7 @@ class Admin_Bar {
 	 */
 	public static function init_seven_day_chart() {
 		self::$host_supplies_visits = true;
+		self::$preloaded_visits     = array();
 		self::register_feature_flag();
 
 		add_action( 'admin_bar_menu', array( __CLASS__, 'maybe_add_seven_day_chart_node' ), 100 );
@@ -127,7 +136,7 @@ class Admin_Bar {
 	}
 
 	/**
-	 * Add the 7-day chart node while its flag is on.
+	 * Add the 7-day chart node when the current user gets it.
 	 *
 	 * @since $$next-version$$
 	 *
@@ -135,20 +144,20 @@ class Admin_Bar {
 	 * @return void
 	 */
 	public static function maybe_add_seven_day_chart_node( $wp_admin_bar ) {
-		if ( self::use_seven_day_chart() ) {
-			self::maybe_add_chart_node( $wp_admin_bar );
+		if ( self::shows_seven_day_chart() ) {
+			self::add_chart_node( $wp_admin_bar );
 		}
 	}
 
 	/**
-	 * Enqueue the 7-day chart while its flag is on.
+	 * Enqueue the 7-day chart when the current user gets it.
 	 *
 	 * @since $$next-version$$
 	 *
 	 * @return void
 	 */
 	public static function maybe_add_seven_day_chart() {
-		if ( self::use_seven_day_chart() ) {
+		if ( self::shows_seven_day_chart() ) {
 			self::maybe_add_chart();
 		}
 	}
@@ -161,7 +170,8 @@ class Admin_Bar {
 	 * @return bool
 	 */
 	public static function shows_seven_day_chart() {
-		return self::use_seven_day_chart() && self::can_see_chart();
+		// The capability goes first, so the host is not asked for visits a user cannot see.
+		return self::can_see_chart() && self::use_seven_day_chart();
 	}
 
 	/**
@@ -179,9 +189,9 @@ class Admin_Bar {
 	 * @return bool
 	 */
 	private static function use_seven_day_chart() {
-		// A host that started only this chart must supply its visits, since nothing else fetches them.
+		// Without valid visits from a host that started only this chart, the host keeps its own 48-hour chart.
 		return Feature_Flags::is_enabled( self::SEVEN_DAY_CHART_FLAG )
-			&& ( ! self::$host_supplies_visits || has_filter( 'jetpack_stats_admin_bar_seven_day_visits' ) );
+			&& ( ! self::$host_supplies_visits || null !== self::get_preloaded_visits() );
 	}
 
 	/**
@@ -345,7 +355,7 @@ class Admin_Bar {
 		$visits = self::get_preloaded_visits();
 		if ( null !== $visits ) {
 			$config['visits'] = $visits;
-		} elseif ( ! self::$host_supplies_visits ) {
+		} else {
 			$config['restUrl'] = add_query_arg(
 				array(
 					'unit'        => 'day',
@@ -370,12 +380,26 @@ class Admin_Bar {
 	 * @return array{views: int[], visitors: int[]}|null
 	 */
 	private static function get_preloaded_visits() {
+		$blog_id = get_current_blog_id();
+		if ( ! array_key_exists( $blog_id, self::$preloaded_visits ) ) {
+			self::$preloaded_visits[ $blog_id ] = self::read_host_visits();
+		}
+
+		return self::$preloaded_visits[ $blog_id ];
+	}
+
+	/**
+	 * Ask the host for the visits, keeping them only when every day has a count.
+	 *
+	 * @return array{views: int[], visitors: int[]}|null
+	 */
+	private static function read_host_visits() {
 		/**
 		 * Supply the 7-day chart's daily views and visitors, one value per day oldest first, so the browser does not fetch them.
 		 *
 		 * WordPress.com Simple uses it, since its pages cannot reach the stats REST route.
 		 * Longer lists keep their last days; a short list or a negative or non-numeric count is ignored, and then a host that
-		 * started only the 7-day chart gets no data.
+		 * started only the 7-day chart keeps its own.
 		 *
 		 * @since $$next-version$$
 		 *

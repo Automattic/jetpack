@@ -219,12 +219,11 @@ class Admin_Bar_Test extends Stats_TestCase {
 	/**
 	 * @dataProvider host_visits_provider
 	 *
-	 * @param mixed      $supplied  What the host filter returns.
-	 * @param array|null $expected  The visits the page carries, or null when it carries none.
-	 * @param bool       $host_mode Whether the host started only the 7-day chart, as Simple does.
+	 * @param mixed      $supplied What the host filter returns.
+	 * @param array|null $expected The visits the page carries, or null when it carries none.
 	 */
 	#[DataProvider( 'host_visits_provider' )]
-	public function test_seven_day_chart_carries_the_visits_a_host_supplies_instead_of_the_endpoint( $supplied, $expected, $host_mode = false ) {
+	public function test_seven_day_chart_carries_the_visits_a_host_supplies_instead_of_the_endpoint( $supplied, $expected ) {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
 		add_filter(
@@ -234,17 +233,12 @@ class Admin_Bar_Test extends Stats_TestCase {
 			}
 		);
 
-		if ( $host_mode ) {
-			Admin_Bar::init_seven_day_chart();
-			do_action( 'admin_bar_init' );
-		} else {
-			$this->admin_bar_inline_styles();
-		}
+		$this->admin_bar_inline_styles();
 		$inline = implode( '', (array) wp_scripts()->get_data( Admin_Bar::SCRIPT_HANDLE, 'before' ) );
 		$config = (array) json_decode( substr( $inline, strlen( 'window.jetpackStatsAdminBar = ' ), -1 ), true );
 
 		$this->assertSame( $expected, $config['visits'] ?? null );
-		$this->assertSame( ! $host_mode && null === $expected, isset( $config['restUrl'] ) );
+		$this->assertSame( null === $expected, isset( $config['restUrl'] ) );
 	}
 
 	/**
@@ -295,33 +289,33 @@ class Admin_Bar_Test extends Stats_TestCase {
 				),
 				null,
 			),
-			'host mode, too few days'  => array(
-				array(
-					'views'    => array( 1, 2 ),
-					'visitors' => array( 1, 1 ),
-				),
-				null,
-				true,
-			),
 		);
 	}
 
 	/**
 	 * @dataProvider provide_seven_day_only_cases
 	 *
-	 * @param bool $flag       Whether the 7-day chart's flag is on.
-	 * @param bool $view_stats Whether the user can view stats.
-	 * @param bool $host_hook  Whether the host hooks in to supply the visits.
-	 * @param bool $expected   Whether the chart shows.
+	 * @param bool       $flag       Whether the 7-day chart's flag is on.
+	 * @param bool       $view_stats Whether the user can view stats.
+	 * @param array|null $supplied   The visits the host supplies, or null when it does not hook in.
+	 * @param bool       $expected   Whether the chart shows.
+	 * @param int        $asks       How many times the host is asked for the visits.
 	 */
 	#[DataProvider( 'provide_seven_day_only_cases' )]
-	public function test_seven_day_only_init_shows_the_chart_only_with_the_flag_the_capability_and_the_host( $flag, $view_stats, $host_hook, $expected ) {
+	public function test_seven_day_only_init_shows_the_chart_only_with_the_flag_the_capability_and_valid_host_visits( $flag, $view_stats, $supplied, $expected, $asks ) {
 		if ( $view_stats ) {
 			add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 		}
 		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, $flag ? '__return_true' : '__return_false' );
-		if ( $host_hook ) {
-			add_filter( 'jetpack_stats_admin_bar_seven_day_visits', '__return_null' );
+		$asked = 0;
+		if ( null !== $supplied ) {
+			add_filter(
+				'jetpack_stats_admin_bar_seven_day_visits',
+				static function () use ( $supplied, &$asked ) {
+					++$asked;
+					return $supplied;
+				}
+			);
 		}
 		$admin_bar = $this->make_admin_bar();
 
@@ -332,6 +326,7 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$this->assertSame( $expected, null !== $admin_bar->get_node( 'stats' ) );
 		$this->assertSame( $expected, wp_script_is( Admin_Bar::SCRIPT_HANDLE, 'enqueued' ) );
 		$this->assertSame( $expected, Admin_Bar::shows_seven_day_chart() );
+		$this->assertSame( $asks, $asked );
 		$this->assertNotNull( Feature_Flags::get( Admin_Bar::SEVEN_DAY_CHART_FLAG ) );
 		$this->assertStringNotContainsString(
 			'#wp-admin-bar-stats',
@@ -341,36 +336,35 @@ class Admin_Bar_Test extends Stats_TestCase {
 	}
 
 	/**
-	 * Data provider for test_seven_day_only_init_shows_the_chart_only_with_the_flag_the_capability_and_the_host.
+	 * Data provider for test_seven_day_only_init_shows_the_chart_only_with_the_flag_the_capability_and_valid_host_visits.
 	 *
 	 * @return array
 	 */
 	public static function provide_seven_day_only_cases() {
+		$week  = array(
+			'views'    => array( 1, 2, 3, 4, 5, 6, 7 ),
+			'visitors' => array( 1, 1, 2, 2, 3, 3, 4 ),
+		);
+		$short = array(
+			'views'    => array( 1, 2 ),
+			'visitors' => array( 1, 1 ),
+		);
 		return array(
-			'flag on'                => array( true, true, true, true ),
-			'flag off'               => array( false, true, true, false ),
-			'user cannot view stats' => array( true, false, true, false ),
-			'host not hooked in yet' => array( true, true, false, false ),
+			'flag on'                    => array( true, true, $week, true, 1 ),
+			'flag off'                   => array( false, true, $week, false, 0 ),
+			'user cannot view stats'     => array( true, false, $week, false, 0 ),
+			'host not hooked in'         => array( true, true, null, false, 0 ),
+			'host supplies too few days' => array( true, true, $short, false, 1 ),
 		);
 	}
 
-	public function test_rest_request_does_not_ask_the_host_for_visits() {
+	public function test_rest_request_does_not_enqueue_the_seven_day_chart() {
 		add_filter( 'user_has_cap', array( $this, 'grant_view_stats' ) );
 		add_filter( 'jetpack_feature_flag_enabled_' . Admin_Bar::SEVEN_DAY_CHART_FLAG, '__return_true' );
-		$asked = 0;
-		add_filter(
-			'jetpack_stats_admin_bar_seven_day_visits',
-			static function () use ( &$asked ) {
-				++$asked;
-				return null;
-			}
-		);
 		Constants::set_constant( 'REST_REQUEST', true );
 
-		Admin_Bar::init_seven_day_chart();
-		do_action( 'admin_bar_init' );
+		$this->admin_bar_inline_styles();
 
-		$this->assertSame( 0, $asked );
 		$this->assertFalse( wp_script_is( Admin_Bar::SCRIPT_HANDLE, 'enqueued' ) );
 	}
 
