@@ -5,8 +5,8 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
-import { fetchReport } from '../fetch-report';
-import type { ReportRequestParams } from '../fetch-report';
+import { fetchReport, fetchReportWithMeta, isConnectToUnlockError } from '../fetch-report';
+import type { ReportRequestOptions, ReportRequestParams } from '../fetch-report';
 
 jest.mock( '@wordpress/api-fetch' );
 
@@ -133,7 +133,7 @@ describe( 'fetchReport options', () => {
 		return decodeURIComponent( path ).split( '?' )[ 1 ];
 	};
 
-	it.each( [
+	it.each< [ string, ReportRequestOptions, string, ReportRequestParams? ] >( [
 		[ 'none', undefined, 'from=2026-06-01' ],
 		[ 'an empty field list', { reportFields: [] }, 'from=2026-06-01' ],
 		[ 'a provider', { provider: 'auto' }, 'from=2026-06-01&provider=auto' ],
@@ -164,16 +164,13 @@ describe( 'fetchReport options', () => {
 			'from=2026-06-01&report_fields=orders_no&provider=local',
 			{ from: '2026-06-01', report_fields: 'orders_no' },
 		],
-	] )(
-		'sends %s',
-		async ( _, options, query, params: ReportRequestParams = { from: '2026-06-01' } ) => {
-			mockApiFetch.mockResolvedValue( response( 200, async () => ( { data: [] } ) ) );
+	] )( 'sends %s', async ( _, options, query, params = { from: '2026-06-01' } ) => {
+		mockApiFetch.mockResolvedValue( response( 200, async () => ( { data: [] } ) ) );
 
-			await fetchReport( 'orders/by-date', params, options );
+		await fetchReport( 'orders/by-date', params, options );
 
-			expect( requestedQuery() ).toBe( query );
-		}
-	);
+		expect( requestedQuery() ).toBe( query );
+	} );
 
 	// The server's errors are `WP_Error` bodies, which `toError` gives the response status.
 	const wpError = ( status: number, code: string ) =>
@@ -247,5 +244,52 @@ describe( 'fetchReport options', () => {
 		);
 
 		expect( NO_RETRY in error ).toBe( marked );
+	} );
+} );
+
+describe( 'fetchReportWithMeta', () => {
+	it( 'reads the provider and contract headers, and the fields the source does not serve', async () => {
+		mockApiFetch.mockResolvedValue( {
+			...response( 200, async () => ( { summary: {}, unsupported_fields: [ 'total_items', 3 ] } ) ),
+			headers: {
+				get: ( name: string ) =>
+					( {
+						'X-Jetpack-Report-Provider': 'local',
+						'X-Jetpack-Report-Contract': 'orders.by_date@1',
+					} )[ name ] ?? null,
+			},
+		} );
+
+		await expect( fetchReportWithMeta( 'orders/by-date' ) ).resolves.toEqual( {
+			body: { summary: {}, unsupported_fields: [ 'total_items', 3 ] },
+			meta: {
+				provider: 'local',
+				contract: 'orders.by_date@1',
+				unsupportedFields: [ 'total_items' ],
+			},
+		} );
+	} );
+
+	it( 'reads no source from data a middleware already parsed', async () => {
+		mockApiFetch.mockResolvedValue( { summary: {} } );
+
+		await expect( fetchReportWithMeta( 'orders/by-date' ) ).resolves.toEqual( {
+			body: { summary: {} },
+			meta: { provider: null, contract: null, unsupportedFields: [] },
+		} );
+	} );
+} );
+
+describe( 'isConnectToUnlockError', () => {
+	it.each( [
+		[ 'needs_connection', true ],
+		[ 'unsupported_fields', true ],
+		[ 'unsupported_parameter', true ],
+		[ 'unsupported_provider', true ],
+		[ 'local_unavailable', false ],
+		[ 'unknown_field', false ],
+		[ 'contract_violation', false ],
+	] )( '%s: %s', ( code, expected ) => {
+		expect( isConnectToUnlockError( { code, data: { status: 422 } } ) ).toBe( expected );
 	} );
 } );
