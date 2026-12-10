@@ -14,7 +14,7 @@ return make_phan_config(
 	dirname( __DIR__ ),
 	array(
 		'+stubs'             => array( 'wpcom' ),
-		// CI analyzes an unbuilt checkout, so the generated wp-build PHP is absent
+		// CI analyses an unbuilt checkout, so the generated wp-build PHP is absent
 		// there. Exclude it locally too, or its `function_exists()` guards read as
 		// unused suppressions on a built checkout only. The render-page stub declares
 		// one of those same symbols and would do likewise.
