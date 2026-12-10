@@ -13,6 +13,8 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Requ
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Storage\File_Storage;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 class Filesystem_Utils_Test extends TestCase {
@@ -27,6 +29,7 @@ class Filesystem_Utils_Test extends TestCase {
 				return $args[0];
 			}
 		);
+		Functions\when( 'is_ssl' )->justReturn( false );
 
 		if ( ! defined( 'WP_CONTENT_DIR' ) ) {
 			define( 'WP_CONTENT_DIR', '/tmp/wordpress/wp-content' );
@@ -119,6 +122,25 @@ class Filesystem_Utils_Test extends TestCase {
 		$filename = Filesystem_Utils::get_request_filename( '/first/', $parameters );
 		$this->assertNotSame( $filename, Filesystem_Utils::get_request_filename( '/second/', $parameters ) );
 		$this->assertSame( $filename, Filesystem_Utils::get_request_filename( '/first?param=value', $parameters ) );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_cache_key_keeps_the_scheme_the_request_started_with() {
+		$parameters = Request::current()->get_parameters();
+		$storage    = new File_Storage( 'example.test' );
+
+		// Plugins can mark a request as HTTPS after the cache lookup and before the page is saved.
+		Functions\when( 'is_ssl' )->justReturn( true );
+		$storage->write( '/page/', $parameters, 'http' );
+		Functions\when( 'is_ssl' )->justReturn( false );
+
+		$this->assertSame( 'http', $storage->read( '/page/', array_merge( $parameters, array( 'ssl' => false ) ) ) );
+		$this->assertFalse( $storage->read( '/page/', array_merge( $parameters, array( 'ssl' => true ) ) ) );
 	}
 
 	public function test_unparseable_request_paths_are_not_cached() {
