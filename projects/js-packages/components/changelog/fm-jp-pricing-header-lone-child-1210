@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Pricing table: Show a column's button at the bottom of its header when the column shows no price, as it is when a price shows.
