@@ -6,7 +6,7 @@ import apiFetch from '@wordpress/api-fetch';
  * Internal dependencies
  */
 import { fetchReport, fetchReportWithMeta, isConnectToUnlockError } from '../fetch-report';
-import type { ReportRequestParams } from '../fetch-report';
+import type { ReportRequestOptions, ReportRequestParams } from '../fetch-report';
 
 jest.mock( '@wordpress/api-fetch' );
 
@@ -133,7 +133,7 @@ describe( 'fetchReport options', () => {
 		return decodeURIComponent( path ).split( '?' )[ 1 ];
 	};
 
-	it.each( [
+	it.each< [ string, ReportRequestOptions, string, ReportRequestParams? ] >( [
 		[ 'none', undefined, 'from=2026-06-01' ],
 		[ 'an empty field list', { reportFields: [] }, 'from=2026-06-01' ],
 		[ 'a provider', { provider: 'auto' }, 'from=2026-06-01&provider=auto' ],
@@ -164,16 +164,13 @@ describe( 'fetchReport options', () => {
 			'from=2026-06-01&report_fields=orders_no&provider=local',
 			{ from: '2026-06-01', report_fields: 'orders_no' },
 		],
-	] )(
-		'sends %s',
-		async ( _, options, query, params: ReportRequestParams = { from: '2026-06-01' } ) => {
-			mockApiFetch.mockResolvedValue( response( 200, async () => ( { data: [] } ) ) );
+	] )( 'sends %s', async ( _, options, query, params = { from: '2026-06-01' } ) => {
+		mockApiFetch.mockResolvedValue( response( 200, async () => ( { data: [] } ) ) );
 
-			await fetchReport( 'orders/by-date', params, options );
+		await fetchReport( 'orders/by-date', params, options );
 
-			expect( requestedQuery() ).toBe( query );
-		}
-	);
+		expect( requestedQuery() ).toBe( query );
+	} );
 
 	// The server's errors are `WP_Error` bodies, which `toError` gives the response status.
 	const wpError = ( status: number, code: string ) =>
