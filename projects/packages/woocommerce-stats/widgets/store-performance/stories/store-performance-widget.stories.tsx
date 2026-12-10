@@ -1,4 +1,7 @@
+import { addFilter, hasFilter, removeFilter } from '@wordpress/hooks';
 import { expect, within } from 'storybook/test';
+import { bookingsMetric } from '../../../packages/store-performance-bookings/src/bookings-metric';
+import { STORE_PERFORMANCE_METRICS_FILTER } from '../../../src/store-performance/metric';
 import {
 	createStoryWidgetType,
 	DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
@@ -32,6 +35,10 @@ const STORE_PERFORMANCE_REPORT_PATHS = [
 	WOO_REPORT_PATHS.sessionsByDate,
 ];
 
+const STORY_PLUGIN_NAMESPACE = 'storybook/store-performance-bookings';
+
+const addBookingsMetric = ( metrics: unknown[] ) => [ ...metrics, bookingsMetric() ];
+
 const storyWidgetType = createStoryWidgetType( widgetManifest, widgetDefinition );
 
 interface StorePerformanceStoryControls {
@@ -59,6 +66,22 @@ const storyControlArgTypes = {
 		description: 'How many days the report params ask for.',
 	},
 } as const;
+
+/**
+ * Story `beforeEach` that offers the Bookings metric as a plugin does, on the widget's metrics
+ * filter. A control or toolbar change runs it again, hence the guard.
+ *
+ * @return Cleanup removing the filter.
+ */
+function withBookingsMetric() {
+	if ( ! hasFilter( STORE_PERFORMANCE_METRICS_FILTER, STORY_PLUGIN_NAMESPACE ) ) {
+		addFilter( STORE_PERFORMANCE_METRICS_FILTER, STORY_PLUGIN_NAMESPACE, addBookingsMetric );
+	}
+
+	return () => {
+		removeFilter( STORE_PERFORMANCE_METRICS_FILTER, STORY_PLUGIN_NAMESPACE );
+	};
+}
 
 /**
  * Renders the widget close-up with the story controls as its attributes.
@@ -181,6 +204,14 @@ export const ErrorRetryable: Story = {
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
 	...forceWooReportStates( STORE_PERFORMANCE_REPORT_PATHS, 'error-retryable' ),
+};
+
+export const WithRegisteredMetric: Story = {
+	render: renderStorePerformanceWidget,
+	args: { withComparison: false, chartType: 'line' },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	beforeEach: withBookingsMetric,
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {
