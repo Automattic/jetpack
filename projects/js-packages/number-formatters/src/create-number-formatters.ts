@@ -234,15 +234,9 @@ function createNumberFormatters(): NumberFormatters {
 	};
 
 	/**
-	 * Returns the locale defined on the module instance (through `setLocale`)
-	 * or the "fallback locale" if no locale has been set.
+	 * Returns the locales to try, in order: the module's, the WP user's and the browser's.
 	 *
-	 * The "fallback locale" is defined as:
-	 * - the current WP user locale, if available through `@wordpress/date` settings (assuming this runs in a WordPress context)
-	 * - or the browser locale, if available through `window.navigator.language`
-	 * - or the fallback locale constant (`FALLBACK_LOCALE`)
-	 *
-	 * @return {string} The locale to use for formatting.
+	 * @return {(string|undefined)[]} The candidate locales, unset ones as `undefined`.
 	 */
 	const getLocaleCandidates = (): ( string | undefined )[] => {
 		// Accessing the user's locale from `@wordpress/date` package.
@@ -257,6 +251,17 @@ function createNumberFormatters(): NumberFormatters {
 		return [ localeState, localeFromUserSettings, localeFromNavigator ];
 	};
 
+	/**
+	 * Returns the locale defined on the module instance (through `setLocale`)
+	 * or the "fallback locale" if no locale has been set.
+	 *
+	 * The "fallback locale" is defined as:
+	 * - the current WP user locale, if available through `@wordpress/date` settings (assuming this runs in a WordPress context)
+	 * - or the browser locale, if available through `window.navigator.language`
+	 * - or the fallback locale constant (`FALLBACK_LOCALE`)
+	 *
+	 * @return {string} The locale to use for formatting.
+	 */
 	const getBrowserSafeLocale = (): string => {
 		for ( const candidate of getLocaleCandidates() ) {
 			const locale = candidate && toSupportedLocale( candidate );

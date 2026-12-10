@@ -28,6 +28,8 @@ const isBidiMark = ( value: string ): boolean => BIDI_MARKS.includes( value );
 
 const RTL_SCRIPTS = [ 'Adlm', 'Arab', 'Hebr', 'Nkoo', 'Rohg', 'Syrc', 'Thaa' ];
 
+const rtlLocales = new Map< string, boolean >();
+
 /**
  * Checks whether a locale is written right to left, from its likely script.
  *
@@ -35,12 +37,19 @@ const RTL_SCRIPTS = [ 'Adlm', 'Arab', 'Hebr', 'Nkoo', 'Rohg', 'Syrc', 'Thaa' ];
  * @return {boolean} True if the locale's script is right to left.
  */
 const isRtlLocale = ( locale: string ): boolean => {
-	try {
-		const tag = locale.replace( /_/g, '-' );
-		return RTL_SCRIPTS.includes( new Intl.Locale( tag ).maximize().script ?? '' );
-	} catch {
-		return false;
+	let isRtl = rtlLocales.get( locale );
+
+	if ( isRtl === undefined ) {
+		try {
+			const tag = locale.replace( /_/g, '-' );
+			isRtl = RTL_SCRIPTS.includes( new Intl.Locale( tag ).maximize().script ?? '' );
+		} catch {
+			isRtl = false;
+		}
+		rtlLocales.set( locale, isRtl );
 	}
+
+	return isRtl;
 };
 
 /**
@@ -408,8 +417,8 @@ const numberFormatCurrency = ( {
 	if (
 		isolateDirection &&
 		hasSign &&
-		isRtlLocale( textLocale ) &&
-		! [ ...formatted ].some( isBidiMark )
+		! [ ...formatted ].some( isBidiMark ) &&
+		isRtlLocale( textLocale )
 	) {
 		// RTL locales without marks, or formatted in an LTR fallback (eg: `ckb`), would move the sign.
 		return FIRST_STRONG_ISOLATE + formatted + POP_DIRECTIONAL_ISOLATE;

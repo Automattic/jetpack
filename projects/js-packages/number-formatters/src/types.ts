@@ -99,8 +99,7 @@ export interface NumberFormatCurrencyParams {
 
 	/**
 	 * Only used by `formatCurrency()`. When the result has a sign (`-` or `+`)
-	 * and no direction marks, and `textLocale` is right to left (eg: `ckb`,
-	 * `dv`, `ps`, which browsers often have no number data for), it is wrapped
+	 * but no direction marks, and `textLocale` is right to left, it is wrapped
 	 * in Unicode bidi isolation characters (U+2068 FIRST STRONG ISOLATE ...
 	 * U+2069 POP DIRECTIONAL ISOLATE), the plain-text equivalent of `<bdi>`, so
 	 * a right-to-left page does not move the sign.

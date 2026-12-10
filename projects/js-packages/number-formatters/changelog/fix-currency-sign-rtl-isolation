@@ -1,4 +1,4 @@
 Significance: minor
 Type: fixed
 
-Currency: Keep the sign of a signed `formatCurrency()` amount on the correct side for right-to-left languages that browsers have no number data for, such as Kurdish (Sorani), Dhivehi and Pashto.
+Currency: Keep the sign of a signed `formatCurrency()` amount on the correct side in right-to-left languages whose formatted amounts carry no direction marks.
