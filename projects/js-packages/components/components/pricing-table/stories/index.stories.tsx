@@ -204,6 +204,13 @@ const CustomLabelsTemplate: StoryFn< StoryArgs > = args => {
 	);
 };
 
+export const WithCustomLabels = CustomLabelsTemplate.bind( {} );
+WithCustomLabels.args = {
+	title: 'Feature comparison',
+	items: [ { name: 'Custom feature' }, { name: 'Special feature' }, { name: 'Limited feature' } ],
+	showIntroOfferDisclaimer: false,
+};
+
 export const ColumnWithoutPrice: StoryFn< StoryArgs > = args => (
 	<PricingTable { ...args }>
 		<PricingTableColumn primary>
@@ -226,13 +233,6 @@ export const ColumnWithoutPrice: StoryFn< StoryArgs > = args => (
 ColumnWithoutPrice.args = {
 	title: 'One column without a price',
 	items: [ { name: 'Feature A' } ],
-	showIntroOfferDisclaimer: false,
-};
-
-export const WithCustomLabels = CustomLabelsTemplate.bind( {} );
-WithCustomLabels.args = {
-	title: 'Feature comparison',
-	items: [ { name: 'Custom feature' }, { name: 'Special feature' }, { name: 'Limited feature' } ],
 	showIntroOfferDisclaimer: false,
 };
 
