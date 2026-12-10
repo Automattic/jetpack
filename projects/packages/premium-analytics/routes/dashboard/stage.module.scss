@@ -19,6 +19,33 @@
 	[class*="__widget-header"][class*="__overlay"] {
 		--wp-ui-card-padding: var(--wpds-dimension-padding-lg);
 	}
+
+	// The footer strip takes its height from its content: a compact control
+	// makes it 12px taller than a text-only one, and it grows when the CSV
+	// download arrives. Pin it to the text-only strip, a 20px line in 12px of
+	// padding each side, where a 32px control still fits centered.
+	// TODO: remove once WordPress/gutenberg#85231 lands.
+	[class*="__widget-footer"] {
+		block-size: 44px;
+		padding-block: 0;
+	}
+}
+
+/*
+ * `VisuallyHidden` empties the lockup but leaves it a flex item, so the row
+ * keeps its gap beside nothing: 8px the actions need. Out of flow it takes that
+ * gap with it, and `space-between` then puts the lone remaining child at the
+ * start, so the actions need their own right anchor.
+ */
+.tightHeader {
+
+	[class*="__header-lockup"] {
+		position: absolute;
+	}
+
+	[class*="__header-actions"] {
+		margin-inline-start: auto;
+	}
 }
 
 /*
@@ -27,10 +54,7 @@
  * portals outside `.dashboard`. :global — class is not a CSS Module local.
  * TODO: consider adding this upstream to the Card / widget-dashboard picker.
  */
-:global(
-	.toplevel_page_jetpack-premium-analytics-wp-admin
-	.dataviews-picker-wrapper
-) {
+:global(.toplevel_page_jetpack-premium-analytics-wp-admin .dataviews-picker-wrapper) {
 
 	section:first-of-type {
 		--wp-ui-card-padding: var(--wpds-dimension-padding-md);
@@ -47,6 +71,11 @@
 	// resolves. Mirrors the reports stage's centered loading state.
 	min-block-size: 240px;
 	block-size: 100%;
+
+	// The admin shell marks its mount busy while its own loading bar is up.
+	[data-shell-page][aria-busy="true"] & {
+		visibility: hidden;
+	}
 }
 
 .content {
@@ -84,4 +113,9 @@
 		display: flex;
 		flex-direction: column;
 	}
+}
+
+// The same gap the widget grid puts between its tiles.
+.sectionFooterPromo:not(:empty) {
+	margin-block-start: var(--wpds-dimension-gap-lg);
 }

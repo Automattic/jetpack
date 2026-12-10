@@ -5,9 +5,445 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.1] - 2026-12-10
+### Added
+- Post page: Add the Requests by source widget for the post, behind the AI tab feature flag. [#55937]
+
+### Changed
+- AI tab: Explain in the Top AI companies, Requests by source and company Summary help that company totals include search crawlers such as Googlebot. [#55944]
+
+### Fixed
+- AI tab: Fold the companies a short Top AI companies tile has no room for into Other companies. [#55828]
+- AI tab: Show hourly requests at the right hours for sites outside UTC, and keep today's requests on sites ahead of UTC. [#55936]
+- Date picker: Fix the custom date range calendar crashing the dashboard in older browsers on sites set to a UTC offset. [#55894]
+- Date picker: Keep the dashboard working when the custom range calendar fails to load, and show a message in its place. [#55895]
+- Error reporting: Stop logging failed requests that a browser extension reports a second time, and tag reports that have a browser extension in the stack. [#55970]
+
+## [0.21.0] - 2026-12-07
+### Security
+- Data proxy: Hide subscriber email addresses from users who can view Stats but are not admins, and commenter email addresses from those who also cannot moderate comments. [#55559]
+
+### Added
+- Add a dismissible Upgrade to Parse.ly card at the foot of the Traffic tab. [#55375]
+- Add a jetpack_premium_analytics_proxy_batch_size filter, so a host can shrink the dashboard's batched reads or turn batching off. [#55398]
+- AI tab: Add a page for each AI company, opened from Top AI companies and the AI companies report, behind the AI tab feature flag. [#55714]
+- AI tab: Add the AI companies report, opened from View all on Top AI companies, with served and blocked requests for each company and bot. [#55638]
+- AI tab: Add the Bot activity widget, behind the AI tab feature flag. [#55485]
+- AI tab: Add the Pages by AI bot requests report, opened from View all on Top pages by AI bot requests, listing every page AI bots requested in the period. [#55785]
+- AI tab: Add the Top pages by AI bot requests widget, behind the AI tab feature flag. [#55335]
+- AI tab: Let the Requests by source widget switch between hours, days, weeks and months, behind the AI tab feature flag. [#55552]
+- AI tab: Show the comparison period in Top AI companies and Top pages by AI bot requests, behind the AI tab feature flag. [#55717]
+- AI tab: Show the requests we blocked beside each AI company's crawl requests. [#55662]
+- Post page: Add the Bot activity widget for the post, behind the AI tab feature flag. [#55540]
+- Post page: Add the Top AI companies widget for the post, behind the AI tab feature flag. [#55541]
+- Reports: Add `register_reports_page()`, so a plugin registers a reports page composed of widgets. [#55655]
+
+### Changed
+- AI tab: Add View all and Download CSV to the Top AI companies footer. [#55638]
+- AI tab: Add View all and Download CSV to the Top pages by AI bot requests footer. [#55785]
+- AI tab: Head the Top AI companies figures as Crawl requests, the rows as Bots once a company is opened, and return to All AI companies. [#55578]
+- AI tab: Read Top AI companies from the grouped companies query, which counts served and blocked requests apart. [#55590]
+- AI tab: Requests by source brings out a source through the charts themselves. [#55622]
+- AI tab: Show post titles in place of paths in Top pages by AI bot requests and its report. [#55785]
+- Dashboard: Do not retry a report failure that its widget marks as final. [#55835]
+- Onboarding: Word the Stats welcome dialog and tour for sites that never used the old Stats. [#55294]
+- Single-report pages: Render a page bound to an entity through one adapter that reads the entity's record, so the page needs no code of its own. [#55153]
+- Stats links: Link a post's stats to its report page directly, without a redirect. [#55636]
+- Top pages: Explain the mark beside a post published in the selected period in a tooltip. [#55597]
+- Update package dependencies. [#55619] [#55621]
+
+### Fixed
+- Admin shell: Don't show a temporary header or two loading indicators at once while Stats opens. [#55684]
+- AI tab: Hide the Requests by source chart when the widget is too short to draw it legibly. [#55585]
+- Devices: Give each device a fixed color, so it matches between the half ring and the bar chart. [#55575]
+- Link the Posts report's homepage row and the Top pages by AI bot requests rows for Stats readers who are not administrators, by reading the site URL from the page instead of the settings endpoint. [#55798]
+- Load the dashboard's data in batches, and keep a widget's numbers on screen when its comparison fails to load. [#55398]
+- Post page: Show the link to the live post for post types that are not in the REST API, also when the post page is opened directly. [#55541]
+- Show the loading state while offline instead of the previous period's data, its CSV download, or a false "No data found". [#55536]
+- Stats: Only forward a request for one post's email stats when the user can open that post on the site. [#55846]
+- Stats: Only forward a request for one post's or video's stats when the user can open that post on the site. [#55668]
+
+## [0.20.0] - 2026-11-30
+### Security
+- Data proxy: Limit subscriber data to subscriber counts, so users who can view Stats cannot read the subscriber list. [#55502]
+
+### Added
+- Add the eligibility check that decides which sites and users see the Upgrade to Parse.ly prompts. [#55232]
+- Add the promo cards the Upgrade to Parse.ly prompts render in the Stats options menu and Settings. [#55372]
+- AI tab: Add the Requests by source widget, behind the AI tab feature flag. [#55331]
+- AI tab: Add the Top AI companies widget, behind the AI tab feature flag. [#55334]
+- AI tab: Let a click on a total bring out its source in the Requests by source chart, behind the AI tab feature flag. [#55390]
+- AI tab: Show the comparison period in Requests by source, behind the AI tab feature flag. [#55544]
+- Dashboard: Let a section declare that it runs without a Jetpack connection, and open the dashboard on a disconnected site that has one, with a connect prompt in the other tabs. [#55290]
+- Devices: Add a bar chart of views by device over time, with the previous period's total beside each bar. Stacked bar tooltips, such as Requests by source, now end with a Total row. Chart tooltips in narrow cards now shorten their dates and stay inside the card instead of adding a scrollbar. [#54776]
+- Offer an Upgrade to Parse.ly card at the foot of the Stats Settings page. [#55429]
+- Offer an Upgrade to Parse.ly item in the Stats options menu. [#55470]
+- Tags & categories report: Add Tags and Categories tabs, and open the matching tab from the widget's View all. [#55537]
+- Top tags & categories: Let the widget show only tags or only categories. [#55481]
+- Widgets toolkit: Add a stacked area chart component. [#55348]
+
+### Changed
+- AI tab: Offer the date comparison in the date picker, behind the AI tab feature flag. [#55542]
+- Dashboard: Hide the Subscribers tab on sites without the Jetpack plugin, which is the only plugin that ships Newsletter. [#55531]
+- Dashboard: Skip the analytics sync check while the site is disconnected. [#55289]
+- Drop the "N more" count below the Latest subscribers list. [#55374]
+- Let WordPress.com decide which sites see the Upgrade to Parse.ly prompts, in place of the feature flag. [#55476]
+- Single-report pages: Open a page's own report, /report/page/<id>, from the Top posts & pages card and the Posts & pages report. [#55098]
+- Top pages: Announce the published-in-period mark when its title link gets focus. [#55333]
+
+### Removed
+- Stop starting WooCommerce store tracking, which WooCommerce Stats now starts, and drop the WooCommerce Analytics dependency. [#55377]
+
+### Fixed
+- Charts: Name a month the date range cuts by its days in the Post views, Video and Author performance tooltips. [#55339]
+- Hide the views limit notice and the plan usage card on WordPress.com sites, which have no views limit, and open the upgrade page from old classic Stats purchase links. [#55388]
+- Keep the Download CSV action in place while a widget refreshes its data, so the Traffic summary chart no longer jumps when returning to the tab. [#55489]
+- Keep the Download CSV button on report pages while the report refreshes, so it no longer blinks or drops keyboard focus. [#55490]
+- Load Stats report rows as the table scrolls, so a report with thousands of rows opens without freezing the browser. [#55480]
+- Reports: Wrap long titles in the report tables so the other columns stay in view on narrow screens. [#55283]
+- Retry loading the site settings after a failed load, so the Homepage link in Posts & Pages and the Settings page can recover without reloading the page. [#55486]
+- Stop the pinned report header from jumping when a trackpad scroll overshoots the end of a report. [#55491]
+
+## [0.19.0] - 2026-11-23
+### Added
+- Add a feature flag for the AI tab. [#55284]
+- Dashboard: Add a What's new teaser with the announcements of the dashboard, behind a feature flag that is off by default. [#55054]
+- Dashboard: Track how readers use the Arrange tabs dialog. [#54983]
+- Date control: Add a zoom-out button beside the arrows that returns to the period a chart was zoomed in from. [#54774]
+- Email tabs: Add a time-since-send control to the opens and clicks charts on the post page's email tabs: the first 24 hours by the hour, the first week or 30 days by the day, or all time by the month. [#54835]
+- Join the Jetpack admin shell, so switching to and from Stats does not reload the page. [#54915]
+- Reload the analytics dashboard once when part of it fails to load after an update, instead of showing an error. [#54669]
+- Report uncaught dashboard JavaScript errors to WordPress.com for WordPress.com users on WordPress.com Simple and Atomic sites. [#54669]
+- Settings: Add a switch that turns the What's new teaser off, behind the feature flag of the teaser. [#55245]
+- Single-report pages: Add a report for an individual page at /report/page/<id>, with the same sections as a post. [#54991]
+
+### Changed
+- Dashboard: Let another plugin load the dashboard API and the shared script modules without booting Stats v2. [#55149]
+- Dashboard: Show a What's new announcement only on the pages it is published for, with a channel per page. [#55255]
+- Single-report pages: Offer a post type's page only where the type is registered in REST, and give the page report its own section and cards. [#55152]
+- Stats: Retire the classic Stats page by default, so Stats and old Stats links open the new Stats on every site. [#55286]
+- Stats options menu: Rename the page options menu to Stats options, and show it on the report, connect and upgrade pages so Settings can be reached from every page. [#55086]
+
+### Removed
+- Settings: Remove the WordPress.com Reader "Show post views for this site" setting, which no longer has any effect. [#54987]
+
+### Fixed
+- Charts: Decide a percentage axis from the series the legend leaves visible, so hiding a rate above 100% returns the others to a 0% to 100% axis. [#54979]
+- Charts: Name a whole month by its month and year in tooltips, not by its first day. [#55330]
+- Date control: Step from a chart bar clicked today by the bar's own unit, so the arrows land on the whole of yesterday, last week or last month. [#54777]
+- Draw the legend labels and values in breakdown charts such as Devices, and the links in a video's Used on posts & pages card, at the same 14px size as the rest of the widget text. [#55235]
+- Keep the days, the Locations tab and the video an old Stats link names when it opens the dashboard. [#54981]
+- Number formatting: Keep the decimal in short figures shown in lakh, crore or 万, so 9.5 lakh no longer shows as 9 lakh. [#55288]
+- Open the matching report for old Stats links to a summary page, such as referrers or search terms, and today by the hour for the old hourly Traffic link, instead of the Traffic tab or the dashboard root. [#54935]
+- Stop the customize buttons covering the breadcrumb trail on a narrow screen. [#55138]
+- Top pages: Mark the posts and pages published in the selected period, as classic Stats did. [#55166]
+- Traffic chart: Open today's bar over the whole day, so its hourly chart keeps 24 bars all day. [#55072]
+- Upgrade page: Price the Stats tiers for the visitor's location instead of the site's server when the user has not connected a WordPress.com account. [#55296]
+
+## [0.18.0] - 2026-11-16
+### Added
+- Add Download CSV to the Devices and Top platforms cards. [#54843]
+- Add Download CSV to the post, video and email detail cards. [#54849]
+- Add Download CSV to the Traffic summary card. [#54842]
+- Add Download CSV to the Views over years, Monthly posting activity, Shares and Subscriber summary cards. [#54848]
+- Dashboard: Add an Arrange tabs option to the page options menu, to reorder the tabs and choose the one that opens first. [#54806]
+- Date controls: Add a Last 3 years period to the date menu, charted by years, so traffic can be compared year by year without picking a custom range. [#54667]
+- Date controls: Offer a yearly chart interval on any date range that covers three calendar years. [#54667]
+- Single-report pages: Serve the author page from /report/author/<id>, rendered from its registered record; the old /author/<id> address redirects. [#54184]
+- Single-report pages: Serve the post page from /report/post/<id>, rendered from its registered record with its three sections; the old /post/<id> address redirects. [#54183]
+- Widget SDK: add `useOpenChartBucket`, which opens a clicked chart bucket, from either period, as the dashboard period (2.4.0). [#54573]
+
+### Changed
+- Dashboard: Preload the open screen's code and the first REST responses, so the first widgets appear sooner. [#54730]
+- Dashboard: Request the dashboard sections and widget types while the page is still loading the site details, instead of after. [#54784]
+- Dashboard: Start loading stats without waiting for the site settings when the dashboard opens with no dates in its URL. [#54775]
+- Date controls: Simplify how a period a widget sets is signalled to the date control. [#54727]
+- Date filters: Measure a comparison with one implementation for reading and writing the URL. [#54723]
+- Draw the text inside dashboard widgets at 14px, as classic Stats did, with headline figures in bold, so lists and figures are easier to read. [#54977]
+- Make view counts easier to compare across the heatmaps, so quiet periods can be told apart instead of sharing one pale shade, and mark months the data does not yet fill. [#54838]
+- Settings: Move the Stats settings from a dashboard tab to their own page, reached from the page options menu. [#54801]
+- Show the view options of Top pages, Top platforms, Latest emails sent, All-time traffic and Views over years as one-click toggles instead of a dropdown. [#54927]
+- Single-report pages: Let the VideoPress package register the video page instead of registering it here. [#54185]
+- Single-report pages: Open on the date range of the page that linked to them, instead of All time. [#54783]
+- Stats: Leave a bar chart column empty when its value is zero, instead of drawing a thin bar that looks like a small count. [#54850]
+- Top locations: Show Countries, Regions and Cities as one-click toggles instead of a dropdown. [#54803]
+- Update package dependencies. [#54703]
+
+### Removed
+- Dashboard: Remove the Site overview, Post traffic activity, Total views, Total visitors, Popular days, Popular hours and Hello World widgets, which no layout or widget picker offered. [#54921]
+
+### Fixed
+- Arrange tabs: Keep the place of a tab that is hidden when the order is saved. [#54868]
+- Charts: Let a percentage axis grow with the data once a value passes 100%, so a video's retention rate above 100% stays inside the chart. [#54937]
+- Charts: Stop hourly charts from showing a clickable cursor when a click opens nothing. [#54573]
+- Dates: Keep the month in month labels for Japanese, Chinese and Korean sites, which showed a day marker instead (2021年1日 rather than 2021年1月). [#54793]
+- Dates: Use the locale's default date format when the site's Date Format setting lacks a day, month or year, so chart labels and the date selector stay unambiguous. [#54793]
+- Improve page transitions between reports and detail views. [#54614]
+- Keep the widget title from being cut off beside a toggle, so the toggle folds into the widget controls menu at the same width whichever way the widget is resized. [#54927]
+- Metric tiles: Pick the layout from the size of the tiles' own box, so highlights stay in columns after switching dashboard tabs. [#54683]
+- Open the dashboard for `admin.php?page=stats` on WordPress 7.2, which reports an unregistered page as not found instead of denied. [#54800]
+- Shorten the breadcrumb trail and hide the Customizing badge on phones, instead of letting them cover the header buttons. [#54844]
+- Show metric cards as a list when the card is too narrow for every metric to fit side by side, instead of cutting off the figures. [#54923]
+- Single-report pages: Name an untitled post, author or video in the last breadcrumb as the header does. [#54928]
+- Single-report pages: Show the Jetpack footer on the video page again. [#54183]
+- Stats: Move an old Year to date or All time link to today's window when its saved interval no longer fits, so the address bar matches the charts. [#54722]
+- Stats: Move a preset's dates to the new day when a page is left open past midnight, so the numbers and the date controls include today. [#54721]
+- Stop a long post title from widening the page on desktop, so the header buttons stay in view. [#54847]
+- Widget header toggles: Keep the side padding on the longer of two options, such as Posts & pages on the Top pages card. [#54942]
+
+## [0.17.0] - 2026-11-09
+### Added
+- Offer a quarterly interval in the Traffic summary and the WooCommerce tab on ranges of a year or longer. [#54455]
+- Single-report pages: Serve the video page from /report/video/<id>, rendered from its registered record; the old /video/<id> address redirects. [#54173]
+- Stats: Add previous and next arrows beside the date range picker that step the range by its own length, as classic Stats does. [#54327]
+- Top UTM: Open the Build URL dialog from a post row in the Top UTM card and on the UTM report page, with the post URL and the row's UTM values already filled in. [#54254]
+
+### Changed
+- Dashboard: give each default tile the height its content needs; the Traffic lists open tall enough for their ten entries. [#54603]
+- Dashboard: Let the number of columns follow the width of the page, up to six, and let the full-width rows of the default layouts span every column. [#54427]
+- Dashboard: Stop offering feedback (banner, page options menu item and tour step) once the classic Stats page is retired. [#54678]
+- Metric cards: Draw the cards on their own tabs primitive, taking the design system’s hover, selected and focus states. [#54468]
+- Post detail: Name the traffic tab and the highlights and views cards for the content type, such as Product traffic. [#54395]
+- Register the post and author detail page widget types in PHP, in place of client-side aliases. [#54182]
+- Reports: Load a report's page only when it opens, so the route guards no longer bundle every report page. [#54512]
+- Settings: Explain in the Visitor consent card that views may drop once Stats follows visitor consent. [#54398]
+- Stats links: Open the dashboard on the section and the days a link names, so the admin bar's "View all stats" shows the 7 days its chart does. [#54234]
+- Traffic summary: Save the chart type its switch picks where Stats v1 saved it, so the Stats widget on the wp-admin dashboard draws bars or lines as this chart does. [#54456]
+- Update package dependencies. [#54512]
+- Use the design system tooltip for abbreviated values and earnings statuses. [#54512]
+- When a date range allows only one chart interval, open its menu anyway and say how a longer range adds more. [#54020]
+- Widgets: Load the All-time stats and Most popular day widgets faster by skipping the share counts they never show. [#54528]
+- Widgets: Name each chart after its widget title by default, so the title is translated once. [#54513]
+
+### Removed
+- Remove the include guards and stubs kept for a second copy of the package loading in the same request; the autoloader now serves one copy per request. [#54402]
+
+### Fixed
+- Boot Stats v2 on a site with no connection once classic Stats is retired, so it replaces the pre-connection Stats page. [#54342]
+- Dashboard: Stop screen readers from announcing widget content as dimmed outside edit mode. [#54512]
+- Fix Jetpack icon alignment and spacing in page headers. [#54610]
+- Metric cards: Remove the grey box that appears inside a metric card on hover when a newer version of the WordPress UI library is loaded. [#54385]
+- Report params field: Reopen the period menu on the calendar when the applied range is custom. [#54173]
+- Settings: Reset the Reader views setting to its default on a null write, instead of turning it off. [#54448]
+- Stats: Keep the dashboard under My Home in the admin menu on WordPress.com, where it had dropped below Hosting and Upgrades. [#54626]
+- Stats: List Stats v2 in the WordPress.com sidebar, and once the classic Stats page is retired, open Stats v2 from old Stats links and stop offering to switch back to classic Stats. [#54451]
+- Stats: Read a preset as the window it names today in the date controls, the interval menu and the comparison, as the widgets do, so a bookmark with older dates no longer names last week in the date tooltip and the calendar, or compares this week against the wrong one. [#54545]
+- Stop long row names in cards such as Top UTM from running under the views count on hover, and give drill-down rows with an action their full width when not hovered. [#54511]
+- Store: Stop money charts repeating y-axis labels, such as $1, $1, $2, when the store shows fewer decimals than its amounts carry. [#54399]
+- WooCommerce reports: Keep widgets loading while WordPress.com creates a new store's analytics tables, instead of showing an error, and say when a report waits for the store's next sync. [#54524]
+
+## [0.16.0] - 2026-11-02
+### Added
+- Dashboard: Invite sites whose cookie banner Stats cannot read yet to finish the Visitor consent setup in Settings. [#54195]
+- Let other plugins ask whether Stats v2 should be on and whether it booted, and share the flag that retires the classic Stats page, which now also replaces the pre-connection Stats page. [#54022]
+- Settings: Add a Visitor consent card that shows whether a cookie banner plugin and the WP Consent API are active, and installs the WP Consent API in one click. [#54187]
+- Single-report pages: add a registry other plugins can register pages on, published to the client in script data and over REST. [#54119]
+- Single-report pages: add the `jpa/report-params` field type to the widget SDK (2.2.0). [#54172]
+- Stats: Add a filter that lets the host choose which settings, and whether the visitor consent card, the Settings tab offers, and leave the plan usage card out when the plan has no view limit. [#54258]
+- Stats: Offer "Mark as spam" from the Top referrers widget rows, as the Referrers report does. [#54190]
+- Top UTM: Offer the Build URL dialog in the card footer and on the UTM report page, so sites with UTM visits can open it too. [#54135]
+- Videos: Play the video on its stats report. [#54291]
+
+### Changed
+- Section tabs: Show the selected tab in the design system colors instead of the admin theme color. [#54384]
+- Show exact figures in single-figure widgets, shortening them only where they would be clipped. [#54337]
+- Traffic summary: Draw the previous period only when it is switched on from the chart legend. [#54249]
+- Update package dependencies. [#53869]
+- Widgets: Let leaderboard charts size their bars and compute percentage changes from the values, so negative values draw below zero in the bars layout and as empty bars in the list layout, a negative previous value gives the right direction of change, and list bars scale to the current period when comparing. [#54251]
+- Widgets toolkit: Let the consumer control the previous period in the bar chart legend. [#54328]
+
+### Fixed
+- Prevent PHP errors by limiting direct access to files. [#54244]
+- Settings: Link the Activation card to the Modules screen on sites where My Jetpack redirects to Stats, so Stats can be switched off there. [#54196]
+- Store: Show store money with the store's number of decimals setting, as WooCommerce Analytics does. [#54141]
+- Widgets: Line up the column header above leaderboard rows with the row text. [#54193]
+
+## [0.15.0] - 2026-10-28
+### Added
+- Add an init option that replaces the pre-connection Stats page with this dashboard, and apply options from a later init call. [#54138]
+- Offer a yearly interval in the Traffic summary on ranges of three years or longer, and label a first or last month or year that the range cuts by its days. [#53965]
+- Show the Personal plan's monthly price in the upgrade prompt that replaces a free WordPress.com site's Insights and Traffic sections. [#54136]
+- Show the Stats plan choice on a site that is not connected yet, and connect the site from it. [#53941]
+- Stats: Add a "View in new tab" row action that opens the live post, page or email from the Posts & pages and Emails reports. [#54058]
+- Stats: Open the live post, page or email in a new tab from its row in a widget, beside the title that opens its stats. [#53996]
+
+### Changed
+- Dashboard: Show the notice about a failed refresh at the top of the section, instead of inside the sticky header. [#54139]
+- Highlights: Show metric notes in a styled tooltip that also opens on keyboard focus. [#54011]
+- Name the chart interval on the year date filter too, and collapse its year pills when the interval's name grows past the room left. [#54019]
+- Stats: Offer a referrer's site from a "View in new tab" action beside its name in the Top referrers widget, instead of linking the whole row out. [#54163]
+
+### Fixed
+- Conversion funnel: Label the tooltip's rate "Conversion rate", and make screen readers announce what each step's tooltip shows. [#53637]
+- CSV export: Name countries in the Store visitors by location export when WooCommerce has no name for them. [#54107]
+- Fix hourly Traffic chart times that were an hour off on daylight saving days. [#54015]
+- Hide Stats v2 from users who cannot connect the site until it is connected, as the Stats menu does, and send them to the Dashboard if they reload the page. [#54103]
+- Recognize the Stats views included in Jetpack Pro on the upgrade page. [#54108]
+- Scroll the Jetpack footer with the page on the dashboard, report and detail pages, instead of keeping it pinned to the bottom of the screen. [#54206]
+- Traffic summary: Compare each week, month or year with the one covering the same days in the comparison period, instead of the one in the same position. [#53965]
+
+## [0.14.0] - 2026-10-26
+### Added
+- Add an upgrade page with a pricing slider to pick a Stats tier, and open it from the upgrade links on Jetpack sites. [#53724]
+- Keep the reports and post stats pages opened from the Traffic tab within the plan's dates. [#53767]
+- Let free WordPress.com sites resize the Traffic views chart with Customize. [#53963]
+- Limit the Traffic tab's dates and chart grouping to what the site's plan includes, such as the last 7 days on a free plan. [#53695]
+- Offer a paid Stats plan to free sites 30 days after their first visit, and show one Stats notice at a time. [#53647]
+- Offer daily intervals on long date ranges in the Traffic summary line chart. [#53966]
+- SDK: Share the Button, ButtonLink, Progress, Text and VisuallyHidden primitives with widgets. [#53887]
+- Show one upgrade prompt in place of Insights, and of Traffic below the chart, on free WordPress.com sites. [#53709]
+- Show the chart groupings the site's plan locks in the chart interval menu, with an upgrade link. [#53769]
+- Show the Jetpack footer at the bottom of every Stats page, like other Jetpack screens. [#53969]
+- Stats links: Open the dashboard from old Stats page links once no plugin registers the classic Stats page. [#53914]
+- Widgets: let a chart type option name its icon as a `jpa/<name>` reference, the form a widget.json can carry. [#53771]
+
+### Changed
+- Hide Stats CSV exports on plans that do not include them, and lock a post's all-time traffic on free plans. [#53766]
+- Link to a post's public page when the reader cannot open its details, and name a product as a product on its detail page. [#54017]
+- Name the selected chart interval in the dashboard header instead of showing a bar chart icon. [#54016]
+- Page options: offer switching the dashboard off only while the site still has a classic Stats page to return to. [#53792]
+- Show every row on Stats report pages on one page, instead of splitting them into pages of 10. [#53964]
+- Stop the tour from offering period comparison on a free plan, which covers only the last 7 days. [#53832]
+- Sync: Move the store analytics sync opt-in and the lookup data backfill to the WooCommerce Stats package, and record the first full-sync start separately for each analytics module. [#53282]
+- Traffic summary: Draw visitors inside the views bar in bar charts, as Jetpack Stats v1 does, with the previous period in gray beside them. [#53836]
+- Update package dependencies. [#53951] [#54003]
+- Widgets: Show the View all link and the CSV download in the card footer. [#53881]
+
+### Removed
+- Remove the inline widget footer: WidgetFooter, ReportLink, ExporterCsvDownloadButton and the Leaderboard footer prop. A widget declares its footer with useReportActions; widget contract 2.0.0. [#53885]
+
+### Fixed
+- Fix post, video and author stats pages that could crash with "Something went wrong" right after opening. [#53834]
+- Match the Jetpack logo position and header height on Stats pages to the other Jetpack pages. [#54021]
+- Widget titles, descriptions, help notes and settings labels declared in widget.json reach the translation catalog. [#53850]
+- WooCommerce tab: Resend order history once on stores that synced it through the WooCommerce Analytics plugin, so product, tax and coupon reports include past orders. [#53728]
+
+## [0.13.0] - 2026-10-19
+### Added
+- Add All time to the report date menu, covering everything since the site's stats began. [#53275]
+- Add the date limits each Stats plan sets, for the dashboard to apply. [#53700]
+- Dashboard: Accept a chart title on the Columns, Donut, Funnel, Leaderboard, Locations and MetricTabsChart widget components through the SDK; the widget contract is 1.13.0. [#53333]
+- Dashboard: add the Columns widget kind, which the revenue by customer type, sales by device, total returns and sales by coupon widgets draw with. [#53464]
+- Dashboard: add the Locations widget kind, which Visitors by location draws with. [#53533]
+- Dashboard: expose the Columns widget kind through the SDK; the widget contract is 1.10.0. [#53476]
+- Dashboard: expose the Locations widget kind through the SDK; the widget contract is 1.11.0. [#53534]
+- Dashboard: Show a notice when the site nears or passes its plan's monthly views limit. [#53401]
+- Dashboard: Thank the reader for their Stats purchase when checkout returns to the dashboard. [#53642]
+- Dashboard sections: Let a section declare the widget types its inserter offers on top of its default layout, filterable by any plugin. [#53720]
+- Dashboard sections: Let a section show a notice above its widgets. [#53602]
+- Detect which paid Stats features the site's plan lacks, and let a widget type declare the plan feature it shows. [#53528]
+- Offer a Create post action in empty Traffic and Popular post widgets when the site has no published posts. [#53414]
+- Offer a URL builder when the selected UTM report has no visits. [#53458]
+- Onboarding: Introduce the WooCommerce tab, with a short version for readers who already went through the onboarding. [#53660]
+- Show locked periods and an upgrade footer in the date picker when given date limits. [#53701]
+- Show paid Stats features as locked, with an upgrade link, on plans that do not include them. [#53584]
+- Widgets: Carry the attributes a widget.json declares through the registry to the dashboard. [#53774]
+
+### Changed
+- Chart legends: Name each metric's comparison period, such as "Views (Prev. 30 days)", in both line and bar charts. [#53457]
+- Charts: Draw tabbed metric charts in the admin color, with the metric paired in the Traffic summary in a darker shade, instead of a different color per metric. [#53453]
+- Explain what Tags & categories shows when the plan locks it. [#53641]
+- Lighten heatmap colors in cards such as Posting activity and Views over years, while keeping low values distinct from empty cells. [#53450]
+- Link a locked feature's WordPress.com support page in the user's language, and fix support links that pointed at sections no longer on the page. [#53643]
+- Metric tabs: Spread the cards evenly over their rows, scale the values with the card width, and show full figures when the cards collapse into a dropdown. [#53708]
+- Move a Top tags & categories tile a reader placed on a customized Insights layout to their Traffic layout, once. [#53381]
+- Open the dashboard on the comparison the reader last applied from the header, including No comparison. [#53591]
+- Reports: fold the Archives tab like the other drilldown reports, with a chevron on each archive type and every row at one weight. [#53731]
+- Settings: Show plan usage in a taller, brand-colored meter. [#53706]
+- Update package dependencies. [#53004] [#53806]
+- Widgets: Add a Learn more link to the empty All-time top social media shares widget, and to Subscriber summary when the site has no subscribers yet. [#53541]
+- Widgets: Add column headers naming the rows and the metric to the Insights lists, Top tags & categories, Email breakdown and Top viewed posts. [#53698]
+- Widgets: Name the rows and what the values count above the Traffic tab lists, following the selected view and each drill-down level. [#53697]
+- Widgets: Say that nothing is recorded yet in eight empty Traffic widgets when the site has no views at all, and in Top tags & categories when no post is published, instead of the text about the selected period. [#53542]
+- Widgets: Show the search icon in every empty state, including the detail pages and the widgets that had none, and reword the empty text of several widgets. [#53520]
+- Widgets: Show what the values count above Top pages and Latest emails sent, and the unit in the tooltip of an abbreviated value. [#53696]
+
+### Removed
+- Dashboard: Remove the feature flag that gated adding and removing widgets, which is now always offered. [#53646]
+- Dashboard: Remove the store section feature flag; the WooCommerce tab no longer waits for it on a site that opted in. [#53588]
+- Remove the WooCommerce columns widgets, now built by the WooCommerce Stats package. [#53477]
+- Remove the WooCommerce report client and the store gating: the WooCommerce Stats package owns them. [#53540]
+- Remove the WooCommerce Store visitors by location widget, now built by the WooCommerce Stats package. [#53536]
+
+### Fixed
+- Charts: Paint donut and semi-circle chart tooltips above the center total. [#53449]
+- Charts: Set wrapped legend rows closer together, and space legend items the same way in every chart. [#53703]
+- Fields: Keep text labels of the toggle group on one line. [#53555]
+- Give map, leaderboard and conversion funnel charts an accessible name and role for screen readers. [#53516]
+- Keep a deep link's day interval and date label when its ISO offsets were pasted with an unencoded plus, which the querystring reads as a space. [#53580]
+- Keep conversion funnel bars and empty-state messages visible in one-row widgets. [#53554]
+- Leave averages and the store conversion rate empty in CSV exports for a period without orders or sessions, and let a metric show no value when its report has none. [#53707]
+- Load the author page on sites that block the WordPress users endpoint. [#53473]
+- Metric charts: Hide redundant labels from single-metric widgets whose titles already identify the metric. [#53719]
+- Name each widget chart after its widget, so screen readers can tell the charts on a dashboard apart. [#53333]
+- Show the author's name in the author page breadcrumb. [#53468]
+- Show the new plan and fresh Stats data on the first dashboard load after a Stats purchase. [#53644]
+- WooCommerce tab: Treat a store whose analytics data already finished syncing as synced, instead of reporting a sync error. [#53650]
+
+## [0.12.0] - 2026-10-12
+### Added
+- Add a Mark as spam action, with Undo, to the Referrers report. [#53277]
+- Add a Settings tab to the dashboard, where site owners can see their plan usage and change the Stats settings. [#53357]
+- Add likes, comments and an all-time traffic table to the author detail page, and count an author's views even when they rank below the top 20 authors. [#53292]
+- Dashboard: add the bars variant of the Leaderboard widget kind, which draws both periods as bars under a period legend; the widget contract is 1.7.0. [#53398]
+- Dashboard: add the Funnel widget kind, which the conversion rate widgets draw with. [#53460]
+- Dashboard: add the half-ring variant of the Donut widget kind, which Devices and Sessions by device draw with; the widget contract is 1.8.0. [#53429]
+- Dashboard: Expose the Donut widget kind and the shared WidgetStatus type through the SDK; the widget contract is 1.5.0. [#53309]
+- Dashboard: expose the Funnel widget kind through the SDK; the widget contract is 1.9.0. [#53461]
+- Dashboard: Resolve the icon a widget.json names, under the `jpa` collection; the widget contract is 1.6.0. [#53355]
+- Link author names in Popular authors and the Authors report to the author's page. [#53455]
+- Link the Videos report thumbnails to the video detail page, let video leaderboard rows show a linked poster, and mark the video detail poster with a play icon. [#53011]
+- Show hours watched and retention rate on the Videos report, and name the Videos, Clicks, Authors and Locations columns as in Stats. [#53205]
+- Widget SDK: Add `useReport` and `toBucketStamp`, so a package that extends the dashboard can run its own report queries and feed the dashboard time series. [#53234]
+- Widgets toolkit: Add a Donut component that renders a breakdown with its total, legend, deltas and states; the five WooCommerce donut widgets use it. [#53305]
+
+### Changed
+- Cap the cards on report pages at a centered 1440px column on wide screens, so each row's label and numbers stay close enough to read together. [#53139]
+- Charts: Draw chart tooltips with dark text on the light chart surface. [#53184]
+- Charts: Use a 2px corner radius on chart bars. [#53132]
+- Chart tooltips: Head the rows with the date once, read each as value then metric, and list the comparison period in a second column. [#53147]
+- Dashboard: Move the WooCommerce tab to the WooCommerce stats package and rename it from Store to WooCommerce, including its URL. [#53157]
+- Date controls: Compare with the previous period by default. [#53273]
+- Label store visitor counts as Store visitors in the Store performance widget, the location map, and CSV exports, so they aren't confused with Jetpack Stats visitors. [#53345]
+- Make the days in Monthly posting activity larger, growing with the card and wrapping the months onto two rows in the default layout. [#53341]
+- Move the Top tags & categories widget from Insights to Traffic, where it and its report follow the date picker instead of a fixed seven days. [#53299]
+- Open the dashboard from the admin bar Stats links and the newsletter action bar post stats link when it is enabled. [#52905]
+- Open the dashboard on the last 7 days, or on the range the reader last applied here or in Jetpack Stats, and remember a range applied from the header. [#53276]
+- Open the dashboard to anyone with a section available to them, so shop managers reach the WooCommerce tab, and keep Stats tabs, widgets and feedback to readers who can view Stats. [#53290]
+- Reports: Rename the Videos, Clicks, Authors and Locations CSV headers to match the report table columns. [#53271]
+- Show the empty-cell color at the start of heatmap legends such as Posting activity. [#53338]
+- Traffic: Move the chart interval control from the page header into the Traffic summary widget, which saves its own interval. [#53140]
+- Widgets toolkit: Move the remaining report and widget links onto the shared ExternalLink and InternalLink components; the Comments Subscribers and File downloads report links now open in a new tab with the outbound marker. [#53136]
+- WordAds data: Flag today's day bucket as pending and read its values as null, as WordAds counts nightly; chart tooltips can carry a note for a bucket with no reading. [#53229]
+
+### Removed
+- Remove the Store performance widget, now built by the WooCommerce Stats package. [#53427]
+- Remove the WooCommerce breakdown widgets, now built by the WooCommerce Stats package. [#53311]
+- Remove the WooCommerce conversion rate widgets, now built by the WooCommerce Stats package. [#53462]
+- Remove the WooCommerce leaderboard widgets, now built by the WooCommerce Stats package. [#53404]
+- Remove the WooCommerce Sessions by device widget, now built by the WooCommerce Stats package. [#53454]
+- Remove the WooCommerce time series widgets, now built by the WooCommerce Stats package. [#53291]
+
+### Fixed
+- Charts: Draw a summary chart too short for its axes as a sparkline without axes, so its tooltip can be reached. [#53206]
+- Charts: Paint the metric tabs chart's tooltip above the metric tabs. [#53135]
+- Date controls: Compare Last 30 days and custom ranges starting mid-month with the same number of days right before them. [#53272]
+- Draw attention to the date control when a click on the Traffic summary chart sets the period. [#53142]
+- Drop the URL column from the comment authors CSV, since its links only worked on the site and could expose guest commenters' email addresses. [#53138]
+- Label a partial first or last week on the Traffic, Subscribers, and ads charts with the selected range's own start or end date. [#53137]
+- Make donut and semi-circle chart widgets such as Devices reachable by keyboard, and name them for screen readers. [#53274]
+- Make low values in heatmaps such as Posting activity easier to tell apart from empty cells, and show zero counts as empty. [#53085]
+- Pair each week with its matching week in a year-ago weekly comparison, and show the days each week covers in the Traffic and ads chart tooltips. [#53207]
+- Reports: show the Referrers, Clicks, Authors and UTM tables at one weight on every row, so the chevron alone marks a row that expands. [#53306]
+- Show a video watched for a few minutes as "< 0.1" hours, not 0.0, on the Videos report and video detail page. [#53269]
+- Store: Show store revenue and other money values in the store's currency instead of always US dollars. [#53350]
+- Store performance: Use sentence case in the Store visitors chart tooltip, like the other count labels. [#53346]
+- Store reports: Follow the WooCommerce Analytics date type setting instead of always using the order creation date. [#53347]
+- Widgets toolkit: Leaderboard draws a negative value as an empty bar instead of a negative width. [#53319]
+
 ## [0.11.0] - 2026-10-05
 ### Added
-- Add a Download CSV action to more widgets that saves the full report for the selected dates. [#53079] [#52969] [#53019] [#53017]
+- Add a Download CSV action to more widgets that saves the full report for the selected dates. [#52969] [#53017] [#53019] [#53079]
 - Add video thumbnails to the Videos report. [#52908]
 - Dashboard: Expose the CSV download action of the linked report through the SDK; the widget contract is 1.3.0. [#52909]
 - Dashboard: Expose the Leaderboard component, the error mapper and the video plays hook through the SDK; the widget contract is 1.2.0. [#52885]
@@ -484,26 +920,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## 0.1.0 - 2026-08-03
 ### Added
 - Add a post and page detail view with its own traffic, email, and interaction widgets. [#50096] [#50457]
-- Add connection-aware `/connect` and `/syncing` routes, and track the analytics initial full-sync milestone for the dashboard. [#49650] [#49211]
+- Add connection-aware `/connect` and `/syncing` routes, and track the analytics initial full-sync milestone for the dashboard. [#49211] [#49650]
 - Add CSV export across report pages and widgets, delivered as a download or by email. [#50329] [#50330] [#50716]
 - Add report pages for posts and pages, clicks, referrers, UTM, locations, search terms, videos, downloads, top authors, emails, and insights. [#50305] [#50561]
 - Add the internal `ui`, `data`, `datetime`, `formatters`, `icons`, `routing`, `fields`, and `widgets-toolkit` packages, ported from next-woocommerce-analytics. [#49263] [#49422]
-- Add the WooCommerce Analytics front-end tracker and an interim port of the `woocommerce_analytics` Sync module. [#50202] [#49652]
+- Add the WooCommerce Analytics front-end tracker and an interim port of the `woocommerce_analytics` Sync module. [#49652] [#50202]
 - Allow users with the `view_stats` capability to open the Analytics dashboard, and shop managers to read the store reports. [#50889]
-- Dashboard: Add a section-based layout of configurable widgets, with a date-range picker and period-over-period comparison shared by every widget. [#50167] [#49572]
+- Dashboard: Add a section-based layout of configurable widgets, with a date-range picker and period-over-period comparison shared by every widget. [#49572] [#50167]
 - Email: Add opens and clicks totals, a breakdown by country, device, client and link, a performance time series, and an Emails report page. [#50307] [#50572]
 - Enable Jetpack Stats page-view tracking when Premium Analytics is active. [#50524]
 - Initial version. [#48085]
-- Insights: Add widgets for posting activity, most popular day and time, annual highlights, tags and categories, comments, and UTM traffic breakdowns. [#50151] [#50034]
+- Insights: Add widgets for posting activity, most popular day and time, annual highlights, tags and categories, comments, and UTM traffic breakdowns. [#50034] [#50151]
 - Render report links only when their URL scheme is http(s). [#50610]
 - REST: Add one endpoint-agnostic proxy to WordPress.com under `jetpack-premium-analytics/v1`, plus dashboard notices and cached responses. [#49571] [#49645]
 - Stats data layer: Add proxy query definitions, report hooks, and response normalizers. [#49777] [#49778] [#49779]
 - Store: Add a WooCommerce dashboard section with widgets for sales, orders, conversion rate, coupons, customer type, bookings, and visitors. [#49422] [#50364]
-- Subscribers: Add highlights, latest subscribers, and a growth chart with a previous-period overlay. [#50299] [#50064]
-- Traffic: Add widgets for site overview, all-time stats, top posts and pages, authors, referrers, locations, search terms, devices and platforms, clicks, file downloads, and shares. [#50302] [#49568]
+- Subscribers: Add highlights, latest subscribers, and a growth chart with a previous-period overlay. [#50064] [#50299]
+- Traffic: Add widgets for site overview, all-time stats, top posts and pages, authors, referrers, locations, search terms, devices and platforms, clicks, file downloads, and shares. [#49568] [#50302]
 - VideoPress: Add a video detail page with plays leaderboard, video highlights, and embed locations. [#50311] [#50536]
 - WordAds: Add widgets for ads served, average CPM and revenue over time, all-time earnings highlights, and earnings, sponsored content and adjustments history. [#50314] [#50490]
 
+[0.21.1]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.21.0...0.21.1
+[0.21.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.20.0...0.21.0
+[0.20.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.19.0...0.20.0
+[0.19.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.18.0...0.19.0
+[0.18.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.17.0...0.18.0
+[0.17.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.16.0...0.17.0
+[0.16.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.15.0...0.16.0
+[0.15.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.14.0...0.15.0
+[0.14.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.13.0...0.14.0
+[0.13.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.12.0...0.13.0
+[0.12.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.11.0...0.12.0
 [0.11.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.10.0...0.11.0
 [0.10.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.8.0...0.9.0

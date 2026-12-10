@@ -5,14 +5,17 @@ $focus-ring-width: var(--wpds-border-width-focus);
 
 $heatmap-empty-fill: var(--a8c-charts-color-track);
 
-// JS sets the ends (getHeatmapScale): 3:1 against background and empty cell at
-// the low end. Unresolved, the floor is 15% of the primary.
-$heatmap-fill: color-mix(in sRGB, var(--a8c-charts-color-heatmap-high, var(--a8c-charts-color-heatmap-primary)) calc(var(--a8c-charts-heatmap-cell-intensity) * 100%), var(--a8c-charts-color-heatmap-low, color-mix(in sRGB, var(--a8c-charts-color-heatmap-primary) 15%, var(--a8c-charts-color-background, #fff))));
+// JS sets the ends (getHeatmapScale). Unresolved, the floor is 15% of the
+// primary.
+$heatmap-low: var(--a8c-charts-color-heatmap-low, color-mix(in sRGB, var(--a8c-charts-color-heatmap-primary) 15%, var(--a8c-charts-color-background, #fff)));
+$heatmap-fill: color-mix(in sRGB, var(--a8c-charts-color-heatmap-high, var(--a8c-charts-color-heatmap-primary)) calc(var(--a8c-charts-heatmap-cell-intensity) * 100%), $heatmap-low);
+
+// Half strength, because a cell carries its figure over the stripes and the
+// full tone cuts through the digits.
+$heatmap-partial-stripe: color-mix(in sRGB, $heatmap-low 50%, $heatmap-empty-fill);
 
 .heatmap-chart {
 	position: relative;
-	// Keeps the tooltip's z-index inside the chart, as `.xy-plot` does.
-	isolation: isolate;
 	width: 100%;
 	height: 100%;
 	min-height: 0;
@@ -49,7 +52,7 @@ $heatmap-fill: color-mix(in sRGB, var(--a8c-charts-color-heatmap-high, var(--a8c
 		outline:
 			$focus-ring-width solid
 			var(--wpds-color-stroke-focus);
-		outline-offset: 2px;
+		outline-offset: $focus-ring-width;
 		border-radius: var(--wpds-border-radius-sm);
 	}
 }
@@ -173,6 +176,14 @@ $heatmap-fill: color-mix(in sRGB, var(--a8c-charts-color-heatmap-high, var(--a8c
 
 .heatmap-chart__cell--filled {
 	background: $heatmap-fill;
+}
+
+// Off the scale: stripes over the empty fill, so an incomplete period reads as
+// neither a quiet one nor the lowest step.
+.heatmap-chart__cell--partial {
+	background:
+		repeating-linear-gradient(45deg, $heatmap-partial-stripe 0 var(--wpds-dimension-gap-xs), $heatmap-empty-fill var(--wpds-dimension-gap-xs) calc(2 * var(--wpds-dimension-gap-xs))),
+		$heatmap-empty-fill;
 }
 
 .heatmap-chart__cell--selected {

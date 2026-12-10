@@ -79,15 +79,16 @@ describe( 'getAnalyticsUrl', () => {
 
 	it.each( [
 		[ { view: 'dashboard' }, '/' ],
-		[ { view: 'post', id: 42 }, '/post/42' ],
+		[ { view: 'post', id: 42 }, '/report/post/42' ],
+		[ { view: 'settings' }, '/settings' ],
 		[ { view: 'dashboard', section: 'traffic' }, '/?section=traffic' ],
 		[ { view: 'dashboard', section: 'insights' }, '/?section=insights' ],
 		[ { view: 'dashboard', section: 'subscribers' }, '/?section=subscribers' ],
 		[ { view: 'dashboard', section: 'woocommerce' }, '/?section=woocommerce' ],
 		// The caller's neutral `traffic` is the route's `post-traffic`.
-		[ { view: 'post', id: 9, section: 'traffic' }, '/post/9?section=post-traffic' ],
-		[ { view: 'post', id: 9, section: 'email-opens' }, '/post/9?section=email-opens' ],
-		[ { view: 'post', id: 9, section: 'email-clicks' }, '/post/9?section=email-clicks' ],
+		[ { view: 'post', id: 9, section: 'traffic' }, '/report/post/9?section=post-traffic' ],
+		[ { view: 'post', id: 9, section: 'email-opens' }, '/report/post/9?section=email-opens' ],
+		[ { view: 'post', id: 9, section: 'email-clicks' }, '/report/post/9?section=email-clicks' ],
 		// An unknown section resolves to the default tab anyway, so it is dropped
 		// rather than left dead in a shareable URL.
 		[ { view: 'dashboard', section: 'nope' }, '/' ],
@@ -137,7 +138,9 @@ describe( 'getAnalyticsUrl', () => {
 						range: { from: '2026-01-01', to: '2026-01-01' },
 					} )
 				)
-			).toBe( '/post/5?from=2026-01-01T00:00:00.000+00:00&to=2026-01-01T23:59:59.999+00:00' );
+			).toBe(
+				'/report/post/5?from=2026-01-01T00:00:00.000+00:00&to=2026-01-01T23:59:59.999+00:00'
+			);
 		} );
 
 		// The route seeds an interval itself, and omitting `preset` keeps the

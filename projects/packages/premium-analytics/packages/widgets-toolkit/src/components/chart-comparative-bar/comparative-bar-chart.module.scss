@@ -3,6 +3,15 @@
 	min-height: 0;
 	flex: 1 1 auto;
 
+	:global(.visx-bar) {
+
+		@media not (prefers-reduced-motion) {
+			transition:
+				opacity var(--wpds-motion-duration-md)
+				var(--wpds-motion-easing-subtle);
+		}
+	}
+
 	.chartContent {
 		flex: 1 1 auto;
 		height: 100%;
@@ -18,7 +27,6 @@
 		align-items: center;
 		justify-content: center;
 		flex-wrap: wrap;
-		row-gap: var(--wpds-dimension-gap-xs) !important;
 	}
 
 	.legendItem {
@@ -27,7 +35,6 @@
 		flex: 0 1 auto;
 		gap: var(--wpds-dimension-gap-sm);
 		justify-content: flex-start;
-		padding: var(--wpds-dimension-padding-xs) var(--wpds-dimension-padding-sm);
 	}
 
 	.legendLabel {

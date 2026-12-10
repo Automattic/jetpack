@@ -17,6 +17,7 @@ use WorDBless\BaseTestCase;
 use WP_REST_Request;
 use WP_REST_Server;
 
+require_once ABSPATH . 'wp-admin/includes/plugin.php';
 require_once __DIR__ . '/../../src/dashboard-sections.php';
 require_once __DIR__ . '/../../src/default-dashboard-sections.php';
 require_once __DIR__ . '/traits/trait-analytics-capabilities.php';
@@ -93,11 +94,11 @@ class Dashboard_Section_Test extends BaseTestCase {
 
 		remove_all_filters( 'doing_it_wrong_trigger_error' );
 		remove_all_actions( 'doing_it_wrong_run' );
-		remove_all_filters( WOOCOMMERCE_DASHBOARD_SECTION_AVAILABLE_FILTER );
 		remove_all_filters( SUBSCRIBERS_DASHBOARD_SECTION_AVAILABLE_FILTER );
-		remove_all_filters( 'jetpack_feature_flag_enabled_' . DASHBOARD_STORE_SECTION_FLAG );
 		remove_all_filters( 'jetpack_admin_js_script_data' );
+		remove_all_filters( DASHBOARD_INSERTABLE_WIDGET_TYPES_FILTER );
 		delete_option( Enablement_Setting::ENABLED_OPTION );
+		delete_option( DASHBOARD_FIRST_VISIT_OPTION );
 
 		if ( null !== $this->available_modules_filter ) {
 			remove_filter( 'jetpack_get_available_standalone_modules', $this->available_modules_filter );
@@ -158,7 +159,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 */
 	private function enable_every_section() {
 		$this->set_admin_user();
-		add_filter( WOOCOMMERCE_DASHBOARD_SECTION_AVAILABLE_FILTER, '__return_true' );
+		add_filter( SUBSCRIBERS_DASHBOARD_SECTION_AVAILABLE_FILTER, '__return_true' );
 	}
 
 	/**
@@ -377,7 +378,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 * The built-in Insights section offers the year date filter; the rest keep the range.
 	 */
 	public function test_built_in_sections_declare_their_date_filters() {
-		$this->set_admin_user();
+		$this->enable_every_section();
 
 		register_default_dashboard_sections();
 
@@ -478,7 +479,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 * Insights and Subscribers move their date control to widgets and disable comparison.
 	 */
 	public function test_built_in_sections_declare_their_date_filter_options() {
-		$this->set_admin_user();
+		$this->enable_every_section();
 
 		register_default_dashboard_sections();
 
@@ -517,7 +518,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 * The site sections render at once. Store data waits on the sync from its own package.
 	 */
 	public function test_built_in_sections_do_not_require_the_sync() {
-		$this->set_admin_user();
+		$this->enable_every_section();
 
 		register_default_dashboard_sections();
 
@@ -544,7 +545,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 * The analytics sections carry their own heading.
 	 */
 	public function test_built_in_sections_declare_their_headings() {
-		$this->set_admin_user();
+		$this->enable_every_section();
 
 		register_default_dashboard_sections();
 
@@ -584,7 +585,9 @@ class Dashboard_Section_Test extends BaseTestCase {
 				'date_filter',
 				'date_filter_options',
 				'requires_sync',
+				'notice',
 				'default_layout',
+				'insertable_widget_types',
 			),
 			array_keys( $schema['properties'] )
 		);
@@ -592,6 +595,9 @@ class Dashboard_Section_Test extends BaseTestCase {
 			array( 'range', 'year' ),
 			$schema['properties']['date_filter']['enum']
 		);
+		$this->assertSame( 'array', $schema['properties']['insertable_widget_types']['type'] );
+		$this->assertSame( array( 'type' => 'string' ), $schema['properties']['insertable_widget_types']['items'] );
+		$this->assertSame( array(), $schema['properties']['insertable_widget_types']['default'] );
 		$this->assertSame( 'range', $schema['properties']['date_filter']['default'] );
 		$this->assertSame(
 			array( 'with_date_comparison', 'with_header_date_control', 'with_header_interval_control' ),
@@ -666,7 +672,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 	}
 
 	/**
-	 * The dashboard stage draws its own Settings tab at the `settings` slug.
+	 * The dashboard redirects `?section=settings` to the Settings page.
 	 */
 	public function test_register_rejects_the_settings_slug() {
 		$this->capture_doing_it_wrong();
@@ -722,6 +728,10 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'provide_built_in_section_layouts' )]
 	public function test_built_in_sections_serve_their_declared_layout( $id, $declared ) {
+		// Every AI widget is gated on the AI traffic surfaces, so without them the AI section would serve nothing to compare.
+		$this->set_admin_user();
+		add_filter( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG, '__return_true' );
+		add_filter( AI_Traffic::AVAILABLE_FILTER, '__return_true' );
 		register_default_dashboard_sections();
 
 		$section = get_registered_dashboard_section( DASHBOARD_NAME, $id );
@@ -738,8 +748,13 @@ class Dashboard_Section_Test extends BaseTestCase {
 			)
 		);
 
-		$this->assertNotEmpty( $expected );
-		$this->assertSame( array_column( $expected, 'uuid' ), array_column( $section->get_default_layout(), 'uuid' ), 'A section serves its declared layout minus what the site cannot show.' );
+		try {
+			$this->assertNotEmpty( $expected );
+			$this->assertSame( array_column( $expected, 'uuid' ), array_column( $section->get_default_layout(), 'uuid' ), 'A section serves its declared layout minus what the site cannot show.' );
+		} finally {
+			remove_all_filters( AI_Traffic::AVAILABLE_FILTER );
+			remove_all_filters( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG );
+		}
 	}
 
 	/**
@@ -752,6 +767,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 			'traffic'     => array( 'analytics/traffic', get_traffic_section_default_layout() ),
 			'insights'    => array( 'analytics/insights', get_insights_section_default_layout() ),
 			'subscribers' => array( 'analytics/subscribers', get_subscribers_section_default_layout() ),
+			'ai'          => array( 'analytics/ai', get_ai_section_default_layout() ),
 		);
 	}
 
@@ -799,6 +815,130 @@ class Dashboard_Section_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A section declares the widget types its inserter offers on top of its default layout.
+	 */
+	public function test_section_accepts_insertable_widget_types() {
+		$section = register_dashboard_section(
+			'example_dashboard',
+			'example/section',
+			array(
+				'default_layout'          => array( get_dashboard_default_widget_instance( 'a', 'example/a', 0 ) ),
+				'insertable_widget_types' => array( 'example/b', 'example/c' ),
+			)
+		);
+
+		$this->assertSame( array( 'example/b', 'example/c' ), $section->get_insertable_widget_types() );
+		$this->assertSame( array( 'example/b', 'example/c' ), $section->to_array()['insertable_widget_types'] );
+	}
+
+	/**
+	 * The list is narrowed to distinct, non-empty names, so the client only meets values it can
+	 * compare with a widget type name; anything but a list declares none.
+	 *
+	 * @dataProvider provide_insertable_widget_types
+	 *
+	 * @param mixed    $declared The registered value.
+	 * @param string[] $expected The names the section serves.
+	 */
+	#[DataProvider( 'provide_insertable_widget_types' )]
+	public function test_section_normalises_insertable_widget_types( $declared, $expected ) {
+		$section = new Dashboard_Section( 'example_dashboard', 'example/section', array( 'insertable_widget_types' => $declared ) );
+
+		$this->assertSame( $expected, $section->get_insertable_widget_types() );
+	}
+
+	/**
+	 * Declared insertable widget types and the list the section serves.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_insertable_widget_types() {
+		return array(
+			'mixed list' => array( array( 'example/a', '', 'example/a', 3, null, 'example/b' ), array( 'example/a', 'example/b' ) ),
+			'keyed list' => array(
+				array(
+					'x' => 'example/a',
+					'y' => 'example/b',
+				),
+				array( 'example/a', 'example/b' ),
+			),
+			'not a list' => array( 'example/a', array() ),
+		);
+	}
+
+	/**
+	 * The insertable-types filter runs from the section, with its declared types and id, and what
+	 * it hands back is narrowed the same way.
+	 */
+	public function test_insertable_widget_types_run_through_the_filter_with_the_section_id() {
+		$section = register_dashboard_section(
+			'layout_filter_dashboard',
+			'example/section',
+			array( 'insertable_widget_types' => array( 'example/a' ) )
+		);
+		$seen    = array();
+
+		add_filter(
+			DASHBOARD_INSERTABLE_WIDGET_TYPES_FILTER,
+			static function ( $types, $section_id, $filtered ) use ( &$seen, $section ) {
+				$seen    = array( $section_id, $filtered === $section );
+				$types[] = 'example/b';
+				$types[] = 'example/a';
+
+				return $types;
+			},
+			10,
+			3
+		);
+
+		$this->assertSame( array( 'example/a', 'example/b' ), $section->get_insertable_widget_types() );
+		$this->assertSame( array( 'example/section', true ), $seen );
+	}
+
+	/**
+	 * A filter that hands back no list leaves the section with none.
+	 */
+	public function test_insertable_widget_types_ignore_a_filter_that_returns_no_array() {
+		$section = register_dashboard_section(
+			'layout_filter_dashboard',
+			'example/section',
+			array( 'insertable_widget_types' => array( 'example/a' ) )
+		);
+
+		add_filter( DASHBOARD_INSERTABLE_WIDGET_TYPES_FILTER, '__return_null' );
+
+		$this->assertSame( array(), $section->get_insertable_widget_types() );
+	}
+
+	/**
+	 * A notice may be a string or a callback, resolved per request; anything else is none.
+	 *
+	 * @dataProvider provide_notices
+	 *
+	 * @param mixed       $notice   The registered notice.
+	 * @param string|null $expected The notice the section serves.
+	 */
+	#[DataProvider( 'provide_notices' )]
+	public function test_section_serves_its_notice( $notice, $expected ) {
+		$section = new Dashboard_Section( 'jetpack_premium_analytics', 'analytics/store', array( 'notice' => $notice ) );
+
+		$this->assertSame( $expected, $section->to_array()['notice'] );
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public static function provide_notices() {
+		return array(
+			'a string'                => array( 'No orders yet.', 'No orders yet.' ),
+			'a callback'              => array( static fn() => 'No orders yet.', 'No orders yet.' ),
+			'a callback with nothing' => array( static fn() => null, null ),
+			'an empty string'         => array( '', null ),
+			'a non-string'            => array( 42, null ),
+		);
+	}
+
+	/**
 	 * Section to_array() carries its default layout.
 	 */
 	public function test_to_array_includes_default_layout() {
@@ -838,19 +978,21 @@ class Dashboard_Section_Test extends BaseTestCase {
 		$this->assertSame(
 			array(
 				array(
-					'id'                  => 'analytics/traffic',
-					'slug'                => 'traffic',
-					'label'               => 'Traffic',
-					'title'               => null,
-					'order'               => 10,
-					'date_filter'         => 'range',
-					'date_filter_options' => array(
+					'id'                      => 'analytics/traffic',
+					'slug'                    => 'traffic',
+					'label'                   => 'Traffic',
+					'title'                   => null,
+					'order'                   => 10,
+					'date_filter'             => 'range',
+					'date_filter_options'     => array(
 						'with_date_comparison'         => true,
 						'with_header_date_control'     => true,
 						'with_header_interval_control' => true,
 					),
-					'requires_sync'       => false,
-					'default_layout'      => array(),
+					'requires_sync'           => false,
+					'notice'                  => null,
+					'default_layout'          => array(),
+					'insertable_widget_types' => array(),
 				),
 			),
 			$response->get_data()
@@ -869,6 +1011,38 @@ class Dashboard_Section_Test extends BaseTestCase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( array(), $response->get_data() );
+	}
+
+	/**
+	 * The admin shell's menu-hover preload never asks for sections, so only the Stats dashboard rendering starts the clock.
+	 *
+	 * @dataProvider provide_sections_requests
+	 *
+	 * @param string $dashboard Dashboard name in the route.
+	 * @param bool   $records   Whether the request stores the first visit.
+	 */
+	#[DataProvider( 'provide_sections_requests' )]
+	public function test_sections_route_records_the_stats_dashboard_first_visit( $dashboard, $records ) {
+		// Its sections would load the widget build, which this doesn't need.
+		remove_action( Dashboard_Section_Registry::REGISTER_ACTION, __NAMESPACE__ . '\\register_default_dashboard_sections' );
+		$request = new WP_REST_Request( 'GET' );
+		$request->set_param( 'name', $dashboard );
+
+		get_dashboard_sections_response( $request );
+
+		$this->assertSame( $records, false !== get_option( DASHBOARD_FIRST_VISIT_OPTION ) );
+	}
+
+	/**
+	 * Sections requests and whether they record a visit.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_sections_requests() {
+		return array(
+			'Stats dashboard'   => array( DASHBOARD_NAME, true ),
+			'another dashboard' => array( 'unregistered_dashboard', false ),
+		);
 	}
 
 	/**
@@ -956,54 +1130,59 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 * Built-in Premium Analytics sections are registered in the expected order.
 	 */
 	public function test_registers_built_in_dashboard_sections() {
-		$this->set_admin_user();
-		add_filter( WOOCOMMERCE_DASHBOARD_SECTION_AVAILABLE_FILTER, '__return_false' );
+		$this->enable_every_section();
 
 		register_default_dashboard_sections();
 
 		$this->assertSame(
 			array(
 				array(
-					'id'                  => 'analytics/traffic',
-					'slug'                => 'traffic',
-					'label'               => 'Traffic',
-					'title'               => 'Site traffic',
-					'order'               => 10,
-					'date_filter'         => 'range',
-					'date_filter_options' => array(
+					'id'                      => 'analytics/traffic',
+					'slug'                    => 'traffic',
+					'label'                   => 'Traffic',
+					'title'                   => 'Site traffic',
+					'order'                   => 10,
+					'date_filter'             => 'range',
+					'date_filter_options'     => array(
 						'with_date_comparison'         => true,
 						'with_header_date_control'     => true,
 						'with_header_interval_control' => false,
 					),
-					'requires_sync'       => false,
+					'requires_sync'           => false,
+					'notice'                  => null,
+					'insertable_widget_types' => array(),
 				),
 				array(
-					'id'                  => 'analytics/insights',
-					'slug'                => 'insights',
-					'label'               => 'Insights',
-					'title'               => 'Site insights',
-					'order'               => 20,
-					'date_filter'         => 'year',
-					'date_filter_options' => array(
+					'id'                      => 'analytics/insights',
+					'slug'                    => 'insights',
+					'label'                   => 'Insights',
+					'title'                   => 'Site insights',
+					'order'                   => 20,
+					'date_filter'             => 'year',
+					'date_filter_options'     => array(
 						'with_date_comparison'         => false,
 						'with_header_date_control'     => false,
 						'with_header_interval_control' => true,
 					),
-					'requires_sync'       => false,
+					'requires_sync'           => false,
+					'notice'                  => null,
+					'insertable_widget_types' => array(),
 				),
 				array(
-					'id'                  => 'analytics/subscribers',
-					'slug'                => 'subscribers',
-					'label'               => 'Subscribers',
-					'title'               => 'Subscribers stats',
-					'order'               => 30,
-					'date_filter'         => 'range',
-					'date_filter_options' => array(
+					'id'                      => 'analytics/subscribers',
+					'slug'                    => 'subscribers',
+					'label'                   => 'Subscribers',
+					'title'                   => 'Subscribers stats',
+					'order'                   => 30,
+					'date_filter'             => 'range',
+					'date_filter_options'     => array(
 						'with_date_comparison'         => false,
 						'with_header_date_control'     => false,
 						'with_header_interval_control' => true,
 					),
-					'requires_sync'       => false,
+					'requires_sync'           => false,
+					'notice'                  => null,
+					'insertable_widget_types' => array(),
 				),
 			),
 			array_map(
@@ -1024,7 +1203,6 @@ class Dashboard_Section_Test extends BaseTestCase {
 	 * The WooCommerce section registers from the WooCommerce stats package, not from here.
 	 */
 	public function test_does_not_register_the_woocommerce_section() {
-		add_filter( WOOCOMMERCE_DASHBOARD_SECTION_AVAILABLE_FILTER, '__return_true' );
 		$this->set_admin_user();
 
 		register_default_dashboard_sections();
@@ -1062,17 +1240,18 @@ class Dashboard_Section_Test extends BaseTestCase {
 	}
 
 	/**
-	 * A site without a local module system keeps the tab.
+	 * A site without the Jetpack plugin, such as one running only Jetpack Stats, hides the tab.
 	 */
-	public function test_registers_subscribers_dashboard_section_without_a_module_system() {
+	public function test_omits_subscribers_dashboard_section_without_jetpack() {
 		$this->set_admin_user();
+		$this->activate_module( 'subscriptions' );
 		register_default_dashboard_sections();
 
 		$subscribers = get_registered_dashboard_section( DASHBOARD_NAME, 'analytics/subscribers' );
 
 		$this->assertInstanceOf( Dashboard_Section::class, $subscribers );
-		$this->assertTrue( $subscribers->is_available() );
-		$this->assertContains( 'analytics/subscribers', $this->available_section_ids() );
+		$this->assertFalse( $subscribers->is_available() );
+		$this->assertNotContains( 'analytics/subscribers', $this->available_section_ids() );
 	}
 
 	/**
@@ -1146,32 +1325,101 @@ class Dashboard_Section_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Consumers can refuse the section through its availability filter.
+	 * Consumers can offer the section without Jetpack through its availability filter.
 	 */
 	public function test_subscribers_availability_filter_overrides_the_module_state() {
-		add_filter( SUBSCRIBERS_DASHBOARD_SECTION_AVAILABLE_FILTER, '__return_false' );
+		$this->set_admin_user();
+		add_filter( SUBSCRIBERS_DASHBOARD_SECTION_AVAILABLE_FILTER, '__return_true' );
 
 		register_default_dashboard_sections();
 
 		$subscribers = get_registered_dashboard_section( DASHBOARD_NAME, 'analytics/subscribers' );
 
 		$this->assertInstanceOf( Dashboard_Section::class, $subscribers );
-		$this->assertFalse( $subscribers->is_available() );
-		$this->assertNotContains( 'analytics/subscribers', $this->available_section_ids() );
+		$this->assertTrue( $subscribers->is_available() );
+		$this->assertContains( 'analytics/subscribers', $this->available_section_ids() );
 	}
 
 	/**
-	 * On the site's own opt-in, the Store tab stays hidden until its feature flag is on.
+	 * The AI tab needs its flag, a site with edge data, and a reader who may see Stats.
+	 *
+	 * @dataProvider provide_ai_section_availability
+	 *
+	 * @param bool $flag     Whether the flag is on.
+	 * @param bool $vip      Whether the site is a VIP site.
+	 * @param bool $is_admin Whether the reader is an administrator.
+	 * @param bool $expected Whether the tab is offered.
 	 */
-	public function test_store_section_is_hidden_on_the_site_opt_in_while_its_flag_is_off() {
-		$this->enable_every_section();
-		update_option( Enablement_Setting::ENABLED_OPTION, 1 );
+	#[DataProvider( 'provide_ai_section_availability' )]
+	public function test_ai_section_availability( $flag, $vip, $is_admin, $expected ) {
+		if ( $flag ) {
+			add_filter( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG, '__return_true' );
+		}
+		Constants::set_constant( 'WPCOM_IS_VIP_ENV', $vip );
+		if ( $is_admin ) {
+			$this->set_admin_user();
+		}
 
 		register_default_dashboard_sections();
 
-		$this->assertSame(
-			array( 'analytics/traffic', 'analytics/insights', 'analytics/subscribers' ),
-			$this->available_section_ids()
+		try {
+			$this->assertSame( $expected, in_array( 'analytics/ai', $this->available_section_ids(), true ) );
+		} finally {
+			remove_all_filters( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG );
+		}
+	}
+
+	/**
+	 * Data provider for test_ai_section_availability.
+	 *
+	 * @return array
+	 */
+	public static function provide_ai_section_availability() {
+		return array(
+			'flag off on a VIP site'           => array( false, true, true, false ),
+			'flag on without edge data'        => array( true, false, true, false ),
+			'flag on, VIP site, administrator' => array( true, true, true, true ),
+			'flag on, VIP site, logged out'    => array( true, true, false, false ),
+		);
+	}
+
+	/**
+	 * The AI availability filter answers only for the site's data: it cannot override the flag or the capability.
+	 *
+	 * @dataProvider provide_ai_availability_filter_limits
+	 *
+	 * @param bool $flag     Whether the flag is on.
+	 * @param bool $is_admin Whether the reader is an administrator.
+	 * @param bool $expected Whether the surfaces are available with the filter returning true.
+	 */
+	#[DataProvider( 'provide_ai_availability_filter_limits' )]
+	public function test_ai_availability_filter_limits( $flag, $is_admin, $expected ) {
+		if ( $flag ) {
+			add_filter( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG, '__return_true' );
+		}
+		if ( $is_admin ) {
+			$this->set_admin_user();
+		}
+		add_filter( AI_Traffic::AVAILABLE_FILTER, '__return_true' );
+
+		try {
+			$this->assertSame( $expected, AI_Traffic::is_available() );
+		} finally {
+			remove_all_filters( AI_Traffic::AVAILABLE_FILTER );
+			remove_all_filters( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG );
+		}
+	}
+
+	/**
+	 * Data provider for test_ai_availability_filter_limits.
+	 *
+	 * @return array
+	 */
+	public static function provide_ai_availability_filter_limits() {
+		return array(
+			'flag on, logged out'                      => array( true, false, false ),
+			'flag off, administrator'                  => array( false, true, false ),
+			'flag on, administrator, no edge data yet' => array( true, true, true ),
 		);
 	}
 
@@ -1194,30 +1442,8 @@ class Dashboard_Section_Test extends BaseTestCase {
 
 		$this->assertSame(
 			array( 'traffic', 'insights', 'subscribers', 'extra' ),
-			get_available_dashboard_section_slugs()
+			inject_dashboard_sections_script_data( array() )['premium_analytics']['sections']
 		);
-	}
-
-	/**
-	 * Nothing else waits on the analytics sync, so the sync stays idle until the Store tab is exposed.
-	 */
-	public function test_no_section_awaits_sync_while_the_store_section_is_hidden() {
-		$this->enable_every_section();
-		update_option( Enablement_Setting::ENABLED_OPTION, 1 );
-
-		register_default_dashboard_sections();
-
-		$requires_sync = array_column(
-			array_map(
-				static function ( Dashboard_Section $section ) {
-					return $section->to_array();
-				},
-				get_available_dashboard_sections( DASHBOARD_NAME )
-			),
-			'requires_sync'
-		);
-
-		$this->assertSame( array( false, false, false ), $requires_sync );
 	}
 
 	public function test_available_section_slugs_list_every_available_tab() {
@@ -1227,7 +1453,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 
 		$this->assertSame(
 			array( 'traffic', 'insights', 'subscribers' ),
-			get_available_dashboard_section_slugs()
+			inject_dashboard_sections_script_data( array() )['premium_analytics']['sections']
 		);
 	}
 
@@ -1237,7 +1463,6 @@ class Dashboard_Section_Test extends BaseTestCase {
 	public function test_available_section_slugs_are_absent_while_nothing_is_registered() {
 		remove_action( Dashboard_Section_Registry::REGISTER_ACTION, __NAMESPACE__ . '\\register_default_dashboard_sections' );
 
-		$this->assertNull( get_available_dashboard_section_slugs() );
 		$this->assertArrayNotHasKey( 'sections', inject_dashboard_sections_script_data( array() )['premium_analytics'] );
 	}
 
@@ -1250,7 +1475,61 @@ class Dashboard_Section_Test extends BaseTestCase {
 
 		register_default_dashboard_sections();
 
-		$this->assertNotContains( 'subscribers', get_available_dashboard_section_slugs() );
+		$this->assertNotContains( 'subscribers', inject_dashboard_sections_script_data( array() )['premium_analytics']['sections'] );
+	}
+
+	/**
+	 * Only an available section that opts in follows the plan's date limits.
+	 */
+	public function test_plan_date_limited_section_slugs_list_available_opted_in_tabs() {
+		$this->enable_every_section();
+
+		register_default_dashboard_sections();
+		register_dashboard_section(
+			DASHBOARD_NAME,
+			'other/closed',
+			array(
+				'label'                    => 'Closed',
+				'is_available'             => false,
+				'follows_plan_date_limits' => true,
+			)
+		);
+
+		$this->assertSame(
+			array( 'traffic' ),
+			inject_dashboard_sections_script_data( array() )['premium_analytics']['plan_date_limited_sections']
+		);
+	}
+
+	/**
+	 * Only an available section that drops the connection opens on a disconnected site.
+	 */
+	public function test_connectionless_section_slugs_list_available_opted_out_tabs() {
+		$this->enable_every_section();
+
+		register_default_dashboard_sections();
+		register_dashboard_section(
+			DASHBOARD_NAME,
+			'other/local',
+			array(
+				'label'               => 'Local',
+				'requires_connection' => false,
+			)
+		);
+		register_dashboard_section(
+			DASHBOARD_NAME,
+			'other/closed',
+			array(
+				'label'               => 'Closed',
+				'is_available'        => false,
+				'requires_connection' => false,
+			)
+		);
+
+		$this->assertSame(
+			array( 'local' ),
+			inject_dashboard_sections_script_data( array() )['premium_analytics']['connectionless_sections']
+		);
 	}
 
 	/**
@@ -1267,7 +1546,6 @@ class Dashboard_Section_Test extends BaseTestCase {
 			)
 		);
 
-		$this->assertSame( array(), get_available_dashboard_section_slugs() );
 		$this->assertSame( array(), inject_dashboard_sections_script_data( array() )['premium_analytics']['sections'] );
 	}
 
@@ -1289,26 +1567,6 @@ class Dashboard_Section_Test extends BaseTestCase {
 		);
 	}
 
-	/**
-	 * Older copies' Dashboard_Section::is_available() still asks the removed preview scope.
-	 */
-	public function test_previous_preview_scope_check_leaves_every_section_in_scope() {
-		// @phan-suppress-next-line PhanDeprecatedFunction -- Covers the stub older copies call.
-		$this->assertTrue( is_dashboard_section_in_preview_scope( DASHBOARD_NAME, 'store' ) );
-	}
-
-	/**
-	 * Older copies of the package call the configurator by its previous name.
-	 */
-	public function test_previous_configurator_name_still_hooks_the_section_slugs() {
-		// @phan-suppress-next-line PhanDeprecatedFunction -- Covers the stub older copies call.
-		configure_dashboard_preview_scope();
-
-		$this->assertNotFalse(
-			has_filter( 'jetpack_admin_js_script_data', __NAMESPACE__ . '\\inject_dashboard_sections_script_data' )
-		);
-	}
-
 	public function test_section_script_data_keeps_the_other_premium_analytics_keys() {
 		$this->enable_every_section();
 		update_option( Enablement_Setting::ENABLED_OPTION, 1 );
@@ -1319,19 +1577,52 @@ class Dashboard_Section_Test extends BaseTestCase {
 
 		$this->assertSame(
 			array(
-				'has_videopress' => true,
-				'can_view_stats' => true,
-				'sections'       => array( 'traffic', 'insights', 'subscribers' ),
+				'has_videopress'             => true,
+				'can_view_stats'             => true,
+				'classic_stats_url'          => null,
+				'classic_stats_retired'      => false,
+				'sections'                   => array( 'traffic', 'insights', 'subscribers' ),
+				'plan_date_limited_sections' => array( 'traffic' ),
 			),
 			$data['premium_analytics']
 		);
 	}
 
 	/**
+	 * Switching the dashboard off lands on classic Stats, so the client is told where that page
+	 * is, also when the Jetpack plugin registers it under its own menu rather than top-level.
+	 */
+	public function test_section_script_data_carries_the_classic_stats_page_url() {
+		$this->assertNull( inject_dashboard_sections_script_data( array() )['premium_analytics']['classic_stats_url'] );
+
+		$GLOBALS['_parent_pages']['jetpack'] = false;
+		$GLOBALS['_parent_pages']['stats']   = 'jetpack';
+		try {
+			$this->assertSame(
+				admin_url( 'admin.php?page=stats' ),
+				inject_dashboard_sections_script_data( array() )['premium_analytics']['classic_stats_url']
+			);
+		} finally {
+			unset( $GLOBALS['_parent_pages']['jetpack'], $GLOBALS['_parent_pages']['stats'] );
+		}
+	}
+
+	public function test_section_script_data_offers_no_classic_stats_page_once_retired_despite_simples_index_stats_page() {
+		add_filter( 'jetpack_feature_flag_enabled_' . Classic_Stats::RETIRED_FLAG, '__return_true' );
+		$GLOBALS['_parent_pages']['stats'] = 'index.php';
+		try {
+			$this->assertNull( inject_dashboard_sections_script_data( array() )['premium_analytics']['classic_stats_url'] );
+		} finally {
+			unset( $GLOBALS['_parent_pages']['stats'] );
+			remove_all_filters( 'jetpack_feature_flag_enabled_' . Classic_Stats::RETIRED_FLAG );
+		}
+	}
+
+	/**
 	 * The sections route drops the Subscribers tab once it is unavailable.
 	 */
 	public function test_sections_route_reflects_subscribers_availability() {
-		$this->set_admin_user();
+		$this->enable_every_section();
 
 		register_default_dashboard_sections();
 
@@ -1558,34 +1849,38 @@ class Dashboard_Section_Test extends BaseTestCase {
 		$this->assertSame(
 			array(
 				array(
-					'id'                  => 'example/first',
-					'slug'                => 'first',
-					'label'               => 'First',
-					'title'               => null,
-					'order'               => 10,
-					'date_filter'         => 'range',
-					'date_filter_options' => array(
+					'id'                      => 'example/first',
+					'slug'                    => 'first',
+					'label'                   => 'First',
+					'title'                   => null,
+					'order'                   => 10,
+					'date_filter'             => 'range',
+					'date_filter_options'     => array(
 						'with_date_comparison'         => true,
 						'with_header_date_control'     => true,
 						'with_header_interval_control' => true,
 					),
-					'requires_sync'       => false,
-					'default_layout'      => array(),
+					'requires_sync'           => false,
+					'notice'                  => null,
+					'default_layout'          => array(),
+					'insertable_widget_types' => array(),
 				),
 				array(
-					'id'                  => 'example/later',
-					'slug'                => 'later',
-					'label'               => 'Later',
-					'title'               => null,
-					'order'               => 20,
-					'date_filter'         => 'range',
-					'date_filter_options' => array(
+					'id'                      => 'example/later',
+					'slug'                    => 'later',
+					'label'                   => 'Later',
+					'title'                   => null,
+					'order'                   => 20,
+					'date_filter'             => 'range',
+					'date_filter_options'     => array(
 						'with_date_comparison'         => true,
 						'with_header_date_control'     => true,
 						'with_header_interval_control' => true,
 					),
-					'requires_sync'       => false,
-					'default_layout'      => array(),
+					'requires_sync'           => false,
+					'notice'                  => null,
+					'default_layout'          => array(),
+					'insertable_widget_types' => array(),
 				),
 			),
 			$response->get_data()
@@ -1621,24 +1916,26 @@ class Dashboard_Section_Test extends BaseTestCase {
 		$this->assertSame(
 			array(
 				array(
-					'id'                  => 'analytics/traffic',
-					'slug'                => 'traffic',
-					'label'               => 'Traffic',
-					'title'               => null,
-					'order'               => 10,
-					'date_filter'         => 'range',
-					'date_filter_options' => array(
+					'id'                      => 'analytics/traffic',
+					'slug'                    => 'traffic',
+					'label'                   => 'Traffic',
+					'title'                   => null,
+					'order'                   => 10,
+					'date_filter'             => 'range',
+					'date_filter_options'     => array(
 						'with_date_comparison'         => true,
 						'with_header_date_control'     => true,
 						'with_header_interval_control' => true,
 					),
-					'requires_sync'       => false,
-					'default_layout'      => array(
+					'requires_sync'           => false,
+					'notice'                  => null,
+					'default_layout'          => array(
 						array(
 							'uuid' => 'default-route-widget',
 							'type' => 'example/widget',
 						),
 					),
+					'insertable_widget_types' => array(),
 				),
 			),
 			$response->get_data()

@@ -277,6 +277,56 @@ class Twitter_Cards_Test extends BaseTestCase {
 		$this->assertStringContainsString( 'test-icon.png', $result_tags['twitter:image'] );
 	}
 
+	/** OG's usable fallback must win over a site icon, retaining its own alt text. */
+	public function test_og_fallback_is_used_without_content_images() {
+		$tags           = array(
+			'og:image'     => 'https://example.com/default.jpg',
+			'og:image:alt' => 'Default image',
+		);
+		list( $result ) = Twitter_Cards::twitter_cards_define_type_based_on_image_count(
+			$tags,
+			array(
+				'type'  => 'standard',
+				'count' => array( 'image' => 0 ),
+			)
+		);
+		$this->assertSame( $tags['og:image'], $result['twitter:image'] );
+		$this->assertSame( $tags['og:image:alt'], $result['twitter:image:alt'] );
+	}
+
+	/** The built-in blank placeholder must never become an X fallback. */
+	public function test_blank_og_placeholder_is_not_an_x_fallback() {
+		$tags           = array( 'og:image' => 'https://s0.wp.com/i/blank.jpg' );
+		list( $result ) = Twitter_Cards::twitter_cards_define_type_based_on_image_count(
+			$tags,
+			array(
+				'type'  => 'standard',
+				'count' => array( 'image' => 0 ),
+			)
+		);
+		$this->assertArrayNotHasKey( 'twitter:image', $result );
+	}
+
+	/** SVG site icons cannot be used in X cards. */
+	public function test_svg_site_icon_is_not_a_fallback() {
+		$id = wp_insert_attachment(
+			array(
+				'post_mime_type' => 'image/svg+xml',
+				'post_title'     => 'SVG icon',
+			),
+			'icon.svg'
+		);
+		update_option( 'site_icon', $id );
+		list( $result ) = Twitter_Cards::twitter_cards_define_type_based_on_image_count(
+			array(),
+			array(
+				'type'  => 'standard',
+				'count' => array( 'image' => 0 ),
+			)
+		);
+		$this->assertEmpty( $result['twitter:image'] ?? '' );
+	}
+
 	/**
 	 * Test that extract image is used when images array is empty.
 	 */
@@ -331,6 +381,9 @@ class Twitter_Cards_Test extends BaseTestCase {
 		global $post;
 		$post = get_post( $post_id );
 		$this->assertInstanceOf( 'WP_Post', $post );
+
+		$GLOBALS['wp_query']              = new WP_Query();
+		$GLOBALS['wp_query']->is_singular = true;
 
 		$og_tags = array( 'og:title' => 'Test' );
 		$result  = Twitter_Cards::twitter_cards_tags( $og_tags );
@@ -420,6 +473,50 @@ class Twitter_Cards_Test extends BaseTestCase {
 		$this->assertContains( $result['twitter:card'], array( 'summary', 'summary_large_image' ) );
 		$this->assertArrayHasKey( 'twitter:text:title', $result );
 		$this->assertSame( 'Test Post', $result['twitter:text:title'] );
+	}
+
+	/**
+	 * A large card asks the CDN for a 1200px copy, since X draws it about 1000 device pixels wide.
+	 */
+	public function test_twitter_cards_tags_asks_for_a_1200px_featured_image() {
+		$post_id       = wp_insert_post(
+			array(
+				'post_title'   => 'Test Post',
+				'post_content' => 'Content.',
+				'post_status'  => 'publish',
+				'post_author'  => 1,
+			)
+		);
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_mime_type' => 'image/jpeg',
+				'post_title'     => 'Featured',
+				'post_status'    => 'inherit',
+			),
+			'featured.jpg',
+			$post_id
+		);
+		wp_update_attachment_metadata(
+			$attachment_id,
+			array(
+				'width'  => 2400,
+				'height' => 1256,
+				'file'   => 'featured.jpg',
+			)
+		);
+		set_post_thumbnail( $post_id, $attachment_id );
+
+		global $post, $wp_query;
+		$post                  = get_post( $post_id );
+		$wp_query              = new WP_Query();
+		$wp_query->is_singular = true;
+		$wp_query->is_single   = true;
+
+		$result = Twitter_Cards::twitter_cards_tags( array( 'og:description' => 'A proper description' ) );
+
+		$this->assertSame( 'summary_large_image', $result['twitter:card'] );
+		$this->assertStringContainsString( 'featured.jpg', $result['twitter:image'] );
+		$this->assertStringContainsString( 'w=1200', $result['twitter:image'] );
 	}
 
 	/**

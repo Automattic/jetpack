@@ -1,6 +1,7 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName
 
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\VideoPress\Utils;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -275,11 +276,29 @@ function videopress_build_url( $guid ) {
  * callback from the VideoPress servers.
  *
  * @since 4.4
- * @param string $title The post_title.
- * @param string $guid The VideoPress guid.
+ * @since 0.58.0 Accepts a minimum attachment ID supplied by VideoPress.
+ * @param string      $title The post_title.
+ * @param string|null $guid Optional VideoPress guid.
+ * @param int         $minimum_attachment_id Optional lowest attachment ID allowed by VideoPress.
  * @return int|WP_Error
  */
-function videopress_create_new_media_item( $title, $guid = null ) {
+function videopress_create_new_media_item( $title, $guid = null, $minimum_attachment_id = 0 ) {
+	global $wpdb;
+
+	$minimum_attachment_id = filter_var(
+		$minimum_attachment_id,
+		FILTER_VALIDATE_INT,
+		array(
+			'options' => array(
+				'min_range' => 0,
+				'max_range' => PHP_INT_MAX - 1,
+			),
+		)
+	);
+	if ( false === $minimum_attachment_id ) {
+		return new WP_Error( 'videopress_invalid_minimum_attachment_id', __( 'Unable to allocate a video attachment ID.', 'jetpack-videopress-pkg' ) );
+	}
+
 	$post = array(
 		'post_type'      => 'attachment',
 		'post_mime_type' => 'video/videopress',
@@ -288,7 +307,28 @@ function videopress_create_new_media_item( $title, $guid = null ) {
 		'guid'           => videopress_build_url( $guid ),
 	);
 
-	$media_id = wp_insert_post( $post );
+	if ( $minimum_attachment_id > 1 ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Allocation needs the current highest ID across all post types and statuses.
+		$maximum = $wpdb->get_var( "SELECT COALESCE(MAX(ID), 0) FROM $wpdb->posts" );
+		if ( null === $maximum || $wpdb->last_error ) {
+			return new WP_Error( 'videopress_attachment_id_lookup_failed', __( 'Unable to allocate a video attachment ID.', 'jetpack-videopress-pkg' ) );
+		}
+		if ( (int) $maximum < $minimum_attachment_id ) {
+			$post['import_id'] = $minimum_attachment_id;
+		}
+	}
+
+	$media_id = wp_insert_post( $post, true );
+	if ( is_wp_error( $media_id ) ) {
+		return $media_id;
+	}
+	// import_id is only a suggestion; verify the ID WordPress actually allocated.
+	if ( ! $media_id || $media_id < $minimum_attachment_id ) {
+		if ( $media_id ) {
+			wp_delete_attachment( $media_id, true ); // This call's new placeholder has no VideoPress binding yet.
+		}
+		return new WP_Error( 'videopress_attachment_id_allocation_failed', __( 'Unable to allocate a video attachment ID.', 'jetpack-videopress-pkg' ) );
+	}
 
 	add_post_meta( $media_id, 'videopress_status', 'initiated' );
 
@@ -643,7 +683,7 @@ function videopress_get_post_by_guid( $guid ) {
 	$cache_group = 'videopress';
 	$cached_post = wp_cache_get( $cache_key, $cache_group );
 
-	if ( is_object( $cached_post ) && 'WP_Post' === get_class( $cached_post ) ) {
+	if ( is_object( $cached_post ) && 'WP_Post' === get_class( $cached_post ) && Utils::attachment_has_guid( $cached_post->ID, $guid ) ) {
 		return $cached_post;
 	}
 
@@ -670,8 +710,9 @@ function videopress_get_post_id_by_guid( $guid ) {
 	$cache_key = 'videopress_get_post_id_by_guid_' . $guid;
 	$cached_id = get_transient( $cache_key );
 
-	if ( is_int( $cached_id ) ) {
-		return $cached_id;
+	// Without a persistent object cache, the transient comes back as a numeric string.
+	if ( is_numeric( $cached_id ) && Utils::attachment_has_guid( (int) $cached_id, $guid ) ) {
+		return (int) $cached_id;
 	}
 
 	$args = array(
@@ -680,6 +721,7 @@ function videopress_get_post_id_by_guid( $guid ) {
 		'post_status'            => 'inherit',
 		'no_found_rows'          => true,
 		'fields'                 => 'ids',
+		'posts_per_page'         => -1,
 		// A GUID identifies the same attachment regardless of the current language.
 		'suppress_filters'       => true,
 		// Prevent WPML Media Translation from re-enabling attachment query filters.
@@ -695,11 +737,13 @@ function videopress_get_post_id_by_guid( $guid ) {
 
 	$query = new WP_Query( $args );
 
-	if ( $query->have_posts() ) {
-		$post_id = $query->next_post();
-		set_transient( $cache_key, $post_id, HOUR_IN_SECONDS );
+	// The SQL compares keys and values by collation, so recheck each candidate exactly, newest first.
+	foreach ( $query->posts as $post_id ) {
+		if ( Utils::attachment_has_guid( $post_id, $guid ) ) {
+			set_transient( $cache_key, $post_id, HOUR_IN_SECONDS );
 
-		return $post_id;
+			return $post_id;
+		}
 	}
 
 	return false;

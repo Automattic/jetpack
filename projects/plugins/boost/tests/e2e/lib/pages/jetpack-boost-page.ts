@@ -20,19 +20,33 @@ export default class JetpackBoostPage {
 	 * Select the free plan from getting started page.
 	 */
 	async chooseFreePlan() {
-		const button = this.page.getByRole( 'button', { name: 'Start for free', exact: true } );
-
-		const connectionResponse = this.page.waitForResponse(
-			response => response.url().includes( '/jetpack-boost/v1/connection' ),
-			{ timeout: 60000 }
-		);
-		await button.click();
-		await connectionResponse;
+		await this.choosePlan( 'Start for free' );
 
 		await expect(
 			this.page.getByRole( 'heading', { name: 'Optimize your speed' } ),
 			'Settings should be shown after connection'
 		).toBeInViewport( { timeout: 40000 } );
+	}
+
+	/**
+	 * Select the premium plan from getting started page.
+	 */
+	async choosePremiumPlan() {
+		await this.choosePlan( 'Get Boost' );
+	}
+
+	/**
+	 * Click a getting started plan CTA and wait for the Jetpack connection it sets up, which goes through WordPress.com.
+	 *
+	 * @param name - The CTA's accessible name.
+	 */
+	private async choosePlan( name: string ) {
+		const connectionResponse = this.page.waitForResponse(
+			response => response.url().includes( '/jetpack-boost/v1/connection' ),
+			{ timeout: 60000 }
+		);
+		await this.page.getByRole( 'button', { name, exact: true } ).click();
+		await connectionResponse;
 	}
 
 	/**
@@ -92,13 +106,13 @@ export default class JetpackBoostPage {
 	 * @return {Promise<number>} - The score for the specified platform.
 	 */
 	async getSpeedScore( platform: 'Desktop' | 'Mobile' ): Promise< number > {
-		const meter = this.scoresCard().getByRole( 'progressbar', { name: platform, exact: true } );
+		const meter = this.scoresCard().getByRole( 'meter', { name: platform, exact: true } );
 		await meter.waitFor( {
 			state: 'visible',
 			timeout: 80000,
 		} );
 
-		return Number( await meter.getAttribute( 'value' ) );
+		return Number( await meter.getAttribute( 'aria-valuenow' ) );
 	}
 
 	/**

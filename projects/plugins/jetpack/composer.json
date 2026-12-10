@@ -40,10 +40,13 @@
 		"automattic/jetpack-import": "@dev",
 		"automattic/jetpack-ip": "@dev",
 		"automattic/jetpack-jitm": "@dev",
+		"automattic/jetpack-knowledge": "@dev",
 		"automattic/jetpack-licensing": "@dev",
 		"automattic/jetpack-logo": "@dev",
 		"automattic/jetpack-masterbar": "@dev",
 		"automattic/jetpack-menu-badges": "@dev",
+		"automattic/jetpack-monetize": "@dev",
+		"automattic/jetpack-monitor": "@dev",
 		"automattic/jetpack-my-jetpack": "@dev",
 		"automattic/jetpack-newsletter": "@dev",
 		"automattic/jetpack-paypal-payments": "@dev",
@@ -56,7 +59,6 @@
 		"automattic/jetpack-publicize": "@dev",
 		"automattic/jetpack-redirect": "@dev",
 		"automattic/jetpack-roles": "@dev",
-		"automattic/jetpack-scan-page": "@dev",
 		"automattic/jetpack-search": "@dev",
 		"automattic/jetpack-seo": "@dev",
 		"automattic/jetpack-sharing-likes": "@dev",
@@ -70,8 +72,8 @@
 		"automattic/jetpack-wp-abilities": "@dev",
 		"automattic/jetpack-ads": "@dev",
 		"automattic/jetpack-wp-build-polyfills": "@dev",
-		"automattic/woocommerce-analytics": "^0.18",
-		"wp-php-toolkit/reprint-server": "0.10.6"
+		"automattic/woocommerce-analytics": "^0.19",
+		"wp-php-toolkit/reprint-server": "0.11.2"
 	},
 	"require-dev": {
 		"antecedent/patchwork": "^2.2",
@@ -121,23 +123,26 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"config": {
-		"sort-packages": true,
-		"platform": {
-			"ext-intl": "0.0.0"
-		},
-		"autoloader-suffix": "f11009ded9fc4592b6a05b61ce272b3c_jetpackⓥ16_3_1",
 		"allow-plugins": {
 			"automattic/jetpack-autoloader": true,
 			"automattic/jetpack-composer-plugin": true
-		}
+		},
+		"autoloader-suffix": "f11009ded9fc4592b6a05b61ce272b3c_jetpackⓥ16_5",
+		"platform": {
+			"ext-intl": "0.0.0"
+		},
+		"sort-packages": true
 	},
 	"extra": {
+		"autotagger": {
+			"v": false
+		},
+		"autorelease": {
+			"titlefmt": "Jetpack %s"
+		},
+		"wp-svn-autopublish": true,
 		"mirror-repo": "Automattic/jetpack-production",
-		"release-branch-prefix": [
-			"jetpack",
-			"weekly",
-			"monthly"
-		],
+		"release-branch-prefix": "jetpack",
 		"version-constants": {
 			"JETPACK__VERSION": "jetpack.php"
 		},

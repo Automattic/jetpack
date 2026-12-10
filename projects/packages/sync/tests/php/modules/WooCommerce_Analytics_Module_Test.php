@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Sync;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
@@ -30,6 +31,13 @@ class WooCommerce_Analytics_Module_Test extends BaseTestCase {
 	private $module;
 
 	/**
+	 * The `pre_option_*` callbacks that set the site's timezone, keyed by option.
+	 *
+	 * @var callable[]
+	 */
+	private $timezone_filters = array();
+
+	/**
 	 * Runs once before the tests.
 	 */
 	public static function setUpBeforeClass(): void {
@@ -43,6 +51,7 @@ class WooCommerce_Analytics_Module_Test extends BaseTestCase {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
+		$this->use_site_timezone( '', 0 );
 		$this->module = new Modules\WooCommerce_Analytics();
 	}
 
@@ -52,7 +61,34 @@ class WooCommerce_Analytics_Module_Test extends BaseTestCase {
 	protected function tearDown(): void {
 		remove_filter( 'jetpack_sync_options_whitelist', array( $this->module, 'add_woocommerce_analytics_options_whitelist' ), 10 );
 		remove_filter( 'jetpack_sync_post_meta_whitelist', array( $this->module, 'add_woocommerce_analytics_post_meta_whitelist' ), 10 );
+		remove_filter( 'pre_option_timezone_string', $this->timezone_filters['timezone_string'] );
+		remove_filter( 'pre_option_gmt_offset', $this->timezone_filters['gmt_offset'] );
 		parent::tearDown();
+	}
+
+	/**
+	 * Set the site's timezone options through filters, which tests that swap in a stub $wpdb can still read.
+	 *
+	 * @param string $timezone_string The `timezone_string` option.
+	 * @param float  $gmt_offset      The `gmt_offset` option.
+	 */
+	private function use_site_timezone( $timezone_string, $gmt_offset ) {
+		foreach ( array( 'timezone_string', 'gmt_offset' ) as $option ) {
+			if ( isset( $this->timezone_filters[ $option ] ) ) {
+				remove_filter( "pre_option_{$option}", $this->timezone_filters[ $option ] );
+			}
+		}
+
+		$this->timezone_filters = array(
+			'timezone_string' => static function () use ( $timezone_string ) {
+				return $timezone_string;
+			},
+			'gmt_offset'      => static function () use ( $gmt_offset ) {
+				return $gmt_offset;
+			},
+		);
+		add_filter( 'pre_option_timezone_string', $this->timezone_filters['timezone_string'] );
+		add_filter( 'pre_option_gmt_offset', $this->timezone_filters['gmt_offset'] );
 	}
 
 	/**
@@ -100,6 +136,40 @@ class WooCommerce_Analytics_Module_Test extends BaseTestCase {
 			$post_meta
 		);
 		$this->assertSame( $post_meta, $this->module->add_woocommerce_analytics_post_meta_whitelist( $post_meta ) );
+	}
+
+	/**
+	 * WooCommerce 7.5 is the oldest supported version, and an unknown version is not supported.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @dataProvider provide_woocommerce_versions
+	 *
+	 * @param string|null $version  WC_VERSION to define, or null for none.
+	 * @param bool        $expected Whether that version is supported.
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	#[DataProvider( 'provide_woocommerce_versions' )]
+	public function test_is_woocommerce_supported( $version, $expected ) {
+		if ( null !== $version ) {
+			define( 'WC_VERSION', $version );
+		}
+
+		$this->assertSame( $expected, Modules\WooCommerce_Analytics::is_woocommerce_supported() );
+	}
+
+	/**
+	 * Data provider for test_is_woocommerce_supported.
+	 *
+	 * @return array
+	 */
+	public static function provide_woocommerce_versions() {
+		return array(
+			'no version' => array( null, false ),
+			'7.4.1'      => array( '7.4.1', false ),
+			'7.5.0'      => array( '7.5.0', true ),
+		);
 	}
 
 	/**
@@ -280,20 +350,56 @@ class WooCommerce_Analytics_Module_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Analytics datetime conversion retains its fixed site-offset behavior.
+	 * Analytics dates carry the site's local time for their own date, and the same moment.
+	 *
+	 * @dataProvider provide_site_dates
+	 *
+	 * @param string $timezone_string The site's `timezone_string` option.
+	 * @param float  $gmt_offset      The site's `gmt_offset` option.
+	 * @param string $value           The date to convert, in the site's time or in UTC.
+	 * @param bool   $value_is_utc    Whether to pass the date as a UTC WC_DateTime rather than a local string.
+	 * @param string $expected_local  The synced local time.
+	 * @param string $expected_utc    The moment the synced date names, in UTC.
 	 */
-	public function test_datetime_conversion() {
+	#[DataProvider( 'provide_site_dates' )]
+	public function test_datetime_conversion( $timezone_string, $gmt_offset, $value, $value_is_utc, $expected_local, $expected_utc ) {
+		$this->use_site_timezone( $timezone_string, $gmt_offset );
+		if ( $value_is_utc ) {
+			$value = new \WC_DateTime( $value, new \DateTimeZone( 'UTC' ) );
+		}
+
+		$synced = $this->invoke_static_helper( 'datetime_to_object', $value );
+
+		$this->assertSame( array( 'date', 'timezone_type', 'timezone' ), array_keys( (array) $synced ) );
+		$this->assertSame( $expected_local . '.000000', $synced->date );
+		$this->assertSame( 1, $synced->timezone_type, 'The receiver expects a fixed UTC offset.' );
+		$moment = new \DateTime( $synced->date, new \DateTimeZone( $synced->timezone ) );
+		$this->assertSame( $expected_utc, $moment->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ) );
+	}
+
+	/**
+	 * Data provider for test_datetime_conversion.
+	 *
+	 * @return array
+	 */
+	public static function provide_site_dates() {
+		return array(
+			'manual offset, local string'    => array( '', 5.5, '2024-01-02 03:04:05', false, '2024-01-02 03:04:05', '2024-01-01 21:34:05' ),
+			'manual offset, UTC date'        => array( '', 5.5, '2024-01-01 21:34:05', true, '2024-01-02 03:04:05', '2024-01-01 21:34:05' ),
+			'DST zone, winter local string'  => array( 'Europe/Amsterdam', 0, '2024-01-10 10:00:00', false, '2024-01-10 10:00:00', '2024-01-10 09:00:00' ),
+			'DST zone, summer local string'  => array( 'Europe/Amsterdam', 0, '2024-07-10 10:00:00', false, '2024-07-10 10:00:00', '2024-07-10 08:00:00' ),
+			'DST zone, winter UTC date'      => array( 'Europe/Amsterdam', 0, '2024-01-10 09:00:00', true, '2024-01-10 10:00:00', '2024-01-10 09:00:00' ),
+			'DST zone, summer UTC date'      => array( 'Europe/Amsterdam', 0, '2024-07-10 08:00:00', true, '2024-07-10 10:00:00', '2024-07-10 08:00:00' ),
+			'DST zone, first repeated hour'  => array( 'Europe/Amsterdam', 0, '2024-10-27 00:30:00', true, '2024-10-27 02:30:00', '2024-10-27 00:30:00' ),
+			'DST zone, second repeated hour' => array( 'Europe/Amsterdam', 0, '2024-10-27 01:30:00', true, '2024-10-27 02:30:00', '2024-10-27 01:30:00' ),
+		);
+	}
+
+	/**
+	 * A missing date syncs as null.
+	 */
+	public function test_datetime_conversion_of_null() {
 		$this->assertNull( $this->invoke_static_helper( 'datetime_to_object', null ) );
-
-		$from_string = $this->invoke_static_helper( 'datetime_to_object', '2024-01-02 03:04:05' );
-		$this->assertSame( array( 'date', 'timezone_type', 'timezone' ), array_keys( (array) $from_string ) );
-		$this->assertSame( '2024-01-02 03:04:05.000000', $from_string->date );
-		$this->assertSame( '+05:30', $from_string->timezone );
-
-		$from_utc  = new \WC_DateTime( '2024-01-01 21:34:05', new \DateTimeZone( 'UTC' ) );
-		$converted = $this->invoke_static_helper( 'datetime_to_object', $from_utc );
-		$this->assertSame( '2024-01-02 03:04:05.000000', $converted->date );
-		$this->assertSame( '+05:30', $converted->timezone );
 	}
 
 	/**
@@ -365,6 +471,125 @@ class WooCommerce_Analytics_Module_Test extends BaseTestCase {
 	 */
 	public function test_missing_order_item_has_no_cogs_value() {
 		$this->assertNull( $this->invoke_instance_helper( 'get_order_product_cogs_value', false ) );
+	}
+
+	/**
+	 * Refund lookup rows negate a COGS value and keep a missing one as null.
+	 *
+	 * @dataProvider provide_refund_cogs_cases
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param bool       $cogs_enabled Whether the COGS feature is enabled.
+	 * @param float|null $expected     Expected cogs_amount.
+	 */
+	#[DataProvider( 'provide_refund_cogs_cases' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_refund_lookup_rows_sign_cogs_amount( $cogs_enabled, $expected ) {
+		global $wpdb, $jetpack_sync_test_features, $jetpack_sync_test_order_items;
+
+		require_once __DIR__ . '/../stubs/class-featuresutil.php';
+		require_once __DIR__ . '/../stubs/class-wc-order-factory.php';
+
+		$jetpack_sync_test_features    = $cogs_enabled ? array( 'cost_of_goods_sold' ) : array();
+		$jetpack_sync_test_order_items = array(
+			55 => new class() {
+				/**
+				 * Get the item's COGS value.
+				 *
+				 * @return float
+				 */
+				public function get_cogs_value() {
+					return 12.5;
+				}
+			},
+		);
+
+		$original_wpdb = $wpdb;
+		$wpdb          = new class() {
+			/**
+			 * WordPress table prefix.
+			 *
+			 * @var string
+			 */
+			public $prefix = 'wp_';
+
+			/**
+			 * Return the order ID as the prepared query.
+			 *
+			 * @param string $query    Query template.
+			 * @param int    $order_id Order ID.
+			 * @return int
+			 */
+			public function prepare( $query, $order_id ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+				return $order_id;
+			}
+
+			/**
+			 * Return a refund's order-stats row and its refunded parent's.
+			 *
+			 * @param int    $order_id Prepared order ID.
+			 * @param string $output   Requested output format.
+			 * @return array|null
+			 */
+			public function get_row( $order_id, $output ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+				$rows = array(
+					101 => array( 'parent_id' => 202 ),
+					202 => array( 'status' => 'wc-refunded' ),
+				);
+
+				return $rows[ $order_id ] ?? null;
+			}
+
+			/**
+			 * Return the refund's product lookup row.
+			 *
+			 * @param int    $order_id Prepared order ID.
+			 * @param string $output   Requested output format.
+			 * @return array
+			 */
+			public function get_results( $order_id, $output ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+				return array(
+					array(
+						'order_id'              => $order_id,
+						'order_item_id'         => 55,
+						'product_id'            => 7,
+						'variation_id'          => 0,
+						'customer_id'           => 3,
+						'date_created'          => '2026-09-01 10:00:00',
+						'product_qty'           => -1,
+						'product_net_revenue'   => -10,
+						'product_gross_revenue' => -10,
+						'coupon_amount'         => 0,
+						'tax_amount'            => 0,
+						'shipping_amount'       => 0,
+						'shipping_tax_amount'   => 0,
+					),
+				);
+			}
+		};
+
+		$products = null;
+		try {
+			$products = $this->invoke_instance_helper( 'get_order_product_data_from_db', 101 );
+		} finally {
+			$wpdb = $original_wpdb;
+		}
+
+		$this->assertSame( $expected, $products[0]['cogs_amount'] );
+	}
+
+	/**
+	 * Data provider for test_refund_lookup_rows_sign_cogs_amount.
+	 *
+	 * @return array
+	 */
+	public static function provide_refund_cogs_cases() {
+		return array(
+			'COGS disabled' => array( false, null ),
+			'COGS enabled'  => array( true, -12.5 ),
+		);
 	}
 
 	/**

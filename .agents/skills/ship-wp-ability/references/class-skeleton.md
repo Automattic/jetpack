@@ -10,8 +10,8 @@ Canonical reference for the base class: `projects/packages/wp-abilities/src/clas
 
 Do not re-implement any of this in the subclass:
 
-- **Top-level feature gate** — reads `apply_filters( 'jetpack_wp_abilities_enabled', false )`. Default false: abilities roll out gradually, not on every site the moment the package loads.
-- **Lifecycle hooks** — wires `wp_abilities_api_categories_init` and `wp_abilities_api_init`. Also handles the late-load case: if either action has already fired by the time `init()` is called, the corresponding registration runs synchronously rather than hooking.
+- **Top-level switch** — reads `apply_filters( 'jetpack_wp_abilities_enabled', static::enabled_by_default() )`; a site can return `false` to turn Jetpack's abilities off. `enabled_by_default()` is `false` in the base class, so a registrar from an older plugin release stays off when a newer `Registrar` loads. Override it to return `true`, as the skeletons below do.
+- **Lifecycle hooks** — wires `wp_abilities_api_categories_init` and `wp_abilities_api_init`. Call `init()` before WordPress fires them. Inside `wp_abilities_api_categories_init`, `init()` registers right away. WordPress rejects registrations made after them, so a later call registers nothing, and no notice says so.
 - **Per-category / per-ability allow-listing** — every registration passes through `apply_filters( 'jetpack_wp_abilities_should_register', true, $type, $slug )` so site owners can gate individual slugs.
 - **WP < 6.9 compatibility** — guards every call to `wp_register_ability_category()` and `wp_register_ability()` with `function_exists()`.
 - **Category auto-injection** — if a spec in `get_abilities()` omits the `category` key, the base class injects `get_category_slug()`. Don't set `category` manually.
@@ -30,7 +30,7 @@ public static function get_category_slug(): string {
 public static function get_category_definition(): array {
     return array(
         'label'       => __( 'Site', 'jetpack-<pkg>' ),
-        'description' => __( 'Site-wide management abilities (registered upstream).', 'jetpack-<pkg>' ),
+        'description' => 'Site-wide management abilities (registered upstream).',
     );
 }
 
@@ -43,7 +43,7 @@ public static function register_category() {
 
 `register_abilities()` keeps its normal behavior. Ability slugs are still product-namespaced (`jetpack-backup/get-backup-overview`) — the category and the slug prefix are independent.
 
-The subclass just needs the three abstract getters plus execute + permission callbacks.
+The subclass just needs the three abstract getters, the `enabled_by_default()` override, plus execute + permission callbacks.
 
 ## Plugin-context template
 
@@ -72,6 +72,10 @@ use Automattic\Jetpack\WP_Abilities\Registrar;
  */
 class <Name>_Abilities extends Registrar {
 
+	protected static function enabled_by_default(): bool {
+		return true;
+	}
+
 	public static function get_category_slug(): string {
 		return 'jetpack-<name>';
 	}
@@ -80,7 +84,7 @@ class <Name>_Abilities extends Registrar {
 		return array(
 			// "Jetpack" is a product name and should not be translated.
 			'label'       => 'Jetpack <Domain-Label>',
-			'description' => __( 'Abilities for <one-line purpose>.', 'jetpack' ),
+			'description' => 'Abilities for <one-line purpose>.',
 		);
 	}
 
@@ -100,24 +104,24 @@ class <Name>_Abilities extends Registrar {
 			// Do NOT add a second `get-<object>` ability — the single-id case is handled here.
 			'jetpack-<name>/get-<objects>' => array(
 				'label'               => __( 'Get <objects>', 'jetpack' ),
-				'description'         => __( 'Return zero or more <objects> as an array. Combine id/status/search filters to narrow the result. When id is provided, returns at most one element.', 'jetpack' ),
+				'description'         => 'Return zero or more <objects> as an array. Combine id/status/search filters to narrow the result. When id is provided, returns at most one element.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
 					'properties'           => array(
 						'id'     => array(
 							'type'        => 'string',
-							'description' => __( 'Return a single <object> by id. Unknown ids yield an empty array.', 'jetpack' ),
+							'description' => 'Return a single <object> by id. Unknown ids yield an empty array.',
 							'minLength'   => 1,
 						),
 						'status' => array(
 							'type'        => 'string',
-							'description' => __( 'Filter by status.', 'jetpack' ),
+							'description' => 'Filter by status.',
 							'enum'        => array( 'active', 'inactive' ),
 						),
 						'search' => array(
 							'type'        => 'string',
-							'description' => __( 'Case-insensitive substring match against name.', 'jetpack' ),
+							'description' => 'Case-insensitive substring match against name.',
 							'minLength'   => 1,
 						),
 					),
@@ -135,6 +139,7 @@ class <Name>_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'mcp'          => array(
 						'public' => true,
 						'type'   => 'tool',
@@ -147,19 +152,19 @@ class <Name>_Abilities extends Registrar {
 			// Do NOT ship a symmetric verb pair (activate/deactivate, enable/disable) — merge here.
 			'jetpack-<name>/set-<object>-status' => array(
 				'label'               => __( 'Set <object> status', 'jetpack' ),
-				'description'         => __( 'Set the status of a single <object>. Idempotent: setting a <object> to its current status returns changed=false.', 'jetpack' ),
+				'description'         => 'Set the status of a single <object>. Idempotent: setting a <object> to its current status returns changed=false.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'required'             => array( 'id', 'status' ),
 					'properties'           => array(
 						'id'     => array(
 							'type'        => 'string',
-							'description' => __( 'Identifier of the <object>.', 'jetpack' ),
+							'description' => 'Identifier of the <object>.',
 							'minLength'   => 1,
 						),
 						'status' => array(
 							'type'        => 'string',
-							'description' => __( 'Desired status.', 'jetpack' ),
+							'description' => 'Desired status.',
 							'enum'        => array( 'active', 'inactive' ),
 						),
 					),
@@ -181,6 +186,7 @@ class <Name>_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'mcp'          => array(
 						'public' => true,
 						'type'   => 'tool',
@@ -262,13 +268,15 @@ class <Name>_Abilities extends Registrar {
 		if ( ! isset( $input['id'] ) || ! is_string( $input['id'] ) || '' === $input['id'] ) {
 			return new \WP_Error(
 				'jetpack_<name>_missing_id',
-				__( 'A <object> id is required.', 'jetpack' )
+				__( 'A <object> id is required.', 'jetpack' ),
+				array( 'status' => 400 )
 			);
 		}
 		if ( ! isset( $input['status'] ) || ! is_string( $input['status'] ) ) {
 			return new \WP_Error(
 				'jetpack_<name>_missing_status',
-				__( 'A desired status is required.', 'jetpack' )
+				__( 'A desired status is required.', 'jetpack' ),
+				array( 'status' => 400 )
 			);
 		}
 
@@ -279,7 +287,8 @@ class <Name>_Abilities extends Registrar {
 		if ( null === $current ) {
 			return new \WP_Error(
 				'jetpack_<name>_invalid_id',
-				__( 'Unknown <object>.', 'jetpack' )
+				__( 'Unknown <object>.', 'jetpack' ),
+				array( 'status' => 404 )
 			);
 		}
 
@@ -325,6 +334,10 @@ use Automattic\Jetpack\WP_Abilities\Registrar;
 
 class <Name>_Abilities extends Registrar {
 
+	protected static function enabled_by_default(): bool {
+		return true;
+	}
+
 	public static function get_category_slug(): string {
 		return 'jetpack-<pkg>';
 	}
@@ -332,7 +345,7 @@ class <Name>_Abilities extends Registrar {
 	public static function get_category_definition(): array {
 		return array(
 			'label'       => 'Jetpack <Pkg-Label>',
-			'description' => __( 'Abilities for <one-line purpose>.', 'jetpack-<pkg>' ),
+			'description' => 'Abilities for <one-line purpose>.',
 		);
 	}
 
@@ -348,19 +361,28 @@ class <Name>_Abilities extends Registrar {
 
 ## Wiring template
 
-Add one line to the host project's bootstrap (`class.jetpack.php` for the plugin, `Jetpack_<Pkg>::init_boot()` or equivalent for packages):
+Where the call goes depends on the case in `module-colocation.md`. For a module-backed ability (Case A), load the file and call `init()` at the bottom of `modules/<slug>.php`:
+
+```php
+require_once __DIR__ . '/<slug>/abilities/class-<slug>-abilities.php';
+\Automattic\Jetpack\Plugin\Abilities\<Slug>_Abilities::init();
+```
+
+The `require_once` is needed there: the Jetpack plugin's `composer.json` uses `"autoload": { "classmap": ["src"] }`, so files under `modules/` aren't autoloaded.
+
+For a package (Case B) or a plugin-core ability in `src/abilities/` (Case C), add only the `init()` line, to the package's bootstrap (`Jetpack_<Pkg>::init_boot()` or equivalent) or to `class.jetpack.php`:
 
 ```php
 \Automattic\Jetpack\Plugin\Abilities\<Name>_Abilities::init();
 ```
 
-**Do not add a `require_once`.** The Jetpack plugin's `composer.json` uses `"autoload": { "classmap": ["src"] }`, which means Composer's classmap autoloader picks up every class under `projects/plugins/jetpack/src/` once `composer dump-autoload` has been run. Packages use PSR-4 autoload and behave the same way — the namespace-to-path mapping is enough.
+**Do not add a `require_once` for these.** Composer's classmap autoloader picks up every class under `projects/plugins/jetpack/src/` once `composer dump-autoload` has been run. Packages use PSR-4 autoload and behave the same way — the namespace-to-path mapping is enough.
 
 If you see an older `require_once JETPACK__PLUGIN_DIR . 'src/abilities/class-<x>-abilities.php';` line next to an existing `::init()` call (e.g. `class.jetpack.php:758` for `Modules_Abilities`), it's redundant with the classmap and exists only to survive a stale autoloader. The correct fix for "class not found" after adding a new file is `composer dump-autoload`, not a `require_once` line.
 
 ## Anti-patterns to avoid
 
-- **Don't write your own `init()` method.** `Registrar::init()` owns the lifecycle. Overriding it loses the filter gate, the `did_action()` late-load path, and the per-ability allow-list filter.
+- **Don't write your own `init()` method.** `Registrar::init()` owns the lifecycle. Overriding it loses the filter gate, the lifecycle wiring, and the per-ability allow-list filter.
 - **Don't add a `CATEGORY_SLUG` class constant just to reuse it in each spec.** `get_category_slug()` is the single source; base class auto-injects.
 - **Don't set `'category' => self::CATEGORY_SLUG` on each ability spec.** Redundant with auto-injection.
 - **Don't copy `projects/plugins/jetpack/src/abilities/class-modules-abilities.php` or `projects/packages/forms/src/abilities/class-forms-abilities.php` as a starting point.** Both predate `Registrar` and use the manual `add_action`/`did_action` pattern. Extend `Registrar` instead.

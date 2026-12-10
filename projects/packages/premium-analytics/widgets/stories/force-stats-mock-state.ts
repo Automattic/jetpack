@@ -8,7 +8,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { resetForcedStateQueries } from '../../packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
 import type { APIFetchMiddleware, APIFetchOptions } from '@wordpress/api-fetch';
 
-type ForcedMockState = 'error' | 'error-retryable' | 'loading' | 'empty';
+export type ForcedMockState = 'error' | 'error-retryable' | 'loading' | 'empty';
 
 const stateOverrides = new Map< string, ForcedMockState >();
 
@@ -25,8 +25,10 @@ const forcedStateMiddleware: APIFetchMiddleware = async ( options: APIFetchOptio
 		}
 		if ( state === 'empty' ) {
 			// A valid response with no rows across the shapes report sanitizers read
-			// (`summary` / `days` / `data`), so the widget resolves to its empty state.
-			return { date: '2026-01-01', period: 'day', summary: {}, days: {}, data: [] };
+			// (`summary` / `days` / `data`, or the bare rows of `stats/ua-queries`), so the widget resolves to its empty state.
+			return requestPath.includes( 'stats/ua-queries' )
+				? []
+				: { date: '2026-01-01', period: 'day', summary: {}, days: {}, data: [] };
 		}
 		if ( state === 'error-retryable' ) {
 			// The local proxy's `no_connection` shape: still a 403, but `describeError`

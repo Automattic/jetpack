@@ -2,8 +2,8 @@
  * External dependencies
  */
 import { STATS_CHART_BUCKET_PERIODS, toAuthorId } from '@jetpack-premium-analytics/data';
-import { reports } from '@jetpack-premium-analytics/icons';
 import {
+	HEADLINE_COUNT_FORMAT,
 	ChartEmptyState,
 	MetricTabsChart,
 	MetricTabsChartSkeleton,
@@ -28,11 +28,6 @@ import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 type AuthorPerformanceRenderAttributes = AuthorPerformanceAttributes &
 	Partial< ReportParamsFieldAttributes >;
 type AuthorPerformanceWidgetProps = WidgetRenderProps< AuthorPerformanceRenderAttributes >;
-
-const DATA_FORMAT = {
-	type: 'number' as const,
-	options: { useMultipliers: true, decimals: 0 },
-};
 
 type AuthorPerformanceInnerProps = {
 	chartType?: AuthorPerformanceChartType;
@@ -123,7 +118,6 @@ function AuthorPerformanceInner( { chartType }: AuthorPerformanceInnerProps ) {
 					onRetry: refetch,
 				} ) }
 				empty={ {
-					icon: reports,
 					description: __(
 						'Open an author to see their stats here.',
 						'jetpack-premium-analytics-pkg'
@@ -133,8 +127,9 @@ function AuthorPerformanceInner( { chartType }: AuthorPerformanceInnerProps ) {
 			>
 				<MetricTabsChart
 					metrics={ metricTabs }
-					dataFormat={ DATA_FORMAT }
+					dataFormat={ HEADLINE_COUNT_FORMAT }
 					chartType={ chartType }
+					tickResolution={ period }
 					empty={ <ChartEmptyState /> }
 				/>
 			</WidgetState>

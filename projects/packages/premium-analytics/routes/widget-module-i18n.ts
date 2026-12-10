@@ -25,6 +25,11 @@ import {
 } from '@automattic/jetpack-wp-build-polyfills/src/js/load-i18n-catalogs';
 import { useEffect, useMemo, useState } from '@wordpress/element';
 import { useWidgetTypes } from '@wordpress/widget-primitives';
+import { reportError } from '@jetpack-premium-analytics/error-reporting';
+/**
+ * Internal dependencies
+ */
+import { resolvePlanLockedWidgetModule, withPlanLockedRenderModules } from './plan-locked-widgets';
 import type {
 	ResolveWidgetModule,
 	WidgetModuleRecord,
@@ -177,6 +182,26 @@ export function widgetModuleBundlePath( moduleId: string ): string | null {
 }
 
 /**
+ * Reports a widget module that failed to load, then lets the failure through.
+ *
+ * `React.lazy` takes the rejection and throws it in render instead, so no window handler of ours
+ * ever sees it.
+ *
+ * @param moduleId - The module id that was asked for.
+ * @param load     - The pending import.
+ * @return The imported module, or a rejection with the original error.
+ */
+function reportFailedModule(
+	moduleId: string,
+	load: Promise< WidgetModule >
+): Promise< WidgetModule > {
+	return load.catch( ( error: unknown ) => {
+		reportError( error, 'module', { module: moduleId } );
+		throw error;
+	} );
+}
+
+/**
  * `import()` a widget module, installing its translation catalog first.
  *
  * The package's own catalog location is assumed unless the caller passes the
@@ -196,16 +221,19 @@ export function resolveWidgetModuleWithI18n(
 ): Promise< WidgetModule > {
 	const bundlePath = widgetModuleBundlePath( moduleId );
 	if ( ! bundlePath ) {
-		return importModule( moduleId );
+		return reportFailedModule( moduleId, importModule( moduleId ) );
 	}
 	ensureCatalogManifest( catalog );
 	// A missing catalog resolves and the widget renders in English, and a
 	// stalled download resolves after a bounded wait — so this should not
 	// reject. If one ever escapes, import the module anyway: a widget that
 	// never loads at all is worse than an untranslated one.
-	return loadBundleI18nCatalog( catalog.domain, bundlePath )
-		.catch( () => undefined )
-		.then( () => importModule( moduleId ) );
+	return reportFailedModule(
+		moduleId,
+		loadBundleI18nCatalog( catalog.domain, bundlePath )
+			.catch( () => undefined )
+			.then( () => importModule( moduleId ) )
+	);
 }
 
 /**
@@ -234,8 +262,13 @@ export function createWidgetModuleResolver(
 			catalogs.set( record.widget_module, catalog );
 		}
 	}
-	return moduleId =>
-		resolveWidgetModuleWithI18n( moduleId, importModule, catalogs.get( moduleId ) );
+	return moduleId => {
+		const locked = resolvePlanLockedWidgetModule( moduleId );
+
+		return locked
+			? Promise.resolve( locked )
+			: resolveWidgetModuleWithI18n( moduleId, importModule, catalogs.get( moduleId ) );
+	};
 }
 
 /**
@@ -527,7 +560,8 @@ export function useWidgetTypesWithI18n(
 		gatedRecords = readyRecords === scopedRecords ? scopedRecords : null;
 	}
 
-	const [ types, resolving ] = useWidgetTypes( gatedRecords );
+	const [ resolvedTypes, resolving ] = useWidgetTypes( gatedRecords );
+	const types = useMemo( () => withPlanLockedRenderModules( resolvedTypes ), [ resolvedTypes ] );
 	// The gate closes during render — a render-phase `setNeededNames` widens the
 	// scope, which yields a new `scopedRecords` array the same pass — but
 	// `useWidgetTypes` only raises its own flag from an effect, one commit

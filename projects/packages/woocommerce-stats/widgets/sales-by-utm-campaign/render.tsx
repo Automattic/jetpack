@@ -5,13 +5,17 @@ import {
 	WidgetRoot,
 	type ReportParamsFieldAttributes,
 } from '@automattic/jetpack-premium-analytics-sdk';
-import { megaphone } from '@wordpress/icons';
 /**
  * Internal dependencies
  */
 import { UtmLeaderboard } from '../../src/components/utm-leaderboard';
-import type { SalesByUtmCampaignAttributes } from './widget';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
+
+/**
+ * No configurable attributes; the empty record allows host-provided fields, such as the report
+ * params.
+ */
+export type SalesByUtmCampaignAttributes = Record< never, never >;
 
 type SalesByUtmCampaignRenderAttributes = SalesByUtmCampaignAttributes &
 	Partial< ReportParamsFieldAttributes >;
@@ -27,7 +31,7 @@ export default function SalesByUtmCampaignRender( {
 }: WidgetRenderProps< SalesByUtmCampaignRenderAttributes > ) {
 	return (
 		<WidgetRoot attributes={ attributes }>
-			<UtmLeaderboard view="campaign" emptyIcon={ megaphone } />
+			<UtmLeaderboard view="campaign" />
 		</WidgetRoot>
 	);
 }

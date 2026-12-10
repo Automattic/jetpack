@@ -69,9 +69,21 @@ class REST_Controller {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function update_rules() {
+		$error = Waf_Multisite::get_file_error();
+		if ( $error ) {
+			return $error;
+		}
+
 		try {
-			Waf_Rules_Manager::generate_automatic_rules();
-			Waf_Rules_Manager::generate_rules();
+			if ( Waf_Multisite::is_shared() ) {
+				if ( Waf_Multisite::is_firewall_off() ) {
+					return new WP_Error( 'firewall_off', __( 'Turn on the main site’s firewall first.', 'jetpack-waf' ), array( 'status' => 409 ) );
+				}
+				Waf_Rules_Manager::generate_all();
+			} else {
+				Waf_Rules_Manager::generate_automatic_rules();
+				Waf_Rules_Manager::generate_rules();
+			}
 		} catch ( Waf_Exception $e ) {
 			return $e->get_wp_error();
 		}
@@ -109,6 +121,20 @@ class REST_Controller {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function update_waf( $request ) {
+		$error = Waf_Multisite::get_permission_error();
+		if ( $error ) {
+			return $error;
+		}
+		$params  = $request->get_params();
+		$changes = Waf_Multisite::filter_changes( $params );
+		if ( is_wp_error( $changes ) ) {
+			return $changes;
+		}
+		foreach ( array_keys( array_diff_key( $params, $changes ) ) as $key ) {
+			unset( $request[ $key ] );
+		}
+		Waf_Rules_Manager::take_rebuild_error(); // Clear any error from before this save.
+
 		// Automatic Rules Enabled
 		if ( isset( $request[ Waf_Rules_Manager::AUTOMATIC_RULES_ENABLED_OPTION_NAME ] ) ) {
 			update_option( Waf_Rules_Manager::AUTOMATIC_RULES_ENABLED_OPTION_NAME, $request->get_param( Waf_Rules_Manager::AUTOMATIC_RULES_ENABLED_OPTION_NAME ) ? '1' : '' );
@@ -174,23 +200,23 @@ class REST_Controller {
 						? 'brute_force_protection_activation_failed'
 						: 'brute_force_protection_deactivation_failed',
 					$enable_brute_force
-						? __( 'Brute force protection could not be activated.', 'jetpack-waf' )
-						: __( 'Brute force protection could not be deactivated.', 'jetpack-waf' ),
+						? __( 'Login protection could not be turned on.', 'jetpack-waf' )
+						: __( 'Login protection could not be turned off.', 'jetpack-waf' ),
 					array( 'status' => 500 )
 				);
 			}
 		}
 
 		// Only attempt to update the WAF if the module is supported
-		if ( Waf_Runner::is_supported_environment() ) {
+		if ( Waf_Runner::is_supported_environment() && Waf_Multisite::can_write_files() ) {
 			try {
 				Waf_Runner::update_waf();
 			} catch ( Waf_Exception $e ) {
-				return $e->get_wp_error();
+				return Waf_Rules_Manager::take_rebuild_error() ?? $e->get_wp_error();
 			}
 		}
 
-		return self::waf();
+		return Waf_Rules_Manager::take_rebuild_error() ?? self::waf();
 	}
 
 	/**
@@ -199,6 +225,11 @@ class REST_Controller {
 	 * @return bool|WP_Error True if user can view the Jetpack admin page.
 	 */
 	public static function waf_permissions_callback() {
+		$error = Waf_Multisite::get_permission_error();
+		if ( $error ) {
+			return $error;
+		}
+
 		if ( current_user_can( 'manage_options' ) ) {
 			return true;
 		}

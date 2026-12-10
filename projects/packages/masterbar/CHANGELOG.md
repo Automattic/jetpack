@@ -5,6 +5,57 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.7] - 2026-12-07
+### Changed
+- Update package dependencies. [#55595] [#55619] [#55623]
+
+### Fixed
+- Admin color schemes: Make the sidebar upsell nudge follow the core color scheme, including while picking one on the profile page. [#55707]
+
+## [0.30.6] - 2026-11-30
+### Removed
+- Admin color schemes: Remove the Fresh admin bar overrides, so Fresh uses core's icon colors on WordPress 7.2. [#55373]
+
+## [0.30.5] - 2026-11-23
+### Changed
+- Internal updates.
+
+## [0.30.4] - 2026-11-16
+### Changed
+- Update package dependencies. [#54703]
+
+## [0.30.3] - 2026-11-09
+### Changed
+- Update dependencies. [#54497]
+- Update package dependencies. [#54512]
+
+## [0.30.2] - 2026-11-02
+### Changed
+- Update package dependencies. [#53869] [#54382]
+
+### Fixed
+- Admin menu: Keep the open mobile menu above page headers such as WooCommerce's. [#54341]
+
+## [0.30.1] - 2026-10-28
+### Changed
+- Update package dependencies. [#54118]
+
+## [0.30.0] - 2026-10-26
+### Added
+- Admin menu: Add the jetpack_masterbar_upsell_nudge filter so the rendered upsell nudge can be suppressed. [#51815]
+
+## [0.29.5] - 2026-10-19
+### Changed
+- Update package dependencies. [#53004]
+
+## [0.29.4] - 2026-10-14
+### Changed
+- Update dependencies.
+
+## [0.29.3] - 2026-10-12
+### Changed
+- Internal updates.
+
 ## [0.29.2] - 2026-10-05
 ### Changed
 - Update package dependencies. [#52999]
@@ -104,7 +155,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.27.24] - 2026-05-11
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [0.27.23] - 2026-05-04
 ### Changed
@@ -124,7 +175,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.27.19] - 2026-04-06
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [0.27.18] - 2026-03-30
 ### Changed
@@ -171,7 +222,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.27.9] - 2026-01-26
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [0.27.8] - 2026-01-19
 ### Changed
@@ -233,7 +284,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.23.2] - 2025-09-22
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.23.1] - 2025-09-19
 ### Changed
@@ -671,6 +722,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications: Change Icon [#37676]
 - Updated package dependencies. [#37669] [#37706]
 
+[0.30.7]: https://github.com/Automattic/jetpack-masterbar/compare/v0.30.6...v0.30.7
+[0.30.6]: https://github.com/Automattic/jetpack-masterbar/compare/v0.30.5...v0.30.6
+[0.30.5]: https://github.com/Automattic/jetpack-masterbar/compare/v0.30.4...v0.30.5
+[0.30.4]: https://github.com/Automattic/jetpack-masterbar/compare/v0.30.3...v0.30.4
+[0.30.3]: https://github.com/Automattic/jetpack-masterbar/compare/v0.30.2...v0.30.3
+[0.30.2]: https://github.com/Automattic/jetpack-masterbar/compare/v0.30.1...v0.30.2
+[0.30.1]: https://github.com/Automattic/jetpack-masterbar/compare/v0.30.0...v0.30.1
+[0.30.0]: https://github.com/Automattic/jetpack-masterbar/compare/v0.29.5...v0.30.0
+[0.29.5]: https://github.com/Automattic/jetpack-masterbar/compare/v0.29.4...v0.29.5
+[0.29.4]: https://github.com/Automattic/jetpack-masterbar/compare/v0.29.3...v0.29.4
+[0.29.3]: https://github.com/Automattic/jetpack-masterbar/compare/v0.29.2...v0.29.3
 [0.29.2]: https://github.com/Automattic/jetpack-masterbar/compare/v0.29.1...v0.29.2
 [0.29.1]: https://github.com/Automattic/jetpack-masterbar/compare/v0.29.0...v0.29.1
 [0.29.0]: https://github.com/Automattic/jetpack-masterbar/compare/v0.28.3...v0.29.0

@@ -26,6 +26,9 @@ type WidgetStateEmpty = {
 	// The host's icon prop, loose until the contract types icons.
 	icon?: any;
 	description?: string;
+	action?:
+		| { label: string; href: string; openInNewTab?: boolean; onClick?: never }
+		| { label: string; onClick: () => void };
 };
 
 // What a widget kind knows about its request, in the data layer's terms. Every kind takes it.
@@ -41,10 +44,29 @@ export type WidgetStatus = {
 	refetch?: () => unknown;
 };
 
-// Footer chrome, until widgets declare their footer as actions the host renders.
-export declare const WidgetFooter: AnyComponent;
-export declare const ReportLink: AnyComponent;
-export declare const ExporterCsvDownloadButton: AnyComponent;
+// Report actions: the "View all" link and the report's CSV download, declared to the dashboard, which
+// renders them in the card footer. Returns whether the host places them.
+export declare function useReportActions( options: ReportActionsOptions ): boolean;
+export type ReportActionsOptions = {
+	// Action id of the link; a second call with another id adds a link beside "View all".
+	id?: string;
+	// Report id the link opens, as `/reports/<report>`; none for no link.
+	report?: string;
+	// Report tab the link opens (`?section=`).
+	section?: string;
+	// Link label; "View all" by default.
+	label?: string;
+	// Where the dashboard places the link; `high` (the footer's text action) by default.
+	relevance?: 'high' | 'medium' | 'low';
+	// The linked report's CSV download, offered once there are rows for the current range; none for no download.
+	csv?: {
+		// The report's exporter, or the id of a report the dashboard exports.
+		exporter?: any;
+		report?: string;
+		status: { isLoading: boolean; isError: boolean };
+		rowCount: number;
+	};
+};
 
 // Charts and metrics: parts of the metric tabs and metric tiles kinds, until those kinds exist.
 export declare const ChartEmptyState: AnyComponent;
@@ -53,6 +75,11 @@ export declare const MetricTabsChartSkeleton: AnyComponent;
 export declare const MetricTileGrid: AnyComponent;
 export declare const MetricTileGridSkeleton: AnyComponent;
 export declare function buildMetricTab( ...args: any[] ): any;
+// The `MetricTabsChart` `onDatumClick` handler that opens the clicked bucket, from either period, as the dashboard period. `interval` is the bucket size the chart draws.
+// Undefined where the host sets no period, and for an hourly chart, which has nothing smaller to open.
+export declare function useOpenChartBucket(
+	interval: 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year'
+): ( ( clicked: { date: Date; endDate?: Date; isComparison: boolean } ) => void ) | undefined;
 export type DataFormat = any;
 export type CountLabel = any;
 export type ChartDisplayChartType = any;
@@ -92,6 +119,11 @@ export type DonutProps = {
 	variant?: 'ring' | 'half-ring';
 	// Whether the total of the segments shows; off for shares that add up to one. Defaults to on.
 	withTotal?: boolean;
+	// What the chart shows, when that is not the widget title; the chart is named "Chart: <title>".
+	chartTitle?: string;
+	// The total the report states, for segments that need not add up to it. Omit to sum them.
+	total?: number;
+	previousTotal?: number;
 };
 
 // Funnels: steps as counts in, with the rate of the whole, the shares and the states handled.
@@ -116,7 +148,104 @@ export type FunnelProps = {
 	empty?: WidgetStateEmpty;
 	// Format of the step counts, in the tooltip. Defaults to compact integers.
 	format?: DataFormat;
+	// What the chart shows, when that is not the widget title; the chart is named "Chart: <title>".
+	chartTitle?: string;
 };
+
+// Columns: a few categories compared across the periods as vertical bars, with the series per
+// period, the legend and the states handled.
+export declare const Columns: ComponentType< ColumnsProps >;
+export type ColumnInput = {
+	// Unique within the chart: the x-axis category.
+	label: string;
+	// Figure for the selected period.
+	value: number;
+	// Figure for the comparison period; undefined draws as 0 there, and null, no figure, draws no bar.
+	previousValue?: number | null;
+};
+export type ColumnsProps = {
+	// The columns in order; each one draws once per period.
+	columns: readonly ColumnInput[];
+	status: WidgetStatus;
+	// Omit for the generic message with a Retry bound to `status.refetch`.
+	error?: WidgetStateError;
+	// Omit for the generic "no results for this time period" state.
+	empty?: WidgetStateEmpty;
+	// Format of the figures, on the y axis and in the tooltip. Defaults to compact integers.
+	format?: DataFormat;
+	// What the chart shows, when that is not the widget title; the chart is named "Chart: <title>".
+	chartTitle?: string;
+};
+
+// Locations: a ranking of places in, the list with flags beside the map that draws them, the
+// shares, deltas and states handled.
+export declare const Locations: ComponentType< LocationsProps >;
+export type LocationRowInput = {
+	// ISO country code on the world map; the region's name inside a country.
+	id: string;
+	label: string;
+	// Figure for the selected period.
+	value: number;
+	// Figure for the comparison period; undefined when the location has no match there.
+	previousValue?: number;
+};
+export type LocationsProps = {
+	// The ranking in order: countries, or the regions of `country`. The map draws them all, the
+	// list the first `maxRows`.
+	rows: readonly LocationRowInput[];
+	status: WidgetStatus;
+	// Omit for the generic message with a Retry bound to `status.refetch`.
+	error?: WidgetStateError;
+	// Omit for the generic "no results for this time period" state.
+	empty?: WidgetStateEmpty;
+	// Defaults to compact integers.
+	format?: DataFormat;
+	// What the figure is, as the map tooltip names it.
+	valueLabel: string;
+	// The country the rows are regions of; omit for countries on the world map.
+	country?: { code: string; name: string };
+	// Rows the list shows. Defaults to the widget row limit.
+	maxRows?: number;
+	// What the widget shows, when that is not its title; the list is named "Chart: <title>" and the map "Map: <title>".
+	chartTitle?: string;
+};
+
+// Promos: a promo card whose content region a script module draws. The card keeps the frame, the
+// heading it draws from `promo.title`, the dismiss control, the snooze rule and the Tracks events.
+export type PromoRecord = {
+	slug: string;
+	placement: 'section-footer' | 'options-menu' | 'settings';
+	// The dashboard section a `section-footer` promo attaches to.
+	target: string | null;
+	order: number;
+	title: string;
+	// Names the icon the card draws before the title, from the set the card knows.
+	title_icon: string | null;
+	description: string;
+	cta_label: string;
+	cta_url: string;
+	cta_variant: 'primary' | 'secondary';
+	dismissible: boolean;
+	snooze_days: number;
+	// The module that draws the content region; none for a promo the card draws from the fields above.
+	render_module: string | null;
+};
+export type PromoRenderProps = {
+	promo: PromoRecord;
+	// Records a click on the promo, under the label of what was clicked.
+	trackClick: ( label: string ) => void;
+};
+export type PromoCtaProps = {
+	href: string;
+	label: string;
+	// Filled by default, outlined for `secondary`.
+	variant?: 'primary' | 'secondary';
+	// Takes no label: the card's own click already carries one, so a module binds its own, as
+	// `() => trackClick( 'cta' )`.
+	trackClick: () => void;
+};
+// The card's own call to action, so a module draws the same button.
+export declare const PromoCta: ComponentType< PromoCtaProps >;
 
 // Widget attributes. The chart type is not one: a widget declares it as a `jpa/toggle-group` field.
 export declare function reportParamsAttributeField< Attributes = any >( options?: any ): any;
@@ -137,7 +266,9 @@ export declare const PRESET_LAST_12_MONTHS: string;
 // package builds its own report hooks on it and does not publish them here.
 export type ReportQueryType = 'primary' | 'comparison';
 
-// What a query factory returns: the options the dashboard reads before it runs the query.
+// What a query factory returns: the options the dashboard reads before it runs the query. The
+// dashboard does not retry an error that `queryFn` throws with the key
+// `Symbol.for( 'jetpack-premium-analytics.no-retry' )` set; an older dashboard retries it as any other.
 export type ReportQuery< TData > = {
 	queryKey: readonly unknown[];
 	queryFn?: () => Promise< TData >;
@@ -163,6 +294,9 @@ export type ReportResult< TData > = {
 	primary: ReportQueryResult< TData >;
 	comparison: ReportQueryResult< TData >;
 	hasComparison: boolean;
+	// Where each period starts while a comparison is on, for `buildMetricTab`'s `periodStarts`.
+	// Absent on dashboards older than it.
+	periodStarts?: { current: string; comparison: string };
 	// The zone both periods were built under.
 	timezone: string;
 	// True while nothing on screen answers the current params; see WidgetState.
@@ -178,6 +312,8 @@ export type UseReportOptions = {
 	enabled?: boolean;
 	// Where the comparison query parks while the params carry no comparison.
 	disabledComparisonKey?: string[];
+	// Defaults to true. False for a query whose failure leaves the figures on screen current, such as product details.
+	refreshNotice?: boolean;
 };
 
 export declare function useReport< TData, TParams extends ReportParams = ReportParams >(
@@ -212,6 +348,18 @@ export type StatsVideoPlaysComparisonItem = any;
 export declare const EarningsHistoryList: AnyComponent;
 export declare function flattenEarningsBreakdown( ...args: any[] ): any;
 
-// UI primitives the widgets share with the dashboard, so no widget bundles its own copy.
+// UI primitives the widgets share with the dashboard, so no widget bundles its own copy. They go
+// the day `@wordpress/ui` ships as a script module and wp-build externalizes it on its own.
 export declare const Badge: AnyComponent;
+export declare const Button: AnyComponent;
+export declare const ButtonLink: AnyComponent;
+export declare const Progress: {
+	Root: AnyComponent;
+	Track: AnyComponent;
+	Indicator: AnyComponent;
+	Label: AnyComponent;
+	Value: AnyComponent;
+};
 export declare const Stack: AnyComponent;
+export declare const Text: AnyComponent;
+export declare const VisuallyHidden: AnyComponent;

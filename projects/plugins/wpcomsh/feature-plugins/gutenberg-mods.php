@@ -25,6 +25,7 @@ add_action( 'muplugins_loaded', 'wpcomsh_register_ignore_outdated_gutenberg_plug
  */
 const WPCOMSH_CORE_BUNDLED_GUTENBERG_VERSIONS = array(
 	'7.1' => '23.6.0',
+	'7.2' => '24.3.0',
 );
 
 /**
@@ -152,12 +153,7 @@ function wpcomsh_ignore_outdated_gutenberg_plugin( $plugins ) {
  * @see https://github.com/WordPress/gutenberg/blob/e6d8284b03799136915495654e821ca6212ae6d8/lib/load.php#L22
  */
 function wpcomsh_remove_gutenberg_experiments() {
-	$jetpack_options = get_option( 'jetpack_options' );
-	if ( is_array( $jetpack_options ) && isset( $jetpack_options['id'] ) ) {
-		$blog_id = (int) $jetpack_options['id'];
-	} else {
-		$blog_id = get_current_blog_id();
-	}
+	$blog_id = (int) _wpcom_get_current_blog_id();
 
 	$allowed_blogs = array(
 		211453162, // wpmovies.dev
@@ -194,8 +190,8 @@ function wpcomsh_remove_gutenberg_experimental_menu() {
 }
 
 /**
- * Enable wp-admin JS error reporting on sites participating in the `gutenberg-react-19`
- * experiment, so that errors caused by the React 19 upgrade are captured.
+ * Enable wp-admin JS error reporting on Atomic sites in the React 19 rollout,
+ * so that errors caused by the upgrade are captured.
  *
  * Reporting is enabled only for WP.com-connected users, who have accepted the WP.com
  * terms of service and privacy policy. Local users have made no such agreement.
@@ -212,20 +208,7 @@ function wpcomsh_enable_error_reporting_for_react_19( $is_enabled ) {
 		return false;
 	}
 
-	if ( function_exists( 'wpcomsh_is_site_sticker_active' ) && wpcomsh_is_site_sticker_active( 'gutenberg-react-19' ) ) {
-		return true;
-	}
-
-	$site_id = wpcomsh_get_atomic_site_id();
-	if ( ! $site_id ) {
-		return false;
-	}
-
-	$current_segment = 70; // Segment of sites that get error reporting, in %.
-	$site_segment    = $site_id % 100;
-
-	// Sites whose id ends in digits < $current_segment are in the segment.
-	return $site_segment < $current_segment;
+	return true;
 }
 add_filter( 'a8c_enable_error_reporting', 'wpcomsh_enable_error_reporting_for_react_19' );
 

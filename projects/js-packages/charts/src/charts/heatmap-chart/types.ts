@@ -21,6 +21,13 @@ export type HeatmapCell = {
 	 * which were never measured.
 	 */
 	placeholder?: boolean;
+	/**
+	 * The cell covers a period the data does not fill — a launch month, or a
+	 * month still running. It is left out of the color scale and painted as a
+	 * hatch, so it is not read as a quiet period, while keeping its value,
+	 * tooltip, accessible name and place in keyboard navigation.
+	 */
+	partial?: boolean;
 };
 
 /** A heatmap column (rendered left→right); its cells render top→bottom. */
@@ -50,6 +57,8 @@ export type HeatmapTooltipData = {
 	/** Label of the column group the cell falls in, if any. */
 	groupLabel?: string;
 	cellLabel?: string;
+	/** The cell's period is unfinished; the default tooltip says so after the name. */
+	partial?: boolean;
 	row: number;
 	column: number;
 };
@@ -74,8 +83,6 @@ export interface HeatmapChartProps extends Omit<
 	 * group past the edge, Page Up/Down by one group. Default `grid`.
 	 */
 	keyboardNavigation?: 'grid' | 'calendar';
-	/** Accessible name of the grid. Defaults to a localized "Heatmap chart". */
-	ariaLabel?: string;
 	/** Compact mode: hide in-cell values, tighten gap, thin axis labels. Default false. */
 	compact?: boolean;
 	/** Compact mode only: grow the cells to fill the chart's box, wrapping the column groups onto more rows when that makes them larger. Default false. */
@@ -109,6 +116,14 @@ export interface HeatmapChartProps extends Omit<
 	 * `--a8c-charts-color-series-1`.
 	 */
 	primaryColor?: string;
+	/**
+	 * How a value picks its color, from the docs' comparison of the three.
+	 * `linear`: by distance between the lowest and highest value. `log`: by
+	 * distance in log space, on five steps; falls back to `linear` with a
+	 * warning when a value is at or below zero. `buckets`: by rank, about a
+	 * fifth of the cells per step. Default `linear`.
+	 */
+	scale?: 'buckets' | 'linear' | 'log';
 	renderTooltip?: ( data: HeatmapTooltipData ) => ReactNode;
 	/** @deprecated Every tooltip draws on the package tooltip surface; this prop has no effect. */
 	tooltipVariant?: 'light' | 'dark';

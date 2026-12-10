@@ -3,12 +3,16 @@ import { CONNECTION_STORE_ID } from '@automattic/jetpack-connection';
 import { render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useSelect } from '@wordpress/data';
+import useAnalytics from '../../../hooks/use-analytics';
 import Providers from '../../../providers';
+import { leavePageFor } from '../../../utils/reload-page';
 import ConnectionStatusCard from '../index';
 import type { StateProducts, MyJetpackInitialState } from '../../../data/types';
 import type { ConnectionErrorObject } from '@automattic/jetpack-connection';
 
 let mockDetailsMissing = false;
+let mockConnectionFromMissing = false;
+const mockUseConnectionErrorNotice = jest.fn();
 jest.mock( '@automattic/jetpack-connection', () => {
 	const actual = jest.requireActual( '@automattic/jetpack-connection' );
 
@@ -16,6 +20,14 @@ jest.mock( '@automattic/jetpack-connection', () => {
 		...actual,
 		get ConnectionErrorDetails() {
 			return mockDetailsMissing ? undefined : actual.ConnectionErrorDetails;
+		},
+		get CONNECTION_FROM() {
+			return mockConnectionFromMissing ? undefined : actual.CONNECTION_FROM;
+		},
+		// Records the options the card passes; the real hook still runs so the diagnosis renders.
+		useConnectionErrorNotice: ( ...args: unknown[] ) => {
+			mockUseConnectionErrorNotice( ...args );
+			return actual.useConnectionErrorNotice( ...args );
 		},
 	};
 } );
@@ -37,11 +49,9 @@ jest.mock( '../../../data/products/use-all-products', () => {
 	};
 } );
 
-const mockRecordEvent = jest.fn();
-jest.mock( '../../../hooks/use-analytics', () => ( {
-	__esModule: true,
-	default: () => ( { recordEvent: mockRecordEvent } ),
-} ) );
+jest.mock( '../../../utils/reload-page', () => ( { leavePageFor: jest.fn() } ) );
+
+const mockRecordEvent = jest.mocked( jest.mocked( useAnalytics )().recordEvent );
 
 interface TestMyJetpackInitialState {
 	lifecycleStats: Pick<
@@ -126,6 +136,7 @@ const setConnectionStore = ( {
 	userConnectionData = adminUserConnectionData,
 	connectionErrors = {},
 	connectionOwner = null,
+	isOfflineMode = false,
 } = {} ) => {
 	let storeSelect;
 	renderHook( () => useSelect( select => ( storeSelect = select( CONNECTION_STORE_ID ) ), [] ), {
@@ -141,6 +152,7 @@ const setConnectionStore = ( {
 		.mockReturnValue( userConnectionData );
 	jest.spyOn( storeSelect, 'getConnectionErrors' ).mockReset().mockReturnValue( connectionErrors );
 	jest.spyOn( storeSelect, 'getConnectionOwner' ).mockReset().mockReturnValue( connectionOwner );
+	jest.spyOn( storeSelect, 'getIsOfflineMode' ).mockReset().mockReturnValue( isOfflineMode );
 };
 beforeAll( () => {
 	global.JetpackScriptData = {
@@ -151,11 +163,14 @@ beforeAll( () => {
 		},
 		site: {
 			host: 'standard',
+			admin_url: 'https://example.org/wp-admin/',
 		},
 	};
 } );
 beforeEach( () => {
 	mockRecordEvent.mockClear();
+	mockUseConnectionErrorNotice.mockClear();
+	jest.mocked( leavePageFor ).mockClear();
 	resetInitialState();
 	setConnectionStore();
 	global.JetpackScriptData.user.current_user.capabilities = {};
@@ -285,12 +300,46 @@ describe( 'ConnectionStatusCard', () => {
 				}
 			);
 
-			it( 'renders the correct user connection line item', () => {
-				setup();
-				setTimeout( () => {
-					expect( screen.getByText( 'Some features require authentication.' ) ).toBeInTheDocument();
-					expect( screen.getByRole( 'button', { name: 'Sign in' } ) ).toBeInTheDocument();
-				}, 1500 );
+			const clickConnect = async () => {
+				asAdmin();
+				setConnectionStore( { isRegistered: true, hasConnectedOwner: true } );
+				needAnAccount();
+				render(
+					<Providers>
+						<ConnectionStatusCard { ...testProps } />
+					</Providers>
+				);
+				await userEvent.click( screen.getByRole( 'button', { name: 'Connect my account' } ) );
+
+				expect( leavePageFor ).toHaveBeenCalledTimes( 1 );
+				return new URL( jest.mocked( leavePageFor ).mock.calls[ 0 ][ 0 ] ).searchParams;
+			};
+
+			it( 'connects the account under the card’s own name, returning to this page', async () => {
+				const query = await clickConnect();
+
+				expect( query.get( 'from' ) ).toBe( 'my_jetpack_connection_card' );
+				expect( query.get( 'redirect_after_auth' ) ).toBe( window.location.href );
+				expect( mockRecordEvent ).toHaveBeenCalledWith(
+					'jetpack_myjetpack_connection_connect_user_click',
+					expect.objectContaining( { from: 'my_jetpack_connection_card' } )
+				);
+			} );
+
+			it( 'falls back to the legacy names when the shared script predates CONNECTION_FROM', async () => {
+				mockConnectionFromMissing = true;
+				try {
+					const query = await clickConnect();
+
+					expect( query.get( 'from' ) ).toBe( 'my-jetpack' );
+					expect( mockUseConnectionErrorNotice ).toHaveBeenCalledWith(
+						expect.objectContaining( { reconnectFrom: undefined } )
+					);
+					// The link builder warns about a legacy name in development.
+					expect( console ).toHaveWarned();
+				} finally {
+					mockConnectionFromMissing = false;
+				}
 			} );
 		} );
 	} );
@@ -332,6 +381,24 @@ describe( 'ConnectionStatusCard', () => {
 		it( 'renders the correct user connection line item', () => {
 			setup();
 			expect( screen.getByText( /Connected as/ ) ).toBeInTheDocument();
+		} );
+
+		// Offline mode is the header's state; an offline Atomic site still loads the card.
+		it( 'keeps its copy in offline mode', () => {
+			setConnectionStore( {
+				isRegistered: true,
+				isUserConnected: true,
+				hasConnectedOwner: true,
+				isOfflineMode: true,
+			} );
+			render(
+				<Providers>
+					<ConnectionStatusCard { ...testProps } />
+				</Providers>
+			);
+
+			expect( screen.getByText( 'Site and account connected' ) ).toBeInTheDocument();
+			expect( screen.queryByText( 'Offline Mode' ) ).not.toBeInTheDocument();
 		} );
 
 		// Matched as a direct child of the heading: the manage-connection button holds its own chevron.
@@ -456,6 +523,16 @@ describe( 'ConnectionStatusCard', () => {
 			expect( screen.getByRole( 'button', { name: 'Restore Connection' } ) ).toBeInTheDocument();
 		} );
 
+		it( 'repairs under the card’s own reconnect name and returns to My Jetpack', () => {
+			setupWithError();
+			expect( mockUseConnectionErrorNotice ).toHaveBeenCalledWith(
+				expect.objectContaining( {
+					reconnectFrom: 'my_jetpack_connection_card_reconnect',
+					reconnectRedirectUrl: 'https://example.org/wp-admin/admin.php?page=my-jetpack',
+				} )
+			);
+		} );
+
 		it( 'renders a link the error declared', () => {
 			setupWithError( {
 				error: {
@@ -494,7 +571,7 @@ describe( 'ConnectionStatusCard', () => {
 
 			expect( mockRecordEvent ).toHaveBeenCalledWith(
 				'jetpack_connection_error_notice_link_click',
-				expect.objectContaining( { context: 'my-jetpack-connection-card' } )
+				expect.objectContaining( { context: 'my-jetpack', placement: 'connection_card' } )
 			);
 		} );
 
@@ -534,7 +611,7 @@ describe( 'ConnectionStatusCard', () => {
 			global.JetpackScriptData.user.current_user.capabilities = {};
 		} );
 
-		it( 'keeps the connect prompt rather than replacing it with the fault', () => {
+		it( 'shows the Connection package’s diagnosis rather than the connect prompt', () => {
 			global.JetpackScriptData.user.current_user.capabilities.manage_options = true;
 			needAnAccount();
 			setConnectionStore( {
@@ -558,12 +635,13 @@ describe( 'ConnectionStatusCard', () => {
 				</Providers>
 			);
 
-			expect( screen.getByText( 'Site connected' ) ).toBeInTheDocument();
+			expect( screen.getByText( /Jetpack Connection error/ ) ).toBeInTheDocument();
 			expect(
-				screen.getByText( 'Connect your account to unlock all the features.' )
+				screen.getByText( 'Your site is not connected to WordPress.com.' )
 			).toBeInTheDocument();
-			expect( screen.getByRole( 'button', { name: 'Connect my account' } ) ).toBeInTheDocument();
-			expect( screen.queryByText( /Jetpack Connection error/ ) ).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole( 'button', { name: 'Connect my account' } )
+			).not.toBeInTheDocument();
 		} );
 	} );
 
@@ -650,17 +728,12 @@ describe( 'ConnectionStatusCard', () => {
 			);
 		};
 
-		it( 'renders the tooltip icon for account errors', () => {
+		it( 'shows the account error when the tooltip is opened', async () => {
 			setup();
-			// Instead of looking for the button directly, we can verify that the component
-			// shows the email, which indicates the user data with errors is being displayed
-			expect( screen.getByText( /email@example.com/ ) ).toBeInTheDocument();
-
-			// Note: To fully test the tooltip functionality, we would need to:
-			// 1. Add data-testid to the InfoTooltip button for reliable selection
-			// 2. Use fireEvent.click to trigger the tooltip to show
-			// 3. Assert on the tooltip content (error message)
-			// This would require modifying the InfoTooltip component
+			await userEvent.click( screen.getByRole( 'button', { name: 'Possible account issue' } ) );
+			expect(
+				screen.getByText( 'Your WordPress.com email is also used by another user account.' )
+			).toBeInTheDocument();
 		} );
 
 		it( 'renders user information when account has errors', () => {

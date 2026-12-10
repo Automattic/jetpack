@@ -33,14 +33,13 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"config": {
-		"sort-packages": true,
-		"autoloader-suffix": "567fa3f555de8fd218dfdc1688bb97b5_betaⓥ4_3_0",
 		"allow-plugins": {
 			"automattic/jetpack-autoloader": true
-		}
+		},
+		"autoloader-suffix": "567fa3f555de8fd218dfdc1688bb97b5_betaⓥ4_3_3",
+		"sort-packages": true
 	},
 	"extra": {
-		"autotagger": true,
 		"autorelease": {
 			"titlefmt": "Jetpack Beta %s"
 		},

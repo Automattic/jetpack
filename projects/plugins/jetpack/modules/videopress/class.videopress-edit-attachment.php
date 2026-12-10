@@ -40,7 +40,39 @@ class VideoPress_Edit_Attachment {
 		add_filter( 'wp_ajax_save-attachment', array( $this, 'save_fields' ), -1 );
 		add_filter( 'wp_ajax_save-attachment-compat', array( $this, 'save_fields' ), -1 );
 
+		add_action( 'admin_notices', array( $this, 'show_save_error_notice' ) );
+
 		add_action( 'add_meta_boxes', array( $this, 'configure_meta_boxes' ), 10, 2 );
+	}
+
+	/**
+	 * The transient that holds a failed save's message for the current user.
+	 *
+	 * @return string
+	 */
+	private static function save_error_transient_key() {
+		return 'videopress_attachment_save_error_' . get_current_user_id();
+	}
+
+	/**
+	 * Show the message of a failed WordPress.com save once, on the attachment's edit screen.
+	 *
+	 * @return void
+	 */
+	public function show_save_error_notice() {
+		$key     = self::save_error_transient_key();
+		$message = get_transient( $key );
+
+		if ( false === $message ) {
+			return;
+		}
+
+		delete_transient( $key );
+
+		printf(
+			'<div class="notice notice-error is-dismissible"><p>%s</p></div>',
+			esc_html( (string) $message )
+		);
 	}
 
 	/**
@@ -111,6 +143,11 @@ class VideoPress_Edit_Attachment {
 
 		if ( is_wp_error( $result ) ) {
 			$post['errors']['videopress']['errors'][] = $result->get_error_message();
+
+			// The media modal reads the response, so only the regular form save needs the redirect and notice.
+			if ( ! wp_doing_ajax() ) {
+				set_transient( self::save_error_transient_key(), $result->get_error_message(), MINUTE_IN_SECONDS );
+			}
 			return $post;
 		}
 
@@ -250,7 +287,8 @@ class VideoPress_Edit_Attachment {
 		$meta = wp_get_attachment_metadata( $post_id );
 		$info = (object) $meta['videopress'];
 
-		$is_public = VIDEOPRESS_PRIVACY::IS_PUBLIC === $info->privacy_setting || ( VIDEOPRESS_PRIVACY::SITE_DEFAULT === $info->privacy_setting && ! ( new Status() )->is_private_site() );
+		$privacy_setting = $info->privacy_setting ?? VIDEOPRESS_PRIVACY::SITE_DEFAULT;
+		$is_public       = VIDEOPRESS_PRIVACY::IS_PUBLIC === $privacy_setting || ( VIDEOPRESS_PRIVACY::SITE_DEFAULT === $privacy_setting && ! ( new Status() )->is_private_site() );
 		/* Translators: %s is the video title */
 		$alt_text = sprintf( __( 'Poster image for video: %s', 'jetpack' ), get_the_title( $post_id ) );
 		?>

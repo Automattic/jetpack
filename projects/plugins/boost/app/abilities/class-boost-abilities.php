@@ -16,6 +16,7 @@ use Automattic\Jetpack\WP_Abilities\Registrar;
 use Automattic\Jetpack_Boost\Modules\Features_Index;
 use Automattic\Jetpack_Boost\Modules\Module;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Page_Cache;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Page_Cache_Setup;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache;
 
 /**
@@ -33,6 +34,13 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boos
 class Boost_Abilities extends Registrar {
 
 	/**
+	 * {@inheritDoc}
+	 */
+	protected static function enabled_by_default(): bool {
+		return true;
+	}
+
+	/**
 	 * @inheritDoc
 	 */
 	public static function get_category_slug(): string {
@@ -46,7 +54,7 @@ class Boost_Abilities extends Registrar {
 		return array(
 			// "Jetpack Boost" is a product name and is not translated.
 			'label'       => 'Jetpack Boost',
-			'description' => __( 'Abilities for inspecting and managing Jetpack Boost performance modules, speed scores, and page cache.', 'jetpack-boost' ),
+			'description' => 'Abilities for inspecting and managing Jetpack Boost performance modules, speed scores, and page cache.',
 		);
 	}
 
@@ -67,24 +75,24 @@ class Boost_Abilities extends Registrar {
 		return array(
 			'jetpack-boost/get-modules'       => array(
 				'label'               => __( 'Get Boost modules', 'jetpack-boost' ),
-				'description'         => __( 'List Jetpack Boost performance modules and submodules. Returns an array of { slug, active, available, optimizing }. Slugs use underscores (e.g. "critical_css", "page_cache", "image_cdn"). Pass slug to fetch a single module (returns a 0- or 1-element array; unknown slugs yield an empty array, never an error). Pass status to filter by active/inactive/available/optimizing. Use the returned slugs as input to jetpack-boost/set-module-status.', 'jetpack-boost' ),
+				'description'         => 'List Jetpack Boost performance modules and submodules. Returns an array of { slug, active, available, optimizing }. Slugs use underscores (e.g. "critical_css", "page_cache", "image_cdn"). Pass slug to fetch a single module (returns a 0- or 1-element array; unknown slugs yield an empty array, never an error). Pass status to filter by active/inactive/available/optimizing. Use the returned slugs as input to jetpack-boost/set-module-status.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
 					'properties'           => array(
 						'slug'   => array(
 							'type'        => 'string',
-							'description' => __( 'Return a single module by its slug (e.g. "critical_css", "page_cache"). Unknown slugs yield an empty array.', 'jetpack-boost' ),
+							'description' => 'Return a single module by its slug (e.g. "critical_css", "page_cache"). Unknown slugs yield an empty array.',
 							'minLength'   => 1,
 						),
 						'status' => array(
 							'type'        => 'string',
-							'description' => __( 'Filter by lifecycle state. "active" = enabled by the user. "inactive" = available but disabled. "available" = currently loadable on this site (regardless of enabled state). "optimizing" = active and currently serving optimized output.', 'jetpack-boost' ),
+							'description' => 'Filter by lifecycle state. "active" = enabled by the user. "inactive" = available but disabled. "available" = currently loadable on this site (regardless of enabled state). "optimizing" = active and currently serving optimized output.',
 							'enum'        => array( 'active', 'inactive', 'available', 'optimizing' ),
 						),
 						'search' => array(
 							'type'        => 'string',
-							'description' => __( 'Case-insensitive substring match against the module slug.', 'jetpack-boost' ),
+							'description' => 'Case-insensitive substring match against the module slug.',
 							'minLength'   => 1,
 						),
 					),
@@ -102,6 +110,7 @@ class Boost_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'show_in_rest' => true,
 					'mcp'          => array(
 						'public' => true,
@@ -112,19 +121,19 @@ class Boost_Abilities extends Registrar {
 
 			'jetpack-boost/set-module-status' => array(
 				'label'               => __( 'Set Boost module status', 'jetpack-boost' ),
-				'description'         => __( 'Enable or disable a single Jetpack Boost module by slug. Required: { slug, active }. Returns { slug, active, changed }. Idempotent: setting a module to its current state returns changed=false. Slugs use underscores (e.g. "critical_css", "page_cache"). Unknown slugs return jetpack_boost_invalid_slug; modules not loadable on this site return jetpack_boost_module_unavailable; always-on modules cannot be disabled and return jetpack_boost_module_always_on — call jetpack-boost/get-modules to enumerate available slugs. Toggling a parent module also drives submodule lifecycle.', 'jetpack-boost' ),
+				'description'         => 'Enable or disable a single Jetpack Boost module by slug. Required: { slug, active }. Returns { slug, active, changed }. Idempotent: setting a module to its current state returns changed=false. Slugs use underscores (e.g. "critical_css", "page_cache"). Unknown slugs return jetpack_boost_invalid_slug; modules not loadable on this site return jetpack_boost_module_unavailable; on a multisite network, page_cache returns jetpack_boost_page_cache_network_admin_only when the user is not a network administrator; always-on modules cannot be disabled and return jetpack_boost_module_always_on — call jetpack-boost/get-modules to enumerate available slugs. Toggling a parent module also drives submodule lifecycle. Turning on page_cache also sets up the cache, as the Boost settings screen does; if that setup fails, the module stays on and jetpack_boost_page_cache_setup_failed explains why. When setup does something the site owner should know about, such as switching off WP Super Cache, the result (or the error data on failure) includes notices: [ { title, message } ]; pass them on to the user.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'required'             => array( 'slug', 'active' ),
 					'properties'           => array(
 						'slug'   => array(
 							'type'        => 'string',
-							'description' => __( 'Module slug to toggle (e.g. "critical_css", "page_cache").', 'jetpack-boost' ),
+							'description' => 'Module slug to toggle (e.g. "critical_css", "page_cache").',
 							'minLength'   => 1,
 						),
 						'active' => array(
 							'type'        => 'boolean',
-							'description' => __( 'Desired state: true to enable, false to disable.', 'jetpack-boost' ),
+							'description' => 'Desired state: true to enable, false to disable.',
 						),
 					),
 					'additionalProperties' => false,
@@ -135,6 +144,16 @@ class Boost_Abilities extends Registrar {
 						'slug'    => array( 'type' => 'string' ),
 						'active'  => array( 'type' => 'boolean' ),
 						'changed' => array( 'type' => 'boolean' ),
+						'notices' => array(
+							'type'  => 'array',
+							'items' => array(
+								'type'       => 'object',
+								'properties' => array(
+									'title'   => array( 'type' => 'string' ),
+									'message' => array( 'type' => 'string' ),
+								),
+							),
+						),
 					),
 				),
 				'execute_callback'    => array( __CLASS__, 'set_module_status' ),
@@ -145,6 +164,7 @@ class Boost_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'show_in_rest' => true,
 					'mcp'          => array(
 						'public' => true,
@@ -155,7 +175,7 @@ class Boost_Abilities extends Registrar {
 
 			'jetpack-boost/get-speed-score'   => array(
 				'label'               => __( 'Get latest speed score', 'jetpack-boost' ),
-				'description'         => __( 'Return the most recent Jetpack Boost speed score for the home URL. Returns { mobile, desktop, timestamp, is_stale, has_history }. mobile/desktop are integers 0-100 (Google PageSpeed scale) or null when no score has been recorded. timestamp is a Unix epoch in seconds marking when the score was last measured, not when it last changed. is_stale=true means the latest score is older than 24 hours or invalidated by a site change; agents should request a refresh from the Boost UI before quoting it. has_history=false means no scores have been recorded yet.', 'jetpack-boost' ),
+				'description'         => 'Return the most recent Jetpack Boost speed score for the home URL. Returns { mobile, desktop, timestamp, is_stale, has_history }. mobile/desktop are integers 0-100 (Google PageSpeed scale) or null when no score has been recorded. timestamp is a Unix epoch in seconds marking when the score was last measured, not when it last changed. is_stale=true means the latest score is older than 24 hours or invalidated by a site change; agents should request a refresh from the Boost UI before quoting it. has_history=false means no scores have been recorded yet.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -180,6 +200,7 @@ class Boost_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'show_in_rest' => true,
 					'mcp'          => array(
 						'public' => true,
@@ -190,7 +211,7 @@ class Boost_Abilities extends Registrar {
 
 			'jetpack-boost/clear-page-cache'  => array(
 				'label'               => __( 'Clear page cache', 'jetpack-boost' ),
-				'description'         => __( 'Clear every cached page under the site home URL. Idempotent: re-running on an empty cache is a no-op. Returns { cleared, message }. cleared=true means the clear request was dispatched against an active page_cache module; it does not promise that cached files actually existed (the underlying API does not surface a count). Requires the page_cache module to be active; if it is not, returns jetpack_boost_page_cache_inactive — enable it first via jetpack-boost/set-module-status with slug="page_cache".', 'jetpack-boost' ),
+				'description'         => 'Clear every cached page under the site home URL. Idempotent: re-running on an empty cache is a no-op. Returns { cleared, message }. cleared=true means the clear request was dispatched against an active page_cache module; it does not promise that cached files actually existed (the underlying API does not surface a count). Requires the page_cache module to be active; if it is not, returns jetpack_boost_page_cache_inactive — enable it first via jetpack-boost/set-module-status with slug="page_cache". On a multisite network, a user who is not a network administrator gets jetpack_boost_page_cache_network_admin_only.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -212,6 +233,7 @@ class Boost_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'show_in_rest' => true,
 					'mcp'          => array(
 						'public' => true,
@@ -225,9 +247,9 @@ class Boost_Abilities extends Registrar {
 	/**
 	 * Permission check for read-only abilities.
 	 *
-	 * Boost has no domain-specific capability; every existing Boost surface
-	 * gates on `manage_options`. We mirror that here so abilities are no more
-	 * (or less) permissive than the REST and admin surfaces.
+	 * Boost has no domain-specific capability; Boost's REST and admin surfaces gate on
+	 * `manage_options`, and so do these checks. On multisite, changing Page Cache also needs
+	 * `manage_network_options`; set_module_status() and clear_page_cache() check that themselves.
 	 *
 	 * @since 4.6.0
 	 */
@@ -413,6 +435,10 @@ class Boost_Abilities extends Registrar {
 			);
 		}
 
+		if ( Page_Cache::get_slug() === $slug && ! Page_Cache::current_user_can_manage() ) {
+			return Page_Cache::get_permission_error();
+		}
+
 		// Always-on modules ignore the persisted option at runtime. Writing here would leave
 		// on-disk state diverged from runtime state with no rollback, so refuse the write up front.
 		if ( $module->is_always_on() ) {
@@ -429,38 +455,56 @@ class Boost_Abilities extends Registrar {
 			);
 		}
 
-		$current = $module->is_enabled();
-		if ( $desired === $current ) {
-			return array(
-				'slug'    => $slug,
-				'active'  => $current,
-				'changed' => false,
-			);
+		// A saved status reads back as "1", not true.
+		$changed = $desired !== (bool) $module->is_enabled();
+		if ( $changed ) {
+			if ( ! $module->update( $desired ) ) {
+				return new \WP_Error(
+					'jetpack_boost_module_update_failed',
+					__( 'Failed to persist the module status.', 'jetpack-boost' )
+				);
+			}
+
+			/**
+			 * Fires when a module is enabled or disabled through the abilities surface.
+			 *
+			 * Mirrors the action emitted by `Modules_State_Entry::set()` so submodule
+			 * lifecycle handlers fire identically regardless of caller.
+			 *
+			 * @param string $module_slug The module slug.
+			 * @param bool   $is_active   The new state.
+			 */
+			do_action( 'jetpack_boost_module_status_updated', $slug, $desired );
 		}
 
-		if ( ! $module->update( $desired ) ) {
-			return new \WP_Error(
-				'jetpack_boost_module_update_failed',
-				__( 'Failed to persist the module status.', 'jetpack-boost' )
-			);
+		$notices = array();
+		// Also when it was already on, as the settings screen does on load, so calling again retries a failed setup.
+		if ( $desired && Page_Cache::get_slug() === $slug ) {
+			$setup_result = Page_Cache_Setup::enable();
+			// A step can switch off WP Super Cache before a later step fails.
+			$notices = Page_Cache_Setup::get_notices();
+			if ( is_wp_error( $setup_result ) ) {
+				return new \WP_Error(
+					'jetpack_boost_page_cache_setup_failed',
+					sprintf(
+						/* translators: %s: setup error code, such as "wp-config-not-writable". */
+						__( 'Page Cache is on, but its setup failed (%s), so pages are not cached yet. Fix the problem shown in the Page Cache settings in Jetpack Boost, then call this again.', 'jetpack-boost' ),
+						$setup_result->get_error_code()
+					),
+					array( 'notices' => $notices )
+				);
+			}
 		}
 
-		/**
-		 * Fires when a module is enabled or disabled through the abilities surface.
-		 *
-		 * Mirrors the action emitted by `Modules_State_Entry::set()` so submodule
-		 * lifecycle handlers fire identically regardless of caller.
-		 *
-		 * @param string $module_slug The module slug.
-		 * @param bool   $is_active   The new state.
-		 */
-		do_action( 'jetpack_boost_module_status_updated', $slug, $desired );
-
-		return array(
+		$result = array(
 			'slug'    => $slug,
 			'active'  => $desired,
-			'changed' => true,
+			'changed' => $changed,
 		);
+		if ( $notices ) {
+			$result['notices'] = $notices;
+		}
+		return $result;
 	}
 
 	/**
@@ -512,6 +556,10 @@ class Boost_Abilities extends Registrar {
 	 */
 	public static function clear_page_cache( $input = null ) {
 		unset( $input );
+
+		if ( ! Page_Cache::current_user_can_manage() ) {
+			return Page_Cache::get_permission_error();
+		}
 
 		$page_cache = new Module( new Page_Cache() );
 		if ( ! $page_cache->is_available() || ! $page_cache->is_enabled() ) {

@@ -1,5 +1,6 @@
 import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
-import { getPaidPlanLink, getShowMisconfigurationWarning } from '../utils';
+import { accessOptions } from '../constants';
+import { getPaidAccessState, getPaidPlanLink, getShowMisconfigurationWarning } from '../utils';
 
 jest.mock( '@automattic/jetpack-script-data', () => ( {
 	...jest.requireActual( '@automattic/jetpack-script-data' ),
@@ -41,6 +42,31 @@ describe( 'getPaidPlanLink', () => {
 		} );
 	} );
 
+	describe( 'where the site has the Monetize page', () => {
+		const payments =
+			'https://example.com/wp-admin/admin.php?page=jetpack-monetize&p=%2F%3Ftab%3Dpayments';
+		const setUrls = monetize_urls =>
+			Object.assign( window, {
+				Jetpack_Editor_Initial_State: { jetpack: { has_monetize_page: true, monetize_urls } },
+			} );
+
+		beforeEach( () => jest.mocked( isWpcomPlatformSite ).mockReturnValue( true ) );
+		afterEach( () => Reflect.deleteProperty( window, 'Jetpack_Editor_Initial_State' ) );
+
+		test.each( [
+			[ true, payments ],
+			[ false, payments + '#add-tier-plan' ],
+		] )( 'points admins at its Payments tab (tiers exist: %s)', ( hasTiers, expected ) => {
+			setUrls( { payments } );
+			expect( getPaidPlanLink( hasTiers ) ).toBe( expected );
+		} );
+
+		test( 'gives no link to users who cannot open it', () => {
+			setUrls( { payments: '' } );
+			expect( getPaidPlanLink( false ) ).toBeNull();
+		} );
+	} );
+
 	test( 'always scopes the link to the current site', () => {
 		jest.mocked( isWpcomPlatformSite ).mockReturnValue( true );
 		expect( getPaidPlanLink( true ) ).toContain( window.location.hostname );
@@ -62,5 +88,56 @@ describe( 'getShowMisconfigurationWarning', () => {
 
 	test( 'stays quiet when the post is open to everybody', () => {
 		expect( getShowMisconfigurationWarning( 'private', 'everybody' ) ).toBe( false );
+	} );
+} );
+
+describe( 'getPaidAccessState', () => {
+	const connected = { stripeConnectUrl: null, hasTierPlans: true };
+
+	test( 'offers paid access once Stripe is connected and a tier exists', () => {
+		expect(
+			getPaidAccessState( { ...connected, accessLevel: accessOptions.subscribers.key } )
+		).toEqual( { isPaidAvailable: true, showPaidAsDisabled: false, showSetupPrompt: false } );
+	} );
+
+	test( 'disables paid access without Stripe', () => {
+		expect(
+			getPaidAccessState( {
+				stripeConnectUrl: 'https://example.com/connect',
+				hasTierPlans: true,
+				accessLevel: accessOptions.subscribers.key,
+			} )
+		).toEqual( { isPaidAvailable: false, showPaidAsDisabled: true, showSetupPrompt: true } );
+	} );
+
+	test( 'disables paid access without a tier', () => {
+		expect(
+			getPaidAccessState( {
+				stripeConnectUrl: null,
+				hasTierPlans: false,
+				accessLevel: accessOptions.everybody.key,
+			} )
+		).toEqual( { isPaidAvailable: false, showPaidAsDisabled: true, showSetupPrompt: true } );
+	} );
+
+	test( 'keeps paid disabled but holds the setup prompt while the status is loading', () => {
+		expect(
+			getPaidAccessState( {
+				stripeConnectUrl: null,
+				hasTierPlans: false,
+				accessLevel: accessOptions.subscribers.key,
+				isLoading: true,
+			} )
+		).toEqual( { isPaidAvailable: false, showPaidAsDisabled: true, showSetupPrompt: false } );
+	} );
+
+	test( 'keeps paid selectable on a post already set to paid after Stripe disconnects', () => {
+		expect(
+			getPaidAccessState( {
+				stripeConnectUrl: 'https://example.com/connect',
+				hasTierPlans: true,
+				accessLevel: accessOptions.paid_subscribers.key,
+			} )
+		).toEqual( { isPaidAvailable: false, showPaidAsDisabled: false, showSetupPrompt: false } );
 	} );
 } );

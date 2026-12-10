@@ -15,6 +15,8 @@ use Automattic\Jetpack\Menu_Badges\Notification_Counts;
 use Closure;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
 use WP_Block;
 use WP_Block_Type_Registry;
@@ -1025,6 +1027,174 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		Utility::destroy_post_context( $current_post );
 	}
 
+	public function test_write_export_csv_escapes_formulas_in_labels_and_responses() {
+		$current_post    = Utility::create_post_context();
+		$triggers        = array( '=', '+', '-', '@', "\t", "\r" );
+		$fields          = array( '1_Name' => 'Plain answer' );
+		$expected_header = array();
+		foreach ( $triggers as $i => $trigger ) {
+			// Labels are trimmed, so only answers can start with a tab or CR.
+			$label = trim( $trigger ) === '' ? "Label{$i}" : "{$trigger}Label{$i}";
+
+			$fields[ ( $i + 2 ) . "_{$label}" ] = "{$trigger}Answer{$i}";
+			$expected_header[ $i ]              = trim( $trigger ) === '' ? $label : "'{$label}";
+		}
+		$post_ids = array( Utility::create_legacy_feedback( $fields ) );
+
+		$plugin = Contact_Form_Plugin::init();
+		$output = fopen( 'php://memory', 'w+' );
+		$count  = $plugin->write_export_csv( $output, $plugin->get_export_rows( $post_ids ) );
+		rewind( $output );
+		$header = fgetcsv( $output, 0, ',', '"', '' );
+		$row    = fgetcsv( $output, 0, ',', '"', '' );
+		fclose( $output );
+
+		$this->assertSame( 1, $count );
+		$this->assertSame( 'Plain answer', $row[ array_search( 'Name', $header, true ) ] );
+		foreach ( $triggers as $i => $trigger ) {
+			$column = array_search( $expected_header[ $i ], $header, true );
+			$this->assertNotFalse( $column, 'Header has ' . wp_json_encode( $expected_header[ $i ], JSON_UNESCAPED_SLASHES ) . '.' );
+			$this->assertSame( "'{$trigger}Answer{$i}", $row[ $column ] );
+		}
+
+		Utility::destroy_post_context( $current_post );
+	}
+
+	/**
+	 * Runs isolated because it sends headers, which older PHPUnit refuses after printing output.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_stream_export_csv_writes_every_response_and_returns_the_count() {
+		$current_post = Utility::create_post_context();
+		$post_ids     = array(
+			Utility::create_legacy_feedback( array( '1_Name' => 'First' ) ),
+			Utility::create_legacy_feedback( array( '1_Name' => 'Second' ) ),
+		);
+
+		ob_start();
+		$count = Contact_Form_Plugin::init()->stream_export_csv( $post_ids, false );
+		$csv   = ob_get_clean();
+
+		$lines  = array_map(
+			static function ( $line ) {
+				return str_getcsv( $line, ',', '"', '' );
+			},
+			array_filter( explode( "\n", $csv ) )
+		);
+		$header = array_shift( $lines );
+		$column = array_search( 'Name', $header, true );
+
+		$this->assertSame( 2, $count );
+		$this->assertSame( array( 'First', 'Second' ), array_column( $lines, $column ) );
+
+		Utility::destroy_post_context( $current_post );
+	}
+
+	public function test_stream_export_csv_sends_nothing_when_no_response_qualifies() {
+		ob_start();
+		$count = Contact_Form_Plugin::init()->stream_export_csv( array(), false );
+		$csv   = ob_get_clean();
+
+		$this->assertSame( 0, $count );
+		$this->assertSame( '', $csv );
+	}
+
+	public function test_export_to_gdrive_escapes_formulas_in_labels_and_responses() {
+		$current_post = Utility::create_post_context();
+		$feedback_id  = Utility::create_legacy_feedback( array( '1_=Label' => '=Answer' ) );
+		$user_id      = wp_insert_user(
+			array(
+				'user_login' => 'gdrive-exporter',
+				'user_pass'  => 'pass',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $user_id );
+		\Jetpack_Options::update_option( 'id', 1234 );
+		\Jetpack_Options::update_option( 'user_tokens', array( $user_id => "key.secret.{$user_id}" ) );
+		\Jetpack_Options::update_option( 'blog_token', 'blog.secret' );
+		\Automattic\Jetpack\Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$_POST    = array(
+			'feedback_export_nonce_gdrive' => wp_create_nonce( 'feedback_export' ),
+			'selected'                     => array( $feedback_id ),
+		);
+		$_REQUEST = $_POST;
+
+		$sent_rows = null;
+		$capture   = function ( $preempt, $args, $url ) use ( &$sent_rows ) {
+			if ( str_contains( $url, '/google-drive/sheets' ) ) {
+				$body      = json_decode( $args['body'], true );
+				$sent_rows = is_array( $body ) ? $body['rows'] : null;
+			}
+			return array(
+				'response' => array( 'code' => 500 ),
+				'body'     => '',
+			);
+		};
+		$ids       = function ( $posts, $query ) use ( $feedback_id ) {
+			return 'feedback' === $query->get( 'post_type' ) ? array( $feedback_id ) : $posts;
+		};
+		$die       = function () {
+			return /** @return never */ static function () {
+				throw new \RuntimeException( 'wp_die' );
+			};
+		};
+		add_filter( 'pre_http_request', $capture, 10, 3 );
+		add_filter( 'posts_pre_query', $ids, 10, 2 );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', $die );
+		try {
+			ob_start();
+			Contact_Form_Plugin::init()->export_to_gdrive();
+		} catch ( \RuntimeException $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- wp_send_json() ends the request.
+		} finally {
+			ob_end_clean();
+			remove_filter( 'pre_http_request', $capture, 10 );
+			remove_filter( 'posts_pre_query', $ids, 10 );
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+			remove_filter( 'wp_die_ajax_handler', $die );
+			$_POST    = array();
+			$_REQUEST = array();
+			wp_set_current_user( 0 );
+			\Jetpack_Options::delete_option( array( 'id', 'user_tokens', 'blog_token' ) );
+			\Automattic\Jetpack\Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+			Utility::destroy_post_context( $current_post );
+		}
+
+		$this->assertIsArray( $sent_rows );
+		$column = array_search( "'=Label", $sent_rows[0], true );
+		$this->assertNotFalse( $column );
+		$this->assertSame( "'=Answer", $sent_rows[1][ $column ] );
+	}
+
+	public function test_get_export_feedback_data_includes_fields_first_seen_in_a_later_batch() {
+		$current_post = Utility::create_post_context();
+
+		$post_ids = array();
+		for ( $i = 0; $i < Contact_Form_Plugin::EXPORT_BATCH_SIZE; $i++ ) {
+			$post_ids[] = Utility::create_legacy_feedback( array( '1_Name' => "User $i" ) );
+		}
+		$post_ids[] = Utility::create_legacy_feedback(
+			array(
+				'1_Name'  => 'Late user',
+				'3_Phone' => '123-456-7890',
+			)
+		);
+
+		$result = Contact_Form_Plugin::init()->get_export_feedback_data( $post_ids );
+
+		$this->assertSameSize( $post_ids, $result['Name'] );
+		$this->assertSame( 'Late user', end( $result['Name'] ) );
+		$this->assertSame( '', $result['Phone'][0] );
+		$this->assertSame( '123-456-7890', end( $result['Phone'] ) );
+
+		Utility::destroy_post_context( $current_post );
+	}
+
 	/**
 	 * Test get_export_feedback_data with duplicate field labels (legacy format).
 	 * Ensures that when the same label appears multiple times in a form response,
@@ -1350,6 +1520,72 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$this->assertStringContainsString( 'post_content LIKE', $result, 'Should include LIKE clause' );
 		$this->assertStringContainsString( '\"value\":\"' . $test_email, $result, 'Should include JSON value pattern with single-escaped quotes' );
 		$this->assertStringContainsString( '\\"value\\":\\"' . $test_email, $result, 'Should include JSON value pattern' );
+	}
+
+	/**
+	 * Data provider for test_personal_data_search_filter_matches_whole_email.
+	 *
+	 * @return array
+	 */
+	public static function provide_personal_data_search_emails() {
+		return array(
+			'same address'               => array( 'foo@example.com', true ),
+			'requested address + suffix' => array( 'foo@example.com.au', false ),
+		);
+	}
+
+	/**
+	 * Runs the generated LIKE clauses against a V3 feedback post_content as it is stored.
+	 *
+	 * @param string $stored_email   Email address saved in the feedback.
+	 * @param bool   $expected_match Whether a request for foo@example.com should find it.
+	 * @dataProvider provide_personal_data_search_emails
+	 */
+	#[DataProvider( 'provide_personal_data_search_emails' )]
+	public function test_personal_data_search_filter_matches_whole_email( $stored_email, $expected_match ) {
+		global $wpdb;
+
+		$plugin = Contact_Form_Plugin::init();
+		$plugin->set_pde_email_address( 'foo@example.com' );
+		$sql = $wpdb->remove_placeholder_escape( $plugin->personal_data_search_filter( '..PDE..AUTHOR EMAIL:..PDE..' ) );
+
+		$post_content = wp_json_encode(
+			array(
+				'fields' => array(
+					array(
+						'key'   => '1_Email',
+						'label' => 'Email',
+						'value' => $stored_email,
+						'type'  => 'email',
+					),
+				),
+			),
+			JSON_UNESCAPED_SLASHES | JSON_HEX_TAG
+		);
+
+		preg_match_all( "/LIKE '(.*?)'(?= OR | \))/s", $sql, $matches );
+		$this->assertNotEmpty( $matches[1] );
+
+		$matched = false;
+		foreach ( $matches[1] as $like ) {
+			// Translate the LIKE pattern: `\x` is a literal x, `%` any run, `_` any one character.
+			$regex   = preg_replace_callback(
+				'/\\\\(.)|%|_|[^\\\\%_]+/s',
+				function ( $token ) {
+					if ( isset( $token[1] ) && '' !== $token[1] ) {
+						return preg_quote( $token[1], '/' );
+					}
+					if ( '%' === $token[0] ) {
+						return '.*';
+					}
+					return '_' === $token[0] ? '.' : preg_quote( $token[0], '/' );
+				},
+				$like
+			);
+			$matched = $matched || (bool) preg_match( '/^' . $regex . '$/is', $post_content );
+		}
+
+		$this->assertSame( $expected_match, $matched );
 	}
 
 	public function test_get_unread_count_zero() {
@@ -1783,6 +2019,296 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$comments_open = $plugin->restrict_feedback_comments_to_logged_in( true, $regular_post_id );
 
 		$this->assertTrue( $comments_open, 'Comment filter should not affect non-feedback posts' );
+	}
+
+	/**
+	 * Notes on responses are always stored held, whatever core or Akismet decided.
+	 *
+	 * @dataProvider provide_note_approvals
+	 *
+	 * @param string     $post_type Post type the comment is left on.
+	 * @param int|string $approved  Approval status core computed.
+	 * @param int|string $expected  Approval status that should be stored.
+	 */
+	#[DataProvider( 'provide_note_approvals' )]
+	public function test_feedback_notes_are_held( $post_type, $approved, $expected ) {
+		Contact_Form_Plugin::init();
+		$post_id = wp_insert_post(
+			array(
+				'post_type'   => $post_type,
+				'post_status' => 'publish',
+			)
+		);
+
+		$result = apply_filters( 'pre_comment_approved', $approved, array( 'comment_post_ID' => $post_id ) );
+
+		$this->assertSame( $expected, $result );
+	}
+
+	/**
+	 * Post type, computed approval and the approval that should be stored.
+	 *
+	 * @return array
+	 */
+	public static function provide_note_approvals() {
+		return array(
+			'approved note is held'          => array( 'feedback', 1, 0 ),
+			'Akismet spam verdict is held'   => array( 'feedback', 'spam', 0 ),
+			'regular post comment untouched' => array( 'post', 1, 1 ),
+			'regular post spam untouched'    => array( 'post', 'spam', 'spam' ),
+		);
+	}
+
+	/**
+	 * Comments on responses get the note type, and stay held after Akismet's REST verdict.
+	 *
+	 * @dataProvider provide_note_type_cases
+	 *
+	 * @param string     $hook              Filter the comment data passes through.
+	 * @param string     $post_type         Post type the comment is left on.
+	 * @param string     $expected_type     Comment type that should be stored.
+	 * @param int|string $expected_approved Approval status that should be stored.
+	 */
+	#[DataProvider( 'provide_note_type_cases' )]
+	public function test_feedback_notes_get_note_type( $hook, $post_type, $expected_type, $expected_approved ) {
+		Contact_Form_Plugin::init();
+		$post_id = wp_insert_post(
+			array(
+				'post_type'   => $post_type,
+				'post_status' => 'publish',
+			)
+		);
+
+		$data = apply_filters(
+			$hook,
+			array(
+				'comment_post_ID'  => $post_id,
+				'comment_type'     => 'comment',
+				'comment_approved' => 'spam',
+			),
+			null
+		);
+
+		$this->assertSame( array( $expected_type, $expected_approved ), array( $data['comment_type'], $data['comment_approved'] ) );
+	}
+
+	/**
+	 * Hook, post type, and the comment type and approval that should be stored.
+	 *
+	 * @return array
+	 */
+	public static function provide_note_type_cases() {
+		return array(
+			'REST note'          => array( 'rest_pre_insert_comment', 'feedback', Feedback::NOTE_COMMENT_TYPE, 0 ),
+			'classic note'       => array( 'preprocess_comment', 'feedback', Feedback::NOTE_COMMENT_TYPE, 0 ),
+			'REST post comment'  => array( 'rest_pre_insert_comment', 'post', 'comment', 'spam' ),
+			'classic post reply' => array( 'preprocess_comment', 'post', 'comment', 'spam' ),
+		);
+	}
+
+	/**
+	 * Core stores `comment_type` in a varchar(20) column, and MySQL rejects the whole insert when it's longer.
+	 */
+	public function test_note_comment_type_fits_core_column() {
+		$this->assertLessThanOrEqual( 20, strlen( Feedback::NOTE_COMMENT_TYPE ) );
+	}
+
+	/**
+	 * Comment queries leave notes out unless they ask for them, and the Comments screen never lists them.
+	 *
+	 * @dataProvider provide_note_query_cases
+	 *
+	 * @param array $args            Comment query arguments.
+	 * @param bool  $excluded        Whether notes should be excluded.
+	 * @param bool  $comments_screen Whether the query comes from wp-admin's Comments screen.
+	 */
+	#[DataProvider( 'provide_note_query_cases' )]
+	public function test_comment_queries_exclude_feedback_notes( $args, $excluded, $comments_screen = false ) {
+		Contact_Form_Plugin::init();
+		if ( $comments_screen ) {
+			$args = apply_filters( 'comments_list_table_query_args', $args );
+		}
+		$query = new \WP_Comment_Query();
+		$query->parse_query( $args );
+
+		do_action_ref_array( 'pre_get_comments', array( &$query ) );
+
+		$this->assertSame( $excluded, in_array( Feedback::NOTE_COMMENT_TYPE, (array) $query->query_vars['type__not_in'], true ) );
+	}
+
+	/**
+	 * Query arguments and whether notes should be excluded.
+	 *
+	 * @return array
+	 */
+	public static function provide_note_query_cases() {
+		return array(
+			'default query'                        => array( array(), true ),
+			'pending comments count'               => array(
+				array(
+					'status' => 'hold',
+					'count'  => true,
+				),
+				true,
+			),
+			'other excluded types'                 => array( array( 'type__not_in' => array( 'pings' ) ), true ),
+			'notes requested by type'              => array( array( 'type' => Feedback::NOTE_COMMENT_TYPE ), false ),
+			'notes in type__in'                    => array( array( 'type__in' => array( Feedback::NOTE_COMMENT_TYPE ) ), false ),
+			'all types requested'                  => array( array( 'type' => 'all' ), false ),
+			'Comments screen URL asking for notes' => array( array( 'type' => Feedback::NOTE_COMMENT_TYPE ), true, true ),
+		);
+	}
+
+	/**
+	 * Cache a comment so get_comment() finds it without a database.
+	 *
+	 * @param int    $id   Comment ID.
+	 * @param string $type Comment type.
+	 * @return \WP_Comment
+	 */
+	private function cache_comment( $id, $type ) {
+		$comment = new \WP_Comment(
+			(object) array(
+				'comment_ID'       => $id,
+				'comment_post_ID'  => 1,
+				'comment_type'     => $type,
+				'comment_approved' => 'spam',
+			)
+		);
+		wp_cache_set( $id, $comment, 'comment' );
+
+		return $comment;
+	}
+
+	/**
+	 * A note marked as spam, e.g. by Akismet's bulk recheck, goes back on hold; other comments stay spam.
+	 *
+	 * @dataProvider provide_note_and_regular_comment
+	 *
+	 * @param string $type    Comment type.
+	 * @param bool   $is_note Whether the comment is a note.
+	 */
+	#[DataProvider( 'provide_note_and_regular_comment' )]
+	public function test_feedback_notes_are_kept_out_of_spam( $type, $is_note ) {
+		Contact_Form_Plugin::init();
+		$comment  = $this->cache_comment( 9001, $type );
+		$statuses = array();
+		// Report the write as failed so core stops before re-reading the comment from a database we don't have.
+		$spy = function ( $result, $table, $data ) use ( &$statuses ) {
+			$statuses[] = $data['comment_approved'] ?? null;
+			return false;
+		};
+		add_filter( 'wordbless_wpdb_update', $spy, 10, 3 );
+
+		do_action( 'transition_comment_status', 'spam', 'unapproved', $comment );
+		remove_filter( 'wordbless_wpdb_update', $spy, 10 );
+
+		$this->assertSame( $is_note ? array( '0' ) : array(), $statuses );
+	}
+
+	/**
+	 * A note and a regular comment.
+	 *
+	 * @return array
+	 */
+	public static function provide_note_and_regular_comment() {
+		return array(
+			'note'            => array( Feedback::NOTE_COMMENT_TYPE, true ),
+			'regular comment' => array( 'comment', false ),
+		);
+	}
+
+	/**
+	 * Moderators aren't emailed about held notes, but still are about other held comments.
+	 *
+	 * @dataProvider provide_note_and_regular_comment
+	 *
+	 * @param string $type    Comment type.
+	 * @param bool   $is_note Whether the comment is a note.
+	 */
+	#[DataProvider( 'provide_note_and_regular_comment' )]
+	public function test_moderators_are_not_emailed_about_feedback_notes( $type, $is_note ) {
+		Contact_Form_Plugin::init();
+		$this->cache_comment( 9002, $type );
+
+		$this->assertSame( ! $is_note, apply_filters( 'notify_moderator', true, 9002 ) );
+	}
+
+	/**
+	 * Only people who manage responses can read one; wp-admin's Comments screen shows a note to anyone who can.
+	 *
+	 * @dataProvider provide_response_readers
+	 *
+	 * @param string $role     Role of the user.
+	 * @param bool   $can_read Whether the user can read a published response.
+	 */
+	#[DataProvider( 'provide_response_readers' )]
+	public function test_only_response_managers_can_read_responses( $role, $can_read ) {
+		Contact_Form_Plugin::init();
+		$feedback_id = wp_insert_post(
+			array(
+				'post_type'   => 'feedback',
+				'post_status' => 'publish',
+			)
+		);
+		$user_id     = wp_insert_user(
+			array(
+				'user_login' => 'response_reader_' . $role,
+				'user_pass'  => 'password',
+				'role'       => $role,
+			)
+		);
+
+		$this->assertSame( $can_read, user_can( $user_id, 'read_post', $feedback_id ) );
+	}
+
+	/**
+	 * Roles and whether each can read a response.
+	 *
+	 * @return array
+	 */
+	public static function provide_response_readers() {
+		return array(
+			'contributor' => array( 'contributor', false ),
+			'author'      => array( 'author', false ),
+			'editor'      => array( 'editor', true ),
+		);
+	}
+
+	/**
+	 * The registered notes exporter and eraser run core's comment callbacks against notes only, and leave other queries alone after.
+	 *
+	 * @dataProvider provide_notes_privacy_callbacks
+	 *
+	 * @param string $register Contact_Form_Plugin method that registers the callback.
+	 */
+	#[DataProvider( 'provide_notes_privacy_callbacks' )]
+	public function test_notes_privacy_callbacks_query_notes_only( $register ) {
+		$plugin     = Contact_Form_Plugin::init();
+		$registered = $plugin->$register( array() );
+		$types      = array();
+		$probe      = function ( $query ) use ( &$types ) {
+			$types[] = $query->query_vars['type'];
+		};
+		add_action( 'pre_get_comments', $probe, 6 );
+
+		call_user_func( $registered['jetpack-feedback-notes']['callback'], 'someone@example.com', 1 );
+		get_comments( array( 'number' => 1 ) );
+		remove_action( 'pre_get_comments', $probe, 6 );
+
+		$this->assertSame( array( Feedback::NOTE_COMMENT_TYPE, '' ), $types );
+	}
+
+	/**
+	 * Privacy callbacks for notes.
+	 *
+	 * @return array
+	 */
+	public static function provide_notes_privacy_callbacks() {
+		return array(
+			'exporter' => array( 'register_personal_data_exporter' ),
+			'eraser'   => array( 'register_personal_data_eraser' ),
+		);
 	}
 
 	/**
@@ -2232,6 +2758,69 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 			);
 			wp_set_current_user( 0 );
 		}
+	}
+
+	/**
+	 * @dataProvider provide_posted_export_date_ranges
+	 *
+	 * @param string $after    Posted start of the range.
+	 * @param string $before   Posted end of the range.
+	 * @param array  $expected Date query the export runs.
+	 */
+	#[DataProvider( 'provide_posted_export_date_ranges' )]
+	public function test_export_applies_a_posted_date_range_only_when_it_is_in_order( $after, $before, $expected ) {
+		list( $admin_id, $cleanup_cap ) = self::create_export_capable_user( 'export_dates_admin' );
+		wp_set_current_user( $admin_id );
+
+		$date_query    = null;
+		$capture_query = function ( $posts, $query ) use ( &$date_query ) {
+			if ( Feedback::POST_TYPE !== $query->get( 'post_type' ) ) {
+				return $posts;
+			}
+			$date_query = $query->get( 'date_query' );
+			return array();
+		};
+		add_filter( 'posts_pre_query', $capture_query, 10, 2 );
+
+		$nonce                                 = wp_create_nonce( 'feedback_export' );
+		$_POST['feedback_export_nonce_csv']    = $nonce;
+		$_REQUEST['feedback_export_nonce_csv'] = $nonce;
+		$_POST['after']                        = $after;
+		$_POST['before']                       = $before;
+
+		try {
+			Contact_Form_Plugin::init()->get_feedback_entries_from_post();
+
+			$this->assertSame( $expected, $date_query );
+		} finally {
+			remove_filter( 'posts_pre_query', $capture_query, 10 );
+			$cleanup_cap();
+			unset(
+				$_POST['feedback_export_nonce_csv'],
+				$_REQUEST['feedback_export_nonce_csv'],
+				$_POST['after'],
+				$_POST['before']
+			);
+			wp_set_current_user( 0 );
+		}
+	}
+
+	/**
+	 * Posted date ranges and the date query each one gives the export.
+	 */
+	public static function provide_posted_export_date_ranges() {
+		return array(
+			'in order'   => array(
+				'2026-10-01T00:00:00',
+				'2026-11-01T00:00:00',
+				array(
+					'after'  => '2026-10-01 00:00:00',
+					'before' => '2026-11-01 00:00:00',
+				),
+			),
+			'reversed'   => array( '2026-11-01T00:00:00', '2026-10-01T00:00:00', array() ),
+			'unreadable' => array( 'not a date', '2026-11-01T00:00:00', array() ),
+		);
 	}
 
 	/**

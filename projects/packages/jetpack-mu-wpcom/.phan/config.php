@@ -23,9 +23,22 @@ return make_phan_config(
 			'tests/php/features/wpcom-endpoints/fixtures/class-jetpack-server-version.php',
 			// Redefines is_suspended, which the wpcom stubs already declare.
 			'tests/php/features/wpcom-endpoints/fixtures/wpcom-functions.php',
+			// Redefines wpcomsh_record_tracks_event, which wpcomsh.php already declares.
+			'tests/php/features/editor-welcome-guides/fixtures/tracks-spy.php',
+			// Stands in for a Jetpack package the code reaches through a class_exists() guard.
+			'tests/php/features/wpcom-admin-menu/fixtures/class-jetpack-activity-log.php',
+			// Redefines Photon_OpenCV, which the photon-opencv stubs already declare.
+			'tests/php/features/media/fixtures/class-photon-opencv.php',
+			// Stands in for Domain_Mapping, which the wpcom stubs don't declare: phan would then flag the
+			// suppression in src/common/custom-domain.php as unused.
+			'tests/php/common/fixtures/class-domain-mapping.php',
 		),
 		'exclude_file_regex'              => array(
+			// CI analyzes an unbuilt checkout, so the generated wp-build PHP is absent there.
+			// Exclude it locally too, or the `function_exists()` guards that reference it read as
+			// unused suppressions on a built checkout only.
 			'build/',
+			'vendor/automattic/jetpack-ads/build/widgets.php',
 		),
 		'parse_file_list'                 => array(
 			// Reference files to handle code checking for stuff from Jetpack-the-plugin or other in-monorepo plugins.

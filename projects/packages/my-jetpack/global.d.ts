@@ -282,6 +282,16 @@ type PlanExpirationAlert = {
 	expiry_message?: string;
 	manage_url?: string;
 	products_effected?: JetpackProductName[];
+	// WordPress.com's own notice for its plans, replacing the generated one.
+	wpcom_plan_notice?: {
+		title: string;
+		message: string;
+		actions: { label: string; url: string }[];
+		is_dismissible: boolean;
+		level: 'warning' | 'error';
+		// Matches the WordPress.com expiry notices' own Tracks events.
+		track_props: Record< Lowercase< string >, string | number >;
+	};
 };
 
 type PlanExpiredAlerts = Record< `${ JetpackPlanSlug }--plan_expired`, PlanExpirationAlert >;
@@ -312,6 +322,7 @@ type ProtectHasThreatsAlert = Record< 'protect_has_threats', ProtectHasThreatsAl
 type PluginsNeedingInstallAlertData = {
 	needs_installed?: JetpackModule[];
 	needs_activated_only?: JetpackModule[];
+	is_silent?: true;
 };
 
 type PluginsNeedingInstallAlert = Record<
@@ -412,6 +423,7 @@ type ProtectData = {
 		files: string[];
 		has_unchecked_items?: boolean;
 		last_checked: string;
+		last_scan_failed?: boolean;
 		num_plugins_threats: number;
 		num_themes_threats: number;
 		num_threats: number;
@@ -420,6 +432,10 @@ type ProtectData = {
 		themes: ScanItem[];
 		threats?: ThreatItem[];
 	};
+	// Protect's badge count, without threats fixed since the last scan; null when unknown.
+	threatCount: number | null;
+	// How many of those are critical; null when threatCount is.
+	criticalThreatCount: number | null;
 	// Fields marked optional are only sent to users with `manage_options`.
 	wafConfig: {
 		automatic_rules_available?: boolean;
@@ -437,6 +453,7 @@ type ProtectData = {
 		standalone_mode?: boolean;
 		waf_supported: boolean;
 		waf_enabled: boolean;
+		waf_provided_by_host?: boolean;
 	};
 };
 
@@ -462,6 +479,22 @@ type VideopressData = {
 	videoCount: number;
 };
 
+// The onboarding wizard's configuration, set only while its feature flag is on.
+type OnboardingWizardState = {
+	// Where skipping the wizard lands: the My Jetpack dashboard.
+	exitUrl: string;
+	// Where finishing lands: My Jetpack's Features page.
+	featuresUrl: string;
+	// Where leaving Jetpack altogether lands: wp-admin's own dashboard.
+	dashboardUrl: string;
+	// This site and user, hashed: what the saved run is stored under.
+	runScope: string;
+	// The SEO plugin running instead of Jetpack's SEO, or null when there is none.
+	seoPlugin?: string | null;
+	// Default modules the wizard's connection held back for the features step to decide.
+	heldModules?: string[];
+};
+
 type MainFeaturePluginStatus = 'not-installed' | 'inactive' | 'active';
 
 type MainFeaturesState = {
@@ -469,7 +502,21 @@ type MainFeaturesState = {
 	features: MainFeature[];
 	// Optional: a plugin carrying an older copy of this package sends none.
 	module_groups?: MainFeatureModuleGroup[];
+	hidden_modules?: string[];
+	available_admin_pages?: string[];
 	plugin_installs?: MainFeatureInstallAccess;
+	settings_entries?: MainFeatureSettingsEntry[];
+};
+
+// A setting with no module that opens in the settings panel, such as Google Analytics.
+type MainFeatureSettingsEntry = {
+	slug: string;
+	name: string;
+	description: string;
+	// On but missing what it needs to work, such as GA's Measurement ID, is `needs-setup`.
+	status: 'active' | 'inactive' | 'needs-setup';
+	// Set when the plan lacks the setting: the host's plans that include it, offered instead of the panel.
+	upgrade?: MainFeature[ 'upgrade' ];
 };
 
 type OfflineFeaturesSeed = {
@@ -485,7 +532,10 @@ type OfflineFeaturesScriptData = import( '@automattic/jetpack-script-data' ).MyJ
 
 type MainFeatureModuleGroup = {
 	label: string;
+	groups?: string[];
 	modules: string[];
+	// Settings entries listed under this heading when the site has them.
+	settings?: string[];
 };
 
 // Whether the current user may install plugins here: not while file changes are off site-wide, or not with their role.
@@ -496,9 +546,13 @@ type MainFeature = {
 	name: string;
 	description: string;
 	long_description: string;
+	// Comma-separated keywords the Features search also matches.
+	search_terms?: string;
 	icon: string;
 	manage_url: string;
 	essential: boolean;
+	// Its plan, not a switch, decides whether it runs, whichever plugin delivers it.
+	plan_driven?: boolean;
 	in_jetpack: boolean;
 	plugin: string;
 	plugin_name: string;
@@ -510,7 +564,8 @@ type MainFeature = {
 	paid_highlights: string[];
 	pricing_notes?: string[];
 	// The My Jetpack route that sells the feature, such as `/add-akismet`, and the product it sells.
-	upgrade: { path: string; name: string };
+	// A host may send it elsewhere instead, with an absolute `url`, or sell nothing, with an empty one.
+	upgrade: { path: string; name: string; url?: string };
 	// Whether the site already pays for the feature, directly or through a bundle.
 	included?: boolean;
 	// What to expect after turning it on, such as picking a plan.
@@ -518,18 +573,29 @@ type MainFeature = {
 	screenshot: string;
 	// `owned` is per plan: a site on Growth owns that one and can still buy Complete.
 	plans: Array< { slug: string; name: string; owned?: boolean } >;
+	// The Security and Growth filter pills' categories.
+	groups: string[];
 	info_url: string;
 	docs_url: string;
 	product: string;
 	module: string;
+	// Whether the feature needs a connected WordPress.com user account.
+	needs_account?: boolean;
 };
 
 interface Window {
 	myJetpackInitialState?: {
+		isOfflineFeatures?: boolean | '1';
 		mainFeatures: MainFeaturesState | null;
 		featuresBanner: { isDismissed: boolean } | null;
+		onboardingWizard?: OnboardingWizardState;
+		// Optional: a plugin carrying an older copy of this package sends none.
+		header?: {
+			connectorsUrl: string | null;
+		};
 		siteSuffix: string;
 		siteUrl: string;
+		homeUrl: string;
 		latestBoostSpeedScores: {
 			previousScores: {
 				desktop: number;
@@ -547,22 +613,33 @@ interface Window {
 		// Localized on the My Jetpack page only, with a trailing slash; `assetUrl()`
 		// falls back to script data elsewhere.
 		assetsUrl?: string;
+		// The build dir, with a trailing slash, for webpack's lazy chunks.
+		webpackPublicPath?: string;
 		blogID: string;
 		fileSystemWriteAccess: 'yes' | 'no';
 		isStatsModuleActive: string;
 		canUserViewStats: boolean;
 		hiddenFeatures?: Array< string >;
+		deprecatedModules?: Array< string >;
 		isUserFromKnownHost: string;
 		loadAddLicenseScreen: string;
 		myJetpackCheckoutUri: string;
+		/** A host's own plan links, from `jetpack_my_jetpack_plan_urls`: '' keeps Jetpack's link, false hides the link. */
+		planUrls?: { purchase: string | false; manage: string | false };
 		myJetpackFlags: {
+			accountConnect?: boolean;
+			headerControls?: boolean;
+			overviewV1: boolean;
+			premiumAnalyticsEnabled: boolean;
 			showAiModuleToggle: boolean;
+			showAiModuleToggleOnceConnected?: boolean;
 			showFullJetpackStatsCard: boolean;
 			videoPressStats: boolean;
 		};
 		purchaseToken: string;
 		lifecycleStats: {
 			historicallyActiveModules: JetpackModule[];
+			historicallyActiveModulesRefreshDue?: boolean;
 			brokenModules: {
 				needs_site_connection: JetpackModule[];
 				needs_user_connection: JetpackModule[];
@@ -574,6 +651,11 @@ interface Window {
 		};
 		myJetpackUrl: string;
 		myJetpackVersion: string;
+		planSlug?: string;
+		tracks?: {
+			isA11n: boolean;
+			isTest: boolean;
+		};
 		plugins: {
 			[ key: string ]: {
 				Name: string;
@@ -604,11 +686,13 @@ interface Window {
 					has_free_offering: boolean;
 					feature_identifying_paid_plan: string;
 					has_paid_plan_for_product: boolean;
-					features_by_tier: Array< string >;
+					has_protect_page?: boolean;
+					scan_results_url?: string;
+					host_may_sell?: boolean;
+					host_purchase_url?: string | null;
 					is_bundle: boolean;
 					is_feature: boolean;
 					is_plugin_active: boolean;
-					is_tiered_pricing: boolean;
 					is_upgradable: boolean;
 					is_upgradable_by_bundle: string[];
 					long_description: string;
@@ -619,11 +703,29 @@ interface Window {
 					post_checkout_url?: string;
 					manage_paid_plan_purchase_url?: string;
 					renew_paid_plan_purchase_url?: string;
+					purchase_replacement?: {
+						slug: string;
+						title: string;
+						wpcom_product_slug: string;
+					} | null;
 					related_plan_slugs: Array< string >;
 					pricing_for_ui?: {
+						is_free?: boolean;
 						available: boolean;
+						catalog_available?: boolean;
+						requires_support?: boolean;
 						wpcom_product_slug: string;
 						wpcom_free_product_slug?: string;
+						terms?: Array< {
+							available: boolean;
+							wpcom_product_slug: string;
+							product_term?: string;
+							currency_code?: string;
+							full_price?: number;
+							discount_price?: number;
+							full_price_per_month?: number;
+							discount_price_per_month?: number;
+						} >;
 						product_term: string;
 						currency_code: string;
 						full_price: number;
@@ -682,6 +784,7 @@ interface Window {
 						is_standalone_active: boolean;
 					};
 					status: ProductStatus;
+					status_without_account?: ProductStatus | null;
 					supported_products: string[];
 					tiers: string[];
 					title: string;
@@ -723,10 +826,14 @@ interface Window {
 		isDevVersion: boolean;
 		userIsAdmin: string;
 		isWelcomeTourActive: boolean;
-		seoOptIn: {
-			showCard: boolean;
-			redirect: string;
-		};
+		// Security modules whose settings live on the Protect page, keyed by module slug; empty without that page.
+		protectPageModuleUrls?: Record< string, string >;
+		// Null while the notices Jetpack › Settings shows stay there.
+		settingsNotices?: {
+			jetpackState: import( './_inc/components/jetpack-state-notice' ).JetpackState;
+			jetpackVersion: string | null;
+			searchEnginesVisible: boolean;
+		} | null;
 		// Null unless the partner coupon screen replaces the dashboard.
 		partnerCoupon?: {
 			coupon: {
@@ -754,5 +861,9 @@ interface Window {
 	/** Shared client for live-updating Jetpack admin-menu notification badges (automattic/jetpack-menu-badges). */
 	jetpackMenuBadges?: {
 		setCount: ( menuSlug: string, count: number ) => void;
+	};
+	/** Alerts another menu item already counts, so the async My Jetpack badge skips them. */
+	myJetpackNotificationBubble?: {
+		excludedAlerts: string[];
 	};
 }

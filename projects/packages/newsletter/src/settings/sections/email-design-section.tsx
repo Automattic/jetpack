@@ -5,7 +5,8 @@ import analytics from '@automattic/jetpack-analytics';
 import { getSiteType } from '@automattic/jetpack-script-data';
 import { useCallback } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Button, Card, LinkButton, Stack, Text } from '@wordpress/ui';
+import { Button, Card, ButtonLink, Stack, Text } from '@wordpress/ui';
+import { addQueryArgs } from '@wordpress/url';
 /**
  * Internal dependencies
  */
@@ -44,6 +45,13 @@ export function EmailDesignSection( {
 
 	const buttonText = __( 'Edit email design', 'jetpack-newsletter' );
 
+	// `return` so the editor's back button comes here rather than to the dashboard; `source` so the
+	// screen's own view event knows which of its three routes this is. See NL-1088.
+	const href = addQueryArgs( emailDesignUrl, {
+		return: window.location.href,
+		source: 'newsletter_settings',
+	} );
+
 	return (
 		<Card.Root>
 			<Card.Header>
@@ -58,9 +66,9 @@ export function EmailDesignSection( {
 						) }
 					</Text>
 					{ isNewsletterEnabled ? (
-						<LinkButton variant="solid" href={ emailDesignUrl } onClick={ handleEmailDesignClick }>
+						<ButtonLink variant="solid" href={ href } onClick={ handleEmailDesignClick }>
 							{ buttonText }
-						</LinkButton>
+						</ButtonLink>
 					) : (
 						<Button variant="solid" disabled>
 							{ buttonText }

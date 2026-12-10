@@ -6,6 +6,7 @@
  */
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once JETPACK__PLUGIN_DIR . '_inc/lib/admin-pages/class-jetpack-redux-state-helper.php';
 
@@ -91,6 +92,27 @@ class Jetpack_Redux_State_Helper_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The Protect page flag follows Dashboard::init()'s action, which the Protect plugin fires with the module off.
+	 */
+	public function test_has_protect_page_follows_the_protect_dashboard_action() {
+		$fired = $GLOBALS['wp_actions']['jetpack_protect_dashboard_initialized'] ?? null;
+		unset( $GLOBALS['wp_actions']['jetpack_protect_dashboard_initialized'] );
+		try {
+			$this->assertFalse( Jetpack::is_module_active( 'protect-dashboard' ) );
+			$this->assertFalse( Jetpack_Redux_State_Helper::get_initial_state()['siteData']['hasProtectPage'] );
+
+			do_action( 'jetpack_protect_dashboard_initialized' );
+
+			$this->assertTrue( Jetpack_Redux_State_Helper::get_initial_state()['siteData']['hasProtectPage'] );
+		} finally {
+			unset( $GLOBALS['wp_actions']['jetpack_protect_dashboard_initialized'] );
+			if ( null !== $fired ) {
+				$GLOBALS['wp_actions']['jetpack_protect_dashboard_initialized'] = $fired;
+			}
+		}
+	}
+
+	/**
 	 * A registered site with no connected user reports its blog ID and no user.
 	 */
 	public function test_plugins_page_state_for_a_site_without_a_connected_user() {
@@ -139,5 +161,61 @@ class Jetpack_Redux_State_Helper_Test extends WP_UnitTestCase {
 		$state = Jetpack_Redux_State_Helper::get_plugins_page_state();
 
 		$this->assertSame( 0, $state['pluginDeactivation']['siteId'] );
+	}
+
+	/**
+	 * Settings asks the host where the Ads and Google Analytics upgrades go, with the tab each sits on.
+	 *
+	 * @dataProvider provide_host_upgrade_answers
+	 *
+	 * @param mixed       $answer   What the host returns, or null to leave the upgrade as asked.
+	 * @param string|null $expected The URL Settings gets for both.
+	 */
+	#[DataProvider( 'provide_host_upgrade_answers' )]
+	public function test_host_upgrade_urls_follow_the_host_answer( $answer, $expected ) {
+		// The test suite with wpcomsh loads mu-wpcom, whose own answers would run first.
+		remove_all_filters( 'jetpack_feature_upgrade' );
+		$asked = array();
+		add_filter(
+			'jetpack_feature_upgrade',
+			static function ( $upgrade, $slug ) use ( &$asked, $answer ) {
+				$asked[ $slug ] = $upgrade['back_url'];
+				return null === $answer ? $upgrade : $answer;
+			},
+			10,
+			2
+		);
+
+		$urls = Jetpack_Redux_State_Helper::get_initial_state()['siteData']['hostUpgradeUrls'];
+
+		$this->assertSame(
+			array(
+				'ads'             => $expected,
+				'googleAnalytics' => $expected,
+			),
+			$urls
+		);
+		$this->assertSame(
+			array(
+				'monetize-dashboard' => admin_url( 'admin.php?page=jetpack-settings#/earn' ),
+				'google-analytics'   => admin_url( 'admin.php?page=jetpack-settings#/traffic' ),
+			),
+			$asked
+		);
+	}
+
+	/**
+	 * Host answers to `jetpack_feature_upgrade`.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_host_upgrade_answers() {
+		return array(
+			'no answer'          => array( null, null ),
+			'the host plans'     => array( array( 'url' => 'https://wordpress.com/setup/plan-upgrade?feature=x' ), 'https://wordpress.com/setup/plan-upgrade?feature=x' ),
+			'nothing to sell'    => array( array( 'url' => '' ), '' ),
+			'an unsafe address'  => array( array( 'url' => 'javascript:alert(1)' ), null ),
+			'not an upgrade map' => array( 'nope', null ),
+		);
 	}
 }

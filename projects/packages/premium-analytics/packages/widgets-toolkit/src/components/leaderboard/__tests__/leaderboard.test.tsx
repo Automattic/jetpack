@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 /**
  * Internal dependencies
  */
+import { mockLeaderboardLayout } from '../../../../../../tests/js/leaderboard-layout-test-utils';
 import { setMockRouteSearch } from '../../../../../../tests/js/route-test-utils';
 import { WIDGET_ROW_LIMIT } from '../../../constants/rows';
 import { describeError } from '../../../helpers/describe-error';
@@ -69,6 +70,12 @@ describe( 'Leaderboard', () => {
 		expect( screen.getByText( '3.8K' ) ).toBeInTheDocument();
 	} );
 
+	it( 'names the chart from chartTitle', () => {
+		renderLeaderboard( <Leaderboard rows={ ROWS } status={ READY } chartTitle="Top pages" /> );
+
+		expect( screen.getByRole( 'list', { name: 'Chart: Top pages' } ) ).toBeInTheDocument();
+	} );
+
 	it( 'links detail rows with the dashboard window unless a row declares its own', () => {
 		renderLeaderboard(
 			<Leaderboard
@@ -89,15 +96,15 @@ describe( 'Leaderboard', () => {
 		const dashboardWindow = 'from=2026-06-01&to=2026-06-16&interval=day';
 		expect( screen.getByRole( 'link', { name: 'Walkthrough' } ) ).toHaveAttribute(
 			'href',
-			`/video/101?${ dashboardWindow }`
+			`/report/video/101?${ dashboardWindow }`
 		);
 		expect( screen.getByRole( 'link', { name: 'Hello world' } ) ).toHaveAttribute(
 			'href',
-			`/post/9?${ dashboardWindow }`
+			`/report/post/9?${ dashboardWindow }`
 		);
 		expect( screen.getByRole( 'link', { name: 'Own window' } ) ).toHaveAttribute(
 			'href',
-			'/post/3'
+			'/report/post/3'
 		);
 	} );
 
@@ -194,6 +201,56 @@ describe( 'Leaderboard', () => {
 		expect( screen.getByText( 'Direct' ) ).toBeInTheDocument();
 	} );
 
+	it( 'folds the rows the tile has no room for into the row overflowRow builds, and opens it', async () => {
+		const layout = mockLeaderboardLayout( 3 );
+		const buildRows = ( scale: number ) =>
+			Array.from( { length: 6 }, ( _, index ) => ( {
+				id: `row-${ index }`,
+				label: `Row ${ index }`,
+				value: ( 60 - index ) * scale,
+			} ) );
+		const overflowRow = ( hidden: LeaderboardRowInput[] ): LeaderboardRowInput => ( {
+			id: 'other',
+			label: `${ hidden.length } more`,
+			value: hidden.reduce( ( sum, row ) => sum + row.value, 0 ),
+			children: hidden,
+		} );
+		const renderRows = ( rows: LeaderboardRowInput[] ) => (
+			<Leaderboard
+				rows={ rows }
+				status={ READY }
+				maxRows={ 2 }
+				overflowRow={ overflowRow }
+				drillDown={ {
+					backLabel: 'All rows',
+					backAriaLabel: 'View all rows',
+					rowAriaLabel: row => `View ${ row.label }`,
+				} }
+			/>
+		);
+		const { rerender } = renderLeaderboard( renderRows( buildRows( 1 ) ) );
+
+		// The tile's height decides, not maxRows: two rows and the fold fit.
+		expect( screen.getByText( 'Row 1' ) ).toBeVisible();
+		expect( screen.getByText( 'Row 2' ) ).not.toBeVisible();
+
+		await userEvent.click( screen.getByRole( 'button', { name: 'View 4 more' } ) );
+
+		expect( screen.getByText( 'Row 2' ) ).toBeVisible();
+		expect( screen.queryByText( 'Row 0' ) ).not.toBeInTheDocument();
+
+		// A refetch hands over new rows: the fold stays open on their numbers.
+		rerender( renderRows( buildRows( 10 ) ) );
+
+		expect( screen.getByText( '580' ) ).toBeVisible();
+		expect( screen.queryByText( 'Row 0' ) ).not.toBeInTheDocument();
+
+		await userEvent.click( screen.getByRole( 'button', { name: 'View all rows' } ) );
+
+		expect( screen.getByText( 'Row 0' ) ).toBeVisible();
+		layout.mockRestore();
+	} );
+
 	describe( 'when the drilled row leaves the data', () => {
 		const WITH_CHILDREN = [
 			{
@@ -235,18 +292,6 @@ describe( 'Leaderboard', () => {
 
 			expect( screen.getByText( 'Child' ) ).toBeInTheDocument();
 		} );
-	} );
-
-	it( 'renders the footer in every state', () => {
-		renderLeaderboard(
-			<Leaderboard
-				rows={ [] }
-				status={ { isLoading: true } }
-				footer={ <a href="/all">View all</a> }
-			/>
-		);
-
-		expect( screen.getByRole( 'link', { name: 'View all' } ) ).toBeInTheDocument();
 	} );
 
 	describe( 'the bars variant', () => {

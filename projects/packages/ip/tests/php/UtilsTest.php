@@ -66,34 +66,34 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 	 */
 	public static function provide_get_ip() {
 		return array(
-			'Basic IPv4 address'                    => array(
+			'Basic IPv4 address'                          => array(
 				'192.0.2.1',
 				array( 'REMOTE_ADDR' => '192.0.2.1' ),
 				null,
 			),
-			'Invalid IPv4 address'                  => array(
+			'Invalid IPv4 address'                        => array(
 				false,
 				array( 'REMOTE_ADDR' => '192.0.2.256' ),
 				null,
 			),
-			'IPv4-as-IPv6 address'                  => array(
+			'IPv4-as-IPv6 address'                        => array(
 				'192.0.2.3',
 				array( 'REMOTE_ADDR' => '::FfFf:192.0.2.3' ),
 				null,
 			),
 
-			'Basic IPv6 address'                    => array(
+			'Basic IPv6 address'                          => array(
 				'2001:db8::1',
 				array( 'REMOTE_ADDR' => '2001:DB8::1' ),
 				null,
 			),
-			'Invalid IPv6 address'                  => array(
+			'Invalid IPv6 address'                        => array(
 				false,
 				array( 'REMOTE_ADDR' => '2001:DB8::12345' ),
 				null,
 			),
 
-			'Missing trusted header'                => array(
+			'Missing trusted header'                      => array(
 				'192.0.2.1',
 				array( 'REMOTE_ADDR' => '192.0.2.1' ),
 				(object) array(
@@ -102,7 +102,7 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 					'reverse'        => true,
 				),
 			),
-			'Use trusted header'                    => array(
+			'Use trusted header'                          => array(
 				'192.0.2.1',
 				array(
 					'REMOTE_ADDR'          => '192.0.2.55',
@@ -114,7 +114,7 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 					'reverse'        => true,
 				),
 			),
-			'Use trusted header, segments = 2'      => array(
+			'Use trusted header, segments = 2'            => array(
 				'192.0.2.2',
 				array(
 					'REMOTE_ADDR'          => '192.0.2.55',
@@ -126,7 +126,7 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 					'reverse'        => true,
 				),
 			),
-			'Use trusted header, segments = 3'      => array(
+			'Use trusted header, segments = 3'            => array(
 				'2001:db8::3',
 				array(
 					'REMOTE_ADDR'          => '192.0.2.55',
@@ -138,7 +138,7 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 					'reverse'        => true,
 				),
 			),
-			'Use trusted header, too many segments' => array(
+			'Use trusted header, too many segments'       => array(
 				'192.0.2.55',
 				array(
 					'REMOTE_ADDR'          => '192.0.2.55',
@@ -162,7 +162,7 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 					'reverse'        => true,
 				),
 			),
-			'Use trusted header, unreversed'        => array(
+			'Use trusted header, unreversed'              => array(
 				'2001:db8::3',
 				array(
 					'REMOTE_ADDR'          => '192.0.2.55',
@@ -174,8 +174,20 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 					'reverse'        => false,
 				),
 			),
-			'Trusted header has invalid IP'         => array(
-				false,
+			'Trusted header is empty'                     => array(
+				'192.0.2.55',
+				array(
+					'REMOTE_ADDR'          => '192.0.2.55',
+					'HTTP_X_FORWARDED_FOR' => '',
+				),
+				(object) array(
+					'trusted_header' => 'HTTP_X_FORWARDED_FOR',
+					'segments'       => 1,
+					'reverse'        => true,
+				),
+			),
+			'Trusted header has invalid IP'               => array(
+				'192.0.2.55',
 				array(
 					'REMOTE_ADDR'          => '192.0.2.55',
 					'HTTP_X_FORWARDED_FOR' => '192.0.2.1, 192.0.2.2, 2001:DB8::12345, 192.0.2.4',
@@ -186,7 +198,19 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 					'reverse'        => true,
 				),
 			),
-			'Trusted header has "unless"'           => array(
+			'Trusted header and REMOTE_ADDR both invalid' => array(
+				false,
+				array(
+					'REMOTE_ADDR'          => 'not-an-ip',
+					'HTTP_X_FORWARDED_FOR' => 'unknown',
+				),
+				(object) array(
+					'trusted_header' => 'HTTP_X_FORWARDED_FOR',
+					'segments'       => 1,
+					'reverse'        => false,
+				),
+			),
+			'Trusted header has "unless"'                 => array(
 				'192.0.2.2',
 				array(
 					'REMOTE_ADDR'          => '192.0.2.55',
@@ -199,7 +223,7 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 				),
 			),
 
-			'Trusted header includes port'          => array(
+			'Trusted header includes port'                => array(
 				'192.0.2.1',
 				array(
 					'REMOTE_ADDR'          => '192.0.2.55',
@@ -211,7 +235,7 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 					'reverse'        => true,
 				),
 			),
-			'Trusted header includes IPv6 brackets' => array(
+			'Trusted header includes IPv6 brackets'       => array(
 				'2001:db8::3',
 				array(
 					'REMOTE_ADDR'          => '192.0.2.55',
@@ -245,6 +269,80 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 					'trusted_header' => 'HTTP_X_FORWARDED_FOR',
 					'segments'       => 3,
 					'reverse'        => true,
+				),
+			),
+		);
+	}
+
+	/**
+	 * Test `is_trusted_header_unresolved`.
+	 *
+	 * @dataProvider provide_is_trusted_header_unresolved
+	 * @param bool        $expect              Expected output.
+	 * @param array       $server              Data for `$_SERVER`.
+	 * @param object|null $trusted_header_data Trusted header data.
+	 */
+	#[DataProvider( 'provide_is_trusted_header_unresolved' )]
+	public function test_is_trusted_header_unresolved( $expect, $server, $trusted_header_data ) {
+		Functions\expect( 'get_site_option' )
+			->with( 'trusted_ip_header' )
+			->andReturn( $trusted_header_data );
+
+		$old_server = $_SERVER;
+		$_SERVER    = $server;
+		try {
+			$this->assertSame( $expect, Utils::is_trusted_header_unresolved() );
+		} finally {
+			$_SERVER = $old_server;
+		}
+	}
+
+	/**
+	 * Data provider for `test_is_trusted_header_unresolved`.
+	 */
+	public static function provide_is_trusted_header_unresolved() {
+		$header = (object) array(
+			'trusted_header' => 'HTTP_X_FORWARDED_FOR',
+			'segments'       => 1,
+			'reverse'        => false,
+		);
+		return array(
+			'No trusted header configured' => array( false, array( 'REMOTE_ADDR' => '192.0.2.1' ), false ),
+			'Trusted header missing'       => array( false, array( 'REMOTE_ADDR' => '192.0.2.1' ), $header ),
+			'Trusted header valid'         => array(
+				false,
+				array(
+					'REMOTE_ADDR'          => '192.0.2.1',
+					'HTTP_X_FORWARDED_FOR' => '203.0.113.7',
+				),
+				$header,
+			),
+			'Trusted header empty'         => array(
+				true,
+				array(
+					'REMOTE_ADDR'          => '192.0.2.1',
+					'HTTP_X_FORWARDED_FOR' => '',
+				),
+				$header,
+			),
+			'Trusted header invalid'       => array(
+				true,
+				array(
+					'REMOTE_ADDR'          => '192.0.2.1',
+					'HTTP_X_FORWARDED_FOR' => 'unknown',
+				),
+				$header,
+			),
+			'Trusted header too short'     => array(
+				true,
+				array(
+					'REMOTE_ADDR'          => '192.0.2.1',
+					'HTTP_X_FORWARDED_FOR' => '203.0.113.7, 203.0.113.8',
+				),
+				(object) array(
+					'trusted_header' => 'HTTP_X_FORWARDED_FOR',
+					'segments'       => 3,
+					'reverse'        => false,
 				),
 			),
 		);
@@ -744,6 +842,55 @@ final class UtilsTest extends PHPUnit\Framework\TestCase {
 
 		// Valid IPv6 address with IPv4 CIDR notation (should return false)
 		$this->assertFalse( Utils::ip_address_is_in_range( '2001:db8::1', '192.168.1.0/24' ) );
+	}
+
+	/**
+	 * Test that `ip_address_is_in_range` only matches addresses and ranges of the same IP version.
+	 *
+	 * @dataProvider provide_ip_address_is_in_range_versions
+	 * @param bool        $expect     Expected return value.
+	 * @param string      $ip         IP address.
+	 * @param string      $range_low  Range low or CIDR notation.
+	 * @param string|null $range_high Range high.
+	 */
+	#[DataProvider( 'provide_ip_address_is_in_range_versions' )]
+	public function test_ip_address_is_in_range_versions( $expect, $ip, $range_low, $range_high ) {
+		$this->assertSame( $expect, Utils::ip_address_is_in_range( $ip, $range_low, $range_high ) );
+	}
+
+	/**
+	 * Data provider for `test_ip_address_is_in_range_versions`.
+	 */
+	public static function provide_ip_address_is_in_range_versions() {
+		return array(
+			'IPv6 address, IPv4 range'                   => array( false, '2001:db8::1', '32.0.0.0', '32.255.255.255' ),
+			'IPv4 address, IPv6 range'                   => array( false, '32.1.13.184', '2001:db7::', '2001:db9::' ),
+			'IPv4 address, IPv6 range it is a prefix of' => array( false, '32.1.13.184', '2001::', '2001:db8::' ),
+			'IPv4 address, IPv4 low and IPv6 high'       => array( false, '32.1.13.1', '32.0.0.0', '2001:db8::' ),
+			'IPv6 address, IPv4 low and IPv6 high'       => array( false, '2001:db8::1', '32.0.0.0', '2001:db8::ffff' ),
+			'IPv6 address, IPv6 low and IPv4 high'       => array( false, '2001:db8::1', '2001:db8::', '32.255.255.255' ),
+
+			'Mapped address at range low'                => array( true, '::ffff:192.0.2.1', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address at range high'               => array( true, '::ffff:192.0.2.10', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address outside the range'           => array( false, '::ffff:192.0.2.11', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address, hex'                        => array( true, '::ffff:c000:205', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address, uppercase'                  => array( true, '::FFFF:C000:0205', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address, uncompressed hex'           => array( true, '0000:0000:0000:0000:0000:ffff:c000:0205', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address, uncompressed dotted'        => array( true, '0:0:0:0:0:ffff:192.0.2.5', '192.0.2.1', '192.0.2.10' ),
+			'Mapped address, range starting at 0.0.0.0'  => array( false, '::ffff:192.0.2.5', '0.0.0.0', '0.255.255.255' ),
+			'Mapped address, mapped range'               => array( true, '::ffff:192.0.2.5', '::ffff:192.0.2.1', '::ffff:c000:20a' ),
+			'IPv4 address, mapped range'                 => array( true, '192.0.2.5', '::ffff:192.0.2.1', '::ffff:192.0.2.10' ),
+			'IPv6 address, mapped range'                 => array( false, '2001:db8::1', '::ffff:32.0.0.0', '::ffff:32.255.255.255' ),
+			'Mapped address, IPv6 range'                 => array( false, '::ffff:192.0.2.5', '::', '2001:db8::' ),
+
+			'6to4 address is not treated as IPv4'        => array( false, '2002:c000:205::', '192.0.2.1', '192.0.2.10' ),
+			'NAT64 address is not treated as IPv4'       => array( false, '64:ff9b::192.0.2.5', '192.0.2.1', '192.0.2.10' ),
+			'IPv4-compatible address is not treated as IPv4' => array( false, '::192.0.2.5', '192.0.2.1', '192.0.2.10' ),
+			'IPv6 address with ffff before the last 32 bits' => array( false, '2001:db8::ffff:c000:205', '192.0.2.1', '192.0.2.10' ),
+
+			'Mapped address, IPv4 CIDR'                  => array( false, '::ffff:192.0.2.5', '192.0.2.0/24', null ),
+			'Mapped address, mapped CIDR'                => array( true, '::ffff:192.0.2.5', '::ffff:192.0.2.0/120', null ),
+		);
 	}
 
 	/**

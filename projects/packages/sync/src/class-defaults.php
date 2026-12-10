@@ -88,6 +88,7 @@ class Defaults {
 		'jetpack_premium_analytics_enabled',
 		'jetpack_protect_global_whitelist',
 		'jetpack_protect_key',
+		'jetpack_protect_vulnerability_checks',
 		'jetpack_publicize_options',
 		'jetpack_relatedposts',
 		'jetpack_social_message_template',
@@ -173,6 +174,7 @@ class Defaults {
 		'videopress_player_preload_disabled',
 		'videopress_playlist_index',
 		'videopress_private_enabled_for_site',
+		'videopress_download_disabled',
 		'videopress_share_menu_disabled',
 		'wordads_ccpa_enabled',
 		'wordads_ccpa_privacy_policy_url',
@@ -211,6 +213,7 @@ class Defaults {
 		'jetpack_subscriptions_reply_to',
 		'jetpack_subscriptions_from_name',
 		'jetpack_verbum_subscription_modal',
+		'jetpack_email_design_enabled',
 		'jetpack_blocks_disabled',
 		'jetpack_newsletters_publishing_default_frequency',
 		'jetpack_scheduled_plugins_update',
@@ -479,6 +482,7 @@ class Defaults {
 		'od_url_metrics', // Optimization Detective - Log URL metrics.
 		'ap_outbox', // ActivityPub Outbox; only used for broadcasting ActivityPub activity to followers.
 		'shop_order_placehold', // WooCommerce placeholder - Used to maintain compatibility and references when switching between WP Posts-based order storage and the newer HPOS tables.
+		'vp_caption_track', // VideoPress caption tracks: a video's full spoken text, read on the site only.
 	);
 
 	/**

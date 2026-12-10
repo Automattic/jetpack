@@ -8,6 +8,7 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
 import TopPostsWidget from '../render';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
@@ -55,7 +56,7 @@ describe( 'TopPostsWidget', () => {
 		mockApiFetch.mockResolvedValue( TOP_POSTS_RESPONSE );
 	} );
 
-	it( 'keeps the exact count behind an abbreviated row value', async () => {
+	it( 'keeps the exact view count behind an abbreviated row value, under a Pages header', async () => {
 		mockApiFetch.mockResolvedValue( {
 			...TOP_POSTS_RESPONSE,
 			summary: {
@@ -66,7 +67,9 @@ describe( 'TopPostsWidget', () => {
 		render( <TopPostsWidget attributes={ {} } /> );
 
 		await expect( screen.findByText( '18.4K' ) ).resolves.toHaveAttribute( 'aria-hidden', 'true' );
-		expect( screen.getByText( '18,432' ) ).toBeInTheDocument();
+		expect( screen.getByText( '18,432 views' ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Pages' ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Views' ) ).toBeInTheDocument();
 	} );
 
 	it( 'carries the dashboard date range into the post-detail link', async () => {
@@ -78,12 +81,72 @@ describe( 'TopPostsWidget', () => {
 		const href = titleLink.getAttribute( 'href' ) ?? '';
 		const search = new URL( href, 'https://example.com' ).searchParams;
 
-		expect( href ).toContain( '/post/1' );
+		expect( href ).toContain( '/report/post/1' );
 		expect( search.get( 'from' ) ).toBe( '2026-03-01' );
 		expect( search.get( 'to' ) ).toBe( '2026-03-10' );
 		expect( search.get( 'post_url' ) ).toBe( 'https://example.com/hello-world/' );
 		expect( search.get( 'ref' ) ).toBe( 'posts' );
 		expect( search.get( 'ref_section' ) ).toBe( 'posts-pages' );
+	} );
+
+	it( 'marks only the rows published inside the selected period', async () => {
+		mockApiFetch.mockResolvedValue( {
+			...TOP_POSTS_RESPONSE,
+			summary: {
+				...TOP_POSTS_RESPONSE.summary,
+				postviews: [
+					...TOP_POSTS_RESPONSE.summary.postviews,
+					{
+						id: 3,
+						href: 'https://example.com/older/',
+						date: '2026-05-31 23:59:59',
+						title: 'Older Post',
+						type: 'post',
+						views: 3,
+					},
+					{
+						id: 4,
+						href: 'https://example.com/last-day/',
+						date: '2026-06-10 23:59:59',
+						title: 'Last Day Post',
+						type: 'post',
+						views: 2,
+					},
+					{
+						id: 5,
+						href: 'https://example.com/next-day/',
+						date: '2026-06-11 00:00:00',
+						title: 'Next Day Post',
+						type: 'post',
+						views: 1,
+					},
+				],
+			},
+		} );
+		// The dashboard sends the window's ends as timestamps, not days.
+		render(
+			<TopPostsWidget
+				attributes={ {
+					reportParams: {
+						from: '2026-06-01T00:00:00.000+00:00',
+						to: '2026-06-10T00:00:00.000+00:00',
+					},
+				} }
+			/>
+		);
+
+		// Hello World went live on the first day and Last Day Post on the last; Older Post
+		// and Next Day Post fall just outside, and the About page carries no date.
+		const marks = await screen.findAllByText( 'Published in this period' );
+		expect( marks ).toHaveLength( 2 );
+		const marked = screen
+			.getAllByRole( 'link' )
+			.filter( link => link.getAttribute( 'aria-describedby' ) )
+			.map( link => link.textContent );
+		expect( marked ).toEqual( [ 'Hello World Post', 'Last Day Post' ] );
+		expect(
+			screen.getByRole( 'link', { name: /^Hello World Post$/ } )
+		).toHaveAccessibleDescription( 'Published in this period' );
 	} );
 
 	it( 'requests the dashboard date range from report params', async () => {
@@ -106,13 +169,10 @@ describe( 'TopPostsWidget', () => {
 		expect( topPostsPath ).toContain( 'skip_archives=1' );
 	} );
 
-	it( 'links to the Posts & Pages report', () => {
-		render( <TopPostsWidget attributes={ {} } /> );
+	it( 'declares View all to the Posts & Pages report', () => {
+		const { declaredLink } = renderWithActionsHost( <TopPostsWidget attributes={ {} } /> );
 
-		expect( screen.getByRole( 'link', { name: 'View all' } ) ).toHaveAttribute(
-			'href',
-			expect.stringContaining( '/reports/posts' )
-		);
+		expect( declaredLink( 'view-all' )?.href ).toContain( '%2Freports%2Fposts%3F' );
 	} );
 
 	it( 'does not render deltas when the comparison period has no overlapping posts', async () => {
@@ -171,7 +231,7 @@ describe( 'TopPostsWidget', () => {
 			path.includes( 'start_date=2026-05-01' ) ? secondFetch : Promise.resolve( TOP_POSTS_RESPONSE )
 		);
 
-		const { rerender } = render(
+		const { rerender, declaredAction, findDeclaredAction } = renderWithActionsHost(
 			<TopPostsWidget attributes={ { reportParams: { from: '2026-03-01', to: '2026-03-10' } } } />
 		);
 
@@ -179,20 +239,14 @@ describe( 'TopPostsWidget', () => {
 		await expect(
 			screen.findByRole( 'link', { name: /^Hello World Post$/ } )
 		).resolves.toBeInTheDocument();
-		const downloadButton = screen.getByRole( 'button', { name: /Download CSV/ } );
-		const reportLink = screen.getByRole( 'link', { name: 'View all' } );
-		// The shared parent is the footer layout contract under test.
-		// eslint-disable-next-line testing-library/no-node-access
-		expect( downloadButton.parentElement ).toBe( reportLink.parentElement );
+		expect( declaredAction( 'download-csv' ) ).toBeDefined();
 
 		// Switch date range on the same tree; the new fetch is still pending.
 		rerender(
 			<TopPostsWidget attributes={ { reportParams: { from: '2026-05-01', to: '2026-05-10' } } } />
 		);
 
-		await waitFor( () =>
-			expect( screen.queryByRole( 'button', { name: /Download CSV/ } ) ).not.toBeInTheDocument()
-		);
+		await waitFor( () => expect( declaredAction( 'download-csv' ) ).toBeUndefined() );
 		// March's rows do not answer a question about May, so they give way to the
 		// skeleton.
 		await expect( screen.findByTestId( 'widget-skeleton' ) ).resolves.toBeInTheDocument();
@@ -200,9 +254,7 @@ describe( 'TopPostsWidget', () => {
 
 		// Once the new range settles, the export returns.
 		resolveSecond( TOP_POSTS_RESPONSE );
-		await expect(
-			screen.findByRole( 'button', { name: /Download CSV/ } )
-		).resolves.toBeInTheDocument();
+		await findDeclaredAction( 'download-csv' );
 	} );
 
 	it( 'renders an unavailable delta when an overlapping comparison row has zero views', async () => {
@@ -484,6 +536,7 @@ describe( 'TopPostsWidget', () => {
 		// Child rows are individual archive pages: titles are not clickable, and
 		// the trailing icon links out to the archive page.
 		await expect( screen.findByText( 'pricing' ) ).resolves.toBeInTheDocument();
+		expect( screen.getByText( 'Archives' ) ).toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: /^pricing$/ } ) ).not.toBeInTheDocument();
 		const termLink = screen.getByRole( 'link', {
 			name: /pricing.*opens in a new tab/i,

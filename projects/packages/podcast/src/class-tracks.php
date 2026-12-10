@@ -135,6 +135,14 @@ class Tracks {
 			// Match the RSS feed's definition of an episode — must carry
 			// audio, not just sit in the podcast category.
 			if ( ! self::has_podcast_media( $post ) ) {
+				self::record_event(
+					'wpcom_podcast_episode_missing_media',
+					array(
+						'post_id'                   => (int) $post->ID,
+						'is_first_episode_for_site' => self::is_first_episode_for_site( $category_id, (int) $post->ID ),
+					),
+					self::identity_for_post( $post )
+				);
 				return;
 			}
 
@@ -516,7 +524,13 @@ class Tracks {
 			}
 
 			$stats = new A8c_Mc_Stats();
-			$stats->do_server_side_stat( $stats->build_stats_url( array( "x_{$group}" => $bin ) ) );
+			$url   = $stats->build_stats_url( array( "x_{$group}" => $bin ) );
+			// An older copy of the package may be loaded by another plugin.
+			if ( method_exists( $stats, 'do_server_side_stat_without_waiting' ) ) {
+				$stats->do_server_side_stat_without_waiting( $url );
+			} else {
+				$stats->do_server_side_stat( $url );
+			}
 		} catch ( Throwable $e ) {
 			unset( $e );
 		}

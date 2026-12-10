@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { VpBlock } from '../edit';
+import apiFetch from '@wordpress/api-fetch';
+import withVideoPressEdit, { VpBlock } from '../edit';
 
 const mockSandBoxProps = jest.fn();
 
@@ -44,7 +45,7 @@ jest.mock( '@wordpress/components', () => {
 	};
 } );
 jest.mock( '@wordpress/compose', () => ( {
-	compose: () => component => component,
+	compose: hocs => hocs[ hocs.length - 1 ],
 	createHigherOrderComponent: transform => transform,
 	usePrevious: jest.fn(),
 	withInstanceId: component => component,
@@ -107,5 +108,62 @@ describe( 'VpBlock', () => {
 				scripts: [ 'https://example.com/preview.js' ],
 			} )
 		);
+	} );
+} );
+
+describe( 'VideoPressEdit setTracks', () => {
+	const VideoPressEdit = withVideoPressEdit( () => null );
+	const storedTracks = [
+		{ src: 'auto_en.vtt', kind: 'subtitles', srcLang: 'en', label: 'English' },
+	];
+
+	it( 'requests nothing for a crafted guid', () => {
+		apiFetch.mockClear();
+		const edit = new VideoPressEdit( { attributes: {}, setAttributes: jest.fn() } );
+
+		edit.setTracks( '../../sites/1/posts' );
+
+		expect( apiFetch ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		[ 'leaves equal tracks alone', storedTracks, false ],
+		[ 'writes changed tracks', [], true ],
+	] )( '%s', async ( _name, videoPressTracks, shouldWrite ) => {
+		apiFetch.mockResolvedValue( {
+			tracks: { subtitles: { en: { src: 'auto_en.vtt', label: 'English' } } },
+		} );
+		const setAttributes = jest.fn();
+		const edit = new VideoPressEdit( { attributes: { videoPressTracks }, setAttributes } );
+
+		edit.setTracks( 'abcd1234' );
+		await new Promise( process.nextTick );
+
+		expect( setAttributes.mock.calls ).toEqual(
+			shouldWrite ? [ [ { videoPressTracks: storedTracks } ] ] : []
+		);
+	} );
+} );
+
+describe( 'VideoPressEdit updateMetaApiCall', () => {
+	const VideoPressEdit = withVideoPressEdit( () => null );
+
+	it.each( [
+		[ 'sends the guid the block holds', 'abcd1234', { id: 42, guid: 'abcd1234', rating: 'G' } ],
+		[ 'leaves a null guid out', null, { id: 42, rating: 'G' } ],
+	] )( '%s', ( _name, guid, data ) => {
+		apiFetch.mockResolvedValue( {} );
+		const edit = new VideoPressEdit( {
+			attributes: { id: 42, guid },
+			invalidateCachedEmbedPreview: jest.fn(),
+		} );
+
+		edit.updateMetaApiCall( { rating: 'G' }, jest.fn(), jest.fn(), jest.fn() );
+
+		expect( apiFetch ).toHaveBeenLastCalledWith( {
+			path: '/wpcom/v2/videopress/meta',
+			method: 'POST',
+			data,
+		} );
 	} );
 } );

@@ -5,11 +5,15 @@ import { getScriptData } from '@automattic/jetpack-script-data';
 import {
 	PRESET_LAST_12_MONTHS,
 	PRESET_LAST_30_DAYS,
+	PRESET_LAST_3_YEARS,
 	PRESET_LAST_7_DAYS,
 	PRESET_MONTH_TO_DATE,
 	PRESET_TODAY,
 	PRESET_YEAR_TO_DATE,
+	isComparisonPresetId,
 	isSelectablePreset,
+	type ComparisonPresetId,
+	type DateRange,
 } from '@jetpack-premium-analytics/datetime';
 import { dispatch, select } from '@wordpress/data';
 import type { PresetType } from '../utils/search';
@@ -19,10 +23,17 @@ export const DASHBOARD_PREFERENCES_SCOPE = 'jetpack-premium-analytics/dashboard'
 
 const DATE_PRESET_KEY = 'datePreset';
 
-// By name: importing `@wordpress/preferences` would pull its UI into every consumer of this package.
-const PREFERENCES_STORE = 'core/preferences';
+const COMPARISON_KEY = 'comparison';
 
-// wp-calypso's date-range shortcut IDs. v2 has no three-year window, so that one takes the longest it has.
+/** The remembered choice for a reader who picked "No comparison". */
+export const NO_COMPARISON = 'none';
+
+export type RememberedComparison = ComparisonPresetId | typeof NO_COMPARISON;
+
+// By name: importing `@wordpress/preferences` would pull its UI into every consumer of this package.
+export const PREFERENCES_STORE = 'core/preferences';
+
+// wp-calypso's date-range shortcut IDs.
 const STATS_V1_SHORTCUTS = new Map< string, PresetType >( [
 	[ 'today', PRESET_TODAY ],
 	[ 'last_7_days', PRESET_LAST_7_DAYS ],
@@ -30,11 +41,11 @@ const STATS_V1_SHORTCUTS = new Map< string, PresetType >( [
 	[ 'month_to_date', PRESET_MONTH_TO_DATE ],
 	[ 'year_to_date', PRESET_YEAR_TO_DATE ],
 	[ 'last_12_months', PRESET_LAST_12_MONTHS ],
-	[ 'last_3_years', PRESET_LAST_12_MONTHS ],
+	[ 'last_3_years', PRESET_LAST_3_YEARS ],
 ] );
 
-type PreferencesSelectors = { get: ( scope: string, name: string ) => unknown };
-type PreferencesActions = { set: ( scope: string, name: string, value: unknown ) => void };
+export type PreferencesSelectors = { get: ( scope: string, name: string ) => unknown };
+export type PreferencesActions = { set: ( scope: string, name: string, value: unknown ) => void };
 
 /**
  * The preset the reader last applied in the dashboard header.
@@ -61,6 +72,39 @@ export function rememberPreset( preset: PresetType ): void {
 		DASHBOARD_PREFERENCES_SCOPE,
 		DATE_PRESET_KEY,
 		preset
+	);
+}
+
+/**
+ * The comparison the reader last applied in the dashboard header.
+ */
+export function getRememberedComparison(): RememberedComparison | undefined {
+	const preferences = select( PREFERENCES_STORE ) as unknown as PreferencesSelectors | undefined;
+	const value = preferences?.get( DASHBOARD_PREFERENCES_SCOPE, COMPARISON_KEY );
+
+	return value === NO_COMPARISON || isComparisonPresetId( value ) ? value : undefined;
+}
+
+/**
+ * Remember a comparison the reader applied, so the next visit without dates opens on it.
+ *
+ * @param range    - The applied comparison range, or none for "No comparison".
+ * @param presetId - The applied comparison preset.
+ */
+export function rememberComparison(
+	range: DateRange | undefined,
+	presetId?: ComparisonPresetId
+): void {
+	const comparison = range ? presetId : NO_COMPARISON;
+
+	if ( ! comparison || getRememberedComparison() === comparison ) {
+		return;
+	}
+
+	( dispatch( PREFERENCES_STORE ) as PreferencesActions | undefined )?.set(
+		DASHBOARD_PREFERENCES_SCOPE,
+		COMPARISON_KEY,
+		comparison
 	);
 }
 

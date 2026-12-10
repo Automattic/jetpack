@@ -7,32 +7,33 @@ import {
 	authorDetailLinkProps,
 	LeaderboardSkeleton,
 	LeaderboardPostLabel,
-	ReportLink,
 	WIDGET_ROW_LIMIT,
 	WidgetBackLink,
-	WidgetFooter,
 	WidgetRoot,
 	WidgetState,
 	buildLeaderboardRow,
 	formatLegendLabels,
 	useWidgetDrillDown,
 	useWidgetRootContext,
-	ExporterCsvDownloadButton,
 	authorsCsvExporter,
 	type LeaderboardChartData,
+	type WidgetStateEmpty,
 	type LegendLabels,
 	type ReportParamsFieldAttributes,
+	useReportActions,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useMemo } from 'react';
-import { postAuthor } from '@wordpress/icons';
 /**
  * Internal dependencies
  */
 import { buildTopAuthorsData, type AuthorLeaderboardRow } from './build-top-authors-data';
+import { useNoViewsEmptyState } from '../use-no-views-empty-state';
 import styles from './style.module.css';
-import type { AuthorsAttributes } from './widget';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
+
+/** No configurable attributes; the empty record allows host-provided fields. */
+export type AuthorsAttributes = Record< never, never >;
 
 // Report params are usually URL-driven (WidgetRoot's fallback), but callers may
 // also pass them via `attributes`. Compose the render-only shape to cover both.
@@ -48,6 +49,7 @@ export type AuthorsLeaderboardProps = {
 	refetch?: () => void;
 	withComparison?: boolean;
 	legendLabels?: LegendLabels;
+	empty?: WidgetStateEmpty;
 };
 
 /**
@@ -63,6 +65,7 @@ export function AuthorsLeaderboard( {
 	refetch,
 	withComparison = false,
 	legendLabels,
+	empty,
 }: AuthorsLeaderboardProps ) {
 	// Store only the id and resolve the row fresh, so a refetch that drops the
 	// author falls back to the top view instead of pinning a stale snapshot.
@@ -101,9 +104,6 @@ export function AuthorsLeaderboard( {
 				),
 				currentValue: post.currentValue,
 				previousValue: post.previousValue,
-				currentShare: post.currentShare,
-				previousShare: post.previousShare,
-				delta: post.delta,
 			} ) );
 		}
 
@@ -132,9 +132,6 @@ export function AuthorsLeaderboard( {
 				} ),
 				currentValue: row.currentValue,
 				previousValue: row.previousValue,
-				currentShare: row.currentShare,
-				previousShare: row.previousShare,
-				delta: row.delta,
 			};
 		} );
 	}, [ rows, selectedAuthor, selectAuthor ] );
@@ -167,13 +164,12 @@ export function AuthorsLeaderboard( {
 				empty={
 					isDrilled
 						? {
-								icon: postAuthor,
 								description: __(
 									'This author has no posts with views for the selected period.',
 									'jetpack-premium-analytics-pkg'
 								),
 							}
-						: undefined
+						: empty
 				}
 				renderLoading={ <LeaderboardSkeleton rows={ WIDGET_ROW_LIMIT } /> }
 			>
@@ -186,6 +182,12 @@ export function AuthorsLeaderboard( {
 					dataFormat={ {
 						type: 'number',
 						options: { useMultipliers: true, decimals: 0 },
+					} }
+					columns={ {
+						label: isDrilled
+							? __( 'Posts', 'jetpack-premium-analytics-pkg' )
+							: __( 'Authors', 'jetpack-premium-analytics-pkg' ),
+						metric: 'views',
 					} }
 				/>
 			</WidgetState>
@@ -212,30 +214,34 @@ function AuthorsReport() {
 		[ comparisonRows ]
 	);
 
+	const emptyState = useNoViewsEmptyState(
+		{ isLoading: isInitialLoading, isError, isEmpty: rows.length === 0 },
+		__( 'You don’t have authors recorded yet.', 'jetpack-premium-analytics-pkg' )
+	);
+
 	const legendLabels = useMemo( () => formatLegendLabels( reportParams ), [ reportParams ] );
 
+	useReportActions( {
+		csv: {
+			exporter: authorsCsvExporter,
+			status: { isLoading: isInitialLoading, isError: primary.isError },
+			rowCount: rows.length,
+		},
+	} );
+
 	return (
-		<>
-			<AuthorsLeaderboard
-				rows={ rows }
-				isLoading={ isInitialLoading }
-				isFetching={ isFetching }
-				// `placeholderData` keeps the prior period's rows on screen while `isError`
-				// flips true, so a transient refetch failure should not replace them.
-				isError={ rows.length === 0 && isError }
-				refetch={ refetch }
-				withComparison={ hasComparison }
-				legendLabels={ legendLabels }
-			/>
-			<WidgetFooter>
-				<ReportLink report="authors" />
-				<ExporterCsvDownloadButton
-					exporter={ authorsCsvExporter }
-					status={ { isLoading: isInitialLoading, isFetching, isError: primary.isError } }
-					rowCount={ rows.length }
-				/>
-			</WidgetFooter>
-		</>
+		<AuthorsLeaderboard
+			rows={ rows }
+			isLoading={ emptyState.isLoading }
+			isFetching={ isFetching }
+			// `placeholderData` keeps the prior period's rows on screen while `isError`
+			// flips true, so a transient refetch failure should not replace them.
+			isError={ rows.length === 0 && isError }
+			refetch={ refetch }
+			withComparison={ hasComparison }
+			legendLabels={ legendLabels }
+			empty={ emptyState.empty }
+		/>
 	);
 }
 

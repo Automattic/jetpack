@@ -5,9 +5,29 @@
  * @package automattic/jetpack-mu-wpcom
  */
 
-use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
-use Automattic\Jetpack\Jetpack_Mu_Wpcom;
+use Automattic\Jetpack\Jetpack_Mu_Wpcom\Common;
+use Automattic\Jetpack\Status\Host;
+
+// @codeCoverageIgnoreStart -- shadowed by the test stub in tests/lib/functions-wordpress.php.
+if ( ! function_exists( 'wpcom_themes_get_purchases' ) ) {
+	/**
+	 * Source of purchase data for the themes tab, pre-definable by a test as
+	 * wpcom_expiry_get_purchases() is, and for the reason given there.
+	 *
+	 * @return array
+	 *
+	 * @phan-suppress PhanRedefineFunction -- phan sees both this and the test stub as definitions even though only one loads at runtime.
+	 */
+	function wpcom_themes_get_purchases() {
+		if ( function_exists( 'wpcom_get_site_purchases' ) ) {
+			return wpcom_get_site_purchases();
+		}
+
+		return array();
+	}
+}
+// @codeCoverageIgnoreEnd
 
 /**
  * The tab's `data-sort` value, which core's theme.js sends to themes_api() as `browse`.
@@ -25,16 +45,9 @@ const WPCOM_THEMES_TAB_FLAG = 'wpcom-themes-marketplace-tab';
 const WPCOM_THEMES_TAB_PER_PAGE = 100;
 
 /**
- * Query args a theme's demo site reads to render as a preview, as the Calypso showcase passes them.
- *
- * Without these the demo site shows its own "get this theme on WordPress.com" promos inside the
- * preview, and counts the view in the demo site's stats.
+ * The `wpcom_pricing` value that lists only the themes this site can install with nothing to buy.
  */
-const WPCOM_THEMES_TAB_PREVIEW_ARGS = array(
-	'demo'          => 'true',
-	'iframe'        => 'true',
-	'theme_preview' => 'true',
-);
+const WPCOM_THEMES_TAB_INCLUDED = 'included';
 
 /**
  * Registers the feature flag.
@@ -56,13 +69,13 @@ wpcom_themes_tab_register_flag();
 /**
  * Whether to show the tab on this site.
  *
- * Atomic only for now: Simple has no Add Themes screen to add a tab to, and this package ships
- * there too, so the host is checked rather than left to the screen's absence.
+ * Core's Add Themes screen can't be reached on Simple, so there the tab goes on WordPress.com's
+ * own copy of it, which asks this before it draws.
  *
  * @return bool
  */
 function wpcom_themes_tab_enabled() {
-	return is_woa_site() && Feature_Flags::is_enabled( WPCOM_THEMES_TAB_FLAG );
+	return ( new Host() )->is_wpcom_platform() && Feature_Flags::is_enabled( WPCOM_THEMES_TAB_FLAG );
 }
 
 /**
@@ -78,21 +91,51 @@ function wpcom_themes_tab_enqueue_script() {
 		return;
 	}
 
+	// Core's theme.js owns the views this decorates, and routes on DOM ready rather than on load.
 	wp_enqueue_script(
 		'wpcom-themes-tab',
 		plugins_url( 'js/themes-tab.js', __FILE__ ),
-		array(),
-		Jetpack_Mu_Wpcom::PACKAGE_VERSION,
+		array( 'theme' ),
+		// The package version does not change between builds of it, and these are served for a year.
+		(string) filemtime( __DIR__ . '/js/themes-tab.js' ),
 		array( 'in_footer' => true )
 	);
 	wp_localize_script(
 		'wpcom-themes-tab',
 		'wpcomThemesTab',
 		array(
-			'sort'  => WPCOM_THEMES_TAB,
-			'label' => _x( 'Marketplace', 'Theme Installer', 'jetpack-mu-wpcom' ),
+			'sort'           => WPCOM_THEMES_TAB,
+			'label'          => _x( 'Marketplace', 'Theme Installer', 'jetpack-mu-wpcom' ),
+			'upgrade'        => __( 'Upgrade', 'jetpack-mu-wpcom' ),
+			/* translators: %s: Theme name. */
+			'upgradeLabel'   => __( 'Upgrade for %s', 'jetpack-mu-wpcom' ),
+			'subscribe'      => __( 'Subscribe', 'jetpack-mu-wpcom' ),
+			/* translators: %s: Theme name. */
+			'subscribeLabel' => __( 'Subscribe to %s', 'jetpack-mu-wpcom' ),
+			'pricingLabel'   => __( 'Filter themes by plan', 'jetpack-mu-wpcom' ),
+			'allPlans'       => __( 'All plans', 'jetpack-mu-wpcom' ),
+			'included'       => WPCOM_THEMES_TAB_INCLUDED,
+			'includedLabel'  => __( 'Included with my plan', 'jetpack-mu-wpcom' ),
+			'searchLabel'    => __( 'Search Themes', 'jetpack-mu-wpcom' ),
+			'products'       => WPCom_Themes_Store::PRODUCTS_URL,
+			/* translators: %s: Price per month, for example $7.20. */
+			'price'          => __( '%s/mo, billed annually', 'jetpack-mu-wpcom' ),
+			/* translators: 1: Price per month, for example $7.20. 2: Plan name, for example Personal plan. */
+			'priceWithPlan'  => __( '%1$s/mo, billed annually + %2$s', 'jetpack-mu-wpcom' ),
+			'previewDemo'    => __( 'Preview demo site', 'jetpack-mu-wpcom' ),
+			'newTab'         => __( '(opens in a new tab)', 'jetpack-mu-wpcom' ),
+			/* translators: %s: Theme name. */
+			'screenshotAlt'  => __( 'Screenshot of the %s theme', 'jetpack-mu-wpcom' ),
 		)
 	);
+	wp_enqueue_style(
+		'wpcom-themes-tab',
+		plugins_url( 'css/themes-tab.css', __FILE__ ),
+		array( 'wp-admin' ),
+		(string) filemtime( __DIR__ . '/css/themes-tab.css' )
+	);
+
+	Common\wpcom_enqueue_tracking_scripts( jetpack_mu_wpcom_enqueue_assets( 'wpcom-themes-tab-tracks', array( 'js' ) ) );
 }
 add_action( 'load-theme-install.php', 'wpcom_themes_tab_enqueue_script' );
 
@@ -125,10 +168,232 @@ function wpcom_themes_tab_redirect_to_default_view() {
 		return;
 	}
 
-	wp_safe_redirect( admin_url( 'theme-install.php?browse=' . WPCOM_THEMES_TAB ) );
+	wp_safe_redirect( wpcom_themes_tab_url() );
 	exit;
 }
 add_action( 'load-theme-install.php', 'wpcom_themes_tab_redirect_to_default_view' );
+/**
+ * This tab's own URL.
+ *
+ * @return string
+ */
+function wpcom_themes_tab_url() {
+	return admin_url( 'theme-install.php?browse=' . WPCOM_THEMES_TAB );
+}
+
+/**
+ * Where to buy the plan a theme needs.
+ *
+ * Checkout returns to the theme itself, where the plan now allows an install, and back out to
+ * the tab if it is abandoned instead.
+ *
+ * @param string|array $products One product slug, or the several checkout should charge for at once.
+ * @param string       $slug     Theme slug.
+ * @return string
+ */
+function wpcom_themes_tab_checkout_url( $products, string $slug ) {
+	$url = sprintf(
+		'https://wordpress.com/checkout/%s/%s',
+		rawurlencode( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ),
+		// Checkout splits this segment on commas, so each slug is encoded but the separator is not.
+		implode( ',', array_map( 'rawurlencode', (array) $products ) )
+	);
+
+	// Checkout honours these on the site's own host, and add_query_arg() does not encode values.
+	return add_query_arg(
+		array(
+			'checkoutBackUrl' => rawurlencode( wpcom_themes_tab_url() ),
+			'redirect_to'     => rawurlencode( admin_url( 'theme-install.php?theme=' . rawurlencode( $slug ) ) ),
+		),
+		$url
+	);
+}
+
+/**
+ * Says what a theme costs this site, for the badge every card carries.
+ *
+ * Core's grid offers Install for whatever it is given, so a theme the plan excludes also has to
+ * carry the upgrade that belongs in its place.
+ *
+ * @param stdClass $theme A theme in the themes API shape.
+ * @return stdClass The theme, carrying its badge and, when the plan excludes it, an upgrade.
+ */
+function wpcom_themes_tab_add_plan( $theme ) {
+	$theme->wpcom_marketplace_tab = true;
+
+	$tier = isset( $theme->theme_tier ) ? (string) $theme->theme_tier : '';
+
+	// A partner theme is sold rather than granted, so its badge is a price and not a plan.
+	if ( WPCom_Themes_Tiers::PARTNER === $tier ) {
+		return wpcom_themes_tab_add_subscription( $theme );
+	}
+
+	if ( wpcom_themes_tab_is_included( $tier, (string) ( $theme->slug ?? '' ) ) ) {
+		$theme->plan_badge = __( 'Included with plan', 'jetpack-mu-wpcom' );
+
+		return $theme;
+	}
+
+	$plan                 = WPCom_Themes_Tiers::plan_for( $tier );
+	$theme->plan_badge    = WPCom_Themes_Tiers::plan_name_for( $tier );
+	$theme->required_plan = $plan;
+	$theme->upgrade_url   = wpcom_themes_tab_checkout_url( $plan, (string) ( $theme->slug ?? '' ) );
+
+	return $theme;
+}
+
+/**
+ * Whether this site can install a theme with nothing more to buy.
+ *
+ * @param string $tier Tier slug.
+ * @param string $slug Theme slug.
+ * @return bool
+ */
+function wpcom_themes_tab_is_included( string $tier, string $slug ) {
+	// No plan includes a partner theme, so one counts only once its own subscription is paid for.
+	if ( WPCom_Themes_Tiers::PARTNER === $tier ) {
+		$subscription = wpcom_themes_tab_subscription( $slug );
+
+		return array() !== $subscription && $subscription['owned'];
+	}
+
+	return '' === WPCom_Themes_Tiers::plan_for( $tier ) || WPCom_Themes_Tiers::site_can_use( $tier );
+}
+
+/**
+ * Offers the subscription a partner theme needs, which no plan includes.
+ *
+ * The badge is left for the browser to write, because the store prices a request where it comes
+ * from: read here it would quote the web server's currency rather than the reader's.
+ *
+ * @param stdClass $theme A theme in the themes API shape.
+ * @return stdClass The theme, carrying what to price and where to buy it.
+ */
+function wpcom_themes_tab_add_subscription( $theme ) {
+	$slug         = (string) ( $theme->slug ?? '' );
+	$subscription = wpcom_themes_tab_subscription( $slug );
+
+	// A theme the store does not sell, or that a failed lookup hides, is not ours to sell.
+	if ( array() === $subscription ) {
+		return $theme;
+	}
+
+	// A theme already paid for is core's to install. wpcom reads the flag to offer Install, because
+	// a missing purchase_url alone cannot tell owned from unsold. DOTCOM-18722.
+	if ( $subscription['owned'] ) {
+		$theme->wpcom_owned = true;
+
+		return $theme;
+	}
+
+	// Every paid plan grants the tier, so this is only ever the cheapest one.
+	$plan = WPCom_Themes_Tiers::site_can_use( WPCom_Themes_Tiers::PARTNER )
+		? ''
+		: WPCom_Themes_Tiers::plan_for( WPCom_Themes_Tiers::PARTNER );
+
+	$theme->price_product = $subscription['product'];
+	$theme->price_plan    = '' === $plan ? '' : WPCom_Themes_Tiers::plan_name_for( WPCom_Themes_Tiers::PARTNER );
+	$theme->required_plan = $plan;
+	// Checkout charges for the plan and the theme together, so one purchase is enough to install.
+	$theme->purchase_url = wpcom_themes_tab_checkout_url(
+		'' === $plan ? $subscription['product'] : array( $plan, $subscription['product'] ),
+		$slug
+	);
+
+	return $theme;
+}
+
+/**
+ * How a partner theme is sold, and whether this site has already bought it.
+ *
+ * @param string $slug Theme slug.
+ * @return array{product: string, owned: bool}|array{} Empty when the store does not sell it.
+ */
+function wpcom_themes_tab_subscription( string $slug ) {
+	if ( '' === $slug ) {
+		return array();
+	}
+
+	$store    = wpcom_themes_tab_store();
+	$products = $store->products();
+
+	foreach ( wpcom_themes_tab_api()->fetch_partner_products()[ $slug ] ?? array() as $sold_as ) {
+		$product_slug = (string) ( $sold_as->product_slug ?? '' );
+		$product      = $products[ $product_slug ] ?? null;
+
+		if ( null === $product || WPCom_Themes_Store::TERM !== $product['term'] ) {
+			continue;
+		}
+
+		return array(
+			'product' => $product_slug,
+			'owned'   => in_array( $product['billing_slug'], $store->subscriptions(), true ),
+		);
+	}
+
+	return array();
+}
+
+/**
+ * The shared WordPress.com themes reader, which wpcomsh also uses for core's own tabs.
+ *
+ * @return WPCom_Themes_Api
+ */
+function wpcom_themes_tab_api() {
+	static $api;
+	if ( ! $api ) {
+		$api = new WPCom_Themes_Api( new WPCom_Themes_Cache() );
+	}
+
+	return $api;
+}
+
+/**
+ * The store reader, which prices the themes no plan includes.
+ *
+ * @return WPCom_Themes_Store
+ */
+function wpcom_themes_tab_store() {
+	static $store;
+	if ( ! $store ) {
+		$store = new WPCom_Themes_Store( new WPCom_Themes_Cache() );
+	}
+
+	return $store;
+}
+
+/**
+ * The shared mapper, which shapes a WordPress.com theme the way core's grid reads it.
+ *
+ * @return WPCom_Themes_Mapper
+ */
+function wpcom_themes_tab_mapper() {
+	static $mapper;
+	if ( ! $mapper ) {
+		$mapper = new WPCom_Themes_Mapper();
+	}
+
+	return $mapper;
+}
+
+/**
+ * Every theme the tab lists, in the order WordPress.com returns them.
+ *
+ * The shared reader fetches and caches the whole catalog, so the tab pages through it here rather
+ * than asking for a page at a time.
+ *
+ * @return array<stdClass>
+ */
+function wpcom_themes_tab_catalog() {
+	return array_values(
+		array_filter(
+			wpcom_themes_tab_api()->fetch_all_non_delisted_themes(),
+			static function ( $theme ) {
+				return is_object( $theme ) && ! empty( $theme->id ) && is_string( $theme->id );
+			}
+		)
+	);
+}
 
 /**
  * Answers the tab's query in place of the WordPress.org themes API.
@@ -145,7 +410,7 @@ function wpcom_themes_tab_serve_themes_api( $result, $action, $args ) {
 
 	// A `?theme=<slug>` preview link, loaded directly, looks its theme up by slug rather than by tab.
 	if ( ! isset( $args->browse ) && isset( $args->theme ) && is_string( $args->theme ) ) {
-		$theme = wpcom_themes_tab_find_theme( $args->theme );
+		$theme = wpcom_themes_tab_api()->fetch_theme( $args->theme );
 
 		return null === $theme ? $result : (object) array(
 			'info'   => array(
@@ -153,7 +418,7 @@ function wpcom_themes_tab_serve_themes_api( $result, $action, $args ) {
 				'pages'   => 1,
 				'results' => 1,
 			),
-			'themes' => array( wpcom_themes_tab_to_api_theme( $theme ) ),
+			'themes' => array( wpcom_themes_tab_add_plan( wpcom_themes_tab_mapper()->map_wpcom_to_wporg( $theme ) ) ),
 		);
 	}
 
@@ -161,168 +426,200 @@ function wpcom_themes_tab_serve_themes_api( $result, $action, $args ) {
 		return $result;
 	}
 
-	$page    = isset( $args->page ) ? max( 1, (int) $args->page ) : 1;
-	$catalog = wpcom_themes_tab_get_catalog( $page );
+	$themes = wpcom_themes_tab_catalog();
+
+	// Filtered before paging, so the count and the pages match what the grid shows.
+	if ( isset( $args->wpcom_pricing ) && WPCOM_THEMES_TAB_INCLUDED === $args->wpcom_pricing ) {
+		$themes = array_values(
+			array_filter(
+				$themes,
+				static function ( $theme ) {
+					// Read as the mapper reads it, so the filter agrees with the card's badge.
+					return wpcom_themes_tab_is_included( (string) ( $theme->theme_tier->slug ?? '' ), $theme->id );
+				}
+			)
+		);
+	}
+
+	$mapper = wpcom_themes_tab_mapper();
+
+	// Core's Feature Filter: as on WordPress.org, a theme has to carry every tag asked for.
+	$tags = isset( $args->tag ) ? array_filter( (array) $args->tag, 'is_string' ) : array();
+	if ( array() !== $tags ) {
+		$themes = array_values(
+			array_filter(
+				$themes,
+				static function ( $theme ) use ( $mapper, $tags ) {
+					return array() === array_diff( $tags, $mapper->build_theme_tags( $theme ) );
+				}
+			)
+		);
+	}
+
+	$page = isset( $args->page ) ? max( 1, (int) $args->page ) : 1;
+
+	// Only the page core asked for is mapped: mapping reads each theme from disk to say whether it
+	// is installed.
+	$shown = array_slice( $themes, ( $page - 1 ) * WPCOM_THEMES_TAB_PER_PAGE, WPCOM_THEMES_TAB_PER_PAGE );
 
 	return (object) array(
 		'info'   => array(
 			'page'    => $page,
-			'pages'   => (int) ceil( $catalog['found'] / WPCOM_THEMES_TAB_PER_PAGE ),
-			'results' => $catalog['found'],
+			'pages'   => (int) ceil( count( $themes ) / WPCOM_THEMES_TAB_PER_PAGE ),
+			'results' => count( $themes ),
 		),
-		'themes' => array_map( 'wpcom_themes_tab_to_api_theme', $catalog['themes'] ),
+		'themes' => array_values( array_map( 'wpcom_themes_tab_add_plan', array_map( array( $mapper, 'map_wpcom_to_wporg' ), $shown ) ) ),
 	);
 }
 add_filter( 'themes_api', 'wpcom_themes_tab_serve_themes_api', 10, 3 );
 
 /**
- * Shapes a catalog theme the way wp_ajax_query_themes() and the `tmpl-theme` template read it.
- *
- * @param array $theme A theme from wpcom_themes_tab_get_catalog().
- * @return object
+ * How many partner themes a search can bring to the top, as on the plugins Marketplace tab.
  */
-function wpcom_themes_tab_to_api_theme( array $theme ) {
-	return (object) array(
-		'slug'           => $theme['slug'],
-		'name'           => $theme['name'],
-		'version'        => $theme['version'],
-		'author'         => array( 'display_name' => $theme['author'] ),
-		'description'    => $theme['description'],
-		'screenshot_url' => $theme['screenshot_url'],
-		'preview_url'    => $theme['preview_url'],
-		'rating'         => 0,
-		'num_ratings'    => 0,
-		'requires'       => false,
-		'requires_php'   => false,
-	);
-}
+const WPCOM_THEMES_TAB_SEARCH_PARTNERS = 2;
 
 /**
- * The transient caching one page of the catalog.
+ * Partner themes that match a search term, best matches first.
  *
- * @param int $page Page number.
- * @return string
+ * A match in the name ranks above one WordPress.com found elsewhere in the theme. Only themes the
+ * store sells are offered.
+ *
+ * @param string $term What was searched for.
+ * @return array<stdClass> Themes in the WordPress.com shape.
  */
-function wpcom_themes_tab_cache_key( $page ) {
-	return 'wpcom_themes_tab_v2_' . $page;
-}
+function wpcom_themes_tab_search_partners( string $term ) {
+	$needle = mb_strtolower( trim( $term ) );
 
-/**
- * One page of the themes the tab lists, cached.
- *
- * @param int $page Page number.
- * @return array{themes: array[], found: int} Empty when WordPress.com cannot be read.
- */
-function wpcom_themes_tab_get_catalog( $page = 1 ) {
-	$cache_key = wpcom_themes_tab_cache_key( $page );
-	$cached    = get_transient( $cache_key );
-	if ( is_array( $cached ) ) {
-		return $cached;
+	// Anything shorter matches half the catalog.
+	if ( mb_strlen( $needle ) < 3 ) {
+		return array();
 	}
 
-	$catalog = wpcom_themes_tab_fetch_catalog( $page );
-	if ( null === $catalog ) {
-		// Cache the miss briefly, so an outage costs one request per five minutes, not one per view.
-		$catalog = array(
-			'themes' => array(),
-			'found'  => 0,
-		);
-		set_transient( $cache_key, $catalog, 5 * MINUTE_IN_SECONDS );
+	$in_name   = array();
+	$elsewhere = array();
+	foreach ( wpcom_themes_tab_api()->search_themes( $term ) as $theme ) {
+		$slug = $theme->id ?? null;
 
-		return $catalog;
-	}
+		if (
+			! is_string( $slug )
+			|| WPCom_Themes_Tiers::PARTNER !== ( $theme->theme_tier->slug ?? '' )
+			|| array() === wpcom_themes_tab_subscription( $slug )
+		) {
+			continue;
+		}
 
-	set_transient( $cache_key, $catalog, 6 * HOUR_IN_SECONDS );
-
-	return $catalog;
-}
-
-/**
- * A theme whose `?theme=<slug>` preview this tab answers, read from WordPress.com by slug.
- *
- * Every theme WordPress.com has is answered here, including ones WordPress.org also carries, so a
- * preview shows our screenshot and demo rather than WordPress.org's copy of the same theme.
- *
- * @param string $slug Theme slug.
- * @return array|null Null when WordPress.com does not have the theme.
- */
-function wpcom_themes_tab_find_theme( $slug ) {
-	if ( ! method_exists( Client::class, 'wpcom_json_api_request_as_blog' ) ) {
-		return null;
-	}
-
-	$response = Client::wpcom_json_api_request_as_blog( '/themes/' . rawurlencode( $slug ), '1.2' );
-	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-		return null;
-	}
-
-	return wpcom_themes_tab_to_catalog_theme( json_decode( wp_remote_retrieve_body( $response ), true ) );
-}
-
-/**
- * Reads one page of themes from `/wpcom/v2/themes`.
- *
- * @param int $page Page number.
- * @return array{themes: array[], found: int}|null Null on any failure.
- */
-function wpcom_themes_tab_fetch_catalog( $page ) {
-	if ( ! method_exists( Client::class, 'wpcom_json_api_request_as_blog' ) ) {
-		return null;
-	}
-
-	$path = add_query_arg(
-		array(
-			'number' => WPCOM_THEMES_TAB_PER_PAGE,
-			'page'   => $page,
-		),
-		'/themes'
-	);
-
-	$response = Client::wpcom_json_api_request_as_blog( $path, '2', array(), null, 'wpcom' );
-	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-		return null;
-	}
-
-	$body = json_decode( wp_remote_retrieve_body( $response ), true );
-	if ( ! is_array( $body ) || ! is_array( $body['themes'] ?? null ) ) {
-		return null;
-	}
-
-	$themes = array();
-	foreach ( $body['themes'] as $theme ) {
-		$mapped = wpcom_themes_tab_to_catalog_theme( $theme );
-		if ( null !== $mapped ) {
-			$themes[] = $mapped;
+		if ( false !== mb_strpos( mb_strtolower( (string) ( $theme->name ?? '' ) ), $needle ) ) {
+			$in_name[] = $theme;
+		} else {
+			$elsewhere[] = $theme;
 		}
 	}
 
-	return array(
-		'themes' => $themes,
-		'found'  => (int) ( $body['found'] ?? count( $themes ) ),
-	);
+	return array_slice( array_merge( $in_name, $elsewhere ), 0, WPCOM_THEMES_TAB_SEARCH_PARTNERS );
 }
 
 /**
- * Shapes one theme from `/themes` or `/themes/<slug>` into the array the tab works with.
+ * Adds matching partner themes to the top of a keyword search's first page.
  *
- * @param mixed $theme A theme from either endpoint.
- * @return array|null Null when the theme has no usable slug.
+ * Runs after wpcomsh merges in the WordPress.com themes a plan includes, which leaves partner
+ * themes out because they are sold rather than included.
+ *
+ * @param object|WP_Error $result Themes API response.
+ * @param string          $action Themes API action.
+ * @param object          $args   Themes API arguments.
+ * @return object|WP_Error
  */
-function wpcom_themes_tab_to_catalog_theme( $theme ) {
-	// `id` is the bare directory name; `stylesheet` can carry a `pub/` prefix for WordPress.com's own themes.
-	if ( ! is_array( $theme ) || empty( $theme['id'] ) || ! is_string( $theme['id'] ) ) {
-		return null;
+function wpcom_themes_tab_splice_search_partners( $result, $action, $args ) {
+	$term = is_object( $args ) && isset( $args->search ) && is_string( $args->search ) ? $args->search : '';
+	$page = is_object( $args ) && isset( $args->page ) ? (int) $args->page : 1;
+
+	if (
+		'query_themes' !== $action
+		|| '' === $term
+		|| $page > 1
+		|| ! is_object( $result )
+		|| ! isset( $result->themes )
+		|| ! is_array( $result->themes )
+		|| ! wpcom_themes_tab_enabled()
+	) {
+		return $result;
 	}
 
-	$demo_uri = (string) ( $theme['demo_uri'] ?? '' );
+	$back     = admin_url( 'theme-install.php?search=' . rawurlencode( $term ) );
+	$partners = array();
+	foreach ( wpcom_themes_tab_search_partners( $term ) as $theme ) {
+		$theme = wpcom_themes_tab_add_plan( wpcom_themes_tab_mapper()->map_wpcom_to_wporg( $theme ) );
 
-	return array(
-		'slug'           => $theme['id'],
-		'name'           => (string) ( $theme['name'] ?? $theme['id'] ),
-		'author'         => (string) ( $theme['author'] ?? '' ),
-		'description'    => (string) ( $theme['description'] ?? '' ),
-		'version'        => (string) ( $theme['version'] ?? '' ),
-		'screenshot_url' => (string) ( $theme['screenshot'] ?? '' ),
-		'preview_url'    => '' === $demo_uri ? '' : add_query_arg( WPCOM_THEMES_TAB_PREVIEW_ARGS, $demo_uri ),
-	);
+		// Listed by the search, which installs and purchase clicks are attributed to.
+		$theme->wpcom_marketplace_tab = false;
+		$theme->wpcom_search_slot     = true;
+
+		if ( isset( $theme->purchase_url ) ) {
+			$theme->purchase_url = add_query_arg( 'checkoutBackUrl', rawurlencode( $back ), $theme->purchase_url );
+		}
+
+		$partners[] = $theme;
+	}
+
+	if ( array() === $partners ) {
+		return $result;
+	}
+
+	// A WordPress.org theme with a partner theme's slug is another author's theme, so both stay listed.
+	$result->themes = array_merge( $partners, $result->themes );
+
+	if ( isset( $result->info['results'] ) ) {
+		$result->info['results'] += count( $partners );
+	}
+
+	return $result;
 }
+add_filter( 'themes_api_result', 'wpcom_themes_tab_splice_search_partners', 10, 3 );
+
+/**
+ * Shows WordPress.com's copy of a theme both directories list, on Simple.
+ *
+ * A Simple site can activate ours without moving to Atomic, so it takes the WordPress.org card's
+ * place. Not a partner theme's slug, which WordPress.org uses for another author's theme.
+ *
+ * @param object|WP_Error $result Themes API response.
+ * @param string          $action Themes API action.
+ * @return object|WP_Error
+ */
+function wpcom_themes_tab_prefer_wpcom_copies( $result, $action ) {
+	if (
+		'query_themes' !== $action
+		|| ! is_object( $result )
+		|| ! isset( $result->themes )
+		|| ! is_array( $result->themes )
+		|| ! ( new Host() )->is_wpcom_simple()
+		|| ! wpcom_themes_tab_enabled()
+	) {
+		return $result;
+	}
+
+	$ours = array();
+	foreach ( wpcom_themes_tab_catalog() as $theme ) {
+		if ( WPCom_Themes_Tiers::PARTNER !== WPCom_Themes_Tiers::tier_of( $theme ) ) {
+			$ours[ $theme->id ] = $theme;
+		}
+	}
+
+	foreach ( $result->themes as $i => $theme ) {
+		$slug = is_object( $theme ) && empty( $theme->is_wpcom_theme ) ? ( $theme->slug ?? null ) : null;
+
+		if ( ! is_string( $slug ) || ! isset( $ours[ $slug ] ) ) {
+			continue;
+		}
+
+		$copy = wpcom_themes_tab_add_plan( wpcom_themes_tab_mapper()->map_wpcom_to_wporg( $ours[ $slug ] ) );
+
+		// Listed by core's tab, which installs and purchase clicks are attributed to.
+		$copy->wpcom_marketplace_tab = false;
+
+		$result->themes[ $i ] = $copy;
+	}
+
+	return $result;
+}
+add_filter( 'themes_api_result', 'wpcom_themes_tab_prefer_wpcom_copies', 10, 2 );

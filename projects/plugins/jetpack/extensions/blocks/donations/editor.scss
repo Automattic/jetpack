@@ -1,4 +1,4 @@
-@use "@automattic/jetpack-base-styles/gutenberg-base-styles" as gb;
+@use "@wordpress/base-styles/colors";
 @use "common";
 
 .editor-styles-wrapper .wp-block-jetpack-donations {
@@ -7,7 +7,9 @@
 		cursor: text;
 
 		&.has-focus {
-			box-shadow: 0 0 0 1px gb.$white, 0 0 0 3px var(--wp-admin-theme-color);
+			box-shadow:
+				0 0 0 1px colors.$white,
+				0 0 0 3px var(--wp-admin-theme-color);
 			outline: 2px solid transparent;
 			outline-offset: -2px;
 		}
@@ -29,12 +31,12 @@
 	}
 
 	.donations__amount [data-rich-text-placeholder]::after {
-		color: gb.$gray-400;
+		color: colors.$gray-400;
 		opacity: 1;
 	}
 
 	.donations__custom-amount .donations__amount-value {
-		color: gb.$gray-400;
+		color: colors.$gray-400;
 	}
 
 	.donations__donate-button-wrapper:not(.alignleft):not(.alignright) {
@@ -43,6 +45,13 @@
 
 	.jetpack-block-nudge {
 		max-width: none;
+	}
+
+	.donations__loading-error-detail {
+		flex-basis: 100%;
+		margin: 0;
+		color: colors.$gray-700;
+		font-size: 12px;
 	}
 
 	// Trigger button preview (pop-up display mode).
@@ -74,17 +83,8 @@
 // Spacing between sibling sections inside our panels. The first non-title
 // child (e.g. the first ToolsPanel) sits flush; subsequent siblings get a
 // consistent gap.
-.jp-donations-style-panel.components-panel__body > :nth-child(n+3) {
+.jp-donations-style-panel.components-panel__body > :nth-child(n + 3) {
 	margin-block-start: 24px;
-}
-
-// Remove dividing border lines on controls inside our panels. Some controls
-// (notably BorderBoxControl, BorderRadiusControl, BoxControl) ship with their
-// own border-top / border-bottom that read as a dividing line above the
-// settings — standard core panels don't draw such a line.
-.jp-donations-style-panel.components-panel__body > *:not(.components-panel__body-title) {
-	border-top: 0;
-	border-bottom: 0;
 }
 
 // Icon picker grid in the Display panel.
@@ -135,20 +135,8 @@
 		color: inherit;
 	}
 
-	// Hide the inner ToolsPanel section heading on non-color panels (the
-	// parent PanelBody title already labels the whole section). The colors
-	// panel keeps its header so users see a "COLORS" label above the rows
-	// like the standard Color block-support panel.
-	.components-tools-panel:not(.color-block-support-panel)
+	// The parent PanelBody title already labels the whole section.
 	.components-tools-panel-header {
-		display: none;
-	}
-
-	// Inside the colors panel header, hide just the per-panel kebab menu
-	// (we provide a panel-level Reset button at the bottom instead).
-	.color-block-support-panel
-	.components-tools-panel-header
-	.components-dropdown-menu {
 		display: none;
 	}
 
@@ -157,20 +145,14 @@
 		justify-content: flex-end;
 	}
 
-	// The ToolsPanel emotion-styled wrapper applies its own 16px padding;
-	// the PanelBody already provides outer padding, so the inner panel adds
-	// extra space. Drop it here.
+	// The PanelBody already provides the outer padding and dividers.
 	.components-tools-panel {
 		padding: 0;
+		border-block-start: 0;
 	}
 
-	// Compound color row labels (Active Tab / Inactive Tab / Tab Border /
-	// Selected Amount) are clipped by core CSS at `calc(100% - 44px)` with
-	// ellipsis. Show the full label.
+	// Core cuts off names that don't fit. Let longer translations wrap.
 	.block-editor-panel-color-gradient-settings__color-name {
-		max-width: none;
-		overflow: visible;
 		white-space: normal;
-		text-overflow: clip;
 	}
 }

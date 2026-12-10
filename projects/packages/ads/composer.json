@@ -50,7 +50,6 @@
 	"prefer-stable": true,
 	"extra": {
 		"autorelease": true,
-		"autotagger": true,
 		"mirror-repo": "Automattic/jetpack-ads",
 		"branch-alias": {
 			"dev-trunk": "0.1.x-dev"
@@ -61,11 +60,6 @@
 		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-ads/compare/v${old}...v${new}"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

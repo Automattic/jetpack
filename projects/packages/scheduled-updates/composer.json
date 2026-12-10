@@ -47,18 +47,12 @@
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/scheduled-updates/compare/v${old}...v${new}"
 		},
-		"autotagger": true,
 		"branch-alias": {
-			"dev-trunk": "0.14.x-dev"
+			"dev-trunk": "0.15.x-dev"
 		},
 		"textdomain": "jetpack-scheduled-updates",
 		"version-constants": {
 			"::PACKAGE_VERSION": "src/class-scheduled-updates.php"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

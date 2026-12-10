@@ -5,7 +5,21 @@
  * @package automattic/jetpack-mu-plugins
  */
 
-use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\Status\Host;
+
+/**
+ * Whether the current admin gets the domain upsell: a launched site with no custom domain.
+ *
+ * @return bool
+ */
+function wpcom_dashboard_is_domain_upsell_eligible() {
+	return is_user_member_of_blog()
+		&& 'unlaunched' !== get_option( 'launch-status' )
+		&& ! get_option( 'wpcom_is_staging_site' )
+		&& ! ( new Host() )->is_p2_site()
+		&& ! wpcom_has_blog_sticker( 'a4a-is-dev-site', get_current_blog_id() )
+		&& ! wpcom_site_has_mapped_custom_domain();
+}
 
 /**
  * Load all wpcom dashboard widgets.
@@ -15,37 +29,7 @@ function load_wpcom_dashboard_widgets() {
 		return;
 	}
 
-	// wpcom_json_api_request_as_user does not support internal requests.
-	$request = defined( 'IS_WPCOM' ) && IS_WPCOM ? 'wpcom_json_api_request_as_blog' : 'wpcom_json_api_request_as_user';
-
-	$layout_response = Client::$request(
-		'/sites/' . get_wpcom_blog_id() . '/home/layout',
-		'v2',
-		array(),
-		null,
-		'wpcom'
-	);
-
-	$tasks = array();
-
-	if ( ! is_wp_error( $layout_response ) ) {
-		$layout = json_decode( $layout_response['body'], true );
-		if ( isset( $layout['secondary'] ) && is_array( $layout['secondary'] ) ) {
-			// If there's an array within the secondary section, it's the task
-			// list.
-			foreach ( $layout['secondary'] as $item ) {
-				if ( is_array( $item ) ) {
-					// Delete any tasks that don't have a corresponding PHP file.
-					foreach ( $item as $task ) {
-						if ( file_exists( __DIR__ . '/wpcom-general-tasks-widget/tasks/' . $task ) ) {
-							$tasks[] = $task;
-						}
-					}
-					break;
-				}
-			}
-		}
-	}
+	$tasks = wpcom_dashboard_is_domain_upsell_eligible() ? array( 'home-task-domain-upsell' ) : array();
 
 	enqueue_wpcom_dashboard_widgets( array( 'tasks' => $tasks ) );
 
@@ -126,16 +110,20 @@ function enqueue_wpcom_dashboard_widgets( $args = array() ) {
 
 	$data = wp_json_encode(
 		array(
-			'siteName'        => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
-			'siteUrl'         => home_url(),
-			'siteIconUrl'     => get_site_icon_url( 38 ),
-			'isBlockTheme'    => wp_is_block_theme(),
-			'siteDomain'      => wp_parse_url( home_url(), PHP_URL_HOST ),
-			'siteIntent'      => get_option( 'site_intent' ),
-			'sitePlan'        => $current_plan,
-			'hasCustomDomain' => wpcom_site_has_feature( 'custom-domain' ),
-			'tasks'           => $args['tasks'],
-			'blogId'          => get_current_blog_id(),
+			'siteName'              => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+			'siteUrl'               => home_url(),
+			'siteIconUrl'           => get_site_icon_url( 38 ),
+			'isBlockTheme'          => wp_is_block_theme(),
+			'siteDomain'            => wp_parse_url( home_url(), PHP_URL_HOST ),
+			'siteIntent'            => get_option( 'site_intent' ),
+			'sitePlan'              => $current_plan,
+			// The plan feature, which the Launchpad widget's pre-launch modal reads.
+			'hasCustomDomain'       => wpcom_site_has_feature( 'custom-domain' ),
+			'hasMappedCustomDomain' => wpcom_site_has_mapped_custom_domain(),
+			'tasks'                 => $args['tasks'],
+			'domainUpsellImg'       => plugins_url( 'images/illustration-domain-upsell.svg', __FILE__ ),
+			'blogId'                => get_current_blog_id(),
+			'wpcomBlogId'           => get_wpcom_blog_id(),
 		),
 		JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
 	);
