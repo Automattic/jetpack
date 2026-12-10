@@ -683,6 +683,20 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * An included product's Install button needs its card's script, so its modal keeps core's empty footer.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_an_included_products_details_modal_has_no_footer() {
+		Functions\when( 'wpcom_site_has_feature' )->justReturn( true );
+
+		$this->assertSame( '', wpcom_marketplace_details_footer( $this->card( 'woocommerce-bookings', 'WooCommerce Bookings' ) ) );
+	}
+
+	/**
 	 * WordPress.org plugins and installed products keep core's footer.
 	 */
 	public function test_the_details_modal_footer_is_only_for_products_not_yet_installed() {
