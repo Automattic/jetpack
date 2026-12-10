@@ -54,6 +54,15 @@ class Admin_Bar {
 	const SEVEN_DAY_CHART_FLAG = 'jetpack-stats-admin-bar-seven-day-chart';
 
 	/**
+	 * Meta key on the 7-day chart node holding its `days` and Traffic `url`.
+	 *
+	 * Do not rename: the WordPress.com omnibar reads this literal key.
+	 *
+	 * @var string
+	 */
+	const SEVEN_DAY_CHART_META = 'jetpack_stats_chart';
+
+	/**
 	 * How many days the chart shows, ending today.
 	 *
 	 * @var int
@@ -148,15 +157,20 @@ class Admin_Bar {
 	 */
 	public static function add_chart_node( $wp_admin_bar ) {
 		if ( self::use_seven_day_chart() ) {
+			$traffic_url = self::get_seven_day_traffic_url();
 			$wp_admin_bar->add_menu(
 				array(
 					'id'    => 'stats',
 					'href'  => self::get_dashboard_url(),
 					'title' => '<span id="jetpack-stats-admin-bar-chart" class="jp-stats-admin-bar-chart" aria-hidden="true"></span><span class="jp-stats-admin-bar-label">' . esc_html__( 'Stats', 'jetpack-stats-admin' ) . '</span>',
 					'meta'  => array(
-						'menu_title' => __( 'Stats', 'jetpack-stats-admin' ),
-						'class'      => 'menupop',
-						'html'       => self::get_seven_day_panel_html(),
+						'menu_title'               => __( 'Stats', 'jetpack-stats-admin' ),
+						'class'                    => 'menupop',
+						'html'                     => self::get_seven_day_panel_html( $traffic_url ),
+						self::SEVEN_DAY_CHART_META => array(
+							'days' => self::SEVEN_DAY_CHART_DAYS,
+							'url'  => $traffic_url,
+						),
 					),
 				)
 			);
@@ -182,9 +196,10 @@ class Admin_Bar {
 	/**
 	 * The hover panel of the 7-day chart. The script fills in the bars and totals once stats load.
 	 *
+	 * @param string $traffic_url The Stats Traffic link for the same 7 days.
 	 * @return string
 	 */
-	private static function get_seven_day_panel_html() {
+	private static function get_seven_day_panel_html( $traffic_url ) {
 		$metric = static function ( $key, $label ) {
 			return sprintf( '<div class="jp-stats-admin-bar-panel__metric"><dt>%s</dt><dd data-metric="%s">–</dd></div>', esc_html( $label ), esc_attr( $key ) );
 		};
@@ -204,7 +219,7 @@ class Admin_Bar {
 			. '</dl>'
 			. '<p class="jp-stats-admin-bar-panel__error" hidden>' . esc_html__( 'Stats are unavailable right now.', 'jetpack-stats-admin' ) . '</p>'
 			. '</div>'
-			. '<ul class="ab-submenu jp-stats-admin-bar-panel__footer"><li><a class="ab-item" href="' . esc_url( self::get_seven_day_traffic_url() ) . '">' . esc_html__( 'View all stats', 'jetpack-stats-admin' ) . '</a></li></ul>'
+			. '<ul class="ab-submenu jp-stats-admin-bar-panel__footer"><li><a class="ab-item" href="' . esc_url( $traffic_url ) . '">' . esc_html__( 'View all stats', 'jetpack-stats-admin' ) . '</a></li></ul>'
 			. '</div>';
 	}
 
