@@ -125,8 +125,8 @@
 	justify-content: space-between;
 	flex-basis: 100%;
 
-	// When a header holds only its button (for example, when prices fail to
-	// load), push the button to the bottom, where a header with a price puts it.
+	// space-between puts a single child at the top; this moves it to the bottom,
+	// where a header with a price puts its button.
 	> :only-child {
 		margin-block-start: auto;
 	}

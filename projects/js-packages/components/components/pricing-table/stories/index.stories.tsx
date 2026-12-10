@@ -204,6 +204,31 @@ const CustomLabelsTemplate: StoryFn< StoryArgs > = args => {
 	);
 };
 
+export const ColumnWithoutPrice: StoryFn< StoryArgs > = args => (
+	<PricingTable { ...args }>
+		<PricingTableColumn primary>
+			<PricingTableHeader>
+				<Button fullWidth>Get Premium</Button>
+			</PricingTableHeader>
+			<PricingTableItem isIncluded={ true } />
+		</PricingTableColumn>
+		<PricingTableColumn>
+			<PricingTableHeader>
+				<ProductPrice price={ 0 } legend="Free forever" currency="USD" hidePriceFraction />
+				<Button fullWidth variant="secondary">
+					Start for free
+				</Button>
+			</PricingTableHeader>
+			<PricingTableItem isIncluded={ false } />
+		</PricingTableColumn>
+	</PricingTable>
+);
+ColumnWithoutPrice.args = {
+	title: 'One column without a price',
+	items: [ { name: 'Feature A' } ],
+	showIntroOfferDisclaimer: false,
+};
+
 export const WithCustomLabels = CustomLabelsTemplate.bind( {} );
 WithCustomLabels.args = {
 	title: 'Feature comparison',
