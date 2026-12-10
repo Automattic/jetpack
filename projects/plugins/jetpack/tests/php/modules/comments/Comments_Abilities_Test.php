@@ -204,16 +204,19 @@ class Comments_Abilities_Test extends Jetpack_REST_TestCase {
 	#[DataProvider( 'provide_roles' )]
 	public function test_permissions_match_the_settings_route( $role, $can_view, $can_manage ) {
 		add_filter( 'jetpack_offline_mode', '__return_false' );
+		$this->register_abilities();
 		wp_set_current_user( '' === $role ? 0 : self::factory()->user->create( array( 'role' => $role ) ) );
 
-		$this->assertSame( $can_view, Comments_Abilities::can_view_settings() );
+		$settings = wp_get_ability( 'jetpack-comments/get-settings' )->execute();
+
+		$this->assertSame( $can_view, ! is_wp_error( $settings ) );
 		$this->assertSame( $can_manage, Comments_Abilities::can_manage_settings() );
 	}
 
 	public static function provide_roles() {
 		return array(
 			'administrator' => array( 'administrator', true, true ),
-			'editor'        => array( 'editor', true, false ),
+			'editor'        => array( 'editor', false, false ),
 			'subscriber'    => array( 'subscriber', false, false ),
 			'logged out'    => array( '', false, false ),
 		);
