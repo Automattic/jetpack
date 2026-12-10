@@ -144,10 +144,7 @@ export type DateFiltersPanelProps = {
 
 	canApply?: boolean;
 
-	/**
-	 * IANA timezone string (e.g., 'America/New_York', 'Europe/London').
-	 * Required for proper date/time handling.
-	 */
+	/** The site's zone: an IANA name, or a `±HH:MM` offset. */
 	timeZone: string;
 
 	/**

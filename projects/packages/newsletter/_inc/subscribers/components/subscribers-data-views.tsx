@@ -249,6 +249,14 @@ export default function SubscribersDataViews( {
 				enableHiding: false,
 			},
 			{
+				id: 'source',
+				label: __( 'Source', 'jetpack-newsletter' ),
+				getValue: ( { item }: { item: Subscriber } ) => ( item.is_imported ? 'imported' : '' ),
+				elements: [ { label: __( 'Imported', 'jetpack-newsletter' ), value: 'imported' } ],
+				filterBy: { operators: [ 'is' ] },
+				enableSorting: false,
+			},
+			{
 				id: 'date_subscribed',
 				type: 'date',
 				label: __( 'Date subscribed', 'jetpack-newsletter' ),

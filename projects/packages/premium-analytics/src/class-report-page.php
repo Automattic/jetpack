@@ -11,7 +11,7 @@ namespace Automattic\Jetpack\PremiumAnalytics;
  * Describes one report page registered with the dashboard: its identity, its controls and
  * the widgets of each section.
  *
- * @since $$next-version$$
+ * @since 0.21.0
  */
 abstract class Report_Page {
 

@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-WooCommerce Stats: Count unpaid orders by creation date in Payment status, and show Orders fulfillment only with WooCommerce's fulfillments feature.

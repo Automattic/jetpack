@@ -59,7 +59,7 @@ class WPCOM_Proxy {
 	 * @param string       $context 'user' to send it with the current user's token, or 'blog' with the site's.
 	 * @return bool Whether the route was registered.
 	 *
-	 * @since $$next-version$$ Added the `$context` parameter.
+	 * @since 0.5.0 Added the `$context` parameter.
 	 */
 	public static function register_route( $api, $path, $methods, array $args = array(), $context = 'user' ) {
 		if ( ! isset( self::APIS[ $api ] ) ) {
@@ -72,7 +72,7 @@ class WPCOM_Proxy {
 		if ( 'user' !== $context && 'blog' !== $context ) {
 			/* translators: %s is the token a route was registered with, such as user. */
 			$message = sprintf( __( 'Unknown token context "%s". Use "user" or "blog".', 'jetpack-monetize' ), $context );
-			_doing_it_wrong( __METHOD__, esc_html( $message ), '$$next-version$$' );
+			_doing_it_wrong( __METHOD__, esc_html( $message ), '0.5.0' );
 			return false;
 		}
 
@@ -104,7 +104,7 @@ class WPCOM_Proxy {
 	 * @param string          $context 'user' to send it with the current user's token, or 'blog' with the site's.
 	 * @return \WP_REST_Response|\WP_Error
 	 *
-	 * @since $$next-version$$ Added the `$context` parameter.
+	 * @since 0.5.0 Added the `$context` parameter.
 	 */
 	public static function forward( $api, WP_REST_Request $request, $context = 'user' ) {
 		$prefix   = '/' . self::REST_NAMESPACE . '/' . self::REST_BASE . '/' . $api . '/';

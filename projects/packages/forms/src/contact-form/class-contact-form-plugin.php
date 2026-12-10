@@ -2138,14 +2138,17 @@ class Contact_Form_Plugin {
 	/**
 	 * Enforcement point for outbound-destination authorization on a submitted form.
 	 *
-	 * Destinations declared in the form content — webhooks, the legacy postToUrl attribute and
-	 * the Salesforce integration — are kept only when whoever placed the form had an
-	 * administrator-level capability (an admin author for post/page forms, or the
-	 * `edit_theme_options` required to author block templates, template parts and widgets);
-	 * otherwise they are removed from the form attributes in place, before the submission
-	 * is processed and the Form_Webhooks / Post_To_Url services read those attributes. The
+	 * Destinations declared in the form content — webhooks, the legacy postToUrl attribute, the
+	 * Salesforce integration and the MailPoet / Hostinger Reach list targets — are kept only
+	 * when whoever placed the form had an administrator-level capability (an admin author for
+	 * post/page forms, or the `edit_theme_options` required to author block templates, template
+	 * parts and widgets); otherwise they are removed from the form attributes in place, before
+	 * the submission is processed and the services and integrations read those attributes. The
 	 * mutation is safe because nothing re-reads the original attribute values within the request
 	 * and the form attributes are not persisted after this point.
+	 *
+	 * They are also removed when a legacy JWT carried no source, since its source was then rebuilt
+	 * from the unsigned posted form id and its author says nothing about who placed the form.
 	 *
 	 * Webhooks supplied via the jetpack_forms_extra_webhooks filter (JWT submissions only) are
 	 * applied by the caller afterwards and are never affected here.
@@ -2153,22 +2156,46 @@ class Contact_Form_Plugin {
 	 * @param Contact_Form $form The form whose attributes may be modified in place.
 	 */
 	private function reconcile_content_destinations( Contact_Form $form ) {
+		// Integration => attribute keys that pick which mailing list a subscriber joins.
+		$list_target_keys = array(
+			'mailpoet'       => array( 'listId', 'listName' ),
+			'hostingerReach' => array( 'groupName' ),
+		);
+
+		$has_list_target = false;
+		foreach ( $list_target_keys as $integration => $keys ) {
+			$settings = $form->attributes[ $integration ] ?? null;
+			if ( is_array( $settings ) && array_filter( array_intersect_key( $settings, array_flip( $keys ) ) ) ) {
+				$has_list_target = true;
+			}
+		}
+
 		if ( empty( $form->attributes['webhooks'] )
 			&& empty( $form->attributes['postToUrl'] )
-			&& empty( $form->attributes['salesforceData'] ) ) {
+			&& empty( $form->attributes['salesforceData'] )
+			&& ! $has_list_target ) {
 			return;
 		}
 
 		$source = $form->get_source();
-		if ( ! Jetpack_Forms::should_honor_content_destinations( $source->get_id(), $source->get_source_type() ) ) {
+		// A source rebuilt from the posted form id is submitter-chosen, so its author proves nothing.
+		if ( $form->has_unsigned_source || ! Jetpack_Forms::should_honor_content_destinations( $source->get_id(), $source->get_source_type() ) ) {
 			// Drop every content-configured destination before the services read them.
 			// postToUrl and salesforceData are read directly by Post_To_Url.
 			$form->attributes['webhooks']       = array();
 			$form->attributes['postToUrl']      = array();
 			$form->attributes['salesforceData'] = null;
 
+			// Keep the integration enabled, but let it fall back to its default list.
+			foreach ( $list_target_keys as $integration => $keys ) {
+				$settings = $form->attributes[ $integration ] ?? null;
+				if ( is_array( $settings ) ) {
+					$form->attributes[ $integration ] = array_diff_key( $settings, array_flip( $keys ) );
+				}
+			}
+
 			/** This action is documented already in this file. */
-			do_action( 'jetpack_forms_log', 'content_destinations_dropped', 'author_unauthorized' );
+			do_action( 'jetpack_forms_log', 'content_destinations_dropped', $form->has_unsigned_source ? 'source_unsigned' : 'author_unauthorized' );
 			return;
 		}
 
@@ -2793,7 +2820,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Exports notes left on responses, which core's comment exporter skips because of their comment type.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param string $email Email address.
 	 * @param int    $page  Page to export.
@@ -2806,7 +2833,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Anonymizes notes left on responses, which core's comment eraser skips because of their comment type.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param string $email Email address.
 	 * @param int    $page  Page to erase.
@@ -3428,7 +3455,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Whether a user may export responses, which hold the personal data of everyone who wrote in.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param int|null $user_id User to check. Defaults to the current user.
 	 *
@@ -3441,7 +3468,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Reads an export date filter in site time, unless the date names its own timezone.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param mixed $date Any format strtotime() accepts.
 	 *
@@ -3602,7 +3629,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Does no permission checks; callers must.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param int[] $feedback_ids           Feedback IDs to export.
 	 * @param bool  $include_test_responses Whether to include responses submitted from form preview.
@@ -3644,7 +3671,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Does no permission checks; callers must.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param array $filters   See get_export_feedback_ids().
 	 * @param int   $max_forms Most form IDs to return.
@@ -3811,7 +3838,7 @@ class Contact_Form_Plugin {
 	}
 
 	/**
-	 * Writes export rows as CSV: the header row as-is, then every response row through esc_csv().
+	 * Writes export rows as CSV, every cell (field labels in the header row included) through esc_csv().
 	 *
 	 * @since 8.4.0
 	 *
@@ -3821,18 +3848,12 @@ class Contact_Form_Plugin {
 	 * @return int Number of response rows written.
 	 */
 	public function write_export_csv( $output, $rows ) {
-		$count     = 0;
-		$is_header = true;
+		$count = -1; // The first row is the header.
 		foreach ( $rows as $row ) {
-			if ( $is_header ) {
-				$is_header = false;
-			} else {
-				$row = array_map( array( $this, 'esc_csv' ), $row );
-				++$count;
-			}
-			fputcsv( $output, $row, ',', '"', '' );
+			fputcsv( $output, array_map( array( $this, 'esc_csv' ), $row ), ',', '"', '' );
+			++$count;
 		}
-		return $count;
+		return max( 0, $count );
 	}
 
 	/**
@@ -3850,7 +3871,7 @@ class Contact_Form_Plugin {
 	 * @return string
 	 */
 	public function esc_csv( $field ) {
-		$active_content_triggers = array( '=', '+', '-', '@' );
+		$active_content_triggers = array( '=', '+', '-', '@', "\t", "\r" );
 
 		if ( $field && in_array( mb_substr( $field, 0, 1 ), $active_content_triggers, true ) ) {
 			$field = "'" . $field;
@@ -4170,7 +4191,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Only people who can manage responses can leave notes, so spam and trash verdicts don't apply.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param int|string|\WP_Error $approved    The approval status.
 	 * @param array                $commentdata Comment data.
@@ -4189,7 +4210,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Core's REST API only accepts core types on create, and Akismet sets its REST verdict after the approval check.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param array|\WP_Error $commentdata Comment data.
 	 * @return array|\WP_Error
@@ -4212,7 +4233,7 @@ class Contact_Form_Plugin {
 	 *
 	 * Notes don't appear in wp-admin's Spam view, so Akismet would otherwise delete them unseen.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param string      $new_status New comment status.
 	 * @param string      $old_status Previous comment status.
@@ -4229,7 +4250,7 @@ class Contact_Form_Plugin {
 	 *
 	 * This keeps them out of the Comments screen, its counts, and the Activity dashboard widget.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param \WP_Comment_Query $query Comment query.
 	 */
@@ -4246,7 +4267,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Keep notes off the Comments screen even when its URL asks for their type, as core does for its `note` type.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param array $args Comments list table query arguments.
 	 * @return array
@@ -4260,7 +4281,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Don't email moderators about notes, which are held by design rather than awaiting review.
 	 *
-	 * @since $$next-version$$
+	 * @since 8.5.0
 	 *
 	 * @param bool $maybe_notify Whether to notify the moderators.
 	 * @param int  $comment_id   Comment ID.
@@ -4627,7 +4648,7 @@ class Contact_Form_Plugin {
 		$bytes      = 0;
 		$sheet_data = array();
 		foreach ( $rows ?? array() as $row ) {
-			$row    = empty( $sheet_data ) ? $row : array_map( $esc_cell, $row );
+			$row    = array_map( $esc_cell, $row );
 			$bytes += strlen( (string) wp_json_encode( $row, JSON_UNESCAPED_SLASHES ) );
 			if ( $bytes > $max_bytes ) {
 				wp_send_json_error(

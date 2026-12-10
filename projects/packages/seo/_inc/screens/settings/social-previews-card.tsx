@@ -7,7 +7,7 @@ import CardTitleIcon from '../../components/card-title-icon';
 import PausedNote from '../../components/paused-note';
 import getSite from '../../data/get-site';
 import { buildDefaultPreview, buildPreview } from '../../data/title-format-tokens';
-import ShareImageField from './share-image-field';
+import ImageField from './image-field';
 import styles from './social-previews-card.module.scss';
 import type { SiteData } from '../../data/get-site';
 import type { ShareImage, TitleFormatToken } from '../../data/settings-types';
@@ -201,7 +201,23 @@ const SocialPreviewsCard: FC< Props > = props => {
 				<Stack direction="column" gap="xl">
 					{ paused && <PausedNote /> }
 					{ onImageChange && (
-						<ShareImageField
+						<ImageField
+							title={ __( 'Default share image', 'jetpack-seo' ) }
+							label={
+								<Text variant="heading-md" render={ <h3 /> }>
+									{ __( 'Default share image', 'jetpack-seo' ) }
+								</Text>
+							}
+							description={
+								<Text variant="body-md" render={ <p /> }>
+									{ __(
+										'Used when a page has no content-specific share image. This image will be public when used in a share.',
+										'jetpack-seo'
+									) }
+								</Text>
+							}
+							previewAlt={ __( 'Current default share image', 'jetpack-seo' ) }
+							previewWidth={ 300 }
 							image={ defaultImage }
 							onChange={ onImageChange }
 							disabled={ disabled }

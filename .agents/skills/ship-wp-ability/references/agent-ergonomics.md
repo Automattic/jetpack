@@ -20,8 +20,8 @@ Wrap the agent's *intent*, not the *REST controller*.
 
 > *"Write as if explaining to a new team member, making implicit context explicit."*
 
-- Bad: `'description' => __( 'Activate a module.', ... )`.
-- Good: `'description' => __( 'Activate a Jetpack module by slug. Returns { slug, active, changed }. Idempotent — already-active modules return changed=false. Requires a Jetpack connection; modules that require a paid plan will fail with jetpack_modules_activate_failed and should be retried only after the plan is upgraded.', ... )`.
+- Bad: `'description' => 'Activate a module.'`.
+- Good: `'description' => 'Activate a Jetpack module by slug. Returns { slug, active, changed }. Idempotent — already-active modules return changed=false. Requires a Jetpack connection; modules that require a paid plan will fail with jetpack_modules_activate_failed and should be retried only after the plan is upgraded.'`.
 
 Include:
 - **Return shape** in words (fields, types, when empty).
@@ -29,6 +29,8 @@ Include:
 - **Required preconditions** (connection, plan, capability, setting).
 - **Relationship hints** — what other abilities are typically called before or after.
 - **Vocabulary definitions** — if the ability uses a term of art (`slug`, `feature tag`, `response status`), define it inline the first time.
+- **Only what the code does.** For each thing the description promises, find the line that does it, including filter defaults and early returns, and name the exceptions. Agents repeat these claims to users. A Copy Post review caught "categories, tags and other terms" when posts and pages skip custom taxonomies.
+- **The user's words.** Lead with the verbs and synonyms a user would type ("Copy, or duplicate, …"). On the WordPress.com MCP, agents find a site's abilities by searching, and generic tools such as post create compete with yours, so say what yours does that they can't.
 
 Descriptions are what the agent reads at decision time. The agent has no docs.
 
@@ -59,7 +61,7 @@ When there's genuine demand for both concise and detailed output, expose the cho
     'type'        => 'string',
     'enum'        => array( 'concise', 'detailed' ),
     'default'     => 'concise',
-    'description' => __( 'concise returns slug, name, active. detailed adds plan requirements, feature tags, connection state.', 'jetpack' ),
+    'description' => 'concise returns slug, name, active. detailed adds plan requirements, feature tags, connection state.',
 ),
 ```
 
@@ -84,6 +86,7 @@ For modules specifically (~30 items), full lists are fine today. For Forms respo
 
 - **Code** uses the shared vocabulary (`<plugin>_missing_<field>`, `<plugin>_invalid_<field>`, `<plugin>_not_initialized`, `<plugin>_<resource>_data_unavailable`) — see `wp-abilities-api/references/error-code-vocabulary.md`.
 - **Message** tells the agent *what to do next*. Not `"Invalid input."` → `"Unknown Jetpack module slug. Call jetpack-modules/get-modules to enumerate available slugs."` Note the cross-ability hint.
+- **HTTP status** in the error data: `array( 'status' => 404 )` for an unknown ID, `400` for input the ability can't handle, `403` for a refusal inside the callback. Without one, the REST `run` endpoint answers 500, which tells the agent the server broke. Messages stay translated; only descriptions are plain English.
 - **Never return stack traces or PHP warnings** — they're noise that crowds out actionable signal.
 - **For transient failures** (network, rate limit, plan-upgrade-in-progress), say so — agents can retry with backoff when they know it's transient.
 
@@ -101,11 +104,13 @@ For modules specifically (~30 items), full lists are fine today. For Forms respo
 ## Checklist before you finalize each ability
 
 - [ ] The description reads like onboarding docs for a new engineer — return shape, idempotency, preconditions, related abilities.
+- [ ] Every claim in the description matches the code, exceptions included, and it uses the words a user would type.
 - [ ] Parameter names are semantic within the namespace and unambiguous across abilities.
 - [ ] `additionalProperties: false` on the input schema.
 - [ ] Output is high-signal — every field answers a question the agent will ask.
 - [ ] Identifiers are human-readable (slug, name) over opaque (UUID, numeric DB id) where both are stable.
 - [ ] Lists paginate by default or are provably bounded forever.
 - [ ] Error codes follow the shared vocabulary and error messages tell the agent what to do next, not just what went wrong.
+- [ ] Each `WP_Error` carries an HTTP `status`.
 - [ ] No REST controller response shape leaks through unadapted.
 - [ ] The ability wraps the agent's intent, not an underlying API method.

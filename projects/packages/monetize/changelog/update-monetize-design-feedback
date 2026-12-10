@@ -1,4 +1,0 @@
-Significance: patch
-Type: changed
-
-Use a 1120px column on every tab but Settings, turn ads on and off from the Ads tab, and tidy the Stripe, payment plan, ads and Overview layouts based on design feedback.
