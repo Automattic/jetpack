@@ -1,4 +1,3 @@
-import { InnerBlocks, useBlockProps } from '@wordpress/block-editor';
 import { store as coreStore } from '@wordpress/core-data';
 import { select } from '@wordpress/data';
 import { decodeEntities } from '@wordpress/html-entities';
@@ -10,6 +9,7 @@ import blockMetadata from './block.json';
 import deprecated from './deprecated.jsx';
 import edit from './edit.tsx';
 import { icon } from './icon.jsx';
+import save from './save.jsx';
 import transforms from './transforms.js';
 import { DEFAULT_FORM_LABEL, extractTitleText, formatFormLabel } from './util/form-label.js';
 import variations from './variations.jsx';
@@ -71,21 +71,7 @@ export const settings = {
 		'jetpack/form-class-name': 'className',
 	},
 	edit,
-	save: ( { attributes } ) => {
-		// For synced forms (with ref attribute), don't save innerBlocks
-		// The actual form content is stored in the jetpack_form post
-		if ( attributes.ref ) {
-			return null;
-		}
-
-		// For inline forms, save the full block with innerBlocks
-		const blockProps = useBlockProps.save();
-		return (
-			<div { ...blockProps }>
-				<InnerBlocks.Content />
-			</div>
-		);
-	},
+	save,
 	example: {
 		innerBlocks: [
 			{

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Forms: Stop loading the full Forms editor in the block editor while the Forms feature is off.

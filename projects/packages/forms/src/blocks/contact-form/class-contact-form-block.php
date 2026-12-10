@@ -117,6 +117,12 @@ class Contact_Form_Block {
 		add_filter( 'jetpack_block_editor_feature_flags', array( __CLASS__, 'register_feature' ) );
 		add_filter( 'pre_render_block', array( __CLASS__, 'pre_render_contact_form' ), 10, 3 );
 
+		if ( ! self::is_module_active() ) {
+			// Admins only see the "Activate Forms" placeholder, so skip the full Forms editor.
+			add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'load_inactive_editor_script' ), 9 );
+			return;
+		}
+
 		add_filter( 'block_editor_rest_api_preload_paths', array( __CLASS__, 'preload_endpoints' ) );
 
 		// Load scripts for the editing interface
@@ -1165,6 +1171,32 @@ class Contact_Form_Block {
 	}
 
 	/**
+	 * Loads the placeholder-only Form block used while the Forms module is off.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function load_inactive_editor_script() {
+		if ( ! self::can_manage_block() ) {
+			return;
+		}
+
+		// The Blocks module's editor script registers the Form block's category.
+		$dependencies = ( new Modules() )->is_active( 'blocks' ) ? array( 'jetpack-blocks-editor' ) : array();
+
+		Assets::register_script(
+			'jp-forms-blocks-inactive',
+			'../../../dist/blocks/editor-inactive.js',
+			__FILE__,
+			array(
+				'dependencies' => $dependencies,
+				'in_footer'    => true,
+				'textdomain'   => 'jetpack-forms',
+				'enqueue'      => true,
+			)
+		);
+	}
+
+	/**
 	 * Conditionally loads the AI form generation integration script.
 	 *
 	 * This script is only loaded when:
@@ -1287,6 +1319,15 @@ class Contact_Form_Block {
 				'feature_flags'    => apply_filters( 'jetpack_block_editor_feature_flags', array() ),
 			)
 		);
+	}
+
+	/**
+	 * Whether the Forms (contact-form) module is on. Always true outside the Jetpack plugin.
+	 *
+	 * @return bool
+	 */
+	private static function is_module_active() {
+		return ! class_exists( 'Jetpack' ) || ( new Modules() )->is_active( 'contact-form' );
 	}
 
 	/**
