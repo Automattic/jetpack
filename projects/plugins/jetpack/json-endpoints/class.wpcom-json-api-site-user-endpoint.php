@@ -221,15 +221,8 @@ class WPCOM_JSON_API_Site_User_Endpoint extends WPCOM_JSON_API_Endpoint {
 		}
 
 		if ( ! $is_wpcom ) {
-			if ( isset( $input['roles'] ) && ! current_user_can( 'promote_user', $user_id ) ) {
+			if ( isset( $input['roles'] ) && ! current_user_can( 'promote_user', (int) $user_id ) ) {
 				return new WP_Error( 'unauthorized', 'You cannot change the role of this user', 403 );
-			}
-
-			// Site admins on multisite can change roles, but only network admins can edit other users.
-			$name_fields  = array( 'first_name', 'last_name', 'display_name', 'name' );
-			$changes_name = (bool) array_intersect( $name_fields, array_keys( (array) $input ) );
-			if ( ( $changes_name || ! is_multisite() ) && ! current_user_can( 'edit_user', $user_id ) ) {
-				return new WP_Error( 'unauthorized', 'You cannot edit this user', 403 );
 			}
 
 			foreach ( $input as $key => $value ) {
@@ -247,6 +240,11 @@ class WPCOM_JSON_API_Site_User_Endpoint extends WPCOM_JSON_API_Endpoint {
 						$user['display_name'] = $value;
 						break;
 				}
+			}
+
+			// At this point, $user holds only the ID and any name changes.
+			if ( count( $user ) > 1 && ! current_user_can( 'edit_user', (int) $user_id ) ) {
+				return new WP_Error( 'unauthorized', 'You cannot edit this user', 403 );
 			}
 		}
 
