@@ -21,9 +21,10 @@ import {
 	FloatingIllustration,
 } from './placement-illustrations';
 import PlacementPreviewLink from './placement-preview-link';
+import { RULES_SETTING_BY_PLACEMENT } from './placement-rules';
 import PlacementRulesDialog from './placement-rules-dialog';
 import { useRuleTaxonomies } from './term-rules-field';
-import type { RulesPlacement, SubscribeFormRules } from './placement-rules';
+import type { RulesPlacement, RulesSetting, SubscribeFormRules } from './placement-rules';
 import type { NewsletterSettings } from '../types';
 import type { JSX, MouseEvent, ReactNode } from 'react';
 
@@ -41,8 +42,6 @@ const PLACEMENT_SLUG_BY_KEY: Record< string, string > = {
 	jetpack_subscribe_floating_button_enabled: 'floating_button',
 };
 
-type RulesSetting = 'jetpack_subscribe_overlay_rules' | 'jetpack_subscribe_floating_button_rules';
-
 // The forms with an "Edit rules" link, and the setting that holds their rules.
 const RULES_BY_KEY: Record< string, { placement: RulesPlacement; setting: RulesSetting } > = {
 	jetpack_subscribe_overlay_enabled: {
@@ -53,11 +52,6 @@ const RULES_BY_KEY: Record< string, { placement: RulesPlacement; setting: RulesS
 		placement: 'floating_button',
 		setting: 'jetpack_subscribe_floating_button_rules',
 	},
-};
-
-const RULES_SETTING_BY_PLACEMENT: Record< RulesPlacement, RulesSetting > = {
-	overlay: 'jetpack_subscribe_overlay_rules',
-	floating_button: 'jetpack_subscribe_floating_button_rules',
 };
 
 // The Action Bar is a WordPress.com Simple feature, so its documentation only

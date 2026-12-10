@@ -16,5 +16,10 @@
 			event => event.target.closest( 'button, a' ) && formRules.recordClicked(),
 			true
 		);
+
+		// The Subscribe block fires this once it has opened the subscribe step for the entered email.
+		button
+			.querySelector( 'form' )
+			?.addEventListener( 'subscription-modal-loaded', () => formRules.recordSubscribed() );
 	}
 } )();
