@@ -396,6 +396,28 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The script opens WordPress.com's modal before the move only with the settings WordPress.com gives.
+	 */
+	public function test_the_script_gets_the_modal_settings_from_the_filter() {
+		$handle = 'jetpack-mu-wpcom-wpcom-marketplace-included-install';
+
+		wpcom_marketplace_card_assets();
+		$this->assertStringContainsString( '"move":null', (string) wp_scripts()->get_data( $handle, 'data' ) );
+
+		$move = static function () {
+			return array(
+				'blogId'    => 123,
+				'showModal' => true,
+			);
+		};
+		add_filter( 'wpcom_marketplace_transfer_modal', $move );
+		wpcom_marketplace_card_assets();
+		remove_filter( 'wpcom_marketplace_transfer_modal', $move );
+
+		$this->assertStringContainsString( '"move":{"blogId":123,"showModal":true}', (string) wp_scripts()->get_data( $handle, 'data' ) );
+	}
+
+	/**
 	 * An installed plugin's strip keeps core's right column but drops the price, as Calypso does.
 	 */
 	public function test_an_installed_plugins_strip_is_empty() {

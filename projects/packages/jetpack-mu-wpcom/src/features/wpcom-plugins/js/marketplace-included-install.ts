@@ -1,9 +1,16 @@
 import apiFetch from '@wordpress/api-fetch';
-import { RESUME_PARAM, bindIncludedInstall, type Strings } from './included-install.ts';
+import {
+	RESUME_PARAM,
+	bindIncludedInstall,
+	type Move,
+	type Strings,
+	type TransferModal,
+} from './included-install.ts';
 
 declare global {
 	interface Window {
-		wpcomMarketplaceIncluded?: { atomicTabUrl: string; strings: Strings };
+		wpcomMarketplaceIncluded?: { atomicTabUrl: string; move: Move | null; strings: Strings };
+		wpcomTransferModal?: TransferModal;
 	}
 }
 
@@ -23,6 +30,11 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			now: () => Date.now(),
 			atomicTabUrl: config.atomicTabUrl,
 			strings: config.strings,
+			move: config.move,
+			// Read at the click: WordPress.com's script can load after this one.
+			get modal() {
+				return window.wpcomTransferModal;
+			},
 		},
 		{
 			reload: () => window.location.reload(),

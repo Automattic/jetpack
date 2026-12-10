@@ -4,7 +4,9 @@ import {
 	POLL_INTERVAL,
 	bindIncludedInstall,
 	installIncluded,
+	installThroughModal,
 	type Deps,
+	type Move,
 } from './included-install.ts';
 
 const strings = {
@@ -14,6 +16,7 @@ const strings = {
 	reload: 'Reload later',
 	transferFailed: 'Transfer failed',
 	transferSlow: 'Transfer slow',
+	progressTitle: 'Installing plugin',
 };
 
 const ATOMIC_TAB_URL = 'https://example.org/wp-admin/plugin-install.php?tab=wpcom-marketplace';
@@ -262,15 +265,133 @@ describe( 'installIncluded', () => {
 	} );
 } );
 
+type PerPage = {
+	blogId: number;
+	activating: string;
+	initiate: () => Promise< { transfer_id?: number } >;
+	afterTransfer: () => Promise< never >;
+};
+
+/**
+ * WordPress.com's modal, recording the settings it is opened or started with.
+ *
+ * @param ownInitiate - Whether it lets the page send the request that starts the move.
+ * @return The modal and what it was given.
+ */
+function fakeModal( ownInitiate = true ) {
+	const opened: PerPage[] = [];
+	const started: PerPage[] = [];
+
+	return {
+		opened,
+		started,
+		modal: {
+			open: ( perPage: object ) => void opened.push( perPage as PerPage ),
+			start: ( perPage: object ) => void started.push( perPage as PerPage ),
+			ownInitiate,
+		},
+	};
+}
+
+const move: Move = { blogId: 123, showModal: true };
+
+describe( 'installThroughModal', () => {
+	/**
+	 * The modal's settings for one product, and what the page was told to do.
+	 *
+	 * @param answer   - Answers each request, or throws to reject it.
+	 * @param settings - The site's settings for the modal.
+	 * @return The modal's record, page actions and requests.
+	 */
+	function through( answer: ( request: Request ) => unknown, settings: Move = move ) {
+		const { deps, requests, posts } = fakes( answer );
+		const { modal, opened, started } = fakeModal();
+		const actions: string[] = [];
+
+		installThroughModal(
+			'woocommerce-bookings',
+			deps,
+			{ reload: () => actions.push( 'reload' ), assign: url => actions.push( url ) },
+			modal,
+			settings
+		);
+
+		return { opened, started, actions, requests, posts };
+	}
+
+	it( 'opens the modal with the site settings, and sends nothing until the modal starts the move', async () => {
+		const { opened, started, requests, posts } = through( () => ( {
+			status: 'transferring',
+			transfer_id: 7,
+		} ) );
+
+		assert.equal( opened.length, 1 );
+		assert.equal( started.length, 0 );
+		assert.equal( opened[ 0 ].blogId, 123 );
+		assert.equal( opened[ 0 ].activating, 'Installing plugin' );
+		assert.deepEqual( requests, [] );
+
+		assert.deepEqual( await opened[ 0 ].initiate(), { transfer_id: 7 } );
+		assert.deepEqual( posts(), [
+			{ path: '/wpcom/v2/woo-bundle-extensions/woocommerce-bookings', method: 'POST' },
+		] );
+	} );
+
+	it( 'starts the move without the modal when there is nothing to warn about', () => {
+		const { opened, started } = through( () => ( {} ), { blogId: 123, showModal: false } );
+
+		assert.equal( opened.length, 0 );
+		assert.equal( started.length, 1 );
+	} );
+
+	it( 'goes to the tab on the moved site, naming the product, once the move is done', () => {
+		const { opened, actions } = through( () => ( {} ) );
+
+		opened[ 0 ].afterTransfer();
+
+		assert.deepEqual( actions, [ RESUME_URL ] );
+	} );
+
+	it( 'rejects with the error code when the request fails, so the modal shows its failure screen', async () => {
+		const { opened, actions } = through( () => {
+			throw { code: 'woo_bundle_transfer_blocked', message: 'Blocked.' };
+		} );
+
+		await assert.rejects( opened[ 0 ].initiate(), {
+			message: 'Blocked.',
+			error: 'woo_bundle_transfer_blocked',
+		} );
+		assert.deepEqual( actions, [] );
+	} );
+
+	it( 'goes to the moved site when the site was already moved in another tab', () => {
+		const { opened, actions } = through( () => ( { status: 'in_progress' } ) );
+
+		opened[ 0 ].initiate();
+
+		return new Promise< void >( resolve =>
+			setImmediate( () => {
+				assert.deepEqual( actions, [ RESUME_URL ] );
+				resolve();
+			} )
+		);
+	} );
+} );
+
 describe( 'bindIncludedInstall', () => {
 	/**
 	 * A card with an Install button, in a results form, recording what the page is told to do.
 	 *
 	 * @param answer     - Answers each request.
 	 * @param resumeSlug - The product the page was told to wait for, if any.
+	 * @param extra      - Dependencies only some sites have, such as the modal.
 	 * @return The button, the message line, page actions, requests, a way to click, and the wait the page started.
 	 */
-	function page( answer: ( request: Request, now: number ) => unknown, resumeSlug = '' ) {
+	function page(
+		answer: ( request: Request, now: number ) => unknown,
+		resumeSlug = '',
+		extra: Partial< Deps > = {}
+	) {
 		type OnClick = ( event: { target: unknown } ) => Promise< void >;
 
 		let onClick: OnClick | undefined;
@@ -320,7 +441,7 @@ describe( 'bindIncludedInstall', () => {
 		const { deps, requests, posts } = fakes( answer );
 		const resumed = bindIncludedInstall(
 			root,
-			deps,
+			{ ...deps, ...extra },
 			{
 				reload: () => actions.push( 'reload' ),
 				assign: url => actions.push( url ),
@@ -421,6 +542,30 @@ describe( 'bindIncludedInstall', () => {
 
 		assert.equal( line.textContent, 'Reload later' );
 		assert.equal( button.disabled, true );
+		assert.equal( posts().length, 1 );
+	} );
+
+	it( 'opens the modal on a Simple site, and leaves the button alone', async () => {
+		const { modal, opened } = fakeModal();
+		const { button, requests, click } = page( () => ( { status: 'transferring' } ), '', {
+			move,
+			modal,
+		} );
+
+		await click();
+
+		assert.equal( opened.length, 1 );
+		assert.deepEqual( requests, [] );
+		assert.equal( button.disabled, false );
+	} );
+
+	it( 'starts the move at once when the modal cannot take the request of the page', async () => {
+		const { modal, opened } = fakeModal( false );
+		const { posts, click } = page( () => ( { status: 'installed' } ), '', { move, modal } );
+
+		await click();
+
+		assert.equal( opened.length, 0 );
 		assert.equal( posts().length, 1 );
 	} );
 

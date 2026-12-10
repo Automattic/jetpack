@@ -11,6 +11,18 @@ export type Strings = {
 	reload: string;
 	transferFailed: string;
 	transferSlow: string;
+	progressTitle: string;
+};
+
+// What WordPress.com's "One more step" modal needs to follow the move of this site. WordPress.com supplies it.
+export type Move = { blogId: number; showModal: boolean; [ key: string ]: unknown };
+
+// window.wpcomTransferModal on a Simple site. It says what the move to Atomic changes, then shows its progress.
+export type TransferModal = {
+	open: ( perPage: object ) => void;
+	start: ( perPage: object ) => void;
+	// Whether it lets the page send the request that starts the move. An older one would start a move that installs nothing.
+	ownInitiate?: boolean;
 };
 
 export type Deps = {
@@ -19,6 +31,8 @@ export type Deps = {
 	now: () => number;
 	atomicTabUrl: string;
 	strings: Strings;
+	move?: Move | null;
+	modal?: TransferModal;
 };
 
 export type Outcome =
@@ -48,6 +62,37 @@ function messageOf( error: unknown ): string {
 	const message = ( error as { message?: unknown } | null )?.message;
 
 	return typeof message === 'string' ? message : '';
+}
+
+/**
+ * The tab on the moved site, told which product WordPress.com is still installing.
+ *
+ * @param slug - Plugin slug.
+ * @param deps - Fetch, timers and strings.
+ * @return URL.
+ */
+function resumeUrl( slug: string, deps: Deps ): string {
+	const url = new URL( deps.atomicTabUrl );
+	url.searchParams.set( RESUME_PARAM, slug );
+
+	return url.toString();
+}
+
+/**
+ * Asks WordPress.com to install a product, which on a Simple site starts the move to Atomic.
+ *
+ * @param slug - Plugin slug.
+ * @param deps - Fetch, timers and strings.
+ * @return The response. Rejects as apiFetch does.
+ */
+function requestInstall(
+	slug: string,
+	deps: Deps
+): Promise< { status?: string; transfer_id?: number } | null > {
+	return deps.apiFetch( {
+		path: `/wpcom/v2/woo-bundle-extensions/${ encodeURIComponent( slug ) }`,
+		method: 'POST',
+	} ) as Promise< { status?: string; transfer_id?: number } | null >;
 }
 
 /**
@@ -107,10 +152,7 @@ export async function pollTransfer( slug: string, deps: Deps ): Promise< Outcome
 			const id = transfer?.atomic_transfer_id;
 
 			if ( TRANSFER_DONE.includes( status ) ) {
-				const url = new URL( deps.atomicTabUrl );
-				url.searchParams.set( RESUME_PARAM, slug );
-
-				return { kind: 'navigate', url: url.toString() };
+				return { kind: 'navigate', url: resumeUrl( slug, deps ) };
 			}
 			if ( TRANSFER_RUNNING.includes( status ) ) {
 				runningId = id;
@@ -149,10 +191,7 @@ export async function installIncluded(
 	let response: { status?: string } | null;
 
 	try {
-		response = ( await deps.apiFetch( {
-			path: `/wpcom/v2/woo-bundle-extensions/${ encodeURIComponent( slug ) }`,
-			method: 'POST',
-		} ) ) as { status?: string } | null;
+		response = await requestInstall( slug, deps );
 	} catch ( error ) {
 		return { kind: 'message', text: messageOf( error ) || deps.strings.error, retry: true };
 	}
@@ -174,6 +213,70 @@ type Page = {
 	reload: () => void;
 	assign: ( url: string ) => void;
 };
+
+/**
+ * Installs a product on a Simple site through the modal, which warns before the move and then follows it.
+ *
+ * Nothing is sent until the modal starts the move: closing it leaves the site as it was.
+ *
+ * @param slug  - Plugin slug.
+ * @param deps  - Fetch, timers and strings.
+ * @param page  - Reloads or leaves the page.
+ * @param modal - WordPress.com's modal.
+ * @param move  - Its settings for this site.
+ */
+export function installThroughModal(
+	slug: string,
+	deps: Deps,
+	page: Page,
+	modal: TransferModal,
+	move: Move
+) {
+	// The modal's progress screen stays up until the browser has left the page.
+	const leave = ( url: string ) => {
+		page.assign( url );
+
+		return new Promise< never >( () => undefined );
+	};
+
+	const perPage = {
+		...move,
+		activating: deps.strings.progressTitle,
+		// In place of the modal's own request, which would start a move that installs nothing.
+		initiate: async () => {
+			let response;
+
+			try {
+				response = await requestInstall( slug, deps );
+			} catch ( error ) {
+				// The modal reads `error` for its Tracks event, then shows its own failure screen.
+				throw Object.assign( new Error( messageOf( error ) || deps.strings.error ), {
+					error: ( error as { code?: unknown } | null )?.code,
+				} );
+			}
+
+			switch ( response?.status ) {
+				case 'transferring':
+					return { transfer_id: response.transfer_id };
+				// The site moved since this page loaded, in another tab.
+				case 'installed':
+					return leave( deps.atomicTabUrl );
+				case 'in_progress':
+					return leave( resumeUrl( slug, deps ) );
+				default:
+					throw new Error( deps.strings.error );
+			}
+		},
+		// The transfer is done before WordPress.com queues the install. The tab on the moved site waits for it.
+		afterTransfer: () => leave( resumeUrl( slug, deps ) ),
+	};
+
+	if ( move.showModal ) {
+		modal.open( perPage );
+	} else {
+		modal.start( perPage );
+	}
+}
 
 /**
  * Shows a line on the card, under its buttons.
@@ -275,6 +378,11 @@ export function bindIncludedInstall(
 		const slug = button?.dataset.wpcomMarketplaceSlug;
 
 		if ( ! button || ! slug || button.disabled || busy.has( slug ) ) {
+			return;
+		}
+
+		if ( deps.move && deps.modal?.ownInitiate ) {
+			installThroughModal( slug, deps, page, deps.modal, deps.move );
 			return;
 		}
 

@@ -445,6 +445,18 @@ function wpcom_marketplace_card_assets() {
 	 */
 	$atomic_admin_url = (string) apply_filters( 'wpcom_marketplace_atomic_admin_url', site_url( 'wp-admin/', 'admin' ) );
 
+	/**
+	 * Filters the settings of the "One more step" modal, which WordPress.com shows before it moves a Simple site to Atomic.
+	 *
+	 * With them, an included product's Install button starts the move through that modal. Without
+	 * them, it starts the move at once.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array|null $move Settings for window.wpcomTransferModal, with `blogId` and `showModal`. Null for no modal.
+	 */
+	$move = apply_filters( 'wpcom_marketplace_transfer_modal', null );
+
 	// An included product's Install button can show up in any search, not only on the tab.
 	$handle = jetpack_mu_wpcom_enqueue_assets( 'wpcom-marketplace-included-install', array( 'js' ) );
 	wp_localize_script(
@@ -453,6 +465,7 @@ function wpcom_marketplace_card_assets() {
 		array(
 			// Not admin_url(): Simple rewrites this page's admin URLs to its own screen, and after the transfer the site has core's.
 			'atomicTabUrl' => add_query_arg( 'tab', WPCOM_MARKETPLACE_TAB, esc_url_raw( trailingslashit( $atomic_admin_url ) . 'plugin-install.php' ) ),
+			'move'         => is_array( $move ) ? $move : null,
 			'strings'      => array(
 				'installing'     => __( 'Installing…', 'jetpack-mu-wpcom' ),
 				'transferring'   => __( 'Setting up your site for this plugin. This can take a few minutes.', 'jetpack-mu-wpcom' ),
@@ -460,6 +473,7 @@ function wpcom_marketplace_card_assets() {
 				'reload'         => __( 'The plugin is still being installed. Reload the page in a minute to see it.', 'jetpack-mu-wpcom' ),
 				'transferFailed' => __( 'Your site could not be set up for this plugin. Please try again.', 'jetpack-mu-wpcom' ),
 				'transferSlow'   => __( 'This is taking longer than expected. Check your Plugins page in a few minutes.', 'jetpack-mu-wpcom' ),
+				'progressTitle'  => __( 'Installing plugin', 'jetpack-mu-wpcom' ),
 			),
 		)
 	);
