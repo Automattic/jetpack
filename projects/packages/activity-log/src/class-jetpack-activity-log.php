@@ -13,6 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 use Automattic\Jetpack\Activity_Log\Initial_State as Activity_Log_Initial_State;
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
+use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Modules;
@@ -114,6 +115,13 @@ class Jetpack_Activity_Log {
 	private static $jitm_opt_out_screen_id = null;
 
 	/**
+	 * Whether activate_standalone_default() has run in this request.
+	 *
+	 * @var bool
+	 */
+	private static $standalone_default_attempted = false;
+
+	/**
 	 * Entry point. Idempotent: safe to call from multiple bootstraps.
 	 *
 	 * Bootstraps only while the `activity-log` module is on, so the toggle
@@ -135,6 +143,10 @@ class Jetpack_Activity_Log {
 		add_action( 'admin_menu', array( __CLASS__, 'add_wp_admin_submenu' ) );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_rest_routes' ) );
 		add_filter( 'jetpack_package_versions', array( Package_Version::class, 'send_package_version_to_tracker' ) );
+
+		if ( class_exists( Admin_Shell::class ) ) {
+			add_filter( 'jetpack_admin_shell_members', array( __CLASS__, 'add_admin_shell_member' ) );
+		}
 
 		/**
 		 * Fires once the Jetpack Activity Log package has wired its hooks.
@@ -197,6 +209,12 @@ class Jetpack_Activity_Log {
 	 * @return void
 	 */
 	public static function activate_standalone_default() {
+		// initialize() calls back into here, so the option alone cannot stop the cycle if it fails to read back.
+		if ( self::$standalone_default_attempted ) {
+			return;
+		}
+		self::$standalone_default_attempted = true;
+
 		if ( class_exists( 'Jetpack' ) || Jetpack_Options::get_option( self::DEFAULT_ACTIVATED_OPTION ) ) {
 			return;
 		}
@@ -205,7 +223,6 @@ class Jetpack_Activity_Log {
 			return;
 		}
 
-		// Record before re-entering initialize(), which calls back into here.
 		Jetpack_Options::update_option( self::DEFAULT_ACTIVATED_OPTION, true );
 
 		// initialize() ran before this and found the module off, so wire up now
@@ -262,7 +279,10 @@ class Jetpack_Activity_Log {
 				'Activity Log',
 				'manage_options',
 				self::PAGE_SLUG,
-				$render_callback
+				$render_callback,
+				null,
+				// The admin shell reads this to check the module is still on each time the page is opened.
+				array( 'module' => 'activity-log' )
 			);
 		}
 
@@ -274,6 +294,48 @@ class Jetpack_Activity_Log {
 		self::opt_out_of_jitms( $page_suffix );
 
 		return $page_suffix;
+	}
+
+	/**
+	 * Register the Activity Log with the admin shell, which switches between Jetpack dashboards without a page load.
+	 *
+	 * @since 0.7.5
+	 *
+	 * @param array $members Shell members keyed by admin page slug.
+	 * @return array
+	 */
+	public static function add_admin_shell_member( $members ) {
+		if ( ! self::is_available() || ! file_exists( dirname( __DIR__ ) . '/build/build.php' ) ) {
+			return $members;
+		}
+
+		$members[ self::PAGE_SLUG ] = array(
+			'build_prefix' => 'jetpack_activity_log',
+			'build_page'   => self::WP_BUILD_PAGE_SLUG,
+			'init_modules' => array( '@jetpack-activity-log/init' ),
+			/** "Activity Log" is a product name, do not translate. */
+			'title'        => 'Activity Log',
+			'header'       => array(
+				'title'    => __( 'Activity Log', 'jetpack-activity-log' ),
+				'subtitle' => __( 'Every change made to your site, in one searchable timeline.', 'jetpack-activity-log' ),
+			),
+			'capability'   => 'manage_options',
+			'handles'      => array( self::DATA_SCRIPT_HANDLE, 'jetpack-script-data', 'jp-tracks', 'wp-jp-i18n-loader' ),
+			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
+		);
+		return $members;
+	}
+
+	/**
+	 * Ready the Activity Log routes and page data while another dashboard's page is open, without the screen ID alias.
+	 *
+	 * @since 0.7.5
+	 *
+	 * @return void
+	 */
+	public static function load_as_admin_shell_guest() {
+		self::load_wp_build();
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_initial_state' ) );
 	}
 
 	/**
@@ -359,6 +421,13 @@ class Jetpack_Activity_Log {
 			array_merge(
 				WP_Build_Polyfills::SCRIPT_HANDLES,
 				WP_Build_Polyfills::MODULE_IDS
+			),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_activity_log',
+					'slug'   => self::WP_BUILD_PAGE_SLUG,
+				),
 			)
 		);
 	}

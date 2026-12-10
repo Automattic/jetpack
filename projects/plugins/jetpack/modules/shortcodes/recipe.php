@@ -107,7 +107,7 @@ class Jetpack_Recipes {
 			return;
 		}
 
-		wp_enqueue_style( 'jetpack-recipes-style', plugins_url( '/css/recipes.css', __FILE__ ), array(), '20130919' );
+		wp_enqueue_style( 'jetpack-recipes-style', plugins_url( '/css/recipes.css', __FILE__ ), array(), JETPACK__VERSION );
 		wp_style_add_data( 'jetpack-recipes-style', 'rtl', 'replace' );
 
 		// add $themecolors-defined styles.
@@ -129,7 +129,7 @@ class Jetpack_Recipes {
 			'jetpack-recipes-js',
 			Assets::get_file_url_for_environment( '_inc/build/shortcodes/js/recipes.min.js', 'modules/shortcodes/js/recipes.js' ),
 			array( 'jquery', 'jetpack-shortcode-deps' ),
-			'20131230',
+			'20261201',
 			false
 		);
 

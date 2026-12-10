@@ -198,6 +198,41 @@ describe( 'A backup finishing while the Overview is open', () => {
 		).toHaveLength( 1 );
 	} );
 
+	it.each( [
+		[ 'announces', 'not stopped', false, 1 ],
+		[ 'does not announce', 'stopped for storage', true, 0 ],
+	] )(
+		'%s that backups are failing when a run ends with no good backup on a site whose backups are %s',
+		async ( _, _site, stopped, times ) => {
+			// The `speak` mock keeps calls from earlier cases.
+			( speak as jest.Mock ).mockClear();
+			const answer = mockApiFetch.getMockImplementation()!;
+			mockApiFetch.mockImplementation( ( o: { path?: string } ) => {
+				if ( o?.path?.includes( '/site/backup/size' ) ) {
+					return Promise.resolve( { ok: true, backups_stopped: stopped, size: 96 } );
+				}
+				if ( o?.path?.includes( '/site/backup/policies' ) ) {
+					return Promise.resolve( { policies: { storage_limit_bytes: 100 } } );
+				}
+				return answer( o );
+			} );
+			render( <OverviewStage /> );
+			await expect(
+				screen.findByRole( 'heading', { name: 'Older backup complete' } )
+			).resolves.toBeInTheDocument();
+			await pollAndSettle();
+
+			backupRows = [ { ...FINISHED_BACKUP, discarded: '1' } ];
+			await pollAndSettle();
+			await pollAndSettle();
+
+			const trouble = 'We are having trouble backing up your site.';
+			expect(
+				( speak as jest.Mock ).mock.calls.filter( ( [ text ] ) => text === trouble )
+			).toHaveLength( times );
+		}
+	);
+
 	it( 'reports a run that failed behind an older backup, on screen and aloud', async () => {
 		const olderBackup = { ...FINISHED_BACKUP, id: '0', period: '1786644531' };
 		backupRows = [ RUNNING_BACKUP, olderBackup ];

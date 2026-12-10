@@ -6,10 +6,14 @@ test.describe( 'Auto refresh of speed scores', () => {
 		const page = await browser.newPage( playwrightConfig.use );
 		await boostUtils.resetEnvironment();
 		await boostUtils.connectIfNeeded( page );
-		await boostUtils.unMockSpeedScore();
+		await boostUtils.mockSpeedScore();
 
 		await boostUtils.deactivateBoostModule( [ 'critical_css', 'render_blocking_js' ] );
 		await page.close();
+	} );
+
+	test.afterAll( async ( { boostUtils } ) => {
+		await boostUtils.unMockSpeedScore();
 	} );
 
 	[ 'render_blocking_js' ].forEach( moduleSlug => {
@@ -67,7 +71,7 @@ test.describe( 'Auto refresh of speed scores', () => {
 
 		await test.step( 'Verify score refresh has not started within debounce window', async () => {
 			const scores = jetpackBoostPage.scoresCard();
-			await expect( scores.getByText( 'Calculating…' ) ).toBeHidden();
+			await expect( scores.getByText( 'Checking site speed…' ) ).toBeHidden();
 			await expect( scores.locator( '[aria-busy="true"]' ) ).toHaveCount( 0 );
 			await expect( scores.getByRole( 'region', { name: 'Overall', exact: true } ) ).toBeVisible();
 		} );

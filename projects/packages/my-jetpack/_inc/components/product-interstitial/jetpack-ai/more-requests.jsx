@@ -9,7 +9,6 @@ import {
 	H3,
 	getRedirectUrl,
 } from '@automattic/jetpack-components';
-import { getMyJetpackUrl } from '@automattic/jetpack-script-data';
 import { __ } from '@wordpress/i18n';
 import { ButtonLink } from '@wordpress/ui';
 import clsx from 'clsx';
@@ -20,6 +19,7 @@ import { useCallback } from 'react';
 import { assetUrl } from '../../../assets/url';
 import { MyJetpackRoutes } from '../../../constants';
 import useAnalytics from '../../../hooks/use-analytics';
+import { getMyJetpackRouteUrl } from '../../../utils/route-href';
 import GoBackLink from '../../go-back-link';
 import styles from './style.module.scss';
 
@@ -33,7 +33,7 @@ const jetpackAiImage = assetUrl( 'components/product-interstitial/assets/jetpack
  * @return {object}                       JetpackAIInterstitialMoreRequests react component.
  */
 export function JetpackAIInterstitialMoreRequests( { onClickGoBack = () => {} } ) {
-	const title = __( 'Do you need more requests for Jetpack AI Assistant?', 'jetpack-my-jetpack' );
+	const title = __( 'Do you need more requests for Jetpack AI?', 'jetpack-my-jetpack' );
 	const longDescription = __(
 		'Allow us to assist you in discovering the optimal plan tailored to your requirements, ensuring you can continue using the most advanced AI technology Jetpack has to offer.',
 		'jetpack-my-jetpack'
@@ -74,7 +74,7 @@ export function JetpackAIInterstitialMoreRequests( { onClickGoBack = () => {} } 
 										</ButtonLink>
 										<ButtonLink
 											variant="outline"
-											href={ getMyJetpackUrl( `#${ MyJetpackRoutes.Features }` ) }
+											href={ getMyJetpackRouteUrl( MyJetpackRoutes.Features ) }
 											onClick={ onClickGoBack }
 										>
 											{ __( 'Back', 'jetpack-my-jetpack' ) }

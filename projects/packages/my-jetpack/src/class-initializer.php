@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\My_Jetpack;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
+use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Assets;
 use Automattic\Jetpack\Boost_Speed_Score\Speed_Score;
 use Automattic\Jetpack\Boost_Speed_Score\Speed_Score_History;
@@ -18,6 +19,8 @@ use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authentication;
 use Automattic\Jetpack\Connection\REST_Jetpack_AI_JWT;
 use Automattic\Jetpack\Constants as Jetpack_Constants;
+use Automattic\Jetpack\CookieState;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\ExPlat;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\JITMS\JITM;
@@ -47,7 +50,7 @@ class Initializer {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '6.12.0';
+	const PACKAGE_VERSION = '6.23.3';
 
 	/**
 	 * Feature flag that swaps the single-screen onboarding takeover for the setup wizard.
@@ -74,6 +77,55 @@ class Initializer {
 	 * second admin does not need it again. Deliberately not autoloaded.
 	 */
 	const ONBOARDING_COMPLETED_OPTION = 'jetpack_my_jetpack_onboarding_completed';
+
+	/**
+	 * `from` the setup wizard sends when it registers the site.
+	 *
+	 * Same string as the wizard's connect link. That request is what switches
+	 * Jetpack's default modules on, before the features step has asked.
+	 */
+	const ONBOARDING_WIZARD_FROM = 'my_jetpack_onboarding';
+
+	/**
+	 * Default modules the wizard's connection holds back, so the features step decides them.
+	 *
+	 * The features step's rows, less SEO, which stays on with its switch, plus Blaze, which has no row.
+	 * Skipping or abandoning setup switches them on; every other default keeps Jetpack's normal behavior.
+	 *
+	 * @var string[]
+	 */
+	const ONBOARDING_HELD_BACK_MODULES = array(
+		'stats',
+		'contact-form',
+		'publicize',
+		'ai',
+		'subscriptions',
+		'monitor',
+		'blaze',
+	);
+
+	/**
+	 * Option listing the default modules the wizard's connection held back, for a skip to switch on.
+	 *
+	 * Cleared once the features step applies, and a module drops out once anything switches it. Not autoloaded.
+	 */
+	const ONBOARDING_HELD_MODULES_OPTION = 'jetpack_my_jetpack_onboarding_held_modules';
+
+	/**
+	 * Whether Jetpack is switching its default modules on for the setup wizard.
+	 *
+	 * A worker handles more than one request, so this cannot outlive the one that set it.
+	 *
+	 * @var bool
+	 */
+	private static $limit_onboarding_modules = false;
+
+	/**
+	 * Whether activate_held_modules() is switching modules, which must not count as the user's choice.
+	 *
+	 * @var bool
+	 */
+	private static $activating_held_modules = false;
 
 	/**
 	 * Handle for the classic script that carries the React initial state.
@@ -145,6 +197,18 @@ class Initializer {
 	public const MODULES_TO_FEATURES_FLAG = 'my-jetpack-modules-to-features';
 
 	/**
+	 * Feature flag for consolidating settings in My Jetpack instead of the Settings screen.
+	 *
+	 * @var string
+	 */
+	public const SETTINGS_CONSOLIDATION_FLAG = 'my-jetpack-settings-consolidation';
+
+	/**
+	 * Modules whose Jetpack settings link opens in the Features panel. A subset of `moduleSettings` in `settings-panel/registry.ts`; see there for which modules stay out.
+	 */
+	public const SETTINGS_PANEL_MODULES = array( 'carousel', 'comments', 'infinite-scroll', 'markdown', 'post-by-email', 'related-posts' );
+
+	/**
 	 * Holds info/data about the site (from the /sites/%d endpoint)
 	 *
 	 * @var object
@@ -189,12 +253,17 @@ class Initializer {
 
 		// Answer "is this product on?" for admin menu registration.
 		Menu_Visibility::init();
+		Turned_Off_Page::init();
+
+		self::register_settings_panel_urls();
 
 		// Extend jetpack plugins action links.
 		Products::extend_plugins_action_links();
 
 		// Set up the REST authentication hooks.
 		Connection_Rest_Authentication::init();
+
+		Red_Bubble_Notifications::register_cache_invalidation();
 
 		if ( self::is_licensing_ui_enabled() ) {
 			Licensing::instance()->initialize();
@@ -213,7 +282,19 @@ class Initializer {
 
 		add_action( 'admin_menu', array( __CLASS__, 'add_my_jetpack_menu_item' ) );
 
+		if ( class_exists( Admin_Shell::class ) ) {
+			add_filter( 'jetpack_admin_shell_members', array( __CLASS__, 'add_admin_shell_member' ) );
+			// Standalone plugins reach admin-ui only through the admin menu, which admin-ajax never builds.
+			if ( method_exists( Admin_Shell::class, 'init' ) ) {
+				Admin_Shell::init();
+			}
+		}
+
 		add_action( 'admin_init', array( __CLASS__, 'setup_historically_active_jetpack_modules_sync' ) );
+
+		// Not on admin_init: modules are usually toggled over REST, where admin_init never fires.
+		add_action( 'jetpack_activate_module', array( Historically_Active_Modules::class, 'expire_refresh' ) );
+		add_action( 'jetpack_deactivate_module', array( Historically_Active_Modules::class, 'expire_refresh' ) );
 
 		// Nothing else gets to talk over the takeover. See both methods for why it
 		// takes two hooks rather than one.
@@ -229,8 +310,22 @@ class Initializer {
 		// Sets up JITMS.
 		JITM::configure();
 
-		// Add "Jetpack Manage" menu item.
+		// Track whether the user is an agency, for the Automattic for Agencies banner.
 		Jetpack_Manage::init();
+
+		// Get started registers the site, which usually switches on Jetpack's whole default list.
+		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'note_onboarding_registration' ), 10, 3 );
+		// After Jetpack's own default-module filters, the last of which runs at 99.
+		add_filter( 'jetpack_get_default_modules', array( __CLASS__, 'limit_onboarding_default_modules' ), 100 );
+		// Either side of Jetpack's handler at 10, which switches on the account modules registration left off.
+		add_action( 'jetpack_authorize_ending_authorized', array( __CLASS__, 'note_onboarding_authorize' ), 9 );
+		add_action( 'jetpack_authorize_ending_authorized', array( __CLASS__, 'forget_onboarding_module_limit' ), 100 );
+		add_action( 'shutdown', array( __CLASS__, 'forget_onboarding_module_limit' ) );
+		// Any switch of a held-back module is a choice a later skip must not undo.
+		foreach ( array( 'jetpack_pre_activate_module', 'jetpack_pre_deactivate_module', 'jetpack_activate_module', 'jetpack_deactivate_module' ) as $hook ) {
+			add_action( $hook, array( __CLASS__, 'forget_held_module' ) );
+		}
+		add_action( 'jetpack_site_disconnected', array( __CLASS__, 'forget_held_modules' ) );
 
 		/**
 		 * Fires after the My Jetpack package is initialized
@@ -251,6 +346,15 @@ class Initializer {
 	 */
 	public static function use_local_module_options( $response, $handler, $request ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- WordPress REST filter signature.
 		if ( '/jetpack/v4/module/all' === $request->get_route() ) {
+			// Keep module activation editable when the standalone plugin is not running;
+			// a stale autoloaded VideoPress class can still attach its forcing filter.
+			if ( ! Jetpack_Constants::is_defined( 'JETPACK_VIDEOPRESS_ROOT_FILE' )
+				&& ! Products\Videopress::is_standalone_plugin_active()
+				&& remove_filter( 'jetpack_active_modules', array( \Automattic\Jetpack\VideoPress\Module_Control::class, 'add_videopress_to_array' ) )
+				&& class_exists( 'Jetpack_Modules_Overrides', false )
+			) {
+				\Jetpack_Modules_Overrides::instance()->clear_cache();
+			}
 			add_filter( 'default_option_monitor_receive_notifications', '__return_false' );
 			add_filter( 'default_option_post_by_email_address' . get_current_user_id(), '__return_false' );
 		}
@@ -349,15 +453,22 @@ class Initializer {
 	 * @return void
 	 */
 	public static function admin_init() {
+		// Read the Jetpack state before any output: reading it deletes its cookie.
+		if ( self::shows_settings_notices() ) {
+			( new CookieState() )->state();
+		}
+
 		if ( self::is_offline_features_enabled() ) {
 			if ( ! self::current_user_can_access_page() ) {
 				wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'jetpack-my-jetpack' ), 403 );
 			}
+			self::maybe_activate_abandoned_held_modules();
 			add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_scripts' ) );
 			return;
 		}
 
 		self::maybe_redirect_to_onboarding();
+		self::maybe_activate_abandoned_held_modules();
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- No nonce needed for redirect flow control
 		$step = isset( $_GET['step'] ) ? sanitize_text_field( wp_unslash( $_GET['step'] ) ) : '';
@@ -369,6 +480,8 @@ class Initializer {
 
 		self::$site_info = self::get_site_info();
 		add_filter( 'identity_crisis_container_id', array( static::class, 'get_idc_container_id' ) );
+		// The Safe Mode window shows the new screen itself.
+		add_filter( 'jetpack_identity_crisis_show_notice', '__return_false' );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_scripts' ) );
 	}
 
@@ -627,6 +740,11 @@ class Initializer {
 			return false;
 		}
 
+		// Its features step switches Jetpack modules, whose routes only the Jetpack plugin has.
+		if ( ! class_exists( 'Jetpack' ) ) {
+			return false;
+		}
+
 		// The wizard registers the site at its own first step, which writes the marker
 		// below, so asking again on the way back from WordPress.com would drop someone
 		// out of a run already under way.
@@ -658,19 +776,271 @@ class Initializer {
 	 *
 	 * @since 6.11.0
 	 *
-	 * @return array{exitUrl: string, dashboardUrl: string}|null
+	 * @return array{exitUrl: string, featuresUrl: string, dashboardUrl: string, runScope: string, seoPlugin: string|null, heldModules: string[]}|null
 	 */
 	public static function get_onboarding_wizard_state() {
 		if ( ! self::is_onboarding_wizard_enabled() ) {
 			return null;
 		}
 
+		/** This filter is documented in projects/packages/seo/src/class-seo-tools.php */
+		$seo_plugin = apply_filters( 'jetpack_seo_conflicting_plugin', null );
+		$held       = get_option( self::ONBOARDING_HELD_MODULES_OPTION, array() );
+
 		return array(
 			// Where skipping the wizard lands: the admin menu is hidden, so leaving is always one click.
 			'exitUrl'      => admin_url( 'admin.php?page=my-jetpack' ),
+			// Where finishing lands: Features, as a full page load so it leaves the takeover.
+			'featuresUrl'  => add_query_arg(
+				array(
+					'page' => 'my-jetpack',
+					'p'    => rawurlencode( '/features' ),
+				),
+				admin_url( 'admin.php' )
+			),
 			// Where leaving Jetpack altogether lands: wp-admin's own dashboard.
 			'dashboardUrl' => admin_url(),
+			// Keys the run in session storage, which subdirectory sites on one domain share.
+			'runScope'     => substr( md5( admin_url() . '|' . get_current_user_id() ), 0, 12 ),
+			// Jetpack's SEO switches itself off beside another SEO plugin, so the wizard leaves its row out.
+			'seoPlugin'    => is_string( $seo_plugin ) && '' !== trim( $seo_plugin ) ? trim( $seo_plugin ) : null,
+			// Untouched, these keep the state the user saw even if something switches them mid-run.
+			'heldModules'  => is_array( $held ) ? array_values( array_filter( $held, 'is_string' ) ) : array(),
 		);
+	}
+
+	/**
+	 * Remember a registration that came from the setup wizard.
+	 *
+	 * @since 6.22.0
+	 * @internal
+	 *
+	 * @param mixed            $result  Response to short-circuit with, or null.
+	 * @param \WP_REST_Server  $server  Server instance.
+	 * @param \WP_REST_Request $request Request used to generate the response.
+	 * @return mixed
+	 */
+	public static function note_onboarding_registration( $result, $server, $request ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- WordPress REST filter signature.
+		if ( ! $request instanceof \WP_REST_Request || '/jetpack/v4/connection/register' !== $request->get_route() ) {
+			return $result;
+		}
+
+		self::$limit_onboarding_modules = self::ONBOARDING_WIZARD_FROM === (string) $request->get_param( 'from' )
+			&& self::is_onboarding_wizard_enabled();
+
+		return $result;
+	}
+
+	/**
+	 * Remember an account connection that returns to the setup wizard.
+	 *
+	 * @since 6.22.0
+	 * @internal
+	 *
+	 * @param array|\ArrayAccess $data The authorize request: the browser's query, or WordPress.com's call.
+	 * @return void
+	 */
+	public static function note_onboarding_authorize( $data ) {
+		self::$limit_onboarding_modules = self::is_onboarding_return( $data ) && self::is_onboarding_wizard_enabled();
+	}
+
+	/**
+	 * Whether an authorize request sends the user back to the setup wizard.
+	 *
+	 * @since 6.22.0
+	 *
+	 * @param array|\ArrayAccess $data The authorize request.
+	 * @return bool
+	 */
+	private static function is_onboarding_return( $data ) {
+		$returns = array();
+
+		// The browser's request carries the return address as `redirect`; WordPress.com's nests it in `redirect_uri`.
+		if ( isset( $data['redirect'] ) && is_string( $data['redirect'] ) ) {
+			$returns[] = $data['redirect'];
+		}
+
+		if ( isset( $data['redirect_uri'] ) && is_string( $data['redirect_uri'] ) ) {
+			parse_str( (string) wp_parse_url( $data['redirect_uri'], PHP_URL_QUERY ), $outer );
+			if ( isset( $outer['redirect'] ) && is_string( $outer['redirect'] ) ) {
+				$returns[] = $outer['redirect'];
+			}
+		}
+
+		foreach ( $returns as $return ) {
+			// Decoded until it stops changing, since a hop can encode it once more.
+			for ( $hops = 0; $hops < 3; $hops++ ) {
+				$decoded = rawurldecode( $return );
+				if ( $decoded === $return ) {
+					break;
+				}
+				$return = $decoded;
+			}
+
+			parse_str( (string) wp_parse_url( $return, PHP_URL_QUERY ), $query );
+			if ( isset( $query['page'] ) && isset( $query['step'] ) && 'my-jetpack' === $query['page'] && 'onboarding' === $query['step'] ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Hold back the features step's modules while the setup wizard connects the site, and record them.
+	 *
+	 * @since 6.22.0
+	 * @internal
+	 *
+	 * @param array $modules Modules Jetpack would otherwise switch on.
+	 * @return array
+	 */
+	public static function limit_onboarding_default_modules( $modules ) {
+		if ( ! is_array( $modules ) || ! self::$limit_onboarding_modules ) {
+			return $modules;
+		}
+
+		$held = array_values( array_intersect( $modules, self::ONBOARDING_HELD_BACK_MODULES ) );
+		if ( $held ) {
+			$recorded = get_option( self::ONBOARDING_HELD_MODULES_OPTION, array() );
+			$recorded = is_array( $recorded ) ? $recorded : array();
+			update_option( self::ONBOARDING_HELD_MODULES_OPTION, array_values( array_unique( array_merge( $recorded, $held ) ) ), false );
+		}
+
+		return array_values( array_diff( $modules, self::ONBOARDING_HELD_BACK_MODULES ) );
+	}
+
+	/**
+	 * Switch on the default modules the wizard's connection held back, keeping any that fail for a retry.
+	 *
+	 * Read once and written once, so a request that exits mid-activation leaves the record whole.
+	 *
+	 * @since 6.22.0
+	 * @internal
+	 *
+	 * @return void
+	 */
+	public static function activate_held_modules() {
+		$held = get_option( self::ONBOARDING_HELD_MODULES_OPTION, array() );
+		if ( ! is_array( $held ) || ! $held ) {
+			self::forget_held_modules();
+			return;
+		}
+
+		$modules   = new Modules();
+		$available = $modules->get_available();
+		// Without the Jetpack plugin, the list is only what standalone plugins register.
+		$knows_all = class_exists( 'Jetpack' );
+		$failed    = array();
+
+		self::$activating_held_modules = true;
+		try {
+			foreach ( $held as $slug ) {
+				if ( ! is_string( $slug ) ) {
+					continue;
+				}
+
+				// A module Jetpack doesn't have can't be retried into existence, so it is dropped.
+				if ( ! in_array( $slug, $available, true ) ) {
+					if ( ! $knows_all ) {
+						$failed[] = $slug;
+					}
+					continue;
+				}
+
+				if ( ! $modules->activate( $slug, false, false ) ) {
+					$failed[] = $slug;
+				}
+			}
+		} finally {
+			self::$activating_held_modules = false;
+		}
+
+		if ( $failed ) {
+			update_option( self::ONBOARDING_HELD_MODULES_OPTION, $failed, false );
+		} else {
+			self::forget_held_modules();
+		}
+	}
+
+	/**
+	 * Treat landing on My Jetpack outside the wizard, with modules still held back, as a skip.
+	 *
+	 * @since 6.22.0
+	 * @internal
+	 *
+	 * @return void
+	 */
+	public static function maybe_activate_abandoned_held_modules() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only decides whether this is the wizard's own page.
+		$step = isset( $_GET['step'] ) ? sanitize_text_field( wp_unslash( $_GET['step'] ) ) : '';
+
+		if ( 'onboarding' === $step || ! get_option( self::ONBOARDING_HELD_MODULES_OPTION ) || ! current_user_can( 'jetpack_connect' ) ) {
+			return;
+		}
+
+		// With the Jetpack plugin off, the wizard's flag reads as off too; that is not the user leaving.
+		if ( ! class_exists( 'Jetpack' ) ) {
+			return;
+		}
+
+		// Someone who settled setup with the wizard still running left it on purpose; nothing was abandoned.
+		if ( self::is_onboarding_settled() && self::is_onboarding_wizard_enabled() ) {
+			return;
+		}
+
+		self::activate_held_modules();
+	}
+
+	/**
+	 * Drop one module from the held-back record once something switches it.
+	 *
+	 * @since 6.22.0
+	 * @internal
+	 *
+	 * @param string $module Module slug.
+	 * @return void
+	 */
+	public static function forget_held_module( $module ) {
+		if ( self::$activating_held_modules ) {
+			return;
+		}
+
+		$held = get_option( self::ONBOARDING_HELD_MODULES_OPTION, array() );
+		if ( ! is_array( $held ) || ! in_array( $module, $held, true ) ) {
+			return;
+		}
+
+		$held = array_values( array_diff( $held, array( $module ) ) );
+		if ( $held ) {
+			update_option( self::ONBOARDING_HELD_MODULES_OPTION, $held, false );
+		} else {
+			self::forget_held_modules();
+		}
+	}
+
+	/**
+	 * Forget the held-back record: the features step has applied, or the site has disconnected.
+	 *
+	 * @since 6.22.0
+	 * @internal
+	 *
+	 * @return void
+	 */
+	public static function forget_held_modules() {
+		delete_option( self::ONBOARDING_HELD_MODULES_OPTION );
+	}
+
+	/**
+	 * Give any later activation Jetpack's full defaults again.
+	 *
+	 * @since 6.22.0
+	 * @internal
+	 *
+	 * @return void
+	 */
+	public static function forget_onboarding_module_limit() {
+		self::$limit_onboarding_modules = false;
 	}
 
 	/**
@@ -826,8 +1196,69 @@ class Initializer {
 
 		WP_Build_Polyfills::register(
 			'my-jetpack',
+			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS ),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_my_jetpack',
+					'slug'   => self::WP_BUILD_PAGE_ID,
+				),
+			)
+		);
+	}
+
+	/**
+	 * Register My Jetpack with the admin shell, which switches between Jetpack dashboards without a page load.
+	 *
+	 * @since 6.18.0
+	 *
+	 * @param array $members Shell members keyed by admin page slug.
+	 * @return array
+	 */
+	public static function add_admin_shell_member( $members ) {
+		// A site that still needs onboarding is redirected to the takeover, which isn't a wp-build page.
+		if ( ! self::current_user_can_access_page() || ! file_exists( dirname( __DIR__ ) . '/build/build.php' ) || null !== self::get_onboarding_redirect_args_for_step( '' ) ) {
+			return $members;
+		}
+
+		$members['my-jetpack'] = array(
+			'build_prefix' => 'jetpack_my_jetpack',
+			'build_page'   => self::WP_BUILD_PAGE_ID,
+			'init_modules' => array( '@jetpack-my-jetpack/init' ),
+			'title'        => 'My Jetpack',
+			'header'       => array(
+				'title'    => 'Jetpack',
+				'subtitle' => '',
+			),
+			'capability'   => 'edit_posts',
+			'handles'      => array( 'my_jetpack_main_app', 'my_jetpack_ai_app', 'jetpack-script-data', 'jetpack-connection', 'my-jetpack-header-controls', 'wp-jp-i18n-loader' ),
+			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
+		);
+		return $members;
+	}
+
+	/**
+	 * Ready My Jetpack's routes and page data while another dashboard's page is open.
+	 *
+	 * Skips the screen ID alias: on another page it would make the generated enqueue boot a second app.
+	 *
+	 * @since 6.18.0
+	 *
+	 * @return void
+	 */
+	public static function load_as_admin_shell_guest() {
+		require_once dirname( __DIR__ ) . '/build/build.php';
+
+		if ( function_exists( 'jetpack_my_jetpack_register_script_modules' ) ) {
+			jetpack_my_jetpack_register_script_modules(); // @phan-suppress-current-line PhanUndeclaredFunction -- Checked with function_exists(); defined in the generated build/modules.php, which Phan excludes.
+		}
+		WP_Build_Polyfills::register(
+			'my-jetpack',
 			array_merge( WP_Build_Polyfills::SCRIPT_HANDLES, WP_Build_Polyfills::MODULE_IDS )
 		);
+
+		// On the host page the shell removes this again; the guest endpoint runs it.
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_scripts' ) );
 	}
 
 	/**
@@ -929,7 +1360,7 @@ class Initializer {
 
 		$modules             = new Modules();
 		$connection          = new Connection_Manager();
-		$speed_score_history = new Speed_Score_History( get_site_url() );
+		$speed_score_history = new Speed_Score_History( home_url() );
 		$latest_score        = $speed_score_history->latest();
 		$previous_score      = array();
 		if ( $speed_score_history->count() > 1 ) {
@@ -962,22 +1393,28 @@ class Initializer {
 				'topJetpackMenuItemUrl'  => Admin_Menu::get_top_level_menu_item_url(),
 				'siteSuffix'             => ( new Status() )->get_site_suffix(),
 				'siteUrl'                => esc_url( get_site_url() ),
+				'homeUrl'                => esc_url_raw( home_url() ),
 				'blogID'                 => Connection_Manager::get_site_id( true ),
 				'myJetpackVersion'       => self::PACKAGE_VERSION,
+				'planSlug'               => self::get_plan_slug(),
+				'tracks'                 => self::get_tracks_flags(),
 				'myJetpackFlags'         => self::get_my_jetpack_flags(),
 				'fileSystemWriteAccess'  => self::has_file_system_write_access(),
 				'loadAddLicenseScreen'   => self::is_licensing_ui_enabled(),
+				'planUrls'               => self::get_plan_urls(),
 				'adminUrl'               => esc_url( admin_url() ),
 				'assetsUrl'              => self::get_assets_url(),
+				'webpackPublicPath'      => self::get_build_url(),
 				'IDCContainerID'         => static::get_idc_container_id(),
 				'userIsAdmin'            => current_user_can( 'manage_options' ),
 				'lifecycleStats'         => array(
-					'jetpackPlugins'            => self::get_installed_jetpack_plugins(),
-					'historicallyActiveModules' => \Jetpack_Options::get_option( 'historically_active_modules', array() ),
-					'brokenModules'             => Red_Bubble_Notifications::check_for_broken_modules(),
-					'isSiteConnected'           => $connection->is_connected(),
-					'isUserConnected'           => $connection->is_user_connected(),
-					'modules'                   => self::get_active_modules(),
+					'jetpackPlugins'                      => self::get_installed_jetpack_plugins(),
+					'historicallyActiveModules'           => \Jetpack_Options::get_option( 'historically_active_modules', array() ),
+					'historicallyActiveModulesRefreshDue' => Historically_Active_Modules::is_refresh_due(),
+					'brokenModules'                       => Red_Bubble_Notifications::check_for_broken_modules(),
+					'isSiteConnected'                     => $connection->is_connected(),
+					'isUserConnected'                     => $connection->is_user_connected(),
+					'modules'                             => self::get_active_modules(),
 				),
 				'recommendedModules'     => array(
 					'modules'    => self::get_recommended_modules(),
@@ -993,9 +1430,9 @@ class Initializer {
 				'isAtomic'               => ( new Status_Host() )->is_woa_site(),
 				'isJetpackPluginActive'  => class_exists( 'Jetpack' ),
 				'latestBoostSpeedScores' => $latest_score,
-				'seoOptIn'               => self::get_seo_opt_in_state(),
 				'protectPageModuleUrls'  => (object) Products\Protect::get_protect_page_module_urls(),
 				'partnerCoupon'          => self::get_partner_coupon_screen(),
+				'settingsNotices'        => self::get_settings_notices_state(),
 			)
 		);
 
@@ -1018,6 +1455,41 @@ class Initializer {
 	}
 
 	/**
+	 * The site's plan product slug, as Tracks events report it.
+	 *
+	 * @since 6.21.0
+	 *
+	 * @return string The slug, such as `jetpack_free` or `business-bundle`.
+	 */
+	private static function get_plan_slug() {
+		$plan = Current_Plan::get();
+
+		return isset( $plan['product_slug'] ) ? (string) $plan['product_slug'] : '';
+	}
+
+	/**
+	 * Whether an Automattician is acting and whether the site is for testing, as Tracks events report them.
+	 *
+	 * Nested so `wp_localize_script()` keeps them booleans: it casts top-level scalars to strings.
+	 *
+	 * @since 6.23.0
+	 *
+	 * @return array{isA11n: bool, isTest: bool}
+	 */
+	private static function get_tracks_flags() {
+		$host = wp_parse_url( site_url(), PHP_URL_HOST );
+
+		return array(
+			'isA11n' => ( function_exists( 'is_automattician' ) && (bool) is_automattician() )
+				|| Jetpack_Constants::is_true( 'AT_PROXIED_REQUEST' ),
+			'isTest' => (bool) get_option( 'wpcom_is_staging_site' )
+				|| 'production' !== wp_get_environment_type()
+				|| ( new Status() )->is_local_site()
+				|| ( is_string( $host ) && 1 === preg_match( '/\.jurassic\.(ninja|tube)$/i', $host ) ),
+		);
+	}
+
+	/**
 	 * What the shared header needs beyond the rest of the state, so it renders without a request.
 	 *
 	 * @since 6.10.0
@@ -1027,8 +1499,46 @@ class Initializer {
 	public static function get_header_state() {
 		return array(
 			// The same probe the connection package uses: the core screen ships with WordPress 7.0.
-			'connectorsUrl' => file_exists( ABSPATH . 'wp-admin/options-connectors.php' ) ? admin_url( 'options-connectors.php' ) : null,
+			// `connector` names the connection package's card, which opens its details for it.
+			'connectorsUrl' => file_exists( ABSPATH . 'wp-admin/options-connectors.php' ) ? admin_url( 'options-connectors.php?connector=wordpress_com' ) : null,
 		);
+	}
+
+	/**
+	 * Where a host sends the plan links, in place of Jetpack's own checkout and purchases.
+	 *
+	 * @since 6.19.0
+	 *
+	 * @return array{purchase: string|false, manage: string|false} An empty string keeps Jetpack's own link; false hides the link.
+	 */
+	public static function get_plan_urls() {
+		$plan_urls = array(
+			'purchase' => '',
+			'manage'   => '',
+		);
+
+		/**
+		 * Filters where My Jetpack's "Purchase a plan" and "Manage your plan" links go, for a host that sells its own plans.
+		 *
+		 * An answer that is neither an http or https URL nor false is discarded, keeping Jetpack's own link.
+		 *
+		 * @since 6.19.0
+		 * @param array{purchase: string|false, manage: string|false} $plan_urls The URL of each link; an empty string keeps Jetpack's own, and false hides the link.
+		 */
+		$filtered = apply_filters( 'jetpack_my_jetpack_plan_urls', $plan_urls );
+		$filtered = is_array( $filtered ) ? $filtered : array();
+
+		foreach ( array_keys( $plan_urls ) as $link ) {
+			$answer = $filtered[ $link ] ?? null;
+
+			if ( is_string( $answer ) ) {
+				$plan_urls[ $link ] = esc_url_raw( $answer, array( 'http', 'https' ) );
+			} elseif ( false === $answer ) {
+				$plan_urls[ $link ] = false;
+			}
+		}
+
+		return $plan_urls;
 	}
 
 	/**
@@ -1048,7 +1558,6 @@ class Initializer {
 				&& $block_availability['sharing-buttons']['available'],
 			'isLikeBlockAvailable'    => isset( $block_availability['like'] )
 				&& $block_availability['like']['available'],
-			'activeThemeStylesheet'   => get_stylesheet(),
 		);
 
 		return $data;
@@ -1084,15 +1593,8 @@ class Initializer {
 	 * @return string The management URL.
 	 */
 	public static function get_modules_management_url( $args = array(), &$eligible = null ) {
-		$eligible = false;
-		/**
-		 * Filters whether links to the classic Modules screen may send people to the Features tab in My Jetpack instead.
-		 *
-		 * @since 6.11.0
-		 * @param bool $available True to allow the Features tab; false keeps the classic Modules screen, for a host where My Jetpack is not shown.
-		 */
-		$available = apply_filters( 'jetpack_my_jetpack_modules_management_available', true );
-		$available = $available && self::is_modules_to_features_enabled();
+		$eligible  = false;
+		$available = self::host_shows_my_jetpack() && self::is_modules_to_features_enabled();
 		$classic   = add_query_arg( array_merge( urlencode_deep( $args ), array( 'page' => 'jetpack_modules' ) ), admin_url( 'admin.php' ) );
 		if (
 			! $available
@@ -1241,12 +1743,24 @@ class Initializer {
 	 * @return array
 	 */
 	public static function add_admin_script_data( $data ) {
-		$data['myJetpack']['isAvailable']     = self::is_admin_page_available();
-		$data['myJetpack']['assetsUrl']       = self::get_assets_url();
-		$data['myJetpack']['productsSection'] = self::get_products_section();
+		$data['myJetpack']['isAvailable']           = self::is_admin_page_available();
+		$data['myJetpack']['isShownByHost']         = self::host_shows_my_jetpack();
+		$data['myJetpack']['assetsUrl']             = self::get_assets_url();
+		$data['myJetpack']['productsSection']       = self::get_products_section();
+		$data['myJetpack']['settingsConsolidation'] = self::is_settings_consolidation_enabled();
+		$data['myJetpack']['showsSettingsNotices']  = self::shows_settings_notices();
+		// The admin shell loads a page as a guest, which names it as the member and sends no `page`.
+		$guest = method_exists( Admin_Shell::class, 'requested_guest' ) ? Admin_Shell::requested_guest() : null;
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only selects which navigation data to seed.
-		if ( in_array( $_GET['page'] ?? '', array( 'my-jetpack', 'jetpack-settings', 'jetpack' ), true ) ) {
+		if ( in_array( $_GET['page'] ?? $guest, array( 'my-jetpack', 'jetpack-settings', 'jetpack' ), true ) ) {
 			$data['myJetpack']['modulesManagementUrl'] = self::get_modules_management_url();
+			$data['myJetpack']['googleAnalyticsPanel'] = Google_Analytics_Settings::is_available()
+				? self::get_settings_panel_url( Google_Analytics_Settings::SLUG )
+				: false;
+			// Features finds this row by its translated name alone, so the link searches for that.
+			$data['myJetpack']['googleAnalyticsUpgrade'] = Main_Features::offers_google_analytics_upgrade()
+				? admin_url( 'admin.php?page=my-jetpack#/features?search=' . rawurlencode( Google_Analytics_Settings::get_upgrade_entry( array() )['name'] ) )
+				: false;
 		}
 
 		// Only administrators can open the pages this points at, so spare everyone else the lookup.
@@ -1310,6 +1824,17 @@ class Initializer {
 	}
 
 	/**
+	 * Get the base URL of the package's build directory, with a trailing slash.
+	 *
+	 * @since 6.22.0
+	 *
+	 * @return string
+	 */
+	private static function get_build_url() {
+		return trailingslashit( Assets::normalize_path( plugins_url( '../build/', __FILE__ ) ) );
+	}
+
+	/**
 	 * Get the base URL of the package's built images, with a trailing slash.
 	 *
 	 * @since 6.3.0
@@ -1317,7 +1842,7 @@ class Initializer {
 	 * @return string
 	 */
 	public static function get_assets_url() {
-		return trailingslashit( Assets::normalize_path( plugins_url( '../build/images/', __FILE__ ) ) );
+		return self::get_build_url() . 'images/';
 	}
 
 	/**
@@ -1414,15 +1939,15 @@ class Initializer {
 		Feature_Flags::register(
 			self::ACCOUNT_CONNECT_FLAG,
 			array(
-				'default'     => false,
-				'description' => 'Show Needs user account on Features cards, and connect the account from their Install or Connect button.',
+				'default'     => true,
+				'description' => 'Connect the account from the Install or Connect button of Features cards that need one, turn the chosen module on once Install Jetpack or Activate Jetpack finishes setup, hide Active and Inactive where the control already shows the state, exclude features from Available when their only action is an install the user cannot make, and show host restrictions below card descriptions.',
 				'owner'       => 'my-jetpack',
 			)
 		);
 		Feature_Flags::register(
 			self::HEADER_CONTROLS_FLAG,
 			array(
-				'default'     => false,
+				'default'     => true,
 				'description' => 'Show the global controls in the shared header of My Jetpack and Boost.',
 				'owner'       => 'my-jetpack',
 			)
@@ -1438,11 +1963,24 @@ class Initializer {
 		Feature_Flags::register(
 			self::MODULES_TO_FEATURES_FLAG,
 			array(
-				'default'     => false,
+				'default'     => true,
 				'description' => 'Open supported classic Modules links in Features.',
 				'owner'       => 'my-jetpack',
 			)
 		);
+		Feature_Flags::register(
+			self::SETTINGS_CONSOLIDATION_FLAG,
+			array(
+				'default'     => true,
+				'description' => 'Move settings out of the Settings screen to their new homes: open small features\' settings in a panel from Configure in Features, remove or replace their Settings cards with pointers, and show settings in their new places.',
+				'owner'       => 'my-jetpack',
+			)
+		);
+
+		// Without the Jetpack plugin, nothing else registers the shell flag on requests that build no admin menu (CLI, REST, AJAX).
+		if ( method_exists( Admin_Shell::class, 'register_feature_flag' ) ) {
+			Admin_Shell::register_feature_flag();
+		}
 	}
 
 	/**
@@ -1502,6 +2040,10 @@ class Initializer {
 			'overviewV1'               => self::is_overview_v1_enabled(),
 		);
 
+		if ( $flags['accountConnect'] ) {
+			$flags['showAiModuleToggleOnceConnected'] = Products\Jetpack_Ai::is_feature_ui_waiting_for_owner();
+		}
+
 		return $flags;
 	}
 
@@ -1516,51 +2058,159 @@ class Initializer {
 	}
 
 	/**
+	 * Whether the host shows My Jetpack.
+	 *
+	 * @return bool
+	 */
+	private static function host_shows_my_jetpack() {
+		/**
+		 * Filters whether the host shows My Jetpack, which lets Modules links open Features and settings move to My Jetpack.
+		 *
+		 * @since 6.11.0
+		 * @since 6.17.1 False also keeps settings on the Settings screen.
+		 * @since 6.19.0 False also removes the links to My Jetpack from Jetpack admin headers and footers.
+		 * @param bool $available True to allow the Features tab; false keeps the classic Modules and Settings screens, for a host where My Jetpack is not shown.
+		 */
+		return (bool) apply_filters( 'jetpack_my_jetpack_modules_management_available', true );
+	}
+
+	/**
+	 * Whether settings move to My Jetpack on this site: the flag is on, My Jetpack initializes, and the host shows it.
+	 *
+	 * It needs no admin menu, so URL builders that also run in REST use it, while page loads use `is_settings_consolidation_enabled()`.
+	 *
+	 * @since 6.17.1
+	 *
+	 * @return bool
+	 */
+	public static function is_settings_consolidation_on_for_site() {
+		return Feature_Flags::is_enabled( self::SETTINGS_CONSOLIDATION_FLAG )
+			&& self::should_initialize()
+			&& self::host_shows_my_jetpack();
+	}
+
+	/**
+	 * Whether settings move to My Jetpack: consolidation is on for the site and My Jetpack's page is available.
+	 *
+	 * Without the page, moved settings would have nowhere to go, so they stay on the Settings screen.
+	 *
+	 * @since 6.15.0
+	 *
+	 * @return bool
+	 */
+	public static function is_settings_consolidation_enabled() {
+		return self::is_settings_consolidation_on_for_site() && self::is_admin_page_available();
+	}
+
+	/**
+	 * Whether My Jetpack shows the notices Jetpack › Settings used to show, which settings consolidation moves here.
+	 *
+	 * Plugins check that this method exists before sending a pending `Jetpack::state()` here instead of to Settings.
+	 *
+	 * @since 6.19.0
+	 *
+	 * @return bool
+	 */
+	public static function shows_settings_notices() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads which setup step is open.
+		$step = isset( $_GET['step'] ) ? sanitize_text_field( wp_unslash( $_GET['step'] ) ) : '';
+
+		// Neither the offline Features page nor onboarding has the notice slot.
+		return self::is_settings_consolidation_enabled()
+			&& ! self::is_offline_features_enabled()
+			&& 'onboarding' !== $step
+			&& null === self::get_onboarding_redirect_args_for_step( $step );
+	}
+
+	/**
+	 * What the notices moved from Jetpack › Settings need, or null while they stay there, leaving the Jetpack state to Settings.
+	 *
+	 * @since 6.19.0
+	 *
+	 * @return array|null
+	 */
+	public static function get_settings_notices_state() {
+		if ( ! self::shows_settings_notices() ) {
+			return null;
+		}
+
+		$cookie_state = new CookieState();
+
+		return array(
+			'jetpackState'         => array(
+				'error'            => $cookie_state->state( 'error' ),
+				'errorDescription' => $cookie_state->state( 'error_description' ),
+				'message'          => $cookie_state->state( 'message' ),
+			),
+			'jetpackVersion'       => defined( 'JETPACK__VERSION' ) ? constant( 'JETPACK__VERSION' ) : null,
+			// Settings showed it only to admins, the users who can change it.
+			'searchEnginesVisible' => current_user_can( 'manage_options' ) ? '0' !== (string) get_option( 'blog_public' ) : null,
+		);
+	}
+
+	/**
+	 * Point the module's configure URL at its settings panel while settings consolidation is on for the site.
+	 *
+	 * @since 6.16.0
+	 *
+	 * @return void
+	 */
+	public static function register_settings_panel_urls() {
+		foreach ( self::SETTINGS_PANEL_MODULES as $module ) {
+			add_filter(
+				'jetpack_module_configuration_url_' . $module,
+				static function ( $url ) use ( $module ) {
+					// Only Jetpack's settings-search default: a module's own page, such as SEO's, is its real home.
+					return false === strpos( (string) $url, 'page=jetpack-settings#/settings?term=' )
+						? $url
+						: self::resolve_settings_url( $module, $url );
+				}
+			);
+		}
+	}
+
+	/**
+	 * Where a module's settings live: its panel in Features while settings consolidation is on for the site, `$fallback` otherwise.
+	 *
+	 * @since 6.16.0
+	 *
+	 * @param string $module   The module slug.
+	 * @param string $fallback The URL to use when the settings stay where they were.
+	 * @return string
+	 */
+	public static function resolve_settings_url( $module, $fallback ) {
+		if ( ! in_array( $module, self::SETTINGS_PANEL_MODULES, true ) || ! self::is_settings_consolidation_on_for_site() ) {
+			return $fallback;
+		}
+
+		return self::get_settings_panel_url( $module );
+	}
+
+	/**
+	 * The URL that opens a settings panel in Features.
+	 *
+	 * @since 6.18.0
+	 *
+	 * @param string $slug The module or settings entry slug.
+	 * @return string
+	 */
+	public static function get_settings_panel_url( $slug ) {
+		return add_query_arg(
+			array(
+				'page' => 'my-jetpack',
+				'p'    => rawurlencode( '/features?configure=' . $slug ),
+			),
+			admin_url( 'admin.php' )
+		);
+	}
+
+	/**
 	 * Whether Modules links may use Features.
 	 *
 	 * @return bool
 	 */
 	private static function is_modules_to_features_enabled() {
 		return Feature_Flags::is_enabled( self::MODULES_TO_FEATURES_FLAG );
-	}
-
-	/**
-	 * Build the state the My Jetpack "try the new SEO experience" opt-in card hydrates from.
-	 *
-	 * The card invites an existing self-hosted install to switch over to the new Jetpack SEO
-	 * dashboard (JETPACK-1700). Gating lives server-side, where the signals actually are. The
-	 * card shows only when all of:
-	 *
-	 * - the new SEO product is available — the `rsm_jetpack_seo` feature filter is on (the SEO
-	 *   package autoloads regardless, so `class_exists()` alone isn't enough; the filter is the
-	 *   real availability switch and the same one the SEO package gates its own surface behind);
-	 * - the site is self-hosted — WordPress.com (Simple + Atomic) decides its own SEO surface, so
-	 *   the opt-in card is for self-hosted installs only;
-	 * - the install hasn't opted in yet — the SEO surface isn't visible. On wpcom
-	 *   the SEO package's `is_seo_surface_visible()` short-circuits to `true`, so the
-	 *   "not visible yet" check also doubles as the self-hosted guard, but we check the platform
-	 *   explicitly for clarity.
-	 *
-	 * Referenced through `class_exists()` rather than a hard composer dependency: both packages
-	 * ship inside the Jetpack plugin and the SEO surface is feature-flagged, so a guarded read of
-	 * its public API keeps this from adding plumbing to consumers that don't load SEO.
-	 *
-	 * The on-success destination is computed by the opt-in endpoint itself; we only seed the card
-	 * with the same admin URL so the button has a sensible fallback before the request resolves.
-	 *
-	 * @return array{showCard: bool, redirect: string}
-	 */
-	public static function get_seo_opt_in_state() {
-		// Guard with method_exists rather than class_exists: an older bundled SEO package can ship
-		// the Initializer class without this method, and class_exists alone would still fatal.
-		$seo_initializer = 'Automattic\Jetpack\SEO\Initializer';
-		// @phan-suppress-next-line PhanUndeclaredClassReference -- optional SEO package, guarded by method_exists.
-		$show_card = method_exists( $seo_initializer, 'is_optin_available' ) && $seo_initializer::is_optin_available();
-
-		return array(
-			'showCard' => $show_card,
-			'redirect' => admin_url( 'admin.php?page=jetpack-seo' ),
-		);
 	}
 
 	/**
@@ -1600,11 +2250,16 @@ class Initializer {
 
 		( new REST_Onboarding() )->register_rest_routes();
 		( new REST_Main_Features() )->register_rest_routes();
+		Google_Analytics_Settings::register_rest_routes();
 
 		Products::register_product_endpoints();
 		Historically_Active_Modules::register_rest_endpoints();
 		Jetpack_Manage::register_rest_endpoints();
 		Red_Bubble_Notifications::register_rest_endpoints();
+
+		if ( self::is_overview_v1_enabled() ) {
+			REST_Blog_Posts::register_rest_endpoints();
+		}
 
 		register_rest_route(
 			'my-jetpack/v1',
@@ -1682,9 +2337,10 @@ class Initializer {
 		 * Enable local Features data and entry in offline mode.
 		 *
 		 * @since 6.10.0
-		 * @param bool $enabled Whether to enable offline Features. Default false.
+		 * @since 6.15.0 Enabled by default.
+		 * @param bool $enabled Whether to enable offline Features. Default true.
 		 */
-		return (bool) apply_filters( 'jetpack_my_jetpack_offline_features', false );
+		return (bool) apply_filters( 'jetpack_my_jetpack_offline_features', true );
 	}
 
 	/**
@@ -1902,6 +2558,8 @@ class Initializer {
 			$red_bubble_alerts = $cached_alerts;
 		}
 
+		$red_bubble_alerts = Red_Bubble_Notifications::remove_dismissed_alerts( $red_bubble_alerts, $_COOKIE ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only checked for emptiness.
+
 		// Filter out silent alerts.
 		$red_bubble_alerts = array_filter(
 			$red_bubble_alerts,
@@ -1916,7 +2574,7 @@ class Initializer {
 
 		// Connection errors are owned by the Error Handler (the single source of truth):
 		// surface any it reports for this viewer as their own attention entry. Read live
-		// rather than from the red-bubble transient, since that cache is not viewer-keyed.
+		// rather than from the red-bubble transient, which can be an hour old.
 		$has_connection_error = self::has_connection_error();
 		if ( $has_connection_error ) {
 			Notification_Counts::register(
@@ -1975,7 +2633,9 @@ class Initializer {
 	 * @return string[] Alert slugs.
 	 */
 	private static function get_alerts_counted_elsewhere() {
-		return Products\Protect::has_protect_page() ? array( 'protect_has_threats' ) : array();
+		// Without has_protect_page(), use the standalone plugin check this relied on before that method existed.
+		$has_protect_page = method_exists( Products\Protect::class, 'has_protect_page' ) ? Products\Protect::has_protect_page() : Products\Protect::is_standalone_plugin_active();
+		return $has_protect_page ? array( 'protect_has_threats' ) : array();
 	}
 
 	/**

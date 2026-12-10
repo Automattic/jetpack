@@ -26,9 +26,11 @@
 	"require-dev": {
 		"yoast/phpunit-polyfills": "^4.0.0",
 		"automattic/jetpack-test-environment": "@dev",
+		"automattic/jetpack-protect": "@dev",
 		"automattic/jetpack-search": "@dev",
 		"automattic/jetpack-videopress": "@dev",
 		"automattic/jetpack-waf": "@dev",
+		"automattic/jetpack-wp-abilities": "@dev",
 		"automattic/phpunit-select-config": "@dev"
 	},
 	"suggest": {
@@ -85,22 +87,19 @@
 			"link-template": "https://github.com/Automattic/jetpack-my-jetpack/compare/${old}...${new}"
 		},
 		"branch-alias": {
-			"dev-trunk": "6.12.x-dev"
+			"dev-trunk": "6.23.x-dev"
 		},
 		"version-constants": {
 			"::PACKAGE_VERSION": "src/class-initializer.php"
 		},
 		"dependencies": {
 			"test-only": [
+				"packages/protect",
 				"packages/search",
 				"packages/videopress",
-				"packages/waf"
+				"packages/waf",
+				"packages/wp-abilities"
 			]
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
 		}
 	}
 }

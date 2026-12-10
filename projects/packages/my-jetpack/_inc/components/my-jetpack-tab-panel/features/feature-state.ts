@@ -13,12 +13,19 @@ import {
 } from '../../../data/requested-switch-state';
 import { getOfflineFeaturesSeed, isOfflineFeatures } from '../../../data/utils/offline-features';
 import { linksTo } from '../../../utils/admin-menu-sync';
-import { getProductModules, isAccountConnectEnabled, PRODUCT_MODULES } from './mappings';
+import {
+	getProductModules,
+	isAccountConnectEnabled,
+	isAiToggleWaitingForAccount,
+	PRODUCT_MODULES,
+} from './mappings';
 import {
 	getFeatureUnavailableReason,
 	getModuleAvailability,
 	getModuleStatus,
 	getOverrideReason,
+	getPlanLockedReason,
+	isModulePlanLocked,
 } from './module-availability';
 import { useAllJetpackModules } from './use-all-jetpack-modules';
 import type { ProductCamelCase } from '../../../data/types';
@@ -48,6 +55,15 @@ export type FeatureControl =
 	| { kind: 'install-jetpack'; installed: boolean; blocked?: InstallBlock }
 	| { kind: 'none'; override?: 'active' | 'inactive' };
 
+type ConnectionStore = {
+	getConnectionStatus?: () => {
+		isRegistered: boolean;
+		hasConnectedOwner: boolean;
+		isUserConnected?: boolean;
+	};
+	getIsOfflineMode?: () => boolean;
+};
+
 // Why the current user can't make an install the card would otherwise offer.
 export type InstallBlock = Exclude< MainFeatureInstallAccess, 'allowed' >;
 
@@ -69,6 +85,11 @@ export type FeatureState = {
 	product?: ProductCamelCase;
 	unavailableReason?: string;
 	moduleUnavailableReason?: string;
+	// A setting with no module, such as Google Analytics: Configure opens its panel whatever its status,
+	// unless the plan locks it.
+	settingsEntry?: true;
+	// On, but its settings are missing something it needs to work: badged "Needs setup", filtered as active.
+	needsSetup?: true;
 };
 
 /**
@@ -98,13 +119,101 @@ export function getFeatureManageUrl( state: FeatureState ): string {
 }
 
 /**
+ * Where the host sells the plan a feature lacks, as `jetpack_feature_upgrade` answered.
+ *
+ * @param feature - The feature.
+ * @return The host's URL, '' when the host sells nothing here, or null when no host answered and Jetpack's pricing applies.
+ */
+export function getHostUpgradeUrl( feature: Pick< MainFeature, 'upgrade' > ): string | null {
+	return feature.upgrade?.url ?? null;
+}
+
+/**
+ * Whether the plan, which a host answers for, is what keeps the feature off. A control that works
+ * without the plan, such as a free module, is not locked.
+ *
+ * @param state - The feature's live state.
+ * @return True when the plan locks the feature's control.
+ */
+export function isPlanLocked( state: FeatureState ): boolean {
+	const { control } = state;
+
+	if ( state.pending || state.accountNeeded || getHostUpgradeUrl( state.feature ) === null ) {
+		return false;
+	}
+
+	switch ( control.kind ) {
+		case 'plan':
+			return state.status !== 'active' && ! state.feature.included && ! isPlanExpired( state );
+
+		case 'module':
+			return isModulePlanLocked( control.module );
+
+		// The plan stops the module, so installing the standalone plugin would not bring the feature.
+		case 'install-plugin':
+			return Boolean( state.moduleUnavailableReason ) && ! control.runsWithoutPlugin;
+
+		default:
+			return false;
+	}
+}
+
+// Running, or offering to switch on: where a module the plan can't run would leave the product off.
+const MODULE_LOCK_STATUSES: string[] = [
+	PRODUCT_STATUSES.ACTIVE,
+	PRODUCT_STATUSES.CAN_UPGRADE,
+	PRODUCT_STATUSES.INACTIVE,
+	PRODUCT_STATUSES.MODULE_DISABLED,
+	PRODUCT_STATUSES.NEEDS_ACTIVATION,
+];
+
+type PlanLockProduct = Pick< ProductCamelCase, 'status' | 'hostPurchaseUrl' > | undefined;
+
+/**
+ * Whether the product's module decides if the plan locks it: a host answered, and the status is one a module lock covers.
+ *
+ * @param product - The product, once loaded.
+ * @return True when the module's availability is needed to tell.
+ */
+export function canModuleLockProduct( product: PlanLockProduct ): boolean {
+	return (
+		( product?.hostPurchaseUrl ?? null ) !== null &&
+		MODULE_LOCK_STATUSES.includes( product?.status ?? '' )
+	);
+}
+
+/**
+ * Whether the plan, which a host answers for, is what keeps a product off, as `isPlanLocked()` decides
+ * for a feature. A product whose free tier the plan runs is not locked, though the host sells more.
+ *
+ * @param product - The product, once loaded.
+ * @param $module - The product's Jetpack module, when Jetpack lists one.
+ * @return True when the plan locks the product.
+ */
+export function isProductPlanLocked(
+	product: PlanLockProduct,
+	$module?: MyJetpackModule
+): boolean {
+	if ( ! product || ( product.hostPurchaseUrl ?? null ) === null ) {
+		return false;
+	}
+
+	if ( product.status === PRODUCT_STATUSES.NEEDS_PLAN ) {
+		return true;
+	}
+
+	// A missing connection or account has statuses of its own, so it can't be what the module lacks here.
+	return Boolean( $module ) && canModuleLockProduct( product ) && isModulePlanLocked( $module );
+}
+
+/**
  * The module's limitation when the standalone plugin remains available.
  *
  * @param state - The feature's live state.
  * @return The inline note, or undefined.
  */
 export function getModuleUnavailableNote( state: FeatureState ): string | undefined {
-	return state.moduleUnavailableReason
+	return state.moduleUnavailableReason && ! isPlanLocked( state )
 		? sprintf(
 				/* translators: %s is why the Jetpack module is unavailable; its standalone plugin remains available. */
 				__( 'Jetpack module: %s', 'jetpack-my-jetpack' ),
@@ -114,14 +223,18 @@ export function getModuleUnavailableNote( state: FeatureState ): string | undefi
 }
 
 /**
- * Why a feature can't be switched here: a host forced its module or plugin on or off, or
- * the site cannot run the module at all, as with the ones unavailable on multisite.
+ * Why a feature can't be switched here: a host forced its module or plugin on or off, the
+ * host's plan locks it, or the site cannot run the module at all, as on multisite.
  *
  * @param state - The feature's live state.
  * @return The reason, or null when it can be switched.
  */
 export function getForcedReason( state: FeatureState ): string | null {
 	const { control } = state;
+
+	if ( isPlanLocked( state ) ) {
+		return getPlanLockedReason();
+	}
 
 	// Off without the plan is a sale, which Upgrade offers; off with it has no Upgrade, so it says why.
 	if ( control.kind === 'plan' ) {
@@ -176,7 +289,9 @@ export function getInstallBlockReason( state: FeatureState ): string | null {
 		( control.kind !== 'install-plugin' && control.kind !== 'install-jetpack' ) ||
 		! control.blocked ||
 		// Already running on the plan, so there is nothing to ask anyone to install.
-		( control.kind === 'install-plugin' && control.runsWithoutPlugin )
+		( control.kind === 'install-plugin' && control.runsWithoutPlugin ) ||
+		// Installing would not lift the plan's lock, so nobody needs asking.
+		isPlanLocked( state )
 	) {
 		return null;
 	}
@@ -271,7 +386,13 @@ export function resolveFeatureState(
 			$module?.requires_user_connection ||
 			gatedModule?.requires_user_connection
 		);
-	const resolved = resolveMechanism( feature, jetpack, product, $module, gatedModule );
+	// The AI pre-release gate hides its switch; when the account is all AI lacks, the card offers Connect past the gate.
+	const aiWaitsForAccount =
+		feature.product === 'jetpack-ai' && needsAccountHere && isAiToggleWaitingForAccount();
+	const resolved =
+		aiWaitsForAccount && gatedModule
+			? resolveMechanism( feature, jetpack, product, gatedModule, undefined )
+			: resolveMechanism( feature, jetpack, product, $module, gatedModule );
 
 	return needsAccountHere ? withAccountNeeded( resolved, accountModule ) : resolved;
 }
@@ -331,8 +452,11 @@ function resolveMechanism(
 		const moduleStatus = $module && getModuleStatus( $module );
 		// A host's override decides the module whatever the plan, so it explains itself
 		// rather than falling through to the standalone plugin.
+		// While its own plugin forces the module on, switching the module off fails, so use the plugin's
+		// switch, including while it turns off and until the modules list catches up.
 		if (
 			$module &&
+			! ( $module.forcedOnByPlugin && feature.plugin ) &&
 			( moduleStatus?.isAvailable ||
 				moduleStatus?.isMultisiteBlocked ||
 				$module.override ||
@@ -355,7 +479,10 @@ function resolveMechanism(
 		// Hybrid product as on when either its plugin or its module is, and a card that
 		// disagreed with the sidebar would be wrong on any Jetpack site running the module.
 		const moduleStatus = $module && getModuleStatus( $module );
-		const moduleIsOn = Boolean( moduleStatus?.isAvailable && $module?.activated );
+		// A module only the plugin forces on goes off with it, so the plugin alone says whether it is on.
+		const moduleIsOn = Boolean(
+			moduleStatus?.isAvailable && $module?.activated && ! $module.forcedOnByPlugin
+		);
 		const moduleUnavailableReason = $module && getModuleAvailability( $module ).reason;
 
 		if ( feature.plugin_status === 'not-installed' ) {
@@ -480,14 +607,7 @@ export function useFeaturesNeedsAccount(): boolean {
 				return false;
 			}
 			// Read the connection store directly: useMyJetpackConnection needs page data that the offline Features page does not load.
-			const store = select( CONNECTION_STORE ) as unknown as {
-				getConnectionStatus?: () => {
-					isRegistered: boolean;
-					hasConnectedOwner: boolean;
-					isUserConnected?: boolean;
-				};
-				getIsOfflineMode?: () => boolean;
-			};
+			const store = select( CONNECTION_STORE ) as unknown as ConnectionStore;
 			const connection = store?.getConnectionStatus?.();
 			// A linked admin on a site whose owner left already has an account, so Connect would only loop.
 			return Boolean(
@@ -501,6 +621,20 @@ export function useFeaturesNeedsAccount(): boolean {
 	);
 
 	return waiting && ! hasConnectionError;
+}
+
+/**
+ * Whether the current admin's WordPress.com account is connected and the site has an owner.
+ *
+ * @return Whether features waiting for an account can now be turned on.
+ */
+export function useAccountConnected(): boolean {
+	return useSelect( select => {
+		const connection = (
+			select( CONNECTION_STORE ) as unknown as ConnectionStore
+		 )?.getConnectionStatus?.();
+		return Boolean( connection?.isUserConnected && connection.hasConnectedOwner );
+	}, [] );
 }
 
 /**
@@ -518,10 +652,23 @@ export function offersConnect( state: FeatureState ): boolean {
 }
 
 /**
+ * Whether a feature waits for an account with no control on its card, as Jetpack AI does while its
+ * switch is gated or an install the user can't make, so its card and details say so in words instead.
+ *
+ * @param state - Live state for the feature.
+ * @return Whether only a note can say the account is missing.
+ */
+export function needsAccountWithoutConnect( state: FeatureState ): boolean {
+	return Boolean(
+		state.accountNeeded && ( state.control.kind === 'none' || getInstallBlockReason( state ) )
+	);
+}
+
+/**
  * Mark a feature that waits for an account, which Available and bulk actions then leave out.
  *
- * Jetpack reports a module needing an account as unavailable on a site without one; the badge
- * says Needs user account instead, and one saved as on can still be switched off from its details.
+ * Jetpack reports a module needing an account as unavailable on a site without one; the card
+ * offers Connect instead, and one saved as on can still be switched off from its details.
  *
  * @param state         - The feature's resolved state.
  * @param accountModule - The module behind it, if Jetpack is active.

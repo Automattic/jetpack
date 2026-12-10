@@ -6,6 +6,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 /**
  * Internal dependencies
  */
+import { isRefreshNoticeQuery } from '../refresh-failure-scope';
 import { useReport } from '../use-report';
 import type { ReportParams } from '../../utils/search';
 import type { ReactNode } from 'react';
@@ -94,6 +95,33 @@ describe( 'useReport', () => {
 		expect( calls[ 1 ].params ).not.toHaveProperty( 'compare_from' );
 	} );
 
+	it( 'names where each period starts while a comparison is on', () => {
+		const { result } = renderHook(
+			() =>
+				useReport(
+					params => ( {
+						queryKey: [ 'period-starts', params.from ],
+						queryFn: async () => ( { summary: {}, data: [] } ),
+						enabled: false,
+					} ),
+					{
+						from: '2026-06-01',
+						to: '2026-06-07',
+						compare_from: '2026-05-01',
+						compare_to: '2026-05-07',
+						comp: '1',
+						interval: 'day',
+					}
+				),
+			{ wrapper }
+		);
+
+		expect( result.current.periodStarts ).toEqual( {
+			current: '2026-06-01',
+			comparison: '2026-05-01',
+		} );
+	} );
+
 	it( 'records the reporting zone the params named', () => {
 		const queryFactory = (): UseQueryOptions< unknown > => ( {
 			queryKey: [ 'test-report' ],
@@ -122,16 +150,14 @@ describe( 'useReport', () => {
 		expect( result.current.timezone ).toBe( 'Asia/Kolkata' );
 	} );
 
-	it( 'awaits data when only the comparison window moves, leaving primary untouched', async () => {
-		// Deliberate: the whole widget skeletons even though the primary numbers
-		// never went stale, because the deltas on screen did — showing one
-		// comparison's deltas under another's label is the bug this prevents.
+	it( 'keeps the primary numbers but withholds the old comparison when only the comparison window moves', async () => {
+		// Showing one comparison's deltas under another's label is the bug this prevents.
 		const queryFactory = (
 			params: ReportParams,
 			queryType: string
 		): UseQueryOptions< { summary: Record< string, unknown > } > => ( {
 			queryKey: [ 'test-report', queryType, params.from, params.to ],
-			queryFn: async () => ( { summary: { views: 1 } } ),
+			queryFn: async () => ( { summary: { views: params.from } } ),
 			placeholderData: ( previousData?: { summary: Record< string, unknown > } ) => previousData,
 		} );
 
@@ -153,17 +179,49 @@ describe( 'useReport', () => {
 			{ wrapper, initialProps: { compare: [ '2026-05-01', '2026-05-07' ] as [ string, string ] } }
 		);
 
-		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
-		expect( result.current.hasData ).toBe( true );
+		await waitFor( () => expect( result.current.comparison.data ).toBeDefined() );
 
 		rerender( { compare: [ '2025-06-01', '2025-06-07' ] } );
 
-		// `hasData` proves the old `&& ! hasData` guard would have cancelled this
-		// skeleton.
-		expect( result.current.hasData ).toBe( true );
-		expect( result.current.isLoading ).toBe( true );
+		expect( result.current.isLoading ).toBe( false );
+		expect( result.current.primary.data?.summary.views ).toBe( '2026-06-01' );
+		expect( result.current.comparison.data ).toBeUndefined();
 
-		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
+		await waitFor( () =>
+			expect( result.current.comparison.data?.summary.views ).toBe( '2025-06-01' )
+		);
+	} );
+
+	it( 'paints the primary period when its comparison fails', async () => {
+		const queryFactory = (
+			params: ReportParams,
+			queryType: string
+		): UseQueryOptions< { summary: Record< string, unknown > } > => ( {
+			queryKey: [ 'failing-comparison', queryType ],
+			queryFn: async () => {
+				if ( queryType === 'comparison' ) {
+					throw new Error( 'comparison failed' );
+				}
+				return { summary: { views: 1 } };
+			},
+		} );
+
+		const { result } = renderHook(
+			() =>
+				useReport( queryFactory, {
+					from: '2026-06-01',
+					to: '2026-06-07',
+					compare_from: '2026-05-01',
+					compare_to: '2026-05-07',
+					comp: '1',
+				} as ReportParams ),
+			{ wrapper }
+		);
+
+		await waitFor( () => expect( result.current.comparison.isError ).toBe( true ) );
+		expect( result.current.isLoading ).toBe( false );
+		expect( result.current.isError ).toBe( false );
+		expect( result.current.hasData ).toBe( true );
 	} );
 
 	// The stuck-skeleton bug (WOOA7S-1902): the Traffic chart switches a request
@@ -254,4 +312,51 @@ describe( 'useReport', () => {
 		} );
 		expect( fetches ).toEqual( [ 'primary', 'comparison', 'primary', 'comparison' ] );
 	} );
+
+	it.each( [
+		[ 'counts', undefined, true ],
+		[ 'leaves out', { refreshNotice: false }, false ],
+	] )(
+		'%s a failed refresh in the stale-data notice when asked',
+		async ( _name, options, expected ) => {
+			const queryClient = new QueryClient( { defaultOptions: { queries: { retry: false } } } );
+			let primaryCalls = 0;
+			const queryFactory = (
+				_p: ReportParams,
+				queryType: string
+			): UseQueryOptions< { summary: Record< string, unknown > } > => ( {
+				queryKey: [ 'refresh-notice', queryType ],
+				queryFn: async () => {
+					if ( queryType === 'primary' && ++primaryCalls > 1 ) {
+						throw new Error( 'refresh failed' );
+					}
+					return { summary: { views: 1 } };
+				},
+			} );
+			const params: ReportParams = {
+				from: '2026-06-01',
+				to: '2026-06-07',
+				compare_from: '2026-05-01',
+				compare_to: '2026-05-07',
+				comp: '1',
+				interval: 'day',
+			};
+
+			const { result } = renderHook( () => useReport( queryFactory, params, options ), {
+				wrapper: ( { children }: { children: ReactNode } ) => (
+					<QueryClientProvider client={ queryClient }>{ children }</QueryClientProvider>
+				),
+			} );
+
+			await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
+			await act( async () => {
+				await result.current.primary.refetch();
+			} );
+
+			const query = queryClient
+				.getQueryCache()
+				.find( { queryKey: [ 'refresh-notice', 'primary' ] } );
+			expect( query && isRefreshNoticeQuery( query ) ).toBe( expected );
+		}
+	);
 } );

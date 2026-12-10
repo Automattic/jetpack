@@ -2,13 +2,15 @@ import { DataContext, TooltipContext } from '@visx/xychart';
 import { useCallback, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TooltipBox } from '../tooltip-box';
+import { atNearestDate } from './at-nearest-date';
 import { BoundedTooltip, TOOLTIP_Z_INDEX } from './bounded-tooltip';
 import type {
 	CrosshairStyle,
 	RenderTooltipGlyphProps,
 	XyChartTooltipProps,
 } from '../../../visx/types';
-import type { TooltipContextType } from '@visx/xychart';
+import type { AxisScale } from '@visx/axis';
+import type { DataContextType, TooltipContextType } from '@visx/xychart';
 import type { CSSProperties, ReactNode } from 'react';
 
 const CROSSHAIR_STROKE_WIDTH = 1.5;
@@ -299,13 +301,13 @@ const XyChartTooltipContent = < Datum extends object >( {
  * as ordinary descendants of the chart.
  *
  * Render it as a child of `XYChart`. The element wrapping that `XYChart` must
- * be `position: relative` with the SVG at its origin, and `isolation: isolate`:
- * the box is placed with the SVG-local coordinates visx reports, and the
- * isolation keeps the box's `zIndex` from competing with page chrome. The box
- * flips and clamps to stay inside the nearest ancestor that clips its overflow
- * (or the viewport), so it may extend past the chart wrapper but is never cut
- * off unless that ancestor is smaller than the box itself. Below-axis placement
- * pins it beneath the x-axis and applies horizontal bounds only.
+ * be `position: relative` with the SVG at its origin, and a stacking context:
+ * the box is placed with the SVG-local coordinates visx reports, and its
+ * `zIndex` only orders it within that wrapper. The box flips and clamps to
+ * stay inside the nearest ancestor that clips its overflow (or the viewport),
+ * so it may extend past the chart wrapper but is never cut off unless that
+ * ancestor is smaller than the box itself. Below-axis placement pins it
+ * beneath the x-axis and applies horizontal bounds only.
  *
  * @param props - visx's `Tooltip` options. `scroll`, `debounce` and `resizeObserverPolyfill` are accepted and ignored.
  * @return An anchor in the SVG, plus the overlay and the tooltip box while the tooltip is open.
@@ -314,6 +316,9 @@ export const XyChartTooltipOverlay = < Datum extends object >(
 	props: XyChartTooltipProps< Datum >
 ) => {
 	const tooltipContext = useContext( TooltipContext ) as TooltipContextType< Datum > | null;
+	const dataRegistry = (
+		useContext( DataContext ) as DataContextType< AxisScale, AxisScale, Datum >
+	 )?.dataRegistry;
 	const [ container, setContainer ] = useState< HTMLElement | null >( null );
 
 	// Children of XYChart render inside its SVG, and the box needs an HTML parent.
@@ -327,7 +332,10 @@ export const XyChartTooltipOverlay = < Datum extends object >(
 			{ tooltipContext?.tooltipOpen && (
 				<XyChartTooltipContent
 					{ ...props }
-					tooltipContext={ tooltipContext }
+					tooltipContext={ {
+						...tooltipContext,
+						tooltipData: atNearestDate( tooltipContext.tooltipData, dataRegistry ),
+					} }
 					container={ container }
 				/>
 			) }

@@ -8,6 +8,8 @@
 namespace Automattic\Jetpack\Connection;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Status\Cache as StatusCache;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,9 +18,14 @@ use PHPUnit\Framework\TestCase;
 class Connection_Notice_Test extends TestCase {
 
 	/**
-	 * Handle of the script that drives the "choose new owner" form.
+	 * Handle of the script that mounts the transfer flow.
 	 */
-	const OWNER_SCRIPT_HANDLE = 'jetpack-connection-owner-notice';
+	const OWNER_SCRIPT_HANDLE = 'jetpack-connection-delete-owner-notice';
+
+	/**
+	 * The text of the body shown where the owner cannot be changed.
+	 */
+	const CANNOT_TRANSFER_TEXT = 'The connection owner cannot be changed from this page.';
 
 	/**
 	 * Database query filter.
@@ -56,63 +63,121 @@ class Connection_Notice_Test extends TestCase {
 		$tokens = \Jetpack_Options::get_option( 'user_tokens' );
 		\Jetpack_Options::update_option( 'user_tokens', array_slice( $tokens, 0, 1, true ) );
 
-		$notice = new Connection_Notice();
-
-		ob_start();
-		$notice->delete_user_update_connection_owner_notice();
-		$output = ob_get_clean();
+		$output = $this->render_notice();
 
 		$this->assertMatchesRegularExpression( '#Connect to WordPress.com#i', $output );
 		$this->assertMatchesRegularExpression( '#https:\/\/jetpack\.wordpress\.com\/jetpack\.authorize\/1\/\?response_type=code#i', $output ); // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText
 		$this->assertFalse( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
+		$this->assertStringContainsString( 'from=delete_connection_owner_notice', $output );
 
-		\Jetpack_Options::update_option( 'user_tokens', $tokens );
+		// Back to the Users list, never to this screen and its nonce.
+		preg_match( "#href='([^']*jetpack\.authorize[^']*)'#", $output, $matches );
+		wp_parse_str( (string) wp_parse_url( html_entity_decode( $matches[1], ENT_QUOTES | ENT_HTML5 ), PHP_URL_QUERY ), $authorize_args );
+		wp_parse_str( (string) wp_parse_url( $authorize_args['redirect_uri'], PHP_URL_QUERY ), $return_args );
+		$this->assertSame( admin_url( 'users.php' ), $return_args['redirect'] );
 	}
 
 	/**
 	 * Testing the "choose new owner" notice.
 	 */
 	public function test_delete_user_change_owner_notice() {
-		$notice = new Connection_Notice();
+		$output = $this->render_notice();
 
-		ob_start();
-		$notice->delete_user_update_connection_owner_notice();
-		$output = ob_get_clean();
-
-		$this->assertMatchesRegularExpression( '#Set new connection owner#i', $output );
-		$this->assertStringNotContainsString( '<script', $output );
-
+		$this->assertStringContainsString( 'id="jetpack-delete-owner-notice-transfer"', $output );
+		$this->assertStringContainsString( 'window.jpTracksContext.blog_id = 12345;', implode( '', (array) wp_scripts()->get_data( self::OWNER_SCRIPT_HANDLE, 'before' ) ) );
+		$this->assertStringNotContainsString( self::CANNOT_TRANSFER_TEXT, $output );
 		$this->assertTrue( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
-
-		$inline_script = implode( '', (array) wp_scripts()->get_data( self::OWNER_SCRIPT_HANDLE, 'after' ) );
-		$this->assertStringContainsString( 'http://example.org/index.php?rest_route=/jetpack/v4/connection/owner', $inline_script );
-		$this->assertStringContainsString( 'jp-switch-connection-owner', $inline_script );
 	}
 
 	/**
-	 * A translation is attacker-adjacent input: it must reach the script as a JSON literal, so that
-	 * quotes, backslashes or newlines in it cannot terminate the string and break the script.
+	 * On a locked site, only the protected owner is offered anything: a connection, if they aren't connected.
+	 *
+	 * @dataProvider provide_locked_site_viewers
+	 *
+	 * @param int  $viewer_wpcom_user_id The WordPress.com ID bound to the viewer.
+	 * @param bool $is_viewer_connected  Whether the viewer holds a token.
+	 * @param bool $expect_connect       Whether the notice should offer the connect button rather than support.
 	 */
-	public function test_delete_user_change_owner_notice_encodes_the_fallback_message() {
-		$translation = 'Backslash \\ and "quotes" and a' . "\n" . 'newline.';
+	#[DataProvider( 'provide_locked_site_viewers' )]
+	public function test_delete_user_notice_on_a_locked_site( $viewer_wpcom_user_id, $is_viewer_connected, $expect_connect ) {
+		if ( ! $is_viewer_connected ) {
+			\Jetpack_Options::update_option( 'user_tokens', array( $this->fake_users[0] => 'asd123.asd123.' . $this->fake_users[0] ) );
+		}
+		Protected_Owner::set( 555, $this->fake_users[1] );
+		Utils::set_wpcom_user_id( $this->fake_users[1], $viewer_wpcom_user_id );
 
-		$filter = function ( $translated, $text ) use ( $translation ) {
-			return 'Something went wrong. Please try again.' === $text ? $translation : $translated;
+		$output = $this->render_notice();
+
+		$this->assertSame( $expect_connect, str_contains( $output, 'Connect to WordPress.com' ) );
+		$this->assertSame( ! $expect_connect, str_contains( $output, self::CANNOT_TRANSFER_TEXT ) );
+		$this->assertSame( 1, substr_count( $output, 'contact our support team' ) );
+		$this->assertStringNotContainsString( 'jetpack-delete-owner-notice-transfer', $output );
+		$this->assertFalse( wp_script_is( self::OWNER_SCRIPT_HANDLE, 'enqueued' ) );
+	}
+
+	/**
+	 * Data provider for test_delete_user_notice_on_a_locked_site.
+	 *
+	 * @return array
+	 */
+	public static function provide_locked_site_viewers() {
+		return array(
+			'the protected owner, not connected' => array( 555, false, true ),
+			'another admin, not connected'       => array( 999, false, false ),
+			'another admin, connected'           => array( 999, true, false ),
+		);
+	}
+
+	/**
+	 * Where core refuses to delete the owner, as WordPress.com on Atomic makes it, there is nothing to warn about.
+	 */
+	public function test_delete_user_notice_is_skipped_when_the_owner_cannot_be_deleted() {
+		$owner_id = $this->fake_users[0];
+		$filter   = static function ( $allcaps, $caps, $args ) use ( $owner_id ) {
+			return 'delete_user' === $args[0] && isset( $args[2] ) && $owner_id === (int) $args[2] ? array() : $allcaps;
 		};
-		add_filter( 'gettext', $filter, 10, 2 );
+		add_filter( 'user_has_cap', $filter, 10, 3 );
 
+		try {
+			$this->assertSame( '', $this->render_notice() );
+		} finally {
+			remove_filter( 'user_has_cap', $filter, 10 );
+		}
+	}
+
+	/**
+	 * Users deleted alongside the owner can't take over, but the viewer, whom core never deletes, can.
+	 */
+	public function test_delete_user_notice_excludes_users_deleted_with_the_owner() {
+		unset( $_REQUEST['user'] );
+		$_REQUEST['users'] = array( $this->fake_users[0], 777, $this->fake_users[1] );
+
+		$output = $this->render_notice();
+
+		$this->assertStringContainsString( 'data-exclude-candidates="[' . $this->fake_users[0] . ',777]"', $output );
+	}
+
+	/**
+	 * A hand-made `users=<id>` arrives as a string, which core casts rather than refuses.
+	 */
+	public function test_delete_user_notice_accepts_users_as_a_string() {
+		unset( $_REQUEST['user'] );
+		$_REQUEST['users'] = (string) $this->fake_users[0];
+
+		$this->assertStringContainsString( 'jetpack-notice-switch-connection-owner', $this->render_notice() );
+	}
+
+	/**
+	 * Render the notice for the request set up in setUp().
+	 *
+	 * @return string
+	 */
+	private function render_notice() {
 		$notice = new Connection_Notice();
 
 		ob_start();
 		$notice->delete_user_update_connection_owner_notice();
-		ob_end_clean();
-
-		remove_filter( 'gettext', $filter, 10 );
-
-		$inline_script = implode( '', (array) wp_scripts()->get_data( self::OWNER_SCRIPT_HANDLE, 'after' ) );
-
-		$this->assertSame( 1, preg_match( '/message \|\| ([^\n]+);/', $inline_script, $matches ) );
-		$this->assertSame( esc_html( $translation ), json_decode( $matches[1] ) );
+		return ob_get_clean();
 	}
 
 	/**
@@ -125,6 +190,11 @@ class Connection_Notice_Test extends TestCase {
 
 		\Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
 		\Jetpack_Options::update_option( 'id', '12345' );
+
+		// Before the users exist, so the current user's capabilities include it.
+		$admin_role = get_role( 'administrator' );
+		$admin_role->add_cap( 'jetpack_disconnect', true );
+		$admin_role->add_cap( 'jetpack_connect', true );
 
 		$id_admin           = wp_insert_user(
 			array(
@@ -152,9 +222,6 @@ class Connection_Notice_Test extends TestCase {
 
 		$_REQUEST['action'] = 'delete';
 		$_REQUEST['user']   = $id_admin;
-
-		$admin_role = get_role( 'administrator' );
-		$admin_role->add_cap( 'jetpack_disconnect', true );
 
 		Constants::set_constant( 'JETPACK__API_BASE', 'https://jetpack.wordpress.com/jetpack.' );
 		Constants::set_constant( 'JETPACK__API_VERSION', '1' );
@@ -194,24 +261,32 @@ class Connection_Notice_Test extends TestCase {
 
 		global $current_screen;
 
-		wp_dequeue_script( self::OWNER_SCRIPT_HANDLE );
+		foreach ( array( self::OWNER_SCRIPT_HANDLE, 'jetpack-connection', 'jp-tracks', 'jp-tracks-functions' ) as $handle ) {
+			wp_dequeue_script( $handle );
+		}
 		wp_deregister_script( self::OWNER_SCRIPT_HANDLE );
+		wp_dequeue_style( self::OWNER_SCRIPT_HANDLE );
+		wp_deregister_style( self::OWNER_SCRIPT_HANDLE );
+		wp_dequeue_style( 'jetpack-connection' );
 
 		delete_transient( 'jetpack_connected_user_data_' . get_current_user_id() );
 
 		unset( $current_screen );
 		unset( $_REQUEST['action'] );
 
+		unset( $_REQUEST['users'] );
 		unset( $_REQUEST['user'] );
 
 		\Jetpack_Options::delete_option( 'blog_token' );
 		\Jetpack_Options::delete_option( 'user_tokens' );
 		\Jetpack_Options::delete_option( 'id' );
 		\Jetpack_Options::delete_option( 'master_user' );
+		Protected_Owner::clear();
 
 		remove_filter( 'wordbless_wpdb_query_results', $this->users_query_filter, 10 );
 
 		Constants::clear_constants();
+		StatusCache::clear();
 
 		wp_destroy_current_session();
 
@@ -221,5 +296,6 @@ class Connection_Notice_Test extends TestCase {
 
 		$admin_role = get_role( 'administrator' );
 		$admin_role->remove_cap( 'jetpack_disconnect' );
+		$admin_role->remove_cap( 'jetpack_connect' );
 	}
 }

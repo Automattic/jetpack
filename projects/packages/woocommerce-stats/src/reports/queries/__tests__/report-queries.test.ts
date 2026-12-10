@@ -5,8 +5,9 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
-import { productImagesQuery } from '../product-images-query';
+import { productDetailsQuery } from '../product-details-query';
 import { reportOrderAttributionSummaryQuery } from '../report-order-attribution-summary-query';
+import { reportOrdersQuery } from '../report-orders-query';
 import { reportVisitorsQuery } from '../report-visitors-query';
 
 jest.mock( '@wordpress/api-fetch' );
@@ -76,21 +77,94 @@ describe( 'reportOrderAttributionSummaryQuery', () => {
 	} );
 } );
 
-describe( 'productImagesQuery', () => {
+describe( 'productDetailsQuery', () => {
 	it( 'keys the query by the products listed, in id order, and stays idle without any', async () => {
 		mockApiFetch.mockResolvedValue( [
-			{ id: 7, name: 'Hat', images: [ { src: 'hat.jpg', alt: '' } ] },
+			{
+				id: 7,
+				permalink: 'https://shop.test/hat/',
+				images: [ { src: 'hat.jpg', alt: '' } ],
+			},
 		] );
 
-		expect( productImagesQuery( [] ) ).toMatchObject( { enabled: false } );
+		expect( productDetailsQuery( [] ) ).toMatchObject( { enabled: false } );
 
-		const query = productImagesQuery( [ 9, 7 ] );
+		const query = productDetailsQuery( [ 9, 7 ] );
 		const queryFn = query.queryFn as () => Promise< unknown >;
 
-		expect( query.queryKey ).toEqual( [ 'products', 'images', [ 7, 9 ] ] );
-		await expect( queryFn() ).resolves.toEqual( { 7: { url: 'hat.jpg', alt: 'Hat' } } );
+		expect( query.queryKey ).toEqual( [ 'products', 'details', [ 7, 9 ] ] );
+		await expect( queryFn() ).resolves.toEqual( {
+			7: { image: { url: 'hat.jpg', alt: '' }, permalink: 'https://shop.test/hat/' },
+		} );
 		expect( ( mockApiFetch.mock.calls[ 0 ][ 0 ] as { path: string } ).path ).toContain(
 			'include=7%2C9'
 		);
+	} );
+
+	it( 'fails instead of caching a failed products request as no products', async () => {
+		mockApiFetch.mockRejectedValue( new Error( 'rest_forbidden' ) );
+
+		const queryFn = productDetailsQuery( [ 7 ] ).queryFn as () => Promise< unknown >;
+
+		await expect( queryFn() ).rejects.toThrow( 'rest_forbidden' );
+	} );
+} );
+
+describe( 'reportOrdersQuery', () => {
+	const BOOKINGS = [ { key: 'product_type', value: [ 'booking' ], compare: 'IN' as const } ];
+	const PLAIN_KEY = [
+		'reports',
+		'orders',
+		'2026-06-01',
+		'2026-06-07',
+		'day',
+		undefined,
+		[],
+		'Asia/Taipei',
+	];
+
+	it.each( [
+		[ 'no options', PERIOD, undefined, PLAIN_KEY ],
+		[ 'an empty field list', PERIOD, { reportFields: [] }, PLAIN_KEY ],
+		[
+			'product filters',
+			{ ...PERIOD, filters: BOOKINGS },
+			undefined,
+			[
+				'reports',
+				'orders',
+				'2026-06-01',
+				'2026-06-07',
+				'day',
+				undefined,
+				BOOKINGS,
+				'Asia/Taipei',
+			],
+		],
+		[ 'a provider', PERIOD, { provider: 'wpcom' }, [ ...PLAIN_KEY, { provider: 'wpcom' } ] ],
+		[
+			'fields in any order',
+			PERIOD,
+			{ reportFields: [ 'total_sales', 'orders_no' ] },
+			[ ...PLAIN_KEY, { reportFields: [ 'orders_no', 'total_sales' ] } ],
+		],
+		[
+			'both',
+			PERIOD,
+			{ provider: 'auto', reportFields: [ 'orders_no' ] },
+			[ ...PLAIN_KEY, { provider: 'auto', reportFields: [ 'orders_no' ] } ],
+		],
+	] )( 'keys a request with %s', ( _, params, options, key ) => {
+		expect( reportOrdersQuery( params, options ).queryKey ).toStrictEqual( key );
+	} );
+
+	it( 'requests the report with its options', async () => {
+		mockApiFetch.mockResolvedValue( { data: [], summary: {} } );
+
+		const query = reportOrdersQuery( PERIOD, { provider: 'auto', reportFields: [ 'orders_no' ] } );
+		await ( query.queryFn as () => Promise< unknown > )();
+
+		const { path } = mockApiFetch.mock.calls[ 0 ][ 0 ] as { path: string };
+		expect( decodeURIComponent( path ) ).toContain( 'provider=auto&report_fields=orders_no' );
 	} );
 } );

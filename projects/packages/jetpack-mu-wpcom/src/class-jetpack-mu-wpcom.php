@@ -22,39 +22,6 @@ class Jetpack_Mu_Wpcom {
 	// Gutenberg plugin releases known to break with React 19.
 	const REACT_19_INCOMPATIBLE_GUTENBERG = array( '23.9.0' );
 
-	/*
-	 * Themes (by template slug) and plugins (by basename) known to break with React 19,
-	 * each mapped to the release that fixed it. Null means no fixed release exists yet.
-	 */
-	const REACT_19_INCOMPATIBLE_THEMES  = array(
-		'divi'     => null,
-		'woodmart' => '8.6.1',
-	);
-	const REACT_19_INCOMPATIBLE_PLUGINS = array(
-		'wp-table-builder/wp-table-builder.php'          => null,
-		'ultimate-blocks/ultimate-blocks.php'            => '3.6.0',
-		'beehive-analytics/beehive-analytics.php'        => null,
-		'xspeed/xspeed.php'                              => null,
-		'classified-listing/classified-listing.php'      => null,
-		'advanced-coupons-for-woocommerce-free/advanced-coupons-for-woocommerce-free.php' => null,
-		'advanced-coupons-for-woocommerce/advanced-coupons-for-woocommerce.php' => null,
-		'sb-analytics/sb-analytics-pro.php'              => null,
-		'brave-popup-builder/index.php'                  => null,
-		'bravepopup-pro/index.php'                       => null,
-		'astra-sites/astra-sites.php'                    => null,
-		'llms-full-txt-generator/llms-txt-generator.php' => null,
-		'wp-post-author/aft-wp-post-author.php'          => null,
-		'adminify/adminify.php'                          => null,
-		'meetinghub/meetinghub.php'                      => null,
-		'mail-mint/mail-mint.php'                        => null,
-		'wp-letsencrypt-ssl-pro/wp-letsencrypt.php'      => null,
-		'astra-pro-sites/astra-pro-sites.php'            => null,
-		'echo-rewards/echo-rewards.php'                  => null,
-		'forminator/forminator.php'                      => null,
-		'iron-security/iron-security.php'                => null,
-		'stackable-ultimate-gutenberg-blocks/plugin.php' => null,
-	);
-
 	/**
 	 * Initialize the class.
 	 */
@@ -87,6 +54,8 @@ class Jetpack_Mu_Wpcom {
 		 */
 		require_once __DIR__ . '/features/wpcom-feature-flags/class-wpcom-feature-flags.php';
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Feature_Flags::init();
+		require_once __DIR__ . '/features/wpcom-feature-flags/class-wpcom-admin-shell-rollout.php';
+		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Admin_Shell_Rollout::init();
 
 		// Load features that don't need any special loading considerations.
 		add_action( 'plugins_loaded', array( __CLASS__, 'load_features' ) );
@@ -123,6 +92,10 @@ class Jetpack_Mu_Wpcom {
 			add_action( 'wp_loaded', array( __CLASS__, 'load_verbum_comments_admin' ) );
 			add_action( 'admin_menu', array( __CLASS__, 'load_wpcom_simple_odyssey_stats' ) );
 			add_action( 'plugins_loaded', array( __CLASS__, 'load_wpcom_random_redirect' ) );
+			add_action( 'plugins_loaded', array( __CLASS__, 'load_premium_analytics_stats_settings_fields' ) );
+
+			// Not on admin_menu: wpcom checks this function exists before then.
+			require_once __DIR__ . '/features/wpcom-simple-odyssey-stats/odyssey-stats-replaced.php';
 		}
 
 		// The Backup and Protect pages serve both platforms: they offer the transfer on Simple
@@ -132,19 +105,43 @@ class Jetpack_Mu_Wpcom {
 			add_action( 'plugins_loaded', array( __CLASS__, 'load_wpcom_scan' ) );
 		}
 
-		// At mu-plugin scope, because the Jetpack plugin resolves this filter at the earliest plugins_loaded priority.
+		// A lightweight My Jetpack page for Simple, which steps aside wherever the real My Jetpack registers.
+		if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
+			add_action( 'plugins_loaded', array( __CLASS__, 'load_wpcom_my_jetpack' ) );
+			// Elsewhere load-jetpack.php starts the admin shell, and Simple never loads that file.
+			add_action( 'plugins_loaded', array( __CLASS__, 'load_admin_shell' ) );
+			// Elsewhere the Jetpack plugin's `monetize` module loads the page.
+			add_action( 'plugins_loaded', array( __CLASS__, 'load_monetize' ) );
+		}
+
+		if ( ( defined( 'IS_WPCOM' ) && IS_WPCOM ) || Constants::is_true( 'IS_ATOMIC' ) ) {
+			add_filter( 'jetpack_feature_upgrade', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Upgrades::class, 'filter_monetize_upgrade' ), 10, 2 );
+			add_filter( 'jetpack_my_jetpack_feature_definitions', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Definitions::class, 'filter_feature_definitions' ) );
+		}
+
+		// At mu-plugin scope, because the Jetpack plugin can resolve these filters before plugins_loaded loads the pages.
 		if ( Constants::is_true( 'IS_ATOMIC' ) ) {
 			add_filter( 'jetpack_backup_dashboard_enabled', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Backup::class, 'filter_jetpack_backup_dashboard' ) );
-			add_filter( 'jetpack_my_jetpack_feature_upgrade', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Backup::class, 'filter_my_jetpack_feature_upgrade' ), 10, 3 );
+			add_filter( 'jetpack_backup_page_provided_by_host', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Backup::class, 'filter_backup_page_provided_by_host' ) );
+			add_filter( 'jetpack_get_available_modules', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan::class, 'filter_available_modules' ) );
+			add_filter( 'jetpack_feature_upgrade', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Upgrades::class, 'filter_feature_upgrade' ), 10, 3 );
+			add_filter( 'jetpack_my_jetpack_plan_urls', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Upgrades::class, 'filter_plan_urls' ) );
+			add_filter( 'jetpack_my_jetpack_feature_docs_url', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Docs::class, 'filter_docs_url' ), 10, 2 );
+			// WoA runs a platform firewall, which is why Jetpack's stays off there.
+			add_filter( 'jetpack_protect_firewall_provided_by_host', '__return_true' );
+			// WoA sites should list threats, but not announce them.
+			add_filter( 'jetpack_protect_threat_notifications_enabled', '__return_false' );
 		}
 
 		// These features run only on atomic sites.
 		if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC ) {
 			add_action( 'plugins_loaded', array( __CLASS__, 'load_custom_css' ) );
 			add_action( 'init', array( __CLASS__, 'schedule_translation_updates' ) );
+			// Match WPCOM site dashboard functionality for WordPress.com sites.
+			add_filter( 'jetpack_protect_threat_ignoring_enabled', '__return_false' );
 		}
 
-		// Premium Analytics offers the Ads tab on Simple and Atomic sites whose plan includes WordAds and that have it on.
+		// Premium Analytics offers the Ads tab on Simple and Atomic sites that have WordAds on.
 		add_action( 'plugins_loaded', array( __CLASS__, 'load_premium_analytics_wordads_section' ) );
 
 		// Premium Analytics seeds the Top videos widget wherever the plan includes VideoPress, on Simple and Atomic.
@@ -393,25 +390,39 @@ class Jetpack_Mu_Wpcom {
 		require_once __DIR__ . '/features/cloudflare-analytics/cloudflare-analytics.php';
 		require_once __DIR__ . '/features/code-editor/class-code-editor.php';
 		require_once __DIR__ . '/features/wpcom-blocks/code/class-code-block.php';
+		require_once __DIR__ . '/features/comment-page-canonical/comment-page-canonical.php';
 		require_once __DIR__ . '/features/css-monkey-patches/index.php';
+		require_once __DIR__ . '/features/editor-polyfills/editor-polyfills.php';
 		require_once __DIR__ . '/features/editor-welcome-guides/editor-welcome-guides.php';
+		if ( Constants::is_true( 'IS_ATOMIC' ) ) {
+			require_once __DIR__ . '/features/editor-welcome-guides/editor-welcome-guides-atomic.php';
+		}
 		require_once __DIR__ . '/features/error-reporting/error-reporting.php';
 		require_once __DIR__ . '/features/first-posts-stream/first-posts-stream-helpers.php';
 		require_once __DIR__ . '/features/font-smoothing-antialiased/font-smoothing-antialiased.php';
 		require_once __DIR__ . '/features/google-analytics/google-analytics.php';
+		require_once __DIR__ . '/features/hide-non-breaking-space-markers/hide-non-breaking-space-markers.php';
 		require_once __DIR__ . '/features/holiday-snow/class-holiday-snow.php';
 		require_once __DIR__ . '/features/launch-button/index.php';
 		require_once __DIR__ . '/features/layout-grid-usage-tracking/layout-grid-usage-tracking.php';
 		require_once __DIR__ . '/features/logo-tool/logo-tool.php';
 		require_once __DIR__ . '/features/marketplace-products-updater/class-marketplace-products-updater.php';
+		require_once __DIR__ . '/features/media/ai-marker-image-editor.php';
 		require_once __DIR__ . '/features/media/heif-support.php';
+		require_once __DIR__ . '/features/media/m4a-upload-support.php';
 		if ( Constants::is_true( 'IS_ATOMIC' ) ) {
 			require_once __DIR__ . '/features/plugin-conflicts-guardian/plugin-conflicts-guardian.php';
 		}
 		require_once __DIR__ . '/features/post-categories/quick-actions.php';
 		require_once __DIR__ . '/features/post-like-from-email/post-like-from-email.php';
 		require_once __DIR__ . '/features/podcast-feed-credit/podcast-feed-credit.php';
+		require_once __DIR__ . '/features/proposals/proposals.php';
+		require_once __DIR__ . '/features/repost-notifications/repost-notifications.php';
+		require_once __DIR__ . '/features/repost-notifications/delayed-repost-pingbacks.php';
 		require_once __DIR__ . '/features/site-editor-dashboard-link/site-editor-dashboard-link.php';
+		if ( ( defined( 'IS_WPCOM' ) && IS_WPCOM ) || Constants::is_true( 'IS_ATOMIC' ) ) {
+			require_once __DIR__ . '/features/webmcp-origin-trial/webmcp-origin-trial.php';
+		}
 		require_once __DIR__ . '/features/wpcom-attachment-pages/wpcom-attachment-pages.php';
 		require_once __DIR__ . '/features/wpcom-block-editor/class-jetpack-wpcom-block-editor.php';
 		require_once __DIR__ . '/features/wpcom-block-editor/functions.editor-type.php';
@@ -454,6 +465,7 @@ class Jetpack_Mu_Wpcom {
 		\Automattic\Jetpack\Classic_Theme_Helper\Featured_Content::setup();
 
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\AI_Launchpad::init();
+		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Editor_Abilities\Editor_Abilities::init();
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Holiday_Snow::init();
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Dashboard::init();
 
@@ -485,6 +497,9 @@ class Jetpack_Mu_Wpcom {
 		// legacy notice the feature replaces stands down only once this has loaded.
 		require_once __DIR__ . '/features/expiry-notices/expiry-notices.php';
 
+		// Its handlers check the user at event time: API and CLI requests set it after plugins_loaded.
+		require_once __DIR__ . '/features/wpcom-themes/wpcom-theme-tracking.php';
+
 		if ( ! is_wpcom_user() ) {
 			require_once __DIR__ . '/features/replace-site-visibility/hide-site-visibility.php';
 			return;
@@ -510,10 +525,10 @@ class Jetpack_Mu_Wpcom {
 		require_once __DIR__ . '/features/wpcom-plugins/wpcom-plugins.php';
 		require_once __DIR__ . '/features/wpcom-plugins/wpcom-marketplace-tab.php';
 		require_once __DIR__ . '/features/wpcom-plugins/wpcom-marketplace-cards.php';
+		require_once __DIR__ . '/features/wpcom-plugins/wpcom-discover-tab.php';
 		require_once __DIR__ . '/features/wpcom-profile-settings/profile-settings-link-to-wpcom.php';
 		require_once __DIR__ . '/features/wpcom-profile-settings/profile-settings-notices.php';
 		require_once __DIR__ . '/features/wpcom-sidebar-notice/wpcom-sidebar-notice.php';
-		require_once __DIR__ . '/features/wpcom-themes/wpcom-theme-tracking.php';
 		require_once __DIR__ . '/features/wpcom-themes/wpcom-themes.php';
 		require_once __DIR__ . '/features/wpcom-themes/wpcom-themes-tab.php';
 		require_once __DIR__ . '/features/wpcom-user-edit/wpcom-user-edit.php';
@@ -836,9 +851,40 @@ class Jetpack_Mu_Wpcom {
 	}
 
 	/**
+	 * Whether Jetpack Comments handles the current blog's comments.
+	 *
+	 * @param bool $enabled Whether Jetpack Comments is enabled.
+	 * @return bool
+	 */
+	public static function jetpack_comments_enabled_for_blog( $enabled ) {
+		static $by_blog = array();
+
+		$blog_id               = get_current_blog_id();
+		$by_blog[ $blog_id ] ??= ! self::should_disable_comment_experience( $blog_id );
+
+		return $enabled && $by_blog[ $blog_id ];
+	}
+
+	/**
+	 * Whether this is a public-api request, which boots on its own blog: decide per site once it fires `rest_api_switched_to_blog`.
+	 *
+	 * @return bool
+	 */
+	private static function is_public_api_request() {
+		return 'public-api.wordpress.com' === wp_parse_url( home_url(), PHP_URL_HOST );
+	}
+
+	/**
 	 * Load Verbum Comments.
 	 */
 	public static function load_verbum_comments() {
+		if ( self::is_public_api_request() ) {
+			// Now, for reads across sites that never switch: avatars only touch comments with our stored photo.
+			\Automattic\Jetpack\Comments\Avatars::init();
+			add_action( 'rest_api_switched_to_blog', array( __CLASS__, 'load_verbum_comments' ) );
+			return;
+		}
+
 		if ( class_exists( 'Verbum_Comments' ) ) {
 			return;
 		} else {
@@ -854,6 +900,7 @@ class Jetpack_Mu_Wpcom {
 			}
 
 			if ( \Automattic\Jetpack\Comments\Comments::is_enabled() ) {
+				add_filter( 'jetpack_comments_enabled', array( __CLASS__, 'jetpack_comments_enabled_for_blog' ) );
 				\Automattic\Jetpack\Comments\Comments::init();
 				return;
 			}
@@ -865,8 +912,8 @@ class Jetpack_Mu_Wpcom {
 
 	/**
 	 * Register Jetpack Comments' browser-facing routes ahead of the comment
-	 * experience gates. admin-ajax is is_admin(), and a public-api request runs
-	 * plugins_loaded on the wrong blog, so load_verbum_comments() skips both.
+	 * experience gates. admin-ajax is is_admin(), so load_verbum_comments() skips it,
+	 * and on public-api it waits for the blog switch, which comes after rest_api_init.
 	 * Runs on every request, blog 1 and P2s included, on purpose: the routes
 	 * gate themselves on Comments::is_enabled(), as Posts_To_Podcast_Endpoint does.
 	 */
@@ -910,6 +957,56 @@ class Jetpack_Mu_Wpcom {
 	}
 
 	/**
+	 * Load the lightweight My Jetpack page on WordPress.com Simple sites.
+	 */
+	public static function load_wpcom_my_jetpack() {
+		require_once __DIR__ . '/features/wpcom-my-jetpack/wpcom-my-jetpack.php';
+	}
+
+	/**
+	 * Start the Jetpack admin shell, which stays inert until its `jetpack-admin-shell` flag is on.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	public static function load_admin_shell() {
+		// Admin UI ships with Jetpack, and an older copy may predate the shell.
+		if ( ! method_exists( \Automattic\Jetpack\Admin_UI\Admin_Shell::class, 'init' ) || ! method_exists( \Automattic\Jetpack\Admin_UI\Admin_Shell::class, 'register_feature_flag' ) ) {
+			return;
+		}
+
+		\Automattic\Jetpack\Admin_UI\Admin_Shell::register_feature_flag();
+		// Not left to Admin_Menu: admin-ajax requests never build the menu, and the guest endpoint lives there.
+		\Automattic\Jetpack\Admin_UI\Admin_Shell::init();
+	}
+
+	/**
+	 * Load the Monetize page on Simple while its feature flag is on.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	public static function load_monetize() {
+		// The package ships with Jetpack, which deploys separately from this one.
+		if ( ! method_exists( \Automattic\Jetpack\Monetize\Dashboard::class, 'register_feature_flag' ) ) {
+			return;
+		}
+
+		\Automattic\Jetpack\Monetize\Dashboard::register_feature_flag();
+
+		if ( self::is_public_api_request() ) {
+			add_action( 'rest_api_switched_to_blog', array( __CLASS__, 'load_monetize' ) );
+			return;
+		}
+
+		if ( \Automattic\Jetpack\Monetize\Dashboard::is_enabled() ) {
+			\Automattic\Jetpack\Monetize\Dashboard::init();
+		}
+	}
+
+	/**
 	 * Load Odyssey Stats in Simple sites.
 	 */
 	public static function load_wpcom_simple_odyssey_stats() {
@@ -917,7 +1014,7 @@ class Jetpack_Mu_Wpcom {
 	}
 
 	/**
-	 * Register the Ads tab of the Premium Analytics dashboard where the plan includes WordAds and it is on.
+	 * Register the Ads tab of the Premium Analytics dashboard where WordAds is on.
 	 *
 	 * Hooks the dashboard's registry action, which only fires once the package boots, so this
 	 * is inert on a site without the dashboard.
@@ -940,6 +1037,15 @@ class Jetpack_Mu_Wpcom {
 	}
 
 	/**
+	 * Limit the Premium Analytics Settings tab on Simple to the Stats settings WordPress.com honors there.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function load_premium_analytics_stats_settings_fields() {
+		require_once __DIR__ . '/features/premium-analytics/stats-settings-fields.php';
+	}
+
+	/**
 	 * Load the Jetpack Custom CSS feature.
 	 */
 	public static function load_custom_css() {
@@ -951,6 +1057,10 @@ class Jetpack_Mu_Wpcom {
 	 * Load the Random Redirect feature.
 	 */
 	public static function load_wpcom_random_redirect() {
+		// Core's random redirect functions deploy before WP::handle_random() uses them, so check the method, not a function or the version.
+		if ( method_exists( 'WP', 'handle_random' ) ) {
+			return;
+		}
 		require_once __DIR__ . '/features/random-redirect/random-redirect.php';
 	}
 
@@ -978,12 +1088,14 @@ class Jetpack_Mu_Wpcom {
 	}
 
 	/**
-	 * Add `gutenberg-react-19` to the list of enabled Gutenberg experiments.
+	 * Override the `gutenberg-react-19` experiment with blog stickers.
 	 *
-	 * The `disable-gutenberg-react-19` blog sticker force-disables the experiment,
-	 * the `gutenberg-react-19` sticker opts the site in. With neither sticker,
-	 * the experiment is enabled on a certain percentage of Atomic sites,
-	 * known incompatible plugins and themes are excluded.
+	 * Stickers always win: `disable-gutenberg-react-19` force-disables,
+	 * `gutenberg-react-19` force-enables. With neither sticker, Gutenberg's own
+	 * default (on, minus known-incompatible extensions) is left alone.
+	 *
+	 * Must write false on disable: Gutenberg defaults the experiment on when the
+	 * option key is absent.
 	 *
 	 * @param mixed $experiments The current value of the gutenberg-experiments option.
 	 * @return mixed Original option value or the filtered experiments.
@@ -996,42 +1108,21 @@ class Jetpack_Mu_Wpcom {
 		$blog_id = get_wpcom_blog_id();
 
 		if ( wpcom_has_blog_sticker( 'disable-gutenberg-react-19', $blog_id ) ) {
-			return $experiments;
-		}
-
-		$is_enabled = wpcom_has_blog_sticker( 'gutenberg-react-19', $blog_id );
-
-		if ( ! $is_enabled && function_exists( 'wpcomsh_get_atomic_site_id' ) ) {
-			$site_id = wpcomsh_get_atomic_site_id();
-
-			// Don't enable if the site ID is unknown (zero).
-			if ( ! $site_id ) {
-				$is_enabled = false;
-			} elseif ( self::has_react_19_incompatible_extension() ) {
-				$is_enabled = false;
-			} else {
-				$current_segment = 70; // Segment of Atomic sites in the experiment, in %.
-				$site_segment    = $site_id % 100;
-
-				/*
-				 * Sites whose Atomic site ID ends in digits < $current_segment are in the segment.
-				 * Must stay in sync with the error reporting rollout in wpcomsh
-				 * (wpcomsh_enable_error_reporting_for_react_19), so that every site in
-				 * the experiment also reports JS errors.
-				 */
-				$is_enabled = $site_segment < $current_segment;
+			if ( ! is_array( $experiments ) ) {
+				$experiments = array();
 			}
-		}
-
-		if ( ! $is_enabled ) {
+			$experiments['gutenberg-react-19'] = false;
 			return $experiments;
 		}
 
-		if ( ! is_array( $experiments ) ) {
-			$experiments = array();
+		if ( wpcom_has_blog_sticker( 'gutenberg-react-19', $blog_id ) ) {
+			if ( ! is_array( $experiments ) ) {
+				$experiments = array();
+			}
+			$experiments['gutenberg-react-19'] = true;
+			return $experiments;
 		}
 
-		$experiments['gutenberg-react-19'] = true;
 		return $experiments;
 	}
 
@@ -1112,58 +1203,6 @@ class Jetpack_Mu_Wpcom {
 
 		$experiments['gutenberg-extensible-site-editor'] = true;
 		return $experiments;
-	}
-
-	/**
-	 * Whether the site runs an extension that's known to break with React 19.
-	 *
-	 * @return bool
-	 */
-	private static function has_react_19_incompatible_extension() {
-		// Outside wp-admin the plugin check is unavailable, and the experiment isn't needed.
-		if ( ! function_exists( 'is_plugin_active' ) ) {
-			return true;
-		}
-
-		$template = strtolower( get_template() );
-		if ( array_key_exists( $template, self::REACT_19_INCOMPATIBLE_THEMES ) ) {
-			$theme_version = (string) wp_get_theme( get_template() )->get( 'Version' );
-
-			if ( self::is_react_19_incompatible_version( $theme_version, self::REACT_19_INCOMPATIBLE_THEMES[ $template ] ) ) {
-				return true;
-			}
-		}
-
-		foreach ( self::REACT_19_INCOMPATIBLE_PLUGINS as $plugin_file => $fixed_in ) {
-			if ( ! is_plugin_active( $plugin_file ) ) {
-				continue;
-			}
-
-			$plugin_data = get_plugin_data( WP_PLUGIN_DIR . '/' . $plugin_file, false, false );
-
-			if ( self::is_react_19_incompatible_version( (string) $plugin_data['Version'], $fixed_in ) ) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	/**
-	 * Whether an installed version predates the release that fixed its React 19 incompatibility.
-	 *
-	 * An unreadable version counts as incompatible, so a missing header can't opt a site in.
-	 *
-	 * @param string      $version  The installed version.
-	 * @param string|null $fixed_in The release that fixed the incompatibility, or null if there is none.
-	 * @return bool
-	 */
-	private static function is_react_19_incompatible_version( $version, $fixed_in ) {
-		if ( null === $fixed_in || '' === $version ) {
-			return true;
-		}
-
-		return version_compare( $version, $fixed_in, '<' );
 	}
 
 	/**
@@ -1251,7 +1290,7 @@ class Jetpack_Mu_Wpcom {
 	 * Resolve the WP.com blog ID for a logstash record.
 	 *
 	 * `get_wpcom_blog_id()` falls back to `get_current_blog_id()` on Atomic
-	 * when `jetpack_options['id']` isn't readable — that returns `1` on a
+	 * when the WP.com blog ID isn't readable — that returns `1` on a
 	 * single-site install, which is a valid-looking but wrong WP.com blog ID
 	 * and makes log records impossible to attribute. Emit `0` instead when
 	 * the real WP.com blog ID is unknown, so the gap is obvious in Kibana.
@@ -1263,9 +1302,12 @@ class Jetpack_Mu_Wpcom {
 		if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
 			return (int) get_current_blog_id();
 		}
-		// Atomic / connected Jetpack: the WP.com blog ID lives in the
-		// `jetpack_options` option. Read it directly (no `Jetpack_Options`
-		// dependency) and return 0 — never the local blog ID — when absent.
+		// Atomic / connected Jetpack: `Jetpack_Options` reads the platform's
+		// external storage, then the `jetpack_options` row. It returns false
+		// when both lack the ID, and the cast gives 0 — never the local blog ID.
+		if ( class_exists( 'Jetpack_Options' ) ) {
+			return (int) \Jetpack_Options::get_option( 'id' );
+		}
 		$jetpack_options = get_option( 'jetpack_options' );
 		if ( is_array( $jetpack_options ) && ! empty( $jetpack_options['id'] ) ) {
 			return (int) $jetpack_options['id'];

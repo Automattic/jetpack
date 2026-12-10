@@ -114,6 +114,23 @@ Default.args = {
 	showLegend: true,
 };
 
+export const CompactWhenShort: StoryObj< StoryArgs > = Template.bind( {} );
+CompactWhenShort.args = {
+	...areaChartStoryArgs,
+	showLegend: true,
+	compactWhenShort: true,
+	containerHeight: '120px',
+	resize: 'vertical',
+};
+CompactWhenShort.parameters = {
+	docs: {
+		description: {
+			story:
+				'Below `theme.compactWhenShort.below` (140px by default) the chart drops its axes, grid and legend. Drag the container taller to bring them back.',
+		},
+	},
+};
+
 export const Zoomable: StoryObj< StoryArgs > = Template.bind( {} );
 Zoomable.args = {
 	...areaChartStoryArgs,
@@ -252,6 +269,21 @@ export const RescaleYOnVisibilityChange: StoryObj< StoryArgs > = {
 				story:
 					'Click legend items to toggle series. The left chart rescales the Y axis to the visible series; the right chart pins the Y axis to the full data extent so the baseline stays put.',
 			},
+		},
+	},
+};
+
+export const EmphasizedSeries: StoryObj< StoryArgs > = Template.bind( {} );
+EmphasizedSeries.args = {
+	...areaChartStoryArgs,
+	showLegend: true,
+	emphasizedSeries: 'New York',
+};
+EmphasizedSeries.parameters = {
+	docs: {
+		description: {
+			story:
+				'New York keeps its full color while the other series dim. Pass the label of the series the reader picked, and null to let it go.',
 		},
 	},
 };

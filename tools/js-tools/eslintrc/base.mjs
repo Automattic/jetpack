@@ -45,8 +45,6 @@ const debug = makeDebug( 'eslintrc/base' );
 const rootdir = fileURLToPath( new URL( '../../..', import.meta.url ) );
 
 const restrictedPaths = [
-	'lib/sites-list',
-	'lib/mixins/data-observe',
 	{
 		name: 'classnames',
 		message:
@@ -67,6 +65,7 @@ const restrictedPaths = [
 export function makeBaseConfig( configurl, opts = {} ) {
 	const basedir = path.dirname( fileURLToPath( configurl ) );
 
+	const extraCfgs = [];
 	let m;
 	if (
 		basedir.startsWith( rootdir ) &&
@@ -106,6 +105,33 @@ export function makeBaseConfig( configurl, opts = {} ) {
 				debug( `No auto-detected react for ${ configurl }: ${ e.message }` );
 			}
 		}
+
+		// Set `import/no-extraneous-dependencies` option `packageDir` for wp-build dirs with package.json files
+		extraCfgs.push(
+			...glob
+				.sync(
+					path.join(
+						rootdir,
+						'projects',
+						m.groups.slug,
+						'{packages,routes,widgets}/*/package.json'
+					)
+				)
+				.map( f => path.relative( basedir, path.dirname( f ) ) )
+				.filter( p => ! p.startsWith( '../' ) )
+				.map( p => ( {
+					files: javascriptFiles.map( v => [ p + '/**', v ] ),
+					rules: {
+						'import/no-extraneous-dependencies': [
+							'error',
+							{
+								packageDir: path.join( rootdir, 'projects', m.groups.slug ),
+								peerDependencies: true,
+							},
+						],
+					},
+				} ) )
+		);
 	}
 
 	let tsconfigPath = false;
@@ -250,7 +276,6 @@ export function makeBaseConfig( configurl, opts = {} ) {
 						alias: {
 							// These somehow confuse import/named (maybe they're outdated or incomplete?), alias them to nothing.
 							'@types/lodash': [ null ],
-							'@types/wordpress__block-editor': [ null ],
 						},
 					},
 				},
@@ -493,6 +518,8 @@ export function makeBaseConfig( configurl, opts = {} ) {
 			rules: {
 				'package-json/require-description': 'off',
 				'package-json/require-version': 'off',
+				// Sometimes we need four-point versions, which semver (and thus this rule) disallows.
+				'package-json/valid-version': 'off',
 				'package-json/require-license': 'off',
 			},
 		},
@@ -501,7 +528,9 @@ export function makeBaseConfig( configurl, opts = {} ) {
 		{
 			files: jestFiles,
 			extends: [ jestConfig ],
-		}
+		},
+
+		extraCfgs
 	);
 }
 

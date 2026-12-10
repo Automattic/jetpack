@@ -5,9 +5,11 @@
  * @package automattic/jetpack-mu-wpcom
  */
 
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Backup;
+use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Upgrades;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Hosting_Feature_Page;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan;
 use Brain\Monkey\Functions;
@@ -239,6 +241,93 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * On WoA, Protect keeps the slug only while a dashboard that has never been on waits for the connection.
+	 *
+	 * @param bool $available Whether the Jetpack plugin offers the dashboard module.
+	 * @param bool $active    Whether the module is on.
+	 * @param bool $was_on    Whether the dashboard has been on before.
+	 * @param bool $connected Whether the site is connected.
+	 * @param bool $waits     Whether the page claims the slug to report the wait.
+	 *
+	 * @dataProvider provide_awaiting_connection_sites
+	 */
+	#[DataProvider( 'provide_awaiting_connection_sites' )]
+	public function test_woa_protect_page_waits_for_the_connection( $available, $active, $was_on, $connected, $waits ) {
+		$this->set_up_protect_dashboard( $available, $active );
+		$this->set_connected( $connected );
+		if ( $was_on ) {
+			update_option( WPCOM_Scan::DASHBOARD_MODULE_ACTIVATED_OPTION, true );
+		}
+
+		$this->assertSame( $waits, WPCOM_Scan::should_register() );
+		if ( $waits ) {
+			$state = WPCOM_Scan::get_initial_state();
+			$this->assertSame( WPCOM_Scan::STATE_IN_PROGRESS, $state['state'] );
+			$this->assertTrue( $state['awaitingConnection'] );
+		}
+	}
+
+	/**
+	 * Data provider for test_woa_protect_page_waits_for_the_connection.
+	 *
+	 * @return array
+	 */
+	public static function provide_awaiting_connection_sites() {
+		return array(
+			'never on, connecting'     => array( true, false, false, false, true ),
+			// My Jetpack's turned-off page offers to turn it back on.
+			'never on, connected'      => array( true, false, false, true, false ),
+			'turned off, disconnected' => array( true, false, true, false, false ),
+			'on, disconnected'         => array( true, true, false, false, false ),
+			// As beside the standalone Protect plugin, which serves the slug itself.
+			'unavailable, connecting'  => array( false, false, false, false, false ),
+		);
+	}
+
+	/**
+	 * My Jetpack's turned-off page registers on `admin_menu` 100000 unless the slug is taken, and wins the route when both do.
+	 */
+	public function test_protect_page_registers_before_my_jetpack_stands_in() {
+		$this->assertLessThan( 100000, WPCOM_Scan::REGISTER_PRIORITY );
+		// After Jetpack's Admin_Menu (1000), so slug_is_claimed() sees a slug it registered.
+		$this->assertGreaterThan( 1000, WPCOM_Scan::REGISTER_PRIORITY );
+	}
+
+	/**
+	 * Put a WoA admin request on a connected site whose plan includes Scan, with the Protect dashboard module in the given state.
+	 *
+	 * @param bool $available Whether the Jetpack plugin offers the module.
+	 * @param bool $active    Whether the module is on.
+	 * @return void
+	 */
+	private function set_up_protect_dashboard( $available, $active ) {
+		Constants::set_constant( 'IS_ATOMIC', true );
+		$this->grant_feature( \WPCOM_Features::SCAN_SELF_SERVE );
+		$GLOBALS['current_screen'] = \WP_Screen::get( 'dashboard' );
+		if ( $available ) {
+			add_filter( 'jetpack_get_available_standalone_modules', fn( $modules ) => array_merge( $modules, array( 'protect-dashboard' ) ) );
+		}
+		\Jetpack_Options::update_option( 'active_modules', $active ? array( 'protect-dashboard' ) : array() );
+		$this->set_connected( true );
+	}
+
+	/**
+	 * Connect the site to WordPress.com, or disconnect it.
+	 *
+	 * @param bool $connected Whether the site is connected.
+	 * @return void
+	 */
+	private function set_connected( $connected ) {
+		if ( $connected ) {
+			\Jetpack_Options::update_option( 'id', 1234 );
+			\Jetpack_Options::update_option( 'blog_token', 'blog.token' );
+		} else {
+			\Jetpack_Options::delete_option( array( 'id', 'blog_token' ) );
+		}
+		( new Connection_Manager() )->reset_connection_status();
+	}
+
+	/**
 	 * Each page with the plan feature that unlocks it.
 	 *
 	 * @return array
@@ -309,42 +398,251 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * My Jetpack's Backup upgrade on WoA goes to the WordPress.com plans, and nothing else's does.
+	 * WoA sites by plan, build and stickers, what an earlier callback answered, and whether My Jetpack is told the Backup page is this one.
 	 *
-	 * @dataProvider provide_my_jetpack_upgrades
-	 *
-	 * @param string $slug      The feature slug.
-	 * @param bool   $included  Whether the site already pays for it.
-	 * @param bool   $to_wpcom  Whether the upgrade should go to the WordPress.com plans.
+	 * @return array
 	 */
-	#[DataProvider( 'provide_my_jetpack_upgrades' )]
-	public function test_my_jetpack_backup_upgrade_goes_to_wpcom_plans( $slug, $included, $to_wpcom ) {
-		$jetpack = array(
-			'path' => '/add-backup',
-			'name' => 'Jetpack VaultPress Backup',
+	public static function provide_backup_page_sites() {
+		$plan   = array( \WPCOM_Features::BACKUPS_SELF_SERVE );
+		$legacy = array( WPCOM_Backup::LEGACY_DASHBOARD_STICKER );
+
+		return array(
+			'without the plan'                      => array( array(), true, array(), false, true ),
+			'with the plan'                         => array( $plan, true, array(), false, false ),
+			'without the plan or a build'           => array( array(), false, array(), false, false ),
+			'on the legacy Backup dashboard'        => array( array(), true, $legacy, false, false ),
+			'with the plan, served by another host' => array( $plan, true, array(), true, true ),
+		);
+	}
+
+	/**
+	 * My Jetpack links to the Backup page only where this page registers it and Backup opens in wp-admin.
+	 *
+	 * @param string[] $granted   The features the plan includes.
+	 * @param bool     $has_build Whether the page's build exists.
+	 * @param string[] $stickers  The site's blog stickers.
+	 * @param bool     $provided  What an earlier callback answered.
+	 * @param bool     $expected  Whether the host reports serving the page.
+	 *
+	 * @dataProvider provide_backup_page_sites
+	 */
+	#[DataProvider( 'provide_backup_page_sites' )]
+	public function test_my_jetpack_is_told_when_this_page_serves_the_backup_slug( $granted, $has_build, $stickers, $provided, $expected ) {
+		Constants::set_constant( 'IS_ATOMIC', true );
+		$this->grant_feature( ...$granted );
+		$GLOBALS['wpcom_site_stickers_test_value'] = $stickers;
+
+		$page = new class() extends WPCOM_Backup {
+			/**
+			 * Stands in for the build on disk.
+			 *
+			 * @var bool
+			 */
+			public static $built = true;
+
+			/**
+			 * Whether the build exists.
+			 *
+			 * @return bool
+			 */
+			public static function has_build() {
+				return self::$built;
+			}
+		};
+
+		$page::$built = $has_build;
+
+		$this->assertSame( $expected, $page::filter_backup_page_provided_by_host( $provided ) );
+	}
+
+	/**
+	 * The Protect dashboard module is offered only to a plan with Scan's UI.
+	 *
+	 * @param string $granted  The feature the plan includes.
+	 * @param bool   $expected Whether the module stays available.
+	 *
+	 * @dataProvider provide_protect_dashboard_plans
+	 */
+	#[DataProvider( 'provide_protect_dashboard_plans' )]
+	public function test_protect_dashboard_module_needs_self_serve_scan( $granted, $expected ) {
+		$this->grant_feature( $granted );
+
+		$modules = WPCOM_Scan::filter_available_modules( array( 'protect-dashboard' => '16.4' ) );
+
+		$this->assertSame( $expected, isset( $modules['protect-dashboard'] ) );
+	}
+
+	/**
+	 * Data provider for test_protect_dashboard_module_needs_self_serve_scan.
+	 *
+	 * @return array
+	 */
+	public static function provide_protect_dashboard_plans() {
+		return array(
+			'self-serve Scan' => array( \WPCOM_Features::SCAN_SELF_SERVE, true ),
+			'SCAN alone'      => array( \WPCOM_Features::SCAN, false ),
+		);
+	}
+
+	/**
+	 * The Protect dashboard is turned on once, only on WoA and only where it is offered.
+	 *
+	 * @param array $site     Overrides for is_atomic, migrated, available, active and activates.
+	 * @param bool  $active   Whether the module is active afterwards.
+	 * @param bool  $migrated Whether the site is marked as migrated afterwards.
+	 *
+	 * @dataProvider provide_protect_dashboard_sites
+	 */
+	#[DataProvider( 'provide_protect_dashboard_sites' )]
+	public function test_protect_dashboard_is_turned_on_once( $site, $active, $migrated ) {
+		$site = array_merge(
+			array(
+				'is_atomic' => true,
+				'migrated'  => false,
+				'available' => true,
+				'active'    => false,
+				'activates' => true,
+			),
+			$site
+		);
+		Constants::set_constant( 'IS_ATOMIC', $site['is_atomic'] );
+		$GLOBALS['current_screen'] = \WP_Screen::get( 'dashboard' );
+		if ( $site['migrated'] ) {
+			update_option( WPCOM_Scan::DASHBOARD_MODULE_ACTIVATED_OPTION, true );
+		}
+		if ( $site['available'] ) {
+			add_filter( 'jetpack_get_available_standalone_modules', fn( $modules ) => array_merge( $modules, array( 'protect-dashboard' ) ) );
+		}
+		\Jetpack_Options::update_option( 'active_modules', $site['active'] ? array( 'protect-dashboard' ) : array() );
+		if ( ! $site['activates'] ) {
+			add_filter( 'pre_update_option_jetpack_active_modules', fn( $value, $old_value ) => $old_value, 10, 2 );
+		}
+
+		WPCOM_Scan::maybe_activate_protect_dashboard_module();
+
+		$this->assertSame( $active, in_array( 'protect-dashboard', (array) \Jetpack_Options::get_option( 'active_modules' ), true ) );
+		$this->assertSame( $migrated, (bool) get_option( WPCOM_Scan::DASHBOARD_MODULE_ACTIVATED_OPTION ) );
+	}
+
+	/**
+	 * Turned on from the Protect page itself, the page reloads so the dashboard serves it.
+	 */
+	public function test_protect_dashboard_turned_on_from_its_page_reloads_it() {
+		$this->set_up_protect_dashboard( true, false );
+		$GLOBALS['pagenow'] = 'admin.php';
+		$_GET['page']       = WPCOM_Scan::MENU_SLUG;
+		add_filter(
+			'wp_redirect',
+			/** @return never */
+			static function ( $location ) {
+				throw new \RuntimeException( $location );
+			}
 		);
 
-		$upgrade = WPCOM_Backup::filter_my_jetpack_feature_upgrade( $jetpack, $slug, $included );
+		$this->expectExceptionMessage( WPCOM_Scan::get_page_url() );
 
-		if ( ! $to_wpcom ) {
+		WPCOM_Scan::maybe_activate_protect_dashboard_module();
+	}
+
+	/**
+	 * Data provider for test_protect_dashboard_is_turned_on_once.
+	 *
+	 * @return array
+	 */
+	public static function provide_protect_dashboard_sites() {
+		return array(
+			'offered and off'           => array( array(), true, true ),
+			'already on'                => array( array( 'active' => true ), true, true ),
+			'turned on before, now off' => array( array( 'migrated' => true ), false, true ),
+			'not offered yet'           => array( array( 'available' => false ), false, false ),
+			'activation fails'          => array( array( 'activates' => false ), false, false ),
+			'not Atomic'                => array( array( 'is_atomic' => false ), false, false ),
+		);
+	}
+
+	/**
+	 * A WordPress.com feature's upgrade goes to the plan upgrade flow; a site that has it, and other features, keep Jetpack's links.
+	 *
+	 * @dataProvider provide_feature_upgrades
+	 *
+	 * @param string      $slug             The My Jetpack feature slug.
+	 * @param bool        $site_has_feature Whether the site already has it.
+	 * @param string|null $plan_feature     The plan feature the upgrade filters on, or null when there is no upgrade.
+	 * @param string|null $live             How the link to the live feature should end (`%host%` is the site's), or null for Jetpack's own links.
+	 * @param string|null $source           The source the caller names, or null when it names none.
+	 */
+	#[DataProvider( 'provide_feature_upgrades' )]
+	public function test_feature_upgrade_goes_to_wpcom( $slug, $site_has_feature, $plan_feature, $live, $source = 'my-jetpack' ) {
+		$jetpack = array(
+			'path' => '/add-' . $slug,
+			'name' => 'Jetpack',
+		) + ( null === $source ? array() : array( 'source' => $source ) );
+
+		$upgrade = WPCOM_Feature_Upgrades::filter_feature_upgrade( $jetpack, $slug, $site_has_feature );
+
+		if ( null === $live ) {
 			$this->assertSame( $jetpack, $upgrade );
 			return;
 		}
 
-		$this->assertStringStartsWith( 'https://wordpress.com/plans/', $upgrade['url'] );
-		$this->assertStringContainsString( 'plan=business-bundle', $upgrade['url'] );
+		$live = str_replace( '%host%', (string) wp_parse_url( home_url(), PHP_URL_HOST ), $live );
+		parse_str( (string) wp_parse_url( $upgrade['url'], PHP_URL_QUERY ), $query );
+
+		$this->assertStringStartsWith( 'https://wordpress.com/setup/plan-upgrade?', $upgrade['url'] );
+		$this->assertSame( 'WordPress.com', $upgrade['name'] );
+		$this->assertSame( $plan_feature, $query['feature'] );
+		$this->assertSame( $source, $query['source'] ?? null );
+		$this->assertStringEndsWith( $live, $query['redirect_to'] );
+		// The flow only honors a Back link on the site's own host, which it reads from siteSlug.
+		$this->assertSame( explode( '::', $query['siteSlug'] )[0], wp_parse_url( $query['back_to'], PHP_URL_HOST ) );
 	}
 
 	/**
-	 * Data provider for test_my_jetpack_backup_upgrade_goes_to_wpcom_plans.
+	 * Data provider for test_feature_upgrade_goes_to_wpcom.
 	 *
 	 * @return array
 	 */
-	public static function provide_my_jetpack_upgrades() {
+	public static function provide_feature_upgrades() {
 		return array(
-			'backup, no plan'  => array( 'backup', false, true ),
-			'backup, has plan' => array( 'backup', true, false ),
-			'another feature'  => array( 'boost', false, false ),
+			'backup, no plan'  => array( 'backup', false, 'backups-self-serve', '/wp-admin/admin.php?page=jetpack-backup&checkout=complete' ),
+			'scan, no plan'    => array( 'protect-dashboard', false, 'scan-self-serve', '/wp-admin/admin.php?page=jetpack-protect&checkout=complete' ),
+			// Protect's dashboard names no source, so checkout gets none.
+			'scan, no source'  => array( 'protect-dashboard', false, 'scan-self-serve', '/wp-admin/admin.php?page=jetpack-protect&checkout=complete', null ),
+			'backup, has plan' => array( 'backup', true, null, null ),
+			'scan, has plan'   => array( 'protect-dashboard', true, null, null ),
+			'another feature'  => array( 'boost', false, null, null ),
+		);
+	}
+
+	/**
+	 * Back returns to the page the link was on, or to the feature's page when that is missing or off this site.
+	 *
+	 * @dataProvider provide_back_urls
+	 *
+	 * @param string $back_url The page the link is on; `admin:` prefixes a wp-admin path.
+	 * @param string $expected How the flow's `back_to` should end.
+	 */
+	#[DataProvider( 'provide_back_urls' )]
+	public function test_plan_upgrade_goes_back_to_the_linking_page( $back_url, $expected ) {
+		if ( str_starts_with( $back_url, 'admin:' ) ) {
+			$back_url = admin_url( substr( $back_url, 6 ) );
+		}
+
+		parse_str( (string) wp_parse_url( WPCOM_Scan::get_plan_upgrade_url( $back_url ), PHP_URL_QUERY ), $query );
+
+		$this->assertStringEndsWith( $expected, $query['back_to'] );
+	}
+
+	/**
+	 * Data provider for test_plan_upgrade_goes_back_to_the_linking_page.
+	 *
+	 * @return array
+	 */
+	public static function provide_back_urls() {
+		return array(
+			'from My Jetpack' => array( 'admin:admin.php?page=my-jetpack#/features', '/wp-admin/admin.php?page=my-jetpack#/features' ),
+			'no page given'   => array( '', '/wp-admin/admin.php?page=jetpack-protect' ),
+			'another site'    => array( 'https://example.net/wp-admin/', '/wp-admin/admin.php?page=jetpack-protect' ),
 		);
 	}
 
@@ -395,9 +693,10 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 		);
 
 		$expected = null === $expected
-			? $page::get_page_url()
+			? $page::get_page_url() . '&checkout=complete'
 			: str_replace( '%host%', (string) wp_parse_url( home_url(), PHP_URL_HOST ), $expected );
 
+		$this->assertStringStartsWith( 'https://wordpress.com/setup/plan-upgrade?', $page::get_upgrade_url( 'example.org' ) );
 		$this->assertSame( $expected, rawurldecode( $args['redirect_to'] ) );
 	}
 
@@ -408,8 +707,113 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_upgrade_landings() {
 		return array(
-			'Backup, served by the Jetpack plugin' => array( WPCOM_Backup::class, null ),
-			'Protect, served by Calypso'           => array( WPCOM_Scan::class, 'https://wordpress.com/scan/%host%' ),
+			'Backup, served by the Jetpack plugin'  => array( WPCOM_Backup::class, null ),
+			'Protect, served by the Jetpack plugin' => array( WPCOM_Scan::class, null ),
+		);
+	}
+
+	/**
+	 * Only a WoA buyer back from checkout, whose purchase has not synced yet, waits for it instead of seeing the upsell again.
+	 *
+	 * @dataProvider provide_checkout_returns
+	 *
+	 * @param bool        $atomic   Whether the site is on WoA.
+	 * @param string[]    $features The plan's features.
+	 * @param string|null $checkout The `checkout` query arg, if any.
+	 * @param bool        $pending  Whether the page waits for the purchase.
+	 */
+	#[DataProvider( 'provide_checkout_returns' )]
+	public function test_checkout_return_waits_for_the_purchase( $atomic, $features, $checkout, $pending ) {
+		Constants::set_constant( 'IS_ATOMIC', $atomic );
+		$this->grant_feature( ...$features );
+		if ( null !== $checkout ) {
+			$_GET['checkout'] = $checkout;
+		}
+
+		$state = WPCOM_Backup::get_initial_state();
+
+		$this->assertSame( $pending, $state['checkoutPending'] );
+		$this->assertSame( $pending ? '/wpcom/v2/hosting-feature-page/jetpack-backup' : null, $state['featureStatusPath'] ?? null );
+	}
+
+	/**
+	 * Data provider for test_checkout_return_waits_for_the_purchase.
+	 *
+	 * @return array
+	 */
+	public static function provide_checkout_returns() {
+		return array(
+			'WoA, purchase not synced'   => array( true, array(), 'complete', true ),
+			'WoA, no checkout'           => array( true, array(), null, false ),
+			'WoA, other checkout value'  => array( true, array(), 'cancelled', false ),
+			'Simple, reads the purchase' => array( false, array(), 'complete', false ),
+			'Simple, activation pending' => array( false, array( \WPCOM_Features::ATOMIC, \WPCOM_Features::BACKUPS_SELF_SERVE ), 'complete', false ),
+		);
+	}
+
+	/**
+	 * The poll answers on WoA only, from the site's own copy of the plan, to someone who can see the page.
+	 *
+	 * Once the plan has synced it also refreshes Jetpack's stored plan, which the dashboard it reloads into reads.
+	 *
+	 * @dataProvider provide_feature_status_requests
+	 *
+	 * @param bool        $atomic    Whether the site is on WoA.
+	 * @param string|null $role      The requesting user's role, or null when logged out.
+	 * @param string[]    $features  The plan's features.
+	 * @param int         $status    Expected HTTP status.
+	 * @param bool        $has       Expected `hasFeature`, when allowed.
+	 * @param bool        $refreshes Whether Jetpack's stored plan is refreshed.
+	 */
+	#[DataProvider( 'provide_feature_status_requests' )]
+	public function test_feature_status_route_reports_the_synced_plan( $atomic, $role, $features, $status, $has, $refreshes ) {
+		Constants::set_constant( 'IS_ATOMIC', $atomic );
+		$this->grant_feature( ...$features );
+		\Jetpack_Options::update_option( 'id', 1234 );
+		\Jetpack_Options::update_option( 'blog_token', 'blog.token' );
+		if ( null !== $role ) {
+			wp_set_current_user(
+				wp_insert_user(
+					array(
+						'user_login' => 'wpcom_hosting_feature_' . $role,
+						'user_pass'  => 'password',
+						'role'       => $role,
+					)
+				)
+			);
+		}
+		$requested = array();
+		add_filter(
+			'jetpack_remote_request_url',
+			static function ( $url ) use ( &$requested ) {
+				$requested[] = $url;
+				return $url;
+			}
+		);
+		add_filter( 'pre_http_request', static fn() => new \WP_Error( 'http_request_blocked' ) );
+
+		WPCOM_Backup::init();
+		$response = rest_do_request( new \WP_REST_Request( 'GET', '/wpcom/v2' . WPCOM_Backup::get_rest_route() ) );
+
+		$this->assertSame( $status, $response->get_status() );
+		if ( 200 === $status ) {
+			$this->assertSame( array( 'hasFeature' => $has ), $response->get_data() );
+		}
+		$this->assertSame( $refreshes, (bool) preg_grep( '#/sites/1234\?force=wpcom#', $requested ) );
+	}
+
+	/**
+	 * Data provider for test_feature_status_route_reports_the_synced_plan.
+	 *
+	 * @return array
+	 */
+	public static function provide_feature_status_requests() {
+		return array(
+			'admin, not synced' => array( true, 'administrator', array(), 200, false, false ),
+			'admin, synced'     => array( true, 'administrator', array( \WPCOM_Features::BACKUPS_SELF_SERVE ), 200, true, true ),
+			'editor'            => array( true, 'editor', array( \WPCOM_Features::BACKUPS_SELF_SERVE ), 403, false, false ),
+			'logged out'        => array( true, null, array( \WPCOM_Features::BACKUPS_SELF_SERVE ), 401, false, false ),
+			'Simple'            => array( false, 'administrator', array(), 404, false, false ),
 		);
 	}
 
@@ -555,7 +959,8 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 			$GLOBALS['current_screen'],
 			$GLOBALS['pagenow'],
 			$GLOBALS['plugin_page'],
-			$_GET['page']
+			$_GET['page'],
+			$_GET['checkout']
 		);
 		Constants::clear_constants();
 		remove_all_filters( WPCOM_Backup::MODERNIZATION_FILTER );
@@ -586,43 +991,6 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 			'The existing entry should be left exactly as it was found.'
 		);
 		$this->assertArrayNotHasKey( 4, $submenu['jetpack'][0], 'The existing entry should stay visible.' );
-	}
-
-	/**
-	 * Protect hides itself, since admins without a linked WordPress.com account never load the
-	 * WordPress.com menu; Backup leaves its entry to that menu, which links Calypso in its place.
-	 *
-	 * @param string $page        Page class.
-	 * @param bool   $modernized  Whether the Backup modernization filter is on.
-	 * @param bool   $hidden      Whether the entry should be hidden.
-	 *
-	 * @dataProvider provide_sidebar_visibility
-	 */
-	#[DataProvider( 'provide_sidebar_visibility' )]
-	public function test_registered_page_sidebar_visibility( $page, $modernized, $hidden ) {
-		global $submenu;
-
-		$this->set_up_admin_menu();
-		add_filter( WPCOM_Backup::MODERNIZATION_FILTER, $modernized ? '__return_true' : '__return_false' );
-
-		$page::register_page();
-
-		$items = array_values( array_filter( $submenu['jetpack'], static fn ( $item ) => $page::MENU_SLUG === $item[2] ) );
-		$this->assertCount( 1, $items );
-		$this->assertSame( $hidden ? 'hide-if-js' : '', $items[0][4] ?? '' );
-	}
-
-	/**
-	 * Each page, the Backup modernization flag, and whether the entry is hidden.
-	 *
-	 * @return array[]
-	 */
-	public static function provide_sidebar_visibility() {
-		return array(
-			'Backup, modernized'      => array( WPCOM_Backup::class, true, false ),
-			'Backup, legacy'          => array( WPCOM_Backup::class, false, false ),
-			'Protect, either setting' => array( WPCOM_Scan::class, true, true ),
-		);
 	}
 
 	/**
@@ -786,8 +1154,7 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	public static function provide_transfer_landings() {
 		return array(
 			'Backup'  => array( WPCOM_Backup::class, 'https://example.wpcomstaging.com/wp-admin/admin.php?page=jetpack-backup' ),
-			// Calypso's Scan page until the Jetpack plugin serves jetpack-protect on WoA.
-			'Protect' => array( WPCOM_Scan::class, 'https://wordpress.com/scan/example.wpcomstaging.com' ),
+			'Protect' => array( WPCOM_Scan::class, 'https://example.wpcomstaging.com/wp-admin/admin.php?page=jetpack-protect' ),
 		);
 	}
 
@@ -871,7 +1238,7 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 		$payload = (array) $this->printed_initial_state();
 
 		$this->assertSame(
-			array( 'state', 'domain', 'isEligible', 'errors', 'warnings', 'upgradeUrl', 'activateUrl', 'supportUrl', 'hasRevertedTransfer', 'transferFailed' ),
+			array( 'state', 'domain', 'isEligible', 'errors', 'warnings', 'upgradeUrl', 'activateUrl', 'supportUrl', 'hasRevertedTransfer', 'transferFailed', 'checkoutPending' ),
 			array_keys( $payload )
 		);
 		$this->assertSame( WPCOM_Backup::STATE_UPGRADE, $payload['state'] );

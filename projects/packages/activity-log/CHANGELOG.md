@@ -5,6 +5,78 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.13] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [0.7.12] - 2026-12-10
+### Changed
+- Internal updates.
+
+## [0.7.11] - 2026-12-10
+### Fixed
+- Explain why search, filters and the date picker are locked on the free plan. [#55956]
+- Fix a loop that could flood the database with writes when the standalone default switches the module on. [#54756]
+
+## [0.7.10] - 2026-12-07
+### Changed
+- Update package dependencies. [#55619] [#55621]
+
+## [0.7.9] - 2026-12-01
+### Changed
+- Internal updates.
+
+## [0.7.8] - 2026-11-30
+### Changed
+- Internal updates.
+
+## [0.7.7] - 2026-11-23
+### Changed
+- Declare the Activity Log module on the sidebar item, so the admin shell can tell when it is switched off. [#55003]
+
+## [0.7.6] - 2026-11-17
+### Changed
+- Update dependencies.
+
+## [0.7.5] - 2026-11-16
+### Added
+- Join the admin shell, so switching to and from other Jetpack dashboards skips the page load when the admin shell flag is on. [#54768]
+
+### Changed
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on. [#54945]
+- Update package dependencies. [#54703]
+
+### Fixed
+- Admin shell: Fix Activity Log identifying itself as the dashboard it was opened from. [#54827]
+
+## [0.7.4] - 2026-11-06
+### Changed
+- Update dependencies.
+
+## [0.7.3] - 2026-11-04
+### Changed
+- Update dependencies. [#54497]
+- Update package dependencies. [#54512]
+- Use the design system tooltip in the date range picker. [#54512]
+
+## [0.7.2] - 2026-11-02
+### Changed
+- Update package dependencies. [#53869]
+
+## [0.7.1] - 2026-10-28
+### Changed
+- Update dependencies.
+
+## [0.7.0] - 2026-10-26
+### Added
+- Link backups to that backup in the Backup dashboard when the new dashboard is on. [#53929]
+- Mark backups that are known to contain security threats on sites hosted on WordPress.com, and open the in-admin restore screen from "Restore backup" when the new Backup dashboard is on. [#53755]
+
+### Fixed
+- Offer an available plan when Security is retired. [#53854]
+- Show an empty date picker on the free plan, instead of a date range it does not apply. Hide backup events on WordPress.com sites without backups. [#53982]
+- Stop logging a "jetpackConfig is missing" console error on the Activity Log page. [#54057]
+
 ## [0.6.0] - 2026-10-20
 ### Added
 - Add support for WordPress.com Simple sites. [#53330]
@@ -28,11 +100,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.4.4] - 2026-09-29
 ### Changed
-- Update dependencies. [#50841]
+- Update dependencies.
 
 ## [0.4.3] - 2026-09-28
 ### Changed
-- Update dependencies. [#50841]
+- Update dependencies.
 
 ## [0.4.2] - 2026-09-23
 ### Changed
@@ -49,16 +121,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Exclude source map files from the distributed package. [#52304]
 - Only wire up the admin page and REST routes while the activity-log module is active. [#52409]
-- Update package dependencies. [#52187]
-- Update package dependencies. [#52401]
-- Update package dependencies. [#52402]
+- Update package dependencies. [#52187] [#52401] [#52402]
 
 ### Fixed
 - Keep the event and actor icons colored now that @wordpress/icons 16 draws them as strokes. [#52187]
 
 ## [0.3.5] - 2026-09-15
 ### Changed
-- Update dependencies. [#50841]
+- Update dependencies.
 
 ## [0.3.4] - 2026-09-14
 ### Changed
@@ -85,19 +155,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.2.6] - 2026-08-25
 ### Changed
-- Update dependencies. [#50841]
+- Update dependencies.
 
 ## [0.2.5] - 2026-08-20
 ### Changed
-- Update dependencies. [#50841]
+- Update dependencies.
 
 ## [0.2.4] - 2026-08-19
 ### Changed
-- Update dependencies. [#50841]
+- Update dependencies.
 
 ## [0.2.3] - 2026-08-13
 ### Changed
-- Update dependencies. [#50841]
+- Update dependencies.
 
 ## [0.2.2] - 2026-08-10
 ### Changed
@@ -201,6 +271,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial release.
 
+[0.7.13]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.12...v0.7.13
+[0.7.12]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.11...v0.7.12
+[0.7.11]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.10...v0.7.11
+[0.7.10]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.9...v0.7.10
+[0.7.9]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.8...v0.7.9
+[0.7.8]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.7...v0.7.8
+[0.7.7]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.6...v0.7.7
+[0.7.6]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.5...v0.7.6
+[0.7.5]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.4...v0.7.5
+[0.7.4]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.3...v0.7.4
+[0.7.3]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.2...v0.7.3
+[0.7.2]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/Automattic/jetpack-activity-log/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Automattic/jetpack-activity-log/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/Automattic/jetpack-activity-log/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Automattic/jetpack-activity-log/compare/v0.4.6...v0.5.0

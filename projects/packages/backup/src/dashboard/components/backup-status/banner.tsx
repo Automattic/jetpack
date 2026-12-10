@@ -5,8 +5,10 @@ import { __, sprintf } from '@wordpress/i18n';
 import { cloudUpload } from '@wordpress/icons';
 import { Link, Notice, Spinner, Stack, Text } from '@wordpress/ui';
 import { useSiteSuffix } from '../../hooks/use-connection';
+import { useFocusHandoff } from '../../hooks/use-focus-handoff';
 import ErrorReference from '../error-reference';
 import {
+	backupReadyText,
 	completedWithWarningsText,
 	failedRunText,
 	noGoodBackupsText,
@@ -16,31 +18,36 @@ import { ContactSupportLine } from './index';
 import './style.scss';
 import type { BackupsState } from '../../types/backup';
 import type { FailureReference } from '../../types/failure-reference';
+import type { RefObject } from 'react';
 
 type Props = {
 	/** Completion of the running backup, 0–100. Omit while the backup is requested but not yet reported. */
 	progress?: number;
+	/** False while the storage-full notice shows, so the banner does not say the backup will be ready. */
+	keepsBackup?: boolean;
 };
 
 /**
- * Notice shown above the activity list while a backup runs on a site that
- * already has restore points.
+ * Notice shown above the activity list while a backup runs and the Overview keeps its list.
  *
  * Non-destructive: the list stays usable while the backup runs. Without
  * `progress` it shows a spinner, and the same element then updates in place.
  *
- * @param props          - Component props.
- * @param props.progress - Completion of the running backup, 0–100. Omit before WPCOM reports it.
+ * @param props             - Component props.
+ * @param props.progress    - Completion of the running backup, 0–100. Omit before WPCOM reports it.
+ * @param props.keepsBackup - False while the storage-full notice shows.
  * @return The rendered banner.
  */
-export default function BackupStatusBanner( { progress }: Props ) {
+export default function BackupStatusBanner( { progress, keepsBackup = true }: Props ) {
 	const isStarting = progress === undefined;
 	const readySoon = __( 'Your backup will be ready soon', 'jetpack-backup-pkg' );
 
 	// Constant, so a progress poll never re-announces the notice.
 	useEffect( () => {
-		speak( readySoon, 'polite' );
-	}, [ readySoon ] );
+		if ( keepsBackup ) {
+			speak( readySoon, 'polite' );
+		}
+	}, [ readySoon, keepsBackup ] );
 
 	return (
 		<Notice.Root className="jpb-backup-status-banner" intent="info" icon={ cloudUpload }>
@@ -54,7 +61,43 @@ export default function BackupStatusBanner( { progress }: Props ) {
 						) }
 				{ isStarting && <Spinner className="jpb-backup-status-banner__spinner" /> }
 			</Notice.Title>
-			<Notice.Description>{ readySoon }</Notice.Description>
+			{ keepsBackup && <Notice.Description>{ readySoon }</Notice.Description> }
+		</Notice.Root>
+	);
+}
+
+/**
+ * Notice shown once a watched backup has finished, until the reader dismisses it or another notice replaces it.
+ *
+ * @param props               - Component props.
+ * @param props.onDismiss     - Closes the notice.
+ * @param props.isListing     - Whether the activity list still lacks the new backup, which keeps the spinner.
+ * @param props.returnFocusTo - Where focus goes if the notice goes away while holding it.
+ * @return The rendered banner.
+ */
+export function BackupCompleteBanner( {
+	onDismiss,
+	isListing,
+	returnFocusTo,
+}: {
+	onDismiss: () => void;
+	isListing: boolean;
+	returnFocusTo: RefObject< HTMLElement | null >;
+} ) {
+	const noticeRef = useFocusHandoff< HTMLDivElement >( returnFocusTo );
+
+	return (
+		<Notice.Root ref={ noticeRef } className="jpb-backup-status-banner" intent="success">
+			<Notice.Title className="jpb-backup-status-banner__title">
+				{ sprintf(
+					/* translators: %d: how much of the backup is complete, as a percentage. */
+					__( 'Backup complete (%d%% progress)', 'jetpack-backup-pkg' ),
+					100
+				) }
+				{ isListing && <Spinner className="jpb-backup-status-banner__spinner" /> }
+			</Notice.Title>
+			<Notice.Description>{ backupReadyText() }</Notice.Description>
+			<Notice.CloseIconButton onClick={ onDismiss } />
 		</Notice.Root>
 	);
 }
@@ -70,10 +113,11 @@ export default function BackupStatusBanner( { progress }: Props ) {
  * panel takes the body over, *and* — because only that panel carries the
  * support link — deciding whether the reader is told their backups are
  * failing at all. Every case where the takeover correctly steps aside
- * therefore also dropped the message. Two of those exist: restore points
- * are still listed from earlier in the retention window, and the activity
- * request failed so we cannot know either way. In both, "we can't back
- * your site up" is exactly what the reader came to find out.
+ * therefore also dropped the message: for example, restore points are still
+ * listed from earlier in the retention window, or the activity request
+ * failed so we cannot know either way. There, "we can't back your site up"
+ * is exactly what the reader came to find out. The Overview's storage cases
+ * are in `holdsTakeover` there.
  *
  * Splitting the two jobs keeps the takeover conservative — the short
  * `/backups` window really can be wrong about `no-good-backups` — without

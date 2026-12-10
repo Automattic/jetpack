@@ -12,6 +12,7 @@ import {
 	type PrimaryPresetId,
 	type QuickSurfacePresetId,
 } from '@jetpack-premium-analytics/datetime';
+import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
 import { Button, Icon, Stack } from '@jetpack-premium-analytics/externals';
 import { formatDateRange, formatDateRangeNatural } from '@jetpack-premium-analytics/formatters';
 import { MenuGroup, MenuItem, NavigableMenu } from '@wordpress/components';
@@ -86,9 +87,7 @@ type DatePeriodDropdownProps = {
 	 */
 	allTimeStartsOnServer?: boolean;
 
-	/**
-	 * IANA timezone string (e.g., 'America/New_York').
-	 */
+	/** The site's zone: an IANA name, or a `±HH:MM` offset. */
 	timeZone: string;
 
 	/**
@@ -143,7 +142,7 @@ type DatePeriodDropdownProps = {
 
 	/**
 	 * Draws attention to the trigger while set: a fill in the brand color that
-	 * fades, for a period a navigation set rather than the reader. Each new id
+	 * fades, for a period a widget set rather than the reader. Each new id
 	 * restarts it.
 	 */
 	attentionId?: number;
@@ -346,24 +345,36 @@ export function DatePeriodDropdown( {
 				</Stack>
 
 				{ isEditingCustom && (
-					<DateRangePopoverContent
-						range={ range }
-						onChange={ onChange }
-						onApply={ () => {
-							closedByActionRef.current = true;
-							onApply();
-							onClose();
-						} }
-						onCancel={ () => {
-							closedByActionRef.current = true;
-							onCancel();
-							onClose();
-						} }
-						canApply={ canApply }
-						isWideScreen={ !! isWideScreen }
-						timeZone={ timeZone }
-						earliestDate={ earliestDate }
-					/>
+					// Inside the condition, so reopening the menu tries the calendar again.
+					<StatsErrorBoundary
+						fallback={
+							<p className="date-period-dropdown__calendar-error" role="alert">
+								{ __(
+									"The calendar couldn't be shown. Choose a period from the list instead.",
+									'jetpack-premium-analytics-pkg'
+								) }
+							</p>
+						}
+					>
+						<DateRangePopoverContent
+							range={ range }
+							onChange={ onChange }
+							onApply={ () => {
+								closedByActionRef.current = true;
+								onApply();
+								onClose();
+							} }
+							onCancel={ () => {
+								closedByActionRef.current = true;
+								onCancel();
+								onClose();
+							} }
+							canApply={ canApply }
+							isWideScreen={ !! isWideScreen }
+							timeZone={ timeZone }
+							earliestDate={ earliestDate }
+						/>
+					</StatsErrorBoundary>
 				) }
 			</Stack>
 		</DateControlPopover>

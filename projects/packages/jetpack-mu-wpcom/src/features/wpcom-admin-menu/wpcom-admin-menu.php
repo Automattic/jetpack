@@ -8,6 +8,7 @@
  */
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Backup;
 use Automattic\Jetpack\Modules;
@@ -34,13 +35,37 @@ function wpcom_register_native_activity_log_flag() {
 	Feature_Flags::register(
 		WPCOM_NATIVE_ACTIVITY_LOG_FLAG,
 		array(
-			'default'     => false,
+			'default'     => true,
 			'description' => 'Show the native wp-admin Activity Log page on Simple sites instead of linking to Calypso.',
 			'owner'       => 'jetpack-mu-wpcom',
 		)
 	);
 }
 wpcom_register_native_activity_log_flag();
+
+/**
+ * Feature flag showing My Jetpack on Atomic Personal and Premium plans.
+ */
+const WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG = 'wpcom-my-jetpack-all-atomic-plans';
+
+/**
+ * Registers the feature flag for My Jetpack on Atomic Personal and Premium plans as this file loads.
+ *
+ * @since $$next-version$$
+ *
+ * @return void
+ */
+function wpcom_register_my_jetpack_all_atomic_plans_flag() {
+	Feature_Flags::register(
+		WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG,
+		array(
+			'default'     => false,
+			'description' => 'Show My Jetpack and Jetpack Settings on Atomic Personal and Premium plans and drop the Calypso Traffic menu item, instead of redirecting My Jetpack to Stats.',
+			'owner'       => 'jetpack-mu-wpcom',
+		)
+	);
+}
+wpcom_register_my_jetpack_all_atomic_plans_flag();
 
 /**
  * Checks if the current user has a WordPress.com account connected.
@@ -147,7 +172,7 @@ function wpcom_add_hosting_menu() {
 		__( 'Hosting', 'jetpack-mu-wpcom' ),
 		$menu_title,
 		'manage_options',
-		esc_url( "https://wordpress.com/overview/$domain" ),
+		esc_url( "https://my.wordpress.com/sites/$domain" ),
 		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal
 		'dashicons-cloud',
 		2.98
@@ -342,7 +367,8 @@ function jetpack_mu_wpcom_redirects_my_jetpack_to_stats() {
 		return false;
 	}
 	$plan = \Automattic\Jetpack\Current_Plan::get();
-	return in_array( $plan['class'] ?? '', array( 'personal', 'premium' ), true );
+	// Plan first: whatever answers the flag must only be asked on the plans it can affect.
+	return in_array( $plan['class'] ?? '', array( 'personal', 'premium' ), true ) && ! Feature_Flags::is_enabled( WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG );
 }
 add_filter(
 	'jetpack_my_jetpack_modules_management_available',
@@ -350,6 +376,38 @@ add_filter(
 		return $available && ! jetpack_mu_wpcom_redirects_my_jetpack_to_stats();
 	}
 );
+
+/**
+ * Whether the Jetpack menu has a My Jetpack entry, whichever page registered it.
+ *
+ * @return bool
+ */
+function wpcom_jetpack_menu_has_my_jetpack() {
+	global $submenu;
+	return in_array( 'my-jetpack', array_column( $submenu['jetpack'] ?? array(), 2 ), true );
+}
+
+/**
+ * Whether the Jetpack menu shows a Protect entry: the Protect dashboard, the standalone plugin's
+ * page, or the upgrade prompt. An entry marked `hide-if-js` doesn't count. One admin-ui hides by
+ * policy still does, since it only leaves on admin_head, as wpcom_sort_jetpack_submenu() notes.
+ * On WoA, a Protect dashboard the owner switched off registers no entry, so Scan stays there.
+ *
+ * Only meaningful once whatever serves the page has registered it, as with Backup below.
+ *
+ * @return bool
+ */
+function wpcom_jetpack_menu_shows_protect() {
+	global $submenu;
+
+	foreach ( $submenu['jetpack'] ?? array() as $item ) {
+		if ( 'jetpack-protect' === ( $item[2] ?? null ) && ! str_contains( $item[4] ?? '', 'hide-if-js' ) ) {
+			return true;
+		}
+	}
+
+	return false;
+}
 
 /**
  * Whether Jetpack > Backup opens the wp-admin Backup page rather than Calypso.
@@ -411,18 +469,21 @@ function wpcom_add_jetpack_submenu() {
 	}
 	// @codeCoverageIgnoreEnd
 
-	// Jetpack > Scan.
+	// Jetpack > Scan, only where nothing in the menu serves Protect. Calypso's Scan page now just
+	// says "Scan has moved" and points at Protect, so beside a Protect entry it's a dead end.
 	wpcom_hide_submenu_page( 'jetpack', esc_url( Redirect::get_url( 'cloud-scan-history-wp-menu' ) ) );
 	wpcom_hide_submenu_page( 'jetpack', esc_url( Redirect::get_url( 'calypso-scanner' ) ) );
-	add_submenu_page(
-		'jetpack',
-		/** "Scan" is a product name, do not translate. */
-		'Scan',
-		'Scan',
-		'manage_options',
-		'https://wordpress.com/scan/' . $domain,
-		null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
-	);
+	if ( ! wpcom_jetpack_menu_shows_protect() ) {
+		add_submenu_page(
+			'jetpack',
+			/** "Scan" is a product name, do not translate. */
+			'Scan',
+			'Scan',
+			'manage_options',
+			'https://wordpress.com/scan/' . $domain,
+			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+		);
+	}
 
 	// Jetpack > Backup. Until the wp-admin page takes over, Calypso owns the nav and `jetpack-backup`
 	// is hidden rather than removed, so links into it keep working.
@@ -440,15 +501,17 @@ function wpcom_add_jetpack_submenu() {
 		);
 	}
 
-	// Jetpack > Monetize.
-	add_submenu_page(
-		'jetpack',
-		esc_attr__( 'Monetize', 'jetpack-mu-wpcom' ),
-		__( 'Monetize', 'jetpack-mu-wpcom' ),
-		'manage_options',
-		'https://wordpress.com/earn/' . $domain,
-		null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
-	);
+	// Jetpack > Monetize, or none where the owner turned the module off.
+	if ( ! wpcom_add_monetize_submenu() && ! wpcom_monetize_module_turned_off() ) {
+		add_submenu_page(
+			'jetpack',
+			esc_attr__( 'Monetize', 'jetpack-mu-wpcom' ),
+			__( 'Monetize', 'jetpack-mu-wpcom' ),
+			'manage_options',
+			'https://wordpress.com/earn/' . $domain,
+			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+		);
+	}
 
 	// Jetpack > Subscribers. Always hide the auto-added Calypso redirect link.
 	wpcom_hide_submenu_page( 'jetpack', esc_url( Redirect::get_url( 'jetpack-menu-jetpack-manage-subscribers', array( 'site' => $blog_id ) ) ) );
@@ -516,7 +579,7 @@ function wpcom_add_jetpack_submenu() {
 	// package registers at `admin.php?page=jetpack-activity-log`, whichever admin
 	// interface the site uses, and behave like a self-hosted site when that page is
 	// not available: the Calypso Activity Log screen is being retired. Simple sites
-	// get the native page behind a feature flag, and link to wordpress.com/activity-log otherwise.
+	// get the native page too unless its flag is off, and link to wordpress.com/activity-log otherwise.
 	if ( $is_simple_site && ! wpcom_add_native_activity_log_submenu() ) {
 		wpcom_hide_submenu_page( 'jetpack', 'jetpack-activity-log' );
 		add_submenu_page(
@@ -530,31 +593,74 @@ function wpcom_add_jetpack_submenu() {
 		);
 	}
 
-	wpcom_reorder_submenu(
-		'jetpack',
-		array(
-			'my-jetpack',
-			'stats',
-			'advertising',
-			'boost',
-			'social',
-			'akismet-key-config',
-			'activity-log',
-			'scan',
-			'backup',
-			'forms',
-			'earn',
-			'search',
-			'subscribers',
-			'newsletter',
-			'podcast',
-			'traffic',
-			'jetpack#/settings',
-			'jetpack-settings',
-		)
-	);
+	wpcom_sort_jetpack_submenu();
 }
 add_action( 'admin_menu', 'wpcom_add_jetpack_submenu', 999999 );
+
+/**
+ * Sorts the Jetpack submenu A to Z by title, with My Jetpack first; Beta Tester, Settings and the
+ * upgrade link go at the bottom, as on self-hosted.
+ *
+ * WordPress points the top-level Jetpack link at the first item, so a `hide-if-js` item sorts after the visible
+ * ones in its tier. Items admin-ui hides only leave on admin_head, so they sort as visible here.
+ */
+function wpcom_sort_jetpack_submenu() {
+	global $submenu;
+	if ( empty( $submenu['jetpack'] ) ) {
+		return;
+	}
+
+	// Admin_Menu::POSITION_* values, as this package doesn't depend on admin-ui. There is no
+	// POSITION_EXTERNAL tier: links that leave wp-admin sort in with everything else.
+	$named_tiers = array(
+		'my-jetpack'                                    => -10,
+		'jetpack_modules'                               => -5,
+		'jetpack-beta'                                  => 998,
+		'jetpack-settings'                              => 998,
+		admin_url( 'admin.php?page=jetpack#/settings' ) => 998,
+	);
+
+	// Without a My Jetpack page, pin Activity Log rather than let the translated A to Z order pick the top link.
+	if ( defined( 'IS_WPCOM' ) && IS_WPCOM && ! wpcom_jetpack_menu_has_my_jetpack() ) {
+		$named_tiers['jetpack-activity-log'] = -5;
+		$named_tiers[ 'https://wordpress.com/activity-log/' . wp_parse_url( home_url(), PHP_URL_HOST ) ] = -5;
+	}
+
+	$keyed = array();
+	foreach ( $submenu['jetpack'] as $item ) {
+		// Drop exact duplicates: Simple can register Akismet twice.
+		if ( in_array( $item, array_column( $keyed, 'item' ), true ) ) {
+			continue;
+		}
+
+		if ( isset( $named_tiers[ $item[2] ] ) ) {
+			$tier = $named_tiers[ $item[2] ];
+		} elseif ( str_contains( $item[2], 'jetpack-wpadmin-sidebar-free-plan-upsell-menu-item' ) ) {
+			// Admin_Menu::UPGRADE_MENU_SLUG, sent through a jetpack.com redirect; admin-ui never adds it on WordPress.com.
+			$tier = 999;
+		} else {
+			$tier = 0;
+		}
+
+		$keyed[] = array(
+			'tier'   => $tier,
+			'hidden' => str_contains( $item[4] ?? '', 'hide-if-js' ),
+			'title'  => wp_strip_all_tags( $item[0] ),
+			'item'   => $item,
+		);
+	}
+
+	usort(
+		$keyed,
+		function ( $a, $b ) {
+			$result = array( $a['tier'], $a['hidden'] ) <=> array( $b['tier'], $b['hidden'] );
+			return 0 !== $result ? $result : strnatcasecmp( $a['title'], $b['title'] );
+		}
+	);
+
+	// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	$submenu['jetpack'] = array_column( $keyed, 'item' );
+}
 
 /**
  * Registers the native Activity Log page under Jetpack on a Simple site.
@@ -574,6 +680,60 @@ function wpcom_add_native_activity_log_submenu() {
 	// A package predating Simple support returns null, which keeps the Calypso link.
 	// @phan-suppress-next-line PhanUndeclaredClassMethod -- class_exists guarded above; provided by sibling autoloader.
 	return null !== \Automattic\Jetpack\Activity_Log\Jetpack_Activity_Log::add_wp_admin_submenu();
+}
+
+/**
+ * Adds the native Activity Log page to the Jetpack admin shell on a Simple site, which the package leaves to this one.
+ *
+ * @param array $members Shell members keyed by admin page slug.
+ * @return array
+ */
+function wpcom_add_activity_log_admin_shell_member( $members ) {
+	// No leading backslash, and a string: the package ships with Jetpack, which deploys separately from this one.
+	$activity_log = 'Automattic\\Jetpack\\Activity_Log\\Jetpack_Activity_Log';
+
+	// @phan-suppress-next-line PhanUndeclaredClassReference -- The package ships with Jetpack; method_exists() is the guard.
+	if ( ! Feature_Flags::is_enabled( WPCOM_NATIVE_ACTIVITY_LOG_FLAG ) || ! method_exists( $activity_log, 'add_admin_shell_member' ) ) {
+		return $members;
+	}
+
+	return $activity_log::add_admin_shell_member( $members );
+}
+if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
+	add_filter( 'jetpack_admin_shell_members', 'wpcom_add_activity_log_admin_shell_member' );
+}
+
+/**
+ * Whether a WoA site runs a Jetpack that loads Monetize from its module, and the module is off.
+ *
+ * @return bool
+ */
+function wpcom_monetize_module_turned_off() {
+	if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
+		return false;
+	}
+
+	// The module is on by default from 16.5, so until then Earn stays the way in.
+	if ( version_compare( (string) Constants::get_constant( 'JETPACK__VERSION' ), '16.5', '<' ) ) {
+		return false;
+	}
+
+	$modules = new Modules();
+	return in_array( 'monetize', $modules->get_available(), true ) && ! $modules->is_active( 'monetize' );
+}
+
+/**
+ * Registers the Monetize page under Jetpack wherever it loaded: from the Jetpack module on WoA, or from this package on Simple.
+ *
+ * @return bool Whether the page was registered.
+ */
+function wpcom_add_monetize_submenu() {
+	if ( ! wpcom_is_monetize_page_loaded() ) {
+		return false;
+	}
+
+	\Automattic\Jetpack\Monetize\Dashboard::add_wp_admin_submenu();
+	return true;
 }
 
 /*
@@ -709,8 +869,8 @@ function wpcom_add_plugins_menu() {
 		if ( function_exists( 'wpcom_plugins_display_marketplace' ) ) {
 			add_submenu_page(
 				'plugins.php',
-				__( 'Add New Plugin', 'jetpack-mu-wpcom' ),
-				__( 'Add New Plugin', 'jetpack-mu-wpcom' ),
+				__( 'Add Plugin', 'jetpack-mu-wpcom' ),
+				__( 'Add Plugin', 'jetpack-mu-wpcom' ),
 				'manage_options', // Roughly means "is a site admin"
 				'wpcom-install-plugin',
 				'wpcom_plugins_display_marketplace'
@@ -793,7 +953,6 @@ function wpcom_add_tools_menu() {
 		'tools.php',
 		array(
 			'tools.php',
-			'advertising-moved',
 			'monetize',
 			'import',
 			'export.php',

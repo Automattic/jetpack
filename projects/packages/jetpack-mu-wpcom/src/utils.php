@@ -9,19 +9,45 @@ use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
 /**
+ * Whether the site has a plan that grants the Big Sky feature.
+ *
+ * Simple reads the platform feature, and also counts the legacy Big Sky free trial,
+ * which has no plan. Atomic asks Jetpack's Current_Plan, which resolves through the
+ * platform plan features. Without either source the answer is true, which falls back to
+ * the option alone, so a host that cannot tell is not locked out.
+ *
+ * @return bool
+ */
+function wpcom_site_has_wordpress_agent_plan(): bool {
+	if ( function_exists( 'big_sky_is_available_for_site' ) ) {
+		// @phan-suppress-next-line PhanUndeclaredFunction -- Provided by WPCOM's Big Sky mu-plugin; guarded above.
+		return (bool) big_sky_is_available_for_site() || wpcom_has_blog_sticker( 'big-sky-free-trial', get_wpcom_blog_id() );
+	}
+
+	if ( class_exists( '\Automattic\Jetpack\Current_Plan' ) ) {
+		return \Automattic\Jetpack\Current_Plan::supports( 'big-sky' );
+	}
+
+	return true;
+}
+
+/**
  * Whether the WordPress Agent is enabled on this site.
  *
  * Simple combines the platform state with the saved option; Atomic reads the option.
+ * Both also need a plan that grants Big Sky, so a site downgraded to Free, which
+ * keeps its sticker and option, falls back to the Jetpack AI panel.
  *
  * @return bool
  */
 function wpcom_is_wordpress_agent_enabled(): bool {
+	// The plan check is the costly one, so it goes last.
 	if ( function_exists( 'big_sky_is_enabled' ) ) {
 		// @phan-suppress-next-line PhanUndeclaredFunction -- Provided by WPCOM's Big Sky mu-plugin; guarded above.
-		return (bool) get_option( 'big_sky_enable', '1' ) && (bool) big_sky_is_enabled();
+		return (bool) get_option( 'big_sky_enable', '1' ) && (bool) big_sky_is_enabled() && wpcom_site_has_wordpress_agent_plan();
 	}
 
-	return (bool) get_option( 'big_sky_enable', '0' );
+	return (bool) get_option( 'big_sky_enable', '0' ) && wpcom_site_has_wordpress_agent_plan();
 }
 
 /**
@@ -169,10 +195,29 @@ function get_wpcom_blog_id() {
 
 	if ( defined( 'IS_ATOMIC' ) && IS_ATOMIC ) {
 		/*
-		 * Atomic sites have the WP.com blog ID stored as a Jetpack option. This
-		 * code deliberately doesn't use `Jetpack_Options::get_option` so it
-		 * works even when Jetpack has not been loaded.
+		 * Use wpcomsh's value when wpcomsh is loaded. wpcomsh compares the ID that a
+		 * caller passes to wpcom_site_has_feature() with its own value, and throws an
+		 * Error when they differ. One source keeps the two equal.
 		 */
+		if ( function_exists( '_wpcom_get_current_blog_id' ) ) {
+			return (int) _wpcom_get_current_blog_id();
+		}
+
+		/*
+		 * Atomic sites have the WP.com blog ID stored as a Jetpack option.
+		 * `Jetpack_Options` reads it from the platform's external storage first,
+		 * then from the `jetpack_options` row. The row alone is not enough: after
+		 * a site migration, the row comes from the source site's database and
+		 * has no `id`.
+		 */
+		if ( class_exists( 'Jetpack_Options' ) ) {
+			$blog_id = (int) Jetpack_Options::get_option( 'id' );
+			if ( $blog_id > 0 ) {
+				return $blog_id;
+			}
+		}
+
+		// Read the row directly, so that this works when Jetpack is not loaded.
 		$jetpack_options = get_option( 'jetpack_options' );
 		if ( is_array( $jetpack_options ) && isset( $jetpack_options['id'] ) ) {
 			return (int) $jetpack_options['id'];
@@ -226,4 +271,38 @@ function wpcom_has_blog_sticker( $blog_sticker, $blog_id ) {
 		return true;
 	}
 	return false;
+}
+
+/**
+ * Whether the Monetize page loaded: from the Jetpack module on WoA, or from this package on Simple.
+ *
+ * @return bool
+ */
+function wpcom_is_monetize_page_loaded() {
+	// No leading backslash: has_action() matches the class name init() hooked with.
+	$dashboard = 'Automattic\\Jetpack\\Monetize\\Dashboard';
+	if ( ! class_exists( $dashboard ) ) {
+		return false;
+	}
+
+	// Simple's public API resolves flags before switching to the requested site, so ask again for this one.
+	if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
+		return method_exists( $dashboard, 'is_enabled' ) && $dashboard::is_enabled();
+	}
+
+	// Dashboard::init() hooks this on every host, so it tells whether the page loaded.
+	return false !== has_action( 'admin_menu', array( $dashboard, 'maybe_load_wp_build' ) );
+}
+
+/**
+ * The Monetize page's admin URL for a tab, where the page loaded.
+ *
+ * @param string $tab The tab's `?tab=` value; 'overview' opens the bare page.
+ * @return string The URL, or '' where the page didn't load.
+ */
+function wpcom_get_monetize_url( $tab ) {
+	if ( ! wpcom_is_monetize_page_loaded() || ! method_exists( \Automattic\Jetpack\Monetize\Dashboard::class, 'get_tab_url' ) ) {
+		return '';
+	}
+	return \Automattic\Jetpack\Monetize\Dashboard::get_tab_url( $tab );
 }

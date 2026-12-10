@@ -74,6 +74,13 @@ export interface NumberFormatCurrencyParams {
 	stripZeros?: boolean;
 
 	/**
+	 * Number of decimal places to show in place of the currency's own (eg: a store's price
+	 * decimals setting): an integer from 0 to 20, else ignored. It does not change the
+	 * `isSmallestUnit` divisor.
+	 */
+	decimals?: number;
+
+	/**
 	 * Changes function to treat number as an integer in the currency's smallest unit.
 	 *
 	 * Since rounding errors are common in floating point math, sometimes a price
@@ -108,6 +115,17 @@ export interface CurrencyObject {
 	 * if `signForPositive` is set.
 	 */
 	sign: '-' | '+' | '';
+
+	/**
+	 * The localized sign for the price, if it is negative, or the positive sign
+	 * if signForPositive is set.
+	 *
+	 * Unlike sign, this property preserves any Unicode Bidirectional control
+	 * marks emitted by the locale formatter (such as RLM or LRM in RTL locales
+	 * like Hebrew or Arabic) to ensure the sign stays on the correct visual side
+	 * when rendered in HTML or text.
+	 */
+	localizedSign: string;
 
 	/**
 	 * The currency symbol for the formatted price.

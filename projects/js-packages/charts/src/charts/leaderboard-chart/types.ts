@@ -1,6 +1,21 @@
 import { type ReactNode } from 'react';
 import { BaseChartProps, LeaderboardEntry } from '../../types';
 
+export type LeaderboardFigureColumn = {
+	/**
+	 * The key of the column's figure in each entry's `figures`.
+	 */
+	id: string;
+	/**
+	 * The column's name, read out before its figure and its change.
+	 */
+	label: string;
+	/**
+	 * Formats the figure, without its name. Defaults to `valueFormatter`.
+	 */
+	format?: ( value: number ) => ReactNode;
+};
+
 export interface LeaderboardChartProps extends Pick<
 	BaseChartProps< LeaderboardEntry >,
 	| 'className'
@@ -31,6 +46,12 @@ export interface LeaderboardChartProps extends Pick<
 	withOverlayLabel?: boolean;
 
 	/**
+	 * How a negative value draws: `diverge` puts every row on a shared zero point, `clamp` draws it as an empty bar.
+	 * @default 'diverge'
+	 */
+	negativeBars?: 'diverge' | 'clamp';
+
+	/**
 	 * Primary color for current period bars
 	 */
 	primaryColor?: string;
@@ -49,6 +70,11 @@ export interface LeaderboardChartProps extends Pick<
 	 * Formatter for delta values
 	 */
 	deltaFormatter?: ( value: number ) => string;
+	/**
+	 * Columns drawn after the value, each with its change when comparing, in this order. An
+	 * entry without a column's figure leaves its cells blank.
+	 */
+	figureColumns?: LeaderboardFigureColumn[];
 
 	/**
 	 * Whether the chart is in loading state
@@ -64,6 +90,12 @@ export interface LeaderboardChartProps extends Pick<
 	 * @default false
 	 */
 	fitRows?: boolean;
+
+	/**
+	 * With `fitRows`, builds the one row that stands in for the rows hidden for lack of room,
+	 * e.g. an "Other" row summing them. It takes the place of the first hidden row.
+	 */
+	getOverflowEntry?: ( hiddenEntries: LeaderboardEntry[] ) => LeaderboardEntry;
 
 	/**
 	 * Custom styling for the chart container

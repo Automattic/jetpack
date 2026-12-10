@@ -9,9 +9,14 @@ namespace Automattic\Jetpack\My_Jetpack\Products;
 
 use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\My_Jetpack\Hybrid_Product;
+use Automattic\Jetpack\My_Jetpack\Products;
 use Automattic\Jetpack\My_Jetpack\Wpcom_Products;
+use Automattic\Jetpack\Protect\Dashboard_Threats;
+use Automattic\Jetpack\Protect\Threat_Count;
+use Automattic\Jetpack\Protect_Status\Plan;
 use Automattic\Jetpack\Protect_Status\Status as Protect_Status;
 use Automattic\Jetpack\Redirect;
+use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Waf\Waf_Runner;
 use WP_Error;
 use WP_REST_Response;
@@ -49,14 +54,15 @@ class Protect extends Hybrid_Product {
 	/**
 	 * Status_Model properties that may be exposed to users without `manage_options`.
 	 *
-	 * My Jetpack is reachable with `edit_posts`, and the Protect card renders scan counts and the
-	 * last scan time from these. The rest of the status report -- the scan state, the error
-	 * details, the list of fixable threat IDs -- is administrator-only.
+	 * My Jetpack is reachable with `edit_posts`, and the Protect card renders scan counts, the
+	 * last scan time and whether that scan failed from these. The rest of the status report --
+	 * the scan state, the error details, the list of fixable threat IDs -- is administrator-only.
 	 *
 	 * @var string[]
 	 */
 	private const NON_ADMIN_SCAN_DATA_KEYS = array(
 		'last_checked',
+		'last_scan_failed',
 		'num_threats',
 		'num_plugins_threats',
 		'num_themes_threats',
@@ -146,7 +152,7 @@ class Protect extends Hybrid_Product {
 	}
 
 	/**
-	 * Whether the Jetpack plugin offers the module that loads the Protect page, which only happens while its flag is on.
+	 * Whether the Jetpack plugin offers the module that loads the Protect page, which it hides while the Jetpack Protect plugin is active.
 	 *
 	 * Not Modules::is_module(): it passes any slug.
 	 *
@@ -332,7 +338,7 @@ class Protect extends Hybrid_Product {
 				),
 			),
 			array(
-				'name'  => __( 'Web Application Firewall', 'jetpack-my-jetpack' ),
+				'name'  => __( 'Firewall', 'jetpack-my-jetpack' ),
 				'tiers' => array(
 					self::FREE_TIER_SLUG     => array(
 						'included'    => false,
@@ -345,7 +351,7 @@ class Protect extends Hybrid_Product {
 				),
 			),
 			array(
-				'name'  => __( 'Brute force protection', 'jetpack-my-jetpack' ),
+				'name'  => __( 'Login protection', 'jetpack-my-jetpack' ),
 				'tiers' => array(
 					self::FREE_TIER_SLUG     => array( 'included' => true ),
 					self::UPGRADED_TIER_SLUG => array( 'included' => true ),
@@ -416,38 +422,46 @@ class Protect extends Hybrid_Product {
 	 * Determines whether the module/plugin/product needs the users attention.
 	 * Typically due to some sort of error where user troubleshooting is needed.
 	 *
+	 * Only open threats count: not those the site fixed since Scan last scanned.
+	 * When refreshing the status fails, the stored one is used, as Protect's threat count does.
+	 *
 	 * @return boolean|array
 	 */
 	public static function does_module_need_attention() {
-		$protect_threat_status = false;
-		$scan_data             = Protect_Status::get_status();
-
-		// Check if there are scan threats.
-		$protect_data = $scan_data;
+		$protect_data = Protect_Status::get_status();
 		if ( is_wp_error( $protect_data ) ) {
-			return $protect_threat_status; // false
-		}
-		$critical_threat_count = false;
-		if ( ! empty( $protect_data->threats ) ) {
-			$critical_threat_count = array_reduce(
-				$protect_data->threats,
-				function ( $accum, $threat ) {
-					return $threat->severity >= 5 ? ++$accum : $accum;
-				},
-				0
-			);
-
-			$protect_threat_status = array(
-				'type' => $critical_threat_count ? 'error' : 'warning',
-				'data' => array(
-					'threat_count'          => count( $protect_data->threats ),
-					'critical_threat_count' => $critical_threat_count,
-					'fixable_threat_ids'    => $protect_data->fixable_threat_ids,
-				),
-			);
+			return false;
 		}
 
-		return $protect_threat_status;
+		// A failed refresh comes back with no threats. Protect Status before 0.9 has no get_cached_status().
+		if ( ! empty( $protect_data->error ) && method_exists( Protect_Status::class, 'get_cached_status' ) ) {
+			$protect_data = Protect_Status::get_cached_status();
+			if ( null === $protect_data ) {
+				return false;
+			}
+		}
+
+		$threats = self::get_open_threats( $protect_data ) ?? $protect_data->threats;
+		if ( empty( $threats ) ) {
+			return false;
+		}
+
+		$critical_threat_count = self::count_critical( $threats );
+		$open_ids              = array_map(
+			function ( $threat ) {
+				return $threat->id ?? null;
+			},
+			$threats
+		);
+
+		return array(
+			'type' => $critical_threat_count ? 'error' : 'warning',
+			'data' => array(
+				'threat_count'          => count( $threats ),
+				'critical_threat_count' => $critical_threat_count,
+				'fixable_threat_ids'    => array_values( array_intersect( (array) $protect_data->fixable_threat_ids, $open_ids ) ),
+			),
+		);
 	}
 
 	/**
@@ -457,11 +471,32 @@ class Protect extends Hybrid_Product {
 	 * @return array
 	 */
 	public static function get_paid_plan_product_slugs() {
-		return array(
-			'jetpack_scan',
-			'jetpack_scan_monthly',
-			'jetpack_scan_bi_yearly',
-		);
+		return Scan::get_paid_plan_product_slugs();
+	}
+
+	/**
+	 * Whether the site pays for Scan, by the same check as the Protect page.
+	 *
+	 * @return bool
+	 */
+	public static function has_paid_plan_for_product() {
+		return Plan::has_required_plan();
+	}
+
+	/**
+	 * Get the card's status, Expired for a lapsed purchase that Protect Status no longer counts.
+	 *
+	 * @return string
+	 */
+	public static function get_status() {
+		$status = parent::get_status();
+
+		// Plan only sees active purchases; the purchases lookup still lists a lapsed one, as for other products.
+		if ( Products::STATUS_CAN_UPGRADE === $status && static::is_paid_plan_expired() ) {
+			return Products::STATUS_EXPIRED;
+		}
+
+		return $status;
 	}
 
 	/**
@@ -506,7 +541,6 @@ class Protect extends Hybrid_Product {
 	public static function get_protect_page_module_urls() {
 		// method_exists, not class_exists: an older bundled Protect package can ship the class without it.
 		$dashboard = 'Automattic\Jetpack\Protect\Dashboard';
-		// @phan-suppress-next-line PhanUndeclaredClassReference -- optional Protect package, guarded by method_exists.
 		if ( ! did_action( 'jetpack_protect_dashboard_initialized' ) || ! method_exists( $dashboard, 'get_module_settings_urls' ) ) {
 			return array();
 		}
@@ -544,9 +578,18 @@ class Protect extends Hybrid_Product {
 			parent::get_info(),
 			array(
 				'has_protect_page' => static::has_protect_page(),
-				'scan_results_url' => Scan::get_manage_url(),
+				'scan_results_url' => static::get_manage_url(),
 			)
 		);
+	}
+
+	/**
+	 * Where a site with Scan manages its threats without the Protect page: WordPress.com on WoA, Jetpack Cloud elsewhere.
+	 *
+	 * @return string
+	 */
+	public static function get_scan_dashboard_url() {
+		return Redirect::get_url( ( new Host() )->is_woa_site() ? 'my-jetpack-manage-scan-wpcom' : 'my-jetpack-manage-scan' );
 	}
 
 	/**
@@ -561,8 +604,7 @@ class Protect extends Hybrid_Product {
 		}
 
 		if ( static::has_paid_plan_for_product() ) {
-			// Paid users without standalone plugin go to Jetpack Cloud Scan dashboard.
-			return Redirect::get_url( 'my-jetpack-manage-scan' );
+			return static::get_scan_dashboard_url();
 		}
 
 		// Free users without standalone plugin go to the Protect details page.
@@ -599,27 +641,93 @@ class Protect extends Hybrid_Product {
 	public static function get_site_protect_data() {
 		$scan_data = Protect_Status::get_status();
 
-		$waf_config     = array();
-		$waf_supported  = false;
-		$is_waf_enabled = false;
+		$waf_config          = array();
+		$waf_supported       = false;
+		$is_waf_enabled      = false;
+		$is_provided_by_host = false;
 
 		if ( class_exists( 'Automattic\Jetpack\Waf\Waf_Runner' ) ) {
-			$waf_config     = Waf_Runner::get_config();
-			$is_waf_enabled = Waf_Runner::is_enabled();
-			$waf_supported  = Waf_Runner::is_supported_environment();
+			$waf_config          = Waf_Runner::get_config();
+			$is_waf_enabled      = Waf_Runner::is_enabled();
+			$waf_supported       = Waf_Runner::is_supported_environment();
+			$is_provided_by_host = method_exists( Waf_Runner::class, 'is_provided_by_host' ) && Waf_Runner::is_provided_by_host();
 		}
+
+		$threat_count = self::get_threat_count();
 
 		return rest_ensure_response(
 			array(
-				'scanData'  => self::filter_scan_data_by_capability( $scan_data ),
-				'wafConfig' => array_merge(
+				'scanData'            => self::filter_scan_data_by_capability( $scan_data ),
+				'threatCount'         => $threat_count,
+				'criticalThreatCount' => null === $threat_count ? null : self::get_critical_threat_count(),
+				'wafConfig'           => array_merge(
 					self::filter_waf_config_by_capability( $waf_config ),
 					array(
-						'waf_supported' => $waf_supported,
-						'waf_enabled'   => $is_waf_enabled,
+						'waf_supported'        => $waf_supported,
+						'waf_enabled'          => $is_waf_enabled,
+						'waf_provided_by_host' => $is_provided_by_host,
 					),
 					array( 'blocked_logins' => (int) get_site_option( 'jetpack_protect_blocked_attempts', 0 ) )
 				),
+			)
+		);
+	}
+
+	/**
+	 * The count Protect shows in its menu badge, which leaves out threats the site fixed since Scan last scanned.
+	 *
+	 * @return int|null Null when Protect is too old to tell, or has no stored status yet.
+	 */
+	private static function get_threat_count() {
+		if ( ! class_exists( Threat_Count::class ) || ! method_exists( Threat_Count::class, 'get_cached' ) ) {
+			return null;
+		}
+		return Threat_Count::get_cached();
+	}
+
+	/**
+	 * How many of the threats get_threat_count() counts are critical.
+	 *
+	 * Worked out here because users without `manage_options` get no threat IDs to leave fixed threats out with.
+	 *
+	 * @return int|null Null when Protect is too old to tell, or has no stored status yet.
+	 */
+	private static function get_critical_threat_count() {
+		$status = Protect_Status::get_cached_status();
+		$open   = null === $status ? null : self::get_open_threats( $status );
+		return null === $open ? null : self::count_critical( $open );
+	}
+
+	/**
+	 * Scan's threats without the ones the site fixed since Scan last scanned, as Protect counts them.
+	 *
+	 * @param object $status A Protect status.
+	 * @return array|null Null when Protect is too old to tell.
+	 */
+	private static function get_open_threats( $status ) {
+		if ( ! method_exists( Dashboard_Threats::class, 'without_resolved' ) ) {
+			return null;
+		}
+		// Protect 0.5 has no get_scanned_at(), and its get_cached() passes last_checked instead.
+		$scanned_at = method_exists( Dashboard_Threats::class, 'get_scanned_at' )
+			? Dashboard_Threats::get_scanned_at( $status )
+			: ( $status->last_checked ?? null );
+		return Dashboard_Threats::without_resolved( $status->threats, $scanned_at );
+	}
+
+	/**
+	 * How many of the threats are critical.
+	 *
+	 * @param array $threats Threats.
+	 * @return int
+	 */
+	private static function count_critical( $threats ) {
+		return count(
+			array_filter(
+				$threats,
+				function ( $threat ) {
+					return ( $threat->severity ?? 0 ) >= 5;
+				}
 			)
 		);
 	}

@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Plugin;
 use Automattic\Jetpack\Assets;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Modules;
+use Automattic\Jetpack\My_Jetpack\Initializer;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 use Jetpack;
@@ -45,12 +46,12 @@ class Unavailable_Blocks {
 	/**
 	 * Manifest blocks that a plan or site setting can also keep unregistered.
 	 */
-	const CONDITIONAL_BLOCKS = array( 'jetpack/cookie-consent', 'jetpack/voice-to-content', 'jetpack/wordads' );
+	const CONDITIONAL_BLOCKS = array( 'jetpack/voice-to-content', 'jetpack/wordads' );
 
 	/**
 	 * Hook into the block editor.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.4
 	 */
 	public static function init() {
 		add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'enqueue_site_wide_notice' ) );
@@ -61,7 +62,7 @@ class Unavailable_Blocks {
 	 *
 	 * Otherwise Jetpack's own editor bundle is on the page and carries the same notice.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.4
 	 */
 	public static function enqueue_site_wide_notice() {
 		if ( ! wp_should_load_block_editor_scripts_and_styles() ) {
@@ -92,7 +93,7 @@ class Unavailable_Blocks {
 	/**
 	 * Get what the standalone notice needs when no Jetpack block from the Blocks module is registered.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.4
 	 *
 	 * @return array|null Null when there is nothing site-wide to explain.
 	 */
@@ -121,7 +122,7 @@ class Unavailable_Blocks {
 		return array(
 			'reason'           => $reason,
 			'canFix'           => current_user_can( $is_disconnected ? 'jetpack_connect' : 'jetpack_manage_modules' ),
-			'fixUrl'           => admin_url( $is_disconnected ? 'admin.php?page=jetpack' : 'admin.php?page=jetpack#/writing' ),
+			'fixUrl'           => $is_disconnected ? admin_url( 'admin.php?page=jetpack' ) : self::get_blocks_module_url(),
 			'features'         => $features,
 			'canManageModules' => current_user_can( 'jetpack_manage_modules' ),
 			'modulesUrl'       => admin_url( 'admin.php?page=jetpack_modules' ),
@@ -133,7 +134,7 @@ class Unavailable_Blocks {
 	/**
 	 * Get the reason no Jetpack block from the Blocks module is registered, if there is one.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.4
 	 *
 	 * @return string|null `not_connected`, `blocks_module`, `disabled`, or null.
 	 */
@@ -158,7 +159,7 @@ class Unavailable_Blocks {
 	/**
 	 * Add each inactive module's name and forced state to blocks that reported one when they bailed out.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.4
 	 *
 	 * @param array $availability Block availability, as from Jetpack_Gutenberg::get_availability().
 	 * @return array The same availability, with module details filled in or dropped.
@@ -176,7 +177,7 @@ class Unavailable_Blocks {
 	/**
 	 * Describe an inactive module for the editor's explanation of a block that needs it.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.4
 	 *
 	 * @param string $module Module slug.
 	 * @return array Module slug, name, and whether it is forced off; empty when the editor should not name it.
@@ -209,7 +210,7 @@ class Unavailable_Blocks {
 	/**
 	 * Get the top-level blocks this site would register with nothing turned off.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.4
 	 *
 	 * @return string[] Block names.
 	 */
@@ -226,6 +227,22 @@ class Unavailable_Blocks {
 		}
 
 		return array_values( array_diff( $blocks, self::CONDITIONAL_BLOCKS ) );
+	}
+
+	/**
+	 * Where an admin turns the Blocks module back on.
+	 *
+	 * @return string
+	 */
+	private static function get_blocks_module_url() {
+		if ( ! method_exists( Initializer::class, 'is_settings_consolidation_enabled' ) || ! Initializer::is_settings_consolidation_enabled() ) {
+			return admin_url( 'admin.php?page=jetpack#/writing' );
+		}
+
+		// Features searches translated module names, so an English term would miss the row in other locales.
+		$i18n = function_exists( 'jetpack_get_module_i18n' ) ? jetpack_get_module_i18n( 'blocks' ) : array();
+
+		return admin_url( 'admin.php?page=my-jetpack#/features?search=' . rawurlencode( ! empty( $i18n['name'] ) ? $i18n['name'] : 'blocks' ) );
 	}
 
 	/**

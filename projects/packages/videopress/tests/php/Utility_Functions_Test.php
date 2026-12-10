@@ -202,6 +202,7 @@ class Utility_Functions_Test extends BaseTestCase {
 				'post_title'     => 'VideoPress video without metadata',
 			)
 		);
+		update_post_meta( $no_meta_id, 'videopress_guid', $no_meta_guid );
 		// Prime the guid->ID lookup cache directly, since the meta_query lookup is not supported by the test DB.
 		set_transient( 'videopress_get_post_id_by_guid_' . $no_meta_guid, $no_meta_id, HOUR_IN_SECONDS );
 
@@ -218,6 +219,7 @@ class Utility_Functions_Test extends BaseTestCase {
 			)
 		);
 		wp_update_attachment_metadata( $partial_id, array( 'videopress' => array( 'finished' => false ) ) );
+		update_post_meta( $partial_id, 'videopress_guid', $partial_guid );
 		set_transient( 'videopress_get_post_id_by_guid_' . $partial_guid, $partial_id, HOUR_IN_SECONDS );
 
 		$this->assertNull( video_image_url_by_guid( $partial_guid, 'jpg' ) );

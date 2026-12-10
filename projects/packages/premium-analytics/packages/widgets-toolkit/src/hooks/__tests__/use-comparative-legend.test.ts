@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { useChartLegendItems } from '@jetpack-premium-analytics/externals';
+import { useBarLegendItems } from '@jetpack-premium-analytics/externals';
 import { renderHook } from '@testing-library/react';
 /**
  * Internal dependencies
@@ -10,7 +10,7 @@ import { useComparativeLegend } from '../use-comparative-legend';
 import type { SeriesData } from '@jetpack-premium-analytics/externals';
 
 jest.mock( '@jetpack-premium-analytics/externals', () => ( {
-	useChartLegendItems: jest.fn( () => [] ),
+	useBarLegendItems: jest.fn( () => [] ),
 } ) );
 
 const SERIES = [ { label: 'Views', data: [] } ] as unknown as SeriesData[];
@@ -23,10 +23,19 @@ describe( 'useComparativeLegend', () => {
 		expect( result.current.config.comparisonSeriesItems( 'Views' ) ).toBe(
 			'Views (Previous period)'
 		);
-		expect( jest.mocked( useChartLegendItems ) ).toHaveBeenLastCalledWith(
+		expect( jest.mocked( useBarLegendItems ) ).toHaveBeenLastCalledWith(
 			SERIES,
-			result.current.config,
+			{ ...result.current.config, layout: undefined },
 			'line'
 		);
+	} );
+
+	// The charts warn when a stacked bar chart is handed per-metric comparison items it cannot draw.
+	it( 'names no per-metric comparison item for a stacked bar chart', () => {
+		const { result } = renderHook( () =>
+			useComparativeLegend( SERIES, true, undefined, undefined, 'stacked' )
+		);
+
+		expect( result.current.config ).not.toHaveProperty( 'comparisonSeriesItems' );
 	} );
 } );

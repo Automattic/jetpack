@@ -13,6 +13,7 @@ namespace Automattic\Jetpack\Connection;
 
 use Automattic\Jetpack\Assets;
 use Automattic\Jetpack\Identity_Crisis;
+use Automattic\Jetpack\IdentityCrisis\UI;
 use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
@@ -75,6 +76,7 @@ class Jetpack_Connector {
 		add_action( 'wp_connectors_init', array( static::class, 'register_connector' ), 20 );
 		add_action( 'admin_enqueue_scripts', array( static::class, 'enqueue_script_module' ) );
 		add_action( 'jetpack_client_authorize_error', array( static::class, 'store_auth_error' ) );
+		add_filter( 'jetpack_identity_crisis_show_notice', array( static::class, 'hide_safe_mode_notice' ) );
 	}
 
 	/**
@@ -92,7 +94,7 @@ class Jetpack_Connector {
 			'wordpress_com',
 			array(
 				'name'           => 'Jetpack Connection',
-				'description'    => __( 'Enhanced functionality for Jetpack and WooCommerce with WordPress.com.', 'jetpack-connection' ),
+				'description'    => __( 'Enhanced functionality for Jetpack and WooCommerce with WordPress.com cloud services.', 'jetpack-connection' ),
 				'type'           => 'cloud_service',
 				'logo_url'       => static::get_connector_logo_url(),
 				'authentication' => array(
@@ -109,21 +111,10 @@ class Jetpack_Connector {
 	 *
 	 * @since 8.2.0
 	 * @since 9.11.0 Loads the webpack build from dist/, with its dependencies and version from the asset file.
-	 * @since $$next-version$$ Loads the Tracks script when tracking is allowed.
+	 * @since 9.14.0 Loads the Tracks script when tracking is allowed.
 	 */
 	public static function enqueue_script_module() {
-		$screen = get_current_screen();
-
-		if ( ! $screen || ! static::is_connectors_screen( $screen ) ) {
-			return;
-		}
-
-		if ( ! class_exists( 'WP_Connector_Registry' ) ) {
-			return;
-		}
-
-		// The built files are missing in a checkout that hasn't run the build, or mid-deploy.
-		$asset = static::get_module_asset( __DIR__ . '/' . static::MODULE_FILE );
+		$asset = static::get_card_asset();
 		if ( null === $asset ) {
 			return;
 		}
@@ -155,8 +146,15 @@ class Jetpack_Connector {
 			Assets::enqueue_script( $handle );
 		}
 
+		// The analytics package adds blog_id to every event from this global. Ungated, as an identity crisis loads Tracks without consent; same line as Initial_State::render().
+		wp_add_inline_script(
+			'jetpack-connection',
+			sprintf( 'window.jpTracksContext = window.jpTracksContext || {}; window.jpTracksContext.blog_id = %d;', \Jetpack_Options::get_option( 'id', 0 ) ),
+			'before'
+		);
+
 		// The shared components the card renders push Tracks events to _tkq; only w.js is needed to send them. Same gate as My Jetpack.
-		if ( ( new Tracking() )->should_enable_tracking( new Terms_Of_Service(), new Status() ) ) {
+		if ( static::is_tracking_allowed() ) {
 			Tracking::register_tracks_functions_scripts();
 			wp_enqueue_script( 'jp-tracks' );
 		}
@@ -195,6 +193,8 @@ class Jetpack_Connector {
 	 *
 	 * @since 8.2.0
 	 * @since 9.13.0 Shared connection state moved to the jetpack-connection store.
+	 * @since 9.14.0 Adds `connectorsUrl`; sends `connectedUsersUrl` whenever there are account rows, including while the owner's token is broken.
+	 * @since 9.19.0 Leaves out `pluginLogos` in Safe Mode.
 	 *
 	 * @param array $data Existing script module data.
 	 * @return array Filtered script module data.
@@ -202,18 +202,22 @@ class Jetpack_Connector {
 	public static function get_connector_data( $data ) {
 		$manager       = new Manager();
 		$is_registered = $manager->is_connected();
-		$is_connected  = $is_registered && $manager->has_connected_owner();
 
 		$data['apiRoot']              = esc_url_raw( rest_url() );
 		$data['apiNonce']             = wp_create_nonce( 'wp_rest' );
 		$data['redirectUri']          = static::get_connectors_page_path();
+		$data['connectorsUrl']        = admin_url( $data['redirectUri'] );
 		$data['connectorName']        = 'Jetpack Connection';
-		$data['connectorDescription'] = __( 'Enhanced functionality for Jetpack and WooCommerce with WordPress.com.', 'jetpack-connection' );
+		$data['connectorDescription'] = __( 'Enhanced functionality for Jetpack and WooCommerce with WordPress.com cloud services.', 'jetpack-connection' );
 		$data['connectorLogoUrl']     = static::get_connector_logo_url();
 
-		$connected_plugins   = $manager->get_connected_plugins();
-		$connected_plugins   = is_array( $connected_plugins ) ? $connected_plugins : array();
-		$data['pluginLogos'] = static::get_plugin_logos( array_keys( $connected_plugins ) );
+		$connected_plugins = $manager->get_connected_plugins();
+		$connected_plugins = is_array( $connected_plugins ) ? $connected_plugins : array();
+
+		// In Safe Mode the card lists no plugins, and the Safe Mode screen gets the logos from Initial_State.
+		if ( ! ( new Status() )->in_safe_mode() ) {
+			$data['pluginLogos'] = static::get_connected_plugin_logos();
+		}
 
 		if ( $is_registered ) {
 			$data['siteDetails'] = array(
@@ -228,12 +232,10 @@ class Jetpack_Connector {
 			static::add_identity_crisis_data( $data );
 		}
 
-		if ( $is_connected ) {
+		// Not gated on has_connected_owner(): it is false when the owner's token breaks,
+		// and the card still lists the owner of record and a healthy viewer's account then.
+		if ( $is_registered && ( (int) \Jetpack_Options::get_option( 'master_user' ) > 0 || $manager->is_user_connected() ) ) {
 			$data['connectedUsersUrl'] = Users_Connection_Admin::get_connected_view_url();
-
-			if ( $manager->is_connection_owner() ) {
-				$data['hasOtherConnectedUsers'] = count( $manager->get_connected_users( 'any', 2 ) ) > 1;
-			}
 		}
 
 		$data['connectionOwnerEditUrl'] = static::get_connection_owner_edit_url( ( new Status() )->is_offline_mode() );
@@ -265,6 +267,7 @@ class Jetpack_Connector {
 	 *
 	 * @since 8.7.0
 	 * @since 9.13.0 No longer sends `isInSafeMode`; the card reads it from the store.
+	 * @since 9.18.3 Not sent with the `connection-idc-screen` flag on.
 	 *
 	 * @param array $data Script module data passed by reference.
 	 */
@@ -277,6 +280,11 @@ class Jetpack_Connector {
 			return;
 		}
 
+		// The new screen reads the shared Safe Mode state. Guarded: the abandoned jetpack-identity-crisis package defines the same class.
+		if ( method_exists( Identity_Crisis::class, 'is_new_screen_enabled' ) && Identity_Crisis::is_new_screen_enabled() ) {
+			return;
+		}
+
 		$idc_urls = Identity_Crisis::get_mismatched_urls();
 
 		$data['isSafeModeConfirmed'] = (bool) Identity_Crisis::$is_safe_mode_confirmed;
@@ -285,7 +293,21 @@ class Jetpack_Connector {
 			'wpcomHomeUrl'                   => ( is_array( $idc_urls ) && array_key_exists( 'wpcom_url', $idc_urls ) ) ? $idc_urls['wpcom_url'] : '',
 			'isDevelopmentSite'              => (bool) Status::is_development_site(),
 			'possibleDynamicSiteUrlDetected' => (bool) Identity_Crisis::detect_possible_dynamic_site_url(),
+			// Guarded: an older UI class (mid-update, or the abandoned jetpack-identity-crisis package another plugin bundles) has it private.
+			'platform'                       => is_callable( array( UI::class, 'get_platform' ) ) ? UI::get_platform() : null,
+			'bumpStats'                      => static::is_tracking_allowed(),
 		);
+	}
+
+	/**
+	 * Whether the site allows tracking, the same gate My Jetpack uses for Tracks.
+	 *
+	 * @since 9.15.0
+	 *
+	 * @return bool
+	 */
+	private static function is_tracking_allowed() {
+		return ( new Tracking() )->should_enable_tracking( new Terms_Of_Service(), new Status() );
 	}
 
 	/**
@@ -347,6 +369,33 @@ class Jetpack_Connector {
 		$url      = $owner_id > 0 ? get_edit_user_link( $owner_id ) : '';
 
 		return '' !== $url ? $url : null;
+	}
+
+	/**
+	 * The card's asset data, when the current admin page shows the card.
+	 *
+	 * @return array|null Null off the Connectors page, on a WordPress without connector cards, or without the build.
+	 */
+	private static function get_card_asset() {
+		$screen = get_current_screen();
+		if ( ! $screen || ! static::is_connectors_screen( $screen ) || ! class_exists( 'WP_Connector_Registry' ) ) {
+			return null;
+		}
+
+		// The built files are missing in a checkout that hasn't run the build, or mid-deploy.
+		return static::get_module_asset( __DIR__ . '/' . static::MODULE_FILE );
+	}
+
+	/**
+	 * Hide the Safe Mode notice where the card shows, since the card shows the same screen.
+	 *
+	 * @since 9.19.0
+	 *
+	 * @param bool $show Whether to show the notice.
+	 * @return bool
+	 */
+	public static function hide_safe_mode_notice( $show ) {
+		return null === static::get_card_asset() ? $show : false;
 	}
 
 	/**
@@ -444,20 +493,18 @@ class Jetpack_Connector {
 	}
 
 	/**
-	 * Map connected plugin slugs to their logo URLs.
+	 * Get the connected plugins' logo URLs.
 	 *
-	 * The plugin list itself comes from the jetpack-connection store; logos stay here because
-	 * third parties add them through a PHP filter.
+	 * @since 9.19.0
 	 *
-	 * @since 9.13.0
-	 *
-	 * @param string[] $slugs Connected plugin slugs.
-	 * @return array<string,string> Logo URL by slug, for slugs that have one.
+	 * @return array<string,string> Logo URL by slug, for plugins that have one.
 	 */
-	private static function get_plugin_logos( $slugs ) {
-		$logos = array();
+	public static function get_connected_plugin_logos() {
+		$plugins = ( new Manager() )->get_connected_plugins();
+		$plugins = is_array( $plugins ) ? $plugins : array();
+		$logos   = array();
 
-		foreach ( $slugs as $slug ) {
+		foreach ( array_keys( $plugins ) as $slug ) {
 			$logo_url = static::get_plugin_logo_url( (string) $slug );
 			if ( $logo_url ) {
 				$logos[ $slug ] = $logo_url;
@@ -586,11 +633,12 @@ class Jetpack_Connector {
 
 		/**
 		 * Filters a map of plugin slugs to custom logo URLs for the
-		 * Settings → Connectors card.
+		 * Settings → Connectors card and the Safe Mode screen.
 		 *
 		 * Add entries as `$slug => $url` pairs. URLs must point to an
 		 * SVG file (`.svg` extension required); non-SVG values are
-		 * silently ignored and the generic fallback icon is shown.
+		 * silently ignored: the card shows its generic fallback icon,
+		 * and the Safe Mode screen shows the plugin's name only.
 		 *
 		 * Example:
 		 *

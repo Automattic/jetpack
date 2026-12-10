@@ -28,6 +28,13 @@ class Modules_Abilities extends Registrar {
 	/**
 	 * {@inheritDoc}
 	 */
+	protected static function enabled_by_default(): bool {
+		return true;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
 	public static function get_category_slug(): string {
 		return 'jetpack';
 	}
@@ -47,7 +54,7 @@ class Modules_Abilities extends Registrar {
 		return array(
 			// "Jetpack" is a product name and should not be translated.
 			'label'       => 'Jetpack',
-			'description' => __( 'Abilities provided by Jetpack.', 'jetpack' ),
+			'description' => 'Abilities provided by Jetpack.',
 		);
 	}
 
@@ -84,28 +91,28 @@ class Modules_Abilities extends Registrar {
 		return array(
 			'jetpack/get-modules'       => array(
 				'label'               => __( 'Get Jetpack modules', 'jetpack' ),
-				'description'         => __( 'Return zero or more Jetpack modules as an array. Each element has { slug, name, description, active, sort, feature, plan_classes, requires_connection, requires_user_connection, auto_activate, override }. An override of "active" or "inactive" means a filter or the host forces that state, so jetpack/set-module-status cannot change it. Combine slug / active / feature / search filters to narrow the list. When slug is provided and unknown, the result is an empty array (not an error). Use this before calling jetpack/set-module-status to enumerate legal slugs.', 'jetpack' ),
+				'description'         => 'Return zero or more Jetpack modules as an array. Each element has { slug, name, description, active, sort, feature, plan_classes, requires_connection, requires_user_connection, auto_activate, override }. An override of "active" or "inactive" means a filter or the host forces that state, so jetpack/set-module-status cannot change it. Combine slug / active / feature / search filters to narrow the list. When slug is provided and unknown, the result is an empty array (not an error). Use this before calling jetpack/set-module-status to enumerate legal slugs.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
 					'properties'           => array(
 						'slug'    => array(
 							'type'        => 'string',
-							'description' => __( 'Return a single module by slug. Unknown slugs yield an empty array.', 'jetpack' ),
+							'description' => 'Return a single module by slug. Unknown slugs yield an empty array.',
 							'minLength'   => 1,
 						),
 						'active'  => array(
 							'type'        => 'boolean',
-							'description' => __( 'When set, only return modules whose current active state matches this value.', 'jetpack' ),
+							'description' => 'When set, only return modules whose current active state matches this value.',
 						),
 						'feature' => array(
 							'type'        => 'string',
-							'description' => __( 'Case-insensitive match against a module\'s feature tag (e.g. "Recommended", "Security", "Performance").', 'jetpack' ),
+							'description' => 'Case-insensitive match against a module\'s feature tag (e.g. "Recommended", "Security", "Performance").',
 							'minLength'   => 1,
 						),
 						'search'  => array(
 							'type'        => 'string',
-							'description' => __( 'Case-insensitive substring match against the module name, slug, and description.', 'jetpack' ),
+							'description' => 'Case-insensitive substring match against the module name, slug, and description.',
 							'minLength'   => 1,
 						),
 					),
@@ -123,6 +130,7 @@ class Modules_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'show_in_rest' => true,
 					'mcp'          => array(
 						'public' => true,
@@ -133,19 +141,19 @@ class Modules_Abilities extends Registrar {
 
 			'jetpack/set-module-status' => array(
 				'label'               => __( 'Set Jetpack module status', 'jetpack' ),
-				'description'         => __( 'Set a Jetpack module\'s active state. Idempotent — setting a module to its current state returns changed=false. Returns { slug, active, changed }. Call jetpack/get-modules first to enumerate valid slugs. Modules requiring a Jetpack connection or a paid plan may fail with jetpack_modules_activate_failed; the message indicates the next step.', 'jetpack' ),
+				'description'         => 'Set a Jetpack module\'s active state. Idempotent — setting a module to its current state returns changed=false. Returns { slug, active, changed }. Call jetpack/get-modules first to enumerate valid slugs. Modules requiring a Jetpack connection or a paid plan may fail with jetpack_modules_activate_failed; the message indicates the next step.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'required'             => array( 'slug', 'active' ),
 					'properties'           => array(
 						'slug'   => array(
 							'type'        => 'string',
-							'description' => __( 'The Jetpack module slug (e.g. "stats", "sso", "sharedaddy").', 'jetpack' ),
+							'description' => 'The Jetpack module slug (e.g. "stats", "sso", "sharedaddy").',
 							'minLength'   => 1,
 						),
 						'active' => array(
 							'type'        => 'boolean',
-							'description' => __( 'Desired active state. true activates the module; false deactivates it.', 'jetpack' ),
+							'description' => 'Desired active state. true activates the module; false deactivates it.',
 						),
 					),
 					'additionalProperties' => false,
@@ -158,7 +166,7 @@ class Modules_Abilities extends Registrar {
 						'changed' => array( 'type' => 'boolean' ),
 						'note'    => array(
 							'type'        => 'string',
-							'description' => __( 'What the change leaves unaffected, when that is not obvious.', 'jetpack' ),
+							'description' => 'What the change leaves unaffected, when that is not obvious.',
 						),
 					),
 				),
@@ -170,6 +178,7 @@ class Modules_Abilities extends Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'public'       => true,
 					'show_in_rest' => true,
 					'mcp'          => array(
 						'public' => true,
@@ -183,8 +192,8 @@ class Modules_Abilities extends Registrar {
 	/**
 	 * Permission check: can the current user read module listings?
 	 *
-	 * Mirrors the capability used by the Jetpack admin page so subscribers and
-	 * contributors are denied.
+	 * Mirrors the module list REST route, so subscribers are denied; `jetpack_admin_page`
+	 * maps to `edit_posts` outside offline mode, so contributors and up pass.
 	 */
 	public static function can_view_modules(): bool {
 		return current_user_can( 'jetpack_admin_page' );

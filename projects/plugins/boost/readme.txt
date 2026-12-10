@@ -2,10 +2,10 @@
 Contributors: automattic, xwp, adnan007, bjorsch, danwalmsley, davidlonjon, dilirity, donncha, ebinnion, exelero, jeherve, jpolakovic, karthikbhatb, kraftbj, lsarsfield, luchad0res, pyronaur, rheinardkorf, scruffian, thingalon, dlocc
 Donate link: https://automattic.com
 Tags: performance, speed, web vitals, critical css, cache
-Requires at least: 7.0
-Tested up to: 7.1
+Requires at least: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 4.8.1
+Stable tag: 4.10.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -191,9 +191,46 @@ If you run into compatibility issues, please do let us know. You can drop us a l
 4. Historical performance tracking with the upgraded plan.
 
 == Changelog ==
-### 4.8.1 - 2026-10-08
+### 4.10.0-beta - 2026-12-01
+#### Added
+- Add a Defer Web Fonts module that loads theme fonts after the rest of the page, so text and images appear sooner.
+
+#### Changed
+- Abilities: Make Boost's abilities available to AI agents by default. Return false from the jetpack_wp_abilities_enabled filter to turn them off.
+- Abilities: write ability and schema descriptions as plain English for agents, and keep only labels translated.
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on.
+- Admin shell: Record one page view, not two, when the shell reopens Boost at another page.
+- Admin shell: Record the page view again when the shell shows the Boost page again.
+- Call the header's connection panel and its button "Jetpack Connection", without repeating it in the button's name during a connection error.
+- Dashboard: Load the Boost page faster by skipping the plan features lookup when your plan hasn't changed.
+- Dashboard: Switch between My Jetpack and the Boost dashboard without a page load.
+- My Jetpack: Remove the Features link from the footer, since the header already links to it.
+- Safe Mode: Show the Jetpack Safe Mode admin bar item while the choice is still pending, style it on the front end of the site too, and have it open My Jetpack from Jetpack pages that can't show the Safe Mode screen.
+- Update package dependencies.
+
+#### Removed
+- Dashboard: Remove the legacy dashboard and the deprecated filter that restored it.
+
 #### Fixed
-- Page Cache: Improve cache key handling and URL purges for unusual request URIs and parameters. Clear old cached pages once after updating.
+- Announce the same connection status on the header's account button as in its panel, and read that status first when the panel opens from the keyboard.
+- Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode.
+- Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response.
+- Cornerstone Pages: Fix prerendering on sites that use a custom port.
+- Critical CSS: Speed up local generation for deeply nested stylesheets without cascade layers.
+- Critical CSS: Suggest regenerating after saving Global Styles or Additional CSS.
+- Format numbers in the site's full locale, so Traditional Chinese sites read 萬 instead of 万.
+- Keep disabled modules off when reactivating Boost.
+- My Jetpack: Don't install a product's plugin when plugin installs are turned off or the user can't install plugins.
+- My Jetpack: Explain why a Jetpack Pro license can't be activated on a site.
+- My Jetpack: Fix oversized text and buttons in notices.
+- My Jetpack: Fix the Learn more, Manage and Connect buttons on recommendation cards, which did nothing.
+- My Jetpack: Show the manual-install notice and disable the install buttons on product pricing pages when the site cannot install plugins.
+- Optimize LCP Images: Avoid re-analyzing cornerstone pages when the editor first loads for a theme.
+- Page Cache: Fix the Exceptions examples popover not closing with Escape or a click outside it.
+- Page Cache: Stop caching when disabled with WP-CLI and report deactivation failures.
+- Safe Mode: Show the WordPress.com address correctly instead of reversed after Safe Mode checks the connection again.
+- Safe Mode: Stop showing the Safe Mode screen to non-admins once an admin has chosen to stay in Safe Mode.
+- Send module status changes to WordPress.com right away.
 
 --------
 

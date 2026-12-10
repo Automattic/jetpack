@@ -15,12 +15,13 @@ import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import { formatChartName } from '../../helpers/format-chart-name';
 import {
 	formatListMetricCount,
 	getListMetricLabel,
+	isListMetricAlarming,
 	type ListMetric,
 } from '../../helpers/list-metrics';
+import { useChartName } from '../../hooks/use-chart-name';
 import { AbbreviatedValue } from '../abbreviated-value';
 import { ChartEmptyState } from '../chart-empty-state';
 import styles from './leaderboard-chart.module.scss';
@@ -41,6 +42,8 @@ export type LeaderboardColumns = {
 	/** The rows, e.g. "Pages". */
 	label: string;
 	metric: ListMetric;
+	/** Further figures after the value, each in a column of its own, in this order. */
+	figures?: ListMetric[];
 };
 
 export type LeaderboardChartProps = {
@@ -81,8 +84,11 @@ export type LeaderboardChartProps = {
 	/** Names the rows and the metric above them, and the unit in the exact-value tooltip. */
 	columns?: LeaderboardColumns;
 
-	/** What the chart shows, such as the widget title; the chart is named "Chart: <title>". */
+	/** What the chart shows, when that is not the widget title; the chart is named "Chart: <title>". */
 	chartTitle?: string;
+
+	/** Builds the row standing in for the rows hidden for lack of room. */
+	getOverflowEntry?: ComponentProps< typeof BaseLeaderboardChart >[ 'getOverflowEntry' ];
 };
 
 /**
@@ -107,10 +113,13 @@ export function LeaderboardChart( {
 	fitRows = true,
 	columns,
 	chartTitle,
+	getOverflowEntry,
 }: LeaderboardChartProps ) {
+	const chartName = useChartName( chartTitle );
 	const { getElementStyles } = useGlobalChartsContext();
 
 	const metric = columns?.metric;
+	const figureMetrics = columns?.figures;
 	const valueFormatter = useMemo(
 		() => ( value: number ) => (
 			<AbbreviatedValue
@@ -122,6 +131,21 @@ export function LeaderboardChart( {
 			/>
 		),
 		[ dataFormat, metric ]
+	);
+	const figureColumns = useMemo(
+		() =>
+			figureMetrics?.map( figureMetric => ( {
+				id: figureMetric,
+				label: getListMetricLabel( figureMetric ),
+				format: ( value: number ) => (
+					<span
+						className={ clsx( isListMetricAlarming( figureMetric, value ) && styles.alarmFigure ) }
+					>
+						<AbbreviatedValue value={ value } dataFormat={ dataFormat } />
+					</span>
+				),
+			} ) ),
+		[ dataFormat, figureMetrics ]
 	);
 
 	// A translucent `primaryColor` would not survive `getElementStyles`, which strips
@@ -150,20 +174,31 @@ export function LeaderboardChart( {
 			{ columns && (
 				<div className={ styles.columns }>
 					<span className={ styles.columnsLabel }>{ columns.label }</span>
-					<span className={ styles.columnsMetric }>{ getListMetricLabel( columns.metric ) }</span>
+					<span className={ styles.columnsMetric }>
+						{ getListMetricLabel( columns.metric ) }
+						{ columns.figures?.map( figureMetric => (
+							<span key={ figureMetric } className={ styles.columnsFigure }>
+								{ getListMetricLabel( figureMetric ) }
+							</span>
+						) ) }
+					</span>
 				</div>
 			) }
 			<BaseLeaderboardChart
 				data={ data }
-				ariaLabel={ formatChartName( chartTitle ) }
+				ariaLabel={ chartName }
 				loading={ loading }
 				withComparison={ withComparison }
 				valueFormatter={ valueFormatter }
+				figureColumns={ figureColumns }
 				legendLabels={ legendLabels }
 				primaryColor={ barColor }
 				withOverlayLabel={ withOverlayLabel }
+				// Diverging bars would pull away from labels drawn over them.
+				negativeBars={ withOverlayLabel ? 'clamp' : 'diverge' }
 				showLegend={ false }
 				fitRows={ fitRows }
+				getOverflowEntry={ getOverflowEntry }
 				style={ style }
 				className={ styles.chart }
 			>

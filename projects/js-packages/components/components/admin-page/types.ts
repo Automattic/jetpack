@@ -52,6 +52,11 @@ export type AdminPageProps = {
 	breadcrumbs?: ReactNode;
 
 	/**
+	 * Accessible name of the page region. Defaults to `title`, so pass it when the header shows `breadcrumbs` instead.
+	 */
+	ariaLabel?: string;
+
+	/**
 	 * Tab navigation displayed below the title/tagline in the unified header.
 	 */
 	tabs?: ReactNode;
@@ -90,6 +95,11 @@ export type AdminPageProps = {
 	 * Optional menu items to be displayed
 	 */
 	optionalMenuItems?: JetpackFooterMenuItem[];
+
+	/**
+	 * Whether the footer links to Features. Defaults to true.
+	 */
+	showFooterFeaturesLink?: boolean;
 
 	/**
 	 * Class name to be applied to the root element of the component.

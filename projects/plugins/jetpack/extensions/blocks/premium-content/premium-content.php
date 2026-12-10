@@ -48,6 +48,8 @@ function register_block() {
 			'show_in_rest'  => true,
 			'single'        => true,
 			'type'          => 'boolean',
+			/* translators: Keep the quoted values, block names and meta keys in English. */
+			'description'   => __( 'Computed on every save: true when the content has a Paid Content block (premium-content/container). Any value sent here is overwritten; add or remove the block instead.', 'jetpack' ),
 			'auth_callback' => function () {
 				return wp_get_current_user()->has_cap( 'edit_posts' );
 			},
@@ -156,7 +158,9 @@ function add_paid_content_post_meta( int $post_id, WP_Post $post ) {
 		return;
 	}
 
-	$contains_paid_content = has_block( 'premium-content/container', $post );
+	require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+
+	$contains_paid_content = \Jetpack_Memberships::post_has_block( 'premium-content/container', $post );
 	if ( $contains_paid_content ) {
 		update_post_meta(
 			$post_id,

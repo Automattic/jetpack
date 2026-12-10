@@ -22,7 +22,7 @@ describe( 'onboardingTourSteps', () => {
 		expect( steps.map( step => step.side ) ).toEqual( [ 'top', 'bottom', 'bottom', 'bottom' ] );
 		expect( steps.map( step => step.title ) ).toEqual( [
 			'Everything is a widget',
-			'A better date picker',
+			'Choose your dates',
 			'Rearrange it your way',
 			'One last thing',
 		] );
@@ -46,11 +46,25 @@ describe( 'onboardingTourSteps', () => {
 			{ withFeedback: true, withCustomize: false }
 		);
 
-		expect( steps.map( step => step.title ) ).toEqual( [
-			'A better date picker',
-			'One last thing',
-		] );
+		expect( steps.map( step => step.title ) ).toEqual( [ 'Choose your dates', 'One last thing' ] );
 	} );
+
+	it.each( [
+		{ withComparison: true, description: 'Pick any period and compare it with the one before it.' },
+		{ withComparison: false, description: 'See how your site did on any day of the last 7 days.' },
+	] )(
+		'describes the date step with withComparison $withComparison',
+		( { withComparison, description } ) => {
+			const steps = onboardingTourSteps(
+				{ firstWidget: null, dateControls: null, optionsMenu: null, sectionTabs: null },
+				{ withFeedback: false, withComparison }
+			);
+
+			expect( steps.find( step => step.title === 'Choose your dates' )?.description ).toBe(
+				description
+			);
+		}
+	);
 
 	it( 'keeps the steps whose anchors are not mounted yet', () => {
 		const steps = onboardingTourSteps( {
@@ -70,7 +84,7 @@ describe( 'onboardingTourSteps', () => {
 			titles: [
 				'Everything is a widget',
 				'Switch between boards',
-				'A better date picker',
+				'Choose your dates',
 				'Rearrange it your way',
 				'One last thing',
 			],

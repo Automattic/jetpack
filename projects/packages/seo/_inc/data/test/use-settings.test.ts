@@ -24,11 +24,13 @@ const SEED: SettingsResponse = {
 	title_formats: { posts: [ { type: 'token', value: 'site_name' } ] },
 	title_separator: '-',
 	title_formats_editable: true,
-	conflicting_seo_plugin: '',
 	verification_tools_active: true,
+	seo_tools_active: true,
 	verification: { google: '', bing: '', pinterest: '', yandex: '', facebook: '' },
 	search_engines_visible: true,
 	site_is_private: false,
+	site_is_coming_soon: false,
+	site_visibility_url: '',
 	sitemap_active: false,
 	sitemap_switchable: true,
 	sitemap_url: '',
@@ -60,6 +62,58 @@ describe( 'useSettingsForm', () => {
 		jest.clearAllMocks();
 		storeState = SEED;
 		mockApiFetch.mockResolvedValue( {} );
+	} );
+
+	it.each( [
+		[ 'replacement', true ],
+		[ 'replacement', false ],
+		[ 'removal', true ],
+		[ 'removal', false ],
+	] )(
+		'restores the previous share image after failed %s when the refresh succeeds: %s',
+		async ( action, refreshSucceeds ) => {
+			const previous = { id: 1, src: 'https://example.com/old.jpg', alt_text: '' };
+			storeState = { ...SEED, default_share_image: previous, share_image_preview: previous.src };
+			mockApiFetch
+				.mockRejectedValueOnce( { message: 'Image was rejected' } )
+				.mockImplementationOnce( () =>
+					refreshSucceeds ? Promise.resolve( storeState ) : Promise.reject( { message: 'Offline' } )
+				);
+			const { result } = renderHook( () => useSettingsForm() );
+			act( () => result.current.setField( { front_page_description: 'Unsaved description' } ) );
+			act( () =>
+				result.current.commit( {
+					default_share_image:
+						action === 'removal'
+							? null
+							: { id: 2, src: 'https://example.com/new.jpg', alt_text: '' },
+				} )
+			);
+			await waitFor( () => expect( createErrorNotice ).toHaveBeenCalled() );
+			await waitFor( () => expect( result.current.isSaving ).toBe( false ) );
+			expect( result.current.local?.default_share_image ).toEqual( previous );
+			expect( result.current.local?.share_image_preview ).toEqual( previous.src );
+			expect( result.current.local?.front_page_description ).toBe( 'Unsaved description' );
+			expect( mockApiFetch.mock.calls[ 0 ][ 0 ] ).toMatchObject( {
+				data: { jetpack_seo_default_share_image: action === 'removal' ? 0 : 2 },
+			} );
+		}
+	);
+
+	it( 'keeps a saved share image when its confirmation refresh fails', async () => {
+		const previous = { id: 1, src: 'https://example.com/old.jpg', alt_text: '' };
+		const next = { id: 2, src: 'https://example.com/new.jpg', alt_text: '' };
+		storeState = { ...SEED, default_share_image: previous, share_image_preview: previous.src };
+		mockApiFetch
+			.mockResolvedValueOnce( { jetpack_seo_default_share_image: next.id } )
+			.mockRejectedValueOnce( { message: 'Offline' } );
+		const { result } = renderHook( () => useSettingsForm() );
+		act( () => result.current.commit( { default_share_image: next } ) );
+
+		await waitFor( () => expect( result.current.isSaving ).toBe( false ) );
+		expect( result.current.local?.default_share_image ).toEqual( next );
+		expect( storeState.default_share_image ).toEqual( next );
+		expect( storeState.share_image_preview ).toBeUndefined();
 	} );
 
 	it( 'reports a section dirty only once its field diverges from the baseline', () => {
@@ -647,6 +701,65 @@ describe( 'useSettingsForm', () => {
 		expect( recordSeoEvent.mock.calls ).toEqual( [
 			[ 'jetpack_seo_setting_updated', 'settings', props ],
 		] );
+	} );
+
+	it.each< [ string, Record< string, boolean >, unknown[][] ] >( [
+		[
+			'records the SEO tools switch under its own event',
+			{ seo_tools_active: false },
+			[ [ 'jetpack_seo_tools_toggled', 'settings', { enabled: false } ] ],
+		],
+		[ 'records nothing when the module route refuses SEO tools', {}, [] ],
+	] )( '%s', async ( _label, applied, calls ) => {
+		mockApiFetch.mockResolvedValueOnce( applied );
+		const { result } = renderHook( () => useSettingsForm() );
+
+		act( () => result.current.commit( { seo_tools_active: false } ) );
+
+		await waitFor( () => expect( result.current.isSaving ).toBe( false ) );
+		expect( mockApiFetch.mock.calls[ 0 ][ 0 ] ).toMatchObject( {
+			path: '/jetpack/v4/seo/modules',
+			data: { seo_tools_active: false },
+		} );
+		expect( recordSeoEvent.mock.calls ).toEqual( calls );
+	} );
+
+	it( 'switches SEO tools only after a sitemap save in flight lands, without undoing it', async () => {
+		// A fake server, so the post-save re-reads report what each write left there.
+		const server: SettingsResponse = { ...SEED, sitemap_active: true };
+		storeState = { ...server };
+		let releaseSitemap = () => {};
+		mockApiFetch.mockImplementation( options => {
+			const { path, data } = options as { path: string; data?: Record< string, boolean > };
+			if ( path !== '/jetpack/v4/seo/modules' ) {
+				return Promise.resolve( { ...server } );
+			}
+			const write = () => Object.assign( server, data ) && data;
+			return data && 'sitemap_active' in data
+				? new Promise( resolve => {
+						releaseSitemap = () => resolve( write() );
+					} )
+				: Promise.resolve( write() );
+		} );
+		const { result } = renderHook( () => useSettingsForm() );
+
+		act( () => result.current.commit( { sitemap_active: false } ) );
+		await waitFor( () => expect( mockApiFetch ).toHaveBeenCalledTimes( 1 ) );
+		act( () => result.current.commit( { seo_tools_active: false } ) );
+		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
+
+		act( () => releaseSitemap() );
+		await waitFor( () => expect( result.current.isSaving ).toBe( false ) );
+
+		const moduleWrites = mockApiFetch.mock.calls
+			.map( ( [ options ] ) => options as { path: string; data?: unknown } )
+			.filter( ( { path } ) => path === '/jetpack/v4/seo/modules' )
+			.map( ( { data } ) => data );
+		expect( moduleWrites ).toEqual( [ { sitemap_active: false }, { seo_tools_active: false } ] );
+		expect( result.current.local ).toMatchObject( {
+			sitemap_active: false,
+			seo_tools_active: false,
+		} );
 	} );
 
 	const CANONICAL_ON = { setting: 'canonical', verification_service: 'none', setting_value: true };

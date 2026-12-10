@@ -5,6 +5,112 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.19.3] - 2026-12-10
+### Changed
+- Update package dependencies. [#56042]
+
+## [4.19.2] - 2026-12-10
+### Changed
+- Build: Ship one file per module, so bundlers can leave out the charts a consumer does not import. [#55934]
+- Leaderboard chart: Fold pinned rows into the overflow row, and fill the room they leave, when keeping them would leave no other row in view. [#55828]
+
+### Fixed
+- Fix a line chart crash when the series change while a tooltip is open, and close a line or area chart's pointer tooltip when its series is replaced. [#55971]
+
+## [4.19.1] - 2026-12-07
+### Fixed
+- Geo chart: Retry Google's chart loader script when it fails to download, including once the browser is back online or the tab is shown again, instead of showing the loading placeholder until the page is reloaded. [#55832]
+
+## [4.19.0] - 2026-12-04
+### Added
+- Leaderboard chart: Add `getOverflowEntry`, which folds the rows a fitted chart hides into one row, and `pinned` on an entry to keep it last. [#55630]
+
+### Changed
+- Update package dependencies. [#55619] [#55621]
+
+## [4.18.0] - 2026-12-01
+### Added
+- Area and bar charts: Add `emphasizedSeries` to bring one series out and dim the others, comparison bars included. [#55501]
+- Leaderboard chart: Add `figureColumns`, which draws further figures and their change in columns after the value, from the `figures` on each entry. [#55557]
+
+## [4.17.0] - 2026-11-30
+### Added
+- Bar chart: Sum comparison series into one bar beside each stack in the stacked layout, keyed `COMPARISON_TOTAL_KEY` and colored by the new `--a8c-charts-color-comparison` role. [#54731]
+
+### Fixed
+- Keep a hidden legend item from showing through a tooltip that covers it in bar, line and area charts. [#55532]
+- Tooltips: Stop a tooltip at the edge of a scrolling card from adding scrollbars that resize the chart, as it appears, changes, or sits flush with the edge. [#54776]
+
+## [4.16.2] - 2026-11-23
+### Changed
+- Remove five dependencies the package does not use. [#55224]
+
+## [4.16.1] - 2026-11-17
+### Changed
+- Update dependencies.
+
+## [4.16.0] - 2026-11-16
+### Changed
+- Heatmap Chart: Add `scale="log"` and `scale="buckets"` to color cells by their distance in log space or by their rank, keeping the existing placement by distance as the default, darken the top of the color range, and leave incomplete periods off the color scale with a hatched pattern. [#54838]
+- Update package dependencies. [#54703] [#54704]
+- Warn when a chart's parent cannot give it a width, and document the container a responsive chart needs. [#54720]
+
+### Fixed
+- Wait for a chart's size before drawing it, so charts and their legends no longer jump into place as a page loads. [#54720]
+
+## [4.15.2] - 2026-11-09
+### Fixed
+- Pie and semi-circle charts: Name each segment, so a screen reader reads the breakdown instead of an empty chart. [#54599]
+
+## [4.15.1] - 2026-11-06
+### Removed
+- Leaderboard: Lay out rows with CSS grid, so the package no longer ships its own copy of the WordPress components Grid and the Emotion runtime.
+
+### Fixed
+- Leaderboard chart: Keep an interactive row's label clear of its value on hover and focus, without rewrapping it.
+
+## [4.15.0] - 2026-11-04
+### Added
+- Axis: Add a `tickDecimals` option that keeps value-axis ticks to a number of decimal places, so rounded labels never repeat. [#54399]
+- Bar chart: Add a stacked layout. [#54447]
+- Line, area and bar charts: Add `compactWhenShort`, which drops the axes, grid and legend while the chart is shorter than the new `theme.compactWhenShort.below` (140px by default). [#54338]
+
+### Changed
+- Update package dependencies. [#54391] [#54512]
+
+## [4.14.0] - 2026-11-02
+### Added
+- Leaderboard chart: Derive bar shares and percentage change from the values when an entry omits them, and add a `negativeBars` option to draw negative values as empty bars. [#54250]
+- Legend: Let an interactive legend item own its pressed state and toggle handler. [#54328]
+
+### Changed
+- Update package dependencies. [#53869]
+
+### Fixed
+- Leaderboard chart: Inset overlay labels from the inline start, so they keep their padding in right-to-left languages, and expose the label inset as a CSS custom property. [#54192]
+
+## [4.13.0] - 2026-10-28
+### Added
+- Conversion funnel chart: Add `getTooltipContent` to set what each step's tooltip shows, which screen readers also read, and show the default tooltip's count and conversion rate as labeled lines. [#53637]
+- Leaderboard Chart: Show negative values as bars extending left of a shared zero point. [#53794]
+
+### Fixed
+- Conversion funnel chart: Select a step and show its tooltip when it takes keyboard focus, move between steps with the arrow keys, and have screen readers read the tooltip as the step's description. [#53637]
+- Leaderboard chart: Line the values up on the right edge and the deltas in a column of their own when a comparison is shown, instead of letting a wide delta push its row's value out of line. [#54162]
+- Read every series at the selected or hovered date in tooltips, so series that skip a date no longer pair points from different dates. [#54132]
+
+## [4.12.0] - 2026-10-26
+### Added
+- Bar chart: Add an overlap layout that draws each group inside the one before it, with comparisons in a slot beside them, and expose its bar colors through a `useBarColors` hook. [#53836]
+
+### Changed
+- Bar chart: Draw comparison bars opaque, in a tint of their primary's color that keeps 3:1 contrast, and deprecate the theme's `barChart.barStyles.comparison.opacity`. [#53836]
+- Bar chart: Mark the keyboard-selected bar with a two-tone focus ring in the design system's focus color, so it shows on any bar color. [#53830]
+- Update package dependencies. [#53951] [#54001]
+
+### Fixed
+- Line chart: Leave hidden series out of the keyboard tooltip. [#53910]
+
 ## [4.11.1] - 2026-10-20
 ### Changed
 - Internal updates.
@@ -15,9 +121,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Heatmap chart: Lighten the color scale to 2.5:1 contrast at the lowest step and 6:1 at the highest, and keep the two ends apart when the empty-cell color sits far from the background. [#53450]
 - Heatmap chart: Offset the grid's focus ring by the design system focus width. [#53522]
 - Legend: Set wrapped rows of a horizontal legend closer together than items on one row, and expose both gaps as CSS variables. [#53704]
-- Update package dependencies. [#53004]
-- Update package dependencies. [#53678]
-- Update package dependencies. [#53806]
+- Update package dependencies. [#53004] [#53678] [#53806]
 
 ### Fixed
 - Conversion funnel chart: Show a focus ring on the focused step bar. [#53522]
@@ -129,8 +233,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Heatmap chart: Add `tooltipVariant="dark"`, which draws the tooltip on the package's dark tooltip surface, `tooltipStyle` for inline box overrides, and a `variant="bar"` legend that joins the scale steps into one continuous band. [#52368]
 
 ### Changed
-- Update package dependencies. [#52187]
-- Update package dependencies. [#52401]
+- Update package dependencies. [#52187] [#52401]
 
 ### Fixed
 - Bar chart: Align grid lines with axis ticks (explicit or derived). [#52234]
@@ -369,12 +472,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.4.3] - 2026-05-25
 ### Changed
-- Update dependencies. [#43811]
+- Update dependencies.
 
 ## [1.4.2] - 2026-05-21
 ### Changed
-- Update package dependencies. [#48405]
-- Update package dependencies. [#49012]
+- Update package dependencies. [#48405] [#49012]
 
 ## [1.4.1] - 2026-05-19
 ### Changed
@@ -391,7 +493,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.3.1] - 2026-05-11
 ### Changed
-- Update dependencies. [#43811]
+- Update dependencies.
 
 ## [1.3.0] - 2026-05-04
 ### Added
@@ -571,7 +673,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.54.1] - 2026-01-26
 ### Changed
-- Update dependencies. [#43811]
+- Update dependencies.
 
 ## [0.54.0] - 2026-01-21
 ### Added
@@ -602,8 +704,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Change Geo Chart data format to handle all Google Charts data [#46330]
-- Update package dependencies. [#46362]
-- Update package dependencies. [#46363]
+- Update package dependencies. [#46362] [#46363]
 
 ### Fixed
 - Charts: Add documentation and API references of animation feature. [#46326]
@@ -736,7 +837,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.38.2] - 2025-09-22
 ### Changed
-- Update dependencies. [#43811]
+- Update dependencies.
 
 ## [0.38.1] - 2025-09-19
 ### Changed
@@ -1009,16 +1110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add dynamic chart margin calculation and improve Y-axis tick formatting [#43679]
 - Refactor BarChart to use @visx/xychart [#43677]
 - Update dependencies. [#43068]
-- Update package dependencies. [#43326]
-- Update package dependencies. [#43354]
-- Update package dependencies. [#43398]
-- Update package dependencies. [#43399]
-- Update package dependencies. [#43400]
-- Update package dependencies. [#43516]
-- Update package dependencies. [#43578]
-- Update package dependencies. [#43718]
-- Update package dependencies. [#43734]
-- Update package dependencies. [#43766]
+- Update package dependencies. [#43326] [#43354] [#43398] [#43399] [#43400] [#43516] [#43578] [#43718] [#43734] [#43766]
 
 ### Removed
 - Removed animation for line and bar charts [#43809]
@@ -1048,8 +1140,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Code: First pass of style coding standards. [#42734]
-- Update package dependencies. [#42762]
-- Update package dependencies. [#42809]
+- Update package dependencies. [#42762] [#42809]
 
 ### Fixed
 - Code: Update stylesheets to use hex instead of named colors. [#42920]
@@ -1065,8 +1156,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Introduce Theme seriesLineStyles property [#42530]
 
 ### Changed
-- Update package dependencies. [#42509]
-- Update package dependencies. [#42511]
+- Update package dependencies. [#42509] [#42511]
 
 ### Fixed
 - Bar chart: fix tickFormat not working issue [#42524]
@@ -1074,8 +1164,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.10.0] - 2025-03-17
 ### Changed
 - Bar chart: align options with line chart [#42448]
-- Update package dependencies. [#42163]
-- Update package dependencies. [#42384]
+- Update package dependencies. [#42163] [#42384]
 
 ## [0.9.0] - 2025-03-02
 ### Added
@@ -1204,6 +1293,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed lints following ESLint rule changes for TS [#40584]
 - Fixing a bug in Chart storybook data. [#40640]
 
+[4.19.3]: https://github.com/Automattic/charts/compare/v4.19.2...v4.19.3
+[4.19.2]: https://github.com/Automattic/charts/compare/v4.19.1...v4.19.2
+[4.19.1]: https://github.com/Automattic/charts/compare/v4.19.0...v4.19.1
+[4.19.0]: https://github.com/Automattic/charts/compare/v4.18.0...v4.19.0
+[4.18.0]: https://github.com/Automattic/charts/compare/v4.17.0...v4.18.0
+[4.17.0]: https://github.com/Automattic/charts/compare/v4.16.2...v4.17.0
+[4.16.2]: https://github.com/Automattic/charts/compare/v4.16.1...v4.16.2
+[4.16.1]: https://github.com/Automattic/charts/compare/v4.16.0...v4.16.1
+[4.16.0]: https://github.com/Automattic/charts/compare/v4.15.2...v4.16.0
+[4.15.2]: https://github.com/Automattic/charts/compare/v4.15.1...v4.15.2
+[4.15.1]: https://github.com/Automattic/charts/compare/v4.15.0...v4.15.1
+[4.15.0]: https://github.com/Automattic/charts/compare/v4.14.0...v4.15.0
+[4.14.0]: https://github.com/Automattic/charts/compare/v4.13.0...v4.14.0
+[4.13.0]: https://github.com/Automattic/charts/compare/v4.12.0...v4.13.0
+[4.12.0]: https://github.com/Automattic/charts/compare/v4.11.1...v4.12.0
 [4.11.1]: https://github.com/Automattic/charts/compare/v4.11.0...v4.11.1
 [4.11.0]: https://github.com/Automattic/charts/compare/v4.10.0...v4.11.0
 [4.10.0]: https://github.com/Automattic/charts/compare/v4.9.0...v4.10.0

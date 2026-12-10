@@ -80,6 +80,15 @@ When adding a version number in a DocBlock, MUST use `$$next-version$$`:
 
 The `$$next-version$$` placeholder is automatically replaced with the correct version at release time. Do NOT replace these with actual version numbers.
 
+Keep each `_deprecated_*()`, `apply_filters_deprecated()`, `do_action_deprecated()` or `_doing_it_wrong()` call on one line, with the version in a single-quoted string, or `tools/replace-next-version-tag.sh` can't replace `$$next-version$$` and the build fails.
+
+#### Deprecating Public Code
+
+Follow `docs/coding-guidelines.md` § "Deprecating code":
+
+- Never remove or rename a public PHP function, method, class, hook, or loaded file in one step. Deprecate it first (`_deprecated_function()`, `_deprecated_file()`, `apply_filters_deprecated()`, `do_action_deprecated()`), keep it working or delegating to its replacement, and remove it only after the deprecation period that section sets.
+- Before removing deprecated code, check for outside callers as that section describes; a clean monorepo search does not prove nothing else calls it.
+
 ### JavaScript & React Standards
 
 - Importing from `react` directly is fine. `@wordpress/element` also works but is no longer required — follow the convention used in the package you're working in
@@ -162,7 +171,7 @@ Before adding a test, name the realistic bug it catches that no existing test do
 ### PHP Testing
 
 - `jp test php` works for most projects. A few plugins that require a full WordPress copy (`plugins/jetpack` and `plugins/wpcomsh`) use `jp docker phpunit` instead.
-- **PHP version matrix**: CI runs PHP tests against every supported version from 7.4 to 8.5 (see `.github/versions.sh` for current values). When fixing an issue on one PHP version, ensure the fix is compatible with all supported versions — don't use syntax or functions unavailable in PHP 7.4 unless the project's `composer.json` requires a higher minimum.
+- **PHP version matrix**: CI runs PHP tests against every supported version (see `MIN_PHP_VERSION` and `MAX_PHP_VERSION` in `.github/versions.sh` for current values). When fixing an issue on one PHP version, ensure the fix is compatible with all supported versions — don't use syntax or functions unavailable in `MIN_PHP_VERSION` unless the project's `composer.json` requires a higher minimum.
 - `jp test php` does not support passthrough options like `--filter`. To filter tests in Docker-based projects, use: `jp docker phpunit jetpack -- --filter=Jetpack_Sync_Post_Test` or `jp docker phpunit jetpack -- --group jetpack-sync`
 - PHP testing approaches vary by project:
   - Some packages use basic PHPUnit with `yoast/phpunit-polyfills` (no WordPress-specific testing)
@@ -172,6 +181,7 @@ Before adding a test, name the realistic bug it catches that no existing test do
 - For WorDBless-based tests: test classes extend `WorDBless\BaseTestCase`. The `self::factory()` helper is available for creating posts and other objects. For users specifically, prefer `wp_insert_user()` + `get_userdata()` as user factory support varies by project.
 - Test class names MUST end in "Test"
 - Every test class MUST be in a file with a matching name (e.g., class `My_Unit_Test` in `My_Unit_Test.php`)
+- Coverage annotations (`@covers`, `#[CoversClass]`, `#[CoversTrait]`, `#[CoversMethod]`, `#[CoversFunction]`) name only code in the test's own project. A plugin test that exercises a class from a bundled package (anything loaded from `jetpack_vendor/` or `vendor/`) gets no coverage annotation for that class, in either form; `#[Uses*]` attributes are fine. If the test mainly checks the package's behavior, it belongs in that package's tests.
 - See `projects/packages/connection/tests/php/sso/Helpers_Test.php` for an example of a WorDBless-based test.
 
 See `docs/automated-testing.md` for full testing guidelines.
@@ -245,7 +255,7 @@ jp dependencies list plugins/protect --add-dependents --extra build --no-dev | g
 
 Use `git grep`, not `grep -r`. A checkout you have built or run `composer install` in carries the symbol in webpack caches and in `vendor/composer/*classmap.php`, and those classmaps name every class in a plugin's whole dependency closure — so `grep -r` on a PHP symbol hands back every dependent plugin, which is the answer this section exists to talk you out of. Exclude `CHANGELOG.md` while you are there: a changelog naming the symbol is a record that a project once touched it, not a lead that it still does.
 
-What that gives you is a shortlist, not an answer. Bundling a project is not the same as rendering its code, which is the distinction the whole section turns on, so finish the job by hand, one lead at a time. `DiffViewer` is the cautionary case. The `js-packages/scan` lead offers `plugins/protect` and `plugins/jetpack` and settles neither: that package touches `DiffViewer` only inside `ThreatModal`, which is barrel-exported and then rendered by nothing outside its own story — `packages/scan`, the Jetpack plugin's only route to the package, imports `ThreatsDataViews` and `ThreatSeverityBadge` and never `ThreatModal`. `plugins/protect` survives on the other lead entirely, where it imports `DiffViewer` from `@automattic/jetpack-components` itself. So a `DiffViewer` change is noticeable in `plugins/protect` alone — but not by the route the dependency graph suggested, which is why the leads are worth keeping apart.
+What that gives you is a shortlist, not an answer. Bundling a project is not the same as rendering its code, which is the distinction the whole section turns on, so finish the job by hand, one lead at a time. `DiffViewer` is the cautionary case. The `js-packages/scan` lead offers `plugins/protect` and `plugins/jetpack` and settles neither: that package touches `DiffViewer` only inside `ThreatModal`, which is barrel-exported and then rendered by nothing outside its own story — `packages/protect`, the Jetpack plugin's only route to the package, imports `ThreatSeverityBadge` and threat helpers and never `ThreatModal`. `plugins/protect` survives on the other lead entirely, where it imports `DiffViewer` from `@automattic/jetpack-components` itself. So a `DiffViewer` change is noticeable in `plugins/protect` alone — but not by the route the dependency graph suggested, which is why the leads are worth keeping apart.
 
 Then add one entry per plugin that survives. Each project defines its own types — `plugins/jetpack` uses `major` | `enhancement` | `compat` | `bugfix` | `other`:
 
@@ -335,6 +345,7 @@ When reviewing code, check for:
 - Adherence to `docs/coding-guidelines.md`
 - Changelog entries in the wrong set of plugins — a user-facing package change missing an entry in a plugin that surfaces it, or an entry added to plugins that cannot reach the change at all (see "User-Facing Changes Outside a Plugin Also Need Plugin Entries" above). CI only checks the directly-touched project, so both directions are reviewer-only
 - Missing documentation for public APIs, or missing explanations for non-obvious logic
+- Public PHP API (functions, methods, classes, hooks, loaded files) removed or renamed without first being deprecated, or removed before its deprecation period is over (see "Deprecating Public Code" above)
 - Typos in user-facing strings, comments, and docs — PHPCS and ESLint check naming and formatting, not spelling, so this needs human eyes
 - Performance hazards that no sniff catches: uncached `wp_remote_*` calls, queries inside loops, `meta_query`/`tax_query`/`orderby => rand` on large tables, and newly autoloaded options. `WordPress.DB.SlowDBQuery` is excluded from the Jetpack ruleset as too noisy, so this is reviewer-only
 - CSS/SCSS files not using logical properties for RTL
@@ -357,6 +368,8 @@ Before introducing new dependencies:
 - **WordPress.com uses a partial Jetpack bootstrap** — it can load selected Jetpack files, including defusioned JSON API endpoints, without running `load-jetpack.php`. Code used by those endpoints must explicitly load non-autoloaded dependencies and tolerate host-defined global functions. Test the WordPress.com bootstrap path separately when changing those dependencies.
 - **Git merge conflicts**: after resolving, use `git commit --no-edit --no-verify` — pre-commit hooks can make unintended changes to merge commit files
 - **Do NOT hand-edit generated Phan stubs** — `.phan/stubs/wpcom-stubs.php` (and other generated stub files) are regenerated from the wpcom repo; any manual edit is overwritten. See *Referencing wpcom-only symbols from Jetpack* below.
+- **Connect links take their `from` from `CONNECTION_FROM`** in `@automattic/jetpack-connection` — read *Adding a connect button* in `projects/js-packages/connection/README.md` before adding or changing one.
+- **Do NOT add or extend a dependency patch** (`.pnpm-patches/`, `patchedDependencies` in `pnpm-workspace.yaml`) — search the dependency's issues and PRs, then open a PR upstream for its maintainers to review, and don't consume the fix until they release it (no fork or git URL dependency); meanwhile, work around it in our own code. Keep existing patches applying across version bumps without growing them.
 
 ## Referencing wpcom-only symbols from Jetpack (Phan stubs)
 

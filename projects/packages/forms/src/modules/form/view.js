@@ -482,20 +482,14 @@ const { state, actions } = store( NAMESPACE, {
 
 		get getFormErrorMessage() {
 			if ( state.isFormEmpty ) {
-				const context = getContext();
-				// Never show the "form empty" error for multistep forms.
-				if ( context.isMultiStep ) {
-					return config.error_types.invalid_form_empty;
-				}
+				return config.error_types.invalid_form_empty;
 			}
 			return config.error_types.invalid_form;
 		},
 
 		get getErrorList() {
 			const errors = [];
-			if ( state.isFormEmpty ) {
-				return errors;
-			}
+			// Also runs on a blank form: `showErrors` keeps the list empty until a submit attempt.
 			const context = getContext();
 			if ( context.showErrors ) {
 				Object.values( context.fields ).forEach( field => {

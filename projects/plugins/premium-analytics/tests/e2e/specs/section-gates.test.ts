@@ -4,16 +4,24 @@ import { test, expect, setSiteState } from '../fixtures/dashboard';
 const routeOf = ( url: URL ) => url.searchParams.get( 'p' )?.split( '?' )[ 0 ];
 
 test.describe( 'opt-in option', () => {
-	test( 'keeps the dashboard closed while the option is off', async ( {
+	test( 'keeps the dashboard closed while the option is off and classic Stats is kept', async ( {
 		dashboard,
 		testUtils,
 	} ) => {
-		await setSiteState( testUtils, { enabled: false, subscriptions: false, wordads: false } );
+		await setSiteState( testUtils, {
+			enabled: false,
+			subscriptions: false,
+			wordads: false,
+			classicStatsRetired: false,
+		} );
 
 		await dashboard.open();
 
+		// WordPress 7.2 reports an unregistered admin page as missing; older versions deny access to it.
 		await expect(
-			dashboard.page.getByText( 'Sorry, you are not allowed to access this page.' )
+			dashboard.page.getByText(
+				/^(The requested page does not exist|Sorry, you are not allowed to access this page)\.$/
+			)
 		).toBeVisible();
 
 		// The denial page has no admin menu, so check the menu on a page that has one.

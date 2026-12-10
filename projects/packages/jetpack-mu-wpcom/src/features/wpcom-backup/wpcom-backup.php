@@ -37,6 +37,11 @@ class WPCOM_Backup extends WPCOM_Hosting_Feature_Page {
 	const WP_BUILD_PAGE = 'wpcom-backup';
 
 	/**
+	 * Its own global, as the admin shell can hold Backup and Protect in one document.
+	 */
+	const INITIAL_STATE_VAR = 'wpcomBackupInitialState';
+
+	/**
 	 * Product name, do not translate.
 	 */
 	const PAGE_TITLE = 'Jetpack VaultPress Backup';
@@ -65,15 +70,6 @@ class WPCOM_Backup extends WPCOM_Hosting_Feature_Page {
 	}
 
 	/**
-	 * Left to wpcom_add_jetpack_submenu(), which hides the entry only where it links Calypso's Backup instead.
-	 *
-	 * @return bool
-	 */
-	public static function hides_menu_entry() {
-		return false;
-	}
-
-	/**
 	 * Keep the Jetpack plugin's Backup dashboard off a WoA site whose plan lacks backups.
 	 *
 	 * Otherwise it claims the slug first and this page's upgrade prompt steps aside.
@@ -86,33 +82,13 @@ class WPCOM_Backup extends WPCOM_Hosting_Feature_Page {
 	}
 
 	/**
-	 * Send My Jetpack's Backup upgrade on a WoA site to the WordPress.com plans that include backups.
+	 * Tell My Jetpack when this page serves the Backup slug and Backup opens in wp-admin, so its Backup links open it rather than Jetpack Cloud.
 	 *
-	 * @param array  $upgrade  Where the Upgrade button goes.
-	 * @param string $slug     The My Jetpack feature slug.
-	 * @param bool   $included Whether the site already pays for the feature.
-	 * @return array
+	 * @param bool $provided Whether a host page serves `admin.php?page=jetpack-backup`.
+	 * @return bool
 	 */
-	public static function filter_my_jetpack_feature_upgrade( $upgrade, $slug, $included ) {
-		if ( 'backup' !== $slug || $included ) {
-			return $upgrade;
-		}
-
-		return array(
-			'path' => '',
-			'name' => 'WordPress.com Business', // Product name, do not translate.
-			'url'  => self::get_plans_url( wpcom_get_site_slug() ),
-		);
-	}
-
-	/**
-	 * The WordPress.com plans page, with Business picked: the lowest plan that includes backups.
-	 *
-	 * @param string $site_slug The site's WordPress.com slug.
-	 * @return string
-	 */
-	public static function get_plans_url( $site_slug ) {
-		return 'https://wordpress.com/plans/' . $site_slug . '?plan=business-bundle';
+	public static function filter_backup_page_provided_by_host( $provided ) {
+		return $provided || ( static::should_register() && static::has_build() && static::is_modernized() );
 	}
 }
 

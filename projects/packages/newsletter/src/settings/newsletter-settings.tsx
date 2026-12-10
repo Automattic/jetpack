@@ -19,6 +19,7 @@ import { Notice, Stack } from '@wordpress/ui';
 /**
  * Internal dependencies
  */
+import { discardedThroughShell } from '../../_inc/hooks/use-admin-shell-leave-guard';
 import { getLinkedSectionId, scrollToSection } from './anchors';
 import { fetchSettings, updateSettings } from './api';
 import { getNewsletterScriptData } from './script-data';
@@ -118,6 +119,7 @@ export type NewsletterSettingsBodyProps = {
 	 * branches retire together with the legacy chrome in #48613.
 	 */
 	isModernized?: boolean;
+	onDirtyChange?: ( dirty: boolean ) => void;
 };
 
 /**
@@ -141,12 +143,14 @@ export type NewsletterSettingsBodyProps = {
  * @param props.hasConnectedOwner - Whether the active user has a connected WordPress.com owner account.
  * @param props.connectUrl        - URL the user is sent to when they need to connect.
  * @param props.isModernized      - When true, render the modernized IA; defaults to false (legacy layout).
+ * @param props.onDirtyChange     - Callback when settings have unsaved changes or pending autosaves.
  * @return The settings body.
  */
 export function NewsletterSettingsBody( {
 	hasConnectedOwner = true,
 	connectUrl,
 	isModernized = false,
+	onDirtyChange,
 }: NewsletterSettingsBodyProps ): JSX.Element | null {
 	// Seed from the module cache so a remount (e.g. returning to the Settings
 	// tab) paints immediately instead of flashing the full-page spinner.
@@ -206,6 +210,11 @@ export function NewsletterSettingsBody( {
 		hasSubscribeModalChanges ||
 		pendingAutoSaves > 0;
 
+	useEffect( () => {
+		onDirtyChange?.( mayLoseChanges );
+		return () => onDirtyChange?.( false );
+	}, [ mayLoseChanges, onDirtyChange ] );
+
 	// Ask the browser to confirm leaving the page while an edit is unsaved or still saving.
 	useEffect( () => {
 		if ( ! mayLoseChanges ) {
@@ -213,6 +222,9 @@ export function NewsletterSettingsBody( {
 		}
 
 		const warn = ( event: BeforeUnloadEvent ) => {
+			if ( discardedThroughShell() ) {
+				return;
+			}
 			event.preventDefault();
 			// Older browsers only prompt when this is set.
 			event.returnValue = '';

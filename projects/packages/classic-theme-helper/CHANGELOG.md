@@ -5,17 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.15] - 2026-12-07
+### Changed
+- Update package dependencies. [#55595] [#55619] [#55623]
+
+### Fixed
+- Content Options: Keep the hidden Blog Display output at a fixed size in the Customizer preview, so content such as a Slideshow block can no longer grow it until the preview freezes. [#55822]
+- Twenty Fourteen: Prevent a fatal error in Featured Content when the sticky posts option is corrupted. [#55803]
+
+## [0.15.14] - 2026-11-23
+### Fixed
+- Address various PHP deprecation warnings. [#55218]
+- Custom Content Types: Show the description and Learn More link in Settings > Writing. [#54831]
+
+## [0.15.13] - 2026-11-16
+### Changed
+- Update package dependencies. [#54703]
+
+## [0.15.12] - 2026-11-09
+### Changed
+- Update dependencies. [#54497]
+- Update package dependencies. [#54512]
+
+### Fixed
+- Custom Content Types: Show the Testimonials and Portfolio toggles on the new Jetpack Settings page. [#54494]
+
+## [0.15.11] - 2026-11-02
+### Changed
+- Update package dependencies. [#53869] [#54382]
+
+## [0.15.10] - 2026-10-28
+### Changed
+- Update package dependencies. [#54118]
+
+## [0.15.9] - 2026-10-26
+### Changed
+- Internal updates.
+
 ## [0.15.8] - 2026-10-19
 ### Changed
 - Update package dependencies. [#53004]
 
 ## [0.15.7] - 2026-10-14
 ### Changed
-- Update dependencies. [#52349]
+- Update dependencies.
 
 ## [0.15.6] - 2026-10-12
 ### Changed
-- Update dependencies. [#52349]
+- Update dependencies.
 
 ## [0.15.5] - 2026-10-05
 ### Changed
@@ -26,7 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.15.4] - 2026-09-28
 ### Changed
-- Update dependencies. [#52349]
+- Update dependencies.
 
 ## [0.15.3] - 2026-09-21
 ### Changed
@@ -102,7 +139,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.14.26] - 2026-05-11
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [0.14.25] - 2026-05-04
 ### Changed
@@ -122,7 +159,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.14.21] - 2026-04-06
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [0.14.20] - 2026-03-30
 ### Changed
@@ -166,7 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.14.11] - 2026-01-26
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [0.14.10] - 2026-01-19
 ### Changed
@@ -228,7 +265,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.13.20] - 2025-09-22
 ### Changed
-- Update dependencies. [#44300]
+- Update dependencies.
 
 ## [0.13.19] - 2025-09-19
 ### Changed
@@ -282,7 +319,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.13.8] - 2025-06-30
 ### Changed
-- Update dependencies. [#44061]
+- Update dependencies.
 
 ## [0.13.7] - 2025-06-23
 ### Changed
@@ -304,7 +341,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.13.3] - 2025-06-02
 ### Changed
-- Update dependencies. [#42876]
+- Update dependencies.
 
 ## [0.13.2] - 2025-05-26
 ### Changed
@@ -604,6 +641,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Add wordpress folder on gitignore. [#37177]
 
+[0.15.15]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.14...v0.15.15
+[0.15.14]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.13...v0.15.14
+[0.15.13]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.12...v0.15.13
+[0.15.12]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.11...v0.15.12
+[0.15.11]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.10...v0.15.11
+[0.15.10]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.9...v0.15.10
+[0.15.9]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.8...v0.15.9
 [0.15.8]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.7...v0.15.8
 [0.15.7]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.6...v0.15.7
 [0.15.6]: https://github.com/Automattic/jetpack-classic-theme-helper/compare/v0.15.5...v0.15.6

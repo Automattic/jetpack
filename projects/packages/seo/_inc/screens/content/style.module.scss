@@ -1,14 +1,40 @@
-// Content tab: full-width DataViews list (no max-width — it fills the available
-// width, matching the Forms dashboard), with an optional SEO inspector panel.
+// Give the table its own scroll area so pagination cannot cover a focused row.
 .root {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
 	inline-size: 100%;
+	min-block-size: 0;
+
+	> :global(.dataviews-wrapper) {
+		min-block-size: 0;
+	}
+
+	// Clear the sticky header and leave room for the outline.
+	:global(.dataviews-layout__container) {
+		$button: var(--wpds-dimension-size-md);
+		$padding: var(--wpds-dimension-padding-sm);
+		$gap: var(--wpds-dimension-gap-xs);
+
+		scroll-padding-block-start: calc($button + 2 * $padding + $gap);
+	}
 }
 
-// The per-post SEO editor, rendered in the route's native inspector sidebar.
-// The framework owns the sidebar panel; this just lays out the editor's
-// contents (header, fields + live preview, actions).
+// The per-post SEO editor in the route's inspector sidebar, which scrolls it.
+// The frame fills the sidebar so the actions footer can sit at its bottom.
+.inspectorFrame {
+	display: flex;
+	flex-direction: column;
+	min-block-size: 100%;
+}
+
 .inspector {
-	padding: var(--wpds-dimension-padding-md);
+	flex: 1;
+}
+
+// Inline padding matches the title bar's, so the fields line up with its title.
+.inspectorBody {
+	padding: var(--wpds-dimension-padding-2xl);
 }
 
 // Google-style search-result snippet shown live in the inspector.
@@ -26,4 +52,10 @@
 	color: var(--wpds-color-foreground-interactive-brand);
 	font-size: 18px;
 	line-height: 1.3;
+}
+
+// The inspector's native select needs a visible ring inside the sidebar.
+.inspectorBody select:focus-visible {
+	outline: var(--wpds-border-width-focus) solid var(--wpds-color-stroke-focus);
+	outline-offset: 2px;
 }

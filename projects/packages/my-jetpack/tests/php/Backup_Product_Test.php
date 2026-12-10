@@ -4,6 +4,7 @@ namespace Automattic\Jetpack\My_Jetpack;
 
 use Automattic\Jetpack\Connection\Tokens;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\My_Jetpack\Products\Anti_Spam;
 use Automattic\Jetpack\My_Jetpack\Products\Backup;
 use Automattic\Jetpack\Redirect;
 use Jetpack_Options;
@@ -90,11 +91,13 @@ class Backup_Product_Test extends TestCase {
 	 * @param bool  $missed    Whether a refresh missed the plan moments ago.
 	 * @param bool  $in_admin  Whether Manage should open wp-admin.
 	 * @param bool  $holds_off Whether a refresh is held off afterwards.
+	 * @param bool  $shared    Whether another request refreshed the plan moments ago.
+	 * @param bool  $after     Whether another product reloaded the plan earlier in this request.
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	#[DataProvider( 'provide_manage_urls' )]
-	public function test_manage_url_follows_the_plan( $stored, $wpcom, $refreshed, $dashboard, $missed, $in_admin, $holds_off ) {
+	public function test_manage_url_follows_the_plan( $stored, $wpcom, $refreshed, $dashboard, $missed, $in_admin, $holds_off, $shared = false, $after = false ) {
 		( new Tokens() )->update_blog_token( 'key.secret' );
 		( new Tokens() )->update_user_token( self::$user_id, 'test.test.' . self::$user_id, true );
 		Jetpack_Options::update_option( 'id', 123 );
@@ -106,7 +109,8 @@ class Backup_Product_Test extends TestCase {
 			Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY,
 			array(
 				'active'    => $wpcom,
-				'available' => array(),
+				// Anti-Spam reaches the plan reload only when some bundle offers its feature.
+				'available' => $after ? array( 'antispam' => array( 'jetpack_complete' ) ) : array(),
 			),
 			HOUR_IN_SECONDS
 		);
@@ -124,6 +128,8 @@ class Backup_Product_Test extends TestCase {
 		);
 		$dashboard || add_filter( 'jetpack_backup_dashboard_enabled', '__return_false' );
 		$missed && set_transient( Backup::PLAN_REFRESH_MISS_TRANSIENT_KEY, true, MINUTE_IN_SECONDS );
+		$shared && set_transient( Wpcom_Products::MY_JETPACK_PLAN_REFRESHED_TRANSIENT_KEY, 1, MINUTE_IN_SECONDS );
+		$after && Anti_Spam::has_paid_plan_for_product();
 
 		$this->assertSame( $in_admin, admin_url( 'admin.php?page=jetpack-backup' ) === Backup::get_manage_url() );
 		$this->assertSame( $holds_off, (bool) get_transient( Backup::PLAN_REFRESH_MISS_TRANSIENT_KEY ) );
@@ -138,6 +144,8 @@ class Backup_Product_Test extends TestCase {
 		return array(
 			'a stored Backup plan'                   => array( array( 'backups' ), array(), array(), true, false, true, false ),
 			'a purchase the stored plan catches up'  => array( array(), array( 'backups' ), array( 'backups' ), true, false, true, false ),
+			'a catch-up after a shared refresh'      => array( array(), array( 'backups' ), array( 'backups' ), true, false, true, false, true ),
+			'a catch-up after Anti-Spam reloaded'    => array( array(), array( 'backups' ), array( 'backups' ), true, false, true, false, true, true ),
 			'a purchase the stored plan lacks still' => array( array(), array( 'backups' ), array(), true, false, false, true ),
 			'a recent miss holds off the refresh'    => array( array(), array( 'backups' ), array( 'backups' ), true, true, false, true ),
 			'no plan'                                => array( array(), array(), array(), true, false, false, false ),
@@ -206,6 +214,8 @@ class Backup_Product_Test extends TestCase {
 			'an expired Security bundle'  => array( self::expired_bundle( 'jetpack_security_t1_yearly' ), array(), true ),
 			'an expired Starter bundle'   => array( self::expired_bundle( 'jetpack_starter_yearly' ), array(), true ),
 			'an expired t0 Security plan' => array( self::expired_bundle( 'jetpack_security_t0_yearly' ), array(), true ),
+			'an expired yearly Pro'       => array( self::expired_bundle( 'jetpack_pro_yearly' ), array(), true ),
+			'an expired two-year Pro'     => array( self::expired_bundle( 'jetpack_pro_bi_yearly' ), array(), true ),
 			'an expired legacy plan'      => array( self::expired_bundle( 'jetpack_business_monthly' ), array(), true ),
 			'an expired Growth bundle'    => array( self::expired_bundle( 'jetpack_growth_yearly' ), array(), false ),
 			'another product'             => array( $free, array( array( 'product_slug' => 'jetpack_scan' ) ), false ),
@@ -237,6 +247,10 @@ class Backup_Product_Test extends TestCase {
 
 		remove_filter( 'jetpack_get_available_modules', array( $this, 'add_backup_module' ) );
 		remove_filter( 'jetpack_get_available_standalone_modules', array( $this, 'add_standalone_backup_module' ) );
+		remove_filter( 'pre_http_request', array( $this, 'mock_undo_event_response' ) );
+		remove_filter( 'deprecated_function_trigger_error', '__return_false' );
+		remove_filter( 'jetpack_backup_page_provided_by_host', '__return_true' );
+		Constants::clear_constants();
 		WorDBless_Options::init()->clear_options();
 		WorDBless_Users::init()->clear_all_users();
 	}
@@ -381,6 +395,17 @@ class Backup_Product_Test extends TestCase {
 		activate_plugins( 'jetpack/jetpack.php' );
 		deactivate_plugins( Backup::get_installed_plugin_filename() );
 		$this->assertSame( Redirect::get_url( 'my-jetpack-manage-backup' ), Backup::get_manage_url() );
+	}
+
+	/**
+	 * A host that serves the Backup page itself keeps Manage in wp-admin.
+	 */
+	public function test_backup_manage_url_with_a_host_backup_page() {
+		activate_plugins( 'jetpack/jetpack.php' );
+		deactivate_plugins( Backup::get_installed_plugin_filename() );
+		add_filter( 'jetpack_backup_page_provided_by_host', '__return_true' );
+
+		$this->assertSame( admin_url( 'admin.php?page=jetpack-backup' ), Backup::get_manage_url() );
 	}
 
 	/**
@@ -575,5 +600,252 @@ class Backup_Product_Test extends TestCase {
 
 		delete_transient( Backup::BACKUP_STATUS_TRANSIENT_KEY );
 		delete_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY );
+	}
+
+	/**
+	 * Requests made to the rewindable activity endpoint.
+	 *
+	 * @var int
+	 */
+	private $undo_event_calls = 0;
+
+	/**
+	 * The HTTP status the mocked rewindable activity endpoint answers with.
+	 *
+	 * @var int
+	 */
+	private $undo_event_status = 200;
+
+	/**
+	 * Answers the rewindable activity endpoint with one undoable plugin update after a backup.
+	 *
+	 * @param false|array $pre  The short-circuit value.
+	 * @param array       $args Request arguments.
+	 * @param string      $url  Request URL.
+	 * @return false|array
+	 */
+	public function mock_undo_event_response( $pre, $args, $url ) {
+		if ( false === strpos( $url, '/activity/rewindable' ) ) {
+			return $pre;
+		}
+		++$this->undo_event_calls;
+
+		return array(
+			'response' => array( 'code' => $this->undo_event_status ),
+			'body'     => wp_json_encode(
+				array(
+					'current' => array(
+						'orderedItems' => array(
+							array(
+								'is_rewindable' => true,
+								'name'          => 'plugin__updated',
+								'rewind_id'     => '2',
+							),
+							array(
+								'is_rewindable' => true,
+								'name'          => 'rewind__backup_complete_full',
+								'rewind_id'     => '1',
+							),
+						),
+					),
+				),
+				JSON_UNESCAPED_SLASHES
+			),
+		);
+	}
+
+	/**
+	 * Connects the site and the current user, and mocks the rewindable activity endpoint.
+	 */
+	private function connect_and_mock_undo_event() {
+		( new Tokens() )->update_blog_token( 'test.test.1' );
+		( new Tokens() )->update_user_token( self::$user_id, 'test.test.' . self::$user_id, true );
+		Jetpack_Options::update_option( 'id', 123 );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		Constants::set_constant( 'JETPACK__API_VERSION', 1 );
+		add_filter( 'pre_http_request', array( $this, 'mock_undo_event_response' ), 10, 3 );
+		// The method is deprecated but still has to work for outside callers.
+		add_filter( 'deprecated_function_trigger_error', '__return_false' );
+	}
+
+	/**
+	 * The undo event the endpoint would send, or null when it finds none.
+	 *
+	 * @return array|null
+	 */
+	private function undo_event() {
+		// @phan-suppress-next-line PhanDeprecatedFunction -- The deprecated method is the subject under test.
+		$response = Backup::get_site_backup_undo_event();
+		return $response instanceof \WP_REST_Response ? $response->get_data() : $response;
+	}
+
+	/**
+	 * A repeat visit by the same user reuses the undo event instead of asking WPCOM again.
+	 */
+	public function test_undo_event_is_reused_for_the_same_user() {
+		$this->connect_and_mock_undo_event();
+
+		$first  = $this->undo_event();
+		$second = $this->undo_event();
+
+		$this->assertSame( 1, $this->undo_event_calls );
+		$this->assertSame( '1', $first['undo_backup_id'] ?? null );
+		$this->assertSame( $first, $second );
+	}
+
+	/**
+	 * WPCOM answers as the user, so another admin who isn't connected never gets the cached event.
+	 */
+	public function test_undo_event_is_not_shared_with_another_user() {
+		$this->connect_and_mock_undo_event();
+		$this->undo_event();
+
+		$other_admin = wp_insert_user(
+			array(
+				'user_login' => 'unconnected_admin',
+				'user_pass'  => '123',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $other_admin );
+		$result = $this->undo_event();
+
+		$this->assertNull( $result );
+	}
+
+	/**
+	 * After the site reconnects as another WPCOM site, the previous site's undo event is not served.
+	 */
+	public function test_undo_event_is_not_reused_after_reconnecting_as_another_site() {
+		$this->connect_and_mock_undo_event();
+		$this->undo_event();
+
+		Jetpack_Options::update_option( 'id', 456 );
+		$this->undo_event();
+
+		$this->assertSame( 2, $this->undo_event_calls );
+	}
+
+	/**
+	 * A failed lookup is not stored, so the next visit asks WPCOM again.
+	 */
+	public function test_failed_undo_event_lookup_is_retried() {
+		$this->connect_and_mock_undo_event();
+		$this->undo_event_status = 500;
+		$failed                  = $this->undo_event();
+
+		$this->undo_event_status = 200;
+		$retried                 = $this->undo_event();
+
+		$this->assertNull( $failed );
+		$this->assertSame( 2, $this->undo_event_calls );
+		$this->assertSame( '1', $retried['undo_backup_id'] ?? null );
+	}
+
+	/**
+	 * A summary cached for this site is served without asking WPCOM.
+	 */
+	public function test_latest_backup_is_reused_for_the_site() {
+		Jetpack_Options::update_option( 'id', 123 );
+		$summary = array(
+			'state'            => 'complete',
+			'last_backup_time' => '2026-09-08T14:05:00+00:00',
+		);
+		set_transient( Backup::LATEST_BACKUP_TRANSIENT_PREFIX . '123', $summary );
+		add_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+
+		$response = Backup::get_site_backup_latest();
+		remove_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+
+		$this->assertSame( $summary, $response->get_data() );
+	}
+
+	/**
+	 * A failed lookup is not stored, so the next visit asks WPCOM again.
+	 */
+	public function test_failed_latest_backup_lookup_is_not_cached() {
+		Jetpack_Options::update_option( 'id', 123 );
+		add_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+
+		$response = Backup::get_site_backup_latest();
+		remove_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $response );
+		$this->assertFalse( get_transient( Backup::LATEST_BACKUP_TRANSIENT_PREFIX . '123' ) );
+	}
+
+	/**
+	 * Fails any HTTP request.
+	 *
+	 * @return \WP_Error
+	 */
+	public function fail_any_request() {
+		return new \WP_Error( 'http_request_failed', 'No requests expected.' );
+	}
+
+	/**
+	 * Tests summarize_latest_backups() reads the newest backup records.
+	 *
+	 * @param array   $backups Backup records, newest first.
+	 * @param string  $state   The expected state.
+	 * @param ?string $time    The expected last backup time.
+	 * @dataProvider provide_latest_backups
+	 */
+	#[DataProvider( 'provide_latest_backups' )]
+	public function test_summarize_latest_backups( $backups, $state, $time ) {
+		$this->assertSame(
+			array(
+				'state'            => $state,
+				'last_backup_time' => $time,
+			),
+			Backup::summarize_latest_backups( $backups )
+		);
+	}
+
+	/**
+	 * Data provider for test_summarize_latest_backups.
+	 *
+	 * @return array
+	 */
+	public static function provide_latest_backups() {
+		$good      = (object) array(
+			'is_backup'    => '1',
+			'status'       => 'finished',
+			'stats'        => (object) array( 'prefix' => 'wp_' ),
+			'discarded'    => '0',
+			'last_updated' => '2026-09-08 14:05:00',
+		);
+		$started   = (object) array(
+			'is_backup' => '1',
+			'status'    => 'started',
+		);
+		$scan      = (object) array(
+			'is_backup' => '0',
+			'is_scan'   => '1',
+			'status'    => 'started',
+		);
+		$discarded = (object) array_merge( (array) $good, array( 'discarded' => '1' ) );
+		$no_stats  = (object) array_merge( (array) $good, array( 'stats' => (object) array() ) );
+		$retry     = (object) array(
+			'is_backup' => '1',
+			'status'    => 'not-accessible-will-retry',
+		);
+		$error     = (object) array(
+			'is_backup' => '1',
+			'status'    => 'error',
+		);
+		$time      = '2026-09-08T14:05:00+00:00';
+
+		return array(
+			'no backups yet'                    => array( array(), 'no_backups', null ),
+			'only a scan record'                => array( array( $scan ), 'no_backups', null ),
+			'first backup running'              => array( array( $started ), 'in_progress', null ),
+			'running after a good backup'       => array( array( $started, $good ), 'in_progress', $time ),
+			'running scan ahead of a backup'    => array( array( $scan, $good ), 'complete', $time ),
+			'any will-retry status, no restore' => array( array( $retry, $error ), 'will_retry', null ),
+			'retry ahead of a good backup'      => array( array( $retry, $good ), 'complete', $time ),
+			'discarded and stat-less skipped'   => array( array( $discarded, $no_stats, $good ), 'complete', $time ),
+			'nothing usable'                    => array( array( $error, $discarded ), 'no_good_backups', null ),
+		);
 	}
 }

@@ -1,12 +1,10 @@
 import clsx from 'clsx';
-import {
-	connectionStatusCloud as cloud,
-	connectionStatusEmptyAvatar as emptyAvatar,
-	connectionStatusJetpackGray as jetpackGray,
-	connectionStatusJetpack as jetpack,
-} from '../../assets/inline-svgs';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
+import cloud from './cloud.svg';
 import styles from './connection-status.module.scss';
+import emptyAvatar from './empty-avatar.svg';
+import jetpackGray from './jetpack-gray.svg';
+import jetpack from './jetpack.svg';
 import type { ConnectionState } from '../../hooks/use-connection-state';
 import type { FC } from 'react';
 
@@ -14,6 +12,7 @@ type ConnectionStatusProps = {
 	status: ConnectionState[ 'status' ];
 	/** Whether to draw the account beside Jetpack: the viewer's avatar, or an empty one. */
 	showAvatar: boolean;
+	className?: string;
 };
 
 /**
@@ -22,14 +21,19 @@ type ConnectionStatusProps = {
  * @param props            - Component props.
  * @param props.status     - The connection's status.
  * @param props.showAvatar - Whether to draw the account.
+ * @param props.className  - Extra class for the wrapper.
  * @return The illustration.
  */
-export const ConnectionStatus: FC< ConnectionStatusProps > = ( { status, showAvatar } ) => {
+export const ConnectionStatus: FC< ConnectionStatusProps > = ( {
+	status,
+	showAvatar,
+	className,
+} ) => {
 	const { isRegistered, isUserConnected, userConnectionData } = useMyJetpackConnection();
 	const avatar = userConnectionData.currentUser?.wpcomUser?.avatar;
 
 	return (
-		<div className={ styles.status }>
+		<div className={ clsx( styles.status, className ) }>
 			<div className={ styles[ 'avatar-wrapper' ] }>
 				<img src={ isRegistered ? jetpack : jetpackGray } alt="" className={ styles.jetpack } />
 				{ showAvatar && (

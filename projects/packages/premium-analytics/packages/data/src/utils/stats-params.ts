@@ -5,6 +5,7 @@ import { getDatePart, localTZDate } from '@jetpack-premium-analytics/datetime';
 import {
 	differenceInCalendarISOWeeks,
 	differenceInCalendarMonths,
+	differenceInCalendarQuarters,
 	differenceInCalendarYears,
 	differenceInMilliseconds,
 } from 'date-fns';
@@ -17,7 +18,7 @@ import type { StatsProxyParams } from '../api/stats-proxy-fetch';
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 
-export type StatsPeriod = 'hour' | 'day' | 'week' | 'month' | 'year';
+export type StatsPeriod = 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year';
 
 export type StatsQueryParamFields = {
 	period?: StatsPeriod | string;
@@ -37,6 +38,8 @@ export type StatsQueryParamFields = {
 	// Sanitizer-only, and stripped alongside the trim window: the zone the
 	// report is normalized in, resolved once by `statsProxyQuery`.
 	timezone?: string;
+	// Sanitizer-only: the calendar bucket the edge's daily rows fold into.
+	bucket?: 'week' | 'month';
 };
 
 export type StatsQueryParams = StatsProxyParams & StatsQueryParamFields;
@@ -69,6 +72,8 @@ export function getStatsPeriodFromInterval( interval?: string ): StatsPeriod {
 			return 'week';
 		case 'month':
 			return 'month';
+		case 'quarter':
+			return 'quarter';
 		case 'year':
 			return 'year';
 		case 'day':
@@ -130,6 +135,7 @@ const BUCKET_COUNTERS: Record< StatsPeriod, ( from: string, to: string ) => numb
 	day: getDaysBetweenInclusive,
 	week: countCalendarBuckets( differenceInCalendarISOWeeks ),
 	month: countCalendarBuckets( differenceInCalendarMonths ),
+	quarter: countCalendarBuckets( differenceInCalendarQuarters ),
 	year: countCalendarBuckets( differenceInCalendarYears ),
 };
 
@@ -196,13 +202,14 @@ export function reportParamsToStatsQueryParams(
 }
 
 export function statsQueryParamsToApiParams( params: StatsQueryParams = {} ): StatsProxyParams {
-	// window_start/window_end/timezone are sanitizer-only (see StatsQueryParamFields);
+	// window_start/window_end/timezone/bucket are sanitizer-only (see StatsQueryParamFields);
 	// stripped here so a stray one can't leak into a request URL.
 	const { end_date: endDate, ...apiParams } = params;
 
 	delete apiParams.window_start;
 	delete apiParams.window_end;
 	delete apiParams.timezone;
+	delete apiParams.bucket;
 
 	return {
 		...apiParams,

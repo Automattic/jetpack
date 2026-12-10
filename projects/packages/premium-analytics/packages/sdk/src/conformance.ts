@@ -1,5 +1,6 @@
 import type * as Facade from './index';
 import type * as Api from '@automattic/jetpack-premium-analytics-sdk';
+import type { PromoRenderProps } from '@jetpack-premium-analytics/widgets-toolkit';
 
 // Fails the typecheck when the facade misses a value the API contract declares.
 type MissingFromFacade = Exclude< keyof typeof Api, keyof typeof Facade >;
@@ -18,6 +19,17 @@ type Probe = { summary: Record< string, number > };
 export const useReportConforms: typeof Api.useReport< Probe > =
 	null as unknown as typeof Facade.useReport< Probe >;
 
+// And when the contract declares a `useReport` option the facade does not take: the signature check
+// above lets an extra optional key through, and the facade would ignore it at runtime.
+type UntakenReportOption = Exclude<
+	keyof Api.UseReportOptions,
+	keyof NonNullable< Parameters< typeof Facade.useReport >[ 2 ] >
+>;
+
+export const reportOptionsTaken: [ UntakenReportOption ] extends [ never ]
+	? true
+	: UntakenReportOption = true;
+
 // And when the facade's `Donut` stops accepting the props the contract declares.
 export const donutConforms: typeof Api.Donut = null as unknown as typeof Facade.Donut;
 
@@ -29,3 +41,11 @@ export const columnsConforms: typeof Api.Columns = null as unknown as typeof Fac
 
 // And when the facade's `Locations` stops accepting the props the contract declares.
 export const locationsConforms: typeof Api.Locations = null as unknown as typeof Facade.Locations;
+
+// And when the facade's `PromoCta` stops accepting the props the contract declares.
+export const promoCtaConforms: typeof Api.PromoCta = null as unknown as typeof Facade.PromoCta;
+
+// And when a promo module's props differ between the contract and the card, in either direction.
+export const promoRenderPropsConform: Api.PromoRenderProps = null as unknown as PromoRenderProps;
+
+export const promoRenderPropsDeclared: PromoRenderProps = null as unknown as Api.PromoRenderProps;

@@ -933,7 +933,8 @@ class ManagerIntegrationTest extends \WorDBless\BaseTestCase {
 
 		$_SERVER['REQUEST_METHOD'] = 'GET';
 		$_SERVER['HTTP_HOST']      = 'example.org';
-		$_SERVER['REQUEST_URI']    = '/';
+		$request_uri               = '/?' . http_build_query( $_GET );
+		$_SERVER['REQUEST_URI']    = $request_uri;
 
 		$result        = $this->manager->verify_xml_rpc_signature();
 		$stored_errors = Error_Handler::get_instance()->get_stored_errors();
@@ -954,7 +955,7 @@ class ManagerIntegrationTest extends \WorDBless\BaseTestCase {
 		// The URL normalized by Jetpack_Signature (scheme://host:port form, port empty for
 		// defaults) must win the merge, proving the signature error's own signature_details
 		// were preserved over the Manager-built ones.
-		$this->assertSame( 'http://example.org:/', $error['error_data']['url'] );
+		$this->assertSame( 'http://example.org:' . $request_uri, $error['error_data']['url'] );
 	}
 
 	/**
@@ -978,7 +979,7 @@ class ManagerIntegrationTest extends \WorDBless\BaseTestCase {
 
 		$_SERVER['REQUEST_METHOD'] = 'GET';
 		$_SERVER['HTTP_HOST']      = 'example.org';
-		$_SERVER['REQUEST_URI']    = '/';
+		$_SERVER['REQUEST_URI']    = '/?' . http_build_query( $_GET );
 
 		$result        = $this->manager->verify_xml_rpc_signature();
 		$stored_errors = Error_Handler::get_instance()->get_stored_errors();
@@ -998,6 +999,42 @@ class ManagerIntegrationTest extends \WorDBless\BaseTestCase {
 		// With no signature_details of its own, the error is attributed via the
 		// Manager-built details from the request superglobals.
 		$this->assertSame( 'blogkey:1:0', $error['error_data']['token'] );
+	}
+
+	/**
+	 * A request rejected before its URL is built keeps the URL Manager recorded for the error.
+	 */
+	public function test_verify_xml_rpc_signature_keeps_error_url_when_host_is_rejected() {
+		$original_server = $_SERVER;
+		$original_get    = $_GET;
+
+		Constants::set_constant( 'JETPACK__API_VERSION', 1 );
+		\Jetpack_Options::update_option( 'blog_token', 'blogkey.blogsecret' );
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$stored_errors = array();
+		try {
+			$_GET                      = array(
+				'token'     => 'blogkey:1:0',
+				'signature' => 'irrelevant',
+				'timestamp' => (string) time(),
+				'nonce'     => 'testnonce3',
+			);
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			$_SERVER['HTTP_HOST']      = 'bad host';
+			$_SERVER['REQUEST_URI']    = '/?' . http_build_query( $_GET );
+
+			$this->manager->verify_xml_rpc_signature();
+			$stored_errors = (array) Error_Handler::get_instance()->get_stored_errors();
+		} finally {
+			$_SERVER = $original_server;
+			$_GET    = $original_get;
+			remove_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+			Error_Handler::get_instance()->delete_all_errors();
+			\Jetpack_Options::delete_option( 'blog_token' );
+		}
+
+		$this->assertStringStartsWith( 'bad host/?token=', $stored_errors['invalid_signature']['0']['error_data']['url'] );
 	}
 
 	/**

@@ -39,20 +39,30 @@ class REST_Pinghub_Token extends WP_REST_Controller {
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'create_item' ),
 					'permission_callback' => array( $this, 'create_item_permissions_check' ),
+					'args'                => array(
+						'post_id' => array(
+							'description' => __( 'ID of the post being edited.', 'jetpack-rtc' ),
+							'type'        => 'integer',
+							'minimum'     => 1,
+							'required'    => true,
+						),
+					),
 				),
 			)
 		);
 	}
 
 	/**
-	 * Permission check: current user must be a member of the blog and able to edit posts.
+	 * Permission check: current user must be a member of the blog and able to edit the requested post.
 	 *
 	 * @param WP_REST_Request $request Full details about the request.
 	 * @return true|WP_Error
 	 */
-	public function create_item_permissions_check( $request ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+	public function create_item_permissions_check( $request ) {
 		$providers = RTC::get_providers();
-		if ( ! in_array( 'pinghub', $providers, true ) || ! is_user_member_of_blog() || ! current_user_can( 'edit_posts' ) ) {
+		$post_id   = (int) $request['post_id'];
+		// Check the ID first: get_post( 0 ) falls back to the global post.
+		if ( $post_id < 1 || ! in_array( 'pinghub', $providers, true ) || ! is_user_member_of_blog() || ! current_user_can( 'edit_post', $post_id ) ) {
 			return new WP_Error(
 				'rest_forbidden',
 				__( 'You are not allowed to access this endpoint.', 'jetpack-rtc' ),
@@ -74,7 +84,7 @@ class REST_Pinghub_Token extends WP_REST_Controller {
 	 * @param WP_REST_Request $request Full details about the request.
 	 * @return WP_REST_Response|WP_Error
 	 */
-	public function create_item( $request ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+	public function create_item( $request ) {
 		$blog_id = get_wpcom_blog_id();
 
 		if ( ! $blog_id ) {
@@ -85,7 +95,7 @@ class REST_Pinghub_Token extends WP_REST_Controller {
 			);
 		}
 
-		$token = $this->generate_token( $blog_id );
+		$token = $this->generate_token( $blog_id, (int) $request['post_id'] );
 
 		if ( is_wp_error( $token ) ) {
 			return $token;
@@ -106,9 +116,10 @@ class REST_Pinghub_Token extends WP_REST_Controller {
 	 * Generate the JWT token for PingHub authentication.
 	 *
 	 * @param int $blog_id The blog ID.
+	 * @param int $post_id The post being edited, already checked for `edit_post`.
 	 * @return string|WP_Error|null Signed JWT, a WP_Error on a known failure, or null on an unexpected failure.
 	 */
-	private function generate_token( $blog_id ) {
+	private function generate_token( $blog_id, $post_id ) {
 		// Simple WordPress.com sites: use the internal REST endpoint.
 		if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
 			$request  = new WP_REST_Request( 'POST', "/wpcom/v2/sites/$blog_id/jetpack-pinghub/jwt/sign" );
@@ -141,14 +152,18 @@ class REST_Pinghub_Token extends WP_REST_Controller {
 				array( 'method' => 'POST' )
 			);
 		} else {
-			// Local (unconnected) user: request with the blog token, passing
-			// the local user's identity so the WPCOM endpoint can embed it in
-			// the JWT. The permission_callback already verified edit_posts.
+			/*
+			 * Local (unconnected) user: request with the blog token, passing the local
+			 * user and the post so the WPCOM endpoint can embed both in the JWT.
+			 */
 			$response = \Automattic\Jetpack\Connection\Client::wpcom_json_api_request_as_blog(
 				"/sites/$blog_id/jetpack-pinghub/jwt/sign",
 				'2',
 				array( 'method' => 'POST' ),
-				array( 'local_user_id' => get_current_user_id() ),
+				array(
+					'local_user_id' => get_current_user_id(),
+					'post_id'       => $post_id,
+				),
 				'wpcom'
 			);
 		}

@@ -24,10 +24,10 @@ jp changelog add js-packages/charts -s patch -t changed -e "Charts: <user-facing
 
 The package is migrating to WordPress UI and Theme as its defaults. When adding or changing code, follow these defaults unless the task explicitly says otherwise:
 
-- **Design tokens (WPDS).** In SCSS, use bare `var(--wpds-dimension-*)`, `var(--wpds-border-*)`, and `var(--wpds-typography-*)` instead of hardcoded px values for spacing, padding, margins, border radius, border width, font size, and font weight. Do not write a fallback — `tsdown.config.ts` loads `@wordpress/theme`'s LightningCSS plugin, which injects the spec value at build time, and an unknown token fails the build. Stylelint (`plugin-wpds/no-token-fallback-values`, `plugin-wpds/no-unknown-ds-tokens`, `plugin-wpds/no-setting-wpds-custom-properties`) enforces that on source stylesheets. Note that the spec value is sometimes itself a `var()` chain: `--wpds-color-stroke-focus` is `var(--wp-admin-theme-color, #3858e9)`, not a hex.
-- **Fallbacks are injected at build time.** `@wordpress/theme` ships the LightningCSS plugin that `tsdown` runs over `dist/`. Webpack consumers of the `jetpack:src` export compile the SCSS themselves and must load the matching PostCSS plugin (`@wordpress/theme/postcss-plugins/postcss-ds-token-fallbacks`) — My Jetpack already does. A bare reference with neither plugin nor the design-system stylesheet resolves to nothing at all, and WordPress ships none. CHARTS-254 has the detail.
-- **UI primitives.** Prefer `Stack` and the stable `Text` from `@wordpress/ui` over ad-hoc flexbox or raw `<span>`/`<div>` for layout and text. Do not use `__experimental*` exports from `@wordpress/components` (e.g. `__experimentalText`, `__experimentalHStack`) — use the stable `@wordpress/ui` equivalents. Exception: `__experimentalGrid` has no stable alternative yet and is acceptable to use for now.
-- **Theming.** Theming flows through `@wordpress/theme`'s `ThemeProvider` (unlocked via private APIs in Storybook; see `src/stories/chart-decorator.tsx`). Do not manually override DS tokens in stories or components to achieve theming — pass a color through `ThemeProvider` instead.
+- **Design tokens (WPDS).** In SCSS, use bare `var(--wpds-dimension-*)`, `var(--wpds-border-*)`, and `var(--wpds-typography-*)` instead of hardcoded px values for spacing, padding, margins, border radius, border width, font size, and font weight. Do not write a fallback — `tsdown.config.ts` loads `@wordpress/theme-build-tools`'s LightningCSS plugin, which injects the spec value at build time, and an unknown token fails the build. Stylelint (`plugin-wpds/no-token-fallback-values`, `plugin-wpds/no-unknown-ds-tokens`, `plugin-wpds/no-setting-wpds-custom-properties`) enforces that on source stylesheets. Note that the spec value is sometimes itself a `var()` chain: `--wpds-color-stroke-focus` is `var(--wp-admin-theme-color, #3858e9)`, not a hex.
+- **Fallbacks are injected at build time.** `@wordpress/theme-build-tools` ships the LightningCSS plugin that `tsdown` runs over `dist/`. Webpack consumers of the `jetpack:src` export compile the SCSS themselves and must load the matching PostCSS plugin (`@wordpress/theme-build-tools/postcss-plugins/postcss-ds-token-fallbacks`) — My Jetpack already does. A bare reference with neither plugin nor the design-system stylesheet resolves to nothing at all, and WordPress ships none. CHARTS-254 has the detail.
+- **UI primitives.** Prefer `Stack` and the stable `Text` from `@wordpress/ui` over ad-hoc flexbox or raw `<span>`/`<div>` for layout and text. Do not import `@wordpress/components`: as a devDependency tsdown bundles a private copy of it into `dist`, and as a dependency the Script Module consumers can resolve it to `window.wp.components`. Use `@wordpress/ui`, or CSS grid where a layout needs more than `Stack`.
+- **Theming.** Theming flows through `@wordpress/theme`'s public `ThemeProvider`; see `src/stories/chart-decorator.tsx`. Do not manually override DS tokens in stories or components to achieve theming — pass a color through `ThemeProvider` instead.
 - **Chart element styles.** Read chart element styles via `getElementStyles` from `GlobalChartsProvider`, not directly from `theme`. This is the supported path for color/style resolution across themes.
 - **Package CSS variables.** Package-owned custom properties follow `--a8c-charts-{category}-{name}`. `TOKENS.md` is the catalog; keep its tables in step with `src/styles/chart-scope.scss` (a test enforces this).
 - **One mapping point.** The catalog is emitted once on the `GlobalChartsProvider` wrapper by `chart-scope.scss`, and for anything that is a catalog role that stylesheet is the only place its `--wpds-*` mapping may be named. Values that are *not* chart roles — incidental typography and spacing, interaction motion — read their design-system token directly at the call site, as chrome that should track the host's theme rather than charts-level theming.
@@ -42,12 +42,12 @@ The package is migrating to WordPress UI and Theme as its defaults. When adding 
 - **Resolve only what is read as a *string*:** the palette (visx's `colorScale`, and the palette generator deriving further colors), `geoChart`'s Google Charts config, and colour math like `hexToRgba` or the heatmap's contrast decision. Those are parsed, not painted, so a `var()` chain is useless to them.
 - **JS token resolution is element-scoped.** Pass the element from `useChartScopeElement()` to `resolveCssVariable`; never resolve against `document.documentElement`. Resolving at the chart's scope element is what picks up an override set inside the provider tree. That element is the wrapper the chart renders into, not the element its `className` lands on, so an override set on the chart's own class reaches only CSS-painted colors — CHARTS-255 tracks closing that gap.
 - **Two consumption paths — this changes what a charts change can break.**
-  `@wordpress/build` apps (premium-analytics, publicize, podcast, videopress)
-  consume the Rolldown output in `dist/` and load it as a **WordPress Script
-  Module** — native browser ESM, where `require` does not exist. Webpack apps
-  (My Jetpack and friends) resolve source through the `jetpack:src` export
-  condition instead. A change that only affects `dist/` can therefore break
-  four packages this one does not import.
+  Every `@wordpress/build` app (My Jetpack's routes and Premium Analytics among
+  them) consumes the Rolldown output in `dist/` and loads it as a **WordPress
+  Script Module** — native browser ESM, where `require` does not exist; that
+  build ignores the `jetpack:src` export condition. Webpack apps resolve source
+  through `jetpack:src` instead. A change that only affects `dist/` can
+  therefore break packages this one does not import.
 - **Referencing `process.env` in `src` breaks a consumer's typecheck.** Webpack
   consumers compile this package's source through `jetpack:src` under *their*
   tsconfig, and several (videopress among them) have no `@types/node`, so a bare
@@ -71,7 +71,7 @@ The package is migrating to WordPress UI and Theme as its defaults. When adding 
   which is what CHARTS-163 worked around by pre-bundling; it now bundles any
   `@wordpress/*` package that declares neither `wpScriptModuleExports` nor
   `wpScript`, and `@wordpress/ui` declares `wpScript: false`. If a future
-  version reverts, `dist/index.js` keeps its clean `import … from
+  version reverts, `dist` keeps its clean `import … from
   "@wordpress/ui"`, the guard passes, the build passes, and every Script Module
   consumer breaks at runtime on `wp.ui` being undefined — the same blast radius
   as CHARTS-237, with no build-time signal. Verified against `@wordpress/build`
@@ -108,7 +108,7 @@ The package is migrating to WordPress UI and Theme as its defaults. When adding 
 - Accessing colors/styles directly from `theme` rather than using `getElementStyles` from `GlobalChartsProvider`.
 - Hardcoding px values in SCSS for spacing, borders, or typography where a WPDS token (`--wpds-dimension-*`, `--wpds-border-*`, `--wpds-typography-*`) exists.
 - Hand-writing a CSS variable fallback on a `--wpds-*` token. The LightningCSS plugin injects the spec value; a hand-written one that drifts from the spec is worse than a bare reference.
-- Using `__experimental*` exports from `@wordpress/components` (e.g. `__experimentalText`, `__experimentalHStack`) instead of the stable `@wordpress/ui` equivalents. (`__experimentalGrid` is excepted — no stable alternative exists yet.)
+- Importing `@wordpress/components` (including its `__experimental*` exports) instead of `@wordpress/ui` or plain CSS.
 - Manually overriding DS tokens in stories or components to achieve theming instead of passing a color through `@wordpress/theme`'s `ThemeProvider`.
 - Responsive wrappers that conflict with component sizing semantics (fixed-height charts, resize behavior, aspect-ratio assumptions).
 - Updating `.docs.mdx` without the corresponding `.api.mdx` when API docs are affected.

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import useAnalytics from '../../../../hooks/use-analytics';
 import { FeatureDelivery } from '../feature-delivery';
 import { FeatureItem } from '../feature-item';
 import { FeatureModal } from '../feature-modal';
@@ -9,11 +10,7 @@ import { resolveFeatureState } from '../feature-state';
 import { FeaturesTrackingProvider } from '../features-tracking-context';
 import type { FeatureState } from '../feature-state';
 
-const mockRecordEvent = jest.fn();
-jest.mock( '../../../../hooks/use-analytics', () => ( {
-	__esModule: true,
-	default: () => ( { recordEvent: mockRecordEvent } ),
-} ) );
+const mockRecordEvent = jest.mocked( jest.mocked( useAnalytics )().recordEvent );
 
 const feature = {
 	slug: 'jetpack-forms',
@@ -89,6 +86,15 @@ describe( 'FeatureDelivery', () => {
 		const { container } = render( <FeatureDelivery state={ moduleState( false, 'active' ) } /> );
 
 		expect( container ).toBeEmptyDOMElement();
+	} );
+
+	it.each( [
+		[ 'module', moduleState( false, 'active' ) ],
+		[ 'plugin', { ...installedPlugin, status: 'active' } as FeatureState ],
+	] )( 'says why an active %s waiting for an account offers Connect', ( _, state ) => {
+		render( <FeatureDelivery state={ { ...state, accountNeeded: true } } /> );
+
+		expect( screen.getByText( 'Requires a connected WordPress.com account' ) ).toBeVisible();
 	} );
 
 	it( 'explains how to turn on a module nobody forced', () => {
@@ -194,6 +200,41 @@ describe( 'FeaturePaid', () => {
 		expect( screen.getByRole( 'link', { name: 'Upgrade to Complete' } ) ).toBeVisible();
 	} );
 
+	it.each( [
+		[ "Jetpack's", { path: '/add-akismet', name: 'Jetpack Akismet Anti-spam' }, true ],
+		[ 'no', { path: '', name: '', url: '' }, false ],
+	] )(
+		'lists the Jetpack plans and Upgrade when the host sells %s plans',
+		( _name, upgrade, shown ) => {
+			const state = { ...installedPlugin, feature: { ...installedPlugin.feature, upgrade } };
+			render(
+				<>
+					<FeaturePaid state={ state } />
+					<UpgradeButton state={ state } />
+				</>
+			);
+
+			expect( screen.queryByText( /Included in/ ) !== null ).toBe( shown );
+			expect( screen.queryByRole( 'link', { name: /^Upgrade/ } ) !== null ).toBe( shown );
+		}
+	);
+
+	it( 'leaves out the Jetpack plans on WordPress.com, which does not sell them', () => {
+		const previous = window.JetpackScriptData;
+		window.JetpackScriptData = {
+			...previous,
+			site: { ...previous?.site, is_wpcom_platform: true },
+		};
+		try {
+			render( <FeaturePaid state={ moduleState( false, 'inactive' ) } /> );
+
+			expect( screen.queryByText( /Included in/ ) ).not.toBeInTheDocument();
+			expect( screen.getByText( 'Secure file uploads' ) ).toBeInTheDocument();
+		} finally {
+			window.JetpackScriptData = previous;
+		}
+	} );
+
 	it( 'leaves out the plans for a module a host forced off', () => {
 		render( <FeaturePaid state={ moduleState( 'inactive', 'inactive' ) } /> );
 
@@ -226,6 +267,21 @@ describe( 'FeaturePaid', () => {
 			'href',
 			'#/add-complete?return_feature=jetpack-forms'
 		);
+	} );
+
+	it( 'keeps a plan name as text in offline Features', () => {
+		const previous = window.myJetpackInitialState;
+		window.myJetpackInitialState = { ...previous, isOfflineFeatures: true };
+		try {
+			render( <FeaturePaid state={ moduleState( false, 'inactive' ) } /> );
+
+			expect( screen.getByText( /Included in/ ) ).toHaveTextContent(
+				'Included in Jetpack Complete'
+			);
+			expect( screen.queryByRole( 'link', { name: 'Jetpack Complete' } ) ).not.toBeInTheDocument();
+		} finally {
+			window.myJetpackInitialState = previous;
+		}
 	} );
 
 	it( 'links to the upgrade for a feature that sells on its own, returning to it after checkout', () => {
@@ -450,6 +506,79 @@ describe( 'FeatureModal Free column', () => {
 		expect( screen.getByText( 'Inactive' ) ).toBeVisible();
 	} );
 
+	it( 'leaves the header with only the title once the flag drops the status badge', () => {
+		window.myJetpackInitialState.myJetpackFlags = {
+			accountConnect: true,
+		} as typeof window.myJetpackInitialState.myJetpackFlags;
+		try {
+			render(
+				<QueryClientProvider client={ new QueryClient() }>
+					<FeatureModal
+						state={ moduleState( false, 'active' ) }
+						position={ 1 }
+						total={ 1 }
+						onStep={ jest.fn() }
+						onClose={ jest.fn() }
+					/>
+				</QueryClientProvider>
+			);
+			expect( screen.queryByText( /^(Active|Inactive)$/ ) ).not.toBeInTheDocument();
+		} finally {
+			window.myJetpackInitialState.myJetpackFlags = undefined;
+		}
+	} );
+
+	it( 'shows the account reason once, outside the actions row', () => {
+		window.myJetpackInitialState.myJetpackFlags = {
+			accountConnect: true,
+		} as typeof window.myJetpackInitialState.myJetpackFlags;
+		try {
+			const state = resolveFeatureState(
+				{
+					...feature,
+					slug: 'jetpack-ai',
+					name: 'Jetpack AI',
+					product: 'jetpack-ai',
+					needs_account: true,
+					upgrade: { path: '/add-ai', name: 'Jetpack AI' },
+				},
+				'active',
+				undefined,
+				{
+					ai: {
+						module: 'ai',
+						available: false,
+						unavailable_reason: 'Requires a connected WordPress.com account',
+						requires_user_connection: true,
+						activated: false,
+					} as never,
+				},
+				{},
+				false,
+				true
+			);
+			render(
+				<QueryClientProvider client={ new QueryClient() }>
+					<FeatureModal
+						state={ state }
+						position={ 1 }
+						total={ 1 }
+						onStep={ jest.fn() }
+						onClose={ jest.fn() }
+					/>
+				</QueryClientProvider>
+			);
+			const reason = screen.getByText( 'Requires a connected WordPress.com account' );
+			const upgrade = screen.getByRole( 'link', { name: 'Upgrade to Jetpack AI' } );
+			// eslint-disable-next-line testing-library/no-node-access -- the actions row has no role to query.
+			const actions = upgrade.closest( '[data-feature-actions]' );
+			expect( reason ).toBeVisible();
+			expect( actions ).not.toContainElement( reason );
+		} finally {
+			window.myJetpackInitialState.myJetpackFlags = undefined;
+		}
+	} );
+
 	it( 'agrees with the card status for an unavailable feature with no standalone route', () => {
 		const state = moduleState( false, 'inactive' );
 		state.feature = { ...feature, plugin: '' };
@@ -460,7 +589,7 @@ describe( 'FeatureModal Free column', () => {
 		const view = render( <FeatureItem state={ state } onOpen={ jest.fn() } /> );
 		expect( screen.getByText( 'Unavailable' ) ).toBeVisible();
 		expect( screen.getByText( 'A connection is required' ) ).toBeVisible();
-		expect( screen.queryByRole( 'checkbox' ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'switch' ) ).not.toBeInTheDocument();
 		view.unmount();
 		renderModal( state );
 		expect( screen.getByText( 'Unavailable' ) ).toBeVisible();
@@ -522,6 +651,30 @@ describe( 'FeatureModal Free column', () => {
 
 		expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
 	} );
+
+	it.each( [
+		[ 'its own plans', 'https://example.com/plans' ],
+		[ 'nothing', '' ],
+	] )(
+		'shows only what the plan lacks for a feature it locks, where the host sells %s',
+		( _answer, url ) => {
+			const state = {
+				...modalState( [ 'Host one video' ] ),
+				status: 'inactive',
+				control: { kind: 'plan' },
+			} as FeatureState;
+			state.feature.paid_highlights = [ 'Host unlimited videos' ];
+			state.feature.upgrade = { path: '', name: 'WordPress.com', url };
+			renderModal( state );
+
+			expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( 'Host one video' ) ).not.toBeInTheDocument();
+			expect( screen.getByRole( 'heading', { name: 'With an upgrade' } ) ).toBeInTheDocument();
+			expect( screen.getByText( 'Host unlimited videos' ) ).toBeInTheDocument();
+			const upgrade = screen.queryByRole( 'link', { name: 'Upgrade to WordPress.com' } );
+			expect( upgrade?.getAttribute( 'href' ) ?? null ).toBe( url || null );
+		}
+	);
 
 	it( 'says how a feature sold without a plan is paid for, only when the catalog does', () => {
 		const withNotes = modalState( [] );

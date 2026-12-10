@@ -16,6 +16,7 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Data_Sync_Actions\
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Data_Sync_Actions\Deactivate_WPSC;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Data_Sync_Actions\Run_Setup;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Error;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Settings;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Logger;
 
@@ -65,7 +66,7 @@ class Page_Cache implements Feature, Has_Deactivate, Has_Data_Sync, Optimization
 			)
 		)->nullable();
 
-		$instance->register_readonly( 'cache_debug_log', Schema::as_unsafe_any(), array( Logger::class, 'read' ) );
+		$instance->register_readonly( 'cache_debug_log', Schema::as_unsafe_any(), array( self::class, 'read_debug_log' ) );
 		$instance->register_readonly( 'cache_engine_loading', Schema::as_unsafe_any(), array( Boost_Cache::class, 'is_loaded' ) );
 
 		$instance->register( 'page_cache', $page_cache_schema, new Page_Cache_Entry() );
@@ -78,6 +79,40 @@ class Page_Cache implements Feature, Has_Deactivate, Has_Data_Sync, Optimization
 		$instance->register_action( 'page_cache', 'deactivate-wpsc', Schema::as_void(), new Deactivate_WPSC() );
 	}
 
+	/**
+	 * Whether the current user may change Page Cache or read its debug log.
+	 *
+	 * Every site on a multisite network shares one advanced-cache.php drop-in, one cache settings file
+	 * and one debug log, so on multisite only network administrators may manage them.
+	 *
+	 * @return bool
+	 */
+	public static function current_user_can_manage() {
+		return ! is_multisite() || current_user_can( 'manage_network_options' );
+	}
+
+	/**
+	 * Returns an error for a Page Cache request the current user may not make.
+	 *
+	 * @return \WP_Error
+	 */
+	public static function get_permission_error() {
+		return new \WP_Error( 'jetpack_boost_page_cache_network_admin_only', __( 'On a multisite network, only a network administrator can change Page Cache.', 'jetpack-boost' ) );
+	}
+
+	/**
+	 * Reads the cache debug log, or returns an empty log for a user who may not manage Page Cache.
+	 *
+	 * @return string
+	 */
+	public static function read_debug_log() {
+		if ( ! self::current_user_can_manage() ) {
+			return '';
+		}
+
+		return Logger::read();
+	}
+
 	public function handle_page_output_change() {
 		Garbage_Collection::schedule_single_garbage_collection();
 
@@ -86,11 +121,25 @@ class Page_Cache implements Feature, Has_Deactivate, Has_Data_Sync, Optimization
 	}
 	/**
 	 * Runs cleanup when the feature is deactivated.
+	 *
+	 * @return true|Boost_Cache_Error True if cleanup succeeded, or an error otherwise.
 	 */
 	public static function deactivate() {
 		Garbage_Collection::deactivate();
-		Boost_Cache_Settings::get_instance()->set( array( 'enabled' => false ) );
-		Page_Cache_Setup::delete_advanced_cache();
+		$settings = Boost_Cache_Settings::get_instance();
+		// Avoid failing on read-only settings when caching is already disabled.
+		$settings_result = $settings->get_enabled() ? $settings->set( array( 'enabled' => false ) ) : true;
+		$drop_in_deleted = Page_Cache_Setup::delete_advanced_cache();
+
+		if ( $settings_result instanceof Boost_Cache_Error ) {
+			return $settings_result;
+		}
+
+		if ( ! $drop_in_deleted && file_exists( Page_Cache_Setup::get_advanced_cache_path() ) && Page_Cache_Setup::can_run_cache() ) {
+			return new Boost_Cache_Error( 'unable-to-delete-advanced-cache', __( 'Could not remove the Boost Page Cache drop-in.', 'jetpack-boost' ) );
+		}
+
+		return $settings_result;
 	}
 
 	/**

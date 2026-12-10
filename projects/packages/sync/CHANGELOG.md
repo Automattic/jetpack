@@ -5,6 +5,59 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.8.0] - 2026-12-10
+### Fixed
+- WooCommerce Analytics: Sync order dates with the site's UTC offset on that date, not today's, so dates across a daylight saving change keep their local time. [#55902]
+- WooCommerce Analytics: Sync order stats as WooCommerce stores them, including refund statuses and changes made through the order stats filter. [#55530]
+
+## [5.7.4] - 2026-12-09
+### Changed
+- Stop syncing VideoPress caption track posts.
+
+### Fixed
+- Flag immediate full sync sends and single object requests as Sync reads.
+
+## [5.7.3] - 2026-12-04
+### Changed
+- Sync the VideoPress download setting to WordPress.com. [#55716]
+
+### Fixed
+- Only let network admins change network-wide Sync settings on multisite. [#55774]
+- WooCommerce Analytics: Resend an order's refunds when WooCommerce re-imports the order, and sync fulfillment statuses on WooCommerce 10.7 and later. [#55533]
+
+## [5.7.2] - 2026-12-01
+### Changed
+- Internal updates.
+
+## [5.7.1] - 2026-11-30
+### Fixed
+- WooCommerce Analytics: Prevent PHP warnings when running against old versions of WooCommerce. [#55363]
+
+## [5.7.0] - 2026-11-30
+### Added
+- Sync the email design option for newsletters. [#55354]
+- WooCommerce Analytics: Add a check for whether the active WooCommerce is 7.5 or later, the oldest version the module supports. [#55535]
+
+## [5.6.0] - 2026-11-16
+### Added
+- Search: Sync the reader_chat_query_filter option so Site Chat content filters reach WordPress.com. [#54612]
+- Sync the setting that turns off the daily Protect vulnerability check. [#54600]
+
+### Fixed
+- Prevent errors when running alongside old versions of WooCommerce. [#54742]
+
+## [5.5.1] - 2026-11-09
+### Changed
+- Internal updates.
+
+## [5.5.0] - 2026-11-06
+### Added
+- Site Health: Add the sync status to the Jetpack Connection section of the Info tab.
+
+## [5.4.4] - 2026-10-26
+### Fixed
+- Activity Log: Match the Activity Log events REST route case-insensitively. [#53967]
+
 ## [5.4.3] - 2026-10-20
 ### Changed
 - Internal updates.
@@ -113,7 +166,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.41.0] - 2026-06-08
 ### Added
-- Add options from Advanced WooCommerce settings pages to sync whitelist. [#49435] [#49371]
+- Add options from Advanced WooCommerce settings pages to sync whitelist. [#49371] [#49435]
 
 ## [4.40.0] - 2026-06-08
 ### Added
@@ -155,7 +208,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [4.38.0] - 2026-05-11
 ### Added
 - Activity Log: Add custom event support with a non-public custom post type, guarded REST route, and class API for creating entries. [#48567]
-- Sync: Whitelist the `jetpack_social_message_template` and `jetpack_search_experience` options so they propagate to WordPress.com. [#48638] [#48540]
+- Sync: Whitelist the `jetpack_social_message_template` and `jetpack_search_experience` options so they propagate to WordPress.com. [#48540] [#48638]
 
 ## [4.37.0] - 2026-05-04
 ### Added
@@ -1883,6 +1936,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Packages: Move sync to a classmapped package
 
+[5.8.0]: https://github.com/Automattic/jetpack-sync/compare/v5.7.4...v5.8.0
+[5.7.4]: https://github.com/Automattic/jetpack-sync/compare/v5.7.3...v5.7.4
+[5.7.3]: https://github.com/Automattic/jetpack-sync/compare/v5.7.2...v5.7.3
+[5.7.2]: https://github.com/Automattic/jetpack-sync/compare/v5.7.1...v5.7.2
+[5.7.1]: https://github.com/Automattic/jetpack-sync/compare/v5.7.0...v5.7.1
+[5.7.0]: https://github.com/Automattic/jetpack-sync/compare/v5.6.0...v5.7.0
+[5.6.0]: https://github.com/Automattic/jetpack-sync/compare/v5.5.1...v5.6.0
+[5.5.1]: https://github.com/Automattic/jetpack-sync/compare/v5.5.0...v5.5.1
+[5.5.0]: https://github.com/Automattic/jetpack-sync/compare/v5.4.4...v5.5.0
+[5.4.4]: https://github.com/Automattic/jetpack-sync/compare/v5.4.3...v5.4.4
 [5.4.3]: https://github.com/Automattic/jetpack-sync/compare/v5.4.2...v5.4.3
 [5.4.2]: https://github.com/Automattic/jetpack-sync/compare/v5.4.1...v5.4.2
 [5.4.1]: https://github.com/Automattic/jetpack-sync/compare/v5.4.0...v5.4.1

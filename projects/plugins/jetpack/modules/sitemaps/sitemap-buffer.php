@@ -13,6 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+require_once __DIR__ . '/sitemap-stylist.php';
+
 /**
  * A buffer for constructing sitemap xml files.
  *
@@ -295,12 +297,12 @@ abstract class Jetpack_Sitemap_Buffer {
 					}
 				} else {
 					$element->appendChild(
-						$root->createTextNode( $value )
+						$root->createTextNode( self::strip_invalid_xml_chars( $value ) )
 					);
 				}
 			}
 		} else {
-			$element = $root->createTextNode( $array );
+			$element = $root->createTextNode( self::strip_invalid_xml_chars( $array ) );
 			$parent->appendChild( $element );
 		}
 
@@ -309,5 +311,25 @@ abstract class Jetpack_Sitemap_Buffer {
 		} else {
 			return $element;
 		}
+	}
+
+	/**
+	 * Make a value safe to write as text in a UTF-8 XML 1.0 document.
+	 *
+	 * Escaping can't make these characters valid, and one of them makes the whole sitemap file unparseable.
+	 *
+	 * @link https://www.w3.org/TR/xml/#charsets
+	 * @since 16.5
+	 *
+	 * @param string|int|float|null $value Text to be written into the sitemap.
+	 * @return string The value without disallowed characters, with malformed UTF-8 replaced by U+FFFD.
+	 */
+	public static function strip_invalid_xml_chars( $value ) {
+		// Scrub first: in valid UTF-8, these bytes can only be disallowed control characters, U+FFFE or U+FFFF.
+		return preg_replace(
+			'/[\x00-\x08\x0B\x0C\x0E-\x1F]|\xEF\xBF[\xBE\xBF]/',
+			'',
+			wp_scrub_utf8( (string) $value )
+		);
 	}
 }

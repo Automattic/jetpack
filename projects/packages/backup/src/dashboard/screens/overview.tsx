@@ -8,6 +8,7 @@ import BackupDetail from '../components/backup-detail';
 import BackupNowButton from '../components/backup-now-button';
 import BackupStatusPanel, { replacesOverview } from '../components/backup-status';
 import BackupStatusBanner, {
+	BackupCompleteBanner,
 	BackupFailedRunBanner,
 	BackupTroubleBanner,
 	BackupWarningsBanner,
@@ -30,12 +31,18 @@ import { failedAttemptReference, isUsableBackup, useBackups } from '../hooks/use
 import { useBackupRequested } from '../hooks/use-enqueue-backup';
 import { useRefreshActivityOnBackupComplete } from '../hooks/use-refresh-activity-on-backup-complete';
 import { useRevealDetail } from '../hooks/use-reveal-detail';
+import { useSiteSize } from '../hooks/use-site-size';
+import { useStorageUsage } from '../hooks/use-storage-usage';
 import { isBackupItem } from '../types/activity';
+import { isValidRewindId } from '../types/rewind-id';
 import { overviewState } from './overview-state';
 import type { ActivitySortOrder } from '../data/api/activity-log';
 import type { View } from '@wordpress/dataviews';
 
 type OverviewSearch = Record< string, unknown > & { selected?: string };
+
+// The Backup page's admin slug, as the admin shell names it in its events.
+const ADMIN_PAGE_SLUG = 'jetpack-backup';
 
 /**
  * The list's starting view state, exported so tests can pin what a reader sees first.
@@ -52,12 +59,9 @@ export const INITIAL_VIEW: View = {
 	titleField: 'title',
 	mediaField: 'icon',
 	descriptionField: 'description',
-	// In DataViews' list layout, the `titleField`, `mediaField` and
-	// `descriptionField` fields are rendered implicitly — anything else
-	// in `fields` would render a second time as a generic row. Leave
-	// `fields` empty so the title + media + description are the only
-	// things shown per row.
-	fields: [],
+	// The title, media and description fields render implicitly; only fields listed here
+	// describe the row's button to screen readers, so the known-threats badge goes here.
+	fields: [ 'knownThreats' ],
 };
 
 /**
@@ -96,6 +100,18 @@ export default function OverviewScreen() {
 
 		overviewState.hasRecordedPageView = true;
 		tracks.recordEvent( 'jetpack_backup_admin_page_view' );
+	}, [ tracks ] );
+
+	// The admin shell keeps this page mounted while another dashboard shows, so a return is a new visit.
+	useEffect( () => {
+		const onShown = ( event: Event ) => {
+			const { page, firstShow } = ( event as CustomEvent ).detail ?? {};
+			if ( page === ADMIN_PAGE_SLUG && ! firstShow ) {
+				tracks.recordEvent( 'jetpack_backup_admin_page_view' );
+			}
+		};
+		window.addEventListener( 'jetpack-admin-shell:page-shown', onShown );
+		return () => window.removeEventListener( 'jetpack-admin-shell:page-shown', onShown );
 	}, [ tracks ] );
 
 	return (
@@ -180,16 +196,23 @@ function OverviewBody() {
 		refetch: refetchBackups,
 	} = useBackups();
 	const isBackupRequested = useBackupRequested();
+	const { backupsStopped, isLoading: sizeLoading } = useSiteSize();
+	const storage = useStorageUsage();
+	// Stopped, with the figures the storage-full notice needs; see `holdsTakeover`.
+	const showsStorageFull = backupsStopped && storage.hasUsableFigures;
 	// Owned here, and only here. `BackupNowButton` reads the same query
 	// through its own `useBackups`, so this screen has two observers of
 	// the state below — but the refresh must fire once per finished
 	// backup, not once per observer. See the hook's docblock.
-	const { finishedRuns, failedRun } = useRefreshActivityOnBackupComplete(
-		backupsState,
-		isBackupRequested,
-		backups.find( isUsableBackup )?.id ?? null,
-		backups[ 0 ] ?? null
-	);
+	const { finishedRuns, failedRun, completedRun, isAwaitingRow, dismissCompletedRun } =
+		useRefreshActivityOnBackupComplete(
+			backupsState,
+			isBackupRequested,
+			backups.find( isUsableBackup )?.id ?? null,
+			backups[ 0 ] ?? null,
+			defaultSelectedId,
+			showsStorageFull
+		);
 	// A second opinion on whether anything is restorable, from the
 	// paginated activity log rather than the short `/backups` window.
 	// While it is still unknown, assume there *are* restore points:
@@ -212,6 +235,16 @@ function OverviewBody() {
 	// The list reads the same cache entry. Only a log that never answered has no list to keep.
 	const activity = useActivityLog( { page, pageSize, sortOrder } );
 	const activityFailed = activity.error !== null && activity.totalPages === null;
+
+	// Out of storage, each new backup is discarded once it finishes, so a stopped site can read as
+	// failing or as awaiting its first backup; the storage-full notice says why, so no panel replaces it.
+	// With no good backup the panel waits for the size read, and for the limit once the site is stopped.
+	const holdsTakeover =
+		showsStorageFull ||
+		( backupsState === 'no-good-backups' &&
+			( sizeLoading || ( backupsStopped && storage.isLoading ) ) );
+	// The notice already says what this banner would.
+	const hidesTroubleBanner = showsStorageFull && backupsState === 'no-good-backups';
 
 	const overviewRef = useRef< HTMLDivElement >( null );
 	const revealDetail = useRevealDetail( overviewRef, selectedId );
@@ -245,6 +278,7 @@ function OverviewBody() {
 	}, [ navigate ] );
 
 	if (
+		! holdsTakeover &&
 		replacesOverview(
 			backupsState,
 			isInitialBackup,
@@ -265,14 +299,17 @@ function OverviewBody() {
 		<>
 			<StorageNotice returnFocusTo={ storageRef } />
 			{ /*
-			 * A backup running on a site that already has restore points is
-			 * reported alongside the list rather than in place of it. The
-			 * banner is a sibling of `.jpb-overview` — not a child — because
-			 * that element is a two-column grid above 960px, and a third
-			 * child would be auto-placed into it.
+			 * A backup running on a site that already has restore points, or whose
+			 * backups stopped for storage, is reported alongside the list rather
+			 * than in place of it. The banner is a sibling of `.jpb-overview` —
+			 * not a child — because that element is a two-column grid above
+			 * 960px, and a third child would be auto-placed into it.
 			 */ }
 			{ ( backupsState === 'in-progress' || isBackupRequested ) && (
-				<BackupStatusBanner progress={ backupsState === 'in-progress' ? progress : undefined } />
+				<BackupStatusBanner
+					progress={ backupsState === 'in-progress' ? progress : undefined }
+					keepsBackup={ ! showsStorageFull }
+				/>
 			) }
 			{ /*
 			 * The backup-state read failed. Reported here rather than as a
@@ -315,14 +352,23 @@ function OverviewBody() {
 			 * nothing and avoids announcing the most alarming state in the
 			 * dashboard twice in two different shapes. `isError` is not
 			 * loading, so the terminal case still reports immediately.
+			 *
+			 * The storage reads are the exception; see `holdsTakeover`.
 			 */ }
-			{ ! restorePointsLoading && (
+			{ ! restorePointsLoading && ! hidesTroubleBanner && (
 				<BackupTroubleBanner
 					state={ backupsState }
 					reference={ failedAttemptReference( backups ) }
 				/>
 			) }
 			{ backupsState === 'complete' && hasWarnings && <BackupWarningsBanner /> }
+			{ backupsState === 'complete' && completedRun && ! hasWarnings && ! failedRun && (
+				<BackupCompleteBanner
+					onDismiss={ dismissCompletedRun }
+					isListing={ isAwaitingRow }
+					returnFocusTo={ overviewRef }
+				/>
+			) }
 			{ backupsState === 'complete' && failedRun && (
 				<BackupFailedRunBanner willRetry={ failedRun === 'will-retry' } />
 			) }
@@ -383,6 +429,34 @@ function OverviewBody() {
 }
 
 /**
+ * Why the pane has no item for a selection every lookup has answered for.
+ *
+ * @param selectedId - The selection id from the URL.
+ * @return The message to show beside the way out.
+ */
+function notFoundMessage( selectedId: string ): string {
+	if ( isRestoreRowId( selectedId ) ) {
+		// The collection is the last ten restores and has no pages, so there is nowhere else to send the reader.
+		return __(
+			"That restore isn't among this site's most recent ones any more.",
+			'jetpack-backup-pkg'
+		);
+	}
+	if ( isValidRewindId( selectedId ) ) {
+		// `useActivityById` searched the log around the backup itself, not just loaded pages.
+		return __(
+			"That backup couldn't be found. It may no longer be available.",
+			'jetpack-backup-pkg'
+		);
+	}
+	// Only loaded pages were searched, so "gone" is not ours to claim.
+	return __(
+		"That item isn't on this page of the activity log. It may be on another page, or no longer available.",
+		'jetpack-backup-pkg'
+	);
+}
+
+/**
  * Right-pane router for the Overview screen.
  *
  * Resolves the URL-driven `selectedId` to an activity item and renders the
@@ -413,7 +487,7 @@ function RightPane( {
 	onClearSelected: () => void;
 } ) {
 	// All four must match the list's arguments — this reads its cache entry.
-	const { item, hasAnswered, error, isFetching } = useActivityById(
+	const { item, hasAnswered, error, isFetching, retryLookup } = useActivityById(
 		selectedId,
 		page,
 		pageSize,
@@ -446,13 +520,14 @@ function RightPane( {
 	if ( ! item && error ) {
 		return (
 			<div className="jpb-overview__detail jpb-overview__detail--empty">
-				{ /*
-				 * Neither the upstream reason nor a retry: the list beside this pane
-				 * reports the activity feed's failure with both, and a second copy of
-				 * each is two error notices and two buttons for one thing to fix.
-				 * Silent too: spoken beside the list's notice, it would only repeat the failure.
-				 */ }
-				<QueryError title={ __( "We couldn't load this item.", 'jetpack-backup-pkg' ) } silent />
+				{ /* Only the independent lookup needs its own report; the list reports page failures. */ }
+				<QueryError
+					title={ __( "We couldn't load this item.", 'jetpack-backup-pkg' ) }
+					error={ retryLookup ? error : undefined }
+					onRetry={ retryLookup }
+					isRetrying={ isFetching }
+					silent={ ! retryLookup }
+				/>
 			</div>
 		);
 	}
@@ -460,20 +535,7 @@ function RightPane( {
 		return (
 			<div className="jpb-overview__detail jpb-overview__detail--empty">
 				<Stack direction="column" gap="sm" align="center">
-					<Text>
-						{ isRestoreRowId( selectedId )
-							? // The collection is the last ten restores and has no pages,
-								// so there is nowhere else to send the reader.
-								__(
-									"That restore isn't among this site's most recent ones any more.",
-									'jetpack-backup-pkg'
-								)
-							: // Only loaded pages were searched, so "gone" is not ours to claim.
-								__(
-									"That item isn't on this page of the activity log. It may be on another page, or no longer available.",
-									'jetpack-backup-pkg'
-								) }
-					</Text>
+					<Text>{ notFoundMessage( selectedId ) }</Text>
 					<Button variant="outline" onClick={ onClearSelected }>
 						{ __( 'Clear selection', 'jetpack-backup-pkg' ) }
 					</Button>

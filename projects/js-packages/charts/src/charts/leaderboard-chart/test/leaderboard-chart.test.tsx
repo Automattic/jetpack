@@ -5,6 +5,7 @@ import { useGlobalChartsContext } from '../../../providers/chart-context/hooks/u
 import LeaderboardChart from '../leaderboard-chart';
 import type { GlobalChartsContextValue } from '../../../providers/chart-context/types';
 import type { LeaderboardEntry } from '../../../types';
+import type { ComponentProps } from 'react';
 
 const mockDefaultParentSize = () => ( {
 	parentRef: { current: null },
@@ -81,6 +82,22 @@ describe( 'LeaderboardChart', () => {
 		expect( screen.getByText( '-8%' ) ).toBeInTheDocument();
 	} );
 
+	it( 'derives the delta of entries that pass only values', () => {
+		render(
+			<LeaderboardChart
+				data={ [
+					{ id: 'up', label: 'Up', currentValue: 100, previousValue: 80 },
+					{ id: 'down', label: 'Down', currentValue: 50, previousValue: 100 },
+				] }
+				withComparison={ true }
+				deltaFormatter={ testDeltaFormatter }
+			/>
+		);
+
+		expect( screen.getByText( '25delta' ) ).toBeInTheDocument();
+		expect( screen.getByText( '-50delta' ) ).toBeInTheDocument();
+	} );
+
 	it( 'shows a placeholder when a row has no previous value', () => {
 		render(
 			<LeaderboardChart
@@ -150,6 +167,49 @@ describe( 'LeaderboardChart', () => {
 
 		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
 		expect( container.querySelectorAll( '.bar' ) ).toHaveLength( 2 );
+	} );
+
+	it.each( [
+		[ 'a current share is negative', { currentShare: -40 }, true, 2 ],
+		[ 'a comparison share is negative', { previousShare: -40 }, true, 2 ],
+		[ 'only a hidden comparison share is negative', { previousShare: -40 }, false, 0 ],
+		[
+			'only a share without a comparison value is negative',
+			{ previousShare: -40, previousValue: undefined },
+			true,
+			0,
+		],
+		[ 'every share is positive', {}, true, 0 ],
+	] )( 'diverges the bars from zero when %s', ( _, override, withComparison, expected ) => {
+		const data = [ { ...mockData[ 0 ], ...override }, mockData[ 1 ] ];
+		render( <LeaderboardChart data={ data } withComparison={ withComparison } /> );
+
+		expect( screen.queryAllByTestId( 'leaderboard-chart-diverging-row' ) ).toHaveLength( expected );
+	} );
+
+	it( 'keeps every bar on one side when negative bars clamp', () => {
+		const data = [
+			{ ...mockData[ 0 ], currentShare: undefined, currentValue: -40 },
+			mockData[ 1 ],
+		];
+		render( <LeaderboardChart data={ data } withComparison negativeBars="clamp" /> );
+
+		expect( screen.queryAllByTestId( 'leaderboard-chart-diverging-row' ) ).toHaveLength( 0 );
+	} );
+
+	it.each( [
+		[ 'comparison bars draw', false, /^calc\(50%/ ],
+		[ 'the overlay label hides comparison bars', true, /^calc\(100%/ ],
+	] )( 'sizes the current bar against the max when %s', ( _, withOverlayLabel, expected ) => {
+		const data = [
+			{ id: 'a', label: 'A', currentValue: 50, previousValue: 100 },
+			{ id: 'b', label: 'B', currentValue: 25, previousValue: 10 },
+		] as LeaderboardEntry[];
+		render(
+			<LeaderboardChart data={ data } withComparison withOverlayLabel={ withOverlayLabel } />
+		);
+
+		expect( screen.getAllByTestId( 'leaderboard-chart-bar' )[ 0 ].style.width ).toMatch( expected );
 	} );
 
 	it( 'shows custom label when provided', () => {
@@ -743,22 +803,119 @@ describe( 'LeaderboardChart', () => {
 			);
 			expect( screen.getAllByRole( 'button' ) ).toHaveLength( 1 );
 		} );
+
+		it( 'titles only an interactive row’s string label with its full text', () => {
+			const [ interactive, inert ] = mockData;
+			render( <LeaderboardChart data={ [ { ...interactive, onClick: jest.fn() }, inert ] } /> );
+			expect( screen.getByText( String( interactive.label ) ) ).toHaveAttribute(
+				'title',
+				interactive.label
+			);
+			expect( screen.getByText( String( inert.label ) ) ).not.toHaveAttribute( 'title' );
+		} );
 	} );
 
-	describe( 'grid gaps', () => {
-		// eslint-disable-next-line testing-library/no-node-access -- The grid is rendered by `Grid` from @wordpress/components, which takes no test id.
-		const grid = () => document.querySelector< HTMLElement >( '[data-leaderboard-grid]' );
+	describe( 'grid columns', () => {
+		const grid = () => screen.getByRole( 'list', { name: 'Leaderboard chart' } );
 
-		it( 'hands the catalog role to the grid', () => {
-			render( <LeaderboardChart data={ mockData } /> );
+		it( 'lays the rows out without a delta track when not comparing', () => {
+			render( <LeaderboardChart data={ mockData } withComparison={ false } /> );
 
-			// Grid writes its gaps into custom properties and reads them from a stylesheet.
-			expect( grid().style.getPropertyValue( '--wp-components-grid-row-gap' ) ).toBe(
-				'var(--a8c-charts-dimension-leaderboard-row-gap, 12px)'
+			expect( grid() ).not.toHaveClass( 'grid--comparison' );
+		} );
+
+		it.each( [ [ 'Previous period' ], [ 'Current period' ] ] )(
+			'adds a delta track when comparing and drops it while "%s" is hidden',
+			async legendItem => {
+				const user = userEvent.setup();
+				render(
+					<LeaderboardChart
+						data={ mockData }
+						withComparison={ true }
+						showLegend={ true }
+						legend={ { interactive: true } }
+					/>
+				);
+
+				expect( grid() ).toHaveClass( 'grid--comparison' );
+
+				await user.click( screen.getByRole( 'button', { name: new RegExp( legendItem ) } ) );
+
+				expect( grid() ).not.toHaveClass( 'grid--comparison' );
+			}
+		);
+	} );
+	describe( 'figureColumns', () => {
+		const withFigures: LeaderboardEntry[] = [
+			{ ...mockData[ 0 ], figures: { blocked: { value: 62, previousValue: 21 } } },
+			{ ...mockData[ 1 ], figures: { blocked: { value: 6, delta: 40 } } },
+			{ id: 'referral', label: 'Referral', currentValue: 100, previousValue: 50 },
+		];
+		const grid = () => screen.getByRole( 'list' );
+		const chart = ( props: Partial< ComponentProps< typeof LeaderboardChart > > = {} ) => (
+			<GlobalChartsProvider>
+				<LeaderboardChart
+					data={ withFigures }
+					valueFormatter={ testValueFormatter }
+					figureColumns={ [ { id: 'blocked', label: 'Blocked' } ] }
+					{ ...props }
+				/>
+			</GlobalChartsProvider>
+		);
+
+		it( 'draws a figure and its change under the column name, and blank cells for a row without it', () => {
+			render( chart( { withComparison: true } ) );
+
+			expect( grid() ).toHaveClass( 'grid--comparison' );
+			expect( grid() ).toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(4, auto)' } );
+			expect( screen.getByText( '62$' ) ).toHaveTextContent( 'Blocked 62$' );
+			expect( screen.getByText( '+195%' ) ).toHaveTextContent( 'Blocked +195%' );
+			expect( screen.getByText( '+195%' ) ).toHaveClass( 'deltaValue--up' );
+			// A passed delta needs a previous value to show, as the value's own does.
+			expect( screen.queryByText( '+40%' ) ).not.toBeInTheDocument();
+			// Only the row that has the figure and no previous one gets a placeholder.
+			expect( screen.getAllByText( 'No comparison data' ) ).toHaveLength( 1 );
+		} );
+
+		it( 'draws no change when not comparing, and formats a figure with its column over the value formatter', () => {
+			const { rerender } = render( chart() );
+
+			expect( grid() ).not.toHaveClass( 'grid--comparison' );
+			expect( grid() ).toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(2, auto)' } );
+			expect( screen.getByText( '62$' ) ).toBeInTheDocument();
+			expect( screen.queryByText( '+195%' ) ).not.toBeInTheDocument();
+
+			rerender(
+				chart( {
+					figureColumns: [
+						{ id: 'blocked', label: 'Blocked', format: value => `${ value } hits` },
+					],
+				} )
 			);
-			expect( grid().style.getPropertyValue( '--wp-components-grid-column-gap' ) ).toBe(
-				'var(--a8c-charts-dimension-leaderboard-column-gap, 4px)'
-			);
+			expect( screen.getByText( '62 hits' ) ).toBeInTheDocument();
+			expect( screen.getByText( '12500$' ) ).toBeInTheDocument();
+		} );
+
+		it( 'drops the figure columns with the current period, so the rows keep two tracks', async () => {
+			const user = userEvent.setup();
+			render( chart( { withComparison: true, showLegend: true, legend: { interactive: true } } ) );
+
+			expect( grid() ).toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(4, auto)' } );
+
+			await user.click( screen.getByRole( 'button', { name: /Current period/ } ) );
+
+			// React leaves an empty style attribute behind, so read the track rule itself.
+			expect( grid() ).not.toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(4, auto)' } );
+			expect( screen.queryByText( '62$' ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( '+195%' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'draws no figure without a column for it', () => {
+			render( chart( { withComparison: true, figureColumns: undefined } ) );
+
+			expect( grid() ).toHaveClass( 'grid--comparison' );
+			expect( grid() ).not.toHaveAttribute( 'style' );
+			expect( screen.queryByText( '62$' ) ).not.toBeInTheDocument();
 		} );
 	} );
 } );

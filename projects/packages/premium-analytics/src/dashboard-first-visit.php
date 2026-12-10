@@ -17,7 +17,7 @@ const DASHBOARD_FIRST_VISIT_OPTION = 'jetpack_premium_analytics_first_visit';
 /**
  * Configures the first-visit record.
  *
- * @since $$next-version$$
+ * @since 0.14.0
  *
  * @return void
  */
@@ -28,15 +28,24 @@ function configure_dashboard_first_visit() {
 /**
  * Stores the time of the first dashboard load, once per site.
  *
- * @since $$next-version$$
+ * @since 0.14.0
  *
  * @return void
  */
 function record_dashboard_first_visit() {
-	if ( ! Analytics::is_dashboard_request() ) {
-		return;
+	if ( Analytics::is_dashboard_request() ) {
+		store_dashboard_first_visit();
 	}
+}
 
+/**
+ * Stores the current time as the first dashboard load, unless one is already stored.
+ *
+ * @since 0.19.0
+ *
+ * @return void
+ */
+function store_dashboard_first_visit() {
 	// add_option() is a no-op once the option exists.
 	add_option( DASHBOARD_FIRST_VISIT_OPTION, time(), '', false );
 }
@@ -44,7 +53,7 @@ function record_dashboard_first_visit() {
 /**
  * The Unix time of the site's first dashboard load.
  *
- * @since $$next-version$$
+ * @since 0.14.0
  *
  * @return int|null Null until the dashboard has loaded once.
  */

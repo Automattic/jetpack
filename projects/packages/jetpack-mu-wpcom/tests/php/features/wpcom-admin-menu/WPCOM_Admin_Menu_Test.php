@@ -7,12 +7,15 @@
 
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
+use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan;
+use Automattic\Jetpack\Monetize\Dashboard as Monetize_Dashboard;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-backup/wpcom-backup.php';
+require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-scan/wpcom-scan.php';
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-admin-menu/wpcom-admin-menu.php';
 
 /**
@@ -29,6 +32,15 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 			\Automattic\Jetpack\Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => $slug ) ) );
 			$this->assertSame( $available, apply_filters( 'jetpack_my_jetpack_modules_management_available', true ), $slug );
 		}
+
+		$flag_filter = 'jetpack_feature_flag_enabled_' . WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG;
+		$resolutions = did_filter( $flag_filter );
+		apply_filters( 'jetpack_my_jetpack_modules_management_available', true );
+		$this->assertSame( $resolutions, did_filter( $flag_filter ), 'business-bundle must not resolve the flag' );
+
+		add_filter( $flag_filter, '__return_true' );
+		\Automattic\Jetpack\Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => 'personal-bundle' ) ) );
+		$this->assertTrue( apply_filters( 'jetpack_my_jetpack_modules_management_available', true ), 'personal-bundle with the flag on' );
 	}
 
 	/**
@@ -85,9 +97,23 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function tear_down() {
 		Constants::clear_single_constant( 'IS_WPCOM' );
+		Constants::clear_single_constant( 'JETPACK__VERSION' );
+		remove_all_filters( 'jetpack_get_available_standalone_modules' );
 		Status_Cache::clear();
 		remove_all_filters( 'rsm_jetpack_ui_modernization_newsletter' );
 		remove_all_filters( 'rsm_jetpack_ui_modernization_backup' );
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG );
+		$reset_plan_cache = Closure::bind(
+			/** @phan-closure-scope \Automattic\Jetpack\Current_Plan */
+			static function () {
+				// An empty array is a cache miss for Current_Plan::get().
+				self::$active_plan_cache = array();
+			},
+			null,
+			\Automattic\Jetpack\Current_Plan::class
+		);
+		$reset_plan_cache();
+		WPCOM_Scan::reset();
 		unset( $GLOBALS['wpcom_site_stickers_test_value'] );
 		delete_option( 'wpcom_admin_interface' );
 		delete_option( 'wpcom_ai_launchpad_no_guidance' );
@@ -360,7 +386,7 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Simple sites keep the Calypso Activity Log link and hide the native page.
+	 * Simple sites without the Activity Log package keep the Calypso link and hide the native page.
 	 *
 	 * Runs in a separate process because `wpcom_add_jetpack_submenu()` detects Simple
 	 * sites through the real `IS_WPCOM` constant.
@@ -370,7 +396,7 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_jetpack_submenu_links_activity_log_to_calypso_on_simple_sites() {
+	public function test_jetpack_submenu_links_activity_log_to_calypso_on_simple_sites_without_the_package() {
 		if ( ! defined( 'IS_WPCOM' ) ) {
 			define( 'IS_WPCOM', true );
 		}
@@ -407,7 +433,7 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Sets up a Simple site with an admin and the native Activity Log flag on.
+	 * Sets up a Simple site with an admin and the bundled Activity Log package.
 	 *
 	 * Callers run in a separate process, because `wpcom_add_jetpack_submenu()` reads the real `IS_WPCOM` constant.
 	 *
@@ -433,20 +459,19 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 		require_once __DIR__ . '/fixtures/class-jetpack-activity-log.php';
 		// @phan-suppress-next-line PhanUndeclaredClassStaticProperty -- Declared in a fixture excluded from Phan, as the real package is.
 		\Automattic\Jetpack\Activity_Log\Jetpack_Activity_Log::$supports_simple = $package_supports_simple;
-		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_NATIVE_ACTIVITY_LOG_FLAG, '__return_true' );
 
 		return wp_parse_url( home_url(), PHP_URL_HOST );
 	}
 
 	/**
-	 * With the flag on, Simple sites show the native page instead of the Calypso link.
+	 * Simple sites show the native page instead of the Calypso link by default.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_jetpack_submenu_shows_native_activity_log_on_simple_sites_when_flagged() {
+	public function test_jetpack_submenu_shows_native_activity_log_on_simple_sites() {
 		$domain = $this->set_up_simple_site_with_native_activity_log( true );
 
 		wpcom_add_jetpack_submenu();
@@ -458,19 +483,51 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Jetpack deploys separately, so the flag can be on while the bundled package predates Simple support.
+	 * Cases where a Simple site keeps the Calypso Activity Log link.
 	 *
+	 * @return array
+	 */
+	public static function provide_calypso_activity_log_fallback_cases() {
+		return array(
+			// Jetpack deploys separately, so the bundled package can predate Simple support.
+			'package predates Simple support' => array( false, true ),
+			'flag switched off'               => array( true, false ),
+		);
+	}
+
+	/**
+	 * Simple sites fall back to the Calypso link when the native page cannot or should not register.
+	 *
+	 * @dataProvider provide_calypso_activity_log_fallback_cases
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
+	 *
+	 * @param bool $package_supports_simple Whether the bundled package can register the page on Simple.
+	 * @param bool $flag_enabled            Whether the native Activity Log flag is on.
 	 */
+	#[DataProvider( 'provide_calypso_activity_log_fallback_cases' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_jetpack_submenu_falls_back_to_calypso_activity_log_when_the_package_cannot_register() {
-		$domain = $this->set_up_simple_site_with_native_activity_log( false );
+	public function test_jetpack_submenu_falls_back_to_calypso_activity_log( $package_supports_simple, $flag_enabled ) {
+		$domain = $this->set_up_simple_site_with_native_activity_log( $package_supports_simple );
+		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_NATIVE_ACTIVITY_LOG_FLAG, $flag_enabled ? '__return_true' : '__return_false' );
 
 		wpcom_add_jetpack_submenu();
 
 		$this->assertNotNull( $this->get_jetpack_submenu_item( 'https://wordpress.com/activity-log/' . $domain ) );
+	}
+
+	/**
+	 * The package skips the shell on Simple, so this package adds the page, and only while it shows the native page.
+	 */
+	public function test_activity_log_joins_the_admin_shell_with_the_native_page() {
+		require_once __DIR__ . '/fixtures/class-jetpack-activity-log.php';
+
+		$this->assertArrayHasKey( 'jetpack-activity-log', wpcom_add_activity_log_admin_shell_member( array() ) );
+
+		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_NATIVE_ACTIVITY_LOG_FLAG, '__return_false' );
+		$this->assertSame( array(), wpcom_add_activity_log_admin_shell_member( array() ) );
+		remove_filter( 'jetpack_feature_flag_enabled_' . WPCOM_NATIVE_ACTIVITY_LOG_FLAG, '__return_false' );
 	}
 
 	/**
@@ -528,6 +585,112 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Protect replaces Calypso's Scan wherever a visible entry serves it; Scan stays where nothing does.
+	 *
+	 * @dataProvider provide_protect_entry_cases
+	 *
+	 * @param string   $served_by 'protect page', 'hidden protect page', 'upgrade prompt', or 'nothing'.
+	 * @param string[] $expected  The visible entries, in menu order.
+	 */
+	#[DataProvider( 'provide_protect_entry_cases' )]
+	public function test_jetpack_submenu_shows_scan_until_protect_replaces_it( $served_by, $expected ) {
+		global $submenu;
+
+		\Jetpack_Options::update_option( 'id', 200 );
+		$submenu['jetpack'][] = array( 'Search', 'manage_options', 'jetpack-search', 'Search' );
+		if ( 'protect page' === $served_by ) {
+			$submenu['jetpack'][] = array( 'Protect', 'manage_options', 'jetpack-protect', 'Protect' );
+		}
+		if ( 'hidden protect page' === $served_by ) {
+			// As wpcom_hide_submenu_page() leaves an entry it hides.
+			$submenu['jetpack'][] = array( 'Protect', 'manage_options', 'jetpack-protect', 'Protect', 'hide-if-js' );
+		}
+		if ( 'upgrade prompt' === $served_by ) {
+			WPCOM_Scan::register_page();
+		}
+
+		wpcom_add_jetpack_submenu();
+
+		$calypso = 'https://wordpress.com/scan/' . self::$domain;
+		$visible = array();
+		foreach ( $submenu['jetpack'] as $item ) {
+			if ( in_array( $item[2], array( $calypso, 'jetpack-protect', 'jetpack-search' ), true ) && ! str_contains( $item[4] ?? '', 'hide-if-js' ) ) {
+				$visible[] = $calypso === $item[2] ? 'calypso' : $item[2];
+			}
+		}
+
+		$this->assertSame( $expected, $visible );
+	}
+
+	/**
+	 * What serves the Protect slug, and the entries that should show.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_protect_entry_cases() {
+		return array(
+			'Protect page'        => array( 'protect page', array( 'jetpack-protect', 'jetpack-search' ) ),
+			'upgrade prompt'      => array( 'upgrade prompt', array( 'jetpack-protect', 'jetpack-search' ) ),
+			// A hidden entry doesn't replace Scan.
+			'hidden Protect page' => array( 'hidden protect page', array( 'calypso', 'jetpack-search' ) ),
+			// As on WoA while the owner has the Protect dashboard switched off, or its feature flag
+			// is off on a plan that includes Scan: Scan stays as the way back in.
+			'nothing'             => array( 'nothing', array( 'calypso', 'jetpack-search' ) ),
+		);
+	}
+
+	/**
+	 * Jetpack > Monetize opens the wp-admin page once it has loaded, nothing where a WoA owner turned the module off, and Calypso otherwise.
+	 *
+	 * @dataProvider provide_monetize_page_states
+	 *
+	 * @param bool        $loaded    Whether the Monetize page loaded.
+	 * @param string|null $version   The Jetpack version, or null for none.
+	 * @param bool        $available Whether Jetpack offers the `monetize` module.
+	 * @param bool        $active    Whether the module is on.
+	 * @param string|null $expected  The Jetpack > Monetize item's slug, `%domain%` standing for the site's, or null for no item.
+	 */
+	#[DataProvider( 'provide_monetize_page_states' )]
+	public function test_jetpack_submenu_opens_monetize_where_its_page_loaded( $loaded, $version, $available, $active, $expected ) {
+		global $submenu;
+
+		\Jetpack_Options::update_option( 'id', 200 );
+		\Jetpack_Options::update_option( 'active_modules', $active ? array( 'monetize' ) : array() );
+		if ( null !== $version ) {
+			Constants::set_constant( 'JETPACK__VERSION', $version );
+		}
+		if ( $available ) {
+			add_filter( 'jetpack_get_available_standalone_modules', fn( $modules ) => array_merge( $modules, array( 'monetize' ) ) );
+		}
+		if ( $loaded ) {
+			Monetize_Dashboard::init();
+		}
+
+		wpcom_add_jetpack_submenu();
+
+		$monetize = array_values( array_filter( $submenu['jetpack'], fn( $item ) => 'Monetize' === $item[0] ) );
+		$this->assertSame( null === $expected ? array() : array( str_replace( '%domain%', self::$domain, $expected ) ), array_column( $monetize, 2 ) );
+	}
+
+	/**
+	 * Data provider for test_jetpack_submenu_opens_monetize_where_its_page_loaded.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_monetize_page_states() {
+		$earn = 'https://wordpress.com/earn/%domain%';
+
+		return array(
+			'page loaded'                         => array( true, '16.5', true, true, Monetize_Dashboard::MENU_SLUG ),
+			'page not loaded, no Jetpack'         => array( false, null, false, false, $earn ),
+			'Jetpack 16.5, module off'            => array( false, '16.5', true, false, null ),
+			'Jetpack 16.5 beta, module off'       => array( false, '16.5-beta', true, false, $earn ),
+			'Jetpack 16.5, module unavailable'    => array( false, '16.5', false, false, $earn ),
+			'Jetpack 16.5, module on, not loaded' => array( false, '16.5', true, true, $earn ),
+		);
+	}
+
+	/**
 	 * Tests wpcom_add_hosting_menu
 	 */
 	public function test_add_hosting_menu() {
@@ -538,14 +701,14 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 		// Find the Hosting menu item.
 		$hosting_menu = null;
 		foreach ( $menu as $item ) {
-			if ( strpos( $item[2], 'https://wordpress.com/overview/' ) !== false ) {
+			if ( strpos( $item[2], 'https://my.wordpress.com/sites/' ) !== false ) {
 				$hosting_menu = $item;
 				break;
 			}
 		}
 
 		$this->assertNotNull( $hosting_menu, 'Hosting menu item should exist.' );
-		$this->assertSame( 'https://wordpress.com/overview/' . self::$domain, $hosting_menu[2] );
+		$this->assertSame( 'https://my.wordpress.com/sites/' . self::$domain, $hosting_menu[2] );
 		$this->assertStringContainsString( 'inline-icon', $hosting_menu[0] );
 		$this->assertStringContainsString( 'dashicons-external', $hosting_menu[0] );
 	}
@@ -674,38 +837,131 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * WoA can pair mu-wpcom with a Jetpack that serves Settings at either address.
+	 * Sort the Jetpack submenu A to Z between its pinned top and bottom items, on every platform.
 	 *
-	 * @dataProvider provide_settings_addresses
+	 * @dataProvider provide_jetpack_menu_environments
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
 	 *
-	 * @param string $address Which Settings address the Jetpack plugin registers.
+	 * @param bool        $simple   Whether this is a Simple site.
+	 * @param string|null $address  Which Settings address the Jetpack plugin registers.
+	 * @param array       $expected Expected submenu titles, top to bottom; a hidden item ends in "(hidden)".
+	 * @param bool        $atomic   Whether to define the Atomic hosting constants.
+	 * @param bool        $page     Whether a My Jetpack page registered.
 	 */
-	#[DataProvider( 'provide_settings_addresses' )]
-	public function test_jetpack_submenu_orders_settings_at_either_address( $address ) {
+	#[DataProvider( 'provide_jetpack_menu_environments' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_jetpack_submenu_sorts_alphabetically( $simple, $address, $expected, $atomic = true, $page = true ) {
 		global $submenu;
+		if ( $simple ) {
+			define( 'IS_WPCOM', true );
+		} elseif ( $atomic ) {
+			define( 'ATOMIC_SITE_ID', 1 );
+			define( 'ATOMIC_CLIENT_ID', 2 );
+			define( 'WPCOMSH__PLUGIN_FILE', __FILE__ );
+		}
+		Status_Cache::clear();
 		\Jetpack_Options::update_option( 'id', 200 );
 		$settings_slug = 'legacy' === $address ? admin_url( 'admin.php?page=jetpack#/settings' ) : 'jetpack-settings';
 		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$submenu['jetpack'] = array(
-			array( 'Zzz Unlisted', 'manage_options', 'zzz-unlisted' ),
-			array( 'Settings', 'manage_options', $settings_slug ),
+			array( 'Abonnés', 'manage_options', 'jetpack-abonnes' ),
+			array( 'Social', 'manage_options', 'jetpack-social' ),
+			array( 'Beta Tester', 'manage_options', 'jetpack-beta' ),
+			array( 'SEO', 'manage_options', 'jetpack-seo' ),
+			array( 'Akismet Anti-spam <span class="awaiting-mod">2</span>', 'manage_options', 'akismet-key-config' ),
+			array( 'Akismet Anti-spam <span class="awaiting-mod">2</span>', 'manage_options', 'akismet-key-config' ),
+			array( 'Activity Log', 'manage_options', 'jetpack-activity-log' ),
 		);
+		if ( $page ) {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			$submenu['jetpack'][] = array( 'My Jetpack', 'manage_options', 'my-jetpack' );
+		}
+		if ( ! $simple ) {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			$submenu['jetpack'][] = array( 'Settings', 'manage_options', $settings_slug );
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			$submenu['jetpack'][] = array( 'My Jetpack', 'manage_options', 'my-jetpack' );
+		}
 
 		wpcom_add_jetpack_submenu();
 
-		$slugs = array_column( $submenu['jetpack'], 2 );
-		$this->assertLessThan( array_search( 'zzz-unlisted', $slugs, true ), array_search( $settings_slug, $slugs, true ) );
+		$titles = array_map(
+			function ( $item ) {
+				$title = wp_strip_all_tags( $item[0] );
+				return str_contains( $item[4] ?? '', 'hide-if-js' ) ? "$title (hidden)" : $title;
+			},
+			$submenu['jetpack']
+		);
+		$this->assertSame( $expected, $titles );
 	}
 
 	/**
-	 * Settings addresses across Jetpack releases.
+	 * Atomic Personal and Premium hide My Jetpack and redirect it to Stats, so it keeps the
+	 * top link even though it is hidden, ahead of a visible Modules page; the upgrade link
+	 * sorts after Settings.
+	 */
+	public function test_jetpack_submenu_keeps_a_hidden_my_jetpack_first() {
+		global $submenu;
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$submenu['jetpack'] = array(
+			array( 'Upgrade Jetpack', 'manage_options', 'https://jetpack.com/redirect/?source=jetpack-wpadmin-sidebar-free-plan-upsell-menu-item&site=example.org' ),
+			array( 'Settings', 'manage_options', 'jetpack-settings', '', 'hide-if-js' ),
+			array( 'Scan', 'manage_options', 'https://wordpress.com/scan/example.org' ),
+			array( 'Akismet Anti-spam', 'manage_options', 'akismet-key-config' ),
+			array( 'Modules', 'manage_options', 'jetpack_modules' ),
+			array( 'My Jetpack', 'manage_options', 'my-jetpack', '', 'hide-if-js' ),
+		);
+
+		wpcom_sort_jetpack_submenu();
+
+		$this->assertSame(
+			array( 'My Jetpack', 'Modules', 'Akismet Anti-spam', 'Scan', 'Settings', 'Upgrade Jetpack' ),
+			array_column( $submenu['jetpack'], 0 )
+		);
+	}
+
+	/**
+	 * Tools and Settings still use the fixed-list reorder: listed slugs first, in list order and
+	 * each item once even when two slugs match it, then the rest as they were. A menu that isn't
+	 * registered is left alone.
+	 */
+	public function test_reorder_submenu_puts_listed_slugs_first() {
+		global $submenu;
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$submenu['tools.php'] = array(
+			array( 'Theme File Editor', 'manage_options', 'theme-editor.php' ),
+			array( 'Export', 'manage_options', 'export.php' ),
+			array( 'Import', 'manage_options', 'https://wordpress.com/import/' . self::$domain ),
+			array( 'Export Media Library', 'manage_options', 'export-media-files' ),
+		);
+
+		wpcom_reorder_submenu( 'tools.php', array( 'import', 'export', 'export-media-files' ) );
+		wpcom_reorder_submenu( 'missing.php', array( 'import' ) );
+
+		$this->assertSame(
+			array( 'Import', 'Export', 'Export Media Library', 'Theme File Editor' ),
+			array_column( $submenu['tools.php'], 0 )
+		);
+		$this->assertArrayNotHasKey( 'missing.php', $submenu );
+	}
+
+	/**
+	 * Platforms and Settings addresses across Jetpack releases.
 	 *
 	 * @return array
 	 */
-	public static function provide_settings_addresses() {
+	public static function provide_jetpack_menu_environments() {
+		$atomic = array( 'My Jetpack', 'Abonnés', 'Activity Log', 'Akismet Anti-spam 2', 'Backup', 'Monetize', 'Scan', 'SEO', 'Social', 'Beta Tester', 'Settings' );
+		$simple = array( 'My Jetpack', 'Abonnés', 'Activity Log', 'Akismet Anti-spam 2', 'Backup', 'Monetize', 'Podcast', 'Scan', 'SEO', 'Social', 'Traffic', 'Activity Log (hidden)', 'Beta Tester' );
+
 		return array(
-			'hash on page=jetpack'  => array( 'legacy' ),
-			'page=jetpack-settings' => array( 'own' ),
+			'Atomic legacy Settings'             => array( false, 'legacy', $atomic ),
+			'Atomic Settings'                    => array( false, 'own', $atomic ),
+			'Simple with the My Jetpack page'    => array( true, null, $simple ),
+			'Simple without the My Jetpack page' => array( true, null, array( 'Activity Log', 'Activity Log (hidden)', 'Abonnés', 'Akismet Anti-spam 2', 'Backup', 'Monetize', 'Podcast', 'Scan', 'SEO', 'Social', 'Traffic', 'Beta Tester' ), true, false ),
+			'Other host with WordPress.com menu' => array( false, 'own', $atomic, false ),
 		);
 	}
 }

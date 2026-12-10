@@ -1,9 +1,12 @@
 import type {
+	BarChartLayout,
 	BaseChartProps,
 	DataPointDate,
 	SeriesData,
 	SeriesChartLegendConfig,
 	SeriesVisibilityProps,
+	SeriesEmphasisProps,
+	CompactWhenShortProps,
 } from '../../types';
 import type { RenderTooltipParams } from '../../visx/types';
 import type { CSSProperties, ReactNode } from 'react';
@@ -18,7 +21,12 @@ export type BandHighlightSelection = {
 	height: number;
 };
 
-export interface BarChartProps extends BaseChartProps< SeriesData[] >, SeriesVisibilityProps {
+export interface BarChartProps
+	extends
+		BaseChartProps< SeriesData[] >,
+		SeriesVisibilityProps,
+		SeriesEmphasisProps,
+		CompactWhenShortProps {
 	/**
 	 * Legend configuration. Supports `collapseGroups` on top of the shared options.
 	 */
@@ -33,11 +41,18 @@ export interface BarChartProps extends BaseChartProps< SeriesData[] >, SeriesVis
 	/** CSS class for each primary bar, in addition to visx-bar. */
 	barClassName?: ( datum: DataPointDate ) => string | undefined;
 	orientation?: 'horizontal' | 'vertical';
+	/** Defaults to `grouped`. */
+	layout?: BarChartLayout;
 	withPatterns?: boolean;
 	showZeroValues?: boolean;
 	/** Highlight the active band across the plot when tooltips are enabled. */
 	withBandHighlight?: boolean;
 	/** Receive active band bounds in SVG coordinates, or null when dismissed. */
 	onBandHighlightChange?: ( selection: BandHighlightSelection | null ) => void;
+	/**
+	 * As `SeriesEmphasisProps` describes it; the stacked layout's comparison total stays while
+	 * the emphasized series has a comparison in it.
+	 */
+	emphasizedSeries?: string | null;
 	children?: ReactNode;
 }

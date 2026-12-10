@@ -1,5 +1,11 @@
 import { PRODUCT_STATUSES } from '../../../../constants';
-import { getFeatureManageUrl, getForcedReason, resolveFeatureState } from '../feature-state';
+import {
+	getFeatureManageUrl,
+	getForcedReason,
+	isProductPlanLocked,
+	offersConnect,
+	resolveFeatureState,
+} from '../feature-state';
 import { PRODUCT_MODULES } from '../mappings';
 import { getFeatureUnavailableReason, isFeatureAvailable } from '../module-availability';
 import { matchesFilter } from '../use-feature-filter';
@@ -52,6 +58,29 @@ describe( 'resolveFeatureState', () => {
 					.kind
 			).toBe( 'module' );
 		} );
+
+		// Inactive is the plugin turning off, before the modules list drops the flag.
+		it.each( [
+			[ 'active', 'active' ],
+			[ 'inactive', 'inactive' ],
+		] as const )(
+			'switches by the plugin, %s, when only that plugin forces the module on',
+			( pluginStatus, status ) => {
+				const feature = buildFeature( {
+					in_jetpack: true,
+					module: 'videopress',
+					plugin: 'jetpack-videopress',
+					plugin_status: pluginStatus,
+				} );
+				const state = resolve( feature, 'active', {
+					videopress: buildModule( { module: 'videopress', forcedOnByPlugin: true } ),
+				} );
+
+				expect( state.control ).toEqual( { kind: 'plugin', plugin: 'jetpack-videopress' } );
+				expect( state.status ).toBe( status );
+				expect( getForcedReason( state ) ).toBeNull();
+			}
+		);
 
 		it( 'offers Install for a feature only its standalone plugin provides', () => {
 			const state = resolve( buildFeature( { plugin: 'jetpack-protect' } ), 'active' );
@@ -213,6 +242,42 @@ describe( 'resolveFeatureState, for a product the module map has dropped', () =>
 		expect( resolveFeatureState( ai, 'active', undefined, aiModules, gated ).status ).toBe(
 			'inactive'
 		);
+	} );
+
+	it.each( [
+		[ 'offers Connect when the account is all AI lacks', true, true, false, 'module', true ],
+		[ 'offers no Connect when AI lacks more than the account', false, true, false, 'none', false ],
+		[ 'offers no Connect when the account is not missing', true, false, false, 'none', false ],
+		[ 'offers no Connect when a host forces AI off', true, true, 'inactive', 'none', false ],
+	] as const )( 'gated AI %s', ( _, waitingForAccount, needsAccount, override, kind, connect ) => {
+		const previousInitial = window.myJetpackInitialState;
+		window.myJetpackInitialState = {
+			myJetpackFlags: { showAiModuleToggleOnceConnected: waitingForAccount },
+		} as unknown as typeof previousInitial;
+		try {
+			const modules = {
+				ai: buildModule( {
+					module: 'ai',
+					requires_user_connection: true,
+					available: false,
+					unavailable_reason: 'Requires a connected WordPress.com account',
+					override,
+				} ),
+			};
+			const state = resolveFeatureState(
+				{ ...ai, needs_account: true },
+				'active',
+				undefined,
+				modules,
+				gated,
+				false,
+				needsAccount
+			);
+			expect( state.control.kind ).toBe( kind );
+			expect( offersConnect( state ) ).toBe( connect );
+		} finally {
+			window.myJetpackInitialState = previousInitial;
+		}
 	} );
 
 	it( 'uses the mapped module for a product the gate left alone', () => {
@@ -734,4 +799,37 @@ describe( 'account-dependent features without an active Jetpack', () => {
 			expect( state.accountNeeded ).toBe( accountNeeded );
 		}
 	);
+} );
+
+describe( 'isProductPlanLocked', () => {
+	const notSupported = buildModule( {
+		module: 'videopress',
+		available: false,
+		activated: false,
+		unavailable_reason: 'Not supported by current plan',
+	} );
+
+	it.each( [
+		[ 'a product that needs a plan', PRODUCT_STATUSES.NEEDS_PLAN, undefined, true ],
+		[ 'an off module the plan cannot run', PRODUCT_STATUSES.MODULE_DISABLED, notSupported, true ],
+		[ 'an on module the plan cannot run', PRODUCT_STATUSES.CAN_UPGRADE, notSupported, true ],
+		[ 'a free tier the plan runs', PRODUCT_STATUSES.CAN_UPGRADE, buildModule(), false ],
+		[ 'a product with no module', PRODUCT_STATUSES.CAN_UPGRADE, undefined, false ],
+		[
+			'a module the host forced off',
+			PRODUCT_STATUSES.MODULE_DISABLED,
+			{ ...notSupported, override: 'inactive' as const },
+			false,
+		],
+		[ 'an expired plan', PRODUCT_STATUSES.EXPIRED, notSupported, false ],
+		[ 'a missing account', PRODUCT_STATUSES.USER_CONNECTION_ERROR, notSupported, false ],
+	] )( 'locks %s only where a host answers', ( _name, status, $module, locked ) => {
+		const answers = [ 'https://wordpress.com/setup/plan-upgrade', '', null, undefined ];
+
+		expect(
+			answers.map( hostPurchaseUrl =>
+				isProductPlanLocked( { status, hostPurchaseUrl } as ProductCamelCase, $module )
+			)
+		).toEqual( [ locked, locked, false, false ] );
+	} );
 } );

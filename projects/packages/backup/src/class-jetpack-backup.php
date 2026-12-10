@@ -9,23 +9,24 @@
 // order to ensure that the specific version of this file always get loaded. Otherwise, Jetpack autoloader might decide
 // to load an older/newer version of the class (if, for example, both the standalone and bundled versions of the plugin
 // are installed, or in some other cases).
-namespace Automattic\Jetpack\Backup\V0005;
+namespace Automattic\Jetpack\Backup\V0006;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
-use Automattic\Jetpack\Assets;
-use Automattic\Jetpack\Backup\V0005\Initial_State as Backup_Initial_State;
+use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Config;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authentication;
 use Automattic\Jetpack\JITMS\JITM;
+use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
 use Automattic\Jetpack\My_Jetpack\Wpcom_Products;
 use Automattic\Jetpack\Status;
+use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Terms_Of_Service;
 use Automattic\Jetpack\Tracking;
 use Jetpack_Options;
@@ -33,6 +34,7 @@ use WP_Error;
 use WP_REST_Server;
 use function add_action;
 use function add_filter;
+use function admin_url;
 use function did_action;
 use function do_action;
 use function esc_url_raw;
@@ -41,7 +43,7 @@ use function is_wp_error;
 use function menu_page_url;
 use function rest_ensure_response;
 use function update_option;
-use function wp_add_inline_script;
+use function wp_doing_ajax;
 use function wp_remote_get;
 use function wp_remote_retrieve_body;
 use function wp_remote_retrieve_response_code;
@@ -100,6 +102,48 @@ class Jetpack_Backup {
 	const PROMOTED_PRODUCT_CACHE_TTL = 12 * HOUR_IN_SECONDS;
 
 	/**
+	 * Transient holding the last good `/rewind/size` answer.
+	 *
+	 * @var string
+	 */
+	const SITE_SIZE_TRANSIENT = 'jetpack_backup_site_size';
+
+	/**
+	 * Transient holding the last good `/rewind/policies` answer.
+	 *
+	 * @var string
+	 */
+	const SITE_POLICIES_TRANSIENT = 'jetpack_backup_site_policies';
+
+	/**
+	 * Transient that, while set, keeps the storage reads out of the cache.
+	 *
+	 * @var string
+	 */
+	const STORAGE_CACHE_BYPASS_TRANSIENT = 'jetpack_backup_storage_cache_bypass';
+
+	/**
+	 * Transient holding the dashboard's capabilities, kept only while they include Backup.
+	 *
+	 * @var string
+	 */
+	const CAPABILITIES_TRANSIENT = 'jetpack_backup_capabilities';
+
+	/**
+	 * How long a rewind read stays cached: the same window the dashboard already treats these reads as fresh.
+	 *
+	 * @var int
+	 */
+	const REWIND_READ_CACHE_TTL = 5 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Query arg the dashboard's checkout links return with, so the storage figures are read again.
+	 *
+	 * @var string
+	 */
+	const STORAGE_PURCHASED_ARG = 'storage_purchased';
+
+	/**
 	 * Licenses product ID.
 	 *
 	 * @var string
@@ -128,18 +172,9 @@ class Jetpack_Backup {
 	const JETPACK_BACKUP_DB_VERSION = '2';
 
 	/**
-	 * Filter name that gates the wp-build–based dashboard.
-	 *
-	 * Returning false renders the legacy React app on "Jetpack > Backup" instead of the wp-build dashboard.
+	 * The wp-build page id, which the screen ID is aliased to on the Backup page.
 	 */
-	const MODERNIZATION_FILTER = 'rsm_jetpack_ui_modernization_backup';
-
-	/**
-	 * Blog sticker that puts a site back on the legacy dashboard.
-	 *
-	 * Atomic sees it only if it is on WordPress.com's `atomic_site_stickers()` allowlist.
-	 */
-	const LEGACY_DASHBOARD_STICKER = 'use-backup-legacy-dashboard';
+	const WP_BUILD_PAGE_ID = 'jetpack-backup-dashboard';
 
 	/**
 	 * Rewind state read from WordPress.com, memoized for the request.
@@ -181,10 +216,16 @@ class Jetpack_Backup {
 		$options = array_merge( self::DEFAULT_INIT_OPTIONS, $options );
 
 		add_action( 'rest_api_init', array( __CLASS__, 'register_rest_routes' ) );
-		add_action( 'rest_api_init', array( \Automattic\Jetpack\Backup\V0005\REST\Rest_Controller::class, 'register_routes' ) );
+		add_action( 'rest_api_init', array( \Automattic\Jetpack\Backup\V0006\REST\Rest_Controller::class, 'register_routes' ) );
+		add_filter( 'jetpack_activity_log_restore_url_template', array( __CLASS__, 'activity_log_restore_url_template' ) );
+		add_filter( 'jetpack_activity_log_backup_url_template', array( __CLASS__, 'activity_log_backup_url_template' ) );
 
 		add_action( 'admin_menu', array( __CLASS__, 'maybe_load_wp_build' ), 1 );
 		add_action( 'admin_menu', array( __CLASS__, 'add_wp_admin_submenu' ), 1 ); // Akismet uses 4, so we need to use 1 to ensure both menus are added when only they exist.
+
+		if ( class_exists( Admin_Shell::class ) ) {
+			add_filter( 'jetpack_admin_shell_members', array( __CLASS__, 'add_admin_shell_member' ) );
+		}
 
 		if ( $options['manage_connection'] ) {
 			self::init_standalone_connection();
@@ -242,14 +283,11 @@ class Jetpack_Backup {
 	 * The page to be added to submenu
 	 */
 	public static function add_wp_admin_submenu() {
-		$wp_build_active = self::is_wp_build_dashboard_active();
-		$callback        = $wp_build_active
+		$callback = self::is_wp_build_dashboard_active()
 			? 'jetpack_backup_jetpack_backup_dashboard_wp_admin_render_page'
-			: array( __CLASS__, 'plugin_settings_page' );
+			: array( __CLASS__, 'render_missing_build_notice' );
 
-		// The page title's relabel rides the modernized dashboard rather than the filter alone,
-		// so a fallback to the legacy page also falls back to the legacy title.
-		$page_title = $wp_build_active ? 'Jetpack VaultPress Backup' : 'Jetpack Backup';
+		$page_title = 'Jetpack VaultPress Backup';
 		$menu_title = 'Backup'; // Product name, do not translate.
 
 		$page_suffix = Admin_Menu::add_menu(
@@ -276,16 +314,69 @@ class Jetpack_Backup {
 	public static function admin_init() {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_scripts' ) );
 
-		if ( self::is_wp_build_dashboard_active() ) {
-			// Notices reflow the dual-pane layout, so clear them but keep our own.
-			// An older jetpack-jitm may predate the helper; the fallback costs the JITM.
-			if ( method_exists( JITM::class, 'suppress_foreign_admin_notices' ) ) {
-				JITM::suppress_foreign_admin_notices();
-			} else {
-				remove_all_actions( 'admin_notices' );
-				remove_all_actions( 'all_admin_notices' );
-			}
+		// Only bypasses a cache, so it needs no nonce.
+		if ( isset( $_GET[ self::STORAGE_PURCHASED_ARG ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			self::clear_storage_cache();
+			// A purchase can take a moment to reach `/rewind/policies`, so a read made right after checkout is not kept.
+			set_transient( self::STORAGE_CACHE_BYPASS_TRANSIENT, 1, self::REWIND_READ_CACHE_TTL );
 		}
+
+		// Notices reflow the dual-pane layout, so clear them but keep our own.
+		// An older jetpack-jitm may predate the helper; the fallback costs the JITM.
+		if ( method_exists( JITM::class, 'suppress_foreign_admin_notices' ) ) {
+			JITM::suppress_foreign_admin_notices();
+		} else {
+			remove_all_actions( 'admin_notices' );
+			remove_all_actions( 'all_admin_notices' );
+		}
+	}
+
+	/**
+	 * Register Backup with the admin shell, which switches between Jetpack dashboards without a page load.
+	 *
+	 * Skipped when the wp-build output is missing, since the page then renders a notice instead.
+	 *
+	 * @since 5.2.5
+	 *
+	 * @param array $members Shell members keyed by admin page slug.
+	 * @return array
+	 */
+	public static function add_admin_shell_member( $members ) {
+		if (
+			( new Host() )->is_wpcom_simple()
+			|| ! file_exists( dirname( __DIR__ ) . '/build/build.php' )
+		) {
+			return $members;
+		}
+
+		$members[ self::JETPACK_BACKUP_SLUG ] = array(
+			'build_prefix' => 'jetpack_backup',
+			'build_page'   => self::WP_BUILD_PAGE_ID,
+			'init_modules' => array( '@jetpack-backup/init' ),
+			// "Backup" is a product name, do not translate.
+			'title'        => 'Backup',
+			'header'       => array(
+				'title'    => 'VaultPress Backup',
+				'subtitle' => __( 'Save changes and restore quickly with one-click recovery.', 'jetpack-backup-pkg' ),
+			),
+			'capability'   => 'manage_options',
+			'handles'      => array( 'jetpack-script-data', 'jp-tracks-functions', 'wp-jp-i18n-loader' ),
+			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
+		);
+		return $members;
+	}
+
+	/**
+	 * Ready the Backup routes and page data while another dashboard's page is open, without the screen ID alias.
+	 *
+	 * @since 5.2.5
+	 *
+	 * @return void
+	 */
+	public static function load_as_admin_shell_guest() {
+		self::load_wp_build();
+		add_action( 'admin_print_scripts', array( __CLASS__, 'render_connection_initial_state' ), 1 );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_scripts' ) );
 	}
 
 	/**
@@ -315,64 +406,33 @@ class Jetpack_Backup {
 	 * Enqueue plugin admin scripts and styles.
 	 */
 	public static function enqueue_admin_scripts() {
-		// This callback is registered via `load-{$page_suffix}` in `add_wp_admin_submenu()`,
-		// so it only fires on the Backup admin page — no need to re-check the page here.
-		if ( self::is_wp_build_dashboard_active() ) {
-			// The i18n loader is registered on every admin page by jetpack-assets but
-			// only enqueued when depended on; the esbuild bundles don't pull it in.
-			// Enqueue it here, before the early return, so the wp-build dashboard's
-			// init module can download its JS translation catalogs.
-			if ( wp_script_is( 'wp-jp-i18n-loader', 'registered' ) ) {
-				wp_enqueue_script( 'wp-jp-i18n-loader' );
-			}
+		// Hooked only for the Backup page: via `load-{$page_suffix}` in `add_wp_admin_submenu()`,
+		// or by the admin shell's guest load, so there's no need to re-check the page here.
 
-			// The esbuild bundles don't declare the Tracks client as a dependency
-			// either, so it never reaches the page on its own.
-			if ( self::can_use_analytics() ) {
-				Tracking::register_tracks_functions_scripts( true );
-			}
-
-			// wp-build manages its own enqueue pipeline. The legacy script and
-			// its initial state are skipped for the wp-build dashboard.
-			return;
+		// The i18n loader is registered on every admin page by jetpack-assets but
+		// only enqueued when depended on; the esbuild bundles don't pull it in.
+		// Enqueue it here so the wp-build dashboard's init module can download
+		// its JS translation catalogs.
+		if ( wp_script_is( 'wp-jp-i18n-loader', 'registered' ) ) {
+			wp_enqueue_script( 'wp-jp-i18n-loader' );
 		}
 
-		Assets::register_script(
-			'jetpack-backup',
-			'../build/index.js',
-			__FILE__,
-			array(
-				'in_footer'  => true,
-				'textdomain' => 'jetpack-backup-pkg',
-			)
-		);
-		Assets::enqueue_script( 'jetpack-backup' );
-		// Initial JS state including JP Connection data.
-		wp_add_inline_script( 'jetpack-backup', self::get_initial_state(), 'before' );
-		Connection_Initial_State::render_script( 'jetpack-backup' );
-
-		// Load script for analytics.
+		// The esbuild bundles don't declare the Tracks client as a dependency
+		// either, so it never reaches the page on its own.
 		if ( self::can_use_analytics() ) {
 			Tracking::register_tracks_functions_scripts( true );
 		}
 	}
 
 	/**
-	 * Main plugin settings page.
+	 * Render a notice in place of the dashboard when the wp-build output is missing.
 	 */
-	public static function plugin_settings_page() {
+	public static function render_missing_build_notice() {
 		?>
-			<div id="jetpack-backup-root"></div>
+		<div class="wrap">
+			<div class="notice notice-error"><p><?php esc_html_e( 'The Backup dashboard files are missing. Reinstall the plugin to fix this.', 'jetpack-backup-pkg' ); ?></p></div>
+		</div>
 		<?php
-	}
-
-	/**
-	 * Return the rendered initial state JavaScript code.
-	 *
-	 * @return string
-	 */
-	private static function get_initial_state() {
-		return ( new Backup_Initial_State() )->render();
 	}
 
 	/**
@@ -391,28 +451,6 @@ class Jetpack_Backup {
 			)
 		);
 
-		// Get site backup/scan/anti-spam capabilities.
-		register_rest_route(
-			'jetpack/v4',
-			'/backup-capabilities',
-			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => __CLASS__ . '::get_backup_capabilities',
-				'permission_callback' => __CLASS__ . '::backups_permissions_callback',
-			)
-		);
-
-		// Get whether the site has a backup plan
-		register_rest_route(
-			'jetpack/v4',
-			'/has-backup-plan',
-			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => __CLASS__ . '::get_backup_plan_state',
-				'permission_callback' => __CLASS__ . '::backups_permissions_callback',
-			)
-		);
-
 		// Get site rewind data.
 		register_rest_route(
 			'jetpack/v4',
@@ -420,19 +458,6 @@ class Jetpack_Backup {
 			array(
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => __CLASS__ . '::get_recent_restores',
-				'permission_callback' => __CLASS__ . '::backups_permissions_callback',
-			)
-		);
-
-		// Get information on site products.
-		// Backup plugin version of /site/purchases from JP plugin.
-		// Revert once this route and MyPlan component are extracted to a common package.
-		register_rest_route(
-			'jetpack/v4',
-			'/site/current-purchases',
-			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => __CLASS__ . '::get_site_current_purchases',
 				'permission_callback' => __CLASS__ . '::backups_permissions_callback',
 			)
 		);
@@ -447,34 +472,6 @@ class Jetpack_Backup {
 					'permission_callback' => __CLASS__ . '::backups_permissions_callback',
 				)
 			);
-
-		// Get and set value of dismissed_backup_review_request option
-		register_rest_route(
-			'jetpack/v4',
-			'/site/dismissed-review-request',
-			array(
-				'methods'             => WP_REST_Server::EDITABLE,
-				'callback'            => __CLASS__ . '::manage_dismissed_backup_review_request',
-				'permission_callback' => __CLASS__ . '::backups_permissions_callback',
-				'args'                => array(
-					'option_name'    => array(
-						'required' => true,
-						'type'     => 'string',
-						// The two names `Jetpack_Options` recognises. Anything else
-						// falls through its allowlist to a `trigger_error()` and is
-						// stored nowhere, so an unlisted reason would dismiss
-						// nothing while answering as though it had — and on a site
-						// with `display_errors` on, the warning is printed ahead of
-						// the JSON and the response no longer parses.
-						'enum'     => array( 'restore', 'backups' ),
-					),
-					'should_dismiss' => array(
-						'required' => true,
-						'type'     => 'boolean',
-					),
-				),
-			)
-		);
 
 		// Get site size
 		register_rest_route(
@@ -543,15 +540,41 @@ class Jetpack_Backup {
 	}
 
 	/**
-	 * The backup calls should only occur from a signed in admin user
+	 * The backup calls should only occur from a signed in admin user, outside offline mode
 	 *
 	 * @access public
 	 * @static
 	 *
-	 * @return true|WP_Error
+	 * @return bool|WP_Error
 	 */
 	public static function backups_permissions_callback() {
-		return current_user_can( 'manage_options' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return false;
+		}
+
+		return self::get_offline_mode_error() ?? true;
+	}
+
+	/**
+	 * The error the dashboard's routes and abilities answer with while Jetpack is in offline mode.
+	 *
+	 * A local copy of a live site keeps its tokens, and offline mode drops the identity-crisis
+	 * check, so WordPress.com would act on the live site's backups.
+	 *
+	 * @since 5.2.0
+	 *
+	 * @return WP_Error|null Null outside offline mode.
+	 */
+	public static function get_offline_mode_error() {
+		if ( ! ( new Status() )->is_offline_mode() ) {
+			return null;
+		}
+
+		return new WP_Error(
+			'offline_mode',
+			__( 'Backup is unavailable in Offline Mode.', 'jetpack-backup-pkg' ),
+			array( 'status' => 403 )
+		);
 	}
 
 	/**
@@ -680,36 +703,6 @@ class Jetpack_Backup {
 		$state = static::get_backup_plan_state();
 
 		return ! is_wp_error( $state ) && $state;
-	}
-
-	/**
-	 * Get an array of backup/scan/anti-spam site capabilities
-	 *
-	 * @access public
-	 * @static
-	 *
-	 * @return \WP_REST_Response|WP_Error The site capabilities, or a WP_Error if WordPress.com could not be reached.
-	 */
-	public static function get_backup_capabilities() {
-		$blog_id = Jetpack_Options::get_option( 'id' );
-
-		$response = Client::wpcom_json_api_request_as_user(
-			'/sites/' . $blog_id . '/rewind/capabilities',
-			'v2',
-			array(),
-			null,
-			'wpcom'
-		);
-
-		$response_code = (int) wp_remote_retrieve_response_code( $response );
-
-		if ( 200 !== $response_code ) {
-			return self::get_failed_fetch_error( $response );
-		}
-
-		return rest_ensure_response(
-			json_decode( $response['body'], true )
-		);
 	}
 
 	/**
@@ -901,77 +894,12 @@ class Jetpack_Backup {
 	}
 
 	/**
-	 * Returns the result of `/upgrades` endpoint call.
-	 *
-	 * @return \WP_REST_Response|WP_Error The site purchases, or a WP_Error if WordPress.com could not be reached.
-	 */
-	public static function get_site_current_purchases() {
-
-		$request  = sprintf( '/upgrades?site=%d', Jetpack_Options::get_option( 'id' ) );
-		$response = Client::wpcom_json_api_request_as_blog( $request, '1.2' );
-
-		// Bail if there was an error or malformed response.
-		if ( is_wp_error( $response ) || ! is_array( $response ) || ! isset( $response['body'] ) ) {
-			return self::get_failed_fetch_error( $response );
-		}
-
-		$response_code = (int) wp_remote_retrieve_response_code( $response );
-
-		if ( 200 !== $response_code ) {
-			return self::get_failed_fetch_error( $response );
-		}
-
-		return rest_ensure_response(
-			json_decode( $response['body'], true )
-		);
-	}
-
-	/**
-	 * Set value of the dismissed_backup_review_request Jetack option.
-	 * Get value if should_dismiss is false
-	 *
-	 * @access public
-	 * @static
-	 * @param array $request arguments should_dismiss and option_name.
-	 * @return bool value of option if value is requested | updated or not if value is updated.
-	 */
-	public static function manage_dismissed_backup_review_request( $request ) {
-
-		if ( ! $request['should_dismiss'] ) {
-
-			return rest_ensure_response(
-				Jetpack_Options::get_option( 'dismissed_backup_review_' . $request['option_name'] )
-			);
-		}
-
-		return Jetpack_Options::update_option( 'dismissed_backup_review_' . $request['option_name'], true );
-	}
-
-	/**
 	 * Get site storage size
 	 *
 	 * @return \WP_REST_Response|WP_Error The site storage size, or a WP_Error if WordPress.com could not be reached.
 	 */
 	public static function get_site_backup_size() {
-		$blog_id = Jetpack_Options::get_option( 'id' );
-
-		$response = Client::wpcom_json_api_request_as_user(
-			'/sites/' . $blog_id . '/rewind/size?force=wpcom',
-			'v2',
-			array(),
-			null,
-			'wpcom'
-		);
-
-		$response_code = (int) wp_remote_retrieve_response_code( $response );
-
-		if ( 200 !== $response_code ) {
-			return self::get_failed_fetch_error( $response );
-		}
-
-		return rest_ensure_response(
-			json_decode( $response['body'], true )
-		);
+		return self::get_cached_rewind_read( 'size', self::SITE_SIZE_TRANSIENT );
 	}
 
 	/**
@@ -980,10 +908,40 @@ class Jetpack_Backup {
 	 * @return \WP_REST_Response|WP_Error The site storage policies, or a WP_Error if WordPress.com could not be reached.
 	 */
 	public static function get_site_backup_policies() {
+		return self::get_cached_rewind_read( 'policies', self::SITE_POLICIES_TRANSIENT );
+	}
+
+	/**
+	 * Forget the cached storage figures, after anything that changes them.
+	 *
+	 * @since 5.3.0
+	 *
+	 * @return void
+	 */
+	public static function clear_storage_cache() {
+		delete_transient( self::SITE_SIZE_TRANSIENT );
+		delete_transient( self::SITE_POLICIES_TRANSIENT );
+	}
+
+	/**
+	 * Read a `/rewind/<endpoint>` route as the user, answering from a transient while one is warm.
+	 *
+	 * @param string $endpoint  The route under `/sites/<id>/rewind/`.
+	 * @param string $transient The transient that holds a good answer.
+	 * @return \WP_REST_Response|WP_Error The decoded answer, or a WP_Error if WordPress.com could not be reached.
+	 */
+	private static function get_cached_rewind_read( $endpoint, $transient ) {
+		$use_cache = false === get_transient( self::STORAGE_CACHE_BYPASS_TRANSIENT );
+		$cached    = $use_cache ? get_transient( $transient ) : false;
+
+		if ( is_array( $cached ) ) {
+			return rest_ensure_response( $cached );
+		}
+
 		$blog_id = Jetpack_Options::get_option( 'id' );
 
 		$response = Client::wpcom_json_api_request_as_user(
-			'/sites/' . $blog_id . '/rewind/policies?force=wpcom',
+			'/sites/' . $blog_id . '/rewind/' . $endpoint . '?force=wpcom',
 			'v2',
 			array(),
 			null,
@@ -996,9 +954,14 @@ class Jetpack_Backup {
 			return self::get_failed_fetch_error( $response );
 		}
 
-		return rest_ensure_response(
-			json_decode( $response['body'], true )
-		);
+		$body = json_decode( $response['body'], true );
+
+		// `ok: false` is WordPress.com failing to measure; caching it would hide the figures once it recovers.
+		if ( $use_cache && is_array( $body ) && false !== ( $body['ok'] ?? true ) ) {
+			set_transient( $transient, $body, self::REWIND_READ_CACHE_TTL );
+		}
+
+		return rest_ensure_response( $body );
 	}
 
 	/**
@@ -1154,38 +1117,26 @@ class Jetpack_Backup {
 	}
 
 	/**
-	 * Load wp-build when modernization is enabled on the Backup admin page.
+	 * Load wp-build on the Backup admin page.
 	 *
 	 * @return void
 	 */
 	public static function maybe_load_wp_build() {
-		if ( ! self::is_modernized() || ! self::is_backup_admin_request() ) {
+		if ( ! self::is_backup_admin_request() ) {
 			return;
 		}
 
 		self::load_wp_build_with_screen_alias();
 
-		// wp-build registers standalone modules (e.g. the init module) on
-		// wp_default_scripts, which has already fired by admin_menu. Register them
-		// directly so the init module makes it into the import map.
-		if ( function_exists( 'jetpack_backup_register_script_modules' ) ) {
-			jetpack_backup_register_script_modules(); // @phan-suppress-current-line PhanUndeclaredFunction -- Checked with function_exists(); defined in the generated build/modules.php, which Phan excludes.
-		}
-
 		add_action( 'admin_print_scripts', array( __CLASS__, 'render_connection_initial_state' ), 1 );
 	}
 
 	/**
-	 * Emit `window.JP_CONNECTION_INITIAL_STATE` inline on the modernized
-	 * Backup admin page.
+	 * Emit `window.JP_CONNECTION_INITIAL_STATE` inline on the Backup admin page.
 	 *
-	 * The modernized enqueue path short-circuits before the legacy
-	 * `Connection_Initial_State::render_script()` call, so without this
-	 * the React `<Gates>` component never sees the connection state and
-	 * sits on its loading skeleton forever. We emit the same JS payload
-	 * the legacy path emits, just outside of a registered script handle
-	 * (wp-build's handles aren't reliable here, and the global is
-	 * page-scoped — any tag setting it works).
+	 * Without it the React `<Gates>` component never sees the connection state and
+	 * sits on its loading skeleton forever. The tag is not tied to a registered script
+	 * handle (wp-build's handles aren't reliable here); the global is page-scoped.
 	 *
 	 * @return void
 	 */
@@ -1195,7 +1146,14 @@ class Jetpack_Backup {
 			. '</script>';
 
 		echo '<script id="jetpack-backup-dashboard-state">window.JPBACKUP_DASHBOARD_STATE='
-			. wp_json_encode( array( 'activityLogUrl' => self::get_activity_log_url() ), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode() with JSON_HEX_* flags is safe in a script tag.
+			. wp_json_encode(
+				array(
+					'activityLogUrl'        => self::get_activity_log_url(),
+					'knownThreatsAvailable' => \Automattic\Jetpack\Backup\V0006\REST\Restore_Bridge::known_threats_available(),
+					'addLicense'            => self::is_add_license_screen_enabled(),
+				),
+				JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+			) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode() with JSON_HEX_* flags is safe in a script tag.
 			. ';</script>';
 	}
 
@@ -1208,15 +1166,30 @@ class Jetpack_Backup {
 	 * @return string|null
 	 */
 	public static function get_activity_log_url() {
+		// No admin menu here: see Admin_Shell::guest_assets().
+		if ( wp_doing_ajax() ) {
+			return self::activity_log_page_will_register() ? admin_url( 'admin.php?page=jetpack-activity-log' ) : null;
+		}
+
 		$url = menu_page_url( 'jetpack-activity-log', false );
 		return $url ? $url : null;
 	}
 
 	/**
+	 * Whether the Activity Log page registers for this user, for requests that never build the menu.
+	 *
+	 * @return bool
+	 */
+	private static function activity_log_page_will_register() {
+		return did_action( 'jetpack_activity_log_initialized' )
+			&& class_exists( 'Automattic\Jetpack\Activity_Log\Jetpack_Activity_Log' )
+			&& \Automattic\Jetpack\Activity_Log\Jetpack_Activity_Log::is_available();
+	}
+
+	/**
 	 * Load the wp-build entry file and register its polyfills.
 	 *
-	 * Only called on `?page=jetpack-backup` admin requests when `is_modernized()`
-	 * is true. Keeps wp-build off every other request.
+	 * Only called on `?page=jetpack-backup` admin requests. Keeps wp-build off every other request.
 	 *
 	 * @return void
 	 */
@@ -1229,11 +1202,25 @@ class Jetpack_Backup {
 
 		require_once $build_index;
 
+		// wp-build registers standalone modules (e.g. the init module) on
+		// wp_default_scripts, which has already fired by admin_menu. Register them
+		// directly so the init module makes it into the import map.
+		if ( function_exists( 'jetpack_backup_register_script_modules' ) ) {
+			jetpack_backup_register_script_modules(); // @phan-suppress-current-line PhanUndeclaredFunction -- Checked with function_exists(); defined in the generated build/modules.php, which Phan excludes.
+		}
+
 		\Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills::register(
 			'jetpack-backup',
 			array_merge(
 				\Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills::SCRIPT_HANDLES,
 				\Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills::MODULE_IDS
+			),
+			null,
+			array(
+				array(
+					'prefix' => 'jetpack_backup',
+					'slug'   => 'jetpack-backup-dashboard',
+				),
 			)
 		);
 	}
@@ -1270,8 +1257,7 @@ class Jetpack_Backup {
 	 * menu slug stays `jetpack-backup`, so we mutate the screen object in place
 	 * to make the check pass without changing the user-facing URL.
 	 *
-	 * Hooked only when modernization is on AND we're on the Backup admin page,
-	 * so this never affects any other request.
+	 * Hooked only on the Backup admin page, so this never affects any other request.
 	 *
 	 * @since 5.0.4 Takes no argument; hooked on `admin_enqueue_scripts`.
 	 *
@@ -1284,7 +1270,7 @@ class Jetpack_Backup {
 		}
 
 		self::$wp_build_original_screen_id = $screen->id;
-		$screen->id                        = 'jetpack-backup-dashboard';
+		$screen->id                        = self::WP_BUILD_PAGE_ID;
 	}
 
 	/**
@@ -1305,26 +1291,41 @@ class Jetpack_Backup {
 	}
 
 	/**
-	 * Returns the modernization filter's value, which defaults to true unless the site has the legacy dashboard sticker.
+	 * Sends the Activity Log's "Restore backup" to this dashboard's restore screen.
 	 *
-	 * @since 4.3.14 Changed from private to public; the REST bridges gate their route registration on it.
-	 * @since $$next-version$$ Defaults to true.
-	 *
-	 * @return bool
+	 * @return string
 	 */
-	public static function is_modernized() {
-		$has_legacy_sticker = function_exists( 'wpcomsh_is_site_sticker_active' ) && wpcomsh_is_site_sticker_active( self::LEGACY_DASHBOARD_STICKER );
-
-		return (bool) apply_filters( self::MODERNIZATION_FILTER, ! $has_legacy_sticker );
+	public static function activity_log_restore_url_template() {
+		return admin_url( 'admin.php?page=' . self::JETPACK_BACKUP_SLUG . '&p=%2Frestore%2F{rewindId}' );
 	}
 
 	/**
-	 * Returns true when `is_modernized()` is true AND the wp-build dashboard loaded.
+	 * Sends the Activity Log's links to a backup to this dashboard's Overview, with that backup selected.
+	 *
+	 * The router reads search values as JSON, so the rewind id is quoted to stay a string.
+	 *
+	 * @return string
+	 */
+	public static function activity_log_backup_url_template() {
+		return admin_url( 'admin.php?page=' . self::JETPACK_BACKUP_SLUG . '&p=%2F%3Fselected%3D%2522{rewindId}%2522' );
+	}
+
+	/**
+	 * Whether My Jetpack's add-license screen is available, which offline mode turns off.
+	 *
+	 * @since 5.3.0
+	 *
+	 * @return bool
+	 */
+	public static function is_add_license_screen_enabled() {
+		return class_exists( My_Jetpack_Initializer::class ) && My_Jetpack_Initializer::is_licensing_ui_enabled();
+	}
+
+	/**
+	 * Returns true when the wp-build dashboard loaded.
 	 *
 	 * `build/` is gitignored, so the render function is absent in any unbuilt checkout
-	 * and in any release whose wp-build step failed. Every consumer of the modernized
-	 * surface has to agree on this, or the menu falls back to the legacy page while the
-	 * enqueue path skips the legacy script — an empty div with no JS.
+	 * and in any release whose wp-build step failed.
 	 *
 	 * Only meaningful once `maybe_load_wp_build()` has run. It is hooked on `admin_menu`
 	 * at the same priority as `add_wp_admin_submenu()`, so registration order — not
@@ -1333,7 +1334,7 @@ class Jetpack_Backup {
 	 * @return bool
 	 */
 	private static function is_wp_build_dashboard_active() {
-		return self::is_modernized() && function_exists( 'jetpack_backup_jetpack_backup_dashboard_wp_admin_render_page' );
+		return function_exists( 'jetpack_backup_jetpack_backup_dashboard_wp_admin_render_page' );
 	}
 
 	/**

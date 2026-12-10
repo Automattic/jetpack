@@ -5,10 +5,94 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.91.3] - 2026-12-10
+### Changed
+- Update dependencies. [#56025]
+
+## [0.91.2] - 2026-12-09
+### Security
+- Scheduled shares: Check that the user can share to the connection before editing or deleting a scheduled share.
+
+## [0.91.1] - 2026-12-07
+### Fixed
+- Check media with no recorded file size against each network's limits, instead of asking to upload it again. [#55831]
+
+## [0.91.0] - 2026-12-04
+### Added
+- Abilities: Add Jetpack Social abilities to list a post's share history and the site's scheduled shares. [#55706]
+
+### Changed
+- Abilities: write ability and schema descriptions as plain English for agents, and keep only labels translated. [#55611]
+- Update package dependencies. [#55595] [#55619] [#55621] [#55736]
+
+### Fixed
+- Abilities: Share the post when the share-post ability is called with no connections to skip. [#55572]
+- Fix a false "File too big" warning that disabled sharing when media had no recorded file size or a generated image was attached. [#55830]
+- Keep untouched share messages in sync with message templates, and add a link to reset an edited message to its template. [#55755]
+- Show the Classic editor custom message placeholder as an example when connection templates apply. [#55825]
+- Use connection templates when the Classic editor's custom share message is left empty. [#55751]
+
+## [0.90.1] - 2026-11-30
+### Changed
+- Admin shell: Decide whether the dashboard joins the shell with the same check that registers its page. [#55310]
+- Admin shell: Pass the dashboard page data through the shell member `data` key. [#55309]
+
+## [0.90.0] - 2026-11-23
+### Added
+- Social: Add abilities to list connections, share a published post and delete a connection. [#54547]
+
+### Changed
+- Abilities: Mark abilities as public with the `meta.public` flag. [#55104]
+- Abilities: Register the Jetpack Social abilities by default when sharing is on, and leave their output shape and the other abilities out of their descriptions. [#53563]
+- Admin shell: Let Social join the shell on WordPress.com Simple sites too. [#55084]
+- Admin shell: Record one tab view, not two, when the shell reopens Social at another tab. [#55089]
+- Admin shell: Record the tab view again when the shell shows the Social page again. [#55078]
+- Dashboard: Load the media library when the default image picker opens it, instead of on every page load. [#55123]
+- Update dependencies. [#55058]
+
+## [0.89.0] - 2026-11-16
+### Added
+- Admin shell: Join the admin shell, loading the dashboard's page data from a new REST endpoint when it opens from another Jetpack dashboard, so switching between dashboards skips the page load when the admin shell flag is on. [#54821]
+- Block editor: Add a "Social preview" item to the Preview dropdown that opens the link preview. [#54636]
+
+### Changed
+- Admin shell: Declare the page title and subtitle shown while the dashboard opens, when the admin shell flag is on. [#54945]
+- Replace the deprecated ResponsiveWrapper component in the media picker. [#54743]
+- Social Image Generator: Allow WebP background images. [#54733]
+- Update package dependencies. [#54703]
+
+### Fixed
+- Fix the missing icon on the remove button of the default image picker. [#54743]
+
+## [0.88.10] - 2026-11-09
+### Changed
+- Connections list: Use the design system switch for the connection toggles. [#54512]
+- Sharing activity: Use the design system tooltip for share times. [#54512]
+- Update package dependencies. [#54391] [#54512]
+
+## [0.88.9] - 2026-11-02
+### Changed
+- Overview: Replace the traffic chart's date range dropdown with a menu button. [#54203]
+- Update package dependencies. [#53869]
+
+### Fixed
+- Prevent PHP errors by limiting direct access to files. [#54244]
+- Sharing activity: Focus Cancel first in the Delete confirmation for a scheduled share, so pressing Enter no longer deletes it. [#54408]
+
+## [0.88.8] - 2026-10-28
+### Changed
+- Update package dependencies. [#54118]
+
+## [0.88.7] - 2026-10-26
+### Changed
+- Update package dependencies. [#53951]
+
+### Fixed
+- Social: Explain why connecting the site failed instead of always showing a generic error. [#53289]
+
 ## [0.88.6] - 2026-10-19
 ### Changed
-- Update package dependencies. [#53004]
-- Update package dependencies. [#53806]
+- Update package dependencies. [#53004] [#53806]
 
 ## [0.88.5] - 2026-10-14
 ### Changed
@@ -416,7 +500,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.73.1] - 2026-03-02
 ### Changed
-- Update dependencies. [#46383]
+- Update dependencies.
 
 ## [0.73.0] - 2026-02-26
 ### Added
@@ -562,7 +646,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.67.6] - 2025-11-24
 ### Changed
-- Update dependencies. [#45745]
+- Update dependencies.
 
 ## [0.67.5] - 2025-11-21
 ### Fixed
@@ -570,11 +654,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.67.4] - 2025-11-19
 ### Changed
-- Update dependencies. [#45745]
+- Update dependencies.
 
 ## [0.67.3] - 2025-11-18
 ### Changed
-- Update dependencies. [#45745]
+- Update dependencies.
 
 ## [0.67.2] - 2025-11-17
 ### Changed
@@ -591,7 +675,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.66.19] - 2025-10-27
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.66.18] - 2025-10-20
 ### Fixed
@@ -599,7 +683,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.66.17] - 2025-10-10
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.66.16] - 2025-10-06
 ### Changed
@@ -607,11 +691,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.66.15] - 2025-09-29
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.66.14] - 2025-09-22
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.66.13] - 2025-09-19
 ### Changed
@@ -638,7 +722,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.66.8] - 2025-08-18
 ### Changed
-- Update dependencies. [#44736]
+- Update dependencies.
 
 ## [0.66.7] - 2025-08-14
 ### Changed
@@ -688,11 +772,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.65.7] - 2025-06-30
 ### Changed
-- Update dependencies. [#44061]
+- Update dependencies.
 
 ## [0.65.6] - 2025-06-24
 ### Changed
-- Update dependencies. [#44061]
+- Update dependencies.
 
 ## [0.65.5] - 2025-06-23
 ### Changed
@@ -701,7 +785,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.65.4] - 2025-06-16
 ### Changed
-- Update dependencies. [#42943]
+- Update dependencies.
 
 ## [0.65.3] - 2025-06-05
 ### Changed
@@ -1718,6 +1802,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Update package.json metadata.
 
+[0.91.3]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.2...v0.91.3
+[0.91.2]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.1...v0.91.2
+[0.91.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.0...v0.91.1
+[0.91.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.90.1...v0.91.0
+[0.90.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.90.0...v0.90.1
+[0.90.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.89.0...v0.90.0
+[0.89.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.10...v0.89.0
+[0.88.10]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.9...v0.88.10
+[0.88.9]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.8...v0.88.9
+[0.88.8]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.7...v0.88.8
+[0.88.7]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.6...v0.88.7
 [0.88.6]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.5...v0.88.6
 [0.88.5]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.4...v0.88.5
 [0.88.4]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.3...v0.88.4

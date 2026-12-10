@@ -46,7 +46,12 @@ function PaymentStatus() {
 		isError,
 		error,
 		refetch,
-	} = useReportOrders( { ...reportParams, filters: PAYMENT_STATUS_FILTERS } );
+	} = useReportOrders( {
+		...reportParams,
+		// An unpaid order has no payment date, so only the creation date places it in the period.
+		date_type: 'created',
+		filters: PAYMENT_STATUS_FILTERS,
+	} );
 	const summary = primary.data?.summary;
 	const previous = comparison.data?.summary;
 
@@ -72,7 +77,6 @@ function PaymentStatus() {
 	return (
 		<Donut
 			segments={ segments }
-			chartTitle={ __( 'Payment status', 'jetpack-woocommerce-stats-pkg' ) }
 			status={ {
 				isLoading,
 				isFetching,
