@@ -1,11 +1,7 @@
 /**
- * AI Features view — per-feature toggles for Jetpack AI, grouped by area
- * (Content, Media, SEO, Search) inside a single card per the AI-Settings
- * design. The card carries no heading of its own: the tab names it.
- *
- * Each feature has its own on/off switch, backed by the feature-settings
- * endpoint. A disabled feature must genuinely stop loading (its assets are
- * not enqueued), not just disappear from view.
+ * AI Features card: per-feature toggles for Jetpack AI, grouped by area in one card. It has no
+ * heading of its own, so the group headings are h3s under the section's h2. A disabled feature
+ * must stop loading its assets, not just disappear from view.
  */
 
 import { getRedirectUrl } from '@automattic/jetpack-components';
@@ -201,7 +197,7 @@ function FeatureRow( {
 }
 
 /**
- * AI Features view component.
+ * AI Features card component.
  *
  * @param {object}   props                 - Component props.
  * @param {object}   props.settings        - Full settings shape from the feature-settings endpoint.
@@ -308,7 +304,8 @@ export default function AiFeatures( {
 										render={ <section aria-labelledby={ titleId } /> }
 									>
 										<div className="jetpack-ai-features__section-header">
-											<Text variant="heading-lg" render={ <h2 id={ titleId } /> }>
+											{ /* A step under the section's heading-lg h2. */ }
+											<Text variant="heading-md" render={ <h3 id={ titleId } /> }>
 												{ section.title }
 											</Text>
 											{ isConnected &&
