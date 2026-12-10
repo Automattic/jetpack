@@ -7,11 +7,33 @@
  * @package automattic/jetpack-mu-wpcom
  */
 
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Free_Domain_Upsell_Experiment;
 use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Status;
+
+/**
+ * Enables the v3 notifications panel on Atomic sites.
+ *
+ * @param WP_Admin_Bar $wp_admin_bar The admin bar.
+ */
+function jetpack_mu_wpcom_enable_notifications_v3( $wp_admin_bar ) {
+	if ( ! Constants::is_true( 'IS_ATOMIC' ) ) {
+		return;
+	}
+
+	$notes = $wp_admin_bar->get_node( 'notes' );
+	if ( ! $notes || empty( $notes->meta['html'] ) ) {
+		return;
+	}
+
+	$notes->meta['html'] = str_replace( 'id="wpnt-notes-panel2"', 'id="wpnt-notes-panel3"', $notes->meta['html'] );
+	$wp_admin_bar->add_node( (array) $notes );
+}
+// Jetpack registers the notifications node at priority 120.
+add_action( 'admin_bar_menu', 'jetpack_mu_wpcom_enable_notifications_v3', 121 );
 
 /**
  * Whether the site is being viewed in a support session.

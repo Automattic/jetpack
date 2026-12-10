@@ -5,8 +5,10 @@
  * @package automattic/jetpack-mu-wpcom
  */
 
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-admin-bar/wpcom-admin-bar.php';
 require_once ABSPATH . 'wp-includes/class-wp-admin-bar.php';
@@ -15,6 +17,48 @@ require_once ABSPATH . 'wp-includes/class-wp-admin-bar.php';
  * Class WPCOM_Admin_Bar_Test
  */
 class WPCOM_Admin_Bar_Test extends \WorDBless\BaseTestCase {
+	/**
+	 * @dataProvider provide_notifications_hosts
+	 * @param bool   $atomic Whether the site is Atomic.
+	 * @param string $panel Expected panel ID.
+	 */
+	#[DataProvider( 'provide_notifications_hosts' )]
+	public function test_notifications_panel_preserves_node_on_each_host( $atomic, $panel ) {
+		Constants::set_constant( 'IS_ATOMIC', $atomic );
+		$bar = new WP_Admin_Bar();
+		$bar->add_node(
+			array(
+				'id'     => 'notes',
+				'title'  => 'Notifications',
+				'parent' => 'top-secondary',
+				'href'   => 'https://wordpress.com/reader/notifications',
+				'meta'   => array(
+					'class' => 'menupop',
+					'html'  => '<div id="wpnt-notes-panel2" style="display:none"></div><iframe class="jetpack-notes-cookie-check"></iframe>',
+				),
+			)
+		);
+		$expected               = $bar->get_node( 'notes' );
+		$expected->meta['html'] = '<div id="' . $panel . '" style="display:none"></div><iframe class="jetpack-notes-cookie-check"></iframe>';
+
+		try {
+			jetpack_mu_wpcom_enable_notifications_v3( $bar );
+			$this->assertEquals( $expected, $bar->get_node( 'notes' ) );
+		} finally {
+			Constants::clear_single_constant( 'IS_ATOMIC' );
+		}
+	}
+
+	/**
+	 * @return array Host-specific panel IDs.
+	 */
+	public static function provide_notifications_hosts() {
+		return array(
+			'Atomic'     => array( true, 'wpnt-notes-panel3' ),
+			'non-Atomic' => array( false, 'wpnt-notes-panel2' ),
+		);
+	}
+
 	private static function make_test_admin_bar() {
 			$admin_bar = new \WP_Admin_Bar();
 

@@ -176,15 +176,7 @@ class Jetpack_Notifications {
 
 		// Opt into the v3 notifications panel/iframe via the `notifications=v3` query parameter.
 		$notifications_version = sanitize_key( wp_unslash( $_GET['notifications'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		/**
-		 * Filters whether to use the v3 notifications panel.
-		 *
-		 * @since $$next-version$$
-		 *
-		 * @param bool $enabled Whether the v3 panel is enabled by the query parameter.
-		 */
-		$use_v3   = apply_filters( 'jetpack_notifications_v3_enabled', 'v3' === $notifications_version );
-		$panel_id = $use_v3 ? 'wpnt-notes-panel3' : 'wpnt-notes-panel2';
+		$panel_id              = 'v3' === $notifications_version ? 'wpnt-notes-panel3' : 'wpnt-notes-panel2';
 
 		$title = self::get_notes_markup();
 
