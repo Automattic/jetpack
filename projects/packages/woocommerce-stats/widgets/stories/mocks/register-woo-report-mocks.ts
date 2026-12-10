@@ -8,6 +8,7 @@ import apiFetch from '@wordpress/api-fetch';
 // This import pulls @jetpack-premium-analytics/data into woo's Jest program, so a woo test
 // failure can originate in Premium Analytics source with nothing in this package to say so.
 import { resetForcedStateQueries } from '../../../../premium-analytics/packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
+import { storyReportParams } from '../story-report-params';
 import {
 	buildBookingsByDateResponse,
 	buildCouponsByDateResponse,
@@ -114,6 +115,24 @@ const BOOKINGS_SHARE = 0.28;
 // Fewer sessions start a booking, and more of those finish, so the bookings funnel reads differently.
 const BOOKINGS_FUNNEL_RATES = { cart: 0.07, checkout: 0.62, purchase: 0.7 };
 
+/** Days of history a limited report answers for on each plan; `null` is all of it. */
+const PLAN_HISTORY_DAYS = {
+	free: 30,
+	paid: null,
+} as const;
+
+// The reports a plan limits. Every other report answers for any window on every plan.
+const PLAN_LIMITED_REPORT_PATHS: readonly string[] = [
+	WOO_REPORT_PATHS.sessionsByConversionRate,
+	WOO_REPORT_PATHS.sessionsByDate,
+];
+
+export type WooReportMockPlan = keyof typeof PLAN_HISTORY_DAYS;
+
+const UNLIMITED_PLAN: WooReportMockPlan = 'paid';
+
+let mockPlan: WooReportMockPlan = UNLIMITED_PLAN;
+
 export type WooReportMockState = 'error' | 'error-retryable' | 'loading' | 'empty';
 
 export type WooReportPath = ( typeof WOO_REPORT_PATHS )[ keyof typeof WOO_REPORT_PATHS ];
@@ -130,6 +149,38 @@ const queryOf = ( requestPath: string ) =>
 // Matched at the end of the path, so forcing `coupons/` leaves `coupons/by-date` alone.
 const requestsPath = ( requestPath: string, fragment: string ) =>
 	requestPath.split( '?' )[ 0 ].endsWith( fragment );
+
+/**
+ * The refusal the mocked store's plan owes a request: a limited report, asked for a window that
+ * starts before the first day the plan covers.
+ *
+ * @param {string} requestPath - The request path, query string included.
+ * @return {object|undefined} The error body, or undefined when the plan covers the request.
+ */
+function planRefusal( requestPath: string ): object | undefined {
+	const days = PLAN_HISTORY_DAYS[ mockPlan ];
+	const from = queryOf( requestPath ).get( 'from' );
+
+	if (
+		days === null ||
+		! from ||
+		! PLAN_LIMITED_REPORT_PATHS.some( reportPath => requestsPath( requestPath, reportPath ) )
+	) {
+		return undefined;
+	}
+
+	const earliestDate = storyReportParams( { days } ).from.slice( 0, 10 );
+
+	if ( from.slice( 0, 10 ) >= earliestDate ) {
+		return undefined;
+	}
+
+	return {
+		code: 'jetpack_stats_requires_plan',
+		message: `This store's plan covers the last ${ days } days of this report, from ${ earliestDate }.`,
+		data: { status: 403, feature: 'history', earliest_date: earliestDate },
+	};
+}
 
 /**
  * The response a forced state owes a request, if any override matches its path.
@@ -176,6 +227,12 @@ const wooReportMocksMiddleware: APIFetchMiddleware = async ( options: APIFetchOp
 
 	if ( forced !== undefined ) {
 		return forced;
+	}
+
+	const refusal = planRefusal( requestPath );
+
+	if ( refusal ) {
+		return Promise.reject( refusal );
 	}
 
 	if ( requestPath.startsWith( WC_PRODUCTS_PATH ) ) {
@@ -232,6 +289,47 @@ export function setWooReportMockState(
 		mockStateOverrides.set( pathFragment, state );
 	}
 	resetForcedStateQueries();
+}
+
+/**
+ * Sets the plan of the mocked store, or restores the one with no limit with `null`.
+ *
+ * @param {WooReportMockPlan|null} plan - The plan, or `null` to restore.
+ * @return {void}
+ */
+export function setWooReportMockPlan( plan: WooReportMockPlan | null ): void {
+	const nextPlan = plan ?? UNLIMITED_PLAN;
+
+	// A story's `beforeEach` runs again on every control change: only a new plan drops the cache.
+	if ( nextPlan === mockPlan ) {
+		return;
+	}
+
+	mockPlan = nextPlan;
+	resetForcedStateQueries();
+}
+
+const isMockPlan = ( value: unknown ): value is WooReportMockPlan =>
+	typeof value === 'string' && Object.hasOwn( PLAN_HISTORY_DAYS, value );
+
+type MockedSiteContext = {
+	globals: Record< string, unknown >;
+	viewMode?: string;
+};
+
+/**
+ * Story `beforeEach` that gives the mocked store the plan of the toolbar's "Site plan" control. The
+ * control shows on stories tagged `mocked-site`, and only a story viewed on its own follows it.
+ *
+ * @param {MockedSiteContext} context - The story context, read for its globals and view mode.
+ * @return {Function} Cleanup restoring the plan with no limit.
+ */
+export function withMockedSite( { globals, viewMode }: MockedSiteContext ): () => void {
+	const plan = viewMode === 'story' ? globals.sitePlan : undefined;
+
+	setWooReportMockPlan( isMockPlan( plan ) ? plan : null );
+
+	return () => setWooReportMockPlan( null );
 }
 
 const MATCH_TIMEOUT_MS = 1000;

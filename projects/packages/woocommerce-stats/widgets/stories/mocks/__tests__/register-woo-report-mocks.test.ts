@@ -28,7 +28,9 @@ import {
 	forceWooReportState,
 	forceWooReportStates,
 	registerWooReportMocks,
+	setWooReportMockPlan,
 	setWooReportMockState,
+	withMockedSite,
 	WOO_REPORT_PATHS,
 } from '../register-woo-report-mocks';
 import type { APIFetchMiddleware } from '@wordpress/api-fetch';
@@ -791,6 +793,47 @@ describe( 'setWooReportMockState', () => {
 
 		const response = await request< OrdersResponse >( PRIMARY_ORDERS );
 		expect( response.data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+	} );
+} );
+
+describe( 'setWooReportMockPlan', () => {
+	afterEach( () => {
+		setWooReportMockPlan( null );
+	} );
+
+	it( 'refuses a limited report only for a window that starts before the plan', async () => {
+		setWooReportMockPlan( 'free' );
+
+		await expect( request( visitorsPath( COMPARISON_WINDOW ) ) ).rejects.toMatchObject( {
+			code: 'jetpack_stats_requires_plan',
+			data: { status: 403, earliest_date: PRIMARY_WINDOW.from.slice( 0, 10 ) },
+		} );
+		await expect( request( visitorsPath( PRIMARY_WINDOW ) ) ).resolves.toHaveProperty( 'data' );
+		await expect( request( ordersPath( COMPARISON_WINDOW ) ) ).resolves.toHaveProperty( 'data' );
+	} );
+} );
+
+const REFUSED = 'jetpack_stats_requires_plan';
+
+const outcomeOf = ( path: string ) =>
+	request( path ).then(
+		() => 'served',
+		( error: { code?: string } ) => error.code
+	);
+
+describe( 'withMockedSite', () => {
+	it.each( [
+		[ 'follows the toolbar plan on a story viewed on its own', 'free', 'story', REFUSED ],
+		[ 'sets no limit on a docs page', 'free', 'docs', 'served' ],
+		[ 'sets no limit for a value that names no plan', 'toString', 'story', 'served' ],
+	] )( '%s', async ( _name, sitePlan, viewMode, outcome ) => {
+		const restore = withMockedSite( { globals: { sitePlan }, viewMode } );
+
+		await expect( outcomeOf( visitorsPath( COMPARISON_WINDOW ) ) ).resolves.toBe( outcome );
+
+		restore();
+
+		await expect( outcomeOf( visitorsPath( COMPARISON_WINDOW ) ) ).resolves.toBe( 'served' );
 	} );
 } );
 
