@@ -3937,7 +3937,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/search",
-                "reference": "9d36ed405dd3d9900ab000b7227c52f48d3273da"
+                "reference": "d241e273e4f7490377d89b49f637e31de15ec607"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -3968,7 +3968,7 @@
                     "link-template": "https://github.com/Automattic/jetpack-search/compare/v${old}...v${new}"
                 },
                 "branch-alias": {
-                    "dev-trunk": "8.4.x-dev"
+                    "dev-trunk": "8.5.x-dev"
                 },
                 "version-constants": {
                     "::VERSION": "src/class-package.php"
