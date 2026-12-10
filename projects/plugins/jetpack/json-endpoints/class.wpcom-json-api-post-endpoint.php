@@ -388,18 +388,25 @@ abstract class WPCOM_JSON_API_Post_Endpoint extends WPCOM_JSON_API_Endpoint {
 				case 'publicize_URLs':
 					$publicize_urls = array();
 					$publicize      = get_post_meta( $post->ID, 'publicize_results', true );
-					if ( $publicize ) {
+					if ( is_array( $publicize ) ) {
 						foreach ( $publicize as $service => $data ) {
+							if ( ! is_array( $data ) ) {
+								continue;
+							}
 							switch ( $service ) {
 								// @todo Explore removing once Twitter has been removed from Publicize.
 								case 'twitter':
 									foreach ( $data as $datum ) {
-										$publicize_urls[] = esc_url_raw( "https://twitter.com/{$datum['user_id']}/status/{$datum['post_id']}" );
+										if ( is_array( $datum ) && isset( $datum['user_id'] ) && isset( $datum['post_id'] ) ) {
+											$publicize_urls[] = esc_url_raw( "https://twitter.com/{$datum['user_id']}/status/{$datum['post_id']}" );
+										}
 									}
 									break;
 								case 'fb':
 									foreach ( $data as $datum ) {
-										$publicize_urls[] = esc_url_raw( "https://www.facebook.com/permalink.php?story_fbid={$datum['post_id']}&id={$datum['user_id']}" );
+										if ( is_array( $datum ) && isset( $datum['user_id'] ) && isset( $datum['post_id'] ) ) {
+											$publicize_urls[] = esc_url_raw( "https://www.facebook.com/permalink.php?story_fbid={$datum['post_id']}&id={$datum['user_id']}" );
+										}
 									}
 									break;
 							}
@@ -429,7 +436,16 @@ abstract class WPCOM_JSON_API_Post_Endpoint extends WPCOM_JSON_API_Endpoint {
 					break;
 				case 'attachments':
 					$response[ $key ] = array();
-					$_attachments     = get_posts(
+					// Same rule as SAL's get_attachments_and_count().
+					if (
+						class_exists( \Automattic\Jetpack\SEO\Content_Gate::class )
+						&& \Automattic\Jetpack\SEO\Content_Gate::is_gated( $post )
+						&& ! current_user_can( 'edit_post', $post->ID )
+					) {
+						$response[ $key ] = (object) $response[ $key ];
+						break;
+					}
+					$_attachments = get_posts(
 						array(
 							'post_parent'    => $post->ID,
 							'post_status'    => 'inherit',
@@ -469,7 +485,7 @@ abstract class WPCOM_JSON_API_Post_Endpoint extends WPCOM_JSON_API_Endpoint {
 						$metadata[] = array(
 							'id'    => $meta['meta_id'],
 							'key'   => $meta['meta_key'],
-							'value' => maybe_unserialize( $meta['meta_value'] ),
+							'value' => $this->unserialize_meta_value( $meta['meta_value'] ),
 						);
 					}
 
@@ -609,6 +625,23 @@ abstract class WPCOM_JSON_API_Post_Endpoint extends WPCOM_JSON_API_Endpoint {
 			'delete_post'  => current_user_can( 'delete_post', $post->ID ),
 			'edit_post'    => current_user_can( 'edit_post', $post->ID ),
 		);
+	}
+
+	/**
+	 * Like maybe_unserialize(), but only stdClass may be instantiated; other objects decode as __PHP_Incomplete_Class.
+	 *
+	 * Deliberately duplicated in SAL_Post::safe_maybe_unserialize(), as WordPress.com loads each file on its own.
+	 *
+	 * @param mixed $value Possibly serialized meta value.
+	 *
+	 * @return mixed Unserialized value, or the original value if it is not serialized.
+	 */
+	protected function unserialize_meta_value( $value ) {
+		if ( ! is_string( $value ) || ! is_serialized( $value ) ) {
+			return $value;
+		}
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged -- Only stdClass is allowed; @ matches maybe_unserialize().
+		return @unserialize( trim( $value ), array( 'allowed_classes' => array( 'stdClass' ) ) );
 	}
 
 	/**

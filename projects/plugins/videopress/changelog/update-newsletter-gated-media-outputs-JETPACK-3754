@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Playlists: Leave playlists from password-protected, subscriber-only and paywalled posts out of the site playlist list, while keeping them in the dashboard for their editors.

@@ -47,6 +47,7 @@ export type Subscriber = {
 	// Email-side subscription (always present for email subscribers).
 	email_subscription_id?: number;
 	email_date_subscribed?: string | null;
+	is_imported?: boolean;
 
 	// Paid / comp subscriptions, only present when `use_new_helper=true`.
 	plans?: SubscriptionPlan[];
@@ -95,7 +96,8 @@ export type SubscribersFilter =
 	| 'email_subscriber'
 	| 'reader_subscriber'
 	| 'unconfirmed_subscriber'
-	| 'blocked_subscriber';
+	| 'blocked_subscriber'
+	| 'imported';
 
 export type SubscribersQueryParams = {
 	page: number;

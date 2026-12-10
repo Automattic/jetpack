@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-VideoPress: Fix a fatal error when saving a video's title, rating or privacy without a WordPress.com connection. The error is now shown instead.

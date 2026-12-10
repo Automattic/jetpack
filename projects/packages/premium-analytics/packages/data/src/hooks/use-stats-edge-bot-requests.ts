@@ -1,12 +1,9 @@
 /**
- * External dependencies
- */
-import { useMemo } from 'react';
-/**
  * Internal dependencies
  */
 import { withEdgeComparisonWindow } from '../queries/edge-window';
 import { statsEdgeBotRequestsQuery } from '../queries/stats-edge-bot-requests-query';
+import { useEdgeScope, withEdgeScope } from './use-edge-scope';
 import { useStatsReport } from './use-stats-report';
 import type { UseStatsOptions } from './use-stats-report';
 import type { StatsEdgeBotRequestsReport } from '../processing/stats';
@@ -19,10 +16,14 @@ export function useStatsEdgeBotRequests(
 	params: StatsEdgeBotRequestsParams,
 	options?: UseStatsOptions
 ) {
-	const reportParams = useMemo( () => withEdgeComparisonWindow( params ), [ params ] );
-
-	return useStatsReport<
+	const scope = useEdgeScope( params );
+	const report = useStatsReport<
 		StatsReportParams & StatsEdgeBotRequestsParams,
 		StatsEdgeBotRequestsReport
-	>( statsEdgeBotRequestsQuery, reportParams, 'edge-bot-requests', options );
+	>( statsEdgeBotRequestsQuery, withEdgeComparisonWindow( scope.params ), 'edge-bot-requests', {
+		...options,
+		enabled: options?.enabled !== false && scope.isReady,
+	} );
+
+	return withEdgeScope( report, scope );
 }

@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Checkout workflow: Stop the purchase button staying busy when a product availability check throws instead of rejecting.

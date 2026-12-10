@@ -12,6 +12,7 @@ export {
 } from '../../../premium-analytics/widgets/stories/with-widget-canvas';
 export {
 	forceWooReportState,
+	forceWooReportStates,
 	registerWooReportMocks,
 	WOO_REPORT_PATHS,
 } from './mocks/register-woo-report-mocks';
