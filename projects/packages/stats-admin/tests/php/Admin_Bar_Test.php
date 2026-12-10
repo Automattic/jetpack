@@ -335,6 +335,11 @@ class Admin_Bar_Test extends Stats_TestCase {
 		$this->assertSame( $expected, wp_script_is( Admin_Bar::SCRIPT_HANDLE, 'enqueued' ) );
 		$this->assertSame( $expected, Admin_Bar::shows_seven_day_chart() );
 		$this->assertNotNull( Feature_Flags::get( Admin_Bar::SEVEN_DAY_CHART_FLAG ) );
+		$this->assertStringNotContainsString(
+			'#wp-admin-bar-stats',
+			implode( '', (array) wp_styles()->get_data( 'admin-bar', 'after' ) ),
+			"The image styles would restyle the host's own 48-hour chart."
+		);
 	}
 
 	/**
