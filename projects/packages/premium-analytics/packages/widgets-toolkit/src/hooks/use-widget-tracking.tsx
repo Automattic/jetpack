@@ -42,33 +42,33 @@ export function TrackingPageProvider( {
 }
 
 /**
- * Name the widget a render belongs to, for its Tracks events.
+ * Name the widget type a render belongs to, for its Tracks events.
  *
- * @param props          - Provider props.
- * @param props.widget   - The widget's implementation, e.g. `top-ai-companies`.
- * @param props.children - The widget's render.
+ * @param props            - Provider props.
+ * @param props.widgetType - The widget type, e.g. `ai-traffic/top-ai-companies--post`.
+ * @param props.children   - The widget's render.
  * @return The provider.
  */
 export function TrackedWidgetProvider( {
-	widget,
+	widgetType,
 	children,
 }: {
-	widget: string;
+	widgetType: string;
 	children: ReactNode;
 } ) {
 	return (
-		<TrackedWidgetContext.Provider value={ widget }>{ children }</TrackedWidgetContext.Provider>
+		<TrackedWidgetContext.Provider value={ widgetType }>{ children }</TrackedWidgetContext.Provider>
 	);
 }
 
 /**
- * Returns a callback recording a Tracks event with the widget, page and tab it came from.
+ * Returns a callback recording a Tracks event with the widget type, page and tab it came from.
  *
  * @return Callback recording a Tracks event by name, with optional properties.
  */
 export function useTrackWidgetEvent() {
 	const trackEvent = useTrackEvent();
-	const widget = useContext( TrackedWidgetContext );
+	const widgetType = useContext( TrackedWidgetContext );
 	const page = useContext( TrackingPageContext );
 	const dashboardSection = useDashboardSection();
 	const surface = page?.surface ?? ( dashboardSection ? 'dashboard' : undefined );
@@ -77,12 +77,12 @@ export function useTrackWidgetEvent() {
 	return useCallback(
 		( eventName: string, properties?: Record< string, unknown > ) =>
 			trackEvent( eventName, {
-				...( widget ? { widget } : {} ),
+				...( widgetType ? { widget_type: widgetType } : {} ),
 				...( surface ? { surface } : {} ),
 				...( section ? { section } : {} ),
 				...properties,
 			} ),
-		[ trackEvent, widget, surface, section ]
+		[ trackEvent, widgetType, surface, section ]
 	);
 }
 

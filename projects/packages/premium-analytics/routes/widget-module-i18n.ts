@@ -23,18 +23,21 @@ import {
 	loadBundleI18nCatalog,
 	loadI18nManifest,
 } from '@automattic/jetpack-wp-build-polyfills/src/js/load-i18n-catalogs';
-import { createElement, useEffect, useMemo, useState } from '@wordpress/element';
+import { useEffect, useMemo, useState } from '@wordpress/element';
 import { useWidgetTypes } from '@wordpress/widget-primitives';
 import { reportError } from '@jetpack-premium-analytics/error-reporting';
-import { TrackedWidgetProvider } from '@jetpack-premium-analytics/widgets-toolkit';
 /**
  * Internal dependencies
  */
 import { resolvePlanLockedWidgetModule, withPlanLockedRenderModules } from './plan-locked-widgets';
+import {
+	parseTrackedRenderModule,
+	withTrackedRenderModules,
+	withTrackedWidget,
+} from './tracked-widgets';
 import type {
 	ResolveWidgetModule,
 	WidgetModuleRecord,
-	WidgetRenderProps,
 	WidgetType,
 } from '@wordpress/widget-primitives';
 
@@ -239,34 +242,6 @@ export function resolveWidgetModuleWithI18n(
 }
 
 /**
- * Wrap a widget's render so its Tracks events name the widget, after its directory.
- *
- * @param moduleId - The script-module id.
- * @param load     - The pending import.
- * @return The module, its render wrapped when the id names a widget's render.
- */
-function withTrackedWidget(
-	moduleId: string,
-	load: Promise< WidgetModule >
-): Promise< WidgetModule > {
-	const match = WIDGET_MODULE_ID.exec( moduleId );
-	if ( ! match || match[ 2 ] !== 'render' ) {
-		return load;
-	}
-
-	return load.then( module => {
-		const Render = module.default;
-		const Tracked = ( props: WidgetRenderProps< unknown > ) =>
-			createElement( TrackedWidgetProvider, {
-				widget: match[ 1 ],
-				children: createElement( Render, props ),
-			} );
-
-		return { ...module, default: Tracked } as WidgetModule;
-	} );
-}
-
-/**
  * A `resolveWidgetModule` for a set of widget records, loading each module's
  * catalog from where its record says it lives.
  *
@@ -292,15 +267,20 @@ export function createWidgetModuleResolver(
 			catalogs.set( record.widget_module, catalog );
 		}
 	}
+	const resolve = ( moduleId: string ) =>
+		resolveWidgetModuleWithI18n( moduleId, importModule, catalogs.get( moduleId ) );
+
 	return moduleId => {
 		const locked = resolvePlanLockedWidgetModule( moduleId );
+		if ( locked ) {
+			return Promise.resolve( locked );
+		}
 
-		return locked
-			? Promise.resolve( locked )
-			: withTrackedWidget(
-					moduleId,
-					resolveWidgetModuleWithI18n( moduleId, importModule, catalogs.get( moduleId ) )
-				);
+		const tracked = parseTrackedRenderModule( moduleId );
+
+		return tracked
+			? withTrackedWidget( tracked.widgetType, resolve( tracked.moduleId ) )
+			: resolve( moduleId );
 	};
 }
 
@@ -594,7 +574,10 @@ export function useWidgetTypesWithI18n(
 	}
 
 	const [ resolvedTypes, resolving ] = useWidgetTypes( gatedRecords );
-	const types = useMemo( () => withPlanLockedRenderModules( resolvedTypes ), [ resolvedTypes ] );
+	const types = useMemo(
+		() => withTrackedRenderModules( withPlanLockedRenderModules( resolvedTypes ) ),
+		[ resolvedTypes ]
+	);
 	// The gate closes during render — a render-phase `setNeededNames` widens the
 	// scope, which yields a new `scopedRecords` array the same pass — but
 	// `useWidgetTypes` only raises its own flag from an effect, one commit

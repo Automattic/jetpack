@@ -224,7 +224,7 @@ describe( 'Leaderboard', () => {
 		];
 		renderLeaderboard(
 			<DashboardSectionProvider section="ai">
-				<TrackedWidgetProvider widget="top-ai-companies">
+				<TrackedWidgetProvider widgetType="ai-traffic/top-ai-companies">
 					<Leaderboard
 						rows={ rows }
 						status={ READY }
@@ -237,7 +237,11 @@ describe( 'Leaderboard', () => {
 		await userEvent.click( screen.getByRole( 'link', { name: /Hello world/ } ) );
 		await userEvent.click( screen.getByRole( 'button', { name: 'View OpenAI' } ) );
 
-		const where = { widget: 'top-ai-companies', surface: 'dashboard', section: 'ai' };
+		const where = {
+			widget_type: 'ai-traffic/top-ai-companies',
+			surface: 'dashboard',
+			section: 'ai',
+		};
 		expect( recordEvent.mock.calls ).toEqual( [
 			[ 'jetpack_premium_analytics_widget_link_click', { ...where, destination: 'site' } ],
 			[ 'jetpack_premium_analytics_widget_drill_down', { ...where, depth: 1 } ],
