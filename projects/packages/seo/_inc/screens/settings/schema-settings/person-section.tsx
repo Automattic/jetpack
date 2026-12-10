@@ -2,6 +2,7 @@
 
 import { __ } from '@wordpress/i18n';
 import { Button, InputControl, Stack, Text, TextareaControl } from '@wordpress/ui';
+import clsx from 'clsx';
 import { normalizeProfileUrl } from '../../../data/schema-settings-utils';
 import ImageField from '../image-field';
 import ProfileUrlList, { hasProfileUrlErrors } from './profile-url-list';
@@ -71,23 +72,25 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 				disabled={ disabled || isSaving }
 			/>
 
-			<InputControl
-				label={ __( 'Person identifier (@id)', 'jetpack-seo' ) }
-				type="url"
-				placeholder="https://example.com/about/#person"
-				description={
-					hasIdentifierError
-						? __( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' )
-						: __(
-								'Use the same URL on each site that represents you. Leave blank to use an identifier based on this site’s address.',
-								'jetpack-seo'
-							)
-				}
-				aria-invalid={ hasIdentifierError }
-				value={ identifier }
-				onValueChange={ next => setPersonField( { identifier: next } ) }
-				disabled={ disabled || isSaving }
-			/>
+			<div className={ clsx( { [ styles.fieldError ]: hasIdentifierError } ) }>
+				<InputControl
+					label={ __( 'Person identifier (@id)', 'jetpack-seo' ) }
+					type="url"
+					placeholder="https://example.com/about/#person"
+					description={
+						hasIdentifierError
+							? __( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' )
+							: __(
+									'Use the same URL on each site that represents you. Leave blank to use an identifier based on this site’s address.',
+									'jetpack-seo'
+								)
+					}
+					aria-invalid={ hasIdentifierError }
+					value={ identifier }
+					onValueChange={ next => setPersonField( { identifier: next } ) }
+					disabled={ disabled || isSaving }
+				/>
+			</div>
 
 			<ImageField
 				title={ __( 'Person image', 'jetpack-seo' ) }

@@ -44,13 +44,16 @@ class Schema_Node_Ids {
 	 * `@id` for the site-level Person node — the person a personal site represents
 	 * (its publisher / main entity), distinct from a per-author Person node.
 	 *
-	 * Defaults to a site-root fragment so publisher references resolve on every page.
+	 * Uses the saved identifier when omitted, or a site-root fragment when empty.
 	 *
-	 * @param string $identifier Custom identifier URL.
+	 * @param string|null $identifier Custom identifier URL, or null to use the saved setting.
 	 *
 	 * @return string
 	 */
-	public static function site_person( $identifier = '' ) {
+	public static function site_person( $identifier = null ) {
+		if ( null === $identifier ) {
+			$identifier = Schema_Settings::get_person()['identifier'];
+		}
 		return Schema_Settings::sanitize_url_list( array( $identifier ) )[0] ?? self::site_anchor( 'person' );
 	}
 

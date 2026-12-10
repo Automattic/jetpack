@@ -1,4 +1,4 @@
 Significance: patch
 Type: enhancement
 
-SEO: Set a shared Person identifier across sites.
+SEO: Add an optional Person identifier that several sites can share.
