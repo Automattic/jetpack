@@ -43,6 +43,22 @@ For registered Atomic sites, the concrete sync and rollback procedure is in [sit
 
 Calypso Live changes the client, not the site's PHP. Do not reuse Calypso's `window.COMMIT_SHA` as proof of the mu-wpcom revision, its local port conventions, or its session scripts. A missing host service is a blocked integration check, not a reason to bypass a production guard.
 
+## WordPress.com sandbox routing
+
+Before browser verification, trace where the changed PHP, scripts, iframe, and API responses are served. Atomic rsync changes only the selected site's files. Unpublished WordPress.com code may also require routing its serving domains to the developer's sandbox: `s0.wp.com` for relevant assets, `widgets.wp.com` for widgets, `public-api.wordpress.com` for API changes, or the selected Simple site's hostname for its PHP. Use observed request hosts; redirects and iframe URLs can use a different domain. Do not map every domain merely because the feature uses WordPress.com.
+
+Inspect existing `/etc/hosts` entries and the available sandbox configuration. If a required destination is unknown, ask directly:
+
+> Which WordPress.com sandbox should serve the changed code, and what IP should the required hostnames resolve to?
+
+Continue independent checks while waiting. Do not guess an IP, overwrite an existing mapping, or assume a saved sandbox contains this revision. Confirm the intended code is deployed there. When the change only selects already-deployed shared assets, an additional override may be unnecessary; record any existing overrides that affect the result.
+
+Before editing `/etc/hosts`, record the relevant original entries and prepare the exact hostname-to-IP changes. Use the environment's approval mechanism for this protected file. Preserve unrelated entries and track only this run's changes in the private verification receipt. Never commit sandbox addresses or machine-specific configuration.
+
+After applying mappings, refresh the system/browser DNS state as needed and verify actual browser requests reach the intended server and serve the changed revision. A hosts entry alone is not deployment evidence; cached responses, proxies, and redirects may obscure the destination. Keep HTTPS validation enabled; hand off certificate warnings rather than bypassing them.
+
+On success or failure, restore only the mappings changed for this run, preserving pre-existing overrides and concurrent edits. Refresh DNS state again and confirm the site loads with its original routing. Include routing and restoration status in the report; distinguish sandbox-backed coverage from production-hosted coverage.
+
 ## Browser and accounts
 
 Use available browser tooling that can navigate, inspect, and capture screenshots; honor the user's browser preference. Use Playwright or developer tools for console/network evidence. If the available tool cannot observe those signals, report them as unchecked. The package declares `@playwright/test`; resolve that installation if a local harness is needed instead of adding another dependency.

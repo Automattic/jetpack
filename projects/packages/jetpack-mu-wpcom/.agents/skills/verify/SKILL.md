@@ -80,7 +80,7 @@ Read the build scripts when selecting development or production behavior. The ba
 
 For connecting, selecting, or syncing a developer's Atomic test site, follow [sites.md](sites.md). Support any number of named site profiles, but deploy only to explicitly selected targets. Connecting a site records its configuration; syncing is a separate operation. Once the user requests sync-and-verify on a named test site, carry out that workflow without asking again at every step.
 
-For UI, copy, styles, or data displayed to users, follow [browser.md](browser.md). For screenshot evidence, also follow [screenshots.md](screenshots.md). For backend-only changes, exercise the changed hook, endpoint, permission boundary, or bootstrap in the appropriate runtime.
+For UI, copy, styles, or data displayed to users, follow [browser.md](browser.md). Before navigation, check its [sandbox routing requirements](browser.md#wordpresscom-sandbox-routing) when WordPress.com serves the changed code or assets. For screenshot evidence, also follow [screenshots.md](screenshots.md). For backend-only changes, exercise the changed hook, endpoint, permission boundary, or bootstrap in the appropriate runtime.
 
 Check the affected state, not merely that a page loads. For a bug fix, reproduce the failure on the baseline when possible. A Calypso preview alone cannot verify this package's PHP or WordPress assets.
 
