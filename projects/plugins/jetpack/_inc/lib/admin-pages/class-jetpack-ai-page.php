@@ -375,9 +375,7 @@ class Jetpack_AI_Page {
 		$config = apply_filters(
 			'jetpack_ai_admin_config',
 			array(
-				// The Overview tab and the MCP tab's AI features section launch on
-				// self-hosted sites first. Keep this filterable so hosts can close
-				// them independently.
+				// Only the Settings tab's AI features section; the key keeps its old name for hosts that filter it.
 				'showGatedViews'    => ! $host->is_wpcom_platform() || ( $host->is_woa_site() && $is_internal_test ),
 				'showA12sBadge'     => $host->is_woa_site() && $is_internal_test,
 				// The same verdicts the feature-settings endpoint reports. That call
@@ -433,9 +431,8 @@ class Jetpack_AI_Page {
 			$activity_log_url = add_query_arg( 'actor', rawurlencode( self::ALL_AI_AGENTS_ACTOR_ID ), $activity_log_url );
 		}
 
-		$show_gated_views = ! empty( $config['showGatedViews'] );
-
-		$plan_info = $show_gated_views ? self::get_ai_plan_info() : array( 'name' => '' );
+		// Simple holds no blog token to sign the purchases request with, so it is never sent there.
+		$plan_info = $host->is_wpcom_simple() ? array( 'name' => '' ) : self::get_ai_plan_info();
 
 		$settings = array(
 			'blogId'              => $blog_id ? (int) $blog_id : 0,
@@ -474,9 +471,8 @@ class Jetpack_AI_Page {
 			'upgradeUrl'          => Redirect::get_url( 'jetpack-ai-hub-upgrade' ),
 			// The purchase granting AI — the usage card only uses it to pick
 			// the right loading-skeleton shape before the usage fetch lands.
-			// Only looked up when a gated view can render the card.
 			'planName'            => $plan_info['name'],
-			'showFeaturesView'    => $show_gated_views,
+			'showFeaturesView'    => ! empty( $config['showGatedViews'] ),
 			'showA12sBadge'       => ! empty( $config['showA12sBadge'] ),
 			// The Scheduled tasks tab ships disabled by default.
 			'featureFlags'        => array(
