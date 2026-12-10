@@ -1,7 +1,7 @@
 === Jetpack VaultPress Backup ===
 Contributors: automattic, bjorsch, fgiannar, initsogar, jeherve, jwebbdev, kraftbj, macbre, pypt, samiff, sermitr, williamvianas
 Tags: jetpack, backup, restore
-Requires at least: 7.1
+Requires at least: 7.0
 Requires PHP: 7.4
 Tested up to: 7.2
 Stable tag: 4.0
