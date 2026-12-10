@@ -4,19 +4,18 @@
 	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
 	"require": {
-		"automattic/jetpack-assets": "@dev",
-		"automattic/jetpack-autoloader": "@dev",
-		"automattic/jetpack-composer-plugin": "@dev",
-		"automattic/jetpack-config": "@dev",
-		"automattic/jetpack-connection": "@dev",
-		"automattic/jetpack-plugin-deactivation": "@dev",
-		"automattic/jetpack-sync": "@dev",
-		"automattic/jetpack-status": "@dev"
+		"automattic/jetpack-assets": "^5.0.25",
+		"automattic/jetpack-autoloader": "^6.0.4",
+		"automattic/jetpack-composer-plugin": "^5.0.1",
+		"automattic/jetpack-config": "^4.0.1",
+		"automattic/jetpack-connection": "^9.21.2",
+		"automattic/jetpack-plugin-deactivation": "^0.4.6",
+		"automattic/jetpack-sync": "^5.8.0",
+		"automattic/jetpack-status": "^7.1.3"
 	},
 	"require-dev": {
 		"yoast/phpunit-polyfills": "^4.0.0",
-		"automattic/jetpack-test-environment": "@dev",
-		"automattic/phpunit-select-config": "@dev"
+		"automattic/phpunit-select-config": "^1.0.12"
 	},
 	"autoload": {
 		"classmap": [
@@ -42,15 +41,7 @@
 			"pnpm run watch"
 		]
 	},
-	"repositories": [
-		{
-			"type": "path",
-			"url": "../../packages/*",
-			"options": {
-				"monorepo": true
-			}
-		}
-	],
+	"repositories": [],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
@@ -61,7 +52,10 @@
 		"wp-svn-autopublish": true,
 		"changelogger": {
 			"versioning": "semver"
-		}
+		},
+		"non-mirrored-require-dev": [
+			"automattic/jetpack-test-environment"
+		]
 	},
 	"config": {
 		"allow-plugins": {
