@@ -137,7 +137,7 @@ function drawBars( el, values ) {
 }
 
 /**
- * Fetch stats and fill in the sparkline and the hover panel.
+ * Fill in the sparkline and the hover panel from the visits the host supplied, or fetch them.
  */
 function init() {
 	const chartEl = document.getElementById( 'jetpack-stats-admin-bar-chart' );
@@ -159,7 +159,7 @@ function init() {
 		}
 		return restUrl
 			? fetchVisits( restUrl, nonce, days )
-			: Promise.reject( new Error( 'No stats source.' ) );
+			: Promise.reject( new Error( 'The host supplied no valid visits.' ) );
 	};
 
 	loadVisits()
