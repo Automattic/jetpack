@@ -179,6 +179,10 @@ export function SubscriptionsSection( {
 		[ onChange, siteType ]
 	);
 
+	const previewNeedsSaveReason =
+		/* translators: Tooltip on a greyed-out "Preview and edit" link. "Save" is this section's Save button: use the same word as its label. */
+		__( "You can preview and edit once you've clicked Save", 'jetpack-newsletter' );
+
 	const handlePlacementPreviewClick = useCallback(
 		( key: string ) => {
 			analytics.tracks.recordEvent( 'jetpack_newsletter_placement_preview_click', {
@@ -277,15 +281,7 @@ export function SubscriptionsSection( {
 															name={ String( placement.key ) }
 															// A new tab keeps unsaved changes, and the Save button, on this page.
 															openInNewTab={ hasChanges }
-															disabledReason={
-																awaitsSave
-																	? __(
-																			/* translators: Tooltip on a greyed-out "Preview and edit" link. "Save" is this section's Save button: use the same word as its label. */
-																			"You can preview and edit once you've clicked Save",
-																			'jetpack-newsletter'
-																		)
-																	: undefined
-															}
+															disabledReason={ awaitsSave ? previewNeedsSaveReason : undefined }
 															onClick={ handlePlacementPreviewClick }
 														/>
 													)
