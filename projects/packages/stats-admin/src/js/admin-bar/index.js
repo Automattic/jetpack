@@ -6,7 +6,7 @@ const WIDTH = 88;
 const HEIGHT = 20;
 const STROKE_WIDTH = 1.5;
 const CACHE_TTL = 5 * 60 * 1000;
-// Stats pages fire it after saving a chart type: Calypso's `calypso/lib/stats-chart-type` and Premium Analytics.
+// Premium Analytics' Traffic summary fires it after saving a chart type.
 const CHART_TYPE_CHANGE_EVENT = 'jetpack-stats-chart-type-change';
 
 /**
