@@ -192,9 +192,9 @@ export const Empty: Story = {
 };
 
 /**
- * A restricted metric: its card shows a lock where the value would be, and its chart area the description over the action in place of the chart.
+ * A metric that carries a message: its card shows the icon, the title and the badge where the value would be, and its chart area the description over the action in place of the chart.
  */
-export const RestrictedMetric: Story = {
+export const MetricWithMessage: Story = {
 	args: {
 		metrics: [
 			METRICS[ 0 ],
@@ -204,7 +204,10 @@ export const RestrictedMetric: Story = {
 				previousValue: undefined,
 				current: [],
 				previous: undefined,
-				restricted: {
+				message: {
+					icon: 'jpa/lock',
+					title: 'Locked',
+					badge: 'Unlock',
 					description: 'Your plan includes this data from June 1, 2026.',
 					action: { label: 'Upgrade', href: 'https://example.com/plans' },
 				},

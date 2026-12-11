@@ -191,7 +191,8 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 							description: metric.description,
 							value: null,
 							current: [],
-							restricted: {
+							message: {
+								icon: 'jpa/lock',
 								description: describePlanRefusal( report.error ),
 								// Leads nowhere for now: the upgrade URL has no source yet.
 								action: {

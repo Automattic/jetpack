@@ -349,18 +349,27 @@ describe( 'MetricTabsChart', () => {
 		expect( screen.queryByText( '300' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'replaces a restricted metric with its description and action', () => {
+	it( 'replaces a metric that carries a message with it', () => {
 		const description = 'Your plan includes this data from July 1, 2026.';
-		const restricted = {
+		const withMessage = {
 			...METRIC,
-			restricted: { description, action: { label: 'Upgrade', href: 'https://example.com/plans' } },
+			message: {
+				icon: 'jpa/lock',
+				title: 'Locked',
+				badge: 'Unlock',
+				description,
+				action: { label: 'Upgrade', href: 'https://example.com/plans' },
+			},
 		};
 
-		render( <MetricTabsChart metrics={ [ restricted ] } dataFormat={ DATA_FORMAT } /> );
+		render( <MetricTabsChart metrics={ [ withMessage ] } dataFormat={ DATA_FORMAT } /> );
 
 		expect( screen.queryByTestId( 'line-chart' ) ).not.toBeInTheDocument();
 		// Once in the plot, once in the headline's visually hidden note.
 		expect( screen.getAllByText( description ) ).toHaveLength( 2 );
+		// Once on the card, once over the description.
+		expect( screen.getAllByText( 'Locked' ) ).toHaveLength( 2 );
+		expect( screen.getByText( 'Unlock' ) ).toBeInTheDocument();
 		expect( screen.queryByText( '300' ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toHaveAttribute(
 			'href',
@@ -827,6 +836,20 @@ describe( 'MetricTabsChart', () => {
 	// The Traffic summary pairs Views with Visitors, but the hourly grain serves Views
 	// alone, so drawing the pair there offers the legend a flat zero line.
 	it.each( [
+		[ 'the icon it names, on the card and in the plot', 'jpa/lock', 2 ],
+		[ 'no icon when it names none', undefined, 0 ],
+	] )( 'draws %s for a message', ( _case, icon, count ) => {
+		const withMessage = { ...METRIC, message: { icon, description: 'No visitors yet.' } };
+
+		const { container } = render(
+			<MetricTabsChart metrics={ [ withMessage ] } dataFormat={ DATA_FORMAT } />
+		);
+
+		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- An icon has no role to query by.
+		expect( container.querySelectorAll( 'svg' ) ).toHaveLength( count );
+	} );
+
+	it.each( [
 		[ 'a metric with no counterpart', [ METRIC ] ],
 		[ 'a counterpart key that names no metric', [ { ...METRIC, counterpartKey: 'nowhere' } ] ],
 		[
@@ -842,8 +865,8 @@ describe( 'MetricTabsChart', () => {
 			[ VIEWS, { ...VISITORS, seriesUnavailable: "Hourly data isn't available." } ],
 		],
 		[
-			'a restricted counterpart',
-			[ VIEWS, { ...VISITORS, restricted: { description: 'Your plan includes no visitors.' } } ],
+			'a counterpart that carries a message',
+			[ VIEWS, { ...VISITORS, message: { description: 'Your plan includes no visitors.' } } ],
 		],
 	] )( 'draws the metric alone, with an inert legend, for %s', ( _case, metrics ) => {
 		render( <MetricTabsChart metrics={ metrics } dataFormat={ DATA_FORMAT } /> );

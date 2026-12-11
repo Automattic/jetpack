@@ -156,7 +156,8 @@ it( 'restricts the metric the plan refuses beside the charts of the others', () 
 		expect.objectContaining( {
 			key: 'visitors',
 			value: null,
-			restricted: {
+			message: {
+				icon: 'jpa/lock',
 				description:
 					'Your plan includes this data from November 11, 2026. Upgrade to unlock your full history.',
 				action: { label: 'Upgrade', onClick: expect.any( Function ) },

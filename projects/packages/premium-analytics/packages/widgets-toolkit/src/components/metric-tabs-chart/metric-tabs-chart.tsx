@@ -2,6 +2,7 @@
  * External dependencies
  */
 import {
+	Badge,
 	Icon,
 	SelectControl,
 	Stack,
@@ -11,10 +12,10 @@ import {
 	useBarColors,
 	useGlobalChartsContext,
 } from '@jetpack-premium-analytics/externals';
+import { lookupWidgetIcon } from '@jetpack-premium-analytics/icons';
 import { CardTabs } from '@jetpack-premium-analytics/ui';
 import { useResizeObserver } from '@wordpress/compose';
 import { __ } from '@wordpress/i18n';
-import { lock } from '@wordpress/icons';
 import clsx from 'clsx';
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 /**
@@ -156,11 +157,27 @@ export interface ClickedBucket {
 }
 
 /**
- * What a restricted metric shows in place of its data.
+ * What a metric shows in place of its data.
  */
-interface MetricTabRestriction {
+interface MetricTabMessage {
 	/**
-	 * Why the reader cannot see the metric, shown in the chart area and read out on the card.
+	 * Names the icon that stands in for the value on the card and heads the message in the
+	 * chart area, as `jpa/lock`. Without it the card shows a dash.
+	 */
+	icon?: string;
+
+	/**
+	 * A few words beside the icon on the card, and over the description in the chart area.
+	 */
+	title?: string;
+
+	/**
+	 * A word or two in a badge on the card, where the change would be.
+	 */
+	badge?: string;
+
+	/**
+	 * Why the metric is not drawn, shown in the chart area and read out on the card.
 	 */
 	description: string;
 
@@ -260,11 +277,11 @@ export interface MetricTab {
 	seriesUnavailable?: string;
 
 	/**
-	 * Set when the data exists and a rule keeps it from this reader, for the current window.
-	 * The card shows a lock instead of a value, and the chart area the description over its
+	 * Shown in place of the metric's data, whatever the reason. The card draws the icon, the
+	 * title and the badge instead of a value, and the chart area the description over its
 	 * action. The tab stays selectable.
 	 */
-	restricted?: MetricTabRestriction;
+	message?: MetricTabMessage;
 }
 
 /**
@@ -284,10 +301,10 @@ function getBalancedColumns( count: number, width: number ): number {
  * Whether a metric has a series the chart can draw.
  *
  * @param {MetricTab} metric - The metric to check.
- * @return {boolean} False when the metric is restricted, or it or only its series is unavailable.
+ * @return {boolean} False when the metric carries a message, or it or only its series is unavailable.
  */
 function hasSeries( metric: MetricTab ): boolean {
-	return ! metric.restricted && ! metric.unavailable && ! metric.seriesUnavailable;
+	return ! metric.message && ! metric.unavailable && ! metric.seriesUnavailable;
 }
 
 /**
@@ -645,12 +662,15 @@ function MetricChart( {
 	// periods collapsed — and clicking it would only empty the chart.
 	const legendInteractive = !! counterpart;
 
-	if ( metric.restricted ) {
+	if ( metric.message ) {
+		const { icon, title, description, action } = metric.message;
+
 		return (
 			<ChartEmptyState
-				icon={ lock }
-				text={ metric.restricted.description }
-				action={ metric.restricted.action }
+				icon={ icon ? lookupWidgetIcon( icon ) : null }
+				title={ title }
+				text={ description }
+				action={ action }
 			/>
 		);
 	}
@@ -745,8 +765,10 @@ function MetricTabContent( {
 	);
 	// The description is opt-in: a tab already carries it on `title`, and in the
 	// dropdown trigger a hidden node would join the button's accessible name.
+	const { message } = metric;
+	const messageIcon = message?.icon ? lookupWidgetIcon( message.icon ) : null;
 	const note =
-		metric.restricted?.description ??
+		message?.description ??
 		metric.unavailable ??
 		( metric.value === null ? __( 'No data', 'jetpack-premium-analytics-pkg' ) : undefined ) ??
 		( withDescription ? metric.description : undefined );
@@ -764,10 +786,15 @@ function MetricTabContent( {
 			) : (
 				<Text className={ styles.tabLabel }>{ metric.label }</Text>
 			) }
-			{ metric.restricted || metric.unavailable || metric.value === null ? (
+			{ message || metric.unavailable || metric.value === null ? (
 				// Sized off the same token as the value it stands in for: the tab and
 				// trigger layouts ask for different ones, so a fixed size misreads in one.
-				<span
+				<Stack
+					render={ <span /> }
+					direction="row"
+					gap="xs"
+					align="center"
+					wrap="wrap"
 					className={ styles.unavailableValue }
 					style={
 						{
@@ -776,14 +803,17 @@ function MetricTabContent( {
 							} )`,
 						} as CSSProperties
 					}
-					aria-hidden="true"
 				>
-					{ metric.restricted ? (
-						<Icon className={ styles.restrictedIcon } icon={ lock } />
-					) : (
-						<>&mdash;</>
-					) }
-				</span>
+					<span aria-hidden="true">
+						{ messageIcon ? (
+							<Icon className={ styles.messageIcon } icon={ messageIcon } />
+						) : (
+							<>&mdash;</>
+						) }
+					</span>
+					{ message?.title && <Text>{ message.title }</Text> }
+					{ message?.badge && <Badge>{ message.badge }</Badge> }
+				</Stack>
 			) : (
 				<MetricWithComparison
 					render={ <span /> }
@@ -1070,7 +1100,7 @@ export function MetricTabsChart( {
 							key={ metric.key }
 							value={ metric.key }
 							className={ styles.tab }
-							title={ metric.restricted?.description ?? metric.unavailable ?? metric.description }
+							title={ metric.message?.description ?? metric.unavailable ?? metric.description }
 						>
 							<MetricTabContent metric={ metric } dataFormat={ dataFormat } fontSize="2xl" />
 						</CardTabs.Tab>
