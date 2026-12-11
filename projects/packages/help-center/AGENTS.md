@@ -42,7 +42,6 @@ All routes are registered under the `help-center` namespace (`/wp-json/help-cent
 
 | Route                                                 | Method | Controller                  | Proxies to                                    | Description                           |
 | ----------------------------------------------------- | ------ | --------------------------- | --------------------------------------------- | ------------------------------------- |
-| `/ai/agent/{agent_id}`                                | POST   | `AI_Agent`                  | `POST /ai/agent/{agent_id}`                   | Stream a support bot's reply          |
 | `/authenticate/chat`                                  | POST   | `Authenticate`              | `POST /help/authenticate/chat`                | Zendesk/messaging chat auth           |
 | `/cta`                                                | GET    | `CTA`                       | `GET /help/cta`                               | Contextual CTA for the current user   |
 | `/support-availability/email`                         | GET    | `Email_Support_Enabled`     | `GET /help/eligibility/email/mine`            | Check email support eligibility       |
