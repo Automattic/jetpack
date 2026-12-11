@@ -282,9 +282,6 @@ function wpcom_features_get_simple_site_purchases_force_db( $blog_id ) {
 			$blog_id
 		)
 	);
-	if ( ! is_array( $purchases ) || ! empty( $wpdb->last_error ) ) {
-		return array();
-	}
 
 	static $billing_product_data = array();
 
@@ -383,10 +380,10 @@ function _wpcom_features_get_simple_site_purchases( $blog_id ) {
 	// The DB table is included in $wp_cache_key to avoid cache pollution between the production and test store.
 	$wp_cache_key = "$blog_id-{$wpdb->store_subscriptions}";
 
-	// Older writers also cached [] on DB errors. Rebuild those entries before trusting them.
+	// Check wp_cache_get() for $purchases. If none exist $wp_cache_found will be false.
 	$purchases = wp_cache_get( $wp_cache_key, $wp_cache_group, false, $wp_cache_found );
 
-	if ( false !== $wp_cache_found && array() !== $purchases ) {
+	if ( false !== $wp_cache_found ) {
 		return (array) $purchases;
 	}
 
@@ -414,7 +411,7 @@ function _wpcom_features_get_simple_site_purchases( $blog_id ) {
 
 		// Has the first request has populated the cache?
 		$purchases = wp_cache_get( $wp_cache_key, $wp_cache_group, true /* force remote recheck */, $wp_cache_found );
-		if ( false !== $wp_cache_found && array() !== $purchases ) {
+		if ( false !== $wp_cache_found ) {
 			return (array) $purchases;
 		}
 
@@ -447,10 +444,8 @@ function _wpcom_features_get_simple_site_purchases( $blog_id ) {
 		* add_action( 'wpcom_site_purchases_cleared', 'clear_wp_cache_site_purchases', 10, 1 );
 		* Found in ./wp-content/mu-plugins/wpcom-features.php
 		*/
-		// An empty object marks a successful empty read. Older readers also cast it to an empty array.
-		$cache_value = array() === $purchases ? new stdClass() : $purchases;
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.rand_mt_rand
-		wp_cache_set( $wp_cache_key, $cache_value, $wp_cache_group, ( 6 * HOUR_IN_SECONDS ) + mt_rand( 1, 2 * 60 * MINUTE_IN_SECONDS ) );
+		wp_cache_set( $wp_cache_key, $purchases, $wp_cache_group, ( 6 * HOUR_IN_SECONDS ) + mt_rand( 1, 2 * 60 * MINUTE_IN_SECONDS ) );
 	} finally {
 		wp_cache_delete( $lock_key, $wp_cache_group ); // Release the lock telling other requests we are building purchases.
 	}
