@@ -10,8 +10,6 @@ require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/blogging-prompt/blogging-p
 use Automattic\Jetpack\Extensions\Blogging_Prompt;
 use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * @covers ::Automattic\Jetpack\Extensions\Blogging_Prompt\build_email_quote_attrs
@@ -106,6 +104,29 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 			. '<a class="jetpack-blogging-prompt__answers-link" href="https://wordpress.com/tag/dailyprompt-123?locale=en" target="_blank" rel="external noreferrer noopener">View all responses</a>'
 			. '</div>'
 			. '</div>';
+	}
+
+	/**
+	 * Returns empty string without fataling when the WooCommerce Email Editor is not installed.
+	 *
+	 * Runs before any test loads the renderer mocks so no separate process is needed.
+	 */
+	public function test_returns_empty_when_email_editor_is_absent() {
+		$this->assertFalse(
+			class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Text' ),
+			'This test must run before the email editor Text mock is loaded.'
+		);
+		$this->assertFalse(
+			class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Quote' ),
+			'This test must run before the email editor Quote mock is loaded.'
+		);
+
+		$block_html = self::build_saved_block_html( 'Daily writing prompt', 'What brings you joy?' );
+
+		$this->assertSame(
+			'',
+			Blogging_Prompt\render_email( $block_html, array( 'attrs' => array() ), new stdClass() )
+		);
 	}
 
 	/**
@@ -421,32 +442,6 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns empty string without fataling when the WooCommerce Email Editor is not installed.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
-	public function test_returns_empty_when_email_editor_is_absent() {
-		$this->assertFalse(
-			class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Text' ),
-			'This test requires a process where the email editor Text mock was not loaded.'
-		);
-		$this->assertFalse(
-			class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Quote' ),
-			'This test requires a process where the email editor Quote mock was not loaded.'
-		);
-
-		$block_html = self::build_saved_block_html( 'Daily writing prompt', 'What brings you joy?' );
-
-		$this->assertSame(
-			'',
-			Blogging_Prompt\render_email( $block_html, array( 'attrs' => array() ), new stdClass() )
-		);
-	}
-
-	/**
 	 * Registers render_email_callback on the block type so the email editor invokes it.
 	 */
 	public function test_block_registers_render_email_callback() {
@@ -456,7 +451,7 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 			$registry->unregister( 'jetpack/blogging-prompt' );
 		}
 
-		$handle = \Patchwork\redefine( 'Jetpack::is_connection_ready', \Patchwork\always( true ) );
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 		try {
 			Blogging_Prompt\register_block();
 
@@ -467,7 +462,7 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 				$block_type->render_email_callback
 			);
 		} finally {
-			\Patchwork\restore( $handle );
+			remove_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 			if ( $registry->is_registered( 'jetpack/blogging-prompt' ) ) {
 				$registry->unregister( 'jetpack/blogging-prompt' );
 			}
