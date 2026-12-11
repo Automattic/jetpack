@@ -7,6 +7,7 @@ import { useAllProducts } from '../../../data/products/use-all-products';
 import useProduct from '../../../data/products/use-product';
 import { getMyJetpackWindowInitialState } from '../../../data/utils/get-my-jetpack-window-state';
 import useFilteredProducts from '../../../hooks/use-filtered-products';
+import { getStatusWithoutAccount } from '../../../utils/status-without-account';
 import LoadingBlock from '../../loading-block';
 import BackupOverviewItem from '../backup-card/overview';
 import BoostOverviewItem from '../boost-card/overview';
@@ -44,7 +45,8 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 	const { data: products } = useAllProducts();
 	// A row that is only the account Connect action is left out: the header's connection popover offers it.
 	const showsStatus = ( slug: JetpackModule ) =>
-		owns( slug ) && products?.[ slug ]?.status !== PRODUCT_STATUSES.USER_CONNECTION_ERROR;
+		owns( slug ) &&
+		getStatusWithoutAccount( products?.[ slug ] ) !== PRODUCT_STATUSES.USER_CONNECTION_ERROR;
 	const protectedItems = [
 		owns( PRODUCT_SLUGS.ANTI_SPAM ) && (
 			<ProductOverviewItem
@@ -99,6 +101,9 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 		),
 	].filter( Boolean );
 
+	// A section whose partner is hidden takes the whole row.
+	const paired = protectedItems.length > 0 && statusItems.length > 0;
+
 	if ( ! isLoading && ! showStats && ! protectedItems.length && ! statusItems.length ) {
 		return null;
 	}
@@ -107,7 +112,9 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 		<div className={ clsx( styles.sections, { [ className ]: ! isLoading } ) }>
 			{ isLoading ? (
 				<>
-					<LoadingBlock width="100%" height="350px" />
+					<div className={ styles.wide }>
+						<LoadingBlock width="100%" height="350px" />
+					</div>
 					<LoadingBlock width="100%" height="150px" />
 					<LoadingBlock width="100%" height="150px" />
 				</>
@@ -118,6 +125,7 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 							icon={ trendingUp }
 							title={ __( 'How is your site growing?', 'jetpack-my-jetpack' ) }
 							headerEnd={ isStatsActive && <StatsPeriodControl period={ statsPeriod } /> }
+							className={ styles.wide }
 						>
 							<StatsOverviewItem admin={ admin } period={ statsPeriod } />
 						</OverviewSection>
@@ -126,6 +134,7 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 						<OverviewSection
 							icon={ shield }
 							title={ __( 'How well is my site protected?', 'jetpack-my-jetpack' ) }
+							className={ clsx( { [ styles.wide ]: ! paired } ) }
 						>
 							{ protectedItems }
 						</OverviewSection>
@@ -134,6 +143,7 @@ const OverviewSections: FC< { className?: string } > = ( { className = '' } ) =>
 						<OverviewSection
 							icon={ dashboard }
 							title={ __( 'What is my site status?', 'jetpack-my-jetpack' ) }
+							className={ clsx( { [ styles.wide ]: ! paired } ) }
 						>
 							{ statusItems }
 						</OverviewSection>

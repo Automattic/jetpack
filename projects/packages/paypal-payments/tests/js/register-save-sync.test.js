@@ -16,6 +16,7 @@ import {
 	savePaymentButton,
 	subscribeToPostSaves,
 } from '../../src/paypal-payment-buttons/utils/register-save-sync';
+import { resetToDefaults } from '../../src/paypal-payment-buttons/utils/resource-sync';
 import {
 	forgetSyncedRequests,
 	recordPaymentRead,
@@ -247,6 +248,71 @@ describe( 'registerSaveSync', () => {
 			expect.objectContaining( { path: `${ API_BASE }/buttons`, method: 'POST' } )
 		);
 		expect( result.content ).toBe( synced );
+	} );
+
+	describe( 'which blocks a save sends', () => {
+		// What the editor has once the post loads: the saved attributes over the defaults.
+		const block = attributes => ( {
+			clientId: 'a',
+			name: metadata.name,
+			attributes: { ...resetToDefaults( ...Object.keys( metadata.attributes ) ), ...attributes },
+		} );
+		const sdk = 'https://www.paypal.com/sdk/js?client-id=test&components=hosted-buttons';
+		const single = block( {
+			buttonType: 'single',
+			hostedButtonId: 'ABC123DEF',
+			buttonText: 'Buy Now',
+		} );
+		const stacked = block( {
+			buttonType: 'stacked',
+			scriptSrc: sdk,
+			hostedButtonId: 'XYZ789GHI',
+		} );
+		const firstPartOnly = block( { scriptSrc: sdk } );
+		const newButton = block( { productName: 'Widget', price: '29.99' } );
+		const stackedButton = block( {
+			isApiManaged: true,
+			resourceId: 'PLB-A1',
+			paymentLink: 'https://www.paypal.com/ncp/payment/PLB-A1',
+			scriptSrc: sdk,
+			format: 'STACKED',
+			productName: 'Widget',
+			price: '29.99',
+		} );
+
+		it.each( [
+			[ 'a single button', single ],
+			[ 'stacked buttons', stacked ],
+			[ 'only part 1 of stacked buttons', firstPartOnly ],
+		] )( 'skips PayPal quietly for a paste-code block with %s', async ( _, pasteCode ) => {
+			blocks.set( 'a', pasteCode );
+
+			await runSaveFilter( { content: '' } );
+
+			expect( mockToast ).not.toHaveBeenCalled();
+			expect( apiFetch ).not.toHaveBeenCalled();
+		} );
+
+		it( 'sends a new block before it is API-managed', async () => {
+			blocks.set( 'a', newButton );
+
+			await runSaveFilter( { content: '' } );
+
+			expect( apiFetch ).toHaveBeenCalledWith(
+				expect.objectContaining( { path: `${ API_BASE }/buttons`, method: 'POST' } )
+			);
+		} );
+
+		it( 'sends an API-managed stacked block with a script URL', async () => {
+			blocks.set( 'a', stackedButton );
+			recordPaymentRead( 'a', 'PLB-A1' );
+
+			await runSaveFilter( { content: '' } );
+
+			expect( apiFetch ).toHaveBeenCalledWith(
+				expect.objectContaining( { path: `${ API_BASE }/buttons/PLB-A1`, method: 'PUT' } )
+			);
+		} );
 	} );
 
 	it( 'counts each post save and skips an autosave', () => {

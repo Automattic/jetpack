@@ -3,14 +3,16 @@
  */
 import {
 	isEdgeWindowTooLong,
-	useStatsAiProviders,
-	withoutComparison,
+	toPostId,
+	useStatsAiCompanies,
 } from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
-	WIDGET_ROW_LIMIT,
 	WidgetRoot,
+	aiCompaniesCsvExporter,
 	describeError,
+	useReportActions,
+	useWidgetNavigationSearch,
 	useWidgetRootContext,
 	type LeaderboardRowInput,
 	type ReportParamsFieldAttributes,
@@ -20,7 +22,7 @@ import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import { OTHER_COMPANIES_ID, buildCompanyRows } from './build-company-rows';
+import { OTHER_COMPANIES_ID, buildCompanyRows, buildOtherCompaniesRow } from './build-company-rows';
 import styles from './style.module.css';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { ComponentProps } from 'react';
@@ -49,20 +51,37 @@ function rowAriaLabel( row: LeaderboardRowInput ) {
 
 function TopAiCompaniesInner() {
 	const { reportParams } = useWidgetRootContext();
-	// The widget shows no comparison yet, so the comparison period is not requested.
-	const params = useMemo( () => withoutComparison( reportParams ), [ reportParams ] );
-	const { primary, isLoading, isFetching, isError, error, refetch } = useStatsAiProviders( params );
+	const { comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
+		useStatsAiCompanies( reportParams );
 	const isRangeTooLong = isEdgeWindowTooLong( reportParams );
 	// A window too long to request still holds the previous window's rows as placeholder data.
-	const providers = isRangeTooLong ? undefined : primary.data?.data;
+	const companies = isRangeTooLong ? undefined : comparisonRows?.rows;
+	const linkSearch = useWidgetNavigationSearch();
 	const rows = useMemo(
-		() => buildCompanyRows( providers ?? [], WIDGET_ROW_LIMIT ),
-		[ providers ]
+		() => buildCompanyRows( companies ?? [], linkSearch ),
+		[ companies, linkSearch ]
 	);
+
+	// On a post's page the rows count that post, and the report and its CSV would count the site.
+	const isPostScoped = toPostId( reportParams.post_id ) > 0;
+	useReportActions(
+		isPostScoped
+			? {}
+			: {
+					report: 'ai-companies',
+					csv: {
+						exporter: aiCompaniesCsvExporter,
+						status: { isLoading, isError },
+						rowCount: rows.length,
+					},
+				}
+	);
+
 	const columns = useMemo(
 		() => ( {
 			label: __( 'Companies', 'jetpack-premium-analytics-pkg' ),
 			metric: 'crawl-requests' as const,
+			figures: [ 'blocked' as const ],
 		} ),
 		[]
 	);
@@ -79,7 +98,13 @@ function TopAiCompaniesInner() {
 			<Leaderboard
 				rows={ rows }
 				// Placeholder rows from the previous window outlive a failed refetch.
-				status={ { isLoading, isFetching, isError: isError && ! rows.length, refetch } }
+				status={ {
+					isLoading,
+					isFetching,
+					isError: isError && ! rows.length,
+					hasComparison,
+					refetch,
+				} }
 				error={ describeError( error, {
 					retryDescription: __(
 						"We couldn't load the AI companies. Please try again in a moment.",
@@ -99,6 +124,7 @@ function TopAiCompaniesInner() {
 				}
 				columns={ columns }
 				drillDown={ drillDown }
+				overflowRow={ buildOtherCompaniesRow }
 			/>
 		</div>
 	);

@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.91.3] - 2026-12-10
+### Changed
+- Update dependencies. [#56025]
+
+## [0.91.2] - 2026-12-09
+### Security
+- Scheduled shares: Check that the user can share to the connection before editing or deleting a scheduled share.
+
+## [0.91.1] - 2026-12-07
+### Fixed
+- Check media with no recorded file size against each network's limits, instead of asking to upload it again. [#55831]
+
+## [0.91.0] - 2026-12-04
+### Added
+- Abilities: Add Jetpack Social abilities to list a post's share history and the site's scheduled shares. [#55706]
+
+### Changed
+- Abilities: write ability and schema descriptions as plain English for agents, and keep only labels translated. [#55611]
+- Update package dependencies. [#55595] [#55619] [#55621] [#55736]
+
+### Fixed
+- Abilities: Share the post when the share-post ability is called with no connections to skip. [#55572]
+- Fix a false "File too big" warning that disabled sharing when media had no recorded file size or a generated image was attached. [#55830]
+- Keep untouched share messages in sync with message templates, and add a link to reset an edited message to its template. [#55755]
+- Show the Classic editor custom message placeholder as an example when connection templates apply. [#55825]
+- Use connection templates when the Classic editor's custom share message is left empty. [#55751]
+
 ## [0.90.1] - 2026-11-30
 ### Changed
 - Admin shell: Decide whether the dashboard joins the shell with the same check that registers its page. [#55310]
@@ -1775,6 +1802,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Update package.json metadata.
 
+[0.91.3]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.2...v0.91.3
+[0.91.2]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.1...v0.91.2
+[0.91.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.91.0...v0.91.1
+[0.91.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.90.1...v0.91.0
 [0.90.1]: https://github.com/Automattic/jetpack-publicize/compare/v0.90.0...v0.90.1
 [0.90.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.89.0...v0.90.0
 [0.89.0]: https://github.com/Automattic/jetpack-publicize/compare/v0.88.10...v0.89.0

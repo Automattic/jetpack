@@ -66,6 +66,7 @@ import {
 	decorateAuthUrl,
 	getCardConnection,
 	getProtectedOwnerStatus,
+	withoutClearConfirmation,
 	withSkipPricing,
 } from './card-state.mjs';
 import { createRequestError, getConnectErrorDisplay } from './connect-error.mjs';
@@ -125,6 +126,7 @@ function useCardConnection() {
 		isOfflineMode,
 		blogId,
 		canTakeOwnerSlot,
+		canChangeOwner,
 		identityCrisis,
 	} = useSelect( select => {
 		const store = select( CONNECTION_STORE_ID );
@@ -137,6 +139,7 @@ function useCardConnection() {
 			blogId: store.getBlogId() || null,
 			// Optional: an older shared connection bundle has no such selector.
 			canTakeOwnerSlot: store.getCanTakeOwnerSlot?.(),
+			canChangeOwner: store.getCanChangeOwner?.(),
 			identityCrisis: store.getIdentityCrisis?.(),
 		};
 	}, [] );
@@ -158,6 +161,7 @@ function useCardConnection() {
 			...connection,
 			hasJetpackPlugin: includesJetpackPlugin( connection.connectedPlugins ),
 			canTakeOwnerSlot,
+			canChangeOwner: canChangeOwner ?? null,
 			// Checked as a function too: an older shared connection bundle has no such component.
 			useNewSafeModeScreen:
 				Boolean( identityCrisis?.useNewScreen ) && typeof IdentityCrisis === 'function',
@@ -178,6 +182,7 @@ function useCardConnection() {
 		isOfflineMode,
 		blogId,
 		canTakeOwnerSlot,
+		canChangeOwner,
 		identityCrisis,
 	] );
 }
@@ -244,7 +249,7 @@ async function apiRequest( endpoint, { method = 'GET', body = null, fallbackErro
 
 	if ( ! response.ok ) {
 		const errBody = await response.json().catch( () => null );
-		throw createRequestError( errBody, errorMessage );
+		throw createRequestError( errBody, errorMessage, response.status );
 	}
 
 	// Some endpoints (e.g. disconnect) return an empty body on success; treat
@@ -317,6 +322,28 @@ async function startConnectionFlow( siteRegistered ) {
 	}
 
 	window.location.href = decorateAuthUrl( result.authorizeUrl );
+}
+
+/**
+ * After a Safe Mode action, do what the shared Safe Mode screen does by default.
+ *
+ * @param {object} result - The action's result.
+ */
+function finishIdentityCrisisAction( result ) {
+	// Optional: an older shared connection bundle has no such helper.
+	if ( typeof onIdentityCrisisActionSuccess === 'function' ) {
+		onIdentityCrisisActionSuccess( result );
+		return;
+	}
+	if ( result.action !== 'confirm-safe-mode' ) {
+		return;
+	}
+	const url = withoutClearConfirmation( window.location.href );
+	if ( url === window.location.href ) {
+		window.location.reload();
+	} else {
+		window.location.replace( url );
+	}
 }
 
 /**
@@ -1125,13 +1152,18 @@ function IDCPanel() {
 		setError( null );
 		try {
 			await postIdcAction( 'confirm-safe-mode' );
-			window.location.reload();
 		} catch ( err ) {
-			setError(
-				err?.message || __( 'Failed to confirm Safe Mode. Please try again.', 'jetpack-connection' )
-			);
-			setBusyAction( null );
+			if ( err?.response?.code !== 'confirm_safe_mode_not_in_safe_mode' ) {
+				setError(
+					err?.message ||
+						__( 'Failed to confirm Safe Mode. Please try again.', 'jetpack-connection' )
+				);
+				setBusyAction( null );
+				return;
+			}
 		}
+		// Not a bare reload: the admin bar link's arguments would clear the confirmation again.
+		finishIdentityCrisisAction( { action: 'confirm-safe-mode' } );
 	};
 
 	const executeDisconnect = async () => {
@@ -1553,7 +1585,7 @@ function SafeModeScreen( { onMigrated } ) {
 			if ( result.action === 'migrate' ) {
 				onMigrated();
 			}
-			onIdentityCrisisActionSuccess( result );
+			finishIdentityCrisisAction( result );
 		},
 	} );
 }
@@ -1581,6 +1613,7 @@ function ExpandedDetails( {
 		isOwnerConnectionBroken,
 		isOfflineMode,
 		viewerConnectionType,
+		canChangeOwner,
 	} = useCardConnection();
 	const [ isDisconnectUserOpen, setIsDisconnectUserOpen ] = useState( false );
 	const [ showDetailsModal, setShowDetailsModal ] = useState( false );
@@ -1591,6 +1624,8 @@ function ExpandedDetails( {
 	const detailsLinkRef = useRef( null );
 	const transferOwnershipRef = useRef( null );
 	const transferredRef = useRef( false );
+	// The server decides; an older one sends no answer, so only the owner is offered it, as before.
+	const canOfferTransfer = Boolean( viewer ) && ( canChangeOwner ?? viewer.isOwner );
 	const confirmTriggerRef = useRef( null );
 	const disconnectAccountRef = useRef( null );
 
@@ -1631,7 +1666,7 @@ function ExpandedDetails( {
 									// The links right-align themselves; an alignment prop here would fight the mobile reset.
 									VStack,
 									{ spacing: 1 },
-									viewer.isOwner
+									canOfferTransfer
 										? createElement(
 												Button,
 												{
@@ -1793,10 +1828,12 @@ function ExpandedDetails( {
 						setIsDisconnectUserOpen( false );
 						focusWhenReady( disconnectAccountRef.current );
 					},
-					onTransferOwnership: () => {
-						setIsDisconnectUserOpen( false );
-						setIsTransferOpen( true );
-					},
+					onTransferOwnership: canOfferTransfer
+						? () => {
+								setIsDisconnectUserOpen( false );
+								setIsTransferOpen( true );
+							}
+						: undefined,
 				} )
 			: null,
 		isTransferOpen

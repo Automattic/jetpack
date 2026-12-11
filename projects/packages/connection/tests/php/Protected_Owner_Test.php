@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\Connection;
 
+use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Status\Cache as StatusCache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -84,6 +86,12 @@ class Protected_Owner_Test extends TestCase {
 		wp_set_current_user( 0 );
 		remove_all_filters( 'jetpack_connection_requires_protected_owner' );
 		remove_all_filters( 'jetpack_connection_ownership_transferable' );
+		remove_all_filters( 'jetpack_offline_mode' );
+		remove_all_filters( 'jetpack_disconnect_cap' );
+		foreach ( array( 'ATOMIC_SITE_ID', 'ATOMIC_CLIENT_ID', 'WPCOMSH__PLUGIN_FILE', 'WPCOM_IS_VIP_ENV' ) as $constant ) {
+			Constants::clear_single_constant( $constant );
+		}
+		StatusCache::clear();
 		foreach ( $this->wpcom_answers as $answer ) {
 			remove_filter( 'pre_http_request', $answer, 10 );
 		}
@@ -445,6 +453,78 @@ class Protected_Owner_Test extends TestCase {
 		add_filter( 'jetpack_connection_ownership_transferable', '__return_true' );
 
 		$this->assertFalse( ( new Manager() )->is_ownership_transferable() );
+	}
+
+	// ── current_user_may_change_owner ────────────────────────────────────
+
+	/**
+	 * An administrator may change the owner on an ordinary, unlocked site.
+	 */
+	public function test_an_administrator_may_change_owner() {
+		$this->act_as_administrator();
+
+		$this->assertTrue( ( new Manager() )->current_user_may_change_owner() );
+	}
+
+	/**
+	 * Nobody may change the owner where the endpoint would refuse it, or the host does not allow it.
+	 *
+	 * @dataProvider provide_reasons_not_to_offer_a_transfer
+	 *
+	 * @param callable $arrange Sets up the reason.
+	 */
+	#[DataProvider( 'provide_reasons_not_to_offer_a_transfer' )]
+	public function test_ownership_transfer_is_not_offered( $arrange ) {
+		$this->act_as_administrator();
+		$arrange();
+
+		$this->assertFalse( ( new Manager() )->current_user_may_change_owner() );
+	}
+
+	/**
+	 * Data provider for test_ownership_transfer_is_not_offered.
+	 *
+	 * @return array
+	 */
+	public static function provide_reasons_not_to_offer_a_transfer() {
+		return array(
+			'no capability'             => array(
+				static function () {
+					add_filter( 'jetpack_disconnect_cap', fn() => array( 'do_not_allow' ) );
+				},
+			),
+			'offline mode'              => array(
+				static function () {
+					add_filter( 'jetpack_offline_mode', '__return_true' );
+				},
+			),
+			'WordPress.com on Atomic'   => array(
+				static function () {
+					Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+					Constants::set_constant( 'ATOMIC_CLIENT_ID', 1 );
+					Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', 'wpcomsh.php' );
+				},
+			),
+			'VIP'                       => array(
+				static function () {
+					Constants::set_constant( 'WPCOM_IS_VIP_ENV', true );
+				},
+			),
+			'locked to another account' => array(
+				static function () {
+					Protected_Owner::set( self::ANCHORED_WPCOM_ID, 1 );
+				},
+			),
+		);
+	}
+
+	/**
+	 * The anchored owner may change the owner on a locked site without being connected: connecting gives the site back to them.
+	 */
+	public function test_the_anchored_owner_may_change_owner_before_connecting() {
+		$this->act_as_confirmed_owner();
+
+		$this->assertTrue( $this->manager( $this->owner_id, false, null, false )->current_user_may_change_owner() );
 	}
 
 	// ── update_connection_owner ──────────────────────────────────────────

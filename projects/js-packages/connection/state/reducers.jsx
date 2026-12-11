@@ -119,10 +119,13 @@ const userConnectionData = ( state, action ) => {
 				...( action.wasConnectionOwner ? { connectionOwner: null } : {} ),
 			};
 		case SET_CONNECTION_OWNER:
-			// Whoever transferred is no longer the owner: handing it to yourself is refused.
+			// Any admin can transfer, including to themselves, so the viewer is the owner only if they were chosen.
 			return {
 				...state,
-				currentUser: { ...state?.currentUser, isMaster: false },
+				currentUser: {
+					...state?.currentUser,
+					isMaster: action.owner.id === state?.currentUser?.id,
+				},
 				connectionOwner: action.owner.displayName,
 			};
 		default:
@@ -165,6 +168,7 @@ const useDefaultProtectedOwnerUi = ( state = null ) => state;
 
 // Server-decided too, so pass-throughs for the same reason.
 const canTakeOwnerSlot = ( state = null ) => state;
+const canChangeOwner = ( state = null ) => state;
 // `useIdentityCrisisActions()` marks how a fresh connection ended here, so a remounted screen still knows.
 const identityCrisis = ( state = null, action ) => {
 	switch ( action.type ) {
@@ -210,6 +214,7 @@ const reducers = combineReducers( {
 	requiresProtectedOwner,
 	useDefaultProtectedOwnerUi,
 	canTakeOwnerSlot,
+	canChangeOwner,
 	identityCrisis,
 	connectionErrors,
 	isOfflineMode,

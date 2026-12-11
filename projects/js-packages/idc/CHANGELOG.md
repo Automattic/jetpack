@@ -2,6 +2,29 @@
 
 ### This is a list detailing changes for the Jetpack RNA IDC package releases.
 
+## 1.2.6 - 2026-12-10
+### Changed
+- Update dependencies.
+
+## 1.2.5 - 2026-12-10
+### Changed
+- Update dependencies.
+
+## 1.2.4 - 2026-12-10
+### Changed
+- Update dependencies.
+
+## 1.2.3 - 2026-12-07
+### Changed
+- Update dependencies.
+
+## 1.2.2 - 2026-12-04
+### Changed
+- Update package dependencies. [#55619] [#55621]
+
+### Fixed
+- Reload the page, rather than show an error, when an admin chooses to stay in Safe Mode after Safe Mode ended. [#55556]
+
 ## 1.2.1 - 2026-12-01
 ### Changed
 - Update dependencies.

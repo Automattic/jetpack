@@ -20,6 +20,7 @@ export function describeFilter( filter: SubscribersFilter | string ): string | n
 		reader_subscriber: [ status, __( 'Not subscribed', 'jetpack-newsletter' ) ],
 		unconfirmed_subscriber: [ status, __( 'Not confirmed', 'jetpack-newsletter' ) ],
 		blocked_subscriber: [ status, __( 'Not sending (any reason)', 'jetpack-newsletter' ) ],
+		imported: [ __( 'Source', 'jetpack-newsletter' ), __( 'Imported', 'jetpack-newsletter' ) ],
 	};
 	const label = labels[ filter ];
 	if ( ! label ) {
@@ -142,12 +143,14 @@ export function isPageSelected( pageIds: string[], selection: string[] ): boolea
 }
 
 /**
- * Normalize what the user typed in "Type N to confirm": commas, spaces and periods (thousands
- * separators) are dropped.
+ * Whether what the user typed in "Type N to confirm" is the count, either plain or the way the
+ * dialog displays it (with the locale's thousands separators).
  *
  * @param typed - Raw input.
- * @return Digits only.
+ * @param total - The count to confirm.
+ * @return True when the input matches.
  */
-export function normalizeTypedCount( typed: string ): string {
-	return typed.replace( /[\s,.'\u00a0\u202f]/g, '' );
+export function isTypedCountConfirmed( typed: string, total: number ): boolean {
+	const value = typed.trim();
+	return value === String( total ) || value === formatNumber( total );
 }

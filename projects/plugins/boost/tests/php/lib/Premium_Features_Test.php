@@ -18,6 +18,8 @@ use Automattic\Jetpack_Boost\Lib\Status;
 use Automattic\Jetpack_Boost\Modules\Module;
 use Automattic\Jetpack_Boost\Modules\Modules_Setup;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Critical_CSS\Critical_CSS;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Image_CDN\Quality_Settings;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Minify\Minify_JS;
 use Automattic\Jetpack_Boost\Tests\Base_TestCase;
 use Brain\Monkey\Actions;
@@ -42,6 +44,9 @@ class Premium_Features_Test extends Base_TestCase {
 		if ( ! defined( 'DAY_IN_SECONDS' ) ) {
 			define( 'DAY_IN_SECONDS', 86400 );
 		}
+		if ( ! defined( 'MINUTE_IN_SECONDS' ) ) {
+			define( 'MINUTE_IN_SECONDS', 60 );
+		}
 		\Patchwork\redefine(
 			Boost_API::class . '::get',
 			function () {
@@ -58,6 +63,7 @@ class Premium_Features_Test extends Base_TestCase {
 		);
 		Functions\when( 'sanitize_title' )->returnArg();
 		Functions\when( 'post_type_exists' )->justReturn( true );
+		Functions\when( 'get_current_blog_id' )->justReturn( 1 );
 		Functions\when( 'get_option' )->alias(
 			function ( $name, $fallback = false ) {
 				return $this->options[ $name ] ?? $fallback;
@@ -97,7 +103,16 @@ class Premium_Features_Test extends Base_TestCase {
 
 	protected function tear_down() {
 		$_GET = $this->original_get;
+		$this->start_new_request();
 		parent::tear_down();
+	}
+
+	private function start_new_request() {
+		$features = new \ReflectionProperty( Premium_Features::class, 'request_features' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$features->setAccessible( true );
+		}
+		$features->setValue( null, array() );
 	}
 
 	private function observe_plan( $features, $modern = true ) {
@@ -220,7 +235,7 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->assertFalse( get_option( 'jetpack_boost_ds_cloud_css_upgrade_notice' ) );
 	}
 
-	public function test_failed_fetch_is_cached_without_recording_a_baseline() {
+	public function test_failed_fetch_is_cached_briefly_without_recording_a_baseline() {
 		$this->api_response = false;
 		Premium_Features::clear_cache();
 		Premium_Features::enable_cloud_css_after_upgrade();
@@ -231,9 +246,26 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->assertSame( 1, $this->api_calls );
 		$this->assertFalse( get_option( Premium_Features::CLOUD_CSS_BASELINE_OPTION ) );
 		$this->api_response = array( Premium_Features::CLOUD_CSS );
-		Premium_Features::clear_cache();
+		$key                = Transient::key( Premium_Features::TRANSIENT_KEY );
+		$this->assertEqualsWithDelta( 5 * MINUTE_IN_SECONDS, $this->options[ $key ]['expire'] - time(), 5 );
+		// Expiry uses expire < time(), so step one second past the five-minute lifetime.
+		$this->options[ $key ]['expire'] -= 5 * MINUTE_IN_SECONDS + 1;
+		$this->start_new_request();
 		Premium_Features::enable_cloud_css_after_upgrade();
+		$this->assertTrue( Premium_Features::has_feature( Premium_Features::CLOUD_CSS ) );
 		$this->assertFalse( ( new Status( 'cloud_css' ) )->get() );
+		$this->assertEqualsWithDelta( 3 * DAY_IN_SECONDS, $this->options[ $key ]['expire'] - time(), 5 );
+	}
+
+	public function test_module_availability_checks_fetch_plan_once_when_the_cache_write_is_not_visible() {
+		Premium_Features::clear_cache();
+		$this->api_response = Mockery::mock( 'WP_Error' );
+		Functions\when( 'update_option' )->justReturn( false );
+
+		$this->assertTrue( Critical_CSS::is_available() );
+		$this->assertFalse( Cloud_CSS::is_available() );
+		$this->assertFalse( Quality_Settings::is_available() );
+		$this->assertSame( 1, $this->api_calls );
 	}
 
 	public function test_force_disabled_module_keeps_the_upgrade_unclaimed() {
@@ -294,8 +326,9 @@ class Premium_Features_Test extends Base_TestCase {
 		$callback();
 		$this->assertSame(
 			array(
-				'active'    => true,
-				'available' => true,
+				'active'     => true,
+				'available'  => true,
+				'can_manage' => true,
 			),
 			$entry->get()['cloud_css']
 		);
@@ -335,6 +368,48 @@ class Premium_Features_Test extends Base_TestCase {
 		$this->observe_plan( array( Premium_Features::CLOUD_CSS ) );
 		$this->assertTrue( ( new Status( Cloud_CSS::get_slug() ) )->get() );
 		$this->assertTrue( get_option( 'jetpack_boost_ds_cloud_css_upgrade_notice' ) );
+	}
+
+	/**
+	 * @dataProvider provide_unavailable_cloud_css_saves
+	 * @param bool      $stored_active          Saved Cloud CSS setting before the request.
+	 * @param bool|null $cloud_css_toggle       New Cloud CSS setting, or null when toggling another module.
+	 * @param bool      $plan_available_on_load Whether the plan is available when Settings loads.
+	 * @param bool      $plan_available_at_save Whether the plan is available when Settings saves.
+	 */
+	#[DataProvider( 'provide_unavailable_cloud_css_saves' )]
+	public function test_saving_module_state_with_unavailable_cloud_css( $stored_active, $cloud_css_toggle, $plan_available_on_load, $plan_available_at_save ) {
+		$status = new Status( Cloud_CSS::get_slug() );
+		$status->set( $stored_active );
+		Premium_Features::clear_cache();
+		$this->api_response = $plan_available_on_load ? array( Premium_Features::CLOUD_CSS ) : false;
+
+		$entry  = new Modules_State_Entry( array( Cloud_CSS::class, Minify_JS::class ) );
+		$states = $entry->get();
+		if ( null === $cloud_css_toggle ) {
+			$states['minify_js']['active'] = true;
+		} else {
+			$states['cloud_css']['active'] = $cloud_css_toggle;
+		}
+		if ( $plan_available_on_load !== $plan_available_at_save ) {
+			$this->api_response              = $plan_available_at_save ? array( Premium_Features::CLOUD_CSS ) : false;
+			$key                             = Transient::key( Premium_Features::TRANSIENT_KEY );
+			$this->options[ $key ]['expire'] = time() - 1;
+			$this->start_new_request();
+			Premium_Features::get_features();
+		}
+		$entry->set( $states );
+
+		$this->assertSame( $cloud_css_toggle ?? $stored_active, $status->get() );
+	}
+
+	public static function provide_unavailable_cloud_css_saves() {
+		return array(
+			'settings during a failed plan check'    => array( true, null, false, false ),
+			'stale settings after plan recovery'     => array( true, null, false, true ),
+			'explicit enable after purchase'         => array( false, true, false, false ),
+			'explicit disable during a plan failure' => array( true, false, true, false ),
+		);
 	}
 
 	/**

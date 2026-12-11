@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Waf\Brute_Force_Protection;
 
 use Automattic\Jetpack\IP\Utils as IP_Utils;
+use Automattic\Jetpack\Waf\Waf_Multisite;
 use Automattic\Jetpack\Waf\Waf_Rules_Manager;
 use WP_Error;
 
@@ -193,7 +194,7 @@ class Brute_Force_Protection_Shared_Functions {
 	 * @access public
 	 * @param mixed $allow_list IP allow list.
 	 * @param bool  $global (default: false) Global.
-	 * @return bool
+	 * @return bool|WP_Error
 	 */
 	public static function save_allow_list( $allow_list, $global = false ) {
 		$allow_list_error = false;
@@ -254,7 +255,15 @@ class Brute_Force_Protection_Shared_Functions {
 				},
 				$new_items
 			);
-			update_option( Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME, implode( ' ', $new_items ) );
+			$changes   = Waf_Multisite::filter_changes( array( Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME => implode( ' ', $new_items ) ) );
+			if ( is_wp_error( $changes ) ) {
+				return $changes;
+			}
+			if ( $changes ) {
+				Waf_Rules_Manager::take_rebuild_error();
+				update_option( Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME, $changes[ Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME ] );
+				return Waf_Rules_Manager::take_rebuild_error() ?? true;
+			}
 		}
 		return true;
 	}

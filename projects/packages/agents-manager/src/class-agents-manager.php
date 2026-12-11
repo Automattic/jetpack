@@ -20,7 +20,7 @@ class Agents_Manager {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.12.13';
+	const PACKAGE_VERSION = '0.12.15';
 
 	/**
 	 * Class instance.

@@ -8,11 +8,13 @@
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Marketplace_Catalog;
 use Brain\Monkey\Functions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-plugins/wpcom-marketplace-tab.php';
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-plugins/wpcom-marketplace-cards.php';
+require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-plugins/wpcom-discover-tab.php';
 
 /**
  * Class Wpcom_Marketplace_Cards_Test
@@ -59,11 +61,14 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		foreach (
 			array(
 				$this->card( 'usps', 'USPS Shipping Method' ),
+				$this->card( 'product-bundles', 'Product Bundles for WooCommerce' ),
+				$this->card( 'bookings-availability', 'Bookings Availability' ),
 				array_merge(
 					$this->card( 'bookings', 'Bookings', 'Take bookings, with shipping for physical rentals.' ),
 					array( 'requires_plugins' => array( 'woocommerce', 'woocommerce-payments' ) )
 				),
 				$this->card( 'table-rate', 'Table Rate Shipping' ),
+				$this->card( 'woocommerce-subscriptions', 'WooCommerce Subscriptions' ),
 				$this->card( 'yoast', 'Yoast SEO Premium' ),
 			) as $card
 		) {
@@ -87,7 +92,7 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		remove_all_filters( 'plugin_install_action_links' );
 		remove_all_filters( 'plugin_install_description' );
 		remove_action( 'admin_enqueue_scripts', 'wpcom_marketplace_card_assets' );
-		unset( $_REQUEST['s'], $_GET['paged'] );
+		unset( $_REQUEST['s'], $_REQUEST['plugin'], $_GET['paged'], $_SERVER['HTTP_REFERER'] );
 
 		parent::tear_down();
 	}
@@ -95,18 +100,21 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	/**
 	 * A keyword search's results, as core's plugin API returns them.
 	 *
-	 * @param string[] $slugs WordPress.org slugs.
+	 * @param string[] $plugins WordPress.org slugs, or names keyed by slug.
 	 * @return object
 	 */
-	private function results( array $slugs ) {
+	private function results( array $plugins ) {
+		$list = array();
+		foreach ( $plugins as $slug => $name ) {
+			$list[] = is_string( $slug ) ? array(
+				'slug' => $slug,
+				'name' => $name,
+			) : array( 'slug' => $name );
+		}
+
 		return (object) array(
-			'info'    => array( 'results' => count( $slugs ) ),
-			'plugins' => array_map(
-				function ( $slug ) {
-					return array( 'slug' => $slug );
-				},
-				$slugs
-			),
+			'info'    => array( 'results' => count( $list ) ),
+			'plugins' => $list,
 		);
 	}
 
@@ -150,11 +158,31 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A name match outranks a description match, and the catalog's sales order holds within each.
+	 * Search terms, and the Marketplace matches they bring up in order.
+	 *
+	 * @return array[]
 	 */
-	public function test_matches_rank_the_name_first_then_sales() {
-		$this->assertSame( array( 'usps', 'table-rate' ), array_column( wpcom_marketplace_search_matches( 'Shipping', 2 ), 'slug' ) );
-		$this->assertSame( array( 'usps', 'table-rate', 'bookings' ), array_column( wpcom_marketplace_search_matches( 'shipping', 5 ), 'slug' ) );
+	public static function provide_search_matches() {
+		return array(
+			'name before description, then sales' => array( 'Shipping', 2, array( 'usps', 'table-rate' ) ),
+			'description matches after the name'  => array( 'shipping', 5, array( 'usps', 'table-rate', 'bookings' ) ),
+			'exact name before a longer one'      => array( 'bookings', 2, array( 'bookings', 'bookings-availability' ) ),
+			'name start before a name containing' => array( 'woocommerce', 5, array( 'woocommerce-subscriptions', 'product-bundles' ) ),
+			'exact slug, which no name contains'  => array( 'table-rate', 2, array( 'table-rate' ) ),
+		);
+	}
+
+	/**
+	 * Exact slug or name first, then a name starting with the term, containing it, and the description.
+	 *
+	 * @dataProvider provide_search_matches
+	 * @param string   $term     Search term.
+	 * @param int      $limit    How many to return at most.
+	 * @param string[] $expected Slugs, in order.
+	 */
+	#[DataProvider( 'provide_search_matches' )]
+	public function test_matches_rank_by_match_quality_then_sales( $term, $limit, $expected ) {
+		$this->assertSame( $expected, array_column( wpcom_marketplace_search_matches( $term, $limit ), 'slug' ) );
 	}
 
 	/**
@@ -166,16 +194,59 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Matches lead the first page, and a WordPress.org copy of one is not listed twice.
+	 * Search terms, WordPress.org's first page for them, and that page with our matches spliced in.
+	 *
+	 * @return array[]
 	 */
-	public function test_matches_lead_the_first_page_of_a_keyword_search() {
-		$result = wpcom_marketplace_splice_search_results(
-			$this->results( array( 'flexible-shipping', 'usps' ) ),
-			'query_plugins',
-			(object) array( 'search' => 'shipping' )
+	public static function provide_spliced_searches() {
+		return array(
+			'ours lead, without the WordPress.org copy'  => array(
+				'shipping',
+				array( 'flexible-shipping', 'usps' ),
+				array( 'usps', 'table-rate', 'flexible-shipping' ),
+			),
+			'exact WordPress.org slug stays first'       => array(
+				' WooCommerce',
+				array( 'woocommerce', 'woocommerce-payments' ),
+				array( 'woocommerce', 'woocommerce-subscriptions', 'product-bundles', 'woocommerce-payments' ),
+			),
+			'exact WordPress.org name stays first'       => array(
+				'yoast seo',
+				array(
+					'wordpress-seo'    => 'Yoast SEO',
+					'seo-by-rank-math' => 'Rank Math SEO',
+				),
+				array( 'wordpress-seo', 'yoast', 'seo-by-rank-math' ),
+			),
+			'exact Marketplace name before an exact one' => array(
+				'WooCommerce Subscriptions',
+				array(
+					'subscriptions-lite' => 'WooCommerce Subscriptions',
+					'woocommerce'        => 'WooCommerce',
+				),
+				array( 'woocommerce-subscriptions', 'subscriptions-lite', 'woocommerce' ),
+			),
+			'URL-encoded, as the live search sends it'   => array(
+				'woocommerce%20subscriptions',
+				array( 'woocommerce' ),
+				array( 'woocommerce-subscriptions', 'woocommerce' ),
+			),
 		);
+	}
 
-		$this->assertSame( array( 'usps', 'table-rate', 'flexible-shipping' ), array_column( $result->plugins, 'slug' ) );
+	/**
+	 * Matches lead the first page, after a WordPress.org plugin that is exactly what was searched for.
+	 *
+	 * @dataProvider provide_spliced_searches
+	 * @param string   $term     Search term.
+	 * @param string[] $org      WordPress.org results, as results() takes them.
+	 * @param string[] $expected Slugs, in order.
+	 */
+	#[DataProvider( 'provide_spliced_searches' )]
+	public function test_matches_lead_the_first_page_of_a_keyword_search( $term, $org, $expected ) {
+		$result = wpcom_marketplace_splice_search_results( $this->results( $org ), 'query_plugins', (object) array( 'search' => $term ) );
+
+		$this->assertSame( $expected, array_column( $result->plugins, 'slug' ) );
 	}
 
 	/**
@@ -263,6 +334,90 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A product the plan includes needs no plan to install, and says it is included.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_an_included_card_is_marked_and_needs_no_plan() {
+		Functions\when( 'wpcom_site_has_feature' )->alias(
+			static function ( $feature ) {
+				// A plan with the Woo bundle, but without purchased plugins, to prove the bundle wins.
+				return 'woo-bundle-extensions' === $feature;
+			}
+		);
+
+		$included = wpcom_marketplace_card_description_markup( '', $this->card( 'woocommerce-bookings', 'WooCommerce Bookings' ) );
+		$other    = wpcom_marketplace_card_description_markup( '', $this->card( 'usps', 'USPS Shipping Method' ) );
+
+		$this->assertStringContainsString( 'data-included="true" data-needs-plan="false"', $included );
+		$this->assertStringContainsString( 'Included with your plan', $included );
+		$this->assertStringContainsString( 'data-included="false" data-needs-plan="true"', $other );
+	}
+
+	/**
+	 * The install script loads with the cards, with core's tab to land on after a transfer.
+	 */
+	public function test_the_cards_load_the_included_install_script() {
+		$simple = static function ( $url ) {
+			return str_replace( 'plugin-install.php', 'plugins.php?page=wpcom-install-plugin', $url );
+		};
+		add_filter( 'admin_url', $simple );
+		wpcom_marketplace_card_assets();
+		remove_filter( 'admin_url', $simple );
+
+		$data = (string) wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-marketplace-included-install', 'data' );
+
+		$this->assertTrue( wp_script_is( 'jetpack-mu-wpcom-wpcom-marketplace-included-install', 'enqueued' ) );
+		$this->assertStringContainsString(
+			'"atomicTabUrl":' . wp_json_encode( site_url( 'wp-admin/plugin-install.php?tab=wpcom-marketplace' ), JSON_UNESCAPED_SLASHES ),
+			$data
+		);
+		$this->assertStringNotContainsString( 'wpcom-install-plugin', $data );
+	}
+
+	/**
+	 * A Simple site's address changes with the move, so the tab to land on is at the address WordPress.com gives.
+	 */
+	public function test_the_tab_to_land_on_is_at_the_filtered_atomic_address() {
+		$moved = static function () {
+			return 'https://example.wpcomstaging.com/wp-admin/';
+		};
+		add_filter( 'wpcom_marketplace_atomic_admin_url', $moved );
+		wpcom_marketplace_card_assets();
+		remove_filter( 'wpcom_marketplace_atomic_admin_url', $moved );
+
+		$this->assertStringContainsString(
+			'"atomicTabUrl":"https://example.wpcomstaging.com/wp-admin/plugin-install.php?tab=wpcom-marketplace"',
+			(string) wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-marketplace-included-install', 'data' )
+		);
+	}
+
+	/**
+	 * The script opens WordPress.com's modal before the move only with the settings WordPress.com gives.
+	 */
+	public function test_the_script_gets_the_modal_settings_from_the_filter() {
+		$handle = 'jetpack-mu-wpcom-wpcom-marketplace-included-install';
+
+		wpcom_marketplace_card_assets();
+		$this->assertStringContainsString( '"move":null', (string) wp_scripts()->get_data( $handle, 'data' ) );
+
+		$move = static function () {
+			return array(
+				'blogId'    => 123,
+				'showModal' => true,
+			);
+		};
+		add_filter( 'wpcom_marketplace_transfer_modal', $move );
+		wpcom_marketplace_card_assets();
+		remove_filter( 'wpcom_marketplace_transfer_modal', $move );
+
+		$this->assertStringContainsString( '"move":{"blogId":123,"showModal":true}', (string) wp_scripts()->get_data( $handle, 'data' ) );
+	}
+
+	/**
 	 * An installed plugin's strip keeps core's right column but drops the price, as Calypso does.
 	 */
 	public function test_an_installed_plugins_strip_is_empty() {
@@ -299,7 +454,7 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Checkout's Back link returns to the search that led there, not to the Marketplace tab.
+	 * Checkout's Back link returns to the search or tab that led there, Discover being the default one.
 	 */
 	public function test_checkout_returns_to_the_search() {
 		$_REQUEST['s'] = 'shipping & more';
@@ -317,7 +472,11 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		);
 
 		unset( $_REQUEST['s'] );
+		$this->assertSame( wpcom_marketplace_url( array( 'tab' => WPCOM_DISCOVER_TAB ) ), wpcom_marketplace_back_url() );
+
+		$_REQUEST['tab'] = WPCOM_MARKETPLACE_TAB;
 		$this->assertSame( wpcom_marketplace_tab_url(), wpcom_marketplace_back_url() );
+		unset( $_REQUEST['tab'] );
 	}
 
 	/**
@@ -424,6 +583,133 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		wpcom_marketplace_remember_dependency( new WP_Error( 'http_request_failed', 'Timeout' ), 'plugin_information', $args );
 
 		$this->assertInstanceOf( WP_Error::class, wpcom_marketplace_cached_dependency( false, 'plugin_information', $args ) );
+	}
+
+	public function test_the_details_modal_footer_is_hooked_before_the_modal_is_drawn() {
+		$priority = has_action( 'install_plugins_pre_plugin-information', 'wpcom_marketplace_details_start' );
+		$this->assertIsInt( $priority );
+		$this->assertLessThan( 10, $priority );
+
+		wpcom_marketplace_details_start();
+		$this->assertNotFalse( has_action( 'admin_footer', 'wpcom_marketplace_details_print_footer' ) );
+		remove_action( 'admin_footer', 'wpcom_marketplace_details_print_footer' );
+	}
+
+	/**
+	 * A priced card in the catalog, as the details modal reads it.
+	 *
+	 * @return array
+	 */
+	private function seed_priced_usps() {
+		$card = Marketplace_Catalog::attach_pricing(
+			array( 'usps' => array_merge( $this->card( 'usps', 'USPS Shipping Method' ), array( 'wpcom_variations' => array( 'yearly' => 1 ) ) ) ),
+			array(
+				1 => array(
+					'slug'  => 'usps_yearly',
+					'price' => '$109.00',
+					'cost'  => 109.0,
+				),
+			)
+		)['usps'];
+
+		set_transient( Marketplace_Catalog::LIST_CACHE_KEY, array( 'usps' => $card ), HOUR_IN_SECONDS );
+
+		return $card;
+	}
+
+	/**
+	 * The details modal's footer for the plugin a request names.
+	 *
+	 * @param string $plugin Plugin slug.
+	 * @return string What the footer prints.
+	 */
+	private function details_footer( $plugin ) {
+		$_REQUEST['plugin'] = $plugin;
+
+		ob_start();
+		wpcom_marketplace_details_print_footer();
+		return ob_get_clean();
+	}
+
+	/**
+	 * A product's details modal sells it as its card does, leaving the frame for checkout and coming back to the page below.
+	 */
+	public function test_the_details_modal_has_the_cards_price_and_button() {
+		$this->seed_priced_usps();
+		$discover                = 'http://example.org/wp-admin/plugin-install.php?tab=wpcom-discover';
+		$_SERVER['HTTP_REFERER'] = $discover;
+
+		$footer = $this->details_footer( 'usps' );
+
+		$this->assertStringStartsWith( '<template id="wpcom-marketplace-details-footer"><div class="wpcom-marketplace-details" data-plugin="usps" data-saas="false" data-needs-plan="false">', $footer );
+		$this->assertStringContainsString( '$109.00', $footer );
+		$this->assertStringContainsString(
+			'<a target="_parent" class="button button-primary" href="https://wordpress.com/checkout/example.org/usps_yearly?checkoutBackUrl=' . rawurlencode( $discover ) . '#step2" data-wpcom-marketplace-track="purchase"',
+			$footer
+		);
+	}
+
+	/**
+	 * Back never leaves the site, whatever the referer says.
+	 */
+	public function test_the_details_modal_ignores_a_referer_off_the_site() {
+		$this->seed_priced_usps();
+		$_SERVER['HTTP_REFERER'] = 'https://elsewhere.example/';
+
+		$footer = $this->details_footer( 'usps' );
+
+		$this->assertStringNotContainsString( 'elsewhere', $footer );
+		$this->assertStringContainsString( 'checkoutBackUrl', $footer );
+	}
+
+	/**
+	 * A referral is bought on the vendor's site, so its button keeps opening a new tab.
+	 */
+	public function test_a_referrals_details_modal_keeps_its_new_tab() {
+		$card                                     = $this->card( 'usps', 'USPS Shipping Method' );
+		$card['wpcom_referral_url']               = 'https://vendor.example/start';
+		$card['wpcom_pricing']['yearly']['type']  = 'saas_plugin';
+		$card['wpcom_pricing']['monthly']['type'] = 'saas_plugin';
+		set_transient( Marketplace_Catalog::LIST_CACHE_KEY, array( 'usps' => $card ), HOUR_IN_SECONDS );
+
+		$footer = $this->details_footer( 'usps' );
+
+		$this->assertStringContainsString( 'data-saas="true"', $footer );
+		$this->assertStringContainsString( 'target="_blank"', $footer );
+		$this->assertStringNotContainsString( '_parent', $footer );
+	}
+
+	/**
+	 * An included product's Install button needs its card's script, so its modal keeps core's empty footer.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_an_included_products_details_modal_has_no_footer() {
+		Functions\when( 'wpcom_site_has_feature' )->justReturn( true );
+
+		$this->assertSame( '', wpcom_marketplace_details_footer( $this->card( 'woocommerce-bookings', 'WooCommerce Bookings' ) ) );
+	}
+
+	public function test_the_details_modal_footer_is_only_for_products_not_yet_installed() {
+		$this->seed_priced_usps();
+
+		$this->assertSame( '', $this->details_footer( 'akismet' ) );
+
+		set_site_transient(
+			'update_plugins',
+			(object) array(
+				'response' => array(
+					'usps/usps.php' => (object) array(
+						'slug'        => 'usps',
+						'new_version' => '9.9.9',
+					),
+				),
+			)
+		);
+		$this->assertSame( '', $this->details_footer( 'usps' ) );
 	}
 
 	/**

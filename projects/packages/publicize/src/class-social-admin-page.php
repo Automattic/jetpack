@@ -14,6 +14,7 @@ use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Publicize\Publicize_Utils as Utils;
+use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 
 /**
@@ -168,7 +169,7 @@ class Social_Admin_Page {
 	 * @return array
 	 */
 	public function add_admin_shell_member( $members ) {
-		if ( ! $this->should_add_menu() || ! file_exists( self::wp_build_index_path() ) ) {
+		if ( ! Publicize_Setup::should_load() || ! $this->should_add_menu() || ! file_exists( self::wp_build_index_path() ) ) {
 			return $members;
 		}
 
@@ -222,6 +223,18 @@ class Social_Admin_Page {
 	 * Initialize the admin resources.
 	 */
 	public function admin_init() {
+		if ( ! Publicize_Setup::should_load() ) {
+			$is_wpcom_private_site = ( new Host() )->is_wpcom_platform() && ( new Status() )->is_private_site();
+			$reason                = $is_wpcom_private_site ? 'private' : 'disabled';
+			add_filter(
+				'jetpack_admin_js_script_data',
+				static function ( $data ) use ( $reason ) {
+					$data['social'] = array( 'unavailable' => $reason );
+					return $data;
+				}
+			);
+		}
+
 		// Refresh data if coming from purchase to ensure it is up to date
 		// without making API calls on every admin page load.
 		if ( isset( $_GET['refresh_plan_data'] ) ) {

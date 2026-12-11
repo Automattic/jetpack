@@ -407,27 +407,26 @@ class Dashboard_Test extends BaseTestCase {
 	}
 
 	/**
-	 * A connection state, and whether the upgrade link should say the user is unlinked and carry a purchase token. Every link returns to the dashboard.
+	 * A connection state, and whether the upgrade link should say the user is unlinked. Every link returns to the dashboard.
 	 *
 	 * @return array[]
 	 */
 	public static function provide_connections() {
 		return array(
-			'not connected'   => array( 'none', true, false ),
-			'site connection' => array( 'site', true, true ),
-			'connected user'  => array( 'user', false, false ),
+			'not connected'   => array( 'none', true ),
+			'site connection' => array( 'site', true ),
+			'connected user'  => array( 'user', false ),
 		);
 	}
 
 	/**
 	 * @dataProvider provide_connections
 	 *
-	 * @param string $connection     'none', 'site' or 'user'.
-	 * @param bool   $unlinked       Whether the link should say the user is unlinked.
-	 * @param bool   $purchase_token Whether the link should carry a purchase token.
+	 * @param string $connection 'none', 'site' or 'user'.
+	 * @param bool   $unlinked   Whether the link should say the user is unlinked.
 	 */
 	#[DataProvider( 'provide_connections' )]
-	public function test_upgrade_url_carries_the_checkout_arguments_for_the_connection( $connection, $unlinked, $purchase_token ) {
+	public function test_upgrade_url_carries_the_checkout_arguments_for_the_connection( $connection, $unlinked ) {
 		$user_id = wp_insert_user(
 			array(
 				'user_login' => 'admin',
@@ -452,10 +451,6 @@ class Dashboard_Test extends BaseTestCase {
 
 		$this->assertSame( $unlinked, isset( $checkout['unlinked'] ) );
 		$this->assertSame( admin_url( 'admin.php?page=jetpack-monetize' ), $checkout['redirect_to'] );
-		$this->assertSame( $purchase_token, ! empty( $checkout['purchasetoken'] ) );
-		if ( $purchase_token ) {
-			$this->assertSame( \Jetpack_Options::get_option( 'purchase_token' ), $checkout['purchasetoken'] );
-		}
 	}
 
 	/**

@@ -9,7 +9,6 @@ import { DASHBOARD_SECTIONS_QUERY } from './hooks/use-dashboard-sections';
 import { route } from './route';
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
-	ensureCoreSettingsReady: jest.fn( () => Promise.resolve() ),
 	getPolicyDefaultPreset: jest.fn( () => undefined ),
 	getSectionDatePolicy: () => ( { lockedIntervals: [] } ),
 	isPresetLockedByPolicy: () => true,
@@ -103,6 +102,12 @@ describe( 'dashboard route.beforeLoad', () => {
 	it( 'sends a link to the former Settings tab to the Settings page, with the rest of its search', async () => {
 		await expect( beforeLoad( { ...settledSearch, section: 'settings' } ) ).rejects.toEqual(
 			expect.objectContaining( { to: '/settings', replace: true, search: settledSearch } )
+		);
+	} );
+
+	it( 'drops a company scope, which only the AI company page owns, keeping the rest of the search', async () => {
+		await expect( beforeLoad( { ...settledSearch, company: 'openai' } ) ).rejects.toEqual(
+			expect.objectContaining( { to: '/', replace: true, search: settledSearch } )
 		);
 	} );
 
