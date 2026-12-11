@@ -43,19 +43,27 @@ $jetpack-ai-agents-logo-size: 36px;
 	color: $jetpack-ai-agents-blue;
 }
 
-// The highlighted item is filled blue, so its icons follow the text.
-[data-highlighted] .jetpack-ai-generate-menu__brand-icon,
-[data-highlighted] // Quieter than the routes above it: the Agent is not there to use yet.
-.jetpack-ai-generate-menu__setup.jetpack-ai-generate-menu__setup {
+// Quieter than the routes above it: the Agent is not there to use yet.
+.jetpack-ai-generate-menu__setup.jetpack-ai-generate-menu__setup:not([data-highlighted]) {
 	color: #50575e;
 }
 
 .jetpack-ai-generate-menu__new-tab {
+	color: #50575e;
+}
+
+// The highlighted item is filled blue, so its icons follow the text.
+[data-highlighted] .jetpack-ai-generate-menu__icon,
+[data-highlighted] .jetpack-ai-generate-menu__brand-icon,
+[data-highlighted] .jetpack-ai-generate-menu__new-tab {
 	color: inherit;
 }
 
-.jetpack-ai-generate-menu__new-tab {
-	color: #50575e;
+// The agent logos are images, so they get a white disc to stand on instead.
+[data-highlighted] .jetpack-ai-generate-menu__logo {
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 0 0 3px #fff;
 }
 
 .jetpack-ai-connect-agent-box {
