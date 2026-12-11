@@ -70,7 +70,7 @@ class AI_Launchpad_Dev_Enable {
 	}
 
 	/**
-	 * Acts on the confirmed test-enable / reset query params, then redirects so a refresh does not re-fire the action.
+	 * Asks to confirm the test-enable / reset query params; once confirmed, redirects so a refresh does not re-fire them.
 	 *
 	 * Disabling lands on the dashboard (the gated page is gone); everything else lands on the AI Launchpad page.
 	 *
@@ -97,7 +97,7 @@ class AI_Launchpad_Dev_Enable {
 	}
 
 	/**
-	 * Applies the requested option changes and returns where to send the user, as one of the REDIRECT_* tokens.
+	 * Applies the requested option changes if confirmed, and returns what to do next: redirect or ask to confirm.
 	 *
 	 * Split from the redirect/exit so it can be unit-tested in isolation.
 	 *

@@ -22,7 +22,7 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 	 * Tear down.
 	 */
 	public function tear_down() {
-		unset( $_GET['enable-ai-launchpad'], $_GET['reset-ai-launchpad'], $_GET['_wpnonce'] );
+		unset( $_GET['enable-ai-launchpad'], $_GET['reset-ai-launchpad'], $_GET['_wpnonce'], $GLOBALS['pagenow'] );
 		wp_set_current_user( 0 );
 		parent::tear_down();
 	}
@@ -63,9 +63,10 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 	 * @param bool        $already_enabled  Whether the option is already set going in.
 	 * @param string      $expected_target  The expected REDIRECT_* token.
 	 * @param mixed       $expected_enabled The expected option value afterwards.
+	 * @param bool        $confirmed        Whether the request carries a valid nonce.
 	 */
 	#[DataProvider( 'provide_enable_requests' )]
-	public function test_handle_enablement( $role, $param, $already_enabled, $expected_target, $expected_enabled ) {
+	public function test_handle_enablement( $role, $param, $already_enabled, $expected_target, $expected_enabled, $confirmed = true ) {
 		$this->login_as( $role );
 		if ( $already_enabled ) {
 			update_option( 'wpcom_ai_launchpad_enabled', 1 );
@@ -73,7 +74,9 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 		if ( null !== $param ) {
 			$_GET['enable-ai-launchpad'] = $param;
 		}
-		$this->confirm_request();
+		if ( $confirmed ) {
+			$this->confirm_request();
+		}
 
 		$this->assertSame( $expected_target, AI_Launchpad_Dev_Enable::handle() );
 		$this->assertSame( $expected_enabled, get_option( 'wpcom_ai_launchpad_enabled' ) );
@@ -86,10 +89,11 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_enable_requests() {
 		return array(
-			'no params is a noop'                => array( 'administrator', null, false, AI_Launchpad_Dev_Enable::REDIRECT_NONE, false ),
-			'a non-admin cannot enable'          => array( 'subscriber', '1', false, AI_Launchpad_Dev_Enable::REDIRECT_NONE, false ),
-			'enable=1 sets the option'           => array( 'administrator', '1', false, AI_Launchpad_Dev_Enable::REDIRECT_PAGE, 1 ),
-			'enable=0 deletes it and lands home' => array( 'administrator', '0', true, AI_Launchpad_Dev_Enable::REDIRECT_DASHBOARD, false ),
+			'no params is a noop'                 => array( 'administrator', null, false, AI_Launchpad_Dev_Enable::REDIRECT_NONE, false ),
+			'a non-admin cannot enable'           => array( 'subscriber', '1', false, AI_Launchpad_Dev_Enable::REDIRECT_NONE, false ),
+			'a non-admin is not asked to confirm' => array( 'subscriber', '1', false, AI_Launchpad_Dev_Enable::REDIRECT_NONE, false, false ),
+			'enable=1 sets the option'            => array( 'administrator', '1', false, AI_Launchpad_Dev_Enable::REDIRECT_PAGE, 1 ),
+			'enable=0 deletes it and lands home'  => array( 'administrator', '0', true, AI_Launchpad_Dev_Enable::REDIRECT_DASHBOARD, false ),
 		);
 	}
 
@@ -174,6 +178,38 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 			'disable without a nonce'      => array( '0', null ),
 			'enable with an invalid nonce' => array( '1', 'invalid' ),
 		);
+	}
+
+	/**
+	 * An unconfirmed request outside the Dashboard goes there with only its own params, normalized.
+	 */
+	public function test_unconfirmed_request_redirects_to_the_dashboard() {
+		$this->login_as( 'administrator' );
+		$GLOBALS['pagenow']          = 'admin.php';
+		$_GET['enable-ai-launchpad'] = 'yes';
+		$_GET['reset-ai-launchpad']  = 'yes';
+		$_GET['_wpnonce']            = 'invalid';
+
+		/**
+		 * Throwing from the filter skips the exit that follows the redirect.
+		 *
+		 * @param string $location The redirect URL.
+		 * @return never
+		 */
+		$stop = function ( $location ) {
+			throw new \RuntimeException( $location );
+		};
+		add_filter( 'wp_redirect', $stop );
+		try {
+			AI_Launchpad_Dev_Enable::maybe_handle_request();
+			$location = null;
+		} catch ( \RuntimeException $e ) {
+			$location = $e->getMessage();
+		} finally {
+			remove_filter( 'wp_redirect', $stop );
+		}
+
+		$this->assertSame( admin_url( 'index.php?enable-ai-launchpad=1&reset-ai-launchpad=1' ), $location );
 	}
 
 	/**
