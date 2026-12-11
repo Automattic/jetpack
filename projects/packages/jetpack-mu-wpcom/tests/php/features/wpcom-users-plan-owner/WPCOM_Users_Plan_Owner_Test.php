@@ -14,14 +14,18 @@ use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Expiry_Notices\Expiry_Owner;
 use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\DataProvider;
+use function Automattic\Jetpack\Jetpack_Mu_Wpcom\wpcom_users_plan_owner_ajax;
 use function Automattic\Jetpack\Jetpack_Mu_Wpcom\wpcom_users_plan_owner_ids;
 
 /**
  * @covers ::Automattic\Jetpack\Jetpack_Mu_Wpcom\wpcom_users_plan_owner_ids
+ * @covers ::Automattic\Jetpack\Jetpack_Mu_Wpcom\wpcom_users_plan_owner_ajax
  * @covers \Automattic\Jetpack\Jetpack_Mu_Wpcom\Expiry_Notices\Expiry_Owner::wpcom_id_for_user
  * @covers \Automattic\Jetpack\Jetpack_Mu_Wpcom\Expiry_Notices\Expiry_Owner::plan_owner_id
  */
 #[CoversFunction( 'Automattic\Jetpack\Jetpack_Mu_Wpcom\wpcom_users_plan_owner_ids' )]
+#[CoversFunction( 'Automattic\Jetpack\Jetpack_Mu_Wpcom\wpcom_users_plan_owner_ajax' )]
 #[CoversMethod( Expiry_Owner::class, 'wpcom_id_for_user' )]
 #[CoversMethod( Expiry_Owner::class, 'plan_owner_id' )]
 class WPCOM_Users_Plan_Owner_Test extends \WorDBless\BaseTestCase {
@@ -57,7 +61,9 @@ class WPCOM_Users_Plan_Owner_Test extends \WorDBless\BaseTestCase {
 	}
 
 	public function tear_down() {
-		unset( $GLOBALS['wpcom_get_site_purchases_test_value'] );
+		unset( $GLOBALS['wpcom_get_site_purchases_test_value'], $_REQUEST['_ajax_nonce'], $_POST['userIds'] );
+		remove_all_filters( 'wp_doing_ajax' );
+		remove_all_filters( 'wp_die_ajax_handler' );
 		delete_transient( $this->owner_cache_key() );
 		Constants::clear_constants();
 		parent::tear_down();
@@ -85,15 +91,74 @@ class WPCOM_Users_Plan_Owner_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( array(), $this->plan_owner_ids() );
 	}
 
+	/**
+	 * @dataProvider ajax_viewers
+	 * @param string $role    Role of the user asking.
+	 * @param array  $expects Response the Users list gets.
+	 */
+	#[DataProvider( 'ajax_viewers' )]
+	public function test_ajax_answers_only_users_who_can_list_users( string $role, array $expects ) {
+		update_user_meta( $this->owner_id, 'wpcom_user_id', (string) self::OWNER_WPCOM_ID );
+		$this->set_plan_owner( self::OWNER_WPCOM_ID );
+		wp_set_current_user( $this->insert_user( 'viewer', $role ) );
+		$_REQUEST['_ajax_nonce'] = wp_create_nonce( 'wpcom_users_plan_owner' );
+		$_POST['userIds']        = array( (string) $this->owner_id, (string) $this->other_admin_id );
+
+		$this->assertSame( $expects, $this->ajax_response() );
+	}
+
+	public static function ajax_viewers(): array {
+		return array(
+			'administrator' => array( 'administrator', array( 'success' => true ) ),
+			'subscriber'    => array( 'subscriber', array( 'success' => false ) ),
+		);
+	}
+
 	private function insert_admin( string $login ): int {
+		return $this->insert_user( $login, 'administrator' );
+	}
+
+	private function insert_user( string $login, string $role ): int {
 		return wp_insert_user(
 			array(
 				'user_login' => $login,
 				'user_pass'  => 'pass',
 				'user_email' => $login . '@example.com',
-				'role'       => 'administrator',
+				'role'       => $role,
 			)
 		);
+	}
+
+	/**
+	 * What the ajax action sends back, without its data unless it is the owner list.
+	 *
+	 * @return array
+	 */
+	private function ajax_response(): array {
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter(
+			'wp_die_ajax_handler',
+			static function () {
+				// @phan-suppress-next-line PhanPluginNeverReturnFunction -- A `never` return type would break PHP <8.1.
+				return static function () {
+					throw new \RuntimeException( 'wp_die' );
+				};
+			}
+		);
+
+		ob_start();
+		try {
+			wpcom_users_plan_owner_ajax();
+		} catch ( \RuntimeException $e ) {
+			unset( $e ); // wp_send_json_*() ends in wp_die().
+		}
+		$response = json_decode( (string) ob_get_clean(), true );
+
+		$this->assertIsArray( $response );
+		if ( true === $response['success'] ) {
+			$this->assertSame( array( $this->owner_id ), $response['data'] );
+		}
+		return array( 'success' => $response['success'] );
 	}
 
 	/**
@@ -115,6 +180,6 @@ class WPCOM_Users_Plan_Owner_Test extends \WorDBless\BaseTestCase {
 	 * @return int[]
 	 */
 	private function plan_owner_ids(): array {
-		return wpcom_users_plan_owner_ids( array( get_userdata( $this->owner_id ), get_userdata( $this->other_admin_id ) ) );
+		return wpcom_users_plan_owner_ids( array( $this->owner_id, $this->other_admin_id ) );
 	}
 }
