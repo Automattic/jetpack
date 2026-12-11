@@ -132,11 +132,12 @@ export default function GenerateMenu( {
 				{ children }
 				{ children && <Menu.Separator /> }
 				{ hasAgent && needsAgentSetup && canConnectAgent() && (
-					<Menu.LinkItem
+					<Menu.Item
 						className="jetpack-ai-generate-menu__item"
-						href={ getWordPressAgentSettingsUrl() }
-						openInNewTab
-						onClick={ () => record( 'agent-settings', tasks ) }
+						onClick={ () => {
+							record( 'agent-settings', tasks );
+							window.open( getWordPressAgentSettingsUrl(), '_blank', 'noopener,noreferrer' );
+						} }
 						prefix={
 							<Menu.PrefixIcon
 								className="jetpack-ai-generate-menu__icon jetpack-ai-generate-menu__brand-icon"
@@ -153,9 +154,10 @@ export default function GenerateMenu( {
 					>
 						<Menu.ItemLabel>
 							{ /* translators: "WordPress Agent" is a product name. */ }
-							{ __( 'Turn on WordPress Agent', 'jetpack' ) }
+							{ __( 'Turn on WordPress Agent', 'jetpack' ) }{ ' ' }
+							<VisuallyHidden>{ __( '(opens in a new tab)', 'jetpack' ) }</VisuallyHidden>
 						</Menu.ItemLabel>
-					</Menu.LinkItem>
+					</Menu.Item>
 				) }
 				{ hasAgent && ! needsAgentSetup && (
 					<Menu.Item

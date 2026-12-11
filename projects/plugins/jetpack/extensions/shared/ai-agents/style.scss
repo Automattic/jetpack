@@ -12,12 +12,15 @@ $jetpack-ai-agents-logo-size: 36px;
 }
 
 .jetpack-ai-generate-menu__popup.jetpack-ai-generate-menu__popup {
-	inline-size: 224px;
+	// Grows to keep each item on one line; a long translation wraps past the cap.
+	inline-size: max-content;
+	min-inline-size: 224px;
+	max-inline-size: 320px;
 	border-color: #c3c4c7;
 	border-radius: 6px;
 
 	&.jetpack-ai-generate-menu__popup--wide {
-		inline-size: 248px;
+		min-inline-size: 248px;
 	}
 }
 
