@@ -28,6 +28,45 @@ const renderHub = ( { siteLevelEnabled = true, activityLogFiltered = false } = {
 		/>
 	);
 
+describe( 'McpHub activity log row', () => {
+	test( 'promises AI agent actions when the link is filtered', () => {
+		renderHub( { activityLogFiltered: true } );
+
+		expect(
+			screen.getByText( 'Review recent actions taken by AI agents on your site.' )
+		).toBeInTheDocument();
+	} );
+
+	test( 'describes all actions when the link is not filtered', () => {
+		renderHub();
+
+		expect( screen.getByText( 'Review recent actions on your site.' ) ).toBeInTheDocument();
+	} );
+} );
+
+describe( 'McpHub activity log tracks', () => {
+	test( 'a click records whether the link is filtered', async () => {
+		renderHub( { activityLogFiltered: false } );
+
+		const link = screen.getByRole( 'link', { name: /Activity Log/ } );
+		// jsdom can't navigate, so stop the link and keep only the click.
+		link.addEventListener( 'click', event => event.preventDefault() );
+		await userEvent.click( link );
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_ai_hub_link_click',
+			expect.not.objectContaining( { view: expect.anything() } )
+		);
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_ai_hub_link_click',
+			expect.objectContaining( {
+				link_type: 'activity_log',
+				link: 'activity_log',
+				filtered: 'false',
+			} )
+		);
+	} );
+} );
+
 describe( 'McpHub connect card', () => {
 	test( 'summary badge uses the API state for an opt-in tool with no override', () => {
 		render(
@@ -49,18 +88,13 @@ describe( 'McpHub connect card', () => {
 		expect( screen.getByRole( 'button', { name: /Read/ } ) ).toHaveTextContent( '1 of 2 enabled' );
 	} );
 
-	test( 'sits above the access card, and replaces the setup row', () => {
+	test( 'leads the view, before the access card', () => {
 		renderHub();
 
-		const connect = screen.getByRole( 'heading', { name: 'Connect an external AI agent' } );
-		const accessHeading = screen.getByRole( 'heading', { name: 'External AI agent access' } );
-		expect( connect.compareDocumentPosition( accessHeading ) ).toBe(
-			Node.DOCUMENT_POSITION_FOLLOWING
-		);
-		expect(
-			screen.queryByRole( 'button', { name: 'Connect external AI agent' } )
-		).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'region', { name: 'How it works' } ) ).not.toBeInTheDocument();
+		const headings = screen
+			.getAllByRole( 'heading', { level: 2 } )
+			.map( heading => heading.textContent );
+		expect( headings ).toEqual( [ 'Connect an external AI agent', 'External AI agent access' ] );
 	} );
 
 	test( 'Turn on MCP access saves the same update as the toggle', async () => {
@@ -107,45 +141,6 @@ describe( 'McpHub connect card', () => {
 		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
 			'jetpack_mcp_enabled_toggled',
 			expect.objectContaining( { enabled: true, source: 'toggle' } )
-		);
-	} );
-} );
-
-describe( 'McpHub activity log row', () => {
-	test( 'promises AI agent actions when the link is filtered', () => {
-		renderHub( { activityLogFiltered: true } );
-
-		expect(
-			screen.getByText( 'Review recent actions taken by AI agents on your site.' )
-		).toBeInTheDocument();
-	} );
-
-	test( 'describes all actions when the link is not filtered', () => {
-		renderHub();
-
-		expect( screen.getByText( 'Review recent actions on your site.' ) ).toBeInTheDocument();
-	} );
-} );
-
-describe( 'McpHub activity log tracks', () => {
-	test( 'a click records whether the link is filtered', async () => {
-		renderHub( { activityLogFiltered: false } );
-
-		const link = screen.getByRole( 'link', { name: /Activity log/ } );
-		// jsdom can't navigate, so stop the link and keep only the click.
-		link.addEventListener( 'click', event => event.preventDefault() );
-		await userEvent.click( link );
-		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
-			'jetpack_ai_hub_link_click',
-			expect.not.objectContaining( { view: expect.anything() } )
-		);
-		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
-			'jetpack_ai_hub_link_click',
-			expect.objectContaining( {
-				link_type: 'activity_log',
-				link: 'activity_log',
-				filtered: 'false',
-			} )
 		);
 	} );
 } );

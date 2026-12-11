@@ -1,4 +1,0 @@
-Significance: patch
-Type: added
-
-Add jetpack_protect_dashboard_monitor to CONNECTION_FROM.

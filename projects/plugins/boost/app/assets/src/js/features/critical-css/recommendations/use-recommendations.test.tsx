@@ -10,7 +10,8 @@ jest.mock( '$lib/navigation/navigation-context', () => ( {
 } ) );
 
 const mockMutate = jest.fn();
-const mockReturn = jest.fn();
+const mockCancel = jest.fn();
+const mockReturn = jest.fn( () => mockCancel );
 let mockProviders: object[];
 
 const httpError = {
@@ -50,11 +51,15 @@ describe( 'useRecommendations', () => {
 		expect( mockReturn ).not.toHaveBeenCalled();
 	} );
 
-	it( 'returns to Settings when no provider has failed', () => {
+	it( 'returns to Settings once when no provider has failed, and cancels a waiting return on unmount', () => {
 		mockProviders = [ { key: 'ok', label: 'Fine', status: 'success', errors: [] } ];
-		renderHook( () => useRecommendations() );
+		const { rerender, unmount } = renderHook( () => useRecommendations() );
+		rerender();
+		rerender();
 
 		expect( mockReturn ).toHaveBeenCalledTimes( 1 );
+		unmount();
+		expect( mockCancel ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'dismisses one recommendation and reveals all dismissed ones', () => {

@@ -5,6 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.6.0 - 2026-12-10
+### Added
+- Add a Create payment button action to the block settings form, so a payment button is created or saved without saving the post. [#54574]
+- Add Edit and Change item to a saved payment button's block toolbar, next to Delete. [#54959]
+- Add product images to a payment button, shown on the PayPal checkout page. [#54529]
+- Admin: List the posts and pages using a payment button on its detail view, drafts included, with edit and view links. [#53665]
+- Connection: Show connection errors on the Connectors card, and keep showing the connection owner when their account connection breaks. [#53596]
+- Connection: Transfer connection ownership to another connected administrator from the Connectors page. [#53581]
+- Show the discount on the button card, with the original price struck through and a discount tag. [#54960]
+
+### Changed
+- Call a PayPal payment a payment button everywhere, and payment links and buttons where both are meant. The admin page is now PayPal Payment Buttons. [#53667]
+- Connection: Show a clear message when connecting the site to WordPress.com from the Connectors card fails, instead of WordPress.com's raw error text. [#54035]
+- General: Update minimum WordPress version to 7.1, tested up to 7.2. [#55960]
+- Move the connection panel's actions into the menus, drop the unused connect Success step, and show Sandbox under Log out for sandbox accounts. [#53639]
+- Show a saved payment link's details below the style controls instead of above them. [#54505]
+- Show the PayPal logo and a clearer connect message in the block's placeholder before PayPal is connected. [#53689]
+- Show the style controls in the block sidebar instead of in a Styles tab. [#54505]
+- Update package dependencies. [#53004] [#53448] [#53806] [#53869] [#54117] [#54118] [#54391] [#54512] [#54557] [#54666] [#54703] [#54706] [#55595] [#55619] [#55889]
+
+### Fixed
+- Admin: Show each option's price, the handling fee and the discount on a payment button's detail view. [#55701]
+- Editor: Stop replacing Jetpack's editor data, which removed the Excerpt field from the post editor on sites that also use Jetpack. [#53050]
+- Keep a payment button's maximum quantity between 1 and 100, as PayPal requires. [#55702]
+- Keep the fields of a payment link that the block does not edit when the block is saved. [#53776]
+- Load the block stylesheet only on pages that show the block. [#54898]
+- Reset the block after its payment button is deleted, so saving the post keeps the button deleted. Empty blocks and paste-code buttons are skipped quietly on save. [#55703]
+- Save a payment button with unpriced variants again. [#54265]
+- Show a character counter and an error for Product ID and customer note labels instead of cutting off or allowing text over PayPal's limits. [#55758]
+- Show an error for a repeated variant or option name, and save names without surrounding spaces. [#55766]
+- Stop showing the payment link and Copy Link button under a published QR code. [#55697]
+- Stop telling editors and authors that PayPal is disconnected when they simply do not manage the connection, and stop offering them a reconnect flow they cannot complete. [#53793]
+
 ## 0.5.0 - 2026-10-14
 ### Added
 - Add a "Manage PayPal Payment Links" link to the block's PayPal Connection panel once the block has a saved link, so the admin page is one click away while editing. [#52273]

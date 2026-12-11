@@ -1,4 +1,0 @@
-Significance: minor
-Type: changed
-
-Brute force protection: Use each network's main site's allow list for logins on every site in a multisite network.

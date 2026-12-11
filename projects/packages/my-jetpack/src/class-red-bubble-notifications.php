@@ -391,7 +391,7 @@ class Red_Bubble_Notifications {
 	/**
 	 * Hook the events that change the alerts without changing anything the cache key reads.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.23.0
 	 *
 	 * @return void
 	 */
@@ -407,7 +407,7 @@ class Red_Bubble_Notifications {
 	/**
 	 * Record a fingerprint of freshly fetched purchases, so a purchase, renewal or expiry gets new alerts.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.23.0
 	 *
 	 * @param mixed $purchases The purchases WPCOM returned.
 	 * @return void
@@ -422,7 +422,7 @@ class Red_Bubble_Notifications {
 	/**
 	 * Make every user's cached alerts stale.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.23.0
 	 *
 	 * @return void
 	 */
@@ -436,7 +436,7 @@ class Red_Bubble_Notifications {
 	 * The alerts depend on the user's capabilities and connection, so each user gets their own entry, and
 	 * the key covers the local state the alerts read, so changing that state is enough to recompute them.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.23.0
 	 *
 	 * @return string
 	 */
@@ -460,7 +460,7 @@ class Red_Bubble_Notifications {
 		/**
 		 * Filters the state the cached red bubble alerts are keyed on, for alerts another filter adds or removes.
 		 *
-		 * @since $$next-version$$
+		 * @since 6.23.0
 		 *
 		 * @param array $extra_state Values that, when they change, make the current user's alerts recompute.
 		 */
@@ -489,7 +489,7 @@ class Red_Bubble_Notifications {
 	 */
 	public static function get_red_bubble_alerts( bool $bypass_cache = false ) {
 		if ( $bypass_cache ) {
-			_deprecated_argument( __METHOD__, 'package-$$next-version$$' );
+			_deprecated_argument( __METHOD__, 'package-6.23.0' );
 		}
 
 		// check for stored alerts
@@ -526,7 +526,7 @@ class Red_Bubble_Notifications {
 	/**
 	 * Drop the alerts the viewer dismissed.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.23.0
 	 *
 	 * @param array $alerts  Alerts keyed by slug.
 	 * @param array $cookies The viewer's cookies, keyed by name.

@@ -39,6 +39,9 @@
 		<testsuite name="theme-tools">
 			<directory suffix="Test.php">tests/php/modules/theme-tools</directory>
 		</testsuite>
+		<testsuite name="comments">
+			<directory suffix="Test.php">tests/php/modules/comments</directory>
+		</testsuite>
 		<testsuite name="comment-likes">
 			<directory suffix="Test.php">tests/php/modules/comment-likes</directory>
 		</testsuite>

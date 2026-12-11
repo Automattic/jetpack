@@ -70,10 +70,37 @@ function load_assets_implementation( $attributes ) {
 	);
 
 	foreach ( $data as $item ) {
+		/**
+		 * Filters the permalink of each item in the Top Posts block.
+		 *
+		 * @module stats
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param string $permalink Post permalink.
+		 * @param array  $item      Information about the post.
+		 */
+		$permalink = apply_filters( 'jetpack_top_posts_block_permalink', $item['href'] ?? '', $item );
+
 		$output .= '<div class="jetpack-top-posts-item">';
 
+		ob_start();
+		/**
+		 * Fires before each item's markup in the Top Posts block. Anything echoed is rendered inside the item.
+		 *
+		 * @module stats
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param int   $post_id    Post ID.
+		 * @param array $item       Information about the post.
+		 * @param array $attributes Block attributes.
+		 */
+		do_action( 'jetpack_top_posts_block_before_post', $item['id'], $item, $attributes );
+		$output .= ob_get_clean();
+
 		if ( $attributes['displayThumbnail'] ) {
-			$output .= '<a class="jetpack-top-posts-thumbnail-link" href="' . esc_url( $item['href'] ) . '">';
+			$output .= '<a class="jetpack-top-posts-thumbnail-link" href="' . esc_url( $permalink ) . '">';
 
 			if ( ! empty( $item['thumbnail'] ) ) {
 				$output .= '<img class="jetpack-top-posts-thumbnail" src="' . esc_url( $item['thumbnail'] ) . '" alt="' . esc_attr( $item['title'] ) . '">';
@@ -84,7 +111,7 @@ function load_assets_implementation( $attributes ) {
 			$output .= '</a>';
 		}
 
-		$output .= '<span class="jetpack-top-posts-title"><a href="' . esc_url( $item['href'] ) . '">' . esc_html( $item['title'] ) . '</a></span>';
+		$output .= '<span class="jetpack-top-posts-title"><a href="' . esc_url( $permalink ) . '">' . esc_html( $item['title'] ) . '</a></span>';
 
 		if ( $attributes['displayDate'] ) {
 			$output .= '<span class="jetpack-top-posts-date has-small-font-size">' . esc_html( $item['date'] ) . '</span>';
@@ -98,6 +125,21 @@ function load_assets_implementation( $attributes ) {
 			$context = reset( $item['context'] );
 			$output .= '<span class="jetpack-top-posts-context has-small-font-size"><a href="' . esc_url( get_category_link( $context->term_id ) ) . '">' . esc_html( $context->name ) . '</a></span>';
 		}
+
+		ob_start();
+		/**
+		 * Fires after each item's markup in the Top Posts block. Anything echoed is rendered inside the item.
+		 *
+		 * @module stats
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param int   $post_id    Post ID.
+		 * @param array $item       Information about the post.
+		 * @param array $attributes Block attributes.
+		 */
+		do_action( 'jetpack_top_posts_block_after_post', $item['id'], $item, $attributes );
+		$output .= ob_get_clean();
 
 		$output .= '</div>';
 	}

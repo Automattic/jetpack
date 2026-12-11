@@ -1,4 +1,0 @@
-Significance: major
-Type: removed
-
-Remove the `AutomatticBylineLogo` export; the byline is now rendered directly by `JetpackFooter`.

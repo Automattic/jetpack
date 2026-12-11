@@ -25,6 +25,7 @@ require_once __DIR__ . '/class-logger.php';
 require_once __DIR__ . '/class-request.php';
 require_once __DIR__ . '/storage/interface-storage.php';
 require_once __DIR__ . '/storage/class-file-storage.php';
+require_once __DIR__ . '/storage/class-home-storage.php';
 
 // Define how many seconds the cache should last for each cached page.
 if ( ! defined( 'JETPACK_BOOST_CACHE_DURATION' ) ) {
@@ -83,7 +84,7 @@ class Boost_Cache {
 	private $request_host = '';
 
 	/**
-	 * @param ?Storage\Storage $storage - Optionally provide a Storage subclass to handle actually storing and retrieving cached content. Defaults to a new instance of File_Storage, or to a storage that does nothing when there is a host that is not a plain host name, or no host outside the command line.
+	 * @param ?Storage\Storage $storage - Optionally provide a Storage subclass to handle actually storing and retrieving cached content. Defaults to a new instance of File_Storage, to Home_Storage when there is no host on the command line, or to a storage that does nothing when there is a host that is not a plain host name, or no host outside the command line.
 	 */
 	public function __construct( $storage = null ) {
 		$this->settings = Boost_Cache_Settings::get_instance();
@@ -93,8 +94,12 @@ class Boost_Cache {
 
 		$this->request_host = $home;
 
+		// Command-line runs such as WP-CLI and system cron have no host, so their pages live in the home URL's folder.
+		if ( null === $storage && '' === $home && 'cli' === php_sapi_name() ) {
+			$this->storage = new Storage\Home_Storage();
+		}
+
 		// The folder name drops some characters from the host, so two hosts could share one; only a plain host name with an optional port gets a cache.
-		// With no host the folder is the top one, which holds every host's files, so only command-line runs such as WP-CLI may use it.
 		if ( null === $storage && ( '' === $home ? 'cli' !== php_sapi_name() : ! preg_match( '/\A[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]+)?\z/', $home ) ) ) {
 			$this->storage = new class() implements Storage\Storage {
 				public function write( $_request_uri, $_parameters, $_data ) {

@@ -252,7 +252,58 @@ class Functions_Service_Test extends Base_TestCase {
 			? $this->fallback_output( self::LIST_ID )
 			: jetpack_boost_build_minify_output( '/wp-content/boost-cache/static/' . self::LIST_ID . '.min.js' );
 
-		$this->assertSame( "one();\ntwo();", $output['content'] );
+		$this->assertSame( "one()\n;\ntwo()\n;", $output['content'] );
+	}
+
+	/**
+	 * @dataProvider provide_routes
+	 */
+	#[DataProvider( 'provide_routes' )]
+	public function test_trailing_line_comment_cannot_swallow_script_separator( $route ) {
+		$first  = str_repeat( 'var a=0;', 70 ) . "(function(){})()\n//# sourceMappingURL=a.js.map";
+		$second = '(function(){window.ready=true})()';
+		$this->write_fixture( 'a.js', $first );
+		$this->write_fixture( 'b.min.js', $second );
+		$this->mock_stored_paths( array( '/a.js', '/b.min.js' ) );
+
+		$output = 'fallback' === $route
+			? $this->fallback_output( self::LIST_ID )
+			: jetpack_boost_build_minify_output( '/wp-content/boost-cache/static/' . self::LIST_ID . '.min.js' );
+
+		$this->assertSame( "$first\n;\n$second\n;", $output['content'] );
+	}
+
+	/**
+	 * @dataProvider provide_scripts
+	 */
+	#[DataProvider( 'provide_scripts' )]
+	public function test_script_is_minified_unless_already_minified( $route, $file, $content, $expected ) {
+		$this->write_fixture( $file, $content );
+		$this->mock_stored_paths( array( '/' . $file ) );
+
+		$output = 'fallback' === $route
+			? $this->fallback_output( self::LIST_ID )
+			: jetpack_boost_build_minify_output( '/wp-content/boost-cache/static/' . self::LIST_ID . '.min.js' );
+
+		$this->assertSame( $expected, $output['content'] );
+	}
+
+	public static function provide_scripts() {
+		$minified = 'let t=this.else;if(t){t=!0}' . str_repeat( 'var a=true;', 50 );
+		$cases    = array(
+			'unminified script'                  => array( 'one.js', "var one = true;\nvar two = 2;\n", "var one=!0;var two=2\n;" ),
+			'minified content without .min name' => array( 'wc-schema-parser.js', $minified, $minified . "\n;" ),
+			'.min.js name'                       => array( 'one.min.js', "var one = true;\n", "var one = true;\n\n;" ),
+		);
+
+		$rows = array();
+		foreach ( self::provide_routes() as $route_name => $route ) {
+			foreach ( $cases as $case_name => $case ) {
+				$rows[ "$case_name, $route_name" ] = array_merge( $route, $case );
+			}
+		}
+
+		return $rows;
 	}
 
 	/**
@@ -392,12 +443,33 @@ class Functions_Service_Test extends Base_TestCase {
 		$this->assertSame( 400, $this->status_of_fallback_request( '/one.css' ) );
 	}
 
-	public function test_older_and_stored_forms_share_one_list_id() {
-		$this->write_fixture( 'one.css', 'a{color:red}' );
-		$this->write_fixture( 'two.css', 'b{color:red}' );
-		$id = $this->store_list( array( '/one.css', '/two.css' ) );
+	/**
+	 * @dataProvider provide_file_types
+	 */
+	#[DataProvider( 'provide_file_types' )]
+	public function test_older_and_stored_forms_share_one_list_id( $type ) {
+		$this->write_fixture( "one.$type", 'a' );
+		$this->write_fixture( "two.$type", 'b' );
+		$id = $this->store_list( array( "/one.$type", "/two.$type" ) );
 
-		$this->assertSame( $id, jetpack_boost_page_optimize_get_issued_list( '/one.css,/two.css?m=1' )->get_cache_id() );
+		$this->assertSame( $id, jetpack_boost_page_optimize_get_issued_list( "/one.$type,/two.$type?m=1" )->get_cache_id() );
+	}
+
+	public static function provide_file_types() {
+		return array(
+			'stylesheets' => array( 'css' ),
+			'scripts'     => array( 'js' ),
+		);
+	}
+
+	public function test_only_script_lists_use_the_script_cache_buster() {
+		foreach ( array( 'one.css', 'two.css', 'one.js', 'two.js' ) as $file ) {
+			$this->write_fixture( $file, 'a' );
+		}
+		$id_with_shared_buster = fn( $paths ) => substr( md5( implode( ',', $paths ) . '_' . max( array_map( fn( $path ) => filemtime( $this->fixtures[ $path ] ), $paths ) ) . '_2' ), 0, 10 );
+
+		$this->assertSame( $id_with_shared_buster( array( '/one.css', '/two.css' ) ), $this->store_list( array( '/one.css', '/two.css' ) ) );
+		$this->assertNotSame( $id_with_shared_buster( array( '/one.js', '/two.js' ) ), $this->store_list( array( '/one.js', '/two.js' ) ) );
 	}
 
 	public function test_older_form_and_stored_id_of_a_list_share_one_cache_key() {
