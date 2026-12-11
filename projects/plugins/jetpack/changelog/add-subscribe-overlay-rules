@@ -1,0 +1,4 @@
+Significance: minor
+Type: enhancement
+
+Newsletter: Add settings for when the homepage subscribe overlay opens and how long it stays away once a reader has seen it, and record when it is shown, dismissed or used to subscribe.
