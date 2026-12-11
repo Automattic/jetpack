@@ -171,7 +171,7 @@ class Jetpack_JSON_API_Themes_Modify_Endpoint extends Jetpack_JSON_API_Themes_En
 			$upgrader = new Language_Pack_Upgrader( $skin );
 			$upgrader->init();
 
-			$result              = $upgrader->upgrade( (object) $translation );
+			$result              = $upgrader->upgrade( (object) $translation ); // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 			$this->log[ $theme ] = $upgrader->skin->get_upgrade_messages();
 		}
 
