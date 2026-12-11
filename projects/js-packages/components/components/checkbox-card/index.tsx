@@ -1,6 +1,5 @@
 import { useCallback } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
-import { Card, Checkbox, Field, Link, Stack, Text } from '@wordpress/ui';
+import { Card, Checkbox, Field, Stack, Text } from '@wordpress/ui';
 import clsx from 'clsx';
 import './style.scss';
 import type { CheckboxCardGridProps, CheckboxCardProps } from './types.ts';
@@ -29,9 +28,8 @@ export default function CheckboxCard( {
 	illustration,
 	checked,
 	onChange,
-	previewUrl,
-	onPreviewClick,
 	disabled,
+	actions,
 }: CheckboxCardProps ): JSX.Element {
 	const titleId = `${ id }__title`;
 
@@ -40,16 +38,12 @@ export default function CheckboxCard( {
 		[ name, onChange ]
 	);
 
-	const handlePreviewClick = useCallback( () => {
-		onPreviewClick?.( name );
-	}, [ name, onPreviewClick ] );
-
 	return (
 		<Field.Root disabled={ disabled }>
 			<Card.Root className="jp-checkbox-card" data-checked={ checked }>
 				<Card.Content>
 					<Card.FullBleed className="jp-checkbox-card__surface">
-						{ /* Only the illustration toggles: the title and link sit outside the label. */ }
+						{ /* Only the illustration toggles: the title and links sit outside the label. */ }
 						<Field.Label className="jp-checkbox-card__illustration">{ illustration }</Field.Label>
 						<Checkbox
 							id={ id }
@@ -65,10 +59,13 @@ export default function CheckboxCard( {
 				<Text id={ titleId } variant="body-sm">
 					{ title }
 				</Text>
-				{ previewUrl && (
-					<Link href={ previewUrl } onClick={ handlePreviewClick }>
-						{ __( 'Preview and edit', 'jetpack-components' ) }
-					</Link>
+				{ actions && (
+					// Links inherit their font, so this matches them to the title.
+					<Text variant="body-sm" render={ <div /> }>
+						<Stack gap="md" direction="row">
+							{ actions }
+						</Stack>
+					</Text>
 				) }
 			</Stack>
 		</Field.Root>
