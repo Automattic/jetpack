@@ -90,9 +90,7 @@ describe( 'BulkRemoveModal', () => {
 				exact: false,
 			} )
 		).toBeInTheDocument();
-		expect(
-			screen.getByText( /This can’t be undone, and we can’t bring them back for you\./ )
-		).toBeInTheDocument();
+		expect( screen.getByText( /This can’t be undone\./ ) ).toBeInTheDocument();
 		expect( screen.getByLabelText( 'Type 15000 to confirm' ) ).toBeInTheDocument();
 		expect( confirmButton() ).toHaveTextContent( /^Remove 15,000 subscribers$/ );
 	} );

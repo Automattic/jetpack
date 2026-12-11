@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Subscribers: stop saying removed subscribers can't be brought back.

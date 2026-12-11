@@ -391,10 +391,7 @@ export default function BulkRemoveModal( {
 										formatNumber( remaining )
 									) + ' '
 								: '' }
-							{ __(
-								'This can’t be undone, and we can’t bring them back for you.',
-								'jetpack-newsletter'
-							) }
+							{ __( 'This can’t be undone.', 'jetpack-newsletter' ) }
 						</Text>
 						{ csvUrl ? (
 							<Text variant="body-md">
