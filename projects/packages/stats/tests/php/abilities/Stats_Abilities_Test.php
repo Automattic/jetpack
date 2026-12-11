@@ -743,6 +743,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'get_email_summary' => array( 'posts' => array( $row( $private, 90 ), $row( $public, 40 ) ) ),
 				'get_utm_views'     => array( 'top_utm_values' => array( 'email' => 130 ) ),
 				'get_utm_top_posts' => array( 'top_posts' => array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+				'get_video_details' => array(
+					'pages_detail' => array(
+						array( 'url' => home_url( '/?p=' . $private ) ),
+						array( 'url' => home_url( '/?p=' . $public ) ),
+					),
+				),
 			) + self::overview_responses()
 		);
 		wp_set_current_user(
@@ -776,12 +782,14 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'expand'    => true,
 			)
 		);
+		$video       = Stats_Abilities::get_video_stats( array( 'video_id' => (string) wp_insert_post( array( 'post_type' => 'attachment' ) ) ) );
 		$overview    = Stats_Abilities::get_site_overview();
 		$emails      = Stats_Abilities::get_email_stats();
 
 		$this->assertSame( array( $public ), array_column( $top_content['items'], 'id' ) );
 		$this->assertTrue( $top_one['truncated'], 'a hidden row still shows WordPress.com had more' );
 		$this->assertSame( array( $public ), array_column( $utm['items'][0]['children'], 'id' ) );
+		$this->assertSame( array( home_url( '/?p=' . $public ) ), array_column( $video['pages'], 'url' ) );
 		$this->assertSame( $public, $overview['top_post']['id'] );
 		$this->assertSame( array( $public ), array_column( $emails['posts'], 'id' ) );
 	}

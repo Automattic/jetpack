@@ -567,6 +567,36 @@ class REST_Controller_Test extends Stats_TestCase {
 		}
 	}
 
+	public function test_video_pages_leave_out_posts_a_stats_viewer_cannot_open() {
+		$private = wp_insert_post(
+			array(
+				'post_title'  => 'Plans',
+				'post_status' => 'private',
+				'post_author' => $this->admin_id,
+			)
+		);
+		$video   = wp_insert_post( array( 'post_type' => 'attachment' ) );
+		$pages   = array( home_url( '/?p=' . $private ), home_url( '/' ) );
+		$wpcom   = function ( $response, $args, $url ) use ( $pages ) {
+			if ( false === strpos( $url, '/stats/video/' ) ) {
+				return $response;
+			}
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => (string) wp_json_encode( array( 'pages' => $pages ), JSON_UNESCAPED_SLASHES ),
+				'headers'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $wpcom, 11, 3 );
+		$this->sign_in_stats_reader();
+
+		$data = $this->server->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/stats-app/sites/999/stats/video/' . $video ) )->get_data();
+		remove_filter( 'pre_http_request', $wpcom, 11 );
+
+		$reply = (array) json_decode( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES ), true );
+		$this->assertSame( array( home_url( '/' ) ), $reply['pages'] ?? null );
+	}
+
 	/**
 	 * Sign in a subscriber who has Stats access.
 	 */
