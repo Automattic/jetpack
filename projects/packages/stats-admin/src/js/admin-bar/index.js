@@ -120,15 +120,16 @@ function drawSparkline( el, values ) {
 /**
  * Draw daily values as a row of bars, scaled to the busiest day.
  *
- * @param {HTMLElement} el     - The bars container.
- * @param {number[]}    values - Daily values, oldest first.
+ * @param {HTMLElement} el        - The bars container.
+ * @param {number[]}    values    - Daily values, oldest first.
+ * @param {string}      className - The class each bar gets.
  */
-function drawBars( el, values ) {
+function drawBars( el, values, className ) {
 	const max = Math.max( ...values, 1 );
 	el.replaceChildren(
 		...values.map( ( value, index ) => {
 			const bar = document.createElement( 'span' );
-			bar.className = 'jp-stats-admin-bar-panel__bar';
+			bar.className = className;
 			bar.style.blockSize = `${ Math.max( ( value / max ) * 100, 4 ) }%`;
 			bar.style.setProperty( '--jp-stats-bar-index', index );
 			return bar;
@@ -137,12 +138,29 @@ function drawBars( el, values ) {
 }
 
 /**
- * Fill in the sparkline and the hover panel from the visits the host supplied, or fetch them.
+ * The chart type the viewer last picked on this site's Stats traffic chart, which defaults to bars.
+ *
+ * @param {number} blogId - The WordPress.com blog ID the choice is saved under.
+ * @return {string} 'bar' or 'line'.
+ */
+function readChartType( blogId ) {
+	try {
+		return blogId &&
+			window.localStorage.getItem( `jetpack_stats_chart_type_${ blogId }` ) === 'line'
+			? 'line'
+			: 'bar';
+	} catch {
+		return 'bar';
+	}
+}
+
+/**
+ * Fill in the toolbar chart and the hover panel from the visits the host supplied, or fetch them.
  */
 function init() {
 	const chartEl = document.getElementById( 'jetpack-stats-admin-bar-chart' );
 	const panelEl = document.getElementById( 'jetpack-stats-admin-bar-panel' );
-	const { restUrl, nonce, days, visits } = window.jetpackStatsAdminBar ?? {};
+	const { restUrl, nonce, days, visits, blogId } = window.jetpackStatsAdminBar ?? {};
 
 	if ( ! chartEl || ! panelEl ) {
 		return;
@@ -175,10 +193,19 @@ function init() {
 				el.title = format( total );
 			};
 
-			drawSparkline( chartEl, views );
+			if ( readChartType( blogId ) === 'line' ) {
+				drawSparkline( chartEl, views );
+			} else {
+				chartEl.classList.add( 'is-bars' );
+				drawBars( chartEl, views, 'jp-stats-admin-bar-chart__bar' );
+			}
 			// The visible label stands in while loading and after a failure.
 			linkEl.querySelector( '.jp-stats-admin-bar-label' ).classList.add( 'screen-reader-text' );
-			drawBars( panelEl.querySelector( '.jp-stats-admin-bar-panel__bars' ), views );
+			drawBars(
+				panelEl.querySelector( '.jp-stats-admin-bar-panel__bars' ),
+				views,
+				'jp-stats-admin-bar-panel__bar'
+			);
 			showMetric( 'views', views );
 			showMetric( 'visitors', visitors );
 		} )

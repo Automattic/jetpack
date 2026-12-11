@@ -1,5 +1,5 @@
 // Colors come from the admin bar, which the user's admin color scheme styles:
-// text inherits the bar's color, and the sparkline and bars use currentColor.
+// text inherits the bar's color, and the charts use currentColor.
 #wpadminbar #wp-admin-bar-stats {
 
 	> .ab-item {
@@ -19,9 +19,21 @@
 			display: block;
 		}
 
+		&.is-bars {
+			display: flex;
+			align-items: flex-end;
+			gap: 3px;
+		}
+
 		&:empty {
 			display: none;
 		}
+	}
+
+	.jp-stats-admin-bar-chart__bar {
+		flex: 1;
+		border-radius: 1px 1px 0 0;
+		background: currentColor;
 	}
 
 	// Scoped to the node to outweigh core's submenu spacing.

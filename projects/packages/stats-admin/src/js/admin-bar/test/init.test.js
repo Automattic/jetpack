@@ -30,6 +30,7 @@ describe( 'admin bar init', () => {
 	afterEach( () => {
 		delete global.fetch;
 		delete window.jetpackStatsAdminBar;
+		window.localStorage.clear();
 	} );
 
 	it( 'draws the visits a host supplied without fetching them', async () => {
@@ -41,6 +42,35 @@ describe( 'admin bar init', () => {
 		expect( global.fetch ).not.toHaveBeenCalled();
 		expect( document.querySelector( '[data-metric="views"]' ) ).toHaveTextContent( '28' );
 		expect( document.querySelector( '.jp-stats-admin-bar-panel__error' ) ).not.toBeVisible();
+	} );
+
+	const saveChartType = type => () =>
+		window.localStorage.setItem( 'jetpack_stats_chart_type_123', type );
+	const blockStorage = () =>
+		jest.spyOn( window, 'localStorage', 'get' ).mockImplementation( () => {
+			throw new Error( 'SecurityError' );
+		} );
+
+	it.each( [
+		[ 'a saved line chart type', saveChartType( 'line' ), 'svg path' ],
+		[ 'a saved bar chart type', saveChartType( 'bar' ), '.jp-stats-admin-bar-chart__bar' ],
+		[ 'no saved chart type', () => {}, '.jp-stats-admin-bar-chart__bar' ],
+		[ 'storage blocked', blockStorage, '.jp-stats-admin-bar-chart__bar' ],
+	] )( 'draws the toolbar chart as Stats does with %s', async ( _, setUp, selector ) => {
+		const storageSpy = setUp();
+		await loadAdminBar( {
+			days: 7,
+			blogId: 123,
+			visits: { views: [ 1, 2, 3, 4, 5, 6, 7 ], visitors: [ 1, 1, 2, 2, 3, 3, 4 ] },
+		} );
+		storageSpy?.mockRestore();
+
+		expect(
+			document.querySelector( `#jetpack-stats-admin-bar-chart ${ selector }` )
+		).toBeInTheDocument();
+		expect(
+			document.querySelectorAll( '.jp-stats-admin-bar-panel__bars .jp-stats-admin-bar-panel__bar' )
+		).toHaveLength( 7 );
 	} );
 
 	it( 'shows the error when there are neither visits nor an endpoint', async () => {
