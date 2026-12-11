@@ -53,7 +53,6 @@ class Jetpack_Subscribe_Floating_Button {
 			'jetpack_options_whitelist',
 			function ( $options ) {
 				$options[] = 'jetpack_subscribe_floating_button_enabled';
-				$options[] = Subscribe_Form_Rules::get_option_name( 'floating_button' );
 
 				return $options;
 			}
