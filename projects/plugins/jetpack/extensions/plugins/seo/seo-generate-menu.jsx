@@ -1,8 +1,11 @@
 import { useSelect } from '@wordpress/data';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { AlertDialog } from '@wordpress/ui';
 import { GenerateMenu } from '../../shared/ai-agents';
 import { store } from '../ai-assistant-plugin/components/seo-enhancer/store';
 import { useSeoRequests } from '../ai-assistant-plugin/components/seo-enhancer/use-seo-requests';
+import useSeoStatus from './use-seo-status';
 
 // What the agent prompts call each field the enhancer can generate.
 const AGENT_TASKS = {
@@ -28,13 +31,34 @@ const JetpackAiGenerateMenu = ( { features, menuProps } ) => {
 		[ features ]
 	);
 
+	const { images } = useSeoStatus();
+	const [ isConfirming, setIsConfirming ] = useState( false );
+	// Alt text is only replaced when no image is missing it, so that is when to ask.
+	const wouldReplaceAltText =
+		features.includes( 'images-alt-text' ) && images.length > 0 && images.every( Boolean );
+	const write = () => {
+		updateSeoData( { trigger: 'manual', features } );
+	};
+
 	return (
-		<GenerateMenu
-			{ ...menuProps }
-			onGenerateWithJetpackAi={ () => updateSeoData( { trigger: 'manual', features } ) }
-			isJetpackAiDisabled={ isBusy || requireUpgrade }
-			isBusy={ isWriting }
-		/>
+		<>
+			<GenerateMenu
+				{ ...menuProps }
+				onGenerateWithJetpackAi={ wouldReplaceAltText ? () => setIsConfirming( true ) : write }
+				isJetpackAiDisabled={ isBusy || requireUpgrade }
+				isBusy={ isWriting }
+			/>
+			<AlertDialog.Root open={ isConfirming } onOpenChange={ setIsConfirming } onConfirm={ write }>
+				<AlertDialog.Popup
+					title={ __( 'Rewrite all alt text?', 'jetpack' ) }
+					description={ __(
+						'Every image in this post already has alt text. Jetpack AI will replace all of it with new text.',
+						'jetpack'
+					) }
+					confirmButtonText={ __( 'Rewrite alt text', 'jetpack' ) }
+				/>
+			</AlertDialog.Root>
+		</>
 	);
 };
 
