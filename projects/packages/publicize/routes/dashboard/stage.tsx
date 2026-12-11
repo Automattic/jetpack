@@ -15,6 +15,7 @@ import useTabView from '../../_inc/hooks/use-tab-view';
 import { store as socialStore } from '../../_inc/social-store';
 import { canToggleSocialModule } from '../../_inc/utils/misc';
 import { getSocialScriptData, hasAdminUiV2 } from '../../_inc/utils/script-data';
+import type { SocialScriptData, UnavailableSocialScriptData } from '../../_inc/types';
 
 type StageSearch = Record< string, unknown > & {
 	tab?: string;
@@ -154,13 +155,12 @@ const Dashboard = () => {
 };
 
 const Stage = () => {
-	const social = getSocialScriptData();
-	const unavailable = social?.unavailable;
-	if ( ! unavailable && social?.api_paths ) {
+	const social: SocialScriptData | UnavailableSocialScriptData | undefined = getSocialScriptData();
+	if ( ! social || ! ( 'unavailable' in social ) ) {
 		return <Dashboard />;
 	}
 
-	const isPrivate = unavailable === 'private';
+	const isPrivate = social.unavailable === 'private';
 	return (
 		<AdminPage title="Social">
 			<div className="jetpack-social-page__content--padded">

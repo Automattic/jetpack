@@ -68,7 +68,11 @@ export interface SocialScriptData {
 	settings: SocialSettings;
 	store_initial_state: SocialStoreState;
 	supported_services: Array< ConnectionService >;
-	unavailable?: 'private' | 'disabled';
 	upgrade?: SocialUpgrade;
 	urls: SocialUrls;
 }
+
+/** What the Social page gets instead of `SocialScriptData` when Social doesn't load on the site. */
+export type UnavailableSocialScriptData = {
+	unavailable: 'private' | 'disabled';
+};

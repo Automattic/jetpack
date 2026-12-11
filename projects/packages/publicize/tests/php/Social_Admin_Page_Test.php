@@ -230,29 +230,31 @@ class Social_Admin_Page_Test extends BaseTestCase {
 	}
 
 	/**
-	 * @return array[] Host, privacy state, and expected reason for unavailable dashboards.
+	 * @return array[] Host, privacy state, filter state, and expected unavailability reason.
 	 */
-	public static function provide_unavailable_sites() {
+	public static function provide_dashboard_availability() {
 		return array(
-			'private Atomic'                  => array( true, true, 'private' ),
-			'public self-hosted with filter'  => array( false, false, 'disabled' ),
-			'private self-hosted with filter' => array( false, true, 'disabled' ),
+			'private Atomic'                  => array( true, true, false, 'private' ),
+			'public self-hosted with filter'  => array( false, false, true, 'disabled' ),
+			'private self-hosted with filter' => array( false, true, true, 'disabled' ),
+			'public self-hosted'              => array( false, false, false, null ),
 		);
 	}
 
 	/**
-	 * @dataProvider provide_unavailable_sites
+	 * @dataProvider provide_dashboard_availability
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 *
-	 * @param bool   $is_atomic       Whether the site is hosted on WordPress.com Atomic.
-	 * @param bool   $is_private      Whether the site is private.
-	 * @param string $expected_reason Expected dashboard unavailability reason.
+	 * @param bool        $is_atomic          Whether the site is hosted on WordPress.com Atomic.
+	 * @param bool        $is_private         Whether the site is private.
+	 * @param bool        $disabled_by_filter Whether `jetpack_publicize_should_load` returns false.
+	 * @param string|null $expected_reason    Expected unavailability reason, or null when Social loads.
 	 */
-	#[DataProvider( 'provide_unavailable_sites' )]
+	#[DataProvider( 'provide_dashboard_availability' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_unavailable_site_loads_the_dashboard_with_an_unavailability_reason( $is_atomic, $is_private, $expected_reason ) {
+	public function test_dashboard_availability_reason( $is_atomic, $is_private, $disabled_by_filter, $expected_reason ) {
 		define( 'JETPACK_SOCIAL_PLUGIN_DIR', __DIR__ );
 		$build_index = __DIR__ . '/files/build-entry/build.php';
 		$this->set_wp_build_index( $build_index );
@@ -263,7 +265,8 @@ class Social_Admin_Page_Test extends BaseTestCase {
 			Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
 			Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
 			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', __FILE__ );
-		} else {
+		}
+		if ( $disabled_by_filter ) {
 			add_filter( 'jetpack_publicize_should_load', '__return_false' );
 		}
 		$privacy_filter = $is_private ? '__return_true' : '__return_false';
@@ -277,8 +280,8 @@ class Social_Admin_Page_Test extends BaseTestCase {
 		$data = apply_filters( 'jetpack_admin_js_script_data', array() );
 
 		$this->assertContains( $build_index, get_included_files() );
-		$this->assertArrayNotHasKey( 'jetpack-social', $page->add_admin_shell_member( array() ) );
-		$this->assertSame( array( 'unavailable' => $expected_reason ), $data['social'] ?? null );
+		$this->assertSame( null === $expected_reason, isset( $page->add_admin_shell_member( array() )['jetpack-social'] ) );
+		$this->assertSame( $expected_reason, $data['social']['unavailable'] ?? null );
 	}
 
 	public function test_alias_screen_id_round_trip() {

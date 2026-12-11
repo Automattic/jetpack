@@ -8,14 +8,15 @@ afterEach( () => {
 } );
 
 it.each( [
-	[ 'private', /while your site is private/, '/wp-admin/options-reading.php' ],
-	[ 'disabled', /unavailable on this site/, null ],
-] as const )( 'renders the Social dashboard warning when %s', ( reason, message, href ) => {
+	[ 'private', true, /while your site is private/, '/wp-admin/options-reading.php' ],
+	[ 'private', false, /while your site is private/, null ],
+	[ 'disabled', true, /unavailable on this site/, null ],
+] as const )( 'renders the %s warning (admin: %s)', ( reason, isAdmin, message, href ) => {
 	window.JetpackScriptData = {
 		site: { admin_url: '/wp-admin/' },
-		user: { current_user: { capabilities: { manage_options: true } } },
+		user: { current_user: { capabilities: { manage_options: isAdmin } } },
 		social: { unavailable: reason },
-	} as typeof window.JetpackScriptData;
+	} as unknown as typeof window.JetpackScriptData;
 
 	render( <Stage /> );
 
