@@ -50,6 +50,8 @@ export function saveStatsV1ChartType( chartType: TrafficChartType ): void {
 
 	try {
 		window.localStorage.setItem( key, chartType );
+		// Lets the admin bar's Stats chart follow the switch without a reload.
+		window.dispatchEvent( new CustomEvent( 'jetpack-stats-chart-type-change' ) );
 	} catch {
 		// Nothing to save into; the widget's own attribute still holds the choice.
 	}

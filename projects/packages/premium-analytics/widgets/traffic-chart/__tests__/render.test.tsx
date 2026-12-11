@@ -226,8 +226,13 @@ describe( 'Traffic chart type switch', () => {
 		 ).setValue( { item: {}, value } );
 	}
 
-	it( 'saves a choice where Stats v1 keeps it, as well as on the widget', () => {
+	it( 'saves a choice where Stats v1 keeps it, as well as on the widget, and announces it', () => {
+		const onChange = jest.fn();
+		window.addEventListener( 'jetpack-stats-chart-type-change', onChange );
+
 		expect( switchChartType( 'line' ) ).toEqual( { chartType: 'line' } );
+		window.removeEventListener( 'jetpack-stats-chart-type-change', onChange );
+		expect( onChange ).toHaveBeenCalledTimes( 1 );
 		expect( window.localStorage.getItem( V1_KEY ) ).toBe( 'line' );
 
 		expect( switchChartType( 'bar' ) ).toEqual( { chartType: 'bar' } );

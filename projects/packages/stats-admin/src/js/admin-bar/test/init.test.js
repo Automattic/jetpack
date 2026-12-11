@@ -73,6 +73,23 @@ describe( 'admin bar init', () => {
 		).toHaveLength( 7 );
 	} );
 
+	it( 'redraws the toolbar chart when Stats switches chart type', async () => {
+		await loadAdminBar( {
+			days: 7,
+			blogId: 123,
+			visits: { views: [ 1, 2, 3, 4, 5, 6, 7 ], visitors: [ 1, 1, 2, 2, 3, 3, 4 ] },
+		} );
+		const chart = document.getElementById( 'jetpack-stats-admin-bar-chart' );
+		expect( chart.querySelector( '.jp-stats-admin-bar-chart__bar' ) ).toBeInTheDocument();
+
+		window.localStorage.setItem( 'jetpack_stats_chart_type_123', 'line' );
+		window.dispatchEvent( new CustomEvent( 'jetpack-stats-chart-type-change' ) );
+
+		expect( chart.querySelector( 'svg path' ) ).toBeInTheDocument();
+		expect( chart.querySelector( '.jp-stats-admin-bar-chart__bar' ) ).not.toBeInTheDocument();
+		expect( chart ).not.toHaveClass( 'is-bars' );
+	} );
+
 	it( 'shows the error when there are neither visits nor an endpoint', async () => {
 		await loadAdminBar( { days: 7 } );
 

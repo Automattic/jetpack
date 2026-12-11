@@ -6,6 +6,8 @@ const WIDTH = 88;
 const HEIGHT = 20;
 const STROKE_WIDTH = 1.5;
 const CACHE_TTL = 5 * 60 * 1000;
+// Stats pages fire it after saving a chart type: Calypso's `calypso/lib/stats-chart-type` and Premium Analytics.
+const CHART_TYPE_CHANGE_EVENT = 'jetpack-stats-chart-type-change';
 
 /**
  * Fetch daily views and visitors, reusing a copy from the last few minutes so moving between pages doesn't refetch.
@@ -193,12 +195,19 @@ function init() {
 				el.title = format( total );
 			};
 
-			if ( readChartType( blogId ) === 'line' ) {
-				drawSparkline( chartEl, views );
-			} else {
-				chartEl.classList.add( 'is-bars' );
-				drawBars( chartEl, views, 'jp-stats-admin-bar-chart__bar' );
-			}
+			const drawChart = () => {
+				const isLine = readChartType( blogId ) === 'line';
+				chartEl.classList.toggle( 'is-bars', ! isLine );
+				if ( isLine ) {
+					drawSparkline( chartEl, views );
+				} else {
+					drawBars( chartEl, views, 'jp-stats-admin-bar-chart__bar' );
+				}
+			};
+			drawChart();
+			// Follow a switch on the Stats page in this window, or in another tab.
+			window.addEventListener( CHART_TYPE_CHANGE_EVENT, drawChart );
+			window.addEventListener( 'storage', drawChart );
 			// The visible label stands in while loading and after a failure.
 			linkEl.querySelector( '.jp-stats-admin-bar-label' ).classList.add( 'screen-reader-text' );
 			drawBars(
