@@ -277,13 +277,22 @@ describe( 'isTrustedControlEvent', () => {
 	}
 
 	it( 'accepts a trusted event on the matching control with or without eventType', () => {
-		const event = {
-			isTrusted: true,
-			type: 'click',
-			currentTarget: makeElement( { matchesSelector: true } ),
-		};
-		assert.equal( isTrustedControlEvent( event, PUBLISH_SELECTOR, 'click' ), true );
-		assert.equal( isTrustedControlEvent( event, PUBLISH_SELECTOR ), true );
+		const target = makeElement( { matchesSelector: true } );
+		assert.equal(
+			isTrustedControlEvent(
+				{ isTrusted: true, type: 'click', currentTarget: target },
+				PUBLISH_SELECTOR,
+				'click'
+			),
+			true
+		);
+		assert.equal(
+			isTrustedControlEvent(
+				{ isTrusted: true, type: 'keydown', currentTarget: target },
+				PUBLISH_SELECTOR
+			),
+			true
+		);
 	} );
 
 	it( 'rejects missing, untrusted, mistyped, invalid-target, or in-content events', () => {
@@ -294,6 +303,11 @@ describe( 'isTrustedControlEvent', () => {
 			[
 				'untrusted event',
 				{ isTrusted: false, type: 'click', currentTarget: matchingTarget },
+				'click',
+			],
+			[
+				'truthy non-boolean isTrusted',
+				{ isTrusted: 1, type: 'click', currentTarget: matchingTarget },
 				'click',
 			],
 			[

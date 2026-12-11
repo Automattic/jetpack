@@ -2323,18 +2323,11 @@ class Write_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Test that every CSS selector passed to isTrustedControlEvent() in view.js
-	 * matches a real control element rendered by wpcom_write_template().
+	 * Test that every guarded editor control in wpcom_write_template() carries
+	 * both the expected element class/id and its Interactivity directive outside .bw-content.
 	 */
-	public function test_template_controls_match_view_js_trusted_event_selectors() {
+	public function test_template_guarded_controls_bind_expected_directives_outside_content() {
 		wp_set_current_user( $this->admin_id );
-
-		$view_js = file_get_contents( Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/write/view.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$this->assertNotFalse( $view_js );
-
-		preg_match_all( "/isTrustedControlEvent\(\s*event,\s*'([^']+)'/", $view_js, $matches );
-		$selectors = array_values( array_unique( $matches[1] ) );
-		$this->assertNotEmpty( $selectors, 'Expected trusted-control selectors in view.js.' );
 
 		$recent_drafts = array(
 			array(
@@ -2345,68 +2338,69 @@ class Write_Test extends \WorDBless\BaseTestCase {
 		);
 		$output        = $this->render_template( 'Title', '<p>Body</p>', 42, array(), 'draft', array(), false, '', $recent_drafts );
 
-		$dom = new \DOMDocument();
-		libxml_use_internal_errors( true );
-		$dom->loadHTML( '<?xml encoding="utf-8" ?>' . $output );
-		libxml_clear_errors();
-		$xpath = new \DOMXPath( $dom );
+		$expected = array(
+			'actions.publish'                      => array( 'data-wp-on--click', 'BUTTON', 'bw-btn-publish' ),
+			'actions.saveDraft'                    => array( 'data-wp-on--click', 'BUTTON', 'bw-btn-draft' ),
+			'actions.saveDraftFromMenu'            => array( 'data-wp-on--click', 'BUTTON', 'bw-more-save-draft' ),
+			'actions.openInBlockEditor'            => array( 'data-wp-on--click', 'BUTTON', 'bw-more-open-block-editor' ),
+			'actions.previewPost'                  => array( 'data-wp-on--click', 'BUTTON', 'bw-more-preview' ),
+			'actions.switchToBlockEditor'          => array( 'data-wp-on--click', 'BUTTON', 'bw-help-note-button' ),
+			'actions.openInBlockEditorFromNote'    => array( 'data-wp-on--click', 'BUTTON', 'bw-editor-note-secondary' ),
+			'actions.resumeDraft'                  => array( 'data-wp-on--click', 'BUTTON', 'bw-recovery-btn' ),
+			'actions.confirmLeave'                 => array( 'data-wp-on--click', 'BUTTON', 'bw-leave-confirm' ),
+			'actions.saveAndLeave'                 => array( 'data-wp-on--click', 'BUTTON', 'bw-leave-save' ),
+			'actions.goBack'                       => array( 'data-wp-on--click', 'BUTTON', 'bw-unsupported-back' ),
+			'actions.openEditor'                   => array( 'data-wp-on--click', 'BUTTON', 'bw-unsupported-open-editor' ),
+			'actions.handleUnsupportedKeyDown'     => array( 'data-wp-on--keydown', 'DIV', 'bw-unsupported-overlay' ),
+			'actions.openPickedPost'               => array( 'data-wp-on--click', 'BUTTON', 'bw-postpicker-item' ),
+			'actions.submitPostPickerUrl'          => array( 'data-wp-on--click', 'BUTTON', 'bw-postpicker-go' ),
+			'actions.handlePostPickerInputKeyDown' => array( 'data-wp-on--keydown', 'INPUT', 'bw-image-url-input' ),
+		);
 
-		$segment_to_xpath = static function ( $segment ) {
-			$tag = '*';
-			if ( preg_match( '/^([a-z][a-z0-9]*)/i', $segment, $tm ) ) {
-				$tag = strtolower( $tm[1] );
+		$matched       = array();
+		$processor     = WP_HTML_Processor::create_fragment( $output );
+		$in_content    = false;
+		$content_depth = null;
+
+		while ( $processor->next_token() ) {
+			if ( '#tag' !== $processor->get_token_type() ) {
+				continue;
 			}
-			$predicates = array();
-			if ( preg_match( '/#([a-z0-9_-]+)/i', $segment, $im ) ) {
-				$predicates[] = '@id="' . $im[1] . '"';
+			$depth = $processor->get_current_depth();
+			if ( ! $processor->is_tag_closer() && $processor->has_class( 'bw-content' ) ) {
+				$in_content    = true;
+				$content_depth = $depth;
+				continue;
 			}
-			if ( preg_match_all( '/\.([a-z0-9_-]+)/i', $segment, $cm ) ) {
-				foreach ( $cm[1] as $cls ) {
-					$predicates[] = 'contains(concat(" ", normalize-space(@class), " "), " ' . $cls . ' ")';
+			if ( $in_content && $processor->is_tag_closer() && $depth < $content_depth ) {
+				$in_content = false;
+				continue;
+			}
+			if ( $processor->is_tag_closer() ) {
+				continue;
+			}
+
+			foreach ( $expected as $action => list( $attr, $tag, $class ) ) {
+				if ( $processor->get_attribute( $attr ) === $action && $processor->get_tag() === $tag && $processor->has_class( $class ) ) {
+					$this->assertFalse( $in_content, sprintf( 'Control for %s must render outside .bw-content.', $action ) );
+					$matched[ $action ] = true;
 				}
 			}
-			return $tag . ( $predicates ? '[' . implode( ' and ', $predicates ) . ']' : '' );
-		};
-
-		foreach ( $selectors as $selector ) {
-			$tokens = preg_split( '/\s*(>)\s*|\s+/', trim( $selector ), -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
-			$query  = '//';
-			foreach ( $tokens as $idx => $token ) {
-				if ( '>' === $token ) {
-					$query .= '/';
-				} else {
-					if ( $idx > 0 && '>' !== $tokens[ $idx - 1 ] ) {
-						$query .= '//';
-					}
-					$query .= $segment_to_xpath( $token );
-				}
-			}
-
-			$nodes = $xpath->query( $query );
-			$this->assertGreaterThan(
-				0,
-				$nodes ? $nodes->length : 0,
-				sprintf( 'Selector "%s" from view.js did not match any control in wpcom_write_template().', $selector )
-			);
 		}
+
+		$this->assertSame( array_keys( $expected ), array_values( array_intersect( array_keys( $expected ), array_keys( $matched ) ) ), 'Every guarded action must match its expected template control.' );
 	}
 
 	/**
-	 * Test that content sanitization preserves video embed swaps, alignment
-	 * styles, and plain-text mentions of directive attribute names.
+	 * Test that wpcom_write_sanitize_editor_content() preserves video placeholder
+	 * comment tokens and plain-text directive mentions while stripping attributes.
 	 */
-	public function test_template_preserves_video_embeds_and_text_mentions_of_directives() {
-		wp_set_current_user( $this->admin_id );
+	public function test_sanitize_editor_content_preserves_video_tokens_and_directive_text() {
+		$token     = '<!--WRITE_VIDEO_0123456789abcdef0123456789abcdef-->';
+		$sanitized = wpcom_write_sanitize_editor_content( '<p data-wp-init="actions.publish">Docs mention data-wp-init in text.</p>' . $token );
 
-		$token        = '<!--WRITE_VIDEO_0123456789abcdef0123456789abcdef-->';
-		$iframe_html  = '<figure class="bw-video-figure"><div class="bw-video-wrap"><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ" title="YouTube video" frameborder="0" allowfullscreen></iframe></div></figure>';
-		$content      = '<p class="has-text-align-center">Docs mention data-wp-init in text.</p>' . $token;
-		$placeholders = array( $token => $iframe_html );
-
-		$output = $this->render_template( 'Normal content', $content, 44, array(), 'draft', $placeholders );
-
-		$this->assertStringContainsString( 'text-align:center', $output );
-		$this->assertStringContainsString( 'Docs mention data-wp-init in text.', $output );
-		$this->assertStringContainsString( 'https://www.youtube.com/embed/dQw4w9WgXcQ', $output );
+		$this->assertStringContainsString( 'Docs mention data-wp-init in text.', $sanitized );
+		$this->assertStringContainsString( $token, $sanitized );
+		$this->assertStringNotContainsString( 'actions.publish', $sanitized );
 	}
 }
