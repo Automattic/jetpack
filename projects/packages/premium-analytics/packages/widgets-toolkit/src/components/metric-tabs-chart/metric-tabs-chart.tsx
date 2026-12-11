@@ -305,7 +305,7 @@ function sumOf( data: MetricTabDatum[] ): number {
  */
 export type MetricTabsChartType = 'line' | 'bar';
 
-export interface MetricTabsChartProps {
+interface MetricTabsChartProps {
 	/**
 	 * Metrics to expose as selectable cards; the first is selected by default.
 	 */
