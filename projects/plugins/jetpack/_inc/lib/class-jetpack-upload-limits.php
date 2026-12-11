@@ -19,8 +19,8 @@ class Jetpack_Upload_Limits {
 	/**
 	 * Determine if a file exceeds the network's size limit or the site's space quota.
 	 *
-	 * This is a copy of the core function with added functionality, synced
-	 * with WP_REST_Attachments_Controller::check_upload_size().
+	 * Adapted from core's check_upload_size(); keep in sync with
+	 * WP_REST_Attachments_Controller::check_upload_size().
 	 *
 	 * @since $$next-version$$
 	 *
