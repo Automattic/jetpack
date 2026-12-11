@@ -12,6 +12,7 @@ namespace Automattic\Jetpack\Jetpack_Mu_Wpcom\Expiry_Notices;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
 
+require_once __DIR__ . '/class-expiry-data.php';
 require_once __DIR__ . '/class-expiry-wpcom.php';
 
 /**
@@ -94,6 +95,24 @@ class Expiry_Owner {
 		);
 
 		return null === $owner_id ? null : (int) $owner_id;
+	}
+
+	/**
+	 * The WordPress.com user ID of the account that bought the site's plan, or
+	 * null when the site has none or its owner cannot be established.
+	 */
+	public static function plan_owner_id(): ?int {
+		$plan = Expiry_Data::pick_primary_plan_purchase( wpcom_expiry_get_purchases() );
+		if ( null === $plan || empty( $plan->product_slug ) ) {
+			return null;
+		}
+
+		return self::owner_id(
+			array(
+				'subscription_id' => isset( $plan->subscription_id ) && is_scalar( $plan->subscription_id ) ? (string) $plan->subscription_id : '',
+				'product_slug'    => (string) $plan->product_slug,
+			)
+		);
 	}
 
 	/**
