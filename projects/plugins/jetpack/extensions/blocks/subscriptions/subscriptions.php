@@ -919,8 +919,9 @@ function render_for_website( $data, $classes, $styles ) {
 	$subscribe_field_id    = apply_filters( 'subscribe_field_id', 'subscribe-field' . $widget_id_suffix, $data['widget_id'] );
 	$tier_id               = get_post_meta( $post_id, META_NAME_FOR_POST_TIER_ID_SETTINGS, true );
 	$is_subscribed         = Jetpack_Memberships::is_current_user_subscribed();
-	$hide_subscribe_fields = $is_subscribed || is_pending_subscriber_upgrade();
-	$button_text           = get_submit_button_text( $data );
+	$is_pending_upgrade    = ! $is_subscribed && is_pending_subscriber_upgrade();
+	$hide_subscribe_fields = $is_subscribed || $is_pending_upgrade;
+	$button_text           = get_submit_button_text( $data, $is_pending_upgrade );
 	$show_subscriber_count = $data['show_subscribers_total'] && $data['subscribers_total'] && ! $hide_subscribe_fields;
 
 	ob_start();
@@ -1714,16 +1715,15 @@ function get_current_url() {
 /**
  * Get the submit button text based on the subscription status.
  *
- * @param array $data Array containing block view data.
+ * @param array     $data               Array containing block view data.
+ * @param bool|null $is_pending_upgrade Optional precomputed pending-subscriber upgrade state.
  *
  * @return string
  */
-function get_submit_button_text( $data ) {
-	if ( is_pending_subscriber_upgrade() ) {
-		return $data['submit_button_text_upgrade'];
-	}
+function get_submit_button_text( $data, $is_pending_upgrade = null ) {
 	if ( ! Jetpack_Memberships::is_current_user_subscribed() ) {
-		return $data['submit_button_text'];
+		$is_pending_upgrade = null === $is_pending_upgrade ? is_pending_subscriber_upgrade() : (bool) $is_pending_upgrade;
+		return $is_pending_upgrade ? $data['submit_button_text_upgrade'] : $data['submit_button_text'];
 	}
 	if ( ! Jetpack_Memberships::user_can_view_post() ) {
 		return $data['submit_button_text_upgrade'];
@@ -2018,16 +2018,18 @@ function is_subscribers_post(): bool {
 }
 
 /**
- * Returns true when a pending-verification subscriber is viewing a paid post they cannot access.
+ * Returns true when a pending-verification subscriber is viewing a singular paid post with plans they cannot access.
  *
  * @since $$next-version$$
  *
  * @return bool
  */
 function is_pending_subscriber_upgrade(): bool {
-	return is_jetpack_memberships_loaded()
-		&& Jetpack_Memberships::user_is_pending_subscriber()
+	return is_singular()
+		&& is_jetpack_memberships_loaded()
 		&& is_paid_post()
+		&& ! empty( Jetpack_Memberships::get_all_newsletter_plan_ids() )
+		&& Jetpack_Memberships::user_is_pending_subscriber()
 		&& ! Jetpack_Memberships::user_can_view_post();
 }
 
@@ -2038,6 +2040,12 @@ function is_pending_subscriber_upgrade(): bool {
  */
 function get_paywall_blocks_subscribe_pending() {
 	require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+
+	$can_upgrade_on_paid_post = is_paid_post() && ! empty( Jetpack_Memberships::get_all_newsletter_plan_ids() );
+
+	if ( $can_upgrade_on_paid_post && ! Request::is_frontend() ) {
+		return get_paywall_simple();
+	}
 
 	$subscribe_email = Jetpack_Memberships::get_current_user_email();
 
@@ -2054,7 +2062,7 @@ function get_paywall_blocks_subscribe_pending() {
 
 	$lock_svg = plugins_url( 'images/lock-paywall.svg', JETPACK__PLUGIN_FILE );
 
-	if ( is_paid_post() ) {
+	if ( $can_upgrade_on_paid_post ) {
 		$is_paid_subscriber = Jetpack_Memberships::user_is_paid_subscriber();
 		$access_heading     = esc_html__( 'Upgrade to continue reading', 'jetpack' );
 		$subscribe_text     = $is_paid_subscriber
