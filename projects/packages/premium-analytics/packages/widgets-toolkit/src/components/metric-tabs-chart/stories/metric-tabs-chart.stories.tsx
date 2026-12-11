@@ -1,3 +1,4 @@
+import { Stack } from '@jetpack-premium-analytics/externals';
 import { search } from '@jetpack-premium-analytics/icons';
 import { withChartTheme } from '../../../stories/with-chart-theme';
 import { ChartEmptyState } from '../../chart-empty-state';
@@ -72,20 +73,19 @@ type WidgetCardProps = {
 };
 
 const WidgetCard = ( { width, height, children }: WidgetCardProps ) => (
-	<div
+	<Stack
+		direction="column"
 		style={ {
 			width,
 			height,
 			border: '1px solid var(--wpds-color-stroke-surface-neutral-weak)',
 			borderRadius: 'var(--wpds-border-radius-md)',
 			background: 'var(--wpds-color-background-surface-neutral)',
-			display: 'flex',
-			flexDirection: 'column',
 			overflow: 'hidden',
 		} }
 	>
 		<div style={ { position: 'relative', flex: 1, minHeight: 0 } }>{ children }</div>
-	</div>
+	</Stack>
 );
 
 const meta = {

@@ -4,6 +4,7 @@
 import {
 	Icon,
 	SelectControl,
+	Stack,
 	Text,
 	VisuallyHidden,
 	mixHexColors,
@@ -656,9 +657,9 @@ function MetricChart( {
 
 	if ( ! hasSeries( metric ) ) {
 		return (
-			<div className={ styles.unavailableChart }>
+			<Stack align="center" justify="center" className={ styles.unavailableChart }>
 				{ metric.unavailable ?? metric.seriesUnavailable }
-			</div>
+			</Stack>
 		);
 	}
 
@@ -751,7 +752,13 @@ function MetricTabContent( {
 		( withDescription ? metric.description : undefined );
 
 	return (
-		<span className={ styles.tabContent }>
+		<Stack
+			render={ <span /> }
+			direction="column"
+			gap="sm"
+			align="flex-start"
+			className={ styles.tabContent }
+		>
 			{ hideLabelFromVision ? (
 				<VisuallyHidden render={ <span /> }>{ metric.label }</VisuallyHidden>
 			) : (
@@ -783,10 +790,11 @@ function MetricTabContent( {
 					fontSize={ fontSize }
 					direction="row"
 					align="flex-end"
+					wrap="wrap"
 				/>
 			) }
 			{ note && <VisuallyHidden render={ <span /> }>{ note }</VisuallyHidden> }
-		</span>
+		</Stack>
 	);
 }
 
@@ -894,8 +902,15 @@ export function MetricTabsChart( {
 
 	if ( metrics.length === 1 && activeMetric ) {
 		return (
-			<div className={ styles.root }>
-				<div className={ styles.header }>
+			<Stack direction="column" gap="md" className={ styles.root }>
+				<Stack
+					direction="row"
+					wrap="wrap"
+					justify="space-between"
+					align="flex-start"
+					gap="md"
+					className={ styles.header }
+				>
 					<div className={ clsx( styles.tabs, styles.singleMetric ) }>
 						<div className={ styles.tab }>
 							<MetricTabContent
@@ -908,7 +923,7 @@ export function MetricTabsChart( {
 						</div>
 					</div>
 					{ controls }
-				</div>
+				</Stack>
 
 				<div className={ clsx( styles.chart, onDatumClick && styles.drillable ) }>
 					<MetricChart
@@ -929,7 +944,7 @@ export function MetricTabsChart( {
 						onPreviousPeriodShownChange={ onPreviousPeriodShownChange }
 					/>
 				</div>
-			</div>
+			</Stack>
 		);
 	}
 
@@ -939,12 +954,18 @@ export function MetricTabsChart( {
 			metricItems.find( item => item.value === activeMetric?.key ) ?? metricItems[ 0 ];
 
 		return (
-			<div ref={ measureRef } className={ styles.root }>
-				<div className={ styles.header }>
+			<Stack ref={ measureRef } direction="column" gap="md" className={ styles.root }>
+				<Stack
+					direction="row"
+					wrap="wrap"
+					justify="space-between"
+					align="flex-start"
+					gap="md"
+					className={ styles.header }
+				>
 					{ /* Stops pointer-down from starting a widget drag. Mouse-only supplement —
 					     keyboard users open the select through the trigger button itself. */ }
-					{ /* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */ }
-					<div
+					<Stack
 						className={ styles.picker }
 						onPointerDown={ event => event.stopPropagation() }
 						onMouseDown={ event => event.stopPropagation() }
@@ -985,9 +1006,9 @@ export function MetricTabsChart( {
 								</SelectControl.Trigger>
 							}
 						/>
-					</div>
+					</Stack>
 					{ controls }
-				</div>
+				</Stack>
 
 				<div className={ clsx( styles.chart, onDatumClick && styles.drillable ) }>
 					{ activeMetric && (
@@ -1010,18 +1031,26 @@ export function MetricTabsChart( {
 						/>
 					) }
 				</div>
-			</div>
+			</Stack>
 		);
 	}
 
 	return (
 		<CardTabs.Root
 			ref={ measureRef }
+			render={ <Stack direction="column" gap="md" /> }
 			value={ activeMetric?.key }
 			onValueChange={ handleValueChange }
 			className={ styles.root }
 		>
-			<div className={ styles.header }>
+			<Stack
+				direction="row"
+				wrap="wrap"
+				justify="space-between"
+				align="flex-start"
+				gap="md"
+				className={ styles.header }
+			>
 				<CardTabs.List
 					className={ styles.tabs }
 					style={
@@ -1044,7 +1073,7 @@ export function MetricTabsChart( {
 					) ) }
 				</CardTabs.List>
 				{ controls }
-			</div>
+			</Stack>
 
 			{ /* One panel per tab, as WAI-ARIA asks; Base UI mounts only the selected one. */ }
 			{ metrics.map( metric => (
