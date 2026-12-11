@@ -30,15 +30,15 @@ addFilter(
 
 `refundsQuery( params, queryType )` returns the SDK's `ReportQuery` for one period: a query key and a fetcher. `useReport` runs it for the selected period and, when the dashboard compares, for the previous one.
 
-| Field                  | What it does                                                                                                                                                                                                                                                                                  |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                   | Keys the tab and names the metric in the `hiddenMetrics` attribute. Unique: a repeat is dropped.                                                                                                                                                                                              |
-| `order`                | Tab position, lowest first. The widget's own run 10 to 60. Absent, the tab goes after every placed one, in registration order.                                                                                                                                                                |
-| `label`, `description` | The tab and the text shown with it.                                                                                                                                                                                                                                                           |
-| `field`                | The key the chart reads from the report's summary and from each of its rows.                                                                                                                                                                                                                  |
-| `dataFormat`           | How values are formatted: `{ type: 'number' \| 'currency' \| 'percentage', options? }`.                                                                                                                                                                                                       |
-| `countLabel`           | Optional. The pill text for a count, as `_n( '%s Order', '%s Orders', count )`.                                                                                                                                                                                                               |
-| `useReport`            | A React hook. Takes the dashboard's `ReportParams` (`from`, `to`, `interval`, the comparison range) and returns the SDK's `ReportResult`: `primary` and `comparison`, `timezone`, the status flags and `refetch`. Build it on the SDK's `useReport`, so the dashboard's query client runs it. |
+| Field                  | What it does                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | Keys the tab and names the metric in the `hiddenMetrics` attribute. Unique: a repeat is dropped.                                                                                                                                                                                                                                              |
+| `order`                | Tab position, lowest first. The widget's own run 10 to 60. Absent, the tab goes after every placed one, in registration order.                                                                                                                                                                                                                |
+| `label`, `description` | The tab and the text shown with it.                                                                                                                                                                                                                                                                                                           |
+| `field`                | The key the chart reads from the report's summary and from each of its rows.                                                                                                                                                                                                                                                                  |
+| `dataFormat`           | How values are formatted: `{ type: 'number' \| 'currency' \| 'percentage', options? }`.                                                                                                                                                                                                                                                       |
+| `countLabel`           | Optional. The pill text for a count, as `_n( '%s Order', '%s Orders', count )`.                                                                                                                                                                                                                                                               |
+| `useReport`            | A React hook. Takes the dashboard's `ReportParams` (`from`, `to`, `interval`, the comparison range) and returns the SDK's `ReportResult`: `primary` and `comparison`, `timezone`, the status flags and `refetch`. Build it on the SDK's `useReport`, so the dashboard's query client runs it. It may add a `message`: see "What a tab shows". |
 
 An entry missing any of these, or with an `order` that is not a number, is dropped. A filter that returns no array is ignored.
 
@@ -52,17 +52,25 @@ A metric registered later shows on every widget until the user unticks it: the `
 
 Each metric reads its own report, so its tab follows that report alone.
 
-| The metric's report                       | What shows                                                                  |
-| ----------------------------------------- | --------------------------------------------------------------------------- |
-| Answers                                   | The value on the tab, and the series in the chart area.                     |
-| Is refused by the site's plan             | A lock on the tab, and in the chart area the reason over an Upgrade button. |
-| Fails any other way, with nothing to draw | The widget's error state, in place of the chart and of every tab.           |
+| The metric's report                        | What shows                                                        |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| Answers                                    | The value on the tab, and the series in the chart area.           |
+| Carries a `message`                        | The message, on the tab and in the chart area, in place of both.  |
+| Fails, with no message and nothing to draw | The widget's error state, in place of the chart and of every tab. |
 
-A refusal is a report that fails with the `jetpack_stats_requires_plan` error code. Its metric is restricted, not failed: the data exists, and the plan keeps it from the reader for the period asked. The tab stays selectable, the other metrics draw as usual, and the error state never shows for it.
+### A report's message
 
-The reason is the sentence `describePlanRefusal()` writes (`src/reports/utils/plan-refusal.ts`). It names the first day the plan covers when the refusal carries `data.earliest_date`.
+A report hook adds `message` to what it returns when something stands in for the metric's data. The widget passes it to the chart as it comes and reads none of it. Such a report is no failure, even if its request failed: the tab stays selectable, the other metrics draw as usual, and the error state never shows for it.
 
-The widget passes the reason and the button to the chart as the tab's `restricted` field: a `description` and an `action`. `MetricTabsChart` keeps that field for data a rule keeps from the reader, and `unavailable` for data that does not exist.
+| Field         | Where it shows                                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `icon`        | Optional. On the tab in place of the value, and over the text in the chart area. A `jpa/<name>` reference to the dashboard's icon collection, as in `widget.json`. Absent, the tab shows a dash. |
+| `title`       | Optional. A few words beside the icon on the tab, and over the description in the chart area.                                                                                                    |
+| `badge`       | Optional. A word or two in a badge on the tab.                                                                                                                                                   |
+| `description` | In the chart area, and read out with the tab.                                                                                                                                                    |
+| `action`      | Optional. A link (`label`, `href`) or a button (`label`, `onClick`) under the description.                                                                                                       |
+
+Why a report carries a message is its hook's concern. The package's own case is a report the site's plan refuses: `usePlanLimitedReport()` (`src/reports/hooks/use-plan-limited-report.ts`) wraps the visitors and the conversion rate reports, and sets the message when the request fails with the `jetpack_stats_requires_plan` error code. Its description names the first day the plan covers when the refusal carries `data.earliest_date`.
 
 ## Reference registrant
 
