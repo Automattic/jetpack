@@ -2,12 +2,17 @@ import { renderHook } from '@testing-library/react';
 import useAdminShellScreenReturn from '..';
 
 const urlOf = ( route: string ) =>
-	`https://example.com/wp-admin/admin.php?page=my-jetpack&p=${ encodeURIComponent( route ) }`;
+	`http://localhost/wp-admin/admin.php?page=my-jetpack&p=${ encodeURIComponent( route ) }`;
 
-const hidden = ( route: string ) =>
+// On Back, the shell has already moved to the next page's URL when My Jetpack is hidden.
+const hidden = () =>
 	window.dispatchEvent(
 		new CustomEvent( 'jetpack-admin-shell:page-hidden', {
-			detail: { page: 'my-jetpack', next: 'jetpack-forms', url: urlOf( route ) },
+			detail: {
+				page: 'my-jetpack',
+				next: 'jetpack-forms',
+				url: 'http://localhost/wp-admin/admin.php?page=jetpack-forms',
+			},
 		} )
 	);
 
@@ -19,15 +24,17 @@ const shown = ( route: string, routeChanged: boolean ) =>
 	);
 
 describe( 'useAdminShellScreenReturn', () => {
+	beforeEach( () => window.history.replaceState( null, '', urlOf( '/add-protect' ) ) );
+
 	it.each( [
-		[ 'the route it was left on', '/add-protect', '/add-protect', false, 1 ],
-		[ 'the same screen at another URL', '/add-protect', '/add-protect/firewall?x=1', true, 1 ],
-		[ 'another screen', '/add-protect', '/add-backup', true, 0 ],
-	] )( 'on a return to %s, calls back %i time(s)', ( _, from, to, routeChanged, calls ) => {
+		[ 'the route it was left on', '/add-protect', false, 1 ],
+		[ 'the same screen at another URL', '/add-protect/firewall?x=1', true, 1 ],
+		[ 'another screen', '/add-backup', true, 0 ],
+	] )( 'on a return to %s, calls back %i time(s)', ( _, to, routeChanged, calls ) => {
 		const callback = jest.fn();
 		renderHook( () => useAdminShellScreenReturn( callback ) );
 
-		hidden( from );
+		hidden();
 		shown( to, routeChanged );
 
 		expect( callback ).toHaveBeenCalledTimes( calls );
@@ -35,7 +42,7 @@ describe( 'useAdminShellScreenReturn', () => {
 
 	it( 'does not call back when the return mounts the screen', () => {
 		const callback = jest.fn();
-		hidden( '/overview' );
+		hidden();
 		renderHook( () => useAdminShellScreenReturn( callback ) );
 
 		shown( '/add-protect', true );

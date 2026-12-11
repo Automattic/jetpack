@@ -29,13 +29,14 @@ function routeOf( url: string ): string {
  * @param callback - Called on each such return. Memoize it, or it is subscribed again on every render.
  */
 export default function useAdminShellScreenReturn( callback: () => void ): void {
+	// The URL this screen mounted at; page-hidden's own URL is already the next page's on Back.
+	const mountUrlRef = useRef( window.location.href );
 	// Unset until hidden: a screen that mounts on a return has its mount count that view.
-	const hiddenUrlRef = useRef< string | undefined >( undefined );
+	const wasHiddenRef = useRef( false );
 	useEffect( () => {
 		const onHidden = ( event: Event ) => {
-			const { page, url } = ( event as CustomEvent ).detail ?? {};
-			if ( page === 'my-jetpack' ) {
-				hiddenUrlRef.current = url ?? window.location.href;
+			if ( ( event as CustomEvent ).detail?.page === 'my-jetpack' ) {
+				wasHiddenRef.current = true;
 			}
 		};
 		window.addEventListener( 'jetpack-admin-shell:page-hidden', onHidden );
@@ -45,8 +46,10 @@ export default function useAdminShellScreenReturn( callback: () => void ): void 
 	useAdminShellReturn(
 		useCallback(
 			( { routeChanged, url } ) => {
-				const hiddenUrl = hiddenUrlRef.current;
-				if ( ! routeChanged || ( hiddenUrl && url && routeOf( url ) === routeOf( hiddenUrl ) ) ) {
+				if (
+					! routeChanged ||
+					( wasHiddenRef.current && url && routeOf( url ) === routeOf( mountUrlRef.current ) )
+				) {
 					callback();
 				}
 			},
