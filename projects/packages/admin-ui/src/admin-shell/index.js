@@ -327,6 +327,21 @@ const start = ( {
 				card,
 			} )
 		);
+		if ( visible === slug ) {
+			document.title = offTitleOf( slug );
+		}
+	};
+	// The page's admin title with its name swapped for the panel heading, so the tab says it's off.
+	const offTitleOf = slug => {
+		const heading = offPanels.get( slug )?.querySelector( 'h1' )?.textContent.trim();
+		const adminTitle = members[ slug ].adminTitle ?? '';
+		if ( ! heading ) {
+			return adminTitle;
+		}
+		const name = [ members[ slug ].title, menuLabel( slug ) ].find(
+			candidate => candidate && adminTitle.startsWith( candidate )
+		);
+		return name ? heading + adminTitle.slice( name.length ) : heading;
 	};
 	const hideOff = slug => {
 		offPanels.get( slug )?.remove();
