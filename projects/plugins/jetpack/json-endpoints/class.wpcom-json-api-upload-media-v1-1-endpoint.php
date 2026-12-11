@@ -277,9 +277,9 @@ class WPCOM_JSON_API_Upload_Media_v1_1_Endpoint extends WPCOM_JSON_API_Endpoint 
 			return $file;
 		}
 
-		$allowed = Jetpack_Upload_Limits::check_size( filesize( $file['tmp_name'] ) );
-		if ( is_wp_error( $allowed ) ) {
-			$file['error'] = $allowed->get_error_code() . '|' . $allowed->get_error_message();
+		$size_check = Jetpack_Upload_Limits::check_file_size( filesize( $file['tmp_name'] ) );
+		if ( is_wp_error( $size_check ) ) {
+			$file['error'] = $size_check->get_error_code() . '|' . $size_check->get_error_message();
 		}
 
 		return $file;
