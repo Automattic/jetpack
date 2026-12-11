@@ -1,17 +1,19 @@
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useCallback } from 'react';
+import { canShowAiAnswers } from 'components/experience-selector/constants';
 import { STORE_ID } from 'store';
 
 /**
- * Provides AI Answers and Instant Search settings from the store,
+ * Provides AI Answers settings and the active search experience from the store,
  * along with a dispatcher for updating them.
  *
- * @return {{ isAiAnswersEnabled: boolean, isInstantSearchEnabled: boolean, isAiMasterEnabled: boolean, isAiAnswersSaved: boolean, setAiAnswersEnabled: Function }} Settings state and updater.
+ * @return {{ isAiAnswersEnabled: boolean, activeExperience: string, canShowAiAnswers: boolean, isAiMasterEnabled: boolean, isAiAnswersSaved: boolean, setAiAnswersEnabled: Function }} Settings state and updater.
  */
 export default function useSearchSettings() {
 	const isAiAnswersEnabled = useSelect( select => select( STORE_ID ).isAiAnswersEnabled(), [] );
-	const isInstantSearchEnabled = useSelect(
-		select => select( STORE_ID ).isInstantSearchEnabled(),
+	const activeExperience = useSelect( select => select( STORE_ID ).getActiveExperience(), [] );
+	const isBlockOverlayEnabled = useSelect(
+		select => select( STORE_ID ).isBlockOverlayEnabled(),
 		[]
 	);
 
@@ -27,7 +29,8 @@ export default function useSearchSettings() {
 
 	return {
 		isAiAnswersEnabled,
-		isInstantSearchEnabled,
+		activeExperience,
+		canShowAiAnswers: canShowAiAnswers( activeExperience, isBlockOverlayEnabled ),
 		isAiMasterEnabled,
 		isAiAnswersSaved,
 		setAiAnswersEnabled,

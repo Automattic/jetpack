@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Search: Stop asking to enable Instant Search on the AI Answers tab when Embedded search or the blocks-powered overlay is active.

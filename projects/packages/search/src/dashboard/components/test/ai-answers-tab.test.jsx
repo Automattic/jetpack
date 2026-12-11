@@ -24,7 +24,9 @@ jest.mock( '@wordpress/data', () => ( {
 } ) );
 
 jest.mock( '@wordpress/components', () => ( {
-	TextareaControl: ( { label } ) => <span>{ label }</span>,
+	TextareaControl: ( { label, disabled } ) => (
+		<textarea aria-label={ label } disabled={ disabled } />
+	),
 	ToggleControl: ( { label, checked, onChange, disabled } ) => (
 		<label htmlFor="toggle-control">
 			<input
@@ -46,6 +48,8 @@ jest.mock( '@wordpress/ui', () => ( {
 		Root: ( { children } ) => <div role="status">{ children }</div>,
 		Title: ( { children } ) => <div>{ children }</div>,
 		Description: ( { children } ) => <div>{ children }</div>,
+		Actions: ( { children } ) => <div>{ children }</div>,
+		ActionLink: ( { children, href } ) => <a href={ href }>{ children }</a>,
 	},
 	Stack: ( { children, className } ) => <div className={ className }>{ children }</div>,
 } ) );
@@ -76,17 +80,21 @@ const mockUpdateJetpackSettings = jest.fn();
 /**
  * Set up mocked store state for testing.
  *
- * @param {object}  root0                        - Options.
- * @param {boolean} root0.supportsInstantSearch  - Whether the site supports instant search.
- * @param {boolean} root0.isInstantSearchEnabled - Whether instant search is enabled.
- * @param {boolean} root0.isFreePlan             - Whether the site is on a free plan.
- * @param {boolean} root0.isAiAnswersEnabled     - Whether AI Answers is enabled.
- * @param {boolean} root0.isAiMasterEnabled      - Whether the site-wide Jetpack AI switch is on.
- * @param {boolean} root0.isAiAnswersSaved       - The saved AI Answers choice, ignoring gates.
+ * @param {object}  root0                       - Options.
+ * @param {boolean} root0.supportsInstantSearch - Whether the site supports instant search.
+ * @param {string}  root0.activeExperience      - The saved search experience.
+ * @param {boolean} root0.isBlockTheme          - Whether the active theme is a block theme.
+ * @param {boolean} root0.isBlockOverlayEnabled - Whether the blocks overlay filter is on.
+ * @param {boolean} root0.isFreePlan            - Whether the site is on a free plan.
+ * @param {boolean} root0.isAiAnswersEnabled    - Whether AI Answers is enabled.
+ * @param {boolean} root0.isAiMasterEnabled     - Whether the site-wide Jetpack AI switch is on.
+ * @param {boolean} root0.isAiAnswersSaved      - The saved AI Answers choice, ignoring gates.
  */
 function setupStore( {
 	supportsInstantSearch = true,
-	isInstantSearchEnabled = true,
+	activeExperience = 'overlay',
+	isBlockTheme = true,
+	isBlockOverlayEnabled = true,
 	isFreePlan = false,
 	isAiAnswersEnabled = false,
 	isAiMasterEnabled = true,
@@ -98,7 +106,12 @@ function setupStore( {
 	useSelect.mockImplementation( fn =>
 		fn( () => ( {
 			supportsInstantSearch: () => supportsInstantSearch,
-			isInstantSearchEnabled: () => isInstantSearchEnabled,
+			getActiveExperience: () => activeExperience,
+			isBlockTheme: () => isBlockTheme,
+			isBlockOverlayEnabled: () => isBlockOverlayEnabled,
+			getActiveThemeStylesheet: () => 'twentytwentyfive',
+			getSearchTemplateConfig: () => ( { editorUrl: 'post.php?post=1&action=edit' } ),
+			getBlockTemplateOverlayConfig: () => ( { editorUrl: 'post.php?post=2&action=edit' } ),
 			isFreePlan: () => isFreePlan,
 			isAiAnswersEnabled: () => isAiAnswersEnabled,
 			isAiMasterEnabled: () => isAiMasterEnabled,
@@ -156,27 +169,71 @@ describe( 'AiAnswersTab', () => {
 		expect( gated ).toHaveClass( 'jp-search-ai-answers-tab__settings--gated' );
 	} );
 
-	it( 'shows warning when instant search is supported but not enabled', async () => {
-		setupStore( { supportsInstantSearch: true, isInstantSearchEnabled: false } );
+	it.each( [
+		[ 'theme search', { activeExperience: 'inline' } ],
+		[ 'off', { activeExperience: 'off' } ],
+		[
+			'blocks overlay filtered off',
+			{ activeExperience: 'overlay_blocks', isBlockOverlayEnabled: false },
+		],
+	] )( 'asks for Overlay search and locks the toggle with %s', async ( _, state ) => {
+		setupStore( state );
 		render( <AiAnswersTab /> );
 		await expect(
-			screen.findByText( 'Instant Search must be enabled for AI Answers to work.' )
+			screen.findByText( 'AI Answers are unavailable in your current search experience.' )
 		).resolves.toBeInTheDocument();
-		expect( screen.getByText( 'Enable Instant Search on the Settings tab.' ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Select Overlay search on the Settings tab.' ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'checkbox' ) ).toBeDisabled();
 	} );
 
-	it( 'toggle is not disabled when instant search is off but AI answers is already on', async () => {
-		setupStore( { isInstantSearchEnabled: false, isAiAnswersEnabled: true } );
+	it.each( [
+		[
+			'embedded, block theme',
+			{ activeExperience: 'embedded' },
+			'Edit search template',
+			'site-editor.php?p=%2Fwp_template%2Ftwentytwentyfive%2F%2Fjetpack-search&canvas=edit',
+		],
+		[
+			'embedded, classic theme',
+			{ activeExperience: 'embedded', isBlockTheme: false },
+			'Edit search template',
+			'post.php?post=1&action=edit',
+		],
+		[
+			'blocks overlay',
+			{ activeExperience: 'overlay_blocks' },
+			'Edit the Search overlay',
+			'post.php?post=2&action=edit',
+		],
+	] )( 'points to the AI Answer block with %s', async ( _, state, label, href ) => {
+		setupStore( { ...state, isAiAnswersEnabled: true } );
+		render( <AiAnswersTab /> );
+		await expect(
+			screen.findByText( 'Add the AI Answer block to your search template to show answers.' )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: label } ) ).toHaveAttribute( 'href', href );
+		expect(
+			screen.queryByText( 'AI Answers are unavailable in your current search experience.' )
+		).not.toBeInTheDocument();
+		expect( screen.getByRole( 'checkbox' ) ).toBeEnabled();
+		expect( screen.getByRole( 'textbox', { name: 'Personality' } ) ).toBeEnabled();
+	} );
+
+	it( 'lets AI Answers be turned on with Embedded search', async () => {
+		setupStore( { activeExperience: 'embedded' } );
+		render( <AiAnswersTab /> );
+		await expect( screen.findByRole( 'checkbox' ) ).resolves.toBeEnabled();
+		expect(
+			screen.getByText( 'Turn on AI Answers to set the Personality below.' )
+		).toBeInTheDocument();
+		expect( screen.getByRole( 'textbox', { name: 'Personality' } ) ).toBeDisabled();
+	} );
+
+	it( 'toggle is not disabled with theme search when AI answers is already on', async () => {
+		setupStore( { activeExperience: 'inline', isAiAnswersEnabled: true } );
 		render( <AiAnswersTab /> );
 		const toggle = await screen.findByRole( 'checkbox' );
 		expect( toggle ).toBeEnabled();
-	} );
-
-	it( 'toggle is disabled when both instant search and AI answers are off', async () => {
-		setupStore( { isInstantSearchEnabled: false, isAiAnswersEnabled: false } );
-		render( <AiAnswersTab /> );
-		const toggle = await screen.findByRole( 'checkbox' );
-		expect( toggle ).toBeDisabled();
 	} );
 
 	it( 'toggle is disabled when the site-wide AI switch is off', async () => {

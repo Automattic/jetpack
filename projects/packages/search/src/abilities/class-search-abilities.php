@@ -137,7 +137,7 @@ class Search_Abilities extends Registrar {
 				),
 				'ai_answers_enabled'                   => array(
 					'type'        => 'boolean',
-					'description' => 'Whether AI-written answers are shown with the search results. Applies to the overlay experience.',
+					'description' => 'Whether the overlay shows AI-written answers. In embedded and overlay_blocks, the AI Answer block shows answers either way; turning this on syncs the saved Personality so the block can use it.',
 				),
 				'override_woocommerce_search_template' => array(
 					'type'        => 'boolean',
@@ -277,10 +277,10 @@ class Search_Abilities extends Registrar {
 						array( 'status' => 403 )
 					);
 				}
-				if ( Module_Control::EXPERIENCE_OVERLAY !== $experience ) {
+				if ( ! Module_Control::can_show_ai_answers( $experience ) ) {
 					return new WP_Error(
 						'jetpack_search_ai_answers_need_overlay',
-						__( 'AI answers work only with the overlay experience.', 'jetpack-search-pkg' ),
+						__( 'AI answers work only with the overlay, embedded or overlay_blocks experience.', 'jetpack-search-pkg' ),
 						array( 'status' => 400 )
 					);
 				}

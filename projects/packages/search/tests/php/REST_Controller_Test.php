@@ -69,6 +69,7 @@ class REST_Controller_Test extends Search_TestCase {
 		}
 		delete_option( 'reader_chat' );
 		$this->remove_ai_master_filters();
+		remove_all_filters( 'jetpack_search_overlay_block_template_enabled' );
 		unset( $GLOBALS['jetpack_search_test_internal_env'] );
 		Search_Blocks::reset_supports_paid_search_cache();
 		parent::tearDown();
@@ -745,22 +746,6 @@ class REST_Controller_Test extends Search_TestCase {
 	}
 
 	/**
-	 * Testing that ai_answers_enabled can be toggled on via the settings endpoint.
-	 */
-	public function test_update_settings_ai_answers_enabled_true() {
-		wp_set_current_user( $this->admin_id );
-		$this->enable_instant_search();
-
-		$request = new WP_REST_Request( 'POST', '/jetpack/v4/search/settings' );
-		$request->set_header( 'content-type', 'application/json' );
-		$request->set_body( wp_json_encode( array( 'ai_answers_enabled' => true ), JSON_UNESCAPED_SLASHES ) );
-		$response = $this->server->dispatch( $request );
-		$this->assertEquals( 200, $response->get_status() );
-		$data = $response->get_data();
-		$this->assertTrue( $data['ai_answers_enabled'] );
-	}
-
-	/**
 	 * Testing that ai_answers_enabled can be toggled off via the settings endpoint.
 	 */
 	public function test_update_settings_ai_answers_enabled_false() {
@@ -779,55 +764,59 @@ class REST_Controller_Test extends Search_TestCase {
 	}
 
 	/**
-	 * Turn Instant Search on through the settings endpoint, the way the
-	 * dashboard does, so AI Answers' Instant Search precondition is met.
+	 * Save a search experience through the settings endpoint, the way the dashboard does.
+	 *
+	 * @param string $experience Experience value.
 	 */
-	private function enable_instant_search() {
+	private function set_experience( $experience ) {
 		$request = new WP_REST_Request( 'POST', '/jetpack/v4/search/settings' );
 		$request->set_header( 'content-type', 'application/json' );
-		$request->set_body(
-			wp_json_encode(
-				array(
-					'module_active'          => true,
-					'instant_search_enabled' => true,
-				),
-				JSON_UNESCAPED_SLASHES
-			)
-		);
+		$request->set_body( wp_json_encode( array( 'experience' => $experience ), JSON_UNESCAPED_SLASHES ) );
 		$this->assertEquals( 200, $this->server->dispatch( $request )->get_status() );
 	}
 
 	/**
-	 * Testing that ai_answers_enabled cannot be enabled while Instant Search is
-	 * off — AI Answers only runs inside Instant Search, so the precondition is
-	 * validated server-side, not just in the dashboard UI.
+	 * @dataProvider provide_ai_answers_experiences
+	 *
+	 * @param string $experience     Saved experience.
+	 * @param array  $extra_settings Legacy fields sent alongside `ai_answers_enabled`.
+	 * @param int    $status         Expected response status.
+	 * @param bool   $block_overlay  Whether the blocks overlay filter stays on after saving.
 	 */
-	public function test_update_settings_cannot_enable_ai_answers_without_instant_search() {
+	#[DataProvider( 'provide_ai_answers_experiences' )]
+	public function test_update_settings_enables_ai_answers_only_where_an_experience_shows_them( $experience, $extra_settings, $status, $block_overlay = true ) {
 		wp_set_current_user( $this->admin_id );
+		$this->set_experience( $experience );
+		if ( ! $block_overlay ) {
+			add_filter( 'jetpack_search_overlay_block_template_enabled', '__return_false' );
+		}
 
 		$request = new WP_REST_Request( 'POST', '/jetpack/v4/search/settings' );
 		$request->set_header( 'content-type', 'application/json' );
-		$request->set_body( wp_json_encode( array( 'ai_answers_enabled' => true ), JSON_UNESCAPED_SLASHES ) );
+		$request->set_body( wp_json_encode( array_merge( array( 'ai_answers_enabled' => true ), $extra_settings ), JSON_UNESCAPED_SLASHES ) );
 		$response = $this->server->dispatch( $request );
 
-		$this->assertEquals( 400, $response->get_status() );
-		$this->assertFalse( (bool) get_option( 'jetpack_search_ai_answers_enabled', false ) );
+		$this->assertEquals( $status, $response->get_status() );
+		$this->assertSame( 200 === $status, (bool) get_option( 'jetpack_search_ai_answers_enabled', false ) );
 	}
 
 	/**
-	 * Testing that ai_answers_enabled can be enabled once Instant Search is on.
+	 * Data provider for test_update_settings_enables_ai_answers_only_where_an_experience_shows_them.
+	 *
+	 * @return array
 	 */
-	public function test_update_settings_can_enable_ai_answers_with_instant_search_on() {
-		wp_set_current_user( $this->admin_id );
-		$this->enable_instant_search();
-
-		$request = new WP_REST_Request( 'POST', '/jetpack/v4/search/settings' );
-		$request->set_header( 'content-type', 'application/json' );
-		$request->set_body( wp_json_encode( array( 'ai_answers_enabled' => true ), JSON_UNESCAPED_SLASHES ) );
-		$response = $this->server->dispatch( $request );
-
-		$this->assertEquals( 200, $response->get_status() );
-		$this->assertTrue( (bool) get_option( 'jetpack_search_ai_answers_enabled', false ) );
+	public static function provide_ai_answers_experiences() {
+		return array(
+			'overlay'                              => array( 'overlay', array(), 200 ),
+			'embedded'                             => array( 'embedded', array(), 200 ),
+			'blocks overlay'                       => array( 'overlay_blocks', array(), 200 ),
+			'theme search'                         => array( 'inline', array(), 400 ),
+			'off'                                  => array( 'off', array(), 400 ),
+			'theme search, turning overlay on'     => array( 'inline', array( 'instant_search_enabled' => true ), 200 ),
+			'embedded, turning instant search off' => array( 'embedded', array( 'instant_search_enabled' => false ), 400 ),
+			'embedded, turning the module off'     => array( 'embedded', array( 'module_active' => false ), 400 ),
+			'blocks overlay, filtered off'         => array( 'overlay_blocks', array(), 400, false ),
+		);
 	}
 
 	/**
@@ -851,7 +840,7 @@ class REST_Controller_Test extends Search_TestCase {
 	 */
 	public function test_update_settings_ai_answers_enabled_rejected_without_paid_plan() {
 		wp_set_current_user( $this->admin_id );
-		$this->enable_instant_search();
+		$this->set_experience( 'overlay' );
 		Search_Blocks::set_supports_paid_search_for_testing( false );
 
 		$request = new WP_REST_Request( 'POST', '/jetpack/v4/search/settings' );
@@ -995,7 +984,7 @@ class REST_Controller_Test extends Search_TestCase {
 	 */
 	public function test_master_reporting_follows_the_master_on_self_hosted() {
 		wp_set_current_user( $this->admin_id );
-		$this->enable_instant_search();
+		$this->set_experience( 'overlay' );
 		$this->turn_ai_master_off();
 		$GLOBALS['jetpack_search_test_internal_env'] = false;
 
