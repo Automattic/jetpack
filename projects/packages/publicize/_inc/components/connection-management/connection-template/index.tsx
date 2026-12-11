@@ -15,7 +15,7 @@ import { store as socialStore } from '../../../social-store';
 import { Connection } from '../../../social-store/types';
 import { hasSocialPaidFeatures } from '../../../utils';
 import { features } from '../../../utils/constants';
-import { getSimpleSiteUpgradeUrl, getUpgradePlanName } from '../../../utils/script-data';
+import { getUpgradePlanName, getWpcomUpgradeUrl } from '../../../utils/script-data';
 import { MessageTemplateEditor } from '../../message-template-editor';
 import styles from './style.module.scss';
 
@@ -111,7 +111,7 @@ export function ConnectionTemplateEditor( props: ConnectionTemplateEditorProps )
 	if ( ! hasSocialPaidFeatures() ) {
 		// The site's plan tier lacks per-connection customization; surface the upgrade path.
 		const upgradeUrl =
-			getSimpleSiteUpgradeUrl( features.ENHANCED_PUBLISHING, window.location.href ) ??
+			getWpcomUpgradeUrl( features.ENHANCED_PUBLISHING, window.location.href ) ??
 			getRedirectUrl( 'jetpack-social-per-connection-template-upsell', {
 				site: getSiteFragment() || '',
 				query: 'redirect_to=' + encodeURIComponent( window.location.href ),
