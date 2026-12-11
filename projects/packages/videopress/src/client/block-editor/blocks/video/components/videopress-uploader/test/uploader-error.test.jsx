@@ -125,6 +125,23 @@ describe( 'UploadError', () => {
 		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toBeInTheDocument();
 	} );
 
+	it.each( [
+		'You have used your free videos. Upgrade to a VideoPress plan to unlock more videos and 1TB of storage.',
+		'You have used your free video storage. Upgrade to a VideoPress plan to unlock more videos and 1TB of storage.',
+	] )( 'offers the upgrade for the free plan limit message %s', message => {
+		renderError( { data: { message } }, false );
+		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'recognizes a translated free plan videos message', () => {
+		const english =
+			'You have used your free videos. Upgrade to a VideoPress plan to unlock more videos and 1TB of storage.';
+		__.mockImplementation( s => ( s === english ? 'Has usado tus vídeos gratuitos.' : s ) );
+		renderError( { data: { message: 'Has usado tus vídeos gratuitos.' } }, false );
+		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toBeInTheDocument();
+	} );
+
 	it( 'uses the required WordPress.com plan for a plan-restricted MIME error', () => {
 		getRequiredPlan.mockReturnValue( 'business' );
 		renderError( { data: { message: 'Invalid Mime' } }, false );

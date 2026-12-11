@@ -163,7 +163,7 @@ export default function PricingUpsell() {
 						</PricingTableHeader>
 						<PricingTableItem
 							isIncluded={ false }
-							label={ <strong>{ __( 'Upload one video', 'jetpack-videopress-pkg' ) }</strong> }
+							label={ <strong>{ __( 'Upload 10 videos', 'jetpack-videopress-pkg' ) }</strong> }
 						/>
 						<PricingTableItem isIncluded />
 						<PricingTableItem isIncluded={ false } />

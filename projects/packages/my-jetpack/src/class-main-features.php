@@ -594,13 +594,14 @@ class Main_Features {
 				'off_pages'        => array( 'jetpack-videopress' ),
 				'interstitial'     => '/add-videopress',
 				'free_highlights'  => array(
-					__( 'Host one video', 'jetpack-my-jetpack' ),
-					__( 'Ad-free playback up to 4K', 'jetpack-my-jetpack' ),
+					__( 'Host 10 videos', 'jetpack-my-jetpack' ),
+					__( 'Ad-free playback up to 1080p', 'jetpack-my-jetpack' ),
 					__( 'Match the player to your brand', 'jetpack-my-jetpack' ),
 				),
 				'paid_highlights'  => array(
 					__( 'Host unlimited videos', 'jetpack-my-jetpack' ),
 					__( 'Up to 1TB of video storage', 'jetpack-my-jetpack' ),
+					__( 'Playback up to 4K', 'jetpack-my-jetpack' ),
 				),
 				'delivery'         => array(
 					'jetpack'     => true,

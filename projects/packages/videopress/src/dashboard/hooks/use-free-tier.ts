@@ -16,7 +16,9 @@ export type FreeTierState = {
 	isAtLimit: boolean;
 };
 
-const FREE_TIER_UPLOAD_LIMIT = 1;
+// The free plan hosts 10 VideoPress videos, transcoded up to 1080p. WordPress.com
+// enforces both; the free-tier copy ( free-tier-notice ) names the number too.
+const FREE_TIER_UPLOAD_LIMIT = 10;
 
 // Minimal View used only to read totalItems from the listing query.
 // `perPage: 1` keeps the payload tiny. The `type: 'videopress'` filter

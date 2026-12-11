@@ -91,7 +91,7 @@ describe( 'FreeTierNotice', () => {
 
 		expect(
 			screen.getByText(
-				'You’re on the free plan, which allows 1 video upload. Upgrade for more storage and unlimited uploads.'
+				'You’re on the free plan, which allows 10 video uploads up to 1080p. Upgrade for 4K, more storage and unlimited uploads.'
 			)
 		).toBeInTheDocument();
 	} );
@@ -102,7 +102,7 @@ describe( 'FreeTierNotice', () => {
 		} );
 
 		expect(
-			screen.getByText( 'You’ve reached the free plan’s 1-video limit. Upgrade to upload more.' )
+			screen.getByText( 'You’ve reached the free plan’s 10-video limit. Upgrade to upload more.' )
 		).toBeInTheDocument();
 		expect( screen.queryByText( /You’re on the free plan/ ) ).not.toBeInTheDocument();
 	} );
