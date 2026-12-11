@@ -12,6 +12,7 @@ export type Strings = {
 	transferFailed: string;
 	transferSlow: string;
 	progressTitle: string;
+	purchaseFailed: string;
 };
 
 // What WordPress.com's "One more step" modal needs to follow the move of this site. WordPress.com supplies it.
@@ -51,6 +52,7 @@ export const RESUME_PARAM = 'wpcom-marketplace-installing';
 const TRANSFER_DONE = [ 'completed', 'complete' ];
 const TRANSFER_FAILED = [ 'error', 'failure', 'reverted' ];
 const TRANSFER_RUNNING = [ 'pending', 'active', 'provisioned', 'relocating_switcheroo' ];
+const PLUGIN_ACTIVE = [ 'active', 'network-active' ];
 
 /**
  * The message an apiFetch rejection carries, if any.
@@ -67,13 +69,14 @@ function messageOf( error: unknown ): string {
 /**
  * The tab on the moved site, told which product WordPress.com is still installing.
  *
- * @param slug - Plugin slug.
- * @param deps - Fetch, timers and strings.
+ * @param slug  - Plugin slug.
+ * @param deps  - Fetch, timers and strings.
+ * @param param - The parameter that names it, which says what the tab waits for.
  * @return URL.
  */
-function resumeUrl( slug: string, deps: Deps ): string {
+export function resumeUrl( slug: string, deps: Deps, param: string = RESUME_PARAM ): string {
 	const url = new URL( deps.atomicTabUrl );
-	url.searchParams.set( RESUME_PARAM, slug );
+	url.searchParams.set( param, slug );
 
 	return url.toString();
 }
@@ -98,22 +101,33 @@ function requestInstall(
 /**
  * Waits for the site's own plugin list to show the product, as the install job finishes.
  *
- * @param slug - Plugin slug, which is also its directory.
- * @param deps - Fetch, timers and strings.
+ * @param slug           - Plugin slug, which is also its directory.
+ * @param deps           - Fetch, timers and strings.
+ * @param options        - How the wait ends.
+ * @param options.active - Whether the product also has to be active.
+ * @param options.limit  - How long to wait.
  * @return Reload once it is there, or a message after the limit.
  */
-export async function pollPlugins( slug: string, deps: Deps ): Promise< Outcome > {
+export async function pollPlugins(
+	slug: string,
+	deps: Deps,
+	{ active = false, limit = PLUGIN_POLL_LIMIT }: { active?: boolean; limit?: number } = {}
+): Promise< Outcome > {
 	const start = deps.now();
 
-	while ( deps.now() - start < PLUGIN_POLL_LIMIT ) {
+	while ( deps.now() - start < limit ) {
 		await deps.sleep( POLL_INTERVAL );
 
 		try {
 			const plugins = ( await deps.apiFetch( { path: '/wp/v2/plugins' } ) ) as Array< {
 				plugin?: string;
+				status?: string;
 			} >;
+			const found = ( p: { plugin?: string; status?: string } ) =>
+				!! p.plugin?.startsWith( `${ slug }/` ) &&
+				( ! active || PLUGIN_ACTIVE.includes( p.status ?? '' ) );
 
-			if ( Array.isArray( plugins ) && plugins.some( p => p.plugin?.startsWith( `${ slug }/` ) ) ) {
+			if ( Array.isArray( plugins ) && plugins.some( found ) ) {
 				return { kind: 'reload' };
 			}
 		} catch {
@@ -132,11 +146,16 @@ export async function pollPlugins( slug: string, deps: Deps ): Promise< Outcome 
  * The transfer is done before WordPress.com queues the install, so the tab on the moved site
  * is told which product to wait for.
  *
- * @param slug - Plugin slug.
- * @param deps - Fetch, timers and strings.
+ * @param slug  - Plugin slug.
+ * @param deps  - Fetch, timers and strings.
+ * @param param - The parameter that names the product on the moved site's tab.
  * @return The tab on the moved site once the transfer is done, or a message on failure or after the limit.
  */
-export async function pollTransfer( slug: string, deps: Deps ): Promise< Outcome > {
+export async function pollTransfer(
+	slug: string,
+	deps: Deps,
+	param: string = RESUME_PARAM
+): Promise< Outcome > {
 	const start = deps.now();
 	let runningId: number | undefined;
 	let failed = false;
@@ -152,7 +171,7 @@ export async function pollTransfer( slug: string, deps: Deps ): Promise< Outcome
 			const id = transfer?.atomic_transfer_id;
 
 			if ( TRANSFER_DONE.includes( status ) ) {
-				return { kind: 'navigate', url: resumeUrl( slug, deps ) };
+				return { kind: 'navigate', url: resumeUrl( slug, deps, param ) };
 			}
 			if ( TRANSFER_RUNNING.includes( status ) ) {
 				runningId = id;

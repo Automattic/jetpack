@@ -903,7 +903,21 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * On Simple, checkout ends on the page that waits for the move to Atomic, with or without a plan in the cart.
+	 * Checkout returns to the page it was left from, which waits for the install there instead of Calypso.
+	 */
+	public function test_checkout_url_returns_to_the_back_url_naming_the_product() {
+		$back = 'https://example.org/wp-admin/plugin-install.php?tab=' . WPCOM_MARKETPLACE_TAB;
+
+		wp_parse_str( (string) wp_parse_url( Marketplace_Catalog::checkout_url( $this->priced_card(), 'yearly', $back ), PHP_URL_QUERY ), $atomic );
+		Constants::set_constant( 'IS_WPCOM', true );
+		wp_parse_str( (string) wp_parse_url( Marketplace_Catalog::checkout_url( $this->priced_card(), 'yearly', $back ), PHP_URL_QUERY ), $simple );
+
+		$this->assertSame( $back . '&wpcom-marketplace-purchased=gravityforms', $atomic['redirect_to'] ?? null );
+		$this->assertSame( $atomic['redirect_to'] ?? null, $simple['redirect_to'] ?? null );
+	}
+
+	/**
+	 * With no page to return to, Simple still waits for the move to Atomic on Calypso's thank-you page.
 	 */
 	public function test_checkout_url_sends_simple_to_the_marketplace_thank_you() {
 		$atomic = Marketplace_Catalog::checkout_url( $this->priced_card(), 'yearly' );
