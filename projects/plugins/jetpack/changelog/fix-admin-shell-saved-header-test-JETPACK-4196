@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Update admin shell e2e tests for headers saved in sessionStorage.
+
+
