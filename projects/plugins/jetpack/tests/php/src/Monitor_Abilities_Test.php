@@ -10,6 +10,7 @@ use Automattic\Jetpack\WP_Abilities\Registrar;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+require_once JETPACK__PLUGIN_DIR . 'modules/monitor/abilities/class-monitor-abilities.php';
 require_once __DIR__ . '/class-monitor-abilities-test-stub.php';
 
 /**
@@ -388,6 +389,22 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A call without input reaches the callback (its module check) instead of failing input validation.
+	 */
+	public function test_get_monitor_status_runs_without_input() {
+		if ( ! function_exists( 'wp_get_ability' ) || ! function_exists( 'wp_register_ability' ) ) {
+			$this->markTestSkipped( 'Abilities API not available in this WP version.' );
+		}
+		wp_set_current_user( $this->admin_id );
+		$this->fire_abilities_lifecycle();
+
+		$result = wp_get_ability( 'jetpack-monitor/get-monitor-status' )->execute();
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_monitor_module_inactive', $result->get_error_code() );
+	}
+
+	/**
 	 * With the module active but no Jetpack user connection, get_monitor_status()
 	 * returns a `jetpack_monitor_not_connected` WP_Error with a message that
 	 * steers the caller to the My Jetpack admin page — agents need an actionable
@@ -551,9 +568,7 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 
 	/**
 	 * Happy-path: module active, user connected, both remote reads succeed.
-	 * The returned shape is the documented four-key contract with no nulls
-	 * except the (legitimate) `last_status_change=null` "no transition recorded
-	 * yet" signal.
+	 * The returned shape matches the output schema key for key.
 	 */
 	public function test_get_monitor_status_returns_full_shape_on_success() {
 		wp_set_current_user( $this->admin_id );
@@ -571,11 +586,17 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 
 		$result = Monitor_Abilities_Test_Stub::get_monitor_status();
 
-		$this->assertIsArray( $result );
-		$this->assertTrue( $result['module_active'] );
-		$this->assertTrue( $result['user_connected'] );
-		$this->assertTrue( $result['notifications_enabled'] );
-		$this->assertSame( '2024-01-15 12:34:56', $result['last_status_change'] );
+		$this->assertSame(
+			array(
+				'notifications_enabled' => true,
+				'last_status_change'    => '2024-01-15 12:34:56',
+			),
+			$result
+		);
+		$this->assertSame(
+			array_keys( Monitor_Abilities::get_abilities()['jetpack-monitor/get-monitor-status']['output_schema']['properties'] ),
+			array_keys( $result )
+		);
 	}
 
 	/**

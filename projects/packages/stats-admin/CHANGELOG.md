@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.42.0 - 2026-12-10
+### Added
+- Admin bar: Add the 7-day chart's length and Traffic link to the admin bar data, so the WordPress.com toolbar can show the same chart. [#55978]
+- Admin bar: Let a host such as WordPress.com show the 7-day chart with the views and visitors it supplies. [#55979]
+
 ## 0.41.2 - 2026-12-07
 ### Changed
 - Update package dependencies. [#55595] [#55619]

@@ -1,4 +1,0 @@
-Significance: major
-Type: removed
-
-Remove the unused `BoostScoreGraph` and `Popover` components, the `isFirstMonthTrial` helper, and the unexported `getSiteAdminUrl` tool. Use `Popover` from `@wordpress/ui` instead of the removed `Popover`.

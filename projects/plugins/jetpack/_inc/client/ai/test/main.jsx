@@ -1,10 +1,15 @@
 import { useConnectionErrorNotice } from '@automattic/jetpack-connection';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
+import { useViewportMatch } from '@wordpress/compose';
 import { dispatch, select } from '@wordpress/data';
 import { SnackbarNotices, store as noticesStore } from '@wordpress/notices';
 import analytics from 'lib/analytics';
+import Discover from '../discover';
+import { closeSkillPanel, getOpenSkillSlug, isSkillPanelOpen } from '../discover/skill-panel-state';
+import { resetCatalog } from '../discover/skills';
+import { SKILLS_INDEX } from '../discover/test/fixtures';
 import App from '../main';
 // Compiles the lazy tab module before the tests run, so the flag test's 1s wait
 // covers the render and not Jest's cold transform of DataViews on CI.
@@ -31,6 +36,22 @@ jest.mock( '@automattic/jetpack-ai-client/jwt', () => ( {
 jest.mock( '@automattic/jetpack-connection', () => ( {
 	ConnectionError: () => <div data-testid="connection-error" />,
 	useConnectionErrorNotice: jest.fn( () => ( { hasConnectionError: false } ) ),
+} ) );
+// Discover renders for real; the wrapper only records the props main.jsx hands it.
+jest.mock( '../discover', () => {
+	const actual = jest.requireActual( '../discover' );
+	const { createElement } = require( 'react' );
+	return {
+		__esModule: true,
+		...actual,
+		default: jest.fn( props => createElement( actual.default, props ) ),
+	};
+} );
+// jsdom has no matchMedia, so every viewport query answers false (wide) unless
+// a test says otherwise.
+jest.mock( '@wordpress/compose', () => ( {
+	...jest.requireActual( '@wordpress/compose' ),
+	useViewportMatch: jest.fn( () => false ),
 } ) );
 // Both settings hooks fetch through @wordpress/api-fetch; stub it so nothing
 // hits the network and each test controls the GET/POST responses.
@@ -135,6 +156,16 @@ const connectedMcpGet = () => ( {
 	},
 } );
 
+// MCP's own warning for a site with no blog ID, on the trunk-shaped MCP view.
+const MCP_NOT_CONNECTED =
+	'This site is not connected to WordPress.com. Please connect Jetpack to manage MCP settings.';
+
+// The MCP view's AI features section: a region named by its h2.
+const AI_FEATURES_HEADING = { name: 'AI features', level: 2 };
+const featuresSection = () => screen.getByRole( 'region', { name: 'AI features' } );
+
+const tabNames = () => screen.getAllByRole( 'tab' ).map( tab => tab.textContent );
+
 const mcpViewCount = () =>
 	analytics.tracks.recordEvent.mock.calls.filter(
 		call => call[ 0 ] === 'jetpack_mcp_settings_viewed'
@@ -145,11 +176,12 @@ beforeEach( () => {
 	// measure keyframes via window.scrollTo — not implemented in jsdom.
 	jest.spyOn( window, 'scrollTo' ).mockImplementation();
 	apiFetch.mockReset();
+	resetCatalog();
 	useConnectionErrorNotice.mockReturnValue( { hasConnectionError: false } );
 	analytics.tracks.recordEvent.mockClear();
-	// The suite renders with the host-gated Features view available by default.
+	// The suite renders the MCP view with its host-gated AI features section.
 	window.jetpackAiSettings = { showFeaturesView: true };
-	window.location.hash = '#/features';
+	window.location.hash = '#/mcp';
 } );
 
 afterEach( () => {
@@ -167,7 +199,6 @@ describe( 'AI admin page (main.jsx)', () => {
 	// requests. Page data is the one the notice reads, so the body must follow it
 	// or the tab can end up with no card, no notice and no error.
 	test( 'host gate: page data decides the body, not the settings response', async () => {
-		window.location.hash = '#/features';
 		window.jetpackAiSettings = { ...window.jetpackAiSettings, hostAllowsAi: true };
 		mockApiFetch( {
 			featureGet: {
@@ -202,7 +233,7 @@ describe( 'AI admin page (main.jsx)', () => {
 			mockApiFetch( { mcpGet: connectedMcpGet() } );
 		} );
 
-		test.each( [ 'overview', 'features', 'mcp', 'mcp/read', 'mcp/write', 'mcp/setup' ] )(
+		test.each( [ 'overview', 'mcp', 'mcp/read', 'mcp/write', 'mcp/setup' ] )(
 			'records a direct visit to %s once',
 			async view => {
 				window.history.replaceState( null, '', '#/' + view );
@@ -223,6 +254,53 @@ describe( 'AI admin page (main.jsx)', () => {
 			}
 		);
 
+		test( 'records an old #/features link as a visit to the MCP tab, naming the section', async () => {
+			window.history.replaceState( null, '', '#/features' );
+			render( <App /> );
+
+			await waitFor( () =>
+				expect( hubViews() ).toEqual( [
+					{
+						site_type: 'jetpack',
+						is_a11n: 'false',
+						is_test: 'false',
+						tab: 'mcp',
+						section: 'ai_features',
+					},
+				] )
+			);
+			expect( viewedTabs() ).not.toContain( 'features' );
+		} );
+
+		test( 'a #/features link followed from another tab names the section; a tab click does not', async () => {
+			window.history.replaceState( null, '', '#/overview' );
+			render( <App /> );
+			await waitFor( () => expect( viewedTabs() ).toEqual( [ 'overview' ] ) );
+
+			await act( async () => {
+				window.history.replaceState( null, '', '#/features' );
+				window.dispatchEvent( new Event( 'hashchange' ) );
+			} );
+			await userEvent.click( screen.getByRole( 'tab', { name: 'Overview' } ) );
+			await userEvent.click( screen.getByRole( 'tab', { name: 'Settings' } ) );
+
+			expect( hubViews().map( ( { tab, section } ) => [ tab, section ] ) ).toEqual( [
+				[ 'overview', undefined ],
+				[ 'mcp', 'ai_features' ],
+				[ 'overview', undefined ],
+				[ 'mcp', undefined ],
+			] );
+		} );
+
+		test( 'behind the host gate a #/features link records no section, since there is none', async () => {
+			window.jetpackAiSettings = { blogId: 1 };
+			window.history.replaceState( null, '', '#/features' );
+			render( <App /> );
+
+			await waitFor( () => expect( viewedTabs() ).toEqual( [ 'mcp' ] ) );
+			expect( hubViews()[ 0 ] ).not.toHaveProperty( 'section' );
+		} );
+
 		test( 'records a direct visit to scheduled-tasks once after the tab loads', async () => {
 			window.history.replaceState( null, '', '#/scheduled-tasks' );
 			const { rerender } = render( <App /> );
@@ -242,29 +320,22 @@ describe( 'AI admin page (main.jsx)', () => {
 			render( <App /> );
 			await waitFor( () => expect( viewedTabs() ).toEqual( [ 'overview' ] ) );
 
-			await userEvent.click( screen.getByRole( 'tab', { name: 'AI Features' } ) );
 			await userEvent.click( screen.getByRole( 'tab', { name: 'Scheduled tasks' } ) );
 			await expect(
 				screen.findByRole( 'button', { name: 'Try again' } )
 			).resolves.toBeInTheDocument();
-			await userEvent.click( screen.getByRole( 'tab', { name: 'MCP and Connectors' } ) );
+			await userEvent.click( screen.getByRole( 'tab', { name: 'Settings' } ) );
 			await userEvent.click( screen.getByRole( 'tab', { name: 'Overview' } ) );
-			expect( viewedTabs() ).toEqual( [
-				'overview',
-				'features',
-				'scheduled-tasks',
-				'mcp',
-				'overview',
-			] );
+			expect( viewedTabs() ).toEqual( [ 'overview', 'scheduled-tasks', 'mcp', 'overview' ] );
 			expect( mcpViewCount() ).toBe( 1 );
 			await userEvent.click( screen.getByRole( 'tab', { name: 'Overview' } ) );
-			expect( hubViews() ).toHaveLength( 5 );
+			expect( hubViews() ).toHaveLength( 4 );
 		} );
 
 		test( 'records the tab again when the admin shell shows the page again, not on its first show', async () => {
-			window.history.replaceState( null, '', '#/features' );
+			window.history.replaceState( null, '', '#/overview' );
 			render( <App /> );
-			await waitFor( () => expect( viewedTabs() ).toEqual( [ 'features' ] ) );
+			await waitFor( () => expect( viewedTabs() ).toEqual( [ 'overview' ] ) );
 			const shown = ( page, firstShow ) =>
 				window.dispatchEvent(
 					new CustomEvent( 'jetpack-admin-shell:page-shown', { detail: { page, firstShow } } )
@@ -274,11 +345,11 @@ describe( 'AI admin page (main.jsx)', () => {
 			shown( 'my-jetpack', false );
 			shown( 'jetpack-ai', false );
 
-			expect( viewedTabs() ).toEqual( [ 'features', 'features' ] );
+			expect( viewedTabs() ).toEqual( [ 'overview', 'overview' ] );
 		} );
 
 		test.each( [
-			[ 'another tab', 'features', 'mcp', [ 'features', 'mcp' ] ],
+			[ 'another tab', 'overview', 'mcp', [ 'overview', 'mcp' ] ],
 			[ 'the same tab at another view', 'mcp', 'mcp/read', [ 'mcp', 'mcp' ] ],
 		] )(
 			'records one view when the admin shell shows the page again at %s',
@@ -312,7 +383,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		);
 
 		test( 'records hash and history navigation without counting MCP sub-view changes', async () => {
-			window.history.replaceState( null, '', '#/features' );
+			window.history.replaceState( null, '', '#/overview' );
 			render( <App /> );
 
 			for ( const [ view, event ] of [
@@ -321,38 +392,29 @@ describe( 'AI admin page (main.jsx)', () => {
 				[ 'mcp/write', 'hashchange' ],
 				[ 'mcp/setup', 'hashchange' ],
 				[ 'mcp', 'popstate' ],
-				[ 'features', 'popstate' ],
+				// The old AI Features hash is the MCP tab, so it records nothing new.
+				[ 'features', 'hashchange' ],
+				[ 'overview', 'popstate' ],
 			] ) {
 				await act( async () => {
 					window.history.replaceState( null, '', '#/' + view );
 					window.dispatchEvent( new Event( event ) );
 				} );
 			}
-			expect( viewedTabs() ).toEqual( [ 'features', 'mcp', 'features' ] );
+			expect( viewedTabs() ).toEqual( [ 'overview', 'mcp', 'overview' ] );
 			expect( mcpViewCount() ).toBe( 1 );
 		} );
 
-		test.each( [ '', '#/overview', '#/features', '#/mcp/setup' ] )(
-			'keeps Hub tracking off when the Hub is hidden, with hash %s',
-			async hash => {
-				window.jetpackAiSettings = { blogId: 1 };
-				window.history.replaceState( null, '', window.location.pathname + hash );
-				render( <App /> );
-
-				await waitFor( () => expect( mcpViewCount() ).toBe( 1 ) );
-				expect( hubViews() ).toEqual( [] );
-			}
-		);
-
-		test( 'the separate Scheduled tasks flag does not enable Hub tracking', async () => {
-			window.jetpackAiSettings.showFeaturesView = false;
-			window.history.replaceState( null, '', '#/scheduled-tasks' );
+		// The tab bar, not the host gate, decides, and Skills always brings it.
+		test( 'behind the host gate the tab bar still shows and Hub tracking is on', async () => {
+			window.jetpackAiSettings = { blogId: 1 };
+			window.history.replaceState( null, '', '#/mcp' );
 			render( <App /> );
 
-			await expect(
-				screen.findByRole( 'button', { name: 'Try again' } )
-			).resolves.toBeInTheDocument();
-			expect( hubViews() ).toEqual( [] );
+			await waitFor( () => expect( mcpViewCount() ).toBe( 1 ) );
+			expect( hubViews() ).toEqual( [
+				{ site_type: 'jetpack', is_a11n: 'false', is_test: 'false', tab: 'mcp' },
+			] );
 		} );
 
 		test( 'records the visible fallback tab for a hidden Scheduled tasks deep link', async () => {
@@ -410,7 +472,7 @@ describe( 'AI admin page (main.jsx)', () => {
 			...extra,
 		} );
 
-		test( 'features tab: notice with the My Jetpack link, rendered exactly once', async () => {
+		test( 'MCP view: the AI features section carries the notice, rendered exactly once', async () => {
 			window.jetpackAiSettings = masterOffPage( { showFeaturesView: true, blogId: 1 } );
 			mockApiFetch( { featureGet: masterOffSettings() } );
 
@@ -425,6 +487,8 @@ describe( 'AI admin page (main.jsx)', () => {
 			);
 			// One page-level notice — AiFeatures must not render a second copy.
 			expect( screen.getAllByText( MASTER_OFF_TITLE, IGNORE_A11Y ) ).toHaveLength( 1 );
+			// It explains the feature toggles, so it lives in their section.
+			expect( within( featuresSection() ).getByText( MASTER_OFF_TITLE ) ).toBeInTheDocument();
 			await expect(
 				screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
 			).resolves.toBeDisabled();
@@ -464,6 +528,25 @@ describe( 'AI admin page (main.jsx)', () => {
 				IGNORE_A11Y
 			);
 			expect( first ).toHaveTextContent( MASTER_OFF_TITLE );
+		} );
+
+		test( 'the notice sits below the MCP content, under the section heading', async () => {
+			window.jetpackAiSettings = masterOffPage( { showFeaturesView: true, blogId: 1 } );
+			mockApiFetch( { featureGet: masterOffSettings(), mcpGet: connectedMcpGet() } );
+
+			render( <App /> );
+
+			await expect(
+				screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+			).resolves.toBeInTheDocument();
+			// getAllByText returns matches in document order.
+			const order = screen
+				.getAllByText(
+					/^(Enable MCP access|AI features|Jetpack AI is turned off for this site\.)$/,
+					IGNORE_A11Y
+				)
+				.map( node => node.textContent );
+			expect( order ).toEqual( [ 'Enable MCP access', 'AI features', MASTER_OFF_TITLE ] );
 		} );
 
 		test( 'code holding the module off is named from page data, on first paint', async () => {
@@ -586,9 +669,9 @@ describe( 'AI admin page (main.jsx)', () => {
 			).resolves.toBeInTheDocument();
 		} );
 
-		test( 'gated host: with no Overview or Features tab, no page notice appears', async () => {
-			// showFeaturesView false means neither tab exists, so the page-level
-			// slot must not start speaking for the MCP-only page.
+		test( 'gated host: with no Overview tab or AI features section, no page notice appears', async () => {
+			// showFeaturesView false means neither exists, so the page-level
+			// slot must not start speaking for the Settings view.
 			window.jetpackAiSettings = { blogId: 1 };
 			window.location.hash = '#/mcp';
 			mockApiFetch( { featureGet: masterOffSettings(), mcpGet: connectedMcpGet() } );
@@ -602,10 +685,11 @@ describe( 'AI admin page (main.jsx)', () => {
 			expect(
 				screen.queryByText( 'This site is not connected to WordPress.com.', IGNORE_A11Y )
 			).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'heading', AI_FEATURES_HEADING ) ).not.toBeInTheDocument();
 		} );
 
-		test( 'MCP tab: the notice does not show and the hub stays functional', async () => {
-			window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+		test( 'MCP tab: the notice speaks for the AI features and the hub stays functional', async () => {
+			window.jetpackAiSettings = masterOffPage( { showFeaturesView: true, blogId: 1 } );
 			window.location.hash = '#/mcp';
 			mockApiFetch( { featureGet: masterOffSettings(), mcpGet: connectedMcpGet() } );
 
@@ -614,7 +698,7 @@ describe( 'AI admin page (main.jsx)', () => {
 			const mcpToggle = await screen.findByRole( 'checkbox', { name: 'Enable MCP access' } );
 			expect( mcpToggle ).toBeChecked();
 			expect( mcpToggle ).toBeEnabled();
-			expect( screen.queryByText( MASTER_OFF_TITLE, IGNORE_A11Y ) ).not.toBeInTheDocument();
+			expect( within( featuresSection() ).getByText( MASTER_OFF_TITLE ) ).toBeInTheDocument();
 		} );
 
 		test( 'scheduled tasks tab: the notice does not show', async () => {
@@ -677,7 +761,9 @@ describe( 'AI admin page (main.jsx)', () => {
 
 			render( <App /> );
 
-			await expect( screen.findByText( 'Quick start' ) ).resolves.toBeInTheDocument();
+			await expect(
+				screen.findByText( 'Run your site from your AI agent' )
+			).resolves.toBeInTheDocument();
 			expect( apiFetch ).toHaveBeenCalledWith(
 				expect.objectContaining( { path: expect.stringContaining( 'ai-assistant-feature' ) } )
 			);
@@ -730,7 +816,6 @@ describe( 'AI admin page (main.jsx)', () => {
 		} );
 
 		test( 'page data alone decides the account, before and after the settings call', async () => {
-			window.location.hash = '#/features';
 			window.jetpackAiSettings = { showFeaturesView: true, blogId: 1, isUserConnected: false };
 			// Never resolves: nothing but page data should be needed.
 			apiFetch.mockImplementation( ( { path } = {} ) =>
@@ -820,7 +905,8 @@ describe( 'AI admin page (main.jsx)', () => {
 			expect( screen.queryByText( MASTER_OFF_TITLE, IGNORE_A11Y ) ).not.toBeInTheDocument();
 		} );
 
-		test( 'MCP sub-view: the notice does not show there either', async () => {
+		test( 'MCP sub-view: neither the notice nor the AI features section shows there', async () => {
+			window.jetpackAiSettings = masterOffPage();
 			window.location.hash = '#/read';
 			mockApiFetch( { featureGet: masterOffSettings(), mcpGet: connectedMcpGet() } );
 
@@ -830,10 +916,11 @@ describe( 'AI admin page (main.jsx)', () => {
 				screen.findByRole( 'button', { name: 'Jetpack AI' } )
 			).resolves.toBeInTheDocument();
 			expect( screen.queryByText( MASTER_OFF_TITLE, IGNORE_A11Y ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'heading', AI_FEATURES_HEADING ) ).not.toBeInTheDocument();
 		} );
 	} );
 
-	test( 'features tab: an unlinked user gets the connect ask and locked switches', async () => {
+	test( 'AI features section: an unlinked user gets the connect ask and locked switches', async () => {
 		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1, isUserConnected: false };
 		mockApiFetch( { featureGet: enabledSettings() } );
 
@@ -846,7 +933,7 @@ describe( 'AI admin page (main.jsx)', () => {
 			{
 				page: 'jetpack',
 				from: 'jetpack_ai_hub_notice_user',
-				redirect_after_auth: 'http://localhost/#/features',
+				redirect_after_auth: 'http://localhost/#/mcp',
 			}
 		);
 		// The notice needs no fetch; the switches do, so wait for them.
@@ -929,13 +1016,36 @@ describe( 'AI admin page (main.jsx)', () => {
 		).not.toBeInTheDocument();
 	} );
 
-	test( 'internal-testing flag: every gated tab carries an A12s only badge', async () => {
+	test( 'internal-testing flag: the gated Overview tab carries the A12s only badge', async () => {
+		window.jetpackAiSettings = { showFeaturesView: true, showA12sBadge: true };
+		window.location.hash = '#/overview';
+		mockApiFetch();
+
+		render( <App /> );
+
+		await expect( screen.findAllByText( 'A12s only' ) ).resolves.toHaveLength( 1 );
+		expect( screen.getByRole( 'tab', { name: /Overview/ } ) ).toHaveTextContent( 'A12s only' );
+		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).not.toHaveTextContent( 'A12s only' );
+	} );
+
+	test( 'internal-testing flag: the AI features section carries the badge beside its heading', async () => {
 		window.jetpackAiSettings = { showFeaturesView: true, showA12sBadge: true };
 		mockApiFetch();
 
 		render( <App /> );
 
-		await expect( screen.findAllByText( 'A12s only' ) ).resolves.toHaveLength( 2 );
+		await expect(
+			screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
+		).resolves.toBeInTheDocument();
+		// One on the Overview tab, one on the section; none on the MCP tab itself.
+		expect( screen.getAllByText( 'A12s only' ) ).toHaveLength( 2 );
+		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).not.toHaveTextContent( 'A12s only' );
+		const badge = within( featuresSection() ).getByText( 'A12s only' );
+		expect( badge ).toHaveClass( 'jetpack-ai-admin__tab-badge' );
+		// Beside the heading, not inside it: the section keeps its plain name.
+		const heading = within( featuresSection() ).getByRole( 'heading', AI_FEATURES_HEADING );
+		expect( heading ).toHaveTextContent( /^AI features$/ );
+		expect( heading ).not.toContainElement( badge );
 	} );
 
 	test( 'scheduled tasks flag: exposes the gated hash route and Figma empty state', async () => {
@@ -977,7 +1087,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		expect( screen.queryByText( 'A12s only' ) ).not.toBeInTheDocument();
 	} );
 
-	test( 'MCP view tracking: fires once on the MCP tab, never on Features, and latches per mount', async () => {
+	test( 'MCP view tracking: fires once on the MCP tab and latches per mount', async () => {
 		// A successful settings payload implies a connected site, so the fixture
 		// carries the blogId (the fetch is skipped entirely without one).
 		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
@@ -1005,7 +1115,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		// The useRef latch: leaving and re-entering the MCP context on the same
 		// mounted instance does not re-fire the view event.
 		act( () => {
-			window.location.hash = '#/features';
+			window.location.hash = '#/overview';
 			window.dispatchEvent( new Event( 'hashchange' ) );
 			window.location.hash = '#/mcp';
 			window.dispatchEvent( new Event( 'hashchange' ) );
@@ -1018,12 +1128,14 @@ describe( 'AI admin page (main.jsx)', () => {
 		const CONNECT_CARD_TEXT = 'A user connection lets agents securely act on your behalf.';
 		const UPSELL_CTA = 'Upgrade plan';
 
+		// Behind the host gate the MCP view is exactly trunk's: with the gate on,
+		// the page notice stands in for these (see 'MCP view: connection notices').
 		beforeEach( () => {
 			window.location.hash = '#/mcp';
 		} );
 
 		test( 'site connected, no plan: shows the connect card instead of the upsell', async () => {
-			window.jetpackAiSettings = { showFeaturesView: true, blogId: 1, isUserConnected: false };
+			window.jetpackAiSettings = { blogId: 1, isUserConnected: false };
 			mockApiFetch( { mcpGet: { has_mcp_access: false, mcp_abilities: {} } } );
 
 			render( <App /> );
@@ -1054,7 +1166,6 @@ describe( 'AI admin page (main.jsx)', () => {
 		// My Jetpack's connection screen blocks linking offline; the direct link would not.
 		test( 'the connect card keeps the connection screen in offline mode', async () => {
 			window.jetpackAiSettings = {
-				showFeaturesView: true,
 				blogId: 1,
 				isUserConnected: false,
 				isOfflineMode: true,
@@ -1074,7 +1185,6 @@ describe( 'AI admin page (main.jsx)', () => {
 
 		test( 'the connect card uses the supplied page on a host without My Jetpack', async () => {
 			window.jetpackAiSettings = {
-				showFeaturesView: true,
 				blogId: 1,
 				isUserConnected: false,
 				hasMyJetpack: false,
@@ -1094,7 +1204,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		} );
 
 		test( 'site connected, has plan: shows the connect card and not the hub', async () => {
-			window.jetpackAiSettings = { showFeaturesView: true, blogId: 1, isUserConnected: false };
+			window.jetpackAiSettings = { blogId: 1, isUserConnected: false };
 			mockApiFetch( { mcpGet: connectedMcpGet() } );
 
 			render( <App /> );
@@ -1111,7 +1221,7 @@ describe( 'AI admin page (main.jsx)', () => {
 
 		test( 'unlinked user: no settings request escapes and no error notice appears', async () => {
 			// The fetch is skipped for unlinked users: the rejecting mock proves no request escapes.
-			window.jetpackAiSettings = { showFeaturesView: true, blogId: 1, isUserConnected: false };
+			window.jetpackAiSettings = { blogId: 1, isUserConnected: false };
 			apiFetch.mockImplementation( ( { path } = {} ) =>
 				path?.includes( 'mcp-settings' )
 					? Promise.reject( new Error( 'No token for user 2' ) )
@@ -1132,7 +1242,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		test( 'linked user, settings request fails: the load error still shows', async () => {
 			// The error branch must stay live for everyone the connect notice does
 			// not cover.
-			window.jetpackAiSettings = { showFeaturesView: true, blogId: 1, isUserConnected: true };
+			window.jetpackAiSettings = { blogId: 1, isUserConnected: true };
 			apiFetch.mockImplementation( ( { path } = {} ) =>
 				path?.includes( 'mcp-settings' )
 					? Promise.reject( new Error( 'Something went wrong.' ) )
@@ -1148,7 +1258,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		} );
 
 		test( 'isUserConnected undefined: behaviour unchanged, the upsell still shows', async () => {
-			window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+			window.jetpackAiSettings = { blogId: 1 };
 			mockApiFetch( { mcpGet: { has_mcp_access: false, mcp_abilities: {} } } );
 
 			render( <App /> );
@@ -1161,7 +1271,7 @@ describe( 'AI admin page (main.jsx)', () => {
 			// On a disconnected site the settings request could only reject (the
 			// proxy has no site ID), so the fetch is skipped and the friendly
 			// notice must show instead of that raw error.
-			window.jetpackAiSettings = { showFeaturesView: true, isUserConnected: false };
+			window.jetpackAiSettings = { isUserConnected: false };
 			apiFetch.mockImplementation( ( { path } = {} ) =>
 				path?.includes( 'mcp-settings' )
 					? Promise.reject( new Error( 'Sorry, something is wrong with your Jetpack connection.' ) )
@@ -1214,7 +1324,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		).resolves.toBeInTheDocument();
 		// …and the top-level tabs are still there for navigation, with the
 		// owning MCP tab marked selected (the view is nested under it).
-		expect( screen.getByRole( 'tab', { name: 'MCP and Connectors' } ) ).toHaveAttribute(
+		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveAttribute(
 			'aria-selected',
 			'true'
 		);
@@ -1224,7 +1334,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		);
 	} );
 
-	test( 'MCP sub-views: clicking the MCP and Connectors tab returns to the hub', async () => {
+	test( 'MCP sub-views: clicking the Settings tab returns to the hub', async () => {
 		mockApiFetch( { mcpGet: connectedMcpGet() } );
 		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
 
@@ -1239,7 +1349,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		// The MCP tab is selected here, and Tabs never emit the already-selected
 		// value — this click only navigates through main.jsx's own tab onClick
 		// (the regression this guards).
-		await userEvent.click( screen.getByRole( 'tab', { name: 'MCP and Connectors' } ) );
+		await userEvent.click( screen.getByRole( 'tab', { name: 'Settings' } ) );
 
 		// Back on the hub: breadcrumbs are gone.
 		await waitFor( () =>
@@ -1256,24 +1366,79 @@ describe( 'AI admin page (main.jsx)', () => {
 		render( <App /> );
 
 		// The eyebrow's accessible name disambiguates it from the MCP tab.
-		const eyebrow = await screen.findByRole( 'button', { name: 'Back to MCP and Connectors' } );
+		const eyebrow = await screen.findByRole( 'button', { name: 'Back to Settings' } );
 		await userEvent.click( eyebrow );
 
 		// Back on the hub: breadcrumbs and the eyebrow itself are gone.
 		await waitFor( () =>
 			expect( screen.queryByRole( 'button', { name: 'Jetpack AI' } ) ).not.toBeInTheDocument()
 		);
-		expect(
-			screen.queryByRole( 'button', { name: 'Back to MCP and Connectors' } )
-		).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Back to Settings' } ) ).not.toBeInTheDocument();
 		expect( window.location.hash ).toBe( '#/mcp' );
 
 		// The clicked eyebrow unmounted; focus must be restored to the
 		// selected tab instead of silently dropping to <body>.
-		expect( screen.getByRole( 'tab', { name: 'MCP and Connectors' } ) ).toHaveFocus();
+		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveFocus();
 	} );
 
-	test( 'host gate: without showFeaturesView the page is MCP-only with no tab bar', async () => {
+	describe( 'sub-view breadcrumb', () => {
+		let back;
+
+		beforeEach( () => {
+			window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+			mockApiFetch( { mcpGet: connectedMcpGet() } );
+			back = jest.spyOn( window.history, 'back' );
+		} );
+
+		afterEach( () => {
+			back.mockRestore();
+		} );
+
+		test( 'opened straight from a link, it goes to the parent instead of leaving wp-admin', async () => {
+			window.history.replaceState( null, '', '#/mcp/setup' );
+			render( <App /> );
+
+			await userEvent.click( await screen.findByRole( 'button', { name: 'Jetpack AI' } ) );
+
+			await waitFor( () =>
+				expect(
+					screen.queryByRole( 'navigation', { name: 'Breadcrumbs' } )
+				).not.toBeInTheDocument()
+			);
+			expect( back ).not.toHaveBeenCalled();
+			expect( window.location.hash ).toBe( '#/mcp' );
+			// The clicked link unmounted; focus lands on the selected tab.
+			expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveFocus();
+		} );
+
+		test( 'a sub-view opened from Settings lands focus on its name in the breadcrumb', async () => {
+			window.history.replaceState( null, '', '#/mcp' );
+			render( <App /> );
+
+			await userEvent.click( await screen.findByRole( 'button', { name: /^Read/ } ) );
+
+			// The row that was clicked left with the Settings view.
+			const breadcrumbs = await screen.findByRole( 'navigation', { name: 'Breadcrumbs' } );
+			await waitFor( () => expect( within( breadcrumbs ).getByText( 'Read' ) ).toHaveFocus() );
+		} );
+
+		test( 'reached in-app, it pops the sub-view entry like the browser Back button', async () => {
+			window.history.replaceState( null, '', '#/mcp' );
+			render( <App /> );
+
+			await userEvent.click( await screen.findByRole( 'button', { name: /^Read/ } ) );
+			await userEvent.click( await screen.findByRole( 'button', { name: 'Jetpack AI' } ) );
+
+			expect( back ).toHaveBeenCalledTimes( 1 );
+			await waitFor( () => expect( window.location.hash ).toBe( '#/mcp' ) );
+			await waitFor( () =>
+				expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveFocus()
+			);
+			expect( screen.queryByRole( 'navigation', { name: 'Breadcrumbs' } ) ).not.toBeInTheDocument();
+		} );
+	} );
+
+	test( 'host gate: without showFeaturesView there is no Overview tab or AI features section', async () => {
 		window.jetpackAiSettings = {};
 		window.location.hash = '';
 		mockApiFetch();
@@ -1289,9 +1454,8 @@ describe( 'AI admin page (main.jsx)', () => {
 			)
 		).resolves.toBeInTheDocument();
 
-		// No Features UI and no tab bar (a single tab renders no tabs at all).
-		expect( screen.queryByText( 'AI Features' ) ).not.toBeInTheDocument();
-		expect( screen.queryByText( 'MCP and Connectors' ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', AI_FEATURES_HEADING ) ).not.toBeInTheDocument();
+		expect( tabNames() ).toEqual( [ 'Skills', 'Settings' ] );
 		expect(
 			screen.queryByRole( 'checkbox', { name: /Writing Assistant/ } )
 		).not.toBeInTheDocument();
@@ -1313,6 +1477,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		expect(
 			screen.queryByRole( 'checkbox', { name: /Writing Assistant/ } )
 		).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', AI_FEATURES_HEADING ) ).not.toBeInTheDocument();
 	} );
 
 	test( 'host gate: with showFeaturesView the tab bar shows and Overview is the default view', async () => {
@@ -1329,9 +1494,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		await expect(
 			screen.findByText( 'Available requests', IGNORE_A11Y )
 		).resolves.toBeInTheDocument();
-		expect( screen.getByText( 'Overview' ) ).toBeInTheDocument();
-		expect( screen.getByText( 'AI Features' ) ).toBeInTheDocument();
-		expect( screen.getByText( 'MCP and Connectors' ) ).toBeInTheDocument();
+		expect( tabNames() ).toEqual( [ 'Overview', 'Skills', 'Settings' ] );
 		expect(
 			screen.queryByRole( 'checkbox', { name: /Writing Assistant/ } )
 		).not.toBeInTheDocument();
@@ -1353,8 +1516,8 @@ describe( 'AI admin page (main.jsx)', () => {
 		// Wait on the cheap text query: polling a role+name query re-computes
 		// accessible names on every mutation and starves the 1s budget on a
 		// loaded CI runner.
-		await expect( screen.findByText( 'Activity log', IGNORE_A11Y ) ).resolves.toBeInTheDocument();
-		const rows = screen.getAllByRole( 'link', { name: /Activity log/ } );
+		await expect( screen.findByText( 'Activity Log', IGNORE_A11Y ) ).resolves.toBeInTheDocument();
+		const rows = screen.getAllByRole( 'link', { name: /Activity Log/ } );
 		expect( rows ).toHaveLength( 1 );
 		expect( rows[ 0 ] ).toHaveAttribute( 'href', 'https://example.com/activity' );
 
@@ -1367,7 +1530,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		await expect(
 			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
 		).resolves.toBeInTheDocument();
-		expect( screen.queryByRole( 'link', { name: /Activity log/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: /Activity Log/ } ) ).not.toBeInTheDocument();
 	} );
 
 	test( 'overview tab: gate off: a #/overview deep link falls back to the MCP view', async () => {
@@ -1381,7 +1544,7 @@ describe( 'AI admin page (main.jsx)', () => {
 		await expect(
 			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
 		).resolves.toBeInTheDocument();
-		expect( screen.getAllByRole( 'link', { name: /Activity log/ } ) ).toHaveLength( 1 );
+		expect( screen.getAllByRole( 'link', { name: /Activity Log/ } ) ).toHaveLength( 1 );
 		// No Overview UI leaks through the gate.
 		expect( screen.queryByText( 'Available requests', IGNORE_A11Y ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Overview' ) ).not.toBeInTheDocument();
@@ -1396,9 +1559,9 @@ describe( 'AI admin page (main.jsx)', () => {
 
 		render( <App /> );
 
-		const row = await screen.findByRole( 'link', { name: /Activity log/ } );
+		const row = await screen.findByRole( 'link', { name: /Activity Log/ } );
 		expect( row ).toHaveAttribute( 'href', 'https://example.com/activity' );
-		expect( screen.getAllByRole( 'link', { name: /Activity log/ } ) ).toHaveLength( 1 );
+		expect( screen.getAllByRole( 'link', { name: /Activity Log/ } ) ).toHaveLength( 1 );
 	} );
 
 	test( 'activity log row: promises AI agent actions when the page data says the link is filtered', async () => {
@@ -1440,10 +1603,10 @@ describe( 'AI admin page (main.jsx)', () => {
 		await expect(
 			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
 		).resolves.toBeInTheDocument();
-		expect( screen.queryByRole( 'link', { name: /Activity log/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: /Activity Log/ } ) ).not.toBeInTheDocument();
 	} );
 
-	test( 'MCP view tracking: does not fire on the Features tab', async () => {
+	test( 'MCP view tracking: does not fire on the Overview tab', async () => {
 		// blogId keeps the settings fetch live so hasMcpAccess resolves; the
 		// isMcpContext guard is then the only thing holding the event back.
 		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
@@ -1451,13 +1614,11 @@ describe( 'AI admin page (main.jsx)', () => {
 			mcpGet: { has_mcp_access: true, mcp_abilities: { account: { some_tool: {} }, sites: [] } },
 		} );
 
-		// Default hash is #/features (set in beforeEach).
+		window.location.hash = '#/overview';
 		render( <App /> );
 
-		// Wait for the Features view to settle, then confirm no MCP view event.
-		await expect(
-			screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
-		).resolves.toBeInTheDocument();
+		// Wait for Overview to settle, then confirm no MCP view event.
+		await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
 		expect( mcpViewCount() ).toBe( 0 );
 	} );
 
@@ -1479,5 +1640,886 @@ describe( 'AI admin page (main.jsx)', () => {
 			call => call[ 0 ] === 'jetpack_mcp_settings_viewed'
 		);
 		expect( settingsViewedCall[ 1 ] ).toMatchObject( { is_a11n: 'true', is_test: 'true' } );
+	} );
+} );
+
+describe( 'Discover tab (main.jsx)', () => {
+	beforeEach( () => {
+		window.jetpackAiSettings = {
+			showFeaturesView: true,
+			blogId: 1,
+			siteAdminUrl: 'https://example.com/wp-admin/',
+			skills: SKILLS_INDEX,
+		};
+		mockApiFetch( { mcpGet: connectedMcpGet() } );
+	} );
+
+	afterEach( () => {
+		window.history.replaceState( null, '', '/' );
+	} );
+
+	const lastDiscoverProps = () => Discover.mock.lastCall[ 0 ];
+
+	// Boot's route, read back from `?p=`.
+	const routeSearch = () =>
+		new URL( new URL( window.location.href ).searchParams.get( 'p' ) || '/', 'https://x.invalid' )
+			.searchParams;
+	const PAGE = '/wp-admin/admin.php?page=jetpack-ai';
+	const withSkill = ( slug, hash ) =>
+		`${ PAGE }&p=${ encodeURIComponent( '/?skill=' + slug ) }${ hash }`;
+
+	test( 'hands Discover no props: it reads what it needs itself', async () => {
+		window.history.replaceState( null, '', '#/skills' );
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'heading', { name: 'Skills for your AI agent' } )
+		).resolves.toBeInTheDocument();
+		expect( lastDiscoverProps() ).toEqual( {} );
+	} );
+
+	test( 'shows as the second tab, right after Overview', async () => {
+		window.history.replaceState( null, '', '#/skills' );
+		render( <App /> );
+
+		expect( tabNames() ).toEqual( [ 'Overview', 'Skills', 'Settings' ] );
+		expect(
+			screen.getByText( 'Connect your AI agent, give it skills, and decide what it can do.' )
+		).toBeInTheDocument();
+		expect( screen.getByRole( 'tab', { name: 'Skills' } ) ).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+		await expect(
+			screen.findByRole( 'heading', { name: 'Skills for your AI agent' } )
+		).resolves.toBeInTheDocument();
+	} );
+
+	test( 'an old skill page link lands on Discover with that skill’s panel open', async () => {
+		window.history.replaceState( null, '', PAGE + '#/discover/site-seo-audit' );
+		const before = window.history.length;
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'heading', { name: 'Skills for your AI agent' } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByRole( 'tab', { name: 'Skills' } ) ).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+		// Replaced, not pushed, so Back leaves as it would have.
+		expect( window.location.hash ).toBe( '#/skills' );
+		expect( routeSearch().get( 'skill' ) ).toBe( 'site-seo-audit' );
+		expect( window.history ).toHaveLength( before );
+		// No skill page any more: the tab bar is the only navigation.
+		expect( screen.queryByRole( 'navigation', { name: 'Breadcrumbs' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Back to Skills' } ) ).not.toBeInTheDocument();
+	} );
+
+	test( 'another tab closes the panel and keeps the rest of the address', async () => {
+		window.history.replaceState( null, '', withSkill( 'site-seo-audit', '#/skills' ) );
+		render( <App /> );
+
+		await userEvent.click( screen.getByRole( 'tab', { name: 'Settings' } ) );
+
+		expect( window.location.hash ).toBe( '#/mcp' );
+		expect( routeSearch().has( 'skill' ) ).toBe( false );
+		expect( new URL( window.location.href ).searchParams.get( 'page' ) ).toBe( 'jetpack-ai' );
+	} );
+
+	// AdminPage's root has no role to find it by, and its attribute is what's under test.
+	// eslint-disable-next-line testing-library/no-node-access
+	const adminPageRoot = () => document.querySelector( '.jp-admin-page' );
+
+	test( 'below the medium break, the hub behind an open panel is inert until it closes', async () => {
+		useViewportMatch.mockImplementation(
+			( breakpoint, operator ) => breakpoint === 'medium' && operator === '<'
+		);
+		try {
+			window.history.replaceState( null, '', withSkill( 'site-seo-audit', '#/skills' ) );
+			render( <App /> );
+			const root = adminPageRoot();
+
+			await waitFor( () => expect( root ).toHaveAttribute( 'inert' ) );
+
+			await act( async () => closeSkillPanel() );
+			expect( root ).not.toHaveAttribute( 'inert' );
+		} finally {
+			useViewportMatch.mockImplementation( () => false );
+		}
+	} );
+
+	test( 'beside a panel on a wide screen, the hub stays reachable', async () => {
+		window.history.replaceState( null, '', withSkill( 'site-seo-audit', '#/skills' ) );
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'heading', { name: 'Skills for your AI agent' } )
+		).resolves.toBeInTheDocument();
+		expect( adminPageRoot() ).not.toHaveAttribute( 'inert' );
+	} );
+
+	test( 'a typed hash change leaves the address alone while boot navigates', async () => {
+		window.history.replaceState( null, '', withSkill( 'site-seo-audit', '#/skills' ) );
+		render( <App /> );
+		await expect(
+			screen.findByRole( 'heading', { name: 'Skills for your AI agent' } )
+		).resolves.toBeInTheDocument();
+		const replaceState = jest.spyOn( window.history, 'replaceState' );
+
+		try {
+			await act( async () => {
+				window.history.pushState( null, '', withSkill( 'site-seo-audit', '#/mcp' ) );
+				window.dispatchEvent( new Event( 'hashchange' ) );
+			} );
+
+			expect( replaceState ).not.toHaveBeenCalled();
+			// The gate reads another tab as closed, param or not.
+			expect( isSkillPanelOpen( { skill: 'site-seo-audit' } ) ).toBe( false );
+			expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveAttribute(
+				'aria-selected',
+				'true'
+			);
+		} finally {
+			replaceState.mockRestore();
+		}
+	} );
+
+	test( 'an old skill link typed mid-session opens its panel without rewriting the address', async () => {
+		window.history.replaceState( null, '', PAGE + '#/overview' );
+		render( <App /> );
+		await expect(
+			screen.findByRole( 'link', { name: 'View skill: SEO audit' } )
+		).resolves.toBeInTheDocument();
+		const replaceState = jest.spyOn( window.history, 'replaceState' );
+
+		try {
+			await act( async () => {
+				window.history.pushState( null, '', PAGE + '#/discover/site-seo-audit' );
+				window.dispatchEvent( new Event( 'hashchange' ) );
+			} );
+
+			// Boot's router is loading the route here: a replace would start a
+			// second navigation and cancel the first's view transition. The old
+			// hash reads as open as it is.
+			await new Promise( resolve => window.requestAnimationFrame( resolve ) );
+			expect( replaceState ).not.toHaveBeenCalled();
+			expect( window.location.hash ).toBe( '#/discover/site-seo-audit' );
+			expect( getOpenSkillSlug() ).toBe( 'site-seo-audit' );
+			expect( isSkillPanelOpen( {} ) ).toBe( true );
+			expect( screen.getByRole( 'tab', { name: 'Skills' } ) ).toHaveAttribute(
+				'aria-selected',
+				'true'
+			);
+
+			// Closing it lands on Discover with no panel.
+			await act( async () => closeSkillPanel() );
+			expect( window.location.hash ).toBe( '#/skills' );
+			expect( getOpenSkillSlug() ).toBe( '' );
+		} finally {
+			replaceState.mockRestore();
+		}
+	} );
+
+	test( 'an Overview card switches to Discover with its panel in one push, and Back returns', async () => {
+		window.history.replaceState( null, '', PAGE + '#/overview' );
+		render( <App /> );
+		const card = await screen.findByRole( 'link', { name: 'View skill: SEO audit' } );
+		const pushState = jest.spyOn( window.history, 'pushState' );
+		const replaceState = jest.spyOn( window.history, 'replaceState' );
+
+		try {
+			await userEvent.click( card );
+
+			await waitFor( () =>
+				expect( screen.getByRole( 'tab', { name: 'Skills' } ) ).toHaveAttribute(
+					'aria-selected',
+					'true'
+				)
+			);
+			expect( routeSearch().get( 'skill' ) ).toBe( 'site-seo-audit' );
+			expect( pushState ).toHaveBeenCalledTimes( 1 );
+			expect( replaceState ).not.toHaveBeenCalled();
+
+			const popped = new Promise( resolve =>
+				window.addEventListener( 'popstate', resolve, { once: true } )
+			);
+			await act( async () => {
+				window.history.back();
+				await popped;
+			} );
+
+			await waitFor( () =>
+				expect( screen.getByRole( 'tab', { name: 'Overview' } ) ).toHaveAttribute(
+					'aria-selected',
+					'true'
+				)
+			);
+			expect( routeSearch().has( 'skill' ) ).toBe( false );
+		} finally {
+			pushState.mockRestore();
+			replaceState.mockRestore();
+		}
+	} );
+
+	test( 'Browse all skills lands focus on the Skills heading', async () => {
+		window.history.replaceState( null, '', PAGE + '#/overview' );
+		render( <App /> );
+
+		await userEvent.click( await screen.findByRole( 'link', { name: 'Browse all skills' } ) );
+
+		await waitFor( () =>
+			expect( screen.getByRole( 'heading', { name: 'Skills for your AI agent' } ) ).toHaveFocus()
+		);
+	} );
+
+	test( 'a skill link on the tab’s old #/discover hash keeps its panel', async () => {
+		window.history.replaceState( null, '', withSkill( 'site-seo-audit', '#/discover' ) );
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'heading', { name: 'Skills for your AI agent' } )
+		).resolves.toBeInTheDocument();
+		expect( routeSearch().get( 'skill' ) ).toBe( 'site-seo-audit' );
+	} );
+
+	test.each( [
+		[ 'site-seo-audit', true ],
+		[ 'not-a-skill', false ],
+	] )(
+		'a skill link (%s) is judged only once a catalog still loading arrives',
+		async ( slug, isKept ) => {
+			window.jetpackAiSettings.skills = null;
+			let deliver;
+			const settings = apiFetch.getMockImplementation();
+			apiFetch.mockImplementation( request =>
+				request?.path === '/wpcom/v2/jetpack-ai/skills'
+					? new Promise( resolve => ( deliver = resolve ) )
+					: settings( request )
+			);
+			window.history.replaceState( null, '', withSkill( slug, '#/skills' ) );
+			render( <App /> );
+
+			await waitFor( () => expect( deliver ).toBeDefined() );
+			expect( routeSearch().get( 'skill' ) ).toBe( slug );
+
+			await act( async () => deliver( SKILLS_INDEX ) );
+
+			await waitFor( () => expect( routeSearch().has( 'skill' ) ).toBe( isKept ) );
+		}
+	);
+
+	test( 'a panel left in the address of another tab is dropped', async () => {
+		window.history.replaceState( null, '', withSkill( 'site-seo-audit', '#/mcp' ) );
+		render( <App /> );
+
+		await waitFor( () => expect( routeSearch().has( 'skill' ) ).toBe( false ) );
+		expect( window.location.hash ).toBe( '#/mcp' );
+	} );
+
+	test.each( [ 'not-a-skill' ] )(
+		'a link to a skill not in the catalog (%s) falls back to the first tab',
+		async slug => {
+			window.history.replaceState( null, '', PAGE + '#/discover/' + slug );
+			render( <App /> );
+
+			await waitFor( () =>
+				expect( screen.getByRole( 'tab', { name: 'Overview' } ) ).toHaveAttribute(
+					'aria-selected',
+					'true'
+				)
+			);
+			expect( routeSearch().has( 'skill' ) ).toBe( false );
+		}
+	);
+
+	test.each( [ 'not-a-skill', 'set-up-a-staging-site' ] )(
+		'a panel for a skill this site cannot run (%s) opens nothing and leaves the address',
+		async slug => {
+			window.history.replaceState( null, '', withSkill( slug, '#/skills' ) );
+			render( <App /> );
+
+			await waitFor( () => expect( routeSearch().has( 'skill' ) ).toBe( false ) );
+			expect( window.location.hash ).toBe( '#/skills' );
+		}
+	);
+} );
+
+describe( 'Tab order (main.jsx)', () => {
+	test.each( [
+		[ 'no flags', {}, [ 'Overview', 'Skills', 'Settings' ] ],
+		[
+			'Scheduled tasks',
+			{ 'ai-hub-scheduled-tasks': true },
+			[ 'Overview', 'Skills', 'Settings', 'Scheduled tasks' ],
+		],
+	] )( 'with %s: AI Features is no longer a tab', async ( _label, featureFlags, expected ) => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1, featureFlags };
+		window.location.hash = '#/overview';
+		mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+		render( <App /> );
+
+		await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
+		expect( tabNames() ).toEqual( expected );
+	} );
+
+	test( 'behind the host gate, Discover leads the bar but MCP stays the landing view', async () => {
+		window.jetpackAiSettings = { blogId: 1 };
+		window.location.hash = '';
+		mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+		).resolves.toBeInTheDocument();
+		expect( tabNames() ).toEqual( [ 'Skills', 'Settings' ] );
+		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+	} );
+} );
+
+describe( 'AI features section (main.jsx)', () => {
+	let scrollIntoView;
+
+	beforeEach( () => {
+		// jsdom implements no scrolling; stub the one call the #/features alias makes.
+		scrollIntoView = jest.fn();
+		Element.prototype.scrollIntoView = scrollIntoView;
+	} );
+
+	afterEach( () => {
+		delete Element.prototype.scrollIntoView;
+	} );
+
+	test( 'sits below the MCP hub with a correct heading outline', async () => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+		mockApiFetch( {
+			mcpGet: connectedMcpGet(),
+			featureGet: {
+				...enabledSettings(),
+				features: { writing_assistant: { enabled: true }, image_editor: { enabled: true } },
+			},
+		} );
+
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+		).resolves.toBeInTheDocument();
+		await expect(
+			screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
+		).resolves.toBeInTheDocument();
+
+		const section = featuresSection();
+		expect( section ).toHaveAttribute( 'id', 'jetpack-ai-features' );
+		expect( within( section ).getByRole( 'heading', AI_FEATURES_HEADING ) ).toBeInTheDocument();
+		// The groups sit one level under the section's h2.
+		expect(
+			within( section )
+				.getAllByRole( 'heading', { level: 3 } )
+				.map( heading => heading.textContent )
+		).toEqual( [ 'Content', 'Media' ] );
+		// MCP content comes first; the section never scrolls without the old hash.
+		const [ first ] = screen.getAllByText( /^(External AI agent access|AI features)$/ );
+		expect( first ).toHaveTextContent( 'External AI agent access' );
+		expect( scrollIntoView ).not.toHaveBeenCalled();
+	} );
+
+	test( 'an old #/features link lands on MCP and scrolls to the section', async () => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+		window.location.hash = '#/features';
+		mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+		expect( screen.getByRole( 'checkbox', { name: 'Enable MCP access' } ) ).toBeInTheDocument();
+		await waitFor( () => expect( scrollIntoView ).toHaveBeenCalledTimes( 1 ) );
+		expect( scrollIntoView.mock.contexts[ 0 ] ).toBe( featuresSection() );
+	} );
+
+	test( 'an old #/features link moves focus to the section heading, without scrolling again', async () => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+		window.location.hash = '#/features';
+		mockApiFetch( { mcpGet: connectedMcpGet() } );
+		const focus = jest.spyOn( HTMLElement.prototype, 'focus' );
+
+		try {
+			render( <App /> );
+
+			await waitFor( () => expect( scrollIntoView ).toHaveBeenCalledTimes( 1 ) );
+			const heading = within( featuresSection() ).getByRole( 'heading', AI_FEATURES_HEADING );
+			expect( heading ).toHaveFocus();
+			expect( heading ).toHaveAttribute( 'tabindex', '-1' );
+			expect( focus.mock.contexts ).toContain( heading );
+			expect( focus.mock.calls[ focus.mock.contexts.indexOf( heading ) ] ).toEqual( [
+				{ preventScroll: true },
+			] );
+		} finally {
+			focus.mockRestore();
+		}
+	} );
+
+	test( 'a plain click on the MCP tab neither scrolls nor moves focus to the section', async () => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+		window.location.hash = '#/overview';
+		mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+		render( <App /> );
+
+		const tab = screen.getByRole( 'tab', { name: 'Settings' } );
+		await userEvent.click( tab );
+		await expect(
+			screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
+		).resolves.toBeInTheDocument();
+		expect( scrollIntoView ).not.toHaveBeenCalled();
+		expect( tab ).toHaveFocus();
+		expect( screen.getByRole( 'heading', AI_FEATURES_HEADING ) ).not.toHaveFocus();
+	} );
+
+	test( 'leaving an old #/features link before the loads settle drops the scroll', async () => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+		window.location.hash = '#/features';
+		let resolveMcp;
+		apiFetch.mockImplementation( ( { path } = {} ) => {
+			if ( path?.includes( 'mcp-settings' ) ) {
+				return new Promise( resolve => {
+					resolveMcp = resolve;
+				} );
+			}
+			return Promise.resolve( path?.includes( 'feature-settings' ) ? enabledSettings() : {} );
+		} );
+
+		render( <App /> );
+
+		// The MCP request is still out, so the scroll is still waiting.
+		await expect(
+			screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
+		).resolves.toBeInTheDocument();
+		await userEvent.click( screen.getByRole( 'tab', { name: 'Overview' } ) );
+		await act( async () => resolveMcp( connectedMcpGet() ) );
+		await userEvent.click( screen.getByRole( 'tab', { name: 'Settings' } ) );
+
+		await expect(
+			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+		).resolves.toBeInTheDocument();
+		expect( scrollIntoView ).not.toHaveBeenCalled();
+		expect( screen.getByRole( 'heading', AI_FEATURES_HEADING ) ).not.toHaveFocus();
+	} );
+
+	test( 'a #/features link followed from the MCP view scrolls again', async () => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+		mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
+		).resolves.toBeInTheDocument();
+		expect( scrollIntoView ).not.toHaveBeenCalled();
+
+		act( () => {
+			window.location.hash = '#/features';
+			window.dispatchEvent( new Event( 'hashchange' ) );
+		} );
+
+		await waitFor( () => expect( scrollIntoView ).toHaveBeenCalledTimes( 1 ) );
+	} );
+
+	test.each( [
+		[
+			'the upsell',
+			{ blogId: 1 },
+			() => mockApiFetch( { mcpGet: { has_mcp_access: false, mcp_abilities: {} } } ),
+			() => screen.findByText( 'Upgrade plan' ),
+		],
+		// With the gate on, the page notice stands in for MCP's connection asks.
+		[
+			'the account notice',
+			{ blogId: 1, isUserConnected: false },
+			() => mockApiFetch(),
+			() => screen.findByText( 'Your WordPress.com account isn’t connected.', IGNORE_A11Y ),
+		],
+		[
+			'the site notice',
+			{},
+			() => mockApiFetch(),
+			() => screen.findByText( 'This site is not connected to WordPress.com.', IGNORE_A11Y ),
+		],
+		[
+			'a load error',
+			{ blogId: 1 },
+			() =>
+				apiFetch.mockImplementation( ( { path } = {} ) =>
+					path?.includes( 'mcp-settings' )
+						? Promise.reject( new Error( 'Something went wrong.' ) )
+						: Promise.resolve( enabledSettings() )
+				),
+			() => screen.findByText( 'Something went wrong.', IGNORE_A11Y ),
+		],
+		[
+			'the spinner',
+			{ blogId: 1 },
+			// The MCP request never settles, so its spinner stays.
+			() =>
+				apiFetch.mockImplementation( ( { path } = {} ) =>
+					path?.includes( 'mcp-settings' )
+						? new Promise( () => {} )
+						: Promise.resolve( enabledSettings() )
+				),
+			() => screen.findAllByRole( 'status' ),
+		],
+	] )( 'renders while MCP shows %s', async ( _label, pageData, mockRequests, findMcpState ) => {
+		window.jetpackAiSettings = { showFeaturesView: true, ...pageData };
+		mockRequests();
+
+		render( <App /> );
+
+		await findMcpState();
+		await expect(
+			screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByRole( 'heading', AI_FEATURES_HEADING ) ).toBeInTheDocument();
+		// The MCP state holds beside it: the hub itself never rendered.
+		await findMcpState();
+		expect(
+			screen.queryByRole( 'checkbox', { name: 'Enable MCP access' } )
+		).not.toBeInTheDocument();
+	} );
+
+	test( 'shows its own spinner while the feature settings load', async () => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+		apiFetch.mockImplementation( ( { path } = {} ) => {
+			if ( path?.includes( 'feature-settings' ) ) {
+				return new Promise( () => {} );
+			}
+			return Promise.resolve( path?.includes( 'mcp-settings' ) ? connectedMcpGet() : {} );
+		} );
+
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+		).resolves.toBeInTheDocument();
+		const section = featuresSection();
+		expect( within( section ).getByRole( 'status' ) ).toBeInTheDocument();
+		expect( within( section ).queryByRole( 'checkbox' ) ).not.toBeInTheDocument();
+	} );
+
+	test( 'a feature settings load error stays inside the section', async () => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+		apiFetch.mockImplementation( ( { path } = {} ) => {
+			if ( path?.includes( 'feature-settings' ) ) {
+				return Promise.reject( new Error( 'Feature settings failed.' ) );
+			}
+			return Promise.resolve( path?.includes( 'mcp-settings' ) ? connectedMcpGet() : {} );
+		} );
+
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+		).resolves.toBeEnabled();
+		await expect(
+			within( featuresSection() ).findByText( 'Feature settings failed.' )
+		).resolves.toBeInTheDocument();
+	} );
+
+	test.each( [ '#/mcp', '#/features' ] )(
+		'behind the host gate there is no AI features section, with hash %s',
+		async hash => {
+			window.jetpackAiSettings = { blogId: 1 };
+			window.location.hash = hash;
+			mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+			render( <App /> );
+
+			await expect(
+				screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+			).resolves.toBeInTheDocument();
+			expect( screen.queryByRole( 'heading', AI_FEATURES_HEADING ) ).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole( 'checkbox', { name: /Writing Assistant/ } )
+			).not.toBeInTheDocument();
+			// Gated off, the settings are never asked for.
+			expect( apiFetch ).not.toHaveBeenCalledWith(
+				expect.objectContaining( { path: expect.stringContaining( 'feature-settings' ) } )
+			);
+			expect( scrollIntoView ).not.toHaveBeenCalled();
+		}
+	);
+} );
+
+describe( 'MCP view: connection notices (main.jsx)', () => {
+	const OFFLINE = 'Jetpack AI is not available in Offline Mode.';
+	const SITE = 'This site is not connected to WordPress.com.';
+	const ACCOUNT = 'Your WordPress.com account isn’t connected.';
+	const CALLOUT = 'A user connection lets agents securely act on your behalf.';
+	// Every way the view can ask for the site's or account's connection: the
+	// page notice's links and MCP's own callout button, which renders as a link.
+	// The agent buttons install a connector in the agent, so they aren't asks.
+	const connectAsks = () =>
+		screen
+			.queryAllByRole( 'link', { name: /^Connect/ } )
+			.filter( link => ! /^Connect (Claude|ChatGPT)/.test( link.textContent ) );
+	const agentButtons = () => screen.queryAllByRole( 'link', { name: /^Connect (Claude|ChatGPT)/ } );
+	// Document order: b follows a, outside it.
+	const precedes = ( a, b ) => a.compareDocumentPosition( b ) === Node.DOCUMENT_POSITION_FOLLOWING;
+
+	beforeEach( () => {
+		window.location.hash = '#/mcp';
+	} );
+
+	test.each( [
+		[ 'offline mode, no site', { isOfflineMode: true }, OFFLINE, 0 ],
+		[
+			'offline mode, unlinked account',
+			{ isOfflineMode: true, blogId: 1, isUserConnected: false },
+			OFFLINE,
+			0,
+		],
+		[ 'no site', {}, SITE, 1 ],
+		[
+			'no connection owner, unlinked account',
+			{ blogId: 1, isConnected: false, isUserConnected: false },
+			SITE,
+			1,
+		],
+		[ 'unlinked account', { blogId: 1, isUserConnected: false }, ACCOUNT, 1 ],
+	] )(
+		'%s: one notice at the top of the view, in place of MCP’s own',
+		async ( _label, pageData, title, asks ) => {
+			window.jetpackAiSettings = { showFeaturesView: true, ...pageData };
+			mockApiFetch();
+
+			render( <App /> );
+
+			await expect(
+				screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
+			).resolves.toBeInTheDocument();
+			expect( screen.getAllByText( title, IGNORE_A11Y ) ).toHaveLength( 1 );
+			expect( connectAsks() ).toHaveLength( asks );
+			// The agent buttons live on Overview whenever that tab exists.
+			expect( agentButtons() ).toHaveLength( 0 );
+			expect( screen.queryByText( MCP_NOT_CONNECTED, IGNORE_A11Y ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( CALLOUT, IGNORE_A11Y ) ).not.toBeInTheDocument();
+			// It heads the view; the AI features section carries no copy of it.
+			expect( within( featuresSection() ).queryByText( title ) ).not.toBeInTheDocument();
+			expect(
+				precedes(
+					screen.getByText( title, IGNORE_A11Y ),
+					screen.getByRole( 'heading', AI_FEATURES_HEADING )
+				)
+			).toBe( true );
+		}
+	);
+
+	test.each( [
+		[ 'offline mode', { isOfflineMode: true }, OFFLINE ],
+		[ 'a site with no connection owner', { isConnected: false }, SITE ],
+	] )(
+		'%s with a linked account: the MCP hub still renders under the notice',
+		async ( _label, pageData, title ) => {
+			window.jetpackAiSettings = { showFeaturesView: true, blogId: 1, ...pageData };
+			mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+			render( <App /> );
+
+			await expect(
+				screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+			).resolves.toBeInTheDocument();
+			expect( screen.getAllByText( title, IGNORE_A11Y ) ).toHaveLength( 1 );
+			expect(
+				precedes(
+					screen.getByText( title, IGNORE_A11Y ),
+					screen.getByText( 'External AI agent access' )
+				)
+			).toBe( true );
+		}
+	);
+
+	test( 'offline mode without an MCP plan: the upsell still renders', async () => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1, isOfflineMode: true };
+		mockApiFetch( { mcpGet: { has_mcp_access: false, mcp_abilities: {} } } );
+
+		render( <App /> );
+
+		await expect( screen.findByText( 'Upgrade plan' ) ).resolves.toBeInTheDocument();
+		expect( screen.getAllByText( OFFLINE, IGNORE_A11Y ) ).toHaveLength( 1 );
+	} );
+
+	test.each( [
+		[ 'host off', { hostAllowsAi: false }, 'Jetpack AI is not available for this site.' ],
+		[
+			'custom code',
+			{ masterForcedOff: 'filter' },
+			'Jetpack AI is turned off by custom code on this site.',
+		],
+		[ 'the master switch', { masterEnabled: false }, 'Jetpack AI is turned off for this site.' ],
+	] )( '%s: the notice stays inside the AI features section', async ( _label, pageData, title ) => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1, ...pageData };
+		mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+		).resolves.toBeInTheDocument();
+		await expect( within( featuresSection() ).findByText( title ) ).resolves.toBeInTheDocument();
+		expect( screen.getAllByText( title, IGNORE_A11Y ) ).toHaveLength( 1 );
+	} );
+
+	test( 'a broken connection: the shared notice stays inside the AI features section', async () => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+		useConnectionErrorNotice.mockReturnValue( { hasConnectionError: true } );
+		mockApiFetch( { mcpGet: connectedMcpGet() } );
+
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'checkbox', { name: 'Enable MCP access' } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getAllByTestId( 'connection-error' ) ).toHaveLength( 1 );
+		expect( within( featuresSection() ).getByTestId( 'connection-error' ) ).toBeInTheDocument();
+	} );
+
+	test.each( [
+		[ 'no site', {}, MCP_NOT_CONNECTED ],
+		[ 'an unlinked account', { blogId: 1, isUserConnected: false }, CALLOUT ],
+	] )(
+		'behind the host gate, %s keeps MCP’s own ask and no page notice',
+		async ( _label, pageData, text ) => {
+			window.jetpackAiSettings = { ...pageData };
+			mockApiFetch();
+
+			render( <App /> );
+
+			await expect( screen.findByText( text, IGNORE_A11Y ) ).resolves.toBeInTheDocument();
+			expect( screen.queryByText( SITE, IGNORE_A11Y ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( ACCOUNT, IGNORE_A11Y ) ).not.toBeInTheDocument();
+			expect( connectAsks().length ).toBeLessThanOrEqual( 1 );
+		}
+	);
+} );
+
+describe( 'Settings tab (main.jsx)', () => {
+	beforeEach( () => {
+		window.jetpackAiSettings = { showFeaturesView: true, blogId: 1 };
+		mockApiFetch( {
+			mcpGet: connectedMcpGet(),
+			featureGet: {
+				...enabledSettings(),
+				features: { writing_assistant: { enabled: true }, image_editor: { enabled: true } },
+			},
+		} );
+	} );
+
+	afterEach( () => {
+		window.history.replaceState( null, '', '/' );
+	} );
+
+	const CONNECT_HEADING = { name: 'Run your site from your AI agent', level: 2 };
+
+	test( 'the tab is named Settings and keeps its #/mcp address', async () => {
+		render( <App /> );
+
+		const tab = await screen.findByRole( 'tab', { name: 'Settings' } );
+		expect( tab ).toHaveAttribute( 'aria-selected', 'true' );
+		expect( screen.queryByRole( 'tab', { name: /MCP and Connectors/ } ) ).not.toBeInTheDocument();
+	} );
+
+	test( 'a #/settings link lands on the Settings tab', async () => {
+		window.location.hash = '#/settings';
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'heading', { name: 'External AI agent access', level: 2 } )
+		).resolves.toBeInTheDocument();
+		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+	} );
+
+	test( 'leads with the agent grid, under a clean h2/h3 outline', async () => {
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'checkbox', { name: /Writing Assistant/ } )
+		).resolves.toBeInTheDocument();
+
+		// The page title is the only h1; every section is an h2, and only the
+		// feature groups sit a level under one.
+		expect( screen.queryAllByRole( 'heading', { level: 1 } ).length ).toBeLessThanOrEqual( 1 );
+		expect(
+			screen.getAllByRole( 'heading', { level: 2 } ).map( heading => heading.textContent )
+		).toEqual( [ 'Connect an external AI agent', 'External AI agent access', 'AI features' ] );
+		expect( screen.queryAllByRole( 'heading', { level: 4 } ) ).toHaveLength( 0 );
+	} );
+
+	test( 'Overview’s Other agents opens Settings at the agent grid', async () => {
+		window.location.hash = '#/overview';
+		render( <App /> );
+
+		await userEvent.click( await screen.findByRole( 'link', { name: 'Other agents' } ) );
+
+		await expect(
+			screen.findByRole( 'heading', { name: 'Connect an external AI agent' } )
+		).resolves.toBeInTheDocument();
+		expect( window.location.hash ).toBe( '#/mcp' );
+		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+		// The link left with the Overview, so focus lands on the tab, not <body>.
+		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toHaveFocus();
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_ai_hub_link_click',
+			expect.objectContaining( { link_type: 'overview_connect', link: 'other' } )
+		);
+	} );
+
+	test.each( [
+		[ 'offline mode', { isOfflineMode: true }, 'Jetpack AI is not available in Offline Mode.' ],
+		[
+			'a site with no connection owner',
+			{ isConnected: false },
+			'This site is not connected to WordPress.com.',
+		],
+	] )(
+		'%s: Overview still shows the connect actions, under the connection notice',
+		async ( _label, pageData, title ) => {
+			Object.assign( window.jetpackAiSettings, pageData );
+			window.location.hash = '#/overview';
+			render( <App /> );
+
+			const heading = await screen.findByRole( 'heading', CONNECT_HEADING );
+			expect( screen.getAllByText( title, IGNORE_A11Y ) ).toHaveLength( 1 );
+			// The notice comes first in document order.
+			expect( screen.getByText( title, IGNORE_A11Y ).compareDocumentPosition( heading ) ).toBe(
+				Node.DOCUMENT_POSITION_FOLLOWING
+			);
+			expect( screen.getAllByRole( 'link', { name: /^Connect Claude/ } ) ).toHaveLength( 1 );
+		}
+	);
+
+	test( 'behind the host gate Settings still leads with the connect card', async () => {
+		window.jetpackAiSettings = { blogId: 1 };
+		window.location.hash = '';
+		render( <App /> );
+
+		await expect(
+			screen.findByRole( 'heading', { name: 'Connect an external AI agent' } )
+		).resolves.toBeInTheDocument();
 	} );
 } );

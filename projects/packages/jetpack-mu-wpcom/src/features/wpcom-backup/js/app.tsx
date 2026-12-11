@@ -2,8 +2,8 @@ import { __ } from '@wordpress/i18n';
 import { backup } from '@wordpress/icons';
 import { useMemo } from 'react';
 import { HostingFeaturePage } from '../../wpcom-hosting-feature-page/js/page.tsx';
+import backupsCalloutIllustration from './backups-callout-illustration.svg';
 import { DownloadPanel } from './download-panel.tsx';
-import { backupsCalloutIllustration } from './illustration.ts';
 import type { FeatureConfig, InitialState } from '../../wpcom-hosting-feature-page/js/types.ts';
 
 declare global {

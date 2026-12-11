@@ -783,6 +783,29 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * The page data carries the skill index only when it is already cached.
+	 */
+	public function test_skill_index_is_injected_only_from_cache() {
+		$index = array(
+			'categories' => array(),
+			'skills'     => array( array( 'slug' => 'site-seo-audit' ) ),
+		);
+		set_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT, $index );
+
+		$this->assertSame( $index, $this->get_injected_settings()['skills'] );
+
+		// Uncached, the page leaves the index to the client rather than fetch it.
+		delete_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT );
+		$fail_on_request = static function () {
+			return new WP_Error( 'unexpected_request', 'The page load fetched the catalog.' );
+		};
+		add_filter( 'pre_http_request', $fail_on_request );
+		$this->assertNull( $this->get_injected_settings()['skills'] );
+		$this->assertFalse( get_site_transient( Jetpack_AI_Skills_Catalog::INDEX_TRANSIENT ) );
+		remove_filter( 'pre_http_request', $fail_on_request );
+	}
+
+	/**
 	 * WordPress.com can enable the Scheduled tasks experience through the feature flag filter.
 	 */
 	public function test_scheduled_tasks_view_can_be_enabled_by_feature_flag() {
