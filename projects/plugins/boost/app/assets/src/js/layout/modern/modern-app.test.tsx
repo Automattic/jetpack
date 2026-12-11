@@ -322,6 +322,21 @@ describe( 'ModernApp', () => {
 		}
 	);
 
+	it( 'sends onboarding users to Getting Started once Boost first mounted on another dashboard is shown', () => {
+		mockShouldGetStarted = true;
+		const social = 'http://localhost/wp-admin/admin.php?page=jetpack-social';
+		window.history.replaceState( null, '', social );
+		renderApp();
+		expect( window.location.href ).toBe( social );
+
+		act( () => {
+			window.history.pushState( null, '', BASE_URL );
+			window.dispatchEvent( new PopStateEvent( 'popstate' ) );
+		} );
+
+		expect( window.location.href ).toBe( `${ BASE_URL }#/getting-started` );
+	} );
+
 	it( 'leaves the onboarding page itself alone', () => {
 		mockShouldGetStarted = true;
 		window.history.replaceState( null, '', `${ BASE_URL }#/purchase-successful` );

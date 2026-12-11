@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo } from 'react';
-import { navigateTo, settingsUrl } from '$lib/modern/routes';
+import { navigateOnBoostPage, settingsUrl } from '$lib/modern/routes';
 import type { ReactNode } from 'react';
 
 type NavigateOptions = {
@@ -33,7 +33,9 @@ export function useBoostNavigation(): BoostNavigation {
 export function ModernNavigationProvider( { children }: { children: ReactNode } ) {
 	const navigation = useMemo< BoostNavigation >(
 		() => ( {
-			returnToSettings: options => navigateTo( settingsUrl(), options ),
+			returnToSettings: options => {
+				navigateOnBoostPage( () => settingsUrl(), options );
+			},
 			settingsHref: settingsUrl(),
 		} ),
 		[]

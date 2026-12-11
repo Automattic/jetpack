@@ -10,6 +10,7 @@ import {
 	getSubpage,
 	isBoostPage,
 	LOCATION_CHANGE_EVENT,
+	LOCATION_EVENTS,
 	splitHash,
 } from '../../../../../../_inc/runtime-contract';
 import type { Subpage, Tab } from '../../../../../../_inc/runtime-contract';
@@ -144,4 +145,29 @@ export function navigateTo( url: string, options: { replace?: boolean } = {} ): 
 	}
 
 	notifyLocationChange();
+}
+
+/**
+ * Navigate now, or once the admin shell shows Boost's page again if another dashboard is showing.
+ *
+ * @param url             - Builds the destination; called on Boost's page, as the URL helpers read the current one.
+ * @param options         - Navigation options.
+ * @param options.replace - Replace the current entry instead of pushing one.
+ * @return Cancels a navigation that is still waiting.
+ */
+export function navigateOnBoostPage(
+	url: () => string,
+	options: { replace?: boolean } = {}
+): () => void {
+	const retry = () => {
+		if ( isBoostPage() ) {
+			stop();
+			navigateTo( url(), options );
+		}
+	};
+	const stop = () => LOCATION_EVENTS.forEach( event => window.removeEventListener( event, retry ) );
+
+	LOCATION_EVENTS.forEach( event => window.addEventListener( event, retry ) );
+	retry();
+	return stop;
 }

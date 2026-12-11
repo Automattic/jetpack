@@ -32,6 +32,21 @@ describe( 'ModernNavigationProvider', () => {
 		expect( window.location.search ).toContain( 'p=%2F%3Ftab%3Dsettings' );
 	} );
 
+	it( "waits for Boost's page before returning to Settings while another dashboard shows", () => {
+		const social = 'http://localhost/wp-admin/admin.php?page=jetpack-social';
+		window.history.replaceState( null, '', `${ BASE_URL }#/getting-started` );
+		const { returnToSettings } = renderNavigation().result.current;
+		window.history.pushState( null, '', social );
+
+		returnToSettings();
+		expect( window.location.href ).toBe( social );
+		window.history.pushState( null, '', `${ BASE_URL }#/getting-started` );
+		window.dispatchEvent( new PopStateEvent( 'popstate' ) );
+
+		expect( window.location.hash ).toBe( '' );
+		expect( window.location.search ).toContain( 'p=%2F%3Ftab%3Dsettings' );
+	} );
+
 	it( 'offers the same destination as an href', () => {
 		expect( renderNavigation().result.current.settingsHref ).toContain( 'p=%2F%3Ftab%3Dsettings' );
 	} );
