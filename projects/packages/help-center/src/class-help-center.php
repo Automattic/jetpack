@@ -36,25 +36,11 @@ class Help_Center {
 	const GET_HELP_VARIATION = 'treatment';
 
 	/**
-	 * Feature flag that opens the Help Center in its own WordPress.com window instead of in place.
+	 * Feature flag that, on WoA sites, runs the Help Center on WordPress.com, shown here in a frame or in its own window.
 	 *
 	 * @var string
 	 */
-	const POPUP_FLAG = 'help-center-popup';
-
-	/**
-	 * Window features of the Help Center's own window.
-	 *
-	 * @var string
-	 */
-	const POPUP_WINDOW_FEATURES = 'popup=yes,width=420,height=720';
-
-	/**
-	 * Name of the Help Center's own window, which is how a later click finds it again.
-	 *
-	 * @var string
-	 */
-	const POPUP_WINDOW_NAME = 'wpcom-help-center';
+	const EMBED_FLAG = 'help-center-iframe-popup';
 
 	/**
 	 * Class instance.
@@ -286,11 +272,16 @@ class Help_Center {
 	 * @since $$next-version$$
 	 */
 	public static function register_feature_flags() {
+		// Elsewhere the Help Center already uses the visitor's own WordPress.com session.
+		if ( ! ( new Host() )->is_woa_site() ) {
+			return;
+		}
+
 		Feature_Flags::register(
-			self::POPUP_FLAG,
+			self::EMBED_FLAG,
 			array(
 				'default'     => false,
-				'description' => 'Open the Help Center in its own WordPress.com window instead of in place.',
+				'description' => 'Run the Help Center on WordPress.com: in a frame, or in its own window when the browser blocks third-party cookies.',
 				'owner'       => 'help-center',
 			)
 		);
@@ -315,7 +306,7 @@ class Help_Center {
 	public function enqueue_script( $variant, $dependencies, $version ) {
 		$script_dependencies = $dependencies ?? array();
 
-		if ( $variant !== 'wp-admin-disconnected' && $variant !== 'gutenberg-disconnected' ) {
+		if ( ! self::is_light_variant( $variant ) ) {
 			$locale = self::determine_iso_639_locale();
 
 			if ( 'en' !== $locale ) {
@@ -353,8 +344,15 @@ class Help_Center {
 				. '} );',
 				'before'
 			);
-		} elseif ( $this->opens_in_popup() ) {
-			wp_add_inline_script( 'help-center', $this->get_popup_inline_script(), 'before' );
+		} elseif ( $this->uses_embed() ) {
+			wp_add_inline_script(
+				'help-center',
+				'window.helpCenterEmbed = ' . wp_json_encode(
+					$this->get_embed_config( $variant ),
+					JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+				) . ';',
+				'before'
+			);
 		}
 
 		wp_enqueue_style(
@@ -389,7 +387,7 @@ class Help_Center {
 		// via SlotFill at viewports >= 600px. Hide the admin bar item at those widths
 		// to avoid showing it in two places; keep it visible on mobile where the admin
 		// bar is the primary navigation and the SlotFill button is hidden.
-		if ( $variant === 'gutenberg' || $variant === 'gutenberg-disconnected' ) {
+		if ( str_starts_with( $variant, 'gutenberg' ) ) {
 			wp_add_inline_style(
 				'help-center-' . $variant . '-style',
 				'@media (min-width:600px){#wpadminbar #wp-admin-bar-help-center{display:none!important;}}'
@@ -397,7 +395,7 @@ class Help_Center {
 		}
 
 		// This information is only needed for the connected version of the help center.
-		if ( $variant !== 'wp-admin-disconnected' && $variant !== 'gutenberg-disconnected' ) {
+		if ( ! self::is_light_variant( $variant ) ) {
 			wp_add_inline_script(
 				'help-center',
 				'if ( typeof helpCenterData === "undefined" ) { var helpCenterData = ' . wp_json_encode(
@@ -783,95 +781,98 @@ class Help_Center {
 	 * @return string
 	 */
 	public function get_help_center_url() {
-		if ( $this->opens_in_popup() ) {
-			return $this->get_popup_url();
+		if ( $this->uses_embed() ) {
+			$site = $this->get_current_site();
+			$url  = $this->get_embed_url();
+			$url .= ( str_contains( $url, '?' ) ? '&' : '?' ) . 'popup';
+
+			return empty( $site['ID'] ) ? $url : add_query_arg( 'siteId', (int) $site['ID'], $url );
 		}
 
 		return 'https://wordpress.com/help?help-center=home';
 	}
 
 	/**
-	 * Whether the Help Center opens in its own WordPress.com window instead of in place.
+	 * Whether the Help Center runs on WordPress.com, shown here in a frame or in its own window.
+	 *
+	 * Only on WoA sites, behind the flag. A user who isn't connected keeps the link to
+	 * WordPress.com: the Help Center would not recognize the site as theirs.
 	 *
 	 * @since $$next-version$$
 	 *
 	 * @return bool
 	 */
-	public function opens_in_popup() {
-		return ! $this->is_support_site && Feature_Flags::is_enabled( self::POPUP_FLAG );
+	public function uses_embed() {
+		return ! $this->is_support_site
+			&& ( new Host() )->is_woa_site()
+			&& Feature_Flags::is_enabled( self::EMBED_FLAG )
+			&& ! $this->is_jetpack_disconnected();
 	}
 
 	/**
-	 * Returns the URL the Help Center's own window loads.
+	 * Returns the URL of the WordPress.com page that runs the Help Center.
 	 *
 	 * @since $$next-version$$
 	 *
 	 * @return string
 	 */
-	public function get_popup_url() {
-		$site = $this->get_current_site();
-		$url  = 'https://wordpress.com/help?popup';
-
-		if ( ! empty( $site['ID'] ) ) {
-			$url = add_query_arg( 'siteId', (int) $site['ID'], $url );
-		}
-
+	public function get_embed_url() {
 		/**
-		 * Filters the URL the Help Center's own window loads.
+		 * Filters the URL of the WordPress.com page that runs the Help Center.
+		 *
+		 * A development Calypso needs its config flag too, as in `http://calypso.localhost:3000/help?flags=help-center/iframe-popup`.
 		 *
 		 * @since $$next-version$$
 		 *
-		 * @param string $url The window's URL.
+		 * @param string $url The page's URL.
 		 */
-		return (string) apply_filters( 'jetpack_help_center_popup_url', $url );
+		return (string) apply_filters( 'jetpack_help_center_embed_url', 'https://wordpress.com/help' );
 	}
 
 	/**
-	 * Script that opens the Help Center's own window, or focuses it when it is already open.
+	 * What the bundle needs to show the Help Center from WordPress.com.
 	 *
-	 * It answers the admin bar and support links, and hands the window to the bundles for their own entry points.
+	 * @param string $variant The bundle variant.
+	 * @return array
+	 */
+	private function get_embed_config( $variant ) {
+		$site = $this->get_current_site();
+
+		return array(
+			'url'         => $this->get_embed_url(),
+			// Where the entry points lead when the browser blocks the window.
+			'fallbackUrl' => $this->get_help_center_url(),
+			'siteId'      => empty( $site['ID'] ) ? null : (int) $site['ID'],
+			'sectionName' => str_starts_with( $variant, 'gutenberg' ) ? 'gutenberg' : 'wp-admin',
+			'strings'     => array(
+				'title'      => __( 'Help Center', 'jetpack-help-center' ),
+				'blocked'    => __( 'Your browser keeps the Help Center from loading on this page.', 'jetpack-help-center' ),
+				'openWindow' => __( 'Open the Help Center in a new window', 'jetpack-help-center' ),
+			),
+		);
+	}
+
+	/**
+	 * Whether the variant is a light bundle, which needs neither translations nor `helpCenterData`.
+	 *
+	 * @param string $variant The bundle variant.
+	 * @return bool
+	 */
+	private static function is_light_variant( $variant ) {
+		return str_ends_with( $variant, '-disconnected' ) || str_ends_with( $variant, '-embed' );
+	}
+
+	/**
+	 * Suffix of the light bundle this request loads in place of the full Help Center, if any.
 	 *
 	 * @return string
 	 */
-	private function get_popup_inline_script() {
-		$config = wp_json_encode(
-			array(
-				'url'      => $this->get_popup_url(),
-				'features' => self::POPUP_WINDOW_FEATURES,
-				'name'     => self::POPUP_WINDOW_NAME,
-			),
-			JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
-		);
+	private function get_light_variant_suffix() {
+		if ( $this->uses_embed() ) {
+			return '-embed';
+		}
 
-		return 'window.helpCenterPopup = ' . $config . ';'
-			. "document.addEventListener( 'click', function ( event ) {"
-			. "var entry = event.target.closest( '#wp-admin-bar-help-center > .ab-item' );"
-			. "var doc = entry ? null : event.target.closest( 'a[data-target=\"wpcom-help-center\"]' );"
-			// A modified click keeps the browser's own behaviour, such as opening a tab.
-			. 'if ( ( ! entry && ! doc ) || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ) { return; }'
-			. 'var popup = window.helpCenterPopup;'
-			. 'var left = Math.max( 0, window.screenX + window.outerWidth - 444 );'
-			// An empty URL returns the window of that name without reloading it, or a blank new one.
-			. "var opened = window.open( '', popup.name, popup.features + ',left=' + left + ',top=' + ( window.screenY + 96 ) );"
-			// When the browser blocks the window, the link still opens the page in a tab.
-			. 'if ( ! opened ) { return; }'
-			. 'event.preventDefault();'
-			. 'var isBlank = false;'
-			// Another origin's location can't be read: the window already shows the Help Center.
-			. "try { isBlank = opened.location.href === 'about:blank'; } catch ( error ) {}"
-			. "if ( doc ) { opened.location.href = popup.url + ( popup.url.indexOf( '?' ) === -1 ? '?' : '&' ) + 'link=' + encodeURIComponent( doc.href ); }"
-			. 'else if ( isBlank ) { opened.location.href = popup.url; }'
-			. 'opened.focus();'
-			. '} );';
-	}
-
-	/**
-	 * Whether the entry points lead to WordPress.com, so the page only needs the light bundle.
-	 *
-	 * @return bool
-	 */
-	private function links_out() {
-		return $this->opens_in_popup() || $this->is_jetpack_disconnected();
+		return $this->is_jetpack_disconnected() ? '-disconnected' : '';
 	}
 
 	/**
@@ -880,7 +881,7 @@ class Help_Center {
 	 * @return bool
 	 */
 	public function opens_help_center_in_place() {
-		return ! $this->opens_in_popup()
+		return ! $this->uses_embed()
 			&& ! $this->is_jetpack_disconnected()
 			&& ! ( $this->is_loading_on_frontend() && ! $this->is_support_site );
 	}
@@ -906,11 +907,8 @@ class Help_Center {
 	 * Enqueue Help Center assets for the customizer.
 	 */
 	public function enqueue_customizer_scripts() {
-		if ( $this->links_out() ) {
-			$variant = 'wp-admin-disconnected';
-		} else {
-			$variant = 'customizer';
-		}
+		$suffix  = $this->get_light_variant_suffix();
+		$variant = $suffix ? 'wp-admin' . $suffix : 'customizer';
 
 		$cache_key  = 'help-center-asset-' . $variant . '.asset.json';
 		$asset_file = get_transient( $cache_key );
@@ -941,7 +939,7 @@ class Help_Center {
 	/**
 	 * Which Help Center variant this request gets, or null when it gets none.
 	 *
-	 * @return string|null 'wp-admin', 'wp-admin-disconnected', 'gutenberg', 'gutenberg-disconnected', 'logged-out', or null.
+	 * @return string|null 'wp-admin' or 'gutenberg', each alone or with a '-disconnected' or '-embed' suffix, 'logged-out', or null.
 	 */
 	private function get_active_variant() {
 		if ( $this->is_wc_admin_home_page() ) {
@@ -980,7 +978,7 @@ class Help_Center {
 			return null;
 		}
 
-		$suffix = $this->links_out() ? '-disconnected' : '';
+		$suffix = $this->get_light_variant_suffix();
 
 		if ( $should_load_logged_out ) {
 			$variant = 'logged-out';
@@ -991,7 +989,7 @@ class Help_Center {
 				$variant = ( $this->is_block_editor() ? 'gutenberg' : 'wp-admin' ) . $suffix;
 			}
 		} elseif ( $this->is_loading_on_frontend() ) {
-			$variant = 'wp-admin-disconnected';
+			$variant = $this->uses_embed() ? 'wp-admin-embed' : 'wp-admin-disconnected';
 		} else {
 			$variant = ( $this->is_block_editor() ? 'gutenberg' : 'wp-admin' ) . $suffix;
 		}
@@ -1009,7 +1007,7 @@ class Help_Center {
 	 */
 	public function add_admin_bar_node( $wp_admin_bar ) {
 		$variant = $this->get_active_variant();
-		if ( ! in_array( $variant, array( 'wp-admin', 'wp-admin-disconnected', 'gutenberg', 'gutenberg-disconnected' ), true ) ) {
+		if ( null === $variant || ! ( str_starts_with( $variant, 'wp-admin' ) || str_starts_with( $variant, 'gutenberg' ) ) ) {
 			return;
 		}
 
