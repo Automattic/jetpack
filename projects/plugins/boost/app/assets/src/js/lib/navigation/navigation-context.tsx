@@ -1,13 +1,18 @@
 import { createContext, useContext, useMemo } from 'react';
+import { getSubpage } from '../../../../../../_inc/runtime-contract';
 import { navigateOnBoostPage, settingsUrl } from '$lib/modern/routes';
+import type { Subpage } from '../../../../../../_inc/runtime-contract';
 import type { ReactNode } from 'react';
 
 type NavigateOptions = {
 	replace?: boolean;
+	/** The sub-page leaving for Settings: a return that waited for Boost is dropped on any other route. */
+	from?: Subpage;
 };
 
 type BoostNavigation = {
-	returnToSettings: ( options?: NavigateOptions ) => void;
+	/** Returns a function that cancels a return still waiting for Boost's page. */
+	returnToSettings: ( options?: NavigateOptions ) => () => void;
 	/** Where Settings lives, for links that must survive a middle click or copy. */
 	settingsHref: string;
 };
@@ -33,9 +38,11 @@ export function useBoostNavigation(): BoostNavigation {
 export function ModernNavigationProvider( { children }: { children: ReactNode } ) {
 	const navigation = useMemo< BoostNavigation >(
 		() => ( {
-			returnToSettings: options => {
-				navigateOnBoostPage( () => settingsUrl(), options );
-			},
+			returnToSettings: ( { replace, from } = {} ) =>
+				navigateOnBoostPage( () => settingsUrl(), {
+					replace,
+					stillWants: () => ! from || getSubpage( window.location.hash ) === from,
+				} ),
 			settingsHref: settingsUrl(),
 		} ),
 		[]

@@ -127,7 +127,7 @@ export function notifyLocationChange(): void {
 }
 
 /**
- * Navigate to a URL without a reload.
+ * Navigate to a URL without a reload. Does nothing while the current URL is another admin page's.
  *
  * @param url             - Destination.
  * @param options         - Navigation options.
@@ -150,24 +150,32 @@ export function navigateTo( url: string, options: { replace?: boolean } = {} ): 
 /**
  * Navigate now, or once the admin shell shows Boost's page again if another dashboard is showing.
  *
- * @param url             - Builds the destination; called on Boost's page, as the URL helpers read the current one.
- * @param options         - Navigation options.
- * @param options.replace - Replace the current entry instead of pushing one.
+ * @param url                - Builds the destination; called on Boost's page, as the URL helpers read the current one.
+ * @param options            - Navigation options.
+ * @param options.replace    - Replace the current entry instead of pushing one.
+ * @param options.stillWants - Whether a navigation that waited still applies to the route Boost came back on.
  * @return Cancels a navigation that is still waiting.
  */
 export function navigateOnBoostPage(
 	url: () => string,
-	options: { replace?: boolean } = {}
+	options: { replace?: boolean; stillWants?: () => boolean } = {}
 ): () => void {
+	if ( isBoostPage() ) {
+		navigateTo( url(), options );
+		return () => {};
+	}
 	const retry = () => {
-		if ( isBoostPage() ) {
-			stop();
-			navigateTo( url(), options );
+		if ( ! isBoostPage() ) {
+			return;
+		}
+		stop();
+		if ( options.stillWants?.() ?? true ) {
+			// Replace: pushing from Back's popstate would drop the Forward entries.
+			navigateTo( url(), { replace: true } );
 		}
 	};
 	const stop = () => LOCATION_EVENTS.forEach( event => window.removeEventListener( event, retry ) );
 
 	LOCATION_EVENTS.forEach( event => window.addEventListener( event, retry ) );
-	retry();
 	return stop;
 }
