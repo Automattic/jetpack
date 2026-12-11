@@ -155,10 +155,11 @@ const PAGE_SHOWN_EVENT = 'jetpack-admin-shell:page-shown';
  *
  * Waits on `page-shown` too: a popstate listener added while another dashboard mounts only hears that dashboard's.
  *
- * @param run - Runs once, on Boost's page.
+ * @param run        - Runs once, on Boost's page.
+ * @param stillWants - Whether a run that waited still applies to the route Boost came back on.
  * @return Cancels a run that is still waiting.
  */
-export function onBoostPage( run: () => void ): () => void {
+export function onBoostPage( run: () => void, stillWants: () => boolean = () => true ): () => void {
 	if ( isBoostPage() ) {
 		run();
 		return () => {};
@@ -167,7 +168,9 @@ export function onBoostPage( run: () => void ): () => void {
 	const retry = () => {
 		if ( isBoostPage() ) {
 			stop();
-			run();
+			if ( stillWants() ) {
+				run();
+			}
 		}
 	};
 	const stop = () => events.forEach( event => window.removeEventListener( event, retry ) );
@@ -193,12 +196,8 @@ export function navigateOnBoostPage(
 		navigateTo( url(), options );
 		return () => {};
 	}
-	return onBoostPage( () => {
-		if ( options.stillWants?.() ?? true ) {
-			// Replace: pushing from Back's popstate would drop the Forward entries.
-			navigateTo( url(), { replace: true } );
-		}
-	} );
+	// Replace: pushing from Back's popstate would drop the Forward entries.
+	return onBoostPage( () => navigateTo( url(), { replace: true } ), options.stillWants );
 }
 
 /**

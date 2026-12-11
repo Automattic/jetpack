@@ -42,11 +42,12 @@ const GettingStarted: FC = () => {
 					? upgradeHref
 					: getUpgradeURL( domain, userConnected, wpcomBlogId ? wpcomBlogId.toString() : null );
 				// Waits for Boost's page, so checkout never replaces another dashboard.
-				return onBoostPage( () => {
-					if ( getSubpage( window.location.hash ) === 'getting-started' ) {
+				return onBoostPage(
+					() => {
 						window.location.href = checkout;
-					}
-				} );
+					},
+					() => getSubpage( window.location.hash ) === 'getting-started'
+				);
 			}
 			if ( ! isPremium ) {
 				setCriticalCssState( true );

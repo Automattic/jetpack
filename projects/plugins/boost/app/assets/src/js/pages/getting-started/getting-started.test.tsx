@@ -127,24 +127,31 @@ test( 'returns to Settings from Getting Started, and cancels a return still wait
 	expect( mockCancelReturn ).toHaveBeenCalledTimes( 1 );
 } );
 
-test( "waits for Boost's page before opening checkout from another dashboard", async () => {
-	const view = renderFreeSite( MODERN_ROOT_ID, { myJetpack: false } );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Get Boost' } ) );
-	await waitFor( () => expect( mockMarkGettingStartedComplete ).toHaveBeenCalled() );
-	window.history.pushState( null, '', '/wp-admin/admin.php?page=jetpack-social' );
-	jest.mocked( useGettingStarted ).mockReturnValue( {
-		shouldGetStarted: false,
-		markGettingStartedComplete: mockMarkGettingStartedComplete,
-	} );
-	view.rerender( <GettingStarted /> );
-	expect( window.location.search ).toBe( '?page=jetpack-social' );
-	expect( window.location.hash ).toBe( '' );
+test.each( [
+	{ backOn: BOOST_GETTING_STARTED, hash: '#checkout' },
+	{ backOn: '/wp-admin/admin.php?page=jetpack-boost#/cache-debug-log', hash: '#/cache-debug-log' },
+] )(
+	"waits for Boost's page before opening checkout from another dashboard (%o)",
+	async ( { backOn, hash } ) => {
+		const view = renderFreeSite( MODERN_ROOT_ID, { myJetpack: false } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Get Boost' } ) );
+		await waitFor( () => expect( mockMarkGettingStartedComplete ).toHaveBeenCalled() );
+		window.history.pushState( null, '', '/wp-admin/admin.php?page=jetpack-social' );
+		jest.mocked( useGettingStarted ).mockReturnValue( {
+			shouldGetStarted: false,
+			markGettingStartedComplete: mockMarkGettingStartedComplete,
+		} );
+		view.rerender( <GettingStarted /> );
+		expect( window.location.search ).toBe( '?page=jetpack-social' );
+		expect( window.location.hash ).toBe( '' );
 
-	window.history.pushState( null, '', BOOST_GETTING_STARTED );
-	window.dispatchEvent(
-		new CustomEvent( 'jetpack-admin-shell:page-shown', { detail: { page: 'jetpack-boost' } } )
-	);
+		window.history.pushState( null, '', backOn );
+		window.dispatchEvent(
+			new CustomEvent( 'jetpack-admin-shell:page-shown', { detail: { page: 'jetpack-boost' } } )
+		);
 
-	expect( window.location.search ).toBe( '?page=jetpack-boost' );
-	expect( window.location.hash ).toBe( '#checkout' );
-} );
+		expect( window.location.search ).toBe( '?page=jetpack-boost' );
+		expect( window.location.hash ).toBe( hash );
+		view.unmount();
+	}
+);
