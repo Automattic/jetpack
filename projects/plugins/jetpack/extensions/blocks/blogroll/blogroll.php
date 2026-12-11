@@ -144,7 +144,7 @@ function has_opml( $post ) {
 /**
  * The blocks of a post that every visitor can see, so gated blogrolls stay out of the OPML.
  *
- * Mirrors add_paywall(): a gated post is public only above its Paywall block.
+ * Mirrors add_paywall(): a gated post is public only above its first Paywall block, direct or in a synced pattern.
  *
  * @param \WP_Post $post Post object.
  * @return array Parsed blocks.
@@ -161,7 +161,7 @@ function get_public_blocks( $post ) {
 	}
 
 	foreach ( $blocks as $i => $block ) {
-		if ( 'jetpack/paywall' === $block['blockName'] ) {
+		if ( \Jetpack_Memberships::blocks_have_block( 'jetpack/paywall', array( $block ) ) ) {
 			return array_slice( $blocks, 0, $i );
 		}
 	}

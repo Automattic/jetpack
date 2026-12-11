@@ -32,6 +32,7 @@ class Video_Authorization_Test extends BaseTestCase {
 	 */
 	protected function tear_down() {
 		wp_set_current_user( 0 );
+		$GLOBALS['wp_query'] = $GLOBALS['wp_the_query'];
 		remove_all_filters( 'stylesheet' );
 		remove_all_filters( 'get_the_terms' );
 		unset( $_COOKIE[ 'wp-postpass_' . COOKIEHASH ], $GLOBALS['__vp_memberships_access_level'], $GLOBALS['__vp_memberships_has_access'] );
@@ -246,6 +247,45 @@ class Video_Authorization_Test extends BaseTestCase {
 		$this->set_current_user_role( 'subscriber' );
 
 		$this->assertFalse( Access_Control::instance()->is_current_user_authed_for_video( 'nOwHeRe0', 0 ) );
+	}
+
+	/**
+	 * On WordPress.com, where sites share one videos table, uploaders are authorized only for the current site's videos.
+	 *
+	 * @dataProvider wpcom_video_owner_provider
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param int  $owner_offset 0 when the current site owns the video, 1 for another site.
+	 * @param bool $expected     Whether playback is authorized.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'wpcom_video_owner_provider' )]
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
+	public function test_wpcom_authorizes_only_videos_of_the_current_site( $owner_offset, $expected ) {
+		define( 'IS_WPCOM', true );
+		require_once __DIR__ . '/stubs/wpcom-video-lookups.php';
+		// The videos table returns blog_id as a string.
+		$GLOBALS['vp_channel_test_video_info'] = (object) array(
+			'guid'    => 'wPcOm123',
+			'blog_id' => (string) ( get_current_blog_id() + $owner_offset ),
+			'post_id' => '6',
+		);
+		$this->set_current_user_role( 'author' );
+
+		$this->assertSame( $expected, Access_Control::instance()->is_current_user_authed_for_video( 'wPcOm123', 0 ) );
+	}
+
+	/**
+	 * Which site owns the video, for an uploader on the current site.
+	 *
+	 * @return array
+	 */
+	public static function wpcom_video_owner_provider() {
+		return array(
+			'another site\'s video' => array( 1, false ),
+			'this site\'s video'    => array( 0, true ),
+		);
 	}
 
 	/**
@@ -525,6 +565,55 @@ class Video_Authorization_Test extends BaseTestCase {
 	}
 
 	/**
+	 * @dataProvider rendered_guid_provider
+	 * @param string $queried  The request's queried post: 'self', 'other' or 'none'.
+	 * @param bool   $expected Whether playback is allowed.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'rendered_guid_provider' )]
+	public function test_rendered_guid_authorizes_only_on_the_page_of_its_post( $queried, $expected ) {
+		$guid     = 'rEnDrd12';
+		$post_id  = $this->create_embedding_post( 'No video embedded here.' );
+		$other_id = $this->create_embedding_post( 'Another page.' );
+		$this->create_private_videopress_attachment( $guid );
+		$queried_ids = array(
+			'self'  => $post_id,
+			'other' => $other_id,
+			'none'  => 0,
+		);
+		$this->serve( $queried_ids[ $queried ] );
+
+		Access_Control::ensure_post_guids_cached( $post_id, $guid );
+		$this->set_current_user_role( 'subscriber' );
+
+		$this->assertSame( $expected, Access_Control::instance()->is_current_user_authed_for_video( $guid, $post_id ) );
+	}
+
+	/**
+	 * Where a block rendering a video sits, relative to the request.
+	 *
+	 * @return array
+	 */
+	public static function rendered_guid_provider() {
+		return array(
+			'post page'                  => array( 'self', true ),
+			'loop entry on another page' => array( 'other', false ),
+			'loop entry on an archive'   => array( 'none', false ),
+		);
+	}
+
+	/**
+	 * A GUID list cached for the video's own attachment, as an earlier version recorded it, is not trusted.
+	 */
+	public function test_cached_guid_on_own_attachment_does_not_authorize() {
+		$guid          = 'oWnAtt12';
+		$attachment_id = $this->create_private_videopress_attachment( $guid );
+		set_transient( 'videopress_guids_' . $attachment_id, array( $guid ), HOUR_IN_SECONDS );
+		$this->set_current_user_role( 'subscriber' );
+
+		$this->assertFalse( Access_Control::instance()->is_current_user_authed_for_video( $guid, $attachment_id ) );
+	}
+
+	/**
 	 * @dataProvider block_template_provider
 	 * @param string      $theme    The theme the template belongs to.
 	 * @param string      $status   The template's post status.
@@ -658,6 +747,20 @@ class Video_Authorization_Test extends BaseTestCase {
 	 */
 	private function create_public_videopress_attachment( $guid ) {
 		return $this->create_videopress_attachment( $guid, \VIDEOPRESS_PRIVACY::IS_PUBLIC );
+	}
+
+	/**
+	 * Make the request a singular view of a post, or a view without one.
+	 *
+	 * @param int $post_id The queried post, or 0.
+	 */
+	private function serve( $post_id ) {
+		$GLOBALS['wp_query'] = new \WP_Query();
+		if ( $post_id ) {
+			$GLOBALS['wp_query']->is_singular       = true;
+			$GLOBALS['wp_query']->queried_object    = get_post( $post_id );
+			$GLOBALS['wp_query']->queried_object_id = $post_id;
+		}
 	}
 
 	/**

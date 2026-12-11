@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Search;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Search\Abilities\Search_Abilities;
 use Automattic\Jetpack\Status\Host;
 use WP_Error;
 /**
@@ -135,6 +136,7 @@ class Initializer {
 	protected static function init_before_connection() {
 		// Set up Search API endpoints.
 		add_action( 'rest_api_init', array( REST_Controller::class, 'register' ) );
+		Search_Abilities::init();
 		// The dashboard has to be initialized before connection.
 		( new Dashboard() )->init_hooks();
 		( new AI_Answers() )->init();

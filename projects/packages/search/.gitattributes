@@ -13,7 +13,6 @@
 /packages/**                                             production-exclude
 /tsconfig.json                                           production-exclude
 /build/**/*.map                                          production-exclude
-/src/**/test/**                                          production-exclude
 /src/**/*.ts                                             production-exclude
 /src/**/*.tsx                                            production-exclude
 /src/**/*.jsx                                            production-exclude
@@ -24,8 +23,12 @@
 /src/**/AGENTS.md                                        production-exclude
 /src/**/CLAUDE.md                                        production-exclude
 
-# `src/widgets/js/` has no build step — `class-search-widget.php` enqueues
-# those files straight from source, so they must ship. Every other src
+# `src/widgets/` and `src/customizer/` scripts have no build step — they are
+# enqueued straight from source, so they must ship. Every other src
 # subdirectory is bundled into `/build/**` and its source is dev-only.
 /src/**/*.js                                             production-exclude
 /src/widgets/**/*.js                                     !production-exclude
+/src/customizer/**/*.js                                  !production-exclude
+
+# Keep last, so the re-includes above don't ship test files.
+/src/**/test/**                                          production-exclude

@@ -1046,6 +1046,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		if ( is_wp_error( $validation ) ) {
 			return new WP_Error( 'ai_launchpad_invalid_payload', $validation->get_error_message(), array( 'status' => 422 ) );
 		}
+		'@phan-var array $payload'; // Validated by rest_validate_value_from_schema.
 
 		$last_task = end( $payload['tasks'] );
 		if ( ! in_array( $last_task['id'], self::LAUNCH_TASK_IDS, true ) ) {

@@ -10,10 +10,16 @@ import debugFactory from 'debug';
  */
 import { isUserConnected as getIsUserConnected } from '../../../lib/connection';
 import { fetchVideoItem } from '../../../lib/fetch-video-item';
+import { getGuidPathSegment } from '../../../lib/url';
 /**
  * Types
  */
-import { UseVideoDataProps, UseVideoDataArgumentsProps, VideoDataProps } from './types';
+import {
+	UseVideoDataProps,
+	UseVideoDataArgumentsProps,
+	VideoDataProps,
+	VideoOwnershipProps,
+} from './types';
 
 const isNative = Platform.isNative;
 
@@ -35,7 +41,7 @@ export default function useVideoData( {
 }: UseVideoDataArgumentsProps ): UseVideoDataProps {
 	const [ videoData, setVideoData ] = useState< VideoDataProps >( {} );
 	const [ isRequestingVideoData, setIsRequestingVideoData ] = useState( false );
-	const [ videoBelongToSite, setVideoBelongToSite ] = useState( true );
+	const [ ownership, setOwnership ] = useState< VideoOwnershipProps | null >( null );
 
 	useEffect( () => {
 		// Skip check for native as only simple WordPress.com sites are supported in the current native block.
@@ -105,18 +111,21 @@ export default function useVideoData( {
 							'video-belong-to-site'?: boolean;
 						};
 					} = await apiFetch( {
-						path: `/wpcom/v2/videopress/${ guid }/check-ownership/${ response.post_id }`,
+						path: `/wpcom/v2/videopress/${ getGuidPathSegment( guid ) }/check-ownership/${ response.post_id }`,
 						method: 'GET',
 					} );
 
 					// Response shape can change depending on the envelope mode.
-					setVideoBelongToSite(
-						typeof doesBelong?.[ 'video-belong-to-site' ] === 'boolean'
-							? doesBelong[ 'video-belong-to-site' ]
-							: !! doesBelong?.body?.[ 'video-belong-to-site' ]
-					);
+					setOwnership( {
+						guid,
+						belongs:
+							typeof doesBelong?.[ 'video-belong-to-site' ] === 'boolean'
+								? doesBelong[ 'video-belong-to-site' ]
+								: !! doesBelong?.body?.[ 'video-belong-to-site' ],
+					} );
 				} catch ( error ) {
 					debug( 'Error checking if video belongs to site', error );
+					setOwnership( null );
 				}
 			} catch ( errorData ) {
 				setIsRequestingVideoData( false );
@@ -129,6 +138,9 @@ export default function useVideoData( {
 			setFromVideo();
 		}
 	}, [ id, guid ] );
+
+	// Keyed by guid so an answer for the previous video never vouches for the current one.
+	const videoBelongToSite = ownership && ownership.guid === guid ? ownership.belongs : null;
 
 	return { videoData, isRequestingVideoData, videoBelongToSite };
 }

@@ -174,6 +174,8 @@ export type ConnectionScriptData = {
 	isOwnershipTransferable: boolean;
 	/** Whether connecting would make the viewer the connection owner. Null from a server that predates it. */
 	canTakeOwnerSlot: boolean | null;
+	/** Whether the viewer may change the connection owner, connecting first if they aren't. Null from a server that predates it. */
+	canChangeOwner: boolean | null;
 	/** Owner identity; null when unresolvable or when the viewer lacks the jetpack_connect capability. */
 	connectionOwner: ConnectionOwner | null;
 	/**

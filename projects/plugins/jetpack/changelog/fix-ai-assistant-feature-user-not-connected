@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Jetpack AI: Return a 403 instead of a 500 when the user has no WordPress.com connection.

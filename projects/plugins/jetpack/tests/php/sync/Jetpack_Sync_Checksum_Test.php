@@ -567,6 +567,10 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 			$max_range_expected = $post_id; // update last post_id.
 		}
 
+		// Make Phan happy.
+		$this->assertNotNull( $min_range_expected );
+		$this->assertNotNull( $max_range_expected );
+
 		// Update offsets.
 		$range_from = null;
 		$range_to   = null;
@@ -610,6 +614,10 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 			}
 			$max_range_expected = $post_id; // update last post_id.
 		}
+
+		// Make Phan happy.
+		$this->assertNotNull( $min_range_expected );
+		$this->assertNotNull( $max_range_expected );
 
 		// Calculate Checksum.
 		$tc              = new Table_Checksum( 'posts' );

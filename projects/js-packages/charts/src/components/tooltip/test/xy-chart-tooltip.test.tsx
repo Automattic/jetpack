@@ -231,6 +231,19 @@ describe( 'XYChartTooltip', () => {
 			previousGlyph
 		);
 	} );
+
+	it( 'closes a pointer tooltip when a series it shows is replaced', async () => {
+		const user = userEvent.setup();
+
+		render( <ReplacedSeriesHarness /> );
+		await expect( screen.findByTestId( 'rows' ) ).resolves.toHaveTextContent(
+			'Previous period=30'
+		);
+
+		await user.click( screen.getByRole( 'button', { name: 'replace' } ) );
+
+		expect( screen.queryByTestId( 'rows' ) ).not.toBeInTheDocument();
+	} );
 } );
 
 const april = { date: new Date( '2025-04-01' ), value: 10 };
@@ -290,6 +303,33 @@ const PointerHarness = ( distances: PointerDistances ) => (
 		</XYChart>
 	</GlobalChartsProvider>
 );
+
+const ReplacedSeriesHarness = () => {
+	const [ comparisonLabel, setComparisonLabel ] = useState( 'Previous period' );
+	const replace = useCallback( () => setComparisonLabel( 'Previous year' ), [] );
+	const series = [
+		{ label: 'Views', data: [ april, may ], options: {} },
+		{ label: comparisonLabel, data: [ previousMay ], options: {} },
+	];
+	return (
+		<GlobalChartsProvider>
+			<button onClick={ replace }>replace</button>
+			<XYChart width={ 300 } height={ 200 } xScale={ timeScale } yScale={ yScale }>
+				{ series.map( ( { label, data } ) => (
+					<LineSeries
+						key={ label }
+						dataKey={ label }
+						data={ data }
+						xAccessor={ dateAccessor }
+						yAccessor={ yAccessor }
+					/>
+				) ) }
+				<ReportPointer viewsDistance={ 90 } previousDistance={ 0 } />
+				<XYChartTooltip series={ series } renderTooltip={ renderRows } />
+			</XYChart>
+		</GlobalChartsProvider>
+	);
+};
 
 // Mirrors the charts' markup: the focusable chart container wraps the element `chartRef` points at.
 const NavigationHarness = ( {

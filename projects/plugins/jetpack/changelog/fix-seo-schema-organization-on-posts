@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+SEO: Include the Organization schema on posts and author archives that reference it, so they pass the Schema.org validator.

@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Storybook: Add a story helper that mounts a widget on the dashboard page as the application composes it.
+
+

@@ -29,6 +29,13 @@ class Video_Guid_Lookup_Test extends BaseTestCase {
 	private $resolved_queries = 0;
 
 	/**
+	 * Attachments the database fixture returns ahead of the real one.
+	 *
+	 * @var int[]
+	 */
+	private $newer_candidates = array();
+
+	/**
 	 * Set up an attachment and simulate WPML's attachment query filtering.
 	 */
 	protected function set_up() {
@@ -105,7 +112,7 @@ class Video_Guid_Lookup_Test extends BaseTestCase {
 			return array();
 		}
 		++$this->resolved_queries;
-		return array( $this->attachment_id );
+		return array_merge( $this->newer_candidates, array( $this->attachment_id ) );
 	}
 
 	/**
@@ -137,6 +144,68 @@ class Video_Guid_Lookup_Test extends BaseTestCase {
 	 */
 	public function test_unknown_guid_returns_false() {
 		$this->assertFalse( videopress_get_post_by_guid( 'NoVideo1' ) );
+		$this->assertSame( 0, $this->resolved_queries );
+	}
+
+	/**
+	 * Another attachment offered by the query or a cache is used only if it stores the GUID itself.
+	 *
+	 * @dataProvider provide_other_attachments
+	 * @param string      $source    Where the other attachment comes from: query, transient or post_cache.
+	 * @param string      $meta_key  Key the other attachment stores the GUID under.
+	 * @param string|null $meta_guid GUID in its VideoPress metadata, if any.
+	 * @param bool        $chosen    Whether the lookup returns it.
+	 */
+	#[DataProvider( 'provide_other_attachments' )]
+	public function test_lookup_returns_only_an_attachment_storing_the_guid( $source, $meta_key, $meta_guid, $chosen ) {
+		$other = wp_insert_post(
+			array(
+				'post_title'     => 'Other video',
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit',
+				'post_mime_type' => 'video/videopress',
+			)
+		);
+		add_post_meta( $other, $meta_key, self::GUID );
+		if ( $meta_guid ) {
+			wp_update_attachment_metadata( $other, array( 'videopress' => array( 'guid' => $meta_guid ) ) );
+		}
+		if ( 'query' === $source ) {
+			$this->newer_candidates = array( $other );
+		} elseif ( 'transient' === $source ) {
+			set_transient( 'videopress_get_post_id_by_guid_' . self::GUID, (string) $other, HOUR_IN_SECONDS );
+		} else {
+			wp_cache_set( 'get_post_by_guid_' . self::GUID, get_post( $other ), 'videopress' );
+		}
+
+		$post = videopress_get_post_by_guid( self::GUID );
+
+		$this->assertInstanceOf( \WP_Post::class, $post );
+		$this->assertSame( $chosen ? $other : $this->attachment_id, $post->ID );
+	}
+
+	/**
+	 * Other attachments a GUID lookup can come across.
+	 *
+	 * @return array
+	 */
+	public static function provide_other_attachments() {
+		return array(
+			'key matched only by collation'      => array( 'query', 'Videopress_guid', null, false ),
+			'exact key contradicted by metadata' => array( 'query', 'videopress_guid', 'OtHeR123', false ),
+			'newer placeholder without metadata' => array( 'query', 'videopress_guid', null, true ),
+			'cached ID without the exact key'    => array( 'transient', 'Videopress_guid', null, false ),
+			'cached post without the exact key'  => array( 'post_cache', 'Videopress_guid', null, false ),
+		);
+	}
+
+	/**
+	 * A cached ID read back as a string, as on sites without a persistent object cache, skips the query.
+	 */
+	public function test_cached_id_string_skips_the_query() {
+		set_transient( 'videopress_get_post_id_by_guid_' . self::GUID, (string) $this->attachment_id, HOUR_IN_SECONDS );
+
+		$this->assertSame( $this->attachment_id, videopress_get_post_id_by_guid( self::GUID ) );
 		$this->assertSame( 0, $this->resolved_queries );
 	}
 

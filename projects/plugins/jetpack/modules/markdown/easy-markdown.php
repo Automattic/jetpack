@@ -70,8 +70,9 @@ class WPCom_Markdown {
 	private static $instance;
 
 	/**
-	 * To ensure that our munged posts over xml-rpc are removed from the cache.
+	 * Unused: XML-RPC requests no longer change the post cache.
 	 *
+	 * @deprecated $$next-version$$
 	 * @var array
 	 */
 	public $posts_to_uncache = array();
@@ -177,10 +178,8 @@ class WPCom_Markdown {
 		add_action( 'wp_restore_post_revision', array( $this, 'wp_restore_post_revision' ), 10, 2 );
 		add_filter( '_wp_post_revision_fields', array( $this, 'wp_post_revision_fields' ) );
 		add_action( 'xmlrpc_call', array( $this, 'xmlrpc_actions' ) );
+		add_filter( 'xmlrpc_methods', array( $this, 'xmlrpc_methods' ) );
 		add_filter( 'content_save_pre', array( $this, 'preserve_code_blocks' ), 1 );
-		if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) {
-			$this->check_for_early_methods();
-		}
 	}
 
 	/**
@@ -196,6 +195,7 @@ class WPCom_Markdown {
 		remove_action( 'wp_restore_post_revision', array( $this, 'wp_restore_post_revision' ), 10 );
 		remove_filter( '_wp_post_revision_fields', array( $this, 'wp_post_revision_fields' ) );
 		remove_action( 'xmlrpc_call', array( $this, 'xmlrpc_actions' ) );
+		remove_filter( 'xmlrpc_methods', array( $this, 'xmlrpc_methods' ) );
 		remove_filter( 'content_save_pre', array( $this, 'preserve_code_blocks' ), 1 );
 	}
 
@@ -459,14 +459,7 @@ class WPCom_Markdown {
 	 * @return string          Swapped content
 	 */
 	public function edit_post_content( $content, $id ) {
-		if ( $this->is_markdown( $id ) ) {
-			$post = get_post( $id );
-			if ( $post && ! empty( $post->post_content_filtered ) ) {
-				$post = $this->swap_for_editing( $post );
-				return $post->post_content;
-			}
-		}
-		return $content;
+		return $this->get_markdown_for_editing( $id ) ?? $content;
 	}
 
 	/**
@@ -788,60 +781,96 @@ jQuery( function() {
 				add_action( 'parse_query', array( $this, 'make_filterable' ), 10, 1 );
 				break;
 			case 'wp.getPost':
-				$this->prime_post_cache();
+				add_filter( 'xmlrpc_prepare_post', array( $this, 'xmlrpc_prepare_post' ), 10, 2 );
+				break;
+			case 'wp.getPage':
+				add_filter( 'xmlrpc_prepare_page', array( $this, 'xmlrpc_prepare_page' ), 10, 2 );
 				break;
 		}
 	}
 
 	/**
-	 * Function metaWeblog.getPost and wp.getPage fire xmlrpc_call action *after* get_post() is called.
-	 * So, we have to detect those methods and prime the post cache early.
+	 * Route metaWeblog.getPost through mw_get_post(), since core builds its response without a filter.
 	 *
-	 * @return null
+	 * @param array $methods XML-RPC methods, keyed by method name.
+	 * @return array
 	 */
-	protected function check_for_early_methods() {
-		$raw_post_data = file_get_contents( 'php://input' );
-		if ( ! str_contains( $raw_post_data, 'metaWeblog.getPost' )
-			&& ! str_contains( $raw_post_data, 'wp.getPage' ) ) {
-			return;
+	public function xmlrpc_methods( $methods ) {
+		if ( isset( $methods['metaWeblog.getPost'] ) && 'this:mw_getPost' === $methods['metaWeblog.getPost'] ) {
+			$methods['metaWeblog.getPost'] = array( $this, 'mw_get_post' );
 		}
-		include_once ABSPATH . WPINC . '/class-IXR.php';
-		$message = new IXR_Message( $raw_post_data );
-		$message->parse();
-		$post_id_position = 'metaWeblog.getPost' === $message->methodName ? 0 : 1; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-		$this->prime_post_cache( $message->params[ $post_id_position ] ?? false );
+		return $methods;
 	}
 
 	/**
-	 * Prime the post cache with swapped post_content. This is a sneaky way of getting around
-	 * the fact that there are no good hooks to call on the *.getPost xmlrpc methods.
+	 * Run core's metaWeblog.getPost, then put the Markdown source in the response.
 	 *
-	 * @param bool $post_id - the post ID that we're priming.
+	 * @param array $args Method arguments: post ID, username, password.
+	 * @return array|IXR_Error
 	 */
-	private function prime_post_cache( $post_id = false ) {
+	public function mw_get_post( $args ) {
 		global $wp_xmlrpc_server;
-		if ( ! $post_id ) {
-			if ( isset( $wp_xmlrpc_server->message->params[3] ) ) {
-				$post_id = $wp_xmlrpc_server->message->params[3];
-			} else {
-				return; // Exit early if we can't get a valid post_id
+		$server   = $wp_xmlrpc_server instanceof wp_xmlrpc_server ? $wp_xmlrpc_server : new wp_xmlrpc_server();
+		$response = $server->mw_getPost( $args );
+		if ( is_array( $response ) ) {
+			$markdown = $this->get_markdown_for_editing( (int) $args[0] );
+			if ( null !== $markdown ) {
+				$extended                 = get_extended( $markdown );
+				$response['description']  = $extended['main'];
+				$response['mt_text_more'] = $extended['extended'];
+				$response['wp_more_text'] = $extended['more_text'];
 			}
 		}
+		return $response;
+	}
 
-		// prime the post cache.
-		if ( $this->is_markdown( $post_id ) ) {
-			$post = get_post( $post_id );
-			if ( ! empty( $post->post_content_filtered ) ) {
-				wp_cache_delete( $post->ID, 'posts' );
-				$post = $this->swap_for_editing( $post );
-				wp_cache_add( $post->ID, $post, 'posts' );
-				$this->posts_to_uncache[] = $post_id;
-			}
+	/**
+	 * Put the Markdown source in a wp.getPost response.
+	 *
+	 * @param array $_post Prepared post data.
+	 * @param array $post  The post, as an array.
+	 * @return array
+	 */
+	public function xmlrpc_prepare_post( $_post, $post ) {
+		$markdown = isset( $_post['post_content'] ) ? $this->get_markdown_for_editing( (int) $post['ID'] ) : null;
+		if ( null !== $markdown ) {
+			$_post['post_content'] = $markdown;
 		}
-		// uncache munged posts if using a persistent object cache.
-		if ( wp_using_ext_object_cache() ) {
-			add_action( 'shutdown', array( $this, 'uncache_munged_posts' ) );
+		return $_post;
+	}
+
+	/**
+	 * Put the Markdown source in a wp.getPage response.
+	 *
+	 * @param array   $_page Prepared page data.
+	 * @param WP_Post $page  The page.
+	 * @return array
+	 */
+	public function xmlrpc_prepare_page( $_page, $page ) {
+		$markdown = $this->get_markdown_for_editing( (int) $page->ID );
+		if ( null !== $markdown ) {
+			$extended             = get_extended( $markdown );
+			$_page['description'] = $extended['main'];
+			$_page['text_more']   = $extended['extended'];
 		}
+		return $_page;
+	}
+
+	/**
+	 * Get a Markdown post's source for editing, without touching the shared post cache.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string|null The Markdown source, or null when the post has none.
+	 */
+	private function get_markdown_for_editing( $post_id ) {
+		if ( ! $this->is_markdown( $post_id ) ) {
+			return null;
+		}
+		$post = get_post( $post_id );
+		if ( ! $post || empty( $post->post_content_filtered ) ) {
+			return null;
+		}
+		return $this->swap_for_editing( clone $post )->post_content;
 	}
 
 	/**
@@ -862,11 +891,12 @@ jQuery( function() {
 	}
 
 	/**
-	 * We munge the post cache to serve proper markdown content to XML-RPC clients.
-	 * Uncache these after the XML-RPC session ends.
+	 * Formerly removed Markdown posts that XML-RPC requests had put in the post cache.
+	 *
+	 * @deprecated $$next-version$$ The post cache is no longer changed for XML-RPC requests.
 	 */
 	public function uncache_munged_posts() {
-		// $this context gets lost in testing sometimes. Weird.
+		_deprecated_function( __METHOD__, 'jetpack-$$next-version$$' );
 		foreach ( self::get_instance()->posts_to_uncache as $post_id ) {
 			wp_cache_delete( $post_id, 'posts' );
 		}

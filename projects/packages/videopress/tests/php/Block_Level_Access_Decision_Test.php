@@ -48,6 +48,7 @@ class Block_Level_Access_Decision_Test extends BaseTestCase {
 		unset( $GLOBALS['__vp_paywall_received'], $GLOBALS['__vp_paywall_held_plans'], $GLOBALS['__vp_block_gate_received'] );
 		unset( $_COOKIE[ 'wp-postpass_' . COOKIEHASH ] );
 		wp_set_current_user( 0 );
+		$GLOBALS['wp_query'] = $GLOBALS['wp_the_query'];
 		\WorDBless\Posts::init()->clear_all_posts();
 		\WorDBless\Options::init()->clear_options();
 	}
@@ -350,6 +351,64 @@ class Block_Level_Access_Decision_Test extends BaseTestCase {
 			)
 		);
 		wp_set_current_user( $user_id );
+	}
+
+	/**
+	 * A video a paywalled Latest Videos Playlist picked at render time needs the paywall's plan.
+	 *
+	 * @dataProvider provider_latest_videos_plan_holding
+	 *
+	 * @param int[] $held_plans Plans the subscriber holds.
+	 * @param bool  $expected   Whether playback is authorized.
+	 */
+	#[DataProvider( 'provider_latest_videos_plan_holding' )]
+	public function test_gate_applies_to_videos_picked_by_a_paywalled_latest_videos_playlist( $held_plans, $expected ) {
+		$guid    = 'dEcIsN20';
+		$post_id = (int) wp_insert_post(
+			array(
+				'post_title'   => 'Paywalled latest videos',
+				'post_content' => '<!-- wp:premium-content/container {"selectedPlanIds":[222]} -->'
+					. '<!-- wp:premium-content/subscriber-view -->'
+					. '<!-- wp:videopress/latest-videos-playlist {"count":1,"orderBy":"oldest"} /-->'
+					. '<!-- /wp:premium-content/subscriber-view -->'
+					. '<!-- /wp:premium-content/container -->',
+				'post_status'  => 'publish',
+			)
+		);
+		$this->create_private_videopress_attachment( $guid );
+		// What the playlist's render records for the video it picked, on the post's own page.
+		$this->serve( $post_id );
+		Access_Control::ensure_post_guids_cached( $post_id, $guid );
+		$this->assertContains( $guid, Access_Control::build_and_cache_post_guids( $post_id ) );
+		$this->set_current_user_role( 'subscriber' );
+
+		$GLOBALS['__vp_paywall_held_plans'] = $held_plans;
+
+		$this->assertSame( $expected, Access_Control::instance()->is_current_user_authed_for_video( $guid, $post_id, 0 ) );
+	}
+
+	/**
+	 * Make the current request a singular view of $post_id, the only page whose renders record GUIDs for it.
+	 *
+	 * @param int $post_id The post being served.
+	 */
+	private function serve( $post_id ) {
+		$GLOBALS['wp_query']                    = new \WP_Query();
+		$GLOBALS['wp_query']->is_singular       = true;
+		$GLOBALS['wp_query']->queried_object    = get_post( $post_id );
+		$GLOBALS['wp_query']->queried_object_id = $post_id;
+	}
+
+	/**
+	 * Plans held by the subscriber, and whether the paywall admits them.
+	 *
+	 * @return array<string, array{int[], bool}>
+	 */
+	public static function provider_latest_videos_plan_holding() {
+		return array(
+			'without the plan' => array( array(), false ),
+			'with the plan'    => array( array( 222 ), true ),
+		);
 	}
 
 	/**

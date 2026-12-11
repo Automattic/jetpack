@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Playground imports: Keep the permalink structure of the imported site, so its post links work.

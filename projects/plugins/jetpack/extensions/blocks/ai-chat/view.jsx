@@ -29,21 +29,15 @@ const AiChat = ( {
 };
 
 domReady( function () {
-	const container = document.querySelector( '#jetpack-ai-chat' );
-	const askButtonLabel = container.getAttribute( 'data-ask-button-label' );
-	const placeholder = container.getAttribute( 'data-placeholder' );
-	const blogId = container.getAttribute( 'data-blog-id' );
-	const blogType = container.getAttribute( 'data-blog-type' );
-	const root = createRoot( container );
-	root.render(
-		<AiChat
-			askButtonLabel={ askButtonLabel }
-			blogId={ blogId }
-			blogType={ blogType }
-			placeholder={ placeholder }
-			showCopy={ !! parseInt( container.getAttribute( 'data-show-copy' ) ) }
-			showFeedback={ !! parseInt( container.getAttribute( 'data-show-feedback' ) ) }
-			showSources={ !! parseInt( container.getAttribute( 'data-show-sources' ) ) }
-		/>
-	);
+	const instances = window.Jetpack_AIChatBlockInstances;
+	// Without the inline script, the global can resolve to a page element of the same id.
+	if ( ! instances || Object.getPrototypeOf( instances ) !== Object.prototype ) {
+		return;
+	}
+	Object.entries( instances ).forEach( ( [ containerId, config ] ) => {
+		const container = document.getElementById( containerId );
+		if ( container ) {
+			createRoot( container ).render( <AiChat { ...config } /> );
+		}
+	} );
 } );

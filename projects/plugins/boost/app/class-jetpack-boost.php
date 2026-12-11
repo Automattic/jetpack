@@ -44,6 +44,7 @@ use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Page_Cache;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Page_Cache_Setup;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Settings;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Utils;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Storage\File_Storage;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\List_Cornerstone_Pages;
 use Automattic\Jetpack_Boost\REST_API\Endpoints\List_LCP_Analysis;
@@ -217,14 +218,9 @@ class Jetpack_Boost {
 			( new Cache_Preload() )->schedule_cornerstone_cronjob();
 		}
 
-		$home_url  = home_url();
-		$home_host = wp_parse_url( $home_url, PHP_URL_HOST );
-		if ( is_string( $home_host ) ) {
-			$home_port = wp_parse_url( $home_url, PHP_URL_PORT );
-			if ( is_int( $home_port ) ) {
-				$home_host .= ':' . $home_port;
-			}
-			( new Boost_Cache( new File_Storage( strtolower( $home_host ) ) ) )->delete_recursive( $home_url );
+		$home_host = Boost_Cache_Utils::get_home_host();
+		if ( false !== $home_host ) {
+			( new Boost_Cache( new File_Storage( $home_host ) ) )->delete_recursive( home_url() );
 		}
 
 		// Setup a cleanup job
