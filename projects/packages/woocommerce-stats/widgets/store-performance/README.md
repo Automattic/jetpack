@@ -48,6 +48,22 @@ Whenever the module is ready. The widget reads the list again each time the filt
 
 A metric registered later shows on every widget until the user unticks it: the `hiddenMetrics` attribute stores what was switched off, not what was picked.
 
+## What a tab shows
+
+Each metric reads its own report, so its tab follows that report alone.
+
+| The metric's report                       | What shows                                                                  |
+| ----------------------------------------- | --------------------------------------------------------------------------- |
+| Answers                                   | The value on the tab, and the series in the chart area.                     |
+| Is refused by the site's plan             | A lock on the tab, and in the chart area the reason over an Upgrade button. |
+| Fails any other way, with nothing to draw | The widget's error state, in place of the chart and of every tab.           |
+
+A refusal is a report that fails with the `jetpack_stats_requires_plan` error code. Its metric is restricted, not failed: the data exists, and the plan keeps it from the reader for the period asked. The tab stays selectable, the other metrics draw as usual, and the error state never shows for it.
+
+The reason is the sentence `describePlanRefusal()` writes (`src/reports/utils/plan-refusal.ts`). It names the first day the plan covers when the refusal carries `data.earliest_date`.
+
+The widget passes the reason and the button to the chart as the tab's `restricted` field: a `description` and an `action`. `MetricTabsChart` keeps that field for data a rule keeps from the reader, and `unavailable` for data that does not exist.
+
 ## Reference registrant
 
 `packages/store-performance-bookings/` adds Bookings after Orders (`order: 25`): a script module the package enqueues on a store running WooCommerce Bookings, which registers once its translation catalog is in. Its README says what it is written against.
