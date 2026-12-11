@@ -152,12 +152,13 @@ describe( 'TrafficChart inherited Stats v1 choice', () => {
 		expect( setAttributes ).not.toHaveBeenCalled();
 	} );
 
-	it( 'lets a chart type set on the widget win', () => {
+	it( 'lets a chart type set on the widget win, and copies it where Stats v1 keeps it', () => {
 		window.localStorage.setItem( V1_KEY, 'line' );
 
 		render( <TrafficChartRender attributes={ { ...attributes, chartType: 'bar' } } /> );
 
 		expect( drawnChartType() ).toBe( 'bar' );
+		expect( window.localStorage.getItem( V1_KEY ) ).toBe( 'bar' );
 	} );
 
 	it( 'ignores a saved value that is not a chart type', () => {

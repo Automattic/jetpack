@@ -1,4 +1,4 @@
 Significance: patch
 Type: changed
 
-Traffic summary: Let the admin bar's Stats chart follow a chart type switch without a reload.
+Traffic summary: Keep the admin bar's Stats chart in step with the chosen chart type, right away and after a reload.
