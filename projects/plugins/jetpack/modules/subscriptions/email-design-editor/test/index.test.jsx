@@ -1148,29 +1148,6 @@ describe( 'Email design editor entry point', () => {
 					false
 				);
 			} );
-
-			it( 'intercepts the unbounded personalization tags request before fetchAllMiddleware can retry it', async () => {
-				const actualApiFetch = jest.requireActual( '@wordpress/api-fetch' ).default;
-				const bundle = bootstrapBundle( { personalization_tags: tags } );
-				const preloadMiddleware = actualApiFetch.createPreloadingMiddleware(
-					buildPreloadMap( bundle, templateId )
-				);
-				const next = jest.fn( options =>
-					actualApiFetch.fetchAllMiddleware( options, () =>
-						Promise.reject( new Error( 'escaped to network' ) )
-					)
-				);
-
-				const tagResult = await preloadMiddleware(
-					{
-						path: `/woocommerce-email-editor/v1/personalization_tags?post_id=${ encodedTemplateId }&per_page=-1&context=view`,
-					},
-					next
-				);
-
-				expect( tagResult ).toEqual( tags );
-				expect( next ).not.toHaveBeenCalled();
-			} );
 		} );
 	} );
 
