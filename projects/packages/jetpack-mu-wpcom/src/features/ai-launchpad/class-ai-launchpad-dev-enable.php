@@ -201,7 +201,7 @@ class AI_Launchpad_Dev_Enable {
 			$message .= '<li>' . esc_html( $change ) . '</li>';
 		}
 		$message .= sprintf(
-			'</ul><p><a class="button" href="%1$s">%2$s</a> <a href="%3$s">%4$s</a></p>',
+			'</ul><p><a class="button" href="%1$s">%2$s</a> <a class="button" href="%3$s">%4$s</a></p>',
 			esc_url( self::get_confirmed_url() ),
 			esc_html__( 'Confirm', 'jetpack-mu-wpcom' ),
 			esc_url( admin_url( 'index.php' ) ),
