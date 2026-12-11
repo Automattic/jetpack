@@ -101,7 +101,7 @@ export function getWidenScope( selectedStaticFilters = {} ) {
 		const values = Array.isArray( filter.values ) ? filter.values : [];
 		const current =
 			selectedStaticFilters?.[ filter.filter_id ] || filter.selected || values[ 0 ]?.value;
-		if ( current === value ) {
+		if ( current === value || ! values.some( item => item?.value === value ) ) {
 			continue;
 		}
 		return {

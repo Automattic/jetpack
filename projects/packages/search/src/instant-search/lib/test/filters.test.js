@@ -312,6 +312,11 @@ describe( 'getWidenScope', () => {
 		[ 'widen_scope has no label', { ...groupFilter, widen_scope: { value: '__NO_GROUP__' } }, {} ],
 		[ 'the wider value is already selected', groupFilter, { group_id: '__NO_GROUP__' } ],
 		[ 'the wider value is the default', { ...groupFilter, selected: '__NO_GROUP__' }, {} ],
+		[
+			'the wider value is not one of the filter values',
+			{ ...groupFilter, widen_scope: { value: 'other', label: 'Search everywhere' } },
+			{},
+		],
 	] )( 'returns null when %s', ( _, filter, selected ) => {
 		window[ SERVER_OBJECT_NAME ] = { staticFilters: [ filter ] };
 		expect( getWidenScope( selected ) ).toBeNull();

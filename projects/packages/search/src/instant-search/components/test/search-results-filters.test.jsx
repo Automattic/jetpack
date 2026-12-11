@@ -126,8 +126,6 @@ describe( 'widen-scope empty state', () => {
 			/>
 		);
 
-		expect(
-			screen.queryByRole( 'button', { name: 'Search everywhere' } )
-		).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Search everywhere' } ) ).not.toBeInTheDocument();
 	} );
 } );
