@@ -156,8 +156,9 @@ class Api_Proxy_Controller extends WP_REST_Controller {
 	 *  - Cover it with a row in `data_endpoint_matrix()` (capability / writable / WPCOM path).
 	 *  - NOTE: this is for transparent WPCOM forwards only. Endpoints needing local processing
 	 *    (DB reads, the Notices class, …) are NOT proxied — they get their own routes outside
-	 *    `proxy/`; do not add them here. `inject_user_email` and `redact` are the exceptions, and
-	 *    stay the only ones: a rewrite that cannot be expressed on this table belongs in its own route.
+	 *    `proxy/`; do not add them here. `inject_user_email`, `redact` and the hidden-post filter on
+	 *    `stats/` replies are the exceptions, and stay the only ones: a rewrite that cannot be
+	 *    expressed on this table belongs in its own route.
 	 *
 	 * @var array<string, array<string, mixed>>
 	 */
