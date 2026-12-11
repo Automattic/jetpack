@@ -2323,8 +2323,8 @@ class Write_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Test that unclosed tags and trailing incomplete comments are balanced
-	 * and cleaned by wpcom_write_sanitize_editor_content().
+	 * Test that unclosed tags are balanced and trailing unterminated comment
+	 * openers are dropped (unlike complete video-placeholder comments).
 	 */
 	public function test_sanitize_editor_content_balances_unclosed_tags_and_incomplete_comments() {
 		$sanitized = wpcom_write_sanitize_editor_content( '<div><p>open text<!-- trailing incomplete comment' );

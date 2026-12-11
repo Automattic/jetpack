@@ -1,4 +1,4 @@
 Significance: patch
 Type: security
 
-Write: Balance rendered post markup, strip Interactivity API directives from post content, and verify trusted control events on editor actions.
+Write: Prevent malformed post markup from triggering editor actions.

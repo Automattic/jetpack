@@ -8,7 +8,7 @@
 /* eslint-disable @wordpress/no-global-get-selection -- Write serves a full page, not an iframe or shadow DOM. */
 
 // eslint-disable-next-line import/no-unresolved -- Provided by WordPress at runtime via wp_register_script_module.
-import { store, getElement } from '@wordpress/interactivity';
+import * as interactivity from '@wordpress/interactivity';
 /* eslint-disable import/no-unresolved -- wpcom-write/* modules are provided by WordPress at runtime via wp_register_script_module. */
 import {
 	IMAGE_SIZE_SLUGS,
@@ -42,6 +42,18 @@ import {
 } from 'wpcom-write/text-helpers';
 import { createUndoHistory } from 'wpcom-write/undo-history';
 /* eslint-enable import/no-unresolved */
+
+const { store, getElement } = interactivity;
+const withSyncEvent =
+	interactivity.withSyncEvent ||
+	( cb =>
+		( ...args ) =>
+			cb( ...args ) );
+
+// Module-private token for verified internal calls (autosave timer, trusted
+// keyboard shortcuts, and already-guarded action delegation). Unreachable from
+// Interactivity API directives or DOM events.
+const TRUSTED_INTERNAL = Symbol( 'wpcom-write-internal' );
 
 // Translated strings passed from PHP via wp_print_inline_script_tag.
 const i18n = window.wpcomWriteStrings || {};
@@ -1590,7 +1602,7 @@ function convertToBlocks( html ) {
 			// comment attributes (see serializeAttributes in @wordpress/blocks).
 			const jsonAttr = Object.keys( attrs ).length
 				? ' ' +
-				  JSON.stringify( attrs )
+					JSON.stringify( attrs )
 						.replaceAll( '\\\\', '\\u005c' )
 						.replaceAll( '--', '\\u002d\\u002d' )
 						.replaceAll( '<', '\\u003c' )
@@ -3730,7 +3742,16 @@ const { state } = store( 'wpcom-write', {
 			}
 		},
 
-		confirmLeave() {
+		confirmLeave: withSyncEvent( event => {
+			if (
+				! isTrustedControlEvent(
+					event,
+					'.bw-leave-modal .bw-leave-actions > button.bw-leave-confirm',
+					'click'
+				)
+			) {
+				return;
+			}
 			if ( state.pendingOpenPost ) {
 				state.pendingOpenPost = false;
 				state.showLeaveConfirm = false;
@@ -3739,9 +3760,9 @@ const { state } = store( 'wpcom-write', {
 			}
 			allowLeave = true;
 			window.location.href = state.backUrl;
-		},
+		} ),
 
-		async saveAndLeave( event ) {
+		saveAndLeave: withSyncEvent( async event => {
 			if (
 				! isTrustedControlEvent(
 					event,
@@ -3774,7 +3795,7 @@ const { state } = store( 'wpcom-write', {
 			}
 			allowLeave = true;
 			window.location.href = state.backUrl;
-		},
+		} ),
 
 		checkFormatting() {
 			// Keep savedRange current so toolbar keyboard activation always has a
@@ -5649,8 +5670,9 @@ const { state } = store( 'wpcom-write', {
 			}
 		},
 
-		async openInBlockEditor( event ) {
+		openInBlockEditor: withSyncEvent( async event => {
 			if (
+				event !== TRUSTED_INTERNAL &&
 				! isTrustedControlEvent(
 					event,
 					'header.bw-topbar .bw-more-menu > button.bw-more-open-block-editor',
@@ -5659,10 +5681,49 @@ const { state } = store( 'wpcom-write', {
 			) {
 				return;
 			}
-			await runOpenInBlockEditor();
-		},
+			state.showMoreMenu = false;
+			if ( isAnon() ) {
+				return;
+			}
 
-		async previewPost( event ) {
+			// New posts need a save to create the underlying post before we
+			// have a URL to navigate to. Surface the same "Please write
+			// something" hint the publish flow shows so the menu doesn't
+			// appear unresponsive on an empty page.
+			if ( ! state.editPostId && ! hasWritableContent() ) {
+				state.message = i18n.pleaseWriteSomething || 'Please write something';
+				setTimeout( () => {
+					state.message = '';
+				}, 2500 );
+				return;
+			}
+
+			// For unpublished posts, silently save the draft first so the
+			// block editor opens with current edits (and to create the post
+			// if it's new). For published posts, hand off to the block
+			// editor without auto-saving — we don't want to silently push
+			// unsaved Write edits live.
+			if ( state.postStatus !== 'publish' && ( isDirty() || ! state.editPostId ) ) {
+				await savePost( 'draft', true );
+			}
+			if ( ! state.editPostId ) {
+				// Save failed for some other reason — abort.
+				return;
+			}
+
+			// Prefer the SSR-seeded URL; fall back to building it for posts
+			// created in this session (no SSR-seeded URL yet).
+			const url =
+				state.blockEditorUrl ||
+				state.adminUrl +
+					'post.php?post=' +
+					state.editPostId +
+					'&action=edit&classic-editor__forget';
+			allowLeave = true;
+			window.location.href = url;
+		} ),
+
+		previewPost: withSyncEvent( async event => {
 			if (
 				! isTrustedControlEvent(
 					event,
@@ -5701,7 +5762,7 @@ const { state } = store( 'wpcom-write', {
 			// this session, build the draft preview URL from state.homeUrl.
 			const url = state.previewUrl || state.homeUrl + '?p=' + state.editPostId + '&preview=true';
 			window.open( url, '_blank', 'noopener,noreferrer' );
-		},
+		} ),
 
 		// --- Post picker ---
 
@@ -5736,7 +5797,7 @@ const { state } = store( 'wpcom-write', {
 			if ( toggle ) toggle.focus();
 		},
 
-		openPickedPost( event ) {
+		openPickedPost: withSyncEvent( event => {
 			if (
 				! isTrustedControlEvent(
 					event,
@@ -5757,14 +5818,15 @@ const { state } = store( 'wpcom-write', {
 				allowLeave = true;
 				window.location.href = state.writeUrl + '&post=' + postId;
 			}
-		},
+		} ),
 
 		updatePostPickerUrl( event ) {
 			state.postPickerUrl = event.target.value;
 		},
 
-		async submitPostPickerUrl( event ) {
+		submitPostPickerUrl: withSyncEvent( async event => {
 			if (
+				event !== TRUSTED_INTERNAL &&
 				! isTrustedControlEvent(
 					event,
 					'.bw-postpicker-modal .bw-postpicker-input-row > button.bw-postpicker-go',
@@ -5773,10 +5835,79 @@ const { state } = store( 'wpcom-write', {
 			) {
 				return;
 			}
-			await runSubmitPostPickerUrl();
-		},
+			const input = state.postPickerUrl.trim();
+			if ( ! input ) return;
 
-		handlePostPickerInputKeyDown( event ) {
+			const numericId = parsePostId( input );
+			if ( window.wpcomTracksRecordEvent ) {
+				window.wpcomTracksRecordEvent( 'wpcom_write_post_picker_go', {
+					input_type: numericId ? 'numeric_id' : 'url',
+					source: 'url_input',
+				} );
+			}
+
+			if ( numericId ) {
+				// Validate the post exists and is editable before navigating.
+				try {
+					await window.wp.apiFetch( {
+						path: state.postsPath + '/' + numericId + '?context=edit&_fields=id',
+						method: 'GET',
+					} );
+				} catch ( err ) {
+					const status = err?.data?.status;
+					if ( status === 403 ) {
+						state.openPostError =
+							i18n.postNoPermission || "You don't have permission to edit this post.";
+					} else {
+						state.openPostError =
+							i18n.postNotFound || 'Post not found. Check the URL or ID and try again.';
+					}
+					return;
+				}
+				allowLeave = true;
+				window.location.href = state.writeUrl + '&post=' + numericId;
+			} else {
+				// Reject input that isn't URL-shaped before hitting the server.
+				const normalized = /^https?:\/\//i.test( input ) ? input : 'https://' + input;
+				let parsed;
+				try {
+					parsed = new URL( normalized );
+				} catch {
+					state.openPostError =
+						i18n.postNotFound || 'Post not found. Check the URL or ID and try again.';
+					return;
+				}
+				if ( ! parsed.hostname.includes( '.' ) ) {
+					state.openPostError =
+						i18n.postNotFound || 'Post not found. Check the URL or ID and try again.';
+					return;
+				}
+
+				// If the pasted URL is same-site and contains a numeric ?p= or
+				// ?post= param, navigate directly with &post=<id> instead of
+				// passing the full URL through &url=. This avoids carrying
+				// unrelated params (preview nonces, tracking params, etc.) into
+				// the address bar and server logs.
+				const homeHost = new URL( state.homeUrl ).hostname;
+				if ( parsed.hostname === homeHost ) {
+					const qp = parsed.searchParams.get( 'p' ) || parsed.searchParams.get( 'post' );
+					const extractedId = qp ? parseInt( qp, 10 ) : 0;
+					if ( extractedId > 0 ) {
+						allowLeave = true;
+						window.location.href = state.writeUrl + '&post=' + extractedId;
+						return;
+					}
+				}
+
+				// Pretty permalinks and other URL shapes: delegate resolution
+				// to PHP's url_to_postid(). Server-side checks the host against
+				// home_url() and enforces edit_post capability.
+				allowLeave = true;
+				window.location.href = state.writeUrl + '&url=' + encodeURIComponent( normalized );
+			}
+		} ),
+
+		handlePostPickerInputKeyDown: withSyncEvent( event => {
 			if ( event.key === 'Enter' ) {
 				if (
 					! isTrustedControlEvent(
@@ -5788,9 +5919,10 @@ const { state } = store( 'wpcom-write', {
 					return;
 				}
 				event.preventDefault();
-				runSubmitPostPickerUrl();
+				const { actions: a } = store( 'wpcom-write' );
+				a.submitPostPickerUrl( TRUSTED_INTERNAL );
 			}
-		},
+		} ),
 
 		handlePostPickerOverlayClick( event ) {
 			if ( event.button !== 0 || event.target !== event.currentTarget ) return;
@@ -5909,8 +6041,9 @@ const { state } = store( 'wpcom-write', {
 			}
 		},
 
-		async publish( event ) {
+		publish: withSyncEvent( async event => {
 			if (
+				event !== TRUSTED_INTERNAL &&
 				! isTrustedControlEvent(
 					event,
 					'header.bw-topbar .bw-topbar-actions > button.bw-btn-publish',
@@ -5919,11 +6052,68 @@ const { state } = store( 'wpcom-write', {
 			) {
 				return;
 			}
-			await runPublish();
-		},
+			if ( isAnon() ) {
+				// Nothing to hand off to signup yet — block the empty publish the
+				// same way the authenticated path does in performSave(), so an anon
+				// visitor can't wall themselves into signup with a blank draft.
+				if ( ! hasWritableContent() ) {
+					state.message = i18n.pleaseWriteSomething || 'Please write something';
+					setTimeout( () => {
+						state.message = '';
+					}, 2500 );
+					return;
+				}
 
-		async saveDraft( event ) {
+				// The publish-intent event — the moment an anon visitor hits the
+				// signup wall. Captured before navigating away so it isn't lost to
+				// the handoff. word_count / draft_size_bytes size the draft; the
+				// server open event and this share the tk_ai identity for stitching.
+				const contentEl = getContent();
+				const rawHtml = contentEl ? contentEl.innerHTML : '';
+				const plainText = contentEl ? contentEl.textContent || '' : '';
+				const words = plainText.trim() ? plainText.trim().split( /\s+/ ).length : 0;
+				const draftContent = rawHtml ? convertToBlocks( rawHtml ) : '';
+
+				// Flush the latest draft snapshot before navigating — autosave is
+				// on a 30s tick, and a fast typer-then-clicker would otherwise
+				// hand off stale (or no) content to the signup flow.
+				captureAnonSnapshot();
+
+				// Suppress the dirty-state leave prompt the way every other
+				// internal navigation in this file does (cf. openInBlockEditor).
+				allowLeave = true;
+
+				// Record publish-intent and let the pixel dispatch before the
+				// redirect. wpcom Tracks beacons via `new Image()`, whose in-flight
+				// GET the browser cancels on unload — so a synchronous navigate
+				// would drop this event. The wait is bounded (and skipped entirely
+				// when Tracks isn't loaded) so the handoff is never stalled.
+				const anonSource = getAnonSource();
+				await recordTracksEventBeforeUnload( 'wpcom_write_editor_anon_publish_click', {
+					word_count: words,
+					time_to_publish_ms: Date.now() - ANON_EDITOR_OPENED_AT,
+					draft_size_bytes:
+						typeof Blob !== 'undefined' ? new Blob( [ draftContent ] ).size : draftContent.length,
+					...( anonSource ? { source: anonSource } : {} ),
+				} );
+
+				// Anon visitors hand off to the signup flow, which reads the draft
+				// from localStorage and publishes after signup completes. Forward
+				// `source` so the funnel stays attributable across the signup hop
+				// (the flow itself must read it for this to reach its Tracks events).
+				window.location.assign(
+					anonSource
+						? `https://wordpress.com/setup/write-on?source=${ encodeURIComponent( anonSource ) }`
+						: 'https://wordpress.com/setup/write-on'
+				);
+				return;
+			}
+			await savePost( 'publish' );
+		} ),
+
+		saveDraft: withSyncEvent( async event => {
 			if (
+				event !== TRUSTED_INTERNAL &&
 				! isTrustedControlEvent(
 					event,
 					'header.bw-topbar .bw-topbar-actions > button.bw-btn-draft',
@@ -5932,10 +6122,17 @@ const { state } = store( 'wpcom-write', {
 			) {
 				return;
 			}
-			await runSaveDraft();
-		},
+			if ( isAnon() ) {
+				// Anon persists to localStorage on every autosave tick; an
+				// explicit "save draft" maps to the same operation.
+				captureAnonSnapshot();
+				lastSavedSnapshot = getContentSnapshot();
+				return;
+			}
+			await savePost( 'draft' );
+		} ),
 
-		async saveDraftFromMenu( event ) {
+		saveDraftFromMenu: withSyncEvent( async event => {
 			if (
 				! isTrustedControlEvent(
 					event,
@@ -5946,13 +6143,62 @@ const { state } = store( 'wpcom-write', {
 				return;
 			}
 			state.showMoreMenu = false;
-			await runSaveDraft();
+			if ( isAnon() ) {
+				captureAnonSnapshot();
+				lastSavedSnapshot = getContentSnapshot();
+				return;
+			}
+			await savePost( 'draft' );
+		} ),
+
+		/**
+		 * Perform a periodic autosave if the editor is dirty.
+		 *
+		 * @param {symbol} callerToken - Internal token passed by the autosave timer.
+		 */
+		async autosave( callerToken ) {
+			if ( callerToken !== TRUSTED_INTERNAL ) {
+				return;
+			}
+			// Skip autosave for published posts — partial edits should not go live silently.
+			// Users can still save manually via the unsaved-changes modal.
+			if (
+				state.unsupportedWarning ||
+				! isDirty() ||
+				state.isSaving ||
+				state.isPublished ||
+				state.postStatus === 'publish'
+			) {
+				return;
+			}
+
+			// Require at least a title or content before autosaving.
+			const contentEl = getContent();
+			const hasContent = state.title.trim() || ( contentEl && contentEl.textContent.trim() );
+			if ( ! hasContent ) {
+				return;
+			}
+
+			if ( isAnon() ) {
+				// Anon visitors have no server post; snapshot the editable HTML
+				// to localStorage so a refresh can rehydrate via the recovery banner.
+				captureAnonSnapshot();
+				lastSavedSnapshot = getContentSnapshot();
+				return;
+			}
+
+			await savePost( 'draft', true );
 		},
 
 		/**
 		 * Resume editing an autosaved draft.
 		 */
-		resumeDraft() {
+		resumeDraft: withSyncEvent( event => {
+			if (
+				! isTrustedControlEvent( event, '.bw-recovery-banner > button.bw-recovery-btn', 'click' )
+			) {
+				return;
+			}
 			if ( isAnon() ) {
 				// Anon snapshot is a JSON blob, not a server post id — hydrate the
 				// editor in place rather than navigating.
@@ -5988,7 +6234,7 @@ const { state } = store( 'wpcom-write', {
 				localStorage.removeItem( AUTOSAVE_STORAGE_KEY );
 				window.location.href = state.writeUrl + '&post=' + draftId;
 			}
-		},
+		} ),
 
 		/**
 		 * Dismiss the recovery banner and discard the autosaved draft reference.
@@ -6038,8 +6284,9 @@ const { state } = store( 'wpcom-write', {
 		 * answer that arrives anyway. The kebab's openInBlockEditor() is exempt
 		 * — a per-post escape hatch, not a choice of editor.
 		 */
-		switchToBlockEditor( event ) {
+		switchToBlockEditor: withSyncEvent( event => {
 			if (
+				event !== TRUSTED_INTERNAL &&
 				! isTrustedControlEvent(
 					event,
 					'header.bw-topbar .bw-help-popover button.bw-help-note-button',
@@ -6048,18 +6295,32 @@ const { state } = store( 'wpcom-write', {
 			) {
 				return;
 			}
-			runSwitchToBlockEditor();
-		},
+			if ( isAnon() ) {
+				return;
+			}
+			markBlockEditorPreferred();
+			state.showHelp = false;
+			if ( ! state.editPostId && ! hasWritableContent() ) {
+				allowLeave = true;
+				window.location.href =
+					state.adminUrl +
+					'post-new.php' +
+					( state.answerPromptId
+						? '?answer_prompt=' + encodeURIComponent( state.answerPromptId )
+						: '' );
+				return;
+			}
+			const { actions: a } = store( 'wpcom-write' );
+			a.openInBlockEditor( TRUSTED_INTERNAL );
+		} ),
 
 		/**
 		 * Dismiss the note by leaving for the block editor.
 		 *
-		 * Lets the pixel dispatch first: runSwitchToBlockEditor() navigates
+		 * Lets the pixel dispatch first: switchToBlockEditor() navigates
 		 * synchronously on an untouched new post, which is the common case here.
-		 *
-		 * @param {Event} event - Click event from the note's Block editor button.
 		 */
-		async openInBlockEditorFromNote( event ) {
+		openInBlockEditorFromNote: withSyncEvent( async event => {
 			if (
 				! isTrustedControlEvent(
 					event,
@@ -6074,8 +6335,9 @@ const { state } = store( 'wpcom-write', {
 				action: 'block_editor',
 				source: state.source || '',
 			} );
-			runSwitchToBlockEditor();
-		},
+			const { actions: a } = store( 'wpcom-write' );
+			a.switchToBlockEditor( TRUSTED_INTERNAL );
+		} ),
 
 		handleEditorNoteKeyDown( event ) {
 			if ( event.key === 'Escape' ) {
@@ -6086,7 +6348,17 @@ const { state } = store( 'wpcom-write', {
 		},
 
 		// --- Unsupported content warning ---
-		goBack() {
+		goBack: withSyncEvent( event => {
+			if (
+				event !== TRUSTED_INTERNAL &&
+				! isTrustedControlEvent(
+					event,
+					'.bw-unsupported-modal .bw-unsupported-actions > button.bw-unsupported-back',
+					'click'
+				)
+			) {
+				return;
+			}
 			const sameOrigin =
 				document.referrer && new URL( document.referrer ).origin === window.location.origin;
 			if ( sameOrigin && window.history.length > 1 ) {
@@ -6094,19 +6366,31 @@ const { state } = store( 'wpcom-write', {
 			} else {
 				window.location.href = state.adminUrl + 'edit.php';
 			}
-		},
+		} ),
 
-		openEditor() {
+		openEditor: withSyncEvent( event => {
+			if (
+				! isTrustedControlEvent(
+					event,
+					'.bw-unsupported-modal .bw-unsupported-actions > button.bw-unsupported-open-editor',
+					'click'
+				)
+			) {
+				return;
+			}
 			if ( state.editorUrl ) {
 				window.location.href = state.editorUrl;
 			}
-		},
+		} ),
 
-		handleUnsupportedKeyDown( event ) {
+		handleUnsupportedKeyDown: withSyncEvent( event => {
 			if ( event.key === 'Escape' ) {
+				if ( ! isTrustedControlEvent( event, '.bw-unsupported-overlay', 'keydown' ) ) {
+					return;
+				}
 				event.preventDefault();
 				const { actions } = store( 'wpcom-write' );
-				actions.goBack();
+				actions.goBack( TRUSTED_INTERNAL );
 				return;
 			}
 
@@ -6127,7 +6411,7 @@ const { state } = store( 'wpcom-write', {
 					first.focus();
 				}
 			}
-		},
+		} ),
 	},
 } );
 
@@ -6149,263 +6433,6 @@ function showPostPickerModal() {
 		const urlInput = document.getElementById( 'bw-postpicker-url-input' );
 		( firstItem || urlInput )?.focus();
 	} );
-}
-
-/**
- * Publish or update the current post (or hand off to signup for anonymous visitors).
- * Kept module-private so Interactivity API directives can only reach it via
- * trusted control events on actions.publish or the trusted Ctrl/Cmd+S listener.
- */
-async function runPublish() {
-	if ( isAnon() ) {
-		// Nothing to hand off to signup yet — block the empty publish the
-		// same way the authenticated path does in performSave(), so an anon
-		// visitor can't wall themselves into signup with a blank draft.
-		if ( ! hasWritableContent() ) {
-			state.message = i18n.pleaseWriteSomething || 'Please write something';
-			setTimeout( () => {
-				state.message = '';
-			}, 2500 );
-			return;
-		}
-
-		// The publish-intent event — the moment an anon visitor hits the
-		// signup wall. Captured before navigating away so it isn't lost to
-		// the handoff. word_count / draft_size_bytes size the draft; the
-		// server open event and this share the tk_ai identity for stitching.
-		const contentEl = getContent();
-		const rawHtml = contentEl ? contentEl.innerHTML : '';
-		const plainText = contentEl ? contentEl.textContent || '' : '';
-		const words = plainText.trim() ? plainText.trim().split( /\s+/ ).length : 0;
-		const draftContent = rawHtml ? convertToBlocks( rawHtml ) : '';
-
-		// Flush the latest draft snapshot before navigating — autosave is
-		// on a 30s tick, and a fast typer-then-clicker would otherwise
-		// hand off stale (or no) content to the signup flow.
-		captureAnonSnapshot();
-
-		// Suppress the dirty-state leave prompt the way every other
-		// internal navigation in this file does (cf. runOpenInBlockEditor).
-		allowLeave = true;
-
-		// Record publish-intent and let the pixel dispatch before the
-		// redirect. wpcom Tracks beacons via `new Image()`, whose in-flight
-		// GET the browser cancels on unload — so a synchronous navigate
-		// would drop this event. The wait is bounded (and skipped entirely
-		// when Tracks isn't loaded) so the handoff is never stalled.
-		const anonSource = getAnonSource();
-		await recordTracksEventBeforeUnload( 'wpcom_write_editor_anon_publish_click', {
-			word_count: words,
-			time_to_publish_ms: Date.now() - ANON_EDITOR_OPENED_AT,
-			draft_size_bytes:
-				typeof Blob !== 'undefined' ? new Blob( [ draftContent ] ).size : draftContent.length,
-			...( anonSource ? { source: anonSource } : {} ),
-		} );
-
-		// Anon visitors hand off to the signup flow, which reads the draft
-		// from localStorage and publishes after signup completes. Forward
-		// `source` so the funnel stays attributable across the signup hop
-		// (the flow itself must read it for this to reach its Tracks events).
-		window.location.assign(
-			anonSource
-				? `https://wordpress.com/setup/write-on?source=${ encodeURIComponent( anonSource ) }`
-				: 'https://wordpress.com/setup/write-on'
-		);
-		return;
-	}
-	await savePost( 'publish' );
-}
-
-/**
- * Save the current post as a draft (or persist the anonymous local snapshot).
- * Kept module-private so directives can only reach it via trusted control events.
- */
-async function runSaveDraft() {
-	if ( isAnon() ) {
-		// Anon persists to localStorage on every autosave tick; an
-		// explicit "save draft" maps to the same operation.
-		captureAnonSnapshot();
-		lastSavedSnapshot = getContentSnapshot();
-		return;
-	}
-	await savePost( 'draft' );
-}
-
-/**
- * Perform a periodic autosave if the editor is dirty.
- * Kept module-private (not exposed on store actions) so only the autosave
- * interval timer can invoke it.
- */
-async function runAutosave() {
-	// Skip autosave for published posts — partial edits should not go live silently.
-	// Users can still save manually via the unsaved-changes modal.
-	if (
-		state.unsupportedWarning ||
-		! isDirty() ||
-		state.isSaving ||
-		state.isPublished ||
-		state.postStatus === 'publish'
-	) {
-		return;
-	}
-
-	// Require at least a title or content before autosaving.
-	const contentEl = getContent();
-	const hasContent = state.title.trim() || ( contentEl && contentEl.textContent.trim() );
-	if ( ! hasContent ) {
-		return;
-	}
-
-	if ( isAnon() ) {
-		// Anon visitors have no server post; snapshot the editable HTML
-		// to localStorage so a refresh can rehydrate via the recovery banner.
-		captureAnonSnapshot();
-		lastSavedSnapshot = getContentSnapshot();
-		return;
-	}
-
-	await savePost( 'draft', true );
-}
-
-/**
- * Save any pending unpublished edits and open the current post in the Block editor.
- */
-async function runOpenInBlockEditor() {
-	state.showMoreMenu = false;
-	if ( isAnon() ) {
-		return;
-	}
-
-	// New posts need a save to create the underlying post before we
-	// have a URL to navigate to. Surface the same "Please write
-	// something" hint the publish flow shows so the menu doesn't
-	// appear unresponsive on an empty page.
-	if ( ! state.editPostId && ! hasWritableContent() ) {
-		state.message = i18n.pleaseWriteSomething || 'Please write something';
-		setTimeout( () => {
-			state.message = '';
-		}, 2500 );
-		return;
-	}
-
-	// For unpublished posts, silently save the draft first so the
-	// block editor opens with current edits (and to create the post
-	// if it's new). For published posts, hand off to the block
-	// editor without auto-saving — we don't want to silently push
-	// unsaved Write edits live.
-	if ( state.postStatus !== 'publish' && ( isDirty() || ! state.editPostId ) ) {
-		await savePost( 'draft', true );
-	}
-	if ( ! state.editPostId ) {
-		// Save failed for some other reason — abort.
-		return;
-	}
-
-	// Prefer the SSR-seeded URL; fall back to building it for posts
-	// created in this session (no SSR-seeded URL yet).
-	const url =
-		state.blockEditorUrl ||
-		state.adminUrl + 'post.php?post=' + state.editPostId + '&action=edit&classic-editor__forget';
-	allowLeave = true;
-	window.location.href = url;
-}
-
-/**
- * Mark Block editor as preferred and navigate out of Write.
- */
-function runSwitchToBlockEditor() {
-	if ( isAnon() ) {
-		return;
-	}
-	markBlockEditorPreferred();
-	state.showHelp = false;
-	if ( ! state.editPostId && ! hasWritableContent() ) {
-		allowLeave = true;
-		window.location.href =
-			state.adminUrl +
-			'post-new.php' +
-			( state.answerPromptId
-				? '?answer_prompt=' + encodeURIComponent( state.answerPromptId )
-				: '' );
-		return;
-	}
-	runOpenInBlockEditor();
-}
-
-/**
- * Validate and navigate to the post ID or URL entered in the post picker modal.
- */
-async function runSubmitPostPickerUrl() {
-	const input = state.postPickerUrl.trim();
-	if ( ! input ) return;
-
-	const numericId = parsePostId( input );
-	if ( window.wpcomTracksRecordEvent ) {
-		window.wpcomTracksRecordEvent( 'wpcom_write_post_picker_go', {
-			input_type: numericId ? 'numeric_id' : 'url',
-			source: 'url_input',
-		} );
-	}
-
-	if ( numericId ) {
-		// Validate the post exists and is editable before navigating.
-		try {
-			await window.wp.apiFetch( {
-				path: state.postsPath + '/' + numericId + '?context=edit&_fields=id',
-				method: 'GET',
-			} );
-		} catch ( err ) {
-			const status = err?.data?.status;
-			if ( status === 403 ) {
-				state.openPostError =
-					i18n.postNoPermission || "You don't have permission to edit this post.";
-			} else {
-				state.openPostError =
-					i18n.postNotFound || 'Post not found. Check the URL or ID and try again.';
-			}
-			return;
-		}
-		allowLeave = true;
-		window.location.href = state.writeUrl + '&post=' + numericId;
-	} else {
-		// Reject input that isn't URL-shaped before hitting the server.
-		const normalized = /^https?:\/\//i.test( input ) ? input : 'https://' + input;
-		let parsed;
-		try {
-			parsed = new URL( normalized );
-		} catch {
-			state.openPostError =
-				i18n.postNotFound || 'Post not found. Check the URL or ID and try again.';
-			return;
-		}
-		if ( ! parsed.hostname.includes( '.' ) ) {
-			state.openPostError =
-				i18n.postNotFound || 'Post not found. Check the URL or ID and try again.';
-			return;
-		}
-
-		// If the pasted URL is same-site and contains a numeric ?p= or
-		// ?post= param, navigate directly with &post=<id> instead of
-		// passing the full URL through &url=. This avoids carrying
-		// unrelated params (preview nonces, tracking params, etc.) into
-		// the address bar and server logs.
-		const homeHost = new URL( state.homeUrl ).hostname;
-		if ( parsed.hostname === homeHost ) {
-			const qp = parsed.searchParams.get( 'p' ) || parsed.searchParams.get( 'post' );
-			const extractedId = qp ? parseInt( qp, 10 ) : 0;
-			if ( extractedId > 0 ) {
-				allowLeave = true;
-				window.location.href = state.writeUrl + '&post=' + extractedId;
-				return;
-			}
-		}
-
-		// Pretty permalinks and other URL shapes: delegate resolution
-		// to PHP's url_to_postid(). Server-side checks the host against
-		// home_url() and enforces edit_post capability.
-		allowLeave = true;
-		window.location.href = state.writeUrl + '&url=' + encodeURIComponent( normalized );
-	}
 }
 
 // --- Save failure telemetry (RSM-4323) ---
@@ -6895,8 +6922,9 @@ const autosaveReady = setInterval( () => {
 	}
 
 	// Start the periodic autosave timer.
+	const { actions } = store( 'wpcom-write' );
 	autosaveTimer = setInterval( () => {
-		runAutosave();
+		actions.autosave( TRUSTED_INTERNAL );
 	}, AUTOSAVE_INTERVAL_MS );
 
 	// Check for a recoverable autosaved draft (only for new posts).
@@ -7029,10 +7057,11 @@ document.addEventListener( 'keydown', event => {
 	}
 
 	event.preventDefault();
+	const { actions } = store( 'wpcom-write' );
 	if ( state.isPublishedPost ) {
-		runPublish();
+		actions.publish( TRUSTED_INTERNAL );
 	} else {
-		runSaveDraft();
+		actions.saveDraft( TRUSTED_INTERNAL );
 	}
 } );
 
