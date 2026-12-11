@@ -102,6 +102,7 @@ jest.mock(
 	},
 	{ virtual: true }
 );
+jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ), { virtual: true } );
 
 const member = ( slug, guest, routes = guest ) => ( {
 	mountId: `${ slug }-app`,
@@ -1191,6 +1192,34 @@ describe( 'admin shell turned-off features', () => {
 		expect( shownEvents.filter( page => page === 'guest-b' ) ).toHaveLength( 1 );
 		expect( panel().querySelector( 'h1' ) ).toHaveFocus();
 	} );
+
+	it.each( [ 'on', 'off' ] )(
+		'focuses and announces a booted page before its check comes back saying %s',
+		async state => {
+			const { speak } = require( '@wordpress/a11y' );
+			open( 'guest-b' );
+			await settle();
+			open( 'host' );
+			await settle();
+			const { createApp } = require( '../../../src/admin-shell/app' );
+			const appB = createApp.mock.results.find( ( { value } ) => value.slug === 'guest-b' ).value;
+			const focusHeading = jest.spyOn( appB, 'focusHeading' );
+			const release = holdChecks();
+			mockFeature.on = state === 'on';
+			speak.mockClear();
+
+			open( 'guest-b' );
+			await settle();
+			expect( focusHeading ).toHaveBeenCalledTimes( 1 );
+			expect( speak ).toHaveBeenCalledTimes( 1 );
+			release();
+			await settle();
+
+			expect( focusHeading ).toHaveBeenCalledTimes( 1 );
+			expect( speak ).toHaveBeenCalledTimes( state === 'on' ? 1 : 2 );
+			expect( !! panel()?.querySelector( 'h1' )?.matches( ':focus' ) ).toBe( state === 'off' );
+		}
+	);
 
 	it( 'moves focus to the panel only once a closing dialog is gone', async () => {
 		const { closeDialogsOf } = require( '../../../src/admin-shell/overlays' );

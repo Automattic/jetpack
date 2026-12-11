@@ -484,14 +484,24 @@ const start = ( {
 				await bootGuest( slug, url );
 			}
 			// A booted page shows at once, as it usually is still on; swapped for the panel if not.
-			const { on, card } = await featureOf( slug );
-			if ( ! on && visible === slug ) {
-				showOff( slug, card );
-			}
+			const checked = featureOf( slug ).then( ( { on, card } ) => {
+				if ( ! on && visible === slug ) {
+					showOff( slug, card );
+				}
+			} );
 			// Focus and speech inside a closing modal's `aria-hidden` would go unheard.
 			await dialogsClosed;
 			// A later switch, even back to this page, takes over its focus and announcement.
-			const current = thisSwitch === switches;
+			const isCurrent = () => thisSwitch === switches;
+			// Not held for the check: if it says off, focus moves on to the panel.
+			let focused = false;
+			if ( isCurrent() && onScreen( slug ) && apps.get( slug )?.state === 'visible' ) {
+				apps.get( slug ).focusHeading();
+				announcePage( members[ slug ].adminTitle );
+				focused = true;
+			}
+			await checked;
+			const current = isCurrent();
 			if ( current && offPanels.has( slug ) ) {
 				offPanels.get( slug ).querySelector( 'h1' )?.focus( { preventScroll: true } );
 				announcePage( members[ slug ].adminTitle );
@@ -501,8 +511,10 @@ const start = ( {
 					`${ slug } on screen ${ elapsed() } after the switch started`,
 					location.search
 				);
-				apps.get( slug ).focusHeading();
-				announcePage( members[ slug ].adminTitle );
+				if ( ! focused ) {
+					apps.get( slug ).focusHeading();
+					announcePage( members[ slug ].adminTitle );
+				}
 				const hiddenFor = app ? Math.max( 0, Date.now() - ( hiddenAt[ slug ] ?? Date.now() ) ) : 0;
 				delete hiddenAt[ slug ];
 				emit( 'page-shown', {
