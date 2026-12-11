@@ -1221,6 +1221,52 @@ describe( 'admin shell turned-off features', () => {
 		}
 	);
 
+	it( 'leaves focus where the user took it while the check was out', async () => {
+		open( 'guest-b' );
+		await settle();
+		open( 'host' );
+		await settle();
+		const release = holdChecks();
+		mockFeature.on = false;
+
+		open( 'guest-b' );
+		await settle();
+		menuLink( 'host' ).focus();
+		release();
+		await settle();
+
+		expect( panel() ).not.toBeNull();
+		expect( menuLink( 'host' ) ).toHaveFocus();
+	} );
+
+	it( 'waits for the check before focusing a page its last check found off', async () => {
+		const { speak } = require( '@wordpress/a11y' );
+		open( 'guest-b' );
+		await settle();
+		open( 'host' );
+		await settle();
+		mockFeature.on = false;
+		open( 'guest-b' );
+		await settle();
+		open( 'host' );
+		await settle();
+		const { createApp } = require( '../../../src/admin-shell/app' );
+		const appB = createApp.mock.results.find( ( { value } ) => value.slug === 'guest-b' ).value;
+		const focusHeading = jest.spyOn( appB, 'focusHeading' );
+		const release = holdChecks();
+		speak.mockClear();
+
+		open( 'guest-b' );
+		await settle();
+		expect( speak ).not.toHaveBeenCalled();
+		release();
+		await settle();
+
+		expect( focusHeading ).not.toHaveBeenCalled();
+		expect( speak ).toHaveBeenCalledTimes( 1 );
+		expect( panel().querySelector( 'h1' ) ).toHaveFocus();
+	} );
+
 	it( 'moves focus to the panel only once a closing dialog is gone', async () => {
 		const { closeDialogsOf } = require( '../../../src/admin-shell/overlays' );
 		let closeDialog;

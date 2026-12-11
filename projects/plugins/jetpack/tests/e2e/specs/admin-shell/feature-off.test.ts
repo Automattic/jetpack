@@ -114,16 +114,18 @@ test.describe( 'Admin shell: a page whose feature was switched off', () => {
 		await withinDocument( page, 'switching to Forms with its check held', async () => {
 			await menuLink( page, FORMS ).click();
 			await expect.poll( () => held.length, 'the feature check is out' ).toBeGreaterThan( 0 );
-			// Under the shell's 5-second check timeout, which would otherwise fail the held check open.
-			await expect( mainHeading( page, FORMS ) ).toBeFocused( { timeout: 3000 } );
-			await expect
-				.poll( () => announcements( page ), {
-					message: 'the page title is announced',
-					timeout: 3000,
-				} )
-				.toContainEqual(
-					expect.objectContaining( { text: expect.stringContaining( member( FORMS ).title ) } )
-				);
+			// Both within the shell's 5-second check timeout, which would otherwise fail the held check open.
+			await Promise.all( [
+				expect( mainHeading( page, FORMS ) ).toBeFocused( { timeout: 3000 } ),
+				expect
+					.poll( () => announcements( page ), {
+						message: 'the page title is announced',
+						timeout: 3000,
+					} )
+					.toContainEqual(
+						expect.objectContaining( { text: expect.stringContaining( member( FORMS ).title ) } )
+					),
+			] );
 			await Promise.all( held.map( route => route.continue() ) );
 			await page.unroute( isFeatureCheck );
 			await waitForShown( page, FORMS );

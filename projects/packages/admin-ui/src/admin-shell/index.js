@@ -493,9 +493,14 @@ const start = ( {
 			await dialogsClosed;
 			// A later switch, even back to this page, takes over its focus and announcement.
 			const isCurrent = () => thisSwitch === switches;
-			// Not held for the check: if it says off, focus moves on to the panel.
+			// Not held for the check, unless the last one said off: if it says off, focus moves on to the panel.
 			let focused = false;
-			if ( isCurrent() && onScreen( slug ) && apps.get( slug )?.state === 'visible' ) {
+			if (
+				isCurrent() &&
+				onScreen( slug ) &&
+				! knownOff.has( slug ) &&
+				apps.get( slug )?.state === 'visible'
+			) {
 				apps.get( slug ).focusHeading();
 				announcePage( members[ slug ].adminTitle );
 				focused = true;
@@ -503,7 +508,12 @@ const start = ( {
 			await checked;
 			const current = isCurrent();
 			if ( current && offPanels.has( slug ) ) {
-				offPanels.get( slug ).querySelector( 'h1' )?.focus( { preventScroll: true } );
+				// eslint-disable-next-line @wordpress/no-global-active-element -- The shell owns the whole document.
+				const at = document.activeElement;
+				// Not away from wherever the user took focus while the check was out.
+				if ( ! focused || at === document.body || apps.get( slug )?.el.contains( at ) ) {
+					offPanels.get( slug ).querySelector( 'h1' )?.focus( { preventScroll: true } );
+				}
 				announcePage( members[ slug ].adminTitle );
 			} else if ( current && apps.get( slug )?.state === 'visible' ) {
 				log(
@@ -667,6 +677,7 @@ const start = ( {
 	// The page load already said its feature is off, and sent the card with the config.
 	if ( members[ host ].featureOn === false ) {
 		hiddenAt[ host ] = Date.now();
+		knownOff.add( host );
 		showOff( host, members[ host ].featureCard ?? '' );
 	}
 	gate.mount( host );
