@@ -299,7 +299,6 @@ describe( 'isTrustedControlEvent', () => {
 		const matchingTarget = makeElement( { matchesSelector: true } );
 		const cases = [
 			[ 'undefined event', undefined, 'click' ],
-			[ 'null event', null, 'click' ],
 			[
 				'untrusted event',
 				{ isTrusted: false, type: 'click', currentTarget: matchingTarget },

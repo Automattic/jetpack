@@ -2323,8 +2323,8 @@ class Write_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Test that every guarded editor control in wpcom_write_template() carries
-	 * both the expected element class/id and its Interactivity directive outside .bw-content.
+	 * Test that every guarded editor control in wpcom_write_template() matches
+	 * the element, parent, ancestor, and directive expected by view.js outside .bw-content.
 	 */
 	public function test_template_guarded_controls_bind_expected_directives_outside_content() {
 		wp_set_current_user( $this->admin_id );
@@ -2338,53 +2338,65 @@ class Write_Test extends \WorDBless\BaseTestCase {
 		);
 		$output        = $this->render_template( 'Title', '<p>Body</p>', 42, array(), 'draft', array(), false, '', $recent_drafts );
 
+		// action => [ directive attr, tag, class-or-id, direct-parent class (null if any), required ancestor (tag/class) ].
 		$expected = array(
-			'actions.publish'                      => array( 'data-wp-on--click', 'BUTTON', 'bw-btn-publish' ),
-			'actions.saveDraft'                    => array( 'data-wp-on--click', 'BUTTON', 'bw-btn-draft' ),
-			'actions.saveDraftFromMenu'            => array( 'data-wp-on--click', 'BUTTON', 'bw-more-save-draft' ),
-			'actions.openInBlockEditor'            => array( 'data-wp-on--click', 'BUTTON', 'bw-more-open-block-editor' ),
-			'actions.previewPost'                  => array( 'data-wp-on--click', 'BUTTON', 'bw-more-preview' ),
-			'actions.switchToBlockEditor'          => array( 'data-wp-on--click', 'BUTTON', 'bw-help-note-button' ),
-			'actions.openInBlockEditorFromNote'    => array( 'data-wp-on--click', 'BUTTON', 'bw-editor-note-secondary' ),
-			'actions.resumeDraft'                  => array( 'data-wp-on--click', 'BUTTON', 'bw-recovery-btn' ),
-			'actions.confirmLeave'                 => array( 'data-wp-on--click', 'BUTTON', 'bw-leave-confirm' ),
-			'actions.saveAndLeave'                 => array( 'data-wp-on--click', 'BUTTON', 'bw-leave-save' ),
-			'actions.goBack'                       => array( 'data-wp-on--click', 'BUTTON', 'bw-unsupported-back' ),
-			'actions.openEditor'                   => array( 'data-wp-on--click', 'BUTTON', 'bw-unsupported-open-editor' ),
-			'actions.handleUnsupportedKeyDown'     => array( 'data-wp-on--keydown', 'DIV', 'bw-unsupported-overlay' ),
-			'actions.openPickedPost'               => array( 'data-wp-on--click', 'BUTTON', 'bw-postpicker-item' ),
-			'actions.submitPostPickerUrl'          => array( 'data-wp-on--click', 'BUTTON', 'bw-postpicker-go' ),
-			'actions.handlePostPickerInputKeyDown' => array( 'data-wp-on--keydown', 'INPUT', 'bw-image-url-input' ),
+			'actions.publish'                      => array( 'data-wp-on--click', 'BUTTON', '.bw-btn-publish', 'bw-topbar-actions', 'bw-topbar' ),
+			'actions.saveDraft'                    => array( 'data-wp-on--click', 'BUTTON', '.bw-btn-draft', 'bw-topbar-actions', 'bw-topbar' ),
+			'actions.saveDraftFromMenu'            => array( 'data-wp-on--click', 'BUTTON', '.bw-more-save-draft', 'bw-more-menu', 'bw-topbar' ),
+			'actions.openInBlockEditor'            => array( 'data-wp-on--click', 'BUTTON', '.bw-more-open-block-editor', 'bw-more-menu', 'bw-topbar' ),
+			'actions.previewPost'                  => array( 'data-wp-on--click', 'BUTTON', '.bw-more-preview', 'bw-more-menu', 'bw-topbar' ),
+			'actions.switchToBlockEditor'          => array( 'data-wp-on--click', 'BUTTON', '.bw-help-note-button', null, 'bw-help-popover' ),
+			'actions.openInBlockEditorFromNote'    => array( 'data-wp-on--click', 'BUTTON', '.bw-editor-note-secondary', 'bw-editor-note-actions', 'bw-editor-note' ),
+			'actions.resumeDraft'                  => array( 'data-wp-on--click', 'BUTTON', '.bw-recovery-btn', 'bw-recovery-banner', 'bw-app' ),
+			'actions.confirmLeave'                 => array( 'data-wp-on--click', 'BUTTON', '.bw-leave-confirm', 'bw-leave-actions', 'bw-leave-modal' ),
+			'actions.saveAndLeave'                 => array( 'data-wp-on--click', 'BUTTON', '.bw-leave-save', 'bw-leave-actions', 'bw-leave-modal' ),
+			'actions.goBack'                       => array( 'data-wp-on--click', 'BUTTON', '.bw-unsupported-back', 'bw-unsupported-actions', 'bw-unsupported-modal' ),
+			'actions.openEditor'                   => array( 'data-wp-on--click', 'BUTTON', '.bw-unsupported-open-editor', 'bw-unsupported-actions', 'bw-unsupported-modal' ),
+			'actions.handleUnsupportedKeyDown'     => array( 'data-wp-on--keydown', 'DIV', '.bw-unsupported-overlay', null, 'bw-app' ),
+			'actions.openPickedPost'               => array( 'data-wp-on--click', 'BUTTON', '.bw-postpicker-item', 'bw-postpicker-list', 'bw-postpicker-modal' ),
+			'actions.submitPostPickerUrl'          => array( 'data-wp-on--click', 'BUTTON', '.bw-postpicker-go', 'bw-postpicker-input-row', 'bw-postpicker-modal' ),
+			'actions.handlePostPickerInputKeyDown' => array( 'data-wp-on--keydown', 'INPUT', '#bw-postpicker-url-input', 'bw-postpicker-input-row', 'bw-postpicker-modal' ),
 		);
 
-		$matched       = array();
-		$processor     = WP_HTML_Processor::create_fragment( $output );
-		$in_content    = false;
-		$content_depth = null;
+		$matched   = array();
+		$stack     = array();
+		$processor = WP_HTML_Processor::create_fragment( $output );
 
 		while ( $processor->next_token() ) {
 			if ( '#tag' !== $processor->get_token_type() ) {
 				continue;
 			}
 			$depth = $processor->get_current_depth();
-			if ( ! $processor->is_tag_closer() && $processor->has_class( 'bw-content' ) ) {
-				$in_content    = true;
-				$content_depth = $depth;
-				continue;
-			}
-			if ( $in_content && $processor->is_tag_closer() && $depth < $content_depth ) {
-				$in_content = false;
-				continue;
-			}
 			if ( $processor->is_tag_closer() ) {
+				$stack = array_slice( $stack, 0, max( 0, $depth - 2 ) );
 				continue;
 			}
 
-			foreach ( $expected as $action => list( $attr, $tag, $class ) ) {
-				if ( $processor->get_attribute( $attr ) === $action && $processor->get_tag() === $tag && $processor->has_class( $class ) ) {
-					$this->assertFalse( $in_content, sprintf( 'Control for %s must render outside .bw-content.', $action ) );
-					$matched[ $action ] = true;
+			$ancestors = $stack;
+			$classes   = preg_split( '/\s+/', (string) $processor->get_attribute( 'class' ), -1, PREG_SPLIT_NO_EMPTY );
+			if ( $processor->expects_closer() ) {
+				$stack[] = $classes;
+			}
+
+			$parent_classes = empty( $ancestors ) ? array() : end( $ancestors );
+			$all_ancestors  = empty( $ancestors ) ? array() : array_merge( ...$ancestors );
+
+			foreach ( $expected as $action => list( $attr, $tag, $target, $parent_cls, $ancestor_cls ) ) {
+				if ( $processor->get_attribute( $attr ) !== $action || $processor->get_tag() !== $tag ) {
+					continue;
 				}
+				$matches_target = '#' === $target[0]
+					? $processor->get_attribute( 'id' ) === substr( $target, 1 )
+					: $processor->has_class( substr( $target, 1 ) );
+				if ( ! $matches_target ) {
+					continue;
+				}
+				$this->assertNotContains( 'bw-content', $all_ancestors, sprintf( 'Control for %s must render outside .bw-content.', $action ) );
+				$this->assertContains( $ancestor_cls, $all_ancestors, sprintf( 'Control for %s must render inside .%s.', $action, $ancestor_cls ) );
+				if ( null !== $parent_cls ) {
+					$this->assertContains( $parent_cls, $parent_classes, sprintf( 'Control for %s must be a direct child of .%s.', $action, $parent_cls ) );
+				}
+				$matched[ $action ] = true;
 			}
 		}
 
