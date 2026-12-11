@@ -130,34 +130,6 @@ export default function GenerateMenu( {
 			>
 				{ children }
 				{ children && <Menu.Separator /> }
-				{ hasAgent && needsAgentSetup && canConnectAgent() && (
-					<Menu.Item
-						className="jetpack-ai-generate-menu__item"
-						onClick={ () => {
-							record( 'agent-settings', tasks );
-							window.open( getWordPressAgentSettingsUrl(), '_blank', 'noopener,noreferrer' );
-						} }
-						prefix={
-							<Menu.PrefixIcon
-								className="jetpack-ai-generate-menu__icon jetpack-ai-generate-menu__brand-icon"
-								icon={ bigSkyIcon }
-							/>
-						}
-						suffix={
-							<Icon
-								className="jetpack-ai-generate-menu__new-tab"
-								icon={ arrowUpRight }
-								size={ 14 }
-							/>
-						}
-					>
-						<Menu.ItemLabel>
-							{ /* translators: "WordPress Agent" is a product name. */ }
-							{ __( 'Turn on WordPress Agent', 'jetpack' ) }{ ' ' }
-							<VisuallyHidden>{ __( '(opens in a new tab)', 'jetpack' ) }</VisuallyHidden>
-						</Menu.ItemLabel>
-					</Menu.Item>
-				) }
 				{ hasAgent && ! needsAgentSetup && (
 					<Menu.Item
 						className="jetpack-ai-generate-menu__item"
@@ -216,6 +188,34 @@ export default function GenerateMenu( {
 				>
 					<Menu.ItemLabel>{ __( 'Copy for another agent', 'jetpack' ) }</Menu.ItemLabel>
 				</Menu.Item>
+				{ hasAgent && needsAgentSetup && canConnectAgent() && (
+					<>
+						<Menu.Separator />
+						<Menu.Item
+							className="jetpack-ai-generate-menu__item jetpack-ai-generate-menu__setup"
+							onClick={ () => {
+								record( 'agent-settings', tasks );
+								window.open( getWordPressAgentSettingsUrl(), '_blank', 'noopener,noreferrer' );
+							} }
+							prefix={
+								<Menu.PrefixIcon className="jetpack-ai-generate-menu__icon" icon={ bigSkyIcon } />
+							}
+							suffix={
+								<Icon
+									className="jetpack-ai-generate-menu__new-tab"
+									icon={ arrowUpRight }
+									size={ 14 }
+								/>
+							}
+						>
+							<Menu.ItemLabel>
+								{ /* translators: "WordPress Agent" is a product name. */ }
+								{ __( 'Turn on WordPress Agent', 'jetpack' ) }{ ' ' }
+								<VisuallyHidden>{ __( '(opens in a new tab)', 'jetpack' ) }</VisuallyHidden>
+							</Menu.ItemLabel>
+						</Menu.Item>
+					</>
+				) }
 			</Menu.Popup>
 		</Menu.Root>
 	);

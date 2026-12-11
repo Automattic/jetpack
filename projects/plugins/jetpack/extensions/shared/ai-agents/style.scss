@@ -45,7 +45,12 @@ $jetpack-ai-agents-logo-size: 36px;
 
 // The highlighted item is filled blue, so its icons follow the text.
 [data-highlighted] .jetpack-ai-generate-menu__brand-icon,
-[data-highlighted] .jetpack-ai-generate-menu__new-tab {
+[data-highlighted] // Quieter than the routes above it: the Agent is not there to use yet.
+.jetpack-ai-generate-menu__setup.jetpack-ai-generate-menu__setup {
+	color: #50575e;
+}
+
+.jetpack-ai-generate-menu__new-tab {
 	color: inherit;
 }
 
