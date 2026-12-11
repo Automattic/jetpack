@@ -213,6 +213,60 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The modal describes what confirming does, and marks it destructive only when it deletes progress.
+	 *
+	 * @dataProvider provide_confirmation_modals
+	 *
+	 * @param array  $params      The request's params.
+	 * @param string $title       The expected modal title.
+	 * @param bool   $destructive Whether the confirm button is marked destructive.
+	 */
+	#[DataProvider( 'provide_confirmation_modals' )]
+	public function test_confirmation_modal_describes_the_request( $params, $title, $destructive ) {
+		$this->login_as( 'administrator' );
+		foreach ( $params as $name => $value ) {
+			$_GET[ $name ] = $value;
+		}
+
+		AI_Launchpad_Dev_Enable::enqueue_confirmation_modal();
+		$script = implode( '', (array) wp_scripts()->get_data( 'wpcom-ai-launchpad-confirm', 'after' ) );
+		wp_deregister_script( 'wpcom-ai-launchpad-confirm' );
+
+		$this->assertStringContainsString( '"title":"' . $title . '"', $script );
+		$this->assertStringContainsString( '"destructive":' . ( $destructive ? 'true' : 'false' ), $script );
+		$this->assertSame( $destructive, str_contains( $script, 'This deletes your setup answers' ) );
+	}
+
+	/**
+	 * Data provider for test_confirmation_modal_describes_the_request.
+	 *
+	 * @return array
+	 */
+	public static function provide_confirmation_modals() {
+		return array(
+			'enable'            => array( array( 'enable-ai-launchpad' => '1' ), 'Turn on Site Setup?', false ),
+			'disable'           => array( array( 'enable-ai-launchpad' => '0' ), 'Turn off Site Setup?', false ),
+			'reset'             => array( array( 'reset-ai-launchpad' => '1' ), 'Reset Site Setup?', true ),
+			'enable and reset'  => array(
+				array(
+					'enable-ai-launchpad' => '1',
+					'reset-ai-launchpad'  => '1',
+				),
+				'Turn on and reset Site Setup?',
+				true,
+			),
+			'disable and reset' => array(
+				array(
+					'enable-ai-launchpad' => '0',
+					'reset-ai-launchpad'  => '1',
+				),
+				'Turn off and reset Site Setup?',
+				true,
+			),
+		);
+	}
+
+	/**
 	 * The confirmation modal's link carries out the same request.
 	 */
 	public function test_confirmed_url_carries_out_the_request() {
