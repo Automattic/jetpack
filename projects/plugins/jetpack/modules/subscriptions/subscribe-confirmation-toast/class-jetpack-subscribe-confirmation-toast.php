@@ -61,12 +61,12 @@ class Jetpack_Subscribe_Confirmation_Toast {
 	 * @return bool
 	 */
 	public function should_show_toast() {
-		if ( is_admin() || is_feed() || is_embed() ) {
+		if ( is_admin() || is_feed() || is_embed() || is_customize_preview() ) {
 			return false;
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check for preview or banner-suppression flags.
-		if ( isset( $_GET['elementor-preview'] ) || isset( $_GET['preview'] ) || isset( $_GET['theme_preview'] ) || isset( $_GET['customize_preview'] ) || isset( $_GET['hide_banners'] ) ) {
+		if ( isset( $_GET['elementor-preview'] ) || isset( $_GET['preview'] ) || isset( $_GET['theme_preview'] ) || isset( $_GET['hide_banners'] ) ) {
 			return false;
 		}
 
@@ -75,8 +75,8 @@ class Jetpack_Subscribe_Confirmation_Toast {
 			return false;
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only status flag set by the subscription confirmation redirect.
-		return 'confirmed' === sanitize_key( wp_unslash( $_GET['blogsub'] ) );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Exact allowlist match against the static string 'confirmed'.
+		return 'confirmed' === strtolower( wp_unslash( $_GET['blogsub'] ) );
 	}
 
 	/**
@@ -135,9 +135,17 @@ class Jetpack_Subscribe_Confirmation_Toast {
 		if ( ! $this->should_show_toast() ) {
 			return;
 		}
+
+		// Ensure assets still enqueue if a loader requires views.php after wp_enqueue_scripts.
+		$this->enqueue_assets();
+
+		$message = $this->get_message();
+		/* translators: %s is the subscription confirmation message. */
+		$dismiss_label = sprintf( __( '%s. Dismiss notification', 'jetpack' ), $message );
 		?>
-		<div class="jetpack-subscribe-confirmation-toast" role="status" aria-live="polite" aria-atomic="true">
-			<button type="button" class="jetpack-subscribe-confirmation-toast__button"><?php echo esc_html( $this->get_message() ); ?></button>
+		<div class="jetpack-subscribe-confirmation-toast">
+			<span class="jetpack-subscribe-confirmation-toast__live-region" role="status" aria-live="polite" aria-atomic="true"></span>
+			<button type="button" class="jetpack-subscribe-confirmation-toast__button" aria-label="<?php echo esc_attr( $dismiss_label ); ?>"><?php echo esc_html( $message ); ?></button>
 		</div>
 		<?php
 	}

@@ -75,4 +75,30 @@ class Jetpack_Subscriptions_Widget_Test extends WP_UnitTestCase {
 			'logged out, even after ?subscribe=success'  => array( true, false, false ),
 		);
 	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_wpcom_inline_notice_omits_confirmed_but_keeps_other_statuses() {
+		if ( ! defined( 'IS_WPCOM' ) ) {
+			define( 'IS_WPCOM', true );
+		}
+
+		$_GET['blogsub'] = 'confirmed';
+		$this->assertFalse( Jetpack_Subscriptions_Widget::wpcom_has_status_message() );
+
+		ob_start();
+		Jetpack_Subscriptions_Widget::render_widget_status_messages( array() );
+		$this->assertSame( '', ob_get_clean() );
+
+		$_GET['blogsub'] = 'confirming';
+		$this->assertTrue( Jetpack_Subscriptions_Widget::wpcom_has_status_message() );
+
+		ob_start();
+		Jetpack_Subscriptions_Widget::render_widget_status_messages( array() );
+		$this->assertStringContainsString( 'check your email to confirm your subscription', ob_get_clean() );
+	}
 }
