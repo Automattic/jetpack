@@ -275,37 +275,38 @@ class Coming_Soon_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Tests that a share code is recovered only from a page of this site whose share code is valid.
+	 * Tests that a share visit reports whether the browser dropped the cookie between pages of this site.
 	 *
-	 * @param string|null $referer  The Referer header, or null for none.
-	 * @param string      $expected The share code expected back.
-	 * @dataProvider provide_referers
+	 * @dataProvider provide_share_visits
+	 *
+	 * @param string $referer  The Referer header, with HOME for this site's host.
+	 * @param bool   $cookie   Whether the share cookie was sent.
+	 * @param array  $expected The expected share_source, has_cookie and from_same_site.
 	 */
-	#[DataProvider( 'provide_referers' )]
-	public function test_get_referer_share_code( $referer, $expected ) {
-		update_option( 'wpcom_public_preview_links', self::$preview_links );
-		$home = wp_parse_url( home_url(), PHP_URL_HOST );
-		if ( null !== $referer ) {
-			$_SERVER['HTTP_REFERER'] = str_replace( 'HOME', $home, $referer );
+	#[DataProvider( 'provide_share_visits' )]
+	public function test_get_share_visit_properties( $referer, $cookie, $expected ) {
+		self::set_valid_share_code_get_parameter();
+		if ( $cookie ) {
+			self::set_valid_share_code_cookie_parameter();
 		}
+		$_SERVER['HTTP_REFERER'] = str_replace( 'HOME', wp_parse_url( home_url(), PHP_URL_HOST ), $referer );
 
-		$this->assertSame( $expected, get_referer_share_code() );
-
+		$properties = get_share_visit_properties();
 		unset( $_SERVER['HTTP_REFERER'] );
+
+		$this->assertSame( $expected, array( $properties['share_source'], $properties['has_cookie'], $properties['from_same_site'] ) );
 	}
 
 	/**
-	 * Referers and the share code each one gives.
+	 * Share visits and the properties each one reports.
 	 *
 	 * @return array
 	 */
-	public static function provide_referers() {
+	public static function provide_share_visits() {
 		return array(
-			'shared page of this site'   => array( 'http://HOME/about/?share=sharing-code', 'sharing-code' ),
-			'invalid code'               => array( 'http://HOME/about/?share=wrong-code', '' ),
-			'no code'                    => array( 'http://HOME/about/', '' ),
-			'another site with the code' => array( 'https://elsewhere.test/?share=sharing-code', '' ),
-			'no referer'                 => array( null, '' ),
+			'cookie dropped between pages' => array( 'http://HOME/about/', false, array( 'url', false, true ) ),
+			'cookie kept between pages'    => array( 'http://HOME/about/?share=sharing-code', true, array( 'url', true, true ) ),
+			'opened from another site'     => array( 'https://elsewhere.test/?share=sharing-code', false, array( 'url', false, false ) ),
 		);
 	}
 }

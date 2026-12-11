@@ -23,7 +23,7 @@ function should_show_coming_soon_page() {
 
 	$share_code = get_share_code();
 	if ( is_accessed_by_valid_share_link( $share_code ) ) {
-		track_preview_link_event();
+		track_preview_link_event( get_share_visit_properties() );
 		$secure = is_ssl();
 		// SameSite=None lets the share link keep working when the site is previewed in a cross-site iframe.
 		setcookie(
@@ -108,39 +108,34 @@ function maybe_add_x_robots_headers( $headers ) {
 add_filter( 'wp_headers', __NAMESPACE__ . '\maybe_add_x_robots_headers' );
 
 /**
- * Gets a valid share code from the page that linked to this one.
+ * Describes how a share link visit reached the site.
  *
- * A visitor who clicks a link on a page they opened with a share link has already been let in, but
- * the link carries no code and the browser may not send the share cookie: a cross-site frame, an
- * in-app browser or blocked cookies. Their Referer, a page of this site with `share` in its query,
- * still has it.
+ * A visit whose code came from the URL without the cookie, referred by a page of this site, is one
+ * where the browser dropped the share cookie between pages.
  *
- * @return string The share code, or an empty string when the Referer carries no valid one.
+ * @return array Tracks event properties.
  */
-function get_referer_share_code() {
-	$referer = wp_get_raw_referer();
-	if ( ! $referer ) {
-		return '';
-	}
+function get_share_visit_properties() {
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only, used for analytics.
+	$referer_host = wp_parse_url( (string) wp_get_raw_referer(), PHP_URL_HOST );
 
-	if ( strtolower( (string) wp_parse_url( $referer, PHP_URL_HOST ) ) !== strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) ) {
-		return '';
-	}
-
-	wp_parse_str( (string) wp_parse_url( $referer, PHP_URL_QUERY ), $query );
-	$share_code = isset( $query['share'] ) && is_string( $query['share'] ) ? sanitize_key( $query['share'] ) : '';
-
-	return is_accessed_by_valid_share_link( $share_code ) ? $share_code : '';
+	return array(
+		'share_source'   => isset( $_GET['share'] ) ? 'url' : 'cookie',
+		'has_cookie'     => isset( $_COOKIE['wp_share_code'] ),
+		'from_same_site' => strtolower( (string) $referer_host ) === strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ),
+		'sec_fetch_dest' => isset( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ? sanitize_key( wp_unslash( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ) : '',
+	);
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended
 }
 
 /**
  * Track site preview event.
  *
- * @param string $event_name The event, `wpcom_site_previewed` by default.
- * @param array  $properties The event properties.
+ * @param array $properties The event properties.
  * @return void
  */
-function track_preview_link_event( $event_name = 'wpcom_site_previewed', $properties = array() ) {
+function track_preview_link_event( $properties = array() ) {
+	$event_name = 'wpcom_site_previewed';
 	if ( function_exists( 'wpcomsh_record_tracks_event' ) ) {
 		wpcomsh_record_tracks_event( $event_name, $properties );
 	} else {
@@ -291,23 +286,6 @@ add_action( 'wpmu_new_blog', __NAMESPACE__ . '\add_option_to_new_site', 10, 6 );
 function coming_soon_page( $template ) {
 	if ( ! should_show_coming_soon_page() ) {
 		return $template;
-	}
-
-	// Send a visitor who followed a link from a shared page on to the same URL with the share
-	// code, instead of shutting them out because the link or the browser dropped it.
-	$share_code = get_referer_share_code();
-	if ( $share_code ) {
-		track_preview_link_event(
-			'wpcom_site_preview_share_code_recovered',
-			array(
-				'has_cookie'     => isset( $_COOKIE['wp_share_code'] ),
-				'sec_fetch_dest' => isset( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ? sanitize_key( wp_unslash( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ) : '',
-				'sec_fetch_site' => isset( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ? sanitize_key( wp_unslash( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ) : '',
-			)
-		);
-		nocache_headers();
-		wp_safe_redirect( add_query_arg( 'share', $share_code ) );
-		exit( 0 );
 	}
 
 	render_fallback_coming_soon_page();
