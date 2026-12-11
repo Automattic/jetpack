@@ -60,8 +60,8 @@ function render_email_implementation( $block_content, array $parsed_block, $rend
 	$show_label = false !== ( $attrs['showLabel'] ?? true );
 
 	$extracted    = extract_email_prompt_fields( (string) $block_content );
-	$prompt_label = $show_label ? sanitize_email_prompt_text( $extracted['label'] ?? '' ) : '';
-	$prompt_text  = sanitize_email_prompt_text( $extracted['text'] ?? '' );
+	$prompt_label = $show_label ? sanitize_email_prompt_text( $extracted['label'] ) : '';
+	$prompt_text  = sanitize_email_prompt_text( $extracted['text'] );
 
 	if ( '' === $prompt_text ) {
 		return '';
@@ -228,29 +228,27 @@ function extract_email_prompt_fields( $block_content ) {
 	libxml_clear_errors();
 	libxml_use_internal_errors( $previous_libxml_state );
 
-	if ( ! $loaded ) {
-		return $fields;
-	}
+	if ( $loaded ) {
+		$xpath = new \DOMXPath( $dom );
+		$map   = array(
+			'label' => 'jetpack-blogging-prompt__label',
+			'text'  => 'jetpack-blogging-prompt__text',
+		);
 
-	$xpath = new \DOMXPath( $dom );
-	$map   = array(
-		'label' => 'jetpack-blogging-prompt__label',
-		'text'  => 'jetpack-blogging-prompt__text',
-	);
-
-	foreach ( $map as $key => $class_name ) {
-		$nodes = $xpath->query( "//*[contains(concat(' ', normalize-space(@class), ' '), ' {$class_name} ')]" );
-		if ( $nodes && $nodes->length > 0 ) {
-			$element = $nodes->item( 0 );
-			if ( $element instanceof \DOMElement ) {
-				$inner_html = '';
-				foreach ( $element->childNodes as $child ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-					$saved = $dom->saveHTML( $child );
-					if ( is_string( $saved ) ) {
-						$inner_html .= $saved;
+		foreach ( $map as $key => $class_name ) {
+			$nodes = $xpath->query( "//*[contains(concat(' ', normalize-space(@class), ' '), ' {$class_name} ')]" );
+			if ( $nodes && $nodes->length > 0 ) {
+				$element = $nodes->item( 0 );
+				if ( $element instanceof \DOMElement ) {
+					$inner_html = '';
+					foreach ( $element->childNodes as $child ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+						$saved = $dom->saveHTML( $child );
+						if ( is_string( $saved ) ) {
+							$inner_html .= $saved;
+						}
 					}
+					$fields[ $key ] = $inner_html;
 				}
-				$fields[ $key ] = $inner_html;
 			}
 		}
 	}

@@ -340,6 +340,27 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 				null,
 				'#ffffff',
 			),
+			'custom hex background and text color forward to quote and keep heading readable'           => array(
+				array(
+					'style' => array(
+						'color' => array(
+							'background' => '#112233',
+							'text'       => '#ffffff',
+						),
+					),
+				),
+				array( 'color' => '#ffffff' ),
+				array(
+					'style' => array(
+						'color' => array(
+							'background' => '#112233',
+							'text'       => '#ffffff',
+						),
+					),
+				),
+				null,
+				'#ffffff',
+			),
 			'gradient without solid background strips light text color to avoid invisible text'         => array(
 				array(
 					'gradient'  => 'midnight',
@@ -386,7 +407,7 @@ class Blogging_Prompt_Block_Email_Test extends WP_UnitTestCase {
 		$rendered = Blogging_Prompt\render_email(
 			$block_html,
 			array( 'attrs' => array() ),
-			$this->create_rendering_context()
+			new stdClass()
 		);
 
 		$this->assertStringContainsString( '<h4 class="wp-block-heading">Daily &amp; weekly prompt</h4>', $rendered );
