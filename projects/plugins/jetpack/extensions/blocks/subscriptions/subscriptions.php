@@ -2028,8 +2028,8 @@ function is_pending_subscriber_upgrade(): bool {
 	return is_singular()
 		&& is_jetpack_memberships_loaded()
 		&& is_paid_post()
-		&& ! empty( Jetpack_Memberships::get_all_newsletter_plan_ids() )
 		&& Jetpack_Memberships::user_is_pending_subscriber()
+		&& ! empty( Jetpack_Memberships::get_all_newsletter_plan_ids() )
 		&& ! Jetpack_Memberships::user_can_view_post();
 }
 
@@ -2041,7 +2041,9 @@ function is_pending_subscriber_upgrade(): bool {
 function get_paywall_blocks_subscribe_pending() {
 	require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 
-	$can_upgrade_on_paid_post = is_paid_post() && ! empty( Jetpack_Memberships::get_all_newsletter_plan_ids() );
+	$can_upgrade_on_paid_post = is_singular()
+		&& is_paid_post()
+		&& ! empty( Jetpack_Memberships::get_all_newsletter_plan_ids() );
 
 	if ( $can_upgrade_on_paid_post && ! Request::is_frontend() ) {
 		return get_paywall_simple();

@@ -2244,8 +2244,6 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 
 		$post_id = self::factory()->post->create( array( 'post_content' => self::PAYWALL_POST_CONTENT ) );
 		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, $access_level );
-		Jetpack_Memberships::clear_cache();
-		Jetpack_Memberships::clear_post_access_level_cache();
 		$this->set_pending_subscriber_cookie();
 
 		$this->go_to( get_permalink( $post_id ) );
@@ -2283,19 +2281,21 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 
 		$post_id = self::factory()->post->create( array( 'post_content' => self::PAYWALL_POST_CONTENT ) );
 		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS );
-		Jetpack_Memberships::clear_cache();
-		Jetpack_Memberships::clear_post_access_level_cache();
 		$this->set_pending_subscriber_cookie();
 
 		$this->go_to( home_url( '/' ) );
 		$GLOBALS['post'] = get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		setup_postdata( $GLOBALS['post'] );
 
-		$rendered = \Automattic\Jetpack\Extensions\Subscriptions\render_block( array() );
+		$rendered_block   = \Automattic\Jetpack\Extensions\Subscriptions\render_block( array() );
+		$rendered_paywall = do_blocks( \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content ) );
 
-		$this->assertStringNotContainsString( 'Upgrade subscription', $rendered );
-		$this->assertStringContainsString( 'type="email"', $rendered );
-		$this->assertStringContainsString( 'data-post_access_level="everybody"', $rendered );
+		$this->assertStringNotContainsString( 'Upgrade subscription', $rendered_block );
+		$this->assertStringContainsString( 'type="email"', $rendered_block );
+		$this->assertStringContainsString( 'data-post_access_level="everybody"', $rendered_block );
+		$this->assertStringContainsString( 'Confirm your subscription to continue reading', $rendered_paywall );
+		$this->assertStringNotContainsString( 'Upgrade to continue reading', $rendered_paywall );
+		$this->assertStringNotContainsString( 'wp-block-jetpack-subscriptions', $rendered_paywall );
 	}
 
 	/**
@@ -2311,8 +2311,6 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 			)
 		);
 		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS );
-		Jetpack_Memberships::clear_cache();
-		Jetpack_Memberships::clear_post_access_level_cache();
 		$this->set_pending_subscriber_cookie();
 
 		$this->go_to( get_permalink( $post_id ) );
