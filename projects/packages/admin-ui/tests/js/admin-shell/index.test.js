@@ -193,6 +193,7 @@ beforeEach( () => {
 				: { success: true, data: { on: mockFeature.on, card: mockFeature.card } },
 	} ) );
 	document.body.innerHTML = `
+		<div id="wpadminbar"><a href="#bar">Bar</a></div>
 		<ul id="adminmenu">
 			<li><a href="/wp-admin/admin.php?page=host">Host</a></li>
 			<li><a href="/wp-admin/admin.php?page=guest-a">A</a></li>
@@ -1228,6 +1229,7 @@ describe( 'admin shell turned-off features', () => {
 
 	it.each( [
 		[ 'leaves it on a menu link', () => menuLink( 'host' ), false ],
+		[ 'leaves it in the admin bar', () => document.querySelector( '#wpadminbar a' ), false ],
 		[ 'moves it to the panel from the document element', () => document.documentElement, true ],
 		[ 'moves it to the panel from the body', () => document.body, true ],
 	] )( 'when the check says off after focus moved: %s', async ( _, target, toPanel ) => {
@@ -1265,6 +1267,7 @@ describe( 'admin shell turned-off features', () => {
 			featureCard: '<div class="site-card"><h1>Host card</h1></div>',
 		};
 		data.textContent = JSON.stringify( config );
+		document.title = 'Host ‹ Site';
 		// The first copy of the shell would hear the clicks too.
 		for ( const args of document.addEventListener.mock.calls ) {
 			document.removeEventListener( ...args );
@@ -1277,6 +1280,7 @@ describe( 'admin shell turned-off features', () => {
 		[
 			'an earlier visit',
 			'guest-b',
+			'B ‹ Site',
 			async () => {
 				open( 'guest-b' );
 				await settle();
@@ -1292,6 +1296,7 @@ describe( 'admin shell turned-off features', () => {
 		[
 			'the page load',
 			'host',
+			'Host ‹ Site',
 			async () => {
 				loadHostOff();
 				await settle();
@@ -1300,25 +1305,28 @@ describe( 'admin shell turned-off features', () => {
 				mockFeature.on = false;
 			},
 		],
-	] )( 'waits for the check before focusing a page %s found off', async ( _, page, arrange ) => {
-		await arrange();
-		const { speak } = require( '@wordpress/a11y' );
-		const { createApp } = require( '../../../src/admin-shell/app' );
-		const app = createApp.mock.results.find( ( { value } ) => value.slug === page ).value;
-		const focusHeading = jest.spyOn( app, 'focusHeading' );
-		const release = holdChecks( page );
-		speak.mockClear();
+	] )(
+		'waits for the check before focusing a page %s found off',
+		async ( _, page, title, arrange ) => {
+			await arrange();
+			const { speak } = require( '@wordpress/a11y' );
+			const { createApp } = require( '../../../src/admin-shell/app' );
+			const app = createApp.mock.results.find( ( { value } ) => value.slug === page ).value;
+			const focusHeading = jest.spyOn( app, 'focusHeading' );
+			const release = holdChecks( page );
+			speak.mockClear();
 
-		open( page );
-		await settle();
-		expect( speak ).not.toHaveBeenCalled();
-		release();
-		await settle();
+			open( page );
+			await settle();
+			expect( speak ).not.toHaveBeenCalled();
+			release();
+			await settle();
 
-		expect( focusHeading ).not.toHaveBeenCalled();
-		expect( speak ).toHaveBeenCalledTimes( 1 );
-		expect( panel().querySelector( 'h1' ) ).toHaveFocus();
-	} );
+			expect( focusHeading ).not.toHaveBeenCalled();
+			expect( speak.mock.calls ).toEqual( [ [ title, 'polite' ] ] );
+			expect( panel().querySelector( 'h1' ) ).toHaveFocus();
+		}
+	);
 
 	it( 'moves focus to the panel only once a closing dialog is gone', async () => {
 		const { closeDialogsOf } = require( '../../../src/admin-shell/overlays' );
@@ -1336,18 +1344,7 @@ describe( 'admin shell turned-off features', () => {
 	} );
 
 	it( 'shows the panel over the host page when it loads with its feature off', async () => {
-		const data = document.getElementById( 'wp-script-module-data-@automattic/jetpack-admin-shell' );
-		const config = JSON.parse( data.textContent );
-		config.members.host = {
-			...config.members.host,
-			gate: { module: 'h' },
-			featureOn: false,
-			featureCard: '<div class="site-card"><h1>Host card</h1></div>',
-		};
-		data.textContent = JSON.stringify( config );
-
-		jest.resetModules();
-		require( '../../../src/admin-shell/index' );
+		loadHostOff();
 		await settle();
 
 		expect( panel()?.dataset.shellPage ).toBe( 'host' );
