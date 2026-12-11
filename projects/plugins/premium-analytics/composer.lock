@@ -1433,7 +1433,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/woocommerce-stats",
-                "reference": "7902fb98e50845e1bdf441922a139c3a21773e84"
+                "reference": "cab59698239cbc2500a63a4e24ff12891a262fa4"
             },
             "require": {
                 "automattic/jetpack-config": "@dev",
@@ -1441,7 +1441,7 @@
                 "automattic/jetpack-feature-flags": "@dev",
                 "automattic/jetpack-premium-analytics": "@dev",
                 "automattic/jetpack-sync": "@dev",
-                "automattic/woocommerce-analytics": "^0.19",
+                "automattic/woocommerce-analytics": "^0.20",
                 "php": ">=7.4"
             },
             "require-dev": {
@@ -1676,16 +1676,16 @@
         },
         {
             "name": "automattic/woocommerce-analytics",
-            "version": "0.19.1",
+            "version": "0.20.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/woocommerce-analytics.git",
-                "reference": "cc7c6418d3faa889909ee13b0ecdd467b995c7af"
+                "reference": "40a235fd3f10a8e88cf93783dba5723b713a6dbb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/woocommerce-analytics/zipball/cc7c6418d3faa889909ee13b0ecdd467b995c7af",
-                "reference": "cc7c6418d3faa889909ee13b0ecdd467b995c7af",
+                "url": "https://api.github.com/repos/Automattic/woocommerce-analytics/zipball/40a235fd3f10a8e88cf93783dba5723b713a6dbb",
+                "reference": "40a235fd3f10a8e88cf93783dba5723b713a6dbb",
                 "shasum": ""
             },
             "require": {
@@ -1713,6 +1713,9 @@
                 }
             },
             "autoload": {
+                "files": [
+                    "src/actions.php"
+                ],
                 "classmap": [
                     "src/"
                 ]
@@ -1723,10 +1726,10 @@
             ],
             "description": "Enhanced analytics for WooCommerce users.",
             "support": {
-                "source": "https://github.com/Automattic/woocommerce-analytics/tree/v0.19.1"
+                "source": "https://github.com/Automattic/woocommerce-analytics/tree/v0.20.0"
             },
-            "time": "2026-11-27T06:41:49+00:00",
-            "published-time": "2026-11-27T06:42:04+00:00"
+            "time": "2026-12-11T09:50:47+00:00",
+            "published-time": "2026-12-11T09:51:02+00:00"
         }
     ],
     "packages-dev": [
