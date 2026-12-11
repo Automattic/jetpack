@@ -7,7 +7,7 @@
 
 .jp-checkbox-card {
 
-	@include selectable-card.card( '[data-checked="true"]' );
+	@include selectable-card.card('[data-checked="true"]');
 }
 
 .jp-checkbox-card__surface {
@@ -24,4 +24,3 @@
 
 	@include selectable-card.control;
 }
-

@@ -59,13 +59,19 @@ jest.mock( '@wordpress/ui', () => ( {
 		children,
 		href,
 		openInNewTab,
+		onClick,
 	}: {
 		children: React.ReactNode;
 		href?: string;
 		openInNewTab?: boolean;
 		onClick?: () => void;
 	} ) => (
-		<a href={ href } target={ openInNewTab ? '_blank' : undefined } rel="noreferrer">
+		<a
+			href={ href }
+			target={ openInNewTab ? '_blank' : undefined }
+			rel="noreferrer"
+			onClick={ onClick }
+		>
 			{ children }
 		</a>
 	),
@@ -172,6 +178,7 @@ jest.mock( '../src/settings/script-data', () => ( {
 	} ) ),
 } ) );
 
+import analytics from '@automattic/jetpack-analytics';
 import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { getNewsletterScriptData } from '../src/settings/script-data';
@@ -290,14 +297,22 @@ describe( 'SubscriptionsSection — Preview and edit', () => {
 	} );
 
 	// Catches the link leaving the page, and its unsaved changes, behind the browser's warning.
-	it( 'opens the link in a new tab while changes are unsaved', () => {
-		renderSection( { data: buildData( { [ OVERLAY_KEY ]: true } ), hasChanges: true } );
-		expect( previewLinks()[ 0 ] ).toHaveAttribute( 'target', '_blank' );
+	it.each( [
+		[ 'a new tab while changes are unsaved', true, '_blank' ],
+		[ 'the same tab when nothing is unsaved', false, '' ],
+	] )( 'opens the link in %s', ( _, hasChanges, target ) => {
+		renderSection( { data: buildData( { [ OVERLAY_KEY ]: true } ), hasChanges } );
+		expect( previewLinks()[ 0 ].target ).toBe( target );
 	} );
 
-	it( 'opens the link in the same tab when nothing is unsaved', () => {
-		renderSection( { data: buildData( { [ OVERLAY_KEY ]: true } ), hasChanges: false } );
-		expect( previewLinks()[ 0 ] ).not.toHaveAttribute( 'target' );
+	// Catches the click event losing the placement it reports.
+	it( 'records which placement was previewed', () => {
+		renderSection( { data: buildData( { [ OVERLAY_KEY ]: true } ) } );
+		previewLinks()[ 0 ].click();
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_newsletter_placement_preview_click',
+			expect.objectContaining( { placement: 'overlay' } )
+		);
 	} );
 
 	it( 'hides the link when the site does not support the Site Editor link', () => {
