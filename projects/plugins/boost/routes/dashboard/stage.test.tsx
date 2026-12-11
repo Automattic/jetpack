@@ -244,6 +244,16 @@ describe( 'Boost dashboard stage', () => {
 		}
 	);
 
+	it( "ignores another dashboard's URL while the admin shell keeps Boost mounted", () => {
+		window.history.replaceState( null, '', '/?page=jetpack-boost#/cache-debug-log' );
+		render( <Stage /> );
+
+		act( () => window.history.pushState( null, '', '/?page=jetpack-social' ) );
+
+		expect( mockNavigate ).not.toHaveBeenCalled();
+		expect( getSubpageMount()?.hidden ).toBe( false );
+	} );
+
 	it( 'navigates to Settings when leaving a subpage for an Overview URL', () => {
 		window.history.replaceState(
 			null,

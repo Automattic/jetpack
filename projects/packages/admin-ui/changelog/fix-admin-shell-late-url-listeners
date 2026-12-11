@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Admin shell: Keep hidden dashboards from changing the visible dashboard's URL.

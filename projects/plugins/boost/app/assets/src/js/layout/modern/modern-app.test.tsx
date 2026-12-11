@@ -304,6 +304,24 @@ describe( 'ModernApp', () => {
 		] );
 	} );
 
+	it.each( [ 'popstate', 'hashchange', LOCATION_CHANGE_EVENT ] )(
+		"leaves another dashboard's URL alone on %s while the admin shell keeps Boost mounted",
+		event => {
+			mockShouldGetStarted = true;
+			window.history.replaceState( null, '', `${ BASE_URL }#/getting-started` );
+			const { slots } = renderApp();
+			const social = 'http://localhost/wp-admin/admin.php?page=jetpack-social';
+
+			act( () => {
+				window.history.pushState( null, '', social );
+				window.dispatchEvent( new Event( event ) );
+			} );
+
+			expect( window.location.href ).toBe( social );
+			expect( within( slots.subpage ).getByText( 'getting-started' ) ).toBeTruthy();
+		}
+	);
+
 	it( 'leaves the onboarding page itself alone', () => {
 		mockShouldGetStarted = true;
 		window.history.replaceState( null, '', `${ BASE_URL }#/purchase-successful` );

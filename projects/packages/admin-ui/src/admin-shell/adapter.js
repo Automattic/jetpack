@@ -14,8 +14,7 @@ export {
  * Keep each app's router deaf to URLs that belong to another app.
  *
  * Routers subscribe to `popstate`/`hashchange` and wrap `history.pushState`/`replaceState`.
- * Each is tagged with the app mounting when it is added, or else the app on screen, and only runs
- * while that app is visible: apps also subscribe in effects and roots that render after mounting.
+ * Whatever an app adds while it mounts is tagged with that app and only runs while it is visible.
  *
  * @param {Function} getVisible - Returns the slug of the app on screen.
  * @param {Function} onWrite    - Called after every history write reaches the browser.
@@ -25,14 +24,13 @@ export function isolateRouters( getVisible, onWrite ) {
 	// Apps mounting now, latest last: what subscribes is tagged as the latest one's.
 	const mountingStack = [];
 	const mounting = () => mountingStack.at( -1 ) ?? null;
-	const ownerNow = () => mounting() ?? getVisible();
 
 	const listen = window.addEventListener.bind( window );
 	const unlisten = window.removeEventListener.bind( window );
 	const gated = new WeakMap();
 	window.addEventListener = ( type, listener, options ) => {
-		if ( listener && ( type === 'popstate' || type === 'hashchange' ) ) {
-			const owner = ownerNow();
+		if ( mounting() && listener && ( type === 'popstate' || type === 'hashchange' ) ) {
+			const owner = mounting();
 			if ( ! gated.has( listener ) ) {
 				log(
 					'router',
@@ -89,8 +87,8 @@ export function isolateRouters( getVisible, onWrite ) {
 			configurable: true,
 			get: () => callBelow( wrappers.length ),
 			set: fn => {
-				wrappers.push( { fn, owner: ownerNow() } );
-				log( 'router', `${ ownerNow() } wrapped history.${ method }` );
+				wrappers.push( { fn, owner: mounting() } );
+				log( 'router', `${ mounting() ?? 'unknown code' } wrapped history.${ method }` );
 			},
 		} );
 	}
@@ -100,6 +98,7 @@ export function isolateRouters( getVisible, onWrite ) {
 			mountingStack.push( slug );
 			log( 'router', `tagging routers that subscribe now as ${ slug }'s` );
 		},
+		// Routers subscribe before their first route renders; tagging longer would catch other code's listeners.
 		mounted: slug => {
 			const index = mountingStack.lastIndexOf( slug );
 			if ( index !== -1 ) {

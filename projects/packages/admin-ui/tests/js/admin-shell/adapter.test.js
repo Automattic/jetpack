@@ -46,25 +46,6 @@ describe( 'isolateRouters', () => {
 		expect( forms.popstate ).toBe( 1 );
 	} );
 
-	it( 'keeps URL listeners and history wrappers an app adds after its first render to that app', () => {
-		visible = 'jetpack-boost';
-		const calls = { popstate: 0, hashchange: 0, pushState: 0 };
-		window.addEventListener( 'popstate', () => calls.popstate++ );
-		window.addEventListener( 'hashchange', () => calls.hashchange++ );
-		const below = window.history.pushState;
-		window.history.pushState = function ( ...args ) {
-			calls.pushState++;
-			return below.apply( this, args );
-		};
-
-		visible = 'jetpack-social';
-		window.dispatchEvent( new PopStateEvent( 'popstate' ) );
-		window.dispatchEvent( new HashChangeEvent( 'hashchange' ) );
-		window.history.pushState( null, '', '/wp-admin/admin.php?page=jetpack-social' );
-
-		expect( calls ).toEqual( { popstate: 0, hashchange: 0, pushState: 0 } );
-	} );
-
 	it( "drops a hidden app's URL write before the visible app's router sees it", () => {
 		const myJetpack = mountRouter( 'my-jetpack' );
 

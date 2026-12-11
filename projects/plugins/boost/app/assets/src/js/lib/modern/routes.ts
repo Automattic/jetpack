@@ -8,6 +8,7 @@
 
 import {
 	getSubpage,
+	isBoostPage,
 	LOCATION_CHANGE_EVENT,
 	splitHash,
 } from '../../../../../../_inc/runtime-contract';
@@ -132,7 +133,7 @@ export function notifyLocationChange(): void {
  * @param options.replace - Replace the current entry instead of pushing one.
  */
 export function navigateTo( url: string, options: { replace?: boolean } = {} ): void {
-	if ( url === window.location.href ) {
+	if ( url === window.location.href || ! isBoostPage() ) {
 		return;
 	}
 
