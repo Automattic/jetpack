@@ -94,7 +94,6 @@ class Jetpack_Sync_Options_Test extends Jetpack_Sync_TestBase {
 			'sm_enabled'                                   => false,
 			'jetpack_subscribe_overlay_enabled'            => false,
 			'jetpack_subscribe_floating_button_enabled'    => false,
-			'jetpack_subscribe_floating_button_rules'      => array( 'pineapple' ),
 			'jetpack_subscriptions_subscribe_post_end_enabled' => false,
 			'jetpack_subscriptions_login_navigation_enabled' => false,
 			'jetpack_subscriptions_subscribe_navigation_enabled' => false,
