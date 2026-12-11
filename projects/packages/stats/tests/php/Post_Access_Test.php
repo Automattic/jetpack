@@ -178,8 +178,8 @@ class Post_Access_Test extends StatsBaseTestCase {
 	 */
 	public static function provide_page_url_readers(): array {
 		return array(
-			'subscriber' => array( 'subscriber', array( 'home', 'elsewhere', 'public' ) ),
-			'editor'     => array( 'editor', array( 'home', 'elsewhere', 'public', 'private', 'pretty' ) ),
+			'subscriber' => array( 'subscriber', array( 'home', 'elsewhere', 'public' ), 3 ),
+			'editor'     => array( 'editor', array( 'home', 'elsewhere', 'public', 'private', 'pretty' ), 0 ),
 		);
 	}
 
@@ -188,11 +188,12 @@ class Post_Access_Test extends StatsBaseTestCase {
 	 *
 	 * @dataProvider provide_page_url_readers
 	 *
-	 * @param string   $role Role of the current user.
-	 * @param string[] $kept Names of the URLs that stay.
+	 * @param string   $role    Role of the current user.
+	 * @param string[] $kept    Names of the URLs that stay.
+	 * @param int      $lookups How many URLs are resolved to a post.
 	 */
 	#[DataProvider( 'provide_page_url_readers' )]
-	public function test_remove_hidden_posts_drops_page_urls_the_user_may_not_open( string $role, array $kept ) {
+	public function test_remove_hidden_posts_drops_page_urls_the_user_may_not_open( string $role, array $kept, int $lookups ) {
 		$public  = $this->post_for( $role, 'publish' );
 		$private = wp_insert_post(
 			array(
@@ -221,11 +222,19 @@ class Post_Access_Test extends StatsBaseTestCase {
 			),
 		);
 
+		$resolved = 0;
+		$count    = static function ( $url ) use ( &$resolved ) {
+			++$resolved;
+			return $url;
+		};
+		add_filter( 'url_to_postid', $count );
 		$filtered = Post_Access::remove_hidden_posts( $data );
+		remove_filter( 'url_to_postid', $count );
 		$expected = array_values( array_intersect_key( $urls, array_flip( $kept ) ) );
 
 		$this->assertSame( $expected, $filtered['pages'] );
 		$this->assertSame( $expected, array_column( $filtered['pages_detail'], 'url' ) );
+		$this->assertSame( $lookups * 2, $resolved, 'each list resolves only what a non-editor needs' );
 	}
 
 	/**

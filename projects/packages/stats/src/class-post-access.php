@@ -183,14 +183,14 @@ class Post_Access {
 		}
 
 		$is_home = untrailingslashit( (string) wp_parse_url( $url, PHP_URL_PATH ) ) === untrailingslashit( (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
-		if ( $is_home && null === wp_parse_url( $url, PHP_URL_QUERY ) ) {
+		if ( ( $is_home && null === wp_parse_url( $url, PHP_URL_QUERY ) ) || current_user_can( 'edit_others_posts' ) ) {
 			return true;
 		}
 
 		// url_to_postid() reads as the current user, so a private post resolves to 0 just like an unknown path.
 		$post_id = url_to_postid( $url );
 
-		return $post_id > 0 ? self::can_view_post_stats( $post_id ) : current_user_can( 'edit_others_posts' );
+		return $post_id > 0 && self::can_view_post_stats( $post_id );
 	}
 
 	/**
