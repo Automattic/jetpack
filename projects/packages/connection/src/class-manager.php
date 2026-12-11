@@ -201,6 +201,10 @@ class Manager {
 		add_filter( 'jetpack_heartbeat_stats_array', array( $manager, 'add_stats_to_heartbeat' ) );
 		add_action( 'jetpack_verify_signature_error', array( $manager, 'track_xmlrpc_error' ) );
 
+		if ( defined( 'WP_CLI' ) && \WP_CLI ) {
+			\WP_CLI::add_command( 'jetpack-connection', CLI::class );
+		}
+
 		Webhooks::init( $manager );
 
 		add_action( 'pre_update_jetpack_option_user_tokens', array( $manager, 'unbind_wpcom_user_ids_for_new_tokens' ), 10, 2 );
@@ -2413,6 +2417,37 @@ class Manager {
 	}
 
 	/**
+	 * Get what the site tells WordPress.com about itself when it registers, so a host can also register it from outside.
+	 *
+	 * Unlike `do_register()`, it holds no secrets or user data, deletes no tokens and sends nothing.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return array
+	 */
+	public function get_registration_site_data() {
+		$gmt_offset = get_option( 'gmt_offset' );
+
+		/* This action is documented in src/class-package-version-tracker.php */
+		$package_versions = apply_filters( 'jetpack_package_versions', array() );
+
+		return array(
+			'siteurl'                  => Urls::site_url(),
+			'home'                     => Urls::home_url(),
+			'gmt_offset'               => $gmt_offset ? $gmt_offset : 0,
+			'timezone_string'          => (string) get_option( 'timezone_string' ),
+			'site_name'                => (string) get_option( 'blogname' ),
+			'site_lang'                => get_locale(),
+			'site_created'             => $this->get_assumed_site_creation_date(),
+			'jetpack_version'          => Constants::get_constant( 'JETPACK__VERSION' ),
+			'ABSPATH'                  => Constants::get_constant( 'ABSPATH' ),
+			'connect_plugin'           => $this->get_plugin_slug(),
+			'package_versions'         => $package_versions,
+			'active_connected_plugins' => Plugin_Storage::get_all(),
+		);
+	}
+
+	/**
 	 * Perform the registration request and store the resulting connection data.
 	 *
 	 * @see Manager::register()
@@ -2445,18 +2480,10 @@ class Manager {
 		// supports than to have register fail for more users than it should.
 		$timeout = $this->set_min_time_limit( 60 ) / 2;
 
-		$gmt_offset = get_option( 'gmt_offset' );
-		if ( ! $gmt_offset ) {
-			$gmt_offset = 0;
-		}
-
 		$stats_options = get_option( 'stats_options' );
 		$stats_id      = $stats_options['blog_id'] ?? null;
 
-		/* This action is documented in src/class-package-version-tracker.php */
-		$package_versions = apply_filters( 'jetpack_package_versions', array() );
-
-		$active_plugins_using_connection = Plugin_Storage::get_all();
+		$site_data = $this->get_registration_site_data();
 
 		/**
 		 * Filters the request body for additional property addition.
@@ -2470,25 +2497,14 @@ class Manager {
 		$body = apply_filters(
 			'jetpack_register_request_body',
 			array_merge(
+				$site_data,
 				array(
-					'siteurl'                  => Urls::site_url(),
-					'home'                     => Urls::home_url(),
-					'gmt_offset'               => $gmt_offset,
-					'timezone_string'          => (string) get_option( 'timezone_string' ),
-					'site_name'                => (string) get_option( 'blogname' ),
-					'secret_1'                 => $secrets['secret_1'],
-					'secret_2'                 => $secrets['secret_2'],
-					'site_lang'                => get_locale(),
-					'timeout'                  => $timeout,
-					'stats_id'                 => $stats_id,
-					'state'                    => get_current_user_id(),
-					'site_created'             => $this->get_assumed_site_creation_date(),
-					'jetpack_version'          => Constants::get_constant( 'JETPACK__VERSION' ),
-					'ABSPATH'                  => Constants::get_constant( 'ABSPATH' ),
-					'current_user_email'       => wp_get_current_user()->user_email,
-					'connect_plugin'           => $this->get_plugin_slug(),
-					'package_versions'         => $package_versions,
-					'active_connected_plugins' => $active_plugins_using_connection,
+					'secret_1'           => $secrets['secret_1'],
+					'secret_2'           => $secrets['secret_2'],
+					'timeout'            => $timeout,
+					'stats_id'           => $stats_id,
+					'state'              => get_current_user_id(),
+					'current_user_email' => wp_get_current_user()->user_email,
 				),
 				self::$extra_register_params
 			)
@@ -2550,7 +2566,7 @@ class Manager {
 			)
 		);
 
-		update_option( Package_Version_Tracker::PACKAGE_VERSION_OPTION, $package_versions );
+		update_option( Package_Version_Tracker::PACKAGE_VERSION_OPTION, $site_data['package_versions'] );
 
 		$this->get_tokens()->update_blog_token( (string) $registration_details->jetpack_secret );
 

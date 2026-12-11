@@ -617,6 +617,88 @@ class ManagerIntegrationTest extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Test that the registration site data holds only fields that describe the site.
+	 */
+	public function test_get_registration_site_data_holds_only_site_fields() {
+		set_transient( 'jetpack_assumed_site_creation_date', '2021-01-01 01:01:01' );
+
+		$this->assertEqualsCanonicalizing(
+			array( 'siteurl', 'home', 'gmt_offset', 'timezone_string', 'site_name', 'site_lang', 'site_created', 'jetpack_version', 'ABSPATH', 'connect_plugin', 'package_versions', 'active_connected_plugins' ),
+			array_keys( $this->manager->get_registration_site_data() )
+		);
+	}
+
+	/**
+	 * Test that getting the registration site data leaves the connection alone.
+	 */
+	public function test_get_registration_site_data_changes_no_connection_state() {
+		set_transient( 'jetpack_assumed_site_creation_date', '2021-01-01 01:01:01' );
+		\Jetpack_Options::update_option( 'id', 1234 );
+		\Jetpack_Options::update_option( 'blog_token', 'blog.token' );
+		\Jetpack_Options::update_option( 'user_tokens', array( 1 => 'user.token.1' ) );
+
+		$requests = 0;
+		add_filter(
+			'pre_http_request',
+			static function ( $preempt ) use ( &$requests ) {
+				++$requests;
+				return $preempt;
+			}
+		);
+
+		$this->manager->get_registration_site_data();
+
+		$this->assertSame( 1234, \Jetpack_Options::get_option( 'id' ) );
+		$this->assertSame( 'blog.token', \Jetpack_Options::get_option( 'blog_token' ) );
+		$this->assertSame( array( 1 => 'user.token.1' ), \Jetpack_Options::get_option( 'user_tokens' ) );
+		$this->assertFalse( \Jetpack_Options::get_raw_option( Secrets::LEGACY_SECRETS_OPTION_NAME, false ) );
+		$this->assertSame( 0, $requests );
+	}
+
+	/**
+	 * Test that `register()` sends the registration site data with the fields of the attempt, and stores its versions.
+	 */
+	public function test_register_sends_the_registration_site_data() {
+		set_transient( 'jetpack_assumed_site_creation_date', '2021-01-01 01:01:01' );
+		$versions = array( 'jetpack-connection' => '1.0.0' );
+		add_filter(
+			'jetpack_package_versions',
+			static function () use ( $versions ) {
+				return $versions;
+			}
+		);
+
+		$sent_body = array();
+		add_filter(
+			'pre_http_request',
+			static function ( $response, $args, $url ) use ( &$sent_body ) {
+				if ( str_contains( $url, 'jetpack.register' ) ) {
+					$sent_body = $args['body'];
+				}
+				return REST_Endpoints_Test::intercept_register_request( $response, $args, $url );
+			},
+			10,
+			3
+		);
+
+		try {
+			$result = $this->manager->register();
+		} finally {
+			$this->reset_connection_status();
+		}
+
+		$site_data = $this->manager->get_registration_site_data();
+
+		$this->assertTrue( $result );
+		$this->assertEquals( $site_data, array_intersect_key( $sent_body, $site_data ) );
+		$this->assertSame(
+			array(),
+			array_diff( array( 'secret_1', 'secret_2', 'timeout', 'stats_id', 'state', 'current_user_email' ), array_keys( $sent_body ) )
+		);
+		$this->assertSame( $versions, get_option( Package_Version_Tracker::PACKAGE_VERSION_OPTION ) );
+	}
+
+	/**
 	 * Test that User tokens behave according to expectations after attempting to disconnect a user.
 	 *
 	 * @dataProvider get_disconnect_user_outcomes
