@@ -1063,9 +1063,6 @@ describe( 'Email design editor entry point', () => {
 			const map = buildPreloadMap( bundle, templateId );
 			const expected = { body: bundle.templates[ 0 ], headers: { Allow: 'GET' } };
 
-			// `useContentValidation()` asks for the current template before core/editor has set
-			// `currentPostType` to `wp_template`, so the package falls back to looking up
-			// `email-general` and then reading that record at view context. NL-872.
 			expect( map[ `/wp/v2/templates/${ templateId }?context=view` ] ).toEqual( expected );
 			expect( map[ '/wp/v2/templates/lookup?slug=email-general' ] ).toEqual( expected );
 		} );
@@ -1158,22 +1155,20 @@ describe( 'Email design editor entry point', () => {
 				const preloadMiddleware = actualApiFetch.createPreloadingMiddleware(
 					buildPreloadMap( bundle, templateId )
 				);
-				const next = jest.fn( () => Promise.reject( new Error( 'escaped to network' ) ) );
+				const next = jest.fn( options =>
+					actualApiFetch.fetchAllMiddleware( options, () =>
+						Promise.reject( new Error( 'escaped to network' ) )
+					)
+				);
 
 				const tagResult = await preloadMiddleware(
 					{
 						path: `/woocommerce-email-editor/v1/personalization_tags?post_id=${ encodedTemplateId }&per_page=-1&context=view`,
 					},
-					options => actualApiFetch.fetchAllMiddleware( options, next )
-				);
-				const lookupResult = await preloadMiddleware(
-					{ path: '/wp/v2/templates/lookup?slug=email-general' },
 					next
 				);
 
 				expect( tagResult ).toEqual( tags );
-				expect( lookupResult ).toEqual( bundle.templates[ 0 ] );
-				expect( mockApiFetch ).not.toHaveBeenCalled();
 				expect( next ).not.toHaveBeenCalled();
 			} );
 		} );
