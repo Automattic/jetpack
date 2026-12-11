@@ -439,7 +439,7 @@ function wpcom_marketplace_card_assets() {
 	 * WordPress.com supplies it for a Simple site, because the move changes the address of a site
 	 * without a custom domain, and the old address does not lead to the new Add Plugins screen.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @param string $admin_url Admin URL, with a trailing slash.
 	 */
@@ -451,7 +451,7 @@ function wpcom_marketplace_card_assets() {
 	 * With them, an included product's Install button starts the move through that modal. Without
 	 * them, it starts the move at once.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @param array|null $move Settings for window.wpcomTransferModal, with `blogId` and `showModal`. Null for no modal.
 	 */
