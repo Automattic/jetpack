@@ -279,6 +279,36 @@ class WpcomFeaturesMapTest extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * Catches a map entry that grants the AI tab beta to a plan or a site type without the sticker.
+	 *
+	 * @dataProvider stats_ai_tab_site_provider
+	 * @param string $site_type 'jetpack' or 'wpcom'.
+	 * @param string $slug      Plan purchased on the site.
+	 */
+	#[DataProvider( 'stats_ai_tab_site_provider' )]
+	public function test_stats_ai_tab_needs_the_beta_sticker( $site_type, $slug ) {
+		$purchases = array( $this->purchase( $slug ) );
+		WPCOM_Features::add_free_plan_purchase( $purchases, $site_type, '2026-01-01 00:00:00' );
+
+		$this->assertFalse( WPCOM_Features::has_feature( WPCOM_Features::STATS_AI_TAB, $purchases, $site_type ) );
+
+		$this->add_sticker( WPCOM_Features::STICKER_STATS_AI_TAB_BETA );
+		$this->assertTrue( WPCOM_Features::has_feature( WPCOM_Features::STATS_AI_TAB, $purchases, $site_type ) );
+	}
+
+	/**
+	 * Sites checked against the AI tab beta sticker.
+	 *
+	 * @return array
+	 */
+	public static function stats_ai_tab_site_provider() {
+		return array(
+			'jetpack site, complete' => array( 'jetpack', 'jetpack_complete' ),
+			'simple site, commerce'  => array( 'wpcom', 'ecommerce-bundle' ),
+		);
+	}
+
 	public function test_sticker_not_present_withdraws_the_definition_once_the_sticker_lands() {
 		$map = array(
 			array(

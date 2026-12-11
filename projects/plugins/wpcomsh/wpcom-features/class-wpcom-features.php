@@ -43,6 +43,12 @@ class WPCOM_Features {
 	public const STICKER_WOO_BUNDLE_EXPERIMENT = 'woo-bundle-experiment';
 
 	/**
+	 * Sticker marking a site on the beta list for the AI tab in Jetpack Stats. Nothing else grants
+	 * that feature.
+	 */
+	public const STICKER_STATS_AI_TAB_BETA = 'stats-ai-tab-beta';
+
+	/**
 	 * First blog ID guaranteed to carry `gating-business-q1` from creation, after the universal
 	 * creation hook was deployed. Using blog ID since we can't get
 	 * the blog creation date on WPCloud sites.
@@ -550,6 +556,7 @@ class WPCOM_Features {
 	public const SPACE_UPGRADED_STORAGE            = 'space-upgraded-storage';
 	public const SSH                               = 'ssh';
 	public const STAGING_SITES                     = 'staging-sites';
+	public const STATS_AI_TAB                      = 'stats-ai-tab';
 	public const STATS_BASIC_TEMP                  = 'stats-basic';
 	public const STATS_COMMERCIAL                  = 'stats-commercial';
 	public const STATS_FREE                        = 'stats-free';
@@ -1528,6 +1535,14 @@ class WPCOM_Features {
 				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
 			),
 			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
+		),
+		// Beta list for the AI tab in Jetpack Stats; VIP sites read it from /sites/%d. The sticker alone grants it, no plan does.
+		self::STATS_AI_TAB                      => array(
+			array(
+				'required_sticker' => self::STICKER_STATS_AI_TAB_BETA,
+				self::JETPACK_ALL_SITES,
+				self::WPCOM_ALL_SITES,
+			),
 		),
 		// Gives near full access to all stats features. All features except new commercial level modules like UTM and device stats.
 		self::STATS_FREE                        => array(
