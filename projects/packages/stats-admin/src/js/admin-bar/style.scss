@@ -17,6 +17,8 @@
 
 		svg {
 			display: block;
+			inline-size: 100%;
+			block-size: 100%;
 		}
 
 		&.is-bars {
@@ -95,8 +97,11 @@
 		&.is-line {
 			display: block;
 
+			// Core's `#wpadminbar *` resets the SVG's own 100% size to auto.
 			svg {
 				display: block;
+				inline-size: 100%;
+				block-size: 100%;
 				overflow: visible;
 			}
 		}
