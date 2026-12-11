@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Settings: Add an "Edit rules" dialog for the homepage subscription overlay, behind the `newsletter-form-rules` feature flag, which is off by default.

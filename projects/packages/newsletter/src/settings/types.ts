@@ -2,6 +2,8 @@
  * Type definitions for newsletter settings
  */
 
+import type { SubscribeFormRules } from './sections/placement-rules';
+
 /**
  * Type definitions for newsletter settings data from the API
  */
@@ -11,6 +13,8 @@ export interface NewsletterSettings {
 	stc_enabled: boolean;
 	sm_enabled: boolean;
 	jetpack_subscribe_overlay_enabled: boolean;
+	/** Missing when the Jetpack plugin is too old to know the rules. */
+	jetpack_subscribe_overlay_rules?: SubscribeFormRules;
 	jetpack_subscribe_floating_button_enabled: boolean;
 	jetpack_subscriptions_subscribe_post_end_enabled: boolean;
 	jetpack_subscriptions_login_navigation_enabled: boolean;
@@ -51,11 +55,15 @@ export interface NewsletterScriptData {
 	subscriberManagementUrl: string;
 	subscriberManagementEnabled: boolean;
 	overviewEnabled: boolean;
+	/** The `newsletter-form-rules` feature flag, which shows the "Edit rules" links. */
+	formRulesEnabled?: boolean;
 	isSubscriptionSiteEditSupported: boolean;
 	setupPaymentPlansUrl: string;
 	/** Null when this site has no email design screen to link to. */
 	emailDesignUrl?: string | null;
 	isSitePublic: boolean;
+	/** Whether the plan lets the site edit the form rules; missing when the Jetpack plugin is too old. */
+	subscribeFormRulesSupported?: boolean;
 	tracksUserData?:
 		| {
 				userid: number;
