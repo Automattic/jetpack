@@ -1,4 +1,4 @@
 Significance: patch
 Type: security
 
-Write: Escape text nodes, validate embed URLs, and normalize block structure when serializing post content.
+Write: Keep HTML-like text encoded as plain text and drop unsupported video embeds when saving a post.

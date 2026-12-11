@@ -27,7 +27,7 @@ export function escapeHtml( str ) {
 }
 
 /**
- * Serialize a block attribute object for a WordPress block comment, matching
+ * Serialize block attributes for a WordPress block comment, matching
  * `@wordpress/blocks`'s `serializeAttributes` escaping.
  *
  * @param {object} attrs - Block attribute object.
@@ -44,8 +44,8 @@ export function serializeBlockAttrs( attrs ) {
 }
 
 /**
- * Validate a YouTube or Vimeo embed iframe `src` and convert it back into its
- * canonical watch URL and provider slug, or return null for any other URL.
+ * Validate a YouTube or Vimeo embed iframe `src` and return its canonical
+ * watch URL and provider slug, or null for any other URL.
  *
  * @param {string} src - The iframe `src` attribute value.
  * @return {{ url: string, provider: 'youtube'|'vimeo' }|null} Canonical embed info or null.
@@ -60,10 +60,7 @@ export function parseEmbedIframeSrc( src ) {
 		return { url: 'https://www.youtube.com/watch?v=' + ytMatch[ 1 ], provider: 'youtube' };
 	}
 	const vimeoMatch = trimmed.match( /^https?:\/\/player\.vimeo\.com\/video\/(\d+)(?:[?#].*)?$/ );
-	if ( vimeoMatch ) {
-		return { url: 'https://vimeo.com/' + vimeoMatch[ 1 ], provider: 'vimeo' };
-	}
-	return null;
+	return vimeoMatch ? { url: 'https://vimeo.com/' + vimeoMatch[ 1 ], provider: 'vimeo' } : null;
 }
 
 /**
@@ -136,11 +133,8 @@ export function wrapOrphanNodes( content ) {
 	};
 
 	[ ...content.childNodes ].forEach( node => {
-		if ( node.nodeType === ELEMENT_NODE && BLOCK_TAGS.test( node.tagName ) ) {
-			flush( node );
-		} else {
-			run.push( node );
-		}
+		if ( node.nodeType === ELEMENT_NODE && BLOCK_TAGS.test( node.tagName ) ) flush( node );
+		else run.push( node );
 	} );
 	flush( null );
 }
@@ -153,7 +147,6 @@ export function wrapOrphanNodes( content ) {
  */
 export function normalizeColorMarkup( container, rgbToHex ) {
 	const doc = container.ownerDocument;
-
 	container.querySelectorAll( 'font[color]' ).forEach( font => {
 		const color = font.getAttribute( 'color' );
 		const span = doc.createElement( 'span' );
@@ -161,14 +154,12 @@ export function normalizeColorMarkup( container, rgbToHex ) {
 		span.append( ...font.childNodes );
 		font.replaceWith( span );
 	} );
-
 	container.querySelectorAll( 'mark.has-inline-color' ).forEach( mark => {
 		const span = doc.createElement( 'span' );
 		if ( mark.style.color ) span.style.color = mark.style.color;
 		span.append( ...mark.childNodes );
 		mark.replaceWith( span );
 	} );
-
 	container.querySelectorAll( 'span' ).forEach( span => {
 		const color = span.style.color;
 		if ( ! color ) return;
@@ -182,11 +173,8 @@ export function normalizeColorMarkup( container, rgbToHex ) {
 		mark.setAttribute( 'style', 'background-color:rgba(0, 0, 0, 0);color:' + rgbToHex( color ) );
 		mark.append( ...span.childNodes );
 		span.style.color = '';
-		if ( span.getAttribute( 'style' )?.trim() ) {
-			span.appendChild( mark );
-		} else {
-			span.replaceWith( mark );
-		}
+		if ( span.getAttribute( 'style' )?.trim() ) span.appendChild( mark );
+		else span.replaceWith( mark );
 	} );
 }
 
@@ -208,7 +196,6 @@ export function normalizeFormattingTags( container ) {
 			oldEl.replaceWith( newEl );
 		} );
 	}
-
 	container.querySelectorAll( 'u' ).forEach( u => {
 		const span = doc.createElement( 'span' );
 		span.style.textDecoration = 'underline';
@@ -229,9 +216,8 @@ export function serializeList( listEl ) {
 	const collect = el => {
 		for ( const child of el.children ) {
 			const childTag = child.tagName.toLowerCase();
-			if ( childTag === 'li' ) {
-				items.push( { li: child, sublists: [] } );
-			} else if ( childTag === 'ul' || childTag === 'ol' ) {
+			if ( childTag === 'li' ) items.push( { li: child, sublists: [] } );
+			else if ( childTag === 'ul' || childTag === 'ol' ) {
 				if ( items.length ) items[ items.length - 1 ].sublists.push( child );
 				else collect( child );
 			}
@@ -273,9 +259,7 @@ export function serializeList( listEl ) {
  * @return {string} Serialized Gutenberg block markup.
  */
 export function convertToBlocks( source, helpers ) {
-	if ( ! source || typeof source.cloneNode !== 'function' ) {
-		return '';
-	}
+	if ( ! source || typeof source.cloneNode !== 'function' ) return '';
 
 	const { escapeAttr, rgbToHex, imageSizeSlugs, getMediaIdFromImg } = helpers;
 	const tmp = source.cloneNode( true );
@@ -289,6 +273,13 @@ export function convertToBlocks( source, helpers ) {
 	normalizeFormattingTags( tmp );
 
 	const blocks = [];
+
+	const wrapHtml = ( html, wrappers ) =>
+		wrappers.reduceRight( ( acc, wrapper ) => {
+			const shell = wrapper.cloneNode( false ).outerHTML;
+			const closeIdx = shell.lastIndexOf( '</' );
+			return closeIdx === -1 ? acc : shell.slice( 0, closeIdx ) + acc + shell.slice( closeIdx );
+		}, html );
 
 	const pushParagraph = ( html, align ) => {
 		const isLcrAlign = align && [ 'left', 'center', 'right' ].includes( align );
@@ -307,7 +298,7 @@ export function convertToBlocks( source, helpers ) {
 		);
 	};
 
-	const serializeChildren = ( container, inheritedAlign ) => {
+	const serializeChildren = ( container, inheritedAlign, inlineWrappers ) => {
 		const inlineParts = [];
 		const flushInline = () => {
 			if ( ! inlineParts.length ) return;
@@ -316,7 +307,7 @@ export function convertToBlocks( source, helpers ) {
 				.trim()
 				.replace( /^<br\s*\/?>$/, '' );
 			inlineParts.length = 0;
-			if ( html ) pushParagraph( html, inheritedAlign );
+			if ( html ) pushParagraph( wrapHtml( html, inlineWrappers ), inheritedAlign );
 		};
 
 		for ( const node of container.childNodes ) {
@@ -326,11 +317,11 @@ export function convertToBlocks( source, helpers ) {
 				}
 				continue;
 			}
-
 			if ( node.nodeType !== ELEMENT_NODE ) continue;
 
 			const tag = node.tagName.toLowerCase();
-			if ( ! BLOCK_TAGS.test( node.tagName ) && ! hasBlockDescendant( node ) ) {
+			const isBlock = BLOCK_TAGS.test( node.tagName );
+			if ( ! isBlock && ! hasBlockDescendant( node ) ) {
 				inlineParts.push( node.outerHTML );
 				continue;
 			}
@@ -354,7 +345,10 @@ export function convertToBlocks( source, helpers ) {
 				const hAlignAttr = isLcrAlign ? ` style="text-align:${ align }"` : '';
 				const hAlignJson = isLcrAlign ? `,"align":"${ align }"` : '';
 				blocks.push(
-					`<!-- wp:heading {"level":${ level }${ hAlignJson }} -->\n<${ tag } class="wp-block-heading"${ hAlignAttr }>${ inner }</${ tag }>\n<!-- /wp:heading -->`
+					`<!-- wp:heading {"level":${ level }${ hAlignJson }} -->\n<${ tag } class="wp-block-heading"${ hAlignAttr }>${ wrapHtml(
+						inner,
+						inlineWrappers
+					) }</${ tag }>\n<!-- /wp:heading -->`
 				);
 			} else if ( tag === 'figure' && node.querySelector( 'iframe' ) ) {
 				const embed = parseEmbedIframeSrc(
@@ -423,7 +417,6 @@ export function convertToBlocks( source, helpers ) {
 				const quoteInner = bodyInner.startsWith( '<p' ) ? bodyInner : `<p>${ bodyInner }</p>`;
 				const hasQuoteAlign = align && [ 'center', 'right' ].includes( align );
 				const quoteAlignAttr = hasQuoteAlign ? ` style="text-align:${ align }"` : '';
-
 				const attrs = {};
 				if ( hasQuoteAlign ) attrs.align = align;
 				if ( citationHtml ) attrs.citation = citationHtml;
@@ -440,17 +433,18 @@ export function convertToBlocks( source, helpers ) {
 					'<!-- wp:separator -->\n<hr class="wp-block-separator has-alpha-channel-opacity"/>\n<!-- /wp:separator -->'
 				);
 			} else if ( hasBlockDescendant( node ) ) {
-				// Emit child blocks separately rather than nesting block elements inside <p>.
-				serializeChildren( node, align );
+				// Emit child blocks separately; carry non-block inline wrappers (e.g. <a>) down into them.
+				const nextWrappers = isBlock ? inlineWrappers : [ ...inlineWrappers, node ];
+				serializeChildren( node, align, nextWrappers );
 			} else {
-				pushParagraph( inner, align );
+				pushParagraph( wrapHtml( inner, inlineWrappers ), align );
 			}
 		}
 
 		flushInline();
 	};
 
-	serializeChildren( tmp, '' );
+	serializeChildren( tmp, '', [] );
 
 	return blocks.join( '\n\n' );
 }

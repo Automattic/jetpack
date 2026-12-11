@@ -769,7 +769,7 @@ function wpcom_write_alignment_classes_to_inline( $html ) {
  *
  * Write edits colors as spans, saves colors as Gutenberg marks.
  * On load, marks are converted back to spans so foreColor can interact
- * with existing colors. normalizeColorMarkup() in view.js reverses this.
+ * with existing colors. normalizeColorMarkup() in block-serializer.js reverses this.
  *
  * @param string $html Rendered HTML content.
  * @return string HTML with inline-color marks replaced by color spans.

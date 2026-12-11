@@ -1487,7 +1487,7 @@ class Write_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Verify that the PHP allowlist stays in sync with convertToBlocks() in
-	 * view.js.
+	 * block-serializer.js.
 	 *
 	 * Block types are extracted directly from the `<!-- wp:type -->` comment
 	 * literals that convertToBlocks() emits, so no manual annotations are
@@ -1496,7 +1496,7 @@ class Write_Test extends \WorDBless\BaseTestCase {
 	 * it, so that both functions' literals are covered.
 	 *
 	 * Attribute-level sync uses a hardcoded map of what convertToBlocks()
-	 * outputs per block type.  When you add attribute support in view.js,
+	 * outputs per block type.  When you add attribute support in block-serializer.js,
 	 * update both wpcom_write_allowed_block_attrs() in write.php and
 	 * $js_attrs below.
 	 */
