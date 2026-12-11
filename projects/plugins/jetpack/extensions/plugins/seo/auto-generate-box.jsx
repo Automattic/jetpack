@@ -2,7 +2,7 @@ import { currentUserCan } from '@automattic/jetpack-script-data';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Button, Icon } from '@wordpress/ui';
-import { hasWordPressAgent } from '../../shared/ai-agents';
+import { getPreviewRole, hasWordPressAgent } from '../../shared/ai-agents';
 import { useSeoModuleSettings } from '../ai-assistant-plugin/components/seo-enhancer/use-seo-module-settings';
 import bigSkyIcon from '../ai-assistant-plugin/components/wordpress-agent-notice/big-sky-icon';
 
@@ -40,7 +40,9 @@ export default function AutoGenerateBox( { placement } ) {
 	const { isEnabled, isToggling, toggleEnhancer } = useSeoModuleSettings();
 	const [ isConfirming, setIsConfirming ] = useState( false );
 	// Saving the site setting needs `manage_options`, so only those users get the link.
-	const canChange = currentUserCan( 'manage_options' );
+	// TEMPORARY, remove before merge: the review switcher can force either role.
+	const previewRole = getPreviewRole();
+	const canChange = previewRole ? previewRole === 'admin' : currentUserCan( 'manage_options' );
 
 	const confirm = () => {
 		setIsConfirming( false );

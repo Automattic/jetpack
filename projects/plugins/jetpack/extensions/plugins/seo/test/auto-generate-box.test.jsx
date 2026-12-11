@@ -10,7 +10,10 @@ let mockHasAgent = false;
 jest.mock( '@automattic/jetpack-script-data', () => ( {
 	currentUserCan: () => mockCanManage,
 } ) );
-jest.mock( '../../../shared/ai-agents', () => ( { hasWordPressAgent: () => mockHasAgent } ) );
+jest.mock( '../../../shared/ai-agents', () => ( {
+	getPreviewRole: () => null,
+	hasWordPressAgent: () => mockHasAgent,
+} ) );
 jest.mock( '../../ai-assistant-plugin/components/seo-enhancer/use-seo-module-settings', () => ( {
 	useSeoModuleSettings: () => ( {
 		isEnabled: mockIsEnabled,
