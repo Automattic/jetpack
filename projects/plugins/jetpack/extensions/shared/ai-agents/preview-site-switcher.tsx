@@ -1,4 +1,5 @@
 import { SelectControl } from '@wordpress/components';
+import { createPortal } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import {
 	getPreviewSiteType,
@@ -20,10 +21,11 @@ export default function PreviewSiteSwitcher() {
 		window.location.reload();
 	};
 
-	return (
+	// On the body, so it floats over the editor whichever sidebar is open.
+	return createPortal(
 		<div className="jetpack-ai-preview-site-switcher">
 			<SelectControl
-				__next40pxDefaultSize
+				size="compact"
 				label={ __( 'Preview as (review only)', 'jetpack' ) }
 				value={ value }
 				options={ [
@@ -31,8 +33,8 @@ export default function PreviewSiteSwitcher() {
 					{ value: 'agent', label: __( 'Site with WordPress Agent', 'jetpack' ) },
 				] }
 				onChange={ onChange }
-				help={ __( 'Reloads the editor. Save your changes first.', 'jetpack' ) }
 			/>
-		</div>
+		</div>,
+		document.body
 	);
 }
