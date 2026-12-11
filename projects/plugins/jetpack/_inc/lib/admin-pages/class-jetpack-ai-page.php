@@ -434,6 +434,9 @@ class Jetpack_AI_Page {
 		// Simple holds no blog token to sign the purchases request with, so it is never sent there.
 		$plan_info = $host->is_wpcom_simple() ? array( 'name' => '' ) : self::get_ai_plan_info();
 
+		// A filtered config without the key falls back to the host, not to WordPress.com.
+		$is_self_hosted = true === ( $config['isSelfHosted'] ?? ! $host->is_wpcom_platform() );
+
 		$settings = array(
 			'blogId'              => $blog_id ? (int) $blog_id : 0,
 			'activityLogUrl'      => $activity_log_url,
@@ -465,10 +468,9 @@ class Jetpack_AI_Page {
 			'pluginUrl'           => plugins_url( '', JETPACK__PLUGIN_FILE ),
 			// Images ship from the plugin directory, so the plugin version is what busts their cache.
 			'assetsVersion'       => JETPACK__VERSION,
-			// The redirect entry bakes in the jetpack_ai_yearly product and
-			// a post-checkout return to this page, so both can be
-			// retargeted without shipping a code change.
-			'upgradeUrl'          => Redirect::get_url( 'jetpack-ai-hub-upgrade' ),
+			// WordPress.com sells AI with its plans. Other hosts must not get
+			// that URL: it 403s there (AIINT-404).
+			'upgradeUrl'          => Redirect::get_url( $is_self_hosted ? 'jetpack-ai-hub-upgrade' : 'jetpack-ai-hub-upgrade-wpcom' ),
 			// The purchase granting AI — the usage card only uses it to pick
 			// the right loading-skeleton shape before the usage fetch lands.
 			'planName'            => $plan_info['name'],
@@ -490,7 +492,7 @@ class Jetpack_AI_Page {
 			// cache miss, so it shares the sender's guard.
 			'tracksUserData'      => $can_send_tracks ? self::get_tracks_user_data() : null,
 			'mcpSettingsApi'      => $config['mcpSettingsApi'] ?? array(),
-			'isSelfHosted'        => true === ( $config['isSelfHosted'] ?? false ),
+			'isSelfHosted'        => $is_self_hosted,
 			'showSiteAbilities'   => true === ( $config['showSiteAbilities'] ?? false ),
 			// Only what is already cached, so the catalog never holds up the page; the client loads it otherwise.
 			'skills'              => Jetpack_AI_Skills_Catalog::get_cached_index(),

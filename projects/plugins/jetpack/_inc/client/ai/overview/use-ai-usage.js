@@ -70,16 +70,20 @@ export function normalizeUsage( data ) {
 }
 
 /**
- * Fetch the AI usage data once on mount.
+ * Fetch the AI usage data once, when enabled.
  *
+ * @param {boolean} [enabled] - Whether to ask at all; off, nothing loads.
  * @return {object} { isLoading, data, error }
  */
-export function useAiUsage() {
-	const [ isLoading, setIsLoading ] = useState( true );
+export function useAiUsage( enabled = true ) {
+	const [ isLoading, setIsLoading ] = useState( enabled );
 	const [ data, setData ] = useState( null );
 	const [ error, setError ] = useState( null );
 
 	useEffect( () => {
+		if ( ! enabled ) {
+			return;
+		}
 		let cancelled = false;
 		setIsLoading( true );
 		apiFetch( { path: ENDPOINT } )
@@ -102,7 +106,7 @@ export function useAiUsage() {
 		return () => {
 			cancelled = true;
 		};
-	}, [] );
+	}, [ enabled ] );
 
 	return { isLoading, data, error };
 }

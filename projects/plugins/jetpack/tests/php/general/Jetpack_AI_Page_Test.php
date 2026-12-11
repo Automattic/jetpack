@@ -9,6 +9,7 @@
  */
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -535,6 +536,8 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		$this->assertSame( '', $settings['userConnectionUrl'] );
 		$this->assertSame( '', $settings['manageUrl'] );
 		$this->assertFalse( $settings['canConnectSite'] );
+		$this->assertTrue( $settings['isSelfHosted'] );
+		$this->assertSame( Redirect::get_url( 'jetpack-ai-hub-upgrade' ), $settings['upgradeUrl'] );
 	}
 
 	/**
@@ -638,6 +641,56 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 		$this->assertFalse( $settings['showFeaturesView'] );
 		$this->assertFalse( $settings['showA12sBadge'] );
 		$this->assertTrue( $settings['isTest'] );
+	}
+
+	/**
+	 * The upgrade URL follows the host.
+	 *
+	 * @dataProvider data_upgrade_url
+	 *
+	 * @param string $host     Host to simulate.
+	 * @param string $expected Redirect source the URL should use.
+	 */
+	#[DataProvider( 'data_upgrade_url' )]
+	public function test_upgrade_url_follows_the_host( $host, $expected ) {
+		if ( 'simple' === $host ) {
+			$this->given_simple_site();
+		}
+		$this->given_woa( 'woa' === $host );
+
+		$settings = $this->get_injected_settings();
+
+		$this->assertSame( Redirect::get_url( $expected ), $settings['upgradeUrl'] );
+	}
+
+	/**
+	 * The upgrade URL and the page's wording read the same host answer.
+	 */
+	public function test_upgrade_url_follows_a_filtered_host() {
+		$as_wpcom = static function ( $config ) {
+			$config['isSelfHosted'] = false;
+			return $config;
+		};
+		add_filter( 'jetpack_ai_admin_config', $as_wpcom );
+
+		$settings = $this->get_injected_settings();
+
+		remove_filter( 'jetpack_ai_admin_config', $as_wpcom );
+		$this->assertFalse( $settings['isSelfHosted'] );
+		$this->assertSame( Redirect::get_url( 'jetpack-ai-hub-upgrade-wpcom' ), $settings['upgradeUrl'] );
+	}
+
+	/**
+	 * Hosts for test_upgrade_url_follows_the_host.
+	 *
+	 * @return array[]
+	 */
+	public static function data_upgrade_url() {
+		return array(
+			'simple'      => array( 'simple', 'jetpack-ai-hub-upgrade-wpcom' ),
+			'woa'         => array( 'woa', 'jetpack-ai-hub-upgrade-wpcom' ),
+			'self-hosted' => array( 'self-hosted', 'jetpack-ai-hub-upgrade' ),
+		);
 	}
 
 	/**

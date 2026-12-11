@@ -26,26 +26,34 @@ import { normalizeUsage, useAiUsage } from './use-ai-usage';
 
 import './style.scss';
 
-// Redirect-service sources for the documentation rows. All four are
-// registered and resolving.
+const USAGE_DOC_SLUG = 'jetpack-ai-hub-overview-docs-billing';
+
+// Redirect-service sources for the documentation rows; the `wpcom*` values
+// replace a row's link and words on WordPress.com sites.
 const DOC_LINKS = [
 	{
 		slug: 'jetpack-ai-hub-overview-docs-mcp-guide',
 		title: __( 'MCP integration guide', 'jetpack' ),
 		description: __( 'Connect an AI agent to your site.', 'jetpack' ),
 		icon: connection,
+		wpcomSlug: 'jetpack-ai-hub-overview-docs-mcp-guide-wpcom',
 	},
 	{
 		slug: 'jetpack-ai-hub-overview-docs-features',
 		title: __( 'AI features overview', 'jetpack' ),
 		description: __( 'Everything Jetpack AI can do on your site.', 'jetpack' ),
 		icon: starEmpty,
+		wpcomSlug: 'jetpack-ai-hub-overview-docs-features-wpcom',
+		wpcomDescription: __( 'The AI tools available on WordPress.com.', 'jetpack' ),
 	},
 	{
-		slug: 'jetpack-ai-hub-overview-docs-billing',
+		slug: USAGE_DOC_SLUG,
 		title: __( 'Usage & upgrades', 'jetpack' ),
 		description: __( 'How requests, plans, and upgrades work.', 'jetpack' ),
 		icon: payment,
+		wpcomSlug: 'jetpack-ai-hub-overview-docs-billing-wpcom',
+		wpcomTitle: __( 'AI credits', 'jetpack' ),
+		wpcomDescription: __( 'How monthly AI credits and top-ups work.', 'jetpack' ),
 	},
 	{
 		slug: 'jetpack-ai-hub-overview-docs-mcp-tools',
@@ -53,6 +61,7 @@ const DOC_LINKS = [
 		title: __( 'Available MCP capabilities', 'jetpack' ),
 		description: __( 'What a connected agent can read and change.', 'jetpack' ),
 		icon: tool,
+		wpcomSlug: 'jetpack-ai-hub-overview-docs-mcp-tools-wpcom',
 	},
 ];
 
@@ -171,14 +180,16 @@ function RequestsMeter( { usage } ) {
  * upgrade URL it is an upsell with the Upgrade button; without one, the plain readout. Loading
  * stays inside the card and errors replace it, so the rest of the Overview renders at once.
  *
- * @param {object} props            - Component props.
- * @param {string} props.upgradeUrl - Upgrade destination (shared with the MCP upsell).
- * @param {string} [props.planName] - Purchase name granting AI ("WordPress.com Business");
- *                                  only steers the loading-shape guess below.
+ * @param {object}  props               - Component props.
+ * @param {string}  props.upgradeUrl    - Upgrade destination (shared with the MCP upsell).
+ * @param {string}  [props.planName]    - Purchase name granting AI ("WordPress.com Business");
+ *                                      only steers the loading-shape guess below.
+ * @param {object}  props.usageState    - { isLoading, data, error } from useAiUsage().
+ * @param {boolean} [props.isWpcomSite] - Whether the site is hosted on WordPress.com.
  * @return {object} Component markup.
  */
-function UsageCard( { upgradeUrl, planName } ) {
-	const { isLoading, data, error } = useAiUsage();
+function UsageCard( { upgradeUrl, planName, usageState, isWpcomSite } ) {
+	const { isLoading, data, error } = usageState;
 	const usage = normalizeUsage( data );
 	const hasNumbers = usage.requestsAvailable !== null && usage.requestsLimit > 0;
 	// The upsell copy is a pitch for the button, so it only shows when an
@@ -192,6 +203,7 @@ function UsageCard( { upgradeUrl, planName } ) {
 	// only the expected-free case gets a placeholder — a skeleton that vanishes
 	// would be a resize for nothing.
 	const expectUpsell = !! upgradeUrl && ! planName;
+	const { heading: upsellHeading, pitch: upsellPitch } = upsellCopy( isDepleted, isWpcomSite );
 	const srSummary = usageSummary( usage );
 
 	// A live region that mounts with its text already inside it is not reliably
@@ -257,25 +269,10 @@ function UsageCard( { upgradeUrl, planName } ) {
 								<AiIcon size={ 20 } color="currentColor" />
 							</div>
 							<Text render={ <h2 /> } variant="heading-lg">
-								{ isDepleted
-									? __( 'You’ve used all your requests', 'jetpack' )
-									: __(
-											'Upgrade Jetpack AI',
-											'jetpack',
-											/* dummy arg to avoid bad minification */ 0
-										) }
+								{ upsellHeading }
 							</Text>
 							<Text render={ <p /> } variant="body-md" className="jetpack-ai-overview__muted">
-								{ isDepleted
-									? __(
-											'Upgrade to keep drafting, rewriting, and illustrating without leaving the editor.',
-											'jetpack'
-										)
-									: __(
-											'Draft, rewrite, and illustrate posts without leaving the editor. Upgrade before you run out.',
-											'jetpack',
-											/* dummy arg to avoid bad minification */ 0
-										) }
+								{ upsellPitch }
 							</Text>
 						</div>
 						{ /* The usage-cell primitive: eyebrow pinned top, readout
@@ -299,6 +296,45 @@ function UsageCard( { upgradeUrl, planName } ) {
 			</Card.Content>
 		</Card.Root>
 	);
+}
+
+/**
+ * The upsell's heading and pitch for the host and the requests left.
+ *
+ * @param {boolean} isDepleted  - Whether every free request is used.
+ * @param {boolean} isWpcomSite - Whether the site is hosted on WordPress.com.
+ * @return {object} { heading, pitch }
+ */
+function upsellCopy( isDepleted, isWpcomSite ) {
+	if ( isWpcomSite ) {
+		return isDepleted
+			? {
+					heading: __( 'You’ve used all your requests', 'jetpack' ),
+					pitch: __( 'Upgrade your WordPress.com plan for unlimited requests.', 'jetpack' ),
+				}
+			: {
+					heading: __( 'Upgrade your plan', 'jetpack' ),
+					pitch: __(
+						'A paid WordPress.com plan gives you unlimited requests. Upgrade before you run out.',
+						'jetpack'
+					),
+				};
+	}
+	return isDepleted
+		? {
+				heading: __( 'You’ve used all your requests', 'jetpack' ),
+				pitch: __(
+					'Upgrade to keep drafting, rewriting, and illustrating without leaving the editor.',
+					'jetpack'
+				),
+			}
+		: {
+				heading: __( 'Upgrade Jetpack AI', 'jetpack' ),
+				pitch: __(
+					'Draft, rewrite, and illustrate posts without leaving the editor. Upgrade before you run out.',
+					'jetpack'
+				),
+			};
 }
 
 /**
@@ -329,8 +365,23 @@ export default function AiOverview( {
 } ) {
 	const recordLinkClick = ( linkType, slug ) => () =>
 		recordAiHubEvent( EVENTS.LINK_CLICK, { link_type: linkType, link: slug } );
+	const usageState = useAiUsage( canLoadUsage );
+	const isWpcomSite = window?.jetpackAiSettings?.isSelfHosted === false;
 	// Nothing to say about usage while the notice says why AI is unavailable.
-	const usageCard = canLoadUsage && <UsageCard upgradeUrl={ upgradeUrl } planName={ planName } />;
+	const usageCard = canLoadUsage && (
+		<UsageCard
+			upgradeUrl={ upgradeUrl }
+			planName={ planName }
+			usageState={ usageState }
+			isWpcomSite={ isWpcomSite }
+		/>
+	);
+	// The WordPress.com credits guide is for paid plans, so its row waits for usage data that is not free.
+	const hasNonFreeUsage = !! usageState.data && ! normalizeUsage( usageState.data ).isFree;
+	const hideUsageDoc = isWpcomSite && ! hasNonFreeUsage;
+	const docLinks = DOC_LINKS.filter(
+		( { slug } ) => ! ( hideUsageDoc && slug === USAGE_DOC_SLUG )
+	);
 	return (
 		<Stack direction="column" gap="3xl">
 			{ /* On a free plan the upgrade card comes before the skills, while
@@ -364,13 +415,13 @@ export default function AiOverview( {
 				{ /* One card, a row per guide, split by the weak stroke as the
 				     Discover list is. The rows pad themselves, as above. */ }
 				<Card.Root className="jetpack-ai-overview__row-card jetpack-ai-overview__docs">
-					{ DOC_LINKS.map( ( { slug, title, description, icon } ) => (
+					{ docLinks.map( ( { slug, icon, wpcomSlug, wpcomTitle, wpcomDescription, ...row } ) => (
 						<NavRow
 							key={ slug }
 							icon={ icon }
-							title={ title }
-							description={ description }
-							href={ getRedirectUrl( slug ) }
+							title={ ( isWpcomSite && wpcomTitle ) || row.title }
+							description={ ( isWpcomSite && wpcomDescription ) || row.description }
+							href={ getRedirectUrl( ( isWpcomSite && wpcomSlug ) || slug ) }
 							onClick={ recordLinkClick( 'docs', slug ) }
 							tone="neutral"
 							external
