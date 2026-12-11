@@ -17,6 +17,8 @@ jest.mock( '../../product-detail-card/skeleton', () => () => (
 ) );
 jest.mock( '../../../data/products/use-activate-search-free-product' );
 jest.mock( '../../../data/products/use-product' );
+const mockRecordEvent = jest.fn();
+jest.mock( '../../../hooks/use-analytics', () => () => ( { recordEvent: mockRecordEvent } ) );
 jest.mock( '../../../hooks/use-go-back', () => ( {
 	useGoBack: () => ( { onClickGoBack: jest.fn() } ),
 } ) );
@@ -297,3 +299,22 @@ it.each( [
 		expect( screen.getByRole( 'button', { name: 'Get complete' } ) ).toBeEnabled();
 	}
 );
+
+it( 'records its view again when the admin shell shows My Jetpack again', () => {
+	render( <PricingInterstitial slug="search" /> );
+
+	window.dispatchEvent(
+		new CustomEvent( 'jetpack-admin-shell:page-shown', {
+			detail: { page: 'my-jetpack', firstShow: false, routeChanged: false },
+		} )
+	);
+
+	expect(
+		mockRecordEvent.mock.calls.filter(
+			( [ event ] ) => event === 'jetpack_myjetpack_product_interstitial_view'
+		)
+	).toEqual( [
+		[ 'jetpack_myjetpack_product_interstitial_view', { product: 'search' } ],
+		[ 'jetpack_myjetpack_product_interstitial_view', { product: 'search' } ],
+	] );
+} );

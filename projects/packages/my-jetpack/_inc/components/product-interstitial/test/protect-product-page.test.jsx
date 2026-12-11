@@ -4,6 +4,8 @@ import ProtectProductPage from '../protect/product-page';
 
 jest.mock( '../../../data/products/use-product' );
 jest.mock( '../../../data/use-simple-query', () => () => ( { data: {}, isLoading: false } ) );
+const mockRecordEvent = jest.fn();
+jest.mock( '../../../hooks/use-analytics', () => () => ( { recordEvent: mockRecordEvent } ) );
 jest.mock( '../../../hooks/use-go-back', () => ( { useGoBack: () => ( {} ) } ) );
 jest.mock( '../../../hooks/use-my-jetpack-connection', () => () => ( {} ) );
 jest.mock( '../../go-back-link', () => () => null );
@@ -37,4 +39,22 @@ it( 'names no bundle in the upsell until pricing has loaded', () => {
 	rerender( <ProtectProductPage /> );
 	expect( screen.getByText( 'Learn more about Jetpack Pro' ) ).toBeInTheDocument();
 	expect( screen.queryByText( /Jetpack Security/ ) ).not.toBeInTheDocument();
+} );
+
+it( 'records its view again when the admin shell shows My Jetpack again', () => {
+	mockRecordEvent.mockClear();
+	useProduct.mockReturnValue( { detail: undefined, isLoading: false } );
+	render( <ProtectProductPage /> );
+
+	window.dispatchEvent(
+		new CustomEvent( 'jetpack-admin-shell:page-shown', {
+			detail: { page: 'my-jetpack', firstShow: false, routeChanged: false },
+		} )
+	);
+
+	expect(
+		mockRecordEvent.mock.calls.filter(
+			( [ event ] ) => event === 'jetpack_protect_myjetpack_product_page_view'
+		)
+	).toHaveLength( 2 );
 } );
