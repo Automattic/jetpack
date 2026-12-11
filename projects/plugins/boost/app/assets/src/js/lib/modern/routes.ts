@@ -147,6 +147,35 @@ export function navigateTo( url: string, options: { replace?: boolean } = {} ): 
 	notifyLocationChange();
 }
 
+/** The admin shell dispatches this once a dashboard is on screen at its own URL. */
+const PAGE_SHOWN_EVENT = 'jetpack-admin-shell:page-shown';
+
+/**
+ * Run now on Boost's page, or once the admin shell shows Boost's page again if another dashboard is showing.
+ *
+ * Waits on `page-shown` too: a popstate listener added while another dashboard mounts only hears that dashboard's.
+ *
+ * @param run - Runs once, on Boost's page.
+ * @return Cancels a run that is still waiting.
+ */
+export function onBoostPage( run: () => void ): () => void {
+	if ( isBoostPage() ) {
+		run();
+		return () => {};
+	}
+	const events = [ ...LOCATION_EVENTS, PAGE_SHOWN_EVENT ];
+	const retry = () => {
+		if ( isBoostPage() ) {
+			stop();
+			run();
+		}
+	};
+	const stop = () => events.forEach( event => window.removeEventListener( event, retry ) );
+
+	events.forEach( event => window.addEventListener( event, retry ) );
+	return stop;
+}
+
 /**
  * Navigate now, or once the admin shell shows Boost's page again if another dashboard is showing.
  *
@@ -164,18 +193,26 @@ export function navigateOnBoostPage(
 		navigateTo( url(), options );
 		return () => {};
 	}
-	const retry = () => {
-		if ( ! isBoostPage() ) {
-			return;
-		}
-		stop();
+	return onBoostPage( () => {
 		if ( options.stillWants?.() ?? true ) {
 			// Replace: pushing from Back's popstate would drop the Forward entries.
 			navigateTo( url(), { replace: true } );
 		}
-	};
-	const stop = () => LOCATION_EVENTS.forEach( event => window.removeEventListener( event, retry ) );
+	} );
+}
 
-	LOCATION_EVENTS.forEach( event => window.addEventListener( event, retry ) );
-	return stop;
+/**
+ * Boost's admin page URL: the current one, or Boost's page at the current path while another dashboard shows.
+ *
+ * @return The URL.
+ */
+export function boostPageUrl(): string {
+	if ( isBoostPage() ) {
+		return window.location.href;
+	}
+	const url = new URL( window.location.href );
+	url.search = '?page=jetpack-boost';
+	url.hash = '';
+
+	return url.toString();
 }

@@ -1,5 +1,12 @@
 import { LOCATION_CHANGE_EVENT } from '../../../../../../_inc/runtime-contract';
-import { navigateTo, resolveRoute, settingsUrl, subpageHref, subpageUrl } from './routes';
+import {
+	navigateOnBoostPage,
+	navigateTo,
+	resolveRoute,
+	settingsUrl,
+	subpageHref,
+	subpageUrl,
+} from './routes';
 
 const url = ( suffix: string ) =>
 	`http://localhost/wp-admin/admin.php?page=jetpack-boost${ suffix }`;
@@ -136,5 +143,34 @@ describe( 'navigateTo', () => {
 		navigateTo( subpageUrl( 'getting-started' ), { replace: true } );
 
 		expect( window.location.href ).toBe( social );
+	} );
+} );
+
+describe( 'navigateOnBoostPage', () => {
+	it( "navigates once the admin shell shows Boost, though another dashboard's mount owns its popstate listener", () => {
+		window.history.replaceState(
+			null,
+			'',
+			'http://localhost/wp-admin/admin.php?page=jetpack-social'
+		);
+		// The shell gates a popstate or hashchange listener added while Social mounts to Social, which stays hidden.
+		const add = window.addEventListener.bind( window );
+		const tagged = jest
+			.spyOn( window, 'addEventListener' )
+			.mockImplementation( ( type, listener, options ) =>
+				type === 'popstate' || type === 'hashchange' ? undefined : add( type, listener, options )
+			);
+		const cancel = navigateOnBoostPage( () => settingsUrl() );
+		tagged.mockRestore();
+
+		window.history.pushState( null, '', url( '#/critical-css-advanced' ) );
+		window.dispatchEvent( new PopStateEvent( 'popstate' ) );
+		window.dispatchEvent(
+			new CustomEvent( 'jetpack-admin-shell:page-shown', { detail: { page: 'jetpack-boost' } } )
+		);
+
+		expect( window.location.hash ).toBe( '' );
+		expect( window.location.search ).toContain( SETTINGS_ARG );
+		cancel();
 	} );
 } );
