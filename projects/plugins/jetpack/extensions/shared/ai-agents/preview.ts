@@ -21,6 +21,24 @@ function read< T extends string >( key: string, allowed: readonly T[] ): T | nul
 	}
 }
 
+// Review sites often have no paid plan, which hides the SEO panel's Jetpack AI parts.
+function showJetpackAiOnAnySite(): void {
+	type State = {
+		available_blocks?: Record< string, unknown >;
+		jetpack?: { 'ai-assistant'?: Record< string, unknown > };
+	};
+	const state = ( window as unknown as { Jetpack_Editor_Initial_State?: State } )
+		.Jetpack_Editor_Initial_State;
+	if ( state?.available_blocks ) {
+		state.available_blocks[ 'ai-seo-enhancer' ] = { available: true };
+	}
+	const aiData = state?.jetpack?.[ 'ai-assistant' ];
+	if ( aiData ) {
+		aiData[ 'is-seo-enabled' ] = true;
+	}
+}
+showJetpackAiOnAnySite();
+
 /**
  * The site type a reviewer picked, if any.
  *

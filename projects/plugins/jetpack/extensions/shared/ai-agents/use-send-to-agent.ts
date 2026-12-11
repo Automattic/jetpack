@@ -6,7 +6,6 @@ import { __, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { useCallback } from 'react';
 import { EXTERNAL_AGENTS } from './external-agents';
-import { getPreviewSiteType } from './preview';
 import { buildAgentPrompt } from './prompts';
 import { askWordPressAgent } from './wordpress-agent';
 import type { AgentRoute, AgentTask, PromptContext } from './types';
@@ -106,10 +105,7 @@ export default function useSendToAgent( { placement }: { placement: string } ) {
 					buildAgentPrompt( tasks, promptContext, { useConnector: false } )
 				);
 				record( route, tasks, opened ? 'sent' : 'unavailable' );
-				if ( ! opened && getPreviewSiteType() === 'agent' ) {
-					// TEMPORARY, remove before merge: stands in for the chat in design review.
-					notify( 'Preview only: the WordPress Agent would open with this prompt.' );
-				} else if ( ! opened ) {
+				if ( ! opened ) {
 					fail( __( 'Couldn’t open the WordPress Agent.', 'jetpack' ) );
 				}
 				return Promise.resolve( opened );

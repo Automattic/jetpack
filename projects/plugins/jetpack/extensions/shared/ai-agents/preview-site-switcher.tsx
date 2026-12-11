@@ -15,6 +15,7 @@ import {
 	PREVIEW_SITE_TYPE_KEY,
 	setPreview,
 } from './preview';
+import PreviewAgentChat from './preview-agent-chat';
 import { realHasWordPressAgent } from './wordpress-agent';
 
 /**
@@ -31,45 +32,54 @@ export default function PreviewSiteSwitcher() {
 
 	// On the body, so it floats over the editor whichever sidebar is open.
 	return createPortal(
-		<div className="jetpack-ai-preview-site-switcher">
-			<SelectControl
-				size="compact"
-				label={ __( 'Preview site (review only)', 'jetpack' ) }
-				value={ siteType }
-				options={ [
-					{ value: 'no-agent', label: __( 'No WordPress Agent', 'jetpack' ) },
-					{ value: 'agent', label: __( 'WordPress Agent, ready', 'jetpack' ) },
-					{ value: 'agent-unavailable', label: __( 'WordPress Agent, not turned on', 'jetpack' ) },
-				] }
-				onChange={ value => setPreview( PREVIEW_SITE_TYPE_KEY, value ) }
-			/>
-			{ siteType === 'no-agent' && (
+		<>
+			<PreviewAgentChat />
+			<div className="jetpack-ai-preview-site-switcher">
 				<SelectControl
 					size="compact"
-					label={ __( 'Preview Jetpack AI', 'jetpack' ) }
-					value={ jetpackAi }
+					label={ __( 'Preview site (review only)', 'jetpack' ) }
+					value={ siteType }
 					options={ [
-						{ value: 'available', label: __( 'Requests left', 'jetpack' ) },
-						{ value: 'upgrade', label: __( 'No plan or out of requests', 'jetpack' ) },
-						{ value: 'off', label: __( 'Turned off for the site', 'jetpack' ) },
+						{ value: 'no-agent', label: __( 'No WordPress Agent', 'jetpack' ) },
+						{ value: 'agent', label: __( 'WordPress Agent, ready', 'jetpack' ) },
+						{
+							value: 'agent-unavailable',
+							label: __( 'WordPress Agent, not turned on', 'jetpack' ),
+						},
 					] }
-					onChange={ value => setPreview( PREVIEW_JETPACK_AI_KEY, value ) }
+					onChange={ value => setPreview( PREVIEW_SITE_TYPE_KEY, value ) }
 				/>
-			) }
-			<SelectControl
-				size="compact"
-				label={ __( 'Preview user', 'jetpack' ) }
-				value={ role }
-				options={ [
-					{ value: 'admin', label: __( 'Administrator', 'jetpack' ) },
-					{ value: 'editor', label: __( 'Editor or author', 'jetpack' ) },
-				] }
-				onChange={ value => setPreview( PREVIEW_ROLE_KEY, value ) }
-			/>
-			<Button variant="link" onClick={ () => set( PREFERENCE_SCOPE, DISMISSED_PREFERENCE, false ) }>
-				{ __( 'Show the dismissed box again', 'jetpack' ) }
-			</Button>
-		</div>,
+				{ siteType === 'no-agent' && (
+					<SelectControl
+						size="compact"
+						label={ __( 'Preview Jetpack AI', 'jetpack' ) }
+						value={ jetpackAi }
+						options={ [
+							{ value: 'available', label: __( 'Requests left', 'jetpack' ) },
+							{ value: 'upgrade', label: __( 'No plan or out of requests', 'jetpack' ) },
+							{ value: 'off', label: __( 'Turned off for the site', 'jetpack' ) },
+						] }
+						onChange={ value => setPreview( PREVIEW_JETPACK_AI_KEY, value ) }
+					/>
+				) }
+				<SelectControl
+					size="compact"
+					label={ __( 'Preview user', 'jetpack' ) }
+					value={ role }
+					options={ [
+						{ value: 'admin', label: __( 'Administrator', 'jetpack' ) },
+						{ value: 'editor', label: __( 'Editor or author', 'jetpack' ) },
+					] }
+					onChange={ value => setPreview( PREVIEW_ROLE_KEY, value ) }
+				/>
+				<Button
+					variant="link"
+					onClick={ () => set( PREFERENCE_SCOPE, DISMISSED_PREFERENCE, false ) }
+				>
+					{ __( 'Show the dismissed box again', 'jetpack' ) }
+				</Button>
+			</div>
+		</>,
 		document.body
 	);
 }

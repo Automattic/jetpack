@@ -250,3 +250,84 @@ $jetpack-ai-agents-logo-size: 36px;
 	gap: 8px;
 	inline-size: 220px;
 }
+
+// TEMPORARY, remove before merge: the stand-in WordPress Agent chat.
+.jetpack-ai-preview-agent-chat {
+	position: fixed;
+	inset-block-end: 40px;
+	inset-inline-end: 300px;
+	z-index: 100000;
+	display: flex;
+	flex-direction: column;
+	inline-size: 380px;
+	block-size: 520px;
+	max-block-size: calc(100vh - 120px);
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 12px;
+	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+	overflow: hidden;
+
+	&__header {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 12px 12px 12px 16px;
+		border-block-end: 1px solid #f0f0f0;
+
+		.components-button {
+			margin-inline-start: auto;
+		}
+	}
+
+	&__badge {
+		padding: 2px 8px;
+		font-size: 11px;
+		color: #50575e;
+		border: 1px dashed #c3c4c7;
+		border-radius: 10px;
+	}
+
+	&__messages {
+		flex: 1;
+		padding: 16px;
+		overflow-y: auto;
+	}
+
+	&__empty {
+		margin-block-start: 80px;
+		font-size: 16px;
+		color: #50575e;
+		text-align: center;
+	}
+
+	&__message {
+		margin-inline-start: 48px;
+		padding: 8px 12px;
+		background: #f0f0f0;
+		border-radius: 12px;
+		white-space: pre-wrap;
+	}
+
+	&__reply {
+		margin-inline-end: 48px;
+		color: #50575e;
+	}
+
+	&__composer {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 8px;
+		padding: 12px;
+		border-block-start: 1px solid #f0f0f0;
+
+		textarea {
+			inline-size: 100%;
+			padding: 8px;
+			border: 1px solid #949494;
+			border-radius: 4px;
+			resize: none;
+		}
+	}
+}
