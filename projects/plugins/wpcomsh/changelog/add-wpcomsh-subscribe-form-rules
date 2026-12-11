@@ -1,4 +1,5 @@
 Significance: patch
 Type: added
+Comment: Add the subscribe-form-rules feature slug; not user-facing until the Jetpack subscribe form rules ship.
 
-Features: Add the subscribe-form-rules feature for Business and higher plans.
+
