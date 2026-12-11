@@ -192,9 +192,9 @@ export const Empty: Story = {
 };
 
 /**
- * A metric withheld from the reader: its card shows a lock where the value would be, and its chart area the description over the action in place of the chart.
+ * A restricted metric: its card shows a lock where the value would be, and its chart area the description over the action in place of the chart.
  */
-export const LockedMetric: Story = {
+export const RestrictedMetric: Story = {
 	args: {
 		metrics: [
 			METRICS[ 0 ],
@@ -204,7 +204,7 @@ export const LockedMetric: Story = {
 				previousValue: undefined,
 				current: [],
 				previous: undefined,
-				locked: {
+				restricted: {
 					description: 'Your plan includes this data from June 1, 2026.',
 					action: { label: 'Upgrade', href: 'https://example.com/plans' },
 				},

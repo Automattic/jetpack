@@ -156,11 +156,11 @@ export interface ClickedBucket {
 }
 
 /**
- * What a locked metric shows in place of its data.
+ * What a restricted metric shows in place of its data.
  */
-interface MetricTabLock {
+interface MetricTabRestriction {
 	/**
-	 * Why the metric is withheld, shown in the chart area and read out on the card.
+	 * Why the reader cannot see the metric, shown in the chart area and read out on the card.
 	 */
 	description: string;
 
@@ -260,11 +260,11 @@ export interface MetricTab {
 	seriesUnavailable?: string;
 
 	/**
-	 * Set when the metric is withheld from the reader rather than missing. The card shows a
-	 * lock instead of a value, and the chart area the description over its action. The tab
-	 * stays selectable.
+	 * Set when the data exists and a rule keeps it from this reader, for the current window.
+	 * The card shows a lock instead of a value, and the chart area the description over its
+	 * action. The tab stays selectable.
 	 */
-	locked?: MetricTabLock;
+	restricted?: MetricTabRestriction;
 }
 
 /**
@@ -284,10 +284,10 @@ function getBalancedColumns( count: number, width: number ): number {
  * Whether a metric has a series the chart can draw.
  *
  * @param {MetricTab} metric - The metric to check.
- * @return {boolean} False when the metric is locked, or it or only its series is unavailable.
+ * @return {boolean} False when the metric is restricted, or it or only its series is unavailable.
  */
 function hasSeries( metric: MetricTab ): boolean {
-	return ! metric.locked && ! metric.unavailable && ! metric.seriesUnavailable;
+	return ! metric.restricted && ! metric.unavailable && ! metric.seriesUnavailable;
 }
 
 /**
@@ -645,12 +645,12 @@ function MetricChart( {
 	// periods collapsed — and clicking it would only empty the chart.
 	const legendInteractive = !! counterpart;
 
-	if ( metric.locked ) {
+	if ( metric.restricted ) {
 		return (
 			<ChartEmptyState
 				icon={ lock }
-				text={ metric.locked.description }
-				action={ metric.locked.action }
+				text={ metric.restricted.description }
+				action={ metric.restricted.action }
 			/>
 		);
 	}
@@ -746,7 +746,7 @@ function MetricTabContent( {
 	// The description is opt-in: a tab already carries it on `title`, and in the
 	// dropdown trigger a hidden node would join the button's accessible name.
 	const note =
-		metric.locked?.description ??
+		metric.restricted?.description ??
 		metric.unavailable ??
 		( metric.value === null ? __( 'No data', 'jetpack-premium-analytics-pkg' ) : undefined ) ??
 		( withDescription ? metric.description : undefined );
@@ -764,7 +764,7 @@ function MetricTabContent( {
 			) : (
 				<Text className={ styles.tabLabel }>{ metric.label }</Text>
 			) }
-			{ metric.locked || metric.unavailable || metric.value === null ? (
+			{ metric.restricted || metric.unavailable || metric.value === null ? (
 				// Sized off the same token as the value it stands in for: the tab and
 				// trigger layouts ask for different ones, so a fixed size misreads in one.
 				<span
@@ -778,7 +778,11 @@ function MetricTabContent( {
 					}
 					aria-hidden="true"
 				>
-					{ metric.locked ? <Icon className={ styles.lockedIcon } icon={ lock } /> : <>&mdash;</> }
+					{ metric.restricted ? (
+						<Icon className={ styles.restrictedIcon } icon={ lock } />
+					) : (
+						<>&mdash;</>
+					) }
 				</span>
 			) : (
 				<MetricWithComparison
@@ -1066,7 +1070,7 @@ export function MetricTabsChart( {
 							key={ metric.key }
 							value={ metric.key }
 							className={ styles.tab }
-							title={ metric.locked?.description ?? metric.unavailable ?? metric.description }
+							title={ metric.restricted?.description ?? metric.unavailable ?? metric.description }
 						>
 							<MetricTabContent metric={ metric } dataFormat={ dataFormat } fontSize="2xl" />
 						</CardTabs.Tab>

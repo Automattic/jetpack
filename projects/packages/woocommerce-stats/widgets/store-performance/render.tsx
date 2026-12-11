@@ -50,7 +50,7 @@ type MetricReportState = Omit< StorePerformanceReport, 'primary' | 'comparison' 
 	comparison: unknown;
 };
 
-const isLockedByPlan = ( report: MetricReportState ) =>
+const isRestrictedByPlan = ( report: MetricReportState ) =>
 	report.isError && isPlanRequiredError( report.error );
 
 type MetricReportProps = {
@@ -183,7 +183,7 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 					return [];
 				}
 
-				if ( isLockedByPlan( report ) ) {
+				if ( isRestrictedByPlan( report ) ) {
 					return [
 						{
 							key: metric.id,
@@ -191,7 +191,7 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 							description: metric.description,
 							value: null,
 							current: [],
-							locked: { description: describePlanRefusal( report.error ) },
+							restricted: { description: describePlanRefusal( report.error ) },
 						},
 					];
 				}
@@ -219,9 +219,9 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 	);
 
 	// A failed report shows its error beside the others' charts only once it has nothing to show.
-	// One the plan refused is no failure: its metric stays, locked.
+	// One the plan refused is no failure: its metric stays, restricted.
 	const failedReports = reportList.filter(
-		report => report.isError && ! report.hasData && ! isLockedByPlan( report )
+		report => report.isError && ! report.hasData && ! isRestrictedByPlan( report )
 	);
 	// Retry re-runs every report, not only the failed one.
 	const refetch = useCallback(
@@ -261,6 +261,7 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 					onChange={ onReportChange }
 				/>
 			) ) }
+
 			<WidgetState
 				isLoading={
 					reportList.length < metrics.length || reportList.some( report => report.isLoading )

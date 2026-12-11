@@ -132,7 +132,7 @@ it( 'keeps Retry when an outdated schema fails beside a report that can recover'
 	} );
 } );
 
-it( 'locks the metric the plan refuses beside the charts of the others', () => {
+it( 'restricts the metric the plan refuses beside the charts of the others', () => {
 	mockMetrics = [ METRIC, VISITORS_METRIC ];
 	mockVisitorsReport = {
 		...REPORT,
@@ -156,7 +156,7 @@ it( 'locks the metric the plan refuses beside the charts of the others', () => {
 		expect.objectContaining( {
 			key: 'visitors',
 			value: null,
-			locked: { description: 'Your plan includes this data from November 11, 2026.' },
+			restricted: { description: 'Your plan includes this data from November 11, 2026.' },
 		} ),
 	] );
 } );
