@@ -108,7 +108,7 @@ export default function ConnectAgentBox( {
 				<>
 					<p className="jetpack-ai-connect-agent-box__text">
 						{ /* translators: "WordPress Agent" is a product name. */ }
-						{ __( 'Turn on the WordPress Agent to use it here.', 'jetpack' ) }
+						{ __( 'WordPress Agent is off.', 'jetpack' ) }
 					</p>
 					<ButtonLink
 						className="jetpack-ai-connect-agent-box__open-agent"

@@ -82,16 +82,22 @@ $jetpack-ai-agents-logo-size: 36px;
 		justify-content: center;
 		gap: 8px;
 		min-block-size: 44px;
-		padding-inline: 16px;
+		padding-inline: 12px;
 		font-size: 14px;
 		font-weight: 500;
+		white-space: nowrap;
 	}
 
 	&__text {
 		margin: 0;
-		padding-inline-end: 32px;
 		font-size: 14px;
 		line-height: 20px;
+		text-wrap: balance;
+
+		// Only the first line of text sits beside the dismiss button.
+		&:first-of-type {
+			padding-inline-end: 32px;
+		}
 	}
 
 	&__link {
