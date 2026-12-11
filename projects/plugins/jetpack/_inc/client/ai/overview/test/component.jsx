@@ -624,11 +624,14 @@ describe( 'AiOverview', () => {
 		);
 	} );
 
-	test( 'loading: a site that already names a plan gets no placeholder', () => {
+	test.each( [
+		[ 'a site that already names a plan', 'Jetpack Complete' ],
+		[ 'a site whose plan cannot be known (Simple)', null ],
+	] )( 'loading: %s gets no placeholder', ( _, planName ) => {
 		// A held promise keeps the usage fetch in flight for the whole test.
 		apiFetch.mockReturnValueOnce( new Promise( () => {} ) );
 
-		const { container } = render( <AiOverview { ...PROPS } planName="Jetpack Complete" /> );
+		const { container } = render( <AiOverview { ...PROPS } planName={ planName } /> );
 
 		// A named plan means the likely outcome is no card at all — a skeleton
 		// that then vanishes would be a resize for nothing, and announcing a

@@ -1240,7 +1240,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 
 		$settings = $this->get_injected_settings();
 
-		$this->assertSame( '', $settings['planName'] );
+		$this->assertNull( $settings['planName'] );
 	}
 
 	/**
