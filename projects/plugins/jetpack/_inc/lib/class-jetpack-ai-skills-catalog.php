@@ -5,6 +5,7 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -31,6 +32,13 @@ class Jetpack_AI_Skills_Catalog {
 	const INDEX_TRANSIENT = 'jetpack_ai_skills_index_v6';
 
 	/**
+	 * Site transient holding the last index that loaded, served while a refresh fails.
+	 *
+	 * @var string
+	 */
+	const LAST_GOOD_TRANSIENT = self::INDEX_TRANSIENT . '_last_good';
+
+	/**
 	 * Site transient prefix for one skill's body.
 	 *
 	 * @var string
@@ -50,6 +58,13 @@ class Jetpack_AI_Skills_Catalog {
 	 * @var int
 	 */
 	const FAILURE_CACHE_TTL = 5 * MINUTE_IN_SECONDS;
+
+	/**
+	 * How long the last index that loaded is kept for a failed refresh.
+	 *
+	 * @var int
+	 */
+	const LAST_GOOD_TTL = WEEK_IN_SECONDS;
 
 	/**
 	 * Marks a cached body fetch that failed.
@@ -73,12 +88,23 @@ class Jetpack_AI_Skills_Catalog {
 			return $cached;
 		}
 
-		// WordPress.com sites (Simple and Atomic) get `wpcom` skills, self-hosted sites `jetpack` ones.
-		$index  = self::fetch_index( ( new Host() )->is_wpcom_platform() ? 'wpcom' : 'jetpack' );
-		$failed = null === $index;
+		$last_good = get_site_transient( self::LAST_GOOD_TRANSIENT );
+		$last_good = is_array( $last_good ) ? $last_good : self::empty_index();
 
-		$index ??= self::empty_index();
-		set_site_transient( self::INDEX_TRANSIENT, $index, $failed ? self::FAILURE_CACHE_TTL : self::CACHE_TTL );
+		// Offline Mode sends nothing out, and caches nothing, so leaving it fetches at once.
+		if ( ( new Status() )->is_offline_mode() ) {
+			return $last_good;
+		}
+
+		// WordPress.com sites (Simple and Atomic) get `wpcom` skills, self-hosted sites `jetpack` ones.
+		$index = self::fetch_index( ( new Host() )->is_wpcom_platform() ? 'wpcom' : 'jetpack' );
+		if ( null === $index ) {
+			set_site_transient( self::INDEX_TRANSIENT, $last_good, self::FAILURE_CACHE_TTL );
+			return $last_good;
+		}
+
+		set_site_transient( self::INDEX_TRANSIENT, $index, self::CACHE_TTL );
+		set_site_transient( self::LAST_GOOD_TRANSIENT, $index, self::LAST_GOOD_TTL );
 
 		return $index;
 	}
@@ -111,9 +137,10 @@ class Jetpack_AI_Skills_Catalog {
 			return $cached;
 		}
 
-		$body = self::UNAVAILABLE === $cached ? null : self::fetch_body( $slug );
+		$offline = ( new Status() )->is_offline_mode();
+		$body    = self::UNAVAILABLE === $cached || $offline ? null : self::fetch_body( $slug );
 		if ( null === $body ) {
-			if ( false === $cached ) {
+			if ( false === $cached && ! $offline ) {
 				set_site_transient( $transient, self::UNAVAILABLE, self::FAILURE_CACHE_TTL );
 			}
 			return new WP_Error( 'jetpack_ai_skill_unavailable', __( 'The skill’s instructions could not be loaded.', 'jetpack' ), array( 'status' => 502 ) );
