@@ -44,6 +44,8 @@ export default function Excerpt( {
 	const [ characters, setCharacters ] = useState( DEFAULT_CHARACTERS );
 	// Set once the user edits the generated text; cleared by the next request.
 	const [ editedExcerpt, setEditedExcerpt ] = useState< string | null >( null );
+	// Nothing is requested until the user has had the chance to set the length.
+	const [ hasRequested, setHasRequested ] = useState( false );
 	const textareaId = useId();
 	const { tracks } = useAnalytics();
 	const postId = useSelect( select => select( editorStore ).getCurrentPostId(), [] );
@@ -64,6 +66,7 @@ export default function Excerpt( {
 	const excerpt = editedExcerpt ?? suggestion ?? '';
 
 	const generate = ( isRetry = false ) => {
+		setHasRequested( true );
 		setEditedExcerpt( null );
 		reset();
 		dequeueAiAssistantFeatureAsyncRequest();
@@ -91,15 +94,13 @@ export default function Excerpt( {
 		);
 	};
 
-	const open = () => {
-		setIsModalVisible( true );
-		generate();
-	};
+	const open = () => setIsModalVisible( true );
 
 	const close = () => {
 		stopSuggestion();
 		reset();
 		setEditedExcerpt( null );
+		setHasRequested( false );
 		setIsModalVisible( false );
 	};
 
@@ -143,42 +144,56 @@ export default function Excerpt( {
 								</Notice.Description>
 							</Notice.Root>
 						) }
-						<div className="jetpack-ai-excerpt__result">
-							<label className="jetpack-ai-excerpt__label" htmlFor={ textareaId }>
-								{ __( 'Excerpt', 'jetpack' ) }
-							</label>
-							<textarea
-								id={ textareaId }
-								className="components-textarea-control__input jetpack-ai-excerpt__text"
-								rows={ 6 }
-								value={ excerpt }
-								placeholder={ isBusy ? __( 'Reading your post…', 'jetpack' ) : undefined }
-								onChange={ event => setEditedExcerpt( event.target.value ) }
-								readOnly={ isBusy }
-							/>
-							<span className="jetpack-ai-excerpt__count">
-								{ sprintf(
-									/* translators: %d: number of characters in the excerpt. */
-									_n( '%d character', '%d characters', excerpt.length, 'jetpack' ),
-									excerpt.length
-								) }
-							</span>
-						</div>
+						{ hasRequested && (
+							<div className="jetpack-ai-excerpt__result">
+								<label className="jetpack-ai-excerpt__label" htmlFor={ textareaId }>
+									{ __( 'Excerpt', 'jetpack' ) }
+								</label>
+								<textarea
+									id={ textareaId }
+									className="components-textarea-control__input jetpack-ai-excerpt__text"
+									rows={ 6 }
+									value={ excerpt }
+									placeholder={ isBusy ? __( 'Reading your post…', 'jetpack' ) : undefined }
+									onChange={ event => setEditedExcerpt( event.target.value ) }
+									readOnly={ isBusy }
+								/>
+								<span className="jetpack-ai-excerpt__count">
+									{ sprintf(
+										/* translators: %d: number of characters in the excerpt. */
+										_n( '%d character', '%d characters', excerpt.length, 'jetpack' ),
+										excerpt.length
+									) }
+								</span>
+							</div>
+						) }
 						<div className="jetpack-ai-excerpt__actions">
 							<Button variant="tertiary" onClick={ close }>
 								{ __( 'Cancel', 'jetpack' ) }
 							</Button>
-							<Button
-								variant="secondary"
-								onClick={ () => generate( true ) }
-								disabled={ isBusy }
-								isBusy={ isBusy }
-							>
-								{ __( 'Generate again', 'jetpack' ) }
-							</Button>
-							<Button variant="primary" onClick={ accept } disabled={ isBusy || ! excerpt.trim() }>
-								{ __( 'Use this excerpt', 'jetpack' ) }
-							</Button>
+							{ hasRequested ? (
+								<>
+									<Button
+										variant="secondary"
+										onClick={ () => generate( true ) }
+										disabled={ isBusy }
+										isBusy={ isBusy }
+									>
+										{ __( 'Generate again', 'jetpack' ) }
+									</Button>
+									<Button
+										variant="primary"
+										onClick={ accept }
+										disabled={ isBusy || ! excerpt.trim() }
+									>
+										{ __( 'Use this excerpt', 'jetpack' ) }
+									</Button>
+								</>
+							) : (
+								<Button variant="primary" onClick={ () => generate() }>
+									{ __( 'Generate excerpt', 'jetpack' ) }
+								</Button>
+							) }
 						</div>
 					</div>
 				</AiAssistantModal>

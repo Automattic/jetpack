@@ -44,10 +44,10 @@ async function openGenerator() {
 	render(
 		<Excerpt
 			placement="jetpack-sidebar"
-			renderTrigger={ start => <button onClick={ start }>Generate excerpt</button> }
+			renderTrigger={ start => <button onClick={ start }>Open generator</button> }
 		/>
 	);
-	await user.click( screen.getByRole( 'button', { name: 'Generate excerpt' } ) );
+	await user.click( screen.getByRole( 'button', { name: 'Open generator' } ) );
 	return user;
 }
 
@@ -58,8 +58,12 @@ describe( 'Excerpt', () => {
 		mockRequestingState = 'done';
 	} );
 
-	it( 'asks Jetpack AI for an excerpt of the post as soon as it opens', async () => {
-		await openGenerator();
+	it( 'asks Jetpack AI only once the user starts it, at the length they chose', async () => {
+		const user = await openGenerator();
+		expect( mockRequest ).not.toHaveBeenCalled();
+		expect( screen.queryByRole( 'textbox', { name: 'Excerpt' } ) ).not.toBeInTheDocument();
+
+		await user.click( screen.getByRole( 'button', { name: 'Generate excerpt' } ) );
 
 		expect( mockRequest ).toHaveBeenCalledTimes( 1 );
 		expect( mockRequest.mock.calls[ 0 ][ 0 ][ 0 ].context ).toEqual(
@@ -80,14 +84,15 @@ describe( 'Excerpt', () => {
 		fireEvent.change( screen.getByRole( 'slider', { name: 'Length in characters' } ), {
 			target: { value: '120' },
 		} );
-		await user.click( screen.getByRole( 'button', { name: 'Generate again' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Generate excerpt' } ) );
 
-		expect( mockRequest ).toHaveBeenCalledTimes( 2 );
+		expect( mockRequest ).toHaveBeenCalledTimes( 1 );
 		expect( requestedWords() ).toBe( 20 );
 	} );
 
 	it( 'saves the excerpt as the user left it', async () => {
 		const user = await openGenerator();
+		await user.click( screen.getByRole( 'button', { name: 'Generate excerpt' } ) );
 		const text = screen.getByRole( 'textbox', { name: 'Excerpt' } );
 		expect( text ).toHaveValue( 'Two days of trams and tarts.' );
 		expect( screen.getByText( '28 characters' ) ).toBeInTheDocument();
@@ -103,7 +108,8 @@ describe( 'Excerpt', () => {
 
 	it( 'cannot be used while the excerpt is still being written', async () => {
 		mockRequestingState = 'suggesting';
-		await openGenerator();
+		const user = await openGenerator();
+		await user.click( screen.getByRole( 'button', { name: 'Generate excerpt' } ) );
 
 		expect( screen.getByRole( 'button', { name: 'Use this excerpt' } ) ).toBeDisabled();
 		expect( screen.getByRole( 'button', { name: 'Generate again' } ) ).toBeDisabled();
