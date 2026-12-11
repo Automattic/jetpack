@@ -8,6 +8,7 @@
 namespace A8C\FSE\Coming_soon;
 
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/coming-soon/coming-soon.php';
 
@@ -271,5 +272,40 @@ class Coming_Soon_Test extends \WorDBless\BaseTestCase {
 		dequeue_site_styles();
 
 		$this->assertSame( array( 'recoleta-font', 'admin-bar', 'dashicons', 'debug-bar' ), wp_styles()->queue );
+	}
+
+	/**
+	 * Tests that a share code is recovered only from a page of this site whose share code is valid.
+	 *
+	 * @param string|null $referer  The Referer header, or null for none.
+	 * @param string      $expected The share code expected back.
+	 * @dataProvider provide_referers
+	 */
+	#[DataProvider( 'provide_referers' )]
+	public function test_get_referer_share_code( $referer, $expected ) {
+		update_option( 'wpcom_public_preview_links', self::$preview_links );
+		$home = wp_parse_url( home_url(), PHP_URL_HOST );
+		if ( null !== $referer ) {
+			$_SERVER['HTTP_REFERER'] = str_replace( 'HOME', $home, $referer );
+		}
+
+		$this->assertSame( $expected, get_referer_share_code() );
+
+		unset( $_SERVER['HTTP_REFERER'] );
+	}
+
+	/**
+	 * Referers and the share code each one gives.
+	 *
+	 * @return array
+	 */
+	public static function provide_referers() {
+		return array(
+			'shared page of this site'   => array( 'http://HOME/about/?share=sharing-code', 'sharing-code' ),
+			'invalid code'               => array( 'http://HOME/about/?share=wrong-code', '' ),
+			'no code'                    => array( 'http://HOME/about/', '' ),
+			'another site with the code' => array( 'https://elsewhere.test/?share=sharing-code', '' ),
+			'no referer'                 => array( null, '' ),
+		);
 	}
 }
