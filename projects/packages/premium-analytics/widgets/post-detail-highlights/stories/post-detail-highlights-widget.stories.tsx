@@ -75,10 +75,35 @@ function renderPostDetailHighlights( controls: PostDetailHighlightsStoryControls
 	);
 }
 
+/**
+ * Publish the dashboard sections the widget reads, as the server does, for one story.
+ *
+ * @param sections - The section slugs.
+ * @return The story's `beforeEach`.
+ */
+function withSections( sections: string[] ) {
+	return () => {
+		const scriptData = window.JetpackScriptData;
+		const namespace = `storybook/sections-${ sections.join( '-' ) }`;
+		window.JetpackScriptData = {
+			...scriptData,
+			premium_analytics: { ...scriptData?.premium_analytics, sections },
+		} as typeof window.JetpackScriptData;
+		// Adding and removing a filter makes the widget read its metric list again.
+		addFilter( POST_HIGHLIGHTS_METRICS_FILTER, namespace, metrics => metrics );
+		return () => {
+			window.JetpackScriptData = scriptData;
+			removeFilter( POST_HIGHLIGHTS_METRICS_FILTER, namespace );
+		};
+	};
+}
+
 const meta = {
 	title: 'Packages/Premium Analytics/Widgets/PostDetailHighlights',
 	component: PostDetailHighlightsRender,
 	tags: [ 'autodocs' ],
+	// A site without the AI tab; WithAiTraffic adds it.
+	beforeEach: withSections( [ 'traffic' ] ),
 	argTypes: {
 		withComparison: {
 			control: 'boolean',
@@ -136,19 +161,7 @@ export const WithAiTraffic: Story = {
 	// Off the shared autodocs page: it changes the script data every story reads.
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: () => {
-		const scriptData = window.JetpackScriptData;
-		window.JetpackScriptData = {
-			...scriptData,
-			premium_analytics: { ...scriptData?.premium_analytics, sections: [ 'traffic', 'ai' ] },
-		} as typeof window.JetpackScriptData;
-		// Adding and removing a filter makes the widget read its metric list again.
-		addFilter( POST_HIGHLIGHTS_METRICS_FILTER, 'storybook/ai-traffic', metrics => metrics );
-		return () => {
-			window.JetpackScriptData = scriptData;
-			removeFilter( POST_HIGHLIGHTS_METRICS_FILTER, 'storybook/ai-traffic' );
-		};
-	},
+	beforeEach: withSections( [ 'traffic', 'ai' ] ),
 };
 
 /**
