@@ -60,8 +60,8 @@ function render_email_implementation( $block_content, array $parsed_block, $rend
 	$show_label = false !== ( $attrs['showLabel'] ?? true );
 
 	$extracted    = extract_email_prompt_fields( (string) $block_content );
-	$prompt_label = $show_label ? sanitize_email_prompt_text( $extracted['label'] ?? ( $attrs['promptLabel'] ?? '' ) ) : '';
-	$prompt_text  = sanitize_email_prompt_text( $extracted['text'] ?? ( $attrs['promptText'] ?? '' ) );
+	$prompt_label = $show_label ? sanitize_email_prompt_text( $extracted['label'] ?? '' ) : '';
+	$prompt_text  = sanitize_email_prompt_text( $extracted['text'] ?? '' );
 
 	if ( '' === $prompt_text ) {
 		return '';
@@ -71,24 +71,54 @@ function render_email_implementation( $block_content, array $parsed_block, $rend
 	$quote_renderer = new \Automattic\WooCommerce\EmailEditor\Integrations\Core\Renderer\Blocks\Quote();
 
 	$outer_email_attrs = is_array( $parsed_block['email_attrs'] ?? null ) ? $parsed_block['email_attrs'] : array();
+	$theme_styles      = is_object( $rendering_context ) && method_exists( $rendering_context, 'get_theme_styles' )
+		? (array) $rendering_context->get_theme_styles()
+		: array();
+
+	$block_style          = is_array( $attrs['style'] ?? null ) ? $attrs['style'] : array();
+	$has_solid_background = ( is_string( $attrs['backgroundColor'] ?? null ) && '' !== $attrs['backgroundColor'] )
+		|| ( is_string( $block_style['color']['background'] ?? null ) && '' !== $block_style['color']['background'] );
+	$has_gradient         = ( is_string( $attrs['gradient'] ?? null ) && '' !== $attrs['gradient'] )
+		|| ( is_string( $block_style['color']['gradient'] ?? null ) && '' !== $block_style['color']['gradient'] );
+
+	// Email clients drop CSS gradients, so drop the block's custom text color when only a gradient
+	// background is set; otherwise light text designed for a dark gradient paints onto the canvas.
+	if ( $has_gradient && ! $has_solid_background ) {
+		unset( $outer_email_attrs['color'] );
+	}
+
 	$inner_email_attrs = array_diff_key( $outer_email_attrs, array_flip( array( 'margin-top' ) ) );
 
 	$output = '';
 
 	if ( '' !== $prompt_label ) {
+		$heading_email_attrs = $outer_email_attrs;
+		// The heading renders above the quote box on the email canvas, so do not inherit a text
+		// color authored against the block's solid background.
+		if ( $has_solid_background ) {
+			unset( $heading_email_attrs['color'] );
+		}
+
 		$heading_html  = sprintf( '<h4 class="wp-block-heading">%s</h4>', esc_html( $prompt_label ) );
 		$heading_block = array(
 			'blockName'   => 'core/heading',
 			'attrs'       => array( 'level' => 4 ),
-			'email_attrs' => $outer_email_attrs,
+			'email_attrs' => $heading_email_attrs,
 		);
 		$output       .= $text_renderer->render( $heading_html, $heading_block, $rendering_context );
+	}
+
+	$paragraph_attrs  = array();
+	$quote_typography = $theme_styles['blocks']['core/quote']['typography'] ?? array();
+	// Quote_Preprocessor only runs on core/quote blocks, so apply its typography to the synthesized paragraph.
+	if ( is_array( $quote_typography ) && ! empty( $quote_typography ) ) {
+		$paragraph_attrs['style'] = array( 'typography' => $quote_typography );
 	}
 
 	$paragraph_html     = sprintf( '<p>%s</p>', esc_html( $prompt_text ) );
 	$paragraph_block    = array(
 		'blockName'   => 'core/paragraph',
-		'attrs'       => array(),
+		'attrs'       => $paragraph_attrs,
 		'email_attrs' => $inner_email_attrs,
 	);
 	$rendered_paragraph = $text_renderer->render( $paragraph_html, $paragraph_block, $rendering_context );
@@ -97,24 +127,65 @@ function render_email_implementation( $block_content, array $parsed_block, $rend
 		$quote_email_attrs = $outer_email_attrs;
 	} else {
 		$quote_email_attrs = $inner_email_attrs;
-		$theme_styles      = is_object( $rendering_context ) && method_exists( $rendering_context, 'get_theme_styles' )
-			? (array) $rendering_context->get_theme_styles()
-			: array();
 		$block_gap         = $theme_styles['spacing']['blockGap'] ?? '';
 		if ( is_string( $block_gap ) && '' !== trim( $block_gap ) ) {
 			$quote_email_attrs['margin-top'] = $block_gap;
 		}
 	}
 
+	$quote_attrs = build_email_quote_attrs( $attrs, $has_solid_background, $has_gradient );
 	$quote_html  = '<blockquote class="wp-block-quote">' . $rendered_paragraph . '</blockquote>';
 	$quote_block = array(
 		'blockName'   => 'core/quote',
-		'attrs'       => array(),
+		'attrs'       => $quote_attrs,
 		'email_attrs' => $quote_email_attrs,
 	);
 	$output     .= $quote_renderer->render( $quote_html, $quote_block, $rendering_context );
 
 	return $output;
+}
+
+/**
+ * Carry supported color and padding attributes from the Writing Prompt block
+ * onto the synthesized core/quote block for email rendering.
+ *
+ * @since $$next-version$$
+ *
+ * @param array $attrs                Writing Prompt block attributes.
+ * @param bool  $has_solid_background Whether the block sets a solid background color.
+ * @param bool  $has_gradient         Whether the block sets a gradient background.
+ * @return array
+ */
+function build_email_quote_attrs( array $attrs, $has_solid_background, $has_gradient ) {
+	$quote_attrs = array();
+	$block_style = is_array( $attrs['style'] ?? null ) ? $attrs['style'] : array();
+	$quote_style = array();
+
+	if ( is_string( $attrs['backgroundColor'] ?? null ) && '' !== $attrs['backgroundColor'] ) {
+		$quote_attrs['backgroundColor'] = $attrs['backgroundColor'];
+	}
+	if ( is_string( $block_style['color']['background'] ?? null ) && '' !== $block_style['color']['background'] ) {
+		$quote_style['color']['background'] = $block_style['color']['background'];
+	}
+
+	if ( ! $has_gradient || $has_solid_background ) {
+		if ( is_string( $attrs['textColor'] ?? null ) && '' !== $attrs['textColor'] ) {
+			$quote_attrs['textColor'] = $attrs['textColor'];
+		}
+		if ( is_string( $block_style['color']['text'] ?? null ) && '' !== $block_style['color']['text'] ) {
+			$quote_style['color']['text'] = $block_style['color']['text'];
+		}
+	}
+
+	if ( is_array( $block_style['spacing']['padding'] ?? null ) && ! empty( $block_style['spacing']['padding'] ) ) {
+		$quote_style['spacing']['padding'] = $block_style['spacing']['padding'];
+	}
+
+	if ( ! empty( $quote_style ) ) {
+		$quote_attrs['style'] = $quote_style;
+	}
+
+	return $quote_attrs;
 }
 
 /**

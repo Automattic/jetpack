@@ -52,9 +52,6 @@ function load_assets( $attr, $content ) {
 /**
  * Render Blogging Prompt block for email.
  *
- * The render implementation lives in render.php and is only loaded when the
- * block is actually rendered, keeping it out of the eager front-end path.
- *
  * @since $$next-version$$
  *
  * @param string $block_content     The original block HTML content.
