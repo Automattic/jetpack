@@ -53,7 +53,6 @@ class Jetpack_Subscribe_Overlay {
 			'jetpack_options_whitelist',
 			function ( $options ) {
 				$options[] = 'jetpack_subscribe_overlay_enabled';
-				$options[] = Subscribe_Form_Rules::get_option_name( 'overlay' );
 
 				return $options;
 			}
