@@ -35,7 +35,9 @@ jest.mock(
 const mockLineSpy = jest.fn();
 const mockBarSpy = jest.fn();
 
-/** Stand the comparative charts in for prop recorders, restoring them after each test. */
+/**
+ * Stand the comparative charts in for prop recorders, restoring them after each test.
+ */
 function recordChartProps() {
 	let lineChart: jest.SpyInstance;
 	let barChart: jest.SpyInstance;
@@ -117,7 +119,9 @@ const VISITORS: MetricTab = {
 	counterpartKey: 'views',
 };
 
-/** Params for the week of 2026-10-05 compared with the given window. */
+/**
+ * Params for the week of 2026-10-05 compared with the given window.
+ */
 const comparedWith = ( preset: string, from: string, to: string ) =>
 	( {
 		from: '2026-10-05T00:00:00Z',
@@ -129,7 +133,9 @@ const comparedWith = ( preset: string, from: string, to: string ) =>
 		compare_preset: preset,
 	} ) as ReportParams;
 
-/** The props the most recent chart render received. */
+/**
+ * The props the most recent chart render received.
+ */
 function recordedProps( spy: jest.Mock ): ChartProps {
 	// Without this, a chart that never rendered yields `undefined` and the
 	// assertions below fail as a TypeError that names the wrong cause.
@@ -137,12 +143,16 @@ function recordedProps( spy: jest.Mock ): ChartProps {
 	return spy.mock.calls.at( -1 )[ 0 ];
 }
 
-/** The series the most recent chart render received. */
+/**
+ * The series the most recent chart render received.
+ */
 function recordedSeries( spy: jest.Mock ): ComparativeLineChartSeries[] {
 	return recordedProps( spy ).series;
 }
 
-/** Play a press and release over a datum, optionally moving between them. */
+/**
+ * Play a press and release over a datum, optionally moving between them.
+ */
 function pressAndRelease( spy: jest.Mock, datum: unknown, distance = 0 ) {
 	const { onPointerDown, onPointerUp } = recordedProps( spy );
 
@@ -1036,7 +1046,9 @@ describe( 'MetricTabsChart tooltipMetrics', () => {
 		dataFormat: CURRENCY,
 	};
 
-	/** The extras the most recent chart render received. */
+	/**
+	 * The extras the most recent chart render received.
+	 */
 	function recordedExtras( spy: jest.Mock ) {
 		return ( recordedProps( spy ) as ChartProps & { tooltipExtras?: unknown } ).tooltipExtras;
 	}

@@ -28,7 +28,9 @@ const PREVIOUS_DATES = [
 	new Date( '2026-05-31' ),
 ];
 
-/** Pair a value series with a set of dates. */
+/**
+ * Pair a value series with a set of dates.
+ */
 const points = ( dates: Date[], values: number[] ) =>
 	dates.map( ( date, index ) => ( { date, value: values[ index ] } ) );
 
@@ -63,15 +65,13 @@ const withCanvas: Decorator = Story => (
 	</div>
 );
 
-const WidgetCard = ( {
-	width,
-	height,
-	children,
-}: {
+type WidgetCardProps = {
 	width: string;
 	height: string;
 	children: React.ReactNode;
-} ) => (
+};
+
+const WidgetCard = ( { width, height, children }: WidgetCardProps ) => (
 	<div
 		style={ {
 			width,
