@@ -1154,10 +1154,7 @@ function resolve_paywall_post_id( $post_id = null ): int {
 }
 
 /**
- * Whether a post access level gates content behind a paywall.
- *
- * Matches Abstract_Token_Subscription_Service::user_has_access(), which treats
- * unknown or empty values as public.
+ * Whether a post access level is one of the gated newsletter access levels.
  *
  * @since $$next-version$$
  *
@@ -1358,12 +1355,12 @@ function add_paywall( $the_content ) {
 
 	$post_access_level = Jetpack_Memberships::get_post_access_level();
 
-	if ( ! is_gated_post_access_level( $post_access_level ) ) {
+	if ( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $post_access_level ) {
 		return $the_content;
 	}
 
 	$is_author_preview = false;
-	if ( is_author_paywall_preview_context() && can_current_user_bypass_paywall() ) {
+	if ( is_gated_post_access_level( $post_access_level ) && is_author_paywall_preview_context() && can_current_user_bypass_paywall() ) {
 		if ( is_author_paywall_bypass_requested() ) {
 			do_action(
 				'earn_track_paywalled_post_view',
