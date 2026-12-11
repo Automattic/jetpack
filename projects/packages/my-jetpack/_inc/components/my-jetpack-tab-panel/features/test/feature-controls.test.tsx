@@ -1296,6 +1296,49 @@ describe( 'a feature the plan lacks', () => {
 		).not.toBeInTheDocument();
 	} );
 
+	it.each< [ string, FeatureState[ 'control' ], FeatureState[ 'status' ], boolean ] >( [
+		[
+			'hidden beside Install',
+			{ kind: 'install-plugin', plugin: 'jetpack-videopress' },
+			'inactive',
+			false,
+		],
+		[
+			'hidden beside Activate',
+			{ kind: 'plugin', plugin: 'jetpack-videopress' },
+			'inactive',
+			false,
+		],
+		[
+			'kept where the plugin can’t be installed',
+			{ kind: 'install-plugin', plugin: 'jetpack-videopress', blocked: 'disabled' },
+			'inactive',
+			true,
+		],
+		[
+			'kept beside the running plugin',
+			{ kind: 'plugin', plugin: 'jetpack-videopress' },
+			'active',
+			true,
+		],
+	] )( 'the module’s limitation is %s', ( _where, control, status, shown ) => {
+		const state = buildState( control, {
+			feature: videoPress( jetpackUpgrade ),
+			moduleUnavailableReason: notSupported,
+			status,
+		} );
+		render(
+			<>
+				<FeatureItem state={ state } onOpen={ jest.fn() } />
+				<FeatureDelivery state={ state } />
+			</>
+		);
+
+		expect( screen.queryAllByText( `Jetpack module: ${ notSupported }` ) ).toHaveLength(
+			shown ? 2 : 0
+		);
+	} );
+
 	it.each( [
 		[ 'a plan-driven feature', planDriven ],
 		[ 'a module the plan cannot run', unsupportedModule ],
