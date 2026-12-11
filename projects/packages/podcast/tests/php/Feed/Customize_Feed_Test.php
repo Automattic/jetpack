@@ -37,6 +37,8 @@ class Customize_Feed_Test extends BaseTestCase {
 		delete_option( 'podcasting_category_id' );
 		delete_option( 'podcasting_archive' );
 		delete_option( 'podcasting_feed_limit' );
+		delete_option( 'podcasting_redirect_url' );
+		unset( $_GET['redirect'] );
 		remove_all_filters( 'pre_attachment_url_to_postid' );
 		remove_all_filters( 'wpcom_podcasting_enable_play_tracking' );
 		remove_all_filters( 'wpcom_podcasting_tracked_blog_id' );
@@ -92,6 +94,69 @@ class Customize_Feed_Test extends BaseTestCase {
 		ob_start();
 		Customize_Feed::output_channel_tags();
 		$this->assertStringContainsString( '<itunes:type>serial</itunes:type>', ob_get_clean() );
+	}
+
+	public function test_channel_tags_emit_new_feed_url_only_when_valid_redirect_is_set() {
+		ob_start();
+		Customize_Feed::output_channel_tags();
+		$this->assertStringNotContainsString( '<itunes:new-feed-url>', (string) ob_get_clean() );
+
+		update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show?a=1&b=2' );
+		ob_start();
+		Customize_Feed::output_channel_tags();
+		$this->assertStringContainsString(
+			'<itunes:new-feed-url>https://feeds.transistor.fm/my-show?a=1&amp;b=2</itunes:new-feed-url>',
+			(string) ob_get_clean()
+		);
+
+		update_option( 'podcasting_redirect_url', 'javascript:alert(1)' );
+		ob_start();
+		Customize_Feed::output_channel_tags();
+		$this->assertStringNotContainsString( '<itunes:new-feed-url>', (string) ob_get_clean() );
+	}
+
+	public function test_maybe_redirect_feed_sends_301_to_configured_url() {
+		update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
+
+		$captured = null;
+		$capture  = static function ( $location, $status ) use ( &$captured ) {
+			$captured = array( $location, $status );
+			throw new \RuntimeException( 'redirect_intercepted' );
+		};
+		add_filter( 'wp_redirect', $capture, 10, 2 );
+
+		try {
+			Customize_Feed::maybe_redirect_feed();
+			$this->fail( 'Expected wp_redirect() to be called.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'redirect_intercepted', $e->getMessage() );
+		} finally {
+			remove_filter( 'wp_redirect', $capture, 10 );
+		}
+
+		$this->assertSame( array( 'https://feeds.transistor.fm/my-show', 301 ), $captured );
+	}
+
+	public function test_maybe_redirect_feed_skips_when_unset_or_bypassed() {
+		$called  = false;
+		$capture = static function ( $location ) use ( &$called ) {
+			$called = true;
+			return $location;
+		};
+		add_filter( 'wp_redirect', $capture );
+
+		try {
+			Customize_Feed::maybe_redirect_feed();
+			$this->assertFalse( $called, 'Should not redirect when podcasting_redirect_url is empty.' );
+
+			update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
+			$_GET['redirect'] = 'false';
+
+			Customize_Feed::maybe_redirect_feed();
+			$this->assertFalse( $called, 'Should skip HTTP 301 when ?redirect=false is requested.' );
+		} finally {
+			remove_filter( 'wp_redirect', $capture );
+		}
 	}
 
 	public function test_feed_description_replaces_only_description_field() {

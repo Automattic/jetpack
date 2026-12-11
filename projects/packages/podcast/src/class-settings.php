@@ -45,6 +45,8 @@ class Settings {
 
 	const SHOW_URL_MAX_LENGTH = 2048;
 
+	const REDIRECT_URL_MAX_LENGTH = 2048;
+
 	/**
 	 * Fallback when neither `podcasting_feed_limit` nor `posts_per_rss` is set.
 	 */
@@ -77,6 +79,7 @@ class Settings {
 		'podcasting_show_urls',
 		'podcasting_show_states',
 		'podcasting_feed_limit',
+		'podcasting_redirect_url',
 	);
 
 	/**
@@ -212,6 +215,16 @@ class Settings {
 				'sanitize_callback' => array( __CLASS__, 'sanitize_feed_limit' ),
 			)
 		);
+
+		register_setting(
+			'options',
+			'podcasting_redirect_url',
+			array(
+				'type'              => 'string',
+				'default'           => '',
+				'sanitize_callback' => array( __CLASS__, 'sanitize_redirect_url' ),
+			)
+		);
 	}
 
 	/**
@@ -227,23 +240,24 @@ class Settings {
 		$show_states = (array) get_option( 'podcasting_show_states', array() );
 
 		return array(
-			'podcasting_category_id' => (int) get_option( 'podcasting_category_id', 0 ),
-			'podcasting_title'       => (string) get_option( 'podcasting_title', '' ),
-			'podcasting_talent_name' => (string) get_option( 'podcasting_talent_name', '' ),
-			'podcasting_summary'     => (string) get_option( 'podcasting_summary', '' ),
-			'podcasting_copyright'   => (string) get_option( 'podcasting_copyright', '' ),
-			'podcasting_explicit'    => self::sanitize_explicit( get_option( 'podcasting_explicit', false ) ),
-			'podcasting_show_type'   => self::show_type(),
-			'podcasting_image'       => self::raw_show_image_url(),
-			'podcasting_image_id'    => (int) get_option( 'podcasting_image_id', 0 ),
-			'podcasting_category_1'  => (string) get_option( 'podcasting_category_1', '' ),
-			'podcasting_category_2'  => (string) get_option( 'podcasting_category_2', '' ),
-			'podcasting_category_3'  => (string) get_option( 'podcasting_category_3', '' ),
-			'podcasting_email'       => (string) get_option( 'podcasting_email', '' ),
-			'podcasting_show_urls'   => array_merge( $empty_map, array_intersect_key( $show_urls, $empty_map ) ),
-			'podcasting_show_states' => array_merge( $empty_map, array_intersect_key( $show_states, $empty_map ) ),
-			'podcasting_feed_limit'  => self::feed_limit(),
-			'podcasting_feed_url'    => self::feed_url(),
+			'podcasting_category_id'  => (int) get_option( 'podcasting_category_id', 0 ),
+			'podcasting_title'        => (string) get_option( 'podcasting_title', '' ),
+			'podcasting_talent_name'  => (string) get_option( 'podcasting_talent_name', '' ),
+			'podcasting_summary'      => (string) get_option( 'podcasting_summary', '' ),
+			'podcasting_copyright'    => (string) get_option( 'podcasting_copyright', '' ),
+			'podcasting_explicit'     => self::sanitize_explicit( get_option( 'podcasting_explicit', false ) ),
+			'podcasting_show_type'    => self::show_type(),
+			'podcasting_image'        => self::raw_show_image_url(),
+			'podcasting_image_id'     => (int) get_option( 'podcasting_image_id', 0 ),
+			'podcasting_category_1'   => (string) get_option( 'podcasting_category_1', '' ),
+			'podcasting_category_2'   => (string) get_option( 'podcasting_category_2', '' ),
+			'podcasting_category_3'   => (string) get_option( 'podcasting_category_3', '' ),
+			'podcasting_email'        => (string) get_option( 'podcasting_email', '' ),
+			'podcasting_show_urls'    => array_merge( $empty_map, array_intersect_key( $show_urls, $empty_map ) ),
+			'podcasting_show_states'  => array_merge( $empty_map, array_intersect_key( $show_states, $empty_map ) ),
+			'podcasting_feed_limit'   => self::feed_limit(),
+			'podcasting_feed_url'     => self::feed_url(),
+			'podcasting_redirect_url' => self::redirect_url(),
 		);
 	}
 
@@ -298,22 +312,23 @@ class Settings {
 	 */
 	public static function rest_schema_properties(): array {
 		return array(
-			'podcasting_category_id' => array( 'type' => 'integer' ),
-			'podcasting_title'       => array( 'type' => 'string' ),
-			'podcasting_talent_name' => array( 'type' => 'string' ),
-			'podcasting_summary'     => array( 'type' => 'string' ),
-			'podcasting_copyright'   => array( 'type' => 'string' ),
-			'podcasting_explicit'    => array( 'type' => array( 'boolean', 'string' ) ),
-			'podcasting_show_type'   => array( 'type' => 'string' ),
-			'podcasting_image'       => array( 'type' => 'string' ),
-			'podcasting_image_id'    => array( 'type' => 'integer' ),
-			'podcasting_category_1'  => array( 'type' => 'string' ),
-			'podcasting_category_2'  => array( 'type' => 'string' ),
-			'podcasting_category_3'  => array( 'type' => 'string' ),
-			'podcasting_email'       => array( 'type' => 'string' ),
-			'podcasting_show_urls'   => array( 'type' => 'object' ),
-			'podcasting_show_states' => array( 'type' => 'object' ),
-			'podcasting_feed_limit'  => array( 'type' => 'integer' ),
+			'podcasting_category_id'  => array( 'type' => 'integer' ),
+			'podcasting_title'        => array( 'type' => 'string' ),
+			'podcasting_talent_name'  => array( 'type' => 'string' ),
+			'podcasting_summary'      => array( 'type' => 'string' ),
+			'podcasting_copyright'    => array( 'type' => 'string' ),
+			'podcasting_explicit'     => array( 'type' => array( 'boolean', 'string' ) ),
+			'podcasting_show_type'    => array( 'type' => 'string' ),
+			'podcasting_image'        => array( 'type' => 'string' ),
+			'podcasting_image_id'     => array( 'type' => 'integer' ),
+			'podcasting_category_1'   => array( 'type' => 'string' ),
+			'podcasting_category_2'   => array( 'type' => 'string' ),
+			'podcasting_category_3'   => array( 'type' => 'string' ),
+			'podcasting_email'        => array( 'type' => 'string' ),
+			'podcasting_show_urls'    => array( 'type' => 'object' ),
+			'podcasting_show_states'  => array( 'type' => 'object' ),
+			'podcasting_feed_limit'   => array( 'type' => 'integer' ),
+			'podcasting_redirect_url' => array( 'type' => 'string' ),
 		);
 	}
 
@@ -368,6 +383,152 @@ class Settings {
 	 */
 	public static function show_type(): string {
 		return self::sanitize_show_type( get_option( 'podcasting_show_type', 'episodic' ) );
+	}
+
+	/**
+	 * Validate a candidate feed redirect URL without blocking on DNS.
+	 *
+	 * Accepts well-formed HTTP/HTTPS URLs with a dot-separated host, no
+	 * embedded credentials, within {@see self::REDIRECT_URL_MAX_LENGTH}, and
+	 * not pointing back at this site's own podcast feed.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param mixed $value Candidate URL.
+	 * @return string Sanitized URL, or `''` if invalid.
+	 */
+	public static function validate_redirect_url( $value ): string {
+		if ( ! is_string( $value ) ) {
+			return '';
+		}
+
+		$trimmed = trim( $value );
+		if ( '' === $trimmed || strlen( $trimmed ) > self::REDIRECT_URL_MAX_LENGTH ) {
+			return '';
+		}
+
+		$scheme = wp_parse_url( $trimmed, PHP_URL_SCHEME );
+		if ( ! is_string( $scheme ) || ! in_array( strtolower( $scheme ), array( 'http', 'https' ), true ) ) {
+			return '';
+		}
+
+		$cleaned = esc_url_raw( $trimmed, array( 'http', 'https' ) );
+		if ( '' === $cleaned || false === filter_var( $cleaned, FILTER_VALIDATE_URL ) ) {
+			return '';
+		}
+
+		$parsed = wp_parse_url( $cleaned );
+		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) || isset( $parsed['user'] ) || isset( $parsed['pass'] ) ) {
+			return '';
+		}
+
+		$host = rtrim( strtolower( (string) $parsed['host'] ), '.' );
+		if (
+			'' === $host
+			|| false === strpos( $host, '.' )
+			|| 0 === strpos( $host, '.' )
+			|| false !== strpos( $host, '..' )
+			|| false !== strpbrk( $host, ':#?[]' )
+		) {
+			return '';
+		}
+
+		if ( self::is_self_redirect_url( $cleaned ) ) {
+			return '';
+		}
+
+		return $cleaned;
+	}
+
+	/**
+	 * Sanitize `podcasting_redirect_url` on write. Empty or whitespace-only
+	 * strings clear the redirect; invalid non-empty input leaves any existing
+	 * valid redirect untouched rather than silently turning it off.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param mixed $value Raw input.
+	 * @return string
+	 */
+	public static function sanitize_redirect_url( $value ): string {
+		if ( ! is_string( $value ) ) {
+			return self::redirect_url();
+		}
+
+		$trimmed = trim( $value );
+		if ( '' === $trimmed ) {
+			return '';
+		}
+
+		$validated = self::validate_redirect_url( $trimmed );
+		return '' !== $validated ? $validated : self::redirect_url();
+	}
+
+	/**
+	 * Stored feed redirect URL, validated on read because Sync writes on
+	 * shadow blogs never hit the registered `sanitize_callback`.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return string Validated redirect URL, or `''` when unset/invalid.
+	 */
+	public static function redirect_url(): string {
+		return self::validate_redirect_url( get_option( 'podcasting_redirect_url', '' ) );
+	}
+
+	/**
+	 * Whether `$url` resolves to the site's own canonical podcast feed URL,
+	 * which would create a 301 redirect loop.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $url Candidate target URL.
+	 * @return bool
+	 */
+	public static function is_self_redirect_url( string $url ): bool {
+		$current_feed = self::feed_url();
+		if ( '' === $current_feed ) {
+			return false;
+		}
+
+		$candidate = self::normalize_url_for_comparison( $url );
+		$current   = self::normalize_url_for_comparison( $current_feed );
+
+		return null !== $candidate && null !== $current && $candidate === $current;
+	}
+
+	/**
+	 * Normalize a URL into a comparable tuple (host, non-default port, path,
+	 * sorted query without the `redirect` bypass flag). Scheme is intentionally
+	 * omitted so `http://` ↔ `https://` loops on the same host are caught too.
+	 *
+	 * @param string $url URL to normalize.
+	 * @return array{host: string, port: int|null, path: string, query: array<string, mixed>}|null
+	 */
+	private static function normalize_url_for_comparison( string $url ): ?array {
+		$parsed = wp_parse_url( $url );
+		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) ) {
+			return null;
+		}
+
+		$port = isset( $parsed['port'] ) ? (int) $parsed['port'] : null;
+		if ( 80 === $port || 443 === $port ) {
+			$port = null;
+		}
+
+		$query = array();
+		if ( isset( $parsed['query'] ) && '' !== $parsed['query'] ) {
+			wp_parse_str( (string) $parsed['query'], $query );
+			unset( $query['redirect'] );
+			ksort( $query );
+		}
+
+		return array(
+			'host'  => rtrim( strtolower( (string) $parsed['host'] ), '.' ),
+			'port'  => $port,
+			'path'  => untrailingslashit( (string) ( $parsed['path'] ?? '' ) ),
+			'query' => $query,
+		);
 	}
 
 	/**

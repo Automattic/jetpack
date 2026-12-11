@@ -114,6 +114,10 @@ class Customize_Feed {
 			return;
 		}
 
+		// Run before core's `redirect_canonical` (10) and before `do_feed()` so
+		// configured feed redirects return HTTP 301 immediately.
+		add_action( 'template_redirect', array( __CLASS__, 'maybe_redirect_feed' ), 1 );
+
 		// Strip channel-level tags that conflict with the iTunes-compliant
 		// header: blavatar / site-icon `<image>` duplicates `<itunes:image>`,
 		// and `<cloud …/>` from rsscloud isn't part of the podcast spec.
@@ -144,6 +148,33 @@ class Customize_Feed {
 		remove_action( 'rss2_item', 'mrss_news_item' );
 
 		Feed_Detection::detect_and_record();
+	}
+
+	/**
+	 * Redirect the podcast category feed to the configured new feed URL with
+	 * HTTP 301 Moved Permanently.
+	 *
+	 * Passing `?redirect=false` bypasses the HTTP redirect so feed validators
+	 * and podcast owners can still inspect the raw XML (including
+	 * `<itunes:new-feed-url>`).
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function maybe_redirect_feed(): void {
+		$redirect_url = Settings::redirect_url();
+		if ( '' === $redirect_url ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public feed query parameter to bypass the 301 and inspect `<itunes:new-feed-url>`.
+		if ( isset( $_GET['redirect'] ) && 'false' === sanitize_text_field( wp_unslash( $_GET['redirect'] ) ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- External podcast host URL is validated by Settings::validate_redirect_url().
+		if ( wp_redirect( $redirect_url, 301, 'Jetpack Podcast' ) ) {
+			exit; // @codeCoverageIgnore -- tests unwind from the wp_redirect filter before this line.
+		}
 	}
 
 	/**
@@ -231,6 +262,11 @@ class Customize_Feed {
 		echo self::category_tag( (string) get_option( 'podcasting_category_1', '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped XML fragment.
 		echo self::category_tag( (string) get_option( 'podcasting_category_2', '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped XML fragment.
 		echo self::category_tag( (string) get_option( 'podcasting_category_3', '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped XML fragment.
+
+		$redirect_url = Settings::redirect_url();
+		if ( '' !== $redirect_url ) {
+			echo '<itunes:new-feed-url>' . esc_xml( $redirect_url ) . "</itunes:new-feed-url>\n";
+		}
 	}
 
 	/**

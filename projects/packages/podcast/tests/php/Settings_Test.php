@@ -119,6 +119,73 @@ class Settings_Test extends BaseTestCase {
 		$this->assertSame( 'episodic', Settings::sanitize_show_type( 'bogus' ) );
 	}
 
+	public function test_sanitize_redirect_url_accepts_valid_http_and_https_urls() {
+		$this->assertSame(
+			'https://feeds.transistor.fm/my-show',
+			Settings::sanitize_redirect_url( '  https://feeds.transistor.fm/my-show  ' )
+		);
+		$this->assertSame(
+			'http://feeds.example.com/podcast.xml?format=rss',
+			Settings::sanitize_redirect_url( 'http://feeds.example.com/podcast.xml?format=rss' )
+		);
+	}
+
+	public function test_sanitize_redirect_url_clears_when_empty_or_whitespace() {
+		update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
+
+		$this->assertSame( '', Settings::sanitize_redirect_url( '' ) );
+		$this->assertSame( '', Settings::sanitize_redirect_url( '   ' ) );
+
+		delete_option( 'podcasting_redirect_url' );
+	}
+
+	public function test_sanitize_redirect_url_rejects_invalid_and_preserves_existing_valid_url() {
+		$this->assertSame( '', Settings::sanitize_redirect_url( 'not-a-url' ) );
+		$this->assertSame( '', Settings::sanitize_redirect_url( 'ftp://feeds.example.com/podcast.xml' ) );
+		$this->assertSame( '', Settings::sanitize_redirect_url( 'javascript:alert(1)' ) );
+		$this->assertSame( '', Settings::sanitize_redirect_url( 'https://user:pass@feeds.example.com/feed.xml' ) );
+		$this->assertSame( '', Settings::sanitize_redirect_url( 'https://localhost/feed.xml' ) );
+		$this->assertSame(
+			'',
+			Settings::sanitize_redirect_url( 'https://feeds.example.com/' . str_repeat( 'a', Settings::REDIRECT_URL_MAX_LENGTH ) )
+		);
+
+		update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
+		$this->assertSame(
+			'https://feeds.transistor.fm/my-show',
+			Settings::sanitize_redirect_url( 'ftp://bad.example.com/feed.xml' )
+		);
+		$this->assertSame(
+			'https://feeds.transistor.fm/my-show',
+			Settings::sanitize_redirect_url( array( 'not-a-string' ) )
+		);
+
+		delete_option( 'podcasting_redirect_url' );
+	}
+
+	public function test_sanitize_redirect_url_rejects_self_redirect_to_current_feed() {
+		$cat_id = $this->seed_category_term( 9 );
+		update_option( 'podcasting_category_id', $cat_id );
+		$current_feed = Settings::feed_url();
+		$alt_scheme   = preg_replace( '#^https?://([^/]+)#i', 'HTTPS://$1', $current_feed );
+
+		$this->assertSame( '', Settings::sanitize_redirect_url( $current_feed ) );
+		$this->assertSame( '', Settings::sanitize_redirect_url( $alt_scheme ) );
+
+		delete_option( 'podcasting_category_id' );
+		wp_cache_flush();
+	}
+
+	public function test_redirect_url_sanitizes_stored_value_on_read() {
+		update_option( 'podcasting_redirect_url', 'javascript:alert(1)' );
+		$this->assertSame( '', Settings::redirect_url() );
+
+		update_option( 'podcasting_redirect_url', 'https://feeds.buzzsprout.com/12345.rss' );
+		$this->assertSame( 'https://feeds.buzzsprout.com/12345.rss', Settings::redirect_url() );
+
+		delete_option( 'podcasting_redirect_url' );
+	}
+
 	public function test_feed_limit_clamps_stored_values_on_read() {
 		update_option( 'podcasting_feed_limit', 999999 );
 		$this->assertSame( Settings::FEED_LIMIT_MAX, Settings::feed_limit() );
