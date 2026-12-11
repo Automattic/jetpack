@@ -37,7 +37,7 @@ class Post_Access {
 	 * Keys of the WPCOM stats lists that name pages by URL, such as the pages a video played on, with
 	 * each row's URL field, or '' for a list of bare URLs.
 	 */
-	const PAGE_URL_LISTS = array(
+	private const PAGE_URL_LISTS = array(
 		'pages'        => '',
 		'pages_detail' => 'url',
 	);
