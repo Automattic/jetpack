@@ -6,6 +6,7 @@ export {
 } from './connect-agent-box';
 export { canConnectAgent, getConnectPageUrl } from './connect-agents';
 export { default as GenerateMenu } from './generate-menu';
+export { default as PreviewSiteSwitcher } from './preview-site-switcher';
 export { buildAgentPrompt } from './prompts';
 export { default as useSendToAgent } from './use-send-to-agent';
 export { askWordPressAgent, hasWordPressAgent } from './wordpress-agent';

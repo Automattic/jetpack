@@ -223,3 +223,11 @@ $jetpack-ai-agents-logo-size: 36px;
 		}
 	}
 }
+
+// TEMPORARY, remove before merge with the review switcher.
+.jetpack-ai-preview-site-switcher {
+	margin-block-end: 16px;
+	padding: 12px;
+	border: 1px dashed #c3c4c7;
+	border-radius: 4px;
+}

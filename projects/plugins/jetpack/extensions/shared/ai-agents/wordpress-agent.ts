@@ -20,7 +20,34 @@ type WindowWithAgentsManagerActions = Window & {
  * @return {boolean} True on sites with the WordPress Agent.
  */
 export function hasWordPressAgent(): boolean {
+	const preview = getPreviewSiteType();
+	return preview ? preview === 'agent' : realHasWordPressAgent();
+}
+
+/**
+ * What the site itself reports, ignoring the review switcher.
+ *
+ * @return {boolean} True on sites with the WordPress Agent.
+ */
+export function realHasWordPressAgent(): boolean {
 	return isAgentActionAvailable() || getFeatureAvailability( AGENT_SUPPORT_FEATURE );
+}
+
+// TEMPORARY, remove before merge with the review switcher that writes it.
+export const PREVIEW_SITE_TYPE_KEY = 'jetpack-ai-preview-site-type';
+
+/**
+ * The site type a reviewer picked in the temporary switcher, if any.
+ *
+ * @return {string|null} `agent`, `no-agent`, or null when nothing was picked.
+ */
+export function getPreviewSiteType(): 'agent' | 'no-agent' | null {
+	try {
+		const value = window.localStorage.getItem( PREVIEW_SITE_TYPE_KEY );
+		return value === 'agent' || value === 'no-agent' ? value : null;
+	} catch {
+		return null;
+	}
 }
 
 /**
