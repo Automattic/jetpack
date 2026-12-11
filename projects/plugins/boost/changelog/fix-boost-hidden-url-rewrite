@@ -1,5 +1,4 @@
 Significance: patch
 Type: fixed
-Comment: Keep Boost from rewriting another dashboard's URL while the admin shell, behind a feature flag, keeps it loaded.
 
-
+Admin shell: Keep Boost from changing another dashboard's URL while it's hidden.
