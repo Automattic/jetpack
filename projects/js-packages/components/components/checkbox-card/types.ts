@@ -6,7 +6,7 @@ export type CheckboxCardProps = {
 	 */
 	id: string;
 	/**
-	 * Passed back to `onChange` and `onPreviewClick`, so one handler can serve every card.
+	 * Passed back to `onChange`, so one handler can serve every card.
 	 */
 	name: string;
 	/**
@@ -26,17 +26,13 @@ export type CheckboxCardProps = {
 	 */
 	onChange: ( name: string, next: boolean ) => void;
 	/**
-	 * Shows a "Preview and edit" link to this URL under the title.
-	 */
-	previewUrl?: string;
-	/**
-	 * Called with the card's `name` when the "Preview and edit" link is clicked.
-	 */
-	onPreviewClick?: ( name: string ) => void;
-	/**
 	 * Disables the checkbox.
 	 */
 	disabled?: boolean;
+	/**
+	 * Links shown in a row under the title, such as "Preview and edit".
+	 */
+	actions?: ReactNode;
 };
 
 export type CheckboxCardGridProps = {

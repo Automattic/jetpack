@@ -1,11 +1,8 @@
 /**
- * Tests for the "Preview and edit" link gating in the Subscriptions section.
+ * Tests for the Subscriptions section.
  *
  * `@wordpress/ui` / `@wordpress/components` are stubbed to plain HTML so we can
- * assert on the rendered links directly. The component's own visibility logic —
- * show the per-placement link only when the placement is enabled AND saved, and
- * only when the site supports the Site Editor link — is exercised against the
- * real source.
+ * assert on the rendered links directly.
  */
 
 jest.mock( '@wordpress/ui', () => ( {
@@ -61,13 +58,51 @@ jest.mock( '@wordpress/ui', () => ( {
 	Link: ( {
 		children,
 		href,
+		openInNewTab,
+		onClick,
 	}: {
 		children: React.ReactNode;
 		href?: string;
+		openInNewTab?: boolean;
 		onClick?: () => void;
-	} ) => <a href={ href }>{ children }</a>,
+	} ) => (
+		<a
+			href={ href }
+			target={ openInNewTab ? '_blank' : undefined }
+			rel="noreferrer"
+			onClick={ onClick }
+		>
+			{ children }
+		</a>
+	),
 	Stack: ( { children }: { children: React.ReactNode } ) => <div>{ children }</div>,
-	Text: ( { children, id }: { children: React.ReactNode; id?: string } ) => (
+	Text: ( {
+		children,
+		id,
+		role,
+		tabIndex,
+		'aria-disabled': ariaDisabled,
+		'aria-describedby': ariaDescribedBy,
+	}: React.HTMLAttributes< HTMLSpanElement > & { tabIndex?: number } ) => (
+		<span
+			id={ id }
+			role={ role }
+			tabIndex={ tabIndex }
+			aria-disabled={ ariaDisabled }
+			aria-describedby={ ariaDescribedBy }
+		>
+			{ children }
+		</span>
+	),
+	Tooltip: {
+		Root: ( { children }: { children: React.ReactNode } ) => <>{ children }</>,
+		Trigger: ( { render, children }: { render: React.ReactElement; children: React.ReactNode } ) =>
+			jest
+				.requireActual< typeof import( 'react' ) >( 'react' )
+				.cloneElement( render, {}, children ),
+		Popup: () => null,
+	},
+	VisuallyHidden: ( { children, id }: { children: React.ReactNode; id?: string } ) => (
 		<span id={ id }>{ children }</span>
 	),
 } ) );
@@ -143,6 +178,7 @@ jest.mock( '../src/settings/script-data', () => ( {
 	} ) ),
 } ) );
 
+import analytics from '@automattic/jetpack-analytics';
 import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { getNewsletterScriptData } from '../src/settings/script-data';
@@ -179,9 +215,7 @@ function renderSection(
 	props: Partial< React.ComponentProps< typeof SubscriptionsSection > > = {}
 ) {
 	const data = ( props.data as NewsletterSettings ) ?? buildData();
-	// Default the saved baseline to the displayed data, so a test that only sets
-	// `data` exercises the "enabled + saved" case. Tests that need divergence
-	// (enabled-but-unsaved, reverted-to-saved) pass `savedData` explicitly.
+	// Defaults to `data`, as if everything shown were saved.
 	const savedData = ( props.savedData as NewsletterSettings | null | undefined ) ?? data;
 	return render(
 		<SubscriptionsSection
@@ -198,62 +232,87 @@ function renderSection(
 	);
 }
 
+const POST_END_KEY = 'jetpack_subscriptions_subscribe_post_end_enabled';
+const POST_END_REASON = "You can preview and edit once you've clicked Save";
+
 /**
- * Count the placement-grid "Preview and edit" links.
- *
- * The Navigation subgroup renders its own "Preview and edit" links — gated on
- * site capability, not on this fix — and both target the `//index` template.
- * Placement links never point at `//index`, so filtering those out isolates
- * the grid links this fix controls.
+ * The placement-grid "Preview and edit" links, leaving out the Navigation ones, which open `//index`.
  *
  * @return The placement-grid "Preview and edit" anchors.
  */
 function previewLinks(): HTMLAnchorElement[] {
 	return (
 		screen.queryAllByRole( 'link', { name: 'Preview and edit' } ) as HTMLAnchorElement[]
-	 ).filter( link => ! link.getAttribute( 'href' )?.includes( '%2F%2Findex' ) );
+	 ).filter(
+		link => link.hasAttribute( 'href' ) && ! link.getAttribute( 'href' ).includes( '%2F%2Findex' )
+	);
 }
 
-describe( 'SubscriptionsSection — Preview and edit gating', () => {
+describe( 'SubscriptionsSection — Preview and edit', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
 	} );
 
-	it( 'shows the link for a placement that is enabled and saved', () => {
+	// Catches the link waiting for a save again, which these template parts never needed.
+	it.each( [
+		[ 'saved', true ],
+		[ 'not yet saved', false ],
+	] )( 'links a ticked overlay that is %s', ( _, saved ) => {
 		renderSection( {
 			data: buildData( { [ OVERLAY_KEY ]: true } ),
-			savedData: buildData( { [ OVERLAY_KEY ]: true } ),
+			savedData: buildData( { [ OVERLAY_KEY ]: saved } ),
 		} );
 		expect( previewLinks() ).toHaveLength( 1 );
 	} );
 
-	it( 'hides the link for a disabled placement', () => {
+	it( 'hides the link for an unticked placement', () => {
 		renderSection( {
 			data: buildData( { [ OVERLAY_KEY ]: false } ),
-			savedData: buildData( { [ OVERLAY_KEY ]: false } ),
-		} );
-		expect( previewLinks() ).toHaveLength( 0 );
-	} );
-
-	it( 'hides the link for an enabled placement that is not yet saved', () => {
-		renderSection( {
-			// Toggled on optimistically, but the saved baseline still has it off.
-			data: buildData( { [ OVERLAY_KEY ]: true } ),
-			savedData: buildData( { [ OVERLAY_KEY ]: false } ),
-		} );
-		expect( previewLinks() ).toHaveLength( 0 );
-	} );
-
-	it( 'keeps the link when a saved-on placement is toggled off then back on (reverted to saved)', () => {
-		// The regression this fix targets: gating on the saved baseline, not on
-		// "touched since save", so reverting an edit restores the link without a
-		// round-trip to the server. `changedKeys` still reports the key as dirty.
-		renderSection( {
-			data: buildData( { [ OVERLAY_KEY ]: true } ),
 			savedData: buildData( { [ OVERLAY_KEY ]: true } ),
-			changedKeys: [ OVERLAY_KEY ],
+		} );
+		expect( previewLinks() ).toHaveLength( 0 );
+	} );
+
+	// Catches the end-of-post preview opening a template the block has not been added to yet.
+	it( 'greys out the end-of-post link until it is saved', () => {
+		renderSection( {
+			data: buildData( { [ POST_END_KEY ]: true } ),
+			savedData: buildData( { [ POST_END_KEY ]: false } ),
+		} );
+		expect( previewLinks() ).toHaveLength( 0 );
+		const greyedOut = screen
+			.getAllByRole( 'link', { name: 'Preview and edit' } )
+			.filter( link => link.getAttribute( 'aria-disabled' ) === 'true' );
+		expect( greyedOut ).toHaveLength( 1 );
+		expect( greyedOut[ 0 ] ).toHaveAccessibleDescription( POST_END_REASON );
+	} );
+
+	it( 'links the end-of-post block once it is saved', () => {
+		renderSection( {
+			data: buildData( { [ POST_END_KEY ]: true } ),
+			savedData: buildData( { [ POST_END_KEY ]: true } ),
 		} );
 		expect( previewLinks() ).toHaveLength( 1 );
+		expect( screen.queryByText( POST_END_REASON ) ).not.toBeInTheDocument();
+	} );
+
+	// Catches the link leaving the page, and its unsaved changes, behind the browser's warning.
+	it.each( [
+		[ 'a new tab while changes are unsaved', true, '_blank' ],
+		[ 'the same tab when nothing is unsaved', false, '' ],
+	] )( 'opens the link in %s', ( _, hasChanges, target ) => {
+		renderSection( { data: buildData( { [ OVERLAY_KEY ]: true } ), hasChanges } );
+		expect( previewLinks()[ 0 ].target ).toBe( target );
+	} );
+
+	// Catches the click event losing the placement it reports.
+	it( 'records which placement was previewed', () => {
+		renderSection( { data: buildData( { [ OVERLAY_KEY ]: true } ) } );
+		previewLinks()[ 0 ].click();
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_newsletter_placement_preview_click',
+			expect.objectContaining( { placement: 'overlay' } )
+		);
 	} );
 
 	it( 'hides the link when the site does not support the Site Editor link', () => {
@@ -263,26 +322,11 @@ describe( 'SubscriptionsSection — Preview and edit gating', () => {
 			isSubscriptionSiteEditSupported: false,
 		} );
 		renderSection( {
-			data: buildData( { [ OVERLAY_KEY ]: true } ),
-			savedData: buildData( { [ OVERLAY_KEY ]: true } ),
+			data: buildData( { [ OVERLAY_KEY ]: true, [ POST_END_KEY ]: true } ),
+			savedData: buildData(),
 		} );
 		expect( previewLinks() ).toHaveLength( 0 );
-	} );
-
-	it( 'shows links only for the saved-enabled placements in a mixed grid', () => {
-		renderSection( {
-			data: buildData( {
-				jetpack_subscribe_overlay_enabled: true, // enabled + saved -> link
-				sm_enabled: true, // enabled but unsaved -> no link
-				jetpack_subscribe_floating_button_enabled: true, // enabled + saved -> link
-			} ),
-			savedData: buildData( {
-				jetpack_subscribe_overlay_enabled: true,
-				sm_enabled: false, // baseline still off
-				jetpack_subscribe_floating_button_enabled: true,
-			} ),
-		} );
-		expect( previewLinks() ).toHaveLength( 2 );
+		expect( screen.queryByText( POST_END_REASON ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [

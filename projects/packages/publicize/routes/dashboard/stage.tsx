@@ -1,11 +1,12 @@
 import analytics from '@automattic/jetpack-analytics';
-import { currentUserCan, getScriptData } from '@automattic/jetpack-script-data';
+import AdminPage from '@automattic/jetpack-components/admin-page';
+import { currentUserCan, getAdminUrl, getScriptData } from '@automattic/jetpack-script-data';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { useSearch } from '@wordpress/route';
-import { Button, Tabs } from '@wordpress/ui';
+import { Button, Notice, Tabs } from '@wordpress/ui';
 import OverviewTab from '../../_inc/components/overview-tab';
 import SettingsTab from '../../_inc/components/settings-tab';
 import { TurnOnSocialProvider } from '../../_inc/components/settings-tab/turn-on-social-context';
@@ -13,7 +14,8 @@ import SocialPage, { type SocialTab } from '../../_inc/components/social-page';
 import useTabView from '../../_inc/hooks/use-tab-view';
 import { store as socialStore } from '../../_inc/social-store';
 import { canToggleSocialModule } from '../../_inc/utils/misc';
-import { hasAdminUiV2 } from '../../_inc/utils/script-data';
+import { getSocialScriptData, hasAdminUiV2 } from '../../_inc/utils/script-data';
+import type { SocialScriptData, UnavailableSocialScriptData } from '../../_inc/types';
 
 type StageSearch = Record< string, unknown > & {
 	tab?: string;
@@ -62,7 +64,7 @@ const AddAccountAction = () => {
  *
  * @return Stage content.
  */
-const Stage = () => {
+const Dashboard = () => {
 	const search = useSearch( {
 		from: '/' as unknown as never,
 		strict: false,
@@ -149,6 +151,38 @@ const Stage = () => {
 				</SocialPage>
 			</TurnOnSocialProvider>
 		</QueryClientProvider>
+	);
+};
+
+const Stage = () => {
+	const social: SocialScriptData | UnavailableSocialScriptData | undefined = getSocialScriptData();
+	if ( ! social || ! ( 'unavailable' in social ) ) {
+		return <Dashboard />;
+	}
+
+	const isPrivate = social.unavailable === 'private';
+	return (
+		<AdminPage title="Social">
+			<div className="jetpack-social-page__content--padded">
+				<Notice.Root intent="warning">
+					<Notice.Description>
+						{ isPrivate
+							? __(
+									'Jetpack Social is unavailable while your site is private. Make your site public to share posts to social media.',
+									'jetpack-publicize-pkg'
+								)
+							: __( 'Jetpack Social is unavailable on this site.', 'jetpack-publicize-pkg' ) }
+					</Notice.Description>
+					{ isPrivate && currentUserCan( 'manage_options' ) && (
+						<Notice.Actions>
+							<Notice.ActionLink href={ getAdminUrl( 'options-reading.php' ) }>
+								{ __( 'Review site visibility settings', 'jetpack-publicize-pkg' ) }
+							</Notice.ActionLink>
+						</Notice.Actions>
+					) }
+				</Notice.Root>
+			</div>
+		</AdminPage>
 	);
 };
 

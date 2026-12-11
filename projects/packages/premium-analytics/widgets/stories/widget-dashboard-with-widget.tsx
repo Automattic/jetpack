@@ -99,7 +99,7 @@ interface WidgetDashboardWithWidgetProps extends WidgetDashboardWithWidgetContro
 	widgetUuid?: string;
 }
 
-function HostRootFontSize( {
+export function HostRootFontSize( {
 	children,
 	hostEnvironment,
 }: {
@@ -122,20 +122,19 @@ function HostRootFontSize( {
 	return children;
 }
 
-export function WidgetDashboardWithWidget( {
-	widgetType,
-	renderModule,
-	renderComponent,
-	attributes,
-	dashboardWidth,
-	widgetWidth,
-	widgetHeight,
-	rowHeight,
-	editMode,
-	hostEnvironment,
-	pageTitle = 'Stats',
-	widgetUuid = `${ widgetType.name }-story`,
-}: WidgetDashboardWithWidgetProps ) {
+/**
+ * What `WidgetDashboard` needs to mount a story's one widget.
+ *
+ * @param widgetType      - The widget's identity and metadata.
+ * @param renderModule    - The id its type names the render module by.
+ * @param renderComponent - The widget's render component.
+ * @return The widget type, and the resolver of its render module.
+ */
+export function useStoryWidgetModule(
+	widgetType: StoryWidgetMetadata,
+	renderModule: string,
+	renderComponent: ComponentType< WidgetRenderProps< unknown > >
+) {
 	const storyWidgetType = useMemo< WidgetType >(
 		() => ( {
 			...widgetType,
@@ -157,6 +156,29 @@ export function WidgetDashboardWithWidget( {
 			};
 		},
 		[ renderComponent, renderModule ]
+	);
+
+	return { storyWidgetType, resolveWidgetModule };
+}
+
+export function WidgetDashboardWithWidget( {
+	widgetType,
+	renderModule,
+	renderComponent,
+	attributes,
+	dashboardWidth,
+	widgetWidth,
+	widgetHeight,
+	rowHeight,
+	editMode,
+	hostEnvironment,
+	pageTitle = 'Stats',
+	widgetUuid = `${ widgetType.name }-story`,
+}: WidgetDashboardWithWidgetProps ) {
+	const { storyWidgetType, resolveWidgetModule } = useStoryWidgetModule(
+		widgetType,
+		renderModule,
+		renderComponent
 	);
 
 	const widget = useMemo< DashboardWidget >(

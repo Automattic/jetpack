@@ -146,7 +146,7 @@ class WPCOM_Feature_Upgrades {
 	 *
 	 * A site that can't buy a plan gets no upgrade link, as in filter_plan_urls().
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @param array  $upgrade Where the upgrade goes: `path`, `name`, `back_url`, and optionally `url`.
 	 * @param string $slug    The feature slug.

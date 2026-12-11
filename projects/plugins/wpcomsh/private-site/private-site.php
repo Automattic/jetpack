@@ -12,6 +12,8 @@ use Automattic\Jetpack\Connection\Rest_Authentication;
 use Jetpack;
 use WP_Error;
 use WP_REST_Request;
+use WP_REST_Response;
+use WP_REST_Server;
 use function esc_html_e;
 use function get_current_blog_id;
 use function get_option;
@@ -99,7 +101,10 @@ function init() {
 	// Scrutinize most requests.
 	add_action( 'parse_request', '\Private_Site\parse_request', 100 );
 
-	// Scrutinize REST API requests.
+	// Scrutinize REST API requests. Priority 0 runs before core answers `OPTIONS` at 10.
+	add_filter( 'rest_pre_dispatch', '\Private_Site\block_rest_request', 0, 3 );
+	// Run again last, in case another callback replaced the answer.
+	add_filter( 'rest_pre_dispatch', '\Private_Site\block_rest_request', PHP_INT_MAX, 3 );
 	add_filter( 'rest_dispatch_request', '\Private_Site\rest_dispatch_request', 10, 3 );
 
 	// Prevent Pinterest pinning.
@@ -277,7 +282,7 @@ add_filter( 'jetpack_is_private_site', '\Private_Site\filter_jetpack_is_private_
 
 /**
  * Determine if site access should be blocked for various types of requests.
- * This function is cached for subsequent calls so we can use it gratuitously.
+ * The answer isn't cached, because the current user can change until REST authentication finishes.
  *
  * IMPORTANT: This function assumes a site is set to private.
  * This module is structured such that `site_is_private` is consulted prior to calling `should_prevent_site_access`
@@ -286,29 +291,21 @@ add_filter( 'jetpack_is_private_site', '\Private_Site\filter_jetpack_is_private_
  * @return bool
  */
 function should_prevent_site_access() {
-	static $cached;
-
-	if ( isset( $cached ) ) {
-		return $cached;
-	}
-
-	/*
-	 * If Jetpack is enabled, check to see if blog token requests are authenticated before disallowing access.
-	 * This allows Jetpack Sync to run for private sites.
-	 */
-	if ( class_exists( 'Automattic\Jetpack\Connection\Rest_Authentication' ) && Rest_Authentication::is_signed_with_blog_token() ) {
-		return $cached = false; // phpcs:ignore Squiz.PHP.DisallowMultipleAssignments
-	}
-
 	if (
 		( defined( 'WP_CLI' ) && WP_CLI ) ||
 		( defined( 'WP_IMPORTING' ) && WP_IMPORTING )
 	) {
 		// WP-CLI & Importers are always allowed.
-		return $cached = false; // phpcs:ignore Squiz.PHP.DisallowMultipleAssignments
+		return false;
 	}
 
-	return $cached = ! is_private_blog_user(); // phpcs:ignore Squiz.PHP.DisallowMultipleAssignments
+	// Do not move below the blog token check: if the user hasn't been looked up yet, this does it, which verifies the token.
+	if ( is_private_blog_user() ) {
+		return false;
+	}
+
+	// Jetpack Sync needs access to private sites.
+	return ! ( class_exists( 'Automattic\Jetpack\Connection\Rest_Authentication' ) && Rest_Authentication::is_signed_with_blog_token() );
 }
 
 /**
@@ -523,6 +520,64 @@ function maybe_print_robots_txt() {
 }
 
 /**
+ * Whether the current visitor should be denied a REST API route.
+ *
+ * @param string $route REST API route.
+ *
+ * @return bool
+ */
+function should_block_rest_route( $route ) {
+	/*
+	 * Allow certain endpoints for plugin-based authentication methods.
+	 * These are "anchored" on the left side with `^/`, but not the right, so include the trailing `/`
+	 */
+	$allowed_routes = array(
+		'2fa/', // https://wordpress.org/plugins/application-passwords/
+		'jwt-auth/', // https://wordpress.org/plugins/jwt-authentication-for-wp-rest-api/
+		'oauth1/', // https://wordpress.org/plugins/rest-api-oauth1/
+	);
+
+	if ( preg_match( '#^/(' . implode( '|', $allowed_routes ) . ')#i', $route ) ) {
+		return false;
+	}
+
+	return should_prevent_site_access();
+}
+
+/**
+ * The error REST API requests get when they are denied access.
+ *
+ * @return WP_Error
+ */
+function private_site_error() {
+	return new WP_Error( 'private_site', __( 'This site is private.', 'wpcomsh' ), array( 'status' => 403 ) );
+}
+
+/**
+ * Scrutinize REST API requests _before_ they are routed.
+ *
+ * This way, every blocked request gets the same answer.
+ *
+ * @param mixed           $result  Response to send instead of dispatching the request, or null.
+ * @param WP_REST_Server  $server  Server instance.
+ * @param WP_REST_Request $request Request used to generate the response.
+ *
+ * @return mixed WP_Error on disallowed, an empty response for a disallowed CORS preflight, the original result on ok.
+ */
+function block_rest_request( $result, $server, $request ) {
+	if ( ! should_block_rest_route( $request->get_route() ) ) {
+		return $result;
+	}
+
+	// Browsers send CORS preflights without credentials, and need a 2xx to send the authenticated request.
+	if ( 'OPTIONS' === $request->get_method() && $request->get_header( 'access_control_request_method' ) ) {
+		return new WP_REST_Response();
+	}
+
+	return private_site_error();
+}
+
+/**
  * Scrutinize REST API Requests _after_ the permissions checks have been applied
  * This enforces nonce & token checking on content endpoints to prevent CSRF-style attacks
  * If using cookie auth, clients must send a valid nonce in order to access content endpoints
@@ -541,25 +596,7 @@ function rest_dispatch_request( $dispatch_result, $request, $route ) {
 		return $dispatch_result;
 	}
 
-	/*
-	 * Allow certain endpoints for plugin-based authentication methods.
-	 * These are "anchored" on the left side with `^/`, but not the right, so include the trailing `/`
-	 */
-	$allowed_routes = array(
-		'2fa/', // https://wordpress.org/plugins/application-passwords/
-		'jwt-auth/', // https://wordpress.org/plugins/jwt-authentication-for-wp-rest-api/
-		'oauth1/', // https://wordpress.org/plugins/rest-api-oauth1/
-	);
-
-	if ( preg_match( '#^/(' . implode( '|', $allowed_routes ) . ')#', $route ) ) {
-		return null;
-	}
-
-	if ( should_prevent_site_access() ) {
-		return new WP_Error( 'private_site', __( 'This site is private.', 'wpcomsh' ), array( 'status' => 403 ) );
-	}
-
-	return null;
+	return should_block_rest_route( $route ) ? private_site_error() : null;
 }
 
 /**
@@ -628,7 +665,7 @@ function blog_user_can( $capability = 'read' ) {
  * @return string The potentially modified bloginfo value
  */
 function mask_site_name( $value, $what ) {
-	if ( ! site_is_coming_soon() && should_prevent_site_access() && in_array( $what, array( 'name', 'title' ), true ) ) {
+	if ( in_array( $what, array( 'name', 'title' ), true ) && ! site_is_coming_soon() && should_prevent_site_access() ) {
 		return __( 'Private Site', 'wpcomsh' );
 	}
 

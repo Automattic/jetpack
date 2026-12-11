@@ -132,7 +132,9 @@ jQuery( function ( $ ) {
 	} );
 
 	widgets_shell.on( 'click.widgetconditions', 'a.delete-condition', function ( e ) {
-		var $condition = $( this ).closest( 'div.condition' );
+		var $condition = $( this ).closest( 'div.condition' ),
+			// Look this up before the rule is detached, as it can't be found from a detached rule.
+			$conditions = $condition.closest( '.conditions' );
 
 		e.preventDefault();
 
@@ -144,7 +146,7 @@ jQuery( function ( $ ) {
 			$condition.detach();
 		}
 
-		resetRuleIndexes( $condition.closest( '.conditions' ) );
+		resetRuleIndexes( $conditions );
 	} );
 
 	widgets_shell.on( 'click.widgetconditions', 'div.widget-top', function () {
@@ -300,7 +302,14 @@ jQuery( function ( $ ) {
 			.find( 'span.conditions-rule-has-children' )
 			.find( 'input[type="checkbox"]' )
 			.each( function () {
-				$( this ).attr( 'name', 'conditions[page_children][' + index + ']' );
+				// Only renumber the rule: the rest of the name carries the widget's field prefix
+				// (e.g. `widget-archives[2][conditions]...`), which the widget needs to save the value.
+				$( this ).attr(
+					'name',
+					$( this )
+						.attr( 'name' )
+						.replace( /\[page_children\]\[\d*\]$/, '[page_children][' + index + ']' )
+				);
 				index++;
 			} );
 	}

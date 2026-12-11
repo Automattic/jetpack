@@ -31,7 +31,9 @@ const dom = new JSDOM( `<!doctype html><form id="plugin-filter"><div id="the-lis
 	${ card( 'bookings', 'data-installed="false" data-requires-label="Additional plugins will be installed"' ) }
 	${ card( 'nelio', 'data-installed="false"' ) }
 	${ card( 'akismet', '' ) }
-</div></form>` );
+</div></form>
+<div id="plugin-information-footer"></div>
+<template id="wpcom-marketplace-details-footer"><a class="button" target="_parent">Purchase</a></template>` );
 const { document } = dom.window;
 const parsed = new Promise( resolve => document.addEventListener( 'DOMContentLoaded', resolve ) );
 
@@ -96,6 +98,13 @@ describe( 'Marketplace cards', () => {
 
 		assert.equal( heading( 'bookings' ), 'Additional plugins will be installed' );
 		assert.equal( heading( 'nelio' ), 'Additional plugins are required' );
+	} );
+
+	it( "fills a details modal's empty footer from its template", () => {
+		assert.equal(
+			query( '#plugin-information-footer' ).innerHTML,
+			'<a class="button" target="_parent">Purchase</a>'
+		);
 	} );
 
 	it( 'finishes the cards live search brings in', async () => {
