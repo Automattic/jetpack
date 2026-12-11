@@ -1,4 +1,4 @@
-Significance: minor
-Type: added
+Significance: major
+Type: removed
 
-CheckboxCard: Add options to open "Preview and edit" in a new tab, or show it greyed out with a reason in a tooltip.
+CheckboxCard: Replace the `previewUrl` and `onPreviewClick` props with an `actions` slot, so each consumer renders its own links under the title.

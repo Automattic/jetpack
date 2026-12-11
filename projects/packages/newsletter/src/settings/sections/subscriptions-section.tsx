@@ -20,6 +20,7 @@ import {
 	EndOfPostIllustration,
 	FloatingIllustration,
 } from './placement-illustrations';
+import PlacementPreviewLink from './placement-preview-link';
 import type { NewsletterSettings } from '../types';
 import type { JSX, ReactNode } from 'react';
 
@@ -266,21 +267,29 @@ export function SubscriptionsSection( {
 												name={ String( placement.key ) }
 												title={ placement.title }
 												illustration={ placement.illustration }
-												previewUrl={ isChecked ? placement.previewUrl : undefined }
-												// A new tab keeps unsaved changes, and the Save button, on this page.
-												previewInNewTab={ hasChanges }
-												previewDisabledReason={
-													isChecked && placement.previewUrl && awaitsSave
-														? __(
-																/* translators: Tooltip on a greyed-out "Preview and edit" link. "Save" is this section's Save button: use the same word as its label. */
-																"You can preview and edit once you've clicked Save",
-																'jetpack-newsletter'
-															)
-														: undefined
-												}
 												checked={ isChecked }
 												onChange={ handlePlacementChange }
-												onPreviewClick={ handlePlacementPreviewClick }
+												actions={
+													isChecked &&
+													placement.previewUrl && (
+														<PlacementPreviewLink
+															href={ placement.previewUrl }
+															name={ String( placement.key ) }
+															// A new tab keeps unsaved changes, and the Save button, on this page.
+															openInNewTab={ hasChanges }
+															disabledReason={
+																awaitsSave
+																	? __(
+																			/* translators: Tooltip on a greyed-out "Preview and edit" link. "Save" is this section's Save button: use the same word as its label. */
+																			"You can preview and edit once you've clicked Save",
+																			'jetpack-newsletter'
+																		)
+																	: undefined
+															}
+															onClick={ handlePlacementPreviewClick }
+														/>
+													)
+												}
 												disabled={ ! isNewsletterEnabled }
 											/>
 										);

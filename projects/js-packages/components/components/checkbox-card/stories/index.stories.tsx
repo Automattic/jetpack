@@ -1,3 +1,4 @@
+import { Link } from '@wordpress/ui';
 import { useCallback, useState } from 'react';
 import CheckboxCard, { CheckboxCardGrid } from '../index.tsx';
 import type { Meta, StoryFn } from '@storybook/react';
@@ -8,7 +9,7 @@ const meta: Meta< typeof CheckboxCard > = {
 	argTypes: {
 		illustration: { table: { disable: true } },
 		onChange: { table: { disable: true } },
-		onPreviewClick: { table: { disable: true } },
+		actions: { table: { disable: true } },
 	},
 };
 
@@ -45,19 +46,16 @@ _default.args = {
 	checked: false,
 };
 
-export const WithPreviewLink = Template.bind( {} );
-WithPreviewLink.args = {
+export const WithActions = Template.bind( {} );
+WithActions.args = {
 	..._default.args,
 	checked: true,
-	previewUrl: '#',
-};
-
-export const WithPreviewUnavailable = Template.bind( {} );
-WithPreviewUnavailable.args = {
-	..._default.args,
-	checked: true,
-	previewUrl: '#',
-	previewDisabledReason: "You can preview and edit once you've clicked Save",
+	actions: (
+		<>
+			<Link href="#">Preview and edit</Link>
+			<Link href="#">Edit rules</Link>
+		</>
+	),
 };
 
 export const Disabled = Template.bind( {} );

@@ -25,9 +25,3 @@
 	@include selectable-card.control;
 }
 
-.jp-checkbox-card__preview-disabled {
-	align-self: flex-start;
-	color: var(--wpds-color-foreground-interactive-neutral-disabled);
-	cursor: not-allowed;
-	text-decoration: underline;
-}
