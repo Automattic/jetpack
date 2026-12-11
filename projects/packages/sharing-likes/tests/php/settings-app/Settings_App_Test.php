@@ -89,9 +89,8 @@ class Settings_App_Test extends BaseTestCase {
 		$this->set_static( Settings_App::class, 'loaded', false );
 		$this->set_static( Settings_App::class, 'original_screen_id', null );
 		foreach ( array(
-			'requested'            => array(),
-			'hooked'               => false,
-			'wp_version_threshold' => '7.0',
+			'requested' => array(),
+			'hooked'    => false,
 		) as $name => $value ) {
 			$this->set_static( WP_Build_Polyfills::class, $name, $value );
 		}
@@ -104,7 +103,7 @@ class Settings_App_Test extends BaseTestCase {
 	}
 
 	/**
-	 * The polyfills force-replace core script handles, so loading anywhere else breaks other screens.
+	 * Loading anywhere but the Sharing page would leak the polyfills onto other screens.
 	 *
 	 * @param bool|null   $filter What the filter returns, or null to leave it unhooked.
 	 * @param string|null $page   The `page` query argument.

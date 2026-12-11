@@ -3,14 +3,12 @@
 /**
  * Validate the boot module's asset file to catch unregistered script handles.
  *
- * The boot module polyfill lists classic script handles as dependencies in its
+ * The boot module build lists classic script handles as dependencies in its
  * .asset.php file. WordPress silently skips printing scripts when a dependency
  * handle isn't registered, causing a blank page with no errors.
  *
- * This script checks that every handle in the asset file is either:
- * - A well-known WordPress Core script handle
- * - A handle polyfilled by this package (SCRIPT_HANDLES in class-wp-build-polyfills.php)
- * - A vendor handle (react, react-dom, etc.)
+ * This script checks that every handle in the asset file is one WordPress Core
+ * registers, vendor handles (react, react-dom, etc.) included.
  *
  * Run this after the build to catch issues before they reach production.
  */

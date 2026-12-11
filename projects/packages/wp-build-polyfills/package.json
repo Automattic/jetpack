@@ -18,9 +18,8 @@
 		"strip-unminified-prod": "bin/strip-unminified-prod.js"
 	},
 	"scripts": {
-		"build": "pnpm run clean && webpack && node bin/validate-boot-asset.js && node bin/validate-export-contract.js",
+		"build": "pnpm run clean && webpack && node bin/validate-boot-asset.js",
 		"build-production": "NODE_ENV=production BABEL_ENV=production pnpm run build",
-		"check-contracts": "node bin/validate-export-contract.js",
 		"clean": "rm -rf build/",
 		"test": "node --test 'tests/js/**/*.test.js'",
 		"test-coverage": "c8 --report-dir=\"$COVERAGE_DIR\" --temp-directory=\"$ARTIFACTS_DIR/v8\" pnpm run test"
@@ -40,7 +39,6 @@
 		"@wordpress/notices": "^6.0.0",
 		"@wordpress/private-apis": "3.1.0",
 		"@wordpress/react-inert-value": "^2.0.0",
-		"@wordpress/rich-text": "8.1.0",
 		"@wordpress/route": "^0.25.0",
 		"@wordpress/theme": "^4.0.0",
 		"@wordpress/ui": "^0.26.0",
@@ -56,7 +54,6 @@
 	},
 	"dependencies": {
 		"@automattic/babel-plugin-replace-textdomain": "workspace:*",
-		"@babel/core": "7.29.16",
-		"@wordpress/views": "~3.1.0"
+		"@babel/core": "7.29.16"
 	}
 }

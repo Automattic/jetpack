@@ -54,7 +54,7 @@ class Dashboard {
 			return;
 		}
 
-		// Register polyfills for WP < 7.0 (must run before enqueue).
+		// Must run before enqueue.
 		WP_Build_Polyfills::register(
 			'jetpack-forms',
 			array_merge(

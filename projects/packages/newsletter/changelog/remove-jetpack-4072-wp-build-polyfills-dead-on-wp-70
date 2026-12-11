@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Stop loading the wp-build polyfills on the legacy settings page.

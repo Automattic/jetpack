@@ -134,7 +134,7 @@ export type NewsletterSettingsBodyProps = {
  * byte-for-byte identical.
  *
  * Snackbar dispatch goes straight to `@wordpress/notices`'s
- * `noticesStore` — the wp-build polyfills already render `SnackbarNotices`
+ * `noticesStore` — wp-build's boot already renders `SnackbarNotices`
  * for us, and the legacy app mounts its own `<SnackbarNotices />`
  * surface, so both paths see the same snackbars without a shared rendering
  * primitive.

@@ -384,15 +384,9 @@ class Jetpack_Activity_Log {
 	}
 
 	/**
-	 * Require the generated wp-build entry and register the script/module
-	 * polyfills the boot bundle depends on.
+	 * Require the generated wp-build entry and register its polyfills.
 	 *
-	 * The boot bundle depends on `@wordpress/*` handles (e.g. `wp-theme`,
-	 * pulled in via `@wordpress/ui`) that Core does not register on older
-	 * WordPress versions. Without them WP_Scripts silently drops the bundle
-	 * and the page renders blank, so register the polyfills here. Scoped to
-	 * the Activity Log request by the sole caller, since the register() call
-	 * can force-replace Core handles and must not fire on every admin page.
+	 * Scoped to the Activity Log request by the sole caller.
 	 *
 	 * @return void
 	 */

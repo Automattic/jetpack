@@ -6,7 +6,6 @@ const {
 	validateBootAsset,
 	parseHandles,
 	CORE_SCRIPT_HANDLES,
-	POLYFILL_HANDLES,
 } = require( '../../bin/validate-boot-asset-lib.js' );
 
 describe( 'validate-boot-asset', () => {
@@ -101,13 +100,6 @@ describe( 'validate-boot-asset', () => {
 			assert.ok( CORE_SCRIPT_HANDLES.has( 'wp-element' ) );
 			assert.ok( CORE_SCRIPT_HANDLES.has( 'wp-components' ) );
 			assert.ok( CORE_SCRIPT_HANDLES.has( 'react' ) );
-		} );
-
-		it( 'POLYFILL_HANDLES should match the PHP class constants', () => {
-			assert.ok( POLYFILL_HANDLES.has( 'wp-notices' ) );
-			assert.ok( POLYFILL_HANDLES.has( 'wp-private-apis' ) );
-			assert.ok( POLYFILL_HANDLES.has( 'wp-theme' ) );
-			assert.equal( POLYFILL_HANDLES.size, 3 );
 		} );
 	} );
 } );

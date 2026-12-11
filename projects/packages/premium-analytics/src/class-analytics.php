@@ -471,9 +471,9 @@ class Analytics {
 	}
 
 	/**
-	 * Register the wp-build polyfills the dashboard needs on WordPress before 7.0.
+	 * Register the wp-build polyfills the dashboard needs.
 	 *
-	 * They force-replace core handles (wp-private-apis), so only the dashboard and the admin shell's wp-build pages that load it as a guest call this; never another admin page, such as the block editor.
+	 * They can replace Core's `@wordpress/widget-primitives` module, so only the dashboard and the admin shell's wp-build pages that load it as a guest call this; never another admin page, such as the block editor.
 	 *
 	 * @return void
 	 */
@@ -652,7 +652,7 @@ class Analytics {
 	/**
 	 * Whether the current request is rendering the Premium Analytics dashboard.
 	 *
-	 * Scopes the wp-build polyfill registration (which force-replaces core script handles) to
+	 * Scopes the wp-build polyfill registration (see register_polyfills()) to
 	 * this dashboard; reads the menu slug directly, not current_screen, to stay safe at plugin-load time.
 	 *
 	 * @return bool True when serving the dashboard page in wp-admin.

@@ -62,6 +62,7 @@ const CORE_SCRIPT_HANDLES = new Set( [
 	'wp-server-side-render',
 	'wp-shortcode',
 	'wp-style-engine',
+	'wp-theme',
 	'wp-token-list',
 	'wp-url',
 	'wp-viewport',
@@ -69,9 +70,6 @@ const CORE_SCRIPT_HANDLES = new Set( [
 	'wp-widgets',
 	'wp-wordcount',
 ] );
-
-// Handles polyfilled by this package.
-const POLYFILL_HANDLES = new Set( [ 'wp-notices', 'wp-private-apis', 'wp-theme' ] );
 
 /**
  * Parse dependency handles from a PHP asset file's content.
@@ -114,9 +112,7 @@ function validateBootAsset( assetFilePath ) {
 		};
 	}
 
-	const unknownHandles = handles.filter(
-		h => ! CORE_SCRIPT_HANDLES.has( h ) && ! POLYFILL_HANDLES.has( h )
-	);
+	const unknownHandles = handles.filter( h => ! CORE_SCRIPT_HANDLES.has( h ) );
 
 	if ( unknownHandles.length > 0 ) {
 		return {
@@ -125,7 +121,7 @@ function validateBootAsset( assetFilePath ) {
 			unknownHandles,
 			error:
 				'Boot module asset file contains script handles not registered by ' +
-				'WordPress Core or this polyfill package:\n' +
+				'WordPress Core:\n' +
 				unknownHandles.map( h => `   - ${ h }` ).join( '\n' ) +
 				'\n\n' +
 				'This will cause a silent failure at runtime (blank page, no errors).\n' +
@@ -138,4 +134,4 @@ function validateBootAsset( assetFilePath ) {
 	return { ok: true, handles };
 }
 
-module.exports = { validateBootAsset, parseHandles, CORE_SCRIPT_HANDLES, POLYFILL_HANDLES };
+module.exports = { validateBootAsset, parseHandles, CORE_SCRIPT_HANDLES };

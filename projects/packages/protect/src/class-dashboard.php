@@ -347,8 +347,6 @@ class Dashboard {
 	/**
 	 * Load wp-build output, only on this page's request.
 	 *
-	 * Scoped to the page so WP_Build_Polyfills does not replace core scripts everywhere else.
-	 *
 	 * @return void
 	 */
 	public static function maybe_load_wp_build() {
