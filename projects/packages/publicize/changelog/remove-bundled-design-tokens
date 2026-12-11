@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+Comment: Load WPDS design tokens from the wp-theme style instead of bundling them into the sharing activity CSS.
+

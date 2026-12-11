@@ -1,0 +1,4 @@
+Significance: major
+Type: removed
+
+DependencyExtractionPlugin: Remove the `bundleWpUiDeps` option. Map `@wordpress/theme` and `@wordpress/private-apis` in `requestMap` instead if an entry needs them bundled.

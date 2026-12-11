@@ -1347,10 +1347,11 @@ class Initializer {
 				'../build/onboarding.js',
 				__FILE__,
 				array(
-					'dependencies' => array( $data_handle ),
-					'enqueue'      => true,
-					'in_footer'    => true,
-					'textdomain'   => 'jetpack-my-jetpack',
+					'dependencies'     => array( $data_handle ),
+					'css_dependencies' => array( 'wp-theme' ),
+					'enqueue'          => true,
+					'in_footer'        => true,
+					'textdomain'       => 'jetpack-my-jetpack',
 				)
 			);
 		} elseif ( self::should_render_wp_build() && wp_script_is( 'wp-jp-i18n-loader', 'registered' ) ) {

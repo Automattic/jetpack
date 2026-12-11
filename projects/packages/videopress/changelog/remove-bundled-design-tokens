@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+Comment: Enqueue the wp-theme style directly instead of through Admin_Menu::enqueue_design_tokens().
+

@@ -123,7 +123,7 @@ class Jetpack_Admin {
 
 		// Make WPDS design tokens resolve at runtime on the legacy/wrap_ui Jetpack
 		// admin pages (Dashboard, Settings, Debugger) that don't ship their own
-		// `:root{--wpds-*}` source. Delegates to Admin_Menu's shared enqueue API.
+		// `:root{--wpds-*}` source.
 		add_action( 'admin_enqueue_scripts', array( $this, 'maybe_enqueue_design_tokens' ) );
 	}
 
@@ -690,15 +690,7 @@ class Jetpack_Admin {
 	}
 
 	/**
-	 * Enqueues the shared WPDS design-tokens stylesheet on the legacy/wrap_ui pages.
-	 *
-	 * This is the admin_enqueue_scripts callback for the legacy Jetpack admin
-	 * pages. The admin-ui package owns the handle and enqueues it on the
-	 * modernized dashboards it registers; the legacy/wrap_ui pages (Dashboard,
-	 * Settings, Debugger) aren't registered through Admin_Menu, so we cover them
-	 * here via the central is_jetpack_admin_page() gate. The actual enqueue is
-	 * delegated to the reusable Admin_Menu::enqueue_design_tokens() API so there
-	 * is a single owner of the handle and no duplicated register/enqueue logic.
+	 * Enqueues Core's WPDS design tokens (`wp-theme`) on the legacy/wrap_ui Jetpack admin pages.
 	 *
 	 * @return void
 	 */
@@ -707,13 +699,7 @@ class Jetpack_Admin {
 			return;
 		}
 
-		// Guard against an older admin-ui being loaded ahead of this one by the
-		// package autoloader's version-precedence resolution.
-		if ( ! method_exists( Admin_Menu::class, 'enqueue_design_tokens' ) ) {
-			return;
-		}
-
-		Admin_Menu::enqueue_design_tokens();
+		wp_enqueue_style( 'wp-theme' );
 	}
 
 	/**

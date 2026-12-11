@@ -142,7 +142,7 @@ class Writing_Prompt_Widget {
 			wp_enqueue_style(
 				$handle,
 				plugins_url( "../build/writing-prompt.$css_ext", __FILE__ ),
-				array(),
+				array( 'wp-theme' ),
 				$version
 			);
 		}

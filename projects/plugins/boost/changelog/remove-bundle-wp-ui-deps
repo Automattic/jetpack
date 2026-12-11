@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+Comment: Stop bundling @wordpress/theme and @wordpress/private-apis; load them from the wp-theme and wp-private-apis script handles.
+

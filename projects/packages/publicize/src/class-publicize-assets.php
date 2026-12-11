@@ -67,9 +67,10 @@ class Publicize_Assets {
 			sprintf( '../build/%s.js', $script_to_load ),
 			__FILE__,
 			array(
-				'in_footer'  => true,
-				'textdomain' => 'jetpack-publicize-pkg',
-				'enqueue'    => true,
+				'in_footer'        => true,
+				'textdomain'       => 'jetpack-publicize-pkg',
+				'enqueue'          => true,
+				'css_dependencies' => array( 'wp-theme' ),
 			)
 		);
 	}
