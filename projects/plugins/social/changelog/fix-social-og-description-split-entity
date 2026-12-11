@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Open Graph: Avoid leaving a partial HTML entity at the end of a shortened description, which showed up as "&#8217" in share previews.

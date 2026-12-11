@@ -136,6 +136,7 @@ class Initial_State_Test extends TestCase {
 			'calypsoEnv'                 => 'wpcalypso',
 			'isOwnershipTransferable'    => ( new Manager() )->is_ownership_transferable(),
 			'canTakeOwnerSlot'           => ( new Manager() )->can_take_owner_slot(),
+			'canChangeOwner'             => ( new Manager() )->current_user_may_change_owner(),
 			'connectionOwner'            => null,
 			'hasProtectedOwner'          => null,
 			'requiresProtectedOwner'     => null,

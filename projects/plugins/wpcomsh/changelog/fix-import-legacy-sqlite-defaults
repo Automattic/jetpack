@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Imports: Take column defaults from the site's MySQL schema, so Studio sites with defaults from older SQLite drivers no longer fail with "Invalid default value" (ERROR 1067).

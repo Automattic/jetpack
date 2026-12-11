@@ -73,7 +73,7 @@ function wpcom_error_reporting_is_delegated() {
 	 * An admin screen that sends its own errors to the JS error endpoint filters this to true,
 	 * so a window error is not reported twice. ETK is detected by its script handle instead.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @param bool $delegated Whether another reporter owns the screen.
 	 */

@@ -122,7 +122,7 @@ class Admin_Bar {
 	 *
 	 * It shows only while the host supplies valid visits on the `jetpack_stats_admin_bar_seven_day_visits` filter.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.42.0
 	 *
 	 * @return void
 	 */
@@ -138,7 +138,7 @@ class Admin_Bar {
 	/**
 	 * Add the 7-day chart node when the current user gets it.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.42.0
 	 *
 	 * @param \WP_Admin_Bar $wp_admin_bar The admin bar.
 	 * @return void
@@ -152,7 +152,7 @@ class Admin_Bar {
 	/**
 	 * Enqueue the 7-day chart when the current user gets it.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.42.0
 	 *
 	 * @return void
 	 */
@@ -165,7 +165,7 @@ class Admin_Bar {
 	/**
 	 * Whether the current user gets the 7-day chart, so a host that draws its own chart knows when to step aside.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.42.0
 	 *
 	 * @return bool
 	 */
@@ -405,7 +405,7 @@ class Admin_Bar {
 		 * WordPress.com Simple uses it, since its pages cannot reach the stats REST route.
 		 * Longer lists keep their last days; a short list or a negative or non-numeric count is ignored, and the host keeps its own chart.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.42.0
 		 *
 		 * @param array{views: int[], visitors: int[]}|null $visits Null, which keeps the host's own chart.
 		 * @param int                                        $days   How many days the chart shows, ending today.
