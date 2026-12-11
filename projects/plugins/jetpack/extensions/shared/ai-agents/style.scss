@@ -52,21 +52,16 @@ $jetpack-ai-agents-logo-size: 36px;
 	color: #50575e;
 }
 
-// The highlighted item is filled blue, so every icon stands on a white disc.
-[data-highlighted] .jetpack-ai-generate-menu__logo,
-[data-highlighted] .jetpack-ai-generate-menu__icon {
-	border-radius: 50%;
-	background: #fff;
-	box-shadow: 0 0 0 3px #fff;
-	color: #1e1e1e;
-}
-
-[data-highlighted] .jetpack-ai-generate-menu__brand-icon {
-	color: $jetpack-ai-agents-blue;
-}
-
+// The highlighted item is filled blue, so its icons turn white with the text.
+[data-highlighted] .jetpack-ai-generate-menu__icon,
+[data-highlighted] .jetpack-ai-generate-menu__brand-icon,
 [data-highlighted] .jetpack-ai-generate-menu__new-tab {
 	color: inherit;
+}
+
+// The agent logos are image files, so a filter is what turns them white.
+[data-highlighted] .jetpack-ai-generate-menu__logo {
+	filter: brightness(0) invert(1);
 }
 
 .jetpack-ai-connect-agent-box {
