@@ -141,6 +141,16 @@ function drawBars( el, values, className ) {
 }
 
 /**
+ * The browser storage key the Stats traffic chart saves its chart type under, per site.
+ *
+ * @param {number} blogId - The WordPress.com blog ID.
+ * @return {string} The key.
+ */
+function chartTypeKey( blogId ) {
+	return `jetpack_stats_chart_type_${ blogId }`;
+}
+
+/**
  * The chart type the viewer last picked on this site's Stats traffic chart, which defaults to bars.
  *
  * @param {number} blogId - The WordPress.com blog ID the choice is saved under.
@@ -148,10 +158,7 @@ function drawBars( el, values, className ) {
  */
 function readChartType( blogId ) {
 	try {
-		return blogId &&
-			window.localStorage.getItem( `jetpack_stats_chart_type_${ blogId }` ) === 'line'
-			? 'line'
-			: 'bar';
+		return window.localStorage.getItem( chartTypeKey( blogId ) ) === 'line' ? 'line' : 'bar';
 	} catch {
 		return 'bar';
 	}
@@ -212,7 +219,12 @@ function init() {
 			drawCharts();
 			// Follow a switch on the Stats page in this window, or in another tab.
 			window.addEventListener( CHART_TYPE_CHANGE_EVENT, drawCharts );
-			window.addEventListener( 'storage', drawCharts );
+			window.addEventListener( 'storage', event => {
+				// A null key means another tab cleared storage.
+				if ( event.key === null || event.key === chartTypeKey( blogId ) ) {
+					drawCharts();
+				}
+			} );
 			// The visible label stands in while loading and after a failure.
 			linkEl.querySelector( '.jp-stats-admin-bar-label' ).classList.add( 'screen-reader-text' );
 			showMetric( 'views', views );

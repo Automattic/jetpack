@@ -51,27 +51,24 @@ describe( 'admin bar init', () => {
 			throw new Error( 'SecurityError' );
 		} );
 
+	// Each shape's elements, and how many a chart of seven days draws.
+	const drawn = {
+		line: {
+			toolbar: [ '#jetpack-stats-admin-bar-chart svg path', 2 ],
+			panel: [ '.jp-stats-admin-bar-panel__bars.is-line svg path', 2 ],
+		},
+		bar: {
+			toolbar: [ '#jetpack-stats-admin-bar-chart.is-bars .jp-stats-admin-bar-chart__bar', 7 ],
+			panel: [ '.jp-stats-admin-bar-panel__bars .jp-stats-admin-bar-panel__bar', 7 ],
+		},
+	};
+
 	it.each( [
-		[ 'a saved line chart type', saveChartType( 'line' ), 'svg path', 'svg path' ],
-		[
-			'a saved bar chart type',
-			saveChartType( 'bar' ),
-			'.jp-stats-admin-bar-chart__bar',
-			'.jp-stats-admin-bar-panel__bar',
-		],
-		[
-			'no saved chart type',
-			() => {},
-			'.jp-stats-admin-bar-chart__bar',
-			'.jp-stats-admin-bar-panel__bar',
-		],
-		[
-			'storage blocked',
-			blockStorage,
-			'.jp-stats-admin-bar-chart__bar',
-			'.jp-stats-admin-bar-panel__bar',
-		],
-	] )( 'draws both charts as Stats does with %s', async ( _, setUp, selector, panelSelector ) => {
+		[ 'a saved line chart type', saveChartType( 'line' ), 'line' ],
+		[ 'a saved bar chart type', saveChartType( 'bar' ), 'bar' ],
+		[ 'no saved chart type', () => {}, 'bar' ],
+		[ 'storage blocked', blockStorage, 'bar' ],
+	] )( 'draws both charts as Stats does with %s', async ( _, setUp, shape ) => {
 		const storageSpy = setUp();
 		await loadAdminBar( {
 			days: 7,
@@ -80,32 +77,37 @@ describe( 'admin bar init', () => {
 		} );
 		storageSpy?.mockRestore();
 
-		expect(
-			document.querySelector( `#jetpack-stats-admin-bar-chart ${ selector }` )
-		).toBeInTheDocument();
-		expect(
-			document.querySelector( `.jp-stats-admin-bar-panel__bars ${ panelSelector }` )
-		).toBeInTheDocument();
+		for ( const [ selector, count ] of Object.values( drawn[ shape ] ) ) {
+			expect( document.querySelectorAll( selector ) ).toHaveLength( count );
+		}
 	} );
 
-	it( 'redraws the toolbar chart when Stats switches chart type', async () => {
+	it.each( [
+		[
+			'this window',
+			() => window.dispatchEvent( new CustomEvent( 'jetpack-stats-chart-type-change' ) ),
+		],
+		[
+			'another tab',
+			() =>
+				window.dispatchEvent(
+					new StorageEvent( 'storage', { key: 'jetpack_stats_chart_type_123' } )
+				),
+		],
+	] )( 'redraws both charts when Stats switches chart type in %s', async ( _, announce ) => {
 		await loadAdminBar( {
 			days: 7,
 			blogId: 123,
 			visits: { views: [ 1, 2, 3, 4, 5, 6, 7 ], visitors: [ 1, 1, 2, 2, 3, 3, 4 ] },
 		} );
-		const chart = document.getElementById( 'jetpack-stats-admin-bar-chart' );
-		expect( chart.querySelector( '.jp-stats-admin-bar-chart__bar' ) ).toBeInTheDocument();
 
 		window.localStorage.setItem( 'jetpack_stats_chart_type_123', 'line' );
-		window.dispatchEvent( new CustomEvent( 'jetpack-stats-chart-type-change' ) );
+		announce();
 
-		expect( chart.querySelector( 'svg path' ) ).toBeInTheDocument();
-		expect( chart.querySelector( '.jp-stats-admin-bar-chart__bar' ) ).not.toBeInTheDocument();
-		expect( chart ).not.toHaveClass( 'is-bars' );
-		expect(
-			document.querySelector( '.jp-stats-admin-bar-panel__bars svg path' )
-		).toBeInTheDocument();
+		for ( const [ selector, count ] of Object.values( drawn.line ) ) {
+			expect( document.querySelectorAll( selector ) ).toHaveLength( count );
+		}
+		expect( document.querySelectorAll( drawn.bar.toolbar[ 0 ] ) ).toHaveLength( 0 );
 	} );
 
 	it( 'shows the error when there are neither visits nor an endpoint', async () => {

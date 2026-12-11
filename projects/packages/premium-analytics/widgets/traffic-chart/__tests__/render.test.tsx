@@ -228,12 +228,14 @@ describe( 'Traffic chart type switch', () => {
 	}
 
 	it( 'saves a choice where Stats v1 keeps it, as well as on the widget, and announces it', () => {
-		const onChange = jest.fn();
+		// Records what a listener reads, so announcing before saving would hand it the old value.
+		const seen: Array< string | null > = [];
+		const onChange = () => seen.push( window.localStorage.getItem( V1_KEY ) );
 		window.addEventListener( 'jetpack-stats-chart-type-change', onChange );
 
 		expect( switchChartType( 'line' ) ).toEqual( { chartType: 'line' } );
 		window.removeEventListener( 'jetpack-stats-chart-type-change', onChange );
-		expect( onChange ).toHaveBeenCalledTimes( 1 );
+		expect( seen ).toEqual( [ 'line' ] );
 		expect( window.localStorage.getItem( V1_KEY ) ).toBe( 'line' );
 
 		expect( switchChartType( 'bar' ) ).toEqual( { chartType: 'bar' } );
