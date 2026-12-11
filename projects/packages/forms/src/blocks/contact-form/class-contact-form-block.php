@@ -999,7 +999,7 @@ class Contact_Form_Block {
 	private static function render_form( $atts, $content ) {
 		// We should not render block if the module is disabled on a site using the Jetpack plugin.
 		// Exception: allow rendering in preview mode so form previews work.
-		if ( class_exists( 'Jetpack' ) && ! ( new Modules() )->is_active( 'contact-form' ) && ! Form_Preview::is_preview_mode() ) {
+		if ( ! self::is_module_active() && ! Form_Preview::is_preview_mode() ) {
 			return '';
 		}
 		// Render fallback in other contexts than frontend (i.e. feed, emails, API, etc.), unless the form is being submitted.
@@ -1362,10 +1362,6 @@ class Contact_Form_Block {
 			return true;
 		}
 
-		if ( ! class_exists( 'Jetpack' ) ) {
-			return true;
-		}
-
-		return ( new Modules() )->is_active( 'contact-form' ) || current_user_can( 'jetpack_activate_modules' );
+		return self::is_module_active() || current_user_can( 'jetpack_activate_modules' );
 	}
 }

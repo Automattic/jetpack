@@ -1,15 +1,11 @@
 import { store as coreStore } from '@wordpress/core-data';
 import { select } from '@wordpress/data';
 import { decodeEntities } from '@wordpress/html-entities';
-import { __, _x } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import './editor.scss';
 import { FORM_POST_TYPE } from '../shared/util/constants.js';
-import defaultAttributes from './attributes.ts';
-import blockMetadata from './block.json';
-import deprecated from './deprecated.jsx';
 import edit from './edit.tsx';
-import { icon } from './icon.jsx';
-import save from './save.jsx';
+import { baseSettings } from './settings-base.js';
 import transforms from './transforms.js';
 import { DEFAULT_FORM_LABEL, extractTitleText, formatFormLabel } from './util/form-label.js';
 import variations from './variations.jsx';
@@ -47,31 +43,9 @@ export const getFormLabel = ( { ref } ) => {
 	} );
 };
 
-// Extract only valid block registration properties from block.json
-// Exclude file-based properties like editorScript, style, etc.
-const { editorScript, style, name: blockName, $schema, ...validBlockMetadata } = blockMetadata;
-
 export const settings = {
-	// Import valid metadata from block.json to ensure consistency
-	...validBlockMetadata,
-	// Override/extend with JS-specific settings
-	title: __( 'Form', 'jetpack-forms' ),
-	description: __(
-		'Create forms to collect data from site visitors and manage their responses.',
-		'jetpack-forms'
-	),
-	icon: { src: icon },
-	keywords: [
-		_x( 'email', 'block search term', 'jetpack-forms' ),
-		_x( 'feedback', 'block search term', 'jetpack-forms' ),
-		_x( 'contact form', 'block search term', 'jetpack-forms' ),
-	],
-	attributes: defaultAttributes,
-	providesContext: {
-		'jetpack/form-class-name': 'className',
-	},
+	...baseSettings,
 	edit,
-	save,
 	example: {
 		innerBlocks: [
 			{
@@ -106,7 +80,6 @@ export const settings = {
 	variations,
 	category: 'contact-form',
 	transforms,
-	deprecated,
 	// Custom label for List View - shows form title with status for synced forms
 	label: getFormLabel,
 };

@@ -1,5 +1,5 @@
 import { store as blockEditorStore } from '@wordpress/block-editor';
-import { parse, serialize, unregisterBlockType } from '@wordpress/blocks';
+import { parse, serialize, store as blocksStore, unregisterBlockType } from '@wordpress/blocks';
 import { store as coreStore } from '@wordpress/core-data';
 import { dispatch, resolveSelect, select } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
@@ -43,34 +43,39 @@ async function addMissingAssets( fetched ) {
 	const isJs = node => ! node.type || /^(text|application)\/javascript$/.test( node.type );
 	const nodes = [
 		...fetched.querySelectorAll( 'link[rel="stylesheet"][id], style[id], script[id]' ),
-	]
-		.filter( node => ! document.getElementById( node.id ) )
-		.filter( node => node.tagName !== 'SCRIPT' || isJs( node ) );
+	].filter(
+		node => ! document.getElementById( node.id ) && ( node.tagName !== 'SCRIPT' || isJs( node ) )
+	);
+	const scripts = nodes.filter( node => node.tagName === 'SCRIPT' );
+	const styles = nodes.filter( node => node.tagName !== 'SCRIPT' ).map( toLiveElement );
+	styles.forEach( element => document.head.appendChild( element ) );
 
-	const stylesheets = [];
-	for ( const node of nodes ) {
+	// Download every script now; each still runs only after the ones before it.
+	scripts
+		.filter( node => node.src )
+		.forEach( node => {
+			const preload = document.createElement( 'link' );
+			Object.assign( preload, { rel: 'preload', as: 'script', href: node.src } );
+			document.head.appendChild( preload );
+		} );
+	for ( const node of scripts ) {
 		const element = toLiveElement( node );
-		if ( node.tagName === 'SCRIPT' ) {
-			// Scripts depend on the ones before them, so wait for each to run.
-			await new Promise( ( resolve, reject ) => {
-				if ( element.src ) {
-					element.async = false;
-					element.onload = resolve;
-					element.onerror = reject;
-				}
-				document.body.appendChild( element );
-				if ( ! element.src ) {
-					resolve();
-				}
-			} );
-		} else {
-			document.head.appendChild( element );
-			if ( node.tagName === 'LINK' ) {
-				stylesheets.push( element );
-			}
+		if ( ! element.src ) {
+			document.body.appendChild( element );
+			continue;
 		}
+		await new Promise( resolve => {
+			element.onload = resolve;
+			// One failing script, often another plugin's, shouldn't stop the rest.
+			element.onerror = () => {
+				// eslint-disable-next-line no-console
+				console.error( `Forms: could not load ${ element.src }` );
+				resolve();
+			};
+			document.body.appendChild( element );
+		} );
 	}
-	return stylesheets;
+	return styles.filter( element => element.tagName === 'LINK' );
 }
 
 /**
@@ -107,12 +112,13 @@ async function addStylesToEditorCanvases( stylesheets ) {
 	}
 
 	const addTo = iframe => {
-		const head = iframe.contentDocument?.head;
-		blockStyles.forEach( link => {
-			if ( head && ! head.ownerDocument.getElementById( link.id ) ) {
-				head.appendChild( link.cloneNode() );
-			}
-		} );
+		const canvas = iframe.contentDocument;
+		if ( ! canvas?.head ) {
+			return;
+		}
+		blockStyles
+			.filter( link => ! canvas.getElementById( link.id ) )
+			.forEach( link => canvas.head.appendChild( link.cloneNode() ) );
 	};
 	// A canvas's document is replaced when its source loads, so add the styles again then.
 	const watch = iframe => {
@@ -124,12 +130,11 @@ async function addStylesToEditorCanvases( stylesheets ) {
 	new window.MutationObserver( records =>
 		records.forEach( ( { addedNodes } ) =>
 			addedNodes.forEach( node => {
-				if ( node.nodeType !== window.Node.ELEMENT_NODE ) {
-					return;
+				if ( node.matches?.( selector ) ) {
+					watch( node );
+				} else if ( node.firstElementChild ) {
+					node.querySelectorAll( selector ).forEach( watch );
 				}
-				( node.matches( selector ) ? [ node ] : node.querySelectorAll( selector ) ).forEach(
-					watch
-				);
 			} )
 		)
 	).observe( document.body, { childList: true, subtree: true } );
@@ -138,13 +143,18 @@ async function addStylesToEditorCanvases( stylesheets ) {
 /**
  * Swap the placeholder-only Form block for the full Forms editor, once the Forms module is on.
  *
- * @param {Function} restorePlaceholder - Registers the placeholder block again if loading fails.
  * @return {Promise<boolean>} Whether the full editor loaded.
  */
-export default async function loadFullEditor( restorePlaceholder ) {
+export default async function loadFullEditor() {
+	// Before the full block mounts: the jetpack_form post type only exists once Forms is on, and
+	// without its entity config, synced forms resolve as "not found".
+	dispatch( coreStore ).invalidateResolution( 'getEntitiesConfig', [ 'postType' ] );
 	let fetched;
 	try {
-		const response = await window.fetch( getEditorUrl(), { credentials: 'same-origin' } );
+		const [ response ] = await Promise.all( [
+			window.fetch( getEditorUrl(), { credentials: 'same-origin' } ),
+			resolveSelect( coreStore ).getEntitiesConfig( 'postType' ),
+		] );
 		if ( ! response.ok ) {
 			return false;
 		}
@@ -153,23 +163,10 @@ export default async function loadFullEditor( restorePlaceholder ) {
 		return false;
 	}
 
-	// Before the full block mounts: the jetpack_form post type only exists once Forms is on, and
-	// without its entity config, synced forms resolve as "not found".
-	dispatch( coreStore ).invalidateResolution( 'getEntitiesConfig', [ 'postType' ] );
-	await resolveSelect( coreStore ).getEntitiesConfig( 'postType' );
-
 	// The full editor registers the block itself.
 	unregisterBlockType( BLOCK_NAME );
-	let stylesheets;
-	try {
-		stylesheets = await addMissingAssets( fetched );
-	} catch {
-		stylesheets = null;
-	}
-	if ( ! stylesheets || ! select( 'core/blocks' ).getBlockType( BLOCK_NAME ) ) {
-		if ( ! select( 'core/blocks' ).getBlockType( BLOCK_NAME ) ) {
-			restorePlaceholder();
-		}
+	const stylesheets = await addMissingAssets( fetched );
+	if ( ! select( blocksStore ).getBlockType( BLOCK_NAME ) ) {
 		return false;
 	}
 	await addStylesToEditorCanvases( stylesheets );

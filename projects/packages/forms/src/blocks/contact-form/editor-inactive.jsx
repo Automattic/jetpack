@@ -3,17 +3,14 @@
  * Forms editor is loaded once the module is turned on (FORMS-833).
  */
 import { useBlockProps } from '@wordpress/block-editor';
-import { registerBlockType } from '@wordpress/blocks';
-import { Button, Placeholder } from '@wordpress/components';
+import { getBlockType, registerBlockType } from '@wordpress/blocks';
+import { Button } from '@wordpress/components';
 import { useDispatch } from '@wordpress/data';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import defaultAttributes from './attributes.ts';
-import blockMetadata from './block.json';
-import deprecated from './deprecated.jsx';
-import { icon } from './icon.jsx';
+import { ContactFormPlaceholder } from './components/jetpack-contact-form-placeholder.jsx';
 import loadFullEditorAssets from './load-full-editor.js';
-import save from './save.jsx';
+import { baseSettings, blockName } from './settings-base.js';
 
 // The jetpack-shared-stores modules store, by ID: importing it pulls a large barrel into this bundle.
 const MODULES_STORE = 'jetpack-modules';
@@ -27,7 +24,7 @@ let fullEditorFailed = false;
  * @return {Promise<boolean>} Whether the full editor loaded.
  */
 function loadFullEditor() {
-	fullEditorLoaded ??= loadFullEditorAssets( registerPlaceholderBlock )
+	fullEditorLoaded ??= loadFullEditorAssets()
 		.catch( error => {
 			// eslint-disable-next-line no-console
 			console.error( error );
@@ -35,6 +32,9 @@ function loadFullEditor() {
 		} )
 		.then( loaded => {
 			fullEditorFailed = ! loaded;
+			if ( ! getBlockType( blockName ) ) {
+				registerPlaceholderBlock();
+			}
 			return loaded;
 		} );
 	return fullEditorLoaded;
@@ -64,64 +64,35 @@ function InactiveFormEdit() {
 	};
 
 	// Separate variables, not a ternary of __() calls: minification merges those and breaks i18n extraction.
-	const nudgeText = __(
-		'You’ll need to activate the Forms feature to use this block.',
-		'jetpack-forms'
-	);
 	const errorText = __( 'Forms could not be activated. Please try again.', 'jetpack-forms' );
 	const reloadText = __(
 		'Forms is on. Reload the editor to start building your form.',
 		'jetpack-forms'
 	);
-	const activatingText = __( 'Activating Forms', 'jetpack-forms' );
-	const activateText = __( 'Activate Forms', 'jetpack-forms' );
-	const isBusy = status === 'loading';
-
-	const instructions = { error: errorText, reload: reloadText }[ status ] ?? nudgeText;
 
 	return (
 		<div { ...blockProps }>
-			<Placeholder
-				icon={ icon }
-				label={ __( 'Form', 'jetpack-forms' ) }
-				instructions={ instructions }
+			<ContactFormPlaceholder
+				changeStatus={ activate }
+				isLoading={ status === 'loading' }
+				isModuleActive={ false }
+				instructions={ { error: errorText, reload: reloadText }[ status ] }
 			>
 				{ status === 'reload' ? (
 					<Button variant="primary" onClick={ () => window.location.reload() }>
 						{ __( 'Reload editor', 'jetpack-forms' ) }
 					</Button>
-				) : (
-					<Button variant="secondary" disabled={ isBusy } isBusy={ isBusy } onClick={ activate }>
-						{ isBusy ? activatingText : activateText }
-					</Button>
-				) }
-			</Placeholder>
+				) : undefined }
+			</ContactFormPlaceholder>
 		</div>
 	);
 }
-
-const { editorScript, style, name, $schema, ...metadata } = blockMetadata;
 
 /**
  * Register the placeholder-only Form block.
  */
 function registerPlaceholderBlock() {
-	registerBlockType( name, {
-		...metadata,
-		title: __( 'Form', 'jetpack-forms' ),
-		description: __(
-			'Create forms to collect data from site visitors and manage their responses.',
-			'jetpack-forms'
-		),
-		icon,
-		attributes: defaultAttributes,
-		providesContext: {
-			'jetpack/form-class-name': 'className',
-		},
-		edit: InactiveFormEdit,
-		save,
-		deprecated,
-	} );
+	registerBlockType( blockName, { ...baseSettings, edit: InactiveFormEdit } );
 }
 
 registerPlaceholderBlock();
