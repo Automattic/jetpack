@@ -2194,6 +2194,8 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	 * @param string $email Subscriber email address.
 	 */
 	private function set_pending_subscriber_cookie( $email = 'pending@example.com' ) {
+		// Outrank wpcomsh's priority-1000 filter.
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 		Jetpack_Options::update_option( 'blog_token', 'key.secret' );
 		Jetpack_Options::update_option( 'id', 12345 );
 		wp_set_current_user( 0 );
