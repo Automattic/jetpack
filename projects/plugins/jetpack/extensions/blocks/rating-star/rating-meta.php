@@ -75,7 +75,7 @@ if ( ! function_exists( 'jetpack_rating_get_schema_for_symbol' ) ) {
 		if ( 1 === $position ) {
 			$schema = 'itemprop="worstRating" content="0.5"';
 		} elseif ( $max_rating === $position ) {
-			$schema = 'itemprop="bestRating" content="' . esc_attr( $max_rating ) . '"';
+			$schema = 'itemprop="bestRating" content="' . esc_attr( $max_rating ) . '"'; // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		}
 		return $schema;
 	}
@@ -127,7 +127,7 @@ if ( ! function_exists( 'jetpack_rating_meta_render_block' ) ) {
 			esc_attr( 'wp-block-jetpack-rating-' . $attributes['ratingStyle'] . $classname ),
 			jetpack_rating_meta_get_symbols( $attributes ),
 			// translators: %1$s is awarded rating score, %2$s is the best possible rating.
-			'<span itemprop="ratingValue" class="screen-reader-text" content="' . esc_attr( $attributes['rating'] ) . '">' . sprintf( __( 'Rating: %1$s out of %2$s.', 'jetpack' ), esc_attr( $attributes['rating'] ), esc_attr( $attributes['maxRating'] ) ) . '</span>',
+			'<span itemprop="ratingValue" class="screen-reader-text" content="' . esc_attr( $attributes['rating'] ) . '">' . sprintf( __( 'Rating: %1$s out of %2$s.', 'jetpack' ), esc_attr( $attributes['rating'] ), esc_attr( $attributes['maxRating'] ) ) . '</span>', // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 			( isset( $attributes['align'] ) ) ? esc_attr( $attributes['align'] ) : ''
 		);
 	}

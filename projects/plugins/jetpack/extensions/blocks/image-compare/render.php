@@ -66,9 +66,9 @@ function render_amp( $attr ) {
 	}
 
 	return sprintf(
-		'<amp-image-slider layout="responsive" width="%1$s" height="%2$s"> <amp-img id="%3$d" src="%4$s" alt="%5$s" layout="fill"></amp-img> <amp-img id="%6$d" src="%7$s" alt="%8$s" layout="fill"></amp-img></amp-image-slider>',
-		esc_attr( $width ),
-		esc_attr( $height ),
+		'<amp-image-slider layout="responsive" width="%1$d" height="%2$d"> <amp-img id="%3$d" src="%4$s" alt="%5$s" layout="fill"></amp-img> <amp-img id="%6$d" src="%7$s" alt="%8$s" layout="fill"></amp-img></amp-image-slider>',
+		$width,
+		$height,
 		absint( $img_before['id'] ?? 0 ),
 		esc_url( $img_before['url'] ?? '' ),
 		esc_attr( $img_before['alt'] ?? '' ),
