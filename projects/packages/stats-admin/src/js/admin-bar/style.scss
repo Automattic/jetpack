@@ -21,8 +21,10 @@
 			block-size: 100%;
 		}
 
+		// Time runs left to right in every language, as the line chart does.
 		&.is-bars {
 			display: flex;
+			direction: ltr #{"/*rtl:ignore*/"};
 			align-items: flex-end;
 			gap: 3px;
 		}
@@ -81,6 +83,7 @@
 	// visually on small screens.
 	.jp-stats-admin-bar-panel__bars {
 		display: flex;
+		direction: ltr #{"/*rtl:ignore*/"};
 		position: static;
 		align-items: flex-end;
 		gap: 4px;
