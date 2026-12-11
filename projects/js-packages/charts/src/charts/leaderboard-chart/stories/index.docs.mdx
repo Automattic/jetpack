@@ -548,7 +548,7 @@ Hidden rows also leave the tab order and the accessibility tree, so keyboard foc
 
 <Canvas of={ LeaderboardChartStories.FitRowsInteractive } />
 
-To keep the hidden rows' figures on screen, pass `getOverflowEntry`. The chart hands it the entries it hid and draws the entry it returns in their place, against the scale the other rows set. An entry marked `pinned: 'end'` stays last, after the overflow row. It is hidden only when the box is too short for the overflow row and the pinned entries together: the overflow row is kept first, and a pinned entry hidden that way is not among the entries handed to `getOverflowEntry`. When a single entry is hidden, return it as it is to keep its own label. The chart decides how many rows show, so the caller only describes the overflow row:
+To keep the hidden rows' figures on screen, pass `getOverflowEntry`. The chart hands it the entries it hid and draws the entry it returns in their place, against the scale the other rows set. An entry marked `pinned: 'end'` stays last, after the overflow row. When keeping the pinned entries would leave no other row in view, they fold into the overflow row too, among the entries handed to `getOverflowEntry`, and other rows take the room they leave. When a single entry is hidden, return it as it is to keep its own label. The chart decides how many rows show, so the caller only describes the overflow row:
 
 <Canvas of={ LeaderboardChartStories.FitRowsWithOverflowRow } />
 

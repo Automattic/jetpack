@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Charts: Fix a line chart crash in Premium Analytics, VideoPress and My Jetpack when the chart data changes while a tooltip is open.

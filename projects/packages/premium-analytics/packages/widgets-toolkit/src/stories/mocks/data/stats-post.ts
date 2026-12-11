@@ -87,6 +87,10 @@ export const mockStatsPostData = {
 		ID: 779,
 		post_title: 'Ten things I learned building my first WordPress theme',
 		post_type: 'post',
+		permalink: `https://example.com/${ mockPostDailyViews[ 0 ][ 0 ].replace(
+			/-/g,
+			'/'
+		) }/ten-things-i-learned-building-my-first-wordpress-theme/`,
 		post_date: mockPostPublishedAt,
 		post_date_gmt: mockPostPublishedAt,
 		comment_count: '8',

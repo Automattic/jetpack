@@ -25,6 +25,25 @@ const CROP_UP_TO        = 0.2;
 const MAX_BULLETS       = 7;
 const IMAGE_BREAKPOINTS = '(max-width: 460px) 576w, (max-width: 614px) 768w, 120vw'; // 120vw to match the 20% CROP_UP_TO ratio
 
+// Player settings a block may save, keyed to their expected type. Mirrors the scalars in player/store/constants.js.
+const ALLOWED_PLAYER_SETTINGS = array(
+	'imageTime'            => 'number',
+	'startMuted'           => 'boolean',
+	'playInFullscreen'     => 'boolean',
+	'playOnNextSlide'      => 'boolean',
+	'playOnLoad'           => 'boolean',
+	'exitFullscreenOnEnd'  => 'boolean',
+	'loadInFullscreen'     => 'boolean',
+	'blurredBackground'    => 'boolean',
+	'showSlideCount'       => 'boolean',
+	'showProgressBar'      => 'boolean',
+	'defaultAspectRatio'   => 'number',
+	'cropUpTo'             => 'number',
+	'volume'               => 'number',
+	'maxBullets'           => 'number',
+	'maxBulletsFullscreen' => 'number',
+);
+
 /**
  * Compare 2 urls and return true if they likely correspond to the same resource.
  * Ignore scheme, ports, query params and hashes and only compare hostname and pathname.
@@ -46,6 +65,39 @@ function is_same_resource( $url1, $url2 ) {
 }
 
 /**
+ * Whether the current viewer may see the media library data behind a media file's `id`.
+ *
+ * The `id` comes from block attributes, so a post author can point it at any post.
+ *
+ * @since $$next-version$$
+ *
+ * @param array $media_file - The media attributes.
+ *
+ * @return bool|null Null when the `id` names something that is not media, so the entry must be dropped.
+ */
+function can_enrich_media_file( $media_file ) {
+	$id = $media_file['id'] ?? 0;
+	if ( ! is_scalar( $id ) ) {
+		return null;
+	}
+	// Cast like WP_Post::get_instance() does, so "4abc" is checked as post 4.
+	$id = (int) $id;
+	// Core absint()s a negative ID and reads ID 0 as the current post, so look nothing up for them.
+	if ( $id <= 0 ) {
+		return false;
+	}
+	$post = get_post( $id );
+	if ( ! $post ) {
+		return true;
+	}
+	if ( 'attachment' !== $post->post_type ) {
+		return null;
+	}
+	// An attachment inherits its parent's status, so this also covers media attached to private posts.
+	return is_post_publicly_viewable( $post ) || current_user_can( 'read_post', $post->ID );
+}
+
+/**
  * Enrich media files retrieved from the story block attributes
  * with extra information we can retrieve from the media library.
  *
@@ -54,14 +106,20 @@ function is_same_resource( $url1, $url2 ) {
  * @return array $media_files
  */
 function enrich_media_files( $media_files ) {
-	return array_filter(
+	$media_files = array_filter(
 		array_map(
 			function ( $media_file ) {
 				if ( ! is_array( $media_file ) || ! isset( $media_file['type'] ) ) {
 					return null;
 				}
+				// render_image() reads `srcset` as proof of enrichment, so it must not come from attributes.
+				unset( $media_file['srcset'], $media_file['sizes'] );
+				$can_enrich = can_enrich_media_file( $media_file );
+				if ( null === $can_enrich ) {
+					return null;
+				}
 				if ( 'image' === $media_file['type'] ) {
-					return enrich_image_meta( $media_file );
+					return $can_enrich ? enrich_image_meta( $media_file ) : $media_file;
 				}
 
 				/*
@@ -78,11 +136,13 @@ function enrich_media_files( $media_files ) {
 				if ( 'video' !== $media_file['type'] ) { // we only support images and videos at this point.
 					return null;
 				}
-				return enrich_video_meta( $media_file );
+				return $can_enrich ? enrich_video_meta( $media_file ) : $media_file;
 			},
 			$media_files
 		)
 	);
+	// Reindex: the player reads `slides` as a JSON array, which gaps would turn into an object.
+	return array_values( $media_files );
 }
 
 /**
@@ -180,24 +240,16 @@ function enrich_video_meta( $media_file ) {
  * @return string
  */
 function render_image( $media ) {
-	$src    = '';
-	$width  = null;
-	$height = null;
-
 	if ( empty( $media['id'] ) || empty( $media['url'] ) ) {
 		return __( 'Error retrieving media', 'jetpack' );
 	}
-	$image = wp_get_attachment_image_src( $media['id'], 'full', false );
-	if ( $image ) {
-		list( $src, $width, $height ) = $image;
-	}
+	$width  = $media['width'] ?? null;
+	$height = $media['height'] ?? null;
 
-	// if image does not match.
-	if ( ! $image || isset( $media['url'] ) && ! is_same_resource( $media['url'], $src ?? '' ) ) {
-		$width  = $media['width'] ?? null;
-		$height = $media['height'] ?? null;
-		$title  = $media['title'] ?? '';
-		$alt    = $media['alt'] ?? '';
+	// Only enrich_image_meta() sets `srcset`, and only for a library image the viewer may see.
+	if ( ! isset( $media['srcset'] ) ) {
+		$title = $media['title'] ?? '';
+		$alt   = $media['alt'] ?? '';
 		return sprintf(
 			'<img
 				title="%1$s"
@@ -227,7 +279,7 @@ function render_image( $media ) {
 		array(
 			'class' => sprintf( 'wp-story-image wp-image-%d %s', $media['id'], $crop_class ),
 			'sizes' => IMAGE_BREAKPOINTS,
-			'title' => get_the_title( $media['id'] ),
+			'title' => $media['title'],
 		)
 	);
 }
@@ -314,7 +366,7 @@ function render_video( $media ) {
 			data-id="%3$d"
 			src="%4$s">
 		</video>',
-		esc_attr( get_the_title( $media['id'] ) ),
+		esc_attr( $media['title'] ?? '' ),
 		esc_attr( $media['mime'] ),
 		absint( $media['id'] ),
 		esc_attr( $media['url'] )
@@ -352,7 +404,6 @@ function render_static_slide( $media_files ) {
 
 	// if no "static" media was found for the thumbnail try to render a video tag without poster.
 	if ( empty( $media_template ) ) {
-		// enrich_media_files() may return an array with no zero-index, so use reset()
 		$media_template = render_video( reset( $media_files ) );
 	}
 
@@ -445,6 +496,34 @@ function render_pagination( $settings ) {
 }
 
 /**
+ * Keep only the allowlisted scalar player settings from the block's `settings` attribute.
+ *
+ * @since $$next-version$$
+ *
+ * @param mixed $settings - The block's saved settings.
+ *
+ * @return array
+ */
+function sanitize_player_settings( $settings ) {
+	if ( ! is_array( $settings ) ) {
+		return array();
+	}
+
+	$sanitized = array();
+	foreach ( ALLOWED_PLAYER_SETTINGS as $key => $type ) {
+		if ( ! array_key_exists( $key, $settings ) ) {
+			continue;
+		}
+		$value    = $settings[ $key ];
+		$is_valid = 'boolean' === $type ? is_bool( $value ) : ( is_int( $value ) || ( is_float( $value ) && is_finite( $value ) ) );
+		if ( $is_valid ) {
+			$sanitized[ $key ] = $value;
+		}
+	}
+	return $sanitized;
+}
+
+/**
  * Render story block
  *
  * @param array $attributes  - Block attributes.
@@ -463,7 +542,7 @@ function render( $attributes ) {
 	Jetpack_Gutenberg::load_assets_as_required( __DIR__ );
 
 	$media_files              = isset( $attributes['mediaFiles'] ) ? enrich_media_files( $attributes['mediaFiles'] ) : array();
-	$settings_from_attributes = $attributes['settings'] ?? array();
+	$settings_from_attributes = sanitize_player_settings( $attributes['settings'] ?? array() );
 
 	$settings = array_merge(
 		$settings_from_attributes,

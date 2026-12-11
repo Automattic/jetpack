@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-Comment: Let the unreleased `wpcom/get-block-schemas` ability take a comma-separated block list, as its schema allows.
-

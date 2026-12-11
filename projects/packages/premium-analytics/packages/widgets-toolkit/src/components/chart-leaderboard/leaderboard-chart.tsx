@@ -86,6 +86,9 @@ export type LeaderboardChartProps = {
 
 	/** What the chart shows, when that is not the widget title; the chart is named "Chart: <title>". */
 	chartTitle?: string;
+
+	/** Builds the row standing in for the rows hidden for lack of room. */
+	getOverflowEntry?: ComponentProps< typeof BaseLeaderboardChart >[ 'getOverflowEntry' ];
 };
 
 /**
@@ -110,6 +113,7 @@ export function LeaderboardChart( {
 	fitRows = true,
 	columns,
 	chartTitle,
+	getOverflowEntry,
 }: LeaderboardChartProps ) {
 	const chartName = useChartName( chartTitle );
 	const { getElementStyles } = useGlobalChartsContext();
@@ -194,6 +198,7 @@ export function LeaderboardChart( {
 				negativeBars={ withOverlayLabel ? 'clamp' : 'diverge' }
 				showLegend={ false }
 				fitRows={ fitRows }
+				getOverflowEntry={ getOverflowEntry }
 				style={ style }
 				className={ styles.chart }
 			>

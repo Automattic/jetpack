@@ -105,6 +105,20 @@ class Block_Scanner_Test extends TestCase {
 					'block_type' => 'core/image',
 				),
 			),
+			'after bad JSON comment'           => array(
+				'<!-- wp:a {x <!-- wp:b /--><!-- wp:c /-->',
+				array(
+					'type'       => Block_Scanner::VOID,
+					'block_type' => 'core/c',
+				),
+			),
+			'dashes in attributes'             => array(
+				'<!-- wp:a {"k":"x--y"} -->',
+				array(
+					'type'       => Block_Scanner::OPENER,
+					'block_type' => 'core/a',
+				),
+			),
 		);
 	}
 
@@ -135,6 +149,9 @@ class Block_Scanner_Test extends TestCase {
 			'incomplete input'                  => array( '<!-- wp:paragraph', Block_Scanner::INCOMPLETE_INPUT ),
 			'incomplete input with partial wp'  => array( '<!-- wp:', Block_Scanner::INCOMPLETE_INPUT ),
 			'incomplete input with block name'  => array( '<!-- wp:paragraph', Block_Scanner::INCOMPLETE_INPUT ),
+			'spans a --!> comment end'          => array( '<!-- wp:a {"k":"x --!><!-- y"} -->', null ),
+			'no JSON, spans a --!> end'         => array( '<!-- wp:a --!><!-- "} -->', null ),
+			'ends with --!>'                    => array( '<!-- wp:a {"k":"x --!>', null ),
 		);
 	}
 
@@ -723,6 +740,46 @@ class Block_Scanner_Test extends TestCase {
 				$this->assertNotEquals( JSON_ERROR_NONE, $scanner->get_last_json_error(), "Should have JSON error for: {$test_case}" );
 			}
 		}
+	}
+
+	/**
+	 * Malformed comments must not make scanning quadratic in the length of the text.
+	 *
+	 * @dataProvider provideMalformedCommentFloods
+	 * @group performance
+	 *
+	 * @param string $text Input that took tens of seconds when a rejected comment was rescanned.
+	 */
+	#[DataProvider( 'provideMalformedCommentFloods' )]
+	#[Group( 'performance' )]
+	public function test_malformed_comments_scan_in_linear_time( string $text ): void {
+		$started = microtime( true );
+		$scanner = Block_Scanner::create( $text );
+		while ( $scanner->next_delimiter() ) {
+			continue;
+		}
+		$at           = 0;
+		$match_at     = 0;
+		$match_length = 0;
+		while ( null !== Block_Delimiter::next_delimiter( $text, $at, $match_at, $match_length ) ) {
+			$at = $match_at + $match_length;
+		}
+
+		$this->assertLessThan( 1.0, microtime( true ) - $started );
+	}
+
+	/**
+	 * Data provider.
+	 *
+	 * @return array[]
+	 */
+	public static function provideMalformedCommentFloods(): array {
+		return array(
+			'bad trailing JSON' => array( str_repeat( '<!-- wp:a {x ', 5000 ) . ' -->' ),
+			'bang closers'      => array( str_repeat( '<!-- wp:a {x--!>', 20000 ) . ' -->' ),
+			'stray dashes'      => array( '<!-- x ' . str_repeat( 'a', 1000000 ) . '--a -->' ),
+			'long dash run'     => array( '<!-- x ' . str_repeat( '-', 400000 ) . 'a -->' ),
+		);
 	}
 
 	/**

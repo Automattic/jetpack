@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Load the post counts for pricing and the dashboard much faster on sites with many posts.
