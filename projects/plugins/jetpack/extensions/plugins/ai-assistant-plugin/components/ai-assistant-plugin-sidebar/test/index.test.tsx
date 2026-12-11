@@ -105,6 +105,7 @@ jest.mock( '../../../../../blocks/ai-assistant/lib/utils/get-feature-availabilit
 } ) );
 
 jest.mock( '../../../../../shared/ai-agents', () => ( {
+	PreviewSiteSwitcher: () => null,
 	ConnectAgentBox: ( { variant }: { variant: string } ) => (
 		<div data-testid="connect-agent-box" data-variant={ variant } />
 	),

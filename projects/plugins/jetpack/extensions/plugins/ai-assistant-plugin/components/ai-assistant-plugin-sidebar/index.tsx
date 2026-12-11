@@ -37,6 +37,7 @@ import {
 	ConnectAgentBox,
 	GenerateMenu,
 	hasWordPressAgent,
+	PreviewSiteSwitcher,
 	useIsConnectAgentBoxVisible,
 } from '../../../../shared/ai-agents';
 import JetpackPluginSidebar from '../../../../shared/jetpack-plugin-sidebar';
@@ -121,8 +122,9 @@ const ImproveWithAiContent = ( {
 	// A post type that has not loaded its supports yet is treated as supporting everything.
 	const { supportsTitle, supportsThumbnail, supportsExcerpt } = useSelect( select => {
 		const postTypeName = select( editorStore ).getCurrentPostType();
-		const supports = ( select( coreStore ) as unknown as CoreSelect ).getPostType( postTypeName )
-			?.supports;
+		const supports = ( select( coreStore ) as unknown as CoreSelect ).getPostType(
+			postTypeName
+		)?.supports;
 
 		return {
 			supportsTitle: supports ? !! supports.title : true,
@@ -195,6 +197,7 @@ const ImproveWithAiContent = ( {
 
 	return (
 		<div className="jetpack-ai-sidebar">
+			{ placement === PLACEMENT_JETPACK_SIDEBAR && <PreviewSiteSwitcher /> }
 			<ConnectAgentBox variant="external" placement={ placement } />
 			{ showFairUsageNotice && ! hasAgent && <FairUsageNotice variant="muted" /> }
 			<ul className="jetpack-ai-sidebar__tasks">
