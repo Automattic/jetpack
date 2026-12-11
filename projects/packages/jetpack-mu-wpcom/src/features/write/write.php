@@ -788,8 +788,8 @@ function wpcom_write_inline_color_marks_to_spans( $html ) {
 /**
  * Sanitize, balance, and strip Interactivity API directives from editor content.
  *
- * Balances tags via the HTML5 processor (falling back to force_balance_tags())
- * and strips data-wp-* attributes so post markup stays inside .bw-content-inner.
+ * Filters HTML via wp_kses_post(), balances tags with the HTML5 processor (falling
+ * back to force_balance_tags()), and strips data-wp-* attributes before output.
  *
  * @since $$next-version$$
  *

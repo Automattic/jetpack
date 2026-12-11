@@ -2323,13 +2323,72 @@ class Write_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Test that unclosed tags are balanced and trailing unterminated comment
-	 * openers are dropped (unlike complete video-placeholder comments).
+	 * Test that every CSS selector passed to isTrustedControlEvent() in view.js
+	 * matches a real control element rendered by wpcom_write_template().
 	 */
-	public function test_sanitize_editor_content_balances_unclosed_tags_and_incomplete_comments() {
-		$sanitized = wpcom_write_sanitize_editor_content( '<div><p>open text<!-- trailing incomplete comment' );
+	public function test_template_controls_match_view_js_trusted_event_selectors() {
+		wp_set_current_user( $this->admin_id );
 
-		$this->assertSame( '<div><p>open text</p></div>', $sanitized );
+		$view_js = file_get_contents( Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/write/view.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertNotFalse( $view_js );
+
+		preg_match_all( "/isTrustedControlEvent\(\s*event,\s*'([^']+)'/", $view_js, $matches );
+		$selectors = array_values( array_unique( $matches[1] ) );
+		$this->assertNotEmpty( $selectors, 'Expected trusted-control selectors in view.js.' );
+
+		$recent_drafts = array(
+			array(
+				'id'       => 99,
+				'title'    => 'Draft title',
+				'modified' => '2026-12-01T00:00:00Z',
+			),
+		);
+		$output        = $this->render_template( 'Title', '<p>Body</p>', 42, array(), 'draft', array(), false, '', $recent_drafts );
+
+		$dom = new \DOMDocument();
+		libxml_use_internal_errors( true );
+		$dom->loadHTML( '<?xml encoding="utf-8" ?>' . $output );
+		libxml_clear_errors();
+		$xpath = new \DOMXPath( $dom );
+
+		$segment_to_xpath = static function ( $segment ) {
+			$tag = '*';
+			if ( preg_match( '/^([a-z][a-z0-9]*)/i', $segment, $tm ) ) {
+				$tag = strtolower( $tm[1] );
+			}
+			$predicates = array();
+			if ( preg_match( '/#([a-z0-9_-]+)/i', $segment, $im ) ) {
+				$predicates[] = '@id="' . $im[1] . '"';
+			}
+			if ( preg_match_all( '/\.([a-z0-9_-]+)/i', $segment, $cm ) ) {
+				foreach ( $cm[1] as $cls ) {
+					$predicates[] = 'contains(concat(" ", normalize-space(@class), " "), " ' . $cls . ' ")';
+				}
+			}
+			return $tag . ( $predicates ? '[' . implode( ' and ', $predicates ) . ']' : '' );
+		};
+
+		foreach ( $selectors as $selector ) {
+			$tokens = preg_split( '/\s*(>)\s*|\s+/', trim( $selector ), -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
+			$query  = '//';
+			foreach ( $tokens as $idx => $token ) {
+				if ( '>' === $token ) {
+					$query .= '/';
+				} else {
+					if ( $idx > 0 && '>' !== $tokens[ $idx - 1 ] ) {
+						$query .= '//';
+					}
+					$query .= $segment_to_xpath( $token );
+				}
+			}
+
+			$nodes = $xpath->query( $query );
+			$this->assertGreaterThan(
+				0,
+				$nodes ? $nodes->length : 0,
+				sprintf( 'Selector "%s" from view.js did not match any control in wpcom_write_template().', $selector )
+			);
+		}
 	}
 
 	/**

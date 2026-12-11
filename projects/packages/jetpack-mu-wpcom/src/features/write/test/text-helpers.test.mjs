@@ -276,50 +276,63 @@ describe( 'isTrustedControlEvent', () => {
 		};
 	}
 
-	it( 'accepts a trusted event of the expected type on the matching control', () => {
+	it( 'accepts a trusted event on the matching control with or without eventType', () => {
 		const event = {
 			isTrusted: true,
 			type: 'click',
 			currentTarget: makeElement( { matchesSelector: true } ),
 		};
 		assert.equal( isTrustedControlEvent( event, PUBLISH_SELECTOR, 'click' ), true );
+		assert.equal( isTrustedControlEvent( event, PUBLISH_SELECTOR ), true );
 	} );
 
-	it( 'rejects missing or untrusted events', () => {
-		const target = makeElement( { matchesSelector: true } );
-		assert.equal( isTrustedControlEvent( undefined, PUBLISH_SELECTOR, 'click' ), false );
-		assert.equal( isTrustedControlEvent( null, PUBLISH_SELECTOR, 'click' ), false );
-		assert.equal(
-			isTrustedControlEvent(
-				{ isTrusted: false, type: 'click', currentTarget: target },
-				PUBLISH_SELECTOR,
-				'click'
-			),
-			false
-		);
-	} );
+	it( 'rejects missing, untrusted, mistyped, invalid-target, or in-content events', () => {
+		const matchingTarget = makeElement( { matchesSelector: true } );
+		const cases = [
+			[ 'undefined event', undefined, 'click' ],
+			[ 'null event', null, 'click' ],
+			[
+				'untrusted event',
+				{ isTrusted: false, type: 'click', currentTarget: matchingTarget },
+				'click',
+			],
+			[
+				'wrong event type',
+				{ isTrusted: true, type: 'focus', currentTarget: matchingTarget },
+				'click',
+			],
+			[ 'null currentTarget', { isTrusted: true, type: 'click', currentTarget: null }, 'click' ],
+			[
+				'non-element currentTarget',
+				{ isTrusted: true, type: 'click', currentTarget: {} },
+				'click',
+			],
+			[
+				'non-matching control',
+				{
+					isTrusted: true,
+					type: 'click',
+					currentTarget: makeElement( { matchesSelector: false } ),
+				},
+				'click',
+			],
+			[
+				'element inside .bw-content',
+				{
+					isTrusted: true,
+					type: 'click',
+					currentTarget: makeElement( { matchesSelector: true, inContent: true } ),
+				},
+				'click',
+			],
+		];
 
-	it( 'rejects events with an unexpected event type', () => {
-		const event = {
-			isTrusted: true,
-			type: 'focus',
-			currentTarget: makeElement( { matchesSelector: true } ),
-		};
-		assert.equal( isTrustedControlEvent( event, PUBLISH_SELECTOR, 'click' ), false );
-	} );
-
-	it( 'rejects trusted events from non-matching elements or inside .bw-content', () => {
-		const wrongControl = {
-			isTrusted: true,
-			type: 'click',
-			currentTarget: makeElement( { matchesSelector: false } ),
-		};
-		const insideContent = {
-			isTrusted: true,
-			type: 'click',
-			currentTarget: makeElement( { matchesSelector: true, inContent: true } ),
-		};
-		assert.equal( isTrustedControlEvent( wrongControl, PUBLISH_SELECTOR, 'click' ), false );
-		assert.equal( isTrustedControlEvent( insideContent, PUBLISH_SELECTOR, 'click' ), false );
+		for ( const [ label, event, eventType ] of cases ) {
+			assert.equal(
+				isTrustedControlEvent( event, PUBLISH_SELECTOR, eventType ),
+				false,
+				`Expected rejection for: ${ label }`
+			);
+		}
 	} );
 } );
