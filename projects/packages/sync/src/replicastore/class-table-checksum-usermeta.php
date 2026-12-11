@@ -10,8 +10,8 @@ namespace Automattic\Jetpack\Sync\Replicastore;
 use Automattic\Jetpack\Connection\Manager;
 use Automattic\Jetpack\Sync;
 use Automattic\Jetpack\Sync\Modules;
+use Automattic\Jetpack\Sync\Modules\Users;
 use WP_Error;
-use WP_User_Query;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -48,6 +48,7 @@ class Table_Checksum_Usermeta extends Table_Checksum_Users {
 
 		// This call depends on the `range_field` pointing to the `ID` field of the `users` table. Currently, "ID".
 		$range_filter_statement = $this->build_filter_statement( $range_from, $range_to );
+		$user_filter            = Users::get_synced_user_meta_sql( 'um_table' );
 
 		$query = "
 			SELECT
@@ -57,8 +58,7 @@ class Table_Checksum_Usermeta extends Table_Checksum_Users {
 			JOIN {$wpdb->usermeta} as um_table ON um_table.user_id = {$this->table}.ID
 			WHERE
 				{$range_filter_statement}
-				AND um_table.meta_key = '{$wpdb->prefix}user_level'
-			  	AND um_table.meta_value > 0
+				AND {$user_filter}
 		";
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
@@ -157,7 +157,7 @@ class Table_Checksum_Usermeta extends Table_Checksum_Users {
 	/**
 	 * Expand the User Object with additional meta santized by WP.com logic.
 	 *
-	 * @param mixed $user_object User Object from WP_User_Query.
+	 * @param mixed $user_object User Object.
 	 *
 	 * @return mixed $user_object expanded User Object.
 	 */
@@ -206,8 +206,6 @@ class Table_Checksum_Usermeta extends Table_Checksum_Users {
 	 * @return array
 	 */
 	protected function get_user_objects_by_ids( $ids ) {
-		$user_query = new WP_User_Query( array( 'include' => $ids ) );
-
-		return $user_query->get_results();
+		return Users::get_users_by_ids( $ids );
 	}
 }

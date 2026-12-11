@@ -770,13 +770,7 @@ class Users extends Module {
 	 * @return string WHERE SQL clause, or `null` if no comments are specified in the module config.
 	 */
 	public function get_where_sql( $config ) {
-		global $wpdb;
-
-		$level_key = "{$wpdb->prefix}user_level";
-		$caps_key  = "{$wpdb->prefix}capabilities";
-
-		// A user with capabilities but no user_level row was inserted directly into the database: sync it too.
-		$query = "( ( meta_key = '{$level_key}' AND meta_value > 0 ) OR ( meta_key = '{$caps_key}' AND NOT EXISTS ( SELECT 1 FROM {$wpdb->usermeta} AS level_meta WHERE level_meta.user_id = {$wpdb->usermeta}.user_id AND level_meta.meta_key = '{$level_key}' ) ) )";
+		$query = self::get_synced_user_meta_sql();
 
 		// The $config variable is a list of user IDs to sync.
 		if ( is_array( $config ) && ! empty( $config ) ) {
@@ -784,6 +778,41 @@ class Users extends Module {
 		}
 
 		return $query;
+	}
+
+	/**
+	 * SQL condition matching one usermeta row for each user that full sync and checksums cover.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $alias Alias of the usermeta table in the calling query, or empty for an unaliased table.
+	 * @return string SQL condition.
+	 */
+	public static function get_synced_user_meta_sql( $alias = '' ) {
+		global $wpdb;
+
+		$column    = $alias ? "{$alias}." : '';
+		$outer     = $alias ? $alias : $wpdb->usermeta;
+		$level_key = "{$wpdb->prefix}user_level";
+		$caps_key  = "{$wpdb->prefix}capabilities";
+
+		// A user with capabilities but no user_level row was inserted directly into the database: include it too.
+		return "( ( {$column}meta_key = '{$level_key}' AND {$column}meta_value > 0 ) OR ( {$column}meta_key = '{$caps_key}' AND NOT EXISTS ( SELECT 1 FROM {$wpdb->usermeta} AS level_meta WHERE level_meta.user_id = {$outer}.user_id AND level_meta.meta_key = '{$level_key}' ) ) )";
+	}
+
+	/**
+	 * Load users by ID, in the given order, skipping IDs with no user.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int[] $user_ids User IDs.
+	 * @return \WP_User[] Users.
+	 */
+	public static function get_users_by_ids( $user_ids ) {
+		// Not get_users() or WP_User_Query: a pre_user_query filter can hide users from them.
+		$user_ids = array_map( 'intval', (array) $user_ids );
+		cache_users( $user_ids );
+		return array_values( array_filter( array_map( 'get_userdata', $user_ids ) ) );
 	}
 
 	/**
@@ -832,14 +861,11 @@ class Users extends Module {
 	public function expand_users( $args ) {
 		list( $user_ids, $previous_end ) = $args;
 
-		// Not get_users(): its pre_user_query filter can hide users from sync.
 		$user_ids = array_map( 'intval', (array) $user_ids );
 		rsort( $user_ids );
-		cache_users( $user_ids );
-		$users = array_filter( array_map( 'get_userdata', $user_ids ) );
 
 		return array(
-			'users'        => array_map( array( $this, 'sanitize_user_and_expand' ), array_values( $users ) ),
+			'users'        => array_map( array( $this, 'sanitize_user_and_expand' ), self::get_users_by_ids( $user_ids ) ),
 			'previous_end' => $previous_end,
 		);
 	}
