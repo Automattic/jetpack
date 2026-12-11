@@ -1,3 +1,6 @@
+import { dispatch } from '@wordpress/data';
+import { store as noticesStore } from '@wordpress/notices';
+
 // TEMPORARY, remove before merge: the scenarios the design review switcher can force.
 
 const SITE_TYPES = [ 'no-agent', 'agent', 'agent-unavailable' ] as const;
@@ -91,4 +94,42 @@ export function previewRequireUpgrade( requireUpgrade: boolean ): boolean {
 export function setPreview( key: string, value: string ): void {
 	window.localStorage.setItem( key, value );
 	window.location.reload();
+}
+
+function notify( message: string ): void {
+	dispatch( noticesStore ).createSuccessNotice( `Preview only: ${ message }`, {
+		type: 'snackbar',
+		id: 'jetpack-ai-preview',
+	} );
+}
+
+/**
+ * Says what opening the WordPress Agent chat would do, on a review site that has no chat.
+ *
+ * @param {string} [detail] - What the chat would open with.
+ * @return {boolean} Whether the notice stood in for the chat.
+ */
+export function previewAgentChat( detail = '' ): boolean {
+	const hasChat = !! ( window as { __agentsManagerActions?: { isReady?: boolean } } )
+		.__agentsManagerActions?.isReady;
+	if ( getPreviewSiteType() !== 'agent' || hasChat ) {
+		return false;
+	}
+	notify( `the WordPress Agent chat would open here${ detail }.` );
+	return true;
+}
+
+/**
+ * Says what the "Turn on WordPress Agent" link would do, on a review site without that page.
+ *
+ * @return {boolean} Whether the notice stood in for the settings page.
+ */
+export function previewAgentSettings(): boolean {
+	if ( getPreviewSiteType() !== 'agent-unavailable' ) {
+		return false;
+	}
+	notify(
+		'this opens the site’s AI settings on WordPress.com, where the WordPress Agent is turned on.'
+	);
+	return true;
 }

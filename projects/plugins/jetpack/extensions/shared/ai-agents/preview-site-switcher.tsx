@@ -15,7 +15,6 @@ import {
 	PREVIEW_SITE_TYPE_KEY,
 	setPreview,
 } from './preview';
-import PreviewAgentChat from './preview-agent-chat';
 import { realHasWordPressAgent } from './wordpress-agent';
 
 /**
@@ -33,7 +32,6 @@ export default function PreviewSiteSwitcher() {
 	// On the body, so it floats over the editor whichever sidebar is open.
 	return createPortal(
 		<>
-			<PreviewAgentChat />
 			<div className="jetpack-ai-preview-site-switcher">
 				<SelectControl
 					size="compact"

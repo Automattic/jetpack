@@ -6,6 +6,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { useCallback } from 'react';
 import { EXTERNAL_AGENTS } from './external-agents';
+import { previewAgentChat } from './preview';
 import { buildAgentPrompt } from './prompts';
 import { askWordPressAgent } from './wordpress-agent';
 import type { AgentRoute, AgentTask, PromptContext } from './types';
@@ -105,6 +106,10 @@ export default function useSendToAgent( { placement }: { placement: string } ) {
 					buildAgentPrompt( tasks, promptContext, { useConnector: false } )
 				);
 				record( route, tasks, opened ? 'sent' : 'unavailable' );
+				// TEMPORARY, remove before merge: says what would happen, in design review.
+				if ( ! opened && previewAgentChat( ', with this prompt in the message box' ) ) {
+					return Promise.resolve( false );
+				}
 				if ( ! opened ) {
 					fail( __( 'Couldn’t open the WordPress Agent.', 'jetpack' ) );
 				}

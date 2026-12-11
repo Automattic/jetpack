@@ -6,6 +6,7 @@ import bigSkyIcon from '../../plugins/ai-assistant-plugin/components/wordpress-a
 import { canConnectAgent, getAgentLogoUrl } from './connect-agents';
 import { EXTERNAL_AGENTS } from './external-agents';
 import { arrowUpRight, sparkleFilled } from './icons';
+import { previewAgentSettings } from './preview';
 import useSendToAgent from './use-send-to-agent';
 import {
 	getWordPressAgentSettingsUrl,
@@ -197,6 +198,10 @@ export default function GenerateMenu( {
 							className="jetpack-ai-generate-menu__item jetpack-ai-generate-menu__setup"
 							onClick={ () => {
 								record( 'agent-settings', tasks );
+								// TEMPORARY, remove before merge: says what would happen, in design review.
+								if ( previewAgentSettings() ) {
+									return;
+								}
 								window.open( getWordPressAgentSettingsUrl(), '_blank', 'noopener,noreferrer' );
 							} }
 							prefix={

@@ -12,6 +12,7 @@ import {
 } from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/open-agent';
 import AgentLogoRow from './agent-logo-row';
 import { canConnectAgent, getConnectPageUrl } from './connect-agents';
+import { previewAgentChat, previewAgentSettings } from './preview';
 import {
 	getWordPressAgentSettingsUrl,
 	needsWordPressAgentSetup,
@@ -83,6 +84,10 @@ export default function ConnectAgentBox( {
 
 	const openAgent = () => {
 		recordClick( 'open_agent' );
+		// TEMPORARY, remove before merge: says what would happen, in design review.
+		if ( previewAgentChat() ) {
+			return;
+		}
 		resumeWordPressAgentChat();
 		setWordPressAgentChatOpen( true );
 	};
@@ -116,7 +121,13 @@ export default function ConnectAgentBox( {
 						tone="brand"
 						href={ getWordPressAgentSettingsUrl() }
 						openInNewTab
-						onClick={ () => recordClick( 'agent_settings' ) }
+						onClick={ event => {
+							recordClick( 'agent_settings' );
+							// TEMPORARY, remove before merge: says what would happen, in design review.
+							if ( previewAgentSettings() ) {
+								event.preventDefault();
+							}
+						} }
 					>
 						<Icon icon={ bigSkyIcon } size={ 16 } />
 						{ /* translators: Link to the settings page that turns the WordPress Agent on. "WordPress Agent" is a product name. */ }
