@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: JSON API: Move the upload size check to its own class. No functional changes.
+
+

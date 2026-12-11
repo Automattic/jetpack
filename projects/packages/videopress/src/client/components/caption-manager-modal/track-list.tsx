@@ -52,6 +52,7 @@ export type TrackListBusy =
 type TrackListProps = {
 	rows: CaptionTrackRow[];
 	isLoading: boolean;
+	canLoadContent: boolean;
 	emptyMessage: string;
 	busy: TrackListBusy;
 	onEditManaged: ( track: VideoTextTrack ) => void;
@@ -69,6 +70,7 @@ type TrackListProps = {
  * @param props                   - Component props.
  * @param props.rows              - Merged track rows to render.
  * @param props.isLoading         - Whether the caption tracks are still loading.
+ * @param props.canLoadContent    - Whether managed rows may fetch their file (Edit, Download).
  * @param props.emptyMessage      - Message shown when there are no tracks.
  * @param props.busy              - Mutation currently in flight, if any.
  * @param props.onEditManaged     - Edit a managed track.
@@ -82,6 +84,7 @@ type TrackListProps = {
 export default function TrackList( {
 	rows,
 	isLoading,
+	canLoadContent,
 	emptyMessage,
 	busy,
 	onEditManaged,
@@ -163,7 +166,7 @@ export default function TrackList( {
 								label={ __( 'Edit', 'jetpack-videopress-pkg' ) }
 								showTooltip={ isCompact }
 								onClick={ () => onEditManaged( row.track ) }
-								disabled={ isBusy || ! row.isEditable }
+								disabled={ isBusy || ! row.isEditable || ! canLoadContent }
 							>
 								{ isCompact ? null : __( 'Edit', 'jetpack-videopress-pkg' ) }
 							</Button>
@@ -184,7 +187,7 @@ export default function TrackList( {
 								showTooltip={ isCompact }
 								isBusy={ isDownloading }
 								onClick={ () => onDownloadManaged( row.track ) }
-								disabled={ isBusy || ! row.isReady }
+								disabled={ isBusy || ! row.isReady || ! canLoadContent }
 							>
 								{ isCompact ? null : __( 'Download', 'jetpack-videopress-pkg' ) }
 							</Button>

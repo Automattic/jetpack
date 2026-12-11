@@ -5,6 +5,7 @@
  * @package automattic/jetpack-mu-wpcom
  */
 
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Marketplace_Catalog;
 use Brain\Monkey\Functions;
@@ -122,6 +123,7 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 		wp_set_current_user( 0 );
 		\Jetpack_Options::delete_option( 'id' );
 		delete_site_transient( 'update_plugins' );
+		Constants::clear_single_constant( 'IS_WPCOM' );
 
 		parent::tear_down();
 	}
@@ -901,6 +903,21 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * On Simple, checkout ends on the page that waits for the move to Atomic, with or without a plan in the cart.
+	 */
+	public function test_checkout_url_sends_simple_to_the_marketplace_thank_you() {
+		$atomic = Marketplace_Catalog::checkout_url( $this->priced_card(), 'yearly' );
+
+		Constants::set_constant( 'IS_WPCOM', true );
+		$simple = Marketplace_Catalog::checkout_url( $this->priced_card(), 'yearly' );
+
+		wp_parse_str( (string) wp_parse_url( $simple, PHP_URL_QUERY ), $query );
+		$this->assertStringNotContainsString( 'redirect_to', $atomic );
+		$this->assertSame( '/marketplace/thank-you/example.org?plugins=gravityforms', $query['redirect_to'] ?? null );
+		$this->assertStringEndsWith( '#step2', $simple );
+	}
+
+	/**
 	 * The card's button sends Back to this tab.
 	 */
 	public function test_button_sends_checkout_back_to_the_tab() {
@@ -1424,6 +1441,172 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertSame( 'https://example.com/vendor', $card['wpcom_referral_url'] );
 		$this->assertSame( '', Marketplace_Catalog::to_card( self::PRODUCT )['wpcom_referral_url'] );
+	}
+
+	/**
+	 * A priced card for a product the Woo bundle includes.
+	 *
+	 * @return array
+	 */
+	private function bundled_card() {
+		return array_merge(
+			$this->priced_card(),
+			array(
+				'name' => 'WooCommerce Bookings',
+				'slug' => 'woocommerce-bookings',
+			)
+		);
+	}
+
+	/**
+	 * Stubs the plan check: the site can install purchased plugins, and has the Woo bundle or not.
+	 *
+	 * @param bool $bundle Whether the plan has the Woo bundle.
+	 * @return void
+	 */
+	private function stub_features( $bundle ) {
+		Functions\when( 'wpcom_site_has_feature' )->alias(
+			static function ( $feature ) use ( $bundle ) {
+				return 'woo-bundle-extensions' === $feature ? $bundle : true;
+			}
+		);
+	}
+
+	/**
+	 * A plan with the Woo bundle shows its products as included, with no price to pay.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_an_included_product_shows_no_price() {
+		$this->stub_features( true );
+
+		$this->assertSame(
+			array(
+				'headline' => '<span class="wpcom-marketplace-card__amount">Included with your plan</span>',
+				'note'     => '',
+			),
+			wpcom_marketplace_price_rows( $this->bundled_card() )
+		);
+	}
+
+	/**
+	 * An included product installs from the card. It has no checkout to link to.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_an_included_product_gets_an_install_button() {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+		$this->stub_features( true );
+
+		$button = wpcom_marketplace_card_button( $this->bundled_card() );
+
+		$this->assertStringStartsWith( '<button type="button" class="button button-compact', $button );
+		$this->assertStringContainsString( 'data-wpcom-marketplace-track="included_install"', $button );
+		$this->assertStringContainsString( 'data-wpcom-marketplace-slug="woocommerce-bookings"', $button );
+		$this->assertStringContainsString( 'aria-label="Install WooCommerce Bookings"', $button );
+		$this->assertStringContainsString( '>Install</button>', $button );
+		$this->assertStringNotContainsString( 'href=', $button );
+	}
+
+	/**
+	 * Once installed, an included product is managed like any other, through core's button.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_an_installed_included_product_keeps_cores_button() {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+		$this->stub_features( true );
+		set_site_transient(
+			'update_plugins',
+			(object) array(
+				'response' => array(
+					'woocommerce-bookings/woocommerce-bookings.php' => (object) array(
+						'slug'        => 'woocommerce-bookings',
+						'new_version' => '9.9.9',
+					),
+				),
+			)
+		);
+
+		$card   = $this->bundled_card();
+		$button = wpcom_marketplace_card_button( $card );
+
+		$this->assertStringNotContainsString( 'included_install', $button );
+		$this->assertSame( wp_get_plugin_action_button( 'WooCommerce Bookings', $card, true, true ), $button );
+	}
+
+	/**
+	 * Without the Woo bundle, its products are sold like any other.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_a_bundled_product_is_for_sale_without_the_feature() {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+		$this->stub_features( false );
+
+		$button = wpcom_marketplace_card_button( $this->bundled_card() );
+
+		$this->assertSame( wpcom_marketplace_price_rows( $this->priced_card() ), wpcom_marketplace_price_rows( $this->bundled_card() ) );
+		$this->assertStringContainsString( 'data-wpcom-marketplace-track="purchase"', $button );
+		$this->assertStringContainsString( '>Purchase</a>', $button );
+		$this->assertStringNotContainsString( 'included_install', $button );
+	}
+
+	/**
+	 * The feature covers the bundle's products, not the rest of the catalog.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_other_products_are_for_sale_with_the_feature() {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+		$this->stub_features( true );
+
+		$html   = $this->price_html( $this->priced_card() );
+		$button = wpcom_marketplace_card_button( $this->priced_card() );
+
+		$this->assertStringContainsString( '$132.00', $html );
+		$this->assertStringNotContainsString( 'Included with your plan', $html );
+		$this->assertStringContainsString( '>Purchase</a>', $button );
+		$this->assertFalse( wpcom_marketplace_is_included( $this->priced_card() ) );
+	}
+
+	/**
+	 * The filter changes which products the bundle covers.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_the_included_products_can_be_filtered() {
+		$this->stub_features( true );
+		$this->assertSame( array( 'woocommerce-bookings', 'woocommerce-subscriptions' ), wpcom_marketplace_included_slugs() );
+
+		$gravity = static function ( $slugs ) {
+			return array_merge( $slugs, array( 'gravityforms' ) );
+		};
+		add_filter( 'wpcom_marketplace_included_slugs', $gravity );
+		$this->assertTrue( wpcom_marketplace_is_included( $this->priced_card() ) );
+		remove_filter( 'wpcom_marketplace_included_slugs', $gravity );
 	}
 
 	/**

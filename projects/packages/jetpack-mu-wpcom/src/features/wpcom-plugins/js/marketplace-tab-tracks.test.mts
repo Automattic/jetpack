@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
 	clickEvent,
 	discoverClickEvent,
+	trackDetailsModals,
 	trackDiscoverTab,
 	trackMarketplaceTab,
 	trackUpsell,
@@ -83,6 +84,28 @@ describe( 'trackMarketplaceTab', () => {
 		] );
 	} );
 
+	it( 'records a click on a tracked button, which the included install control is', () => {
+		const { events, click } = page();
+		const button = {
+			dataset: { wpcomMarketplaceTrack: 'included_install' },
+			closest: () => ( {
+				dataset: { plugin: 'woocommerce-bookings', saas: 'false', needsPlan: 'false' },
+			} ),
+		};
+
+		click( {
+			closest: ( selector: string ) =>
+				selector.split( ', ' ).includes( 'button[data-wpcom-marketplace-track]' ) ? button : null,
+		} );
+
+		assert.deepEqual( events.slice( 1 ), [
+			[
+				'wpcom_marketplace_tab_included_install_click',
+				{ plugin: 'woocommerce-bookings', is_saas_product: false, needs_plan_upgrade: false },
+			],
+		] );
+	} );
+
 	it( 'still records the view when the catalog could not be loaded', () => {
 		const events: unknown[] = [];
 		const doc = { querySelector: () => null } as unknown as Document;
@@ -90,6 +113,52 @@ describe( 'trackMarketplaceTab', () => {
 		trackMarketplaceTab( doc, ( ...event ) => events.push( event ) );
 
 		assert.deepEqual( events, [ [ 'wpcom_marketplace_tab_view', { plugin_count: 0 } ] ] );
+	} );
+} );
+
+describe( 'trackDetailsModals', () => {
+	it( "records a click on a modal's button once, as its card would, from wherever the modal is", () => {
+		type Listener = ( event: { target: unknown } ) => void;
+
+		const events: unknown[] = [];
+		let onLoad: Listener | undefined;
+		const doc = {
+			addEventListener: ( _type: string, handler: Listener ) => ( onLoad = handler ),
+		} as unknown as Document;
+
+		trackDetailsModals( doc, ( ...event ) => events.push( event ), { tab: 'discover' } );
+
+		const clicks: Listener[] = [];
+		const modal = {
+			addEventListener: ( _type: string, handler: Listener ) => clicks.push( handler ),
+		};
+		const details = { dataset: { plugin: 'gravityforms', saas: 'false', needsPlan: 'true' } };
+		const link = {
+			dataset: { wpcomMarketplaceTrack: 'purchase' },
+			closest: ( selector: string ) =>
+				selector === '.wpcom-marketplace-details' ? details : null,
+		};
+
+		onLoad?.( { target: { contentDocument: modal } } );
+		// The same modal again, and an image on the page.
+		onLoad?.( { target: { contentDocument: modal } } );
+		onLoad?.( { target: {} } );
+
+		clicks.forEach( click => click( { target: { closest: () => link } } ) );
+		clicks.forEach( click => click( { target: { closest: () => null } } ) );
+
+		assert.deepEqual( events, [
+			[
+				'wpcom_marketplace_tab_purchase_click',
+				{
+					plugin: 'gravityforms',
+					is_saas_product: false,
+					needs_plan_upgrade: true,
+					tab: 'discover',
+					placement: 'details_modal',
+				},
+			],
+		] );
 	} );
 } );
 
@@ -113,10 +182,9 @@ describe( 'discoverClickEvent', () => {
 		classList: classes( 'wpcom-marketplace-card' ),
 		dataset: { plugin: 'gravityforms', needsPlan: 'true' },
 	};
-	const button = ( slug: string, className: string, href = '' ) => ( {
+	const button = ( slug: string, className: string ) => ( {
 		dataset: { slug },
 		classList: classes( className ),
-		getAttribute: () => href,
 	} );
 
 	const cases: [ string, Record< string, object >, unknown ][] = [
@@ -171,19 +239,27 @@ describe( 'discoverClickEvent', () => {
 			],
 		],
 		[
-			"a free plugin's Install Now on a Simple site, which leads to Calypso",
+			"a free plugin's Install Now on a Simple site",
 			{
 				'.wpcom-discover-section': section,
 				'.plugin-card': card,
-				'.plugin-action-buttons .button': button(
-					'akismet',
-					'button',
-					'https://wordpress.com/marketplace/plugin/akismet/install/example.com'
-				),
+				'.plugin-action-buttons .button': button( 'akismet', 'wpcom-plugin-install-now' ),
 			},
 			[
 				'wpcom_plugins_discover_plugin_click',
 				{ plugin: 'akismet', action: 'install', section: 'popular' },
+			],
+		],
+		[
+			'a button with no known class as other',
+			{
+				'.wpcom-discover-section': section,
+				'.plugin-card': card,
+				'.plugin-action-buttons .button': button( 'akismet', 'button' ),
+			},
+			[
+				'wpcom_plugins_discover_plugin_click',
+				{ plugin: 'akismet', action: 'other', section: 'popular' },
 			],
 		],
 	];

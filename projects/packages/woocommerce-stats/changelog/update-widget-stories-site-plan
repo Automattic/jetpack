@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Storybook: Let the Store performance stories follow the plan of a mocked site, and mount the widget on the dashboard page.
+
+

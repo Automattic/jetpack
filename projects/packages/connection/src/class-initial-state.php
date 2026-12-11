@@ -92,6 +92,8 @@ class Initial_State {
 			'isOwnershipTransferable'    => $manager->is_ownership_transferable(),
 			// Null on a partial update with a Manager that predates the method; JS then falls back to the trunk rule.
 			'canTakeOwnerSlot'           => method_exists( $manager, 'can_take_owner_slot' ) ? $manager->can_take_owner_slot() : null,
+			// Null on a partial update with a Manager that predates the method; JS then offers a transfer to the owner only.
+			'canChangeOwner'             => method_exists( $manager, 'current_user_may_change_owner' ) ? $manager->current_user_may_change_owner() : null,
 			'connectionOwner'            => $connection_owner,
 			'hasProtectedOwner'          => $has_protected_owner,
 			'requiresProtectedOwner'     => $requires_protected_owner,

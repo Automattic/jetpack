@@ -16,7 +16,7 @@
 /**
  * Redirects to a random post on the site.
  *
- * @deprecated $$next-version$$ WordPress 7.2 and later handle random content redirects in core, and this loads only when core does not.
+ * @deprecated 6.12.0 WordPress 7.2 and later handle random content redirects in core, and this loads only when core does not.
  */
 function jetpack_matt_random_redirect() {
 	// Verify that the Random Redirect plugin this code is from is not active
@@ -70,6 +70,12 @@ function jetpack_matt_random_redirect() {
 	// Don't show a random page if 'page' isn't specified as the post type specifically.
 	if ( 'page' === $post_type && is_front_page() && ! isset( $_GET['random_post_type'] ) ) {
 		$post_type = 'post';
+	}
+
+	// The raw query below skips the access checks a post type relies on, so only pick from types visitors can browse and search.
+	$post_type_object = get_post_type_object( $post_type );
+	if ( ! $post_type_object || ! is_post_type_viewable( $post_type_object ) || $post_type_object->exclude_from_search ) {
+		return;
 	}
 
 	$where[]      = 'p.post_type = %s';
