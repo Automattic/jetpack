@@ -7,6 +7,7 @@ const mockCreateSuccessNotice = jest.fn();
 const mockCreateErrorNotice = jest.fn();
 let mockHasAgent = false;
 let mockIsAgentReady = true;
+let mockNeedsAgentSetup = false;
 let mockCanConnect = true;
 let mockAskAgent = jest.fn( ( prompt: string ) => !! prompt );
 
@@ -29,6 +30,8 @@ jest.mock( '../wordpress-agent', () => ( {
 	hasWordPressAgent: () => mockHasAgent,
 	askWordPressAgent: ( prompt: string ) => mockAskAgent( prompt ),
 	useIsAgentReady: () => mockIsAgentReady,
+	needsWordPressAgentSetup: () => mockNeedsAgentSetup,
+	getWordPressAgentSettingsUrl: () => 'https://wordpress.com/sites/example.com/settings/ai-tools',
 } ) );
 
 jest.mock( '../connect-agents', () => ( {
@@ -59,6 +62,7 @@ describe( 'GenerateMenu', () => {
 		jest.clearAllMocks();
 		mockHasAgent = false;
 		mockIsAgentReady = true;
+		mockNeedsAgentSetup = false;
 		mockCanConnect = true;
 		mockAskAgent = jest.fn( ( prompt: string ) => !! prompt );
 		jest.spyOn( window, 'open' ).mockImplementation( () => null );
@@ -92,6 +96,23 @@ describe( 'GenerateMenu', () => {
 
 		expect( mockAskAgent ).toHaveBeenCalledWith( expect.stringContaining( 'ID 42' ) );
 		expect( mockAskAgent ).toHaveBeenCalledWith( expect.not.stringContaining( 'connector' ) );
+	} );
+
+	it.each( [
+		[ 'points an admin to the settings page', true, 1 ],
+		[ 'offers nobody else a WordPress Agent item', false, 0 ],
+	] )( '%s while the Agent is not turned on', async ( _label, canConnect, links ) => {
+		mockHasAgent = true;
+		mockNeedsAgentSetup = true;
+		mockCanConnect = canConnect;
+		await openMenu();
+
+		expect(
+			screen.queryByRole( 'menuitem', { name: 'Open in WordPress Agent' } )
+		).not.toBeInTheDocument();
+		expect( screen.queryAllByRole( 'menuitem', { name: /Turn on WordPress Agent/ } ) ).toHaveLength(
+			links
+		);
 	} );
 
 	it( 'says so when the WordPress Agent could not be opened', async () => {

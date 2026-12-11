@@ -4,7 +4,7 @@ import { useDispatch, useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { closeSmall } from '@wordpress/icons';
 import { store as preferencesStore } from '@wordpress/preferences';
-import { Button, Icon, IconButton, Link } from '@wordpress/ui';
+import { Button, ButtonLink, Icon, IconButton, Link } from '@wordpress/ui';
 import bigSkyIcon from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/big-sky-icon';
 import {
 	resumeWordPressAgentChat,
@@ -12,7 +12,11 @@ import {
 } from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/open-agent';
 import AgentLogoRow from './agent-logo-row';
 import { canConnectAgent, getConnectPageUrl } from './connect-agents';
-import { useIsAgentReady } from './wordpress-agent';
+import {
+	getWordPressAgentSettingsUrl,
+	needsWordPressAgentSetup,
+	useIsAgentReady,
+} from './wordpress-agent';
 import type { JSX } from 'react';
 import './style.scss';
 
@@ -46,7 +50,10 @@ export function useIsConnectAgentBoxVisible( variant: ConnectAgentBoxVariant ): 
 		[]
 	);
 
-	return ! isDismissed && ( variant === 'agent' || canConnectAgent() );
+	// Only people who can change site settings can turn the Agent on or connect another one.
+	const hasAgentToOpen = variant === 'agent' && ! needsWordPressAgentSetup();
+
+	return ! isDismissed && ( hasAgentToOpen || canConnectAgent() );
 }
 
 /**
@@ -69,6 +76,7 @@ export default function ConnectAgentBox( {
 	}
 
 	const canConnect = canConnectAgent();
+	const needsAgentSetup = needsWordPressAgentSetup();
 
 	const recordClick = ( action: string, agent?: string ) =>
 		tracks.recordEvent( 'jetpack_ai_connect_agent_box_click', { action, agent, placement } );
@@ -96,7 +104,27 @@ export default function ConnectAgentBox( {
 				label={ __( 'Dismiss', 'jetpack' ) }
 				onClick={ dismiss }
 			/>
-			{ variant === 'agent' && (
+			{ variant === 'agent' && needsAgentSetup && (
+				<>
+					<p className="jetpack-ai-connect-agent-box__text">
+						{ /* translators: "WordPress Agent" is a product name. */ }
+						{ __( 'Turn on the WordPress Agent to use it here.', 'jetpack' ) }
+					</p>
+					<ButtonLink
+						className="jetpack-ai-connect-agent-box__open-agent"
+						variant="solid"
+						tone="brand"
+						href={ getWordPressAgentSettingsUrl() }
+						openInNewTab
+						onClick={ () => recordClick( 'agent_settings' ) }
+					>
+						<Icon icon={ bigSkyIcon } size={ 16 } />
+						{ /* translators: Link to the settings page that turns the WordPress Agent on. "WordPress Agent" is a product name. */ }
+						{ __( 'Turn on WordPress Agent', 'jetpack' ) }
+					</ButtonLink>
+				</>
+			) }
+			{ variant === 'agent' && ! needsAgentSetup && (
 				<>
 					<p className="jetpack-ai-connect-agent-box__text">
 						{ /* translators: "WordPress Agent" is a product name. */ }

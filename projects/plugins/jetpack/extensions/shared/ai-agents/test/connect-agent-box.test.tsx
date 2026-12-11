@@ -10,6 +10,7 @@ import {
 import ConnectAgentBox, { DISMISSED_PREFERENCE, PREFERENCE_SCOPE } from '../connect-agent-box';
 
 let mockCanConnect = true;
+let mockNeedsAgentSetup = false;
 
 jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
 	useAnalytics: () => ( { tracks: { recordEvent: jest.fn() } } ),
@@ -22,9 +23,14 @@ jest.mock(
 	() => ( {
 		resumeWordPressAgentChat: jest.fn(),
 		setWordPressAgentChatOpen: jest.fn(),
-		useIsWordPressAgentReady: () => true,
 	} )
 );
+
+jest.mock( '../wordpress-agent', () => ( {
+	useIsAgentReady: () => true,
+	needsWordPressAgentSetup: () => mockNeedsAgentSetup,
+	getWordPressAgentSettingsUrl: () => 'https://wordpress.com/sites/example.com/settings/ai-tools',
+} ) );
 
 jest.mock( '../connect-agents', () => ( {
 	...jest.requireActual( '../connect-agents' ),
@@ -36,6 +42,7 @@ jest.mock( '../connect-agents', () => ( {
 describe( 'ConnectAgentBox', () => {
 	beforeEach( () => {
 		mockCanConnect = true;
+		mockNeedsAgentSetup = false;
 		dispatch( preferencesStore ).set( PREFERENCE_SCOPE, DISMISSED_PREFERENCE, false );
 	} );
 
@@ -95,6 +102,29 @@ describe( 'ConnectAgentBox', () => {
 		expect( select( preferencesStore ).get( PREFERENCE_SCOPE, DISMISSED_PREFERENCE ) ).toBe( true );
 		rerender( <ConnectAgentBox variant="external" placement="jetpack-sidebar" /> );
 		expect( screen.queryByText( 'Connect your own AI agent.' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'sends an admin to the settings page while the Agent is not turned on', () => {
+		mockNeedsAgentSetup = true;
+		render( <ConnectAgentBox variant="agent" placement="document-settings" /> );
+
+		expect( screen.getByRole( 'link', { name: /Turn on WordPress Agent/ } ) ).toHaveAttribute(
+			'href',
+			'https://wordpress.com/sites/example.com/settings/ai-tools'
+		);
+		expect(
+			screen.queryByRole( 'button', { name: 'Open WordPress Agent' } )
+		).not.toBeInTheDocument();
+	} );
+
+	it( 'shows nothing to a user who cannot turn the Agent on', () => {
+		mockNeedsAgentSetup = true;
+		mockCanConnect = false;
+		const { container } = render(
+			<ConnectAgentBox variant="agent" placement="document-settings" />
+		);
+
+		expect( container ).toBeEmptyDOMElement();
 	} );
 
 	it( 'opens the WordPress Agent from the agent variant', async () => {

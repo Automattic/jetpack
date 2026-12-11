@@ -1,3 +1,4 @@
+import { getSiteFragment } from '@automattic/jetpack-shared-extension-utils';
 import { getFeatureAvailability } from '../../blocks/ai-assistant/lib/utils/get-feature-availability';
 import {
 	isAgentActionAvailable,
@@ -48,6 +49,29 @@ export function useIsAgentReady(): boolean {
 	// TEMPORARY, remove before merge: the review switcher can force either answer.
 	const preview = getPreviewSiteType();
 	return preview ? preview === 'agent' : isReady;
+}
+
+/**
+ * Whether the site can have the WordPress Agent but nobody has turned it on yet.
+ *
+ * @return {boolean} True when the Agent still has to be turned on in the site's settings.
+ */
+export function needsWordPressAgentSetup(): boolean {
+	// TEMPORARY, remove before merge: the review switcher can force either answer.
+	const preview = getPreviewSiteType();
+	if ( preview ) {
+		return preview === 'agent-unavailable';
+	}
+	return hasWordPressAgent() && ! isAgentActionAvailable();
+}
+
+/**
+ * The WordPress.com settings page where the WordPress Agent is turned on.
+ *
+ * @return {string} The URL.
+ */
+export function getWordPressAgentSettingsUrl(): string {
+	return `https://wordpress.com/sites/${ getSiteFragment() }/settings/ai-tools`;
 }
 
 /**

@@ -34,7 +34,7 @@ export default function PreviewSiteSwitcher() {
 				options={ [
 					{ value: 'no-agent', label: __( 'No WordPress Agent', 'jetpack' ) },
 					{ value: 'agent', label: __( 'WordPress Agent, ready', 'jetpack' ) },
-					{ value: 'agent-unavailable', label: __( 'WordPress Agent, not loaded', 'jetpack' ) },
+					{ value: 'agent-unavailable', label: __( 'WordPress Agent, not turned on', 'jetpack' ) },
 				] }
 				onChange={ value => setPreview( PREVIEW_SITE_TYPE_KEY, value ) }
 			/>

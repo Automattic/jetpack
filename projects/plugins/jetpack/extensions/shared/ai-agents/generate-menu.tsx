@@ -8,7 +8,12 @@ import { canConnectAgent, getAgentLogoUrl, getConnectPageUrl } from './connect-a
 import { EXTERNAL_AGENTS } from './external-agents';
 import { arrowUpRight, sparkleFilled } from './icons';
 import useSendToAgent from './use-send-to-agent';
-import { hasWordPressAgent, useIsAgentReady } from './wordpress-agent';
+import {
+	getWordPressAgentSettingsUrl,
+	hasWordPressAgent,
+	needsWordPressAgentSetup,
+	useIsAgentReady,
+} from './wordpress-agent';
 import type { AgentTask, ExternalAgentKey } from './types';
 import type { JSX, ReactNode } from 'react';
 import './style.scss';
@@ -92,6 +97,7 @@ export default function GenerateMenu( {
 }: GenerateMenuProps ): JSX.Element {
 	const hasAgent = hasWordPressAgent();
 	const isAgentReady = useIsAgentReady();
+	const needsAgentSetup = needsWordPressAgentSetup();
 	const { send, record } = useSendToAgent( { placement } );
 
 	const generateWithJetpackAi = () => {
@@ -125,7 +131,33 @@ export default function GenerateMenu( {
 			>
 				{ children }
 				{ children && <Menu.Separator /> }
-				{ hasAgent && (
+				{ hasAgent && needsAgentSetup && canConnectAgent() && (
+					<Menu.LinkItem
+						className="jetpack-ai-generate-menu__item"
+						href={ getWordPressAgentSettingsUrl() }
+						openInNewTab
+						onClick={ () => record( 'agent-settings', tasks ) }
+						prefix={
+							<Menu.PrefixIcon
+								className="jetpack-ai-generate-menu__icon jetpack-ai-generate-menu__brand-icon"
+								icon={ bigSkyIcon }
+							/>
+						}
+						suffix={
+							<Icon
+								className="jetpack-ai-generate-menu__new-tab"
+								icon={ arrowUpRight }
+								size={ 14 }
+							/>
+						}
+					>
+						<Menu.ItemLabel>
+							{ /* translators: "WordPress Agent" is a product name. */ }
+							{ __( 'Turn on WordPress Agent', 'jetpack' ) }
+						</Menu.ItemLabel>
+					</Menu.LinkItem>
+				) }
+				{ hasAgent && ! needsAgentSetup && (
 					<Menu.Item
 						className="jetpack-ai-generate-menu__item"
 						disabled={ disabled || ! isAgentReady }
