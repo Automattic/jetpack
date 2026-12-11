@@ -62,7 +62,7 @@ class Admin_Shell_Test extends TestCase {
 		remove_all_filters( 'host-page-wp-admin_boot_dependencies' );
 		remove_all_filters( 'guest-page-wp-admin_boot_dependencies' );
 		remove_all_filters( 'script_module_data_' . Admin_Shell::CLIENT_MODULE );
-		unset( $_GET[ Admin_Shell::DISABLE_QUERY_ARG ], $_GET['page'], $_REQUEST['nonce'], $GLOBALS['jetpack_shell_test_guest_page_routes_data'], $GLOBALS['jetpack_shell_test_missing_page_routes_data'], $GLOBALS['jetpack_shell_test_guest_page_wp_admin_routes'], $GLOBALS['hook_suffix'], $GLOBALS['admin_page_hooks'], $_REQUEST['action'], $_GET['member'], $GLOBALS['_parent_pages'], $GLOBALS['_registered_pages'], $GLOBALS['menu'], $GLOBALS['submenu'], $GLOBALS['wp_actions']['admin_menu'] );
+		unset( $_GET[ Admin_Shell::DISABLE_QUERY_ARG ], $_GET['page'], $_REQUEST['nonce'], $GLOBALS['jetpack_shell_test_guest_page_routes_data'], $GLOBALS['jetpack_shell_test_missing_page_routes_data'], $GLOBALS['jetpack_shell_test_guest_page_wp_admin_routes'], $GLOBALS['jetpack_shell_test_host_page_wp_admin_routes'], $GLOBALS['hook_suffix'], $GLOBALS['admin_page_hooks'], $_REQUEST['action'], $_GET['member'], $GLOBALS['_parent_pages'], $GLOBALS['_registered_pages'], $GLOBALS['menu'], $GLOBALS['submenu'], $GLOBALS['wp_actions']['admin_menu'] );
 		remove_all_actions( 'guest-page-wp-admin_init' );
 		wp_deregister_script_module( 'guest/bookings' );
 		remove_all_filters( 'wp_doing_ajax' );
@@ -425,6 +425,14 @@ class Admin_Shell_Test extends TestCase {
 				return $deps;
 			}
 		);
+		$host_deps = static function ( $deps ) {
+			$deps[] = array(
+				'import' => 'dynamic',
+				'id'     => 'host/widgets/chart',
+			);
+			return $deps;
+		};
+		add_filter( 'host-page-wp-admin_boot_dependencies', $host_deps ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- wp-build names this hook.
 		$this->start_host_page(
 			static function () use ( $guest_enqueue, $init_enqueue ) {
 				add_action( 'admin_enqueue_scripts', $guest_enqueue );
@@ -455,6 +463,10 @@ class Admin_Shell_Test extends TestCase {
 			array(
 				array(
 					'import' => 'dynamic',
+					'id'     => 'host/widgets/chart',
+				),
+				array(
+					'import' => 'dynamic',
 					'id'     => '@jetpack/guest-init',
 				),
 				array(
@@ -479,6 +491,8 @@ class Admin_Shell_Test extends TestCase {
 		$config = apply_filters( 'script_module_data_' . Admin_Shell::CLIENT_MODULE, array() );
 		$this->assertSame( 'host-page', $config['host'] ?? null );
 		$this->assertSame( array( 'host-page', 'guest-page' ), array_keys( $config['members'] ?? array() ) );
+		$this->assertSame( array( 'guest/widgets/chart' ), $config['members']['guest-page']['modules'] ?? null );
+		$this->assertSame( array( 'host/widgets/chart' ), $config['members']['host-page']['modules'] ?? null, 'without the guest modules the shell added' );
 		$this->assertNotContains( 'guest/bookings', wp_script_modules()->get_queue(), 'the module its page init action enqueued waits for the guest' );
 		$this->assertSame( array( '@jetpack/guest-init', 'guest/bookings' ), $config['members']['guest-page']['initModules'] ?? null );
 		$this->assertSame(
@@ -491,6 +505,31 @@ class Admin_Shell_Test extends TestCase {
 			),
 			$config['members']['guest-page']['routes'] ?? null
 		);
+	}
+
+	/**
+	 * The host's routes reach the client, though its page init registers them after the shell sets up.
+	 *
+	 * @return void
+	 */
+	public function test_setup_sends_host_routes_registered_after_it() {
+		$this->start_host_page(
+			static function () {
+				$GLOBALS['jetpack_shell_test_guest_page_routes_data'] = array( array( 'path' => '/' ) );
+			}
+		);
+		Admin_Shell::setup();
+
+		$routes = array(
+			array(
+				'path'           => '/',
+				'content_module' => 'host/routes/home/content',
+			),
+		);
+		$GLOBALS['jetpack_shell_test_host_page_wp_admin_routes'] = $routes;
+
+		$config = apply_filters( 'script_module_data_' . Admin_Shell::CLIENT_MODULE, array() );
+		$this->assertSame( $routes, $config['members']['host-page']['routes'] ?? null );
 	}
 
 	/**
@@ -1277,7 +1316,10 @@ class Admin_Shell_Test extends TestCase {
 		);
 		$this->add_members(
 			array(
-				'host-page'  => array( 'build_page' => 'host-page' ) + self::valid_member(),
+				'host-page'  => array(
+					'build_prefix' => 'jetpack_shell_test',
+					'build_page'   => 'host-page',
+				) + self::valid_member(),
 				'guest-page' => array(
 					'build_prefix' => 'jetpack_shell_test',
 					'build_page'   => 'guest-page',

@@ -1937,6 +1937,12 @@ importers:
       '@wordpress/browserslist-config':
         specifier: 7.1.0
         version: 7.1.0
+      '@wordpress/data':
+        specifier: 11.1.0
+        version: 11.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@wordpress/notices':
+        specifier: 6.1.0
+        version: 6.1.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       jest:
         specifier: 30.5.2
         version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)

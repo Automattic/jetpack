@@ -4,6 +4,7 @@
  */
 import {
 	bootFor,
+	importMap,
 	isolateRouters,
 	loadPage,
 	notifyRouters,
@@ -22,6 +23,7 @@ import { checkFeature, showFeatureOff } from './feature';
 import { applyGuestAssets } from './guest-assets';
 import { configureHeaders, rememberHeader, removeHeader, showHeader } from './header';
 import { removeLoader, showLoader } from './loader';
+import { moduleOwners, trackNotices } from './notices';
 import { closeDialogsOf, closeOverlayAround, showOverlaysOf, trackOverlays } from './overlays';
 
 const CONFIG_ID = 'wp-script-module-data-@automattic/jetpack-admin-shell';
@@ -409,6 +411,15 @@ const start = ( {
 		markReady( app );
 	};
 
+	let noticesOf = null;
+	const moduleOwner = moduleOwners( members, importMap() );
+	// A page that isn't loaded here can't have made anything.
+	const ownerOf = url => {
+		const slug = moduleOwner( url );
+		return apps.has( slug ) ? slug : null;
+	};
+	// Started late if the page had no notices store yet: a guest's assets can bring it.
+	const trackedNotices = () => ( noticesOf ??= trackNotices( () => visible, ownerOf ) );
 	let switches = 0;
 	const show = async ( url, { push, via } ) => {
 		const slug = pageOf( url );
@@ -465,6 +476,7 @@ const start = ( {
 		hiddenAt[ previous ] ??= Date.now();
 		const dialogsClosed = closeDialogsOf( previous );
 		showOverlaysOf( slug );
+		trackedNotices()?.hide( previous );
 		if ( ! leavesPanel ) {
 			emit( 'page-hidden', {
 				page: previous,
@@ -542,6 +554,8 @@ const start = ( {
 					apps.get( slug ).focusHeading();
 					announcePage( members[ slug ].adminTitle );
 				}
+				// Not before: the check may put the turned-off panel up instead.
+				trackedNotices()?.show( slug );
 				const hiddenFor = app ? Math.max( 0, Date.now() - ( hiddenAt[ slug ] ?? Date.now() ) ) : 0;
 				delete hiddenAt[ slug ];
 				emit( 'page-shown', {
@@ -688,6 +702,7 @@ const start = ( {
 
 	// The host boots on DOMContentLoaded, after this module runs, so its routers are tagged too.
 	trackOverlays( () => visible );
+	trackedNotices();
 	const hostApp = createApp( host, hostEl );
 	apps.set( host, hostApp );
 	const removeHostStandIn = showStandIn( host, hostEl, location.href );
@@ -705,6 +720,8 @@ const start = ( {
 			removeHostStandIn();
 			markReady( hostApp );
 			if ( onScreen( host ) ) {
+				// The user may have left and come back before it rendered.
+				trackedNotices()?.show( host );
 				emit( 'page-shown', {
 					page: host,
 					previous: null,

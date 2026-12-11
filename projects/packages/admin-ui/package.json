@@ -30,6 +30,8 @@
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
 		"@wordpress/browserslist-config": "7.1.0",
+		"@wordpress/data": "11.1.0",
+		"@wordpress/notices": "6.1.0",
 		"jest": "30.5.2",
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
