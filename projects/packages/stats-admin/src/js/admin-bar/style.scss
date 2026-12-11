@@ -91,6 +91,15 @@
 		&[hidden] {
 			display: none;
 		}
+
+		&.is-line {
+			display: block;
+
+			svg {
+				display: block;
+				overflow: visible;
+			}
+		}
 	}
 
 	&__bar {

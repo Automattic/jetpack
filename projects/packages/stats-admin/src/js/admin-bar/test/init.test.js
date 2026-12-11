@@ -52,11 +52,26 @@ describe( 'admin bar init', () => {
 		} );
 
 	it.each( [
-		[ 'a saved line chart type', saveChartType( 'line' ), 'svg path' ],
-		[ 'a saved bar chart type', saveChartType( 'bar' ), '.jp-stats-admin-bar-chart__bar' ],
-		[ 'no saved chart type', () => {}, '.jp-stats-admin-bar-chart__bar' ],
-		[ 'storage blocked', blockStorage, '.jp-stats-admin-bar-chart__bar' ],
-	] )( 'draws the toolbar chart as Stats does with %s', async ( _, setUp, selector ) => {
+		[ 'a saved line chart type', saveChartType( 'line' ), 'svg path', 'svg path' ],
+		[
+			'a saved bar chart type',
+			saveChartType( 'bar' ),
+			'.jp-stats-admin-bar-chart__bar',
+			'.jp-stats-admin-bar-panel__bar',
+		],
+		[
+			'no saved chart type',
+			() => {},
+			'.jp-stats-admin-bar-chart__bar',
+			'.jp-stats-admin-bar-panel__bar',
+		],
+		[
+			'storage blocked',
+			blockStorage,
+			'.jp-stats-admin-bar-chart__bar',
+			'.jp-stats-admin-bar-panel__bar',
+		],
+	] )( 'draws both charts as Stats does with %s', async ( _, setUp, selector, panelSelector ) => {
 		const storageSpy = setUp();
 		await loadAdminBar( {
 			days: 7,
@@ -69,8 +84,8 @@ describe( 'admin bar init', () => {
 			document.querySelector( `#jetpack-stats-admin-bar-chart ${ selector }` )
 		).toBeInTheDocument();
 		expect(
-			document.querySelectorAll( '.jp-stats-admin-bar-panel__bars .jp-stats-admin-bar-panel__bar' )
-		).toHaveLength( 7 );
+			document.querySelector( `.jp-stats-admin-bar-panel__bars ${ panelSelector }` )
+		).toBeInTheDocument();
 	} );
 
 	it( 'redraws the toolbar chart when Stats switches chart type', async () => {
@@ -88,6 +103,9 @@ describe( 'admin bar init', () => {
 		expect( chart.querySelector( 'svg path' ) ).toBeInTheDocument();
 		expect( chart.querySelector( '.jp-stats-admin-bar-chart__bar' ) ).not.toBeInTheDocument();
 		expect( chart ).not.toHaveClass( 'is-bars' );
+		expect(
+			document.querySelector( '.jp-stats-admin-bar-panel__bars svg path' )
+		).toBeInTheDocument();
 	} );
 
 	it( 'shows the error when there are neither visits nor an endpoint', async () => {

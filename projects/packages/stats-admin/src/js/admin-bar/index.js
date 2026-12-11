@@ -95,12 +95,13 @@ function monotonePath( ys, h ) {
 }
 
 /**
- * Draw the admin bar sparkline: a line with a fading fill under it, in the link's text color.
+ * Draw a sparkline: a line with a fading fill under it, in the text color, stretched to fit.
  *
- * @param {HTMLElement} el     - Where the sparkline renders.
- * @param {number[]}    values - Daily values, oldest first.
+ * @param {HTMLElement} el         - Where the sparkline renders.
+ * @param {number[]}    values     - Daily values, oldest first.
+ * @param {string}      gradientId - A page-unique ID for its fill.
  */
-function drawSparkline( el, values ) {
+function drawSparkline( el, values, gradientId ) {
 	const min = Math.min( ...values );
 	const range = Math.max( ...values ) - min || 1;
 	const inset = STROKE_WIDTH / 2;
@@ -110,11 +111,11 @@ function drawSparkline( el, values ) {
 	const line = monotonePath( ys, WIDTH / ( values.length - 1 ) );
 
 	el.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 ${ WIDTH } ${ HEIGHT }" preserveAspectRatio="none" focusable="false">
-		<defs><linearGradient id="jp-stats-admin-bar-fill" x1="0" y1="0" x2="0" y2="1">
+		<defs><linearGradient id="${ gradientId }" x1="0" y1="0" x2="0" y2="1">
 			<stop offset="0" stop-color="currentColor" stop-opacity="0.5"/>
 			<stop offset="1" stop-color="currentColor" stop-opacity="0"/>
 		</linearGradient></defs>
-		<path d="${ line }L${ WIDTH },${ HEIGHT }L0,${ HEIGHT }Z" fill="url(#jp-stats-admin-bar-fill)"/>
+		<path d="${ line }L${ WIDTH },${ HEIGHT }L0,${ HEIGHT }Z" fill="url(#${ gradientId })"/>
 		<path d="${ line }" fill="none" stroke="currentColor" stroke-width="${ STROKE_WIDTH }" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
 	</svg>`;
 }
@@ -195,26 +196,25 @@ function init() {
 				el.title = format( total );
 			};
 
-			const drawChart = () => {
+			const panelChartEl = panelEl.querySelector( '.jp-stats-admin-bar-panel__bars' );
+			const drawCharts = () => {
 				const isLine = readChartType( blogId ) === 'line';
 				chartEl.classList.toggle( 'is-bars', ! isLine );
+				panelChartEl.classList.toggle( 'is-line', isLine );
 				if ( isLine ) {
-					drawSparkline( chartEl, views );
+					drawSparkline( chartEl, views, 'jp-stats-admin-bar-fill' );
+					drawSparkline( panelChartEl, views, 'jp-stats-admin-bar-panel-fill' );
 				} else {
 					drawBars( chartEl, views, 'jp-stats-admin-bar-chart__bar' );
+					drawBars( panelChartEl, views, 'jp-stats-admin-bar-panel__bar' );
 				}
 			};
-			drawChart();
+			drawCharts();
 			// Follow a switch on the Stats page in this window, or in another tab.
-			window.addEventListener( CHART_TYPE_CHANGE_EVENT, drawChart );
-			window.addEventListener( 'storage', drawChart );
+			window.addEventListener( CHART_TYPE_CHANGE_EVENT, drawCharts );
+			window.addEventListener( 'storage', drawCharts );
 			// The visible label stands in while loading and after a failure.
 			linkEl.querySelector( '.jp-stats-admin-bar-label' ).classList.add( 'screen-reader-text' );
-			drawBars(
-				panelEl.querySelector( '.jp-stats-admin-bar-panel__bars' ),
-				views,
-				'jp-stats-admin-bar-panel__bar'
-			);
 			showMetric( 'views', views );
 			showMetric( 'visitors', visitors );
 		} )
