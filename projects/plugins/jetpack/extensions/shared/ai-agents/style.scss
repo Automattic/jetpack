@@ -56,8 +56,8 @@ $jetpack-ai-agents-logo-size: 36px;
 [data-highlighted] .jetpack-ai-generate-menu__logo,
 [data-highlighted] .jetpack-ai-generate-menu__icon {
 	border-radius: 50%;
-	background: #fff;
-	box-shadow: 0 0 0 3px #fff;
+	background: rgba(255, 255, 255, 0.7);
+	box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.7);
 	color: #1e1e1e;
 }
 
