@@ -585,9 +585,6 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		$this->assertInstanceOf( WP_Error::class, wpcom_marketplace_cached_dependency( false, 'plugin_information', $args ) );
 	}
 
-	/**
-	 * The footer is hooked before core's and Simple's modal renderers, which exit at the default priority.
-	 */
 	public function test_the_details_modal_footer_is_hooked_before_the_modal_is_drawn() {
 		$priority = has_action( 'install_plugins_pre_plugin-information', 'wpcom_marketplace_details_start' );
 		$this->assertIsInt( $priority );
@@ -696,9 +693,6 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( '', wpcom_marketplace_details_footer( $this->card( 'woocommerce-bookings', 'WooCommerce Bookings' ) ) );
 	}
 
-	/**
-	 * WordPress.org plugins and installed products keep core's footer.
-	 */
 	public function test_the_details_modal_footer_is_only_for_products_not_yet_installed() {
 		$this->seed_priced_usps();
 

@@ -437,7 +437,7 @@ function wpcom_marketplace_details_product() {
 
 	$card = Marketplace_Catalog::get_product( $slug );
 
-	// An installed plugin keeps core's footer, with its Activate and Update buttons.
+	// An installed product has nothing to buy, so its footer stays empty, as core leaves it.
 	return null === $card || wpcom_marketplace_is_installed( $card ) ? null : $card;
 }
 
