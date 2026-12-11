@@ -13,19 +13,18 @@ import {
 	type DataFormat,
 	type ReportResult,
 } from '@automattic/jetpack-premium-analytics-sdk';
-import { __ } from '@wordpress/i18n';
 import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import { isConnectToUnlockError, type ReportMeta } from '../reports/fetch-report';
+import { getReportAvailability } from './report-availability';
 import styles from './report-metric-chart.module.css';
+import type { ReportMeta } from '../reports/fetch-report';
 
 /** What the chart reads from a report's rows and summary. */
 type Report = {
 	summary?: Record< string, unknown >;
 	data?: Array< { date_start: string } >;
-	/** The source's own list of the fields it cannot serve; a field missing from the summary alone is not unsupported. */
 	meta?: Pick< ReportMeta, 'unsupportedFields' >;
 };
 
@@ -70,25 +69,7 @@ export function ReportMetricChart( {
 	const openBucket = useOpenChartBucket( reportParams.interval );
 	// The queries keep the previous range's rows on screen, so a failure only shows without them.
 	const hasFailed = report.isError && ! report.hasData;
-	// `hasData` counts the comparison period too, while the error is the primary request's.
-	const needsConnection = report.isError && ! primary && isConnectToUnlockError( report.error );
-	const isUnsupported = !! primary?.meta?.unsupportedFields.includes( field );
-	let unavailable: { description: string } | undefined;
-	if ( needsConnection ) {
-		unavailable = {
-			description: __(
-				'Connect Jetpack to WordPress.com to see this data.',
-				'jetpack-woocommerce-stats-pkg'
-			),
-		};
-	} else if ( isUnsupported ) {
-		unavailable = {
-			description: __(
-				'This data isn’t available for your store.',
-				'jetpack-woocommerce-stats-pkg'
-			),
-		};
-	}
+	const { needsConnection, unavailable } = getReportAvailability( report, [ field ] );
 
 	const metrics = useMemo(
 		() => [
