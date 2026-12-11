@@ -299,7 +299,7 @@ function should_prevent_site_access() {
 		return false;
 	}
 
-	// Do not move below the blog token check: looking up the user is what verifies the token.
+	// Do not move below the blog token check: if the user hasn't been looked up yet, this does it, which verifies the token.
 	if ( is_private_blog_user() ) {
 		return false;
 	}
