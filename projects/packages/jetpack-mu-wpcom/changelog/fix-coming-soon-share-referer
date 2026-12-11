@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Coming Soon: keep a shared site open on the pages its share link leads to, when the browser does not send the share cookie.

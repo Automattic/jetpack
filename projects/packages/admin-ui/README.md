@@ -225,6 +225,8 @@ A hidden dashboard isn't remounted when it's shown again, so data it fetched bef
 
 Every dashboard renders the snackbars of the one `core/notices` store, so the shell keeps a dashboard's snackbars off the others. It tells whose a snackbar is from the dashboard route module that created it, which also catches a save that finishes after the switch. A hidden dashboard's errors, and snackbars created with `explicitDismiss`, show again when it does; its other snackbars are dropped. Snackbars created from code outside a route module, such as a classic script, stay with the dashboard on screen.
 
+The shell keeps `popstate` and `hashchange` from a hidden dashboard only for the listeners it adds while it mounts. One added later, such as from a React effect or a second React root, still hears Back, Forward and hash changes on other dashboards' pages: have it ignore a URL whose `page` query arg isn't its own, and write no URL while another dashboard is showing.
+
 A page whose feature was switched off since the menu was drawn opens to a panel that offers to turn it back on. The panel dispatches neither event, since the dashboard isn't on screen: its next `page-shown` comes once the dashboard is, and its `hiddenFor` counts the time behind the panel.
 
 Neither event fires while the shell is off.
