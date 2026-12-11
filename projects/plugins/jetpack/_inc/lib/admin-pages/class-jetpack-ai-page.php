@@ -431,8 +431,8 @@ class Jetpack_AI_Page {
 			$activity_log_url = add_query_arg( 'actor', rawurlencode( self::ALL_AI_AGENTS_ACTOR_ID ), $activity_log_url );
 		}
 
-		// Simple holds no blog token to sign the purchases request with, so it is never sent there.
-		$plan_info = $host->is_wpcom_simple() ? array( 'name' => '' ) : self::get_ai_plan_info();
+		// Simple holds no blog token to sign the purchases request with, so its plan stays unknown (null).
+		$plan_info = $host->is_wpcom_simple() ? array( 'name' => null ) : self::get_ai_plan_info();
 
 		// A filtered config without the key falls back to the host, not to WordPress.com.
 		$is_self_hosted = true === ( $config['isSelfHosted'] ?? ! $host->is_wpcom_platform() );
@@ -471,8 +471,8 @@ class Jetpack_AI_Page {
 			// WordPress.com sells AI with its plans. Other hosts must not get
 			// that URL: it 403s there (AIINT-404).
 			'upgradeUrl'          => Redirect::get_url( $is_self_hosted ? 'jetpack-ai-hub-upgrade' : 'jetpack-ai-hub-upgrade-wpcom' ),
-			// The purchase granting AI — the usage card only uses it to pick
-			// the right loading-skeleton shape before the usage fetch lands.
+			// The purchase granting AI, or null when unknown — the usage card only
+			// uses it to pick the loading-skeleton shape before the usage fetch lands.
 			'planName'            => $plan_info['name'],
 			'showFeaturesView'    => ! empty( $config['showGatedViews'] ),
 			'showA12sBadge'       => ! empty( $config['showA12sBadge'] ),

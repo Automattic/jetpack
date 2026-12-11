@@ -182,8 +182,8 @@ function RequestsMeter( { usage } ) {
  *
  * @param {object}  props               - Component props.
  * @param {string}  props.upgradeUrl    - Upgrade destination (shared with the MCP upsell).
- * @param {string}  [props.planName]    - Purchase name granting AI ("WordPress.com Business");
- *                                      only steers the loading-shape guess below.
+ * @param {?string} [props.planName]    - Purchase name granting AI ("WordPress.com Business"),
+ *                                      null when unknown; only steers the loading-shape guess below.
  * @param {object}  props.usageState    - { isLoading, data, error } from useAiUsage().
  * @param {boolean} [props.isWpcomSite] - Whether the site is hosted on WordPress.com.
  * @return {object} Component markup.
@@ -198,11 +198,9 @@ function UsageCard( { upgradeUrl, planName, usageState, isWpcomSite } ) {
 	const showUpsell = usage.showUpgrade && !! upgradeUrl;
 	// Out of requests, the pitch hardens from "before you run out" to "you ran out".
 	const isDepleted = hasNumbers && usage.requestsAvailable === 0;
-	// Whether to hold the upsell shape while the fetch is in flight. The likely
-	// outcome for a site that already names a paid plan is no card at all, so
-	// only the expected-free case gets a placeholder — a skeleton that vanishes
-	// would be a resize for nothing.
-	const expectUpsell = !! upgradeUrl && ! planName;
+	// Whether to hold the upsell shape while the fetch is in flight. Only a site
+	// known to have no plan gets a placeholder: one that then vanishes is a resize for nothing.
+	const expectUpsell = !! upgradeUrl && planName !== null && ! planName;
 	const { heading: upsellHeading, pitch: upsellPitch } = upsellCopy( isDepleted, isWpcomSite );
 	const srSummary = usageSummary( usage );
 
@@ -344,7 +342,7 @@ function upsellCopy( isDepleted, isWpcomSite ) {
  * @param {string}   [props.activityLogUrl]      - URL for the site's activity log; row hidden without it.
  * @param {boolean}  [props.activityLogFiltered] - Whether the activity-log link opens filtered to AI agent actions.
  * @param {string}   [props.upgradeUrl]          - Upgrade destination for the usage card.
- * @param {string}   [props.planName]            - Purchase name granting AI, from the page data.
+ * @param {?string}  [props.planName]            - Purchase name granting AI, from the page data; null when unknown.
  * @param {boolean}  [props.showActivityLog]     - Whether the activity-log row applies; it needs MCP.
  * @param {boolean}  [props.canLoadUsage]        - Whether the usage endpoint can answer for this
  *                                               site; when it cannot, usage is neither shown nor asked for.
