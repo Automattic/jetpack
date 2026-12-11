@@ -216,15 +216,12 @@ class Settings {
 			)
 		);
 
-		register_setting(
-			'options',
-			'podcasting_redirect_url',
-			array(
-				'type'              => 'string',
-				'default'           => '',
-				'sanitize_callback' => array( __CLASS__, 'sanitize_redirect_url' ),
-			)
+		$redirect_option = array(
+			'type'              => 'string',
+			'default'           => '',
+			'sanitize_callback' => array( __CLASS__, 'sanitize_redirect_url' ),
 		);
+		register_setting( 'options', 'podcasting_redirect_url', $redirect_option );
 	}
 
 	/**
@@ -386,162 +383,76 @@ class Settings {
 	}
 
 	/**
-	 * Validate a candidate feed redirect URL without blocking on DNS.
-	 *
-	 * Accepts well-formed HTTP/HTTPS URLs with a dot-separated host, no
-	 * embedded credentials, within {@see self::REDIRECT_URL_MAX_LENGTH}, and
-	 * not pointing back at this site's own podcast feed.
+	 * Validate a feed redirect URL without DNS lookups.
 	 *
 	 * @since $$next-version$$
-	 *
 	 * @param mixed $value Candidate URL.
 	 * @return string Sanitized URL, or `''` if invalid.
 	 */
 	public static function validate_redirect_url( $value ): string {
-		if ( ! is_string( $value ) ) {
+		$trimmed = is_string( $value ) ? trim( $value ) : '';
+		$scheme  = '' !== $trimmed ? wp_parse_url( $trimmed, PHP_URL_SCHEME ) : '';
+		if ( '' === $trimmed || strlen( $trimmed ) > self::REDIRECT_URL_MAX_LENGTH || ! is_string( $scheme ) || ! in_array( strtolower( $scheme ), array( 'http', 'https' ), true ) ) {
 			return '';
 		}
-
-		$trimmed = trim( $value );
-		if ( '' === $trimmed || strlen( $trimmed ) > self::REDIRECT_URL_MAX_LENGTH ) {
-			return '';
-		}
-
-		$scheme = wp_parse_url( $trimmed, PHP_URL_SCHEME );
-		if ( ! is_string( $scheme ) || ! in_array( strtolower( $scheme ), array( 'http', 'https' ), true ) ) {
-			return '';
-		}
-
 		$cleaned = esc_url_raw( $trimmed, array( 'http', 'https' ) );
-		if ( '' === $cleaned || false === filter_var( $cleaned, FILTER_VALIDATE_URL ) ) {
+		$parsed  = '' !== $cleaned && false !== filter_var( $cleaned, FILTER_VALIDATE_URL ) ? wp_parse_url( $cleaned ) : false;
+		$host    = is_array( $parsed ) && ! empty( $parsed['host'] ) && ! isset( $parsed['user'] ) && ! isset( $parsed['pass'] ) ? rtrim( strtolower( (string) $parsed['host'] ), '.' ) : '';
+		if ( '' === $host || false === strpos( $host, '.' ) || 0 === strpos( $host, '.' ) || false !== strpos( $host, '..' ) || false !== strpbrk( $host, ':#?[]' ) ) {
 			return '';
 		}
-
-		$parsed = wp_parse_url( $cleaned );
-		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) || isset( $parsed['user'] ) || isset( $parsed['pass'] ) ) {
-			return '';
+		$current_feed = self::feed_url();
+		$candidate    = '' !== $current_feed ? self::normalize_url_for_comparison( $cleaned ) : null;
+		$current      = '' !== $current_feed ? self::normalize_url_for_comparison( $current_feed ) : null;
+		if ( null !== $candidate && null !== $current ) {
+			if ( $candidate === $current ) {
+				return '';
+			}
+			if ( $candidate['host'] === $current['host'] && $candidate['port'] === $current['port'] ) {
+				$feed_paths  = '' !== $current['path'] ? array( $current['path'], $current['path'] . '/rss2', $current['path'] . '/rss', $current['path'] . '/atom', $current['path'] . '/rdf' ) : array();
+				$category_id = (int) get_option( 'podcasting_category_id', 0 );
+				$is_plain    = $category_id > 0 && isset( $candidate['query']['feed'] ) && isset( $candidate['query']['cat'] ) && '' !== (string) $candidate['query']['feed'] && (int) $candidate['query']['cat'] === $category_id;
+				if ( in_array( $candidate['path'], $feed_paths, true ) || $is_plain ) {
+					return '';
+				}
+			}
 		}
-
-		$host = rtrim( strtolower( (string) $parsed['host'] ), '.' );
-		if (
-			'' === $host
-			|| false === strpos( $host, '.' )
-			|| 0 === strpos( $host, '.' )
-			|| false !== strpos( $host, '..' )
-			|| false !== strpbrk( $host, ':#?[]' )
-		) {
-			return '';
-		}
-
-		if ( self::is_self_redirect_url( $cleaned ) ) {
-			return '';
-		}
-
 		return $cleaned;
 	}
 
 	/**
-	 * Sanitize `podcasting_redirect_url` on write. Empty or whitespace-only
-	 * strings clear the redirect; invalid non-empty input leaves any existing
-	 * valid redirect untouched rather than silently turning it off.
+	 * Sanitize `podcasting_redirect_url` on write (empty clears; invalid preserves existing).
 	 *
 	 * @since $$next-version$$
-	 *
 	 * @param mixed $value Raw input.
 	 * @return string
 	 */
 	public static function sanitize_redirect_url( $value ): string {
-		if ( ! is_string( $value ) ) {
+		$trimmed = is_string( $value ) ? trim( $value ) : null;
+		if ( null === $trimmed ) {
 			return self::redirect_url();
 		}
-
-		$trimmed = trim( $value );
 		if ( '' === $trimmed ) {
 			return '';
 		}
-
 		$validated = self::validate_redirect_url( $trimmed );
 		return '' !== $validated ? $validated : self::redirect_url();
 	}
 
 	/**
-	 * Stored feed redirect URL, validated on read because Sync writes on
-	 * shadow blogs never hit the registered `sanitize_callback`.
+	 * Stored feed redirect URL, validated on read (Sync writes skip sanitizers).
 	 *
 	 * @since $$next-version$$
-	 *
-	 * @return string Validated redirect URL, or `''` when unset/invalid.
+	 * @return string
 	 */
 	public static function redirect_url(): string {
 		return self::validate_redirect_url( get_option( 'podcasting_redirect_url', '' ) );
 	}
 
 	/**
-	 * Whether `$url` resolves to the site's own podcast category feed (either
-	 * its canonical URL or a common variant on the same host such as
-	 * `/feed/rss2/`, extra query parameters, or `?cat=N&feed=...`), which would
-	 * create a 301 redirect loop.
+	 * Whether two URLs normalize to the same target (ignoring scheme, default ports, trailing slashes, and `redirect`).
 	 *
 	 * @since $$next-version$$
-	 *
-	 * @param string $url Candidate target URL.
-	 * @return bool
-	 */
-	public static function is_self_redirect_url( string $url ): bool {
-		$current_feed = self::feed_url();
-		if ( '' === $current_feed ) {
-			return false;
-		}
-
-		$candidate = self::normalize_url_for_comparison( $url );
-		$current   = self::normalize_url_for_comparison( $current_feed );
-		if ( null === $candidate || null === $current ) {
-			return false;
-		}
-
-		if ( $candidate === $current ) {
-			return true;
-		}
-
-		// Same host + port checks for non-canonical feed URLs on this site.
-		if ( $candidate['host'] !== $current['host'] || $candidate['port'] !== $current['port'] ) {
-			return false;
-		}
-
-		// Canonical pretty-permalink feed with extra query args or explicit format suffix (`/feed/rss2`, `/feed/atom`, etc.).
-		if ( '' !== $current['path'] ) {
-			if ( $candidate['path'] === $current['path'] ) {
-				return true;
-			}
-			foreach ( array( '/rss2', '/rss', '/atom', '/rdf' ) as $suffix ) {
-				if ( $candidate['path'] === $current['path'] . $suffix ) {
-					return true;
-				}
-			}
-		}
-
-		// Plain query-var form (`?cat=N&feed=...`), which still serves the podcast feed even with pretty permalinks.
-		$category_id = (int) get_option( 'podcasting_category_id', 0 );
-		if (
-			$category_id > 0
-			&& isset( $candidate['query']['feed'] )
-			&& isset( $candidate['query']['cat'] )
-			&& '' !== (string) $candidate['query']['feed']
-			&& (int) $candidate['query']['cat'] === $category_id
-		) {
-			return true;
-		}
-
-		return false;
-	}
-
-	/**
-	 * Whether two URLs normalize to the same target (ignoring scheme, default
-	 * ports 80/443, trailing slashes, parameter order, and the `redirect`
-	 * bypass query flag).
-	 *
-	 * @since $$next-version$$
-	 *
 	 * @param string $url_a First URL.
 	 * @param string $url_b Second URL.
 	 * @return bool
@@ -549,14 +460,11 @@ class Settings {
 	public static function urls_match( string $url_a, string $url_b ): bool {
 		$norm_a = self::normalize_url_for_comparison( $url_a );
 		$norm_b = self::normalize_url_for_comparison( $url_b );
-
 		return null !== $norm_a && null !== $norm_b && $norm_a === $norm_b;
 	}
 
 	/**
-	 * Normalize a URL into a comparable tuple (host, non-default port, path,
-	 * sorted query without the `redirect` bypass flag). Scheme is intentionally
-	 * omitted so `http://` ↔ `https://` loops on the same host are caught too.
+	 * Normalize a URL into a comparable tuple (scheme omitted to catch HTTP/HTTPS loops).
 	 *
 	 * @param string $url URL to normalize.
 	 * @return array{host: string, port: int|null, path: string, query: array<string, mixed>}|null
@@ -566,22 +474,16 @@ class Settings {
 		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) ) {
 			return null;
 		}
-
-		$port = isset( $parsed['port'] ) ? (int) $parsed['port'] : null;
-		if ( 80 === $port || 443 === $port ) {
-			$port = null;
-		}
-
+		$port  = isset( $parsed['port'] ) ? (int) $parsed['port'] : null;
 		$query = array();
-		if ( isset( $parsed['query'] ) && '' !== $parsed['query'] ) {
+		if ( ! empty( $parsed['query'] ) ) {
 			wp_parse_str( (string) $parsed['query'], $query );
 			unset( $query['redirect'] );
 			ksort( $query );
 		}
-
 		return array(
 			'host'  => rtrim( strtolower( (string) $parsed['host'] ), '.' ),
-			'port'  => $port,
+			'port'  => ( 80 === $port || 443 === $port ) ? null : $port,
 			'path'  => untrailingslashit( (string) ( $parsed['path'] ?? '' ) ),
 			'query' => $query,
 		);

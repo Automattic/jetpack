@@ -60,11 +60,7 @@ class Customize_Feed {
 		self::$registered = true;
 
 		add_action( 'wp', array( __CLASS__, 'maybe_register_feed_hooks' ) );
-
-		// Redirect on `wp_headers` (after `query_posts()` and before
-		// `WP::send_headers()` exits with 304 Not Modified on conditional GETs),
-		// so podcast apps polling with `If-None-Match` / `If-Modified-Since`
-		// receive the 301 even when no new posts have been published.
+		// Hook `wp_headers` to preempt core's 304 Not Modified exit on conditional GETs.
 		add_filter( 'wp_headers', array( __CLASS__, 'maybe_redirect_feed' ) );
 
 		// These hooks fire during query execution — before the `wp` action — so
@@ -153,77 +149,34 @@ class Customize_Feed {
 	}
 
 	/**
-	 * Redirect the podcast category feed to the configured new feed URL with
-	 * HTTP 301 Moved Permanently.
-	 *
-	 * Hooked on `wp_headers` so conditional GET requests (with `If-None-Match`
-	 * or `If-Modified-Since`) receive the 301 instead of exiting with 304 Not
-	 * Modified before `wp` / `template_redirect` run.
-	 *
-	 * Passing `?redirect=false` bypasses the HTTP redirect so feed validators
-	 * and podcast owners can still inspect the raw XML (including
-	 * `<itunes:new-feed-url>`).
+	 * Serve HTTP 301 on the podcast feed (hooked on `wp_headers` to preempt 304).
 	 *
 	 * @since $$next-version$$
-	 *
 	 * @param array<string, string> $headers HTTP headers about to be sent.
-	 * @return array<string, string> Unmodified headers when not redirecting.
+	 * @return array<string, string>
 	 */
 	public static function maybe_redirect_feed( $headers = array() ) {
-		if ( ! is_feed() ) {
-			return $headers;
-		}
-
-		$category_id = self::resolve_category_id();
-		if ( 0 === $category_id || ! is_category( $category_id ) ) {
-			return $headers;
-		}
-
-		$redirect_url = Settings::redirect_url();
+		$category_id  = is_feed() ? self::resolve_category_id() : 0;
+		$redirect_url = $category_id > 0 && is_category( $category_id ) ? Settings::redirect_url() : '';
 		if ( '' === $redirect_url ) {
 			return $headers;
 		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public feed query parameter to bypass the 301 and inspect `<itunes:new-feed-url>`.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public query flag to inspect raw XML without following the 301.
 		if ( isset( $_GET['redirect'] ) && 'false' === sanitize_text_field( wp_unslash( $_GET['redirect'] ) ) ) {
 			return $headers;
 		}
-
-		// Guard against redirect loops on alias hosts (e.g. `*.wordpress.com` on
-		// a custom-domain site) or non-canonical request URLs.
-		if ( self::is_current_request_url( $redirect_url ) ) {
-			return $headers;
+		if ( ! empty( $_SERVER['HTTP_HOST'] ) && ! empty( $_SERVER['REQUEST_URI'] ) ) {
+			$host = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) );
+			$uri  = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
+			if ( '' !== $host && '' !== $uri && Settings::urls_match( $redirect_url, ( is_ssl() ? 'https://' : 'http://' ) . $host . $uri ) ) {
+				return $headers;
+			}
 		}
-
 		// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- External podcast host URL is validated by Settings::validate_redirect_url().
 		if ( wp_redirect( $redirect_url, 301, 'Jetpack Podcast' ) ) {
 			exit; // @codeCoverageIgnore -- tests unwind from the wp_redirect filter before this line.
 		}
-
 		return $headers;
-	}
-
-	/**
-	 * Whether `$target_url` matches the current HTTP request URL (host + path +
-	 * query), used to break self-redirect loops on alias domains or alternate
-	 * feed paths.
-	 *
-	 * @param string $target_url Validated destination URL.
-	 * @return bool
-	 */
-	private static function is_current_request_url( string $target_url ): bool {
-		if ( empty( $_SERVER['HTTP_HOST'] ) || empty( $_SERVER['REQUEST_URI'] ) ) {
-			return false;
-		}
-
-		$host = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) );
-		$uri  = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
-		if ( '' === $host || '' === $uri ) {
-			return false;
-		}
-
-		$scheme = is_ssl() ? 'https://' : 'http://';
-		return Settings::urls_match( $target_url, $scheme . $host . $uri );
 	}
 
 	/**

@@ -4,133 +4,64 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Card, InputControl, Notice, Stack, Text } from '@wordpress/ui';
 import type { FormEvent } from 'react';
 
-// Mirrors `REDIRECT_URL_MAX_LENGTH` in src/class-settings.php.
 const REDIRECT_URL_MAX_LENGTH = 2048;
 
-const FEED_FORMAT_SUFFIXES = [ '/rss2', '/rss', '/atom', '/rdf' ];
-
-interface ParsedTarget {
-	host: string;
-	port: string;
-	path: string;
-	params: Array< [ string, string ] >;
-}
-
-const parseForComparison = ( rawUrl: string ): ParsedTarget | null => {
-	let parsed: URL;
+const parseUrl = ( raw: string ): URL | null => {
 	try {
-		parsed = new URL( rawUrl );
+		return raw ? new URL( raw ) : null;
 	} catch {
 		return null;
 	}
-
-	const host = parsed.hostname.toLowerCase().replace( /\.+$/, '' );
-	const port = parsed.port === '80' || parsed.port === '443' ? '' : parsed.port;
-	const path = parsed.pathname.replace( /\/+$/, '' );
-	const params = Array.from( parsed.searchParams.entries() )
-		.filter( ( [ key ] ) => key !== 'redirect' )
-		.sort( ( [ aKey, aVal ], [ bKey, bVal ] ) =>
-			aKey === bKey ? aVal.localeCompare( bVal ) : aKey.localeCompare( bKey )
-		);
-
-	return { host, port, path, params };
 };
 
-const isSelfRedirect = ( candidateUrl: string, currentFeedUrl: string ): boolean => {
-	const candidate = parseForComparison( candidateUrl );
-	const current = parseForComparison( currentFeedUrl );
-	if ( ! candidate || ! current ) {
+const isSameFeed = ( target: URL, current: URL ): boolean => {
+	if ( target.host.replace( /\.+$/, '' ) !== current.host.replace( /\.+$/, '' ) ) {
 		return false;
 	}
-
-	if ( JSON.stringify( candidate ) === JSON.stringify( current ) ) {
-		return true;
+	const curPath = current.pathname.replace( /\/+$/, '' );
+	const tgtPath = target.pathname.replace( /\/+$/, '' );
+	if ( curPath ) {
+		return [ '', '/rss2', '/rss', '/atom', '/rdf' ].some( s => tgtPath === `${ curPath }${ s }` );
 	}
-
-	if ( candidate.host !== current.host || candidate.port !== current.port ) {
-		return false;
-	}
-
-	if ( current.path !== '' ) {
-		if ( candidate.path === current.path ) {
-			return true;
-		}
-		if (
-			FEED_FORMAT_SUFFIXES.some( suffix => candidate.path === `${ current.path }${ suffix }` )
-		) {
-			return true;
-		}
-	}
-
-	return false;
+	const query = ( u: URL ) =>
+		[ ...u.searchParams.entries() ]
+			.filter( ( [ k ] ) => k !== 'redirect' )
+			.sort()
+			.toString();
+	return tgtPath === curPath && query( target ) === query( current );
 };
 
-const normalizeCandidateHref = ( raw: string ): string => {
+const validateUrl = ( raw: string, feedUrl: string ): { url?: string; error?: string } => {
 	const trimmed = raw.trim();
-	if ( ! trimmed ) {
-		return '';
-	}
-	try {
-		return new URL( trimmed ).href;
-	} catch {
-		return trimmed;
-	}
-};
-
-const validateCandidateUrl = (
-	raw: string,
-	currentFeedUrl: string
-): { url: string | null; error: string | null } => {
-	const trimmed = raw.trim();
-	if ( ! trimmed || trimmed.length > REDIRECT_URL_MAX_LENGTH ) {
+	const target = trimmed.length <= REDIRECT_URL_MAX_LENGTH ? parseUrl( trimmed ) : null;
+	const host = target?.hostname.replace( /\.+$/, '' ) ?? '';
+	const okProto = target?.protocol === 'http:' || target?.protocol === 'https:';
+	if (
+		! target ||
+		! okProto ||
+		target.username ||
+		target.password ||
+		! host.includes( '.' ) ||
+		host.startsWith( '.' ) ||
+		host.includes( '..' )
+	) {
 		return {
-			url: null,
 			error: __(
 				'Enter a valid HTTP or HTTPS URL (for example, https://feeds.example.com/podcast).',
 				'jetpack-podcast'
 			),
 		};
 	}
-
-	let parsed: URL;
-	try {
-		parsed = new URL( trimmed );
-	} catch {
+	const current = parseUrl( feedUrl );
+	if ( current && isSameFeed( target, current ) ) {
 		return {
-			url: null,
-			error: __(
-				'Enter a valid HTTP or HTTPS URL (for example, https://feeds.example.com/podcast).',
-				'jetpack-podcast'
-			),
-		};
-	}
-
-	const host = parsed.hostname.toLowerCase().replace( /\.+$/, '' );
-	const hasValidProtocol = parsed.protocol === 'http:' || parsed.protocol === 'https:';
-	const hasCredentials = Boolean( parsed.username || parsed.password );
-	const hasValidHost = host.includes( '.' ) && ! host.startsWith( '.' ) && ! host.includes( '..' );
-
-	if ( ! hasValidProtocol || hasCredentials || ! hasValidHost ) {
-		return {
-			url: null,
-			error: __(
-				'Enter a valid HTTP or HTTPS URL (for example, https://feeds.example.com/podcast).',
-				'jetpack-podcast'
-			),
-		};
-	}
-
-	if ( currentFeedUrl && isSelfRedirect( parsed.href, currentFeedUrl ) ) {
-		return {
-			url: null,
 			error: __(
 				'The redirect URL cannot be the same as your current podcast feed URL.',
 				'jetpack-podcast'
 			),
 		};
 	}
-
-	return { url: parsed.href, error: null };
+	return { url: target.href };
 };
 
 export interface FeedRedirectCardProps {
@@ -151,81 +82,71 @@ const FeedRedirectCard = ( {
 	const [ error, setError ] = useState< string | null >( null );
 	const [ isSubmitting, setIsSubmitting ] = useState( false );
 	const inputRef = useRef< HTMLInputElement >( null );
-	const shouldFocusInputRef = useRef( false );
+	const shouldFocusInput = useRef( false );
 	const errorId = useId();
-
-	useEffect( () => {
-		setInputUrl( redirectUrl );
-	}, [ redirectUrl ] );
-
 	const isBusy = disabled || isSubmitting;
 
+	useEffect( () => setInputUrl( redirectUrl ), [ redirectUrl ] );
 	useEffect( () => {
-		if ( ! isBusy && shouldFocusInputRef.current ) {
-			shouldFocusInputRef.current = false;
+		if ( ! isBusy && shouldFocusInput.current ) {
+			shouldFocusInput.current = false;
 			inputRef.current?.focus();
 		}
 	}, [ isBusy ] );
-	const normalizedInput = normalizeCandidateHref( inputUrl );
-	const isUnchanged = normalizedInput === normalizeCandidateHref( redirectUrl );
 
-	const handleInputChange = useCallback( ( value: string ) => {
+	const trimmed = inputUrl.trim();
+	const normalizedInput = parseUrl( trimmed )?.href ?? trimmed;
+	const isUnchanged = normalizedInput === ( parseUrl( redirectUrl )?.href ?? redirectUrl );
+
+	const persistUrl = useCallback(
+		async ( nextUrl: string, focusOnSuccess = false ) => {
+			setError( null );
+			setIsSubmitting( true );
+			try {
+				const saveError = await onSave( nextUrl );
+				setError( saveError );
+				if ( ! saveError && focusOnSuccess ) {
+					shouldFocusInput.current = true;
+				}
+			} finally {
+				setIsSubmitting( false );
+			}
+		},
+		[ onSave ]
+	);
+
+	const handleChange = useCallback( ( value: string ) => {
 		setInputUrl( value );
 		setError( null );
 	}, [] );
-
 	const handleSubmit = useCallback(
 		( event: FormEvent< HTMLFormElement > ) => {
 			event.preventDefault();
-			const result = validateCandidateUrl( inputUrl, feedUrl );
-			if ( result.error || ! result.url ) {
-				setError( result.error );
-				return;
+			const { url, error: err } = validateUrl( inputUrl, feedUrl );
+			setError( err ?? null );
+			if ( ! err && url ) {
+				setPendingUrl( url );
 			}
-			setError( null );
-			setPendingUrl( result.url );
 		},
 		[ inputUrl, feedUrl ]
 	);
-
 	const closeConfirm = useCallback( () => setPendingUrl( null ), [] );
-
-	const handleConfirmRedirect = useCallback( async () => {
-		if ( ! pendingUrl ) {
-			return;
+	const handleConfirm = useCallback( () => {
+		if ( pendingUrl ) {
+			const target = pendingUrl;
+			setPendingUrl( null );
+			persistUrl( target );
 		}
-		const target = pendingUrl;
-		setPendingUrl( null );
-		setError( null );
-		setIsSubmitting( true );
-		try {
-			const saveError = await onSave( target );
-			if ( saveError ) {
-				setError( saveError );
-			}
-		} finally {
-			setIsSubmitting( false );
-		}
-	}, [ pendingUrl, onSave ] );
-
-	const handleRemoveRedirect = useCallback( async () => {
-		setError( null );
-		setIsSubmitting( true );
-		try {
-			const saveError = await onSave( '' );
-			if ( saveError ) {
-				setError( saveError );
-			} else {
-				shouldFocusInputRef.current = true;
-			}
-		} finally {
-			setIsSubmitting( false );
-		}
-	}, [ onSave ] );
+	}, [ pendingUrl, persistUrl ] );
+	const handleRemove = useCallback( () => persistUrl( '', true ), [ persistUrl ] );
 
 	// Hoisted so terser cannot fold them into `__(cond ? 'a' : 'b')`.
 	const redirectLabel = __( 'Redirect feed', 'jetpack-podcast' );
 	const updateLabel = __( 'Update redirect', 'jetpack-podcast' );
+	const platformWarning = __(
+		'Spotify, TuneIn, and iHeartRadio do not honor HTTP 301 redirects. Update your feed URL manually on those platforms.',
+		'jetpack-podcast'
+	);
 
 	return (
 		<>
@@ -239,11 +160,10 @@ const FeedRedirectCard = ( {
 					<Stack direction="column" gap="lg">
 						<Text>
 							{ __(
-								'Moving your podcast to another host? Redirect your RSS feed to send an HTTP 301 permanent redirect and include the new feed URL tag for directories like Apple Podcasts.',
+								'Move your podcast to another host with an HTTP 301 redirect and the new feed URL tag for directories like Apple Podcasts.',
 								'jetpack-podcast'
 							) }
 						</Text>
-
 						{ redirectUrl && (
 							<Notice.Root intent="warning">
 								<Notice.Description>
@@ -255,7 +175,6 @@ const FeedRedirectCard = ( {
 								</Notice.Description>
 							</Notice.Root>
 						) }
-
 						<form onSubmit={ handleSubmit }>
 							<Stack direction="column" gap="md">
 								<InputControl
@@ -264,17 +183,13 @@ const FeedRedirectCard = ( {
 									inputMode="url"
 									label={ __( 'New feed URL', 'jetpack-podcast' ) }
 									placeholder="https://feeds.example.com/your-podcast"
-									description={ __(
-										'Spotify, TuneIn, and iHeartRadio do not honor HTTP 301 redirects. Update your feed URL manually on those platforms.',
-										'jetpack-podcast'
-									) }
+									description={ platformWarning }
 									value={ inputUrl }
-									onValueChange={ handleInputChange }
+									onValueChange={ handleChange }
 									disabled={ isBusy }
 									aria-invalid={ error ? true : undefined }
 									aria-errormessage={ error ? errorId : undefined }
 								/>
-
 								<Notice.List>
 									{ error && (
 										<Notice.Root id={ errorId } intent="error" politeness="assertive">
@@ -282,7 +197,6 @@ const FeedRedirectCard = ( {
 										</Notice.Root>
 									) }
 								</Notice.List>
-
 								<Stack direction="row" gap="md" align="center">
 									<Button
 										variant="primary"
@@ -297,7 +211,7 @@ const FeedRedirectCard = ( {
 										<Button
 											variant="secondary"
 											isDestructive
-											onClick={ handleRemoveRedirect }
+											onClick={ handleRemove }
 											disabled={ isBusy }
 											accessibleWhenDisabled
 										>
@@ -310,7 +224,6 @@ const FeedRedirectCard = ( {
 					</Stack>
 				</Card.Content>
 			</Card.Root>
-
 			{ pendingUrl && (
 				<Modal
 					title={ __( 'Redirect your podcast feed?', 'jetpack-podcast' ) }
@@ -327,17 +240,12 @@ const FeedRedirectCard = ( {
 								pendingUrl
 							) }
 						</p>
-						<p>
-							{ __(
-								'Spotify, TuneIn, and iHeartRadio do not honor HTTP 301 redirects, so you will still need to update your feed URL manually on those platforms.',
-								'jetpack-podcast'
-							) }
-						</p>
+						<p>{ platformWarning }</p>
 						<Stack direction="row" gap="md" justify="flex-end">
 							<Button variant="tertiary" onClick={ closeConfirm }>
 								{ __( 'Cancel', 'jetpack-podcast' ) }
 							</Button>
-							<Button variant="primary" isDestructive onClick={ handleConfirmRedirect }>
+							<Button variant="primary" isDestructive onClick={ handleConfirm }>
 								{ __( 'Confirm redirect', 'jetpack-podcast' ) }
 							</Button>
 						</Stack>

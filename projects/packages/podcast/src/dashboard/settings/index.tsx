@@ -417,16 +417,15 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 					{ silent: true }
 				);
 				acceptSaved( record );
-				if ( url !== '' && url !== previousUrl && record.podcasting_redirect_url === previousUrl ) {
+				if ( url && url !== previousUrl && record.podcasting_redirect_url === previousUrl ) {
 					return __(
-						'We could not save this redirect URL. Make sure it is a valid HTTP or HTTPS URL different from your current feed.',
+						'We could not save this redirect URL. Enter a valid HTTP or HTTPS URL.',
 						'jetpack-podcast'
 					);
 				}
-				// Hoisted so terser cannot fold them into `__(cond ? 'a' : 'b')`.
-				const enabledMessage = __( 'Feed redirect enabled.', 'jetpack-podcast' );
-				const removedMessage = __( 'Feed redirect removed.', 'jetpack-podcast' );
-				createSuccessNotice( url ? enabledMessage : removedMessage, { type: 'snackbar' } );
+				const enabledMsg = __( 'Feed redirect enabled.', 'jetpack-podcast' );
+				const removedMsg = __( 'Feed redirect removed.', 'jetpack-podcast' );
+				createSuccessNotice( url ? enabledMsg : removedMsg, { type: 'snackbar' } );
 				return null;
 			} catch {
 				return __( 'We could not save this redirect URL. Please try again.', 'jetpack-podcast' );
