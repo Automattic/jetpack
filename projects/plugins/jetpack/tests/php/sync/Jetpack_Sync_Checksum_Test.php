@@ -944,10 +944,12 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 
 	public function test_users_checksum_counts_each_synced_user_once() {
 		global $wpdb;
-		$admin_id      = self::factory()->user->create( array( 'role' => 'administrator' ) );
-		$no_level_id   = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$admin_id    = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$no_level_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		self::factory()->user->create( array( 'role' => 'subscriber' ) );
 		$subscriber_id = self::factory()->user->create( array( 'role' => 'subscriber' ) );
 		delete_user_meta( $no_level_id, $wpdb->prefix . 'user_level' );
+		delete_user_meta( $subscriber_id, $wpdb->prefix . 'user_level' );
 
 		$edges = ( new Table_Checksum_Users( 'users' ) )->get_range_edges( $admin_id, $subscriber_id );
 

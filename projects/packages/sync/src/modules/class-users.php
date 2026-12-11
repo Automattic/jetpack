@@ -796,8 +796,32 @@ class Users extends Module {
 		$level_key = "{$wpdb->prefix}user_level";
 		$caps_key  = "{$wpdb->prefix}capabilities";
 
-		// A user with capabilities but no user_level row was inserted directly into the database: include it too.
-		return "( ( {$column}meta_key = '{$level_key}' AND {$column}meta_value > 0 ) OR ( {$column}meta_key = '{$caps_key}' AND NOT EXISTS ( SELECT 1 FROM {$wpdb->usermeta} AS level_meta WHERE level_meta.user_id = {$outer}.user_id AND level_meta.meta_key = '{$level_key}' ) ) )";
+		$role_filters = array();
+		foreach ( self::get_roles_with_user_level() as $role ) {
+			$role_filters[] = $wpdb->prepare( "{$column}meta_value LIKE %s", '%' . $wpdb->esc_like( '"' . $role . '";b:1;' ) . '%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+		$role_filter = $role_filters ? '( ' . implode( ' OR ', $role_filters ) . ' )' : '0 = 1';
+
+		// A user with a contributor-or-above role but no user_level row was inserted directly into the database: include it too.
+		return "( ( {$column}meta_key = '{$level_key}' AND {$column}meta_value > 0 ) OR ( {$column}meta_key = '{$caps_key}' AND {$role_filter} AND NOT EXISTS ( SELECT 1 FROM {$wpdb->usermeta} AS level_meta WHERE level_meta.user_id = {$outer}.user_id AND level_meta.meta_key = '{$level_key}' ) ) )";
+	}
+
+	/**
+	 * Roles that give a user a user_level above 0, which is what full sync and checksums limit users to.
+	 *
+	 * @return string[] Role names.
+	 */
+	private static function get_roles_with_user_level() {
+		$roles = array();
+		foreach ( wp_roles()->roles as $name => $role ) {
+			for ( $level = 1; $level <= 10; $level++ ) {
+				if ( ! empty( $role['capabilities'][ "level_{$level}" ] ) ) {
+					$roles[] = $name;
+					break;
+				}
+			}
+		}
+		return $roles;
 	}
 
 	/**
