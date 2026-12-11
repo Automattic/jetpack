@@ -1,4 +1,0 @@
-Significance: minor
-Type: added
-
-Add the `/help-center/zendesk/classify-chat` endpoint so the Help Center can tag a support conversation when it creates it.
