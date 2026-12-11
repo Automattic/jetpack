@@ -167,7 +167,6 @@ describe( 'getPageNoticeState', () => {
 		} );
 	} );
 
-	// Skills needs the connection, not the AI module.
 	describe( 'the Skills view', () => {
 		it.each( [
 			[ 'offline-mode', { isOfflineMode: true } ],
@@ -326,6 +325,15 @@ describe( 'PageNotice', () => {
 			'href',
 			'admin.php?page=my-jetpack#/connection?from=jetpack_ai_hub_notice_site'
 		);
+	} );
+
+	it( 'leaves the feature-settings line off on Skills, which has none', () => {
+		renderNotice( { state: 'site-disconnected', view: 'skills' } );
+		expect( speak ).toHaveBeenCalledWith(
+			'This site is not connected to WordPress.com.',
+			'polite'
+		);
+		expect( screen.getByRole( 'link', { name: 'Connect Jetpack' } ) ).toBeInTheDocument();
 	} );
 
 	it( 'announces the title and description, leaving the action out', () => {

@@ -198,10 +198,14 @@ function getNoticeContent( state, pageData ) {
 		case PAGE_NOTICE_STATES.SITE_DISCONNECTED:
 			return {
 				title: __( 'This site is not connected to WordPress.com.', 'jetpack' ),
-				description: __(
-					'Your feature settings are saved and will apply again once the site is connected.',
-					'jetpack'
-				),
+				// Skills has no feature settings to reassure about.
+				description:
+					pageData.view === 'skills'
+						? undefined
+						: __(
+								'Your feature settings are saved and will apply again once the site is connected.',
+								'jetpack'
+							),
 				action: getSiteDisconnectedAction( pageData ),
 			};
 
@@ -242,6 +246,7 @@ function getNoticeContent( state, pageData ) {
  *
  * @param {object}      props                     - Component props.
  * @param {string|null} props.state               - The resolved state, from getPageNoticeState.
+ * @param {string}      [props.view]              - The view it renders on.
  * @param {string}      [props.masterForcedOff]   - Which hook custom code used to hold AI off.
  * @param {number}      [props.blogId]            - Site's blog ID; falsy when not registered.
  * @param {boolean}     [props.isUserConnected]   - Whether this user's account is linked.

@@ -669,6 +669,7 @@ export default function App() {
 	// Skills' MCP-off link: a plain follow moves in-app, so focus lands on the Settings tab.
 	const handleSkillsTurnOnClick = useCallback(
 		event => {
+			recordAiHubEvent( EVENTS.LINK_CLICK, { link_type: 'skills_notice', link: 'settings' } );
 			if ( ! isModifiedClick( event ) ) {
 				event.preventDefault();
 				handleOpenSettings();
@@ -711,6 +712,7 @@ export default function App() {
 	const pageNotice = (
 		<PageNotice
 			state={ noticeState }
+			view={ view }
 			masterForcedOff={ masterForcedOff }
 			blogId={ blogId }
 			isUserConnected={ isUserConnected }
@@ -784,6 +786,7 @@ export default function App() {
 					hasHub &&
 					! getSiteLevelEnabled( mcpAbilities ?? {}, blogId ) && (
 						<AccessOffNotice
+							className="jetpack-ai-admin__page-notice"
 							action={
 								<Notice.ActionLink
 									href={ getViewHref( 'mcp' ) }

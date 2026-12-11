@@ -262,13 +262,14 @@ function CopyFallback( { failure } ) {
 /**
  * Warning shown while MCP access is off.
  *
- * @param {object} props        - Component props.
- * @param {object} props.action - The notice's action: a Notice.ActionButton or Notice.ActionLink.
+ * @param {object} props             - Component props.
+ * @param {object} props.action      - The notice's action: a Notice.ActionButton or Notice.ActionLink.
+ * @param {string} [props.className] - Extra class for the notice.
  * @return {object} Component markup.
  */
-export function AccessOffNotice( { action } ) {
+export function AccessOffNotice( { action, className } ) {
 	return (
-		<Notice.Root intent="warning">
+		<Notice.Root intent="warning" className={ className }>
 			<Notice.Title>{ __( 'MCP access is off', 'jetpack' ) }</Notice.Title>
 			<Notice.Description>
 				{ __(
