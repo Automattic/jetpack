@@ -17,6 +17,7 @@ import {
 	disableAnalytics,
 	identifySite,
 	initializeTracks,
+	recordStaticFilterSelect,
 	resetTrackingCookies,
 } from '../lib/tracks';
 import {
@@ -193,6 +194,11 @@ class SearchApp extends Component {
 				this.props.setStaticFilter( filter.filter_id, filter.selected, true )
 			);
 		}
+	};
+
+	widenScope = ( filterName, filterValue ) => {
+		recordStaticFilterSelect( { filterName, filterValue } );
+		this.props.setStaticFilter( filterName, filterValue );
 	};
 
 	hideResults = isHistoryNav => {
@@ -682,6 +688,7 @@ class SearchApp extends Component {
 								this.props.setSearchQuery( '' );
 							} }
 							onChangeSort={ this.props.setSort }
+							onWidenScope={ this.widenScope }
 							onLoadNextPage={ this.loadNextPage }
 							overlayTrigger={ this.state.overlayOptions.overlayTrigger }
 							postTypes={ this.props.options.postTypes }
