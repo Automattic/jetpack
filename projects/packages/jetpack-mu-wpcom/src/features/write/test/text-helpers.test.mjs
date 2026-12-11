@@ -10,6 +10,7 @@ import {
 	parseMarkdownListShortcut,
 	parseMarkdownQuoteShortcut,
 	describeSaveError,
+	isTrustedControlEvent,
 } from '../text-helpers.js';
 
 describe( 'parsePostId', () => {
@@ -262,5 +263,97 @@ describe( 'describeSaveError', () => {
 	it( 'coerces a non-numeric status to null', () => {
 		const err = { code: 'boom', message: 'x', data: { status: 'nope' } };
 		assert.equal( describeSaveError( err ).status, null );
+	} );
+} );
+
+describe( 'isTrustedControlEvent', () => {
+	const PUBLISH_SELECTOR = 'header.bw-topbar .bw-topbar-actions > button.bw-btn-publish';
+
+	/**
+	 * Build a minimal element stub for trusted-control checks.
+	 *
+	 * @param {object}  [options]                 - Stub behavior flags.
+	 * @param {boolean} [options.matchesSelector] - Whether matches() matches PUBLISH_SELECTOR.
+	 * @param {boolean} [options.inContent]       - Whether closest( '.bw-content' ) matches.
+	 * @return {object} Stub element.
+	 */
+	function makeElement( { matchesSelector = false, inContent = false } = {} ) {
+		return {
+			matches: selector => matchesSelector && selector === PUBLISH_SELECTOR,
+			closest: selector => ( selector === '.bw-content' && inContent ? {} : null ),
+		};
+	}
+
+	it( 'accepts a trusted event on the matching control with or without eventType', () => {
+		const target = makeElement( { matchesSelector: true } );
+		assert.equal(
+			isTrustedControlEvent(
+				{ isTrusted: true, type: 'click', currentTarget: target },
+				PUBLISH_SELECTOR,
+				'click'
+			),
+			true
+		);
+		assert.equal(
+			isTrustedControlEvent(
+				{ isTrusted: true, type: 'keydown', currentTarget: target },
+				PUBLISH_SELECTOR
+			),
+			true
+		);
+	} );
+
+	it( 'rejects missing, untrusted, mistyped, invalid-target, or in-content events', () => {
+		const matchingTarget = makeElement( { matchesSelector: true } );
+		const cases = [
+			[ 'undefined event', undefined, 'click' ],
+			[
+				'untrusted event',
+				{ isTrusted: false, type: 'click', currentTarget: matchingTarget },
+				'click',
+			],
+			[
+				'truthy non-boolean isTrusted',
+				{ isTrusted: 1, type: 'click', currentTarget: matchingTarget },
+				'click',
+			],
+			[
+				'wrong event type',
+				{ isTrusted: true, type: 'focus', currentTarget: matchingTarget },
+				'click',
+			],
+			[ 'null currentTarget', { isTrusted: true, type: 'click', currentTarget: null }, 'click' ],
+			[
+				'non-element currentTarget',
+				{ isTrusted: true, type: 'click', currentTarget: {} },
+				'click',
+			],
+			[
+				'non-matching control',
+				{
+					isTrusted: true,
+					type: 'click',
+					currentTarget: makeElement( { matchesSelector: false } ),
+				},
+				'click',
+			],
+			[
+				'element inside .bw-content',
+				{
+					isTrusted: true,
+					type: 'click',
+					currentTarget: makeElement( { matchesSelector: true, inContent: true } ),
+				},
+				'click',
+			],
+		];
+
+		for ( const [ label, event, eventType ] of cases ) {
+			assert.equal(
+				isTrustedControlEvent( event, PUBLISH_SELECTOR, eventType ),
+				false,
+				`Expected rejection for: ${ label }`
+			);
+		}
 	} );
 } );

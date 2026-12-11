@@ -8,7 +8,7 @@
 /* eslint-disable @wordpress/no-global-get-selection -- Write serves a full page, not an iframe or shadow DOM. */
 
 // eslint-disable-next-line import/no-unresolved -- Provided by WordPress at runtime via wp_register_script_module.
-import { store, getElement } from '@wordpress/interactivity';
+import * as interactivity from '@wordpress/interactivity';
 /* eslint-disable import/no-unresolved -- wpcom-write/* modules are provided by WordPress at runtime via wp_register_script_module. */
 import {
 	IMAGE_SIZE_SLUGS,
@@ -38,9 +38,22 @@ import {
 	parseMarkdownListShortcut,
 	parseMarkdownQuoteShortcut,
 	describeSaveError,
+	isTrustedControlEvent,
 } from 'wpcom-write/text-helpers';
 import { createUndoHistory } from 'wpcom-write/undo-history';
 /* eslint-enable import/no-unresolved */
+
+const { store, getElement } = interactivity;
+const withSyncEvent =
+	interactivity.withSyncEvent ||
+	( cb =>
+		( ...args ) =>
+			cb( ...args ) );
+
+// Module-private token for verified internal calls (autosave timer, trusted
+// keyboard shortcuts, and already-guarded action delegation). Unreachable from
+// Interactivity API directives or DOM events.
+const TRUSTED_INTERNAL = Symbol( 'wpcom-write-internal' );
 
 // Translated strings passed from PHP via wp_print_inline_script_tag.
 const i18n = window.wpcomWriteStrings || {};
@@ -3729,7 +3742,16 @@ const { state } = store( 'wpcom-write', {
 			}
 		},
 
-		confirmLeave() {
+		confirmLeave: withSyncEvent( event => {
+			if (
+				! isTrustedControlEvent(
+					event,
+					'.bw-leave-modal .bw-leave-actions > button.bw-leave-confirm',
+					'click'
+				)
+			) {
+				return;
+			}
 			if ( state.pendingOpenPost ) {
 				state.pendingOpenPost = false;
 				state.showLeaveConfirm = false;
@@ -3738,9 +3760,18 @@ const { state } = store( 'wpcom-write', {
 			}
 			allowLeave = true;
 			window.location.href = state.backUrl;
-		},
+		} ),
 
-		async saveAndLeave() {
+		saveAndLeave: withSyncEvent( async event => {
+			if (
+				! isTrustedControlEvent(
+					event,
+					'.bw-leave-modal .bw-leave-actions > button.bw-leave-save',
+					'click'
+				)
+			) {
+				return;
+			}
 			state.showLeaveConfirm = false;
 			const status = state.postStatus === 'publish' ? 'publish' : 'draft';
 			await savePost( status, true );
@@ -3764,7 +3795,7 @@ const { state } = store( 'wpcom-write', {
 			}
 			allowLeave = true;
 			window.location.href = state.backUrl;
-		},
+		} ),
 
 		checkFormatting() {
 			// Keep savedRange current so toolbar keyboard activation always has a
@@ -5639,7 +5670,17 @@ const { state } = store( 'wpcom-write', {
 			}
 		},
 
-		async openInBlockEditor() {
+		openInBlockEditor: withSyncEvent( async event => {
+			if (
+				event !== TRUSTED_INTERNAL &&
+				! isTrustedControlEvent(
+					event,
+					'header.bw-topbar .bw-more-menu > button.bw-more-open-block-editor',
+					'click'
+				)
+			) {
+				return;
+			}
 			state.showMoreMenu = false;
 			if ( isAnon() ) {
 				return;
@@ -5680,9 +5721,18 @@ const { state } = store( 'wpcom-write', {
 					'&action=edit&classic-editor__forget';
 			allowLeave = true;
 			window.location.href = url;
-		},
+		} ),
 
-		async previewPost() {
+		previewPost: withSyncEvent( async event => {
+			if (
+				! isTrustedControlEvent(
+					event,
+					'header.bw-topbar .bw-more-menu > button.bw-more-preview',
+					'click'
+				)
+			) {
+				return;
+			}
 			state.showMoreMenu = false;
 			if ( isAnon() ) {
 				return;
@@ -5712,7 +5762,7 @@ const { state } = store( 'wpcom-write', {
 			// this session, build the draft preview URL from state.homeUrl.
 			const url = state.previewUrl || state.homeUrl + '?p=' + state.editPostId + '&preview=true';
 			window.open( url, '_blank', 'noopener,noreferrer' );
-		},
+		} ),
 
 		// --- Post picker ---
 
@@ -5747,8 +5797,17 @@ const { state } = store( 'wpcom-write', {
 			if ( toggle ) toggle.focus();
 		},
 
-		openPickedPost( event ) {
-			const postId = event.target.closest( '[data-post-id]' )?.dataset?.postId;
+		openPickedPost: withSyncEvent( event => {
+			if (
+				! isTrustedControlEvent(
+					event,
+					'.bw-postpicker-modal .bw-postpicker-list > button.bw-postpicker-item',
+					'click'
+				)
+			) {
+				return;
+			}
+			const postId = event.currentTarget.dataset?.postId;
 			if ( postId ) {
 				if ( window.wpcomTracksRecordEvent ) {
 					window.wpcomTracksRecordEvent( 'wpcom_write_post_picker_select', {
@@ -5759,13 +5818,23 @@ const { state } = store( 'wpcom-write', {
 				allowLeave = true;
 				window.location.href = state.writeUrl + '&post=' + postId;
 			}
-		},
+		} ),
 
 		updatePostPickerUrl( event ) {
 			state.postPickerUrl = event.target.value;
 		},
 
-		async submitPostPickerUrl() {
+		submitPostPickerUrl: withSyncEvent( async event => {
+			if (
+				event !== TRUSTED_INTERNAL &&
+				! isTrustedControlEvent(
+					event,
+					'.bw-postpicker-modal .bw-postpicker-input-row > button.bw-postpicker-go',
+					'click'
+				)
+			) {
+				return;
+			}
 			const input = state.postPickerUrl.trim();
 			if ( ! input ) return;
 
@@ -5836,15 +5905,24 @@ const { state } = store( 'wpcom-write', {
 				allowLeave = true;
 				window.location.href = state.writeUrl + '&url=' + encodeURIComponent( normalized );
 			}
-		},
+		} ),
 
-		handlePostPickerInputKeyDown( event ) {
+		handlePostPickerInputKeyDown: withSyncEvent( event => {
 			if ( event.key === 'Enter' ) {
+				if (
+					! isTrustedControlEvent(
+						event,
+						'.bw-postpicker-modal .bw-postpicker-input-row > input#bw-postpicker-url-input',
+						'keydown'
+					)
+				) {
+					return;
+				}
 				event.preventDefault();
 				const { actions: a } = store( 'wpcom-write' );
-				a.submitPostPickerUrl();
+				a.submitPostPickerUrl( TRUSTED_INTERNAL );
 			}
-		},
+		} ),
 
 		handlePostPickerOverlayClick( event ) {
 			if ( event.button !== 0 || event.target !== event.currentTarget ) return;
@@ -5963,7 +6041,17 @@ const { state } = store( 'wpcom-write', {
 			}
 		},
 
-		async publish() {
+		publish: withSyncEvent( async event => {
+			if (
+				event !== TRUSTED_INTERNAL &&
+				! isTrustedControlEvent(
+					event,
+					'header.bw-topbar .bw-topbar-actions > button.bw-btn-publish',
+					'click'
+				)
+			) {
+				return;
+			}
 			if ( isAnon() ) {
 				// Nothing to hand off to signup yet — block the empty publish the
 				// same way the authenticated path does in performSave(), so an anon
@@ -6021,9 +6109,19 @@ const { state } = store( 'wpcom-write', {
 				return;
 			}
 			await savePost( 'publish' );
-		},
+		} ),
 
-		async saveDraft() {
+		saveDraft: withSyncEvent( async event => {
+			if (
+				event !== TRUSTED_INTERNAL &&
+				! isTrustedControlEvent(
+					event,
+					'header.bw-topbar .bw-topbar-actions > button.bw-btn-draft',
+					'click'
+				)
+			) {
+				return;
+			}
 			if ( isAnon() ) {
 				// Anon persists to localStorage on every autosave tick; an
 				// explicit "save draft" maps to the same operation.
@@ -6032,9 +6130,18 @@ const { state } = store( 'wpcom-write', {
 				return;
 			}
 			await savePost( 'draft' );
-		},
+		} ),
 
-		async saveDraftFromMenu() {
+		saveDraftFromMenu: withSyncEvent( async event => {
+			if (
+				! isTrustedControlEvent(
+					event,
+					'header.bw-topbar .bw-more-menu > button.bw-more-save-draft',
+					'click'
+				)
+			) {
+				return;
+			}
 			state.showMoreMenu = false;
 			if ( isAnon() ) {
 				captureAnonSnapshot();
@@ -6042,12 +6149,17 @@ const { state } = store( 'wpcom-write', {
 				return;
 			}
 			await savePost( 'draft' );
-		},
+		} ),
 
 		/**
 		 * Perform a periodic autosave if the editor is dirty.
+		 *
+		 * @param {symbol} callerToken - Internal token passed by the autosave timer.
 		 */
-		async autosave() {
+		async autosave( callerToken ) {
+			if ( callerToken !== TRUSTED_INTERNAL ) {
+				return;
+			}
 			// Skip autosave for published posts — partial edits should not go live silently.
 			// Users can still save manually via the unsaved-changes modal.
 			if (
@@ -6081,7 +6193,12 @@ const { state } = store( 'wpcom-write', {
 		/**
 		 * Resume editing an autosaved draft.
 		 */
-		resumeDraft() {
+		resumeDraft: withSyncEvent( event => {
+			if (
+				! isTrustedControlEvent( event, '.bw-recovery-banner > button.bw-recovery-btn', 'click' )
+			) {
+				return;
+			}
 			if ( isAnon() ) {
 				// Anon snapshot is a JSON blob, not a server post id — hydrate the
 				// editor in place rather than navigating.
@@ -6117,7 +6234,7 @@ const { state } = store( 'wpcom-write', {
 				localStorage.removeItem( AUTOSAVE_STORAGE_KEY );
 				window.location.href = state.writeUrl + '&post=' + draftId;
 			}
-		},
+		} ),
 
 		/**
 		 * Dismiss the recovery banner and discard the autosaved draft reference.
@@ -6167,7 +6284,17 @@ const { state } = store( 'wpcom-write', {
 		 * answer that arrives anyway. The kebab's openInBlockEditor() is exempt
 		 * — a per-post escape hatch, not a choice of editor.
 		 */
-		switchToBlockEditor() {
+		switchToBlockEditor: withSyncEvent( event => {
+			if (
+				event !== TRUSTED_INTERNAL &&
+				! isTrustedControlEvent(
+					event,
+					'header.bw-topbar .bw-help-popover button.bw-help-note-button',
+					'click'
+				)
+			) {
+				return;
+			}
 			if ( isAnon() ) {
 				return;
 			}
@@ -6184,8 +6311,8 @@ const { state } = store( 'wpcom-write', {
 				return;
 			}
 			const { actions: a } = store( 'wpcom-write' );
-			a.openInBlockEditor();
-		},
+			a.openInBlockEditor( TRUSTED_INTERNAL );
+		} ),
 
 		/**
 		 * Dismiss the note by leaving for the block editor.
@@ -6193,15 +6320,24 @@ const { state } = store( 'wpcom-write', {
 		 * Lets the pixel dispatch first: switchToBlockEditor() navigates
 		 * synchronously on an untouched new post, which is the common case here.
 		 */
-		async openInBlockEditorFromNote() {
+		openInBlockEditorFromNote: withSyncEvent( async event => {
+			if (
+				! isTrustedControlEvent(
+					event,
+					'.bw-editor-note .bw-editor-note-actions > button.bw-editor-note-secondary',
+					'click'
+				)
+			) {
+				return;
+			}
 			hideEditorNote();
 			await recordTracksEventBeforeUnload( 'wpcom_write_editor_note_dismissed', {
 				action: 'block_editor',
 				source: state.source || '',
 			} );
 			const { actions: a } = store( 'wpcom-write' );
-			a.switchToBlockEditor();
-		},
+			a.switchToBlockEditor( TRUSTED_INTERNAL );
+		} ),
 
 		handleEditorNoteKeyDown( event ) {
 			if ( event.key === 'Escape' ) {
@@ -6212,7 +6348,17 @@ const { state } = store( 'wpcom-write', {
 		},
 
 		// --- Unsupported content warning ---
-		goBack() {
+		goBack: withSyncEvent( event => {
+			if (
+				event !== TRUSTED_INTERNAL &&
+				! isTrustedControlEvent(
+					event,
+					'.bw-unsupported-modal .bw-unsupported-actions > button.bw-unsupported-back',
+					'click'
+				)
+			) {
+				return;
+			}
 			const sameOrigin =
 				document.referrer && new URL( document.referrer ).origin === window.location.origin;
 			if ( sameOrigin && window.history.length > 1 ) {
@@ -6220,19 +6366,31 @@ const { state } = store( 'wpcom-write', {
 			} else {
 				window.location.href = state.adminUrl + 'edit.php';
 			}
-		},
+		} ),
 
-		openEditor() {
+		openEditor: withSyncEvent( event => {
+			if (
+				! isTrustedControlEvent(
+					event,
+					'.bw-unsupported-modal .bw-unsupported-actions > button.bw-unsupported-open-editor',
+					'click'
+				)
+			) {
+				return;
+			}
 			if ( state.editorUrl ) {
 				window.location.href = state.editorUrl;
 			}
-		},
+		} ),
 
-		handleUnsupportedKeyDown( event ) {
+		handleUnsupportedKeyDown: withSyncEvent( event => {
 			if ( event.key === 'Escape' ) {
+				if ( ! isTrustedControlEvent( event, '.bw-unsupported-overlay', 'keydown' ) ) {
+					return;
+				}
 				event.preventDefault();
 				const { actions } = store( 'wpcom-write' );
-				actions.goBack();
+				actions.goBack( TRUSTED_INTERNAL );
 				return;
 			}
 
@@ -6253,7 +6411,7 @@ const { state } = store( 'wpcom-write', {
 					first.focus();
 				}
 			}
-		},
+		} ),
 	},
 } );
 
@@ -6766,7 +6924,7 @@ const autosaveReady = setInterval( () => {
 	// Start the periodic autosave timer.
 	const { actions } = store( 'wpcom-write' );
 	autosaveTimer = setInterval( () => {
-		actions.autosave();
+		actions.autosave( TRUSTED_INTERNAL );
 	}, AUTOSAVE_INTERVAL_MS );
 
 	// Check for a recoverable autosaved draft (only for new posts).
@@ -6890,6 +7048,7 @@ window.addEventListener( 'pagehide', () => {
 // published post). Attached at the document level so the shortcut works
 // regardless of which field has focus.
 document.addEventListener( 'keydown', event => {
+	if ( ! event.isTrusted ) return;
 	if ( event.key?.toLowerCase() !== 's' ) return;
 	if ( ! ( event.ctrlKey || event.metaKey ) ) return;
 	if ( event.shiftKey || event.altKey ) return;
@@ -6900,9 +7059,9 @@ document.addEventListener( 'keydown', event => {
 	event.preventDefault();
 	const { actions } = store( 'wpcom-write' );
 	if ( state.isPublishedPost ) {
-		actions.publish();
+		actions.publish( TRUSTED_INTERNAL );
 	} else {
-		actions.saveDraft();
+		actions.saveDraft( TRUSTED_INTERNAL );
 	}
 } );
 
