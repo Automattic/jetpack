@@ -479,7 +479,7 @@ describe( 'Generate Critical CSS', () => {
 			await runTestSet( [
 				{
 					shouldContain: [ '@media screen{', '@media all{' ],
-					shouldNotContain: [ '@media print', '@media not screen{' ],
+					shouldNotContain: [ '@media print', '@media not screen{', '@media not all{' ],
 				},
 			] );
 		} );

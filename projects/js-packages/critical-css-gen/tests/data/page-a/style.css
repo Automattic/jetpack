@@ -35,6 +35,12 @@ div.seven_sixty_eight {
 	}
 }
 
+@media not all {
+	div.top::before {
+		content: "not all";
+	}
+}
+
 @media print {
 	div.top::before {
 		content: "print";
