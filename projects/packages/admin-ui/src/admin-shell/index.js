@@ -4,6 +4,7 @@
  */
 import {
 	bootFor,
+	importMapUrl,
 	isolateRouters,
 	loadPage,
 	notifyRouters,
@@ -22,6 +23,7 @@ import { checkFeature, showFeatureOff } from './feature';
 import { applyGuestAssets } from './guest-assets';
 import { configureHeaders, rememberHeader, removeHeader, showHeader } from './header';
 import { removeLoader, showLoader } from './loader';
+import { moduleOwners, trackNotices } from './notices';
 import { closeDialogsOf, closeOverlayAround, showOverlaysOf, trackOverlays } from './overlays';
 
 const CONFIG_ID = 'wp-script-module-data-@automattic/jetpack-admin-shell';
@@ -394,6 +396,7 @@ const start = ( {
 		markReady( app );
 	};
 
+	let noticesOf = null;
 	let switches = 0;
 	const show = async ( url, { push, via } ) => {
 		const slug = pageOf( url );
@@ -450,6 +453,8 @@ const start = ( {
 		hiddenAt[ previous ] ??= Date.now();
 		const dialogsClosed = closeDialogsOf( previous );
 		showOverlaysOf( slug );
+		noticesOf?.hide( previous );
+		noticesOf?.show( slug );
 		if ( ! leavesPanel ) {
 			emit( 'page-hidden', {
 				page: previous,
@@ -649,6 +654,7 @@ const start = ( {
 
 	// The host boots on DOMContentLoaded, after this module runs, so its routers are tagged too.
 	trackOverlays( () => visible );
+	noticesOf = trackNotices( () => visible, moduleOwners( members, importMapUrl ) );
 	const hostApp = createApp( host, hostEl );
 	apps.set( host, hostApp );
 	const removeHostStandIn = showStandIn( host, hostEl, location.href );

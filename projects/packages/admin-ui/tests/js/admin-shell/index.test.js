@@ -8,6 +8,7 @@ const mockRouteLoaders = [];
 
 jest.mock( '../../../src/admin-shell/adapter', () => ( {
 	bootFor: jest.fn( () => Promise.resolve( { initSinglePage: jest.fn() } ) ),
+	importMapUrl: id => `https://example.org/modules/${ id }.js?ver=1`,
 	isolateRouters: jest.fn( ( getVisible, onWrite ) => ( {
 		listen: jest.fn(),
 		isMounting: () => mockMounting,
@@ -1278,5 +1279,68 @@ describe( 'admin shell turned-off features', () => {
 			activate: '1',
 		} );
 		expect( panel().querySelector( '[role="alert"]' ) ).toHaveTextContent( 'Not allowed.' );
+	} );
+} );
+
+describe( 'admin shell notices', () => {
+	let data, notices;
+	// Runs `fn` as code from a module of `id`, as the browser names its frames.
+	const fromModule = ( id, fn ) =>
+		new Function(
+			'fn',
+			`return fn();\n//# sourceURL=https://example.org/modules/${ id }.js?ver=1`
+		)( fn );
+	const snackbars = () =>
+		data
+			.select( notices.store )
+			.getNotices()
+			.map( n => n.content );
+	const fromGuestA = content =>
+		fromModule( 'test-guest-a/route', () =>
+			data.dispatch( notices.store ).createNotice( content.status, content.text, {
+				type: 'snackbar',
+			} )
+		);
+
+	beforeEach( async () => {
+		// Drop the shell the outer setup started, and start one that sees the page's notices store.
+		for ( const args of document.addEventListener.mock.calls ) {
+			document.removeEventListener( ...args );
+		}
+		jest.resetModules();
+		data = require( '@wordpress/data' );
+		notices = require( '@wordpress/notices' );
+		globalThis.wp = { data, notices };
+		require( '../../../src/admin-shell/index' );
+		open( 'guest-a' );
+		await settle();
+		// @wordpress/notices loads @wordpress/components.
+	}, 30000 );
+
+	afterEach( () => {
+		delete globalThis.wp;
+	} );
+
+	it( "keeps a page's snackbars off the next page, made before or after the switch", async () => {
+		fromGuestA( { status: 'success', text: 'Saved before' } );
+		open( 'host' );
+		await settle();
+		fromGuestA( { status: 'success', text: 'Saved after' } );
+		data.dispatch( notices.store ).createNotice( 'success', 'Host saved', { type: 'snackbar' } );
+
+		expect( snackbars() ).toEqual( [ 'Host saved' ] );
+	} );
+
+	it( "brings back a page's errors, not its successes, when it shows again", async () => {
+		fromGuestA( { status: 'error', text: 'Failed before' } );
+		open( 'host' );
+		await settle();
+		fromGuestA( { status: 'error', text: 'Failed after' } );
+		fromGuestA( { status: 'success', text: 'Saved after' } );
+
+		open( 'guest-a' );
+		await settle();
+
+		expect( snackbars() ).toEqual( [ 'Failed before', 'Failed after' ] );
 	} );
 } );

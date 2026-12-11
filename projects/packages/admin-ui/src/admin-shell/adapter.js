@@ -150,7 +150,13 @@ export function loadPage( url, { replace = false } = {} ) {
 	}
 }
 
-const importMapUrl = id =>
+/**
+ * The URL the page's import map gives a module ID.
+ *
+ * @param {string} id - Module ID.
+ * @return {string|undefined} The URL, or undefined when no import map has it.
+ */
+export const importMapUrl = id =>
 	[ ...document.querySelectorAll( 'script[type="importmap"]' ) ]
 		.map( el => JSON.parse( el.textContent ).imports?.[ id ] )
 		.find( Boolean );
