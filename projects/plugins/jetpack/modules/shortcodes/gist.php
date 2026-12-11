@@ -210,9 +210,9 @@ function github_gist_shortcode( $atts, $content = '' ) {
 		$height = 240;
 
 		$amp_tag = sprintf(
-			'<amp-gist layout="fixed-height" data-gistid="%s" height="%s"',
+			'<amp-gist layout="fixed-height" data-gistid="%s" height="%d"',
 			esc_attr( basename( $id, '.json' ) ),
-			esc_attr( $height )
+			$height
 		);
 		if ( ! empty( $file ) ) {
 			$amp_tag .= sprintf( ' data-file="%s"', esc_attr( $file ) );
