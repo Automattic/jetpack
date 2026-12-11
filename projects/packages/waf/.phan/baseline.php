@@ -9,11 +9,11 @@
  */
 return [
     // # Issue statistics:
-    // PhanRedefineFunction : 5 occurrences
     // PhanTypeMismatchReturn : 5 occurrences
+    // PhanRedefineFunction : 4 occurrences
+    // PhanTypeMismatchArgument : 2 occurrences
     // PhanStaticCallToNonStatic : 2 occurrences
     // PhanTypeArraySuspiciousNullable : 2 occurrences
-    // PhanTypeMismatchArgument : 2 occurrences
     // PhanTypeMismatchArgumentNullable : 2 occurrences
     // PhanCoalescingNeverNull : 1 occurrence
     // PhanPluginInvalidPregRegex : 1 occurrence
