@@ -45,7 +45,7 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Adds the nonce the confirmation screen's link carries.
+	 * Adds the nonce the confirmation modal's link carries.
 	 */
 	private function confirm_request() {
 		$_GET['_wpnonce'] = wp_create_nonce( AI_Launchpad_Dev_Enable::NONCE_ACTION );
@@ -177,7 +177,7 @@ class AI_Launchpad_Dev_Enable_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The confirmation screen's link carries out the same request.
+	 * The confirmation modal's link carries out the same request.
 	 */
 	public function test_confirmed_url_carries_out_the_request() {
 		$this->login_as( 'administrator' );

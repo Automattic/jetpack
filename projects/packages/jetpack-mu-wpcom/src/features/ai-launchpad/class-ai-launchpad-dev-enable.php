@@ -13,7 +13,7 @@
  * `user_can_access_admin_page()` dies before `admin_init`; `admin_menu` fires before that check, so the page's own
  * URL can self-enable instead of dying first.
  *
- * Gate: current_user_can( 'manage_options' ) plus a nonce. A URL without a valid nonce shows a confirmation screen
+ * Gate: current_user_can( 'manage_options' ) plus a nonce. A URL without a valid nonce opens a confirmation modal
  * that links to the nonced one, so it stays bookmarkable.
  *
  * @package automattic/jetpack-mu-wpcom
@@ -84,7 +84,8 @@ class AI_Launchpad_Dev_Enable {
 		}
 
 		if ( self::CONFIRM === $target ) {
-			self::render_confirmation();
+			self::request_confirmation();
+			return;
 		}
 
 		$url = self::REDIRECT_DASHBOARD === $target
@@ -158,14 +159,14 @@ class AI_Launchpad_Dev_Enable {
 	}
 
 	/**
-	 * The nonced URL that carries out the current request.
+	 * The current request's params, with their values normalized.
 	 *
-	 * @return string Unescaped URL.
+	 * @return array
 	 */
-	public static function get_confirmed_url() {
-		$args = array( '_wpnonce' => wp_create_nonce( self::NONCE_ACTION ) );
+	private static function get_request_args() {
+		$args = array();
 
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Only copies the params to the URL being confirmed.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Only copies the params; handle() verifies the nonce before any write.
 		if ( isset( $_GET['enable-ai-launchpad'] ) ) {
 			$args['enable-ai-launchpad'] = self::is_disable_request() ? '0' : '1';
 		}
@@ -174,48 +175,136 @@ class AI_Launchpad_Dev_Enable {
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
+		return $args;
+	}
+
+	/**
+	 * The nonced URL that carries out the current request.
+	 *
+	 * @return string Unescaped URL.
+	 */
+	public static function get_confirmed_url() {
+		$args = array( '_wpnonce' => wp_create_nonce( self::NONCE_ACTION ) ) + self::get_request_args();
+
 		return add_query_arg( $args, admin_url( 'index.php' ) );
 	}
 
 	/**
-	 * Shows the confirmation screen for a request without a valid nonce.
+	 * Opens a confirmation modal on the Dashboard.
 	 *
-	 * @return never
+	 * @return void
 	 */
-	private static function render_confirmation() {
-		$changes = array();
-
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Only picks the text to show.
-		if ( isset( $_GET['enable-ai-launchpad'] ) ) {
-			$changes[] = self::is_disable_request()
-				? __( 'Turn off Site Setup for this site.', 'jetpack-mu-wpcom' )
-				: __( 'Turn on Site Setup for this site.', 'jetpack-mu-wpcom' );
+	private static function request_confirmation() {
+		// Elsewhere the page may be unregistered (Site Setup), or a modal of its own may close ours (the editor).
+		if ( 'index.php' !== ( $GLOBALS['pagenow'] ?? '' ) ) {
+			wp_safe_redirect( add_query_arg( self::get_request_args(), admin_url( 'index.php' ) ) );
+			exit;
 		}
-		if ( isset( $_GET['reset-ai-launchpad'] ) ) {
-			$changes[] = __( 'Delete this site’s Site Setup answers, task list and progress.', 'jetpack-mu-wpcom' );
-		}
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		$message = '<p>' . esc_html__( 'Confirm that you want to:', 'jetpack-mu-wpcom' ) . '</p><ul>';
-		foreach ( $changes as $change ) {
-			$message .= '<li>' . esc_html( $change ) . '</li>';
-		}
-		$message .= sprintf(
-			'</ul><p><a class="button" href="%1$s">%2$s</a> <a class="button" href="%3$s">%4$s</a></p>',
-			esc_url( self::get_confirmed_url() ),
-			esc_html__( 'Confirm', 'jetpack-mu-wpcom' ),
-			esc_url( admin_url( 'index.php' ) ),
-			esc_html__( 'Cancel', 'jetpack-mu-wpcom' )
-		);
+		// An AI-built site's first Dashboard visit would otherwise leave for Site Setup without asking.
+		remove_action( 'load-index.php', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\AI_Launchpad::class, 'maybe_redirect_dashboard_to_site_setup' ) );
 
-		// Core only sends this on admin_init, which runs after admin_menu.
+		// The modal's confirm button must not be clickjackable, whatever the host does with core's own header.
 		send_frame_options_header();
 
-		wp_die(
-			$message, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
-			esc_html__( 'Site Setup', 'jetpack-mu-wpcom' ),
-			array( 'response' => 200 )
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_confirmation_modal' ) );
+	}
+
+	/**
+	 * The confirmation modal's text for the current request.
+	 *
+	 * @return array Title, paragraphs and confirm button label.
+	 */
+	private static function get_confirmation_text() {
+		$args     = self::get_request_args();
+		$reset    = isset( $args['reset-ai-launchpad'] );
+		$enable   = $args['enable-ai-launchpad'] ?? null;
+		$expected = __( 'If you didn’t expect this, click Cancel.', 'jetpack-mu-wpcom' );
+		$deletes  = __( 'This deletes your setup answers, task list and progress. Your posts, pages and settings won’t change.', 'jetpack-mu-wpcom' );
+
+		if ( '1' === $enable && $reset ) {
+			return array(
+				'title'      => __( 'Turn on and reset Site Setup?', 'jetpack-mu-wpcom' ),
+				'paragraphs' => array( __( 'You opened a link that turns on and resets Site Setup, the checklist that helps you get your site ready to launch.', 'jetpack-mu-wpcom' ), $deletes, $expected ),
+				'confirm'    => __( 'Turn on and reset', 'jetpack-mu-wpcom' ),
+			);
+		}
+
+		if ( '0' === $enable && $reset ) {
+			return array(
+				'title'      => __( 'Turn off and reset Site Setup?', 'jetpack-mu-wpcom' ),
+				'paragraphs' => array( __( 'You opened a link that turns off and resets Site Setup, the checklist that helps you get your site ready to launch.', 'jetpack-mu-wpcom' ), $deletes, $expected ),
+				'confirm'    => __( 'Turn off and reset', 'jetpack-mu-wpcom' ),
+			);
+		}
+
+		if ( '1' === $enable ) {
+			return array(
+				'title'      => __( 'Turn on Site Setup?', 'jetpack-mu-wpcom' ),
+				'paragraphs' => array( __( 'You opened a link that turns on Site Setup, the checklist that helps you get your site ready to launch.', 'jetpack-mu-wpcom' ), $expected ),
+				'confirm'    => __( 'Turn on Site Setup', 'jetpack-mu-wpcom' ),
+			);
+		}
+
+		if ( '0' === $enable ) {
+			return array(
+				'title'      => __( 'Turn off Site Setup?', 'jetpack-mu-wpcom' ),
+				'paragraphs' => array( __( 'You opened a link that turns off Site Setup, the checklist that helps you get your site ready to launch.', 'jetpack-mu-wpcom' ), $expected ),
+				'confirm'    => __( 'Turn off Site Setup', 'jetpack-mu-wpcom' ),
+			);
+		}
+
+		return array(
+			'title'      => __( 'Reset Site Setup?', 'jetpack-mu-wpcom' ),
+			'paragraphs' => array( __( 'You opened a link that resets Site Setup, the checklist that helps you get your site ready to launch.', 'jetpack-mu-wpcom' ), $deletes, $expected ),
+			'confirm'    => __( 'Reset Site Setup', 'jetpack-mu-wpcom' ),
 		);
+	}
+
+	/**
+	 * Prints the confirmation modal, built from core's components so it needs no build step.
+	 *
+	 * @return void
+	 */
+	public static function enqueue_confirmation_modal() {
+		$handle = 'wpcom-ai-launchpad-confirm';
+		$data   = self::get_confirmation_text() + array(
+			'cancel'      => __( 'Cancel', 'jetpack-mu-wpcom' ),
+			'url'         => self::get_confirmed_url(),
+			'destructive' => isset( self::get_request_args()['reset-ai-launchpad'] ),
+		);
+
+		$script = <<<'JS'
+( function ( { components, element }, data ) {
+	const { Button, Flex, Modal } = components;
+	const el = element.createElement;
+	const root = element.createRoot( document.body.appendChild( document.createElement( 'div' ) ) );
+	const close = () => root.unmount();
+
+	root.render(
+		el(
+			Modal,
+			{ title: data.title, size: 'medium', onRequestClose: close },
+			...data.paragraphs.map( text => el( 'p', null, text ) ),
+			el(
+				Flex,
+				{ justify: 'flex-end' },
+				el( Button, { variant: 'tertiary', onClick: close }, data.cancel ),
+				el(
+					Button,
+					{ variant: 'primary', isDestructive: data.destructive, href: data.url },
+					data.confirm
+				)
+			)
+		)
+	);
+} )
+JS;
+
+		wp_enqueue_style( 'wp-components' );
+		wp_register_script( $handle, false, array( 'wp-components', 'wp-element' ), '1', true );
+		wp_enqueue_script( $handle );
+		wp_add_inline_script( $handle, $script . '( window.wp, ' . wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) . ' );' );
 	}
 }
 
