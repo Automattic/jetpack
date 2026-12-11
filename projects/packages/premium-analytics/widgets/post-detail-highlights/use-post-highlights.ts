@@ -30,6 +30,7 @@ export interface PostHighlightsState {
 	isLoading: boolean;
 	isFetching: boolean;
 	isError: boolean;
+	error: unknown;
 	hasData: boolean;
 	refetch: () => void;
 }
@@ -60,7 +61,7 @@ export default function usePostHighlights(
 	postId: number,
 	reportParams: ReportParams
 ): PostHighlightsState {
-	const { data, isLoading, isFetching, isError, refetch } = useStatsPost( {
+	const { data, isLoading, isFetching, isError, error, refetch } = useStatsPost( {
 		postId,
 		fields: [ 'data', 'like_count', 'post' ],
 	} );
@@ -109,6 +110,7 @@ export default function usePostHighlights(
 		isLoading,
 		isFetching,
 		isError,
+		error,
 		hasData: !! data,
 		refetch,
 	};

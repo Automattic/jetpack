@@ -1,8 +1,9 @@
 /**
  * External dependencies
  */
-import { toPostId } from '@jetpack-premium-analytics/data';
+import { toPostId, type ReportParams } from '@jetpack-premium-analytics/data';
 import {
+	describeError,
 	HEADLINE_COUNT_FORMAT,
 	MetricTileGrid,
 	MetricTileGridSkeleton,
@@ -11,22 +12,21 @@ import {
 	useWidgetRootContext,
 	type ReportParamsFieldAttributes,
 } from '@jetpack-premium-analytics/widgets-toolkit';
-import { useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { comment, seen, starEmpty } from '@wordpress/icons';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 /**
  * Internal dependencies
  */
 import styles from './style.module.css';
-import usePostHighlights from './use-post-highlights';
+import { usePostHighlightsMetrics } from './use-post-highlights-metrics';
+import type { PostHighlightsMetric, PostHighlightsMetricValue } from './metric';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 
 /**
- * The Post highlights widget has no configurable attributes: it always shows
- * the three highlight metrics of the post the page is scoped to (via
- * `reportParams.post_id`). `Record< never, never >` (not
- * `Record< string, never >`) so the render-only type can compose host fields
- * such as `reportParams` without collapsing them to `never`.
+ * The Post highlights widget has no configurable attributes: it shows the metrics on offer for
+ * the post the page is scoped to (via `reportParams.post_id`). `Record< never, never >` (not
+ * `Record< string, never >`) so the render-only type can compose host fields such as
+ * `reportParams` without collapsing them to `never`.
  */
 export type PostDetailHighlightsAttributes = Record< never, never >;
 
@@ -34,84 +34,146 @@ type PostDetailHighlightsRenderAttributes = PostDetailHighlightsAttributes &
 	Partial< ReportParamsFieldAttributes >;
 type PostDetailHighlightsWidgetProps = WidgetRenderProps< PostDetailHighlightsRenderAttributes >;
 
-const ALL_TIME_NOTE = () =>
-	__( 'All-time total — this metric has no per-post history.', 'jetpack-premium-analytics-pkg' );
+type MetricValueReportProps = {
+	metric: PostHighlightsMetric;
+	reportParams: ReportParams;
+	onChange: ( id: string, state: PostHighlightsMetricValue | null ) => void;
+};
 
 /**
- * Without a post scope the query never enables and the empty state shows.
- * Comments and likes are lifetime totals, so under comparison their
- * `previousValue` is `null` — the tile keeps the layout but fabricates no delta.
+ * Runs one metric's hook. The metrics are a list a plugin can add to, and hooks cannot run in a
+ * loop, so each metric gets a child that hands its value to the grid by its fields.
+ *
+ * @return Nothing: the grid is the parent's.
+ */
+function MetricValueReport( { metric, reportParams, onChange }: MetricValueReportProps ) {
+	const { useValue } = metric;
+	const { value, previousValue, isLoading, isFetching, isError, error, hasData, refetch } =
+		useValue( reportParams );
+
+	// A plugin's `refetch` may be a new function on every render; reporting it would loop.
+	const refetchRef = useRef( refetch );
+	useLayoutEffect( () => {
+		refetchRef.current = refetch;
+	} );
+	const stableRefetch = useCallback( () => refetchRef.current(), [] );
+
+	const state = useMemo< PostHighlightsMetricValue >(
+		() => ( {
+			value,
+			previousValue,
+			isLoading,
+			isFetching,
+			isError,
+			error,
+			hasData,
+			refetch: stableRefetch,
+		} ),
+		[ value, previousValue, isLoading, isFetching, isError, error, hasData, stableRefetch ]
+	);
+
+	// Before paint, so a range change never draws the previous range's figures.
+	useLayoutEffect( () => {
+		onChange( metric.id, state );
+	}, [ metric.id, onChange, state ] );
+
+	useLayoutEffect( () => () => onChange( metric.id, null ), [ metric.id, onChange ] );
+
+	return null;
+}
+
+/**
+ * Without a post scope no metric is requested and the empty state shows. One metric that fails
+ * shows its placeholder beside the others; the error state shows only when none has data.
  */
 function PostDetailHighlightsInner() {
 	const { reportParams } = useWidgetRootContext();
 	const postId = toPostId( reportParams.post_id );
+	const metrics = usePostHighlightsMetrics();
 
-	const {
-		views,
-		viewsPrevious,
-		comments,
-		likes,
-		hasComparison,
-		isLoading,
-		isFetching,
-		isError,
-		hasData,
-		refetch,
-	} = usePostHighlights( postId, reportParams );
+	const [ values, setValues ] = useState< Record< string, PostHighlightsMetricValue > >( {} );
+	const onValueChange = useCallback( ( id: string, state: PostHighlightsMetricValue | null ) => {
+		setValues( previous => {
+			if ( state === null ) {
+				if ( ! ( id in previous ) ) {
+					return previous;
+				}
+				const next = { ...previous };
+				delete next[ id ];
+				return next;
+			}
+			return previous[ id ] === state ? previous : { ...previous, [ id ]: state };
+		} );
+	}, [] );
+
+	const valueList = useMemo(
+		() =>
+			metrics
+				.map( metric => values[ metric.id ] )
+				.filter( ( state ): state is PostHighlightsMetricValue => state !== undefined ),
+		[ metrics, values ]
+	);
 
 	const tiles = useMemo(
-		() => [
-			{
-				key: 'views',
-				label: __( 'Views', 'jetpack-premium-analytics-pkg' ),
-				icon: seen,
-				value: views,
-				previousValue: viewsPrevious,
-				note: __( 'Views in the selected date range.', 'jetpack-premium-analytics-pkg' ),
-			},
-			{
-				key: 'likes',
-				label: __( 'Likes', 'jetpack-premium-analytics-pkg' ),
-				icon: starEmpty,
-				value: likes,
-				previousValue: hasComparison ? null : undefined,
-				note: ALL_TIME_NOTE(),
-			},
-			{
-				key: 'comments',
-				label: __( 'Comments', 'jetpack-premium-analytics-pkg' ),
-				icon: comment,
-				value: comments,
-				previousValue: hasComparison ? null : undefined,
-				note: ALL_TIME_NOTE(),
-			},
-		],
-		[ views, viewsPrevious, comments, likes, hasComparison ]
+		() =>
+			metrics.map( metric => ( {
+				key: metric.id,
+				label: metric.label,
+				icon: metric.icon,
+				note: metric.note,
+				dataFormat: metric.dataFormat,
+				value: values[ metric.id ]?.value ?? null,
+				previousValue: values[ metric.id ]?.previousValue,
+			} ) ),
+		[ metrics, values ]
 	);
+
+	const refetch = useCallback(
+		() => Promise.all( valueList.map( state => state.refetch() ) ),
+		[ valueList ]
+	);
+	const failed = valueList.filter( state => state.isError );
+	const errorStates = failed.map( state =>
+		describeError( state.error, {
+			retryDescription: __(
+				"We couldn't load this post's highlights. Please try again in a moment.",
+				'jetpack-premium-analytics-pkg'
+			),
+			onRetry: refetch,
+		} )
+	);
+	// A failure a retry cannot fix, such as a 403, must not hide Retry from one it can.
+	const errorState = errorStates.find( state => state.actions?.length ) ?? errorStates[ 0 ];
 
 	return (
 		<div className={ styles.root }>
+			{ postId > 0 &&
+				metrics.map( metric => (
+					<MetricValueReport
+						key={ metric.id }
+						metric={ metric }
+						reportParams={ reportParams }
+						onChange={ onValueChange }
+					/>
+				) ) }
 			<WidgetState
-				isLoading={ isLoading }
-				isFetching={ isFetching }
+				isLoading={
+					postId > 0 &&
+					( valueList.length < metrics.length || valueList.some( state => state.isLoading ) )
+				}
+				isFetching={ valueList.some( state => state.isFetching ) }
 				// The highlights stay on screen through a transient refetch failure, so
 				// only surface the error when there is nothing to show.
-				isError={ ! hasData && isError }
+				isError={ ! valueList.some( state => state.hasData ) && failed.length > 0 }
 				isEmpty={ postId <= 0 }
-				error={ {
-					description: __(
-						"We couldn't load this post's highlights. Please try again in a moment.",
-						'jetpack-premium-analytics-pkg'
-					),
-					actions: [ { label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch } ],
-				} }
+				error={ errorState }
 				empty={ {
 					description: __(
 						'Open a post or page report to see its highlights here.',
 						'jetpack-premium-analytics-pkg'
 					),
 				} }
-				renderLoading={ <MetricTileGridSkeleton tiles={ tiles.length } /> }
+				renderLoading={ <MetricTileGridSkeleton tiles={ metrics.length } /> }
 			>
 				<MetricTileGrid tiles={ tiles } dataFormat={ HEADLINE_COUNT_FORMAT } />
 			</WidgetState>
@@ -120,9 +182,8 @@ function PostDetailHighlightsInner() {
 }
 
 /**
- * The post detail Traffic view's highlights card: the scoped post's views,
- * comments, and likes as metric tiles. Views follow the dashboard date range;
- * comments and likes are lifetime totals, so their tiles carry a note, not a delta.
+ * The post detail Traffic view's highlights card: the scoped post's metrics as tiles. Plugins add
+ * their own through the `jetpack.premiumAnalytics.postHighlights.metrics` filter.
  */
 export default function PostDetailHighlights( {
 	attributes = {},
