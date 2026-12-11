@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Stats: Fix an error when another plugin replaces the response from WordPress.com.

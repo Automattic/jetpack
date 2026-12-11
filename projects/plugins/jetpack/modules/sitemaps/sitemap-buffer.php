@@ -319,7 +319,7 @@ abstract class Jetpack_Sitemap_Buffer {
 	 * Escaping can't make these characters valid, and one of them makes the whole sitemap file unparseable.
 	 *
 	 * @link https://www.w3.org/TR/xml/#charsets
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param string|int|float|null $value Text to be written into the sitemap.
 	 * @return string The value without disallowed characters, with malformed UTF-8 replaced by U+FFFD.

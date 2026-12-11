@@ -1,4 +1,0 @@
-Significance: patch
-Type: security
-
-Comments: Escape the greeting text in the comment form heading.

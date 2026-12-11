@@ -12,6 +12,7 @@ import {
 	buildBookingsByDateResponse,
 	buildCouponsByDateResponse,
 	buildCouponsResponse,
+	buildCustomersByDateResponse,
 	buildCustomersNewReturningResponse,
 	buildOrderAttributionByProductDeviceResponse,
 	buildOrderAttributionDeviceResponse,
@@ -42,6 +43,7 @@ export const WOO_REPORT_PATHS = {
 	// The coupons fetcher requests this path with its trailing slash.
 	coupons: `${ REPORTS_FRAGMENT }coupons/`,
 	couponsByDate: `${ REPORTS_FRAGMENT }coupons/by-date`,
+	customersByDate: `${ REPORTS_FRAGMENT }customers/by-date`,
 	customersNewReturning: `${ REPORTS_FRAGMENT }customers/new-returning`,
 	orderAttributionByProductDevice: `${ REPORTS_FRAGMENT }order-attribution-by-product/device/summary`,
 	orderAttributionCampaign: `${ REPORTS_FRAGMENT }order-attribution/campaign/summary`,
@@ -63,6 +65,7 @@ const reportResponders = new Map< string, ( query: URLSearchParams ) => unknown 
 	[ subPathOf( WOO_REPORT_PATHS.bookingsByDate ), buildBookingsByDateResponse ],
 	[ subPathOf( WOO_REPORT_PATHS.coupons ), buildCouponsResponse ],
 	[ subPathOf( WOO_REPORT_PATHS.couponsByDate ), buildCouponsByDateResponse ],
+	[ subPathOf( WOO_REPORT_PATHS.customersByDate ), buildCustomersByDateResponse ],
 	// Reads any product_type filter as the bookings one, the only filtered caller.
 	[
 		subPathOf( WOO_REPORT_PATHS.customersNewReturning ),
@@ -256,10 +259,46 @@ type ForcedWooReportStateHooks = {
 };
 
 /**
- * Story hooks, spread into a story, that force the matching requests into a state.
+ * Story hooks, spread into a story, that force every listed report into one state, for a widget
+ * that reads several reports.
  *
- * `afterEach` fails the story when no request ever matched, because the story then rendered as
- * `Default` does: without this, forcing a report the widget does not request is a silent pass.
+ * `afterEach` fails the story when any forced report matched no request, because that report then
+ * rendered as `Default` does: without this, forcing a report the widget does not request is a
+ * silent pass.
+ *
+ * @param {WooReportPath[]}    reportPaths - The reports to force, from `WOO_REPORT_PATHS`.
+ * @param {WooReportMockState} state       - The forced state.
+ * @return {ForcedWooReportStateHooks} The story's `beforeEach` and `afterEach`.
+ */
+export function forceWooReportStates(
+	reportPaths: readonly WooReportPath[],
+	state: WooReportMockState
+): ForcedWooReportStateHooks {
+	return {
+		beforeEach: () => {
+			reportPaths.forEach( reportPath => setWooReportMockState( reportPath, state ) );
+
+			return () => reportPaths.forEach( reportPath => setWooReportMockState( reportPath, null ) );
+		},
+		afterEach: async () => {
+			const matched = await Promise.all( reportPaths.map( requestMatched ) );
+			const unmatched = reportPaths.filter( ( _reportPath, index ) => ! matched[ index ] );
+
+			if ( unmatched.length > 0 ) {
+				throw new Error(
+					`No request matched the forced report ${
+						unmatched.length === 1 ? 'path' : 'paths'
+					} "${ unmatched.join(
+						'", "'
+					) }", so this story rendered its default state. Force the report the widget actually requests.`
+				);
+			}
+		},
+	};
+}
+
+/**
+ * Story hooks, spread into a story, that force one report into a state.
  *
  * @param {WooReportPath}      reportPath - The report to force, from `WOO_REPORT_PATHS`.
  * @param {WooReportMockState} state      - The forced state.
@@ -269,18 +308,5 @@ export function forceWooReportState(
 	reportPath: WooReportPath,
 	state: WooReportMockState
 ): ForcedWooReportStateHooks {
-	return {
-		beforeEach: () => {
-			setWooReportMockState( reportPath, state );
-
-			return () => setWooReportMockState( reportPath, null );
-		},
-		afterEach: async () => {
-			if ( ! ( await requestMatched( reportPath ) ) ) {
-				throw new Error(
-					`No request matched the forced report path "${ reportPath }", so this story rendered its default state. Force the report the widget actually requests.`
-				);
-			}
-		},
-	};
+	return forceWooReportStates( [ reportPath ], state );
 }

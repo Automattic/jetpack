@@ -5,6 +5,62 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.23.3] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [6.23.2] - 2026-12-10
+### Changed
+- Internal updates.
+
+## [6.23.1] - 2026-12-10
+### Changed
+- Jetpack AI: Call the product Jetpack AI rather than Jetpack AI Assistant. [#53942]
+
+## [6.23.0] - 2026-12-10
+### Added
+- Abilities: Add a read-only ability, for host plugins to register, that lists the site's Jetpack products and their status. [#55826]
+- Analytics: Flag Tracks events from Automatticians and test sites. [#55962]
+
+### Changed
+- Features: Take WordPress.com's feature copy from the host instead of building it in. [#55961]
+- Notifications: Reuse each user's cached alerts when My Jetpack loads instead of recomputing them on every visit, and leave dismissed notices out of the menu badge. [#55315]
+- Overview: Show Search and VideoPress as on or off, not Connect, on a site with no connected account. [#55558]
+
+### Deprecated
+- Notifications: Deprecate the bypass_cache argument of Red_Bubble_Notifications::get_red_bubble_alerts(). [#55315]
+
+### Fixed
+- Analytics: Report connected plugins by slug in Tracks events. [#55969]
+- Product cards: Show Search and VideoPress as not included in the plan, rather than asking to connect, when a host's plan can't run them on a site with no connected account. [#55558]
+
+## [6.22.1] - 2026-12-09
+### Security
+- Only refresh the cached menu alerts when an administrator loads them.
+
+### Added
+- Analytics: Flag Tracks events from Automatticians and test sites.
+
+## [6.22.0] - 2026-12-07
+### Added
+- Add Main_Features::offers_google_analytics_upgrade(), so Jetpack › Settings can drop its Google Analytics upsell where Features sells it. [#55852]
+- Features: Add a filter that lets a host change feature definitions. [#55851]
+- Onboarding: Build the setup wizard's feature and finish steps, switching Jetpack's modules on and reporting what happened. [#52775]
+- Onboarding: Offer SEO in the setup wizard and keep it on when the wizard connects a site, leaving it out where another SEO plugin runs. [#52775]
+
+### Changed
+- Features: On a host that sells its own plans, show a feature the plan lacks with its control disabled and an Upgrade link beside it. [#55853]
+- Features: When deactivating features in bulk, name the plugins that were deactivated with them. [#55838]
+- Onboarding: Download the setup wizard only on sites where it is switched on. [#52775]
+- Onboarding: Offer Social and AI in the setup wizard, keep login protection and the activity log on, list only what setup switched on, and finish on the Features page. [#52775]
+- Overview: On a host that sells its own plans, show a product the plan can't run with its action disabled and an Upgrade link beside it. [#55859]
+
+### Fixed
+- Features: Show "Enabled by your host or site administrator" for a module a host forces on while its standalone plugin is active, instead of a switch that turns the plugin off. [#55898]
+- Onboarding: Keep the features step's modules off when the setup wizard connects the site, and switch Jetpack's defaults back on if setup is skipped. [#52775]
+- Overview: Show a product card as not included in the plan, rather than Active, when a host's plan can't run the product's module. [#55875]
+- Search: Count posts for Search pricing with a much faster query, and cache the count for 12 hours. [#55784]
+
 ## [6.21.0] - 2026-12-04
 ### Added
 - Add a filter for a host to change where a feature's documentation link goes. [#55737]
@@ -3385,6 +3441,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created package
 
+[6.23.3]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.2...6.23.3
+[6.23.2]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.1...6.23.2
+[6.23.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.23.0...6.23.1
+[6.23.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.22.1...6.23.0
+[6.22.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.22.0...6.22.1
+[6.22.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.21.0...6.22.0
 [6.21.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.20.1...6.21.0
 [6.20.1]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.20.0...6.20.1
 [6.20.0]: https://github.com/Automattic/jetpack-my-jetpack/compare/6.19.0...6.20.0
