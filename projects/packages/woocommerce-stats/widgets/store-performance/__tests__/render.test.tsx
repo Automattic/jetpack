@@ -156,7 +156,10 @@ it( 'restricts the metric the plan refuses beside the charts of the others', () 
 		expect.objectContaining( {
 			key: 'visitors',
 			value: null,
-			restricted: { description: 'Your plan includes this data from November 11, 2026.' },
+			restricted: {
+				description: 'Your plan includes this data from November 11, 2026.',
+				action: { label: 'Upgrade', onClick: expect.any( Function ) },
+			},
 		} ),
 	] );
 } );

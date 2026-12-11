@@ -191,7 +191,14 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 							description: metric.description,
 							value: null,
 							current: [],
-							restricted: { description: describePlanRefusal( report.error ) },
+							restricted: {
+								description: describePlanRefusal( report.error ),
+								// Leads nowhere for now: the upgrade URL has no source yet.
+								action: {
+									label: __( 'Upgrade', 'jetpack-woocommerce-stats-pkg' ),
+									onClick: () => {},
+								},
+							},
 						},
 					];
 				}
