@@ -269,6 +269,14 @@ describe( 'describeSaveError', () => {
 describe( 'isTrustedControlEvent', () => {
 	const PUBLISH_SELECTOR = 'header.bw-topbar .bw-topbar-actions > button.bw-btn-publish';
 
+	/**
+	 * Build a minimal element stub for trusted-control checks.
+	 *
+	 * @param {object}  [options]                 - Stub behavior flags.
+	 * @param {boolean} [options.matchesSelector] - Whether matches() matches PUBLISH_SELECTOR.
+	 * @param {boolean} [options.inContent]       - Whether closest( '.bw-content' ) matches.
+	 * @return {object} Stub element.
+	 */
 	function makeElement( { matchesSelector = false, inContent = false } = {} ) {
 		return {
 			matches: selector => matchesSelector && selector === PUBLISH_SELECTOR,

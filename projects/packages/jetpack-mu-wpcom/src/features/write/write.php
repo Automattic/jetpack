@@ -801,7 +801,7 @@ function wpcom_write_sanitize_editor_content( $html ) {
 
 	if ( class_exists( 'WP_HTML_Processor' ) && method_exists( 'WP_HTML_Processor', 'normalize' ) ) {
 		$normalized = WP_HTML_Processor::normalize( $sanitized );
-		$sanitized  = null !== $normalized ? $normalized : force_balance_tags( $sanitized );
+		$sanitized  = $normalized ?? force_balance_tags( $sanitized );
 	} else {
 		$sanitized = force_balance_tags( $sanitized );
 	}
