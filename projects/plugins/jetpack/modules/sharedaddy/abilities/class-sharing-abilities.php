@@ -1,0 +1,430 @@
+<?php
+/**
+ * Jetpack Sharing Abilities Registration
+ *
+ * Registers Jetpack Sharing and Likes settings abilities with the WordPress Abilities API.
+ *
+ * @package automattic/jetpack
+ */
+
+namespace Automattic\Jetpack\Plugin\Abilities;
+
+use Automattic\Jetpack\Sharing_Likes\Settings\Environment;
+use Automattic\Jetpack\Sharing_Likes\Settings\Placement_Section;
+use Automattic\Jetpack\Sharing_Likes\Settings\Sharing_Options;
+use Automattic\Jetpack\WP_Abilities\Registrar;
+use WP_Error;
+use WP_REST_Request;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
+/**
+ * Reads and changes the sharing buttons and Likes settings through the routes Settings › Sharing saves with.
+ */
+class Sharing_Abilities extends Registrar {
+
+	private const SETTINGS_ROUTE = '/wpcom/v2/sharing-likes/settings';
+
+	private const SERVICES_ROUTE = '/wpcom/v2/sharing-likes/services';
+
+	/**
+	 * Settings the abilities pass to the settings route.
+	 */
+	private const ROUTE_SETTINGS = array( 'button_style', 'sharing_label', 'show', 'likes_enabled', 'comment_likes_enabled' );
+
+	/**
+	 * {@inheritDoc}
+	 */
+	protected static function enabled_by_default(): bool {
+		return true;
+	}
+
+	/**
+	 * Returns the category slug this registrar owns.
+	 */
+	public static function get_category_slug(): string {
+		return 'jetpack-sharing';
+	}
+
+	/**
+	 * Returns the category definition passed to wp_register_ability_category().
+	 */
+	public static function get_category_definition(): array {
+		return array(
+			// "Jetpack" is a product name and should not be translated.
+			'label'       => 'Jetpack Sharing and Likes',
+			'description' => 'Abilities for reading and changing the sharing buttons and Likes settings.',
+		);
+	}
+
+	/**
+	 * Returns the abilities this registrar owns as a [ slug => spec ] map.
+	 */
+	public static function get_abilities(): array {
+		$service_ids = array(
+			'type'  => 'array',
+			'items' => array( 'type' => 'string' ),
+		);
+
+		$button_styles = implode( ', ', Sharing_Options::BUTTON_STYLES );
+
+		$fields = array(
+			'visible_services'      => $service_ids + array( 'description' => 'Service IDs shown as sharing buttons, in order.' ),
+			'hidden_services'       => $service_ids + array( 'description' => 'Service IDs behind the "More" button, in order.' ),
+			'button_style'          => array(
+				'type'        => 'string',
+				'enum'        => Sharing_Options::BUTTON_STYLES,
+				'description' => "How the sharing buttons look: one of {$button_styles}. \"official\" uses each service's own button.",
+			),
+			'sharing_label'         => array(
+				'type'        => 'string',
+				'maxLength'   => 200,
+				'description' => 'Text shown above the sharing buttons.',
+			),
+			'show'                  => array(
+				'type'        => 'array',
+				'items'       => array( 'type' => 'string' ),
+				'description' => 'Where sharing buttons, Like buttons and, on Jetpack and Atomic sites, Comment Likes appear: public post type names, plus "index" for the front page, archives and search results. Any other value returns an error, unless the site already lists it; it is then dropped if it is no longer a public post type.',
+			),
+			'likes_enabled'         => array(
+				'type'        => 'boolean',
+				'description' => 'Whether posts show Like buttons by default. Posts that switched Like buttons on or off themselves keep their own choice.',
+			),
+			'comment_likes_enabled' => array(
+				'type'        => 'boolean',
+				'description' => 'Whether readers can like individual comments. On Jetpack and Atomic sites this turns the Comment Likes module on or off.',
+			),
+		);
+
+		$read_fields = array();
+		foreach ( $fields as $field => $schema ) {
+			// A label saved from Settings › Sharing can be longer than the ability accepts.
+			unset( $schema['maxLength'] );
+			$schema['type'] = array( $schema['type'], 'null' );
+			if ( isset( $schema['enum'] ) ) {
+				$schema['enum'][] = null;
+			}
+			$read_fields[ $field ] = $schema;
+		}
+		$read_fields['available_services'] = array(
+			'type'        => array( 'array', 'null' ),
+			'description' => 'Every service that can be added, as { id, name }.',
+			'items'       => array(
+				'type'       => 'object',
+				'properties' => array(
+					'id'   => array( 'type' => 'string' ),
+					'name' => array( 'type' => 'string' ),
+				),
+			),
+		);
+
+		$settings_schema = array(
+			'type'       => 'object',
+			'properties' => $read_fields,
+		);
+
+		$meta = array(
+			'public'       => true,
+			'show_in_rest' => true,
+			'mcp'          => array(
+				'public' => true,
+				'type'   => 'tool',
+			),
+		);
+
+		return array(
+			'jetpack-sharing/get-settings'    => array(
+				'label'               => __( 'Get sharing and Likes settings', 'jetpack' ),
+				'description'         => 'Return the sharing buttons and Likes settings from Settings › Sharing: visible_services, hidden_services, available_services ({ id, name } for every service that can be added; visible_services and hidden_services may also hold custom or retired services, which can move between the lists but cannot be added back once removed), button_style, sharing_label, show, likes_enabled and comment_likes_enabled. A field is null when this site does not offer that setting, for example when its module (Sharing or Likes) is off, the site has switched to the Sharing Buttons block, or Likes needs a WordPress.com connection. Read-only. To change a value, call jetpack-sharing/update-settings.',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'default'              => array(),
+					'properties'           => array(),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => $settings_schema,
+				'execute_callback'    => array( __CLASS__, 'get_settings' ),
+				'permission_callback' => array( __CLASS__, 'can_view_settings' ),
+				'meta'                => array(
+					'annotations' => array(
+						'readonly'    => true,
+						'destructive' => false,
+						'idempotent'  => true,
+					),
+				) + $meta,
+			),
+
+			'jetpack-sharing/update-settings' => array(
+				'label'               => __( 'Update sharing and Likes settings', 'jetpack' ),
+				'description'         => 'Change the sharing buttons and Likes settings. Settings you leave out stay the same. To add a sharing button, send visible_services as the full new list: read it first with jetpack-sharing/get-settings and use IDs from available_services. A service in both lists stays visible, so to move one to hidden_services, send both lists. At least one service must stay, unless the site already has none. Custom services cannot be created or edited here, and a custom or retired service left out of both lists cannot be added back here. Sending a setting that get-settings reports as null returns an error and changes nothing. Returns { settings, changed }, where changed lists the fields whose saved value this call changed.',
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => $fields,
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'settings' => $settings_schema,
+						'changed'  => array(
+							'type'        => 'array',
+							'items'       => array( 'type' => 'string' ),
+							'description' => 'Names of the fields whose saved value this call changed.',
+						),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'update_settings' ),
+				'permission_callback' => array( __CLASS__, 'can_manage_settings' ),
+				'meta'                => array(
+					'annotations' => array(
+						'readonly'    => false,
+						// Leaving out a custom or retired service removes it, and this ability can't add it back.
+						'destructive' => true,
+						'idempotent'  => true,
+					),
+				) + $meta,
+			),
+		);
+	}
+
+	/**
+	 * Mirrors the capability the sharing-likes routes check.
+	 */
+	public static function can_view_settings(): bool {
+		return current_user_can( 'manage_options' );
+	}
+
+	/**
+	 * Mirrors the capability the sharing-likes routes check.
+	 */
+	public static function can_manage_settings(): bool {
+		return current_user_can( 'manage_options' );
+	}
+
+	/**
+	 * Execute: return the current settings, with null for any the site does not offer.
+	 *
+	 * @param array|null $input Unused: the input schema accepts no parameters.
+	 * @return array|WP_Error
+	 */
+	public static function get_settings( $input = null ) {
+		unset( $input );
+
+		$settings = self::request( 'GET', self::SETTINGS_ROUTE );
+		if ( $settings instanceof WP_Error ) {
+			return $settings;
+		}
+
+		$services = self::request( 'GET', self::SERVICES_ROUTE );
+		if ( $services instanceof WP_Error ) {
+			// The services route refuses this one while the screen hides the services list.
+			if ( 'rest_sharing_likes_services_unavailable' !== $services->get_error_code() ) {
+				return $services;
+			}
+			$services = null;
+		}
+
+		$out = array(
+			'visible_services'   => $services ? $services['visible'] : null,
+			'hidden_services'    => $services ? $services['hidden'] : null,
+			'available_services' => null,
+		);
+
+		if ( $services ) {
+			$out['available_services'] = array();
+			foreach ( $services['services'] as $service ) {
+				// The screen offers no retired service, and custom ones carry links an admin wrote.
+				if ( empty( $service['deprecated'] ) && empty( $service['legacy'] ) && empty( $service['custom'] ) ) {
+					$out['available_services'][] = array(
+						'id'   => $service['id'],
+						'name' => $service['name'],
+					);
+				}
+			}
+		}
+
+		foreach ( self::ROUTE_SETTINGS as $field ) {
+			$out[ $field ] = $settings[ $field ] ?? null;
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Execute: save the supplied fields through the routes the settings screen uses.
+	 *
+	 * @param array|null $input Input matching the ability's input_schema.
+	 * @return array|WP_Error
+	 */
+	public static function update_settings( $input = null ) {
+		$input  = is_array( $input ) ? $input : array();
+		$before = self::get_settings();
+		if ( $before instanceof WP_Error ) {
+			return $before;
+		}
+
+		$stored_before = self::stored_settings();
+
+		$services = null;
+		if ( isset( $input['visible_services'] ) || isset( $input['hidden_services'] ) ) {
+			$services = self::services_to_save( $input, $before );
+			if ( $services instanceof WP_Error ) {
+				return $services;
+			}
+		}
+
+		if ( isset( $input['show'] ) && null !== $before['show'] ) {
+			// Older sharing-likes packages have no choices().
+			$allowed = method_exists( Placement_Section::class, 'choices' ) ? Placement_Section::choices() : array_merge( array( 'index' ), array_values( get_post_types( array( 'public' => true ) ) ) );
+			// A post type the site already lists may be sent back, even after it stops being public; the route drops it on save.
+			$unknown = array_diff( $input['show'], $allowed, $before['show'] );
+			if ( $unknown ) {
+				return new WP_Error(
+					'jetpack_sharing_invalid_show',
+					sprintf(
+						/* translators: 1: comma-separated values that were sent, 2: comma-separated values that are accepted. */
+						__( 'These placements are not recognized: %1$s. Use public post type names or "index": %2$s.', 'jetpack' ),
+						implode( ', ', $unknown ),
+						implode( ', ', $allowed )
+					),
+					array( 'status' => 400 )
+				);
+			}
+		}
+
+		// The settings route checks every setting before saving any, so it goes first.
+		$params = array_intersect_key( $input, array_flip( self::ROUTE_SETTINGS ) );
+		if ( array() !== $params ) {
+			$saved = self::request( 'POST', self::SETTINGS_ROUTE, $params );
+			if ( $saved instanceof WP_Error ) {
+				return $saved;
+			}
+		}
+
+		if ( null !== $services ) {
+			$saved = self::request( 'POST', self::SERVICES_ROUTE, $services );
+			if ( $saved instanceof WP_Error ) {
+				return $saved;
+			}
+		}
+
+		$after = self::get_settings();
+		if ( $after instanceof WP_Error ) {
+			return $after;
+		}
+
+		// Saving a sent default pins it, so it counts; a setting the site merely stopped offering does not.
+		$stored_after = self::stored_settings();
+		$changed      = array();
+		foreach ( $stored_after as $field => $value ) {
+			$saved_changed = array_key_exists( $field, $input ) && $value !== $stored_before[ $field ];
+			$shown_changed = $value !== $stored_before[ $field ] && null !== $before[ $field ] && null !== $after[ $field ] && $before[ $field ] !== $after[ $field ];
+			if ( $saved_changed || $shown_changed ) {
+				$changed[] = $field;
+			}
+		}
+
+		return array(
+			'settings' => $after,
+			'changed'  => $changed,
+		);
+	}
+
+	/**
+	 * The stored value behind each field, normalized for comparison.
+	 *
+	 * @return array
+	 */
+	private static function stored_settings(): array {
+		$services = get_option( 'sharing-services' );
+		$services = is_array( $services ) ? $services : array();
+		$options  = get_option( 'sharing-options' );
+		$global   = is_array( $options ) && isset( $options['global'] ) && is_array( $options['global'] ) ? $options['global'] : array();
+		$modules  = (array) get_option( 'jetpack_active_modules', array() );
+
+		return array(
+			'visible_services'      => $services['visible'] ?? null,
+			'hidden_services'       => $services['hidden'] ?? null,
+			'button_style'          => $global['button_style'] ?? null,
+			'sharing_label'         => $global['sharing_label'] ?? null,
+			'show'                  => $global['show'] ?? null,
+			// Booleans, because a stored "0", 0 and a missing option all mean off.
+			'likes_enabled'         => (bool) get_option( 'disabled_likes' ),
+			'comment_likes_enabled' => array( in_array( 'comment-likes', $modules, true ), (bool) get_option( 'jetpack_comment_likes_enabled' ) ),
+		);
+	}
+
+	/**
+	 * The visible and hidden lists to save, or an error when they cannot be changed, name services that cannot be added, or would remove every service.
+	 *
+	 * @param array $input  Ability input.
+	 * @param array $before Settings before the update.
+	 * @return array|WP_Error
+	 */
+	private static function services_to_save( array $input, array $before ) {
+		if ( null === $before['visible_services'] ) {
+			return new WP_Error(
+				'jetpack_sharing_services_unavailable',
+				__( 'Sharing buttons cannot be changed here: the Sharing module is off, or the site has switched to the Sharing Buttons block. Call jetpack-sharing/get-settings to see which settings this site offers.', 'jetpack' ),
+				array( 'status' => 409 )
+			);
+		}
+
+		$visible = array_values( array_unique( $input['visible_services'] ?? $before['visible_services'] ) );
+		$hidden  = array_values( array_unique( array_diff( $input['hidden_services'] ?? $before['hidden_services'], $visible ) ) );
+		$known   = wp_list_pluck( $before['available_services'], 'id' );
+		$listed  = array_merge( $before['visible_services'], $before['hidden_services'] );
+
+		foreach ( array( 'visible_services', 'hidden_services' ) as $field ) {
+			// A custom or retired service the site already lists may move between the lists, but not come back once removed.
+			$unknown = array_diff( $input[ $field ] ?? array(), $known, $listed );
+			if ( $unknown ) {
+				return new WP_Error(
+					"jetpack_sharing_invalid_{$field}",
+					sprintf(
+						/* translators: %s: comma-separated list of sharing service IDs. */
+						__( 'These sharing services cannot be added here: %s. Use IDs from available_services in jetpack-sharing/get-settings.', 'jetpack' ),
+						implode( ', ', $unknown )
+					),
+					array( 'status' => 400 )
+				);
+			}
+		}
+
+		// On a block theme an empty save hands the section to the block for good, so the screen asks first; refuse it on every theme unless the lists are already empty.
+		if ( array() === $visible && array() === $hidden && ! Environment::legacy_sharing_switched_off() ) {
+			return new WP_Error(
+				'jetpack_sharing_invalid_services',
+				__( 'At least one sharing service must stay. To remove them all, use Settings › Sharing.', 'jetpack' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		return array(
+			'visible' => $visible,
+			'hidden'  => $hidden,
+		);
+	}
+
+	/**
+	 * Dispatch a request to one of the sharing-likes routes.
+	 *
+	 * @param string $method HTTP method.
+	 * @param string $route  Route.
+	 * @param array  $params Body parameters.
+	 * @return array|WP_Error Response data.
+	 */
+	private static function request( string $method, string $route, array $params = array() ) {
+		$request = new WP_REST_Request( $method, $route );
+		$request->set_body_params( $params );
+
+		$response = rest_do_request( $request );
+		if ( $response->is_error() ) {
+			return $response->as_error();
+		}
+
+		return (array) $response->get_data();
+	}
+}
