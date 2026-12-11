@@ -795,13 +795,9 @@ export default function App() {
 										remoteAbilities={ remoteAbilities }
 										mcpAbilities={ mcpAbilities }
 										blogId={ blogId }
-										activityLogUrl={ activityLogUrl }
-										activityLogFiltered={ activityLogFiltered }
 										savingToolIds={ savingToolIds }
 										onNavigate={ handleMcpNavigate }
 										onUpdate={ handleUpdate }
-										// Overview owns the activity log row.
-										showActivityLog={ false }
 									/>
 								) }
 								{ view === 'mcp/read' && (
