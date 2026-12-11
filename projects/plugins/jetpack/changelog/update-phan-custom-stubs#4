@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Update `register_setting()` calls to array format `$args`. Should be no change to functionality.
+
+
