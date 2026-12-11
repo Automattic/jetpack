@@ -2245,6 +2245,8 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$printer = 'Automattic\Jetpack\Extensions\Subscriptions\print_silent_subscriber_check';
 		remove_action( 'wp_footer', $printer );
 
+		$content = '';
+		$queued  = false;
 		try {
 			$this->go_to( $url );
 			the_post();
@@ -2378,6 +2380,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		};
 		add_filter( \Automattic\Jetpack\Extensions\Premium_Content\PAYWALL_FILTER, $service_filter, 20 );
 
+		$content = '';
 		try {
 			$this->go_to( get_permalink( $post_id ) );
 			the_post();
@@ -2420,6 +2423,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		};
 		add_filter( \Automattic\Jetpack\Extensions\Premium_Content\PAYWALL_FILTER, $service_filter, 20 );
 
+		$html = '';
 		try {
 			$this->go_to( get_permalink( $post_id ) );
 			the_post();
@@ -2497,6 +2501,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->go_to( get_permalink( $post_id ) );
 		the_post();
 
+		$rest_content = '';
 		Constants::set_constant( 'REST_REQUEST', true );
 		try {
 			$rest_content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
@@ -2527,6 +2532,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->go_to( add_query_arg( 'jetpack_paywall_bypass', '1', get_permalink( $post_id ) ) );
 		the_post();
 
+		$ap_content = '';
 		add_filter( 'activitypub_is_activitypub_request', '__return_true' );
 		try {
 			$ap_content = \Automattic\Jetpack\Extensions\Subscriptions\add_paywall( get_post( $post_id )->post_content );
@@ -2620,6 +2626,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		};
 		add_filter( 'jetpack_custom_paywall_blocks', $custom_filter );
 
+		$content = '';
 		try {
 			wp_set_current_user( $as_editor ? $this->admin_user_id : 0 );
 			$this->go_to( get_permalink( $post_id ) );

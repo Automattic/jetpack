@@ -1267,6 +1267,7 @@ function maybe_prevent_caching_author_paywall_view(): bool {
 		define( 'DONOTCACHEPAGE', true );
 	}
 	if ( function_exists( 'batcache_cancel' ) ) {
+		// @phan-suppress-next-line PhanUndeclaredFunction -- Optional Batcache API, guarded above.
 		batcache_cancel();
 	}
 	if ( ! headers_sent() ) {
