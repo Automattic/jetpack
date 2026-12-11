@@ -169,7 +169,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 
 		$this->assertSame( 200, $response->get_status() );
 		$rule = Jetpack_Memberships_Paywall_Rules::get()[0];
-		$this->assertMatchesRegularExpression( '/^[a-z0-9]{8}$/', $rule['id'] );
+		$this->assertTrue( wp_is_uuid( $rule['id'], 4 ) );
 		$this->assertSame(
 			array(
 				'post_type'  => 'post',
@@ -275,12 +275,27 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 		$this->assertSame( 'kept', Jetpack_Memberships_Paywall_Rules::get()[0]['id'] );
 	}
 
-	public function test_valid_tier_is_accepted() {
+	public static function provide_tier_intervals() {
+		return array(
+			'monthly plan' => array( '1 month', 200 ),
+			'yearly plan'  => array( '1 year', 400 ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_tier_intervals
+	 *
+	 * @param string $interval Plan interval.
+	 * @param int    $status   Expected response status.
+	 */
+	#[DataProvider( 'provide_tier_intervals' )]
+	public function test_tier_must_be_a_monthly_plan( $interval, $status ) {
 		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 		wp_set_current_user( self::$admin_id );
 		self::set_eligible( true );
 		$tier_id = self::factory()->post->create( array( 'post_type' => Jetpack_Memberships::$post_type_plan ) );
 		update_post_meta( $tier_id, 'jetpack_memberships_type', Jetpack_Memberships::$type_tier );
+		update_post_meta( $tier_id, 'jetpack_memberships_interval', $interval );
 
 		$response = $this->put(
 			array(
@@ -291,7 +306,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 			)
 		);
 
-		$this->assertSame( 200, $response->get_status() );
-		$this->assertSame( $tier_id, Jetpack_Memberships_Paywall_Rules::get()[0]['tier_id'] );
+		$this->assertSame( $status, $response->get_status() );
+		$this->assertSame( 200 === $status ? array( $tier_id ) : array(), array_column( Jetpack_Memberships_Paywall_Rules::get(), 'tier_id' ) );
 	}
 }

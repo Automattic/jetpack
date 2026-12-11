@@ -110,15 +110,18 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Create a newsletter plan with a monthly price.
+	 * Create a monthly newsletter plan.
 	 *
-	 * @param float $price Price.
+	 * @param float  $price    Price.
+	 * @param string $currency Currency.
 	 * @return int Plan ID.
 	 */
-	private function create_plan( $price ) {
+	private function create_plan( $price, $currency = 'USD' ) {
 		$plan_id = self::factory()->post->create( array( 'post_type' => Jetpack_Memberships::$post_type_plan ) );
 		update_post_meta( $plan_id, 'jetpack_memberships_type', Jetpack_Memberships::$type_tier );
 		update_post_meta( $plan_id, 'jetpack_memberships_price', $price );
+		update_post_meta( $plan_id, 'jetpack_memberships_currency', $currency );
+		update_post_meta( $plan_id, 'jetpack_memberships_interval', '1 month' );
 		return $plan_id;
 	}
 
@@ -305,6 +308,28 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 			),
 			Jetpack_Memberships::get_post_access( $this->create_post( array( 'news' ) ) )
 		);
+	}
+
+	public function test_prices_only_compare_within_one_currency() {
+		$usd  = $this->create_plan( 10 );
+		$eur  = $this->create_plan( 20, 'EUR' );
+		$paid = Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS;
+		$this->set_rules(
+			array(
+				array(
+					'id'      => 'usd',
+					'access'  => $paid,
+					'tier_id' => $usd,
+				),
+				array(
+					'id'      => 'eur',
+					'access'  => $paid,
+					'tier_id' => $eur,
+				),
+			)
+		);
+
+		$this->assertSame( 'usd', Jetpack_Memberships::get_post_access( $this->create_post( array( 'news' ) ) )['rule_id'] );
 	}
 
 	public function test_paywall_block_still_upgrades_everybody_to_subscribers() {
