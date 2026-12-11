@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SERVER_OBJECT_NAME } from '../../lib/constants';
+import { OVERLAY_SEARCH_BOX_INPUT_CLASS_NAME, SERVER_OBJECT_NAME } from '../../lib/constants';
 import SearchResults from '../search-results';
 
 jest.mock( '../answers-panel', () => () => null );
@@ -92,9 +92,12 @@ describe( 'widen-scope empty state', () => {
 		delete window[ SERVER_OBJECT_NAME ];
 	} );
 
-	it( 'names the scope and switches the scoped filter on a zero-result search', async () => {
+	it( 'names the scope, switches the scoped filter and keeps focus in the overlay on a zero-result search', async () => {
 		const user = userEvent.setup();
 		const onWidenScope = jest.fn();
+		const searchInput = document.createElement( 'input' );
+		searchInput.className = OVERLAY_SEARCH_BOX_INPUT_CLASS_NAME;
+		document.body.appendChild( searchInput );
 		render(
 			<SearchResults
 				response={ { total: 0, results: [] } }
@@ -110,6 +113,8 @@ describe( 'widen-scope empty state', () => {
 		);
 		await user.click( screen.getByRole( 'button', { name: 'Search everywhere' } ) );
 		expect( onWidenScope ).toHaveBeenCalledWith( 'group_id', '__NO_GROUP__' );
+		expect( searchInput ).toHaveFocus();
+		searchInput.remove();
 	} );
 
 	it.each( [

@@ -3,7 +3,11 @@ import clsx from 'clsx';
 import * as React from 'react';
 import { Component, Fragment } from 'react';
 import { getConstrastingColor } from '../lib/colors';
-import { MULTISITE_NO_GROUP_VALUE, OVERLAY_FOCUS_ANCHOR_ID } from '../lib/constants';
+import {
+	MULTISITE_NO_GROUP_VALUE,
+	OVERLAY_FOCUS_ANCHOR_ID,
+	OVERLAY_SEARCH_BOX_INPUT_CLASS_NAME,
+} from '../lib/constants';
 import { getErrorMessage } from '../lib/errors';
 import { getAvailableStaticFilters, getWidenScope } from '../lib/filters';
 import AnswersPanel from './answers-panel';
@@ -64,7 +68,12 @@ class SearchResults extends Component {
 
 	onClickWidenScope = () => {
 		const widenScope = this.getEmptyStateWidenScope();
-		widenScope && this.props.onWidenScope( widenScope.filterId, widenScope.value );
+		if ( ! widenScope ) {
+			return;
+		}
+		this.props.onWidenScope( widenScope.filterId, widenScope.value );
+		// The button unmounts once the wider search starts, so keep keyboard focus in the overlay.
+		document.getElementsByClassName( OVERLAY_SEARCH_BOX_INPUT_CLASS_NAME )[ 0 ]?.focus();
 	};
 
 	getSearchTitle() {
