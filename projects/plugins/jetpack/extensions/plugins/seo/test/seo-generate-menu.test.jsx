@@ -11,7 +11,11 @@ jest.mock( '../../ai-assistant-plugin/components/seo-enhancer/use-seo-requests',
 	useSeoRequests: () => ( { updateSeoData: mockUpdateSeoData, isBusy: false } ),
 } ) );
 jest.mock( '@wordpress/data', () => ( { useSelect: () => false } ) );
+jest.mock( '@automattic/jetpack-ai-client', () => ( {
+	useAICheckout: () => ( { checkoutUrl: 'https://checkout.example.com' } ),
+} ) );
 jest.mock( '../../../shared/ai-agents', () => ( {
+	previewRequireUpgrade: requireUpgrade => !! requireUpgrade,
 	GenerateMenu: ( { onGenerateWithJetpackAi } ) => (
 		<button onClick={ onGenerateWithJetpackAi }>Write with Jetpack AI</button>
 	),

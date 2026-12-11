@@ -1,8 +1,9 @@
+import { useAICheckout } from '@automattic/jetpack-ai-client';
 import { useSelect } from '@wordpress/data';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { AlertDialog } from '@wordpress/ui';
-import { GenerateMenu } from '../../shared/ai-agents';
+import { GenerateMenu, previewRequireUpgrade } from '../../shared/ai-agents';
 import { store } from '../ai-assistant-plugin/components/seo-enhancer/store';
 import { useSeoRequests } from '../ai-assistant-plugin/components/seo-enhancer/use-seo-requests';
 import useSeoStatus from './use-seo-status';
@@ -17,7 +18,10 @@ const AGENT_TASKS = {
 // Its own component because `useSeoRequests` reaches the AI feature endpoint, and a hook
 // cannot be called conditionally.
 const JetpackAiGenerateMenu = ( { features, menuProps } ) => {
-	const { updateSeoData, isBusy, requireUpgrade } = useSeoRequests();
+	const { updateSeoData, isBusy, requireUpgrade: realRequireUpgrade } = useSeoRequests();
+	// TEMPORARY, remove before merge: the review switcher can force the plan state.
+	const requireUpgrade = previewRequireUpgrade( realRequireUpgrade );
+	const { checkoutUrl } = useAICheckout();
 	// Only the menu whose fields are being written shows progress.
 	const isWriting = useSelect(
 		select => {
@@ -46,6 +50,7 @@ const JetpackAiGenerateMenu = ( { features, menuProps } ) => {
 				{ ...menuProps }
 				onGenerateWithJetpackAi={ wouldReplaceAltText ? () => setIsConfirming( true ) : write }
 				isJetpackAiDisabled={ isBusy || requireUpgrade }
+				jetpackAiUpgradeUrl={ requireUpgrade ? checkoutUrl : undefined }
 				isBusy={ isWriting }
 			/>
 			<AlertDialog.Root open={ isConfirming } onOpenChange={ setIsConfirming } onConfirm={ write }>

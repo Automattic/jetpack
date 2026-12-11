@@ -20,6 +20,7 @@ import { __, sprintf } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */
+import { getPreviewJetpackAi } from '../../shared/ai-agents';
 import JetpackPluginSidebar from '../../shared/jetpack-plugin-sidebar';
 import '../ai-assistant-plugin/components/seo-enhancer';
 import { canAutoEnhanceMetadata } from '../ai-assistant-plugin/components/seo-enhancer/can-auto-enhance-metadata';
@@ -53,7 +54,8 @@ const canHaveAutoEnhance = canAutoEnhanceMetadata();
 // The AI SEO feature covers manual and automatic generation alike (host and
 // master gates folded in server-side); with it off the enhancer is not
 // rendered at all.
-const isAiSeoFeatureEnabled = isAiSeoEnabled();
+// TEMPORARY, remove before merge: the review switcher can turn AI off for the site.
+const isAiSeoFeatureEnabled = getPreviewJetpackAi() !== 'off' && isAiSeoEnabled();
 
 // Separate component because `useSeoRequests` reaches the AI feature endpoint and a
 // hook cannot be called conditionally — rendering it only where it can act keeps that
