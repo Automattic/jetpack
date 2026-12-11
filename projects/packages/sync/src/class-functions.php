@@ -554,33 +554,17 @@ class Functions {
 	public static function get_site_locale() {
 		global $wp_local_package;
 
+		// Like core: the site's WPLANG option, then the network's, then the WPLANG constant or the localized package.
 		$locale = $wp_local_package ?? '';
-
 		if ( Constants::is_defined( 'WPLANG' ) ) {
 			$locale = Constants::get_constant( 'WPLANG' );
 		}
-
-		if ( ! is_multisite() ) {
-			$db_locale = get_option( 'WPLANG' );
-		} elseif ( wp_installing() ) {
-			// Like core, don't check the blog option while installing.
-			$db_locale = get_site_option( 'WPLANG' );
-		} else {
-			$db_locale = get_option( 'WPLANG' );
-			if ( false === $db_locale ) {
-				$db_locale = get_site_option( 'WPLANG' );
-			}
+		if ( is_multisite() ) {
+			$locale = get_site_option( 'WPLANG', $locale );
 		}
+		$locale = get_option( 'WPLANG', $locale );
 
-		if ( false !== $db_locale ) {
-			$locale = $db_locale;
-		}
-
-		if ( empty( $locale ) || ! is_string( $locale ) ) {
-			$locale = 'en_US';
-		}
-
-		return $locale;
+		return ! empty( $locale ) && is_string( $locale ) ? $locale : 'en_US';
 	}
 
 	/**
