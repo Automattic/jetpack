@@ -1,7 +1,6 @@
 /**
  * External dependencies
  */
-import { getScriptData } from '@automattic/jetpack-script-data';
 import {
 	useStatsEdgeBotRequests,
 	type EdgeRequestSource,
@@ -14,20 +13,6 @@ import { useMemo } from 'react';
  * Internal dependencies
  */
 import type { PostHighlightsMetric, PostHighlightsMetricValue } from './metric';
-
-/** The dashboard tab the server publishes only where the AI and bot traffic surfaces are available. */
-const AI_SECTION = 'ai';
-
-/**
- * Whether the site and reader get the AI and bot traffic surfaces. Unlike `isDashboardSectionAvailable()`, a missing section list reads as no: these metrics count edge requests, which most sites do not have.
- *
- * @return Whether the AI section is published.
- */
-export function hasAiTraffic(): boolean {
-	const sections = getScriptData()?.premium_analytics?.sections;
-
-	return Array.isArray( sections ) && sections.includes( AI_SECTION );
-}
 
 /**
  * The post's edge requests from one source in the page's window.

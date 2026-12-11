@@ -25,10 +25,10 @@ const STATS_POST_RESPONSE = {
 	post: { comment_count: '8', permalink: 'https://example.com/2026/07/01/hello/' },
 };
 
-function setSections( sections?: string[] ) {
+function setSections( sections: string[] ) {
 	Object.defineProperty( window, 'JetpackScriptData', {
 		configurable: true,
-		value: sections ? { premium_analytics: { sections } } : {},
+		value: { premium_analytics: { sections } },
 	} );
 }
 
@@ -49,7 +49,6 @@ describe( 'Post highlights metrics', () => {
 			[ 'views', 'ai-bots', 'other-bots', 'likes', 'comments' ],
 		],
 		[ 'publishes no AI tab', [ 'traffic' ], [ 'views', 'likes', 'comments' ] ],
-		[ 'publishes no section list', undefined, [ 'views', 'likes', 'comments' ] ],
 	] )( 'offers the AI metrics only when the server %s', ( _, sections, expected ) => {
 		setSections( sections );
 
