@@ -269,7 +269,7 @@ class Schema_Settings {
 	/**
 	 * Normalize an image to its attachment ID, from the stored ID or the object the form sends back.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.16.0
 	 *
 	 * @param mixed $value Attachment ID, or an array with an `id`.
 	 * @return int Attachment ID, or 0 for none.

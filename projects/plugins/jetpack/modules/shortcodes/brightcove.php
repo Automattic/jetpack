@@ -82,7 +82,8 @@ class Jetpack_Brightcove_Shortcode {
 			$params = apply_filters( 'brightcove_dimensions', $params );
 			parse_str( $params, $parsed_atts );
 
-			return $parsed_atts;
+			// parse_str() can create nested arrays, but every Brightcove parameter is a string.
+			return array_filter( $parsed_atts, 'is_string' );
 		} else {
 			return $atts;
 		}
@@ -129,13 +130,20 @@ class Jetpack_Brightcove_Shortcode {
 			esc_attr( $atts_applied['video_id'] )
 		);
 
-		$output_html = sprintf(
-			'<iframe src="' . esc_url( $player_url ) . '" allowfullscreen webkitallowfullscreen mozallowfullscreen style="width: %spx; height: %spx;"></iframe>',
-			esc_attr( $atts_applied['width'] ),
-			esc_attr( $atts_applied['height'] )
-		);
+		// Only plain pixel numbers are used; other values leave the iframe at its default size.
+		$styles = array();
+		foreach ( array( 'width', 'height' ) as $dimension ) {
+			$value = is_scalar( $atts_applied[ $dimension ] ) ? trim( (string) $atts_applied[ $dimension ] ) : '';
+			if ( preg_match( '/^(\d+(\.\d+)?|\.\d+)\z/', $value ) ) {
+				$styles[] = $dimension . ': ' . $value . 'px;';
+			}
+		}
 
-		return $output_html;
+		return sprintf(
+			'<iframe src="%s" allowfullscreen webkitallowfullscreen mozallowfullscreen style="%s"></iframe>',
+			esc_url( $player_url ),
+			esc_attr( implode( ' ', $styles ) )
+		);
 	}
 
 	/**

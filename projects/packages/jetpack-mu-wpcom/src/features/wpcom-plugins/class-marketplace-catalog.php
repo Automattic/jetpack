@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Status\Host;
 
 /**
  * Reads the plugins WordPress.com sells and normalizes them into the array shape
@@ -712,6 +713,13 @@ class Marketplace_Catalog {
 		 */
 		if ( '' !== $back_url ) {
 			$url = add_query_arg( 'checkoutBackUrl', rawurlencode( $back_url ), $url );
+		}
+
+		// Left to itself, checkout returns a Simple site to wp-admin without showing its move to Atomic.
+		if ( ( new Host() )->is_wpcom_simple() ) {
+			$product   = (string) ( $card['wpcom_product_slug'] ?? $card['slug'] ?? '' );
+			$thank_you = add_query_arg( 'plugins', rawurlencode( $product ), '/marketplace/thank-you/' . rawurlencode( (string) $site_slug ) );
+			$url       = add_query_arg( 'redirect_to', rawurlencode( $thank_you ), $url );
 		}
 
 		// Jumps past the plan step, which a marketplace purchase does not have.

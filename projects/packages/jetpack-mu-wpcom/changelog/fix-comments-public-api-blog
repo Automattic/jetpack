@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Comments: Keep headings in P2 comments edited through the REST API.

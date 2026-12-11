@@ -77,7 +77,8 @@ function render( $attr, $content ) {
 			$content = deprecated_render_button_v1( $attr, $block_id, $classes, $url );
 		} else {
 			$content = str_replace( 'calendly-widget-id', esc_attr( $block_id ), $content );
-			$content = str_replace( $base_url, $url, $content );
+			// Escape both sides: the button prints esc_url() output, and add_query_arg() decodes query keys.
+			$content = str_replace( esc_url( $base_url ), esc_url( $url ), $content );
 		}
 
 		if ( ! $is_amp_request ) {

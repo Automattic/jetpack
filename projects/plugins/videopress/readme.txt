@@ -3,7 +3,7 @@ Contributors: automattic, retrofox, oskosk, thehenridev, renatoagds, lhkowalski,
 Tags: video, video-hosting, video-player, cdn, video-streaming
 Requires at least: 7.1
 Tested up to: 7.2
-Stable tag: 3.9
+Stable tag: 4.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -83,98 +83,44 @@ The file size limit is 5 GB. However, on slower networks, there is a chance the 
 4. Edit your video details, cover image, and privacy from your VideoPress library.
 
 == Changelog ==
-### 3.9 - 2026-11-30
+### 4.0 - 2026-12-10
 #### Added
-- Add a Playlists tab to the dashboard to create, edit, publish and delete your video playlists.
-- Add camera recording with selectable filters, animated controls, mirrored preview, and trim-and-cut editing before uploading from the dashboard and VideoPress block.
-- Channels: Add search for words spoken in videos, opening each result at the matching moment.
-- Connection: Note that moving a Jetpack plan is an additional step when transferring connection ownership, and link to the support doc on transferring a plan.
-- Connection: Show connection errors on the Connectors card, and keep showing the connection owner when their account connection breaks.
-- Dashboard: Show a notice on every tab while only logged-in users can play your videos.
-- Make the Trim & cut editor available in the video dashboard and block editor.
-- Site Health: Add Jetpack connection details to the Info tab and the copied site info report.
+- Connection: Tell administrators when the connection owner is no longer an administrator, and let them take over the connection where the site allows it.
 
 #### Changed
-- Connection: Ask for confirmation before disconnecting your user account, and offer to transfer ownership first when you own the connection.
-- Connection: Show a clear message when connecting the site to WordPress.com from the Connectors card fails, instead of WordPress.com's raw error text.
-- Connection: Show the terms of service line under the pricing table at the WordPress design system's text size.
-- Connection: Use one wording across My Jetpack and the Connectors screen for the consent notice shown before connecting, for Offline Mode, and for the ownership lock.
-- Connection: When disconnecting the site from the Connectors card, list the plugins that will stop working and link to help.
-- Dashboard: Load the Library page with fewer requests.
-- Dashboard: Load the media library only when uploading a thumbnail, so the dashboard loads less on each visit.
-- Dashboard: Show portrait videos in a tall player on the video details page instead of a small letterboxed one.
-- Dashboard: Switch the Library and Playlists between grid and table in one click.
-- Library: Always show the Upload to VideoPress button on local videos.
-- My Jetpack: Call the header's connection panel and its button "Jetpack Connection", without repeating it in the button's name during a connection error.
-- My Jetpack: Connect a WordPress.com account from feature cards that need one. Show feature states through switches or buttons instead of redundant Active or Inactive badges, and show host restrictions below descriptions. Leave features out of Available when their only action is an install you cannot make.
-- My Jetpack: Highlight expiring and expired plans in the account panel under your avatar, list them first with a renew link, and show other plans as active until their renewal date.
-- My Jetpack: Leave the recommendation to install or activate plugins included in a bundle plan out of the Jetpack menu notification badge.
-- My Jetpack: On sites with Jetpack Pro, replace "Purchase a plan" with "Upgrade to Complete", which goes straight to checkout.
-- My Jetpack: On the Features tab, keep a plugin's switch busy until its card is up to date after a failed change, or after any change on sites that also run Jetpack.
-- My Jetpack: Open supported Modules links in Features when Jetpack is active.
-- My Jetpack: Open the Jetpack Connection details on the Connectors screen from the header's Manage connection link.
-- My Jetpack: Remember whether you last picked the grid or the list layout on the Features tab, and open the tab in that layout next time.
-- My Jetpack: Remove the Features link from the footer, since the header already links to it.
-- My Jetpack: Return to the license screen after you connect your account from "Activate a license", and show the WordPress.com connection screen made for your site's plugins.
-- My Jetpack: Return to the page you were on after you connect your account or restore the connection from the header, and show the WordPress.com connection screen made for your site's plugins.
-- My Jetpack: Show the avatar and connection status control in the header by default, with access to connection and plan details.
-- My Jetpack: Show the Features page on sites in Offline Mode, without connecting to WordPress.com.
-- My Jetpack: Show the WordPress.com connection screen made for your site's plugins when you connect your account from a product card.
-- My Jetpack: Show the WordPress.com connection screen made for your site's plugins when you connect your account from the Features tab.
-- My Jetpack: Turn a module on once Install Jetpack or Activate Jetpack on its card finishes setup.
-- Overview: Make the date range picker keyboard-navigable with arrow keys.
-- Safe Mode: Show the Jetpack Safe Mode admin bar item while the choice is still pending, style it on the front end of the site too, and have it open My Jetpack from Jetpack pages that can't show the Safe Mode screen.
-- Show the error when connecting from the pricing table fails in a notice above the table, so it no longer pushes the paid plan's button out of line.
-- Style the Latest Videos Playlist search, sort and length controls to match the playlist and the theme.
+- Connection: Offer to transfer ownership when deleting the connection owner from the Users screen.
+- Dashboard: Switch between My Jetpack and the VideoPress dashboard without a page load.
+- General: Update minimum WordPress version to 7.1, tested up to 7.2.
+- My Jetpack: When deactivating features in bulk, name the plugins that were deactivated with them.
+- Update dependencies.
 - Update package dependencies.
-- Update the recommended Jetpack bundles in the plugin description.
-- Use the design system progress bar for the upload, processing and storage meters.
+- Video block: Explain why a video preview failed to load and make "Choose another video" return to the upload screen.
 
 #### Fixed
-- Activity Log: Show an empty date picker on the free plan, instead of a date range it does not apply.
-- Charts: Wait for a chart's size before drawing it, so charts and their legends no longer jump into place as a page loads.
-- Connection: Explain why connecting the site failed instead of showing a raw or generic error.
-- Connection: Fix the connect button staying busy after the connection to WordPress.com fails to start.
-- Connection: Fix the Safe Mode window in My Jetpack opening empty, with no choices.
-- Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode.
-- Connection: Keep the progress indicator on screen after clicking Restore Connection until the redirect to WordPress.com.
-- Connection: Let a second administrator fix a broken connection owner by connecting their own account, which makes them the new owner.
-- Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response.
-- Connection: Show connection owner names containing characters like & correctly.
-- Connection: Stop showing a connection error notice for a request signature mismatch, which reconnecting rarely fixes.
-- Dashboard: Center notifications at the bottom of the screen over the page content, not under the admin menu edge.
-- Dashboard: Show an error when a video details or privacy change is not saved, instead of reporting success.
-- Dashboard: Show one upgrade notice, with an option to activate an unused license, instead of two separate banners.
-- Dashboard: Tell an administrator whose own WordPress.com account is not connected that only their account is missing, instead of asking them to set up VideoPress.
-- Editor: Prevent timeline handles from jumping after releasing a drag outside the timeline.
-- Footer: Show the Features link to administrators only.
-- Format numbers in the site's full locale, so Traditional Chinese sites read 萬 instead of 万.
-- Keep the playhead in place when adjusting trim handles.
-- Keep the post from being saved or published while a video is still uploading in the VideoPress block, so the video is not lost.
-- Media Library: Fix bulk-deleting many videos timing out; deletion now shows progress and lists any item that could not be deleted.
-- My Jetpack: Announce the same connection status on the header's account button as in its panel, and read that status first when the panel opens from the keyboard.
-- My Jetpack: Bring the first Features results into view after changing the filter or search while scrolled down.
-- My Jetpack: Don't install a product's plugin when plugin installs are turned off or the user can't install plugins.
-- My Jetpack: Explain why a Jetpack Pro license can't be activated on a site.
-- My Jetpack: Fill checked checkboxes in the Features list with the selected filter's color, show their focus ring only for keyboard focus, and show one focus ring per control instead of two.
-- My Jetpack: Fix a fatal error when activating Jetpack VideoPress beside an older Jetpack plugin.
-- My Jetpack: Fix the Learn more, Manage and Connect buttons on recommendation cards, which did nothing.
-- My Jetpack: Fix the Overview showing a product's old status after a feature is switched on or off on the Features tab.
-- My Jetpack: Fix the Security and Growth filters on the Features tab showing no features.
-- My Jetpack: Keep the Help tab's cards inside their column on narrow screens.
-- My Jetpack: Return to the tab you came from with the back link on product upgrade screens.
-- My Jetpack: Show no paid plan price instead of $0 and NaN on upgrade pages with one price per plan, such as Stats, Backup, Social and VideoPress, when prices cannot be loaded.
-- My Jetpack: Show the correct product status and use the active plugin copy when turning products on or off with both stable and Beta or development copies installed.
-- My Jetpack: Show the manual-install notice and disable the install buttons on product pricing pages when the site cannot install plugins.
-- My Jetpack: Stop offering retired Security and Growth plans while preserving existing subscriptions.
-- My Jetpack: Stop showing $0.00 for paid plans on recommendation cards when prices cannot be loaded.
-- Play private videos placed in a site template on pages without a post, such as a 404 page.
-- Private videos: Apply the post's password check to video access.
-- Recording: Explain camera and microphone errors with steps to fix them, and retry once access is allowed.
-- Safe Mode: Show the WordPress.com address correctly instead of reversed after Safe Mode checks the connection again.
-- Safe Mode: Stop showing the Safe Mode screen to non-admins once an admin has chosen to stay in Safe Mode.
-- Stats: Fix incorrect video statistics on sites configured to use HTML query separators.
-- Stop the upgrade screen from briefly offering Jetpack Complete before Jetpack Pro.
-- Uploads: Report failures when an upload cannot be initialized.
-- Video block: Attach newly uploaded videos to the post or page being edited.
+- Activity Log: Fix a loop that could flood the database with writes when the Activity Log is first switched on.
+- Activity Log: On the free plan, explain why search, filters and the date picker are locked.
+- Caption manager: Show a video's caption tracks only to people who can edit that video.
+- Channel: Show a video's transcript only to people who may watch the video.
+- Channel: Show no title, description or poster for private or 17+ videos, and none for videos from other sites.
+- Connection: Keep the site's https URLs when they are reported to WordPress.com during command-line cron or WP-CLI runs.
+- Connection: Say a firewall or security plugin may be blocking the connect request when it answers with its own page, instead of suggesting to deactivate plugins.
+- Dashboard: Open a video or playlist page only when its link holds a valid ID, and show the not-found page otherwise.
+- Media Library: Match each video only to the attachment that stores its exact VideoPress ID, and keep users from changing that ID through custom fields.
+- My Jetpack: Fix oversized text and buttons in notices.
+- My Jetpack: Give each purchase page a heading for screen readers.
+- My Jetpack: Give the connection screen a heading for screen readers.
+- My Jetpack: Keep the purchase buttons in line on the VideoPress upgrade page when prices cannot be loaded.
+- My Jetpack: Turn VideoPress off from its switch while the Jetpack plugin is also active.
+- Newsletter emails: Show a link to the post instead of a video's poster or thumbnail for a Video block whose video is private, rated 17+ or no longer served.
+- Overview: Fix a chart crash when its data changes while a tooltip is open.
+- Playlist: Only load VideoPress player addresses into the playlist player.
+- Playlists: Leave playlists from password-protected, subscriber-only and paywalled posts out of the site playlist list, while keeping them in the dashboard for their editors.
+- Pricing table: Line up the last feature row's name with its values.
+- Private videos: Apply a Paid Content block's plans to videos a Latest Videos Playlist inside it shows.
+- Private videos: Only let a post authorize the videos shown on its own page.
+- Safe Mode: Check again whether the site still needs Safe Mode when an admin reopens it from the admin bar, and don't treat a later Safe Mode as already confirmed after an earlier one ended.
+- Safe Mode: Don't end Safe Mode during a WP-CLI run that can't tell the site's address, on sites that build their address from the requested host name.
+- Subtitles: Send a private video's playback token only with requests for its own subtitle and chapter files, and offer Edit and Download once its track list has loaded.
+- Video block: Send poster, track and video detail requests only for a valid VideoPress ID.
+- Video block: Wait for a video's details to load before they can be edited, and save only the details changed in the block settings.
 

@@ -7,7 +7,7 @@ export interface DashboardFrame {
 }
 
 const POSITION = /:(\d+):(\d+)$/;
-const FRAME_LINE = /^\s*at\s|^[^:]*@/;
+export const FRAME_LINE = /^\s*at\s|^[^:]*@/;
 const WIDGET_PATH = /\/widgets\/([^/]+)\//;
 const QUERY_OR_HASH = /[?#]/;
 const URL_START = /[\s(@]/;

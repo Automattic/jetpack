@@ -762,7 +762,7 @@ class Jetpack_Memberships {
 		// The block's name constant isn't loaded everywhere this runs, hence the literal.
 		if (
 			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $post_access_level
-			&& has_block( 'jetpack/paywall', $post_id )
+			&& self::post_has_block( 'jetpack/paywall', $post_id )
 		) {
 			$post_access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS;
 		}
@@ -770,6 +770,86 @@ class Jetpack_Memberships {
 		self::$post_access_level_cache[ $cache_key ] = $post_access_level;
 
 		return $post_access_level;
+	}
+
+	/**
+	 * Whether a post contains a block, including inside the synced patterns it renders.
+	 *
+	 * Core's has_block() doesn't follow `core/block` references, so on its own it misses a Paywall saved in a pattern.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string           $block_name Full block name, e.g. `jetpack/paywall`.
+	 * @param WP_Post|int|null $post       Post, post ID, or null for the global post.
+	 * @return bool
+	 */
+	public static function post_has_block( $block_name, $post = null ) {
+		$post = get_post( $post );
+		if ( ! $post instanceof WP_Post ) {
+			return false;
+		}
+		return self::content_has_block( $block_name, $post->post_content );
+	}
+
+	/**
+	 * Whether block markup contains a block, including inside the synced patterns it references.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $block_name Full block name, e.g. `jetpack/paywall`.
+	 * @param string $content    Block markup.
+	 * @param array  $visited    Pattern IDs already searched, keyed by ID, so reference loops end.
+	 * @return bool
+	 */
+	public static function content_has_block( $block_name, $content, &$visited = array() ) {
+		if ( has_block( $block_name, $content ) ) {
+			return true;
+		}
+		if ( ! has_block( 'core/block', $content ) ) {
+			return false;
+		}
+
+		return self::blocks_have_block( $block_name, parse_blocks( $content ), $visited );
+	}
+
+	/**
+	 * Whether parsed blocks contain a block, including inside the synced patterns they reference.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $block_name Full block name, e.g. `jetpack/paywall`.
+	 * @param array  $blocks     Parsed blocks.
+	 * @param array  $visited    Pattern IDs already searched, keyed by ID, so reference loops end.
+	 * @return bool
+	 */
+	public static function blocks_have_block( $block_name, $blocks, &$visited = array() ) {
+		foreach ( $blocks as $block ) {
+			if ( $block_name === $block['blockName'] ) {
+				return true;
+			}
+
+			if ( 'core/block' === $block['blockName'] && ! empty( $block['attrs']['ref'] ) ) {
+				$ref = (int) $block['attrs']['ref'];
+				if ( ! isset( $visited[ $ref ] ) ) {
+					$visited[ $ref ] = true;
+
+					$pattern = get_post( $ref );
+					if (
+						$pattern instanceof WP_Post
+						&& 'wp_block' === $pattern->post_type
+						&& self::content_has_block( $block_name, $pattern->post_content, $visited )
+					) {
+						return true;
+					}
+				}
+			}
+
+			if ( ! empty( $block['innerBlocks'] ) && self::blocks_have_block( $block_name, $block['innerBlocks'], $visited ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

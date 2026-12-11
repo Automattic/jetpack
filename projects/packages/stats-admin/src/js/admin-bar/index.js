@@ -137,14 +137,14 @@ function drawBars( el, values ) {
 }
 
 /**
- * Fetch stats and fill in the sparkline and the hover panel.
+ * Fill in the sparkline and the hover panel from the visits the host supplied, or fetch them.
  */
 function init() {
 	const chartEl = document.getElementById( 'jetpack-stats-admin-bar-chart' );
 	const panelEl = document.getElementById( 'jetpack-stats-admin-bar-panel' );
-	const { restUrl, nonce, days } = window.jetpackStatsAdminBar ?? {};
+	const { restUrl, nonce, days, visits } = window.jetpackStatsAdminBar ?? {};
 
-	if ( ! chartEl || ! panelEl || ! restUrl ) {
+	if ( ! chartEl || ! panelEl ) {
 		return;
 	}
 
@@ -153,7 +153,16 @@ function init() {
 	linkEl.setAttribute( 'aria-haspopup', 'true' );
 	linkEl.setAttribute( 'aria-expanded', 'false' );
 
-	fetchVisits( restUrl, nonce, days )
+	const loadVisits = () => {
+		if ( visits ) {
+			return Promise.resolve( visits );
+		}
+		return restUrl
+			? fetchVisits( restUrl, nonce, days )
+			: Promise.reject( new Error( 'The host supplied no valid visits.' ) );
+	};
+
+	loadVisits()
 		.then( ( { views, visitors } ) => {
 			// Shortened like Stats does: 999, then 1K, 1.2K, 13.8M.
 			const formatCompact = numberFormatter( { notation: 'compact', maximumFractionDigits: 1 } );

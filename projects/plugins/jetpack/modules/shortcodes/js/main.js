@@ -1,5 +1,50 @@
 ( function ( $ ) {
+	/**
+	 * Limit a presentation to the steps on the page.
+	 *
+	 * @param {null}   nil       - Unused.
+	 * @param {object} eventData - jmpress event data.
+	 */
+	function beforeInit( nil, eventData ) {
+		eventData.settings[ 'ajax:loadStep' ] = [];
+	}
+
+	/**
+	 * Prepare a step's settings. jmpress runs this after reading them and before using them.
+	 *
+	 * @param {object} step      - jQuery object for the step.
+	 * @param {object} eventData - jmpress event data.
+	 */
+	function initStep( step, eventData ) {
+		var stepData = eventData.stepData,
+			steps = $( this ).find( eventData.settings.stepSelector );
+
+		stepData.src = false;
+
+		// Use the matching steps instead of the selector, so only steps can be selected.
+		[ 'delegate', 'next', 'prev' ].forEach( function ( name ) {
+			var selector = stepData[ name ];
+
+			delete stepData[ name ];
+
+			if ( selector && typeof selector === 'string' ) {
+				try {
+					stepData[ name ] = steps.filter( selector );
+				} catch {
+					// Not a valid selector, so use the default order.
+				}
+			}
+		} );
+
+		// jmpress keeps its own data under substepsData, and jQuery may have cached these attributes already.
+		$( step ).removeAttr( 'data-substeps-data' ).removeData( 'substepsData' );
+		$( step ).find( '[data-jmpress*="<"]' ).removeAttr( 'data-jmpress' );
+		$( step ).find( '[data-jmpress]' ).removeData( 'jmpress' );
+	}
+
 	var jmpressOpts = {
+		beforeInit: beforeInit,
+		initStep: initStep,
 		fullscreen: false,
 		hash: { use: false },
 		mouse: { clickSelects: false },
@@ -114,6 +159,13 @@
 		$( window ).on( 'keydown', function ( event ) {
 			if ( event.which === 27 ) {
 				_self.setFullscreen( false );
+			}
+		} );
+
+		// Name id-less steps in jmpress's order before it starts, so initStep's selectors can find them.
+		_self.slideshow.find( jmpressOpts.stepSelector ).each( function ( idx ) {
+			if ( ! $( this ).attr( 'id' ) ) {
+				$( this ).attr( 'id', 'step-' + ( idx + 1 ) );
 			}
 		} );
 

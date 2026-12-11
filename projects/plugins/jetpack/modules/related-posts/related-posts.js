@@ -80,9 +80,9 @@
 		},
 
 		cleanHtml: function ( str ) {
-			var div = document.createElement( 'div' );
-			div.innerHTML = str;
-			return div.textContent || div.innerText || '';
+			// Parse in an inert document: innerHTML on an element of this page would load images and run their handlers.
+			var doc = new DOMParser().parseFromString( str, 'text/html' );
+			return doc.body.textContent || '';
 		},
 
 		generateMinimalDiv: function ( posts, options ) {

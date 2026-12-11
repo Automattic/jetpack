@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Reset the block after its payment button is deleted, so saving the post keeps the button deleted. Empty blocks and paste-code buttons are skipped quietly on save.

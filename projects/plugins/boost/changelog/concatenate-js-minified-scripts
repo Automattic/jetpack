@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Concatenate JS: Fix script errors that could stop features from loading, such as the WooCommerce Checkout block.

@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Connection screen: Show an error with a retry when the plan check fails, instead of redirecting to checkout.

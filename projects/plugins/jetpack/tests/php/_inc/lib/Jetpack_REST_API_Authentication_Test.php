@@ -165,29 +165,9 @@ class Jetpack_REST_API_Authentication_Test extends Jetpack_REST_TestCase {
 		$_GET['timestamp'] = (string) time();
 		$_GET['nonce']     = 'testing123';
 		$_GET['body-hash'] = '';
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$_GET['token'],
-						$_GET['timestamp'],
-						$_GET['nonce'],
-						$_GET['body-hash'],
-						'GET',
-						'example.org',
-						'80',
-						'/jetpack/v4/module/protect',
-						'qstest=yep',
-					)
-				) . "\n",
-				'secret',
-				true
-			)
-		);
-		$this->request     = new WP_REST_Request( 'GET', '/jetpack/v4/module/protect' );
-		$response          = $this->server->dispatch( $this->request );
+		$this->sign_request( 'GET', '/jetpack/v4/module/protect', 'secret' );
+		$this->request = new WP_REST_Request( 'GET', '/jetpack/v4/module/protect' );
+		$response      = $this->server->dispatch( $this->request );
 		$this->assertEquals( 200, $response->get_status() );
 		$data = $response->get_data();
 		$this->assertEquals( 'Login protection', $data['name'] );
@@ -210,27 +190,7 @@ class Jetpack_REST_API_Authentication_Test extends Jetpack_REST_TestCase {
 		$_GET['timestamp'] = $timestamp;
 		$_GET['nonce']     = $nonce;
 		$_GET['body-hash'] = $body_hash;
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$token,
-						$timestamp,
-						$nonce,
-						$body_hash,
-						'GET',
-						'example.org',
-						'80',
-						'/jetpack/v4/purchase-token',
-						'qstest=yep',
-					)
-				) . "\n",
-				'secret_blog',
-				true
-			)
-		);
+		$this->sign_request( 'GET', '/jetpack/v4/purchase-token', 'secret_blog' );
 
 		$this->request = new WP_REST_Request( 'GET', '/jetpack/v4/purchase-token' );
 		$response      = $this->server->dispatch( $this->request );
@@ -261,29 +221,9 @@ class Jetpack_REST_API_Authentication_Test extends Jetpack_REST_TestCase {
 		$_GET['timestamp'] = $timestamp;
 		$_GET['nonce']     = $nonce;
 		$_GET['body-hash'] = $body_hash;
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$token,
-						$timestamp,
-						$nonce,
-						$body_hash,
-						'GET',
-						'example.org',
-						'80',
-						'/jetpack/v4/features/available',
-						'qstest=yep',
-					)
-				) . "\n",
-				'secret_blog',
-				true
-			)
-		);
-		$this->request     = new WP_REST_Request( 'GET', '/jetpack/v4/features/available' );
-		$response          = $this->server->dispatch( $this->request );
+		$this->sign_request( 'GET', '/jetpack/v4/features/available', 'secret_blog' );
+		$this->request = new WP_REST_Request( 'GET', '/jetpack/v4/features/available' );
+		$response      = $this->server->dispatch( $this->request );
 		$this->assertEquals( 200, $response->get_status() );
 	}
 
@@ -305,29 +245,9 @@ class Jetpack_REST_API_Authentication_Test extends Jetpack_REST_TestCase {
 		$_GET['timestamp'] = $timestamp;
 		$_GET['nonce']     = $nonce;
 		$_GET['body-hash'] = $body_hash;
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$token,
-						$timestamp,
-						$nonce,
-						$body_hash,
-						'GET',
-						'example.org',
-						'80',
-						'/jetpack/v4/features/enabled',
-						'qstest=yep',
-					)
-				) . "\n",
-				'secret_blog',
-				true
-			)
-		);
-		$this->request     = new WP_REST_Request( 'GET', '/jetpack/v4/features/enabled' );
-		$response          = $this->server->dispatch( $this->request );
+		$this->sign_request( 'GET', '/jetpack/v4/features/enabled', 'secret_blog' );
+		$this->request = new WP_REST_Request( 'GET', '/jetpack/v4/features/enabled' );
+		$response      = $this->server->dispatch( $this->request );
 		$this->assertEquals( 200, $response->get_status() );
 	}
 
@@ -358,28 +278,8 @@ class Jetpack_REST_API_Authentication_Test extends Jetpack_REST_TestCase {
 		$_GET['timestamp'] = (string) time();
 		$_GET['nonce']     = 'testing123';
 		$_GET['body-hash'] = 'abc';
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$_GET['token'],
-						$_GET['timestamp'],
-						$_GET['nonce'],
-						Jetpack::connection()->sha1_base64( '{"modules":[]}' ),
-						'GET',
-						'example.org',
-						'80',
-						'/jetpack/v4/module/protect',
-						'qstest=yep',
-					)
-				) . "\n",
-				'secret',
-				true
-			)
-		);
-		$this->request     = new WP_REST_Request( 'POST', '/jetpack/v4/module/all/active' );
+		$this->sign_request( 'GET', '/jetpack/v4/module/protect', 'secret' );
+		$this->request = new WP_REST_Request( 'POST', '/jetpack/v4/module/all/active' );
 		$this->request->set_header( 'Content-Type', 'application/json' );
 		$this->request->set_body( '{"modules":[]}' );
 		$response = $this->server->dispatch( $this->request );
@@ -401,27 +301,7 @@ class Jetpack_REST_API_Authentication_Test extends Jetpack_REST_TestCase {
 		$_GET['timestamp'] = (string) time();
 		$_GET['nonce']     = 'testing123';
 		$_GET['body-hash'] = Jetpack::connection()->sha1_base64( $body );
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$_GET['token'],
-						$_GET['timestamp'],
-						$_GET['nonce'],
-						$_GET['body-hash'],
-						'POST',
-						'example.org',
-						'80',
-						'/jetpack/v4/module/all/active',
-						'qstest=yep',
-					)
-				) . "\n",
-				'secret',
-				true
-			)
-		);
+		$this->sign_request( 'POST', '/jetpack/v4/module/all/active', 'secret' );
 
 		$this->request = new WP_REST_Request( 'POST', '/jetpack/v4/module/all/active' );
 		$this->request->set_header( 'Content-Type', $_SERVER['HTTP_CONTENT_TYPE'] );
@@ -450,27 +330,7 @@ class Jetpack_REST_API_Authentication_Test extends Jetpack_REST_TestCase {
 		$_GET['timestamp'] = (string) time();
 		$_GET['nonce']     = 'testing123';
 		$_GET['body-hash'] = Jetpack::connection()->sha1_base64( $body );
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$_GET['token'],
-						$_GET['timestamp'],
-						$_GET['nonce'],
-						$_GET['body-hash'],
-						'POST',
-						'example.org',
-						'80',
-						'/jetpack/v4/module/all/active',
-						'qstest=yep',
-					)
-				) . "\n",
-				'secret',
-				true
-			)
-		);
+		$this->sign_request( 'POST', '/jetpack/v4/module/all/active', 'secret' );
 
 		$this->request = new WP_REST_Request( 'POST', '/jetpack/v4/module/all/active' );
 		$this->request->set_header( 'Content-Type', $_SERVER['HTTP_CONTENT_TYPE'] );
@@ -509,27 +369,7 @@ class Jetpack_REST_API_Authentication_Test extends Jetpack_REST_TestCase {
 		$_GET['timestamp'] = (string) time();
 		$_GET['nonce']     = 'testing123';
 		$_GET['body-hash'] = Jetpack::connection()->sha1_base64( $body );
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$_GET['token'],
-						$_GET['timestamp'],
-						$_GET['nonce'],
-						$_GET['body-hash'],
-						'POST',
-						'example.org',
-						'80',
-						'/jetpack/v4/module/all/active',
-						'qstest=yep',
-					)
-				) . "\n",
-				'secret',
-				true
-			)
-		);
+		$this->sign_request( 'POST', '/jetpack/v4/module/all/active', 'secret' );
 
 		$this->request = new WP_REST_Request( 'POST', '/jetpack/v4/module/all/active' );
 		$this->request->set_header( 'Content-Type', $_SERVER['HTTP_CONTENT_TYPE'] );
@@ -564,6 +404,31 @@ class Jetpack_REST_API_Authentication_Test extends Jetpack_REST_TestCase {
 	}
 
 	/**
+	 * Gets the query string the test request arrives with, auth parameters included.
+	 *
+	 * @param bool $with_signature Whether to include the signature parameter.
+	 * @return string
+	 */
+	private function get_query_string( $with_signature = true ) {
+		$query = $with_signature ? $_GET : array_diff_key( $_GET, array( 'signature' => true ) );
+		return http_build_query( array( 'qstest' => 'yep' ) + $query );
+	}
+
+	/**
+	 * Signs the test request the way WordPress.com does.
+	 *
+	 * @param string $method HTTP method to sign.
+	 * @param string $route  REST route the request arrives at.
+	 * @param string $secret Token secret.
+	 */
+	private function sign_request( $method, $route, $secret ) {
+		$signer = new Jetpack_Signature( strtok( $_GET['token'], ':' ) . '.' . $secret, 0 );
+		// The body hash is signed as given; a placeholder body only stops sign_request() rejecting it.
+		$body              = '' === $_GET['body-hash'] ? null : 'unchecked';
+		$_GET['signature'] = $signer->sign_request( $_GET['token'], (int) $_GET['timestamp'], $_GET['nonce'], $_GET['body-hash'], $method, "http://example.org{$route}?" . $this->get_query_string( false ), $body, false );
+	}
+
+	/**
 	 * Ensures that these tests pass through Jetpack::wp_rest_authenticate,
 	 * because WP_REST_Server::dispatch doesn't call any auth logic (in a real
 	 * request, this would all happen earlier).
@@ -576,7 +441,7 @@ class Jetpack_REST_API_Authentication_Test extends Jetpack_REST_TestCase {
 		$GLOBALS['HTTP_RAW_POST_DATA'] = $this->request->get_body();
 		// Set host and URL for Jetpack_Signature::sign_current_request
 		$_SERVER['HTTP_HOST']      = 'example.org';
-		$_SERVER['REQUEST_URI']    = $this->request->get_route() . '?qstest=yep';
+		$_SERVER['REQUEST_URI']    = $this->request->get_route() . '?' . $this->get_query_string();
 		$_SERVER['REQUEST_METHOD'] = $this->request->get_method();
 		$user_id                   = apply_filters( 'determine_current_user', false );
 		if ( $user_id ) {

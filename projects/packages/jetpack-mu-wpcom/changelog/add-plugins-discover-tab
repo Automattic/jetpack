@@ -1,4 +1,0 @@
-Significance: minor
-Type: added
-
-Plugins: Add a Discover tab to the Add Plugins screen, laid out like the WordPress.com plugin browser. The Marketplace tab is renamed Premium, and sites whose plan can't install plugins see an upgrade banner on every tab.

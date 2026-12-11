@@ -39,12 +39,13 @@ class Marketplace_Products_Updater {
 		foreach ( $updates as $remote_plugin_info ) {
 			$filename = self::build_plugin_path( $remote_plugin_info['slug'] );
 
-			$local_plugin_info = self::get_local_plugin_data( $filename );
-
-			// Do not attempt to append update if plugin info not found. Maybe plugin does not exists on the site.
-			if ( is_wp_error( $local_plugin_info ) ) {
+			// WordPress.com also lists products the plan includes and the site has not installed. For a missing
+			// file, get_plugin_data() answers with an empty version, which reads as older than any update.
+			if ( ! file_exists( WP_PLUGIN_DIR . '/' . $filename ) ) {
 				continue;
 			}
+
+			$local_plugin_info = self::get_local_plugin_data( $filename );
 
 			$update = (object) array(
 				'slug'        => $remote_plugin_info['slug'],

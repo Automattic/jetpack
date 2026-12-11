@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 /**
- * Copies every WebP/PNG under `_inc/` into `build/images/`, preserving the path
- * relative to `_inc/` so `assetUrl()` can address them predictably.
+ * Copies WebP/PNG into `build/images/`, preserving paths relative to `_inc/`.
  *
- * wp-build's esbuild pipeline has no image loader, and webpack's own output is
- * content-hashed to names the wp-build stage cannot predict.
+ * wp-build inlines SVG imports but has no raster loader; webpack emits hashed
+ * names that `assetUrl()` cannot predict.
  */
 import { cp, glob, mkdir } from 'node:fs/promises';
 import path from 'node:path';

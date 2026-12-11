@@ -9,7 +9,7 @@ export default [
 			// The public path goes first, so it is set before anything loads a chunk.
 			onboarding: [ './_inc/public-path.ts', './_inc/onboarding.jsx' ],
 			'async-notification-bubble': './_inc/utils/async-notification-bubble.ts',
-			'header-controls': './_inc/header-controls-script.tsx',
+			'header-controls': [ './_inc/public-path.ts', './_inc/header-controls-script.tsx' ],
 		},
 		mode: jetpackWebpackConfig.mode,
 		devtool: jetpackWebpackConfig.devtool,

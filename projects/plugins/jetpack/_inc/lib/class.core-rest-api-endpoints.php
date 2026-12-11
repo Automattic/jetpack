@@ -926,7 +926,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 			array(
 				'user_id'    => get_current_user_id(),
 				'service'    => $request['service'],
-				'keyring_id' => $params['keyring_id'],
+				'keyring_id' => $params['keyring_id'] ?? null,
 			)
 		);
 
@@ -1752,7 +1752,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 					)
 				),
 				'type'              => 'boolean',
-				'default'           => 0,
+				'default'           => 1,
 				'validate_callback' => __CLASS__ . '::validate_boolean',
 				'jp_group'          => 'carousel',
 			),

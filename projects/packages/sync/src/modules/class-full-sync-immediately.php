@@ -376,7 +376,22 @@ class Full_Sync_Immediately extends Module {
 	 * @access public
 	 */
 	public function send() {
+		// Flagged like the Sender's sends, so readers that hide content from visitors read everything.
+		$was_syncing = Settings::$is_syncing;
+		Settings::set_is_syncing( true );
+		try {
+			return $this->send_remaining_modules();
+		} finally {
+			Settings::set_is_syncing( $was_syncing );
+		}
+	}
 
+	/**
+	 * Send the next items of the modules that haven't finished.
+	 *
+	 * @return bool
+	 */
+	private function send_remaining_modules() {
 		if ( ! $this->maybe_send_cancelled_action() ) {
 			return false;
 		}

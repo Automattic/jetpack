@@ -82,6 +82,14 @@ describe( 'resolvePoster', () => {
 		await expect( resolvePoster( 'abcDEF12' ) ).resolves.toBe( 'https://example.com/p.jpg' );
 	} );
 
+	it.each( [ '..', '../../sites/1/posts' ] )(
+		'requests no video info for the invalid GUID %p',
+		async guid => {
+			await expect( resolvePoster( guid ) ).resolves.toBeNull();
+			expect( global.fetch ).not.toHaveBeenCalled();
+		}
+	);
+
 	it( 'shares one lookup between facades of the same video', async () => {
 		global.fetch.mockResolvedValue( response( { poster: 'https://example.com/p.jpg' } ) );
 
