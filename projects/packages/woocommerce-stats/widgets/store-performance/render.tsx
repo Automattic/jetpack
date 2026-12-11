@@ -20,7 +20,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 /**
  * Internal dependencies
  */
-import { describePlanRefusal, isPlanRequiredError } from '../../src/reports/utils/plan-refusal';
 import styles from './store-performance.module.css';
 import { useStorePerformanceMetrics } from './use-store-performance-metrics';
 import type { StorePerformanceAttributes } from './widget';
@@ -50,9 +49,6 @@ type MetricReportState = Omit< StorePerformanceReport, 'primary' | 'comparison' 
 	comparison: unknown;
 };
 
-const isRestrictedByPlan = ( report: MetricReportState ) =>
-	report.isError && isPlanRequiredError( report.error );
-
 type MetricReportProps = {
 	metric: StorePerformanceMetric;
 	params: ReportParams;
@@ -80,6 +76,7 @@ function MetricReport( { metric, params, onChange }: MetricReportProps ) {
 		error,
 		hasData,
 		refetch,
+		message,
 	} = report;
 	const primary = report.primary.data;
 	const comparison = report.comparison.data;
@@ -97,6 +94,7 @@ function MetricReport( { metric, params, onChange }: MetricReportProps ) {
 			error,
 			hasData,
 			refetch,
+			message,
 		} ),
 		[
 			primary,
@@ -110,6 +108,7 @@ function MetricReport( { metric, params, onChange }: MetricReportProps ) {
 			error,
 			hasData,
 			refetch,
+			message,
 		]
 	);
 
@@ -183,7 +182,7 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 					return [];
 				}
 
-				if ( isRestrictedByPlan( report ) ) {
+				if ( report.message ) {
 					return [
 						{
 							key: metric.id,
@@ -191,15 +190,7 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 							description: metric.description,
 							value: null,
 							current: [],
-							message: {
-								icon: 'jpa/lock',
-								description: describePlanRefusal( report.error ),
-								// Leads nowhere for now: the upgrade URL has no source yet.
-								action: {
-									label: __( 'Upgrade', 'jetpack-woocommerce-stats-pkg' ),
-									onClick: () => {},
-								},
-							},
+							message: report.message,
 						},
 					];
 				}
@@ -227,9 +218,9 @@ function StorePerformance( { hiddenMetricIds, chartType }: StorePerformanceProps
 	);
 
 	// A failed report shows its error beside the others' charts only once it has nothing to show.
-	// One the plan refused is no failure: its metric stays, restricted.
+	// One that carries a message is no failure: its metric stays, with the message.
 	const failedReports = reportList.filter(
-		report => report.isError && ! report.hasData && ! isRestrictedByPlan( report )
+		report => report.isError && ! report.hasData && ! report.message
 	);
 	// Retry re-runs every report, not only the failed one.
 	const refetch = useCallback(

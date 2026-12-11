@@ -3,6 +3,10 @@
  */
 import { dateI18n, getSettings } from '@wordpress/date';
 import { __, sprintf } from '@wordpress/i18n';
+/**
+ * Internal dependencies
+ */
+import type { ReportMessage } from './types';
 
 const PLAN_REQUIRED_CODE = 'jetpack_stats_requires_plan';
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -11,23 +15,13 @@ const isRecord = ( value: unknown ): value is Record< string, unknown > =>
 	typeof value === 'object' && value !== null;
 
 /**
- * Whether a report failed because the site's plan does not cover what it asked for.
- *
- * @param error - The error a report request threw.
- * @return Whether the plan refused the request.
- */
-export function isPlanRequiredError( error: unknown ): boolean {
-	return isRecord( error ) && error.code === PLAN_REQUIRED_CODE;
-}
-
-/**
  * What to tell the reader about a report their plan refused.
  *
  * @param error - The refusal, which names the first day the plan covers when a date is the limit.
  * @return The copy.
  */
-export function describePlanRefusal( error: unknown ): string {
-	const data = isRecord( error ) && isRecord( error.data ) ? error.data : {};
+function describePlanRefusal( error: Record< string, unknown > ): string {
+	const data = isRecord( error.data ) ? error.data : {};
 	const earliestDate = data.earliest_date;
 
 	if ( typeof earliestDate !== 'string' || ! DAY_PATTERN.test( earliestDate ) ) {
@@ -48,4 +42,28 @@ export function describePlanRefusal( error: unknown ): string {
 		),
 		day
 	);
+}
+
+/**
+ * What a report the site's plan refused shows in place of its data.
+ *
+ * @param error - The error a report request threw.
+ * @return The message, or `undefined` when the plan did not refuse the request.
+ */
+export function planRefusalMessage( error: unknown ): ReportMessage | undefined {
+	if ( ! isRecord( error ) || error.code !== PLAN_REQUIRED_CODE ) {
+		return undefined;
+	}
+
+	return {
+		icon: 'jpa/lock',
+		title: __( 'Locked', 'jetpack-woocommerce-stats-pkg' ),
+		badge: __( 'Unlock', 'jetpack-woocommerce-stats-pkg' ),
+		description: describePlanRefusal( error ),
+		// Leads nowhere for now: the upgrade URL has no source yet.
+		action: {
+			label: __( 'Upgrade', 'jetpack-woocommerce-stats-pkg' ),
+			onClick: () => {},
+		},
+	};
 }

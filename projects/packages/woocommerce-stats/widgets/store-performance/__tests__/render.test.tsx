@@ -132,17 +132,16 @@ it( 'keeps Retry when an outdated schema fails beside a report that can recover'
 	} );
 } );
 
-it( 'restricts the metric the plan refuses beside the charts of the others', () => {
+it( 'keeps the metric whose failed report carries a message beside the charts of the others', () => {
+	const message = { icon: 'jpa/lock', description: 'Not on this site.' };
 	mockMetrics = [ METRIC, VISITORS_METRIC ];
 	mockVisitorsReport = {
 		...REPORT,
 		primary: { data: undefined },
 		isError: true,
 		hasData: false,
-		error: {
-			code: 'jetpack_stats_requires_plan',
-			data: { status: 403, feature: 'history', earliest_date: '2026-11-11' },
-		},
+		error: { status: 403 },
+		message,
 	};
 
 	render( <StorePerformanceRender attributes={ {} } /> );
@@ -153,15 +152,6 @@ it( 'restricts the metric the plan refuses beside the charts of the others', () 
 	const chartCalls = mockMetricTabsChart.mock.calls;
 	expect( chartCalls[ chartCalls.length - 1 ][ 0 ].metrics ).toEqual( [
 		expect.objectContaining( { key: 'orders', value: 1 } ),
-		expect.objectContaining( {
-			key: 'visitors',
-			value: null,
-			message: {
-				icon: 'jpa/lock',
-				description:
-					'Your plan includes this data from November 11, 2026. Upgrade to unlock your full history.',
-				action: { label: 'Upgrade', onClick: expect.any( Function ) },
-			},
-		} ),
+		expect.objectContaining( { key: 'visitors', value: null, message } ),
 	] );
 } );
