@@ -38,6 +38,7 @@ const DEFAULT_FONTSIZE_VALUE      = '16px';
 const DEFAULT_PADDING_VALUE       = 15;
 const DEFAULT_SPACING_VALUE       = 10;
 const DEFAULT_BUTTON_WIDTH        = 'auto';
+const PAYWALL_BYPASS_QUERY_ARG    = 'jetpack_paywall_bypass';
 
 /**
  * Registers the block for use in Gutenberg
@@ -1135,6 +1136,131 @@ function render_email( $block_content, array $parsed_block, $rendering_context )
 }
 
 /**
+ * Whether the current user can bypass the paywall for the given post.
+ *
+ * @since $$next-version$$
+ *
+ * @param int|null $post_id Post ID to check. Defaults to the current loop post.
+ *
+ * @return bool
+ */
+function can_current_user_bypass_paywall( $post_id = null ): bool {
+	$post_id = null === $post_id ? (int) get_the_ID() : (int) $post_id;
+	if ( $post_id <= 0 || ! is_user_logged_in() || \Automattic\Jetpack\Extensions\Premium_Content\is_rendering_for_activitypub() ) {
+		return false;
+	}
+
+	return current_user_can( 'edit_post', $post_id );
+}
+
+/**
+ * Whether the current request is a singular front-end view of the given post suitable for the author paywall preview.
+ *
+ * @since $$next-version$$
+ *
+ * @param int|null $post_id Post ID to check. Defaults to the current loop post.
+ *
+ * @return bool
+ */
+function is_author_paywall_preview_context( $post_id = null ): bool {
+	$post_id = null === $post_id ? (int) get_the_ID() : (int) $post_id;
+
+	return Request::is_frontend( false )
+		&& ! wp_doing_cron()
+		&& ! Constants::is_true( 'WPCOM_JOBS' )
+		&& ! Constants::is_true( 'WPCOM_SENDING_POST_TO_SUBSCRIBERS' )
+		&& ! doing_filter( 'get_the_excerpt' )
+		&& is_singular()
+		&& $post_id > 0
+		&& $post_id === (int) get_queried_object_id();
+}
+
+/**
+ * Whether the current request asks to bypass the author paywall preview.
+ *
+ * @since $$next-version$$
+ *
+ * @return bool
+ */
+function is_author_paywall_bypass_requested(): bool {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view toggle; edit_post capability is enforced separately.
+	return isset( $_GET[ PAYWALL_BYPASS_QUERY_ARG ] ) && '1' === $_GET[ PAYWALL_BYPASS_QUERY_ARG ];
+}
+
+/**
+ * Whether to show the paywall preview with an author bypass link for the current request.
+ *
+ * @since $$next-version$$
+ *
+ * @param int|null $post_id Post ID to check. Defaults to the current loop post.
+ *
+ * @return bool
+ */
+function should_show_author_paywall_preview( $post_id = null ): bool {
+	return ! is_author_paywall_bypass_requested()
+		&& is_author_paywall_preview_context( $post_id )
+		&& can_current_user_bypass_paywall( $post_id );
+}
+
+/**
+ * Build the URL that bypasses the paywall preview for an author or administrator.
+ *
+ * @since $$next-version$$
+ *
+ * @param int|null $post_id Post ID to build the URL for. Defaults to the current loop post.
+ *
+ * @return string
+ */
+function get_paywall_author_bypass_url( $post_id = null ): string {
+	$post_id = null === $post_id ? (int) get_the_ID() : (int) $post_id;
+	if ( $post_id <= 0 ) {
+		return '';
+	}
+
+	$base_url = is_preview() ? get_preview_post_link( $post_id ) : '';
+	if ( ! is_string( $base_url ) || '' === $base_url ) {
+		$base_url = get_permalink( $post_id );
+	}
+	if ( ! is_string( $base_url ) || '' === $base_url ) {
+		return '';
+	}
+
+	$current_page = (int) ( $GLOBALS['page'] ?? 1 );
+	if ( $current_page > 1 ) {
+		$base_url = add_query_arg( 'page', $current_page, $base_url );
+	}
+
+	return add_query_arg( PAYWALL_BYPASS_QUERY_ARG, '1', $base_url );
+}
+
+/**
+ * Render the author paywall bypass notice block.
+ *
+ * @since $$next-version$$
+ *
+ * @param int|null $post_id Post ID to link to. Defaults to the current loop post.
+ *
+ * @return string
+ */
+function get_paywall_author_bypass_block( $post_id = null ): string {
+	$bypass_url = get_paywall_author_bypass_url( $post_id );
+	if ( '' === $bypass_url ) {
+		return '';
+	}
+
+	$message = sprintf(
+		/* translators: %1$s and %2$s are opening and closing HTML link tags. */
+		esc_html__( "You're an author on this site. %1\$sContinue reading%2\$s.", 'jetpack' ),
+		'<a href="' . esc_url( $bypass_url ) . '">',
+		'</a>'
+	);
+
+	return '<!-- wp:paragraph {"align":"center","className":"jetpack-subscribe-paywall__author-bypass","style":{"typography":{"fontSize":"14px"},"spacing":{"margin":{"top":"16px","bottom":"0"}}}} -->
+<p class="has-text-align-center jetpack-subscribe-paywall__author-bypass" style="margin-top:16px;margin-bottom:0;font-size:14px">' . $message . '</p>
+<!-- /wp:paragraph -->';
+}
+
+/**
  * Gate access to posts
  *
  * @param string $the_content Post content.
@@ -1146,15 +1272,29 @@ function add_paywall( $the_content ) {
 
 	$post_access_level = Jetpack_Memberships::get_post_access_level();
 
-	if ( Jetpack_Memberships::user_can_view_post() ) {
-		if ( $post_access_level !== Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY ) {
+	if ( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $post_access_level ) {
+		return $the_content;
+	}
+
+	if ( is_author_paywall_preview_context() && can_current_user_bypass_paywall() ) {
+		do_action( 'jetpack_earn_remove_cache_headers' );
+
+		if ( is_author_paywall_bypass_requested() ) {
 			do_action(
 				'earn_track_paywalled_post_view',
 				array(
 					'post_id' => get_the_ID(),
 				)
 			);
+			return $the_content;
 		}
+	} elseif ( Jetpack_Memberships::user_can_view_post() ) {
+		do_action(
+			'earn_track_paywalled_post_view',
+			array(
+				'post_id' => get_the_ID(),
+			)
+		);
 		return $the_content;
 	}
 
@@ -1669,6 +1809,9 @@ function maybe_prevent_super_cache_caching() {
  * @return string
  */
 function get_paywall_content() {
+	if ( should_show_author_paywall_preview() ) {
+		return get_paywall_blocks();
+	}
 	if ( Jetpack_Memberships::user_is_pending_subscriber() ) {
 		return get_paywall_blocks_subscribe_pending();
 	}
@@ -1762,8 +1905,12 @@ function sanitize_submit_text( $text ) {
  * @return string
  */
 function get_paywall_blocks() {
-	$custom_paywall = apply_filters( 'jetpack_custom_paywall_blocks', false );
+	$is_author_preview = should_show_author_paywall_preview();
+	$custom_paywall    = apply_filters( 'jetpack_custom_paywall_blocks', false );
 	if ( ! empty( $custom_paywall ) ) {
+		if ( $is_author_preview && is_string( $custom_paywall ) ) {
+			return $custom_paywall . get_paywall_author_bypass_block();
+		}
 		return $custom_paywall;
 	}
 
@@ -1773,7 +1920,7 @@ function get_paywall_blocks() {
 
 	require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 	$is_paid_post       = is_paid_post();
-	$is_paid_subscriber = Jetpack_Memberships::user_is_paid_subscriber();
+	$is_paid_subscriber = $is_author_preview ? false : Jetpack_Memberships::user_is_paid_subscriber();
 
 	$access_heading = $is_paid_subscriber
 		? esc_html__( 'Upgrade to continue reading', 'jetpack' )
@@ -1791,7 +1938,9 @@ function get_paywall_blocks() {
 
 	$login_block = '';
 
-	if ( is_user_auth() ) {
+	if ( $is_author_preview ) {
+		$login_block = get_paywall_author_bypass_block();
+	} elseif ( is_user_auth() ) {
 		if ( ( new Host() )->is_wpcom_simple() ) {
 			// We cannot use wpcom_logmein_redirect_url since it returns redirect URL when user is already logged in.
 			$login_link           = add_query_arg(
