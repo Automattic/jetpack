@@ -1,5 +1,6 @@
-import { Path, SVG, ToolbarDropdownMenu, ToolbarGroup } from '@wordpress/components';
+import { ToolbarDropdownMenu, ToolbarGroup } from '@wordpress/components';
 import { __, _x } from '@wordpress/i18n';
+import { Path, SVG } from '@wordpress/primitives';
 
 // These glyphs fill their whole box, so the wider viewBox gives them the margin WordPress icons have.
 const availableFilters = [

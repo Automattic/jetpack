@@ -1,7 +1,7 @@
-import { Path, SVG } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useCallback, useRef, renderToString, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { Path, SVG } from '@wordpress/primitives';
 import { addQueryArgs } from '@wordpress/url';
 
 /**

@@ -1,5 +1,6 @@
 import { InspectorControls } from '@wordpress/block-editor';
-import { PanelBody, Path, SVG } from '@wordpress/components';
+import { PanelBody } from '@wordpress/components';
+import { Path, SVG } from '@wordpress/primitives';
 
 export default function Controls() {
 	return (
