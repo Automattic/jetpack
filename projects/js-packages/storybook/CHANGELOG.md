@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.0.2 - 2026-12-11
+### Changed
+- Add a "Widget sizes" toolbar control that the Premium Analytics widget stories follow.
+- Remove the admin color override now that the WordPress packages default to the modern admin color scheme (blueberry).
+- Resolve the Premium Analytics SDK to its facade source so other plugins' widgets can have stories, and offer the widget sizes control on them.
+- Scan the Premium Analytics routes for stories.
+- Update package dependencies.
+
 ## 2.0.1 - 2026-10-15
 ### Added
 - Add a Premium Analytics Average items per order widget story. [#49505]
