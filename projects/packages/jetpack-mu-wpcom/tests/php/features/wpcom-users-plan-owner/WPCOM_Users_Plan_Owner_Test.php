@@ -18,11 +18,11 @@ use function Automattic\Jetpack\Jetpack_Mu_Wpcom\wpcom_users_plan_owner_ids;
 
 /**
  * @covers ::Automattic\Jetpack\Jetpack_Mu_Wpcom\wpcom_users_plan_owner_ids
- * @covers ::Automattic\Jetpack\Jetpack_Mu_Wpcom\wpcom_users_is_plan_owner
+ * @covers \Automattic\Jetpack\Jetpack_Mu_Wpcom\Expiry_Notices\Expiry_Owner::wpcom_id_for_user
  * @covers \Automattic\Jetpack\Jetpack_Mu_Wpcom\Expiry_Notices\Expiry_Owner::plan_owner_id
  */
 #[CoversFunction( 'Automattic\Jetpack\Jetpack_Mu_Wpcom\wpcom_users_plan_owner_ids' )]
-#[CoversFunction( 'Automattic\Jetpack\Jetpack_Mu_Wpcom\wpcom_users_is_plan_owner' )]
+#[CoversMethod( Expiry_Owner::class, 'wpcom_id_for_user' )]
 #[CoversMethod( Expiry_Owner::class, 'plan_owner_id' )]
 class WPCOM_Users_Plan_Owner_Test extends \WorDBless\BaseTestCase {
 

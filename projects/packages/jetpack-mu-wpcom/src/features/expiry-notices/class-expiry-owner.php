@@ -44,13 +44,21 @@ class Expiry_Owner {
 
 	/**
 	 * The current user's WordPress.com user ID, or null when they have none.
+	 */
+	public static function current_user_wpcom_id(): ?int {
+		return self::wpcom_id_for_user( get_current_user_id() );
+	}
+
+	/**
+	 * A site user's WordPress.com user ID, or null when they have none.
 	 *
 	 * On Atomic the ID comes from the SSO user meta or the connection token;
 	 * null is an admin created on the site itself.
+	 *
+	 * @param int $user_id Site user ID.
 	 */
-	public static function current_user_wpcom_id(): ?int {
-		$user_id = get_current_user_id();
-		if ( ! $user_id ) {
+	public static function wpcom_id_for_user( int $user_id ): ?int {
+		if ( $user_id <= 0 ) {
 			return null;
 		}
 

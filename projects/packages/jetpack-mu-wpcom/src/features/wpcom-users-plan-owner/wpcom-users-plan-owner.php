@@ -8,30 +8,9 @@
 
 namespace Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
-use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\Expiry_Notices\Expiry_Owner;
 
 require_once __DIR__ . '/../expiry-notices/expiry-notices.php';
-
-/**
- * Whether a site user is the WordPress.com account that bought the plan.
- *
- * @param \WP_User $user           Site user.
- * @param int      $owner_wpcom_id WordPress.com user ID of the plan owner.
- */
-function wpcom_users_is_plan_owner( \WP_User $user, int $owner_wpcom_id ): bool {
-	if ( Constants::is_true( 'IS_WPCOM' ) ) {
-		return $user->ID === $owner_wpcom_id;
-	}
-
-	$wpcom_user_id = get_user_meta( $user->ID, 'wpcom_user_id', true );
-	if ( is_numeric( $wpcom_user_id ) ) {
-		return (int) $wpcom_user_id === $owner_wpcom_id;
-	}
-
-	// A user who never signed in through WordPress.com has no meta, but may be connected.
-	return $user->ID === get_current_user_id() && Expiry_Owner::current_user_wpcom_id() === $owner_wpcom_id;
-}
 
 /**
  * The IDs of the listed users who bought the plan.
@@ -47,7 +26,7 @@ function wpcom_users_plan_owner_ids( array $users ): array {
 
 	$owner_ids = array();
 	foreach ( $users as $user ) {
-		if ( $user instanceof \WP_User && wpcom_users_is_plan_owner( $user, $owner_wpcom_id ) ) {
+		if ( $user instanceof \WP_User && Expiry_Owner::wpcom_id_for_user( $user->ID ) === $owner_wpcom_id ) {
 			$owner_ids[] = $user->ID;
 		}
 	}
@@ -86,7 +65,7 @@ function wpcom_users_plan_owner_print_label() {
 				} );
 			} )( %s, %s );',
 			wp_json_encode( $owner_ids, JSON_HEX_TAG ),
-			wp_json_encode( __( 'Plan Owner', 'jetpack-mu-wpcom' ), JSON_HEX_TAG )
+			wp_json_encode( _x( 'Plan Owner', 'Noun: the person who purchased the site plan', 'jetpack-mu-wpcom' ), JSON_HEX_TAG )
 		)
 	);
 }
