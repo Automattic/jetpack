@@ -15,7 +15,8 @@ import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import { useReportOrders } from '../../src/reports';
+import { getReportAvailability } from '../../src/components/report-availability';
+import { ORDERS_CHART_REQUEST, useReportOrders } from '../../src/reports';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 
 /**
@@ -27,6 +28,7 @@ export type TotalReturnsAttributes = Record< never, never >;
 type TotalReturnsRenderAttributes = TotalReturnsAttributes & Partial< ReportParamsFieldAttributes >;
 
 const CURRENCY_FORMAT: DataFormat = { type: 'currency', options: { useMultipliers: true } };
+const FIELDS = [ 'total_sales', 'refunds' ] as const;
 
 type OrdersSummary = { total_sales?: number; refunds?: number };
 
@@ -38,10 +40,11 @@ const salesNetOfRefunds = ( summary: OrdersSummary ) =>
  * for its report params. A period pair without a refund reads as empty rather than as sales
  * labelled returns.
  *
- * @return {JSX.Element} The columns, or the loading, error or empty state of their report.
+ * @return {JSX.Element} The columns, or the loading, error, empty or unavailable state of their report.
  */
 function TotalReturns() {
 	const { reportParams } = useWidgetRootContext();
+	const report = useReportOrders( reportParams, ORDERS_CHART_REQUEST );
 	const {
 		primary,
 		comparison,
@@ -52,12 +55,14 @@ function TotalReturns() {
 		isError,
 		error,
 		refetch,
-	} = useReportOrders( reportParams );
+	} = report;
+	const { needsConnection, unavailable } = getReportAvailability( report, FIELDS );
+	const isUnavailable = !! unavailable;
 	const summary = primary.data?.summary;
 	const previous = comparison.data?.summary;
 
 	const columns = useMemo< ColumnInput[] >( () => {
-		if ( summary && ! summary.refunds && ! previous?.refunds ) {
+		if ( isUnavailable || ( summary && ! summary.refunds && ! previous?.refunds ) ) {
 			return [];
 		}
 
@@ -74,7 +79,7 @@ function TotalReturns() {
 				previousValue: previous?.refunds,
 			},
 		];
-	}, [ summary, previous ] );
+	}, [ isUnavailable, summary, previous ] );
 
 	return (
 		<Columns
@@ -83,7 +88,7 @@ function TotalReturns() {
 				isLoading,
 				isFetching,
 				// The queries keep the previous range's data on screen, so an error only shows without it.
-				isError: isError && ! hasData,
+				isError: isError && ! hasData && ! needsConnection,
 				hasComparison,
 				refetch,
 			} }
@@ -94,6 +99,7 @@ function TotalReturns() {
 				),
 				onRetry: refetch,
 			} ) }
+			empty={ unavailable }
 			format={ CURRENCY_FORMAT }
 		/>
 	);

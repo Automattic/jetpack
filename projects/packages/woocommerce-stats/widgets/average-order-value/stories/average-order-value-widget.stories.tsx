@@ -159,6 +159,14 @@ export const ErrorRetryable: Story = {
 	...forceWooReportState( ORDERS_REPORT_PATH, 'error-retryable' ),
 };
 
+export const NeedsConnection: Story = {
+	render: renderAverageOrderValueWidget,
+	args: { withComparison: false, chartType: 'line' },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	...forceWooReportState( ORDERS_REPORT_PATH, 'needs-connection' ),
+};
+
 export const WidgetDashboardWithWidget: DashboardStory = {
 	tags: [ 'widget-dashboard' ],
 	render: args => <AverageOrderValueDashboardStory { ...args } />,
