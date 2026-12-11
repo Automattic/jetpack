@@ -34,14 +34,12 @@ class Subscriptions_Block_Styles_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Remove palette filters and clear cached theme.json data.
+	 * Clear cached theme.json data after hooks are restored.
 	 */
 	public function tear_down() {
-		remove_filter( 'wp_theme_json_data_theme', array( $this, 'filter_theme_palette' ) );
-		remove_filter( 'wp_theme_json_data_user', array( $this, 'filter_user_palette' ) );
-		WP_Theme_JSON_Resolver::clean_cached_data();
-
 		parent::tear_down();
+
+		WP_Theme_JSON_Resolver::clean_cached_data();
 	}
 
 	/**
@@ -141,6 +139,14 @@ class Subscriptions_Block_Styles_Test extends WP_UnitTestCase {
 			),
 			'unsafe custom border color value is rejected' => array(
 				array( 'customBorderColor' => '#123456; position: fixed' ),
+				null,
+			),
+			'html entity delimiter in border color is rejected' => array(
+				array( 'customBorderColor' => 'red&#59;position:fixed' ),
+				null,
+			),
+			'unsafe css function in border color is rejected' => array(
+				array( 'customBorderColor' => 'url(https://example.com/x)' ),
 				null,
 			),
 		);

@@ -695,7 +695,7 @@ function get_element_styles_from_attributes( $attributes ) {
 	$border_color = trim( $border_color );
 	if (
 		'' !== $border_color &&
-		false === strpbrk( $border_color, ";{}\\\r\n<>\"'" ) &&
+		false === strpbrk( $border_color, ";{}\\\r\n<>\"'&" ) &&
 		! preg_match( '/\/\*|(?:url|expression)\s*\(/i', $border_color )
 	) {
 		$style                 = sprintf( 'border-color: %s; border-style: solid;', $border_color );
