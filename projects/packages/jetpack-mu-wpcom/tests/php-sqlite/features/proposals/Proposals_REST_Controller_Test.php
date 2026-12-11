@@ -46,7 +46,6 @@ class Proposals_REST_Controller_Test extends Proposals_TestCase {
 			'rest_authentication_type'   => $type,
 		) as $name => $value ) {
 			$property = new ReflectionProperty( Rest_Authentication::class, $name );
-			$property->setAccessible( true );
 			$property->setValue( $auth, $value );
 		}
 	}
