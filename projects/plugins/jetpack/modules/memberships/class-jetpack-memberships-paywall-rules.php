@@ -140,8 +140,8 @@ class Jetpack_Memberships_Paywall_Rules {
 			}
 
 			$id = $rule['id'] ?? '';
-			if ( ! is_string( $id ) || ! preg_match( '/^[a-z0-9]{1,32}$/', $id ) || isset( $seen_ids[ $id ] ) ) {
-				$id = strtolower( wp_generate_password( 8, false ) );
+			if ( ! is_string( $id ) || ! preg_match( '/^[a-z0-9-]{1,36}$/', $id ) || isset( $seen_ids[ $id ] ) ) {
+				$id = wp_generate_uuid4();
 			}
 			$seen_ids[ $id ] = true;
 
@@ -163,9 +163,9 @@ class Jetpack_Memberships_Paywall_Rules {
 				if ( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS !== $access ) {
 					return self::invalid( $index, __( 'tier_id needs access "paid_subscribers".', 'jetpack' ) );
 				}
-				$tier_ids ??= array_map( 'intval', Jetpack_Memberships::get_all_newsletter_plan_ids( false ) );
+				$tier_ids ??= self::monthly_tier_ids();
 				if ( ! in_array( $tier_id, $tier_ids, true ) ) {
-					return self::invalid( $index, __( 'tier_id is not a newsletter plan on this site.', 'jetpack' ) );
+					return self::invalid( $index, __( 'tier_id is not a monthly newsletter plan on this site.', 'jetpack' ) );
 				}
 			}
 
@@ -293,16 +293,26 @@ class Jetpack_Memberships_Paywall_Rules {
 			}
 		}
 
-		$prices = self::tier_prices( $rules );
-		usort(
+		$plans      = self::tier_plans( $rules );
+		$currencies = array();
+		$keys       = array();
+		foreach ( $rules as $index => $rule ) {
+			$plan = $plans[ $rule['tier_id'] ] ?? null;
+			if ( $plan ) {
+				$currencies[ $plan['currency'] ] ??= $index;
+			}
+			// Prices only compare within one currency; currencies, then equal rules, keep their stored order.
+			$keys[ $index ] = array( self::level( $rule ), $plan ? -$currencies[ $plan['currency'] ] : 0, $plan['price'] ?? 0, -$index );
+		}
+		uksort(
 			$rules,
-			function ( $a, $b ) use ( $prices ) {
-				return self::strictness( $b, $prices ) <=> self::strictness( $a, $prices );
+			function ( $a, $b ) use ( $keys ) {
+				return $keys[ $b ] <=> $keys[ $a ];
 			}
 		);
 
-		self::$prepared[ $blog_id ] = $rules;
-		return $rules;
+		self::$prepared[ $blog_id ] = array_values( $rules );
+		return self::$prepared[ $blog_id ];
 	}
 
 	/**
@@ -327,50 +337,67 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
-	 * Sort key: a named plan beats all paid subscribers, which beats all subscribers; the pricier plan wins.
+	 * How strict a rule's audience is: a named plan beats all paid subscribers, which beats all subscribers.
 	 *
-	 * @param array $rule   Rule.
-	 * @param array $prices Plan prices by plan ID.
-	 * @return array
+	 * @param array $rule Rule.
+	 * @return int
 	 */
-	private static function strictness( $rule, $prices ) {
+	private static function level( $rule ) {
 		if ( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS !== $rule['access'] ) {
-			return array( 0, 0 );
+			return 0;
 		}
-		if ( empty( $rule['tier_id'] ) ) {
-			return array( 1, 0 );
-		}
-		return array( 2, $prices[ $rule['tier_id'] ] ?? 0 );
+		return empty( $rule['tier_id'] ) ? 1 : 2;
 	}
 
 	/**
-	 * Monthly price of each plan the rules name, read only when two or more plans need ordering.
+	 * Currency and price of each plan the rules name, read only when two or more plans need ordering.
 	 *
 	 * @param array $rules Rules.
-	 * @return array Prices by plan ID.
+	 * @return array Currency and price by plan ID.
 	 */
-	private static function tier_prices( $rules ) {
+	private static function tier_plans( $rules ) {
 		$tier_ids = array_unique( array_filter( array_map( 'intval', array_column( $rules, 'tier_id' ) ) ) );
 		if ( count( $tier_ids ) < 2 ) {
 			return array();
 		}
 
-		$plans = Jetpack_Memberships::get_all_plans();
-		if ( ! is_array( $plans ) ) {
-			return array();
-		}
-
-		$prices = array();
-		foreach ( $plans as $plan ) {
-			if ( ! in_array( (int) $plan->ID, $tier_ids, true ) ) {
-				continue;
+		$plans = array();
+		foreach ( (array) Jetpack_Memberships::get_all_plans() as $plan ) {
+			if ( in_array( (int) $plan->ID, $tier_ids, true ) ) {
+				$plans[ (int) $plan->ID ] = array(
+					'currency' => (string) self::plan_meta( $plan, 'jetpack_memberships_currency' ),
+					'price'    => (float) self::plan_meta( $plan, 'jetpack_memberships_price' ),
+				);
 			}
-			$price                     = $plan instanceof WP_Post
-				? $plan->jetpack_memberships_price
-				: ( wp_list_pluck( $plan->metadata, 'value', 'key' )['jetpack_memberships_price'] ?? 0 );
-			$prices[ (int) $plan->ID ] = (float) $price;
 		}
-		return $prices;
+		return $plans;
+	}
+
+	/**
+	 * IDs of the site's monthly newsletter plans, the ones a post's tier can name.
+	 *
+	 * @return int[]
+	 */
+	private static function monthly_tier_ids() {
+		$newsletter = array_map( 'intval', Jetpack_Memberships::get_all_newsletter_plan_ids( false ) );
+		$ids        = array();
+		foreach ( (array) Jetpack_Memberships::get_all_plans() as $plan ) {
+			if ( in_array( (int) $plan->ID, $newsletter, true ) && '1 month' === self::plan_meta( $plan, 'jetpack_memberships_interval' ) ) {
+				$ids[] = (int) $plan->ID;
+			}
+		}
+		return $ids;
+	}
+
+	/**
+	 * A plan's meta value, from a local plan post or a WordPress.com plan object.
+	 *
+	 * @param WP_Post|object $plan Plan.
+	 * @param string         $key  Meta key.
+	 * @return mixed
+	 */
+	private static function plan_meta( $plan, $key ) {
+		return $plan instanceof WP_Post ? $plan->$key : ( wp_list_pluck( $plan->metadata, 'value', 'key' )[ $key ] ?? null );
 	}
 
 	/**
