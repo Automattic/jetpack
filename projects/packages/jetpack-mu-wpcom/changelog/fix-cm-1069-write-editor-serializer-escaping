@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Write: Escape text nodes, validate embed URLs, and normalize block structure when serializing post content.

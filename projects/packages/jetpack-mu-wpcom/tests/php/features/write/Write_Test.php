@@ -1503,9 +1503,9 @@ class Write_Test extends \WorDBless\BaseTestCase {
 	public function test_allowed_block_types_in_sync_with_convert_to_blocks() {
 		// -- Block-type sync (automatic from JS source) --
 
-		$view_js_path = dirname( __DIR__, 4 ) . '/src/features/write/view.js';
-		$view_js      = file_get_contents( $view_js_path );
-		$this->assertNotEmpty( $view_js, 'Could not read view.js at ' . $view_js_path );
+		$serializer_js_path = dirname( __DIR__, 4 ) . '/src/features/write/block-serializer.js';
+		$serializer_js      = file_get_contents( $serializer_js_path );
+		$this->assertNotEmpty( $serializer_js, 'Could not read block-serializer.js at ' . $serializer_js_path );
 
 		// Scan from serializeList(), the list serializer convertToBlocks()
 		// delegates to, through the end of convertToBlocks() itself -- which is
@@ -1513,14 +1513,14 @@ class Write_Test extends \WorDBless\BaseTestCase {
 		// statement rather than a character count keeps unrelated code further
 		// down the file from being mistaken for block types the serializer
 		// emits, and keeps the region correct as either function grows.
-		$this->assertStringContainsString( 'function serializeList(', $view_js );
-		$this->assertStringContainsString( 'function convertToBlocks(', $view_js );
-		$this->assertStringContainsString( 'return blocks.join', $view_js );
+		$this->assertStringContainsString( 'function serializeList(', $serializer_js );
+		$this->assertStringContainsString( 'function convertToBlocks(', $serializer_js );
+		$this->assertStringContainsString( 'return blocks.join', $serializer_js );
 
-		$fn_start = strpos( $view_js, 'function serializeList(' );
-		$fn_end   = strpos( $view_js, 'return blocks.join', $fn_start );
-		$this->assertGreaterThan( $fn_start, $fn_end, 'convertToBlocks() should follow serializeList() in view.js' );
-		$fn_body = substr( $view_js, $fn_start, $fn_end - $fn_start );
+		$fn_start = strpos( $serializer_js, 'function serializeList(' );
+		$fn_end   = strpos( $serializer_js, 'return blocks.join', $fn_start );
+		$this->assertGreaterThan( $fn_start, $fn_end, 'convertToBlocks() should follow serializeList() in block-serializer.js' );
+		$fn_body = substr( $serializer_js, $fn_start, $fn_end - $fn_start );
 
 		// Match opening block comments only (negative lookbehind skips closing <!-- /wp:... -->).
 		preg_match_all( '/<!-- (?!\/)wp:([a-z][a-z0-9-]*)/', $fn_body, $matches );
@@ -1536,7 +1536,7 @@ class Write_Test extends \WorDBless\BaseTestCase {
 			$js_types,
 			$php_types,
 			sprintf(
-				"Block types are out of sync.\nJS (view.js):  [%s]\nPHP (write.php): [%s]",
+				"Block types are out of sync.\nJS (block-serializer.js):  [%s]\nPHP (write.php): [%s]",
 				implode( ', ', $js_types ),
 				implode( ', ', $php_types )
 			)

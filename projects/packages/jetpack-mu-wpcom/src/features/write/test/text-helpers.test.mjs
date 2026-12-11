@@ -30,9 +30,10 @@ describe( 'parsePostId', () => {
 } );
 
 describe( 'escapeAttr', () => {
-	it( 'escapes ampersands and double quotes', () => {
+	it( 'escapes ampersands, double quotes, and angle brackets', () => {
 		assert.equal( escapeAttr( 'a & b' ), 'a &amp; b' );
 		assert.equal( escapeAttr( 'say "hi"' ), 'say &quot;hi&quot;' );
+		assert.equal( escapeAttr( '<tag>' ), '&lt;tag&gt;' );
 	} );
 
 	it( 'escapes ampersands before quotes so entities are not double-escaped', () => {

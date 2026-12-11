@@ -28,7 +28,11 @@ export function parsePostId( input ) {
  * @return {string} HTML-attribute-safe string.
  */
 export function escapeAttr( str ) {
-	return str.replace( /&/g, '&amp;' ).replace( /"/g, '&quot;' );
+	return String( str )
+		.replace( /&/g, '&amp;' )
+		.replace( /"/g, '&quot;' )
+		.replace( /</g, '&lt;' )
+		.replace( />/g, '&gt;' );
 }
 
 /**
