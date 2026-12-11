@@ -2253,14 +2253,17 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		);
 
 		XMLRPC_Async_Call::$clients = array();
+		$clients                    = array();
 		$cookie_handle              = \Patchwork\redefine( 'Jetpack_Subscriptions::set_cookies', \Patchwork\always( null ) );
 		$_REQUEST['subscribe_blog'] = 'subscribe';
 		try {
-			Jetpack_Subscriptions::init()->comment_subscribe_submit( $comment_id, 1 );
+			Jetpack_Subscriptions::init()->comment_subscribe_submit( $comment_id, '1' );
 			$clients = XMLRPC_Async_Call::$clients;
 		} finally {
 			unset( $_REQUEST['subscribe_blog'] );
-			\Patchwork\restore( $cookie_handle );
+			if ( null !== $cookie_handle ) {
+				\Patchwork\restore( $cookie_handle );
+			}
 			XMLRPC_Async_Call::$clients = array();
 		}
 
@@ -2333,11 +2336,16 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 			}
 		} finally {
 			unset( $_REQUEST['_wpnonce'], $_REQUEST['email'], $_REQUEST['post_id'] );
-			\Patchwork\restore( $subscribe_handle );
-			\Patchwork\restore( $redirect_handle );
+			if ( null !== $subscribe_handle ) {
+				\Patchwork\restore( $subscribe_handle );
+			}
+			if ( null !== $redirect_handle ) {
+				\Patchwork\restore( $redirect_handle );
+			}
 			\Jetpack_Options::delete_option( 'id' );
 		}
 
+		'@phan-var array<int,array{email:string,post_ids:mixed,extra_data:array}> $captured';
 		$this->assertCount( 1, $captured );
 		$this->assertSame( 'widget', $captured[0]['extra_data']['source'] );
 		if ( $expect_post_id ) {

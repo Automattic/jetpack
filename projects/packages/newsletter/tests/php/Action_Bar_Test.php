@@ -247,6 +247,8 @@ class Action_Bar_Test extends BaseTestCase {
 		global $wp_query, $post;
 		$original_query = $wp_query;
 		$original_post  = $post;
+		$singular_html  = '';
+		$archive_html   = '';
 		try {
 			$wp_query              = new \WP_Query();
 			$wp_query->is_singular = true;
