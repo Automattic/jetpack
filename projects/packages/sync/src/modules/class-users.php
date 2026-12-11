@@ -772,7 +772,11 @@ class Users extends Module {
 	public function get_where_sql( $config ) {
 		global $wpdb;
 
-		$query = "meta_key = '{$wpdb->prefix}user_level' AND meta_value > 0";
+		$level_key = "{$wpdb->prefix}user_level";
+		$caps_key  = "{$wpdb->prefix}capabilities";
+
+		// A user with capabilities but no user_level row was inserted directly into the database: sync it too.
+		$query = "( ( meta_key = '{$level_key}' AND meta_value > 0 ) OR ( meta_key = '{$caps_key}' AND NOT EXISTS ( SELECT 1 FROM {$wpdb->usermeta} AS level_meta WHERE level_meta.user_id = {$wpdb->usermeta}.user_id AND level_meta.meta_key = '{$level_key}' ) ) )";
 
 		// The $config variable is a list of user IDs to sync.
 		if ( is_array( $config ) && ! empty( $config ) ) {
@@ -805,8 +809,9 @@ class Users extends Module {
 	public function get_initial_sync_user_config() {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		$user_ids = $wpdb->get_col( "SELECT user_id FROM $wpdb->usermeta WHERE meta_key = '{$wpdb->prefix}user_level' AND meta_value > 0 LIMIT " . ( self::MAX_INITIAL_SYNC_USERS + 1 ) );
+		$query = "SELECT user_id FROM $wpdb->usermeta WHERE " . $this->get_where_sql( array() ) . ' LIMIT ' . ( self::MAX_INITIAL_SYNC_USERS + 1 );
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$user_ids       = $wpdb->get_col( $query );
 		$user_ids_count = is_countable( $user_ids ) ? count( $user_ids ) : 0;
 
 		if ( $user_ids_count <= self::MAX_INITIAL_SYNC_USERS ) {
@@ -827,17 +832,14 @@ class Users extends Module {
 	public function expand_users( $args ) {
 		list( $user_ids, $previous_end ) = $args;
 
+		// Not get_users(): its pre_user_query filter can hide users from sync.
+		$user_ids = array_map( 'intval', (array) $user_ids );
+		rsort( $user_ids );
+		cache_users( $user_ids );
+		$users = array_filter( array_map( 'get_userdata', $user_ids ) );
+
 		return array(
-			'users'        => array_map(
-				array( $this, 'sanitize_user_and_expand' ),
-				get_users(
-					array(
-						'include' => $user_ids,
-						'orderby' => 'ID',
-						'order'   => 'DESC',
-					)
-				)
-			),
+			'users'        => array_map( array( $this, 'sanitize_user_and_expand' ), array_values( $users ) ),
 			'previous_end' => $previous_end,
 		);
 	}

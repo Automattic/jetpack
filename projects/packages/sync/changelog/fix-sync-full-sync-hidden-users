@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Full Sync: Include users that are hidden from user queries or have no user level.

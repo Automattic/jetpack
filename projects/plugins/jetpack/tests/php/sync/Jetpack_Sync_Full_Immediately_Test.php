@@ -377,6 +377,35 @@ class Jetpack_Sync_Full_Immediately_Test extends Jetpack_Sync_TestBase {
 		$this->assertFalse( isset( $user->data->user_pass ) );
 	}
 
+	public function test_full_sync_sends_users_missing_user_level() {
+		global $wpdb;
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		// A user inserted straight into the database has capabilities but no user_level.
+		delete_user_meta( $user_id, $wpdb->prefix . 'user_level' );
+
+		$this->server_replica_storage->reset();
+		$this->full_sync->start();
+		$this->sender->do_full_sync();
+
+		$this->assertNotNull( $this->server_replica_storage->get_user( $user_id ) );
+	}
+
+	public function test_full_sync_sends_users_hidden_from_user_queries() {
+		global $wpdb;
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$hide    = static function ( $query ) use ( $wpdb, $user_id ) {
+			$query->query_where .= $wpdb->prepare( " AND {$wpdb->users}.ID != %d", $user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		};
+		add_action( 'pre_user_query', $hide );
+
+		$this->server_replica_storage->reset();
+		$this->full_sync->start();
+		$this->sender->do_full_sync();
+		remove_action( 'pre_user_query', $hide );
+
+		$this->assertNotNull( $this->server_replica_storage->get_user( $user_id ) );
+	}
+
 	public function test_full_sync_sends_previous_interval_end_for_users() {
 		$user_ids = array();
 		for ( $i = 0; $i < 45; $i++ ) {
