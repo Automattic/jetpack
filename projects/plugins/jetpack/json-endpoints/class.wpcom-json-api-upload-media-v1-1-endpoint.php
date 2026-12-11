@@ -253,7 +253,7 @@ class WPCOM_JSON_API_Upload_Media_v1_1_Endpoint extends WPCOM_JSON_API_Endpoint 
 	/**
 	 * Determine if uploaded file exceeds space quota on multisite.
 	 *
-	 * The error holds a code and a message, for rewrite_generic_upload_error() to split.
+	 * If so, sets `$file['error']` to `code|message`, which rewrite_generic_upload_error() splits.
 	 *
 	 * @param array $file $_FILES array for a given file.
 	 * @return array Maybe extended with an error message.
