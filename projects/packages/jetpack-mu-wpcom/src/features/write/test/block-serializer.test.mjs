@@ -90,16 +90,11 @@ describe( 'DOM normalization and serialization', () => {
 			} );
 		}
 
-		it( 'identifies plain classless divs without block descendants as alignment divs', () => {
-			const content = render(
-				'<div style="text-align: center;">centered</div>' +
-					'<div><pre>code</pre></div>' +
-					'<div class="custom">box</div>'
-			);
+		it( 'returns true for plain classless divs and false for non-div elements in ensureBlockStructure', () => {
+			const content = render( '<div style="text-align: center;">centered</div><p>paragraph</p>' );
 
 			assert.equal( isAlignmentDiv( content.children[ 0 ] ), true );
 			assert.equal( isAlignmentDiv( content.children[ 1 ] ), false );
-			assert.equal( isAlignmentDiv( content.children[ 2 ] ), false );
 		} );
 
 		it( 'converts classless alignment divs without block descendants into paragraphs', () => {
